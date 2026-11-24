@@ -27,7 +27,8 @@
     "grid": "Grid",
     "lock": "Lock",
     "locked": "Locked",
-    "cover": "Cover"
+    "cover": "Cover",
+    "fog": "Fog"
   },
   "token": {
     "hpBar": "about {pct} % of its HP",
@@ -226,5 +227,25 @@
     "sheetHint": "Leave it empty to use the sheet’s name. The sheet keeps its own.",
     "cancel": "Cancel",
     "save": "Save name"
+  },
+  "fog": {
+    "title": "Fog of war",
+    "how": "Drag over the map to paint. Two fingers move and zoom. With a mouse, drag with the right button (or hold Space) to move the map.",
+    "tool": "What a stroke does",
+    "add": "Add fog",
+    "clear": "Clear fog",
+    "shape": "Brush or rectangle",
+    "brush": "Brush",
+    "rect": "Rectangle",
+    "size": "Brush width",
+    "small": "1 square",
+    "medium": "2 squares",
+    "large": "4 squares",
+    "clearAll": "Clear all fog",
+    "fogAll": "Fog every map",
+    "enemies": "Enemies under fog are hidden from players, on the map and in the turn order, and their rolls stay behind your screen until you clear the fog over them. You see them dimmed.",
+    "noMap": "Add a map first: the fog lies over the map’s picture.",
+    "underTag": "under fog, hidden from players",
+    "tooFine": "That fog is too detailed to save. Paint bigger shapes, or use the rectangle."
   }
 }

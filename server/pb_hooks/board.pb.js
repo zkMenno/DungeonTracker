@@ -9,6 +9,7 @@
 //   • POST /api/board/layout {table, grid?, locked?, place?, remove?, maps?} → {board, maps}: the DM's set-up
 //   • POST /api/board/fx     {table, op, …}             → {board}: spell areas and summons (phase 2, below)
 //   • POST /api/board/cover  {table, op, …}             → {board}: cover shapes, a simple fog (#291, at the end)
+//   • POST /api/board/fog    {table, fog: {map: …}}      → {board, fogged}: the DM's fog of war (#338, below)
 //   • POST /api/board/name   {table, id, n}             → {board}: renames a character's or a summon's token (#291, at the end)
 //   • POST /api/board/undo   {table}  / POST /api/board/redo {table} → {board, done}: anyone at the table steps the
 //       shared history back or forward (10 deep); in a fight an undone move gives its squares back. Locked: DM only.
@@ -34,20 +35,36 @@ routerAdd("POST", "/api/board/open", (e) => {
   const at = B.access(e);
   let rec = null;
   $app.runInTransaction(tx => { rec = B.boardOf(tx, at.t.id, true); B.partyToBoard(tx, at.t.id); rec = B.boardOf(tx, at.t.id, false); });   // the summary filled in for a board made before it (#252)
-  return e.json(200, { board: B.out(rec) });
+  const isDm = !at.guest && at.t.getString("dm") === at.me;
+  return e.json(200, B.fogOut(rec, isDm ? B.fightRec($app, at.t.id) : null, isDm));   // the DM: and the enemies under fog (#338)
 }, $apis.requireAuth("users", "board_guests"));
 
 routerAdd("POST", "/api/board/move", (e) => {
   const B = require(`${__hooks}/board_hooks.js`), bu = require(`${__hooks}/board_utils.js`), u = require(`${__hooks}/table_utils.js`);
   const at = B.access(e), b = e.requestInfo().body || {};
   if (typeof b.id !== "string") throw new BadRequestError("board: bad token");
-  let rec = null, why = "";
+  let rec = null, why = "", fr = null, isDmOut = false;
   $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", at.t.id), isDm = !at.guest && T.getString("dm") === at.me;
     if (!isDm && !B.atTable(tx, T.id, at)) { why = "gone"; return; }
     rec = B.boardOf(tx, T.id, false);
     if (!rec) { why = "noToken"; return; }
+    isDmOut = isDm;
     const tokens = B.J(rec, "tokens") || [], t = tokens.find(x => x.id === b.id);
+    // an enemy under fog (#338): only the DM's board has it. Its move goes in no history and no turn's squares (both
+    // are on the board everyone reads: they'd show where it went), and it may come out of the fog with it.
+    if (!t && isDm) {
+      fr = B.fightRec(tx, T.id);
+      const hid = B.fogOf(fr), ft = hid.t.find(x => x.id === b.id);
+      if (ft) {
+        let to; try { to = bu.checkToken(Object.assign({}, ft, { x: b.x, y: b.y })); } catch (err) { why = "bad"; return; }
+        ft.x = to.x; ft.y = to.y; fr.set("fogged", hid);
+        const r = B.fogStep(tx, T, rec, null, fr);
+        if (!r.board) tx.save(fr);   // still under fog: only the fight record changed, the players' board isn't saved at all
+        else tx.save(rec);           // out of the fog: on every board now (fogStep saved the fight record)
+        return;
+      }
+    }
     if (!t) { why = "noToken"; return; }
     const turns = u.turnsStale(u.turnsOf(T), Date.now()) ? null : u.turnsOf(T);
     const who = { me: at.by, isDm };
@@ -55,12 +72,14 @@ routerAdd("POST", "/api/board/move", (e) => {
     if (why) return;
     let r; try { r = bu.applyMove(tokens, B.J(rec, "turn"), B.J(rec, "undo"), b, who, turns); } catch (err) { why = "bad"; return; }
     if (r.err) { why = r.err; return; }
-    rec.set("tokens", r.tokens); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1); tx.save(rec);
+    rec.set("tokens", r.tokens); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1);
+    if (t.k === "f") fr = B.fogStep(tx, T, rec).fr;   // an enemy moved onto a fogged square leaves every player's board in this same save (#338)
+    tx.save(rec);
   });
   if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
   if (why === "bad") throw new BadRequestError("board: bad move");
   if (why) throw new BadRequestError(B.TEXT[why] || B.TEXT.notYourTurn);
-  return e.json(200, { board: B.out(rec) });
+  return e.json(200, B.fogOut(rec, isDmOut ? (fr || B.fightRec($app, at.t.id)) : null, isDmOut));
 }, $apis.requireAuth("users", "board_guests"));
 
 routerAdd("POST", "/api/board/layout", (e) => {
@@ -73,18 +92,22 @@ routerAdd("POST", "/api/board/layout", (e) => {
   } catch (err) { throw new BadRequestError(String(err.message || err)); }
   // a refused part throws, so nothing of the change is saved (a plain return would commit the rest: review, 18 Nov)
   const ROLLBACK = new Error("board: rolled back");
-  let rec = null, bad = "", gone = false;
+  let rec = null, bad = "", gone = false, fr = null;
   try { $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", at.t.id);
     if (T.getString("dm") !== at.me) { gone = true; return; }
     rec = B.boardOf(tx, T.id, true);
+    fr = B.fightRec(tx, T.id);
     if (grid) rec.set("grid", grid);
     if (b.locked != null) rec.set("locked", b.locked === true);
     if (b.place != null || b.remove != null) {
       const seated = tx.findRecordsByFilter("memberships", "table = {:t}", "", 0, 0, { t: T.id }).map(m => m.getString("character"));
       let copies = [];
       try { const f = tx.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: T.id, me: at.me }); copies = ((B.J(f, "data") || {}).copies || []).filter(c => c && c.vis !== "h").map(c => c.id); } catch (_) {}   // a Hidden copy (#263) can't go on the board
-      const had = B.J(rec, "tokens") || [];
+      // the enemies under fog (#338) are on the DM's board too: the DM may take one off or place over it, and the 60
+      // tokens a board holds count them
+      const hid = B.fogOf(fr).t, had = (B.J(rec, "tokens") || []).concat(hid.filter(x => !(B.J(rec, "tokens") || []).some(t => t.id === x.id)));
+      if (fr && hid.length) fr.set("fogged", { t: [], f: B.fogOf(fr).f });   // all of them are in had now; fogStep sorts them again
       let tokens; try { tokens = bu.applyLayout(had, b, seated, copies); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
       // a spell area riding on a token taken off (an aura, Find Familiar's emanation) ends with its summons, as when an
       // enemy is hidden (foesToBoard): it would otherwise float where the token was (#313, DTS-DATA-002)
@@ -99,17 +122,23 @@ routerAdd("POST", "/api/board/layout", (e) => {
       }
       rec.set("tokens", tokens);
     }
-    rec.set("v", rec.getInt("v") + 1); tx.save(rec);
+    // the maps as they'll be after this change: moving, scaling or hiding one moves its fog with it (#338)
+    const ms = B.mapsIn(tx, rec.id);
     for (const p of places) {
       let m; try { m = tx.findRecordById("board_maps", p.id); } catch (_) { bad = "board: bad map"; throw ROLLBACK; }
       if (m.getString("board") !== rec.id) { bad = "board: bad map"; throw ROLLBACK; }
-      for (const k of ["x", "y", "scale", "order", "hidden"]) if (p[k] != null) m.set(k, p[k]);
+      const o = ms.find(x => x.id === p.id);
+      for (const k of ["x", "y", "scale", "order", "hidden"]) if (p[k] != null) { m.set(k, p[k]); if (o) o[k] = p[k]; }
       tx.save(m);
     }
+    // enemies on a square the fog covers now (placed, the grid or a map moved) leave the players' boards in this save
+    rec.set("v", rec.getInt("v") + 1);
+    fr = B.fogStep(tx, T, rec, ms, fr).fr;
+    tx.save(rec);
   }); } catch (err) { if (!bad) throw err; }
   if (gone) throw new NotFoundError("{{plain:server.table.notThere}}");
   if (bad) throw new BadRequestError(bad);
-  return e.json(200, { board: B.out(rec), maps: B.maps(rec.id) });
+  return e.json(200, Object.assign(B.fogOut(rec, fr, true), { maps: B.maps(rec.id) }));
 }, $apis.requireAuth("users"));
 
 // Undo and redo share one handler (board_hooks.js history)
@@ -314,6 +343,46 @@ routerAdd("POST", "/api/board/cover", (e) => {
   if (why) throw new BadRequestError(B.TEXT[why] || B.TEXT.coverDm);
   return e.json(200, { board: B.out(rec) });
 }, $apis.requireAuth("users", "board_guests"));
+
+// POST /api/board/fog {table, fog: {map id: "…" | "*" | ""}} → {board, fogged}: the DM paints or clears the fog of war
+// (#338; checks: board_fog.js; data: pb_migrations/1764700000_board_fog.js). Per map its fogged cells, encoded; "*"
+// fogs the whole map, "" clears it. The DM only (players, a tablet and the central screen of #292 never change it).
+// An enemy whose square the fog now covers leaves every player's board, the turn strip and the targets in this same
+// save; one the fog no longer covers comes back. Not in the shared Undo: the fog is the DM's set-up, like the grid.
+routerAdd("POST", "/api/board/fog", (e) => {
+  const B = require(`${__hooks}/board_hooks.js`), FG = require(`${__hooks}/board_fog.js`);
+  const at = B.access(e, true), b = e.requestInfo().body || {};
+  const ROLLBACK = new Error("board: rolled back");
+  let rec = null, bad = "", gone = false, fr = null;
+  try { $app.runInTransaction(tx => {
+    const T = tx.findRecordById("tables", at.t.id);
+    if (T.getString("dm") !== at.me) { gone = true; return; }
+    rec = B.boardOf(tx, T.id, false);
+    if (!rec) { bad = "board fog: no board"; throw ROLLBACK; }
+    const ms = B.mapsIn(tx, rec.id);
+    let fog; try { fog = FG.applyFog(B.J(rec, "fog") || {}, b.fog, ms); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
+    rec.set("fog", fog); rec.set("v", rec.getInt("v") + 1);
+    fr = B.fogStep(tx, T, rec, ms).fr;
+    tx.save(rec);
+  }); } catch (err) { if (!bad) throw err; }
+  if (gone) throw new NotFoundError("{{plain:server.table.notThere}}");
+  if (bad) throw new BadRequestError(bad);
+  return e.json(200, B.fogOut(rec, fr, true));
+}, $apis.requireAuth("users"));
+
+// A map added, moved, hidden or removed outside the layout route (an upload or a removal: server/board_maps.go): the
+// fog of a removed map goes, and enemies are sorted under and out of the fog again (#338). After the save, in a
+// transaction of its own; a failure is logged, never the map's own save.
+const fogMaps = (e) => {
+  e.next();
+  try { const B = require(`${__hooks}/board_hooks.js`); e.app.runInTransaction(tx => {
+    let rec; try { rec = tx.findRecordById("boards", e.record.getString("board")); } catch (_) { return; }
+    const T = tx.findRecordById("tables", rec.getString("table")), r = B.fogStep(tx, T, rec);
+    if (r.board) tx.save(rec);
+  }); } catch (err) { e.app.logger().warn("board fog maps", "error", String(err)); }
+};
+onRecordAfterCreateSuccess(fogMaps, "board_maps");
+onRecordAfterDeleteSuccess(fogMaps, "board_maps");
 
 // POST /api/board/name {table, id, n} → {board}: a token's name on the board (#291 job 2; roles: the project doc
 // claude/map-mode-parity.md "Roles", Menno 19 Nov: the DM renames any token, a player their own character and their own

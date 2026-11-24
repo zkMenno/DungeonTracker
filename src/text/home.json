@@ -599,6 +599,7 @@
       "visB": "Bloodied",
       "visP": "HP bar",
       "visTagH": "🙈 Hidden from players",
+      "visTagFog": "🌫️ Under fog: hidden from players",
       "visTagN": "Players see the name only",
       "visTagP": "Players see an HP bar"
     }

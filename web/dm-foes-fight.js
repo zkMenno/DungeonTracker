@@ -23,7 +23,8 @@
   // A roll for copies that are all Hidden (#263's "Hidden" level) goes behind the screen whatever the DM's switch says:
   // the players don't see those enemies, so their attacks, damage, saves and initiative stay off the table feed too
   // (#290 item 3, reviewer of batch e). The table feed gets only the usual stub, as for any roll behind the screen.
-  const allHidden = cs => cs.length > 0 && cs.every(c => visOf(c) === 'h');
+  // The same for copies under the board's fog of war (#338, unseen), until it lifts.
+  const allHidden = cs => cs.length > 0 && cs.every(unseen);
   const secret = cs => S.hid || allHidden(cs);
 
   async function rollInitiative(){
@@ -220,6 +221,7 @@
   function tagLine(c, ty){
     const parts = c.cond.map(n => CEMO[n] + ' ' + n), v = visOf(c);
     if (v !== 'b') parts.unshift(v === 'h' ? '{{plain:home.dm.foes.visTagH}}' : v === 'n' ? '{{plain:home.dm.foes.visTagN}}' : '{{plain:home.dm.foes.visTagP}}');
+    if (v !== 'h' && S.fogged.has(c.id)) parts.unshift('{{plain:home.dm.foes.visTagFog}}');   // under the board's fog (#338)
     if (ty.la) parts.push('{{plain:home.dm.foes.legLeft n=' + (ty.la - c.lu) + ' of=' + ty.la + '}}');
     const r = S.gs.res[c.id], D = S.gs.done;
     if (r && D) parts.push((r.ok ? '✓ ' : '✕ ') + (r.fail ? '{{plain:home.dm.foes.gsAutoFail ab=' + AB_SHORT[D.ab] + '}}' : '{{plain:home.dm.foes.gsTag ab=' + AB_SHORT[D.ab] + ' n=' + r.total + '}}') + ', ' + (r.ok ? '{{plain:home.dm.foes.gsPass}}' : '{{plain:home.dm.foes.gsFail}}'));

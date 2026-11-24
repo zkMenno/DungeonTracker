@@ -116,6 +116,12 @@ module.exports.againOf = function againOf(a, again, v) {
   if (again === "add") return { ds, m: a.m, b: a.b + v };
   return { ds, m: a.m, b: a.b };
 };
+// The copies standing under the board's fog of war (#338; foe_fights.fogged, board_hooks.js syncFoes): out of a
+// player's reach like a Hidden one until the fog lifts
+function foggedIds(f) {
+  let g = null; try { g = JSON.parse(f.getString("fogged") || "null"); } catch (_) {}
+  return new Set(g && Array.isArray(g.t) ? g.t.map(t => t && t.id).filter(Boolean) : []);
+}
 // The fight copy a player targets at this table: {copy, ac} or null (no fight, not in it, already down, or Hidden from
 // the players by the DM: #263). Reads the DM's fight on the server; the caller never sends ac or hp to a player.
 module.exports.targetOf = function targetOf(app, table, id) {
@@ -123,7 +129,7 @@ module.exports.targetOf = function targetOf(app, table, id) {
   let data = null; try { data = JSON.parse(f.getString("data") || "null"); } catch (_) {}
   const c = data && Array.isArray(data.copies) ? data.copies.find(x => x && x.id === id) : null;
   const ty = c && data.types && data.types[c.t];
-  if (!c || !ty || !(Number(c.hp) > 0) || c.vis === "h") return null;
+  if (!c || !ty || !(Number(c.hp) > 0) || c.vis === "h" || foggedIds(f).has(c.id)) return null;
   return { copy: c, ac: Number.isFinite(Number(ty.ac)) ? Number(ty.ac) : 10 };
 };
 // The copies a player may target: the fight's living copies, by name only, without the ones the DM hides from the
@@ -133,7 +139,8 @@ module.exports.targetsOf = function targetsOf(app, table) {
   let f; try { f = app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:dm}", { t: table.id, dm: table.getString("dm") }); } catch (_) { return []; }
   let data = null; try { data = JSON.parse(f.getString("data") || "null"); } catch (_) {}
   const copies = data && Array.isArray(data.copies) ? data.copies : [];
-  return copies.filter(c => c && FOE.test(String(c.id)) && Number(c.hp) > 0 && c.vis !== "h").slice(0, 60).map(c => ({ id: c.id, n: String(c.name || "?").slice(0, 60) }));
+  const fogged = foggedIds(f);
+  return copies.filter(c => c && FOE.test(String(c.id)) && Number(c.hp) > 0 && c.vis !== "h" && !fogged.has(c.id)).slice(0, 60).map(c => ({ id: c.id, n: String(c.name || "?").slice(0, 60) }));
 };
 // A player's seat for the target routes, checked as POST /api/roll checks a roll with a character: their own character,
 // seated at the table (a campaign table: still verified, still in that campaign). → {table, ch}; else the same 404.

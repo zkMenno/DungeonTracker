@@ -43,6 +43,13 @@
 // or removes it in the Cover panel; anyone at the table moves one unless the board is locked (on a touch screen with a
 // short hold, so a finger on a big cover still pans the map). The DM sees them dimmed (Menno, 19 Nov), everyone else
 // opaque. Moves, resizes and removals are in the shared Undo.
+// Fog of war (#338, Menno 24 Nov 15:35): the DM paints and erases fog over the maps in the Fog panel, with a brush or a
+// rectangle, or fogs or clears a whole map at once (POST /api/board/fog; the cells: server/pb_hooks/board_fog.js). Each
+// map's fog is a small canvas in #bfog, over the maps, grid and covers and under the tokens, stretched over the map:
+// black for players and the tablet, dimmed for the DM. An enemy under fog never reaches a player's board (the server
+// takes it off: board_hooks.js syncFoes); the DM's board gets those from the routes' answers and the fight record
+// (fogged) and shows them dimmed, to move, open and reveal like any token. Painting: one finger or the mouse paints,
+// two fingers move and zoom; on a computer the right mouse button (or Space held) drags the map.
 // Token names (#291 job 2, Menno 19 Nov): enemies and NPCs are named by the DM screen's fight (Goblin alone, Goblin 1
 // and Goblin 2 once there are two), summons by the server the same way. The token pop's ✎ renames: the DM any token
 // (an enemy through the fight, so the DM screen agrees), a player their own character (on the board only) and their
@@ -85,6 +92,9 @@
     view: { x: 0, y: 0, z: 1 }, follow: false, mode: '',    // mode: '' | 'grid' | 'corners' | 'maps'
     corners: [], pop: null, panel: '', mapSel: '', dragging: null, feed: '', ask: null,
     coverSel: '', coverCol: '',   // the DM's selected cover (Cover panel) and the colour the next one gets
+    fogged: { t: [], f: [] },     // the DM's board: the enemies under fog (#338), from the routes' answers and the fight record
+    fogDraft: null, fogGen: 0,    // the DM's fog being painted: {map id: cells} until the server has it
+    fogTool: Object.assign({ add: true, rect: false, size: 2 }, ls.get('dt-board-fog-tool') || {}),
   };
   const COVER_COLS = ['night', 'stone', 'parchment', 'forest', 'water'];
   const COVER_KEY = 'dt-board-cover-col';
@@ -270,7 +280,7 @@
   const setFollow = on => { st.follow = !!on; paintBar(); if (on) followMe(true); else applyView(); };
 
   // ── Drawing ─────────────────────────────────────────────────────────────────────────────────────────────
-  function drawAll() { drawMaps(); drawGrid(); drawCovers(); drawTokens(); paintReach(); paintTop(); paintBar(); paintEmpty(); paintTray(); if (st.pop) paintPop(); }
+  function drawAll() { drawMaps(); drawGrid(); drawCovers(); drawFog(); drawTokens(); paintReach(); paintTop(); paintBar(); paintEmpty(); paintTray(); if (st.pop) paintPop(); }
   function drawMaps() {
     const box = $('#bmaps'); if (!box) return;
     const want = visibleMaps().slice().sort((a, b) => a.order - b.order);
@@ -371,6 +381,143 @@
     paintPanel(); drawAll();
   }
 
+  // ── Fog of war (#338) ─────────────────────────────────────────────────────────────────────────────────
+  // A map's fog: at most 128 cells along its long side, over its own picture (server/pb_hooks/board_fog.js cells);
+  // stored as alternating clear and fogged run lengths in base 36, at most 6000 characters a map. The same code there.
+  const FOG_CELLS = 128, FOG_RLE = 6000;
+  const fogCells = m => { const W = Math.max(1, Math.floor(+m.w || 1)), H = Math.max(1, Math.floor(+m.h || 1)), c = Math.max(1, Math.ceil(Math.max(W, H) / FOG_CELLS)); return { c, w: Math.ceil(W / c), h: Math.ceil(H / c) }; };
+  function fogDecode(s, n) {
+    if (typeof s !== 'string' || !s || s.length > FOG_RLE || !/^[0-9a-z]+(\.[0-9a-z]+)*$/.test(s)) return null;
+    const out = new Uint8Array(n); let at = 0, on = 0;
+    for (const part of s.split('.')) { const k = parseInt(part, 36); if (!(k >= 0) || at + k > n) return null; if (on) out.fill(1, at, at + k); at += k; on = 1 - on; }
+    return at === n ? out : null;
+  }
+  function fogEncode(bits) {
+    const runs = []; let on = 0, k = 0;
+    for (let i = 0; i < bits.length; i++) { const b = bits[i] ? 1 : 0; if (b === on) k++; else { runs.push(k); on = b; k = 1; } }
+    runs.push(k); return runs.map(r => r.toString(36)).join('.');
+  }
+  // a map's cells as shown now: the DM's stroke being painted, else the board's
+  function fogBits(m) {
+    if (st.fogDraft && st.fogDraft[m.id]) return st.fogDraft[m.id];
+    const f = st.board && st.board.fog && st.board.fog[m.id], g = fogCells(m);
+    return f ? fogDecode(f, g.w * g.h) : null;
+  }
+  // one canvas a map, a pixel a cell, stretched over the map (pixelated: board.css says why)
+  function drawFog() {
+    const box = $('#bfog'); if (!box || !st.board) return;
+    box.classList.toggle('dm', st.isDm);
+    const want = visibleMaps().slice().sort((a, b) => a.order - b.order).filter(m => fogBits(m));
+    for (const el of [...box.children]) if (el.tagName === 'CANVAS' && !want.some(m => m.id === el.dataset.id)) el.remove();
+    want.forEach((m, i) => {
+      let el = box.querySelector('canvas[data-id="' + m.id + '"]');
+      if (!el) { el = document.createElement('canvas'); el.className = 'bfogmap'; el.dataset.id = m.id; box.appendChild(el); }
+      const g = fogCells(m), key = (st.isDm ? 'm' : 'p') + (st.fogDraft && st.fogDraft[m.id] ? 'd' + st.fogGen : st.board.fog[m.id]);
+      if (el.dataset.k !== key) {
+        el.dataset.k = key;
+        if (el.width !== g.w) el.width = g.w; if (el.height !== g.h) el.height = g.h;
+        const bits = fogBits(m), ctx = el.getContext('2d'), img = ctx.createImageData(g.w, g.h);
+        const alpha = st.isDm ? 140 : 255;   // the DM's fog dimmed in its own pixels (a CSS opacity costs a blend of the whole map each frame)
+        for (let k = 0; k < bits.length; k++) if (bits[k]) img.data[k * 4 + 3] = alpha;
+        ctx.putImageData(img, 0, 0);
+      }
+      el.style.transform = 'translate(' + m.x + 'px,' + m.y + 'px)';
+      el.style.width = (g.w * g.c * m.scale) + 'px'; el.style.height = (g.h * g.c * m.scale) + 'px'; el.style.zIndex = String(i);
+    });
+  }
+  // The DM's tools: Add fog or Clear fog, with a brush (1, 2 or 4 squares wide) or a rectangle
+  function fogPanel() {
+    const T = st.fogTool, chip = (act, on, data, body) => '<button type="button" class="chip' + (on ? ' on' : '') + '" data-act="' + act + '" ' + data + ' aria-pressed="' + on + '">' + body + '</button>';
+    const maps = visibleMaps().length, any = visibleMaps().some(m => fogBits(m));
+    return '<div class="bphead"><h2>{{board.fog.title}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
+      + (!maps ? '<p>{{board.fog.noMap}}</p>' : '<p class="small muted">{{board.fog.how}}</p>'
+      + '<div class="bprow" role="group" aria-label="{{attr:board.fog.tool}}">' + chip('fogtool', T.add, 'data-add="1"', '<span aria-hidden="true">🌫️</span> {{board.fog.add}}') + chip('fogtool', !T.add, 'data-add="0"', '<span aria-hidden="true">☀️</span> {{board.fog.clear}}') + '</div>'
+      + '<div class="bprow" role="group" aria-label="{{attr:board.fog.shape}}">' + chip('fogshape', !T.rect, 'data-rect="0"', '{{board.fog.brush}}') + chip('fogshape', T.rect, 'data-rect="1"', '{{board.fog.rect}}') + '</div>'
+      + (T.rect ? '' : '<div class="bprow" role="group" aria-label="{{attr:board.fog.size}}">' + [[1, '{{board.fog.small}}'], [2, '{{board.fog.medium}}'], [4, '{{board.fog.large}}']].map(([n, w]) => chip('fogsize', T.size === n, 'data-n="' + n + '"', w)).join('') + '</div>')
+      + '<div class="bprow"><button type="button" class="btn" data-act="fogall" data-v=""' + (any ? '' : ' disabled') + '>{{board.fog.clearAll}}</button><button type="button" class="btn" data-act="fogall" data-v="*">{{board.fog.fogAll}}</button></div>'
+      + '<p class="small muted">{{board.fog.enemies}}</p>');
+  }
+  // a stroke: the cells of every shown map under the brush (a line from a to b, world px) or inside the rectangle a–b
+  function fogMark(a, b, rect) {
+    const add = st.fogTool.add ? 1 : 0, r = st.fogTool.size * G().sq / 2;
+    for (const m of visibleMaps()) {
+      const g = fogCells(m), k = g.c * m.scale, bits = st.fogDraft[m.id]; if (!bits) continue;
+      // in cells of this map
+      const ax = (a.x - m.x) / k, ay = (a.y - m.y) / k, bx = (b.x - m.x) / k, by = (b.y - m.y) / k, rc = rect ? 0 : r / k;
+      const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - rc)), x1 = Math.min(g.w - 1, Math.ceil(Math.max(ax, bx) + rc));
+      const y0 = Math.max(0, Math.floor(Math.min(ay, by) - rc)), y1 = Math.min(g.h - 1, Math.ceil(Math.max(ay, by) + rc));
+      const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const cx = x + 0.5, cy = y + 0.5;
+        if (rect) { if (cx < Math.min(ax, bx) || cx > Math.max(ax, bx) || cy < Math.min(ay, by) || cy > Math.max(ay, by)) continue; }
+        else { const t = L ? Math.max(0, Math.min(1, ((cx - ax) * dx + (cy - ay) * dy) / L)) : 0, ex = ax + t * dx - cx, ey = ay + t * dy - cy; if (ex * ex + ey * ey > rc * rc) continue; }
+        bits[y * g.w + x] = add;
+      }
+    }
+    st.fogGen++;
+  }
+  function fogBegin(e) {
+    st.fogDraft = {};
+    for (const m of visibleMaps()) { const g = fogCells(m), had = fogBits(m); st.fogDraft[m.id] = had ? had.slice() : new Uint8Array(g.w * g.h); }
+    const w = toWorld(e.clientX, e.clientY);
+    pan = { kind: 'fog', a: w, last: w, rect: st.fogTool.rect, moved: false };
+    if (!pan.rect) { fogMark(w, w, false); drawFog(); }
+  }
+  let fogFrame = 0;
+  function fogDrag(e) {
+    const w = toWorld(e.clientX, e.clientY); pan.moved = true;
+    if (pan.rect) { pan.last = w; fogRectShow(pan.a, w); return; }
+    fogMark(pan.last, w, false); pan.last = w;
+    if (!fogFrame) fogFrame = requestAnimationFrame(() => { fogFrame = 0; drawFog(); });
+  }
+  function fogRectShow(a, b) {
+    const box = $('#bfog'); let el = box && box.querySelector('.bfogrect'); if (!box) return;
+    if (!a) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.className = 'bfogrect'; box.appendChild(el); }
+    el.classList.toggle('clear', !st.fogTool.add);
+    el.style.transform = 'translate(' + Math.min(a.x, b.x) + 'px,' + Math.min(a.y, b.y) + 'px)'; el.style.width = Math.abs(b.x - a.x) + 'px'; el.style.height = Math.abs(b.y - a.y) + 'px';
+  }
+  // the stroke ends: what changed goes to the server, a map at a time in one call
+  function fogEnd(was, ok) {
+    fogRectShow(null);
+    if (!ok || !st.fogDraft) { st.fogDraft = null; drawFog(); return; }
+    if (was.rect) { if (!was.moved) { st.fogDraft = null; drawFog(); return; } fogMark(was.a, was.last, true); }
+    const send = {};
+    for (const m of visibleMaps()) {
+      const bits = st.fogDraft[m.id], had = st.board.fog && st.board.fog[m.id]; if (!bits) continue;
+      const enc = bits.indexOf(1) < 0 ? '' : fogEncode(bits);
+      if (enc !== (had || '')) send[m.id] = enc;
+    }
+    if (Object.values(send).some(v => v.length > FOG_RLE)) { toast('{{plain:board.fog.tooFine}}', 'bad'); st.fogDraft = null; drawFog(); return; }
+    if (!Object.keys(send).length) { st.fogDraft = null; drawFog(); return; }
+    fogSend(send);
+  }
+  async function fogSend(body) {
+    if (!st.live) { toast('{{plain:board.msg.offline}}', 'bad'); st.fogDraft = null; drawFog(); return; }
+    const gen = st.fogGen;
+    try { const r = await api('/api/board/fog', { table: TID, fog: body }); if (st.fogGen === gen) st.fogDraft = null; takeBoard(r.board, { quiet: true, own: true, fogged: r.fogged }); if (st.panel === 'fog') paintPanel(); }
+    catch (e) { toast(errText(e), 'bad'); if (st.fogGen === gen) st.fogDraft = null; drawFog(); readBoard().catch(() => {}); }
+  }
+  function fogWhole(on) {
+    const body = {}; for (const m of visibleMaps()) body[m.id] = on ? '*' : '';
+    if (Object.keys(body).length) fogSend(body);
+  }
+  // the DM's board: the enemies under fog join the board's tokens and foes, marked fog (dimmed, drawn as any token)
+  function takeFogged(g) { if (!st.isDm || !g) return; st.fogged = { t: Array.isArray(g.t) ? g.t.filter(t => t && typeof t.id === 'string') : [], f: Array.isArray(g.f) ? g.f : [] }; }
+  function withFogged(nb) {
+    if (!st.isDm) return nb;
+    const ids = new Set(nb.tokens.map(t => t.id)), fids = new Set(nb.foes.map(f => f.id));
+    nb.tokens = nb.tokens.concat(st.fogged.t.filter(t => !ids.has(t.id)).map(t => Object.assign({}, t, { fog: true })));
+    nb.foes = nb.foes.concat(st.fogged.f.filter(f => f && !fids.has(f.id)));
+    return nb;
+  }
+  // the fight record changed the list (the live fight, readFight): the board again from what players have plus it
+  function refog() {
+    if (!st.board || !st.pub) return;
+    st.board.tokens = st.pub.tokens.slice(); st.board.foes = st.pub.foes.slice();
+    withFogged(st.board); drawAll();
+  }
+
   function drawTokens() {
     const box = $('#btokens'); if (!box || !st.board) return;
     const list = st.board.tokens || [];
@@ -452,7 +599,8 @@
     el.classList.toggle('foe', i.foe); el.classList.toggle('bloodied', i.bloodied && !i.down); el.classList.toggle('down', i.down);
     el.classList.toggle('mine', i.mine); el.classList.toggle('fixed', !mayMove(t));
     el.classList.toggle('active', activeChar() === t.id);
-    el.setAttribute('aria-label', label(t, i));
+    el.classList.toggle('fogd', !!t.fog);   // the DM's board: an enemy under fog (#338), hidden from players
+    el.setAttribute('aria-label', label(t, i) + (t.fog ? ', {{plain:board.fog.underTag}}' : ''));
     const img = el.querySelector('img'), ini = el.querySelector('.bini');
     const look = el.querySelector('.blook'), badge = el.querySelector('.bbadge'), hasPic = !!(i.pic && img.dataset.bad !== i.pic);
     const mic = hasPic ? null : (i.npc ? npcIcon(i.npc) : null) || monsterIcon(i.mi), useLook = !hasPic && !!(mic || i.look);   // pick order: picture → role icon (an NPC) → own icon → type icon
@@ -577,14 +725,14 @@
     set('#bredo', undefined, !(b && (b.redo || []).length && mayHistory()));
     const mode = $('#bmode'); if (mode) { mode.textContent = turnsOn() ? '{{plain:board.bar.turnMode}}' : '{{plain:board.bar.freeMode}}'; mode.classList.toggle('turn', turnsOn()); }
     const lk = $('#block'); if (lk) { lk.setAttribute('aria-pressed', String(!!(b && b.locked))); lk.disabled = !st.live; lk.querySelector('.blab').textContent = b && b.locked ? '{{plain:board.bar.locked}}' : '{{plain:board.bar.lock}}'; }
-    for (const id of ['#bmapsbtn', '#bgridbtn', '#bcoverbtn']) set(id, undefined, !st.live);
-    set('#bmapsbtn', st.panel === 'maps'); set('#bgridbtn', st.panel === 'grid'); set('#bcoverbtn', st.panel === 'cover');
+    for (const id of ['#bmapsbtn', '#bgridbtn', '#bcoverbtn', '#bfogbtn']) set(id, undefined, !st.live);
+    set('#bmapsbtn', st.panel === 'maps'); set('#bgridbtn', st.panel === 'grid'); set('#bcoverbtn', st.panel === 'cover'); set('#bfogbtn', st.panel === 'fog');
     set('#btabbtn', st.panel === 'tablet', !st.live);
     const tb = $('#btabbtn'); if (tb) tb.hidden = TABLET;   // a tablet session can't host a link
     const jb = $('#bjoinbtn'); if (jb) { jb.hidden = !st.joinCode; set('#bjoinbtn', st.panel === 'join'); }
     const lockNote = $('#blocknote'); if (lockNote) lockNote.hidden = !(b && b.locked && !st.isDm);
     document.body.classList.toggle('dm', st.isDm);
-    for (const m of ['grid', 'corners', 'maps', 'cover']) document.body.classList.toggle('mode-' + m, st.mode === m);
+    for (const m of ['grid', 'corners', 'maps', 'cover', 'fog']) document.body.classList.toggle('mode-' + m, st.mode === m);
   }
   function paintEmpty() {
     const e = $('#bempty'); if (!e) return;
@@ -618,7 +766,7 @@
     return h ? Array.from({ length: n }, (_, i) => (i === n - 1 && l) || {}) : Array.isArray(r[k]) ? r[k] : (r[k === 'undo' ? 'canUndo' : 'canRedo'] ? [{}] : []); };
   const norm = r => ({ id: r.id, table: r.table, grid: r.grid || { sq: 100, ox: 0, oy: 0, show: true }, locked: !!r.locked, tokens: Array.isArray(r.tokens) ? r.tokens : [],
     foes: Array.isArray(r.foes) ? r.foes : [], fx: Array.isArray(r.fx) ? r.fx : [], covers: Array.isArray(r.covers) ? r.covers : [], undo: hl(r, 'undo'), redo: hl(r, 'redo'), turn: r.turn || {}, v: +r.v || 0,
-    party: Array.isArray(r.party) ? r.party : [] });   // the seats' HP and conditions (#252)
+    party: Array.isArray(r.party) ? r.party : [], fog: r.fog && typeof r.fog === 'object' && !Array.isArray(r.fog) ? r.fog : {} });   // the seats' HP and conditions (#252); the fog of war (#338)
   const entryKey = e => e ? [e.id, e.x, e.y, e.tx, e.ty, e.by, e.k, e.v || '', e.v ? JSON.stringify(e.to || e.rm || '') : ''].join(':') : '';
   // The same data whatever the order of its keys: a route's answer (/api/board/open, a move) and the live record list
   // a board's fields in different orders, so comparing their JSON text said "changed" for a board that hadn't. That
@@ -635,6 +783,9 @@
   function takeBoard(raw, opts) {
     const nb = norm(raw), ob = st.board;
     if (ob && nb.v < ob.v) return;   // an older answer arriving late
+    if (opts && opts.fogged) takeFogged(opts.fogged);
+    st.pub = { tokens: nb.tokens.slice(), foes: nb.foes.slice() };
+    withFogged(nb);   // the DM's board: the enemies under fog too (#338)
     const moved = ob ? nb.tokens.filter(t => { const o = ob.tokens.find(x => x.id === t.id); return o && (o.x !== t.x || o.y !== t.y); }).map(t => t.id) : [];
     // undo or redo: the redo list grew by an entry (undo) or lost the one it ended with (redo)
     let stepped = '', entry = null;
@@ -656,7 +807,7 @@
         const tk = nb.tokens.find(x => x.id === last.id); toast('{{plain:board.turn.wentOver who=' + (tk ? info(tk).name : '?') + ' n=' + last.o + '}}'); }
       cause = { remote: !own, step: (opts && opts.step) || stepped, back: !!(opts && opts.back), slide: !(opts && opts.noSlide), by };
     }
-    const mapsChanged = ob && !moved.length && same(ob.tokens, nb.tokens) && sameLast(ob.undo, nb.undo) && same(ob.foes, nb.foes) && ob.locked === nb.locked && same(ob.grid, nb.grid) && same(ob.fx, nb.fx) && same(ob.party, nb.party) && same(ob.covers, nb.covers);
+    const mapsChanged = ob && !moved.length && same(ob.tokens, nb.tokens) && sameLast(ob.undo, nb.undo) && same(ob.foes, nb.foes) && ob.locked === nb.locked && same(ob.grid, nb.grid) && same(ob.fx, nb.fx) && same(ob.party, nb.party) && same(ob.covers, nb.covers) && same(ob.fog, nb.fog);
     st.board = nb;
     if (moved.length && !(opts && opts.noSlide)) slideTokens(moved);
     drawAll();
@@ -727,12 +878,20 @@
   const ddbImg = s => { try { const u = new URL(String(s || '')); return u.protocol === 'https:' && /(^|\.)dndbeyond\.com$/i.test(u.hostname) ? u.href : ''; } catch (_) { return ''; } };
   async function readFight() {
     if (!st.isDm) return;
-    try { const r = await pb.send('/api/foes/fight?table=' + encodeURIComponent(TID), { requestKey: null }); st.fight = r.fight || null; st.fightV = r.v || 0; } catch (_) { /* the summary on the board still shows */ }
+    try { const r = await pb.send('/api/foes/fight?table=' + encodeURIComponent(TID), { requestKey: null }); st.fight = r.fight || null; st.fightV = r.v || 0;
+      takeFogged(r.fogged); refog();
+      // the fight record live (its rule: the DM only): an enemy under fog changes there, not on the board (#338)
+      if (r.id && /^[a-z0-9]{15}$/.test(r.id)) sub('fight', 'foe_fights', r.id, e => {
+        if (!e.record || e.action === 'delete') return;
+        if (+e.record.v > st.fightV) { st.fight = e.record.data || null; st.fightV = +e.record.v; }
+        takeFogged(e.record.fogged || { t: [], f: [] }); refog(); if (st.pop) paintPop(); paintTray();
+      });
+    } catch (_) { /* the summary on the board still shows */ }
     drawAll();
   }
   async function readBoard() {
     const r = await api('/api/board/open', { table: TID });
-    takeBoard(r.board, { quiet: true, noSlide: true });   // the start, or what changed while this page wasn't listening
+    takeBoard(r.board, { quiet: true, noSlide: true, fogged: r.fogged });   // the start, or what changed while this page wasn't listening
   }
   // A tablet session (board_guests, #240) may not call GET /api/tables (server/board_maps.go tabletOK): it reads the
   // table, its seats and the table's roll feed straight from the records its rules allow (#271). It is never the DM,
@@ -863,7 +1022,7 @@
     const tok = st.board.tokens.find(o => o.id === t.id); if (!tok) return;
     tok.x = x; tok.y = y; cause = { remote: false, step: '', back: false, slide: false, by: { [t.id]: st.me } }; drawTokens();
     if (myToken() && myToken().id === t.id) followMe(false);
-    try { const r = await api('/api/board/move', Object.assign({ table: TID, id: t.id, x, y, v: st.board.v }, extra || {})); takeBoard(r.board, { quiet: true, noSlide: true, own: true });
+    try { const r = await api('/api/board/move', Object.assign({ table: TID, id: t.id, x, y, v: st.board.v }, extra || {})); takeBoard(r.board, { quiet: true, noSlide: true, own: true, fogged: r.fogged });
       // past the speed: this board says so too (the others hear it from the live record's history)
       if (extra && extra.over) { const r2 = reachOf(tok); toast('{{plain:board.turn.wentOver who=' + info(tok).name + ' n=' + (r2 ? Math.max(0, r2.used - 2 * r2.sp) : 0) + '}}'); } }
     catch (e) {
@@ -879,12 +1038,12 @@
     try {
       pendingStep = dir;
       const r = await api('/api/board/' + dir, { table: TID }).finally(() => { pendingStep = ''; });
-      takeBoard(r.board, { quiet: true, own: true, step: dir });
+      takeBoard(r.board, { quiet: true, own: true, step: dir, fogged: r.fogged });
       if (r.done) toast(stepText(dir, r.done)); else toast(dir === 'undo' ? '{{plain:board.undo.nothing}}' : '{{plain:board.undo.nothingRedo}}');
     } catch (e) { toast(errText(e), 'bad'); }
   }
   async function layout(body, quiet) {
-    try { const r = await api('/api/board/layout', Object.assign({ table: TID }, body)); takeBoard(r.board, { quiet: true, noSlide: true, own: true });
+    try { const r = await api('/api/board/layout', Object.assign({ table: TID }, body)); takeBoard(r.board, { quiet: true, noSlide: true, own: true, fogged: r.fogged });
       if (r.maps) { const by = Object.fromEntries(r.maps.map(m => [m.id, m])); st.maps = st.maps.filter(m => by[m.id]).map(m => Object.assign(m, by[m.id])); drawAll(); if (st.panel) paintPanel(); }
       return true; }
     catch (e) { if (!quiet) toast(errText(e), 'bad'); readBoard().catch(() => {}); return false; }
@@ -899,19 +1058,25 @@
     const el = document.querySelector('.btok[data-id="' + d.id + '"]'); if (el) el.classList.remove('lift');
     drawTokens();
   }
+  let fogSpace = false;   // Space held: the DM's mouse drags the map in the Fog panel
   function onDown(e) {
-    if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+    const fogPan = st.mode === 'fog' && e.pointerType === 'mouse' && (e.button === 1 || e.button === 2 || fogSpace);
+    if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse' && !fogPan) return;
     cancelAnimationFrame(fling);
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), vx: 0, vy: 0 });
     const tokEl = e.target.closest('.btok'), mapEl = e.target.closest('.bmap');
     if (ptrs.size === 2) {   // a second finger: pinch; a drag in progress goes back
       if (st.dragging) cancelDrag();
+      if (pan && pan.kind === 'fog') fogEnd(pan, false);   // so does a fog stroke: two fingers move the map
       const [a, b] = [...ptrs.values()];
       pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: st.view.z, w: toWorld((a.x + b.x) / 2, (a.y + b.y) / 2) };
       pan = null; return;
     }
     if (ptrs.size > 2) return;
     if (st.mode === 'corners') { cornerTap(e); return; }
+    // the Fog panel (#338): one finger or the left button paints, on tokens too
+    if (st.mode === 'fog' && st.isDm && st.live && !fogPan && visibleMaps().length) { fogBegin(e); stage().setPointerCapture(e.pointerId); return; }
+    if (fogPan) { pan = { kind: 'view', sx: e.clientX, sy: e.clientY, vx: st.view.x, vy: st.view.y, moved: false }; stage().setPointerCapture(e.pointerId); return; }
     if (tokEl && st.board) {
       const t = st.board.tokens.find(x => x.id === tokEl.dataset.id); if (!t) return;
       const p = sqToWorld(t.x, t.y);
@@ -967,6 +1132,7 @@
       return;
     }
     if (!pan) return;
+    if (pan.kind === 'fog') { fogDrag(e); return; }
     const dx = e.clientX - pan.sx, dy = e.clientY - pan.sy;
     if (pan.kind === 'cover' || pan.kind === 'coverSize') {
       if (!pan.moved && Math.hypot(dx, dy) < 4) return;
@@ -999,6 +1165,7 @@
     }
     if (!pan) return;
     const was = pan; pan = null; clearTimeout(was.hold);
+    if (was.kind === 'fog') { fogEnd(was, e.type === 'pointerup'); return; }
     if (was.kind === 'cover' || was.kind === 'coverSize') {
       const el = document.querySelector('.bcover[data-id="' + was.id + '"]'); if (el) el.classList.remove('lift');
       const t = was.to, c = (st.board.covers || []).find(x => x.id === was.id);
@@ -1030,6 +1197,7 @@
   // ── Keyboard (spec "Accessibility"): no animation on keys (DESIGN.md §3) ─────────────────────────────────
   function onKey(e) {
     const tag = (e.target && e.target.tagName) || '';
+    if (e.key === ' ' && st.mode === 'fog' && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tag)) { e.preventDefault(); fogSpace = true; return; }
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) {
       if (e.target.id === 'bpname' && e.key === 'Enter') { e.preventDefault(); const t = st.pop && st.board.tokens.find(x => x.id === st.pop.id); if (t && st.live) saveName(t); return; }
       if (e.target.id === 'bpname' && e.key === 'Escape') { st.pop.naming = false; st.pop.nm = null; paintPop(); return; }
@@ -1242,7 +1410,7 @@
   // ── DM panels: Maps and Grid ────────────────────────────────────────────────────────────────────────────
   function openPanel(which) {
     if (st.panel === which) { closePanel(); return; }
-    st.panel = which; st.mode = which === 'grid' ? 'grid' : which === 'maps' ? 'maps' : which === 'cover' ? 'cover' : ''; st.corners = [];
+    st.panel = which; st.mode = which === 'grid' ? 'grid' : which === 'maps' ? 'maps' : which === 'cover' ? 'cover' : which === 'fog' ? 'fog' : ''; st.corners = [];
     if (which === 'tablet') linkStatus();
     st.gridDraft = which === 'grid' ? Object.assign({}, G()) : null;
     closePop(); paintPanel(); drawAll();
@@ -1255,6 +1423,7 @@
     p.hidden = false;
     if (st.panel === 'tablet') { paintLinkPanel(p); return; }
     if (st.panel === 'join') { p.innerHTML = joinPanel(); return; }
+    if (st.panel === 'fog') { p.innerHTML = fogPanel(); return; }
     if (st.panel === 'cover') {
       const sel = (st.board && st.board.covers || []).find(c => c.id === st.coverSel), n = (st.board && st.board.covers || []).length;
       const col = sel ? sel.col : (st.coverCol || 'night'), full = n >= 30;
@@ -1406,6 +1575,11 @@
       case 'linkend': linkDo('/api/board/link/end'); break;
       case 'grid': openPanel('grid'); break;
       case 'cover': openPanel('cover'); break;
+      case 'fog': openPanel('fog'); break;
+      case 'fogtool': st.fogTool.add = b.dataset.add === '1'; ls.set('dt-board-fog-tool', st.fogTool); paintPanel(); break;
+      case 'fogshape': st.fogTool.rect = b.dataset.rect === '1'; ls.set('dt-board-fog-tool', st.fogTool); paintPanel(); break;
+      case 'fogsize': st.fogTool.size = [1, 2, 4].includes(+b.dataset.n) ? +b.dataset.n : 2; ls.set('dt-board-fog-tool', st.fogTool); paintPanel(); break;
+      case 'fogall': fogWhole(b.dataset.v === '*'); break;
       case 'coveradd': addCover(b.dataset.sh); break;
       case 'covercol': {
         const k = b.dataset.col; if (!COVER_COLS.includes(k)) break;
@@ -1470,7 +1644,7 @@
   // ── Start ───────────────────────────────────────────────────────────────────────────────────────────────
   function shell() {
     const app = $('#board');
-    app.innerHTML = '<div id="bstage" class="bstage" aria-label="{{attr:board.stage}}"><div id="bworld" class="bworld"><div id="bpaper" class="bpaper"></div><div id="bmaps"></div><div id="bgrid" class="bgrid"></div><div id="bcovers" class="bcovers"></div><div id="bfx" class="bfx" aria-hidden="true"></div><div id="btokens"></div><div id="bfxtop" class="bfx" aria-hidden="true"></div></div></div>'
+    app.innerHTML = '<div id="bstage" class="bstage" aria-label="{{attr:board.stage}}"><div id="bworld" class="bworld"><div id="bpaper" class="bpaper"></div><div id="bmaps"></div><div id="bgrid" class="bgrid"></div><div id="bcovers" class="bcovers"></div><div id="bfog" class="bfog" aria-hidden="true"></div><div id="bfx" class="bfx" aria-hidden="true"></div><div id="btokens"></div><div id="bfxtop" class="bfx" aria-hidden="true"></div></div></div>'
       + '<header class="btop"><a class="btn bback" href="/" data-act="back">← {{board.top.sheet}}</a><div class="btitle"><h1 id="bname"></h1><p id="bround" class="small" hidden></p><p id="bmove" class="small bmove" hidden></p></div>'
       + '<span id="bconn" class="bconn" role="status" hidden>{{board.top.reconnecting}}</span></header>'
       + '<p id="blocknote" class="blocknote" hidden>{{board.msg.lockedNote}}</p>'
@@ -1490,6 +1664,7 @@
       + '<span class="bdm"><button type="button" class="bb" id="bmapsbtn" data-act="maps" aria-pressed="false"><span aria-hidden="true">🗺️</span><span class="blab">{{board.bar.maps}}</span></button>'
       + '<button type="button" class="bb" id="bgridbtn" data-act="grid" aria-pressed="false"><span aria-hidden="true">#</span><span class="blab">{{board.bar.grid}}</span></button>'
       + '<button type="button" class="bb" id="bcoverbtn" data-act="cover" aria-pressed="false"><span aria-hidden="true">▨</span><span class="blab">{{board.bar.cover}}</span></button>'
+      + '<button type="button" class="bb" id="bfogbtn" data-act="fog" aria-pressed="false"><span aria-hidden="true">🌫️</span><span class="blab">{{board.bar.fog}}</span></button>'
       + '<button type="button" class="bb" id="block" data-act="lock" aria-pressed="false"><span aria-hidden="true">🔒</span><span class="blab">{{board.bar.lock}}</span></button></span>'
       + '</nav>'
       + '<section id="bpanel" class="bpanel" hidden></section>'
@@ -1502,6 +1677,8 @@
     s.addEventListener('drop', e => { if (!st.isDm) return; e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) upload(f); });
     document.addEventListener('click', onClick);
     document.addEventListener('keydown', onKey);
+    document.addEventListener('keyup', e => { if (e.key === ' ') fogSpace = false; });
+    s.addEventListener('contextmenu', e => { if (st.mode === 'fog') e.preventDefault(); });   // the right button drags the map there
     document.addEventListener('input', e => {
       if (e.target.id === 'bsq' && st.gridDraft) { const sq = +e.target.value, g = st.gridDraft; g.sq = sq; g.ox = Math.min(g.ox, sq - 1); g.oy = Math.min(g.oy, sq - 1); $('#bsqv').textContent = sq; drawGrid(); drawTokens(); }
       else if (e.target.id === 'bshow' && st.gridDraft) { st.gridDraft.show = e.target.checked; drawGrid(); }
