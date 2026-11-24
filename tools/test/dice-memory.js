@@ -1,13 +1,13 @@
 // Dice memory and observers (#315, Gemini review J5), measured on a phone-sized sheet at 4× CPU throttle.
-// 1. Textures: ROLLS (default 200) 3D throws in a row, half with the player's own set, half with another player's
+// 1. Textures: ROLLS (default 40) 3D throws in a row, half with the player's own set, half with another player's
 //    custom set in a new colour each time (a table night: everyone's own dice arrive). The GPU texture count
 //    (renderer.info.memory.textures) and the cache (D3.tex) must stay flat once the cache is full, instead of growing
 //    with every new colour; evicted textures are disposed (the count on the GPU drops with them).
 // 2. Observers: during a throw, the glossary observer (textObs, §16) and the units observer (unitObs, §3b, feet
 //    chosen) run no pass on the dice overlay (.fx, the flat and 3D dice), counted by wrapping decorate and unitPass.
-// Prints the numbers for the Ready issue. Run: node tools/test/dice-memory.js (after the build). ROLLS=40 for a quick run.
+// Prints the numbers for the Ready issue. Run: node tools/test/dice-memory.js (after the build; 40 rolls, about a minute). ROLLS=200 for the full measurement.
 const { check, withBrowser, openSheet } = require('./lib');
-const ROLLS = +process.env.ROLLS || 200;
+const ROLLS = +process.env.ROLLS || 40;   // the suite's quick run; ROLLS=200 for the Ready issue's numbers
 
 withBrowser(async browser => {
   const p = await openSheet(browser, 'henry.html', 390, 'dark');
