@@ -343,5 +343,36 @@
     "noMap": "Shown instead of the tools when the board has no map yet",
     "underTag": "Screen readers: added to an enemy token’s name on the DM’s board while it stands under fog",
     "tooFine": "Toast: the painted fog has too many small bits to store"
+  },
+  "handouts": {
+    "_": [
+      "Handouts",
+      "The 📜 Handouts button, its panel and the full-screen handout: what the DM shows the table (#339)."
+    ],
+    "button": "Bar button: open the handouts list",
+    "buttonN": "Screen readers: the bar button with how many there are",
+    "title": "Panel heading",
+    "close": "Button: close the panel or the handout on screen",
+    "empty": "Panel, a player or the tablet, none yet",
+    "emptyDm": "Panel, the DM, none yet",
+    "picture": "A handout picture with no title (list and screen readers)",
+    "showAgain": "DM button: open it on everyone's screen again",
+    "remove": "DM button: first step of removing a handout",
+    "removeSure": "DM button: the second tap that removes it",
+    "newTitle": "DM: heading above the new-handout form",
+    "titleLabel": "DM: the title box",
+    "noteLabel": "DM: the note box",
+    "upload": "DM button: pick a picture to show",
+    "library": "DM button: show the art library's pictures to pick one",
+    "libraryLoading": "DM: while the art library loads",
+    "libraryEmpty": "DM: the art library is empty",
+    "showNote": "DM primary button: show the note to the table",
+    "writeFirst": "DM: Show the note with an empty note box",
+    "storage": "DM: storage used and the table's count",
+    "uploading": "DM: while a picture uploads",
+    "shown": "Toast after the DM shows one",
+    "removed": "Toast after the DM removes one",
+    "viewer": "Screen readers: the full-screen handout's name when it has no title",
+    "picFailed": "Full-screen handout: its picture couldn't be read"
   }
 }

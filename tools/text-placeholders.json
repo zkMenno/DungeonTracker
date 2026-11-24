@@ -124,5 +124,6 @@
   "ab": "a short ability name, like Dex",
   "lo": "the lowest d6 roll that recharges it, like 5",
   "of": "the total, like 3",
-  "screens": "how many tablets have the board open (0 to 5)"
+  "screens": "how many tablets have the board open (0 to 5)",
+  "quota": "a storage allowance, like 100 MB"
 }

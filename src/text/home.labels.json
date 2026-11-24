@@ -694,6 +694,34 @@
       "visTagFog": "On the enemy's closed row: this enemy stands under the board's fog of war, so players don't see it and its rolls stay behind the screen",
       "visTagN": "On the enemy's closed row: the players only see its name",
       "visTagP": "On the enemy's closed row: the players see an HP bar"
+    },
+    "journal": {
+      "_": [
+        "📓 DM journal",
+        "The DM screen's journal card: the DM's own notes for a table (never sent to players) and, on a campaign table, the party log the DM can pin or correct (#339)."
+      ],
+      "title": "Card heading",
+      "private": "Under the heading",
+      "newLabel": "Label of the box for a new note",
+      "add": "Button: save the new note",
+      "writeFirst": "Inscribe with an empty box",
+      "added": "After a note is saved",
+      "empty": "The journal is empty",
+      "loading": "While the journal loads",
+      "pin": "Button: pin an entry to the top",
+      "unpin": "Button: take the pin off",
+      "edit": "Button: edit a journal entry",
+      "editLabel": "Screen readers: the edit box",
+      "save": "Button: save an edit or a correction",
+      "cancel": "Button: leave an edit",
+      "delete": "Button: first step of deleting a journal entry",
+      "deleteSure": "Button: the second tap that deletes it",
+      "partyTitle": "Heading of the campaign's party log (campaign tables only)",
+      "partyText": "Under the party log heading",
+      "partyEmpty": "The party log is empty",
+      "correct": "Button: edit a player's party log entry",
+      "correctLabel": "Screen readers: the correction box",
+      "edited": "After the date of an entry the DM corrected"
     }
   },
   "units": {

@@ -21,7 +21,8 @@
    srv.tn, never the AC), and the feeds show the target's name with HIT or MISS (srTags).
    Defines: SR, srActive, localRoll, afterShared, withRoll, ownRedo, ownUndo, ownDone, srMark, srBoot, srPanel, srMenuRow, srSetTable, srShare.
    Relies on: window.SHEET (web/sheet-boot.js: roll, tables, feed, setShare), r (§4), afterSheet (§8), ui / saveUi (§3),
-   esc, $ (§2), noteScope (§17), trWatch (§23b: the table's turn order follows the table).
+   esc, $ (§2), noteScope (§17), trWatch (§23b: the table's turn order follows the table), hoListen and hoMenuRow
+   (§23c: its handouts, #339).
    ============================================================================ */
 // var, not const: the notes panel (§17) and the menu (§18) can be drawn before this section has run, and they look at SR
 var SR = { tables: [], table: null, feed: [], seen: new Set(), unsub: null, share: true, booted: false, to: 'table', toUsed: false, flying: 0 };
@@ -239,6 +240,7 @@ function srSetTable(id){
 function srListen(){
   if (SR.unsub) { try { SR.unsub(); } catch (_) {} SR.unsub = null; }
   trWatch();   // the table's turn order (§23b) follows the table too
+  hoListen();  // and its handouts (§23c, #339)
   if (!SR.table || !SR.table.feed) return;
   let first = true;
   // at a table other players' rolls play here in 3D (D3, §6), and a remote roll without three.js shows nothing:
@@ -419,7 +421,8 @@ function srMenuRow(){
     + helpQ('table') + '<button class="sw" role="switch" data-act="srshare" aria-checked="'+SR.share+'" aria-label="{{attr:sheet.shared.shareMyRolls}}"><span></span></button></div>'
     // this device: play the others' dice over the screen (2a), on unless switched off
     + '<div style="height:8px"></div><div class="menulink srmenu static"><span class="mico" aria-hidden="true">🔶</span><span class="dst"><b>{{sheet.shared.othersDice}}</b><span>{{sheet.shared.othersDiceSub}}</span></span>'
-    + '<button class="sw" role="switch" data-act="srothers" aria-checked="'+(ui.othersDice !== false)+'" aria-label="{{attr:sheet.shared.othersDice}}"><span></span></button></div>';
+    + '<button class="sw" role="switch" data-act="srothers" aria-checked="'+(ui.othersDice !== false)+'" aria-label="{{attr:sheet.shared.othersDice}}"><span></span></button></div>'
+    + hoMenuRow();   // ☰ → 📜 Handouts (§23c, #339)
 }
 // the "Rolling to" picker is a <select>: a change, not a click
 document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('select[data-act="srtable"]'); if (s) srSetTable(s.value); });

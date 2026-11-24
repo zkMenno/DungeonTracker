@@ -2832,3 +2832,16 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .redorow { justify-content: flex-end; }
 .minerow { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .qrmine { margin-inline-start: auto; }
+
+/* ── Handouts on the sheet (§23c, #339): the list and one handout, in the app's own window (.modal .mbox) ────────── */
+.mbox.hobox{max-width:560px;display:grid;gap:12px;max-height:calc(100dvh - 32px);box-sizing:border-box}
+.mbox.hobox h3{overflow-wrap:anywhere;text-wrap:balance}
+.holist{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:50dvh;overflow-y:auto;overscroll-behavior:contain}
+.hoopen{width:100%;justify-content:flex-start;text-align:left;min-height:44px;min-width:0}
+.honame{min-width:0;overflow-wrap:anywhere}
+.mbox.hobox p.hotext{margin:0;color:var(--ink);white-space:pre-wrap;font-size:1.0625rem;line-height:1.5;max-height:60dvh;overflow-y:auto;overscroll-behavior:contain}
+.hopic{display:grid;place-items:center;min-height:0}
+.hopic img{max-width:100%;max-height:calc(100dvh - 200px);object-fit:contain;border-radius:8px}
+.mbox.hobox .mbtns{display:flex;justify-content:flex-end;gap:8px}
+.chip.npin{font-size:.75rem}
+.ndmedit{font-style:italic}

@@ -247,5 +247,32 @@
     "noMap": "Add a map first: the fog lies over the map’s picture.",
     "underTag": "under fog, hidden from players",
     "tooFine": "That fog is too detailed to save. Paint bigger shapes, or use the rectangle."
+  },
+  "handouts": {
+    "button": "Handouts",
+    "buttonN": "Handouts ({n})",
+    "title": "Handouts",
+    "close": "Close",
+    "empty": "Nothing handed out yet. When the DM shows the table something, it opens here.",
+    "emptyDm": "Show the table a picture or a note: it opens on every seated phone and the tablet, and stays in this list until you remove it.",
+    "picture": "Picture",
+    "showAgain": "Show again",
+    "remove": "Remove",
+    "removeSure": "Remove for everyone",
+    "newTitle": "Show something new",
+    "titleLabel": "Title (optional)",
+    "noteLabel": "Note (up to 1,000 characters)",
+    "upload": "Upload a picture",
+    "library": "From the art library",
+    "libraryLoading": "Opening the art library…",
+    "libraryEmpty": "The art library has no pictures yet.",
+    "showNote": "Show the note",
+    "writeFirst": "Write the note first.",
+    "storage": "Your handout pictures: {used} of {quota}. This table: {n} of {max} handouts.",
+    "uploading": "Uploading the picture…",
+    "shown": "Shown to the table.",
+    "removed": "Removed for everyone.",
+    "viewer": "Handout",
+    "picFailed": "The picture didn’t load. Check the connection and open it again."
   }
 }

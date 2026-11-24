@@ -1515,3 +1515,16 @@ details.dmbecome:not([open]){gap:0}
 .dmjoin code{font-size:1.15rem;letter-spacing:.08em}
 .dmjoin .dmqr{justify-self:start;background:#fff;padding:6px;border-radius:10px;line-height:0}
 .dmjoin .dmqr svg{max-width:min(220px,100%);height:auto}
+
+/* ── DM screen: 📓 DM journal and the party log (web/dm-journal.js, #339) ─────────────────────────────────────────── */
+.dmjtext{font:inherit;font-size:1rem;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:88px;width:100%;box-sizing:border-box;resize:vertical}
+.dmjtext:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
+.dmjournal .dmmsg:empty{display:none}
+.dmjh{font-size:1.0625rem;margin:18px 0 4px}
+.dmjlist{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.dmjrow{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px;min-width:0}
+.dmjrow.pinned{border-color:var(--brass)}
+.dmjbody{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.dmjmeta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;justify-content:space-between}
+.dmjacts{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.dmjournal .dmjacts .btn.small,.dmjournal .saverow .btn.small{min-height:44px;padding:6px 14px}
