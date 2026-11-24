@@ -154,24 +154,29 @@ DRAW['marilith'] = (s('M15 22L5 14M15 27L3 27M16 32L6 40M33 22L41 17M33 27L45 27
     + s('M3 12L8 16M2 27H6M4 42L8 38M44 23.5L39 19M46 27H42M44 42L40 38')
     + b('M15 33C10 37 11 43 17 44.5C24 46 32 45 35 41C37 37 34 34 31 33') + b('M17 13C17 7 31 7 31 13V21C31 26 28 29 24 29C20 29 17 26 17 21Z')
     + s('M17 13C15 19 15 26 16 32M31 13C33 19 33 26 32 32') + f('M20 18L23 19.5L20 20.5ZM28 18L25 19.5L28 20.5Z') + s('M22 25Q24 26 26 25'))
-# lamia: a woman's face crowned with a jewelled band, a lion's mane of hair around it
-DRAW['lamia'] = (b('M24 4C11 4 6 14 7 24C8 33 11 40 15 44H33C37 40 40 33 41 24C42 14 37 4 24 4Z')
-    + tb('M17 17C17 12 31 12 31 17V26C31 32 28 35 24 35C20 35 17 32 17 26Z') + s('M17 17C17 12 31 12 31 17V26C31 32 28 35 24 35C20 35 17 32 17 26Z')
-    + s('M16.5 14.5Q24 9 31.5 14.5M10 20L13 22M9 28L12.5 29M38 20L35 22M39 28L35.5 29') + cf(24, 11.4, 1.5)
-    + f('M19.5 20.5L23 22L19.5 23ZM28.5 20.5L25 22L28.5 23Z') + s('M22 29.5Q24 30.5 26 29.5'))
-# rakshasa: a tiger's face under a jewelled turban
-DRAW['rakshasa'] = (b('M12 26C12 20 18 17 24 17C30 17 36 20 36 26C36 35 31 42 24 42C17 42 12 35 12 26Z')
-    + b('M11 19C9 13 13 6 24 6C35 6 39 13 37 19C33 16 29 15 24 15C19 15 15 16 11 19Z') + s('M14 11Q24 15 34 11') + b('M24 9L26.5 12L24 15L21.5 12Z')
-    + s('M13.5 26L17 27M13 31.5L16.5 31.5M34.5 26L31 27M35 31.5L31.5 31.5M24 18.5V22') + f('M18.5 24.5L22.5 26L18.5 27.5ZM29.5 24.5L25.5 26L29.5 27.5Z')
-    + f('M21.5 32Q24 30.5 26.5 32Q24 35 21.5 32Z') + s('M24 34.5V36.5M20 38Q24 40 28 38'))
+# lamia: a lion's mane around a calm woman's face, a simple crown (#332: fewer parts, was busy at 40 px)
+DRAW['lamia'] = (b('M24 3C35 3 43 11 43 23C43 30 41 35 38 39C35 43 30 45 24 45C18 45 13 43 10 39C7 35 5 30 5 23C5 11 13 3 24 3Z')
+    + tb('M15 21C15 14 33 14 33 21V28C33 35 29 39 24 39C19 39 15 35 15 28Z') + s('M15 21C15 14 33 14 33 21V28C33 35 29 39 24 39C19 39 15 35 15 28Z')
+    + b('M15.5 16L17 8.5L21 12.5L24 6.5L27 12.5L31 8.5L32.5 16C27 14 21 14 15.5 16Z')
+    + f('M18 24L22.5 25.5L18 27ZM30 24L25.5 25.5L30 27Z') + s('M21.5 33Q24 34.5 26.5 33'))
+# rakshasa: a big tiger's face, bold stripes, under a domed turban with one jewel (#332: fewer, bolder parts)
+DRAW['rakshasa'] = (b('M8 27C8 21 14 18 24 18C34 18 40 21 40 27C40 37 33 45 24 45C15 45 8 37 8 27Z')
+    + b('M9 22C7 12 14 4 24 4C34 4 41 12 39 22C34 18.5 29 17.5 24 17.5C19 17.5 14 18.5 9 22Z') + b('M24 7.5L27.5 11L24 14.5L20.5 11Z')
+    + s('M8.5 30L14.5 31M10 37L15.5 35.5M39.5 30L33.5 31M38 37L32.5 35.5M24 20.5V24.5')
+    + f('M16 26.5L21.5 28.5L16 30.5ZM32 26.5L26.5 28.5L32 30.5Z') + f('M20.5 34Q24 32 27.5 34Q24 38 20.5 34Z') + s('M24 37.5V39.5M19.5 41Q24 43.5 28.5 41'))
 # axe beak: a tall bird's head with a huge hatchet-shaped beak on a long neck
 DRAW['axe-beak'] = (b('M17 46C15 38 15 32 17 26L23 27C22 33 22 39 24 46Z') + b('M10 20C10 13 15 9 21 10C24 10.5 26 12 27 14L41 11C43 16 43 24 41 29L27 25C25 28 22 29 18 29C13 29 10 25 10 20Z')
     + s('M27 14V25M27 19.5H40') + cf(19, 17.5, 1.9) + s('M13 12L9 8M16 10.5L14 6'))
-# behir: a long snake-like body with many short legs under a horned, crocodile-like head breathing a spark
-DRAW['behir'] = (b('M6 38C10 34 16 34 20 37C24 40 30 40 34 37C37 35 41 35 43 38C41 42 36 43 33 41C29 44 23 44 19 41C15 38 11 39 8 42Z')
-    + s('M11 39L10 43.5M16 37L15.5 42M24 41L24 45.5M30 40L31 44.5M36 37.5L37.5 41.5')
-    + b('M10 24C10 17 15 13 22 13L33 15C37 16 38 19 36 21L33 22L37 26C37 29 33 30 30 28L24 27C20 30 13 30 10 24Z')
-    + b('M16 15L7 6L12 16ZM21 13.5L15 4L19 14.5Z') + cf(20.5, 19, 1.7) + s('M24 24L36 26') + b('M38 22L43 19L41 23.5L45 23'))
+# behir: one long thick body in a big S under a horned crocodile head, short legs along it, a spark at the jaws
+# (#332: the old body was too small to read at 40 px)
+BEHIR = 'M17 21C9 25 6 33 10 39C14 44 22 43 25 37C28 31 33 29 38 32C42 35 42 40 38 43'
+def band(p, w=9.6):
+    # a thick body as one path: an ink outline, then the token's colour and the accent inside it (#332)
+    return (f'<path d="{p}" stroke-width="{w}"/>' + f'<path d="{p}" style="stroke:var(--tb,Canvas)" stroke-width="{w-4.8}"/>'
+            + f'<path d="{p}" style="stroke:var(--ia);stroke-opacity:var(--iao,.35)" stroke-width="{w-4.8}"/>')
+DRAW['behir'] = (s('M5.5 28L1.8 26.5M4.5 35L1 36M8.5 42L6.5 45.5M17 45L17 48M27 41.5L30 44M33.5 26L33 22.5M42 31L45.5 29M44 39L47 40.5') + band(BEHIR)
+    + b('M8 18C6 12 11 7 18 7L32 8.5C36.5 9 37.5 12.5 35 14L31 15L35 17C35 20 31 21 28.5 20L20 20C15 23 10 22.5 8 18Z')
+    + b('M11.5 9.5L5 2.5L14 7.5ZM17 7.2L14.5 0.5L20.5 7Z') + cf(17.5, 12.5, 1.8) + s('M21 17L33 16.5') + b('M37 15.5L42.5 12.5L41 16.5L45.5 16.5L39.5 20Z'))
 # merrow: a brutish face with fin ears, a fanged underbite and weedy hair
 DRAW['merrow'] = (b('M14 20L4 16L6 30L14 28ZM34 20L44 16L42 30L34 28Z') + s('M7 20.5L13 22.5M8 25.5L13.5 25.5M41 20.5L35 22.5M40 25.5L34.5 25.5')
     + b('M14 16C14 9 34 9 34 16V30C34 37 30 41 24 41C18 41 14 37 14 30Z') + s('M15 13C16 9 18 8 19 10C20 7 23 7 24 9C25 7 28 7 29 10C30 8 32 9 33 13')

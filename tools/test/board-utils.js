@@ -126,5 +126,26 @@ check('…JSON.stringify alone would have called them different (the bug)', JSON
 const hs = b.histOf([{ id: 'a', by: 'u1' }, { id: 'b', by: 'u2' }], [{ id: 'c', by: 'u3' }]);
 check('histOf: the lengths and the last entry of each list', hs.u === 2 && hs.r === 1 && hs.lu.id === 'b' && hs.lu.by === 'u2' && hs.lr.id === 'c', hs);
 check('…empty or missing lists: 0 and null', JSON.stringify(b.histOf(null, [])) === '{"u":0,"r":0,"lu":null,"lr":null}');
+// everyday NPCs (#332): a role from the book shows the role's icon with its species and age marks, never its stat
+// block's monster icon; a chosen look still wins; Name only sends none of it; an undrawn role or a bad species sends nothing extra
+const nf = b.foesSummary({ types: {
+    inn: { src: '2024:commoner', role: 'innkeeper', sp: 'dwarf', age: 'old', name: 'Innkeeper' },
+    smi: { src: '2024:commoner', role: 'blacksmith', name: 'Blacksmith' },
+    dis: { src: '2024:commoner', role: 'innkeeper', sp: 'elf', look: 'none', name: 'Innkeeper' },
+    odd: { src: '2024:commoner', role: 'dragon-tamer', sp: 'kobold', age: 'ancient', name: 'Tamer' } },
+  copies: [{ id: 'inn1', t: 'inn', name: 'Innkeeper', max: 4, hp: 4 }, { id: 'smi1', t: 'smi', name: 'Blacksmith', max: 4, hp: 4 },
+    { id: 'dis1', t: 'dis', name: 'Innkeeper', max: 4, hp: 4 }, { id: 'odd1', t: 'odd', name: 'Tamer', max: 4, hp: 4 },
+    { id: 'inn2', t: 'inn', name: 'Innkeeper 2', max: 4, hp: 4, vis: 'n' }] });
+const nby = Object.fromEntries(nf.map(f => [f.id, f]));
+check('an NPC role: its role, species and age, no monster id', nby.inn1.nr === 'innkeeper' && nby.inn1.ns === 'dwarf' && nby.inn1.na === 'old' && !('mi' in nby.inn1), nby.inn1);
+check('a human adult NPC: the role only, no marks', nby.smi1.nr === 'blacksmith' && !('ns' in nby.smi1) && !('na' in nby.smi1), nby.smi1);
+check('a chosen look wins: no role sent', !('nr' in nby.dis1) && !('ns' in nby.dis1), nby.dis1);
+check('an undrawn role falls back to the stat block\'s icon, an unknown species or age is never sent', !('nr' in nby.odd1) && !('ns' in nby.odd1) && !('na' in nby.odd1) && nby.odd1.mi === 'commoner', nby.odd1);
+check('Name only: no role either', !('nr' in nby.inn2) && !('ns' in nby.inn2), nby.inn2);
+const fu = require('../../server/pb_hooks/foes_utils.js');
+const ct = fu.cleanType({ id: 'abcd1', name: 'Innkeeper', hp: 4, src: '2024:commoner', role: 'innkeeper', sp: 'gnome', age: 'young' });
+const ch = fu.cleanType({ id: 'abcd2', name: 'Innkeeper', hp: 4, role: 'innkeeper', sp: 'human', age: 'adult' }), cb = fu.cleanType({ id: 'abcd3', name: 'X', hp: 4, role: 'Bad Role<', sp: 'gnome', age: 'young' });
+check('the server keeps an NPC type\'s role, species and age; human and adult are the plain drawing; a bad role keeps none of it',
+  ct.role === 'innkeeper' && ct.sp === 'gnome' && ct.age === 'young' && ch.role === 'innkeeper' && !('sp' in ch) && !('age' in ch) && !('role' in cb) && !('sp' in cb), [ct, ch, cb]);
 
 if (failed) { console.log(failed + ' failed'); process.exit(1); }

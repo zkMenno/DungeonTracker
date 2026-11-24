@@ -130,6 +130,7 @@ function showTab(k){
   document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab===k)));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.dataset.panel===k));
   tabIntoView(); tabEdges(); paintPager(); paintJump();
+  if (k === 'gear') paintItemIcons();   // the item drawings, only once the Gear tab shows (§11, #332)
   // the first change of tab brings the "Arrange it" tips (§99, #82), once the new tab has settled
   if (was && was !== k && typeof tipsMeet === 'function') setTimeout(() => tipsMeet(2), 500);
 }

@@ -20,6 +20,8 @@ const CONDS = ["Blinded", "Charmed", "Deafened", "Frightened", "Grappled", "Inca
 const goodId = s => typeof s === "string" && /^[a-z0-9]{4,12}$/.test(s);
 // an enemy type's token look (#278): "" (from its creature type), "none" (initial only) or one of board_utils.js LOOKS
 const LOOK_OK = ["none", "swarm", "beast", "undead", "dragon", "humanoid", "monstrosity", "fiend", "elemental", "giant", "construct", "plant", "fey", "celestial", "aberration", "ooze"];
+// the 2024 SRD species an everyday NPC may be (#332; data/art/npcs.json), human first: the plain drawing, never stored
+const NPC_SP = ["human", "aasimar", "dragonborn", "dwarf", "elf", "gnome", "goliath", "halfling", "orc", "tiefling"];
 const num = (v, lo, hi, d) => { v = Math.round(+v); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
 // drops lone surrogates (half an emoji), keeps whole pairs (no lookbehind: the server's script engine is older)
 function whole(s) {
@@ -65,6 +67,14 @@ function cleanType(o, id) {
     la: num(o.la, 0, 5, 0), ab: six(o.ab, 1, 30), sv: six(o.sv, -10, 20),
     x: longTxt(o.x, 2600), src: txt(o.src, 50), cr: txt(o.cr, 6), kind: txt(o.kind, 60), u: num(o.u, 0, 9e15, 0) };
   if (LOOK_OK.indexOf(o.look) >= 0) t.look = o.look;   // only when the DM chose one: types saved before #278 stay as they were
+  // an everyday NPC role from the monster book (#293, e.g. "innkeeper") and, for it only, its species and age (#332):
+  // the board shows the role's icon with their marks. Human and adult are the plain drawing, so they aren't stored.
+  // Types saved before #332 have none and stay as they were.
+  if (typeof o.role === "string" && o.role.length <= 40 && /^[a-z0-9]+(?:-[a-z0-9]+){0,5}$/.test(o.role)) {
+    t.role = o.role;
+    if (NPC_SP.indexOf(o.sp) > 0) t.sp = o.sp;
+    if (o.age === "young" || o.age === "old") t.age = o.age;
+  }
   return t;
 }
 // A type for the bestiary: refused (a readable error, the route makes it a 400) when it isn't one or is too big
@@ -118,4 +128,4 @@ function stable(v) {
 }
 const same = (a, b) => stable(a) === stable(b);
 
-module.exports = { same, cleanType, checkType, checkFight, goodId, MAX_LIB, MAX_COPIES, TYPE_BYTES, FIGHT_BYTES };
+module.exports = { NPC_SP, same, cleanType, checkType, checkFight, goodId, MAX_LIB, MAX_COPIES, TYPE_BYTES, FIGHT_BYTES };

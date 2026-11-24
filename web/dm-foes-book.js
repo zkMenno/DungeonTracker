@@ -40,13 +40,13 @@
   // proficient saves ({dex: 6}; the rest use the scores) and the legendary actions a round
   const typeFromBook = (m, ed) => cleanType({ name: m.n, ac: m.ac, hp: m.hp, hpf: m.hf || '', ib: m.ib, atk: m.a.map(a => ({ n: a[0], hit: a[1], dmg: a[2], rc: a[3] })),
     la: m.la, ab: m.ab, sv: ABS.map(k => m.sv && typeof m.sv === 'object' && Object.prototype.hasOwnProperty.call(m.sv, k) ? m.sv[k] : null),
-    x: m.x, src: ed + ':' + m.i, cr: m.cr, kind: [m.s, m.t].filter(Boolean).join(' ') });
+    x: m.x, src: ed + ':' + m.i, cr: m.cr, kind: [m.s, m.t].filter(Boolean).join(' '), role: m.role });   // role: an everyday NPC's (#332: its token icon)
   function fromBook(key, toFight){
     const B = S.book, k = key.indexOf(':'), ed = key.slice(0, k), at = key.indexOf('@'), mid = key.slice(k + 1, at > 0 ? at : undefined);
     let m = (B.data[ed] ? B.data[ed].m : []).find(e => e.i === mid); if (!m) return;
     if (at > 0) {   // an NPC role: its stat block under the role's name
       const r = (B.roles || []).find(x => x.i === key.slice(at + 1)); if (!r || r.s[ed] !== mid) return;
-      m = Object.assign({}, m, { n: r.n });
+      m = Object.assign({}, m, { n: r.n, role: r.i });
     }
     const ty = typeFromBook(m, ed), same = t => t.src === ty.src && t.name === ty.name;   // Innkeeper and Commoner share a stat block, not a type
     if (!toFight) {

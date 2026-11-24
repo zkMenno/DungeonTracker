@@ -528,6 +528,32 @@
       "fNotes": "Text: Notes: traits to remember",
       "fLook": "Text: label for the enemy token look picker (#278)",
       "fLookHelp": "Text: help under the token look picker",
+      "fSpecies": "Text: label for an everyday NPC’s species picker on the enemy form (#332); the species shows as a badge on its token",
+      "fAge": "Text: label for an everyday NPC’s age picker on the enemy form (#332)",
+      "fWhoHelp": "Text: help under the species and age pickers: where the marks show on the token",
+      "species": {
+        "_": [
+          "An everyday NPC’s species, in the enemy form’s picker (#332)"
+        ],
+        "human": "Text: the 2024 SRD species name, in the species picker",
+        "aasimar": "Text: the 2024 SRD species name, in the species picker",
+        "dragonborn": "Text: the 2024 SRD species name, in the species picker",
+        "dwarf": "Text: the 2024 SRD species name, in the species picker",
+        "elf": "Text: the 2024 SRD species name, in the species picker",
+        "gnome": "Text: the 2024 SRD species name, in the species picker",
+        "goliath": "Text: the 2024 SRD species name, in the species picker",
+        "halfling": "Text: the 2024 SRD species name, in the species picker",
+        "orc": "Text: the 2024 SRD species name, in the species picker",
+        "tiefling": "Text: the 2024 SRD species name, in the species picker"
+      },
+      "age": {
+        "_": [
+          "An everyday NPC’s age, in the enemy form’s picker (#332)"
+        ],
+        "young": "Text: an age choice in the age picker (Adult: no mark)",
+        "adult": "Text: an age choice in the age picker (Adult: no mark)",
+        "old": "Text: an age choice in the age picker (Adult: no mark)"
+      },
       "fPic": "Text: label for the DM’s own token picture on the enemy form (#278 job 2)",
       "picAdd": "Button: upload a token picture for this enemy",
       "picChange": "Button: replace the enemy’s token picture",
@@ -550,6 +576,7 @@
           "Text: a book monster: the token shows its own drawn icon, or its creature type’s until that is drawn",
           "{kind} is the creature type’s name, e.g. Undead."
         ],
+        "autoRole": "Text: an everyday NPC role (Innkeeper, Blacksmith…): the token shows that role’s own drawn icon",
         "none": "Text: token shows the initial only",
         "swarm": "Text: creature type name Swarm",
         "beast": "Text: creature type name Beast",
