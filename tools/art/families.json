@@ -1342,5 +1342,51 @@
     "roper": {}
    }
   }
+ },
+ "npcs": {
+  "about": "Everyday NPC roles (#293): part 5 of the icon set, one drawing per role; the species, age and accent marks in data/art/npcs.json layer on it. Written by tools/art/npcs.py.",
+  "families": {
+   "innkeeper": {"part": 5, "acc": "#C08A4A", "ids": {"innkeeper": {}}},
+   "barkeep": {"part": 5, "acc": "#B0703A", "ids": {"barkeep": {}}},
+   "cook": {"part": 5, "acc": "#C9A56A", "ids": {"cook": {}}},
+   "blacksmith": {"part": 5, "acc": "#7A5A44", "ids": {"blacksmith": {}}},
+   "merchant": {"part": 5, "acc": "#A8823A", "ids": {"merchant": {}}},
+   "shopkeeper": {"part": 5, "acc": "#9A7A50", "ids": {"shopkeeper": {}}},
+   "alchemist": {"part": 5, "acc": "#5E9A6A", "ids": {"alchemist": {}}},
+   "apothecary": {"part": 5, "acc": "#6F8F55", "ids": {"apothecary": {}}},
+   "healer": {"part": 5, "acc": "#D8C9A0", "ids": {"healer": {}}},
+   "sage": {"part": 5, "acc": "#6A6FA0", "ids": {"sage": {}}},
+   "librarian": {"part": 5, "acc": "#7A6A8A", "ids": {"librarian": {}}},
+   "scribe": {"part": 5, "acc": "#8A7A5A", "ids": {"scribe": {}}},
+   "wizards-apprentice": {"part": 5, "acc": "#5A6AB0", "ids": {"wizards-apprentice": {}}},
+   "bard": {"part": 5, "acc": "#B0507A", "ids": {"bard": {}}},
+   "entertainer": {"part": 5, "acc": "#C0603A", "ids": {"entertainer": {}}},
+   "farmer": {"part": 5, "acc": "#8A9A4A", "ids": {"farmer": {}}},
+   "miner": {"part": 5, "acc": "#7A6A5A", "ids": {"miner": {}}},
+   "fisher": {"part": 5, "acc": "#4A7A9A", "ids": {"fisher": {}}},
+   "hunter": {"part": 5, "acc": "#5A7A44", "ids": {"hunter": {}}},
+   "woodcutter": {"part": 5, "acc": "#7A5A3A", "ids": {"woodcutter": {}}},
+   "sailor": {"part": 5, "acc": "#3F6A8F", "ids": {"sailor": {}}},
+   "ship-captain": {"part": 5, "acc": "#2F4F7A", "ids": {"ship-captain": {}}},
+   "stable-hand": {"part": 5, "acc": "#9A7A4A", "ids": {"stable-hand": {}}},
+   "messenger": {"part": 5, "acc": "#B09A4A", "ids": {"messenger": {}}},
+   "beggar": {"part": 5, "acc": "#7A7066", "ids": {"beggar": {}}},
+   "street-urchin": {"part": 5, "acc": "#8A7A6A", "ids": {"street-urchin": {}}},
+   "child": {"part": 5, "acc": "#C9A06A", "ids": {"child": {}}},
+   "elder": {"part": 5, "acc": "#8A8070", "ids": {"elder": {}}},
+   "town-crier": {"part": 5, "acc": "#B04A3A", "ids": {"town-crier": {}}},
+   "mayor": {"part": 5, "acc": "#A8863A", "ids": {"mayor": {}}},
+   "magistrate": {"part": 5, "acc": "#3F3F5A", "ids": {"magistrate": {}}},
+   "tax-collector": {"part": 5, "acc": "#5A5A44", "ids": {"tax-collector": {}}},
+   "royal": {"part": 5, "acc": "#7A3A8A", "ids": {"royal": {}}},
+   "courtier": {"part": 5, "acc": "#A0507A", "ids": {"courtier": {}}},
+   "servant": {"part": 5, "acc": "#8A8A80", "ids": {"servant": {}}},
+   "monk": {"part": 5, "acc": "#C08A3A", "ids": {"monk": {}}},
+   "hermit": {"part": 5, "acc": "#6A7A5A", "ids": {"hermit": {}}},
+   "fortune-teller": {"part": 5, "acc": "#8A3A8A", "ids": {"fortune-teller": {}}},
+   "smuggler": {"part": 5, "acc": "#4A5A4A", "ids": {"smuggler": {}}},
+   "fence": {"part": 5, "acc": "#5A4A6A", "ids": {"fence": {}}},
+   "caravan-master": {"part": 5, "acc": "#9A6A3A", "ids": {"caravan-master": {}}}
+  }
  }
 }

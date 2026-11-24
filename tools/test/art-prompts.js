@@ -56,5 +56,43 @@ ok('no banned word (owners, artists, "style of", product identity) in any prompt
 // the test's own list works (a check that can't fail checks nothing)
 ok('banned-word check catches a planted name', RE.test('Beholder, a large aberration') && RE.test('in the style of someone') && !RE.test('Goblin, a small goblinoid humanoid'));
 
-console.log(bad ? '\nFAILED' : '\nall art-prompts checks passed (' + rows.length + ' prompts)');
+// ── NPCs (#293): data/art/npcs.json (tools/art/npcs.py) and the npcs block of tools/art/families.json ──────────────
+// Menno's lists in #293, written out here so a role or stat block left out of the file fails the test.
+const NPC_SRD = ['acolyte', 'archmage', 'assassin', 'bandit', 'bandit-captain', 'berserker', 'commoner', 'cultist', 'cult-fanatic',
+  'cultist-fanatic', 'druid', 'gladiator', 'guard', 'guard-captain', 'knight', 'mage', 'noble', 'pirate', 'pirate-captain', 'priest',
+  'priest-acolyte', 'scout', 'spy', 'thug', 'tough', 'tough-boss', 'tribal-warrior', 'veteran', 'warrior-infantry', 'warrior-veteran'];
+const NPC_ROLES = ['innkeeper', 'barkeep', 'cook', 'blacksmith', 'merchant', 'shopkeeper', 'alchemist', 'apothecary', 'healer', 'sage',
+  'librarian', 'scribe', 'wizards-apprentice', 'bard', 'entertainer', 'farmer', 'miner', 'fisher', 'hunter', 'woodcutter', 'sailor',
+  'ship-captain', 'stable-hand', 'messenger', 'beggar', 'street-urchin', 'child', 'elder', 'town-crier', 'mayor', 'magistrate',
+  'tax-collector', 'royal', 'courtier', 'servant', 'monk', 'hermit', 'fortune-teller', 'smuggler', 'fence', 'caravan-master'];
+const SPECIES_2024 = ['aasimar', 'dragonborn', 'dwarf', 'elf', 'gnome', 'goliath', 'halfling', 'human', 'orc', 'tiefling'];
+let NP;
+try { NP = read('data/art/npcs.json'); } catch (e) { ok('data/art/npcs.json exists and parses (python3 tools/art/npcs.py)', false, e.message); process.exit(1); }
+const FAM = read('tools/art/families.json'), monFam = FAM.families || {}, npcFam = (FAM.npcs || {}).families || {};
+const monOwner = {}; for (const [f, v] of Object.entries(monFam)) for (const i of Object.keys(v.ids || {})) monOwner[i] = f;
+const bookIds = books.map(b => new Set(b.map(m => m.i)));   // [2014, 2024]
+const srdN = NP.srd || [], roleN = NP.roles || [];
+// the role checks as a function, so the test can show it catches a role left out (a check that can't fail checks nothing)
+const missingRoles = rs => NPC_ROLES.filter(i => !rs.some(r => r.i === i));
+ok('every SRD NPC stat block from #293 is listed (' + NPC_SRD.length + ')', NPC_SRD.every(i => srdN.some(r => r.i === i)), NPC_SRD.filter(i => !srdN.some(r => r.i === i)));
+ok('every SRD NPC is a monster in a book and has its monster family', srdN.every(r => ids.has(r.i) && monOwner[r.i] && r.family === monOwner[r.i]), srdN.filter(r => !(ids.has(r.i) && r.family === monOwner[r.i])).map(r => r.i));
+ok('every everyday role from #293 is listed (' + NPC_ROLES.length + ')', missingRoles(roleN).length === 0, missingRoles(roleN));
+ok('role check catches a role left out', missingRoles(roleN.filter(r => r.i !== 'innkeeper')).join() === 'innkeeper');
+ok('no role twice, and no role id that is a monster id or monster family', new Set(roleN.map(r => r.i)).size === roleN.length && roleN.every(r => !ids.has(r.i) && !monFam[r.i]), roleN.filter(r => ids.has(r.i) || monFam[r.i]).map(r => r.i));
+ok('every role borrows a stat block that is in each book', roleN.every(r => r.stats && bookIds[1].has(r.stats['2024']) && bookIds[0].has(r.stats['2014'])), roleN.filter(r => !(r.stats && bookIds[1].has(r.stats['2024']) && bookIds[0].has(r.stats['2014']))).map(r => r.i));
+ok('every role has its own family in families.json (npcs, part 5)', roleN.every(r => r.family === r.i && npcFam[r.i] && npcFam[r.i].part === 5 && Object.keys(npcFam[r.i].ids || {}).join() === r.i && npcFam[r.i].acc === r.acc && /^#[0-9A-F]{6}$/i.test(r.acc)), roleN.filter(r => !(npcFam[r.i] && npcFam[r.i].part === 5)).map(r => r.i));
+ok('no NPC family without a role', Object.keys(npcFam).every(f => roleN.some(r => r.i === f)), Object.keys(npcFam).filter(f => !roleN.some(r => r.i === f)));
+ok('every role comes in young, adult or old only', roleN.every(r => Array.isArray(r.ages) && r.ages.length && r.ages.every(a => ['young', 'adult', 'old'].includes(a))));
+ok('species marks are the 10 2024 SRD species, each with a mark and words', JSON.stringify(Object.keys(NP.species || {}).sort()) === JSON.stringify(SPECIES_2024) && Object.values(NP.species).every(s => s.n && s.mark && s.noun && typeof s.with === 'string'));
+ok('ages young, adult, old and at least 6 accent colours', JSON.stringify(Object.keys(NP.ages || {})) === '["young","adult","old"]' && Object.values(NP.accents || {}).length >= 6 && Object.values(NP.accents).every(c => /^#[0-9A-F]{6}$/i.test(c)));
+ok('NPC style is the base style worded for a person', NP.style === P.style.replace(/creature/g, 'character') && NP.negative === P.negative);
+const npcAll = srdN.concat(roleN);
+const npcBadP = npcAll.filter(r => !r.prompt || r.prompt.length > 700 || !r.prompt.startsWith(r.n + ',') || !r.prompt.endsWith(NP.style) || !/\{who\}.*\{with\}/.test(r.tpl || '') || !r.desc || r.desc.length > 300);
+ok('every NPC has a prompt (starts with its name, ends with the style, at most 700 chars) and a {who}…{with} template', npcBadP.length === 0, npcBadP.map(r => r.i));
+const npcHits = [...npcAll.map(r => [r.i, r.prompt + ' ' + r.tpl]), ...Object.entries(NP.species || {}).map(([k, s]) => [k, s.noun + s.with + ' ' + s.mark])].filter(([, s]) => RE.test(s || ''));
+ok('no banned word in any NPC prompt or species text', npcHits.length === 0, npcHits.map(([k, s]) => k + ': ' + (s.match(RE) || [])[2]));
+const npcArt = npcAll.filter(r => /\ba [aeiou]/i.test(r.desc));
+ok('NPC articles right', npcArt.length === 0, npcArt.map(r => r.desc));
+
+console.log(bad ? '\nFAILED' : '\nall art-prompts checks passed (' + rows.length + ' monster prompts, ' + npcAll.length + ' NPC prompts)');
 process.exit(bad);

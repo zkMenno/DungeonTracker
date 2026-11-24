@@ -593,6 +593,7 @@
       "bookFailed": "Shown when the monster list could not be loaded.",
       "bookNone": "Shown when the search finds nothing.",
       "bookMeta": "Under a monster in the book. {cr} challenge rating, {kind} its size and type, {ac} armour class, {hp} hit points.",
+      "bookNpc": "Before bookMeta for an everyday NPC role from the search (#293: Innkeeper…). {via} the stat block it borrows (Commoner).",
       "bookAdd": "Button on a monster in the book: puts copies in the fight.",
       "bookSave": "Button on a monster in the book: keeps it in My enemies.",
       "bookMore": "Button under the monster results. {left} is how many are still hidden.",
