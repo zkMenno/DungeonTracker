@@ -207,6 +207,11 @@ async function bootStore(){
     // was never replaced after a sync): this page's fresh tracker takes its place
     // (all but the Grow tab's plan, which outlives a sync: its newer entries are merged in first, §3 planTake)
     if (!VIEW && typeof r.stamp === 'string' && typeof DATA.syncedAt === 'string' && r.stamp < DATA.syncedAt) { planTake(r); growRemote(); save(); if (addedMoved()) addedChanged(); return; }
+    // the stored copy is from a later full sync (another device synced the whole character since this page loaded,
+    // #312): reload to the new version now, not at this page's next save, which would throw that change away.
+    // Not on a page opened from the device's offline copy (window.SHEET.fromCopy): its reloads are capped by the boot
+    // (web/sheet-boot.js copy-reload), and each of the other device's saves would otherwise reload it every 30 s
+    if (!VIEW && newerSync(r.stamp) && !(window.SHEET && window.SHEET.fromCopy)) return syncedElsewhere();
     if (r.stamp !== DATA.syncedAt) return;
     // another device brought in some parts from D&D Beyond since this page loaded: reload to get them, as for a sync
     // (this device's unsent changes stay on it: same stamp, merged after the reload)
