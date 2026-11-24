@@ -134,7 +134,7 @@ s, r = mv(ta, ca['id'], 7, 0); check('…3 more is past their speed (400)', s ==
 s, r = mv(ta, ca['id'], 7, 3, dash=True); check('…with Dash, up to twice (7 of 12)', s == 200, r)
 s, r = req('POST', '/api/board/move', {'table': T, 'id': ca['id'], 'x': 14, 'y': 3, 'dash': True, 'over': True}, ta)
 rec = req('GET', '/api/collections/boards/records/' + r['board']['id'], None, ta)[1] if s == 200 else {}
-check('…past even that once the player confirms ("Move anyway?"): it goes and the history says 2 squares past', s == 200 and (rec.get('undo') or [{}])[-1].get('o') == 2, [s, r, rec.get('undo')])
+check('…past even that once the player confirms ("Move anyway?"): it goes and the history says 2 squares past', s == 200 and ((rec.get('hist') or {}).get('lu') or {}).get('o') == 2, [s, r, rec.get('hist')])   # the history's last entry (#329)
 s, r = req('POST', '/api/board/move', {'table': T, 'id': cb['id'], 'x': 6, 'y': 6, 'over': True}, tb)
 check('…but over never moves a token out of its turn (400)', s == 400, r)
 s, r = mv(td, cb['id'], 30, 30); check('…the DM moves anyone, however far', s == 200, r)

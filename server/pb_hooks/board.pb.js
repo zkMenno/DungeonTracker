@@ -115,6 +115,22 @@ onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_ho
 onRecordAfterCreateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "seat", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");
 onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "seat", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");
 onRecordAfterDeleteSuccess((e) => { e.next(); try { const B = require(`${__hooks}/board_hooks.js`); B.partySafe(e.app, "seat", e.record); B.linksOnLeave(e.app, e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");   // and a leaving host's board links end (#266)
+// What screens get of the shared history (#329 item 2; pb_migrations/1764600000_board_hist.js): undo and redo are
+// hidden fields, and every save that changes them writes their summary (hist: lengths and last entries) in the same
+// save, whichever route or hook made it. A save that leaves the lists alone parses nothing.
+onRecordCreate((e) => {
+  try { const bu = require(`${__hooks}/board_utils.js`), L = f => { try { return JSON.parse(e.record.getString(f) || "null"); } catch (_) { return null; } };
+    e.record.set("hist", bu.histOf(L("undo"), L("redo"))); } catch (err) { e.app.logger().warn("board hist", "error", String(err)); }
+  e.next();
+}, "boards");
+onRecordUpdate((e) => {
+  const was = e.record.original();
+  if (e.record.getString("undo") !== was.getString("undo") || e.record.getString("redo") !== was.getString("redo") || !e.record.getString("hist") || e.record.getString("hist") === "null") {
+    try { const bu = require(`${__hooks}/board_utils.js`), L = f => { try { return JSON.parse(e.record.getString(f) || "null"); } catch (_) { return null; } };
+      e.record.set("hist", bu.histOf(L("undo"), L("redo"))); } catch (err) { e.app.logger().warn("board hist", "error", String(err)); }
+  }
+  e.next();
+}, "boards");
 // The DM changed (stepped down, handed over, or ended by the nightly re-check; any path, the dashboard too): the old
 // DM's board links and their tablets end in the same save (#272; board_hooks.js linksOnDmChange). A failure here never
 // fails the change of DM: it's logged, and the read rules refuse those tablets anyway (1764400000_board_links_host.js).

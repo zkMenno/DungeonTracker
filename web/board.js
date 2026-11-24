@@ -572,9 +572,13 @@
   }
 
   // ── The board from the server ───────────────────────────────────────────────────────────────────────────
-  // A board as the routes send it ({…, canUndo}) or as realtime sends the record (undo and redo lists)
+  // A board as the routes or realtime send it. The shared history comes as hist {u, r: how many entries, lu, lr: the
+  // last of each} (#329: the lists stay on the server), made back into lists of that length ending in the real last
+  // entry, which is all takeBoard reads; a server from before #329 sends the lists themselves, or canUndo.
+  const hl = (r, k) => { const h = r.hist, n = h ? Math.max(0, +h[k[0]] || 0) : 0, l = h && h[k === 'undo' ? 'lu' : 'lr'];
+    return h ? Array.from({ length: n }, (_, i) => (i === n - 1 && l) || {}) : Array.isArray(r[k]) ? r[k] : (r[k === 'undo' ? 'canUndo' : 'canRedo'] ? [{}] : []); };
   const norm = r => ({ id: r.id, table: r.table, grid: r.grid || { sq: 100, ox: 0, oy: 0, show: true }, locked: !!r.locked, tokens: Array.isArray(r.tokens) ? r.tokens : [],
-    foes: Array.isArray(r.foes) ? r.foes : [], fx: Array.isArray(r.fx) ? r.fx : [], covers: Array.isArray(r.covers) ? r.covers : [], undo: Array.isArray(r.undo) ? r.undo : (r.canUndo ? [{}] : []), redo: Array.isArray(r.redo) ? r.redo : (r.canRedo ? [{}] : []), turn: r.turn || {}, v: +r.v || 0,
+    foes: Array.isArray(r.foes) ? r.foes : [], fx: Array.isArray(r.fx) ? r.fx : [], covers: Array.isArray(r.covers) ? r.covers : [], undo: hl(r, 'undo'), redo: hl(r, 'redo'), turn: r.turn || {}, v: +r.v || 0,
     party: Array.isArray(r.party) ? r.party : [] });   // the seats' HP and conditions (#252)
   const entryKey = e => e ? [e.id, e.x, e.y, e.tx, e.ty, e.by, e.k, e.v || '', e.v ? JSON.stringify(e.to || e.rm || '') : ''].join(':') : '';
   // take in a newer board; says (toast) when someone else's undo or redo moved a token, and slides what moved
@@ -584,7 +588,7 @@
     const moved = ob ? nb.tokens.filter(t => { const o = ob.tokens.find(x => x.id === t.id); return o && (o.x !== t.x || o.y !== t.y); }).map(t => t.id) : [];
     // undo or redo: the redo list grew by an entry (undo) or lost the one it ended with (redo)
     let stepped = '', entry = null;
-    if (ob && Array.isArray(raw.undo) && Array.isArray(ob.undo)) {
+    if (ob && (raw.hist || Array.isArray(raw.undo)) && Array.isArray(ob.undo)) {   // the real last entries (hist, #329), not canUndo's stand-in
       const ru = ob.redo.length, nu = nb.redo.length, lastR = nb.redo[nb.redo.length - 1], lastU = nb.undo[nb.undo.length - 1];
       if (nu > ru && lastR && entryKey(lastR) !== entryKey(ob.redo[ob.redo.length - 1])) { stepped = 'undo'; entry = lastR; }
       else if (nu < ru && lastU && entryKey(lastU) === entryKey(ob.redo[ob.redo.length - 1])) { stepped = 'redo'; entry = lastU; }
