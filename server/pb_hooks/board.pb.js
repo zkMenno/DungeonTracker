@@ -115,6 +115,16 @@ onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_ho
 onRecordAfterCreateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "seat", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");
 onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "seat", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");
 onRecordAfterDeleteSuccess((e) => { e.next(); try { const B = require(`${__hooks}/board_hooks.js`); B.partySafe(e.app, "seat", e.record); B.linksOnLeave(e.app, e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");   // and a leaving host's board links end (#266)
+// The DM changed (stepped down, handed over, or ended by the nightly re-check; any path, the dashboard too): the old
+// DM's board links and their tablets end in the same save (#272; board_hooks.js linksOnDmChange). A failure here never
+// fails the change of DM: it's logged, and the read rules refuse those tablets anyway (1764400000_board_links_host.js).
+onRecordUpdate((e) => {
+  const was = e.record.original().getString("dm");
+  e.next();
+  if (was && was !== e.record.getString("dm")) {
+    try { require(`${__hooks}/board_hooks.js`).linksOnDmChange(e.app, e.record.id, was); } catch (err) { e.app.logger().warn("board links on DM change", "table", e.record.id, "error", String(err)); }
+  }
+}, "tables");
 routerAdd("GET", "/api/board/pic/{table}/{character}", (e) => require(`${__hooks}/board_hooks.js`).pic(e));
 // the DM's own token picture of an enemy on the board (#278 job 2): same readers as the board; refreshed live on change
 routerAdd("GET", "/api/board/foe/{table}/{copy}", (e) => require(`${__hooks}/board_hooks.js`).foePic(e));

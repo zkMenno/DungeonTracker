@@ -5,7 +5,8 @@
 //     exist. Counts the call against 240 a minute per account (per tablet).
 //   atTable(app, tableId, at): the same check again inside a write's transaction.
 //   makeLink(e), endLink(e), linkStatus(e), join(e): the board link routes (#240, decision 4; board.pb.js). Since #266 any
-//     seated player hosts a link too, and the DM ends any; linksOnLeave(app, membership) ends a leaving host's links.
+//     seated player hosts a link too, and the DM ends any; linksOnLeave(app, membership) ends a leaving host's links,
+//     linksOnDmChange(app, table, oldDm) an old DM's (#272).
 //   boardOf(app, tableId, make): the table's board record (made with an empty layout when make and there's none).
 //   foesToBoard(app, tableId, fight): writes what players may know of the DM's fight onto the board (decision 1, levels
 //     per copy since #263) and drops enemy tokens whose copy has left the fight or is Hidden (with their history); called by foes.pb.js and table_utils.dropFoes.
@@ -170,6 +171,7 @@ const maps = boardId => $app.findRecordsByFilter("board_maps", "board = {:b}", "
 }));
 
 // ── The board link (#240, decision 4) ─────────────────────────────────────────────────────────────────
+const WAITING = 4;   // wrong-code answers that may wait at once, site-wide (join)
 const LINK_MS = 12 * 3600000, MAX_TABLETS = 5, WRONG_WIN = 15 * 60000, WRONG_SLOW = 5, WRONG_IP = 10, WRONG_ALL = 200;   // tries: slowed after 5, refused after 10 (all addresses: 200)
 const hash = code => $security.sha256("board-link:" + code);
 const pbDate = ms => new Date(ms).toISOString().replace("T", " ");
@@ -236,6 +238,14 @@ function linkStatus(e) {
   });
   return e.json(200, out);
 }
+// The table's DM changed (tables hook in board.pb.js; #272, the map mode audit #264): stepping down, a handover, or the
+// nightly re-check. The old DM's links at this table end, and their tablets go with them, in the same save, unless
+// the old DM also sits at the table with a character (then they're still a host, #266). The read rules check the
+// same thing (pb_migrations/1764400000_board_links_host.js); this also stops the tablets' live updates at once.
+function linksOnDmChange(app, tableId, oldDm) {
+  if (!oldDm || seated(app, tableId, oldDm)) return;
+  endLinks(app, app.findRecordsByFilter("board_links", "table = {:t} && made_by = {:u} && revoked = false", "", 0, 0, { t: tableId, u: oldDm }));
+}
 // a player who leaves the table ends the links they host there (memberships hook in board.pb.js)
 function linksOnLeave(app, membership) {
   const t = membership.getString("table"), u = membership.getString("user");
@@ -256,7 +266,13 @@ function join(e) {
   if (!recent(ip, WRONG_IP, WRONG_WIN) || !recent(all, WRONG_ALL, WRONG_WIN))   // the address first: one blocked address can't use up everyone's 200
     throw new TooManyRequestsError("{{plain:server.boardLink.tooMany}}");
   const mine = tries(ip);
-  if (mine > WRONG_SLOW) sleep(2000 * (mine - WRONG_SLOW));
+  // the wait holds one of the JS gate's request slots (server/js_gate.go), so at most WAITING answers wait at once,
+  // site-wide; any other gets "too many tries" straight away (the map mode audit #264: 8 addresses guessing at once
+  // held up every player's request for 3 s). The window covers the longest wait (10 s).
+  if (mine > WRONG_SLOW) {
+    if (!recent("blink:waiting", WAITING, 12000)) throw new TooManyRequestsError("{{plain:server.boardLink.tooMany}}");
+    sleep(2000 * (mine - WRONG_SLOW));
+  }
   const code = bu.cleanCode((e.requestInfo().body || {}).code);
   let link = null;
   if (code) { try { link = $app.findFirstRecordByFilter("board_links", "code_hash = {:h} && revoked = false && expires > {:now}", { h: hash(code), now: pbDate(Date.now()) }); } catch (_) {} }
@@ -433,4 +449,4 @@ function foePic(e) {
   return null;
 }
 
-module.exports = { picsOf, picsChanged, foePic, linksOnLeave, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, access, boardOf, foesToBoard, history, out, maps };
+module.exports = { picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, access, boardOf, foesToBoard, history, out, maps };
