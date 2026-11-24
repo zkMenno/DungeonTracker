@@ -76,12 +76,14 @@ withBrowser(async browser => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 900 } }); await offlineExternal(ctx);
   await ctx.addInitScript(() => { window.SHEET = { mine: false, character: { id: 'viewtest' } }; });
   const v = await ctx.newPage(); v.errs = []; v.on('pageerror', e => v.errs.push(e.message)); v.setDefaultTimeout(8000);
-  await v.goto('file://' + path.join(DIST, 'henry.html')); await v.waitForTimeout(900);
+  await v.goto('file://' + path.join(DIST, 'henry.html')); await v.waitForFunction(() => typeof paintNotes === 'function' && typeof showTab === 'function' && document.readyState === 'complete');
   const btns = await v.evaluate(() => { NOTES = [{ id: 'a', text: 'story', kind: 'story', at: 1 }, { id: 'b', text: 'todo', kind: 'todo', done: false, at: 2 }];
     notesReady = true; showTab('notes'); paintNotes();
     return { notes: document.querySelectorAll('#notelist article').length,
+      tick: document.querySelectorAll('#notelist .check:disabled').length,
       edit: document.querySelectorAll('#notelist [data-act="noteedit"], #notelist [data-act="notedel"], #notelist [data-act="notesave"], #notelist [data-act="notedone"]').length }; });
   check('a shared sheet shows its notes', btns.notes === 2, btns);
   check('a shared sheet shows no Edit, Delete, Done or tick buttons on notes', btns.edit === 0, btns);
+  check('its to-do still shows a (disabled) tick box', btns.tick === 1, btns);
   check('no page errors (shared sheet)', !v.errs.length, v.errs); await ctx.close();
 });

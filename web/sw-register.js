@@ -148,7 +148,7 @@ window.sheetCache = (() => {
     // the prefix is a pack id (bare, henry, trial-brute…): never a "Play a copy" snapshot (copy-<handle>-<ddb>, whose
     // handle can hold "-ui" or "-play") nor the reload mark part-reload-… (independent review, 12 Nov)
     const re = new RegExp('^(?!copy-|part-reload-)[a-z0-9]+(?:-[a-z0-9]+)?-(play-' + ddb + '(-base|-dirty)?|ui-' + ddb + '|notes-cache-' + ddb
-      + (keepUnsent ? '' : '|notes-' + ddb + '(-moved)?') + ')$');   // old local notes and their moved mark go only on Remove
+      + (keepUnsent ? '' : '|notes-' + ddb + '(-moved|-retry)?') + ')$');   // old local notes and their moved / retry marks go only on Remove
     const ks = keys().filter(k => re.test(k));
     if (keepUnsent && ks.some(k => /-dirty$/.test(k) && +localStorage.getItem(k))) return;
     ks.forEach(k => { try { localStorage.removeItem(k); } catch (_) {} });
