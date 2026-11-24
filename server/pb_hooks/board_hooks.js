@@ -146,6 +146,8 @@ function syncFoes(app, tableId, rec, fight, fr, maps) {
     if (gone.length) {
       for (const f of ["undo", "redo"]) { const h = J(rec, f); if (Array.isArray(h)) rec.set(f, h.filter(e => !e || gone.indexOf(e.id) < 0)); }
       const turn = J(rec, "turn"); if (turn && turn.used && typeof turn.used === "object") { gone.forEach(id => delete turn.used[id]); rec.set("turn", turn); }
+      // (and an open area save's list of enemies inside, #346: players read boards.ask)
+      const ask = J(rec, "ask"); if (ask && Array.isArray(ask.f) && ask.f.some(id => gone.indexOf(id) >= 0)) { ask.f = ask.f.filter(id => gone.indexOf(id) < 0); rec.set("ask", ask); }
       // and a spell area that rides on it (an emanation) ends, with its summons: it would show where the token is
       const r = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js").onGone(J(rec, "fx") || [], tokens, gone);
       if (r) { rec.set("fx", r.fx); tokens = r.tokens; }
@@ -458,6 +460,10 @@ function saves(e) {
       if (!f) { why = "fxGone"; return; }
       let mine = false; if (f.by !== "dm") { try { mine = tx.findRecordById("characters", f.by).getString("owner") === at.me; } catch (_) {} }
       if (!at.isDm && !mine) { why = "askNotYours"; return; }
+      // an open ask is replaced only by the DM or the one who asked it (review: a player must not wipe the DM's results)
+      if (cur && cur.id && !at.isDm && cur.by !== at.me) { why = "askBusy"; return; }
+      // every ask rewrites the trackers of everyone inside: a few a minute per account is plenty at a table (review)
+      if (!recent("board-ask:" + at.me, 10, 60000)) { why = "askMany"; return; }
       const dc = Number(b.dc), ab = String(b.ab || "");
       if (ABS.indexOf(ab) < 0 || !Number.isInteger(dc) || dc < 1 || dc > 40) { bad = "board saves: ability and a DC of 1 to 40"; return; }
       const tokens = J(rec, "tokens") || [], ids = F.inside(f, tokens), kind = id => (tokens.find(t => t.id === id) || {}).k;
@@ -490,7 +496,7 @@ function saves(e) {
   return e.json(200, { ask: out });
 }
 const SAVE_TEXT = { fxGone: "{{plain:server.board.fxGone}}", askNotYours: "{{plain:server.board.askNotYours}}", askEmpty: "{{plain:server.board.askEmpty}}",
-  askGone: "{{plain:server.board.askGone}}" };
+  askGone: "{{plain:server.board.askGone}}", askBusy: "{{plain:server.board.askBusy}}", askMany: "{{plain:server.board.tooMany}}" };
 
 // ── The party summary (#252 part 1; Menno 19 Nov: everyone at the table, the tablet too, sees every seat) ──────────────
 const MAX_SEATS = 12;

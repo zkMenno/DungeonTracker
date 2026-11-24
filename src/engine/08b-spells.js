@@ -147,7 +147,8 @@ function ccSkip(){ const k = ccNext(); if (!k) return; ccDone(k.at); save(); ccP
 // The outcome on the roll card k (k.cc): kept or ended, from the state before this roll. Returns true when kept.
 function ccApply(k){
   const total = k.t.pick + k.bonus + k.cmd + boostSum(k) + (k.exh || 0), kept = total >= k.cc.dc;
-  const conc = kept ? k.ccBefore : (S.conc === k.cc.sp || S.conc === null && k.ccBefore === k.cc.sp ? null : S.conc);
+  // (only the spell this check was about: a spell ended or started elsewhere since the roll stays as it is; review)
+  const ours = S.conc === k.ccBefore || S.conc === null, conc = !ours ? S.conc : kept ? k.ccBefore : null;
   const cc = (Array.isArray(S.cc) ? S.cc : []).filter(x => x && x.at !== k.cc.at && x.sp === conc);
   if (S.conc !== conc || JSON.stringify(cc) !== JSON.stringify(S.cc || [])) { S.conc = conc; S.cc = cc; save(); try { paintSpells(); } catch (_) {} }
   return kept;
@@ -194,8 +195,9 @@ function asNotNow(){ const k = asNext(); if (k) asLater = k.id; asPaint(); }
 function asAnswer(k){
   const total = k.t.pick + k.bonus + k.cmd + boostSum(k) + (k.exh || 0);
   if (k.asSent === total) return; k.asSent = total;
-  if (S.ask && S.ask.id === k.as.id) { S.ask = null; save(); }
-  window.SHEET.saves({ table: k.as.t, op: 'answer', ask: k.as.id, total }).catch(() => { k.asSent = null; });
+  // the prompt comes off only once the board has the total (offline: it stays, and asks again; review)
+  window.SHEET.saves({ table: k.as.t, op: 'answer', ask: k.as.id, total }).then(() => { if (S.ask && S.ask.id === k.as.id) { S.ask = null; save(); asPaint(); } },
+    e => { k.asSent = null; if (e && e.status === 400 && S.ask && S.ask.id === k.as.id) { S.ask = null; save(); asPaint(); } });   // (400: those saves are over)
 }
 function asResult(k){
   asAnswer(k);

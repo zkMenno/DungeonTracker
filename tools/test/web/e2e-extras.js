@@ -63,6 +63,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const L3 = [{ n: 'Corwin', t: 18, c: h.cid }, { n: 'Pip', t: 12, c: a.cid }, { n: 'Goblin 1', t: 9 }];
   const banner = p => p.evaluate(() => { const el = document.querySelector('#turnalert'); return el ? { cls: el.className, txt: el.textContent } : null; });
   const buzz = p => p.evaluate(() => window.__buzz.slice());
+  // an overlay that has finished fading in (its opacity reaches 1): for screenshots, instead of a fixed wait
+  const shown = (p, sel) => p.waitForFunction(sel => { const el = document.querySelector(sel); return !!el && getComputedStyle(el).opacity === '1'; }, sel, { timeout: 5000 }).catch(() => {});
   const clear = p => p.evaluate(() => { window.__buzz.length = 0; const el = document.querySelector('#turnalert'); if (el) el.remove(); });
 
   // ── 1. Your turn on your phone ──
@@ -76,7 +78,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('Corwin\'s board: "Your turn!" banner', !!bn && /mine/.test(bn.cls) && /Your turn!/.test(bn.txt), bn);
   ok('Corwin\'s board buzzes twice', JSON.stringify(await buzz(h)) === '[[180,90,180]]', await buzz(h));
   ok('the DM\'s board shows no banner and doesn\'t buzz', !(await banner(d)) && !(await buzz(d)).length);
-  await a.waitForTimeout(400);
+  await shown(a, '#turnalert');
   { const f = watch.shot('extras-next-390-light.png'); await a.screenshot({ path: f }); console.log('screenshot: ' + f); }
   { const f = watch.shot('extras-yourturn-board-1280-light.png'); await h.screenshot({ path: f }); console.log('screenshot: ' + f); }
   await clear(a); await clear(h);
@@ -85,7 +87,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   bn = await banner(a);
   ok('Pip\'s sheet: "Your turn!" banner', !!bn && /mine/.test(bn.cls) && /Your turn!/.test(bn.txt), bn);
   ok('Pip\'s phone buzzes twice', JSON.stringify(await buzz(a)) === '[[180,90,180]]', await buzz(a));
-  await a.emulateMedia({ colorScheme: 'dark' }); await a.waitForTimeout(400);   // (the banner's 200 ms fade in, done)
+  await a.emulateMedia({ colorScheme: 'dark' }); await shown(a, '#turnalert');
   { const f = watch.shot('extras-yourturn-390-dark.png'); await a.screenshot({ path: f }); console.log('screenshot: ' + f); }
   await a.emulateMedia({ colorScheme: 'light' });
   await a.click('#turnalert .x'); ok('✕ closes the banner', !(await banner(a)));
@@ -98,14 +100,13 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await clear(a);
   ok('the hidden enemy\'s turn', (await setTurns(1, 2, [L2[0], { n: 'A hidden figure', t: null }, L2[1]])).s === 200);
   await a.waitForFunction(() => TR.turns && TR.turns.cur === 1, null, { timeout: 8000 }).catch(() => {});
-  await a.waitForTimeout(600);   // (nothing should come: give a stray banner the time it would take)
+  // (the banner would be made in the same task as the new order: nothing to wait for)
   ok('the hidden figure\'s turn buzzes nothing new on Pip\'s phone', !(await banner(a)) && !(await buzz(a)).length, await buzz(a));
   // ☰ → Your turn alerts → Off
   await a.evaluate(() => setTurnAlert('off'));
   ok('the setting is saved on the device', await a.evaluate(() => localStorage.getItem('dt-turn-alert')) === 'off');
   ok('Pip\'s turn again', (await setTurns(2, 2, [L2[0], { n: 'A hidden figure', t: null }, L2[1]])).s === 200);
   await a.waitForFunction(() => TR.turns && TR.turns.cur === 2, null, { timeout: 8000 }).catch(() => {});
-  await a.waitForTimeout(600);
   ok('alerts off: no banner, no buzz', !(await banner(a)) && !(await buzz(a)).length);
   await a.evaluate(() => setTurnAlert('on'));
   ok('the menu has the row while at a table', await a.evaluate(() => { menuOpen = true; menuView = 'turnalert'; paintMenu(); return !!document.querySelector('[data-act="turnalert"][data-m="off"]'); }).catch(() => false));
@@ -124,7 +125,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await a.waitForSelector('#ccask', { timeout: 10000 }).catch(() => {});
   let cc = await a.evaluate(() => { const el = document.querySelector('#ccask'); return el ? el.textContent : ''; });
   ok('Pip\'s sheet asks for the Constitution save, DC 10, to keep Bless', /DC 10/.test(cc) && /Bless/.test(cc), cc);
-  await a.waitForTimeout(400);
+  await shown(a, '#ccask');
   { const f = watch.shot('extras-conc-390-light.png'); await a.screenshot({ path: f }); console.log('screenshot: ' + f); }
   // Corwin's board doesn't hear about it (it's Pip's)
   ok('nobody else gets the check', !(await h.$('#ccnote')) && !(await h.$('#ccask')));
@@ -134,7 +135,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const r1 = await a.evaluate(() => { const k = checkRoll, tot = k.t.pick + k.bonus + k.cmd + boostSum(k) + (k.exh || 0); return { tot, conc: S.conc, cc: S.cc.length, line: (document.querySelector('#dock .dthres') || {}).textContent || '' }; });
   ok('a rolled save keeps or ends Bless by its total (' + r1.tot + ' vs DC 10)', (r1.tot >= 10 ? r1.conc === 'Bless' && /keep/.test(r1.line) : r1.conc === null && /ends/.test(r1.line)) && r1.cc === 0, r1);
   await a.evaluate(() => closeRoll());
-  await a.waitForTimeout(400);
+  await a.waitForFunction(() => !document.querySelector('#ccask'), null, { timeout: 3000 }).catch(() => {});
   ok('the card is gone once answered', !(await a.$('#ccask')));
   // ✍️ I rolled it, a typed 2 (+ bonus): Bless ends
   await a.evaluate(() => { S.conc = 'Bless'; S.cc = []; S.hp = 30; save(); paintVitals(); });
@@ -182,7 +183,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await a.click('[data-act="condtm"][data-c="Poisoned"][data-d="1"]'); await a.click('[data-act="condtm"][data-c="Poisoned"][data-d="1"]');
   const tmv = await a.evaluate(() => ({ left: tmLeftOf('Poisoned'), u: S.ctm.Poisoned, box: (document.querySelector('.condtmbox') || {}).textContent || '' }));
   ok('Pip gives Poisoned 2 rounds in the drawer', tmv.left === 2 && /2 rounds/.test(tmv.box), tmv);
-  await a.waitForTimeout(400);
+  await a.waitForSelector('.condtmbox');
   { const f = watch.shot('extras-timer-390-light.png'); await a.screenshot({ path: f }); console.log('screenshot: ' + f); }
   await a.evaluate(() => closeDrawer());
   { const c = await a.evaluate(() => { const el = document.querySelector('#condrow .condtm'); return el ? el.innerHTML : ''; }); ok('the chip says ⏳2', /2$/.test(c), c); }
@@ -236,6 +237,13 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.waitForSelector('#bsaves .basklist', { timeout: 8000 }).catch(() => {});
   const ask0 = (await call(d, '/api/board/open', { table: tid })).j.board.ask;
   ok('the ask lists Pip and Corwin, and the goblin for the DM', ask0 && ask0.c.includes(a.cid) && ask0.c.includes(h.cid) && ask0.f.includes('gobc1'), ask0);
+  // a player's own area can't replace the DM's open ask (review)
+  const pipFx = await call(a, '/api/board/fx', { table: tid, op: 'place', fx: { sp: 'Thunderwave', by: a.cid, sh: 'cube', a: 3, x: 3, y: 3, d: 0, hue: 'thunder' } });
+  const pipFxId = pipFx.j && pipFx.j.board ? ((pipFx.j.board.fx || []).find(f => f.sp === 'Thunderwave') || {}).id : '';
+  const rep = await call(a, '/api/board/saves', { table: tid, op: 'ask', fx: pipFxId, ab: 'con', dc: 13 });
+  ok('Pip can\'t replace the DM\'s open saves with his own area\'s', !!pipFxId && rep.s === 400 && (await call(d, '/api/board/open', { table: tid })).j.board.ask.id === ask0.id, { pipFxId, s: rep.s });
+  ok('…nor end them', (await call(a, '/api/board/saves', { table: tid, op: 'end', ask: ask0.id })).s === 400);
+  if (pipFxId) await call(a, '/api/board/fx', { table: tid, op: 'remove', id: pipFxId });
   // Pip's sheet: the card; Corwin's board: the banner pointing to his sheet
   await a.waitForSelector('#asask', { timeout: 10000 }).catch(() => {});
   const asTxt = await a.evaluate(() => (document.querySelector('#asask') || {}).textContent || '');
@@ -243,7 +251,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await h.waitForSelector('#ccnote', { timeout: 10000 }).catch(() => {});
   ok('Corwin\'s board says his save waits on his sheet', /Dexterity save, DC 14/.test(await h.evaluate(() => (document.querySelector('#ccnote') || {}).textContent || '')));
   ok('the DM\'s own board gets no prompt', !(await d.$('#ccnote')));
-  await a.emulateMedia({ colorScheme: 'dark' }); await a.waitForTimeout(400);
+  await a.emulateMedia({ colorScheme: 'dark' }); await shown(a, '#asask');
   { const f = watch.shot('extras-save-390-dark.png'); await a.screenshot({ path: f }); console.log('screenshot: ' + f); }
   await a.emulateMedia({ colorScheme: 'light' });
   ok('Corwin can\'t answer for Pip', (await call(h, '/api/board/saves', { table: tid, op: 'answer', ask: ask0.id, character: a.cid, total: 20 })).s === 400);
@@ -259,9 +267,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.click('#bsaves [data-ask="foes"]');
   await d.waitForFunction(() => document.querySelectorAll('#bsaves .basklist li b').length >= 3, null, { timeout: 15000 }).catch(() => {});
   ok('the DM\'s panel has all three results', await d.evaluate(() => document.querySelectorAll('#bsaves .basklist li b').length) === 3);
-  await d.waitForTimeout(300);
+  await shown(d, '#bsaves');
   { const f = watch.shot('extras-saves-dm-1280-light.png'); await d.screenshot({ path: f }); console.log('screenshot: ' + f); }
-  await d.setViewportSize({ width: 390, height: 844 }); await d.waitForTimeout(300);
+  await d.setViewportSize({ width: 390, height: 844 }); await shown(d, '#bsaves');
   { const f = watch.shot('extras-saves-dm-390-light.png'); await d.screenshot({ path: f }); console.log('screenshot: ' + f); }
   await d.setViewportSize({ width: 1280, height: 800 });
   const pipHp0 = (await playOf()).hp, corHp0 = (await corwinPlay()).hp;

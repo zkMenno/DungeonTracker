@@ -148,4 +148,38 @@ const ch = fu.cleanType({ id: 'abcd2', name: 'Innkeeper', hp: 4, role: 'innkeepe
 check('the server keeps an NPC type\'s role, species and age; human and adult are the plain drawing; a bad role keeps none of it',
   ct.role === 'innkeeper' && ct.sp === 'gnome' && ct.age === 'young' && ch.role === 'innkeeper' && !('sp' in ch) && !('age' in ch) && !('role' in cb) && !('sp' in cb), [ct, ch, cb]);
 
+// ── Map mode extras (#346): the concentration check and condition timers ──
+{ const s = { hp: 20, conc: 'Bless' };
+  check('ccAdd: 7 damage while concentrating asks DC 10', b.ccAdd(s, 7, 1) && s.cc.length === 1 && s.cc[0].dc === 10 && s.cc[0].sp === 'Bless');
+  b.ccAdd(s, 24, 2); b.ccAdd(s, 99, 3);
+  check('ccAdd: half the damage (24 → 12), at most 30 (99 → 30), newest last', s.cc[1].dc === 12 && s.cc[2].dc === 30, s.cc);
+  for (let i = 0; i < 5; i++) b.ccAdd(s, 10, 10 + i);
+  check('ccAdd: at most 4 open checks', s.cc.length === 4);
+  check('ccAdd: nothing at 0 HP, without concentration, or for no damage', !b.ccAdd({ hp: 0, conc: 'Bless' }, 5, 1) && !b.ccAdd({ hp: 9 }, 5, 1) && !b.ccAdd({ hp: 9, conc: 'Bless' }, 0, 1));
+  const t = { hp: 20, conc: 'Hex', cc: [{ dc: 10, sp: 'Bless', at: 1 }] }; b.ccAdd(t, 4, 2);
+  check('ccAdd: a check for a spell no longer held goes', t.cc.length === 1 && t.cc[0].sp === 'Hex');
+  const h = { hp: 10, conc: 'Bless', at: {}, by: {} }; const f = b.applyHp(h, 30, { delta: -8 }, 100);
+  check('the DM\'s 8 damage adds a check (field cc)', f.includes('cc') && h.cc[0].dc === 10 && h.at.cc >= 100);
+  const k = { hp: 5, conc: 'Bless', at: {}, by: {} }; const g = b.applyHp(k, 30, { delta: -8 }, 100);
+  check('…but down to 0 HP ends concentration with no check', g.includes('conc') && !g.includes('cc') && k.conc === null && !k.cc);
+}
+{ const L = [{ n: 'Corwin', c: COR }, { n: 'Pip', c: PIP }, { n: 'Goblin 1' }], T = (cur, round) => ({ since: 500, round, cur, list: L });
+  const u = b.tmNew(T(1, 3), 2);
+  check('tmNew: 2 rounds from Pip\'s turn in round 3 end on Pip\'s row in round 5', u.s === 500 && u.r === 5 && u.k === 'c:' + PIP, u);
+  check('tmLeft: 2 right away, still 2 before Pip\'s row next round, 1 after it, 0 on it two rounds on',
+    b.tmLeft(u, T(1, 3)) === 2 && b.tmLeft(u, T(0, 4)) === 2 && b.tmLeft(u, T(1, 4)) === 1 && b.tmLeft(u, T(0, 5)) === 1 && b.tmLeft(u, T(1, 5)) === 0);
+  check('tmLeft: a Hidden row showing up between doesn\'t move the end', b.tmLeft(u, { since: 500, round: 5, cur: 1, list: [L[0], { n: 'A hidden figure' }, L[1], L[2]] }) === 1
+    && b.tmLeft(u, { since: 500, round: 5, cur: 2, list: [L[0], { n: 'A hidden figure' }, L[1], L[2]] }) === 0);
+  check('tmLeft: another fight or none counts nothing', b.tmLeft(u, Object.assign(T(1, 9), { since: 600 })) === null && b.tmLeft(u, null) === null);
+  const s = { cond: { Poisoned: true, Prone: true }, ctm: { Poisoned: u, Prone: { s: 400, r: 2, k: 'n:Goblin 1' } }, at: {}, by: {} };
+  check('timersUp: before the end, only the other fight\'s timer goes (its condition stays)', JSON.stringify(b.timersUp(s, T(0, 5), 1000)) === '["ctm.Prone"]' && s.cond.Prone && s.ctm.Poisoned && !s.ctm.Prone);
+  const f = b.timersUp(s, T(1, 5), 1000);
+  check('timersUp: on the end, the condition and its timer go, with field times', f.includes('cond.Poisoned') && f.includes('ctm.Poisoned') && !s.cond.Poisoned && !s.ctm.Poisoned && s.at['cond.Poisoned'] >= 1000 && s.by['cond.Poisoned'] === b.DM_DEVICE);
+  const d = { cond: { Blinded: true }, at: {}, by: {} };
+  check('the DM\'s timer: on a condition that\'s on, only in a fight', JSON.stringify(b.applyHp(d, 30, { tm: { n: 'Blinded', r: 1 } }, 5, T(0, 2))) === '["ctm.Blinded"]' && d.ctm.Blinded.r === 3
+    && throws(() => b.applyHp(d, 30, { tm: { n: 'Prone', r: 1 } }, 5, T(0, 2))) && throws(() => b.applyHp(d, 30, { tm: { n: 'Blinded', r: 1 } }, 5, null)) && throws(() => b.applyHp(d, 30, { tm: { n: 'Blinded', r: 101 } }, 5, T(0, 2))));
+  b.applyHp(d, 30, { cond: { n: 'Blinded', on: false } }, 6);
+  check('taking the condition off takes its timer too', !d.cond.Blinded && !d.ctm.Blinded);
+}
+
 if (failed) { console.log(failed + ' failed'); process.exit(1); }
