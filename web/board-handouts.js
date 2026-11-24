@@ -11,7 +11,8 @@
 // after the board has read its table. Nothing here moves on the map, so the board's frame rate (#265) is untouched:
 // the panel and the viewer are plain DOM over the stage, drawn only when they open or the list changes.
 // Pictures: an upload's files are protected (a file token, as the maps); an art-library picture comes from
-// GET /api/art/<pack>/<monster>, which needs the sign-in header, so it's fetched and shown as a blob. Phones get the
+// GET /api/art/<pack>/<monster>, which needs the sign-in header, so it's fetched and shown as a data: address (the CSP
+// allows no blob: pictures), kept while the page is open. Phones get the
 // 1,024 px copy, bigger screens the 2,048 px one. Texts: src/text/board.json "handouts".
 (() => {
   'use strict';
@@ -56,10 +57,10 @@
   function row(h) {
     const name = h.title ? esc(h.title) : h.kind === 'note' ? esc(String(h.note).split('\n')[0].slice(0, 60)) : '{{board.handouts.picture}}';
     const dm = o.isDm() ? '<span class="bhoacts">'
-      + '<button type="button" class="btn small" data-ho="show" data-id="' + h.id + '">{{board.handouts.showAgain}}</button>'
-      + (st.ask === h.id ? '<button type="button" class="btn small danger" data-ho="remove" data-id="' + h.id + '">{{board.handouts.removeSure}}</button>'
-        : '<button type="button" class="btn small" data-ho="ask" data-id="' + h.id + '">{{board.handouts.remove}}</button>') + '</span>' : '';
-    return '<li class="bhorow"><button type="button" class="bhoopen" data-ho="open" data-id="' + h.id + '"><span class="emo" aria-hidden="true">' + (KIND[h.kind] || '📜') + '</span><span class="bhoname">' + name + '</span></button>' + dm + '</li>';
+      + '<button type="button" class="btn small" data-ho="show" data-id="' + esc(h.id) + '">{{board.handouts.showAgain}}</button>'
+      + (st.ask === h.id ? '<button type="button" class="btn small danger" data-ho="remove" data-id="' + esc(h.id) + '">{{board.handouts.removeSure}}</button>'
+        : '<button type="button" class="btn small" data-ho="ask" data-id="' + esc(h.id) + '">{{board.handouts.remove}}</button>') + '</span>' : '';
+    return '<li class="bhorow"><button type="button" class="bhoopen" data-ho="open" data-id="' + esc(h.id) + '"><span class="emo" aria-hidden="true">' + (KIND[h.kind] || '📜') + '</span><span class="bhoname">' + name + '</span></button>' + dm + '</li>';
   }
   function paintPanel() {
     const p = $('#bhopanel'); if (!p) return;
@@ -100,7 +101,9 @@
       if (st.blobs.has(h.art)) return st.blobs.get(h.art);
       const r = await fetch('/api/art/' + h.art.split('/').map(encodeURIComponent).join('/'), { headers: { Authorization: o.pb.authStore.token } });
       if (!r.ok) throw new Error('art ' + r.status);
-      const u = URL.createObjectURL(await r.blob()); st.blobs.set(h.art, u); return u;
+      // a data: address, not a blob: one: the site's CSP allows only 'self', data: and https: pictures (as web/admin.js)
+      const blob = await r.blob(), u = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
+      st.blobs.set(h.art, u); return u;
     }
     const token = await o.pb.files.getToken();
     return o.pb.files.getURL(h, SMALL ? h.small : h.file, { token });
