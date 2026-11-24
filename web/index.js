@@ -2,7 +2,7 @@
 // The front page, sign-in and the signed-in home, drawn into #main (index.html is built by tools/build.js). States:
 //   signed out  → the front page (#landing, static HTML from src/landing.html) and, on "Get started" or #signin, the sign-in card
 //   new player  → onboarding: ① add your D&D Beyond character (how to make it public, read-only promise), ② pick a username
-//   returning   → tabs: Characters (yours first, then add one, who can see a tracker) · Party (shared with you, invite) ·
+//   returning   → tabs: Characters (yours first, then add one, who can see a tracker) · Campaigns (a card per campaign, join, invite) ·
 //                 Account (username, sign-in & security, help) · Your data (download, delete the account), under a
 //                 top bar with a ☰ menu (@username, light/dark, feedback, sign out). Signed-in pages wear the front
 //                 page's look; each character's own look is picked on its sheet (☰ → Theme).
@@ -407,8 +407,9 @@ async function renderHome() {
   window.claimLocal(pb.authStore.record && pb.authStore.record.id);   // nothing of another account is drawn (#47)
   header();
   const me = pb.authStore.record, auto = isAuto(me.username);
-  // tabs keep the page short: Characters · Party · Account · Your data (the last one opened is remembered)
-  const TABS = [['chars', '🎲', '{{home.list.characters}}'], ['party', '🍻', '{{home.list.party2}}'], ['account', '⚙️', '{{home.list.account2}}'], ['data', '🗄️', '{{home.list.yourData}}']];
+  // tabs keep the page short: Characters, Campaigns, Account and Your data (the last one opened is remembered).
+  // Campaigns keeps its old key "party" (#321: renamed from Party), so a device that last showed it opens it again.
+  const TABS = [['chars', '🎲', '{{home.list.characters}}'], ['party', '🏰', '{{home.camps.tab}}'], ['account', '⚙️', '{{home.list.account2}}'], ['data', '🗄️', '{{home.list.yourData}}']];
   $('#main').innerHTML = '<h1 class="sr-only">{{home.top.yourAccountPage}}</h1>'
     + '<nav class="hometabs" role="tablist" aria-label="{{attr:home.list.sections}}">' + TABS.map(([k, e, t]) => `<button type="button" role="tab" data-hometab="${k}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('') + '</nav>'
     + `<div class="htab" data-tab="chars">
@@ -418,7 +419,7 @@ async function renderHome() {
       <p class="small muted addnote">{{home.list.theCharacterMustBe}}</p></section>
     ${auto ? nameCard(me) : ''}${coffeeCard()}${visCard()}
     </div>
-    <div class="htab" data-tab="party"><section class="card">${secH('🍻', '{{home.list.sharedWithYou}}')}<div id="shared" class="list"><p class="muted">{{home.list.loading}}</p></div></section>` + inviteCard() + dmCard() + '</div>'
+    <div class="htab" data-tab="party">${campHead()}<div id="shared" class="camps"><p class="muted">{{home.list.loading}}</p></div>` + joinCard() + inviteCard() + dmCard() + '</div>'
     + '<div class="htab" data-tab="account">' + (auto ? '' : nameCard(me)) + unitsCard(me) + secCard(me) + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div>';
   // shows one tab and remembers it on this device
   // (a proper tab widget for screen readers: each tab names its panel, only the chosen tab is in the Tab order, and
@@ -437,7 +438,7 @@ async function renderHome() {
   pwPrompt(me);
   $('#add').addEventListener('submit', addCharacter); $('#uname').addEventListener('submit', saveName);
   { const u = $('#uname [name=u]'); u.addEventListener('input', () => { $('#unpv').textContent = u.value.trim().toLowerCase() || 'name'; }); }   // the example link follows what you type
-  bindSec(); bindUnits(me); $('#export').onclick = exportData; $('#delacct').onclick = askDelete; bindInvite(); bindCoffee();
+  bindSec(); bindUnits(me); $('#export').onclick = exportData; $('#delacct').onclick = askDelete; bindInvite(); bindCoffee(); bindCampaigns();
   await loadLists();
 }
 
@@ -806,7 +807,7 @@ function avatarSrc(u) {
   if (!u) return '';
   try { const url = new URL(String(u)); return url.protocol === 'https:' && /(^|\.)dndbeyond\.com$/i.test(url.hostname) ? url.href : ''; } catch (_) { return ''; }
 }
-// Fills both character lists (Characters: yours; Party: shared with you), with visibility and verify controls on
+// Fills the Characters list and the Campaigns tab's cards (with the sheets shared with you), with visibility and verify controls on
 // your own. The list is saved on this device, so it still shows offline.
 async function loadLists() {
   const me = pb.authStore.record.id;
@@ -817,6 +818,9 @@ async function loadLists() {
   // two small queries instead of every sheet the rules let you see: your own, then the ones your party shares
   // (party-visible, or open to anyone signed in, in one of your campaigns). Other public sheets are link-only.
   const F = 'id,collectionId,name,owner,handle,campaign,visibility,verified,ddb_id,updated,pinned,archived,sort,portrait,data.race.name,data.classes,data.campaign,data.avatar';
+  // the tables you're at or run (GET /api/tables: who's at each, which you're the DM of), asked alongside, for the
+  // Campaigns tab's cards; only in memory (it holds the tables' join codes), so offline the cards show without them
+  const tablesP = pb.send('/api/tables', { requestKey: null }).then(r => (r && r.tables) || [], () => null);
   try { const col = pb.collection('characters');
     const own = await col.getFullList({ sort: 'name', fields: F, filter: pb.filter('owner = {:m}', { m: me }) });
     const camps = [...new Set(own.map(c => c.campaign).filter(Boolean))].slice(0, 20), p = { m: me };
@@ -831,10 +835,12 @@ async function loadLists() {
   catch (e) {   // offline: the last list this device saw (sheets opened before open offline too)
     try { list = JSON.parse(localStorage.getItem('sheet-list')) || []; } catch (_) { list = []; }
     msg(navigator.onLine ? '{{plain:home.list.couldnTLoadYour}}' : '{{plain:home.list.offlineShowingTheSheets}}', navigator.onLine); }
-  loadLists.drawn = true;
-  drawLists(list, me);
+  loadLists.drawn = true; loadLists.list = list;
+  drawLists(list, me);   // the Characters list doesn't wait for the tables
+  const tabs = await tablesP; if (tabs) { loadLists.tables = tabs; drawLists(list, me); }
+  const sh = $('#shared'); if (sh) sh.setAttribute('data-ready', '');   // the server's answer is drawn (tests wait on it)
 }
-// Draws both character lists (Characters: yours; Party: shared with you) from list, with their controls
+// Draws the Characters list and the Campaigns cards (drawCampaigns) from list, with their controls
 function drawLists(list, me) {
   const lastId = lastSheetId();
   // one character row: ⭐, the link (portrait or initials, name, race · classes · campaign), Verify, visibility, the ⋯ menu, Continue
@@ -859,16 +865,16 @@ function drawLists(list, me) {
   };
   // your list: ⭐ playing now first, then your own order (sort), then by name; archived ones folded away below
   const order = (a, b) => (b.pinned - a.pinned) || ((a.sort || 1e6) - (b.sort || 1e6)) || String(a.name).localeCompare(String(b.name));
-  const mine = list.filter(c => c.owner === me).sort(order), shared = list.filter(c => c.owner !== me);
+  const mine = list.filter(c => c.owner === me).sort(order);
   const active = mine.filter(c => !c.archived), arch = mine.filter(c => c.archived);
   // (.noch marks "no character here yet": the import box below then pulses, home.css)
   $('#mine').innerHTML = (active.length ? active.map(card).join('') : '<p class="muted noch">' + (arch.length ? '{{home.list.allYourCharactersAre}}' : '{{home.list.noneYetPasteA}}') + '</p>')
     + (arch.length ? `<details class="archlist"><summary>{{home.list.archived2 n=${arch.length}}}</summary>${arch.map(card).join('')}</details>` : '');
   bindListTools(active);
-  $('#shared').innerHTML = shared.length ? shared.map(card).join('') : '<p class="muted">{{home.list.nobodyHasSharedA}}</p>';
+  drawCampaigns(list.filter(c => !c.archived), me, card);
   // a portrait that can't load (offline, gone from D&D Beyond) leaves the initials circle (no inline onerror: CSP)
   document.querySelectorAll('.chpic img').forEach(img => { if (img.complete && !img.naturalWidth && img.src) img.remove(); else img.addEventListener('error', () => img.remove(), { once: true }); });
-  document.querySelectorAll('[data-claim]').forEach(b => b.addEventListener('click', () => startClaim(b.dataset.claim)));
+  document.querySelectorAll('[data-claim]').forEach(b => b.addEventListener('click', () => startClaim(b.dataset.claim, b.dataset.box)));
   document.querySelectorAll('[data-vis]').forEach(s => s.addEventListener('change', async () => {
     try { await pb.collection('characters').update(s.dataset.vis, { visibility: s.value }); msg('{{plain:home.list.saved who=' + VIS[s.value] + '}}'); }
     catch (e) { msg('{{plain:home.list.couldnTChangeWho}}', true); }
@@ -910,11 +916,136 @@ function bindListTools(active) {
   });
 }
 
+// ── Campaigns tab (#321) ───────────────────────────────────────────────────────────────────────────────────
+// Was the Party tab, which only listed sheets other players had shared: two verified players in one campaign, both
+// sheets private, saw "No party yet" (Menno, 20 Nov). Now every D&D Beyond campaign your characters are in (the
+// server's `campaign` field, from D&D Beyond) gets a card: your characters in it (verified: at the table; not yet:
+// Verify to join, right there), who else is at its table (GET /api/tables), and the sheets shared with you. Campaigns
+// you're the DM of get one too. Refresh re-reads your characters from D&D Beyond; the join box takes a campaign link,
+// an invite link or a table code.
+// the campaign names Refresh learned (D&D Beyond's, from the server), for campaigns without a table yet
+function campNames() { try { return JSON.parse(localStorage.getItem('camp-names')) || {}; } catch (_) { return {}; } }
+// a campaign's name: its table's, then what Refresh learned, then the one in one of your stored sheets, else a plain word
+function campName(id, list) {
+  const t = (loadLists.tables || []).find(x => x.kind === 'campaign' && x.campaign === id);
+  if (t && t.name) return t.name;
+  const n = campNames()[id]; if (n) return n;
+  const c = (list || loadLists.list || []).find(x => x.campaign === id && x.data && x.data.campaign && String(x.data.campaign.id) === id && x.data.campaign.name);
+  return c ? c.data.campaign.name : '{{plain:home.camps.fallbackName}}';
+}
+// the heading card with Refresh, and the join card
+const campHead = () => `<section class="card camphead"><div class="campheadrow">${secH('🏰', '{{home.camps.title}}')}
+    <button class="btn" type="button" id="camprefresh"><span aria-hidden="true">🔄</span> {{home.camps.refresh}}</button></div>
+    <p class="small muted">{{home.camps.intro}}</p></section>`;
+const joinCard = () => `<section class="card campjoincard">${secH('🗝️', '{{home.camps.joinTitle}}')}
+    <p class="small muted">{{home.camps.joinText}}</p>
+    <form id="campjoin" class="addrow"><input name="q" placeholder="{{attr:home.camps.joinPh}}" aria-label="{{attr:home.camps.joinLabel}}" required autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"><button class="btn primary">{{home.camps.join}}</button></form>
+    <div id="campjoinmsg" class="campjoinmsg" role="status"></div></section>`;
+// The cards, from the character list (yours and the shared ones; archived ones left out) and the tables. row(c) draws
+// a shared sheet the way the Characters list does.
+function drawCampaigns(list, me, row) {
+  const box = $('#shared'); if (!box) return;
+  const camps = new Map(), get = id => { if (!camps.has(id)) camps.set(id, { id, mine: [], others: [], table: null }); return camps.get(id); };
+  for (const c of list) if (c.campaign) get(c.campaign)[c.owner === me ? 'mine' : 'others'].push(c);
+  for (const t of loadLists.tables || []) if (t.kind === 'campaign' && t.campaign && (t.dm || camps.has(t.campaign))) get(t.campaign).table = t;
+  const cards = [...camps.values()].map(k => Object.assign(k, { name: campName(k.id, list) }))
+    .sort((a, b) => (!!(b.table && b.table.dm) - !!(a.table && a.table.dm)) || a.name.localeCompare(b.name));
+  if (!cards.length) { box.innerHTML = '<p class="muted campempty">{{home.camps.empty}}</p>'; return; }
+  const myIds = new Set(list.filter(c => c.owner === me).map(c => c.id));
+  box.innerHTML = cards.map(k => {
+    const t = k.table, others = t ? (t.members || []).filter(m => !myIds.has(m.character)).map(m => m.name).filter(Boolean) : [];
+    const who = t && (t.character || t.dm || k.mine.some(c => c.verified))
+      ? (others.length ? '{{home.camps.atTable names=' + esc(others.join(', ')) + '}}' : '{{home.camps.nobodyElse}}')
+      : (k.mine.length ? '{{home.camps.notSeatedYet}}' : '');
+    const me1 = c => `<li class="campme1"><a class="open" href="${esc(sheetLink(c))}"><b>${esc(c.name || '{{plain:home.list.character}}')}</b></a>
+        ${c.verified ? '<span class="joined"><span aria-hidden="true">✓</span> {{home.camps.joined}}</span>'
+          : `<button class="btn small primary" type="button" data-claim="${esc(c.id)}" data-box="cclaim-${esc(c.id)}">{{home.camps.verifyToJoin}}</button>`}
+        <div class="claim" id="cclaim-${esc(c.id)}" hidden></div></li>`;
+    return `<section class="card campcard" data-camp="${esc(k.id)}">${secH('🏰', esc(k.name))}
+      ${t && t.dm ? `<div class="campdm"><p class="small">{{home.camps.youDm}}</p><a class="btn small" href="/dm.html"><span aria-hidden="true">🛡️</span> {{home.camps.openDm}}</a></div>` : ''}
+      ${k.mine.length ? `<p class="camplbl small muted">{{home.camps.yours}}</p><ul class="campme">${k.mine.map(me1).join('')}</ul>` : ''}
+      ${who ? `<p class="small campwho">${who}</p>` : ''}
+      ${k.others.length ? `<p class="camplbl small muted">{{home.camps.shared}}</p><div class="list">${k.others.map(row).join('')}</div>` : ''}</section>`;
+  }).join('');
+}
+// Refresh: each of your characters (up to 10, a quarter of the account's 40 D&D Beyond reads in 10 minutes: ⭐ and your own order first) read from D&D Beyond again, one request at a
+// time (POST /api/ddb/campaign/<id>), then the lists drawn again. A character that joined a campaign since it was
+// added gets it now; a verified one is seated by the server as it saves.
+async function refreshCampaigns() {
+  const me = pb.authStore.record && pb.authStore.record.id, btn = $('#camprefresh'); if (!me || !btn || btn.disabled) return;
+  const order = (a, b) => (b.pinned - a.pinned) || ((a.sort || 1e6) - (b.sort || 1e6));
+  const own = (loadLists.list || []).filter(c => c.owner === me && !c.archived).sort(order).slice(0, 10);
+  btn.disabled = true; btn.setAttribute('aria-busy', 'true'); msg('{{plain:home.camps.refreshing}}');
+  let changed = 0, failed = 0, slow = false; const names = campNames();
+  for (const c of own) {
+    try { const r = await pb.send('/api/ddb/campaign/' + encodeURIComponent(c.id), { method: 'POST', requestKey: null });
+      if (r.changed) changed++; if (r.campaign && r.campaignName) names[r.campaign] = r.campaignName; }
+    catch (e) { if (e && e.status === 429) { slow = true; break; } failed++; }   // D&D Beyond (or the allowance) says wait: stop, don't spend more
+  }
+  try { localStorage.setItem('camp-names', JSON.stringify(names)); } catch (_) {}
+  await loadLists();
+  btn.disabled = false; btn.removeAttribute('aria-busy');
+  msg(slow ? '{{plain:home.camps.slowDown}}' : failed ? '{{plain:home.camps.someFailed n=' + failed + '}}' : changed ? '{{plain:home.camps.found n=' + changed + '}}' : '{{plain:home.camps.upToDate}}', slow || !!failed);
+}
+// What the join box was given: {join} a D&D Beyond invite code (dndbeyond.com/campaigns/join/<code>, or ddb.ac),
+// {camp} a D&D Beyond campaign id (dndbeyond.com/campaigns/<id>), {code} a Dungeon Tracker table code, or null.
+function parseJoin(v) {
+  v = String(v || '').trim();
+  let m = /(?:dndbeyond\.com|ddb\.ac)\/campaigns\/join\/(\d{6,25})(?!\d)/i.exec(v); if (m) return { join: m[1] };
+  m = /(?:dndbeyond\.com|ddb\.ac)\/campaigns\/(\d{1,12})(?![\d/]*join)(?!\d)/i.exec(v); if (m) return { camp: m[1] };
+  if (/^\d{13,25}$/.test(v)) return { join: v };   // a bare invite code
+  const s = v.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^TBL/, '');
+  return /^[A-Z0-9]{8}$/.test(s) ? { code: 'TBL-' + s } : null;
+}
+// The join box. A table code asks the server (POST /api/tables/join: which of your characters may sit there, then sits
+// one down). A D&D Beyond link can't join anyone here (joining a campaign happens on D&D Beyond), so it says where your
+// characters stand: at its table, Verify to join, or none in it yet (join there, then Refresh). An invite code doesn't
+// name its campaign: one often starts with the campaign's id, but not after the DM made a new one (two seen in the
+// wild, Nov 2026), so it only points at one of your own campaigns whose id it starts with, never at anything else.
+async function joinCampaign(e) {
+  e.preventDefault();
+  const out = $('#campjoinmsg'), say = h => { out.innerHTML = h; }, me = pb.authStore.record.id;
+  say('');   // the last answer goes at once, so a new one is never mistaken for it
+  const p = parseJoin(e.target.q.value); if (!p) return say('<p class="formerr">{{home.camps.joinWhat}}</p>');
+  const own = (loadLists.list || []).filter(c => c.owner === me && !c.archived);
+  if (p.code) return joinTable(p.code, say);
+  let camp = p.camp || '';
+  if (p.join) camp = [...new Set(own.map(c => c.campaign).filter(x => x && x.length >= 5))].find(id => p.join.startsWith(id)) || '';
+  const inIt = camp ? own.filter(c => c.campaign === camp) : [];
+  if (!inIt.length) {
+    const url = 'https://www.dndbeyond.com/campaigns/' + (p.join ? 'join/' + p.join : p.camp);   // digits only, from parseJoin
+    return say(`<p>{{home.camps.joinNone}}</p><div class="row saverow"><a class="btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">{{home.camps.joinOpen}} <span aria-hidden="true">↗</span></a>`
+      + `<button class="btn primary" type="button" data-camprefresh><span aria-hidden="true">🔄</span> {{home.camps.refresh}}</button></div>`);
+  }
+  const v = inIt.find(c => c.verified), cn = esc(campName(camp));
+  say(v ? '<p>{{home.camps.joinAlready name=' + esc(v.name) + ' campaign=' + cn + '}}</p>' : '<p>{{home.camps.joinVerify name=' + esc(inIt[0].name) + ' campaign=' + cn + '}}</p>');
+  const k = document.querySelector('.campcard[data-camp="' + CSS.escape(camp) + '"]');
+  if (k) { k.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); k.classList.remove('camphi'); void k.offsetWidth; k.classList.add('camphi'); }
+}
+// A table code: which characters may sit there; one sits down right away, several get a button each
+async function joinTable(code, say) {
+  const fail = e => say('<p class="formerr">' + esc(netErr(e) || (e && e.status === 400 && e.response && e.response.message) || '{{plain:home.camps.joinFailed}}') + '</p>');
+  let r; try { r = await pb.send('/api/tables/join', { method: 'POST', body: { code }, requestKey: null }); } catch (e) { return fail(e); }
+  const tn = esc(r.table.name || '{{plain:home.camps.fallbackName}}'), pick = r.pick || [];
+  const sit = async ch => { try { const j = await pb.send('/api/tables/join', { method: 'POST', body: { code, character: ch.id }, requestKey: null });
+    say('<p>{{home.camps.joinSat name=' + esc(ch.name) + ' table=' + esc(j.table.name || r.table.name || '') + '}}</p>'); loadLists(); } catch (e) { fail(e); } };
+  if (!pick.length) return say('<p>{{home.camps.joinNoChar table=' + tn + '}}</p>');
+  if (pick.length === 1) return sit(pick[0]);
+  say('<p>{{home.camps.joinPick table=' + tn + '}}</p><div class="row campjoinpick">' + pick.map((c, i) => `<button class="btn" type="button" data-joinch="${i}">${esc(c.name)}</button>`).join('') + '</div>');
+  $('#campjoinmsg').querySelectorAll('[data-joinch]').forEach(b => b.onclick = () => sit(pick[+b.dataset.joinch]));
+}
+function bindCampaigns() {
+  $('#camprefresh').onclick = refreshCampaigns;
+  $('#campjoin').addEventListener('submit', joinCampaign);
+  $('#campjoinmsg').addEventListener('click', e => { if (e.target.closest('[data-camprefresh]')) refreshCampaigns(); });
+}
+
 // ── Verify and add ─────────────────────────────────────────────────────────────────────────────────────────
 // Optional: prove this account can edit the D&D Beyond sheet. Unlocks party sharing and the party log.
 // Gets a code (POST /api/claim/<id>), says where to paste it, and Check asks the server to read the sheet.
-async function startClaim(id) {
-  const box = document.getElementById('claim-' + id); box.hidden = false; box.innerHTML = '<p class="small muted">{{home.list.gettingACode}}</p>';
+// box: the id of the box to show it in (a campaign card has its own, #321), else the row's claim-<id>.
+async function startClaim(id, boxId) {
+  const box = document.getElementById(boxId || 'claim-' + id); if (!box) return; box.hidden = false; box.innerHTML = '<p class="small muted">{{home.list.gettingACode}}</p>';
   try {
     const { code } = await pb.send('/api/claim/' + id, { method: 'POST' });
     box.innerHTML = `<p>{{home.list.verifyItSYour}}</p>

@@ -162,6 +162,28 @@ routerAdd("POST", "/api/claim/{id}/check", (e) => {
   return e.json(200, { verified: true });
 }, $apis.requireAuth());
 
+// POST /api/ddb/campaign/{id} → {campaign, campaignName, changed}: the Campaigns tab's Refresh (#321; web/index.js
+// refreshCampaigns). A character added before it joined a campaign on D&D Beyond still has its old campaign here (and
+// in the server's 5-minute memory of the answer), so this reads it fresh and stores its name and campaign: the
+// server's, never the browser's, as everywhere. The save seats a verified one at its campaign's table (table.pb.js
+// syncMembership), so it joins without a second check. Owner only; one read per call (the browser asks one character
+// at a time), counted against the account's D&D Beyond allowance like a sync. Under /api/ddb/, so server/js_gate.go
+// queues it with the other D&D Beyond reads.
+routerAdd("POST", "/api/ddb/campaign/{id}", (e) => {
+  const u = require(`${__hooks}/ddb_utils.js`);
+  let rec; try { rec = $app.findRecordById("characters", e.request.pathValue("id")); } catch (_) { throw new NotFoundError("{{plain:server.table.noCharacter}}"); }
+  if (rec.getString("owner") !== e.auth.id) throw new ForbiddenError("{{plain:server.ddb.notYourTracker}}");
+  u.allowFetch(e.auth.id);
+  const f = u.factsOf(u.ddbGet(rec.getInt("ddb_id")).json);
+  const changed = f.campaign !== rec.getString("campaign") || f.name !== rec.getString("name");
+  if (changed) {
+    // read again after the fetch: a proof or sharing change meanwhile is kept, only name and campaign change
+    const r = $app.findRecordById("characters", rec.id);
+    r.set("name", f.name); r.set("campaign", f.campaign); r.set("checked", new DateTime()); $app.save(r);
+  }
+  return e.json(200, { campaign: f.campaign, campaignName: f.campaignName, changed });
+}, $apis.requireAuth("users"));
+
 // ── Notes ──────────────────────────────────────────────────────────────────────────────────────────────────
 // Party log: "by" is the posting character's name and campaign its campaign, never what the browser says.
 // Moving a note to another character, scope or campaign is blocked in the rules (pb_migrations/1761000000_schema.js).
