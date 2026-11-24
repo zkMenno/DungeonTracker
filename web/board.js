@@ -55,6 +55,7 @@
 // (an enemy through the fight, so the DM screen agrees), a player their own character (on the board only) and their
 // own summons (POST /api/board/name). The board tablet doesn't rename.
 // Handouts (#339): web/board-handouts.js, mounted once the table is read (its own button, panel and viewer).
+// Scenes and stickers (#344): web/board-scenes.js, mounted the same way; it draws the stickers in its own layer under the tokens.
 // Globals: window.BOARD (frozen; geom, view, fx, state(), motion, tokenEl, send, toast). Uses PocketBase (pocketbase.umd.js) and BOARD_MODEL
 // (board-model.js).
 (() => {
@@ -767,7 +768,8 @@
     return h ? Array.from({ length: n }, (_, i) => (i === n - 1 && l) || {}) : Array.isArray(r[k]) ? r[k] : (r[k === 'undo' ? 'canUndo' : 'canRedo'] ? [{}] : []); };
   const norm = r => ({ id: r.id, table: r.table, grid: r.grid || { sq: 100, ox: 0, oy: 0, show: true }, locked: !!r.locked, tokens: Array.isArray(r.tokens) ? r.tokens : [],
     foes: Array.isArray(r.foes) ? r.foes : [], fx: Array.isArray(r.fx) ? r.fx : [], covers: Array.isArray(r.covers) ? r.covers : [], undo: hl(r, 'undo'), redo: hl(r, 'redo'), turn: r.turn || {}, v: +r.v || 0,
-    party: Array.isArray(r.party) ? r.party : [], fog: r.fog && typeof r.fog === 'object' && !Array.isArray(r.fog) ? r.fog : {} });   // the seats' HP and conditions (#252); the fog of war (#338)
+    party: Array.isArray(r.party) ? r.party : [], fog: r.fog && typeof r.fog === 'object' && !Array.isArray(r.fog) ? r.fog : {},
+    stickers: Array.isArray(r.stickers) ? r.stickers : [] });   // the DM's stickers (#344, drawn by web/board-scenes.js)   // the seats' HP and conditions (#252); the fog of war (#338)
   const entryKey = e => e ? [e.id, e.x, e.y, e.tx, e.ty, e.by, e.k, e.v || '', e.v ? JSON.stringify(e.to || e.rm || '') : ''].join(':') : '';
   // The same data whatever the order of its keys: a route's answer (/api/board/open, a move) and the live record list
   // a board's fields in different orders, so comparing their JSON text said "changed" for a board that hadn't. That
@@ -808,7 +810,7 @@
         const tk = nb.tokens.find(x => x.id === last.id); toast('{{plain:board.turn.wentOver who=' + (tk ? info(tk).name : '?') + ' n=' + last.o + '}}'); }
       cause = { remote: !own, step: (opts && opts.step) || stepped, back: !!(opts && opts.back), slide: !(opts && opts.noSlide), by };
     }
-    const mapsChanged = ob && !moved.length && same(ob.tokens, nb.tokens) && sameLast(ob.undo, nb.undo) && same(ob.foes, nb.foes) && ob.locked === nb.locked && same(ob.grid, nb.grid) && same(ob.fx, nb.fx) && same(ob.party, nb.party) && same(ob.covers, nb.covers) && same(ob.fog, nb.fog);
+    const mapsChanged = ob && !moved.length && same(ob.tokens, nb.tokens) && sameLast(ob.undo, nb.undo) && same(ob.foes, nb.foes) && ob.locked === nb.locked && same(ob.grid, nb.grid) && same(ob.fx, nb.fx) && same(ob.party, nb.party) && same(ob.covers, nb.covers) && same(ob.fog, nb.fog) && same(ob.stickers, nb.stickers);
     st.board = nb;
     if (moved.length && !(opts && opts.noSlide)) slideTokens(moved);
     drawAll();
@@ -1744,6 +1746,8 @@
     st.follow = v && typeof v.follow === 'boolean' ? v.follow : phone();
     listen();
     if (window.BoardHandouts) window.BoardHandouts.mount({ tid: TID, pb, toast, isDm: () => st.isDm, tablet: isTablet() });   // handouts (#339, web/board-handouts.js)
+    if (window.BoardScenes) window.BoardScenes.mount({ tid: TID, pb, toast, isDm: () => st.isDm, tablet: isTablet(), stickers: () => (st.board && st.board.stickers) || [],   // scenes and stickers (#344, web/board-scenes.js)
+      fileToken: () => st.fileToken, take: (b, fogged) => takeBoard(b, { quiet: true, own: true, fogged }), readMaps, readFight });
     await readMaps(); await readChars(); await readFight(); await readFeed();
     // the view as this device left it (the board keeps its place when you switch to the sheet and back), else fit
     if (v && Number.isFinite(v.z) && v.z > 0) { st.view = { x: v.x + (innerWidth - (v.w || innerWidth)) / 2, y: v.y + (innerHeight - (v.h || innerHeight)) / 2, z: clampZ(v.z) }; applyView(); }

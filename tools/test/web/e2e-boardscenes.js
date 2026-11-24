@@ -1,0 +1,123 @@
+// Saved scenes and stickers on the map-mode board, as a DM and a player use them (#344; web/board-scenes.js and
+// board-scenes.css, web/board.js's mount; the server's rules: boardscenestest.py, the pure checks: board-scenes.js).
+// Why: a DM preps a room (map, enemies, fog, props and notes) before the table night and loads it at the table; the
+// props must show on every board within a second, the notes on none but the DM's, and a load must be undoable.
+// The DM (laptop) makes a code table on the DM screen; Pip's player (a phone, touch, dark) joins and opens the board.
+// The DM uploads a map, opens 🧩 Stickers, lays a chest and a campfire, drags the chest, makes it bigger and turns it:
+// Pip's board draws both within a second, where the DM put them, and has no Stickers or Scenes button. The DM saves
+// the board as "Crypt" with Scene Prep notes (nothing of the notes in Pip's page), then opens a second table's board
+// and loads "Crypt" there after the are-you-sure: the map and both stickers arrive; Undo puts the empty board back.
+// Screenshots: boardscenes-*.png in $OUT (the DM's board with each panel at 1280 and 390, Pip's phone at 390).
+// Run: node tools/test/web/e2e-boardscenes.js [server URL], or through bash tools/verify.sh e2e-boardscenes.
+const { chromium } = require('playwright'), watch = require('./watch');
+const B = process.argv[2] || 'http://127.0.0.1:8090';
+(async () => {
+  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const b = await chromium.launch({ executablePath: watch.CHROMIUM });
+  const t = Date.now();
+  const make = async (email, view, touch, dark) => {
+    const ctx = await b.newContext({ viewport: view, colorScheme: dark ? 'dark' : 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
+    const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs);
+    await watch.signUp(p, B, email); return p;
+  };
+  const a = await make('bs1' + t + '@example.test', { width: 390, height: 844 }, true, true);   // Pip's player, phone, dark
+  await a.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await a.click('#add button'); await watch.onboard(a);
+  await a.waitForURL(/\/[a-z0-9-]+\/\d+$/); await a.waitForSelector('#vitals');
+  const d = await make('bsd' + t + '@example.test', { width: 1280, height: 800 });
+  await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
+  await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Crypt night'); await d.click('#dmmakego');
+  await d.waitForSelector('#dmturns', { timeout: 15000 });
+  const code = await d.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
+  await a.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await a.waitForSelector('#srcode'); await a.fill('#srcode', code); await a.press('#srcode', 'Enter');
+  await a.waitForFunction(() => SR.table && SR.table.kind === 'code' && SR.unsub, null, { timeout: 10000 }).catch(() => {});
+  const tid = await a.evaluate(() => SR.table && SR.table.id);
+  ok('Pip\'s player is at the DM\'s table', !!tid, tid);
+  const call = async (p, path, body) => p.evaluate(async ([path, body]) => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
+    const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined });
+    let j = null; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; }, [path, body]);
+
+  // ── The boards: the DM's (a map uploaded), Pip's on the phone ──
+  const db = await d.context().newPage(); db.setDefaultTimeout(30000); db.errs = []; watch(db, db.errs);
+  const ready = p => p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 15000 });
+  const mapIn = p => p.waitForFunction(() => { const i = document.querySelector('#bmaps img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 20000 });
+  await db.goto(B + '/board/' + tid); await ready(db);
+  const png = Buffer.from((await db.evaluate(() => { const c = document.createElement('canvas'); c.width = 1200; c.height = 800; const x = c.getContext('2d');
+    x.fillStyle = '#9a9184'; x.fillRect(0, 0, 1200, 800); x.fillStyle = '#5b544b'; x.fillRect(100, 100, 1000, 40); x.fillRect(100, 660, 1000, 40); return c.toDataURL('image/png'); })).split(',')[1], 'base64');
+  await db.setInputFiles('#bfile', { name: 'crypt.png', mimeType: 'image/png', buffer: png }); await mapIn(db);
+  await db.click('[data-act="fit"]');
+  const pb = await a.context().newPage(); pb.setDefaultTimeout(30000); pb.errs = []; watch(pb, pb.errs);
+  await pb.goto(B + '/board/' + tid); await ready(pb); await mapIn(pb); await pb.click('[data-act="fit"]');
+  ok('players get no Stickers or Scenes button', !(await pb.isVisible('#bskbtn')) && !(await pb.isVisible('#bscbtn')) && !(await pb.$('#bskpanel')));
+  ok('…and the routes refuse a player', (await call(pb, '/api/board/sticker', { table: tid, op: 'put', st: { s: 'b:door', x: 1, y: 1 } })).s === 404
+    && (await call(pb, '/api/board/scene', { table: tid, op: 'list' })).s === 404);
+
+  // ── Stickers ──
+  await db.click('#bskbtn'); await db.waitForSelector('#bskpanel [data-key="b:chest"]');
+  ok('the Stickers panel shows the drawn set (20)', await db.$$eval('#bskpanel .bskset [data-key^="b:"]', e => e.length) === 20);
+  const t0 = Date.now();
+  await db.click('#bskpanel [data-key="b:chest"]');
+  await db.waitForSelector('#bstickers .bstk');
+  await pb.waitForSelector('#bstickers .bstk', { timeout: 3000 }).catch(() => {});
+  ok('the DM lays a chest: Pip\'s board draws it within a second or so', !!(await pb.$('#bstickers .bstk')) && Date.now() - t0 < 2500, Date.now() - t0);
+  ok('…the chest is picked: Smaller, Bigger, Turn and Remove', await db.isVisible('#bskpanel [data-sk="bigger"]') && await db.isVisible('#bskpanel [data-sk="remove"]'));
+  await db.click('#bskpanel [data-sk="bigger"]'); await db.click('#bskpanel [data-sk="turn"]');
+  const stk = p => p.evaluate(() => { const el = document.querySelector('#bstickers .bstk'); const r = el && el.getBoundingClientRect(); return el ? { w: Math.round(parseFloat(el.style.width)), tf: el.style.transform } : null; });
+  await pb.waitForFunction(() => /rotate\(90deg\)/.test((document.querySelector('#bstickers .bstk') || {}).style.transform || ''), null, { timeout: 3000 }).catch(() => {});
+  const s1 = await stk(db), p1 = await stk(pb);
+  ok('…made bigger and turned a quarter: the same on Pip\'s board', s1 && p1 && s1.w === p1.w && /rotate\(90deg\)/.test(p1.tf) && s1.w > 0, [s1, p1]);
+  // drag it two squares to the right
+  const box = await db.$eval('#bstickers .bstk', el => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  const step = await db.evaluate(() => BOARD.geom.sq * BOARD.view.get().z);
+  const before = (await call(db, '/api/collections/boards/records?filter=' + encodeURIComponent('table="' + tid + '"'))).j.items[0].stickers[0];
+  await db.mouse.move(box.x, box.y); await db.mouse.down(); await db.mouse.move(box.x + step * 2, box.y, { steps: 10 }); await db.mouse.up();
+  await db.waitForFunction(x => { const el = document.querySelector('#bstickers .bstk'); return el && !el.classList.contains('drag'); }, null).catch(() => {});
+  await new Promise(r => setTimeout(r, 0));
+  await pb.waitForFunction(tf => (document.querySelector('#bstickers .bstk') || {}).style.transform !== tf, p1.tf, { timeout: 3000 }).catch(() => {});
+  const after = (await call(db, '/api/collections/boards/records?filter=' + encodeURIComponent('table="' + tid + '"'))).j.items[0].stickers[0];
+  ok('the DM drags the chest two squares right: stored there, Pip\'s board follows', Math.abs(after.x - before.x - 2) < 0.15 && after.y === before.y && (await stk(pb)).tf !== p1.tf, [before, after]);
+  await db.click('#bskpanel [data-key="b:campfire"]');
+  await pb.waitForFunction(() => document.querySelectorAll('#bstickers .bstk').length === 2, null, { timeout: 3000 }).catch(() => {});
+  ok('a campfire too: two stickers on Pip\'s board', await pb.$$eval('#bstickers .bstk', e => e.length) === 2);
+  ok('Pip can\'t grab a sticker (no pointer events on his board)', await pb.$eval('#bstickers', el => getComputedStyle(el.querySelector('.bstk')).pointerEvents) === 'none');
+
+  // ── Save a scene with notes ──
+  await db.click('#bscbtn'); await db.waitForSelector('#bscpanel #bscname');
+  ok('one panel at a time: Stickers closed when Scenes opened', await db.isHidden('#bskpanel'));
+  const NOTES = 'The lich hides behind the false wall. Trapdoor under the chest.';
+  await db.fill('#bscname', 'Crypt'); await db.fill('#bscnotes', NOTES); await db.click('#bscpanel [data-sc="save"]');
+  await db.waitForFunction(() => /Crypt/.test((document.querySelector('#bscpanel .bsclist') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
+  ok('the DM saves the board as "Crypt"', /Crypt/.test(await db.textContent('#bscpanel .bsclist')) && /Maps: 1/.test(await db.textContent('#bscpanel .bsclist')));
+  await new Promise(r => setTimeout(r, 800));
+  ok('nothing of the notes on Pip\'s board page', !(await pb.content()).includes('false wall'));
+  // shots of the DM's panels and Pip's phone at this point
+  const shots = [], settled = p => p.waitForFunction(() => { const i = document.querySelector('#bmaps img'); return (!i || i.complete) && document.getAnimations().every(x => x.playState !== 'running'); });
+  const shoot = async (p, name) => { await settled(p); const f = watch.shot('boardscenes-' + name + '.png'); await p.screenshot({ path: f }); shots.push(f); };
+  await shoot(db, 'dm-1280-scenes');
+  await db.click('#bskbtn'); await db.waitForSelector('#bskpanel [data-key="b:door"]'); await db.click('#bstickers .bstk'); await shoot(db, 'dm-1280-stickers');
+  await shoot(pb, 'phone-390-dark');
+  await db.setViewportSize({ width: 390, height: 844 }); await db.click('[data-act="fit"]'); await shoot(db, 'dm-390-stickers');
+  await db.click('#bscbtn'); await db.waitForSelector('#bscpanel .bsclist'); await shoot(db, 'dm-390-scenes');
+  await db.setViewportSize({ width: 1280, height: 800 });
+
+  // ── Load it at a second table ──
+  const t2 = (await call(d, '/api/tables', { name: 'Second room', dm: true })).j.table.id;
+  await db.goto(B + '/board/' + t2); await ready(db);
+  ok('the second table\'s board starts empty', !(await db.$('#bmaps img')) && !(await db.$('#bstickers .bstk')));
+  await db.click('#bscbtn'); await db.waitForSelector('#bscpanel [data-sc="askload"]');
+  await db.click('#bscpanel [data-sc="askload"]');
+  ok('Load asks first (it replaces the board)', await db.isVisible('#bscpanel [data-sc="load"]') && /replaces this board/.test(await db.textContent('#bscpanel')));
+  await db.click('#bscpanel [data-sc="load"]');
+  await mapIn(db).catch(() => {}); await db.waitForFunction(() => document.querySelectorAll('#bstickers .bstk').length === 2, null, { timeout: 8000 }).catch(() => {});
+  ok('…loaded: the map and both stickers arrive', !!(await db.$('#bmaps img')) && await db.$$eval('#bstickers .bstk', e => e.length) === 2);
+  await db.waitForSelector('#bscpanel [data-sc="undo"]', { timeout: 5000 }).catch(() => {});
+  await db.click('#bscpanel [data-sc="edit"]'); await db.waitForSelector('#bscenotes');
+  ok('the DM\'s own panel has the notes', (await db.inputValue('#bscenotes')) === NOTES);
+  await db.click('#bscpanel [data-sc="undo"]');
+  await db.waitForFunction(() => !document.querySelector('#bstickers .bstk') && !document.querySelector('#bmaps img'), null, { timeout: 8000 }).catch(() => {});
+  ok('Undo puts the board back as it was (empty)', !(await db.$('#bstickers .bstk')) && !(await db.$('#bmaps img')));
+  await db.goto(B + '/board/' + tid); await ready(db); await mapIn(db);
+  ok('the first table\'s board is untouched by all this', await db.$$eval('#bstickers .bstk', e => e.length) === 2);
+  console.log('screenshots: ' + shots.join(' '));
+  for (const [n, p] of [['DM screen', d], ['DM board', db], ['Pip sheet', a], ['Pip board', pb]]) ok('no script errors or CSP blocks (' + n + ')', !p.errs.length, p.errs);
+  await b.close();
+})().catch(e => { console.error(e); process.exit(1); });
