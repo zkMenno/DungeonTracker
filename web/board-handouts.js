@@ -1,0 +1,217 @@
+// Web app: handouts on the map-mode board (#339, map mode gap 3; the project doc claude/map-mode-parity.md, "The four
+// gaps"; server: server/pb_hooks/handouts.pb.js and server/board_handouts.go; data: board_handouts).
+// Decided (Menno, 24 Nov 15:35): a handout goes to everyone seated and the table's tablet, and players reopen it from a
+// Handouts list until the DM removes it.
+// What it does: a 📜 Handouts button in the board's bar opens a panel with the table's handouts (newest shown first);
+// a tap opens one full screen. The DM also shows a new one there: a short note, an uploaded picture, or a picture from
+// the art library, and per handout Show again and Remove. When the DM shows one, every open board of the table (the
+// tablet too) and every seated sheet (src/engine/23c-handouts.js) opens it within a second: the server pings
+// dt/handouts/<table> (no content: server/live_pings.go) and this page reads the list again through its read rule.
+// It is its own file so the board (web/board.js) only mounts it: BoardHandouts.mount({tid, pb, toast, isDm, tablet}),
+// after the board has read its table. Nothing here moves on the map, so the board's frame rate (#265) is untouched:
+// the panel and the viewer are plain DOM over the stage, drawn only when they open or the list changes.
+// Pictures: an upload's files are protected (a file token, as the maps); an art-library picture comes from
+// GET /api/art/<pack>/<monster>, which needs the sign-in header, so it's fetched and shown as a blob. Phones get the
+// 1,024 px copy, bigger screens the 2,048 px one. Texts: src/text/board.json "handouts".
+(() => {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const SMALL = Math.max(screen.width, screen.height) < 1100;
+  // storage as people say it: "340 KB", "2.4 MB", "100 MB"
+  const MB = n => !n ? '0 KB' : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(n < 10485760 ? 1 : 0).replace(/\.0$/, '') + ' MB';
+  const KIND = { image: '🖼️', art: '🎨', note: '📜' };
+  let o = null;   // the mount's options
+  const st = { items: [], known: new Map(), first: true, open: false, view: '', busy: false, lib: null, libOpen: false, ask: '', info: null, blobs: new Map(), msg: '' };
+
+  // ── Reading the list ───────────────────────────────────────────────────────────────
+  let loading = false, again = false, timer = null;
+  async function load() {
+    if (loading) { again = true; return; }
+    loading = true;
+    try {
+      const list = await o.pb.collection('board_handouts').getFullList({ filter: o.pb.filter('table = {:t}', { t: o.tid }), sort: '-shown', requestKey: null });
+      const fresh = st.first ? [] : list.filter(h => !st.known.has(h.id) || h.shown > st.known.get(h.id));
+      st.known = new Map(list.map(h => [h.id, h.shown]));
+      st.items = list; st.first = false;
+      if (st.view && !list.some(h => h.id === st.view)) closeView();   // the DM removed the one on screen
+      paintBtn(); if (st.open) paintPanel();
+      // the newest one shown since the last read opens on its own, on every screen but the DM's (who just showed it:
+      // a toast says so, and the panel stays where it was)
+      if (fresh.length && !o.isDm()) openView(fresh.sort((a, b) => b.shown - a.shown)[0].id);
+    } catch (_) { /* offline or a refused read: the list stays as it was; the next ping or reconnect reads again */ }
+    loading = false;
+    if (again) { again = false; load(); }
+  }
+  const soon = () => { clearTimeout(timer); timer = setTimeout(load, 120); };
+
+  // ── The bar button and the panel ───────────────────────────────────────────────────────
+  function paintBtn() {
+    const b = $('#bhobtn'); if (!b) return;
+    const n = st.items.length;
+    b.querySelector('.bhocount').textContent = n ? String(n) : '';
+    b.setAttribute('aria-label', n ? '{{plain:board.handouts.buttonN n=' + n + '}}' : '{{plain:board.handouts.button}}');
+    b.setAttribute('aria-pressed', String(st.open));
+  }
+  function row(h) {
+    const name = h.title ? esc(h.title) : h.kind === 'note' ? esc(String(h.note).split('\n')[0].slice(0, 60)) : '{{board.handouts.picture}}';
+    const dm = o.isDm() ? '<span class="bhoacts">'
+      + '<button type="button" class="btn small" data-ho="show" data-id="' + h.id + '">{{board.handouts.showAgain}}</button>'
+      + (st.ask === h.id ? '<button type="button" class="btn small danger" data-ho="remove" data-id="' + h.id + '">{{board.handouts.removeSure}}</button>'
+        : '<button type="button" class="btn small" data-ho="ask" data-id="' + h.id + '">{{board.handouts.remove}}</button>') + '</span>' : '';
+    return '<li class="bhorow"><button type="button" class="bhoopen" data-ho="open" data-id="' + h.id + '"><span class="emo" aria-hidden="true">' + (KIND[h.kind] || '📜') + '</span><span class="bhoname">' + name + '</span></button>' + dm + '</li>';
+  }
+  function paintPanel() {
+    const p = $('#bhopanel'); if (!p) return;
+    const dm = o.isDm(), I = st.info;
+    const list = st.items.length ? '<ul class="bholist">' + st.items.map(row).join('') + '</ul>'
+      : '<p class="small muted">' + (dm ? '{{board.handouts.emptyDm}}' : '{{board.handouts.empty}}') + '</p>';
+    const add = !dm ? '' : '<div class="bhoadd"><h3 class="bhoh">{{board.handouts.newTitle}}</h3>'
+      + '<label class="bholab"><span class="small muted">{{board.handouts.titleLabel}}</span><input id="bhotitle" maxlength="80" autocomplete="off" enterkeyhint="next"></label>'
+      + '<label class="bholab"><span class="small muted">{{board.handouts.noteLabel}}</span><textarea id="bhonote" maxlength="1000" rows="3"></textarea></label>'
+      + '<div class="bhorowbtns"><button type="button" class="btn small" data-ho="pick"' + (st.busy ? ' disabled' : '') + '>{{board.handouts.upload}}</button>'
+      + '<button type="button" class="btn small" data-ho="lib" aria-expanded="' + st.libOpen + '"' + (st.busy ? ' disabled' : '') + '>{{board.handouts.library}}</button>'
+      + '<button type="button" class="btn small primary" data-ho="note"' + (st.busy ? ' disabled' : '') + '>{{board.handouts.showNote}}</button></div>'
+      + (st.libOpen ? libHtml() : '')
+      + (I ? '<p class="small muted bhoquota">{{plain:board.handouts.storage used=' + MB(I.used) + ' quota=' + MB(I.quota) + ' n=' + I.n + ' max=' + I.max + '}}</p>' : '')
+      + '</div>';
+    p.innerHTML = '<div class="bphead"><h2 class="bhoh2"><span class="emo" aria-hidden="true">📜</span>{{board.handouts.title}}</h2><button type="button" class="btn small" data-ho="close">{{board.handouts.close}}</button></div>'
+      + list + add + '<p class="small dmmsg' + (st.msg ? ' bad' : '') + '" role="status">' + esc(st.msg) + '</p>';
+  }
+  function libHtml() {
+    if (!st.lib) return '<p class="small muted">{{board.handouts.libraryLoading}}</p>';
+    if (!st.lib.length) return '<p class="small muted">{{board.handouts.libraryEmpty}}</p>';
+    return '<ul class="bholib">' + st.lib.slice(0, 120).map(a => '<li><button type="button" class="bholibb" data-ho="art" data-pack="' + esc(a.pack) + '" data-monster="' + esc(a.monster) + '">'
+      + '<img alt="" loading="lazy" data-art="' + esc(a.pack + '/' + a.monster) + '"><span class="small">' + esc(niceName(a.monster)) + '</span></button></li>').join('') + '</ul>';
+  }
+  const niceName = id => { const s = String(id || '').replace(/-/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
+  function togglePanel(on) {
+    st.open = on === undefined ? !st.open : !!on; st.ask = ''; st.msg = '';
+    const p = $('#bhopanel'); if (!p) return;
+    p.hidden = !st.open; paintBtn();
+    if (st.open) { paintPanel(); if (o.isDm()) info(); const f = p.querySelector('[data-ho="open"], #bhotitle'); if (f && !SMALL) f.focus({ preventScroll: true }); }
+    else { st.libOpen = false; const b = $('#bhobtn'); if (b) b.focus({ preventScroll: true }); }
+  }
+
+  // ── The viewer ─────────────────────────────────────────────────────────────────────
+  let back = null;
+  async function picUrl(h) {
+    if (h.kind === 'art') {
+      if (st.blobs.has(h.art)) return st.blobs.get(h.art);
+      const r = await fetch('/api/art/' + h.art.split('/').map(encodeURIComponent).join('/'), { headers: { Authorization: o.pb.authStore.token } });
+      if (!r.ok) throw new Error('art ' + r.status);
+      const u = URL.createObjectURL(await r.blob()); st.blobs.set(h.art, u); return u;
+    }
+    const token = await o.pb.files.getToken();
+    return o.pb.files.getURL(h, SMALL ? h.small : h.file, { token });
+  }
+  async function openView(id) {
+    const h = st.items.find(x => x.id === id); if (!h) return;
+    const v = $('#bhoview'); if (!v) return;
+    if (!st.view) back = document.activeElement;
+    st.view = id;
+    const title = h.title ? '<h2 id="bhovt" class="bhovt">' + esc(h.title) + '</h2>' : '<h2 id="bhovt" class="bhovt sr">{{board.handouts.viewer}}</h2>';
+    v.innerHTML = '<div class="bhobox">' + title
+      + (h.kind === 'note' ? '<p class="bhotext">' + esc(h.note) + '</p>' : '<div class="bhopic"><img alt="' + esc(h.title || '{{plain:board.handouts.picture}}') + '" id="bhoimg"></div>')
+      + '<div class="bhovbtns"><button type="button" class="btn primary" data-ho="shut">{{board.handouts.close}}</button></div></div>';
+    v.hidden = false; v.setAttribute('aria-labelledby', 'bhovt');
+    v.querySelector('[data-ho="shut"]').focus({ preventScroll: true });
+    if (h.kind !== 'note') {
+      try { const u = await picUrl(h), img = $('#bhoimg'); if (img && st.view === id) img.src = u; }
+      catch (_) { const img = $('#bhoimg'); if (img && st.view === id) img.replaceWith(Object.assign(document.createElement('p'), { className: 'small muted', textContent: '{{plain:board.handouts.picFailed}}' })); }
+    }
+  }
+  function closeView() {
+    const v = $('#bhoview'); if (v) { v.hidden = true; v.innerHTML = ''; }
+    st.view = '';
+    if (back && back.isConnected && back.focus) try { back.focus({ preventScroll: true }); } catch (_) {}
+    back = null;
+  }
+
+  // ── The DM's controls ──────────────────────────────────────────────────────────────
+  const api = body => o.pb.send('/api/board/handout', { method: 'POST', body: Object.assign({ table: o.tid }, body), requestKey: null });
+  const errText = e => (e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
+  async function info() { try { const r = await api({ op: 'info' }); st.info = r; if (st.open) paintPanel(); } catch (_) {} }
+  async function act(body, done) {
+    if (st.busy) return;
+    st.busy = true; st.msg = ''; if (st.open) paintPanel();
+    try {
+      const r = await api(body);
+      st.info = { used: r.used, quota: r.quota, n: r.n, max: r.max };
+      if (done) done(r);
+    } catch (e) { st.msg = errText(e); }
+    st.busy = false; if (st.open) paintPanel();
+    load();
+  }
+  function showNote() {
+    const t = ($('#bhotitle') || {}).value || '', n = ($('#bhonote') || {}).value || '';
+    if (!n.trim()) { st.msg = '{{plain:board.handouts.writeFirst}}'; paintPanel(); const x = $('#bhonote'); if (x) x.focus(); return; }
+    act({ op: 'note', title: t, note: n }, () => o.toast('{{plain:board.handouts.shown}}'));
+  }
+  async function upload(f) {
+    if (!f || st.busy) return;
+    const title = ($('#bhotitle') || {}).value || '';
+    st.busy = true; st.msg = '{{plain:board.handouts.uploading}}'; paintPanel();
+    try {
+      const fd = new FormData(); fd.append('title', title); fd.append('file', f);   // the title first: the server reads it before the picture
+      await o.pb.send('/api/board/handout-pic/' + encodeURIComponent(o.tid), { method: 'POST', body: fd, requestKey: null });
+      st.msg = ''; o.toast('{{plain:board.handouts.shown}}');
+    } catch (e) { st.msg = errText(e); }
+    st.busy = false; paintPanel(); info(); load();
+  }
+  async function library() {
+    st.libOpen = !st.libOpen; paintPanel();
+    if (!st.libOpen) return;
+    if (!st.lib) { try { st.lib = (await o.pb.send('/api/art-library', { requestKey: null })).items || []; } catch (_) { st.lib = []; } if (st.open) paintPanel(); }
+    // the pictures, a few at a time, as blobs (they need the sign-in header)
+    for (const img of document.querySelectorAll('#bhopanel img[data-art]')) {
+      const k = img.dataset.art;
+      try { img.src = st.blobs.get(k) || await picUrl({ kind: 'art', art: k }); } catch (_) {}
+    }
+  }
+
+  function onClick(e) {
+    const b = e.target.closest('[data-ho]');
+    if (!b) { if (e.target.id === 'bhoview') closeView(); return; }
+    const id = b.dataset.id, what = b.dataset.ho;
+    if (what === 'toggle') togglePanel();
+    else if (what === 'close') togglePanel(false);
+    else if (what === 'open') openView(id);
+    else if (what === 'shut') closeView();
+    else if (what === 'show') act({ op: 'show', id }, () => o.toast('{{plain:board.handouts.shown}}'));
+    else if (what === 'ask') { st.ask = id; paintPanel(); const s = $('#bhopanel [data-ho="remove"]'); if (s) s.focus(); }
+    else if (what === 'remove') { st.ask = ''; act({ op: 'remove', id }, () => o.toast('{{plain:board.handouts.removed}}')); }
+    else if (what === 'note') showNote();
+    else if (what === 'pick') $('#bhofile').click();
+    else if (what === 'lib') library();
+    else if (what === 'art') act({ op: 'art', pack: b.dataset.pack, monster: b.dataset.monster, title: ($('#bhotitle') || {}).value || '' }, () => o.toast('{{plain:board.handouts.shown}}'));
+  }
+  function onKey(e) {
+    if (e.key !== 'Escape') return;
+    if (st.view) { e.stopPropagation(); e.preventDefault(); closeView(); }
+    else if (st.open && $('#bhopanel').contains(document.activeElement)) { e.stopPropagation(); togglePanel(false); }
+  }
+
+  function mount(opts) {
+    if (o) return;
+    o = opts;
+    const bar = $('#bbar'); if (!bar) return;
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'bb'; btn.id = 'bhobtn'; btn.dataset.ho = 'toggle'; btn.setAttribute('aria-pressed', 'false');
+    btn.innerHTML = '<span aria-hidden="true">📜</span><span class="blab">{{board.handouts.button}}</span><span class="bhocount" aria-hidden="true"></span>';
+    bar.insertBefore(btn, bar.querySelector('.bdm'));
+    const panel = document.createElement('section'); panel.id = 'bhopanel'; panel.className = 'bpanel bhopanel'; panel.hidden = true;
+    panel.setAttribute('aria-label', '{{attr:board.handouts.title}}');
+    const view = document.createElement('div'); view.id = 'bhoview'; view.className = 'bhoview'; view.hidden = true;
+    view.setAttribute('role', 'dialog'); view.setAttribute('aria-modal', 'true');
+    const file = document.createElement('input'); file.type = 'file'; file.id = 'bhofile'; file.accept = 'image/jpeg,image/png,image/webp'; file.hidden = true;
+    file.addEventListener('change', () => { const f = file.files[0]; file.value = ''; upload(f); });
+    document.body.append(panel, view, file);
+    document.addEventListener('click', onClick);
+    document.addEventListener('keydown', onKey, true);
+    o.pb.realtime.subscribe('dt/handouts/' + o.tid, soon).catch(() => {});
+    o.pb.realtime.subscribe('PB_CONNECT', soon).catch(() => {});
+    load();
+  }
+  window.BoardHandouts = Object.freeze({ mount });
+})();

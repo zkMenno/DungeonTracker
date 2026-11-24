@@ -270,7 +270,7 @@ fs.writeFileSync(out+'/web/help.html', H(head(TITLE(TX('common.pages.help')), { 
 fs.writeFileSync(out+'/web/dm.html', H(head(TITLE(TX('home.dm.title')), { url: '/dm.html' }) + '<meta name="robots" content="noindex"><link rel="stylesheet" href="/home.css">\n'
   + TOPBAR('<a class="btn login toplogin" href="/">{{common.pages.back}}</a>')
   + R('src/dm.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT + DICE_DEFS
-  + '<script src="/pocketbase.umd.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'dm.html (src/dm.html, tools/build.js)'));
+  + '<script src="/pocketbase.umd.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm-journal.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'dm.html (src/dm.html, tools/build.js)'));
 // ── Web app: joining a table by its Join QR or code (#287) ─────────────────────────────────────────────────
 // /map, /map?code=<code> and /map/<code> (server/pocketbase-main.go serves this page there): one box for the table
 // code, then the character picker (web/map.js; texts: src/text/server.json → join.*). Signed out it goes through the
@@ -281,16 +281,16 @@ fs.writeFileSync(out+'/web/map.html', H(head(TITLE(TX('server.join.title')), { u
   + SITE_FOOT + DICE_DEFS + '<script src="/pocketbase.umd.js"></script>\n<script src="/map.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'map.html (tools/build.js)'));
 // ── Web app: the map-mode board (#238) ────────────────────────────────────────────────────────────────────
 // /board/<table id> (server/pocketbase-main.go serves this page there; also /board.html?t=<table id>): the table's
-// battle map (web/board.js + web/board.css, its animations in web/board-anim.js; texts in src/text/board.json). Signed-in only, not indexed. Paths are
+// battle map (web/board.js + web/board.css, its animations in web/board-anim.js, handouts in web/board-handouts.js + .css (#339); texts in src/text/board.json). Signed-in only, not indexed. Paths are
 // absolute, as on sheet.html, since the page is served under /board/. The page shows HP with the sheet's own model:
 // board-model.js is src/engine/01-model.js on its own (derive() turns a character's stored data into max HP and
 // speed; it reads no page, no S and nothing of the sheet but PACK, given empty here), in one closure, as
 // window.BOARD_MODEL = { derive }.
 fs.writeFileSync(out+'/web/board-model.js', '// Built by tools/build.js from src/engine/01-model.js. Do not edit.\n(function(){\nconst PACK = {}, CLASS_MODULES = undefined, DATA_V = 0;\n'
   + RJ('src/engine/01-model.js') + '\nwindow.BOARD_MODEL = { derive };\n})();\n');
-fs.writeFileSync(out+'/web/board.html', H(head(TITLE(TX('board.page.title')), { url: '/board.html' })+ '<meta name="robots" content="noindex"><link rel="stylesheet" href="/board.css">\n'
+fs.writeFileSync(out+'/web/board.html', H(head(TITLE(TX('board.page.title')), { url: '/board.html' })+ '<meta name="robots" content="noindex"><link rel="stylesheet" href="/board.css"><link rel="stylesheet" href="/board-handouts.css">\n'
   + '</head><body class="boardbody">\n<div id="board" class="board"></div>\n'
-  + '<script src="/pocketbase.umd.js"></script>\n<script src="/board-model.js"></script>\n<script src="/board.js"></script>\n<script src="/board-anim.js"></script>\n</body></html>', 'board.html (tools/build.js)'));
+  + '<script src="/pocketbase.umd.js"></script>\n<script src="/board-model.js"></script>\n<script src="/board-handouts.js"></script>\n<script src="/board.js"></script>\n<script src="/board-anim.js"></script>\n</body></html>', 'board.html (tools/build.js)'));
 // ── Web app: Site admin ────────────────────────────────────────────────────────────────────────────────────
 // /admin.html (src/admin.html + web/admin.js): the same frame as the DM screen. For staff (admins and moderators): web/admin.js
 // shows its own staff sign-in to everyone; a player's login never opens it. Not indexed.

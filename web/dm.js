@@ -27,6 +27,8 @@
 //      the first time it's needed), how long it lasts and on how many screens it's open, and "End board link". The
 //      code is only in the answer that made it: after a reload the card says a link is on, with End and New code
 //      (which asks first: the screens on the old code are signed out).
+//   8. 📓 DM journal (#339, web/dm-journal.js): the DM's own notes for the table, never sent to anyone else, and on a
+//      campaign table its party log, where the DM pins or corrects an entry.
 // Everything is drawn from state with esc() on every value that came from the server or a player; no script libraries
 // besides pocketbase.umd.js (the CSP allows no inline scripts and no outside sources but our statistics server).
 (() => {
@@ -83,7 +85,7 @@
     st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = [];
     st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry);
     if (t) { store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); }
-    paint(); loadParty(); loadLink();
+    paint(); loadParty(); loadLink(); journal.load();
   }
   // One feed: read now, then every change, and again after a reconnect (realtime misses what happened meanwhile).
   // A first subscribe that fails (a flaky connection) is tried again with a growing pause, up to about a minute.
@@ -160,6 +162,9 @@
   // ── Enemies (web/dm-foes.js, loaded before this file): the fight list and My enemies; a downed enemy leaves the turn order
   const foes = window.DMFoes.init({ api, pb, err: errText, esc, store, secH: (e, t) => secH(e, t), root: box, table: () => st.cur && st.cur.id,
     repaint: () => keepFocus(() => swap('dmfoes', foes.card())), order: () => { paintTurns(); return turnsSend(); } });
+  // ── The DM journal and the party log (web/dm-journal.js, loaded before this file; #339)
+  const journal = window.DMJournal.init({ api, pb, esc, failText, secH: (e, t) => secH(e, t), root: box, table: () => st.cur,
+    repaint: () => keepFocus(() => swap('dmjournal', journal.card())) });
 
   // ── Drawing ────────────────────────────────────────────────────────────────────────────────────────────────
   const secH = (emo, title) => '<h2 class="sech"><span class="emo" aria-hidden="true">' + emo + '</span>' + title + '</h2>';
@@ -499,7 +504,7 @@
   function paint(){
     if (st.offline) { box.innerHTML = '<section class="card"><p>{{home.dm.offline}}</p><div class="row saverow"><button type="button" class="btn primary" id="dmretry">{{home.dm.retry}}</button></div></section>'; return; }
     st.painting = true;   // (a typed-initiative box taken out here fires change: skipped, see paintTurns)
-    try { keepFocus(() => { box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? tableCard() + boardCard() + turnsCard() + foes.card() + trayCard() + feedCard() + partyCard() : '') + becomeCard() + makeCard(); }); } finally { st.painting = false; }
+    try { keepFocus(() => { box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? tableCard() + boardCard() + turnsCard() + foes.card() + trayCard() + feedCard() + partyCard() + journal.card() : '') + becomeCard() + makeCard(); }); } finally { st.painting = false; }
   }
   // A redraw replaces the elements, so the focus and the caret would drop to the page: put them back on the element
   // with the same id (a live update or a roll mid-typing; #64). Fields that are left typed in keep their text because

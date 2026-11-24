@@ -601,6 +601,30 @@
       "visTagH": "🙈 Hidden from players",
       "visTagN": "Players see the name only",
       "visTagP": "Players see an HP bar"
+    },
+    "journal": {
+      "title": "DM journal",
+      "private": "Only you see these notes. Your players never get them, not even on the board.",
+      "newLabel": "New note",
+      "add": "Inscribe",
+      "writeFirst": "Write the note first.",
+      "added": "Inscribed.",
+      "empty": "No notes for this table yet.",
+      "loading": "Opening the journal…",
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "edit": "Edit",
+      "editLabel": "Edit the note",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleteSure": "Delete for good",
+      "partyTitle": "Party log",
+      "partyText": "What your players write to the party. Pin what matters, or correct an entry: they see the pin and that you edited it.",
+      "partyEmpty": "Nobody has written to the party log yet.",
+      "correct": "Correct",
+      "correctLabel": "Correct the entry",
+      "edited": "(edited by you)"
     }
   },
   "units": {

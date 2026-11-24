@@ -416,7 +416,9 @@
     "delete": "Delete",
     "added": "Added.",
     "notesAreFullDelete": "Notes are full. Delete a few old ones first.",
-    "couldnTSaveThat": "Couldn’t save that note, so it’s back in the box. Try again."
+    "couldnTSaveThat": "Couldn’t save that note, so it’s back in the box. Try again.",
+    "pinnedByDm": "📌 Pinned by the DM",
+    "editedByDm": "Edited by the DM"
   },
   "death": {
     "title": "Death saves",
@@ -713,5 +715,16 @@
     "dipYours": "Yours: {scores}.",
     "dip2014": "These are the 2014 rules’ level 1 features. The proficiencies a multiclass dip adds are in your Player’s Handbook.",
     "foot": "Feats, spells and subclasses come from your books or D&D Beyond, and your DM has the final say. Feature names and texts: your own D&D Beyond sheet. Hit points, proficiency and spell numbers: worked out by the rules. Other classes’ level 1: the D&D System Reference Document 5.2 (CC BY 4.0)."
+  },
+  "handouts": {
+    "menu": "Handouts ({n})",
+    "menuSub": "What the DM has shown the table",
+    "title": "Handouts",
+    "none": "Nothing handed out right now.",
+    "picture": "Picture",
+    "handout": "Handout",
+    "all": "All handouts",
+    "close": "Close",
+    "picFailed": "The picture didn’t load. Check the connection and open it again."
   }
 }

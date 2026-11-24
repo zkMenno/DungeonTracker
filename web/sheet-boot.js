@@ -206,6 +206,28 @@ window.withV = withV;
       const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (live) read(); }).catch(() => null);
       return () => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); };
     },
+    // Handouts (#339): the table's handouts, newest shown first: cb(list) now, on every ping on dt/handouts/<table>
+    // (server/live_pings.go: a show, Show again or remove; the ping carries nothing) and after a reconnect. The read rule
+    // lets only the table's DM, its seated players and its tablet read them. Returns a function that stops it.
+    handouts(id, cb) {
+      let live = true, un = null, timer = null, busy = false, again = false;
+      const read = () => { if (busy) { again = true; return; } busy = true;
+        pb.collection('board_handouts').getFullList({ filter: pb.filter('table = {:t}', { t: id }), sort: '-shown', requestKey: null })
+          .then(list => { if (live) cb(list); }, () => {})
+          .finally(() => { busy = false; if (again && live) { again = false; read(); } }); };
+      const soon = () => { clearTimeout(timer); timer = setTimeout(read, 120); };
+      read();
+      pb.realtime.subscribe('dt/handouts/' + id, soon).then(f => { if (live) un = f; else f(); }, () => {});
+      const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (live) soon(); }).catch(() => null);
+      return () => { live = false; clearTimeout(timer); if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); };
+    },
+    // a handout's picture as an address for <img>: an upload through a file token (the phone copy unless big), an art-library
+    // picture fetched with the sign-in header (GET /api/art/… needs it) as a blob
+    handoutPic: async (h, big) => {
+      if (h.kind === 'art') { const r = await fetch('/api/art/' + String(h.art).split('/').map(encodeURIComponent).join('/'), { headers: { Authorization: pb.authStore.token } });
+        if (!r.ok) throw new Error('art ' + r.status); return URL.createObjectURL(await r.blob()); }
+      return pb.files.getURL(h, big ? h.file : h.small, { token: await pb.files.getToken() });
+    },
     // the Share switch: stored on the character, so every device follows it
     setShare: (on) => pb.collection('characters').update(ch.id, { hide_rolls: !on }).then(r => { ch.hide_rolls = r.hide_rolls; }),
     // the update nudge (engine §21): D&D Beyond's version, read quietly (no retries, no toast); its owner only
@@ -700,7 +722,7 @@ function sheetDb(pb, ch, me, mine) {
   };
 
   // Party log: every verified party member's notes for this character's campaign (the server decides who may read
-  // and post; "by" is set by the server). Same shape as notes, plus by and mine.
+  // and post; "by" is set by the server). Same shape as notes, plus by and mine, and the campaign DM's pinned and dm_edit (#339).
   const partyFilter = pb.filter('scope = "party" && campaign = {:c}', { c: ch.campaign || '-' });
   const party = {
     doc() {
@@ -708,7 +730,7 @@ function sheetDb(pb, ch, me, mine) {
       return { id, set: n => tryOrQueue({ op: 'create', data: Object.assign({ id, character: ch.id, author: me, scope: 'party', campaign: ch.campaign }, noteFields(n)) }) };
     },
     onSnapshot: liveNotes(partyFilter, ch.campaign ? 'dt/party/' + ch.campaign : '',
-      r => ({ text: r.text, kind: r.kind, done: r.done, at: r.at, session: r.session, stitle: r.stitle, by: r.by, mine: r.author === me })),
+      r => ({ text: r.text, kind: r.kind, done: r.done, at: r.at, session: r.session, stitle: r.stitle, by: r.by, mine: r.author === me, pinned: !!r.pinned, dm_edit: !!r.dm_edit })),
   };
 
   // the db object itself: paths and names the engine uses, anything else throws

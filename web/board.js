@@ -47,6 +47,7 @@
 // and Goblin 2 once there are two), summons by the server the same way. The token pop's ✎ renames: the DM any token
 // (an enemy through the fight, so the DM screen agrees), a player their own character (on the board only) and their
 // own summons (POST /api/board/name). The board tablet doesn't rename.
+// Handouts (#339): web/board-handouts.js, mounted once the table is read (its own button, panel and viewer).
 // Globals: window.BOARD (frozen; geom, view, fx, state(), motion, tokenEl, send, toast). Uses PocketBase (pocketbase.umd.js) and BOARD_MODEL
 // (board-model.js).
 (() => {
@@ -1565,6 +1566,7 @@
     st.live = navigator.onLine; st.started = true;
     st.follow = v && typeof v.follow === 'boolean' ? v.follow : phone();
     listen();
+    if (window.BoardHandouts) window.BoardHandouts.mount({ tid: TID, pb, toast, isDm: () => st.isDm, tablet: isTablet() });   // handouts (#339, web/board-handouts.js)
     await readMaps(); await readChars(); await readFight(); await readFeed();
     // the view as this device left it (the board keeps its place when you switch to the sheet and back), else fit
     if (v && Number.isFinite(v.z) && v.z > 0) { st.view = { x: v.x + (innerWidth - (v.w || innerWidth)) / 2, y: v.y + (innerHeight - (v.h || innerHeight)) / 2, z: clampZ(v.z) }; applyView(); }

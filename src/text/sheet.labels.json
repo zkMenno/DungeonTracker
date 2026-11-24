@@ -134,8 +134,14 @@
     "tapForDetails": "Text: tap for details",
     "who": "Top of the Stats tab: species and class (one class), proficiency bonus",
     "whoMulti": "Top of the Stats tab, more than one class: species, classes (comma-separated) and the last one, total level, proficiency bonus",
-    "whoShort": ["Short class line, one class (top of the sheet)", "Nov 2026: \"Level 5 Halfling Rogue\""],
-    "whoShortMulti": ["Short class line, several classes (top of the sheet)", "Nov 2026: \"Level 6 Halfling, Rogue 3 and Fighter 3\""],
+    "whoShort": [
+      "Short class line, one class (top of the sheet)",
+      "Nov 2026: \"Level 5 Halfling Rogue\""
+    ],
+    "whoShortMulti": [
+      "Short class line, several classes (top of the sheet)",
+      "Nov 2026: \"Level 6 Halfling, Rogue 3 and Fighter 3\""
+    ],
     "savingThrows": "Text: Saving throws",
     "senses": "Text: Senses",
     "proficiencies": "Text: Proficiencies",
@@ -160,8 +166,14 @@
       "Line under the saving throws: a disadvantage on every save that only counts sometimes",
       "{when} is D&D Beyond's wording, {who} the feature."
     ],
-    "checkBonusFrom": ["Line under the ability tiles when an item or feature adds a flat bonus to ability checks (Harkon's Bite)", "{bonus} is +1, {what} \"ability checks\" or \"Strength checks\", {who} the item. The tiles show the modifier only, so this tells people rolling their own dice what to add."],
-    "savesInclude": ["Line under the saving throws naming the items whose bonus the save numbers already hold", "{who} is one or more item names joined by \"and\" (Cloak of Protection and Ring of Protection)."]
+    "checkBonusFrom": [
+      "Line under the ability tiles when an item or feature adds a flat bonus to ability checks (Harkon's Bite)",
+      "{bonus} is +1, {what} \"ability checks\" or \"Strength checks\", {who} the item. The tiles show the modifier only, so this tells people rolling their own dice what to add."
+    ],
+    "savesInclude": [
+      "Line under the saving throws naming the items whose bonus the save numbers already hold",
+      "{who} is one or more item names joined by \"and\" (Cloak of Protection and Ring of Protection)."
+    ]
   },
   "combat": {
     "_": [
@@ -624,7 +636,9 @@
     "delete": "Button: Delete",
     "added": "Text: Added.",
     "notesAreFullDelete": "Text: Notes are full. Delete a few old ones first.",
-    "couldnTSaveThat": "Text: Couldn’t save that note, so it’s back in the box. Try again."
+    "couldnTSaveThat": "Text: Couldn’t save that note, so it’s back in the box. Try again.",
+    "pinnedByDm": "Party log: a chip on an entry the campaign's DM pinned (pinned entries come first)",
+    "editedByDm": "Party log: an entry the campaign's DM corrected"
   },
   "death": {
     "_": [
@@ -919,7 +933,10 @@
     "dipLevel1": "Grow tab: a pathway's first level in another class",
     "dipUnknown": "Grow tab: a class the free rules don't cover",
     "subTag": "Grow tab: tag on a subclass feature",
-    "newMark": ["Grow: marker on something gained at a level", "Nov 2026: a small chip after the name"],
+    "newMark": [
+      "Grow: marker on something gained at a level",
+      "Nov 2026: a small chip after the name"
+    ],
     "noText": "Grow tab: a feature without text",
     "noNames": "Grow tab: a level on an older saved sheet",
     "noFeatures": "Grow tab: a level with only hit points",
@@ -974,5 +991,20 @@
     "dipYours": "Grow tab: the character's scores for that prerequisite",
     "dip2014": "Grow tab: a 2014-rules character",
     "foot": "Grow tab: the honest footnote"
+  },
+  "handouts": {
+    "_": [
+      "Handouts",
+      "What the DM shows the table (#339): the ☰ menu row, the list and one handout over the sheet."
+    ],
+    "menu": "Menu row: open the table's handouts, with how many",
+    "menuSub": "Menu row: the line under it",
+    "title": "Window heading: the list",
+    "none": "Window: the list is empty (the DM removed the last one)",
+    "picture": "A handout picture with no title",
+    "handout": "Screen readers: a handout's window when it has no title",
+    "all": "Button: from one handout back to the list",
+    "close": "Button: close the window",
+    "picFailed": "One handout: its picture couldn't be read"
   }
 }

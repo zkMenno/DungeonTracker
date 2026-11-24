@@ -1,0 +1,192 @@
+// Handouts and the DM journal in the browser (#339, map mode gap 3; web/board-handouts.js, the sheet's
+// src/engine/23c-handouts.js, web/dm-journal.js; server: server/pb_hooks/handouts.pb.js, server/board_handouts.go).
+// Why: a handout is only worth having if it reaches every seated phone and the table's tablet at once, stays in a list
+// the players can reopen until the DM removes it, and the DM's journal never leaves the DM's screen.
+// Four screens at one code table: the DM (laptop, on the board), Pip's player (a phone, on the sheet), Corwin's
+// player (a laptop, on the board) and the table's tablet (the board link, no account).
+//   • The DM shows a note: it opens on Pip's sheet, Corwin's board and the tablet within 1 s each.
+//   • Pip closes it and reopens it from ☰ → 📜 Handouts; Corwin from the board's 📜 Handouts panel. Players see no
+//     Show again or Remove.
+//   • The DM uploads a picture with a long, unbreakable title: the tablet opens it with the picture loaded, the title
+//     wrapping inside the window. Show again opens the note again everywhere.
+//   • The DM removes the note: it's gone from Pip's list and Corwin's panel, and Pip's open copy closes.
+//   • The DM journal on the DM screen: Inscribe, Pin, Edit, Delete. Pip's and Corwin's pages never receive its text
+//     (no answer to them carries it, and their pages never show it), and a player's own call to the journal gets 404.
+// Screenshots ($OUT, ho-*.png): the DM's panel at 1280, Pip's board panel and the viewer at 390, Pip's sheet window at
+// 390, the tablet's picture at 1024, the DM journal at 1280 and 390, light, plus the phone viewer dark.
+// Run: node tools/test/web/e2e-handouts.js [server URL], or through bash tools/verify.sh e2e-handouts.
+const { chromium } = require('playwright'), watch = require('./watch');
+const B = process.argv[2] || 'http://127.0.0.1:8090';
+(async () => {
+  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const b = await chromium.launch({ executablePath: watch.CHROMIUM });
+  const t = Date.now(), SECRET = 'Mill-trap-' + t;
+  // every answer a player's page gets is searched for the journal's text (it must never be there)
+  const leaks = [];
+  const make = async (email, view, touch, spy) => {
+    const ctx = await b.newContext({ viewport: view, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
+    const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx; p.errs = []; watch(p, p.errs);
+    if (spy) p.on('response', async r => { try { const ct = r.headers()['content-type'] || ''; if (!/json|text|javascript/.test(ct) || /event-stream/.test(ct)) return;
+      const body = await r.text(); if (body.includes(SECRET)) leaks.push(spy + ' ' + r.url()); } catch (_) {} });
+    await watch.signUp(p, B, email); return p;
+  };
+  const player = async (email, link, view, touch, spy) => {
+    const p = await make(email, view, touch, spy);
+    await p.fill('#add input[name=url]', link); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
+    p.cid = await p.evaluate(() => window.SHEET.character.id); p.sheet = p.url(); return p;
+  };
+  const a = await player('hoe1' + t + '@example.test', 'https://www.dndbeyond.com/characters/900000002', { width: 390, height: 844 }, true, 'pip');   // Pip, phone
+  const h = await player('hoe2' + t + '@example.test', 'https://www.dndbeyond.com/characters/900000001', { width: 1280, height: 800 }, false, 'corwin');   // Corwin, laptop
+  const d = await make('hoed' + t + '@example.test', { width: 1280, height: 800 });
+  await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
+  await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Handout night'); await d.click('#dmmakego');
+  await d.waitForSelector('#dmturns', { timeout: 15000 });
+  const code = await d.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
+  for (const p of [a, h]) {
+    await p.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await p.waitForSelector('#srcode'); await p.fill('#srcode', code); await p.press('#srcode', 'Enter');
+    await p.waitForFunction(() => SR.table && SR.table.kind === 'code', null, { timeout: 10000 }).catch(() => {});
+    await p.evaluate(() => goTab(TABS[0][0]));
+  }
+  const tid = await a.evaluate(() => SR.table && SR.table.id);
+  ok('both players are at the DM\'s table', !!tid && await h.evaluate(id => SR.table && SR.table.id === id, tid), tid);
+  const call = async (p, path, body) => p.evaluate(async ([path, body]) => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
+    const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined });
+    let j = null; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; }, [path, body]);
+  const ready = p => p.waitForFunction(() => document.body.classList.contains('ready') && !!document.querySelector('#bhobtn'), null, { timeout: 20000 });
+
+  // ── The boards: the DM, Corwin, and the tablet ──
+  await d.goto(B + '/board/' + tid); await ready(d);
+  await h.goto(B + '/board/' + tid); await ready(h);
+  const link = await call(d, '/api/board/link', { table: tid });
+  const tctx = await b.newContext({ viewport: { width: 1024, height: 768 }, colorScheme: 'light', locale: 'en-GB', hasTouch: true, isMobile: true });
+  const tab = await tctx.newPage(); tab.setDefaultTimeout(30000); tab.errs = []; watch(tab, tab.errs);
+  await tab.goto(B + '/tablet#' + link.j.code); await tab.waitForURL(new RegExp('/board/' + tid + '$')); await ready(tab);
+  ok('every board has the 📜 Handouts button, the tablet\'s too', await d.isVisible('#bhobtn') && await h.isVisible('#bhobtn') && await tab.isVisible('#bhobtn'));
+  // Pip's sheet listens to the table's handouts (§23c)
+  ok('Pip\'s sheet listens to the table\'s handouts', await watch.until(a, id => HO.table === id, tid), await a.evaluate(() => HO.table));
+
+  // ── The DM shows a note ──
+  await d.click('#bhobtn'); await d.waitForSelector('#bhopanel:not([hidden]) #bhonote');
+  ok('the DM\'s panel offers a note, an upload and the art library', await d.isVisible('[data-ho="note"]') && await d.isVisible('[data-ho="pick"]') && await d.isVisible('[data-ho="lib"]'));
+  await d.fill('#bhotitle', 'The innkeeper’s letter'); await d.fill('#bhonote', 'Meet me at the old mill at midnight.\nCome alone.');
+  const seen = (p, sel, txt) => p.waitForFunction(([sel, txt]) => { const v = document.querySelector(sel); return !!(v && !v.hidden && v.textContent.includes(txt)); }, [sel, txt], { timeout: 5000 }).then(() => Date.now(), () => 0);
+  const t0 = Date.now();
+  await d.click('[data-ho="note"]');
+  const [ta_, th_, tt_] = await Promise.all([seen(a, '.homodal', 'old mill'), seen(h, '#bhoview', 'old mill'), seen(tab, '#bhoview', 'old mill')]);
+  const ms = [ta_, th_, tt_].map(x => x ? x - t0 : null);
+  ok('the note opens on Pip\'s sheet, Corwin\'s board and the tablet within 1 s each', ms.every(x => x !== null && x < 1000), { pip: ms[0], corwin: ms[1], tablet: ms[2] });
+  ok('…with its line break kept (one paragraph, two lines)', /mill at midnight\.\nCome alone/.test(await a.evaluate(() => document.querySelector('.homodal .hotext').innerText)));
+  ok('the DM\'s own board doesn\'t pop it open: a toast says it\'s shown, the panel stays', await watch.until(d, () => /Shown to the table/.test(document.querySelector('#btoasts').textContent))
+    && await d.isHidden('#bhoview') && await d.isVisible('#bhopanel'));
+  await a.screenshot({ path: watch.shot('ho-sheet-note-390.png') });
+  await h.screenshot({ path: watch.shot('ho-board-note-1280.png') });
+  await h.keyboard.press('Escape'); ok('Escape closes Corwin\'s copy', await watch.until(h, () => document.querySelector('#bhoview').hidden));
+
+  // ── Reopening it ──
+  await a.click('.homodal [data-ho="close"]'); ok('Pip closes it', await watch.until(a, () => !document.querySelector('.homodal')));
+  await a.evaluate(() => toggleMenu()); await a.waitForSelector('#menubox [data-ho="list"]');
+  ok('☰ shows 📜 Handouts (1)', /Handouts \(1\)/.test(await a.textContent('#menubox [data-ho="list"]')));
+  await a.click('#menubox [data-ho="list"]'); await a.waitForSelector('.homodal .hoopen');
+  ok('…which lists the letter', /innkeeper/.test(await a.textContent('.homodal .holist')));
+  await a.click('.homodal .hoopen'); ok('…and opens it again', await watch.until(a, () => /old mill/.test((document.querySelector('.homodal') || {}).textContent || '')));
+  await a.click('.homodal [data-ho="close"]');
+  await h.click('#bhobtn'); await h.waitForSelector('#bhopanel:not([hidden]) [data-ho="open"]');
+  ok('Corwin\'s board panel lists it, with no Show again or Remove for a player', (await h.$$('#bhopanel [data-ho="open"]')).length === 1 && !(await h.$('#bhopanel [data-ho="show"], #bhopanel [data-ho="ask"], #bhonote')));
+  await h.click('#bhopanel [data-ho="open"]'); ok('…and reopens it', await watch.until(h, () => !document.querySelector('#bhoview').hidden && /old mill/.test(document.querySelector('#bhoview').textContent)));
+  await h.click('#bhoview [data-ho="shut"]');
+  await tab.click('#bhoview [data-ho="shut"]');
+
+  // ── A picture with a long title ──
+  const LONG = 'Benachrichtigungseinstellungen-der-verlorenen-Karte-von-Saltreach';
+  await d.fill('#bhotitle', LONG);
+  const pic = Buffer.from((await d.evaluate(() => { const c = document.createElement('canvas'); c.width = 900; c.height = 600; const x = c.getContext('2d');
+    x.fillStyle = '#e8d9b0'; x.fillRect(0, 0, 900, 600); x.fillStyle = '#7a3b1e'; x.font = '64px serif'; x.fillText('A map of the mill', 120, 300); return c.toDataURL('image/png'); })).split(',')[1], 'base64');
+  const t1 = Date.now();
+  await d.setInputFiles('#bhofile', { name: 'mill.png', mimeType: 'image/png', buffer: pic });
+  const picOn = p => p.waitForFunction(() => { const i = document.querySelector('#bhoview img, .homodal img'); return !!(i && i.complete && i.naturalWidth > 0); }, null, { timeout: 10000 }).then(() => Date.now() - t1, () => null);
+  const [pa, pt] = await Promise.all([picOn(a), picOn(tab)]);
+  ok('the DM uploads a picture: it opens with the picture loaded on Pip\'s sheet and the tablet', pa !== null && pt !== null, { pip: pa, tablet: pt });
+  const fit = await tab.evaluate(() => { const box = document.querySelector('#bhoview .bhobox').getBoundingClientRect(), ti = document.querySelector('#bhovt').getBoundingClientRect();
+    return { inside: ti.right <= box.right + 0.5 && ti.left >= box.left - 0.5, onScreen: box.right <= innerWidth && box.bottom <= innerHeight }; });
+  ok('…the long title wraps inside the window, which stays on screen', fit.inside && fit.onScreen, fit);
+  ok('…the tablet got the big copy, the phone the small one', await tab.evaluate(() => document.querySelector('#bhoview img').naturalWidth) === 900 && await a.evaluate(() => document.querySelector('.homodal img').naturalWidth) === 900);
+  await tab.screenshot({ path: watch.shot('ho-tablet-picture-1024.png') });
+  await a.screenshot({ path: watch.shot('ho-sheet-picture-390.png') });
+  await a.click('.homodal [data-ho="close"]'); await tab.click('#bhoview [data-ho="shut"]');
+  await d.waitForSelector('#bhopanel [data-ho="show"]');
+  await d.screenshot({ path: watch.shot('ho-board-dm-panel-1280.png') });
+
+  // ── Show again ──
+  const note = await d.evaluate(() => [...document.querySelectorAll('#bhopanel .bhorow')].map(r => ({ n: r.textContent, id: (r.querySelector('[data-ho="show"]') || {}).dataset.id })).find(x => /innkeeper/.test(x.n)).id);
+  await d.click('#bhopanel [data-ho="show"][data-id="' + note + '"]');
+  ok('Show again opens the note again on Pip\'s sheet and the tablet', (await seen(a, '.homodal', 'old mill')) > 0 && (await seen(tab, '#bhoview', 'old mill')) > 0);
+  // Pip keeps it open while the DM removes it: it closes
+  await d.click('#bhopanel [data-ho="ask"][data-id="' + note + '"]'); await d.click('#bhopanel [data-ho="remove"][data-id="' + note + '"]');
+  ok('the DM removes the note: Pip\'s open copy closes', await watch.until(a, () => !document.querySelector('.homodal')));
+  ok('…it\'s gone from Corwin\'s panel', await watch.until(h, () => !/innkeeper/.test(document.querySelector('#bhopanel').textContent)));
+  await tab.click('#bhobtn'); ok('…the tablet lists only the picture', await watch.until(tab, () => document.querySelectorAll('#bhopanel [data-ho="open"]').length === 1));
+  await a.evaluate(() => toggleMenu()); await a.waitForSelector('#menubox [data-ho="list"]');
+  ok('…and Pip\'s ☰ says Handouts (1)', /Handouts \(1\)/.test(await a.textContent('#menubox [data-ho="list"]')));
+  await a.evaluate(() => toggleMenu());
+
+  // ── Pip's board on the phone: the panel and the viewer ──
+  await a.goto(B + '/board/' + tid); await ready(a);
+  await a.click('#bhobtn'); await a.waitForSelector('#bhopanel:not([hidden]) [data-ho="open"]');
+  await a.screenshot({ path: watch.shot('ho-board-panel-390.png') });
+  await a.click('#bhopanel [data-ho="open"]'); await picOn(a);
+  await a.screenshot({ path: watch.shot('ho-board-viewer-390.png') });
+  await a.emulateMedia({ colorScheme: 'dark' }); await a.screenshot({ path: watch.shot('ho-board-viewer-390-dark.png') }); await a.emulateMedia({ colorScheme: 'light' });
+
+  // ── The DM journal ──
+  await d.goto(B + '/dm.html'); await d.waitForSelector('#dmjournal #dmjnew');
+  ok('the DM screen has the 📓 DM journal card', /DM journal/.test(await d.textContent('#dmjournal h2')));
+  await d.fill('#dmjnew', SECRET + ': the innkeeper leads the cult.'); await d.click('#dmjadd');
+  ok('Inscribe adds the entry', await watch.until(d, s => [...document.querySelectorAll('#dmjournal .dmjbody')].some(x => x.textContent.includes(s)), SECRET));
+  await d.fill('#dmjnew', 'Session 5: the old mill.'); await d.click('#dmjadd');
+  await watch.until(d, () => document.querySelectorAll('#dmjournal .dmjrow').length === 2);
+  ok('…the newest first', /Session 5/.test(await d.textContent('#dmjournal .dmjrow:first-child')));
+  await d.click('#dmjournal .dmjrow:nth-child(2) [data-jpin]');
+  ok('Pin puts the secret first, marked', await watch.until(d, s => { const r = document.querySelector('#dmjournal .dmjrow'); return r.classList.contains('pinned') && r.textContent.includes(s); }, SECRET));
+  await d.click('#dmjournal .dmjrow:nth-child(2) [data-jedit]'); await d.fill('#dmjedit', 'Session 5: the old mill, and the ferry.'); await d.click('#dmjournal [data-jsave]');
+  ok('Edit saves the change', await watch.until(d, () => /the ferry/.test(document.querySelector('#dmjournal').textContent)));
+  await d.click('#dmjournal .dmjrow:nth-child(2) [data-jask]'); await d.click('#dmjdelyes');
+  ok('Delete (asked first) removes it', await watch.until(d, () => document.querySelectorAll('#dmjournal .dmjrow').length === 1));
+  await d.evaluate(() => document.querySelector('#dmjournal').scrollIntoView());
+  await d.locator('#dmjournal').screenshot({ path: watch.shot('ho-dm-journal-1280.png') });
+  await d.setViewportSize({ width: 390, height: 844 }); await d.evaluate(() => document.querySelector('#dmjournal').scrollIntoView());
+  await d.locator('#dmjournal').screenshot({ path: watch.shot('ho-dm-journal-390.png') });
+  // the players: a reload of their pages, then a direct call; nothing they get carries the journal's text
+  await h.reload(); await ready(h); await h.click('#bhobtn'); await h.waitForSelector('#bhopanel:not([hidden]) [data-ho="open"]');
+  const own = await call(h, '/api/journal', { table: tid, op: 'list' });
+  ok('a player\'s own call to the journal gets 404', own.s === 404, own);
+  const rec = await call(a, '/api/collections/dm_journal/records');
+  ok('…and the records API gives them none', rec.s === 403 || rec.s === 404 || !(rec.j && rec.j.items && rec.j.items.length), rec);
+  ok('no answer to Pip\'s or Corwin\'s pages carried the journal\'s text, and their pages never showed it', !leaks.length
+    && !(await a.evaluate(s => document.body.innerText.includes(s), SECRET)) && !(await h.evaluate(s => document.body.innerText.includes(s), SECRET)), leaks);
+
+  // ── The party log on a campaign table: the DM pins and corrects, Pip's sheet shows both ──
+  // A superuser stands in for the D&D Beyond proofs (as dmreadtest.py): Pip verified in Saltreach Crossing, the DM made
+  // the DM of its table for this test (put back at the end).
+  const SU = await watch.su(B), su = async (m, path, body) => (await fetch(B + path, { method: m, headers: { 'content-type': 'application/json', Authorization: SU }, body: body ? JSON.stringify(body) : undefined })).json();
+  const pipRec = await su('PATCH', '/api/collections/characters/records/' + a.cid, { verified: true });
+  const camp = pipRec.campaign, dmId = await d.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')).record.id);
+  const found = await su('GET', '/api/collections/tables/records?filter=' + encodeURIComponent("kind='campaign' && campaign='" + camp + "'"));
+  const CT = (found.items || [])[0] || await su('POST', '/api/collections/tables/records', { kind: 'campaign', campaign: camp, name: 'Saltreach Crossing' });
+  const oldDm = CT.dm || ''; await su('PATCH', '/api/collections/tables/records/' + CT.id, { dm: dmId });
+  const posted = await call(a, '/api/collections/notes/records', { character: a.cid, author: await a.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')).record.id), scope: 'party', campaign: camp, text: 'We met a goblim at the mill.', at: Date.now() });
+  ok('Pip posts to the party log', posted.s === 200, posted);
+  await d.evaluate(id => localStorage.setItem('dm-table', id), CT.id); await d.setViewportSize({ width: 1280, height: 800 }); await d.reload();
+  ok('the DM screen shows the campaign\'s party log under the journal', await watch.until(d, () => /goblim/.test((document.querySelector('#dmjournal') || {}).textContent || ''), null, 15000));
+  await d.click('#dmjournal [data-ppin]'); await watch.until(d, () => { const b = document.querySelector('#dmjournal [data-ppin]'); return b && b.getAttribute('aria-pressed') === 'true'; });
+  await d.click('#dmjournal [data-pedit]'); await d.fill('#dmpedit', 'We met a goblin at the mill.'); await d.click('#dmjournal [data-psave]');
+  ok('the DM pins and corrects it', await watch.until(d, () => /goblin at the mill\.(?![\s\S]*goblim)/.test(document.querySelector('#dmjournal').textContent) && /edited by you/.test(document.querySelector('#dmjournal').textContent)));
+  await d.locator('#dmjournal').screenshot({ path: watch.shot('ho-dm-partylog-1280.png') });
+  await a.goto(a.sheet); await a.waitForSelector('#vitals'); await a.evaluate(() => { goTab('notes'); setNoteScope('party'); }); await watch.notesShown(a, 'party');
+  ok('Pip\'s party log shows the correction, pinned by the DM and marked as edited', await watch.until(a, () => { const n = document.querySelector('#notelist .nt'); return !!n && /goblin at the mill/.test(n.textContent) && !!n.querySelector('.npin') && !!n.querySelector('.ndmedit'); }, null, 10000));
+  await a.locator('#notelist .nt').first().screenshot({ path: watch.shot('ho-sheet-partylog-390.png') });
+  await su('PATCH', '/api/collections/tables/records/' + CT.id, { dm: oldDm });
+
+  const errs = [...a.errs, ...h.errs, ...d.errs, ...tab.errs];
+  ok('no page errors', !errs.length, errs.slice(0, 5));
+  await b.close();
+})().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exitCode = 1; });
