@@ -266,3 +266,15 @@ span.chip{cursor:default}
 .bjcode{margin:4px 0 0;text-align:center}
 .bjcode code{font-size:1.25rem;font-weight:700;letter-spacing:.08em;overflow-wrap:anywhere}
 @media (max-width:640px){ .bjqr{width:min(200px,60vw)} }
+
+/* Fog of war (#338): a canvas a map, a pixel a cell, stretched over it; black for players and the tablet, dimmed for
+   the DM (in its own pixels, web/board.js drawFog), who also sees the enemies under it dimmed (.btok.fogd). Over the
+   maps, grid and covers, under the tokens. Scaled pixelated: smooth scaling cost the DM's laptop ~15 % of its frames on
+   a fully fogged 4000 px map (board-perf.js FOG=1, CPU ×4), crisp cells cost nothing measurable. */
+.bfog{position:absolute;left:0;top:0;width:0;height:0;overflow:visible;pointer-events:none}
+.bfogmap{position:absolute;left:0;top:0;transform-origin:0 0;display:block;image-rendering:pixelated}
+.bfogrect{position:absolute;left:0;top:0;transform-origin:0 0;background:rgba(0,0,0,.45);outline:2px dashed var(--brass)}
+.bfogrect.clear{background:rgba(255,255,255,.18)}
+.btok.fogd{opacity:.5}
+.btok.fogd .bface{outline:2px dashed rgba(255,255,255,.75);outline-offset:-2px}
+body.mode-fog .bstage{cursor:crosshair}

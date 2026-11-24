@@ -461,7 +461,9 @@ routerAdd("POST", "/api/tables/turns", (e) => {
     // enemies the DM hides from the players (#263) leave the list, and "bloodied" goes for those shown by name only;
     // the DM screen does the same (dm.js turnsPublic), this makes sure of it (board_utils turnsSeen)
     let fight = null;
-    try { const f = $app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: t.id, me }); fight = JSON.parse(f.getString("data") || "null"); } catch (_) {}
+    try { const f = $app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: t.id, me }); fight = JSON.parse(f.getString("data") || "null");
+      // and those standing under the board's fog of war (#338), as if Hidden
+      fight = require(`${__hooks}/board_fog.js`).fogHidden(fight, require(`${__hooks}/board_hooks.js`).fogOf(f).t.map(x => x.id)); } catch (_) {}
     turns = require(`${__hooks}/board_utils.js`).turnsSeen(turns, fight, "{{plain:home.dm.hiddenRow}}");
   }
   let gone = false;

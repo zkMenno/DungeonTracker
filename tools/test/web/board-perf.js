@@ -13,7 +13,7 @@
 // frames drawn, style recalcs and layouts, and the timers and animation frames the page asked for.
 // Usage: node tools/test/web/board-perf.js [server URL] (default http://127.0.0.1:8090, a local server made by
 // tools/devserver.sh or tools/verify.sh). Makes invented accounts there. Prints a table; JSON to $OUT/board-perf.json.
-// CASES=laptop4,phone6 picks cases. Not part of the test suite: it measures, it doesn't pass or fail.
+// CASES=laptop4,phone6 picks cases. FOG=1 puts the whole map under fog of war first (#338). Not part of the test suite: it measures, it doesn't pass or fail.
 const { chromium } = require('playwright'), watch = require('./watch'), fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '/tmp/verify', ROOT = path.join(__dirname, '..', '..', '..');
 const SU = { identity: 'admin@example.test', password: 'TestPass-12345' }, PW = 'Passw0rd-perf';
@@ -57,6 +57,9 @@ async function setup() {
   await fx({ sp: 'Wall of Fire', by: 'dm', sh: 'line', a: 12, w: 1, x: 20, y: 4, d: 90, hue: 'fire' });
   await fx({ sp: 'Spirit Guardians', by: players[0].c.id, sh: 'emanation', a: 3, x: 8, y: 6, on: players[0].c.id, hue: 'radiant' },
     [{ n: 'Owl', ic: 'owl', x: 7, y: 7, hp: { now: 1, max: 1 } }, { n: 'Spiritual Weapon', x: 9, y: 7, hp: { max: 10 } }, { n: 'Wolf', ic: 'wolf', x: 10, y: 7, hp: { now: 11, max: 11 } }]);
+  // FOG=1: the whole map under fog of war (#338's frame-rate check: a fully fogged 4000 px map, the enemies under it)
+  if (process.env.FOG === '1') { const m = (await api('GET', '/api/collections/board_maps/records?perPage=5', null, dm.token)).items[0];
+    await api('POST', '/api/board/fog', { table: T, fog: { [m.id]: '*' } }, dm.token); }
   const b = (await api('POST', '/api/board/open', { table: T }, dm.token)).board;
   return { T, dm, player: players[1].a, tokens: b.tokens.length, fx: b.fx.length };
 }

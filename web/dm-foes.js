@@ -46,6 +46,7 @@
   const MAX_LIB = 60, MAX_COPIES = 40, MAX_DEPLOY = 12, MAX_ATK = 6;
   let H = null;
   const S = { lib: [], fight: null, tid: '', form: null, open: '', amt: '', deploy: {}, mode: {}, last: {},
+    fogged: new Set(),   // the copies standing under the board's fog of war (#338; the server's foe_fights.fogged): hidden from players like Hidden ones
     hid: true, rollHp: false, each: false, busy: false, msg: '', info: '', ask: '', stat: '', bookOpen: false, cond: '',
     gs: { open: false, pick: {}, ab: 'dex', dc: '', res: {}, err: '' },   // the group save: who, which ability, the DC, results by copy id
     book: { ed: '2024', q: '', cr: '', n: 1, shown: 40, data: {}, load: '', err: '', msg: '' } };
@@ -160,6 +161,16 @@
   // only, b Bloodied/down (the default, stored as no vis at all), p HP bar (tenths, never numbers)
   const VIS = ['h', 'n', 'b', 'p'];
   const visOf = c => c && VIS.includes(c.vis) ? c.vis : 'b';
+  // a copy players don't see at all: Hidden (#263), or standing under the board's fog of war (#338)
+  const unseen = c => visOf(c) === 'h' || (!!c && S.fogged.has(c.id));
+  // the server's list of enemies under fog for table tid (GET or POST /api/foes/fight, the live fight record): a change
+  // redraws the card and sends the turn order again, so a row the fog gave back returns to the players' strip
+  function takeFogged(tid, g){
+    if (tid !== S.tid || !g || !Array.isArray(g.t)) return;
+    const ids = new Set(g.t.map(t => t && t.id).filter(id => typeof id === 'string'));
+    if (ids.size === S.fogged.size && [...ids].every(id => S.fogged.has(id))) return;
+    S.fogged = ids; H.repaint(); H.order();
+  }
   function cleanFight(o){
     const f = { types: Object.create(null), copies: [], num: Object.create(null), init: Object.create(null), lair: false };   // no inherited keys: a monster named "constructor" must not find one
     if (!o || typeof o !== 'object') return f;
@@ -325,6 +336,7 @@
       const me = sub = { tid, id, off: null };
       H.pb.collection('foe_fights').subscribe(id, e => {
         if (me !== sub || !e.record || e.action === 'delete') return;
+        takeFogged(tid, e.record.fogged);   // the fog changes on the board without a new version of the fight
         const x = F(tid); if (x.dirty || busy.fight[tid] || +e.record.v <= x.v) return;
         takeFight(tid, e.record.data, +e.record.v);
       }).then(f => { if (me === sub) me.off = f; else f().catch(() => {}); }, () => { if (me === sub) sub = { tid: '', id: '', off: null }; });
@@ -336,6 +348,7 @@
       let r; try { r = await H.api('/api/foes/fight?table=' + encodeURIComponent(tid)); } catch (e) { if (!gone(e)) later('fight', tid, () => fightOpen(tid)); return; }
       const x = F(tid), mine = getJ('dm-foes-fight-' + tid);
       if (r.id) listen(tid, r.id); else unlisten();
+      takeFogged(tid, r.fogged);
       if (!x.on && mine && r.fight) { const m = mergeFights(r.fight, mine); H.store.set('dm-foes-fight-' + tid, JSON.stringify(m)); if (S.tid === tid) { S.fight = m; H.repaint(); H.order(); } x.dirty = true; keep(); return fightSend(tid); }
       if (x.dirty || (!r.fight && mine && cleanFight(mine).copies.length)) { x.dirty = true; keep(); return fightSend(tid); }
       if (r.fight && r.v !== x.v) takeFight(tid, r.fight, r.v);
@@ -351,7 +364,7 @@
         // v: the version this device last had, so damage players landed meanwhile stays (map mode #248, foes.pb.js); not
         // before this device has met the account's fight (x.on), whose HP it then already holds (mergeFights)
         const r = await H.api('/api/foes/fight', Object.assign({ table: tid, fight: fight || {} }, x.on ? { v: x.v } : {}));
-        wait.fight[tid] = 0; x.v = r.v; x.on = true; x.stuck = false; if ((x.gen || 0) === gen) x.dirty = false; keep(); listen(tid, r.id);
+        wait.fight[tid] = 0; x.v = r.v; x.on = true; x.stuck = false; if ((x.gen || 0) === gen) x.dirty = false; keep(); listen(tid, r.id); takeFogged(tid, r.fogged);
         if (r.merged && (x.gen || 0) === gen) takeFight(tid, r.fight, r.v);   // the server laid players' damage on it: show that
         // …and when the DM changed the fight while this save travelled, lay that damage on the newer copy here, or the
         // next save (whose base is now r.v) would put the HP back and the player's hit would be lost (review, 19 Nov)
@@ -402,7 +415,7 @@
   const bloodRow = key => { ensure(); const ids = S.fight.init[key]; return Array.isArray(ids) && ids.map(copyOf).filter(Boolean).some(c => alive(c) && c.hp * 2 <= c.max && !['h', 'n'].includes(visOf(c))); };
   // A row whose copies are all Hidden from the players (#263): dm.js leaves it off their strip (the server checks it
   // again, board_utils turnsSeen, by the same match of row name to copies)
-  const hiddenRow = key => { ensure(); const cs = (S.fight.init[key] || []).map(copyOf).filter(Boolean); return cs.length > 0 && cs.every(c => visOf(c) === 'h'); };
+  const hiddenRow = key => { ensure(); const cs = (S.fight.init[key] || []).map(copyOf).filter(Boolean); return cs.length > 0 && cs.every(unseen); };
   // the Lair row for the turn order (dm.js turnOrder): initiative 20, losing ties; none when the switch is off
   const lairRows = () => { ensure(); return S.fight.lair ? [{ name: '{{plain:home.dm.foes.lairRow}}', t: 20, pc: false, c: '', hid: false, lair: true }] : []; };
 

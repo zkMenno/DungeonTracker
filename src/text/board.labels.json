@@ -46,7 +46,8 @@
     "grid": "DM button: the Grid panel",
     "lock": "DM button: lock the map",
     "locked": "DM button while locked",
-    "cover": "DM button: the Cover panel (cover shapes over the map)"
+    "cover": "DM button: the Cover panel (cover shapes over the map)",
+    "fog": "DM button: the Fog panel (fog of war: paint fog over the map, which hides the enemies under it from players)"
   },
   "token": {
     "hpBar": "Screen-reader words on an enemy token whose HP bar the DM shows players (#263): a percentage in steps of 10, never HP numbers",
@@ -318,5 +319,29 @@
     "sheetHint": "Under the field, for a character’s token (the board name doesn’t change the sheet)",
     "cancel": "Button: stop renaming",
     "save": "Button: save the new name"
+  },
+  "fog": {
+    "_": [
+      "Fog panel",
+      "The DM’s panel for fog of war (#338): fog painted over the map. Players see black there, the DM sees it dimmed, and enemies under it are hidden from players."
+    ],
+    "title": "Panel title",
+    "how": "How painting works (under the title)",
+    "tool": "Screen readers: the group of the two tool buttons",
+    "add": "Chip: a stroke adds fog",
+    "clear": "Chip: a stroke clears fog",
+    "shape": "Screen readers: the group of the two shape buttons",
+    "brush": "Chip: paint with a round brush",
+    "rect": "Chip: drag a rectangle",
+    "size": "Screen readers: the group of the brush widths",
+    "small": "Chip: the narrowest brush",
+    "medium": "Chip: the middle brush",
+    "large": "Chip: the widest brush",
+    "clearAll": "Button: take all fog off every map",
+    "fogAll": "Button: cover every map in fog",
+    "enemies": "Note at the bottom of the panel: what the fog does to enemies",
+    "noMap": "Shown instead of the tools when the board has no map yet",
+    "underTag": "Screen readers: added to an enemy token’s name on the DM’s board while it stands under fog",
+    "tooFine": "Toast: the painted fog has too many small bits to store"
   }
 }
