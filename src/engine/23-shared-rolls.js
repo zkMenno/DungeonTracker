@@ -24,7 +24,7 @@
    esc, $ (§2), noteScope (§17), trWatch (§23b: the table's turn order follows the table).
    ============================================================================ */
 // var, not const: the notes panel (§17) and the menu (§18) can be drawn before this section has run, and they look at SR
-var SR = { tables: [], table: null, feed: [], seen: new Set(), unsub: null, share: true, booted: false, to: 'table', toUsed: false };
+var SR = { tables: [], table: null, feed: [], seen: new Set(), unsub: null, share: true, booted: false, to: 'table', toUsed: false, flying: 0 };
 // rolls go to a table: the web app, your own sheet, a table to roll to
 const srActive = () => !!(SR.table && window.SHEET && window.SHEET.roll && !VIEW && !window.SHEET.copy && !window.SHEET.trial);
 // this sheet could sit at a table (shown in the menu even before the table answers)
@@ -71,8 +71,12 @@ function rollSrv(spec){
     if (b.body.of && typeof aimNote === 'function') aimNote(b.body.of, res.hit);   // a reroll of an aimed attack (§8)
     return { vals, d20: res.d20 || null, srv: Object.assign({ id: res.id, shared: !!res.shared, table: SR.table.name || '', to: res.to || 'table' }, srAim(res)) };
   }).catch(() => own());   // an error, or an answer that can't be read: the device rolls
-  return Promise.race([asked, new Promise(ok => setTimeout(() => { late = true; ok(own()); }, SR_WAIT))]);
+  return srFly(Promise.race([asked, new Promise(ok => setTimeout(() => { late = true; ok(own()); }, SR_WAIT))]));
 }
+// Rolls on their way to the server (#312): while one is, "Roll to" keeps its choice (srTo below), so a slow answer
+// can't let a DM-only or "just me" card's follow-up go to the table. Counted down as the answer (or the device's own
+// roll) is handed on, before the card opens, so no timer can run in between.
+function srFly(pr){ SR.flying++; const down = () => { SR.flying = Math.max(0, SR.flying - 1); }; return pr.then(x => { down(); return x; }, e => { down(); throw e; }); }
 // map mode (#248): what the server answered about an attack's target (its name, and hit or miss), for the card (§8)
 const srAim = r => Object.assign({}, r && typeof r.hit === 'boolean' ? { hit: r.hit } : {}, r && r.tn ? { tn: String(r.tn) } : {});
 // My own dice at a table (§6c; map mode decision 5): the typed numbers go to the table as own, marked 🎲 there. The
@@ -91,7 +95,7 @@ function ownSend(spec, res){
     if (b.body.of && typeof aimNote === 'function') aimNote(b.body.of, r.hit);
     return Object.assign({}, res, { srv: Object.assign({}, res.srv, { id: r.id, shared: !!r.shared, to: r.to || 'table' }, srAim(r)) });
   }).catch(() => res);
-  return Promise.race([asked, new Promise(ok => setTimeout(() => { late = true; ok(res); }, SR_WAIT))]);
+  return srFly(Promise.race([asked, new Promise(ok => setTimeout(() => { late = true; ok(res); }, SR_WAIT))]));
 }
 // hands typed numbers on once the table has them (or not): ownFx keeps the dice animation off for them (§5)
 const ownThen = (spec, then) => res => ownSend(spec, res).then(r2 => { ownFx = true; try { then(r2); } finally { ownFx = false; } });
@@ -185,10 +189,11 @@ const srMark1 = srv => !srv ? '' : srv.many ? '<div class="srmark">{{sheet.share
 // table has a DM; the others then see "rolled to the DM". "Just me": the server still rolls, nothing is shared.
 // "DM only" at a table without a DM (switched tables, the DM stepped down) stays private: just you, never the table.
 // A roll that never opens a card (a reroll from a closed card…) doesn't reach closeRoll: once the roll card is
-// gone, the choice goes back to Table anyway.
+// gone and no roll is still on its way (SR.flying, #312: an immediate roll's card opens only when a slow answer is in),
+// the choice goes back to Table anyway.
 function srTo(){
   const t = SR.to === 'dm' && !(SR.table && SR.table.has_dm) ? 'self' : SR.to || 'table';
-  if (t !== 'table' && !SR.toUsed) { SR.toUsed = true; const chk = () => { const dk = $('#dock'); if (dk && !dk.hidden) return setTimeout(chk, 1000); srToDone(); }; setTimeout(chk, 1500); }
+  if (t !== 'table' && !SR.toUsed) { SR.toUsed = true; const chk = () => { const dk = $('#dock'); if ((dk && !dk.hidden) || SR.flying > 0) return setTimeout(chk, 1000); srToDone(); }; setTimeout(chk, 1500); }
   return t;
 }
 // the roll card closed (§4 closeRoll): a choice that was used goes back to Table
