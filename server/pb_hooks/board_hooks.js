@@ -175,7 +175,7 @@ const maps = boardId => $app.findRecordsByFilter("board_maps", "board = {:b}", "
 
 // ── The board link (#240, decision 4) ─────────────────────────────────────────────────────────────────
 const WAITING = 4;   // wrong-code answers that may wait at once, site-wide (join)
-const LINK_MS = 12 * 3600000, MAX_TABLETS = 5, WRONG_WIN = 15 * 60000, WRONG_SLOW = 5, WRONG_IP = 10, WRONG_ALL = 200;   // tries: slowed after 5, refused after 10 (all addresses: 200)
+const LINK_MS = 12 * 3600000, MAX_TABLETS = 5, WRONG_WIN = 15 * 60000, WRONG_SLOW = 5, WRONG_IP = 10, WRONG_ALL = 200;   // wrong tries: slowed after 5, refused after 10 (all addresses, 6-letter codes only: 200)
 const hash = code => $security.sha256("board-link:" + code);
 const pbDate = ms => new Date(ms).toISOString().replace("T", " ");
 
@@ -257,16 +257,23 @@ function linksOnLeave(app, membership) {
   endLinks(app, liveOf(app, t, u));
 }
 
-// Tries of a code in the last 15 minutes, per address and site-wide (in server memory, like the other limiters)
+// Tries of a code in the last 15 minutes, per address (and site-wide for the old 6-letter codes), in server memory like
+// the other limiters
 const tries = key => String($app.store().get(key) || "").split(",").map(Number).filter(t => t && Date.now() - t < WRONG_WIN).length;
+// a try that turned out right is taken back off its count (#290): only wrong codes use up an address's tries
+const giveBack = key => $app.store().setFunc(key, old => String(old || "").split(",").filter(Boolean).slice(0, -1).join(","));
 
 // POST /api/board/join {code}: no account. The right code of a live link: a tablet session for that table's board.
-// Every try counts, and is counted before the code is looked at, in one atomic step (recent()), so many tries sent at
-// once can't slip past: from the 6th try in 15 minutes from one address each answer waits 2 s more; from the 11th
-// (or the 201st from everyone together) every try is refused until the 15 minutes have passed.
+// Every try is counted before the code is looked at, in one atomic step (recent()), so many tries sent at once can't
+// slip past; a right one is then given back (#290, Menno 24 Nov: one venue's wifi is one address, and a table night's
+// tablets re-join). So only wrong codes count: from the 6th wrong try in 15 minutes from one address each answer waits
+// 2 s more; from the 11th every try from it is refused until the 15 minutes have passed. No site-wide refusal for the
+// 8-letter codes (#320, Menno 24 Nov: 20 addresses could use up the 200 and lock every tablet out); the old 6-letter
+// ones (links made before, alive for 12 h at most) still stop at 200 wrong ones from everyone together.
 function join(e) {
+  const code = bu.cleanCode((e.requestInfo().body || {}).code), old = code.length === bu.OLD_LEN;
   const ip = "blink:" + bu.addrKey(e.realIP()), all = "blink:all";
-  if (!recent(ip, WRONG_IP, WRONG_WIN) || !recent(all, WRONG_ALL, WRONG_WIN))   // the address first: one blocked address can't use up everyone's 200
+  if (!recent(ip, WRONG_IP, WRONG_WIN) || (old && !recent(all, WRONG_ALL, WRONG_WIN)))   // the address first: one blocked address can't use up everyone's 200
     throw new TooManyRequestsError("{{plain:server.boardLink.tooMany}}");
   const mine = tries(ip);
   // the wait holds one of the JS gate's request slots (server/js_gate.go), so at most WAITING answers wait at once,
@@ -276,10 +283,10 @@ function join(e) {
     if (!recent("blink:waiting", WAITING, 12000)) throw new TooManyRequestsError("{{plain:server.boardLink.tooMany}}");
     sleep(2000 * (mine - WRONG_SLOW));
   }
-  const code = bu.cleanCode((e.requestInfo().body || {}).code);
   let link = null;
   if (code) { try { link = $app.findFirstRecordByFilter("board_links", "code_hash = {:h} && revoked = false && expires > {:now}", { h: hash(code), now: pbDate(Date.now()) }); } catch (_) {} }
   if (!link) throw new BadRequestError("{{plain:server.boardLink.wrongCode}}");
+  giveBack(ip); if (old) giveBack(all);   // the right code (even when the link is full or ends this moment)
   let g = null, full = false, gone = false;
   $app.runInTransaction(tx => {
     // the link again inside the transaction: a join racing "End board link" makes no tablet for the ended link
