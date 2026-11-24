@@ -432,7 +432,9 @@ function mergeState(mine, theirs, base){
   const capped = [];   // joined item uses [name, the higher side's own count], capped once out.addm is whole (below)
   // (a map entry taken off, a condition or an on/off state, has a change time but no field: its time is walked too,
   // so it survives any number of merges and a stale copy can't bring the entry back; #327, found by tools/test/props.js)
-  const gone = Object.keys(am).concat(Object.keys(at)).filter(f => { const dot = f.indexOf('.'); return dot > 0 && MAP_KEYS.includes(f.slice(0, dot)); });
+  // (not the added items: they keep their own "gone" mark, and save() drops a removed one's time on purpose; walking
+  // it would carry that time back from the other phone for good; independent review, 24 Nov)
+  const gone = Object.keys(am).concat(Object.keys(at)).filter(f => { const dot = f.indexOf('.'), k = f.slice(0, dot); return dot > 0 && k !== 'addm' && MAP_KEYS.includes(k); });
   new Set([...Object.keys(fm), ...Object.keys(ft), ...gone]).forEach(f => {
     const tm = am[f] || 0, tt = at[f] || 0;
     const ours = tm !== tt ? tm > tt : (f in fm) && (!(f in ft) || canon(fm[f]) >= canon(ft[f]));
