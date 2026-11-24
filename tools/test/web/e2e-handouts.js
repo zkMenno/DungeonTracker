@@ -202,8 +202,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('Pip posts to the party log', posted.s === 200, posted);
   await d.evaluate(id => localStorage.setItem('dm-table', id), CT.id); await d.setViewportSize({ width: 1280, height: 800 }); await d.reload();
   ok('the DM screen shows the campaign\'s party log under the journal', await watch.until(d, () => /goblim/.test((document.querySelector('#dmjournal') || {}).textContent || ''), null, 15000));
-  await d.click('#dmjournal [data-ppin]'); await watch.until(d, () => { const b = document.querySelector('#dmjournal [data-ppin]'); return b && b.getAttribute('aria-pressed') === 'true'; });
-  await d.click('#dmjournal [data-pedit]'); await d.fill('#dmpedit', 'We met a goblin at the mill.'); await d.click('#dmjournal [data-psave]');
+  // this test's own entry (other tests' entries may share the campaign's log)
+  const mineRow = () => d.locator('#dmjournal .dmjrow', { hasText: 'goblim at the mill' });
+  const pid = await mineRow().locator('[data-ppin]').getAttribute('data-ppin');
+  await mineRow().locator('[data-ppin]').click(); await watch.until(d, id => { const b = document.querySelector('#dmjournal [data-ppin="' + id + '"]'); return b && b.getAttribute('aria-pressed') === 'true'; }, pid);
+  await d.click('#dmjournal [data-pedit="' + pid + '"]'); await d.fill('#dmpedit', 'We met a goblin at the mill.'); await d.click('#dmjournal [data-psave]');
   ok('the DM pins and corrects it', await watch.until(d, () => /goblin at the mill\.(?![\s\S]*goblim)/.test(document.querySelector('#dmjournal').textContent) && /edited by you/.test(document.querySelector('#dmjournal').textContent)));
   await d.locator('#dmjournal').screenshot({ path: watch.shot('ho-dm-partylog-1280.png') });
   await a.goto(a.sheet); await a.waitForSelector('#vitals'); await a.evaluate(() => { goTab('notes'); setNoteScope('party'); }); await watch.notesShown(a, 'party');
