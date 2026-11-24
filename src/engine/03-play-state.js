@@ -430,7 +430,10 @@ function mergeState(mine, theirs, base){
   const out = { stamp: mine.stamp, part: partCap(pm > pt ? pm : pt), at: {}, by: {} };   // part: the later sync of some parts (a false claim brought down, PART_CAP)
   MAP_KEYS.forEach(k => { out[k] = {}; });
   const capped = [];   // joined item uses [name, the higher side's own count], capped once out.addm is whole (below)
-  new Set([...Object.keys(fm), ...Object.keys(ft)]).forEach(f => {
+  // (a map entry taken off, a condition or an on/off state, has a change time but no field: its time is walked too,
+  // so it survives any number of merges and a stale copy can't bring the entry back; #327, found by tools/test/props.js)
+  const gone = Object.keys(am).concat(Object.keys(at)).filter(f => { const dot = f.indexOf('.'); return dot > 0 && MAP_KEYS.includes(f.slice(0, dot)); });
+  new Set([...Object.keys(fm), ...Object.keys(ft), ...gone]).forEach(f => {
     const tm = am[f] || 0, tt = at[f] || 0;
     const ours = tm !== tt ? tm > tt : (f in fm) && (!(f in ft) || canon(fm[f]) >= canon(ft[f]));
     let v = ours ? fm[f] : ft[f], joined = false;
