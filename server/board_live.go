@@ -304,20 +304,28 @@ func liveGet(e *core.RequestEvent) error {
 func liveSend(app core.App, lt *liveTable, board *core.Record, table string, msg map[string]any) {
 	topic := "dt/draw/" + table
 	data, _ := json.Marshal(msg)
+	lt.mu.Lock() // connections gone or not seen for a while leave the cache (a new id each reconnect)
+	for id, at := range lt.readers {
+		if now := time.Now(); now.Sub(at) > 4*liveAuthKeep {
+			delete(lt.readers, id)
+		}
+	}
+	lt.mu.Unlock()
 	rule := board.Collection().ViewRule
 	now := time.Now()
 	for _, c := range app.SubscriptionsBroker().Clients() {
-		if c.IsDiscarded() || !hasTopic(c.Subscriptions(), topic) {
+		if c.IsDiscarded() || !c.HasSubscription(topic) {
+			continue
+		}
+		// a connection whose sign-in went (a tablet's link ended, a sign-out) gets nothing, kept or not (review, #343)
+		auth, _ := c.Get(apis.RealtimeClientAuthKey).(*core.Record)
+		if auth == nil {
 			continue
 		}
 		lt.mu.Lock()
 		seen, known := lt.readers[c.Id()]
 		lt.mu.Unlock()
 		if !known || now.Sub(seen) > liveAuthKeep {
-			auth, _ := c.Get(apis.RealtimeClientAuthKey).(*core.Record)
-			if auth == nil {
-				continue
-			}
 			info := &core.RequestInfo{Context: core.RequestInfoContextRealtime, Method: "GET", Auth: auth}
 			if ok, _ := app.CanAccessRecord(board, info, rule); !ok {
 				lt.mu.Lock()

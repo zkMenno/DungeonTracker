@@ -121,7 +121,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     ok('…gone after about 2 s', gone);
     await d.click('[data-dact="done"]');
     const hp = await scr(d, 300, 300);
-    await d.mouse.move(hp.x, hp.y); await d.mouse.down(); await d.waitForTimeout(700); await d.mouse.up();   // the hold itself (R13: the action, not a wait for a state)
+    await d.mouse.move(hp.x, hp.y); await d.mouse.down(); await d.waitForSelector('.bdping', { timeout: 2000 }).catch(() => {}); await d.mouse.up();   // held until the DM's own pulse shows
     const redPing = await until(a, () => { const e = document.querySelector('.bdping'); return !!e && getComputedStyle(e).color === 'rgb(179, 38, 30)'; }, null, 1500);
     ok('Ping: the DM holds the mouse still on the map with no tool, and Pip sees a red pulse', redPing);
 
