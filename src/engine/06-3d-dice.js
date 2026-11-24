@@ -2,7 +2,7 @@
 // three.js loads in the background; until it's there (or without WebGL) the flat dice play instead (diceFx, §5).
 // dice3d() throws dice that land on given values; fx() (§5) calls it. Surfaces and numerals are drawn on canvases
 // once and cached in D3.tex; shapes are cached in D3.geo.
-// Defines: D3, D3_LABELS, d3Used, d3Forget, d3Ready, d3Size, d3Lights, d3Die, d3FacePose, dice3d, DICE_SETS, DICE_GROUPS, DICE_LOOK, DEFAULT_DICE, DICE_PREVIEW, diceSet,
+// Defines: D3, D3_LABELS, d3Used, d3Forget, d3Can, d3Ready, d3Size, d3Lights, d3Die, d3FacePose, dice3d, DICE_SETS, DICE_GROUPS, DICE_LOOK, DEFAULT_DICE, DICE_PREVIEW, diceSet,
 //   d3Legible and d3Contrast (numerals readable on the built-in sets),
 //   the player's own sets (CD_*, cdClean, cdEntry, cdLoad, cdSave, cdSet, cdSets, cdFont, DICE_CUSTOM; editor in §18b),
 //   and small roll-card helpers (d20Dice, asDice, flipKeys, dieF).
@@ -37,11 +37,26 @@ function d3Drop(m){
     if (k && !D3_KEEP.has(k) && D3_KEEP.size < 16) { D3_KEEP.set(k, m); return; } } catch (_) {}
   m.dispose();
 }
+// Whether this browser can draw WebGL at all (#323, Menno's Firefox, 20 Nov: a blocked video driver). Asked once, on a
+// throwaway canvas whose context is let go at once, before three.js loads: without WebGL three.js is never downloaded,
+// never logs "Error creating WebGL context", and every roll plays the flat dice (diceFx, §5). The ☰ menu says why
+// (d3Off, §6b).
+let d3CanAt = null;
+function d3Can(){
+  if (d3CanAt === null) try {
+    const c = document.createElement('canvas'), g = c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl');
+    d3CanAt = !!g;
+    const lose = g && g.getExtension && g.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+  } catch (_) { d3CanAt = false; }
+  return d3CanAt;
+}
 // True once three.js and the WebGL renderer are up; sets them up on the first call after three.js has loaded.
 function d3Ready(){
   if (D3.r) return true;
+  if (!D3.failed && !d3Can()) D3.failed = true;   // no WebGL here: flat dice, and three.js isn't fetched
+  if (D3.failed) return false;
   if (!window.THREE && window.d3Load) window.d3Load();   // the first roll: three.js starts loading now (above)
-  if (D3.failed || !window.THREE) return false;
+  if (!window.THREE) return false;
   try {
     const T = THREE, canvas = document.createElement('canvas'); canvas.className = 'dice3d';
     const r = new T.WebGLRenderer({canvas, antialias:true, alpha:true});

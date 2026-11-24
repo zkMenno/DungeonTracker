@@ -245,7 +245,7 @@ function srListen(){
   let first = true;
   // at a table other players' rolls play here in 3D (D3, §6), and a remote roll without three.js shows nothing:
   // load it now rather than at this sheet's first own roll (#89 moved that load; merge chat, 12 Nov)
-  if (window.d3Load) window.d3Load();
+  if (window.d3Load && d3Can()) window.d3Load();   // (no WebGL here: nothing to load, #323)
   SR.unsub = window.SHEET.feed(SR.table.feed, rolls => {
     const list = Array.isArray(rolls) ? rolls : [], fresh = list.filter(e => e && e.id && !SR.seen.has(e.id));
     fresh.forEach(e => SR.seen.add(e.id));
