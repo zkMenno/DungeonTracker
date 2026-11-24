@@ -245,8 +245,9 @@ const itemIcHolder = n => typeof window.withV === 'function' ? '<span class="iti
 function itemIconOf(n){
   if (!ITIC || !n) return null;
   const k = String(n).trim().toLowerCase(), m = ITIC.by;
-  const e = m.get(k) || m.get(useKey(n).toLowerCase()) || m.get(k + ' armor') || m.get(k.replace(/,? ?\+[1-3]$/, ''));
-  return e && ITIC.drawn.has(e[0]) ? e : null;
+  const al = Object.prototype.hasOwnProperty.call(USE_ALIAS, n) ? String(USE_ALIAS[n]).toLowerCase() : '';   // (own keys only: an item called "constructor")
+  const e = m.get(k) || (al && m.get(al)) || m.get(k + ' armor') || m.get(k.replace(/,? ?\+[1-3]$/, ''));
+  return e && /^[a-z0-9-]{1,40}$/.test(e[0]) && ITIC.drawn.has(e[0]) ? e : null;
 }
 function paintItemIcons(){
   if (typeof window.withV !== 'function') return;
