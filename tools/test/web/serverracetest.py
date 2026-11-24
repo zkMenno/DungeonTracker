@@ -99,6 +99,13 @@ v = view()
 check('the DM takes Pip\'s token off the board: the aura riding on it ends, its owl with it',
       s == 200 and v.get('fx') == [] and not [t for t in v.get('tokens', []) if t['k'] in ('c', 's')], [s, v.get('fx'), v.get('tokens')])
 check('…and the layout\'s own answer says so', s == 200 and r['board']['fx'] == [] and not [t for t in r['board']['tokens'] if t['k'] == 's'], r)
+s, r = req('POST', '/api/board/layout', {'table': T, 'place': [{'k': 'c', 'id': A, 'x': 5, 'y': 5}]}, td)
+req('POST', '/api/board/move', {'table': T, 'id': A, 'x': 7, 'y': 5}, td)
+req('POST', '/api/board/layout', {'table': T, 'remove': [A]}, td)
+s, r = req('POST', '/api/board/layout', {'table': T, 'place': [{'k': 'c', 'id': A, 'x': 2, 'y': 2}]}, td)
+s, u = req('POST', '/api/board/undo', {'table': T}, td)
+pip = [t for t in (u.get('board') or {}).get('tokens', []) if t.get('id') == A] if s == 200 else []
+check('…its moves leave the history with it: placed again, an Undo can\'t jump it back to where it was before', s == 400 or (pip and (pip[0]['x'], pip[0]['y']) == (2, 2)), [s, pip])
 
 # ── Two seats saved at once both reach the party summary ───────────────────────────────────────────────────
 (tb, ib), (tc, ic) = user('pb'), user('pc')
