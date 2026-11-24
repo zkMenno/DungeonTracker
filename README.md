@@ -26,6 +26,10 @@ One engine, two ways to run it:
     bash tools/test.sh web               # fresh local server: rules, web e2e (incl. CSP watch), move, headers + rate limits
     bash tools/test.sh server            # the same without any browser test, ~2 min (what CI runs on every push)
     bash tools/verify.sh <tests>         # a builder's check: set-up, fresh local server, the named tests, screenshots, a "Verified:" line
+    node tools/test/engine-diff.js origin/staging   # "no behaviour change" work: the engine at a ref (built in a /tmp worktree) against this
+                                         # checkout's build, on every fixture character and 300 play states: model, derived numbers, every tab's
+                                         # text; 0 differences or the job isn't a refactor (approved ones: tools/test/engine-diff-approved.json;
+                                         # --new <ref> compares two refs, -v lists the approved ones; ~30 s)
     bash tools/test.sh perf              # page speed on a slowed-down phone, with budgets (tools/perf.js; opt-in, not in `all`, ~7 min)
     node tools/perf-mobile.js <url>      # how quick an open sheet feels on a slowed phone: scrolls, drawers, tabs, rolls, the roll card (PERF_ONLY=roll: only that) (no budgets; a
                                          # running tools/devserver.sh reset fixtures; PERF_RUNS=3 PERF_JSON=… for a before/after; ~3 min a run)
