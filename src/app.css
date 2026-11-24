@@ -1098,6 +1098,19 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .turnstrip.pulse{animation:turnpulse 1.6s ease-out}
 @keyframes turnpulse{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--brass) 75%,transparent)}to{box-shadow:0 0 0 14px transparent}}
 @media (prefers-reduced-motion:reduce){ .turnstrip.pulse{animation:none} }
+/* #346: the "Your turn!" / "You're next" banner (src/engine/23b-turns.js turnAlert): across the top, under the notch */
+.turnalert{position:fixed;z-index:60;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;
+  min-width:min(320px,calc(100vw - 24px));max-width:calc(100vw - 24px);padding:10px 8px 10px 14px;border-radius:14px;background:var(--raised);color:var(--ink);
+  border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity var(--t-menu) var(--ease-out),transform var(--t-menu) var(--ease-out);
+  -webkit-user-select:none;user-select:none}
+.turnalert.mine{border-color:var(--brass);box-shadow:0 0 0 2px color-mix(in srgb,var(--brass) 45%,transparent),0 8px 24px rgba(0,0,0,.25)}
+.turnalert.pre{opacity:0;transform:translateX(-50%) translateY(-8px)}
+.turnalert .emo{font-size:22px}
+.turnalert .tatxt{display:flex;flex-direction:column;flex:1;line-height:1.25}
+.turnalert .tatxt b{font-size:17px}
+.turnalert .x{min-width:44px;min-height:44px;border:0;background:none;color:inherit;font-size:22px;cursor:pointer;border-radius:10px}
+.turnalert .x:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
+@media (prefers-reduced-motion:reduce){ .turnalert,.turnalert.pre{transform:translateX(-50%)} }
 .turnbar{min-width:0;display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;margin:0;background:none;border:0;border-radius:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background .15s}
 @media (hover:hover) and (pointer:fine){ .turnbar:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
 .turnbar:active{background:color-mix(in srgb,var(--ink) 12%,transparent)}

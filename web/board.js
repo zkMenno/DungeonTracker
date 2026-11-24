@@ -116,6 +116,42 @@
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 200); }, 4000);
   }
 
+  // ── Your turn on your phone (#346) ───────────────────────────────────────────────────────────────
+  // The same as the sheet's (src/engine/23b-turns.js turnAlert): on your character's turn a buzz where the phone allows
+  // and a banner; "You're next" once per coming turn of yours (fight + the round it falls in), so a Hidden enemy's turn
+  // showing up in between never buzzes again. Only on a player's own board with a character here (not the DM's, not a
+  // tablet), only while on screen, never on the first read; ☰ → Your turn alerts on the sheet turns it off
+  // (localStorage dt-turn-alert). The order is the players' view the server keeps (Hidden rows already left out).
+  const alertSeen = { mine: '', next: '', started: false };
+  function turnAlertKeys() {
+    const T = st.turns, L = T && Array.isArray(T.list) ? T.list : [], n = L.length, me = st.mine;
+    if (!turnsOn() || !n || !me || TABLET) return { mine: '', next: '' };
+    const cur = Math.min(n - 1, Math.max(0, Math.floor(+T.cur) || 0)), round = Math.max(1, Math.floor(+T.round) || 1);
+    const mine = L[cur] && L[cur].c === me ? T.since + ':' + round + ':' + cur : '';
+    const next = !mine && n > 1 && L[(cur + 1) % n] && L[(cur + 1) % n].c === me ? T.since + ':' + (round + (cur + 1 >= n ? 1 : 0)) : '';
+    return { mine, next, round };
+  }
+  function turnAlertCheck(quiet) {
+    const k = turnAlertKeys(), mineNow = k.mine && k.mine !== alertSeen.mine, nextNow = k.next && k.next !== alertSeen.next;
+    alertSeen.mine = k.mine; alertSeen.next = k.next;
+    if (quiet) return;
+    if (mineNow) turnAlert('mine', k.round); else if (nextNow) turnAlert('next', k.round);
+  }
+  function turnAlert(kind, round) {
+    let on = true; try { on = localStorage.getItem('dt-turn-alert') !== 'off'; } catch (_) {}
+    if (!on || document.visibilityState === 'hidden') return;
+    try { if (navigator.vibrate) navigator.vibrate(kind === 'mine' ? [180, 90, 180] : 90); } catch (_) {}
+    const old = $('#turnalert'); if (old) old.remove();
+    const el = document.createElement('div'); el.id = 'turnalert'; el.className = 'turnalert pre ' + kind; el.setAttribute('role', 'status');
+    el.innerHTML = '<span class="emo" aria-hidden="true">' + (kind === 'mine' ? '⚔️' : '⏭️') + '</span><span class="tatxt"><b>'
+      + (kind === 'mine' ? '{{board.extras.yourTurn}}' : '{{board.extras.youreNext}}') + '</b><span class="small">{{board.extras.round n=' + (+round || 1) + '}}</span></span>'
+      + '<button type="button" class="x" aria-label="{{attr:board.extras.closeAlert}}">×</button>';
+    el.addEventListener('click', () => el.remove());
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.remove('pre'));
+    setTimeout(() => { if (el.isConnected) el.remove(); }, kind === 'mine' ? 6000 : 4000);
+  }
+
   // ── Who's who ───────────────────────────────────────────────────────────────────────────────────────────
   const memberName = id => { const m = st.members.find(x => x.character === id); return m ? m.name : ''; };
   // a user id (an undo entry's "by") as a name: you, the DM, or the owner of a character this board can read
@@ -917,6 +953,7 @@
     st.mine = (t && typeof t.character === 'string' && ID.test(t.character)) ? t.character : '';   // your character here (#265: the one sheet the board reads)
     // the players' Join QR (#287): the table's join code (a campaign table's too, so the DM's Remove keeps someone out)
     st.joinCode = t && (t.kind === 'code' || t.kind === 'campaign') ? String(t.code || '') : '';
+    turnAlertCheck(!alertSeen.started); alertSeen.started = true;   // (#346: what's on when the board opens isn't buzzed; after a reconnect it is)
   }
   // everything again: at the start and after every reconnect (realtime resubscribes by itself but misses what
   // happened meanwhile)
@@ -963,7 +1000,7 @@
     if (st.feed) sub('feed', 'roll_feeds', st.feed, e => { if (e.record && e.action !== 'delete') takeRolls(e.record.rolls || []); });
     sub('table', 'tables', TID, e => {
       if (e.action === 'delete' || !e.record) { location.href = '/'; return; }
-      const was = turnsOn(); st.turns = e.record.turns || null; st.name = e.record.name || st.name; drawAll();
+      const was = turnsOn(); st.turns = e.record.turns || null; st.name = e.record.name || st.name; drawAll(); turnAlertCheck(false);
       if (was !== turnsOn()) toast(turnsOn() ? '{{plain:board.msg.fightOn}}' : '{{plain:board.msg.fightOff}}');
     });
     let first = true;   // the first connect is the start, already read

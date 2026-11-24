@@ -164,6 +164,7 @@ document.addEventListener('click', e => {
     case 'cast': return castSpell(ds.spell);
     case 'castat': return castAt(ds.spell, +ds.l, ds.k);
     case 'boardplace': return boardPlace(ds.spell, +ds.l || 0);   // 📍 Place on board (map mode phase 2, §8b)
+    case 'turnalert': return setTurnAlert(ds.m);   // ☰ → Your turn alerts: On / Off (§18, #346)
     case 'boardfx': return setBoardFx(ds.m);   // ☰ → Board effects: Animated / Still (§18)
     case 'featroll': return featRoll(ds.k);   // Breath Weapon, a custom action (§10)
     case 'concend': S.conc = null; concOpen = false; save(); return paintSpells();

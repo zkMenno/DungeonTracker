@@ -274,5 +274,17 @@
     "removed": "Removed for everyone.",
     "viewer": "Handout",
     "picFailed": "The picture didn’t load. Check the connection and open it again."
+  },
+  "extras": {
+    "yourTurn": "Your turn!",
+    "youreNext": "You’re next",
+    "round": "Round {n}",
+    "closeAlert": "Close",
+    "alertSetting": "Your turn alerts",
+    "alertOn": "On",
+    "alertOff": "Off",
+    "alertNote": "A buzz (where your phone allows it) and a banner when your turn comes up, and “You’re next” one turn before, while this sheet or its board is on screen.",
+    "savedOn": "Your turn alerts are on",
+    "savedOff": "Your turn alerts are off"
   }
 }

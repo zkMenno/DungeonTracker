@@ -278,3 +278,17 @@ span.chip{cursor:default}
 .btok.fogd{opacity:.5}
 .btok.fogd .bface{outline:2px dashed rgba(255,255,255,.75);outline-offset:-2px}
 body.mode-fog .bstage{cursor:crosshair}
+
+/* #346: the "Your turn!" / "You're next" banner (web/board.js turnAlert), the same as the sheet's (src/app.css) */
+.turnalert{position:fixed;z-index:60;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;
+  min-width:min(320px,calc(100vw - 24px));max-width:calc(100vw - 24px);padding:10px 8px 10px 14px;border-radius:14px;background:var(--raised);color:var(--ink);
+  border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity var(--t-menu) var(--ease-out),transform var(--t-menu) var(--ease-out);
+  -webkit-user-select:none;user-select:none}
+.turnalert.mine{border-color:var(--brass);box-shadow:0 0 0 2px color-mix(in srgb,var(--brass) 45%,transparent),0 8px 24px rgba(0,0,0,.25)}
+.turnalert.pre{opacity:0;transform:translateX(-50%) translateY(-8px)}
+.turnalert .emo{font-size:22px}
+.turnalert .tatxt{display:flex;flex-direction:column;flex:1;line-height:1.25}
+.turnalert .tatxt b{font-size:17px}
+.turnalert .x{min-width:44px;min-height:44px;border:0;background:none;color:inherit;font-size:22px;cursor:pointer;border-radius:10px}
+.turnalert .x:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
+@media (prefers-reduced-motion:reduce){ .turnalert,.turnalert.pre{transform:translateX(-50%)} }

@@ -374,5 +374,21 @@
     "removed": "Toast after the DM removes one",
     "viewer": "Screen readers: the full-screen handout's name when it has no title",
     "picFailed": "Full-screen handout: its picture couldn't be read"
+  },
+  "extras": {
+    "_": [
+      "Map mode extras (#346)",
+      "Your turn alerts, the concentration check, condition timers and area saves, on the sheet and the board."
+    ],
+    "yourTurn": "Banner when your character's turn comes up (sheet and board)",
+    "youreNext": "Banner one turn before yours",
+    "round": "Banner: small line under it; {n} = the round",
+    "closeAlert": "Screen readers: the banner's ✕",
+    "alertSetting": "☰ menu row: the buzz and banner setting",
+    "alertOn": "Setting choice",
+    "alertOff": "Setting choice",
+    "alertNote": "Under the setting",
+    "savedOn": "Note after choosing On",
+    "savedOff": "Note after choosing Off"
   }
 }
