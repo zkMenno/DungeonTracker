@@ -374,5 +374,35 @@
     "removed": "Toast after the DM removes one",
     "viewer": "Screen readers: the full-screen handout's name when it has no title",
     "picFailed": "Full-screen handout: its picture couldn't be read"
+  },
+  "draw": {
+    "_": [
+      "Marks",
+      "The ✏️ Marks button in the bottom bar and its row of tools: a ruler, pings and drawn lines that every board of the table sees for a minute (#343)."
+    ],
+    "button": "Bar button that opens the tools row",
+    "label": "Screen readers: the tools row's name",
+    "ruler": "Tool: measure a distance",
+    "ping": "Tool: tap to show a pulse on every board",
+    "line": "Tool: free drawing",
+    "arrow": "Tool: a straight arrow",
+    "clear": "DM button: wipe every drawing on every board",
+    "lock": "DM button: only the DM may draw",
+    "unlock": "DM button while drawing is locked",
+    "done": "Button: put the tools away",
+    "measure": [
+      "Ruler readout",
+      "{m} metres and {n} squares, e.g. \"9 m (6 squares)\""
+    ],
+    "measureOne": "Ruler readout for one square",
+    "hintRuler": "Hint under the tools while the ruler is picked",
+    "hintPing": "Hint while the ping tool is picked",
+    "hintLine": "Hint while drawing is picked",
+    "hintArrow": "Hint while the arrow is picked",
+    "lockedHint": "Hint for players while the DM has locked drawing",
+    "lockedOn": "Toast for the DM after locking",
+    "lockedOff": "Toast for the DM after unlocking",
+    "cleared": "Toast after the DM cleared the drawings",
+    "pinged": "Screen readers: announced when a ping arrives"
   }
 }

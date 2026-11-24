@@ -16,7 +16,7 @@ func TestRealtimeTopics(t *testing.T) {
 		"PB_CONNECT": {true, true}, "@oauth2": {true, true},
 		"play/" + id: {false, true}, "roll_feeds/" + id: {false, true}, "tables/" + id: {false, true}, "foe_fights/" + id: {false, true}, "boards/" + id: {false, true},
 		"play/" + id + `?options={"query":{"c":"x"}}`: {false, true},
-		"dt/notes/" + id: {false, true}, "dt/foes/" + id: {false, true}, "dt/party/900200001": {false, true},
+		"dt/notes/" + id: {false, true}, "dt/foes/" + id: {false, true}, "dt/draw/" + id: {false, true}, "dt/draw/*": {false, false}, "dt/draw/x": {false, false}, "dt/party/900200001": {false, true},
 		// whole collections, other collections, odd ids: never
 		"play/*": {false, false}, "characters/*": {false, false}, "notes/*": {false, false}, "memberships/*": {false, false},
 		"tables/*": {false, false}, "roll_feeds/*": {false, false}, "play": {false, false}, "characters/" + id: {false, false},
