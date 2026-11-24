@@ -193,6 +193,8 @@ onRecordCreateRequest((e) => {
   }
   e.record.set("by", party ? ch.getString("name") : "");
   e.record.set("campaign", party ? ch.getString("campaign") : "");
+  // pins and "edited by the DM" are the campaign DM's (POST /api/journal/party, handouts_utils.js, #339)
+  e.record.set("pinned", false); e.record.set("dm_edit", false);
   e.next();
 }, "notes");
 // Edited note: the same tag check; the author name stays as it was.
@@ -200,7 +202,10 @@ onRecordUpdateRequest((e) => {
   require(`${__hooks}/ddb_utils.js`).assertPlainNote(e.record.getString("text")); require(`${__hooks}/ddb_utils.js`).assertPlainNote(e.record.getString("stitle"));
   // the same length cap as a new note, unless the text didn't change (ticking an old long to-do stays possible)
   if (!e.hasSuperuserAuth() && e.record.getString("text").length > 10000 && e.record.getString("text") !== e.record.original().getString("text")) throw new BadRequestError("{{plain:server.ddb.noteTooLong}}");
-  e.record.set("by", e.record.original().getString("by")); e.next(); }, "notes");
+  e.record.set("by", e.record.original().getString("by"));
+  // the DM's pin and "edited by the DM" stay as they were (only POST /api/journal/party sets them, #339)
+  e.record.set("pinned", e.record.original().getBool("pinned")); e.record.set("dm_edit", e.record.original().getBool("dm_edit"));
+  e.next(); }, "notes");
 
 // ── Email codes double as sign-up ──────────────────────────────────────────────────────────────────────────
 // A code asked for an unknown email creates the account first (random password nobody knows; they can set one

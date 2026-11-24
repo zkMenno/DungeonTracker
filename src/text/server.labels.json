@@ -180,7 +180,18 @@
     "coverFull": "Map board: the DM adds a 31st cover shape",
     "coverGone": "Map board: the cover shape was removed meanwhile",
     "nameNotYours": "Map board: a player renames a token that isn’t their character or their summon",
-    "nameEmpty": "Map board: someone clears a summon’s name (it has no other name to fall back to)"
+    "nameEmpty": "Map board: someone clears a summon’s name (it has no other name to fall back to)",
+    "handoutFull": "Handouts: the DM shows a 13th (notes and pictures count)",
+    "handoutQuota": "Handouts: a DM's uploaded handout pictures (all their tables) are over 100 MB",
+    "handoutGone": "Handouts: Show again or Remove on one that was removed meanwhile",
+    "handoutEmpty": "Handouts: the DM shows an empty note",
+    "handoutLong": "Handouts: a note over 1,000 characters",
+    "handoutNoArt": "Handouts: an art-library pick that isn't approved or live (any more)",
+    "journalGone": "DM journal and party log: an entry that was removed meanwhile",
+    "journalEmpty": "DM journal and party log: saving an empty entry",
+    "journalLong": "DM journal: an entry over 4,000 characters",
+    "journalFull": "DM journal: the 301st entry of a table",
+    "partyNoLog": "Party log on the DM screen: a pin or correction on a code table"
   },
   "boardLink": {
     "_": "Board link: a shared tablet opens the table's board with the DM's 8-letter code (shown \"ABCD EFGH\") (no account)",
