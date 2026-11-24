@@ -91,7 +91,7 @@ function profsHtml(){
 // §13; Menno 10 Nov), and the Stats copy hides there.
 function whoLine(cls){
   const cl = D.line.split(' / ');
-  return '<p class="'+(cls || 'wholine')+'">'+(cl.length > 1 ? '{{sheet.stats.whoMulti species='+esc(DATA.race.name)+' classes='+esc(cl.slice(0, -1).join(', '))+' last='+esc(cl[cl.length - 1])+' level='+D.totalLevel+' pb='+sgn(D.pb)+'}}'
+  return '<p class="'+(cls || 'wholine')+'">'+(cl.length > 1 ? '{{sheet.stats.whoMulti species='+esc(DATA.race.name)+' classes='+esc(cl.slice(0, -1).join(', '))+' last='+esc(cl[cl.length - 1])+' level='+esc(D.totalLevel)+' pb='+sgn(D.pb)+'}}'
     : '{{sheet.stats.who species='+esc(DATA.race.name)+' classes='+esc(cl[0])+' pb='+sgn(D.pb)+'}}')+'</p>';
 }
 // The short line at the top of the sheet (Stats tab, and under the name on desktop; #198 item 10, Menno picked it):
@@ -99,8 +99,8 @@ function whoLine(cls){
 // The long line with subclasses and the proficiency bonus (whoLine) sits on the Traits tab, and Grow has its own.
 function whoShort(cls){
   const cl = DATA.classes.map(k => k.name+' '+k.level), sp = esc(DATA.race.name);
-  return '<p class="'+(cls || 'wholine')+'">'+(cl.length > 1 ? '{{sheet.stats.whoShortMulti level='+D.totalLevel+' species='+sp+' classes='+esc(cl.slice(0, -1).join(', '))+' last='+esc(cl[cl.length - 1])+'}}'
-    : '{{sheet.stats.whoShort level='+D.totalLevel+' species='+sp+' cls='+esc((DATA.classes[0] || {}).name || '')+'}}')+'</p>';
+  return '<p class="'+(cls || 'wholine')+'">'+(cl.length > 1 ? '{{sheet.stats.whoShortMulti level='+esc(D.totalLevel)+' species='+sp+' classes='+esc(cl.slice(0, -1).join(', '))+' last='+esc(cl[cl.length - 1])+'}}'
+    : '{{sheet.stats.whoShort level='+esc(D.totalLevel)+' species='+sp+' cls='+esc((DATA.classes[0] || {}).name || '')+'}}')+'</p>';
 }
 // Stats tab left column (also the desktop sidebar). The Stats tab puts the skills second, right after the abilities
 // (statsTab; Menno, 12 Nov, #79); the desktop sidebars keep them in their own column.
