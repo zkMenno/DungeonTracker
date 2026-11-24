@@ -94,5 +94,31 @@ ok('no banned word in any NPC prompt or species text', npcHits.length === 0, npc
 const npcArt = npcAll.filter(r => /\ba [aeiou]/i.test(r.desc));
 ok('NPC articles right', npcArt.length === 0, npcArt.map(r => r.desc));
 
-console.log(bad ? '\nFAILED' : '\nall art-prompts checks passed (' + rows.length + ' monster prompts, ' + npcAll.length + ' NPC prompts)');
+// ── Items (#295): data/art/items.json (tools/art/items.py) maps every item in data/items.json to a drawing ──────────
+let IT;
+try { IT = read('data/art/items.json'); } catch (e) { ok('data/art/items.json exists and parses (python3 tools/art/items.py)', false, e.message); process.exit(1); }
+const itemNames = read('data/items.json').items.map(i => i.n), itFam = IT.families || {}, itRows = IT.items || {};
+// as a function, so the test can show it catches an item left out
+const unmapped = rowsOf => itemNames.filter(n => !rowsOf[n] || !itFam[rowsOf[n].f]);
+ok('every item in data/items.json maps to a family (' + itemNames.length + ')', itemNames.length >= 400 && unmapped(itRows).length === 0, unmapped(itRows));
+ok('item check catches an item left out', (() => { const c = Object.assign({}, itRows); delete c['Longsword']; return unmapped(c).join() === 'Longsword'; })());
+ok('no item row for an item that isn\'t in data/items.json', Object.keys(itRows).every(n => itemNames.includes(n)), Object.keys(itRows).filter(n => !itemNames.includes(n)));
+const famCount = Object.keys(itFam).length;
+ok('80–120 item families (' + famCount + ')', famCount >= 80 && famCount <= 120, famCount);
+ok('every family has an item, a kind and a count that matches', Object.entries(itFam).every(([k, f]) => /^[a-z0-9-]+$/.test(k) && f.kind && f.n === Object.values(itRows).filter(r => r.f === k).length && f.n > 0), Object.keys(itFam).filter(k => !(itFam[k].n > 0)));
+const KINDS = ['weapon', 'armour', 'ammunition', 'potion', 'ring', 'wand', 'staff', 'rod', 'scroll', 'wondrous', 'tool', 'gear', 'pack'];
+ok('families cover every kind the job names', KINDS.every(k => Object.values(itFam).some(f => f.kind === k)) && Object.values(itFam).every(f => KINDS.includes(f.kind)), KINDS.filter(k => !Object.values(itFam).some(f => f.kind === k)));
+const RAR = ['mundane', 'common', 'uncommon', 'rare', 'very-rare', 'legendary', 'artifact', 'varies'];
+ok('rarities: the six plus mundane and varies, each magic one with a colour', JSON.stringify(Object.keys(IT.rarity || {}).sort()) === JSON.stringify(RAR.slice().sort()) && RAR.filter(r => r !== 'mundane').every(r => /^#[0-9A-F]{6}$/i.test(IT.rarity[r].col)) && IT.rarity.mundane.col === null);
+const badRow = Object.entries(itRows).filter(([, r]) => !RAR.includes(r.r) || (r.m && !(IT.marks || {})[r.m]) || (r.c && !/^#[0-9A-F]{6}$/i.test(r.c)) || Object.keys(r).some(k => !['f', 'r', 'm', 'c'].includes(k)));
+ok('every item row well formed (known rarity and mark, hex colour)', badRow.length === 0, badRow.map(([n]) => n));
+ok('magic items carry their rarity (every SRD magic item is above mundane)', read('data/items.json').items.filter(i => i.k === 'magic').every(i => itRows[i.n] && itRows[i.n].r !== 'mundane'));
+ok('every magic potion has its own liquid colour', read('data/items.json').items.filter(i => i.k === 'potion' && itRows[i.n].f === 'potion').every(i => itRows[i.n].c), read('data/items.json').items.filter(i => i.k === 'potion' && itRows[i.n].f === 'potion' && !itRows[i.n].c).map(i => i.n));
+ok('item style is the base style worded for an object', IT.style === P.style.replace(/creature/g, 'item'));
+const badFp = Object.entries(itFam).filter(([, f]) => !f.prompt || f.prompt.length > 700 || !f.prompt.endsWith(IT.style) || !/\{rarity\}\{mark\}$/.test(f.tpl || '') || !f.desc || f.desc.length > 300);
+ok('every family has a prompt (ends with the style, at most 700 chars) and a {rarity}{mark} template', badFp.length === 0, badFp.map(([k]) => k));
+const itHits = [...Object.entries(itFam).map(([k, f]) => [k, f.prompt]), ...Object.entries(IT.marks || {}).map(([k, m]) => [k, m.words]), ['negative', IT.negative]].filter(([, s]) => RE.test(s || ''));
+ok('no banned word in any item prompt or mark', itHits.length === 0, itHits.map(([k, s]) => k + ': ' + (s.match(RE) || [])[2]));
+
+console.log(bad ? '\nFAILED' : '\nall art-prompts checks passed (' + rows.length + ' monster prompts, ' + npcAll.length + ' NPC prompts, ' + Object.keys(itRows).length + ' items in ' + famCount + ' families)');
 process.exit(bad);
