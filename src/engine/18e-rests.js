@@ -20,9 +20,10 @@ function openRest(mode){
   restMode = mode; if (mode !== 'short') restLog = mode === 'long' ? [] : restLog;
   box.getAnimations && box.getAnimations().forEach(x => x.cancel());
   box.style.transform = box.style.opacity = box.style.transition = '';
-  paintRest(); if (!wasOpen) markKey(box);
+  const kb = keyNow; paintRest(); if (!wasOpen) markKey(box);
   if (wasOpen) { if (!keyNow) box.querySelectorAll(':scope > *').forEach(c => c.animate && c.animate([{opacity:0},{opacity:1}], {duration:160, easing:EASE.out})); foldOpen(box, false); return; }
   foldOpen(box, true);   // (desktop: it opens as a window with its own CSS animation, in place)
+  focusIn(box, kb);
 }
 // Closes the rest window. dir 'left' / 'right' slides it out that way (a swipe, then it folds up); otherwise it folds up.
 function closeRest(dir){

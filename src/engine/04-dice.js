@@ -55,6 +55,10 @@ addEventListener('keydown', e => { if (e.key === 'Escape') keyOn(); }, true);
 addEventListener('click', e => { if (e.isTrusted && e.detail === 0) keyOn(); }, true);
 // a desktop window opened from the keyboard skips its CSS entrance (.keyopen, app.css "desktop: rests and the ☰ menu")
 const markKey = box => { if (box) box.classList.toggle('keyopen', keyNow); };
+// A box opened from the keyboard (Rest, ☰; the HP drawer does the same, §12) takes focus at its first button, so a
+// keyboard player lands inside it instead of behind it (#108, sweep #67 item 11). A tap leaves focus alone.
+const focusIn = (box, kb) => { if (!box || !kb) return; const f = [...box.querySelectorAll('button, input, select, textarea, a[href]')]
+  .find(x => !x.disabled && !x.classList.contains('winx') && x.offsetParent !== null); if (f) f.focus({ preventScroll: true }); };
 const foldOf = box => { const f = box && box.parentElement && box.parentElement.parentElement; return f && f.classList.contains('fold') ? f : null; };
 // fresh: the box was just shown, so start shut and then let go (the reflow makes the shut state the start of the
 // transition). Not fresh (already open): only turns a fold that is closing round again.

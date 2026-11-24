@@ -100,7 +100,10 @@ const wrapTab = (dir) => { const v = visTabs(), i = v.indexOf(ui.tab); return v[
 // Step one tab back or forward (‹ › buttons, arrow keys); bumps instead when there is nowhere to go (one tab only).
 // instant (the arrow keys): switch with no slide or bump, since key presses never animate (DESIGN.md §3).
 function stepTab(dir, instant){ const k = wrapTab(dir);
-  if (instant) { if (k && k !== ui.tab && !animating) { closeTip(); showTab(k); keepPanesInView(); } return; }
+  if (instant) { if (k && k !== ui.tab && !animating) { const onTab = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#tabs'));
+    closeTip(); showTab(k); keepPanesInView();
+    // focus follows the selected tab when it was on the tab bar, so the next arrow or Enter acts on it (#108, sweep #67 item 12)
+    if (onTab) { const t = document.querySelector('#tabs .tab[data-tab="'+k+'"]'); if (t) t.focus({ preventScroll: true }); } } return; }
   if (k && k !== ui.tab) goTab(k, dir); else bump(dir); }
 // A small rubber-band nudge of the open panel, for a step that can't go anywhere.
 function bump(dir){
