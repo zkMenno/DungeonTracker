@@ -5,6 +5,10 @@
 #   python3 tools/readrules-bench.py fill DB C T S       with the server stopped: C characters (20 KB sheets, a tracker
 #                                                        each), T code tables with a DM, S seats, straight into SQLite
 #   python3 tools/readrules-bench.py time URL            the median of 3 for each check (timeout 60 s)
+#   python3 tools/readrules-bench.py setupseats URL      #330's checks: a DM's code table with a seated player, its board
+#                                                        and roll feed (/tmp/srbench.json); then fill as above
+#   python3 tools/readrules-bench.py timeseats URL       the median of 3 for each seat check (tables, memberships,
+#                                                        roll_feeds, boards, board_maps)
 import json, os, random, sqlite3, statistics, string, sys, time, urllib.error, urllib.parse, urllib.request
 q = urllib.parse.quote
 def req(B, method, path, body=None, tok=None, timeout=60):
@@ -60,5 +64,33 @@ def timing(B):
             t0 = time.time(); st, _d = req(B, 'GET', path, tok=s[who]); ts.append(time.time() - t0)
             if st == 'timeout': break
         print('%-48s %s  %s' % (name, ('%.3f s' % statistics.median(ts)) if st != 'timeout' else '> 60 s (no answer)', st))
+def setupseats(B):   # #330: what a seated player reads of their table
+    su = req(B, 'POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+    def user(n):
+        req(B, 'POST', '/api/collections/users/records', {'email': n + '@example.test', 'password': 'Passw0rd-' + n, 'passwordConfirm': 'Passw0rd-' + n}, su)
+        d = req(B, 'POST', '/api/collections/users/auth-with-password', {'identity': n + '@example.test', 'password': 'Passw0rd-' + n})[1]; return d['token'], d['record']['id']
+    dm, pl = user('seatbdm'), user('seatbpl')
+    c = req(B, 'POST', '/api/collections/characters/records', {'ddb_id': 900000003, 'owner': pl[1], 'data': {'id': 900000003}, 'visibility': 'private'}, pl[0])[1]
+    t = req(B, 'POST', '/api/tables', {'name': 'Bench', 'dm': True}, dm[0])[1]
+    req(B, 'POST', '/api/tables/join', {'code': t['code'], 'character': c['id']}, pl[0])
+    b = req(B, 'POST', '/api/board/open', {'table': t['table']['id']}, dm[0])[1]['board']
+    json.dump({'player': pl[0], 'dm': dm[0], 'T': t['table']['id'], 'BID': b['id']}, open('/tmp/srbench.json', 'w'))
+def timeseats(B):
+    s = json.load(open('/tmp/srbench.json')); T, BID = s['T'], s['BID']
+    checks = {
+        "a seated player opens the table": ('player', '/api/collections/tables/records/' + T),
+        "…lists the table's seats": ('player', '/api/collections/memberships/records?filter=' + q("table='%s'" % T)),
+        "…reads the table's roll feed": ('player', '/api/collections/roll_feeds/records?filter=' + q("table='%s' && audience='table'" % T)),
+        "…reads the board": ('player', '/api/collections/boards/records/' + BID),
+        "…lists the board's maps": ('player', '/api/collections/board_maps/records?filter=' + q("board='%s'" % BID)),
+        "a player's home: all their tables": ('player', '/api/collections/tables/records?perPage=50'),
+    }
+    for name, (who, path) in checks.items():
+        ts, st = [], None
+        for _ in range(3):
+            t0 = time.time(); st, _d = req(B, 'GET', path, tok=s[who]); ts.append(time.time() - t0)
+            if st == 'timeout': break
+        print('%-48s %s  %s' % (name, ('%.3f s' % statistics.median(ts)) if st != 'timeout' else '> 60 s (no answer)', st))
+
 if __name__ == '__main__':
-    {'setup': lambda: setup(sys.argv[2]), 'fill': lambda: fill(sys.argv[2], *map(int, sys.argv[3:6])), 'time': lambda: timing(sys.argv[2])}[sys.argv[1]]()
+    {'setup': lambda: setup(sys.argv[2]), 'fill': lambda: fill(sys.argv[2], *map(int, sys.argv[3:6])), 'time': lambda: timing(sys.argv[2]), 'setupseats': lambda: setupseats(sys.argv[2]), 'timeseats': lambda: timeseats(sys.argv[2])}[sys.argv[1]]()
