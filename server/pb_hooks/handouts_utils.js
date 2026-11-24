@@ -16,12 +16,9 @@ const noTags = t => require(H + "/ddb_utils.js").assertPlainNote(t);
 const item = r => ({ id: r.id, table: r.getString("table"), kind: r.getString("kind"), title: r.getString("title"), note: r.getString("note"),
   art: r.getString("art"), file: r.getString("file"), small: r.getString("small"), w: r.getInt("w"), h: r.getInt("h"), shown: r.getInt("shown") });
 
-// what a DM's handout pictures take now, over all their tables (bytes)
-function used(app, dm) {
-  const row = new DynamicModel({ n: 0 });
-  try { app.db().newQuery("SELECT COALESCE(SUM(bytes), 0) AS n FROM board_handouts WHERE dm = {:d}").bind({ d: dm }).one(row); } catch (_) {}
-  return +row.n || 0;
-}
+// what a DM stores now, over all their tables (bytes): handout pictures, and since #344 saved scenes and sticker
+// pictures too (one 100 MB a DM: scenes_utils.js storedBytes)
+const used = (app, dm) => require(H + "/scenes_utils.js").storedBytes(app, dm);
 const countOf = (app, table) => app.countRecords("board_handouts", $dbx.hashExp({ table }));
 const info = (app, t, me) => ({ used: used(app, me), quota: QUOTA, n: countOf(app, t.id), max: MAX });
 

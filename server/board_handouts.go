@@ -81,13 +81,24 @@ func handoutTitleOf(s string) string {
 	return strings.TrimSpace(s)
 }
 
-// handoutBytes: what a DM's handout pictures take now (all their tables)
+// handoutBytes: what a DM stores now (all their tables): handout pictures, and since #344 saved scenes and sticker
+// pictures too, one 100 MB a DM (pb_hooks/scenes_utils.js storedBytes counts the same; an Undo copy doesn't count)
 func handoutBytes(app core.App, dm string) (int64, error) {
-	var row struct {
-		N int64 `db:"n"`
+	var total int64
+	for _, q := range []string{
+		"SELECT COALESCE(SUM(bytes), 0) AS n FROM board_handouts WHERE dm = {:d}",
+		"SELECT COALESCE(SUM(bytes), 0) AS n FROM board_scenes WHERE dm = {:d} AND kind = 'scene'",
+		"SELECT COALESCE(SUM(bytes), 0) AS n FROM board_stickers WHERE dm = {:d}",
+	} {
+		var row struct {
+			N int64 `db:"n"`
+		}
+		if err := app.DB().NewQuery(q).Bind(dbx.Params{"d": dm}).One(&row); err != nil {
+			return 0, err
+		}
+		total += row.N
 	}
-	err := app.DB().NewQuery("SELECT COALESCE(SUM(bytes), 0) AS n FROM board_handouts WHERE dm = {:d}").Bind(dbx.Params{"d": dm}).One(&row)
-	return row.N, err
+	return total, nil
 }
 
 // addHandout stores the new handout in a transaction that checks the DM, the count and the quota again.
