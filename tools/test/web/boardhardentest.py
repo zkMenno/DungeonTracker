@@ -111,7 +111,7 @@ r0 = reads(w)
 someone = user('someone')[1]
 req('PATCH', '/api/collections/memberships/records/' + ms['items'][0]['id'], {'user': someone}, _su())
 r = reads(w)
-check('setup: a seated player\'s tablet reads the table', r0['board'] == 200 and r0['seats'] == 1, r0)
+check('setup: a seated player\'s tablet reads the table, the party sheet\'s tracker too', r0['board'] == 200 and r0['seats'] == 1 and r0['tracker'] == 1, r0)
 check('once its host is no longer seated (and not the DM), the records API refuses the tablet too, even with no hook run',
       gone(r) and links_left(w['T'])[0] == 1, [r, links_left(w['T'])])
 
@@ -122,7 +122,10 @@ def wrong(addr):
 lat = []
 with cf.ThreadPoolExecutor(90) as ex:
     futs = [ex.submit(wrong, '10.%d.%d.9' % (210 + int(RUN[:2], 16) % 40, a)) for a in range(8) for _ in range(10)]
-    time.sleep(1.0)   # the sixth to tenth tries of each address are now waiting their 2 to 10 s
+    # wait for a state, not a time (REVIEW.md R13): the first five tries of each address (answered at once) are back,
+    # so the sixth to tenth are now waiting their 2 to 10 s (before the fix, inside the request slots)
+    end = time.time() + 20
+    while sum(f.done() for f in futs) < 40 and time.time() < end: time.sleep(0.05)
     for _ in range(4):
         t0 = time.time(); s, _ = req('GET', '/api/collections/tables/records', tok=pt); lat.append((s, round(time.time() - t0, 2)))
     res = [f.result() for f in futs]

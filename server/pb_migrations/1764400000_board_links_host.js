@@ -10,10 +10,13 @@
 // the same test as guestLive, so routes and records API agree. It holds whatever path changed the DM or the seat,
 // with no hook needed; board.pb.js also ends such links and their tablets right away (linksOnDmChange, linksOnLeave),
 // so the tablet's live updates stop too.
-// One alias (bh) for the host's seat, so the table and the user are checked on the same membership row.
+// The host's seat is read through the back-relation (the maker's own memberships, memberships_via_user), not an
+// @collection join: PocketBase compiles an @collection alias into every query on the collection, for every reader, as
+// a join with no condition, so with 540 seats a player's memberships list went from 0.08 s to 10 s and play reads
+// timed out (independent review, 24 Nov). The back-relation only joins the maker's rows.
 // Down: takes the added part off again.
 const LIVE = "@request.auth.link.revoked = false && @request.auth.link.expires > @now";
-const HOST = " && (@request.auth.link.made_by = @request.auth.table.dm || (@collection.memberships:bh.table ?= @request.auth.table && @collection.memberships:bh.user ?= @request.auth.link.made_by))";
+const HOST = " && (@request.auth.link.made_by = @request.auth.table.dm || @request.auth.link.made_by.memberships_via_user.table ?= @request.auth.table)";
 const NAMES = ["boards", "board_maps", "tables", "memberships", "roll_feeds", "play"];
 migrate((app) => {
   for (const name of NAMES) {
