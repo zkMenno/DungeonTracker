@@ -351,4 +351,24 @@ function applyHp(s, hpMax, b, now) {
   return f;
 }
 
-module.exports = { LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN };
+// Two JSON values alike whatever the order of their keys. PocketBase hands a stored JSON field back with its object keys
+// sorted, so JSON.stringify(stored) never equals JSON.stringify(fresh) when the fresh one was built in another order:
+// every "nothing changed: no write" check compared that way wrote anyway (#329: each board open wrote the board and
+// sent it to every screen at the table).
+function canon(v) {
+  if (Array.isArray(v)) return "[" + v.map(canon).join(",") + "]";
+  if (v && typeof v === "object") return "{" + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}";
+  return v === undefined ? "null" : JSON.stringify(v);
+}
+const sameJson = (a, b) => canon(a) === canon(b);
+
+// What screens get of the shared history (#329): the undo and redo lists stay on the server (hidden fields, up to 16 KB
+// each, and they went to every screen on every change); screens get their lengths and last entries, which is all
+// web/board.js needs for the undo and redo buttons, the "undone by" toasts and who moved a token. The routes undo and
+// redo on the server, so no screen ever needs the lists themselves.
+function histOf(undo, redo) {
+  const u = Array.isArray(undo) ? undo : [], r = Array.isArray(redo) ? redo : [];
+  return { u: u.length, r: r.length, lu: u.length ? u[u.length - 1] : null, lr: r.length ? r[r.length - 1] : null };
+}
+
+module.exports = { LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf };

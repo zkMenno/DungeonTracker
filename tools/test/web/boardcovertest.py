@@ -103,7 +103,7 @@ check('a board tablet of this table (its link live)', bool(G), J)
 s, r = cv(G, 'move', id=C1, x=13, y=4); check('the tablet moves a cover (as it moves tokens)', s == 200, r)
 s, r = cv(G, 'place', cover=ROOM()); check('…but can\'t add one (400)', s == 400, r)
 s, r = cv(G, 'remove', id=C1); check('…nor remove one', s == 400, r)
-und = view().get('undo') or []
+und = [(view().get('hist') or {}).get('lu') or {}]   # the history's last entry (the lists stay on the server: #329)
 check('its move is signed "tablet" in the shared history', any(e.get('v') == C1 and e.get('by') == 'tablet' for e in und), und[-2:])
 req('POST', '/api/board/link/end', {'table': T}, td)
 
