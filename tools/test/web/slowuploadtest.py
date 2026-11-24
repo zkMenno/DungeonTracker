@@ -82,5 +82,11 @@ for name, path, fields in [('a board map', '/api/board/map/' + T, {}), ('an enem
     check('%s of %.1f MB at 3 Mbit/s arrives whole and is saved (%d after %.0f s; the old limits cut it at 15 s)' % (name, MB, s, took), s == 200 and took > 20, d)
 
 req('POST', '/api/tables/delete', {'table': T}, td)
+# leave nothing behind on a shared server: the pack (and its picture), the staff account and the player (with their enemy type)
+for v in req('GET', '/api/collections/art_variants/records?perPage=50&filter=' + urllib.parse.quote("pack='%s'" % pack.get('id', '')), tok=SU)[1].get('items', []):
+    req('DELETE', '/api/collections/art_variants/records/' + v['id'], tok=SU)
+req('DELETE', '/api/collections/art_packs/records/' + pack.get('id', 'x'), tok=SU)
 req('DELETE', '/api/collections/staff/records/' + sid, tok=SU)
+me = req('GET', '/api/collections/users/records?filter=' + urllib.parse.quote("email='slowup%s@example.test'" % R), tok=SU)[1].get('items', [])
+for u in me: req('DELETE', '/api/collections/users/records/' + u['id'], tok=SU)
 sys.exit(0 if ok else 1)
