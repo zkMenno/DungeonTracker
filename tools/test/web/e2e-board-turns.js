@@ -115,7 +115,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await a.click('#baskyes');
   await a.waitForFunction(id => BOARD.state().tokens.find(t => t.id === id).y === 16, a.cid, { timeout: 5000 }).catch(() => {});
   const bo = (await call(d, '/api/collections/boards/records/' + (await boardOf()).id)).j;   // the record: its history
-  ok('…yes moves him, and the server\'s history says 2 squares past', (await at(a.cid)).y === 16 && bo.undo[bo.undo.length - 1].o === 2, bo.undo[bo.undo.length - 1]);
+  ok('…yes moves him, and the server\'s history says 2 squares past', (await at(a.cid)).y === 16 && (bo.hist && bo.hist.lu || {}).o === 2, bo.hist);   // the history's last entry (the lists stay on the server: #329)
   for (const [n, p] of [['Pip', a], ['Corwin', h], ['the DM', d]]) {
     await p.waitForFunction(() => /moved 2 squares past their speed/.test(document.querySelector('#btoasts').textContent), null, { timeout: 3000 }).catch(() => {});
     ok('…' + n + '\'s board says "Pip moved 2 squares past their speed"', /Pip[^"]* moved 2 squares past their speed/.test(await p.textContent('#btoasts')), await p.textContent('#btoasts'));

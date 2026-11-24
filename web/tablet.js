@@ -1,12 +1,13 @@
 // ── The table's shared screen (/tablet.html; /tablet and /screen redirect here) ─────────────────────────────────────
 // Map mode job 4 (#240; spec: the project doc claude/map-mode-spec.md, decision 4). A tablet or PC on the table, with
-// no account, opens one table's board: the DM's screen shows a QR (it opens /tablet#ABCDEF) and the 6-letter code.
+// no account, opens one table's board: the DM's screen shows a QR (it opens /tablet#ABCDEFGH) and the 8-letter code
+//   as "ABCD EFGH" (#320; typed with or without the space; an older 6-letter one still works until it runs out).
 //   1. The code from the address (#…), or typed here. POST /api/board/join {code} → a tablet session for that table
 //      (12 h at most; the DM can end it), kept as this device's sign-in, then on to /board/<table> (the board page).
 //   2. Someone already signed in on this device as a player: the screen says so first, because the tablet session
 //      takes the place of their sign-in here (their sheet stays on the server, and their own phone is untouched).
 //   3. A tablet session that's still live: straight on to its board.
-// Wrong codes: the server's message (slowed after 5 tries, refused after 10 in 15 minutes per address). The code is
+// Wrong codes: the server's message (slowed after 5 wrong tries, refused after 10 in 15 minutes per address). The code is
 // taken out of the address as soon as it's read, so it isn't left in the history or a bookmark.
 (() => {
   const pb = new PocketBase(location.origin);
@@ -14,7 +15,8 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const box = $('#tablet');
   const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ';
-  const clean = s => String(s || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6);
+  const clean = s => String(s || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 8);
+  const whole = c => c.length === 8 || c.length === 6;   // 6: a link made before the 8-letter codes (#320)
   const st = { code: '', msg: '', busy: false, player: false };
   const rec = pb.authStore.record;
   // a live tablet session: back to its board
@@ -24,17 +26,17 @@
   if (location.hash) history.replaceState(null, '', location.pathname);
 
   function paint(){
-    const ok = st.code.length === 6 && Array.from(st.code).every(c => ABC.indexOf(c) >= 0);
+    const ok = whole(st.code) && Array.from(st.code).every(c => ABC.indexOf(c) >= 0);
     box.innerHTML = '<section class="card"><h1 class="sech"><span class="emo" aria-hidden="true">🗺️</span>{{server.boardLink.tabletTitle}}</h1>'
       + '<p class="small muted">{{server.boardLink.tabletText}}</p>'
       + '<label class="dmfield"><span class="small muted">{{server.boardLink.codeLabel}}</span>'
-      + '<input id="tbcode" class="codein" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="8" value="' + esc(st.code) + '" aria-describedby="tbmsg"></label>'
+      + '<input id="tbcode" class="codein" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="11" value="' + esc(st.code) + '" aria-describedby="tbmsg"></label>'
       + (st.player ? '<p class="small">{{server.boardLink.playerHere}}</p>' : '')
       + '<p class="small dmmsg' + (st.msg ? ' bad' : '') + '" id="tbmsg" role="status">' + esc(st.msg) + '</p>'
       + '<div class="row saverow"><button type="button" class="btn primary" id="tbgo"' + (ok && !st.busy ? '' : ' disabled') + '>' + (st.busy ? '{{server.boardLink.opening}}' : '{{server.boardLink.open}}') + '</button></div></section>';
   }
   async function go(){
-    if (st.busy || st.code.length !== 6) return;
+    if (st.busy || !whole(st.code)) return;
     st.busy = true; st.msg = ''; paint();
     try {
       const r = await pb.send('/api/board/join', { method: 'POST', body: { code: st.code }, requestKey: null });
@@ -48,10 +50,10 @@
     const i = $('#tbcode'); if (i) { i.focus(); i.select(); }
   }
   box.addEventListener('input', e => { if (e.target.id !== 'tbcode') return;
-    st.code = clean(e.target.value); st.msg = ''; const b = $('#tbgo'); if (b) b.disabled = st.code.length !== 6 || st.busy; });
+    st.code = clean(e.target.value); st.msg = ''; const b = $('#tbgo'); if (b) b.disabled = !whole(st.code) || st.busy; });
   box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'tbcode') { e.preventDefault(); go(); } });
   box.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.id === 'tbgo' && !b.disabled) go(); });
   paint();
   // from the QR, with nobody else signed in here: straight in
-  if (st.code.length === 6 && !st.player) go(); else { const i = $('#tbcode'); if (i) i.focus(); }
+  if (whole(st.code) && !st.player) go(); else { const i = $('#tbcode'); if (i) i.focus(); }
 })();

@@ -372,7 +372,7 @@
    "acc": "#E0B33A",
    "ids": {
     "acolyte": {},
-    "priest": {},
+    "priest": {"mark": "star"},
     "priest-acolyte": {}
    }
   },
@@ -380,16 +380,16 @@
    "part": 2,
    "acc": "#6B7A6B",
    "ids": {
-    "scout": {},
+    "scout": {"acc": "#6E8A5A"},
     "spy": {},
-    "assassin": {"mark": "star"}
+    "assassin": {"acc": "#3A3A4A", "mark": "star"}
    }
   },
   "barbarian": {
    "part": 2,
    "acc": "#B8643A",
    "ids": {
-    "berserker": {},
+    "berserker": {"mark": "star"},
     "tribal-warrior": {}
    }
   },
@@ -433,8 +433,8 @@
    "acc": "#5E9A5A",
    "ids": {
     "green-hag": {},
-    "sea-hag": {"mark": "wave"},
-    "night-hag": {"mark": "moon"}
+    "sea-hag": {"acc": "#3D9AA8", "mark": "wave"},
+    "night-hag": {"acc": "#7A4A8A", "mark": "moon"}
    }
   },
   "hound": {
@@ -442,9 +442,9 @@
    "acc": "#8A6A4A",
    "ids": {
     "mastiff": {},
-    "blink-dog": {"mark": "star"},
-    "hell-hound": {"mark": "flame"},
-    "death-dog": {}
+    "blink-dog": {"acc": "#C9A04A", "mark": "star"},
+    "hell-hound": {"acc": "#C8452F", "mark": "flame"},
+    "death-dog": {"acc": "#5A4A4A"}
    }
   },
   "hyena": {
@@ -453,7 +453,7 @@
    "ids": {
     "hyena": {},
     "giant-hyena": {"mark": "giant"},
-    "jackal": {}
+    "jackal": {"acc": "#C9A04A"}
    }
   },
   "horse": {
@@ -464,8 +464,8 @@
     "mule": {},
     "riding-horse": {},
     "draft-horse": {},
-    "warhorse": {},
-    "nightmare": {"mark": "flame"}
+    "warhorse": {"mark": "star"},
+    "nightmare": {"acc": "#3A3A4A", "mark": "flame"}
    }
   },
   "big-cat": {
@@ -473,13 +473,13 @@
    "acc": "#C9A04A",
    "ids": {
     "cat": {},
-    "panther": {},
+    "panther": {"acc": "#3A3A4A"},
     "lion": {},
-    "tiger": {},
+    "tiger": {"acc": "#E0703A"},
     "saber-toothed-tiger": {"mark": "giant"},
-    "weretiger-tiger": {"mark": "moon"},
-    "weretiger-hybrid": {"mark": "moon"},
-    "weretiger-human": {"mark": "moon"}
+    "weretiger-tiger": {"acc": "#E0703A", "mark": "moon"},
+    "weretiger-hybrid": {"acc": "#E0703A", "mark": "moon"},
+    "weretiger-human": {"acc": "#E0703A", "mark": "moon"}
    }
   },
   "bird-of-prey": {
@@ -487,10 +487,10 @@
    "acc": "#A8865A",
    "ids": {
     "hawk": {},
-    "blood-hawk": {"mark": "drop"},
+    "blood-hawk": {"acc": "#C8452F", "mark": "drop"},
     "eagle": {},
     "giant-eagle": {"mark": "giant"},
-    "roc": {"mark": "giant"}
+    "roc": {"acc": "#C9A04A", "mark": "giant"}
    }
   },
   "centipede": {
@@ -520,10 +520,10 @@
    "part": 2,
    "acc": "#9A8A7A",
    "ids": {
-    "clay-golem": {},
-    "flesh-golem": {"mark": "drop"},
-    "iron-golem": {},
-    "stone-golem": {"mark": "stone"}
+    "clay-golem": {"acc": "#B8643A"},
+    "flesh-golem": {"acc": "#C99A8A", "mark": "drop"},
+    "iron-golem": {"acc": "#6B7A8A"},
+    "stone-golem": {"acc": "#9A9AA0", "mark": "stone"}
    }
   },
   "wyvern": {
@@ -574,22 +574,22 @@
    "acc": "#C8452F",
    "ids": {
     "barbed-devil": {},
-    "bearded-devil": {},
-    "bone-devil": {},
-    "chain-devil": {},
-    "horned-devil": {},
-    "ice-devil": {"mark": "frost"},
+    "bearded-devil": {"acc": "#B8643A"},
+    "bone-devil": {"acc": "#C9B48A"},
+    "chain-devil": {"acc": "#8F96A0"},
+    "horned-devil": {"acc": "#8E3B46"},
+    "ice-devil": {"acc": "#7FB8D6", "mark": "frost"},
     "pit-fiend": {"mark": "crown"},
-    "erinyes": {}
+    "erinyes": {"acc": "#6B5B7B", "mark": "star"}
    }
   },
   "ooze": {
    "part": 2,
    "acc": "#4A4A3A",
    "ids": {
-    "black-pudding": {},
-    "gray-ooze": {},
-    "ochre-jelly": {}
+    "black-pudding": {"acc": "#3A3A3A"},
+    "gray-ooze": {"acc": "#8F96A0"},
+    "ochre-jelly": {"acc": "#C9A04A"}
    }
   },
   "ghost": {
@@ -612,7 +612,7 @@
    "acc": "#6B5B7B",
    "ids": {
     "wraith": {},
-    "specter": {}
+    "specter": {"acc": "#7FB8D6"}
    }
   },
   "wight": {
@@ -681,7 +681,7 @@
    }
   },
   "elephant": {
-   "part": 3,
+   "part": 4,
    "acc": "#8F96A0",
    "ids": {
     "elephant": {},
@@ -694,7 +694,7 @@
    "ids": {
     "frog": {},
     "giant-frog": {"mark": "giant"},
-    "giant-toad": {"mark": "giant"}
+    "giant-toad": {"acc": "#8A7A4A", "mark": "giant"}
    }
   },
   "beetle": {
@@ -706,7 +706,7 @@
    }
   },
   "octopus": {
-   "part": 3,
+   "part": 4,
    "acc": "#B8643A",
    "ids": {
     "octopus": {},
@@ -756,7 +756,7 @@
    }
   },
   "sphinx": {
-   "part": 3,
+   "part": 4,
    "acc": "#E0B33A",
    "ids": {
     "sphinx-of-lore": {},
@@ -782,7 +782,7 @@
    }
   },
   "shield-guardian": {
-   "part": 3,
+   "part": 4,
    "acc": "#8FA3B8",
    "ids": {
     "shield-guardian": {}
@@ -800,18 +800,18 @@
    "part": 3,
    "acc": "#3D7CC9",
    "ids": {
-    "djinni": {},
-    "efreeti": {"mark": "flame"}
+    "djinni": {"acc": "#7FB8D6", "mark": "cloud"},
+    "efreeti": {"acc": "#E0703A", "mark": "flame"}
    }
   },
   "mephit": {
    "part": 3,
    "acc": "#9AA3AD",
    "ids": {
-    "dust-mephit": {},
-    "ice-mephit": {"mark": "frost"},
-    "magma-mephit": {"mark": "flame"},
-    "steam-mephit": {"mark": "drop"}
+    "dust-mephit": {"acc": "#B39A6A"},
+    "ice-mephit": {"acc": "#7FB8D6", "mark": "frost"},
+    "magma-mephit": {"acc": "#E0703A", "mark": "flame"},
+    "steam-mephit": {"acc": "#BFD8E8", "mark": "drop"}
    }
   },
   "merfolk": {
@@ -870,9 +870,9 @@
    "acc": "#8E3B46",
    "ids": {
     "glabrezu": {},
-    "hezrou": {},
-    "nalfeshnee": {},
-    "vrock": {}
+    "hezrou": {"acc": "#6E8A5A"},
+    "nalfeshnee": {"acc": "#9A6B4A", "mark": "crown"},
+    "vrock": {"acc": "#6B5B7B"}
    }
   },
   "lesser-fiend": {
@@ -880,7 +880,7 @@
    "acc": "#9A6B4A",
    "ids": {
     "dretch": {},
-    "lemure": {}
+    "lemure": {"acc": "#C99A8A"}
    }
   },
   "sahuagin": {
@@ -960,7 +960,7 @@
    "acc": "#C9A04A",
    "ids": {
     "griffon": {},
-    "hippogriff": {}
+    "hippogriff": {"acc": "#A8865A"}
    }
   },
   "hydra": {
@@ -971,7 +971,7 @@
    }
   },
   "purple-worm": {
-   "part": 3,
+   "part": 4,
    "acc": "#7A4A8A",
    "ids": {
     "purple-worm": {}
@@ -997,7 +997,7 @@
    "ids": {
     "shrieker": {},
     "shrieker-fungus": {},
-    "violet-fungus": {}
+    "violet-fungus": {"acc": "#7A4A8A"}
    }
   },
   "shadow": {
@@ -1015,7 +1015,7 @@
    }
   },
   "aboleth": {
-   "part": 3,
+   "part": 4,
    "acc": "#3D9AA8",
    "ids": {
     "aboleth": {}
@@ -1221,7 +1221,7 @@
    }
   },
   "tempter": {
-   "part": 4,
+   "part": 3,
    "acc": "#8E3B46",
    "ids": {
     "incubus": {},
@@ -1244,11 +1244,11 @@
    }
   },
   "dwarf-gnome": {
-   "part": 4,
+   "part": 3,
    "acc": "#8F96A0",
    "ids": {
     "duergar": {},
-    "deep-gnome-svirfneblin": {}
+    "deep-gnome-svirfneblin": {"acc": "#9A8A7A"}
    }
   },
   "axe-beak": {
@@ -1266,14 +1266,14 @@
    }
   },
   "cockatrice": {
-   "part": 4,
+   "part": 3,
    "acc": "#C9A04A",
    "ids": {
     "cockatrice": {}
    }
   },
   "ettercap": {
-   "part": 4,
+   "part": 3,
    "acc": "#6B5B7B",
    "ids": {
     "ettercap": {}
@@ -1315,14 +1315,14 @@
    }
   },
   "darkmantle": {
-   "part": 4,
+   "part": 3,
    "acc": "#6B5B7B",
    "ids": {
     "darkmantle": {}
    }
   },
   "grick": {
-   "part": 4,
+   "part": 3,
    "acc": "#7E9A63",
    "ids": {
     "grick": {}
@@ -1341,6 +1341,52 @@
    "ids": {
     "roper": {}
    }
+  }
+ },
+ "npcs": {
+  "about": "Everyday NPC roles (#293): part 5 of the icon set, one drawing per role; the species, age and accent marks in data/art/npcs.json layer on it. Written by tools/art/npcs.py.",
+  "families": {
+   "innkeeper": {"part": 5, "acc": "#C08A4A", "ids": {"innkeeper": {}}},
+   "barkeep": {"part": 5, "acc": "#B0703A", "ids": {"barkeep": {}}},
+   "cook": {"part": 5, "acc": "#C9A56A", "ids": {"cook": {}}},
+   "blacksmith": {"part": 5, "acc": "#7A5A44", "ids": {"blacksmith": {}}},
+   "merchant": {"part": 5, "acc": "#A8823A", "ids": {"merchant": {}}},
+   "shopkeeper": {"part": 5, "acc": "#9A7A50", "ids": {"shopkeeper": {}}},
+   "alchemist": {"part": 5, "acc": "#5E9A6A", "ids": {"alchemist": {}}},
+   "apothecary": {"part": 5, "acc": "#6F8F55", "ids": {"apothecary": {}}},
+   "healer": {"part": 5, "acc": "#D8C9A0", "ids": {"healer": {}}},
+   "sage": {"part": 5, "acc": "#6A6FA0", "ids": {"sage": {}}},
+   "librarian": {"part": 5, "acc": "#7A6A8A", "ids": {"librarian": {}}},
+   "scribe": {"part": 5, "acc": "#8A7A5A", "ids": {"scribe": {}}},
+   "wizards-apprentice": {"part": 5, "acc": "#5A6AB0", "ids": {"wizards-apprentice": {}}},
+   "bard": {"part": 5, "acc": "#B0507A", "ids": {"bard": {}}},
+   "entertainer": {"part": 5, "acc": "#C0603A", "ids": {"entertainer": {}}},
+   "farmer": {"part": 5, "acc": "#8A9A4A", "ids": {"farmer": {}}},
+   "miner": {"part": 5, "acc": "#7A6A5A", "ids": {"miner": {}}},
+   "fisher": {"part": 5, "acc": "#4A7A9A", "ids": {"fisher": {}}},
+   "hunter": {"part": 5, "acc": "#5A7A44", "ids": {"hunter": {}}},
+   "woodcutter": {"part": 5, "acc": "#7A5A3A", "ids": {"woodcutter": {}}},
+   "sailor": {"part": 5, "acc": "#3F6A8F", "ids": {"sailor": {}}},
+   "ship-captain": {"part": 5, "acc": "#2F4F7A", "ids": {"ship-captain": {}}},
+   "stable-hand": {"part": 5, "acc": "#9A7A4A", "ids": {"stable-hand": {}}},
+   "messenger": {"part": 5, "acc": "#B09A4A", "ids": {"messenger": {}}},
+   "beggar": {"part": 5, "acc": "#7A7066", "ids": {"beggar": {}}},
+   "street-urchin": {"part": 5, "acc": "#8A7A6A", "ids": {"street-urchin": {}}},
+   "child": {"part": 5, "acc": "#C9A06A", "ids": {"child": {}}},
+   "elder": {"part": 5, "acc": "#8A8070", "ids": {"elder": {}}},
+   "town-crier": {"part": 5, "acc": "#B04A3A", "ids": {"town-crier": {}}},
+   "mayor": {"part": 5, "acc": "#A8863A", "ids": {"mayor": {}}},
+   "magistrate": {"part": 5, "acc": "#3F3F5A", "ids": {"magistrate": {}}},
+   "tax-collector": {"part": 5, "acc": "#5A5A44", "ids": {"tax-collector": {}}},
+   "royal": {"part": 5, "acc": "#7A3A8A", "ids": {"royal": {}}},
+   "courtier": {"part": 5, "acc": "#A0507A", "ids": {"courtier": {}}},
+   "servant": {"part": 5, "acc": "#8A8A80", "ids": {"servant": {}}},
+   "monk": {"part": 5, "acc": "#C08A3A", "ids": {"monk": {}}},
+   "hermit": {"part": 5, "acc": "#6A7A5A", "ids": {"hermit": {}}},
+   "fortune-teller": {"part": 5, "acc": "#8A3A8A", "ids": {"fortune-teller": {}}},
+   "smuggler": {"part": 5, "acc": "#4A5A4A", "ids": {"smuggler": {}}},
+   "fence": {"part": 5, "acc": "#5A4A6A", "ids": {"fence": {}}},
+   "caravan-master": {"part": 5, "acc": "#9A6A3A", "ids": {"caravan-master": {}}}
   }
  }
 }

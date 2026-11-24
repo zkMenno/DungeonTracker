@@ -139,4 +139,10 @@ r = reads(td); check('set to Private, the sheet closes to the DM (tracker and lo
 req('PATCH','/api/collections/characters/records/'+P['id'],{'verified':False},SU)
 r = reads(td); check('an unverified sheet is no longer listed to the DM (only its public link still opens it, as for anyone)', P['id'] not in r['list'] and play['P'] not in r['playlist'] and own['P'] not in r['notelist'], {k:sorted(v) for k,v in r.items()})
 s,_ = req('GET','/api/collections/characters/records/'+P['id']); check('signed out: nothing', s in (403,404))
+
+# ── Leave the shared campaign as found ─────────────────────────────────────────────
+# Saltreach Crossing (Pip's and Corwin's campaign) is shared with the other server tests on this database: rolltest
+# rolls "to the DM while the table has none" there, and found dmrd still in the seat when it ran after this test (#328).
+# So the seat is emptied again.
+check('cleanup: Saltreach Crossing\'s DM seat is empty again for the next test', setdm(T1, '')==200 and not req('GET','/api/collections/tables/records/'+T1,tok=SU)[1].get('dm'))
 sys.exit(0 if ok else 1)

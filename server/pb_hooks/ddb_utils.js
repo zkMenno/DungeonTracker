@@ -100,8 +100,9 @@ function busyTicket(st, msg) {
   // too fast only costs an early player one more cheap 429 and a new ticket. (A rate measured from recent fetch
   // times was tried and was worse: during the first second of a rush every fetch looks slow, so it spread the whole
   // queue thin and the server sat idle for the second half.)
-  const now = Date.now(), next = Math.max(now, Number(st.get("ddb-next") || 0)) + 1000 / RATE;
-  st.set("ddb-next", String(next));
+  // read and moved on in one atomic step (setFunc), so two busy answers at the same moment never get the same ticket (#313)
+  const now = Date.now(); let next = now;
+  st.setFunc("ddb-next", old => { next = Math.max(now, Number(old || 0)) + 1000 / RATE; return String(next); });
   throw new TooManyRequestsError(msg + " Your turn in " + Math.max(1, Math.ceil((next - now) / 1000)) + " s.");
 }
 // One GET to D&D Beyond's character service, with the guards every fetch shares: the pause after a 429 (and a 503,
@@ -113,13 +114,14 @@ function busyTicket(st, msg) {
 function ddbFetch(path, fixture, check, only429) {
   const st = $app.store(), fixtures = $os.getenv("DDB_FIXTURES"), base = $os.getenv("DDB_URL");   // tests only
   if (Date.now() < Number(st.get("ddb-pause") || 0)) throw new TooManyRequestsError("{{plain:server.ddb.slowDown}} Your turn in 30 s.");
-  // A rough count of fetches in flight, kept as "<count>|<last change>". Store reads and writes aren't one atomic
-  // step, so two requests starting together can miscount by one; a count untouched for 20 s (longer than any fetch)
-  // is stale and starts again from 0, so a miscount can never lock everyone out.
-  const inFlight = () => { const [n, t] = String(st.get("ddb-busy") || "0|0").split("|").map(Number); return Date.now() - t > 20000 ? 0 : (n || 0); };
-  const busy = inFlight();
-  if (busy >= MAX_AT_ONCE) busyTicket(st, "{{plain:server.ddb.lotsOfPlayersAre}}");
-  st.set("ddb-busy", (busy + 1) + "|" + Date.now());
+  // The count of fetches in flight, kept as "<count>|<last change>", read and changed in one atomic step (setFunc), so a
+  // rush of requests starting together can't all read the same count and pass MAX_AT_ONCE (#313, DTS-SEC-001; it was a
+  // get, then a set). A count untouched for 20 s (longer than any fetch) is stale and starts again from 0, so a count
+  // left behind by a request that died can never lock everyone out.
+  const count = old => { const [n, t] = String(old || "0|0").split("|").map(Number); return Date.now() - t > 20000 ? 0 : (n || 0); };
+  let full = false;
+  st.setFunc("ddb-busy", old => { const n = count(old); if (n >= MAX_AT_ONCE) { full = true; return String(old); } return (n + 1) + "|" + Date.now(); });
+  if (full) busyTicket(st, "{{plain:server.ddb.lotsOfPlayersAre}}");
   try {
     let res;
     try {
@@ -133,7 +135,7 @@ function ddbFetch(path, fixture, check, only429) {
     if (res.statusCode === 429 || (res.statusCode === 503 && !only429)) st.set("ddb-pause", String(Date.now() + PAUSE_MS));
     return check(res);
   }
-  finally { st.set("ddb-busy", Math.max(0, inFlight() - 1) + "|" + Date.now()); }
+  finally { st.setFunc("ddb-busy", old => Math.max(0, count(old) - 1) + "|" + Date.now()); }
 }
 // One public character from D&D Beyond: { body (the bytes as sent), json (parsed) }, always fetched fresh.
 // Private, missing or failing sheets and answers over 3 MB become a BadRequestError the player can act on; a busy

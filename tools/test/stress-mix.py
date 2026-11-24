@@ -142,9 +142,14 @@ async def setup(n):
             c = must(r, f'character {i}')
             p = must(await req(s, 'POST', '/api/collections/play/records', {'character': c['id'], 'state': {'hp': 30, 'temp': 0}}, a['tok']), f'play {i}')
         return {'acc': i % A, 'ddb': 910000000 + i, 'id': c['id'], 'play': p['id'], 'table': None}
-    chars = []
-    for k in range(0, n, 500):
+    chars = json.load(open(STATE + '.chars')) if os.path.exists(STATE + '.chars') else []   # a run that stopped after its characters goes on from there
+    for k in range(len(chars), n, 500):
         chars += await asyncio.gather(*[character(i) for i in range(k, min(n, k + 500))]); print(f'  {len(chars)} characters, {time.time() - t0:.0f} s', flush=True)
+    json.dump(chars, open(STATE + '.chars', 'w')); msem = asyncio.Semaphore(2)
+    async def tablet(tid):   # a board tablet (#240) made by the superuser: board/join limits tries per address, and this is one address
+        l = must(await req(s, 'GET', '/api/collections/board_links/records?skipTotal=1&filter=' + urllib.parse.quote(f"table='{tid}'"), tok=su), 'link')['items'][0]['id']
+        g = must(await req(s, 'POST', '/api/collections/board_guests/records', {'table': tid, 'link': l, 'email': f'stress{random.random():.9f}'[8:] + 'x@board.invalid', 'password': PW, 'passwordConfirm': PW}, su), 'tablet')
+        return must(await req(s, 'POST', f"/api/collections/board_guests/impersonate/{g['id']}", {'duration': 43200}, su), 'tablet token')['token']
     async def table(t):
         d = dms[t]; members = [i for i in range(n) if at_table(i) and (i // 50) * 3 + (i % 50) // 5 == t]
         async with sem:
@@ -279,7 +284,10 @@ def poll_sampler(samples, stop):
     url = os.environ.get('SAMPLER')   # plus this generator's own load: above its core count, the generator is the limit
     while not stop[0]:
         samples.append({'t': time.time(), 'gen_load': os.getloadavg()[0]})
-        if url:
+        if os.environ.get('PBPID'):   # local run: the PocketBase process itself
+            try: samples.append(proc_sample(int(os.environ['PBPID'])))
+            except Exception as e: samples.append({'t': time.time(), 'error': str(e)[:80]})
+        elif url:
             try: samples.append(json.loads(urllib.request.urlopen(url, timeout=3).read()))
             except Exception as e: samples.append({'t': time.time(), 'error': str(e)[:80]})
         time.sleep(1)
@@ -305,6 +313,7 @@ def report(steps, merged, srv, mix, out):
         print('| request | answered | half within | 95 % within | slowest | busy |'); print('|---|---|---|---|---|---|')
         for kind in sorted(set(m['t']) | set(m['busy'])):
             a = m['t'].get(kind, []); print(f"| {kind} | {len(a)} | {q95(a, .5):.2f} s | {q95(a, .95):.2f} s | {max(a or [0]):.2f} s | {m['busy'].get(kind, 0)} |")
+        if m.get('ev'): print('realtime received (per second of the step):', ', '.join(f"{v / HOLD:,.0f} {k}" if 'events' in k else f"{v / HOLD / 1024:,.0f} KB/s {k.replace(' bytes', '')}" for k, v in sorted(m['ev'].items())))
         errs = sum(m['err'].values()); print('errors:', ', '.join(f'{v}× {e}' for e, v in sorted(m['err'].items(), key=lambda x: -x[1])[:8]) or 'none')
         req_t = [v for kind, a in m['t'].items() if not kind.startswith(('sync', 'roll reaches', 'live')) for v in a]
         rows.append((n, q95(req_t, .95), errs, s.get('anon_peak', '?'), s.get('cpu_avg', 0), s.get('oom_kills', '?')))
@@ -323,7 +332,7 @@ def probe(steps, t0, out):   # once per step, mid-step: the "Your data" export's
 def run(steps, mix):
     standin(); samples, stop = [], [False]; threading.Thread(target=poll_sampler, args=(samples, stop), daemon=True).start()
     t0 = time.time() + 5; q = mp.Queue(); exp = {}; threading.Thread(target=probe, args=(steps, t0, exp), daemon=True).start()
-    ps = [mp.Process(target=worker, args=(w, steps, t0, mix, q)) for w in range(PROCS)]
+    ps = [mp.Process(target=board_worker, args=(w, steps, t0, q)) if mix == 'board' else mp.Process(target=worker, args=(w, steps, t0, mix, q)) for w in range(PROCS)]
     for p in ps: p.start()
     for k, n in enumerate(steps): print(f'step {k + 1}: {n:,} players from {time.strftime("%H:%M:%S", time.localtime(t0 + k * HOLD))}', flush=True)
     res = [q.get() for _ in ps]
@@ -335,7 +344,9 @@ def run(steps, mix):
         for r in res:
             for kind, a in r[k]['t'].items(): m['t'][kind] += a
             m['busy'].update(r[k]['busy']); m['err'].update(r[k]['err']); m['drops'] += r[k]['drops']; m['live'] += r[k]['live']
-        merged.append({'t': dict(m['t']), 'busy': dict(m['busy']), 'err': dict(m['err']), 'drops': m['drops'], 'live': m['live']})
+        ev = collections.Counter()
+        for r in res: ev.update(r[k].get('ev', {}))
+        merged.append({'t': dict(m['t']), 'busy': dict(m['busy']), 'err': dict(m['err']), 'drops': m['drops'], 'live': m['live'], 'ev': dict(ev)})
     srv = [dict(server_numbers(samples, t0 + k * HOLD, t0 + (k + 1) * HOLD), export_play_s=exp.get(k, 'not run')) for k in range(len(steps))]
     report(steps, merged, srv, mix, os.environ.get('OUT', f'/root/stress-run-{mix}.json'))
 
@@ -356,13 +367,320 @@ async def burst(n):   # n players press Sync in the same second (#85 / #222), wi
     print(f"\n{n} at once: {res.get(200, 0)} synced, all done in {t1 - t0:.0f} s (95 % within {q95(times, .95):.0f} s); answers {dict(res)};"
           f" memory peak {sv.get('anon_peak', '?')} MB (with file cache {sv.get('cg_peak', '?')} MB), CPU {sv.get('cpu_avg', 0):.2f} cores, OOM kills {sv.get('oom_kills', '?')}, restarts {sv.get('restarts', '?')}")
 
+# ── map mode (#265): the board mix and the cost of one board action ─────────────────────────────────────────────
+# A board table: 4 seated players and their DM, the table's board laid out (the 4 characters and the fight's 5
+# enemies on a 100 px grid), a 4000 × 2000 px map on every 10th board, a board tablet (#240) on every 2nd. Every
+# player, the DM and the tablet keep the board page's live connection: boards/<board>, tables/<table>, and a player
+# their own play/<character> (web/board.js subscribe). Opening: /api/board/open, then the page's reads (READS=after:
+# the seats; READS=before, staging until #265: every other seat's sheet, each read paying #325's rule cost). Per minute (BOARD_MIX, a fight in free mode, busier than a real night):
+#   player  2 token moves, 0.1 undo, 0.3 HP saves on the sheet (the party summary is written onto the board),
+#           0.1 spell-area moves
+#   DM      3 enemy moves, 1 fight save (what players may know of the fight goes onto the board), 0.5 HP changes from
+#           the board (/api/board/hp), 0.3 spell-area changes (place, move, remove; one place in four with a summon),
+#           0.01 map uploads (the 4000 px JPEG, replacing the board's last map)
+# Commands (local, both on loopback; the server pinned like below, see claude/scaling.md "Map mode"):
+#   B=http://127.0.0.1:8096 python3 stress-mix.py setupboard 2000          (tables; 8,000 characters, 2,000 DMs)
+#   B=… PBPID=<pocketbase pid> python3 stress-mix.py run 100,500,2000 board   (steps count TABLES in this mix)
+#   B=… PBPID=… PBDATA=<pb_data dir> python3 stress-mix.py boardcost        (one table: the cost of each action)
+# PBPID makes the sampler read the PocketBase process itself (/proc: memory, CPU) instead of a docker container.
+BOARD_MIX = {'move': 2, 'undo': .1, 'hp': .3, 'fxmove': .1,
+             'dm_move': 3, 'dm_fight': 1, 'dm_hp': .5, 'dm_fx': .3, 'dm_map': .01}
+FOES = ['g1aa', 'g2aa', 'g3aa', 'g4aa', 'o1aaa']
+READS = os.environ.get('READS', 'after')   # the board page's reads at open: 'before' (other seats' sheets) or 'after' (#265)
+def map_jpeg(path='/tmp/stress-map-4000.jpg'):   # a 4000 × 2000 map-like JPEG (~1.5 MB): soft ground, walls, noise
+    if not os.path.exists(path):
+        from PIL import Image, ImageDraw, ImageFilter
+        rnd = random.Random(7); im = Image.effect_noise((4000, 2000), 40).convert('RGB'); d = ImageDraw.Draw(im)
+        for _ in range(400):
+            x, y = rnd.randrange(4000), rnd.randrange(2000)
+            d.rectangle([x, y, x + rnd.randrange(20, 400), y + rnd.randrange(20, 300)], fill=(rnd.randrange(60, 200), rnd.randrange(60, 160), rnd.randrange(40, 120)))
+        im.filter(ImageFilter.GaussianBlur(1.2)).save(path, quality=85)
+    return open(path, 'rb').read()
+def form_body(data):
+    k = 'stressboundary' + str(random.random())[2:]
+    return (f'--{k}\r\nContent-Disposition: form-data; name="file"; filename="map.jpg"\r\nContent-Type: image/jpeg\r\n\r\n').encode() + data + f'\r\n--{k}--\r\n'.encode(), 'multipart/form-data; boundary=' + k
+UP_N = [0]
+async def upload_map(s, tid, tok, data, tries=1):   # from its own loopback address (127.0.0.2–61): uploads are limited per address
+    body, ct = form_body(data); t0 = time.time()
+    for k in range(tries):
+        UP_N[0] += 1; ip = f'127.0.0.{2 + UP_N[0] % 60}' if urllib.parse.urlparse(B).hostname == '127.0.0.1' else None
+        try:
+            async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(local_addr=(ip, 0) if ip else None)) as one:
+                async with one.post(B + '/api/board/map/' + tid, data=body, headers={'Authorization': tok, 'Content-Type': ct}, timeout=aiohttp.ClientTimeout(total=120)) as r:
+                    txt = await r.read(); res = r.status, json.loads(txt or b'null') if r.status == 200 else {'message': txt[:80].decode(errors='replace')}, time.time() - t0
+        except Exception as e: res = 0, {'message': type(e).__name__}, time.time() - t0
+        if res[0] != 429 or k == tries - 1: return res
+        await asyncio.sleep(1 + random.random() * 2)
+
+COMPACT = r"""const fs=require('fs'),r=process.argv[1];const m=new Function('PACK','CLASS_MODULES','DATA_V',fs.readFileSync(r+'/src/engine/01-model.js','utf8')+'\nreturn {compact};')({},undefined,0);
+const j=JSON.parse(fs.readFileSync(r+'/tools/test/fixtures/ddb/900000001.json','utf8'));const c=m.compact(j.data||j);c.syncedAt='2026-11-24T10:00:00.000Z';process.stdout.write(JSON.stringify(c));"""
+def board_sheet(_c={}):   # a real stored sheet (~53 KB, the sheet's own compact() of an invented character, as boardhptest.py):
+    if not _c:              # /api/board/hp needs its max HP and the play record's stamp = its syncedAt
+        _c.update(json.loads(subprocess.check_output(['node', '-e', COMPACT, os.path.join(HERE, '..', '..')])))
+    return _c
+
+async def setupboard(T):
+    standin(); n = T * 4; A = max(5, math.ceil(n / 4))
+    s = aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=64)); sem = asyncio.Semaphore(32); MAP = map_jpeg()
+    su = must(await req(s, 'POST', '/api/collections/_superusers/auth-with-password', SU_LOGIN), 'superuser (run nomfa first?)')['token']
+    must(await req(s, 'PATCH', '/api/settings', {'rateLimits': {'enabled': False}}, su), 'rate limits off')
+    async def account(e):   # made by the superuser, then a 3-day token without a password check (impersonate: one bcrypt, not two)
+        async with sem:
+            f = must(await req(s, 'GET', '/api/collections/users/records?skipTotal=1&filter=' + urllib.parse.quote(f"email='{e}'"), tok=su), 'find ' + e)['items']
+            uid = f[0]['id'] if f else must(await req(s, 'POST', '/api/collections/users/records', {'email': e, 'password': PW, 'passwordConfirm': PW}, su), 'make ' + e)['id']
+            d = must(await req(s, 'POST', f'/api/collections/users/impersonate/{uid}', {'duration': 259200}, su), 'token ' + e)
+            return {'tok': d['token'], 'uid': uid}
+    t0 = time.time()
+    accs = await asyncio.gather(*[account(f'bstress{a}@example.test') for a in range(A)])
+    dms = await asyncio.gather(*[account(f'bstress-dm{t}@example.test') for t in range(T)]); print(f'{A} + {T} accounts in {time.time() - t0:.0f} s', flush=True)
+    async def character(i):
+        a = accs[i % A]
+        async with sem:
+            for _ in range(30):
+                r = await req(s, 'POST', '/api/collections/characters/records', {'ddb_id': 920000000 + i, 'owner': a['uid'], 'data': dict(board_sheet(), id=920000000 + i, name=f'Hero {i}'), 'visibility': 'private'}, a['tok'])
+                if r[0] != 429: break
+                m = re.search(r'turn in (\d+) s', str((r[1] or {}).get('message', ''))); await asyncio.sleep((int(m.group(1)) if m else 5) + random.random())
+            c = must(r, f'character {i}'); stamp = (c.get('data') or {}).get('syncedAt')   # the sheet's stamp: /api/board/hp needs it
+            p = must(await req(s, 'POST', '/api/collections/play/records', {'character': c['id'], 'state': {'hp': 30, 'temp': 0, 'stamp': stamp}}, a['tok']), f'play {i}')
+        return {'acc': i % A, 'id': c['id'], 'play': p['id'], 'table': i // 4, 'stamp': stamp}
+    chars = json.load(open(STATE + '.chars')) if os.path.exists(STATE + '.chars') else []   # a run that stopped after its characters goes on from there
+    for k in range(len(chars), n, 500):
+        chars += await asyncio.gather(*[character(i) for i in range(k, min(n, k + 500))]); print(f'  {len(chars)} characters, {time.time() - t0:.0f} s', flush=True)
+    json.dump(chars, open(STATE + '.chars', 'w')); msem = asyncio.Semaphore(2)
+    async def tablet(tid):   # a board tablet (#240) made by the superuser: board/join limits tries per address, and this is one address
+        l = must(await req(s, 'GET', '/api/collections/board_links/records?skipTotal=1&filter=' + urllib.parse.quote(f"table='{tid}'"), tok=su), 'link')['items'][0]['id']
+        g = must(await req(s, 'POST', '/api/collections/board_guests/records', {'table': tid, 'link': l, 'email': f'stress{random.random():.9f}'[8:] + 'x@board.invalid', 'password': PW, 'passwordConfirm': PW}, su), 'tablet')
+        return must(await req(s, 'POST', f"/api/collections/board_guests/impersonate/{g['id']}", {'duration': 43200}, su), 'tablet token')['token']
+    async def table(t):
+        d = dms[t]; members = chars[t * 4:t * 4 + 4]
+        async with sem:
+            x = must(await req(s, 'POST', '/api/tables', {'name': f'Board {t}', 'dm': True}, d['tok']), 'table'); tid, code = x['table']['id'], x['code']
+            must(await req(s, 'POST', '/api/foes/fight', {'table': tid, 'fight': fight()}, d['tok']), 'fight')
+            for c in members: must(await req(s, 'POST', '/api/tables/join', {'code': code, 'character': c['id']}, accs[c['acc']]['tok']), 'join')
+            bid = must(await req(s, 'POST', '/api/board/open', {'table': tid}, d['tok']), 'board')['board']['id']
+            place = [{'k': 'c', 'id': c['id'], 'x': 2 + 2 * j, 'y': 2} for j, c in enumerate(members)] + [{'k': 'f', 'id': f, 'x': 4 + 2 * j, 'y': 12} for j, f in enumerate(FOES)]
+            must(await req(s, 'POST', '/api/board/layout', {'table': tid, 'grid': {'sq': 100, 'ox': 0, 'oy': 0}, 'place': place}, d['tok']), 'layout')
+            tab = None
+            if t % 2 == 0:
+                must(await req(s, 'POST', '/api/board/link', {'table': tid}, d['tok']), 'link'); tab = await tablet(tid)
+        if t % 10 == 0:
+            async with msem: must(await upload_map(s, tid, d['tok'], MAP, tries=60), 'map')
+        return {'id': tid, 'board': bid, 'tok': d['tok'], 'uid': d['uid'], 'tablet': tab, 'chars': [chars.index(c) for c in members]}
+    tables = []
+    for k in range(0, T, 200):
+        tables += await asyncio.gather(*[table(t) for t in range(k, min(T, k + 200))]); print(f'  {len(tables)} tables, {time.time() - t0:.0f} s', flush=True)
+    await s.close()
+    json.dump({'accs': accs, 'chars': chars, 'tables': tables, 'board': True}, open(STATE, 'w'))
+    print(f'set up {T} board tables ({n} characters on {A} accounts), {time.time() - t0:.0f} s')
+
+def board_worker(w, steps, t0, q):   # as worker(), for the board mix: steps count tables
+    st = json.load(open(STATE)); accs, chars, tables = st['accs'], st['chars'], st['tables']; R = BOARD_MIX; MAP = map_jpeg()
+    stats = [Stats() for _ in steps]; live = [0]; END = t0 + len(steps) * HOLD; ev = [collections.Counter() for _ in steps]
+    def step_now(): return max(0, min(len(steps) - 1, int((time.time() - t0) // HOLD)))
+    def note(kind, r):
+        x = stats[step_now()]
+        if r[0] in (200, 204): x.t[kind].append(r[2])
+        elif r[0] in (503, 429): x.busy[kind] += 1
+        else: x.err[f"{kind} {r[0]} {str((r[1] or {}).get('message', ''))[:50]}"] += 1
+    async def main():
+        rs = aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=400)); ls = aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=0, force_close=True))
+        async def connect(tok, subs):
+            first = True
+            while time.time() < END:
+                up = False
+                try:
+                    async with ls.get(B + '/api/realtime', headers={'Accept': 'text/event-stream'}, timeout=aiohttp.ClientTimeout(total=None, sock_connect=30, sock_read=None)) as r:
+                        e = data = None
+                        async for raw in r.content:
+                            line = raw.decode(errors='replace').rstrip('\r\n')
+                            if line.startswith('event:'): e = line[6:].strip()
+                            elif line.startswith('data:'): data = line[5:].strip()
+                            elif line == '' and e:
+                                if e == 'PB_CONNECT':
+                                    x = await req(rs, 'POST', '/api/realtime', {'clientId': json.loads(data)['clientId'], 'subscriptions': subs}, tok)
+                                    note('live connect' if first else 'live reconnect', x); first = False
+                                    if x[0] in (200, 204): up = True; live[0] += 1
+                                else: c = ev[step_now()]; k = e.split('/')[0]; c[k + ' events'] += 1; c[k + ' bytes'] += len(data or '')
+                                e = data = None
+                except asyncio.CancelledError: raise
+                except Exception as ex:
+                    if time.time() < END: stats[step_now()].err[f'live {type(ex).__name__}'] += 1
+                if up: live[0] -= 1
+                if time.time() >= END: return
+                stats[step_now()].drops += 1; await asyncio.sleep(random.uniform(1, 5))
+        async def page_reads(tok, t, mine):   # what web/board.js readChars reads when it opens (READS: before = staging 73f6469, after = #265)
+            if READS == 'before':   # every seated character's sheet (fields cut here; the read rule is the cost: #325)
+                for i in t['chars']:
+                    if chars[i]['id'] != mine: note('other seat\'s sheet read (404)', (lambda r: (200, None, r[2]) if r[0] == 404 else r)(await req(rs, 'GET', '/api/collections/characters/records/' + chars[i]['id'] + '?fields=id', tok=tok, timeout=60)))
+            else: note('seats read', await req(rs, 'GET', '/api/collections/memberships/records?fields=character,user&filter=' + urllib.parse.quote(f"table='{t['id']}'"), tok=tok))
+        def loop(rnd, kinds):
+            rate = sum(R[k] for k in kinds)
+            return rnd.expovariate(rate / 60), rnd.choices(kinds, [R[k] for k in kinds])[0]
+        async def player(i, t, delay):
+            await asyncio.sleep(delay); c = chars[i]; tok = accs[c['acc']]['tok']; rnd = random.Random(i); hp = 30; x, y = 2, 2
+            asyncio.create_task(connect(tok, ['boards/' + t['board'], 'tables/' + t['id'], 'play/' + c['play']]))
+            note('board open', await req(rs, 'POST', '/api/board/open', {'table': t['id']}, tok)); await page_reads(tok, t, c['id'])
+            while True:
+                d, k = loop(rnd, ['move', 'undo', 'hp', 'fxmove']); await asyncio.sleep(d)
+                if time.time() >= END: return
+                if k == 'move':
+                    x, y = max(0, min(38, x + rnd.choice([-1, 0, 1]))), max(0, min(18, y + rnd.choice([-1, 0, 1])))
+                    note('move (player)', await req(rs, 'POST', '/api/board/move', {'table': t['id'], 'id': c['id'], 'x': x, 'y': y}, tok))
+                elif k == 'undo':
+                    r = await req(rs, 'POST', '/api/board/undo', {'table': t['id']}, tok); note('undo', (200, None, r[2]) if r[0] == 400 else r)   # nothing to undo: fine
+                elif k == 'hp':
+                    hp = max(0, min(30, hp + rnd.choice([-7, -4, -2, 3, 5])))
+                    note('HP save (sheet → board)', await req(rs, 'PATCH', '/api/collections/play/records/' + c['play'], {'state': {'hp': hp, 'temp': 0, 'stamp': c.get('stamp')}}, tok))
+                else:
+                    fx = t.get('_fx')
+                    if fx: r = await req(rs, 'POST', '/api/board/fx', {'table': t['id'], 'op': 'move', 'id': fx, 'x': rnd.randrange(30), 'y': rnd.randrange(15)}, tok); note('spell area move', (200, None, r[2]) if r[0] == 400 else r)
+        async def dm(t, delay):
+            await asyncio.sleep(delay); tok = t['tok']; rnd = random.Random(t['id']); hp = {}; pos = {f: [4 + 2 * j, 12] for j, f in enumerate(FOES)}
+            asyncio.create_task(connect(tok, ['boards/' + t['board'], 'tables/' + t['id']]))
+            note('board open', await req(rs, 'POST', '/api/board/open', {'table': t['id']}, tok)); await page_reads(tok, t, None)
+            if t.get('tablet'):   # the tablet: the board and the turn order live, the seats from the party summary (readTableAsTablet)
+                asyncio.create_task(connect(t['tablet'], ['boards/' + t['board'], 'tables/' + t['id']]))
+                note('board open (tablet)', await req(rs, 'POST', '/api/board/open', {'table': t['id']}, t['tablet']))
+                note('seats read', await req(rs, 'GET', '/api/collections/memberships/records?fields=character&filter=' + urllib.parse.quote(f"table='{t['id']}'"), tok=t['tablet']))
+            while True:
+                d, k = loop(rnd, ['dm_move', 'dm_fight', 'dm_hp', 'dm_fx', 'dm_map']); await asyncio.sleep(d)
+                if time.time() >= END: return
+                if k == 'dm_move':
+                    f = rnd.choice(FOES); p = pos[f]; p[0], p[1] = max(0, min(38, p[0] + rnd.choice([-1, 1]))), max(0, min(18, p[1] + rnd.choice([-1, 1])))
+                    note('move (DM, enemy)', await req(rs, 'POST', '/api/board/move', {'table': t['id'], 'id': f, 'x': p[0], 'y': p[1]}, tok))
+                elif k == 'dm_fight':
+                    cc = rnd.choice(FOES); hp[cc] = rnd.randint(1, 59 if cc == 'o1aaa' else 7)
+                    note('fight save (DM → board)', await req(rs, 'POST', '/api/foes/fight', {'table': t['id'], 'fight': fight(hp)}, tok))
+                elif k == 'dm_hp':
+                    note('HP from the board (DM)', await req(rs, 'POST', '/api/board/hp', {'table': t['id'], 'character': chars[rnd.choice(t['chars'])]['id'], 'delta': rnd.choice([-3, -1, 2])}, tok))
+                elif k == 'dm_map':
+                    note('map upload (4000 px)', await upload_map(rs, t['id'], tok, MAP))
+                else:
+                    if t.get('_fx') and rnd.random() < .5:
+                        r = await req(rs, 'POST', '/api/board/fx', {'table': t['id'], 'op': 'remove', 'id': t['_fx']}, tok); t['_fx'] = None; note('spell area remove', r)
+                    else:
+                        if t.get('_fx'): await req(rs, 'POST', '/api/board/fx', {'table': t['id'], 'op': 'remove', 'id': t['_fx']}, tok)
+                        sm = [{'n': 'Spiritual Weapon', 'x': 7, 'y': 7, 'hp': {'max': 10}}] if rnd.random() < .25 else None
+                        r = await req(rs, 'POST', '/api/board/fx', dict({'table': t['id'], 'op': 'place', 'fx': {'sp': 'Fog Cloud', 'by': 'dm', 'sh': 'sphere', 'a': 4, 'x': rnd.randrange(30), 'y': rnd.randrange(15), 'conc': False}}, **({'summons': sm} if sm else {})), tok)
+                        note('spell area place' + (' + summon' if sm else ''), r)
+                        if r[0] == 200: t['_fx'] = r[1]['board']['fx'][-1]['id']
+        tasks, prev = [], 0
+        for k, n in enumerate(steps):
+            await asyncio.sleep(max(0, t0 + k * HOLD - time.time()))
+            for ti in range(prev, n):
+                if ti % PROCS != w: continue
+                t = tables[ti]; tasks.append(asyncio.create_task(dm(t, random.uniform(0, RAMP))))
+                for i in t['chars']: tasks.append(asyncio.create_task(player(i, t, random.uniform(0, RAMP))))
+            prev = n
+            asyncio.get_running_loop().call_at(asyncio.get_running_loop().time() + max(0, t0 + (k + 1) * HOLD - 1 - time.time()), lambda k=k: setattr(stats[k], 'live', live[0]))
+        await asyncio.sleep(max(0, END - time.time()))
+        for x in asyncio.all_tasks():
+            if x is not asyncio.current_task(): x.cancel()
+        await rs.close(); await ls.close()
+    try: asyncio.run(main())
+    except Exception as e: print('worker', w, 'stopped:', e, flush=True)
+    q.put([{'t': dict(x.t), 'busy': dict(x.busy), 'err': dict(x.err), 'drops': x.drops, 'live': x.live, 'ev': dict(ev[k])} for k, x in enumerate(stats)])
+
+def proc_sample(pid):   # the PocketBase process itself (local runs): resident memory, Go heap estimate n/a, CPU seconds
+    st = open(f'/proc/{pid}/stat').read().split(')')[-1].split(); tck = os.sysconf('SC_CLK_TCK')
+    rss = int([l for l in open(f'/proc/{pid}/status') if l.startswith('VmRSS')][0].split()[1]) >> 10
+    conns = 0
+    for f in ('tcp', 'tcp6'):   # established connections in this network namespace (server and generator ends both)
+        try: conns += sum(1 for l in open(f'/proc/{pid}/net/{f}') if l.split()[3:4] == ['01'])
+        except OSError: pass
+    return {'t': time.time(), 'anon_mb': rss, 'cg_mb': rss, 'cpu_s': (int(st[11]) + int(st[12])) / tck, 'oom_kill': 0, 'pid': pid, 'restarts': 0, 'running': True, 'conns': conns // 2}
+
+async def boardcost():   # one board table, everyone listening: what each board action costs the server
+    standin(); s = aiohttp.ClientSession(); MAP = map_jpeg(); PID = int(os.environ['PBPID']); DATA = os.environ.get('PBDATA', '')
+    su = must(await req(s, 'POST', '/api/collections/_superusers/auth-with-password', SU_LOGIN), 'superuser')['token']
+    must(await req(s, 'PATCH', '/api/settings', {'rateLimits': {'enabled': False}}, su), 'rate limits off')
+    async def acct(e):
+        await req(s, 'POST', '/api/collections/users/records', {'email': e, 'password': PW, 'passwordConfirm': PW}, su)
+        d = must(await req(s, 'POST', '/api/collections/users/auth-with-password', {'identity': e, 'password': PW}), 'sign-in'); return d['token'], d['record']['id']
+    tag = str(int(time.time()))[-6:]; dt, du = await acct(f'bcost-dm{tag}@example.test'); pl = []; stamps = []
+    for j in range(4):
+        tok, uid = await acct(f'bcost{tag}-{j}@example.test')
+        ddb = 930000000 + int(tag) * 4 % 9000000 + j
+        c = must(await req(s, 'POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': uid, 'data': dict(board_sheet(), id=ddb, name=f'Hero {j}'), 'visibility': 'private'}, tok), 'character')
+        stamp = (c.get('data') or {}).get('syncedAt'); stamps.append(stamp)
+        p = must(await req(s, 'POST', '/api/collections/play/records', {'character': c['id'], 'state': {'hp': 30, 'temp': 0, 'stamp': stamp}}, tok), 'play'); pl.append((tok, c['id'], p['id']))
+    x = must(await req(s, 'POST', '/api/tables', {'name': 'Cost', 'dm': True}, dt), 'table'); T = x['table']['id']
+    must(await req(s, 'POST', '/api/foes/fight', {'table': T, 'fight': fight()}, dt), 'fight')
+    for tok, c, _ in pl: must(await req(s, 'POST', '/api/tables/join', {'code': x['code'], 'character': c}, tok), 'join')
+    BID = must(await req(s, 'POST', '/api/board/open', {'table': T}, dt), 'open')['board']['id']
+    must(await req(s, 'POST', '/api/board/layout', {'table': T, 'grid': {'sq': 100, 'ox': 0, 'oy': 0}, 'place': [{'k': 'c', 'id': c, 'x': 2 + 2 * j, 'y': 2} for j, (_, c, _) in enumerate(pl)] + [{'k': 'f', 'id': f, 'x': 4 + 2 * j, 'y': 12} for j, f in enumerate(FOES)]}, dt), 'layout')
+    L = must(await req(s, 'POST', '/api/board/link', {'table': T}, dt), 'link'); tab = must(await req(s, 'POST', '/api/board/join', {'code': L['code']}), 'tablet')['token']
+    must(await upload_map(s, T, dt, MAP), 'map')
+    got = []; ls = aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=0))
+    async def listen(tok, subs):
+        async with ls.get(B + '/api/realtime', headers={'Accept': 'text/event-stream'}, timeout=aiohttp.ClientTimeout(total=None)) as r:
+            e = data = None
+            async for raw in r.content:
+                line = raw.decode(errors='replace').rstrip('\r\n')
+                if line.startswith('event:'): e = line[6:].strip()
+                elif line.startswith('data:'): data = line[5:].strip()
+                elif line == '' and e:
+                    if e == 'PB_CONNECT':
+                        r2 = await req(s, 'POST', '/api/realtime', {'clientId': json.loads(data)['clientId'], 'subscriptions': subs}, tok)
+                        if r2[0] not in (200, 204): print('subscribe refused', r2[0], r2[1], subs, flush=True)
+                    else: got.append((e.split('/')[0], len(data or '')))
+                    e = data = None
+    base = ['boards/' + BID, 'tables/' + T]; allp = ['play/' + p for _, _, p in pl]
+    lt = [asyncio.create_task(listen(tok, base + ['play/' + p])) for tok, _, p in pl] + [asyncio.create_task(listen(dt, base + allp)), asyncio.create_task(listen(tab, base + allp))]
+    await asyncio.sleep(1.5)
+    def changed(since):   # records written since (rows whose updated is newer), per collection
+        if not DATA: return {}
+        import sqlite3; db = sqlite3.connect(f'file:{DATA}/data.db?mode=ro', uri=True); out = {}
+        for (name,) in db.execute("SELECT name FROM _collections WHERE type != 'view'"):
+            try: n = db.execute(f'SELECT count(*) FROM "{name}" WHERE updated >= ?', (since,)).fetchone()[0]
+            except Exception: continue
+            if n: out[name] = n
+        return out
+    fxid = [None]; rnd = random.Random(1); pos = [10, 10]
+    def a_move():
+        pos[0] = 10 + rnd.randrange(3); return req(s, 'POST', '/api/board/move', {'table': T, 'id': pl[0][1], 'x': pos[0], 'y': 5}, pl[0][0])
+    async def a_fxplace():
+        r = await req(s, 'POST', '/api/board/fx', {'table': T, 'op': 'place', 'fx': {'sp': 'Fog Cloud', 'by': 'dm', 'sh': 'sphere', 'a': 4, 'x': 9, 'y': 9, 'conc': False}}, dt)
+        fxid[0] = r[1]['board']['fx'][-1]['id'] if r[0] == 200 else None; return r
+    async def a_fxremove():   # the areas placed above, one by one (at most 12 a board: the place step stops there)
+        f = must(await req(s, 'GET', '/api/collections/boards/records/' + BID, tok=dt), 'board').get('fx') or []
+        return await req(s, 'POST', '/api/board/fx', {'table': T, 'op': 'remove', 'id': f[0]['id'] if f else 'none'}, dt)
+    acts = [('board open (player)', lambda: req(s, 'POST', '/api/board/open', {'table': T}, pl[1][0])),
+            ('token move (player)', a_move),
+            ('undo', lambda: req(s, 'POST', '/api/board/undo', {'table': T}, pl[0][0])),
+            ('enemy move (DM)', lambda: req(s, 'POST', '/api/board/move', {'table': T, 'id': 'g1aa', 'x': 4 + rnd.randrange(3), 'y': 13}, dt)),
+            ('HP save on the sheet', lambda: req(s, 'PATCH', '/api/collections/play/records/' + pl[2][2], {'state': {'hp': rnd.randint(1, 30), 'temp': 0, 'stamp': stamps[2]}}, pl[2][0])),
+            ('HP from the board (DM)', lambda: req(s, 'POST', '/api/board/hp', {'table': T, 'character': pl[3][1], 'delta': rnd.choice([-1, 1])}, dt)),
+            ('fight save (DM)', lambda: req(s, 'POST', '/api/foes/fight', {'table': T, 'fight': fight({'g2aa': rnd.randint(1, 7)})}, dt)),
+            ('spell area place (DM)', a_fxplace),
+            ('spell area move', lambda: req(s, 'POST', '/api/board/fx', {'table': T, 'op': 'move', 'id': fxid[0], 'x': rnd.randrange(20), 'y': 8}, pl[1][0])),
+            ('spell area remove (DM)', a_fxremove),
+            ('map upload (4000 × 2000 JPEG)', lambda: upload_map(s, T, dt, MAP))]
+    rows = []; N = int(os.environ.get('N', '10'))
+    for name, fn in acts:
+        n = 3 if name.startswith('map') else N; since = time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(time.time() - .5)); c0 = proc_sample(PID)['cpu_s']; got.clear(); sz = []; ms = []; codes = collections.Counter()
+        for _ in range(n):
+            r = await fn(); codes[r[0] if r[0] == 200 else f"{r[0]} {str((r[1] or {}).get('message', ''))[:40]}"] += 1; ms.append(r[2]); sz.append(len(json.dumps(r[1]))); await asyncio.sleep(.4)
+        await asyncio.sleep(.5); c1 = proc_sample(PID)['cpu_s']; ch = changed(since)
+        evs = collections.Counter(k for k, _ in got); evb = sum(b for _, b in got)
+        rows.append((name, n, dict(codes), q95(ms, .5) * 1000, (c1 - c0) / n * 1000, sum(sz) / n, {k: v / n for k, v in evs.items()}, evb / n, {k: v for k, v in ch.items()}))
+        print(f'{name}: {dict(codes)} {rows[-1][3]:.0f} ms', flush=True)
+    for t in lt: t.cancel()
+    await ls.close(); await s.close()
+    print('\n| board action | answer | median time | server CPU per action | answer bytes | realtime events per action (6 screens) | realtime bytes per action | records written (rows touched in the run) |')
+    print('|---|---|---|---|---|---|---|---|')
+    for name, n, codes, med, cpu, b, evs, evb, ch in rows:
+        print(f"| {name} | {codes} | {med:.0f} ms | {cpu:.1f} ms | {b / 1024:.1f} KB | {', '.join(f'{v:g} {k}' for k, v in sorted(evs.items())) or 'none'} | {evb / 1024:.1f} KB | {', '.join(f'{k} {v}' for k, v in sorted(ch.items())) or '–'} (×{n}) |")
+
 if __name__ == '__main__':
     cmd = sys.argv[1] if len(sys.argv) > 1 else ''
     if cmd == 'nomfa': nomfa(sys.argv[2])
     elif cmd == 'sampler': sampler(sys.argv[2], sys.argv[3])
-    elif cmd in ('setup', 'run', 'burst'):
+    elif cmd in ('setup', 'run', 'burst', 'setupboard', 'boardcost'):
         guard(B)
         if cmd == 'setup': asyncio.run(setup(int(sys.argv[2])))
+        elif cmd == 'setupboard': asyncio.run(setupboard(int(sys.argv[2])))
+        elif cmd == 'boardcost': asyncio.run(boardcost())
         elif cmd == 'run': run([int(x) for x in sys.argv[2].split(',')], sys.argv[3] if len(sys.argv) > 3 else 'evening')
         else: asyncio.run(burst(int(sys.argv[2])))
     else: print(open(__file__).read().split('\nimport')[0]); sys.exit(2)

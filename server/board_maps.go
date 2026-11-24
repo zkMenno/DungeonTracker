@@ -8,7 +8,7 @@
 // what a portrait can't:
 //   - the same line and the same single working slot: only one picture (portrait or map) is decoded at a time on the
 //     whole server, at most 1+portraitQueue wait, one per account and one per address (an IPv6 /64 as one), and the
-//     body is read before the slot, with 20 s for it to arrive;
+//     body is read before the slot, with bigReadBy (45 s) for it to arrive (a portrait gets 20 s);
 //   - at most portraitPerMin uploads a minute per address (counted apart from portraits), and 10 a minute per address in
 //     the migration's rate limit;
 //   - the pixel size is read from the header first: more than mapMaxMem once decoded (8 MP at 4 bytes a pixel), a side
@@ -231,7 +231,7 @@ func uploadMap(e *core.RequestEvent) error {
 		return e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
 	}
 	rc := http.NewResponseController(e.Response)
-	_ = rc.SetReadDeadline(time.Now().Add(20 * time.Second))
+	_ = rc.SetReadDeadline(time.Now().Add(bigReadBy))
 	src, err := readMapUpload(e.Request)
 	_ = rc.SetReadDeadline(time.Time{})
 	var tooBig *http.MaxBytesError
@@ -347,3 +347,9 @@ func boardMapPath(method, p string) bool {
 }
 
 const mapBody int64 = mapMaxBytes + 64<<10
+
+// bigReadBy: how long a 10 MB upload (a board map, an enemy picture, an art candidate) has to arrive. A full 10 MB at
+// 3 Mbit/s (a weak phone line) takes about 28 s, so the portraits' 20 s cut it off (#311); 45 s covers 2 Mbit/s. A
+// slow sender holds only its own place in the upload line meanwhile (one per account and per address), never the
+// decoding slot or a JS gate slot. A variable only for the tests.
+var bigReadBy = 45 * time.Second

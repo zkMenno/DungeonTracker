@@ -178,12 +178,14 @@
     "sheetFirst": "Map board: the DM changes a character’s HP or conditions before its owner has opened the sheet since the last sync",
     "coverDm": "Map board: a player or the board tablet tries to add, resize, recolour or remove a cover shape (only moving is theirs)",
     "coverFull": "Map board: the DM adds a 31st cover shape",
-    "coverGone": "Map board: the cover shape was removed meanwhile"
+    "coverGone": "Map board: the cover shape was removed meanwhile",
+    "nameNotYours": "Map board: a player renames a token that isn’t their character or their summon",
+    "nameEmpty": "Map board: someone clears a summon’s name (it has no other name to fall back to)"
   },
   "boardLink": {
-    "_": "Board link: a shared tablet opens the table's board with the DM's 6-letter code (no account)",
+    "_": "Board link: a shared tablet opens the table's board with the DM's 8-letter code (shown \"ABCD EFGH\") (no account)",
     "wrongCode": "Tablet page: the code typed or scanned isn’t a live board link",
-    "tooMany": "Tablet page: more than 10 code tries from one address in 15 minutes",
+    "tooMany": "Tablet page: more than 10 wrong code tries from one address in 15 minutes",
     "full": "Tablet page: the link is already open on 5 screens",
     "dmTitle": "DM screen: heading of the card with the board buttons",
     "dmText": "DM screen: what the board card is for",

@@ -94,6 +94,7 @@
   // Not chosen: the board follows the type's creature type (server/pb_hooks/board_utils.js lookOf, same list and order).
   const LOOKS = ['swarm', 'beast', 'undead', 'dragon', 'humanoid', 'monstrosity', 'fiend', 'elemental', 'giant', 'construct', 'plant', 'fey', 'celestial', 'aberration', 'ooze'];
   const LOOK_OK = ['none'].concat(LOOKS);
+  const NPC_SP = ['human', 'aasimar', 'dragonborn', 'dwarf', 'elf', 'gnome', 'goliath', 'halfling', 'orc', 'tiefling'];   // the 2024 SRD species (data/art/npcs.json)
   const lookFromKind = kind => { const w = String(kind || '').toLowerCase().split('(')[0].split(/[^a-z]+/); return LOOKS.find(l => w.includes(l)) || ''; };
   // An enemy's own monster icon (#289): /monster-icons/index.json maps a book monster's id (src "2024:goblin") to
   // [family, accent, mark]; each drawn family is its own small SVG. Loads once, on the first enemy that has one, then
@@ -111,16 +112,32 @@
     const q = '?v=' + miIdx.v;
     return { href: '/monster-icons/' + e[0] + '.svg' + q + '#m', acc: e[1], mark: e[2] ? '/monster-icons/marks.svg' + q + '#k-' + e[2] : '' };
   }
+  // An everyday NPC's role icon (#332): /npc-icons/index.json maps a role (ty.role, "innkeeper") to [family, accent] and
+  // a species (ty.sp) or age (ty.age) to its mark. Loads once, on the first NPC row, then repaints. Same as web/board.js
+  // npcIcon; the server sends players the same (board_utils.js npcOf).
+  let niIdx = null, niWait = null;
+  function npcIcon(ty){
+    if (!ty || typeof ty.role !== 'string' || !ty.role) return null;
+    if (!niIdx) {
+      if (!niWait) niWait = fetch(withV('/npc-icons/index.json')).then(r => r.ok ? r.json() : null).catch(() => null)
+        .then(j => { niIdx = j && j.ids && Array.isArray(j.drawn) ? j : { v: '', ids: {}, drawn: [], species: {}, ages: {} }; if (H) H.repaint(); });
+      return null;
+    }
+    const own = (o, k) => o && typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : '';
+    const e = own(niIdx.ids, ty.role); if (!e || !niIdx.drawn.includes(e[0])) return null;
+    const q = '?v=' + niIdx.v, mk = k => /^[a-z0-9-]{1,30}$/.test(k || '') ? '/npc-icons/marks.svg' + q + '#k-' + k : '';
+    return { href: '/npc-icons/' + e[0] + '.svg' + q + '#m', acc: e[1], mark: mk(own(niIdx.species, ty.sp)), mark2: mk(own(niIdx.ages, ty.age)) };
+  }
   const bookId = ty => { const m = /^20(?:14|24):([a-z0-9]+(?:-[a-z0-9]+){0,7})$/.exec(ty && typeof ty.src === 'string' ? ty.src : ''); return m && m[1].length <= 40 ? m[1] : ''; };
-  // what an enemy's token shows on the board (server/pb_hooks/board_utils.js lookOf, monsterOf), small, for the DM's rows:
-  // the DM's chosen look, else its own icon, else its creature type's; '' for "initial only" or nothing known
+  // what an enemy's token shows on the board (server/pb_hooks/board_utils.js lookOf, npcOf, monsterOf), small, for the DM's rows:
+  // the DM's chosen look, else an NPC's role icon, else its own icon, else its creature type's; '' for "initial only" or nothing known
   function lookSvg(ty){
     if (!ty || ty.look === 'none') return '';
-    const mic = ty.look ? null : monsterIcon(bookId(ty)), k = ty.look || lookFromKind(ty.kind);
+    const mic = ty.look ? null : npcIcon(ty) || monsterIcon(bookId(ty)), k = ty.look || lookFromKind(ty.kind);   // an NPC's role icon first (#332)
     if (!mic && !k) return '';
     const href = mic ? mic.href : withV('/token-icons.svg') + '#t-' + k;
     return '<svg class="foeic' + (mic ? ' mon' : '') + '" aria-hidden="true"' + (mic ? ' style="--ia:' + esc(mic.acc) + '"' : '') + '><use href="' + esc(href) + '"></use>'
-      + (mic && mic.mark ? '<use href="' + esc(mic.mark) + '"></use>' : '') + '</svg>';
+      + (mic && mic.mark2 ? '<use href="' + esc(mic.mark2) + '"></use>' : '') + (mic && mic.mark ? '<use href="' + esc(mic.mark) + '"></use>' : '') + '</svg>';
   }
   function cleanType(o){
     if (!o || typeof o !== 'object') return null;
@@ -131,6 +148,10 @@
       la: num(o.la, 0, 5, 0), ab: six(o.ab, 1, 30), sv: six(o.sv, -10, 20),
       x: longTxt(o.x, 2600), src: txt(o.src, 50), cr: txt(o.cr, 6), kind: txt(o.kind, 60), u: num(o.u, 0, 9e15, 0) };   // u: when it was last changed (ms), so the newer copy wins between devices
     if (LOOK_OK.includes(o.look)) t.look = o.look;   // the token's look (#278), only when the DM chose one (as server/pb_hooks/foes_utils.js)
+    // an everyday NPC role from the book (#293: Innkeeper…) and, for it only, its species and age (#332): the token's
+    // role icon and marks. Human and adult are the plain drawing, so they aren't stored (as server/pb_hooks/foes_utils.js)
+    if (typeof o.role === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+){0,5}$/.test(o.role) && o.role.length <= 40) {
+      t.role = o.role; if (NPC_SP.includes(o.sp) && o.sp !== 'human') t.sp = o.sp; if (o.age === 'young' || o.age === 'old') t.age = o.age; }
     return t;
   }
   // a save's bonus: its own, else the score's modifier, else +0

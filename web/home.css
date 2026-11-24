@@ -1443,6 +1443,8 @@ details.dmbecome:not([open]){gap:0}
 .foeform .dmfield{display:grid;gap:4px;min-width:0}
 .foeform input{min-width:0;min-height:44px}
 .foerow3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.foerow2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}   /* an NPC's species and age (#332) */
+.foewhohelp{margin:-2px 0 4px}
 .foeatkrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.55fr);grid-template-areas:"n h" "d r";gap:8px;padding:10px;border-radius:12px;border:1px solid var(--line)}
 .foeatkrow .dmfield:nth-child(1){grid-area:n}
 .foeatkrow .dmfield:nth-child(2){grid-area:h}

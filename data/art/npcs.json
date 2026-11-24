@@ -1,0 +1,1209 @@
+{
+"about": "The art library's NPCs (#293, tools/art/npcs.py writes this file): the SRD NPC stat blocks (srd: monsters already, drawn as people) and the everyday roles (roles: each borrows a stat block per book and has its own icon family, part 5 in tools/art/families.json). A prompt is its tpl with {who} (article, age, species noun: \"an old, grey-haired stout dwarf\") and {with} (the species' features, empty for a human) filled in; \"an adult human\" by default. Marks layer on the one drawing.",
+"lic": "Prompts written for Dungeon Tracker from the System Reference Document 5.2 and 5.1 by Wizards of the Coast LLC, licensed CC-BY-4.0 (creativecommons.org/licenses/by/4.0).",
+"pack": "base",
+"style": "painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background",
+"negative": "text, letters, numbers, watermark, signature, logo, frame other than the rim, border pattern, more than one creature, cropped head, cut-off limbs, photo, 3D render, blurry, busy background",
+"size": {
+"w": 1024,
+"h": 1024
+},
+"framing": "round token, three-quarter view from slightly above, centred, plain light-grey background",
+"species": {
+"aasimar": {
+"n": "Aasimar",
+"mark": "a faint halo",
+"noun": "aasimar",
+"with": " with softly glowing eyes and a faint halo"
+},
+"dragonborn": {
+"n": "Dragonborn",
+"mark": "scales and a snout",
+"noun": "dragonborn",
+"with": " with a scaled draconic head and no tail"
+},
+"dwarf": {
+"n": "Dwarf",
+"mark": "a braided beard",
+"noun": "stout dwarf",
+"with": " with a braided beard"
+},
+"elf": {
+"n": "Elf",
+"mark": "long pointed ears",
+"noun": "slender elf",
+"with": " with long pointed ears"
+},
+"gnome": {
+"n": "Gnome",
+"mark": "a big nose, small build",
+"noun": "small gnome",
+"with": " with a large nose and bright eyes"
+},
+"goliath": {
+"n": "Goliath",
+"mark": "stone-grey skin markings",
+"noun": "towering goliath",
+"with": " with grey skin and dark markings"
+},
+"halfling": {
+"n": "Halfling",
+"mark": "curly hair, small build",
+"noun": "small halfling",
+"with": " with curly hair and bare feet"
+},
+"human": {
+"n": "Human",
+"mark": "none",
+"noun": "human",
+"with": ""
+},
+"orc": {
+"n": "Orc",
+"mark": "small tusks",
+"noun": "orc",
+"with": " with green-grey skin and small tusks"
+},
+"tiefling": {
+"n": "Tiefling",
+"mark": "curved horns and a tail",
+"noun": "tiefling",
+"with": " with curved horns and a thin tail"
+}
+},
+"ages": {
+"young": {
+"n": "young",
+"mark": "one small dot",
+"who": "young"
+},
+"adult": {
+"n": "adult",
+"mark": "none",
+"who": "adult"
+},
+"old": {
+"n": "old",
+"mark": "grey hair",
+"who": "old, grey-haired"
+}
+},
+"accents": {
+"red": "#B5443A",
+"orange": "#C97B2E",
+"gold": "#C9A63A",
+"green": "#5E8F4A",
+"teal": "#3F8F88",
+"blue": "#4569A8",
+"purple": "#7A4E9A",
+"grey": "#8A8F96"
+},
+"count": {
+"srd": 30,
+"roles": 41
+},
+"srd": [
+{
+"i": "acolyte",
+"n": "Acolyte",
+"books": [
+"2014"
+],
+"cr": "1/4",
+"family": "priest",
+"tpl": "Acolyte, {who}{with}, a temple acolyte in simple vestments, holding a holy symbol",
+"desc": "Acolyte, an adult human, a temple acolyte in simple vestments, holding a holy symbol",
+"prompt": "Acolyte, an adult human, a temple acolyte in simple vestments, holding a holy symbol. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "archmage",
+"n": "Archmage",
+"books": [
+"2014",
+"2024"
+],
+"cr": "12",
+"family": "mage",
+"tpl": "Archmage, {who}{with}, a powerful archmage in rich layered robes, arcane light around one hand",
+"desc": "Archmage, an adult human, a powerful archmage in rich layered robes, arcane light around one hand",
+"prompt": "Archmage, an adult human, a powerful archmage in rich layered robes, arcane light around one hand. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "assassin",
+"n": "Assassin",
+"books": [
+"2014",
+"2024"
+],
+"cr": "8",
+"family": "rogue",
+"tpl": "Assassin, {who}{with}, a hooded assassin in dark leathers, a poisoned dagger held low",
+"desc": "Assassin, an adult human, a hooded assassin in dark leathers, a poisoned dagger held low",
+"prompt": "Assassin, an adult human, a hooded assassin in dark leathers, a poisoned dagger held low. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "bandit",
+"n": "Bandit",
+"books": [
+"2014",
+"2024"
+],
+"cr": "1/8",
+"family": "bandit",
+"tpl": "Bandit, {who}{with}, a scruffy bandit in patched leathers, holding a scimitar",
+"desc": "Bandit, an adult human, a scruffy bandit in patched leathers, holding a scimitar",
+"prompt": "Bandit, an adult human, a scruffy bandit in patched leathers, holding a scimitar. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "bandit-captain",
+"n": "Bandit Captain",
+"books": [
+"2014",
+"2024"
+],
+"cr": "2",
+"family": "bandit",
+"tpl": "Bandit Captain, {who}{with}, a swaggering bandit captain in a long coat, holding a scimitar and a dagger",
+"desc": "Bandit Captain, an adult human, a swaggering bandit captain in a long coat, holding a scimitar and a dagger",
+"prompt": "Bandit Captain, an adult human, a swaggering bandit captain in a long coat, holding a scimitar and a dagger. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "berserker",
+"n": "Berserker",
+"books": [
+"2014",
+"2024"
+],
+"cr": "2",
+"family": "barbarian",
+"tpl": "Berserker, {who}{with}, a wild berserker in furs, bare-armed, holding a greataxe",
+"desc": "Berserker, an adult human, a wild berserker in furs, bare-armed, holding a greataxe",
+"prompt": "Berserker, an adult human, a wild berserker in furs, bare-armed, holding a greataxe. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "commoner",
+"n": "Commoner",
+"books": [
+"2014",
+"2024"
+],
+"cr": "0",
+"family": "commoner",
+"tpl": "Commoner, {who}{with}, a plain villager in homespun clothes, holding a walking stick",
+"desc": "Commoner, an adult human, a plain villager in homespun clothes, holding a walking stick",
+"prompt": "Commoner, an adult human, a plain villager in homespun clothes, holding a walking stick. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "cult-fanatic",
+"n": "Cult Fanatic",
+"books": [
+"2014"
+],
+"cr": "2",
+"family": "cultist",
+"tpl": "Cult Fanatic, {who}{with}, a cult fanatic in a dark hooded robe, a ritual dagger raised",
+"desc": "Cult Fanatic, an adult human, a cult fanatic in a dark hooded robe, a ritual dagger raised",
+"prompt": "Cult Fanatic, an adult human, a cult fanatic in a dark hooded robe, a ritual dagger raised. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "cultist",
+"n": "Cultist",
+"books": [
+"2014",
+"2024"
+],
+"cr": "1/8",
+"family": "cultist",
+"tpl": "Cultist, {who}{with}, a cultist in a plain dark hooded robe, holding a curved dagger",
+"desc": "Cultist, an adult human, a cultist in a plain dark hooded robe, holding a curved dagger",
+"prompt": "Cultist, an adult human, a cultist in a plain dark hooded robe, holding a curved dagger. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "cultist-fanatic",
+"n": "Cultist Fanatic",
+"books": [
+"2024"
+],
+"cr": "2",
+"family": "cultist",
+"tpl": "Cultist Fanatic, {who}{with}, a cult fanatic in a dark hooded robe, a ritual dagger raised",
+"desc": "Cultist Fanatic, an adult human, a cult fanatic in a dark hooded robe, a ritual dagger raised",
+"prompt": "Cultist Fanatic, an adult human, a cult fanatic in a dark hooded robe, a ritual dagger raised. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "druid",
+"n": "Druid",
+"books": [
+"2014",
+"2024"
+],
+"cr": "2",
+"family": "druid",
+"tpl": "Druid, {who}{with}, a druid in robes of leaves and hide, holding a gnarled wooden staff",
+"desc": "Druid, an adult human, a druid in robes of leaves and hide, holding a gnarled wooden staff",
+"prompt": "Druid, an adult human, a druid in robes of leaves and hide, holding a gnarled wooden staff. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "gladiator",
+"n": "Gladiator",
+"books": [
+"2014",
+"2024"
+],
+"cr": "5",
+"family": "soldier",
+"tpl": "Gladiator, {who}{with}, a muscular gladiator with one armoured shoulder, holding a spear and shield",
+"desc": "Gladiator, an adult human, a muscular gladiator with one armoured shoulder, holding a spear and shield",
+"prompt": "Gladiator, an adult human, a muscular gladiator with one armoured shoulder, holding a spear and shield. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "guard",
+"n": "Guard",
+"books": [
+"2014",
+"2024"
+],
+"cr": "1/8",
+"family": "soldier",
+"tpl": "Guard, {who}{with}, a town guard in chain shirt and helmet, holding a spear",
+"desc": "Guard, an adult human, a town guard in chain shirt and helmet, holding a spear",
+"prompt": "Guard, an adult human, a town guard in chain shirt and helmet, holding a spear. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "guard-captain",
+"n": "Guard Captain",
+"books": [
+"2024"
+],
+"cr": "4",
+"family": "soldier",
+"tpl": "Guard Captain, {who}{with}, a guard captain in polished breastplate and plumed helmet, holding a longsword",
+"desc": "Guard Captain, an adult human, a guard captain in polished breastplate and plumed helmet, holding a longsword",
+"prompt": "Guard Captain, an adult human, a guard captain in polished breastplate and plumed helmet, holding a longsword. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "knight",
+"n": "Knight",
+"books": [
+"2014",
+"2024"
+],
+"cr": "3",
+"family": "soldier",
+"tpl": "Knight, {who}{with}, a knight in full plate armour with a tabard, holding a greatsword",
+"desc": "Knight, an adult human, a knight in full plate armour with a tabard, holding a greatsword",
+"prompt": "Knight, an adult human, a knight in full plate armour with a tabard, holding a greatsword. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "mage",
+"n": "Mage",
+"books": [
+"2014",
+"2024"
+],
+"cr": "6",
+"family": "mage",
+"tpl": "Mage, {who}{with}, a mage in travelling robes, holding a staff, a spell glowing in one hand",
+"desc": "Mage, an adult human, a mage in travelling robes, holding a staff, a spell glowing in one hand",
+"prompt": "Mage, an adult human, a mage in travelling robes, holding a staff, a spell glowing in one hand. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "noble",
+"n": "Noble",
+"books": [
+"2014",
+"2024"
+],
+"cr": "1/8",
+"family": "commoner",
+"tpl": "Noble, {who}{with}, a noble in fine embroidered clothes and a short cape, holding a rapier",
+"desc": "Noble, an adult human, a noble in fine embroidered clothes and a short cape, holding a rapier",
+"prompt": "Noble, an adult human, a noble in fine embroidered clothes and a short cape, holding a rapier. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "pirate",
+"n": "Pirate",
+"books": [
+"2024"
+],
+"cr": "1",
+"family": "bandit",
+"tpl": "Pirate, {who}{with}, a pirate with a headscarf and an open shirt, holding a cutlass",
+"desc": "Pirate, an adult human, a pirate with a headscarf and an open shirt, holding a cutlass",
+"prompt": "Pirate, an adult human, a pirate with a headscarf and an open shirt, holding a cutlass. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "pirate-captain",
+"n": "Pirate Captain",
+"books": [
+"2024"
+],
+"cr": "6",
+"family": "bandit",
+"tpl": "Pirate Captain, {who}{with}, a pirate captain in a long coat and tricorne hat, holding a cutlass and a pistol",
+"desc": "Pirate Captain, an adult human, a pirate captain in a long coat and tricorne hat, holding a cutlass and a pistol",
+"prompt": "Pirate Captain, an adult human, a pirate captain in a long coat and tricorne hat, holding a cutlass and a pistol. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "priest",
+"n": "Priest",
+"books": [
+"2014",
+"2024"
+],
+"cr": "2",
+"family": "priest",
+"tpl": "Priest, {who}{with}, a priest in ornate vestments, holding a mace and a glowing holy symbol",
+"desc": "Priest, an adult human, a priest in ornate vestments, holding a mace and a glowing holy symbol",
+"prompt": "Priest, an adult human, a priest in ornate vestments, holding a mace and a glowing holy symbol. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "priest-acolyte",
+"n": "Priest Acolyte",
+"books": [
+"2024"
+],
+"cr": "1/4",
+"family": "priest",
+"tpl": "Priest Acolyte, {who}{with}, a temple acolyte in simple vestments, holding a holy symbol",
+"desc": "Priest Acolyte, an adult human, a temple acolyte in simple vestments, holding a holy symbol",
+"prompt": "Priest Acolyte, an adult human, a temple acolyte in simple vestments, holding a holy symbol. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "scout",
+"n": "Scout",
+"books": [
+"2014",
+"2024"
+],
+"cr": "1/2",
+"family": "rogue",
+"tpl": "Scout, {who}{with}, a scout in a green hooded cloak, holding a longbow",
+"desc": "Scout, an adult human, a scout in a green hooded cloak, holding a longbow",
+"prompt": "Scout, an adult human, a scout in a green hooded cloak, holding a longbow. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "spy",
+"n": "Spy",
+"books": [
+"2014",
+"2024"
+],
+"cr": "1",
+"family": "rogue",
+"tpl": "Spy, {who}{with}, a spy in a plain dark coat, a hidden dagger in one hand",
+"desc": "Spy, an adult human, a spy in a plain dark coat, a hidden dagger in one hand",
+"prompt": "Spy, an adult human, a spy in a plain dark coat, a hidden dagger in one hand. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "thug",
+"n": "Thug",
+"books": [
+"2014"
+],
+"cr": "1/2",
+"family": "bandit",
+"tpl": "Thug, {who}{with}, a burly thug in a leather jerkin, holding a heavy club",
+"desc": "Thug, an adult human, a burly thug in a leather jerkin, holding a heavy club",
+"prompt": "Thug, an adult human, a burly thug in a leather jerkin, holding a heavy club. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "tough",
+"n": "Tough",
+"books": [
+"2024"
+],
+"cr": "1/2",
+"family": "bandit",
+"tpl": "Tough, {who}{with}, a burly tough in a leather jerkin, holding a heavy club",
+"desc": "Tough, an adult human, a burly tough in a leather jerkin, holding a heavy club",
+"prompt": "Tough, an adult human, a burly tough in a leather jerkin, holding a heavy club. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "tough-boss",
+"n": "Tough Boss",
+"books": [
+"2024"
+],
+"cr": "4",
+"family": "bandit",
+"tpl": "Tough Boss, {who}{with}, a scarred gang boss in a studded coat, holding a mace",
+"desc": "Tough Boss, an adult human, a scarred gang boss in a studded coat, holding a mace",
+"prompt": "Tough Boss, an adult human, a scarred gang boss in a studded coat, holding a mace. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "tribal-warrior",
+"n": "Tribal Warrior",
+"books": [
+"2014"
+],
+"cr": "1/8",
+"family": "barbarian",
+"tpl": "Tribal Warrior, {who}{with}, a tribal warrior in hide and bone ornaments, holding a spear",
+"desc": "Tribal Warrior, an adult human, a tribal warrior in hide and bone ornaments, holding a spear",
+"prompt": "Tribal Warrior, an adult human, a tribal warrior in hide and bone ornaments, holding a spear. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "veteran",
+"n": "Veteran",
+"books": [
+"2014"
+],
+"cr": "3",
+"family": "soldier",
+"tpl": "Veteran, {who}{with}, a grizzled veteran soldier in worn chainmail, holding a longsword",
+"desc": "Veteran, an adult human, a grizzled veteran soldier in worn chainmail, holding a longsword",
+"prompt": "Veteran, an adult human, a grizzled veteran soldier in worn chainmail, holding a longsword. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "warrior-infantry",
+"n": "Warrior Infantry",
+"books": [
+"2024"
+],
+"cr": "1/8",
+"family": "soldier",
+"tpl": "Warrior Infantry, {who}{with}, a foot soldier in a padded jacket and helmet, holding a spear and shield",
+"desc": "Warrior Infantry, an adult human, a foot soldier in a padded jacket and helmet, holding a spear and shield",
+"prompt": "Warrior Infantry, an adult human, a foot soldier in a padded jacket and helmet, holding a spear and shield. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "warrior-veteran",
+"n": "Warrior Veteran",
+"books": [
+"2024"
+],
+"cr": "3",
+"family": "soldier",
+"tpl": "Warrior Veteran, {who}{with}, a grizzled veteran soldier in worn chainmail, holding a longsword",
+"desc": "Warrior Veteran, an adult human, a grizzled veteran soldier in worn chainmail, holding a longsword",
+"prompt": "Warrior Veteran, an adult human, a grizzled veteran soldier in worn chainmail, holding a longsword. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+}
+],
+"roles": [
+{
+"i": "innkeeper",
+"n": "Innkeeper",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#C08A4A",
+"family": "innkeeper",
+"tpl": "Innkeeper, {who} innkeeper{with}, in an apron over warm clothes, holding a tankard and a cloth",
+"desc": "Innkeeper, an adult human innkeeper, in an apron over warm clothes, holding a tankard and a cloth",
+"prompt": "Innkeeper, an adult human innkeeper, in an apron over warm clothes, holding a tankard and a cloth. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "barkeep",
+"n": "Barkeep",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#B0703A",
+"family": "barkeep",
+"tpl": "Barkeep, {who} barkeep{with}, with rolled sleeves behind a short bar top, pouring from a jug",
+"desc": "Barkeep, an adult human barkeep, with rolled sleeves behind a short bar top, pouring from a jug",
+"prompt": "Barkeep, an adult human barkeep, with rolled sleeves behind a short bar top, pouring from a jug. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "cook",
+"n": "Cook",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#C9A56A",
+"family": "cook",
+"tpl": "Cook, {who} cook{with}, in a stained apron and cap, holding a ladle and a pot",
+"desc": "Cook, an adult human cook, in a stained apron and cap, holding a ladle and a pot",
+"prompt": "Cook, an adult human cook, in a stained apron and cap, holding a ladle and a pot. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "blacksmith",
+"n": "Blacksmith",
+"stats": {
+"2024": "guard",
+"2014": "guard"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#7A5A44",
+"family": "blacksmith",
+"tpl": "Blacksmith, {who} blacksmith{with}, in a leather apron, muscular, holding a hammer and tongs",
+"desc": "Blacksmith, an adult human blacksmith, in a leather apron, muscular, holding a hammer and tongs",
+"prompt": "Blacksmith, an adult human blacksmith, in a leather apron, muscular, holding a hammer and tongs. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "merchant",
+"n": "Merchant",
+"stats": {
+"2024": "noble",
+"2014": "noble"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#A8823A",
+"family": "merchant",
+"tpl": "Merchant, {who} merchant{with}, in a fur-trimmed coat, holding a ledger and a coin purse",
+"desc": "Merchant, an adult human merchant, in a fur-trimmed coat, holding a ledger and a coin purse",
+"prompt": "Merchant, an adult human merchant, in a fur-trimmed coat, holding a ledger and a coin purse. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "shopkeeper",
+"n": "Shopkeeper",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#9A7A50",
+"family": "shopkeeper",
+"tpl": "Shopkeeper, {who} shopkeeper{with}, in a waistcoat with spectacles, holding a small box of wares",
+"desc": "Shopkeeper, an adult human shopkeeper, in a waistcoat with spectacles, holding a small box of wares",
+"prompt": "Shopkeeper, an adult human shopkeeper, in a waistcoat with spectacles, holding a small box of wares. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "alchemist",
+"n": "Alchemist",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#5E9A6A",
+"family": "alchemist",
+"tpl": "Alchemist, {who} alchemist{with}, in goggles and a singed apron, holding a bubbling flask",
+"desc": "Alchemist, an adult human alchemist, in goggles and a singed apron, holding a bubbling flask",
+"prompt": "Alchemist, an adult human alchemist, in goggles and a singed apron, holding a bubbling flask. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "apothecary",
+"n": "Apothecary",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#6F8F55",
+"family": "apothecary",
+"tpl": "Apothecary, {who} apothecary{with}, in a plain smock with herbs at the belt, holding a mortar and pestle",
+"desc": "Apothecary, an adult human apothecary, in a plain smock with herbs at the belt, holding a mortar and pestle",
+"prompt": "Apothecary, an adult human apothecary, in a plain smock with herbs at the belt, holding a mortar and pestle. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "healer",
+"n": "Healer",
+"stats": {
+"2024": "priest-acolyte",
+"2014": "acolyte"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#D8C9A0",
+"family": "healer",
+"tpl": "Healer, {who} healer{with}, in a pale robe with a satchel of bandages, hands glowing softly",
+"desc": "Healer, an adult human healer, in a pale robe with a satchel of bandages, hands glowing softly",
+"prompt": "Healer, an adult human healer, in a pale robe with a satchel of bandages, hands glowing softly. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "sage",
+"n": "Sage",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#6A6FA0",
+"family": "sage",
+"tpl": "Sage, {who} sage{with}, in scholar's robes, holding an open old tome",
+"desc": "Sage, an adult human sage, in scholar's robes, holding an open old tome",
+"prompt": "Sage, an adult human sage, in scholar's robes, holding an open old tome. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "librarian",
+"n": "Librarian",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#7A6A8A",
+"family": "librarian",
+"tpl": "Librarian, {who} librarian{with}, in a long buttoned coat, carrying a stack of books",
+"desc": "Librarian, an adult human librarian, in a long buttoned coat, carrying a stack of books",
+"prompt": "Librarian, an adult human librarian, in a long buttoned coat, carrying a stack of books. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "scribe",
+"n": "Scribe",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#8A7A5A",
+"family": "scribe",
+"tpl": "Scribe, {who} scribe{with}, in ink-stained sleeves, holding a quill and a scroll",
+"desc": "Scribe, an adult human scribe, in ink-stained sleeves, holding a quill and a scroll",
+"prompt": "Scribe, an adult human scribe, in ink-stained sleeves, holding a quill and a scroll. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "wizards-apprentice",
+"n": "Wizard's apprentice",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult"
+],
+"acc": "#5A6AB0",
+"family": "wizards-apprentice",
+"tpl": "Wizard's apprentice, {who} wizard's apprentice{with}, in a too-large robe, holding a small wand and a spellbook",
+"desc": "Wizard's apprentice, an adult human wizard's apprentice, in a too-large robe, holding a small wand and a spellbook",
+"prompt": "Wizard's apprentice, an adult human wizard's apprentice, in a too-large robe, holding a small wand and a spellbook. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "bard",
+"n": "Bard",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#B0507A",
+"family": "bard",
+"tpl": "Bard, {who} bard{with}, in a feathered cap and bright doublet, playing a lute",
+"desc": "Bard, an adult human bard, in a feathered cap and bright doublet, playing a lute",
+"prompt": "Bard, an adult human bard, in a feathered cap and bright doublet, playing a lute. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "entertainer",
+"n": "Entertainer",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#C0603A",
+"family": "entertainer",
+"tpl": "Entertainer, {who} entertainer{with}, in a colourful patched costume, juggling three balls",
+"desc": "Entertainer, an adult human entertainer, in a colourful patched costume, juggling three balls",
+"prompt": "Entertainer, an adult human entertainer, in a colourful patched costume, juggling three balls. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "farmer",
+"n": "Farmer",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#8A9A4A",
+"family": "farmer",
+"tpl": "Farmer, {who} farmer{with}, in a straw hat and work clothes, holding a pitchfork",
+"desc": "Farmer, an adult human farmer, in a straw hat and work clothes, holding a pitchfork",
+"prompt": "Farmer, an adult human farmer, in a straw hat and work clothes, holding a pitchfork. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "miner",
+"n": "Miner",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#7A6A5A",
+"family": "miner",
+"tpl": "Miner, {who} miner{with}, in a dusty jerkin and a lantern helmet, holding a pickaxe",
+"desc": "Miner, an adult human miner, in a dusty jerkin and a lantern helmet, holding a pickaxe",
+"prompt": "Miner, an adult human miner, in a dusty jerkin and a lantern helmet, holding a pickaxe. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "fisher",
+"n": "Fisher",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#4A7A9A",
+"family": "fisher",
+"tpl": "Fisher, {who} fisher{with}, in an oilskin coat, holding a fishing rod and a net",
+"desc": "Fisher, an adult human fisher, in an oilskin coat, holding a fishing rod and a net",
+"prompt": "Fisher, an adult human fisher, in an oilskin coat, holding a fishing rod and a net. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "hunter",
+"n": "Hunter",
+"stats": {
+"2024": "scout",
+"2014": "scout"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#5A7A44",
+"family": "hunter",
+"tpl": "Hunter, {who} hunter{with}, in a hooded leather cloak, holding a longbow, a hare at the belt",
+"desc": "Hunter, an adult human hunter, in a hooded leather cloak, holding a longbow, a hare at the belt",
+"prompt": "Hunter, an adult human hunter, in a hooded leather cloak, holding a longbow, a hare at the belt. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "woodcutter",
+"n": "Woodcutter",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#7A5A3A",
+"family": "woodcutter",
+"tpl": "Woodcutter, {who} woodcutter{with}, in a plaid shirt and heavy boots, holding a woodcutter's axe",
+"desc": "Woodcutter, an adult human woodcutter, in a plaid shirt and heavy boots, holding a woodcutter's axe",
+"prompt": "Woodcutter, an adult human woodcutter, in a plaid shirt and heavy boots, holding a woodcutter's axe. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "sailor",
+"n": "Sailor",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#3F6A8F",
+"family": "sailor",
+"tpl": "Sailor, {who} sailor{with}, in a striped shirt and a knit cap, holding a coil of rope",
+"desc": "Sailor, an adult human sailor, in a striped shirt and a knit cap, holding a coil of rope",
+"prompt": "Sailor, an adult human sailor, in a striped shirt and a knit cap, holding a coil of rope. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "ship-captain",
+"n": "Ship captain",
+"stats": {
+"2024": "warrior-veteran",
+"2014": "veteran"
+},
+"ages": [
+"adult",
+"old"
+],
+"acc": "#2F4F7A",
+"family": "ship-captain",
+"tpl": "Ship captain, {who} ship captain{with}, in a long navy coat and a captain's hat, holding a spyglass",
+"desc": "Ship captain, an adult human ship captain, in a long navy coat and a captain's hat, holding a spyglass",
+"prompt": "Ship captain, an adult human ship captain, in a long navy coat and a captain's hat, holding a spyglass. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "stable-hand",
+"n": "Stable hand",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult"
+],
+"acc": "#9A7A4A",
+"family": "stable-hand",
+"tpl": "Stable hand, {who} stable hand{with}, in plain work clothes, holding a horse bridle and a brush",
+"desc": "Stable hand, an adult human stable hand, in plain work clothes, holding a horse bridle and a brush",
+"prompt": "Stable hand, an adult human stable hand, in plain work clothes, holding a horse bridle and a brush. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "messenger",
+"n": "Messenger",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult"
+],
+"acc": "#B09A4A",
+"family": "messenger",
+"tpl": "Messenger, {who} messenger{with}, in a short travelling cloak, holding a sealed letter, a satchel on the hip",
+"desc": "Messenger, an adult human messenger, in a short travelling cloak, holding a sealed letter, a satchel on the hip",
+"prompt": "Messenger, an adult human messenger, in a short travelling cloak, holding a sealed letter, a satchel on the hip. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "beggar",
+"n": "Beggar",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#7A7066",
+"family": "beggar",
+"tpl": "Beggar, {who} beggar{with}, in ragged layered clothes, holding out a wooden bowl",
+"desc": "Beggar, an adult human beggar, in ragged layered clothes, holding out a wooden bowl",
+"prompt": "Beggar, an adult human beggar, in ragged layered clothes, holding out a wooden bowl. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "street-urchin",
+"n": "Street urchin",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young"
+],
+"acc": "#8A7A6A",
+"family": "street-urchin",
+"tpl": "Street urchin, {who} street urchin{with}, in torn oversized clothes and bare feet, grinning, an apple in hand",
+"desc": "Street urchin, a young human street urchin, in torn oversized clothes and bare feet, grinning, an apple in hand",
+"prompt": "Street urchin, a young human street urchin, in torn oversized clothes and bare feet, grinning, an apple in hand. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "child",
+"n": "Child",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young"
+],
+"acc": "#C9A06A",
+"family": "child",
+"tpl": "Child, {who} child{with}, in simple clothes, holding a wooden toy sword",
+"desc": "Child, a young human child, in simple clothes, holding a wooden toy sword",
+"prompt": "Child, a young human child, in simple clothes, holding a wooden toy sword. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "elder",
+"n": "Elder",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"old"
+],
+"acc": "#8A8070",
+"family": "elder",
+"tpl": "Elder, {who} elder{with}, in a heavy shawl, leaning on a carved walking stick",
+"desc": "Elder, an old, grey-haired human elder, in a heavy shawl, leaning on a carved walking stick",
+"prompt": "Elder, an old, grey-haired human elder, in a heavy shawl, leaning on a carved walking stick. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "town-crier",
+"n": "Town crier",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#B04A3A",
+"family": "town-crier",
+"tpl": "Town crier, {who} town crier{with}, in a bright tabard and tricorne hat, ringing a hand bell, a scroll in the other hand",
+"desc": "Town crier, an adult human town crier, in a bright tabard and tricorne hat, ringing a hand bell, a scroll in the other hand",
+"prompt": "Town crier, an adult human town crier, in a bright tabard and tricorne hat, ringing a hand bell, a scroll in the other hand. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "mayor",
+"n": "Mayor",
+"stats": {
+"2024": "noble",
+"2014": "noble"
+},
+"ages": [
+"adult",
+"old"
+],
+"acc": "#A8863A",
+"family": "mayor",
+"tpl": "Mayor, {who} mayor{with}, in a fine coat with a chain of office, holding a rolled charter",
+"desc": "Mayor, an adult human mayor, in a fine coat with a chain of office, holding a rolled charter",
+"prompt": "Mayor, an adult human mayor, in a fine coat with a chain of office, holding a rolled charter. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "magistrate",
+"n": "Magistrate",
+"stats": {
+"2024": "noble",
+"2014": "noble"
+},
+"ages": [
+"adult",
+"old"
+],
+"acc": "#3F3F5A",
+"family": "magistrate",
+"tpl": "Magistrate, {who} magistrate{with}, in dark judge's robes and a square cap, holding a gavel",
+"desc": "Magistrate, an adult human magistrate, in dark judge's robes and a square cap, holding a gavel",
+"prompt": "Magistrate, an adult human magistrate, in dark judge's robes and a square cap, holding a gavel. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "tax-collector",
+"n": "Tax collector",
+"stats": {
+"2024": "noble",
+"2014": "noble"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#5A5A44",
+"family": "tax-collector",
+"tpl": "Tax collector, {who} tax collector{with}, in a sober dark coat, holding a ledger and a coin box",
+"desc": "Tax collector, an adult human tax collector, in a sober dark coat, holding a ledger and a coin box",
+"prompt": "Tax collector, an adult human tax collector, in a sober dark coat, holding a ledger and a coin box. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "royal",
+"n": "Royal",
+"stats": {
+"2024": "noble",
+"2014": "noble"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#7A3A8A",
+"family": "royal",
+"tpl": "Royal, {who} royal{with}, in regal robes with an ermine collar and a simple crown, holding a sceptre",
+"desc": "Royal, an adult human royal, in regal robes with an ermine collar and a simple crown, holding a sceptre",
+"prompt": "Royal, an adult human royal, in regal robes with an ermine collar and a simple crown, holding a sceptre. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "courtier",
+"n": "Courtier",
+"stats": {
+"2024": "noble",
+"2014": "noble"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#A0507A",
+"family": "courtier",
+"tpl": "Courtier, {who} courtier{with}, in elegant silks with a lace collar, holding a folding fan",
+"desc": "Courtier, an adult human courtier, in elegant silks with a lace collar, holding a folding fan",
+"prompt": "Courtier, an adult human courtier, in elegant silks with a lace collar, holding a folding fan. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "servant",
+"n": "Servant",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#8A8A80",
+"family": "servant",
+"tpl": "Servant, {who} servant{with}, in a plain livery uniform, carrying a silver tray",
+"desc": "Servant, an adult human servant, in a plain livery uniform, carrying a silver tray",
+"prompt": "Servant, an adult human servant, in a plain livery uniform, carrying a silver tray. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "monk",
+"n": "Monk",
+"stats": {
+"2024": "priest-acolyte",
+"2014": "acolyte"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#C08A3A",
+"family": "monk",
+"tpl": "Monk, {who} monk{with}, in simple wrapped robes and sandals, hands clasped, prayer beads",
+"desc": "Monk, an adult human monk, in simple wrapped robes and sandals, hands clasped, prayer beads",
+"prompt": "Monk, an adult human monk, in simple wrapped robes and sandals, hands clasped, prayer beads. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "hermit",
+"n": "Hermit",
+"stats": {
+"2024": "priest-acolyte",
+"2014": "acolyte"
+},
+"ages": [
+"adult",
+"old"
+],
+"acc": "#6A7A5A",
+"family": "hermit",
+"tpl": "Hermit, {who} hermit{with}, in a patched hooded cloak, holding a rough staff, wild hair",
+"desc": "Hermit, an adult human hermit, in a patched hooded cloak, holding a rough staff, wild hair",
+"prompt": "Hermit, an adult human hermit, in a patched hooded cloak, holding a rough staff, wild hair. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "fortune-teller",
+"n": "Fortune teller",
+"stats": {
+"2024": "commoner",
+"2014": "commoner"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#8A3A8A",
+"family": "fortune-teller",
+"tpl": "Fortune teller, {who} fortune teller{with}, in shawls and jangling jewellery, holding a glowing crystal ball",
+"desc": "Fortune teller, an adult human fortune teller, in shawls and jangling jewellery, holding a glowing crystal ball",
+"prompt": "Fortune teller, an adult human fortune teller, in shawls and jangling jewellery, holding a glowing crystal ball. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "smuggler",
+"n": "Smuggler",
+"stats": {
+"2024": "bandit",
+"2014": "bandit"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#4A5A4A",
+"family": "smuggler",
+"tpl": "Smuggler, {who} smuggler{with}, in a dark coat with many pockets, holding a small crate and a dagger",
+"desc": "Smuggler, an adult human smuggler, in a dark coat with many pockets, holding a small crate and a dagger",
+"prompt": "Smuggler, an adult human smuggler, in a dark coat with many pockets, holding a small crate and a dagger. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "fence",
+"n": "Fence",
+"stats": {
+"2024": "spy",
+"2014": "spy"
+},
+"ages": [
+"young",
+"adult",
+"old"
+],
+"acc": "#5A4A6A",
+"family": "fence",
+"tpl": "Fence, {who} fence{with}, in a sly hooded coat, holding up a stolen necklace",
+"desc": "Fence, an adult human fence, in a sly hooded coat, holding up a stolen necklace",
+"prompt": "Fence, an adult human fence, in a sly hooded coat, holding up a stolen necklace. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+{
+"i": "caravan-master",
+"n": "Caravan master",
+"stats": {
+"2024": "warrior-veteran",
+"2014": "veteran"
+},
+"ages": [
+"adult",
+"old"
+],
+"acc": "#9A6A3A",
+"family": "caravan-master",
+"tpl": "Caravan master, {who} caravan master{with}, in a dusty travelling coat and wide hat, holding a whip and a map",
+"desc": "Caravan master, an adult human caravan master, in a dusty travelling coat and wide hat, holding a whip and a map",
+"prompt": "Caravan master, an adult human caravan master, in a dusty travelling coat and wide hat, holding a whip and a map. painted fantasy character token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole character centred and filling the circle, a dark round rim, plain flat light-grey background"
+}
+]
+}

@@ -101,8 +101,8 @@ routerAdd("POST", "/api/foes/fight", (e) => {
     // an enemy the DM just hid (#263) leaves the players' turn strip now, not at the DM screen's next send
     try {
       const had = u.turnsOf(T);
-      if (had) { const seen = require(`${__hooks}/board_utils.js`).turnsSeen(had, fight, "{{plain:home.dm.hiddenRow}}");
-        if (JSON.stringify(seen) !== JSON.stringify(had)) { T.set("turns", seen); tx.save(T); } }
+      if (had) { const bu = require(`${__hooks}/board_utils.js`), seen = bu.turnsSeen(had, fight, "{{plain:home.dm.hiddenRow}}");
+        if (!bu.sameJson(seen, had)) { T.set("turns", seen); tx.save(T); } }   // key order aside (stored JSON comes back sorted: #329)
     } catch (err) { console.log("turns seen: " + err); }
   });
   if (gone) throw nope();

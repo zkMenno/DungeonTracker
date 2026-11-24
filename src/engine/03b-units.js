@@ -72,8 +72,8 @@ let unitObs = null;
 // setUnits starts it on a switch)
 function unitWatch(){
   if (unitObs || !IMP() || typeof MutationObserver === 'undefined') return;
-  unitObs = new MutationObserver(list => { if (!IMP()) return;
-    for (const m of list) { if (m.type === 'characterData') unitPass(m.target.parentElement || m.target); else m.addedNodes.forEach(n => unitPass(n.nodeType === 3 ? n.parentElement || n : n)); } });
+  // (each element once per batch, the dice and effect overlays left out: obsRoots, §16; #315)
+  unitObs = new MutationObserver(list => { if (!IMP()) return; obsRoots(list, true).forEach(e => unitPass(e)); });
   unitObs.observe(document.body, { childList: true, subtree: true, characterData: true });
 }
 // Sets this character's units ('metric', 'imperial', or '' for the account's default) and redraws the page.

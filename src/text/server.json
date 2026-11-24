@@ -140,10 +140,12 @@
     "sheetFirst": "That player needs to open their sheet once (it brings their tracker up to date). Then try again.",
     "coverDm": "Only the DM can add, resize, recolour or remove a cover.",
     "coverFull": "This map has 30 covers already. Remove one first.",
-    "coverGone": "That cover isn’t on the map any more. Reload the board."
+    "coverGone": "That cover isn’t on the map any more. Reload the board.",
+    "nameNotYours": "Only the DM can rename that token. You can rename your own character and your own summons.",
+    "nameEmpty": "A summon needs a name. Type one, or keep the one it has."
   },
   "boardLink": {
-    "wrongCode": "That code doesn’t open a board. Check the 6 letters on the screen that showed it.",
+    "wrongCode": "That code doesn’t open a board. Check the 8 letters on the screen that showed it.",
     "tooMany": "Too many tries. Wait 15 minutes, or ask for a new code.",
     "full": "This board link is already open on 5 screens. Whoever showed it can end it and show a new one.",
     "dmTitle": "Board",
@@ -159,7 +161,7 @@
     "end": "End board link",
     "ended": "Board link ended: the tablet has left the board.",
     "tabletTitle": "The table’s screen",
-    "tabletText": "Show the table’s battle map on this tablet or computer. On the DM’s screen choose Board, then Show board on a tablet; or, on any seated player’s board, Tablet. Scan the QR or type the 6 letters here.",
+    "tabletText": "Show the table’s battle map on this tablet or computer. On the DM’s screen choose Board, then Show board on a tablet; or, on any seated player’s board, Tablet. Scan the QR or type the 8 letters here.",
     "codeLabel": "Code from the board’s screen",
     "playerHere": "Someone is signed in on this device. Opening the board as the table’s screen signs them out here (not on their own phone, and their sheet stays saved).",
     "open": "Open the board",

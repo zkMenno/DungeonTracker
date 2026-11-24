@@ -2,7 +2,7 @@
 // three.js loads in the background; until it's there (or without WebGL) the flat dice play instead (diceFx, §5).
 // dice3d() throws dice that land on given values; fx() (§5) calls it. Surfaces and numerals are drawn on canvases
 // once and cached in D3.tex; shapes are cached in D3.geo.
-// Defines: D3, d3Ready, d3Size, d3Lights, d3Die, d3FacePose, dice3d, DICE_SETS, DICE_GROUPS, DICE_LOOK, DEFAULT_DICE, DICE_PREVIEW, diceSet,
+// Defines: D3, D3_LABELS, d3Used, d3Forget, d3Ready, d3Size, d3Lights, d3Die, d3FacePose, dice3d, DICE_SETS, DICE_GROUPS, DICE_LOOK, DEFAULT_DICE, DICE_PREVIEW, diceSet,
 //   d3Legible and d3Contrast (numerals readable on the built-in sets),
 //   the player's own sets (CD_*, cdClean, cdEntry, cdLoad, cdSave, cdSet, cdSets, cdFont, DICE_CUSTOM; editor in §18b),
 //   and small roll-card helpers (d20Dice, asDice, flipKeys, dieF).
@@ -307,8 +307,24 @@ function d3Grain(){
 // for busy surfaces; pips for sets with pips:true on a d6. font / scale: the look's numeral font (default Pirata One).
 // 6 and 9 get an underline. fit: shrink a numeral that would run off its face (the players' own sets can make the
 // numbers bigger, §18b); the other sets never set it, so their faces stay exactly as they were.
+// Numerals are the one cache that grows with use: every colour and font of every set thrown here (yours, the
+// previews, the other players' own sets at a table) adds a texture per face, kept on the GPU (#315, review J5: 2,000
+// textures and ~125 MB of canvases after 200 rolls with other players' sets). So they are kept least-recently-used,
+// at most D3_LABELS (about three full sets), and a dropped one is disposed. A die on screen whose label was dropped
+// meanwhile still draws: three.js uploads a disposed texture again the next time it is used.
+const D3_LABELS = 256;
+// note that label key was just used; drop (and dispose) the oldest beyond the cap
+function d3Used(key){
+  const o = D3.lru || (D3.lru = new Map()); o.delete(key); o.set(key, 1);
+  while (o.size > D3_LABELS) d3Forget(o.keys().next().value);
+}
+// remove a cached texture (or a {map, glow / ember} pair) and free its GPU memory
+function d3Forget(key){
+  const t = D3.tex[key]; delete D3.tex[key]; if (D3.lru) D3.lru.delete(key);
+  [t, t && t.map, t && t.glow, t && t.ember].forEach(x => { if (x && typeof x.dispose === 'function') try { x.dispose(); } catch (_) {} });
+}
 function d3Label(text, ink, rim, pips, bold, font, scale, fit){
-  const key = text + ink + rim + (pips?'p':'') + (bold?'b':'') + (font||'') + (scale||'') + (fit?'f':''); if (D3.tex[key]) return D3.tex[key];
+  const key = text + ink + rim + (pips?'p':'') + (bold?'b':'') + (font||'') + (scale||'') + (fit?'f':''); if (D3.tex[key]) { d3Used(key); return D3.tex[key]; }
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
   if (pips) {
     const P = {1:[[64,64]],2:[[36,36],[92,92]],3:[[34,34],[64,64],[94,94]],4:[[36,36],[92,36],[36,92],[92,92]],5:[[34,34],[94,34],[64,64],[34,94],[94,94]],6:[[38,30],[90,30],[38,64],[90,64],[38,98],[90,98]]}[+text] || [];
@@ -322,7 +338,7 @@ function d3Label(text, ink, rim, pips, bold, font, scale, fit){
     } else { x.fillStyle = rim; x.fillText(text, 66, 72); x.fillStyle = ink; x.fillText(text, 64, 69); }
     if (text === '6' || text === '9') x.fillRect(44, 110, 40, 6);
   }
-  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return (D3.tex[key] = t);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; D3.tex[key] = t; d3Used(key); return t;
 }
 // ── Dice sets ──────────────────────────────────────────────────────────────────────────────────────────────
 // Dice sets come from the theme (see #themes). Every die in a set shares one look; picked in the ☰ menu.
@@ -497,7 +513,7 @@ function cdFont(k){
   const F = CD_FONTS[k]; if (!F || !document.fonts) return Promise.resolve();
   const spec = (F.bold ? '700 ' : '') + '66px ' + F.stack;
   try { if (document.fonts.check(spec)) return Promise.resolve(); } catch (_) {}
-  return document.fonts.load(spec).then(() => { Object.keys(D3.tex).forEach(key => { if (key.includes(F.stack)) delete D3.tex[key]; }); }, () => {});
+  return document.fonts.load(spec).then(() => { Object.keys(D3.tex).forEach(key => { if (key.includes(F.stack)) d3Forget(key); }); }, () => {});   // (disposed, not just dropped: #315)
 }
 // The material for a player's set by its finish (r128's MeshPhysicalMaterial has clearcoat, sheen and transmission;
 // transmission there lets the background through where there's no highlight, which reads as glass). Every one uses

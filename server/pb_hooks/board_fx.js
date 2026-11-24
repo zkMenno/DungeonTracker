@@ -89,6 +89,22 @@ function mayFx(op, fx, who, locked) {
   return fx && who.mine.indexOf(fx.by) >= 0 ? null : "fxNotYours";
 }
 
+// Summons' names (#291 job 2): the new ones numbered against every summon on the board of the same plain name, the way
+// board_utils.nextName says (Owl alone; Owl 1 and Owl 2 once there are two). tokens: the board's tokens with the new
+// summons at the end; ids: the new summons' ids. Returns the tokens with the names set (copies, never the input).
+function numberSummons(tokens, ids) {
+  const U = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_utils.js");
+  const out = (tokens || []).map(t => Object.assign({}, t)), fresh = new Set(ids || []), done = [];
+  const old = out.filter(t => t.k === "s" && !fresh.has(t.id));
+  for (const t of out) {
+    if (t.k !== "s" || !fresh.has(t.id)) continue;
+    const base = U.baseName(t.n);
+    t.n = U.nextName(old.concat(done), base, (c, n) => { c.n = n; });
+    done.push(t);
+  }
+  return out;
+}
+
 // Place: the new fx and tokens, or {err}. A caster has at most 4, a board 12; summons count toward the 60 tokens.
 // An emanation's "on" must be a token on the board (it follows it), else it's dropped.
 function place(fxList, tokens, f, summons) {
@@ -205,5 +221,5 @@ function inside(f, tokens) {
   }).map(t => t.id);
 }
 
-module.exports = { checkFx, checkSummons, mayFx, place, move, remove, concEnded, casterGone, onGone, roundsUp, aimedOut, prune, expired,
+module.exports = { numberSummons, checkFx, checkSummons, mayFx, place, move, remove, concEnded, casterGone, onGone, roundsUp, aimedOut, prune, expired,
   fitHistory, history, inside, fxId, sumId, bytes, MAX_FX, MAX_PER_CASTER, MAX_SUMMONS, AIM_MS };

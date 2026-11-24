@@ -306,11 +306,21 @@
       if (sel === f.id) closeSel();
       if (ownRemoved.delete(f.id) || f.i) continue;   // your own Remove, or an aiming guide running out: nothing to say
       const c = (S.tokens || []).find(t => t.k === 'c' && t.id === f.by);
-      const conc = f.conc && !(c && c.readable && c.conc === f.sp);
-      B.toast(conc ? '{{plain:board.fx.endedConc name=' + f.sp + '}}' : '{{plain:board.fx.ended name=' + f.sp + '}}');
+      if (f.conc && c && c.readable && c.conc === f.sp) { endedLater.set(f.id, { f, at: Date.now() }); continue; }   // the caster's summary may still lag: see below
+      B.toast(f.conc ? '{{plain:board.fx.endedConc name=' + f.sp + '}}' : '{{plain:board.fx.ended name=' + f.sp + '}}');
+    }
+    // An area whose caster still showed that concentration when it went: the board's party summary (where other seats'
+    // concentration comes from since #265) can arrive in the save after the area's removal. Ended by concentration if
+    // the summary drops it within a second, else removed by someone.
+    for (const [id, x] of endedLater) {
+      const c = (S.tokens || []).find(t => t.k === 'c' && t.id === x.f.by), still = c && c.readable && c.conc === x.f.sp;
+      if (!still) { endedLater.delete(id); B.toast('{{plain:board.fx.endedConc name=' + x.f.sp + '}}'); }
+      else if (Date.now() - x.at > 1000) { endedLater.delete(id); B.toast('{{plain:board.fx.ended name=' + x.f.sp + '}}'); }
+      else setTimeout(() => draw(), 1050);
     }
     seenFx = now.slice();
   }
+  const endedLater = new Map();
 
   // ── Aiming, after the sheet's 📍 Place on board (#place=… in the address) ────────────────────────────────
   // The sheet sends the spell as cast: {c caster's character id, sp, lvl, base, sh D&D Beyond's shape, ft its size,
@@ -458,9 +468,21 @@
   // ── Listening to the board ───────────────────────────────────────────────────────────────────────────────
   B.fx.on('draw', () => draw());
   B.fx.on('move', e => { if (!e.slide) return; slideIds.add(e.id); setTimeout(() => { slideIds.delete(e.id); }, 270); });
-  let viewRaf = 0;   // a zoom: handles and labels keep their screen size at once (--iz), the labels' widths on the next frame
-  B.view.on(v => { const T = top(); if (T) T.style.setProperty('--iz', String(1 / (v.z || 1))); const L = layer(); if (L) L.classList.toggle('calm', !!(S.phone && v.z < 0.5));
-    if (!viewRaf) viewRaf = requestAnimationFrame(() => { viewRaf = 0; draw(); }); });
+  // a zoom: handles and labels keep their screen size at once (--iz), the labels' widths once the zoom rests. A pan
+  // changes nothing here (areas, marks and handles sit in world space): no redraw, no --iz (#265: on every pan frame
+  // the whole layer was rebuilt and every label restyled)
+  let viewRaf = 0, lastZ = B.view.get().z;
+  B.view.on(v => { if (v.z === lastZ) return; lastZ = v.z;
+    const T = top(); if (T) T.style.setProperty('--iz', String(1 / (v.z || 1))); const L = layer(); if (L) L.classList.toggle('calm', !!(S.phone && v.z < 0.5));
+    clearTimeout(viewRaf); viewRaf = setTimeout(draw, 120); });   // the full redraw once the zoom rests (#265: it ran on every zoom frame)
+  // Rest when quiet (#265, Menno 24 Nov): after 30 s with no touch, key or change on this board, the areas show their
+  // still texture (.quiet, like ☰ → Board effects: Still), so an idle tablet stops drawing the loops all night; the next
+  // touch or change wakes them. (Measured: an idle laptop board with 3 looping areas, about half a core just drawing.)
+  const QUIET_MS = 30000; let quietT = 0;
+  const wake = () => { clearTimeout(quietT); const L = layer(); if (L && L.classList.contains('quiet')) L.classList.remove('quiet');
+    quietT = setTimeout(() => { const L2 = layer(); if (L2) L2.classList.add('quiet'); }, QUIET_MS); };
+  for (const ev of ['pointerdown', 'keydown', 'wheel']) addEventListener(ev, wake, { passive: true, capture: true });
+  B.fx.on('draw', wake); wake();
   { const T = top(); if (T) T.style.setProperty('--iz', String(1 / (B.view.get().z || 1))); }
   REDUCE.addEventListener('change', draw);
   addEventListener('storage', e => { if (e.key === 'dt-board-fx') draw(); });

@@ -103,13 +103,16 @@ check('a board tablet of this table (its link live)', bool(G), J)
 s, r = cv(G, 'move', id=C1, x=13, y=4); check('the tablet moves a cover (as it moves tokens)', s == 200, r)
 s, r = cv(G, 'place', cover=ROOM()); check('…but can\'t add one (400)', s == 400, r)
 s, r = cv(G, 'remove', id=C1); check('…nor remove one', s == 400, r)
-und = view().get('undo') or []
+und = [(view().get('hist') or {}).get('lu') or {}]   # the history's last entry (the lists stay on the server: #329)
 check('its move is signed "tablet" in the shared history', any(e.get('v') == C1 and e.get('by') == 'tablet' for e in und), und[-2:])
 req('POST', '/api/board/link/end', {'table': T}, td)
 
 # ── The cap ───────────────────────────────────────────────────────────────────────────
-n = len(covers())
-for i in range(30 - n): cv(td, 'place', cover=ROOM(x=-100 + i, w=1, h=1))
+# filled to 30 by the test superuser, not by 30 calls: the board routes share 240 calls a minute per address, and the
+# full suite runs the other board tests on the same server just before this one
+have = covers()
+fill = have + [dict(have[0], id='v%08d' % i, x=-100 + i, w=1, h=1) for i in range(30 - len(have))]
+req('PATCH', '/api/collections/boards/records/' + BID, {'covers': fill}, SU)
 check('30 covers on the board', len(covers()) == 30, len(covers()))
 s, r = cv(td, 'place', cover=ROOM()); check('a 31st is refused (400)', s == 400 and '30 covers' in json.dumps(r) and len(covers()) == 30, r)
 

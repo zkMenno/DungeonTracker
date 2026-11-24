@@ -1,0 +1,7 @@
+{
+ "about": "Intended differences for tools/test/engine-diff.js. Each entry: the issue that made the change, why, and regexes on kind (data, derive, text, state, state-text), fixture, path, old and new; a difference every given regex matches is approved. Keep the regexes as tight as the change: an entry that matches anything hides real differences.",
+ "approved": [
+  { "issue": 129, "why": "Metric texts: D&D Beyond's miles, inches and pounds in feature and item texts read in km, cm and kg (1.5 km a mile, 2.5 cm an inch, lbToKg)",
+    "kind": "^(text|state-text)$", "old": "^\\d+(\\.\\d+)? (miles?|inch(es)?|pounds?|lb)$", "new": "^\\d+(\\.\\d+)? (km|cm|kg)$" }
+ ]
+}

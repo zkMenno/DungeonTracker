@@ -23,6 +23,24 @@ const int = (v, lo, hi) => { const n = Number(v); if (!Number.isInteger(n) || n 
 // a name as the board shows it: at most 60 characters, "<" made harmless, no line breaks (the fight is cleaned already)
 const name = s => Array.from(String(s == null ? "" : s).replace(/</g, "‹").replace(/\s+/g, " ").trim()).slice(0, 60).join("") || "?";
 
+// Creature names (#291 job 2, Menno 19 Nov): a creature alone on the board is just its name ("Owl"); once there are
+// two, they're numbered (Owl 1, Owl 2), the lowest free number first, and the one that was alone becomes "Owl 1". A
+// name someone gave (a nickname: anything but the plain name or the plain name and a number) is never renumbered.
+// The DM screen numbers its enemies the same way (web/dm-foes-fight.js deployType).
+// list: the creatures of the same kind already there ({n}); base: the new one's plain name; set(c, name) renames one.
+// Returns the new one's name.
+const autoName = (n, base) => n === base || (n.slice(0, base.length + 1) === base + " " && /^[1-9][0-9]{0,2}$/.test(n.slice(base.length + 1)));
+function nextName(list, base, set) {
+  const auto = (list || []).filter(c => c && typeof c.n === "string" && autoName(c.n, base));
+  if (!auto.length) return base;
+  const used = new Set(auto.map(c => (c.n === base ? 0 : Number(c.n.slice(base.length + 1)))));
+  const free = () => { let k = 1; while (used.has(k)) k++; used.add(k); return k; };
+  for (const c of auto) if (c.n === base) set(c, base + " " + free());
+  return base + " " + free();
+}
+// a creature's plain name, short enough that " 999" still fits the 60 characters
+const baseName = s => Array.from(name(s)).slice(0, 56).join("");
+
 // The grid: sq = the map's pixels per square (20–400), ox/oy = where the first line lies (0 to sq-1), show.
 function checkGrid(g) {
   if (!g || typeof g !== "object" || Array.isArray(g)) throw new Error("board: bad grid");
@@ -54,6 +72,7 @@ function applyLayout(tokens, b, seated, copies) {
     const t = checkToken(raw);
     if (t.k === "c" ? seated.indexOf(t.id) < 0 : copies.indexOf(t.id) < 0) throw new Error("board: not at this table");
     const i = out.findIndex(o => o.id === t.id);
+    if (i >= 0 && typeof out[i].n === "string") t.n = out[i].n;   // a nickname (#291) stays through a size or speed change
     if (i >= 0) out[i] = t; else out.push(t);
   }
   if (out.length > MAX_TOKENS) throw new Error("board: at most 60 tokens");
@@ -209,6 +228,23 @@ function monsterOf(type) {
   return DRAWN.indexOf(m[1]) >= 0 ? m[1] : "";
 }
 
+// An everyday NPC's own role icon (#332, data/art/icons-npc/): a type the DM took from the book as a role (#293,
+// role "innkeeper", its stat block a Commoner's) shows that role's drawing, with its species and age as marks, instead
+// of the stat block's monster icon. Same rules as monsterOf: only while the DM hasn't chosen a look, and only for a
+// drawn role (server/pb_hooks/npc_drawn.js, written by tools/art/icons.py). null when it doesn't apply.
+// Species and age go only with a role (human and adult are the plain drawing: never sent).
+const NPC_SP = ["aasimar", "dragonborn", "dwarf", "elf", "gnome", "goliath", "halfling", "orc", "tiefling"];
+let NPC_DRAWN = null;
+function npcOf(type) {
+  if (!type || typeof type !== "object" || type.look || typeof type.role !== "string") return null;
+  if (!NPC_DRAWN) NPC_DRAWN = require((typeof __hooks === "undefined" ? "." : __hooks) + "/npc_drawn.js");
+  if (NPC_DRAWN.indexOf(type.role) < 0) return null;
+  const o = { nr: type.role };
+  if (NPC_SP.indexOf(type.sp) >= 0) o.ns = type.sp;
+  if (type.age === "young" || type.age === "old") o.na = type.age;
+  return o;
+}
+
 // What players may know of the DM's fight (decision 1, 18 Nov; levels per copy since #263, Menno 19 Nov): the DM picks
 // for each copy (copy.vis, stored in the fight) what players see of it:
 //   "h" Hidden: not in the summary at all (so its token leaves the board too, board_hooks.foesToBoard), nor on the
@@ -232,8 +268,9 @@ function foesSummary(fight, pics) {
     const o = { id: c.id, n: name(c.name), b: hp > 0 && hp * 2 < max, d: hp <= 0, cond: CONDS.filter(n => Array.isArray(c.cond) && c.cond.indexOf(n) >= 0) };
     const ic = lookOf(Object.prototype.hasOwnProperty.call(types, c.t) ? types[c.t] : null);
     if (ic) o.ic = ic;
-    const mi = monsterOf(Object.prototype.hasOwnProperty.call(types, c.t) ? types[c.t] : null);
-    if (mi) o.mi = mi;
+    const ty = Object.prototype.hasOwnProperty.call(types, c.t) ? types[c.t] : null, npc = npcOf(ty);
+    if (npc) Object.assign(o, npc);   // an everyday NPC: its role's icon and marks (#332), not its stat block's
+    else { const mi = monsterOf(ty); if (mi) o.mi = mi; }
     const pv = pics && typeof c.t === "string" && Object.prototype.hasOwnProperty.call(pics, c.t) ? pics[c.t] : "";
     if (typeof pv === "string" && /^[a-z0-9]{1,16}$/.test(pv)) o.pv = pv;
     if (v === "p") o.p = hp <= 0 ? 0 : Math.min(10, Math.max(1, Math.round(hp / max * 10)));
@@ -269,14 +306,16 @@ function turnsSeen(turns, fight, hiddenName) {
   return Object.assign({}, turns, { list, cur });
 }
 
-// The board link (#240, decision 4): a 6-letter code the DM's screen shows for a shared tablet. Letters only, without
-// I, L and O (read as 1 and 0 on a tablet across the table): 23^6, about 148 million codes, against at most 10 wrong
-// tries per address and 200 site-wide every 15 minutes (board_hooks.js).
-const CODE_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ", CODE_LEN = 6;
+// The board link (#240, decision 4): an 8-letter code the DM's screen shows for a shared tablet, as "ABCD EFGH" (#320,
+// Menno 24 Nov; 6 letters until then). Letters only, without I, L and O (read as 1 and 0 on a tablet across the table):
+// 23^8, about 78 billion codes, so guessing needs no site-wide refusal (which let ~20 addresses lock every tablet out).
+// Per address: at most 10 wrong tries in 15 minutes (board_hooks.js join). A 6-letter code is still taken: links made
+// before the change keep working until they run out (12 h); only those tries still count against the old site-wide cap.
+const CODE_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ", CODE_LEN = 8, OLD_LEN = 6;
 // what someone typed, as a code: spaces and dashes dropped, upper case; "" when it can't be one (counted as wrong)
 function cleanCode(s) {
   const c = String(s == null ? "" : s).toUpperCase().replace(/[\s-]/g, "");
-  return c.length === CODE_LEN && Array.from(c).every(ch => CODE_ABC.indexOf(ch) >= 0) ? c : "";
+  return (c.length === CODE_LEN || c.length === OLD_LEN) && Array.from(c).every(ch => CODE_ABC.indexOf(ch) >= 0) ? c : "";
 }
 // whom a wrong code is counted against: an IPv4 address, or an IPv6 /64 (one home or phone line gets a whole /64)
 function addrKey(ip) {
@@ -330,4 +369,24 @@ function applyHp(s, hpMax, b, now) {
   return f;
 }
 
-module.exports = { LOOKS, lookOf, monsterOf, name, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };
+// Two JSON values alike whatever the order of their keys. PocketBase hands a stored JSON field back with its object keys
+// sorted, so JSON.stringify(stored) never equals JSON.stringify(fresh) when the fresh one was built in another order:
+// every "nothing changed: no write" check compared that way wrote anyway (#329: each board open wrote the board and
+// sent it to every screen at the table).
+function canon(v) {
+  if (Array.isArray(v)) return "[" + v.map(canon).join(",") + "]";
+  if (v && typeof v === "object") return "{" + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}";
+  return v === undefined ? "null" : JSON.stringify(v);
+}
+const sameJson = (a, b) => canon(a) === canon(b);
+
+// What screens get of the shared history (#329): the undo and redo lists stay on the server (hidden fields, up to 16 KB
+// each, and they went to every screen on every change); screens get their lengths and last entries, which is all
+// web/board.js needs for the undo and redo buttons, the "undone by" toasts and who moved a token. The routes undo and
+// redo on the server, so no screen ever needs the lists themselves.
+function histOf(undo, redo) {
+  const u = Array.isArray(undo) ? undo : [], r = Array.isArray(redo) ? redo : [];
+  return { u: u.length, r: r.length, lu: u.length ? u[u.length - 1] : null, lr: r.length ? r[r.length - 1] : null };
+}
+
+module.exports = { LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf };

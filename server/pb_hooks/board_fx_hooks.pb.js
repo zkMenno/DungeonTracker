@@ -3,7 +3,8 @@
 // "Phase 2" › "How effects end"; the checks are in board_fx.js, the routes in board.pb.js).
 //   • Concentration: a sheet saved (play, after update) that no longer names a spell ends that character's
 //     concentration effects, and their summons, on every board the character sits at. Casting a second
-//     concentration spell swaps state.conc on the sheet, so it ends the first one the same way.
+//     concentration spell swaps state.conc on the sheet, so it ends the first one the same way. Since #302 this runs
+//     in board.pb.js's tracker hook (board_hooks.js partyFor), in the same board save as the party summary.
 //   • Leaving: a character that gets up from a table (or is deleted, which deletes its seats) takes its effects and
 //     summons off that table's board.
 //   • Aiming guides: an instantaneous area (Fireball's sphere) stays only while it's being aimed; untouched for a
@@ -14,20 +15,8 @@
 // Each handler runs in its own VM, so the shared part (a board re-read and changed inside a transaction, so a
 // placement at the same moment is never lost) is board_hooks.js endFx.
 
-onRecordAfterUpdateSuccess((e) => {
-  try {
-    const F = require(`${__hooks}/board_fx.js`), c = e.record.getString("character");
-    // cheap first: only boards at the character's tables that hold an effect of theirs (most saves stop here)
-    const tables = e.app.findRecordsByFilter("memberships", "character = {:c}", "", 50, 0, { c }).map(m => m.getString("table"));
-    const boards = [];
-    for (const t of tables) { try { const b = e.app.findFirstRecordByFilter("boards", "table = {:t} && fx ~ {:c}", { t, c }); boards.push(b.id); } catch (_) {} }
-    if (boards.length) {
-      let conc = null; try { conc = (JSON.parse(e.record.getString("state") || "{}") || {}).conc || null; } catch (_) {}
-      for (const id of boards) require(`${__hooks}/board_hooks.js`).endFx(e.app, id, (fx, tk) => F.concEnded(fx, tk, c, conc));
-    }
-  } catch (err) { console.log("board fx concentration: " + err); }
-  e.next();
-}, "play");
+// (Concentration's end is written with the party summary, in the same board save: board.pb.js's tracker hook and
+// board_hooks.js partyFor, #302.)
 
 onRecordAfterDeleteSuccess((e) => {
   try {

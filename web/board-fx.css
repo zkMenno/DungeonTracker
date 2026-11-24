@@ -2,7 +2,8 @@
    effect. Areas sit in #bfx (world space, under the tokens), marks, labels and handles in #bfxtop (over them). Only
    transform and opacity animate (DESIGN.md §4): puffs drift 6–8 s, flames flicker .4–.6 s, motes turn once in 6 s, all
    linear (P2-4 a, a gentle loop while the spell lasts). Still (☰ → Board effects), reduced motion, a phone below 0.5
-   zoom (.calm) and the oldest effects past 120 moving parts (.rest) show the shape with a printed texture instead.
+   zoom (.calm), a board left alone for 30 s (.quiet, #265) and the oldest effects past 120 moving parts (.rest) show
+   the shape with a printed texture instead.
    Colours: --fxc per effect, from its damage type or #255's hue (board-fx.js HUES). */
 .bfxa{position:absolute;left:0;top:0;pointer-events:none;transition:opacity 300ms var(--ease-out),scale 200ms var(--ease-out)}
 @starting-style{.bfxa{opacity:0;scale:.95}}
@@ -33,8 +34,8 @@
 @keyframes bfx-flick{from{transform:scaleY(.82);opacity:.75}to{transform:scaleY(1.1);opacity:1}}
 @keyframes bfx-turn{to{transform:rotate(360deg)}}
 /* still: the shape with a printed texture, nothing moving */
-:is(.bfx.still,.bfx.calm,.bfxa.rest) .bfxd,:is(.bfx.still,.bfx.calm,.bfxa.rest) .bfxmotes{display:none}
-:is(.bfx.still,.bfxa.rest) .bfxs{background-image:radial-gradient(color-mix(in srgb,var(--fxc) 55%,transparent) 1.5px,transparent 1.7px),
+:is(.bfx.still,.bfx.calm,.bfx.quiet,.bfxa.rest) .bfxd,:is(.bfx.still,.bfx.calm,.bfx.quiet,.bfxa.rest) .bfxmotes{display:none}
+:is(.bfx.still,.bfx.quiet,.bfxa.rest) .bfxs{background-image:radial-gradient(color-mix(in srgb,var(--fxc) 55%,transparent) 1.5px,transparent 1.7px),
   radial-gradient(circle,color-mix(in srgb,var(--fxc) 30%,transparent),color-mix(in srgb,var(--fxc) 20%,transparent));background-size:14px 14px,100% 100%}
 @media (prefers-reduced-motion:reduce){
   .bfxa,.bfxa.slide{transition:opacity 150ms ease}

@@ -9,6 +9,7 @@
 //   • POST /api/board/layout {table, grid?, locked?, place?, remove?, maps?} → {board, maps}: the DM's set-up
 //   • POST /api/board/fx     {table, op, …}             → {board}: spell areas and summons (phase 2, below)
 //   • POST /api/board/cover  {table, op, …}             → {board}: cover shapes, a simple fog (#291, at the end)
+//   • POST /api/board/name   {table, id, n}             → {board}: renames a character's or a summon's token (#291, at the end)
 //   • POST /api/board/undo   {table}  / POST /api/board/redo {table} → {board, done}: anyone at the table steps the
 //       shared history back or forward (10 deep); in a fight an undone move gives its squares back. Locked: DM only.
 //   • GET  /api/board/pic/{table}/{character}?token=… : a seated character's uploaded portrait, for whoever reads the
@@ -83,7 +84,20 @@ routerAdd("POST", "/api/board/layout", (e) => {
       const seated = tx.findRecordsByFilter("memberships", "table = {:t}", "", 0, 0, { t: T.id }).map(m => m.getString("character"));
       let copies = [];
       try { const f = tx.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: T.id, me: at.me }); copies = ((B.J(f, "data") || {}).copies || []).filter(c => c && c.vis !== "h").map(c => c.id); } catch (_) {}   // a Hidden copy (#263) can't go on the board
-      try { rec.set("tokens", bu.applyLayout(B.J(rec, "tokens"), b, seated, copies)); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
+      const had = B.J(rec, "tokens") || [];
+      let tokens; try { tokens = bu.applyLayout(had, b, seated, copies); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
+      // a spell area riding on a token taken off (an aura, Find Familiar's emanation) ends with its summons, as when an
+      // enemy is hidden (foesToBoard): it would otherwise float where the token was (#313, DTS-DATA-002)
+      const off = had.map(t => t.id).filter(id => !tokens.some(t => t.id === id));
+      const r = off.length ? require(`${__hooks}/board_fx.js`).onGone(B.J(rec, "fx") || [], tokens, off) : null;
+      if (r) { rec.set("fx", r.fx); tokens = r.tokens; }
+      // and its undo and redo entries and squares moved this turn go too (as in foesToBoard): placed again later, an
+      // Undo would otherwise jump it back to a square from before it was taken off (review of #313)
+      if (off.length) {
+        for (const f of ["undo", "redo"]) { const h = B.J(rec, f); if (Array.isArray(h)) rec.set(f, h.filter(x => !x || off.indexOf(x.id) < 0)); }
+        const turn = B.J(rec, "turn"); if (turn && turn.used && typeof turn.used === "object") { off.forEach(id => delete turn.used[id]); rec.set("turn", turn); }
+      }
+      rec.set("tokens", tokens);
     }
     rec.set("v", rec.getInt("v") + 1); tx.save(rec);
     for (const p of places) {
@@ -108,13 +122,40 @@ routerAdd("POST", "/api/board/redo", (e) => require(`${__hooks}/board_hooks.js`)
 // (each hook runs in its own VM, so each one require()s its helper itself: no shared closure; even a helper that
 // fails to load never fails the save behind it)
 onRecordAfterCreateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "play", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "play");
-// A tracker save writes the summary BEFORE the rest of the chain (board_fx_hooks.pb.js ends concentration effects there):
-// the board then hears "concentration over" before the spell area goes, so it says why it ended (batch 2026-11-19-d)
-onRecordAfterUpdateSuccess((e) => { try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "play", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } e.next(); }, "play");
+// A tracker save writes the summary and ends the concentration spell areas its sheet no longer names in ONE board save
+// (#302): the board hears "concentration over" and "the spell area went" together, so it says why it ended. (Two saves,
+// summary first, still reached boards in either order.)
+onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "play-update", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "play");
 onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "char", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "characters");
 onRecordAfterCreateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "seat", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");
 onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "seat", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");
 onRecordAfterDeleteSuccess((e) => { e.next(); try { const B = require(`${__hooks}/board_hooks.js`); B.partySafe(e.app, "seat", e.record); B.linksOnLeave(e.app, e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");   // and a leaving host's board links end (#266)
+// What screens get of the shared history (#329 item 2; pb_migrations/1764600000_board_hist.js): undo and redo are
+// hidden fields, and every save that changes them writes their summary (hist: lengths and last entries) in the same
+// save, whichever route or hook made it. A save that leaves the lists alone parses nothing.
+onRecordCreate((e) => {
+  try { const bu = require(`${__hooks}/board_utils.js`), L = f => { try { return JSON.parse(e.record.getString(f) || "null"); } catch (_) { return null; } };
+    e.record.set("hist", bu.histOf(L("undo"), L("redo"))); } catch (err) { e.app.logger().warn("board hist", "error", String(err)); }
+  e.next();
+}, "boards");
+onRecordUpdate((e) => {
+  const was = e.record.original();
+  if (e.record.getString("undo") !== was.getString("undo") || e.record.getString("redo") !== was.getString("redo") || !e.record.getString("hist") || e.record.getString("hist") === "null") {
+    try { const bu = require(`${__hooks}/board_utils.js`), L = f => { try { return JSON.parse(e.record.getString(f) || "null"); } catch (_) { return null; } };
+      e.record.set("hist", bu.histOf(L("undo"), L("redo"))); } catch (err) { e.app.logger().warn("board hist", "error", String(err)); }
+  }
+  e.next();
+}, "boards");
+// The DM changed (stepped down, handed over, or ended by the nightly re-check; any path, the dashboard too): the old
+// DM's board links and their tablets end in the same save (#272; board_hooks.js linksOnDmChange). A failure here never
+// fails the change of DM: it's logged, and the read rules refuse those tablets anyway (1764400000_board_links_host.js).
+onRecordUpdate((e) => {
+  const was = e.record.original().getString("dm");
+  e.next();
+  if (was && was !== e.record.getString("dm")) {
+    try { require(`${__hooks}/board_hooks.js`).linksOnDmChange(e.app, e.record.id, was); } catch (err) { e.app.logger().warn("board links on DM change", "table", e.record.id, "error", String(err)); }
+  }
+}, "tables");
 routerAdd("GET", "/api/board/pic/{table}/{character}", (e) => require(`${__hooks}/board_hooks.js`).pic(e));
 // the DM's own token picture of an enemy on the board (#278 job 2): same readers as the board; refreshed live on change
 routerAdd("GET", "/api/board/foe/{table}/{copy}", (e) => require(`${__hooks}/board_hooks.js`).foePic(e));
@@ -192,9 +233,9 @@ routerAdd("POST", "/api/board/fx", (e) => {
         if (isDm && f.by !== "dm") {   // the DM places for a character seated at this table only
           try { tx.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: T.id, c: f.by }); } catch (_) { why = "fxNotYours"; return; }
         }
-        const r = F.place(fx, tokens, f, F.checkSummons(b.summons, f, () => newId("s")));
+        const sm = F.checkSummons(b.summons, f, () => newId("s")), r = F.place(fx, tokens, f, sm);
         if (r.err) { why = r.err; return; }
-        fx = r.fx; tokens = r.tokens;
+        fx = r.fx; tokens = F.numberSummons(r.tokens, sm.map(x => x.id));   // Owl, or Owl 1 and Owl 2 (#291)
       } else if (op === "hp") {
         const t = tokens.find(x => x.id === b.id && x.k === "s");
         if (!t) { why = "noToken"; return; }
@@ -273,3 +314,40 @@ routerAdd("POST", "/api/board/cover", (e) => {
   if (why) throw new BadRequestError(B.TEXT[why] || B.TEXT.coverDm);
   return e.json(200, { board: B.out(rec) });
 }, $apis.requireAuth("users", "board_guests"));
+
+// POST /api/board/name {table, id, n} → {board}: a token's name on the board (#291 job 2; roles: the project doc
+// claude/map-mode-parity.md "Roles", Menno 19 Nov: the DM renames any token, a player their own character and their own
+// summons; the central screen of #292 gets the DM's rights when it exists, the board tablet none for now).
+//   • a character's token: n becomes its name on the board only (the sheet keeps its own); "" puts the sheet's name back
+//   • a summon's token: n is its name ("" is refused: a summon has no other name to fall back to)
+// Enemies and NPCs are the DM's fight copies: the board renames them through the fight (POST /api/foes/fight), so the
+// DM screen and every board say the same. Names are cleaned as every board name is (board_utils.name: 60 characters,
+// "<" made harmless, no line breaks). Renaming isn't moving: the DM's lock doesn't stop it.
+routerAdd("POST", "/api/board/name", (e) => {
+  const B = require(`${__hooks}/board_hooks.js`), U = require(`${__hooks}/board_utils.js`);
+  const at = B.access(e), b = e.requestInfo().body || {};
+  if (at.guest) throw new NotFoundError("{{plain:server.table.notThere}}");
+  if (typeof b.id !== "string" || typeof b.n !== "string" || b.n.length > 400) throw new BadRequestError("board: bad name");
+  const raw = b.n.replace(/\s+/g, " ").trim();
+  let rec = null, why = "";
+  $app.runInTransaction(tx => {
+    const T = tx.findRecordById("tables", at.t.id), isDm = T.getString("dm") === at.me;
+    const mine = tx.findRecordsByFilter("memberships", "table = {:t} && user = {:me}", "", 0, 0, { t: T.id, me: at.me }).map(m => m.getString("character"));
+    if (!isDm && !mine.length) { why = "gone"; return; }
+    rec = B.boardOf(tx, T.id, false);
+    const tokens = rec ? B.J(rec, "tokens") || [] : [], t = tokens.find(x => x.id === b.id);
+    if (!t || t.k === "f") { why = "noToken"; return; }
+    if (!isDm && mine.indexOf(t.k === "s" ? t.of : t.id) < 0) { why = "nameNotYours"; return; }
+    if (t.k === "s" && !raw) { why = "nameEmpty"; return; }
+    const next = tokens.map(x => {
+      if (x !== t) return x;
+      const o = Object.assign({}, x);
+      if (raw) o.n = U.name(raw); else delete o.n;
+      return o;
+    });
+    rec.set("tokens", next); rec.set("v", rec.getInt("v") + 1); tx.save(rec);
+  });
+  if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
+  if (why) throw new BadRequestError(B.TEXT[why] || B.TEXT.nameNotYours);
+  return e.json(200, { board: B.out(rec) });
+}, $apis.requireAuth("users"));

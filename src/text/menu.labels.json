@@ -598,7 +598,9 @@
     "replaceMany": "Question before bringing a tracker over: several notes",
     "broughtOne": "Message after bringing a tracker over, one note",
     "broughtMany": "Message after bringing a tracker over, several notes",
-    "broughtNone": "Message after bringing a tracker over, no notes"
+    "broughtNone": "Message after bringing a tracker over, no notes",
+    "noteFailedOne": "After bringing a tracker over: one note the server refused",
+    "noteFailedMany": "After bringing a tracker over: several notes the server refused"
   },
   "free": {
     "_": [

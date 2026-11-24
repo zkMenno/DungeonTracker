@@ -20,6 +20,11 @@
   // one roll through the server; returns {vals, d20, total} (or throws). Labels are cut like the DM tray's.
   const roll = (tid, dice, mod, label, kind, hide, mode) => H.api('/api/roll', { table: tid, dice, mode: mode || '', mod, label: txt(label, 80), kind, to: hide ? 'dm' : 'table' });
   const d20Pick = r => r.d20 ? +r.d20.pick : +((r.vals || [])[0] || [])[0];
+  // A roll for copies that are all Hidden (#263's "Hidden" level) goes behind the screen whatever the DM's switch says:
+  // the players don't see those enemies, so their attacks, damage, saves and initiative stay off the table feed too
+  // (#290 item 3, reviewer of batch e). The table feed gets only the usual stub, as for any roll behind the screen.
+  const allHidden = cs => cs.length > 0 && cs.every(c => visOf(c) === 'h');
+  const secret = cs => S.hid || allHidden(cs);
 
   async function rollInitiative(){
     const f = S.fight, todo = f.copies.filter(c => !Object.values(f.init).some(ids => ids.includes(c.id)));
@@ -35,7 +40,7 @@
     try {
       for (const j of jobs) {
         if (S.tid !== tid || S.fight !== f) break;   // the DM moved to another table, or cleared the fight
-        await roll(tid, [{ n: 1, s: 20 }], j.ib, 'Initiative ' + j.name, 'init', false);
+        await roll(tid, [{ n: 1, s: 20 }], j.ib, 'Initiative ' + j.name, 'init', allHidden(j.ids.map(copyOf).filter(Boolean)));
         const key = txt('Initiative ' + j.name, 80).replace(/^initiative\b[\s:·-]*/i, '').toLowerCase();
         f.init[key] = Array.from(new Set((f.init[key] || []).concat(j.ids)));
         saveFight();
@@ -66,7 +71,7 @@
     const tid = S.tid; S.busy = true; S.msg = ''; H.repaint();
     try {
       const m = mixMode(S.mode[c.id] || '', condFx(c, 'attack'));
-      const r = await roll(tid, [{ n: 1, s: 20 }], a.hit, c.name + ': ' + a.n, 'other', S.hid, m);
+      const r = await roll(tid, [{ n: 1, s: 20 }], a.hit, c.name + ': ' + a.n, 'other', secret([c]), m);
       if (S.tid !== tid) return;
       const p = d20Pick(r);
       S.last[c.id] = { i, name: a.n, hit: { total: +r.total, pick: p, mode: m, vals: r.d20 ? r.d20.dice.map(Number) : [p] }, dmg: null };
@@ -79,7 +84,7 @@
     const ty = S.fight.types[c.t]; if (!ty || !c.sp.length || S.busy) return;
     const tid = S.tid, which = c.sp.slice(); S.busy = true; S.msg = ''; H.repaint();
     try {
-      const r = await roll(tid, [{ n: which.length, s: 6 }], 0, c.name + ': ' + '{{plain:home.dm.foes.rechargeWord}}', 'other', S.hid);
+      const r = await roll(tid, [{ n: which.length, s: 6 }], 0, c.name + ': ' + '{{plain:home.dm.foes.rechargeWord}}', 'other', secret([c]));
       if (S.tid !== tid) return;
       const v = ((r.vals || [])[0] || []).map(Number), said = [];
       which.forEach((i, k) => { const a = ty.atk[i], got = v[k] >= a.rc; if (got) c.sp = c.sp.filter(x => x !== i);
@@ -120,7 +125,7 @@
       for (const g of groups) {
         if (S.tid !== tid || S.fight !== f) break;
         const per = g.mode ? 2 : 1, ty = f.types[g.t], name = g.list.length > 1 ? ty.name + ' ×' + g.list.length : g.list[0].name;
-        const r = await roll(tid, [{ n: g.list.length * per, s: 20 }], 0, '{{plain:home.dm.foes.gsLabel ab=' + AB_SHORT[ai] + ' dc=' + dc + '}}' + ' ' + name, 'other', S.hid);
+        const r = await roll(tid, [{ n: g.list.length * per, s: 20 }], 0, '{{plain:home.dm.foes.gsLabel ab=' + AB_SHORT[ai] + ' dc=' + dc + '}}' + ' ' + name, 'other', secret(g.list));
         const v = ((r.vals || [])[0] || []).map(Number);
         g.list.forEach((c, k) => {
           const d = v.slice(k * per, k * per + per), pick = g.mode === 'adv' ? Math.max(...d) : g.mode === 'dis' ? Math.min(...d) : d[0], bonus = saveBonus(ty, ai);
@@ -138,7 +143,7 @@
     if (!dice.length) { L.dmg = { total: p.mod, crit }; return H.repaint(); }   // a flat number ("1") needs no roll
     const tid = S.tid; S.busy = true; S.msg = ''; H.repaint();
     try {
-      const r = await roll(tid, dice, p.mod, c.name + ': ' + a.n + ' ' + '{{plain:home.dm.foes.dmgWord}}' + (crit ? ' (' + '{{plain:home.dm.foes.crit}}' + ')' : ''), 'other', S.hid);
+      const r = await roll(tid, dice, p.mod, c.name + ': ' + a.n + ' ' + '{{plain:home.dm.foes.dmgWord}}' + (crit ? ' (' + '{{plain:home.dm.foes.crit}}' + ')' : ''), 'other', secret([c]));
       if (S.tid !== tid) return;
       L.dmg = { total: +r.total, crit };
     } catch (e) { S.msg = navigator.onLine ? (H.err(e) || '{{plain:home.dm.rollFailed}}') : '{{plain:home.dm.offline}}'; }
@@ -146,6 +151,19 @@
   }
 
   // ── Changing the fight ─────────────────────────────────────────────────────────────────
+  // Names (#291 job 2, Menno 19 Nov; the board numbers summons the same way, server/pb_hooks/board_utils.js nextName):
+  // a copy alone is just its kind's name ("Goblin"); once there are two they're numbered (Goblin 1, Goblin 2), the
+  // lowest free number first, and the one that was alone becomes "Goblin 1". A name the DM gave it (a nickname) is
+  // never renumbered. The board shows these same names (its token pop renames a copy through the fight).
+  const autoName = (n, base) => n === base || (n.slice(0, base.length + 1) === base + ' ' && /^[1-9][0-9]{0,2}$/.test(n.slice(base.length + 1)));
+  function nextName(copies, base){
+    const auto = copies.filter(c => autoName(c.name, base));
+    if (!auto.length) return base;
+    const used = new Set(auto.map(c => (c.name === base ? 0 : +c.name.slice(base.length + 1))));
+    const free = () => { let k = 1; while (used.has(k)) k++; used.add(k); return k; };
+    for (const c of auto) if (c.name === base) c.name = base + ' ' + free();
+    return base + ' ' + free();
+  }
   // n copies of a type already in the fight's types; returns how many went in (0 when the fight is full)
   function deployType(tid, want){
     const f = S.fight, ty = f.types[tid]; if (!ty) return 0;
@@ -156,7 +174,8 @@
       f.num[tid] = (f.num[tid] || 0) + 1;
       let max = ty.hp;
       if (pf) max = Math.max(1, pf.dice.reduce((t, d) => { let s = 0; for (let j = 0; j < d.n; j++) s += rnd(d.s); return t + s; }, pf.mod));
-      f.copies.push({ id: newId(), t: tid, name: txt(ty.name + ' ' + f.num[tid], 60), max: num(max, 1, 9999, 1), hp: num(max, 1, 9999, 1), cond: [], lu: 0, sp: [] });
+      const base = Array.from(txt(ty.name, 60) || '?').slice(0, 56).join('');
+      f.copies.push({ id: newId(), t: tid, name: nextName(f.copies.filter(c => c.t === tid), base), max: num(max, 1, 9999, 1), hp: num(max, 1, 9999, 1), cond: [], lu: 0, sp: [] });
     }
     S.msg = ''; saveFight(); return n;
   }

@@ -1,7 +1,7 @@
 // Monster icons on the map board and the DM screen (#289 job 3: web/board.js paintToken + monsterIcon, the server's
 // board_utils.js monsterOf/foesSummary, web/dm-foes.js lookSvg, /monster-icons/ from tools/art/icons.py). Why: a book
 // enemy should look like itself at a glance on a phone (a goblin, a wolf, an adult red dragon), a homebrew enemy keeps
-// its creature type's icon, a book monster whose family isn't drawn yet falls back to that too, and a phone fetches only
+// its creature type's icon, a book monster whose family isn't drawn falls back to that too (none since #331: the homebrew enemy checks it), and a phone fetches only
 // the drawings its board uses (never the whole set). Pick order: the DM's picture → its own icon → the type icon.
 // The DM (laptop) makes a code table; Pip's player (a phone, 390 × 844) joins. The fight: a goblin (2024 book), a wolf
 // (2014 book), an adult red dragon (2024 book), an aboleth (book, family not drawn in part 1) and a "Mire thing"
@@ -56,16 +56,16 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
   const rec = (await call(a, '/api/board/open', { table: tid })).j;
   const foes = rec && rec.board ? rec.board.foes : null, by = foes ? Object.fromEntries(foes.map(f => [f.id, f])) : {};
   ok('drawn book monsters carry their id', foes && by.gobc1.mi === 'goblin' && by.wlfc1.mi === 'wolf' && by.drgc1.mi === 'adult-red-dragon', foes);
-  ok('a book monster not drawn yet carries no id (its players see the type icon)', foes && !('mi' in by.aboc1) && by.aboc1.ic === 'aberration', by.aboc1);
+  ok('the aboleth (part 4, drawn since #331) carries its id too', foes && by.aboc1.mi === 'aboleth' && by.aboc1.ic === 'aberration', by.aboc1);
   ok('the homebrew enemy carries no id, only its type look', foes && !('mi' in by.mirc1) && by.mirc1.ic === 'aberration', by.mirc1);
   ok('nothing else reaches the players (name, bloodied, down, conditions, look, monster id)', !!foes && foes.every(f => Object.keys(f).every(k => ['id', 'n', 'b', 'd', 'cond', 'ic', 'mi'].includes(k))), foes);
 
   // Pip's phone board, and the files it fetches
   const got = []; a.on('request', r => { const u = new URL(r.url()); if (u.pathname.startsWith('/monster-icons/')) got.push(u.pathname); });
   await a.goto(B + '/board/' + tid); await a.waitForSelector('#bbar'); await a.waitForFunction(() => document.body.classList.contains('ready'));
-  await a.waitForFunction(() => document.querySelectorAll('.btok.foe .blook.mon').length === 4, null, { timeout: 10000 }).catch(() => {});
+  await a.waitForFunction(() => document.querySelectorAll('.btok.foe .blook.mon').length === 5, null, { timeout: 10000 }).catch(() => {});
   await a.evaluate(() => { const b = document.querySelector('[data-act="fit"],#bfit'); if (b) b.click(); });
-  await a.waitForFunction(() => [...document.querySelectorAll('.btok.foe .blook.mon')].filter(s => { try { return s.firstElementChild.getBBox().width > 0; } catch (_) { return false; } }).length === 4, null, { timeout: 10000 }).catch(() => {});
+  await a.waitForFunction(() => [...document.querySelectorAll('.btok.foe .blook.mon')].filter(s => { try { return s.firstElementChild.getBBox().width > 0; } catch (_) { return false; } }).length === 5, null, { timeout: 10000 }).catch(() => {});
   await a.waitForTimeout(400);   // (the fit glides 250 ms; a screenshot moment, not a state to wait on, as e2e-tokenart)
   const seen = () => a.evaluate(() => Object.fromEntries([...document.querySelectorAll('.btok.foe')].map(el => {
     const lk = el.querySelector('.blook'), on = !!lk && !lk.hasAttribute('hidden'), u = on ? lk.firstElementChild : null, m = on ? lk.lastElementChild : null;
@@ -78,13 +78,13 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
   ok('the goblins show the goblin drawing', /^\/monster-icons\/goblin\.svg\?v=[0-9a-f]+#m$/.test(s.gobc1.href) && s.gobc2.href === s.gobc1.href && s.gobc1.mon, s.gobc1);
   ok('the wolf shows the wolf drawing', /\/monster-icons\/wolf\.svg/.test(s.wlfc1.href), s.wlfc1);
   ok('the adult red dragon shows the dragon in red with the adult mark', /\/monster-icons\/dragon\.svg/.test(s.drgc1.href) && /marks\.svg\?v=[0-9a-f]+#k-age3$/.test(s.drgc1.mark) && s.drgc1.acc.toUpperCase() === '#C8452F', s.drgc1);
-  ok('the aboleth (not drawn yet) falls back to the aberration type icon', /token-icons\.svg.*#t-aberration$/.test(s.aboc1.href) && !s.aboc1.mon && !s.aboc1.mark, s.aboc1);
+  ok('the aboleth shows its own drawing (every book monster is drawn since #331)', /\/monster-icons\/aboleth\.svg/.test(s.aboc1.href) && s.aboc1.mon && !s.aboc1.mark, s.aboc1);
   ok('the homebrew enemy shows its type icon', /#t-aberration$/.test(s.mirc1.href) && !s.mirc1.mon, s.mirc1);
   ok('every icon is drawn', Object.values(s).every(x => x.drawn), s);
   ok('badges still tell copies apart (G1, G2, W1)', s.gobc1.badge === 'G1' && s.gobc2.badge === 'G2' && s.wlfc1.badge === 'W1', s);
   ok('a one-square monster icon is readable on a phone (≥ 16 px)', s.gobc1.w >= 16, s.gobc1.w);
   const files = [...new Set(got)].sort();
-  ok('the phone fetched only its own monsters\' drawings, the marks and the index', JSON.stringify(files) === JSON.stringify(['/monster-icons/dragon.svg', '/monster-icons/goblin.svg', '/monster-icons/index.json', '/monster-icons/marks.svg', '/monster-icons/wolf.svg']), files);
+  ok('the phone fetched only its own monsters\' drawings, the marks and the index', JSON.stringify(files) === JSON.stringify(['/monster-icons/aboleth.svg', '/monster-icons/dragon.svg', '/monster-icons/goblin.svg', '/monster-icons/index.json', '/monster-icons/marks.svg', '/monster-icons/wolf.svg']), files);
   await a.evaluate(() => { const e = document.querySelector('#bempty'); if (e) e.style.visibility = 'hidden'; });   // ("no map yet" sits over the tokens; screenshot only)
   await a.screenshot({ path: OUT + '/monicons-phone-light.png' });
   await a.emulateMedia({ colorScheme: 'dark' }); await a.waitForTimeout(150);
@@ -92,19 +92,19 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
 
   // the DM's board
   await d.goto(B + '/board/' + tid); await d.waitForSelector('#bbar'); await d.waitForFunction(() => document.body.classList.contains('ready'));
-  await d.waitForFunction(() => document.querySelectorAll('.btok.foe .blook.mon').length === 4, null, { timeout: 10000 }).catch(() => {});
-  ok('the DM\'s board shows the four drawings', await d.evaluate(() => document.querySelectorAll('.btok.foe .blook.mon:not([hidden])').length) === 4);
+  await d.waitForFunction(() => document.querySelectorAll('.btok.foe .blook.mon').length === 5, null, { timeout: 10000 }).catch(() => {});
+  ok('the DM\'s board shows the five drawings', await d.evaluate(() => document.querySelectorAll('.btok.foe .blook.mon:not([hidden])').length) === 5);
   await d.evaluate(() => { const e = document.querySelector('#bempty'); if (e) e.style.visibility = 'hidden'; });
   await d.screenshot({ path: OUT + '/monicons-dm-board.png' });
 
   // the DM screen's enemy rows: the same looks, small
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmfoes .foerow');
-  await d.waitForFunction(() => document.querySelectorAll('.foerow .foeic.mon').length === 4, null, { timeout: 10000 }).catch(() => {});
+  await d.waitForFunction(() => document.querySelectorAll('.foerow .foeic.mon').length === 5, null, { timeout: 10000 }).catch(() => {});
   const rows = await d.evaluate(() => [...document.querySelectorAll('.foerow')].map(li => { const ic = li.querySelector('.foeic'); let w = 0; try { w = ic ? ic.firstElementChild.getBBox().width : 0; } catch (_) {}
     return { n: li.querySelector('.foename').textContent, mon: !!ic && ic.classList.contains('mon'), href: ic ? ic.firstElementChild.getAttribute('href') : '', drawn: w > 0 }; }));
   const row = n => rows.find(r => r.n === n) || {};
   ok('the DM\'s rows show the goblin, wolf and dragon drawings', /goblin\.svg/.test(row('Goblin 1').href) && /wolf\.svg/.test(row('Wolf 1').href) && /dragon\.svg/.test(row('Adult red dragon 1').href) && rows.filter(r => r.mon).every(r => r.drawn), rows);
-  ok('the aboleth and the homebrew rows show the type icon', /#t-aberration$/.test(row('Aboleth 1').href) && /#t-aberration$/.test(row('Mire thing 1').href), rows);
+  ok('the aboleth row shows its drawing, the homebrew row the type icon', /aboleth\.svg/.test(row('Aboleth 1').href) && /#t-aberration$/.test(row('Mire thing 1').href), rows);
   await (await d.$('#dmfoes')).screenshot({ path: OUT + '/monicons-dm-rows.png' });
 
   ok('no page errors', !a.errs.length && !d.errs.length, a.errs.concat(d.errs).slice(0, 4));

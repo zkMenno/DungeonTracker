@@ -19,7 +19,8 @@ const dieB = v => '<b class="die">'+v+'</b>';
 // and the button's text unless label (html) is given; html: the body, card markup (<b>…</b>) turned into the bubble's
 // own (**…**). extra: more attributes (aria-label).
 function cardTip(key, title, html, label, extra){
-  const t = document.createElement('div'); t.innerHTML = String(html || '').replace(/<b>(.*?)<\/b>/g, '**$1**').replace(/<br\s*\/?>/g, '\n');
+  // (parsed in an inert document: a detached div's innerHTML still loads images and runs their onerror, #314)
+  const t = new DOMParser().parseFromString(String(html || '').replace(/<b>(.*?)<\/b>/g, '**$1**').replace(/<br\s*\/?>/g, '\n'), 'text/html').body;
   CARD_G.set(key, ['{{plain:rolls.riders.tipKind}}', t.textContent.replace(/\s*\n\s*/g, '\n').trim()]);
   return '<button type="button" class="term" data-term="'+esc(title)+'" data-tip="'+esc(key)+'"'+(extra||'')+'>'+(label == null ? esc(title) : label)+'</button>';
 }
