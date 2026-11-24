@@ -1,0 +1,2763 @@
+{
+"about": "The art library's items (#295, tools/art/items.py writes this file): every item in data/items.json (items: name → f family, r rarity, m mark, c potion colour) and the families a later part draws, one drawing each (families: kind, member count, prompt). A prompt for one item is its family's tpl with {rarity} and {mark} filled from the words below (\", with a soft green magical glow\"); a mundane item uses the family prompt as it is.",
+"lic": "Prompts written for Dungeon Tracker from the System Reference Document 5.2 by Wizards of the Coast LLC, licensed CC-BY-4.0 (creativecommons.org/licenses/by/4.0).",
+"pack": "base",
+"style": "painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background",
+"negative": "text, letters, numbers, watermark, signature, logo, frame other than the rim, border pattern, more than one item, cropped head, cut-off limbs, photo, 3D render, blurry, busy background, hands, people",
+"size": {
+"w": 1024,
+"h": 1024
+},
+"framing": "round token, a single object at a slight angle from above, centred, plain light-grey background",
+"rarity": {
+"mundane": {
+"n": "Mundane",
+"col": null,
+"words": ""
+},
+"common": {
+"n": "Common",
+"col": "#B8BEC6",
+"words": "a faint magical shimmer"
+},
+"uncommon": {
+"n": "Uncommon",
+"col": "#4FA34A",
+"words": "a soft green magical glow"
+},
+"rare": {
+"n": "Rare",
+"col": "#3F7FD0",
+"words": "a clear blue magical glow"
+},
+"very-rare": {
+"n": "Very rare",
+"col": "#9A55C8",
+"words": "a strong violet magical glow"
+},
+"legendary": {
+"n": "Legendary",
+"col": "#E08A2E",
+"words": "a brilliant golden-orange magical aura"
+},
+"artifact": {
+"n": "Artifact",
+"col": "#C8443A",
+"words": "an overwhelming deep-red magical aura"
+},
+"varies": {
+"n": "Rarity varies",
+"col": "#C9A63A",
+"words": "a magical glow"
+}
+},
+"marks": {
+"plus1": {
+"n": "+1",
+"words": "one small rune"
+},
+"plus2": {
+"n": "+2",
+"words": "two small runes"
+},
+"plus3": {
+"n": "+3",
+"words": "three small runes"
+},
+"flame": {
+"n": "fire",
+"words": "licking flames"
+},
+"frost": {
+"n": "cold",
+"words": "frost and rime"
+},
+"bolt": {
+"n": "lightning or thunder",
+"words": "crackling lightning"
+},
+"venom": {
+"n": "poison",
+"words": "dripping green venom"
+},
+"holy": {
+"n": "radiant",
+"words": "radiant golden light"
+},
+"shadow": {
+"n": "necrotic or fiendish",
+"words": "curling dark smoke"
+},
+"wave": {
+"n": "water",
+"words": "swirling water"
+},
+"wind": {
+"n": "air or flight",
+"words": "swirling wind"
+},
+"stone": {
+"n": "earth",
+"words": "floating stone chips"
+},
+"star": {
+"n": "stars",
+"words": "tiny glinting stars"
+},
+"eye": {
+"n": "sight or the mind",
+"words": "a glowing eye motif"
+}
+},
+"count": {
+"items": 440,
+"families": 111
+},
+"families": {
+"alchemy-set": {
+"kind": "tool",
+"n": 3,
+"desc": "Alchemy set, glass alembics and flasks",
+"tpl": "Alchemy set, glass alembics and flasks{rarity}{mark}",
+"prompt": "Alchemy set, glass alembics and flasks. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"amulet": {
+"kind": "wondrous",
+"n": 15,
+"desc": "Amulet, an amulet on a chain",
+"tpl": "Amulet, an amulet on a chain{rarity}{mark}",
+"prompt": "Amulet, an amulet on a chain. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"arrows": {
+"kind": "ammunition",
+"n": 6,
+"desc": "Arrows, a bundle of arrows",
+"tpl": "Arrows, a bundle of arrows{rarity}{mark}",
+"prompt": "Arrows, a bundle of arrows. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"artisan-tools": {
+"kind": "tool",
+"n": 10,
+"desc": "Artisan tools, a hammer, chisel and tongs in a leather roll",
+"tpl": "Artisan tools, a hammer, chisel and tongs in a leather roll{rarity}{mark}",
+"prompt": "Artisan tools, a hammer, chisel and tongs in a leather roll. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"axe": {
+"kind": "weapon",
+"n": 2,
+"desc": "Axe, a single-bladed axe",
+"tpl": "Axe, a single-bladed axe{rarity}{mark}",
+"prompt": "Axe, a single-bladed axe. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"backpack": {
+"kind": "pack",
+"n": 8,
+"desc": "Backpack, a full adventurer's backpack with a bedroll strapped on",
+"tpl": "Backpack, a full adventurer's backpack with a bedroll strapped on{rarity}{mark}",
+"prompt": "Backpack, a full adventurer's backpack with a bedroll strapped on. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"bag": {
+"kind": "wondrous",
+"n": 8,
+"desc": "Bag, a cloth bag tied at the top",
+"tpl": "Bag, a cloth bag tied at the top{rarity}{mark}",
+"prompt": "Bag, a cloth bag tied at the top. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"barrel": {
+"kind": "gear",
+"n": 4,
+"desc": "Barrel, a wooden barrel",
+"tpl": "Barrel, a wooden barrel{rarity}{mark}",
+"prompt": "Barrel, a wooden barrel. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"bedroll": {
+"kind": "gear",
+"n": 2,
+"desc": "Bedroll, a rolled bedroll",
+"tpl": "Bedroll, a rolled bedroll{rarity}{mark}",
+"prompt": "Bedroll, a rolled bedroll. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"bell": {
+"kind": "wondrous",
+"n": 2,
+"desc": "Bell, a small bell",
+"tpl": "Bell, a small bell{rarity}{mark}",
+"prompt": "Bell, a small bell. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"belt": {
+"kind": "wondrous",
+"n": 2,
+"desc": "Belt, a wide belt with a buckle",
+"tpl": "Belt, a wide belt with a buckle{rarity}{mark}",
+"prompt": "Belt, a wide belt with a buckle. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"blowgun": {
+"kind": "weapon",
+"n": 1,
+"desc": "Blowgun, a long thin blowgun tube",
+"tpl": "Blowgun, a long thin blowgun tube{rarity}{mark}",
+"prompt": "Blowgun, a long thin blowgun tube. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"boat": {
+"kind": "wondrous",
+"n": 1,
+"desc": "Boat, a small wooden boat",
+"tpl": "Boat, a small wooden boat{rarity}{mark}",
+"prompt": "Boat, a small wooden boat. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"book": {
+"kind": "wondrous",
+"n": 9,
+"desc": "Book, a thick leather-bound book",
+"tpl": "Book, a thick leather-bound book{rarity}{mark}",
+"prompt": "Book, a thick leather-bound book. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"boots": {
+"kind": "wondrous",
+"n": 7,
+"desc": "Boots, a pair of boots",
+"tpl": "Boots, a pair of boots{rarity}{mark}",
+"prompt": "Boots, a pair of boots. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"bottle": {
+"kind": "wondrous",
+"n": 5,
+"desc": "Bottle, a stoppered bottle",
+"tpl": "Bottle, a stoppered bottle{rarity}{mark}",
+"prompt": "Bottle, a stoppered bottle. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"bow": {
+"kind": "weapon",
+"n": 3,
+"desc": "Bow, a curved bow",
+"tpl": "Bow, a curved bow{rarity}{mark}",
+"prompt": "Bow, a curved bow. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"bracers": {
+"kind": "wondrous",
+"n": 2,
+"desc": "Bracers, a pair of bracers",
+"tpl": "Bracers, a pair of bracers{rarity}{mark}",
+"prompt": "Bracers, a pair of bracers. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"breastplate": {
+"kind": "armour",
+"n": 2,
+"desc": "Breastplate, a polished steel breastplate",
+"tpl": "Breastplate, a polished steel breastplate{rarity}{mark}",
+"prompt": "Breastplate, a polished steel breastplate. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"broom": {
+"kind": "wondrous",
+"n": 1,
+"desc": "Broom, a broom",
+"tpl": "Broom, a broom{rarity}{mark}",
+"prompt": "Broom, a broom. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"caltrops": {
+"kind": "gear",
+"n": 3,
+"desc": "Caltrops, a scatter of spiky caltrops",
+"tpl": "Caltrops, a scatter of spiky caltrops{rarity}{mark}",
+"prompt": "Caltrops, a scatter of spiky caltrops. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"candle": {
+"kind": "wondrous",
+"n": 2,
+"desc": "Candle, a candle in a holder",
+"tpl": "Candle, a candle in a holder{rarity}{mark}",
+"prompt": "Candle, a candle in a holder. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"carpet": {
+"kind": "wondrous",
+"n": 1,
+"desc": "Carpet, a rolled-out patterned carpet",
+"tpl": "Carpet, a rolled-out patterned carpet{rarity}{mark}",
+"prompt": "Carpet, a rolled-out patterned carpet. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"chest": {
+"kind": "gear",
+"n": 2,
+"desc": "Chest, a wooden chest with iron bands and a lock",
+"tpl": "Chest, a wooden chest with iron bands and a lock{rarity}{mark}",
+"prompt": "Chest, a wooden chest with iron bands and a lock. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"circlet": {
+"kind": "wondrous",
+"n": 2,
+"desc": "Circlet, a thin circlet",
+"tpl": "Circlet, a thin circlet{rarity}{mark}",
+"prompt": "Circlet, a thin circlet. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"climbing-gear": {
+"kind": "gear",
+"n": 3,
+"desc": "Climbing gear, a grappling hook with rope",
+"tpl": "Climbing gear, a grappling hook with rope{rarity}{mark}",
+"prompt": "Climbing gear, a grappling hook with rope. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"cloak": {
+"kind": "wondrous",
+"n": 8,
+"desc": "Cloak, a hooded cloak",
+"tpl": "Cloak, a hooded cloak{rarity}{mark}",
+"prompt": "Cloak, a hooded cloak. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"club": {
+"kind": "weapon",
+"n": 2,
+"desc": "Club, a knotted wooden club",
+"tpl": "Club, a knotted wooden club{rarity}{mark}",
+"prompt": "Club, a knotted wooden club. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"cookware": {
+"kind": "tool",
+"n": 2,
+"desc": "Cookware, an iron pot and a ladle",
+"tpl": "Cookware, an iron pot and a ladle{rarity}{mark}",
+"prompt": "Cookware, an iron pot and a ladle. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"crab-apparatus": {
+"kind": "wondrous",
+"n": 1,
+"desc": "Crab apparatus, a sealed iron barrel with crab-like legs and claws",
+"tpl": "Crab apparatus, a sealed iron barrel with crab-like legs and claws{rarity}{mark}",
+"prompt": "Crab apparatus, a sealed iron barrel with crab-like legs and claws. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"crossbow": {
+"kind": "weapon",
+"n": 3,
+"desc": "Crossbow, a crossbow",
+"tpl": "Crossbow, a crossbow{rarity}{mark}",
+"prompt": "Crossbow, a crossbow. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"crowbar": {
+"kind": "gear",
+"n": 3,
+"desc": "Crowbar, an iron crowbar",
+"tpl": "Crowbar, an iron crowbar{rarity}{mark}",
+"prompt": "Crowbar, an iron crowbar. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"crystal-ball": {
+"kind": "wondrous",
+"n": 8,
+"desc": "Crystal ball, a crystal ball on a small stand",
+"tpl": "Crystal ball, a crystal ball on a small stand{rarity}{mark}",
+"prompt": "Crystal ball, a crystal ball on a small stand. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"cube": {
+"kind": "wondrous",
+"n": 3,
+"desc": "Cube, a small carved cube",
+"tpl": "Cube, a small carved cube{rarity}{mark}",
+"prompt": "Cube, a small carved cube. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"dagger": {
+"kind": "weapon",
+"n": 2,
+"desc": "Dagger, a straight dagger",
+"tpl": "Dagger, a straight dagger{rarity}{mark}",
+"prompt": "Dagger, a straight dagger. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"dart": {
+"kind": "weapon",
+"n": 2,
+"desc": "Dart, a set of throwing darts",
+"tpl": "Dart, a set of throwing darts{rarity}{mark}",
+"prompt": "Dart, a set of throwing darts. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"deck": {
+"kind": "wondrous",
+"n": 4,
+"desc": "Deck, a fanned deck of cards",
+"tpl": "Deck, a fanned deck of cards{rarity}{mark}",
+"prompt": "Deck, a fanned deck of cards. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"drum": {
+"kind": "tool",
+"n": 1,
+"desc": "Drum, a hand drum",
+"tpl": "Drum, a hand drum{rarity}{mark}",
+"prompt": "Drum, a hand drum. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"dust": {
+"kind": "wondrous",
+"n": 3,
+"desc": "Dust, a small packet of glittering dust",
+"tpl": "Dust, a small packet of glittering dust{rarity}{mark}",
+"prompt": "Dust, a small packet of glittering dust. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"elemental-vessel": {
+"kind": "wondrous",
+"n": 4,
+"desc": "Elemental vessel, a carved ceremonial bowl",
+"tpl": "Elemental vessel, a carved ceremonial bowl{rarity}{mark}",
+"prompt": "Elemental vessel, a carved ceremonial bowl. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"fan": {
+"kind": "wondrous",
+"n": 1,
+"desc": "Fan, a folding fan",
+"tpl": "Fan, a folding fan{rarity}{mark}",
+"prompt": "Fan, a folding fan. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"feather": {
+"kind": "wondrous",
+"n": 1,
+"desc": "Feather, a single feather",
+"tpl": "Feather, a single feather{rarity}{mark}",
+"prompt": "Feather, a single feather. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"figurine": {
+"kind": "wondrous",
+"n": 1,
+"desc": "Figurine, a small carved animal figurine",
+"tpl": "Figurine, a small carved animal figurine{rarity}{mark}",
+"prompt": "Figurine, a small carved animal figurine. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"flail": {
+"kind": "weapon",
+"n": 1,
+"desc": "Flail, a flail with a spiked ball on a chain",
+"tpl": "Flail, a flail with a spiked ball on a chain{rarity}{mark}",
+"prompt": "Flail, a flail with a spiked ball on a chain. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"flask": {
+"kind": "potion",
+"n": 12,
+"desc": "Flask, a small stoppered glass flask",
+"tpl": "Flask, a small stoppered glass flask{rarity}{mark}",
+"prompt": "Flask, a small stoppered glass flask. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"gaming-set": {
+"kind": "tool",
+"n": 2,
+"desc": "Gaming set, dice and game pieces",
+"tpl": "Gaming set, dice and game pieces{rarity}{mark}",
+"prompt": "Gaming set, dice and game pieces. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"gem": {
+"kind": "wondrous",
+"n": 7,
+"desc": "Gem, a faceted gem",
+"tpl": "Gem, a faceted gem{rarity}{mark}",
+"prompt": "Gem, a faceted gem. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"gloves": {
+"kind": "wondrous",
+"n": 3,
+"desc": "Gloves, a pair of gloves",
+"tpl": "Gloves, a pair of gloves{rarity}{mark}",
+"prompt": "Gloves, a pair of gloves. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"goggles": {
+"kind": "wondrous",
+"n": 4,
+"desc": "Goggles, a pair of goggles with round lenses",
+"tpl": "Goggles, a pair of goggles with round lenses{rarity}{mark}",
+"prompt": "Goggles, a pair of goggles with round lenses. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"greataxe": {
+"kind": "weapon",
+"n": 3,
+"desc": "Greataxe, a huge double-bladed greataxe",
+"tpl": "Greataxe, a huge double-bladed greataxe{rarity}{mark}",
+"prompt": "Greataxe, a huge double-bladed greataxe. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"greatsword": {
+"kind": "weapon",
+"n": 1,
+"desc": "Greatsword, a long two-handed greatsword",
+"tpl": "Greatsword, a long two-handed greatsword{rarity}{mark}",
+"prompt": "Greatsword, a long two-handed greatsword. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"hammer": {
+"kind": "weapon",
+"n": 3,
+"desc": "Hammer, a war hammer",
+"tpl": "Hammer, a war hammer{rarity}{mark}",
+"prompt": "Hammer, a war hammer. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"hat": {
+"kind": "wondrous",
+"n": 1,
+"desc": "Hat, a wide-brimmed hat",
+"tpl": "Hat, a wide-brimmed hat{rarity}{mark}",
+"prompt": "Hat, a wide-brimmed hat. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"helm": {
+"kind": "wondrous",
+"n": 4,
+"desc": "Helm, a helm",
+"tpl": "Helm, a helm{rarity}{mark}",
+"prompt": "Helm, a helm. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"hide-armor": {
+"kind": "armour",
+"n": 1,
+"desc": "Hide armor, rough hide armour with fur",
+"tpl": "Hide armor, rough hide armour with fur{rarity}{mark}",
+"prompt": "Hide armor, rough hide armour with fur. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"holy-symbol": {
+"kind": "gear",
+"n": 4,
+"desc": "Holy symbol, a holy symbol on a cord",
+"tpl": "Holy symbol, a holy symbol on a cord{rarity}{mark}",
+"prompt": "Holy symbol, a holy symbol on a cord. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"horn": {
+"kind": "wondrous",
+"n": 7,
+"desc": "Horn, a curved horn",
+"tpl": "Horn, a curved horn{rarity}{mark}",
+"prompt": "Horn, a curved horn. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"horseshoes": {
+"kind": "wondrous",
+"n": 2,
+"desc": "Horseshoes, a pair of horseshoes",
+"tpl": "Horseshoes, a pair of horseshoes{rarity}{mark}",
+"prompt": "Horseshoes, a pair of horseshoes. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"jar": {
+"kind": "wondrous",
+"n": 3,
+"desc": "Jar, a small stoppered jar",
+"tpl": "Jar, a small stoppered jar{rarity}{mark}",
+"prompt": "Jar, a small stoppered jar. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"kit": {
+"kind": "tool",
+"n": 6,
+"desc": "Kit, a small leather kit with pouches",
+"tpl": "Kit, a small leather kit with pouches{rarity}{mark}",
+"prompt": "Kit, a small leather kit with pouches. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"lance": {
+"kind": "weapon",
+"n": 1,
+"desc": "Lance, a long tapered jousting lance",
+"tpl": "Lance, a long tapered jousting lance{rarity}{mark}",
+"prompt": "Lance, a long tapered jousting lance. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"lantern": {
+"kind": "wondrous",
+"n": 4,
+"desc": "Lantern, a lantern",
+"tpl": "Lantern, a lantern{rarity}{mark}",
+"prompt": "Lantern, a lantern. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"leather-armor": {
+"kind": "armour",
+"n": 4,
+"desc": "Leather armor, a leather cuirass",
+"tpl": "Leather armor, a leather cuirass{rarity}{mark}",
+"prompt": "Leather armor, a leather cuirass. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"lockpicks": {
+"kind": "tool",
+"n": 1,
+"desc": "Lockpicks, a ring of lockpicks",
+"tpl": "Lockpicks, a ring of lockpicks{rarity}{mark}",
+"prompt": "Lockpicks, a ring of lockpicks. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"mace": {
+"kind": "weapon",
+"n": 4,
+"desc": "Mace, a flanged mace",
+"tpl": "Mace, a flanged mace{rarity}{mark}",
+"prompt": "Mace, a flanged mace. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"mail": {
+"kind": "armour",
+"n": 6,
+"desc": "Mail, a coat of chain mail",
+"tpl": "Mail, a coat of chain mail{rarity}{mark}",
+"prompt": "Mail, a coat of chain mail. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"map": {
+"kind": "tool",
+"n": 3,
+"desc": "Map, an unrolled map with a compass",
+"tpl": "Map, an unrolled map with a compass{rarity}{mark}",
+"prompt": "Map, an unrolled map with a compass. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"maul": {
+"kind": "weapon",
+"n": 2,
+"desc": "Maul, a huge two-handed maul",
+"tpl": "Maul, a huge two-handed maul{rarity}{mark}",
+"prompt": "Maul, a huge two-handed maul. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"mirror": {
+"kind": "wondrous",
+"n": 2,
+"desc": "Mirror, a framed mirror",
+"tpl": "Mirror, a framed mirror{rarity}{mark}",
+"prompt": "Mirror, a framed mirror. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"morningstar": {
+"kind": "weapon",
+"n": 1,
+"desc": "Morningstar, a spiked morningstar",
+"tpl": "Morningstar, a spiked morningstar{rarity}{mark}",
+"prompt": "Morningstar, a spiked morningstar. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"musket": {
+"kind": "weapon",
+"n": 1,
+"desc": "Musket, a long musket",
+"tpl": "Musket, a long musket{rarity}{mark}",
+"prompt": "Musket, a long musket. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"paints": {
+"kind": "tool",
+"n": 1,
+"desc": "Paints, brushes and paint pots",
+"tpl": "Paints, brushes and paint pots{rarity}{mark}",
+"prompt": "Paints, brushes and paint pots. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"pipes": {
+"kind": "wondrous",
+"n": 2,
+"desc": "Pipes, a set of pipes",
+"tpl": "Pipes, a set of pipes{rarity}{mark}",
+"prompt": "Pipes, a set of pipes. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"pistol": {
+"kind": "weapon",
+"n": 1,
+"desc": "Pistol, a flintlock pistol",
+"tpl": "Pistol, a flintlock pistol{rarity}{mark}",
+"prompt": "Pistol, a flintlock pistol. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"plate-armor": {
+"kind": "armour",
+"n": 11,
+"desc": "Plate armor, a full suit of plate armour",
+"tpl": "Plate armor, a full suit of plate armour{rarity}{mark}",
+"prompt": "Plate armor, a full suit of plate armour. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"pole": {
+"kind": "gear",
+"n": 2,
+"desc": "Pole, a ten-foot pole",
+"tpl": "Pole, a ten-foot pole{rarity}{mark}",
+"prompt": "Pole, a ten-foot pole. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"polearm": {
+"kind": "weapon",
+"n": 2,
+"desc": "Polearm, a polearm with a broad blade on a long shaft",
+"tpl": "Polearm, a polearm with a broad blade on a long shaft{rarity}{mark}",
+"prompt": "Polearm, a polearm with a broad blade on a long shaft. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"portable-hole": {
+"kind": "wondrous",
+"n": 2,
+"desc": "Portable hole, a folded cloth of deep black",
+"tpl": "Portable hole, a folded cloth of deep black{rarity}{mark}",
+"prompt": "Portable hole, a folded cloth of deep black. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"potion": {
+"kind": "potion",
+"n": 20,
+"desc": "Potion, a round glass potion bottle with a cork",
+"tpl": "Potion, a round glass potion bottle with a cork{rarity}{mark}",
+"prompt": "Potion, a round glass potion bottle with a cork. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"quarterstaff": {
+"kind": "weapon",
+"n": 1,
+"desc": "Quarterstaff, a plain wooden quarterstaff",
+"tpl": "Quarterstaff, a plain wooden quarterstaff{rarity}{mark}",
+"prompt": "Quarterstaff, a plain wooden quarterstaff. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"quill": {
+"kind": "tool",
+"n": 3,
+"desc": "Quill, a quill and an inkwell",
+"tpl": "Quill, a quill and an inkwell{rarity}{mark}",
+"prompt": "Quill, a quill and an inkwell. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"quiver": {
+"kind": "gear",
+"n": 4,
+"desc": "Quiver, a leather quiver",
+"tpl": "Quiver, a leather quiver{rarity}{mark}",
+"prompt": "Quiver, a leather quiver. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"rapier": {
+"kind": "weapon",
+"n": 1,
+"desc": "Rapier, a slim rapier with a swept hilt",
+"tpl": "Rapier, a slim rapier with a swept hilt{rarity}{mark}",
+"prompt": "Rapier, a slim rapier with a swept hilt. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"rations": {
+"kind": "gear",
+"n": 1,
+"desc": "Rations, travel rations in a cloth",
+"tpl": "Rations, travel rations in a cloth{rarity}{mark}",
+"prompt": "Rations, travel rations in a cloth. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"ring": {
+"kind": "ring",
+"n": 22,
+"desc": "Ring, a ring with a set stone",
+"tpl": "Ring, a ring with a set stone{rarity}{mark}",
+"prompt": "Ring, a ring with a set stone. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"robe": {
+"kind": "wondrous",
+"n": 9,
+"desc": "Robe, a long robe",
+"tpl": "Robe, a long robe{rarity}{mark}",
+"prompt": "Robe, a long robe. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"rod": {
+"kind": "rod",
+"n": 7,
+"desc": "Rod, a short metal rod with a decorated head",
+"tpl": "Rod, a short metal rod with a decorated head{rarity}{mark}",
+"prompt": "Rod, a short metal rod with a decorated head. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"rope": {
+"kind": "wondrous",
+"n": 4,
+"desc": "Rope, a coil of rope",
+"tpl": "Rope, a coil of rope{rarity}{mark}",
+"prompt": "Rope, a coil of rope. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"scale-mail": {
+"kind": "armour",
+"n": 2,
+"desc": "Scale mail, a coat of scale mail",
+"tpl": "Scale mail, a coat of scale mail{rarity}{mark}",
+"prompt": "Scale mail, a coat of scale mail. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"scimitar": {
+"kind": "weapon",
+"n": 2,
+"desc": "Scimitar, a curved scimitar",
+"tpl": "Scimitar, a curved scimitar{rarity}{mark}",
+"prompt": "Scimitar, a curved scimitar. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"scroll": {
+"kind": "scroll",
+"n": 5,
+"desc": "Scroll, a rolled scroll tied with a ribbon",
+"tpl": "Scroll, a rolled scroll tied with a ribbon{rarity}{mark}",
+"prompt": "Scroll, a rolled scroll tied with a ribbon. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"shackles": {
+"kind": "wondrous",
+"n": 4,
+"desc": "Shackles, a pair of iron shackles on a chain",
+"tpl": "Shackles, a pair of iron shackles on a chain{rarity}{mark}",
+"prompt": "Shackles, a pair of iron shackles on a chain. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"shield": {
+"kind": "armour",
+"n": 8,
+"desc": "Shield, a round-topped shield",
+"tpl": "Shield, a round-topped shield{rarity}{mark}",
+"prompt": "Shield, a round-topped shield. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"shot": {
+"kind": "ammunition",
+"n": 2,
+"desc": "Shot, a small pile of round lead shot",
+"tpl": "Shot, a small pile of round lead shot{rarity}{mark}",
+"prompt": "Shot, a small pile of round lead shot. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"sickle": {
+"kind": "weapon",
+"n": 1,
+"desc": "Sickle, a sickle with a curved blade",
+"tpl": "Sickle, a sickle with a curved blade{rarity}{mark}",
+"prompt": "Sickle, a sickle with a curved blade. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"sling": {
+"kind": "weapon",
+"n": 1,
+"desc": "Sling, a leather sling",
+"tpl": "Sling, a leather sling{rarity}{mark}",
+"prompt": "Sling, a leather sling. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"spear": {
+"kind": "weapon",
+"n": 4,
+"desc": "Spear, a spear",
+"tpl": "Spear, a spear{rarity}{mark}",
+"prompt": "Spear, a spear. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"spyglass": {
+"kind": "gear",
+"n": 2,
+"desc": "Spyglass, a brass spyglass",
+"tpl": "Spyglass, a brass spyglass{rarity}{mark}",
+"prompt": "Spyglass, a brass spyglass. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"staff": {
+"kind": "staff",
+"n": 13,
+"desc": "Staff, a tall carved staff with a topped head",
+"tpl": "Staff, a tall carved staff with a topped head{rarity}{mark}",
+"prompt": "Staff, a tall carved staff with a topped head. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"string-instrument": {
+"kind": "tool",
+"n": 4,
+"desc": "String instrument, a stringed instrument",
+"tpl": "String instrument, a stringed instrument{rarity}{mark}",
+"prompt": "String instrument, a stringed instrument. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"sword": {
+"kind": "weapon",
+"n": 20,
+"desc": "Sword, a straight sword with a cross guard",
+"tpl": "Sword, a straight sword with a cross guard{rarity}{mark}",
+"prompt": "Sword, a straight sword with a cross guard. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"tent": {
+"kind": "gear",
+"n": 1,
+"desc": "Tent, a small two-person tent",
+"tpl": "Tent, a small two-person tent{rarity}{mark}",
+"prompt": "Tent, a small two-person tent. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"torch": {
+"kind": "gear",
+"n": 1,
+"desc": "Torch, a burning torch",
+"tpl": "Torch, a burning torch{rarity}{mark}",
+"prompt": "Torch, a burning torch. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"trap": {
+"kind": "gear",
+"n": 2,
+"desc": "Trap, an iron hunting trap",
+"tpl": "Trap, an iron hunting trap{rarity}{mark}",
+"prompt": "Trap, an iron hunting trap. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"trident": {
+"kind": "weapon",
+"n": 2,
+"desc": "Trident, a three-pronged trident",
+"tpl": "Trident, a three-pronged trident{rarity}{mark}",
+"prompt": "Trident, a three-pronged trident. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"wand": {
+"kind": "wand",
+"n": 17,
+"desc": "Wand, a slender wand",
+"tpl": "Wand, a slender wand{rarity}{mark}",
+"prompt": "Wand, a slender wand. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"war-pick": {
+"kind": "weapon",
+"n": 1,
+"desc": "War pick, a war pick with a spiked head",
+"tpl": "War pick, a war pick with a spiked head{rarity}{mark}",
+"prompt": "War pick, a war pick with a spiked head. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"waterskin": {
+"kind": "gear",
+"n": 1,
+"desc": "Waterskin, a leather waterskin",
+"tpl": "Waterskin, a leather waterskin{rarity}{mark}",
+"prompt": "Waterskin, a leather waterskin. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"whip": {
+"kind": "weapon",
+"n": 1,
+"desc": "Whip, a coiled leather whip",
+"tpl": "Whip, a coiled leather whip{rarity}{mark}",
+"prompt": "Whip, a coiled leather whip. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"wind-instrument": {
+"kind": "tool",
+"n": 4,
+"desc": "Wind instrument, a wooden flute",
+"tpl": "Wind instrument, a wooden flute{rarity}{mark}",
+"prompt": "Wind instrument, a wooden flute. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"wings": {
+"kind": "wondrous",
+"n": 1,
+"desc": "Wings, a folded pair of feathered wings",
+"tpl": "Wings, a folded pair of feathered wings{rarity}{mark}",
+"prompt": "Wings, a folded pair of feathered wings. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+}
+},
+"items": {
+"Acid": {
+"f": "flask",
+"r": "mundane"
+},
+"Adamantine Armor": {
+"f": "plate-armor",
+"r": "uncommon"
+},
+"Alchemist's Fire": {
+"f": "flask",
+"r": "mundane"
+},
+"Alchemist's Supplies": {
+"f": "alchemy-set",
+"r": "mundane"
+},
+"Ammunition of Slaying": {
+"f": "arrows",
+"r": "very-rare"
+},
+"Ammunition, +1": {
+"f": "arrows",
+"r": "uncommon",
+"m": "plus1"
+},
+"Ammunition, +2": {
+"f": "arrows",
+"r": "rare",
+"m": "plus2"
+},
+"Ammunition, +3": {
+"f": "arrows",
+"r": "very-rare",
+"m": "plus3"
+},
+"Amulet": {
+"f": "holy-symbol",
+"r": "mundane"
+},
+"Amulet of Health": {
+"f": "amulet",
+"r": "rare"
+},
+"Amulet of Proof against Detection and Location": {
+"f": "amulet",
+"r": "uncommon",
+"m": "eye"
+},
+"Amulet of the Planes": {
+"f": "amulet",
+"r": "very-rare"
+},
+"Animated Shield": {
+"f": "shield",
+"r": "very-rare"
+},
+"Antitoxin": {
+"f": "flask",
+"r": "mundane"
+},
+"Apparatus of the Crab": {
+"f": "crab-apparatus",
+"r": "legendary"
+},
+"Armor +1": {
+"f": "plate-armor",
+"r": "rare",
+"m": "plus1"
+},
+"Armor +2": {
+"f": "plate-armor",
+"r": "very-rare",
+"m": "plus2"
+},
+"Armor +3": {
+"f": "plate-armor",
+"r": "legendary",
+"m": "plus3"
+},
+"Armor of Invulnerability": {
+"f": "plate-armor",
+"r": "legendary",
+"m": "shadow"
+},
+"Armor of Resistance": {
+"f": "mail",
+"r": "rare"
+},
+"Armor of Vulnerability": {
+"f": "plate-armor",
+"r": "rare",
+"m": "shadow"
+},
+"Arrow-Catching Shield": {
+"f": "shield",
+"r": "rare"
+},
+"Arrows": {
+"f": "arrows",
+"r": "mundane"
+},
+"Backpack": {
+"f": "backpack",
+"r": "mundane"
+},
+"Bag of Beans": {
+"f": "bag",
+"r": "rare"
+},
+"Bag of Devouring": {
+"f": "bag",
+"r": "very-rare",
+"m": "shadow"
+},
+"Bag of Holding": {
+"f": "bag",
+"r": "uncommon"
+},
+"Bag of Tricks": {
+"f": "bag",
+"r": "uncommon"
+},
+"Bagpipes": {
+"f": "wind-instrument",
+"r": "mundane"
+},
+"Ball bearings": {
+"f": "caltrops",
+"r": "mundane"
+},
+"Barrel": {
+"f": "barrel",
+"r": "mundane"
+},
+"Basket": {
+"f": "barrel",
+"r": "mundane"
+},
+"Battleaxe": {
+"f": "axe",
+"r": "mundane"
+},
+"Bead of Force": {
+"f": "gem",
+"r": "rare"
+},
+"Bedroll": {
+"f": "bedroll",
+"r": "mundane"
+},
+"Bell": {
+"f": "bell",
+"r": "mundane"
+},
+"Belt of Dwarvenkind": {
+"f": "belt",
+"r": "rare"
+},
+"Belt of Giant Strength": {
+"f": "belt",
+"r": "varies"
+},
+"Berserker Axe": {
+"f": "greataxe",
+"r": "rare"
+},
+"Blanket": {
+"f": "bedroll",
+"r": "mundane"
+},
+"Block and tackle": {
+"f": "climbing-gear",
+"r": "mundane"
+},
+"Blowgun": {
+"f": "blowgun",
+"r": "mundane"
+},
+"Bolts": {
+"f": "arrows",
+"r": "mundane"
+},
+"Book": {
+"f": "book",
+"r": "mundane"
+},
+"Boots of Elvenkind": {
+"f": "boots",
+"r": "uncommon"
+},
+"Boots of Levitation": {
+"f": "boots",
+"r": "rare",
+"m": "wind"
+},
+"Boots of Speed": {
+"f": "boots",
+"r": "rare"
+},
+"Boots of Striding and Springing": {
+"f": "boots",
+"r": "uncommon"
+},
+"Boots of the Winterlands": {
+"f": "boots",
+"r": "uncommon",
+"m": "frost"
+},
+"Bottle, Glass": {
+"f": "bottle",
+"r": "mundane"
+},
+"Bowl of Commanding Water Elementals": {
+"f": "elemental-vessel",
+"r": "rare",
+"m": "wave"
+},
+"Bracers of Archery": {
+"f": "bracers",
+"r": "uncommon"
+},
+"Bracers of Defense": {
+"f": "bracers",
+"r": "rare"
+},
+"Brass Horn of Valhalla": {
+"f": "horn",
+"r": "rare"
+},
+"Brazier of Commanding Fire Elementals": {
+"f": "elemental-vessel",
+"r": "rare",
+"m": "flame"
+},
+"Breastplate": {
+"f": "breastplate",
+"r": "mundane"
+},
+"Brewer's Supplies": {
+"f": "alchemy-set",
+"r": "mundane"
+},
+"Bronze Horn of Valhalla": {
+"f": "horn",
+"r": "very-rare"
+},
+"Brooch of Shielding": {
+"f": "amulet",
+"r": "uncommon"
+},
+"Broom of Flying": {
+"f": "broom",
+"r": "uncommon",
+"m": "wind"
+},
+"Bucket": {
+"f": "barrel",
+"r": "mundane"
+},
+"Bullets, Firearm": {
+"f": "shot",
+"r": "mundane"
+},
+"Bullets, Sling": {
+"f": "shot",
+"r": "mundane"
+},
+"Burglar's Pack": {
+"f": "backpack",
+"r": "mundane"
+},
+"Calligrapher's Supplies": {
+"f": "quill",
+"r": "mundane"
+},
+"Caltrops": {
+"f": "caltrops",
+"r": "mundane"
+},
+"Candle": {
+"f": "candle",
+"r": "mundane"
+},
+"Candle of Invocation": {
+"f": "candle",
+"r": "very-rare"
+},
+"Cape of the Mountebank": {
+"f": "cloak",
+"r": "rare"
+},
+"Carpenter's Tools": {
+"f": "artisan-tools",
+"r": "mundane"
+},
+"Carpet of Flying": {
+"f": "carpet",
+"r": "very-rare",
+"m": "wind"
+},
+"Cartographer's Tools": {
+"f": "map",
+"r": "mundane"
+},
+"Case, Crossbow Bolt": {
+"f": "quiver",
+"r": "mundane"
+},
+"Case, Map or Scroll": {
+"f": "quiver",
+"r": "mundane"
+},
+"Censer of Controlling Air Elementals": {
+"f": "elemental-vessel",
+"r": "rare",
+"m": "wind"
+},
+"Chain": {
+"f": "shackles",
+"r": "mundane"
+},
+"Chain Mail": {
+"f": "mail",
+"r": "mundane"
+},
+"Chain Shirt": {
+"f": "mail",
+"r": "mundane"
+},
+"Chest": {
+"f": "chest",
+"r": "mundane"
+},
+"Chime of Opening": {
+"f": "bell",
+"r": "rare"
+},
+"Circlet of Blasting": {
+"f": "circlet",
+"r": "uncommon"
+},
+"Climber's Kit": {
+"f": "climbing-gear",
+"r": "mundane"
+},
+"Cloak of Arachnida": {
+"f": "cloak",
+"r": "very-rare"
+},
+"Cloak of Displacement": {
+"f": "cloak",
+"r": "rare"
+},
+"Cloak of Elvenkind": {
+"f": "cloak",
+"r": "uncommon"
+},
+"Cloak of Protection": {
+"f": "cloak",
+"r": "uncommon"
+},
+"Cloak of the Bat": {
+"f": "cloak",
+"r": "rare"
+},
+"Cloak of the Manta Ray": {
+"f": "cloak",
+"r": "uncommon",
+"m": "wave"
+},
+"Clothes, Fine": {
+"f": "robe",
+"r": "mundane"
+},
+"Clothes, Traveler's": {
+"f": "robe",
+"r": "mundane"
+},
+"Club": {
+"f": "club",
+"r": "mundane"
+},
+"Cobbler's Tools": {
+"f": "artisan-tools",
+"r": "mundane"
+},
+"Component Pouch": {
+"f": "bag",
+"r": "mundane"
+},
+"Cook's Utensils": {
+"f": "cookware",
+"r": "mundane"
+},
+"Costume": {
+"f": "robe",
+"r": "mundane"
+},
+"Crowbar": {
+"f": "crowbar",
+"r": "mundane"
+},
+"Crystal": {
+"f": "crystal-ball",
+"r": "mundane"
+},
+"Crystal Ball": {
+"f": "crystal-ball",
+"r": "very-rare"
+},
+"Crystal Ball of Mind Reading": {
+"f": "crystal-ball",
+"r": "legendary",
+"m": "eye"
+},
+"Crystal Ball of Telepathy": {
+"f": "crystal-ball",
+"r": "legendary",
+"m": "eye"
+},
+"Crystal Ball of True Seeing": {
+"f": "crystal-ball",
+"r": "legendary",
+"m": "eye"
+},
+"Cube of Force": {
+"f": "cube",
+"r": "rare"
+},
+"Cubic Gate": {
+"f": "cube",
+"r": "legendary"
+},
+"Dagger": {
+"f": "dagger",
+"r": "mundane"
+},
+"Dagger of Venom": {
+"f": "dagger",
+"r": "rare",
+"m": "venom"
+},
+"Dancing Sword": {
+"f": "sword",
+"r": "very-rare"
+},
+"Dart": {
+"f": "dart",
+"r": "mundane"
+},
+"Decanter of Endless Water": {
+"f": "bottle",
+"r": "uncommon",
+"m": "wave"
+},
+"Deck of Illusions": {
+"f": "deck",
+"r": "uncommon"
+},
+"Defender": {
+"f": "sword",
+"r": "legendary",
+"m": "holy"
+},
+"Demon Armor": {
+"f": "plate-armor",
+"r": "very-rare",
+"m": "shadow"
+},
+"Dice": {
+"f": "gaming-set",
+"r": "mundane"
+},
+"Dimensional Shackles": {
+"f": "shackles",
+"r": "rare"
+},
+"Diplomat's Pack": {
+"f": "backpack",
+"r": "mundane"
+},
+"Disguise Kit": {
+"f": "kit",
+"r": "mundane"
+},
+"Dragon Orb": {
+"f": "crystal-ball",
+"r": "artifact"
+},
+"Dragon Scale Mail": {
+"f": "scale-mail",
+"r": "very-rare"
+},
+"Dragon Slayer": {
+"f": "sword",
+"r": "rare"
+},
+"Dragonchess": {
+"f": "gaming-set",
+"r": "mundane"
+},
+"Drum": {
+"f": "drum",
+"r": "mundane"
+},
+"Dulcimer": {
+"f": "string-instrument",
+"r": "mundane"
+},
+"Dungeoneer's Pack": {
+"f": "backpack",
+"r": "mundane"
+},
+"Dust of Disappearance": {
+"f": "dust",
+"r": "uncommon"
+},
+"Dust of Dryness": {
+"f": "dust",
+"r": "uncommon"
+},
+"Dust of Sneezing and Choking": {
+"f": "dust",
+"r": "uncommon"
+},
+"Dwarven Plate": {
+"f": "plate-armor",
+"r": "very-rare"
+},
+"Dwarven Thrower": {
+"f": "hammer",
+"r": "very-rare"
+},
+"Efficient Quiver": {
+"f": "quiver",
+"r": "uncommon"
+},
+"Efreeti Bottle": {
+"f": "bottle",
+"r": "very-rare",
+"m": "flame"
+},
+"Elemental Gem": {
+"f": "gem",
+"r": "uncommon"
+},
+"Elven Chain": {
+"f": "mail",
+"r": "rare"
+},
+"Emblem": {
+"f": "holy-symbol",
+"r": "mundane"
+},
+"Entertainer's Pack": {
+"f": "backpack",
+"r": "mundane"
+},
+"Eversmoking Bottle": {
+"f": "bottle",
+"r": "uncommon"
+},
+"Explorer's Pack": {
+"f": "backpack",
+"r": "mundane"
+},
+"Eyes of Charming": {
+"f": "goggles",
+"r": "uncommon",
+"m": "eye"
+},
+"Eyes of Minute Seeing": {
+"f": "goggles",
+"r": "uncommon",
+"m": "eye"
+},
+"Eyes of the Eagle": {
+"f": "goggles",
+"r": "uncommon",
+"m": "eye"
+},
+"Feather Token": {
+"f": "feather",
+"r": "varies",
+"m": "wind"
+},
+"Figurine of Wondrous Power": {
+"f": "figurine",
+"r": "varies"
+},
+"Flail": {
+"f": "flail",
+"r": "mundane"
+},
+"Flame Tongue": {
+"f": "sword",
+"r": "rare",
+"m": "flame"
+},
+"Flask": {
+"f": "flask",
+"r": "mundane"
+},
+"Flute": {
+"f": "wind-instrument",
+"r": "mundane"
+},
+"Folding Boat": {
+"f": "boat",
+"r": "rare"
+},
+"Forgery Kit": {
+"f": "kit",
+"r": "mundane"
+},
+"Frost Brand": {
+"f": "sword",
+"r": "very-rare",
+"m": "frost"
+},
+"Gauntlets of Ogre Power": {
+"f": "gloves",
+"r": "uncommon"
+},
+"Gem of Brightness": {
+"f": "gem",
+"r": "uncommon"
+},
+"Gem of Seeing": {
+"f": "gem",
+"r": "rare",
+"m": "eye"
+},
+"Giant Slayer": {
+"f": "greataxe",
+"r": "rare"
+},
+"Glaive": {
+"f": "polearm",
+"r": "mundane"
+},
+"Glamoured Studded Leather": {
+"f": "leather-armor",
+"r": "rare"
+},
+"Glassblower's Tools": {
+"f": "alchemy-set",
+"r": "mundane"
+},
+"Gloves of Missile Snaring": {
+"f": "gloves",
+"r": "uncommon"
+},
+"Gloves of Swimming and Climbing": {
+"f": "gloves",
+"r": "uncommon",
+"m": "wave"
+},
+"Goggles of Night": {
+"f": "goggles",
+"r": "uncommon"
+},
+"Grappling Hook": {
+"f": "climbing-gear",
+"r": "mundane"
+},
+"Greataxe": {
+"f": "greataxe",
+"r": "mundane"
+},
+"Greatclub": {
+"f": "club",
+"r": "mundane"
+},
+"Greatsword": {
+"f": "greatsword",
+"r": "mundane"
+},
+"Halberd": {
+"f": "polearm",
+"r": "mundane"
+},
+"Half-Plate Armor": {
+"f": "breastplate",
+"r": "mundane"
+},
+"Hammer of Thunderbolts": {
+"f": "maul",
+"r": "legendary",
+"m": "bolt"
+},
+"Hand Crossbow": {
+"f": "crossbow",
+"r": "mundane"
+},
+"Handaxe": {
+"f": "axe",
+"r": "mundane"
+},
+"Handy Haversack": {
+"f": "bag",
+"r": "rare"
+},
+"Hat of Disguise": {
+"f": "hat",
+"r": "uncommon"
+},
+"Headband of Intellect": {
+"f": "circlet",
+"r": "uncommon"
+},
+"Healer's Kit": {
+"f": "kit",
+"r": "mundane"
+},
+"Heavy Crossbow": {
+"f": "crossbow",
+"r": "mundane"
+},
+"Helm of Brilliance": {
+"f": "helm",
+"r": "very-rare"
+},
+"Helm of Comprehending Languages": {
+"f": "helm",
+"r": "uncommon"
+},
+"Helm of Telepathy": {
+"f": "helm",
+"r": "uncommon",
+"m": "eye"
+},
+"Helm of Teleportation": {
+"f": "helm",
+"r": "rare"
+},
+"Herbalism Kit": {
+"f": "kit",
+"r": "mundane"
+},
+"Hide Armor": {
+"f": "hide-armor",
+"r": "mundane"
+},
+"Holy Avenger": {
+"f": "sword",
+"r": "legendary",
+"m": "holy"
+},
+"Holy Water": {
+"f": "flask",
+"r": "mundane"
+},
+"Horn": {
+"f": "horn",
+"r": "mundane"
+},
+"Horn of Blasting": {
+"f": "horn",
+"r": "rare"
+},
+"Horseshoes of a Zephyr": {
+"f": "horseshoes",
+"r": "very-rare",
+"m": "wind"
+},
+"Horseshoes of Speed": {
+"f": "horseshoes",
+"r": "rare"
+},
+"Hunting Trap": {
+"f": "trap",
+"r": "mundane"
+},
+"Immovable Rod": {
+"f": "rod",
+"r": "uncommon"
+},
+"Ink": {
+"f": "quill",
+"r": "mundane"
+},
+"Ink Pen": {
+"f": "quill",
+"r": "mundane"
+},
+"Instant Fortress": {
+"f": "cube",
+"r": "rare"
+},
+"Ioun Stone": {
+"f": "gem",
+"r": "varies"
+},
+"Iron Bands": {
+"f": "shackles",
+"r": "rare"
+},
+"Iron Flask": {
+"f": "bottle",
+"r": "legendary"
+},
+"Iron Horn of Valhalla": {
+"f": "horn",
+"r": "legendary"
+},
+"Javelin": {
+"f": "spear",
+"r": "mundane"
+},
+"Javelin of Lightning": {
+"f": "spear",
+"r": "uncommon",
+"m": "bolt"
+},
+"Jeweler's Tools": {
+"f": "artisan-tools",
+"r": "mundane"
+},
+"Jug": {
+"f": "barrel",
+"r": "mundane"
+},
+"Ladder": {
+"f": "pole",
+"r": "mundane"
+},
+"Lamp": {
+"f": "lantern",
+"r": "mundane"
+},
+"Lance": {
+"f": "lance",
+"r": "mundane"
+},
+"Lantern of Revealing": {
+"f": "lantern",
+"r": "uncommon",
+"m": "eye"
+},
+"Lantern, Bullseye": {
+"f": "lantern",
+"r": "mundane"
+},
+"Lantern, Hooded": {
+"f": "lantern",
+"r": "mundane"
+},
+"Leather Armor": {
+"f": "leather-armor",
+"r": "mundane"
+},
+"Leatherworker's Tools": {
+"f": "artisan-tools",
+"r": "mundane"
+},
+"Light Crossbow": {
+"f": "crossbow",
+"r": "mundane"
+},
+"Light Hammer": {
+"f": "hammer",
+"r": "mundane"
+},
+"Lock": {
+"f": "chest",
+"r": "mundane"
+},
+"Longbow": {
+"f": "bow",
+"r": "mundane"
+},
+"Longsword": {
+"f": "sword",
+"r": "mundane"
+},
+"Luck Blade": {
+"f": "sword",
+"r": "legendary"
+},
+"Lute": {
+"f": "string-instrument",
+"r": "mundane"
+},
+"Lyre": {
+"f": "string-instrument",
+"r": "mundane"
+},
+"Mace": {
+"f": "mace",
+"r": "mundane"
+},
+"Mace of Disruption": {
+"f": "mace",
+"r": "rare",
+"m": "holy"
+},
+"Mace of Smiting": {
+"f": "mace",
+"r": "rare"
+},
+"Mace of Terror": {
+"f": "mace",
+"r": "rare",
+"m": "shadow"
+},
+"Magnifying Glass": {
+"f": "spyglass",
+"r": "mundane"
+},
+"Manacles": {
+"f": "shackles",
+"r": "mundane"
+},
+"Mantle of Spell Resistance": {
+"f": "cloak",
+"r": "rare"
+},
+"Manual of Bodily Health": {
+"f": "book",
+"r": "very-rare"
+},
+"Manual of Gainful Exercise": {
+"f": "book",
+"r": "very-rare"
+},
+"Manual of Golems": {
+"f": "book",
+"r": "very-rare"
+},
+"Manual of Quickness of Action": {
+"f": "book",
+"r": "very-rare"
+},
+"Map": {
+"f": "map",
+"r": "mundane"
+},
+"Marvelous Pigments": {
+"f": "jar",
+"r": "very-rare"
+},
+"Mason's Tools": {
+"f": "artisan-tools",
+"r": "mundane"
+},
+"Maul": {
+"f": "maul",
+"r": "mundane"
+},
+"Medallion of Thoughts": {
+"f": "amulet",
+"r": "uncommon"
+},
+"Mirror": {
+"f": "mirror",
+"r": "mundane"
+},
+"Mirror of Life Trapping": {
+"f": "mirror",
+"r": "very-rare"
+},
+"Mithral Armor": {
+"f": "mail",
+"r": "uncommon"
+},
+"Morningstar": {
+"f": "morningstar",
+"r": "mundane"
+},
+"Musket": {
+"f": "musket",
+"r": "mundane"
+},
+"Mysterious Deck": {
+"f": "deck",
+"r": "legendary"
+},
+"Navigator's Tools": {
+"f": "map",
+"r": "mundane"
+},
+"Necklace of Adaptation": {
+"f": "amulet",
+"r": "uncommon"
+},
+"Necklace of Fireballs": {
+"f": "amulet",
+"r": "rare",
+"m": "flame"
+},
+"Necklace of Prayer Beads": {
+"f": "amulet",
+"r": "rare",
+"m": "holy"
+},
+"Needles": {
+"f": "dart",
+"r": "mundane"
+},
+"Net": {
+"f": "trap",
+"r": "mundane"
+},
+"Nine Lives Stealer": {
+"f": "sword",
+"r": "very-rare",
+"m": "shadow"
+},
+"Oathbow": {
+"f": "bow",
+"r": "very-rare"
+},
+"Oil": {
+"f": "flask",
+"r": "mundane"
+},
+"Oil of Etherealness": {
+"f": "flask",
+"r": "rare"
+},
+"Oil of Sharpness": {
+"f": "flask",
+"r": "very-rare"
+},
+"Oil of Slipperiness": {
+"f": "flask",
+"r": "uncommon"
+},
+"Orb": {
+"f": "crystal-ball",
+"r": "mundane"
+},
+"Padded Armor": {
+"f": "leather-armor",
+"r": "mundane"
+},
+"Painter's Supplies": {
+"f": "paints",
+"r": "mundane"
+},
+"Pan flute": {
+"f": "wind-instrument",
+"r": "mundane"
+},
+"Paper": {
+"f": "scroll",
+"r": "mundane"
+},
+"Parchment": {
+"f": "scroll",
+"r": "mundane"
+},
+"Pearl of Power": {
+"f": "gem",
+"r": "uncommon"
+},
+"Perfume": {
+"f": "flask",
+"r": "mundane"
+},
+"Periapt of Health": {
+"f": "amulet",
+"r": "uncommon"
+},
+"Periapt of Proof against Poison": {
+"f": "amulet",
+"r": "rare",
+"m": "venom"
+},
+"Periapt of Wound Closure": {
+"f": "amulet",
+"r": "uncommon"
+},
+"Philter of Love": {
+"f": "potion",
+"r": "uncommon",
+"c": "#E07AA8"
+},
+"Pike": {
+"f": "spear",
+"r": "mundane"
+},
+"Pipes of Haunting": {
+"f": "pipes",
+"r": "uncommon",
+"m": "shadow"
+},
+"Pipes of the Sewers": {
+"f": "pipes",
+"r": "uncommon"
+},
+"Pistol": {
+"f": "pistol",
+"r": "mundane"
+},
+"Plate Armor": {
+"f": "plate-armor",
+"r": "mundane"
+},
+"Plate Armor of Etherealness": {
+"f": "plate-armor",
+"r": "legendary"
+},
+"Playing Cards": {
+"f": "deck",
+"r": "mundane"
+},
+"Poison, Basic": {
+"f": "flask",
+"r": "mundane"
+},
+"Poisoner's Kit": {
+"f": "kit",
+"r": "mundane"
+},
+"Pole": {
+"f": "pole",
+"r": "mundane"
+},
+"Portable Hole": {
+"f": "portable-hole",
+"r": "rare"
+},
+"Pot, Iron": {
+"f": "cookware",
+"r": "mundane"
+},
+"Potion of Animal Friendship": {
+"f": "potion",
+"r": "uncommon",
+"c": "#8A6A3A"
+},
+"Potion of Clairvoyance": {
+"f": "potion",
+"r": "rare",
+"m": "eye",
+"c": "#4A8FC8"
+},
+"Potion of Climbing": {
+"f": "potion",
+"r": "common",
+"c": "#9A8A6A"
+},
+"Potion of Diminution": {
+"f": "potion",
+"r": "rare",
+"c": "#7AC8C0"
+},
+"Potion of Flying": {
+"f": "potion",
+"r": "very-rare",
+"m": "wind",
+"c": "#E8E8F0"
+},
+"Potion of Gaseous Form": {
+"f": "potion",
+"r": "rare",
+"c": "#B8C0C8"
+},
+"Potion of Giant Strength": {
+"f": "potion",
+"r": "varies",
+"c": "#B0702A"
+},
+"Potion of Greater Healing": {
+"f": "potion",
+"r": "uncommon",
+"c": "#C8302C"
+},
+"Potion of Growth": {
+"f": "potion",
+"r": "uncommon",
+"c": "#D86A2A"
+},
+"Potion of Healing": {
+"f": "potion",
+"r": "common",
+"c": "#C8302C"
+},
+"Potion of Heroism": {
+"f": "potion",
+"r": "rare",
+"c": "#3F6AC8"
+},
+"Potion of Invisibility": {
+"f": "potion",
+"r": "rare",
+"c": "#D8E8F0"
+},
+"Potion of Mind Reading": {
+"f": "potion",
+"r": "rare",
+"m": "eye",
+"c": "#9A55C8"
+},
+"Potion of Poison": {
+"f": "potion",
+"r": "uncommon",
+"m": "venom",
+"c": "#5E9A3A"
+},
+"Potion of Resistance": {
+"f": "potion",
+"r": "uncommon",
+"c": "#8A8A8A"
+},
+"Potion of Speed": {
+"f": "potion",
+"r": "very-rare",
+"c": "#E8C83A"
+},
+"Potion of Superior Healing": {
+"f": "potion",
+"r": "rare",
+"c": "#C8302C"
+},
+"Potion of Supreme Healing": {
+"f": "potion",
+"r": "very-rare",
+"c": "#C8302C"
+},
+"Potion of Water Breathing": {
+"f": "potion",
+"r": "uncommon",
+"m": "wave",
+"c": "#3A8AA8"
+},
+"Potter's Tools": {
+"f": "artisan-tools",
+"r": "mundane"
+},
+"Pouch": {
+"f": "bag",
+"r": "mundane"
+},
+"Priest's Pack": {
+"f": "backpack",
+"r": "mundane"
+},
+"Quarterstaff": {
+"f": "quarterstaff",
+"r": "mundane"
+},
+"Quiver": {
+"f": "quiver",
+"r": "mundane"
+},
+"Ram, Portable": {
+"f": "crowbar",
+"r": "mundane"
+},
+"Rapier": {
+"f": "rapier",
+"r": "mundane"
+},
+"Rations": {
+"f": "rations",
+"r": "mundane"
+},
+"Reliquary": {
+"f": "holy-symbol",
+"r": "mundane"
+},
+"Ring Mail": {
+"f": "mail",
+"r": "mundane"
+},
+"Ring of Animal Influence": {
+"f": "ring",
+"r": "rare"
+},
+"Ring of Djinni Summoning": {
+"f": "ring",
+"r": "legendary"
+},
+"Ring of Elemental Command": {
+"f": "ring",
+"r": "legendary"
+},
+"Ring of Evasion": {
+"f": "ring",
+"r": "rare"
+},
+"Ring of Feather Falling": {
+"f": "ring",
+"r": "rare",
+"m": "wind"
+},
+"Ring of Free Action": {
+"f": "ring",
+"r": "rare"
+},
+"Ring of Invisibility": {
+"f": "ring",
+"r": "legendary"
+},
+"Ring of Jumping": {
+"f": "ring",
+"r": "uncommon"
+},
+"Ring of Mind Shielding": {
+"f": "ring",
+"r": "uncommon",
+"m": "eye"
+},
+"Ring of Protection": {
+"f": "ring",
+"r": "rare"
+},
+"Ring of Regeneration": {
+"f": "ring",
+"r": "very-rare"
+},
+"Ring of Resistance": {
+"f": "ring",
+"r": "rare"
+},
+"Ring of Shooting Stars": {
+"f": "ring",
+"r": "very-rare",
+"m": "bolt"
+},
+"Ring of Spell Storing": {
+"f": "ring",
+"r": "rare"
+},
+"Ring of Spell Turning": {
+"f": "ring",
+"r": "legendary"
+},
+"Ring of Swimming": {
+"f": "ring",
+"r": "uncommon",
+"m": "wave"
+},
+"Ring of Telekinesis": {
+"f": "ring",
+"r": "very-rare"
+},
+"Ring of the Ram": {
+"f": "ring",
+"r": "rare"
+},
+"Ring of Three Wishes": {
+"f": "ring",
+"r": "legendary"
+},
+"Ring of Warmth": {
+"f": "ring",
+"r": "uncommon",
+"m": "frost"
+},
+"Ring of Water Walking": {
+"f": "ring",
+"r": "uncommon",
+"m": "wave"
+},
+"Ring of X-ray Vision": {
+"f": "ring",
+"r": "rare"
+},
+"Robe": {
+"f": "robe",
+"r": "mundane"
+},
+"Robe of Eyes": {
+"f": "robe",
+"r": "rare",
+"m": "eye"
+},
+"Robe of Scintillating Colors": {
+"f": "robe",
+"r": "very-rare"
+},
+"Robe of Stars": {
+"f": "robe",
+"r": "very-rare",
+"m": "star"
+},
+"Robe of the Archmagi": {
+"f": "robe",
+"r": "legendary"
+},
+"Robe of Useful Items": {
+"f": "robe",
+"r": "uncommon"
+},
+"Rod": {
+"f": "rod",
+"r": "mundane"
+},
+"Rod of Absorption": {
+"f": "rod",
+"r": "very-rare"
+},
+"Rod of Alertness": {
+"f": "rod",
+"r": "very-rare"
+},
+"Rod of Lordly Might": {
+"f": "rod",
+"r": "legendary"
+},
+"Rod of Rulership": {
+"f": "rod",
+"r": "rare"
+},
+"Rod of Security": {
+"f": "rod",
+"r": "very-rare"
+},
+"Rope": {
+"f": "rope",
+"r": "mundane"
+},
+"Rope of Climbing": {
+"f": "rope",
+"r": "uncommon"
+},
+"Rope of Entanglement": {
+"f": "rope",
+"r": "rare"
+},
+"Sack": {
+"f": "bag",
+"r": "mundane"
+},
+"Scale Mail": {
+"f": "scale-mail",
+"r": "mundane"
+},
+"Scarab of Protection": {
+"f": "amulet",
+"r": "legendary"
+},
+"Scholar's Pack": {
+"f": "backpack",
+"r": "mundane"
+},
+"Scimitar": {
+"f": "scimitar",
+"r": "mundane"
+},
+"Scimitar of Speed": {
+"f": "scimitar",
+"r": "very-rare"
+},
+"Shawm": {
+"f": "wind-instrument",
+"r": "mundane"
+},
+"Shield": {
+"f": "shield",
+"r": "mundane"
+},
+"Shield +1": {
+"f": "shield",
+"r": "uncommon",
+"m": "plus1"
+},
+"Shield +2": {
+"f": "shield",
+"r": "rare",
+"m": "plus2"
+},
+"Shield +3": {
+"f": "shield",
+"r": "very-rare",
+"m": "plus3"
+},
+"Shield of Missile Attraction": {
+"f": "shield",
+"r": "rare"
+},
+"Shortbow": {
+"f": "bow",
+"r": "mundane"
+},
+"Shortsword": {
+"f": "sword",
+"r": "mundane"
+},
+"Shovel": {
+"f": "crowbar",
+"r": "mundane"
+},
+"Sickle": {
+"f": "sickle",
+"r": "mundane"
+},
+"Signal Whistle": {
+"f": "horn",
+"r": "mundane"
+},
+"Silver Horn of Valhalla": {
+"f": "horn",
+"r": "rare"
+},
+"Sling": {
+"f": "sling",
+"r": "mundane"
+},
+"Slippers of Spider Climbing": {
+"f": "boots",
+"r": "uncommon"
+},
+"Smith's Tools": {
+"f": "artisan-tools",
+"r": "mundane"
+},
+"Sovereign Glue": {
+"f": "jar",
+"r": "legendary"
+},
+"Spear": {
+"f": "spear",
+"r": "mundane"
+},
+"Spell Scroll": {
+"f": "scroll",
+"r": "varies"
+},
+"Spell Scroll, Cantrip": {
+"f": "scroll",
+"r": "mundane"
+},
+"Spell Scroll, Level 1": {
+"f": "scroll",
+"r": "mundane"
+},
+"Spellbook": {
+"f": "book",
+"r": "mundane"
+},
+"Spellguard Shield": {
+"f": "shield",
+"r": "very-rare"
+},
+"Sphere of Annihilation": {
+"f": "crystal-ball",
+"r": "legendary"
+},
+"Spikes, Iron": {
+"f": "caltrops",
+"r": "mundane"
+},
+"Splint Armor": {
+"f": "plate-armor",
+"r": "mundane"
+},
+"Sprig of Mistletoe": {
+"f": "holy-symbol",
+"r": "mundane"
+},
+"Spyglass": {
+"f": "spyglass",
+"r": "mundane"
+},
+"Staff": {
+"f": "staff",
+"r": "mundane"
+},
+"Staff of Charming": {
+"f": "staff",
+"r": "rare"
+},
+"Staff of Fire": {
+"f": "staff",
+"r": "very-rare",
+"m": "flame"
+},
+"Staff of Frost": {
+"f": "staff",
+"r": "very-rare",
+"m": "frost"
+},
+"Staff of Healing": {
+"f": "staff",
+"r": "rare"
+},
+"Staff of Power": {
+"f": "staff",
+"r": "very-rare"
+},
+"Staff of Striking": {
+"f": "staff",
+"r": "very-rare"
+},
+"Staff of Swarming Insects": {
+"f": "staff",
+"r": "rare"
+},
+"Staff of the Magi": {
+"f": "staff",
+"r": "legendary"
+},
+"Staff of the Python": {
+"f": "staff",
+"r": "uncommon"
+},
+"Staff of the Woodlands": {
+"f": "staff",
+"r": "rare"
+},
+"Staff of Thunder and Lightning": {
+"f": "staff",
+"r": "very-rare",
+"m": "bolt"
+},
+"Staff of Withering": {
+"f": "staff",
+"r": "rare",
+"m": "shadow"
+},
+"Stone of Controlling Earth Elementals": {
+"f": "elemental-vessel",
+"r": "rare",
+"m": "stone"
+},
+"Stone of Good Luck (Luckstone)": {
+"f": "gem",
+"r": "uncommon",
+"m": "stone"
+},
+"String": {
+"f": "rope",
+"r": "mundane"
+},
+"Studded Leather Armor": {
+"f": "leather-armor",
+"r": "mundane"
+},
+"Sun Blade": {
+"f": "sword",
+"r": "rare",
+"m": "holy"
+},
+"Sword of Life Stealing": {
+"f": "sword",
+"r": "rare",
+"m": "shadow"
+},
+"Sword of Sharpness": {
+"f": "sword",
+"r": "very-rare"
+},
+"Sword of Wounding": {
+"f": "sword",
+"r": "rare"
+},
+"Talisman of Pure Good": {
+"f": "amulet",
+"r": "legendary",
+"m": "holy"
+},
+"Talisman of the Sphere": {
+"f": "amulet",
+"r": "legendary"
+},
+"Talisman of Ultimate Evil": {
+"f": "amulet",
+"r": "legendary",
+"m": "shadow"
+},
+"Tent": {
+"f": "tent",
+"r": "mundane"
+},
+"Thieves' Tools": {
+"f": "lockpicks",
+"r": "mundane"
+},
+"Three-Dragon Ante": {
+"f": "deck",
+"r": "mundane"
+},
+"Tinderbox": {
+"f": "kit",
+"r": "mundane"
+},
+"Tinker's Tools": {
+"f": "artisan-tools",
+"r": "mundane"
+},
+"Tome of Clear Thought": {
+"f": "book",
+"r": "very-rare"
+},
+"Tome of Leadership and Influence": {
+"f": "book",
+"r": "very-rare"
+},
+"Tome of Understanding": {
+"f": "book",
+"r": "very-rare"
+},
+"Torch": {
+"f": "torch",
+"r": "mundane"
+},
+"Trident": {
+"f": "trident",
+"r": "mundane"
+},
+"Trident of Fish Command": {
+"f": "trident",
+"r": "uncommon",
+"m": "wave"
+},
+"Universal Solvent": {
+"f": "jar",
+"r": "legendary"
+},
+"Vial": {
+"f": "flask",
+"r": "mundane"
+},
+"Vicious Weapon": {
+"f": "sword",
+"r": "rare"
+},
+"Viol": {
+"f": "string-instrument",
+"r": "mundane"
+},
+"Vorpal Sword": {
+"f": "sword",
+"r": "legendary"
+},
+"Wand": {
+"f": "wand",
+"r": "mundane"
+},
+"Wand of Binding": {
+"f": "wand",
+"r": "rare"
+},
+"Wand of Enemy Detection": {
+"f": "wand",
+"r": "rare",
+"m": "eye"
+},
+"Wand of Fear": {
+"f": "wand",
+"r": "rare"
+},
+"Wand of Fireballs": {
+"f": "wand",
+"r": "rare",
+"m": "flame"
+},
+"Wand of Lightning Bolts": {
+"f": "wand",
+"r": "rare",
+"m": "bolt"
+},
+"Wand of Magic Detection": {
+"f": "wand",
+"r": "uncommon",
+"m": "eye"
+},
+"Wand of Magic Missiles": {
+"f": "wand",
+"r": "uncommon"
+},
+"Wand of Paralysis": {
+"f": "wand",
+"r": "rare"
+},
+"Wand of Polymorph": {
+"f": "wand",
+"r": "very-rare"
+},
+"Wand of Secrets": {
+"f": "wand",
+"r": "uncommon"
+},
+"Wand of the War Mage +1": {
+"f": "wand",
+"r": "uncommon",
+"m": "plus1"
+},
+"Wand of the War Mage +2": {
+"f": "wand",
+"r": "rare",
+"m": "plus2"
+},
+"Wand of the War Mage +3": {
+"f": "wand",
+"r": "very-rare",
+"m": "plus3"
+},
+"Wand of Web": {
+"f": "wand",
+"r": "uncommon"
+},
+"Wand of Wonder": {
+"f": "wand",
+"r": "rare"
+},
+"War Pick": {
+"f": "war-pick",
+"r": "mundane"
+},
+"Warhammer": {
+"f": "hammer",
+"r": "mundane"
+},
+"Waterskin": {
+"f": "waterskin",
+"r": "mundane"
+},
+"Weapon +1": {
+"f": "sword",
+"r": "uncommon",
+"m": "plus1"
+},
+"Weapon +2": {
+"f": "sword",
+"r": "rare",
+"m": "plus2"
+},
+"Weapon +3": {
+"f": "sword",
+"r": "very-rare",
+"m": "plus3"
+},
+"Weapon of Warning": {
+"f": "sword",
+"r": "uncommon"
+},
+"Weaver's Tools": {
+"f": "artisan-tools",
+"r": "mundane"
+},
+"Well of Many Worlds": {
+"f": "portable-hole",
+"r": "legendary"
+},
+"Whip": {
+"f": "whip",
+"r": "mundane"
+},
+"Wind Fan": {
+"f": "fan",
+"r": "uncommon",
+"m": "wind"
+},
+"Winged Boots": {
+"f": "boots",
+"r": "uncommon"
+},
+"Wings of Flying": {
+"f": "wings",
+"r": "rare",
+"m": "wind"
+},
+"Woodcarver's Tools": {
+"f": "artisan-tools",
+"r": "mundane"
+},
+"Yew Wand": {
+"f": "wand",
+"r": "mundane"
+}
+}
+}
