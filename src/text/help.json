@@ -230,7 +230,7 @@
   },
   "dm": {
     "title": "The DM screen",
-    "p01": "Your players’ rolls live, and your own dice behind the screen. Open it from the <b>🏰 Campaigns</b> tab: <b>Open the DM screen</b>.",
+    "p01": "Your players’ rolls live, and your own dice behind the screen. Open it with <b>🛡️ DM screen</b> at the top of your home page, or <b>Run as DM</b> on a campaign’s card on the <b>🏰 Campaigns</b> tab.",
     "h02": "Become a campaign’s DM",
     "p03": "At least one player must have verified their character first.",
     "li04": "Paste your D&D Beyond campaign link and tap <b>Check</b>.",

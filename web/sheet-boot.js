@@ -238,6 +238,8 @@ window.withV = withV;
 
   if (!await startEngine(app, fail, packName)) return;
   engineOn = true; if (stuckCheck) stuckCheck();
+  // your own character in a D&D Beyond campaign, not verified yet: the small "Verify to join" card (#322)
+  if (mine && !fromCopy && ch.campaign && !ch.verified) verifyNudge(pb, ch);
   // first open: save the compact copy (window.SHEET.saved settles when it's stored; tests wait on it), then keep the
   // device copy again with that data: the one kept at line ~70 had none yet, so the sheet wouldn't open offline until
   // a second visit online (#163)
@@ -248,6 +250,66 @@ window.withV = withV;
       .catch(e => { if (e && e.tooBig) busyToast(e.message, 15000); })   // (other failures: the next open tries again)
     : Promise.resolve();
 })();
+
+// ── Verify to join (#322) ─────────────────────────────────────────────────────────────────────────────────
+// Opening your own sheet of a character that's in a D&D Beyond campaign but not verified: a small card at the bottom,
+// "Verify to join <campaign>", with the code (POST /api/claim/<id>, the same one until it's used) and Copy. The player
+// most likely still has D&D Beyond open in another tab (they just copied the link), so: paste it in Notes there, come
+// back, and coming back to this tab checks by itself (POST /api/claim/<id>/check reads D&D Beyond; at most once per
+// 10 s, "Checking…" while it does). Verified: the server switches a private sheet to "My party and DM can see" (auto
+// Party, Menno 24 Nov) and the card says so once, with Undo. "Later" hides it for this sheet on this device. Hidden
+// while the sync card or a tip card shows (they all sit at the bottom: app.css).
+function verifyNudge(pb, ch) {
+  const LATER = 'verify-later';
+  let later = []; try { later = JSON.parse(localStorage.getItem(LATER)) || []; } catch (_) {}
+  if (!Array.isArray(later) || later.includes(ch.id) || !navigator.onLine) return;
+  // the campaign's name: the engine's compact character keeps it as a string (engine §1 compact: DATA.campaign)
+  const cn = typeof DATA === 'object' && DATA && typeof DATA.campaign === 'string' ? DATA.campaign : '';
+  const camp = escHtml(cn || '{{plain:sheet.verify.yourCampaign}}');
+  const el = document.createElement('section'); el.id = 'verifynudge'; el.className = 'syncnudge verifynudge'; el.setAttribute('aria-label', '{{attr:sheet.verify.label}}');
+  let code = '', busy = false, last = 0, was = '';
+  const btns = h => '<div class="snrow">' + h + '</div>';
+  const draw = (state, note) => {
+    if (state === 'joined') el.innerHTML = '<div class="snbody" role="status"><p><b><span aria-hidden="true">✓</span> {{sheet.verify.joined campaign='+camp+'}}</b></p>'
+      + (was ? '<p>{{sheet.verify.shared}}</p>' : '') + '</div>'
+      + btns((was ? '<button type="button" class="btn" data-vn="undo">{{sheet.verify.undo}}</button>' : '') + '<button type="button" class="btn primary" data-vn="close">{{sheet.verify.close}}</button>');
+    else if (state === 'undone') el.innerHTML = '<div class="snbody" role="status"><p>' + note + '</p></div>' + btns('<button type="button" class="btn primary" data-vn="close">{{sheet.verify.close}}</button>');
+    else el.innerHTML = '<div class="snbody"><p><b>{{sheet.verify.title campaign='+camp+'}}</b></p>'
+      + '<div class="vncode"><code>' + escHtml(code) + '</code><button type="button" class="btn small" data-vn="copy">{{sheet.verify.copy}}</button></div>'
+      + '<p class="small">{{sheet.verify.steps}}</p>'
+      + (state === 'checking' ? '<p class="small vnstate" role="status">{{sheet.verify.checking}}</p>' : note ? '<p class="small vnstate" role="status">' + note + '</p>' : '') + '</div>'
+      + btns('<button type="button" class="btn" data-vn="later">{{sheet.verify.later}}</button><button type="button" class="btn primary" data-vn="check"' + (state === 'checking' ? ' disabled' : '') + '>{{sheet.verify.check}}</button>');
+  };
+  const check = async () => {
+    if (busy || !code) return; busy = true; last = Date.now(); draw('checking');
+    try {
+      const r = await pb.send('/api/claim/' + encodeURIComponent(ch.id) + '/check', { method: 'POST', requestKey: null });
+      if (r && r.verified) { ch.verified = true; was = r.visibility !== r.was ? r.was : ''; if (r.visibility) ch.visibility = r.visibility; draw('joined'); }
+      else draw('code', '{{plain:sheet.verify.notYet}}');
+    } catch (e) { draw('code', escHtml((e && e.status === 429 && e.response && e.response.message) || '{{plain:sheet.verify.failed}}')); }
+    busy = false;
+  };
+  el.addEventListener('click', async e => {
+    const b = e.target.closest('[data-vn]'); if (!b) return;
+    const k = b.dataset.vn;
+    if (k === 'copy') { try { await navigator.clipboard.writeText(code); b.textContent = '{{plain:sheet.verify.copied}}'; } catch (_) { const c = el.querySelector('code'); if (c) getSelection().selectAllChildren(c); } }
+    else if (k === 'check') check();
+    else if (k === 'later') { later.push(ch.id); try { localStorage.setItem(LATER, JSON.stringify(later.slice(-200))); } catch (_) {} done(); }
+    else if (k === 'close') done();
+    else if (k === 'undo') {
+      b.disabled = true;
+      try { await pb.collection('characters').update(ch.id, { visibility: was }, { requestKey: null }); ch.visibility = was; draw('undone', '{{plain:sheet.verify.undone}}'); }
+      catch (_) { b.disabled = false; busyToast('{{plain:sheet.verify.undoFailed}}'); }
+    }
+  });
+  // back from D&D Beyond (this tab shown again): check by itself
+  const back = () => { if (document.visibilityState === 'visible' && code && !ch.verified && !busy && Date.now() - last > 10000) check(); };
+  const done = () => { document.removeEventListener('visibilitychange', back); el.remove(); };
+  pb.send('/api/claim/' + encodeURIComponent(ch.id), { method: 'POST', requestKey: null }).then(r => {
+    if (!r || !r.code || ch.verified) return;
+    code = r.code; draw('code'); document.body.appendChild(el); document.addEventListener('visibilitychange', back);
+  }, () => {});   // offline or refused: no card this time
+}
 
 // ── Always-prepared spells (D&D Beyond's character answer leaves them out) ────────────────────────────────
 // A 2024 Life Domain Cleric's Aid, Bless, Cure Wounds and Lesser Restoration, a Paladin's oath spells: D&D Beyond's

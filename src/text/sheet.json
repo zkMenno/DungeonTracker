@@ -713,5 +713,24 @@
     "dipYours": "Yours: {scores}.",
     "dip2014": "These are the 2014 rules’ level 1 features. The proficiencies a multiclass dip adds are in your Player’s Handbook.",
     "foot": "Feats, spells and subclasses come from your books or D&D Beyond, and your DM has the final say. Feature names and texts: your own D&D Beyond sheet. Hit points, proficiency and spell numbers: worked out by the rules. Other classes’ level 1: the D&D System Reference Document 5.2 (CC BY 4.0)."
+  },
+  "verify": {
+    "label": "Verify this character",
+    "yourCampaign": "your campaign",
+    "title": "Verify to join {campaign}",
+    "steps": "Paste the code into this character’s Notes on D&D Beyond and save. Come back here and it checks by itself.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "check": "Check now",
+    "later": "Later",
+    "checking": "Checking D&D Beyond…",
+    "notYet": "The code isn’t on the sheet yet. Saved it? D&D Beyond can take a moment, so try again.",
+    "failed": "Couldn’t reach D&D Beyond just now. Try again in a moment.",
+    "joined": "Joined {campaign}.",
+    "shared": "Your campaign and DM can now see this sheet, its tracker and its notes.",
+    "undo": "Undo",
+    "close": "Close",
+    "undone": "Back to Only me: only you see this sheet.",
+    "undoFailed": "Couldn’t switch it back. Change it on your home page, on the character’s row."
   }
 }

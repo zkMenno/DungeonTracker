@@ -67,7 +67,11 @@
     "couldnTCheckDnd": "Couldn’t check D&D Beyond. Try again in a moment.",
     "couldnTGetA": "Couldn’t get a code. Try again.",
     "removeAsk": "<b>Remove {name} from Dungeon Tracker?</b> Its tracker here (HP, slots, uses) and your notes for it are deleted, party log posts too. Don’t worry: {name} is still on D&D Beyond, and you can import it again any time.",
-    "anywhereSave": "anywhere. Save."
+    "anywhereSave": "anywhere. Save.",
+    "verifiedShared": "Verified. Your campaign and DM can now see this sheet, its tracker and its notes.",
+    "undo": "Undo",
+    "undone": "Back to Only me.",
+    "close": "Close"
   },
   "top": {
     "yourCharacters": "Your characters",
@@ -359,10 +363,8 @@
     "offline": "You’re offline, or the server can’t be reached. Your table shows up again once you’re back.",
     "actionFailed": "That didn’t go through. Try again in a moment.",
     "rollFailed": "That roll didn’t go through. Try again in a moment.",
-    "partyLink": "DM screen",
     "open": "Open the DM screen",
     "onboard": "Running the game instead?",
-    "another": "Another campaign",
     "codeShare": "Table code: your players join with it",
     "newCode": "New code",
     "remove": "Take off the table:",
@@ -598,7 +600,12 @@
       "visTagH": "🙈 Hidden from players",
       "visTagN": "Players see the name only",
       "visTagP": "Players see an HP bar"
-    }
+    },
+    "entryText": "Running a campaign?",
+    "entry": "DM screen",
+    "runAnother": "Run another campaign",
+    "backToTable": "Back to your table",
+    "addTitle": "Run another campaign"
   },
   "units": {
     "title": "Units",
@@ -626,7 +633,6 @@
     "notSeatedYet": "Verify a character to see who else is at the table.",
     "shared": "Sheets shared with you",
     "youDm": "You’re the DM of this campaign.",
-    "openDm": "Open the DM screen",
     "joinTitle": "Join a campaign",
     "joinText": "Paste the D&D Beyond campaign link or invite link, or a table code from your DM.",
     "joinPh": "Link or table code",
@@ -641,6 +647,8 @@
     "joinNoChar": "None of your characters can sit at {table}. A campaign’s table takes characters in that campaign.",
     "joinWhat": "That isn’t a D&D Beyond campaign link or a table code.",
     "joinFailed": "Couldn’t join. Check the code and the connection.",
-    "slowDown": "D&D Beyond needs a breather: try Refresh again in a few minutes."
+    "slowDown": "D&D Beyond needs a breather: try Refresh again in a few minutes.",
+    "runDm": "Run as DM",
+    "playAs": "Play as {name}"
   }
 }

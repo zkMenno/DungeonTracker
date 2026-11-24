@@ -410,7 +410,7 @@ async function renderHome() {
   // tabs keep the page short: Characters, Campaigns, Account and Your data (the last one opened is remembered).
   // Campaigns keeps its old key "party" (#321: renamed from Party), so a device that last showed it opens it again.
   const TABS = [['chars', '🎲', '{{home.list.characters}}'], ['party', '🏰', '{{home.camps.tab}}'], ['account', '⚙️', '{{home.list.account2}}'], ['data', '🗄️', '{{home.list.yourData}}']];
-  $('#main').innerHTML = '<h1 class="sr-only">{{home.top.yourAccountPage}}</h1>'
+  $('#main').innerHTML = '<h1 class="sr-only">{{home.top.yourAccountPage}}</h1>' + dmEntry()
     + '<nav class="hometabs" role="tablist" aria-label="{{attr:home.list.sections}}">' + TABS.map(([k, e, t]) => `<button type="button" role="tab" data-hometab="${k}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('') + '</nav>'
     + `<div class="htab" data-tab="chars">
     <section class="card mycard">${secH('🎲', '{{home.list.myCharacters}}')}<div id="mine" class="list"><p class="muted">{{home.list.loading}}</p></div></section>
@@ -419,7 +419,7 @@ async function renderHome() {
       <p class="small muted addnote">{{home.list.theCharacterMustBe}}</p></section>
     ${auto ? nameCard(me) : ''}${coffeeCard()}${visCard()}
     </div>
-    <div class="htab" data-tab="party">${campHead()}<div id="shared" class="camps"><p class="muted">{{home.list.loading}}</p></div>` + joinCard() + inviteCard() + dmCard() + '</div>'
+    <div class="htab" data-tab="party">${campHead()}<div id="shared" class="camps"><p class="muted">{{home.list.loading}}</p></div>` + joinCard() + inviteCard() + '</div>'
     + '<div class="htab" data-tab="account">' + (auto ? '' : nameCard(me)) + unitsCard(me) + secCard(me) + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div>';
   // shows one tab and remembers it on this device
   // (a proper tab widget for screen readers: each tab names its panel, only the chosen tab is in the Tab order, and
@@ -450,10 +450,9 @@ const INVITE = '{{plain:home.invite.heyIFoundAn}}';
 const inviteCard = () => `<section class="card invite">${secH('✉️', '{{home.invite.inviteYourParty}}')}
     <p class="small muted">{{home.invite.playingWithFriendsWho}}</p>
     <div class="row saverow"><button class="btn" id="invcopy">{{home.invite.copyLink}}</button><button class="btn primary" id="invshare">{{home.invite.shareInvite}}</button></div></section>`;
-// The DM screen (/dm.html, web/dm.js): a link for whoever runs the campaign
-const dmCard = () => `<section class="card dmlinkcard">${secH('🛡️', '{{home.dm.partyLink}}')}
-    <p class="small muted">{{home.dm.partyText}}</p>
-    <div class="row saverow"><a class="btn primary" href="/dm.html"><span aria-hidden="true">🛡️</span> {{home.dm.open}}</a></div></section>`;
+// The DM screen (/dm.html, web/dm.js): its own entry at the top of the home page, above the tabs, on every tab (#322;
+// it used to be a card at the bottom of the Party tab, where DMs didn't find it). A DM'd campaign's card also has Run as DM.
+const dmEntry = () => `<div class="dmlinkcard dmentry"><span class="small muted">{{home.dm.entryText}}</span><a class="btn small" href="/dm.html"><span aria-hidden="true">🛡️</span> {{home.dm.entry}}</a></div>`;
 // Copy puts note + link on the clipboard; Share uses the share sheet where there is one, else copies.
 function bindInvite() {
   const url = location.origin + '/';
@@ -930,8 +929,10 @@ function campName(id, list) {
   const t = (loadLists.tables || []).find(x => x.kind === 'campaign' && x.campaign === id);
   if (t && t.name) return t.name;
   const n = campNames()[id]; if (n) return n;
-  const c = (list || loadLists.list || []).find(x => x.campaign === id && x.data && x.data.campaign && String(x.data.campaign.id) === id && x.data.campaign.name);
-  return c ? c.data.campaign.name : '{{plain:home.camps.fallbackName}}';
+  // a stored sheet keeps it as a string (the engine's compact character, engine §1); D&D Beyond's own shape, {id, name}, too
+  const nm = x => { const d = x.data && x.data.campaign; return typeof d === 'string' ? d : d && String(d.id) === id ? d.name : ''; };
+  const c = (list || loadLists.list || []).find(x => x.campaign === id && nm(x));
+  return c ? nm(c) : '{{plain:home.camps.fallbackName}}';
 }
 // the heading card with Refresh, and the join card
 const campHead = () => `<section class="card camphead"><div class="campheadrow">${secH('🏰', '{{home.camps.title}}')}
@@ -962,7 +963,7 @@ function drawCampaigns(list, me, row) {
           : `<button class="btn small primary" type="button" data-claim="${esc(c.id)}" data-box="cclaim-${esc(c.id)}">{{home.camps.verifyToJoin}}</button>`}
         <div class="claim" id="cclaim-${esc(c.id)}" hidden></div></li>`;
     return `<section class="card campcard" data-camp="${esc(k.id)}">${secH('🏰', esc(k.name))}
-      ${t && t.dm ? `<div class="campdm"><p class="small">{{home.camps.youDm}}</p><a class="btn small" href="/dm.html"><span aria-hidden="true">🛡️</span> {{home.camps.openDm}}</a></div>` : ''}
+      ${t && t.dm ? `<p class="small campdm">{{home.camps.youDm}}</p><div class="row campacts">${k.mine.map(c => `<a class="btn" href="${esc(sheetLink(c))}"><span aria-hidden="true">🎲</span> ${'{{home.camps.playAs name=' + esc(c.name || '{{plain:home.list.character}}') + '}}'}</a>`).join('')}<a class="btn primary" href="/dm.html?table=${encodeURIComponent(t.id)}"><span aria-hidden="true">🛡️</span> {{home.camps.runDm}}</a></div>` : ''}
       ${k.mine.length ? `<p class="camplbl small muted">{{home.camps.yours}}</p><ul class="campme">${k.mine.map(me1).join('')}</ul>` : ''}
       ${who ? `<p class="small campwho">${who}</p>` : ''}
       ${k.others.length ? `<p class="camplbl small muted">{{home.camps.shared}}</p><div class="list">${k.others.map(row).join('')}</div>` : ''}</section>`;
@@ -1057,6 +1058,15 @@ async function startClaim(id, boxId) {
     box.querySelector('[data-check]').onclick = async () => {
       msg('{{plain:home.list.readingDndBeyond}}');
       try { const r = await pb.send('/api/claim/' + id + '/check', { method: 'POST' });
+        // auto Party (#322): a private sheet in a campaign is now shared with it; Undo puts it back, right here
+        if (r.verified && r.was && r.visibility !== r.was) {
+          box.innerHTML = '<p role="status">{{home.list.verifiedShared}}</p><div class="row btnrow"><button class="btn" data-undo>{{home.list.undo}}</button><button class="btn primary" data-ok>{{home.list.close}}</button></div>';
+          box.querySelector('[data-ok]').onclick = () => { box.hidden = true; loadLists(); };
+          box.querySelector('[data-undo]').onclick = async () => {
+            try { await pb.collection('characters').update(id, { visibility: r.was }); msg('{{plain:home.list.undone}}'); } catch (_) { msg('{{plain:home.list.couldnTChangeWho}}', true); }
+            box.hidden = true; loadLists(); };
+          return;   // the lists are drawn again on Close or Undo (a redraw now would take this box away)
+        }
         if (r.verified) { msg('{{plain:home.list.verifiedYouCanNow}}'); loadLists(); }
         else msg('{{plain:home.list.theCodeIsnT}}', true); }
       catch (e) { msg(netErr(e) || (e && e.message) || '{{plain:home.list.couldnTCheckDnd}}', true); }

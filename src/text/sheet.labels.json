@@ -134,8 +134,14 @@
     "tapForDetails": "Text: tap for details",
     "who": "Top of the Stats tab: species and class (one class), proficiency bonus",
     "whoMulti": "Top of the Stats tab, more than one class: species, classes (comma-separated) and the last one, total level, proficiency bonus",
-    "whoShort": ["Short class line, one class (top of the sheet)", "Nov 2026: \"Level 5 Halfling Rogue\""],
-    "whoShortMulti": ["Short class line, several classes (top of the sheet)", "Nov 2026: \"Level 6 Halfling, Rogue 3 and Fighter 3\""],
+    "whoShort": [
+      "Short class line, one class (top of the sheet)",
+      "Nov 2026: \"Level 5 Halfling Rogue\""
+    ],
+    "whoShortMulti": [
+      "Short class line, several classes (top of the sheet)",
+      "Nov 2026: \"Level 6 Halfling, Rogue 3 and Fighter 3\""
+    ],
     "savingThrows": "Text: Saving throws",
     "senses": "Text: Senses",
     "proficiencies": "Text: Proficiencies",
@@ -160,8 +166,14 @@
       "Line under the saving throws: a disadvantage on every save that only counts sometimes",
       "{when} is D&D Beyond's wording, {who} the feature."
     ],
-    "checkBonusFrom": ["Line under the ability tiles when an item or feature adds a flat bonus to ability checks (Harkon's Bite)", "{bonus} is +1, {what} \"ability checks\" or \"Strength checks\", {who} the item. The tiles show the modifier only, so this tells people rolling their own dice what to add."],
-    "savesInclude": ["Line under the saving throws naming the items whose bonus the save numbers already hold", "{who} is one or more item names joined by \"and\" (Cloak of Protection and Ring of Protection)."]
+    "checkBonusFrom": [
+      "Line under the ability tiles when an item or feature adds a flat bonus to ability checks (Harkon's Bite)",
+      "{bonus} is +1, {what} \"ability checks\" or \"Strength checks\", {who} the item. The tiles show the modifier only, so this tells people rolling their own dice what to add."
+    ],
+    "savesInclude": [
+      "Line under the saving throws naming the items whose bonus the save numbers already hold",
+      "{who} is one or more item names joined by \"and\" (Cloak of Protection and Ring of Protection)."
+    ]
   },
   "combat": {
     "_": [
@@ -919,7 +931,10 @@
     "dipLevel1": "Grow tab: a pathway's first level in another class",
     "dipUnknown": "Grow tab: a class the free rules don't cover",
     "subTag": "Grow tab: tag on a subclass feature",
-    "newMark": ["Grow: marker on something gained at a level", "Nov 2026: a small chip after the name"],
+    "newMark": [
+      "Grow: marker on something gained at a level",
+      "Nov 2026: a small chip after the name"
+    ],
     "noText": "Grow tab: a feature without text",
     "noNames": "Grow tab: a level on an older saved sheet",
     "noFeatures": "Grow tab: a level with only hit points",
@@ -974,5 +989,28 @@
     "dipYours": "Grow tab: the character's scores for that prerequisite",
     "dip2014": "Grow tab: a 2014-rules character",
     "foot": "Grow tab: the honest footnote"
+  },
+  "verify": {
+    "_": [
+      "Verify to join",
+      "The card on your own sheet of a character in a D&D Beyond campaign that isn’t verified yet (#322)."
+    ],
+    "label": "Screen-reader name of the Verify to join card",
+    "yourCampaign": "Stands in for the campaign’s name when it isn’t known",
+    "title": "Card heading ({campaign} = the campaign)",
+    "steps": "Card: what to do with the code",
+    "copy": "Button: copy the code",
+    "copied": "Button after copying",
+    "check": "Button: read D&D Beyond for the code now",
+    "later": "Button: hide the card for this sheet on this device",
+    "checking": "While the check runs (it can take a few seconds)",
+    "notYet": "The check didn’t find the code",
+    "failed": "The check failed (offline, server or D&D Beyond trouble)",
+    "joined": "After verifying ({campaign} = the campaign)",
+    "shared": "After verifying: the sheet was switched from Only me to My party and DM can see",
+    "undo": "Button: back to Only me",
+    "close": "Button: close the card",
+    "undone": "After Undo",
+    "undoFailed": "Undo failed"
   }
 }
