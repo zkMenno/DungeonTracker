@@ -265,10 +265,10 @@ function featActsCard(){
         + (roll ? '<button class="btn primary go atkbtn" data-act="featroll" data-k="'+esc(fa.key)+'"'+(left === 0 ? ' disabled' : '')+'>'+(fa.hit != null ? '{{sheet.combat.attack}}' : '{{sheet.combat.featRoll}}')+'</button>' : '')+'</div>'
         // (when it's used, Action / Bonus action / Reaction, opens its glossary bubble; then the range and the uses left)
         + (FEAT_ACT_TERM[fa.act] || fa.range || left != null ? '<div class="small muted wrange">'+[FEAT_ACT_TERM[fa.act] && '<button type="button" class="term" data-term="'+FEAT_ACT_TERM[fa.act]+'">'+FEAT_ACT_TERM[fa.act]+'</button>',
-            fa.range && '{{sheet.combat.range range='+(fa.range+' m')+'}}', left != null && '<span class="featleft">{{sheet.combat.featLeft n='+left+' max='+r.max+'}}</span>'].filter(Boolean).join(', ')+'</div>' : '')
+            fa.range && '{{sheet.combat.range range='+esc(fa.range+' m')+'}}', left != null && '<span class="featleft">{{sheet.combat.featLeft n='+left+' max='+r.max+'}}</span>'].filter(Boolean).join(', ')+'</div>' : '')
         + (roll || fa.save ? '<div class="wgrid">'
           + (fa.hit != null ? row('{{sheet.combat.toHit}}', throwHtml('d20'+sgn(fa.hit)), '') : '')
-          + (fa.save ? row('{{sheet.combat.saveRow}}', '<span class="throw"><span class="tbon">'+(fa.save.dc ? '{{sheet.combat.saveDc dc='+fa.save.dc+' ability='+fa.save.ab.toUpperCase()+'}}' : '{{sheet.combat.saveNoDc ability='+fa.save.ab.toUpperCase()+'}}')+'</span></span>', '') : '')
+          + (fa.save ? row('{{sheet.combat.saveRow}}', '<span class="throw"><span class="tbon">'+(fa.save.dc ? '{{sheet.combat.saveDc dc='+esc(fa.save.dc)+' ability='+esc(fa.save.ab.toUpperCase())+'}}' : '{{sheet.combat.saveNoDc ability='+esc(fa.save.ab.toUpperCase())+'}}')+'</span></span>', '') : '')
           + (fa.dice ? row('{{sheet.combat.damage}}', throwHtml(fa.dice+(fa.dmgMod ? sgn(fa.dmgMod) : '')), dmgTag(fa.type)) : '')
           + '</div>' : '')
         + (t ? '<p class="small featxt">'+esc(t.length > 260 ? t.slice(0, 257).replace(/\s\S*$/, '')+'…' : t)+'</p>' : '')
@@ -296,7 +296,7 @@ function featEffect(fa){
   const p = parseDice(fa.dice), flat = fa.dmgMod || 0; let vals = rollDice(p.n, p.d), srv = null;
   const half = /half/i.test(fa.text || '');
   const card = veil => '<div class="head"><span class="title">'+esc(fa.name)+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
-    + (fa.save ? '<div class="stepnote dmgc"><b>'+(fa.save.dc ? '{{spells.cast.dcSave dc='+fa.save.dc+' ability='+fa.save.ab.toUpperCase()+'}}' : '{{sheet.combat.saveNoDc ability='+fa.save.ab.toUpperCase()+'}}')+'</b> '+(half ? '{{spells.cast.halfDamageOnA}}' : '{{spells.cast.targetsRollToResist}}')+'</div>' : '')
+    + (fa.save ? '<div class="stepnote dmgc"><b>'+(fa.save.dc ? '{{spells.cast.dcSave dc='+esc(fa.save.dc)+' ability='+esc(fa.save.ab.toUpperCase())+'}}' : '{{sheet.combat.saveNoDc ability='+esc(fa.save.ab.toUpperCase())+'}}')+'</b> '+(half ? '{{spells.cast.halfDamageOnA}}' : '{{spells.cast.targetsRollToResist}}')+'</div>' : '')
     + '<div class="nums"><span class="n'+(veil?' still':'')+'">'+(veil ? '?' : sum(vals) + flat)+'<small>{{spells.cast.damage types='+esc(String(fa.type || '').toLowerCase())+'}}</small></span></div>'
     + '<div class="bd"><div class="ln"><span class="lb">'+esc(fa.name)+'</span><span class="dc">'+p.n+'d'+p.d+'</span> '
     + (veil ? vals.map(() => '<b class="die q">?</b>').join(' + ') : vals.map((v, i) => dieF(v, 'fa'+i)).join(' + '))+(flat ? ' <span class="mod">'+sgn(flat)+'</span>' : '')+' = <b>'+(veil ? '?' : sum(vals) + flat)+'</b></div>'
@@ -441,7 +441,7 @@ function useBlock(term){
   if (term==='Heroic Inspiration') return '<div class="binv buse" data-use="'+esc(term)+'"><span><b>'+(S.insp?'{{sheet.resources.youHaveIt}}':'{{sheet.resources.noneRightNow}}')+'</b></span><button class="btn small" data-act="insptoggle">'+(S.insp?'{{sheet.resources.usedIt}}':'{{sheet.resources.add}}')+'</button></div>';
   const k = USE_RES[term], r = k && resBy(k);
   if (!r) return '';
-  return '<div class="binv buse" data-use="'+esc(term)+'"><span class="ulb"><b>{{sheet.resources.uses}}</b>'+(r.die?' <span class="small">('+r.die+')</span>':'')+'</span>'+pipsHtml(r.max, S[k], k)
+  return '<div class="binv buse" data-use="'+esc(term)+'"><span class="ulb"><b>{{sheet.resources.uses}}</b>'+(r.die?' <span class="small">('+esc(r.die)+')</span>':'')+'</span>'+pipsHtml(r.max, S[k], k)
     + (r.button && term===r.name ? (r.button.roll && S[k] < r.max ? mineBtn('data-act="'+r.button.act+'"', r.name) : '')+'<button class="btn primary rollbtn" data-act="'+r.button.act+'"'+(S[k]>=r.max?' disabled':'')+'>'+esc(r.button.use||r.button.label)+'</button>' : '') + '</div>';
 }
 // refresh every usage tracker on screen (in open bubbles and drawers)

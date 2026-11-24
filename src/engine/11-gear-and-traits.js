@@ -178,7 +178,7 @@ function gearPanel(){
     const g = i.added ? {at: '', eq: '', drop: ''} : gearCtl(i);
     const acts = g.drop + (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
       + (live ? useBtn(un) : '') + g.eq;
-    return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'"><span class="n">'+itemIcHolder(i.name)+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+i.qty+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+itemUsesLeft(i)+' max='+i.uses.max+'}}</span>':'')
+    return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'"><span class="n">'+itemIcHolder(i.name)+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+esc(i.qty)+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+esc(itemUsesLeft(i))+' max='+esc(i.uses.max)+'}}</span>':'')
     + (!i.added && wa ? (i.equipped ? ' <span class="chip">equipped</span>' : ' <span class="chip ghost">spare</span>') : '')
     // (a custom item, made by the player on D&D Beyond: tap its name for their own description)
     + (i.custom ? ' <span class="chip ghost">{{gear.panel.customItem}}</span>' : '')
@@ -855,7 +855,7 @@ async function openLoot(){
     + '<div class="lootsugs" id="lootsugs"></div><p class="small muted lootwhat" id="lootwhat" aria-live="polite"></p>'
     + '<div class="irow2 lootrow"><span class="eyebrow" id="lootqtyl">{{gear.add.howMany2}}</span><span class="istep" role="group" aria-labelledby="lootqtyl"><button class="iconbtn" data-l="qty" data-d="-1" aria-label="{{attr:gear.add.oneFewer}}">−</button><output class="num" id="lootqty">1</output><button class="iconbtn" data-l="qty" data-d="1" aria-label="{{attr:gear.add.oneMore}}">+</button></span></div>'
     + '<div class="ifield lootcoins"><label class="eyebrow" for="lootcoins">{{gear.loot.coinsLabel}}</label><span class="lootcoin"><input id="lootcoins" type="number" inputmode="numeric" min="0" max="99999" step="1" placeholder="0">'
-    + (kinds.length > 1 ? '<span class="lootkinds" role="group" aria-label="{{attr:gear.loot.coinKind}}">'+kinds.map(k => '<button class="chip toggle'+(k===coinK?' on':'')+'" data-l="kind" data-k="'+k+'" aria-pressed="'+(k===coinK)+'">'+k+'</button>').join('')+'</span>' : '<span class="lootunit">'+esc(coinK)+'</span>')
+    + (kinds.length > 1 ? '<span class="lootkinds" role="group" aria-label="{{attr:gear.loot.coinKind}}">'+kinds.map(k => '<button class="chip toggle'+(k===coinK?' on':'')+'" data-l="kind" data-k="'+esc(k)+'" aria-pressed="'+(k===coinK)+'">'+esc(k)+'</button>').join('')+'</span>' : '<span class="lootunit">'+esc(coinK)+'</span>')
     + '</span></div>'
     + '<div class="mbtns"><button class="btn" data-l="close">{{gear.loot.cancel}}</button><button class="btn primary" data-l="stow" disabled>{{gear.loot.stow}}</button></div>';
   const inp = box.querySelector('#lootname'), coins = box.querySelector('#lootcoins'), stowBtn = box.querySelector('[data-l="stow"]');
@@ -1006,8 +1006,8 @@ const trBar = (srcs, f, so) => filterBar('trclr', [
 function traitsPanel(){
   const sec = (emo, title, src, rows) => rows.length ? '<section class="card trsec" data-src="'+esc(src)+'"><h2><span class="emo" aria-hidden="true">'+emo+'</span>'+title+'</h2><div class="trlist">'+rows.join('')+'</div></section>' : '';
   const srcs = trSrcs();
-  const cls = DATA.classes.map(k => sec(classEmo(k.name), '{{gear.traits.class name='+esc(k.name)+'}} '+k.level+(k.sub?' ('+esc(k.sub.replace(/\s*\(.*\)/,''))+')':''), k.name,
-      k.features.map(f => traitRow(f.name, fillTpl(withOpts(f), k.level), k.name, '{{gear.traits.level level='+f.level+'}}'+optNames(f)))
+  const cls = DATA.classes.map(k => sec(classEmo(k.name), '{{gear.traits.class name='+esc(k.name)+'}} '+esc(k.level)+(k.sub?' ('+esc(k.sub.replace(/\s*\(.*\)/,''))+')':''), k.name,
+      k.features.map(f => traitRow(f.name, fillTpl(withOpts(f), k.level), k.name, '{{gear.traits.level level='+esc(f.level)+'}}'+optNames(f)))
       .concat(k.name==='Fighter' && D.maneuvers.length && D.superiorityDice ? [traitRow('Maneuvers', '{{plain:gear.traits.saveDcWhenA dc='+D.maneuverDC+' n='+D.superiorityDice.max+' die='+D.superiorityDice.die+' list='+D.maneuvers.map(m => m.name).join(', ')+'}}', k.name)]
         .concat(D.maneuvers.map(m => traitRow(m.name, m.text, k.name, 'maneuver'))) : []))).join('');
   const f = ui.trF || [], so = ui.trS || [];
