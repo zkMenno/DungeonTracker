@@ -306,11 +306,21 @@
       if (sel === f.id) closeSel();
       if (ownRemoved.delete(f.id) || f.i) continue;   // your own Remove, or an aiming guide running out: nothing to say
       const c = (S.tokens || []).find(t => t.k === 'c' && t.id === f.by);
-      const conc = f.conc && !(c && c.readable && c.conc === f.sp);
-      B.toast(conc ? '{{plain:board.fx.endedConc name=' + f.sp + '}}' : '{{plain:board.fx.ended name=' + f.sp + '}}');
+      if (f.conc && c && c.readable && c.conc === f.sp) { endedLater.set(f.id, { f, at: Date.now() }); continue; }   // the caster's summary may still lag: see below
+      B.toast(f.conc ? '{{plain:board.fx.endedConc name=' + f.sp + '}}' : '{{plain:board.fx.ended name=' + f.sp + '}}');
+    }
+    // An area whose caster still showed that concentration when it went: the board's party summary (where other seats'
+    // concentration comes from since #265) can arrive in the save after the area's removal. Ended by concentration if
+    // the summary drops it within a second, else removed by someone.
+    for (const [id, x] of endedLater) {
+      const c = (S.tokens || []).find(t => t.k === 'c' && t.id === x.f.by), still = c && c.readable && c.conc === x.f.sp;
+      if (!still) { endedLater.delete(id); B.toast('{{plain:board.fx.endedConc name=' + x.f.sp + '}}'); }
+      else if (Date.now() - x.at > 1000) { endedLater.delete(id); B.toast('{{plain:board.fx.ended name=' + x.f.sp + '}}'); }
+      else setTimeout(() => draw(), 1050);
     }
     seenFx = now.slice();
   }
+  const endedLater = new Map();
 
   // ── Aiming, after the sheet's 📍 Place on board (#place=… in the address) ────────────────────────────────
   // The sheet sends the spell as cast: {c caster's character id, sp, lvl, base, sh D&D Beyond's shape, ft its size,
