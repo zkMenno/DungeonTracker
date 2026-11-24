@@ -75,7 +75,7 @@ function rollSrv(spec){
 }
 // Rolls on their way to the server (#312): while one is, "Roll to" keeps its choice (srTo below), so a slow answer
 // can't let a DM-only or "just me" card's follow-up go to the table. Counted down as the answer (or the device's own
-// roll) is handed on, before the card opens, so no timer can run in between.
+// roll) is handed on; the animation that may follow before the card opens is covered by fxBusy (srTo).
 function srFly(pr){ SR.flying++; const down = () => { SR.flying = Math.max(0, SR.flying - 1); }; return pr.then(x => { down(); return x; }, e => { down(); throw e; }); }
 // map mode (#248): what the server answered about an attack's target (its name, and hit or miss), for the card (§8)
 const srAim = r => Object.assign({}, r && typeof r.hit === 'boolean' ? { hit: r.hit } : {}, r && r.tn ? { tn: String(r.tn) } : {});
@@ -189,11 +189,12 @@ const srMark1 = srv => !srv ? '' : srv.many ? '<div class="srmark">{{sheet.share
 // table has a DM; the others then see "rolled to the DM". "Just me": the server still rolls, nothing is shared.
 // "DM only" at a table without a DM (switched tables, the DM stepped down) stays private: just you, never the table.
 // A roll that never opens a card (a reroll from a closed card…) doesn't reach closeRoll: once the roll card is
-// gone and no roll is still on its way (SR.flying, #312: an immediate roll's card opens only when a slow answer is in),
-// the choice goes back to Table anyway.
+// gone, no roll is still on its way (SR.flying, #312: an immediate roll's card opens only when a slow answer is in)
+// and no burst or dice animation is playing (fxBusy, §5: with motion on, that card opens only after it), the choice
+// goes back to Table anyway.
 function srTo(){
   const t = SR.to === 'dm' && !(SR.table && SR.table.has_dm) ? 'self' : SR.to || 'table';
-  if (t !== 'table' && !SR.toUsed) { SR.toUsed = true; const chk = () => { const dk = $('#dock'); if ((dk && !dk.hidden) || SR.flying > 0) return setTimeout(chk, 1000); srToDone(); }; setTimeout(chk, 1500); }
+  if (t !== 'table' && !SR.toUsed) { SR.toUsed = true; const chk = () => { const dk = $('#dock'); if ((dk && !dk.hidden) || SR.flying > 0 || fxBusy) return setTimeout(chk, 1000); srToDone(); }; setTimeout(chk, 1500); }
   return t;
 }
 // the roll card closed (§4 closeRoll): a choice that was used goes back to Table

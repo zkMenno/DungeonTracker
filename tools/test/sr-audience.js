@@ -3,8 +3,11 @@
 // used to reset to "Table" 1.5 s after the first roll whenever no roll card was showing yet, so a slow server answer
 // (an immediate roll's card opens only when the answer is in) sent the card's follow-up rolls to the whole table.
 // On invented fixture sheets with a stub server that answers after 2.5 s (under the sheet's 4 s wait), animations off:
-//   • DM only: an attack, its damage and a reroll with advantage all go to: 'dm';
+//   • DM only: an attack, its damage and a reroll with advantage all go to: 'dm' (these cards open at once, so they
+//     passed before the fix too: kept as a guard);
 //   • Just me: Second Wind (an immediate roll, no card until the answer), then a free roll from that card: to: 'self';
+//   • Just me with motion on and a quick server (300 ms): the card opens only after the Second Wind animation, and
+//     the next roll still stays mine (independent review, 24 Nov);
 //   • the choice still goes back to Table once the card closes (the next roll goes to: 'table');
 //   • a roll that never opens a card still resets the choice once nothing is in flight.
 // Run: node tools/test/sr-audience.js (after node tools/build.js), or bash tools/verify.sh sr-audience.
@@ -12,13 +15,13 @@ const { check, withBrowser, openSheet, fixtureSheet } = require('./lib');
 const fighter = fixtureSheet('rogue-fighter');
 const SLOW = 2500;
 
-async function atTable(browser) {
-  const p = await openSheet(browser, fighter, 390, 'dark'); await p.emulateMedia({ reducedMotion: 'reduce' });
+async function atTable(browser, slow = SLOW, motion = false) {
+  const p = await openSheet(browser, fighter, 390, 'dark'); await p.emulateMedia({ reducedMotion: motion ? 'no-preference' : 'reduce' });
   await p.evaluate(slow => { ui.rolling = 'auto'; saveUi(); S.hp = 3; S.sw = 0; save(); window.__srv = [];
     window.SHEET = { roll: b => { window.__srv.push(b); const n = window.__srv.length;
         return new Promise(ok => setTimeout(ok, slow)).then(() => ({ id: 'r' + n + 'xxxxxxxxxxxx', vals: b.dice.map(g => Array(g.n).fill(4)), d20: null, total: 0, shared: true, to: b.to })); },
       unroll: () => Promise.resolve({ removed: true }), character: { id: 'c1' } };
-    SR.table = { id: 't1', name: 'Test table', has_dm: true, members: [] }; paintRes(); goTab('combat'); }, SLOW);
+    SR.table = { id: 't1', name: 'Test table', has_dm: true, members: [] }; paintRes(); goTab('combat'); }, slow);
   return p;
 }
 const sent = p => p.evaluate(() => window.__srv.map(b => b.kind + ':' + b.to));
@@ -66,6 +69,23 @@ withBrowser(async browser => {
   await waitSent(p, 2); await settled(p); await idle(SLOW + 600);
   check('Just me: Second Wind and the next roll on its card stay mine', JSON.stringify((await sent(p)).map(s => s.split(':')[1])) === '["self","self"]', await sent(p));
   await p.evaluate(() => closeRoll());
+
+  // ── Just me with motion on: the card waits for the Second Wind animation, the choice waits with it ──
+  {
+    const m = await atTable(browser, 300, true);
+    const motion = await m.evaluate(() => !reduceMotion());
+    check('(fixture) motion is on for this page', motion);
+    await m.evaluate(() => srToSet('self'));
+    await m.evaluate(() => document.querySelector('button[data-act="secondwind"]:not(.mine)').click());
+    await waitSent(m, 1);
+    await m.waitForFunction(() => { const d = document.querySelector('#dock'); return d && !d.hidden && !fxBusy; }, null, { timeout: 15000 }).catch(() => {});
+    await m.evaluate(() => { ui.freeRoll = { d: { 6: 1 }, m: 0 }; freeRoll(); });
+    await waitSent(m, 2);
+    check('Just me, motion on: Second Wind and the next roll on its card stay mine', JSON.stringify((await sent(m)).map(s => s.split(':')[1])) === '["self","self"]', await sent(m));
+    await m.evaluate(() => closeRoll());
+    check('no page errors (motion on)', !m.errs.length, m.errs);
+    await m.close2();
+  }
 
   // a roll that never shows a card resets the choice once nothing is on its way any more
   await p.evaluate(() => { srToSet('self'); srTo(); });
