@@ -5,7 +5,7 @@
 // What it shows: the table's battle map (the DM's pictures, board_maps), a square grid the DM lines up with it, and a
 // round token per character and enemy placed on it, with an HP bar, "bloodied", conditions and the down state. Every
 // open board of the table (tablet, PC, phones) shows each move within a second: it listens to single records only
-// (boards/<id>, tables/<id> for the turn order, play/<id> per readable character), as server/realtime_guard.go
+// (boards/<id>, tables/<id> for the turn order, play/<id> for your own character), as server/realtime_guard.go
 // allows, and reads everything again on every reconnect (PB_CONNECT), as web/sheet-boot.js does.
 // Why plain DOM + CSS transforms (no canvas library): the 18 Nov spike drew a 4000 px map with 12 tokens at 60 fps at
 // CPU ×6 this way, against 22 fps for PixiJS. Phones get the 2048 px copy of a map (graphics memory, not CPU, is
@@ -14,9 +14,9 @@
 // shows what the server answered, and puts a token back with the server's reason when a move is refused. Offline
 // ("Reconnecting…") it keeps the last board on screen and disables moves, Undo, Redo and HP: no queued moves, two of
 // one token could fight.
-// What a board can read of a character is what the sheet rules already allow (your own; a Party or Public sheet in the
-// same D&D Beyond campaign; that campaign's DM). Others show their seat's name and initial only, no HP (Menno's
-// question 2 of 19 Nov; a server-written party summary is its own job).
+// The board reads your own character's sheet; every other seat comes from the server's party summary on the board
+// (#252: name, picture, HP, conditions, concentration), and another sheet is read only when the board itself needs it
+// (readChars, #265: the sheet read rules cost the whole database per read, #325).
 // HP and conditions from the board: a player changes their own character's tracker (the play record, the same field
 // times and rev check as the sheet, so the sheet merges it like another device's change); the DM changes enemies
 // through the fight (POST /api/foes/fight). The DM changes a seated character's through POST /api/board/hp (#252; the
@@ -79,6 +79,7 @@
   // ── State ───────────────────────────────────────────────────────────────────────────────────────────────
   const st = {
     me: '', isDm: false, dmId: '', name: '', members: [],   // members: [{character, name}] from GET /api/tables
+    mine: '', seatUser: {},                                 // your character here; account id → its seat (whoName)
     board: null, maps: [], fileToken: '', chars: {},        // chars: character id → {rec, D, play, playId, rev, pic}
     fight: null, fightV: 0, turns: null, live: false, started: false,
     view: { x: 0, y: 0, z: 1 }, follow: false, mode: '',    // mode: '' | 'grid' | 'corners' | 'maps'
@@ -113,6 +114,8 @@
     if (uid === st.dmId) return '{{plain:board.who.dm}}';
     if (uid === 'tablet') return '{{plain:board.who.tablet}}';
     for (const id of Object.keys(st.chars)) { const c = st.chars[id]; if (c && c.rec && c.rec.owner === uid) return c.rec.name || memberName(id); }
+    const cid = st.seatUser && st.seatUser[uid], seat = cid && ((st.board && st.board.party) || []).find(x => x && x.id === cid);
+    if (cid) return (seat && seat.n) || memberName(cid) || '{{plain:board.who.someone}}';
     return '{{plain:board.who.someone}}';
   }
   // A token as the board shows it: name, picture, HP (when this board may read it), conditions, bloodied, down
@@ -123,9 +126,9 @@
       // the DM's own picture for this enemy type (#278 job 2): through the board's route, only while it stands here
       const pic = f.pv && /^[a-z0-9]{1,16}$/.test(f.pv) && st.fileToken ? '/api/board/foe/' + TID + '/' + t.id + '?v=' + f.pv + '&token=' + encodeURIComponent(st.fileToken) : '';
       // the DM sees the copy as it is; players what the DM lets them (#263: the server's summary, an HP bar in tenths at most)
-      if (c) return { name: c.name || f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', foe: true, readable: true, hp: c.hp, max: c.max, temp: 0, cond: Array.isArray(c.cond) ? c.cond : [], conc: null,
+      if (c) return { name: c.name || f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', npc: npcOf(f), foe: true, readable: true, hp: c.hp, max: c.max, temp: 0, cond: Array.isArray(c.cond) ? c.cond : [], conc: null,
         bloodied: c.hp > 0 && c.hp * 2 < c.max, down: c.hp <= 0, ring: '#B3261E', mine: false, mayEdit: true, vis: visOf(c) };
-      return { name: f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', foe: true, readable: false, hp: null, max: null, temp: 0, bar: Number.isInteger(f.p) ? Math.max(0, Math.min(10, f.p)) / 10 : null,
+      return { name: f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', npc: npcOf(f), foe: true, readable: false, hp: null, max: null, temp: 0, bar: Number.isInteger(f.p) ? Math.max(0, Math.min(10, f.p)) / 10 : null,
         cond: f.cond || [], conc: null, bloodied: !!f.b, down: !!f.d, ring: '#B3261E', mine: false, mayEdit: false };
     }
     if (t.k === 's') return summonInfo(t);
@@ -215,11 +218,13 @@
   // the only place the view changes: listeners (BOARD.view.on) get {x, y, z, glide}; glide: the world eases there in
   // 250 ms (--ease-in-out, Follow me) instead of jumping, so a screen-space layer can ease the same way
   const viewSubs = new Set();
+  let viewSave = 0;
   function applyView(glide) {
     const w = $('#bworld'); if (!w) return;
     w.style.transform = 'translate(' + st.view.x + 'px,' + st.view.y + 'px) scale(' + st.view.z + ')';
     if (st.coverSel) { const cv = $('#bcovers'); if (cv) cv.style.setProperty('--iz', String(1 / st.view.z)); }
-    ls.set(VIEW_KEY, { x: st.view.x, y: st.view.y, z: st.view.z, follow: st.follow, w: innerWidth, h: innerHeight });
+    // the view is kept for the next visit, once the gesture rests (#265: not a JSON write to storage on every frame)
+    clearTimeout(viewSave); viewSave = setTimeout(() => ls.set(VIEW_KEY, { x: st.view.x, y: st.view.y, z: st.view.z, follow: st.follow, w: innerWidth, h: innerHeight }), 250);
     const v = { x: st.view.x, y: st.view.y, z: st.view.z, glide: !!glide };
     for (const fn of viewSubs) { try { fn(Object.assign({}, v)); } catch (e) { console.error(e); } }
   }
@@ -279,7 +284,13 @@
       el.style.zIndex = String(i); el.classList.toggle('hid', !!m.hidden); el.classList.toggle('sel', st.mode === 'maps' && st.mapSel === m.id);
     });
   }
-  function drawGrid() {
+  let gridLine = 0, gridKey = '';
+  function gridMask(g, sq) {
+    const w = Math.round(Math.max(1, 1.2 / st.view.z) * 100) / 100, key = sq + ':' + w; if (key === gridKey) return; gridKey = key;
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + sq + '" height="' + sq + '"><path d="M0 ' + w / 2 + 'H' + sq + 'M' + w / 2 + ' 0V' + sq + '" stroke="#000" stroke-width="' + w + '" fill="none"/></svg>';
+    g.style.maskImage = g.style.webkitMaskImage = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+  }
+  function drawGrid(live) {
     const g = $('#bgrid'); if (!g) return;
     const { sq, ox, oy, show } = G(), r = mapsRect() || { x: 0, y: 0, w: sq * 30, h: sq * 20 }, pad = sq * 12;
     // the grid covers the maps and twelve squares around them, lined up on the grid's own origin
@@ -287,10 +298,13 @@
     const w = Math.ceil((r.w + 2 * pad) / sq + 1) * sq, h = Math.ceil((r.h + 2 * pad) / sq + 1) * sq;
     g.hidden = !show && st.mode !== 'grid' && st.mode !== 'corners';
     g.style.transform = 'translate(' + x0 + 'px,' + y0 + 'px)'; g.style.width = w + 'px'; g.style.height = h + 'px';
-    g.style.backgroundSize = sq + 'px ' + sq + 'px';
-    g.style.setProperty('--line', Math.max(1, 1.2 / st.view.z) + 'px');
+    g.style.backgroundSize = g.style.maskSize = g.style.webkitMaskSize = sq + 'px ' + sq + 'px';
+    // the lines: one square's picture, tiled as a mask (#265: two gradients drawn per square made every pan and zoom
+    // frame repaint thousands of squares; 23–36 fps → 52–55 at CPU ×1). Their width stays about 1.2 screen px, worked
+    // out again when a zoom rests (mid-gesture they scale with the map, like the map's own lines)
+    clearTimeout(gridLine); if (live) gridLine = setTimeout(() => gridMask(g, sq), 150); else gridMask(g, sq);
     // parchment under the grid only while there's no map (spec "Empty and offline")
-    const paper = $('#bpaper'); paper.style.cssText = g.style.cssText.replace(/background-size[^;]*;?/, ''); paper.hidden = !!visibleMaps().length;
+    const paper = $('#bpaper'); paper.style.cssText = g.style.cssText.replace(/(background-size|(-webkit-)?mask-[a-z]+)[^;]*;?/g, ''); paper.hidden = !!visibleMaps().length;
   }
   // ── Cover shapes (#291) ─────────────────────────────────────────────────────────────────────────────────
   // anyone at the table moves a cover unless the board is locked (the server checks: board_cover.js mayCover)
@@ -365,7 +379,7 @@
       let el = box.querySelector('[data-id="' + t.id + '"]');
       if (!el) {
         el = document.createElement('button'); el.type = 'button'; el.className = 'btok'; el.dataset.id = t.id;
-        el.innerHTML = '<span class="bface"><img alt="" draggable="false" hidden><span class="bini" aria-hidden="true"></span><svg class="blook" aria-hidden="true" hidden><use></use><use class="bmark"></use></svg></span><span class="bbadge" aria-hidden="true" hidden></span><span class="bhp" aria-hidden="true"><i></i></span><span class="bconds" aria-hidden="true"></span>';
+        el.innerHTML = '<span class="bface"><img alt="" draggable="false" hidden><span class="bini" aria-hidden="true"></span><svg class="blook" aria-hidden="true" hidden><use></use><use class="bmark2"></use><use class="bmark"></use></svg></span><span class="bbadge" aria-hidden="true" hidden></span><span class="bhp" aria-hidden="true"><i></i></span><span class="bconds" aria-hidden="true"></span>';
         // a picture that won't load (D&D Beyond unreachable, an old address) shows the initial instead
         const im = el.querySelector('img'); im.addEventListener('error', () => { im.dataset.bad = im.getAttribute('src') || ''; im.hidden = true; paintToken(el, (st.board.tokens || []).find(x => x.id === el.dataset.id) || t); });
         box.appendChild(el);
@@ -411,6 +425,25 @@
     const q = '?v=' + miIdx.v;
     return { href: '/monster-icons/' + e[0] + '.svg' + q + '#m', acc: e[1], mark: e[2] ? '/monster-icons/marks.svg' + q + '#k-' + e[2] : '' };
   }
+  // everyday NPC roles (#332, data/art/icons-npc/ as /npc-icons/): the board record's nr (role), ns (species), na (age),
+  // the server's board_utils.js npcOf. /npc-icons/index.json maps a role to [family, accent] and a species or age to its
+  // mark; like the monster icons it loads once, the first time a token has a role, and each role is its own small SVG.
+  // Same as web/dm-foes.js npcIcon.
+  const npcOf = f => typeof f.nr === 'string' && /^[a-z0-9-]{1,40}$/.test(f.nr) ? { r: f.nr, s: typeof f.ns === 'string' ? f.ns : '', a: typeof f.na === 'string' ? f.na : '' } : null;
+  let niIdx = null, niWait = null;
+  function npcIcon(n) {
+    if (!n) return null;
+    if (!niIdx) {
+      if (!niWait) niWait = fetch(ASSET_V['/npc-icons/index.json'] ? '/npc-icons/index.json?v=' + ASSET_V['/npc-icons/index.json'] : '/npc-icons/index.json')
+        .then(r => r.ok ? r.json() : null).catch(() => null)
+        .then(j => { niIdx = j && j.ids && Array.isArray(j.drawn) ? j : { v: '', ids: {}, drawn: [], species: {}, ages: {} }; if (st.board) drawTokens(); });
+      return null;
+    }
+    const own = (o, k) => o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : '';
+    const e = own(niIdx.ids, n.r); if (!e || !niIdx.drawn.includes(e[0])) return null;
+    const q = '?v=' + niIdx.v, mk = k => /^[a-z0-9-]{1,30}$/.test(k || '') ? '/npc-icons/marks.svg' + q + '#k-' + k : '';
+    return { href: '/npc-icons/' + e[0] + '.svg' + q + '#m', acc: e[1], mark: mk(own(niIdx.species, n.s)), mark2: mk(own(niIdx.ages, n.a)) };
+  }
   function paintToken(el, t) {
     const i = info(t), sq = G().sq, p = sqToWorld(t.x, t.y);
     el.style.width = el.style.height = (t.sz * sq) + 'px';
@@ -422,7 +455,7 @@
     el.setAttribute('aria-label', label(t, i));
     const img = el.querySelector('img'), ini = el.querySelector('.bini');
     const look = el.querySelector('.blook'), badge = el.querySelector('.bbadge'), hasPic = !!(i.pic && img.dataset.bad !== i.pic);
-    const mic = hasPic ? null : monsterIcon(i.mi), useLook = !hasPic && !!(mic || i.look);   // pick order: picture → own icon → type icon
+    const mic = hasPic ? null : (i.npc ? npcIcon(i.npc) : null) || monsterIcon(i.mi), useLook = !hasPic && !!(mic || i.look);   // pick order: picture → role icon (an NPC) → own icon → type icon
     if (i.pic && img.dataset.bad !== i.pic) { if (img.getAttribute('src') !== i.pic) img.src = i.pic; img.hidden = false; ini.textContent = ''; }
     else { img.hidden = true; img.removeAttribute('src'); ini.textContent = useLook ? '' : i.emo || initialOf(i.name); }
     // an enemy's look (#278): its creature type's icon in the middle, its initial and copy number in a badge ("G2")
@@ -431,7 +464,8 @@
     look.toggleAttribute('hidden', !useLook); badge.hidden = !useBadge; if (!useLook) el.classList.remove('mon');   // (an <svg> has no .hidden property: the attribute)
     if (useLook) { const href = mic ? mic.href : TOKEN_ICONS + '#t-' + i.look, mk = look.lastChild, mkHref = mic ? mic.mark : '';
       if (look.firstChild.getAttribute('href') !== href) look.firstChild.setAttribute('href', href);
-      if ((mk.getAttribute('href') || '') !== mkHref) { if (mkHref) mk.setAttribute('href', mkHref); else mk.removeAttribute('href'); }
+      const mk2 = mk.previousSibling, mk2Href = mic && mic.mark2 ? mic.mark2 : '';   // an NPC's age mark (#332), beside its species mark
+      for (const [u, h] of [[mk, mkHref], [mk2, mk2Href]]) if ((u.getAttribute('href') || '') !== h) { if (h) u.setAttribute('href', h); else u.removeAttribute('href'); }
       look.classList.toggle('mon', !!mic); el.classList.toggle('mon', !!mic); if (mic) look.style.setProperty('--ia', mic.acc); else look.style.removeProperty('--ia'); }
     if (useBadge) { badge.textContent = initialOf(i.name) + ((/\s(\d{1,2})$/.exec(i.name.trim()) || [])[1] || ''); }
     el.classList.toggle('summon', !!i.summon);
@@ -577,11 +611,26 @@
   }
 
   // ── The board from the server ───────────────────────────────────────────────────────────────────────────
-  // A board as the routes send it ({…, canUndo}) or as realtime sends the record (undo and redo lists)
+  // A board as the routes or realtime send it. The shared history comes as hist {u, r: how many entries, lu, lr: the
+  // last of each} (#329: the lists stay on the server), made back into lists of that length ending in the real last
+  // entry, which is all takeBoard reads; a server from before #329 sends the lists themselves, or canUndo.
+  const hl = (r, k) => { const h = r.hist, n = h ? Math.max(0, +h[k[0]] || 0) : 0, l = h && h[k === 'undo' ? 'lu' : 'lr'];
+    return h ? Array.from({ length: n }, (_, i) => (i === n - 1 && l) || {}) : Array.isArray(r[k]) ? r[k] : (r[k === 'undo' ? 'canUndo' : 'canRedo'] ? [{}] : []); };
   const norm = r => ({ id: r.id, table: r.table, grid: r.grid || { sq: 100, ox: 0, oy: 0, show: true }, locked: !!r.locked, tokens: Array.isArray(r.tokens) ? r.tokens : [],
-    foes: Array.isArray(r.foes) ? r.foes : [], fx: Array.isArray(r.fx) ? r.fx : [], covers: Array.isArray(r.covers) ? r.covers : [], undo: Array.isArray(r.undo) ? r.undo : (r.canUndo ? [{}] : []), redo: Array.isArray(r.redo) ? r.redo : (r.canRedo ? [{}] : []), turn: r.turn || {}, v: +r.v || 0,
+    foes: Array.isArray(r.foes) ? r.foes : [], fx: Array.isArray(r.fx) ? r.fx : [], covers: Array.isArray(r.covers) ? r.covers : [], undo: hl(r, 'undo'), redo: hl(r, 'redo'), turn: r.turn || {}, v: +r.v || 0,
     party: Array.isArray(r.party) ? r.party : [] });   // the seats' HP and conditions (#252)
   const entryKey = e => e ? [e.id, e.x, e.y, e.tx, e.ty, e.by, e.k, e.v || '', e.v ? JSON.stringify(e.to || e.rm || '') : ''].join(':') : '';
+  // The same data whatever the order of its keys: a route's answer (/api/board/open, a move) and the live record list
+  // a board's fields in different orders, so comparing their JSON text said "changed" for a board that hadn't. That
+  // hid every map hidden or shown from a board freshly opened or just moved on (#277).
+  const stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']'
+    : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v === undefined ? null : v);
+  const same = (a, b) => stable(a) === stable(b);
+  // the last history entries match. A board from a route (/api/board/open, a move's answer) only says whether there is
+  // history ([{}] from canUndo), the live record has the entries: that pair can't be told apart, and counts as the
+  // same (tokens are compared on their own; #277).
+  const sameLast = (a, b) => { const x = a[a.length - 1], y = b[b.length - 1]; if (!x || !y) return !x === !y;
+    return !Object.keys(x).length || !Object.keys(y).length || entryKey(x) === entryKey(y); };
   // take in a newer board; says (toast) when someone else's undo or redo moved a token, and slides what moved
   function takeBoard(raw, opts) {
     const nb = norm(raw), ob = st.board;
@@ -589,7 +638,7 @@
     const moved = ob ? nb.tokens.filter(t => { const o = ob.tokens.find(x => x.id === t.id); return o && (o.x !== t.x || o.y !== t.y); }).map(t => t.id) : [];
     // undo or redo: the redo list grew by an entry (undo) or lost the one it ended with (redo)
     let stepped = '', entry = null;
-    if (ob && Array.isArray(raw.undo) && Array.isArray(ob.undo)) {
+    if (ob && (raw.hist || Array.isArray(raw.undo)) && Array.isArray(ob.undo)) {   // the real last entries (hist, #329), not canUndo's stand-in
       const ru = ob.redo.length, nu = nb.redo.length, lastR = nb.redo[nb.redo.length - 1], lastU = nb.undo[nb.undo.length - 1];
       if (nu > ru && lastR && entryKey(lastR) !== entryKey(ob.redo[ob.redo.length - 1])) { stepped = 'undo'; entry = lastR; }
       else if (nu < ru && lastU && entryKey(lastU) === entryKey(ob.redo[ob.redo.length - 1])) { stepped = 'redo'; entry = lastU; }
@@ -607,13 +656,14 @@
         const tk = nb.tokens.find(x => x.id === last.id); toast('{{plain:board.turn.wentOver who=' + (tk ? info(tk).name : '?') + ' n=' + last.o + '}}'); }
       cause = { remote: !own, step: (opts && opts.step) || stepped, back: !!(opts && opts.back), slide: !(opts && opts.noSlide), by };
     }
-    const mapsChanged = ob && !moved.length && JSON.stringify(ob.tokens) === JSON.stringify(nb.tokens) && entryKey(ob.undo[ob.undo.length - 1]) === entryKey(nb.undo[nb.undo.length - 1]) && JSON.stringify(ob.foes) === JSON.stringify(nb.foes) && ob.locked === nb.locked && JSON.stringify(ob.grid) === JSON.stringify(nb.grid) && JSON.stringify(ob.fx) === JSON.stringify(nb.fx) && JSON.stringify(ob.party) === JSON.stringify(nb.party) && JSON.stringify(ob.covers) === JSON.stringify(nb.covers);
+    const mapsChanged = ob && !moved.length && same(ob.tokens, nb.tokens) && sameLast(ob.undo, nb.undo) && same(ob.foes, nb.foes) && ob.locked === nb.locked && same(ob.grid, nb.grid) && same(ob.fx, nb.fx) && same(ob.party, nb.party) && same(ob.covers, nb.covers);
     st.board = nb;
     if (moved.length && !(opts && opts.noSlide)) slideTokens(moved);
     drawAll();
     if (moved.length && myToken() && moved.includes(myToken().id)) followMe(true);
     if (mapsChanged) readMaps();   // a layout save with nothing else changed: a map was added, removed, hidden or moved
-    if (st.isDm && ob && JSON.stringify(ob.foes) !== JSON.stringify(nb.foes)) readFight();
+    sheetsForSummons();
+    if (st.isDm && ob && !same(ob.foes, nb.foes)) readFight();
   }
   const stepText = (dir, e) => {
     if (e && e.v) return dir === 'undo' ? '{{plain:board.undo.coverUndone who=' + whoName(e.by) + '}}' : '{{plain:board.undo.coverRedone who=' + whoName(e.by) + '}}';
@@ -634,21 +684,45 @@
     drawAll(); if (st.panel === 'maps') paintPanel();
   }
   // The characters seated here: each one this board may read (the sheet rules), its model (max HP) and its tracker
+  // The sheets this board reads (#265): only your own character's (its model for max HP, speed and companions, its
+  // tracker, live), and another's only when the board needs that sheet itself: the DM placing it (its speed) or its
+  // D&D Beyond companion standing here as a summon (that HP lives on its caster's sheet). Every other seat's name,
+  // picture, HP, conditions and concentration come from the server's party summary on the board (#252), which every
+  // board at the table already receives live. Why: reading someone else's sheet or tracker runs its read rule, and those
+  // rules cost the whole database's characters × tables × seats per read (#325: ~11 s each at 8,000 characters).
+  const sheetTried = new Set();
+  async function readSheet(id) {
+    sheetTried.add(id);
+    let rec; try { rec = await pb.collection('characters').getOne(id, { fields: 'id,name,owner,data,portrait,collectionId,collectionName', requestKey: null }); }
+    catch (_) { delete st.chars[id]; return; }   // not shared with this board: the party summary shows it
+    const c = st.chars[id] || {};
+    c.rec = rec; try { c.D = window.BOARD_MODEL.derive(rec.data); } catch (_) { c.D = null; }
+    if (rec.portrait && !c.pic) { try { c.pic = pb.files.getURL(rec, rec.portrait, { token: st.fileToken || await pb.files.getToken({ requestKey: null }) }); } catch (_) { /* initials */ } }
+    else if (!rec.portrait && rec.data && rec.data.avatar) c.pic = ddbImg(rec.data.avatar);
+    try { const p = await pb.collection('play').getFirstListItem(pb.filter('character = {:c}', { c: id }), { requestKey: null }); c.play = p.state; c.playId = p.id; c.rev = typeof p.rev === 'number' ? p.rev : null; } catch (_) { c.play = null; }
+    st.chars[id] = c;
+    watchPlay(id);
+  }
+  const petCasters = () => [...new Set(((st.board && st.board.tokens) || []).filter(t => t.k === 's' && t.pet != null && t.of && t.of !== 'dm').map(t => t.of))];
   async function readChars() {
     if (isTablet()) return;   // a tablet can't open sheets (tabletOK): the party summary has every seat (#252, #271)
-    const ids = st.members.map(m => m.character).filter(id => ID.test(id)).slice(0, 8);
-    await Promise.all(ids.map(async id => {
-      let rec; try { rec = await pb.collection('characters').getOne(id, { fields: 'id,name,owner,data,portrait,collectionId,collectionName', requestKey: null }); }
-      catch (_) { delete st.chars[id]; return; }   // not shared with this board: name and initial only
-      const c = st.chars[id] || {};
-      c.rec = rec; try { c.D = window.BOARD_MODEL.derive(rec.data); } catch (_) { c.D = null; }
-      if (rec.portrait && !c.pic) { try { c.pic = pb.files.getURL(rec, rec.portrait, { token: st.fileToken || await pb.files.getToken({ requestKey: null }) }); } catch (_) { /* initials */ } }
-      else if (!rec.portrait && rec.data && rec.data.avatar) c.pic = ddbImg(rec.data.avatar);
-      try { const p = await pb.collection('play').getFirstListItem(pb.filter('character = {:c}', { c: id }), { requestKey: null }); c.play = p.state; c.playId = p.id; c.rev = typeof p.rev === 'number' ? p.rev : null; } catch (_) { c.play = null; }
-      st.chars[id] = c;
-      watchPlay(id);
-    }));
+    const seated = new Set(st.members.map(m => m.character).filter(id => ID.test(id)));
+    const ids = [...new Set([st.mine, ...Object.keys(st.chars), ...petCasters()])].filter(id => seated.has(id)).slice(0, 8);
+    sheetTried.clear();
+    await Promise.all([...ids.map(readSheet), readSeatUsers()]);
     drawAll();
+  }
+  // a companion summoned onto the board after it opened: its caster's sheet, once
+  function sheetsForSummons() {
+    if (isTablet()) return;
+    const seated = new Set(st.members.map(m => m.character));
+    const todo = petCasters().filter(id => seated.has(id) && !st.chars[id] && !sheetTried.has(id));
+    if (todo.length) Promise.all(todo.map(readSheet)).then(drawAll, () => {});
+  }
+  // who sits in which seat (memberships: their own rule is cheap), so the history's "who" reads a name (whoName)
+  async function readSeatUsers() {
+    try { const l = await pb.collection('memberships').getFullList({ filter: pb.filter('table = {:t}', { t: TID }), fields: 'character,user', requestKey: null });
+      st.seatUser = {}; for (const m of l) if (m.user && ID.test(m.character || '')) st.seatUser[m.user] = m.character; } catch (_) { /* "someone" */ }
   }
   const ddbImg = s => { try { const u = new URL(String(s || '')); return u.protocol === 'https:' && /(^|\.)dndbeyond\.com$/i.test(u.hostname) ? u.href : ''; } catch (_) { return ''; } };
   async function readFight() {
@@ -680,6 +754,7 @@
     const t = (list.tables || []).find(x => x.id === TID);
     st.name = (t && t.name) || rec.name || ''; st.members = (t && t.members) || []; st.dmId = rec.dm || ''; st.isDm = !!st.dmId && st.dmId === st.me; st.turns = rec.turns || null;
     st.feed = (t && typeof t.feed === 'string' && ID.test(t.feed)) ? t.feed : '';
+    st.mine = (t && typeof t.character === 'string' && ID.test(t.character)) ? t.character : '';   // your character here (#265: the one sheet the board reads)
     // the players' Join QR (#287): the table's join code (a campaign table's too, so the DM's Remove keeps someone out)
     st.joinCode = t && (t.kind === 'code' || t.kind === 'campaign') ? String(t.code || '') : '';
   }
@@ -879,7 +954,7 @@
     if (pinch && ptrs.size >= 2) {
       const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       st.view.z = clampZ(pinch.z * d / pinch.d); st.view.x = mx - pinch.w.x * st.view.z; st.view.y = my - pinch.w.y * st.view.z;
-      if (st.follow) setFollow(false); applyView(); drawGrid(); return;
+      if (st.follow) setFollow(false); applyView(); drawGrid(true); return;
     }
     const d = st.dragging;
     if (d && d.pid === e.pointerId) {
@@ -949,7 +1024,7 @@
     e.preventDefault(); cancelAnimationFrame(fling);
     const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
     zoomAt(e.clientX, e.clientY, st.view.z * Math.exp(-e.deltaY * k * (e.ctrlKey ? 0.01 : 0.0015)));
-    if (st.follow) setFollow(false); drawGrid();
+    if (st.follow) setFollow(false); drawGrid(true);
   }
 
   // ── Keyboard (spec "Accessibility"): no animation on keys (DESIGN.md §3) ─────────────────────────────────
@@ -1214,7 +1289,7 @@
       + '<div class="bprow"><span class="small muted">{{board.maps.limits}}</span><button type="button" class="btn primary" data-act="pickmap"' + (st.maps.length >= 5 ? ' disabled' : '') + '>{{board.maps.upload}}</button></div>';
   }
   // ── Show the board on a tablet (#266, Menno 19 Nov: any seated player may host the board link, not only the DM) ──
-  // The same link as the DM screen's Board card (#240): a 6-letter code and a QR for /tablet#CODE, 12 hours, ended by
+  // The same link as the DM screen's Board card (#240): an 8-letter code ("ABCD EFGH", #320) and a QR for /tablet#CODE, 12 hours, ended by
   // its host (or the DM, from the DM screen). One link per host: a new code ends this host's older one.
   const TABLET = (() => { try { return !!(pb.authStore.record && pb.authStore.record.collectionName === 'board_guests'); } catch (_) { return false; } })();
   const L = { on: false, code: '', until: '', screens: 0, busy: false, msg: '' };
@@ -1244,7 +1319,7 @@
     if (!L.on) { p.innerHTML = head + '<p class="small muted">{{server.boardLink.playerText}}</p>' + msg
       + '<div class="bprow"><button type="button" class="btn primary" data-act="linkmake"' + dis + '>{{server.boardLink.showTablet}}</button></div>'; return; }
     const code = L.code ? '<div class="blinkcode"><b>{{server.boardLink.scan}}</b>' + (window.qrcode ? '<div class="blinkqr" aria-hidden="true">' + qrSvg(url + '#' + L.code) + '</div>' : '')
-      + '<p class="small">' + esc('{{plain:server.boardLink.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><code aria-label="' + esc(L.code.split('').join(' ')) + '">' + esc(L.code) + '</code></div>' : '';
+      + '<p class="small">' + esc('{{plain:server.boardLink.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><code aria-label="' + esc(L.code.split('').join(' ')) + '">' + esc(L.code.length === 8 ? L.code.slice(0, 4) + '\u00a0' + L.code.slice(4) : L.code) + '</code></div>' : '';
     p.innerHTML = head + code + '<p class="small muted">' + esc('{{plain:server.boardLink.until time=' + hhmm(Date.parse(L.until)) + ' screens=' + L.screens + '}}') + '</p>' + msg
       + '<div class="bprow">' + (L.code ? '' : '<button type="button" class="btn" data-act="linkmake"' + dis + '>{{server.boardLink.newCode}}</button>')
       + '<button type="button" class="btn danger" data-act="linkend"' + dis + '>{{server.boardLink.end}}</button></div>';
@@ -1296,7 +1371,8 @@
     catch (e) { toast(errText(e), 'bad'); }
   }
   // place a party character or an enemy from the tray: where it was dropped, or the middle of the screen
-  function place(kind, id, sx, sy) {
+  async function place(kind, id, sx, sy) {
+    if (kind === 'c' && !st.chars[id] && !isTablet()) await readSheet(id);   // its speed, when the DM may read that sheet
     const g = G(), w = toWorld(sx == null ? innerWidth / 2 : sx, sy == null ? innerHeight / 2 : sy);
     let sz = 1, sp = 6;
     if (kind === 'c') { const ch = st.chars[id]; if (ch && ch.D) { sp = Math.max(0, Math.min(40, Math.floor((ch.D.speedM || 9) / 1.5 + 1e-9))); } }

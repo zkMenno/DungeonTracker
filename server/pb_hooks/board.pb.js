@@ -84,7 +84,20 @@ routerAdd("POST", "/api/board/layout", (e) => {
       const seated = tx.findRecordsByFilter("memberships", "table = {:t}", "", 0, 0, { t: T.id }).map(m => m.getString("character"));
       let copies = [];
       try { const f = tx.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: T.id, me: at.me }); copies = ((B.J(f, "data") || {}).copies || []).filter(c => c && c.vis !== "h").map(c => c.id); } catch (_) {}   // a Hidden copy (#263) can't go on the board
-      try { rec.set("tokens", bu.applyLayout(B.J(rec, "tokens"), b, seated, copies)); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
+      const had = B.J(rec, "tokens") || [];
+      let tokens; try { tokens = bu.applyLayout(had, b, seated, copies); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
+      // a spell area riding on a token taken off (an aura, Find Familiar's emanation) ends with its summons, as when an
+      // enemy is hidden (foesToBoard): it would otherwise float where the token was (#313, DTS-DATA-002)
+      const off = had.map(t => t.id).filter(id => !tokens.some(t => t.id === id));
+      const r = off.length ? require(`${__hooks}/board_fx.js`).onGone(B.J(rec, "fx") || [], tokens, off) : null;
+      if (r) { rec.set("fx", r.fx); tokens = r.tokens; }
+      // and its undo and redo entries and squares moved this turn go too (as in foesToBoard): placed again later, an
+      // Undo would otherwise jump it back to a square from before it was taken off (review of #313)
+      if (off.length) {
+        for (const f of ["undo", "redo"]) { const h = B.J(rec, f); if (Array.isArray(h)) rec.set(f, h.filter(x => !x || off.indexOf(x.id) < 0)); }
+        const turn = B.J(rec, "turn"); if (turn && turn.used && typeof turn.used === "object") { off.forEach(id => delete turn.used[id]); rec.set("turn", turn); }
+      }
+      rec.set("tokens", tokens);
     }
     rec.set("v", rec.getInt("v") + 1); tx.save(rec);
     for (const p of places) {
@@ -109,13 +122,30 @@ routerAdd("POST", "/api/board/redo", (e) => require(`${__hooks}/board_hooks.js`)
 // (each hook runs in its own VM, so each one require()s its helper itself: no shared closure; even a helper that
 // fails to load never fails the save behind it)
 onRecordAfterCreateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "play", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "play");
-// A tracker save writes the summary BEFORE the rest of the chain (board_fx_hooks.pb.js ends concentration effects there):
-// the board then hears "concentration over" before the spell area goes, so it says why it ended (batch 2026-11-19-d)
-onRecordAfterUpdateSuccess((e) => { try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "play", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } e.next(); }, "play");
+// A tracker save writes the summary and ends the concentration spell areas its sheet no longer names in ONE board save
+// (#302): the board hears "concentration over" and "the spell area went" together, so it says why it ended. (Two saves,
+// summary first, still reached boards in either order.)
+onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "play-update", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "play");
 onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "char", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "characters");
 onRecordAfterCreateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "seat", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");
 onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "seat", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");
 onRecordAfterDeleteSuccess((e) => { e.next(); try { const B = require(`${__hooks}/board_hooks.js`); B.partySafe(e.app, "seat", e.record); B.linksOnLeave(e.app, e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");   // and a leaving host's board links end (#266)
+// What screens get of the shared history (#329 item 2; pb_migrations/1764600000_board_hist.js): undo and redo are
+// hidden fields, and every save that changes them writes their summary (hist: lengths and last entries) in the same
+// save, whichever route or hook made it. A save that leaves the lists alone parses nothing.
+onRecordCreate((e) => {
+  try { const bu = require(`${__hooks}/board_utils.js`), L = f => { try { return JSON.parse(e.record.getString(f) || "null"); } catch (_) { return null; } };
+    e.record.set("hist", bu.histOf(L("undo"), L("redo"))); } catch (err) { e.app.logger().warn("board hist", "error", String(err)); }
+  e.next();
+}, "boards");
+onRecordUpdate((e) => {
+  const was = e.record.original();
+  if (e.record.getString("undo") !== was.getString("undo") || e.record.getString("redo") !== was.getString("redo") || !e.record.getString("hist") || e.record.getString("hist") === "null") {
+    try { const bu = require(`${__hooks}/board_utils.js`), L = f => { try { return JSON.parse(e.record.getString(f) || "null"); } catch (_) { return null; } };
+      e.record.set("hist", bu.histOf(L("undo"), L("redo"))); } catch (err) { e.app.logger().warn("board hist", "error", String(err)); }
+  }
+  e.next();
+}, "boards");
 // The DM changed (stepped down, handed over, or ended by the nightly re-check; any path, the dashboard too): the old
 // DM's board links and their tablets end in the same save (#272; board_hooks.js linksOnDmChange). A failure here never
 // fails the change of DM: it's logged, and the read rules refuse those tablets anyway (1764400000_board_links_host.js).

@@ -248,13 +248,16 @@ routerAdd("GET", "/api/admin/overview", (e) => {
   };
   try { const m = require(`${__hooks}/mail_utils.js`).mailToday(); counts.mailToday = m.sent + " / " + m.budget; } catch (_) {}
   // charts on the Overview tab (web/admin.js): new players and new characters per day for the last 30 days (oldest
-  // first, today last), how players sign in, and how characters are shared. Counted here from the records' dates;
-  // fine at this size (at most 5,000 records a chart are read).
+  // first, today last), how players sign in, and how characters are shared. Counted by the database, one GROUP BY on
+  // the day each record was made (#313: loading up to 5,000 full records a chart took ~250 ms at 5,000 characters).
   const days = 30, start = new Date(Date.now() - (days - 1) * 864e5); start.setUTCHours(0, 0, 0, 0);
   const since = start.toISOString().replace("T", " ");
   const perDay = col => { const out = new Array(days).fill(0);
-    try { for (const r of $app.findRecordsByFilter(col, "created >= {:s}", "", 5000, 0, { s: since })) {
-      const i = Math.floor((new Date(r.getString("created").replace(" ", "T")).getTime() - start.getTime()) / 864e5); if (i >= 0 && i < days) out[i]++; } } catch (_) {}
+    try {
+      const rows = arrayOf(new DynamicModel({ d: "", n: 0 }));   // col is one of the two names below, never input
+      $app.db().newQuery("SELECT substr(created, 1, 10) AS d, COUNT(*) AS n FROM {{" + col + "}} WHERE created >= {:s} GROUP BY d").bind({ s: since }).all(rows);
+      for (const r of rows) { const i = Math.round((new Date(r.d + "T00:00:00Z").getTime() - start.getTime()) / 864e5); if (i >= 0 && i < days) out[i] += r.n; }
+    } catch (_) {}
     return out; };
   const social = p => n("_externalAuths", "collectionRef = {:c} AND provider = {:p}", { c: $app.findCollectionByNameOrId("users").id, p });   // n() takes SQL: AND/OR, not && / ||
   const charts = {

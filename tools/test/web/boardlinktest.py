@@ -9,9 +9,10 @@
 #   • it moves and undoes like anyone at the table (decision 3), and nothing else: no set-up, no rolls, no records API
 #     writes, no other routes
 #   • nothing works after the DM ends it (live updates stop too) or once its 12 hours are over
-#   • code guessing per address: slowed after 5 tries in 15 minutes, refused after 10, even with the right code
+#   • code guessing per address: only wrong codes count (#290); slowed after 5 in 15 minutes, refused after 10, even
+#     with the right code. Codes are 8 letters (#320); the 20-address flood is in boardjointest.py
 # Uses a code table (no D&D Beyond campaign needed) and its own accounts (blkd, blka, blkb, blko, blkx).
-# Run against a fresh local server only (it uses up this address's 10 code tries for 15 minutes):
+# Run against a fresh local server only (it uses up this address's 10 wrong code tries for 15 minutes):
 #   python3 tools/test/web/boardlinktest.py [server URL] (default http://127.0.0.1:8090), or bash tools/verify.sh boardlinktest
 import json, sys, threading, time, urllib.error, urllib.request, uuid, os
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
@@ -90,7 +91,7 @@ s, LP = req('POST', '/api/board/link', {'table': T}, ta); check('a seated player
 s, _ = req('POST', '/api/board/link', {'table': T}, to); check('…nor an outsider', s == 404)
 s, _ = req('POST', '/api/board/link', {'table': T}); check('…nor someone signed out (401)', s == 401)
 s, L = req('POST', '/api/board/link', {'table': T}, td)
-check('the DM makes one: a 6-letter code, about 12 hours', s == 200 and len(L['code']) == 6 and L['code'].isalpha() and 11.9 * 3600 < (time.mktime(time.strptime(L['expires'][:19], '%Y-%m-%dT%H:%M:%S')) - time.mktime(time.gmtime())) <= 12 * 3600 + 5, L)
+check('the DM makes one: an 8-letter code (#320), about 12 hours', s == 200 and len(L['code']) == 8 and L['code'].isalpha() and 11.9 * 3600 < (time.mktime(time.strptime(L['expires'][:19], '%Y-%m-%dT%H:%M:%S')) - time.mktime(time.gmtime())) <= 12 * 3600 + 5, L)
 rows = su_list('board_links', 'table = "%s" && revoked = false' % T)
 check('only a hash of the code is stored', len(rows) == 1 and L['code'] not in json.dumps(rows) and len(rows[0].get('code_hash', '')) == 64, rows)
 s, st = req('POST', '/api/board/link/status', {'table': T}, td); check('the DM sees it\'s on (never the code again)', s == 200 and st['active'] and 'code' not in st, st)
@@ -98,11 +99,11 @@ s, st = req('POST', '/api/board/link/status', {'table': T}, ta); check('a player
 s, _ = req('GET', '/api/collections/board_links/records', tok=td); s2, d2 = req('GET', '/api/collections/board_links/records', tok=td)
 check('nobody reads links through the records API', s >= 400 or d2.get('items') == [], d2)
 
-# ── Joining (tries 1 and 2 of this address's 10) ──────────────────────────────────────
-s, J = req('POST', '/api/board/join', {'code': L['code'].lower()[:3] + '-' + L['code'].lower()[3:]})
+# ── Joining (a right try, then wrong try 1 of this address's 10) ──────────────────────────────────────
+s, J = req('POST', '/api/board/join', {'code': L['code'].lower()[:4] + '-' + L['code'].lower()[4:]})
 check('the right code (any case, a dash is fine) gives a tablet session for that table', s == 200 and J.get('token') and J.get('table') == T, J)
 G = J.get('token') if s == 200 else None
-s, _ = req('POST', '/api/board/join', {'code': 'ZZZZZZ' if L['code'] != 'ZZZZZZ' else 'YYYYYY'}); check('a wrong code: 400', s == 400)
+s, _ = req('POST', '/api/board/join', {'code': 'ZZZZZZZZ' if L['code'] != 'ZZZZZZZZ' else 'YYYYYYYY'}); check('a wrong code: 400', s == 400)
 
 # ── What the tablet reads ───────────────────────────────────────────────────────────
 get = lambda path: req('GET', path, tok=G)
@@ -164,7 +165,7 @@ check('…it reads nothing any more', get('/api/collections/boards/records/' + B
 s, _ = req('POST', '/api/board/move', {'table': T, 'id': ca['id'], 'x': 4, 'y': 4}, G); check('…and moves nothing', s in (401, 403, 404), s)
 check('…and the status says off', req('POST', '/api/board/link/status', {'table': T}, td)[1].get('active') is False)
 
-# ── Run out after 12 hours (the clock set back on the link: tries 3 and 4) ──────────────────────
+# ── Run out after 12 hours (the clock set back on the link: a right try, then wrong try 2) ──────────────────────
 s, L2 = req('POST', '/api/board/link', {'table': T}, td)
 s, J2 = req('POST', '/api/board/join', {'code': L2['code']}); G2 = J2.get('token')
 check('a new link works', s == 200 and req('GET', '/api/collections/boards/records/' + BID, tok=G2)[0] == 200, J2)
@@ -174,7 +175,7 @@ check('once its 12 hours are over the tablet reads nothing', req('GET', '/api/co
 s, _ = req('POST', '/api/board/move', {'table': T, 'id': ca['id'], 'x': 4, 'y': 4}, G2); check('…and moves nothing', s in (401, 403, 404), s)
 s, _ = req('POST', '/api/board/join', {'code': L2['code']}); check('…and its code doesn\'t open it again', s == 400, s)
 
-# ── Five tablets at most (four made by the superuser; tries 5 and 6) ─────────────────────────────
+# ── Five tablets at most (four made by the superuser; right codes, so no tries used) ─────────────────────────────
 s, L3 = req('POST', '/api/board/link', {'table': T}, td)
 lid = su_list('board_links', 'table = "%s" && revoked = false' % T)[0]['id']
 for i in range(4): req('POST', '/api/collections/board_guests/records', {'table': T, 'link': lid, 'email': 'su%d@board.invalid' % i, 'password': 'x' * 20, 'passwordConfirm': 'x' * 20}, _su())
@@ -184,12 +185,13 @@ s, st = req('POST', '/api/board/link/status', {'table': T}, td); check('the DM s
 s, L4 = req('POST', '/api/board/link', {'table': T}, td)
 check('a new link ends the old one and its tablets', len(su_list('board_guests', 'link = "%s"' % lid)) == 0)
 
-# ── Guessing: slowed after 5 tries, refused after 10 (tries 7 to 11) ───────────────────────────
-wrong = next(c for c in ('ZZZZZZ', 'YYYYYY', 'XXXXXX') if c != L4['code'])
+# ── Guessing: only wrong codes count (#290); slowed after 5, refused after 10 (wrong tries 3 to 11) ─────────────
+wrong = next(c for c in ('ZZZZZZZZ', 'YYYYYYYY', 'XXXXXXXX') if c != L4['code'])
 times = []
-for i in range(4):
-    t = time.time(); s, _ = req('POST', '/api/board/join', {'code': wrong}); times.append(round(time.time() - t, 1))
-check('tries 7 to 10 are refused as wrong, each slower than the last', times[0] >= 1.9 and all(b > a for a, b in zip(times, times[1:])), times)
-s, _ = req('POST', '/api/board/join', {'code': L4['code']}); check('the 11th try is refused, even with the right code (429)', s == 429, s)
+for i in range(8):
+    t = time.time(); s, _ = req('POST', '/api/board/join', {'code': wrong}); times.append((s, round(time.time() - t, 1)))
+check('wrong tries 3 to 5 are answered at once (the right joins above used up none)', all(s == 400 and t < 1.5 for s, t in times[:3]), times)
+check('wrong tries 6 to 10 are refused as wrong, each slower than the last', all(s == 400 for s, _ in times[3:]) and times[3][1] >= 1.9 and all(b[1] > a[1] for a, b in zip(times[3:], times[4:])), times)
+s, _ = req('POST', '/api/board/join', {'code': L4['code']}); check('after 10 wrong tries every try is refused, even with the right code (429)', s == 429, s)
 
 print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)

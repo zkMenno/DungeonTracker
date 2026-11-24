@@ -23,7 +23,7 @@
 //      server/pb_migrations/1763700000_dm_read.js); this only lists them: the table's campaign from its own record,
 //      then the characters. Read when the table opens and on Refresh. A code table has none (its DM isn't proven).
 //   7. 🗺️ Board (map mode job 4, #240): "Open board" (/board/<table>, the board page) and "Show board on a tablet":
-//      POST /api/board/link makes a 6-letter code and this shows it with a QR (/tablet#CODE; web/qrcode.js, loaded
+//      POST /api/board/link makes an 8-letter code (shown "ABCD EFGH", #320) and this shows it with a QR (/tablet#CODE; web/qrcode.js, loaded
 //      the first time it's needed), how long it lasts and on how many screens it's open, and "End board link". The
 //      code is only in the answer that made it: after a reload the card says a link is on, with End and New code
 //      (which asks first: the screens on the old code are signed out).
@@ -277,7 +277,7 @@
     const until = esc('{{plain:server.boardLink.until time=' + hhmm(Date.parse(L.until)) + ' screens=' + L.screens + '}}');
     const shown = L.code
       ? '<div class="dmcode"><b>{{server.boardLink.scan}}</b>' + (window.qrcode ? '<div class="dmqr" aria-hidden="true">' + qrSvg(url + '#' + L.code) + '</div>' : '')
-        + '<p class="small">' + esc('{{plain:server.boardLink.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><div class="dmcoderow"><code aria-label="' + esc(L.code.split('').join(' ')) + '">' + esc(L.code) + '</code></div></div>'
+        + '<p class="small">' + esc('{{plain:server.boardLink.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><div class="dmcoderow"><code aria-label="' + esc(L.code.split('').join(' ')) + '">' + esc(L.code.length === 8 ? L.code.slice(0, 4) + '\u00a0' + L.code.slice(4) : L.code) + '</code></div></div>'
       : '';
     const ask = a ? '<div class="dmask" role="group" aria-labelledby="dmaskq"><p class="small" id="dmaskq">{{server.boardLink.newCodeSure}}</p>'
       + '<div class="row saverow"><button type="button" class="btn" id="dmaskno">{{home.dm.cancel}}</button><button type="button" class="btn danger solid" id="dmblinkyes">{{server.boardLink.newCodeYes}}</button></div></div>' : '';

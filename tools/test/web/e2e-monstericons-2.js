@@ -4,8 +4,7 @@
 // to part 1's owlbear, mimic and fire giant, and a 12-token board must still fetch only the drawings it uses.
 // The DM (laptop) makes a code table; Pip's player (a phone, 390 × 844) joins. The fight, all book monsters: an owlbear,
 // a mimic, a green hag, a sea hag, a fire giant, an iron golem, a pit fiend, a fire elemental, a ghost, a tiger, a hell
-// hound and a kraken (part 4, not drawn yet). Checks the board record (mi for the eleven drawn ones, none for the
-// kraken), Pip's tokens (each its own drawing; the sea hag, fire giant, pit fiend and hell hound with their marks and
+// hound and a kraken (part 4, drawn since #331). Checks the board record (mi for all twelve), Pip's tokens (each its own drawing; the sea hag, fire giant, pit fiend and hell hound with their marks and
 // colours), the files the phone fetched and their bytes (printed for the Ready issue), and the DM's board.
 // Screenshots: monicons2-phone-light/dark.png, monicons2-dm-board.png in $OUT.
 // Run: node tools/test/web/e2e-monstericons-2.js [server URL], or through bash tools/verify.sh e2e-monstericons-2.
@@ -44,7 +43,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
     ['fgi', 'Fire giant', 'Huge giant', 'fire-giant', 'giant', 'flame'], ['igo', 'Iron golem', 'Large construct', 'iron-golem', 'golem', '', '#6B7A8A'],
     ['pfi', 'Pit fiend', 'Large fiend (devil)', 'pit-fiend', 'devil', 'crown'], ['fel', 'Fire elemental', 'Large elemental', 'fire-elemental', 'fire-elemental'],
     ['gho', 'Ghost', 'Medium undead', 'ghost', 'ghost'], ['tig', 'Tiger', 'Large beast', 'tiger', 'big-cat', '', '#E0703A'],
-    ['hhd', 'Hell hound', 'Medium fiend', 'hell-hound', 'hound', 'flame', '#C8452F'], ['krk', 'Kraken', 'Gargantuan monstrosity (titan)', 'kraken', '']];
+    ['hhd', 'Hell hound', 'Medium fiend', 'hell-hound', 'hound', 'flame', '#C8452F'], ['krk', 'Kraken', 'Gargantuan monstrosity (titan)', 'kraken', 'kraken']];
   const fight = { types: {}, copies: [], num: {} };
   for (const [id, name, kind, mi] of M) {
     fight.types[id + 't'] = { id: id + 't', name, ac: 12, hp: 10, kind, atk: [], src: '2024:' + mi };
@@ -55,21 +54,20 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
   const place = [{ k: 'c', id: a.cid, x: 0, y: 0 }].concat(M.map(([id], n) => ({ k: 'f', id: id + 'c', x: 2 + (n % 4) * 2, y: Math.floor(n / 4) * 2, sz: 1 })));
   ok('the DM places Pip and the twelve enemies', (await call(d, '/api/board/layout', { table: tid, place })).s === 200);
 
-  // the board record: the drawn ones carry their id, the kraken (part 4) doesn't
+  // the board record: every one carries its id (the kraken too since #331)
   const rec = (await call(a, '/api/board/open', { table: tid })).j;
   const foes = rec && rec.board ? rec.board.foes : null, by = foes ? Object.fromEntries(foes.map(f => [f.id, f])) : {};
   const noId = M.filter(([id, , , mi, fam]) => fam && (!by[id + 'c'] || by[id + 'c'].mi !== mi)).map(m => m[3]);
-  ok('the eleven drawn monsters carry their id', !!foes && !noId.length, noId);
-  ok('the kraken (part 4, not drawn yet) carries no id', !!foes && by.krkc && !('mi' in by.krkc), by.krkc);
+  ok('all twelve monsters carry their id (the kraken too: part 4, #331)', !!foes && !noId.length, noId);
 
   // Pip's phone board, and what it fetches
   const got = {};
   a.on('response', async r => { const u = new URL(r.url()); if (!u.pathname.startsWith('/monster-icons/')) return;
     try { got[u.pathname] = (await r.body()).length; } catch (_) { got[u.pathname] = -1; } });
   await a.goto(B + '/board/' + tid); await a.waitForSelector('#bbar'); await a.waitForFunction(() => document.body.classList.contains('ready'));
-  await a.waitForFunction(() => document.querySelectorAll('.btok.foe .blook.mon').length === 11, null, { timeout: 10000 }).catch(() => {});
+  await a.waitForFunction(() => document.querySelectorAll('.btok.foe .blook.mon').length === 12, null, { timeout: 10000 }).catch(() => {});
   await a.evaluate(() => { const b = document.querySelector('[data-act="fit"],#bfit'); if (b) b.click(); });
-  await a.waitForFunction(() => [...document.querySelectorAll('.btok.foe .blook.mon')].filter(s => { try { return s.firstElementChild.getBBox().width > 0; } catch (_) { return false; } }).length === 11, null, { timeout: 10000 }).catch(() => {});
+  await a.waitForFunction(() => [...document.querySelectorAll('.btok.foe .blook.mon')].filter(s => { try { return s.firstElementChild.getBBox().width > 0; } catch (_) { return false; } }).length === 12, null, { timeout: 10000 }).catch(() => {});
   await a.waitForTimeout(400);   // (the fit glides 250 ms; a screenshot moment, not a state to wait on, as e2e-monstericons)
   const s = await a.evaluate(() => Object.fromEntries([...document.querySelectorAll('.btok.foe')].map(el => {
     const lk = el.querySelector('.blook'), on = !!lk && !lk.hasAttribute('hidden'), u = on ? lk.firstElementChild : null, m = on ? lk.lastElementChild : null;
@@ -95,8 +93,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
 
   // the DM's board
   await d.goto(B + '/board/' + tid); await d.waitForSelector('#bbar'); await d.waitForFunction(() => document.body.classList.contains('ready'));
-  await d.waitForFunction(() => document.querySelectorAll('.btok.foe .blook.mon').length === 11, null, { timeout: 10000 }).catch(() => {});
-  ok('the DM\'s board shows the eleven drawings', await d.evaluate(() => document.querySelectorAll('.btok.foe .blook.mon:not([hidden])').length) === 11);
+  await d.waitForFunction(() => document.querySelectorAll('.btok.foe .blook.mon').length === 12, null, { timeout: 10000 }).catch(() => {});
+  ok('the DM\'s board shows the twelve drawings', await d.evaluate(() => document.querySelectorAll('.btok.foe .blook.mon:not([hidden])').length) === 12);
   await d.evaluate(() => { const e = document.querySelector('#bempty'); if (e) e.style.visibility = 'hidden'; });
   await d.screenshot({ path: OUT + '/monicons2-dm-board.png' });
 

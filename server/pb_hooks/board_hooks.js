@@ -15,13 +15,16 @@
 //   endFx(app, boardId, drop): ends spell areas on a board (phase 2's end-of-spell hooks).
 //   concOf(app, charId): the spell a character's sheet is concentrating on (phase 2's end-of-spell rules).
 //   dmHp(e): POST /api/board/hp, the DM changes a seated character's HP, temporary HP, a condition or concentration (#252).
-//   partyToBoard(app, tableId, charId?): writes the party summary (#252 part 1) onto the table's board: every seated
+//   partyToBoard(app, tableId, charId?, drop?): writes the party summary (#252 part 1) onto the table's board: every seated
 //     character's name, picture, HP, max HP, temporary HP, conditions and concentration (one seat, or all of them).
-//   partyFor(app, charId): partyToBoard for every table the character sits at (play, characters, memberships hooks).
+//   partyFor(app, charId, conc?): partyToBoard for every table the character sits at (play, characters, memberships
+//     hooks); with conc (a tracker save) the caster's ended concentration spell areas go in the same save (#302).
 //   pic(e): GET /api/board/pic/{table}/{character}, a seated character's uploaded portrait for the board.
 //   picsOf(app, dm), picsChanged(app, owner), foePic(e): the DM's own enemy token pictures (#278 job 2): their versions for
 //     the board's foes, the live refresh when one changes, and GET /api/board/foe/{table}/{copy} that serves one.
 //   hpMaxOf(charRec): a character's max HP from the sheet's own model (sheet_model.js, built from src/engine/01-model.js).
+//   sheetFacts(app, charId): what a seat and /api/board/hp need from a character's sheet, parsed once per sheet change
+//     (#329: an HP change no longer parses the whole sheet, 53–300 KB, to fill one seat).
 //   out(rec), maps(boardId): what the routes send back.
 const { recent } = require((typeof __hooks === "undefined" ? "." : __hooks) + "/guard_utils.js");
 const bu = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_utils.js");
@@ -104,7 +107,7 @@ function foesToBoard(app, tableId, fight) {
   const foes = bu.foesSummary(fight, picsOf(app, dm)), ids = foes.map(f => f.id);
   const hadTokens = J(rec, "tokens") || [], tokens = hadTokens.filter(t => t.k !== "f" || ids.indexOf(t.id) >= 0);
   const had = J(rec, "foes");
-  if (JSON.stringify(had) === JSON.stringify(foes) && hadTokens.length === tokens.length) return;   // nothing players see changed: no write, no live event
+  if (bu.sameJson(had, foes) && hadTokens.length === tokens.length) return;   // nothing players see changed: no write, no live event
   rec.set("foes", foes); rec.set("tokens", tokens); rec.set("v", rec.getInt("v") + 1);
   // a token that left (out of the fight, or Hidden by the DM: #263) leaves no trace players can read: its undo and redo
   // entries and its squares moved this turn go with it
@@ -165,7 +168,7 @@ function endFx(app, boardId, drop) {
 
 const out = rec => rec && {
   id: rec.id, table: rec.getString("table"), grid: J(rec, "grid"), locked: rec.getBool("locked"), tokens: J(rec, "tokens") || [],
-  foes: J(rec, "foes") || [], fx: J(rec, "fx") || [], covers: J(rec, "covers") || [], party: J(rec, "party") || [], turn: J(rec, "turn") || {}, canUndo: (J(rec, "undo") || []).length > 0, canRedo: (J(rec, "redo") || []).length > 0, v: rec.getInt("v"),
+  foes: J(rec, "foes") || [], fx: J(rec, "fx") || [], covers: J(rec, "covers") || [], party: J(rec, "party") || [], turn: J(rec, "turn") || {}, canUndo: (J(rec, "undo") || []).length > 0, canRedo: (J(rec, "redo") || []).length > 0, hist: J(rec, "hist"), v: rec.getInt("v"),
 };
 
 const maps = boardId => $app.findRecordsByFilter("board_maps", "board = {:b}", "order", 5, 0, { b: boardId }).map(m => ({
@@ -174,7 +177,7 @@ const maps = boardId => $app.findRecordsByFilter("board_maps", "board = {:b}", "
 
 // ── The board link (#240, decision 4) ─────────────────────────────────────────────────────────────────
 const WAITING = 4;   // wrong-code answers that may wait at once, site-wide (join)
-const LINK_MS = 12 * 3600000, MAX_TABLETS = 5, WRONG_WIN = 15 * 60000, WRONG_SLOW = 5, WRONG_IP = 10, WRONG_ALL = 200;   // tries: slowed after 5, refused after 10 (all addresses: 200)
+const LINK_MS = 12 * 3600000, MAX_TABLETS = 5, WRONG_WIN = 15 * 60000, WRONG_SLOW = 5, WRONG_IP = 10, WRONG_ALL = 200;   // wrong tries: slowed after 5, refused after 10 (all addresses, 6-letter codes only: 200)
 const hash = code => $security.sha256("board-link:" + code);
 const pbDate = ms => new Date(ms).toISOString().replace("T", " ");
 
@@ -256,16 +259,23 @@ function linksOnLeave(app, membership) {
   endLinks(app, liveOf(app, t, u));
 }
 
-// Tries of a code in the last 15 minutes, per address and site-wide (in server memory, like the other limiters)
+// Tries of a code in the last 15 minutes, per address (and site-wide for the old 6-letter codes), in server memory like
+// the other limiters
 const tries = key => String($app.store().get(key) || "").split(",").map(Number).filter(t => t && Date.now() - t < WRONG_WIN).length;
+// a try that turned out right is taken back off its count (#290): only wrong codes use up an address's tries
+const giveBack = key => $app.store().setFunc(key, old => String(old || "").split(",").filter(Boolean).slice(0, -1).join(","));
 
 // POST /api/board/join {code}: no account. The right code of a live link: a tablet session for that table's board.
-// Every try counts, and is counted before the code is looked at, in one atomic step (recent()), so many tries sent at
-// once can't slip past: from the 6th try in 15 minutes from one address each answer waits 2 s more; from the 11th
-// (or the 201st from everyone together) every try is refused until the 15 minutes have passed.
+// Every try is counted before the code is looked at, in one atomic step (recent()), so many tries sent at once can't
+// slip past; a right one is then given back (#290, Menno 24 Nov: one venue's wifi is one address, and a table night's
+// tablets re-join). So only wrong codes count: from the 6th wrong try in 15 minutes from one address each answer waits
+// 2 s more; from the 11th every try from it is refused until the 15 minutes have passed. No site-wide refusal for the
+// 8-letter codes (#320, Menno 24 Nov: 20 addresses could use up the 200 and lock every tablet out); the old 6-letter
+// ones (links made before, alive for 12 h at most) still stop at 200 wrong ones from everyone together.
 function join(e) {
+  const code = bu.cleanCode((e.requestInfo().body || {}).code), old = code.length === bu.OLD_LEN;
   const ip = "blink:" + bu.addrKey(e.realIP()), all = "blink:all";
-  if (!recent(ip, WRONG_IP, WRONG_WIN) || !recent(all, WRONG_ALL, WRONG_WIN))   // the address first: one blocked address can't use up everyone's 200
+  if (!recent(ip, WRONG_IP, WRONG_WIN) || (old && !recent(all, WRONG_ALL, WRONG_WIN)))   // the address first: one blocked address can't use up everyone's 200
     throw new TooManyRequestsError("{{plain:server.boardLink.tooMany}}");
   const mine = tries(ip);
   // the wait holds one of the JS gate's request slots (server/js_gate.go), so at most WAITING answers wait at once,
@@ -275,10 +285,10 @@ function join(e) {
     if (!recent("blink:waiting", WAITING, 12000)) throw new TooManyRequestsError("{{plain:server.boardLink.tooMany}}");
     sleep(2000 * (mine - WRONG_SLOW));
   }
-  const code = bu.cleanCode((e.requestInfo().body || {}).code);
   let link = null;
   if (code) { try { link = $app.findFirstRecordByFilter("board_links", "code_hash = {:h} && revoked = false && expires > {:now}", { h: hash(code), now: pbDate(Date.now()) }); } catch (_) {} }
   if (!link) throw new BadRequestError("{{plain:server.boardLink.wrongCode}}");
+  giveBack(ip); if (old) giveBack(all);   // the right code (even when the link is full or ends this moment)
   let g = null, full = false, gone = false;
   $app.runInTransaction(tx => {
     // the link again inside the transaction: a join racing "End board link" makes no tablet for the ended link
@@ -317,10 +327,11 @@ function dmHp(e) {
     const T = tx.findRecordById("tables", at.t.id);
     if (T.getString("dm") !== at.me) { why = "gone"; return; }
     try { tx.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: T.id, c: cid }); } catch (_) { why = "gone"; return; }
-    let ch, p; try { ch = tx.findRecordById("characters", cid); p = tx.findFirstRecordByFilter("play", "character = {:c}", { c: cid }); } catch (_) { why = "sheetFirst"; return; }
-    const s = J(p, "state") || {}, data = J(ch, "data") || {};
-    if (!s.stamp || s.stamp !== data.syncedAt) { why = "sheetFirst"; return; }
-    const max = hpMaxOf(ch);
+    const f = sheetFacts(tx, cid);
+    let p; try { if (!f) throw 0; p = tx.findFirstRecordByFilter("play", "character = {:c}", { c: cid }); } catch (_) { why = "sheetFirst"; return; }
+    const s = J(p, "state") || {};
+    if (!s.stamp || s.stamp !== f.sy) { why = "sheetFirst"; return; }
+    const max = f.mx;
     if (!max) { why = "sheetFirst"; return; }
     try { bu.applyHp(s, max, b, Date.now()); } catch (err) { why = "bad:" + String(err.message || err); return; }
     p.set("state", s); p.set("rev", p.getInt("rev") + 1); tx.save(p);
@@ -333,60 +344,107 @@ function dmHp(e) {
 }
 
 // ── The party summary (#252 part 1; Menno 19 Nov: everyone at the table, the tablet too, sees every seat) ──────────────
-// One seat as the board shows it, from the character's sheet and tracker: the tracker counts only while it's from the
-// sheet's last sync (as the sheet and web/board.js info() do); else the sheet's own numbers. Max HP runs the sheet model,
-// so it's kept from the seat before (st: the sync it was made from) and worked out again only after a sync.
 const MAX_SEATS = 12;
-function seatOf(app, cid, old) {
-  let ch; try { ch = app.findRecordById("characters", cid); } catch (_) { return null; }
-  const data = J(ch, "data") || {}, stamp = String(data.syncedAt == null ? "" : data.syncedAt).slice(0, 40);   // the sync time as the sheet stores it (an ISO date): review, 19 Nov
-  let s = null; try { const p = app.findFirstRecordByFilter("play", "character = {:c}", { c: cid }); s = J(p, "state"); } catch (_) {}
-  if (!s || s.stamp !== data.syncedAt) s = null;
-  let max = old && stamp && old.st === stamp && old.max > 0 ? old.max : 0, cur = null;
-  if (!max || !s) { try { const D = require((typeof __hooks === "undefined" ? "." : __hooks) + "/sheet_model.js").derive(data); max = Math.max(1, D.hpMax || 1); cur = D.hpCur; } catch (_) { max = max || 1; } }
-  const hp = Math.min(Math.max(0, s ? (Number(s.hp) || 0) : (Number.isFinite(+cur) ? +cur : max)), max);
-  const temp = Math.max(0, Math.min(9999, Number(s ? s.temp : (data.hp || {}).temp) || 0));
-  const cond = s ? bu.CONDS_OF(s.cond) : bu.CONDS_OF(Object.fromEntries(bu.CONDS_BY_ID.filter(c => (data.conditions || []).indexOf(c[1]) >= 0).map(c => [c[0], true])));
-  // its D&D Beyond picture: an https address on dndbeyond.com only (no URL() in the hooks' engine, hence the pattern)
-  const avs = String(data.avatar || ""), av = avs.length <= 200 && /^https:\/\/([a-z0-9-]+\.)*dndbeyond\.com\/[^\s"'<>\\]*$/i.test(avs) ? avs : "";
-  return { id: cid, n: bu.name(ch.getString("name") || data.name), pic: !!ch.getString("portrait"), av, hp, max, temp, cond,
-    conc: s && s.conc ? bu.name(String(s.conc)) : null, st: stamp };
+// What a seat (and /api/board/hp) needs from a character's sheet (#329): its sync time, name, D&D Beyond picture, max
+// and current HP from the sheet model, temporary HP and conditions. Parsing the sheet (53 KB for the test character, up
+// to 300 KB) and running the model cost 20–30 ms; HP changes are the most frequent board writes after moves, and they
+// never change the sheet. So the facts are kept in the server's memory ($app.store(), shared by every hook) next to
+// the character record's "updated" time, read alone without the sheet; any save of the character (a sync, a rename,
+// another picture) changes that time and the facts are worked out again on the next read. After a restart the store
+// is empty and each character pays once. About 300 bytes a character.
+// mx: the model's max HP, 0 when it can't read the sheet (callers then change nothing: review, 19 Nov).
+function sheetFacts(app, cid) {
+  const row = new DynamicModel({ updated: "", name: "", portrait: "" });
+  try { app.db().newQuery("SELECT updated, name, portrait FROM characters WHERE id = {:id} LIMIT 1").bind({ id: cid }).one(row); } catch (_) { return null; }
+  const st = $app.store(), key = "seat-facts:" + cid, u = String(row.updated);
+  let f = null; try { f = JSON.parse(st.get(key) || "null"); } catch (_) {}
+  if (!f || f.u !== u) {
+    let ch; try { ch = app.findRecordById("characters", cid); } catch (_) { return null; }
+    const data = J(ch, "data") || {};
+    let mx = 0, cur = null;
+    try { const D = require((typeof __hooks === "undefined" ? "." : __hooks) + "/sheet_model.js").derive(data); mx = Number(D.hpMax); cur = Number.isFinite(+D.hpCur) ? +D.hpCur : null; }
+    catch (err) { $app.logger().warn("board: sheet model", "character", cid, "error", String(err)); }
+    // its D&D Beyond picture: an https address on dndbeyond.com only (no URL() in the hooks' engine, hence the pattern)
+    const avs = String(data.avatar || ""), av = avs.length <= 200 && /^https:\/\/([a-z0-9-]+\.)*dndbeyond\.com\/[^\s"'<>\\]*$/i.test(avs) ? avs : "";
+    f = { u, sy: data.syncedAt, st: String(data.syncedAt == null ? "" : data.syncedAt).slice(0, 40),   // the sync time as the sheet stores it (an ISO date): review, 19 Nov
+      n: data.name, av, mx: Number.isFinite(mx) && mx >= 1 ? mx : 0, cur, temp: (data.hp || {}).temp, cond: Array.isArray(data.conditions) ? data.conditions : [] };
+    st.set(key, JSON.stringify(f));
+  }
+  f.name = String(row.name || ""); f.pic = !!String(row.portrait || "");
+  return f;
 }
-function partyToBoard(app, tableId, onlyChar) {
+// One seat as the board shows it, from the character's sheet and tracker: the tracker counts only while it's from the
+// sheet's last sync (as the sheet and web/board.js info() do); else the sheet's own numbers.
+function seatOf(app, cid, old) {
+  const f = sheetFacts(app, cid);
+  if (!f) return null;
+  let s = null; try { const p = app.findFirstRecordByFilter("play", "character = {:c}", { c: cid }); s = J(p, "state"); } catch (_) {}
+  if (!s || s.stamp !== f.sy) s = null;
+  const max = f.mx || (old && old.st === f.st && old.max > 0 ? old.max : 1);
+  const hp = Math.min(Math.max(0, s ? (Number(s.hp) || 0) : (f.cur != null ? f.cur : max)), max);
+  const temp = Math.max(0, Math.min(9999, Number(s ? s.temp : f.temp) || 0));
+  const cond = s ? bu.CONDS_OF(s.cond) : bu.CONDS_OF(Object.fromEntries(bu.CONDS_BY_ID.filter(c => f.cond.indexOf(c[1]) >= 0).map(c => [c[0], true])));
+  return { id: cid, n: bu.name(f.name || f.n), pic: f.pic, av: f.av, hp, max, temp, cond,
+    conc: s && s.conc ? bu.name(String(s.conc)) : null, st: f.st };
+}
+// the seats: characters seated here, at most MAX_SEATS (memberships without one don't use up a place)
+const seatsAt = (app, tableId) => app.findRecordsByFilter("memberships", "table = {:t} && character != ''", "id", MAX_SEATS, 0, { t: tableId }).map(m => m.getString("character"));
+// drop(fx, tokens) (optional, #302): spell areas that end in the same board save (board_fx's concEnded; null = none).
+// One tracker save then reaches the board as one update, the caster's "no longer concentrating" and the spell area's
+// end together: as two saves they could arrive in either order, and the board said "Fog Cloud ended" without
+// "(concentration)" (web/board-fx.js noticeEnded).
+function partyToBoard(app, tableId, onlyChar, drop) {
   const first = boardOf(app, tableId, false);
   if (!first) return;
-  // the seats: characters seated here, at most MAX_SEATS (memberships without one don't use up a place)
-  const seats = app.findRecordsByFilter("memberships", "table = {:t} && character != ''", "id", MAX_SEATS, 0, { t: tableId }).map(m => m.getString("character"));
-  const byId = {};
-  for (const x of J(first, "party") || []) if (x && x.id) byId[x.id] = x;
-  const party = [];
-  for (const cid of seats) {
-    const seat = onlyChar && cid !== onlyChar && byId[cid] ? byId[cid] : seatOf(app, cid, byId[cid]);
-    if (seat) party.push(seat);
-  }
+  // First, outside the write: the sheet model's numbers for the seats this save changes. Then everything is read
+  // again inside the transaction that writes it, the board's own party included: two seats saved at the same moment
+  // each keep the other's new numbers, never put back the ones read before (#313, DT-DATA-001).
+  // sheetFacts keeps them in the server's store next to the character's "updated" time (#329), so the read inside the
+  // transaction finds them there and runs no model while it holds the lock (unless the sheet was saved in between).
+  for (const cid of seatsAt(app, tableId)) if (!onlyChar || cid === onlyChar) sheetFacts(app, cid);
   // under the field's 16000 bytes whatever the names: measured as stored (& < > become 6 bytes each; 4 for any other
   // character beyond plain ASCII, the most UTF-8 takes), review 19 Nov
   const stored = x => JSON.stringify(x).replace(/[&<>]/g, "&amp;&").replace(/[^\x00-\x7f]/g, "xxxx").length;
-  while (party.length && stored(party) > 15000) party.pop();
-  // Written inside a transaction on a fresh read, only the party field: a save writes the whole record, so saving the
-  // copy read above could put back tokens someone moved meanwhile (review, 19 Nov).
+  // Only the party field (and, with drop, fx and tokens) changes: a save writes the whole record, so the copy read
+  // above must never be saved (it could put back tokens someone moved meanwhile: review, 19 Nov).
   app.runInTransaction(tx => {
     const rec = boardOf(tx, tableId, false);
-    if (!rec || JSON.stringify(J(rec, "party") || []) === JSON.stringify(party)) return;   // nothing the board shows changed: no write, no live event
+    if (!rec) return;
+    const byId = {};
+    for (const x of J(rec, "party") || []) if (x && x.id) byId[x.id] = x;
+    const party = [];
+    for (const cid of seatsAt(tx, tableId)) {
+      const seat = onlyChar && cid !== onlyChar && byId[cid] ? byId[cid] : seatOf(tx, cid, byId[cid]);
+      if (seat) party.push(seat);
+    }
+    while (party.length && stored(party) > 15000) party.pop();
+    const r = drop ? drop(J(rec, "fx") || [], J(rec, "tokens") || []) : null;
+    if (!r && bu.sameJson(J(rec, "party") || [], party)) return;   // nothing the board shows changed: no write, no live event
     rec.set("party", party);
+    if (r) { rec.set("fx", r.fx); rec.set("tokens", r.tokens); rec.set("v", rec.getInt("v") + 1); }
     tx.save(rec);
   });
 }
-function partyFor(app, cid) {
+// conc (a tracker save, #302): the spell its sheet now concentrates on (null: none), so the caster's concentration
+// spell areas that ended go in the same board save as their seat (partyToBoard's drop).
+function partyFor(app, cid, conc) {
   if (!/^[a-z0-9]{15}$/.test(String(cid || ""))) return;
-  for (const m of app.findRecordsByFilter("memberships", "character = {:c}", "", 20, 0, { c: cid })) {
-    try { partyToBoard(app, m.getString("table"), cid); } catch (err) { app.logger().warn("board party", "table", m.getString("table"), "error", String(err)); }
+  const F = conc === undefined ? null : require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
+  const drop = F ? (fx, tk) => F.concEnded(fx, tk, cid, conc) : null;
+  for (const m of app.findRecordsByFilter("memberships", "character = {:c}", "", 50, 0, { c: cid })) {
+    try { partyToBoard(app, m.getString("table"), cid, drop); } catch (err) { app.logger().warn("board party", "table", m.getString("table"), "error", String(err)); }
   }
 }
 
-// the hooks' entry (board.pb.js): never throws, so a summary that can't be written never fails the save behind it
+// the hooks' entry (board.pb.js): never throws, so a summary that can't be written never fails the save behind it.
+// kind: "seat" (a membership), "char" (a sheet), "play" (a new tracker), "play-update" (a tracker saved: also ends the
+// concentration spell areas its sheet no longer names, #302)
 function partySafe(app, kind, r) {
-  try { if (kind === "seat") partyToBoard(app, r.getString("table")); else partyFor(app, kind === "play" ? r.getString("character") : r.id); }
+  try {
+    if (kind === "seat") partyToBoard(app, r.getString("table"));
+    else if (kind === "play-update") { let conc = null; try { conc = (JSON.parse(r.getString("state") || "{}") || {}).conc || null; } catch (_) {} partyFor(app, r.getString("character"), conc); }
+    else partyFor(app, kind === "play" ? r.getString("character") : r.id);
+  }
   catch (err) { app.logger().warn("board party", "error", String(err)); }
 }
 
@@ -451,4 +509,4 @@ function foePic(e) {
   return null;
 }
 
-module.exports = { picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, access, boardOf, foesToBoard, history, out, maps };
+module.exports = { picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, access, boardOf, foesToBoard, history, out, maps };

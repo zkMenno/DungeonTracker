@@ -228,6 +228,23 @@ function monsterOf(type) {
   return DRAWN.indexOf(m[1]) >= 0 ? m[1] : "";
 }
 
+// An everyday NPC's own role icon (#332, data/art/icons-npc/): a type the DM took from the book as a role (#293,
+// role "innkeeper", its stat block a Commoner's) shows that role's drawing, with its species and age as marks, instead
+// of the stat block's monster icon. Same rules as monsterOf: only while the DM hasn't chosen a look, and only for a
+// drawn role (server/pb_hooks/npc_drawn.js, written by tools/art/icons.py). null when it doesn't apply.
+// Species and age go only with a role (human and adult are the plain drawing: never sent).
+const NPC_SP = ["aasimar", "dragonborn", "dwarf", "elf", "gnome", "goliath", "halfling", "orc", "tiefling"];
+let NPC_DRAWN = null;
+function npcOf(type) {
+  if (!type || typeof type !== "object" || type.look || typeof type.role !== "string") return null;
+  if (!NPC_DRAWN) NPC_DRAWN = require((typeof __hooks === "undefined" ? "." : __hooks) + "/npc_drawn.js");
+  if (NPC_DRAWN.indexOf(type.role) < 0) return null;
+  const o = { nr: type.role };
+  if (NPC_SP.indexOf(type.sp) >= 0) o.ns = type.sp;
+  if (type.age === "young" || type.age === "old") o.na = type.age;
+  return o;
+}
+
 // What players may know of the DM's fight (decision 1, 18 Nov; levels per copy since #263, Menno 19 Nov): the DM picks
 // for each copy (copy.vis, stored in the fight) what players see of it:
 //   "h" Hidden: not in the summary at all (so its token leaves the board too, board_hooks.foesToBoard), nor on the
@@ -251,8 +268,9 @@ function foesSummary(fight, pics) {
     const o = { id: c.id, n: name(c.name), b: hp > 0 && hp * 2 < max, d: hp <= 0, cond: CONDS.filter(n => Array.isArray(c.cond) && c.cond.indexOf(n) >= 0) };
     const ic = lookOf(Object.prototype.hasOwnProperty.call(types, c.t) ? types[c.t] : null);
     if (ic) o.ic = ic;
-    const mi = monsterOf(Object.prototype.hasOwnProperty.call(types, c.t) ? types[c.t] : null);
-    if (mi) o.mi = mi;
+    const ty = Object.prototype.hasOwnProperty.call(types, c.t) ? types[c.t] : null, npc = npcOf(ty);
+    if (npc) Object.assign(o, npc);   // an everyday NPC: its role's icon and marks (#332), not its stat block's
+    else { const mi = monsterOf(ty); if (mi) o.mi = mi; }
     const pv = pics && typeof c.t === "string" && Object.prototype.hasOwnProperty.call(pics, c.t) ? pics[c.t] : "";
     if (typeof pv === "string" && /^[a-z0-9]{1,16}$/.test(pv)) o.pv = pv;
     if (v === "p") o.p = hp <= 0 ? 0 : Math.min(10, Math.max(1, Math.round(hp / max * 10)));
@@ -288,14 +306,16 @@ function turnsSeen(turns, fight, hiddenName) {
   return Object.assign({}, turns, { list, cur });
 }
 
-// The board link (#240, decision 4): a 6-letter code the DM's screen shows for a shared tablet. Letters only, without
-// I, L and O (read as 1 and 0 on a tablet across the table): 23^6, about 148 million codes, against at most 10 wrong
-// tries per address and 200 site-wide every 15 minutes (board_hooks.js).
-const CODE_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ", CODE_LEN = 6;
+// The board link (#240, decision 4): an 8-letter code the DM's screen shows for a shared tablet, as "ABCD EFGH" (#320,
+// Menno 24 Nov; 6 letters until then). Letters only, without I, L and O (read as 1 and 0 on a tablet across the table):
+// 23^8, about 78 billion codes, so guessing needs no site-wide refusal (which let ~20 addresses lock every tablet out).
+// Per address: at most 10 wrong tries in 15 minutes (board_hooks.js join). A 6-letter code is still taken: links made
+// before the change keep working until they run out (12 h); only those tries still count against the old site-wide cap.
+const CODE_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ", CODE_LEN = 8, OLD_LEN = 6;
 // what someone typed, as a code: spaces and dashes dropped, upper case; "" when it can't be one (counted as wrong)
 function cleanCode(s) {
   const c = String(s == null ? "" : s).toUpperCase().replace(/[\s-]/g, "");
-  return c.length === CODE_LEN && Array.from(c).every(ch => CODE_ABC.indexOf(ch) >= 0) ? c : "";
+  return (c.length === CODE_LEN || c.length === OLD_LEN) && Array.from(c).every(ch => CODE_ABC.indexOf(ch) >= 0) ? c : "";
 }
 // whom a wrong code is counted against: an IPv4 address, or an IPv6 /64 (one home or phone line gets a whole /64)
 function addrKey(ip) {
@@ -349,4 +369,24 @@ function applyHp(s, hpMax, b, now) {
   return f;
 }
 
-module.exports = { LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };
+// Two JSON values alike whatever the order of their keys. PocketBase hands a stored JSON field back with its object keys
+// sorted, so JSON.stringify(stored) never equals JSON.stringify(fresh) when the fresh one was built in another order:
+// every "nothing changed: no write" check compared that way wrote anyway (#329: each board open wrote the board and
+// sent it to every screen at the table).
+function canon(v) {
+  if (Array.isArray(v)) return "[" + v.map(canon).join(",") + "]";
+  if (v && typeof v === "object") return "{" + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}";
+  return v === undefined ? "null" : JSON.stringify(v);
+}
+const sameJson = (a, b) => canon(a) === canon(b);
+
+// What screens get of the shared history (#329): the undo and redo lists stay on the server (hidden fields, up to 16 KB
+// each, and they went to every screen on every change); screens get their lengths and last entries, which is all
+// web/board.js needs for the undo and redo buttons, the "undone by" toasts and who moved a token. The routes undo and
+// redo on the server, so no screen ever needs the lists themselves.
+function histOf(undo, redo) {
+  const u = Array.isArray(undo) ? undo : [], r = Array.isArray(redo) ? redo : [];
+  return { u: u.length, r: r.length, lu: u.length ? u[u.length - 1] : null, lr: r.length ? r[r.length - 1] : null };
+}
+
+module.exports = { LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf };

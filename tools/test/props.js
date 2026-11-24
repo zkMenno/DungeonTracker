@@ -30,11 +30,6 @@ const FC_JS = esbuild.buildSync({ entryPoints: [require.resolve('fast-check')], 
 const rng = seed => { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 // A fast-check result in a few lines: the smallest input, the seed and path to replay it, the error
 const report = r => r.failed ? { seed: r.seed, path: r.counterexamplePath, smallest: r.counterexample, error: String(r.errorInstance && r.errorInstance.message || r.error || '').slice(0, 400) } : null;
-// A failure already filed: a second merge of the same copy drops the change time of a map entry that was removed (a
-// condition taken off, a used item put back to none), so a stale copy from the other phone brings the entry back.
-const JOB_TWICE = 327;
-const KNOWN_TWICE = r => { try { const t = JSON.parse(r.error);
-  return !t.values.length && t.times.length > 0 && t.times.every(x => x[1] === 'gone'); } catch (_) { return false; } };
 const opts = () => ({ numRuns: N, seed: SEED, endOnFailure: false });
 
 // ── in the page (each takes [N, SEED] and returns a report, or null when the property held) ──
@@ -284,9 +279,7 @@ withBrowser(async browser => {
     // the same copy merged twice is the same as once (takeRemote's merge, then its setBase, then the echo again):
     // one page is enough (phone B's copy comes in), so fast-check runs in it
     const tw = await A.evaluate(pageTwice, [N, SEED, ia, ib.device]);
-    const known = tw && KNOWN_TWICE(tw);
-    if (known) console.log('KNOWN (Job #' + JOB_TWICE + ') merge: a removed map entry\'s change time is dropped by a second merge of the same copy, so a stale copy brings it back: ' + JSON.stringify(tw.smallest));
-    else check('merge: the same copy merged twice equals merging it once', !tw, tw);
+    check('merge: the same copy merged twice equals merging it once', !tw, tw);
   });
   if (on('export')) await timed('export', async () => {
     const r = await A.evaluate(pageExport, [N, SEED]);
