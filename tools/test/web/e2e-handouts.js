@@ -24,7 +24,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // every answer a player's page gets is searched for the journal's text (it must never be there)
   const leaks = [];
   const make = async (email, view, touch, spy) => {
-    const ctx = await b.newContext({ viewport: view, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
+    const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: view, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
     const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx; p.errs = []; watch(p, p.errs);
     if (spy) p.on('response', async r => { try { const ct = r.headers()['content-type'] || ''; if (!/json|text|javascript/.test(ct) || /event-stream/.test(ct)) return;
       const body = await r.text(); if (body.includes(SECRET)) leaks.push(spy + ' ' + r.url()); } catch (_) {} });
@@ -62,7 +62,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.goto(B + '/board/' + tid); await ready(d);
   await h.goto(B + '/board/' + tid); await ready(h);
   const link = await call(d, '/api/board/link', { table: tid });
-  const tctx = await b.newContext({ viewport: { width: 1024, height: 768 }, colorScheme: 'light', locale: 'en-GB', hasTouch: true, isMobile: true });
+  const tctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: { width: 1024, height: 768 }, colorScheme: 'light', locale: 'en-GB', hasTouch: true, isMobile: true });
   const tab = await tctx.newPage(); tab.setDefaultTimeout(30000); tab.errs = []; watch(tab, tab.errs);
   await tab.goto(B + '/tablet#' + link.j.code); await allowScreen(d, tid); await tab.waitForURL(new RegExp('/board/' + tid + '$')); await ready(tab);
   ok('every board has the 📜 Handouts button, the tablet\'s too', await d.isVisible('#bhobtn') && await h.isVisible('#bhobtn') && await tab.isVisible('#bhobtn'));
