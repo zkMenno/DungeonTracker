@@ -1,4 +1,5 @@
-// Favourites and gifts on the Gear tab (Menno, 18–19 Nov, feedback H4-10 and H4-14: "custom items should get
+// Custom items and Favourites on the Gear tab (Menno, 25 Nov: their own card, first; before that one card,
+// Favourites and gifts; Menno, 18–19 Nov, feedback H4-10 and H4-14: "custom items should get
 // different item title font color", "make the custom / dm gifted items more prominent … own section at the top", and
 // pins: "favorite items, so a player can pin an item he or she want to use later. Or uses often"). Engine §1 (hb),
 // §11 gearPanel, toggleGearFav. Checks, on the invented raw fixture tools/test/fixtures/raw/sage-trio.json (Odessa
@@ -17,9 +18,10 @@ const sheet = (name, edit) => { const raw = JSON.parse(JSON.stringify(RAW)); edi
   const f = path.join(OUT, 'fixture-' + name + '.html'); fs.writeFileSync(f, src.replace(re, (m, a, b) => a + JSON.stringify(raw).replace(/<\//g, '<\\/') + b)); return f; };
 const F = sheet('gear-favs', d => { d.inventory.find(i => i.id === 880004).definition.isHomebrew = true; });
 const F0 = sheet('gear-favs-none', d => { d.customItems = []; });
-const card = p => p.evaluate(() => { const c = document.querySelector('[data-panel="gear"] .gearfavs');
-  return c && { first: c === document.querySelector('[data-panel="gear"] .card:not(.carrycard):not(#coinbox):not(.addcard)'),
-    names: [...c.querySelectorAll('.item .iname')].map(n => n.textContent), gift: [...c.querySelectorAll('.iname.gift')].map(n => n.textContent) }; });
+// (sel: the Custom items card, .gearcustom, first on the tab since 25 Nov; or Favourites, .gearpins)
+const card = (p, sel = '.gearcustom') => p.evaluate(sel => { const c = document.querySelector('[data-panel="gear"] ' + sel);
+  return c && { first: c === document.querySelector('[data-panel="gear"] section.card'), title: c.querySelector('h2').textContent,
+    names: [...c.querySelectorAll('.item .iname')].map(n => n.textContent), gift: [...c.querySelectorAll('.iname.gift')].map(n => n.textContent) }; }, sel);
 // open an item's tooltip from its row in its own card; tap its Pin button
 const tipOf = async (p, n) => { const t = p.locator('[data-panel="gear"] .card:not(.gearfavs) .term[data-term="' + n + '"]').first(); await t.scrollIntoViewIfNeeded(); await t.click(); await p.waitForSelector('.bubble .gpin');
   };
@@ -37,26 +39,32 @@ withBrowser(async browser => {
     const p = await openSheet(browser, F, 390, theme); await gearTab(p);
     if (theme === 'light') {
       const c = await card(p);
-      check('the first item card lists the custom items and the homebrew item', !!c && c.first && ['Lucky Sea Shell', 'Folded Reef Map', 'Staff of Healing'].every(n => c.names.includes(n)), c);
+      check('the first card on the tab, "Custom items", lists the custom items and the homebrew item, nothing else', !!c && c.first && /Custom items/.test(c.title) && c.names.length === 3 && ['Lucky Sea Shell', 'Folded Reef Map', 'Staff of Healing'].every(n => c.names.includes(n)), c);
+      check('the homebrew item carries a "homebrew" chip, the custom ones "custom"', await p.evaluate(() => { const chips = n => [...document.querySelectorAll('[data-panel="gear"] .gearcustom .item')].find(r => r.querySelector('.iname').textContent === n).querySelector('.chip.gift').textContent;
+        return chips('Staff of Healing') === 'homebrew' && chips('Lucky Sea Shell') === 'custom'; }));
+      check('no pins yet: no Favourites card', !(await card(p, '.gearpins')));
       check('their names are in the gift colour, everywhere on the tab; a book item\'s isn\'t', !!c && c.gift.length === 3 && await p.evaluate(() => {
         const all = [...document.querySelectorAll('[data-panel="gear"] .iname')], g = all.filter(n => n.classList.contains('gift')).map(n => n.textContent);
         return g.filter(n => n === 'Staff of Healing').length === 2 && !g.includes('Quarterstaff') && getComputedStyle(all.find(n => n.classList.contains('gift'))).color !== getComputedStyle(all.find(n => !n.classList.contains('gift'))).color; }), c);
       await pin(p, 'Quarterstaff');
-      let c2 = await card(p);
+      let c2 = await card(p, '.gearpins');
       const shown = await pinBtn(p, 'Quarterstaff');
-      check('"☆ Pin" in the Quarterstaff\'s tooltip pins it: first in the card, the tooltip then says "★ Pinned"', !!c2 && c2.names[0] === 'Quarterstaff' && shown.pressed === 'true' && shown.t === '★ Pinned', [c2, shown]);
+      check('"☆ Pin" in the Quarterstaff\'s tooltip pins it: in Favourites, the tooltip then says "★ Pinned"', !!c2 && /Favourites/.test(c2.title) && c2.names[0] === 'Quarterstaff' && shown.pressed === 'true' && shown.t === '★ Pinned', [c2, shown]);
       await p.reload(); await p.waitForTimeout(900); await gearTab(p);
-      c2 = await card(p);
+      c2 = await card(p, '.gearpins');
       check('a reload keeps the pin', !!c2 && c2.names[0] === 'Quarterstaff', c2);
       await pin(p, 'Quarterstaff');
-      c2 = await card(p);
-      check('★ again unpins it, the gifts stay', !!c2 && !c2.names.includes('Quarterstaff') && c2.names.includes('Staff of Healing'), c2);
+      check('★ again unpins it: no Favourites card, Custom items stays', !(await card(p, '.gearpins')) && (await card(p)).names.includes('Staff of Healing'));
+      // a tab reordered before Custom items existed (a saved order without it): the card still comes first, not last
+      await p.evaluate(() => { ui.secOrder = Object.assign({}, ui.secOrder, { gear: [...document.querySelectorAll('[data-panel="gear"] > section.card:not(.gearfavs) h2')].map(h => h.textContent.trim()).reverse() }); saveUi(); render(); showTab('gear'); });   // (render is synchronous)
+      check('with a saved card order that doesn\'t list it, Custom items still comes first', (await card(p)).first);
+      await p.evaluate(() => { delete ui.secOrder.gear; saveUi(); render(); showTab('gear'); });
       await pin(p, 'Quarterstaff');
     }
     await p.screenshot({ path: path.join(OUT, 'gear-favs-390-' + theme + '.png'), fullPage: false });
     check(theme + ': no page errors', !p.errs.length, p.errs); await p.close2();
   }
   const q = await openSheet(browser, F0, 390, 'light'); await gearTab(q);
-  check('no gifts and no pins: no Favourites and gifts card', !(await card(q)));
+  check('no gifts and no pins: no Custom items card and no Favourites card', !(await card(q)) && !(await card(q, '.gearpins')));
   check('no page errors (no gifts)', !q.errs.length, q.errs); await q.close2();
 });

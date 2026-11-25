@@ -328,7 +328,15 @@ document.addEventListener('click', e => {
     case 'notedone': { const n = NOTES.find(x=>x.id===ds.id); if (n) notesStore.update(n.id, {done: !n.done}).catch(()=>noteMsg('{{plain:sheet.messages.couldnTUpdateThat}}')); return; }
     case 'noteedit': editing = ds.id; paintNotes(); { const t = $('#note-edit'); if (t) t.focus(); } return;
     case 'notecancel': editing = null; return paintNotes();
-    case 'notesave': { const t = $('#note-edit'); const text = t ? t.value.trim() : ''; if (!text) return; const sv = parseInt(($('#note-sess')||{}).value,10), st = $('#note-stitle'); const patch = {text, session: sv > 0 ? sv : 0}; if (st) patch.stitle = st.value.trim().slice(0, 80); editing = null; notesStore.update(ds.id, patch).catch(()=>noteMsg('{{plain:sheet.messages.couldnTSaveThat}}')); return paintNotes(); }
+    case 'notesave': { const t = $('#note-edit'); const text = t ? t.value.trim() : ''; if (!text) return; const sv = parseInt(($('#note-sess')||{}).value,10), st = $('#note-stitle'); const patch = {text, session: sv > 0 ? sv : 0}; if (st) patch.stitle = st.value.trim().slice(0, 80);
+      const was = NOTES.find(x => x.id === ds.id); editing = null; notesStore.update(ds.id, patch).catch(()=>noteMsg('{{plain:sheet.messages.couldnTSaveThat}}'));
+      // a changed title renames the whole session (Menno, 25 Nov: "Rename whole session"): every note of that numbered
+      // session in this log that the player may edit gets it too, and the next note of the session starts with it
+      if (st && was && patch.session && patch.stitle !== String(was.stitle || '')) {
+        NOTES.filter(n => n.id !== ds.id && +n.session === patch.session && String(n.stitle || '') !== patch.stitle && !(noteScope === 'party' && n.mine === false))
+          .forEach(n => notesStore.update(n.id, {stitle: patch.stitle}).catch(()=>noteMsg('{{plain:sheet.messages.couldnTSaveThat}}')));
+        if (patch.session === curSession()) { sessTitle = null; paintSession(); } }
+      return paintNotes(); }
     case 'notedel': {
       const n = NOTES.find(x=>x.id===ds.id); const peek = n ? esc(n.text.slice(0,90))+(n.text.length>90?'…':'') : '';
       confirmBox('{{sheet.messages.deleteThisNote}}', (peek?'“'+peek+'”<br>':'')+'{{sheet.messages.thisCanTBe}}', '{{sheet.messages.delete}}').then(ok => { if (ok) notesStore.del(ds.id).catch(()=>noteMsg('{{plain:sheet.messages.couldnTDeleteThat}}')); });

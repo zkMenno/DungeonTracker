@@ -112,8 +112,8 @@ s,_ = req('PATCH','/api/collections/notes/records/'+n1['id'],{'stitle':'x'*81},t
 s,_ = req('PATCH','/api/collections/notes/records/'+n2['id'],{'stitle':'hijack'},tb); check('bob can\'t set the title on alice\'s party note', s>=400)
 s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'data':{'id':900000002,'hp':{'override':'<img src=x onerror=alert(1)>'}}},ta); check('character data with HTML is refused', s==400)
 s,_ = req('PATCH','/api/collections/play/records/'+pa['id'],{'state':{'hp':'<svg onload=alert(1)>'}},ta); check('a tracker with HTML is refused', s==400)
-# Item descriptions (sheet format v5, engine compact(): plain text, 1,400 characters each until a 60,000-character
-# budget is spent, 300 after; a sheet over 460 KB gets them cut): a ~480 KB sheet of invented item texts is stored
+# Item descriptions (sheet format v5, engine compact(): plain text, 20,000 characters each (1,400 until 25 Nov) until
+# a 200,000-character budget is spent, 300 after; a sheet over 460 KB gets them cut): a ~480 KB sheet of invented item texts is stored
 # (the field holds 524,288 bytes since migration 1763400000), and a tag inside one is refused.
 s,orig = req('GET','/api/collections/characters/records/'+wa['id'],tok=ta)
 inv = [{'id':900300000+k,'defId':900400000+k,'name':'Invented Trinket %d' % k,'qty':1,'equipped':False,'text':'A made-up trinket.',

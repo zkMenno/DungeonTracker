@@ -359,7 +359,8 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .item .btn{align-self:center}
 .item [data-act="useitem"]{align-self:center;white-space:nowrap}
 /* gear rows */
-.item .iname.gift{color:var(--brass)}   /* custom items and homebrew (a DM's gift): H4-10 */
+.item .iname.gift{color:var(--sea)}   /* custom items and homebrew (a DM's gift): H4-10; the sea, not the brass, which was too close to the ink (Menno, 25 Nov) */
+.chip.gift{background:var(--sea-soft);color:var(--sea);border-color:transparent}
 .binvb{display:flex;gap:8px;align-items:center;margin-left:auto}
 .gpin.on{color:var(--brass);border-color:var(--brass)}
 .item .iname{font-weight:700;font-size:1.06rem;color:var(--ink);text-align:left;overflow-wrap:anywhere;hyphens:auto}   /* a .term button: tap for the item's tooltip (§11) */
@@ -2746,7 +2747,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .ownhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:1.1rem}
 .ownwhat{color:var(--muted);font-size:1rem}
 .ownhint{margin:8px 0 10px;font-size:1.125rem;line-height:1.45}
-.owngrid{display:flex;flex-wrap:wrap;gap:10px}
+.owngrid{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}   /* in the middle of the window (Menno, 25 Nov) */
 .ownbox{display:flex;flex-direction:column;align-items:center;gap:4px}
 .ownbox .dc{font-weight:700;color:var(--brass);font-size:.95rem}
 .ownbox input{width:64px;height:52px;box-sizing:border-box;text-align:center;font:inherit;font-family:var(--f-num,inherit);font-size:1.4rem;font-weight:700;border-radius:10px;border:2px solid var(--line);background:var(--raised);color:var(--ink);transition:border-color .15s}

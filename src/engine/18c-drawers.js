@@ -64,11 +64,11 @@ function bindDragList(root, name, rowSel, keyOf, done){
   root.addEventListener('selectstart', e => { if (e.target.closest && e.target.closest(rowSel) || (e.target.parentElement && e.target.parentElement.closest(rowSel))) e.preventDefault(); });
   ['pointerup','pointercancel'].forEach(t => root.addEventListener(t, e => { if (d && e.pointerId === d.pid) finish(); }));
 }
-// Every other box that scrolls inside itself gets the same "▾ / ▴ scroll for more" strips (Menno, 18 Nov): glossary
-// bubbles, Sections, the item picker, loot, sync, lists in dialogs. .shint marks one; .shmore / .shup say there's more
+// Every other box that scrolls inside itself gets the same "▾ / ▴ scroll for more" strips (Menno, 18 Nov): Sections, the item picker, loot, sync, lists in dialogs. .shint marks one; .shmore / .shup say there's more
 // below / above (app.css draws the strips as sticky pseudo-elements that take no room). A watcher on the page finds new
 // ones as they're painted; each is measured on scroll and when it or its content changes size.
-const HINT_SEL = '.bubble .bscroll,#jumpmenu,.ilist,.idet,.mbox.lootbox,.syncwin,.snlist,.mbox .chlist,.owncard';
+// (tooltips have no strips: their scrollbar is enough, Menno 25 Nov)
+const HINT_SEL = '#jumpmenu,.ilist,.idet,.mbox.lootbox,.syncwin,.snlist,.mbox .chlist,.owncard';
 const HINT_RO = window.ResizeObserver ? new ResizeObserver(es => es.forEach(e => { const b = e.target.closest('.shint'); if (b && b._hint) b._hint(); })) : null;
 function hintScroll(el){
   if (!el._hint) {
