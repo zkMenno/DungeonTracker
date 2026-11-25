@@ -367,6 +367,10 @@
         // before this device has met the account's fight (x.on), whose HP it then already holds (mergeFights)
         const r = await H.api('/api/foes/fight', Object.assign({ table: tid, fight: fight || {} }, x.on ? { v: x.v } : {}));
         wait.fight[tid] = 0; x.v = r.v; x.on = true; x.stuck = false; if ((x.gen || 0) === gen) x.dirty = false; keep(); listen(tid, r.id); takeFogged(tid, r.fogged);
+        // #356: the server reads the players' turn strip through the fight it has stored, and a fight save only takes
+        // rows away. The order goes out at once, this save 400 ms later: an enemy just shown again (Hidden → shown) was
+        // still Hidden when its order arrived. So once a save changed who players may see, the order goes out again.
+        const seen = JSON.stringify(fight.copies.map(c => [c.id, c.vis || ''])); if (seen !== x.seen) { x.seen = seen; if (S.tid === tid) H.order(true); }
         if (r.merged && (x.gen || 0) === gen) takeFight(tid, r.fight, r.v);   // the server laid players' damage on it: show that
         // …and when the DM changed the fight while this save travelled, lay that damage on the newer copy here, or the
         // next save (whose base is now r.v) would put the HP back and the player's hit would be lost (review, 19 Nov)
