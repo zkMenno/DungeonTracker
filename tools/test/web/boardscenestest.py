@@ -17,7 +17,9 @@
 #   • the DM's own sticker picture: uploaded into their list, placed, served to a seated player while it lies on the
 #     board and not after; another DM can't place it
 # Run: python3 tools/test/web/boardscenestest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
+import os, sys
 import io, json, sys, threading, time, urllib.error, urllib.request, uuid
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 from PIL import Image
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 
@@ -85,7 +87,7 @@ s, r = lay({'grid': {'sq': 100, 'ox': 0, 'oy': 0, 'show': True}}, T2); B2 = r['b
 upmap(T1, td, jpeg(2000, 1000))
 maps = lambda bid, tok=td: req('GET', '/api/collections/board_maps/records?filter=' + urllib.request.quote('board="%s"' % bid), tok=tok)[1].get('items', [])
 M1 = maps(B1)[0]['id']
-s, L = req('POST', '/api/board/link', {'table': T1}, td); G = req('POST', '/api/board/join', {'code': L['code']})[1].get('token')
+s, L = req('POST', '/api/board/link', {'table': T1}, td); G = screen_join(req, _su, {'code': L['code']})[1].get('token')
 board = lambda bid=B1, tok=ta: req('GET', '/api/collections/boards/records/' + bid, tok=tok)[1]
 check('set-up: two tables of one DM, a seated player at both, a map on the first, a tablet', M1 and G and B2)
 

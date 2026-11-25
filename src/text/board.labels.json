@@ -561,5 +561,43 @@
     "askSkipped": "Added to the toast; {n} = how many",
     "askEnd": "Closes the saves for everyone",
     "asBoard": "Board banner's small line for a player's own area save"
+  },
+  "roles": {
+    "_": "Map mode roles (#292): co-DM, the table's central screen, spectator boards",
+    "askScreen": "Allow card: a central screen typed the code and waits",
+    "askSpectator": "Allow card: a spectator board typed the code and waits",
+    "askText": "Allow card: what to check before tapping Allow",
+    "deny": "Allow card: turn the screen away",
+    "allow": "Allow card: let the screen in",
+    "allowed": "Toast after Allow",
+    "denied": "Toast after Deny",
+    "gone": "Toast: the waiting screen is gone or someone else answered",
+    "kindLabel": "Board link panel: label of the kind choice (screen readers)",
+    "kindScreen": "Board link panel: kind button, a screen on the table",
+    "kindSpectator": "Board link panel: kind button, a spectator board",
+    "kindScreenText": "Board link panel: what a table screen does",
+    "kindSpectatorText": "Board link panel: what a spectator board is, and the background choice",
+    "showSpectator": "Board link panel: button that makes a spectator link",
+    "screensIn": "Board link panel: heading of the list of screens already in",
+    "oneScreen": "Board link panel: a row for a table screen (followed by its end time)",
+    "oneSpectator": "Board link panel: a row for a spectator board (followed by its end time)",
+    "until": [
+      "Board link panel: when a screen's link ends",
+      "{time}: the clock time"
+    ],
+    "endOne": "Board link panel: end one screen's link",
+    "codmTitle": "Board link panel: heading of the co-DM pick (DM only)",
+    "codmText": "Board link panel: what a co-DM may do",
+    "codmLabel": "Board link panel: label of the co-DM list",
+    "codmNone": "Board link panel: no co-DM",
+    "codmNow": [
+      "Board link panel: who the co-DM is",
+      "{who}: the co-DM's character name"
+    ],
+    "codmSet": "Toast: co-DM named",
+    "codmCleared": "Toast: co-DM removed",
+    "heal": "Token pop on the table screen: heal an enemy (no numbers shown)",
+    "hurt": "Toast on the table screen after damaging an enemy",
+    "healed": "Toast on the table screen after healing an enemy"
   }
 }

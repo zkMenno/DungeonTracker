@@ -241,10 +241,18 @@
   let qrLoad = null;   // web/qrcode.js, fetched once, the first time a code is shown
   const qrLib = () => qrLoad || (qrLoad = new Promise((ok, no) => { if (window.qrcode) return ok(); const s = document.createElement('script'); s.src = '/qrcode.js'; s.onload = ok; s.onerror = () => { qrLoad = null; no(); }; document.head.appendChild(s); }));
   const qrSvg = text => { try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: false }); } catch (_) { return ''; } };
+  // the Allow cards (#292, web/board-roles.js): a screen that typed this table's code waits until the DM (or whoever
+  // showed it) taps Allow; the DM screen shows the cards too, since the code is often shown from here
+  let roles = null;
+  const rolesWatch = () => { if (roles || !window.BoardRoles) return roles;
+    const el = document.createElement('div'); el.id = 'brallow'; el.className = 'brallow'; el.setAttribute('aria-live', 'assertive'); el.hidden = true; document.body.appendChild(el);
+    roles = window.BoardRoles.watch({ api, table: () => (st.cur ? st.cur.id : ''), el, errText: failText, toast: null, onStatus: r => { const L = st.link; if (!L || !st.cur || L.tid !== st.cur.id) return; L.on = !!r.active; L.screens = +r.tablets || 0; if (!L.on || L.screens) L.code = ''; paint(); } });
+    return roles; };
   async function loadLink(){
     const t = st.cur; if (!t) return;
     const L = st.link; if (L.tid !== t.id) Object.assign(L, { tid: t.id, on: false, code: '', until: '', screens: 0, msg: '', others: [] });
-    try { const r = await api('/api/board/link/status', { table: t.id }); if (st.cur !== t) return; L.on = !!r.active; L.until = r.expires || ''; L.screens = +r.tablets || 0; L.others = Array.isArray(r.others) ? r.others : []; if (!L.on) L.code = ''; }
+    try { const r = await api('/api/board/link/status', { table: t.id }); if (st.cur !== t) return; L.on = !!r.active; L.until = r.expires || ''; L.screens = +r.tablets || 0; L.others = Array.isArray(r.others) ? r.others : []; if (!L.on || L.screens) L.code = '';
+      if ((r.waiting || []).length || (r.links || []).some(l => !l.tablets)) { const w = rolesWatch(); if (w) w.kick(); } }
     catch (_) { return; }   // the card still offers Show board on a tablet
     paint();
   }
@@ -252,7 +260,7 @@
     const t = st.cur, L = st.link; if (!t || L.busy) return; L.busy = true; L.msg = ''; paint();
     try {
       const r = await api(path, { table: t.id });
-      if (path === '/api/board/link') { L.on = true; L.code = r.code; L.until = r.expires; L.screens = 0; await qrLib().catch(() => {}); }
+      if (path === '/api/board/link') { L.on = true; L.code = r.code; L.until = r.expires; L.screens = 0; await qrLib().catch(() => {}); const w = rolesWatch(); if (w) w.kick(); }
       else { L.on = false; L.code = ''; L.msg = '{{plain:server.boardLink.ended}}'; }
     } catch (e) { L.msg = failText(e); }
     L.busy = false; paint();

@@ -169,7 +169,7 @@ func liveAccess(e *core.RequestEvent, table string) (liveWho, error) {
 		w.by = "tablet"
 		return w, nil
 	}
-	if t, err := e.App.FindRecordById("tables", table); err == nil && t.GetString("dm") == e.Auth.Id {
+	if t, err := e.App.FindRecordById("tables", table); err == nil && dmLike(t, e.Auth.Id) { // the DM or co-DM (#292)
 		w.isDm, w.by = true, "dm"
 		return w, nil
 	}

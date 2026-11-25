@@ -36,6 +36,7 @@ function checkCover(raw, id, by, now) {
 // text key (src/text/server.json "board").
 function mayCover(op, who, locked) {
   if (who.isDm) return null;
+  if (who.screen) return locked ? "locked" : null;   // the central screen places, moves, removes, recolours (#292)
   if (op !== "move") return "coverDm";
   return locked ? "locked" : null;
 }

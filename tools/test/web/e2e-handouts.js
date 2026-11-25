@@ -52,6 +52,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const call = async (p, path, body) => p.evaluate(async ([path, body]) => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
     const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined });
     let j = null; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; }, [path, body]);
+  // #292: a screen that typed the code waits for Allow; the DM taps it, through the route the Allow card uses
+  const allowScreen = async (pg, tid) => { for (let i = 0; i < 100; i++) { const r = (await call(pg, '/api/board/link/status', { table: tid })).j || {};
+    const w = [].concat(...(r.links || []).map(l => l.waiting || []), r.waiting || []); if (w.length) return call(pg, '/api/board/link/allow', { table: tid, screen: w[0].id, ok: true });
+    await pg.waitForTimeout(100); } return { s: 0 }; };
   const ready = p => p.waitForFunction(() => document.body.classList.contains('ready') && !!document.querySelector('#bhobtn'), null, { timeout: 20000 });
 
   // ── The boards: the DM, Corwin, and the tablet ──
@@ -60,7 +64,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const link = await call(d, '/api/board/link', { table: tid });
   const tctx = await b.newContext({ viewport: { width: 1024, height: 768 }, colorScheme: 'light', locale: 'en-GB', hasTouch: true, isMobile: true });
   const tab = await tctx.newPage(); tab.setDefaultTimeout(30000); tab.errs = []; watch(tab, tab.errs);
-  await tab.goto(B + '/tablet#' + link.j.code); await tab.waitForURL(new RegExp('/board/' + tid + '$')); await ready(tab);
+  await tab.goto(B + '/tablet#' + link.j.code); await allowScreen(d, tid); await tab.waitForURL(new RegExp('/board/' + tid + '$')); await ready(tab);
   ok('every board has the 📜 Handouts button, the tablet\'s too', await d.isVisible('#bhobtn') && await h.isVisible('#bhobtn') && await tab.isVisible('#bhobtn'));
   // Pip's sheet listens to the table's handouts (§23c)
   ok('Pip\'s sheet listens to the table\'s handouts', await watch.until(a, id => HO.table === id, tid), await a.evaluate(() => HO.table));

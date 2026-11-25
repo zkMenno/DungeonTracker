@@ -4,7 +4,9 @@
 //     seated at it, or a tablet whose board link for this table is live: #240), the same 404 as a table that doesn't
 //     exist. Counts the call against 240 a minute per account (per tablet).
 //   atTable(app, tableId, at): the same check again inside a write's transaction.
-//   makeLink(e), endLink(e), linkStatus(e), join(e): the board link routes (#240, decision 4; board.pb.js). Since #266 any
+//   makeLink(e), endLink(e), linkStatus(e), join(e), joinWait(e), allowScreen(e): the board link routes (#240, decision 4;
+//     board.pb.js); since #292 one screen a link, let in only after Allow, and spectator links (kind "spectator").
+//   dmLike(T, uid): the table's DM or its co-DM (#292); codmOnLeave(app, membership) clears a co-DM who left. Since #266 any
 //     seated player hosts a link too, and the DM ends any; linksOnLeave(app, membership) ends a leaving host's links,
 //     linksOnDmChange(app, table, oldDm) an old DM's (#272).
 //   boardOf(app, tableId, make): the table's board record (made with an empty layout when make and there's none).
@@ -56,17 +58,25 @@ function concOf(app, charId) {
 }
 
 const seated = (app, tableId, me) => { try { app.findFirstRecordByFilter("memberships", "table = {:t} && user = {:me}", { t: tableId, me }); return true; } catch (_) { return false; } };
+// The co-DM (#292, Menno 19 Nov: "the DM names one; everything except removing the DM"): tables.codm, a player seated
+// at the table. dmLike: the table's DM, or its co-DM while the table has a DM. Every DM check of the board goes through
+// it; naming or removing a co-DM and anything that changes who the DM is stay the DM's own (table.pb.js).
+const dmLike = (T, uid) => !!uid && !!T && !!T.getString("dm") && (T.getString("dm") === uid || T.getString("codm") === uid);
+// A screen's kind (#292): "spectator" (view-only, for a stream) or a central screen (anything else, the older tablets)
+const SPECTATOR = "spectator";
+const isSpectator = auth => isGuest(auth) && auth.getString("kind") === SPECTATOR;
 
 // A tablet (board_guests, #240): its link is for this table, not ended and not past its 12 hours.
 const isGuest = auth => !!auth && auth.collection().name === "board_guests";
 function guestLive(app, guest, tableId) {
-  if (guest.getString("table") !== tableId) return false;
+  if (guest.getString("table") !== tableId || !guest.getBool("allowed")) return false;   // a screen still waiting for Allow (#292) has nothing
+
   try {
     const l = app.findRecordById("board_links", guest.getString("link"));
     if (l.getBool("revoked") || l.getString("table") !== tableId || new Date(l.getString("expires").replace(" ", "T")).getTime() <= Date.now()) return false;
     // its host is still the table's DM or seated at it (#266: any seated player may host a link; one who left takes it along)
     const by = l.getString("made_by");
-    return app.findRecordById("tables", tableId).getString("dm") === by || seated(app, tableId, by);
+    return app.findRecordById("tables", tableId).getString("dm") === by || seated(app, tableId, by);   // (a co-DM is seated)
   } catch (_) { return false; }
 }
 
@@ -74,12 +84,17 @@ function access(e, dmOnly) {
   const me = e.auth.id, b = e.requestInfo().body || {}, tid = String(b.table || ""), guest = isGuest(e.auth);
   const nope = () => new NotFoundError("{{plain:server.table.notThere}}");
   let t; try { t = $app.findRecordById("tables", tid); } catch (_) { throw nope(); }
-  const isDm = !guest && t.getString("dm") === me;
+  const isDm = !guest && dmLike(t, me), spec = guest && isSpectator(e.auth);
   if (guest ? (dmOnly || !guestLive($app, e.auth, tid)) : (!isDm && (dmOnly || !seated($app, tid, me)))) throw nope();
+  if (isDm && t.getString("dm") !== me && !seated($app, tid, me)) throw nope();   // a co-DM who left (the hook clears it too)
+  // a spectator (#292) reads the board and nothing else: every other board route is a 404 for it, routes added later too
+  if (spec && SPECTATOR_OK.indexOf(String(e.request.url.path)) < 0) throw nope();
   if (!recent("board-rl:" + me, 240, 60000)) throw new TooManyRequestsError("{{plain:server.board.tooMany}}");
   // a tablet's moves are signed "tablet" in the shared history (the toast: "moved by the tablet")
-  return { t, me, isDm, guest, auth: e.auth, by: guest ? "tablet" : me };
+  return { t, me, isDm, guest, spec, screen: guest && !spec, auth: e.auth, by: guest ? "tablet" : me,
+    role: spec ? "spectator" : guest ? "screen" : isDm ? (t.getString("dm") === me ? "dm" : "codm") : "player" };
 }
+const SPECTATOR_OK = ["/api/board/open"];
 const atTable = (app, tableId, at) => at.guest ? guestLive(app, at.auth, tableId) : seated(app, tableId, at.me);
 
 function boardOf(app, tableId, make) {
@@ -204,7 +219,7 @@ function history(e, dir) {
   const at = access(e);
   let rec = null, why = "", done = null, fr = null, isDmOut = false;
   $app.runInTransaction(tx => {
-    const T = tx.findRecordById("tables", at.t.id), isDm = !at.guest && T.getString("dm") === at.me;
+    const T = tx.findRecordById("tables", at.t.id), isDm = !at.guest && dmLike(T, at.me);
     if (!isDm && !atTable(tx, T.id, at)) { why = "gone"; return; }
     rec = boardOf(tx, T.id, false);
     if (!rec) return;
@@ -258,14 +273,18 @@ const maps = boardId => $app.findRecordsByFilter("board_maps", "board = {:b}", "
 
 // ── The board link (#240, decision 4) ─────────────────────────────────────────────────────────────────
 const WAITING = 4;   // wrong-code answers that may wait at once, site-wide (join)
-const LINK_MS = 12 * 3600000, MAX_TABLETS = 5, WRONG_WIN = 15 * 60000, WRONG_SLOW = 5, WRONG_IP = 10, WRONG_ALL = 200;   // wrong tries: slowed after 5, refused after 10 (all addresses, 6-letter codes only: 200)
+const LINK_MS = 12 * 3600000, WRONG_WIN = 15 * 60000, WRONG_SLOW = 5, WRONG_IP = 10, WRONG_ALL = 200;   // wrong tries: slowed after 5, refused after 10 (all addresses, 6-letter codes only: 200)
 const hash = code => $security.sha256("board-link:" + code);
 const pbDate = ms => new Date(ms).toISOString().replace("T", " ");
 
 // Hosts (#266, Menno 19 Nov): the DM or any player seated at the table opens a link (sessions are in person, online or
 // hybrid, and the DM isn't always the one with the tablet). One live link per host and table, at most MAX_HOSTS a table;
 // a host lists and ends their own, the DM ends any of the table's. A tablet can't open one.
-const MAX_HOSTS = 4;
+const MAX_HOSTS = 4, MAX_LINKS = 6;   // hosts a table (#266), and links a table at once (#292: one a screen)
+const WAIT_MS = 10 * 60000, MAX_WAITING = 3;   // a screen waits 10 minutes for Allow; at most 3 wait on one link
+const ticketHash = t => $security.sha256("board-wait:" + t);
+// the screens waiting on a link for Allow, not past their 10 minutes
+const waitingOf = (app, l) => app.findRecordsByFilter("board_guests", "link = {:l} && allowed = false && created > {:since}", "created", MAX_WAITING, 0, { l: l.id, since: pbDate(Date.now() - WAIT_MS) });
 const host = e => { const at = access(e); if (at.guest) throw new NotFoundError("{{plain:server.table.notThere}}"); return at; };
 const liveOf = (app, tableId, by) => app.findRecordsByFilter("board_links", "table = {:t} && revoked = false && expires > {:now}" + (by ? " && made_by = {:by}" : ""), "expires", 0, 0, { t: tableId, now: pbDate(Date.now()), by: by || "" });
 function endLinks(app, links) {
@@ -276,14 +295,22 @@ function endLinks(app, links) {
 }
 // POST /api/board/link {table}: the asker's new link (their older one at this table ends). The code is only in this answer.
 function makeLink(e) {
-  const at = host(e), bu2 = bu;
+  const at = host(e), bu2 = bu, kind = String((e.requestInfo().body || {}).kind || "") === SPECTATOR ? SPECTATOR : "";
+  // a spectator board goes out on a stream: the DM and the co-DM open one, not a player (#292; Menno asleep 25 Nov,
+  // the builder's call, in the Ready issue)
+  if (kind && !at.isDm) throw new NotFoundError("{{plain:server.table.notThere}}");
   // 10 new codes a minute per account: each one is a row until the hourly clean-up (review, 19 Nov)
   if (!recent("board-link-make:" + at.me, 10, 60000)) throw new TooManyRequestsError("{{plain:server.board.tooMany}}");
-  let code = "", expires = 0, full = false;
+  let code = "", expires = 0, full = false, linkId = "";
   $app.runInTransaction(tx => {
     if (!at.isDm && !seated(tx, at.t.id, at.me)) { full = null; return; }
-    endLinks(tx, tx.findRecordsByFilter("board_links", "table = {:t} && made_by = {:me} && revoked = false", "", 0, 0, { t: at.t.id, me: at.me }));   // run-out ones too
-    if (liveOf(tx, at.t.id).length >= MAX_HOSTS) { full = true; return; }
+    // one link a screen (#292): the asker's older links that no screen came in by end (run-out ones too); a link with
+    // its screen stays, so a host sets up several screens one by one and ends them one by one
+    endLinks(tx, tx.findRecordsByFilter("board_links", "table = {:t} && made_by = {:me} && revoked = false", "", 0, 0, { t: at.t.id, me: at.me })
+      .filter(l => !tx.countRecords("board_guests", $dbx.exp("link = {:l} AND allowed = 1", { l: l.id }))));
+    // at most MAX_HOSTS hosts a table (#266) and MAX_LINKS links in all (#292: a host may set up several screens)
+    const live = liveOf(tx, at.t.id), hosts = new Set(live.map(l => l.getString("made_by")));
+    if (live.length >= MAX_LINKS || (!hosts.has(at.me) && hosts.size >= MAX_HOSTS)) { full = true; return; }
     for (let i = 0; i < 4; i++) {
       code = $security.randomStringWithAlphabet(bu2.CODE_LEN, bu2.CODE_ABC);
       try { tx.findFirstRecordByFilter("board_links", "code_hash = {:h}", { h: hash(code) }); continue; } catch (_) {}
@@ -291,12 +318,12 @@ function makeLink(e) {
     }
     const r = new Record(tx.findCollectionByNameOrId("board_links"));
     expires = Date.now() + LINK_MS;
-    r.set("table", at.t.id); r.set("code_hash", hash(code)); r.set("made_by", at.me); r.set("expires", pbDate(expires)); r.set("revoked", false);
-    tx.save(r);
+    r.set("table", at.t.id); r.set("code_hash", hash(code)); r.set("made_by", at.me); r.set("expires", pbDate(expires)); r.set("revoked", false); r.set("kind", kind);
+    tx.save(r); linkId = r.id;
   });
   if (full === null) throw new NotFoundError("{{plain:server.table.notThere}}");
   if (full) throw new BadRequestError("{{plain:server.boardLink.hostsFull}}");
-  return e.json(200, { code, expires: new Date(expires).toISOString(), tablets: 0 });
+  return e.json(200, { code, id: linkId, kind, expires: new Date(expires).toISOString(), tablets: 0 });
 }
 // POST /api/board/link/end {table, link?}: without link, the asker's own link ends ("End board link"); with a link id,
 // that one: its host's, or the DM's for any link of the table. Anyone else's: 404, as for a link that isn't there.
@@ -316,11 +343,16 @@ function endLink(e) {
 // the DM also the other hosts' links: [{id, by (the host's character name at this table), expires, tablets}].
 function linkStatus(e) {
   const at = host(e), all = liveOf($app, at.t.id), when = l => new Date(l.getString("expires").replace(" ", "T")).toISOString();
-  const screens = l => $app.countRecords("board_guests", $dbx.hashExp({ link: l.id }));
-  const mine = all.find(l => l.getString("made_by") === at.me), out = mine ? { active: true, expires: when(mine), tablets: screens(mine) } : { active: false };
+  const screens = l => $app.countRecords("board_guests", $dbx.exp("link = {:l} AND allowed = 1", { l: l.id }));
+  // the newest of the asker's links (the one whose code the panel shows) answers as before; links: all of theirs (#292),
+  // each with its kind, its screen (in or not) and the screens waiting for Allow (only their id and when they asked)
+  const own = all.filter(l => l.getString("made_by") === at.me), mine = own[own.length - 1];
+  const out = mine ? { active: true, expires: when(mine), tablets: screens(mine) } : { active: false };
+  out.links = own.map(l => ({ id: l.id, kind: l.getString("kind"), expires: when(l), tablets: screens(l), waiting: waitingOf($app, l).map(g => ({ id: g.id, at: g.getString("created") })) }));
+  if (at.isDm) out.waiting = all.filter(l => l.getString("made_by") !== at.me).reduce((a, l) => a.concat(waitingOf($app, l).map(g => ({ id: g.id, link: l.id, kind: l.getString("kind") }))), []);
   if (at.isDm) out.others = all.filter(l => l !== mine).map(l => {
     let by = ""; try { const m = $app.findFirstRecordByFilter("memberships", "table = {:t} && user = {:u}", { t: at.t.id, u: l.getString("made_by") }); by = bu.name($app.findRecordById("characters", m.getString("character")).getString("name")); } catch (_) {}
-    return { id: l.id, by, expires: when(l), tablets: screens(l) };
+    return { id: l.id, by, kind: l.getString("kind"), expires: when(l), tablets: screens(l) };
   });
   return e.json(200, out);
 }
@@ -331,6 +363,13 @@ function linkStatus(e) {
 function linksOnDmChange(app, tableId, oldDm) {
   if (!oldDm || seated(app, tableId, oldDm)) return;
   endLinks(app, app.findRecordsByFilter("board_links", "table = {:t} && made_by = {:u} && revoked = false", "", 0, 0, { t: tableId, u: oldDm }));
+}
+// a co-DM who leaves the table (no seat left there) stops being its co-DM (#292; memberships hook in board.pb.js)
+function codmOnLeave(app, membership) {
+  const t = membership.getString("table"), u = membership.getString("user");
+  let T; try { T = app.findRecordById("tables", t); } catch (_) { return; }
+  if (!u || T.getString("codm") !== u || seated(app, t, u)) return;
+  T.set("codm", ""); app.save(T);
 }
 // a player who leaves the table ends the links they host there (memberships hook in board.pb.js)
 function linksOnLeave(app, membership) {
@@ -371,20 +410,67 @@ function join(e) {
   if (!link) throw new BadRequestError("{{plain:server.boardLink.wrongCode}}");
   giveBack(ip); if (old) giveBack(all);   // the right code (even when the link is full or ends this moment)
   let g = null, full = false, gone = false;
+  const ticket = $security.randomStringWithAlphabet(32, "abcdefghijklmnopqrstuvwxyz0123456789");
   $app.runInTransaction(tx => {
     // the link again inside the transaction: a join racing "End board link" makes no tablet for the ended link
     let live = null; try { live = tx.findFirstRecordByFilter("board_links", "id = {:id} && revoked = false && expires > {:now}", { id: link.id, now: pbDate(Date.now()) }); } catch (_) {}
     if (!live) { gone = true; return; }
-    if (tx.countRecords("board_guests", $dbx.hashExp({ link: link.id })) >= MAX_TABLETS) { full = true; return; }
+    // one screen a link (#292): once one is in, the code is used up; at most MAX_WAITING wait for Allow at once
+    if (tx.countRecords("board_guests", $dbx.exp("link = {:l} AND allowed = 1", { l: link.id })) >= 1 || waitingOf(tx, live).length >= MAX_WAITING) { full = true; return; }
     g = new Record(tx.findCollectionByNameOrId("board_guests"));
     g.set("table", link.getString("table")); g.set("link", link.id);
+    g.set("allowed", false); g.set("kind", live.getString("kind")); g.set("ticket", ticketHash(ticket));
     g.setEmail($security.randomStringWithAlphabet(20, "abcdefghijklmnopqrstuvwxyz0123456789") + "@board.invalid");   // PocketBase wants one; never mailed (.invalid can't exist)
     g.setPassword($security.randomString(40));
     tx.save(g);
   });
   if (gone) throw new BadRequestError("{{plain:server.boardLink.wrongCode}}");
   if (full) throw new BadRequestError("{{plain:server.boardLink.full}}");
-  return e.json(200, { token: g.newAuthToken(), record: { id: g.id, collectionName: "board_guests", table: link.getString("table") }, table: link.getString("table"), expires: new Date(link.getString("expires").replace(" ", "T")).toISOString() });
+  // no session yet (#292): the screen waits with its ticket until someone at the table taps Allow (joinWait)
+  return e.json(200, { wait: ticket, kind: g.getString("kind"), expires: new Date(Date.now() + WAIT_MS).toISOString() });
+}
+
+// POST /api/board/join/wait {wait} → {waiting: true} | {token, record, table, expires, kind}: the waiting screen asks
+// every few seconds. Allowed: its session (12 h at most, as its link). Denied, ended or past 10 minutes: the same 400
+// as a wrong code. The ticket is 32 random letters and digits, only its hash is stored; no account, so the per-address
+// limit of /api/board/join (the migration's) and 60 asks a minute per address here.
+function joinWait(e) {
+  const t = String((e.requestInfo().body || {}).wait || "");
+  if (!recent("blink-wait:" + bu.addrKey(e.realIP()), 60, 60000)) throw new TooManyRequestsError("{{plain:server.boardLink.tooMany}}");
+  const gone = () => new BadRequestError("{{plain:server.boardLink.denied}}");
+  if (!/^[a-z0-9]{32}$/.test(t)) throw gone();
+  let g = null; try { g = $app.findFirstRecordByFilter("board_guests", "ticket = {:h}", { h: ticketHash(t) }); } catch (_) {}
+  if (!g) throw gone();
+  let l = null; try { l = $app.findRecordById("board_links", g.getString("link")); } catch (_) {}
+  const live = l && !l.getBool("revoked") && new Date(l.getString("expires").replace(" ", "T")).getTime() > Date.now();
+  if (!g.getBool("allowed")) {
+    if (!live || new Date(g.getString("created").replace(" ", "T")).getTime() < Date.now() - WAIT_MS) { try { $app.delete(g); } catch (_) {} throw gone(); }
+    return e.json(200, { waiting: true });
+  }
+  if (!guestLive($app, g, g.getString("table"))) throw gone();
+  // the session goes out once: the ticket is cleared, so a copy of it can't fetch a second one later
+  g.set("ticket", ""); $app.save(g);
+  return e.json(200, { token: g.newAuthToken(), kind: g.getString("kind"), record: { id: g.id, collectionName: "board_guests", table: g.getString("table"), kind: g.getString("kind") }, table: g.getString("table"), expires: new Date(l.getString("expires").replace(" ", "T")).toISOString() });
+}
+
+// POST /api/board/link/allow {table, screen, ok} → {ok}: Allow (ok: true) or Deny for a screen waiting on a link of
+// this table: the link's host, the DM or the co-DM. Allowed: it comes in at its next ask, and the others waiting on the
+// same link are turned away (one screen a link). Denied: it goes. Anyone else, a screen, another table: 404.
+function allowScreen(e) {
+  const at = host(e), b = e.requestInfo().body || {}, id = String(b.screen || ""), ok = b.ok === true;
+  let gone = false;
+  $app.runInTransaction(tx => {
+    let g = null; try { g = tx.findRecordById("board_guests", id); } catch (_) {}
+    let l = null; try { l = g && tx.findRecordById("board_links", g.getString("link")); } catch (_) {}
+    if (!g || !l || g.getBool("allowed") || l.getString("table") !== at.t.id || l.getBool("revoked") || (!at.isDm && l.getString("made_by") !== at.me)) { gone = true; return; }
+    if (!waitingOf(tx, l).some(x => x.id === g.id)) { gone = true; return; }
+    if (!ok) { tx.delete(g); return; }
+    if (tx.countRecords("board_guests", $dbx.exp("link = {:l} AND allowed = 1", { l: l.id }))) { gone = true; return; }
+    g.set("allowed", true); tx.save(g);
+    for (const x of tx.findRecordsByFilter("board_guests", "link = {:l} && allowed = false", "", 0, 0, { l: l.id })) tx.delete(x);
+  });
+  if (gone) throw new NotFoundError("{{plain:server.table.notThere}}");
+  return e.json(200, { ok: true });
 }
 
 // ── The DM's HP route (#252, decision 2: HP and conditions from the board, the DM anyone) ─────────────────────────────
@@ -406,7 +492,7 @@ function dmHp(e) {
   let out = null, why = "";
   try { $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", at.t.id);
-    if (T.getString("dm") !== at.me) { why = "gone"; return; }
+    if (!dmLike(T, at.me)) { why = "gone"; return; }
     try { tx.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: T.id, c: cid }); } catch (_) { why = "gone"; return; }
     const f = sheetFacts(tx, cid);
     let p; try { if (!f) throw 0; p = tx.findFirstRecordByFilter("play", "character = {:c}", { c: cid }); } catch (_) { why = "sheetFirst"; return; }
@@ -657,7 +743,7 @@ function foePic(e) {
   let fr; try { fr = $app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:d}", { t: tid, d: dm }); } catch (_) { throw nope(); }
   // on the board for everyone, or (the DM only) standing under fog (#338: the DM's board shows it dimmed)
   const has = l => (l || []).some(f => f && f.id === cid && f.pv);
-  if (!has(J(b, "foes")) && !(dm === who.id && !guest && has(fogOf(fr).f))) throw nope();
+  if (!has(J(b, "foes")) && !(!guest && dmLike(T, who.id) && has(fogOf(fr).f))) throw nope();
   const fight = J(fr, "data") || {};
   const copy = (Array.isArray(fight.copies) ? fight.copies : []).find(c => c && c.id === cid);
   if (!copy || typeof copy.t !== "string" || !/^[a-z0-9]{4,12}$/.test(copy.t)) throw nope();
@@ -671,4 +757,4 @@ function foePic(e) {
   return null;
 }
 
-module.exports = { saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, access, boardOf, foesToBoard, history, out, maps };
+module.exports = { codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps };
