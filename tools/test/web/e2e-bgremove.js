@@ -8,7 +8,7 @@
 // gets the plain note and nothing removed.
 // Screenshots: the dialog before and after on the phone, and at 1280 × 800 (bgremove-*.png in $OUT).
 // Run: node tools/test/web/e2e-bgremove.js [server URL], or through bash tools/verify.sh e2e-bgremove.
-const { chromium } = require('playwright'), watch = require('./watch'), zlib = require('zlib'), fs = require('fs');
+const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab'), zlib = require('zlib'), fs = require('fs');
 const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '/tmp/verify';
 function png(w, h, px) {   // an RGBA PNG made here
   const crcT = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
@@ -35,7 +35,7 @@ function png(w, h, px) {   // an RGBA PNG made here
   const d = await make('bgd' + t + '@example.test', { width: 390, height: 844 }, true);
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
   await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Cut-out night'); await d.click('#dmmakego');
-  await d.waitForSelector('#dmturns', { timeout: 15000 });
+  await d.waitForSelector('#dmturns', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat');
   const call = async (path, body, method) => d.evaluate(async ([path, body, method]) => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
     const r = await fetch(path, { method: method || (body ? 'POST' : 'GET'), headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined });
     let j = null; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; }, [path, body, method]);

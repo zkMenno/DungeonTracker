@@ -6,7 +6,7 @@
 // formula is refused in the form, worst-case names stay inside the screen, remove and clear ask first, and the fight
 // survives a reload. Phase 3: a device list moves onto the account, two browsers as one DM share the fight live, and
 // a seated player sees "Bloodied" and no numbers. Run: node tools/test/web/e2e-enemies.js [server URL], or as part of bash tools/test.sh web.
-const { chromium } = require('playwright'), watch = require('./watch');
+const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 (async () => {
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
@@ -51,7 +51,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…and yes takes it out', (await names()).length === 3);
 
   // ── initiative: a group rolls once, one turn-order row ──
-  await d.click('#dmfight'); await d.waitForSelector('#dmturns');
+  await d.click('#dmfight'); await d.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d, 'combat');
   await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 1, null, { timeout: 15000 });
   const row = await d.evaluate(() => ({ n: document.querySelector('#dmturns .dmtn').textContent, t: +document.querySelector('#dmturns .dmtt').textContent }));
   ok('Roll initiative: one row for the three goblins (d20 + 2)', /Goblin ×3/.test(row.n) && row.t >= 3 && row.t <= 22, row);
@@ -289,7 +289,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await pl.waitForFunction(() => SR.table && SR.table.kind === 'code' && SR.unsub, null, { timeout: 10000 }).catch(() => {}); await pl.evaluate(() => goTab(TABS[0][0]));
   await m.reload(); await m.waitForSelector('[data-foeadd]'); await m.waitForTimeout(800);
   await m.click('[data-foeup]'); await m.click('[data-foeadd]');
-  await m.click('#dmfight'); await m.waitForSelector('#dmturns');
+  await m.click('#dmfight'); await m.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(m, 'combat');
   await m.click('#foeinit'); await m.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 1, null, { timeout: 15000 });
   const strip = () => pl.evaluate(() => { const s = document.querySelector('#turnstrip .turnstrip'); return s ? s.textContent.replace(/\s+/g, ' ') : ''; });
   await pl.waitForSelector('#turnstrip .turnbar', { timeout: 15000 }); await pl.click('#turnstrip .turnbar'); await pl.waitForSelector('#turnlist');

@@ -8,7 +8,7 @@
 // when it applies; the open order shows "?" for the hidden numbers; End fight → the strip goes. Phone-width
 // screenshots of the strip (light and dark) and of the DM screen go to $OUT (turns-*.png).
 // Run: node tools/test/web/e2e-turns.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
-const { chromium } = require('playwright'), watch = require('./watch');
+const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 (async () => {
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
@@ -33,7 +33,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const d = await signUp('tud'+t+'@example.test', 390);
   await d.goto(B+'/dm.html'); await d.waitForSelector('#dmmake');
   await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Thursday fight club'); await d.click('#dmmakego');
-  await d.waitForSelector('#dmturns', { timeout: 15000 });
+  await d.waitForSelector('#dmturns', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat');
   const code = await d.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
   for (const p of [a, h]) {
     await p.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await p.waitForSelector('#srcode'); await p.fill('#srcode', code); await p.press('#srcode', 'Enter');
@@ -41,7 +41,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     await p.evaluate(() => goTab(TABS[0][0]));
   }
   ok('both players are at the DM\'s table', await a.evaluate(() => SR.table && SR.table.has_dm) && await h.evaluate(() => SR.table && SR.table.has_dm), code);
-  await d.reload(); await d.waitForSelector('#dmturns'); await d.waitForTimeout(800);   // the feeds are live
+  await d.reload(); await d.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d, 'combat'); await d.waitForTimeout(800);   // the feeds are live
   ok('no fight yet: no strip on the sheets', await a.evaluate(() => !document.querySelector('#turnstrip .turnstrip')) && await h.evaluate(() => !document.querySelector('#turnstrip .turnstrip')));
 
   // New fight: the strip shows up on both sheets within a few seconds

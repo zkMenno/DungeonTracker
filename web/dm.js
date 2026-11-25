@@ -29,6 +29,10 @@
 //      (which asks first: the screens on the old code are signed out).
 //   8. 📓 DM journal (#339, web/dm-journal.js): the DM's own notes for the table, never sent to anyone else, and on a
 //      campaign table its party log, where the DM pins or corrects an entry.
+// Layout (#357, spec: the project doc claude/dm-screen-spec.md): a header with the table's name, then five tabs:
+//   🏰 Overview (the initiative now with Next turn, the last 3 rolls), 🍻 Party (who's seated, 6 and 8), ⚔️ Combat (the
+//   turn order and 5), 🎲 Rolls (3 and 4) and ⚙️ Settings (2's table controls, 7, Run another campaign, the code table).
+//   On a phone a round 🎲 opens Your dice over any tab; on a laptop the header's 🎲 Your dice does, and the page widens.
 // Everything is drawn from state with esc() on every value that came from the server or a player; no script libraries
 // besides pocketbase.umd.js (the CSP allows no inline scripts and no outside sources but our statistics server).
 (() => {
@@ -57,6 +61,9 @@
     wait: 0, refused: '',                  // the next retry's pause (ms), and an order the server refused (not retried)
     party: { tid: '', list: [], err: false, busy: false },   // Party sheets: for which table, the sheets, a failed read
     link: { tid: '', on: false, code: '', until: '', screens: 0, msg: '', busy: false },   // 🗺️ the board link of the table showing
+    tab: '',                               // the tab showing (#357): overview, party, combat, rolls or settings; also in the address
+    dice: false,                           // Your dice open over another tab (the 🎲 button, #357)
+    dirty: new Set(),                      // tabs a live update skipped while hidden: drawn again when shown
   };
 
   // ── Server calls ────────────────────────────────────────────────────────────────────────────────────────────
@@ -165,10 +172,10 @@
 
   // ── Enemies (web/dm-foes.js, loaded before this file): the fight list and My enemies; a downed enemy leaves the turn order
   const foes = window.DMFoes.init({ api, pb, err: errText, esc, store, secH: (e, t) => secH(e, t), root: box, table: () => st.cur && st.cur.id,
-    repaint: () => keepFocus(() => swap('dmfoes', foes.card())), order: () => { paintTurns(); return turnsSend(); } });
+    repaint: () => keepFocus(() => swap('dmfoes', () => foes.card())), order: () => { paintTurns(); return turnsSend(); } });
   // ── The DM journal and the party log (web/dm-journal.js, loaded before this file; #339)
   const journal = window.DMJournal.init({ api, pb, esc, failText, secH: (e, t) => secH(e, t), root: box, table: () => st.cur,
-    repaint: () => keepFocus(() => swap('dmjournal', journal.card())) });
+    repaint: () => keepFocus(() => swap('dmjournal', () => journal.card())) });
 
   // ── Drawing ────────────────────────────────────────────────────────────────────────────────────────────────
   const secH = (emo, title) => '<h2 class="sech"><span class="emo" aria-hidden="true">' + emo + '</span>' + title + '</h2>';
@@ -192,7 +199,7 @@
       + '<div class="row saverow"><button type="button" class="btn primary" id="dmcheck"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? '{{home.dm.checking}}' : '{{home.dm.check}}') + '</button></div>';
   }
   function tableCard(){
-    const t = st.cur, names = [...new Set((t.members || []).map(m => m.name).filter(Boolean))];   // one name once, even with two accounts on it
+    const t = st.cur;
     const picker = st.tables.length > 1 ? '<label class="dmfield"><span class="small muted">{{home.dm.pickTable}}</span><select id="dmpick">'
       + st.tables.map(x => '<option value="' + esc(x.id) + '"' + (x === t ? ' selected' : '') + '>' + esc(x.name || x.id) + '</option>').join('') + '</select></label>' : '';
     // a code table you made is deleted, not stepped down from (the server refuses that: nobody would run it)
@@ -214,8 +221,7 @@
     const code = t.kind === 'code' || camp ? '<div class="dmcode"><b>{{home.dm.codeShare}}</b><div class="dmcoderow"><code>' + esc(t.code) + '</code>'
         + '<button type="button" class="btn small" data-copy="' + esc(t.code) + '">{{home.dm.copy}}</button><button type="button" class="btn small" id="dmnewcode">{{home.dm.newCode}}</button></div>'
         + (kickable.length ? '<div class="dmkick"><span class="small muted dmkickl">' + (camp ? '{{server.join.removeLabel}}' : '{{home.dm.remove}}') + '</span>' + kickable.map(m => '<button type="button" class="btn small" data-kick="' + esc(m.character) + '" data-name="' + esc(m.name) + '" aria-label="{{attr:home.dm.remove}} ' + esc(m.name) + '">✕ ' + esc(m.name) + '</button>').join('') + '</div>' : '') + ask + '</div>' : '';
-    return '<section class="card dmtable">' + secH('🍻', esc(t.name || '{{plain:home.dm.tableTitle}}')) + picker
-      + '<p class="small muted">' + (names.length ? esc('{{plain:home.dm.atTable names=' + names.join(', ') + '}}') : '{{home.dm.nobody}}') + '</p>' + code + (st.tableMsg ? '<p class="small dmmsg" role="status">' + esc(st.tableMsg) + '</p>' : '') + leave + '</section>';
+    return '<section class="card dmtable">' + secH('🔑', '{{home.dm.tableTitle}}') + picker + code + (st.tableMsg ? '<p class="small dmmsg" role="status">' + esc(st.tableMsg) + '</p>' : '') + leave + '</section>';
   }
   // Run a table without a D&D Beyond campaign: a code table with you as its DM (POST /api/tables {name, dm: true})
   function makeCard(){
@@ -289,11 +295,10 @@
       + '</div>' + btn;
   }
   function boardLinkCard(){
-    const t = st.cur, L = st.link, url = location.origin + '/tablet';
-    const open = '<a class="btn" href="/board/' + esc(encodeURIComponent(t.id)) + '" target="_blank" rel="noopener">{{server.boardLink.openBoard}}</a>';
+    const L = st.link, url = location.origin + '/tablet';
     const msg = L.msg ? '<p class="small dmmsg" role="status">' + esc(L.msg) + '</p>' : '';
     if (!L.on) return '<section class="card dmboard" id="dmboard">' + secH('🗺️', '{{server.boardLink.dmTitle}}') + '<p class="small muted">{{server.boardLink.dmText}}</p>' + msg
-      + otherLinks(L) + '<div class="row saverow">' + open + '<button type="button" class="btn primary" id="dmblink"' + (L.busy ? ' disabled' : '') + '>{{server.boardLink.showTablet}}</button></div></section>';
+      + otherLinks(L) + '<div class="row saverow"><button type="button" class="btn primary" id="dmblink"' + (L.busy ? ' disabled' : '') + '>{{server.boardLink.showTablet}}</button></div></section>';
     const a = st.ask && st.ask.k === 'blink';
     const until = esc('{{plain:server.boardLink.until time=' + hhmm(Date.parse(L.until)) + ' screens=' + L.screens + '}}');
     const shown = L.code
@@ -303,7 +308,7 @@
     const ask = a ? '<div class="dmask" role="group" aria-labelledby="dmaskq"><p class="small" id="dmaskq">{{server.boardLink.newCodeSure}}</p>'
       + '<div class="row saverow"><button type="button" class="btn" id="dmaskno">{{home.dm.cancel}}</button><button type="button" class="btn danger solid" id="dmblinkyes">{{server.boardLink.newCodeYes}}</button></div></div>' : '';
     return '<section class="card dmboard" id="dmboard">' + secH('🗺️', '{{server.boardLink.dmTitle}}') + shown + '<p class="small muted">' + until + '</p>' + msg + ask + otherLinks(L)
-      + '<div class="row saverow">' + open + (L.code ? '' : '<button type="button" class="btn" id="dmblinknew"' + (L.busy ? ' disabled' : '') + '>{{server.boardLink.newCode}}</button>')
+      + '<div class="row saverow">' + (L.code ? '' : '<button type="button" class="btn" id="dmblinknew"' + (L.busy ? ' disabled' : '') + '>{{server.boardLink.newCode}}</button>')
       + '<button type="button" class="btn danger" id="dmblinkend"' + (L.busy ? ' disabled' : '') + '>{{server.boardLink.end}}</button></div></section>';
   }
   function trayCard(){
@@ -517,12 +522,101 @@
     return '<section class="card dmfeed" id="dmfeed">' + secH('📜', '{{home.dm.feedTitle}}')
       + (list.length ? '<div class="srlist">' + list.map(row).join('') + '</div>' : '<p class="muted">{{home.dm.empty}}</p>') + '</section>';
   }
+  // ── The tabs (#357, spec: the project doc claude/dm-screen-spec.md) ────────────────────────────────────────
+  // A header (the table's name and kind, 🗺️ Open board, on a laptop 🎲 Your dice), the home screen's tab bar (.hometabs:
+  // same look and keys) and five panels, all drawn at once so every card keeps its id; only the chosen one shows. A tab
+  // switches at once (no slide: tens of times a session, DESIGN.md §3), ← → Home End move along the bar, and the tab
+  // sits in the address (/dm.html#combat) so a reload keeps it. Opening: the address's tab, else Combat while a fight
+  // is on, else Overview (Menno's 3a). A live update to a hidden tab is skipped and drawn when the tab shows (swap).
+  const TABS = [['overview', '🏰', '{{home.dm.tabOverview}}'], ['party', '🍻', '{{home.dm.tabParty}}'], ['combat', '⚔️', '{{home.dm.tabCombat}}'], ['rolls', '🎲', '{{home.dm.tabRolls}}'], ['settings', '⚙️', '{{home.dm.tabSettings}}']];
+  const tabOk = k => TABS.some(x => x[0] === k);
+  const hashTab = () => { const h = location.hash.slice(1); return tabOk(h) ? h : ''; };
+  function headerCard(){
+    const t = st.cur;
+    return '<section class="card dmhead" id="dmhead"><div class="dmheadt"><h2 class="dmname">' + esc(t.name || '{{plain:home.dm.tableTitle}}') + '</h2>'
+      + '<p class="small muted">' + (t.kind === 'campaign' ? '{{home.dm.kindCampaign}}' : '{{home.dm.kindCode}}') + '</p></div>'
+      + '<div class="row dmheadb"><a class="btn" href="/board/' + esc(encodeURIComponent(t.id)) + '" target="_blank" rel="noopener"><span aria-hidden="true">🗺️</span> {{server.boardLink.openBoard}}</a>'
+      + '<button type="button" class="btn dmdicebtn" id="dmdicebtn" aria-haspopup="dialog"><span aria-hidden="true">🎲</span> {{home.dm.yourDice}}</button></div></section>';
+  }
+  const tabBar = () => '<nav class="hometabs dmtabs" role="tablist" aria-label="{{attr:home.dm.tabs}}">' + TABS.map(([k, e, l]) =>
+    '<button type="button" role="tab" id="dmt-' + k + '" data-dmtab="' + k + '" aria-controls="dmp-' + k + '" aria-selected="' + (st.tab === k) + '" tabindex="' + (st.tab === k ? 0 : -1) + '"><span class="dmte" aria-hidden="true">' + e + '</span><span class="dmtl">' + l + '</span></button>').join('') + '</nav>';
+  // who's seated (from the table card, which moved to Settings)
+  function seatedCard(){
+    const names = [...new Set((st.cur.members || []).map(m => m.name).filter(Boolean))];   // one name once, even with two accounts on it
+    return '<section class="card dmseated" id="dmseated">' + secH('🪑', '{{home.dm.seatedTitle}}') + '<p class="small' + (names.length ? '' : ' muted') + '">' + (names.length ? esc(names.join(', ')) : '{{home.dm.nobody}}') + '</p></section>';
+  }
+  // Overview: the turn order read-only, with Next turn (the full one, with typed numbers and New fight, is in Combat)
+  function ovTurnsCard(){
+    const list = turnOrder(), T = turnsGet(), cur = curIdx(list, T);
+    return '<section class="card dmoturns" id="dmoturns">' + secH('⚔️', '{{home.dm.ovInit}}')
+      + (list.length ? '<p class="small muted">' + '{{plain:home.dm.round n=' + T.round + '}}' + '</p><ol class="dmturnl">' + list.map((x, i) => '<li class="' + (i === cur ? 'on' : '') + (x.pc ? '' : ' npc') + (x.lair ? ' lair' : '') + '"'
+          + (i === cur ? ' aria-current="true"' : '') + '><span class="dmtn">' + esc(x.name) + '</span><b class="dmtt">' + (x.hid ? '<span class="dmthid" title="{{attr:home.dm.hiddenNum}}" aria-label="{{attr:home.dm.hiddenNum}}">🙈</span> ' : '') + x.t + '</b></li>').join('') + '</ol>'
+          + '<div class="row saverow"><button type="button" class="btn primary" id="dmonext">{{home.dm.nextTurn}}</button></div>'
+        : '<p class="muted">{{home.dm.turnsEmpty}}</p>') + '</section>';
+  }
+  function ovRollsCard(){
+    const list = merged().slice(0, 3);
+    return '<section class="card dmolast" id="dmolast">' + secH('📜', '{{home.dm.ovRolls}}')
+      + (list.length ? '<div class="srlist">' + list.map(row).join('') + '</div>' : '<p class="muted">{{home.dm.empty}}</p>')
+      + '<div class="row saverow"><button type="button" class="btn" id="dmallrolls">{{home.dm.allRolls}} <span aria-hidden="true">›</span></button></div></section>';
+  }
+  // Your dice sit in the Rolls tab; from any other tab the 🎲 button opens them over the page (Menno's 2a), so there
+  // is still one tray (one id) on the page
+  const diceOver = () => st.dice && st.tab !== 'rolls';
+  function panelBody(k){
+    switch (k) {
+      case 'overview': return '<div class="dmcols dmcols-ov">' + ovTurnsCard() + ovRollsCard() + '</div>';
+      case 'party': return '<div class="dmcols dmcols-party"><div class="dmcol">' + seatedCard() + partyCard() + '</div><div class="dmcol">' + journal.card() + '</div></div>';
+      case 'combat': return '<div class="dmcols dmcols-combat"><div class="dmcol">' + turnsCard() + '</div><div class="dmcol">' + foes.card() + '</div></div>';
+      case 'rolls': return '<div class="dmcols dmcols-rolls"><div class="dmcol">' + (diceOver() ? '' : trayCard()) + '</div><div class="dmcol">' + feedCard() + '</div></div>';
+      case 'settings': return '<div class="dmcols dmcols-set"><div class="dmcol">' + tableCard() + anotherRow() + '</div><div class="dmcol">' + boardCard() + makeCard() + '</div></div>';
+    }
+    return '';
+  }
+  const panel = k => '<div class="dmpanel" role="tabpanel" id="dmp-' + k + '" aria-labelledby="dmt-' + k + '" data-dmpanel="' + k + '"' + (st.tab === k ? '' : ' hidden') + '>' + panelBody(k) + '</div>';
+  const diceSheet = () => diceOver() ? '<div class="dmsheetbg" id="dmsheetbg"></div><div class="dmsheet" id="dmsheet" role="dialog" aria-modal="true" aria-label="{{attr:home.dm.yourDice}}">'
+    + '<div class="row dmsheetbar"><button type="button" class="btn small" id="dmdiceclose">{{home.dm.closeDice}}</button></div>' + trayCard() + '</div>' : '';
+  const fab = () => '<button type="button" class="dmfab" id="dmfab" aria-haspopup="dialog" aria-label="{{attr:home.dm.yourDice}}"' + (diceOver() ? ' hidden' : '') + '><span aria-hidden="true">🎲</span></button>';
   function paint(){
     if (st.offline) { box.innerHTML = '<section class="card"><p>{{home.dm.offline}}</p><div class="row saverow"><button type="button" class="btn primary" id="dmretry">{{home.dm.retry}}</button></div></section>'; return; }
+    const tabs = !!(st.cur && !st.adding);
+    if (tabs && !st.tab) st.tab = hashTab() || (turnsGet().on ? 'combat' : 'overview');
+    document.body.classList.toggle('dmtabbed', tabs);
     st.painting = true;   // (a typed-initiative box taken out here fires change: skipped, see paintTurns)
-    try { keepFocus(() => { box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur && !st.adding
-      ? tableCard() + boardCard() + turnsCard() + foes.card() + trayCard() + feedCard() + partyCard() + journal.card() + anotherRow()
-      : (st.cur ? backRow() : '') + becomeCard() + makeCard()); }); } finally { st.painting = false; }
+    try { keepFocus(() => { box.innerHTML = tabs
+      ? headerCard() + tabBar() + TABS.map(x => panel(x[0])).join('') + diceSheet() + fab()
+      : '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? backRow() : '') + becomeCard() + makeCard(); }); } finally { st.painting = false; }
+    st.dirty.clear();
+  }
+  // shows tab k (a tap, ← →, a link inside the page or the address changing); nothing slides
+  function showTab(k, focus){
+    if (!tabOk(k) || !st.cur || st.adding) return;
+    const was = st.tab; st.tab = k;
+    if (k === 'rolls' && st.dice) st.dice = false;   // the tray is in the tab itself now
+    if (location.hash.slice(1) !== k) try { history.replaceState(null, '', location.pathname + location.search + '#' + k); } catch (_) {}
+    if (was === k && !st.dirty.has(k)) { if (focus) { const b = $('#dmt-' + k); if (b) b.focus(); } return; }
+    // a tray shown over the page moves back into the Rolls tab: draw all again (cheap; it keeps one tray on the page)
+    if (!$('#dmp-' + k) || $('#dmsheet') || (k === 'rolls' && !$('#dmtray')) || st.dirty.has(k)) paint();
+    else {
+      box.querySelectorAll('[data-dmpanel]').forEach(p => { p.hidden = p.dataset.dmpanel !== k; });
+      box.querySelectorAll('[data-dmtab]').forEach(b => { const on = b.dataset.dmtab === k; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+    }
+    if (focus) { const b = $('#dmt-' + k); if (b) b.focus(); }
+  }
+  addEventListener('hashchange', () => { const k = hashTab(); if (k && k !== st.tab) showTab(k); });
+  // 🎲 (the phone's round button, the laptop's header button): in the Rolls tab it goes to the tray; anywhere else
+  // the tray opens over the page, focus on its first die; Close, Esc or a tap beside it closes it and focus goes back
+  function diceOpen(from){
+    if (st.tab === 'rolls') { const tr = $('#dmtray'); if (tr) { tr.scrollIntoView({ block: 'start' }); const d = tr.querySelector('[data-die]'); if (d) d.focus({ preventScroll: true }); } return; }
+    st.dice = true; st.diceFrom = from; paint();
+    const d = $('#dmsheet [data-die]'); if (d) d.focus();
+  }
+  function diceClose(){
+    if (!st.dice) return false;
+    st.dice = false; paint();
+    const seen = el => el && el.getClientRects().length > 0;   // (the 🎲 is fixed: no offsetParent)
+    const b = $('#' + (st.diceFrom || 'dmfab')); if (seen(b)) b.focus(); else { const f = $('#dmfab'); if (seen(f)) f.focus(); else { const h = $('#dmdicebtn'); if (h) h.focus(); } }
+    return true;
   }
   // A redraw replaces the elements, so the focus and the caret would drop to the page: put them back on the element
   // with the same id (a live update or a roll mid-typing; #64). Fields that are left typed in keep their text because
@@ -534,20 +628,31 @@
     const n = id && document.getElementById(id); if (!n || n === a) return;
     n.focus({ preventScroll: true }); if (sel && sel[0] !== null) try { n.setSelectionRange(sel[0], sel[1]); } catch (_) {}
   }
-  const swap = (id, html) => { const el = $('#' + id); if (el) el.outerHTML = html; };
+  // a card inside a hidden tab isn't drawn now: its tab is marked and drawn whole when it shows (spec: a live update
+  // repaints only the open tab)
+  const swap = (id, html) => { const el = $('#' + id); if (!el) return; const p = el.closest('[data-dmpanel]');
+    if (p && p.hidden) { st.dirty.add(p.dataset.dmpanel); return; } el.outerHTML = typeof html === 'function' ? html() : html; };
   const paintBecome = () => swap('dmbecome', becomeCard());
   const paintTray = () => { const lbl = $('#dmlabel'), focus = document.activeElement === lbl; swap('dmtray', trayCard()); if (focus) { const n = $('#dmlabel'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
   // (the typed-initiative boxes, #274 A: a box taken out by the redraw fires its change event; st.painting makes the
   // change handler skip it, and keepFocus puts the focus and caret back in the same box after a live update)
-  const paintTurns = () => { st.painting = true; try { keepFocus(() => swap('dmturns', turnsCard())); } finally { st.painting = false; } };
-  const paintParty = () => { if (st.cur) swap('dmparty', partyCard()); };
-  const paintFeed = () => { swap('dmfeed', feedCard()); paintTurns(); };
+  const paintTurns = () => { st.painting = true; try { keepFocus(() => { swap('dmturns', turnsCard); swap('dmoturns', ovTurnsCard); }); } finally { st.painting = false; } };
+  const paintParty = () => { if (st.cur) swap('dmparty', partyCard); };
+  const paintFeed = () => { swap('dmfeed', feedCard); swap('dmolast', ovRollsCard); paintTurns(); };
 
+  // Next turn (Combat, and the Overview's copy): the row whose turn starts; an enemy's gets its legendary actions back
+  // and rolls to recharge (dm-foes.js)
+  function nextTurn(){
+    const T = turnsGet(), list = turnOrder(), n = list.length; if (!n) return; T.cur = curIdx(list, T) + 1; if (T.cur >= n) { T.cur = 0; T.round++; } T.key = rowKey(list[T.cur]); turnsSet(T); paintTurns();
+    const now = list[T.cur]; if (now && !now.pc && !now.lair) foes.turnStart(now.name.toLowerCase()); return turnsSend();
+  }
   // ── Taps (one listener for the page; the cards are redrawn, so nothing is bound to them) ──────────────────────
   box.addEventListener('click', async e => {
     if (e.target.closest('#dmanother')) { st.adding = true; paint(); window.scrollTo(0, 0); return; }
     if (e.target.closest('#dmbackto')) { addDone(); paint(); return; }
+    if (e.target.id === 'dmsheetbg') { diceClose(); return; }
     const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.dmtab) return showTab(b.dataset.dmtab);
     const t = st.tray;
     if (b.dataset.die) { const s = +b.dataset.die; if ((+t.d[s] || 0) < 20 && count() < 40) t.d[s] = (+t.d[s] || 0) + 1; if (!single20()) t.mode = ''; return paintTray(); }
     if (b.dataset.initedit) { st.initEdit = b.dataset.initedit; st.initBad = false; paintTurns(); const n = document.getElementById('dmi-' + b.dataset.initedit); if (n) { n.focus(); n.select(); } return; }
@@ -581,9 +686,10 @@
       case 'dmclear': t.d = {}; t.m = 0; t.mode = ''; st.last = null; return paintTray();
       case 'dmroll': return roll();
       case 'dmpartyre': { await loadParty(); const r = $('#dmpartyre'); if (r) r.focus(); return; }
-      // the row whose turn starts: an enemy's gets its legendary actions back and rolls to recharge (dm-foes.js)
-      case 'dmnext': { const T = turnsGet(), list = turnOrder(), n = list.length; if (!n) return; T.cur = curIdx(list, T) + 1; if (T.cur >= n) { T.cur = 0; T.round++; } T.key = rowKey(list[T.cur]); turnsSet(T); paintTurns();
-        const now = list[T.cur]; if (now && !now.pc && !now.lair) foes.turnStart(now.name.toLowerCase()); return turnsSend(); }
+      case 'dmnext': case 'dmonext': return nextTurn();
+      case 'dmdicebtn': case 'dmfab': return diceOpen(b.id);
+      case 'dmdiceclose': return diceClose();
+      case 'dmallrolls': return showTab('rolls', true);
       // a fight with rolls in it asks first: New fight empties the order, and it sits next to Next turn
       case 'dmfight': if (turnsGet().on && turnOrder().length) { st.ask = { k: 'fight' }; paintTurns(); const n = $('#dmaskno'); if (n) n.focus(); return; }
       // falls through: nothing to lose
@@ -605,12 +711,23 @@
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     const a = document.activeElement; if (a && a !== document.body && !box.contains(a)) return;
     const back = sel => { const n = sel && box.querySelector(sel); if (n) n.focus(); };
+    if (st.dice && diceOver()) { e.preventDefault(); diceClose(); return; }
     if (st.initEdit) { const c = st.initEdit; st.initEdit = null; st.initBad = false; delete st.initDraft[c]; e.preventDefault(); paintTurns(); return back('[data-initedit="' + CSS.escape(c) + '"]'); }
     if (st.ask) { const k = st.ask; st.ask = null; e.preventDefault();
       if (k.k === 'fight') { paintTurns(); return back('#dmfight'); }
       paint(); return back(k.k === 'kick' ? '[data-kick="' + CSS.escape(k.character || '') + '"]' : k.k === 'blink' ? '#dmblinknew' : '#dmnewcode'); }
     if (st.leaving) { st.leaving = false; e.preventDefault(); paint(); return back('#dmleave'); }
     if (st.cur && foes.escape()) e.preventDefault();
+  });
+  // the tab bar's keys, as on the home screen: ← → (round the end), Home and End; the tab shows at once. Inside Your
+  // dice over the page, Tab stays in it (a dialog)
+  box.addEventListener('keydown', e => {
+    if (e.key === 'Tab' && diceOver()) { const sh = $('#dmsheet'), f = sh ? [...sh.querySelectorAll('button:not([disabled]), input, select, a[href]')] : [];
+      if (f.length && (e.shiftKey ? document.activeElement === f[0] : document.activeElement === f[f.length - 1])) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } return; }
+    const tb = e.target.closest && e.target.closest('[data-dmtab]'); if (!tb) return;
+    const i = TABS.findIndex(x => x[0] === tb.dataset.dmtab), n = TABS.length;
+    const j = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+    if (j < 0) return; e.preventDefault(); showTab(TABS[j][0], true);
   });
   box.addEventListener('keydown', e => { if (e.key !== 'Enter') return;
     if (e.target.dataset && e.target.dataset.initc) { e.preventDefault(); return initCommit(e.target.dataset.initc, e.target.value); }

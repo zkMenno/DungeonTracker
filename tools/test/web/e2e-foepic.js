@@ -9,7 +9,7 @@
 // picture on both goblins with their badges, and the Ogre's picture is nowhere on it.
 // Screenshots: the enemy form (1280 × 800), Pip's board at 390 × 844 light and dark (foepic-*.png in $OUT).
 // Run: node tools/test/web/e2e-foepic.js [server URL], or through bash tools/verify.sh e2e-foepic.
-const { chromium } = require('playwright'), watch = require('./watch'), zlib = require('zlib'), fs = require('fs');
+const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab'), zlib = require('zlib'), fs = require('fs');
 const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '/tmp/verify';
 // an RGBA PNG made here: a red disc on a see-through background (a cut-out monster)
 function png(w, h, px) {
@@ -38,7 +38,7 @@ function png(w, h, px) {
   const d = await make('fpd' + t + '@example.test', { width: 1280, height: 800 });
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
   await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Picture night'); await d.click('#dmmakego');
-  await d.waitForSelector('#dmturns', { timeout: 15000 });
+  await d.waitForSelector('#dmturns', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat');
   const code = await d.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
   await a.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await a.waitForSelector('#srcode'); await a.fill('#srcode', code); await a.press('#srcode', 'Enter');
   await a.waitForFunction(() => SR.table && SR.table.kind === 'code', null, { timeout: 10000 }).catch(() => {});
