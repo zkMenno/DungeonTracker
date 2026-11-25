@@ -12,8 +12,9 @@ package main
 import "github.com/pocketbase/pocketbase/core"
 
 // the fields other saves write while one is under way: the sheet itself, and what the server's own routes set
-// (the proof and its code, the proven D&D Beyond account, sharing, name and campaign). The picture has keepPortrait.
-var keptFields = []string{"data", "claim_code", "verified", "ddb_user", "visibility", "name", "campaign"}
+// (the proof and its code, the proven D&D Beyond account, sharing and "Share my rolls", name, campaign and the
+// re-check's clock). The picture has keepPortrait.
+var keptFields = []string{"data", "claim_code", "verified", "ddb_user", "visibility", "hide_rolls", "name", "campaign", "checked"}
 
 func keepStored(e *core.RecordEvent) error {
 	o := e.Record.Original()
