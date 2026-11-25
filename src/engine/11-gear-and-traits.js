@@ -144,8 +144,8 @@ const attuneCount = () => DATA.inventory.filter(i => i.attune && i.attuned).leng
 // Or uses often") ──
 // "☆ Pin" in an item's tooltip pins it (ui.gearFav: item keys, this device, like the spells' and combos' favourites;
 // in the tooltip, not on the row, so the rows keep their buttons beside short names, gear-drop.js). The first
-// item card, Favourites and gifts, lists the pinned items, the player's custom items and homebrew items (a DM's
-// gift, hb §1), each still in its own card too; custom and homebrew names show in the gift colour (.iname.gift).
+// item card, Custom items (25 Nov), lists the player's custom items and homebrew items (a DM's gift, hb §1); Favourites
+// lists the pinned ones; each still in its own card too. Custom and homebrew names show in the gift colour (.iname.gift).
 const gearKey = i => (i.added ? 'a' : 'd') + String(i.id);
 const gearIsFav = i => (ui.gearFav || []).includes(gearKey(i));
 const gearGift = i => !!(i.custom || i.hb);
@@ -159,8 +159,9 @@ function gearPanel(){
   const pack = inv.filter(i => i.inPack);
   const other = inv.filter(i => !i.inPack && !weaponsArmor.includes(i) && !ammo.includes(i));
   const shown = new Set();
-  // the first card: pinned first (in pinning order), then gifts (custom and homebrew) not pinned
-  const favKeys = ui.gearFav || [], favs = inv.filter(gearIsFav).sort((a, b) => favKeys.indexOf(gearKey(a)) - favKeys.indexOf(gearKey(b))).concat(inv.filter(i => gearGift(i) && !gearIsFav(i)));
+  // the first card, Custom items: the custom and homebrew items (Menno, 25 Nov: "they should also be in a special
+  // Custom Item section"); then Favourites: the pinned items, in pinning order (a pinned gift shows in both)
+  const favKeys = ui.gearFav || [], gifts = inv.filter(gearGift), favs = inv.filter(gearIsFav).sort((a, b) => favKeys.indexOf(gearKey(a)) - favKeys.indexOf(gearKey(b)));
   // One gear row (Menno, 8 Nov: "feels off and messy with all the buttons directly after the item names"): on the
   // left the name (tap it for the item's description) with its count and badges, its "what it does" text, and on a
   // magic item that needs it Attune / End attunement on its own line under the name; on the right the row's buttons,
@@ -180,8 +181,9 @@ function gearPanel(){
       + (live ? useBtn(un) : '') + g.eq;
     return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'"><span class="n">'+itemIcHolder(i.name)+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+esc(i.qty)+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+esc(itemUsesLeft(i))+' max='+esc(i.uses.max)+'}}</span>':'')
     + (!i.added && wa ? (i.equipped ? ' <span class="chip">equipped</span>' : ' <span class="chip ghost">spare</span>') : '')
-    // (a custom item, made by the player on D&D Beyond: tap its name for their own description)
-    + (i.custom ? ' <span class="chip ghost">{{gear.panel.customItem}}</span>' : '')
+    // (a custom item, made by the player on D&D Beyond, or a homebrew one, e.g. a DM's changed copy of a book item: tap
+    // its name for its own description)
+    + (i.custom ? ' <span class="chip gift">{{gear.panel.customItem}}</span>' : i.hb ? ' <span class="chip gift">{{gear.panel.homebrewItem}}</span>' : '')
     // (attunement on the row, as D&D Beyond's list shows it: a Staff of Healing that isn't attuned does nothing yet)
     + (i.attune ? (i.attuned ? ' <span class="chip">{{gear.panel.attunedChip}}</span>' : ' <span class="chip ghost">{{gear.panel.notAttunedChip}}</span>') : '')
     + (i.added ? '<span class="addline"><span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
@@ -212,11 +214,12 @@ function gearPanel(){
   for (let b; (b = boxes.find(x => !done.has(x))); ) packHtml += boxRow(b, 1);
   packHtml += pack.filter(i => !i.isContainer && !done.has(i) && !loose.includes(i)).map(row).join('');
   // carrying first by default; like every titled card it can be moved with ↕ Sections → Reorder
-  return '<section class="card carrycard"><h2><span class="emo" aria-hidden="true">⚖️</span>{{gear.panel.carryingCapacity}}</h2>'+carryHTML()+'</section>'
+  return (gifts.length ? '<section class="card gearfavs gearcustom"><h2><span class="emo" aria-hidden="true">✨</span>{{gear.panel.customItems}}</h2><div class="items">'+gifts.map(row).join('')+'</div></section>' : '')
+    + '<section class="card carrycard"><h2><span class="emo" aria-hidden="true">⚖️</span>{{gear.panel.carryingCapacity}}</h2>'+carryHTML()+'</section>'
     + '<section class="card" id="coinbox"></section>'
     + (CAN_ADD() ? '<section class="card addcard"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🛒</span>{{gear.panel.newGear}}</h2><span class="addbtns"><button class="btn" data-act="foundloot">{{gear.panel.foundSomething}}</button><button class="btn primary" data-act="additem">{{gear.panel.addItem}}</button></span></div>'
       + '<p class="small muted" style="margin:0">'+(ADDED.length ? (ADDED.length===1 ? '{{gear.panel.addedOne n='+ADDED.length+'}}' : '{{gear.panel.addedMany n='+ADDED.length+'}}')+' <span class="chip addtag">{{gear.panel.notInDndBeyond}}</span>{{gear.panel.addedThen}}' : '{{gear.panel.pickedSomethingUpAdd}}')+'</p></section>' : '')
-    + (favs.length ? '<section class="card gearfavs"><h2><span class="emo" aria-hidden="true">⭐</span>{{gear.panel.favsAndGifts}}</h2><div class="items">'+favs.map(row).join('')+'</div></section>' : '')
+    + (favs.length ? '<section class="card gearfavs gearpins"><h2><span class="emo" aria-hidden="true">⭐</span>{{gear.panel.favourites}}</h2><div class="items">'+favs.map(row).join('')+'</div></section>' : '')
     + '<section class="card"><h2><span class="emo" aria-hidden="true">⚔️</span>{{gear.panel.weaponsAndArmour}}</h2><div class="items">'+weaponsArmor.map(row).join('')+'</div>'+eqNote(weaponsArmor)+'</section>'
     + (HAS_ARROWS ? '<section class="card" id="ammobox"></section>' : '')
     + '<section class="card"><h2><span class="emo" aria-hidden="true">🎒</span>'+(boxes.length ? '{{gear.panel.bagsAndPacks}}' : '{{gear.panel.backpack}}')+'</h2><div class="items">'+packHtml+'</div>'+eqNote(pack.concat(boxes))+'</section>'

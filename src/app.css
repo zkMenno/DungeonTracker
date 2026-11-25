@@ -359,7 +359,8 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .item .btn{align-self:center}
 .item [data-act="useitem"]{align-self:center;white-space:nowrap}
 /* gear rows */
-.item .iname.gift{color:var(--brass)}   /* custom items and homebrew (a DM's gift): H4-10 */
+.item .iname.gift{color:var(--sea)}   /* custom items and homebrew (a DM's gift): H4-10; the sea, not the brass, which was too close to the ink (Menno, 25 Nov) */
+.chip.gift{background:var(--sea-soft);color:var(--sea);border-color:transparent}
 .binvb{display:flex;gap:8px;align-items:center;margin-left:auto}
 .gpin.on{color:var(--brass);border-color:var(--brass)}
 .item .iname{font-weight:700;font-size:1.06rem;color:var(--ink);text-align:left;overflow-wrap:anywhere;hyphens:auto}   /* a .term button: tap for the item's tooltip (§11) */
