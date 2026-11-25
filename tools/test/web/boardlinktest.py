@@ -12,16 +12,19 @@
 #   • code guessing per address: only wrong codes count (#290); slowed after 5 in 15 minutes, refused after 10, even
 #     with the right code. Codes are 8 letters (#320); the 20-address flood is in boardjointest.py
 # Uses a code table (no D&D Beyond campaign needed) and its own accounts (blkd, blka, blkb, blko, blkx).
-# Run against a fresh local server only (it uses up this address's 10 wrong code tries for 15 minutes):
+# Every call comes from an address invented for this run (X-Forwarded-For: the local server trusts it, as behind Caddy),
+# so its 10 wrong code tries and the join and upload counts are that address's, not 127.0.0.1's: the board tests after
+# it on the same server start with every allowance (#341, #351). It still uses up that address's tries for 15 minutes.
 #   python3 tools/test/web/boardlinktest.py [server URL] (default http://127.0.0.1:8090), or bash tools/verify.sh boardlinktest
-import json, sys, threading, time, urllib.error, urllib.request, uuid, os
+import json, random, sys, threading, time, urllib.error, urllib.request, uuid, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+ADDR = '10.%d.%d.%d' % (random.randint(1, 254), random.randint(0, 254), random.randint(1, 254))   # this run's own address (above)
 PHOTO = open(os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'portrait-photo.jpg'), 'rb').read()
 
 def req(method, path, body=None, tok=None, raw=None, ctype=None):
     data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-    h = {'content-type': ctype or 'application/json', **({'Authorization': tok} if tok else {})}
+    h = {'content-type': ctype or 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})}
     r = urllib.request.Request(B + path, method=method, data=data, headers=h)
     try:
         with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
@@ -48,7 +51,7 @@ def su_list(coll, flt):
 class Live:
     def __init__(self, tok, topic):
         self.events, self.closed = [], False
-        self.r = urllib.request.urlopen(urllib.request.Request(B + '/api/realtime', headers={'Accept': 'text/event-stream'}), timeout=60)
+        self.r = urllib.request.urlopen(urllib.request.Request(B + '/api/realtime', headers={'Accept': 'text/event-stream', 'X-Forwarded-For': ADDR}), timeout=60)
         cid = None
         while cid is None:
             line = self.r.readline().decode()
@@ -188,6 +191,10 @@ check('a new link keeps the old one while its screen is in (one link a screen)',
 s, _ = req('POST', '/api/board/link/end', {'table': T, 'link': lid}, td)
 check('…and ending that link ends its screen', s == 200 and len(su_list('board_guests', 'link = "%s"' % lid)) == 0 and req('GET', '/api/collections/boards/records/' + BID, tok=G3)[0] in (401, 403, 404), [s, su_list('board_guests', 'link = "%s"' % lid), req('GET', '/api/collections/boards/records/' + BID, tok=G3)[0]])
 
+# PocketBase's own limit on /api/board/join (20 a minute per address) is not what this part tests, and the joins above
+# can fill it when the server is quick: saving the rate limits unchanged resets its counters (as boardhosttest does;
+# the hook's own wrong-try count, tested below, stays)
+req('PATCH', '/api/settings', {'rateLimits': req('GET', '/api/settings', tok=_su())[1]['rateLimits']}, _su())
 # ── Guessing: only wrong codes count (#290); slowed after 5, refused after 10 (wrong tries 3 to 11) ─────────────
 wrong = next(c for c in ('ZZZZZZZZ', 'YYYYYYYY', 'XXXXXXXX') if c != L4['code'])
 times = []

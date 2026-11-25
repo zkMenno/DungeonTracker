@@ -9,7 +9,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   try {
-    const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }), home = await ctx.newPage(); home.setDefaultTimeout(30000);
+    const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: { width: 390, height: 844 } }), home = await ctx.newPage(); home.setDefaultTimeout(30000);
     await watch.signUp(home, B, 'bt' + Date.now() + '@example.test');
     const login = await home.evaluate(() => localStorage.getItem('pocketbase_auth'));
     // each page in a second tab; the login goes in the first; does the second tab go home?

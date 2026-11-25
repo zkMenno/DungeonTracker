@@ -22,6 +22,12 @@ module.exports.onboard = async p => {
 
 // Settings from the environment, shared by the e2e tests (tools/test.sh and CI set them; defaults: this machine).
 // Chromium for Playwright: $CHROMIUM, default /opt/pw-browsers/chromium (same as tools/test/lib.js).
+// One invented address per test run (#341, #351): a board test's browsers send it as X-Forwarded-For (the local server
+// trusts that header, as behind Caddy), so its map uploads (20 a minute per address) and code tries count apart from
+// the other tests' on the same server, instead of all of them sharing 127.0.0.1. Use: b.newContext({ extraHTTPHeaders: watch.OWN, … }).
+const rnd = n => 1 + Math.floor(Math.random() * n);
+module.exports.ADDR = '10.' + rnd(250) + '.' + rnd(250) + '.' + rnd(250);
+module.exports.OWN = { 'X-Forwarded-For': module.exports.ADDR };
 module.exports.CHROMIUM = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
 // The fake mail server's file (tools/mailsink.py): $MAILSINK, default /tmp/mailsink.txt.
 module.exports.MAIL = process.env.MAILSINK || '/tmp/mailsink.txt';
