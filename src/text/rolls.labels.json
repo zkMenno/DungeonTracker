@@ -35,6 +35,8 @@
     "diceRolling": "Title: Dice rolling",
     "throwItYourselfFlick": "Text: Throw it yourself: flick the dice, or let them roll for you",
     "automaticTheDiceRoll": "Text: Automatic: the dice roll by themselves",
+    "off3dMotion": "Text: the Dice rolling line when the device asks for reduced motion (no 3D dice)",
+    "off3dWebgl": "Text: the Dice rolling line when the browser has no WebGL (no 3D dice)",
     "diceRollingGroup": "Screen-reader label: Dice rolling",
     "throwItYourself": "Text: 🤚 Throw it yourself",
     "automatic": "Text: 🎲 Automatic",

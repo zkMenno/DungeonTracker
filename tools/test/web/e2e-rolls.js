@@ -64,13 +64,19 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   ok('…and it\'s stored on the character (every device follows it)', hid === true);
   await a.evaluate(() => { closeRoll(); return srShare(true); }); await a.waitForTimeout(500);
 
-  // a slow answer (after the 4 s the sheet waits): the device's own roll stands, and the late shared one is withdrawn
-  const n0 = await h.evaluate(() => SR.feed.length);
-  await a.evaluate(() => { const orig = window.SHEET.roll; window.__orig = orig; window.SHEET.roll = body => new Promise(ok => setTimeout(ok, 4800)).then(() => orig(body)); });
-  const r4 = await check(a); await a.waitForTimeout(3500);
-  await a.evaluate(() => { window.SHEET.roll = window.__orig; closeRoll(); });
-  const n1 = await h.evaluate(() => SR.feed.length);
-  ok('a late answer: the card used the device\'s roll ("not shared"), and the table doesn\'t keep the late one', r4.srv && r4.srv.local === true && n1 === n0, { r4, n0, n1 });
+  // a slow answer (after the 4 s the sheet waits): the device's own roll stands, and the late shared one is withdrawn.
+  // Checked by the late roll's id (#336), not by counting the feed: on a busy server the table's roll cap may trim an
+  // older roll at the same moment, so the count can move for another reason.
+  await a.evaluate(() => { const orig = window.SHEET.roll, un = window.SHEET.unroll; window.__orig = orig; window.__un = un; window.__late = ''; window.__gone = '';
+    window.SHEET.roll = body => new Promise(ok => setTimeout(ok, 4800)).then(() => orig(body)).then(r => { window.__late = (r && r.id) || ''; return r; });
+    window.SHEET.unroll = (tid, id) => un(tid, id).then(x => { window.__gone = id; return x; }); });
+  const r4 = await check(a);
+  await a.waitForFunction(() => window.__gone, null, { timeout: 15000 }).catch(() => {});
+  const late = await a.evaluate(() => { window.SHEET.roll = window.__orig; window.SHEET.unroll = window.__un; closeRoll(); return { id: window.__late, gone: window.__gone }; });
+  const feedNow = await api('/api/collections/roll_feeds/records/'+(await h.evaluate(() => SR.table.feed)), { headers: { Authorization: await h.evaluate(() => window.SHEET.pb.authStore.token) } });
+  await h.waitForFunction(id => !SR.feed.some(e => e.id === id), late.id, { timeout: 8000 }).catch(() => {});
+  const kept = { server: (feedNow.rolls || []).some(e => e.id === late.id), sheet: await h.evaluate(id => SR.feed.some(e => e.id === id), late.id) };
+  ok('a late answer: the card used the device\'s roll ("not shared"), and the table doesn\'t keep the late one', r4.srv && r4.srv.local === true && !!late.id && late.gone === late.id && !kept.server && !kept.sheet, { r4, late, kept });
 
   // offline: the device rolls, marked, nothing sent
   await a.ctx.setOffline(true); await a.waitForTimeout(300);

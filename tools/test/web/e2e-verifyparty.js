@@ -1,0 +1,150 @@
+// Verify prompt, auto Party and the DM's way in (#322; web/sheet-boot.js verifyNudge, web/index.js, web/dm.js, server:
+// POST /api/claim/{id}/check in server/pb_hooks/ddb.pb.js). Why (Menno, 20 Nov): verifying was easy to miss, a verified
+// sheet still had to be shared by hand, the DM screen hid at the bottom of the Party tab, and "Another campaign" sat
+// inside the screen of a table already running. Checks:
+//   1. your own unverified sheet in a campaign shows "Verify to join <campaign>" with the code and Copy; "Check now"
+//      without the code on D&D Beyond says it isn't there yet; coming back to the tab checks by itself and verifies
+//   2. verifying switches a private sheet to "My party and DM can see" at once, says so, and Undo puts it back
+//      (on the sheet and on the home page); the privacy page says verifying shares it
+//   3. "Later" hides the card for that sheet (it stays hidden after a reload)
+//   4. the DM screen has its own entry above the home tabs, not inside the Campaigns tab
+//   5. a DM who plays in the same campaign gets one card with "Run as DM" (opens that table) and "Play as <name>"
+//   6. the DM screen of a running table has no "become the DM of a campaign" card; "Run another campaign" opens it,
+//      "Back to your table" closes it
+//   7. that DM's own sheet never shows a roll a player sent to the DM only (its table feed carries a stub)
+// Uses the saved D&D Beyond answers plus one written here (900000097: Kestra's sheet, put in Saltreach Crossing, with
+// the verify code in its Notes when the test says so; removed at the end). Run: bash tools/verify.sh e2e-verifyparty.
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), watch = require('./watch');
+const B = process.argv[2] || 'http://127.0.0.1:8090';
+const FIX = process.env.DDB_FIXTURES || path.join(__dirname, '..', 'fixtures', 'ddb'), VID = 900000097, CAMP = '900200001';
+const base = JSON.parse(fs.readFileSync(path.join(FIX, '900000003.json'), 'utf8')), camp = JSON.parse(fs.readFileSync(path.join(FIX, '900000001.json'), 'utf8')).data.campaign;
+// the test character on "D&D Beyond": in Saltreach Crossing, with `note` in its Notes
+const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = VID; j.data.name = 'Vela Thornquist';
+  j.data.campaign = camp;
+  j.data.notes = Object.assign({}, j.data.notes, { otherNotes: note || '' }); fs.writeFileSync(path.join(FIX, VID + '.json'), JSON.stringify(j)); };
+(async () => {
+  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const b = await chromium.launch({ executablePath: watch.CHROMIUM }), t = Date.now(), J = { 'content-type': 'application/json' };
+  const su = await watch.su(B);
+  const api = async (p, body, tok, method) => { const r = await fetch(B + p, { method: method || (body ? 'POST' : 'GET'), headers: Object.assign(tok ? { Authorization: tok } : {}, J), body: body ? JSON.stringify(body) : undefined });
+    return { s: r.status, j: await r.json().catch(() => null) }; };
+  const account = async (n, ddbs) => {   // made by the superuser (REVIEW.md R11); every sheet private
+    const email = n + t + '@example.test';
+    await api('/api/collections/users/records', { email, password: watch.PW, passwordConfirm: watch.PW }, su);
+    const a = (await api('/api/collections/users/auth-with-password', { identity: email, password: watch.PW })).j;
+    const chars = [];
+    for (const d of ddbs) chars.push((await api('/api/collections/characters/records', { ddb_id: d, owner: a.record.id, pack: 'bare', data: {}, visibility: 'private' }, a.token)).j);   // data {}: the sheet's first open reads D&D Beyond
+    return { email, tok: a.token, id: a.record.id, chars };
+  };
+  const rec = async (c) => (await api('/api/collections/characters/records/' + c.id, null, su)).j;
+  for (const c of ((await api('/api/collections/characters/records?perPage=50&filter=' + encodeURIComponent('(ddb_id=900000001 || ddb_id=900000002) && verified=true'), null, su)).j || {}).items || [])
+    await api('/api/collections/characters/records/' + c.id, { verified: false }, su, 'PATCH');
+  const page = async (vp) => { const ctx = await b.newContext({ viewport: vp || { width: 390, height: 844 }, colorScheme: 'dark', locale: 'en-GB' });
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: B }).catch(() => {});
+    const p = await ctx.newPage(); p.setDefaultTimeout(20000); p.errs = []; watch(p, p.errs); return p; };
+  const signedIn = async (email, vp) => { const p = await page(vp); await p.goto(B + '/#signin'); await p.waitForSelector('#login'); await p.fill('input[name=email]', email);
+    await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', watch.PW); await p.click('#pwgo'); await p.waitForSelector('#add'); return p; };
+  const sheetOf = c => '/' + c.handle + '/' + c.ddb_id;
+  const shot = (p, name) => p.screenshot({ path: watch.shot('verifyparty-' + name + '.png'), fullPage: false });
+    const pages = [];
+
+  try {
+    // ── 1 and 2: the card on the sheet, Check now, coming back, auto Party, Undo ──
+    vfix('');
+    const vel = await account('vvel', [VID]);
+    const v = await signedIn(vel.email); pages.push(v);
+    await v.goto(B + sheetOf(await rec(vel.chars[0]))); await v.waitForSelector('#vitals'); await v.evaluate(() => window.SHEET.saved);
+    await v.waitForSelector('#verifynudge');
+    ok('1. the card: "Verify to join Saltreach Crossing"', /Verify to join Saltreach Crossing/.test(await v.textContent('#verifynudge')), await v.textContent('#verifynudge'));
+    const code = (await v.textContent('#verifynudge code')).trim();
+    ok('1. …with the code and Copy', /^SHEET-[A-Z2-9]{6}$/.test(code) && !!(await v.$('#verifynudge [data-vn=copy]')), code);
+    await v.click('#verifynudge [data-vn=copy]');
+    ok('1. Copy puts the code on the clipboard', await v.evaluate(() => navigator.clipboard.readText()).catch(() => '') === code);
+    await shot(v, 'card-390');
+    await v.click('#verifynudge [data-vn=check]');
+    await v.waitForFunction(() => /isn’t on the sheet yet/.test((document.querySelector('#verifynudge .vnstate') || {}).textContent || ''));
+    ok('1. Check now without the code: "isn\'t on the sheet yet"', true);
+    vfix('My notes. ' + code);   // the player pastes it on D&D Beyond and comes back
+    // (the card checks at most once per 10 s by itself: wait that out on the page's own clock, not a sleep here)
+    await v.waitForFunction(() => { document.dispatchEvent(new Event('visibilitychange')); return /Joined/.test((document.querySelector('#verifynudge') || {}).textContent || ''); }, null, { timeout: 20000, polling: 1000 });
+    const joined = await v.textContent('#verifynudge');
+    ok('1. coming back to the tab checks by itself: "Joined Saltreach Crossing."', /Joined Saltreach Crossing\./.test(joined), joined);
+    ok('2. …and says the campaign and DM can now see it, with Undo', /campaign and DM can now see this sheet/.test(joined) && !!(await v.$('#verifynudge [data-vn=undo]')));
+    { const r = await rec(vel.chars[0]); ok('2. the server: verified, and shared with the party', r.verified === true && r.visibility === 'party', [r.verified, r.visibility]); }
+    await shot(v, 'joined-390');
+    await v.click('#verifynudge [data-vn=undo]'); await v.waitForFunction(() => /Back to Only me/.test((document.querySelector('#verifynudge') || {}).textContent || ''));
+    ok('2. Undo: back to Only me', (await rec(vel.chars[0])).visibility === 'private');
+    await v.click('#verifynudge [data-vn=close]');
+    await v.reload(); await v.waitForSelector('#vitals'); await v.evaluate(() => window.SHEET.saved);
+    ok('1. a verified sheet: no card', !(await v.$('#verifynudge')));
+
+    // ── 3. Later ──
+    vfix('');
+    const lat = await account('vlat', [VID]);
+    const l = await signedIn(lat.email); pages.push(l);
+    await l.goto(B + sheetOf(await rec(lat.chars[0]))); await l.waitForSelector('#vitals'); await l.evaluate(() => window.SHEET.saved); await l.waitForSelector('#verifynudge');
+    await l.click('#verifynudge [data-vn=later]');
+    ok('3. Later hides it', !(await l.$('#verifynudge')));
+    await l.reload(); await l.waitForSelector('#vitals'); await l.evaluate(() => window.SHEET.saved);
+    ok('3. …and it stays hidden for that sheet after a reload', !(await l.$('#verifynudge')));
+
+    // ── 2 on the home page: Verify on the Campaigns card, auto Party, Undo there ──
+    const hom = await account('vhom', [VID]);
+    const h = await signedIn(hom.email); pages.push(h);
+    await h.click('[data-hometab=party]'); await h.waitForSelector('#shared[data-ready]');
+    await h.click('.campcard[data-camp="' + CAMP + '"] [data-claim]'); await h.waitForSelector('.campcard .claim code');
+    vfix('Mine: ' + (await h.textContent('.campcard .claim code')).trim());
+    await h.click('.campcard .claim [data-check]'); await h.waitForSelector('.campcard .claim [data-undo]');
+    ok('2. home page: verified, "Your campaign and DM can now see this sheet", Undo', /can now see this sheet/.test(await h.textContent('.campcard .claim')) && (await rec(hom.chars[0])).visibility === 'party');
+    await h.click('.campcard .claim [data-undo]'); await h.waitForFunction(() => !document.querySelector('.campcard .claim [data-undo]'));
+    ok('2. …Undo there: back to Only me', (await rec(hom.chars[0])).visibility === 'private');
+    { const g = await page(); pages.push(g); await g.goto(B + '/legal.html'); await g.waitForLoadState('load');
+      ok('2. the privacy page says verifying shares the sheet with the campaign', /Verifying a character in a D&D Beyond campaign shares it/.test(await g.textContent('body'))); }
+
+    // ── 4. the DM screen's entry above the tabs ──
+    ok('4. the DM screen button is above the tabs, on the Characters tab too', await h.evaluate(() => { document.querySelector('[data-hometab=chars]').click(); const a = document.querySelector('.dmentry a[href="/dm.html"]');
+      return !!(a && a.offsetParent) && !a.closest('.htab'); }));
+    ok('4. …and no longer a card inside the Campaigns tab', await h.evaluate(() => !document.querySelector('.htab .dmlinkcard')));
+
+    // ── 5–7: a DM who plays Pip in the campaign they run ──
+    const ann = await account('vann', [900000002]);   // Pip
+    const hal = await account('vhal', [900000001]);   // Corwin
+    for (const c of [ann.chars[0], hal.chars[0]]) await api('/api/collections/characters/records/' + c.id, { verified: true }, su, 'PATCH');
+    const tb = ((await api('/api/tables', null, ann.tok)).j.tables || []).find(x => x.kind === 'campaign');
+    await api('/api/collections/tables/records/' + tb.id, { dm: ann.id }, su, 'PATCH');
+    const a = await signedIn(ann.email); pages.push(a);
+    await a.click('[data-hometab=party]'); await a.waitForSelector('#shared[data-ready]');
+    const cardTxt = await a.textContent('.campcard[data-camp="' + CAMP + '"]');
+    ok('5. one card with "Run as DM" and "Play as Pip Mossbottom"', /Run as DM/.test(cardTxt) && /Play as Pip Mossbottom/.test(cardTxt) && (await a.$$('.campcard[data-camp="' + CAMP + '"]')).length === 1, cardTxt);
+    await shot(a, 'dmcard-390');
+    await a.click('.campcard[data-camp="' + CAMP + '"] a[href^="/dm.html?table="]'); await a.waitForSelector('.dmtable');
+    ok('5. Run as DM opens that campaign\'s table', /Saltreach Crossing/.test(await a.textContent('.dmtable .sech')));
+    ok('6. the running table\'s screen has no "become the DM" or "make a table" card', !(await a.$('#dmbecome')) && !(await a.$('#dmmake')));
+    await a.click('#dmanother'); await a.waitForSelector('#dmbecome');
+    ok('6. "Run another campaign" opens it, with the way back', /Run another campaign/.test(await a.textContent('#dmbecome .sech')) && !(await a.$('.dmtable')) && !!(await a.$('#dmbackto')));
+    await shot(a, 'dmanother-390');
+    await a.click('#dmbackto'); await a.waitForSelector('.dmtable');
+    ok('6. "Back to your table"', !(await a.$('#dmbecome')));
+    // 7. Ann opens Pip; Hal rolls to the DM only
+    const s = await a.context().newPage(); s.errs = []; watch(s, s.errs); pages.push(s);
+    await s.goto(B + sheetOf(await rec(ann.chars[0]))); await s.waitForSelector('#vitals'); await s.evaluate(() => window.SHEET.saved);
+    await s.waitForFunction(() => typeof SR === 'object' && SR.table && SR.table.feed, null, { timeout: 20000 });
+    const r = await api('/api/roll', { table: tb.id, character: hal.chars[0].id, dice: [{ n: 1, s: 20 }], mod: 2, kind: 'other', to: 'dm', label: 'Insight on the harbourmaster' }, hal.tok);
+    ok('7. (Hal\'s roll to the DM only is made)', r.s === 200 && r.j && r.j.id, r);
+    await s.waitForFunction(id => SR.feed.some(x => x.id === id), r.j.id, { timeout: 15000 });
+    const got = await s.evaluate(id => SR.feed.find(x => x.id === id), r.j.id);
+    ok('7. the DM\'s own sheet gets only "rolled to the DM": no dice, total or label', got.h === true && Object.keys(got).every(k => ['id', 'at', 'by', 'c', 'k', 'h'].includes(k)), got);
+    ok('7. …and nothing of the label on the sheet', !/harbourmaster/.test(await s.textContent('body')));
+    await a.bringToFront(); await a.waitForFunction(() => /harbourmaster/.test(document.body.textContent), null, { timeout: 15000 }).catch(() => {});
+    ok('7. the DM screen does get it in full', /harbourmaster/.test(await a.textContent('body')));
+
+    // ── the wide screen ──
+    const w = await signedIn(ann.email, { width: 1280, height: 800 }); pages.push(w);
+    await w.click('[data-hometab=party]'); await w.waitForSelector('#shared[data-ready]'); await w.screenshot({ path: watch.shot('verifyparty-dmcard-1280.png'), fullPage: true });
+
+    for (const p of pages) ok('no page errors or CSP blocks' + (p.errs.length ? ': ' + JSON.stringify(p.errs) : ''), !p.errs.length);
+  } finally {
+    try { fs.unlinkSync(path.join(FIX, VID + '.json')); } catch (_) {}
+    await b.close();
+  }
+})();

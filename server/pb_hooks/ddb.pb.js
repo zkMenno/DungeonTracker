@@ -140,7 +140,7 @@ routerAdd("POST", "/api/claim/{id}", (e) => {
   if (!code) { code = "SHEET-" + $security.randomStringWithAlphabet(6, "ABCDEFGHJKMNPQRSTUVWXYZ23456789"); rec.set("claim_code", code); $app.save(rec); }
   return e.json(200, { code });
 }, $apis.requireAuth());
-// POST /api/claim/{id}/check → {verified}: the server reads the public sheet fresh from D&D Beyond (ddbGet keeps no copy). If the code is in
+// POST /api/claim/{id}/check → {verified, visibility, was}: the server reads the public sheet fresh from D&D Beyond (ddbGet keeps no copy). If the code is in
 // the player's own text (Notes, Backstory, traits: ownText, never text other people write), the character is verified
 // for this account and un-verified for anyone who verified it before (newest proof wins). The code is then used up.
 routerAdd("POST", "/api/claim/{id}/check", (e) => {
@@ -158,9 +158,37 @@ routerAdd("POST", "/api/claim/{id}/check", (e) => {
   // against a campaign's DM). The save also puts the character at its campaign's table (table.pb.js).
   // the fresh read also refreshes name and campaign, and restarts the re-check's clock (#43)
   const f = u.factsOf(json); rec.set("name", f.name); rec.set("campaign", f.campaign); rec.set("checked", new DateTime());
-  rec.set("verified", true); rec.set("claim_code", ""); rec.set("ddb_user", Number(((json || {}).data || {}).userId) || 0); $app.save(rec);
-  return e.json(200, { verified: true });
+  rec.set("verified", true); rec.set("claim_code", ""); rec.set("ddb_user", Number(((json || {}).data || {}).userId) || 0);
+  // auto Party (#322; Menno, 24 Nov): a private character in a campaign is shared with that campaign's verified players
+  // and its DM the moment it's verified (one step less). The answer says what it was, so the browser can offer Undo
+  // (a plain sharing change, back to "private"). "Anyone signed in" already includes the party and stays as it is.
+  const was = rec.getString("visibility") || "private";
+  if (f.campaign && was === "private") rec.set("visibility", "party");
+  $app.save(rec);
+  return e.json(200, { verified: true, visibility: rec.getString("visibility"), was });
 }, $apis.requireAuth());
+
+// POST /api/ddb/campaign/{id} → {campaign, campaignName, changed}: the Campaigns tab's Refresh (#321; web/index.js
+// refreshCampaigns). A character added before it joined a campaign on D&D Beyond still has its old campaign here (and
+// in the server's 5-minute memory of the answer), so this reads it fresh and stores its name and campaign: the
+// server's, never the browser's, as everywhere. The save seats a verified one at its campaign's table (table.pb.js
+// syncMembership), so it joins without a second check. Owner only; one read per call (the browser asks one character
+// at a time), counted against the account's D&D Beyond allowance like a sync. Under /api/ddb/, so server/js_gate.go
+// queues it with the other D&D Beyond reads.
+routerAdd("POST", "/api/ddb/campaign/{id}", (e) => {
+  const u = require(`${__hooks}/ddb_utils.js`);
+  let rec; try { rec = $app.findRecordById("characters", e.request.pathValue("id")); } catch (_) { throw new NotFoundError("{{plain:server.table.noCharacter}}"); }
+  if (rec.getString("owner") !== e.auth.id) throw new ForbiddenError("{{plain:server.ddb.notYourTracker}}");
+  u.allowFetch(e.auth.id);
+  const f = u.factsOf(u.ddbGet(rec.getInt("ddb_id")).json);
+  const changed = f.campaign !== rec.getString("campaign") || f.name !== rec.getString("name");
+  if (changed) {
+    // read again after the fetch: a proof or sharing change meanwhile is kept, only name and campaign change
+    const r = $app.findRecordById("characters", rec.id);
+    r.set("name", f.name); r.set("campaign", f.campaign); r.set("checked", new DateTime()); $app.save(r);
+  }
+  return e.json(200, { campaign: f.campaign, campaignName: f.campaignName, changed });
+}, $apis.requireAuth("users"));
 
 // ── Notes ──────────────────────────────────────────────────────────────────────────────────────────────────
 // Party log: "by" is the posting character's name and campaign its campaign, never what the browser says.
@@ -193,6 +221,8 @@ onRecordCreateRequest((e) => {
   }
   e.record.set("by", party ? ch.getString("name") : "");
   e.record.set("campaign", party ? ch.getString("campaign") : "");
+  // pins and "edited by the DM" are the campaign DM's (POST /api/journal/party, handouts_utils.js, #339)
+  if (!e.hasSuperuserAuth()) { e.record.set("pinned", false); e.record.set("dm_edit", false); }   // a restore keeps them
   e.next();
 }, "notes");
 // Edited note: the same tag check; the author name stays as it was.
@@ -200,7 +230,10 @@ onRecordUpdateRequest((e) => {
   require(`${__hooks}/ddb_utils.js`).assertPlainNote(e.record.getString("text")); require(`${__hooks}/ddb_utils.js`).assertPlainNote(e.record.getString("stitle"));
   // the same length cap as a new note, unless the text didn't change (ticking an old long to-do stays possible)
   if (!e.hasSuperuserAuth() && e.record.getString("text").length > 10000 && e.record.getString("text") !== e.record.original().getString("text")) throw new BadRequestError("{{plain:server.ddb.noteTooLong}}");
-  e.record.set("by", e.record.original().getString("by")); e.next(); }, "notes");
+  e.record.set("by", e.record.original().getString("by"));
+  // the DM's pin and "edited by the DM" stay as they were (only POST /api/journal/party sets them, #339)
+  if (!e.hasSuperuserAuth()) { e.record.set("pinned", e.record.original().getBool("pinned")); e.record.set("dm_edit", e.record.original().getBool("dm_edit")); }
+  e.next(); }, "notes");
 
 // ── Email codes double as sign-up ──────────────────────────────────────────────────────────────────────────
 // A code asked for an unknown email creates the account first (random password nobody knows; they can set one

@@ -6,6 +6,8 @@
 // then the goblin's attack and damage, then the wolf's attack. Checks: the goblin's rolls reach the DM's feed with their
 // numbers and the players only as a stub (no label, no dice, no total), its initiative stays off the players' strip
 // though the DM's turn order has it; the wolf's attack (the control) reaches the players in full; no page errors.
+// Then (#334) "Roll each" off and one type with two visible and two Hidden copies: initiative and a group save roll the
+// Hidden pair apart, behind the screen ("Raider ×2 (Hidden)" for the DM, a stub for the players), never "Raider ×4".
 // Screenshots: hiddenrolls-*.png in $OUT.
 // Run: node tools/test/web/e2e-hiddenrolls.js [server URL], or through bash tools/verify.sh e2e-hiddenrolls.
 const path = require('path'), { chromium } = require('playwright'), watch = require('./watch');
@@ -84,6 +86,73 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
   await a.waitForFunction(n => SR.feed.length > n, n1, { timeout: 8000 }).catch(() => {});
   f = await pfeed();
   ok('the wolf\'s attack reaches the players in full (label and total)', f.slice(n1).some(e => /Wolf: Scimitar/.test(e.l) && Number.isFinite(+e.t) && !e.h), f.slice(n1));
+
+  // ── #334: "Roll each" off, one type with visible and Hidden copies: the Hidden ones roll as their own group ──
+  // Before #334 the four raiders rolled together in the open as "Raider ×4", telling the players about two they can't see.
+  const mixed = { types: { hrty1: ty }, num: { hrty1: 4 }, init: {}, lair: false, copies: [
+    { id: 'hrr1', t: 'hrty1', name: 'Raider 1', max: 11, hp: 11, cond: [], lu: 0, sp: [] },
+    { id: 'hrr2', t: 'hrty1', name: 'Raider 2', max: 11, hp: 11, cond: [], lu: 0, sp: [] },
+    { id: 'hrr3', t: 'hrty1', name: 'Raider 3', max: 11, hp: 11, cond: [], lu: 0, sp: [], vis: 'h' },
+    { id: 'hrr4', t: 'hrty1', name: 'Raider 4', max: 11, hp: 11, cond: [], lu: 0, sp: [], vis: 'h' }] };
+  ok('the mixed fight is on the account (two raiders Hidden)', (await call(d, '/api/foes/fight', { table: tid, fight: mixed })).s === 200);
+  // this device's copy of the first fight goes, so the reload takes the account's (as a fresh device would)
+  await d.evaluate(t => { localStorage.removeItem('dm-foes-fight-' + t); const s = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'); if (s.f) delete s.f[t]; localStorage.setItem('dm-foes-sync', JSON.stringify(s)); }, tid);
+  await d.reload(); await d.waitForSelector('#dmfoes'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 4, null, { timeout: 10000 });
+  await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes');
+  if (await d.getAttribute('#foeeach', 'aria-checked') === 'true') await d.click('#foeeach');
+  ok('"Roll each" is off and "Behind the screen" still off', await d.getAttribute('#foeeach', 'aria-checked') !== 'true' && await d.getAttribute('#foehid', 'aria-checked') !== 'true');
+  const n2 = (await pfeed()).length;
+  await d.waitForSelector('#foeinit:not([disabled])'); await d.click('#foeinit');
+  await d.waitForFunction(() => /Raider ×2 \(Hidden\)/.test(document.querySelector('#dmturns') && document.querySelector('#dmturns').textContent), null, { timeout: 15000 }).catch(() => {});
+  const order2 = await d.evaluate(() => [...document.querySelectorAll('#dmturns .dmturnl li')].map(e => e.textContent).join(' | '));
+  ok('the DM\'s turn order has two raider rows: the visible pair and the Hidden pair', /Raider ×2 \(Hidden\)/.test(order2) && /Raider ×2(?! \(Hidden)/.test(order2) && !/×4/.test(order2), order2);
+  await a.waitForFunction(n => SR.feed.length >= n + 2, n2, { timeout: 8000 }).catch(() => {});
+  f = await pfeed(); let fresh2 = f.slice(n2);
+  ok('the players see "Initiative Raider ×2" in the open, and one stub for the Hidden pair', fresh2.filter(e => /^Initiative Raider ×2$/.test(e.l) && !e.h && Number.isFinite(+e.t)).length === 1 && fresh2.filter(e => e.h && !e.l && e.t === undefined).length === 1, fresh2);
+  ok('…and nothing in their feed counts four raiders or names the Hidden ones', !f.some(e => /×4|Hidden|Raider [34]/.test(e.l)), fresh2);
+  ok('the players\' turn strip has the visible pair only', await a.waitForFunction(() => { const s = JSON.stringify(TR.turns || {}); return /Raider ×2/.test(s) && !/Hidden\)|×4/.test(s); }, null, { timeout: 8000 }).then(() => true).catch(() => false), await a.evaluate(() => JSON.stringify(TR.turns || {})));
+
+  // ── #334: a group save on the same mixed group ──
+  const n3 = (await pfeed()).length;
+  await d.click('#foegs'); await d.fill('#foegsdc', '12'); await d.click('#foegsgo');
+  await d.waitForFunction(() => !document.querySelector('#foegsgo[disabled]'), null, { timeout: 10000 }).catch(() => {});
+  await a.waitForFunction(n => SR.feed.length >= n + 2, n3, { timeout: 8000 }).catch(() => {});
+  f = await pfeed(); const fresh3 = f.slice(n3);
+  ok('the group save: the visible pair\'s roll in the open (2 dice), one stub for the Hidden pair', fresh3.filter(e => /save DC 12: Raider ×2$/.test(e.l) && !e.h).length === 1 && fresh3.filter(e => e.h && !e.l && e.t === undefined).length === 1 && fresh3.length === 2, fresh3);
+  ok('…and no save in their feed counts four raiders or names the Hidden ones', !fresh3.some(e => /×4|Hidden|Raider [34]/.test(e.l)), fresh3);
+  const df2 = await dmf();
+  ok('the DM\'s own feed holds the Hidden pair\'s initiative and save by name', df2.some(e => /Initiative Raider ×2 \(Hidden\)/.test(e.l)) && df2.some(e => /save DC 12: Raider ×2 \(Hidden\)/.test(e.l)), df2.slice(-6));
+  await d.screenshot({ path: path.join(OUT, 'hiddenrolls-mixed-dm-1280.png') });
+  await a.screenshot({ path: path.join(OUT, 'hiddenrolls-mixed-player-390.png') });
+
+  // ── #338 meets #334: a copy under the board's fog of war rolls apart too (reviewer of batch i, 24 Nov) ──
+  // Three open raiders, one of them standing on a fully fogged map: before the fix they rolled together in the open as
+  // "Raider ×3", and that row stayed on the players' strip, telling them about one they can't see.
+  ok('a board with a grid', (await call(d, '/api/board/layout', { table: tid, grid: { sq: 100, ox: 0, oy: 0, show: true } })).s === 200);
+  const up = await d.evaluate(async t => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
+    const c = document.createElement('canvas'); c.width = 400; c.height = 400; c.getContext('2d').fillRect(0, 0, 400, 400);
+    const bl = await new Promise(r => c.toBlob(r, 'image/jpeg')); const fd = new FormData(); fd.append('file', bl, 'm.jpg');
+    const r = await fetch('/api/board/map/' + t, { method: 'POST', headers: { Authorization: tk }, body: fd }); return r.status; }, tid);
+  const fogged = { types: { hrty1: ty }, num: { hrty1: 3 }, init: {}, lair: false, copies: [
+    { id: 'hrf1', t: 'hrty1', name: 'Raider 1', max: 11, hp: 11, cond: [], lu: 0, sp: [] },
+    { id: 'hrf2', t: 'hrty1', name: 'Raider 2', max: 11, hp: 11, cond: [], lu: 0, sp: [] },
+    { id: 'hrf3', t: 'hrty1', name: 'Raider 3', max: 11, hp: 11, cond: [], lu: 0, sp: [] }] };
+  ok('a fight of three open raiders', (await call(d, '/api/foes/fight', { table: tid, fight: fogged })).s === 200);
+  const placed = await call(d, '/api/board/layout', { table: tid, place: [{ k: 'f', id: 'hrf1', x: 10, y: 1, sz: 1, sp: 6 }, { k: 'f', id: 'hrf2', x: 11, y: 1, sz: 1, sp: 6 }, { k: 'f', id: 'hrf3', x: 1, y: 1, sz: 1, sp: 6 }] });
+  const mid = await call(d, '/api/collections/board_maps/records?filter=' + encodeURIComponent('board="' + ((placed.j || {}).board || {}).id + '"'));
+  const fogR = await call(d, '/api/board/fog', { table: tid, fog: { [((mid.j || {}).items || [{}])[0].id]: '*' } });
+  ok('…Raider 3 stands on the map, the map is all fog: it is under fog for the DM', up === 200 && fogR.s === 200 && ((fogR.j || {}).fogged || { t: [] }).t.map(x => x.id).join() === 'hrf3', [up, fogR]);
+  await d.evaluate(t => { localStorage.removeItem('dm-foes-fight-' + t); const s = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'); if (s.f) delete s.f[t]; localStorage.setItem('dm-foes-sync', JSON.stringify(s)); }, tid);
+  await d.reload(); await d.waitForSelector('#dmfoes'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 3, null, { timeout: 10000 });
+  await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes');
+  if (await d.getAttribute('#foeeach', 'aria-checked') === 'true') await d.click('#foeeach');
+  const n4 = (await pfeed()).length;
+  await d.waitForSelector('#foeinit:not([disabled])'); await d.click('#foeinit');
+  await a.waitForFunction(n => SR.feed.length >= n + 2, n4, { timeout: 8000 }).catch(() => {});
+  f = await pfeed(); const fresh4 = f.slice(n4);
+  ok('the players see "Initiative Raider ×2" in the open and a stub for the fogged one, never ×3', fresh4.filter(e => /^Initiative Raider ×2$/.test(e.l) && !e.h).length === 1 && fresh4.filter(e => e.h && !e.l).length === 1 && !fresh4.some(e => /×3|Raider 3/.test(e.l)), fresh4);
+  await a.waitForFunction(() => /Raider ×2/.test(JSON.stringify(TR.turns || {})), null, { timeout: 8000 }).catch(() => {});
+  ok('…and their turn strip holds no ×3 and no Raider 3', !/×3|Raider 3/.test(await a.evaluate(() => JSON.stringify(TR.turns || {}))), await a.evaluate(() => JSON.stringify(TR.turns || {})));
 
   ok('no page errors', !a.errs.length && !d.errs.length, a.errs.concat(d.errs));
   await b.close();

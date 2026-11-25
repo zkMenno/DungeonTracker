@@ -70,7 +70,9 @@ routerAdd("GET", "/api/foes/fight", (e) => {
   let t; try { t = $app.findRecordById("tables", tid); } catch (_) { throw nope(); }
   if (t.getString("dm") !== me) throw nope();
   let r = null; try { r = $app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: tid, me }); } catch (_) {}
-  return e.json(200, r ? { id: r.id, v: r.getInt("v"), fight: r.get("data") } : { id: "", v: 0, fight: null });
+  // fogged: the enemies standing under the board's fog of war (#338), which the DM's board shows dimmed and whose
+  // rolls the DM screen keeps behind the screen
+  return e.json(200, r ? { id: r.id, v: r.getInt("v"), fight: r.get("data"), fogged: require(`${__hooks}/board_hooks.js`).fogOf(r) } : { id: "", v: 0, fight: null, fogged: { t: [], f: [] } });
 }, $apis.requireAuth("users"));
 
 routerAdd("POST", "/api/foes/fight", (e) => {
@@ -97,11 +99,13 @@ routerAdd("POST", "/api/foes/fight", (e) => {
     r.set("data", fight); r.set("v", r.getInt("v") + 1); tx.save(r);
     out = { id: r.id, v: r.getInt("v"), fight };
     // what players may know of it, on the map-mode board (decision 1); never a reason for the DM's save to fail (review, 18 Nov)
-    try { require(`${__hooks}/board_hooks.js`).foesToBoard(tx, tid, fight); } catch (err) { console.log("board foes: " + err); }
+    let under = [];   // the copies under the board's fog (#338): hidden from players like a Hidden one
+    try { under = require(`${__hooks}/board_hooks.js`).foesToBoard(tx, tid, fight, r) || []; } catch (err) { console.log("board foes: " + err); }
+    try { out.fogged = require(`${__hooks}/board_hooks.js`).fogOf(r); } catch (_) {}
     // an enemy the DM just hid (#263) leaves the players' turn strip now, not at the DM screen's next send
     try {
       const had = u.turnsOf(T);
-      if (had) { const bu = require(`${__hooks}/board_utils.js`), seen = bu.turnsSeen(had, fight, "{{plain:home.dm.hiddenRow}}");
+      if (had) { const bu = require(`${__hooks}/board_utils.js`), seen = bu.turnsSeen(had, require(`${__hooks}/board_fog.js`).fogHidden(fight, under), "{{plain:home.dm.hiddenRow}}");
         if (!bu.sameJson(seen, had)) { T.set("turns", seen); tx.save(T); } }   // key order aside (stored JSON comes back sorted: #329)
     } catch (err) { console.log("turns seen: " + err); }
   });

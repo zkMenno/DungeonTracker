@@ -33,8 +33,8 @@ const ICON = (()=>{
 function hpTile(){
   const c = hpColour();
   const low = S.hp < D.hpMax * 0.1;
-  return '<button class="vt hptile'+(low?' low':'')+'" data-act="hpmenu" aria-expanded="'+(drawerKind==='hp')+'" aria-label="{{attr:sheet.header.hpLabel hp='+S.hp+' max='+D.hpMax+' temp='+(S.temp?'{{attr:sheet.header.hpTemp n='+S.temp+'}}':'')+'}}" style="background:'+c.bg+';color:'+c.fg+';border-color:'+c.bg+'">'
-    + '<div class="k'+(S.hp<=0?'':' kh')+'">'+(S.hp<=0 ? (S.dsF>=3 ? '{{sheet.death.dead}}' : S.dsS>=3 ? '{{sheet.death.stable}}' : '{{sheet.header.down}}') : '<span class="kl">{{sheet.header.hitPoints}}</span><span class="ks" aria-hidden="true">{{sheet.header.hitPointsShort}}</span>')+'</div><div class="v'+(D.hpMax >= 100 || S.temp ? ' big' : '')+'">'+(S.hp<=0?'<span class="skull" aria-hidden="true">☠️</span>':ICON.hp)+'<span class="num">'+S.hp+'</span><small>/'+D.hpMax+'</small>'+(S.temp?'<small class="tmp">+'+S.temp+'</small>':'')+'</div></button>';
+  return '<button class="vt hptile'+(low?' low':'')+'" data-act="hpmenu" aria-expanded="'+(drawerKind==='hp')+'" style="background:'+c.bg+';color:'+c.fg+';border-color:'+c.bg+'">'
+    + '<div class="k'+(S.hp<=0?'':' kh')+'">'+(S.hp<=0 ? (S.dsF>=3 ? '{{sheet.death.dead}}' : S.dsS>=3 ? '{{sheet.death.stable}}' : '{{sheet.header.down}}') : '<span class="kl">{{sheet.header.hitPoints}}</span><span class="ks" aria-hidden="true">{{sheet.header.hitPointsShort}}</span>')+'</div><div class="v'+(D.hpMax >= 100 || S.temp ? ' big' : '')+'">'+(S.hp<=0?'<span class="skull" aria-hidden="true">☠️</span>':ICON.hp)+'<span class="num">'+S.hp+'</span><small>/'+D.hpMax+'</small>'+(S.temp?'<small class="tmp">+'+S.temp+'</small>':'')+'</div><span class="vh">{{sheet.page.hpTail}}</span></button>';
 }
 // HP drawer (restyled, Menno 8 Nov): the title, a health bar with "39/81" under it, a divider, then −5 / −1 / +1 / +5 /
 // Full and an amount box for Damage, Heal or Temp HP, with the last amounts used under it (hpRecentHtml)
@@ -273,13 +273,14 @@ document.addEventListener('click', e => {
 // take n damage: temp HP first, then HP (never below 0). Changes S only; the caller saves and repaints.
 // damage: temp HP first; damage taken while already at 0 HP is a failed death save (rules: any damage at 0 HP)
 function hurt(n){ const down = S.hp <= 0, t = Math.min(S.temp, n); S.temp -= t; S.hp = Math.max(0, S.hp - (n - t)); if (down && n - t > 0) S.dsF = Math.min(3, (S.dsF||0) + 1);
-  if (S.hp <= 0 && S.conc) S.conc = null; }   // falling unconscious ends concentration
+  if (S.hp <= 0 && S.conc) S.conc = null;   // falling unconscious ends concentration
+  else if (S.conc && n > 0) ccAdd(n); }   // still up and concentrating: the CON save prompt (§8b, #346)
 // the vitals tile row: HP, AC, speed, initiative (each opens its drawer) and 🎲 Roll (Quick roll, §18d)
 function vitalsHtml(){
   return hpTile() + statsTile()
-    + '<button type="button" class="vt tile" data-term="Armour Class" aria-expanded="'+(drawerKind==='term:Armour Class')+'" aria-label="{{attr:sheet.header.armourClassExplain ac='+D.ac+'}}"><div class="k ka"><span class="kl">{{sheet.header.armour}}</span><span class="ks" aria-hidden="true">{{sheet.header.armourShort}}</span></div><div class="v">'+ICON.ac+D.ac+'</div></button>'
-    + '<button type="button" class="vt tile'+(effSpeed() !== D.speedM ? ' cut' : '')+'" data-term="Speed" aria-expanded="'+(drawerKind==='term:Speed')+'" aria-label="{{attr:sheet.header.speedMetresExplain m='+effSpeed()+'}}"><div class="k">{{sheet.header.speed}}</div><div class="v">'+ICON.speed+'<span data-u="m">'+effSpeed()+'</span><small data-uu="m">m</small></div></button>'
-    + '<button type="button" class="vt tile" data-term="Initiative" aria-expanded="'+(drawerKind==='term:Initiative')+'" aria-label="{{attr:sheet.header.initiativeExplain bonus='+sgn(D.initiative)+'}}"><div class="k ki"><span class="kl">{{sheet.header.initiative}}</span><span class="ks" aria-hidden="true">{{sheet.header.initiativeShort}}</span></div><div class="v">'+ICON.init+sgn(D.initiative)+'</div></button>'
+    + '<button type="button" class="vt tile" data-term="Armour Class" aria-expanded="'+(drawerKind==='term:Armour Class')+'"><div class="k ka"><span class="kl">{{sheet.header.armour}}</span><span class="ks" aria-hidden="true">{{sheet.header.armourShort}}</span></div><div class="v">'+ICON.ac+D.ac+'</div><span class="vh">{{sheet.page.explainTail}}</span></button>'
+    + '<button type="button" class="vt tile'+(effSpeed() !== D.speedM ? ' cut' : '')+'" data-term="Speed" aria-expanded="'+(drawerKind==='term:Speed')+'"><div class="k">{{sheet.header.speed}}</div><div class="v">'+ICON.speed+'<span data-u="m">'+effSpeed()+'</span><small data-uu="m">m</small></div><span class="vh">{{sheet.page.explainTail}}</span></button>'
+    + '<button type="button" class="vt tile" data-term="Initiative" aria-expanded="'+(drawerKind==='term:Initiative')+'"><div class="k ki"><span class="kl">{{sheet.header.initiative}}</span><span class="ks" aria-hidden="true">{{sheet.header.initiativeShort}}</span></div><div class="v">'+ICON.init+sgn(D.initiative)+'</div><span class="vh">{{sheet.page.explainTail}}</span></button>'
     + '<button type="button" class="vt tile" data-act="rollflow" id="rollbtn" aria-expanded="'+rollBoxOpen+'" aria-label="{{attr:sheet.header.quickRollAnyCheck}}"><div class="k">{{sheet.header.roll}}</div><div class="v">🎲</div></button>';
 }
 // repaint the vitals row, and the HP value in an open HP drawer
@@ -320,7 +321,8 @@ function putHtml(el, html, outer){
 function paintVitals(){ const v = $('#vitals'); if (v && putHtml(v, vitalsHtml())) fitTiles(); const hv = $('#hpval'); if (hv) hv.textContent = hpVal(); paintHpBar();
   const cr = $('#condrow'); if (cr) putHtml(cr, condRow());   // the conditions row under the tiles (§12b)
   const cb = $('#condbtn'); if (cb && putHtml(cb, condBtn(), true)) fitHdr();   // and the header button's count (and whether its word fits)
-  const db = $('#dthbox'); if (db && drawerKind === 'hp') db.outerHTML = dsBox(); }
+  const db = $('#dthbox'); if (db && drawerKind === 'hp') db.outerHTML = dsBox();
+  if (typeof ccPaint === 'function') ccPaint(); }   // an open concentration check, from here or another device (§8b, #346)
 
 // ── Tile values that always fit ────────────────────────────────────────────────────────────────────────────
 // A tile's value never clips (UX review, 8 Nov 2026: Speed "13.5 m" showed as "13 ." at 390 px, HP "111/111" ran past

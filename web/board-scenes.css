@@ -1,0 +1,58 @@
+/* ── Saved scenes and stickers on the map-mode board (web/board-scenes.js, #344) ───────────────────────────────── */
+/* Stickers live in the board's world (they pan and zoom with it), under the fog and the tokens: players never touch
+   them; the DM drags them only while the 🧩 Stickers panel is open (.edit). The drag follows the finger 1:1 and lands
+   on release, no animation (DESIGN.md §3: a direct manipulation). The two panels take the board's panel look on the
+   left, like the handouts, one at a time; on a phone the same bottom card. 44 px tap targets, hover only on a mouse. */
+.bstickers{position:absolute;left:0;top:0;width:0;height:0;overflow:visible;pointer-events:none}
+.bstk{position:absolute;left:0;top:0;transform-origin:center;display:grid;place-items:center;user-select:none;-webkit-user-select:none}
+.bstke{font-size:var(--fs,40px);line-height:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.bstk img{width:100%;height:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.bstickers.edit .bstk{pointer-events:auto;cursor:grab;touch-action:none;outline:1px dashed color-mix(in srgb,var(--brass) 60%,transparent);outline-offset:-1px;border-radius:6px}
+.bstickers.edit .bstk.sel{outline:2px solid var(--brass);outline-offset:2px}
+.bstickers.edit .bstk.drag{cursor:grabbing;opacity:.85}
+
+.bscpanel{left:calc(env(safe-area-inset-left) + 12px);right:auto;transform-origin:top left;z-index:26;max-height:calc(100dvh - 160px);overflow-y:auto;overscroll-behavior:contain;padding:14px 16px}
+@media (max-width:640px){ .bscpanel{left:8px;right:8px;width:auto;max-height:60dvh;transform-origin:bottom center} }
+.bscpanel .bphead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.bskh2{font-size:1.125rem;margin-right:auto;min-width:0;overflow-wrap:anywhere}
+.bskh2 .emo{margin-right:.35em}
+.bskh{font-size:1rem;margin:14px 0 6px}
+.bscpanel .btn.small{min-height:44px;padding:6px 14px}
+.bscpanel .btn.danger{border-color:var(--hp);color:var(--hp)}
+.bskrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bskrow.end{justify-content:flex-end}
+.bskset{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px}
+.bskb{font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:6px 4px;width:100%;min-height:64px;
+  display:grid;justify-items:center;align-content:center;gap:2px;cursor:pointer;transition:transform var(--t-press) var(--ease-out),border-color var(--t-small) ease}
+.bskb:active{transform:scale(.97)}
+.bskb:disabled{opacity:.55;cursor:default}
+.bskb .small{line-height:1.2;text-align:center;overflow-wrap:anywhere}
+.bskemo{font-size:1.75rem;line-height:1}
+.bskb img{width:40px;height:40px;object-fit:contain}
+.bskown{display:grid;gap:4px}
+.bsktools{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:grid;gap:6px}
+.bsktools p{margin:0}
+.bsktools .bskrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.bsktools .btn.small{padding:6px 4px}
+.bskquota{margin:10px 0 0;font-variant-numeric:tabular-nums}
+.bskmsg{margin:8px 0 0}
+.bskmsg:empty{display:none}
+.bskmsg.bad{color:var(--hp)}
+
+.bsclist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.bscrow{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px;min-width:0}
+.bscrow p{margin:0}
+.bscname{display:grid;gap:2px;min-width:0}
+.bscn{font-weight:600;overflow-wrap:anywhere}
+.bscnote{color:var(--muted);overflow-wrap:anywhere}
+.bscundo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between;border:1px solid var(--brass);border-radius:12px;padding:8px 10px;margin-bottom:10px}
+.bscundo p{margin:0;flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
+.bscedit{display:grid;gap:6px}
+.bsclab{display:grid;gap:4px;margin-bottom:4px}
+.bsclab input,.bsclab textarea{font:inherit;font-size:1rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;box-sizing:border-box;width:100%}
+.bsclab textarea{resize:vertical;min-height:88px}
+.bsclab input:focus-visible,.bsclab textarea:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
+.bscadd{margin-top:4px}
+.bscadd p{margin:0 0 8px}
+@media (hover:hover) and (pointer:fine){ .bskb:not(:disabled):hover{border-color:var(--brass)} }
+.bskb:focus-visible{outline:2px solid var(--brass);outline-offset:2px}

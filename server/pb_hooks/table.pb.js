@@ -11,7 +11,8 @@
 //   • code tables (2b), for groups outside a D&D Beyond campaign: POST /api/tables (make), /join, /leave, /kick,
 //     /code (a new join code), /delete; /join also finds a table for the Join QR and /map (#287, campaign tables too)
 //   • POST /api/tables/turns: the DM's turn order, for the players' sheets (migration 1763300000_turn_order.js); it also
-//     ends spell areas on the map-mode board whose rounds have run out (map mode phase 2, board_fx.js)
+//     ends spell areas on the map-mode board whose rounds have run out (map mode phase 2, board_fx.js) and the seated
+//     characters' condition timers (#346, board_utils.js timersUp)
 //   • a clean-up every 15 minutes: old rolls, unused tables, turn orders untouched for 6 hours, DM codes older than a
 //     day, rate-limit counters
 // Each handler runs in its own VM and require()s table_utils.js itself.
@@ -461,7 +462,9 @@ routerAdd("POST", "/api/tables/turns", (e) => {
     // enemies the DM hides from the players (#263) leave the list, and "bloodied" goes for those shown by name only;
     // the DM screen does the same (dm.js turnsPublic), this makes sure of it (board_utils turnsSeen)
     let fight = null;
-    try { const f = $app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: t.id, me }); fight = JSON.parse(f.getString("data") || "null"); } catch (_) {}
+    try { const f = $app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: t.id, me }); fight = JSON.parse(f.getString("data") || "null");
+      // and those standing under the board's fog of war (#338), as if Hidden
+      fight = require(`${__hooks}/board_fog.js`).fogHidden(fight, require(`${__hooks}/board_hooks.js`).fogOf(f).t.map(x => x.id)); } catch (_) {}
     turns = require(`${__hooks}/board_utils.js`).turnsSeen(turns, fight, "{{plain:home.dm.hiddenRow}}");
   }
   let gone = false;
@@ -476,6 +479,17 @@ routerAdd("POST", "/api/tables/turns", (e) => {
         const r = rec && F.roundsUp(B.J(rec, "fx") || [], B.J(rec, "tokens") || [], turns);
         if (r) { rec.set("fx", r.fx); rec.set("tokens", r.tokens); rec.set("v", rec.getInt("v") + 1); tx.save(rec); }
       } catch (err) { console.log("board fx rounds: " + err); }
+      // #346: condition timers on the seated characters' trackers that have run out end here (board_utils timersUp);
+      // each changed tracker is saved as the DM's board saves it (field times, rev + 1), so the sheets merge it
+      try {
+        const BU = require(`${__hooks}/board_utils.js`), now = Date.now();
+        for (const m of tx.findRecordsByFilter("memberships", "table = {:t} && character != ''", "", 50, 0, { t: T.id })) {
+          let p; try { p = tx.findFirstRecordByFilter("play", "character = {:c}", { c: m.getString("character") }); } catch (_) { continue; }
+          let st; try { st = JSON.parse(p.getString("state") || "null"); } catch (_) { continue; }
+          if (!st || !st.ctm || typeof st.ctm !== "object" || !Object.keys(st.ctm).length) continue;
+          if (BU.timersUp(st, turns, now).length) { p.set("state", st); p.set("rev", p.getInt("rev") + 1); tx.save(p); }
+        }
+      } catch (err) { console.log("condition timers: " + err); }
     }
   });
   if (gone) throw nope();
@@ -485,7 +499,7 @@ routerAdd("POST", "/api/tables/turns", (e) => {
 // ── GET /api/tables ────────────────────────────────────────────────────────────────────────────────────────
 // ?character=<id> (yours): repairs its membership first, then the tables it's at. Without it: every table any of
 // your characters is at, or that you're the DM of. Each: {id, kind, name, dm (you are its DM), feed, dm_feed (only
-// for its DM), last (your last roll there), members: [{character, name}], character (yours, at that table),
+// for its DM), campaign (a campaign table's D&D Beyond id, for the home page's Campaigns tab, #321), last (your last roll there), members: [{character, name}], character (yours, at that table),
 // turns (the DM's turn order as the players see it, or null: everyone at the table reads it anyway, see /turns)}.
 routerAdd("GET", "/api/tables", (e) => {
   const u = require(`${__hooks}/table_utils.js`), me = e.auth.id, cid = String(e.request.url.query().get("character") || "");
@@ -523,7 +537,7 @@ routerAdd("GET", "/api/tables", (e) => {
     const code = t.getString("kind") === "code", manage = code && (isDm || t.getString("creator") === me);
     // a code table's code: everyone at it sees it (to invite friends); a kick changes it
     // a campaign table's join code too, for its Join QR (#287): everyone at it, like a code table's
-    out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), dm: isDm, has_dm: !!t.getString("dm"), code: code ? t.getString("code") : t.getString("kind") === "campaign" ? u.joinCode(t) : "", manage, made: code && t.getString("creator") === me, feed: feed("table"), dm_feed: isDm ? feed("dm") : "",
+    out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), campaign: t.getString("campaign"), dm: isDm, has_dm: !!t.getString("dm"), code: code ? t.getString("code") : t.getString("kind") === "campaign" ? u.joinCode(t) : "", manage, made: code && t.getString("creator") === me, feed: feed("table"), dm_feed: isDm ? feed("dm") : "",
       last: my ? String(my.get("last") || "") : "", character: my ? my.getString("character") : "", turns: u.turnsOf(t),
       members: (seats[tid] || []).slice(0, 50).map(m => Object.assign({ character: m.getString("character"), name: m.getString("name") },
         unv.has(m.getString("character")) ? { unv: true } : {})) });

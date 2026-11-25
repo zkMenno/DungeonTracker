@@ -15,6 +15,12 @@ const { chromium } = require('playwright'), watch = require('./watch');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 (async () => {
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  // the earlier board tests of a long run on one server use up most of 127.0.0.1's 240 /api/board/ calls a minute, and
+  // the renames here then got 429s (#337): saving the rate limits unchanged resets PocketBase's per-address counters
+  // (as boardhosttest, jointest and feedbacktest do)
+  { const su = await watch.su(B), H = { 'content-type': 'application/json', Authorization: su };
+    const cur = await (await fetch(B + '/api/settings', { headers: H })).json();
+    await fetch(B + '/api/settings', { method: 'PATCH', headers: H, body: JSON.stringify({ rateLimits: cur.rateLimits }) }); }
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
   const make = async (email, view, touch) => {

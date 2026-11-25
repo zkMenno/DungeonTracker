@@ -75,7 +75,8 @@ function notesPanel(){
     + '<section class="card"><div class="cardhead"><div class="chips" id="notefilters"></div></div><div class="notelist" id="notelist"><p class="muted" style="margin:0">{{sheet.notes.loadingNotes}}</p></div></section>';
 }
 // Repaints the note list, filters and the where-it's-saved line. Notes still saving show "saving…".
-// On the party log, notes by other characters (mine === false) can't be edited or deleted here; on a shared read-only
+// On the party log the DM's pinned entries come first, marked, and a DM's correction says so (#339). Notes by other
+// characters (mine === false) can't be edited or deleted here; on a shared read-only
 // sheet (VIEW) none can, so no Edit, Delete or tick buttons show (#314: the server refused them anyway).
 function paintNotes(){
   const list = $('#notelist'); if (!list) return; paintSession();
@@ -85,7 +86,7 @@ function paintNotes(){
   const fl = $('#notefilters'); if (fl) fl.innerHTML = f('all','{{sheet.notes.allCount n='+NOTES.length+'}}') + f('story','{{sheet.notes.story2}}') + f('todo','{{sheet.notes.toDo}}'+(open?' {{sheet.notes.openCount n='+open+'}}':''));
   if (!notesReady) return;
   const shown = NOTES.filter(n => noteFilter==='all' || n.kind===noteFilter)
-    .sort((a,b) => (noteFilter==='todo' ? (a.done-b.done) : 0) || (b.at - a.at));
+    .sort((a,b) => (noteScope==='party' ? (!!b.pinned - !!a.pinned) : 0) || (noteFilter==='todo' ? (a.done-b.done) : 0) || (b.at - a.at));   // the DM's pins first (#339)
   if (!shown.length) { list.innerHTML = '<p class="muted" style="margin:0">'+(NOTES.length ? '{{sheet.notes.nothingHereYet}}' : '{{sheet.notes.theLogIsEmpty name='+esc(FIRST_NAME)+'}}')+'</p>'; return; }
   list.innerHTML = shown.map(n => {
     const date = noteHead(n);
@@ -96,6 +97,9 @@ function paintNotes(){
       + (n.kind==='todo' && VIEW ? '<button class="check" disabled tabindex="-1" aria-pressed="'+!!n.done+'" aria-label="'+(n.done?'{{attr:sheet.notes.markNotDone}}':'{{attr:sheet.notes.markDone}}')+'">'+(n.done?'✓':'')+'</button>' : n.kind==='todo' ? '<button class="check" data-act="notedone" data-id="'+esc(n.id)+'" aria-pressed="'+!!n.done+'" aria-label="'+(n.done?'{{attr:sheet.notes.markNotDone}}':'{{attr:sheet.notes.markDone}}')+'">'+(n.done?'✓':'')+'</button>' : '<span class="storymark" aria-hidden="true"></span>')
       + '<div class="nbody"><div class="nmeta"><span class="chip '+(n.kind==='todo'?'brass':'')+'">'+(n.kind==='todo'?'{{sheet.notes.toDo}}':'{{sheet.notes.story2}}')+'</span><span class="small muted">'+date+(pendingIds.has(n.id)?' {{sheet.notes.saving}}':'')+'</span>'
       + (n.by && noteScope === 'party' ? '<span class="small nby">'+esc(n.by)+'</span>' : '')
+      // the campaign DM's marks on the party log (#339, POST /api/journal/party): pinned, and corrected by the DM
+      + (noteScope === 'party' && n.pinned ? '<span class="chip brass npin">{{sheet.notes.pinnedByDm}}</span>' : '')
+      + (noteScope === 'party' && n.dm_edit ? '<span class="small muted ndmedit">{{sheet.notes.editedByDm}}</span>' : '')
       + (VIEW || editing===n.id || (noteScope === 'party' && n.mine === false) ? '' : '<span class="nact"><button class="linkbtn" data-act="noteedit" data-id="'+esc(n.id)+'">{{sheet.notes.edit}}</button><button class="linkbtn" data-act="notedel" data-id="'+esc(n.id)+'">{{sheet.notes.delete}}</button></span>')
       + '</div>'+body+'</div></article>';
   }).join('');

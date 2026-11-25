@@ -144,8 +144,8 @@
       "Button on a gear row: drop the item",
       "Shown when there is one."
     ],
-    "dropOneName": "Screen-reader label: Drop one {name}",
-    "dropItName": "Screen-reader label: Drop {name}",
+    "dropOneName": "Screen-reader label: Drop one: {name} (starts with the button's visible words)",
+    "dropItName": "Screen-reader label: Drop it: {name} (starts with the button's visible words)",
     "droppedOne": "Short note after dropping one of a stack",
     "droppedIt": "Short note after dropping the last one",
     "lostTitle": "Title of the folded card with dropped gear",

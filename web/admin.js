@@ -163,9 +163,12 @@
         f.onsubmit = async ev => { ev.preventDefault(); busy(f, true);
           try { const r = await api('/api/admin/recovery/new', { method: 'POST', body: { code: f.code.value } }); const s2 = saved(); if (s2) { s2.record.recoveryLeft = r.codes.length; keep(s2); } paintCodes(r.codes); }
           catch (e) { busy(f, false); fail(rb, e); } }; };
+      // the code emails today: the server sends "1 / 100000"; shown as "1 of 100 000" (#108, sweep #67 item 21)
+      const grp = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+      const mailOf = v => { const m = /^\s*(\d+)\s*\/\s*(\d+)\s*$/.exec(String(v == null ? '' : v)); return m ? '{{admin.panel.ofBudget sent='+grp(m[1])+' budget='+grp(m[2])+'}}' : (v == null ? v : esc(v)); };
       let o; try { o = await api('/api/admin/overview'); } catch (e) { const b = el.querySelector('#admnums'); if (b) b.innerHTML = '<p>{{admin.panel.couldnTLoad error=' + esc(e && e.message) + '}}</p>'; return; }
       const c = o.counts || {}, N = [['{{admin.panel.accounts}}', c.users], ['{{admin.panel.verifiedEmails}}', c.verified], ['{{admin.panel.newThisWeek}}', c.newUsers7d], ['{{admin.panel.characters}}', c.characters],
-        ['{{admin.panel.sharedWithParty}}', c.sharedParty], ['{{admin.panel.sharedWithAll}}', c.sharedAll], ['{{admin.panel.notes}}', c.notes], ['{{admin.panel.feedback}}', c.feedback], ['{{admin.panel.emailsToday}}', c.mailToday]];
+        ['{{admin.panel.sharedWithParty}}', c.sharedParty], ['{{admin.panel.sharedWithAll}}', c.sharedAll], ['{{admin.panel.notes}}', c.notes], ['{{admin.panel.feedback}}', c.feedback], ['{{admin.panel.emailsToday}}', mailOf(c.mailToday)]];
       el.querySelector('#admnums').innerHTML = N.map(([k, v]) => '<div class="admnum"><b class="num">' + (v == null ? '–' : v) + '</b><span>' + k + '</span></div>').join('');
       paintCharts(o.charts);
     }
@@ -247,7 +250,7 @@
     const fbGone = c => { if (!c) return ''; const d = new Date(new Date(c.replace(' ', 'T')).getTime() + 90 * 864e5);
       return '<span class="small muted admfbgone">{{admin.fb.goesOn date=' + esc(d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })) + '}}</span>'; };
     const fbItem = f => '<article class="admfbi" data-id="' + esc(f.id) + '"><div class="admfbh"><span class="chip">' + (FBKIND[f.kind] || esc(f.kind)) + '</span>'
-        + '<span class="small muted">' + esc(when(f.created)) + (f.by ? ', ' + esc(f.by) : '') + (f.page ? ', ' + esc(f.page) : '')
+        + '<span class="small muted">' + esc(when(f.created)) + (f.by ? ', ' + esc(f.by) : '') + (f.page ? ', ' + (f.page === '/' ? '{{admin.fb.frontPage}}' : esc(f.page)) : '')
         + (f.issue ? ', <a href="https://github.com/zkMenno/DungeonTracker/issues/' + Number(f.issue) + '" target="_blank" rel="noopener">#' + Number(f.issue) + '</a>' : '') + '</span>'
         + '<span class="admfbact"><label class="admfbs"><span class="sr-only">{{admin.fb.status}}</span><select data-st>' + FBST.map(([v, t]) => '<option value="' + v + '"' + (v === f.status ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>'
         + '<button class="btn small" type="button" data-del="' + esc(f.id) + '">{{admin.fb.delete}}</button></span></div>'
@@ -356,7 +359,7 @@
     const SORTS = [['joined', '{{admin.players.sortJoined}}', '{{admin.players.newestFirst}}'], ['active', '{{admin.players.sortActive}}', '{{admin.players.orderActive}}'],
       ['chars', '{{admin.players.sortChars}}', '{{admin.players.orderChars}}']];
     const playersCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">👥</span>{{admin.players.players}}</h2>'
-      + '<form class="admfind" role="search"><input type="search" name="q" maxlength="100" autocomplete="off" aria-label="{{attr:admin.players.nameOrEmail}}" placeholder="{{attr:admin.players.nameOrEmail}}">'
+      + '<form class="admfind" role="search" aria-label="{{attr:admin.players.searchPlayers}}"><input type="search" name="q" maxlength="100" autocomplete="off" aria-label="{{attr:admin.players.nameOrEmail}}" placeholder="{{attr:admin.players.nameOrEmail}}">'
       + '<select name="show" aria-label="{{attr:admin.players.show}}">' + SHOWS.map(([k, t]) => '<option value="' + k + '">' + t + '</option>').join('') + '</select>'
       + '<select name="sort" aria-label="{{attr:admin.players.sort}}">' + SORTS.map(([k, t]) => '<option value="' + k + '">' + t + '</option>').join('') + '</select>'
       + '<button class="btn primary" type="submit">{{admin.players.search}}</button></form>'
@@ -452,7 +455,7 @@
     // private. Nothing is deleted (Menno, 11 Nov); server side: admin.pb.js, "Copies of a character".
     const copiesCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🪞</span>{{admin.copies.title}}</h2>'
       + '<p class="small muted">{{admin.copies.why}}</p>'
-      + '<form class="admfind admcopyfind" role="search"><input type="search" name="ddb" maxlength="120" autocomplete="off" aria-label="{{attr:admin.copies.number}}" placeholder="{{attr:admin.copies.number}}">'
+      + '<form class="admfind admcopyfind" role="search" aria-label="{{attr:admin.copies.findCopies}}"><input type="search" name="ddb" maxlength="120" autocomplete="off" aria-label="{{attr:admin.copies.number}}" placeholder="{{attr:admin.copies.number}}">'
       + '<button class="btn primary" type="submit">{{admin.copies.find}}</button></form>'
       + '<div id="admcopies" aria-live="polite"></div><p class="small admerr" id="admcerr" role="alert"></p></section>';
     function bindCopies(){

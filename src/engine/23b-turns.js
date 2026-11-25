@@ -11,11 +11,13 @@
    "Your turn!" once (say(), §2), and the strip pulses (not with reduced motion).
    Only for the table rolls go to (SR.table, §23), on your own sheet in the web app (not shared, copied or try-out
    sheets). A fight the DM hasn't touched for 6 hours is treated as over (a forgotten fight shouldn't stay forever).
-   Defines: TR, trWatch, trStrip, trPaint, trToggle.  Relies on: SR (§23), window.SHEET.watchTable (web/sheet-boot.js),
+   #346: on your turn the phone buzzes where it can and a banner shows ("Your turn!"), and "You're next" one turn
+   before; ☰ → Your turn alerts turns both off on this device (turnAlert, turnAlertsOn).
+   Defines: TR, trWatch, trStrip, trPaint, trToggle, turnAlert, turnAlertsOn.  Relies on: SR (§23), window.SHEET.watchTable (web/sheet-boot.js),
    esc, $, say (§2), VIEW (§3), reduceMotion (§4).
    ============================================================================ */
 // var, not const: render() (§13) draws the strip's box and may run before this section has loaded
-var TR = { turns: null, unsub: null, open: false, table: '', key: '' };
+var TR = { turns: null, unsub: null, open: false, table: '', key: '', nkey: '' };
 const TR_STALE = 6 * 3600000;
 // the strip can show: your own sheet in the web app, at a table
 const trOn = () => !!(window.SHEET && window.SHEET.watchTable && typeof SR !== 'undefined' && SR && SR.table && !VIEW && !window.SHEET.copy && !window.SHEET.trial);
@@ -51,6 +53,44 @@ function trSet(v, quiet){
   const now = !!TR.key && TR.key !== was && !quiet;
   trPaint(now);
   if (now) say('{{plain:sheet.turns.sayYourTurn n=' + t.round + '}}');
+  // #346: the buzz and the banner. Your turn: each time it comes round (TR.key). "You're next": once per turn of yours
+  // to come (fight + the round that turn falls in), so a Hidden enemy's turn showing up in between ("A hidden figure")
+  // never buzzes a second time and says nothing the strip didn't. Nothing on the first read (quiet: opening the sheet).
+  const nk = t ? trNextKey(t) : '', nwas = TR.nkey; TR.nkey = nk;
+  const tm = typeof tmNudge === 'function' ? tmNudge(quiet) : '';   // condition timers: new counts, and "ends next round" (§12b, #346)
+  if (quiet) return;
+  if (now && turnAlertsOn()) turnAlert('mine', t.round, tm);
+  else if (nk && nk !== nwas && turnAlertsOn()) turnAlert('next', t.round, tm);
+  else if (tm) turnBanner('tm', '⏳', tm, '{{board.extras.tmSoonSub}}');
+}
+// the key of this character's coming turn when it's next in t (one before), else ''
+function trNextKey(t){
+  const L = t.list, n = L.length, me = window.SHEET && window.SHEET.character.id;
+  if (n < 2 || trMine(t) || L[(t.cur + 1) % n].c !== me) return '';
+  return t.since + ':' + (t.round + (t.cur + 1 >= n ? 1 : 0));
+}
+// ☰ → Your turn alerts (#346): on unless this device turned them off (localStorage dt-turn-alert, read by the board too)
+const turnAlertsOn = () => { try { return localStorage.getItem('dt-turn-alert') !== 'off'; } catch (_) { return true; } };
+// The banner across the top and, where the phone allows (Android Chrome; not iPhones), a buzz. Only while this page is
+// on screen: a sheet in a background tab stays quiet (the board, if that's what's showing, alerts instead).
+// kind 'mine' | 'next'. Tap or ✕ closes it; it goes by itself after 6 s (your turn) or 4 s.
+// (tm: a condition timer's nudge, §12b tmNudge, said on the banner's second line instead of the round)
+function turnAlert(kind, round, tm){
+  if (!turnAlertsOn() || document.visibilityState === 'hidden') return;
+  try { if (navigator.vibrate) navigator.vibrate(kind === 'mine' ? [180, 90, 180] : 90); } catch (_) {}
+  turnBanner(kind, kind === 'mine' ? '⚔️' : '⏭️', kind === 'mine' ? '{{board.extras.yourTurn}}' : '{{board.extras.youreNext}}', tm ? '⏳ ' + tm : '{{sheet.turns.round n=' + round + '}}');
+}
+// the banner itself (also the condition timers' nudge, §12b tmNudge): words already HTML
+function turnBanner(kind, emo, title, sub){
+  if (document.visibilityState === 'hidden') return;
+  const old = document.getElementById('turnalert'); if (old) old.remove();
+  const el = document.createElement('div'); el.id = 'turnalert'; el.className = 'turnalert pre ' + kind; el.setAttribute('role', 'status');
+  el.innerHTML = '<span class="emo" aria-hidden="true">' + emo + '</span><span class="tatxt"><b>' + title + '</b><span class="small">' + sub + '</span></span>'
+    + '<button type="button" class="x" aria-label="{{attr:board.extras.closeAlert}}">×</button>';
+  el.addEventListener('click', () => el.remove());
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.remove('pre'));
+  setTimeout(() => { if (el.isConnected) el.remove(); }, kind === 'next' ? 4000 : 6000);
 }
 
 // ── Drawing ────────────────────────────────────────────────────────────────────────────────────────────────

@@ -310,8 +310,11 @@ var serverTexts = map[string]string{
 	"portraitBusy":     "Lots of pictures arriving at once. Try again in a moment.",
 	"portraitOnlyHere": "A character’s own picture can only be changed from its sheet.",
 	// map-mode board maps (server/board_maps.go)
-	"mapTooBig": "That map is over 10 MB. Try a smaller one.",
-	"mapFull":   "This board has 5 maps already. Remove one first.",
+	"mapTooBig":    "That map is over 10 MB. Try a smaller one.",
+	"mapFull":      "This board has 5 maps already. Remove one first.",
+	"handoutFull":  "This table has 12 handouts already. Remove one first.",
+	"handoutQuota": "Your pictures and scenes fill your 100 MB. Remove some first.",
+	"stickerFull":  "You have 40 stickers of your own already. Remove one first.",
 	// an enemy type's own token picture (server/foe_pics.go)
 	"foePicTooBig": "That picture is over 10 MB. Try a smaller one.",
 	// feedback screenshots (server/feedback_shots.go)
@@ -417,10 +420,12 @@ func main() {
 
 	registerPortrait(app)      // only server/portrait.go writes characters.portrait
 	registerBoardMaps(app)     // map-mode board maps: private cache header (server/board_maps.go)
+	registerBoardHandouts(app) // handout pictures: the same private cache header (server/board_handouts.go, #339)
 	registerFeedback(app)      // only server/feedback_shots.go writes feedback screenshots (#188)
 	registerArt(app)           // only server/art_library.go adds art library pictures (#279)
 	registerRecordHooks(app)   // the characters enrich guard and the sign-in log (server/record_hooks.go, #88)
 	registerLivePings(app)     // notes and bestiary changes ping only their own topic (server/live_pings.go, #110)
+	registerBoardLive(app)     // map board pings and drawings, live only (server/board_live.go, #343)
 	registerRealtimeGuard(app) // live topics only for single records and the app's own pings (server/realtime_guard.go, #216)
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
@@ -457,11 +462,14 @@ func main() {
 		})
 		// Headers and the sign-in code tries, in Go so no request holds a JS engine for its whole life (above).
 		loadServerTexts(hooksDir)
-		portraitRoutes(se.Router) // own portraits (server/portrait.go)
-		boardMapRoutes(se.Router) // map-mode board maps (server/board_maps.go)
-		foePicRoutes(se.Router)   // enemy types' own token pictures (server/foe_pics.go)
-		feedbackRoutes(se.Router) // feedback screenshots (server/feedback_shots.go)
-		artRoutes(se.Router)      // art library pictures (server/art_library.go, #279)
+		portraitRoutes(se.Router)     // own portraits (server/portrait.go)
+		boardMapRoutes(se.Router)     // map-mode board maps (server/board_maps.go)
+		boardHandoutRoutes(se.Router) // handout pictures (server/board_handouts.go, #339)
+		boardStickerRoutes(se.Router) // the DM's own sticker pictures (server/board_stickers.go, #344)
+		foePicRoutes(se.Router)       // enemy types' own token pictures (server/foe_pics.go)
+		feedbackRoutes(se.Router)     // feedback screenshots (server/feedback_shots.go)
+		artRoutes(se.Router)          // art library pictures (server/art_library.go, #279)
+		boardLiveRoutes(se.Router)    // map board pings and drawings (server/board_live.go, #343)
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtHeaders", Func: securityHeaders})
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtJsGate", Func: jsGate}) // a rush waits here (server/js_gate.go)
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtOtpTries", Func: otpTries})

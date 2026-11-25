@@ -32,7 +32,7 @@ const bytes = v => encodeURIComponent(JSON.stringify(v)).replace(/%[0-9A-F]{2}/g
 const turnAt = turns => turns ? { s: Number(turns.since), r: Number(turns.round), c: Number(turns.cur) } : null;
 
 // One effect as the phone sends it, cleaned. raw: {sp, by, sh, a, w?, x, y, d?, on?, conc?, r? (rounds it lasts),
-// hue?, dt?, ob?, i? (instantaneous: an aiming guide)}. turns: the running turn order (or null), now: ms.
+// hue?, dt?, ob?, i? (instantaneous: an aiming guide), sv? ({ab, dc, half}: its save, #346)}. turns: the running turn order (or null), now: ms.
 // id and at come from the server. Returns the stored effect.
 function checkFx(raw, id, turns, now) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) bad("an effect is an object");
@@ -53,6 +53,9 @@ function checkFx(raw, id, turns, now) {
   } else o.until = null;
   o.hue = typeof raw.hue === "string" && /^[a-z]{1,12}$/.test(raw.hue) ? raw.hue : null;
   o.dt = raw.dt === true; o.ob = raw.ob === true;
+  // #346: the save the caster's sheet knows (ability, DC, half damage on a success), for "Ask for saves"; optional
+  if (raw.sv && typeof raw.sv === "object" && ["str", "dex", "con", "int", "wis", "cha"].indexOf(raw.sv.ab) >= 0 && Number.isInteger(raw.sv.dc) && raw.sv.dc >= 1 && raw.sv.dc <= 40)
+    o.sv = { ab: raw.sv.ab, dc: raw.sv.dc, half: raw.sv.half === true };
   o.at = now;
   return o;
 }

@@ -100,3 +100,19 @@ routerAdd("POST", "/api/admin/art/variant/{pack}/{monster}/{action}", (e) => {
   u.log(u.who(me), "art-" + action, k.monster, k.slug);
   return e.json(200, { item: a.variant(r, k) });
 });
+
+// GET /api/art-library → {items: [{pack, name, monster}]}: every approved picture of a live pack, for a DM picking an
+// art-library handout (#339, web/board-handouts.js; POST /api/board/handout op "art" checks the pick again). Signed-in
+// players only (the pictures themselves: GET /api/art/{pack}/{monster}). Approved art is the site's own, the same for
+// everyone, so the list says nothing about anyone. At most 2,000.
+routerAdd("GET", "/api/art-library", (e) => {
+  const packs = $app.findRecordsByFilter("art_packs", "status = 'live'", "sort,name", 50, 0);
+  const items = [];
+  for (const p of packs) {
+    for (const v of $app.findRecordsByFilter("art_variants", "pack = {:p} && status = 'approved' && approved != ''", "monster", 2000, 0, { p: p.id })) {
+      if (items.length >= 2000) break;
+      items.push({ pack: p.getString("slug"), name: p.getString("name"), monster: v.getString("monster") });
+    }
+  }
+  return e.json(200, { items });
+}, $apis.requireAuth("users"));

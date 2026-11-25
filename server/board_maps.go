@@ -77,6 +77,11 @@ func decodeMap(src []byte) (image.Image, string, error) {
 
 // makeMap turns an upload into the two stored JPEGs and the big one's size.
 func makeMap(src []byte) (big, small []byte, w, h int, err error) {
+	return makeSized(src, mapBig, mapSmall)
+}
+
+// makeSized: makeMap with other long sides (a handout, server/board_handouts.go: 2048 and 1024 px).
+func makeSized(src []byte, bigEdge, smallEdge int) (big, small []byte, w, h int, err error) {
 	img, format, err := decodeMap(src)
 	if err != nil {
 		return nil, nil, 0, 0, err
@@ -84,8 +89,8 @@ func makeMap(src []byte) (big, small []byte, w, h int, err error) {
 	// Copies kept to a minimum (review, 18 Nov): a picture that fits is drawn straight onto the parchment, with no
 	// resized clone in between; only a bigger one is scaled first, and the decoded upload is let go before turning it.
 	var src2 image.Image = img
-	if b := img.Bounds(); b.Dx() > mapBig || b.Dy() > mapBig {
-		src2 = imaging.Fit(img, mapBig, mapBig, imaging.Lanczos)
+	if b := img.Bounds(); b.Dx() > bigEdge || b.Dy() > bigEdge {
+		src2 = imaging.Fit(img, bigEdge, bigEdge, imaging.Lanczos)
 	}
 	img = nil
 	flat := image.NewNRGBA(image.Rect(0, 0, src2.Bounds().Dx(), src2.Bounds().Dy()))
@@ -107,7 +112,7 @@ func makeMap(src []byte) (big, small []byte, w, h int, err error) {
 	if big, err = enc(turned); err != nil {
 		return nil, nil, 0, 0, err
 	}
-	if small, err = enc(imaging.Fit(turned, mapSmall, mapSmall, imaging.Lanczos)); err != nil {
+	if small, err = enc(imaging.Fit(turned, smallEdge, smallEdge, imaging.Lanczos)); err != nil {
 		return nil, nil, 0, 0, err
 	}
 	return big, small, turned.Bounds().Dx(), turned.Bounds().Dy(), nil
@@ -324,9 +329,10 @@ func registerBoardMaps(app core.App) {
 // only what a board needs: the board routes it may use, the read API of the six collections a board reads, live
 // updates and files. Every other route answers 403 for it, whatever that route's own check says (a few routes take any
 // signed-in session). Reads still go through each collection's rules (pb_migrations/1764200040_board_links.js): this
-// is the second lock, and keeps routes added later closed to tablets. It runs right after PocketBase reads the
+// is the second lock, and keeps routes added later closed to tablets. Handouts (#339): the list (board_handouts) and
+// an art-library handout's picture (GET /api/art/…, approved pictures only); the handout routes stay closed to it. It runs right after PocketBase reads the
 // session and before the rate limiter, so a refused call costs nothing.
-var tabletOK = regexp.MustCompile(`^(POST /api/board/(open|move|undo|redo|cover)|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12})|GET /api/collections/(boards|board_maps|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
+var tabletOK = regexp.MustCompile(`^(POST /api/board/(open|move|undo|redo|cover)|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12})|GET /api/art/[a-z0-9][a-z0-9-]{0,29}/[a-z0-9][a-z0-9-]{0,59}|GET /api/collections/(boards|board_maps|board_handouts|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
 
 func tabletGate(e *core.RequestEvent) error {
 	if e.Auth == nil || e.Auth.Collection().Name != "board_guests" || tabletOK.MatchString(e.Request.Method+" "+e.Request.URL.Path) {
@@ -343,7 +349,7 @@ func boardMapRoutes(r *router.Router[*core.RequestEvent]) {
 
 // boardMapPath: requests that get the larger body limit mapBody (main's dtBodyLimit)
 func boardMapPath(method, p string) bool {
-	return method == http.MethodPost && strings.HasPrefix(p, "/api/board/map/")
+	return method == http.MethodPost && (strings.HasPrefix(p, "/api/board/map/") || strings.HasPrefix(p, "/api/board/handout-pic/"))
 }
 
 const mapBody int64 = mapMaxBytes + 64<<10

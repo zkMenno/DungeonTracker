@@ -108,7 +108,7 @@ function emojiFx(kind, short, cb){
 function fx(kind, then, dice, after){
   // numbers typed in from real dice (My own dice, §6c): the burst still plays, the app's dice don't
   const hasDice = dice && dice.length && !ownFx, spec = kind && FX[kind], aft = after && FX[after];
-  if (hasDice && window.d3Load) window.d3Load();   // three.js comes with the first roll (§6), while the burst plays
+  if (hasDice && window.d3Load && d3Can()) window.d3Load();   // three.js comes with the first roll (§6), while the burst plays
   if (typeof D3 !== 'undefined' && D3.stopRemote) D3.stopRemote();   // someone else's dice make way for your own roll (§23)
   // this action's sounds (§6d): its own sound with the burst, the dice as they go, a natural 20 / 1 once the result
   // shows; null = silent. No animation: all at once (now).

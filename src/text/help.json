@@ -38,7 +38,7 @@
     "h18": "Try a sample character",
     "p19": "No account needed. Tap <b>🎲 Try a sample character</b> on the front page and pick one. Roll, cast, take damage and rest: what you change stays on that device. Tap <b>Use my own character →</b> when you’re ready.",
     "h20": "Your home page",
-    "p21": "Your home page has four tabs: <b>🎲 Characters</b>, <b>🍻 Party</b>, <b>⚙️ Account</b> and <b>🗄️ Your data</b>. Each of your characters has a row with:",
+    "p21": "Your home page has four tabs: <b>🎲 Characters</b>, <b>🏰 Campaigns</b>, <b>⚙️ Account</b> and <b>🗄️ Your data</b>. Each of your characters has a row with:",
     "li22": "<b>☆ Playing now:</b> tap to pin the character to the top of your list.",
     "li23": "<b>Verify</b>, until it’s verified (see <a href=\"#sharing\">Sharing</a>).",
     "li24": "<b>A dropdown</b> for who can see your tracker.",
@@ -207,9 +207,9 @@
     "li12": "Come back and tap <b>Check</b>.",
     "p13": "It can take a minute to show. You can delete the code afterwards.",
     "h14": "Looking at someone’s sheet",
-    "p15": "Sheets shared with you are on the <b>🍻 Party</b> tab under <b>Shared with you</b>. They’re read-only: you see the tracker live, but only the owner can change it.",
+    "p15": "Each campaign your characters are in has a card on the <b>🏰 Campaigns</b> tab: your characters in it, who’s at its table, and the sheets shared with you under <b>Sheets shared with you</b>. Those are read-only: you see the tracker live, but only the owner can change it. Joined a campaign on D&D Beyond after adding the character? Tap <b>Refresh</b>.",
     "p16": "To play it yourself, tap <b>🎭 Play a copy</b>. You get a private copy on this device that works offline and never syncs. Its banner has <b>Open original</b>, <b>Recopy…</b> and <b>Delete copy</b>.",
-    "p17": "To bring friends in, use <b>Invite your party</b> on the Party tab."
+    "p17": "To bring friends in, use <b>Invite your party</b> on the Campaigns tab. To join a campaign, paste its D&D Beyond link or your DM’s table code into <b>Join a campaign</b> there."
   },
   "table": {
     "title": "Rolling with your table",
@@ -230,7 +230,7 @@
   },
   "dm": {
     "title": "The DM screen",
-    "p01": "Your players’ rolls live, and your own dice behind the screen. Open it from the <b>🍻 Party</b> tab: <b>Open the DM screen</b>.",
+    "p01": "Your players’ rolls live, and your own dice behind the screen. Open it with <b>🛡️ DM screen</b> at the top of your home page, or <b>Run as DM</b> on a campaign’s card on the <b>🏰 Campaigns</b> tab.",
     "h02": "Become a campaign’s DM",
     "p03": "At least one player must have verified their character first.",
     "li04": "Paste your D&D Beyond campaign link and tap <b>Check</b>.",

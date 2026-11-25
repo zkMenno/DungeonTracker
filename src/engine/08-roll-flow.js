@@ -642,12 +642,14 @@ function rollCheckMode(label, bonus, mode, opts){
   // edge: the mode came from a feature (Cloud Rune…, #189), so the card offers "Count only the first die" (chkfirst)
   const me = checkRoll = { label, bonus, mode, t:d20(mode), cmd:0, veil:true, why: (opts && opts.why) || '', edge: !!(opts && opts.edge) && mode !== 'norm' };
   if (opts && opts.ds) { me.ds = true; me.dsBefore = { s: S.dsS, f: S.dsF, hp: S.hp }; }
+  if (opts && opts.cc) { me.cc = opts.cc; me.ccBefore = S.conc; }
+  if (opts && opts.as) me.as = opts.as;   // an area save asked for from the board (§8b asAnswer, #346)   // the concentration check (§8b ccApply, #346)
   me.exh = me.ds ? condPen('save') : condPen(...condKindOf(label));   // 2024 exhaustion: −2 a level on every d20 test (§12b)
   chkEmoji = checkEmoji(label);
   paintCheck(false, true, 'next');
   afterShared({ dice: [{n:1, s:20}], mode: mode === 'norm' ? '' : mode, mod: bonus + me.exh, label, kind: me.ds ? 'save' : checkKind(label) },
     (res, srv) => { if (checkRoll !== me) return; if (res) me.t = srvD20(res); me.srv = res ? res.srv : srv; },
-    () => fx(label==='Initiative' ? 'init' : 'chk', () => { if (checkRoll !== me) return; me.veil = false; flipKeys.add('d20'); if (!$('#dock').hidden) paintCheck(true, false); flipKeys.clear(); }, d20Dice(me.t), me.t.pick===20 ? 'crit' : me.t.pick===1 ? 'fumble' : null));
+    () => fx(label==='Initiative' ? 'init' : 'chk', () => { if (checkRoll !== me) return; me.veil = false; if (me.cc) ccApply(me); if (me.as) asAnswer(me); flipKeys.add('d20'); if (!$('#dock').hidden) paintCheck(true, false); flipKeys.clear(); }, d20Dice(me.t), me.t.pick===20 ? 'crit' : me.t.pick===1 ? 'fumble' : null));
 }
 // let the incoming sheet settle before the action animation covers it (by the roll speed: 120 / 230 / 340 ms, §5)
 const afterSheet = go => setTimeout(go, reduceMotion() ? 0 : SPD().sheet);
@@ -660,7 +662,7 @@ function paintCheck(animate, fresh, trans){
     + '<div class="nums"><span class="n'+(animate?'':' still')+'">'+(k.veil?'?':total)+'<small>total</small></span>'+(k.veil?'':k.t.pick===20?'<span class="flag">{{rolls.check.natural20}}</span>':k.t.pick===1?'<span class="flag">{{rolls.check.natural1}}</span>':'')+'</div>'
     + (k.why || '')   // what the conditions do to this roll (rollCheck): advantage, disadvantage, an automatic fail
     + '<div class="bd">'+(k.veil ? d20Veil(k.t.dice.length, k.bonus, '{{plain:rolls.check.roll}}') : d20Line(k.t, k.bonus, k.mode, '{{plain:rolls.check.roll}}', k.again))
-      + (k.ds && !k.veil ? dsResult(k) : '') + (k.veil ? '' : srMark(k.srv))
+      + (k.ds && !k.veil ? dsResult(k) : '') + (k.cc && !k.veil ? ccResult(k) : '') + (k.as && !k.veil ? asResult(k) : '') + (k.veil ? '' : srMark(k.srv))
       + exhLine(k.exh)
       + (k.cmd ? '<div class="ln"><span class="lb">{{rolls.check.commanding}}</span><span class="dc">'+D.superiorityDice.die+'</span> {{rolls.check.commandingAdded die='+dieB(k.cmd)+'}} <b>'+total+'</b></div>' : '') + boostLines(k) + '</div>'
     + (k.veil ? '' : (k.ds || k.mode !== 'norm' ? '' : againBtns('chkagain', k.t)) + firstDieBtn(k) + optRow('{{rolls.check.rerolls}}', [canLuck(k.t) && luckItem()])

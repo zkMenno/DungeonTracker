@@ -48,13 +48,17 @@ const throwOn = () => !!FEATURES.throwDice && ui.rolling !== 'auto' && ui.rollin
 // the menu (those always roll by themselves), motion is allowed and the 3D dice can run. Otherwise fx() uses dice3d().
 const throwWanted = () => throwOn() && !DICE_PREVIEW && !reduceMotion() && d3Ready();
 // The ☰ menu row "Dice rolling" (under Customise, after Dice sets), styled like Theme and Dice sets: the current choice and a line on
-// what it means; open, the three choices (Throw it yourself, Automatic, My own dice §6c) and the "Ask about advantage
+// what it means (or, #323, why there are no 3D dice here: d3Off); open, the three choices (Throw it yourself, Automatic, My own dice §6c) and the "Ask about advantage
 // every time" switch. Empty where the feature is off. open: this row is the open one (menuView 'rolling'); chev: the menu's open/closed chevron.
+// d3Off (#323): why this device sees no 3D dice, as the row's line: '' when they can play, else reduced motion (the
+// device's own setting) or no WebGL (the browser can't draw 3D: off, or a blocked video driver). Rolls still work,
+// with the flat dice.
+const d3Off = () => reduceMotion() ? '{{plain:rolls.rolling.off3dMotion}}' : d3Can() ? '' : '{{plain:rolls.rolling.off3dWebgl}}';
 function rollStyleRow(open, chev){
   if (!FEATURES.throwDice) return '';
-  const own = ownOn(), on = throwOn(), b = (m, t, pressed) => '<button data-act="rollstyle" data-m="'+m+'" aria-pressed="'+pressed+'">'+t+'</button>';
+  const own = ownOn(), on = throwOn(), off = d3Off(), b = (m, t, pressed) => '<button data-act="rollstyle" data-m="'+m+'" aria-pressed="'+pressed+'">'+t+'</button>';
   return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="rolling" aria-expanded="'+!!open+'"><span class="mico" aria-hidden="true">🎲</span>'
-    + '<span class="dst"><b>{{rolls.rolling.diceRolling}}</b><span>'+(own ? '{{rolls.rolling.ownDiceType}}' : on ? '{{rolls.rolling.throwItYourselfFlick}}' : '{{rolls.rolling.automaticTheDiceRoll}}')+'</span></span>'+(chev ? chev(!!open) : '')+'</button>'
+    + '<span class="dst"><b>{{rolls.rolling.diceRolling}}</b><span>'+(own ? '{{rolls.rolling.ownDiceType}}' : off ? esc(off) : on ? '{{rolls.rolling.throwItYourselfFlick}}' : '{{rolls.rolling.automaticTheDiceRoll}}')+'</span></span>'+(chev ? chev(!!open) : '')+'</button>'
     + (open ? '<div class="msub rollstyle"><div class="skinmode" role="group" aria-label="{{attr:rolls.rolling.diceRollingGroup}}">'+b('throw', '{{rolls.rolling.throwItYourself}}', on)+b('auto', '{{rolls.rolling.automatic}}', !on && !own)+b('own', '{{rolls.rolling.ownDice}}', own)+'</div>'
       + '<p class="small muted" style="margin:6px 2px 0">'+(own ? '{{rolls.rolling.ownDiceNote}}' : on ? '{{rolls.rolling.theDiceWaitFor}}' : '{{rolls.rolling.everyRollThrowsIts}}')+' {{rolls.rolling.savedOnThisDevice}}</p>'
       + askAdvRow() + '</div>' : '');

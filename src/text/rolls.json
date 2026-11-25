@@ -14,6 +14,8 @@
     "diceRolling": "Dice rolling",
     "throwItYourselfFlick": "Throw it yourself: flick the dice, or let them roll for you",
     "automaticTheDiceRoll": "Automatic: the dice roll by themselves",
+    "off3dMotion": "3D dice off: your device asks for reduced motion",
+    "off3dWebgl": "3D dice off: WebGL isn’t available in this browser",
     "diceRollingGroup": "Dice rolling",
     "throwItYourself": "🤚 Throw it yourself",
     "automatic": "🎲 Automatic",

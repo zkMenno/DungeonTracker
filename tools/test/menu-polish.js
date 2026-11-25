@@ -1,7 +1,8 @@
 // #198 branch A (Menno's feedback of 17 Nov): the ☰ menu comes back open at the same section after a theme or
 // portrait change reloads the page (with the saved toast), an open section's content has a bigger gap below it than
 // the gap between closed rows (full screen's place in the header: header-row.js, #214),
-// and the site footer's new order with the Wizards small print last and smaller. Run: node tools/test/menu-polish.js
+// and the site footer's order: two tiers since #323 (made with and the coffee, then the links, the beta line and
+// the Wizards small print last and smaller). Run: node tools/test/menu-polish.js
 // (after the build), or via bash tools/test.sh sheets.
 const fs = require('fs'), path = require('path');
 const { check, withBrowser, openSheet, DIST } = require('./lib');
@@ -26,6 +27,12 @@ withBrowser(async browser => {
   // ── the footer (the built home page) ──
   const html = fs.readFileSync(path.join(DIST, '..', 'web', 'legal.html'), 'utf8'), foot = (html.match(/<footer class="foot">[\s\S]*?<\/footer>/) || [''])[0];
   const at = re => foot.search(re);
-  const order = [at(/class="btn coffee"/), at(/github\.com\/zkMenno/), at(/class="betatag"/), at(/data-feedback="bug"/), at(/class="foot-wotc"/)];
-  check('footer order: coffee, made with, public beta, the links, then the Wizards small print', order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), order);
+  // #323 (Menno, 20 Nov): two tiers, the personal band (made with, then the coffee) and the small print (the links,
+  // the beta line, the Wizards notice last). Changed from #198's one column on purpose.
+  const order = [at(/class="foot-band"/), at(/github\.com\/zkMenno/), at(/class="btn coffee"/), at(/class="foot-small"/), at(/data-feedback="bug"/), at(/class="betatag"/), at(/class="foot-wotc"/)];
+  check('footer order: the band (made with, the coffee), then the small print (the links, public beta, the Wizards notice)', order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), order);
+  const band = (foot.match(/<div class="foot-band">[\s\S]*?<\/div>/) || [''])[0];
+  check('the band holds only the made with line and the coffee; the small print is outside it', /zkMenno/.test(band) && /btn coffee/.test(band) && !/foot-wotc|betatag|data-feedback/.test(band), band.length);
+  const made = ((foot.match(/<a [^>]*zkMenno[^>]*>([^<]*)<\/a>/) || [])[1] || '').replace(/\u00a0/g, ' ');   // (the build keeps the last two words together)
+  check('"Made with 🎲 by a fellow player" is one link', made === 'Made with 🎲 by a fellow player', made);
 });
