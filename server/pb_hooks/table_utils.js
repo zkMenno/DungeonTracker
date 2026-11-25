@@ -633,17 +633,20 @@ module.exports.recheckAccess = function recheckAccess(opts) {
     try { json = u.ddbGet(c.getInt("ddb_id")).json; }
     catch (err) { if (busy(err) || paused()) { out.stopped = "busy"; break; } out.failed++; if (gone(err)) unreadable.push(c.id); continue; }
     try {
-      const r = $app.findRecordById("characters", c.id), f = u.factsOf(json);
-      if (f.campaign !== r.getString("campaign") || (f.name && f.name !== r.getString("name"))) out.changed++;
-      r.set("campaign", f.campaign); if (f.name) r.set("name", f.name); r.set("checked", new DateTime());
-      $app.save(r); out.checked++;   // the save runs syncMembership (table.pb.js): a new campaign moves the seat
+      const f = u.factsOf(json);
+      // only these fields, on the record as stored now (ddb_utils.js charSet): a sheet save meanwhile keeps its data (#362)
+      u.charSet(c.id, r => {
+        if (f.campaign !== r.getString("campaign") || (f.name && f.name !== r.getString("name"))) out.changed++;
+        r.set("campaign", f.campaign); if (f.name) r.set("name", f.name); r.set("checked", new DateTime());
+      });
+      out.checked++;   // the save runs syncMembership (table.pb.js): a new campaign moves the seat
     } catch (err) { $app.logger().warn("access re-check: save failed", "character", c.id, "error", String(err)); }
   }
   const trouble = self.recheckTrouble(out.checked, out.failed);
   if (trouble) out.stopped = out.stopped || "ddb-trouble";
   if (!trouble) for (const id of unreadable) {
-    try { const r = $app.findRecordById("characters", id);
-      if (r.getBool("verified") && r.getString("campaign") && self.recheckState(ms(r), Date.now()) === "drop") { r.set("campaign", ""); $app.save(r); out.cleared++; }
+    try { u.charSet(id, r => { if (!(r.getBool("verified") && r.getString("campaign") && self.recheckState(ms(r), Date.now()) === "drop")) return false;
+        r.set("campaign", ""); out.cleared++; });   // only the campaign (#362)
     } catch (err) { $app.logger().warn("access re-check: clearing failed", "character", id, "error", String(err)); }
   }
   // 2. DMs (dmCampaign reads at most two members' sheets and returns null when none can be read)

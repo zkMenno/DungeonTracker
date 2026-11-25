@@ -418,6 +418,7 @@ func main() {
 	jsvm.MustRegister(app, jsvm.Config{HooksDir: hooksDir, MigrationsDir: migrationsDir, HooksPoolSize: jsAtOnce + ddbAtOnce + 8})
 	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{Dir: migrationsDir, Automigrate: false})
 
+	registerKeepStored(app)    // a character save keeps what it didn't mean to change (server/char_keep.go, #362)
 	registerPortrait(app)      // only server/portrait.go writes characters.portrait
 	registerBoardMaps(app)     // map-mode board maps: private cache header (server/board_maps.go)
 	registerBoardHandouts(app) // handout pictures: the same private cache header (server/board_handouts.go, #339)
