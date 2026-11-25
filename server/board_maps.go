@@ -118,11 +118,22 @@ func makeSized(src []byte, bigEdge, smallEdge int) (big, small []byte, w, h int,
 	return big, small, turned.Bounds().Dx(), turned.Bounds().Dy(), nil
 }
 
-// dmLike (#292, map mode roles): uid is the table's DM, or its co-DM (tables.codm) while the table has a DM, as
-// pb_hooks/board_hooks.js dmLike. The co-DM uploads, moves and deletes maps like the DM; handouts stay the DM's.
-func dmLike(t *core.Record, uid string) bool {
+// dmLike (#292, map mode roles): uid is the table's DM, or its co-DM (tables.codm) while the table has a DM and the
+// co-DM is seated at it, as pb_hooks/board_hooks.js dmLike and access. The co-DM uploads, moves and deletes maps like
+// the DM; handouts stay the DM's.
+func dmLike(app core.App, t *core.Record, uid string) bool {
 	dm := t.GetString("dm")
-	return uid != "" && dm != "" && (dm == uid || t.GetString("codm") == uid)
+	if uid == "" || dm == "" {
+		return false
+	}
+	if dm == uid {
+		return true
+	}
+	if t.GetString("codm") != uid {
+		return false
+	}
+	_, err := app.FindFirstRecordByFilter("memberships", "table = {:t} && user = {:u}", map[string]any{"t": t.Id, "u": uid})
+	return err == nil
 }
 
 // mapTable: dmTable for the board's maps, letting the co-DM in too (#292).
@@ -131,7 +142,7 @@ func mapTable(e *core.RequestEvent, id string) (*core.Record, error) {
 		return nil, e.UnauthorizedError("", nil)
 	}
 	t, err := e.App.FindRecordById("tables", id)
-	if err != nil || !dmLike(t, e.Auth.Id) {
+	if err != nil || !dmLike(e.App, t, e.Auth.Id) {
 		return nil, e.NotFoundError("", nil)
 	}
 	return t, nil
@@ -174,7 +185,7 @@ func addMap(e *core.RequestEvent, tableId string, big, small []byte, w, h int) (
 	var out *core.Record
 	err := e.App.RunInTransaction(func(tx core.App) error {
 		t, err := tx.FindRecordById("tables", tableId)
-		if err != nil || !dmLike(t, e.Auth.Id) {
+		if err != nil || !dmLike(tx, t, e.Auth.Id) {
 			return errNotYours
 		}
 		board, err := tx.FindFirstRecordByFilter("boards", "table = {:t}", map[string]any{"t": tableId})
@@ -321,7 +332,7 @@ func dropMap(e *core.RequestEvent) error {
 			return errNotYours
 		}
 		t, err := tx.FindRecordById("tables", b.GetString("table"))
-		if err != nil || !dmLike(t, e.Auth.Id) {
+		if err != nil || !dmLike(tx, t, e.Auth.Id) {
 			return errNotYours
 		}
 		return tx.Delete(m)

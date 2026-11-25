@@ -199,7 +199,7 @@
     "someone": "A player’s board link, until {time}, on {screens} of 1 screen",
     "endOther": "End this link",
     "playerTitle": "Show the board on a tablet",
-    "playerText": "Put this board on a tablet or computer at the table, or share the code with a player joining online. Anyone with the code sees the board and moves tokens, until you end it.",
+    "playerText": "Put this board on a tablet or computer at the table, or share the code with a player joining online. A screen that types the code waits until you tap Allow here; end the link when the session is over.",
     "button": "Tablet",
     "denied": "This screen wasn’t let in, or the link has ended. Ask at the table for a new code.",
     "waitTitle": "Waiting to be let in",

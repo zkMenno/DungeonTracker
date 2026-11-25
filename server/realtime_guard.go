@@ -14,8 +14,9 @@
 //	PB_CONNECT, @oauth2                                        PocketBase's own (connect, Google/Apple/Discord sign-in)
 //
 // A board screen (a board_guests session: the central screen or a spectator, #292) narrower still: only what a board
-// page listens to, boards/<id>, roll_feeds/<id>, tables/<id>, dt/draw/<table> and dt/handouts/<table>. Never a sheet's
-// play record, the DM's fight, notes, the party log or a bestiary, whatever those records' rules would say.
+// page listens to, boards/<id>, roll_feeds/<id>, tables/<id>, play/<id> (a seated shared sheet's HP and conditions;
+// its rule allows only those), dt/draw/<table> and dt/handouts/<table>. Never the DM's fight, notes, the party log or a
+// bestiary, whatever those records' rules would say.
 //
 // superusers (the dashboard) are left alone; a record topic only when signed in (every rule on those collections needs a player anyway), at most maxSubs topics
 // in one request (a sheet uses about five), and one account may have at most perAccountTopic live connections on the
@@ -42,7 +43,7 @@ const (
 var (
 	recordTopic = regexp.MustCompile(`^(?:play|roll_feeds|tables|foe_fights|boards)/[a-z0-9]{15}$|^dt/(?:notes|foes|handouts|draw)/[a-z0-9]{15}$|^dt/party/[0-9]{1,20}$`)
 	openTopics  = map[string]bool{"PB_CONNECT": true, "@oauth2": true}
-	guestTopic  = regexp.MustCompile(`^(?:boards|roll_feeds|tables)/[a-z0-9]{15}$|^dt/(?:handouts|draw)/[a-z0-9]{15}$`)
+	guestTopic  = regexp.MustCompile(`^(?:boards|roll_feeds|tables|play)/[a-z0-9]{15}$|^dt/(?:handouts|draw)/[a-z0-9]{15}$`)
 )
 
 // topicBase: a topic without PocketBase's "?options=…".

@@ -43,7 +43,7 @@ func TestRealtimeGuestTopics(t *testing.T) {
 	id := "abcdefghij12345"
 	for topic, want := range map[string]bool{
 		"boards/" + id: true, "roll_feeds/" + id: true, "tables/" + id: true, "dt/draw/" + id: true, "dt/handouts/" + id: true,
-		"play/" + id: false, "foe_fights/" + id: false, "dt/notes/" + id: false, "dt/foes/" + id: false, "dt/party/900200001": false, "boards/*": false,
+		"play/" + id: true, "foe_fights/" + id: false, "dt/notes/" + id: false, "dt/foes/" + id: false, "dt/party/900200001": false, "boards/*": false,
 	} {
 		if got := guestTopic.MatchString(topic); got != want {
 			t.Errorf("%q: a board screen may listen = %v, want %v", topic, got, want)

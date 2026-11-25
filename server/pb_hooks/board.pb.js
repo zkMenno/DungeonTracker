@@ -170,7 +170,8 @@ onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_ho
 onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "char", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "characters");
 onRecordAfterCreateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "seat", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");
 onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "seat", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");
-onRecordAfterDeleteSuccess((e) => { e.next(); try { const B = require(`${__hooks}/board_hooks.js`); B.partySafe(e.app, "seat", e.record); B.linksOnLeave(e.app, e.record); B.codmOnLeave(e.app, e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");   // and a leaving host's board links end (#266)
+onRecordAfterDeleteSuccess((e) => { e.next(); try { const B = require(`${__hooks}/board_hooks.js`); B.partySafe(e.app, "seat", e.record); B.linksOnLeave(e.app, e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); }
+  try { require(`${__hooks}/board_hooks.js`).codmOnLeave(e.app, e.record); } catch (err) { e.app.logger().warn("board co-DM on leave", "error", String(err)); } }, "memberships");   // and a leaving host's board links end (#266), a leaving co-DM is none (#292)
 // What screens get of the shared history (#329 item 2; pb_migrations/1764600000_board_hist.js): undo and redo are
 // hidden fields, and every save that changes them writes their summary (hist: lengths and last entries) in the same
 // save, whichever route or hook made it. A save that leaves the lists alone parses nothing.

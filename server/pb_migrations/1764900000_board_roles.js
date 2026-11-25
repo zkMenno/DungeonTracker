@@ -16,11 +16,13 @@
 // their field, allowed ones keep working as the tablets did before).
 const LIVE = "@request.auth.link.revoked = false && @request.auth.link.expires > @now";
 const OK = "@request.auth.allowed = true && ";
-const GUESTS = ["boards", "board_maps", "tables", "memberships", "roll_feeds", "play"];
+const GUESTS = ["boards", "board_maps", "tables", "memberships", "roll_feeds", "play", "board_handouts"];
+const AUTH = "link.revoked = false && link.expires > @now", AUTH_OK = "allowed = true && " + AUTH;   // board_guests.authRule
 const FIGHT = "dm = @request.auth.id && table.dm = @request.auth.id";
-const FIGHT_CO = "(" + FIGHT + ") || (@request.auth.id != \"\" && table.codm = @request.auth.id && dm = table.dm)";
+// the co-DM only while seated at the table (the hook clears tables.codm when they leave; this holds even if it didn't)
+const FIGHT_CO = "(" + FIGHT + ") || (@request.auth.id != \"\" && table.codm = @request.auth.id && dm = table.dm && @request.auth.memberships_via_user.table ?= table)";
 const MAPS = "board.table.dm = @request.auth.id";
-const MAPS_CO = "(board.table.dm = @request.auth.id || (@request.auth.id != \"\" && board.table.codm = @request.auth.id))";
+const MAPS_CO = "(board.table.dm = @request.auth.id || (@request.auth.id != \"\" && board.table.codm = @request.auth.id && @request.auth.memberships_via_user.table ?= board.table))";
 const swap = (c, from, to) => { for (const k of ["listRule", "viewRule"]) if (c[k] && c[k].indexOf(to) < 0) c[k] = c[k].split(from).join(to); };
 const back = (c, from, to) => { for (const k of ["listRule", "viewRule"]) if (c[k]) c[k] = c[k].split(to).join(from); };
 migrate((app) => {
@@ -35,6 +37,7 @@ migrate((app) => {
   if (!g.fields.getByName("allowed")) g.fields.add(new BoolField({ name: "allowed" }));
   if (!g.fields.getByName("kind")) g.fields.add(new TextField({ name: "kind", max: 12 }));
   if (!g.fields.getByName("ticket")) g.fields.add(new TextField({ name: "ticket", max: 64, hidden: true }));
+  if (g.authRule === AUTH) g.authRule = AUTH_OK;
   app.save(g);
   // the guests that were already in (before this migration) are allowed: the code was all a tablet needed then
   app.db().newQuery("UPDATE board_guests SET allowed = 1").execute();
@@ -47,6 +50,7 @@ migrate((app) => {
   try { const m = app.findCollectionByNameOrId("board_maps"); back(m, MAPS, MAPS_CO); app.save(m); } catch (_) {}
   try { app.db().newQuery("DELETE FROM board_guests WHERE allowed = 0").execute(); } catch (_) {}
   const drop = (n, fs) => { try { const c = app.findCollectionByNameOrId(n); for (const x of fs) if (c.fields.getByName(x)) c.fields.removeByName(x); app.save(c); } catch (_) {} };
+  try { const g = app.findCollectionByNameOrId("board_guests"); if (g.authRule === AUTH_OK) { g.authRule = AUTH; app.save(g); } } catch (_) {}
   drop("board_guests", ["allowed", "kind", "ticket"]);
   drop("board_links", ["kind"]);
   drop("tables", ["codm"]);
