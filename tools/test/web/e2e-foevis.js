@@ -129,6 +129,23 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const after = await order();
   ok('…after a reload the DM screen still has ' + onName + '\'s turn, not the row above it', (after.find(x => x.on) || {}).n === onName, after);
   ok('…and the players\' strip too', await a.evaluate(n => TR.turns && TR.turns.list[TR.turns.cur].n === n, onName), await rows());
+  // ── A Name only enemy at 0 HP stays in the order as Down (#290 item 2; Menno, 25 Nov), and Next passes it ──
+  await pick(firstId, 'b');   // every row shown again
+  await pick('fvwolf', 'n');
+  // (the fight reaches the server a moment after a tap, the order at once: wait for the fight, so the order isn't
+  // filtered by the fight from before; that race is older than this test: see the Ready issue)
+  await d.waitForFunction(async t => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
+    const f = (await (await fetch('/api/foes/fight?table=' + t, { headers: { Authorization: tk } })).json()).fight;
+    return f.copies.every(c => c.vis !== 'h') && (f.copies.find(c => c.id === 'fvwolf') || {}).vis === 'n'; }, tid, { polling: 250, timeout: 10000 }).catch(() => {});
+  await d.fill('#foeamt', '20'); await d.click('[data-foehurt="fvwolf"]');   // the DM screen's own Hurt
+  ok('set-up: the wolf (Name only) drops to 0 HP', await d.waitForFunction(() => /Down/.test((document.querySelector('[data-foe="fvwolf"]') || {}).textContent || ''), null, { timeout: 5000 }).then(() => true).catch(() => false));
+  const wolfDown = await d.waitForFunction(() => [...document.querySelectorAll('#dmturns .dmturnl li')].some(li => /^Wolf/.test(li.querySelector('.dmtn').textContent) && /Down/.test(li.textContent)), null, { timeout: 8000 }).then(() => true).catch(() => false);
+  ok('the DM\'s turn order keeps the wolf, marked Down', wolfDown, await order());
+  const pipDown = await a.waitForFunction(() => (TR.turns && TR.turns.list || []).some(x => x.n === 'Wolf' && x.d === true && x.b === false), null, { timeout: 8000 }).then(() => true).catch(() => false);
+  ok('…the players\' strip too (a row marked down, nothing more)', pipDown, await a.evaluate(() => TR.turns && TR.turns.list));
+  const seenOn = [];
+  for (let k = 0; k < 4; k++) { const was = await onAt(); await d.click('#dmnext'); await d.waitForFunction(w => [...document.querySelectorAll('#dmturns .dmturnl li')].findIndex(li => li.classList.contains('on')) !== w, was, { timeout: 5000 }).catch(() => {}); seenOn.push((await order()).find(x => x.on)); }
+  ok('…and Next passes it (four turns, never the wolf\'s)', seenOn.length === 4 && seenOn.every(x => x && !/^Wolf/.test(x.n)), seenOn);
   ok('no page errors', !a.errs.length && !d.errs.length && !pb.errs.length && !db.errs.length, a.errs.concat(d.errs, pb.errs, db.errs).slice(0, 5));
   await b.close();
 })().catch(e => { console.error(e); process.exit(1); });

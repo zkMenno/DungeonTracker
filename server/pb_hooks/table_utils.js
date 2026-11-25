@@ -333,6 +333,8 @@ module.exports.checkTurns = function checkTurns(b, now) {
     // b: an enemy at half its hit points or below (DM tools phase 3). Only true or false: the players' sheets get
     // this yes/no and never a number, so anything else (HP, AC, a count) is refused, not stored.
     if (x.b !== undefined && x.b !== null) { if (typeof x.b !== "boolean") bad("turns: b is true or false"); if (x.b) out.b = true; }
+    // d: an enemy row that's down and stays in the order (#290: a Name only one). A yes/no too, nothing more
+    if (x.d !== undefined && x.d !== null) { if (typeof x.d !== "boolean") bad("turns: d is true or false"); if (x.d) out.d = true; }
     return out;
   });
   const cur = Number(b.cur);
@@ -498,10 +500,23 @@ const SAVES = { play: 150, characters: 200, notes: 120 };
 module.exports.allowSave = (collection, userId) => recent("save-rl:" + collection + ":" + userId, SAVES[collection] || 120, 60000);
 // The DM's enemies on the account (foes.pb.js): 120 saves a minute per account (a busy fight saves on every tap)
 module.exports.allowFoes = userId => recent("foes-rl:" + userId, 120, 60000);
-// Deletes the stored fight at a table (DM tools phase 3): a new DM, or none, never gets the last one's enemies
+// Deletes the stored fight at a table (DM tools phase 3): a new DM, or none, never gets the last one's enemies.
+// The stickers under the board's fog (#352: kept in the fight record, foe_fights.fogged.s) are the board's, not the
+// fight's: they move to a new, empty fight record of the table's DM by then (call this after saving the new DM), so
+// they stay on the board and stay hidden from players. A table left without a DM drops them with the fight (nobody
+// would see them, and putting them back on the board would show them to the players).
 module.exports.dropFoes = function dropFoes(tableId, app) {
   app = app || $app;
-  try { app.delete(app.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tableId })); } catch (_) {}
+  let hid = [];
+  try { const f = app.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tableId }); hid = require(`${__hooks}/board_hooks.js`).fogOf(f).s; app.delete(f); } catch (_) {}
+  try {
+    const dm = app.findRecordById("tables", tableId).getString("dm");
+    if (hid.length && dm) {
+      const r = new Record(app.findCollectionByNameOrId("foe_fights"));
+      r.set("table", tableId); r.set("dm", dm); r.set("v", 0); r.set("data", { types: {}, copies: [], num: {}, init: {}, lair: false }); r.set("fogged", { t: [], f: [], s: hid });
+      app.save(r);
+    }
+  } catch (_) {}
   try { require(`${__hooks}/board_hooks.js`).foesToBoard(app, tableId, null); } catch (_) {}   // and the enemies leave the map-mode board
 };
 // Empties a table's DM feed (a new DM, or none, never sees rolls meant for the one before)

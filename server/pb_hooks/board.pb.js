@@ -132,7 +132,7 @@ routerAdd("POST", "/api/board/layout", (e) => {
       // the enemies under fog (#338) are on the DM's board too: the DM may take one off or place over it, and the 60
       // tokens a board holds count them
       const hid = B.fogOf(fr).t, had = (B.J(rec, "tokens") || []).concat(hid.filter(x => !(B.J(rec, "tokens") || []).some(t => t.id === x.id)));
-      if (fr && hid.length) fr.set("fogged", { t: [], f: B.fogOf(fr).f });   // all of them are in had now; fogStep sorts them again
+      if (fr && hid.length) fr.set("fogged", { t: [], f: B.fogOf(fr).f, s: B.fogOf(fr).s });   // all of them are in had now; fogStep sorts them again
       let tokens; try { tokens = bu.applyLayout(had, b, seated, copies); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
       // a spell area riding on a token taken off (an aura, Find Familiar's emanation) ends with its summons, as when an
       // enemy is hidden (foesToBoard): it would otherwise float where the token was (#313, DTS-DATA-002)

@@ -415,6 +415,9 @@
   // half its HP or below). The players' strip gets only this yes/no, never HP or AC (dm.js turnsPublic).
   // Only copies the players see at "Bloodied" or "HP bar" count (#263): a Name only or Hidden copy never shows it.
   const bloodRow = key => { ensure(); const ids = S.fight.init[key]; return Array.isArray(ids) && ids.map(copyOf).filter(Boolean).some(c => alive(c) && c.hp * 2 <= c.max && !['h', 'n'].includes(visOf(c)) && !S.fight.hb && !c.hb); };   // (#347: the hide-bloodied switch)
+  // A row whose copies are all down and all Name only (#290; Menno, 25 Nov): it stays in the turn order as Down (the
+  // players' strip too), instead of leaving it, and Next goes past it. Other enemies at 0 HP leave the order as before.
+  const downRow = key => { ensure(); const cs = (S.fight.init[key] || []).map(copyOf).filter(Boolean); return cs.length > 0 && cs.every(c => !alive(c) && visOf(c) === 'n'); };
   // A row whose copies are all Hidden from the players (#263): dm.js leaves it off their strip (the server checks it
   // again, board_utils turnsSeen, by the same match of row name to copies)
   const hiddenRow = key => { ensure(); const cs = (S.fight.init[key] || []).map(copyOf).filter(Boolean); return cs.length > 0 && cs.every(unseen); };
@@ -424,5 +427,5 @@
   // a new fight: the enemies stay, but none has rolled initiative yet (dm.js calls this when New fight starts)
   const newFight = () => { ensure(); S.fight.init = Object.create(null); saveFight(); H.repaint(); };
   /*__PARTS__*/   // tools/build.js puts the parts here (fight, book, bestiary, taps), inside this same function
-  window.DMFoes = { init: hooks => { H = hooks; SY = makeSync(); bind(H.root); SY.start(); return { card, alive: aliveRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, escape: () => escapeKey() }; } };
+  window.DMFoes = { init: hooks => { H = hooks; SY = makeSync(); bind(H.root); SY.start(); return { card, alive: aliveRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, escape: () => escapeKey() }; } };
 })();

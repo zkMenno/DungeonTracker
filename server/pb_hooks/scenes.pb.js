@@ -14,6 +14,7 @@
 //   • POST /api/board/sticker {table, op, …}: the table's DM only.
 //       op put {st: {id?, s, x, y, w, r}} → {board, fogged}: a new sticker (no id) or a moved, resized or turned one
 //       op del {id}                       → {board, fogged}
+//       (a sticker under fog isn't on the board players read: it waits in fogged.s for the DM's board, #352)
 //       op own                            → {items: [{id, name}], used, quota}: the DM's own sticker pictures
 //       op forget {id}                    → {items, …}: deletes one of them (and takes it off the DM's boards)
 //   • GET /api/board/sticker/{table}/{id}?token=<file token>: the picture of the DM's own sticker id, for whoever reads
@@ -88,6 +89,9 @@ routerAdd("POST", "/api/board/scene", (e) => {
         u.set("name", "");
         const snap = S.snapshot(tx, T, rec, B.fightRec(tx, T.id));
         S.keep(tx, u, snap);
+        // the Undo copy counts toward the DM's 100 MB like a scene (#352); one that doesn't fit: no load (the
+        // transaction rolls back, the old Undo stays)
+        if (S.storedBytes(tx, me) >= S.QUOTA) throw new BadRequestError("{{plain:server.board.sceneUndoQuota}}");   // (can't count: as full)
         const r = S.lay(tx, T, rec, sc, me, false);
         fr = r.fr; dropped = r.dropped;
         const d = B.J(u, "data") || {}; d.added = r.added; d.hid = r.hid; u.set("data", d); tx.save(u);   // the Undo takes these enemies out of the fight again, and unhides those
@@ -120,18 +124,24 @@ routerAdd("POST", "/api/board/sticker", (e) => {
         const rec = B.boardOf(tx, T.id, false); if (!rec) continue;
         const had = B.J(rec, "stickers") || [], left = S.cleanStickers(had).filter(s => s.s !== "u:" + id);
         if (left.length !== S.cleanStickers(had).length) { rec.set("stickers", left); rec.set("v", rec.getInt("v") + 1); tx.save(rec); }
+        // and from those under fog, kept for the DM (#352)
+        const fr = B.fightRec(tx, T.id), g = B.fogOf(fr), keep = g.s.filter(s => s.s !== "u:" + id);
+        if (fr && keep.length !== g.s.length) { fr.set("fogged", Object.assign({}, g, { s: keep })); tx.save(fr); }
       }
       tx.delete(tx.findRecordById("board_stickers", id));
     });
     return e.json(200, ownList());
   }
   if (op !== "put" && op !== "del") throw new BadRequestError("board: bad sticker op");
-  let rec = null, err = "";
+  let rec = null, err = "", fr = null;
   $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", at.t.id);
     if (T.getString("dm") !== me) throw new NotFoundError("{{plain:server.table.notThere}}");
     rec = B.boardOf(tx, T.id, true);
-    let list = B.J(rec, "stickers") || [];
+    // the DM's board has the stickers under fog too (#352: kept in the fight record, never on the board players read)
+    fr = B.fightRec(tx, T.id);
+    const g = B.fogOf(fr);
+    let list = (B.J(rec, "stickers") || []).concat(g.s.filter(x => !(B.J(rec, "stickers") || []).some(k => k && k.id === x.id)));
     if (op === "del") list = S.delSticker(list, String(b.id || ""));
     else {
       const st = b.st || {};
@@ -145,11 +155,14 @@ routerAdd("POST", "/api/board/sticker", (e) => {
       if (r.err) { err = r.err; return; }
       list = r.stickers;
     }
-    rec.set("stickers", list); rec.set("v", rec.getInt("v") + 1); tx.save(rec);
+    rec.set("stickers", list); rec.set("v", rec.getInt("v") + 1);
+    if (fr && g.s.length) fr.set("fogged", Object.assign({}, g, { s: [] }));   // all of them are in list now: fogStep sorts them again
+    fr = B.fogStep(tx, T, rec, null, fr).fr;
+    tx.save(rec);
   });
   const TX = { stickerGone: "{{plain:server.board.stickerGone}}", stickerFull: "{{plain:server.board.stickerFull}}", stickerBad: "{{plain:server.board.stickerBad}}" };
   if (err) throw new BadRequestError(TX[err] || TX.stickerBad);
-  return e.json(200, B.fogOut(rec, B.fightRec($app, at.t.id), true));
+  return e.json(200, B.fogOut(rec, fr, true));
 }, $apis.requireAuth("users"));
 
 routerAdd("GET", "/api/board/sticker/{table}/{id}", (e) => require(`${__hooks}/scenes_utils.js`).pic(e));

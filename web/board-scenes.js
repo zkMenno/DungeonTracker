@@ -47,7 +47,7 @@
   const picUrl = (id, tok) => '/api/board/sticker/' + encodeURIComponent(o.tid) + '/' + encodeURIComponent(id) + '?token=' + encodeURIComponent(tok || '');
   function layer() {
     let l = $('#bstickers');
-    if (!l) { const w = $('#bworld'), t = $('#bfog') || $('#btokens'); if (!w || !t) return null;   // under the fog: players see black over a sticker there (its entry is still in the board data)
+    if (!l) { const w = $('#bworld'), t = $('#bfog') || $('#btokens'); if (!w || !t) return null;   // under the fog layer (one under fog reaches only the DM's board, #352)
       l = document.createElement('div'); l.id = 'bstickers'; l.className = 'bstickers'; l.setAttribute('aria-hidden', 'true'); w.insertBefore(l, t);
       l.addEventListener('pointerdown', onDown); }
     return l;

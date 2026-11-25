@@ -400,7 +400,9 @@
       if (!x || !Number.isFinite(+x.t) || (r && +r.at >= +x.at)) return;
       best.set(k, { name: (r && r.name) || memberName(c) || '?', t: +x.t, pc: true, c, hid: false, at: +x.at, typed: true }); });
     // the Lair row (dm-foes.js, when its switch is on, and only beside other rows) acts on 20 and loses ties (the rule)
-    const rows = [...best.values()].filter(x => x.pc || foes.alive(x.name.toLowerCase()));
+    // a Name only enemy that's down stays, marked down (#290; foes.down): Next passes it, the players read "Down"
+    const rows = [...best.values()].filter(x => x.pc || foes.alive(x.name.toLowerCase()) || (foes.down && foes.down(x.name.toLowerCase())))
+      .map(x => x.pc || foes.alive(x.name.toLowerCase()) ? x : Object.assign({}, x, { down: true }));
     return rows.concat(rows.length ? foes.lair() : []).sort((a, b) => b.t - a.t || (!!a.lair - !!b.lair) || (b.pc - a.pc) || a.name.localeCompare(b.name));
   }
   // What the players may see (the server checks the shape again, table_utils checkTurns): null without a fight.
@@ -428,7 +430,7 @@
       if (i === at) cur = out.length;
       if (hidden) { if (i === at) out.push({ n: '{{plain:home.dm.hiddenRow}}', t: null }); return; }
       out.push(Object.assign({ n: x.hid && !x.pc ? '{{plain:home.dm.hiddenRow}}' : cut60(x.name), t: x.hid ? null : Math.max(-50, Math.min(99, x.t)) }, x.c ? { c: x.c } : {},
-        !x.pc && !x.lair && !x.hid && foes.bloodied(x.name.toLowerCase()) ? { b: true } : {}));   // b: "bloodied", a yes/no only (phase 3); never for a row behind the screen (review 11 Nov)
+        !x.pc && !x.lair && !x.hid && !x.down && foes.bloodied(x.name.toLowerCase()) ? { b: true } : {}, x.down ? { d: true } : {}));   // d: down (#290), a yes/no too   // b: "bloodied", a yes/no only (phase 3); never for a row behind the screen (review 11 Nov)
     });
     return { cur, list: out };
   }
@@ -491,7 +493,7 @@
     const list = turnOrder(), T = turnsGet(), cur = curIdx(list, T);
     return '<section class="card dmturns" id="dmturns">' + secH('⚔️', '{{home.dm.turnOrder}}')
       + (list.length ? '<p class="small muted">' + '{{plain:home.dm.round n=' + T.round + '}}' + '</p><ol class="dmturnl">' + list.map((x, i) => '<li class="' + (i === cur ? 'on' : '') + (x.pc ? '' : ' npc') + (x.lair ? ' lair' : '') + '"'
-          + (i === cur ? ' aria-current="true"' : '') + '><span class="dmtn">' + esc(x.name) + '</span>' + (x.pc && !x.hid ? initCell(x) : '<b class="dmtt">' + (x.hid ? '<span class="dmthid" title="{{attr:home.dm.hiddenNum}}" aria-label="{{attr:home.dm.hiddenNum}}">🙈</span> ' : '') + x.t + '</b>') + '</li>').join('') + '</ol>'
+          + (i === cur ? ' aria-current="true"' : '') + '><span class="dmtn">' + esc(x.name) + (x.down ? ' <span class="small muted">{{home.dm.foes.down}}</span>' : '') + '</span>' + (x.pc && !x.hid ? initCell(x) : '<b class="dmtt">' + (x.hid ? '<span class="dmthid" title="{{attr:home.dm.hiddenNum}}" aria-label="{{attr:home.dm.hiddenNum}}">🙈</span> ' : '') + x.t + '</b>') + '</li>').join('') + '</ol>'
         : '<p class="muted">{{home.dm.turnsEmpty}}</p>')
       + initCallOut(list)
       + (T.on || st.refused ? '<p class="small muted dmturnsays" role="status">' + (st.refused ? '{{home.dm.turnsFailed}}' : st.unsent ? '{{home.dm.turnsNotSent}}' : '{{home.dm.turnsShared}}') + '</p>' : '')
@@ -582,7 +584,9 @@
       case 'dmroll': return roll();
       case 'dmpartyre': { await loadParty(); const r = $('#dmpartyre'); if (r) r.focus(); return; }
       // the row whose turn starts: an enemy's gets its legendary actions back and rolls to recharge (dm-foes.js)
-      case 'dmnext': { const T = turnsGet(), list = turnOrder(), n = list.length; if (!n) return; T.cur = curIdx(list, T) + 1; if (T.cur >= n) { T.cur = 0; T.round++; } T.key = rowKey(list[T.cur]); turnsSet(T); paintTurns();
+      case 'dmnext': { const T = turnsGet(), list = turnOrder(), n = list.length; if (!n) return; T.cur = curIdx(list, T);
+        // past the rows that are down (#290): at most once round the list, so a list of only those still moves on
+        for (let k = 0; k < n; k++) { T.cur++; if (T.cur >= n) { T.cur = 0; T.round++; } if (!list[T.cur].down) break; } T.key = rowKey(list[T.cur]); turnsSet(T); paintTurns();
         const now = list[T.cur]; if (now && !now.pc && !now.lair) foes.turnStart(now.name.toLowerCase()); return turnsSend(); }
       // a fight with rolls in it asks first: New fight empties the order, and it sits next to Next turn
       case 'dmfight': if (turnsGet().on && turnOrder().length) { st.ask = { k: 'fight' }; paintTurns(); const n = $('#dmaskno'); if (n) n.focus(); return; }

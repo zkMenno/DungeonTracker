@@ -8,15 +8,15 @@
 //     squares, and the enemies with their fight entries (types and copies). maps: copies of the board's map pictures
 //     (two files a map, at most 5 maps), so a scene still loads after the board's own maps are removed. notes: the
 //     DM's Scene Prep notes (up to 4,000 characters), never sent to players. bytes (files and data): what it counts
-//     toward the DM's 100 MB (shared with handouts and stickers; undo copies don't count). At most 30 scenes a DM.
+//     toward the DM's 100 MB (shared with handouts and stickers; since #352 an undo copy counts for its day). At most 30 scenes a DM.
 //   • board_stickers: a sticker picture the DM uploaded (server/board_stickers.go: a new PNG with its transparency, at
 //     most 512 px, no metadata), name, bytes. At most 40 a DM. Players get one only through GET
 //     /api/board/sticker/{table}/{id} while it lies on their board (scenes_utils.js pic).
 //   • boards.stickers: the props on the board, [{id, s, x, y, w, r}]: s "b:<name>" (one of the drawn set) or
 //     "u:<board_stickers id>" (the DM's own), x and y its top-left in squares (tenths), w its width in squares (0.5 to
 //     8), r a quarter turn (0 to 3). At most 60. Written only by POST /api/board/sticker (the DM) and a scene load;
-//     read by whoever reads the board: a sticker under fog is drawn under the black, but its entry isn't
-//     hidden from players (unlike an enemy, #338).
+//     read by whoever reads the board. Since #352 (Menno, 25 Nov) a sticker under fog is hidden from players like an
+//     enemy (#338): it waits in foe_fights.fogged.s for the DM's board, and comes back when the fog lifts.
 // Who reads scenes and the DM's stickers: nobody through the records API (every rule null). Only the routes in
 // pb_hooks/scenes.pb.js and server/board_stickers.go, which take the owner from the sign-in, never the body: another
 // DM gets the same 404 as for a scene that doesn't exist.

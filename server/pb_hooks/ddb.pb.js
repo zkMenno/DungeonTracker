@@ -145,13 +145,17 @@ routerAdd("POST", "/api/claim/{id}", (e) => {
 // for this account and un-verified for anyone who verified it before (newest proof wins). The code is then used up.
 routerAdd("POST", "/api/claim/{id}/check", (e) => {
   const u = require(`${__hooks}/ddb_utils.js`);
-  const rec = $app.findRecordById("characters", e.request.pathValue("id"));
-  if (rec.getString("owner") !== e.auth.id) throw new ForbiddenError("{{plain:server.ddb.notYourTracker}}");
+  const first = $app.findRecordById("characters", e.request.pathValue("id"));
+  if (first.getString("owner") !== e.auth.id) throw new ForbiddenError("{{plain:server.ddb.notYourTracker}}");
   u.allowFetch(e.auth.id);   // each check reads D&D Beyond
-  const code = rec.getString("claim_code");
+  const code = first.getString("claim_code");
   if (!code) throw new BadRequestError("{{plain:server.ddb.askForACode}}");
-  const json = u.ddbGet(rec.getInt("ddb_id")).json;
+  const json = u.ddbGet(first.getInt("ddb_id")).json;
   if (u.ownText(json).indexOf(code) < 0) return e.json(200, { verified: false });
+  // read again after the fetch (#352, as the campaign Refresh below): a sharing change made while D&D Beyond answered
+  // is the one auto Party looks at and keeps, not the one from before
+  const rec = $app.findRecordById("characters", first.id);
+  if (rec.getString("owner") !== e.auth.id || rec.getString("claim_code") !== code) return e.json(200, { verified: false });
   const others = $app.findRecordsByFilter("characters", "ddb_id = {:d} && verified = true && id != {:id}", "", 50, 0, { d: rec.getInt("ddb_id"), id: rec.id });
   for (const o of others) { o.set("verified", false); $app.save(o); }
   // ddb_user: the D&D Beyond account that owns the sheet, now proven to be this player (shared rolling matches it
