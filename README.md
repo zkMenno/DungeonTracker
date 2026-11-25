@@ -26,6 +26,9 @@ One engine, two ways to run it:
     bash tools/test.sh affected          # smoke + what the changed files need (tools/test/map.json; diff against
                                          # AFFECTED_BASE, default origin/staging); an unmapped file runs everything
     bash tools/test.sh affected --resume # any level: skip tests that passed on this commit (after a restart)
+    bash tools/test.sh all --parallel    # any level: the sheet tests beside the web tests (full suite 82 → 51 min, 25 Nov);
+                                         # under that load a timing check can flake: re-run a failure alone once
+    NODE_OPTIONS="--require $PWD/tools/test/sleep-audit.js" node tools/test/<test>.js   # how much of a test is fixed sleeps
                                          # every run writes test-timings.tsv and prints its 15 slowest tests;
                                          # tools/test/flaky.txt: known flakes with an open Job get one logged retry
     bash tools/test.sh sheets            # lint + every browser test on the claude.ai sheets and the fixture sheets in tools/test/fixtures/sheets
