@@ -158,6 +158,9 @@ routerAdd("POST", "/api/board/sticker", (e) => {
     rec.set("stickers", list); rec.set("v", rec.getInt("v") + 1);
     if (fr && g.s.length) fr.set("fogged", Object.assign({}, g, { s: [] }));   // all of them are in list now: fogStep sorts them again
     fr = B.fogStep(tx, T, rec, null, fr).fr;
+    // fogStep compares with the list cleared above, so when the last sticker under fog was removed or moved out it
+    // sees no change and the stored record would keep it (batch l review): save it whenever it held some
+    if (fr && g.s.length) tx.save(fr);
     tx.save(rec);
   });
   const TX = { stickerGone: "{{plain:server.board.stickerGone}}", stickerFull: "{{plain:server.board.stickerFull}}", stickerBad: "{{plain:server.board.stickerBad}}" };
