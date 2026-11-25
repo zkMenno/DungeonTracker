@@ -153,6 +153,10 @@ withBrowser(async browser => {
     check('Own dice ('+m+'): a normal hit offers to roll again', await p.evaluate(() => document.querySelectorAll('#dock [data-act="atkagain"]').length === 2));
     await click(p, '#dock [data-act="atkagain"][data-m="'+m+'"]'); await p.waitForTimeout(300);
     const ask = await p.evaluate(() => ({ boxes: [...document.querySelectorAll('.ownask .ownbox .dc')].map(x => x.textContent), what: (document.querySelector('.ownask .ownwhat') || {}).textContent }));
+    // the box sits in the middle of the window (Menno, 25 Nov: "My own dice should be in the middle here")
+    const mid = await p.evaluate(() => { const g = document.querySelector('.ownask .owngrid').getBoundingClientRect(), b = document.querySelector('.ownask .ownbox').getBoundingClientRect();
+      return Math.round(Math.abs((b.left + b.width / 2) - (g.left + g.width / 2))); });
+    check('Own dice ('+m+'): the one d20 box is in the middle of the window (off by '+mid+' px)', mid <= 2);
     check('Own dice ('+m+'): rolling again asks for one d20, named for the attack', JSON.stringify(ask.boxes) === '["d20"]' && new RegExp((m === 'adv' ? 'Advantage' : 'Disadvantage')+': Greatsword').test(ask.what), ask);
     await type(p, [second]);
     const a2 = await p.evaluate(() => ({ dice: cur.t.dice, pick: cur.t.pick, mode: cur.mode, hit: curHit(), w: cur.w.hit, again: document.querySelectorAll('#dock [data-act="atkagain"]').length, txt: document.querySelector('#dock .roll').innerText }));
