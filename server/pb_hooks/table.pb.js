@@ -427,6 +427,29 @@ routerAdd("POST", "/api/tables/code", (e) => {
   t.set("code", u.newTableCode()); $app.save(t);
   return e.json(200, { code: t.getString("code") });
 }, $apis.requireAuth("users"));
+// POST /api/tables/codm {table, character} → {ok, codm}: the table's DM names its co-DM (#292, Menno 19 Nov: "the DM names
+// one; everything except removing the DM"): the player whose character is seated here (character: its id), or nobody
+// (character ""). Only the DM itself, never the co-DM: naming or removing a co-DM, like changing the DM, is the DM's own
+// (data change). The DM can't name themself. A new DM, or the co-DM leaving the table, clears it (board.pb.js hooks).
+routerAdd("POST", "/api/tables/codm", (e) => {
+  const { recent } = require(`${__hooks}/guard_utils.js`), me = e.auth.id, b = e.requestInfo().body || {}, cid = String(b.character || "");
+  const nope = () => new NotFoundError("{{plain:server.table.notThere}}");
+  if (!recent("codm-rl:" + me, 20, 60000)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
+  let gone = false, bad = false, who = "";
+  $app.runInTransaction(tx => {
+    let T; try { T = tx.findRecordById("tables", String(b.table || "")); } catch (_) { gone = true; return; }
+    if (!T.getString("dm") || T.getString("dm") !== me) { gone = true; return; }
+    if (cid) {
+      let m; try { m = tx.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: T.id, c: cid }); } catch (_) { bad = true; return; }
+      who = m.getString("user");
+      if (!who || who === me) { bad = true; return; }
+    }
+    T.set("codm", who); tx.save(T);
+  });
+  if (gone) throw nope();
+  if (bad) throw new BadRequestError("{{plain:server.table.codmBad}}");
+  return e.json(200, { ok: true, codm: cid || "" });
+}, $apis.requireAuth("users"));
 // POST /api/tables/delete {table} → {ok}: its maker deletes a code table (memberships and feeds go with it)
 routerAdd("POST", "/api/tables/delete", (e) => {
   const u = require(`${__hooks}/table_utils.js`), t = u.manageTable((e.requestInfo().body || {}).table, e.auth.id);
@@ -539,8 +562,9 @@ routerAdd("GET", "/api/tables", (e) => {
     // a campaign table's join code too, for its Join QR (#287): everyone at it, like a code table's
     out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), campaign: t.getString("campaign"), dm: isDm, has_dm: !!t.getString("dm"), code: code ? t.getString("code") : t.getString("kind") === "campaign" ? u.joinCode(t) : "", manage, made: code && t.getString("creator") === me, feed: feed("table"), dm_feed: isDm ? feed("dm") : "",
       last: my ? String(my.get("last") || "") : "", character: my ? my.getString("character") : "", turns: u.turnsOf(t),
+      codm: !!me && t.getString("codm") === me && !!t.getString("dm"),   // the asker is this table's co-DM (#292)
       members: (seats[tid] || []).slice(0, 50).map(m => Object.assign({ character: m.getString("character"), name: m.getString("name") },
-        unv.has(m.getString("character")) ? { unv: true } : {})) });
+        unv.has(m.getString("character")) ? { unv: true } : {}, t.getString("codm") && m.getString("user") === t.getString("codm") ? { co: true } : {})) });
   }
   return e.json(200, { tables: out });
 }, $apis.requireAuth("users"));

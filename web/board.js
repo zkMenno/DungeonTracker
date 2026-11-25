@@ -54,6 +54,11 @@
 // and Goblin 2 once there are two), summons by the server the same way. The token pop's ✎ renames: the DM any token
 // (an enemy through the fight, so the DM screen agrees), a player their own character (on the board only) and their
 // own summons (POST /api/board/name). The board tablet doesn't rename.
+// Roles (#292, web/board-roles.js; the roles table in the project doc claude/map-mode-parity.md): the co-DM (named by the
+// DM) gets the DM's board (st.isDm, st.coDm), not the DM journal, scenes or handouts set-up; a central screen
+// (st.role "screen") also renames, places and removes cover shapes, removes spell areas, sets the grid and changes an
+// enemy's HP with no numbers shown; a spectator (st.role "spectator") gets a board with no controls at all. The 📺
+// panel opens a link per screen and shows the Allow cards; the server holds every rule.
 // Handouts (#339): web/board-handouts.js, mounted once the table is read (its own button, panel and viewer).
 // Scenes and stickers (#344): web/board-scenes.js, mounted the same way; it draws the stickers in its own layer under the tokens.
 // Globals: window.BOARD (frozen; geom, view, fx, state(), motion, tokenEl, send, toast). Uses PocketBase (pocketbase.umd.js) and BOARD_MODEL
@@ -87,7 +92,7 @@
 
   // ── State ───────────────────────────────────────────────────────────────────────────────────────────────
   const st = {
-    me: '', isDm: false, dmId: '', name: '', members: [],   // members: [{character, name}] from GET /api/tables
+    me: '', isDm: false, coDm: false, role: '', dmId: '', name: '', members: [],   // members: [{character, name}] from GET /api/tables
     mine: '', seatUser: {},                                 // your character here; account id → its seat (whoName)
     board: null, maps: [], fileToken: '', chars: {},        // chars: character id → {rec, D, play, playId, rev, pic}
     fight: null, fightV: 0, turns: null, live: false, started: false,
@@ -353,14 +358,17 @@
   // ── Rules the server also checks (board_utils.js mayMove): only to grey out what it would refuse ─────────
   const turnsOn = () => !!(st.turns && st.turns.since);
   const activeChar = () => { const r = turnsOn() && Array.isArray(st.turns.list) ? st.turns.list[st.turns.cur] : null; return r && r.c ? r.c : ''; };
+  const SPEC = () => st.role === 'spectator' || (window.BoardRoles && window.BoardRoles.isSpectatorRec(pb.authStore.record));
+  const SCREEN = () => st.role === 'screen';
+  const coverBoss = () => st.isDm || SCREEN();   // places, recolours and removes cover shapes (#292: the central screen too)
   function mayMove(t) {
-    if (!st.live || !st.board) return false;
+    if (!st.live || !st.board || SPEC()) return false;
     if (st.isDm) return true;
     if (st.board.locked) return false;
     if (turnsOn()) return activeChar() === (t.k === 's' ? t.of : t.id);
     return true;
   }
-  const mayHistory = () => st.live && !!st.board && (st.isDm || !st.board.locked);
+  const mayHistory = () => st.live && !!st.board && !SPEC() && (st.isDm || !st.board.locked);
   // In a fight, how far the active token may still go this turn (server: board_utils.js applyMove): walk squares left,
   // and with Dash (twice its speed, once a turn: a turn that already went past its speed has dashed). null outside a
   // fight, for the DM's own moves (never limited) and for a token that isn't the active one.
@@ -476,7 +484,7 @@
   }
   // ── Cover shapes (#291) ─────────────────────────────────────────────────────────────────────────────────
   // anyone at the table moves a cover unless the board is locked (the server checks: board_cover.js mayCover)
-  const mayMoveCover = () => st.live && !!st.board && (st.isDm || !st.board.locked);
+  const mayMoveCover = () => st.live && !!st.board && !SPEC() && (st.isDm || !st.board.locked);
   function drawCovers() {
     const box = $('#bcovers'); if (!box || !st.board) return;
     const list = st.board.covers || [];
@@ -492,7 +500,7 @@
     });
   }
   function paintCover(el, c, at) {
-    const sq = G().sq, p = sqToWorld(at.x, at.y), sel = st.isDm && st.coverSel === c.id;
+    const sq = G().sq, p = sqToWorld(at.x, at.y), sel = coverBoss() && st.coverSel === c.id;
     el.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px)';
     el.style.width = (at.w * sq) + 'px'; el.style.height = (at.h * sq) + 'px';
     el.dataset.col = COVER_COLS.includes(at.col || c.col) ? (at.col || c.col) : 'night';
@@ -892,6 +900,7 @@
     const jb = $('#bjoinbtn'); if (jb) { jb.hidden = !st.joinCode; set('#bjoinbtn', st.panel === 'join'); }
     const lockNote = $('#blocknote'); if (lockNote) lockNote.hidden = !(b && b.locked && !st.isDm);
     document.body.classList.toggle('dm', st.isDm);
+    document.body.classList.toggle('scr', SCREEN());   // the central screen's own tools (board-roles.css)
     for (const m of ['grid', 'corners', 'maps', 'cover', 'fog']) document.body.classList.toggle('mode-' + m, st.mode === m);
   }
   function paintEmpty() {
@@ -1053,6 +1062,7 @@
   }
   async function readBoard() {
     const r = await api('/api/board/open', { table: TID });
+    if (typeof r.role === 'string') st.role = r.role;   // dm, codm, player, screen or spectator (#292)
     takeBoard(r.board, { quiet: true, noSlide: true, fogged: r.fogged });   // the start, or what changed while this page wasn't listening
   }
   // A tablet session (board_guests, #240) may not call GET /api/tables (server/board_maps.go tabletOK): it reads the
@@ -1073,7 +1083,7 @@
     if (isTablet()) return readTableAsTablet();
     const [list, rec] = await Promise.all([pb.send('/api/tables', { requestKey: null }), pb.collection('tables').getOne(TID, { requestKey: null })]);
     const t = (list.tables || []).find(x => x.id === TID);
-    st.name = (t && t.name) || rec.name || ''; st.members = (t && t.members) || []; st.dmId = rec.dm || ''; st.isDm = !!st.dmId && st.dmId === st.me; st.turns = rec.turns || null;
+    st.name = (t && t.name) || rec.name || ''; st.members = (t && t.members) || []; st.dmId = rec.dm || ''; st.coDm = !!(t && t.codm) && st.dmId !== st.me; st.isDm = !!st.dmId && (st.dmId === st.me || st.coDm); st.turns = rec.turns || null;
     st.feed = (t && typeof t.feed === 'string' && ID.test(t.feed)) ? t.feed : '';
     st.mine = (t && typeof t.character === 'string' && ID.test(t.character)) ? t.character : '';   // your character here (#265: the one sheet the board reads)
     // the players' Join QR (#287): the table's join code (a campaign table's too, so the DM's Remove keeps someone out)
@@ -1284,7 +1294,7 @@
       pan = { kind: 'coverSize', id: cv.id, h: hEl.dataset.h, sx: e.clientX, sy: e.clientY, c: Object.assign({}, cv), moved: false };
       stage().setPointerCapture(e.pointerId); return;
     }
-    if (cv && mayMoveCover() && (e.pointerType !== 'touch' || (st.isDm && st.coverSel === cv.id))) {
+    if (cv && mayMoveCover() && (e.pointerType !== 'touch' || (coverBoss() && st.coverSel === cv.id))) {
       pan = { kind: 'cover', id: cv.id, sx: e.clientX, sy: e.clientY, c: Object.assign({}, cv), moved: false };
       stage().setPointerCapture(e.pointerId); return;
     }
@@ -1369,7 +1379,7 @@
     if (was.kind === 'cover' || was.kind === 'coverSize') {
       const el = document.querySelector('.bcover[data-id="' + was.id + '"]'); if (el) el.classList.remove('lift');
       const t = was.to, c = (st.board.covers || []).find(x => x.id === was.id);
-      if (!was.moved || e.type !== 'pointerup' || !t || !c) { if (!was.moved && e.type === 'pointerup' && st.isDm && !was.held) selectCover(was.id); drawCovers(); return; }
+      if (!was.moved || e.type !== 'pointerup' || !t || !c) { if (!was.moved && e.type === 'pointerup' && coverBoss() && !was.held) selectCover(was.id); drawCovers(); return; }
       if (t.x === c.x && t.y === c.y && t.w === c.w && t.h === c.h) { drawCovers(); return; }
       Object.assign(c, t); drawCovers();   // where it was dropped, until the server answers
       coverSend(was.kind === 'cover' ? { op: 'move', id: c.id, x: t.x, y: t.y } : { op: 'edit', id: c.id, x: t.x, y: t.y, w: t.w, h: t.h });
@@ -1379,7 +1389,7 @@
     if (was.kind === 'grid') { paintPanel(); return; }   // the Grid panel's Save sends it
     if (was.held && was.kind === 'view') return;   // the hold pinged (#343): not a tap too
     if (!was.moved && e.type === 'pointerup') { if (st.ask) { closeAsk(false); return; } if (!st.pop && reachTap(e)) return; closePop();
-      if (st.isDm && was.cover) selectCover(was.cover); else if (st.coverSel) { st.coverSel = ''; drawCovers(); paintPanel(); }
+      if (coverBoss() && was.cover) selectCover(was.cover); else if (st.coverSel) { st.coverSel = ''; drawCovers(); paintPanel(); }
       return; }
     // a flick keeps its speed and slows down (DESIGN.md §5)
     if (p && e.type === 'pointerup' && performance.now() - p.t < 60 && Math.hypot(p.vx, p.vy) > 0.11 && !REDUCE.matches) {
@@ -1413,7 +1423,7 @@
     if (e.key === '-' || e.key === '_') { zoomAt(innerWidth / 2, innerHeight / 2, st.view.z / 1.25); drawGrid(); return; }
     if (e.key === '0') { setFollow(false); fit(); drawGrid(); return; }
     // the DM's selected cover: arrows move it a square, Delete removes it (no animation on keys)
-    const sc = st.isDm && st.coverSel && st.board ? (st.board.covers || []).find(c => c.id === st.coverSel) : null;
+    const sc = coverBoss() && st.coverSel && st.board ? (st.board.covers || []).find(c => c.id === st.coverSel) : null;
     if (sc && !(e.target.closest && e.target.closest('.btok'))) {
       const K = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
       if (K) { e.preventDefault(); Object.assign(sc, { x: sc.x + K[0], y: sc.y + K[1] }); drawCovers(); coverSend({ op: 'move', id: sc.id, x: sc.x, y: sc.y }); return; }
@@ -1441,7 +1451,8 @@
   function closePop() { if (!st.pop) return; st.pop = null; const p = $('#bpop'); if (p) { p.classList.add('shut'); p.setAttribute('aria-hidden', 'true'); setTimeout(() => { if (!st.pop) p.hidden = true; }, 160); } }
   // who may rename a token (the server checks too: POST /api/board/name, and the fight route for enemies)
   function mayRename(t, i) {
-    if (!st.live || isTablet()) return false;
+    if (!st.live) return false;
+    if (isTablet()) return SCREEN() && t.k !== 'f';   // the central screen renames characters and summons (#292); enemies keep the DM's names
     if (t.k === 'f') return st.isDm && !!(st.fight && (st.fight.copies || []).some(c => c.id === t.id));
     return st.isDm || !!i.mine;
   }
@@ -1462,7 +1473,10 @@
     const ctrls = edit
       ? '<div class="bpamt"><label><span>{{sheet.header.amount}}</span><input id="bpamt" type="number" inputmode="numeric" min="1" max="999" enterkeyhint="done" value="' + esc(st.pop.amt) + '"' + (off ? ' disabled' : '') + '></label>'
         + '<div class="bprow"><button type="button" class="btn" data-act="hp" data-d="-1"' + (off ? ' disabled' : '') + '>− {{sheet.header.damage}}</button><button type="button" class="btn primary" data-act="hp" data-d="1"' + (off ? ' disabled' : '') + '>+ {{sheet.header.heal}}</button></div></div>'
-      : (!i.foe && i.readable && st.isDm ? '<p class="small muted">{{board.pop.dmChangeOnSheet}}</p>' : '');
+      : SCREEN() && i.foe && t.k === 'f'   // the central screen: damage or heal an enemy, no numbers shown (#292, POST /api/board/foehp)
+        ? '<div class="bpamt"><label><span>{{sheet.header.amount}}</span><input id="bpamt" type="number" inputmode="numeric" min="1" max="999" enterkeyhint="done" value="' + esc(st.pop.amt) + '"' + (off ? ' disabled' : '') + '></label>'
+          + '<div class="bprow"><button type="button" class="btn" data-act="scrhp" data-d="-1"' + (off ? ' disabled' : '') + '>− {{sheet.header.damage}}</button><button type="button" class="btn primary" data-act="scrhp" data-d="1"' + (off ? ' disabled' : '') + '>+ {{board.roles.heal}}</button></div></div>'
+        : (!i.foe && i.readable && st.isDm ? '<p class="small muted">{{board.pop.dmChangeOnSheet}}</p>' : '');
     const condList = i.summon ? [] : (edit ? CONDS.map(c => c[0]) : i.cond);
     const conds = condList.length ? '<div class="bpconds" role="group" aria-label="{{attr:sheet.cond.title}}">' + condList.map(n => {
       const on = i.cond.includes(n);
@@ -1545,6 +1559,12 @@
     if (act === 'namesave') { saveName(t); return; }
     const dmOn = t.k === 'c' && st.isDm && !info(t).mine;   // the DM on a player's character: the server route
     const amt = Math.max(0, Math.min(999, Math.floor(+(($('#bpamt') || {}).value || 0))));
+    if (act === 'scrhp') {   // the central screen on an enemy (#292): the server changes the DM's fight; the board's summary shows it
+      const d = +btn.dataset.d; if (!amt) { const f = $('#bpamt'); if (f) f.focus(); return; }
+      st.pop.amt = '';
+      api('/api/board/foehp', { table: TID, id: t.id, delta: -d * amt }).then(() => { toast(d < 0 ? '{{plain:board.roles.hurt}}' : '{{plain:board.roles.healed}}'); paintPop(); }, e => toast(errText(e), 'bad'));
+      return;
+    }
     if (act === 'vis') {   // Hidden: the token leaves every board (the DM's too; it waits in the tray, marked)
       const v = btn.dataset.v; if (t.k !== 'f' || !VIS.includes(v)) return;
       fightChange(t.id, c => { if (v === 'b') delete c.vis; else c.vis = v; }).then(ok => { if (ok && v === 'h') { closePop(); toast('{{plain:board.pop.hidden name=' + String(info(t).name) + '}}'); } });
@@ -1680,21 +1700,28 @@
   // The same link as the DM screen's Board card (#240): an 8-letter code ("ABCD EFGH", #320) and a QR for /tablet#CODE, 12 hours, ended by
   // its host (or the DM, from the DM screen). One link per host: a new code ends this host's older one.
   const TABLET = (() => { try { return !!(pb.authStore.record && pb.authStore.record.collectionName === 'board_guests'); } catch (_) { return false; } })();
-  const L = { on: false, code: '', until: '', screens: 0, busy: false, msg: '' };
+  const L = { on: false, code: '', until: '', screens: 0, busy: false, msg: '', kind: '', r: null, codmBusy: false };
+  // the Allow cards (#292): a screen that typed this board's code waits until someone here taps Allow
+  let roles = null;
+  const rolesWatch = () => { if (roles || TABLET || !window.BoardRoles) return roles;
+    const el = document.createElement('div'); el.id = 'brallow'; el.className = 'brallow'; el.setAttribute('aria-live', 'assertive'); el.hidden = true; $('#board').appendChild(el);
+    roles = window.BoardRoles.watch({ api, table: () => TID, el, toast, errText, onStatus: r => { L.r = r; L.on = !!r.active; L.until = r.expires || L.until; L.screens = +r.tablets || 0; if (!L.on || L.screens) L.code = ''; if (st.panel === 'tablet' && !L.busy) paintPanel(); } });
+    return roles; };
   let qrLoad = null;   // web/qrcode.js, fetched the first time a code is shown
   const qrLib = () => qrLoad || (qrLoad = new Promise((ok, no) => { if (window.qrcode) return ok(); const sc = document.createElement('script'); sc.src = '/qrcode.js'; sc.onload = ok; sc.onerror = () => { qrLoad = null; no(); }; document.head.appendChild(sc); }));
   const qrSvg = (text, cell) => { try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: cell || 5, margin: 2, scalable: true }); } catch (_) { return ''; } };   // cell: 5 the tablet link, 6 the Join QR (#287)
   const hhmm = ms => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
   async function linkStatus() {
-    try { const r = await api('/api/board/link/status', { table: TID }); L.on = !!r.active; L.until = r.expires || ''; L.screens = +r.tablets || 0; if (!L.on) L.code = ''; }
+    try { const r = await api('/api/board/link/status', { table: TID }); L.r = r; L.on = !!r.active; L.until = r.expires || ''; L.screens = +r.tablets || 0; if (!L.on || L.screens) L.code = ''; }
     catch (_) { /* the panel still offers to show one */ }
     if (st.panel === 'tablet') paintPanel();
+    const w = rolesWatch(); if (w) w.kick();
   }
   async function linkDo(path) {
     if (L.busy) return; L.busy = true; L.msg = ''; paintPanel();
     try {
-      const r = await api(path, { table: TID });
-      if (path === '/api/board/link') { L.on = true; L.code = r.code; L.until = r.expires; L.screens = 0; await qrLib().catch(() => {}); }
+      const r = await api(path, path === '/api/board/link' ? { table: TID, kind: st.isDm ? L.kind : '' } : { table: TID });
+      if (path === '/api/board/link') { L.on = true; L.code = r.code; L.until = r.expires; L.screens = 0; await qrLib().catch(() => {}); const w = rolesWatch(); if (w) w.kick(); }
       else { L.on = false; L.code = ''; L.msg = '{{plain:server.boardLink.ended}}'; }
     } catch (e) { L.msg = errText(e); }
     L.busy = false; paintPanel();
@@ -1704,13 +1731,27 @@
     const url = location.origin + '/tablet', dis = L.busy || !st.live ? ' disabled' : '';
     const msg = L.msg ? '<p class="small" role="status">' + esc(L.msg) + '</p>' : '';
     const head = '<div class="bphead"><h2>{{server.boardLink.playerTitle}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>';
-    if (!L.on) { p.innerHTML = head + '<p class="small muted">{{server.boardLink.playerText}}</p>' + msg
-      + '<div class="bprow"><button type="button" class="btn primary" data-act="linkmake"' + dis + '>{{server.boardLink.showTablet}}</button></div>'; return; }
+    const R = window.BoardRoles, extra = R ? R.linksHtml(L.r) + (st.isDm && !st.coDm ? R.codmHtml(st.members, L.codmBusy || !st.live) : '') : '';
+    const kind = R ? R.kindHtml(st.isDm, L.kind) : '';
+    if (!L.on) { p.innerHTML = head + '<p class="small muted">{{server.boardLink.playerText}}</p>' + kind + msg
+      + '<div class="bprow"><button type="button" class="btn primary" data-act="linkmake"' + dis + '>' + (L.kind === 'spectator' ? '{{board.roles.showSpectator}}' : '{{server.boardLink.showTablet}}') + '</button></div>' + extra; return; }
     const code = L.code ? '<div class="blinkcode"><b>{{server.boardLink.scan}}</b>' + (window.qrcode ? '<div class="blinkqr" aria-hidden="true">' + qrSvg(url + '#' + L.code) + '</div>' : '')
       + '<p class="small">' + esc('{{plain:server.boardLink.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><code aria-label="' + esc(L.code.split('').join(' ')) + '">' + esc(L.code.length === 8 ? L.code.slice(0, 4) + '\u00a0' + L.code.slice(4) : L.code) + '</code></div>' : '';
     p.innerHTML = head + code + '<p class="small muted">' + esc('{{plain:server.boardLink.until time=' + hhmm(Date.parse(L.until)) + ' screens=' + L.screens + '}}') + '</p>' + msg
       + '<div class="bprow">' + (L.code ? '' : '<button type="button" class="btn" data-act="linkmake"' + dis + '>{{server.boardLink.newCode}}</button>')
-      + '<button type="button" class="btn danger" data-act="linkend"' + dis + '>{{server.boardLink.end}}</button></div>';
+      + '<button type="button" class="btn danger" data-act="linkend"' + dis + '>{{server.boardLink.end}}</button></div>' + extra;
+  }
+  // one screen's link ended (#292: one link a screen, ended one by one), and the DM's co-DM pick
+  async function linkEndOne(id) {
+    if (L.busy) return; L.busy = true; paintPanel();
+    try { await api('/api/board/link/end', { table: TID, link: id }); toast('{{plain:server.boardLink.ended}}'); } catch (e) { toast(errText(e), 'bad'); }
+    L.busy = false; linkStatus();
+  }
+  async function setCodm(character) {
+    if (L.codmBusy) return; L.codmBusy = true; paintPanel();
+    try { await api('/api/tables/codm', { table: TID, character }); await readTable(); toast(character ? '{{plain:board.roles.codmSet}}' : '{{plain:board.roles.codmCleared}}'); }
+    catch (e) { toast(errText(e), 'bad'); }
+    L.codmBusy = false; paintPanel();
   }
   // ── The players' Join QR (#287) ──────────────────────────────────────────────────────────────────────────
   // Anyone at the table (not the shared tablet, which has no account) shows it: it opens /map?code=<code> on a
@@ -1792,6 +1833,8 @@
       case 'tablet': openPanel('tablet'); break;
       case 'linkmake': linkDo('/api/board/link'); break;
       case 'linkend': linkDo('/api/board/link/end'); break;
+      case 'linkendone': linkEndOne(b.dataset.link); break;
+      case 'linkkind': L.kind = b.dataset.kind === 'spectator' ? 'spectator' : ''; L.code = ''; paintPanel(); break;
       case 'grid': openPanel('grid'); break;
       case 'cover': openPanel('cover'); break;
       case 'fog': openPanel('fog'); break;
@@ -1905,7 +1948,7 @@
       else if (e.target.id === 'bpamt' && st.pop) st.pop.amt = e.target.value;
       else if (e.target.id === 'bpname' && st.pop) st.pop.nm = e.target.value;
     });
-    document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.scale) { const m = st.maps.find(x => x.id === e.target.dataset.scale); if (m) layout({ maps: [{ id: m.id, scale: m.scale }] }); } });
+    document.addEventListener('change', e => { if (e.target.id === 'brcodm') { setCodm(e.target.value); return; } if (e.target.dataset && e.target.dataset.scale) { const m = st.maps.find(x => x.id === e.target.dataset.scale); if (m) layout({ maps: [{ id: m.id, scale: m.scale }] }); } });
     $('#bfile').addEventListener('change', e => upload(e.target.files[0]));
     $('#btray').addEventListener('pointerdown', trayDrag);
     addEventListener('resize', () => { if (st.follow) followMe(false); if (st.pop) paintPop(); });
@@ -1964,6 +2007,7 @@
     st.me = pb.authStore.record.id;
     { const c = ls.get(COVER_KEY); st.coverCol = COVER_COLS.includes(c) ? c : 'night'; }
     shell();
+    if (window.BoardRoles && window.BoardRoles.isSpectatorRec(pb.authStore.record)) { st.role = 'spectator'; window.BoardRoles.spectator(); }   // a stream's board: no controls (#292)
     const v = ls.get(VIEW_KEY);
     try { await readTable(); await readBoard(); }
     catch (e) {
@@ -1974,8 +2018,8 @@
     st.live = navigator.onLine; st.started = true;
     st.follow = v && typeof v.follow === 'boolean' ? v.follow : phone();
     listen();
-    if (window.BoardHandouts) window.BoardHandouts.mount({ tid: TID, pb, toast, isDm: () => st.isDm, tablet: isTablet() });   // handouts (#339, web/board-handouts.js)
-    if (window.BoardScenes) window.BoardScenes.mount({ tid: TID, pb, toast, isDm: () => st.isDm, tablet: isTablet(), stickers: () => (st.board && st.board.stickers) || [],   // scenes and stickers (#344, web/board-scenes.js)
+    if (window.BoardHandouts) window.BoardHandouts.mount({ tid: TID, pb, toast, isDm: () => st.isDm && !st.coDm, tablet: isTablet() });   // (the co-DM: not the handouts set-up, #292)   // handouts (#339, web/board-handouts.js)
+    if (window.BoardScenes) window.BoardScenes.mount({ tid: TID, pb, toast, isDm: () => st.isDm && !st.coDm, tablet: isTablet(), stickers: () => (st.board && st.board.stickers) || [],   // scenes and stickers (#344, web/board-scenes.js)
       fileToken: () => st.fileToken, take: (b, fogged) => takeBoard(b, { quiet: true, own: true, fogged }), readMaps, readFight });
     await readMaps(); await readChars(); await readFight(); await readFeed();
     // the view as this device left it (the board keeps its place when you switch to the sheet and back), else fit
@@ -1985,5 +2029,6 @@
     motion(); drawAll();
     document.body.classList.add('ready');
     keepAwake();
+    if (!TABLET) linkStatus();   // a link of this player's still waiting for its screen: the Allow cards come back (#292)
   })();
 })();

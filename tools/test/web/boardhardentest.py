@@ -13,7 +13,9 @@
 # server trusts that header, as behind Caddy), so it doesn't use up 127.0.0.1's code tries.
 # Run against a fresh local server only: python3 tools/test/web/boardhardentest.py [server URL], or
 #   bash tools/verify.sh boardhardentest
+import os, sys
 import json, sys, time, uuid, urllib.error, urllib.parse, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 import concurrent.futures as cf
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 RUN = uuid.uuid4().hex[:5]
@@ -52,7 +54,7 @@ def table_with_tablet(label, host='dm'):
     else: htok = tp; w['dm'] = (tc, ic)
     w['BID'] = req('POST', '/api/board/open', {'table': T}, w['dm'][0])[1]['board']['id']
     s, l = req('POST', '/api/board/link', {'table': T}, htok)
-    s, j = req('POST', '/api/board/join', {'code': l.get('code')}, xff='10.200.%d.1' % (len(label) * 7 % 250))
+    s, j = screen_join(req, _su, {'code': l.get('code')}, xff='10.200.%d.1' % (len(label) * 7 % 250))
     w['G'] = j.get('token'); w['GID'] = (j.get('record') or {}).get('id')
     return w
 def reads(w):   # what the tablet reads of its table, through the records API and the board route

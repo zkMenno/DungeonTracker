@@ -48,6 +48,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
 
     const tok = p => p.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')).token);
     const call = async (p, path, body, raw) => p.evaluate(async ([path, body, tk, raw]) => { const r = await fetch(path, { method: body || raw ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: raw || (body ? JSON.stringify(body) : undefined) }); return { s: r.status, j: await r.json().catch(() => null) }; }, [path, body, await tok(p), raw]);
+      // #292: a screen that typed the code waits for Allow; the DM taps it, through the route the Allow card uses
+    const allowScreen = async (pg, tid) => { for (let i = 0; i < 100; i++) { const r = (await call(pg, '/api/board/link/status', { table: tid })).j || {};
+      const w = [].concat(...(r.links || []).map(l => l.waiting || []), r.waiting || []); if (w.length) return call(pg, '/api/board/link/allow', { table: tid, screen: w[0].id, ok: true });
+      await pg.waitForTimeout(100); } return { s: 0 }; };
     const ready = p => p.waitForFunction(() => document.body.classList.contains('ready'));
     const until = (p, fn, arg, ms) => watch.until(p, fn, arg, ms || 3000);
 
@@ -68,7 +72,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     await a.click('[data-act="fit"]');
     const link = await call(d, '/api/board/link', { table: tid });
     const tab = await make('', { width: 1024, height: 768 }, true);
-    await tab.goto(B + '/tablet#' + link.j.code); await tab.waitForURL(new RegExp('/board/' + tid + '$')); await ready(tab);
+    await tab.goto(B + '/tablet#' + link.j.code); await allowScreen(d, tid); await tab.waitForURL(new RegExp('/board/' + tid + '$')); await ready(tab);
     ok('the DM, Pip and the tablet have the board open, each with ✏️ Marks', await d.isVisible('#bdrawbtn') && await a.isVisible('#bdrawbtn') && await tab.isVisible('#bdrawbtn'));
     // the outsider: signed in, listening on the table's topic with the SDK
     const o = await make('bdo' + t + '@example.test', { width: 800, height: 600 });

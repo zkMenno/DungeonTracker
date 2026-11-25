@@ -118,6 +118,25 @@ func makeSized(src []byte, bigEdge, smallEdge int) (big, small []byte, w, h int,
 	return big, small, turned.Bounds().Dx(), turned.Bounds().Dy(), nil
 }
 
+// dmLike (#292, map mode roles): uid is the table's DM, or its co-DM (tables.codm) while the table has a DM, as
+// pb_hooks/board_hooks.js dmLike. The co-DM uploads, moves and deletes maps like the DM; handouts stay the DM's.
+func dmLike(t *core.Record, uid string) bool {
+	dm := t.GetString("dm")
+	return uid != "" && dm != "" && (dm == uid || t.GetString("codm") == uid)
+}
+
+// mapTable: dmTable for the board's maps, letting the co-DM in too (#292).
+func mapTable(e *core.RequestEvent, id string) (*core.Record, error) {
+	if e.Auth == nil || e.Auth.Collection().Name != "users" {
+		return nil, e.UnauthorizedError("", nil)
+	}
+	t, err := e.App.FindRecordById("tables", id)
+	if err != nil || !dmLike(t, e.Auth.Id) {
+		return nil, e.NotFoundError("", nil)
+	}
+	return t, nil
+}
+
 // dmTable: the table in the path, if the signed-in player is its DM; else the same 404 as a table that isn't there.
 func dmTable(e *core.RequestEvent, id string) (*core.Record, error) {
 	if e.Auth == nil || e.Auth.Collection().Name != "users" {
@@ -155,7 +174,7 @@ func addMap(e *core.RequestEvent, tableId string, big, small []byte, w, h int) (
 	var out *core.Record
 	err := e.App.RunInTransaction(func(tx core.App) error {
 		t, err := tx.FindRecordById("tables", tableId)
-		if err != nil || t.GetString("dm") != e.Auth.Id {
+		if err != nil || !dmLike(t, e.Auth.Id) {
 			return errNotYours
 		}
 		board, err := tx.FindFirstRecordByFilter("boards", "table = {:t}", map[string]any{"t": tableId})
@@ -218,7 +237,7 @@ func addMap(e *core.RequestEvent, tableId string, big, small []byte, w, h int) (
 // uploadMap: POST /api/board/map/{table}
 func uploadMap(e *core.RequestEvent) error {
 	tableId := e.Request.PathValue("table")
-	if _, err := dmTable(e, tableId); err != nil {
+	if _, err := mapTable(e, tableId); err != nil {
 		return err
 	}
 	if !rateOK("map:"+lineKeys(e.Auth.Id, e.RealIP())[1], time.Now()) {
@@ -302,7 +321,7 @@ func dropMap(e *core.RequestEvent) error {
 			return errNotYours
 		}
 		t, err := tx.FindRecordById("tables", b.GetString("table"))
-		if err != nil || t.GetString("dm") != e.Auth.Id {
+		if err != nil || !dmLike(t, e.Auth.Id) {
 			return errNotYours
 		}
 		return tx.Delete(m)
@@ -332,10 +351,21 @@ func registerBoardMaps(app core.App) {
 // is the second lock, and keeps routes added later closed to tablets. Handouts (#339): the list (board_handouts) and
 // an art-library handout's picture (GET /api/art/…, approved pictures only); the handout routes stay closed to it. It runs right after PocketBase reads the
 // session and before the rate limiter, so a refused call costs nothing.
-var tabletOK = regexp.MustCompile(`^(POST /api/board/(open|move|undo|redo|cover)|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12})|GET /api/art/[a-z0-9][a-z0-9-]{0,29}/[a-z0-9][a-z0-9-]{0,59}|GET /api/collections/(boards|board_maps|board_handouts|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
+var tabletOK = regexp.MustCompile(`^(POST /api/board/(open|move|undo|redo|cover|name|fx|layout|foehp)|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12})|GET /api/art/[a-z0-9][a-z0-9-]{0,29}/[a-z0-9][a-z0-9-]{0,59}|GET /api/collections/(boards|board_maps|board_handouts|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
+
+// spectatorOK (#292): a spectator board (a board link of kind "spectator", for a stream) reads and never writes: the
+// board's own open, its pictures, the read API, live updates and files. No move, draw, ping, cover or anything else.
+var spectatorOK = regexp.MustCompile(`^(POST /api/board/open|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12}|live/[a-z0-9]{15})|GET /api/art/[a-z0-9][a-z0-9-]{0,29}/[a-z0-9][a-z0-9-]{0,59}|GET /api/collections/(boards|board_maps|board_handouts|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
 
 func tabletGate(e *core.RequestEvent) error {
-	if e.Auth == nil || e.Auth.Collection().Name != "board_guests" || tabletOK.MatchString(e.Request.Method+" "+e.Request.URL.Path) {
+	if e.Auth == nil || e.Auth.Collection().Name != "board_guests" {
+		return e.Next()
+	}
+	ok := tabletOK
+	if e.Auth.GetString("kind") == "spectator" {
+		ok = spectatorOK
+	}
+	if ok.MatchString(e.Request.Method + " " + e.Request.URL.Path) {
 		return e.Next()
 	}
 	return e.ForbiddenError("A board link only opens the board.", nil)

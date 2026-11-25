@@ -14,7 +14,9 @@
 #   (who gets the live ping, and within 1 s: tools/test/web/e2e-handouts.js)
 # Uses its own accounts (hod, hoa, hoo, hon, hoc, hox), a code table, a campaign of its own (900239901) and a pack "hotest".
 # Run: python3 tools/test/web/handoutstest.py [server URL] (default http://127.0.0.1:8090), or bash tools/verify.sh handoutstest.
+import os, sys
 import io, json, queue, sys, threading, time, urllib.error, urllib.parse, urllib.request, uuid
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 from PIL import Image
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 
@@ -76,7 +78,7 @@ ca = mk(ta, ia, 900000002)
 s, m = req('POST', '/api/tables', {'name': 'Handout test', 'dm': True}, td); T, CODE = m['table']['id'], m['code']
 req('POST', '/api/tables/join', {'code': CODE, 'character': ca['id']}, ta)
 s, L = req('POST', '/api/board/link', {'table': T}, td)
-s, G = req('POST', '/api/board/join', {'code': L.get('code', '')}); TB = G.get('token', '') if s == 200 else ''
+s, G = screen_join(req, SU, {'code': L.get('code', '')}); TB = G.get('token', '') if s == 200 else ''
 check('set-up: a code table with a seated player and a board tablet', s == 200 and TB, G)
 
 ho = lambda tok, op, **kw: req('POST', '/api/board/handout', dict({'table': T, 'op': op}, **kw), tok)

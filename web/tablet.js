@@ -7,6 +7,10 @@
 //   2. Someone already signed in on this device as a player: the screen says so first, because the tablet session
 //      takes the place of their sign-in here (their sheet stays on the server, and their own phone is untouched).
 //   3. A tablet session that's still live: straight on to its board.
+//   4. Since #292 the right code alone isn't enough: the screen waits ("Waiting to be let in") and asks every 2 seconds
+//      (POST /api/board/join/wait with the ticket the join gave it, kept only in this page) until whoever showed the
+//      code, the DM or the co-DM taps Allow on their phone; then it gets its session. Denied, or 10 minutes gone: back
+//      to the code, with the server's message. A spectator link (for a stream) opens the board as a spectator.
 // Wrong codes: the server's message (slowed after 5 wrong tries, refused after 10 in 15 minutes per address). The code is
 // taken out of the address as soon as it's read, so it isn't left in the history or a bookmark.
 (() => {
@@ -17,7 +21,7 @@
   const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ';
   const clean = s => String(s || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 8);
   const whole = c => c.length === 8 || c.length === 6;   // 6: a link made before the 8-letter codes (#320)
-  const st = { code: '', msg: '', busy: false, player: false };
+  const st = { code: '', msg: '', busy: false, player: false, wait: '' };
   const rec = pb.authStore.record;
   // a live tablet session: back to its board
   if (pb.authStore.isValid && rec && rec.collectionName === 'board_guests' && rec.table) { location.replace('/board/' + encodeURIComponent(rec.table)); return; }
@@ -26,6 +30,11 @@
   if (location.hash) history.replaceState(null, '', location.pathname);
 
   function paint(){
+    if (st.wait) {
+      box.innerHTML = '<section class="card"><h1 class="sech"><span class="emo" aria-hidden="true">⏳</span>{{server.boardLink.waitTitle}}</h1>'
+        + '<p class="small muted" role="status">{{server.boardLink.waitText}}</p><div class="row saverow"><button type="button" class="btn" id="tbback">{{server.boardLink.waitCancel}}</button></div></section>';
+      return;
+    }
     const ok = whole(st.code) && Array.from(st.code).every(c => ABC.indexOf(c) >= 0);
     box.innerHTML = '<section class="card"><h1 class="sech"><span class="emo" aria-hidden="true">🗺️</span>{{server.boardLink.tabletTitle}}</h1>'
       + '<p class="small muted">{{server.boardLink.tabletText}}</p>'
@@ -40,8 +49,8 @@
     st.busy = true; st.msg = ''; paint();
     try {
       const r = await pb.send('/api/board/join', { method: 'POST', body: { code: st.code }, requestKey: null });
-      pb.authStore.save(r.token, Object.assign({ collectionName: 'board_guests' }, r.record || {}, { table: r.table }));
-      location.replace('/board/' + encodeURIComponent(r.table));
+      if (r.token) { inside(r); return; }   // (a server from before #292)
+      st.wait = String(r.wait || ''); st.busy = false; paint(); poll();
       return;
     } catch (e) {
       st.msg = (navigator.onLine && e && e.response && e.response.message) || '{{plain:server.boardLink.offline}}';
@@ -49,10 +58,29 @@
     st.busy = false; paint();
     const i = $('#tbcode'); if (i) { i.focus(); i.select(); }
   }
+  function inside(r){
+    pb.authStore.save(r.token, Object.assign({ collectionName: 'board_guests' }, r.record || {}, { table: r.table, kind: r.kind || '' }));
+    location.replace('/board/' + encodeURIComponent(r.table));
+  }
+  // asks every 2 s while waiting for Allow; a network hiccup just asks again
+  async function poll(){
+    const w = st.wait; if (!w) return;
+    try {
+      const r = await pb.send('/api/board/join/wait', { method: 'POST', body: { wait: w }, requestKey: null });
+      if (st.wait !== w) return;
+      if (r.token) { st.wait = ''; inside(r); return; }
+    } catch (e) {
+      if (st.wait !== w) return;
+      if (e && e.status === 400) { st.wait = ''; st.msg = (e.response && e.response.message) || '{{plain:server.boardLink.denied}}'; paint(); return; }
+    }
+    setTimeout(poll, 2000);
+  }
   box.addEventListener('input', e => { if (e.target.id !== 'tbcode') return;
     st.code = clean(e.target.value); st.msg = ''; const b = $('#tbgo'); if (b) b.disabled = !whole(st.code) || st.busy; });
   box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'tbcode') { e.preventDefault(); go(); } });
-  box.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.id === 'tbgo' && !b.disabled) go(); });
+  box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'tbgo' && !b.disabled) go();
+    if (b.id === 'tbback') { st.wait = ''; paint(); const i = $('#tbcode'); if (i) i.focus(); } });
   paint();
   // from the QR, with nobody else signed in here: straight in
   if (whole(st.code) && !st.player) go(); else { const i = $('#tbcode'); if (i) i.focus(); }

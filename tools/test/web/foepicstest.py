@@ -15,6 +15,7 @@
 #     removes the picture
 # Run: python3 tools/test/web/foepicstest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
 import urllib.parse, json, os, struct, sys, urllib.error, urllib.request, uuid, zlib
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -99,7 +100,7 @@ s, m = req('POST', '/api/tables', {'name': 'Pics test', 'dm': True}, td); T, COD
 req('POST', '/api/tables/join', {'code': CODE, 'character': ch['id']}, ta)
 s, m2 = req('POST', '/api/tables', {'name': 'Other', 'dm': True}, t2); T2 = m2['table']['id']
 s, L = req('POST', '/api/board/link', {'table': T}, td)
-s, J = req('POST', '/api/board/join', {'code': L['code']}) if s == 200 else (s, {})
+s, J = screen_join(req, _su, {'code': L['code']}) if s == 200 else (s, {})
 GT = J.get('token'); check('(a tablet joins the table\'s board)', bool(GT), J)
 
 # ── Upload ──────────────────────────────────────────────────────────────────────────
