@@ -53,7 +53,10 @@ def enc(f):   # a 2000 × 1000 map: 125 × 63 cells of 16 px
             else: runs.append(k); on = b; k = 1
     runs.append(k); return '.'.join(b36(x) for x in runs)
 LEFT = enc(lambda cx, cy: cx * 16 < 1000)   # at 100 px a square: squares 0–9 fogged
-mk = lambda tok, owner, ddb: req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': owner, 'data': {'id': ddb}, 'visibility': 'party'}, tok)[1]
+def mk(tok, owner, ddb):
+    s, c = req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': owner, 'data': {'id': ddb}, 'visibility': 'party'}, tok)
+    if s != 200: print('set-up: character not made', s, c)
+    return c or {}
 try:
     answer(IDS[0], 'Vell the Keeper', DMU); answer(IDS[1], 'Pip Reedwhistle', 900100094)
     (t1, d1), (t2, d2), (tp, pl) = user('bdmc-dm1'), user('bdmc-dm2'), user('bdmc-pl')

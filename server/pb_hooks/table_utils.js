@@ -508,7 +508,7 @@ module.exports.allowFoes = userId => recent("foes-rl:" + userId, 120, 60000);
 module.exports.dropFoes = function dropFoes(tableId, app) {
   app = app || $app;
   let hid = [];
-  try { const f = app.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tableId }); hid = require(`${__hooks}/board_hooks.js`).fogOf(f).s; app.delete(f); } catch (_) {}
+  try { const f = app.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tableId }); hid = require(`${__hooks}/board_hooks.js`).fogOf(f).s.filter(k => String(k.s).slice(0, 2) === "b:"); app.delete(f); } catch (_) {}   // (the drawn set only: a "u:" picture stays the last DM's)
   try {
     const dm = app.findRecordById("tables", tableId).getString("dm");
     if (hid.length && dm) {
