@@ -151,8 +151,10 @@ document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; cons
 // 300 ms timer ran five lookups for the page's whole life.
 const PANE_BOXES = ['#restbox','#menubox','#rollbox','#hpedit'];
 function paneSync(){ document.body.classList.toggle('winopen', !!modalBox());
-  document.body.classList.toggle('paneopen', PANE_BOXES.some(q => { const b = $(q); return b && !b.hidden; })); }
-if (window.MutationObserver) new MutationObserver(ms => { if (ms.some(m => PANE_BOXES.includes('#' + m.target.id))) paneSync(); })
+  document.body.classList.toggle('paneopen', PANE_BOXES.some(q => { const b = $(q); return b && !b.hidden; }));
+  // the roll card is up (#dock shown): the Verify to join card steps aside so it never covers the card's buttons (#322)
+  const dk = $('#dock'); document.body.classList.toggle('dockopen', !!(dk && !dk.hidden)); }
+if (window.MutationObserver) new MutationObserver(ms => { if (ms.some(m => PANE_BOXES.includes('#' + m.target.id) || m.target.id === 'dock')) paneSync(); })
   .observe(document.body, { attributes: true, attributeFilter: ['hidden'], subtree: true });
 addEventListener('resize', paneSync, { passive: true });
 // a step button label: arrow after the text, except the ← back arrow on phones, which goes before it
