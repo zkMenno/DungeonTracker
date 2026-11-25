@@ -449,7 +449,7 @@
     try { await api('/api/tables/turns', { table: tid, turns: body }); if (st.cur && st.cur.id === tid) { st.sent = sig; st.unsent = false; st.refused = ''; st.wait = 0; } }
     catch (e) {
       const s = e && e.status;
-      if (!s || s === 429 || s >= 500) { st.unsent = true; st.wait = Math.min(60000, st.wait ? st.wait * 2 : 5000); st.retry = setTimeout(turnsSend, st.wait); }
+      if (!s || s === 429 || s >= 500) { if (again) st.again = true; st.unsent = true; st.wait = Math.min(60000, st.wait ? st.wait * 2 : 5000); st.retry = setTimeout(turnsSend, st.wait); }
       else { st.unsent = false; st.refused = sig; }
     }
     st.sending = false;
