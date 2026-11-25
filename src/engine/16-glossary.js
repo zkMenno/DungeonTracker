@@ -402,6 +402,16 @@ function toggleTip(el){
   b.querySelectorAll('.bx,.bw > span').forEach(decorate);
   if (keyNow) b.style.transition = 'none';   // opened from the keyboard: no grow-in (it gets its transition back for closing)
   enterPre(b); document.body.appendChild(b);   // no swipe-to-close: tooltips can scroll now; close with ✕ or a tap outside
+  // A long tooltip on a word in the page that doesn't fit the gap below it: the page first scrolls up (at once, no
+  // animation), just enough, at most until the word sits under the sticky header, so the tooltip gets the screen
+  // below its word instead of a small window (Menno, 26 Nov: "when you click an item with long tooltip thats in the
+  // middle of the screen, the screen Scrolls up to make the tooltip bigger"). Short tooltips open as before.
+  { const sc = b.querySelector('.bscroll');
+    if (sc && !el.closest('.top, #dock, .restbox, #hpedit, .modal')) {
+      const r = el.getBoundingClientRect(), top = $('.top'), hb = top ? top.getBoundingClientRect().bottom : 0;
+      const need = b.offsetHeight - (window.innerHeight - r.bottom - 24), up = Math.min(need, r.top - hb - 8);
+      if (need > 0 && up > 0) window.scrollBy({ top: up, behavior: 'instant' });
+    } }
   // long tooltips: shrink the scrolling part so the whole bubble fits in the bigger gap above or below its word
   { const r0 = el.getBoundingClientRect(), top0 = el.closest('.top') ? 0 : (($('.top') || {getBoundingClientRect:()=>({bottom:0})}).getBoundingClientRect().bottom);
     // (the bottom tab bar doesn't count: a tooltip draws over it for more room, Menno 25 Nov; z-index below)
