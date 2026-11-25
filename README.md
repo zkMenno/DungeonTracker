@@ -21,7 +21,13 @@ One engine, two ways to run it:
 ## Build and test
     npm ci                               # once: esbuild (the build minifies the web app's JavaScript), eslint, playwright
     node tools/build.js
-    bash tools/test.sh                   # everything, ~10 min (or: sheets ~5 min · web ~8 min · server ~2 min)
+    bash tools/test.sh                   # everything (= all), ~2 h on a 2-core Claude workspace (25 Nov)
+    bash tools/test.sh smoke             # ~10 min: a sheet, a roll, sync, sign-in, a table, the DM screen, offline open
+    bash tools/test.sh affected          # smoke + what the changed files need (tools/test/map.json; diff against
+                                         # AFFECTED_BASE, default origin/staging); an unmapped file runs everything
+    bash tools/test.sh affected --resume # any level: skip tests that passed on this commit (after a restart)
+                                         # every run writes test-timings.tsv and prints its 15 slowest tests;
+                                         # tools/test/flaky.txt: known flakes with an open Job get one logged retry
     bash tools/test.sh sheets            # lint + every browser test on the claude.ai sheets and the fixture sheets in tools/test/fixtures/sheets
     bash tools/test.sh web               # fresh local server: rules, web e2e (incl. CSP watch), move, headers + rate limits
     bash tools/test.sh server            # the same without any browser test, ~2 min (what CI runs on every push)
@@ -165,7 +171,8 @@ Compose project `apps`, shared Caddy for HTTPS, service `dnd` behind profile `dn
 
 ### GitHub Actions minutes (private repo since 29 Oct 2026)
 The free plan has 2,000 minutes a month, shared with Menno's other private repos. The rules:
-- The full suite (`bash tools/test.sh all`) runs locally before every push; CI never runs "just to check".
+- The merge's tests (`bash tools/test.sh affected`) run locally before every push, the full suite weekly and before a
+  sensitive batch goes live; CI never runs "just to check".
 - Work goes to `staging` in batches, not commit by commit: one push is one test + build + deploy (~7 billed minutes
   measured 12–17 Nov: the server tests take ~4.5 of them; GitHub rounds each job up to a whole minute). Builder
   chats park branches and one merge chat lands them (see "Shipping" below).
@@ -199,7 +206,7 @@ trigger to `deploy.yml` without telling Menno; it would make every PR push cost 
    builders' work.
 2. Checks locally, cheap: `npm run check` (build + lint), then `bash tools/verify.sh <tests>`: the tests for the area
    it touched plus those `REVIEW.md`'s checklist names for its diff, on a fresh local server, with screenshots it looks
-   at (CLAUDE.md "Verification loop"). The full suite is the merge chat's job, once per batch.
+   at (CLAUDE.md "Verification loop"). The batch's run is the merge chat's job, once per batch.
 3. Does not edit `claude/todo.md` or `_archive/shipped-log-*.md` (project docs every chat touches). The merge chat
    writes them once per batch. Docs that belong to the change (README, `DESIGN.md`, its own spec) stay on its branch.
 4. Files one issue `Ready: <topic>`, label `ready-to-merge`, with: branch; the `staging` commit it started from; tier
@@ -241,8 +248,9 @@ email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Do
 2. Groups them: sensitive work alone with its review attached, everything else together when the files don't overlap.
 3. Fetches, then builds one branch `batch-<date>` from the latest `staging`, brings in each parked branch and settles
    conflicts there. Never a force-push: a changed branch gets a new name. If `staging` moves later (the text editor
-   commits there), it merges `staging` in again and re-runs the suite.
-4. Runs the full suite once on the batch (`bash tools/test.sh all`, in the background, polled about every 10 minutes,
+   commits there), it merges `staging` in again and re-runs step 4's tests.
+4. Runs the batch's tests once (`bash tools/test.sh affected`: smoke plus what the batch's files need; the full suite,
+   `all`, instead on Monday's batch and on any sensitive batch going live; in the background, polled about every 10 minutes,
    no `dist` rebuild while it runs) and opens ONE PR into `staging`. No CI starts. For each Ready issue with "Changes
    checks", it also runs `staging`'s old version of each edited test on the batch (`git show origin/staging:<file> >
    /tmp/old-<name>`): if that fails, the issue must say which behaviour changed on purpose, else it's left out.
@@ -281,8 +289,8 @@ email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Do
 
 **Merging on a schedule** is switched on (Menno, 10 Nov 2026). Two scheduled tasks work in turn, four times a day:
 - *Merge prep* (07:53, 11:53, 15:53, 18:53 Paris) does the merge chat's steps 1 to 4 for the open `ready-to-merge`
-  issues: one branch per group (sensitive work alone, and only with its independent review in the issue), the full
-  suite, then ONE PR titled `Scheduled batch <date time>: #n, #m` with the tested head in its body. It never merges.
+  issues: one branch per group (sensitive work alone, and only with its independent review in the issue), step 4's
+  tests, then ONE PR titled `Scheduled batch <date time>: #n, #m` with the tested head in its body. It never merges.
 - *Merge run* (08:38, 12:38, 16:38, 19:38) lands at most one `Scheduled batch` PR (still mergeable, head equal to the
   tested head, `staging` not moved since), waits for the CI run and `tools/check-pages.js` on staging, then
   fast-forwards `main`. Until the end of Tue 17 Nov every open `ready-to-merge` issue counts as approved and the run
