@@ -916,7 +916,7 @@
   }
 
   function paintTop() {
-    const n = $('#bname'); if (n) n.textContent = st.name || '{{plain:board.top.yourTable}}';
+    const n = $('#bname'); if (n) { n.textContent = st.name || '{{plain:board.top.yourTable}}'; n.title = n.textContent; }   // title: the whole name when two lines cut it (board.css)
     const r = $('#bround');
     if (r) { const row = turnsOn() && Array.isArray(st.turns.list) ? st.turns.list[st.turns.cur] : null;
       r.textContent = row ? '{{plain:board.top.round n=' + st.turns.round + ' who=' + (row.n || '') + '}}' : ''; r.hidden = !row; }

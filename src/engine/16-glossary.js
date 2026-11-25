@@ -260,7 +260,8 @@ function linkHtml(s, between){
 }
 function linkChips(root){
   // chips that are a single property or mastery name (Light only links here, never in prose)
-  root.querySelectorAll('.chip:not(.toggle)').forEach(ch => {
+  // (not a chip that is a glossary button itself: the spells' casting-time tag, #368: a button inside a button)
+  root.querySelectorAll('.chip:not(.toggle):not(button.term)').forEach(ch => {
     if (ch.querySelector('.term')) return;
     const base = ch.textContent.replace(/\s*\(.*\)$/,'').replace(/:.*$/,'').trim();
     if (G[base]) ch.innerHTML = '<button type="button" class="term" data-term="'+esc(base)+'">'+esc(ch.textContent)+'</button>';
