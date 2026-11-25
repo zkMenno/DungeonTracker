@@ -215,6 +215,7 @@ function morphInto(a, b){
   for (let i = bn.length; i < an.length; i++) an[i].remove();
 }
 function showRoll(html, again, trans){
+  if (typeof ownBottom === 'function') html = ownBottom(html);   // "✍️ I rolled physical dice" once, at the bottom (§23)
   clearTimeout(closeTimer); closeTimer = null;   // a card closing just now must not hide this one (closeRoll)
   // keyboard focus (see rollFocus above): fkb = a keyboard player's control has focus, fin = focus is in the card
   const fa = document.activeElement, fkb = !!(fa && fa !== document.body && fa.matches && fa.matches(':focus-visible')),
@@ -281,7 +282,7 @@ function closeRoll(dir){
   rollHeld = false;
   const dk = $('#dock'), roll = dk.querySelector('.roll');
   if (typeof srToDone === 'function') srToDone();   // a one-card "Roll to" choice (§23) goes back to Table
-  if (typeof ownDone === 'function') ownDone();   // "✍️ Use my roll instead" goes with its card (§23)
+  if (typeof ownDone === 'function') ownDone();   // the correction "✍️ I rolled physical dice" goes with its card (§23)
   rollBack();   // opened from the keyboard: focus goes back to its opener
   if (typeof ccPaint === 'function') setTimeout(ccPaint, 260);   // an open concentration check comes back once the card has gone (§8b, #346)
   if (dicePromptAfterRoll && typeof dicePromptMaybe === 'function') { dicePromptAfterRoll = false; setTimeout(dicePromptMaybe, 450); }

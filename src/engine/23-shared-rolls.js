@@ -19,7 +19,7 @@
    them marked 🎲 real dice; the card keeps the typed numbers whatever the answer.
    Map mode (#248): an attack can be aimed at one of the DM's enemies (§8 aim…); the server answers hit or miss (srv.hit,
    srv.tn, never the AC), and the feeds show the target's name with HIT or MISS (srTags).
-   Defines: SR, srActive, localRoll, afterShared, withRoll, ownRedo, ownUndo, ownDone, srMark, srBoot, srPanel, srMenuRow, srSetTable, srShare.
+   Defines: SR, srActive, localRoll, afterShared, withRoll, ownRedo, ownBottom, ownUndo, ownDone, srMark, srBoot, srPanel, srMenuRow, srSetTable, srShare.
    Relies on: window.SHEET (web/sheet-boot.js: roll, tables, feed, setShare), r (§4), afterSheet (§8), ui / saveUi (§3),
    esc, $ (§2), noteScope (§17), trWatch (§23b: the table's turn order follows the table), hoListen and hoMenuRow
    (§23c: its handouts, #339).
@@ -104,8 +104,8 @@ const ownThen = (spec, then) => res => ownSend(spec, res).then(r2 => { ownFx = t
 // results; a local one keeps the device's own numbers) and gets res.srv for the card's mark.
 // My own dice (§6c, ☰ → Dice rolling): the player's typed numbers go in through the same apply(), never to the server;
 // "Roll for me" goes on as below (app: true skips the question).
-// once: "✍️ I rolled it" was pressed for this roll (§6c ownTake). Each roll the player could fix later is kept as
-// ownLast (below) for "✍️ Use my roll instead"; its rerun puts typed numbers in through the same apply().
+// once: "✍️ I rolled physical dice" was pressed for this roll (§6c ownTake). Each roll the player could fix later is kept as
+// ownLast (below) for the correction "✍️ I rolled physical dice"; its rerun puts typed numbers in through the same apply().
 function afterShared(spec, apply, go, app){
   const once = !app && ownTake(); if (!app) ownLast = null;
   const rerun = res => { try { apply(res); } finally { go(); } };
@@ -115,9 +115,9 @@ function afterShared(spec, apply, go, app){
   Promise.all([rollSrv(spec), wait]).then(([res]) => { ownKeep(spec, res, rerun); try { if (res.srv && !res.srv.local) apply(res); else apply(null, res.srv); } finally { go(); } });
 }
 // Immediate rolls: go(res) with the server's numbers, or at once with local (a localRoll(spec) made by the caller).
-// opt.own: ask for this one roll by hand whatever the setting (a surge step's "✍️ I rolled it myself", §8c); with My
+// opt.own: ask for this one roll by hand whatever the setting (a surge step's "✍️ I rolled physical dice", §8c); with My
 // own dice on (§6c) every roll asks; opt.app: the player chose "Roll for me", so the app rolls as below.
-// "✍️ I rolled it" (§6c ownTake) asks for this one roll as opt.own does.
+// "✍️ I rolled physical dice" (§6c ownTake) asks for this one roll as opt.own does.
 function withRoll(spec, local, go, opt){
   const app = !!(opt && opt.app), once = !app && ownTake(); if (!app) ownLast = null;
   const run = res => { ownKeep(spec, res, go); go(res); };
@@ -125,7 +125,7 @@ function withRoll(spec, local, go, opt){
   if (!srActive()) return run(local || localRoll(spec));
   rollSrv(spec).then(run);
 }
-// ── "✍️ Use my roll instead" (#274 C, Menno 19 Nov) ─────────────────────────────────────────────────
+// ── the correction "✍️ I rolled physical dice" (#274 C, Menno 19 Nov) ─────────────────────────────────────────────────
 // His case: Second Wind rolled with real dice, then the button tapped out of habit; the app healed by its own number.
 // The roll just made (ownLast) can be typed again: what that roll changed on the sheet is put back (the fields of S
 // that differ from just before it, so a heal, a spent hit die), the app's roll is withdrawn from the table where the
@@ -149,6 +149,15 @@ const ownRedoBtn = srv => {
   if (L.spec.kind === 'attack' && ((srv && srv.tn) || (typeof cur !== 'undefined' && cur && cur.aim && cur.aim.tn))) return '';
   return '<div class="nextrow redorow"><button type="button" class="btn small mine" data-act="ownredo">✍️ {{rolls.own.redo}}</button></div>';
 };
+// The correction sits once, at the bottom of the card (#367, Menno 20 Nov: it showed in the middle of the Hit dice and
+// Damage cards and again at the bottom): showRoll (§4) moves the row srMark put in the card's body to just above the
+// card's last button row (OK, Next, Missed), or to the end of a card without one.
+const OWN_ROW = /<div class="nextrow redorow">.*?<\/div>/g;
+function ownBottom(html){
+  const rows = String(html).match(OWN_ROW); if (!rows) return html;
+  const h = String(html).replace(OWN_ROW, ''), at = h.lastIndexOf('<div class="nextrow');
+  return at < 0 ? h + rows[0] : h.slice(0, at) + rows[0] + h.slice(at);
+}
 // puts S back as it was just before the kept roll, field by field (§3 fieldsOf), then saves as an ordinary change
 function ownRestore(L){
   L.undo.slice().reverse().forEach(f => { try { f(); } catch (_) { /* the flow's own part is gone */ } });
@@ -161,7 +170,7 @@ function ownRestore(L){
   });
   save(); paintRes(); paintVitals(); if (typeof paintUse === 'function') paintUse();
 }
-// "✍️ Use my roll instead" pressed (§20): the entry, then the flow again with the typed numbers. Cancel keeps the
+// the correction "✍️ I rolled physical dice" pressed (§20): the entry, then the flow again with the typed numbers. Cancel keeps the
 // app's roll as it was.
 function ownRedo(){
   const L = ownLast; if (!L) return;

@@ -482,12 +482,12 @@
     "shared": "On a roll card at a table: the typed numbers reached the table ({table} = its name)",
     "toDm": "On a roll card at a table: the typed numbers went to the DM only",
     "mine": [
-      "Small button beside a roll button (heals, damage, hit dice, initiative, attacks, Bardic Inspiration): type this one roll from real dice, without switching to My own dice",
+      "Small button beside a card's own roll button (Bardic Inspiration, a Concentration or spell save the DM asks for): type this one roll from real dice, without switching to My own dice",
       "Keep it short: it sits on a button beside another one."
     ],
     "mineLabel": "Screen-reader label of that button ({what} = the roll, e.g. Second Wind)",
     "redo": [
-      "Button on a roll card just made: type your real roll instead; the app's number is undone (the heal, the damage) and yours is used",
+      "Button once at the bottom of a roll card just made (heals, damage, hit dice, initiative, attacks, spells): type your real roll instead; the app's number is undone (the heal, the damage) and yours is used",
       "Keep it short: it sits on a button."
     ],
     "redoTitle": "Title of the entry box opened by “Use my roll instead”",

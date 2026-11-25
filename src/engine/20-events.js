@@ -35,8 +35,8 @@ document.addEventListener('click', e => {
   // a coin's name picks that coin too, then shows its tooltip on the redrawn card
   if (el.dataset.term && el.closest('[data-pick]')) { const k = el.closest('[data-pick]').dataset.pick, t = el.dataset.term; pickCoin(k); const n = document.querySelector('[data-pick="'+k+'"] [data-term="'+CSS.escape(t)+'"]'); return n && toggleTip(n); }
   if (el.dataset.term) return toggleTip(el);
-  ownArm(el.dataset.mine === '1');   // "✍️ I rolled it" beside a roll button: that one roll asks for typed numbers (§6c)
-  const ds = el.dataset.mine === '1' ? mineData(el.dataset) : el.dataset;   // …and it does what the roll button does   // "✍️ I rolled it" beside a roll button: that one roll asks for typed numbers (§6c)
+  ownArm(el.dataset.mine === '1');   // "✍️ I rolled physical dice" beside a roll button: that one roll asks for typed numbers (§6c)
+  const ds = el.dataset.mine === '1' ? mineData(el.dataset) : el.dataset;   // …and it does what the roll button does   // "✍️ I rolled physical dice" beside a roll button: that one roll asks for typed numbers (§6c)
   if (ds.tab) return goTab(ds.tab);
   // (from the keyboard, e.detail 0: focus goes to the roll sheet's first option, which is at the far end of the page
   // otherwise; edge-screens test, 8 Nov. A tap or click leaves focus where it is, as before)
@@ -107,9 +107,9 @@ document.addEventListener('click', e => {
     // Path of Wild Magic: the Wild Surge d8 (the rage card, the tracker's card) and Unstable Backlash's card (the strip)
     case 'wildsurge': return wildSurgeFlow(false, ds.why);
     case 'wildready': return wildReady(ds.why);
-    // "✍️ I rolled it myself" on a surge step: the same step with the die's number typed in (§8c, §6c)
+    // "✍️ I rolled physical dice" on a surge step: the same step with the die's number typed in (§8c, §6c)
     case 'ownroll': return ownStep(ds);
-    // "✍️ Use my roll instead" on a roll card just made: type it, the app's number is undone (§23)
+    // the correction "✍️ I rolled physical dice" on a roll card just made: type it, the app's number is undone (§23)
     case 'ownredo': return ownRedo();
     case 'biroll': return biRollFor();
     // Psi-Bolstered Knack still failed: the Psionic Energy die comes back (§7)
@@ -167,8 +167,8 @@ document.addEventListener('click', e => {
     case 'turnalert': return setTurnAlert(ds.m);
     case 'condtm': return condTm(ds.c, +ds.d);   // a condition timer one round shorter or longer (§12b, #346)
     case 'ccroll': return ccRoll();
-    case 'asroll': return asRoll();   // an area save's 🎲 Roll / ✍️ I rolled it (§8b, #346)
-    case 'aslater': return asNotNow();   // the concentration check's 🎲 Roll / ✍️ I rolled it (§8b, #346)
+    case 'asroll': return asRoll();   // an area save's 🎲 Roll / ✍️ I rolled physical dice (§8b, #346)
+    case 'aslater': return asNotNow();   // the concentration check's 🎲 Roll / ✍️ I rolled physical dice (§8b, #346)
     case 'ccskip': return ccSkip();   // ☰ → Your turn alerts: On / Off (§18, #346)
     case 'boardfx': return setBoardFx(ds.m);   // ☰ → Board effects: Animated / Still (§18)
     case 'featroll': return featRoll(ds.k);   // Breath Weapon, a custom action (§10)
