@@ -31,7 +31,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('five tabs: Overview, Party, Combat, Rolls, Settings', JSON.stringify(head.tabs) === JSON.stringify(['Overview', 'Party', 'Combat', 'Rolls', 'Settings']), head.tabs);
   let s = await sel();
   ok('no fight: it opens on the Overview, the only panel showing', s.tab === 'overview' && s.shown.join() === 'overview', s);
-  ok('every card of the old screen is still on the page (in its tab)', await d.evaluate(() => ['#dmseated', '#dmparty', '#dmjournal', '#dmturns', '#dmfoes', '#dmtray', '#dmfeed', '.dmtable', '#dmboard', '#dmmake', '#dmanother'].every(q => document.querySelector(q))));
+  ok('every card of the old screen is still on the page (in its tab)', await d.evaluate(() => ['#dmseated', '#dmparty', '#dmjournal', '#dmturns', '#dmfoes', '#dmtray', '#dmfeed', '.dmtable', '#dmboard', '#dmanother'].every(q => document.querySelector(q))));
   ok('cards sit in the plan\'s tabs', await d.evaluate(() => { const at = q => (document.querySelector(q).closest('[data-dmpanel]') || {}).dataset?.dmpanel;
     return at('#dmparty') === 'party' && at('#dmjournal') === 'party' && at('#dmturns') === 'combat' && at('#dmfoes') === 'combat' && at('#dmtray') === 'rolls' && at('#dmfeed') === 'rolls' && at('.dmtable') === 'settings' && at('#dmboard') === 'settings' && at('#dmanother') === 'settings'; }));
   const w = await d.evaluate(() => document.querySelector('main.dmmain').getBoundingClientRect().width);

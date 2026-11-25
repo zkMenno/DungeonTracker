@@ -36,7 +36,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const a = await player('typip' + t + '@example.test', 'https://www.dndbeyond.com/characters/900000002', 'own');
   const h = await player('tycor' + t + '@example.test', 'https://www.dndbeyond.com/characters/900000001', 'auto');
   ok('both players sit at the DM\'s code table', await a.evaluate(T => SR.table && SR.table.id === T, T) && await h.evaluate(T => SR.table && SR.table.id === T, T));
-  await d.goto(B + '/dm.html'); await d.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d, 'combat'); await d.waitForTimeout(800);
+  await d.goto(B + '/dm.html#combat'); await d.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d, 'combat'); await d.waitForTimeout(800);
   await d.click('#dmfight'); await d.waitForTimeout(300);
   const type = async (p, vals) => { await p.waitForSelector('.ownask input'); const ins = await p.$$('.ownask input'); for (let i = 0; i < vals.length; i++) await ins[i].fill(String(vals[i])); await p.click('.ownask [data-own="ok"]'); };
   const dmRow = name => d.evaluate(n => { const li = [...document.querySelectorAll('#dmturns li')].find(x => (x.querySelector('.dmtn') || {}).textContent === n); return li ? +li.querySelector('.dmtt').textContent : null; }, name);

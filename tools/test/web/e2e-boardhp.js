@@ -173,7 +173,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await a.waitForFunction(() => !document.getAnimations().some(x => x.playState === 'running'));
   await a.screenshot({ path: watch.shot('boardhp-pip-tablet-panel-390-dark.png') });
   ok('…with End board link in view on the phone, no scrolling', await a.$eval('#bpanel [data-act="linkend"]', e => { const r = e.getBoundingClientRect(), p = e.closest('#bpanel').getBoundingClientRect(); return r.bottom <= p.bottom && r.top >= p.top; }));
-  await d.goto(B + '/dm.html'); await d.waitForSelector('#dmboard');
+  await d.goto(B + '/dm.html#settings'); await d.waitForSelector('#dmboard');
   await d.waitForSelector('#dmboard [data-endlink]', { timeout: 8000 }).catch(() => {});
   const line = await d.textContent('#dmboard .dmlinks').catch(() => '');
   ok('the DM\'s Board card lists Pip\'s link by name', /Pip Mossbottom’s board link/.test(line), line);

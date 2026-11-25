@@ -168,7 +168,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await a.emulateMedia({ colorScheme: 'dark' }); await a.screenshot({ path: watch.shot('ho-board-viewer-390-dark.png') }); await a.emulateMedia({ colorScheme: 'light' });
 
   // ── The DM journal ──
-  await d.goto(B + '/dm.html'); await d.waitForSelector('#dmjournal #dmjnew');
+  await d.goto(B + '/dm.html#party'); await d.waitForSelector('#dmjournal #dmjnew');   // (#357: the journal is in the Party tab)
   ok('the DM screen has the 📓 DM journal card', /DM journal/.test(await d.textContent('#dmjournal h2')));
   await d.fill('#dmjnew', SECRET + ': the innkeeper leads the cult.'); await d.click('#dmjadd');
   ok('Inscribe adds the entry', await watch.until(d, s => [...document.querySelectorAll('#dmjournal .dmjbody')].some(x => x.textContent.includes(s)), SECRET));

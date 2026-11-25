@@ -59,7 +59,7 @@ function png(w, h, px) {
     { k: 'f', id: 'gobc1', x: 2, y: 0, sz: 1 }, { k: 'f', id: 'gobc2', x: 4, y: 0, sz: 2 }] })).s === 200);
 
   // the enemy form: a new enemy can't have a picture yet; the saved Goblin can
-  await d.goto(B + '/dm.html'); await d.waitForSelector('#dmlib');
+  await d.goto(B + '/dm.html#combat'); await d.waitForSelector('#dmlib');
   await d.waitForFunction(() => [...document.querySelectorAll('.foetype b')].some(x => x.textContent === 'Goblin'), null, { timeout: 15000 });
   await d.click('#foenew'); await d.waitForSelector('.foepic');
   ok('a new enemy says to save it first (no upload button)', await d.evaluate(() => !document.querySelector('#foepicup') && /save/i.test(document.querySelector('.foepic').textContent)));

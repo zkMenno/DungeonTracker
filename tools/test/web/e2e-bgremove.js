@@ -41,7 +41,7 @@ function png(w, h, px) {   // an RGBA PNG made here
     let j = null; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; }, [path, body, method]);
   ok('the DM\'s account holds a Goblin', (await call('/api/foes/types', { put: [{ id: 'gob1', name: 'Goblin', ac: 15, hp: 7, kind: 'Small humanoid', atk: [], u: Date.now() }] })).s === 200);
   const openForm = async () => {
-    await d.goto(B + '/dm.html'); await d.waitForSelector('#dmlib');
+    await d.goto(B + '/dm.html#combat'); await d.waitForSelector('#dmlib');
     await d.waitForFunction(() => [...document.querySelectorAll('.foetype b')].some(x => x.textContent === 'Goblin'), null, { timeout: 15000 });
     await d.click('[data-foeedit="gob1"]'); await d.waitForSelector('#foepicup');
   };

@@ -31,7 +31,8 @@
 //      campaign table its party log, where the DM pins or corrects an entry.
 // Layout (#357, spec: the project doc claude/dm-screen-spec.md): a header with the table's name, then five tabs:
 //   🏰 Overview (the initiative now with Next turn, the last 3 rolls), 🍻 Party (who's seated, 6 and 8), ⚔️ Combat (the
-//   turn order and 5), 🎲 Rolls (3 and 4) and ⚙️ Settings (2's table controls, 7, Run another campaign, the code table).
+//   turn order and 5), 🎲 Rolls (3 and 4) and ⚙️ Settings (2's table controls, 7, Run another campaign: it leads to
+//   becoming the DM of another campaign and to a table with a code, as #322 left it).
 //   On a phone a round 🎲 opens Your dice over any tab; on a laptop the header's 🎲 Your dice does, and the page widens.
 // Everything is drawn from state with esc() on every value that came from the server or a player; no script libraries
 // besides pocketbase.umd.js (the CSP allows no inline scripts and no outside sources but our statistics server).
@@ -569,7 +570,7 @@
       case 'party': return '<div class="dmcols dmcols-party"><div class="dmcol">' + seatedCard() + partyCard() + '</div><div class="dmcol">' + journal.card() + '</div></div>';
       case 'combat': return '<div class="dmcols dmcols-combat"><div class="dmcol">' + turnsCard() + '</div><div class="dmcol">' + foes.card() + '</div></div>';
       case 'rolls': return '<div class="dmcols dmcols-rolls"><div class="dmcol">' + (diceOver() ? '' : trayCard()) + '</div><div class="dmcol">' + feedCard() + '</div></div>';
-      case 'settings': return '<div class="dmcols dmcols-set"><div class="dmcol">' + tableCard() + anotherRow() + '</div><div class="dmcol">' + boardCard() + makeCard() + '</div></div>';
+      case 'settings': return '<div class="dmcols dmcols-set"><div class="dmcol">' + tableCard() + anotherRow() + '</div><div class="dmcol">' + boardCard() + '</div></div>';
     }
     return '';
   }

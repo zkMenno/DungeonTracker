@@ -98,7 +98,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
   await d.screenshot({ path: OUT + '/monicons-dm-board.png' });
 
   // the DM screen's enemy rows: the same looks, small
-  await d.goto(B + '/dm.html'); await d.waitForSelector('#dmfoes .foerow');
+  await d.goto(B + '/dm.html#combat'); await d.waitForSelector('#dmfoes .foerow');
   await d.waitForFunction(() => document.querySelectorAll('.foerow .foeic.mon').length === 5, null, { timeout: 10000 }).catch(() => {});
   const rows = await d.evaluate(() => [...document.querySelectorAll('.foerow')].map(li => { const ic = li.querySelector('.foeic'); let w = 0; try { w = ic ? ic.firstElementChild.getBBox().width : 0; } catch (_) {}
     return { n: li.querySelector('.foename').textContent, mon: !!ic && ic.classList.contains('mon'), href: ic ? ic.firstElementChild.getAttribute('href') : '', drawn: w > 0 }; }));
