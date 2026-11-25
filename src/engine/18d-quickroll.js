@@ -82,8 +82,16 @@ function qrRows(){
 const qrSort = () => sortKind(ui.qrSort);
 // Quick roll's custom order (labels). Until the player drags, it starts from the favourites' old dragged order.
 const qrOrder = () => Array.isArray(ui.qrOrder) ? ui.qrOrder : qrFavs();
-// Quick roll favourites (labels). Starts with the old "most used" set until the player changes it.
-const qrFavs = () => Array.isArray(ui.qrFav) ? ui.qrFav : ['Initiative','Perception','Stealth','Insight','Investigation','Athletics','Acrobatics'];
+// Quick roll favourites (labels). Until the player stars or unstars anything (ui.qrFav), they're Initiative plus what
+// the character is proficient in: skills (expertise too), saving throws and tools (Menno, 25 Nov: "Quick roll should
+// automatically favorite the abilities with proficiency"). Worked out each time, so a proficiency a sync adds is
+// starred too; once the player changes a star, their own list wins and the defaults never come back on top of it.
+const qrFavs = () => Array.isArray(ui.qrFav) ? ui.qrFav : qrDefaultFavs();
+function qrDefaultFavs(){
+  const toolLabels = [...new Set(D.profs.tools.map(t => profKey(t)))].filter(t => { const base = t.split(/\s/)[0].replace(/[’']s?$/,''); return toolProf(base) || toolExpert(base); })
+    .map(t => t.replace("'",'’'));
+  return ['Initiative'].concat(D.skills.filter(s => s.prof || s.exp).map(s => s.name), D.saves.filter(s => s.prof).map(s => s.name + ' save'), toolLabels);
+}
 // Stars or unstars a Quick roll row and repaints the list in place (search text and scroll positions kept).
 function toggleQrFav(l){
   const f = qrFavs().slice(), i = f.indexOf(l); if (i < 0) f.push(l); else f.splice(i, 1); ui.qrFav = f; saveUi();
