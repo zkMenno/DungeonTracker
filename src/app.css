@@ -142,7 +142,7 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
 /* Amount, its box, Damage / Heal / Temp HP and Last used as one framed section (Menno, 18 Nov); the box has a brass border */
 .hpamtsec{display:grid;gap:10px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:color-mix(in srgb,var(--raised) 55%,transparent)}
 .hpedit{display:flex;flex-wrap:nowrap;gap:6px;align-items:center}
-.hpedit input{padding:6px 8px;border-radius:8px;border:2px solid var(--brass);background:var(--raised);color:var(--ink);font-family:var(--f-num);
+.hpedit input{min-height:44px;box-sizing:border-box;padding:6px 8px;border-radius:8px;border:2px solid var(--brass);background:var(--raised);color:var(--ink);font-family:var(--f-num);
   font-size:1rem;flex:1 1 44px;width:auto;min-width:40px;max-width:80px}
 /* tab strip: scrolls sideways on phones; fades and ‹ › arrows show where there are more tabs (tabEdges, §15) */
 .tabwrap{position:relative;min-width:0}
@@ -760,6 +760,11 @@ button:active,button.pressing{transform:scale(.95);box-shadow:inset 0 0 0 999px 
 button,[data-pick],summary{-webkit-tap-highlight-color:transparent;transition:transform var(--t-press) var(--ease-out),filter var(--t-press) var(--ease-out),background-color .12s,border-color .12s,box-shadow .12s}
 /* touch feedback on every button: a quick press-in and a lift in brightness (DESIGN.md §4: one press, scale .97) */
 button:not(:disabled):active,button:not(:disabled).pressing,[data-pick].pressing,summary:not(.tr > summary,.boosts summary):active{transform:scale(.97);filter:brightness(1.18)}
+/* a few links look and act like buttons: the same press (#368: the sheet's 🗺️ board button had none) */
+a.btn:active{transform:scale(.97);filter:brightness(1.18)}
+@media (prefers-reduced-motion:reduce){ a.btn:active{transform:none;filter:brightness(1.25)} }
+/* a 3-word name in a narrow column breaks evenly ("Sleight / of Hand"), never leaving one word alone (#368) */
+button.term,.lrchip{text-wrap:balance}
 @media (prefers-reduced-motion:reduce){
   button:not(:disabled):active,button:not(:disabled).pressing,[data-pick].pressing,summary:not(.tr > summary,.boosts summary):active{transform:none;filter:brightness(1.25)}
 }
@@ -1544,6 +1549,7 @@ a.menulink.homelink .mico{font-size:1.6rem;line-height:1;font-weight:700;color:v
 .dsw20{width:36px;height:36px;clip-path:polygon(50% 0,94% 25%,94% 75%,50% 100%,6% 75%,6% 25%)}
 .dsw6{width:28px;height:28px;border-radius:6px;align-self:end;font-size:.95rem}
 .dst{display:grid;gap:1px;min-width:0;flex:1}
+.dst > *{min-width:0;overflow-wrap:anywhere}   /* a long table or campaign name in a row ("Share my rolls: At …") wraps instead of widening the menu past a 320 px phone (#368) */
 .dsord{cursor:default}
 .dsw.one .dsw6{display:none}
 /* ── Make your own dice (§18b): the list's first row, ✎ on your own sets, and the editor window ─────────── */
@@ -2703,7 +2709,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .petchks{display:flex;flex-wrap:wrap;gap:6px}
 .petchk b{font-family:var(--f-num)}
 .petsense{margin:0}
-.petfold summary{cursor:pointer;font-weight:700;padding:2px 0} @media (hover:hover) and (pointer:fine){ .petfold summary:hover{color:var(--brass)} }
+.petfold summary{cursor:pointer;font-weight:700;padding:9px 0}   /* 44 px tall, keeping its ▸ marker (#368) */ @media (hover:hover) and (pointer:fine){ .petfold summary:hover{color:var(--brass)} }
 .pettext{white-space:pre-line;font-size:1rem;margin-top:4px}
 /* A hint that must stay on one line (the bug-report row): shrinks a little on narrow phones instead of wrapping. */
 .dst span.fit1{text-wrap:balance}   /* reading size like the rest (it used to shrink to fit one line) */
@@ -2831,6 +2837,11 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .rest .btn,.amtrow .btn,.amtrow input,.addcard .btn[data-act="additem"],.addcard .btn[data-act="foundloot"],.btn[data-act="addnote"],#notekinds button{min-height:44px;box-sizing:border-box}
 .nact .linkbtn:first-child::after{z-index:1}   /* where Edit's and Delete's boxes meet, Edit's is on top */
 .cstep .iconbtn,.sess .iconbtn,.nt .check,.nact .linkbtn{position:relative}
+/* #368 sweep: the drawers' × (34 px), the menu's switches (30 px tall), a rest's "?" (28 px) get the same invisible box;
+   (the HP amount box is 44 px tall in its own rule, .hpedit input) */
+.x2,.qbtn.term{position:relative}
+.x2::after,.qbtn.term::after,.srmenu .sw::after{content:"";position:absolute;
+  top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
 .cstep .iconbtn::after,.sess .iconbtn::after,.nt .check::after,.nact .linkbtn::after{content:"";position:absolute;
   top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
 
