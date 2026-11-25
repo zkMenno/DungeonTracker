@@ -487,7 +487,7 @@
     ],
     "mineLabel": "Screen-reader label of that button ({what} = the roll, e.g. Second Wind)",
     "redo": [
-      "Button once at the bottom of a roll card just made (heals, damage, hit dice, initiative, attacks, spells): type your real roll instead; the app's number is undone (the heal, the damage) and yours is used",
+      "Button once under the numbers of a roll card just made (heals, damage, hit dice, initiative, attacks, spells): type your real roll instead; the app's number is undone (the heal, the damage) and yours is used",
       "Keep it short: it sits on a button."
     ],
     "redoTitle": "Title of the entry box opened by “Use my roll instead”",

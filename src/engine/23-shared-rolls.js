@@ -19,7 +19,7 @@
    them marked 🎲 real dice; the card keeps the typed numbers whatever the answer.
    Map mode (#248): an attack can be aimed at one of the DM's enemies (§8 aim…); the server answers hit or miss (srv.hit,
    srv.tn, never the AC), and the feeds show the target's name with HIT or MISS (srTags).
-   Defines: SR, srActive, localRoll, afterShared, withRoll, ownRedo, ownBottom, ownUndo, ownDone, srMark, srBoot, srPanel, srMenuRow, srSetTable, srShare.
+   Defines: SR, srActive, localRoll, afterShared, withRoll, ownRedo, ownUndo, ownDone, srMark, srBoot, srPanel, srMenuRow, srSetTable, srShare.
    Relies on: window.SHEET (web/sheet-boot.js: roll, tables, feed, setShare), r (§4), afterSheet (§8), ui / saveUi (§3),
    esc, $ (§2), noteScope (§17), trWatch (§23b: the table's turn order follows the table), hoListen and hoMenuRow
    (§23c: its handouts, #339).
@@ -149,15 +149,9 @@ const ownRedoBtn = srv => {
   if (L.spec.kind === 'attack' && ((srv && srv.tn) || (typeof cur !== 'undefined' && cur && cur.aim && cur.aim.tn))) return '';
   return '<div class="nextrow redorow"><button type="button" class="btn small mine" data-act="ownredo">✍️ {{rolls.own.redo}}</button></div>';
 };
-// The correction sits once, at the bottom of the card (#367, Menno 20 Nov: it showed in the middle of the Hit dice and
-// Damage cards and again at the bottom): showRoll (§4) moves the row srMark put in the card's body to just above the
-// card's last button row (OK, Next, Missed), or to the end of a card without one.
-const OWN_ROW = /<div class="nextrow redorow">.*?<\/div>/g;
-function ownBottom(html){
-  const rows = String(html).match(OWN_ROW); if (!rows) return html;
-  const h = String(html).replace(OWN_ROW, ''), at = h.lastIndexOf('<div class="nextrow');
-  return at < 0 ? h + rows[0] : h.slice(0, at) + rows[0] + h.slice(at);
-}
+// The correction sits once, right under the card's numbers (the To hit line, the weapon's damage line, the Hit dice
+// line), where srMark puts it (#367, Menno 25 Nov: "below where the numbers are"). The card has no other copy: the rows'
+// "I rolled it" buttons and the hit card's damage row are gone.
 // puts S back as it was just before the kept roll, field by field (§3 fieldsOf), then saves as an ordinary change
 function ownRestore(L){
   L.undo.slice().reverse().forEach(f => { try { f(); } catch (_) { /* the flow's own part is gone */ } });

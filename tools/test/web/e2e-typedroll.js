@@ -1,7 +1,7 @@
 // Typed rolls count everywhere (#274 B; Menno 19 Nov: "blend in person and digital, as seamless as possible"). In a real
 // browser against a local server, at a code table with a DM, a fight (one goblin boss, AC 1, 30 HP) and New fight:
 //   • Pip on My own dice types a 15 for Initiative: the DM's turn order has Pip at 15 + his bonus, like a rolled one;
-//   • Corwin on Automatic rolls Initiative from Quick roll, then taps "✍️ I rolled physical dice" at the bottom of the
+//   • Corwin on Automatic rolls Initiative from Quick roll, then taps "✍️ I rolled physical dice" under the numbers of the
 //     card and types 6: the app's roll is withdrawn and the order has him at 6 + his bonus (#367: no button on rows);
 //   • Pip's typed attack, aimed at the goblin boss, hits; his typed damage lands on the boss in the DM's fight, exactly;
 //   • Corwin's app-rolled damage on the boss, then "✍️ I rolled physical dice" with all 1s: the boss ends at the typed

@@ -4,7 +4,8 @@
 // on Automatic (not My own dice):
 //   • no row on the sheet carries the button any more: Second Wind, weapons, Quick roll's Initiative, the short rest's
 //     hit dice, healing potions; tapping the row rolls as before;
-//   • the card a roll leaves offers "✍️ I rolled physical dice" once, at the bottom (just above its last button row):
+//   • the card a roll leaves offers "✍️ I rolled physical dice" once, under its numbers (Menno 25 Nov: below the To hit
+//     and weapon lines), above every button row; its entry's boxes bring up the number keyboard:
 //     Second Wind, the hit card, the damage card, Initiative, a hit die; typing replaces the app's roll (the heal, the
 //     damage, the spent die undone and done again with the typed number); Cancel keeps the app's roll;
 //   • checks and saves get none (Menno: too much for now); an armed press that's followed by another press doesn't ask;
@@ -25,13 +26,18 @@ async function type(p, vals) {
 }
 // waits until the open card is no longer veiled (its numbers are in)
 const settled = p => p.waitForFunction(() => !document.querySelector('#dock .roll .still') && !document.querySelector('#dock .roll .die.q'), null, { timeout: 6000 }).catch(() => {});
-// 'ok' when the open card has exactly one "I rolled physical dice" correction and nothing after its row but the card's
-// last button row; else what's wrong
-const bottom = p => p.evaluate(() => {
+// 'ok' when the open card has exactly one "I rolled physical dice" correction, sitting in the card's numbers block
+// (.bd: under the To hit / damage / Hit dice line) and before every button row of the card; else what's wrong
+const under = p => p.evaluate(() => {
   const r = [...document.querySelectorAll('#dock .roll [data-act="ownredo"]')]; if (r.length !== 1) return 'count ' + r.length;
-  const after = []; for (let n = r[0].closest('.redorow').nextElementSibling; n; n = n.nextElementSibling) if (!n.classList.contains('autobar')) after.push(n.className);   // (the self-closing sheets' thin countdown bar, §18c)
-  return !after.length || (after.length === 1 && /\bnextrow\b/.test(after[0])) ? 'ok' : 'after: ' + after.join(' | ');
+  if (!r[0].closest('.bd')) return 'not in the numbers block';
+  const rows = [...document.querySelectorAll('#dock .roll .nextrow:not(.redorow), #dock .roll .resbtns')];
+  const late = rows.filter(x => x.compareDocumentPosition(r[0]) & Node.DOCUMENT_POSITION_FOLLOWING);
+  return late.length ? 'after a button row: ' + late.map(x => x.className).join(' | ') : 'ok';
 });
+// the entry's boxes ask phones for the number keyboard (inputmode numeric, digits only)
+const numericKeys = p => p.evaluate(() => { const ins = [...document.querySelectorAll('.ownask input')];
+  return ins.length > 0 && ins.every(x => x.inputMode === 'numeric' && x.getAttribute('pattern') === '[0-9]*' && x.type === 'text'); });
 const fighter = fixtureSheet('rogue-fighter');
 
 withBrowser(async browser => {
@@ -42,20 +48,21 @@ withBrowser(async browser => {
   check('(fixture) a fighter with Second Wind', lvl > 0 && await has(p, '[data-act="secondwind"]'), lvl);
   check('the Combat tab’s rows carry no "I rolled physical dice" button (Second Wind, weapons)', !(await has(p, '#app button.mine, main button.mine, .atk button.mine, [data-mine="1"]')));
 
-  // ── Second Wind rolled by the app, then fixed from the card's bottom ──
+  // ── Second Wind rolled by the app, then fixed from under the card's numbers ──
   await click(p, 'button[data-act="secondwind"]'); await p.waitForTimeout(250);
   check('tapping Second Wind rolls at once (Automatic: no entry)', !(await boxes(p)));
   await settled(p);
   const appHp = await p.evaluate(() => S.hp);
   check('the app healed by its own roll', appHp > 3, appHp);
-  check('the card offers "✍️ I rolled physical dice" once, at the bottom', await bottom(p) === 'ok', await bottom(p));
+  check('the card offers "✍️ I rolled physical dice" once, under its numbers', await under(p) === 'ok', await under(p));
   check('…with those words', /I rolled physical dice/.test(await p.evaluate(() => document.querySelector('#dock [data-act="ownredo"]').textContent)));
   await click(p, '#dock [data-act="ownredo"]'); await p.waitForTimeout(250);
+  check('the entry’s boxes bring up the number keyboard on phones (inputmode numeric)', await numericKeys(p));
   check('it opens the entry, titled for a roll instead, with Cancel', JSON.stringify(await boxes(p)) === '["d10"]' && /Your roll instead/.test(await askText(p)) && /Cancel/.test(await askText(p)));
   await type(p, [9]); await settled(p);
   let st = await p.evaluate(() => ({ hp: S.hp, sw: S.sw }));
   check('typed 9: HP ends at 3 + 9 + level (the app’s heal undone), still one use spent', st.hp === 3 + 9 + lvl && st.sw === 1, { st, appHp });
-  check('…the card says the dice were your own, and still has the correction once at the bottom', /Your own dice/.test(await dock(p)) && await bottom(p) === 'ok');
+  check('…the card says the dice were your own, and still has the correction once under the numbers', /Your own dice/.test(await dock(p)) && await under(p) === 'ok');
   await click(p, '#dock [data-act="ownredo"]'); await p.waitForTimeout(250);
   await click(p, '.ownask [data-own="app"]'); await p.waitForTimeout(250);
   check('Cancel in that entry changes nothing', await p.evaluate(v => S.hp === v && S.sw === 1 && !document.querySelector('.ownask'), st.hp));
@@ -67,7 +74,7 @@ withBrowser(async browser => {
   await p.evaluate(n => document.querySelector('button[data-hit="'+CSS.escape(n)+'"]').click(), wname); await p.waitForTimeout(300);
   check('tapping Attack rolls at once', !(await boxes(p)));
   await settled(p);
-  check('the hit card: the correction once at the bottom, no other "I rolled" button', await bottom(p) === 'ok' && !(await has(p, '#dock button.mine[data-mine="1"]')), await bottom(p));
+  check('the hit card: the correction once under the numbers, no other "I rolled" button', await under(p) === 'ok' && !(await has(p, '#dock button.mine[data-mine="1"]')), await under(p));
   await click(p, '#dock [data-act="ownredo"]'); await p.waitForTimeout(250);
   check('it asks for the d20', JSON.stringify(await boxes(p)) === '["d20"]');
   await type(p, [15]); await settled(p);
@@ -76,7 +83,7 @@ withBrowser(async browser => {
   check('Roll damage rolls at once', !(await boxes(p)));
   await settled(p);
   const dmg = await p.evaluate(() => ({ n: cur.dmg.wd.length, flat: cur.dmg.flat, total: curDmg() }));
-  check('the damage card: the correction once at the bottom', await bottom(p) === 'ok', { b: await bottom(p), dmg });
+  check('the damage card: the correction once under the numbers', await under(p) === 'ok', { b: await under(p), dmg });
   await click(p, '#dock [data-act="ownredo"]'); await p.waitForTimeout(250);
   const n = (await boxes(p) || []).length;
   await type(p, Array(n).fill(1)); await settled(p);
@@ -88,7 +95,7 @@ withBrowser(async browser => {
   await p.evaluate(() => { closeTip(); rollBoxOpen = true; paintRollBox(); }); await p.waitForTimeout(150);
   check('Quick roll: no row has an "I rolled" button (Initiative included)', !(await has(p, '#rollbox button.mine')));
   await click(p, '#rollbox button[data-act="qroll"][data-l="Initiative"]'); await settled(p);
-  check('Initiative from Quick roll: the correction once at the bottom', await bottom(p) === 'ok', await bottom(p));
+  check('Initiative from Quick roll: the correction once under the numbers', await under(p) === 'ok', await under(p));
   await click(p, '#dock [data-act="ownredo"]'); await p.waitForTimeout(250); await type(p, [12]); await settled(p);
   const ini = await p.evaluate(() => ({ pick: checkRoll && checkRoll.t.pick, own: !!(checkRoll && checkRoll.srv && checkRoll.srv.own) }));
   check('…and a typed 12 replaces it', ini.pick === 12 && ini.own, ini);
@@ -109,7 +116,7 @@ withBrowser(async browser => {
   const cls = await p.evaluate(() => document.querySelector('.srroll button.hdroll').dataset.cls);
   const hd0 = await p.evaluate(c => ({ used: S.hd[c] || 0, log: restLog.length }), cls);
   await click(p, '.srroll button.hdroll'); await settled(p); await p.waitForTimeout(200);
-  check('the Hit dice card: the correction once, at the bottom (above Roll another and OK), nothing else of the kind', await bottom(p) === 'ok' && !(await has(p, '#dock button.mine[data-mine="1"]')), await bottom(p));
+  check('the Hit dice card: the correction once, under the numbers (above Roll another and OK), nothing else of the kind', await under(p) === 'ok' && !(await has(p, '#dock button.mine[data-mine="1"]')), await under(p));
   await click(p, '#dock [data-act="ownredo"]'); await p.waitForTimeout(250); await type(p, [1]); await settled(p); await p.waitForTimeout(200);
   const hd1 = await p.evaluate(c => ({ used: S.hd[c] || 0, log: restLog.length, hp: S.hp, con: D.mod.con }), cls);
   check('Hit die replaced with a 1: one die spent, HP 2 + max(0, 1 + CON), one line in the log', hd1.used === hd0.used + 1 && hd1.log === hd0.log + 1 && hd1.hp === 2 + Math.max(0, 1 + hd1.con), { hd0, hd1 });
@@ -130,7 +137,7 @@ withBrowser(async browser => {
     SR.table = { id: 't1', name: 'Test table', members: [] }; paintRes(); goTab('combat'); });
   await click(p, 'button[data-act="secondwind"]'); await settled(p);
   check('(stub) at a table, the app’s Second Wind went to the server', await p.evaluate(() => window.__srv.length === 1 && !window.__srv[0].own));
-  check('at a table: the correction once at the bottom too', await bottom(p) === 'ok', await bottom(p));
+  check('at a table: the correction once under the numbers too', await under(p) === 'ok', await under(p));
   await click(p, '#dock [data-act="ownredo"]'); await p.waitForTimeout(250); await type(p, [9]); await settled(p); await p.waitForTimeout(200);
   const t = await p.evaluate(() => ({ srv: window.__srv.map(b => !!b.own), gone: window.__gone, hp: S.hp }));
   check('At a table: the typed 9 goes to the table as own, the app’s roll is withdrawn, HP from the 9', JSON.stringify(t.srv) === '[false,true]' && JSON.stringify(t.gone) === '["r1xxxxxxxxxx"]' && t.hp === 3 + 9 + lvl, t);
