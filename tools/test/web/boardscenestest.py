@@ -17,15 +17,17 @@
 #   • the DM's own sticker picture: uploaded into their list, placed, served to a seated player while it lies on the
 #     board and not after; another DM can't place it
 # Run: python3 tools/test/web/boardscenestest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
+import random
 import os, sys
 import io, json, sys, threading, time, urllib.error, urllib.request, uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 from PIL import Image
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+ADDR = '10.250.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address (X-Forwarded-For, trusted by the local server): its uploads and code tries don't share 127.0.0.1's allowances with the other board tests (#341, #351)
 
 def req(method, path, body=None, tok=None, raw=None, ctype=None):
     data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-    r = urllib.request.Request(B + path, method=method, data=data, headers={'content-type': ctype or 'application/json', **({'Authorization': tok} if tok else {})})
+    r = urllib.request.Request(B + path, method=method, data=data, headers={'content-type': ctype or 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})})
     try:
         with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
     except urllib.error.HTTPError as e: s, b = e.code, e.read()
@@ -44,7 +46,7 @@ def check(name, cond, got=None):
 class Live:   # a minimal PocketBase realtime client (server-sent events), as boardfogtest.py's
     def __init__(self, tok, topic):
         self.events = []
-        self.r = urllib.request.urlopen(urllib.request.Request(B + '/api/realtime', headers={'Accept': 'text/event-stream'}), timeout=60)
+        self.r = urllib.request.urlopen(urllib.request.Request(B + '/api/realtime', headers={'Accept': 'text/event-stream', 'X-Forwarded-For': ADDR}), timeout=60)
         cid = None
         while cid is None:
             line = self.r.readline().decode()
