@@ -1305,7 +1305,7 @@ body.dmtabbed .foot{max-width:1148px}
 .dmname{margin:0;font-size:1.375rem;overflow-wrap:anywhere;text-wrap:balance}
 .dmheadb{gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .dmtabs{flex-wrap:nowrap}
-.dmtabs button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.dmtabs button{transition:transform var(--t-press) var(--ease-out);display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .dmpanel{display:grid;gap:14px;min-width:0}
 .dmpanel[hidden]{display:none}
 .dmcols,.dmcol{display:grid;gap:14px;min-width:0;align-content:start;grid-template-columns:minmax(0,1fr)}
@@ -1360,9 +1360,10 @@ main.dmmain:has(.dmsheet){z-index:3}   /* over the site's top bar (z 2) while th
 }
 @media (max-width:600px){
   .dmtabs{padding:4px;gap:4px;border-radius:16px}
-  .dmtabs button{flex:1 1 0;flex-direction:column;gap:0;padding:4px 2px;font-size:.75rem;line-height:1.15;min-height:44px}
+  .dmtabs button{flex:1 1 0;flex-direction:column;gap:0;padding:4px 2px;font-size:.75rem;line-height:1.15;min-height:44px;border-radius:12px}   /* (12 px: a pill this narrow turns into a circle the word spills out of) */
   .dmtabs .dmte{font-size:1.125rem}
 }
+@media (max-width:360px){ .dmtabs{gap:2px;padding:4px 2px} .dmtabs button{padding:4px 0;font-size:.625rem;letter-spacing:-.01em} }
 /* the enemy's own token picture (#278 job 2): a round preview on a checkerboard, so a see-through background reads as one */
 .foepic{margin-bottom:8px}
 #foepiclab{font-weight:600}   /* reads like the form's other field names (they are labels) */
