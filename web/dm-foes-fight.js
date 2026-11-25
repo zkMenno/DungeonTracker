@@ -211,6 +211,8 @@
     if (v === 'b') delete c.vis; else c.vis = v;
     saveFight(); H.repaint(); H.order();   // the players' strip: a Hidden row leaves it, "bloodied" follows the level
   }
+  // #347: hide this enemy's Bloodied mark from the players (board and turn strip); Down still shows
+  function toggleHb(c){ if (c.hb) delete c.hb; else c.hb = true; saveFight(); H.repaint(); H.order(); }
   function toggleCond(c, name){
     if (!CEMO[name]) return;
     c.cond = c.cond.includes(name) ? c.cond.filter(n => n !== name) : CONDS.map(x => x[0]).filter(n => n === name || c.cond.includes(n));
@@ -265,7 +267,9 @@
         + '<button type="button" class="btn small" data-foelegr="' + c.id + '"' + (c.lu ? '' : ' disabled') + '>{{home.dm.foes.legReset}}</button>'
         + '<button type="button" class="btn small" data-foeleg="' + c.id + '"' + (c.lu < ty.la ? '' : ' disabled') + '>{{home.dm.foes.legUse}}</button></div>';
       h += '<div class="foevis" role="group" aria-label="{{attr:home.dm.foes.visTitle}}"><span class="small muted">{{home.dm.foes.visTitle}}</span>'
-        + VIS.map(v => '<button type="button" class="btn small foecond' + (visOf(c) === v ? ' on' : '') + '" data-foevis="' + c.id + '" data-v="' + v + '" aria-pressed="' + (visOf(c) === v) + '">' + VIS_WORD[v] + '</button>').join('') + '</div>';
+        + VIS.map(v => '<button type="button" class="btn small foecond' + (visOf(c) === v ? ' on' : '') + '" data-foevis="' + c.id + '" data-v="' + v + '" aria-pressed="' + (visOf(c) === v) + '">' + VIS_WORD[v] + '</button>').join('')
+        // #347: this enemy's Bloodied hidden from players (only where they see the mark: Bloodied/down; an HP bar the DM chose stays a bar)
+        + (visOf(c) === 'b' && !S.fight.hb ? '<button type="button" class="btn small foecond' + (c.hb ? ' on' : '') + '" data-foehb="' + c.id + '" aria-pressed="' + !!c.hb + '">{{home.dm.foes.hbCopy}}</button>' : '') + '</div>';
       h += '<div class="row saverow"><button type="button" class="btn" data-foecond="' + c.id + '" aria-expanded="' + (S.cond === c.id) + '">⚠️ {{home.dm.foes.condTitle}}' + (c.cond.length ? ' (' + c.cond.length + ')' : '') + '</button></div>';
       if (S.cond === c.id) h += '<div class="foeconds" role="group" aria-label="{{attr:home.dm.foes.condTitle}}">' + CONDS.map(([n, e]) => '<button type="button" class="btn small foecond' + (c.cond.includes(n) ? ' on' : '') + '" data-foect="' + c.id + '" data-n="' + n + '" aria-pressed="' + c.cond.includes(n) + '"><span aria-hidden="true">' + e + '</span> ' + n + '</button>').join('') + '</div>';
       if (ty.notes) h += '<p class="small muted foenotes">' + esc(ty.notes) + '</p>';
@@ -301,6 +305,7 @@
       + (f.copies.length ? (S.gs.open ? saveHtml() : '<div class="row saverow"><button type="button" class="btn" id="foegs"' + (f.copies.some(alive) ? '' : ' disabled') + '>🛡️ {{home.dm.foes.gsTitle}}</button></div>')
         + sw('foehid', S.hid, '{{home.dm.foes.hidTitle}}', '{{home.dm.foes.hidHelp}}') + sw('foeeach', S.each, '{{home.dm.foes.eachTitle}}', '{{home.dm.foes.eachHelp}}')
         + sw('foelair', f.lair, '{{home.dm.foes.lairTitle}}', '{{home.dm.foes.lairHelp}}')
+        + sw('foehb', !!f.hb, '{{home.dm.foes.hbTitle}}', '{{home.dm.foes.hbHelp}}')
         + '<p class="small muted">{{home.dm.foes.initHelp}}</p>'
         + (S.ask === 'clear' ? ask('foeaskc', '{{home.dm.foes.clearSure}}', 'foeaskno', 'id="foeclearyes"', '{{home.dm.foes.clear}}')
           : '<div class="row saverow"><button type="button" class="btn" id="foeclear">{{home.dm.foes.clear}}</button><button type="button" class="btn primary" id="foeinit"' + (todo.length && !S.busy ? '' : ' disabled') + '>🎲 {{home.dm.foes.rollInit}}</button></div>') : '')

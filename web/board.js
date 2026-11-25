@@ -94,6 +94,7 @@
     view: { x: 0, y: 0, z: 1 }, follow: false, mode: '',    // mode: '' | 'grid' | 'corners' | 'maps'
     corners: [], pop: null, panel: '', mapSel: '', dragging: null, feed: '', ask: null,
     coverSel: '', coverCol: '',   // the DM's selected cover (Cover panel) and the colour the next one gets
+    sel: new Set(), selBox: false,   // multi-select (#347): the picked tokens; selBox: the next drag on the map draws a box
     fogged: { t: [], f: [] },     // the DM's board: the enemies under fog (#338), from the routes' answers and the fight record
     fogDraft: null, fogGen: 0,    // the DM's fog being painted: {map id: cells} until the server has it
     fogTool: Object.assign({ add: true, rect: false, size: 2 }, ls.get('dt-board-fog-tool') || {}),
@@ -294,7 +295,8 @@
       // the DM's own picture for this enemy type (#278 job 2): through the board's route, only while it stands here
       const pic = f.pv && /^[a-z0-9]{1,16}$/.test(f.pv) && st.fileToken ? '/api/board/foe/' + TID + '/' + t.id + '?v=' + f.pv + '&token=' + encodeURIComponent(st.fileToken) : '';
       // the DM sees the copy as it is; players what the DM lets them (#263: the server's summary, an HP bar in tenths at most)
-      if (c) return { name: c.name || f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', npc: npcOf(f), foe: true, readable: true, hp: c.hp, max: c.max, temp: 0, cond: Array.isArray(c.cond) ? c.cond : [], conc: null,
+      const ty = c && st.fight.types ? st.fight.types[c.t] : null;   // its type's AC (#347): the DM's own fight record, never the players' board
+      if (c) return { ac: ty && Number.isFinite(+ty.ac) && +ty.ac > 0 ? +ty.ac : null, name: c.name || f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', npc: npcOf(f), foe: true, readable: true, hp: c.hp, max: c.max, temp: 0, cond: Array.isArray(c.cond) ? c.cond : [], conc: null,
         bloodied: c.hp > 0 && c.hp * 2 < c.max, down: c.hp <= 0, ring: '#B3261E', mine: false, mayEdit: true, vis: visOf(c) };
       return { name: f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', npc: npcOf(f), foe: true, readable: false, hp: null, max: null, temp: 0, bar: Number.isInteger(f.p) ? Math.max(0, Math.min(10, f.p)) / 10 : null,
         cond: f.cond || [], conc: null, bloodied: !!f.b, down: !!f.d, ring: '#B3261E', mine: false, mayEdit: false };
@@ -308,7 +310,7 @@
     if ((!ch || !ch.D) && seat && +seat.max > 0) {
       const max = +seat.max, hp = Math.min(Math.max(0, +seat.hp || 0), max);
       const pic = seat.pic && st.fileToken ? '/api/board/pic/' + TID + '/' + t.id + '?token=' + encodeURIComponent(st.fileToken) : ddbImg(seat.av);
-      return { name, pic, foe: false, readable: true, hp, max, temp: Math.max(0, +seat.temp || 0), cond: (Array.isArray(seat.cond) ? seat.cond : []).filter(n => COND_EMO[n]),
+      return { ac: +(st.acs || {})[t.id] > 0 ? +st.acs[t.id] : null, name, pic, foe: false, readable: true, hp, max, temp: Math.max(0, +seat.temp || 0), cond: (Array.isArray(seat.cond) ? seat.cond : []).filter(n => COND_EMO[n]),
         tm: tmOf(seat.tm), conc: seat.conc ? String(seat.conc) : null, bloodied: hp > 0 && hp * 2 < max, down: hp <= 0, ring: ringOf(t.id), mine: false, mayEdit: st.isDm };
     }
     if (!ch || !ch.D) return { name, pic: '', foe: false, readable: false, hp: null, max: null, temp: 0, cond: [], conc: null, bloodied: false, down: false, ring: ringOf(t.id), mine: false, mayEdit: false };
@@ -316,7 +318,7 @@
     const hp = s && Number.isFinite(+s.hp) ? Math.min(Math.max(0, +s.hp), ch.D.hpMax) : ch.D.hpCur;
     const cond = s ? CONDS.filter(c => s.cond && s.cond[c[0]]).map(c => c[0]) : CONDS.filter(c => (ch.rec.data.conditions || []).includes(c[1])).map(c => c[0]);
     const mine = ch.rec.owner === st.me;
-    return { name, pic: ch.pic || '', foe: false, readable: true, hp, max: ch.D.hpMax, temp: s ? Math.max(0, +s.temp || 0) : Math.max(0, +(ch.rec.data.hp || {}).temp || 0),
+    return { ac: +ch.D.ac > 0 ? +ch.D.ac : +(st.acs || {})[t.id] > 0 ? +st.acs[t.id] : null, name, pic: ch.pic || '', foe: false, readable: true, hp, max: ch.D.hpMax, temp: s ? Math.max(0, +s.temp || 0) : Math.max(0, +(ch.rec.data.hp || {}).temp || 0),
       cond, tm: tmOf(s && s.ctm), conc: s && s.conc ? s.conc : null, bloodied: hp > 0 && hp * 2 < ch.D.hpMax, down: hp <= 0, ring: ringOf(t.id), mine, mayEdit: mine || st.isDm };
   }
   // A summon (#258, P2-3 a): a D&D Beyond creature's HP is its caster's companion on the sheet (play state.pet, §12c),
@@ -679,12 +681,13 @@
   function drawTokens() {
     const box = $('#btokens'); if (!box || !st.board) return;
     const list = st.board.tokens || [];
+    selPrune(list);
     for (const el of [...box.children]) if (!list.some(t => t.id === el.dataset.id)) el.remove();
     for (const t of list) {
       let el = box.querySelector('[data-id="' + t.id + '"]');
       if (!el) {
         el = document.createElement('button'); el.type = 'button'; el.className = 'btok'; el.dataset.id = t.id;
-        el.innerHTML = '<span class="bface"><img alt="" draggable="false" hidden><span class="bini" aria-hidden="true"></span><svg class="blook" aria-hidden="true" hidden><use></use><use class="bmark2"></use><use class="bmark"></use></svg></span><span class="bbadge" aria-hidden="true" hidden></span><span class="bhp" aria-hidden="true"><i></i></span><span class="bconds" aria-hidden="true"></span>';
+        el.innerHTML = '<span class="bface"><img alt="" draggable="false" hidden><span class="bini" aria-hidden="true"></span><svg class="blook" aria-hidden="true" hidden><use></use><use class="bmark2"></use><use class="bmark"></use></svg></span><span class="bbadge" aria-hidden="true" hidden></span><span class="bhp" aria-hidden="true"><i></i></span><span class="bconds" aria-hidden="true"></span><span class="bac" aria-hidden="true" hidden></span><span class="bsz" aria-hidden="true" hidden></span>';
         // a picture that won't load (D&D Beyond unreachable, an old address) shows the initial instead
         const im = el.querySelector('img'); im.addEventListener('error', () => { im.dataset.bad = im.getAttribute('src') || ''; im.hidden = true; paintToken(el, (st.board.tokens || []).find(x => x.id === el.dataset.id) || t); });
         box.appendChild(el);
@@ -750,15 +753,23 @@
     return { href: '/npc-icons/' + e[0] + '.svg' + q + '#m', acc: e[1], mark: mk(own(niIdx.species, n.s)), mark2: mk(own(niIdx.ages, n.a)) };
   }
   function paintToken(el, t) {
-    const i = info(t), sq = G().sq, p = sqToWorld(t.x, t.y);
-    el.style.width = el.style.height = (t.sz * sq) + 'px';
-    el.style.setProperty('--ring', i.ring); el.style.setProperty('--sq', sq + 'px');
-    el.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px)';
+    const i = info(t), sq = G().sq, p = sqToWorld(t.x, t.y), tiny = t.ti === true && t.sz === 1;
+    // Tiny (#347): half a square, in the middle of its square (areas, reach and the ruler still use the whole square)
+    el.style.width = el.style.height = (tiny ? sq / 2 : t.sz * sq) + 'px';
+    el.style.setProperty('--ring', i.ring); el.style.setProperty('--sq', (tiny ? sq / 2 : sq) + 'px');
+    el.style.transform = 'translate(' + (tiny ? p.x + sq / 4 : p.x) + 'px,' + (tiny ? p.y + sq / 4 : p.y) + 'px)';
+    el.classList.toggle('tiny', tiny); el.classList.toggle('sel', st.sel.has(t.id));
+    // the AC badge (#347, decision 1): the DM's board only; a player's board never has an enemy's AC to show
+    const acEl = el.querySelector('.bac'), showAc = st.isDm && i.ac != null;
+    const acText = showAc ? '{{plain:board.tokens.acTag n=' + i.ac + '}}' : '';
+    acEl.hidden = !showAc; if (showAc && acEl.textContent !== acText) acEl.textContent = acText;
+    // the size handle (#347): on the token whose menu is open, for whoever may resize it
+    el.querySelector('.bsz').hidden = !(st.pop && st.pop.id === t.id && maySize(t, i));
     el.classList.toggle('foe', i.foe); el.classList.toggle('bloodied', i.bloodied && !i.down); el.classList.toggle('down', i.down);
     el.classList.toggle('mine', i.mine); el.classList.toggle('fixed', !mayMove(t));
     el.classList.toggle('active', activeChar() === t.id);
     el.classList.toggle('fogd', !!t.fog);   // the DM's board: an enemy under fog (#338), hidden from players
-    el.setAttribute('aria-label', label(t, i) + (t.fog ? ', {{plain:board.fog.underTag}}' : ''));
+    el.setAttribute('aria-label', label(t, i) + (showAc ? ', {{plain:board.tokens.acTag n=' + i.ac + '}}' : '') + (st.sel.has(t.id) ? ', {{plain:board.tokens.selTag}}' : '') + (t.fog ? ', {{plain:board.fog.underTag}}' : ''));
     const img = el.querySelector('img'), ini = el.querySelector('.bini');
     const look = el.querySelector('.blook'), badge = el.querySelector('.bbadge'), hasPic = !!(i.pic && img.dataset.bad !== i.pic);
     const mic = hasPic ? null : (i.npc ? npcIcon(i.npc) : null) || monsterIcon(i.mi), useLook = !hasPic && !!(mic || i.look);   // pick order: picture → role icon (an NPC) → own icon → type icon
@@ -929,7 +940,9 @@
     party: Array.isArray(r.party) ? r.party : [], fog: r.fog && typeof r.fog === 'object' && !Array.isArray(r.fog) ? r.fog : {},
     stickers: Array.isArray(r.stickers) ? r.stickers : [],   // the DM's stickers (#344, drawn by web/board-scenes.js)
     ask: r.ask && typeof r.ask === 'object' && !Array.isArray(r.ask) && typeof r.ask.id === 'string' ? r.ask : null });   // #346: the open area save   // the seats' HP and conditions (#252); the fog of war (#338)
-  const entryKey = e => e ? [e.id, e.x, e.y, e.tx, e.ty, e.by, e.k, e.v || '', e.v ? JSON.stringify(e.to || e.rm || '') : ''].join(':') : '';
+  const entryKey = e => e ? [e.id, e.x, e.y, e.tx, e.ty, e.by, e.k, e.v || '', e.v ? JSON.stringify(e.to || e.rm || '') : '', Array.isArray(e.g) ? JSON.stringify(e.g) : ''].join(':') : '';
+  // a history entry that moved token id: a plain move of it, or a group move (#347) it was in
+  const entryHas = (e, id) => !!e && (e.id === id || (Array.isArray(e.g) && e.g.some(m => m && m.id === id)));
   // The same data whatever the order of its keys: a route's answer (/api/board/open, a move) and the live record list
   // a board's fields in different orders, so comparing their JSON text said "changed" for a board that hadn't. That
   // hid every map hidden or shown from a board freshly opened or just moved on (#277).
@@ -959,7 +972,7 @@
     }
     if (moved.length) {
       const by = {};   // who made each move: the history entry for it, else (this page's own answer) me
-      for (const id of moved) { const e = entry && entry.id === id ? entry : [...nb.undo].reverse().find(x => x && x.id === id); by[id] = e && e.by ? e.by : (opts && opts.own ? st.me : ''); }
+      for (const id of moved) { const e = entryHas(entry, id) ? entry : [...nb.undo].reverse().find(x => entryHas(x, id)); by[id] = e && e.by ? e.by : (opts && opts.own ? st.me : ''); }
       // this page's own Undo or Redo may come back on the live record before the route's answer: still not remote
       const own = !!(opts && opts.own) || (!!stepped && pendingStep === stepped);
       if (own) for (const id of moved) if (!by[id]) by[id] = st.me;
@@ -979,6 +992,7 @@
     if (st.isDm && ob && !same(ob.foes, nb.foes)) readFight();
   }
   const stepText = (dir, e) => {
+    if (e && Array.isArray(e.g)) return dir === 'undo' ? '{{plain:board.tokens.groupUndone n=' + e.g.length + ' who=' + whoName(e.by) + '}}' : '{{plain:board.tokens.groupRedone n=' + e.g.length + ' who=' + whoName(e.by) + '}}';   // #347
     if (e && e.v) return dir === 'undo' ? '{{plain:board.undo.coverUndone who=' + whoName(e.by) + '}}' : '{{plain:board.undo.coverRedone who=' + whoName(e.by) + '}}';
     const t = (st.board && st.board.tokens || []).find(x => x.id === e.id), n = t ? info(t).name : memberName(e.id) || '?';
     return dir === 'undo' ? '{{plain:board.undo.undone name=' + n + ' who=' + whoName(e.by) + '}}' : '{{plain:board.undo.redone name=' + n + ' who=' + whoName(e.by) + '}}';
@@ -1053,6 +1067,7 @@
   }
   async function readBoard() {
     const r = await api('/api/board/open', { table: TID });
+    if (r.acs && typeof r.acs === 'object') st.acs = r.acs;   // the DM's board: the seats' AC (#347), only in this answer
     takeBoard(r.board, { quiet: true, noSlide: true, fogged: r.fogged });   // the start, or what changed while this page wasn't listening
   }
   // A tablet session (board_guests, #240) may not call GET /api/tables (server/board_maps.go tabletOK): it reads the
@@ -1204,6 +1219,64 @@
     return true;
   }
 
+  // ── Multi-select (#347): pick several tokens (Shift and a click or a box with a mouse; a long press, then taps, or
+  // the bar's Box with a finger) and drag one: they all move by the same squares, one history entry, one Undo. Only
+  // tokens this board may move (mayMove; in a fight a player moves only the active token, so groups are the DM's then).
+  const maySelect = t => !!t && st.live && !t.fog && !!mayMove(t) && (st.isDm || !turnsOn());   // a player's turn moves one token
+  const tinyOff = id => { const t = st.board && st.board.tokens.find(x => x.id === id); return t && t.ti === true && t.sz === 1 ? G().sq / 4 : 0; };
+  function selPrune(list) {
+    if (!st.sel.size) return;
+    for (const id of [...st.sel]) if (!maySelect(list.find(t => t.id === id))) st.sel.delete(id);
+    if (!st.sel.size) st.selBox = false;
+    selBar();
+  }
+  function selBar() {
+    let bar = $('#bsel');
+    if (!bar) { const nav = $('#bbar'); if (!nav) return; bar = document.createElement('div'); bar.id = 'bsel'; bar.className = 'bsel card'; bar.setAttribute('role', 'status'); bar.hidden = true; nav.parentNode.insertBefore(bar, nav); }
+    const n = st.sel.size;
+    if (!n && !st.selBox) { bar.hidden = true; return; }
+    bar.hidden = false;
+    bar.innerHTML = '<span class="bseln">' + (n ? '{{board.tokens.picked n=' + n + '}}' : '{{board.tokens.boxHint}}') + '</span>'
+      + '<button type="button" class="btn small" data-act="selbox" aria-pressed="' + st.selBox + '">{{board.tokens.box}}</button>'
+      + '<button type="button" class="btn small" data-act="selclear">{{board.tokens.clear}}</button>';
+  }
+  function selToggle(id) {
+    const t = st.board && st.board.tokens.find(x => x.id === id);
+    if (st.sel.has(id)) st.sel.delete(id); else if (maySelect(t)) st.sel.add(id); else { toast(st.live ? '{{plain:board.tokens.cantPick}}' : '{{plain:board.msg.offline}}', 'bad'); return; }
+    if (st.pop) closePop();
+    drawTokens(); selBar();
+  }
+  function selClear() { if (!st.sel.size && !st.selBox) return; st.sel.clear(); st.selBox = false; drawTokens(); selBar(); }
+  // the box (screen space, over the stage); every token it touches is picked
+  function boxShow(a, b) {
+    let r = $('#bselbox'); if (!r) { r = document.createElement('div'); r.id = 'bselbox'; r.className = 'bselbox'; r.setAttribute('aria-hidden', 'true'); stage().appendChild(r); }
+    if (!a) { r.hidden = true; return; }
+    const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), sr = stage().getBoundingClientRect();
+    r.hidden = false; r.style.transform = 'translate(' + (x - sr.left) + 'px,' + (y - sr.top) + 'px)'; r.style.width = Math.abs(a.x - b.x) + 'px'; r.style.height = Math.abs(a.y - b.y) + 'px';
+  }
+  function boxPick(a, b) {
+    const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+    let n = 0;
+    for (const t of (st.board && st.board.tokens) || []) {
+      const el = document.querySelector('.btok[data-id="' + t.id + '"]'); if (!el || !maySelect(t)) continue;
+      const r = el.getBoundingClientRect();
+      if (r.right >= x0 && r.left <= x1 && r.bottom >= y0 && r.top <= y1) { st.sel.add(t.id); n++; }
+    }
+    st.selBox = false; if (st.pop) closePop(); drawTokens(); selBar();
+    return n;
+  }
+  async function sendMany(list) {
+    const back = list.map(m => { const t = st.board.tokens.find(o => o.id === m.id); return { t, x: t.x, y: t.y }; });
+    const by = {}; for (const b of back) { b.t.x = list.find(m => m.id === b.t.id).x; b.t.y = list.find(m => m.id === b.t.id).y; by[b.t.id] = st.me; }
+    cause = { remote: false, step: '', back: false, slide: false, by }; drawTokens();
+    try { const r = await api('/api/board/move', { table: TID, many: list, v: st.board.v }); takeBoard(r.board, { quiet: true, noSlide: true, own: true, fogged: r.fogged }); }
+    catch (e) {
+      toast(errText(e), 'bad');
+      for (const b of back) { b.t.x = b.x; b.t.y = b.y; }
+      readBoard().catch(() => {}); slideTokens(back.map(b => b.t.id));
+      cause = { remote: false, step: '', back: true, slide: true, by }; drawTokens();
+    }
+  }
   async function sendMove(t, x, y, back, extra) {
     const tok = st.board.tokens.find(o => o.id === t.id); if (!tok) return;
     tok.x = x; tok.y = y; cause = { remote: false, step: '', back: false, slide: false, by: { [t.id]: st.me } }; drawTokens();
@@ -1245,7 +1318,9 @@
   const stage = () => $('#bstage');
   function cancelDrag() {
     const d = st.dragging; st.dragging = null; if (!d) return;
+    clearTimeout(d.hold);
     const el = document.querySelector('.btok[data-id="' + d.id + '"]'); if (el) el.classList.remove('lift');
+    if (d.group) for (const g of d.group) { const e2 = document.querySelector('.btok[data-id="' + g.id + '"]'); if (e2) e2.classList.remove('lift'); }
     drawTokens();
   }
   let fogSpace = false;   // Space held: the DM's mouse drags the map in the Fog panel
@@ -1270,11 +1345,25 @@
     if (fogPan) { pan = { kind: 'view', sx: e.clientX, sy: e.clientY, vx: st.view.x, vy: st.view.y, moved: false }; stage().setPointerCapture(e.pointerId); return; }
     if (tool && tool.active && tool.active() && !/^(grid|maps|fog)$/.test(st.mode) && tool.down(e, tokEl ? tokEl.dataset.id : '')) {
       toolPid = e.pointerId; stage().setPointerCapture(e.pointerId); return; }
+    if (tokEl && st.board && e.target.closest('.bsz')) {   // the size handle (#347): drag out or in, a square at a time
+      const t = st.board.tokens.find(x => x.id === tokEl.dataset.id); if (!t || !maySize(t, info(t))) return;
+      pan = { kind: 'size', id: t.id, sx: e.clientX, sy: e.clientY, sz: t.sz, to: t.sz, moved: false }; stage().setPointerCapture(e.pointerId); return;
+    }
     if (tokEl && st.board) {
       const t = st.board.tokens.find(x => x.id === tokEl.dataset.id); if (!t) return;
+      if (e.shiftKey && e.pointerType === 'mouse') { selToggle(t.id); return; }   // #347: Shift and a click picks or unpicks it
       const p = sqToWorld(t.x, t.y);
       st.dragging = { id: t.id, sx: e.clientX, sy: e.clientY, wx: p.x, wy: p.y, from: { x: t.x, y: t.y }, moved: false, may: mayMove(t), pid: e.pointerId };
+      // dragging a picked token moves every picked one (#347): their starting places, in world space
+      if (st.sel.size > 1 && st.sel.has(t.id) && st.dragging.may) st.dragging.group = [...st.sel].map(id => st.board.tokens.find(x => x.id === id)).filter(maySelect)
+        .map(x => { const q = sqToWorld(x.x, x.y), tiny = x.ti === true && x.sz === 1, o = tiny ? G().sq / 4 : 0; return { id: x.id, wx: q.x + o, wy: q.y + o, x: x.x, y: x.y }; });
+      // a finger (or the mouse) held still on a token picks it (#347), then taps pick more
+      const mine = st.dragging; mine.hold = setTimeout(() => { if (st.dragging !== mine || mine.moved) return; mine.held = true; selToggle(t.id);
+        if (navigator.vibrate) { try { navigator.vibrate(8); } catch (_) { /* no vibration: fine */ } } }, 450);
       tokEl.setPointerCapture(e.pointerId); return;
+    }
+    if (!st.mode && st.live && (st.selBox || (e.shiftKey && e.pointerType === 'mouse'))) {   // #347: the box
+      pan = { kind: 'box', sx: e.clientX, sy: e.clientY, moved: false }; stage().setPointerCapture(e.pointerId); return;
     }
     // a cover (#291): the DM's handles resize it; a mouse drags it at once, a finger after a short hold (or at once
     // when the DM has it selected), so a finger on a big cover still pans the map
@@ -1325,14 +1414,23 @@
       const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
       if (!d.moved && Math.hypot(dx, dy) < 6) return;
       if (!d.may) return;   // not allowed to move it: a drag does nothing (a tap still opens the pop)
-      if (!d.moved) { d.moved = true; const el = document.querySelector('.btok[data-id="' + d.id + '"]'); if (el) el.classList.add('lift'); }
-      const el = document.querySelector('.btok[data-id="' + d.id + '"]');
-      if (el) el.style.transform = 'translate(' + (d.wx + dx / st.view.z) + 'px,' + (d.wy + dy / st.view.z) + 'px)';
+      if (!d.moved) { d.moved = true; clearTimeout(d.hold); if (d.held) { d.group = null; }   // a hold that picked it, then a drag: just this one
+        d.els = (d.group || [{ id: d.id, wx: d.wx + (tinyOff(d.id)), wy: d.wy + (tinyOff(d.id)) }]).map(g => ({ g, el: document.querySelector('.btok[data-id="' + g.id + '"]') })).filter(x => x.el);
+        for (const x of d.els) x.el.classList.add('lift'); }
+      const ox = dx / st.view.z, oy = dy / st.view.z;
+      for (const x of d.els) x.el.style.transform = 'translate(' + (x.g.wx + ox) + 'px,' + (x.g.wy + oy) + 'px)';
       return;
     }
     if (!pan) return;
     if (pan.kind === 'fog') { fogDrag(e); return; }
     const dx = e.clientX - pan.sx, dy = e.clientY - pan.sy;
+    if (pan.kind === 'box') { if (!pan.moved && Math.hypot(dx, dy) < 4) return; pan.moved = true; boxShow({ x: pan.sx, y: pan.sy }, { x: e.clientX, y: e.clientY }); return; }
+    if (pan.kind === 'size') {   // #347: the token grows or shrinks under the finger, a square at a time
+      const n = Math.max(1, Math.min(4, Math.round(pan.sz + Math.max(dx, dy) / (G().sq * st.view.z))));
+      pan.moved = pan.moved || Math.hypot(dx, dy) > 4;
+      if (n !== pan.to) { pan.to = n; const el = document.querySelector('.btok[data-id="' + pan.id + '"]'); if (el) { el.style.width = el.style.height = (n * G().sq) + 'px'; el.style.setProperty('--sq', G().sq + 'px'); } }
+      return;
+    }
     if (pan.kind === 'cover' || pan.kind === 'coverSize') {
       if (!pan.moved && Math.hypot(dx, dy) < 4) return;
       if (!pan.moved) { pan.moved = true; const el0 = document.querySelector('.bcover[data-id="' + pan.id + '"]'); if (el0) el0.classList.add('lift'); }
@@ -1353,19 +1451,28 @@
     if (pinch) { if (ptrs.size < 2) pinch = null; if (ptrs.size === 1) { const [q] = [...ptrs.values()]; pan = { kind: 'view', sx: q.x, sy: q.y, vx: st.view.x, vy: st.view.y, moved: true }; } return; }
     const d = st.dragging;
     if (d && d.pid === e.pointerId) {
-      st.dragging = null;
-      const el = document.querySelector('.btok[data-id="' + d.id + '"]'); if (el) el.classList.remove('lift');
+      st.dragging = null; clearTimeout(d.hold);
+      for (const x of d.els || []) x.el.classList.remove('lift');
       const t = st.board && st.board.tokens.find(x => x.id === d.id);
       if (!t) return;
-      if (!d.moved) { if (e.type === 'pointerup') openPop(t.id); return; }
+      if (!d.moved) { if (e.type !== 'pointerup' || d.held) return;
+        if (st.sel.size) { selToggle(t.id); return; }   // picking (#347): a tap picks or unpicks instead of opening the menu
+        openPop(t.id); return; }
       if (e.type !== 'pointerup') { drawTokens(); return; }
       const to = snap(d.wx + (e.clientX - d.sx) / st.view.z, d.wy + (e.clientY - d.sy) / st.view.z);
       if (to.x === t.x && to.y === t.y) { drawTokens(); return; }
+      if (d.group && d.group.length > 1) {   // #347: every picked token by the same squares, one request, one Undo
+        const mx = to.x - t.x, my = to.y - t.y;
+        sendMany(d.group.map(g => ({ id: g.id, x: g.x + mx, y: g.y + my }))); return;
+      }
       tryMove(t, to.x, to.y, d.from); return;
     }
     if (!pan) return;
     const was = pan; pan = null; clearTimeout(was.hold);
     if (was.kind === 'fog') { fogEnd(was, e.type === 'pointerup'); return; }
+    if (was.kind === 'box') { boxShow(null); if (was.moved && e.type === 'pointerup') { if (!boxPick({ x: was.sx, y: was.sy }, { x: e.clientX, y: e.clientY })) toast('{{plain:board.tokens.boxNone}}'); } else if (!was.moved) selClear(); return; }
+    if (was.kind === 'size') { const t = st.board && st.board.tokens.find(x => x.id === was.id);
+      if (t && e.type === 'pointerup' && was.to !== t.sz) sendSize(t, was.to, false); else drawTokens(); return; }
     if (was.kind === 'cover' || was.kind === 'coverSize') {
       const el = document.querySelector('.bcover[data-id="' + was.id + '"]'); if (el) el.classList.remove('lift');
       const t = was.to, c = (st.board.covers || []).find(x => x.id === was.id);
@@ -1378,7 +1485,7 @@
     if (was.kind === 'map') { const m = st.maps.find(x => x.id === was.id); if (m && (m.x !== was.mx || m.y !== was.my)) layout({ maps: [{ id: m.id, x: m.x, y: m.y }] }); return; }
     if (was.kind === 'grid') { paintPanel(); return; }   // the Grid panel's Save sends it
     if (was.held && was.kind === 'view') return;   // the hold pinged (#343): not a tap too
-    if (!was.moved && e.type === 'pointerup') { if (st.ask) { closeAsk(false); return; } if (!st.pop && reachTap(e)) return; closePop();
+    if (!was.moved && e.type === 'pointerup') { if (st.ask) { closeAsk(false); return; } if (st.sel.size) { selClear(); return; } if (!st.pop && reachTap(e)) return; closePop();
       if (st.isDm && was.cover) selectCover(was.cover); else if (st.coverSel) { st.coverSel = ''; drawCovers(); paintPanel(); }
       return; }
     // a flick keeps its speed and slows down (DESIGN.md §5)
@@ -1408,6 +1515,7 @@
     if (mod && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); step('redo'); return; }
     if (mod || e.altKey) return;
     if (e.key === 'Escape' && st.ask) { closeAsk(false); return; }
+    if (e.key === 'Escape' && (st.sel.size || st.selBox) && !st.pop) { selClear(); return; }   // #347
     if (e.key === 'Escape') { if (st.pop) { const id = st.pop.id; closePop(); const el = document.querySelector('.btok[data-id="' + id + '"]'); if (el) el.focus(); } else if (st.mode === 'corners') { st.mode = 'grid'; st.corners = []; paintPanel(); } else if (st.panel) closePanel(); return; }
     if (e.key === '+' || e.key === '=') { zoomAt(innerWidth / 2, innerHeight / 2, st.view.z * 1.25); drawGrid(); return; }
     if (e.key === '-' || e.key === '_') { zoomAt(innerWidth / 2, innerHeight / 2, st.view.z / 1.25); drawGrid(); return; }
@@ -1437,8 +1545,8 @@
   const visRow = (t, i, off) => t.k === 'f' && st.isDm && i.vis ? '<div class="bpvis" role="group" aria-label="{{attr:home.dm.foes.visTitle}}"><span class="small muted">{{home.dm.foes.visTitle}}</span><div class="bprow">'
     + VIS.map(v => '<button type="button" class="chip' + (i.vis === v ? ' on' : '') + '" data-act="vis" data-v="' + v + '" aria-pressed="' + (i.vis === v) + '"' + (off ? ' disabled' : '') + '>' + (v === 'h' ? '<span aria-hidden="true">🙈</span> ' : '') + esc(VIS_WORD[v]) + '</button>').join('') + '</div></div>' : '';
   // ── The token pop (popover on a computer, bottom sheet on a phone) ───────────────────────────────────────
-  function openPop(id) { st.pop = { id, amt: (st.pop && st.pop.amt) || '' }; paintPop(); const p = $('#bpop'); if (p) { const f = p.querySelector('input,button:not([disabled])'); if (f && FINE.matches) f.focus({ preventScroll: true }); } }
-  function closePop() { if (!st.pop) return; st.pop = null; const p = $('#bpop'); if (p) { p.classList.add('shut'); p.setAttribute('aria-hidden', 'true'); setTimeout(() => { if (!st.pop) p.hidden = true; }, 160); } }
+  function openPop(id) { st.pop = { id, amt: (st.pop && st.pop.amt) || '' }; paintPop(); drawTokens(); const p = $('#bpop'); if (p) { const f = p.querySelector('input,button:not([disabled])'); if (f && FINE.matches) f.focus({ preventScroll: true }); } }
+  function closePop() { if (!st.pop) return; st.pop = null; drawTokens(); const p = $('#bpop'); if (p) { p.classList.add('shut'); p.setAttribute('aria-hidden', 'true'); setTimeout(() => { if (!st.pop) p.hidden = true; }, 160); } }
   // who may rename a token (the server checks too: POST /api/board/name, and the fight route for enemies)
   function mayRename(t, i) {
     if (!st.live || isTablet()) return false;
@@ -1448,6 +1556,24 @@
   // the name the token goes back to when a character's board name is cleared: the sheet's
   const sheetName = t => { const ch = st.chars[t.id], seat = ((st.board && st.board.party) || []).find(x => x && x.id === t.id);
     return (ch && ch.rec && ch.rec.name) || (seat && seat.n) || memberName(t.id) || ''; };
+  // ── Token size (#347): Tiny to Gargantuan, the DM or the token's owner (POST /api/board/size) ──
+  const SIZE_OPTS = [[1, true, '{{board.tokens.tiny}}'], [1, false, '{{board.tokens.medium}}'], [2, false, '{{board.tokens.large}}'], [3, false, '{{board.tokens.huge}}'], [4, false, '{{board.tokens.gargantuan}}']];
+  const maySize = (t, i) => st.live && !isTablet() && !t.fog && (st.isDm || (!!i.mine && !(st.board && st.board.locked)));
+  function sizeRow(t, i, off) {
+    if (!maySize(t, i) && !(st.isDm && t.fog)) return '';
+    const tiny = t.ti === true && t.sz === 1;
+    return '<div class="bpsize" role="group" aria-label="{{attr:board.tokens.sizeTitle}}"><span class="small muted">{{board.tokens.sizeTitle}}</span><div class="bprow">'
+      + SIZE_OPTS.map(([n, ti, w]) => { const on = t.sz === n && tiny === ti;
+        return '<button type="button" class="chip' + (on ? ' on' : '') + '" data-act="size" data-n="' + n + '" data-ti="' + (ti ? 1 : 0) + '" aria-pressed="' + on + '"' + (off ? ' disabled' : '') + '>' + w + '</button>'; }).join('') + '</div></div>';
+  }
+  async function sendSize(t, sz, ti) {
+    if (t.sz === sz && (t.ti === true) === ti) return;
+    const was = { sz: t.sz, ti: t.ti };
+    t.sz = sz; if (ti) t.ti = true; else delete t.ti; drawTokens(); if (st.pop) paintPop();   // at once, until the server answers
+    try { const r = await api('/api/board/size', { table: TID, id: t.id, sz, ti }); takeBoard(r.board, { quiet: true, noSlide: true, own: true, fogged: r.fogged }); }
+    catch (e) { toast(errText(e), 'bad'); t.sz = was.sz; if (was.ti) t.ti = true; else delete t.ti; drawTokens(); readBoard().catch(() => {}); }
+    if (st.pop) paintPop();
+  }
   function paintPop() {
     const p = $('#bpop'); if (!p || !st.pop || !st.board) return;
     const t = st.board.tokens.find(x => x.id === st.pop.id); if (!t) { closePop(); return; }
@@ -1478,7 +1604,7 @@
     const summonRow = i.summon ? '<p class="small muted">{{board.summon.of who=' + esc(i.caster) + '}}</p>'
       + (t.pet != null && !edit && i.readable && st.isDm ? '<p class="small muted">{{board.summon.hpOnSheet}}</p>' : '')
       + ((i.mine || st.isDm) ? '<div class="bprow"><button type="button" class="btn small" data-act="dismiss"' + (off ? ' disabled' : '') + '>{{board.summon.dismiss}}</button></div>' : '') : '';
-    const dmTools = st.isDm && !i.summon ? '<div class="bpdm"><span class="small muted">{{board.pop.size}}</span><span class="bstep"><button type="button" class="btn small" data-act="sz" data-d="-1" aria-label="{{attr:board.pop.smaller}}"' + (t.sz <= 1 || off ? ' disabled' : '') + '>−</button><b class="num">' + t.sz + '</b><button type="button" class="btn small" data-act="sz" data-d="1" aria-label="{{attr:board.pop.bigger}}"' + (t.sz >= 4 || off ? ' disabled' : '') + '>+</button></span>'
+    const dmTools = st.isDm && !i.summon ? '<div class="bpdm">'
       + '<span class="small muted">{{board.pop.speed}}</span><span class="bstep"><button type="button" class="btn small" data-act="sp" data-d="-1" aria-label="{{attr:board.pop.slower}}"' + (t.sp <= 0 || off ? ' disabled' : '') + '>−</button><b class="num">' + (t.sp * 1.5).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' m</b><button type="button" class="btn small" data-act="sp" data-d="1" aria-label="{{attr:board.pop.faster}}"' + (t.sp >= 40 || off ? ' disabled' : '') + '>+</button></span>'
       + '<button type="button" class="btn small" data-act="remove"' + (off ? ' disabled' : '') + '>{{board.pop.remove}}</button></div>' : '';
     const naming = st.pop.naming
@@ -1490,7 +1616,7 @@
     p.innerHTML = '<div class="bphead"><span class="bdot" style="--ring:' + i.ring + '"></span><h2>' + (i.emo ? '<span aria-hidden="true">' + i.emo + '</span> ' : '') + esc(i.name) + '</h2>'
       + (canName && !st.pop.naming ? '<button type="button" class="iconbtn" data-act="rename" aria-label="{{attr:board.name.rename}}">✎</button>' : '')
       + '<button type="button" class="iconbtn" data-act="closepop" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
-      + naming + hpRow + ctrls + (i.summon ? summonRow : conds + tms + conc) + visRow(t, i, off) + dmTools;
+      + naming + hpRow + ctrls + (i.summon ? summonRow : conds + tms + conc) + visRow(t, i, off) + sizeRow(t, i, off) + dmTools;
     p.hidden = false; p.classList.remove('shut'); p.removeAttribute('aria-hidden');
     p.classList.toggle('sheet', phone() || innerWidth < 700);
     if (!p.classList.contains('sheet')) {   // a popover beside the token, growing from it (DESIGN.md §4)
@@ -1587,9 +1713,10 @@
       return;
     }
     if (act === 'endconc') { if (dmOn) { dmChange(t.id, { conc: null }); return; } playChange(t.id, s => { s.conc = null; return ['conc']; }); return; }
-    if (act === 'sz' || act === 'sp') {
+    if (act === 'size') { sendSize(t, Math.max(1, Math.min(4, +btn.dataset.n || 1)), btn.dataset.ti === '1' && +btn.dataset.n === 1); return; }
+    if (act === 'sp') {
       const d = +btn.dataset.d, nt = Object.assign({}, t);
-      if (act === 'sz') nt.sz = Math.max(1, Math.min(4, t.sz + d)); else nt.sp = Math.max(0, Math.min(40, t.sp + d));
+      nt.sp = Math.max(0, Math.min(40, t.sp + d));
       layout({ place: [nt] }); return;
     }
     if (act === 'remove') { closePop(); layout({ remove: [t.id] }); }
@@ -1762,11 +1889,11 @@
   async function place(kind, id, sx, sy) {
     if (kind === 'c' && !st.chars[id] && !isTablet()) await readSheet(id);   // its speed, when the DM may read that sheet
     const g = G(), w = toWorld(sx == null ? innerWidth / 2 : sx, sy == null ? innerHeight / 2 : sy);
-    let sz = 1, sp = 6;
+    let sz = 1, sp = 6, ti = false;
     if (kind === 'c') { const ch = st.chars[id]; if (ch && ch.D) { sp = Math.max(0, Math.min(40, Math.floor((ch.D.speedM || 9) / 1.5 + 1e-9))); } }
     else { const c = st.fight && (st.fight.copies || []).find(x => x.id === id), ty = c && st.fight.types ? st.fight.types[c.t] : null;
-      const m = ty && String(ty.kind || '').match(/^\s*(tiny|small|medium|large|huge|gargantuan)\b/i); if (m) sz = SIZES[m[1].toLowerCase()]; }
-    const at = snap(w.x - sz * g.sq / 2, w.y - sz * g.sq / 2), put = () => layout({ place: [{ k: kind, id, x: at.x, y: at.y, sz, sp }] });
+      const m = ty && String(ty.kind || '').match(/^\s*(tiny|small|medium|large|huge|gargantuan)\b/i); if (m) { sz = SIZES[m[1].toLowerCase()]; ti = /^tiny$/i.test(m[1]); } }
+    const at = snap(w.x - sz * g.sq / 2, w.y - sz * g.sq / 2), put = () => layout({ place: [Object.assign({ k: kind, id, x: at.x, y: at.y, sz, sp }, ti ? { ti: true } : {})] });
     // a Hidden enemy (#263) put on the map is revealed there (an ambush): shown as Bloodied/down, then placed (the server
     // refuses to place a Hidden copy)
     const c = kind === 'f' && st.fight && (st.fight.copies || []).find(x => x.id === id);
@@ -1785,6 +1912,8 @@
       case 'follow': setFollow(!st.follow); break;
       case 'askyes': closeAsk(true); break;
       case 'askno': closeAsk(false); break;
+      case 'selbox': st.selBox = !st.selBox; selBar(); break;   // #347
+      case 'selclear': selClear(); break;
       case 'undo': step('undo'); break;
       case 'redo': step('redo'); break;
       case 'lock': layout({ locked: !st.board.locked }).then(ok => ok && toast(st.board.locked ? '{{plain:board.msg.lockedNow}}' : '{{plain:board.msg.unlockedNow}}')); break;

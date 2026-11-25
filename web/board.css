@@ -350,3 +350,24 @@ body.drawing .bstage{cursor:crosshair}
 .basklist .baskn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .basklist .ok{color:var(--good,#2E7D32)}
 .basklist .bad{color:var(--bad,#B3261E)}
+
+/* ── Token polish (#347): the DM's AC badge, Tiny, the size handle, multi-select ── */
+.bac{position:absolute;left:14.6%;top:14.6%;transform:translate(-50%,-50%);white-space:nowrap;font-size:max(12px,calc(var(--sq) * .2));font-weight:700;line-height:1;padding:3px 6px;
+  border-radius:99px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 1px 3px rgba(0,0,0,.3);font-variant-numeric:tabular-nums;pointer-events:none}   /* on the ring at 45°, whatever the size */
+.bac[hidden],.bsz[hidden]{display:none}
+.btok.tiny .bconds,.btok.tiny .bac{font-size:11px}
+.bsz{position:absolute;right:-8px;bottom:-8px;width:28px;height:28px;border-radius:50%;background:var(--brass);box-shadow:0 0 0 2px var(--surface),0 2px 6px rgba(0,0,0,.35);cursor:nwse-resize;touch-action:none}
+.bsz::before{content:"";position:absolute;inset:-8px}   /* a 44 px target around the 28 px dot */
+.bsz::after{content:"";position:absolute;inset:9px;border-right:2px solid var(--sea-ink,#0b1a24);border-bottom:2px solid var(--sea-ink,#0b1a24)}
+.btok.sel .bface{box-shadow:0 0 0 calc(var(--sq) * .03 + 3px) var(--brass),0 0 0 calc(var(--sq) * .03 + 6px) var(--surface)}
+.btok.sel::after{content:"✓";position:absolute;left:50%;top:-14%;transform:translateX(-50%);font-size:max(11px,calc(var(--sq) * .18));font-weight:700;line-height:1;padding:2px 5px;border-radius:99px;background:var(--brass);color:var(--sea-ink,#0b1a24);pointer-events:none}
+.bsel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:15;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 16px;
+  width:max-content;max-width:calc(100vw - 24px);border-radius:999px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 6px 18px rgba(0,0,0,.3)}
+.bsel[hidden]{display:none}
+.bseln{font-weight:700;min-width:0;overflow-wrap:anywhere;margin-right:auto;font-variant-numeric:tabular-nums}
+.bsel .btn{min-height:44px}
+.bsel .btn[aria-pressed="true"]{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 18%,var(--raised))}
+.bselbox{position:absolute;left:0;top:0;border:2px dashed var(--brass);background:color-mix(in srgb,var(--brass) 12%,transparent);border-radius:4px;pointer-events:none;z-index:6}
+.bselbox[hidden]{display:none}
+.bpsize{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.bpsize .bprow{gap:6px;justify-content:flex-start;margin:6px 0 0}
