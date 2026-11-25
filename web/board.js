@@ -593,6 +593,29 @@
       el.style.width = (g.w * g.c * m.scale) + 'px'; el.style.height = (g.h * g.c * m.scale) + 'px'; el.style.zIndex = String(i);
     });
   }
+  // Reveal around heroes (#358): per map, the DM switches it on with a light radius (3, 6, 9 or 18 m) and whether
+  // darkvision counts. The server then lifts the fog along each seated character's path as it moves
+  // (server/pb_hooks/board_fog.js reveal), in the move's own save; this page only shows the setting and the fog it gets.
+  const REVEAL_M = [3, 6, 9, 18];
+  function revealPart() {
+    const maps = visibleMaps().slice().sort((a, b) => a.order - b.order), rv = st.board.reveal || {};
+    return '<h3 class="bpsub">{{board.fog.revealTitle}}</h3><p class="small muted">{{board.fog.revealHow}}</p>' + maps.map((m, i) => {
+      const r = rv[m.id], name = maps.length > 1 ? ' {{plain:board.fog.revealMap n=' + (i + 1) + '}}' : '';
+      return '<div class="breveal"><label class="bcheck"><input type="checkbox" data-reveal="' + esc(m.id) + '"' + (r ? ' checked' : '') + '> {{board.fog.reveal}}' + name + '</label>'
+        + (r ? '<div class="bprow" role="group" aria-label="{{attr:board.fog.revealRadius}}">' + REVEAL_M.map(n => '<button type="button" class="chip' + (r.m === n ? ' on' : '') + '" data-act="revealm" data-map="' + esc(m.id) + '" data-m="' + n + '" aria-pressed="' + (r.m === n) + '">' + n + ' m</button>').join('') + '</div>'
+          + '<label class="bcheck"><input type="checkbox" data-revealdv="' + esc(m.id) + '"' + (r.dv ? ' checked' : '') + '> {{board.fog.revealDv}}</label>' : '') + '</div>';
+    }).join('');
+  }
+  const revealKept = {};   // the last setting per map, so switching off and on again keeps its radius (this page only)
+  async function revealSend(id, v) {
+    if (v) revealKept[id] = v;
+    if (!st.live) { toast('{{plain:board.msg.offline}}', 'bad'); paintPanel(); return; }
+    try { const r = await api('/api/board/fog', { table: TID, reveal: { [id]: v } }); takeBoard(r.board, { quiet: true, own: true, fogged: r.fogged }); }
+    catch (e) { toast(errText(e), 'bad'); readBoard().catch(() => {}); }
+    if (st.panel === 'fog') paintPanel();
+  }
+  const revealOf = id => (st.board.reveal || {})[id] || revealKept[id] || { m: 9, dv: true };
+
   // The DM's tools: Add fog or Clear fog, with a brush (1, 2 or 4 squares wide) or a rectangle
   function fogPanel() {
     const T = st.fogTool, chip = (act, on, data, body) => '<button type="button" class="chip' + (on ? ' on' : '') + '" data-act="' + act + '" ' + data + ' aria-pressed="' + on + '">' + body + '</button>';
@@ -603,7 +626,7 @@
       + '<div class="bprow" role="group" aria-label="{{attr:board.fog.shape}}">' + chip('fogshape', !T.rect, 'data-rect="0"', '{{board.fog.brush}}') + chip('fogshape', T.rect, 'data-rect="1"', '{{board.fog.rect}}') + '</div>'
       + (T.rect ? '' : '<div class="bprow" role="group" aria-label="{{attr:board.fog.size}}">' + [[1, '{{board.fog.small}}'], [2, '{{board.fog.medium}}'], [4, '{{board.fog.large}}']].map(([n, w]) => chip('fogsize', T.size === n, 'data-n="' + n + '"', w)).join('') + '</div>')
       + '<div class="bprow"><button type="button" class="btn" data-act="fogall" data-v=""' + (any ? '' : ' disabled') + '>{{board.fog.clearAll}}</button><button type="button" class="btn" data-act="fogall" data-v="*">{{board.fog.fogAll}}</button></div>'
-      + '<p class="small muted">{{board.fog.enemies}}</p>');
+      + '<p class="small muted">{{board.fog.enemies}}</p>' + revealPart());
   }
   // a stroke: the cells of every shown map under the brush (a line from a to b, world px) or inside the rectangle a–b
   function fogMark(a, b, rect) {
@@ -949,7 +972,7 @@
     return h ? Array.from({ length: n }, (_, i) => (i === n - 1 && l) || {}) : Array.isArray(r[k]) ? r[k] : (r[k === 'undo' ? 'canUndo' : 'canRedo'] ? [{}] : []); };
   const norm = r => ({ id: r.id, table: r.table, grid: r.grid || { sq: 100, ox: 0, oy: 0, show: true }, locked: !!r.locked, tokens: Array.isArray(r.tokens) ? r.tokens : [],
     foes: Array.isArray(r.foes) ? r.foes : [], fx: Array.isArray(r.fx) ? r.fx : [], covers: Array.isArray(r.covers) ? r.covers : [], undo: hl(r, 'undo'), redo: hl(r, 'redo'), turn: r.turn || {}, v: +r.v || 0,
-    party: Array.isArray(r.party) ? r.party : [], fog: r.fog && typeof r.fog === 'object' && !Array.isArray(r.fog) ? r.fog : {},
+    party: Array.isArray(r.party) ? r.party : [], fog: r.fog && typeof r.fog === 'object' && !Array.isArray(r.fog) ? r.fog : {}, reveal: r.reveal && typeof r.reveal === 'object' && !Array.isArray(r.reveal) ? r.reveal : {},
     stickers: Array.isArray(r.stickers) ? r.stickers : [],   // the DM's stickers (#344, drawn by web/board-scenes.js)
     ask: r.ask && typeof r.ask === 'object' && !Array.isArray(r.ask) && typeof r.ask.id === 'string' ? r.ask : null });   // #346: the open area save   // the seats' HP and conditions (#252); the fog of war (#338)
   const entryKey = e => e ? [e.id, e.x, e.y, e.tx, e.ty, e.by, e.k, e.v || '', e.v ? JSON.stringify(e.to || e.rm || '') : '', Array.isArray(e.g) ? JSON.stringify(e.g) : ''].join(':') : '';
@@ -1980,6 +2003,7 @@
       case 'fogshape': st.fogTool.rect = b.dataset.rect === '1'; ls.set('dt-board-fog-tool', st.fogTool); paintPanel(); break;
       case 'fogsize': st.fogTool.size = [1, 2, 4].includes(+b.dataset.n) ? +b.dataset.n : 2; ls.set('dt-board-fog-tool', st.fogTool); paintPanel(); break;
       case 'fogall': fogWhole(b.dataset.v === '*'); break;
+      case 'revealm': { const id = b.dataset.map, n = +b.dataset.m; if (REVEAL_M.includes(n)) revealSend(id, Object.assign({}, revealOf(id), { m: n })); break; }
       case 'coveradd': addCover(b.dataset.sh); break;
       case 'covercol': {
         const k = b.dataset.col; if (!COVER_COLS.includes(k)) break;
@@ -2086,7 +2110,10 @@
       else if (e.target.id === 'bpamt' && st.pop) st.pop.amt = e.target.value;
       else if (e.target.id === 'bpname' && st.pop) st.pop.nm = e.target.value;
     });
-    document.addEventListener('change', e => { if (e.target.id === 'brcodm') { setCodm(e.target.value); return; } if (e.target.dataset && e.target.dataset.scale) { const m = st.maps.find(x => x.id === e.target.dataset.scale); if (m) layout({ maps: [{ id: m.id, scale: m.scale }] }); } });
+    document.addEventListener('change', e => { if (e.target.id === 'brcodm') { setCodm(e.target.value); return; }
+      const rvd = e.target.dataset || {};   // Reveal around heroes (#358): on or off, and whether darkvision counts
+      if (rvd.reveal) { revealSend(rvd.reveal, e.target.checked ? revealOf(rvd.reveal) : null); return; }
+      if (rvd.revealdv) { revealSend(rvd.revealdv, Object.assign({}, revealOf(rvd.revealdv), { dv: e.target.checked })); return; } if (e.target.dataset && e.target.dataset.scale) { const m = st.maps.find(x => x.id === e.target.dataset.scale); if (m) layout({ maps: [{ id: m.id, scale: m.scale }] }); } });
     $('#bfile').addEventListener('change', e => upload(e.target.files[0]));
     $('#btray').addEventListener('pointerdown', trayDrag);
     addEventListener('resize', () => { if (st.follow) followMe(false); if (st.pop) paintPop(); });

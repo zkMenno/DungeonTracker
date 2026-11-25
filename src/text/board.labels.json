@@ -339,7 +339,13 @@
     "enemies": "Note at the bottom of the panel: what the fog does to enemies",
     "noMap": "Shown instead of the tools when the board has no map yet",
     "underTag": "Screen readers: added to an enemy token’s name on the DM’s board while it stands under fog",
-    "tooFine": "Toast: the painted fog has too many small bits to store"
+    "tooFine": "Toast: the painted fog has too many small bits to store",
+    "revealTitle": "Heading of the Reveal around heroes part (#358)",
+    "revealHow": "What Reveal around heroes does (under that heading)",
+    "reveal": "Switch per map: lift the fog around heroes as they move",
+    "revealMap": "After the switch when the board has several maps: which one ({n} is its number)",
+    "revealRadius": "Screen readers: the light radius choices",
+    "revealDv": "Switch: a hero's darkvision counts when it reaches further than the radius"
   },
   "handouts": {
     "_": [

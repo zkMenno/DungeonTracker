@@ -169,6 +169,8 @@ function syncFoes(app, tableId, rec, fight, fr, maps) {
   let tokens = sp.tokens, board = false;
   const hadFog = J(rec, "fog") || {};
   if (!bu.sameJson(hadFog, fog)) { rec.set("fog", fog); board = true; }   // a removed map's fog goes
+  const hadRv = J(rec, "reveal") || {}, rv = FG.keepReveal(hadRv, ms);
+  if (!bu.sameJson(hadRv, rv)) { rec.set("reveal", rv); board = true; }   // and its "Reveal around heroes" (#358)
   if (!bu.sameJson(J(rec, "foes"), foes) || !bu.sameJson(hadTokens, tokens)) {
     board = true;
     // a token that left (out of the fight, Hidden by the DM: #263, or under fog: #338) leaves no trace players can
@@ -209,6 +211,34 @@ function fogStep(tx, T, rec, maps, fr) {
   turnsAfterFog(tx, T, fight, r.fresh);
   return { fr, board: r.board };
 }
+// Reveal around heroes (#358; board_fog.js reveal): after a change to the board's tokens (a move, a group move, Undo
+// or Redo, the DM placing a character, a size), clears the fog around each seated character's token that moved, along
+// its path, on the maps whose "Reveal around heroes" is on. rec is changed IN MEMORY (the caller saves it, and runs
+// fogStep after: the enemies the fog gave back return in the same save). before: the tokens before the change.
+// Only characters ("c") reveal; a token just placed reveals around where it stands. → true when the fog changed.
+function revealStep(app, rec, before, maps, only) {
+  const FG = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fog.js");
+  const rv = only || J(rec, "reveal"), fog = J(rec, "fog");
+  if (!rv || typeof rv !== "object" || !Object.keys(rv).length || !fog || !Object.keys(fog).length) return false;
+  const was = {}; for (const t of before || []) if (t && t.k === "c") was[t.id] = t;
+  const moves = [];
+  for (const t of J(rec, "tokens") || []) {
+    if (!t || t.k !== "c") continue;
+    const o = was[t.id];
+    if (o && o.x === t.x && o.y === t.y && (o.sz || 1) === (t.sz || 1)) continue;
+    const f = sheetFacts(app, t.id);
+    moves.push({ x0: o ? o.x : t.x, y0: o ? o.y : t.y, x1: t.x, y1: t.y, sz: t.sz || 1, dv: f && f.dv || 0 });
+  }
+  if (!moves.length) return false;
+  const ms = maps || mapsIn(app, rec.id), r = FG.reveal(fog, ms, J(rec, "grid") || bu.DEFAULT_GRID, FG.keepReveal(rv, ms), moves);
+  if (!r.changed) return false;
+  rec.set("fog", r.fog);
+  return true;
+}
+// Every hero on the board at once (the DM just switched "Reveal around heroes" on): as if each had just been placed.
+// only: the settings of the maps just switched on (the others' explored fog the DM painted back stays)
+const revealAll = (app, rec, maps, only) => revealStep(app, rec, [], maps, only);
+
 // The seated characters' AC for the DM's board (#347): {character id: AC}, from sheetFacts (kept next to the sheet's
 // "updated" time, so this reads one row per seat). Only in the DM's /api/board/open answer, never on the board record
 // every reader gets (boardhptest: the party summary holds nothing more of the sheet than it did).
@@ -269,7 +299,9 @@ function history(e, dir) {
     if (r.err && !r.undo) { why = r.err; return; }
     if (r.err) { why = r.err; rec.set("undo", r.undo); rec.set("redo", r.redo); tx.save(rec); return; }   // the ended spell's (or the full board's cover) entry dropped
     done = r.done;
+    const before = J(rec, "tokens") || [];
     rec.set("tokens", r.tokens); rec.set("fx", r.fx || fx); rec.set("covers", r.covers || covers); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1);
+    revealStep(tx, rec, before);   // a hero stepped back or forward reveals around where it lands (#358; explored fog stays clear)
     fr = fogStep(tx, T, rec).fr;   // an Undo that puts an enemy back on a fogged square hides it (#338)
     // …and a player's answer then names no enemy and no square: only who made the step (reviewer of batch i, 24 Nov)
     const foeGone = id => (r.tokens || []).some(t => t && t.id === id && t.k === "f") && !(J(rec, "tokens") || []).some(t => t && t.id === id);
@@ -317,7 +349,7 @@ function size(e) {
     if (bu.sameJson(nt, t)) return;
     const next = tokens.slice(); next[i] = nt;
     rec.set("tokens", next); rec.set("v", rec.getInt("v") + 1);
-    if (t.k === "f") fr = fogStep(tx, T, rec).fr;   // a bigger enemy may now reach a fogged square
+    if (revealStep(tx, rec, tokens) || t.k === "f") fr = fogStep(tx, T, rec).fr;   // a bigger enemy may now reach a fogged square; a bigger hero sees further (#358)
     tx.save(rec);
   });
   if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
@@ -339,7 +371,7 @@ function endFx(app, boardId, drop) {
 const out = rec => rec && {
   ask: J(rec, "ask") || null,   // #346: the open "Ask for saves"
   id: rec.id, table: rec.getString("table"), grid: J(rec, "grid"), locked: rec.getBool("locked"), tokens: J(rec, "tokens") || [],
-  foes: J(rec, "foes") || [], fx: J(rec, "fx") || [], covers: J(rec, "covers") || [], fog: J(rec, "fog") || {}, stickers: J(rec, "stickers") || [], party: J(rec, "party") || [], turn: J(rec, "turn") || {}, canUndo: (J(rec, "undo") || []).length > 0, canRedo: (J(rec, "redo") || []).length > 0, hist: J(rec, "hist"), v: rec.getInt("v"),
+  foes: J(rec, "foes") || [], fx: J(rec, "fx") || [], covers: J(rec, "covers") || [], fog: J(rec, "fog") || {}, reveal: J(rec, "reveal") || {}, stickers: J(rec, "stickers") || [], party: J(rec, "party") || [], turn: J(rec, "turn") || {}, canUndo: (J(rec, "undo") || []).length > 0, canRedo: (J(rec, "redo") || []).length > 0, hist: J(rec, "hist"), v: rec.getInt("v"),
 };
 
 const maps = boardId => $app.findRecordsByFilter("board_maps", "board = {:b}", "order", 5, 0, { b: boardId }).map(m => ({
@@ -698,14 +730,15 @@ function sheetFacts(app, cid) {
   if (!f || f.u !== u) {
     let ch; try { ch = app.findRecordById("characters", cid); } catch (_) { return null; }
     const data = J(ch, "data") || {};
-    let mx = 0, cur = null, ac = 0;
+    let mx = 0, cur = null, ac = 0, dv = 0;
     try { const D = require((typeof __hooks === "undefined" ? "." : __hooks) + "/sheet_model.js").derive(data); mx = Number(D.hpMax); cur = Number.isFinite(+D.hpCur) ? +D.hpCur : null;
-      ac = Number.isInteger(+D.ac) && +D.ac > 0 && +D.ac < 100 ? +D.ac : 0; }   // AC (#347: the DM's board shows it on the token)
+      ac = Number.isInteger(+D.ac) && +D.ac > 0 && +D.ac < 100 ? +D.ac : 0;   // AC (#347: the DM's board shows it on the token)
+      const s = (D.senses || []).find(x => x && x.name === "Darkvision"); dv = s && Number(s.m) > 0 ? Math.min(300, Number(s.m)) : 0; }   // darkvision in metres (#358: how far the fog lifts; server only, never on the board)
     catch (err) { $app.logger().warn("board: sheet model", "character", cid, "error", String(err)); }
     // its D&D Beyond picture: an https address on dndbeyond.com only (no URL() in the hooks' engine, hence the pattern)
     const avs = String(data.avatar || ""), av = avs.length <= 200 && /^https:\/\/([a-z0-9-]+\.)*dndbeyond\.com\/[^\s"'<>\\]*$/i.test(avs) ? avs : "";
     f = { u, sy: data.syncedAt, st: String(data.syncedAt == null ? "" : data.syncedAt).slice(0, 40),   // the sync time as the sheet stores it (an ISO date): review, 19 Nov
-      n: data.name, av, mx: Number.isFinite(mx) && mx >= 1 ? mx : 0, cur, ac, temp: (data.hp || {}).temp, cond: Array.isArray(data.conditions) ? data.conditions : [] };
+      n: data.name, av, mx: Number.isFinite(mx) && mx >= 1 ? mx : 0, cur, ac, dv, temp: (data.hp || {}).temp, cond: Array.isArray(data.conditions) ? data.conditions : [] };
     st.set(key, JSON.stringify(f));
   }
   f.name = String(row.name || ""); f.pic = !!String(row.portrait || "");
@@ -851,4 +884,4 @@ function foePic(e) {
   return null;
 }
 
-module.exports = { endAsk, seatAcs, size, codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps };
+module.exports = { revealStep, revealAll, seatAcs, size, codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps, endAsk };
