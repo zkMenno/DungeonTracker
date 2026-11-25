@@ -42,6 +42,19 @@ const api = async (path, opt={}) => { const r = await fetch(B+path, {...opt, hea
   { await a.reload(); await a.waitForSelector('#vitals'); await a.evaluate(() => showTab('notes')); await watch.notesShown(a, 'own');
     await watch.until(a, () => NOTES.some(n => /trust Corwin/.test(n.text)));
     ok('Pip\'s own note keeps the session title after a reload (from the server)', /The Harbour, /.test(await a.textContent('#notelist'))); }
+  // editing a note's session title (Menno, 25 Nov: "When I add a note, and click edit, I can't change the session
+  // title"): the new title is saved on the server and is still there after a reload
+  { await a.fill('#note-text', 'Private: the rope is cursed'); await a.click('[data-act="addnote"]'); await watch.noteStored(a);   // the same session
+    const id = await a.evaluate(() => NOTES.find(n => /trust Corwin/.test(n.text)).id);
+    await a.click('#notelist [data-act="noteedit"][data-id="' + id + '"]'); await a.waitForSelector('#note-stitle');
+    await a.click('#note-stitle'); await a.keyboard.press('ControlOrMeta+a'); await a.keyboard.type('The Lighthouse');
+    await a.click('[data-act="notesave"]'); await watch.noteStored(a);
+    await a.reload(); await a.waitForSelector('#vitals'); await a.evaluate(() => showTab('notes')); await watch.notesShown(a, 'own');
+    await watch.until(a, () => NOTES.some(n => /trust Corwin/.test(n.text)));
+    const t = await a.evaluate(id => (NOTES.find(n => n.id === id) || {}).stitle, id);
+    ok('an edited session title is saved and kept after a reload (got ' + JSON.stringify(t) + ')', t === 'The Lighthouse');
+    const same = await a.evaluate(id => { const n = NOTES.find(x => x.id === id); return NOTES.filter(x => x.id !== id && +x.session === +n.session && +n.session > 0).map(x => x.stitle); }, id);
+    ok('…and the other notes of that session got it too, on the server (' + JSON.stringify(same) + ')', same.length >= 1 && same.every(x => x === 'The Lighthouse')); }
   ok('…and can\'t edit or delete Pip\'s party note', !(await h.$('#notelist [data-act="noteedit"]')));
   await h.fill('#note-text', 'Corwin: bought rope'); await h.click('[data-act="addnote"]'); await watch.noteStored(h);
   await a.click('[data-act="notescope"][data-k="party"]'); await watch.notesShown(a, 'party'); await watch.until(a, () => NOTES.some(n => /bought rope/.test(n.text)) && /bought rope/.test(document.querySelector('#notelist').textContent));
