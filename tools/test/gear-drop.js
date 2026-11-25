@@ -9,7 +9,7 @@
 // 8 Nov): Drop first, Equip / Unequip (or Roll, Eat one) last, every group on the row's right edge, beside a short
 // name or under a long one (390 px, all eight looks, light and dark; 1100 px), Attune under the name on the left; and
 // every item's name opens its tooltip: D&D Beyond's own description kept by compact() as plain text (v5, cut at
-// 1,400 characters), a homebrew item, an item added here, and a sheet saved before v5 (its facts and a sync note);
+// the per-item cap), a homebrew item, an item added here, and a sheet saved before v5 (its facts and a sync note);
 // an item named like a spell (Shield, Light) opens its own bubble on the Gear tab and in Lost or left behind, while
 // the Spells tab keeps the spell's (screenshots gear-shield-item-tip-390-*).
 // Uses an invented variant of the rogue-fighter fixture (Pip Marrowby): its two daggers equipped, plus a shield, an
@@ -321,8 +321,9 @@ withBrowser(async browser => {
 
   // ── item tooltips: D&D Beyond's own description, kept by compact() as plain text (v5) ──
   // compact() on an invented D&D Beyond answer: a homebrew item whose description has entities, a list, a table, an
-  // escaped tag and more than 1,400 characters (all text here is made up for this test)
-  const LONG = 'The lid turns a quarter and an invented snack rolls out, still warm. '.repeat(30);
+  // escaped tag and more than the per-item cap, ITEM_DESC.max (20,000 characters since 25 Nov, 1,400 before; all text
+  // here is made up for this test)
+  const LONG = 'The lid turns a quarter and an invented snack rolls out, still warm. '.repeat(300);
   const HTML = '<p>This <strong>invented</strong> box&rsquo;s lid opens with a &ldquo;click&rdquo;.</p><ul><li>Snack one</li><li>Snack two</li></ul>'
     + '<table><tbody><tr><th>d4</th><th>Snack</th></tr><tr><td>1</td><td>Biscuit</td></tr></tbody></table><p>It hums when HP &lt; 10 &amp; shows &lt;b&gt;no tags&lt;/b&gt;.</p><p>' + LONG + '</p>';
   const BOX = { id: 900100050, quantity: 1, equipped: false, isAttuned: false, containerEntityId: 1, limitedUse: null,
@@ -332,17 +333,17 @@ withBrowser(async browser => {
     const r = await openSheet(browser, F, 390, 'dark');
     const c = await r.evaluate(x => { const d = compact({ data: { id: 1, name: 'Invented', inventory: [x] } }), i = d.inventory[0];
       // a big inventory: the descriptions share one budget, then each keeps a short one
-      const many = compact({ data: { id: 1, inventory: Array.from({ length: 120 }, (_, k) => ({ id: k, quantity: 1, containerEntityId: 1, definition: { id: k, name: 'Trinket ' + k, description: '<p>' + 'Invented words. '.repeat(120) + '</p>' } })) } }).inventory;
+      const many = compact({ data: { id: 1, inventory: Array.from({ length: 120 }, (_, k) => ({ id: k, quantity: 1, containerEntityId: 1, definition: { id: k, name: 'Trinket ' + k, description: '<p>' + 'Invented words. '.repeat(120) + '</p>' } })) } }).inventory;   // (120 × ~1,900 characters: past the budget)
       // the sync window: the same item with its description cut at another length is no difference (review L1)
       const o2 = JSON.parse(JSON.stringify(d)), n2 = JSON.parse(JSON.stringify(d)); n2.inventory[0].desc = cutText(i.desc, 300);
       // a description that just ends in " …" (not cut by compact): no "rest is on D&D Beyond" line (review L2)
       const own = itemTip(Object.assign({}, i, { desc: 'An invented short text that trails off …' }))[1];
-      return { v: d.v, i, total: many.reduce((a, j) => a + j.desc.length, 0), last: many[119].desc.length, dupText: many[0].text, rows: syncRows(o2, n2).map(x => x.k + ":" + x.d), own }; }, BOX);
+      return { cap: ITEM_DESC, v: d.v, i, total: many.reduce((a, j) => a + j.desc.length, 0), last: many[119].desc.length, dupText: many[0].text, rows: syncRows(o2, n2).map(x => x.k + ":" + x.d), own }; }, BOX);
     box = c.i;
     check('compact(): the item keeps its description as plain text (v5): entities, list and table kept as text', c.v === 5 && /box’s lid opens with a “click”\./.test(box.desc) && /\n• Snack one\n• Snack two/.test(box.desc) && /d4 ¦ Snack/.test(box.desc) && /HP < 10 & shows/.test(box.desc), box.desc.slice(0, 300));
     check('compact(): nothing in it reads as a tag (the server refuses markup in a stored sheet)', !/<\s*[a-zA-Z!/?]/.test(JSON.stringify(c.i)) && !/\\u003c/i.test(JSON.stringify(c.i)), box.desc.slice(0, 300));
-    check('compact(): cut like feature texts, at most 1,400 characters, ending in "…"', box.desc.length <= 1402 && /…$/.test(box.desc), box.desc.length);
-    check('compact(): a big inventory shares a 60,000-character budget, then each item keeps a short text', c.total <= 60000 + 1402 + 120 * 302 && c.last <= 302, { total: c.total, last: c.last });
+    check('compact(): cut at the per-item cap (' + c.cap.max + ' characters), ending in "…"', box.desc.length <= c.cap.max + 2 && box.desc.length > 2000 && /…$/.test(box.desc), box.desc.length);
+    check('compact(): a big inventory shares one budget (' + c.cap.total + ' characters), then each item keeps a short text', c.total <= c.cap.total + c.cap.max + 2 + 120 * (c.cap.short + 2) && c.last <= c.cap.short + 2, { total: c.total, last: c.last });
     check('compact(): an item\'s short text is left out when its description starts with it (kept when it doesn\'t)', c.dupText === '' && box.text === 'Snacks, forever.', [c.dupText, box.text]);
     check('sync window: a description cut at another length is no difference', !c.rows.length, c.rows);
     check('tooltip: a text that only ends in " …" gets no "the rest is on D&D Beyond" line', !/The rest of the text/.test(c.own), c.own);
