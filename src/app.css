@@ -344,18 +344,19 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .item .q{font-family:var(--f-num);color:var(--muted);min-width:2.6em;text-align:right}
 .item .n{flex:1;min-width:0}
 .item .use{display:block;color:var(--muted);font-size:1rem;margin-top:2px;line-height:1.4}
+.resrow .use{display:block;color:var(--muted);margin-top:2px;line-height:1.4}
 .item:has(details.use){min-width:0}   /* (a grid row: the one-line text must not widen the .items column past the card) */
-.item details.use{margin-top:2px}   /* folded "what it does" (#276): one line with a chevron, the whole line a 44 px tap target */
-.item .use > summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:44px;margin:-6px -6px -9px;padding:0 6px;cursor:pointer;border-radius:6px;
+:is(.item,.resrow) details.use{margin-top:2px}   /* folded "what it does" (#276): one line with a chevron, the whole line a 44 px tap target */
+:is(.item,.resrow) .use > summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:44px;margin:-6px -6px -9px;padding:0 6px;cursor:pointer;border-radius:6px;
   transition:transform var(--t-press) var(--ease-out)}
-.item .use > summary::-webkit-details-marker{display:none}
-.item .use > summary:active{transform:scale(.98)}
-.item .use .usetx{flex:1;min-width:0;padding:4px 0}
-.item .use:not([open]) .usetx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.item .use .chev{flex:none;align-self:flex-start;width:8px;height:8px;margin:13px 4px 0 0;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
+:is(.item,.resrow) .use > summary::-webkit-details-marker{display:none}
+:is(.item,.resrow) .use > summary:active{transform:scale(.98)}
+:is(.item,.resrow) .use .usetx{flex:1;min-width:0;padding:4px 0}
+:is(.item,.resrow) .use:not([open]) .usetx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(.item,.resrow) .use .chev{flex:none;align-self:flex-start;width:8px;height:8px;margin:13px 4px 0 0;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
   transform:rotate(45deg);transition:transform var(--t-small) var(--ease-out)}
-.item .use[open] .chev{transform:translateY(4px) rotate(225deg)}
-@media (hover:hover) and (pointer:fine){ .item .use > summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} .item .use > summary:hover .chev{border-color:var(--ink)} }
+:is(.item,.resrow) .use[open] .chev{transform:translateY(4px) rotate(225deg)}
+@media (hover:hover) and (pointer:fine){ :is(.item,.resrow) .use > summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} :is(.item,.resrow) .use > summary:hover .chev{border-color:var(--ink)} }
 .item .btn{align-self:center}
 .item [data-act="useitem"]{align-self:center;white-space:nowrap}
 /* gear rows */
