@@ -371,3 +371,7 @@ body.drawing .bstage{cursor:crosshair}
 .bselbox[hidden]{display:none}
 .bpsize{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
 .bpsize .bprow{gap:6px;justify-content:flex-start;margin:6px 0 0}
+/* Reveal around heroes (#358): its part at the bottom of the Fog panel, one switch per map */
+.bpsub{font-size:1rem;margin:16px 0 4px}
+.breveal .bprow{justify-content:flex-start}
+.breveal{border-top:1px solid var(--line);padding-top:4px;margin-top:4px}
