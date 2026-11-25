@@ -23,7 +23,7 @@ import io, json, sys, threading, time, urllib.error, urllib.request, uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 from PIL import Image
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
-ADDR = '10.%d.%d.%d' % tuple(random.randint(1, 250) for _ in range(3))   # this run's own address (X-Forwarded-For, trusted by the local server): its uploads and code tries don't share 127.0.0.1's allowances with the other board tests (#341, #351)
+ADDR = '10.250.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address (X-Forwarded-For, trusted by the local server): its uploads and code tries don't share 127.0.0.1's allowances with the other board tests (#341, #351)
 
 def req(method, path, body=None, tok=None, raw=None, ctype=None):
     data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)

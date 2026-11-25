@@ -15,7 +15,7 @@
 import random
 import io, json, os, struct, sys, time, urllib.error, urllib.parse, urllib.request, uuid, zlib
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
-ADDR = '10.%d.%d.%d' % tuple(random.randint(1, 250) for _ in range(3))   # this run's own address (X-Forwarded-For, trusted by the local server): its uploads and code tries don't share 127.0.0.1's allowances with the other board tests (#341, #351)
+ADDR = '10.250.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address (X-Forwarded-For, trusted by the local server): its uploads and code tries don't share 127.0.0.1's allowances with the other board tests (#341, #351)
 DATA = os.environ.get('PB_DATA') or os.path.join(os.environ.get('PB_WORK', '/home/claude/pbtest'), 'pb_data')
 PHOTO = open(os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'portrait-photo.jpg'), 'rb').read()   # carries GPS and camera tags
 

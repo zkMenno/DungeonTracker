@@ -19,7 +19,7 @@
 import json, random, sys, threading, time, urllib.error, urllib.request, uuid, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
-ADDR = '10.%d.%d.%d' % (random.randint(1, 254), random.randint(0, 254), random.randint(1, 254))   # this run's own address (above)
+ADDR = '10.250.%d.%d' % (random.randint(0, 254), random.randint(1, 254))   # this run's own address (above)
 PHOTO = open(os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'portrait-photo.jpg'), 'rb').read()
 
 def req(method, path, body=None, tok=None, raw=None, ctype=None):
