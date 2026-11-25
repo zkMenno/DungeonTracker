@@ -8,6 +8,10 @@
 #   PB_BIN        the PocketBase binary (default /home/claude/pbbin/pocketbase)
 #   PB_PORT       its port on 127.0.0.1 (default 8090); PB_WORK, PB_PID, PB_LOG: see tools/devserver.sh
 #   DDB_FIXTURES  a folder of saved D&D Beyond answers (tools/test/fixtures/ddb): the server never calls dndbeyond.com
+#   LIMITS=on     keep the per-address rate limits on for every web test. By default the server runs with
+#                 DT_TEST_NO_LIMITS=1 (server/limits_switch.go, #365: honoured only with DDB_FIXTURES on a local address),
+#                 so tests from one address don't wait out each other's allowance; limits.py gets the limits back
+#                 (the same database, started again without the switch).
 #   MAILSINK, MAILSINK_PORT  the fake mail server's file and port (default /tmp/mailsink.txt, 2525)
 # The server always serves this checkout (APP_DIR, default: the folder this script is in).
 #   bash tools/test.sh          everything (about 10 minutes)
@@ -147,7 +151,9 @@ elif [ -x "$PB_BIN" ]; then
     if (cd server && GOTOOLCHAIN=local go test -count=1 . >"$GL" 2>&1); then echo ok
     elif grep -q 'requires go >=' "$GL"; then echo "skipped: $(go version | cut -d' ' -f3) is older than server/go.mod's Go"
     else tail -20 "$GL"; fail=1; fi; fi
-  step "server (fresh database${DDB_FIXTURES:+, saved D&D Beyond answers})"; bash tools/devserver.sh reset >/dev/null && echo started || { echo "SOMETHING FAILED (server)"; exit 1; }
+  # per-address limits off for the run (#365; refused, with a line in the log, without DDB_FIXTURES); LIMITS=on keeps them
+  [ "${LIMITS:-}" = on ] && nolim= || nolim=1
+  step "server (fresh database${DDB_FIXTURES:+, saved D&D Beyond answers}${nolim:+, per-address limits off})"; DT_TEST_NO_LIMITS=$nolim bash tools/devserver.sh reset >/dev/null && echo started || { echo "SOMETHING FAILED (server)"; exit 1; }
   step "server rules"; python3 tools/test/web/apitest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "shared rolls (server)"; python3 tools/test/web/rolltest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "turn order (server: only the DM writes, only the table reads)"; python3 tools/test/web/turntest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
@@ -161,6 +167,7 @@ elif [ -x "$PB_BIN" ]; then
   step "map board, who hosts the tablet link (server: the DM and seated players, one each, the DM ends any, a leaving host's link ends, #266)"; python3 tools/test/web/boardhosttest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "map board hardening (server: a tablet ends with its host's place at the table, wrong codes can't hold the site's slots, #264 #272)"; python3 tools/test/web/boardhardentest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "server memory and races (server: admin charts by GROUP BY, layout removal ends auras, party saves at once, indexes, #313)"; python3 tools/test/web/serverracetest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "rate-limit test switch (its own server on 8095: limits off only on a local test server; each staging and live difference, or anything sent to the server, keeps them on; #365)"; python3 tools/test/web/limitswitchtest.py | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "D&D Beyond in-flight cap (its own server on 8094 and a stand-in D&D Beyond: never more than 48 at once, #313)"; python3 tools/test/web/ddbbusytest.py | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "map board, one save for concentration and party (server: the fog's end and the caster's concentration reach a board together, #302)"; python3 tools/test/web/boardonesavetest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "board codes (server: 8-letter codes, no site-wide lock-out by 20 addresses, only wrong codes count per address, #320 #290)"; python3 tools/test/web/boardjointest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
@@ -203,6 +210,8 @@ elif [ -x "$PB_BIN" ]; then
   # after the browser tests: it uses up much of this address's 20 tries in 10 minutes at notes with screenshots
   step "feedback screenshots and the staff workbench (server: signed in only, no metadata, staff-only reads, statuses, 90 days; #188)"; python3 tools/test/web/feedbacktest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "the art library (server: admins only, uploads keep transparency, bombs refused, approved art for live packs only; #279)"; python3 tools/test/web/arttest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  # the limits back on for the test of the limits: the same database, started again without the switch (fresh counts)
+  step "server again, per-address limits on (same database)"; DT_TEST_NO_LIMITS= bash tools/devserver.sh >/dev/null && echo started || { echo "SOMETHING FAILED (server)"; exit 1; }
   step "headers and rate limits (last: uses up this IP's sign-in allowance)"; python3 tools/test/web/limits.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 else echo; echo "(web tests skipped: no PocketBase binary)"; fi
 

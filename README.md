@@ -40,6 +40,11 @@ One engine, two ways to run it:
     # older one into $PB_WORK/pocketbase when Go 1.27 is here, and refuses to test against one that sends no CSP
     bash tools/devserver.sh reset fixtures   # same, but D&D Beyond answers come from tools/test/fixtures/ddb (no network)
     DDB_FIXTURES=tools/test/fixtures/ddb PB_BIN=/path/to/pocketbase bash tools/test.sh web   # what CI's Sunday browser run does
+Test servers run with the per-address rate limits off (`DT_TEST_NO_LIMITS=1`, set by `tools/test.sh` and `tools/verify.sh`;
+`LIMITS=on` keeps them on), because every test sends from 127.0.0.1 and used to wait out each other's minute. The server
+honours it only with `DDB_FIXTURES` set, listening on a loopback address, with no outside `ORIGIN` or `APP_URL`, so it
+can't work on staging or live (`server/limits_switch.go`, proved by `tools/test/web/limitswitchtest.py`); `limits.py`
+gets the limits back on the same database, and refuses to run on a server that answers `X-Test-Limits: off`.
 On a machine that can't reach other sites, `TEST_OFFLINE_EXTERNAL=1` makes the claude.ai sheet tests refuse Google Fonts
 and take three.js from `web/three.min.js` instead of cdnjs (see `tools/test/lib.js`), so page loads don't hang.
 Paths and ports are environment variables with this machine's values as defaults (PB_BIN, APP_DIR, PB_WORK, PB_PORT,
