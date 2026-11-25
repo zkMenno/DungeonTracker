@@ -132,6 +132,25 @@ async function measure(brow, rootPid, who, kind, rate) {
   if (process.env.TRACEPAN) { tr = []; cdp.on('Tracing.dataCollected', d => tr.push(...d.value)); await cdp.send('Tracing.start', { categories: 'devtools.timeline,disabled-by-default-devtools.timeline,v8.execute', transferMode: 'ReportEvents' }); }
   const s0 = await p.evaluate(() => window.__calls.store);
   const pan = await frames(gesture); await p.waitForTimeout(1500); pan.storeWrites = (await p.evaluate(() => window.__calls.store)) - s0;
+  // SEL=1 (#347, multi-select): every token this board may move picked (Shift and a click each), then one of them
+  // dragged around for 4 s with the rest following; frames as for the pan. The drop moves them all (one request).
+  let sel = null;
+  if (process.env.SEL === '1') {
+    const ids = await p.$$eval('.btok', es => es.filter(e => !e.classList.contains('fixed')).map(e => e.dataset.id));
+    for (const id of ids) { const r = await p.$eval('.btok[data-id="' + id + '"]', e => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+      await p.keyboard.down('Shift'); await p.mouse.click(r.x, r.y); await p.keyboard.up('Shift'); }   // (mouse.click has no modifiers option)
+    const picked = await p.$$eval('.btok.sel', es => es.map(e => e.dataset.id));
+    const at = picked.length ? await p.$eval('.btok[data-id="' + picked[0] + '"]', e => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }) : box;
+    sel = await frames(async () => {
+      const end = Date.now() + 4000; let i = 0;
+      if (!phone) { await p.mouse.move(at.x, at.y); await p.mouse.down(); while (Date.now() < end) { i++; await p.mouse.move(at.x + Math.sin(i / 8) * 200, at.y + Math.cos(i / 11) * 120); } await p.mouse.move(at.x + 3, at.y + 3); await p.mouse.up(); }
+      else { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y, id: 1 }] });
+        while (Date.now() < end) { i++; await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x + Math.sin(i / 8) * 120, y: at.y + Math.cos(i / 11) * 160, id: 1 }] }); }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+    });
+    sel.picked = picked.length;
+    await p.waitForTimeout(1500);
+  }
   if (tr) { const done = new Promise(r => cdp.once('Tracing.tracingComplete', r)); await cdp.send('Tracing.end'); await done;
     const by = {}; for (const e of tr) if (e.ph === 'X' && e.dur && e.name !== 'RunTask' && e.name !== 'ThreadControllerImpl::RunTask') { const k = e.name + (e.args && e.args.data && e.args.data.functionName ? ':' + e.args.data.functionName : '') + (e.args && e.args.data && e.args.data.url ? ' ' + String(e.args.data.url).split('/').pop() : ''); by[k] = (by[k] || 0) + e.dur / 1000; }
     console.log('pan trace, ms in 4 s:', Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 18).map(([k, v]) => k + ' ' + v.toFixed(0)).join(' | ')); }
@@ -170,7 +189,7 @@ async function measure(brow, rootPid, who, kind, rate) {
   const hidden = await still(5000, 'hidden'); hidden.vis = 'told hidden';
   const m = await heap(), anims = await p.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length);
   await ctx.close();
-  return { kind, rate, readyMs, first, heapMB: m.JSHeapUsedSize / 1048576, nodes: m.Nodes, anims, pan, idleFrames, idle, hidden };
+  return { kind, rate, readyMs, first, heapMB: m.JSHeapUsedSize / 1048576, nodes: m.Nodes, anims, pan, sel, idleFrames, idle, hidden };
 }
 
 (async () => {
@@ -188,6 +207,8 @@ async function measure(brow, rootPid, who, kind, rate) {
       + ` idle CPU ${(r.idle.cpu * 100).toFixed(0)} %, idle frames ${r.idleFrames.fps.toFixed(0)}/s; hidden: rAF ${r.hidden.raf.toFixed(1)}/s, timers ${r.hidden.timers.toFixed(1)}/s; heap ${r.heapMB.toFixed(1)} MB; running animations ${r.anims}`);
   }
   await brow.close();
+  if (process.env.SEL === '1') { console.log('\n| case | picked | drag fps | slowest 5 % | frames > 33 ms |\n|---|---|---|---|---|');
+    for (const r of rows) if (r.sel) console.log(`| ${r.kind} CPU ×${r.rate} | ${r.sel.picked} | ${r.sel.fps.toFixed(0)} | ${r.sel.p95.toFixed(1)} ms | ${(r.sel.over33 / Math.max(1, r.sel.n) * 100).toFixed(0)} % |`); }
   console.log('\n| case | first open | ready | pan + zoom fps | slowest 5 % | frames > 33 ms | idle: browser CPU | idle: style recalcs/s | idle: rAF/s, timers/s | hidden, page itself: rAF/s, timers/s | JS heap | browser memory |');
   console.log('|---|---|---|---|---|---|---|---|---|---|---|---|');
   for (const r of rows) console.log(`| ${r.kind} CPU ×${r.rate} | ${(r.first.bytes / 1024).toFixed(0)} KB, ${r.first.files} files (${Object.entries(r.first.kinds).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => k + ' ' + (v / 1024).toFixed(0)).join(', ')} KB) | ${(r.readyMs / 1000).toFixed(1)} s | ${r.pan.fps.toFixed(0)} | ${r.pan.p95.toFixed(1)} ms | ${r.pan.over33} of ${r.pan.n} |`

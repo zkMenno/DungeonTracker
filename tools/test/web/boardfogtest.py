@@ -15,7 +15,9 @@
 #   • the DM erases the fog over one: back within a second, live; the DM's screen's next order gives back its row
 #   • a removed map's fog goes, and so does the enemy it hid
 # Run: python3 tools/test/web/boardfogtest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
+import os, sys
 import io, json, sys, threading, time, urllib.error, urllib.request, uuid
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 from PIL import Image
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 
@@ -99,7 +101,7 @@ s, r = lay({'grid': {'sq': 100, 'ox': 0, 'oy': 0, 'show': True}}); BID = r['boar
 s, mp = upmap(T, td, jpeg(W, H))
 MAPS = req('GET', '/api/collections/board_maps/records?filter=' + urllib.request.quote('board="%s"' % BID), tok=td)[1]['items']
 MID = MAPS[0]['id'] if MAPS else ''
-s, L = req('POST', '/api/board/link', {'table': T}, td); G = req('POST', '/api/board/join', {'code': L['code']})[1].get('token')
+s, L = req('POST', '/api/board/link', {'table': T}, td); G = screen_join(req, _su, {'code': L['code']})[1].get('token')
 board = lambda tok=ta: req('GET', '/api/collections/boards/records/' + BID, tok=tok)[1]
 table = lambda tok=ta: req('GET', '/api/collections/tables/records/' + T, tok=tok)[1]
 check('set-up: a board with a 2000 × 1000 map at 0,0, two seated players and a tablet', BID and MID and G and MAPS[0]['w'] == W and MAPS[0]['h'] == H, [BID, MAPS])

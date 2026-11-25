@@ -88,6 +88,7 @@ function mayFx(op, fx, who, locked) {
   if (who.isDm) return null;
   if (locked) return "locked";
   if (op === "move") return null;   // anyone at the table moves and aims any effect
+  if (who.screen && op === "remove") return null;   // the central screen removes any (#292, the roles table)
   // place, remove, hp: only the caster (their own character seated here)
   return fx && who.mine.indexOf(fx.by) >= 0 ? null : "fxNotYours";
 }

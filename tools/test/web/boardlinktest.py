@@ -15,6 +15,7 @@
 # Run against a fresh local server only (it uses up this address's 10 wrong code tries for 15 minutes):
 #   python3 tools/test/web/boardlinktest.py [server URL] (default http://127.0.0.1:8090), or bash tools/verify.sh boardlinktest
 import json, sys, threading, time, urllib.error, urllib.request, uuid, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 PHOTO = open(os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'portrait-photo.jpg'), 'rb').read()
 
@@ -100,7 +101,7 @@ s, _ = req('GET', '/api/collections/board_links/records', tok=td); s2, d2 = req(
 check('nobody reads links through the records API', s >= 400 or d2.get('items') == [], d2)
 
 # ── Joining (a right try, then wrong try 1 of this address's 10) ──────────────────────────────────────
-s, J = req('POST', '/api/board/join', {'code': L['code'].lower()[:4] + '-' + L['code'].lower()[4:]})
+s, J = screen_join(req, _su, {'code': L['code'].lower()[:4] + '-' + L['code'].lower()[4:]})
 check('the right code (any case, a dash is fine) gives a tablet session for that table', s == 200 and J.get('token') and J.get('table') == T, J)
 G = J.get('token') if s == 200 else None
 s, _ = req('POST', '/api/board/join', {'code': 'ZZZZZZZZ' if L['code'] != 'ZZZZZZZZ' else 'YYYYYYYY'}); check('a wrong code: 400', s == 400)
@@ -144,7 +145,8 @@ s, _ = req('POST', '/api/board/redo', {'table': T}, G); check('…and redoes it'
 s, _ = req('POST', '/api/board/move', {'table': T2, 'id': co['id'], 'x': 1, 'y': 1}, G); check('…not on another table\'s board', s == 404)
 for path, body in [('/api/board/layout', {'table': T, 'locked': True}), ('/api/board/link', {'table': T}), ('/api/board/link/end', {'table': T}),
                    ('/api/roll', {'table': T, 'dice': [{'s': 20, 'n': 1}]}), ('/api/tables/join', {'code': CODE, 'character': ca['id']})]:
-    s, _ = req('POST', path, body, G); check('…nothing else: %s refused (403)' % path, s == 403, s)
+    # (#292: the layout route now lets a central screen set the grid, so the lock is refused there, with a 404)
+    s, _ = req('POST', path, body, G); check('…nothing else: %s refused (403)' % path, s == 403 or (path == '/api/board/layout' and s == 404), s)
 s, _ = req('GET', '/api/ddb/900000001', tok=G); check('…not the D&D Beyond routes either', s == 403, s)
 s, _ = req('PATCH', '/api/collections/play/records/' + pb_['id'], {'state': {'hp': 1}}, G); check('…no records API writes', s == 403, s)
 s, _ = req('POST', '/api/collections/board_guests/auth-refresh', tok=G); check('…its session can\'t be refreshed past 12 h', s >= 400, s)
@@ -167,23 +169,24 @@ check('…and the status says off', req('POST', '/api/board/link/status', {'tabl
 
 # ── Run out after 12 hours (the clock set back on the link: a right try, then wrong try 2) ──────────────────────
 s, L2 = req('POST', '/api/board/link', {'table': T}, td)
-s, J2 = req('POST', '/api/board/join', {'code': L2['code']}); G2 = J2.get('token')
+s, J2 = screen_join(req, _su, {'code': L2['code']}); G2 = J2.get('token')
 check('a new link works', s == 200 and req('GET', '/api/collections/boards/records/' + BID, tok=G2)[0] == 200, J2)
 lid = su_list('board_links', 'table = "%s" && revoked = false' % T)[0]['id']
 req('PATCH', '/api/collections/board_links/records/' + lid, {'expires': '2020-01-01 00:00:00.000Z'}, _su())
 check('once its 12 hours are over the tablet reads nothing', req('GET', '/api/collections/boards/records/' + BID, tok=G2)[0] in (401, 403, 404))
 s, _ = req('POST', '/api/board/move', {'table': T, 'id': ca['id'], 'x': 4, 'y': 4}, G2); check('…and moves nothing', s in (401, 403, 404), s)
-s, _ = req('POST', '/api/board/join', {'code': L2['code']}); check('…and its code doesn\'t open it again', s == 400, s)
+s, _ = screen_join(req, _su, {'code': L2['code']}); check('…and its code doesn\'t open it again', s == 400, s)
 
-# ── Five tablets at most (four made by the superuser; right codes, so no tries used) ─────────────────────────────
+# ── One screen a link (#292, was five tablets a link; right codes, so no tries used) ─────────────────────────────
 s, L3 = req('POST', '/api/board/link', {'table': T}, td)
-lid = su_list('board_links', 'table = "%s" && revoked = false' % T)[0]['id']
-for i in range(4): req('POST', '/api/collections/board_guests/records', {'table': T, 'link': lid, 'email': 'su%d@board.invalid' % i, 'password': 'x' * 20, 'passwordConfirm': 'x' * 20}, _su())
-s, _ = req('POST', '/api/board/join', {'code': L3['code']}); check('the 5th tablet gets in', s == 200, s)
-s, d = req('POST', '/api/board/join', {'code': L3['code']}); check('…a 6th doesn\'t', s == 400, d)
-s, st = req('POST', '/api/board/link/status', {'table': T}, td); check('the DM sees 5 tablets', st.get('tablets') == 5, st)
+lid = L3.get('id', '')   # (#292: the run-out link above keeps its row, its screen was in)
+s, J3 = screen_join(req, _su, {'code': L3['code']}); G3 = J3.get('token'); check('a screen gets in', s == 200, s)
+s, d = req('POST', '/api/board/join', {'code': L3['code']}); check('…a second one on the same code doesn\'t', s == 400, d)
+s, st = req('POST', '/api/board/link/status', {'table': T}, td); check('the DM sees its one screen', st.get('tablets') == 1, st)
 s, L4 = req('POST', '/api/board/link', {'table': T}, td)
-check('a new link ends the old one and its tablets', len(su_list('board_guests', 'link = "%s"' % lid)) == 0)
+check('a new link keeps the old one while its screen is in (one link a screen)', len(su_list('board_guests', 'link = "%s"' % lid)) == 1 and req('GET', '/api/collections/boards/records/' + BID, tok=G3)[0] == 200)
+s, _ = req('POST', '/api/board/link/end', {'table': T, 'link': lid}, td)
+check('…and ending that link ends its screen', s == 200 and len(su_list('board_guests', 'link = "%s"' % lid)) == 0 and req('GET', '/api/collections/boards/records/' + BID, tok=G3)[0] in (401, 403, 404), [s, su_list('board_guests', 'link = "%s"' % lid), req('GET', '/api/collections/boards/records/' + BID, tok=G3)[0]])
 
 # ── Guessing: only wrong codes count (#290); slowed after 5, refused after 10 (wrong tries 3 to 11) ─────────────
 wrong = next(c for c in ('ZZZZZZZZ', 'YYYYYYYY', 'XXXXXXXX') if c != L4['code'])

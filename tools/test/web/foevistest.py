@@ -14,7 +14,9 @@
 #   • the level is kept by the fight save (an unknown one is dropped), and showing a Hidden copy again brings it back
 #   • a player's live board event arrives within a second of the DM's save and holds none of the hidden copy
 # Run: python3 tools/test/web/foevistest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
+import os, sys
 import json, sys, threading, time, urllib.error, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 
 def req(method, path, body=None, tok=None):
@@ -67,7 +69,7 @@ s, m = req('POST', '/api/tables', {'name': 'Visibility test', 'dm': True}, td); 
 for tok, c in [(ta, ca), (tb, cb)]: req('POST', '/api/tables/join', {'code': CODE, 'character': c['id']}, tok)
 lay = lambda body, tok=td: req('POST', '/api/board/layout', dict({'table': T}, **body), tok)
 s, r = lay({'grid': {'sq': 70, 'ox': 0, 'oy': 0, 'show': True}}); BID = r['board']['id']
-s, L = req('POST', '/api/board/link', {'table': T}, td); G = req('POST', '/api/board/join', {'code': L['code']})[1].get('token')
+s, L = req('POST', '/api/board/link', {'table': T}, td); G = screen_join(req, _su, {'code': L['code']})[1].get('token')
 board = lambda tok=ta: req('GET', '/api/collections/boards/records/' + BID, tok=tok)[1]
 table = lambda tok=ta: req('GET', '/api/collections/tables/records/' + T, tok=tok)[1]
 check('set-up: a board, two seated players and a tablet', BID and G, [BID, G])

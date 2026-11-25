@@ -13,6 +13,11 @@
 //	dt/draw/<table id>                                         a board's pings and drawn lines (server/board_live.go, #343)
 //	PB_CONNECT, @oauth2                                        PocketBase's own (connect, Google/Apple/Discord sign-in)
 //
+// A board screen (a board_guests session: the central screen or a spectator, #292) narrower still: only what a board
+// page listens to, boards/<id>, roll_feeds/<id>, tables/<id>, play/<id> (a seated shared sheet's HP and conditions;
+// its rule allows only those), dt/draw/<table> and dt/handouts/<table>. Never the DM's fight, notes, the party log or a
+// bestiary, whatever those records' rules would say.
+//
 // superusers (the dashboard) are left alone; a record topic only when signed in (every rule on those collections needs a player anyway), at most maxSubs topics
 // in one request (a sheet uses about five), and one account may have at most perAccountTopic live connections on the
 // same topic (a player with the same sheet open on a few phones and tabs; it caps how many rule checks one account can
@@ -38,6 +43,7 @@ const (
 var (
 	recordTopic = regexp.MustCompile(`^(?:play|roll_feeds|tables|foe_fights|boards)/[a-z0-9]{15}$|^dt/(?:notes|foes|handouts|draw)/[a-z0-9]{15}$|^dt/party/[0-9]{1,20}$`)
 	openTopics  = map[string]bool{"PB_CONNECT": true, "@oauth2": true}
+	guestTopic  = regexp.MustCompile(`^(?:boards|roll_feeds|tables|play)/[a-z0-9]{15}$|^dt/(?:handouts|draw)/[a-z0-9]{15}$`)
 )
 
 // topicBase: a topic without PocketBase's "?options=…".
@@ -86,11 +92,15 @@ func guardSubscribe(e *core.RealtimeSubscribeRequestEvent) error {
 			}
 		}
 	}
+	guest := e.Auth != nil && e.Auth.Collection().Name == "board_guests"
 	keep := e.Subscriptions[:0:0]
 	for _, t := range e.Subscriptions {
 		b := topicBase(t)
 		if !topicAllowed(t, e.Auth != nil) {
 			continue // signed out (an expired sign-in): nothing to read there anyway
+		}
+		if guest && !openTopics[b] && !guestTopic.MatchString(b) {
+			continue // a board screen: only the board's own topics (#292); dropped, not refused, as an out-of-reach topic
 		}
 		if !openTopics[b] {
 			n := 0

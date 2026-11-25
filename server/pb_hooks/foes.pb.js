@@ -68,8 +68,10 @@ routerAdd("GET", "/api/foes/fight", (e) => {
   const me = e.auth.id, tid = String(e.request.url.query().get("table") || "");
   const nope = () => new NotFoundError("{{plain:server.table.notThere}}");
   let t; try { t = $app.findRecordById("tables", tid); } catch (_) { throw nope(); }
-  if (t.getString("dm") !== me) throw nope();
-  let r = null; try { r = $app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: tid, me }); } catch (_) {}
+  // the DM, or the co-DM seated at the table (#292: the enemies' numbers on their board); the fight is the DM's
+  const B = require(`${__hooks}/board_hooks.js`);
+  if (!B.dmLike(t, me) || (t.getString("dm") !== me && !B.seated($app, tid, me))) throw nope();
+  let r = null; try { r = $app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: tid, me: t.getString("dm") }); } catch (_) {}
   // fogged: the enemies standing under the board's fog of war (#338), which the DM's board shows dimmed and whose
   // rolls the DM screen keeps behind the screen
   return e.json(200, r ? { id: r.id, v: r.getInt("v"), fight: r.get("data"), fogged: require(`${__hooks}/board_hooks.js`).fogOf(r) } : { id: "", v: 0, fight: null, fogged: { t: [], f: [] } });
@@ -80,7 +82,8 @@ routerAdd("POST", "/api/foes/fight", (e) => {
   const me = e.auth.id, b = e.requestInfo().body || {}, tid = String(b.table || "");
   const nope = () => new NotFoundError("{{plain:server.table.notThere}}");
   let t; try { t = $app.findRecordById("tables", tid); } catch (_) { throw nope(); }
-  if (t.getString("dm") !== me) throw nope();
+  const B = require(`${__hooks}/board_hooks.js`);   // the DM or the seated co-DM (#292); the record stays the DM's
+  if (!B.dmLike(t, me) || (t.getString("dm") !== me && !B.seated($app, tid, me))) throw nope();
   // counted before the size and shape check, as on /api/foes/types: refused saves count too, so a script can't make
   // the server walk 200 KB fights without limit (review #57, #58)
   if (!u.allowFoes(me)) throw new TooManyRequestsError("{{plain:server.table.tooManyDmSaves}}");
@@ -89,11 +92,11 @@ routerAdd("POST", "/api/foes/fight", (e) => {
   const base = b.v === undefined || b.v === null ? null : Number(b.v);
   const merged = base !== null && u.keepHurts(tid, fight, base);
   $app.runInTransaction(tx => {
-    const T = tx.findRecordById("tables", tid);
-    if (T.getString("dm") !== me) { gone = true; return; }
+    const T = tx.findRecordById("tables", tid), dm = T.getString("dm");
+    if (!B.dmLike(T, me)) { gone = true; return; }
     let r = null; try { r = tx.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tid }); } catch (_) {}
-    if (r && r.getString("dm") !== me) { tx.delete(r); r = null; }   // left over from an earlier DM: never theirs to see
-    if (!r) { r = new Record(tx.findCollectionByNameOrId("foe_fights")); r.set("table", tid); r.set("dm", me); r.set("v", 0); }
+    if (r && r.getString("dm") !== dm) { tx.delete(r); r = null; }   // left over from an earlier DM: never theirs to see
+    if (!r) { r = new Record(tx.findCollectionByNameOrId("foe_fights")); r.set("table", tid); r.set("dm", dm); r.set("v", 0); }
     else { let had = null; try { had = JSON.parse(r.getString("data") || "null"); } catch (_) {}   // stored JSON comes back as raw bytes
       if (f.same(had, fight)) { out = { id: r.id, v: r.getInt("v"), fight }; return; } }   // nothing changed: no write, v stays (#171)
     r.set("data", fight); r.set("v", r.getInt("v") + 1); tx.save(r);

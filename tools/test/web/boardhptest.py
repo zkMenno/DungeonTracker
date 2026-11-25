@@ -19,6 +19,7 @@
 # compact() (src/engine/01-model.js, through node), so max HP is the real one (Pip 45, Corwin 48).
 # Run: python3 tools/test/web/boardhptest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
 import json, os, subprocess, sys, time, urllib.error, urllib.request, uuid
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')
 
@@ -106,7 +107,7 @@ s, _ = hp({'delta': -5}, tok=None); check('signed out: 401', s == 401, s)
 # one tablet for the whole test: every try at a board code counts against this address for 15 minutes, right or not
 # (board_hooks.js join), so on a shared server run this after boardlinktest, which counts its own tries
 s, L = req('POST', '/api/board/link', {'table': T}, td)
-s, J = req('POST', '/api/board/join', {'code': L['code']}) if s == 200 else (s, {})
+s, J = screen_join(req, _su, {'code': L['code']}) if s == 200 else (s, {})
 GT = J.get('token')
 check('(a tablet joins this table\'s board)', s == 200 and GT, [s, J])
 s, _ = hp({'delta': -5}, tok=J.get('token')); check('the board tablet: refused (403 or 404)', s in (403, 404), s)

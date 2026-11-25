@@ -11,6 +11,7 @@
 #   • no @collection join is left in these rules
 # Run: python3 tools/test/web/seatrulestest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
 import json, os, sys, urllib.error, urllib.parse, urllib.request, uuid
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 q = urllib.parse.quote
 PHOTO = open(os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'portrait-photo.jpg'), 'rb').read()
@@ -61,7 +62,7 @@ def feed(a):   # the table's roll feed for that audience (made with the table, o
     return items[0]['id'] if items else req('POST', '/api/collections/roll_feeds/records', {'table': T, 'audience': a, 'rolls': []}, _su())[1].get('id')
 FEED = {a: feed(a) for a in ('table', 'dm')}
 s, l = req('POST', '/api/board/link', {'table': T}, td)
-s, j = req('POST', '/api/board/join', {'code': (l or {}).get('code')}, xff='10.201.3.1'); G = (j or {}).get('token')
+s, j = screen_join(req, _su, {'code': (l or {}).get('code')}, xff='10.201.3.1'); G = (j or {}).get('token')
 check('set-up: a table, a seat, a board with a map and a hidden map, both roll feeds, a live tablet', bool(MAP and HID and all(FEED.values()) and G), [MAP, HID, FEED, bool(G)])
 
 # what one reader can read of each record: view (200) and found in a list

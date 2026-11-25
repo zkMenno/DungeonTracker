@@ -25,6 +25,7 @@ const info = (app, t, me) => ({ used: used(app, me), quota: QUOTA, n: countOf(ap
 // POST /api/board/handout {table, op, …}: the table's DM only
 function handout(e) {
   const at = require(H + "/board_hooks.js").access(e, true);   // the DM, else the board's 404; the board's rate limit
+  if (at.role !== "dm") throw new NotFoundError("{{plain:server.table.notThere}}");   // the DM's own: not the co-DM (#292)
   const b = e.requestInfo().body || {}, op = String(b.op || ""), t = at.t;
   const mine = id => { if (!ID.test(String(id || ""))) throw new BadRequestError("{{plain:server.board.handoutGone}}");
     try { const r = $app.findRecordById("board_handouts", id); if (r.getString("table") === t.id) return r; } catch (_) {}

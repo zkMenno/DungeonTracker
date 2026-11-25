@@ -23,6 +23,7 @@
 routerAdd("POST", "/api/board/scene", (e) => {
   const B = require(`${__hooks}/board_hooks.js`), S = require(`${__hooks}/scenes_utils.js`);
   const at = B.access(e, true), b = e.requestInfo().body || {}, me = at.me, op = String(b.op || "");
+  if (at.role !== "dm") throw new NotFoundError("{{plain:server.table.notThere}}");   // the DM's own: not the co-DM (#292)
   const gone = () => new BadRequestError("{{plain:server.board.sceneGone}}");
   const mine = (app, id) => { if (typeof id !== "string" || !/^[a-z0-9]{15}$/.test(id)) throw gone();
     let r; try { r = app.findRecordById("board_scenes", id); } catch (_) { throw gone(); }
@@ -105,6 +106,7 @@ routerAdd("POST", "/api/board/scene", (e) => {
 routerAdd("POST", "/api/board/sticker", (e) => {
   const B = require(`${__hooks}/board_hooks.js`), S = require(`${__hooks}/scenes_utils.js`);
   const at = B.access(e, true), b = e.requestInfo().body || {}, me = at.me, op = String(b.op || "");
+  if (at.role !== "dm") throw new NotFoundError("{{plain:server.table.notThere}}");   // the DM's own: not the co-DM (#292)
   const ownList = () => ({ items: $app.findRecordsByFilter("board_stickers", "dm = {:d}", "-created", S.MAX_OWN, 0, { d: me }).map(r => ({ id: r.id, name: r.getString("name") })),
     used: S.storedBytes($app, me), quota: S.QUOTA, max: S.MAX_OWN });
   if (op === "own") return e.json(200, ownList());

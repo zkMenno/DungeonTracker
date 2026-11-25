@@ -1,0 +1,40 @@
+/* Map mode roles (#292, web/board-roles.js): the "A screen wants to join" cards, the 📺 panel's parts (kind of link,
+   screens in, the co-DM pick), and the spectator board's clean layout and stream backgrounds. Used by board.html and
+   dm.html. Motion: the card comes in with the design tokens (DESIGN.md §4), and not at all with reduced motion. */
+.brallow{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:60;display:grid;gap:8px;
+  width:min(360px, calc(100vw - 24px))}
+.brallow[hidden]{display:none}
+.brcard{background:var(--raised, var(--surface));color:var(--ink);border:1px solid var(--brass, var(--line));border-radius:12px;padding:12px 14px;
+  box-shadow:0 8px 24px rgba(0,0,0,.28);animation:brin var(--t-menu, 200ms) var(--ease-out, ease-out);text-wrap:pretty}
+.brcard p{margin:0 0 6px;overflow-wrap:anywhere}
+.brbtns{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+@keyframes brin{from{opacity:0;transform:translateY(-6px) scale(.97)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.brcard{animation:none}}
+
+.brkind{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px}
+.brkind .btn.on{border-color:var(--brass, currentColor);box-shadow:inset 0 0 0 1px var(--brass, currentColor)}
+.brh{font-size:.95rem;margin:14px 0 6px}
+.brlist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.brlist li{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.brlist li span{min-width:0;overflow-wrap:anywhere}
+.brpick{display:grid;gap:4px;margin:6px 0}
+.brpick select{min-height:44px;font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:0 10px}
+@media (hover: hover){.brpick select:hover{border-color:var(--brass, var(--ink))}}
+
+/* The spectator board: no controls at all, nothing that opens anything; the map, tokens, spell areas, cover shapes,
+   marks and a shown handout stay. A pointer can't change anything (the server refuses it too). */
+body.bspec .bbar, body.bspec .btop .bback, body.bspec #bconn, body.bspec #bpanel, body.bspec #bpop, body.bspec #btray,
+body.bspec #bask, body.bspec #blocknote, body.bspec #bempty, body.bspec #btoasts, body.bspec .bpanel, body.bspec #bdtools,
+body.bspec .brallow, body.bspec .bask{display:none !important}
+body.bspec .bstage{cursor:default}
+body.bspec .btop{pointer-events:none;background:none;box-shadow:none}
+/* stream backgrounds (?bg=… or the B key): a key colour for OBS, or none at all */
+body.bspec-green .bstage{background:#00b140}
+body.bspec-blue .bstage{background:#0047bb}
+body.bspec-magenta .bstage{background:#ff00ff}
+body.bspec-transparent, body.bspec-transparent .board, body.bspec-transparent .bstage{background:transparent}
+body.bspec-green .bpaper, body.bspec-blue .bpaper, body.bspec-magenta .bpaper, body.bspec-transparent .bpaper{display:none}
+
+/* The central screen (#292): the grid and cover shape tools; not the maps panel (uploads, hiding), fog or the lock */
+body.scr .bdm{display:flex}
+body.scr #bmapsbtn, body.scr #bfogbtn, body.scr #block{display:none}

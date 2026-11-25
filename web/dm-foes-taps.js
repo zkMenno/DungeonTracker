@@ -39,6 +39,7 @@
       if (d.foeleg || d.foelegr) { const c = copyOf(d.foeleg || d.foelegr), ty = c && S.fight.types[c.t]; if (!ty) return;
         c.lu = d.foeleg ? Math.min(ty.la, c.lu + 1) : 0; saveFight(); H.repaint(); return focus('[data-' + (d.foeleg ? 'foeleg' : 'foelegr') + '="' + c.id + '"]:not([disabled]), [data-foeleg="' + c.id + '"]'); }
       if (d.foecond) { S.cond = S.cond === d.foecond ? '' : d.foecond; H.repaint(); return focus('[data-foecond="' + d.foecond + '"]'); }
+      if (d.foehb) { const c = copyOf(d.foehb); if (c) { toggleHb(c); focus('[data-foehb="' + c.id + '"]'); } return; }
       if (d.foevis) { const c = copyOf(d.foevis); if (c) { setVis(c, d.v); focus('[data-foevis="' + c.id + '"][data-v="' + d.v + '"]'); } return; }
       if (d.foect) { const c = copyOf(d.foect); if (c) { toggleCond(c, d.n); focus('[data-foect="' + c.id + '"][data-n="' + d.n + '"]'); } return; }
       if (d.foegp) { S.gs.pick[d.foegp] = !S.gs.pick[d.foegp]; H.repaint(); return focus('[data-foegp="' + d.foegp + '"]'); }
@@ -56,6 +57,7 @@
         case 'foehid': S.hid = !S.hid; savePrefs(); H.repaint(); return focus('#foehid');
         case 'foeeach': S.each = !S.each; savePrefs(); H.repaint(); return focus('#foeeach');
         case 'foerollhp': S.rollHp = !S.rollHp; savePrefs(); H.repaint(); return focus('#foerollhp');
+        case 'foehb': if (S.fight.hb) delete S.fight.hb; else S.fight.hb = true; saveFight(); H.repaint(); H.order(); return focus('#foehb');
         case 'foelair': S.fight.lair = !S.fight.lair; saveFight(); H.repaint(); H.order(); return focus('#foelair');
         // the group save opens with every copy that is still up picked
         case 'foegs': S.gs.open = true; S.gs.err = ''; S.gs.pick = {}; S.fight.copies.filter(alive).forEach(c => { S.gs.pick[c.id] = true; }); H.repaint(); return focus('#foegsdc');

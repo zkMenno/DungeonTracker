@@ -8,7 +8,9 @@
 #   • a host who leaves the table takes their links along: their tablets read nothing more
 # Its own server: each tablet join counts against the address for 15 minutes (boardlinktest counts its tries too).
 # Run: python3 tools/test/web/boardhosttest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
+import os, sys
 import json, sys, urllib.error, urllib.parse, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 
 def req(method, path, body=None, tok=None):
@@ -43,14 +45,16 @@ board = lambda tok: req('GET', '/api/collections/boards/records/' + BID, tok=tok
 
 # ── Opening ──────────────────────────────────────────────────────────────────────────────────────
 s, LA = link(ta); check('a seated player opens a board link (an 8-letter code, #320)', s == 200 and len(LA.get('code', '')) == 8, [s, LA])
-s, J = req('POST', '/api/board/join', {'code': LA['code']}); GA = J.get('token')
+s, J = screen_join(req, _su, {'code': LA['code']}); GA = J.get('token')
 check('…a tablet joins with it and reads the board', s == 200 and board(GA) == 200, [s, J])
 s, LD = link(td); check('the DM opens one too', s == 200, s)
 check('…and the player\'s link stays on (the DM\'s code ends only the DM\'s own older link)', board(GA) == 200)
 s, LB = link(tb); check('a second player opens one', s == 200, s)
 s, LA2 = link(ta); check('the first player asks for a new code', s == 200 and LA2['code'] != LA['code'], s)
-check('…which ends their older link: its tablet reads nothing more', board(GA) in (401, 403, 404), board(GA))
-s, J = req('POST', '/api/board/join', {'code': LA2['code']}); GA = J.get('token'); check('(a tablet joins the new code)', s == 200 and board(GA) == 200, s)
+# (#292: one link a screen, so a new code no longer ends an older link whose screen is in; its host ends it by its id)
+check('…their older link stays while its screen is in', board(GA) == 200, board(GA))
+s, _ = link(ta, '/end', {'link': LA.get('id', '')}); check('…and ending it by its id: its tablet reads nothing more', s == 200 and board(GA) in (401, 403, 404), board(GA))
+s, J = screen_join(req, _su, {'code': LA2['code']}); GA = J.get('token'); check('(a tablet joins the new code)', s == 200 and board(GA) == 200, s)
 s, LC = link(tc); check('a third player opens one: 4 hosts', s == 200, s)
 s, r = link(te); check('a 5th host at the table is refused (400: at most 4)', s == 400, [s, r])
 s, _ = link(to); check('an outsider can\'t open one (404)', s == 404, s)
