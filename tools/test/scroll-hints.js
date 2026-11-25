@@ -2,7 +2,7 @@
 // craft port, #16, left only a silent fade). Every box that scrolls inside itself shows a brass "▾ scroll for more"
 // strip while there's more below and a "▴ scroll for more" strip once scrolled down; neither at the end it points
 // away from. Boxes: Quick roll (#rollbox), the ☰ menu (#menubox), the Stats and Conditions drawers (#hpedit), and the
-// other scrolling boxes (.shint): a long glossary bubble and Sections.
+// other scrolling boxes (.shint): Sections; a long tooltip has none (25 Nov).
 // Phone 390 × 600 so each overflows. Run: node tools/test/scroll-hints.js (after the build).
 const { check, withBrowser, openSheet } = require('./lib');
 
@@ -31,15 +31,20 @@ withBrowser(async browser => {
     check(name + ': at the end, no strip below', !s.more && !/scroll for more/.test(s.bottom), s);
     await p.evaluate(sel => { if (sel === '#rollbox') closeRollBox(); else if (sel === '#menubox') toggleMenu(); else closeDrawer(); }, sel); await p.waitForTimeout(400);
   }
-  // the other scrolling boxes (.shint, §18c hintScroll): a long glossary bubble and Sections
+  // the other scrolling boxes (.shint, §18c hintScroll): Sections; a tooltip has none
   const sh = sel => p.evaluate(async sel => { await new Promise(r => setTimeout(r, 300)); const b = document.querySelector(sel); if (!b) return null;
     const c = (ps) => { const v = getComputedStyle(b, ps).content; return v && v !== 'none' && v !== 'normal' ? v : ''; };
     return { over: b.scrollHeight - b.clientHeight, more: b.classList.contains('shmore'), up: b.classList.contains('shup'), bottom: c('::after'), top: c('::before') }; }, sel);
   // (each is held to 120 px so it scrolls whatever the text: this checks the strips, not the content)
   await p.setViewportSize({ width: 390, height: 800 });
-  for (const [name, sel, open] of [['A glossary bubble', '.bubble .bscroll', async () => { const t = [...document.querySelectorAll('.term[data-term]')].find(e => e.offsetParent && !e.closest('.top'));
-        t.scrollIntoView({ block: 'center' }); await new Promise(r => setTimeout(r, 300)); toggleTip(t); }],
-      ['Sections', '#jumpmenu', () => openJump()]]) {
+  // a tooltip has no strips, its scrollbar is enough (Menno, 25 Nov: "remove the scroll for more as well on tooltips")
+  { await p.evaluate(async () => { const t = [...document.querySelectorAll('.term[data-term]')].find(e => e.offsetParent && !e.closest('.top'));
+      t.scrollIntoView({ block: 'center' }); await new Promise(r => setTimeout(r, 300)); toggleTip(t); });
+    await p.waitForTimeout(300); await p.evaluate(() => { const b = document.querySelector('.bubble .bscroll'); if (b) b.style.maxHeight = '120px'; });
+    const s = await sh('.bubble .bscroll');
+    check('A tooltip held to 120 px scrolls, with no "scroll for more" strip', !!s && s.over > 4 && !s.more && !s.up && !/scroll for more/.test(s.bottom + s.top), s);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
+  for (const [name, sel, open] of [['Sections', '#jumpmenu', () => openJump()]]) {
     await p.evaluate(open); await p.waitForTimeout(300); await p.evaluate(sel => { const b = document.querySelector(sel); if (b) b.style.maxHeight = '120px'; }, sel);
     let s = await sh(sel);
     if (!s || s.over <= 4) { check(name + ': overflows when held to 120 px (test set-up)', false, s); continue; }
