@@ -29,11 +29,17 @@ function secBlocks(panel){
   return out;
 }
 // ── Card order ─────────────────────────────────────────────────────────────────────────────────────────────
-// Apply this device's saved card order to one panel. Blocks not in the saved list keep their relative order and go
-// after the listed ones; everything is re-inserted before the pager so it stays last.
+// Apply this device's saved card order to one panel. A block not in the saved list (a card added since, or one that
+// only shows sometimes, like Custom items) stays right after the block it follows on the page, or first if nothing
+// listed comes before it; it used to go to the very end, which hid the Gear tab's Custom items below everything for
+// anyone who had ever reordered that tab (Menno, 25 Nov). Everything is re-inserted before the pager so it stays last.
 function applySecOrder(panel){
   const ord = (ui.secOrder || {})[panel.dataset.panel]; if (!ord || !ord.length) return;
-  const blocks = secBlocks(panel), pos = b => { const i = ord.indexOf(b.t); return i < 0 ? 999 : i; };
+  const blocks = secBlocks(panel), at = new Map();
+  blocks.forEach((b, k) => { const i = ord.indexOf(b.t); if (i >= 0) { at.set(b, i); return; }
+    let j = k - 1; while (j >= 0 && ord.indexOf(blocks[j].t) < 0) j--;
+    at.set(b, j < 0 ? -1 : ord.indexOf(blocks[j].t) + 0.5); });
+  const pos = b => at.get(b);
   const anchor = panel.querySelector(':scope > nav.pager');
   blocks.map((b,i)=>[b,i]).sort((a,b2) => (pos(a[0]) - pos(b2[0])) || (a[1]-b2[1])).forEach(([b]) => b.els.forEach(el => panel.insertBefore(el, anchor || null)));
 }

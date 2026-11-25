@@ -404,11 +404,11 @@ function toggleTip(el){
   enterPre(b); document.body.appendChild(b);   // no swipe-to-close: tooltips can scroll now; close with ✕ or a tap outside
   // long tooltips: shrink the scrolling part so the whole bubble fits in the bigger gap above or below its word
   { const r0 = el.getBoundingClientRect(), top0 = el.closest('.top') ? 0 : (($('.top') || {getBoundingClientRect:()=>({bottom:0})}).getBoundingClientRect().bottom);
-    // (the screen ends at the bottom tab bar when the tabs sit there, §15 tabBarH)
-    const room = Math.max(window.innerHeight - tabBarH() - r0.bottom - 24, r0.top - 24 - top0), sc = b.querySelector('.bscroll');
+    // (the bottom tab bar doesn't count: a tooltip draws over it for more room, Menno 25 Nov; z-index below)
+    const room = Math.max(window.innerHeight - r0.bottom - 24, r0.top - 24 - top0), sc = b.querySelector('.bscroll');
     if (sc && b.offsetHeight > room) sc.style.maxHeight = Math.max(120, sc.clientHeight - (b.offsetHeight - room))+'px';
     if (sc) b.classList.toggle('bscrolls', sc.scrollHeight > sc.clientHeight + 2); }
-  const rc = el.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight - tabBarH();
+  const rc = el.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
   const w = b.offsetWidth, h = b.offsetHeight, gutter = 12;
   let left = Math.min(Math.max(gutter, rc.left + rc.width/2 - w/2), vw - w - gutter);
   // above only if it fits fully below the sticky header; otherwise go below (and scroll it into view further down)
@@ -420,7 +420,9 @@ function toggleTip(el){
   const overlay = !!el.closest('#dock, .restbox, #hpedit, .modal');
   const inTop = overlay || !!el.closest('.top');
   const sx = inTop ? 0 : window.scrollX, sy = inTop ? 0 : window.scrollY;
-  b.style.position = inTop ? 'fixed' : 'absolute'; b.style.zIndex = overlay ? '120' : inTop ? '50' : '15';
+  b.style.position = inTop ? 'fixed' : 'absolute'; // (a tooltip under its word in the page: 21, over the bottom tab bar, which lives in the sticky header's layer (20);
+  // it can't reach the header, which is above its word. One above its word stays under the header, 15)
+  b.style.zIndex = overlay ? '120' : inTop ? '50' : below ? '21' : '15';
   b.style.left = (left + sx) + 'px';
   b.style.top = ((below ? rc.bottom + 10 : rc.top - h - 10) + sy) + 'px';
   b._anchorTop = rc.top; b._top0 = parseFloat(b.style.top);   // lets a tip inside a scrolling panel follow its word
@@ -434,7 +436,7 @@ function toggleTip(el){
   // if the bottom of the tooltip (where its buttons are) is off-screen, scroll down just enough to show it,
   // without pushing the word it belongs to up under the sticky header
   if (!inTop) {
-    const over = b.getBoundingClientRect().bottom - (window.innerHeight - tabBarH() - 12);
+    const over = b.getBoundingClientRect().bottom - (window.innerHeight - 12);
     if (over > 0) {
       const top = $('.top'), hb = top ? top.getBoundingClientRect().bottom : 0;
       const room = el.getBoundingClientRect().top - hb - 12;

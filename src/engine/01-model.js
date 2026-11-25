@@ -206,8 +206,10 @@ function growNext(c, total){
 }
 
 // ── compact(): D&D Beyond JSON → DATA ──────────────────────────────────────────────────────────────────────
-// Item descriptions in DATA: at most max characters each (like feature texts), short ones once total is spent.
-const ITEM_DESC = { max: 1400, short: 300, total: 60000 };
+// Item descriptions in DATA: at most max characters each, short ones once total is spent. max was 1,400 until 25 Nov
+// (Menno: Harkon's Bite ended in "The rest of the text is on D&D Beyond": "Just give me the whole description"); now
+// high enough for any real item, and fitData below still trims the longest first on a freak sheet near the server's limit.
+const ITEM_DESC = { max: 20000, short: 300, total: 200000 };
 // one line of text, spaces squeezed (to compare an item's short text with the start of its description)
 const flatText = s => String(s || '').replace(/\s+/g, ' ').trim();
 // ── Size: the server stores characters.data up to 524,288 bytes (migration 1763400000); a bigger one is refused ──

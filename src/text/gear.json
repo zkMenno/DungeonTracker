@@ -39,7 +39,8 @@
   "panel": {
     "uses": "({used}/{max} uses)",
     "addedInThisApp": "Added in this app. It’s on the change list for D&D Beyond.",
-    "favsAndGifts": "Favourites and gifts",
+    "customItems": "Custom items",
+    "favourites": "Favourites",
     "pin": "☆ Pin",
     "pinned": "★ Pinned",
     "notInDndBeyond": "not in D&D Beyond yet",
@@ -63,6 +64,7 @@
     "attuned": "Attuned to {n} of 3 magic items.",
     "attunedOver": "Attuned to {n} magic items: the rules allow 3 at most.",
     "customItem": "custom",
+    "homebrewItem": "homebrew",
     "attunedChip": "attuned",
     "notAttunedChip": "not attuned",
     "bagsAndPacks": "Bags and packs",

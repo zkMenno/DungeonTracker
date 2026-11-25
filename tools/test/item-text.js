@@ -2,7 +2,8 @@
 // over to the item. Make it clearer with better sections"): itemText (engine §1) turns <strong>/<b> into **bold** and
 // <h1>–<h6> into "## " section lines, the Gear tab's tooltip (itemTip §11, fmtTip §16) shows them as <b> and section
 // titles, a custom item's own notes get a "Notes" section under its description, a bold cut in half by the length cap
-// shows no stray asterisks, and a heading glued to the text before it still starts its own line.
+// shows no stray asterisks, a heading glued to the text before it still starts its own line, and a long description
+// is kept whole (25 Nov).
 // Uses the invented raw fixture tools/test/fixtures/raw/sage-trio.json (Odessa Brightscale) with an invented formatted
 // custom item. Never real players' data or the publisher's text.
 // Run: node tools/test/item-text.js (after node tools/build.js).
@@ -13,6 +14,10 @@ const RAW = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'raw', '
 const DESC = '<p><strong>Tidecaller.</strong> While you hold it, you can breathe under water.</p><h4>Charges</h4><p>It has <b>3 charges</b> and regains 1d3 at dawn.</p>Loose words<h5><em>Curse</em></h5><p>Salt water stings you.</p>';
 const raw = JSON.parse(JSON.stringify(RAW));
 raw.data.customItems.push({ id: 77999, name: 'Tide Charm', quantity: 1, weight: 0, cost: 0, description: DESC, notes: 'Gift from the DM.' });
+// a long description (Menno, 25 Nov: Harkon's Bite was cut with "The rest of the text is on D&D Beyond"): about 4,000
+// characters of invented text, kept whole
+const LONG = '<p>' + Array.from({ length: 60 }, (_, i) => 'Line ' + (i + 1) + ' of the Long Oar\'s invented tale, told at the harbour inn.').join(' ') + ' THE END.</p>';
+raw.data.customItems.push({ id: 78000, name: 'Long Oar', quantity: 1, weight: 0, cost: 0, description: LONG });
 const src = fs.readFileSync(path.join(DIST, 'trial-brute.html'), 'utf8'), re = /(<script id="trial-brute-data" type="application\/json">)[\s\S]*?(<\/script>)/;
 const F = path.join(OUT, 'fixture-item-text.html');
 fs.writeFileSync(F, src.replace(re, (m, a, b) => a + JSON.stringify(raw).replace(/<\//g, '<\\/') + b));
@@ -26,6 +31,7 @@ withBrowser(async browser => {
       half: fmtTip(itemTip(Object.assign({}, it, { desc: 'It has **3 charges and more …' }))[1]),
       plain: itemText(itemMarks('<p>Just <b>one</b> line.</p>')), action: itemText('<p>A <b>sweep</b>.</p>') };
   });
+  check('a long description (about 4,000 characters, the old cap was 1,400) is kept whole, not cut with "the rest is on D&D Beyond"', await p.evaluate(() => { const d = DATA.inventory.find(i => i.name === 'Long Oar').desc; return d.length > 3500 && /THE END\.$/.test(d); }));
   check('bold is kept as **x** in the stored text', /\*\*Tidecaller\.\*\*/.test(r.desc) && /\*\*3 charges\*\*/.test(r.desc), r.desc);
   check('headings become their own "## " lines, also one glued to the text before it', /\n## Charges\n/.test(r.desc) && /Loose words\n## Curse\n/.test(r.desc), r.desc);
   check('the custom item\'s notes get a "Notes" section under the description', /\n## Notes\nGift from the DM\.$/.test(r.desc), r.desc);
