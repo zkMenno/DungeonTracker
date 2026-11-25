@@ -742,7 +742,14 @@
     "ovInit": "DM screen, Overview: heading of the initiative card (round, whose turn, Next turn)",
     "ovRolls": "DM screen, Overview: heading of the three newest rolls",
     "allRolls": "DM screen, Overview: opens the Rolls tab with the whole feed",
-    "seatedTitle": "DM screen, Party tab: heading of who’s seated"
+    "seatedTitle": "DM screen, Party tab: heading of who’s seated",
+    "ovParty": "DM screen, Overview: heading of the party at a glance (HP, temp HP, AC, conditions, concentration per seated character)",
+    "ovHp": "DM screen, Overview: a character’s hit points ({hp} now, {max} most)",
+    "ovTemp": "DM screen, Overview: a character’s temporary hit points ({n})",
+    "ovAc": "DM screen, Overview: a character’s armour class ({n})",
+    "ovConc": "DM screen, Overview: the spell a character concentrates on ({spell})",
+    "ovFailed": "DM screen, Overview: the party summary couldn’t be read",
+    "ovInitEmpty": "DM screen, Overview: the initiative card before a fight has any rolls"
   },
   "units": {
     "_": [
