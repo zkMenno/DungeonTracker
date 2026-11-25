@@ -91,7 +91,7 @@ function checkType(o) {
 function checkFight(o) {
   if (o === null || o === undefined) o = {};
   if (typeof o !== "object" || Array.isArray(o)) bad("foes: a fight is an object");
-  const f = { types: Object.create(null), copies: [], num: Object.create(null), init: Object.create(null), lair: o.lair === true };
+  const f = { types: Object.create(null), copies: [], num: Object.create(null), init: Object.create(null), lair: o.lair === true, hb: o.hb === true };   // hb: hide Bloodied from players at this table (#347)
   const types = o.types && typeof o.types === "object" && !Array.isArray(o.types) ? o.types : {};
   for (const k of Object.keys(types).slice(0, MAX_TYPES_IN_FIGHT)) { const t = cleanType(Object.assign({}, types[k]), k); if (t) { delete t.u; f.types[k] = t; } }
   const seen = new Set();
@@ -104,6 +104,7 @@ function checkFight(o) {
       lu: num(c.lu, 0, ty.la, 0), sp: ty.atk.map((a, i) => i).filter(i => ty.atk[i].rc && Array.isArray(c.sp) && c.sp.indexOf(i) >= 0) });
     // what players see of it (#263; board_utils foesSummary): Hidden, Name only or HP bar; none = Bloodied/down
     if (c.vis === "h" || c.vis === "n" || c.vis === "p") f.copies[f.copies.length - 1].vis = c.vis;
+    if (c.hb === true) f.copies[f.copies.length - 1].hb = true;   // this enemy's Bloodied hidden from players (#347)
   }
   const nums = o.num && typeof o.num === "object" ? o.num : {};
   for (const k of Object.keys(nums)) if (f.types[k]) f.num[k] = num(nums[k], 0, 999, 0);
@@ -114,6 +115,7 @@ function checkFight(o) {
   }
   // plain objects again (JSON has no null prototype), for storing
   const out = { types: Object.assign({}, f.types), copies: f.copies, num: Object.assign({}, f.num), init: Object.assign({}, f.init), lair: f.lair };
+  if (f.hb) out.hb = true;   // (only when on: a fight saved before #347 compares the same)
   if (bytes(out) > FIGHT_BYTES) bad("foes: a fight is at most 200 KB");
   return out;
 }

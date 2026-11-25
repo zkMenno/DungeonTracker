@@ -99,7 +99,8 @@
     "codeWrong": "That table code doesn’t work. Check it, or ask for the new one.",
     "tableFull": "That table is full: 12 characters at most. Ask whoever made it to make room, or make a new table.",
     "deleteInstead": "You made this table: delete it instead (on the DM screen or under Notes → 🎲 Rolls → Manage).",
-    "tooManyClaims": "You have DM codes waiting for 5 campaigns already. Use one of them, or wait a day."
+    "tooManyClaims": "You have DM codes waiting for 5 campaigns already. Use one of them, or wait a day.",
+    "codmBad": "Pick a player seated at this table. The DM can’t be their own co-DM."
   },
   "portrait": {
     "tooBig": "That picture is over 5 MB. Try a smaller one.",
@@ -167,19 +168,20 @@
     "askNotYours": "Only the spell’s caster or the DM can ask for these saves.",
     "askEmpty": "Nobody is inside that area.",
     "askGone": "Those saves are over.",
-    "askBusy": "The DM’s saves are still open: wait until they’re done."
+    "askBusy": "The DM’s saves are still open: wait until they’re done.",
+    "sizeNotYours": "Only the DM or the token’s own player can change its size."
   },
   "boardLink": {
     "wrongCode": "That code doesn’t open a board. Check the 8 letters on the screen that showed it.",
     "tooMany": "Too many tries. Wait 15 minutes, or ask for a new code.",
-    "full": "This board link is already open on 5 screens. Whoever showed it can end it and show a new one.",
+    "full": "This code has already let a screen in, or screens are waiting on it. Ask for a new code: each screen gets its own.",
     "dmTitle": "Board",
     "dmText": "The table’s battle map: open it here, or put it on a tablet in the middle of the table for everyone to see and move tokens on.",
     "openBoard": "Open board",
     "showTablet": "Show board on a tablet",
     "scan": "Scan this with the tablet’s camera",
     "orType": "or open {url} on it and type this code:",
-    "until": "The board link lasts until {time} and is open on {screens} of 5 screens. Anyone with the code can see the board and move tokens, so end it when the session is over.",
+    "until": "The board link lasts until {time} and lets one screen in ({screens} of 1 so far), once you, the DM or the co-DM tap Allow.",
     "newCode": "New code",
     "newCodeSure": "Show a new code? The screens on the old code leave the board.",
     "newCodeYes": "New code",
@@ -194,12 +196,16 @@
     "offline": "That didn’t go through. Check this device is online and try again.",
     "hostsFull": "This table already has 4 board links open. End one first: its host can, or the DM.",
     "others": "Also open at this table",
-    "otherBy": "{who}’s board link, until {time}, on {screens} of 5 screens",
-    "someone": "A player’s board link, until {time}, on {screens} of 5 screens",
+    "otherBy": "{who}’s board link, until {time}, on {screens} of 1 screen",
+    "someone": "A player’s board link, until {time}, on {screens} of 1 screen",
     "endOther": "End this link",
     "playerTitle": "Show the board on a tablet",
-    "playerText": "Put this board on a tablet or computer at the table, or share the code with a player joining online. Anyone with the code sees the board and moves tokens, until you end it.",
-    "button": "Tablet"
+    "playerText": "Put this board on a tablet or computer at the table, or share the code with a player joining online. A screen that types the code waits until you tap Allow here; end the link when the session is over.",
+    "button": "Tablet",
+    "denied": "This screen wasn’t let in, or the link has ended. Ask at the table for a new code.",
+    "waitTitle": "Waiting to be let in",
+    "waitText": "Ask whoever showed the code to tap Allow on their phone. This screen comes in by itself then.",
+    "waitCancel": "Cancel"
   },
   "roll": {
     "ownBad": "Your d{s} shows 1 to {s}, so {v} doesn’t fit. Look at the die again and type what it shows.",

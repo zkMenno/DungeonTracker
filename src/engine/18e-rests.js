@@ -42,11 +42,11 @@ function closeRest(dir){
 // hit dice left for a class
 function hdLeft(h){ return h.total - (S.hd[h.cls]||0); }
 // hit-dice pips for the short rest window (tap to spend or undo one rolled with real dice)
-function diePips(h, label){
+function diePips(h, label){   // (label and h.die are text: a stored sheet's hit die and level can be any text, #138)
   const left = hdLeft(h);
   return '<div class="pipwrap"><div class="pips">'+pipMask('hd:'+h.cls, h.total, h.total - left).map((u,i)=>{ const ready = !u;
-      return '<button class="pip '+(ready?'ready':'used')+'" data-act="hdpip" data-cls="'+esc(h.cls)+'" data-i="'+i+'" data-r="'+(ready?1:0)+'" aria-label="'+esc(h.cls)+' '+h.die+' '+(i+1)+(ready?' {{attr:menu.rest.readyTapWhenRolled}}':' {{attr:menu.rest.rolledTapToUndo}}')+'">'+(ready?'✓':'✕')+'</button>'; }).join('')+'</div>'
-    + '<span class="piplbl'+(left?'':' none')+'">'+(label?label+': ':'')+(left?'{{menu.rest.ofLeft left='+left+' total='+h.total+'}}':'{{menu.rest.allUsed}}')+'</span></div>';
+      return '<button class="pip '+(ready?'ready':'used')+'" data-act="hdpip" data-cls="'+esc(h.cls)+'" data-i="'+i+'" data-r="'+(ready?1:0)+'" aria-label="'+esc(h.cls)+' '+esc(h.die)+' '+(i+1)+(ready?' {{attr:menu.rest.readyTapWhenRolled}}':' {{attr:menu.rest.rolledTapToUndo}}')+'">'+(ready?'✓':'✕')+'</button>'; }).join('')+'</div>'
+    + '<span class="piplbl'+(left?'':' none')+'">'+(label?esc(label)+': ':'')+(left?'{{menu.rest.ofLeft left='+left+' total='+esc(h.total)+'}}':'{{menu.rest.allUsed}}')+'</span></div>';
 }
 // hit dice spent during this short rest, per class (for the summary)
 let restSpent = {};

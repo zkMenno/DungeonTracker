@@ -11,7 +11,9 @@
 # Uses its own accounts (made by the test superuser, REVIEW.md R11), a code table for the tablet, and an invented
 # address in X-Forwarded-For for the board code. Run against a fresh local server:
 #   python3 tools/test/web/readrulestest.py [server URL], or bash tools/verify.sh readrulestest
+import os, sys
 import json, sys, uuid, urllib.error, urllib.parse, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 RUN = uuid.uuid4().hex[:5]
 q = urllib.parse.quote
@@ -100,7 +102,7 @@ s, m = req('POST', '/api/tables', {'name': 'RR tablet ' + RUN, 'dm': True}, host
 req('POST', '/api/tables/join', {'code': m['code'], 'character': S}, host[0]); req('POST', '/api/tables/join', {'code': m['code'], 'character': H}, host[0])
 req('POST', '/api/board/open', {'table': T}, host[0])
 s, L = req('POST', '/api/board/link', {'table': T}, host[0])
-s, J = req('POST', '/api/board/join', {'code': L.get('code')}, xff='10.233.%d.7' % (int(RUN[:2], 16)))
+s, J = screen_join(req, _su, {'code': L.get('code')}, xff='10.233.%d.7' % (int(RUN[:2], 16)))
 G = J.get('token')
 check('(set-up: a tablet on the table)', s == 200 and G, J)
 r = sees(G, S); check('the tablet reads a seated Party sheet\'s tracker (not the sheet)', r == {'sheet': False, 'tracker': True}, r)

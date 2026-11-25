@@ -124,7 +124,8 @@
     "codeWrong": "Joining with a code that doesn't work",
     "tableFull": "Joining a table with 12 characters",
     "deleteInstead": "The maker of a code table trying to step down as its DM",
-    "tooManyClaims": "DM screen: asking for a DM code with 5 codes already waiting (one account, last 24 hours)"
+    "tooManyClaims": "DM screen: asking for a DM code with 5 codes already waiting (one account, last 24 hours)",
+    "codmBad": "Co-DM pick: the character isn't seated at the table, or is the DM's own"
   },
   "portrait": {
     "_": [
@@ -205,20 +206,24 @@
     "askNotYours": "Ask for saves: someone else's spell area",
     "askEmpty": "Ask for saves: no tokens inside",
     "askGone": "Answering or ending saves that ended or were replaced",
-    "askBusy": "Asking for saves: another one is still open"
+    "askBusy": "Asking for saves: another one is still open",
+    "sizeNotYours": "Map board: a player tries to resize someone else’s token"
   },
   "boardLink": {
     "_": "Board link: a shared tablet opens the table's board with the DM's 8-letter code (shown \"ABCD EFGH\") (no account)",
     "wrongCode": "Tablet page: the code typed or scanned isn’t a live board link",
     "tooMany": "Tablet page: more than 10 wrong code tries from one address in 15 minutes",
-    "full": "Tablet page: the link is already open on 5 screens",
+    "full": "Tablet page: the code already let its one screen in, or 3 screens wait on it",
     "dmTitle": "DM screen: heading of the card with the board buttons",
     "dmText": "DM screen: what the board card is for",
     "openBoard": "DM screen: button that opens the table's board in a new tab",
     "showTablet": "DM screen: button that makes a board link code and QR for a shared tablet",
     "scan": "DM screen: above the QR code",
     "orType": "DM screen: under the QR; {url} is the tablet page's address",
-    "until": "DM screen: while a link is on; {time} when it ends (24 h clock), {screens} how many tablets use it",
+    "until": [
+      "DM screen and board: how long the link lasts and that a screen needs Allow",
+      "{time}: the clock time; {screens}: screens in (0 or 1)"
+    ],
     "newCode": "DM screen: makes a new code (after a reload the old one can't be shown again)",
     "newCodeSure": "DM screen: asks before a new code signs the old screens out",
     "newCodeYes": "DM screen: confirms the new code",
@@ -238,7 +243,11 @@
     "endOther": "DM screen, Board card: button ending another host’s link",
     "playerTitle": "Board page: title of the panel where a seated player shows the board on a tablet",
     "playerText": "Board page: what the tablet panel does",
-    "button": "Board page: bottom-bar button opening the tablet panel"
+    "button": "Board page: bottom-bar button opening the tablet panel",
+    "denied": "Tablet page: the screen was turned away, or its 10 minutes of waiting ran out",
+    "waitTitle": "Tablet page: heading while the screen waits for Allow",
+    "waitText": "Tablet page: what to do while waiting for Allow",
+    "waitCancel": "Tablet page: stop waiting and go back to the code"
   },
   "roll": {
     "_": "Rolls in map mode: messages when a roll typed from real dice or an attack aimed at an enemy is refused",
