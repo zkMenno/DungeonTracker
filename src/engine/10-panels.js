@@ -39,7 +39,7 @@ const ABIL_EMO = {str:'💪', dex:'🤸', con:'❤️', int:'🧠', wis:'🦉', 
 // six ability tiles: roll bonus big (brass, like dice), score small in its own pill; each opens its glossary bubble
 function abilitiesHtml(){
   return '<div class="abil">' + ['str','dex','con','int','wis','cha'].map(a =>
-    '<button class="ab tile" data-term="'+esc(ABIL_NAME[a])+'" aria-label="{{attr:sheet.stats.explain ability='+esc(ABIL_NAME[a])+' mod='+sgn(D.mod[a])+'}}"><div class="k"><span class="ae" aria-hidden="true">'+ABIL_EMO[a]+'</span>'+esc(ABIL_NAME[a])+'</div><div class="m">'+sgn(D.mod[a])+'<small>{{sheet.stats.rollBonus}}</small></div><div class="s">'+D.score[a]+'<small>score</small></div></button>').join('') + '</div>';
+    '<button class="ab tile" data-term="'+esc(ABIL_NAME[a])+'"><div class="k"><span class="ae" aria-hidden="true">'+ABIL_EMO[a]+'</span>'+esc(ABIL_NAME[a])+'</div><div class="m">'+sgn(D.mod[a])+'<small>{{sheet.stats.rollBonus}}</small></div><div class="s">'+D.score[a]+'<small>score</small></div><span class="vh">{{sheet.page.explainTail}}</span></button>').join('') + '</div>';
 }
 // a small d20 outline for roll pills and their legend
 const D20 = '<svg class="d20" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 2.2l8.5 4.9v9.8L12 21.8l-8.5-4.9V7.1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 7.5l4.3 7.6H7.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';

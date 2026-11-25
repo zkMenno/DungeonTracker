@@ -20,9 +20,10 @@ function openRest(mode){
   restMode = mode; if (mode !== 'short') restLog = mode === 'long' ? [] : restLog;
   box.getAnimations && box.getAnimations().forEach(x => x.cancel());
   box.style.transform = box.style.opacity = box.style.transition = '';
-  paintRest(); if (!wasOpen) markKey(box);
+  const kb = keyNow; paintRest(); if (!wasOpen) markKey(box);
   if (wasOpen) { if (!keyNow) box.querySelectorAll(':scope > *').forEach(c => c.animate && c.animate([{opacity:0},{opacity:1}], {duration:160, easing:EASE.out})); foldOpen(box, false); return; }
   foldOpen(box, true);   // (desktop: it opens as a window with its own CSS animation, in place)
+  focusIn(box, kb);
 }
 // Closes the rest window. dir 'left' / 'right' slides it out that way (a swipe, then it folds up); otherwise it folds up.
 function closeRest(dir){
@@ -122,7 +123,7 @@ function finishLongRest(){
   const rolled = RES.filter(r => r.back).map(r => { const used = Math.max(0, +S[r.key] || 0), x = used ? rollCharges(r.back) : null;
     return { r, x, left: r.max - Math.max(0, used - (x ? x.got : 0)) }; });
   RES.forEach(r => { S[r.key] = 0; }); rolled.forEach(({ r, left }) => { S[r.key] = r.max - left; });
-  S.conc = null; S.active = {}; S.hp = D.hpMax; S.temp = 0; if (S.exh) S.exh--;   // a long rest also takes one exhaustion level off (§12b)
+  S.conc = null; S.cc = []; S.active = {}; S.hp = D.hpMax; S.temp = 0; if (S.exh) S.exh--;   // a long rest also takes one exhaustion level off (§12b)
   hdRest(back); save(); paintRes();   // (a new reset point in the hit dice ledger, §3: another device's older spends stay gone)
   restLog = [half ? '{{plain:menu.rest.longRestDoneHalf}}' : '{{plain:menu.rest.longRestDoneFull}}']; restSpent = {}; closeRest();
   const dn = b => b.replace(/([+-])/, ' $1 ');   // '1d6+4' → '1d6 + 4'

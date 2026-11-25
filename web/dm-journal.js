@@ -1,0 +1,98 @@
+// ── DM screen: the DM journal and the party log (#339, map mode gap 3; the project doc claude/map-mode-parity.md, "The
+// four gaps"; server: server/pb_hooks/handouts.pb.js, handouts_utils.js) ──────────────────────────────────────────
+// One card, "📓 DM journal", for the table showing (web/dm.js draws it with the others):
+//   • the journal: the DM's own notes for this table, pinned first, then the newest. Add (Inscribe), Pin or Unpin,
+//     Edit, Delete (asks first, in place). Only POST /api/journal reads or writes them, and only for the table's DM
+//     now: no player, tablet or other account ever receives one (dm_journal has no records-API rule at all).
+//   • the party log (a D&D Beyond campaign table only): the campaign's party log as its players see it, read through
+//     the notes rule that lets the proven DM read it (#38), pinned first. The DM pins an entry or corrects it
+//     (POST /api/journal/party); the players see the pin and "Edited by the DM" on their sheets (engine §17).
+// Loaded before dm.js (like dm-foes.js): window.DMJournal.init(o) → {card(), load()}, o: {api, pb, esc, secH, failText,
+// table() (the table showing), repaint()}. Texts: src/text/home.json "dm.journal".
+(() => {
+  window.DMJournal = { init(o) {
+    const S = { tid: '', items: [], party: [], busy: false, msg: '', bad: false, edit: '', editP: '', ask: '', loading: false, draft: '' };
+    const when = s => { const d = new Date(String(s || '').replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
+    const pinBtn = (k, id, on) => '<button type="button" class="btn small" data-' + k + 'pin="' + o.esc(id) + '" aria-pressed="' + on + '">' + (on ? '{{home.dm.journal.unpin}}' : '{{home.dm.journal.pin}}') + '</button>';
+
+    async function load(){
+      const t = o.table(); S.tid = t ? t.id : ''; S.items = []; S.party = []; S.msg = ''; S.edit = S.editP = S.ask = '';
+      if (!t) return;
+      S.loading = true; o.repaint();
+      try { const r = await o.api('/api/journal', { table: t.id, op: 'list' }); if (S.tid === t.id) S.items = r.items || []; } catch (e) { if (S.tid === t.id) { S.msg = o.failText(e); S.bad = true; } }
+      if (t.kind === 'campaign') {
+        try {
+          const camp = (await o.pb.collection('tables').getOne(t.id, { fields: 'campaign', requestKey: null })).campaign;
+          const list = camp ? await o.pb.collection('notes').getList(1, 100, { filter: o.pb.filter('scope = "party" && campaign = {:c}', { c: camp }), sort: '-pinned,-created', fields: 'id,text,by,pinned,dm_edit,created,at', requestKey: null }) : { items: [] };
+          if (S.tid === t.id) S.party = list.items || [];
+        } catch (_) { /* the party log stays empty here; the journal still works */ }
+      }
+      if (S.tid === t.id) { S.loading = false; o.repaint(); }
+    }
+    async function call(path, body, done){
+      const t = o.table(); if (!t || S.busy) return;
+      S.busy = true; S.msg = ''; S.bad = false; o.repaint();
+      try { const r = await o.api(path, Object.assign({ table: t.id }, body)); if (done) done(r); }
+      catch (e) { S.msg = o.failText(e); S.bad = true; }
+      S.busy = false; o.repaint();
+    }
+    const journal = (body, msg) => call('/api/journal', body, r => { S.items = r.items || []; S.edit = ''; S.ask = ''; if (msg) S.msg = msg; });
+
+    function entry(x){
+      const E = o.esc;
+      if (S.edit === x.id) return '<li class="dmjrow"><textarea id="dmjedit" class="dmjtext" maxlength="4000" rows="4" aria-label="{{attr:home.dm.journal.editLabel}}">' + E(x.text) + '</textarea>'
+        + '<div class="row saverow"><button type="button" class="btn small" data-jcancel="1">{{home.dm.journal.cancel}}</button><button type="button" class="btn small primary" data-jsave="' + E(x.id) + '">{{home.dm.journal.save}}</button></div></li>';
+      return '<li class="dmjrow' + (x.pinned ? ' pinned' : '') + '"><p class="dmjbody">' + E(x.text) + '</p><div class="dmjmeta"><span class="small muted">' + (x.pinned ? '📌 ' : '') + when(x.created) + '</span><span class="dmjacts">'
+        + pinBtn('j', x.id, !!x.pinned) + '<button type="button" class="btn small" data-jedit="' + E(x.id) + '">{{home.dm.journal.edit}}</button>'
+        + (S.ask === x.id ? '<button type="button" class="btn small danger" id="dmjdelyes" data-jdel="' + E(x.id) + '">{{home.dm.journal.deleteSure}}</button>' : '<button type="button" class="btn small" data-jask="' + E(x.id) + '">{{home.dm.journal.delete}}</button>')
+        + '</span></div></li>';
+    }
+    function partyEntry(n){
+      const E = o.esc;
+      if (S.editP === n.id) return '<li class="dmjrow"><textarea id="dmpedit" class="dmjtext" maxlength="10000" rows="4" aria-label="{{attr:home.dm.journal.correctLabel}}">' + E(n.text) + '</textarea>'
+        + '<div class="row saverow"><button type="button" class="btn small" data-jcancel="1">{{home.dm.journal.cancel}}</button><button type="button" class="btn small primary" data-psave="' + E(n.id) + '">{{home.dm.journal.save}}</button></div></li>';
+      return '<li class="dmjrow' + (n.pinned ? ' pinned' : '') + '"><p class="dmjbody">' + E(n.text) + '</p><div class="dmjmeta"><span class="small muted">' + (n.pinned ? '📌 ' : '') + E(n.by || '') + (n.by ? ', ' : '') + when(n.created)
+        + (n.dm_edit ? ' {{home.dm.journal.edited}}' : '') + '</span><span class="dmjacts">' + pinBtn('p', n.id, !!n.pinned) + '<button type="button" class="btn small" data-pedit="' + E(n.id) + '">{{home.dm.journal.correct}}</button></span></div></li>';
+    }
+    function card(){
+      const t = o.table(); if (!t) return '';
+      const list = S.items.length ? '<ul class="dmjlist">' + S.items.map(entry).join('') + '</ul>' : S.loading ? '<p class="muted" role="status">{{home.dm.journal.loading}}</p>' : '<p class="small muted">{{home.dm.journal.empty}}</p>';
+      const party = t.kind !== 'campaign' ? '' : '<h3 class="dmjh"><span class="emo" aria-hidden="true">🍻</span>{{home.dm.journal.partyTitle}}</h3><p class="small muted">{{home.dm.journal.partyText}}</p>'
+        + (S.party.length ? '<ul class="dmjlist">' + S.party.map(partyEntry).join('') + '</ul>' : '<p class="small muted">' + (S.loading ? '{{home.dm.journal.loading}}' : '{{home.dm.journal.partyEmpty}}') + '</p>');
+      return '<section class="card dmjournal" id="dmjournal">' + o.secH('📓', '{{home.dm.journal.title}}') + '<p class="small muted">{{home.dm.journal.private}}</p>'
+        + '<label class="dmfield"><span class="dmlab">{{home.dm.journal.newLabel}}</span><textarea id="dmjnew" class="dmjtext" maxlength="4000" rows="3">' + o.esc(S.draft) + '</textarea></label>'
+        + '<div class="row saverow"><button type="button" class="btn primary" id="dmjadd"' + (S.busy ? ' disabled' : '') + '>{{home.dm.journal.add}}</button></div>'
+        + '<p class="small dmmsg' + (S.bad ? ' bad' : '') + '" role="status">' + o.esc(S.msg) + '</p>'
+        + list + party + '</section>';
+    }
+    // taps inside the card (dm.js's own listener ignores these buttons: none has an id or data it knows)
+    o.root.addEventListener('click', e => {
+      const b = e.target.closest('#dmjournal button'); if (!b || b.disabled) return;
+      const d = b.dataset;
+      if (b.id === 'dmjadd') { const v = (document.getElementById('dmjnew') || {}).value || ''; if (!v.trim()) { S.msg = '{{plain:home.dm.journal.writeFirst}}'; S.bad = true; o.repaint(); return; }
+        return journal({ op: 'add', text: v }, '{{plain:home.dm.journal.added}}').then(() => { if (!S.bad) S.draft = ''; o.repaint(); const n = document.getElementById('dmjnew'); if (n) n.focus(); }); }
+      if (d.jpin) { const x = S.items.find(i => i.id === d.jpin); return journal({ op: 'pin', id: d.jpin, pinned: !(x && x.pinned) }); }
+      if (d.jedit) { S.edit = d.jedit; S.editP = ''; S.ask = ''; o.repaint(); const n = document.getElementById('dmjedit'); if (n) n.focus(); return; }
+      if (d.jsave) return journal({ op: 'edit', id: d.jsave, text: (document.getElementById('dmjedit') || {}).value || '' });
+      if (d.jask) { S.ask = d.jask; o.repaint(); const n = document.getElementById('dmjdelyes'); if (n) n.focus(); return; }
+      if (d.jdel) return journal({ op: 'remove', id: d.jdel });
+      if (d.jcancel) { S.edit = S.editP = S.ask = ''; o.repaint(); return; }
+      if (d.ppin || d.psave) {
+        const id = d.ppin || d.psave, n = S.party.find(x => x.id === id);
+        const body = d.ppin ? { op: 'pin', id, pinned: !(n && n.pinned) } : { op: 'edit', id, text: (document.getElementById('dmpedit') || {}).value || '' };
+        return call('/api/journal/party', body, r => { if (n && r.note) Object.assign(n, r.note); S.editP = '';
+          S.party.sort((a, b) => (!!b.pinned - !!a.pinned) || String(b.created).localeCompare(String(a.created))); });
+      }
+      if (d.pedit) { S.editP = d.pedit; S.edit = ''; S.ask = ''; o.repaint(); const n = document.getElementById('dmpedit'); if (n) n.focus(); }
+    });
+    o.root.addEventListener('input', e => { if (e.target.id === 'dmjnew') S.draft = e.target.value; });
+    // Escape: an edit or a Delete question closes, focus back on its button
+    addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || !(S.edit || S.editP || S.ask)) return;
+      const a = document.activeElement; if (!a || !a.closest || !a.closest('#dmjournal')) return;
+      const back = S.edit ? '[data-jedit="' + S.edit + '"]' : S.editP ? '[data-pedit="' + S.editP + '"]' : '[data-jask="' + S.ask + '"]';
+      S.edit = S.editP = S.ask = ''; e.preventDefault(); e.stopImmediatePropagation(); o.repaint(); const n = document.querySelector(back); if (n) n.focus();
+    }, true);
+    return { card, load };
+  } };
+})();

@@ -139,7 +139,7 @@ function freshState(){
   // dsS / dsF: death save successes and failures (0–3), only while HP is 0 (save() clears them once HP is back)
   // cond / exh: the conditions and exhaustion level (§12b), from D&D Beyond
   // part: the sync of some parts this tracker was played on (DATA.partAt, §21; '' for none), so other devices notice it
-  return { stamp: DATA.syncedAt, part: DATA.partAt || '', hp: D.hpCur, temp: DATA.hp.temp, insp: DATA.inspiration, dsS: 0, dsF: 0, cond: condStart(), exh: +DATA.exhaustion || 0,
+  return { stamp: DATA.syncedAt, part: DATA.partAt || '', hp: D.hpCur, temp: DATA.hp.temp, insp: DATA.inspiration, dsS: 0, dsF: 0, cond: condStart(), ctm: {}, exh: +DATA.exhaustion || 0,
     ...Object.fromEntries(RES.map(r => [r.key, r.used||0])),
     spent: {},
     hd: Object.fromEntries(D.hitDice.map(h => [h.cls, h.used])),
@@ -287,6 +287,16 @@ function normalizeState(s){
     else { const b = s.base = Object.assign({}, s.base); b.gear = keepGear(b.gear);
       ['spent', 'hd', 'coins'].forEach(k => { b[k] = nums(b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? b[k] : {}); });
       resClamp(b); b.coins = coinsSettle(b.coins); } }   // the same limits, so an older baseline shows no stray change
+  // condition timers (§12b, #346): {condition: {s, r, k}} for conditions that are on (server/pb_hooks/board_utils.js tmClean)
+  s.ctm = Object.fromEntries(Object.entries(s.ctm && typeof s.ctm === 'object' && !Array.isArray(s.ctm) ? s.ctm : {})
+    .filter(([k, u]) => COND_EMO[k] && s.cond[k] && u && typeof u === 'object' && Number.isFinite(+u.s) && Number.isInteger(+u.r) && typeof u.k === 'string')
+    .map(([k, u]) => [k, { s: +u.s, r: +u.r, k: u.k.slice(0, 80) }]));
+  // an area save asked for from the board (§8b, #346): {id, t, sp, ab, dc, half, at}, or null
+  if (s.ask !== undefined) s.ask = s.ask && typeof s.ask === 'object' && /^a[a-z0-9]{8}$/.test(s.ask.id) && /^[a-z0-9]{15}$/.test(s.ask.t) && ['str', 'dex', 'con', 'int', 'wis', 'cha'].includes(s.ask.ab)
+    && Number.isInteger(s.ask.dc) && s.ask.dc >= 1 && s.ask.dc <= 40 ? { id: s.ask.id, t: s.ask.t, sp: String(s.ask.sp || '').slice(0, 60), ab: s.ask.ab, dc: s.ask.dc, half: s.ask.half === true, at: num(s.ask.at) } : null;
+  // open concentration checks (§8b, #346): [{dc 10–30, sp, at}], at most 4 (other devices and the server add them)
+  if (s.cc !== undefined) s.cc = (Array.isArray(s.cc) ? s.cc : []).filter(x => x && typeof x === 'object' && Number.isInteger(x.dc) && x.dc >= 10 && x.dc <= 30 && typeof x.sp === 'string' && x.sp.length <= 80)
+    .slice(-4).map(x => ({ dc: x.dc, sp: x.sp, at: num(x.at) }));
   // companions' HP (§12c): only {hp, temp} numbers per creature id (a shared tracker is shown to others)
   s.pet = Object.fromEntries(Object.entries(s.pet && typeof s.pet === 'object' ? s.pet : {})
     .filter(([k, v]) => /^\d{1,15}$/.test(k) && v && typeof v === 'object').map(([k, v]) => [k, { hp: Math.max(0, num(v.hp)), temp: Math.max(0, num(v.temp)) }]));
@@ -346,7 +356,7 @@ const dirtyAt = () => Math.max(+ls.get(DIRTY) || 0, DIRTY_MEM);
 // copies that crossed in the post settle on one result. Two phones changing the very same field: the later change wins.
 // The times come from tick(): the clock, but always later than any time seen from another device, so a change made
 // here after seeing another phone's beats it even when that phone's clock runs ahead.
-const MAP_KEYS = ['spent', 'hd', 'hdl', 'coins', 'active', 'cond', 'pet', 'gear', 'plan', 'addm'];   // addm: the added items, per item (§2); hdl: the hit dice ledger, per entry (above); plan: the Grow tab's plan, per entry (above); pet: companions' HP by creature id (§12c); gear: dropped / unequipped items by D&D Beyond id (§2)
+const MAP_KEYS = ['spent', 'hd', 'hdl', 'coins', 'active', 'cond', 'ctm', 'pet', 'gear', 'plan', 'addm'];   // addm: the added items, per item (§2); hdl: the hit dice ledger, per entry (above); plan: the Grow tab's plan, per entry (above); pet: companions' HP by creature id (§12c); gear: dropped / unequipped items by D&D Beyond id (§2)
 // JSON with sorted keys, so two copies of the same state compare equal whichever order their keys came back in
 const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(j => [j, x[j]])) : x));
 const sameState = (a, b) => canon(a) === canon(b);

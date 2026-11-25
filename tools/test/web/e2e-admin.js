@@ -4,8 +4,9 @@
 // in the page's own box). They invite a moderator by email; the moderator sets a password from the link, signs in,
 // sets up the app and sees the page without the admin-only cards. A player's login never opens the page and is
 // untouched by a staff sign-in in the same browser.
+// Also (#108): the feedback page “front page”, the code-email count’s format, named search landmarks and an axe run per tab.
 // Run: node tools/test/web/e2e-admin.js [server URL], or as part of bash tools/test.sh web (needs the mail sink).
-const { chromium } = require('playwright'), fs = require('fs'), { createHmac } = require('crypto'), watch = require('./watch');
+const { chromium } = require('playwright'), fs = require('fs'), { createHmac } = require('crypto'), watch = require('./watch'), { auditFocus } = require('../focus-rings');
 const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
 (async () => {
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
@@ -80,6 +81,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await p.click('[data-admtab=feedback]'); await p.waitForSelector('[data-del="'+fs2.id+'"]');
   const art = '.admfbi[data-id="'+fs2.id+'"]';
   await p.waitForSelector(art+' .admshot img');
+  ok('Feedback: a note sent from the front page says “front page”, not a bare “/” (#108)', await p.$eval('.admfbi[data-id="'+fb.id+'"] .admfbh .small', e => /, front page\b/.test(e.textContent) && !/, \/(,|$)/.test(e.textContent)), await p.$eval('.admfbi[data-id="'+fb.id+'"] .admfbh .small', e => e.textContent));
   ok('Feedback: the note’s screenshot shows as a thumbnail (fetched with the staff sign-in)', await p.$eval(art+' .admshot img', i => i.naturalWidth > 0 && i.src.startsWith('data:image/jpeg')));
   ok('…the Open filter counts both notes, New first in each note’s status', /Open \(\d+\)/.test(await p.$eval('#admfbst option[value=open]', o => o.textContent)) && await p.$eval(art+' [data-st]', s => s.value) === 'new');
   await p.click(art+' .admshot'); await p.waitForSelector('.admshotview img');
@@ -116,6 +118,33 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   ok('the panel opens on the Overview tab, with the numbers first', await p.evaluate(() => document.querySelector('[data-admtab][aria-selected=true]').dataset.admtab === 'overview' && !document.querySelector('[data-tab=overview]').hidden && !!document.querySelector('[data-tab=overview] #admnums') && document.querySelector('[data-tab=players]').hidden));
   ok('the tabs: Overview, Players, Feedback, Staff, Tools, Art', (await p.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback,staff,tools,art');
   await p.waitForSelector('#admcharts .admchart');
+  // #108 (sweep #67 items 20 and 21): the code-email count reads “1 of 100 000”; the two search forms (landmarks) have
+  // names of their own; axe on every tab finds no landmark-unique or label-content-name-mismatch (the rest is counted)
+  const mailNum = await p.evaluate(() => { const n = [...document.querySelectorAll('#admnums .admnum')].find(x => /Code emails today/.test(x.textContent)); return n && n.querySelector('b').textContent; });
+  ok('Overview: code emails today read “n of 100 000” (a space every three digits), not “n / 100000”', /^\d+ of \d{1,3}(\u00a0\d{3})*$/.test(mailNum || '') && !/\//.test(mailNum), mailNum);
+  // (the page's CSP refuses an added script tag; a DevTools evaluate isn't bound by it)
+  await p.evaluate(fs.readFileSync(require('path').join(__dirname, '..', '..', '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8') + ';0');
+  const axeTally = {}, axeBad = [];
+  for (const tab of ['overview', 'players', 'feedback', 'staff', 'tools', 'art']) {
+    await p.click('[data-admtab='+tab+']'); await p.waitForTimeout(700);
+    const vs = await p.evaluate(async () => (await axe.run(document, { rules: { 'label-content-name-mismatch': { enabled: true } } })).violations.map(v => [v.id, v.nodes.map(n => n.target.join(' '))]));
+    for (const [id, ns] of vs) { axeTally[id] = (axeTally[id] || 0) + ns.length; if (id === 'landmark-unique' || id === 'label-content-name-mismatch') axeBad.push(tab + ': ' + id + ' ' + ns.slice(0, 3).join(' | ')); }
+  }
+  ok('admin: axe on every tab finds no landmark-unique or label-content-name-mismatch', !axeBad.length, axeBad);
+  console.log('admin axe findings, all rules, nodes summed over the six tabs: ' + JSON.stringify(axeTally));
+  const names = await p.$$eval('form[role=search]', fs => fs.map(f => f.getAttribute('aria-label')));
+  ok('admin: each search form has its own name', names.length >= 2 && names.every(Boolean) && new Set(names).size === names.length, names);
+  await p.click('[data-admtab=overview]');
+  // a keyboard-only path (#108): → on the tab list moves to Players with focus; Tab reaches the search box; typing and
+  // Enter search; every control the Tab key reaches on that tab shows a focus ring
+  await p.focus('[data-admtab=overview]'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(300);
+  ok('admin keyboard: → on Overview opens Players with focus on its tab', await p.evaluate(() => document.activeElement && document.activeElement.dataset.admtab === 'players' && document.activeElement.getAttribute('aria-selected') === 'true'));
+  let k = 0; while (k++ < 12 && !await p.evaluate(() => document.activeElement && document.activeElement.matches('.admfind input'))) await p.keyboard.press('Tab');
+  ok('admin keyboard: Tab reaches the Players search box', await p.evaluate(() => document.activeElement.matches('.admfind input')), k);
+  await p.keyboard.type('nobody-kb'); await p.keyboard.press('Enter'); await p.waitForSelector('#admusers [data-clear]');
+  ok('admin keyboard: Enter searches', /part of a username or email/.test(await p.textContent('#admusers')));
+  { const r = await auditFocus(p, 60); ok('admin keyboard: every control the Tab key reaches shows a focus ring (' + r.count + ' checked)', r.count > 5 && !r.bad.length, r.bad); }
+  await p.click('[data-admtab=overview]');
   ok('Overview: four charts (new players and characters per day, sign-in ways, sharing), each day of the 30 a column', await p.evaluate(() =>
     document.querySelectorAll('#admcharts .admchart').length === 4 && document.querySelectorAll('[data-chart=signups] .admhit').length === 30 && !!document.querySelector('[data-chart=signups] table')));
   await p.locator('[data-chart=signups] svg').scrollIntoViewIfNeeded(); await p.hover('[data-chart=signups] .admhit:last-of-type');

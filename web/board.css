@@ -266,3 +266,87 @@ span.chip{cursor:default}
 .bjcode{margin:4px 0 0;text-align:center}
 .bjcode code{font-size:1.25rem;font-weight:700;letter-spacing:.08em;overflow-wrap:anywhere}
 @media (max-width:640px){ .bjqr{width:min(200px,60vw)} }
+
+/* Fog of war (#338): a canvas a map, a pixel a cell, stretched over it; black for players and the tablet, dimmed for
+   the DM (in its own pixels, web/board.js drawFog), who also sees the enemies under it dimmed (.btok.fogd). Over the
+   maps, grid and covers, under the tokens. Scaled pixelated: smooth scaling cost the DM's laptop ~15 % of its frames on
+   a fully fogged 4000 px map (board-perf.js FOG=1, CPU ×4), crisp cells cost nothing measurable. */
+.bfog{position:absolute;left:0;top:0;width:0;height:0;overflow:visible;pointer-events:none}
+.bfogmap{position:absolute;left:0;top:0;transform-origin:0 0;display:block;image-rendering:pixelated}
+.bfogrect{position:absolute;left:0;top:0;transform-origin:0 0;background:rgba(0,0,0,.45);outline:2px dashed var(--brass)}
+.bfogrect.clear{background:rgba(255,255,255,.18)}
+.btok.fogd{opacity:.5}
+.btok.fogd .bface{outline:2px dashed rgba(255,255,255,.75);outline-offset:-2px}
+body.mode-fog .bstage{cursor:crosshair}
+
+/* ── Marks (#343, web/board-draw.js): ruler, pings and drawn lines. World space inside #bworld, never taking taps;
+   lines fade by an opacity animation over their last 15 s of 60; the ping is a two-beat pulse (no loop). ── */
+.bdraw{position:absolute;left:0;top:0;width:0;height:0;overflow:visible;pointer-events:none}
+.bdl,.bdruler{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.bdl path,.bdruler path{fill:none;stroke:currentColor;stroke-width:var(--bdw,6px);stroke-linecap:round;stroke-linejoin:round}
+.bdl{animation:bdfade 60s linear forwards}
+.bdl.draft{animation:none}
+@keyframes bdfade{0%,75%{opacity:1}100%{opacity:0}}
+.bdruler{color:#1a1410}
+.bdl .bdhalo,.bdruler .bdhalo{stroke:rgba(255,255,255,.85);stroke-width:calc(var(--bdw,6px) + 3px)}
+.bdruler .bdrl{stroke-dasharray:calc(var(--bdw,4px) * 3) calc(var(--bdw,4px) * 2)}
+.bdre{fill:var(--brass);stroke:var(--surface);stroke-width:calc(var(--bdw,4px) * .6)}
+.bdrlab{position:fixed;left:0;top:0;z-index:12;pointer-events:none;padding:6px 12px;border-radius:999px;background:var(--surface);color:var(--ink);
+  box-shadow:0 0 0 1px var(--brass),0 4px 12px rgba(0,0,0,.25);font-weight:700;font-size:1rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bdping{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
+.bdping i,.bdping b{position:absolute;left:-36px;top:-36px;width:72px;height:72px;border-radius:50%;box-sizing:border-box}
+.bdping i{border:4px solid currentColor;opacity:0;transform:scale(.3);animation:bdpulse 1000ms var(--ease-out) 2 forwards}
+.bdping i+i{animation-delay:180ms}
+.bdping b{left:-8px;top:-8px;width:16px;height:16px;background:currentColor;box-shadow:0 0 0 3px var(--surface);animation:bddot 2000ms linear forwards}
+@keyframes bdpulse{0%{opacity:.95;transform:scale(.3)}100%{opacity:0;transform:scale(1.4)}}
+@keyframes bddot{0%,80%{opacity:1}100%{opacity:0}}
+.bdping.still i{animation:none;opacity:0}
+.bdping.still b{animation:bddot 2000ms linear forwards}
+.bdtools{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 72px);z-index:11;display:grid;justify-items:center;gap:6px;
+  width:max-content;max-width:calc(100vw - 16px)}
+.bdrow{display:flex;align-items:center;gap:4px;padding:6px;background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:999px;
+  box-shadow:0 0 0 1px var(--line),0 6px 20px rgba(0,0,0,.2);max-width:calc(100vw - 16px);box-sizing:border-box;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none}
+.bdrow::-webkit-scrollbar{display:none}
+.bdsep{width:1px;align-self:stretch;background:var(--line);margin:0 2px;flex:none}
+.bdhint{margin:0;padding:4px 12px;border-radius:999px;background:color-mix(in srgb,var(--surface) 94%,transparent);box-shadow:0 0 0 1px var(--line);
+  text-align:center;text-wrap:balance;max-width:min(480px,calc(100vw - 32px))}
+@media (max-width:640px){ .bdrow .bb .blab.bdshow{position:static;width:auto;height:auto;overflow:visible;clip-path:none;font-size:.9375rem} }
+body.drawing .bstage{cursor:crosshair}
+.bdsr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
+
+/* #346: the "Your turn!" / "You're next" banner (web/board.js turnAlert), the same as the sheet's (src/app.css) */
+.turnalert{position:fixed;z-index:60;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;
+  min-width:min(320px,calc(100vw - 24px));max-width:calc(100vw - 24px);padding:10px 8px 10px 14px;border-radius:14px;background:var(--raised);color:var(--ink);
+  border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity var(--t-menu) var(--ease-out),transform var(--t-menu) var(--ease-out);
+  -webkit-user-select:none;user-select:none}
+.turnalert.mine{border-color:var(--brass);box-shadow:0 0 0 2px color-mix(in srgb,var(--brass) 45%,transparent),0 8px 24px rgba(0,0,0,.25)}
+.turnalert.pre{opacity:0;transform:translateX(-50%) translateY(-8px)}
+.turnalert .emo{font-size:22px}
+.turnalert .tatxt{display:flex;flex-direction:column;flex:1;line-height:1.25}
+.turnalert .tatxt b{font-size:17px}
+.turnalert .x{min-width:44px;min-height:44px;border:0;background:none;color:inherit;font-size:22px;cursor:pointer;border-radius:10px}
+.turnalert .x:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
+@media (prefers-reduced-motion:reduce){ .turnalert,.turnalert.pre{transform:translateX(-50%)} }
+@media (hover:hover) and (pointer:fine){ .turnalert .x:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)} }
+.bptms{margin-top:8px}
+.bptm{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.bptm .bstep{display:flex;align-items:center;gap:6px}
+.bptm .bstep .btn{min-width:44px;min-height:44px}
+/* #346: the Ask for saves panel (web/board.js paintAsk); the bar's look comes from .bfxbar (web/board-fx.css) when it's loaded */
+.bsaves{position:fixed;left:50%;translate:-50% 0;bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:27;box-sizing:border-box;width:min(560px,calc(100vw - 16px));
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px;border-radius:16px;background:var(--surface);color:var(--ink);
+  box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28);max-height:calc(100dvh - 120px);overflow:auto;overscroll-behavior:contain}
+.bsaves .bfxtxt{flex:1 1 200px;min-width:0;display:grid;gap:2px}
+.bsaves .bfxforms{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}
+.bsaves .bfxforms .chip,.bsaves .btn{min-height:44px}
+.bsaves .bfxbtns{display:flex;gap:8px;margin-left:auto}
+.baskrow{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.baskdc{display:flex;align-items:center;gap:8px}
+.baskdc input{width:5.5em;font-size:16px;min-height:44px;box-sizing:border-box;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink)}
+.baskhalf{display:flex;align-items:center;gap:8px;min-height:44px}
+.baskhalf input{width:22px;height:22px}
+.basklist{flex-basis:100%;list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.basklist li{display:flex;justify-content:space-between;gap:10px;padding:6px 2px;border-bottom:1px solid var(--line)}
+.basklist .baskn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.basklist .ok{color:var(--good,#2E7D32)}
+.basklist .bad{color:var(--bad,#B3261E)}

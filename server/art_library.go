@@ -9,7 +9,8 @@
 //	                                              authenticator app set up); anyone else gets 404. 8 a monster at most.
 //	GET  /api/admin/art/file/{variant}/{name}      one candidate, for those admins; never cached
 //	GET  /api/art/{pack}/{monster}                 the approved picture of a monster in a live pack (pack by slug),
-//	                                              for signed-in players and staff; 404 for anything else, signed out too
+//	                                              for signed-in players, staff and board tablets (#339); 404 for
+//	                                              anything else, signed out too
 //
 // What happens to an upload: the checks of an own portrait (format by content, pixel size and JPEG scans read before
 // decoding: decodeUpload in server/portrait.go, which refuses decompression bombs), then scaled down to at most
@@ -269,9 +270,10 @@ func serveArtFile(e *core.RequestEvent) error {
 	return serveArt(e, rec, name, "private, no-store")
 }
 
-// serveApproved: GET /api/art/{pack}/{monster}, the approved picture for signed-in players and staff
+// serveApproved: GET /api/art/{pack}/{monster}, the approved picture for signed-in players and staff, and a board tablet
+// (an art-library handout, #339: approved pictures of live packs are the site's own art, the same for everyone)
 func serveApproved(e *core.RequestEvent) error {
-	if e.Auth == nil || (e.Auth.Collection().Name != "users" && e.Auth.Collection().Name != "staff") {
+	if e.Auth == nil || (e.Auth.Collection().Name != "users" && e.Auth.Collection().Name != "staff" && e.Auth.Collection().Name != "board_guests") {
 		return e.NotFoundError("", nil)
 	}
 	slug, monster := e.Request.PathValue("pack"), e.Request.PathValue("monster")

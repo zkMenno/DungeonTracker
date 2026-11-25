@@ -185,15 +185,17 @@ fs.mkdirSync(out+'/web/trial', {recursive:true});
 for (const t of ['trial-brute','trial-mage']) fs.copyFileSync(path.join(__dirname,'..','data',t+'.json'), out+'/web/trial/'+t+'.json');
 fs.writeFileSync(out+'/web/try.html', H(sheetFrame(TITLE(TX('common.pages.trySheet')), '<script src="/try-boot.js"></script>\n').replace('<link rel="stylesheet" href="/engine/app.css">', '<meta name="robots" content="noindex"><link rel="stylesheet" href="/engine/app.css">'), 'try.html'));
 // The site's footer, shared by the home page and Privacy & terms.
-// Order (Menno, 17 Nov, #198 item 4): the coffee (a gold button with why), made with (links to Menno's GitHub, 8 Nov),
-// the beta line, the links (report a bug, Help, Privacy & Terms), then the Wizards of the Coast small print last, in a
-// much smaller font (#31: the Fan Content Policy notice word for word, then "not affiliated"). As wide as the page's
-// own content (web/home.css .foot).
-const SITE_FOOT = '<footer class="foot"><p class="foot-support"><span>{{common.footer.supportWhy}}</span> <a class="btn coffee" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a></p>'
-  + '<p class="small foot-fine"><a href="{{attr:common.footer.madeByUrl}}" target="_blank" rel="noopener">{{common.footer.madeBy}}</a>.</p>'
-  + '<p class="small"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.footer}}</p>'
-  + '<p class="foot-links"><a href="#" role="button" data-feedback="bug">{{common.footer.report}}</a> <a href="/help.html" target="_blank" rel="noopener">{{common.footer.help}}</a> <a href="/legal.html">{{common.footer.legal}}</a></p>'
-  + '<p class="foot-wotc">{{common.footer.fcp}} {{common.footer.fan}}</p></footer>\n';
+// Two tiers (Menno, 20 Nov, #323; replaces the one column of #198 item 4): a "personal" band on a raised background
+// (made with, one continuous link to Menno's GitHub (8 Nov), and the coffee with why), then the small print under a thin
+// rule, quieter and smaller: the links (report a bug, Help, Privacy & Terms), the beta line, and the Wizards of the Coast
+// notice last and smallest (#31: the Fan Content Policy notice word for word, then "not affiliated"). As wide as the
+// page's own content (web/home.css .foot).
+const SITE_FOOT = '<footer class="foot"><div class="foot-band">'
+  + '<p class="foot-made"><a href="{{attr:common.footer.madeByUrl}}" target="_blank" rel="noopener">{{common.footer.madeBy}}</a></p>'
+  + '<p class="foot-support"><span>{{common.footer.supportWhy}}</span> <a class="btn coffee" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a></p></div>'
+  + '<div class="foot-small"><p class="foot-links"><a href="#" role="button" data-feedback="bug">{{common.footer.report}}</a> <a href="/help.html" target="_blank" rel="noopener">{{common.footer.help}}</a> <a href="/legal.html">{{common.footer.legal}}</a></p>'
+  + '<p class="foot-beta"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.footer}}</p>'
+  + '<p class="foot-wotc">{{common.footer.fcp}} {{common.footer.fan}}</p></div></footer>\n';
 // The top of the home page, Privacy & terms and the 404 page: a "Skip to content" link (the first thing Tab reaches,
 // shown only when focused), the top bar as a <nav> (logo, then who: the page's own button), and #content, the skip
 // link's target, right before the page's content. On the home page #content sits before both the front page and the
@@ -270,7 +272,7 @@ fs.writeFileSync(out+'/web/help.html', H(head(TITLE(TX('common.pages.help')), { 
 fs.writeFileSync(out+'/web/dm.html', H(head(TITLE(TX('home.dm.title')), { url: '/dm.html' }) + '<meta name="robots" content="noindex"><link rel="stylesheet" href="/home.css">\n'
   + TOPBAR('<a class="btn login toplogin" href="/">{{common.pages.back}}</a>')
   + R('src/dm.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT + DICE_DEFS
-  + '<script src="/pocketbase.umd.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'dm.html (src/dm.html, tools/build.js)'));
+  + '<script src="/pocketbase.umd.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm-journal.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'dm.html (src/dm.html, tools/build.js)'));
 // ── Web app: joining a table by its Join QR or code (#287) ─────────────────────────────────────────────────
 // /map, /map?code=<code> and /map/<code> (server/pocketbase-main.go serves this page there): one box for the table
 // code, then the character picker (web/map.js; texts: src/text/server.json → join.*). Signed out it goes through the
@@ -281,16 +283,16 @@ fs.writeFileSync(out+'/web/map.html', H(head(TITLE(TX('server.join.title')), { u
   + SITE_FOOT + DICE_DEFS + '<script src="/pocketbase.umd.js"></script>\n<script src="/map.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'map.html (tools/build.js)'));
 // ── Web app: the map-mode board (#238) ────────────────────────────────────────────────────────────────────
 // /board/<table id> (server/pocketbase-main.go serves this page there; also /board.html?t=<table id>): the table's
-// battle map (web/board.js + web/board.css, its animations in web/board-anim.js; texts in src/text/board.json). Signed-in only, not indexed. Paths are
+// battle map (web/board.js + web/board.css, its animations in web/board-anim.js, handouts in web/board-handouts.js + .css (#339), its ruler, pings and drawings in web/board-draw.js (#343), scenes and stickers in web/board-scenes.js + .css (#344); texts in src/text/board.json). Signed-in only, not indexed. Paths are
 // absolute, as on sheet.html, since the page is served under /board/. The page shows HP with the sheet's own model:
 // board-model.js is src/engine/01-model.js on its own (derive() turns a character's stored data into max HP and
 // speed; it reads no page, no S and nothing of the sheet but PACK, given empty here), in one closure, as
 // window.BOARD_MODEL = { derive }.
 fs.writeFileSync(out+'/web/board-model.js', '// Built by tools/build.js from src/engine/01-model.js. Do not edit.\n(function(){\nconst PACK = {}, CLASS_MODULES = undefined, DATA_V = 0;\n'
   + RJ('src/engine/01-model.js') + '\nwindow.BOARD_MODEL = { derive };\n})();\n');
-fs.writeFileSync(out+'/web/board.html', H(head(TITLE(TX('board.page.title')), { url: '/board.html' })+ '<meta name="robots" content="noindex"><link rel="stylesheet" href="/board.css">\n'
+fs.writeFileSync(out+'/web/board.html', H(head(TITLE(TX('board.page.title')), { url: '/board.html' })+ '<meta name="robots" content="noindex"><link rel="stylesheet" href="/board.css"><link rel="stylesheet" href="/board-handouts.css"><link rel="stylesheet" href="/board-scenes.css">\n'
   + '</head><body class="boardbody">\n<div id="board" class="board"></div>\n'
-  + '<script src="/pocketbase.umd.js"></script>\n<script src="/board-model.js"></script>\n<script src="/board.js"></script>\n<script src="/board-anim.js"></script>\n</body></html>', 'board.html (tools/build.js)'));
+  + '<script src="/pocketbase.umd.js"></script>\n<script src="/board-model.js"></script>\n<script src="/board-handouts.js"></script>\n<script src="/board-scenes.js"></script>\n<script src="/board.js"></script>\n<script src="/board-anim.js"></script>\n<script src="/board-draw.js"></script>\n</body></html>', 'board.html (tools/build.js)'));
 // ── Web app: Site admin ────────────────────────────────────────────────────────────────────────────────────
 // /admin.html (src/admin.html + web/admin.js): the same frame as the DM screen. For staff (admins and moderators): web/admin.js
 // shows its own staff sign-in to everyone; a player's login never opens it. Not indexed.
@@ -332,7 +334,8 @@ fs.writeFileSync(out+'/pb_hooks/sheet_model.js', '// Built by tools/build.js fro
     ...Object.fromEntries(['tooBig', 'noFile', 'type', 'pixels', 'busy', 'onlyHere'].map(k => ['portrait' + k[0].toUpperCase() + k.slice(1), plain('server.portrait.' + k)])),
     ...Object.fromEntries(['tooBig', 'many', 'rate', 'onlyHere'].map(k => ['shot' + k[0].toUpperCase() + k.slice(1), plain('server.shots.' + k)])),
     ...Object.fromEntries(['tooBig', 'full', 'onlyHere'].map(k => ['art' + k[0].toUpperCase() + k.slice(1), plain('server.art.' + k)])),
-    mapTooBig: plain('server.board.mapTooBig'), mapFull: plain('server.board.mapFull'), foePicTooBig: plain('server.board.foePicTooBig') }, null, 1) + '\n'); }
+    mapTooBig: plain('server.board.mapTooBig'), mapFull: plain('server.board.mapFull'), foePicTooBig: plain('server.board.foePicTooBig'),
+    handoutFull: plain('server.board.handoutFull'), handoutQuota: plain('server.board.handoutQuota'), stickerFull: plain('server.board.stickerFull') }, null, 1) + '\n'); }
 // ── The text editor's settings ─────────────────────────────────────────────────────────────────────────────
 // dist/web/cms-config.yml: what the text editor (edit.dungeontracker.com) shows, from the text files and their labels
 // (tools/text.js). Written after every source is filled, so USED knows which markup each text takes. A static file of

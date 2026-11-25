@@ -55,6 +55,10 @@ addEventListener('keydown', e => { if (e.key === 'Escape') keyOn(); }, true);
 addEventListener('click', e => { if (e.isTrusted && e.detail === 0) keyOn(); }, true);
 // a desktop window opened from the keyboard skips its CSS entrance (.keyopen, app.css "desktop: rests and the ☰ menu")
 const markKey = box => { if (box) box.classList.toggle('keyopen', keyNow); };
+// A box opened from the keyboard (Rest, ☰; the HP drawer does the same, §12) takes focus at its first button, so a
+// keyboard player lands inside it instead of behind it (#108, sweep #67 item 11). A tap leaves focus alone.
+const focusIn = (box, kb) => { if (!box || !kb) return; const f = [...box.querySelectorAll('button, input, select, textarea, a[href]')]
+  .find(x => !x.disabled && !x.classList.contains('winx') && x.offsetParent !== null); if (f) f.focus({ preventScroll: true }); };
 const foldOf = box => { const f = box && box.parentElement && box.parentElement.parentElement; return f && f.classList.contains('fold') ? f : null; };
 // fresh: the box was just shown, so start shut and then let go (the reflow makes the shut state the start of the
 // transition). Not fresh (already open): only turns a fold that is closing round again.
@@ -147,8 +151,10 @@ document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; cons
 // 300 ms timer ran five lookups for the page's whole life.
 const PANE_BOXES = ['#restbox','#menubox','#rollbox','#hpedit'];
 function paneSync(){ document.body.classList.toggle('winopen', !!modalBox());
-  document.body.classList.toggle('paneopen', PANE_BOXES.some(q => { const b = $(q); return b && !b.hidden; })); }
-if (window.MutationObserver) new MutationObserver(ms => { if (ms.some(m => PANE_BOXES.includes('#' + m.target.id))) paneSync(); })
+  document.body.classList.toggle('paneopen', PANE_BOXES.some(q => { const b = $(q); return b && !b.hidden; }));
+  // the roll card is up (#dock shown): the Verify to join card steps aside so it never covers the card's buttons (#322)
+  const dk = $('#dock'); document.body.classList.toggle('dockopen', !!(dk && !dk.hidden)); }
+if (window.MutationObserver) new MutationObserver(ms => { if (ms.some(m => PANE_BOXES.includes('#' + m.target.id) || m.target.id === 'dock')) paneSync(); })
   .observe(document.body, { attributes: true, attributeFilter: ['hidden'], subtree: true });
 addEventListener('resize', paneSync, { passive: true });
 // a step button label: arrow after the text, except the ← back arrow on phones, which goes before it
@@ -277,6 +283,7 @@ function closeRoll(dir){
   if (typeof srToDone === 'function') srToDone();   // a one-card "Roll to" choice (§23) goes back to Table
   if (typeof ownDone === 'function') ownDone();   // "✍️ Use my roll instead" goes with its card (§23)
   rollBack();   // opened from the keyboard: focus goes back to its opener
+  if (typeof ccPaint === 'function') setTimeout(ccPaint, 260);   // an open concentration check comes back once the card has gone (§8b, #346)
   if (dicePromptAfterRoll && typeof dicePromptMaybe === 'function') { dicePromptAfterRoll = false; setTimeout(dicePromptMaybe, 450); }
   if (!roll || reduceMotion()) { dk.hidden = true; if (window.bgStill) window.bgStill(); return; }
   const to = dir === 'left' ? 'translateX(-120%)' : dir === 'right' ? 'translateX(120%)' : 'translateY(140%)';

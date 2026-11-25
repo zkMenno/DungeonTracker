@@ -482,17 +482,34 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 .archlist[open] > summary{margin-bottom:8px}
 .rmbox{border:1px solid var(--hp);border-radius:12px;padding:12px 16px;margin:4px 0 8px}
 
-/* ── Footer: four separate blocks, the coffee first ───────────────────────────────────────────────────────
-   (tools/build.js SITE_FOOT) a gold coffee button with its reason, then the links, the beta line, the small print */
-.foot p{margin:0} .foot p.small{display:block;margin:0}
-.foot-support{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px 16px;color:var(--ink)}
+/* ── Footer: two tiers (#323, Menno 20 Nov) ─────────────────────────────────────────────────────────────────
+   (tools/build.js SITE_FOOT) the personal band on a raised background (made with, the coffee and why), then the small
+   print under a thin rule, quieter and smaller: the links, the beta line, the Wizards notice smallest of all */
+.foot p{margin:0}
+.foot-band{width:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:16px;padding:20px 16px;
+  background:var(--raised);border:1px solid var(--line);border-radius:var(--r,14px);color:var(--ink);min-width:0}
+.foot-made{text-wrap:balance;overflow-wrap:anywhere}
+/* one unbroken underline under the whole line: icons.js swaps the 🎲 for an inline-block icon, which a text underline
+   skips, so the line is drawn as a background instead (2 px on hover, like the other links) */
+footer.foot .foot-made a:not(.btn):not([class*="card"]){text-decoration:none;padding-bottom:2px;
+  background:linear-gradient(currentColor,currentColor) 0 100%/100% 1px no-repeat}
+@media (hover:hover) and (pointer:fine){ footer.foot .foot-made a:not(.btn):not([class*="card"]):hover{background-size:100% 2px} }
+.foot-support{display:flex;flex-direction:column;align-items:center;gap:12px;text-wrap:balance}
 .foot .btn.coffee{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;box-sizing:border-box;padding:10px 20px;line-height:1.2;text-decoration:none;
-  background:var(--brass);border-color:var(--brass);color:var(--sea-ink,#0c141c);white-space:nowrap}
+  background:var(--brass);border-color:var(--brass);color:var(--sea-ink,#0c141c);white-space:nowrap;min-width:min(100%,260px);
+  transition:transform var(--t-press) var(--ease-out),background-color .15s ease}
 @media (hover:hover) and (pointer:fine){ .foot .btn.coffee:hover{background:color-mix(in srgb,var(--brass) 88%,#fff);color:var(--sea-ink,#0c141c)} }
-.foot .btn.coffee:active{transform:translateY(1px)}
-.foot-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 20px}
+.foot .btn.coffee:active{transform:scale(.97)}
+@media (min-width:640px){
+  .foot-band{flex-direction:row;justify-content:space-between;text-align:left;padding:20px 24px;gap:16px 24px}
+  .foot-support{flex-direction:row;gap:12px 16px;text-align:right}
+  .foot .btn.coffee{min-width:0}
+}
+.foot-small{width:100%;display:grid;gap:12px;justify-items:center;padding-top:20px;border-top:1px solid var(--line);color:var(--muted)}
+.foot-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 20px;font-size:.875rem}
 .foot-links a{display:inline-block;padding:12px 4px;margin:-12px -4px}   /* a 44 px tap target without moving the text */
-.foot-fine{line-height:1.5}
+.foot-beta{font-size:.8125rem;line-height:1.5;text-wrap:pretty}
+.foot-beta .betatag{vertical-align:1px}
 /* #198 item 4: the footer is as wide as the page's content (no narrow centred block), the Wizards small print last and
    much smaller (still 4.5:1 in --muted; 12 px is the smallest text on the site) */
 body.front .foot{max-width:1080px}
@@ -1515,3 +1532,44 @@ details.dmbecome:not([open]){gap:0}
 .dmjoin code{font-size:1.15rem;letter-spacing:.08em}
 .dmjoin .dmqr{justify-self:start;background:#fff;padding:6px;border-radius:10px;line-height:0}
 .dmjoin .dmqr svg{max-width:min(220px,100%);height:auto}
+
+/* ── DM screen: 📓 DM journal and the party log (web/dm-journal.js, #339) ─────────────────────────────────────────── */
+.dmjtext{font:inherit;font-size:1rem;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:88px;width:100%;box-sizing:border-box;resize:vertical}
+.dmjtext:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
+.dmjournal .dmmsg:empty{display:none}
+.dmjh{font-size:1.0625rem;margin:18px 0 4px}
+.dmjlist{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.dmjrow{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px;min-width:0}
+.dmjrow.pinned{border-color:var(--brass)}
+.dmjbody{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.dmjmeta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;justify-content:space-between}
+.dmjacts{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.dmjournal .dmjacts .btn.small,.dmjournal .saverow .btn.small{min-height:44px;padding:6px 14px}
+/* ── Campaigns tab (#321; web/index.js drawCampaigns): a card per D&D Beyond campaign, Refresh, the join box ── */
+.campheadrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.campheadrow .sech{margin:0;min-width:0}
+.campheadrow .btn{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px}
+.camps{display:grid;gap:inherit}
+.campcard .sech{overflow-wrap:anywhere;min-width:0}
+.campcard.camphi{border-color:var(--brass)}   /* the card the join box pointed at (no motion: a colour that stays) */
+.camplbl{margin:12px 0 4px}
+.campme{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.campme1{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--line);
+  border-radius:12px;background:var(--raised);min-height:44px;box-sizing:border-box}
+.campme1 > .open{color:inherit;text-decoration:none;min-width:0;overflow-wrap:anywhere;flex:1 1 12ch}
+@media (hover:hover) and (pointer:fine){ .campme1 > .open:hover b{text-decoration:underline} }
+.campme1 > .btn{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px}
+.campme1 > .claim{flex-basis:100%;margin:4px 0 0}
+.campme1 .joined{color:var(--muted);white-space:nowrap}
+.campwho{margin:12px 0 0;text-wrap:pretty;overflow-wrap:anywhere}
+.campdm{margin:4px 0 8px}
+.campacts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}   /* Play as … then Run as DM (primary, on the right) */
+.campacts .btn{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;max-width:100%;overflow-wrap:anywhere}
+/* the DM screen's own entry above the home tabs (#322) */
+.dmentry{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+.dmentry .btn{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px}
+.dmanother,.dmback{justify-content:center}
+.campempty{text-wrap:pretty}
+.campjoinmsg:empty{display:none}
+.campjoinmsg p{text-wrap:pretty;overflow-wrap:anywhere}
+.campjoinpick{display:flex;gap:8px;flex-wrap:wrap}
