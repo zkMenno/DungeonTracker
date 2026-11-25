@@ -41,7 +41,7 @@ const J = (rec, f) => { try { return JSON.parse(rec.getString(f) || "null"); } c
 
 // the texts a refused move shows (src/text/server.json, "board")
 const TEXT = {
-  locked: "{{plain:server.board.locked}}",
+  locked: "{{plain:server.board.locked}}", notYours: "{{plain:server.board.sizeNotYours}}",
   notYourTurn: "{{plain:server.board.notYourTurn}}", otherTurn: "{{plain:server.board.otherTurn}}", tooFar: "{{plain:server.board.tooFar}}", noToken: "{{plain:server.board.noToken}}",
   // spell areas and summons (phase 2, POST /api/board/fx)
   fxFull: "{{plain:server.board.fxFull}}", fxCaster: "{{plain:server.board.fxCaster}}", tokensFull: "{{plain:server.board.tokensFull}}",
@@ -159,7 +159,7 @@ function syncFoes(app, tableId, rec, fight, fr, maps) {
     // read: its undo and redo entries and its squares moved this turn go with it
     const gone = hadTokens.filter(t => !tokens.some(x => x.id === t.id)).map(t => t.id);
     if (gone.length) {
-      for (const f of ["undo", "redo"]) { const h = J(rec, f); if (Array.isArray(h)) rec.set(f, h.filter(e => !e || gone.indexOf(e.id) < 0)); }
+      for (const f of ["undo", "redo"]) { const h = J(rec, f); if (Array.isArray(h)) rec.set(f, bu.histDrop(h, gone)); }   // (group moves' members too, #347)
       const turn = J(rec, "turn"); if (turn && turn.used && typeof turn.used === "object") { gone.forEach(id => delete turn.used[id]); rec.set("turn", turn); }
       // (and an open area save's list of enemies inside, #346: players read boards.ask)
       const ask = J(rec, "ask"); if (ask && Array.isArray(ask.f) && ask.f.some(id => gone.indexOf(id) >= 0)) { ask.f = ask.f.filter(id => gone.indexOf(id) < 0); rec.set("ask", ask); }
@@ -185,6 +185,14 @@ function fogStep(tx, T, rec, maps, fr) {
   if (fr && r.fog) tx.save(fr);
   turnsAfterFog(tx, T, fight, r.fresh);
   return { fr, board: r.board };
+}
+// The seated characters' AC for the DM's board (#347): {character id: AC}, from sheetFacts (kept next to the sheet's
+// "updated" time, so this reads one row per seat). Only in the DM's /api/board/open answer, never on the board record
+// every reader gets (boardhptest: the party summary holds nothing more of the sheet than it did).
+function seatAcs(app, tableId) {
+  const o = {};
+  for (const cid of seatsAt(app, tableId)) { const f = sheetFacts(app, cid); if (f && f.ac > 0) o[cid] = f.ac; }
+  return o;
 }
 // What a board route answers: the board, and for the DM the enemies under fog (#338) its board shows dimmed
 const fogOut = (rec, fr, isDm) => isDm ? { board: out(rec), fogged: fogOf(fr) } : { board: out(rec) };
@@ -243,11 +251,55 @@ function history(e, dir) {
     // …and a player's answer then names no enemy and no square: only who made the step (reviewer of batch i, 24 Nov)
     const foeGone = id => (r.tokens || []).some(t => t && t.id === id && t.k === "f") && !(J(rec, "tokens") || []).some(t => t && t.id === id);
     if (!isDm && done && done.id && foeGone(done.id)) done = { by: done.by };
+    if (!isDm && done && Array.isArray(done.g) && done.g.some(m => m && foeGone(m.id))) done = { by: done.by, g: done.g.filter(m => m && !foeGone(m.id)) };   // a group (#347)
     tx.save(rec); isDmOut = isDm;
   });
   if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
   if (why) throw new BadRequestError(TEXT[why]);
   return e.json(200, Object.assign(fogOut(rec, fr, isDmOut), { done }));
+}
+
+// POST /api/board/size {table, id, sz, ti?} (#347): a token's size, Tiny to Gargantuan (board_utils checkSize). Who:
+// the DM, or the token's owner (a character's player; a summon's caster's player) while the board isn't locked. A
+// tablet never. Not in the shared history: a size isn't a move. → {board}
+function size(e) {
+  const at = access(e), b = e.requestInfo().body || {};
+  if (at.guest) throw new NotFoundError("{{plain:server.table.notThere}}");
+  let sz; try { sz = bu.checkSize(b); } catch (err) { throw new BadRequestError(String(err.message || err)); }
+  if (typeof b.id !== "string") throw new BadRequestError("board: bad token");
+  let rec = null, why = "", fr = null, isDmOut = false;
+  $app.runInTransaction(tx => {
+    const T = tx.findRecordById("tables", at.t.id), isDm = dmLike(T, at.me);   // the DM or the co-DM (#292, merged with #347)
+    if (!isDm && !atTable(tx, T.id, at)) { why = "gone"; return; }
+    rec = boardOf(tx, T.id, false);
+    if (!rec) { why = "noToken"; return; }
+    isDmOut = isDm;
+    const tokens = J(rec, "tokens") || [], i = tokens.findIndex(x => x && x.id === b.id);
+    if (i < 0 && isDm) {   // an enemy under fog (#338): only the DM's board has it
+      fr = fightRec(tx, T.id);
+      const hid = fogOf(fr), ft = hid.t.find(x => x.id === b.id);
+      if (!ft) { why = "noToken"; return; }
+      ft.sz = sz.sz; if (sz.ti) ft.ti = true; else delete ft.ti;
+      fr.set("fogged", hid); tx.save(fr); return;
+    }
+    if (i < 0) { why = "noToken"; return; }
+    const t = tokens[i];
+    if (!isDm) {
+      if (rec.getBool("locked")) { why = "locked"; return; }
+      const cid = t.k === "c" ? t.id : t.k === "s" ? t.of : "";
+      let owner = ""; try { owner = cid ? tx.findRecordById("characters", cid).getString("owner") : ""; } catch (_) {}
+      if (!owner || owner !== at.me) { why = "notYours"; return; }
+    }
+    const nt = Object.assign({}, t, { sz: sz.sz }); if (sz.ti) nt.ti = true; else delete nt.ti;
+    if (bu.sameJson(nt, t)) return;
+    const next = tokens.slice(); next[i] = nt;
+    rec.set("tokens", next); rec.set("v", rec.getInt("v") + 1);
+    if (t.k === "f") fr = fogStep(tx, T, rec).fr;   // a bigger enemy may now reach a fogged square
+    tx.save(rec);
+  });
+  if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
+  if (why) throw new BadRequestError(TEXT[why] || TEXT.noToken);
+  return e.json(200, fogOut(rec, isDmOut ? (fr || fightRec($app, at.t.id)) : null, isDmOut));
 }
 
 // Ends spell areas on one board (phase 2, board_fx_hooks.pb.js): the board re-read inside a transaction and changed by
@@ -609,13 +661,14 @@ function sheetFacts(app, cid) {
   if (!f || f.u !== u) {
     let ch; try { ch = app.findRecordById("characters", cid); } catch (_) { return null; }
     const data = J(ch, "data") || {};
-    let mx = 0, cur = null;
-    try { const D = require((typeof __hooks === "undefined" ? "." : __hooks) + "/sheet_model.js").derive(data); mx = Number(D.hpMax); cur = Number.isFinite(+D.hpCur) ? +D.hpCur : null; }
+    let mx = 0, cur = null, ac = 0;
+    try { const D = require((typeof __hooks === "undefined" ? "." : __hooks) + "/sheet_model.js").derive(data); mx = Number(D.hpMax); cur = Number.isFinite(+D.hpCur) ? +D.hpCur : null;
+      ac = Number.isInteger(+D.ac) && +D.ac > 0 && +D.ac < 100 ? +D.ac : 0; }   // AC (#347: the DM's board shows it on the token)
     catch (err) { $app.logger().warn("board: sheet model", "character", cid, "error", String(err)); }
     // its D&D Beyond picture: an https address on dndbeyond.com only (no URL() in the hooks' engine, hence the pattern)
     const avs = String(data.avatar || ""), av = avs.length <= 200 && /^https:\/\/([a-z0-9-]+\.)*dndbeyond\.com\/[^\s"'<>\\]*$/i.test(avs) ? avs : "";
     f = { u, sy: data.syncedAt, st: String(data.syncedAt == null ? "" : data.syncedAt).slice(0, 40),   // the sync time as the sheet stores it (an ISO date): review, 19 Nov
-      n: data.name, av, mx: Number.isFinite(mx) && mx >= 1 ? mx : 0, cur, temp: (data.hp || {}).temp, cond: Array.isArray(data.conditions) ? data.conditions : [] };
+      n: data.name, av, mx: Number.isFinite(mx) && mx >= 1 ? mx : 0, cur, ac, temp: (data.hp || {}).temp, cond: Array.isArray(data.conditions) ? data.conditions : [] };
     st.set(key, JSON.stringify(f));
   }
   f.name = String(row.name || ""); f.pic = !!String(row.portrait || "");
@@ -761,4 +814,4 @@ function foePic(e) {
   return null;
 }
 
-module.exports = { codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps };
+module.exports = { seatAcs, size, codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps };

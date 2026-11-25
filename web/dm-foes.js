@@ -175,6 +175,7 @@
     const f = { types: Object.create(null), copies: [], num: Object.create(null), init: Object.create(null), lair: false };   // no inherited keys: a monster named "constructor" must not find one
     if (!o || typeof o !== 'object') return f;
     f.lair = o.lair === true;
+    if (o.hb === true) f.hb = true;   // hide Bloodied from players at this table (#347; the server: board_utils hidesBloodied)
     for (const k of Object.keys(o.types || {}).slice(0, MAX_LIB)) { const t = cleanType(Object.assign({}, o.types[k], { id: k })); if (t && goodId(k)) f.types[k] = t; }
     for (const c of (Array.isArray(o.copies) ? o.copies : []).slice(0, MAX_COPIES)) {
       if (!c || !goodId(c.id) || !f.types[c.t]) continue;
@@ -183,6 +184,7 @@
         cond: CONDS.map(x => x[0]).filter(n => Array.isArray(c.cond) && c.cond.includes(n)),   // known names only, each once, in the list's order
         lu: num(c.lu, 0, ty.la, 0), sp: ty.atk.map((a, i) => i).filter(i => ty.atk[i].rc && Array.isArray(c.sp) && c.sp.includes(i)) });
       if (VIS.includes(c.vis) && c.vis !== 'b') f.copies[f.copies.length - 1].vis = c.vis;   // what players see (#263); none = Bloodied/down
+      if (c.hb === true) f.copies[f.copies.length - 1].hb = true;   // this enemy's Bloodied hidden from players (#347)
     }
     for (const k of Object.keys(o.num || {})) if (f.types[k]) f.num[k] = num(o.num[k], 0, 999, 0);
     for (const k of Object.keys(o.init || {}).slice(0, 60)) { const ids = (Array.isArray(o.init[k]) ? o.init[k] : []).filter(i => f.copies.some(c => c.id === i)); if (ids.length) f.init[txt(k, 80).toLowerCase()] = ids; }
@@ -412,7 +414,7 @@
   // "Bloodied" for a turn-order row (phase 3; Menno, 11 Nov: a group row shows it as soon as any standing copy is at
   // half its HP or below). The players' strip gets only this yes/no, never HP or AC (dm.js turnsPublic).
   // Only copies the players see at "Bloodied" or "HP bar" count (#263): a Name only or Hidden copy never shows it.
-  const bloodRow = key => { ensure(); const ids = S.fight.init[key]; return Array.isArray(ids) && ids.map(copyOf).filter(Boolean).some(c => alive(c) && c.hp * 2 <= c.max && !['h', 'n'].includes(visOf(c))); };
+  const bloodRow = key => { ensure(); const ids = S.fight.init[key]; return Array.isArray(ids) && ids.map(copyOf).filter(Boolean).some(c => alive(c) && c.hp * 2 <= c.max && !['h', 'n'].includes(visOf(c)) && !S.fight.hb && !c.hb); };   // (#347: the hide-bloodied switch)
   // A row whose copies are all Hidden from the players (#263): dm.js leaves it off their strip (the server checks it
   // again, board_utils turnsSeen, by the same match of row name to copies)
   const hiddenRow = key => { ensure(); const cs = (S.fight.init[key] || []).map(copyOf).filter(Boolean); return cs.length > 0 && cs.every(unseen); };

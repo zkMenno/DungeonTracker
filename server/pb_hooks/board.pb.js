@@ -6,11 +6,13 @@
 //   • POST /api/board/move   {table, id, x, y, dash?, over?}   → {board}: one token moved (decision 3, Menno 18 Nov 23:13:
 //       anyone at the table moves any token; in a fight only the active token, within its speed, twice that with
 //       Dash, the DM anything anywhere; the DM's lock stops everyone else). A move clears the redo list.
+//       With many: [{id, x, y}] instead of id/x/y: several tokens together, one history entry (#347, multi-select).
 //   • POST /api/board/layout {table, grid?, locked?, place?, remove?, maps?} → {board, maps}: the DM's set-up
 //   • POST /api/board/fx     {table, op, …}             → {board}: spell areas and summons (phase 2, below)
 //   • POST /api/board/cover  {table, op, …}             → {board}: cover shapes, a simple fog (#291, at the end)
 //   • POST /api/board/fog    {table, fog: {map: …}}      → {board, fogged}: the DM's fog of war (#338, below)
 //   • POST /api/board/name   {table, id, n}             → {board}: renames a character's or a summon's token (#291, at the end)
+//   • POST /api/board/size   {table, id, sz, ti?}       → {board}: a token's size, the DM or its owner (#347)
 //   • POST /api/board/undo   {table}  / POST /api/board/redo {table} → {board, done}: anyone at the table steps the
 //       shared history back or forward (10 deep); in a fight an undone move gives its squares back. Locked: DM only.
 //   • GET  /api/board/pic/{table}/{character}?token=… : a seated character's uploaded portrait, for whoever reads the
@@ -43,13 +45,14 @@ routerAdd("POST", "/api/board/open", (e) => {
   let rec = null;
   $app.runInTransaction(tx => { rec = B.boardOf(tx, at.t.id, true); B.partyToBoard(tx, at.t.id); rec = B.boardOf(tx, at.t.id, false); });   // the summary filled in for a board made before it (#252)
   const isDm = at.isDm;   // the DM or the co-DM (#292)
-  return e.json(200, Object.assign(B.fogOut(rec, isDm ? B.fightRec($app, at.t.id) : null, isDm), { role: at.role }));   // the DM: and the enemies under fog (#338); role: #292
+  return e.json(200, Object.assign(B.fogOut(rec, isDm ? B.fightRec($app, at.t.id) : null, isDm), { role: at.role }, isDm ? { acs: B.seatAcs($app, at.t.id) } : {}));   // the DM: and the enemies under fog (#338); role: #292; the seats' AC (#347)
 }, $apis.requireAuth("users", "board_guests"));
 
 routerAdd("POST", "/api/board/move", (e) => {
   const B = require(`${__hooks}/board_hooks.js`), bu = require(`${__hooks}/board_utils.js`), u = require(`${__hooks}/table_utils.js`);
   const at = B.access(e), b = e.requestInfo().body || {};
-  if (typeof b.id !== "string") throw new BadRequestError("board: bad token");
+  const many = Array.isArray(b.many);   // several tokens at once (#347, multi-select): {table, many: [{id, x, y}]}
+  if (!many && typeof b.id !== "string") throw new BadRequestError("board: bad token");
   let rec = null, why = "", fr = null, isDmOut = false;
   $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", at.t.id), isDm = !at.guest && B.dmLike(T, at.me);
@@ -57,7 +60,17 @@ routerAdd("POST", "/api/board/move", (e) => {
     rec = B.boardOf(tx, T.id, false);
     if (!rec) { why = "noToken"; return; }
     isDmOut = isDm;
-    const tokens = B.J(rec, "tokens") || [], t = tokens.find(x => x.id === b.id);
+    const tokens = B.J(rec, "tokens") || [], t = many ? null : tokens.find(x => x.id === b.id);
+    if (many) {   // (enemies under fog aren't in tokens: a group never has one, so it never shows where one went)
+      const turns = u.turnsStale(u.turnsOf(T), Date.now()) ? null : u.turnsOf(T), who = { me: at.by, isDm };
+      for (const m of b.many) { const tk = m && tokens.find(x => x.id === m.id); if (!tk) { why = "noToken"; return; } why = bu.mayMove(tk, who, turns, rec.getBool("locked")) || ""; if (why) return; }
+      let r; try { r = bu.applyMoveMany(tokens, B.J(rec, "turn"), B.J(rec, "undo"), b.many, who, turns); } catch (err) { why = "bad"; return; }
+      if (r.err === "nothing") return;
+      if (r.err) { why = r.err; return; }
+      rec.set("tokens", r.tokens); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1);
+      fr = B.fogStep(tx, T, rec).fr;   // an enemy in the group moved onto fog leaves every player's board in this save (#338)
+      tx.save(rec); return;
+    }
     // an enemy under fog (#338): only the DM's board has it. Its move goes in no history and no turn's squares (both
     // are on the board everyone reads: they'd show where it went), and it may come out of the fog with it.
     if (!t && isDm) {
@@ -129,7 +142,7 @@ routerAdd("POST", "/api/board/layout", (e) => {
       // and its undo and redo entries and squares moved this turn go too (as in foesToBoard): placed again later, an
       // Undo would otherwise jump it back to a square from before it was taken off (review of #313)
       if (off.length) {
-        for (const f of ["undo", "redo"]) { const h = B.J(rec, f); if (Array.isArray(h)) rec.set(f, h.filter(x => !x || off.indexOf(x.id) < 0)); }
+        for (const f of ["undo", "redo"]) { const h = B.J(rec, f); if (Array.isArray(h)) rec.set(f, bu.histDrop(h, off)); }   // (group moves' members too, #347)
         const turn = B.J(rec, "turn"); if (turn && turn.used && typeof turn.used === "object") { off.forEach(id => delete turn.used[id]); rec.set("turn", turn); }
       }
       rec.set("tokens", tokens);
@@ -207,6 +220,7 @@ onRecordAfterCreateSuccess((e) => { e.next(); try { require(`${__hooks}/board_ho
 onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).picsChanged(e.app, e.record.getString("owner")); } catch (err) { e.app.logger().warn("board foe pics", "error", String(err)); } }, "foe_pics");
 onRecordAfterDeleteSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).picsChanged(e.app, e.record.getString("owner")); } catch (err) { e.app.logger().warn("board foe pics", "error", String(err)); } }, "foe_pics");
 
+routerAdd("POST", "/api/board/size", (e) => require(`${__hooks}/board_hooks.js`).size(e), $apis.requireAuth("users"));   // #347: a token's size (board_hooks.js size)
 routerAdd("POST", "/api/board/hp", (e) => require(`${__hooks}/board_hooks.js`).dmHp(e), $apis.requireAuth("users"));
 // #346: area saves in one go (ask, answer, end; board_hooks.js saves)
 routerAdd("POST", "/api/board/saves", (e) => require(`${__hooks}/board_hooks.js`).saves(e), $apis.requireAuth("users"));

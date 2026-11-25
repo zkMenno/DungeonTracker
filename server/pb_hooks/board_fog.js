@@ -120,7 +120,7 @@ function split(pub, hid, idx, grid, allowed) {
     seen.add(t.id);
     if (t.k !== "f") { tokens.push(t); return; }
     if (!ok.has(t.id)) return;
-    const c = { k: "f", id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp };
+    const c = { k: "f", id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp }; if (t.ti === true) c.ti = true;   // Tiny (#347) stays Tiny under the fog
     if (under(idx, grid, c)) fog.push(c); else tokens.push(t.fog ? c : t);
   };
   (pub || []).forEach(one); (hid || []).forEach(one);

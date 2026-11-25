@@ -70,9 +70,6 @@
     "noConditions": "No conditions.",
     "concentrating": "Concentrating on {what}",
     "endConc": "End concentration",
-    "size": "Size (squares)",
-    "smaller": "Smaller",
-    "bigger": "Bigger",
     "speed": "Speed",
     "slower": "Slower",
     "faster": "Faster",
@@ -473,5 +470,23 @@
     "heal": "Heal",
     "hurt": "Damage dealt.",
     "healed": "Healing given."
+  },
+  "tokens": {
+    "acTag": "AC {n}",
+    "selTag": "picked",
+    "picked": "{n} picked. Drag one to move them all.",
+    "boxHint": "Drag on the map to pick everything in a box.",
+    "box": "Box",
+    "clear": "Clear",
+    "cantPick": "You can’t move that token right now.",
+    "boxNone": "No token you can move was in the box.",
+    "groupUndone": "{n} tokens moved back (moved by {who})",
+    "groupRedone": "{n} tokens moved again (moved by {who})",
+    "sizeTitle": "Size",
+    "tiny": "Tiny",
+    "medium": "Small or Medium",
+    "large": "Large",
+    "huge": "Huge",
+    "gargantuan": "Gargantuan"
   }
 }

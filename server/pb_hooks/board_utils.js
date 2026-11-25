@@ -55,7 +55,15 @@ function checkToken(t) {
   if (!t || typeof t !== "object") throw new Error("board: bad token");
   if (t.k !== "c" && t.k !== "f") throw new Error("board: bad token kind");
   if (t.k === "c" ? !charId(t.id) : !foeId(t.id)) throw new Error("board: bad token id");
-  return { k: t.k, id: t.id, x: int(t.x, -MAX_XY, MAX_XY), y: int(t.y, -MAX_XY, MAX_XY), sz: int(t.sz == null ? 1 : t.sz, 1, 4), sp: int(t.sp == null ? 6 : t.sp, 0, MAX_SP) };
+  const o = { k: t.k, id: t.id, x: int(t.x, -MAX_XY, MAX_XY), y: int(t.y, -MAX_XY, MAX_XY), sz: int(t.sz == null ? 1 : t.sz, 1, 4), sp: int(t.sp == null ? 6 : t.sp, 0, MAX_SP) };
+  if (t.ti === true && o.sz === 1) o.ti = true;   // Tiny (#347): drawn at half a square, still one square for areas, reach and fog
+  return o;
+}
+// A size from the token's menu (#347): Tiny, Small or Medium (1), Large (2), Huge (3), Gargantuan (4). → {sz, ti?}
+function checkSize(b) {
+  const sz = Number(b && b.sz);
+  if (!Number.isInteger(sz) || sz < 1 || sz > 4) throw new Error("board: size is 1 to 4");
+  return b.ti === true && sz === 1 ? { sz, ti: true } : { sz };
 }
 
 // The DM's layout change applied to the stored tokens. place: tokens to add or replace (by id); remove: ids.
@@ -140,6 +148,42 @@ function applyMove(tokens, turnState, undo, b, who, turns) {
   return { tokens: next, turn, undo: FX().fitHistory((Array.isArray(undo) ? undo : []).concat([entry])), redo: [] };
 }
 
+// Several tokens moved together (#347, multi-select): list [{id, x, y}], 2 to 60, each once. Outside a fight anyone at
+// the table (decision 3); in a fight only the DM (a player's turn moves one token, counted against its speed). One
+// history entry {g: [{id, x, y, tx, ty}], by, k, n: 0}, so one Undo puts them all back. Who may move each is the
+// route's check (mayMove), before this.
+function applyMoveMany(tokens, turnState, undo, list, who, turns) {
+  if (!Array.isArray(list) || list.length < 2 || list.length > MAX_TOKENS) throw new Error("board: bad group");
+  if (turns && !who.isDm) return { err: "notYourTurn" };
+  const next = (Array.isArray(tokens) ? tokens : []).slice(), seen = {}, g = [];
+  for (const m of list) {
+    if (!m || typeof m.id !== "string" || seen[m.id]) throw new Error("board: bad group");
+    seen[m.id] = true;
+    const i = next.findIndex(t => t.id === m.id);
+    if (i < 0) throw new Error("board: no such token");
+    const t = next[i], to = { x: int(m.x, -MAX_XY, MAX_XY), y: int(m.y, -MAX_XY, MAX_XY) };
+    if (to.x === t.x && to.y === t.y) continue;
+    g.push({ id: t.id, x: t.x, y: t.y, tx: to.x, ty: to.y });
+    next[i] = Object.assign({}, t, to);
+  }
+  if (!g.length) return { err: "nothing" };
+  const turn = moveTurn(turnState, turns);
+  return { tokens: next, turn, undo: FX().fitHistory((Array.isArray(undo) ? undo : []).concat([{ g, by: String(who.me || ""), k: turn.key, n: 0 }])), redo: [] };
+}
+// The history without the tokens in ids (gone from the board, Hidden, under fog): a plain entry of one goes, and a
+// group's member (#347; a group left with no member goes too). Players read the last entries (hist), so a token that
+// left leaves no square behind there.
+function histDrop(h, ids) {
+  if (!Array.isArray(h)) return h;
+  const out = [];
+  for (const e of h) {
+    if (!e) continue;
+    if (Array.isArray(e.g)) { const g = e.g.filter(m => m && ids.indexOf(m.id) < 0); if (g.length) out.push(g.length === e.g.length ? e : Object.assign({}, e, { g })); continue; }
+    if (ids.indexOf(e.id) < 0) out.push(e);
+  }
+  return out;
+}
+
 // Undo (dir "undo") or redo ("redo") the last entry whose token is still on the board. In a fight an undone move gives
 // its squares back, and a redone one takes them again. In a fight a player may only step a move of the active token
 // made in this turn (review, 18 Nov: stepping older entries let a token move further than twice its speed, or move
@@ -179,6 +223,18 @@ function applyHistory(dir, tokens, turnState, undo, redo, turns, isDm, fx, ended
       if (r.err) return { err: r.err };
       to.push(e);
       return side({ tokens: r.tokens, fx: r.fx, turn, done: e }, FX().fitHistory(to));
+    }
+    if (e && Array.isArray(e.g)) {   // a group move (#347): every member still on the board steps together
+      const next = (tokens || []).slice(); let any = false;
+      for (const m of e.g) { const i = next.findIndex(t => t.id === m.id); if (i < 0) continue; any = true;
+        next[i] = Object.assign({}, next[i], dir === "undo" ? { x: m.x, y: m.y } : { x: m.tx, y: m.ty }); }
+      if (!any) continue;
+      if (turns && !isDm) return { err: "otherTurn" };   // made outside this turn or by the DM: in a fight only the DM steps it
+      to.push(e);
+      const out = { tokens: next, turn, done: e };
+      out[dir === "undo" ? "undo" : "redo"] = from;
+      out[dir === "undo" ? "redo" : "undo"] = FX().fitHistory(to);
+      return out;
     }
     const i = (tokens || []).findIndex(t => t.id === e.id);
     if (i < 0) continue;
@@ -260,12 +316,14 @@ const visOf = c => c && (c.vis === "h" || c.vis === "n" || c.vis === "p") ? c.vi
 // one gets pv, that version (it changes when the DM replaces the picture, so boards load the new one); the picture
 // itself comes from GET /api/board/foe/{table}/{copy}, which finds the type on the server: players never get its id.
 // (pv, not p: p is the HP bar's tenths since #263.)
+const hidesBloodied = (fight, c) => !!(fight && fight.hb === true) || !!(c && c.hb === true);
 function foesSummary(fight, pics) {
   const copies = fight && Array.isArray(fight.copies) ? fight.copies : [], types = fight && fight.types && typeof fight.types === "object" ? fight.types : {};
   return copies.slice(0, MAX_FOES).filter(c => c && foeId(c.id) && visOf(c) !== "h").map(c => {
     const v = visOf(c), max = Number(c.max) || 1, hp = Math.max(0, Number(c.hp) || 0);
     if (v === "n") return { id: c.id, n: name(c.name), b: false, d: false, cond: [] };
-    const o = { id: c.id, n: name(c.name), b: hp > 0 && hp * 2 < max, d: hp <= 0, cond: CONDS.filter(n => Array.isArray(c.cond) && c.cond.indexOf(n) >= 0) };
+    // the DM's hide-bloodied switch (#347): for the whole table (fight.hb) or this enemy (c.hb); down still shows
+    const o = { id: c.id, n: name(c.name), b: !hidesBloodied(fight, c) && hp > 0 && hp * 2 < max, d: hp <= 0, cond: CONDS.filter(n => Array.isArray(c.cond) && c.cond.indexOf(n) >= 0) };
     const ic = lookOf(Object.prototype.hasOwnProperty.call(types, c.t) ? types[c.t] : null);
     if (ic) o.ic = ic;
     const ty = Object.prototype.hasOwnProperty.call(types, c.t) ? types[c.t] : null, npc = npcOf(ty);
@@ -299,7 +357,8 @@ function turnsSeen(turns, fight, hiddenName) {
       return;
     }
     const y = Object.assign({}, x);
-    if (y.b && cs.length && !cs.some(c => { const v = visOf(c), hp = Number(c.hp) || 0; return (v === "b" || v === "p") && hp > 0 && hp * 2 <= (Number(c.max) || 1); })) delete y.b;
+    if (y.b && fight && fight.hb === true) delete y.b;   // the table's hide-bloodied switch (#347), whatever the row's copies
+    if (y.b && cs.length && !cs.some(c => { const v = visOf(c), hp = Number(c.hp) || 0; return (v === "b" || v === "p") && !hidesBloodied(fight, c) && hp > 0 && hp * 2 <= (Number(c.max) || 1); })) delete y.b;
     if (isCur) cur = list.length;
     list.push(y);
   });
@@ -455,4 +514,4 @@ function histOf(undo, redo) {
   return { u: u.length, r: r.length, lu: u.length ? u[u.length - 1] : null, lr: r.length ? r[r.length - 1] : null };
 }
 
-module.exports = { LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, ccAdd, tmKey, tmLeft, tmNew, tmClean, timersUp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf };
+module.exports = { applyMoveMany, histDrop, checkSize, hidesBloodied, LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, ccAdd, tmKey, tmLeft, tmNew, tmClean, timersUp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf };
