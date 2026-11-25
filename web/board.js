@@ -100,7 +100,7 @@
     corners: [], pop: null, panel: '', mapSel: '', dragging: null, feed: '', ask: null,
     coverSel: '', coverCol: '',   // the DM's selected cover (Cover panel) and the colour the next one gets
     sel: new Set(), selBox: false,   // multi-select (#347): the picked tokens; selBox: the next drag on the map draws a box
-    fogged: { t: [], f: [] },     // the DM's board: the enemies under fog (#338), from the routes' answers and the fight record
+    fogged: { t: [], f: [], s: [] },     // the DM's board: the enemies under fog (#338), from the routes' answers and the fight record
     fogDraft: null, fogGen: 0,    // the DM's fog being painted: {map id: cells} until the server has it
     fogTool: Object.assign({ add: true, rect: false, size: 2 }, ls.get('dt-board-fog-tool') || {}),
   };
@@ -145,7 +145,7 @@
     askSt.form = { fx: fxId, sp: f.sp, ab: ABS6.includes(ab) ? ab : 'dex', dc: sv.dc ? String(sv.dc) : '', half: sv.dc ? !!sv.half : true };
     paintAsk(); const d = $('#baskdc'); if (d && !d.value) d.focus({ preventScroll: true });
   }
-  const askMine = () => { const a = st.board && st.board.ask; return !!a && (st.isDm || a.by === st.me); };
+  const askMine = () => { const a = st.board && st.board.ask; return !!a && (st.isDm || a.by === st.me || (a.by !== 'dm' && !!st.chars[a.by] && !!st.chars[a.by].rec && st.chars[a.by].rec.owner === st.me)); };   // (a.by === st.me: an ask from before #352)
   function paintAsk() {
     let el = $('#bsaves'); const a = st.board && st.board.ask, F = askSt.form;
     if (a && a.id !== askSt.id) { askSt.id = a.id; askSt.foes = {}; askSt.dmg = ''; }
@@ -671,18 +671,21 @@
     if (Object.keys(body).length) fogSend(body);
   }
   // the DM's board: the enemies under fog join the board's tokens and foes, marked fog (dimmed, drawn as any token)
-  function takeFogged(g) { if (!st.isDm || !g) return; st.fogged = { t: Array.isArray(g.t) ? g.t.filter(t => t && typeof t.id === 'string') : [], f: Array.isArray(g.f) ? g.f : [] }; }
+  function takeFogged(g) { if (!st.isDm || !g) return; st.fogged = { t: Array.isArray(g.t) ? g.t.filter(t => t && typeof t.id === 'string') : [], f: Array.isArray(g.f) ? g.f : [],
+    s: Array.isArray(g.s) ? g.s.filter(k => k && typeof k.id === 'string') : [] }; }   // s: the stickers under fog (#352), drawn under the DM's dim fog
   function withFogged(nb) {
     if (!st.isDm) return nb;
     const ids = new Set(nb.tokens.map(t => t.id)), fids = new Set(nb.foes.map(f => f.id));
     nb.tokens = nb.tokens.concat(st.fogged.t.filter(t => !ids.has(t.id)).map(t => Object.assign({}, t, { fog: true })));
     nb.foes = nb.foes.concat(st.fogged.f.filter(f => f && !fids.has(f.id)));
+    const sids = new Set((nb.stickers || []).map(k => k.id));
+    nb.stickers = (nb.stickers || []).concat((st.fogged.s || []).filter(k => !sids.has(k.id)));
     return nb;
   }
   // the fight record changed the list (the live fight, readFight): the board again from what players have plus it
   function refog() {
     if (!st.board || !st.pub) return;
-    st.board.tokens = st.pub.tokens.slice(); st.board.foes = st.pub.foes.slice();
+    st.board.tokens = st.pub.tokens.slice(); st.board.foes = st.pub.foes.slice(); st.board.stickers = (st.pub.stickers || []).slice();
     withFogged(st.board); drawAll();
   }
 
@@ -968,7 +971,7 @@
     const nb = norm(raw), ob = st.board;
     if (ob && nb.v < ob.v) return;   // an older answer arriving late
     if (opts && opts.fogged) takeFogged(opts.fogged);
-    st.pub = { tokens: nb.tokens.slice(), foes: nb.foes.slice() };
+    st.pub = { tokens: nb.tokens.slice(), foes: nb.foes.slice(), stickers: nb.stickers.slice() };
     withFogged(nb);   // the DM's board: the enemies under fog too (#338)
     const moved = ob ? nb.tokens.filter(t => { const o = ob.tokens.find(x => x.id === t.id); return o && (o.x !== t.x || o.y !== t.y); }).map(t => t.id) : [];
     // undo or redo: the redo list grew by an entry (undo) or lost the one it ended with (redo)
@@ -1169,7 +1172,13 @@
     document.body.appendChild(el); requestAnimationFrame(() => el.classList.remove('pre'));
   }
   function listen() {
-    sub('board', 'boards', st.board.id, e => { if (e.record && e.action !== 'delete') takeBoard(e.record); });
+    sub('board', 'boards', st.board.id, e => { if (!e.record || e.action === 'delete') return;
+      // the DM's board: a sticker that left the players' board went under fog (#352), into the fight record, which this
+      // board may not be listening to yet (a table without a fight gets one just for it): read it again
+      const had = st.isDm && st.pub && st.pub.stickers ? st.pub.stickers.map(k => k.id).join() : null;
+      takeBoard(e.record);
+      if (had !== null && Array.isArray(e.record.stickers) && e.record.stickers.length < had.split(',').filter(Boolean).length) readFight();
+    });
     if (st.feed) sub('feed', 'roll_feeds', st.feed, e => { if (e.record && e.action !== 'delete') takeRolls(e.record.rolls || []); });
     sub('table', 'tables', TID, e => {
       if (e.action === 'delete' || !e.record) { location.href = '/'; return; }

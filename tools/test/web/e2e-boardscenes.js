@@ -119,6 +119,18 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('Undo puts the board back as it was (empty)', !(await db.$('#bstickers .bstk')) && !(await db.$('#bmaps img')));
   await db.goto(B + '/board/' + tid); await ready(db); await mapIn(db);
   ok('the first table\'s board is untouched by all this', await db.$$eval('#bstickers .bstk', e => e.length) === 2);
+  // ── Stickers under fog (#352; Menno, 25 Nov: hidden from players like enemies) ──
+  const bid = (await call(db, '/api/board/open', { table: tid })).j.board.id;
+  const mid = ((await call(db, '/api/collections/board_maps/records?filter=' + encodeURIComponent('board="' + bid + '"'))).j.items || [])[0].id;
+  const fogAll = on => call(db, '/api/board/fog', { table: tid, fog: { [mid]: on ? '*' : '' } });
+  ok('set-up: the DM fogs the whole map', (await fogAll(true)).s === 200);
+  await pb.waitForFunction(() => !document.querySelector('#bstickers .bstk'), null, { timeout: 4000 }).catch(() => {});
+  await db.waitForFunction(() => document.querySelectorAll('#bstickers .bstk').length === 2, null, { timeout: 5000 }).catch(() => {});   // (live: the board without them, then the fight record with them)
+  ok('…Pip\'s board draws no sticker under it, nor has one in its data', !(await pb.$('#bstickers .bstk')) && !(await call(pb, '/api/board/open', { table: tid })).j.board.stickers.length);
+  ok('…the DM\'s board still draws both (under the DM\'s see-through fog)', await db.$$eval('#bstickers .bstk', e => e.length) === 2);
+  await fogAll(false);
+  await pb.waitForFunction(() => document.querySelectorAll('#bstickers .bstk').length === 2, null, { timeout: 4000 }).catch(() => {});
+  ok('…the fog cleared: Pip\'s board has them again', await pb.$$eval('#bstickers .bstk', e => e.length) === 2);
   console.log('screenshots: ' + shots.join(' '));
   for (const [n, p] of [['DM screen', d], ['DM board', db], ['Pip sheet', a], ['Pip board', pb]]) ok('no script errors or CSP blocks (' + n + ')', !p.errs.length, p.errs);
   await b.close();

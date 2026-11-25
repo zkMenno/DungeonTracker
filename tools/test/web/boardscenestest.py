@@ -197,7 +197,9 @@ s, r = scene({'op': 'load', 'id': SC}, td, T2); nb = r.get('board') or {}
 check('the DM loads "Goblin den" at the second table', s == 200 and r.get('undo') is True, [s, r])
 m2 = maps(B2)
 check('…its map arrives (one map, 2000 × 1000, a new copy)', len(m2) == 1 and m2[0]['w'] == 2000 and m2[0]['id'] != M1, m2)
-check('…the grid, the cover and the stickers', nb.get('grid', {}).get('sq') == 80 and len(nb.get('covers', [])) == 1 and sorted(x['s'] for x in nb.get('stickers', [])) == ['b:campfire', 'b:chest', 'u:' + OWN], nb)
+# (the chest lies under the scene's fog: since #352 it's only on the DM's board, in fogged, like the lurker)
+check('…the grid, the cover and the stickers', nb.get('grid', {}).get('sq') == 80 and len(nb.get('covers', [])) == 1 and sorted(x['s'] for x in nb.get('stickers', [])) == ['b:campfire', 'u:' + OWN]
+      and [x['s'] for x in (r.get('fogged') or {}).get('s', [])] == ['b:chest'], [nb, r.get('fogged')])
 check('…the fog, on the new map', list((nb.get('fog') or {}).keys()) == [m2[0]['id'] if m2 else ''] and nb['fog'][m2[0]['id']] == LEFT, nb.get('fog'))
 check('…the character on its square', any(t['id'] == ca['id'] and t['x'] == 15 and t['y'] == 6 for t in nb.get('tokens', [])), nb.get('tokens'))
 f2 = req('GET', '/api/foes/fight?table=' + T2, tok=td)[1]['fight']

@@ -28,7 +28,7 @@ function trClean(v){
   if (!v || typeof v !== 'object' || !+v.since || !Array.isArray(v.list)) return null;
   if (+v.at && Date.now() - +v.at > TR_STALE) return null;
   const list = v.list.filter(x => x && typeof x.n === 'string' && x.n).slice(0, 30)
-    .map(x => ({ n: x.n, t: Number.isInteger(x.t) ? x.t : null, c: typeof x.c === 'string' ? x.c : '', b: x.b === true }));   // b: an enemy at half HP or below (DM tools phase 3: a yes/no, never a number)
+    .map(x => ({ n: x.n, t: Number.isInteger(x.t) ? x.t : null, c: typeof x.c === 'string' ? x.c : '', b: x.b === true, d: x.d === true }));   // b: an enemy at half HP or below (DM tools phase 3: a yes/no, never a number); d: a Name only enemy that's down (#290)
   return { since: +v.since, round: Math.max(1, Math.floor(+v.round) || 1), cur: list.length ? Math.min(list.length - 1, Math.max(0, Math.floor(+v.cur) || 0)) : 0, list };
 }
 // is it this character's turn in t?
@@ -103,7 +103,7 @@ function trStrip(){
   const next = n > 1 && !mine && L[(T.cur + 1) % n].c === me;
   const who = !n ? '{{sheet.turns.rollInit}}' : mine ? '<b>{{sheet.turns.yourTurn}}</b>' : '{{sheet.turns.theirTurn name=' + esc(L[T.cur].n) + '}}';
   const list = TR.open ? '<ol class="turnlist" id="turnlist">' + L.map((x, i) => '<li class="' + (i === T.cur ? 'on' : '') + (x.c === me ? ' me' : '') + '"' + (i === T.cur ? ' aria-current="true"' : '') + '>'
-      + '<span class="turnn">' + esc(x.n) + (x.c === me ? ' <span class="small muted">{{sheet.turns.you}}</span>' : '') + (x.b ? ' <span class="turnb small" title="{{attr:sheet.turns.bloodiedHelp}}">🩸&nbsp;{{sheet.turns.bloodied}}</span>' : '') + '</span>'
+      + '<span class="turnn">' + esc(x.n) + (x.c === me ? ' <span class="small muted">{{sheet.turns.you}}</span>' : '') + (x.b ? ' <span class="turnb small" title="{{attr:sheet.turns.bloodiedHelp}}">🩸&nbsp;{{sheet.turns.bloodied}}</span>' : '') + (x.d ? ' <span class="turnd small muted">{{sheet.turns.down}}</span>' : '') + '</span>'
       + (x.t === null ? '<b class="turnt hid" title="{{attr:sheet.turns.hiddenNum}}" aria-label="{{attr:sheet.turns.hiddenNum}}">?</b>' : '<b class="turnt">' + x.t + '</b>') + '</li>').join('') + '</ol>'
       + '<p class="small muted turnnote">{{sheet.turns.note}}</p>' : '';
   return '<div class="turnstrip' + (mine ? ' mine' : '') + (TR.open ? ' open' : '') + '"><button type="button" class="turnbar" data-act="trtoggle" aria-expanded="' + TR.open + '"' + (TR.open ? ' aria-controls="turnlist"' : '') + ' aria-label="{{attr:sheet.turns.title}}: ' + esc(trSaid(T)) + '">'

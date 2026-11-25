@@ -124,10 +124,25 @@ function picsOf(app, dm) {
 function fightRec(app, tableId) {
   try { const T = app.findRecordById("tables", tableId); return app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:dm}", { t: tableId, dm: T.getString("dm") }); } catch (_) { return null; }
 }
-// The enemies under fog kept for the DM (#338; foe_fights.fogged): {t: their tokens, f: their summaries}
+// The enemies under fog kept for the DM (#338; foe_fights.fogged): {t: their tokens, f: their summaries, s: the
+// stickers under fog (#352; Menno, 25 Nov: hidden from players like enemies)}
 function fogOf(fr) {
   const f = fr ? J(fr, "fogged") : null;
-  return { t: f && Array.isArray(f.t) ? f.t.filter(x => x && typeof x.id === "string") : [], f: f && Array.isArray(f.f) ? f.f : [] };
+  return { t: f && Array.isArray(f.t) ? f.t.filter(x => x && typeof x.id === "string") : [], f: f && Array.isArray(f.f) ? f.f : [],
+    s: f && Array.isArray(f.s) ? f.s.filter(x => x && typeof x.id === "string") : [] };
+}
+// Sorts the stickers (#352) as split() does the enemies: pub the board's (what players read), hid those kept for the
+// DM. A sticker whose middle is under fog is the DM's only: it leaves the board players read, and comes back (at the
+// end) when the fog lifts. A square of w squares: its height isn't known here (the picture's), its middle is near enough.
+function splitStickers(pub, hid, idx, grid) {
+  const FG = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fog.js");
+  const seen = new Set(), shown = [], fog = [];
+  for (const k of (Array.isArray(pub) ? pub : []).concat(Array.isArray(hid) ? hid : [])) {
+    if (!k || typeof k.id !== "string" || seen.has(k.id)) continue;
+    seen.add(k.id);
+    (FG.under(idx, grid, { x: k.x, y: k.y, sz: Number(k.w) || 1 }) ? fog : shown).push(k);
+  }
+  return { pub: shown, hid: fog };
 }
 // a board's maps as the fog checks need them, read through app (inside a transaction: tx)
 const mapsIn = (app, boardId) => app.findRecordsByFilter("board_maps", "board = {:b}", "order", 5, 0, { b: boardId }).map(m => ({
@@ -149,6 +164,7 @@ function syncFoes(app, tableId, rec, fight, fr, maps) {
   const ms = maps || mapsIn(app, rec.id), fog = FG.keepFor(J(rec, "fog") || {}, ms);
   const sp = FG.split(hadTokens, had.t, FG.index(fog, ms), J(rec, "grid") || bu.DEFAULT_GRID, allowed);
   const under = sp.hid.map(t => t.id), wasUnder = had.t.map(t => t.id);
+  const sk = splitStickers(J(rec, "stickers") || [], had.s, FG.index(fog, ms), J(rec, "grid") || bu.DEFAULT_GRID);
   const foes = bu.foesSummary(FG.fogHidden(fight, under), pics);
   let tokens = sp.tokens, board = false;
   const hadFog = J(rec, "fog") || {};
@@ -169,10 +185,16 @@ function syncFoes(app, tableId, rec, fight, fr, maps) {
     }
     rec.set("foes", foes); rec.set("tokens", tokens); rec.set("v", rec.getInt("v") + 1);
   }
-  const keep = { t: sp.hid, f: fight ? bu.foesSummary({ types: fight.types, copies: (fight.copies || []).filter(c => c && under.indexOf(c.id) >= 0) }, pics) : [] };
+  // the stickers under fog (#352) leave the players' board in the same save (and its v goes up once)
+  if (!bu.sameJson(J(rec, "stickers") || [], sk.pub)) { if (!board) rec.set("v", rec.getInt("v") + 1); rec.set("stickers", sk.pub); board = true; }
+  const keep = { t: sp.hid, f: fight ? bu.foesSummary({ types: fight.types, copies: (fight.copies || []).filter(c => c && under.indexOf(c.id) >= 0) }, pics) : [], s: sk.hid };
   let fogChanged = false;
+  if (!fr && sk.hid.length && dm) {   // no fight at this table yet: one (empty) to keep the DM's hidden stickers in
+    fr = new Record(app.findCollectionByNameOrId("foe_fights"));
+    fr.set("table", tableId); fr.set("dm", dm); fr.set("v", 0); fr.set("data", { types: {}, copies: [], num: {}, init: {}, lair: false });
+  }
   if (fr && !bu.sameJson(had, keep)) { fr.set("fogged", keep); fogChanged = true; }
-  return { board, fog: fogChanged, under, fresh: under.filter(id => wasUnder.indexOf(id) < 0), shown: wasUnder.filter(id => under.indexOf(id) < 0) };
+  return { board, fog: fogChanged, fr, under, fresh: under.filter(id => wasUnder.indexOf(id) < 0), shown: wasUnder.filter(id => under.indexOf(id) < 0) };
 }
 // Inside a board route's transaction, after a change that may put an enemy under fog or take one out (a move, an Undo
 // or Redo, the DM's layout, the fog itself): syncFoes on rec in memory (the route saves rec once, after), the fight
@@ -180,8 +202,9 @@ function syncFoes(app, tableId, rec, fight, fr, maps) {
 // fr: the fight record when the caller has already changed it in memory.
 function fogStep(tx, T, rec, maps, fr) {
   if (!fr) fr = fightRec(tx, T.id);
-  if (!fr && !(J(rec, "tokens") || []).some(t => t && t.k === "f")) return { fr: null, board: false };
+  if (!fr && !(J(rec, "tokens") || []).some(t => t && t.k === "f") && !(J(rec, "stickers") || []).length) return { fr: null, board: false };
   const fight = fr ? J(fr, "data") : null, r = syncFoes(tx, T.id, rec, fight, fr, maps);
+  fr = r.fr;
   if (fr && r.fog) tx.save(fr);
   turnsAfterFog(tx, T, fight, r.fresh);
   return { fr, board: r.board };
@@ -204,7 +227,7 @@ function foesToBoard(app, tableId, fight, fr) {
   if (fr === undefined) fr = fightRec(app, tableId);
   if (fight === undefined) fight = fr ? J(fr, "data") : null;
   const r = syncFoes(app, tableId, rec, fight, fr);
-  if (r.fog) app.save(fr);     // the DM's list first: an enemy never leaves the board without being kept there (review, 24 Nov)
+  if (r.fog) app.save(r.fr);     // the DM's list first: an enemy never leaves the board without being kept there (review, 24 Nov)
   if (r.board) app.save(rec);
   return r.under;
 }
@@ -578,6 +601,7 @@ function dmHp(e) {
 //     from real dice); kept as res[character] = {t, ok: t >= dc}. Again after a reroll (Luck, Bless, Inspiration on
 //     the roll card): the newest total counts. A gone or ended ask: 400.
 //   op "end" {ask}: the asker or the DM closes it; the prompts still open on sheets go too.
+//   The ask's by is "dm" or the caster's character id (#352), never an account id: the whole table reads it.
 // Players see the characters' results (as they see the roll feed); a tablet only reads.
 const ABS = ["str", "dex", "con", "int", "wis", "cha"];
 const askId = () => "a" + $security.randomStringWithAlphabet(8, "abcdefghijklmnopqrstuvwxyz0123456789");
@@ -589,6 +613,19 @@ function askPlay(tx, cid, ask, endId, now) {
   s.ask = ask; s.at = s.at && typeof s.at === "object" ? s.at : {}; s.by = s.by && typeof s.by === "object" ? s.by : {};
   s.at.ask = Math.max(now, (Number(s.at.ask) || 0) + 1); s.by.ask = bu.DM_DEVICE;
   p.set("state", s); p.set("rev", p.getInt("rev") + 1); tx.save(p);
+}
+// who asked: "dm" or the caster's character id (#352: the table reads the ask, so no account id in it, as fx's by).
+// An ask stored before that holds the asker's account id: still theirs until it ends.
+// An open ask ends without results (a scene load, #352): its prompts leave the sheets. The caller saves rec.
+function endAsk(tx, rec) {
+  const cur = J(rec, "ask");
+  if (cur && cur.id) for (const cid of cur.c || []) askPlay(tx, cid, null, cur.id, Date.now());
+  rec.set("ask", null);
+}
+function askedBy(tx, cur, me) {
+  if (!cur || !cur.by || cur.by === "dm") return false;
+  if (cur.by === me) return true;
+  try { return tx.findRecordById("characters", cur.by).getString("owner") === me; } catch (_) { return false; }
 }
 function saves(e) {
   const at = access(e), b = e.requestInfo().body || {}, op = String(b.op || "");
@@ -606,7 +643,7 @@ function saves(e) {
       let mine = false; if (f.by !== "dm") { try { mine = tx.findRecordById("characters", f.by).getString("owner") === at.me; } catch (_) {} }
       if (!at.isDm && !mine) { why = "askNotYours"; return; }
       // an open ask is replaced only by the DM or the one who asked it (review: a player must not wipe the DM's results)
-      if (cur && cur.id && !at.isDm && cur.by !== at.me) { why = "askBusy"; return; }
+      if (cur && cur.id && !at.isDm && !askedBy(tx, cur, at.me)) { why = "askBusy"; return; }
       // every ask rewrites the trackers of everyone inside: a few a minute per account is plenty at a table (review)
       if (!recent("board-ask:" + at.me, 10, 60000)) { why = "askMany"; return; }
       const dc = Number(b.dc), ab = String(b.ab || "");
@@ -615,7 +652,7 @@ function saves(e) {
       const c = ids.filter(id => kind(id) === "c").slice(0, 12), fo = ids.filter(id => kind(id) === "f").slice(0, 30);
       if (!c.length && !fo.length) { why = "askEmpty"; return; }
       if (cur && cur.id) for (const cid of cur.c || []) askPlay(tx, cid, null, cur.id, now);   // the one it replaces
-      const ask = { id: askId(), fx: f.id, sp: bu.name(f.sp), ab, dc, half: b.half === true, by: at.me, at: now, c, f: fo, res: {} };
+      const ask = { id: askId(), fx: f.id, sp: bu.name(f.sp), ab, dc, half: b.half === true, by: at.isDm ? "dm" : f.by, at: now, c, f: fo, res: {} };
       for (const cid of c) askPlay(tx, cid, { id: ask.id, t: at.t.id, sp: ask.sp, ab, dc, half: ask.half, at: now }, "", now);
       rec.set("ask", ask); rec.set("v", rec.getInt("v") + 1); tx.save(rec); out = ask; return;
     }
@@ -631,7 +668,7 @@ function saves(e) {
       rec.set("ask", cur); rec.set("v", rec.getInt("v") + 1); tx.save(rec); out = cur; return;
     }
     // end
-    if (!at.isDm && cur.by !== at.me) { why = "askNotYours"; return; }
+    if (!at.isDm && !askedBy(tx, cur, at.me)) { why = "askNotYours"; return; }
     for (const cid of cur.c || []) askPlay(tx, cid, null, cur.id, now);
     rec.set("ask", null); rec.set("v", rec.getInt("v") + 1); tx.save(rec); out = null;
   });
@@ -814,4 +851,4 @@ function foePic(e) {
   return null;
 }
 
-module.exports = { seatAcs, size, codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps };
+module.exports = { endAsk, seatAcs, size, codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps };

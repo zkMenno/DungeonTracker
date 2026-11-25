@@ -10,8 +10,8 @@
 // characters' tokens, foes: {types, copies, tok}: the enemies on the board, their fight entries and squares}. Loading
 // one replaces the board: its maps (new copies of the scene's files), grid, covers, fog, stickers and tokens. The
 // characters go back on their squares only where they sit at this table; the enemies join this table's fight as new
-// copies (the ones already in it stay there, off the board). Spell areas, summons, the shared undo history and this
-// turn's squares end. Just before, the board as it was is kept as the table's one Undo (kind "undo"), for a day.
+// copies (the ones already in it stay there, off the board). Spell areas, an open "Ask for saves", summons, the shared
+// undo history and this turn's squares end. Just before, the board as it was is kept as the table's one Undo (kind "undo"), for a day.
 // Scene notes (the DM's Scene Prep) are only ever in the DM's own list answer: never on the board, never live.
 
 const BUILT_IN = ["door", "chest", "trap", "light", "campfire", "barrel", "crate", "table", "ladder", "statue", "tree",
@@ -139,13 +139,15 @@ module.exports = { BUILT_IN, MAX_STICKERS, MAX_OWN, MAX_SCENES, NAME, NOTES, DAT
 
 // What a DM stores now, over all their tables (bytes): handout pictures, saved scenes (their map copies and data) and
 // sticker pictures. An Undo copy doesn't count (it's the board the DM already had, and goes within a day).
+const undoCut = () => new Date(Date.now() - UNDO_MS).toISOString().replace("T", " ");
 function storedBytes(app, dm) {
   let n = 0;
   for (const q of ["SELECT COALESCE(SUM(bytes), 0) AS n FROM board_handouts WHERE dm = {:d}",
-    "SELECT COALESCE(SUM(bytes), 0) AS n FROM board_scenes WHERE dm = {:d} AND kind = 'scene'",
+    // scenes, and the Undo copies of a load for the day they're kept (#352; an older one goes at the next load)
+    "SELECT COALESCE(SUM(bytes), 0) AS n FROM board_scenes WHERE dm = {:d} AND (kind = 'scene' OR updated > {:cut})",
     "SELECT COALESCE(SUM(bytes), 0) AS n FROM board_stickers WHERE dm = {:d}"]) {
     const row = new DynamicModel({ n: 0 });
-    try { app.db().newQuery(q).bind({ d: dm }).one(row); } catch (_) { return QUOTA; }   // can't count: as full (the Go side refuses too)
+    try { app.db().newQuery(q).bind({ d: dm, cut: undoCut() }).one(row); } catch (_) { return QUOTA; }   // can't count: as full (the Go side refuses too)
     n += +row.n || 0;
   }
   return n;
@@ -175,7 +177,7 @@ function snapshot(tx, T, rec, fr) {
   });
   const tokens = (B.J(rec, "tokens") || []).concat(B.fogOf(fr).t);
   const data = {
-    grid: B.J(rec, "grid") || { sq: 100, ox: 0, oy: 0, show: true }, covers: B.J(rec, "covers") || [], fog, stickers: cleanStickers(B.J(rec, "stickers")), maps,
+    grid: B.J(rec, "grid") || { sq: 100, ox: 0, oy: 0, show: true }, covers: B.J(rec, "covers") || [], fog, stickers: cleanStickers((B.J(rec, "stickers") || []).concat(B.fogOf(fr).s)), maps,   // those under fog too (#352)
     chars: tokens.filter(t => t && t.k === "c").map(t => Object.assign({ id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp }, typeof t.n === "string" ? { n: t.n } : {})),
     foes: enemiesOf(fr ? B.J(fr, "data") : null, tokens),
   };
@@ -244,7 +246,7 @@ function lay(tx, T, rec, sc, me, reuse) {
   }
   if (fr) {
     let clean = fd; try { clean = f.checkFight(fd); } catch (_) {}
-    fr.set("data", clean); fr.set("fogged", { t: [], f: [] }); fr.set("v", fr.getInt("v") + 1); tx.save(fr);   // every enemy on the board now; fogStep sorts them again
+    fr.set("data", clean); fr.set("fogged", { t: [], f: [], s: [] }); fr.set("v", fr.getInt("v") + 1); tx.save(fr);   // every enemy on the board now; fogStep sorts them again
   }
   const seated = tx.findRecordsByFilter("memberships", "table = {:t}", "", 0, 0, { t: T.id }).map(m => m.getString("character"));
   const now = Date.now(), covers = [];
@@ -258,6 +260,7 @@ function lay(tx, T, rec, sc, me, reuse) {
   rec.set("stickers", cleanStickers(data.stickers).filter(s => s.s.slice(0, 2) !== "u:" || own.has(s.s.slice(2))));
   rec.set("tokens", tokensFor(data, seated, ids, bu.checkToken));
   rec.set("fx", []); rec.set("undo", []); rec.set("redo", []); rec.set("turn", {});
+  B.endAsk(tx, rec);   // an open "Ask for saves" ends with its spell areas: the prompts leave the players' sheets (#352)
   rec.set("v", rec.getInt("v") + 1);
   // the players' summary of the enemies, and those under the scene's fog off their boards, in this same save
   fr = B.fogStep(tx, T, rec, null, fr).fr;
@@ -267,7 +270,7 @@ function lay(tx, T, rec, sc, me, reuse) {
 
 // An Undo older than a day goes (with its map copies): the DM's, any table
 function dropOldUndo(tx, me) {
-  const cut = new Date(Date.now() - UNDO_MS).toISOString().replace("T", " ");
+  const cut = undoCut();
   for (const r of tx.findRecordsByFilter("board_scenes", "dm = {:d} && kind = 'undo' && updated < {:c}", "", 0, 0, { d: me, c: cut })) tx.delete(r);
 }
 
