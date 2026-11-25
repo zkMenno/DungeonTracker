@@ -11,7 +11,7 @@
 // 3. The sticky bar: a big search field, Open all / Close all, the section names as chips (a row that scrolls sideways
 //    on phones) and, once you're reading, the section and subheading you're in.
 // 4. Search: live, on the sections' whole text (accents and case ignored, D&D shorthand like hp, ac, init, dc and short
-//    rest understood); matching sections stay and open, the rest hide, matches are highlighted (CSS Custom Highlight
+//    rest understood, and map-mode words like vtt, aoe and fow, #309); matching sections stay and open, the rest hide, matches are highlighted (CSS Custom Highlight
 //    API, where the browser has it), with a count and a friendly "nothing found" that opens the feedback form. "/"
 //    focuses it on a keyboard, Escape clears it.
 // 5. A floating "↑ Contents" button, bottom right, once you've scrolled away from the top.
@@ -142,7 +142,9 @@
   // D&D shorthand players type: each word also matches what it stands for (and the other way round)
   const SAME = [['hp', 'hit points', 'hit point'], ['ac', 'armour class', 'armor class', 'armour'], ['init', 'initiative'], ['dc', 'difficulty class', 'save dc'],
     ['short rest', 'rest'], ['long rest', 'rest'], ['temp', 'temporary'], ['thp', 'temporary hit points'], ['adv', 'advantage'], ['dis', 'disadvantage'],
-    ['conc', 'concentration'], ['spell slot', 'slots'], ['dm', 'dungeon master'], ['ddb', 'd&d beyond', 'dnd beyond'], ['pc', 'character'], ['npc', 'monster']]
+    ['conc', 'concentration'], ['spell slot', 'slots'], ['dm', 'dungeon master'], ['ddb', 'd&d beyond', 'dnd beyond'], ['pc', 'character'], ['npc', 'monster'],
+    // map mode (#309): what players call the board and its parts
+    ['vtt', 'board', 'battle map', 'map mode'], ['aoe', 'spell area', 'area'], ['fow', 'fog'], ['codm', 'co-dm'], ['tablet', 'central screen']]
     .map(g => g.map(fold));
   // the query as terms (a two-word shorthand like "short rest" stays one term), each with what may stand in for it
   function terms(q){
