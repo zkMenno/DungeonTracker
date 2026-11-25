@@ -48,6 +48,8 @@ One engine, two ways to run it:
     DDB_FIXTURES=tools/test/fixtures/ddb PB_BIN=/path/to/pocketbase bash tools/test.sh web   # what CI's Sunday browser run does
 On a machine that can't reach other sites, `TEST_OFFLINE_EXTERNAL=1` makes the claude.ai sheet tests refuse Google Fonts
 and take three.js from `web/three.min.js` instead of cdnjs (see `tools/test/lib.js`), so page loads don't hang.
+Claude workspaces reach Google Fonts and cdnjs through their proxy (25 Nov): leave it unset there. With it set, the
+system fonts stand in and three 320 px layout checks fail (header-row, filter-bar, hp-roll), which is not a bug.
 Paths and ports are environment variables with this machine's values as defaults (PB_BIN, APP_DIR, PB_WORK, PB_PORT,
 CHROMIUM, OUT, MAILSINK, MAILSINK_PORT: see the top of `tools/devserver.sh` and `tools/test.sh`). The fixtures are raw
 D&D Beyond answers for the characters the web tests use, all invented: Corwin Tidewell (900000001) and Pip Mossbottom
