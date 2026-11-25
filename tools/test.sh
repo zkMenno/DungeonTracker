@@ -17,6 +17,8 @@
 #                               AFFECTED_BASE, default origin/staging; a file no rule matches → everything). What a
 #                               merge chat runs (README "Deploy › Shipping"); the full suite runs weekly and before a
 #                               sensitive batch goes live.
+#   --parallel (any level)      the sheet tests run beside the server and web tests (#364; test-only, measured in the
+#                               Ready issue: under load a timing check can flake, so a failure there gets the usual re-run)
 #   --resume (after any level)  skip tests that already passed on this commit (and the same uncommitted changes),
 #                               going by test-timings.tsv: for a run a restart killed
 # Every run writes test-timings.tsv in the repo root (TIMINGS=… moves it; git ignores it): commit, test, seconds,
@@ -38,8 +40,8 @@
 # Order: build first (lint and every test use dist/); limits.py last, because it uses up this IP's sign-in allowance.
 set -u
 cd "$(dirname "$0")/.." || exit 1
-resume=0; args=()
-for a in "$@"; do if [ "$a" = --resume ]; then resume=1; else args+=("$a"); fi; done
+resume=0; parallel=0; args=()
+for a in "$@"; do case $a in --resume) resume=1;; --parallel) parallel=1;; *) args+=("$a");; esac; done
 part=${args[0]:-all}
 level=all   # smoke and affected run the "all" path, with t() skipping the tests they didn't pick
 case $part in smoke|affected) level=$part; part=all;; esac
@@ -189,7 +191,14 @@ fi
 # (sounds: what each kind of roll sounds like, the dice sets' sounds and your own uploads, §6d)
 # (home-dice: the front page's dice tray, which shares the sheet's dice code; dice-custom: "Make your own" dice, also on a
 # try-out sheet; both serve dist/web themselves, no PocketBase)
-[ "$part" = web ] || [ "$part" = server ] || [ "$part" = stress ] || for n in install-ua smoke notes-dialogs text-safety dice-memory dice-nowebgl header-row rests combat tips-star gear-fold class-extras combos-build roll-card own-dice own-roll-once sr-audience items gear-drop gear-favs sync-new-items item-text partial-sync sync-live sync-sections spells filter-bar death-saves free-roll hp-roll qr-sort menu-scroll menu-polish folds focus-rings arrivals conditions edges item-checks units review-fixes edge-cases edge-screens phone-fit sheet-320 keyboard-android core-stats header-scroll breakit-sheet worst-case escape-text escape-panels sync-edge sync-gear-marks fuzz-sheet fuzz-play props engine-guards throw sounds dice-custom home-dice grow apptester03 apptester04 apptester05 apptester06 notch-gap sheet-a11y board-scenes; do t "$n" "$n" node "tools/test/$n.js"; done
+sheet_tests(){ for n in install-ua smoke notes-dialogs text-safety dice-memory dice-nowebgl header-row rests combat tips-star gear-fold class-extras combos-build roll-card own-dice own-roll-once sr-audience items gear-drop gear-favs sync-new-items item-text partial-sync sync-live sync-sections spells filter-bar death-saves free-roll hp-roll qr-sort menu-scroll menu-polish folds focus-rings arrivals conditions edges item-checks units review-fixes edge-cases edge-screens phone-fit sheet-320 keyboard-android core-stats header-scroll breakit-sheet worst-case escape-text escape-panels sync-edge sync-gear-marks fuzz-sheet fuzz-play props engine-guards throw sounds dice-custom home-dice grow apptester03 apptester04 apptester05 apptester06 notch-gap sheet-a11y board-scenes; do t "$n" "$n" node "tools/test/$n.js"; done; }
+# --parallel: the sheet tests (no server: file pages and their own static servers) run beside the web tests, so the
+# fixed waits of one overlap the other's work on 2 cores. Their output goes to a log, shown at the end of the run.
+sheet_pid=; SHEET_LOG="${OUT:-/tmp/sheet-tests}-sheets.log"; SHEET_FAIL="$TIMINGS.sheetfail"
+if [ "$part" = web ] || [ "$part" = server ] || [ "$part" = stress ]; then :
+elif [ $parallel = 1 ]; then mkdir -p "$(dirname "$SHEET_LOG")"; ( fail=0; sheet_tests; echo $fail > "$SHEET_FAIL" ) > "$SHEET_LOG" 2>&1 & sheet_pid=$!
+  echo "(parallel: the sheet tests run beside the web tests, log $SHEET_LOG)"
+else sheet_tests; fi
 
 # ── Web app tests ───────────────────────────────────────────────────────────────────────────────────────────
 # The service worker across two builds: needs no PocketBase (it serves copies of dist/web itself).
@@ -279,6 +288,8 @@ elif [ -x "$PB_BIN" ]; then
   fi
 else echo; echo "(web tests skipped: no PocketBase binary)"; fi
 
+if [ -n "$sheet_pid" ]; then wait "$sheet_pid"; step "the sheet tests (ran beside the web tests)"; grep -v '^$' "$SHEET_LOG"
+  [ "$(cat "$SHEET_FAIL" 2>/dev/null)" = 0 ] || fail=1; fi
 summary
 echo; [ $fail = 0 ] && echo "ALL GREEN${level:+ ($level)}" || echo "SOMETHING FAILED"
 exit $fail
