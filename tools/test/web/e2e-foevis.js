@@ -10,7 +10,7 @@
 // DM's own board the goblin waits in the tray, marked hidden; the wolf's pop shows its choice; a tap on the goblin in
 // the tray puts it on the map and shows it to the players again. Screenshots: foevis-*.png in $OUT.
 // Run: node tools/test/web/e2e-foevis.js [server URL], or through bash tools/verify.sh e2e-foevis.
-const { chromium } = require('playwright'), watch = require('./watch');
+const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 (async () => {
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
@@ -27,7 +27,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const d = await make('fvd' + t + '@example.test', { width: 1280, height: 800 });
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
   await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Ambush night'); await d.click('#dmmakego');
-  await d.waitForSelector('#dmturns', { timeout: 15000 });
+  await d.waitForSelector('#dmturns', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat');
   const code = await d.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
   await a.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await a.waitForSelector('#srcode'); await a.fill('#srcode', code); await a.press('#srcode', 'Enter');
   await a.waitForFunction(() => SR.table && SR.table.kind === 'code' && SR.unsub, null, { timeout: 10000 }).catch(() => {});
@@ -123,7 +123,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await pick(firstId, 'h');
   const sentOk = await a.waitForFunction(() => (TR.turns && TR.turns.list || []).length === 2, null, { timeout: 5000 }).then(() => true).catch(() => false);
   ok('the DM hides the first row (' + o[0].n + ') while it\'s ' + onName + '\'s turn; the players\' strip has two rows', sentOk && o.findIndex(x => x.on) === 1, { o, rows: await rows() });
-  await d.reload(); await d.waitForSelector('#dmturns'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 3, null, { timeout: 10000 });
+  await d.reload(); await d.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d, 'combat'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 3, null, { timeout: 10000 });
   // waits for the right row (the screen paints again as each feed comes in); a wrong row stays wrong and times out
   await d.waitForFunction(n => { const li = document.querySelector('#dmturns .dmturnl li.on .dmtn'); return li && li.textContent === n; }, onName, { timeout: 4000 }).catch(() => {});
   const after = await order();

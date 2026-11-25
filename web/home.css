@@ -1294,6 +1294,76 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .dmmain .sech{margin:0}
 .dmmain p{margin:0}
 .dmfield{display:grid;gap:4px}
+/* the DM screen's header, tabs and Your dice over the page (#357; spec: the project doc claude/dm-screen-spec.md).
+   body.dmtabbed: a table is showing (web/dm.js paint). Laptop: ~1180 px, two columns per tab from 960 px. Phone:
+   emoji over a short word in one row of five, and a round 🎲 (safe-area aware) with room under the last card. */
+body.dmtabbed main.dmmain{max-width:1180px;box-sizing:border-box}
+body.dmtabbed .top{max-width:1180px;box-sizing:border-box}
+body.dmtabbed .foot{max-width:1148px}
+.dmhead{grid-template-columns:minmax(0,1fr) auto !important;align-items:center}
+.dmheadt{min-width:0;display:grid;gap:2px}
+.dmname{margin:0;font-size:1.375rem;overflow-wrap:anywhere;text-wrap:balance}
+.dmheadb{gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.dmtabs{flex-wrap:nowrap}
+.dmtabs button{transition:transform var(--t-press) var(--ease-out);display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.dmpanel{display:grid;gap:14px;min-width:0}
+.dmpanel[hidden]{display:none}
+.dmcols,.dmcol{display:grid;gap:14px;min-width:0;align-content:start;grid-template-columns:minmax(0,1fr)}
+@media (min-width:960px){
+  .dmcols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+  .dmcols-combat{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+  .dmcols-rolls{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+}
+.dmolast .srlist{margin:0}
+/* the Overview's party (#357 B2): a row per seat, HP bar grows by scaleX (DESIGN.md §4), numbers tabular */
+.dmopl{list-style:none;margin:0;padding:0;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:960px){ .dmopl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} }
+.dmoprow{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n num" "bar bar" "c c";gap:4px 10px;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line);color:var(--ink);text-decoration:none;min-height:44px;box-sizing:border-box}
+a.dmoprow{transition:border-color var(--t-fade) var(--ease),transform var(--t-press) var(--ease-out)}
+@media (hover:hover) and (pointer:fine){ a.dmoprow:hover{border-color:var(--brass)} }
+a.dmoprow:active{transform:scale(.97)}
+.dmopn{grid-area:n;font-weight:700;min-width:0;overflow-wrap:anywhere}
+.dmopnum{grid-area:num;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.dmoptemp{color:var(--sea,var(--brass))}
+.dmopac{color:var(--muted)}
+.dmopbar{grid-area:bar;height:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 12%,transparent);overflow:hidden}
+.dmopbar>span{display:block;height:100%;background:var(--good,#3c8d5a);transform-origin:left center}
+.dmopbar.low>span{background:var(--warn,#c9a227)}
+.dmopbar.down>span{background:var(--hp,#c0392b)}
+.dmopc{grid-area:c;color:var(--muted);overflow-wrap:anywhere}
+@media (max-width:380px){ .dmoprow{grid-template-columns:minmax(0,1fr);grid-template-areas:"n" "num" "bar" "c"} .dmopnum{text-align:left;white-space:normal} }
+.dmseated p{overflow-wrap:anywhere}
+.dmturnl .dmtn{min-width:0;overflow-wrap:anywhere}
+.dmturnl .dmtt{font-variant-numeric:tabular-nums}
+/* Your dice over the page: a sheet from the bottom (an occasional open: 280 ms, --ease-drawer), its backdrop fades */
+.dmsheetbg{position:fixed;inset:0;z-index:39;background:rgba(0,0,0,.45);transition:opacity var(--t-sheet) var(--ease-out)}
+.dmsheet{position:fixed;z-index:40;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;max-height:88dvh;overflow:auto;overscroll-behavior:contain;
+  box-sizing:border-box;padding:8px 8px calc(8px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;background:var(--bg);border:1px solid var(--line);border-bottom:0;
+  box-shadow:0 -12px 40px rgba(0,0,0,.35);display:grid;gap:8px;transition:transform var(--t-sheet) var(--ease-drawer),opacity var(--t-sheet) var(--ease-out)}
+.dmsheetbar{justify-content:flex-end}
+main.dmmain:has(.dmsheet){z-index:3}   /* over the site's top bar (z 2) while the tray is open */
+@starting-style{ .dmsheet{transform:translateY(100%)} .dmsheetbg{opacity:0} }
+@media (prefers-reduced-motion:reduce){ .dmsheet{transition:opacity 150ms ease} @starting-style{ .dmsheet{transform:none;opacity:0} } }
+/* the round 🎲: phones only (a laptop has the header button) */
+.dmfab{display:none}
+@media (max-width:719px){
+  .dmdicebtn{display:none}
+  .dmfab{display:grid;place-items:center;position:fixed;z-index:30;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));
+    width:56px;height:56px;border-radius:50%;border:1px solid var(--brass);background:var(--brass);color:var(--bg);font-size:1.625rem;cursor:pointer;
+    box-shadow:0 8px 24px rgba(0,0,0,.35);transition:transform var(--t-press) var(--ease-out);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+  .dmfab[hidden]{display:none}
+  .dmfab:active{transform:scale(.97)}
+  .dmfab:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+  body.dmtabbed #dm{padding-bottom:80px}
+  .dmhead{grid-template-columns:minmax(0,1fr) !important}
+  .dmheadb{justify-content:flex-start}
+}
+@media (max-width:600px){
+  .dmtabs{padding:4px;gap:4px;border-radius:16px}
+  .dmtabs button{flex:1 1 0;flex-direction:column;gap:0;padding:4px 2px;font-size:.75rem;line-height:1.15;min-height:44px;border-radius:12px}   /* (12 px: a pill this narrow turns into a circle the word spills out of) */
+  .dmtabs .dmte{font-size:1.125rem}
+}
+@media (max-width:360px){ .dmtabs{gap:2px;padding:4px 2px} .dmtabs button{padding:4px 0;font-size:.625rem;letter-spacing:-.01em} }
 /* the enemy's own token picture (#278 job 2): a round preview on a checkerboard, so a see-through background reads as one */
 .foepic{margin-bottom:8px}
 #foepiclab{font-weight:600}   /* reads like the form's other field names (they are labels) */
@@ -1351,19 +1421,19 @@ details.dmbecome:not([open]){gap:0}
 .dmrd s{opacity:.6}
 .dmrt{grid-column:2;grid-row:1/span 2;font-size:2rem;font-family:var(--f-num,inherit);font-variant-numeric:tabular-nums;display:grid;justify-items:center;line-height:1}
 .dmrt small{font-size:.7rem;font-weight:400;color:var(--muted)}
-.dmfeed .srlist{display:grid;gap:2px}
-.dmfeed .rlrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"t who tot" "t what tot";gap:0 10px;padding:8px 4px;border-top:1px solid var(--line);align-items:center}
-.dmfeed .rlrow:first-child{border-top:0}
-.dmfeed .srt{grid-area:t;color:var(--muted);font-size:.8rem}
-.dmfeed .srwho{grid-area:who;font-weight:700}
-.dmfeed .srwhat{grid-area:what;display:grid;grid-template-columns:minmax(0,1fr);min-width:0;font-size:.9rem;overflow-wrap:anywhere}
-.dmfeed .srline{color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}   /* a 3 × d100 line after a reload wraps instead of widening the page */
-.dmfeed .srline s{opacity:.6}
-.dmfeed .srtot{grid-area:tot;font-size:1.4rem;font-weight:700;font-family:var(--f-num,inherit)}
-.dmfeed .rlrow.hid .srwhat{color:var(--muted);font-style:italic}
-.dmfeed .rlrow.dmonly{background:color-mix(in srgb,var(--brass) 7%,transparent);border-radius:8px}
-.dmfeed .rlrow.nat20 .srtot{color:var(--brass)}
-.dmfeed .rlrow.nat1 .srtot{color:var(--hp,#c0392b)}
+.dmfeed .srlist,.dmolast .srlist{display:grid;gap:2px}
+.dmfeed .rlrow,.dmolast .rlrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"t who tot" "t what tot";gap:0 10px;padding:8px 4px;border-top:1px solid var(--line);align-items:center}
+.dmfeed .rlrow:first-child,.dmolast .rlrow:first-child{border-top:0}
+.dmfeed .srt,.dmolast .srt{grid-area:t;color:var(--muted);font-size:.8rem}
+.dmfeed .srwho,.dmolast .srwho{grid-area:who;font-weight:700}
+.dmfeed .srwhat,.dmolast .srwhat{grid-area:what;display:grid;grid-template-columns:minmax(0,1fr);min-width:0;font-size:.9rem;overflow-wrap:anywhere}
+.dmfeed .srline,.dmolast .srline{color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}   /* a 3 × d100 line after a reload wraps instead of widening the page */
+.dmfeed .srline s,.dmolast .srline s{opacity:.6}
+.dmfeed .srtot,.dmolast .srtot{grid-area:tot;font-size:1.4rem;font-weight:700;font-family:var(--f-num,inherit)}
+.dmfeed .rlrow.hid .srwhat,.dmolast .rlrow.hid .srwhat{color:var(--muted);font-style:italic}
+.dmfeed .rlrow.dmonly,.dmolast .rlrow.dmonly{background:color-mix(in srgb,var(--brass) 7%,transparent);border-radius:8px}
+.dmfeed .rlrow.nat20 .srtot,.dmolast .rlrow.nat20 .srtot{color:var(--brass)}
+.dmfeed .rlrow.nat1 .srtot,.dmolast .rlrow.nat1 .srtot{color:var(--hp,#c0392b)}
 .dmtag{font-size:.75rem;font-weight:600;color:var(--brass);white-space:nowrap}
 .onbdm{max-width:520px;margin:12px auto 0;text-align:center}
 .dmkick{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
