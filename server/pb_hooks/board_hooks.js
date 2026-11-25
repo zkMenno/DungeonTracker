@@ -448,8 +448,12 @@ function joinWait(e) {
     return e.json(200, { waiting: true });
   }
   if (!guestLive($app, g, g.getString("table"))) throw gone();
-  // the session goes out once: the ticket is cleared, so a copy of it can't fetch a second one later
-  g.set("ticket", ""); $app.save(g);
+  // the session goes out once: the ticket is cleared in a transaction, so a copy of it (or two asks at once) can't
+  // fetch a second one (review, 25 Nov)
+  let once = false;
+  $app.runInTransaction(tx => { let x = null; try { x = tx.findFirstRecordByFilter("board_guests", "id = {:id} && ticket = {:h}", { id: g.id, h: ticketHash(t) }); } catch (_) {}
+    if (!x) return; x.set("ticket", ""); tx.save(x); once = true; });
+  if (!once) throw gone();
   return e.json(200, { token: g.newAuthToken(), kind: g.getString("kind"), record: { id: g.id, collectionName: "board_guests", table: g.getString("table"), kind: g.getString("kind") }, table: g.getString("table"), expires: new Date(l.getString("expires").replace(" ", "T")).toISOString() });
 }
 

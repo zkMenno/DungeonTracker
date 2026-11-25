@@ -103,6 +103,8 @@ check('set-up: a code table, a DM, three seated players, two maps (one hidden), 
 # what never reaches a screen: a DM journal note and a scene's DM notes
 req('POST', '/api/journal', {'table': T, 'op': 'add', 'text': 'JOURNAL-SECRET the ogre is the mayor'}, td)
 req('POST', '/api/board/scene', {'table': T, 'op': 'save', 'name': 'Cellar', 'notes': 'SCENE-SECRET trapdoor under the rug'}, td)
+s, r = req('POST', '/api/board/handout', {'table': T, 'op': 'note', 'title': 'Map of the cellar', 'note': 'A trapdoor'}, td)
+HO = ((req('GET', '/api/collections/board_handouts/records?filter=' + urllib.parse.quote('table="%s"' % T), tok=_su())[1] or {}).get('items') or [{}])[0].get('id', '')
 SECRETS = ['rlogre', 'Secret Ogre', 'rllurk', 'Lurker', 'JOURNAL-SECRET', 'SCENE-SECRET', HIDDEN_MAP, '"hp": 20', '"max": 20', '"ac"']
 
 def wait_for(ticket, tok=None):
@@ -218,8 +220,7 @@ for what, body, path in [('move', {'id': ca['id'], 'x': 2, 'y': 2}, '/api/board/
 no_secrets('spectator', SP)
 # live updates: the board's own topics only, never the fight or a sheet (dropped by server/realtime_guard.go)
 lv = Live(SP, ['boards/' + BID, 'foe_fights/' + FID])
-lvd = Live(td, ['foe_fights/' + FID])
-time.sleep(0.3)
+lvd = Live(td, ['foe_fights/' + FID])   # (both are subscribed once Live returns: its POST /api/realtime answered)
 fight['copies'][0]['hp'] = 13; req('POST', '/api/foes/fight', {'table': T, 'fight': fight}, td)
 req('POST', '/api/board/move', {'table': T, 'id': cb['id'], 'x': 7, 'y': 4}, td)   # and a token moves: the board changes
 check('the DM\'s own page gets the fight\'s live update', lvd.got(lambda e: (e.get('record') or {}).get('id') == FID))
@@ -256,6 +257,8 @@ tab = req('GET', '/api/collections/tables/records/' + T, tok=_su())[1]
 check('co-DM: can\'t remove the DM (404, the DM stays)', s == 404 and tab.get('dm') == idd and tab.get('codm') == ic, [s, tab.get('dm'), tab.get('codm')])
 s, r = req('POST', '/api/journal', {'table': T, 'op': 'list'}, tc); check('co-DM: not the DM\'s journal', s == 404 or 'JOURNAL-SECRET' not in json.dumps(r), [s, r])
 s, r = req('POST', '/api/board/scene', {'table': T, 'op': 'list'}, tc); check('co-DM: …nor the DM\'s scenes', s == 404 or 'SCENE-SECRET' not in json.dumps(r), [s, r])
+s, r = req('POST', '/api/board/handout', {'table': T, 'op': 'remove', 'id': HO or 'x' * 15}, tc); check('co-DM: can\'t remove the DM\'s handout (404, the handouts set-up stays the DM\'s)', s == 404, [s, r])
+s, r = req('POST', '/api/board/sticker', {'table': T, 'op': 'list'}, tc); check('co-DM: …nor reach the DM\'s stickers (404)', s == 404, [s, r])
 s, r = req('POST', '/api/board/layout', {'table': T, 'locked': True}, tb); check('a plain player still can\'t lock (404)', s == 404, s)
 
 # the co-DM leaves the table: no longer co-DM. A new DM: no co-DM.
@@ -263,6 +266,13 @@ mem = req('GET', '/api/collections/memberships/records?filter=' + urllib.parse.q
 req('DELETE', '/api/collections/memberships/records/' + mem['id'], tok=_su())
 check('the co-DM leaves the table: the table has no co-DM', not req('GET', '/api/collections/tables/records/' + T, tok=_su())[1].get('codm'))
 s, _ = req('POST', '/api/board/layout', {'table': T, 'locked': True}, tc); check('…and they can\'t lock the board any more (404)', s == 404, s)
+# even if the table still named them (the hook failed): the read rules and the map routes ask for a seat too
+req('PATCH', '/api/collections/tables/records/' + T, {'codm': ic}, _su())
+s, _ = req('GET', '/api/collections/foe_fights/records/' + FID, tok=tc); check('a co-DM with no seat (named, but gone): no fight (404)', s == 404, s)
+s, r = req('GET', '/api/collections/board_maps/records?filter=' + urllib.parse.quote('board="%s"' % BID), tok=tc); check('…no hidden map', s == 200 and HIDDEN_MAP not in json.dumps(r), r)
+s, _ = upmap(T, tc); check('…no map upload (404)', s == 404, s)
+s, _ = req('POST', '/api/board/open', {'table': T}, tc); check('…no board (404)', s == 404, s)
+req('PATCH', '/api/collections/tables/records/' + T, {'codm': ''}, _su())
 req('POST', '/api/tables/codm', {'table': T, 'character': cb['id']}, td)
 check('(the DM names Corwin\'s player)', req('GET', '/api/collections/tables/records/' + T, tok=_su())[1].get('codm') == ib)
 req('PATCH', '/api/collections/tables/records/' + T, {'dm': io_}, _su())
