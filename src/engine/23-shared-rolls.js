@@ -147,7 +147,8 @@ const ownRedoBtn = srv => {
   const L = ownLast; if (!L || (L.srv || null) !== (srv || null)) return '';
   // an aimed attack's HIT or MISS is answered (and the server keeps it): not offered. Its damage is (the land follows)
   if (L.spec.kind === 'attack' && ((srv && srv.tn) || (typeof cur !== 'undefined' && cur && cur.aim && cur.aim.tn))) return '';
-  return '<div class="nextrow redorow"><button type="button" class="btn small mine" data-act="ownredo">✍️ {{rolls.own.redo}}</button></div>';
+  // (Menno 25 Nov: a line saying what it's for on the left, so the row isn't a lone button with empty space beside it)
+  return '<div class="nextrow redorow"><span class="redolead">{{rolls.own.redoLead}}</span><button type="button" class="btn small mine" data-act="ownredo">✍️ {{rolls.own.redo}}</button></div>';
 };
 // The correction sits once, right under the card's numbers (the To hit line, the weapon's damage line, the Hit dice
 // line), where srMark puts it (#367, Menno 25 Nov: "below where the numbers are"). The card has no other copy: the rows'

@@ -486,11 +486,12 @@
       "Keep it short: it sits on a button beside another one."
     ],
     "mineLabel": "Screen-reader label of that button ({what} = the roll, e.g. Second Wind)",
+    "redoLead": "Words on the left of that button, under a roll card's numbers (the button itself: own.redo)",
     "redo": [
       "Button once under the numbers of a roll card just made (heals, damage, hit dice, initiative, attacks, spells): type your real roll instead; the app's number is undone (the heal, the damage) and yours is used",
       "Keep it short: it sits on a button."
     ],
-    "redoTitle": "Title of the entry box opened by “Use my roll instead”",
+    "redoTitle": "Title of the entry box opened by “Enter my roll”",
     "redoHint": "The line under that title",
     "keep": [
       "Button in that box: keep the app's roll, close the box",

@@ -55,7 +55,9 @@ withBrowser(async browser => {
   const appHp = await p.evaluate(() => S.hp);
   check('the app healed by its own roll', appHp > 3, appHp);
   check('the card offers "✍️ I rolled physical dice" once, under its numbers', await under(p) === 'ok', await under(p));
-  check('…with those words', /I rolled physical dice/.test(await p.evaluate(() => document.querySelector('#dock [data-act="ownredo"]').textContent)));
+  const redoRow = await p.evaluate(() => { const b = document.querySelector('#dock [data-act="ownredo"]'), r = b.closest('.redorow'), l = r.querySelector('.redolead');
+    return { lead: l && l.textContent, btn: b.textContent, leftOf: !!l && l.getBoundingClientRect().right <= b.getBoundingClientRect().left + 1 }; });
+  check('…its row reads "I rolled physical dice" on the left, the button "✍️ Enter my roll" on the right', redoRow.lead === 'I rolled physical dice' && /✍️ Enter my roll/.test(redoRow.btn) && redoRow.leftOf, redoRow);
   await click(p, '#dock [data-act="ownredo"]'); await p.waitForTimeout(250);
   check('the entry’s boxes bring up the number keyboard on phones (inputmode numeric)', await numericKeys(p));
   check('it opens the entry, titled for a roll instead, with Cancel', JSON.stringify(await boxes(p)) === '["d10"]' && /Your roll instead/.test(await askText(p)) && /Cancel/.test(await askText(p)));

@@ -349,7 +349,8 @@
     "toDm": "🎲 Your own dice, sent to the DM only",
     "mine": "I rolled physical dice",
     "mineLabel": "I rolled physical dice: type what they show for {what}",
-    "redo": "I rolled physical dice",
+    "redoLead": "I rolled physical dice",
+    "redo": "Enter my roll",
     "redoTitle": "Your roll instead",
     "redoHint": "Type what your dice showed. The app’s roll is undone and yours counts.",
     "keep": "Cancel"
