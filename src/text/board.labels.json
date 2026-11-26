@@ -390,6 +390,8 @@
     "line": "Tool: free drawing",
     "arrow": "Tool: a straight arrow",
     "clear": "DM button: wipe every drawing on every board",
+    "clearMine": "Everyone's button: remove your own drawings early, on every board",
+    "clearedMine": "Toast after Clear mine",
     "lock": "DM button: only the DM may draw",
     "unlock": "DM button while drawing is locked",
     "done": "Button: put the tools away",

@@ -166,6 +166,17 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     await d.click('[data-dact="lock"]');
     ok('…the DM unlocks: Pip\'s Draw is back', await until(a, () => { const e = document.querySelector('[data-tool="line"]'); return !!e && !e.disabled; }, null, 1500));
     await until(a, () => document.querySelectorAll('.bdl').length === 3, null, 1500);
+    // ── Clear mine (#407, Menno 26 Nov): Pip removes Pip's own lines early; the DM's stays, on every board ──
+    ok('Clear mine: Pip has the button, and it may be pressed (Pip has lines)', await until(a, () => { const e = document.querySelector('[data-dact="mine"]'); return !!e && !e.disabled; }, null, 1500));
+    ok('…a forged "mine" naming the DM changes nothing (the server takes who you are from your sign-in)', (await call(a, '/api/board/live', { table: tid, k: 'mine', by: 'dm' })).s === 200 && (((await call(a, '/api/board/live/' + tid)).j || {}).lines || []).map(l => l.by).join() === 'dm');
+    // (that forged call did clear Pip's own two, which is what "mine" means; draw one more so the button press is tested too)
+    ok('…(Pip draws one more)', (await call(a, '/api/board/live', { table: tid, k: 'line', pts: [0, 0, 200, 200] })).s === 200 && await until(a, () => document.querySelectorAll('.bdl').length === 2, null, 1500));
+    await a.click('[data-dact="mine"]');
+    const mineGone = await until(a, () => document.querySelectorAll('.bdl').length === 1 && document.querySelector('.bdl').dataset.by === 'dm', null, 1500);
+    ok('Clear mine: Pip\'s lines go on Pip\'s board, the DM\'s and the tablet\'s; the DM\'s line stays', mineGone
+      && await until(d, () => document.querySelectorAll('.bdl').length === 1 && document.querySelector('.bdl').dataset.by === 'dm', null, 1500)
+      && await until(tab, () => document.querySelectorAll('.bdl').length === 1 && document.querySelector('.bdl').dataset.by === 'dm', null, 1500));
+    ok('…and a board opened now reads only the DM\'s', (((await call(a, '/api/board/live/' + tid)).j || {}).lines || []).map(l => l.by).join() === 'dm');
     await d.click('[data-dact="clear"]');
     ok('Clear: the DM clears and every board\'s lines go', await until(a, () => !document.querySelector('.bdl'), null, 1500) && await until(tab, () => !document.querySelector('.bdl'), null, 1500) && !(await d.$('.bdl')));
     ok('…and a board opened now reads none', ((await call(a, '/api/board/live/' + tid)).j || {}).lines.length === 0);
