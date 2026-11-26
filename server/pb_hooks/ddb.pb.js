@@ -25,8 +25,8 @@ onBootstrap((e) => {
 });
 
 // ── Email templates ─────────────────────────────────────────────────────────────────────────────────────────
-// PocketBase's own mails for the users collection (the sign-in code above all) get the site's email layout from
-// mail_utils.js at boot, so that file is the one place emails are designed. Saves only when something changed.
+// PocketBase's own mails for the users collection (the sign-in code above all), and the dashboard's own sign-in code
+// (the _superusers OTP, #412), get the site's email layout from mail_utils.js at boot, so that file is the one place emails are designed. Saves only when something changed.
 onBootstrap((e) => {
   e.next();
   try {
@@ -38,6 +38,10 @@ onBootstrap((e) => {
       if (cur.subject !== v.subject || cur.body !== v.body) { cur.subject = v.subject; cur.body = v.body; changed = true; }
     }
     if (changed) e.app.save(users);
+    // the PocketBase dashboard's sign-in code (#412): the superusers' OTP mail, staging named as staging
+    const url = String($os.getenv("APP_URL") || $os.getenv("ORIGIN") || ""), su = e.app.findCollectionByNameOrId("_superusers");
+    const v = require(`${__hooks}/mail_utils.js`).suOtpTemplate(/^https?:\/\/staging\./i.test(url)), cur = su.otp.emailTemplate;
+    if (cur.subject !== v.subject || cur.body !== v.body) { cur.subject = v.subject; cur.body = v.body; e.app.save(su); }
   } catch (err) { console.log("email templates: " + err); }
 });
 
