@@ -357,6 +357,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
   transform:rotate(45deg);transition:transform var(--t-small) var(--ease-out)}
 :is(.item,.resrow) .use[open] .chev{transform:translateY(4px) rotate(225deg)}
 @media (hover:hover) and (pointer:fine){ :is(.item,.resrow) .use > summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} :is(.item,.resrow) .use > summary:hover .chev{border-color:var(--ink)} }
+.resrow .use > summary{margin-top:0;margin-bottom:-4px}   /* a resource's fold: no reach up into its name above, so its tap line stays 44 px (sheet-a11y) */
 .item .btn{align-self:center}
 .item [data-act="useitem"]{align-self:center;white-space:nowrap}
 /* gear rows */
