@@ -10,6 +10,9 @@
 //	                                           through the records API, as before (signed out too).
 //	GET  /api/admin/feedback/{id}/shots/{name} one screenshot, for staff who finished setting up the authenticator app
 //	                                           (as admin_utils.js requireStaff); anyone else gets 404
+//	GET  /api/account/feedback/{id}/shots/{name} one of the signed-in player's OWN screenshots, for "Download my data"
+//	                                           (#381, DT-PRIV-001, Menno 26 Nov; web/index.js exportData). Anyone
+//	                                           else's note, or a name it doesn't have: 404
 //
 // What happens to a screenshot: the checks of an own portrait (format by content, pixel size and JPEG scans read before
 // decoding: decodeUpload), then scaled down to at most shotEdge px on its longest side (never up), turned upright by
@@ -323,6 +326,29 @@ func serveShot(e *core.RequestEvent) error {
 	return nil
 }
 
+// serveOwnShot: GET /api/account/feedback/{id}/shots/{name}. The author's own note only (the same 404 for another
+// player's note and for none, so the answer doesn't say which notes exist); never cached.
+func serveOwnShot(e *core.RequestEvent) error {
+	if e.Auth == nil || e.Auth.Collection().Name != "users" {
+		return e.NotFoundError("", nil)
+	}
+	rec, err := e.App.FindRecordById("feedback", e.Request.PathValue("id"))
+	name := e.Request.PathValue("name")
+	if err != nil || rec.GetString("author") != e.Auth.Id || !slices.Contains(rec.GetStringSlice(shotField), name) {
+		return e.NotFoundError("", nil)
+	}
+	fsys, err := e.App.NewFilesystem()
+	if err != nil {
+		return e.InternalServerError("", err)
+	}
+	defer fsys.Close()
+	e.Response.Header().Set("Cache-Control", "private, no-store")
+	if err := fsys.Serve(e.Response, e.Request, rec.BaseFilesPath()+"/"+name, name); err != nil {
+		return e.NotFoundError("", nil)
+	}
+	return nil
+}
+
 // guardFeedback (records API create and update of feedback): see the header
 func guardFeedback(e *core.RecordRequestEvent) error {
 	uploads := len(e.Record.GetUnsavedFiles(shotField)) > 0
@@ -371,6 +397,7 @@ func registerFeedback(app core.App) {
 func feedbackRoutes(r *router.Router[*core.RequestEvent]) {
 	r.POST("/api/feedback/shots", sendShots).Bind(apis.RequireAuth("users"))
 	r.GET("/api/admin/feedback/{id}/shots/{name}", serveShot)
+	r.GET("/api/account/feedback/{id}/shots/{name}", serveOwnShot).Bind(apis.RequireAuth("users"))
 }
 
 // feedbackShotsPath: the request that gets the larger body limit shotBody (main's dtBodyLimit)

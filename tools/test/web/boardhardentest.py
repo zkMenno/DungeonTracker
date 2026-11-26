@@ -75,8 +75,8 @@ def links_left(T):
 # ── #272: the DM's tablet ends with the DM role ───────────────────────────────────────────────────────
 w = table_with_tablet('leave')
 r0 = reads(w)
-check('setup: the DM\'s tablet reads its table (board, table, seats, the party sheet\'s tracker, the table feed)',
-      r0['board'] == 200 and r0['table'] == 200 and r0['seats'] == 1 and r0['tracker'] == 1 and r0['feed'] == 1 and r0['route'] == 200, r0)
+check('setup: the DM\'s tablet reads its table (board, table, seats, the table feed; no tracker since #381)',
+      r0['board'] == 200 and r0['table'] == 200 and r0['seats'] == 1 and r0['tracker'] == 0 and r0['feed'] == 1 and r0['route'] == 200, r0)
 s, _ = req('POST', '/api/dm/leave', {'table': w['T']}, w['dm'][0])
 r = reads(w)
 check('the DM steps down (/api/dm/leave): their tablet reads nothing of the table any more', s == 200 and gone(r), [s, r])
@@ -113,7 +113,7 @@ r0 = reads(w)
 someone = user('someone')[1]
 req('PATCH', '/api/collections/memberships/records/' + ms['items'][0]['id'], {'user': someone}, _su())
 r = reads(w)
-check('setup: a seated player\'s tablet reads the table, the party sheet\'s tracker too', r0['board'] == 200 and r0['seats'] == 1 and r0['tracker'] == 1, r0)
+check('setup: a seated player\'s tablet reads the table (no tracker since #381)', r0['board'] == 200 and r0['seats'] == 1 and r0['tracker'] == 0, r0)
 check('once its host is no longer seated (and not the DM), the records API refuses the tablet too, even with no hook run',
       gone(r) and links_left(w['T'])[0] == 1, [r, links_left(w['T'])])
 

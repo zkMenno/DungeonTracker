@@ -57,20 +57,27 @@ async function withBrowser(fn) {
   finally { await browser.close(); }
   if (failed) { console.log(failed + ' failed'); process.exitCode = 1; }
 }
-// TEST_OFFLINE_EXTERNAL=1: for machines whose network can't reach (or hangs on) other sites. The claude.ai sheets
-// load Google Fonts and three.js from cdnjs; with this set, font requests are refused at once (the system fonts
-// stand in) and three.js comes from the app's own copy (web/three.min.js, the same r128), so page loads don't wait
-// for a connection that never comes. Off by default: normally the tests load what a real claude.ai sheet loads.
+// The claude.ai sheets load their fonts and three.js from https://dungeontracker.com (#381; Google Fonts and cdnjs
+// before). Tests always answer those from this checkout's own copies (web/fonts, web/three.min.js: the same files the
+// server sends), so a test measures the fonts a real sheet gets, and doesn't depend on what live serves today (before
+// "ship it" live lacks the fonts' cross-site header, so a sheet on a test machine fell back to the system fonts and
+// width checks failed). TEST_OFFLINE_EXTERNAL=1: for machines whose network can't reach (or hangs on) other sites:
+// anything else from Google Fonts or cdnjs is refused at once.
 // (Also: the web app's first-time tips, src/engine/99-start.js, count as seen, so their card never covers what a
 // test taps on a try-out sheet.)
 async function offlineExternal(ctx) {
   // (only on http pages: a claude.ai sheet opened from a file never shows tips, and writing to a file page's storage
   // as it opens made Chromium drop that page's newest saves on a quick reload now and then)
   await ctx.addInitScript(() => { try { if (location.protocol !== 'file:') localStorage.setItem('dt-tips', '123'); } catch (_) {} });
+  const web = path.join(__dirname, '..', '..', 'web');
+  await ctx.route(/^https:\/\/dungeontracker\.com\/(?:three\.min\.js|fonts\/[a-z0-9.-]+\.(?:css|woff2))(?:\?.*)?$/, r => {
+    const f = new URL(r.request().url()).pathname.slice(1), file = path.join(web, f);
+    if (!fs.existsSync(file)) return r.fulfill({ status: 404, body: '' });
+    const type = f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'font/woff2';
+    return r.fulfill({ status: 200, contentType: type, headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(file) });
+  });
   if (!process.env.TEST_OFFLINE_EXTERNAL) return;
-  const three = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'three.min.js'));
-  await ctx.route(/^https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com)\//, r =>
-    /\/three\.min\.js$/.test(r.request().url()) ? r.fulfill({ status: 200, contentType: 'text/javascript', body: three }) : r.abort());
+  await ctx.route(/^https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com)\//, r => r.abort());
 }
 // Opens a sheet (a SHEETS name, a file name in dist/claude, or an absolute path) in a fresh context: empty
 // localStorage, the given width and colour scheme. page.errs collects uncaught page errors; page.close2() closes it.
