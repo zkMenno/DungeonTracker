@@ -33,7 +33,10 @@
 // opens anonymous). A connection opens signed out and is signed into by its first
 // subscribe a moment later (the browser can't send the sign-in with it), so a page of ours is anonymous for about a
 // second, a sign-in screen (@oauth2) a little longer; anything else holding an anonymous connection open isn't one of our
-// pages. So a crowd on one convention Wi-Fi, signed in, fits (rtPerAddr), and one address opening hundreds of bare
+// pages. One account may sign into at most perAccountConns connections (guardSubscribe): without it, one free account
+// signing in 600 connections from each of five addresses filled rtAll and shut everyone's live updates off
+// (independent review, #387); a connection refused there stays bare, so the bare caps hold it. So a crowd on one
+// convention Wi-Fi, signed in, fits (rtPerAddr), and one address opening hundreds of bare
 // connections is refused at rtAnonPerAddr. A refused page gets the "busy" answer; the PocketBase SDK connects again by
 // itself a moment later. realtime_guard_test.go pins it (TestRealtimeConnCaps).
 package main
@@ -53,6 +56,7 @@ import (
 const (
 	maxSubs         = 20 // topics in one subscribe request
 	perAccountTopic = 8  // live connections of one account on the same topic
+	perAccountConns = 24 // live connections one account may sign into (a player's phones, tabs, board and DM screens)
 )
 
 // Live connections open at once (see the header). Variables only for the tests.
@@ -198,6 +202,12 @@ func guardSubscribe(e *core.RealtimeSubscribeRequestEvent) error {
 			if a, _ := c.Get(apis.RealtimeClientAuthKey).(*core.Record); a != nil && a.Id == e.Auth.Id && a.Collection().Id == e.Auth.Collection().Id {
 				mine = append(mine, c)
 			}
+		}
+	}
+	if e.Auth != nil && len(mine) >= perAccountConns {
+		// this subscribe would sign one more connection into the account (one already signed in as it re-subscribes)
+		if a, _ := e.Client.Get(apis.RealtimeClientAuthKey).(*core.Record); a == nil || a.Id != e.Auth.Id {
+			return busyError()
 		}
 	}
 	guest := e.Auth != nil && e.Auth.Collection().Name == "board_guests"

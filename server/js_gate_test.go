@@ -15,6 +15,9 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -230,12 +233,14 @@ func TestGateSlowReaders(t *testing.T) {
 	jsWait = time.Second
 	defer func() { jsWait = old }()
 	mapBytes := make([]byte, 8<<20)
+	var reading int32
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		e := &core.RequestEvent{Event: router.Event{Request: r, Response: w}}
 		h := &hook.Hook[*core.RequestEvent]{}
 		h.BindFunc(jsGate)
 		_ = h.Trigger(e, func(*core.RequestEvent) error {
 			if r.Method == http.MethodGet {
+				atomic.AddInt32(&reading, 1)
 				w.Write(mapBytes) // blocks while the reader doesn't read
 				return nil
 			}
@@ -266,7 +271,9 @@ func TestGateSlowReaders(t *testing.T) {
 			c.Close()
 		}
 	}()
-	time.Sleep(300 * time.Millisecond) // every reader is inside its handler by now
+	for i := 0; i < 400 && atomic.LoadInt32(&reading) < jsAtOnce; i++ { // every reader is inside its handler
+		time.Sleep(5 * time.Millisecond)
+	}
 	req, _ := http.NewRequest(http.MethodPatch, srv.URL+"/api/collections/play/records/x", strings.NewReader("{}"))
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -332,5 +339,26 @@ func TestGreyscalePixelCap(t *testing.T) {
 	// 8 MP greyscale is still fine (it fails later only because grayPNG has no pixels)
 	if _, _, err := decodeMap(grayPNG(4000, 2000)); errors.Is(err, errPortraitBig) {
 		t.Error("map: 8 MP greyscale refused")
+	}
+}
+
+// No route a JS hook answers (routerAdd in pb_hooks) may sit under a path fileReadPath lets past the gate: its engine
+// would be busy for as long as a slow reader takes (independent review, #387).
+func TestGateFileReadsNoJSRoute(t *testing.T) {
+	files, _ := filepath.Glob("pb_hooks/*.js")
+	route := regexp.MustCompile(`routerAdd\("(GET|HEAD|\*)",\s*"([^"]+)"`)
+	n := 0
+	for _, f := range files {
+		b, _ := os.ReadFile(f)
+		for _, m := range route.FindAllStringSubmatch(string(b), -1) {
+			n++
+			p := regexp.MustCompile(`\{[^}]*\}`).ReplaceAllString(m[2], "abc123abc123abc")
+			if fileReadPath(http.MethodGet, p) {
+				t.Errorf("%s: JS route GET %s skips the gate", f, m[2])
+			}
+		}
+	}
+	if n < 10 {
+		t.Fatalf("found only %d JS GET routes: the pattern no longer matches pb_hooks", n)
 	}
 }

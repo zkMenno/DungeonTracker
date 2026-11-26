@@ -1,6 +1,7 @@
 # Live connections at once (Gemini review 26 Nov, #387; server/realtime_guard.go guardConnect): one address may hold at
 # most 64 connections no one has signed into; the next is refused ("busy", 429) and the PocketBase SDK tries again by
-# itself. Signed-in connections don't count against that, and closing connections gives their places back. The
+# itself. Signed-in connections don't count against that, and closing connections gives their places back. One
+# account signs into at most 24 connections. The
 # site-wide caps (3,000 open, and 4 bare ones per address once 500 are bare) are pinned in realtime_guard_test.go.
 # Run: python3 tools/test/web/realtimeconntest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
 # Needs a fresh-enough server with the test superuser. Prints PASS/FAIL per check, exits 1 if any failed.
@@ -48,9 +49,22 @@ for _ in range(80):
 check('one address: 64 bare connections open beside 5 signed-in ones (got %d)' % len(bare), len(bare) == 64)
 check('…the 65th is refused as busy (%s)' % refused, refused is not None and ' 429' in refused)
 for c in bare: c.close()
-time.sleep(0.5)
-c, cid = live()
+c = None
+for _ in range(50):   # the server notices the closed sockets within moments
+    c, cid = live()
+    if c: break
+    time.sleep(0.1)
 check('closing them gives the places back', c is not None)
 if c: c.close()
+# one account signs into at most 24 connections (the 5 above and 19 more); the next subscribe is refused as busy and
+# that connection stays bare (independent review, #387: one free account could otherwise fill the site's 3,000)
+more, last, signed = [], 204, None
+for _ in range(19):
+    c, signed = live(); more.append(c); last = sub(signed, ['PB_CONNECT'], tok)
+check('one account: 24 signed-in connections (last subscribe %s)' % last, last == 204)
+c, cid = live(); more.append(c)
+check('…a 25th sign-in on a live connection is refused as busy', sub(cid, ['PB_CONNECT'], tok) == 429)
+check('…while an already signed-in connection still re-subscribes', sub(signed, ['PB_CONNECT', '@oauth2'], tok) == 204)
+for c in more: c.close()
 for c in players: c.close()
 print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
