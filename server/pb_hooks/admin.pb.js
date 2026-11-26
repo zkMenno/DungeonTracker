@@ -34,7 +34,10 @@ routerAdd("POST", "/api/admin/login", (e) => {
   // against guessing spread over many networks). Keyed per network so a stranger who knows a staff address can't keep
   // its owner locked out from everywhere (Menno, 31 Oct). Each try is counted before the password is checked, in one
   // atomic step (setFunc), so tries sent all at once can't slip past; a right password clears this network's count.
-  const now = Date.now(), lkIp = "stafflock:" + email + "|" + e.realIP(), lkAll = "stafflock:" + email;
+  // The network: an IPv4 address, or an IPv6 address's /64 (one home or phone line has a whole /64, so counting each
+  // address would give it billions of 10-try allowances; #388).
+  const net = require(`${__hooks}/board_utils.js`).addrKey(e.realIP());
+  const now = Date.now(), lkIp = "stafflock:" + email + "|" + net, lkAll = "stafflock:" + email;
   const bump = (k, max) => { let n = 0; $app.store().setFunc(k, old => { let f = null; try { f = JSON.parse(String(old || "")); } catch (_) {}
     const fresh = f && now - f.at < 15 * 60000; n = (fresh ? f.n : 0) + 1; return JSON.stringify({ n, at: fresh ? f.at : now }); }); return n > max; };
   if (bump(lkIp, 10) | bump(lkAll, 100)) throw new TooManyRequestsError("{{plain:server.admin.tooManyTries}}");
@@ -91,7 +94,7 @@ routerAdd("POST", "/api/admin/login/verify", (e) => {
   let ok = false;
   if (method === "app" && secret) {
     const step = u.totpStep(secret, code);
-    if (step >= 0 && step > s.getInt("totp_last")) { s.set("totp_last", step); $app.save(s); ok = true; }   // each code once
+    ok = step >= 0 && u.useStep(s, step);   // each code once, also when sent twice at once (#388)
   } else if (method === "email") {
     ok = !!t.code && Date.now() - t.codeAt < 10 * 60000 && $security.equal(code.replace(/\D/g, ""), t.code);
   } else if (method === "recovery" && secret) {
@@ -117,7 +120,8 @@ routerAdd("GET", "/api/admin/me", (e) => {
 // POST /api/admin/logout → {ok} — ends every session of this staff account (a new token key)
 routerAdd("POST", "/api/admin/logout", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), s = u.staffOf(e);
-  if (s) { s.refreshTokenKey(); $app.save(s); }
+  // a fresh copy: saving the one read at the start could put back an older totp_last or recovery list (review of #388)
+  if (s) { const f = $app.findRecordById("staff", s.id); f.refreshTokenKey(); $app.save(f); }
   return e.json(200, { ok: true });
 }, $apis.requireAuth("staff"));
 
@@ -134,8 +138,9 @@ routerAdd("GET", "/api/admin/totp/new", (e) => {
   return e.json(200, { secret, uri: "otpauth://totp/" + label + "?secret=" + secret + "&issuer=Dungeon%20Tracker&algorithm=SHA1&digits=6&period=30" });
 }, $apis.requireAuth("staff"));
 
-// POST /api/admin/totp/enable {code} → {codes} — a right code from the app saves it and gives ten recovery codes
-// (shown this once). Ends every other session of this account.
+// POST /api/admin/totp/enable {code} → {codes, token} — a right code from the app saves it and gives ten recovery codes
+// (shown this once). Ends every other session and sign-in ticket of this account (a new token key, #388: a session
+// opened before, perhaps by whoever had the emailed code, kept working); this one gets a fresh token.
 routerAdd("POST", "/api/admin/totp/enable", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), s = u.staffOf(e);
   if (!s) throw new NotFoundError("Not found.");
@@ -145,10 +150,17 @@ routerAdd("POST", "/api/admin/totp/enable", (e) => {
   const step = u.totpStep(p.secret, (e.requestInfo().body || {}).code);
   if (step < 0) throw new BadRequestError("{{plain:server.admin.thatCodeIsnT}}");
   const r = u.newRecovery();
-  s.set("totp_secret", p.secret); s.set("totp_last", step); s.set("recovery", r.hashes); $app.save(s);
+  // checked again inside the save's transaction: two enables at once can't both save (the second's codes would be
+  // shown but not kept)
+  let f = null;
+  $app.runInTransaction(tx => {
+    f = tx.findRecordById("staff", s.id);
+    if (f.getString("totp_secret")) throw new BadRequestError("{{plain:server.admin.appAlreadySet}}");
+    f.set("totp_secret", p.secret); f.set("totp_last", step); f.set("recovery", r.hashes); f.refreshTokenKey(); tx.save(f);
+  });
   $app.store().remove("totpnew:" + s.id);
   u.log(u.who(s), "app-on", "", "");
-  return e.json(200, { codes: r.codes });
+  return e.json(200, { codes: r.codes, token: f.newAuthToken() });
 }, $apis.requireAuth("staff"));
 
 // POST /api/admin/recovery/new {code} → {codes} — ten fresh recovery codes (the old ones stop working); needs a
@@ -156,22 +168,33 @@ routerAdd("POST", "/api/admin/totp/enable", (e) => {
 routerAdd("POST", "/api/admin/recovery/new", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), s = u.requireStaff(e); u.codeGate(s);   // counted like step-up
   const step = u.totpStep(s.getString("totp_secret"), (e.requestInfo().body || {}).code);
-  if (step < 0 || step <= s.getInt("totp_last")) throw new BadRequestError("{{plain:server.admin.thatCodeIsnT}}");
+  if (step < 0) throw new BadRequestError("{{plain:server.admin.thatCodeIsnT}}");
+  // the code's step used up and the new codes saved in one transaction: one code sent twice at once makes one set (#388)
+  const r = u.newRecovery(); let fresh = false;
+  $app.runInTransaction(tx => {
+    const f = tx.findRecordById("staff", s.id);
+    if (step <= f.getInt("totp_last")) return;
+    f.set("totp_last", step); f.set("recovery", r.hashes); tx.save(f); fresh = true;
+  });
+  if (!fresh) throw new BadRequestError("{{plain:server.admin.codeJustUsed}}");
   $app.store().remove("stepfail:" + s.id);
-  const r = u.newRecovery(); s.set("totp_last", step); s.set("recovery", r.hashes); $app.save(s);
   u.log(u.who(s), "recovery-new", "", "");
   return e.json(200, { codes: r.codes });
 }, $apis.requireAuth("staff"));
 
 // ── Invites (new staff set their own password) ──────────────────────────────────────────────────────────────
-// POST /api/admin/invite {id, token, password} → {email} — from the emailed link; the password: at least 12
-// characters. The invite works once.
+// POST /api/admin/invite {id, token, password} → {email} — from the emailed link; the password: 12 to 71 characters
+// and at most 72 bytes (#388: the form took 200; PocketBase's password field refuses more than 71 characters, and
+// bcrypt reads only 72 bytes, so a longer one got a vague "Something went wrong"; the form stops at 71, web/admin.js).
+// The invite works once.
 routerAdd("POST", "/api/admin/invite", (e) => {
   const b = e.requestInfo().body || {}, pw = String(b.password || "");
+  // the password's length in UTF-8 bytes, what bcrypt counts (no TextEncoder in the hooks' JS engine)
+  const utf8Len = t => { let n = 0; for (const ch of t) { const c = ch.codePointAt(0); n += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; } return n; };
   let s = null; try { s = $app.findRecordById("staff", String(b.id || "")); } catch (_) {}
   const h = s && s.getString("invite_hash");
   if (!s || !h || s.getInt("invite_until") < Date.now() || !$security.equal($security.sha256(String(b.token || "")), h)) throw new BadRequestError("{{plain:server.admin.inviteGone}}");
-  if (pw.length < 12 || pw.length > 200) throw new BadRequestError("{{plain:server.admin.passwordShort}}");
+  if (pw.length < 12 || Array.from(pw).length > 71 || utf8Len(pw) > 72) throw new BadRequestError("{{plain:server.admin.passwordShort}}");
   s.setPassword(pw); s.set("invite_hash", ""); s.set("invite_until", 0); s.refreshTokenKey(); $app.save(s);
   require(`${__hooks}/admin_utils.js`).log(s.getString("name") || s.email(), "invite-used", "", "");
   return e.json(200, { email: s.email() });
@@ -189,10 +212,11 @@ routerAdd("GET", "/api/admin/staff", (e) => {
 // POST /api/admin/staff {email, name, role} → {ok} — adds a helper and emails them the invite
 routerAdd("POST", "/api/admin/staff", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), me = u.requireStaff(e, "admin"), b = e.requestInfo().body || {};
-  u.stepUp(me, b.code);
   const email = String(b.email || "").trim().toLowerCase(), name = String(b.name || "").trim().slice(0, 40), role = String(b.role || "");
+  // a typo doesn't use up the app code (each works once, #388): the form checks come first
   if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 200) throw new BadRequestError("{{plain:server.account.thatDoesnTLook}}");
   if (role !== "admin" && role !== "moderator") throw new BadRequestError("{{plain:server.admin.badRole}}");
+  u.stepUp(me, b.code);
   try { $app.findAuthRecordByEmail("staff", email); throw new BadRequestError("{{plain:server.admin.alreadyStaff}}"); } catch (err) { if (err instanceof BadRequestError) throw err; }
   const s = new Record($app.findCollectionByNameOrId("staff"));
   s.setEmail(email); s.set("name", name); s.set("role", role); s.setRandomPassword(); s.setVerified(true); $app.save(s);
@@ -212,11 +236,21 @@ routerAdd("POST", "/api/admin/staff/{id}/{action}", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), me = u.requireStaff(e, "admin"), action = e.request.pathValue("action");
   const s = $app.findRecordById("staff", e.request.pathValue("id")), who = s.email();
   if (s.id === me.id) throw new BadRequestError("{{plain:server.admin.notYourOwn}}");
+  const role = String((e.requestInfo().body || {}).role || "");
+  if (action === "role" && role !== "admin" && role !== "moderator") throw new BadRequestError("{{plain:server.admin.badRole}}");   // before the code is used up
   u.stepUp(me, (e.requestInfo().body || {}).code);   // a fresh app code: a stolen session alone can't change staff
+  // A role change or a removal: in one transaction that also checks the one asking is still an admin and that an admin
+  // is left after it. Two admins demoting (or removing) each other at the same moment both passed the checks before
+  // and left none (#388); in a transaction the second one sees the first one's change.
+  const keepAdmin = (tx, change) => {
+    const mine = tx.findRecordById("staff", me.id);
+    if (mine.getString("role") !== "admin") throw new NotFoundError("Not found.");
+    change(tx.findRecordById("staff", s.id));
+    if (u.adminCount(tx) < 1) throw new BadRequestError("{{plain:server.admin.lastAdmin}}");
+  };
   if (action === "role") {
-    const role = String((e.requestInfo().body || {}).role || "");
-    if (role !== "admin" && role !== "moderator") throw new BadRequestError("{{plain:server.admin.badRole}}");
-    const was = s.getString("role"); s.set("role", role); $app.save(s);
+    const was = s.getString("role");
+    $app.runInTransaction(tx => keepAdmin(tx, f => { f.set("role", role); tx.save(f); }));
     u.log(u.who(me), "staff-role", who, was + " → " + role);
     if (role === "admin" && was !== "admin") try { u.tellAdmins(me, s.email(), role, s.id); } catch (_) {}   // a new admin: the other admins hear of it, as when one is added (review 30 Oct)
   } else if (action === "reset-app") {
@@ -228,8 +262,8 @@ routerAdd("POST", "/api/admin/staff/{id}/{action}", (e) => {
   } else if (action === "reinvite") {
     u.sendInvite(s, u.who(me)); u.log(u.who(me), "staff-reinvite", who, "");
   } else if (action === "remove") {
-    if (s.getString("role") === "admin" && u.adminCount() <= 1) throw new BadRequestError("{{plain:server.admin.lastAdmin}}");
-    $app.delete(s); u.log(u.who(me), "staff-remove", who, "");
+    $app.runInTransaction(tx => keepAdmin(tx, f => tx.delete(f)));
+    u.log(u.who(me), "staff-remove", who, "");
   } else throw new NotFoundError("Not found.");
   return e.json(200, { ok: true });
 }, $apis.requireAuth("staff"));
@@ -425,9 +459,9 @@ routerAdd("POST", "/api/admin/users/{id}/{action}", (e) => {
     r.setRandomPassword(); r.set("pw_set", false); r.refreshTokenKey(); $app.save(r); u.log(by, action, name, "", r.id);
   }
   else if (action === "email") {
-    u.stepUp(me, body.code);   // a fresh app code: moving an account is a takeover if the session was stolen
     const to = String(body.email || "").trim().toLowerCase();
-    if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(to) || to.length > 200) throw new BadRequestError("{{plain:server.account.thatDoesnTLook}}");
+    if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(to) || to.length > 200) throw new BadRequestError("{{plain:server.account.thatDoesnTLook}}");   // before the code is used up (#388)
+    u.stepUp(me, body.code);   // a fresh app code: moving an account is a takeover if the session was stolen
     try { $app.findAuthRecordByEmail("users", to); throw new BadRequestError("{{plain:server.admin.emailTaken}}"); } catch (err) { if (err instanceof BadRequestError) throw err; }
     const old = r.email();
     // only the new address gets in: social logins unlinked, the password and any code sent to the old address dropped,

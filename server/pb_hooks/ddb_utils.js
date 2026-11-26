@@ -289,11 +289,17 @@ module.exports.charSet = function charSet(id, fields) {
 module.exports.playRevSave = function playRevSave(e) {
   const b = e.requestInfo().body || {}, has = b.rev !== undefined && b.rev !== null && b.rev !== "", said = Number(b.rev);
   if (has && !(Number.isInteger(said) && said >= 0)) throw new BadRequestError("play_rev");
-  e.app.runInTransaction(tx => {
-    const cur = tx.findRecordById("play", e.record.id).getInt("rev");
-    if (has && said !== cur) throw new ApiError(409, "play_stale");
-    e.record.set("rev", cur + 1);
-    e.app = tx;   // the save below (e.next) runs inside this transaction
-    e.next();
-  });
+  // the save (e.next) runs inside this transaction; the event gets its own app back afterwards, also on a refusal,
+  // for what runs after the save (realtime, after-success hooks, an earlier hook's code after its e.next()), as
+  // server/char_keep.go does (#390: left as tx, they'd meet a finished transaction)
+  const orig = e.app;
+  try {
+    orig.runInTransaction(tx => {
+      const cur = tx.findRecordById("play", e.record.id).getInt("rev");
+      if (has && said !== cur) throw new ApiError(409, "play_stale");
+      e.record.set("rev", cur + 1);
+      e.app = tx;
+      e.next();
+    });
+  } finally { e.app = orig; }
 };

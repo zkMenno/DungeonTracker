@@ -57,14 +57,25 @@ const (
 
 var errMapFull = errors.New("full")
 
-// decodeMap: decodeUpload's checks with the map's larger limits.
+// mapCost: the bytes a map of cfg takes while it's decoded and worked on. At least 4 bytes a pixel whatever it decodes
+// to: makeSized keeps up to mapBig px, so the resize's first pass is a 4-byte copy at the picture's full height and the
+// parchment another one. Counting a greyscale map's 1 byte let a 30 MP one through the 32 MB check, and it peaked at
+// 211 MB against 62 MB for a colour map at the cap (Gemini review 26 Nov, #387; measured with Go's heap stats). The
+// portrait, screenshot and art paths shrink to 2,000 px or less first, so decodeUpload keeps counting bytes: a 48 MP
+// greyscale portrait peaked at 61 MB there.
+func mapCost(cfg image.Config, src []byte, format string) int64 {
+	return int64(cfg.Width) * int64(cfg.Height) * int64(max(bytesPerPixel(cfg.ColorModel), 4)+jpegWorkPerPixel(src, format))
+}
+
+// decodeMap: decodeUpload's checks with the map's larger limits, counted in pixels (mapCost). Also enemy pictures
+// (foe_pics.go) and handout pictures (board_handouts.go).
 func decodeMap(src []byte) (image.Image, string, error) {
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(src))
 	if err != nil || (format != "jpeg" && format != "png" && format != "webp") {
 		return nil, "", errPortraitType
 	}
 	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > mapMaxEdge || cfg.Height > mapMaxEdge ||
-		int64(cfg.Width)*int64(cfg.Height)*int64(bytesPerPixel(cfg.ColorModel)+jpegWorkPerPixel(src, format)) > mapMaxMem ||
+		mapCost(cfg, src, format) > mapMaxMem ||
 		(format == "jpeg" && tooManyScans(src)) {
 		return nil, "", errPortraitBig
 	}
@@ -360,9 +371,10 @@ func registerBoardMaps(app core.App) {
 // updates and files. Every other route answers 403 for it, whatever that route's own check says (a few routes take any
 // signed-in session). Reads still go through each collection's rules (pb_migrations/1764200040_board_links.js): this
 // is the second lock, and keeps routes added later closed to tablets. Handouts (#339): the list (board_handouts) and
-// an art-library handout's picture (GET /api/art/…, approved pictures only); the handout routes stay closed to it. It runs right after PocketBase reads the
+// an art-library handout's picture (GET /api/art/…, approved pictures only); the handout routes stay closed to it. Live drawing and pings (#389: POST /api/board/live and its GET; board_live.go's liveAccess checks the tablet's
+// table, link and Allow itself, as for phones). It runs right after PocketBase reads the
 // session and before the rate limiter, so a refused call costs nothing.
-var tabletOK = regexp.MustCompile(`^(POST /api/board/(open|move|undo|redo|cover|name|fx|layout|foehp)|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12})|GET /api/art/[a-z0-9][a-z0-9-]{0,29}/[a-z0-9][a-z0-9-]{0,59}|GET /api/collections/(boards|board_maps|board_handouts|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
+var tabletOK = regexp.MustCompile(`^(POST /api/board/(open|move|undo|redo|cover|name|fx|layout|foehp|live)|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12}|live/[a-z0-9]{15})|GET /api/art/[a-z0-9][a-z0-9-]{0,29}/[a-z0-9][a-z0-9-]{0,59}|GET /api/collections/(boards|board_maps|board_handouts|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
 
 // spectatorOK (#292): a spectator board (a board link of kind "spectator", for a stream) reads and never writes: the
 // board's own open, its pictures, the read API, live updates and files. No move, draw, ping, cover or anything else.

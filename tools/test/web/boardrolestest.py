@@ -158,9 +158,15 @@ s, r = req('POST', '/api/board/fx', {'table': T, 'op': 'place', 'fx': {'sp': 'We
 FX = ((r or {}).get('board') or {}).get('fx', [{}])[-1].get('id', '') if s == 200 else ''
 s, r = req('POST', '/api/board/fx', {'table': T, 'op': 'remove', 'id': FX}, S); check('screen: removes any spell area', s == 200 and not any(f.get('id') == FX for f in r['board']['fx']), r)
 s, r = req('POST', '/api/board/fx', {'table': T, 'op': 'place', 'fx': {'sp': 'Web', 'by': ca['id'], 'sh': 'cube', 'a': 2, 'x': 8, 'y': 4}}, S); check('screen: …casts none (400)', s == 400, r)
+# while a shown map has fog the screen moves neither grid nor maps: either slides the fog off the lurker (#389)
+s, r = lay({'grid': {'sq': 90, 'ox': 0, 'oy': 0, 'show': True}}, S); check('screen: fog on, its grid change is refused (#389)', s == 400, [s, r])
+s, r = lay({'maps': [{'id': MID, 'x': 10, 'y': 0}]}, S); check('screen: fog on, …and its map move', s == 400, [s, r])
+FOG = enc(lambda cx, cy: cx * C < 300); req('POST', '/api/board/fog', {'table': T, 'fog': {MID: ''}}, td)   # the DM clears it for a moment
 s, r = lay({'grid': {'sq': 90, 'ox': 0, 'oy': 0, 'show': True}}, S); check('screen: changes the grid', s == 200 and r['board']['grid']['sq'] == 90, r)
 check('screen: …its answer has no fog list and no hidden map', s == 200 and 'fogged' not in r and HIDDEN_MAP not in json.dumps(r), r)
 s, r = lay({'maps': [{'id': MID, 'x': 10, 'y': 0}]}, S); check('screen: moves a map it sees', s == 200, r)
+s, r = req('POST', '/api/board/fog', {'table': T, 'fog': {MID: FOG}}, td)
+check('…the DM paints the fog back: the lurker is under it again', s == 200 and 'rllurk' in json.dumps(r.get('fogged')), r.get('fogged'))
 for what, body in [('hide a map', {'maps': [{'id': MID, 'hidden': True}]}), ('move the hidden map', {'maps': [{'id': HIDDEN_MAP, 'x': 5}]}),
                    ('lock the board', {'locked': True}), ('place an enemy', {'place': [{'k': 'f', 'id': 'rlgob', 'x': 2, 'y': 2}]})]:
     s, r = lay(body, S); check('screen: can\'t %s' % what, s in (400, 404), [s, r])

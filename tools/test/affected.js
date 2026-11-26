@@ -7,6 +7,7 @@
 //        node tools/test/affected.js affected [base]   base: AFFECTED_BASE or origin/staging; the diff is
 //                                                       merge-base(base, HEAD)..HEAD plus uncommitted changes
 //        node tools/test/affected.js names              every test name tools/test.sh knows, with its group
+//        node tools/test/affected.js orphans            fails on a test file no level runs (#391; in bash tools/test.sh lint)
 // Why each test was picked goes to stderr (file → tests), so the run's log shows it.
 'use strict';
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
@@ -64,7 +65,28 @@ function affected(base) {
   return picked;
 }
 
+// Test files no level runs (#391: 15 had slipped out of the suite). Every .js, .py and .sh in tools/test/ and
+// tools/test/web/ must be a name in a tools/test.sh level, be named by its path in tools/test.sh (the lint-step checks,
+// stress), or be listed in map.json "notTests" with why (helpers, tools, opt-in runs). Returns the orphans' paths.
+function orphans(dir = path.join(root, 'tools', 'test')) {
+  const sh = fs.readFileSync(path.join(root, 'tools', 'test.sh'), 'utf8'), skip = map.notTests || {};
+  const out = [];
+  for (const sub of ['', 'web/']) for (const f of fs.readdirSync(path.join(dir, sub)).sort()) {
+    const m = f.match(/^([A-Za-z0-9_-]+)\.(js|py|sh)$/); if (!m) continue;
+    const rel = sub + f, n = m[1];
+    const inLevel = sub ? groups.web.includes(n) || groups.server.includes(n) : groups.sheets.includes(n);
+    if (inLevel || sh.includes('tools/test/' + rel) || skip[rel]) continue;
+    out.push('tools/test/' + rel);
+  }
+  return out;
+}
+
 const level = process.argv[2];
+if (level === 'orphans') {
+  const o = orphans(process.argv[3]);
+  if (o.length) { o.forEach(f => console.log('FAIL ' + f + ' is in no tools/test.sh level: add it to one (and a map.json rule), or to map.json "notTests" with why')); process.exit(1); }
+  console.log('PASS orphans: every file in tools/test/ is in a level, or listed in map.json "notTests"'); process.exit(0);
+}
 if (level === 'names') { for (const g in groups) for (const n of groups[g]) console.log(`${g}\t${n}`); process.exit(0); }
 if (level !== 'smoke' && level !== 'affected') { console.error('usage: affected.js smoke|affected [base]|names'); process.exit(2); }
 const plain = map.rules.flatMap(r => r.tests).filter(t => t[0] !== '@' && !t.includes('*'));

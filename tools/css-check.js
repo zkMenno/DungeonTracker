@@ -1,4 +1,4 @@
-// CSS lint for the hand-written style sheets (src/app.css, web/home.css, src/theme.css, web/sheet.css, web/feedback.css):
+// CSS lint for the hand-written style sheets (every .css under src/ and web/, #391):
 // fails when the same selector is written in two separate rules of one file in the same @media / @supports context.
 // Why: these files used to grow by appending override blocks at the end, so one component's styles ended up spread
 // over several places and only the order decided which one won. One rule per selector and context keeps every
@@ -143,7 +143,10 @@ function controlsNotText(file, text) {
 
 if (require.main === module) {
   const root = path.join(__dirname, '..');
-  const files = process.argv.slice(2).length ? process.argv.slice(2) : ['src/app.css', 'web/home.css', 'src/theme.css', 'web/sheet.css', 'web/feedback.css', 'web/admin.css', 'web/board.css', 'web/board-fx.css', 'web/bg-remove.css'];
+  // every style sheet under src/ and web/ (#391: a hand-kept list had missed four), so a new one is checked from the start
+  const all = dir => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap(e =>
+    e.isDirectory() ? all(dir + '/' + e.name) : e.name.endsWith('.css') ? [dir + '/' + e.name] : []);
+  const files = process.argv.slice(2).length ? process.argv.slice(2) : [...all('src'), ...all('web')].sort();
   let bad = 0;
   for (const f of files) {
     let d;

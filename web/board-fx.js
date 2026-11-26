@@ -109,7 +109,8 @@
     return null;
   }
   function build(el, f) {
-    const d = deco(f), sh = f.sh === 'cylinder' || f.sh === 'emanation' ? 'sphere' : f.sh;
+    // the shape becomes a class name: only the known ones (the server checks too, board_fx.js SHAPES; #391)
+    const d = deco(f), sh = f.sh === 'cylinder' || f.sh === 'emanation' ? 'sphere' : ['sphere', 'cube', 'cone', 'line'].includes(f.sh) ? f.sh : 'sphere';
     let inner = '<i class="bfxs ' + sh + '"></i>';
     if (d) {
       let parts = '';

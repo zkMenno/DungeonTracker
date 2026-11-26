@@ -254,11 +254,13 @@
   // reduced motion or without 3D the card shows straight away. The chosen set is remembered on this device
   // (dt-front-dice); it must still be one of this visit's eight. Pages without home-dice.js stop here.
   const D = window.HomeDice; if (!D) return;
+  // the sets' names and descriptions are our own texts, escaped anyway so a set added later can't put markup in the page (#391)
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const keys = D.order.flatMap(g => g[1]), tray = $('#tray'), sw = $('#swatches'), mat = $('#mat');
   let cur = keys.includes(store.get('dt-front-dice')) ? store.get('dt-front-dice') : D.def, rolling = false;
   $('#dice-count').textContent = D.total || keys.length;
   sw.innerHTML = D.order.map(([label, ks]) => '<div class="sgroup" role="group" aria-label="' + label + '"><div class="srow">'
-    + ks.map(k => { const s = D.sets[k]; return '<button type="button" class="sw" role="radio" data-k="' + k + '" data-c="' + (s.colour || '') + '" aria-label="' + s.name + ': ' + s.desc + '"><span>20</span></button>'; }).join('')
+    + ks.map(k => { const s = D.sets[k]; return '<button type="button" class="sw" role="radio" data-k="' + k + '" data-c="' + (s.colour || '') + '" aria-label="' + esc(s.name) + ': ' + esc(s.desc) + '"><span>20</span></button>'; }).join('')
     + '</div></div>').join('');
   sw.querySelectorAll('.sw').forEach(b => { const c = D.sets[b.dataset.k].css;
     b.style.setProperty('--a', c[0]); b.style.setProperty('--b', c[1]); b.style.setProperty('--ink', c[2]); });
@@ -268,7 +270,7 @@
   const pick = k => {
     cur = k; D.use(k); store.set('dt-front-dice', k);
     sw.querySelectorAll('.sw').forEach(b => { const on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
-    const s = D.sets[k]; $('#setname').innerHTML = '<b>' + s.name + ':</b> <span>' + s.desc + (origin(s) ? ' (' + origin(s) + ')' : '') + '</span>';
+    const s = D.sets[k]; $('#setname').innerHTML = '<b>' + esc(s.name) + ':</b> <span>' + esc(s.desc) + (origin(s) ? ' (' + origin(s) + ')' : '') + '</span>';
   };
   pick(cur); tray.hidden = false;
 
@@ -337,7 +339,7 @@
     const pics = dice.map((d, i) => D.die(cur, px, d.s, pose[i].face, pose[i].turn));
     if (pics.some(u => !u)) return;
     matDice = dice; matPose = pose; const s = D.sets[cur], fine = matchMedia('(pointer:fine)').matches;
-    mat.innerHTML = '<button type="button" class="matdice" aria-label="{{attr:landing.tray.throwThreeDice set=' + s.name + ' dice=' + dice.map(d => 'd' + d.s).join(', ') + '}}">'
+    mat.innerHTML = '<button type="button" class="matdice" aria-label="{{attr:landing.tray.throwThreeDice set=' + esc(s.name) + ' dice=' + dice.map(d => 'd' + d.s).join(', ') + '}}">'
       + pics.map((u, i) => '<img src="' + u + '" alt="" width="96" height="96" draggable="false" data-s="' + dice[i].s + '" data-face="' + pose[i].face + '" style="--i:' + i + '">').join('') + '</button>'
       + '<p class="mathint"><b>{{landing.tray.yourDiceAreWaiting}}</b><span>' + (fine ? '{{landing.tray.clickOrDragThem}}' : '{{landing.tray.tapToPickThem}}') + '</span></p>'
       + '<button type="button" class="btn small matauto">{{landing.tray.rollForMe}}</button>';
@@ -403,11 +405,11 @@
     closeCard(true); away(true);
     const s = D.sets[cur], total = dice.reduce((a, d) => a + d.v, 0), d20 = dice.find(d => d.s === 20);
     const img = sw.querySelector('.sw[data-k="' + cur + '"] img');   // the set's own 3D d20 picture, once drawn
-    const icon = img ? '<img class="rdie" src="' + img.src + '" alt="" width="34" height="34">' : '<svg class="rdie" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg>';
+    const icon = img ? '<img class="rdie" src="' + esc(img.src) + '" alt="" width="34" height="34">' : '<svg class="rdie" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg>';
     const flag = !d20 ? '' : d20.v === 20 ? '<span class="flag">{{landing.tray.natural20}}</span>' : d20.v === 1 ? '<span class="flag">{{landing.tray.natural1}}</span>' : '';
     card = document.createElement('div'); card.className = 'diceresult'; card.tabIndex = -1;
     card.setAttribute('role', 'dialog'); card.setAttribute('aria-labelledby', 'diceresult-t');
-    card.innerHTML = '<div class="head">' + icon + '<span class="title" id="diceresult-t">' + s.name + '</span>'
+    card.innerHTML = '<div class="head">' + icon + '<span class="title" id="diceresult-t">' + esc(s.name) + '</span>'
       + '<button type="button" class="x" aria-label="{{attr:landing.tray.close}}">×</button></div>'
       + '<div class="nums"><span class="n">' + total + '<small>total</small></span>' + flag + '</div>'
       // each die as in the app (a small d20 icon, then "d8"), with "+" between them: d8 7 + d6 1 + d4 4
@@ -438,7 +440,7 @@
   // show the bubble for swatch b, centred above it and kept on screen
   const showTip = b => {
     hideTip(); const s = D.sets[b.dataset.k]; tip = document.createElement('div'); tip.className = 'dtip'; tip.setAttribute('aria-hidden', 'true');
-    tip.innerHTML = '<span class="bk">' + origin(s) + '</span><span class="bt">' + s.name + '</span>' + s.desc;
+    tip.innerHTML = '<span class="bk">' + origin(s) + '</span><span class="bt">' + esc(s.name) + '</span>' + esc(s.desc);
     document.body.appendChild(tip);
     const r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, cx = r.left + r.width / 2;
     const left = Math.max(12, Math.min(innerWidth - w - 12, cx - w / 2));

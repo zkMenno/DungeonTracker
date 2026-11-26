@@ -123,7 +123,7 @@ routerAdd("POST", "/api/roll", (e) => {
           const n = u.againOf(a, r.again, r.again === "add" ? res.total : res.vals[0][0]), p = u.pickOf(n);
           const hit = t2 ? u.hitOf(p, p + n.b, t2.ac) : a.hit;
           follow = { k, set: { ds: n.ds, m: n.m, b: n.b, hit } }; entry.hit = hit; }
-        else if (r.kind === "damage") follow = { k, rs: Math.max(0, res.total), id }; } }
+        else if (r.kind === "damage") follow = { k, rs: Math.max(0, res.total), id, flat: !r.dice.length }; } }
     // both feeds in one transaction: a roll is never half-shared. The table is read again in it: if the DM changed
     // since the checks above (a handover, which clears the DM feed in its own transaction), a roll "to the DM" goes to
     // the table as a stub only, and the old DM's own roll isn't shared: the next DM never sees what was meant for the
@@ -209,13 +209,13 @@ routerAdd("POST", "/api/roll/{id}/target", (e) => {
     const g0 = main && (main.g || [])[0];
     if (!main || !g0 || +g0.n !== 1 || +g0.s !== 20) return;
     const p0 = main.d20 ? +main.d20.pick : +g0.v[0];
-    let a = { ds: main.d20 ? main.d20.dice.map(Number) : [p0], m: main.m || "", b: +main.t - p0, rs: 0 };
+    let a = { ds: main.d20 ? main.d20.dice.map(Number) : [p0], m: main.m || "", b: +main.t - p0, rs: 0, nd: 0, fl: 0 };
     const later = all.filter(x => x.of === id && x.c === s.ch.id).sort((x, y) => x.at - y.at);
     for (const x of later) {
       if (x.k === "attack" && x.ag) a = Object.assign(a, u.againOf(a, x.ag, x.ag === "add" ? +x.t : +((x.g || [])[0] || { v: [0] }).v[0]));
-      else if (x.k === "damage") a.rs += Math.max(0, +x.t);
+      else if (x.k === "damage") a.rs += u.rsAdd(a, +x.t, !(x.g || []).length);   // the same cap as a roll aimed from the start (#389)
     }
-    atk = { t: s.table.id, c: s.ch.id, tg: tgt.copy.id, tn: String(tgt.copy.name || "?").slice(0, 60), ds: a.ds, m: a.m, b: a.b, rs: a.rs, d: 0 };
+    atk = { t: s.table.id, c: s.ch.id, tg: tgt.copy.id, tn: String(tgt.copy.name || "?").slice(0, 60), ds: a.ds, m: a.m, b: a.b, rs: a.rs, nd: a.nd, fl: a.fl, d: 0 };
     const p = u.pickOf(atk); atk.hit = u.hitOf(p, p + a.b, tgt.ac);
     const ids = [id].concat(later.map(x => x.id));
     feeds.forEach((f, i) => { let changed = false;
@@ -238,6 +238,8 @@ routerAdd("POST", "/api/roll/{id}/land", (e) => {
   if (!Number.isInteger(dmg) || dmg < 0 || dmg > 9999) throw new BadRequestError("dmg: a whole number from 0 to 9999");
   const k = /^[a-z0-9]{10,15}$/.test(id) ? u.atkKey(id) : "", a = k === "atk:" + id ? u.atkGet(k) : null;
   if (!a || a.t !== s.table.id || a.c !== s.ch.id) throw new BadRequestError("{{plain:server.roll.noAttack}}");
+  // the enemy hidden or fogged since the roll (#389): as if it weren't there, and nothing lands
+  if (u.foeHiddenNow($app, s.table, a.tg)) throw new NotFoundError("{{plain:server.roll.noTarget}}");
   const r = u.atkLand(k, dmg);
   if (r.why === "miss") throw new BadRequestError("{{plain:server.roll.missed}}");
   if (r.why === "more") throw new BadRequestError("{{plain:server.roll.tooMuch}}");

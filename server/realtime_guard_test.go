@@ -5,8 +5,13 @@
 package main
 
 import (
+	"fmt"
 	"testing"
+	"time"
 
+	"github.com/pocketbase/pocketbase/apis"
+	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/hook"
 	"github.com/pocketbase/pocketbase/tools/subscriptions"
 )
 
@@ -49,4 +54,136 @@ func TestRealtimeGuestTopics(t *testing.T) {
 			t.Errorf("%q: a board screen may listen = %v, want %v", topic, got, want)
 		}
 	}
+}
+
+// connectFrom opens one live connection from ip through guardConnect; it stays open until stop is called. It
+// returns nil when the connection was refused.
+func connectFrom(ip string, signIn bool) (stop func()) {
+	c := subscriptions.NewDefaultClient()
+	c.Set(apis.RealtimeClientIPKey, ip)
+	e := &core.RealtimeConnectRequestEvent{Client: c}
+	h := &hook.Hook[*core.RealtimeConnectRequestEvent]{}
+	h.BindFunc(guardConnect)
+	in, done := make(chan bool, 1), make(chan struct{})
+	go func() {
+		err := h.Trigger(e, func(*core.RealtimeConnectRequestEvent) error {
+			if signIn { // its first subscribe carries a sign-in
+				c.Set(apis.RealtimeClientAuthKey, core.NewRecord(core.NewAuthCollection("users")))
+			}
+			in <- true
+			<-done
+			return nil
+		})
+		if err != nil {
+			in <- false
+		}
+	}()
+	if !<-in {
+		return nil
+	}
+	return func() { close(done) }
+}
+
+// #387: a 200th anonymous connection from one address is refused while signed-in players still connect, from
+// elsewhere and from a crowded Wi-Fi; closing connections frees their places.
+func TestRealtimeConnCaps(t *testing.T) {
+	var open []func()
+	defer func() {
+		for _, f := range open {
+			f()
+		}
+	}()
+	refused := 0
+	for i := 0; i < 200; i++ {
+		if f := connectFrom("198.51.100.9", false); f != nil {
+			open = append(open, f)
+		} else {
+			refused++
+		}
+	}
+	if len(open) != rtAnonPerAddr || refused != 200-rtAnonPerAddr {
+		t.Fatalf("one address, 200 anonymous: %d open, %d refused (cap %d)", len(open), refused, rtAnonPerAddr)
+	}
+	// an IPv6 /64 is one address
+	for i := 0; i < rtAnonPerAddr; i++ {
+		if f := connectFrom(fmt.Sprintf("2001:db8:1:2::%x", i+1), false); f != nil {
+			open = append(open, f)
+		}
+	}
+	if connectFrom("2001:db8:1:2:ffff::1", false) != nil {
+		t.Fatal("a fresh address in a full /64 got an anonymous connection")
+	}
+	// signed-in players still connect: 400 on one convention Wi-Fi, and one from elsewhere
+	for i := 0; i < 400; i++ {
+		f := connectFrom("192.0.2.50", true)
+		if f == nil {
+			t.Fatalf("signed-in player %d on the convention Wi-Fi refused", i+1)
+		}
+		open = append(open, f)
+	}
+	if f := connectFrom("192.0.2.200", true); f == nil {
+		t.Fatal("a signed-in player elsewhere refused")
+	} else {
+		open = append(open, f)
+	}
+	// closing gives the places back
+	for _, f := range open {
+		f()
+	}
+	open = nil
+	waitRT(t, 0)
+	if f := connectFrom("198.51.100.9", false); f == nil {
+		t.Fatal("the address stays refused after its connections closed")
+	} else {
+		open = append(open, f)
+	}
+}
+
+// The site-wide caps: once rtAnonAll connections are anonymous, an address already holding rtAnonBusy of them gets no
+// more, while a player from another address still connects; past rtAll no one does.
+func TestRealtimeConnCapsSite(t *testing.T) {
+	waitRT(t, 0)
+	oldAll, oldAnon := rtAll, rtAnonAll
+	rtAll, rtAnonAll = 40, 20
+	defer func() { rtAll, rtAnonAll = oldAll, oldAnon }()
+	var open []func()
+	defer func() {
+		for _, f := range open {
+			f()
+		}
+	}()
+	for i := 0; i < 20; i++ { // 5 bare connections from each of 4 addresses
+		f := connectFrom(fmt.Sprintf("203.0.113.%d", i%4+1), false)
+		if f == nil {
+			t.Fatalf("anonymous connection %d refused", i+1)
+		}
+		open = append(open, f)
+	}
+	if connectFrom("203.0.113.1", false) != nil {
+		t.Fatal("an address holding 5 bare connections got another past rtAnonAll")
+	}
+	for i := 0; i < 20; i++ {
+		f := connectFrom(fmt.Sprintf("192.0.2.%d", i+1), true)
+		if f == nil {
+			t.Fatalf("signed-in player %d refused below rtAll", i+1)
+		}
+		open = append(open, f)
+	}
+	if connectFrom("192.0.2.99", true) != nil {
+		t.Fatal("connection past rtAll")
+	}
+}
+
+// waitRT waits until n connections are counted (closing runs in the connections' own goroutines).
+func waitRT(t *testing.T, n int) {
+	for i := 0; i < 200; i++ {
+		rtMu.Lock()
+		got := rtN
+		rtMu.Unlock()
+		if got == n {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("connections counted: want %d", n)
 }

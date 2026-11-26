@@ -44,7 +44,7 @@ function spellRollLine(sp){
   if (sp.attack) out.push('{{spells.tab.toHitD20}} '+sgn(st.atk)+(spellCount(sp, sp.level) > 1 ? ' × '+spellCount(sp, sp.level) : ''));
   if (sp.save) out.push('{{spells.tab.dcSave dc='+st.dc+' ability='+ABIL[sp.save-1].toUpperCase()+'}}');
   const groups = spellGroups(sp, sp.level);
-  if (groups.length) out.push(groups.map(g => diceTxt(g.x)+(g.mod ? sgn(g.mod) : '')+' '+(g.heal ? '💚' : g.type.split(' / ').map(t => dmgIcon(t)).join(''))+' '+(g.type||'')).join(' + ')+(groups[0].heal ? ' healing' : ''));
+  if (groups.length) out.push(groups.map(g => diceTxt(g.x)+(g.mod ? sgn(g.mod) : '')+' '+(g.heal ? '💚' : g.type.split(' / ').map(t => dmgIcon(t)).join(''))+' '+esc(g.type||'')).join(' + ')+(groups[0].heal ? ' healing' : ''));
   return out.join(', ');
 }
 // The dice groups a spell rolls at slot level lvl: [{x: {n, d, flat}, mod, type, heal}]. Damage types are one
@@ -515,7 +515,7 @@ function castSpell(name){
   if (!sp.slot && !free && !bookRitual(sp) && !(sp.from === 'item' && sp.it && sp.it.n)) opts.unshift(['', sp.level, '{{spells.cast.castIt}}', '{{spells.cast.noSlotNeeded}}']);
   if (!opts.length) return showRoll('<div class="head"><span class="title">'+esc(sp.name)+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div><div class="bd">{{spells.cast.noSlotsOfLevel level='+sp.level+'}}</div>');
   showRoll('<div class="head"><span class="title">'+esc(sp.name)+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
-    + '<div class="stepnote">{{spells.cast.whichSlot sp='+esc(spellRollLine(sp).replace(/<[^>]+>/g,'') || spellMeta(sp))+'}}</div>'
+    + '<div class="stepnote">{{spells.cast.whichSlot sp='+(spellRollLine(sp).replace(/<[^>]+>/g,'') || esc(spellMeta(sp)))+'}}</div>'
     + '<div class="atkpick slotpick">'+opts.map(([k,l,t,why]) => '<button class="atkopt slotopt" data-act="castat" data-spell="'+esc(sp.name)+'" data-l="'+l+'" data-k="'+k+'"><b>'+t+'</b><span>'+why+'</span></button>').join('')+'</div>', false, 'next');
 }
 // Cast a spell at level lvl with key = a slot's resource key, 'free', 'ritual', 'item:<charges>' (from its magic item)

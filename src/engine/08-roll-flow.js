@@ -489,7 +489,7 @@ let AMMO = {};   // weapon name → the magic ammunition picked for it (this vis
 // the magic ammunition picked for this weapon, or null (none picked, or none of it left)
 const ammoPick = w => { const n = AMMO[w.name]; return n ? ammoChoices(w).find(a => a.name === n && a.left > 0) || null : null; };
 // one line on what the picked ammunition does
-const ammoNote = a => (a.bonus ? '{{rolls.setup.toHitAndDamage bonus='+a.bonus+'}} ' : '')+(a.xdmg.length ? '{{rolls.setup.extraToAddOn dice='+a.xdmg.map(x => x.dice+' '+esc(x.type.toLowerCase())).join(' + ')+'}} ' : '')+'{{rolls.setup.oneIsUsedUp}}';
+const ammoNote = a => (a.bonus ? '{{rolls.setup.toHitAndDamage bonus='+a.bonus+'}} ' : '')+(a.xdmg.length ? '{{rolls.setup.extraToAddOn dice='+a.xdmg.map(x => esc(x.dice)+' '+esc(x.type.toLowerCase())).join(' + ')+'}} ' : '')+'{{rolls.setup.oneIsUsedUp}}';
 // a mode was picked on the mode step (or by attackGo): roll to hit. Weapons can add Sneak Attack and Savage Attacker;
 // spells can't. why: the lines saying why the sheet rolled with advantage / disadvantage by itself (attackGo), shown on the hit card.
 // edge: the mode came from a passive feature (knownMode), so the hit card offers "Count the first die only".
@@ -521,7 +521,7 @@ function ridersFor(w, c, kind){
   const box = riderBox(kind) || {}, took = w.took || {};
   for (let i = list.length - 1; i >= 0; i--) if (list[i].perCast && took[list[i].key] && !box[list[i].key]) list.splice(i, 1);
   if (kind !== 'hit') (w.xdmg||[]).forEach((x, i) => list.push({ key:'item'+i, label: x.src || w.name, emoji:'✨', dice: x.dice, type: x.type,
-    note: (x.src ? '{{rolls.riders.fromItemIf dice='+x.dice+' type='+esc(x.type.toLowerCase())+' src='+esc(x.src || w.name)+'}}' : '{{rolls.riders.fromItemMagic dice='+x.dice+' type='+esc(x.type.toLowerCase())+' src='+esc(x.src || w.name)+'}}') }));
+    note: (x.src ? '{{rolls.riders.fromItemIf dice='+esc(x.dice)+' type='+esc(x.type.toLowerCase())+' src='+esc(x.src || w.name)+'}}' : '{{rolls.riders.fromItemMagic dice='+esc(x.dice)+' type='+esc(x.type.toLowerCase())+' src='+esc(x.src || w.name)+'}}') }));
   return list;
 }
 // where a kind of rider lives on the current attack: cur.hrid (hit) or cur.dmg.rid (damage)
@@ -576,7 +576,7 @@ function riderRows(w, c, kind){
   const mult = kind === 'hit' ? 1 : c.dmg.mult;
   const rows = list.map(x => { const on = !!box[x.key], rr = x.cost && resBy(x.cost.key), left = rr ? rr.max - S[rr.key] : null;
     if (!on && rr && left < x.cost.n) return null;
-    const dice = x.dice ? (mult > 1 ? x.dice.replace(/^(\d+)/, n => n*mult) : x.dice) : '';
+    const dice = x.dice ? esc(mult > 1 ? x.dice.replace(/^(\d+)/, n => n*mult) : x.dice) : '';   // item dice come from D&D Beyond (#391)
     // what's left of its resource ("4 dice left", "2 lvl 1 slots left") and how often, for the status line and the tooltip
     const unit = rr && !rr.spell ? rr.unit[left===1?0:1] : '', what = rr ? (rr.spell ? (left===1 ? '{{rolls.riders.slotOne level='+rr.slotLevel+'}}' : '{{rolls.riders.slotMany level='+rr.slotLevel+'}}') : esc(unit)) : '';
     const leftTxt = rr ? '{{rolls.riders.leftOf n='+left+' what='+what+'}}' : '';

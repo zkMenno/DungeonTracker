@@ -36,8 +36,8 @@ module.exports.staffDummy = function staffDummy() {
   const pv = r.getRaw("password"); $app.store().set("staff-dummy-pw", pv); return pv;
 };
 
-// How many admins there are (a change may never leave none).
-module.exports.adminCount = () => $app.countRecords("staff", $dbx.hashExp({ role: "admin" }));
+// How many admins there are (a change may never leave none). app: a transaction, to count inside it.
+module.exports.adminCount = app => (app || $app).countRecords("staff", $dbx.hashExp({ role: "admin" }));
 
 // The name to show for a staff member: their name, else their email.
 module.exports.who = s => s.getString("name") || s.email();
@@ -132,14 +132,20 @@ module.exports.newRecovery = function newRecovery() {
   return { codes, hashes: codes.map(c => $security.sha256(c)) };
 };
 const recNorm = c => { const s = String(c || "").toLowerCase().replace(/[^a-z0-9]/g, ""); return s.length === 8 ? s.slice(0, 4) + "-" + s.slice(4) : ""; };
-// Uses up a recovery code: true when it was one of theirs (and removes it), else false. Saves the record.
+// Uses up a recovery code: true when it was one of theirs (and removes it), else false. Read, checked and saved in one
+// transaction on a fresh copy of the record, so one code sent twice at once signs in once (#388). Updates `s` too.
 module.exports.useRecovery = function useRecovery(s, code) {
   const c = recNorm(code); if (!c) return false;
-  let list = []; try { list = JSON.parse(s.getString("recovery") || "[]") || []; } catch (_) {}
-  if (!Array.isArray(list)) list = [];
-  const h = $security.sha256(c), i = list.findIndex(x => $security.equal(String(x), h));
-  if (i < 0) return false;
-  list.splice(i, 1); s.set("recovery", list); $app.save(s); return true;
+  let ok = false;
+  $app.runInTransaction(tx => {
+    const f = tx.findRecordById("staff", s.id);
+    let list = []; try { list = JSON.parse(f.getString("recovery") || "[]") || []; } catch (_) {}
+    if (!Array.isArray(list)) list = [];
+    const h = $security.sha256(c), i = list.findIndex(x => $security.equal(String(x), h));
+    if (i < 0) return;
+    list.splice(i, 1); f.set("recovery", list); tx.save(f); s.set("recovery", list); ok = true;
+  });
+  return ok;
 };
 module.exports.recoveryLeft = s => { try { const l = JSON.parse(s.getString("recovery") || "[]"); return Array.isArray(l) ? l.length : 0; } catch (_) { return 0; } };
 
@@ -158,6 +164,7 @@ module.exports.ticketDrop = id => $app.store().remove("stafft:" + id);
 // ── Invites ─────────────────────────────────────────────────────────────────────────────────────────────────
 // Sends a new invite to a staff member: a random password nobody knows, and a link (3 days) to set their own.
 module.exports.sendInvite = function sendInvite(s, by) {
+  s = $app.findRecordById("staff", s.id);   // a fresh copy, so the save below can't put back an older totp_last (review of #388)
   const token = $security.randomString(40), meta = $app.settings().meta, m = require(`${__hooks}/mail_utils.js`);
   s.setRandomPassword(); s.set("invite_hash", $security.sha256(token)); s.set("invite_until", Date.now() + 3 * 864e5); s.refreshTokenKey(); $app.save(s);
   const url = (meta.appURL || "https://dungeontracker.com").replace(/\/$/, "") + "/admin.html#invite=" + s.id + "." + token;
@@ -169,7 +176,8 @@ module.exports.sendInvite = function sendInvite(s, by) {
 
 // ── Extra safety (security review 30 Oct) ─────────────────────────────────────────────────────────────────────
 // A fresh code from the app for the actions a stolen session could turn into lasting access (adding or changing
-// staff, moving a player to a new email). Any code valid right now works, including the one just used to sign in.
+// staff, moving a player to a new email). Each app code works once, for a sign-in or a step-up alike (#388: a code seen
+// over a shoulder or in a log could be used again for 90 seconds), so right after signing in the next code is needed.
 // Every app code typed while signed in (step-up) counts as a try on its own counter ("stepfail:<id>", apart from the
 // sign-in one, so someone failing at the sign-in can't block a real admin's session), before it's checked: after 10 wrong ones in an hour the session ends (the token key changes, so every session of this account
 // signs out) and step-up stays shut for the hour. Without this a stolen 2-hour session could keep guessing codes at
@@ -185,8 +193,24 @@ module.exports.codeGate = function codeGate(s) {
 };
 module.exports.stepUp = function stepUp(s, code) {
   module.exports.codeGate(s);   // throws once there were too many wrong codes
-  if (module.exports.totpStep(s.getString("totp_secret"), code) < 0) throw new BadRequestError("{{plain:server.admin.needAppCode}}");
+  const step = module.exports.totpStep(s.getString("totp_secret"), code);
+  if (step < 0) throw new BadRequestError("{{plain:server.admin.needAppCode}}");
+  if (!module.exports.useStep(s, step)) throw new BadRequestError("{{plain:server.admin.codeJustUsed}}");
   $app.store().remove("stepfail:" + s.id);
+};
+// Uses up an app code's 30-second step for this staff account: true when it's newer than the last one used (and
+// saves it as the last), false when it was used already. Checked and saved in one transaction on a fresh copy of the
+// record, so the same code sent twice at once works only once (#388: the check and the save were apart). Also sets it
+// on `s`, so a later save of `s` can't put an older step back.
+module.exports.useStep = function useStep(s, step) {
+  let ok = false;
+  $app.runInTransaction(tx => {
+    const f = tx.findRecordById("staff", s.id);
+    if (step <= f.getInt("totp_last")) return;
+    f.set("totp_last", step); tx.save(f); ok = true;
+  });
+  if (ok) s.set("totp_last", step);
+  return ok;
 };
 
 // Wrong app or recovery codes for one staff account in the last hour (kept in server memory as "stafffail:<id>").

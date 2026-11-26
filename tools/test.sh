@@ -119,6 +119,8 @@ if [ -x node_modules/.bin/eslint ]; then node_modules/.bin/eslint dist/lint web 
 else echo "(lint FAILED: no eslint, run npm install once)"; fail=1; fi
 # CSS: one rule per selector, so a component's styles stay in one place (tools/css-check.js)
 node tools/css-check.js || fail=1
+# every test file in tools/test/ is in a level (or listed in map.json "notTests" with why): none slips out of the suite (#391)
+node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 # the monster book data: shapes, and every formula rollable (tools/test/monsters-check.js)
 node tools/test/monsters-check.js | grep -v "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 # map mode's spell areas data: shapes, units, the fixtures' spells (tools/test/spell-areas.js, #255)
@@ -196,7 +198,7 @@ fi
 # (sounds: what each kind of roll sounds like, the dice sets' sounds and your own uploads, §6d)
 # (home-dice: the front page's dice tray, which shares the sheet's dice code; dice-custom: "Make your own" dice, also on a
 # try-out sheet; both serve dist/web themselves, no PocketBase)
-sheet_tests(){ for n in install-ua smoke notes-dialogs text-safety dice-memory dice-nowebgl header-row rests combat tips-star gear-fold class-extras combos-build roll-card own-dice own-roll-once sr-audience items gear-drop gear-favs sync-new-items item-text partial-sync sync-live sync-sections spells filter-bar death-saves free-roll hp-roll qr-sort menu-scroll menu-polish folds focus-rings arrivals conditions edges item-checks units review-fixes edge-cases edge-screens phone-fit sheet-320 keyboard-android core-stats header-scroll breakit-sheet worst-case escape-text escape-panels sync-edge sync-gear-marks fuzz-sheet fuzz-play props engine-guards throw sounds dice-custom home-dice grow apptester03 apptester04 apptester05 apptester06 notch-gap sheet-a11y board-scenes qr-favs tip-tabbar res-fold tip-long giants-might; do t "$n" "$n" node "tools/test/$n.js"; done; }
+sheet_tests(){ for n in install-ua smoke notes-dialogs text-safety dice-memory dice-nowebgl header-row rests combat tips-star gear-fold class-extras combos-build roll-card own-dice own-roll-once sr-audience items gear-drop gear-favs sync-new-items item-text partial-sync sync-live sync-sections spells filter-bar death-saves free-roll hp-roll qr-sort menu-scroll menu-polish folds focus-rings arrivals conditions edges item-checks units review-fixes edge-cases edge-screens phone-fit sheet-320 keyboard-android core-stats header-scroll breakit-sheet worst-case escape-text escape-panels sync-edge sync-gear-marks fuzz-sheet fuzz-play props engine-guards throw sounds dice-custom home-dice grow apptester03 apptester04 apptester05 apptester06 notch-gap sheet-a11y board-scenes qr-favs tip-tabbar res-fold tip-long giants-might combat-order hp-amount merge-removed scroll-hints session-notes spell-action-tags; do t "$n" "$n" node "tools/test/$n.js"; done; }
 # --parallel: the sheet tests (no server: file pages and their own static servers) run beside the web tests, so the
 # fixed waits of one overlap the other's work on 2 cores. Their output goes to a log, shown at the end of the run.
 sheet_pid=; SHEET_LOG="${OUT:-/tmp/sheet-tests}-sheets.log"; SHEET_FAIL="$TIMINGS.sheetfail"
@@ -244,11 +246,15 @@ elif [ -x "$PB_BIN" ]; then
   t boardcovertest "board cover shapes (server: the DM places, edits and removes, players and the tablet move unless locked, Undo, 30 at most, #291)" python3 tools/test/web/boardcovertest.py "$B"
   t boardfogtest "board fog of war (server: only the DM paints, enemies under fog reach no player, the strip or the targets, reveal, #338)" python3 tools/test/web/boardfogtest.py "$B"
   t boardrevealtest "board reveal around heroes (server: only the DM switches it, a hero's move lifts fog by radius or darkvision, #358)" python3 tools/test/web/boardrevealtest.py "$B"
+  t boardpermstest "board permissions (server: the screen honours lock and fog on layout, tablets draw live, handouts' host check, no land on a since-hidden enemy, the damage cap, Turn-mode Undo; #389)" python3 tools/test/web/boardpermstest.py "$B"
   t handoutstest "handouts and the DM journal (server: the DM shows, players and the tablet read, 12 a table, 100 MB a DM, the ping, the journal reaches nobody else, party log pins; #339)" python3 tools/test/web/handoutstest.py "$B"
   t boardhptest "map board, the DM's HP route (server: only the table's DM, only seated characters, the sheet's arithmetic, #252)" python3 tools/test/web/boardhptest.py "$B"
   t seatdatatest "a new character's sheet data reaches its seat (server: a save keeps what it didn't change, no \"1 of 1 HP\" seat, #362)" python3 tools/test/web/seatdatatest.py "$B"
   t foevistest "map board, enemy visibility (server: Hidden, Name only, HP bar never reach players, the turn strip and targets too, #263)" python3 tools/test/web/foevistest.py "$B"
   t boardhosttest "map board, who hosts the tablet link (server: the DM and seated players, one each, the DM ends any, a leaving host's link ends, #266)" python3 tools/test/web/boardhosttest.py "$B"
+  t boardlinktest "board link for a shared tablet (server: only the DM makes and ends it, one table's board and nothing else, code guessing per address, #240)" python3 tools/test/web/boardlinktest.py "$B"
+  t boardrolestest "map mode roles (server: the co-DM, the central screen and the spectator board see nothing players don't, a leaked code gets nobody in, #292)" python3 tools/test/web/boardrolestest.py "$B"
+  t rollowntest "map mode dice (server: typed real-dice rolls checked per die, aimed attacks answer hit or miss only, damage lands in the DM's fight, #248)" python3 tools/test/web/rollowntest.py "$B"
   t boardhardentest "map board hardening (server: a tablet ends with its host's place at the table, wrong codes can't hold the site's slots, #264 #272)" python3 tools/test/web/boardhardentest.py "$B"
   t serverracetest "server memory and races (server: admin charts by GROUP BY, layout removal ends auras, party saves at once, indexes, #313)" python3 tools/test/web/serverracetest.py "$B"
   t limitswitchtest "rate-limit test switch (its own server on 8095: limits off only on a local test server; each staging and live difference, or anything sent to the server, keeps them on; #365)" python3 tools/test/web/limitswitchtest.py
@@ -279,6 +285,7 @@ elif [ -x "$PB_BIN" ]; then
   t slowbodytest "slow senders hold no JS gate slot (server: 40 unfinished posts, saves still answer; pentest #216)" python3 tools/test/web/slowbodytest.py "$B"
   t slowuploadtest "big uploads on a slow line arrive whole (server: 10 MB map, enemy picture, art candidate at 3 Mbit/s; #311)" python3 tools/test/web/slowuploadtest.py "$B"
   t realtimeguardtest "live topics: single records and the app's pings only, 8 per account and topic (server; pentest #216)" python3 tools/test/web/realtimeguardtest.py "$B"
+  t realtimeconntest "live connections: 64 bare ones per address, signed-in ones not counted (server; #387)" python3 tools/test/web/realtimeconntest.py "$B"
   t expandtest "expanded characters never carry someone else's sheet (memberships, back-relations, live updates)" python3 tools/test/web/expandtest.py "$B"
   t portraittest "own portraits (server: resized, no metadata, sheet's own access, deleted with character and account)" python3 tools/test/web/portraittest.py "$B"
   # fake mail server for the login codes (the tests give PocketBase its port as the SMTP server). One already
@@ -288,6 +295,7 @@ elif [ -x "$PB_BIN" ]; then
   for _ in $(seq 1 20); do listening "$mp" && break; sleep 0.5; done
   listening "$mp" || { echo "FAIL mail server didn't start (pip install aiosmtpd)"; fail=1; }
   t admintest "site admin (staff accounts, two-step sign-in, invites)" python3 tools/test/web/admintest.py "$B"
+  t signinhardentest "accounts and staff sign-in hardening (server: no password by account update, account and tracker limits, each staff code once, last admin kept, IPv6 /64; #388)" python3 tools/test/web/signinhardentest.py "$B"
   t signintest "player sign-in log (server: own rows only, no API writes, 90 days, staff read)" python3 tools/test/web/signintest.py "$B"
   t tidytest "server tidy (notes refuse unclosed tags, account codes one a minute at once, live codes survive the clean-up; #88)" python3 tools/test/web/tidytest.py "$B"
   # after the fake mail server starts (above): its codes go out by mail
@@ -295,7 +303,7 @@ elif [ -x "$PB_BIN" ]; then
   t accounttest "account (first-password window, sign out everywhere, remove password; #93)" python3 tools/test/web/accounttest.py "$B"
   t signuptest "sign-up shows no one's account (a used and an unused address answer alike; #45)" python3 tools/test/web/signuptest.py "$B"
   t oauthtest "outside logins (OAuth2 against a fake provider)" python3 tools/test/web/oauthtest.py "$B"
-  [ "$part" = server ] || for n in e2e e2e-items e2e-boardtab e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-signout e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-hproll e2e-dm e2e-enemies e2e-foepic e2e-bgremove e2e-tokenart e2e-monstericons e2e-monstericons-2 e2e-npcicons e2e-itemicons e2e-tables e2e-turns e2e-typedroll e2e-dminit e2e-board e2e-join e2e-boardhp e2e-boarddraw e2e-boardnames e2e-foevis e2e-boardfog e2e-hiddenrolls e2e-boardscenes e2e-extras e2e-campaigns e2e-verifyparty e2e-sync e2e-sync-elsewhere e2e-retry e2e-addlimit e2e-adderrors e2e-pets e2e-install e2e-admin e2e-adminart e2e-worstcase e2e-theirdice e2e-legal e2e-export e2e-device e2e-help e2e-helppage e2e-signedin e2e-security e2e-ux e2e-portrait e2e-sweep e2e-home320 e2e-dmtabs e2e-dmoverview e2e-boardreveal e2e-unhideturns e2e-seatdata; do t "$n" "web $n" node "tools/test/web/$n.js" "$B"; done
+  [ "$part" = server ] || for n in e2e e2e-items e2e-boardtab e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-signout e2e-switchacct e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-hproll e2e-dm e2e-enemies e2e-foepic e2e-bgremove e2e-tokenart e2e-monstericons e2e-monstericons-2 e2e-npcicons e2e-itemicons e2e-tables e2e-turns e2e-typedroll e2e-dminit e2e-board e2e-join e2e-boardhp e2e-boarddraw e2e-boardnames e2e-foevis e2e-boardfog e2e-hiddenrolls e2e-boardscenes e2e-extras e2e-campaigns e2e-verifyparty e2e-sync e2e-sync-elsewhere e2e-retry e2e-notequeue e2e-signin-save e2e-addlimit e2e-adderrors e2e-pets e2e-install e2e-admin e2e-adminart e2e-worstcase e2e-theirdice e2e-legal e2e-export e2e-device e2e-help e2e-helppage e2e-signedin e2e-security e2e-ux e2e-portrait e2e-sweep e2e-home320 e2e-dmtabs e2e-dmoverview e2e-boardreveal e2e-unhideturns e2e-seatdata e2e-aim e2e-board-turns e2e-boardcover e2e-boardfx e2e-boardroles e2e-boardtokens; do t "$n" "web $n" node "tools/test/web/$n.js" "$B"; done
   [ "$part" = server ] || t e2e-handouts "web e2e-handouts (a handout reaches every seated screen within 1 s; the DM journal never does; #339)" node tools/test/web/e2e-handouts.js "$B"
   # after the browser tests: it uses up much of this address's 20 tries in 10 minutes at notes with screenshots
   t feedbacktest "feedback screenshots and the staff workbench (server: signed in only, no metadata, staff-only reads, statuses, 90 days; #188)" python3 tools/test/web/feedbacktest.py "$B"

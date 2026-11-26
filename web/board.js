@@ -2029,7 +2029,7 @@
   }
   function goBack() {
     const back = ls.get('dt-board-back');
-    location.href = back && back.t === TID && typeof back.u === 'string' && /^\/[a-z0-9/_-]*$/i.test(back.u) ? back.u : '/';
+    location.href = back && back.t === TID && typeof back.u === 'string' && /^\/(?!\/)[a-z0-9/_-]*$/i.test(back.u) ? back.u : '/';   // never "//host": another site (#391)
   }
   // the tray: a press and drag puts the token where it's dropped (a ghost follows the finger)
   function trayDrag(e) {
