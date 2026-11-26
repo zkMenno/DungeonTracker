@@ -27,7 +27,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   try {
     const t = Date.now();
     const make = async (email, view, touch) => {
-      const ctx = await b.newContext({ viewport: view, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
+      const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: view, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
       const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx; p.errs = []; watch(p, p.errs);
       if (email) await watch.signUp(p, B, email);
       return p;
