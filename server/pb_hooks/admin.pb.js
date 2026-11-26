@@ -487,23 +487,22 @@ routerAdd("GET", "/api/admin/log", (e) => {
   return e.json(200, { items });
 }, $apis.requireAuth("staff"));
 
-// …and, as the account goes, the tables they run forget them as DM and lose their board's map pictures (#381;
-// table_utils.js forgetDm). Before the delete, not after: PocketBase empties tables.dm as it deletes, so afterwards
+// A player deletes their account (or it's removed): the staff log forgets their name, emails and characters
+// (admin_utils.js forgetPlayer), and the tables they run forget them as DM and lose their board's map pictures (#381;
+// table_utils.js forgetDm). The staff log's part ran after the delete until #381; inside the transaction below it
+// must use the transaction too (a write beside it didn't land: privacytest). Before the delete, not after: PocketBase empties tables.dm as it deletes, so afterwards
 // nothing says which tables were theirs. One transaction for the clean-up and the delete (the records API doesn't
 // open one this early; independent review, 26 Nov): both happen or neither, so a failed delete keeps the DM's
 // tables as they were, and a failed clean-up keeps the account (the player sees "couldn't delete" and can try again).
 onRecordDelete((e) => {
   e.app.runInTransaction((tx) => {
     require(`${__hooks}/table_utils.js`).forgetDm(e.record.id, tx);
+    require(`${__hooks}/admin_utils.js`).forgetPlayer(e.record.id, tx);
     e.app = tx;
     e.next();
   });
 }, "users");
-// A player deletes their account (or it's removed): the staff log forgets their name, emails and characters.
-onRecordAfterDeleteSuccess((e) => {
-  require(`${__hooks}/admin_utils.js`).forgetPlayer(e.record.id);
-  e.next();
-}, "users");
+
 
 // The admin log keeps a year: older rows go once a day.
 cronAdd("admin-log-cleanup", "41 3 * * *", () => {

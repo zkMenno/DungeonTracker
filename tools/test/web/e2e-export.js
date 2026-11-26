@@ -38,12 +38,13 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const seat = await api('POST', '/api/collections/memberships/records', { table: table.id, character: char && char.id, user: uid, name: 'Pip' });
   const foe = await api('POST', '/api/collections/foe_types/records', { owner: uid, eid: 'expfoe1', data: { name: 'Export goblin' } });
   const fight = await api('POST', '/api/collections/foe_fights/records', { table: table.id, dm: uid, data: { foes: [] }, v: 1 });
-  const fb = await api('POST', '/api/collections/feedback/records', { kind: 'idea', text: 'Export test idea', author: uid });
+  // (its feedback note is the one with a screenshot, sent below: one note, as before #381, because the server mails
+  // at most 20 notes a day and feedbacktest, later in the full suite, checks its own mail)
   const link = await api('POST', '/api/collections/_externalAuths/records', { collectionRef: users.id, recordRef: uid, provider: 'google', providerId: 'export-test-1234' });
   const other = await api('POST', '/api/collections/users/records', { email: 'exporter-other@example.test', password: 'Passw0rd-other', passwordConfirm: 'Passw0rd-other', username: 'exporterother' });
   const otherFoe = await api('POST', '/api/collections/foe_types/records', { owner: other.id, eid: 'otherfoe', data: { name: 'Someone else’s ogre' } });
-  ok('set-up: table, seat, enemy, fight, linked sign-in and a second account made', [table, seat, foe, fight, fb, link, other, otherFoe].every(x => x._status === 200),
-    [table, seat, foe, fight, fb, link, other, otherFoe].map(x => x._status));
+  ok('set-up: table, seat, enemy, fight, linked sign-in and a second account made', [table, seat, foe, fight, link, other, otherFoe].every(x => x._status === 200),
+    [table, seat, foe, fight, link, other, otherFoe].map(x => x._status));
 
   // the DM's own token picture for the enemy type (#278 job 2), uploaded by the account itself
   const jpg = fs.readFileSync(require('path').join(__dirname, '..', 'fixtures', 'portrait-photo.jpg')).toString('base64');
@@ -62,7 +63,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('the file holds the account with its units choice', data.account && data.account.email === 'exporter@example.test' && data.account.units === 'imperial', data.account);
   ok('…the character, its tracker and the sign-ins', (data.characters || []).length === 1 && Array.isArray(data.trackers) && (data.signins || []).length >= 1);
   ok('…the seat at the table, and the table itself (run by this account)', (data.tableSeats || []).some(s => s.table === table.id) && (data.tables || []).some(t => t.id === table.id), { seats: data.tableSeats, tables: data.tables });
-  ok('…the feedback it sent', (data.feedback || []).some(f => f.text === 'Export test idea'), data.feedback);
+  ok('…the feedback it sent', (data.feedback || []).some(f => f.text === 'Export test shot'), data.feedback);
   ok('…with its screenshots inside the file, as JPEGs (#381)', (data.feedback || []).some(f => f.text === 'Export test shot' && f.screenshots === 1 && (f.pictures || []).length === 1 && /^data:image\/jpeg;base64,.{100}/.test(f.pictures[0])),
     (data.feedback || []).map(f => [f.text, f.screenshots, (f.pictures || []).map(x => String(x).slice(0, 30))]));
   ok('…the DM enemy type and the fight', (data.enemyTypes || []).some(f => f.eid === 'expfoe1') && (data.fights || []).some(f => f.id === fight.id), { enemyTypes: data.enemyTypes, fights: data.fights });
