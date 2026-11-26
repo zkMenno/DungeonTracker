@@ -573,14 +573,17 @@ function offlineBadge() {
   // stale: on an old copy past its reload cap, with writes held (the boot code above): a message and a Reload
   // button, shown until the page goes, online or not. Built once (a rebuilt role=alert would be read out again).
   // signin: signed out while the sheet is open, with writes held ('dt-signin' from sheetDb, #390): a message and a
-  // Sign in button, shown until the page goes. The button signs out here first (forcedOut keeps the unsent changes),
-  // then opens sign-in, which comes back to this sheet; that sends what waited.
+  // Sign in button, shown until the page goes. The button checks the login once more; still gone, it signs out here
+  // (forcedOut keeps the unsent changes) and opens sign-in, which comes back to this sheet; that sends what waited.
   let stale = false, signin = false;
   const set = () => {
     if (signin && !stale) { if (!b.classList.contains('signin')) { b.classList.add('signin'); b.setAttribute('role', 'alert'); b.textContent = '';
       const t = document.createElement('span'), btn = document.createElement('button');
       t.textContent = '{{plain:common.sheetLoad.signInToSave}}'; btn.type = 'button'; btn.className = 'offre'; btn.textContent = '{{plain:common.sheetLoad.signInButton}}';
-      btn.onclick = () => { try { window.forcedOut(window.SHEET && window.SHEET.pb); } catch (_) {} location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); };
+      // (signed in again in another tab meanwhile: the login holds, so this tab just reloads and sends what waited)
+      btn.onclick = async () => { const pb = window.SHEET && window.SHEET.pb;
+        try { if (pb) { await pb.collection('users').authRefresh({ requestKey: null }); location.reload(); return; } } catch (_) {}
+        try { window.forcedOut(pb); } catch (_) {} location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); };
       b.append(t, btn); }
       b.hidden = false; requestAnimationFrame(fit); return; }
     if (b.classList.contains('signin')) { b.classList.remove('signin'); b.setAttribute('role', 'status'); }

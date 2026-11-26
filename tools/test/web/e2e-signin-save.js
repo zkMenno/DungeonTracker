@@ -22,12 +22,13 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.fill('input[name=password]', 'Passw0rd-x1'); await p.evaluate(watch.makeAccount); await p.click('#pwgo'); await p.waitForSelector('#add');
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p);
   await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
-  await p.evaluate(() => { S.hp = 3; save(); }); await p.waitForTimeout(2500);   // a play record exists   // eslint-disable-line no-undef
+  await p.evaluate(() => { S.hp = 3; save(); });   // eslint-disable-line no-undef
   const url = p.url(), cid = await p.evaluate(() => window.SHEET.character.id), uid = await p.evaluate(() => window.SHEET.pb.authStore.record.id);
   const read = async (col, extra) => (await (await fetch(B + '/api/collections/' + col + '/records?perPage=200&filter=' + encodeURIComponent('character="' + cid + '"' + (extra || '')), { headers: { Authorization: su } })).json()).items || [];
   const hp = async () => { const r = await read('play'); return r[0] && r[0].state.hp; };
   const bar = () => p.evaluate(() => { const o = document.querySelector('.offline'); return o && !o.hidden ? o.textContent : ''; });
   const local = k => p.evaluate(([k, c]) => (JSON.parse(localStorage.getItem(k + c)) || []).length, [k, cid]);
+  { const t = Date.now(); while (Date.now() - t < 15000 && await hp() !== 3) await p.waitForTimeout(300); }   // a play record exists
   const dirty = () => p.evaluate(() => Object.keys(localStorage).filter(k => /-play-.*-dirty$/.test(k) && +localStorage.getItem(k)).length);
 
   // 1. the login ends elsewhere (a new password), then a tracker change and a note
@@ -39,8 +40,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const shots = process.env.OUT || '/tmp/verify'; require('fs').mkdirSync(shots, { recursive: true });   // the bar, for a look (tools/verify.sh's folder)
   await p.screenshot({ path: shots + '/signin-bar-phone.png' }); await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(300);
   await p.screenshot({ path: shots + '/signin-bar-desk.png' }); await p.setViewportSize({ width: 390, height: 844 });
-  await p.evaluate(() => showTab('notes')); await p.waitForTimeout(300);   // eslint-disable-line no-undef
-  await p.fill('#note-text', 'Held note: the tide turns at dusk'); await p.click('[data-act="addnote"]'); await p.waitForTimeout(1500);
+  await p.evaluate(() => showTab('notes')); await p.waitForSelector('#note-text');   // eslint-disable-line no-undef
+  await p.fill('#note-text', 'Held note: the tide turns at dusk'); await p.click('[data-act="addnote"]');
+  await p.waitForFunction(c => (JSON.parse(localStorage.getItem('note-queue-' + c)) || []).length === 1, cid, { timeout: 15000 }).catch(() => {});
   ok('…the note stays in the list and waits in the queue, nothing in note-failed', /tide turns/.test(await p.textContent('#notelist')) && await local('note-queue-') === 1 && await local('note-failed-') === 0,
     { queue: await local('note-queue-'), failed: await local('note-failed-') });
   ok('…the tracker change stays marked unsent, and the server still has the old one', await dirty() === 1 && await hp() === 3, { dirty: await dirty(), hp: await hp() });

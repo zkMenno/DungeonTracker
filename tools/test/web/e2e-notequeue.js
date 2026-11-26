@@ -25,7 +25,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
 
   // offline in both tabs: three notes in the first one wait in the shared queue
   await ctx.setOffline(true);
-  await p.evaluate(() => showTab('notes')); await p.waitForTimeout(300);   // eslint-disable-line no-undef
+  await p.evaluate(() => showTab('notes')); await p.waitForSelector('#note-text');   // eslint-disable-line no-undef
   const texts = ['Queue note one: the ferry', 'Queue note two: the toll', 'Queue note three: the bell'];
   for (let i = 0; i < texts.length; i++) {
     await p.fill('#note-text', texts[i]); await p.click('[data-act="addnote"]');

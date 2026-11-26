@@ -617,13 +617,16 @@ module.exports.dmTable = function dmTable(b){
 // time budget, and a stop at the first busy answer (the shared fetch slots in ddb_utils.js pause everyone on a 429).
 // A run where every read failed (3 or more, none good) looks like D&D Beyond trouble, not players leaving: nothing is
 // cleared or ended for unreadable sheets then.
-// Circuit breaker (#390, Gemini review 26 Nov): D&D Beyond answering 200 in a changed shape (no data.campaign key, a
-// campaign without dmUserId) would read as every player leaving and every DM losing the campaign, and wipe links, DM
-// status, turns and fights on every table checked. So the run reads first and writes after: one answer in the wrong
-// shape stops the run with nothing written (stopped "ddb-drift"); many losses at once (recheckMass: 5 or more and over
-// half the good reads; 3 or more DMs and over half the tables read) keep everyone as they are (held) and the run
-// writes only what doesn't take access away. The held ones are due again the next night, so a real campaign ending
-// shows up night after night in the log ("access re-check: held") rather than being applied blindly.
+// Circuit breaker (#390, Gemini review 26 Nov): D&D Beyond answering 200 in a changed shape would read as players
+// leaving and DMs losing their campaigns, and wipe links, DM status, turns and fights on every table checked. So the
+// run reads first and writes after:
+//   • an answer in the wrong shape (a sheet without data.id, a campaign without dmUserId) is skipped and logged ("…in an
+//     unknown shape"); several at once (recheckMass: 3 or more and over half the reads) stop that part with nothing
+//     written. (A sheet without the campaign key is fine: D&D Beyond leaves it out for some characters in none.)
+//   • many losses at once (recheckMass: 5 or more characters, or 3 or more DMs, and over half of those read) are held:
+//     left as they are and logged ("access re-check: held"), while the rest is written. A held record is due again the
+//     next night; once its last good check is 28 days old (RECHECK_DROP_MS) it is no longer held, so a real campaign
+//     ending applies after two weeks of warnings instead of never.
 const RECHECK_MS = 14 * DAY, RECHECK_DROP_MS = 28 * DAY;
 module.exports.RECHECK_MS = RECHECK_MS; module.exports.RECHECK_DROP_MS = RECHECK_DROP_MS;
 // pure: how a record last checked at `ms` stands at `now`: "fresh" (not due), "due", or "drop" (due, and unreadable
@@ -636,10 +639,10 @@ module.exports.recheckState = function recheckState(ms, now) {
 module.exports.recheckTrouble = (good, bad) => good === 0 && bad >= 3;
 // pure: true when `lost` of `read` at once looks like a change at D&D Beyond rather than players leaving (#390)
 module.exports.recheckMass = (lost, read, min) => lost >= (min || 5) && lost * 2 > read;
-// pure: does a D&D Beyond character answer have the shape the re-check reads? data must be an object holding the key
-// campaign (null when the character is in none, an object with an id when it is). Missing: the format changed (#390).
-module.exports.factsShapeOk = json => { const d = json && json.data; return !!d && typeof d === "object" && Object.prototype.hasOwnProperty.call(d, "campaign")
-  && (d.campaign === null || (typeof d.campaign === "object" && d.campaign.id !== undefined && d.campaign.id !== null)); };
+// pure: does a D&D Beyond character answer have the shape the re-check reads? data must be an object with this
+// character's id; campaign, when there, null or an object with an id (#390)
+module.exports.factsShapeOk = (json, id) => { const d = json && json.data; if (!d || typeof d !== "object" || Number(d.id) !== Number(id)) return false;
+  return d.campaign === undefined || d.campaign === null || (typeof d.campaign === "object" && d.campaign.id !== undefined && d.campaign.id !== null); };
 // pure: does a campaign answer carry the DM's account the way the re-check compares it? (a number, or digits)
 module.exports.campaignShapeOk = c => !!c && typeof c === "object" && /^\d+$/.test(String(c.dmUserId === undefined || c.dmUserId === null ? "" : c.dmUserId));
 
@@ -676,22 +679,24 @@ module.exports.recheckAccess = function recheckAccess(opts) {
   // 1. characters
   const due = $app.findRecordsByFilter("characters", "verified = true && campaign != '' && (checked = '' || checked < {:cut})", "checked", max, 0, { cut });
   const reads = [];   // { c, f }: read first, written below once the whole batch looks sane (#390)
+  let odd = 0;
   for (const c of due) {
     if (!step()) { out.stopped = "time"; break; }
     let json;
     try { json = u.ddbGet(c.getInt("ddb_id")).json; }
     catch (err) { if (busy(err) || paused()) { out.stopped = "busy"; break; } out.failed++; if (gone(err)) unreadable.push(c.id); continue; }
-    if (!self.factsShapeOk(json)) { out.stopped = "ddb-drift"; $app.logger().warn("access re-check: D&D Beyond answer in an unknown shape, nothing written", "character", c.id); break; }
+    if (!self.factsShapeOk(json, c.getInt("ddb_id"))) { odd++; $app.logger().warn("access re-check: D&D Beyond answer in an unknown shape, skipped", "character", c.id); continue; }
     reads.push({ c, f: u.factsOf(json) });
   }
-  out.held = 0;
-  if (out.stopped === "ddb-drift") return out;
-  // a loss: the character was in a campaign and D&D Beyond now names none (a move to another campaign isn't one)
+  out.held = 0; out.odd = odd;
+  if (self.recheckMass(odd, odd + reads.length, 3)) { out.stopped = "ddb-drift"; $app.logger().warn("access re-check: many answers in an unknown shape, nothing written"); return out; }
+  // a loss: the character was in a campaign and D&D Beyond now names none (a move to another campaign isn't one);
+  // held while many go at once, until its last good check is 28 days old
   const lost = x => !x.f.campaign && !!x.c.getString("campaign");
   const hold = self.recheckMass(reads.filter(lost).length, reads.length);
   if (hold) $app.logger().warn("access re-check: held", "characters", JSON.stringify(reads.filter(lost).map(x => x.c.id)));
   for (const x of reads) {
-    if (hold && lost(x)) { out.held++; continue; }   // left as it is, due again the next night
+    if (hold && lost(x) && self.recheckState(ms(x.c), Date.now()) !== "drop") { out.held++; continue; }   // as it is, due again the next night
     const f = x.f;
     try {
       // only these fields, on the record as stored now (ddb_utils.js charSet): a sheet save meanwhile keeps its data (#362)
@@ -714,14 +719,16 @@ module.exports.recheckAccess = function recheckAccess(opts) {
     const tables = $app.findRecordsByFilter("tables", "kind = 'campaign' && dm != '' && (dm_checked = '' || dm_checked < {:cut})", "dm_checked", 30, 0, { cut });
     // read every due table first: one campaign answer in the wrong shape ends nothing (#390); many DMs losing the
     // campaign at once (recheckMass) holds the ends, while the proofs that still hold are stored
-    const seen = [];   // { t, c }
+    const seen = []; let oddT = 0;   // { t, c }
     for (const t of tables) {
       if (!step()) { out.stopped = "time"; break; }
       const c = self.dmCampaign(t, 5);   // up to 5 members tried (some sheets may be private)
-      if (c && !self.campaignShapeOk(c)) { out.stopped = "ddb-drift"; $app.logger().warn("access re-check: campaign answer in an unknown shape, no DM ended", "table", t.id); return out; }
+      if (c && !self.campaignShapeOk(c)) { oddT++; $app.logger().warn("access re-check: campaign answer in an unknown shape, skipped", "table", t.id); continue; }
       if (!c && paused()) { out.stopped = "busy"; break; }
       seen.push({ t, c });
     }
+    out.odd += oddT;
+    if (self.recheckMass(oddT, oddT + seen.length, 3)) { out.stopped = "ddb-drift"; $app.logger().warn("access re-check: many campaign answers in an unknown shape, no DM ended"); return out; }
     const plan = seen.map(({ t, c }) => {
       if (c) { const how = Number(c.dmUserId) === t.getInt("dm_ddb_user") ? self.dmProofHolds(t) : false; return { t, how, end: how === false }; }
       return { t, end: !trouble && self.recheckState(ms(t), Date.now()) === "drop" };
@@ -730,7 +737,7 @@ module.exports.recheckAccess = function recheckAccess(opts) {
     if (holdDm) $app.logger().warn("access re-check: held", "tables", JSON.stringify(plan.filter(p => p.end).map(p => p.t.id)));
     for (const { t, how, end } of plan) {
       try {
-        if (end) { if (holdDm) { out.held++; continue; } endDm(t.id, t.getString("dm")); out.dm_ended++; }
+        if (end) { if (holdDm && self.recheckState(ms(t), Date.now()) !== "drop") { out.held++; continue; } endDm(t.id, t.getString("dm")); out.dm_ended++; }
         else if (how !== undefined) {
           // proven again: stored only for the DM that was checked (the reads before can take seconds, and a new DM
           // proven meanwhile must not get the last one's dm_how; review of #87), as endDm does

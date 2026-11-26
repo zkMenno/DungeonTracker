@@ -27,8 +27,9 @@ check('cleaned: control characters become spaces, cut to 60 characters (an emoji
 check('a name that looks like markup is left out; no campaign means no name', fc('<img src=x>') === '' && facts({ data: { name: 'x' } }).campaignName === '' && facts(null).campaignName === '');
 
 // ── re-check circuit breaker (#390): D&D Beyond answering in a new shape, or many losses at once, writes nothing ──
-check('a sheet answer keeps its shape: campaign null or an object with an id', u.factsShapeOk({ data: { campaign: null } }) && u.factsShapeOk({ data: { campaign: { id: 9 } } }));
-check('…and is refused without the campaign key, without data, or a campaign without an id', !u.factsShapeOk({ data: { name: 'x' } }) && !u.factsShapeOk({}) && !u.factsShapeOk(null) && !u.factsShapeOk({ data: { campaign: { name: 'x' } } }) && !u.factsShapeOk({ data: 'x' }));
+check('a sheet answer keeps its shape: its own id, campaign null, an object with an id, or left out (as D&D Beyond does for some)', u.factsShapeOk({ data: { id: 7, campaign: null } }, 7) && u.factsShapeOk({ data: { id: 7, campaign: { id: 9 } } }, 7) && u.factsShapeOk({ data: { id: 7, name: 'x' } }, 7));
+check('…and is refused without data, without its id or with another one, or a campaign without an id', !u.factsShapeOk({}, 7) && !u.factsShapeOk(null, 7) && !u.factsShapeOk({ data: { name: 'x' } }, 7) && !u.factsShapeOk({ data: { id: 8 } }, 7) && !u.factsShapeOk({ data: { id: 7, campaign: { name: 'x' } } }, 7) && !u.factsShapeOk({ data: 'x' }, 7));
+check('the repo\'s raw D&D Beyond answers all pass (sage-trio has no campaign key)', require('fs').readdirSync(__dirname + '/fixtures/raw').every(f => { const j = require('./fixtures/raw/' + f); return u.factsShapeOk(j, j.data.id); }));
 check('a campaign answer needs dmUserId as a number (or digits)', u.campaignShapeOk({ id: 9, dmUserId: 123 }) && u.campaignShapeOk({ id: 9, dmUserId: '123' })
   && !u.campaignShapeOk({ id: 9 }) && !u.campaignShapeOk({ id: 9, dmUserId: null }) && !u.campaignShapeOk({ id: 9, dmUserId: 'abc' }) && !u.campaignShapeOk(null));
 check('many losses at once hold (5 of 8), a few don\'t (4 of 4, 5 of 10)', u.recheckMass(5, 8) && !u.recheckMass(4, 4) && !u.recheckMass(5, 10));
