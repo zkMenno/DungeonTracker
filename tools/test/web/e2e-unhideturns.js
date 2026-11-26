@@ -7,7 +7,7 @@
 // player (a phone) keeps the sheet open (the turn strip). The DM hides the goblin on its row: it leaves the strip. The
 // DM shows it again (Name only, then Shown), touching nothing else: its row is back on the strip within 1.5 s, by name.
 // Run: node tools/test/web/e2e-unhideturns.js [server URL], or through bash tools/verify.sh e2e-unhideturns.
-const { chromium } = require('playwright'), watch = require('./watch');
+const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 (async () => {
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
@@ -24,7 +24,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const d = await make('utd' + t + '@example.test', { width: 1280, height: 800 });
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
   await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Unhide night'); await d.click('#dmmakego');
-  await d.waitForSelector('#dmturns', { timeout: 15000 });
+  await d.waitForSelector('#dmturns', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat');   // the turn order sits on the Combat tab (#357)
   const code = await d.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
   await a.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await a.waitForSelector('#srcode'); await a.fill('#srcode', code); await a.press('#srcode', 'Enter');
   await a.waitForFunction(() => SR.table && SR.table.kind === 'code' && SR.unsub, null, { timeout: 10000 }).catch(() => {});
@@ -42,7 +42,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     { id: 'fvwolf', t: 'fvty1', name: 'Wolf', max: 11, hp: 5, cond: ['Prone'], lu: 0, sp: [] },
     { id: 'fvboss', t: 'fvty1', name: 'Boss', max: 60, hp: 40, cond: [], lu: 0, sp: [] }] };
   ok('the DM\'s fight is on the account', (await call(d, '/api/foes/fight', { table: tid, fight })).s === 200);
-  await d.reload(); await d.waitForSelector('#dmfoes'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 3, null, { timeout: 10000 });
+  await d.reload(); await d.waitForSelector('#dmfoes', { state: 'attached' }); await dmTab(d, 'combat'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 3, null, { timeout: 10000 });
   await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes');
   if (await d.getAttribute('#foeeach', 'aria-checked') !== 'true') await d.click('#foeeach');
   await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 3, null, { timeout: 15000 });
