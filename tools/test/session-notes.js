@@ -2,7 +2,7 @@
 // device), the composer has a session title box; − below 1 gives no number ("–"); a note's heading reads
 // "Session 2: The Sunken Crypt, <date>", "Session 2, <date>", "The Sunken Crypt, <date>" or just "<date>"; the title
 // carries to the next note of the same numbered session; editing can clear the number and change the title; a title
-// with markup shows as text. Phone 390 px. Run: node tools/test/session-notes.js (after the build).
+// with markup shows as text; a changed title renames the whole session (25 Nov). Phone 390 px. Run: node tools/test/session-notes.js (after the build).
 const { check, withBrowser, openSheet } = require('./lib');
 
 withBrowser(async browser => {
@@ -40,5 +40,19 @@ withBrowser(async browser => {
     document.querySelector('[data-act="notesave"]').click(); while (NOTES.find(y => y.id === n.id).stitle !== 'Crypt, part one') await new Promise(r => requestAnimationFrame(r));
     const x = NOTES.find(y => y.id === n.id); return { s: x.session, t: x.stitle }; });
   check('editing clears the number and changes the title', ok.s === 0 && ok.t === 'Crypt, part one', ok);
+  // a changed title renames the whole session (Menno, 25 Nov): two notes of session 7 titled "Old pier"; editing one's
+  // title to "The Drowned Bell" changes both headings, and the composer's box for session 7 offers the new title
+  const rn = await p.evaluate(async () => {
+    NOTES = [{ id: 'r1', text: 'first', kind: 'story', done: false, at: Date.now() - 2000, session: 7, stitle: 'Old pier' },
+             { id: 'r2', text: 'second', kind: 'story', done: false, at: Date.now() - 1000, session: 7, stitle: 'Old pier' },
+             { id: 'r3', text: 'other', kind: 'story', done: false, at: Date.now() - 500, session: 6, stitle: 'Old pier' }];
+    pickedSession = 7; sessTitle = null; paintNotes(); paintSession();
+    document.querySelector('[data-act="noteedit"][data-id="r1"]').click(); await new Promise(r => requestAnimationFrame(r));
+    document.querySelector('#note-stitle').value = 'The Drowned Bell'; document.querySelector('[data-act="notesave"]').click();
+    while (NOTES.find(n => n.id === 'r2').stitle !== 'The Drowned Bell') await new Promise(r => requestAnimationFrame(r));
+    paintNotes(); return { heads: [...document.querySelectorAll('#notelist .nmeta .small.muted')].map(e => e.textContent.trim()), box: document.querySelector('#sesstitle').value, other: NOTES.find(n => n.id === 'r3').stitle }; });
+  check('editing a title renames the session: both notes of session 7 show "The Drowned Bell"', rn.heads.filter(h => /^Session 7: The Drowned Bell, /.test(h)).length === 2, rn);
+  check('…a note of another session keeps its title', rn.other === 'Old pier', rn);
+  check('…and the next note of session 7 starts with the new title', rn.box === 'The Drowned Bell', rn);
   check('no page errors', !p.errs.length, p.errs); await p.close2();
 });

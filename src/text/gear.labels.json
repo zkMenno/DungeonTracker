@@ -53,8 +53,9 @@
     ],
     "uses": "Text: ({used}/{max} uses)",
     "addedInThisApp": "Hover text: Added in this app. It’s on the change list for D&D Beyond.",
-    "favsAndGifts": "Gear tab: title of the first card, with pinned (⭐) items, custom items and homebrew items (a DM's gift)",
-    "pin": "Item tooltip, next to You have: pins the item to Favourites and gifts at the top of the Gear tab",
+    "customItems": "Gear tab: title of the first card, with the custom items and homebrew items (a DM's gift)",
+    "favourites": "Gear tab: title of the card with the pinned (⭐) items",
+    "pin": "Item tooltip, next to You have: pins the item to Favourites near the top of the Gear tab",
     "pinned": "Item tooltip: the same button once the item is pinned (tap to unpin)",
     "notInDndBeyond": "Chip on gear added in the app",
     "roll": "Button: 🎲 Roll {roll}",
@@ -86,6 +87,7 @@
       "Chip on a custom item (one the player made on D&D Beyond)",
       "Keep it short: it sits next to the item's name."
     ],
+    "homebrewItem": "Chip on a homebrew item (made on D&D Beyond, often a DM's changed copy of a book item). Keep it short",
     "attunedChip": "Chip on a magic item you're attuned to",
     "notAttunedChip": [
       "Chip on a magic item that needs attunement and isn't attuned",

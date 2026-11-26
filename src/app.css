@@ -344,22 +344,25 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .item .q{font-family:var(--f-num);color:var(--muted);min-width:2.6em;text-align:right}
 .item .n{flex:1;min-width:0}
 .item .use{display:block;color:var(--muted);font-size:1rem;margin-top:2px;line-height:1.4}
+.resrow .use{display:block;color:var(--muted);margin-top:2px;line-height:1.4}
 .item:has(details.use){min-width:0}   /* (a grid row: the one-line text must not widen the .items column past the card) */
-.item details.use{margin-top:2px}   /* folded "what it does" (#276): one line with a chevron, the whole line a 44 px tap target */
-.item .use > summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:44px;margin:-6px -6px -9px;padding:0 6px;cursor:pointer;border-radius:6px;
+:is(.item,.resrow) details.use{margin-top:2px}   /* folded "what it does" (#276): one line with a chevron, the whole line a 44 px tap target */
+:is(.item,.resrow) .use > summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:44px;margin:-6px -6px -9px;padding:0 6px;cursor:pointer;border-radius:6px;
   transition:transform var(--t-press) var(--ease-out)}
-.item .use > summary::-webkit-details-marker{display:none}
-.item .use > summary:active{transform:scale(.98)}
-.item .use .usetx{flex:1;min-width:0;padding:4px 0}
-.item .use:not([open]) .usetx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.item .use .chev{flex:none;align-self:flex-start;width:8px;height:8px;margin:13px 4px 0 0;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
+:is(.item,.resrow) .use > summary::-webkit-details-marker{display:none}
+:is(.item,.resrow) .use > summary:active{transform:scale(.98)}
+:is(.item,.resrow) .use .usetx{flex:1;min-width:0;padding:4px 0}
+:is(.item,.resrow) .use:not([open]) .usetx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(.item,.resrow) .use .chev{flex:none;align-self:flex-start;width:8px;height:8px;margin:13px 4px 0 0;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
   transform:rotate(45deg);transition:transform var(--t-small) var(--ease-out)}
-.item .use[open] .chev{transform:translateY(4px) rotate(225deg)}
-@media (hover:hover) and (pointer:fine){ .item .use > summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} .item .use > summary:hover .chev{border-color:var(--ink)} }
+:is(.item,.resrow) .use[open] .chev{transform:translateY(4px) rotate(225deg)}
+@media (hover:hover) and (pointer:fine){ :is(.item,.resrow) .use > summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} :is(.item,.resrow) .use > summary:hover .chev{border-color:var(--ink)} }
+.resrow .use > summary{margin-top:0;margin-bottom:-4px}   /* a resource's fold: no reach up into its name above, so its tap line stays 44 px (sheet-a11y) */
 .item .btn{align-self:center}
 .item [data-act="useitem"]{align-self:center;white-space:nowrap}
 /* gear rows */
-.item .iname.gift{color:var(--brass)}   /* custom items and homebrew (a DM's gift): H4-10 */
+.item .iname.gift{color:var(--sea)}   /* custom items and homebrew (a DM's gift): H4-10; the sea, not the brass, which was too close to the ink (Menno, 25 Nov) */
+.chip.gift{background:var(--sea-soft);color:var(--sea);border-color:transparent}
 .binvb{display:flex;gap:8px;align-items:center;margin-left:auto}
 .gpin.on{color:var(--brass);border-color:var(--brass)}
 .item .iname{font-weight:700;font-size:1.06rem;color:var(--ink);text-align:left;overflow-wrap:anywhere;hyphens:auto}   /* a .term button: tap for the item's tooltip (§11) */
@@ -2746,7 +2749,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .ownhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:1.1rem}
 .ownwhat{color:var(--muted);font-size:1rem}
 .ownhint{margin:8px 0 10px;font-size:1.125rem;line-height:1.45}
-.owngrid{display:flex;flex-wrap:wrap;gap:10px}
+.owngrid{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}   /* in the middle of the window (Menno, 25 Nov) */
 .ownbox{display:flex;flex-direction:column;align-items:center;gap:4px}
 .ownbox .dc{font-weight:700;color:var(--brass);font-size:.95rem}
 .ownbox input{width:64px;height:52px;box-sizing:border-box;text-align:center;font:inherit;font-family:var(--f-num,inherit);font-size:1.4rem;font-weight:700;border-radius:10px;border:2px solid var(--line);background:var(--raised);color:var(--ink);transition:border-color .15s}
