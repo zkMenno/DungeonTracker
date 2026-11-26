@@ -11,7 +11,7 @@
 // board (the sheet keeps its name), and clearing it puts the sheet's name back. Screenshots: phone 390 × 844 (the pop
 // renaming) and laptop 1280 × 800, light and dark (boardnames-*.png in $OUT).
 // Run: node tools/test/web/e2e-boardnames.js [server URL], or through bash tools/verify.sh e2e-boardnames.
-const { chromium } = require('playwright'), watch = require('./watch');
+const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 (async () => {
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
@@ -38,7 +38,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const d = await make('bnd' + t + '@example.test', { width: 1280, height: 800 });
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
   await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Name night'); await d.click('#dmmakego');
-  await d.waitForSelector('#dmfoes', { timeout: 15000 });
+  await d.waitForSelector('#dmfoes', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat');
   const code = await d.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
   for (const p of [a, h]) {
     await p.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await p.waitForSelector('#srcode'); await p.fill('#srcode', code); await p.press('#srcode', 'Enter');
@@ -98,7 +98,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.click('#bpop [data-act="closepop"]');
   ok('a player can\'t rename an enemy (no board route for it)', (await call(a, '/api/board/name', { table: tid, id: g2, n: 'Bob' })).s === 400);
   // a fourth goblin from the DM screen: the free number
-  await d.goto(B + '/dm.html'); await d.waitForSelector('[data-foeadd]');
+  await d.goto(B + '/dm.html#combat'); await d.waitForSelector('[data-foeadd]');
   await d.click('[data-foedn]'); await d.click('[data-foedn]'); await d.click('[data-foeadd]');
   await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 4);
   ok('a fourth goblin takes the free number, and Grik keeps his name', JSON.stringify((await names()).slice().sort()) === '["Goblin 1","Goblin 2","Goblin 3","Grik"]', await names());

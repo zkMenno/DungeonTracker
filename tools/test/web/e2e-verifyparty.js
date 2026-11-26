@@ -14,7 +14,7 @@
 //   7. that DM's own sheet never shows a roll a player sent to the DM only (its table feed carries a stub)
 // Uses the saved D&D Beyond answers plus one written here (900000097: Kestra's sheet, put in Saltreach Crossing, with
 // the verify code in its Notes when the test says so; removed at the end). Run: bash tools/verify.sh e2e-verifyparty.
-const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), watch = require('./watch');
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 const FIX = process.env.DDB_FIXTURES || path.join(__dirname, '..', 'fixtures', 'ddb'), VID = 900000097, CAMP = '900200001';
 const base = JSON.parse(fs.readFileSync(path.join(FIX, '900000003.json'), 'utf8')), camp = JSON.parse(fs.readFileSync(path.join(FIX, '900000001.json'), 'utf8')).data.campaign;
@@ -117,13 +117,13 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
     const cardTxt = await a.textContent('.campcard[data-camp="' + CAMP + '"]');
     ok('5. one card with "Run as DM" and "Play as Pip Mossbottom"', /Run as DM/.test(cardTxt) && /Play as Pip Mossbottom/.test(cardTxt) && (await a.$$('.campcard[data-camp="' + CAMP + '"]')).length === 1, cardTxt);
     await shot(a, 'dmcard-390');
-    await a.click('.campcard[data-camp="' + CAMP + '"] a[href^="/dm.html?table="]'); await a.waitForSelector('.dmtable');
-    ok('5. Run as DM opens that campaign\'s table', /Saltreach Crossing/.test(await a.textContent('.dmtable .sech')));
+    await a.click('.campcard[data-camp="' + CAMP + '"] a[href^="/dm.html?table="]'); await a.waitForSelector('.dmtable', { state: 'attached' });
+    ok('5. Run as DM opens that campaign\'s table', /Saltreach Crossing/.test(await a.textContent('.dmname')));
     ok('6. the running table\'s screen has no "become the DM" or "make a table" card', !(await a.$('#dmbecome')) && !(await a.$('#dmmake')));
-    await a.click('#dmanother'); await a.waitForSelector('#dmbecome');
+    await dmTab(a, 'settings'); await a.click('#dmanother'); await a.waitForSelector('#dmbecome');
     ok('6. "Run another campaign" opens it, with the way back', /Run another campaign/.test(await a.textContent('#dmbecome .sech')) && !(await a.$('.dmtable')) && !!(await a.$('#dmbackto')));
     await shot(a, 'dmanother-390');
-    await a.click('#dmbackto'); await a.waitForSelector('.dmtable');
+    await a.click('#dmbackto'); await a.waitForSelector('.dmtable', { state: 'attached' });
     ok('6. "Back to your table"', !(await a.$('#dmbecome')));
     // 7. Ann opens Pip; Hal rolls to the DM only
     const s = await a.context().newPage(); s.errs = []; watch(s, s.errs); pages.push(s);
@@ -135,7 +135,7 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
     const got = await s.evaluate(id => SR.feed.find(x => x.id === id), r.j.id);
     ok('7. the DM\'s own sheet gets only "rolled to the DM": no dice, total or label', got.h === true && Object.keys(got).every(k => ['id', 'at', 'by', 'c', 'k', 'h'].includes(k)), got);
     ok('7. …and nothing of the label on the sheet', !/harbourmaster/.test(await s.textContent('body')));
-    await a.bringToFront(); await a.waitForFunction(() => /harbourmaster/.test(document.body.textContent), null, { timeout: 15000 }).catch(() => {});
+    await a.bringToFront(); await dmTab(a, 'rolls'); await a.waitForFunction(() => /harbourmaster/.test(document.body.textContent), null, { timeout: 15000 }).catch(() => {});
     ok('7. the DM screen does get it in full', /harbourmaster/.test(await a.textContent('body')));
 
     // ── the wide screen ──
