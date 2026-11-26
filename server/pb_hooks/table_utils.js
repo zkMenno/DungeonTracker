@@ -227,6 +227,7 @@ module.exports.hurtFoe = function hurtFoe(tableId, copyId, delta) {
     let fight = null; try { fight = JSON.parse(r.getString("data") || "null"); } catch (_) {}
     const c = fight && Array.isArray(fight.copies) ? fight.copies.find(x => x && x.id === copyId) : null;
     if (!c) return;
+    if (delta > 0 && (c.vis === "h" || foggedIds(r).has(c.id))) return;   // hidden in the same instant as the land (#389 review)
     const max = Number(c.max) || 1;
     c.hp = Math.max(0, Math.min(max, (Number(c.hp) || 0) - delta));
     r.set("data", fight); r.set("v", r.getInt("v") + 1); tx.save(r);
