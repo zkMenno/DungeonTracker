@@ -515,7 +515,7 @@ function castSpell(name){
   if (!sp.slot && !free && !bookRitual(sp) && !(sp.from === 'item' && sp.it && sp.it.n)) opts.unshift(['', sp.level, '{{spells.cast.castIt}}', '{{spells.cast.noSlotNeeded}}']);
   if (!opts.length) return showRoll('<div class="head"><span class="title">'+esc(sp.name)+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div><div class="bd">{{spells.cast.noSlotsOfLevel level='+sp.level+'}}</div>');
   showRoll('<div class="head"><span class="title">'+esc(sp.name)+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
-    + '<div class="stepnote">{{spells.cast.whichSlot sp='+esc(spellRollLine(sp).replace(/<[^>]+>/g,'') || spellMeta(sp))+'}}</div>'
+    + '<div class="stepnote">{{spells.cast.whichSlot sp='+(spellRollLine(sp).replace(/<[^>]+>/g,'') || esc(spellMeta(sp)))+'}}</div>'
     + '<div class="atkpick slotpick">'+opts.map(([k,l,t,why]) => '<button class="atkopt slotopt" data-act="castat" data-spell="'+esc(sp.name)+'" data-l="'+l+'" data-k="'+k+'"><b>'+t+'</b><span>'+why+'</span></button>').join('')+'</div>', false, 'next');
 }
 // Cast a spell at level lvl with key = a slot's resource key, 'free', 'ritual', 'item:<charges>' (from its magic item)

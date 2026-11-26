@@ -576,7 +576,7 @@ function riderRows(w, c, kind){
   const mult = kind === 'hit' ? 1 : c.dmg.mult;
   const rows = list.map(x => { const on = !!box[x.key], rr = x.cost && resBy(x.cost.key), left = rr ? rr.max - S[rr.key] : null;
     if (!on && rr && left < x.cost.n) return null;
-    const dice = x.dice ? (mult > 1 ? x.dice.replace(/^(\d+)/, n => n*mult) : x.dice) : '';
+    const dice = x.dice ? esc(mult > 1 ? x.dice.replace(/^(\d+)/, n => n*mult) : x.dice) : '';   // item dice come from D&D Beyond (#391)
     // what's left of its resource ("4 dice left", "2 lvl 1 slots left") and how often, for the status line and the tooltip
     const unit = rr && !rr.spell ? rr.unit[left===1?0:1] : '', what = rr ? (rr.spell ? (left===1 ? '{{rolls.riders.slotOne level='+rr.slotLevel+'}}' : '{{rolls.riders.slotMany level='+rr.slotLevel+'}}') : esc(unit)) : '';
     const leftTxt = rr ? '{{rolls.riders.leftOf n='+left+' what='+what+'}}' : '';
