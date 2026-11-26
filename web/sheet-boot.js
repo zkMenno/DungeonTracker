@@ -269,6 +269,8 @@ window.withV = withV;
   engineOn = true; if (stuckCheck) stuckCheck();
   // your own character in a D&D Beyond campaign, not verified yet: the small "Verify to join" card (#322)
   if (mine && !fromCopy && ch.campaign && !ch.verified) verifyNudge(pb, ch);
+  // your own Private character seated at a table: the board shows others only its name, so say so once (#369)
+  if (mine && !fromCopy && (ch.visibility || 'private') === 'private') privateSeatNudge(pb, ch);
   // first open: save the compact copy (window.SHEET.saved settles when it's stored; tests wait on it), then keep the
   // device copy again with that data: the one kept at line ~70 had none yet, so the sheet wouldn't open offline until
   // a second visit online (#163)
@@ -337,6 +339,35 @@ function verifyNudge(pb, ch) {
   pb.send('/api/claim/' + encodeURIComponent(ch.id), { method: 'POST', requestKey: null }).then(r => {
     if (!r || !r.code || ch.verified) return;
     code = r.code; draw('code'); document.body.appendChild(el); document.addEventListener('visibilitychange', back);
+  }, () => {});   // offline or refused: no card this time
+}
+
+// ── A Private sheet at a table (#369, Menno 26 Nov) ─────────────────────────────────────────────────────────
+// A Private character can sit at a table, but the map board then shows the others (the table, its screen, a stream,
+// the DM) only its name: no picture, HP or conditions (server/pb_hooks/board_hooks.js seatOf). Opening your own Private
+// sheet while it sits at a table: a small card at the bottom says so, with the two ways to share it ("My party and
+// DM can see", "Anyone signed in"), or "Later" (hidden for this sheet on this device). Never on a sheet at no table.
+function privateSeatNudge(pb, ch) {
+  const LATER = 'private-seat-later';
+  let later = []; try { later = JSON.parse(localStorage.getItem(LATER)) || []; } catch (_) {}
+  if (!Array.isArray(later) || later.includes(ch.id) || !navigator.onLine) return;
+  pb.send('/api/tables?character=' + encodeURIComponent(ch.id), { requestKey: null }).then(r => {
+    if (!r || !Array.isArray(r.tables) || !r.tables.length || (ch.visibility || 'private') !== 'private') return;
+    const el = document.createElement('section'); el.id = 'privnudge'; el.className = 'syncnudge verifynudge'; el.setAttribute('aria-label', '{{attr:sheet.privSeat.label}}');
+    el.innerHTML = '<div class="snbody"><p><b>{{sheet.privSeat.title}}</b></p><p class="small">{{sheet.privSeat.why}}</p></div>'
+      + '<div class="snrow"><button type="button" class="btn" data-pv="later">{{sheet.privSeat.later}}</button>'
+      + '<button type="button" class="btn" data-pv="public">{{sheet.privSeat.public}}</button>'
+      + '<button type="button" class="btn primary" data-pv="party">{{sheet.privSeat.party}}</button></div>';
+    el.addEventListener('click', async e => {
+      const b = e.target.closest('[data-pv]'); if (!b) return;
+      const k = b.dataset.pv;
+      if (k === 'later') { later.push(ch.id); try { localStorage.setItem(LATER, JSON.stringify(later.slice(-200))); } catch (_) {} el.remove(); return; }
+      el.querySelectorAll('button').forEach(x => { x.disabled = true; });
+      try { await pb.collection('characters').update(ch.id, { visibility: k }, { requestKey: null }); ch.visibility = k;
+        el.innerHTML = '<div class="snbody" role="status"><p>{{sheet.privSeat.done}}</p></div><div class="snrow"><button type="button" class="btn primary" data-pv="later">{{sheet.privSeat.close}}</button></div>'; }
+      catch (_) { el.querySelectorAll('button').forEach(x => { x.disabled = false; }); busyToast('{{plain:sheet.privSeat.failed}}'); }
+    });
+    document.body.appendChild(el);
   }, () => {});   // offline or refused: no card this time
 }
 

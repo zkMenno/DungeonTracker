@@ -257,11 +257,13 @@ elif [ -x "$PB_BIN" ]; then
   t boardjointest "board codes (server: 8-letter codes, no site-wide lock-out by 20 addresses, only wrong codes count per address, #320 #290)" python3 tools/test/web/boardjointest.py "$B"
   t boardsavetest "map board savings (server: an open that changes nothing writes nothing, the undo history stays on the server, HP from kept sheet facts, #329)" python3 tools/test/web/boardsavetest.py "$B"
   t readrulestest "read rules (server: who reads a sheet, its tracker and notes, without @collection joins, #325)" python3 tools/test/web/readrulestest.py "$B"
+  t readpathstest "one-at-a-time sheet reads (server: opening, a one-record list, live updates, each by the rule, #149)" python3 tools/test/web/readpathstest.py "$B"
   t seatrulestest "seat read rules (server: who reads a table, its seats, roll feeds, board and maps, without @collection joins, #330)" python3 tools/test/web/seatrulestest.py "$B"
   t jointest "joining a table by its Join QR or code (server: finds only, never signs in, campaign filter, old codes, #287)" python3 tools/test/web/jointest.py "$B"
   t foepicstest "map board, the DM's own enemy token pictures (server: owner-only record, board readers only while the enemy is on the board, PNG with transparency, #278)" python3 tools/test/web/foepicstest.py "$B"
   t recheck "access re-check (party and DM access follow D&D Beyond over time)" python3 tools/test/web/recheck.py "$B"
   t boardscenestest "saved scenes and stickers (server: the DM only, another DM gets nothing, 30 scenes, 40 stickers, the 100 MB quota, Undo of a load; #344)" python3 tools/test/web/boardscenestest.py "$B"
+  t boardquotatest "a DM's one storage allowance (server: maps, enemy pictures and scene copies count, 200 MB or what an admin set, #369)" python3 tools/test/web/boardquotatest.py "$B"
   t boardfollowupstest "board follow-ups (server: a scene load ends the ask, ask.by never an account id, stickers under fog, Undo copies count toward the quota, Down rows; #355)" python3 tools/test/web/boardfollowupstest.py "$B"
   t boarddmchangetest "board DM handover (server: a DM change or leave keeps the stickers under fog; #355)" python3 tools/test/web/boarddmchangetest.py "$B"
   t autopartyracetest "auto Party during a slow D&D Beyond check (its own server on 8093 and a stand-in D&D Beyond: a sharing change made meanwhile stays; #355)" python3 tools/test/web/autopartyracetest.py

@@ -1023,5 +1023,17 @@
     "close": "Button: close the card",
     "undone": "After Undo",
     "undoFailed": "Undo failed"
+  },
+  "privSeat": {
+    "_": ["A Private character at a table", "The card on your own Private sheet while it sits at a table: the board shows the others only its name (#369)."],
+    "label": "Label: sheet, card for a Private character at a table (screen readers, #369)",
+    "title": "Text: card title: a Private character at a table",
+    "why": "Text: card: why the board shows only its name",
+    "later": "Button: hide the card for this sheet on this device",
+    "public": "Button: share with anyone signed in (the home page's “Anyone signed in”)",
+    "party": "Button (primary): share with the party and DM (the home page's “My party and DM can see”)",
+    "done": "Text: card after sharing",
+    "close": "Button: close the card",
+    "failed": "Text: toast when sharing failed"
   }
 }

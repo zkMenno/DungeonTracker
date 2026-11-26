@@ -244,7 +244,7 @@ const revealAll = (app, rec, maps, only) => revealStep(app, rec, [], maps, only)
 // every reader gets (boardhptest: the party summary holds nothing more of the sheet than it did).
 function seatAcs(app, tableId) {
   const o = {};
-  for (const cid of seatsAt(app, tableId)) { const f = sheetFacts(app, cid); if (f && f.ac > 0) o[cid] = f.ac; }
+  for (const cid of seatsAt(app, tableId)) { const f = sheetFacts(app, cid); if (f && !f.priv && f.ac > 0) o[cid] = f.ac; }   // a Private sheet's AC stays its own (#369)
   return o;
 }
 // What a board route answers: the board, and for the DM the enemies under fog (#338) its board shows dimmed
@@ -606,6 +606,7 @@ function dmHp(e) {
     if (!dmLike(T, at.me)) { why = "gone"; return; }
     try { tx.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: T.id, c: cid }); } catch (_) { why = "gone"; return; }
     const f = sheetFacts(tx, cid);
+    if (f && f.priv) { why = "private"; return; }   // a Private sheet: the DM changes nothing in it (#369, privacy page "dmWhy")
     let p; try { if (!f) throw 0; p = tx.findFirstRecordByFilter("play", "character = {:c}", { c: cid }); } catch (_) { why = "sheetFirst"; return; }
     const s = J(p, "state") || {};
     if (!s.stamp || s.stamp !== f.sy) { why = "sheetFirst"; return; }
@@ -617,6 +618,7 @@ function dmHp(e) {
   }); } catch (err) { if (!why) throw err; }
   if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
   if (why === "sheetFirst") throw new BadRequestError("{{plain:server.board.sheetFirst}}");
+  if (why === "private") throw new BadRequestError("{{plain:server.board.sheetPrivate}}");
   if (why) throw new BadRequestError(why.slice(4));
   return e.json(200, out);
 }
@@ -723,8 +725,8 @@ const MAX_SEATS = 12;
 // is empty and each character pays once. About 300 bytes a character.
 // mx: the model's max HP, 0 when it can't read the sheet (callers then change nothing: review, 19 Nov).
 function sheetFacts(app, cid) {
-  const row = new DynamicModel({ updated: "", name: "", portrait: "" });
-  try { app.db().newQuery("SELECT updated, name, portrait FROM characters WHERE id = {:id} LIMIT 1").bind({ id: cid }).one(row); } catch (_) { return null; }
+  const row = new DynamicModel({ updated: "", name: "", portrait: "", visibility: "" });
+  try { app.db().newQuery("SELECT updated, name, portrait, visibility FROM characters WHERE id = {:id} LIMIT 1").bind({ id: cid }).one(row); } catch (_) { return null; }
   const st = $app.store(), key = "seat-facts:" + cid, u = String(row.updated);
   let f = null; try { f = JSON.parse(st.get(key) || "null"); } catch (_) {}
   if (!f || f.u !== u) {
@@ -742,6 +744,7 @@ function sheetFacts(app, cid) {
     st.set(key, JSON.stringify(f));
   }
   f.name = String(row.name || ""); f.pic = !!String(row.portrait || "");
+  f.priv = !String(row.visibility || "") || String(row.visibility) === "private";   // read every time, as the name
   return f;
 }
 // One seat as the board shows it, from the character's sheet and tracker: the tracker counts only while it's from the
@@ -750,9 +753,13 @@ function sheetFacts(app, cid) {
 // model can't read it, and it showed as "1 of 1 HP" with no AC until the sheet was saved again (#362). The seat
 // appears with its real numbers on that save (the character's update runs partySafe). A seat the board already
 // shows from real data is kept as it was.
+// A Private sheet (#369, Menno 26 Nov): the board shows only its name. No picture, HP, conditions, concentration or
+// timers reach anyone (the table, the screen, a stream, the DM): its owner's own board reads them from the sheet
+// itself (web/board.js), and the sheet tells its owner how to share it (web/sheet-boot.js privateSeatNote).
 function seatOf(app, cid, old) {
   const f = sheetFacts(app, cid);
   if (!f) return null;
+  if (f.priv) return { id: cid, n: bu.name(f.name || f.n), priv: true, st: f.st };
   if (f.none) return old && old.st ? old : null;
   let s = null; try { const p = app.findFirstRecordByFilter("play", "character = {:c}", { c: cid }); s = J(p, "state"); } catch (_) {}
   if (!s || s.stamp !== f.sy) s = null;
@@ -839,6 +846,8 @@ function pic(e) {
   try { $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: tid, c: cid }); } catch (_) { throw nope(); }
   if (!recent("board-pic:" + who.id, 240, 60000)) throw new TooManyRequestsError("{{plain:server.board.tooMany}}");
   let ch; try { ch = $app.findRecordById("characters", cid); } catch (_) { throw nope(); }
+  // a Private sheet's picture stays its owner's (#369; the board shows only its name): the same 404 for everyone else
+  if ((ch.getString("visibility") || "private") === "private" && ch.getString("owner") !== who.id) throw nope();
   const f = ch.getString("portrait"); if (!f) throw nope();
   const fsys = $app.newFilesystem();
   try {

@@ -1,6 +1,6 @@
 // Saved scenes and stickers on the map-mode board (#344, map mode gap 4; the project doc claude/map-mode-parity.md,
 // "The four gaps"; decided, Menno 24 Nov 21:10: a scene is the DM's, loads at any of their tables, and counts toward
-// their 100 MB). Routes: scenes.pb.js; sticker uploads: server/board_stickers.go; data model:
+// their 200 MB, with every other upload of theirs, #369). Routes: scenes.pb.js; sticker uploads: server/board_stickers.go; data model:
 // pb_migrations/1764800000_board_scenes.js. Not a hook file (no .pb.js): handlers require() it inside themselves.
 // The top half is pure (no PocketBase globals), so tools/test/board-scenes.js tests it with plain node; the bottom half
 // (save, load, the sticker picture) runs only on the server, and tools/test/web/boardscenestest.py tests it there.
@@ -17,7 +17,7 @@
 const BUILT_IN = ["door", "chest", "trap", "light", "campfire", "barrel", "crate", "table", "ladder", "statue", "tree",
   "rock", "bones", "coffin", "treasure", "potion", "web", "altar", "fountain", "lever"];
 const MAX_STICKERS = 60, MAX_OWN = 40, MAX_SCENES = 30, NAME = 60, NOTES = 4000, DATA_MAX = 190000;
-const QUOTA = 100 * 1024 * 1024;   // a DM's stored pictures and scenes, all tables (handouts_utils.js QUOTA, board_handouts.go)
+const QUOTA = 200 * 1024 * 1024;   // everything a DM uploads, all tables (handouts_utils.js QUOTA, board_handouts.go; Menno 26 Nov, #369)
 const UNDO_MS = 24 * 3600 * 1000;
 const ID15 = /^[a-z0-9]{15}$/, FOE = /^[a-z0-9]{4,12}$/;
 const bad = m => { throw new Error("board scene: " + m); };
@@ -140,14 +140,25 @@ module.exports = { BUILT_IN, MAX_STICKERS, MAX_OWN, MAX_SCENES, NAME, NOTES, DAT
 // What a DM stores now, over all their tables (bytes): handout pictures, saved scenes (their map copies and data) and
 // sticker pictures. An Undo copy doesn't count (it's the board the DM already had, and goes within a day).
 const undoCut = () => new Date(Date.now() - UNDO_MS).toISOString().replace("T", " ");
+// quotaOf: how much account uid may store, all its uploads together: users.storage_mb when an admin set it (#369,
+// Menno 26 Nov: 200 MB for everyone, more for friends; POST /api/admin/users/{id}/storage), else QUOTA. Go reads the
+// same (server/board_handouts.go quotaFor).
+function quotaOf(app, uid) {
+  try { const mb = app.findRecordById("users", uid).getInt("storage_mb"); if (mb > 0) return mb * 1024 * 1024; } catch (_) {}
+  return QUOTA;
+}
 function storedBytes(app, dm) {
   let n = 0;
   for (const q of ["SELECT COALESCE(SUM(bytes), 0) AS n FROM board_handouts WHERE dm = {:d}",
     // scenes, and the Undo copies of a load for the day they're kept (#352; an older one goes at the next load)
     "SELECT COALESCE(SUM(bytes), 0) AS n FROM board_scenes WHERE dm = {:d} AND (kind = 'scene' OR updated > {:cut})",
-    "SELECT COALESCE(SUM(bytes), 0) AS n FROM board_stickers WHERE dm = {:d}"]) {
+    "SELECT COALESCE(SUM(bytes), 0) AS n FROM board_stickers WHERE dm = {:d}",
+    // and since #369 (Menno, 26 Nov: "every custom or uploaded asset counts", 200 MB) the maps they put on any board
+    // (an upload or a scene load: board_maps.by) and their enemy pictures; the built-in art never counts
+    "SELECT COALESCE(SUM(bytes), 0) AS n FROM board_maps WHERE by = {:d}",
+    "SELECT COALESCE(SUM(bytes), 0) AS n FROM foe_pics WHERE owner = {:d}"]) {
     const row = new DynamicModel({ n: 0 });
-    try { app.db().newQuery(q).bind({ d: dm, cut: undoCut() }).one(row); } catch (_) { return QUOTA; }   // can't count: as full (the Go side refuses too)
+    try { app.db().newQuery(q).bind({ d: dm, cut: undoCut() }).one(row); } catch (_) { return Number.MAX_SAFE_INTEGER; }   // can't count: as full (the Go side refuses too)
     n += +row.n || 0;
   }
   return n;
@@ -212,14 +223,19 @@ function lay(tx, T, rec, sc, me, reuse) {
     if (!m || names.indexOf(m.f) < 0 || names.indexOf(m.s) < 0) return;
     const n = new Record(col);
     n.set("board", rec.id);
-    n.set("file", $filesystem.fileFromBytes(fileBytes(tx, sc, m.f), "map.jpg"));
-    n.set("small", $filesystem.fileFromBytes(fileBytes(tx, sc, m.s), "map-small.jpg"));
+    const big = fileBytes(tx, sc, m.f), small = fileBytes(tx, sc, m.s);
+    n.set("file", $filesystem.fileFromBytes(big, "map.jpg"));
+    n.set("small", $filesystem.fileFromBytes(small, "map-small.jpg"));
     for (const k of ["w", "h", "x", "y", "scale", "order"]) n.set(k, m[k]);
     n.set("hidden", m.hidden === true);
+    // the copy counts toward the loading DM's 200 MB like an upload (#369): the board's old maps went above, so a
+    // load that only swaps maps of the same size fits whenever the scene itself did
+    n.set("bytes", big.length + small.length); n.set("by", me);
     tx.save(n);
     const fg = data.fog && data.fog[String(i)];
     if (typeof fg === "string" && FG.decode(fg, FG.cells(m).w * FG.cells(m).h)) fog[n.id] = fg;
   });
+  if (storedBytes(tx, me) > quotaOf(tx, me)) throw new BadRequestError("{{plain:server.board.sceneQuota}}");   // (rolls the load back)
   // the enemies join the fight (the DM screen takes the fight in live; v counts the save, as the fight route does)
   let fr = B.fightRec(tx, T.id), ids = {}, added = [], dropped = 0, hid = {};
   const foes = data.foes || {};
@@ -304,4 +320,4 @@ function pic(e) {
   return null;
 }
 
-Object.assign(module.exports, { pic, storedBytes, fileBytes, snapshot, keep, lay, dropOldUndo, item });
+Object.assign(module.exports, { pic, quotaOf, storedBytes, fileBytes, snapshot, keep, lay, dropOldUndo, item });

@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 // Saved scenes and stickers on the map-mode board (#344, map mode gap 4; the project doc claude/map-mode-parity.md,
 // "The four gaps"; decided, Menno 24 Nov 21:10: a scene belongs to the DM, loads at any of their tables, and counts
-// toward their 100 MB). Helpers and what a scene holds: scenes_utils.js; data model: pb_migrations/1764800000_board_scenes.js;
+// toward their 200 MB with every other upload of theirs, #369). Helpers and what a scene holds: scenes_utils.js; data model: pb_migrations/1764800000_board_scenes.js;
 // sticker uploads: server/board_stickers.go; the board's side: web/board-scenes.js.
 //   • POST /api/board/scene {table, op, …} → the table's DM only (anyone else, a tablet, a table that doesn't exist:
 //       the board's 404). Every scene is looked up as the signed-in DM's own: another DM's id is "not there".
@@ -35,7 +35,7 @@ routerAdd("POST", "/api/board/scene", (e) => {
   // this table's Undo, while it's kept (a day: an older one is swept at the DM's next save or load)
   const undoOf = app => { const cut = new Date(Date.now() - S.UNDO_MS).toISOString().replace("T", " ");
     try { return app.findFirstRecordByFilter("board_scenes", "dm = {:d} && kind = 'undo' && table = {:t} && updated >= {:c}", { d: me, t: at.t.id, c: cut }); } catch (_) { return null; } };
-  const info = () => ({ used: S.storedBytes($app, me), quota: S.QUOTA, n: $app.countRecords("board_scenes", $dbx.hashExp({ dm: me, kind: "scene" })), max: S.MAX_SCENES });
+  const info = () => ({ used: S.storedBytes($app, me), quota: S.quotaOf($app, me), n: $app.countRecords("board_scenes", $dbx.hashExp({ dm: me, kind: "scene" })), max: S.MAX_SCENES });
   const answer = (rec, fr, extra) => e.json(200, Object.assign(B.fogOut(rec, fr, true), { maps: B.maps(rec.id) }, extra || {}));
 
   if (op === "list") {
@@ -64,9 +64,9 @@ routerAdd("POST", "/api/board/scene", (e) => {
         if (tx.countRecords("board_scenes", $dbx.hashExp({ dm: me, kind: "scene" })) >= S.MAX_SCENES) throw new BadRequestError("{{plain:server.board.sceneFull}}");
         r = new Record(tx.findCollectionByNameOrId("board_scenes")); r.set("dm", me); r.set("kind", "scene");
       }
-      // the 100 MB a DM: handouts, scenes and stickers together (a scene saved over counts only its new size)
+      // the 200 MB a DM: every upload together (#369) (a scene saved over counts only its new size)
       const was = r.id && !r.isNew() ? r.getInt("bytes") : 0;
-      if (S.storedBytes(tx, me) - was + snap.bytes + JSON.stringify(snap.data).length > S.QUOTA) throw new BadRequestError("{{plain:server.board.sceneQuota}}");
+      if (S.storedBytes(tx, me) - was + snap.bytes + JSON.stringify(snap.data).length > S.quotaOf(tx, me)) throw new BadRequestError("{{plain:server.board.sceneQuota}}");
       r.set("name", n); if (nt !== null) r.set("notes", nt);
       S.keep(tx, r, snap);
     });
@@ -89,9 +89,9 @@ routerAdd("POST", "/api/board/scene", (e) => {
         u.set("name", "");
         const snap = S.snapshot(tx, T, rec, B.fightRec(tx, T.id));
         S.keep(tx, u, snap);
-        // the Undo copy counts toward the DM's 100 MB like a scene (#352); one that doesn't fit: no load (the
+        // the Undo copy counts toward the DM's 200 MB like a scene (#352); one that doesn't fit: no load (the
         // transaction rolls back, the old Undo stays)
-        if (S.storedBytes(tx, me) >= S.QUOTA) throw new BadRequestError("{{plain:server.board.sceneUndoQuota}}");   // (can't count: as full)
+        if (S.storedBytes(tx, me) >= S.quotaOf(tx, me)) throw new BadRequestError("{{plain:server.board.sceneUndoQuota}}");   // (can't count: as full)
         const r = S.lay(tx, T, rec, sc, me, false);
         fr = r.fr; dropped = r.dropped;
         const d = B.J(u, "data") || {}; d.added = r.added; d.hid = r.hid; u.set("data", d); tx.save(u);   // the Undo takes these enemies out of the fight again, and unhides those
@@ -112,7 +112,7 @@ routerAdd("POST", "/api/board/sticker", (e) => {
   const at = B.access(e, true), b = e.requestInfo().body || {}, me = at.me, op = String(b.op || "");
   if (at.role !== "dm") throw new NotFoundError("{{plain:server.table.notThere}}");   // the DM's own: not the co-DM (#292)
   const ownList = () => ({ items: $app.findRecordsByFilter("board_stickers", "dm = {:d}", "-created", S.MAX_OWN, 0, { d: me }).map(r => ({ id: r.id, name: r.getString("name") })),
-    used: S.storedBytes($app, me), quota: S.QUOTA, max: S.MAX_OWN });
+    used: S.storedBytes($app, me), quota: S.quotaOf($app, me), max: S.MAX_OWN });
   if (op === "own") return e.json(200, ownList());
   if (op === "forget") {
     const id = String(b.id || "");
