@@ -12,10 +12,12 @@
 # Run: python3 tools/test/web/boardcovertest.py [server URL] (default http://127.0.0.1:8090), or bash tools/verify.sh boardcovertest.
 import json, sys, urllib.error, urllib.request
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import random
+ADDR = '10.250.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address (X-Forwarded-For, trusted by the local server): its board calls, uploads and code tries don't share 127.0.0.1's allowances with the other tests' (#361, as #351)
 
 def req(method, path, body=None, tok=None):
     data = json.dumps(body).encode() if body is not None else None
-    r = urllib.request.Request(B + path, method=method, data=data, headers={'content-type': 'application/json', **({'Authorization': tok} if tok else {})})
+    r = urllib.request.Request(B + path, method=method, data=data, headers={'content-type': 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})})
     try:
         with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
     except urllib.error.HTTPError as e: s, b = e.code, e.read()
