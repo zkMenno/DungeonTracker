@@ -154,7 +154,9 @@ const share = (title, opts) => [
 // title, the manifest link, the icons and theme-color into <body>, where Chrome ignores a manifest: "This app cannot be
 // installed" and a generic letter icon (#98, 12 Nov). So the web pages drop that early close: everything below stays
 // in <head>, and the page's own <body> tag ends it (tools/test/install-ua.js checks every built page).
+// opts.noStats: no visit statistics (Umami's pulse.js and web/stats.js) on staff pages (Menno, 26 Nov: none on /admin.html, #391)
 const head = (title, opts = {}) => R('src/head.html').replace(/<title>[^<]*<\/title>/, '<title>'+title+'</title>')
+    .replace(opts.noStats ? STATS : /(?!)/, '')
     .replace('</head><body>', share(title, opts))   // see below
     .replace(/<link href="https:\/\/dungeontracker\.com\/fonts\/fonts\.css"[^>]*>/, '<link rel="stylesheet" href="/fonts/fonts.css">')
   + '\n<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png?v=7" type="image/png" sizes="96x96"><link rel="icon" href="/favicon.ico?v=7" sizes="16x16 32x32 48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=6">'
@@ -296,7 +298,7 @@ fs.writeFileSync(out+'/web/board.html', H(head(TITLE(TX('board.page.title')), { 
 // ── Web app: Site admin ────────────────────────────────────────────────────────────────────────────────────
 // /admin.html (src/admin.html + web/admin.js): the same frame as the DM screen. For staff (admins and moderators): web/admin.js
 // shows its own staff sign-in to everyone; a player's login never opens it. Not indexed.
-fs.writeFileSync(out+'/web/admin.html', H(head(TITLE(TX('admin.panel.siteAdmin')), { url: '/admin.html' }) + '<meta name="robots" content="noindex"><link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/admin.css">\n'
+fs.writeFileSync(out+'/web/admin.html', H(head(TITLE(TX('admin.panel.siteAdmin')), { url: '/admin.html', noStats: true }) + '<meta name="robots" content="noindex"><link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/admin.css">\n'
   + TOPBAR('<a class="btn login toplogin" href="/">{{common.pages.back}}</a>')
   + R('src/admin.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT + DICE_DEFS
   + '<script src="/qrcode.js"></script>\n<script src="/admin.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'admin.html (src/admin.html, tools/build.js)'));

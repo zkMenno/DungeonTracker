@@ -4,7 +4,7 @@
 // in the page's own box). They invite a moderator by email; the moderator sets a password from the link, signs in,
 // sets up the app and sees the page without the admin-only cards. A player's login never opens the page and is
 // untouched by a staff sign-in in the same browser.
-// Also (#108): the feedback page “front page”, the code-email count’s format, named search landmarks and an axe run per tab.
+// Also (#391): no visit statistics on /admin.html. Also (#108): the feedback page “front page”, the code-email count’s format, named search landmarks and an axe run per tab.
 // Run: node tools/test/web/e2e-admin.js [server URL], or as part of bash tools/test.sh web (needs the mail sink).
 const { chromium } = require('playwright'), fs = require('fs'), { createHmac } = require('crypto'), watch = require('./watch'), { auditFocus } = require('../focus-rings');
 const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
@@ -47,11 +47,16 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
 
   // ── the first admin ──
   const p = await page();
+  // visit statistics (#391, Menno 26 Nov): the front page loads Umami's pulse.js and /stats.js, /admin.html neither
+  const statsReq = []; p.on('request', r => { if (/stats\.dungeontracker\.com|\/stats\.js(\?|$)/.test(r.url())) statsReq.push(r.url()); });
   await p.goto(B+'/#signin'); await p.fill('input[name=email]', pemail); await p.evaluate(() => { document.querySelector('.pwbox').open = true; });
   await p.fill('input[name=password]', 'Passw0rd-x1'); await p.click('#pwgo'); await p.waitForSelector('#add');
   const playerAuth = await p.evaluate(() => localStorage.getItem('pocketbase_auth'));
   ok('a player’s ☰ menu has no Site admin row', await p.evaluate(() => !document.querySelector('[href="/admin.html"]')));
-  await p.goto(B+'/admin.html'); await p.waitForSelector('#admlogin');
+  ok('the front page asks for the visit statistics (so the check below can see them)', statsReq.length > 0, statsReq);
+  statsReq.length = 0;
+  await p.goto(B+'/admin.html'); await p.waitForSelector('#admlogin'); await p.waitForLoadState('load');
+  ok('/admin.html loads no visit statistics (no stats.dungeontracker.com, no /stats.js)', statsReq.length === 0, statsReq);
   ok('/admin.html asks for a staff sign-in even with a player signed in', /Staff sign-in/.test(await p.textContent('#admin')));
   await p.screenshot({ path: watch.shot('admin-signin-390.png') });
   await p.fill('#admlogin [name=email]', pemail); await p.fill('#admlogin [name=pw]', 'Passw0rd-x1'); await p.click('#admlogin button'); await p.waitForSelector('.admerr:not(:empty)');

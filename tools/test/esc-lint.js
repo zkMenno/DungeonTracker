@@ -6,15 +6,20 @@
 // text passed through a variable first), so tools/test/escape-text.js renders a poisoned sheet as well.
 // A part that is safe for a reason the lint can't see (a fixed list of codes, text going into textContent) gets a
 // comment on its line: // esc-ok: <why>.
+// Since #391 (26 Nov) it reads the site's own scripts too (web/*.js: the front page, board, DM screen, admin), which
+// join player and table text into HTML the same way, and it counts .type, .src, .sh and .dice as text: damage types,
+// item sources, shapes and dice strings come from D&D Beyond homebrew or another player's board and reached HTML raw.
 // Run: node tools/test/esc-lint.js (part of npm run check). Exits non-zero on a finding.
 const fs = require('fs'), path = require('path'), espree = require('espree');
 const ROOT = path.join(__dirname, '..', '..'), DIR = path.join(ROOT, 'src', 'engine');
-// the engine's files, the class modules and the packs (all build the sheet's HTML)
+// the engine's files, the class modules and the packs (all build the sheet's HTML), and the site's scripts (web/)
+const js = dir => fs.readdirSync(path.join(ROOT, dir)).filter(f => f.endsWith('.js')).sort().map(f => path.join(ROOT, dir, f));
 const FILES = fs.readdirSync(DIR).filter(f => f.endsWith('.js')).sort().map(f => path.join(DIR, f))
-  .concat([path.join(ROOT, 'src', 'classes.js')], fs.readdirSync(path.join(ROOT, 'packs')).filter(f => f.endsWith('.js')).sort().map(f => path.join(ROOT, 'packs', f)));
+  .concat([path.join(ROOT, 'src', 'classes.js')], js('packs'), js('web'));
 // fields that carry text from the sheet or the player
 const TEXTY = new Set(['name', 'text', 'desc', 'description', 'label', 'notes', 'note', 'sub', 'title', 'from', 'school', 'duration',
-  'castTime', 'base', 'dmgType', 'rarity', 'feat', 'origin', 'hair', 'campaign', 'snippet', 'who', 'msg', 'detail', 'summary', 'chip', 'onChip']);
+  'castTime', 'base', 'dmgType', 'rarity', 'feat', 'origin', 'hair', 'campaign', 'snippet', 'who', 'msg', 'detail', 'summary', 'chip', 'onChip',
+  'type', 'src', 'sh', 'dice']);
 // calls that make text safe for HTML (or return numbers or HTML the engine built itself from safe parts)
 const SAFE_CALL = /^(esc|htmlEsc|escAttr|encodeURIComponent|Number|parseInt|parseFloat|Math\.\w+|sgn|fmt\w*|String\(\w+\)\.length)$/;
 // markup: a tag, an attribute's =", or a text marker for HTML ({{key}} or {{attr:key}}, tools/text.js: its
