@@ -36,9 +36,10 @@ function extractJson(text){
   return null;
 }
 // ── Rebuilding the claude.ai page ──────────────────────────────────────────────────────────────────────────
-// The head bits the sync writes before the parts: the title from the character, the viewport hint, the theme's fonts.
+// The head bits the sync writes before the parts: the title from the character, the viewport hint, the theme's fonts
+// (our own copies on dungeontracker.com, src/themes.js; #381).
 function prefixHtml(){
-  return '<title>'+esc(DATA.name)+'</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
+  return '<title>'+esc(DATA.name)+'</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
     + (THEME.fonts ? '<link href="'+THEME.fonts+'" rel="stylesheet">\n' : '');
 }
 // Rebuild this whole page as an HTML string with fresh character data, copying every other part from the page as it
