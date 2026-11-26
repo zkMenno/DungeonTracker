@@ -41,7 +41,7 @@ const J = (rec, f) => { try { return JSON.parse(rec.getString(f) || "null"); } c
 
 // the texts a refused move shows (src/text/server.json, "board")
 const TEXT = {
-  locked: "{{plain:server.board.locked}}", notYours: "{{plain:server.board.sizeNotYours}}",
+  locked: "{{plain:server.board.locked}}", turnUndo: "{{plain:server.board.turnUndo}}", fogMoves: "{{plain:server.board.fogMoves}}", notYours: "{{plain:server.board.sizeNotYours}}",
   notYourTurn: "{{plain:server.board.notYourTurn}}", otherTurn: "{{plain:server.board.otherTurn}}", tooFar: "{{plain:server.board.tooFar}}", noToken: "{{plain:server.board.noToken}}",
   // spell areas and summons (phase 2, POST /api/board/fx)
   fxFull: "{{plain:server.board.fxFull}}", fxCaster: "{{plain:server.board.fxCaster}}", tokensFull: "{{plain:server.board.tokensFull}}",
@@ -273,7 +273,8 @@ function turnsAfterFog(app, T, fight, under) {
   if (!bu.sameJson(seen, had)) { T.set("turns", seen); app.save(T); }
 }
 
-// POST /api/board/undo and /redo: anyone at the table (decision 3, 23:13); when the DM has locked the map, only the DM.
+// POST /api/board/undo and /redo: anyone at the table (decision 3, 23:13); when the DM has locked the map, only the DM;
+// in Turn mode only the DM and the player whose turn it is (Menno, 26 Nov, #389).
 // Read and written in one transaction, so two taps at once step two entries, never one twice.
 function history(e, dir) {
   const u = require((typeof __hooks === "undefined" ? "." : __hooks) + "/table_utils.js");
@@ -286,6 +287,13 @@ function history(e, dir) {
     if (!rec) return;
     if (!isDm && rec.getBool("locked")) { why = "locked"; return; }
     const turns = u.turnsStale(u.turnsOf(T), Date.now()) ? null : u.turnsOf(T);
+    // Turn mode (Menno, 26 Nov; #389): only the DM (and co-DM) and the player whose turn it is step the history. Anyone
+    // at the table may still move the active token for that player (decision 3); a screen or another player can't
+    // take it back. An enemy's turn: the DM only.
+    if (turns && !isDm) {
+      const row = Array.isArray(turns.list) ? turns.list[turns.cur] : null;
+      if (at.guest || !row || !row.c || !tx.findRecordsByFilter("memberships", "table = {:t} && user = {:u} && character = {:c}", "", 1, 0, { t: T.id, u: at.me, c: row.c }).length) { why = "turnUndo"; return; }
+    }
     // phase 2: effects in the history; one whose concentration ended since it was removed can't come back
     const F = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
     let fx = J(rec, "fx") || [], tokens = J(rec, "tokens") || [];
@@ -310,6 +318,7 @@ function history(e, dir) {
     tx.save(rec); isDmOut = isDm;
   });
   if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
+  if (why === "turnUndo") throw new ForbiddenError(TEXT.turnUndo);
   if (why) throw new BadRequestError(TEXT[why]);
   return e.json(200, Object.assign(fogOut(rec, fr, isDmOut), { done }));
 }
@@ -738,7 +747,7 @@ function sheetFacts(app, cid) {
     // its D&D Beyond picture: an https address on dndbeyond.com only (no URL() in the hooks' engine, hence the pattern)
     const avs = String(data.avatar || ""), av = avs.length <= 200 && /^https:\/\/([a-z0-9-]+\.)*dndbeyond\.com\/[^\s"'<>\\]*$/i.test(avs) ? avs : "";
     f = { u, none: !Object.keys(data).length, sy: data.syncedAt, st: String(data.syncedAt == null ? "" : data.syncedAt).slice(0, 40),   // the sync time as the sheet stores it (an ISO date): review, 19 Nov
-      n: data.name, av, mx: Number.isFinite(mx) && mx >= 1 ? mx : 0, cur, ac, dv, temp: (data.hp || {}).temp, cond: Array.isArray(data.conditions) ? data.conditions : [] };
+      n: data.name, av, mx: Number.isFinite(mx) && mx >= 1 ? mx : 0, cur, ac, dv, temp: (data.hp || {}).temp, cond: Array.isArray(data.conditions) ? data.conditions : [] , at: Date.now() };   // at: when worked out (the hourly sweep drops it after 6 h, board.pb.js)
     st.set(key, JSON.stringify(f));
   }
   f.name = String(row.name || ""); f.pic = !!String(row.portrait || "");

@@ -163,6 +163,8 @@
     "locked": "Map board: someone other than the DM moves, undoes or redoes while the DM has locked the map",
     "notYourTurn": "Map board: in a fight, someone tries to move a token whose turn it isn’t",
     "otherTurn": "Map board: in a fight, a player undoes or redoes a move from another turn or of another token (the DM can)",
+    "turnUndo": "Map board: in a fight, someone other than the DM or the player whose turn it is taps Undo or Redo (Menno, 26 Nov)",
+    "fogMoves": "Map board: a central screen tries to change the grid or move a map while a map has fog (it would uncover what the fog hides)",
     "tooFar": "Map board: a move past the character’s speed this turn (Dash doubles it)",
     "noToken": "Map board: the token was removed meanwhile",
     "tooMany": "Map board: more than 240 moves or changes a minute from one account",

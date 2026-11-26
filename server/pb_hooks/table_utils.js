@@ -132,6 +132,15 @@ module.exports.targetOf = function targetOf(app, table, id) {
   if (!c || !ty || !(Number(c.hp) > 0) || c.vis === "h" || foggedIds(f).has(c.id)) return null;
   return { copy: c, ac: Number.isFinite(Number(ty.ac)) ? Number(ty.ac) : 10 };
 };
+// Whether the DM has since hidden a copy from the players (#389): Hidden (vis "h", #263) or standing under fog (#338),
+// or gone from the fight. Landing damage asks this again: an attack rolled at it before it went stays aimed for 15
+// minutes, and a land that went through would show its HP moving to the players and tell them it's still there.
+module.exports.foeHiddenNow = function foeHiddenNow(app, table, id) {
+  let f; try { f = app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:dm}", { t: table.id, dm: table.getString("dm") }); } catch (_) { return true; }
+  let data = null; try { data = JSON.parse(f.getString("data") || "null"); } catch (_) {}
+  const c = data && Array.isArray(data.copies) ? data.copies.find(x => x && x.id === id) : null;
+  return !c || c.vis === "h" || foggedIds(f).has(c.id);
+};
 // The copies a player may target: the fight's living copies, by name only, without the ones the DM hides from the
 // players (#263: vis "h"; a player's list must never name them). [] without a fight.
 module.exports.targetsOf = function targetsOf(app, table) {
@@ -167,13 +176,27 @@ module.exports.atkKey = function atkKey(of) {
   return via && atkRead(st.get("atk:" + via)) ? "atk:" + via : "";
 };
 module.exports.atkPut = (id, a) => $app.store().set("atk:" + id, JSON.stringify(Object.assign({}, a, { at: Date.now() })));
-// a later roll: set (new p, b, hit) or rs (damage rolled, added); returns the attack as it is now, or null (gone)
+// What one damage roll of an attack adds to what may land (Menno, 26 Nov; #389). Each die is already checked against its
+// size, but an attack took any number of damage rolls, so typing a 4d12 of 12s again and again (or tapping a +50) let
+// one hit land thousands. Now the first DMG_ROLLS damage rolls with dice count (the damage, then riders: a smite,
+// Sneak Attack, Hex), and flat bonuses rolled with no dice (Rage, Sacred Weapon tapped after) FLAT_MAX at most in all.
+// A later roll still shows at the table; it adds nothing more. Typed and server dice alike. a: the attack (nd: dice
+// rolls counted, fl: flat added so far), changed here. → the amount to add. Pure.
+module.exports.DMG_ROLLS = 6; module.exports.FLAT_MAX = 50;
+module.exports.rsAdd = function rsAdd(a, total, flat) {
+  const v = Math.max(0, Number(total) || 0);
+  if (flat) { const add = Math.max(0, Math.min(v, module.exports.FLAT_MAX - (a.fl || 0))); a.fl = (a.fl || 0) + add; return add; }
+  if ((a.nd || 0) >= module.exports.DMG_ROLLS) return 0;
+  a.nd = (a.nd || 0) + 1; return v;
+};
+// a later roll: set (new p, b, hit) or rs (damage rolled, added within rsAdd's cap; flat: rolled with no dice); returns
+// the attack as it is now, or null (gone)
 module.exports.atkFollow = function atkFollow(f) {
   let out = null;
   $app.store().setFunc(f.k, old => {
     const a = atkRead(old); if (!a) return old;
     if (f.set) Object.assign(a, f.set);
-    if (f.rs) a.rs = Math.min(99999, (a.rs || 0) + f.rs);
+    if (f.rs) a.rs = Math.min(99999, (a.rs || 0) + module.exports.rsAdd(a, f.rs, f.flat));
     out = a; return JSON.stringify(a);
   });
   if (out && f.id) $app.store().set("dof:" + f.id, f.k.slice(4));
@@ -204,6 +227,7 @@ module.exports.hurtFoe = function hurtFoe(tableId, copyId, delta) {
     let fight = null; try { fight = JSON.parse(r.getString("data") || "null"); } catch (_) {}
     const c = fight && Array.isArray(fight.copies) ? fight.copies.find(x => x && x.id === copyId) : null;
     if (!c) return;
+    if (delta > 0 && (c.vis === "h" || foggedIds(r).has(c.id))) return;   // hidden in the same instant as the land (#389 review)
     const max = Number(c.max) || 1;
     c.hp = Math.max(0, Math.min(max, (Number(c.hp) || 0) - delta));
     r.set("data", fight); r.set("v", r.getInt("v") + 1); tx.save(r);
