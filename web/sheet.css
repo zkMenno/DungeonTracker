@@ -19,8 +19,8 @@
 .offline[hidden]{display:none}
 /* stale: the sheet is out of date and isn't saving (web/sheet-boot.js offlineBadge stale): the message, Reload on the
    right (wraps under it on a narrow phone, still on the right); 44 px target, hover and press states */
-.offline.stale{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;background:#7a3b12;padding:8px 8px 8px 14px}
-.offline.stale span{flex:1 1 200px;text-wrap:pretty}
+.offline.stale,.offline.signin{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;background:#7a3b12;padding:8px 8px 8px 14px}
+.offline.stale span,.offline.signin span{flex:1 1 200px;text-wrap:pretty}
 .offre{margin-left:auto;min-height:44px;min-width:44px;padding:0 18px;border-radius:10px;border:1px solid rgba(255,255,255,.5);background:#fff;color:#4a2208;
   font:600 1rem/1 system-ui,sans-serif;cursor:pointer;transition:background .15s,transform .15s,box-shadow .15s}
 @media (hover:hover) and (pointer:fine){ .offre:hover{background:#ffe9d2;box-shadow:0 3px 10px rgba(0,0,0,.3);transform:translateY(-1px)} }

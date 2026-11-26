@@ -26,6 +26,27 @@ check('the campaign name comes with the facts, its id as a string', facts({ data
 check('cleaned: control characters become spaces, cut to 60 characters (an emoji stays whole)', fc('A\nB') === 'A B' && Array.from(fc('🐉'.repeat(70))).length === 60 && fc('🐉'.repeat(70)).endsWith('🐉'));
 check('a name that looks like markup is left out; no campaign means no name', fc('<img src=x>') === '' && facts({ data: { name: 'x' } }).campaignName === '' && facts(null).campaignName === '');
 
+// ── re-check circuit breaker (#390): D&D Beyond answering in a new shape, or many losses at once, writes nothing ──
+check('a sheet answer keeps its shape: its own id, campaign null, an object with an id, or left out (as D&D Beyond does for some)', u.factsShapeOk({ data: { id: 7, campaign: null } }, 7) && u.factsShapeOk({ data: { id: 7, campaign: { id: 9 } } }, 7) && u.factsShapeOk({ data: { id: 7, name: 'x' } }, 7));
+check('…and is refused without data, without its id or with another one, or a campaign without an id', !u.factsShapeOk({}, 7) && !u.factsShapeOk(null, 7) && !u.factsShapeOk({ data: { name: 'x' } }, 7) && !u.factsShapeOk({ data: { id: 8 } }, 7) && !u.factsShapeOk({ data: { id: 7, campaign: { name: 'x' } } }, 7) && !u.factsShapeOk({ data: 'x' }, 7));
+check('the repo\'s raw D&D Beyond answers all pass (sage-trio has no campaign key)', require('fs').readdirSync(__dirname + '/fixtures/raw').every(f => { const j = require('./fixtures/raw/' + f); return u.factsShapeOk(j, j.data.id); }));
+check('a campaign answer needs dmUserId as a number (or digits)', u.campaignShapeOk({ id: 9, dmUserId: 123 }) && u.campaignShapeOk({ id: 9, dmUserId: '123' })
+  && !u.campaignShapeOk({ id: 9 }) && !u.campaignShapeOk({ id: 9, dmUserId: null }) && !u.campaignShapeOk({ id: 9, dmUserId: 'abc' }) && !u.campaignShapeOk(null));
+check('many losses at once hold (5 of 8), a few don\'t (4 of 4, 5 of 10)', u.recheckMass(5, 8) && !u.recheckMass(4, 4) && !u.recheckMass(5, 10));
+check('…for DMs from 3 (3 of 4), not 2 of 2', u.recheckMass(3, 4, 3) && !u.recheckMass(2, 2, 3));
+
+// ── playRevSave (#390): the event gets its own app back after the transaction, as server/char_keep.go does ──
+{ const du = require('../../server/pb_hooks/ddb_utils.js'), app = { name: 'app' }, tx = { name: 'tx', findRecordById: () => ({ getInt: () => 4 }) };
+  app.runInTransaction = fn => fn(tx);
+  let inside = null, setRev = null;
+  const e = { app, requestInfo: () => ({ body: { rev: 4 } }), record: { id: 'p1', set: (k, v) => { setRev = v; } }, next() { inside = this.app; } };
+  du.playRevSave(e);
+  check('the save runs inside the transaction, rev + 1', inside === tx && setRev === 5, [inside && inside.name, setRev]);
+  check('…and the event has its own app back afterwards', e.app === app, e.app && e.app.name);
+  const e2 = Object.assign({}, e, { app, next() { throw new Error('refused'); } });
+  try { du.playRevSave(e2); } catch (_) {}
+  check('…also when the save inside throws', e2.app === app, e2.app && e2.app.name); }
+
 // ── access re-check timing (#43): due after 14 days, dropped when unreadable 28 days after the last good read ──
 const D0 = 100 * u.DAY;
 check('re-check: fresh under 14 days, due from 14, drop from 28; no date is due but never dropped',

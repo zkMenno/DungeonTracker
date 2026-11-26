@@ -21,6 +21,7 @@
 
     { "files": ["src/engine/**", "src/classes.js", "src/themes.js", "packs/**", "data/*.json", "src/icons.json", "src/icons.svg"], "tests": ["@sheets", "e2e", "e2e-items", "e2e-sync", "e2e-sync-elsewhere", "e2e-rolls", "e2e-hproll", "e2e-typedroll", "e2e-theirdice", "e2e-aim", "e2e-worstcase", "e2e-offline", "e2e-security", "e2e-ux", "e2e-signedin"] },
     { "files": ["src/engine/21-sync.js", "src/engine/22-move.js"], "tests": ["e2e-merge", "e2e-move", "e2e-retry", "e2e-copy", "playrevtest"] },
+    { "files": ["src/engine/03-play-state.js"], "tests": ["e2e-retry", "e2e-notequeue", "e2e-signin-save", "playrevtest", "e2e-signout"] },
     { "files": ["src/engine/23-shared-rolls.js", "src/engine/23b-turns.js", "src/engine/23c-handouts.js", "src/dm-dice-api.js"], "tests": ["e2e-tables", "e2e-turns", "e2e-dminit", "e2e-hiddenrolls", "e2e-handouts", "e2e-dm", "rolltest", "turntest", "rollowntest", "e2e-aim"] },
     { "files": ["src/engine/06-3d-dice.js", "src/engine/06b-throw-dice.js", "src/engine/06d-sounds.js", "src/engine/18b-dice-maker.js", "src/dice-standalone.js", "src/home-dice-api.js", "src/bgdice.html"], "tests": ["home-dice", "dice-custom", "throw", "sounds", "dice-nowebgl", "e2e-home320"] },
     { "files": ["src/engine/18c-portrait.js"], "tests": ["e2e-portrait", "portraittest"] },
@@ -38,7 +39,7 @@
     { "files": ["web/**"], "tests": ["@web"], "fallback": true },
 
     { "files": ["server/pb_hooks/board*", "server/board_*.go", "server/pb_hooks/scenes*", "server/pb_hooks/handouts*", "server/pb_hooks/monster_drawn.js", "server/pb_hooks/npc_drawn.js"], "tests": ["board*test", "handoutstest", "foevistest", "foepicstest", "jointest", "seatrulestest", "e2e-board*", "e2e-join", "e2e-foevis", "e2e-handouts", "e2e-hiddenrolls", "board-*"] },
-    { "files": ["server/pb_hooks/table*", "server/live_pings.go", "server/realtime_guard.go"], "tests": ["rolltest", "turntest", "livepingtest", "realtimeguardtest", "realtimeconntest", "seatrulestest", "jointest", "rollowntest", "e2e-tables", "e2e-turns", "e2e-rolls", "e2e-dminit", "e2e-handouts", "e2e-aim"] },
+    { "files": ["server/pb_hooks/table*", "server/live_pings.go", "server/realtime_guard.go"], "tests": ["rolltest", "recheck", "dmprooftest", "turntest", "livepingtest", "realtimeguardtest", "realtimeconntest", "seatrulestest", "jointest", "rollowntest", "e2e-tables", "e2e-turns", "e2e-rolls", "e2e-dminit", "e2e-handouts", "e2e-aim"] },
     { "files": ["server/pb_hooks/foes*"], "tests": ["foestest", "foeshardtest", "foesunchangedtest", "foepicstest", "e2e-enemies", "e2e-foepic"] },
     { "files": ["server/pb_hooks/admin*", "server/pb_hooks/art*", "server/art_library.go"], "tests": ["admintest", "signinhardentest", "arttest", "e2e-admin", "e2e-adminart"] },
     { "files": ["server/pb_hooks/feedback*", "server/feedback_shots.go"], "tests": ["feedbacktest", "e2e-feedback", "privacytest"] },
