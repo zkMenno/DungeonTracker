@@ -12,13 +12,14 @@
 // line below and stops if that line changes: keep it as it is.
 
 // ── three.js and the renderer ──────────────────────────────────────────────────────────────────────────────
-// claude.ai sheets load it from cdnjs at once; the web app serves its own copy (web/three.min.js, r128: works offline
+// claude.ai sheets load our copy from dungeontracker.com at once (#381, DTE-SEC-002: before, cdnjs without a check of
+// what it sent; now the one place we already trust for the app); the web app serves the same copy (web/three.min.js, r128: works offline
 // and under the app's Content-Security-Policy, which allows scripts from the app's own server only) and loads it at the
 // first roll: window.d3Load(), called when a roll's animation starts (fx, §5) and by d3Ready() below. At 600 KB
 // (119 KB over the wire) it is the biggest file; until #89 it came at the first tap or once the browser was idle, so
 // every sheet open paid for it, rolls or not. The burst before the dice (§5, Normal speed) gives it time; a roll that
 // still gets there first plays the flat dice (diceFx, §5) as it always has, and the next one is 3D.
-(function(){ try { const s = document.createElement('script'); s.src = window.SHEET ? (window.withV ? window.withV('/three.min.js') : '/three.min.js') : 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'; s.async = true; const go = () => { if (!s.parentNode) document.head.appendChild(s); }; if (!window.SHEET) return go(); window.d3Load = go; } catch(_){} })();
+(function(){ try { const s = document.createElement('script'); s.src = window.SHEET ? (window.withV ? window.withV('/three.min.js') : '/three.min.js') : 'https://dungeontracker.com/three.min.js'; s.async = true; const go = () => { if (!s.parentNode) document.head.appendChild(s); }; if (!window.SHEET) return go(); window.d3Load = go; } catch(_){} })();
 // the shared renderer, scene, camera and canvas, plus caches; failed: WebGL didn't start (don't try again)
 const D3 = { r:null, scene:null, cam:null, canvas:null, geo:{}, tex:{}, failed:false };
 // Dropping a die's materials (#51, 11 Nov): three.js throws a shader program away with the last material that uses it,

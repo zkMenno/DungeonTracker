@@ -135,6 +135,15 @@ s, ft, _ = req('POST', '/api/files/token', {}, ta)
 s, d, _ = req('GET', '/api/files/%s/%s/%s?token=%s' % (FB, fid, names[0] if names else 'x', (ft or {}).get('token', '')))
 check('PocketBase’s own file route doesn’t serve it to the sender', s in (403, 404), s)
 s, d, _ = req('GET', '/api/collections/feedback/records/' + fid, tok=ta); check('…nor the note itself', s in (403, 404), s)
+# the sender's own copy, for "Download my data" (#381, DT-PRIV-001): their own note's names only, never anyone else's
+own = '/api/account/feedback/%s/shots/%s' % (fid, names[0] if names else 'x')
+s, d, h = req('GET', own, tok=ta)
+check('the sender gets their own screenshot back for Download my data, as a JPEG, never cached (#381)', s == 200 and isinstance(d, bytes) and d[:2] == b'\xff\xd8' and 'no-store' in (h.get('Cache-Control') or ''), (s, h.get('Cache-Control')))
+for who, t in [('signed out', None), ('another player', tb), ('staff (they have their own route)', TS)]:
+    s, d, _ = req('GET', own, tok=t); check('…not to ' + who, s in (401, 403, 404), s)
+s, d, _ = req('GET', '/api/account/feedback/%s/shots/%s' % (fid, 'other.jpg'), tok=ta); check('…only a name the note really has', s == 404, s)
+s, d, _ = req('GET', '/api/account/feedback', tok=ta); it = next((x for x in (d or {}).get('items', []) if x.get('id') == fid), {})
+check('…and the list for the file names them', it.get('shots') == names and it.get('screenshots') == len(names), it)
 
 # ── The workbench ──
 s, d, _ = req('GET', '/api/admin/feedback', tok=ta); check('players don’t get the feedback list', s in (403, 404), s)
@@ -168,7 +177,7 @@ s, d, _ = req('PATCH', '/api/collections/feedback/records/' + fid, {'status': 'p
 check('…and reopening there clears it', s == 200 and not d.get('closed'), d)
 # ── What the sender gets back ──
 s, d, _ = req('GET', '/api/account/feedback', tok=ta); mine = next((x for x in (d or {}).get('items', []) if x['text'] == 'The roll card overlaps'), None)
-check('“Download my data” has the status and the screenshot count, not the staff note or the pictures', mine and mine.get('status') == 'planned' and mine.get('screenshots') == 2 and 'iPhone' not in json.dumps(mine), mine)
+check('“Download my data” has the status and the screenshot count, not the staff note (the pictures come from the sender\'s own route, #381)', mine and mine.get('status') == 'planned' and mine.get('screenshots') == 2 and 'iPhone' not in json.dumps(mine), mine)
 if os.path.exists(SINK):
     mail = [p for p in open(SINK, encoding='utf8', errors='replace').read().split('=== TO ') if 'The roll card overlaps' in p]
     check('the support mail says how many screenshots came with it', mail and 'Screenshots:' in mail[-1] and '2 (in the Site admin' in mail[-1], mail[-1][:600] if mail else None)
