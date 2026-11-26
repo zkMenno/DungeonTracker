@@ -573,7 +573,7 @@ function pushPlay(){
   if (!DB || VIEW || PART_HOLD) return Promise.resolve();   // (PART_HOLD: on an old copy while the server is ahead, above)
   if (pushing) { pushAgain = true; return pushing; }
   const doc = DB.doc(PLAY_DOC), at = dirtyAt();
-  let failed = null;
+  let failed = null, left = '';   // left: 'stale' (every round crossed another device's save), 'big' (playFits said no)
   pushing = (async () => {
     // up to PLAY_TRIES rounds: a save refused because another device saved in the same moment (e.stale, the server's
     // version check on web, #29) reads that save, merges it in and sends again; still refused after the last round, the
@@ -584,7 +584,7 @@ function pushPlay(){
       if (now && now.stamp === DATA.syncedAt && newerPart(now.part)) return syncedElsewhere(now.part, true);   // a sync of some parts elsewhere
       if (now && now.stamp === DATA.syncedAt) takeRemote(now);
       else if (now && typeof now.stamp === 'string' && typeof DATA.syncedAt === 'string' && now.stamp < DATA.syncedAt) { planTake(now); growRemote(); if (addedMoved()) addedChanged(); }   // an older sync's copy: keep its newer plan entries (planTake)
-      if (!playFits()) return;   // too big for the server: nothing sent, the change stays marked unsent (playFits)
+      if (!playFits()) { left = 'big'; return; }   // too big for the server: nothing sent, the change stays marked unsent (playFits)
       const sent = JSON.parse(JSON.stringify(S));
       try { await doc.set(sent); }
       catch (e) { if (e && e.stale) { await new Promise(r => setTimeout(r, 100 + Math.random() * 300)); continue; } throw e; }   // (a short random wait: several devices at once don't all cross again)
@@ -592,9 +592,15 @@ function pushPlay(){
       if (dirtyAt() === at) { ls.set(DIRTY, 0); DIRTY_MEM = 0; }
       return;
     }
+    left = 'stale';
   })().catch(e => { failed = e || {}; }).finally(() => { pushing = null;
     if (pushAgain) { pushAgain = false; pushPlay(); return; }   // (a newer change: its own write decides about retrying)
-    if (failed && retryable(failed) && dirtyAt() && navigator.onLine !== false) retryLater(); else retryDone(); });
+    // Not sent and not given up on (#390): tries used up on crossing saves are tried again later like a server that
+    // didn't answer; a tracker too big to send keeps the "isn't saving" bar (no timer: the same tracker would be
+    // refused again; the next change tries). Until 26 Nov both hid the bar while the change waited unseen.
+    if (dirtyAt() && navigator.onLine !== false && ((failed && retryable(failed)) || (!failed && left === 'stale'))) retryLater();
+    else if (!failed && left === 'big' && dirtyAt()) { clearTimeout(retryTimer); retryTimer = null; unsentShown(true); }
+    else retryDone(); });
   return pushing;
 }
 // The server keeps a play record of at most 256 KB (UTF-8 bytes, 1763500000_bigger_play.js) and refuses a bigger one,

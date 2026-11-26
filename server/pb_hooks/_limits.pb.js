@@ -6,6 +6,10 @@
 //   • characters (up to 512 KB): 200 a minute. Home's reorder sends one save per moved character at once (up to 50),
 //     so a few reorders in a minute still fit.
 //   • notes: 120 a minute (an offline queue sends its notes one after another when back online).
+//   • users (the account itself: username, units): 30 changes a minute (#388; the app sends one per tap, and each
+//     username change also re-saves every one of the owner's characters, ddb.pb.js).
+//   • play, new and deleted: 60 of each a minute (#388; a sheet makes its one tracker record the first time it opens,
+//     web/sheet-boot.js, and the app never deletes one; before, only updates were counted).
 // Over a limit: 429, and the save isn't made (the sheet keeps the change and retries, as for any failed save).
 // Superusers aren't counted. The counters live in the server's memory (table_utils.js allowSave); the 15-minute
 // clean-up in table.pb.js drops stale ones. The file name starts with "_" so it loads first (files load by name): an
@@ -17,3 +21,18 @@ for (const c of ["play", "characters", "notes"]) {
     e.next();
   }, c);
 }
+onRecordUpdateRequest((e) => {
+  if (e.auth && !e.hasSuperuserAuth() && !require(`${__hooks}/table_utils.js`).allowSave("users", e.auth.id))
+    throw new TooManyRequestsError("{{plain:server.account.tooManyChanges}}");
+  e.next();
+}, "users");
+onRecordCreateRequest((e) => {
+  if (e.auth && !e.hasSuperuserAuth() && !require(`${__hooks}/table_utils.js`).allowSave("play-new", e.auth.id))
+    throw new TooManyRequestsError("{{plain:server.ddb.tooManySaves}}");
+  e.next();
+}, "play");
+onRecordDeleteRequest((e) => {
+  if (e.auth && !e.hasSuperuserAuth() && !require(`${__hooks}/table_utils.js`).allowSave("play-delete", e.auth.id))
+    throw new TooManyRequestsError("{{plain:server.ddb.tooManySaves}}");
+  e.next();
+}, "play");

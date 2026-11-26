@@ -326,7 +326,14 @@ onRecordCreateRequest((e) => {
   e.next();
 }, "users");
 // Account update: pw_set and otp_at are server-set only (kept as they were); a new username must be valid and free.
+// A password never changes here (#388): PocketBase lets an owner's update set `password` with `oldPassword`, which
+// skips the emailed code /api/account/confirm asks for and lets `oldPassword` guesses go uncounted. The app changes
+// passwords only through /api/account/* (account.pb.js), so any of the password fields from a player is refused, before
+// PocketBase looks at them. The superuser (dashboard, tests) still can.
 onRecordUpdateRequest((e) => {
+  const body = e.requestInfo().body || {};
+  if (!e.hasSuperuserAuth() && ["password", "passwordConfirm", "oldPassword"].some(k => Object.prototype.hasOwnProperty.call(body, k)))
+    throw new BadRequestError("{{plain:server.account.passwordOnAccountTab}}");
   e.record.set("pw_set", e.record.original().getBool("pw_set"));   // server-set only
   e.record.set("otp_at", e.record.original().get("otp_at"));
   const n = e.record.getString("username");

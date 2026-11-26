@@ -21,7 +21,9 @@
 # PocketBase for the tests comes from the Dockerfile's own `pb` stage through the image build's layer cache (the cache
 # and setup-go actions aren't allowed), so the tests run the exact binary that ships and skip the Go compile when
 # server/ is unchanged. The garden template's PostGIS and worker parts are gone (dnd is PocketBase only).
-# Repository secrets: SSH_HOST, SSH_USER, SSH_KEY, SSH_KNOWN_HOSTS (same values as the infra repo).
+# Repository secrets: SSH_HOST, SSH_USER, SSH_KNOWN_HOSTS (same values as the infra repo). SSH_KEY comes from the job's
+# environment (#318, 26 Nov 2026): in `staging` (build-deploy) the staging-only key, scope dnd-staging; in `production`
+# (prebuilt, main → live) the live key. An environment secret wins over the old repository SSH_KEY until Menno removes it.
 #
 # Images are tagged with the commit sha only (no `latest`): the server's .env names the exact build it runs.
 # Token scope: GITHUB_TOKEN gets nothing by default; each job asks for what it needs. Only build-deploy may push
@@ -127,6 +129,7 @@ jobs:
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_HOST: ${{ secrets.SSH_HOST }}
         run: |   # forced command on the server: scripts/ci-entry.sh, reads "deploy <service> <sha>"
+          trap 'rm -f ~/.ssh/id_ed25519' EXIT   # the key leaves the runner before the checks below, even on a failure (#391)
           # shellcheck disable=SC2029 # meant to expand here, before ssh sends it
           ssh "$SSH_USER@$SSH_HOST" "deploy $SERVICE $TARGET"
       - name: Check the new build answers
@@ -163,11 +166,12 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }   # no git token left on the runner for later steps (#391)
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22, cache: npm }
       - name: Architecture
         run: uname -m && node -p 'process.version + " " + process.arch'
-      - run: npm ci
+      - run: npm ci --ignore-scripts   # no package's install script runs on the runner (#391)
       # PocketBase: the Dockerfile's `pb` stage, exported through `pb-bin` (just the binary), read from the image build's
       # layer cache (scope dnd) when server/ is unchanged; only read from, so it never evicts the image build's layers.
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
@@ -220,10 +224,11 @@ jobs:
       github.ref == 'refs/heads/staging'
     runs-on: ubuntu-24.04-arm             # native Arm build: matches the CAX31 server, no emulation
     timeout-minutes: 15
-    environment: production
+    environment: staging                # the staging-only deploy key (#318); prebuilt keeps production
     permissions: { contents: read, packages: write }   # the only job that can push to GHCR
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }   # no git token left on the runner for later steps (#391)
       - name: Image name (GHCR needs lower case)
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
@@ -252,6 +257,7 @@ jobs:
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_HOST: ${{ secrets.SSH_HOST }}
         run: |   # forced command on the server: scripts/ci-entry.sh, reads "deploy <service> <sha>"
+          trap 'rm -f ~/.ssh/id_ed25519' EXIT   # the key leaves the runner before the checks below, even on a failure (#391)
           # shellcheck disable=SC2029 # meant to expand here, before ssh sends it
           ssh "$SSH_USER@$SSH_HOST" "deploy $SERVICE $GITHUB_SHA"
       - name: Check the new build answers

@@ -2,6 +2,16 @@
   "_about": "Which tests a changed file needs (tools/test/affected.js, `bash tools/test.sh affected`). Each rule: file globs (** any folders, * within one) → test names. A name may be a pattern (e2e-board*) or a group: @sheets (the claude.ai sheet tests), @server (the server tests, no browser), @web (the web e2e tests), @all. A file that matches no rule runs the full suite: when you add a file in a new place, add a rule. A changed test file runs itself. `needs`: a test that only works after another in the same run (fixed accounts); the runner runs that one first. `smoke` is the smoke level, and every affected run includes it.",
   "smoke": ["smoke", "roll-card", "sync-live", "apitest", "rolltest", "e2e", "e2e-sync", "e2e-rolls", "e2e-tables", "e2e-dm", "e2e-offline"],
   "needs": { "e2e-items": ["e2e"], "rolltest": ["apitest"] },
+  "notTests": {
+    "_about": "Files in tools/test/ and tools/test/web/ that no level runs on purpose: helpers, tools and opt-in runs. Every other file there must be in a tools/test.sh level, or the lint fails (node tools/test/affected.js orphans, #391).",
+    "lib.js": "helpers for the sheet tests", "pick.js": "helpers for the Sync window (partial-sync, e2e-sync)",
+    "fuzz-mutate.js": "the seeded mutations fuzz-sheet uses", "sleep-audit.js": "measures a test's fixed sleeps, loaded by hand with NODE_OPTIONS (#364)",
+    "engine-diff.js": "the old engine as oracle for refactors, run by hand (#191)", "polish.sh": "the polish-phase suite, its own runner (tools/test/polish/)",
+    "load-night.py": "load test by hand before a big evening", "load-notes.py": "load test by hand", "load-rolls.py": "load test by hand", "load-sync.py": "load test by hand",
+    "stress-mix.py": "1,000 to 10,000 players on a temporary server, by hand (#217)",
+    "web/watch.js": "helpers for the web e2e tests", "web/dmtab.js": "helper: opens a DM screen tab", "web/screenjoin.py": "helper: the board link's join for the older board tests (#292)",
+    "web/board-perf.js": "the board's weight on a device, opt-in measurement (#265)"
+  },
   "rules": [
     { "files": ["**/*.md", "LICENSE", ".gitignore", ".claude/**", ".github/**", "tools/test/flaky.txt", "data/art/**", "tools/art/**", "tools/stageshow/**"], "tests": [] },
     { "files": ["tools/check-pages.js", "tools/perf.js", "tools/perf-mobile.js", "tools/contrast-audit.js", "tools/font-audit.js", "tools/visual-diff.js", "tools/help-shots.js", "tools/share-image.js", "tools/looks.js", "tools/refresh.js", "tools/items.py", "tools/monsters.py", "tools/gen-icons.py", "tools/gen-token-icons.py", "tools/readrules-bench.py", "tools/test/engine-diff.js", "tools/test/engine-diff-approved.json", "tools/test/web/stress.py", "tools/test/web/board-perf.js", "tools/test/web/watch.js"], "tests": [] },
@@ -9,9 +19,10 @@
     { "files": ["tools/test/map.json", "tools/test/affected.js"], "tests": [] },
     { "files": ["tools/test/expect.json", "tools/test/pick.js"], "tests": ["@sheets"] },
 
-    { "files": ["src/engine/**", "src/classes.js", "src/themes.js", "packs/**", "data/*.json", "src/icons.json", "src/icons.svg"], "tests": ["@sheets", "e2e", "e2e-items", "e2e-sync", "e2e-sync-elsewhere", "e2e-rolls", "e2e-hproll", "e2e-typedroll", "e2e-theirdice", "e2e-worstcase", "e2e-offline", "e2e-security", "e2e-ux", "e2e-signedin"] },
+    { "files": ["src/engine/**", "src/classes.js", "src/themes.js", "packs/**", "data/*.json", "src/icons.json", "src/icons.svg"], "tests": ["@sheets", "e2e", "e2e-items", "e2e-sync", "e2e-sync-elsewhere", "e2e-rolls", "e2e-hproll", "e2e-typedroll", "e2e-theirdice", "e2e-aim", "e2e-worstcase", "e2e-offline", "e2e-security", "e2e-ux", "e2e-signedin"] },
     { "files": ["src/engine/21-sync.js", "src/engine/22-move.js"], "tests": ["e2e-merge", "e2e-move", "e2e-retry", "e2e-copy", "playrevtest"] },
-    { "files": ["src/engine/23-shared-rolls.js", "src/engine/23b-turns.js", "src/engine/23c-handouts.js", "src/dm-dice-api.js"], "tests": ["e2e-tables", "e2e-turns", "e2e-dminit", "e2e-hiddenrolls", "e2e-handouts", "e2e-dm", "rolltest", "turntest"] },
+    { "files": ["src/engine/03-play-state.js"], "tests": ["e2e-retry", "e2e-notequeue", "e2e-signin-save", "playrevtest", "e2e-signout"] },
+    { "files": ["src/engine/23-shared-rolls.js", "src/engine/23b-turns.js", "src/engine/23c-handouts.js", "src/dm-dice-api.js"], "tests": ["e2e-tables", "e2e-turns", "e2e-dminit", "e2e-hiddenrolls", "e2e-handouts", "e2e-dm", "rolltest", "turntest", "rollowntest", "e2e-aim"] },
     { "files": ["src/engine/06-3d-dice.js", "src/engine/06b-throw-dice.js", "src/engine/06d-sounds.js", "src/engine/18b-dice-maker.js", "src/dice-standalone.js", "src/home-dice-api.js", "src/bgdice.html"], "tests": ["home-dice", "dice-custom", "throw", "sounds", "dice-nowebgl", "e2e-home320"] },
     { "files": ["src/engine/18c-portrait.js"], "tests": ["e2e-portrait", "portraittest"] },
 
@@ -21,16 +32,16 @@
 
     { "files": ["web/board*", "web/map.js", "web/tablet*", "web/token-icons.svg", "web/bg-remove*"], "tests": ["e2e-board*", "e2e-join", "e2e-foevis", "e2e-hiddenrolls", "e2e-handouts", "e2e-bgremove", "e2e-tokenart", "e2e-monstericons*", "e2e-npcicons", "e2e-itemicons", "board-*"] },
     { "files": ["web/dm*", "web/stats.js"], "tests": ["e2e-dm", "e2e-enemies", "e2e-foepic", "e2e-dminit", "e2e-turns", "e2e-campaigns", "e2e-verifyparty", "e2e-tables", "e2e-monstericons*", "e2e-boardhp"] },
-    { "files": ["web/admin*"], "tests": ["e2e-admin", "e2e-adminart", "admintest", "arttest"] },
+    { "files": ["web/admin*"], "tests": ["e2e-admin", "e2e-adminart", "admintest", "signinhardentest", "arttest"] },
     { "files": ["web/feedback*"], "tests": ["e2e-feedback", "feedbacktest"] },
     { "files": ["web/sw.template.js", "web/sw-register.js", "web/manifest.webmanifest"], "tests": ["e2e-sw", "e2e-offline", "e2e-install", "install-ua"] },
     { "files": ["web/help.js"], "tests": ["e2e-help", "e2e-helppage"] },
     { "files": ["web/**"], "tests": ["@web"], "fallback": true },
 
     { "files": ["server/pb_hooks/board*", "server/board_*.go", "server/pb_hooks/scenes*", "server/pb_hooks/handouts*", "server/pb_hooks/monster_drawn.js", "server/pb_hooks/npc_drawn.js"], "tests": ["board*test", "handoutstest", "foevistest", "foepicstest", "jointest", "seatrulestest", "e2e-board*", "e2e-join", "e2e-foevis", "e2e-handouts", "e2e-hiddenrolls", "board-*"] },
-    { "files": ["server/pb_hooks/table*", "server/live_pings.go", "server/realtime_guard.go"], "tests": ["rolltest", "turntest", "livepingtest", "realtimeguardtest", "seatrulestest", "jointest", "e2e-tables", "e2e-turns", "e2e-rolls", "e2e-dminit", "e2e-handouts"] },
+    { "files": ["server/pb_hooks/table*", "server/live_pings.go", "server/realtime_guard.go"], "tests": ["rolltest", "recheck", "dmprooftest", "turntest", "livepingtest", "realtimeguardtest", "realtimeconntest", "seatrulestest", "jointest", "rollowntest", "e2e-tables", "e2e-turns", "e2e-rolls", "e2e-dminit", "e2e-handouts", "e2e-aim"] },
     { "files": ["server/pb_hooks/foes*"], "tests": ["foestest", "foeshardtest", "foesunchangedtest", "foepicstest", "e2e-enemies", "e2e-foepic"] },
-    { "files": ["server/pb_hooks/admin*", "server/pb_hooks/art*", "server/art_library.go"], "tests": ["admintest", "arttest", "e2e-admin", "e2e-adminart"] },
+    { "files": ["server/pb_hooks/admin*", "server/pb_hooks/art*", "server/art_library.go"], "tests": ["admintest", "signinhardentest", "arttest", "e2e-admin", "e2e-adminart"] },
     { "files": ["server/pb_hooks/feedback*", "server/feedback_shots.go"], "tests": ["feedbacktest", "e2e-feedback", "privacytest"] },
     { "files": ["server/portrait*.go", "server/foe_pics.go"], "tests": ["go-portrait", "portraittest", "foepicstest", "e2e-portrait", "e2e-foepic"] },
     { "files": ["server/pb_hooks/account*", "server/pb_hooks/signins*", "server/pb_hooks/mail_utils.js", "server/pb_hooks/_limits.pb.js", "server/js_gate.go", "server/record_hooks.go", "server/pb_hooks/guard_utils.js", "server/pb_hooks/ddb*"], "tests": ["@server", "@web"] },

@@ -108,7 +108,7 @@ function openJump(keep){
   }
   const secs = jumpSecs(), emo = s => { const e = s.el.querySelector('h2 .emo'); return e ? e.textContent : '•'; };
   m.innerHTML = '<div class="jumph jumprow"><span>{{sheet.jump.jumpTo}}</span><button class="btn small" data-act="jumpedit">{{sheet.jump.reorder}}</button></div><button class="jumpi" data-act="jumpto" data-i="-1"><span class="je">⬆️</span>{{sheet.jump.topOfThePage}}</button>'
-    + secs.map((s,i) => '<button class="jumpi" data-act="jumpto" data-i="'+i+'"><span class="je">'+emo(s)+'</span>'+esc(s.t.replace(emo(s),'').trim())+'</button>').join('');
+    + secs.map((s,i) => '<button class="jumpi" data-act="jumpto" data-i="'+i+'"><span class="je">'+esc(emo(s))+'</span>'+esc(s.t.replace(emo(s),'').trim())+'</button>').join('');
   m.hidden = false; b.setAttribute('aria-expanded','true'); if (wasShut && !reduceMotion() && m.animate) jumpAnim(m, true);
 }
 // Scroll section i to just below the sticky header and flash it (i < 0 = top of the page).

@@ -22,7 +22,8 @@
 // (the page retries by itself), so a rush can't trade the engines' memory for the bodies' (tools/test/web/slowbodytest.py).
 // Not gated: paths outside /api/ (AppInfra's health check, GET /health, and the pages), /api/health,
 // /api/realtime (an open sheet's live connection lasts as long as the sheet is open and runs no hook per message),
-// /api/backups (superusers, the dashboard) and the routes that run no JS: the social sign-in landing
+// /api/backups (superusers, the dashboard), the large reads Go answers without a hook (fileReadPath: a record's file such
+// as an 8 MB board map, art pictures, feedback screenshots, the live board state; #226, #387) and the routes that run no JS: the social sign-in landing
 // (/api/oauth2-redirect) and the Go upload routes, which run no hook while their body arrives (saving the picture
 // afterwards may, one at a time behind the decoding slot) and have their own caps
 // (one shared line and one decoding slot, server/portrait.go; rate limits per address): own portraits (POST
@@ -77,8 +78,20 @@ var bodyBytes atomic.Int64
 // for the tests.
 var bodyPerAddr int64 = 32 << 20
 
-// addrBytes: address key → *atomic.Int64, its bytes counted right now (removed again when they reach 0).
-var addrBytes sync.Map
+// addrShare: one address's bytes counted right now, and how many requests from it are reading or waiting (refs).
+type addrShare struct {
+	bytes atomic.Int64
+	refs  int // guarded by addrMu
+}
+
+// addrBytes: address key → its *addrShare while a request from it is at the gate. addrMu guards the map and refs, so an
+// address is forgotten only once its last request has ended: deleting it at a count of 0 while another request from the
+// same address still counted on it gave a third request a fresh share, and the address more than bodyPerAddr
+// (Gemini review 26 Nov, #387; TestGateAddrShareRace).
+var (
+	addrMu    sync.Mutex
+	addrBytes = map[string]*addrShare{}
+)
 
 // errBodyBudget: reading a body stopped because the bodies waiting together passed bodyBudget.
 var errBodyBudget = errors.New("body budget")
@@ -87,37 +100,46 @@ var errBodyBudget = errors.New("body budget")
 // body's share, given back by giveBack when the request ends).
 type budgetWriter struct {
 	n    int64
-	addr *atomic.Int64
+	addr *addrShare
 }
 
 func (w *budgetWriter) Write(p []byte) (int, error) {
 	w.n += int64(len(p))
-	all, mine := bodyBytes.Add(int64(len(p))), w.addr.Add(int64(len(p)))
+	all, mine := bodyBytes.Add(int64(len(p))), w.addr.bytes.Add(int64(len(p)))
 	if all > bodyBudget || mine > bodyPerAddr {
 		return 0, errBodyBudget
 	}
 	return len(p), nil
 }
 
-// addrCounter: the counter for ip's key (made when missing).
-func addrCounter(ip string) (string, *atomic.Int64) {
+// addrCounter: the share for ip's key (made when missing), held by one more request until its giveBack.
+func addrCounter(ip string) (string, *addrShare) {
 	key := lineKeys("", ip)[1]
-	c, _ := addrBytes.LoadOrStore(key, new(atomic.Int64))
-	return key, c.(*atomic.Int64)
+	addrMu.Lock()
+	defer addrMu.Unlock()
+	c := addrBytes[key]
+	if c == nil {
+		c = &addrShare{}
+		addrBytes[key] = c
+	}
+	c.refs++
+	return key, c
 }
 
-// giveBack returns n bytes to the budget and to the address's share; an address at 0 is forgotten (a new request from
-// it makes a new counter, so a racing request at worst counts on a counter of its own for a moment).
-func giveBack(key string, c *atomic.Int64, n int64) {
+// giveBack returns n bytes to the budget and to the address's share, and the request's hold on it; the address is
+// forgotten when no request from it is left.
+func giveBack(key string, c *addrShare, n int64) {
 	if c == nil {
 		return
 	}
 	if n != 0 {
 		bodyBytes.Add(-n)
-		c.Add(-n)
+		c.bytes.Add(-n)
 	}
-	if c.Load() <= 0 {
-		addrBytes.CompareAndDelete(key, c)
+	addrMu.Lock()
+	defer addrMu.Unlock()
+	if c.refs--; c.refs <= 0 && addrBytes[key] == c {
+		delete(addrBytes, key)
 	}
 }
 
@@ -129,7 +151,7 @@ func busyError() error {
 // readBody reads e's body in full into memory (main's dtBodyLimit made it rereadable, so the hooks read it again
 // from there; a body that isn't gets wrapped), within jsReadBy. It returns the sender's address key and counter and
 // this body's bytes, to be given back once the request ends (giveBack), and an error answer: 413 over the route's limit, "busy" past bodyBudget, 400 too slow or broken.
-func readBody(e *core.RequestEvent) (string, *atomic.Int64, int64, error) {
+func readBody(e *core.RequestEvent) (string, *addrShare, int64, error) {
 	r := e.Request
 	if r.ContentLength == 0 || r.Body == nil || r.Body == http.NoBody {
 		return "", nil, 0, nil
@@ -171,12 +193,33 @@ func gateFor(method, path string) chan struct{} {
 	switch {
 	case !strings.HasPrefix(path, "/api/"), path == "/api/health", strings.HasPrefix(path, "/api/realtime"), strings.HasPrefix(path, "/api/backups"),
 		path == "/api/oauth2-redirect", portraitPath(method, path), feedbackShotsPath(method, path),
-		boardMapPath(method, path), foePicPath(method, path), artPath(method, path):
+		boardMapPath(method, path), foePicPath(method, path), artPath(method, path), fileReadPath(method, path):
 		return nil
 	case strings.HasPrefix(path, "/api/ddb/"):
 		return ddbSlots
 	}
 	return jsSlots
+}
+
+// fileReadPath: the reads Go answers without a hook, whose answer can be large (#226, #387): a record's file
+// (/api/files/…, a board map is up to 10 MB; PocketBase serves it, and no JS hook is bound to file downloads), an art
+// library picture, a feedback screenshot and the live board state. Gated, a player reading one slowly held a slot for as
+// long as the reading took, so 32 slow readers of a map stopped every save on the site. GET and HEAD only; the reads
+// served from a JS hook (/api/board/pic/…, /api/board/foe/…, /api/board/sticker/…: portraits, at most portraitSide px)
+// stay gated, as their engine is busy while they send.
+func fileReadPath(method, p string) bool {
+	if method != http.MethodGet && method != http.MethodHead {
+		return false
+	}
+	switch {
+	case strings.HasPrefix(p, "/api/files/") && p != "/api/files/token",
+		strings.HasPrefix(p, "/api/art/"), strings.HasPrefix(p, "/api/admin/art/file/"),
+		strings.HasPrefix(p, "/api/board/live/"):
+		return true
+	case strings.HasPrefix(p, "/api/admin/feedback/"), strings.HasPrefix(p, "/api/account/feedback/"):
+		return strings.Contains(p, "/shots/")
+	}
+	return false
 }
 
 // jsGate reads the body (readBody), then waits for a slot (in arrival order: a Go channel serves waiting senders first come, first served), runs

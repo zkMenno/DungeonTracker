@@ -132,7 +132,12 @@ func TestGateBodyBudget(t *testing.T) {
 	if n := bodyBytes.Load(); n != 0 {
 		t.Fatalf("%d body bytes still counted after every request ended", n)
 	}
-	addrBytes.Range(func(k, _ any) bool { t.Fatalf("address %v still counted after every request ended", k); return false })
+	addrMu.Lock()
+	left := len(addrBytes)
+	addrMu.Unlock()
+	if left != 0 {
+		t.Fatalf("%d addresses still counted after every request ended", left)
+	}
 }
 
 // One address can hold only its share of the budget: a sender that fills bodyPerAddr with uploads it never finishes

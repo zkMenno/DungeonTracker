@@ -35,6 +35,8 @@ for (const ev of ['onRecordAfterCreateSuccess', 'onRecordAfterUpdateSuccess', 'o
   'onRecordRequestEmailChangeRequest', 'onRecordConfirmEmailChangeRequest', 'onFileDownloadRequest', 'onSettingsUpdateRequest', 'onCollectionUpdateRequest',
   'onBatchRequest', 'onRecordAuthRefreshRequest'])
   global[ev] = noop;
+const deleted = [];   // the record-delete hooks, kept so the test can delete a character (#389)
+global.onRecordAfterDeleteSuccess = (fn, ...cols) => deleted.push({ fn, cols });
 const T0 = 1795500000000, realNow = Date.now;
 Date.now = () => T0;
 for (const f of fs.readdirSync(HOOKS).filter(f => f.endsWith('.pb.js')).sort()) {
@@ -54,6 +56,10 @@ const keys = {
   'board-link-make:usr000000000001': String(t),
   // already cleaned before #313 (a sample, so the test sees nothing else changed)
   'roll-rl:usr000000000001': String(t), 'join-rl:10.0.0.1': String(t), 'char-new:usr000000000001': String(t), 'blink:10.0.0.1': String(t),
+  // never dropped before #389 (the 26 Nov review): the board link's code waits, the DM's ask, co-DM and journal limits,
+  // and the seats' sheet facts (board_hooks.js sheetFacts: JSON with the time it was worked out)
+  'blink-wait:10.0.0.1': String(t), 'board-ask:usr000000000001': String(t), 'codm-rl:usr000000000001': String(t),
+  'journal-rl:usr000000000001': String(t), 'seat-facts:chr000000000001': JSON.stringify({ u: '2026-11-26', mx: 20, at: t }),
 };
 for (const [k, v] of Object.entries(keys)) mem.set(k, v);
 runAll(T0);
@@ -62,7 +68,21 @@ runAll(T0 + 2 * 3600000);
 const left = [...mem.keys()];
 for (const k of ['hurt:', 'board-rl:', 'board-pic:', 'board-link-make:'])
   check('"' + k + '" counters are gone 2 hours later (memory doesn\'t grow until a restart)', !left.some(x => x.startsWith(k)), left);
-check('…and the store is empty: no counter of any kind outlives its clean-up', left.length === 0, left);
+for (const k of ['blink-wait:', 'board-ask:', 'codm-rl:', 'journal-rl:'])
+  check('"' + k + '" counters are gone 2 hours later too (#389: kept until a restart before)', !left.some(x => x.startsWith(k)), left);
+check('…a seat\'s sheet facts stay through 2 hours (worked out again only after 6)', left.join() === 'seat-facts:chr000000000001', left);
+runAll(T0 + 7 * 3600000);
+const left7 = [...mem.keys()];
+check('…and go after 6 hours (#389), so the store is empty: nothing outlives its clean-up', left7.length === 0, left7);
+mem.set('seat-facts:chr000000000002', JSON.stringify({ u: 'x', mx: 9 }));
+runAll(T0);
+check('sheet facts saved before #389 (no time) go on the first clean-up', !mem.has('seat-facts:chr000000000002'), [...mem.keys()]);
+
+// ── a deleted character's sheet facts go with it (#389) ──
+mem.clear();
+mem.set('seat-facts:chr000000000003', JSON.stringify({ u: 'x', mx: 9, at: T0 })); mem.set('seat-facts:chr000000000004', JSON.stringify({ u: 'x', mx: 9, at: T0 }));
+for (const h of deleted.filter(h => h.cols.indexOf('characters') >= 0)) try { h.fn({ next: () => {}, app, record: { id: 'chr000000000003', getString: () => '' } }); } catch (_) {}
+check('deleting a character drops its sheet facts, and only its own', !mem.has('seat-facts:chr000000000003') && mem.has('seat-facts:chr000000000004'), [...mem.keys()]);
 
 // ── players' damage: kept while one entry is younger than 15 minutes ──
 mem.clear();
