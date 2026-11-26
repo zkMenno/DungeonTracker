@@ -10,6 +10,9 @@
 #   A name is a test file without its folder or extension: e2e-sync, playrevtest (tools/test/web/*.js|*.py, run
 #   against the local server) or rests, units (tools/test/*.js, the sheet tests, no server).
 #   NOSHOTS=1 skips the screenshots (server-only changes). OUT=… moves them (default /tmp/verify).
+#   The server runs with the per-address rate limits off (DT_TEST_NO_LIMITS=1, server/limits_switch.go, #365), so tests
+#   sent from one address don't wait out each other's allowance; LIMITS=on keeps them on. The test of the limits
+#   themselves (limits) always gets them back: the server is started again without the switch first.
 # Never run against staging or live: it makes invented accounts on the local server only.
 # Exits non-zero if a step or a test failed. A test that fails is NOT re-run here (CLAUDE.md: no re-run until green).
 set -u
@@ -32,9 +35,10 @@ node tools/build.js >/dev/null || { echo "FAIL build"; exit 1; }
 echo ok
 [ "${1:-}" = setup ] && exit 0
 
+[ "${LIMITS:-}" = on ] && nolim= || nolim=1
 # ── A fresh local server with the invented characters and the fake mail server ─────────────────
-step "local server (fresh database, saved D&D Beyond answers)"
-bash tools/devserver.sh reset >/dev/null || { echo "FAIL server didn't start (see ${PB_LOG:-/tmp/pb.log})"; exit 1; }
+step "local server (fresh database, saved D&D Beyond answers${nolim:+, per-address limits off})"
+DT_TEST_NO_LIMITS=$nolim bash tools/devserver.sh reset >/dev/null || { echo "FAIL server didn't start (see ${PB_LOG:-/tmp/pb.log})"; exit 1; }
 mp=${MAILSINK_PORT:-2525}
 listening "$mp" || { python3 tools/mailsink.py "${MAILSINK:-/tmp/mailsink.txt}" >/dev/null 2>&1 & }
 for _ in $(seq 1 20); do listening "$mp" && break; sleep 0.5; done
@@ -42,6 +46,8 @@ echo "up at $B"
 
 fail=0; ran=()
 for n in "$@"; do
+  # the test of the limits needs them on: the same database, started again without the switch (fresh counts)
+  if [ "$n" = limits ] && [ -n "$nolim" ]; then step "server again, per-address limits on"; DT_TEST_NO_LIMITS= bash tools/devserver.sh >/dev/null || { echo "FAIL server didn't start"; exit 1; }; nolim=; fi
   if   [ -f "tools/test/web/$n.js" ]; then step "web $n"; node "tools/test/web/$n.js" "$B" | grep -v '^PASS'; r=${PIPESTATUS[0]}
   elif [ -f "tools/test/web/$n.py" ]; then step "server $n"; python3 "tools/test/web/$n.py" "$B" | grep -v '^PASS'; r=${PIPESTATUS[0]}
   elif [ -f "tools/test/$n.js" ];     then step "sheet $n"; node "tools/test/$n.js" | grep -v '^PASS'; r=${PIPESTATUS[0]}

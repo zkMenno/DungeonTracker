@@ -8,6 +8,10 @@
 #   PB_BIN        the PocketBase binary (default /home/claude/pbbin/pocketbase)
 #   PB_PORT       its port on 127.0.0.1 (default 8090); PB_WORK, PB_PID, PB_LOG: see tools/devserver.sh
 #   DDB_FIXTURES  a folder of saved D&D Beyond answers (tools/test/fixtures/ddb): the server never calls dndbeyond.com
+#   LIMITS=on     keep the per-address rate limits on for every web test. By default the server runs with
+#                 DT_TEST_NO_LIMITS=1 (server/limits_switch.go, #365: honoured only with DDB_FIXTURES on a local address),
+#                 so tests from one address don't wait out each other's allowance; limits.py gets the limits back
+#                 (the same database, started again without the switch).
 #   MAILSINK, MAILSINK_PORT  the fake mail server's file and port (default /tmp/mailsink.txt, 2525)
 # The server always serves this checkout (APP_DIR, default: the folder this script is in).
 #   bash tools/test.sh          everything (= all; about 2 hours on a 2-core Claude workspace, 25 Nov)
@@ -229,7 +233,9 @@ elif [ -x "$PB_BIN" ]; then
   command -v go >/dev/null && t go-portrait "own portraits: picture processing (go test, server/portrait_test.go)" go_portrait
   # The server starts only when this run still has a server or web test to run (smoke and affected may have none).
   if needs_server; then
-  step "server (fresh database${DDB_FIXTURES:+, saved D&D Beyond answers})"; bash tools/devserver.sh reset >/dev/null && echo started || { echo "SOMETHING FAILED (server)"; exit 1; }
+  # per-address limits off for the run (#365; refused, with a line in the log, without DDB_FIXTURES); LIMITS=on keeps them
+  [ "${LIMITS:-}" = on ] && nolim= || nolim=1
+  step "server (fresh database${DDB_FIXTURES:+, saved D&D Beyond answers}${nolim:+, per-address limits off})"; DT_TEST_NO_LIMITS=$nolim bash tools/devserver.sh reset >/dev/null && echo started || { echo "SOMETHING FAILED (server)"; exit 1; }
   t apitest "server rules" python3 tools/test/web/apitest.py "$B"
   t rolltest "shared rolls (server)" python3 tools/test/web/rolltest.py "$B"
   t turntest "turn order (server: only the DM writes, only the table reads)" python3 tools/test/web/turntest.py "$B"
@@ -245,6 +251,7 @@ elif [ -x "$PB_BIN" ]; then
   t boardhosttest "map board, who hosts the tablet link (server: the DM and seated players, one each, the DM ends any, a leaving host's link ends, #266)" python3 tools/test/web/boardhosttest.py "$B"
   t boardhardentest "map board hardening (server: a tablet ends with its host's place at the table, wrong codes can't hold the site's slots, #264 #272)" python3 tools/test/web/boardhardentest.py "$B"
   t serverracetest "server memory and races (server: admin charts by GROUP BY, layout removal ends auras, party saves at once, indexes, #313)" python3 tools/test/web/serverracetest.py "$B"
+  t limitswitchtest "rate-limit test switch (its own server on 8095: limits off only on a local test server; each staging and live difference, or anything sent to the server, keeps them on; #365)" python3 tools/test/web/limitswitchtest.py
   t ddbbusytest "D&D Beyond in-flight cap (its own server on 8094 and a stand-in D&D Beyond: never more than 48 at once, #313)" python3 tools/test/web/ddbbusytest.py
   t boardonesavetest "map board, one save for concentration and party (server: the fog's end and the caster's concentration reach a board together, #302)" python3 tools/test/web/boardonesavetest.py "$B"
   t boardjointest "board codes (server: 8-letter codes, no site-wide lock-out by 20 addresses, only wrong codes count per address, #320 #290)" python3 tools/test/web/boardjointest.py "$B"
@@ -290,6 +297,8 @@ elif [ -x "$PB_BIN" ]; then
   # after the browser tests: it uses up much of this address's 20 tries in 10 minutes at notes with screenshots
   t feedbacktest "feedback screenshots and the staff workbench (server: signed in only, no metadata, staff-only reads, statuses, 90 days; #188)" python3 tools/test/web/feedbacktest.py "$B"
   t arttest "the art library (server: admins only, uploads keep transparency, bombs refused, approved art for live packs only; #279)" python3 tools/test/web/arttest.py "$B"
+  # the limits back on for the test of the limits: the same database, started again without the switch (fresh counts)
+  if picked_test limits; then step "server again, per-address limits on (same database)"; DT_TEST_NO_LIMITS= bash tools/devserver.sh >/dev/null && echo started || { echo "SOMETHING FAILED (server)"; exit 1; }; fi
   t limits "headers and rate limits (last: uses up this IP's sign-in allowance)" python3 tools/test/web/limits.py "$B"
   fi
 else echo; echo "(web tests skipped: no PocketBase binary)"; fi

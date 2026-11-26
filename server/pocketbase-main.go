@@ -461,6 +461,7 @@ func main() {
 				return e.Next()
 			},
 		})
+		applyLimitSwitch(se) // test servers only: per-address limits off when every guard holds (server/limits_switch.go, #365)
 		// Headers and the sign-in code tries, in Go so no request holds a JS engine for its whole life (above).
 		loadServerTexts(hooksDir)
 		portraitRoutes(se.Router)     // own portraits (server/portrait.go)
