@@ -1315,6 +1315,23 @@ body.dmtabbed .foot{max-width:1148px}
   .dmcols-rolls{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
 }
 .dmolast .srlist{margin:0}
+/* the Overview's party (#357 B2): a row per seat, HP bar grows by scaleX (DESIGN.md §4), numbers tabular */
+.dmopl{list-style:none;margin:0;padding:0;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:960px){ .dmopl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} }
+.dmoprow{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n num" "bar bar" "c c";gap:4px 10px;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line);color:var(--ink);text-decoration:none;min-height:44px;box-sizing:border-box}
+a.dmoprow{transition:border-color var(--t-fade) var(--ease),transform var(--t-press) var(--ease-out)}
+@media (hover:hover) and (pointer:fine){ a.dmoprow:hover{border-color:var(--brass)} }
+a.dmoprow:active{transform:scale(.97)}
+.dmopn{grid-area:n;font-weight:700;min-width:0;overflow-wrap:anywhere}
+.dmopnum{grid-area:num;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.dmoptemp{color:var(--sea,var(--brass))}
+.dmopac{color:var(--muted)}
+.dmopbar{grid-area:bar;height:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 12%,transparent);overflow:hidden}
+.dmopbar>span{display:block;height:100%;background:var(--good,#3c8d5a);transform-origin:left center}
+.dmopbar.low>span{background:var(--warn,#c9a227)}
+.dmopbar.down>span{background:var(--hp,#c0392b)}
+.dmopc{grid-area:c;color:var(--muted);overflow-wrap:anywhere}
+@media (max-width:380px){ .dmoprow{grid-template-columns:minmax(0,1fr);grid-template-areas:"n" "num" "bar" "c"} .dmopnum{text-align:left;white-space:normal} }
 .dmseated p{overflow-wrap:anywhere}
 .dmturnl .dmtn{min-width:0;overflow-wrap:anywhere}
 .dmturnl .dmtt{font-variant-numeric:tabular-nums}

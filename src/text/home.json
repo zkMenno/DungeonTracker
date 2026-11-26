@@ -646,7 +646,14 @@
     "ovInit": "Initiative now",
     "ovRolls": "Last rolls",
     "allRolls": "All rolls",
-    "seatedTitle": "At the table"
+    "seatedTitle": "At the table",
+    "ovParty": "The party",
+    "ovHp": "{hp} of {max} HP",
+    "ovTemp": "+{n} temp",
+    "ovAc": "AC {n}",
+    "ovConc": "Concentrating on {spell}",
+    "ovFailed": "The party’s numbers didn’t load. Reload the page to try again.",
+    "ovInitEmpty": "No fight yet. Start one in the Combat tab: the order shows here too."
   },
   "units": {
     "title": "Units",

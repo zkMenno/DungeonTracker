@@ -73,6 +73,18 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
     await pop.waitForSelector('#vitals', { timeout: 20000 }).catch(() => {}); await pop.waitForTimeout(500);
     ok('…the link opens Pip\'s normal sheet, read-only, for the DM', await pop.evaluate(() => typeof VIEW !== 'undefined' && VIEW && /Pip/.test(DATA.name) && document.body.classList.contains('viewonly')).catch(() => false));
     await pop.close(); }
+  // #357 B2 (Menno's 4a): on the Overview, Pip's row opens the same sheet in a new tab; Corwin's (Private) is a plain row.
+  // (In the full suite earlier tests leave their own Pips and Corwins seated here, past the board's seat limit: their
+  // seats go first, as the sheets above went Private, and the DM screen is opened again so the board's summary is fresh.)
+  { const ms = await api('/api/collections/memberships/records?perPage=500&filter=' + encodeURIComponent("table='" + T.id + "'"), { headers: { Authorization: su } });
+    for (const m of (ms.items || [])) if (m.character && m.character !== a.cid && m.character !== h.cid) await fetch(B + '/api/collections/memberships/records/' + m.id, { method: 'DELETE', headers: { Authorization: su } }); }
+  await d.reload(); await d.waitForSelector('.dmtabs');
+  await dmTab(d, 'overview');
+  await d.waitForFunction(() => document.querySelectorAll('#dmoparty .dmoprow').length === 2 && !!document.querySelector('#dmoparty a.dmoprow'), null, { timeout: 10000 }).catch(() => {});
+  { const ov = await d.evaluate(() => [...document.querySelectorAll('#dmoparty .dmoprow')].map(r => ({ n: r.querySelector('.dmopn').textContent, href: r.getAttribute('href'), tab: r.target || '', ac: /AC \d+/.test(r.textContent) })));
+    const pip = ov.find(x => /Pip/.test(x.n)), cor = ov.find(x => /Corwin/.test(x.n));
+    ok('#357 Overview: both seated, with AC; Pip\'s row opens his sheet in a new tab, Corwin\'s (Private) is a plain row', pip && cor && pip.ac && cor.ac && /^\/[a-z0-9-]+\/900000002$/.test(pip.href || '') && pip.tab === '_blank' && !cor.href, ov); }
+  await dmTab(d, 'party');
   await api('/api/collections/characters/records/'+h.cid, {method:'PATCH', headers:{Authorization: su}, body: JSON.stringify({visibility:'public'})});
   await d.click('#dmpartyre'); await d.waitForFunction(() => document.querySelectorAll('#dmparty a').length === 2, null, { timeout: 10000 }).catch(() => {});
   ok('…Corwin set to Anyone signed in: listed too, by name, marked so', await d.evaluate(() => { const t = [...document.querySelectorAll('#dmparty a')].map(x => x.textContent); return t.length === 2 && /Corwin/.test(t[0]) && /Anyone signed in/.test(t[0]) && /Pip/.test(t[1]); }));

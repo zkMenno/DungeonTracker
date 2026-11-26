@@ -30,7 +30,7 @@
 //   8. 📓 DM journal (#339, web/dm-journal.js): the DM's own notes for the table, never sent to anyone else, and on a
 //      campaign table its party log, where the DM pins or corrects an entry.
 // Layout (#357, spec: the project doc claude/dm-screen-spec.md): a header with the table's name, then five tabs:
-//   🏰 Overview (the initiative now with Next turn, the last 3 rolls), 🍻 Party (who's seated, 6 and 8), ⚔️ Combat (the
+//   🏰 Overview (the party from the board's summary with AC, the initiative now with Next turn, the last 3 rolls), 🍻 Party (who's seated, 6 and 8), ⚔️ Combat (the
 //   turn order and 5), 🎲 Rolls (3 and 4) and ⚙️ Settings (2's table controls, 7, Run another campaign: it leads to
 //   becoming the DM of another campaign and to a table with a code, as #322 left it).
 //   On a phone a round 🎲 opens Your dice over any tab; on a laptop the header's 🎲 Your dice does, and the page widens.
@@ -65,6 +65,7 @@
     tab: '',                               // the tab showing (#357): overview, party, combat, rolls or settings; also in the address
     dice: false,                           // Your dice open over another tab (the 🎲 button, #357)
     dirty: new Set(),                      // tabs a live update skipped while hidden: drawn again when shown
+    ov: { tid: '', board: '', party: [], acs: {}, read: false, err: false },   // the Overview's party: the board's summary, live (#357 B2)
   };
 
   // ── Server calls ────────────────────────────────────────────────────────────────────────────────────────────
@@ -97,7 +98,7 @@
     st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = [];
     st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry);
     if (t) { store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); }
-    paint(); loadParty(); loadLink(); journal.load();
+    paint(); loadParty(); loadLink(); journal.load(); loadOverview();
   }
   // One feed: read now, then every change, and again after a reconnect (realtime misses what happened meanwhile).
   // A first subscribe that fails (a flaky connection) is tried again with a growing pause, up to about a minute.
@@ -113,10 +114,39 @@
     st.unsub.push(() => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); });
   }
 
+  // ── The Overview's party (#357 B2, Menno's 1a): the board's party summary ──────────────────────────────────
+  // The board keeps every seated character's HP, max, temp HP, conditions and concentration, written by the server
+  // (board_hooks.js partyToBoard, whatever the sheet's sharing; Menno's call for the board, 19 Nov). POST /api/board/open
+  // makes the table's board if it has none and answers with it, and to the DM (or co-DM) only, the seats' AC (acs,
+  // #347; never in the summary every player reads). Then the board record is followed live; when the seats or a sheet's
+  // sync change, open is asked again for the AC. So the Overview shows exactly what the DM's board shows.
+  async function loadOverview(){
+    const t = st.cur, O = st.ov; if (!t) return;
+    if (O.tid !== t.id) Object.assign(O, { tid: t.id, board: '', party: [], acs: {}, read: false, err: false });
+    let r; try { r = await api('/api/board/open', { table: t.id }); } catch (_) { if (st.cur === t) { O.err = !O.read; paintOv(); } return; }
+    if (st.cur !== t) return;
+    const b = r && r.board || {};
+    O.acs = r.acs && typeof r.acs === 'object' ? r.acs : {}; O.party = Array.isArray(b.party) ? b.party : []; O.read = true; O.err = false;
+    if (b.id && O.board !== b.id) { O.board = b.id; ovListen(t, b.id); }
+    paintOv();
+  }
+  // the board record, live; read again after a reconnect. Only the party is used here.
+  function ovListen(t, id){
+    let live = true, un = null;
+    const sig = p => (p || []).map(x => x && x.id + ':' + x.st).join();
+    const got = rec => { const O = st.ov; if (!live || st.cur !== t || !rec) return; const p = Array.isArray(rec.party) ? rec.party : [], again = sig(p) !== sig(O.party); O.party = p; paintOv(); if (again) loadOverview(); };
+    let tries = 0;   // a first subscribe that fails is tried again with a growing pause, up to about a minute (as the feeds; review #357)
+    const sub = () => pb.collection('boards').subscribe(id, e => { if (e.record) got(e.record); }, { fields: 'id,party' })
+      .then(f => { if (live) { un = f; if (tries) loadOverview(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
+    sub();
+    const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (live) loadOverview(); }).catch(() => null);
+    st.unsub.push(() => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); });
+  }
+
   // ── Party sheets ────────────────────────────────────────────────────────────────────────────────────────────
   // The campaign's shared sheets, by name; not the DM's own (they open them from home). A failed read says so, with
   // Refresh. Only the answer for the table still showing is kept (the DM may switch tables meanwhile).
-  const PF = 'id,name,handle,ddb_id,visibility,data.race.name,data.classes';
+  const PF = 'id,name,handle,ddb_id,visibility,data.race.name,data.classes';   // (id: the Overview's row links)
   async function loadParty(){
     const t = st.cur, P = st.party;
     P.tid = t ? t.id : ''; P.list = []; P.err = false;
@@ -548,6 +578,25 @@
     const names = [...new Set((st.cur.members || []).map(m => m.name).filter(Boolean))];   // one name once, even with two accounts on it
     return '<section class="card dmseated" id="dmseated">' + secH('🪑', '{{home.dm.seatedTitle}}') + '<p class="small' + (names.length ? '' : ' muted') + '">' + (names.length ? esc(names.join(', ')) : '{{home.dm.nobody}}') + '</p></section>';
   }
+  // Overview: the party at a glance, a row per seated character: HP bar (and the numbers), temp HP, AC, conditions and
+  // concentration. A row whose sheet the DM can open (in the Party tab's list: shared with the party) opens it in a new
+  // tab (Menno's 4a); the others are plain rows.
+  function ovPartyCard(){
+    const O = st.ov, links = {};
+    st.party.list.forEach(c => { if (c.id && c.handle && c.ddb_id) links[c.id] = '/' + encodeURIComponent(c.handle) + '/' + encodeURIComponent(c.ddb_id); });
+    const rows = O.party.filter(x => x && x.id).map(x => {
+      const max = Math.max(1, +x.max || 1), hp = Math.max(0, Math.min(max, +x.hp || 0)), temp = Math.max(0, +x.temp || 0), ac = +O.acs[x.id] || 0;
+      const cond = (Array.isArray(x.cond) ? x.cond : []).map(String), lvl = hp === 0 ? ' down' : hp * 2 <= max ? ' low' : '';
+      const inner = '<span class="dmopn">' + esc(x.n || '?') + (links[x.id] ? ' <span aria-hidden="true">↗</span>' : '') + '</span>'
+        + '<span class="dmopnum"><span class="dmophp">' + esc('{{plain:home.dm.ovHp hp=' + hp + ' max=' + max + '}}') + '</span>' + (temp ? ' <span class="dmoptemp">' + esc('{{plain:home.dm.ovTemp n=' + temp + '}}') + '</span>' : '')
+        + (ac ? ' <span class="dmopac">' + esc('{{plain:home.dm.ovAc n=' + ac + '}}') + '</span>' : '') + '</span>'
+        + '<span class="dmopbar' + lvl + '" aria-hidden="true"><span style="transform:scaleX(' + (hp / max).toFixed(3) + ')"></span></span>'
+        + (cond.length || x.conc ? '<span class="small dmopc">' + (cond.length ? esc(cond.join(', ')) : '') + (cond.length && x.conc ? '. ' : '') + (x.conc ? esc('{{plain:home.dm.ovConc spell=' + x.conc + '}}') : '') + '</span>' : '');
+      return '<li>' + (links[x.id] ? '<a class="dmoprow" id="dmop-' + esc(x.id) + '" href="' + esc(links[x.id]) + '" target="_blank" rel="noopener">' + inner + '</a>' : '<div class="dmoprow">' + inner + '</div>') + '</li>';
+    }).join('');
+    return '<section class="card dmoparty" id="dmoparty">' + secH('🍻', '{{home.dm.ovParty}}')
+      + (rows ? '<ul class="dmopl">' + rows + '</ul>' : O.err ? '<p class="small dmmsg bad" role="status">{{home.dm.ovFailed}}</p>' : O.read ? '<p class="muted">{{home.dm.nobody}}</p>' : '<p class="muted" role="status">{{home.dm.partyLoading}}</p>') + '</section>';
+  }
   // Overview: the turn order read-only, with Next turn (the full one, with typed numbers and New fight, is in Combat)
   function ovTurnsCard(){
     const list = turnOrder(), T = turnsGet(), cur = curIdx(list, T);
@@ -555,7 +604,7 @@
       + (list.length ? '<p class="small muted">' + '{{plain:home.dm.round n=' + T.round + '}}' + '</p><ol class="dmturnl">' + list.map((x, i) => '<li class="' + (i === cur ? 'on' : '') + (x.pc ? '' : ' npc') + (x.lair ? ' lair' : '') + '"'
           + (i === cur ? ' aria-current="true"' : '') + '><span class="dmtn">' + esc(x.name) + '</span><b class="dmtt">' + (x.hid ? '<span class="dmthid" title="{{attr:home.dm.hiddenNum}}" aria-label="{{attr:home.dm.hiddenNum}}">🙈</span> ' : '') + x.t + '</b></li>').join('') + '</ol>'
           + '<div class="row saverow"><button type="button" class="btn primary" id="dmonext">{{home.dm.nextTurn}}</button></div>'
-        : '<p class="muted">{{home.dm.turnsEmpty}}</p>') + '</section>';
+        : '<p class="muted">{{home.dm.ovInitEmpty}}</p>') + '</section>';
   }
   function ovRollsCard(){
     const list = merged().slice(0, 3);
@@ -568,7 +617,7 @@
   const diceOver = () => st.dice && st.tab !== 'rolls';
   function panelBody(k){
     switch (k) {
-      case 'overview': return '<div class="dmcols dmcols-ov">' + ovTurnsCard() + ovRollsCard() + '</div>';
+      case 'overview': return ovPartyCard() + '<div class="dmcols dmcols-ov">' + ovTurnsCard() + ovRollsCard() + '</div>';
       case 'party': return '<div class="dmcols dmcols-party"><div class="dmcol">' + seatedCard() + partyCard() + '</div><div class="dmcol">' + journal.card() + '</div></div>';
       case 'combat': return '<div class="dmcols dmcols-combat"><div class="dmcol">' + turnsCard() + '</div><div class="dmcol">' + foes.card() + '</div></div>';
       case 'rolls': return '<div class="dmcols dmcols-rolls"><div class="dmcol">' + (diceOver() ? '' : trayCard()) + '</div><div class="dmcol">' + feedCard() + '</div></div>';
@@ -640,7 +689,8 @@
   // (the typed-initiative boxes, #274 A: a box taken out by the redraw fires its change event; st.painting makes the
   // change handler skip it, and keepFocus puts the focus and caret back in the same box after a live update)
   const paintTurns = () => { st.painting = true; try { keepFocus(() => { swap('dmturns', turnsCard); swap('dmoturns', ovTurnsCard); }); } finally { st.painting = false; } };
-  const paintParty = () => { if (st.cur) swap('dmparty', partyCard); };
+  const paintParty = () => { if (st.cur) { swap('dmparty', partyCard); swap('dmoparty', ovPartyCard); } };   // (the Overview's links come from the list)
+  const paintOv = () => { if (st.cur && !st.adding) keepFocus(() => swap('dmoparty', ovPartyCard)); };
   const paintFeed = () => { swap('dmfeed', feedCard); swap('dmolast', ovRollsCard); paintTurns(); };
 
   // Next turn (Combat, and the Overview's copy): the row whose turn starts; an enemy's gets its legendary actions back
