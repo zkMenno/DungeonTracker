@@ -186,7 +186,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await p.click('#admadd [data-rolev=moderator]'); const r2 = await p.inputValue('#admadd [name=role]');
   ok('Staff: the role switch sets the role (Admin, Moderator) and shows which is on', r1 === 'admin' && r2 === 'moderator' && !(await p.$('#admadd select'))
     && await p.getAttribute('#admadd [data-rolev=moderator]', 'aria-pressed') === 'true', [r1, r2]);
-  await p.fill('#admadd [name=email]', mod); await p.fill('#admadd [name=name]', 'Mo'); await p.fill('#admadd [name=code]', totp(key)); await p.click('#admadd button.primary');
+  await p.fill('#admadd [name=email]', mod); await p.fill('#admadd [name=name]', 'Mo'); await p.fill('#admadd [name=code]', totp(key, 1)); await p.click('#admadd button.primary');
   await p.waitForFunction(x => (document.querySelector('#admstaff') || {}).textContent.includes(x), mod);
   ok('Staff: inviting a moderator lists them as invited', /invite sent/.test(await p.textContent('#admstaff')));
   // (their own card: in the full suite admintest.py has already added other staff, admins among them, above it)

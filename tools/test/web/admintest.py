@@ -95,10 +95,15 @@ s,_ = req('POST','/api/collections/staff/auth-refresh',tok=TO); check('a staff s
 s,n = req('GET','/api/admin/totp/new',tok=TO); check('a new app secret with its QR address', s==200 and len(n['secret'])==32 and n['uri'].startswith('otpauth://totp/'))
 s,_ = req('POST','/api/admin/totp/enable',{'code':'000000' if totp(n['secret'])!='000000' else '111111'},TO); check('a wrong app code doesn’t turn it on', s==400)
 s,r = req('POST','/api/admin/totp/enable',{'code':totp(n['secret'])},TO); RC = r.get('codes') or []
+TO = r.get('token') or TO   # turning the app on ends every session and hands this one a new token (#388)
 check('a right app code turns it on and gives 10 recovery codes', s==200 and len(RC)==10 and all(re.match(r'^[a-z0-9]{4}-[a-z0-9]{4}$',x) for x in RC))
 s,_ = req('GET','/api/admin/totp/new',tok=TO); check('a session can’t swap the app once it’s set', s==400)
 s,_ = req('GET','/api/admin/overview',tok=TO); check('now the admin routes open', s==200)
 SEC = n['secret']; now = int(time.time()//30)
+# Each app code works once since #388 (sign-in and step-up alike), and the step-ups below would otherwise wait 30 s
+# each: fresh() lets the owner's next step-up use the current code again (the superuser clears its last used step).
+# signinhardentest.py checks the once-only rule itself.
+fresh = lambda: (req('PATCH','/api/collections/staff/records/'+st['id'],{'totp_last':0},SU), totp(SEC))[1]
 s,t = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'}); check('signing in again: the app is the second step', t['app'] is True and t['setup'] is False)
 s,_ = req('POST','/api/admin/login/email',{'ticket':t['ticket']}); check('once the app is set up, no emailed code is sent', s==400)
 s,e = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'email','code':'123456'}); check('…nor accepted', s==400 and 'authenticator app' in e['message'])
@@ -134,17 +139,17 @@ s2,_ = req('POST','/api/admin/login',{'email':'owner@example.test','password':'S
 check('…and a right password there starts that network\'s count over (9 wrong, right, 9 wrong, right: both work)', s==200 and s2==200)
 
 # ── Staff management (admins) ──
-s,_ = req('POST','/api/admin/staff',{'email':'mod@example.test','name':'Mo','role':'boss','code':totp(SEC)},TO); check('an unknown role is refused', s==400)
+s,_ = req('POST','/api/admin/staff',{'email':'mod@example.test','name':'Mo','role':'boss','code':fresh()},TO); check('an unknown role is refused', s==400)
 s,_ = req('POST','/api/admin/staff',{'email':'mod@example.test','name':'Mo','role':'moderator'},TO); check('adding staff needs a fresh app code', s==400)
-s,_ = req('POST','/api/admin/staff',{'email':'mod@example.test','name':'Mo','role':'moderator','code':totp(SEC)},TO); check('an admin invites a moderator', s==200)
-s,_ = req('POST','/api/admin/staff',{'email':'mod@example.test','role':'moderator','code':totp(SEC)},TO); check('…once per email', s==400)
+s,_ = req('POST','/api/admin/staff',{'email':'mod@example.test','name':'Mo','role':'moderator','code':fresh()},TO); check('an admin invites a moderator', s==200)
+s,_ = req('POST','/api/admin/staff',{'email':'mod@example.test','role':'moderator','code':fresh()},TO); check('…once per email', s==400)
 iid, itok = invite('mod@example.test'); check('the invite email has a link', iid and itok)
 s,_ = req('POST','/api/admin/invite',{'id':iid,'token':itok,'password':'short'}); check('the new password needs 12+ characters', s==400)
 s,_ = req('POST','/api/admin/invite',{'id':iid,'token':'x'*40,'password':'Mod-Pass-123456'}); check('a made-up invite token fails', s==400)
 s,_ = req('POST','/api/admin/invite',{'id':iid,'token':itok,'password':'Mod-Pass-123456'}); check('the invite sets their password', s==200)
 s,_ = req('POST','/api/admin/invite',{'id':iid,'token':itok,'password':'Mod-Pass-999999'}); check('…once', s==400)
 TM, v = emailSignin('mod@example.test','Mod-Pass-123456'); check('the moderator signs in (emailed code, first time)', TM and v['record']['role']=='moderator')
-s,n2 = req('GET','/api/admin/totp/new',tok=TM); req('POST','/api/admin/totp/enable',{'code':totp(n2['secret'])},TM)
+s,n2 = req('GET','/api/admin/totp/new',tok=TM); TM = (req('POST','/api/admin/totp/enable',{'code':totp(n2['secret'])},TM)[1] or {}).get('token') or TM
 s,d = req('GET','/api/admin/users?q=bobby',tok=TM); check('a moderator can search players', s==200 and len(d['items'])==1 and d['items'][0]['email']=='bobby@example.test')
 s,_ = req('POST','/api/admin/users/'+ib+'/limits',tok=TM); check('a moderator can let a new code through', s==200)
 s,_ = req('POST','/api/admin/users/'+ib+'/logout',tok=TM); check('a moderator can sign a player out everywhere', s==200)
@@ -177,9 +182,9 @@ s,c = req('GET','/api/collections/characters/records/'+mcid,tok=tx); check('copi
 s,_ = req('POST','/api/admin/characters/'+mcid+'/unshare',tok=TM); check('copies: making it private twice is harmless', s==200)
 s,ls = req('GET','/api/admin/staff',tok=TO); mid = next(x['id'] for x in ls['items'] if x['email']=='mod@example.test'); oid = next(x['id'] for x in ls['items'] if x['self'])
 check('the staff list: both, with app state', s==200 and len(ls['items'])==2 and all(x['app'] for x in ls['items']))
-s,_ = req('POST','/api/admin/staff/'+oid+'/role',{'role':'moderator','code':totp(SEC)},TO); check('nobody changes their own role', s==400)
+s,_ = req('POST','/api/admin/staff/'+oid+'/role',{'role':'moderator','code':fresh()},TO); check('nobody changes their own role', s==400)
 s,_ = req('POST','/api/admin/staff/'+mid+'/role',{'role':'admin'},TO); check('changing staff needs a fresh app code', s==400)
-s,_ = req('POST','/api/admin/staff/'+mid+'/role',{'role':'admin','code':totp(SEC)},TO); check('an admin promotes the moderator', s==200)
+s,_ = req('POST','/api/admin/staff/'+mid+'/role',{'role':'admin','code':fresh()},TO); check('an admin promotes the moderator', s==200)
 s,d = req('GET','/api/admin/me',tok=TM); check('…which works straight away', d['role']=='admin')
 # step-up codes can't be guessed with a stolen session: wrong ones count (also sent all at once), the 11th signs the account out
 from concurrent.futures import ThreadPoolExecutor
@@ -192,11 +197,11 @@ s,t = req('POST','/api/admin/login',{'email':'mod@example.test','password':'Mod-
 s,v = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app','code':totp(n2['secret'], int(time.time()//30)+1)}); TM = v.get('token')
 s,_ = req('POST','/api/admin/recovery/new',{'code':'000000'},TM)
 check('…a fresh sign-in with the app works and ends the step-up lock (a wrong code is just wrong again, not locked)', TM and s==400)
-req('POST','/api/admin/staff/'+mid+'/role',{'role':'moderator','code':totp(SEC)},TO)
-s,_ = req('POST','/api/admin/staff/'+mid+'/reset-app',{'code':totp(SEC)},TO); check('an admin resets the app of a helper who lost their phone', s==200)
+req('POST','/api/admin/staff/'+mid+'/role',{'role':'moderator','code':fresh()},TO)
+s,_ = req('POST','/api/admin/staff/'+mid+'/reset-app',{'code':fresh()},TO); check('an admin resets the app of a helper who lost their phone', s==200)
 s,_ = req('GET','/api/admin/me',tok=TM); check('…which signs them out', s==401)
 s,t = req('POST','/api/admin/login',{'email':'mod@example.test','password':'Mod-Pass-123456'}); check('…and their next sign-in sets the app up again', t.get('setup') is True)
-s,_ = req('POST','/api/admin/staff/'+mid+'/reinvite',{'code':totp(SEC)},TO); s,_ = req('POST','/api/admin/login/email',{'ticket':t['ticket']})
+s,_ = req('POST','/api/admin/staff/'+mid+'/reinvite',{'code':fresh()},TO); s,_ = req('POST','/api/admin/login/email',{'ticket':t['ticket']})
 check('a sign-in started before a reinvite is ended by it', s==400)
 iid, itok = invite('mod@example.test'); req('POST','/api/admin/invite',{'id':iid,'token':itok,'password':'Mod-Pass-123456'})
 # emailed codes count per account too (security review 1 Nov): before the app is set up, new tickets don't reset the count
@@ -206,7 +211,7 @@ for _ in range(3):
     for _ in range(4): s,e = req('POST','/api/admin/login/verify',{'ticket':t.get('ticket'),'method':'email','code':'000000'}); bad.append(e.get('message',''))
 check('emailed codes: after 10 wrong ones (over several sign-ins) the account waits an hour', 'Wait an hour, then sign in again' in bad[10] and not any('Wait an hour' in m for m in bad[:10]))
 # an admin's "reset app" lifts that wait (the helper asked for help; the admin vouched with their own app code)
-s,_ = req('POST','/api/admin/staff/'+mid+'/reset-app',{'code':totp(SEC)},TO)
+s,_ = req('POST','/api/admin/staff/'+mid+'/reset-app',{'code':fresh()},TO)
 s,t = req('POST','/api/admin/login',{'email':'mod@example.test','password':'Mod-Pass-123456'})
 s,e = req('POST','/api/admin/login/verify',{'ticket':t.get('ticket'),'method':'email','code':'000000'})
 check('…until an admin resets their app: then a wrong code is just wrong again, not "wait an hour"', s==400 and 'Wait an hour' not in e.get('message',''))
@@ -239,16 +244,16 @@ s,_ = req('POST','/api/admin/users/'+ib+'/nuke',tok=TO); check('an unknown actio
 s,_ = req('POST','/api/admin/users/'+ib+'/remove-password',tok=TO); check('an admin removes a password', s==200)
 s,_ = req('POST','/api/collections/users/auth-with-password',{'identity':'bobby@example.test','password':'Passw0rd-bobby'}); check('…the old password no longer works', s==400)
 s,_ = req('POST','/api/admin/users/'+ib+'/remove-password',tok=TO); check('…and there’s none left to remove', s==400)
-s,_ = req('POST','/api/admin/users/'+ib+'/email',{'email':'not an email','code':totp(SEC)},TO); check('moving to a bad address is refused', s==400)
+s,_ = req('POST','/api/admin/users/'+ib+'/email',{'email':'not an email','code':fresh()},TO); check('moving to a bad address is refused', s==400)
 s,_ = req('POST','/api/admin/users/'+ib+'/email',{'email':'bobby2@example.test'},TO); check('moving a player needs a fresh app code', s==400)
-s,_ = req('POST','/api/admin/users/'+ib+'/email',{'email':'Owner@example.test','code':totp(SEC)},TO); check('moving to an address in use is refused', s==400)
+s,_ = req('POST','/api/admin/users/'+ib+'/email',{'email':'Owner@example.test','code':fresh()},TO); check('moving to an address in use is refused', s==400)
 s,o = req('POST','/api/collections/users/request-otp',{'email':'bobby@example.test'}); oldc = None
 for _ in range(25):
     t = open(SINK, encoding='utf8', errors='replace').read(); parts = [p for p in t.split('=== TO ') if p.startswith('bobby@example.test')]
     m = parts and re.search(r'Subject: (\d{6}) is your', parts[-1])
     if m: oldc = m.group(1); break
     time.sleep(0.2)
-s,_ = req('POST','/api/admin/users/'+ib+'/email',{'email':'bobby2@example.test','code':totp(SEC)},TO); check('an admin moves an account to a new email', s==200)
+s,_ = req('POST','/api/admin/users/'+ib+'/email',{'email':'bobby2@example.test','code':fresh()},TO); check('an admin moves an account to a new email', s==200)
 s,_ = req('POST','/api/collections/users/auth-with-otp',{'otpId':o.get('otpId',''),'password':oldc or '000000'}); check('…a code sent to the old address before the move no longer works', oldc and s in (400,404))
 time.sleep(0.5); t = open(SINK, encoding='utf8', errors='replace').read()
 check('…and the old address gets a notice', any(p.startswith('bobby@example.test') and 'moved to a new email' in p for p in t.split('=== TO ')))
@@ -263,7 +268,7 @@ s,_ = req('DELETE','/api/admin/feedback/'+fid,tok=TO); check('Delete removes a f
 s,d = req('GET','/api/admin/log',tok=TO); acts = [x['action'] for x in d['items']]
 check('the admin log has the actions, newest first', s==200 and acts[:3]==['feedback','email','remove-password'] and d['items'][1]['detail']=='bobby@example.test → bobby2@example.test' and d['items'][1]['actor']=='Owner')
 check('…and sign-ins, staff changes and moderator actions', all(a in acts for a in ['signin','app-on','staff-add','invite-used','staff-role','staff-reset-app','limits','logout']))
-s,_ = req('POST','/api/admin/staff/'+mid+'/remove',{'code':totp(SEC)},TO); check('an admin removes a staff account', s==200)
+s,_ = req('POST','/api/admin/staff/'+mid+'/remove',{'code':fresh()},TO); check('an admin removes a staff account', s==200)
 s,_ = req('POST','/api/admin/login',{'email':'mod@example.test','password':'Mod-Pass-123456'}); check('…who can’t sign in any more', s==400)
 s,_ = req('POST','/api/admin/logout',tok=TO); s,_ = req('GET','/api/admin/me',tok=TO); check('Sign out ends the session', s==401)
 
