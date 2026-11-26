@@ -47,8 +47,8 @@
     // ── Set your password (invite link) ──────────────────────────────────────────────────────────────────────
     function paintInvite(id, token){
       el.innerHTML = card('🗝️', '{{admin.signin.welcome}}', '<p>{{admin.signin.pickAPassword}}</p><form class="admform" id="adminv">'
-        + '<label>{{admin.signin.newPassword}} <input type="password" name="pw" minlength="12" maxlength="200" autocomplete="new-password" required></label>'
-        + '<label>{{admin.signin.repeatPassword}} <input type="password" name="pw2" minlength="12" maxlength="200" autocomplete="new-password" required></label>'
+        + '<label>{{admin.signin.newPassword}} <input type="password" name="pw" minlength="12" maxlength="71" autocomplete="new-password" required></label>'
+        + '<label>{{admin.signin.repeatPassword}} <input type="password" name="pw2" minlength="12" maxlength="71" autocomplete="new-password" required></label>'
         + '<div class="row"><button class="btn primary">{{admin.signin.savePassword}} <span class="okmk" aria-hidden="true">✓</span></button></div></form>' + errP);
       const f = el.querySelector('#adminv');
       f.onsubmit = async ev => { ev.preventDefault();
@@ -127,7 +127,7 @@
       const f = el.querySelector('#admtotp');
       f.onsubmit = async ev => { ev.preventDefault(); busy(f, true);
         try { const r = await api('/api/admin/totp/enable', { method: 'POST', body: { code: f.code.value } });
-          const t = saved(); if (t) { t.record.setup = false; t.record.recoveryLeft = r.codes.length; keep(t); } paintCodes(r.codes); }
+          const t = saved(); if (t) { t.record.setup = false; t.record.recoveryLeft = r.codes.length; if (r.token) { t.token = r.token; t.until = Date.now() + 115 * 60000; } keep(t); } paintCodes(r.codes); }   // a new token: turning the app on ends every other session (#388)
         catch (e) { busy(f, false); fail(el, e); } };
     }
     // the ten recovery codes, once

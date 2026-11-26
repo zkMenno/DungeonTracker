@@ -348,10 +348,13 @@ async function signOut(force) {
   // changes this device hasn't sent yet (notes written offline, tracker changes) would be lost: ask first
   let unsent = 0; try { unsent = window.unsentChanges().count; } catch (_) {}   // the same rule wipeLocal(true) keeps by (web/sw-register.js)
   if (unsent && !force && !await askYes('{{plain:home.top.signOutWithUnsent}}', (unsent === 1 ? '{{plain:home.top.unsentOne n=' + unsent + '}}' : '{{plain:home.top.unsentMany n=' + unsent + '}}'), '{{plain:home.top.signOutAnyway}}')) return;
-  pb.authStore.clear();
+  pb.authStore.clear(); forgetLists();
   window.wipeLocal(false);
   msg(''); history.replaceState(null, '', '/'); showLanding();
 }
+// Drops what loadLists kept in memory for the account that was signed in (its sheets, its tables with their join
+// codes, the file token): the next account to sign in on this tab must never see them, not even for a moment (#388).
+function forgetLists() { loadLists.list = null; loadLists.tables = null; loadLists.token = ''; loadLists.drawn = false; loadLists.me = null; }
 
 // ── Returning player: the home tabs ────────────────────────────────────────────────────────────────────────
 // A section heading with its icon (an emoji from src/icons.json: web/icons.js draws it as the app's own icon).
@@ -819,8 +822,10 @@ function avatarSrc(u) {
 // your own. The list is saved on this device, so it still shows offline.
 async function loadLists() {
   const me = pb.authStore.record.id;
+  if (loadLists.me !== me) forgetLists();   // another account than the last one drawn: start from nothing (#388)
+  loadLists.me = me;
   window.claimLocal(me);   // only this account's saved list is drawn (#47)
-  let list = [];
+  let list = [], ftok = null;   // ftok: the file token fetched below, kept only while the same account holds
   // first the list this device saw last (instantly, also on a weak signal), then the server's, drawn again
   if (document.querySelector('#mine .muted') && !loadLists.drawn) { try { const old = JSON.parse(localStorage.getItem('sheet-list')); if (Array.isArray(old) && old.length) drawLists(old, me); } catch (_) {} }
   // two small queries instead of every sheet the rules let you see: your own, then the ones your party shares
@@ -837,15 +842,19 @@ async function loadLists() {
     const others = inMine ? await col.getFullList({ sort: 'name', fields: F, filter: pb.filter('owner != {:m} && visibility != "private" && (' + inMine + ')', p) }) : [];
     list = own.concat(others);
     // own pictures (#83) need a file token (a few minutes; one for the whole list): without one, D&D Beyond's portrait
-    try { loadLists.token = list.some(c => c.portrait) ? await pb.files.getToken() : ''; } catch (_) { loadLists.token = ''; }
+    try { ftok = list.some(c => c.portrait) ? await pb.files.getToken() : ''; } catch (_) { ftok = ''; }
     // saved only while the same login holds: a sign-out meanwhile (the login check failing) has wiped this device (#47)
     if (pb.authStore.isValid && pb.authStore.record && pb.authStore.record.id === me) try { localStorage.setItem('sheet-list', JSON.stringify(list)); } catch (_) {} }
   catch (e) {   // offline: the last list this device saw (sheets opened before open offline too)
     try { list = JSON.parse(localStorage.getItem('sheet-list')) || []; } catch (_) { list = []; }
     msg(navigator.onLine ? '{{plain:home.list.couldnTLoadYour}}' : '{{plain:home.list.offlineShowingTheSheets}}', navigator.onLine); }
+  // still the same account? A sign-out (and another sign-in) while these were loading must not draw them (#388)
+  const still = () => pb.authStore.isValid && pb.authStore.record && pb.authStore.record.id === me;
+  if (!still()) return;
+  if (ftok !== null) loadLists.token = ftok;
   loadLists.drawn = true; loadLists.list = list;
   drawLists(list, me);   // the Characters list doesn't wait for the tables
-  const tabs = await tablesP; if (tabs) { loadLists.tables = tabs; drawLists(list, me); }
+  const tabs = await tablesP; if (tabs && still()) { loadLists.tables = tabs; drawLists(list, me); }
   const sh = $('#shared'); if (sh) sh.setAttribute('data-ready', '');   // the server's answer is drawn (tests wait on it)
 }
 // Draws the Characters list and the Campaigns cards (drawCampaigns) from list, with their controls
@@ -1172,7 +1181,12 @@ window.addEventListener('hashchange', () => {
     // straight away from the saved login and list, and check the login in the background: on a weak signal the page
     // used to wait for each request in turn (half a minute on one bar). A login the server refuses then signs out.
     const goes = location.hash === '#front' || new URLSearchParams(location.search).get('next');
-    const check = pb.collection('users').authRefresh();
+    // The login check, by hand rather than authRefresh(): authRefresh saves its answer whenever it arrives, so a sign-out
+    // (and perhaps another account's sign-in) while it was on its way got the old account signed back in (#388). The
+    // answer is kept only while the saved login is still the one it checked.
+    const tok0 = pb.authStore.token;
+    const check = pb.send('/api/collections/users/auth-refresh', { method: 'POST', requestKey: null })
+      .then(r => { if (r && r.token && pb.authStore.token === tok0) pb.authStore.save(r.token, r.record); return r; });
     if (!goes) {
       check.catch(e => { if (window.loginGone(e)) { window.forcedOut(pb); renderLogin('signin'); } });   // offline, busy or restarting: keep it
       return signedIn();

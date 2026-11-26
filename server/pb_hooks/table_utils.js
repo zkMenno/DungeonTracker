@@ -514,7 +514,7 @@ module.exports.allowDm = userId => recent("dm-rl:" + userId, 6, 600000);
 // player's sheet redraw many times a second (each save goes to everyone at the table, live).
 module.exports.allowTurns = userId => recent("turns-rl:" + userId, 60, 60000);
 // Saves per account (_limits.pb.js, #87): play 150 a minute, characters 200, notes 120 (why those numbers: _limits.pb.js)
-const SAVES = { play: 150, characters: 200, notes: 120 };
+const SAVES = { play: 150, characters: 200, notes: 120, users: 30, "play-new": 60, "play-delete": 60 };   // #388 added the last three (_limits.pb.js)
 module.exports.allowSave = (collection, userId) => recent("save-rl:" + collection + ":" + userId, SAVES[collection] || 120, 60000);
 // The DM's enemies on the account (foes.pb.js): 120 saves a minute per account (a busy fight saves on every tap)
 module.exports.allowFoes = userId => recent("foes-rl:" + userId, 120, 60000);
