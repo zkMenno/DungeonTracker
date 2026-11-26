@@ -104,8 +104,8 @@ const ownThen = (spec, then) => res => ownSend(spec, res).then(r2 => { ownFx = t
 // results; a local one keeps the device's own numbers) and gets res.srv for the card's mark.
 // My own dice (§6c, ☰ → Dice rolling): the player's typed numbers go in through the same apply(), never to the server;
 // "Roll for me" goes on as below (app: true skips the question).
-// once: "✍️ I rolled it" was pressed for this roll (§6c ownTake). Each roll the player could fix later is kept as
-// ownLast (below) for "✍️ Use my roll instead"; its rerun puts typed numbers in through the same apply().
+// once: "✍️ I rolled physical dice" was pressed for this roll (§6c ownTake). Each roll the player could fix later is kept as
+// ownLast (below) for the correction "✍️ I rolled physical dice"; its rerun puts typed numbers in through the same apply().
 function afterShared(spec, apply, go, app){
   const once = !app && ownTake(); if (!app) ownLast = null;
   const rerun = res => { try { apply(res); } finally { go(); } };
@@ -115,9 +115,9 @@ function afterShared(spec, apply, go, app){
   Promise.all([rollSrv(spec), wait]).then(([res]) => { ownKeep(spec, res, rerun); try { if (res.srv && !res.srv.local) apply(res); else apply(null, res.srv); } finally { go(); } });
 }
 // Immediate rolls: go(res) with the server's numbers, or at once with local (a localRoll(spec) made by the caller).
-// opt.own: ask for this one roll by hand whatever the setting (a surge step's "✍️ I rolled it myself", §8c); with My
+// opt.own: ask for this one roll by hand whatever the setting (a surge step's "✍️ I rolled physical dice", §8c); with My
 // own dice on (§6c) every roll asks; opt.app: the player chose "Roll for me", so the app rolls as below.
-// "✍️ I rolled it" (§6c ownTake) asks for this one roll as opt.own does.
+// "✍️ I rolled physical dice" (§6c ownTake) asks for this one roll as opt.own does.
 function withRoll(spec, local, go, opt){
   const app = !!(opt && opt.app), once = !app && ownTake(); if (!app) ownLast = null;
   const run = res => { ownKeep(spec, res, go); go(res); };
@@ -125,7 +125,7 @@ function withRoll(spec, local, go, opt){
   if (!srActive()) return run(local || localRoll(spec));
   rollSrv(spec).then(run);
 }
-// ── "✍️ Use my roll instead" (#274 C, Menno 19 Nov) ─────────────────────────────────────────────────
+// ── the correction "✍️ I rolled physical dice" (#274 C, Menno 19 Nov) ─────────────────────────────────────────────────
 // His case: Second Wind rolled with real dice, then the button tapped out of habit; the app healed by its own number.
 // The roll just made (ownLast) can be typed again: what that roll changed on the sheet is put back (the fields of S
 // that differ from just before it, so a heal, a spent hit die), the app's roll is withdrawn from the table where the
@@ -147,8 +147,12 @@ const ownRedoBtn = srv => {
   const L = ownLast; if (!L || (L.srv || null) !== (srv || null)) return '';
   // an aimed attack's HIT or MISS is answered (and the server keeps it): not offered. Its damage is (the land follows)
   if (L.spec.kind === 'attack' && ((srv && srv.tn) || (typeof cur !== 'undefined' && cur && cur.aim && cur.aim.tn))) return '';
-  return '<div class="nextrow redorow"><button type="button" class="btn small mine" data-act="ownredo">✍️ {{rolls.own.redo}}</button></div>';
+  // (Menno 25 Nov: a line saying what it's for on the left, so the row isn't a lone button with empty space beside it)
+  return '<div class="nextrow redorow"><span class="redolead">{{rolls.own.redoLead}}</span><button type="button" class="btn small mine" data-act="ownredo">✍️ {{rolls.own.redo}}</button></div>';
 };
+// The correction sits once, right under the card's numbers (the To hit line, the weapon's damage line, the Hit dice
+// line), where srMark puts it (#367, Menno 25 Nov: "below where the numbers are"). The card has no other copy: the rows'
+// "I rolled it" buttons and the hit card's damage row are gone.
 // puts S back as it was just before the kept roll, field by field (§3 fieldsOf), then saves as an ordinary change
 function ownRestore(L){
   L.undo.slice().reverse().forEach(f => { try { f(); } catch (_) { /* the flow's own part is gone */ } });
@@ -161,7 +165,7 @@ function ownRestore(L){
   });
   save(); paintRes(); paintVitals(); if (typeof paintUse === 'function') paintUse();
 }
-// "✍️ Use my roll instead" pressed (§20): the entry, then the flow again with the typed numbers. Cancel keeps the
+// the correction "✍️ I rolled physical dice" pressed (§20): the entry, then the flow again with the typed numbers. Cancel keeps the
 // app's roll as it was.
 function ownRedo(){
   const L = ownLast; if (!L) return;

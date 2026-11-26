@@ -19,10 +19,12 @@ import io, json, queue, sys, threading, time, urllib.error, urllib.parse, urllib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 from PIL import Image
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import random
+ADDR = '10.250.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address (X-Forwarded-For, trusted by the local server): its board calls, uploads and code tries don't share 127.0.0.1's allowances with the other tests' (#361, as #351)
 
 def req(method, path, body=None, tok=None, raw=None, ctype=None):
     data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-    r = urllib.request.Request(B + path, method=method, data=data, headers={'content-type': ctype or 'application/json', **({'Authorization': tok} if tok else {})})
+    r = urllib.request.Request(B + path, method=method, data=data, headers={'content-type': ctype or 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})})
     try:
         with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
     except urllib.error.HTTPError as e: s, b = e.code, e.read()
@@ -58,7 +60,7 @@ class Client:
         self.sub = req('POST', '/api/realtime', {'clientId': self.cid, 'subscriptions': topics}, tok)[0]
     def _read(self):
         try:
-            with urllib.request.urlopen(urllib.request.Request(B + '/api/realtime'), timeout=60) as f:
+            with urllib.request.urlopen(urllib.request.Request(B + '/api/realtime', headers={'X-Forwarded-For': ADDR}), timeout=60) as f:
                 name = None
                 for raw in f:
                     line = raw.decode().rstrip('\n')
@@ -188,7 +190,7 @@ check('the DM shows an approved picture (by reference: no storage used)', s == 2
 s, r = ho(td, 'art', pack='hotest', monster='orc'); check('…a monster with no approved picture is refused', s == 400, r)
 s, r = ho(td, 'art', pack='hotest', monster='../x'); check('…a bad name too', s == 400, r)
 try:
-    with urllib.request.urlopen(urllib.request.Request(B + '/api/art/hotest/goblin', headers={'Authorization': TB})) as x: s = x.status
+    with urllib.request.urlopen(urllib.request.Request(B + '/api/art/hotest/goblin', headers={'Authorization': TB, 'X-Forwarded-For': ADDR})) as x: s = x.status
 except urllib.error.HTTPError as e: s = e.code
 check('the tablet fetches the art picture', s == 200, s)
 

@@ -17,14 +17,14 @@
 //     shake. Pip's Quick choice on his sheet makes his board's token slide 180 ms.
 // Screenshots: laptop 1280 × 800 and phone 390 × 844, light and dark, with the reach, the Dash question and a HIT.
 // Run: node tools/test/web/e2e-board-turns.js [server URL], or through bash tools/verify.sh e2e-board-turns.
-const { chromium } = require('playwright'), watch = require('./watch');
+const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 (async () => {
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
   const make = async (email, view, touch) => {
-    const ctx = await b.newContext({ viewport: view, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
+    const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: view, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
     const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx; p.errs = []; watch(p, p.errs);
     await watch.signUp(p, B, email); return p;
   };
@@ -38,7 +38,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const d = await make('btd' + t + '@example.test', { width: 1280, height: 800 });
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
   await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Fight night'); await d.click('#dmmakego');
-  await d.waitForSelector('#dmturns', { timeout: 15000 });
+  await d.waitForSelector('#dmturns', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat');
   const code = await d.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
   for (const p of [a, h]) {
     await p.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await p.waitForSelector('#srcode'); await p.fill('#srcode', code); await p.press('#srcode', 'Enter');
@@ -68,6 +68,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   for (const p of [a, h, d]) await open(p);
   const boardOf = async () => (await call(d, '/api/board/open', { table: tid })).j.board;
   const at = async id => (await boardOf()).tokens.find(x => x.id === id);
+  // the board moves a token on screen before the server has it (#341/#351 run: the check read the server a moment too
+  // soon): wait for the server's board, a state, not a fixed wait
+  const onServer = (id, k, v) => d.waitForFunction(async ([t, id, k, v]) => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
+    const r = await fetch('/api/board/open', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: tk }, body: JSON.stringify({ table: t }) });
+    const x = ((await r.json()).board.tokens || []).find(z => z.id === id); return !!x && x[k] === v; }, [tid, id, k, v], { polling: 250, timeout: 5000 }).catch(() => {});
   // a square's centre on a page's screen (the board's own geometry and view)
   const tapSq = async (p, x, y) => { const s = await p.evaluate(([x, y]) => { const w = BOARD.geom.sqToWorld(x + 0.5, y + 0.5), v = BOARD.view.get(); return { x: w.x * v.z + v.x, y: w.y * v.z + v.y }; }, [x, y]);
     await p.mouse.click(s.x, s.y); };
@@ -89,7 +94,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // ── Tap to move; past the walk: "Dash?"; past Dash: "Move anyway?" (down the phone's screen, zoomed out to see it) ──
   await a.click('#bfollow'); for (let i = 0; i < 4; i++) await a.keyboard.press('-');
   await tapSq(a, 2, 6);
-  await a.waitForFunction(id => BOARD.state().tokens.find(t => t.id === id).y === 6, a.cid, { timeout: 5000 }).catch(() => {});
+  await a.waitForFunction(id => BOARD.state().tokens.find(t => t.id === id).y === 6, a.cid, { timeout: 5000 }).catch(() => {}); await onServer(a.cid, 'y', 6);
   ok('a tap 4 squares away moves Pip there (server)', (await at(a.cid)).y === 6, await at(a.cid));
   await a.waitForFunction(() => /2 squares/.test(document.querySelector('#bmove').textContent), null, { timeout: 3000 }).catch(() => {});
   ok('…"Your move: 2 squares" left', (await a.textContent('#bmove')) === 'Your move: 2 squares');
@@ -104,7 +109,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await a.waitForFunction(() => document.getAnimations().every(x => x.playState !== 'running') && getComputedStyle(document.querySelector('#bask')).opacity === '1');
   { const f = watch.shot('board-turns-ask-phone-390-dark.png'); await a.screenshot({ path: f }); }
   await a.click('#baskyes');
-  await a.waitForFunction(id => BOARD.state().tokens.find(t => t.id === id).y === 10, a.cid, { timeout: 5000 }).catch(() => {});
+  await a.waitForFunction(id => BOARD.state().tokens.find(t => t.id === id).y === 10, a.cid, { timeout: 5000 }).catch(() => {}); await onServer(a.cid, 'y', 10);
   ok('Dash: Pip goes 4 further (8 of 12 squares)', (await at(a.cid)).y === 10 && (await boardOf()).turn.used[a.cid] === 8, (await boardOf()).turn);
   await a.waitForFunction(() => /dashing/.test(document.querySelector('#bmove').textContent), null, { timeout: 3000 }).catch(() => {});
   ok('…"Your move: 4 squares (dashing)"', (await a.textContent('#bmove')) === 'Your move: 4 squares (dashing)');
@@ -113,7 +118,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await dragTo(a, a.cid, 2, 16); await a.waitForSelector('#bask:not([hidden])');
   ok('a drag 6 more is 2 past even Dash: "Move anyway?", saying the table will see it', /2 squares past Pip/.test(await a.textContent('#basktext')) && (await a.textContent('#baskyes')) === 'Move anyway');
   await a.click('#baskyes');
-  await a.waitForFunction(id => BOARD.state().tokens.find(t => t.id === id).y === 16, a.cid, { timeout: 5000 }).catch(() => {});
+  await a.waitForFunction(id => BOARD.state().tokens.find(t => t.id === id).y === 16, a.cid, { timeout: 5000 }).catch(() => {}); await onServer(a.cid, 'y', 16);
   const bo = (await call(d, '/api/collections/boards/records/' + (await boardOf()).id)).j;   // the record: its history
   ok('…yes moves him, and the server\'s history says 2 squares past', (await at(a.cid)).y === 16 && (bo.hist && bo.hist.lu || {}).o === 2, bo.hist);   // the history's last entry (the lists stay on the server: #329)
   for (const [n, p] of [['Pip', a], ['Corwin', h], ['the DM', d]]) {
@@ -199,7 +204,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
 
   // ── The DM is never asked: a tap anywhere moves the active token ──
   await d.keyboard.press('0'); await tapSq(d, 12, 9);
-  await d.waitForFunction(id => BOARD.state().tokens.find(t => t.id === id).x === 12, a.cid, { timeout: 5000 }).catch(() => {});
+  await d.waitForFunction(id => BOARD.state().tokens.find(t => t.id === id).x === 12, a.cid, { timeout: 5000 }).catch(() => {}); await onServer(a.cid, 'x', 12);
   ok('the DM taps a square past Pip\'s speed: no question, Pip goes there', await d.isHidden('#bask') && (await at(a.cid)).x === 12);
 
   // ── Screenshots: the reach on laptop and phone, light and dark ──

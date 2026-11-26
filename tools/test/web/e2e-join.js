@@ -137,7 +137,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
 
   // ── The DM screen's Join QR ──
   const pd = await signedIn(dm.email);
-  await pd.goto(B + '/dm.html'); await pd.waitForSelector('#dmjoinqr'); await pd.click('#dmjoinqr'); await pd.waitForSelector('.dmjoin .dmqr svg');
+  await pd.goto(B + '/dm.html#settings'); await pd.waitForSelector('#dmjoinqr'); await pd.click('#dmjoinqr'); await pd.waitForSelector('.dmjoin .dmqr svg');
   ok('the DM screen\'s Join QR opens /map?code=<the new code>', await qrIs(pd, '.dmjoin .dmqr', B + '/map?code=' + encodeURIComponent(code), false) && await pd.textContent('.dmjoin code') === code);
   await pd.screenshot({ path: watch.shot('join-dm.png'), fullPage: true });
 

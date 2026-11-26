@@ -9,14 +9,14 @@
 // and loads "Crypt" there after the are-you-sure: the map and both stickers arrive; Undo puts the empty board back.
 // Screenshots: boardscenes-*.png in $OUT (the DM's board with each panel at 1280 and 390, Pip's phone at 390).
 // Run: node tools/test/web/e2e-boardscenes.js [server URL], or through bash tools/verify.sh e2e-boardscenes.
-const { chromium } = require('playwright'), watch = require('./watch');
+const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 (async () => {
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
   const make = async (email, view, touch, dark) => {
-    const ctx = await b.newContext({ viewport: view, colorScheme: dark ? 'dark' : 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
+    const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: view, colorScheme: dark ? 'dark' : 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
     const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs);
     await watch.signUp(p, B, email); return p;
   };
@@ -26,7 +26,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const d = await make('bsd' + t + '@example.test', { width: 1280, height: 800 });
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
   await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Crypt night'); await d.click('#dmmakego');
-  await d.waitForSelector('#dmturns', { timeout: 15000 });
+  await d.waitForSelector('#dmturns', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat');
   const code = await d.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
   await a.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await a.waitForSelector('#srcode'); await a.fill('#srcode', code); await a.press('#srcode', 'Enter');
   await a.waitForFunction(() => SR.table && SR.table.kind === 'code' && SR.unsub, null, { timeout: 10000 }).catch(() => {});
@@ -119,6 +119,18 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('Undo puts the board back as it was (empty)', !(await db.$('#bstickers .bstk')) && !(await db.$('#bmaps img')));
   await db.goto(B + '/board/' + tid); await ready(db); await mapIn(db);
   ok('the first table\'s board is untouched by all this', await db.$$eval('#bstickers .bstk', e => e.length) === 2);
+  // ── Stickers under fog (#352; Menno, 25 Nov: hidden from players like enemies) ──
+  const bid = (await call(db, '/api/board/open', { table: tid })).j.board.id;
+  const mid = ((await call(db, '/api/collections/board_maps/records?filter=' + encodeURIComponent('board="' + bid + '"'))).j.items || [])[0].id;
+  const fogAll = on => call(db, '/api/board/fog', { table: tid, fog: { [mid]: on ? '*' : '' } });
+  ok('set-up: the DM fogs the whole map', (await fogAll(true)).s === 200);
+  await pb.waitForFunction(() => !document.querySelector('#bstickers .bstk'), null, { timeout: 4000 }).catch(() => {});
+  await db.waitForFunction(() => document.querySelectorAll('#bstickers .bstk').length === 2, null, { timeout: 5000 }).catch(() => {});   // (live: the board without them, then the fight record with them)
+  ok('…Pip\'s board draws no sticker under it, nor has one in its data', !(await pb.$('#bstickers .bstk')) && !(await call(pb, '/api/board/open', { table: tid })).j.board.stickers.length);
+  ok('…the DM\'s board still draws both (under the DM\'s see-through fog)', await db.$$eval('#bstickers .bstk', e => e.length) === 2);
+  await fogAll(false);
+  await pb.waitForFunction(() => document.querySelectorAll('#bstickers .bstk').length === 2, null, { timeout: 4000 }).catch(() => {});
+  ok('…the fog cleared: Pip\'s board has them again', await pb.$$eval('#bstickers .bstk', e => e.length) === 2);
   console.log('screenshots: ' + shots.join(' '));
   for (const [n, p] of [['DM screen', d], ['DM board', db], ['Pip sheet', a], ['Pip board', pb]]) ok('no script errors or CSP blocks (' + n + ')', !p.errs.length, p.errs);
   await b.close();

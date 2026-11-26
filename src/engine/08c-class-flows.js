@@ -11,7 +11,7 @@
        (a button skips the d20). Also any time from the Tides of Chaos tracker (🌀 Surge check);
      • Wild Surge (Path of Wild Magic Barbarian): a d8 when a rage starts (offered on the rage card), again with
        Unstable Backlash, two with Controlled Surge; the same row-or-look-it-up result;
-     • every surge step can take a real die's number instead ("✍️ I rolled it myself", the entry of §6c);
+     • every surge step can take a real die's number instead ("✍️ I rolled physical dice", the entry of §6c);
      • CLASS_FLOWS: flows a resource button opens after spending its use (buttons[].flow): giveBI shows the Bardic
        Inspiration die just given and can roll it for the ally (shared with the table when the sheet sits at one,
        through the ordinary roll call: no server change).
@@ -61,13 +61,13 @@ const CLASS_FLOWS = {};
 let surgeRoll = null;
 // the surge check's rule line, by edition
 const surgeRule = ed => ed === 2014 ? '{{rolls.flows.surgeRule2014}}' : '{{rolls.flows.surgeRule2024}}';
-// "✍️ I rolled it myself" as an option item: a one-off way to type in the number of a real die for this step, whatever
+// "✍️ I rolled physical dice" as an option item: a one-off way to type in the number of a real die for this step, whatever
 // the dice setting (the entry is §6c's). null when every roll already asks for the player's own dice (☰ → Dice
 // rolling → My own dice). step: the data-act of the step's own button (surge, surged100, wildsurge), handled by
 // ownStep below; extra: more attributes for the button. (A data-act of its own, so a step's main button stays the
 // only one with that data-act.)
 const ownOpt = (step, extra) => ownOn() ? null : [ob('ownroll', '✍️ {{rolls.flows.ownRoll}}', ' data-step="'+step+'"'+(extra || '')), '{{rolls.flows.ownRollNote}}'];
-// "✍️ I rolled it myself" pressed (§20): the same step, with the number typed in. ds: the button's dataset.
+// "✍️ I rolled physical dice" pressed (§20): the same step, with the number typed in. ds: the button's dataset.
 function ownStep(ds){
   if (ds.step === 'surge') return surgeFlow(true, ds.manual === '1');
   if (ds.step === 'surged100') return surgeD100(true);

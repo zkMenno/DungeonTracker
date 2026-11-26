@@ -1,0 +1,81 @@
+// Picks the tests a run needs for tools/test.sh's smoke and affected levels (#364), so a merge chat doesn't run the
+// whole ~2-hour suite for a batch that touched three files. It reads tools/test/map.json (file globs → test names)
+// and the test names in tools/test.sh, and prints one test name per line, or the single word ALL (run everything).
+// Safe defaults: a changed file no rule matches, or a diff it can't work out (no base commit in a shallow clone),
+// gives ALL. Every affected run includes the smoke tests, and a test's "needs" (map.json) come with it.
+// usage: node tools/test/affected.js smoke
+//        node tools/test/affected.js affected [base]   base: AFFECTED_BASE or origin/staging; the diff is
+//                                                       merge-base(base, HEAD)..HEAD plus uncommitted changes
+//        node tools/test/affected.js names              every test name tools/test.sh knows, with its group
+// Why each test was picked goes to stderr (file → tests), so the run's log shows it.
+'use strict';
+const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
+const root = path.join(__dirname, '..', '..');
+const map = JSON.parse(fs.readFileSync(path.join(__dirname, 'map.json'), 'utf8'));
+
+// The test names and their groups, read from tools/test.sh itself so the two can't drift apart.
+function testNames() {
+  const sh = fs.readFileSync(path.join(root, 'tools', 'test.sh'), 'utf8');
+  const groups = { sheets: [], server: [], web: [] };
+  const loop = re => ((sh.match(re) || [])[1] || '').trim().split(/\s+/).filter(Boolean);
+  groups.sheets = loop(/for n in (install-ua[^;]*);/);
+  groups.web = loop(/for n in (e2e e2e-items[^;]*);/);
+  for (const m of sh.matchAll(/(?:^\s*|\|\| |&& )t ([a-z0-9-]+) "[^"]*" (\S+)/gm)) {
+    if (m[1] === 'stress') continue;   // opt-in, never part of all
+    (m[2] === 'node' && /e2e/.test(m[1]) ? groups.web : groups.server).push(m[1]);
+  }
+  return groups;
+}
+const groups = testNames();
+const all = [...groups.sheets, ...groups.server, ...groups.web];
+
+// Glob → RegExp: ** any folders, * anything but "/", ? one character.
+const rx = g => new RegExp('^' + g.split(/(\*\*\/?|\*|\?)/).map(p =>
+  p === '**/' || p === '**' ? '.*' : p === '*' ? '[^/]*' : p === '?' ? '[^/]' : p.replace(/[.+^${}()|[\]\\]/g, '\\$&')).join('') + '$');
+// A rule's test entry → names: @group, a pattern with *, or a plain name.
+function expand(t) {
+  if (t === '@all') return null;
+  if (t[0] === '@') return groups[t.slice(1)] || (() => { throw new Error('map.json: no group ' + t); })();
+  if (t.includes('*')) return all.filter(n => rx(t).test(n));
+  return [t];
+}
+const git = args => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+
+function affected(base) {
+  let files;
+  try {
+    const mb = git(['merge-base', base, 'HEAD']).trim();
+    files = git(['diff', '--name-only', mb, 'HEAD']) + git(['diff', '--name-only', 'HEAD']);
+  } catch (e) { console.error(`affected: no diff against ${base} (shallow clone? run: git fetch --depth=50 origin staging), so: ALL`); return null; }
+  files = [...new Set(files.split('\n').filter(Boolean))];
+  const picked = new Set();
+  for (const f of files) {
+    const own = f.match(/^tools\/test\/(?:web\/)?([a-z0-9-]+)\.(?:js|py)$/);
+    if (own && all.includes(own[1])) { picked.add(own[1]); console.error(`affected: ${f} → itself`); continue; }
+    let hits = map.rules.filter(r => !r.fallback && r.files.some(g => rx(g).test(f)));
+    if (!hits.length) hits = map.rules.filter(r => r.fallback && r.files.some(g => rx(g).test(f)));
+    if (!hits.length) { console.error(`affected: ${f} matches no rule in tools/test/map.json, so: ALL`); return null; }
+    const names = [];
+    for (const r of hits) for (const t of r.tests) { const e = expand(t); if (!e) { console.error(`affected: ${f} → @all`); return null; } names.push(...e); }
+    names.forEach(n => picked.add(n));
+    console.error(`affected: ${f} → ${names.length ? [...new Set(names)].join(' ') : 'no tests'}`);
+  }
+  console.error(`affected: ${files.length} changed files`);
+  return picked;
+}
+
+const level = process.argv[2];
+if (level === 'names') { for (const g in groups) for (const n of groups[g]) console.log(`${g}\t${n}`); process.exit(0); }
+if (level !== 'smoke' && level !== 'affected') { console.error('usage: affected.js smoke|affected [base]|names'); process.exit(2); }
+const plain = map.rules.flatMap(r => r.tests).filter(t => t[0] !== '@' && !t.includes('*'));
+const unknown = [...map.smoke, ...Object.keys(map.needs), ...Object.values(map.needs).flat(), ...plain].filter(n => !all.includes(n));
+if (unknown.length) { console.error('map.json names tests tools/test.sh doesn\'t have: ' + unknown.join(' ')); process.exit(2); }
+let set = new Set(map.smoke);
+if (level === 'affected') {
+  const a = affected(process.argv[3] || process.env.AFFECTED_BASE || 'origin/staging');
+  if (!a) { console.log('ALL'); process.exit(0); }
+  a.forEach(n => set.add(n));
+}
+for (const n of [...set]) for (const d of map.needs[n] || []) set.add(d);
+// in tools/test.sh's order, so a reader sees the run as it will happen
+console.log(all.filter(n => set.has(n)).join('\n'));

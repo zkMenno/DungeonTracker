@@ -21,11 +21,13 @@
 import json, os, subprocess, sys, time, urllib.error, urllib.request, uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import random
+ADDR = '10.250.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address (X-Forwarded-For, trusted by the local server): its board calls, uploads and code tries don't share 127.0.0.1's allowances with the other tests' (#361, as #351)
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')
 
 def req(method, path, body=None, tok=None):
     r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None,
-                               headers={'content-type': 'application/json', **({'Authorization': tok} if tok else {})})
+                               headers={'content-type': 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})})
     try:
         with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
     except urllib.error.HTTPError as e: s, b = e.code, e.read()
@@ -158,7 +160,7 @@ check('after a sync that raises max HP to 52, the summary shows 50 of 52 (not cu
 # the uploaded portrait, through the board
 k = uuid.uuid4().hex; PHOTO = open(os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'portrait-photo.jpg'), 'rb').read()
 body = ('--%s\r\nContent-Disposition: form-data; name="file"; filename="p.jpg"\r\nContent-Type: image/jpeg\r\n\r\n' % k).encode() + PHOTO + ('\r\n--%s--\r\n' % k).encode()
-rq = urllib.request.Request(B + '/api/portrait/' + ca['id'], method='POST', data=body, headers={'content-type': 'multipart/form-data; boundary=' + k, 'Authorization': ta})
+rq = urllib.request.Request(B + '/api/portrait/' + ca['id'], method='POST', data=body, headers={'content-type': 'multipart/form-data; boundary=' + k, 'X-Forwarded-For': ADDR, 'Authorization': ta})
 try: up = urllib.request.urlopen(rq).status
 except urllib.error.HTTPError as e: up = e.code
 check('(Pip\'s player uploads a portrait)', up == 200, up)

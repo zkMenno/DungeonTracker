@@ -12,6 +12,10 @@
 #                                             dist/web; #91)
 #   PB_WORK  where pb_data and the copies go  (/home/claude/pbtest; made if missing)
 #   PB_PORT  the port on 127.0.0.1            (8090)
+#   PB_HOST  the address it listens on        (127.0.0.1; only tools/test/web/limitswitchtest.py changes it, to
+#                                             check that a server listening on every address keeps its limits)
+#   DT_TEST_NO_LIMITS=1  per-address rate limits off, honoured only with DDB_FIXTURES on a loopback address
+#                                             (server/limits_switch.go, #365; tools/test.sh and verify.sh set it)
 #   PB_PID, PB_LOG  pid and log files         (/tmp/pb.pid, /tmp/pb.log)
 # Stops the previous server (pid in $PB_PID), migrates, makes the test superuser admin@example.test, and starts
 # serving in the background. Prints the health answer when it is up; exits non-zero if it doesn't come up.
@@ -19,6 +23,7 @@ PB_BIN=${PB_BIN:-/home/claude/pbbin/pocketbase}
 APP_DIR=${APP_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 PB_WORK=${PB_WORK:-/home/claude/pbtest}
 PB_PORT=${PB_PORT:-8090}
+PB_HOST=${PB_HOST:-127.0.0.1}
 PB_PID=${PB_PID:-/tmp/pb.pid}
 PB_LOG=${PB_LOG:-/tmp/pb.log}
 reset=0
@@ -53,7 +58,7 @@ rm -rf pb_migrations pb_hooks && cp -r "$APP_DIR/server/pb_migrations" "$APP_DIR
 "$PB_BIN" migrate up --dir=./pb_data --migrationsDir=./pb_migrations >/dev/null
 "$PB_BIN" superuser upsert admin@example.test 'TestPass-12345' --dir=./pb_data >/dev/null 2>&1
 [ -n "${DDB_FIXTURES:-}" ] && echo "D&D Beyond answers from $DDB_FIXTURES (no network)" >&2
-MAIL_DAY=${MAIL_DAY:-100000} MAIL_NEW=${MAIL_NEW:-100000} nohup "$PB_BIN" serve --http=127.0.0.1:"$PB_PORT" --dir=./pb_data --hooksDir=./pb_hooks --migrationsDir=./pb_migrations --publicDir="$APP_DIR/dist/web" > "$PB_LOG" 2>&1 &
+MAIL_DAY=${MAIL_DAY:-100000} MAIL_NEW=${MAIL_NEW:-100000} nohup "$PB_BIN" serve --http="$PB_HOST:$PB_PORT" --dir=./pb_data --hooksDir=./pb_hooks --migrationsDir=./pb_migrations --publicDir="$APP_DIR/dist/web" > "$PB_LOG" 2>&1 &
 echo $! > "$PB_PID"
 for _ in $(seq 1 30); do if curl -sf "127.0.0.1:$PB_PORT/api/health"; then
   # an old binary (from before the headers moved to Go) serves pages without a CSP: refuse to test against it

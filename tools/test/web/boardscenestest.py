@@ -17,15 +17,17 @@
 #   • the DM's own sticker picture: uploaded into their list, placed, served to a seated player while it lies on the
 #     board and not after; another DM can't place it
 # Run: python3 tools/test/web/boardscenestest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
+import random
 import os, sys
 import io, json, sys, threading, time, urllib.error, urllib.request, uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 from PIL import Image
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+ADDR = '10.250.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address (X-Forwarded-For, trusted by the local server): its uploads and code tries don't share 127.0.0.1's allowances with the other board tests (#341, #351)
 
 def req(method, path, body=None, tok=None, raw=None, ctype=None):
     data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-    r = urllib.request.Request(B + path, method=method, data=data, headers={'content-type': ctype or 'application/json', **({'Authorization': tok} if tok else {})})
+    r = urllib.request.Request(B + path, method=method, data=data, headers={'content-type': ctype or 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})})
     try:
         with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
     except urllib.error.HTTPError as e: s, b = e.code, e.read()
@@ -44,7 +46,7 @@ def check(name, cond, got=None):
 class Live:   # a minimal PocketBase realtime client (server-sent events), as boardfogtest.py's
     def __init__(self, tok, topic):
         self.events = []
-        self.r = urllib.request.urlopen(urllib.request.Request(B + '/api/realtime', headers={'Accept': 'text/event-stream'}), timeout=60)
+        self.r = urllib.request.urlopen(urllib.request.Request(B + '/api/realtime', headers={'Accept': 'text/event-stream', 'X-Forwarded-For': ADDR}), timeout=60)
         cid = None
         while cid is None:
             line = self.r.readline().decode()
@@ -197,7 +199,9 @@ s, r = scene({'op': 'load', 'id': SC}, td, T2); nb = r.get('board') or {}
 check('the DM loads "Goblin den" at the second table', s == 200 and r.get('undo') is True, [s, r])
 m2 = maps(B2)
 check('…its map arrives (one map, 2000 × 1000, a new copy)', len(m2) == 1 and m2[0]['w'] == 2000 and m2[0]['id'] != M1, m2)
-check('…the grid, the cover and the stickers', nb.get('grid', {}).get('sq') == 80 and len(nb.get('covers', [])) == 1 and sorted(x['s'] for x in nb.get('stickers', [])) == ['b:campfire', 'b:chest', 'u:' + OWN], nb)
+# (the chest lies under the scene's fog: since #352 it's only on the DM's board, in fogged, like the lurker)
+check('…the grid, the cover and the stickers', nb.get('grid', {}).get('sq') == 80 and len(nb.get('covers', [])) == 1 and sorted(x['s'] for x in nb.get('stickers', [])) == ['b:campfire', 'u:' + OWN]
+      and [x['s'] for x in (r.get('fogged') or {}).get('s', [])] == ['b:chest'], [nb, r.get('fogged')])
 check('…the fog, on the new map', list((nb.get('fog') or {}).keys()) == [m2[0]['id'] if m2 else ''] and nb['fog'][m2[0]['id']] == LEFT, nb.get('fog'))
 check('…the character on its square', any(t['id'] == ca['id'] and t['x'] == 15 and t['y'] == 6 for t in nb.get('tokens', [])), nb.get('tokens'))
 f2 = req('GET', '/api/foes/fight?table=' + T2, tok=td)[1]['fight']

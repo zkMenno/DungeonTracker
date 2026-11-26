@@ -116,7 +116,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
 
   // help a player
   ok('the panel opens on the Overview tab, with the numbers first', await p.evaluate(() => document.querySelector('[data-admtab][aria-selected=true]').dataset.admtab === 'overview' && !document.querySelector('[data-tab=overview]').hidden && !!document.querySelector('[data-tab=overview] #admnums') && document.querySelector('[data-tab=players]').hidden));
-  ok('the tabs: Overview, Players, Feedback, Staff, Tools, Art', (await p.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback,staff,tools,art');
+  ok('the tabs: Overview, Players, Feedback, Guide, Staff, Tools, Art', (await p.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback,guide,staff,tools,art');
   await p.waitForSelector('#admcharts .admchart');
   // #108 (sweep #67 items 20 and 21): the code-email count reads “1 of 100 000”; the two search forms (landmarks) have
   // names of their own; axe on every tab finds no landmark-unique or label-content-name-mismatch (the rest is counted)
@@ -125,13 +125,13 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   // (the page's CSP refuses an added script tag; a DevTools evaluate isn't bound by it)
   await p.evaluate(fs.readFileSync(require('path').join(__dirname, '..', '..', '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8') + ';0');
   const axeTally = {}, axeBad = [];
-  for (const tab of ['overview', 'players', 'feedback', 'staff', 'tools', 'art']) {
+  for (const tab of ['overview', 'players', 'feedback', 'guide', 'staff', 'tools', 'art']) {
     await p.click('[data-admtab='+tab+']'); await p.waitForTimeout(700);
     const vs = await p.evaluate(async () => (await axe.run(document, { rules: { 'label-content-name-mismatch': { enabled: true } } })).violations.map(v => [v.id, v.nodes.map(n => n.target.join(' '))]));
     for (const [id, ns] of vs) { axeTally[id] = (axeTally[id] || 0) + ns.length; if (id === 'landmark-unique' || id === 'label-content-name-mismatch') axeBad.push(tab + ': ' + id + ' ' + ns.slice(0, 3).join(' | ')); }
   }
   ok('admin: axe on every tab finds no landmark-unique or label-content-name-mismatch', !axeBad.length, axeBad);
-  console.log('admin axe findings, all rules, nodes summed over the six tabs: ' + JSON.stringify(axeTally));
+  console.log('admin axe findings, all rules, nodes summed over the seven tabs: ' + JSON.stringify(axeTally));
   const names = await p.$$eval('form[role=search]', fs => fs.map(f => f.getAttribute('aria-label')));
   ok('admin: each search form has its own name', names.length >= 2 && names.every(Boolean) && new Set(names).size === names.length, names);
   await p.click('[data-admtab=overview]');
@@ -201,7 +201,14 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   const mkey = await firstSignIn(m, mod, 'Mod-Pass-123456');
   await m.fill('#admtotp [name=code]', totp(mkey)); await m.click('#admtotp button'); await m.waitForSelector('#admsaved'); await m.click('#admsaved'); await m.waitForSelector('#admnums .admnum');
   ok('the moderator’s page: players, numbers and feedback; no Staff, log, recording or tools', await m.evaluate(() => !document.querySelector('#admstaff') && !document.querySelector('#admlogbtn') && !document.querySelector('.admlinks') && !document.querySelector('.admrec')));
-  ok('the moderator’s tabs: Overview, Players and Feedback', (await m.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback');
+  ok('the moderator’s tabs: Overview, Players, Feedback and Guide', (await m.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback,guide');
+  // the staff guide (#309): moderators get it too; its folds start closed, each has a heading and text, and the art part says it's admins only
+  await m.click('[data-admtab=guide]');
+  const gd = await m.evaluate(() => { const ds = [...document.querySelectorAll('[data-tab=guide] details.admguide')]; const shut = ds.every(d => !d.open); ds.forEach(d => d.open = true);
+    return { n: ds.length, shut, full: ds.every(d => d.querySelector('summary').textContent.trim().length > 5 && d.textContent.length > 150), text: document.querySelector('[data-tab=guide]').textContent }; });
+  await m.screenshot({ path: watch.shot('admin-guide.png'), fullPage: true });
+  ok('the Guide tab: eight closed folds, each with a heading and text', gd.n === 8 && gd.shut && gd.full, { n: gd.n, shut: gd.shut, full: gd.full });
+  ok('…it covers joining, board links, the 100 MB storage and the art library, and fills every placeholder', /TBL-7KQ3MX2A/.test(gd.text) && /End board link/.test(gd.text) && /100 MB/.test(gd.text) && /art library \(admins\)/.test(gd.text) && !/\{\{|\}\}/.test(gd.text));
   await m.click('[data-admtab=players]'); await m.fill('.admfind input', pname); await m.click('.admfind button'); await m.waitForFunction(() => document.querySelectorAll('#admusers .admu').length === 1);
   await m.click('#admusers .admu'); await m.waitForSelector('.admud');
   ok('…a player’s page has only the moderator’s actions', await m.evaluate(() => !!document.querySelector('[data-do=limits]') && !document.querySelector('[data-do=remove-password]') && !document.querySelector('.admemail')));

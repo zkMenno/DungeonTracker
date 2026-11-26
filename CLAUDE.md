@@ -25,12 +25,12 @@ deploy: `README.md`. Every code file opens with a header saying what it does and
   parked. Full flow, issue template and the merge chat's steps: README, "Deploy › Shipping".
 - **Any chat may merge and ship when Menno asks** ("merge", "ship it"; Menno, 13 Nov), with the merge chat's steps.
   Builders don't land their own work unasked.
-- Merge chat (`⚔️📱 Merge chat`): builds one branch from the latest `staging`, runs the full suite
-  (`bash tools/test.sh all`) once, opens ONE PR into `staging`, squash-merges on Menno's "merge" pinned to the tested
+- Merge chat (`⚔️📱 Merge chat`): builds one branch from the latest `staging`, runs
+  `bash tools/test.sh affected` once (smoke plus what the batch's files need; "Verification loop"), opens ONE PR into `staging`, squash-merges on Menno's "merge" pinned to the tested
   head, waits for the one CI run, then "ship it" below. Fetch and merge first, never force (the text editor commits to
   `staging` too).
 - Live only after Menno's "ship it" (fast-forward `main` to the tested staging commit), except low-risk batches
-  Claude may ship itself (Menno, 3 Nov): full suite green locally, GitHub run on staging green, `tools/check-pages.js`
+  Claude may ship itself (Menno, 3 Nov): the merge's tests green locally, GitHub run on staging green, `tools/check-pages.js`
   on staging clean and looked at, and the batch touches no accounts, sign-in, permissions, data-writing hooks,
   migrations, email, privacy text or anything a reviewer flagged. Never 22:00–08:00 Paris time. Log each one in
   `claude/todo.md` ("Shipped by Claude: what, commit" + rollback). Stops when Menno says "stop self-shipping".
@@ -47,9 +47,15 @@ write-up (16 Nov), sized for this repo.
 - **A change can't loosen its own checks.** Editing an existing test, `REVIEW.md`, `tools/verify.sh` or this file goes
   in the Ready issue as "Changes checks: <files> (why)". The merge chat also runs `staging`'s old version of an edited
   test on the batch: if the old one fails, the Ready issue must say which behaviour changed on purpose.
+- **Run what the change needs (Menno, 25 Nov; #364).** `bash tools/test.sh smoke` (~10 min, the core paths),
+  `affected` (smoke + what the changed files need, `tools/test/map.json`; a file no rule matches runs everything),
+  `all`. Merge chats run `affected`. The full suite (`all`) runs weekly (Monday's merge chat) and always before a
+  sensitive batch goes live. A new file in a new place gets a map rule in the same change. Every run writes
+  `test-timings.tsv`; `--resume` picks up a run a restart killed, skipping tests passed on the same commit.
 - **No re-run until green.** A failing test gets its cause fixed. A flake (fails on clean `staging` too) gets a
-  `Job: Flaky <test>` issue, may be re-run once to tell the two apart, and is never fixed with sleeps or retries. If its
-  cause can't be found, delete it and say why in the commit.
+  `Job: Flaky <test>` issue, may be re-run once to tell the two apart, and is never fixed with sleeps or retries. While
+  that issue is open the test sits in `tools/test/flaky.txt`, which gives it one retry, logged (retries=1) and named in
+  the Ready issue; the line goes when the issue closes. If its cause can't be found, delete it and say why in the commit.
 - **Three rounds, then stop.** After three rounds of fixes on one failure, stop and tell Menno what fails, what was
   tried and the best guess. Don't widen the change to make it pass.
 - **Stamp what was verified:** every commit ends with a `Verified:` trailer (tests run, screenshots looked at, or
@@ -118,8 +124,8 @@ Every new chat pays a fixed startup cost (rules, docs, the repo), and every turn
   `DESIGN.md`.
 - **Ask everything up front, once.** Collect the open questions before starting and ask them in one go
   (AskUserQuestion), so a batch runs without stops.
-- **Test in two steps.** While building: build + lint + only the tests for the area touched. Once per batch: the
-  full suite (in the background, polled every ~10 min, not every minute), then one push. Never rebuild `dist` while
+- **Test in two steps.** While building: build + lint + only the tests for the area touched. Once per batch:
+  `tools/test.sh affected` (in the background, polled every ~10 min, not every minute), then one push. Never rebuild `dist` while
   a full run is going (it mixes builds).
 - **Screenshots to Menno only for big visual changes:** one combined contact sheet at 1× scale, not one image per
   screen. Your own look at `tools/verify.sh`'s contact sheet happens on every UI change.

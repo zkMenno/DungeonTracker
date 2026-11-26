@@ -157,7 +157,10 @@ s,_ = roll(tw, {'table':T['id'],'dice':[{'n':1,'s':20}],'to':'dm'}); check('…a
 s,df = feed(D1[0]['dm_feed'], SU); check('…and the DM feed is emptied (the next DM never sees rolls meant for this one)', s==200 and df['rolls']==[], df)
 s,r = roll(te, {'table':T['id'],'character':corwin['id'],'dice':[{'n':1,'s':20}],'to':'dm','kind':'skill'})
 s2,df = feed(D1[0]['dm_feed'], SU); check('a roll "to the DM" at a table without one: rolled, not shared, nothing kept', s==200 and r['shared'] is False and df['rolls']==[], r)
-time.sleep(61)   # the DM routes allow 10 a minute per address (each check reads D&D Beyond): a fresh minute for the code steps
+# the DM routes allow 10 a minute per address (PocketBase's own rule, server/pb_migrations/1762200000_dm.js; each
+# check reads D&D Beyond): a fresh minute for the code steps, unless
+# this test server runs with the per-address limits off (X-Test-Limits: off, server/limits_switch.go, #365)
+if urllib.request.urlopen(B + '/api/health').headers.get('X-Test-Limits') != 'off': time.sleep(61)
 # (b) by code: xan asks for a code; the code in the description (the superuser sets xan's to the fixture's DM-FIXT01)
 s,r = req('POST','/api/dm/claim',{'campaign':CAMP},tx); check('(b) a code to put in the campaign description', s==200 and r['code'].startswith('DM-'), r)
 s,r2 = req('POST','/api/dm/claim',{'campaign':CAMP},tx); check('…the same code when asked again', r2['code']==r['code'])

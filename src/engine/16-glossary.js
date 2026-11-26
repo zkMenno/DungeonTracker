@@ -99,7 +99,7 @@ if (!G['Armour Class']) { const ua = !D.armor && D.c.mods.some(m => m.type==='se
     + (D.shield ? '\n{{plain:glossary.core.shield ac='+(D.shield.ac||2)+'}}' : '')]; }
 if (!G['Speed']) G['Speed'] = ['{{plain:glossary.core.speed.label}}', '{{plain:glossary.core.speed.text m='+D.speedM+' ft='+D.speedFt+' squares='+(D.speedFt/5)+'}}'];
 if (!G['Initiative']) G['Initiative'] = ['{{plain:glossary.core.initiative.label}}', '{{plain:glossary.core.initiative.text initiative='+sgn(D.initiative)+'}} '+sgn(D.mod.dex)
-  + (D.initNote ? D.initNote.split('; ').map(t => '\n• '+t).join('') : ''), null, '<span class="rollbtns">'+mineBtn('data-act="rollinit"', 'Initiative')+'<button class="btn primary rollbtn" data-act="rollinit">{{glossary.core.roll}}</button></span>'];
+  + (D.initNote ? D.initNote.split('; ').map(t => '\n• '+t).join('') : ''), null, '<span class="rollbtns">'+'<button class="btn primary rollbtn" data-act="rollinit">{{glossary.core.roll}}</button></span>'];
 // Proficiencies and senses: a plain explanation for any the pack doesn't describe, so every character's taps work.
 const CORE_PROF = new Set();   // proficiency terms added here: tappable in the Proficiencies card, never auto-linked in prose
 (() => {
@@ -260,7 +260,8 @@ function linkHtml(s, between){
 }
 function linkChips(root){
   // chips that are a single property or mastery name (Light only links here, never in prose)
-  root.querySelectorAll('.chip:not(.toggle)').forEach(ch => {
+  // (not a chip that is a glossary button itself: the spells' casting-time tag, #368: a button inside a button)
+  root.querySelectorAll('.chip:not(.toggle):not(button.term)').forEach(ch => {
     if (ch.querySelector('.term')) return;
     const base = ch.textContent.replace(/\s*\(.*\)$/,'').replace(/:.*$/,'').trim();
     if (G[base]) ch.innerHTML = '<button type="button" class="term" data-term="'+esc(base)+'">'+esc(ch.textContent)+'</button>';

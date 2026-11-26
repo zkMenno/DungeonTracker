@@ -30,6 +30,14 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const txt = await p.evaluate(() => document.body.textContent);
   ok('help: “Anyone signed in” names the campaign’s DM too', /Anyone signed in: anyone signed in who has the sheet’s link can look,\sand\sso\scan the DM of its D&D\sBeyond\scampaign/.test(txt));
   ok('help: Download my data says what the file holds', /Download my data saves everything this app keeps about you as one file: your account, characters, trackers, notes, tables, enemies, feedback and sign-ins/.test(txt));
+  // #309: the Map mode section, after The DM screen, with a stable address for each part (links into Help use them),
+  // the numbers the board itself enforces, metric first, and the DM and Table sections pointing to it
+  const mm = await p.evaluate(() => { const s = document.getElementById('map'); return s && { after: (s.previousElementSibling || {}).id, ids: [...s.querySelectorAll('h3[id]')].map(h => h.id), text: s.textContent,
+    links: [...document.querySelectorAll('#dm a[href="#map"], #table a[href="#map"]')].length }; });
+  const MMIDS = ['map-quickstart', 'map-join', 'map-tablet', 'map-tokens', 'map-hp', 'map-turns', 'map-dice', 'map-spells', 'map-cover', 'map-fog', 'map-marks', 'map-handouts', 'map-scenes', 'map-enemies', 'map-roles', 'map-online', 'map-storage'];
+  ok('help: a Map mode section after The DM screen, with its 17 parts at their own addresses', !!mm && mm.after === 'dm' && JSON.stringify(mm.ids) === JSON.stringify(MMIDS), mm && { after: mm.after, ids: mm.ids });
+  ok('…its numbers match the board (5 maps of 10 MB, 1.5 m squares, 30 covers, 12 handouts, 100 MB) and name the co-DM and spectator', !!mm && [/Up\sto\s5\smaps,\s10\sMB\seach/, /1\.5\sm\s\(5\sft\)/, /Up\sto\s30\sa\smap/, /Up\sto\s12\sa\stable/, /100\sMB\sa\sDM\saccount/, /Co-DM:/, /Spectator:/].every(r => r.test(mm.text)), mm && [/Up\sto\s5\smaps,\s10\sMB\seach/, /1\.5\sm\s\(5\sft\)/, /Up\sto\s30\sa\smap/, /Up\sto\s12\sa\stable/, /100\sMB\sa\sDM\saccount/].map(r => r.test(mm.text)));
+  ok('…and The DM screen and Rolling with your table point to it', !!mm && mm.links === 2, mm && mm.links);
   ok('every picture has a description, a size and a file in /media/help/', info.imgs.length >= 6 && info.imgs.every(i => i.alt.length > 10 && i.w > 0 && i.h > 0 && /^\/media\/help\/[a-z-]+\.webp$/.test(i.src)), info.imgs);
   const loaded = await p.evaluate(async () => { const imgs = [...document.querySelectorAll('.helpshot img')];
     imgs.forEach(i => { i.loading = 'eager'; });
@@ -48,6 +56,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('search "verify": only the sections that mention it, the section chips narrowed too, and a count', sr.shown.length >= 1 && sr.shown.length < 13 && sr.shown.includes('sharing') && sr.toc === sr.shown.length && /^\d+ section/.test(sr.count), sr);
   await p.fill('#helpq', 'zzqx'); await p.waitForTimeout(150);
   ok('…a word nothing has: no sections, and the "nothing matches" line', await p.evaluate(() => ![...document.querySelectorAll('.helpsec')].some(s => !s.hidden) && !document.getElementById('helpnone').hidden));
+  // map-mode words players type (#309): "vtt" finds the board, "fow" its fog
+  await p.fill('#helpq', 'vtt'); await p.waitForFunction(() => !document.getElementById('map').hidden && [...document.querySelectorAll('.helpsec')].some(s => s.hidden));
+  ok('search "vtt" finds Map mode', await p.evaluate(() => !document.getElementById('map').hidden));
+  await p.fill('#helpq', 'fow'); await p.waitForFunction(() => !document.getElementById('map').hidden && document.getElementById('helpnone').hidden);
+  ok('…and "fow" finds it too (fog of war)', await p.evaluate(() => !document.getElementById('map').hidden));
   await p.fill('#helpq', ''); await p.waitForTimeout(150);
   ok('…empty: every section again', await p.evaluate(() => ![...document.querySelectorAll('.helpsec')].some(s => s.hidden)));
   // the sticky bar, folding sections, Back, the floating button and the extras (#115): tools/test/web/e2e-helppage.js

@@ -243,7 +243,13 @@
     "enemies": "Enemies under fog are hidden from players, on the map and in the turn order, and their rolls stay behind your screen until you clear the fog over them. You see them dimmed.",
     "noMap": "Add a map first: the fog lies over the map’s picture.",
     "underTag": "under fog, hidden from players",
-    "tooFine": "That fog is too detailed to save. Paint bigger shapes, or use the rectangle."
+    "tooFine": "That fog is too detailed to save. Paint bigger shapes, or use the rectangle.",
+    "revealTitle": "Reveal around heroes",
+    "revealHow": "Switched on, the fog lifts around each hero as they move: within the radius you pick, or their darkvision when it reaches further. Ground they have seen stays clear; paint fog back over it to hide it again.",
+    "reveal": "Lift fog as heroes move",
+    "revealMap": "on map {n}",
+    "revealRadius": "Light radius",
+    "revealDv": "Darkvision counts"
   },
   "handouts": {
     "button": "Handouts",

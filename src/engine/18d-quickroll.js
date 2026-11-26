@@ -128,7 +128,6 @@ function paintRollBox(){
       return '<div class="qrsec'+(drag ? ' qrdrag' : '')+'"><h3 class="menuh">'+title+(drag ? '<span class="qrdraghint">'+(deskFine() ? '{{menu.quickRoll.dragToReorder}}' : '{{menu.quickRoll.holdAndDragTo}}')+'</span>' : '')+'</h3>'
         + rows.map(r => { const on = qrFavs().includes(r.label);
           return '<div class="qrrow'+(on ? ' qrstar' : '')+'" data-q="'+esc(r.q)+'"><div class="qrn"><span class="qrl"><button class="spstar'+(on?' on':'')+'" data-act="qrfav" data-l="'+esc(r.label)+'" aria-pressed="'+on+'" aria-label="'+(on?'{{attr:menu.quickRoll.removeFav}}':'{{attr:menu.quickRoll.addFav}}')+'">'+(on?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(r.term)+'">'+esc(r.label)+'</button></span><span class="small muted">'+esc(r.sub)+'</span></div>'
-          + (r.label === 'Initiative' ? mineBtn('data-act="qroll" data-l="Initiative" data-b="'+r.bonus+'"', 'Initiative', 'qrmine') : '')
           + '<button class="btn rollbtn qrgo '+(/ save$/.test(r.label)?'savebtn':'primary')+'" data-act="qroll" data-l="'+esc(r.label)+'" data-b="'+r.bonus+'">'+(/ save$/.test(r.label)?'🛡️ ':'🎲 ')+sgn(r.bonus)+'</button></div>'; }).join('') + '</div>'; }).join('')
     + '<p class="small muted qrnone" hidden>{{menu.quickRoll.nothingMatchesTryA}}</p></div>';
   $('#qrsort').addEventListener('change', e => { ui.qrSort = e.target.value; saveUi(); qrRepaint(); const s = $('#qrsort'); if (s) s.focus(); });

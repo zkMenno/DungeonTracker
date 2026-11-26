@@ -6,7 +6,7 @@
 // the typed number; a wrong entry (a letter, 100) is refused with a message and nothing changes. Screenshots of the DM's
 // turn order at 1280×800 and 390×844 go to $OUT (dminit-*.png).
 // Run: node tools/test/web/e2e-dminit.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
-const { chromium } = require('playwright'), watch = require('./watch');
+const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 (async () => {
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
@@ -30,14 +30,14 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const d = await signUp('did'+t+'@example.test', 1280, 800);
   await d.goto(B+'/dm.html'); await d.waitForSelector('#dmmake');
   await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Real dice night'); await d.click('#dmmakego');
-  await d.waitForSelector('#dmturns', { timeout: 15000 });
+  await d.waitForSelector('#dmturns', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat');
   const code = await d.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
   for (const p of [a, h]) {
     await p.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await p.waitForSelector('#srcode'); await p.fill('#srcode', code); await p.press('#srcode', 'Enter');
     await p.waitForFunction(() => SR.table && SR.table.kind === 'code' && SR.unsub, null, { timeout: 10000 }).catch(() => {});
     await p.evaluate(() => goTab(TABS[0][0]));
   }
-  await d.reload(); await d.waitForSelector('#dmturns'); await d.waitForTimeout(800);
+  await d.reload(); await d.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d, 'combat'); await d.waitForTimeout(800);
   await d.click('#dmfight');
   const waitFight = p => p.waitForFunction(() => TR.turns && TR.turns.since, null, { timeout: 6000 }).then(() => true, () => false);
   ok('New fight reaches both sheets', await waitFight(a) && await waitFight(h));

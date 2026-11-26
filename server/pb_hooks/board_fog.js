@@ -13,6 +13,12 @@
 // players don't see it). Any, not the topmost: every board draws all the maps' fog over all the maps (web/board.js
 // #bfog), so players see black wherever any map has fog, and a map uploaded or moved on top (with no fog of its own)
 // never shows the enemies the fog below it hides (independent review, 24 Nov).
+// Reveal around heroes (#358, map mode gap 1 "Later"): per map, the DM may switch on "Reveal around heroes" (boards.reveal,
+// {map id: {m: a light radius in metres, dv: whether darkvision counts}}). Each time a seated character's token moves on
+// such a map, the server clears the fog cells within the radius of its path (from where it stood to where it stands,
+// measured from the token's edge: max(m, its darkvision when dv)), and they stay clear (explored) until the DM paints
+// fog back. Done in the move's own save (board_hooks.js revealStep), so the enemies the fog gave back reach every board
+// in that save. Summons and enemies reveal nothing; a hidden map is never revealed (players don't see it).
 // Why on the board record: every board at the table must draw it live, and it hides nothing players can't already
 // see (they see black there). What it hides, the enemies under it, never goes on the board (board_hooks.syncFoes).
 
@@ -135,4 +141,87 @@ function fogHidden(fight, ids) {
   return Object.assign({}, fight, { copies: fight.copies.map(c => c && set.has(c.id) ? Object.assign({}, c, { vis: "h" }) : c) });
 }
 
-module.exports = { MAX_CELLS, MAX_RLE, cells, decode, encode, checkFog, keepFor, applyFog, index, under, split, fogHidden };
+// ── Reveal around heroes (#358) ─────────────────────────────────────────────────────────────────────────────────────
+const M_PER_SQ = 1.5, REVEAL_MIN = 1.5, REVEAL_MAX = 60, REVEAL_DEFAULT = 9;
+// One map's setting as the DM sends it: {m, dv} → {m (metres, 1.5–60, to 0.5), dv (boolean)}; null switches it off.
+function checkReveal(v) {
+  if (v === null || v === false) return null;
+  if (!v || typeof v !== "object" || Array.isArray(v)) bad("send {m, dv} or null");
+  const m = v.m == null ? REVEAL_DEFAULT : Number(v.m);
+  if (!Number.isFinite(m) || m < REVEAL_MIN || m > REVEAL_MAX) bad("a radius of 1.5 to 60 m");
+  if (v.dv != null && typeof v.dv !== "boolean") bad("dv: true or false");
+  return { m: Math.round(m * 2) / 2, dv: v.dv !== false };
+}
+// The board's reveal settings for the maps that are still there (a removed map's setting goes)
+function keepReveal(rv, maps) {
+  const out = {};
+  if (!rv || typeof rv !== "object" || Array.isArray(rv)) return out;
+  for (const m of maps || []) if (m && mapId(m.id) && rv[m.id]) { try { const c = checkReveal(rv[m.id]); if (c) out[m.id] = c; } catch (_) {} }
+  return out;
+}
+// The DM's change: body {map id: {m, dv} | null}, the board's own maps only. → {reveal: the new boards.reveal, on: the
+// map ids switched on by it (they reveal around every hero at once)}
+function applyReveal(had, body, maps) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) bad("send {map: setting}");
+  const ids = Object.keys(body);
+  if (!ids.length || ids.length > MAX_MAPS) bad("one to five maps");
+  const out = keepReveal(had, maps), on = [];
+  for (const id of ids) {
+    if (!mapId(id) || !(maps || []).some(x => x && x.id === id)) bad("not a map of this board");
+    const v = checkReveal(body[id]);
+    if (!v) { delete out[id]; continue; }
+    if (!out[id]) on.push(id);
+    out[id] = v;
+  }
+  return { reveal: out, on };
+}
+// The fog after heroes moved. fog: boards.fog; maps: as mapsIn lists them; grid: the board's; rv: boards.reveal;
+// moves: [{x0, y0, x1, y1 (the token's top-left square before and after), sz, dv (its darkvision in metres)}].
+// Clears every cell whose middle lies within the radius of the path (a capsule) on each shown map that has fog and
+// reveal on. A map whose fog would then be too long to store (MAX_RLE) keeps its old fog: never a fog nobody can load.
+// → {fog: the new boards.fog, changed: whether any cell cleared}
+function reveal(fog, maps, grid, rv, moves) {
+  const f = fog && typeof fog === "object" && !Array.isArray(fog) ? fog : {}, out = Object.assign({}, f);
+  if (!rv || !moves || !moves.length) return { fog: out, changed: false };
+  const sq = Number(grid && grid.sq) || 100, ox = Number(grid && grid.ox) || 0, oy = Number(grid && grid.oy) || 0;
+  let changed = false;
+  for (const m of maps || []) {
+    const set = m && !m.hidden && rv[m.id], had = set && typeof f[m.id] === "string" ? f[m.id] : null;
+    if (!had || !(Number(m.w) > 0) || !(Number(m.h) > 0)) continue;
+    const g = cells(m), bits = decode(had, g.w * g.h);
+    if (!bits) continue;
+    const s = Number(m.scale) || 1, mx = Number(m.x) || 0, my = Number(m.y) || 0, k = g.c * s;   // a cell's side in board px
+    let hit = false;
+    for (const mv of moves) {
+      const sz = Number(mv.sz) || 1, metres = Math.max(set.m, set.dv ? Number(mv.dv) || 0 : 0);
+      const r = (metres / M_PER_SQ + sz / 2) * sq, r2 = r * r;
+      // the path's ends in board px (the token's middle)
+      const ax = ox + (Number(mv.x0) + sz / 2) * sq, ay = oy + (Number(mv.y0) + sz / 2) * sq;
+      const bx = ox + (Number(mv.x1) + sz / 2) * sq, by = oy + (Number(mv.y1) + sz / 2) * sq;
+      if (![ax, ay, bx, by].every(Number.isFinite)) continue;
+      const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+      const c0 = Math.max(0, Math.floor((Math.min(ax, bx) - r - mx) / k)), c1 = Math.min(g.w - 1, Math.floor((Math.max(ax, bx) + r - mx) / k));
+      const r0 = Math.max(0, Math.floor((Math.min(ay, by) - r - my) / k)), r1 = Math.min(g.h - 1, Math.floor((Math.max(ay, by) + r - my) / k));
+      for (let cy = r0; cy <= r1; cy++) {
+        const py = my + (cy + 0.5) * k;
+        for (let cx = c0; cx <= c1; cx++) {
+          const i = cy * g.w + cx;
+          if (bits[i] !== 1) continue;
+          const px = mx + (cx + 0.5) * k;
+          let t = L ? ((px - ax) * dx + (py - ay) * dy) / L : 0;
+          t = t < 0 ? 0 : t > 1 ? 1 : t;
+          const qx = ax + t * dx - px, qy = ay + t * dy - py;
+          if (qx * qx + qy * qy <= r2) { bits[i] = 0; hit = true; }
+        }
+      }
+    }
+    if (!hit) continue;
+    if (bits.indexOf(1) < 0) { delete out[m.id]; changed = true; continue; }
+    const enc = encode(bits);
+    if (enc.length > MAX_RLE) continue;   // too detailed to store: this map keeps its fog (the DM can clear by hand)
+    out[m.id] = enc; changed = true;
+  }
+  return { fog: out, changed };
+}
+
+module.exports = { checkReveal, keepReveal, applyReveal, reveal, REVEAL_DEFAULT, M_PER_SQ, MAX_CELLS, MAX_RLE, cells, decode, encode, checkFog, keepFor, applyFog, index, under, split, fogHidden };

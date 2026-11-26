@@ -68,6 +68,7 @@ routerAdd("POST", "/api/board/move", (e) => {
       if (r.err === "nothing") return;
       if (r.err) { why = r.err; return; }
       rec.set("tokens", r.tokens); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1);
+      B.revealStep(tx, rec, tokens);   // heroes in the group lift the fog along their paths (#358)
       fr = B.fogStep(tx, T, rec).fr;   // an enemy in the group moved onto fog leaves every player's board in this save (#338)
       tx.save(rec); return;
     }
@@ -93,7 +94,9 @@ routerAdd("POST", "/api/board/move", (e) => {
     let r; try { r = bu.applyMove(tokens, B.J(rec, "turn"), B.J(rec, "undo"), b, who, turns); } catch (err) { why = "bad"; return; }
     if (r.err) { why = r.err; return; }
     rec.set("tokens", r.tokens); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1);
-    if (t.k === "f") fr = B.fogStep(tx, T, rec).fr;   // an enemy moved onto a fogged square leaves every player's board in this same save (#338)
+    // a hero lifts the fog along its path on a map with "Reveal around heroes" (#358), and the enemies there come back
+    // in this same save; an enemy moved onto a fogged square leaves every player's board in it (#338)
+    if (B.revealStep(tx, rec, tokens) || t.k === "f") fr = B.fogStep(tx, T, rec).fr;
     tx.save(rec);
   });
   if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
@@ -123,6 +126,7 @@ routerAdd("POST", "/api/board/layout", (e) => {
     if (at.screen ? !B.atTable(tx, T.id, at) : !B.dmLike(T, at.me)) { gone = true; return; }
     rec = B.boardOf(tx, T.id, true);
     fr = B.fightRec(tx, T.id);
+    const before = B.J(rec, "tokens") || [];
     if (grid) rec.set("grid", grid);
     if (b.locked != null) rec.set("locked", b.locked === true);
     if (b.place != null || b.remove != null) {
@@ -132,7 +136,7 @@ routerAdd("POST", "/api/board/layout", (e) => {
       // the enemies under fog (#338) are on the DM's board too: the DM may take one off or place over it, and the 60
       // tokens a board holds count them
       const hid = B.fogOf(fr).t, had = (B.J(rec, "tokens") || []).concat(hid.filter(x => !(B.J(rec, "tokens") || []).some(t => t.id === x.id)));
-      if (fr && hid.length) fr.set("fogged", { t: [], f: B.fogOf(fr).f });   // all of them are in had now; fogStep sorts them again
+      if (fr && hid.length) fr.set("fogged", { t: [], f: B.fogOf(fr).f, s: B.fogOf(fr).s });   // all of them are in had now; fogStep sorts them again
       let tokens; try { tokens = bu.applyLayout(had, b, seated, copies); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
       // a spell area riding on a token taken off (an aura, Find Familiar's emanation) ends with its summons, as when an
       // enemy is hidden (foesToBoard): it would otherwise float where the token was (#313, DTS-DATA-002)
@@ -158,6 +162,7 @@ routerAdd("POST", "/api/board/layout", (e) => {
     }
     // enemies on a square the fog covers now (placed, the grid or a map moved) leave the players' boards in this save
     rec.set("v", rec.getInt("v") + 1);
+    B.revealStep(tx, rec, before, ms);   // a hero the DM placed or moved lifts the fog around it (#358)
     fr = B.fogStep(tx, T, rec, ms, fr).fr;
     tx.save(rec);
   }); } catch (err) { if (!bad) throw err; }
@@ -397,7 +402,10 @@ routerAdd("POST", "/api/board/cover", (e) => {
   return e.json(200, { board: B.out(rec) });
 }, $apis.requireAuth("users", "board_guests"));
 
-// POST /api/board/fog {table, fog: {map id: "…" | "*" | ""}} → {board, fogged}: the DM paints or clears the fog of war
+// POST /api/board/fog {table, fog?: {map id: "…" | "*" | ""}, reveal?: {map id: {m, dv} | null}} → {board, fogged}: the
+// DM paints or clears the fog of war, and (#358) switches "Reveal around heroes" on or off per map: a light radius m in
+// metres (1.5–60, default 9) and whether darkvision counts (dv). Switched on, the fog lifts around every hero there at
+// once; after that around each hero that moves (board_hooks.js revealStep).
 // (#338; checks: board_fog.js; data: pb_migrations/1764700000_board_fog.js). Per map its fogged cells, encoded; "*"
 // fogs the whole map, "" clears it. The DM only (players, a tablet and the central screen of #292 never change it).
 // An enemy whose square the fog now covers leaves every player's board, the turn strip and the targets in this same
@@ -413,8 +421,14 @@ routerAdd("POST", "/api/board/fog", (e) => {
     rec = B.boardOf(tx, T.id, false);
     if (!rec) { bad = "board fog: no board"; throw ROLLBACK; }
     const ms = B.mapsIn(tx, rec.id);
-    let fog; try { fog = FG.applyFog(B.J(rec, "fog") || {}, b.fog, ms); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
-    rec.set("fog", fog); rec.set("v", rec.getInt("v") + 1);
+    if (b.fog == null && b.reveal == null) { bad = "board fog: send fog or reveal"; throw ROLLBACK; }
+    if (b.fog != null) { let fog; try { fog = FG.applyFog(B.J(rec, "fog") || {}, b.fog, ms); } catch (err) { bad = String(err.message || err); throw ROLLBACK; } rec.set("fog", fog); }
+    if (b.reveal != null) {   // "Reveal around heroes" per map (#358): switched on, the fog lifts around every hero at once
+      let r; try { r = FG.applyReveal(B.J(rec, "reveal") || {}, b.reveal, ms); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
+      rec.set("reveal", r.reveal);
+      if (r.on.length) { const only = {}; r.on.forEach(id => { only[id] = r.reveal[id]; }); B.revealAll(tx, rec, ms, only); }   // only the maps just switched on
+    }
+    rec.set("v", rec.getInt("v") + 1);
     fr = B.fogStep(tx, T, rec, ms).fr;
     tx.save(rec);
   }); } catch (err) { if (!bad) throw err; }

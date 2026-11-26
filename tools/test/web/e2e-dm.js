@@ -8,7 +8,7 @@
 // (HH:MM) even in an en-US browser. Also the mouse-hover descriptions (web/hovertip.js): with a mouse, the modifier − button shows "Modifier one lower";
 // a touch phone never gets one; the site's pages load the script and the sheet pages don't (they have the engine's).
 // Run: node tools/test/web/e2e-dm.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
-const { chromium } = require('playwright'), watch = require('./watch');
+const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 const CAMP = 'https://www.dndbeyond.com/campaigns/900200001';
 const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'content-type':'application/json', ...(opt.headers||{})}})).json();
@@ -48,9 +48,11 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   const T = (await api('/api/collections/tables/records?filter='+encodeURIComponent("campaign='900200001'"), { headers: { Authorization: su } })).items[0];
   const claim = (await api('/api/collections/dm_claims/records?sort=-created&filter='+encodeURIComponent("table='"+T.id+"'"), { headers: { Authorization: su } })).items[0];   // the DM's code, as if pasted in
   await api('/api/collections/dm_claims/records/'+claim.id, { method:'PATCH', headers:{Authorization: su}, body: JSON.stringify({ code: 'DM-FIXT01' }) });
-  await d.click('#dmcheck'); await d.waitForSelector('#dmtray', { timeout: 15000 });
-  const tbl = await d.evaluate(() => ({ name: document.querySelector('.dmtable .sech').textContent, at: document.querySelector('.dmtable p').textContent }));
-  ok('code found: the DM screen shows the table and who\'s at it', /Saltreach/.test(tbl.name) && /Pip/.test(tbl.at) && /Corwin/.test(tbl.at), tbl);
+  await d.click('#dmcheck'); await d.waitForSelector('#dmtray', { timeout: 15000, state: 'attached' });
+  ok('#357: no fight yet, so the DM screen opens on the Overview tab', await d.evaluate(() => document.querySelector('[data-dmtab=overview]').getAttribute('aria-selected') === 'true' && !document.querySelector('#dmp-overview').hidden && document.querySelector('#dmp-combat').hidden));
+  await dmTab(d, 'party');
+  const tbl = await d.evaluate(() => ({ name: document.querySelector('.dmname').textContent, at: document.querySelector('#dmseated p').textContent }));
+  ok('code found: the DM screen shows the table (header) and who\'s at it (Party tab)', /Saltreach/.test(tbl.name) && /Pip/.test(tbl.at) && /Corwin/.test(tbl.at), tbl);
   await d.waitForTimeout(800);   // the feeds are live
 
   // 📚 Party sheets (#39): the campaign's shared sheets, Party or Public, each opening read-only in a new tab; a
@@ -71,6 +73,18 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
     await pop.waitForSelector('#vitals', { timeout: 20000 }).catch(() => {}); await pop.waitForTimeout(500);
     ok('…the link opens Pip\'s normal sheet, read-only, for the DM', await pop.evaluate(() => typeof VIEW !== 'undefined' && VIEW && /Pip/.test(DATA.name) && document.body.classList.contains('viewonly')).catch(() => false));
     await pop.close(); }
+  // #357 B2 (Menno's 4a): on the Overview, Pip's row opens the same sheet in a new tab; Corwin's (Private) is a plain row.
+  // (In the full suite earlier tests leave their own Pips and Corwins seated here, past the board's seat limit: their
+  // seats go first, as the sheets above went Private, and the DM screen is opened again so the board's summary is fresh.)
+  { const ms = await api('/api/collections/memberships/records?perPage=500&filter=' + encodeURIComponent("table='" + T.id + "'"), { headers: { Authorization: su } });
+    for (const m of (ms.items || [])) if (m.character && m.character !== a.cid && m.character !== h.cid) await fetch(B + '/api/collections/memberships/records/' + m.id, { method: 'DELETE', headers: { Authorization: su } }); }
+  await d.reload(); await d.waitForSelector('.dmtabs');
+  await dmTab(d, 'overview');
+  await d.waitForFunction(() => document.querySelectorAll('#dmoparty .dmoprow').length === 2 && !!document.querySelector('#dmoparty a.dmoprow'), null, { timeout: 10000 }).catch(() => {});
+  { const ov = await d.evaluate(() => [...document.querySelectorAll('#dmoparty .dmoprow')].map(r => ({ n: r.querySelector('.dmopn').textContent, href: r.getAttribute('href'), tab: r.target || '', ac: /AC \d+/.test(r.textContent) })));
+    const pip = ov.find(x => /Pip/.test(x.n)), cor = ov.find(x => /Corwin/.test(x.n));
+    ok('#357 Overview: both seated, with AC; Pip\'s row opens his sheet in a new tab, Corwin\'s (Private) is a plain row', pip && cor && pip.ac && cor.ac && /^\/[a-z0-9-]+\/900000002$/.test(pip.href || '') && pip.tab === '_blank' && !cor.href, ov); }
+  await dmTab(d, 'party');
   await api('/api/collections/characters/records/'+h.cid, {method:'PATCH', headers:{Authorization: su}, body: JSON.stringify({visibility:'public'})});
   await d.click('#dmpartyre'); await d.waitForFunction(() => document.querySelectorAll('#dmparty a').length === 2, null, { timeout: 10000 }).catch(() => {});
   ok('…Corwin set to Anyone signed in: listed too, by name, marked so', await d.evaluate(() => { const t = [...document.querySelectorAll('#dmparty a')].map(x => x.textContent); return t.length === 2 && /Corwin/.test(t[0]) && /Anyone signed in/.test(t[0]) && /Pip/.test(t[1]); }));
@@ -90,6 +104,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   const mark = await a.evaluate(() => (document.querySelector('#dock .srmark') || {}).textContent || '');
   const tot = await a.evaluate(() => parseInt(document.querySelector('#dock .roll .nums .n').textContent, 10));
   ok('the card says "To the DM only"', /To the DM only/.test(mark), mark);
+  await dmTab(d, 'rolls');
   await d.waitForFunction(() => [...document.querySelectorAll('#dmfeed .rlrow.dmonly')].some(r => /Pip/.test(r.textContent)), null, { timeout: 6000 }).catch(() => {});
   const dmRow = await d.evaluate(() => { const r = [...document.querySelectorAll('#dmfeed .rlrow.dmonly')].find(x => /Pip/.test(x.textContent)); return r && { text: r.textContent, tot: +r.querySelector('.srtot').textContent }; });
   ok('the DM sees Pip\'s roll in full, marked "to you only", same total', dmRow && /to you only/.test(dmRow.text) && dmRow.tot === tot, { dmRow, tot });
@@ -107,7 +122,8 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   ok('Just me: "Just for you", nothing new at the table', /Just for you/.test(mark2) && await h.evaluate(n => SR.feed.length === n, n0), mark2);
   await a.evaluate(() => closeRoll());
 
-  // the DM's dice: in the open (the players see it) and behind the screen (a stub)
+  // the DM's dice: in the open (the players see it) and behind the screen (a stub), in the Rolls tab
+  await dmTab(d, 'rolls');
   const dmRoll = async (hid, label) => {
     await d.click('#dmclear').catch(() => {}); await d.click('[data-die="20"]'); await d.click('[data-mod="1"]'); await d.fill('#dmlabel', label);
     const on = await d.evaluate(() => document.querySelector('#dmhid').getAttribute('aria-checked') === 'true'); if (on !== hid) await d.click('#dmhid');
@@ -119,6 +135,9 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   const seen = await h.evaluate(() => { const e = [...document.querySelectorAll('#srtoasts .srtoast')].find(x => /Goblin attack/.test(x.textContent)); return e && { text: e.textContent, tot: +(e.querySelector('.srtot') || {}).textContent }; });
   ok('a DM roll in the open: the players see it, the same total', seen && /DM/.test(seen.text) && seen.tot === open, { seen, open });
   // hover descriptions: a mouse on an icon-only button shows its name after a moment; a button that says it already doesn't
+  // (scrolled there first and two frames let go: the Rolls tab put the tray lower, and a scroll event landing just after
+  // the mouse arrives hides a waiting description, as it should for a real scroll)
+  await d.$eval('[data-mod="-1"]', el => el.scrollIntoView({ block: 'center' })); await d.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   await d.hover('[data-mod="-1"]');
   const tipOf = () => d.evaluate(() => { const x = document.querySelector('#hovertip'); return x && !x.hidden ? x.textContent : ''; });
   await d.waitForFunction(() => { const x = document.querySelector('#hovertip'); return x && !x.hidden; }, null, { timeout: 3000 }).catch(() => {});
@@ -151,10 +170,12 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   // switch (label "goblins"); highest first, Next turn moves on and starts round 2 after the last. (Typing a label
   // that starts with "Initiative" still works: tools/test/web/e2e-turns.js rolls "Initiative boss" that way.)
   await d.setViewportSize({ width: 1024, height: 900 });
+  await dmTab(d, 'combat');
   await d.click('#dmfight'); await d.waitForFunction(() => /line up here/.test(document.querySelector('#dmturns').textContent));
   ok('⚔️ Turn order: a new fight starts empty', true);
   await a.evaluate(() => rollCheckMode('Initiative', D.initiative, 'norm')); await a.waitForFunction(() => checkRoll && !checkRoll.veil, null, { timeout: 15000 }).catch(() => {});
   const pipInit = await a.evaluate(() => checkRoll.t.pick + D.initiative); await a.evaluate(() => closeRoll());
+  await dmTab(d, 'rolls');
   await d.click('#dmclear'); await d.click('#dminit');
   ok('⚔️ Initiative switch: on, and with no dice picked it starts with a d20', await d.evaluate(() => document.querySelector('#dminit').getAttribute('aria-checked') === 'true' && document.querySelector('.frformula').textContent.trim() === '1d20'));
   if (await d.getAttribute('#dmhid', 'aria-checked') === 'true') await d.click('#dmhid');   // in the open this time
@@ -165,6 +186,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   const fd = (await api('/api/collections/roll_feeds/records?filter='+encodeURIComponent("table='"+T.id+"' && audience='table'"), { headers: { Authorization: su } })).items[0];
   const ge = fd && (fd.rolls || []).find(e => e.l === 'Initiative goblins');
   ok('…stored as before: label "Initiative goblins", kind init (a kind the sheets already send)', ge && ge.k === 'init' && !ge.c, ge || (fd ? fd.rolls.map(e => e.l + '|' + e.k) : 'no feed'));
+  await dmTab(d, 'combat');
   await d.waitForFunction(() => document.querySelectorAll('#dmturns li').length === 2, null, { timeout: 8000 }).catch(() => {});
   const order = await d.evaluate(() => [...document.querySelectorAll('#dmturns li')].map(li => ({ n: li.querySelector('.dmtn').textContent, t: +li.querySelector('.dmtt').textContent, on: li.classList.contains('on') })));
   const want = [{ n: 'Pip', t: pipInit }, { n: 'goblins', t: gob }].sort((x, y) => y.t - x.t || (x.n === 'Pip' ? -1 : 1));
@@ -179,6 +201,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   ok('3D dice, reduced motion: no throw, and three.js and the dice never downloaded', await d.evaluate(() => !window.THREE && !window.DMDice
     && !performance.getEntriesByType('resource').some(e => /three\.min|dm-dice/.test(e.name))));
   await d.emulateMedia({ reducedMotion: 'no-preference' });
+  await dmTab(d, 'rolls');
   await d.click('#dmlabel');   // a tap: the dice start downloading
   await d.waitForFunction(() => window.DMDice && window.DMDice.ready(), null, { timeout: 20000 }).catch(() => {});
   // every throw: how many dice were on the table, and whether the overlay went again
@@ -216,6 +239,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   ok('3D dice: reduced motion turned on again: the number shows, no throw', await d.evaluate(n => window.__throws.length === n && !!document.querySelector('.dmres'), n3));
 
   // a table action the server refuses (sweep #70 for #64): a message, and the table is still there
+  await dmTab(d, 'settings');
   await d.route('**/api/dm/leave', r => r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ status: 500, message: 'Something went wrong.', data: {} }) }));
   await d.click('#dmleave'); await d.click('#dmleaveyes'); await d.waitForSelector('.dmtable .dmmsg', { timeout: 10000 }).catch(() => {});
   ok('#64: Stop being the DM fails (500): a message says so, and the table is still there', await d.evaluate(() => !!document.querySelector('#dmtray') && /went wrong/.test((document.querySelector('.dmtable .dmmsg') || {}).textContent || '')));
@@ -226,13 +250,15 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   // 📚 Party sheets on a code table: none (its DM isn't proven on D&D Beyond), and the card says so
   await d.evaluate(() => { const m = document.querySelector('#dmmake'); if (m) m.open = true; });
   await d.fill('#dmname', 'Side quest'); await d.click('#dmmakego');
-  await d.waitForFunction(() => /Side quest/.test((document.querySelector('.dmtable .sech') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
+  await d.waitForFunction(() => /Side quest/.test((document.querySelector('.dmname') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
+  await dmTab(d, 'party');
   ok('📚 Party sheets on a code table: no sheets, "a table without a D&D Beyond campaign"', await d.evaluate(() => { const c = document.querySelector('#dmparty'); return !!c && !c.querySelector('a') && /without a D&D Beyond campaign/.test(c.textContent); }));
+  await dmTab(d, 'settings');
   await d.route('**/api/tables/delete', r => r.abort('failed'));   // no answer at all (the connection dropped)
   await d.click('#dmleave'); await d.click('#dmdelyes'); await d.waitForSelector('.dmtable .dmmsg', { timeout: 10000 }).catch(() => {});
   const delMsg = await d.evaluate(() => (document.querySelector('.dmtable .dmmsg') || {}).textContent || '');
   await d.unroute('**/api/tables/delete');
-  ok('#64: Delete the table, no answer from the server: "didn’t go through", and the table is still there', /didn’t go through/.test(delMsg) && await d.evaluate(() => /Side quest/.test(document.querySelector('.dmtable .sech').textContent)), delMsg);
+  ok('#64: Delete the table, no answer from the server: "didn’t go through", and the table is still there', /didn’t go through/.test(delMsg) && await d.evaluate(() => /Side quest/.test(document.querySelector('.dmname').textContent)), delMsg);
 
   for (const [n, p] of [['Pip', a], ['Corwin', h], ['DM', d]]) ok(n + ': no page errors or CSP blocks', !p.errs.length, p.errs);
   await b.close();

@@ -13,7 +13,8 @@
 // frames drawn, style recalcs and layouts, and the timers and animation frames the page asked for.
 // Usage: node tools/test/web/board-perf.js [server URL] (default http://127.0.0.1:8090, a local server made by
 // tools/devserver.sh or tools/verify.sh). Makes invented accounts there. Prints a table; JSON to $OUT/board-perf.json.
-// CASES=laptop4,phone6 picks cases. FOG=1 puts the whole map under fog of war first (#338). DRAW=1 puts 40 drawn lines
+// CASES=laptop4,phone6 picks cases. FOG=1 puts the whole map under fog of war first (#338); with REVEAL=1 too, the
+// fog lifts around heroes as they move (#358: SEL=1's drop then lifts fog on every board). DRAW=1 puts 40 drawn lines
 // across the map before each case (#343: the most a table keeps; they live a minute, so they're drawn again per case). Not part of the test suite: it measures, it doesn't pass or fail.
 const { chromium } = require('playwright'), watch = require('./watch'), fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '/tmp/verify', ROOT = path.join(__dirname, '..', '..', '..');
@@ -60,7 +61,9 @@ async function setup() {
     [{ n: 'Owl', ic: 'owl', x: 7, y: 7, hp: { now: 1, max: 1 } }, { n: 'Spiritual Weapon', x: 9, y: 7, hp: { max: 10 } }, { n: 'Wolf', ic: 'wolf', x: 10, y: 7, hp: { now: 11, max: 11 } }]);
   // FOG=1: the whole map under fog of war (#338's frame-rate check: a fully fogged 4000 px map, the enemies under it)
   if (process.env.FOG === '1') { const m = (await api('GET', '/api/collections/board_maps/records?perPage=5', null, dm.token)).items[0];
-    await api('POST', '/api/board/fog', { table: T, fog: { [m.id]: '*' } }, dm.token); }
+    await api('POST', '/api/board/fog', { table: T, fog: { [m.id]: '*' } }, dm.token);
+    // REVEAL=1 too (#358): "Reveal around heroes" on (9 m, darkvision counts), so every hero's move lifts fog
+    if (process.env.REVEAL === '1') await api('POST', '/api/board/fog', { table: T, reveal: { [m.id]: { m: 9, dv: true } } }, dm.token); }
   const b = (await api('POST', '/api/board/open', { table: T }, dm.token)).board;
   return { T, dm, player: players[1].a, senders: [dm.token].concat(players.map(p => p.a.token)), tokens: b.tokens.length, fx: b.fx.length };
 }

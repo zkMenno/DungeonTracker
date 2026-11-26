@@ -300,10 +300,12 @@ routerAdd("POST", "/api/dm/check", (e) => {
   if (!how) return e.json(200, { dm: false, how: "", claim });
   // the handover in one step: the DM feed is cleared and the new DM set together, so a roll "to the DM" lands either
   // before (and is cleared) or after (and sees the new DM; see /api/roll)
-  $app.runInTransaction(tx => { const T = tx.findRecordById("tables", t.id);
-    if (T.getString("dm") !== me) { u.clearDmFeed(t.id, tx); u.dropFoes(t.id, tx); T.set("turns", null); }   // the last DM's fight isn't the new one's
+  $app.runInTransaction(tx => { const T = tx.findRecordById("tables", t.id), changed = T.getString("dm") !== me;
+    if (changed) { u.clearDmFeed(t.id, tx); T.set("turns", null); }
     // dm_how: which proof it was, so the nightly re-check knows what must still hold (table_utils dmProofHolds, #87)
-    T.set("dm", me); T.set("dm_ddb_user", dmUser); T.set("dm_how", how); T.set("dm_checked", new DateTime()); tx.save(T); });
+    T.set("dm", me); T.set("dm_ddb_user", dmUser); T.set("dm_how", how); T.set("dm_checked", new DateTime()); tx.save(T);
+    if (changed) u.dropFoes(t.id, tx);   // the last DM's fight isn't the new one's; after the save, so the board's hidden stickers go to the new DM (#352)
+  });
   for (let rs; (rs = $app.findRecordsByFilter("dm_claims", "table = {:t}", "", 200, 0, { t: t.id })).length;) rs.forEach(r => $app.delete(r));   // all used up
   return e.json(200, { dm: true, how, name: t.getString("name") });
 }, $apis.requireAuth("users"));

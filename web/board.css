@@ -119,6 +119,9 @@ body.mode-grid .bgrid{background-color:var(--brass)}
 .bback{background:var(--surface);flex:none}
 .btitle{min-width:0;background:color-mix(in srgb,var(--surface) 88%,transparent);border-radius:12px;padding:4px 12px;box-shadow:0 0 0 1px var(--line)}
 .btitle h1{font-family:var(--f-display,inherit);font-size:1.125rem;overflow-wrap:anywhere;line-height:1.25}
+/* phones: a long table name keeps to two lines, so the title card never covers the "no map yet" note under it; the
+   whole name is its title (web/board.js) and on the DM screen (#368) */
+@media (max-width:640px){ .btitle h1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden} }
 .btitle p{margin:0}
 .bconn{margin-left:auto;background:#7A4B00;color:#FFF6E6;border-radius:999px;padding:6px 14px;font-weight:700;font-size:.875rem;flex:none}
 .blocknote{position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:50%;transform:translateX(-50%);margin:0;background:var(--surface);border-radius:999px;padding:6px 14px;
@@ -197,6 +200,10 @@ body.offline .bbar .bb[data-act="undo"],body.offline .bbar .bb[data-act="redo"]{
 .chip{border-radius:999px;padding:6px 10px;font-size:.875rem;min-height:36px;display:inline-flex;align-items:center;gap:4px}
 .chip.on{background:color-mix(in srgb,var(--brass) 30%,var(--raised));border-color:var(--brass)}
 span.chip{cursor:default}
+/* a 44 px tall tap area on the 36 px chips and small buttons of the token card (#368); rows sit 6–8 px apart, so two
+   boxes meet at most 1 px into each other's gap */
+button.chip,#bpop .btn.small{position:relative}
+button.chip::before,#bpop .btn.small::before{content:"";position:absolute;left:0;right:0;top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px))}
 .bpconc{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:8px 0}
 .bpdm{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
 .bpdm > .btn{grid-column:1 / -1;justify-self:end}
@@ -371,3 +378,7 @@ body.drawing .bstage{cursor:crosshair}
 .bselbox[hidden]{display:none}
 .bpsize{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
 .bpsize .bprow{gap:6px;justify-content:flex-start;margin:6px 0 0}
+/* Reveal around heroes (#358): its part at the bottom of the Fog panel, one switch per map */
+.bpsub{font-size:1rem;margin:16px 0 4px}
+.breveal .bprow{justify-content:flex-start}
+.breveal{border-top:1px solid var(--line);padding-top:4px;margin-top:4px}

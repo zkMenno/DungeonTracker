@@ -418,6 +418,7 @@ func main() {
 	jsvm.MustRegister(app, jsvm.Config{HooksDir: hooksDir, MigrationsDir: migrationsDir, HooksPoolSize: jsAtOnce + ddbAtOnce + 8})
 	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{Dir: migrationsDir, Automigrate: false})
 
+	registerKeepStored(app)    // a character save keeps what it didn't mean to change (server/char_keep.go, #362)
 	registerPortrait(app)      // only server/portrait.go writes characters.portrait
 	registerBoardMaps(app)     // map-mode board maps: private cache header (server/board_maps.go)
 	registerBoardHandouts(app) // handout pictures: the same private cache header (server/board_handouts.go, #339)
@@ -460,6 +461,7 @@ func main() {
 				return e.Next()
 			},
 		})
+		applyLimitSwitch(se) // test servers only: per-address limits off when every guard holds (server/limits_switch.go, #365)
 		// Headers and the sign-in code tries, in Go so no request holds a JS engine for its whole life (above).
 		loadServerTexts(hooksDir)
 		portraitRoutes(se.Router)     // own portraits (server/portrait.go)

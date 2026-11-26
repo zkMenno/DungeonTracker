@@ -484,8 +484,12 @@ var portraitRate = struct {
 	swept time.Time
 }{at: map[string][]time.Time{}}
 
-// rateOK counts one upload for the address key and says whether it's within portraitPerMin a minute.
+// rateOK counts one upload for the address key and says whether it's within portraitPerMin a minute (always yes on a
+// local test server that turned the limits off, limitsOff).
 func rateOK(key string, now time.Time) bool {
+	if limitsOff.Load() { // a local test server with DT_TEST_NO_LIMITS (server/limits_switch.go, #365)
+		return true
+	}
 	portraitRate.Lock()
 	defer portraitRate.Unlock()
 	keep := portraitRate.at[key][:0]

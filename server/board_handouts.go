@@ -82,18 +82,19 @@ func handoutTitleOf(s string) string {
 }
 
 // handoutBytes: what a DM stores now (all their tables): handout pictures, and since #344 saved scenes and sticker
-// pictures too, one 100 MB a DM (pb_hooks/scenes_utils.js storedBytes counts the same; an Undo copy doesn't count)
+// pictures too, one 100 MB a DM (pb_hooks/scenes_utils.js storedBytes counts the same; since #352 a scene load's Undo copy counts too, for the day it's kept)
 func handoutBytes(app core.App, dm string) (int64, error) {
 	var total int64
+	cut := time.Now().UTC().Add(-24 * time.Hour).Format("2006-01-02 15:04:05.000Z") // an Undo copy counts for its day
 	for _, q := range []string{
 		"SELECT COALESCE(SUM(bytes), 0) AS n FROM board_handouts WHERE dm = {:d}",
-		"SELECT COALESCE(SUM(bytes), 0) AS n FROM board_scenes WHERE dm = {:d} AND kind = 'scene'",
+		"SELECT COALESCE(SUM(bytes), 0) AS n FROM board_scenes WHERE dm = {:d} AND (kind = 'scene' OR updated > {:cut})",
 		"SELECT COALESCE(SUM(bytes), 0) AS n FROM board_stickers WHERE dm = {:d}",
 	} {
 		var row struct {
 			N int64 `db:"n"`
 		}
-		if err := app.DB().NewQuery(q).Bind(dbx.Params{"d": dm}).One(&row); err != nil {
+		if err := app.DB().NewQuery(q).Bind(dbx.Params{"d": dm, "cut": cut}).One(&row); err != nil {
 			return 0, err
 		}
 		total += row.N

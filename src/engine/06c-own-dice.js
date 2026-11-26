@@ -9,7 +9,7 @@
 // (immediate rolls: rerolls, riders, boosts, heals, potions, the class flows), which already accept numbers from
 // somewhere else (the table's server). Those two ask ownAsk() first when this is on, so every flow gets typed numbers
 // the same way it gets the server's, with no flow of its own changed. A flow can also ask for one roll by hand
-// whatever the setting (withRoll's opt.own: the surge steps' "✍️ I rolled it myself", §8c).
+// whatever the setting (withRoll's opt.own: the surge steps' "✍️ I rolled physical dice", §8c).
 // At a table (shared rolling, §23): typed numbers go to the table marked 🎲 real dice (map mode decision 5, Menno 18 Nov;
 // §23 ownSend after done() here). The server checks each against its die and adds them up itself; offline, or without an
 // answer in 4 s, they stay on the player's own sheet and the card says so (srMark, srv.own).
@@ -49,7 +49,7 @@ function ownResult(spec, boxes, vals){
   return { vals: out, d20, srv: Object.assign({ own: true }, at ? { table: SR.table.name || '{{plain:sheet.shared.yourTable}}' } : {}) };
 }
 // Shows the entry for a roll: done(result) with the typed numbers, app() if the player lets the app roll instead.
-// opt.redo: the entry of "✍️ Use my roll instead" (§23 ownRedo): its own title and hint, and Cancel (app() keeps the
+// opt.redo: the entry of the correction "✍️ I rolled physical dice" (§23 ownRedo): its own title and hint, and Cancel (app() keeps the
 // app's roll) instead of Roll for me.
 function ownAsk(spec, done, app, opt){
   if (ownOpen) { ownQueue.push([spec, done, app, opt]); return; }
@@ -119,14 +119,15 @@ function ownAsk(spec, done, app, opt){
 }
 
 // ── One roll by hand (#274 C, Menno 19 Nov: "blend in person and digital, as seamless as possible") ──
-// "✍️ I rolled it" sits beside a roll button that changes something (heals, damage, hit dice, initiative, attacks,
-// Bardic Inspiration): a copy of that button's data, each data-x written data-m-x (so nothing that looks for the roll
+// "✍️ I rolled physical dice" sits beside a card's own roll button (Bardic Inspiration, the Concentration and area-save
+// cards, §8b). Not on the sheet's rows (#367, Menno 20 Nov: it cluttered every row): a row's tap rolls, and the card
+// that shows the result offers the same words once at the bottom to put real dice in its place (§23 ownRedo). A copy of that button's data, each data-x written data-m-x (so nothing that looks for the roll
 // button by its data-act or data-hit finds this one first), with data-mine="1". The click handler (§20) arms ownArmed for that
 // one press; the roll it starts (withRoll / afterShared, §23) opens this entry, whatever ☰ → Dice rolling says. Any
 // other press disarms it, and an armed press that starts no roll within 3 s is forgotten.
 let ownArmed = 0;
 const ownArm = on => { ownArmed = on ? Date.now() : 0; };
-// the roll button's own data, from a "✍️ I rolled it" button's data-m-x (§20 reads it as that button's)
+// the roll button's own data, from a "✍️ I rolled physical dice" button's data-m-x (§20 reads it as that button's)
 const mineData = ds => Object.fromEntries(Object.entries(ds).filter(([k]) => /^m[A-Z]/.test(k)).map(([k, v]) => [k[1].toLowerCase() + k.slice(2), v]));
 const ownTake = () => { const y = !!ownArmed && Date.now() - ownArmed < 3000; ownArmed = 0; return y; };
 // the button: attrs are the roll button's own data attributes (its data-act and the rest); what names the roll for

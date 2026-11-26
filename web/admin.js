@@ -4,9 +4,9 @@
 // (this browser tab only, 2 hours at most).
 // Screens: set your password (from an invite link, #invite=…) → sign in (email + password) → second step (the
 // authenticator app's code or a recovery code; an emailed code only before the app is set up) → set the app up (first time: QR code, then ten recovery
-// codes shown once) → the panel: Players (find a player, help one who can't get in), numbers, the feedback workbench (statuses, staff notes, screenshots; #188),
+// codes shown once) → the panel: Players (find a player, help one who can't get in), numbers, the feedback workbench (statuses, staff notes, screenshots; #188), the 📖 Guide (map mode for staff, #309),
 // and for admins also Staff (add helpers, roles), the admin log, recording links, tool links and 🎨 Art (the art library, #279). Moderators see
-// Players (without the admin-only actions), the numbers and the inbox; the server checks every action again.
+// Players (without the admin-only actions), the numbers, the inbox and the Guide; the server checks every action again.
 // No inline scripts or handlers (CSP): everything is bound here. Styles: web/admin.css. QR codes: web/qrcode.js.
 (() => {
   const KEY = 'dt-staff';
@@ -151,6 +151,7 @@
         + '<div class="admcharts" id="admcharts"></div></div>'
         + '<div class="htab" data-tab="feedback"><section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🐞</span>{{admin.panel.feedback}}</h2>' + fbBar() + '<div id="admfb"><p class="muted">{{admin.panel.loading}}</p></div></section></div>'
         + '<div class="htab" data-tab="players">' + playersCard() + copiesCard() + '</div>'
+        + '<div class="htab" data-tab="guide">' + guideCard() + '</div>'
         + (ADMIN ? '<div class="htab" data-tab="staff">' + staffCard() + logCard() + '</div><div class="htab" data-tab="tools">' + linksCard() + recordCard() + '</div><div class="htab" data-tab="art">' + artCard() + '</div>' : '');
       bindTabs(); bindPlayers(); bindFeedback(); loadFeedback(); if (ADMIN) { bindStaff(); bindLog(); }
       el.querySelector('#admout').onclick = async () => { try { await api('/api/admin/logout', { method: 'POST' }); } catch (_) {} keep(null); paintLogin('', '{{plain:admin.signin.signedOutNow}}'); };
@@ -173,10 +174,10 @@
       paintCharts(o.charts);
     }
     // ── Tabs ──────────────────────────────────────────────────────────────────────────────────────────────────
-    // Overview (numbers, charts) · Players · Feedback · and for admins Staff (staff, log) · Tools (links, recording). The chosen
+    // Overview (numbers, charts), Players, Feedback, Guide, and for admins Staff (staff, log) · Tools (links, recording). The chosen
     // one is kept for this browser tab (sessionStorage, like the sign-in). A proper tab widget, as on the home page:
     // each tab names its panel, only the chosen one is in the Tab order, ← → Home End move between them.
-    const TABS = () => [['overview', '📊', '{{admin.panel.overview}}'], ['players', '👥', '{{admin.players.players}}'], ['feedback', '🐞', '{{admin.panel.feedback}}']]
+    const TABS = () => [['overview', '📊', '{{admin.panel.overview}}'], ['players', '👥', '{{admin.players.players}}'], ['feedback', '🐞', '{{admin.panel.feedback}}'], ['guide', '📖', '{{admin.guide.tab}}']]
       .concat(ADMIN ? [['staff', '🛡️', '{{admin.staff.staff}}'], ['tools', '🧰', '{{admin.panel.tools}}'], ['art', '🎨', '{{admin.art.tab}}']] : []);
     function bindTabs(){
       const show = k => { el.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; t.id = 'atab-' + t.dataset.tab; t.setAttribute('role', 'tabpanel'); t.setAttribute('aria-labelledby', 'abtn-' + t.dataset.tab); });
@@ -336,6 +337,18 @@
         pendingDel.set(id, setTimeout(() => sendDel(id, art), UNDO_MS)); });
     }
     // Recording the try-out characters for the front-page videos
+    // Guide tab (#309): the staff guide to map mode, for admins and moderators alike. Plain folds (<details>), all
+    // closed; nothing loads from the server. Texts: src/text/admin.json "guide" (the text editor edits them).
+    const gFold = (h, body) => '<details class="admguide"><summary>' + h + '</summary>' + body + '</details>';
+    const guideCard = () => card('📖', '{{admin.guide.title}}', '<p class="small muted">{{admin.guide.intro}}</p>'
+      + gFold('{{admin.guide.hBoards}}', '<p>{{admin.guide.boards1}}</p><p>{{admin.guide.boards2}}</p><p>{{admin.guide.boards3}}</p>')
+      + gFold('{{admin.guide.hJoin}}', '<p>{{admin.guide.join1}}</p><ul><li>{{admin.guide.join2}}</li><li>{{admin.guide.join3}}</li><li>{{admin.guide.join4}}</li><li>{{admin.guide.join5}}</li><li>{{admin.guide.join6}}</li><li>{{admin.guide.join7}}</li></ul>')
+      + gFold('{{admin.guide.hLinks}}', '<p>{{admin.guide.links1}}</p>')
+      + gFold('{{admin.guide.hStorage}}', '<p>{{admin.guide.storage1}}</p><p>{{admin.guide.storage2}}</p>')
+      + gFold('{{admin.guide.hArt}}', '<p>{{admin.guide.art1}}</p>')
+      + gFold('{{admin.guide.hReports}}', '<p>{{admin.guide.reports1}}</p>')
+      + gFold('{{admin.guide.hWatch}}', '<p>{{admin.guide.watch1}}</p>')
+      + gFold('{{admin.guide.hRules}}', '<p>{{admin.guide.rules1}}</p>'));
     const recordCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🎬</span>{{admin.panel.recordTheTryOut}}</h2>'
       + '<p>{{admin.panel.recordingModeOpensA}}</p>'
       + '<div class="admrec">' + TRIALS.map(t => '<div class="admrecr"><div><b>' + esc(t.name) + '</b><span class="small muted">' + esc(t.what) + '</span></div>'

@@ -81,7 +81,13 @@ async function openSheet(browser, sheet, width = 390, scheme = 'dark') {
   const page = await ctx.newPage(); page.errs = [];
   page.on('pageerror', e => page.errs.push(e.message)); page.setDefaultTimeout(8000);
   const f = SHEETS[sheet] || sheet;
-  await page.goto('file://' + (path.isAbsolute(f) ? f : path.join(DIST, f))); await page.waitForTimeout(900);
+  await page.goto('file://' + (path.isAbsolute(f) ? f : path.join(DIST, f)));
+  // Ready = the sheet has drawn (ui, the ☰ button), its fonts are in and no animation still runs (looping and scroll-driven ones aside), then one more frame:
+  // a state, not the old fixed 900 ms (#364). A page that never gets there (not a sheet) still gets the 900 ms.
+  const ready = await page.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('#menubtn')
+    && document.fonts.status === 'loaded' && !document.getAnimations().some(a => a.playState === 'running' && a.timeline === document.timeline && a.effect && a.effect.getTiming().iterations !== Infinity), null, { timeout: 5000 }).then(() => true, () => false);
+  if (ready) await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  else await page.waitForTimeout(900);
   page.close2 = () => ctx.close();
   return page;
 }
@@ -90,7 +96,10 @@ async function openSheet(browser, sheet, width = 390, scheme = 'dark') {
 const wait = async (page, ms = ROLL_MS) => {
   try { await page.waitForFunction(() => !(typeof cur !== 'undefined' && cur && cur.veil) && !document.querySelector('#dock .roll.rolling'), null, { timeout: ms * 3 }); }
   catch (_) {}
-  await page.waitForTimeout(400);
+  // then until the result's own animations end (looping and scroll-driven ones aside), at most the old fixed 400 ms (#364)
+  await page.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' && a.timeline === document.timeline
+    && a.effect && a.effect.getTiming().iterations !== Infinity), null, { timeout: 400, polling: 'raf' }).catch(() => {});
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))).catch(() => {});
 };
 // Waits until the element sel (if it is there) stands still: no CSS animation or transition running on it, inside it
 // or on a box around it, then the same position and size two frames in a row. Why: a fixed pause after a tap is too short

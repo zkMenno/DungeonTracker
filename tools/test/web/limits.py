@@ -8,6 +8,9 @@ ok = True
 # Prints PASS/FAIL for one check and remembers a failure.
 def check(name, cond):
     global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name)
+# The limits must be on for this test: a server started with the test switch (DT_TEST_NO_LIMITS, server/limits_switch.go,
+# #365) says so on every answer, and this test refuses to run against it (tools/test.sh starts the server again first).
+check('the server under test has its rate limits on (no X-Test-Limits: off)', urllib.request.urlopen(B + '/api/health').headers.get('X-Test-Limits') != 'off')
 # GET a path: (status, headers), errors included.
 def get(path):
     try:

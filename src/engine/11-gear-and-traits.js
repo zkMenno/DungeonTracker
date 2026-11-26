@@ -89,8 +89,7 @@ function itemLeft(n){
 // "×3" (or "1 bag" for ball bearings)
 function itemCountTxt(n){ const k = itemLeft(n); return n==='Ball Bearings' ? (k===1 ? '{{gear.items.bagOne n='+k+'}}' : '{{gear.items.bagMany n='+k+'}}') : '×'+k; }
 // the "use one" button for a consumable ('' if it has none); disabled when none are left
-// (a healing potion that's left: "✍️ I rolled it" beside it, §6c mineBtn)
-function useBtn(n, cls){ return CONSUMABLE[n] ? (healPotion(n) && itemLeft(n) ? mineBtn('data-act="useitem" data-item="'+esc(n)+'"', n) : '')+'<button class="btn '+(cls||'small')+'" data-act="useitem" data-item="'+esc(n)+'" data-invbtn="'+esc(n)+'"'+(itemLeft(n)?'':' disabled')+'>'+CONSUMABLE[n]+'</button>' : ''; }
+function useBtn(n, cls){ return CONSUMABLE[n] ? '<button class="btn '+(cls||'small')+'" data-act="useitem" data-item="'+esc(n)+'" data-invbtn="'+esc(n)+'"'+(itemLeft(n)?'':' disabled')+'>'+CONSUMABLE[n]+'</button>' : ''; }
 // "🎒 You have ×n [use]" row inside an item's glossary bubble or drawer ('' if the term isn't in the inventory)
 function invBlock(term){
   const n = invName(term); if (!n) return '';

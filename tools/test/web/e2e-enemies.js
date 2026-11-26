@@ -6,7 +6,7 @@
 // formula is refused in the form, worst-case names stay inside the screen, remove and clear ask first, and the fight
 // survives a reload. Phase 3: a device list moves onto the account, two browsers as one DM share the fight live, and
 // a seated player sees "Bloodied" and no numbers. Run: node tools/test/web/e2e-enemies.js [server URL], or as part of bash tools/test.sh web.
-const { chromium } = require('playwright'), watch = require('./watch');
+const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 (async () => {
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
@@ -17,7 +17,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.goto(B + '/#signin'); await d.fill('input[name=email]', 'foes' + t + '@example.test'); await d.evaluate(() => { document.querySelector('.pwbox').open = true; }); await d.fill('input[name=password]', 'Passw0rd-x1');
   await d.evaluate(watch.makeAccount); await d.click('#pwgo'); await d.waitForSelector('#add');
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
-  await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Cellar of Rats'); await d.click('#dmmakego'); await d.waitForSelector('#dmfoes');
+  await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Cellar of Rats'); await d.click('#dmmakego'); await d.waitForSelector('#dmfoes', { state: 'attached' }); await dmTab(d, 'combat');
   const overflow = () => d.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
 
   // ── an empty start ──
@@ -51,7 +51,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…and yes takes it out', (await names()).length === 3);
 
   // ── initiative: a group rolls once, one turn-order row ──
-  await d.click('#dmfight'); await d.waitForSelector('#dmturns');
+  await d.click('#dmfight'); await d.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d, 'combat');
   await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 1, null, { timeout: 15000 });
   const row = await d.evaluate(() => ({ n: document.querySelector('#dmturns .dmtn').textContent, t: +document.querySelector('#dmturns .dmtt').textContent }));
   ok('Roll initiative: one row for the three goblins (d20 + 2)', /Goblin ×3/.test(row.n) && row.t >= 3 && row.t <= 22, row);
@@ -76,8 +76,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.click('[data-foedmg]'); await d.waitForSelector('.foedmg');
   const dm = await d.evaluate(() => +document.querySelector('.foedmg b').textContent);
   ok('Damage: 3 to 8, or 5 to 14 on a critical', dm >= 3 && dm <= 14, dm);
+  await dmTab(d, 'rolls');   // (#357: the feed is in the Rolls tab)
   await d.waitForFunction(() => /Goblin 2: Scimitar/.test(document.querySelector('#dmfeed').textContent), null, { timeout: 8000 });
   ok('the DM feed has both rolls, marked as behind the screen', await d.evaluate(() => /Goblin 2: Scimitar damage/.test(document.querySelector('#dmfeed').textContent) && document.querySelector('#dmfeed .rlrow.dmonly, #dmfeed .rlrow')));
+  await dmTab(d, 'combat');
   await d.click('[data-foemode]');
   ok('Advantage: the switch cycles Normal, Advantage, Disadvantage', await d.evaluate(() => /Advantage/.test(document.querySelector('[data-foemode]').textContent)));
   await d.click('[data-foeatk$=":1"]'); await d.waitForFunction(() => /Shortbow/.test((document.querySelector('.foeres') || {}).textContent || ''));
@@ -280,7 +282,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const m = await page(390); await signIn(m, mEmail, true);
   await m.evaluate(() => localStorage.setItem('dm-foes-lib', JSON.stringify([{ id: 'oldrat1', name: 'Old Rat', ac: 12, hp: 10, ib: 1, atk: [{ n: 'Bite', hit: 3, dmg: '1d4+1' }] }])));
   await m.goto(B + '/dm.html'); await m.waitForSelector('#dmmake');
-  await m.evaluate(() => { document.querySelector('#dmmake').open = true; }); await m.fill('#dmname', 'Sewer run'); await m.click('#dmmakego'); await m.waitForSelector('#dmfoes');
+  await m.evaluate(() => { document.querySelector('#dmmake').open = true; }); await m.fill('#dmname', 'Sewer run'); await m.click('#dmmakego'); await m.waitForSelector('#dmfoes', { state: 'attached' }); await dmTab(m, 'combat');
   ok('phase 3: the list from before (on this device only) is still there after the move', await m.evaluate(() => /Old Rat/.test(document.querySelector('#dmlib').textContent)));
   const code = await m.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
   const pl = await page(390); await signIn(pl, 'foep' + t + '@example.test', true);
@@ -289,7 +291,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await pl.waitForFunction(() => SR.table && SR.table.kind === 'code' && SR.unsub, null, { timeout: 10000 }).catch(() => {}); await pl.evaluate(() => goTab(TABS[0][0]));
   await m.reload(); await m.waitForSelector('[data-foeadd]'); await m.waitForTimeout(800);
   await m.click('[data-foeup]'); await m.click('[data-foeadd]');
-  await m.click('#dmfight'); await m.waitForSelector('#dmturns');
+  await m.click('#dmfight'); await m.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(m, 'combat');
   await m.click('#foeinit'); await m.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 1, null, { timeout: 15000 });
   const strip = () => pl.evaluate(() => { const s = document.querySelector('#turnstrip .turnstrip'); return s ? s.textContent.replace(/\s+/g, ' ') : ''; });
   await pl.waitForSelector('#turnstrip .turnbar', { timeout: 15000 }); await pl.click('#turnstrip .turnbar'); await pl.waitForSelector('#turnlist');
@@ -303,7 +305,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…and the player can\'t list the DM\'s enemies or fight (nothing comes back)', leak.every(x => x === 0 || /^err(403|404)$/.test(x)), leak);
 
   const m2 = await page(1280); await signIn(m2, mEmail, false);
-  await m2.goto(B + '/dm.html'); await m2.waitForSelector('.foerow'); await m2.waitForTimeout(800);
+  await m2.goto(B + '/dm.html#combat'); await m2.waitForSelector('.foerow'); await m2.waitForTimeout(800);
   ok('phase 3: the DM\'s laptop has the list (moved from the phone) and the same fight', await m2.evaluate(() => /Old Rat/.test(document.querySelector('#dmlib').textContent)
     && [...document.querySelectorAll('.foerow .foename')].map(x => x.textContent).join() === 'Old Rat 1,Old Rat 2' && /5\s*\/\s*10/.test(document.querySelector('.foerow .foehp').textContent)));
   await m2.evaluate(() => document.querySelectorAll('.foerow .foehead')[1].click()); await m2.fill('#foeamt', '3'); await m2.click('[data-foehurt]');   // Old Rat 2: 7 / 10
@@ -321,7 +323,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…and after a reload the phone still has all the changes', await m.evaluate(() => /4\s*\/\s*10/.test(document.querySelectorAll('.foerow .foehp')[0].textContent) && /7\s*\/\s*10/.test(document.querySelectorAll('.foerow .foehp')[1].textContent)));
   // ✕ (take a character off) refused by the server (sweep #70 for #64): a message, and Pip is still seated
   await m.route('**/api/tables/kick', r => r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ status: 500, message: 'Something went wrong.', data: {} }) }));
-  await m.click('[data-kick]'); await m.click('#dmaskyes'); await m.waitForSelector('.dmtable .dmmsg', { timeout: 10000 }).catch(() => {});
+  await dmTab(m, 'settings'); await m.click('[data-kick]'); await m.click('#dmaskyes'); await m.waitForSelector('.dmtable .dmmsg', { timeout: 10000 }).catch(() => {});
   ok('#64: ✕ fails (500): a message says so, and the player is still at the table', await m.evaluate(() => /went wrong/.test((document.querySelector('.dmtable .dmmsg') || {}).textContent || '') && !!document.querySelector('[data-kick]')));
   await m.unroute('**/api/tables/kick');
   for (const p of [m, m2, pl]) ok('phase 3: no page errors (' + (p === m ? 'phone' : p === m2 ? 'laptop' : 'player') + ')', !p.errs.length, p.errs);
@@ -332,14 +334,14 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const q = await page(390); await signIn(q, 'foet' + t + '@example.test', true);
   const topics = []; q.on('request', r => { if (r.method() === 'POST' && /\/api\/realtime$/.test(r.url())) { try { topics.push(JSON.parse(r.postData()).subscriptions || []); } catch (_) {} } });
   await q.goto(B + '/dm.html'); await q.waitForSelector('#dmmake');
-  const qTable = async n => { if (await q.$('#dmanother')) { await q.click('#dmanother'); await q.waitForSelector('#dmmake'); }   // a second table: Run another campaign first (#322)
+  const qTable = async n => { if (await q.$('.dmtabs')) await dmTab(q, 'settings'); if (await q.$('#dmanother')) { await q.click('#dmanother'); await q.waitForSelector('#dmmake'); }   // a second table: Run another campaign first (#322)
     await q.evaluate(() => { const m = document.querySelector('#dmmake'); if (m) m.open = true; }); await q.fill('#dmname', n); await q.click('#dmmakego');
-    await q.waitForFunction(x => ((document.querySelector('.dmtable .sech') || {}).textContent || '').includes(x), n); };
+    await q.waitForFunction(x => ((document.querySelector('.dmname') || {}).textContent || '').includes(x), n); await dmTab(q, 'combat'); };
   const qFoes = async () => { if (!await q.$('[data-foeadd]')) { await q.click('#foenew'); await q.fill('#foename', 'Goblin'); await q.fill('#foehp', '7'); await q.fill('#foean0', 'Scimitar'); await q.fill('#foeah0', '4'); await q.fill('#foead0', '1d6+2'); await q.click('#foesave'); await q.waitForSelector('[data-foeadd]'); }
     await q.click('[data-foeup]'); await q.click('[data-foeup]'); await q.click('[data-foeadd]'); await q.waitForSelector('.foerow'); await q.waitForTimeout(900); };   // 3 copies; the fight is sent
   await qTable('Keep A'); await qFoes(); await qTable('Keep B'); await qFoes();
-  const pickT = async n => { const id = await q.evaluate(x => [...document.querySelectorAll('#dmpick option')].find(o => o.textContent === x).value, n); await q.selectOption('#dmpick', id);
-    await q.waitForFunction(x => ((document.querySelector('.dmtable .sech') || {}).textContent || '').includes(x), n); await q.waitForTimeout(1500); };
+  const pickT = async n => { await dmTab(q, 'settings'); const id = await q.evaluate(x => [...document.querySelectorAll('#dmpick option')].find(o => o.textContent === x).value, n); await q.selectOption('#dmpick', id);
+    await q.waitForFunction(x => ((document.querySelector('.dmname') || {}).textContent || '').includes(x), n); await q.waitForTimeout(1500); await dmTab(q, 'combat'); };
   await pickT('Keep A'); await pickT('Keep B'); await pickT('Keep A');
   const last = topics[topics.length - 1] || [], ff = last.filter(x => /^foe_fights\//.test(x)), rf = last.filter(x => /^roll_feeds\//.test(x));
   ok('#64: switching tables twice leaves one fight subscription (and the two roll feeds of the table showing)', ff.length === 1 && rf.length === 2, last);
