@@ -269,7 +269,6 @@ elif [ -x "$PB_BIN" ]; then
   t foestest "DM's enemies on the account (server: only the owner, only the table's DM; players get bloodied yes/no)" python3 tools/test/web/foestest.py "$B"
   t dmreadtest "the campaign DM reads shared sheets (server: Party and Public only, read-only, follows the DM seat)" python3 tools/test/web/dmreadtest.py "$B"
   t deletetest "account delete (server: a DM and table maker leaves nothing behind; the other player's table still works)" python3 tools/test/web/deletetest.py "$B"
-  t emailhinttest "email change (server: a taken and a free address get the same answers, #381)" python3 tools/test/web/emailhinttest.py "$B"
   t ownfontstest "own fonts and three.js (the claude.ai sheets load nothing from Google Fonts or cdnjs, #381)" python3 tools/test/web/ownfontstest.py "$B"
   t sweeptest "sweep #70 gaps (server: parallel code requests, outside-login fields, feedback rules, markup in notes)" python3 tools/test/web/sweeptest.py "$B"
   t privacytest "privacy page promises (server: feedback 12 months, staff log forgets a deleted account, no social names)" python3 tools/test/web/privacytest.py "$B"
@@ -291,6 +290,8 @@ elif [ -x "$PB_BIN" ]; then
   t admintest "site admin (staff accounts, two-step sign-in, invites)" python3 tools/test/web/admintest.py "$B"
   t signintest "player sign-in log (server: own rows only, no API writes, 90 days, staff read)" python3 tools/test/web/signintest.py "$B"
   t tidytest "server tidy (notes refuse unclosed tags, account codes one a minute at once, live codes survive the clean-up; #88)" python3 tools/test/web/tidytest.py "$B"
+  # after the fake mail server starts (above): its codes go out by mail
+  t emailhinttest "email change (server: a taken and a free address get the same answers, #381)" python3 tools/test/web/emailhinttest.py "$B"
   t accounttest "account (first-password window, sign out everywhere, remove password; #93)" python3 tools/test/web/accounttest.py "$B"
   t signuptest "sign-up shows no one's account (a used and an unused address answer alike; #45)" python3 tools/test/web/signuptest.py "$B"
   t oauthtest "outside logins (OAuth2 against a fake provider)" python3 tools/test/web/oauthtest.py "$B"
