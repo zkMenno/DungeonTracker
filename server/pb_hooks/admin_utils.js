@@ -64,7 +64,10 @@ module.exports.forgetPlayer = function forgetPlayer(id, app) {
   try {
     (app || $app).db().newQuery("UPDATE admin_log SET target = {:gone}, detail = '' WHERE player = {:id}")
       .bind({ gone: "{{plain:server.admin.deletedAccount}}", id: id }).execute();
-  } catch (err) { $app.logger().warn("admin_log forget failed", "error", String(err)); }
+  } catch (err) {
+    $app.logger().warn("admin_log forget failed", "error", String(err));
+    if (app) throw err;   // inside the account delete (admin.pb.js): the delete fails too, so no row is left unblanked
+  }
 };
 
 // ── Authenticator app codes (TOTP, RFC 6238: HMAC-SHA1, 30 seconds, 6 digits) ────────────────────────────────
