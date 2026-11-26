@@ -21,7 +21,9 @@
 # PocketBase for the tests comes from the Dockerfile's own `pb` stage through the image build's layer cache (the cache
 # and setup-go actions aren't allowed), so the tests run the exact binary that ships and skip the Go compile when
 # server/ is unchanged. The garden template's PostGIS and worker parts are gone (dnd is PocketBase only).
-# Repository secrets: SSH_HOST, SSH_USER, SSH_KEY, SSH_KNOWN_HOSTS (same values as the infra repo).
+# Repository secrets: SSH_HOST, SSH_USER, SSH_KNOWN_HOSTS (same values as the infra repo). SSH_KEY comes from the job's
+# environment (#318, 26 Nov 2026): in `staging` (build-deploy) the staging-only key, scope dnd-staging; in `production`
+# (prebuilt, main → live) the live key. An environment secret wins over the old repository SSH_KEY until Menno removes it.
 #
 # Images are tagged with the commit sha only (no `latest`): the server's .env names the exact build it runs.
 # Token scope: GITHUB_TOKEN gets nothing by default; each job asks for what it needs. Only build-deploy may push
@@ -220,7 +222,7 @@ jobs:
       github.ref == 'refs/heads/staging'
     runs-on: ubuntu-24.04-arm             # native Arm build: matches the CAX31 server, no emulation
     timeout-minutes: 15
-    environment: production
+    environment: staging                # the staging-only deploy key (#318); prebuilt keeps production
     permissions: { contents: read, packages: write }   # the only job that can push to GHCR
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
