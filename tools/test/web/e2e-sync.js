@@ -225,7 +225,9 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await p.waitForTimeout(2000);
   const play = (await api('/api/collections/play/records?filter=' + encodeURIComponent('character="' + cid + '"'), { headers: { Authorization: su } })).items[0];
   await api('/api/collections/play/records/' + play.id, { method: 'PATCH', headers: { Authorization: su }, body: JSON.stringify({ state: Object.assign({}, play.state, { part: FAR }) }) });
-  await p.waitForTimeout(8000); await p.waitForSelector('#vitals');
+  // until the reload comes (it was a fixed 8 s; #364), at most those 8 s
+  for (const end = Date.now() + 8000; loads < 1 && Date.now() < end;) await new Promise(r => setTimeout(r, 100));
+  await p.waitForSelector('#vitals');
   ok('a false newer part: the page reloads once to look', loads === 1, loads);
   await watch.saved(p); await p.evaluate(() => { S.hp -= 2; save(); }); await watch.saved(p);
   const mineHp = await p.evaluate(() => ({ hp: S.hp, part: DATA.partAt || '' }));
