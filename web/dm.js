@@ -203,7 +203,7 @@
 
   // ── Enemies (web/dm-foes.js, loaded before this file): the fight list and My enemies; a downed enemy leaves the turn order
   const foes = window.DMFoes.init({ api, pb, err: errText, esc, store, secH: (e, t) => secH(e, t), root: box, table: () => st.cur && st.cur.id,
-    repaint: () => keepFocus(() => swap('dmfoes', () => foes.card())), order: () => { paintTurns(); return turnsSend(); } });
+    repaint: () => keepFocus(() => swap('dmfoes', () => foes.card())), order: again => { if (again) st.again = true; paintTurns(); return turnsSend(); } });   // again: send even if unchanged (#356, dm-foes.js fightSend)
   // ── The DM journal and the party log (web/dm-journal.js, loaded before this file; #339)
   const journal = window.DMJournal.init({ api, pb, esc, failText, secH: (e, t) => secH(e, t), root: box, table: () => st.cur,
     repaint: () => keepFocus(() => swap('dmjournal', () => journal.card())) });
@@ -479,20 +479,20 @@
     if (!st.cur || !st.loaded.table || !st.loaded.dm || st.sending) return;
     const T = turnsGet(), body = turnsPublic(), was = st.unsent;
     if (!T.on && !T.at) return;
-    const sig = st.cur.id + JSON.stringify(body);
-    if (sig === st.sent) { st.unsent = false; if (was) paintTurns(); return; }
+    const sig = st.cur.id + JSON.stringify(body), again = st.again; st.again = false;
+    if (sig === st.sent && !again) { st.unsent = false; if (was) paintTurns(); return; }
     if (st.refused === sig) return;   // the server said no to exactly this; a change tries again
     st.sending = true; const tid = st.cur.id, wasRefused = st.refused;
     clearTimeout(st.retry);
     try { await api('/api/tables/turns', { table: tid, turns: body }); if (st.cur && st.cur.id === tid) { st.sent = sig; st.unsent = false; st.refused = ''; st.wait = 0; } }
     catch (e) {
       const s = e && e.status;
-      if (!s || s === 429 || s >= 500) { st.unsent = true; st.wait = Math.min(60000, st.wait ? st.wait * 2 : 5000); st.retry = setTimeout(turnsSend, st.wait); }
+      if (!s || s === 429 || s >= 500) { if (again) st.again = true; st.unsent = true; st.wait = Math.min(60000, st.wait ? st.wait * 2 : 5000); st.retry = setTimeout(turnsSend, st.wait); }
       else { st.unsent = false; st.refused = sig; }
     }
     st.sending = false;
     if (st.unsent !== was || st.refused !== wasRefused) paintTurns();
-    if (!st.unsent && st.cur && st.cur.id + JSON.stringify(turnsPublic()) !== st.sent) turnsSend();   // changed while sending
+    if (!st.unsent && st.cur && (st.again || st.cur.id + JSON.stringify(turnsPublic()) !== st.sent)) turnsSend();   // changed (or asked again, #356) while sending
   }
   addEventListener('online', () => { st.wait = 0; turnsSend(); });
   // The server's copy is newer than this device's (the DM moved on from another device): take its fight, round and turn
