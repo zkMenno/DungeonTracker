@@ -572,8 +572,18 @@ function offlineBadge() {
   };
   // stale: on an old copy past its reload cap, with writes held (the boot code above): a message and a Reload
   // button, shown until the page goes, online or not. Built once (a rebuilt role=alert would be read out again).
-  let stale = false;
+  // signin: signed out while the sheet is open, with writes held ('dt-signin' from sheetDb, #390): a message and a
+  // Sign in button, shown until the page goes. The button signs out here first (forcedOut keeps the unsent changes),
+  // then opens sign-in, which comes back to this sheet; that sends what waited.
+  let stale = false, signin = false;
   const set = () => {
+    if (signin && !stale) { if (!b.classList.contains('signin')) { b.classList.add('signin'); b.setAttribute('role', 'alert'); b.textContent = '';
+      const t = document.createElement('span'), btn = document.createElement('button');
+      t.textContent = '{{plain:common.sheetLoad.signInToSave}}'; btn.type = 'button'; btn.className = 'offre'; btn.textContent = '{{plain:common.sheetLoad.signInButton}}';
+      btn.onclick = () => { try { window.forcedOut(window.SHEET && window.SHEET.pb); } catch (_) {} location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); };
+      b.append(t, btn); }
+      b.hidden = false; requestAnimationFrame(fit); return; }
+    if (b.classList.contains('signin')) { b.classList.remove('signin'); b.setAttribute('role', 'status'); }
     if (stale) { if (!b.classList.contains('stale')) { b.classList.add('stale'); b.setAttribute('role', 'alert'); b.textContent = '';
       const t = document.createElement('span'), btn = document.createElement('button');
       t.textContent = '{{plain:common.sheetLoad.staleNotSaving}}'; btn.type = 'button'; btn.className = 'offre'; btn.textContent = '{{plain:common.sheetLoad.staleReload}}';
@@ -586,6 +596,7 @@ function offlineBadge() {
   addEventListener('resize', () => requestAnimationFrame(fit));
   setTimeout(fit, 600);   // once the sheet (and its header) is drawn
   window.addEventListener('offline', set);
+  window.addEventListener('dt-signin', () => { signin = true; set(); });
   window.addEventListener('dt-unsent', e => { const d = e.detail || {}, had = unsent.size; if (d.on) unsent.add(d.what); else unsent.delete(d.what); if (!had !== !unsent.size) set(); });
   window.addEventListener('online', () => { set(); try { if (typeof save === 'function') save(); } catch (_) {} });   // eslint-disable-line no-undef
   set(); document.body.appendChild(b);
@@ -624,6 +635,29 @@ function sheetDb(pb, ch, me, mine) {
   // only the note fields a player writes; the server sets the rest
   const noteFields = n => { const o = {}; ['text', 'kind', 'done', 'at', 'session', 'stitle'].forEach(k => { if (k in n) o[k] = n[k]; }); return o; };
 
+  // Signed out while the sheet is open (#390: the login expired, or was ended elsewhere). PocketBase then doesn't
+  // answer 401: the save is simply refused (a new note 400, an edit or the tracker 404, as for a guest). Taken as a
+  // refusal, the note queue moved the notes to note-failed and the tracker stopped trying, both with the "isn't saving"
+  // bar gone. So a refused write first asks once whether the login still holds (one authRefresh, not again within a
+  // minute of a good one): refused too (loginGone) → held: nothing more is sent, every change stays on this device
+  // (queued notes, the tracker marked unsent), and the "Sign in to keep saving" bar shows until the page goes ('dt-signin',
+  // heard by offlineBadge). After signing in again, the same account's sheet sends them (forcedOut keeps unsent changes).
+  // authGone(e) → 'held' (signed out), 'retry' (the check itself didn't get through: try the write again later) or ''
+  // (the login is fine: a real refusal).
+  let held = false, loginOkAt = 0;
+  const authGone = async e => {
+    if (held) return 'held';
+    if (!e || ![400, 401, 403, 404].includes(e.status)) return '';
+    if (Date.now() - loginOkAt < 60000) return '';
+    try { await pb.collection('users').authRefresh({ requestKey: null }); loginOkAt = Date.now(); return ''; }
+    catch (e2) {
+      if (!window.loginGone(e2)) return e2 && e2.status && e2.status < 500 && e2.status !== 429 ? '' : 'retry';
+      held = true; try { dispatchEvent(new CustomEvent('dt-signin')); } catch (_) {}
+      return 'held'; }
+  };
+  // what play.set throws while held: a refusal (not retried), so the engine keeps the change marked unsent
+  const heldErr = () => Object.assign(new Error('signed_out'), { status: 401, held: true });
+
   // The tracker: one "play" record per character. playId is found on first use. sent holds the last few trackers this
   // page saved, so onSnapshot can skip the realtime echo of our own saves: an old echo that arrives after a newer save
   // would otherwise look like another device going back in time. Other devices' saves always come through, even
@@ -637,6 +671,8 @@ function sheetDb(pb, ch, me, mine) {
   const seen = r => { rev = r && typeof r.rev === 'number' ? r.rev : null; };
   // a refused save: thrown to the engine with .stale, so pushPlay knows to read, merge and try again
   const stale = () => Object.assign(new Error('play_stale'), { stale: true });
+  // a refused tracker save: signed out → the held error; the check didn't get through → a network error (tried again)
+  const signedOutErr = async e => { const a = await authGone(e); return a === 'held' ? heldErr() : a === 'retry' ? Object.assign(new Error('auth_check'), { status: 0 }) : e; };
   // Realtime on the one play record (topic play/<id>), not play/*: with a wildcard the server checks every page
   // subscribed to play/* against every save anyone makes, which grows with players × saves. The record id is known
   // once the first read finds it, or once the owner's first save creates it (the engine saves at once when there is
@@ -655,17 +691,18 @@ function sheetDb(pb, ch, me, mine) {
     // save the tracker (creates the record the first time); does nothing on someone else's sheet
     async set(state) {
       if (!mine) return;                                    // shared sheets are read-only
+      if (held) throw heldErr();
       sent.push(JSON.stringify(state)); if (sent.length > 5) sent.shift();
       const find = async () => { try { const r = await pb.collection('play').getFirstListItem(byChar, { requestKey: null, query: Q() }); playId = r.id; seen(r); } catch (_) {} };
       if (!playId) await find();
       if (playId) {
         try { seen(await pb.collection('play').update(playId, rev === null ? { state } : { state, rev }, { requestKey: null })); }
-        catch (e) { if (e && e.status === 409) throw stale(); throw e; }
+        catch (e) { if (e && e.status === 409) throw stale(); throw await signedOutErr(e); }
       } else {
         // the first save creates the record; if another device created it in the same moment (one per character), this
         // one is refused: find that record and let the engine merge and save again as an update
         try { const r = await pb.collection('play').create({ character: ch.id, state }, { requestKey: null }); playId = r.id; seen(r); }
-        catch (e) { if (e && e.status === 400) { await find(); if (playId) throw stale(); } throw e; }
+        catch (e) { if (e && e.status === 400) { await find(); if (playId) throw stale(); } throw await signedOutErr(e); }
       }
       watch(playId);
     },
@@ -704,10 +741,18 @@ function sheetDb(pb, ch, me, mine) {
   const retryLater = () => { clearTimeout(retryTimer); const ms = RETRY_MS[Math.min(retryStep, RETRY_MS.length - 1)]; retryStep++;
     retryTimer = setTimeout(() => { retryTimer = null; flush(); }, ms); unsentBar(true); };
   const retryDone = () => { clearTimeout(retryTimer); retryTimer = null; retryStep = 0; unsentBar(false); };
-  // the queue in localStorage: read, add one write, run one write
+  // the queue in localStorage: read, add one write, run one write. Every queued write carries its own id (qid, #390):
+  // the sheet can be open in two tabs that share this queue, so a sent write is taken off by its id, never as "the
+  // first one" (which, after the other tab's flush, can be a write nobody sent yet). A write queued by an older page
+  // has none: it gets one before it is sent (flushQueue).
   const queue = () => { try { return JSON.parse(localStorage.getItem(QKEY)) || []; } catch (_) { return []; } };
+  const qid = op => { if (!op.qid) op.qid = id15(); return op; };
   // (a full device can't queue: thrown, so the engine puts the note back and says it couldn't be saved)
-  const enqueue = op => { localStorage.setItem(QKEY, JSON.stringify(queue().concat([op]))); };
+  const enqueue = op => { localStorage.setItem(QKEY, JSON.stringify(queue().concat([qid(op)]))); };
+  const unqueue = id => localStorage.setItem(QKEY, JSON.stringify(queue().filter(x => x.qid !== id)));
+  // One flush at a time across this device's tabs (navigator.locks; the lock is named after the queue). A browser
+  // without it (Safari before 15.4) still loses nothing: the ids above; at worst a write goes twice, which settled() takes as done.
+  const oneTab = fn => (navigator.locks && navigator.locks.request ? navigator.locks.request(QKEY, fn) : fn());
   const run = op => op.op === 'create' ? pb.collection('notes').create(op.data, { requestKey: null })
     : op.op === 'update' ? pb.collection('notes').update(op.id, op.data, { requestKey: null }) : pb.collection('notes').delete(op.id, { requestKey: null });
   // Send a write now; offline (or on a network error) queue it instead. A server refusal is thrown to the engine.
@@ -718,12 +763,16 @@ function sheetDb(pb, ch, me, mine) {
   // answer joins the queue too, and a failed one goes to the front of the queue, before any made after it. Otherwise a
   // slow 5xx could let a delete overtake its create (and the create would bring the note back).
   let flushing = false, sending = false;
+  // Signed out (authGone, above): the write joins the queue instead of being refused, and waits for a new login.
   const tryOrQueue = async op => {
-    if (!navigator.onLine) return enqueue(op);
+    if (!navigator.onLine || held) return enqueue(op);
     if (queue().length || flushing || sending) { enqueue(op); return flush(); }
-    sending = true; let failed = false;
-    try { await run(op); } catch (e) { if (!net(e)) throw e; localStorage.setItem(QKEY, JSON.stringify([op].concat(queue()))); failed = true; }
-    finally { sending = false; if (failed) { if (navigator.onLine) retryLater(); } else if (queue().length) flush(); }
+    sending = true; let failed = false, out = false;
+    try { await run(op); } catch (e) {
+      const a = net(e) ? 'retry' : await authGone(e);
+      if (!a) throw e;
+      localStorage.setItem(QKEY, JSON.stringify([qid(op)].concat(queue()))); failed = a === 'retry'; out = a === 'held'; }
+    finally { sending = false; if (failed) { if (navigator.onLine) retryLater(); } else if (!out && queue().length) flush(); }
   };
   // Send the queued writes in order, stopping at the first network error (the rest wait for the next try).
   // A write the server refuses (not a network problem) is kept aside in note-failed-<id> (the last 50) instead of
@@ -746,14 +795,20 @@ function sheetDb(pb, ch, me, mine) {
     return ''; };
   // (a device too full to take the sent write off the queue: no retrying, it would resend that write every minute)
   const flush = async () => { if (flushing || sending || !navigator.onLine) return; flushing = true; let how;
-    try { how = await flushQueue(); } finally { flushing = false; }
+    try { how = await oneTab(flushQueue); } finally { flushing = false; }
+    if (how === 'held') { retryDone(); return; }   // signed out (authGone): the sign-in bar shows instead; nothing to try until a new login
     if (!queue().length || how === 'full') retryDone(); else if (navigator.onLine) retryLater(); };
   const flushQueue = async () => {
-    for (let q = queue(); q.length; q = queue()) { try { await run(q[0]); } catch (e) { if (net(e)) break;
-        const how = await settled(q[0], e, q.slice(1)); if (how === 'retry') break;
+    for (let q = queue(); q.length; q = queue()) {
+      const op = q[0];
+      if (!op.qid) { try { localStorage.setItem(QKEY, JSON.stringify([qid(op)].concat(q.slice(1)))); } catch (_) { return 'full'; } }
+      if (held) return 'held';
+      try { await run(op); } catch (e) { if (net(e)) break;
+        const a = await authGone(e); if (a === 'held') return 'held'; if (a === 'retry') break;   // signed out meanwhile: the write stays queued (#390)
+        const how = await settled(op, e, q.slice(1)); if (how === 'retry') break;
         if (!how)
-        try { const k = QKEY.replace('note-queue-', 'note-failed-'), f = JSON.parse(localStorage.getItem(k) || '[]'); f.push(Object.assign({ err: String((e && e.message) || e) }, q[0])); localStorage.setItem(k, JSON.stringify(f.slice(-50))); } catch (_) {} }
-      try { localStorage.setItem(QKEY, JSON.stringify(queue().slice(1))); } catch (_) { return 'full'; } } };
+        try { const k = QKEY.replace('note-queue-', 'note-failed-'), f = JSON.parse(localStorage.getItem(k) || '[]'); f.push(Object.assign({ err: String((e && e.message) || e) }, op)); localStorage.setItem(k, JSON.stringify(f.slice(-50))); } catch (_) {} }
+      try { unqueue(op.qid); } catch (_) { return 'full'; } } };
   window.addEventListener('online', () => flush()); flush();
 
   // A live note list (oldest first) for one filter, as an onSnapshot(cb, err) function: loaded once, then loaded again
@@ -766,7 +821,7 @@ function sheetDb(pb, ch, me, mine) {
   const liveNotes = (filter, topic, shape) => (cb, err) => {
     let rows = null, loading = false, again = false, timer = null, unsub = null, gone = false;
     const send = () => { if (!gone && rows) cb({ docs: [...rows.values()].map(r => ({ id: r.id, data: () => shape(r) })) }); };
-    const load = () => { loading = true;
+    const load = () => { if (held && rows) return; loading = true;   // signed out: a reload would read an empty list (as a guest)
       pb.collection('notes').getFullList({ filter, sort: 'at', requestKey: null, query: Q() })
         .then(list => { rows = new Map(list.map(r => [r.id, r])); send(); })
         .catch(e => { if (err && !gone) err(e); })   // a closed list (the player switched tabs) reports nothing

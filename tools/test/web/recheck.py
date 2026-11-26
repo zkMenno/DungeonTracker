@@ -95,6 +95,32 @@ try:
     req('GET','/api/ddb/900000091',tok=t1)   # ☰ Pull reads the sheet through the server first, as the browser does
     s,x = req('PATCH','/api/collections/characters/records/'+mara['id'],{'data':{'id':900000091,'n':1}},t1)
     s2,y = req('GET','/api/collections/characters/records/'+tobin['id'],tok=t1); check('pulling again after rejoining puts her back in the party', s==200 and x.get('campaign')==str(CAMP) and s2==200)
+    # #390, D&D Beyond changing its answer's shape (still 200): a campaign without dmUserId, or a sheet without the
+    # campaign key, must change no table and no character. The run's own log line says why it stopped (ddb-drift).
+    # (the server keeps warnings only: the run's drift stop is one, "... in an unknown shape ...")
+    def drift_said(after, what):
+        s,l = req('GET','/api/logs?perPage=5&sort=-created&filter='+urllib.parse.quote("message~'%s' && created > '%s'" % (what, after)),tok=SU)
+        return bool((l or {}).get('items'))
+    def drift(cid, name, what):
+        a = copy.deepcopy(base); d = a['data']; d['id'] = cid; d['name'] = name
+        d['campaign'] = dict(d['campaign'], id=CAMP, name='Recheck Hollow', dmUserId=DMU, description='', characters=[])
+        if what == 'dm': del d['campaign']['dmUserId']
+        else: del d['campaign']
+        json.dump(a, open(os.path.join(D, '%d.json' % cid), 'w'))
+    fight = {'since': int(time.time()*1000), 'at': int(time.time()*1000), 'order': [], 'i': 0, 'round': 1}
+    req('PATCH','/api/collections/tables/records/'+T.get('id',''),{'dm':i3,'dm_ddb_user':DMU,'dm_how':'account','dm_checked':ago(15),'turns':fight},SU)
+    for cid, n in ((900000091,'Mara Shiftwell'),(900000092,'Tobin Stayfast')): drift(cid, n, 'dm')
+    t0 = ago(0); run(); r = until(lambda: drift_said(t0, 'campaign answer in an unknown shape'), 60)
+    s,x = req('GET','/api/collections/tables/records/'+T.get('id',''),tok=SU)
+    check('#390: a campaign answer without dmUserId stops the run (ddb-drift)', r)
+    check('…and changes no table: the DM, the proof\'s date and the fight stay', x.get('dm')==i3 and x.get('dm_ddb_user')==DMU and x.get('dm_checked','')[:10]==ago(15)[:10] and (x.get('turns') or {}).get('since')==fight['since'],
+        [x.get('dm'), x.get('dm_ddb_user'), x.get('dm_checked'), x.get('turns')])
+    for c in (mara,tobin): req('PATCH','/api/collections/characters/records/'+c['id'],{'checked':ago(15)},SU)
+    for cid, n in ((900000091,'Mara Shiftwell'),(900000092,'Tobin Stayfast')): drift(cid, n, 'char')
+    t0 = ago(0); run(); r = until(lambda: drift_said(t0, 'D&D Beyond answer in an unknown shape'), 60)
+    check('#390: a sheet answer without the campaign key stops the run (ddb-drift)', r)
+    check('…and no character leaves the party', camp_of(mara)==str(CAMP) and camp_of(tobin)==str(CAMP), [camp_of(mara), camp_of(tobin)])
+    s,x = req('GET','/api/collections/characters/records/'+tobin['id'],tok=t1); check('…so Mara still reads Tobin\'s party sheet', s==200)
 finally:
     for cid in (900000091,900000092,900000093): gone(cid)
 print('ALL PASS' if ok else 'SOME FAILED')
