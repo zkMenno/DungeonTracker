@@ -125,6 +125,8 @@
     "locked": "The DM has locked the map. Ask them to move it.",
     "notYourTurn": "In a fight, only the token whose turn it is can move. Wait for the turn order to come round.",
     "otherTurn": "In a fight you can only undo or redo this turn’s moves. Ask the DM for older ones.",
+    "turnUndo": "In a fight, only the DM and the player whose turn it is can undo or redo.",
+    "fogMoves": "While a map has fog, only the DM moves the grid or the maps.",
     "tooFar": "That’s further than your speed this turn. Tap Dash to go up to twice as far.",
     "noToken": "That token isn’t on the map any more. Reload the board.",
     "tooMany": "That’s a lot of moves at once. Wait a few seconds.",

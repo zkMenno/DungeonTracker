@@ -144,13 +144,14 @@ req('POST', '/api/tables/turns', {'table': T, 'turns': {'since': now, 'round': 1
 s, r = mv(ta, cb['id'], 31, 31); check('the next turn: the active token moves, here by another player for them', s == 200, r)
 s, r = mv(ta, ca['id'], 7, 4); check('…and the last one can\'t any more', s == 400, r)
 
-# ── Undo and redo: anyone at the table, one shared history ───────────────────────────────────
+# ── Undo and redo: one shared history; in a fight the DM and the turn's player only (#389) ───────────────────────────────────
 hist = lambda tok, d: req('POST', '/api/board/' + d, {'table': T}, tok)
 pos = lambda r, cid: [(t['x'], t['y']) for t in r['board']['tokens'] if t['id'] == cid][0]
 s, r = hist(tb, 'undo'); check('a player undoes the last move of this turn (Corwin back to where he was)', s == 200 and pos(r, cb['id']) == (30, 30) and r['done']['by'] == ia, r)
-s, r = hist(ta, 'redo'); check('another player redoes it', s == 200 and pos(r, cb['id']) == (31, 31), r)
-s, r = hist(ta, 'undo'); s2, r2 = hist(ta, 'undo'); check('in a fight a player can\'t undo a move from an earlier turn (400)', s == 200 and s2 == 400, [s, s2, r2])
-hist(ta, 'redo')
+s, r = hist(ta, 'redo'); check('in a fight another player can\'t redo it (403: only the DM and the player whose turn it is, Menno 26 Nov, #389)', s == 403, r)
+s, r = hist(tb, 'redo'); check('…the player whose turn it is redoes it', s == 200 and pos(r, cb['id']) == (31, 31), r)
+s, r = hist(tb, 'undo'); s2, r2 = hist(tb, 'undo'); check('in a fight a player can\'t undo a move from an earlier turn (400)', s == 200 and s2 == 400, [s, s2, r2])
+hist(tb, 'redo')
 req('POST', '/api/tables/turns', {'table': T, 'turns': None}, td)   # the fight ends: free mode again
 s, r = hist(tb, 'undo'); check('outside a fight anyone undoes any move', s == 200, r)
 hist(tb, 'redo')
