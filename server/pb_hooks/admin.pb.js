@@ -419,7 +419,7 @@ routerAdd("POST", "/api/admin/users/{id}/{action}", (e) => {
   const body = e.requestInfo().body || {};
   if (action === "logout") { r.refreshTokenKey(); $app.save(r); u.log(by, action, name, "", r.id); }
   else if (action === "storage") {
-    const mb = Number(body.mb);
+    const mb = typeof body.mb === "number" ? body.mb : NaN;   // a real number: no null, true or "5" (review, #369)
     if (!Number.isInteger(mb) || mb < 0 || mb > 100000) throw new BadRequestError("{{plain:server.admin.storageBad}}");
     const was = r.getInt("storage_mb");
     r.set("storage_mb", mb); $app.save(r);

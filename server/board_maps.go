@@ -261,6 +261,10 @@ func uploadMap(e *core.RequestEvent) error {
 	if _, err := mapTable(e, tableId); err != nil {
 		return err
 	}
+	// already full: say so before the upload is read in (the transaction checks again with the map's own size)
+	if used, err := handoutBytes(e.App, e.Auth.Id); err == nil && used >= quotaFor(e.App, e.Auth.Id) {
+		return e.BadRequestError(serverTexts["handoutQuota"], nil)
+	}
 	if !rateOK("map:"+lineKeys(e.Auth.Id, e.RealIP())[1], time.Now()) {
 		return e.Error(http.StatusTooManyRequests, serverTexts["portraitBusy"], nil)
 	}

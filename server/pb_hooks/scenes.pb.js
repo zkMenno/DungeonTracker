@@ -89,17 +89,19 @@ routerAdd("POST", "/api/board/scene", (e) => {
         u.set("name", "");
         const snap = S.snapshot(tx, T, rec, B.fightRec(tx, T.id));
         S.keep(tx, u, snap);
-        // the Undo copy counts toward the DM's 200 MB like a scene (#352); one that doesn't fit: no load (the
-        // transaction rolls back, the old Undo stays)
-        if (S.storedBytes(tx, me) >= S.quotaOf(tx, me)) throw new BadRequestError("{{plain:server.board.sceneUndoQuota}}");   // (can't count: as full)
-        const r = S.lay(tx, T, rec, sc, me, false);
+        // the Undo copy counts toward the DM's storage like a scene (#352), checked once the board's old maps are gone
+        // and the scene's are in (lay), so maps that are only swapped never count twice (independent review, #369);
+        // one that doesn't fit: no load (the transaction rolls back, the old Undo stays)
+        const r = S.lay(tx, T, rec, sc, me, false, "{{plain:server.board.sceneUndoQuota}}");
         fr = r.fr; dropped = r.dropped;
         const d = B.J(u, "data") || {}; d.added = r.added; d.hid = r.hid; u.set("data", d); tx.save(u);   // the Undo takes these enemies out of the fight again, and unhides those
       } else {
         const u = undoOf(tx);
         if (!u) throw new BadRequestError("{{plain:server.board.sceneNoUndo}}");
-        fr = S.lay(tx, T, rec, u, me, true).fr;
+        fr = S.lay(tx, T, rec, u, me, true, null).fr;
         tx.delete(u);
+        // checked with the Undo record gone: its copies are the board's maps now (independent review, #369)
+        if (S.storedBytes(tx, me) > S.quotaOf(tx, me)) throw new BadRequestError("{{plain:server.board.sceneQuota}}");
       }
     });
     return answer(rec, fr, { undo: op === "load", dropped });

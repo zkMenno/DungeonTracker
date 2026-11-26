@@ -158,7 +158,7 @@ for path in ['/api/admin/log','/api/admin/staff']:
 # an account's upload allowance (#369, Menno 26 Nov: more space for friends, 200 MB for everyone else): admins only
 s,_ = req('POST','/api/admin/users/'+ib+'/storage',{'mb':500},tok=TM); check('a moderator can’t set an upload allowance', s==404)
 s,d = req('GET','/api/admin/users/'+ib,tok=TO); check('a player starts at the default 200 MB', s==200 and d['storage']['mb']==0 and d['storage']['quota']==200*1024*1024, )
-for bad in (-1, 2.5, 'lots', 100001):
+for bad in (-1, 2.5, 'lots', 100001, None, True, '500'):
     s,_ = req('POST','/api/admin/users/'+ib+'/storage',{'mb':bad},tok=TO); check('an allowance of %r is refused' % (bad,), s==400)
 s,d = req('POST','/api/admin/users/'+ib+'/storage',{'mb':500},tok=TO); check('an admin gives a player 500 MB', s==200 and d.get('mb')==500)
 s,d = req('GET','/api/admin/users/'+ib,tok=TO); check('…the player page shows it', s==200 and d['storage']['mb']==500 and d['storage']['quota']==500*1024*1024)

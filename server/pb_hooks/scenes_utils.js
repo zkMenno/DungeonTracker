@@ -212,7 +212,9 @@ function keep(tx, r, snap) {
 // stickers, tokens, the enemies into the fight. me: the DM. reuse: the Undo (its enemies are still in the fight).
 // → {fr, added: the copy ids that joined the fight, dropped: enemies that didn't fit, hid: {copy id: its vis before}:
 // the enemies under the old board's fog, now Hidden}
-function lay(tx, T, rec, sc, me, reuse) {
+// over: the refusal text when the DM's uploads no longer fit after the board's maps were swapped (null: the caller
+// checks itself, as the Undo does once its own record is gone: independent review, #369)
+function lay(tx, T, rec, sc, me, reuse, over) {
   const B = require(`${__hooks}/board_hooks.js`), bu = require(`${__hooks}/board_utils.js`), FG = require(`${__hooks}/board_fog.js`);
   const f = require(`${__hooks}/foes_utils.js`), CV = require(`${__hooks}/board_cover.js`);
   const data = B.J(sc, "data") || {};
@@ -235,7 +237,7 @@ function lay(tx, T, rec, sc, me, reuse) {
     const fg = data.fog && data.fog[String(i)];
     if (typeof fg === "string" && FG.decode(fg, FG.cells(m).w * FG.cells(m).h)) fog[n.id] = fg;
   });
-  if (storedBytes(tx, me) > quotaOf(tx, me)) throw new BadRequestError("{{plain:server.board.sceneQuota}}");   // (rolls the load back)
+  if (over && storedBytes(tx, me) > quotaOf(tx, me)) throw new BadRequestError(over);   // (rolls the load back)
   // the enemies join the fight (the DM screen takes the fight in live; v counts the save, as the fight route does)
   let fr = B.fightRec(tx, T.id), ids = {}, added = [], dropped = 0, hid = {};
   const foes = data.foes || {};

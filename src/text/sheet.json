@@ -750,7 +750,7 @@
     "later": "Later",
     "public": "Anyone",
     "party": "Party and DM",
-    "done": "Shared. The board shows its HP and conditions from the next change.",
+    "done": "Shared. The board shows its HP and conditions now.",
     "close": "Close",
     "failed": "That didn’t save. Try again, or change it on your home page."
   }

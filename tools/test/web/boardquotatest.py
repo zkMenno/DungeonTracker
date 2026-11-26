@@ -7,7 +7,8 @@
 #   • an enemy picture counts too
 #   • a map that doesn't fit is refused and nothing is stored; the allowance covers every table of the DM
 #   • an admin's allowance for the account (users.storage_mb) lets the same map in; 0 goes back to 200 MB
-#   • a scene load's map copies count toward the DM who loaded it
+#   • a scene load's map copies count toward the DM who loaded it; a co-DM's upload toward the co-DM
+#   • near the limit, a scene's Undo that only swaps the maps back fits (the Undo copy isn't counted with them)
 # Accounts made by the test superuser (REVIEW.md R11). Run: python3 tools/test/web/boardquotatest.py [server URL], or
 # bash tools/verify.sh boardquotatest.
 import io, json, os, random, sys, urllib.error, urllib.parse, urllib.request, uuid
@@ -82,9 +83,29 @@ req('PATCH', '/api/collections/board_maps/records/' + MID, {'bytes': raw.get('by
 # ── A scene load's map copies count for the DM who loads it ────────────────────────────────
 scene = lambda body, tid=T1: req('POST', '/api/board/scene', dict({'table': tid}, **body), td)
 s, r = scene({'op': 'save', 'name': 'Den ' + RUN}); SC = (r.get('item') or {}).get('id', '')
-before = used().get('used', 0)
 s, r = scene({'op': 'load', 'id': SC}, T2)
-maps2 = req('GET', '/api/collections/board_maps/records?perPage=50&filter=' + urllib.parse.quote("by='%s'" % idm), tok=SU)[1].get('items', [])
-check('a scene load\'s map copies count toward the loading DM', s == 200 and all(m.get('bytes', 0) > 0 for m in maps2) and used().get('used', 0) > before - 1, [s, r if s != 200 else '', [m.get('bytes') for m in maps2]])
+mine = lambda: req('GET', '/api/collections/board_maps/records?perPage=50&filter=' + urllib.parse.quote("by='%s'" % idm), tok=SU)[1].get('items', [])
+rows = lambda col, f: req('GET', '/api/collections/' + col + '/records?perPage=50&filter=' + urllib.parse.quote(f), tok=SU)[1].get('items', [])
+def total():   # what the DM stores, summed here from the records: the storage line must say the same
+    return (sum(x.get('bytes', 0) for x in mine()) + sum(x.get('bytes', 0) for x in rows('board_scenes', "dm='%s'" % idm))
+            + sum(x.get('bytes', 0) for x in rows('board_handouts', "dm='%s'" % idm)) + sum(x.get('bytes', 0) for x in rows('board_stickers', "dm='%s'" % idm)))
+check('a scene load\'s map copies count toward the loading DM, and the storage line is the sum of every upload', s == 200 and len(mine()) == 2 and all(m.get('bytes', 0) > 0 for m in mine())
+      and used().get('used') == total(), [s, used().get('used'), total()])
+
+# ── Near the limit: the scene's Undo swaps the maps back and fits (independent review, #369) ─────────────────
+undo = rows('board_scenes', "dm='%s' && kind='undo'" % idm); UB = undo[0].get('bytes', 0) if undo else 0
+req('PATCH', '/api/collections/users/records/' + idm, {'storage_mb': 1}, SU)
+pad = 1 * MB - (used().get('used', 0) - UB) - 1000
+s, fp = req('POST', '/api/collections/foe_pics/records', {'owner': idm, 'eid': 'pad' + RUN[:4], 'bytes': pad}, SU)
+s, r = scene({'op': 'undo'}, T2)
+check('…a 1 MB allowance, its Undo copy pushing it over: Undo still works (its own copy no longer counts once it\'s used)', s == 200 and used(T2).get('used', 0) <= 1 * MB, [s, r if s != 200 else '', used(T2), UB, pad])
+s, r = upmap(T2, td, jpeg(1200, 800)); check('…while a new map past it is still refused', s == 400 and 'fill your storage' in json.dumps(r), [s, r])
+req('DELETE', '/api/collections/foe_pics/records/' + fp.get('id', 'x'), tok=SU); req('PATCH', '/api/collections/users/records/' + idm, {'storage_mb': 0}, SU)
+
+# ── A co-DM's upload counts toward the co-DM ──────────────────────────────────────────────
+s, _ = req('POST', '/api/tables/codm', {'table': T1, 'character': c['id']}, td)
+s, r = upmap(T1, tp, jpeg(1000, 700)); CM = r.get('id', '') if s == 200 else ''
+s, raw = req('GET', '/api/collections/board_maps/records/' + CM, tok=SU)
+check('a co-DM\'s map counts toward the co-DM, not the DM', CM and raw.get('by') == ip and used().get('used') == total(), [raw.get('by'), ip, used().get('used'), total()])
 
 print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
