@@ -1,0 +1,2292 @@
+{
+ "about": "Visual descriptions for painted enemy tokens (one per monster id in base-prompts.json). Written for Dungeon Tracker; original, generic fantasy depictions, no official artwork referenced.",
+ "count": 381,
+ "tokens": {
+  "aboleth": {
+   "name": "Aboleth",
+   "size": "Large",
+   "type": "aberration",
+   "desc": "huge eel-like fish creature with three red eyes stacked along its head, four long tentacles, slimy blue-grey skin glistening with mucus"
+  },
+  "acolyte": {
+   "name": "Acolyte",
+   "size": "Medium",
+   "type": "humanoid (any race)",
+   "desc": "young temple acolyte in plain grey robes, holy symbol on a cord, a simple wooden mace, earnest face"
+  },
+  "adult-black-dragon": {
+   "name": "Adult Black Dragon",
+   "size": "Huge",
+   "type": "dragon",
+   "desc": "a powerful adult dragon shown head, neck and front claws, full horns, wings rising behind; glossy black scales, horns curving forward beside a skull-like face, acid dripping from its jaws"
+  },
+  "adult-blue-dragon": {
+   "name": "Adult Blue Dragon",
+   "size": "Huge",
+   "type": "dragon",
+   "desc": "a powerful adult dragon shown head, neck and front claws, full horns, wings rising behind; deep sapphire-blue scales, one great horn on its snout, frilled ears, lightning crackling between its teeth"
+  },
+  "adult-brass-dragon": {
+   "name": "Adult Brass Dragon",
+   "size": "Huge",
+   "type": "dragon",
+   "desc": "a powerful adult dragon shown head, neck and front claws, full horns, wings rising behind; burnished brass scales, a wide blade-shaped frill sweeping back from its head, warm amber eyes"
+  },
+  "adult-bronze-dragon": {
+   "name": "Adult Bronze Dragon",
+   "size": "Huge",
+   "type": "dragon",
+   "desc": "a powerful adult dragon shown head, neck and front claws, full horns, wings rising behind; bronze scales edged with sea-green, a ridged fin-like frill, sea spray and sparks around its jaws"
+  },
+  "adult-copper-dragon": {
+   "name": "Adult Copper Dragon",
+   "size": "Huge",
+   "type": "dragon",
+   "desc": "a powerful adult dragon shown head, neck and front claws, full horns, wings rising behind; copper scales with turquoise patina, ridged brow plates, a sly playful grin"
+  },
+  "adult-gold-dragon": {
+   "name": "Adult Gold Dragon",
+   "size": "Huge",
+   "type": "dragon",
+   "desc": "a powerful adult dragon shown head, neck and front claws, full horns, wings rising behind; gleaming gold scales, long whisker-like tendrils, smooth swept-back horns, a calm regal gaze"
+  },
+  "adult-green-dragon": {
+   "name": "Adult Green Dragon",
+   "size": "Huge",
+   "type": "dragon",
+   "desc": "a powerful adult dragon shown head, neck and front claws, full horns, wings rising behind; emerald-green scales, a tall crest running from its head down its neck, wisps of green poison gas"
+  },
+  "adult-red-dragon": {
+   "name": "Adult Red Dragon",
+   "size": "Huge",
+   "type": "dragon",
+   "desc": "a powerful adult dragon shown head, neck and front claws, full horns, wings rising behind; crimson-red scales, a crown of swept-back horns, smoke and embers curling from its nostrils"
+  },
+  "adult-silver-dragon": {
+   "name": "Adult Silver Dragon",
+   "size": "Huge",
+   "type": "dragon",
+   "desc": "a powerful adult dragon shown head, neck and front claws, full horns, wings rising behind; shining silver scales, a frill like a flowing cape behind its head, serene face, frosty breath"
+  },
+  "adult-white-dragon": {
+   "name": "Adult White Dragon",
+   "size": "Huge",
+   "type": "dragon",
+   "desc": "a powerful adult dragon shown head, neck and front claws, full horns, wings rising behind; icy white-blue scales, a smooth beaked crest, feral pale eyes, frost forming on its jaws"
+  },
+  "air-elemental": {
+   "name": "Air Elemental",
+   "size": "Large",
+   "type": "elemental",
+   "desc": "swirling vortex of wind and pale cloud with a vague stormy face and grasping gust-arms"
+  },
+  "allosaurus": {
+   "name": "Allosaurus",
+   "size": "Large",
+   "type": "beast",
+   "desc": "large predatory dinosaur, big jaws full of teeth, small horn ridges above the eyes, striped green-brown hide"
+  },
+  "ancient-black-dragon": {
+   "name": "Ancient Black Dragon",
+   "size": "Gargantuan",
+   "type": "dragon",
+   "desc": "a colossal ancient dragon, head and neck only, battle-scarred scales, huge horns, smouldering eyes; glossy black scales, horns curving forward beside a skull-like face, acid dripping from its jaws"
+  },
+  "ancient-blue-dragon": {
+   "name": "Ancient Blue Dragon",
+   "size": "Gargantuan",
+   "type": "dragon",
+   "desc": "a colossal ancient dragon, head and neck only, battle-scarred scales, huge horns, smouldering eyes; deep sapphire-blue scales, one great horn on its snout, frilled ears, lightning crackling between its teeth"
+  },
+  "ancient-brass-dragon": {
+   "name": "Ancient Brass Dragon",
+   "size": "Gargantuan",
+   "type": "dragon",
+   "desc": "a colossal ancient dragon, head and neck only, battle-scarred scales, huge horns, smouldering eyes; burnished brass scales, a wide blade-shaped frill sweeping back from its head, warm amber eyes"
+  },
+  "ancient-bronze-dragon": {
+   "name": "Ancient Bronze Dragon",
+   "size": "Gargantuan",
+   "type": "dragon",
+   "desc": "a colossal ancient dragon, head and neck only, battle-scarred scales, huge horns, smouldering eyes; bronze scales edged with sea-green, a ridged fin-like frill, sea spray and sparks around its jaws"
+  },
+  "ancient-copper-dragon": {
+   "name": "Ancient Copper Dragon",
+   "size": "Gargantuan",
+   "type": "dragon",
+   "desc": "a colossal ancient dragon, head and neck only, battle-scarred scales, huge horns, smouldering eyes; copper scales with turquoise patina, ridged brow plates, a sly playful grin"
+  },
+  "ancient-gold-dragon": {
+   "name": "Ancient Gold Dragon",
+   "size": "Gargantuan",
+   "type": "dragon",
+   "desc": "a colossal ancient dragon, head and neck only, battle-scarred scales, huge horns, smouldering eyes; gleaming gold scales, long whisker-like tendrils, smooth swept-back horns, a calm regal gaze"
+  },
+  "ancient-green-dragon": {
+   "name": "Ancient Green Dragon",
+   "size": "Gargantuan",
+   "type": "dragon",
+   "desc": "a colossal ancient dragon, head and neck only, battle-scarred scales, huge horns, smouldering eyes; emerald-green scales, a tall crest running from its head down its neck, wisps of green poison gas"
+  },
+  "ancient-red-dragon": {
+   "name": "Ancient Red Dragon",
+   "size": "Gargantuan",
+   "type": "dragon",
+   "desc": "a colossal ancient dragon, head and neck only, battle-scarred scales, huge horns, smouldering eyes; crimson-red scales, a crown of swept-back horns, smoke and embers curling from its nostrils"
+  },
+  "ancient-silver-dragon": {
+   "name": "Ancient Silver Dragon",
+   "size": "Gargantuan",
+   "type": "dragon",
+   "desc": "a colossal ancient dragon, head and neck only, battle-scarred scales, huge horns, smouldering eyes; shining silver scales, a frill like a flowing cape behind its head, serene face, frosty breath"
+  },
+  "ancient-white-dragon": {
+   "name": "Ancient White Dragon",
+   "size": "Gargantuan",
+   "type": "dragon",
+   "desc": "a colossal ancient dragon, head and neck only, battle-scarred scales, huge horns, smouldering eyes; icy white-blue scales, a smooth beaked crest, feral pale eyes, frost forming on its jaws"
+  },
+  "androsphinx": {
+   "name": "Androsphinx",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "majestic lion body with a bearded man's face and a mane, great feathered wings, wise stern eyes"
+  },
+  "animated-armor": {
+   "name": "Animated Armor",
+   "size": "Medium",
+   "type": "construct",
+   "desc": "empty suit of dented plate armour moving on its own, dark nothing visible inside the visor, sword in hand"
+  },
+  "animated-flying-sword": {
+   "name": "Animated Flying Sword",
+   "size": "Small",
+   "type": "construct",
+   "desc": "a floating longsword turning in the air, faint magical glow along the blade, no hand holding it"
+  },
+  "animated-rug-of-smothering": {
+   "name": "Animated Rug of Smothering",
+   "size": "Large",
+   "type": "construct",
+   "desc": "ornate patterned rug rising off the floor like a wave, its edges curling to wrap around prey"
+  },
+  "ankheg": {
+   "name": "Ankheg",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "giant burrowing insect with an armoured brown carapace, huge mandibles dripping acid, many legs bursting from soil"
+  },
+  "ankylosaurus": {
+   "name": "Ankylosaurus",
+   "size": "Huge",
+   "type": "beast",
+   "desc": "heavy armoured dinosaur with bony plates and spikes along its back, a club-like tail swinging"
+  },
+  "ape": {
+   "name": "Ape",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "muscular great ape, dark fur, long arms, bared teeth, beating its chest"
+  },
+  "archelon": {
+   "name": "Archelon",
+   "size": "Huge",
+   "type": "beast",
+   "desc": "enormous prehistoric sea turtle, leathery ridged shell, beaked head, flippers spread in the water"
+  },
+  "archmage": {
+   "name": "Archmage",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "old powerful wizard in rich deep-blue robes with silver runes, staff crackling with arcane light, piercing eyes"
+  },
+  "assassin": {
+   "name": "Assassin",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "hooded assassin in dark leather, face half covered by a mask, poisoned dagger glinting green"
+  },
+  "awakened-shrub": {
+   "name": "Awakened Shrub",
+   "size": "Small",
+   "type": "plant",
+   "desc": "small leafy bush with a crude face in its twigs, walking on root feet"
+  },
+  "awakened-tree": {
+   "name": "Awakened Tree",
+   "size": "Huge",
+   "type": "plant",
+   "desc": "tall gnarled tree come to life, bark face with knothole eyes, branches like arms"
+  },
+  "axe-beak": {
+   "name": "Axe Beak",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "tall flightless bird with a huge axe-shaped beak, long legs, scruffy brown feathers"
+  },
+  "azer": {
+   "name": "Azer",
+   "size": "Medium",
+   "type": "elemental",
+   "desc": "dwarf-like being of living bronze with flames for hair and beard, holding a warhammer"
+  },
+  "azer-sentinel": {
+   "name": "Azer Sentinel",
+   "size": "Medium",
+   "type": "elemental",
+   "desc": "armoured dwarf-like being of living bronze, blazing flame beard, shield and warhammer raised"
+  },
+  "baboon": {
+   "name": "Baboon",
+   "size": "Small",
+   "type": "beast",
+   "desc": "baboon with a long doglike muzzle, bared fangs, shaggy grey-brown fur"
+  },
+  "badger": {
+   "name": "Badger",
+   "size": "Tiny",
+   "type": "beast",
+   "desc": "stocky badger with black-and-white striped face, digging claws, snarling"
+  },
+  "balor": {
+   "name": "Balor",
+   "size": "Huge",
+   "type": "fiend",
+   "desc": "towering demon of fire and shadow, great bat wings, horns, a flaming whip and a lightning sword"
+  },
+  "bandit": {
+   "name": "Bandit",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "scruffy road bandit with a hood and scarf over the face, scimitar, leather vest"
+  },
+  "bandit-captain": {
+   "name": "Bandit Captain",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "swaggering bandit leader in a long coat, scimitar and dagger, scar across the cheek, confident sneer"
+  },
+  "barbed-devil": {
+   "name": "Barbed Devil",
+   "size": "Medium",
+   "type": "fiend",
+   "desc": "lean red devil covered in barbs and spikes, clawed hands, cruel grin"
+  },
+  "basilisk": {
+   "name": "Basilisk",
+   "size": "Medium",
+   "type": "monstrosity",
+   "desc": "low eight-legged reptile with dull brown scales, a heavy head and glowing petrifying eyes"
+  },
+  "bat": {
+   "name": "Bat",
+   "size": "Tiny",
+   "type": "beast",
+   "desc": "small brown bat, wings spread, ears up, tiny fangs"
+  },
+  "bearded-devil": {
+   "name": "Bearded Devil",
+   "size": "Medium",
+   "type": "fiend",
+   "desc": "devil with a writhing beard of snake-like tendrils, red skin, saw-toothed glaive"
+  },
+  "behir": {
+   "name": "Behir",
+   "size": "Huge",
+   "type": "monstrosity",
+   "desc": "very long blue serpentine creature with many legs, horned head crackling with lightning"
+  },
+  "berserker": {
+   "name": "Berserker",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "wild-haired berserker in furs, war paint, greataxe raised, shouting"
+  },
+  "black-bear": {
+   "name": "Black Bear",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "black bear standing on its hind legs, shaggy black fur, claws out"
+  },
+  "black-dragon-wyrmling": {
+   "name": "Black Dragon Wyrmling",
+   "size": "Medium",
+   "type": "dragon",
+   "desc": "a hatchling dragon with an oversized head and big eyes, stubby horns, small wings half spread, fierce and curious; glossy black scales, horns curving forward beside a skull-like face, acid dripping from its jaws"
+  },
+  "black-pudding": {
+   "name": "Black Pudding",
+   "size": "Large",
+   "type": "ooze",
+   "desc": "heaving blob of glossy black ooze, bubbling and corroding the stone beneath it"
+  },
+  "blink-dog": {
+   "name": "Blink Dog",
+   "size": "Medium",
+   "type": "fey",
+   "desc": "lean golden-furred dog flickering half in and out of sight, a faint teleport shimmer around it"
+  },
+  "blood-hawk": {
+   "name": "Blood Hawk",
+   "size": "Small",
+   "type": "beast",
+   "desc": "fierce crimson-feathered hawk, talons outstretched, sharp hooked beak"
+  },
+  "blue-dragon-wyrmling": {
+   "name": "Blue Dragon Wyrmling",
+   "size": "Medium",
+   "type": "dragon",
+   "desc": "a hatchling dragon with an oversized head and big eyes, stubby horns, small wings half spread, fierce and curious; deep sapphire-blue scales, one great horn on its snout, frilled ears, lightning crackling between its teeth"
+  },
+  "boar": {
+   "name": "Boar",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "wild boar with bristly dark hide and curved tusks, charging"
+  },
+  "bone-devil": {
+   "name": "Bone Devil",
+   "size": "Large",
+   "type": "fiend",
+   "desc": "gaunt skeletal devil with dried skin over bones, insect-like wings, scorpion tail raised"
+  },
+  "brass-dragon-wyrmling": {
+   "name": "Brass Dragon Wyrmling",
+   "size": "Medium",
+   "type": "dragon",
+   "desc": "a hatchling dragon with an oversized head and big eyes, stubby horns, small wings half spread, fierce and curious; burnished brass scales, a wide blade-shaped frill sweeping back from its head, warm amber eyes"
+  },
+  "bronze-dragon-wyrmling": {
+   "name": "Bronze Dragon Wyrmling",
+   "size": "Medium",
+   "type": "dragon",
+   "desc": "a hatchling dragon with an oversized head and big eyes, stubby horns, small wings half spread, fierce and curious; bronze scales edged with sea-green, a ridged fin-like frill, sea spray and sparks around its jaws"
+  },
+  "brown-bear": {
+   "name": "Brown Bear",
+   "size": "Large",
+   "type": "beast",
+   "desc": "huge brown bear rearing up, thick fur, open roaring jaws"
+  },
+  "bugbear": {
+   "name": "Bugbear",
+   "size": "Medium",
+   "type": "humanoid (goblinoid)",
+   "desc": "big hairy goblin-kin with a bear-like snout, long arms, spiked morningstar"
+  },
+  "bugbear-stalker": {
+   "name": "Bugbear Stalker",
+   "size": "Medium",
+   "type": "fey",
+   "desc": "hairy goblin-kin hunter crouching low, bear-like snout, javelins and a dark cloak"
+  },
+  "bugbear-warrior": {
+   "name": "Bugbear Warrior",
+   "size": "Medium",
+   "type": "fey",
+   "desc": "hairy goblin-kin warrior in hide armour, bear-like snout, morningstar and grin"
+  },
+  "bulette": {
+   "name": "Bulette",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "armoured land shark with a huge dorsal fin, gaping toothy mouth, bursting from the ground"
+  },
+  "camel": {
+   "name": "Camel",
+   "size": "Large",
+   "type": "beast",
+   "desc": "single-hump camel with a saddle blanket, long neck, chewing"
+  },
+  "cat": {
+   "name": "Cat",
+   "size": "Tiny",
+   "type": "beast",
+   "desc": "tabby house cat, arched back, tail up, green eyes"
+  },
+  "centaur": {
+   "name": "Centaur",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "centaur with a horse body and the upper body of a warrior, longbow drawn"
+  },
+  "centaur-trooper": {
+   "name": "Centaur Trooper",
+   "size": "Large",
+   "type": "fey",
+   "desc": "armoured centaur warrior with a horse body, pike and round shield"
+  },
+  "chain-devil": {
+   "name": "Chain Devil",
+   "size": "Medium",
+   "type": "fiend",
+   "desc": "devil wrapped in hooked chains that writhe around it like snakes, scarred face"
+  },
+  "chimera": {
+   "name": "Chimera",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "beast with a lion's body, three heads (lion, goat, dragon) and leathery wings"
+  },
+  "chuul": {
+   "name": "Chuul",
+   "size": "Large",
+   "type": "aberration",
+   "desc": "large crustacean with a lobster-like shell, huge pincers, writhing tentacles around its mouth"
+  },
+  "clay-golem": {
+   "name": "Clay Golem",
+   "size": "Large",
+   "type": "construct",
+   "desc": "hulking humanoid sculpted from cracked clay, carved runes, blank eyes"
+  },
+  "cloaker": {
+   "name": "Cloaker",
+   "size": "Large",
+   "type": "aberration",
+   "desc": "manta ray-like creature resembling a black leather cloak, pale glowing eyes, fanged mouth underneath"
+  },
+  "cloud-giant": {
+   "name": "Cloud Giant",
+   "size": "Huge",
+   "type": "giant",
+   "desc": "tall regal giant with pale grey-blue skin, fine robes, flowing white hair, morningstar"
+  },
+  "cockatrice": {
+   "name": "Cockatrice",
+   "size": "Small",
+   "type": "monstrosity",
+   "desc": "small rooster-like creature with bat wings and a lizard tail, beady eyes"
+  },
+  "commoner": {
+   "name": "Commoner",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "ordinary villager in simple clothes holding a pitchfork, nervous but determined"
+  },
+  "constrictor-snake": {
+   "name": "Constrictor Snake",
+   "size": "Large",
+   "type": "beast",
+   "desc": "thick patterned constrictor snake, coiled and rearing, tongue flicking"
+  },
+  "copper-dragon-wyrmling": {
+   "name": "Copper Dragon Wyrmling",
+   "size": "Medium",
+   "type": "dragon",
+   "desc": "a hatchling dragon with an oversized head and big eyes, stubby horns, small wings half spread, fierce and curious; copper scales with turquoise patina, ridged brow plates, a sly playful grin"
+  },
+  "couatl": {
+   "name": "Couatl",
+   "size": "Medium",
+   "type": "celestial",
+   "desc": "feathered serpent with rainbow-coloured wings, golden scales, wise eyes"
+  },
+  "crab": {
+   "name": "Crab",
+   "size": "Tiny",
+   "type": "beast",
+   "desc": "small red crab, pincers raised"
+  },
+  "crocodile": {
+   "name": "Crocodile",
+   "size": "Large",
+   "type": "beast",
+   "desc": "crocodile emerging from water, jaws open, armoured green back"
+  },
+  "cult-fanatic": {
+   "name": "Cult Fanatic",
+   "size": "Medium",
+   "type": "humanoid (any race)",
+   "desc": "zealot in dark hooded robes with a red sigil, dagger in one hand and glowing spell in the other, wild eyes"
+  },
+  "cultist": {
+   "name": "Cultist",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "hooded cultist in dark robes, ritual dagger, face in shadow"
+  },
+  "cultist-fanatic": {
+   "name": "Cultist Fanatic",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "zealot in dark hooded robes with a red sigil, dagger in one hand and glowing spell in the other, wild eyes"
+  },
+  "darkmantle": {
+   "name": "Darkmantle",
+   "size": "Small",
+   "type": "aberration",
+   "desc": "small cave creature like a squid with a dark webbed cloak of tentacles, dropping from above"
+  },
+  "death-dog": {
+   "name": "Death Dog",
+   "size": "Medium",
+   "type": "monstrosity",
+   "desc": "gaunt two-headed dog with mangy hide, both mouths snarling"
+  },
+  "deep-gnome-svirfneblin": {
+   "name": "Deep Gnome (Svirfneblin)",
+   "size": "Small",
+   "type": "humanoid (gnome)",
+   "desc": "small grey-skinned gnome from the deep caves, bald, stern face, pick and dart pouch"
+  },
+  "deer": {
+   "name": "Deer",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "red deer with small antlers, alert ears"
+  },
+  "deva": {
+   "name": "Deva",
+   "size": "Medium",
+   "type": "celestial",
+   "desc": "angelic warrior with silver-blue skin, white feathered wings, glowing mace"
+  },
+  "dire-wolf": {
+   "name": "Dire Wolf",
+   "size": "Large",
+   "type": "beast",
+   "desc": "huge shaggy grey wolf with a massive head, snarling"
+  },
+  "djinni": {
+   "name": "Djinni",
+   "size": "Large",
+   "type": "elemental",
+   "desc": "towering blue-skinned genie whose lower body is a swirling whirlwind, scimitar, turban and gold jewellery"
+  },
+  "doppelganger": {
+   "name": "Doppelganger",
+   "size": "Medium",
+   "type": "monstrosity",
+   "desc": "pale grey featureless humanoid with large blank white eyes, face mid-shift"
+  },
+  "draft-horse": {
+   "name": "Draft Horse",
+   "size": "Large",
+   "type": "beast",
+   "desc": "heavy draught horse, feathered hooves, harness and collar"
+  },
+  "dragon-turtle": {
+   "name": "Dragon Turtle",
+   "size": "Gargantuan",
+   "type": "dragon",
+   "desc": "colossal turtle with a dragon head, spiked shell, sea-green scales, steam rising from its jaws"
+  },
+  "dretch": {
+   "name": "Dretch",
+   "size": "Small",
+   "type": "fiend",
+   "desc": "small pot-bellied demon with grey skin, stubby limbs, dim eyes and a foul aura"
+  },
+  "drider": {
+   "name": "Drider",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "dark elf upper body fused to a giant spider's lower body, longsword raised"
+  },
+  "drow": {
+   "name": "Drow",
+   "size": "Medium",
+   "type": "humanoid (elf)",
+   "desc": "dark elf with grey-black skin, white hair, red eyes, hand crossbow and short sword"
+  },
+  "druid": {
+   "name": "Druid",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "druid in green and brown leaf-trimmed robes, wooden staff wrapped in vines, calm eyes"
+  },
+  "dryad": {
+   "name": "Dryad",
+   "size": "Medium",
+   "type": "fey",
+   "desc": "tree spirit woman with bark-textured skin, hair of leaves and flowers, dressed in leaves"
+  },
+  "duergar": {
+   "name": "Duergar",
+   "size": "Medium",
+   "type": "humanoid (dwarf)",
+   "desc": "grey-skinned grim dwarf from the deep, bald with a long beard, heavy armour, war pick"
+  },
+  "dust-mephit": {
+   "name": "Dust Mephit",
+   "size": "Small",
+   "type": "elemental",
+   "desc": "small impish elemental of grey dust with insect wings, crumbling into a cloud"
+  },
+  "eagle": {
+   "name": "Eagle",
+   "size": "Small",
+   "type": "beast",
+   "desc": "eagle with wings spread, white head, hooked yellow beak"
+  },
+  "earth-elemental": {
+   "name": "Earth Elemental",
+   "size": "Large",
+   "type": "elemental",
+   "desc": "hulking humanoid of rock and soil, boulder fists, glowing gemstone eyes"
+  },
+  "efreeti": {
+   "name": "Efreeti",
+   "size": "Large",
+   "type": "elemental",
+   "desc": "towering fire genie with red skin, flaming lower body, scimitar, horns and gold jewellery"
+  },
+  "elephant": {
+   "name": "Elephant",
+   "size": "Huge",
+   "type": "beast",
+   "desc": "huge elephant with long tusks, trunk raised"
+  },
+  "elk": {
+   "name": "Elk",
+   "size": "Large",
+   "type": "beast",
+   "desc": "large elk with broad antlers, head lowered"
+  },
+  "erinyes": {
+   "name": "Erinyes",
+   "size": "Medium",
+   "type": "fiend",
+   "desc": "armoured fallen angel warrior with dark feathered wings, stern beautiful face, longsword and rope"
+  },
+  "ettercap": {
+   "name": "Ettercap",
+   "size": "Medium",
+   "type": "monstrosity",
+   "desc": "hunched humanoid with spider features, dark fanged mouth, sticky web strands from its hands"
+  },
+  "ettin": {
+   "name": "Ettin",
+   "size": "Large",
+   "type": "giant",
+   "desc": "large two-headed giant in filthy furs, each head with its own expression, a morningstar in each hand"
+  },
+  "fire-elemental": {
+   "name": "Fire Elemental",
+   "size": "Large",
+   "type": "elemental",
+   "desc": "roaring humanoid shape of living flame, white-hot core, fiery arms"
+  },
+  "fire-giant": {
+   "name": "Fire Giant",
+   "size": "Huge",
+   "type": "giant",
+   "desc": "massive giant with coal-black skin, flame-red hair and beard, heavy plate armour, greatsword"
+  },
+  "flesh-golem": {
+   "name": "Flesh Golem",
+   "size": "Medium",
+   "type": "construct",
+   "desc": "stitched-together giant of mismatched corpse parts, bolts in its neck, dull eyes"
+  },
+  "flying-snake": {
+   "name": "Flying Snake",
+   "size": "Tiny",
+   "type": "monstrosity",
+   "desc": "small bright-coloured snake with feathered wings"
+  },
+  "flying-sword": {
+   "name": "Flying Sword",
+   "size": "Small",
+   "type": "construct",
+   "desc": "a floating longsword turning in the air, faint magical glow along the blade, no hand holding it"
+  },
+  "frog": {
+   "name": "Frog",
+   "size": "Tiny",
+   "type": "beast",
+   "desc": "small green frog, throat puffed"
+  },
+  "frost-giant": {
+   "name": "Frost Giant",
+   "size": "Huge",
+   "type": "giant",
+   "desc": "huge giant with pale blue-white skin, icy white beard and hair, fur armour, greataxe"
+  },
+  "gargoyle": {
+   "name": "Gargoyle",
+   "size": "Medium",
+   "type": "elemental",
+   "desc": "stone gargoyle with bat wings, horns and claws, crouching"
+  },
+  "gelatinous-cube": {
+   "name": "Gelatinous Cube",
+   "size": "Large",
+   "type": "ooze",
+   "desc": "translucent green cube of jelly, bones, coins and a sword suspended inside"
+  },
+  "ghast": {
+   "name": "Ghast",
+   "size": "Medium",
+   "type": "undead",
+   "desc": "gaunt undead with leathery grey skin, long tongue, claws and a foul green miasma"
+  },
+  "ghost": {
+   "name": "Ghost",
+   "size": "Medium",
+   "type": "undead",
+   "desc": "translucent pale spirit in tattered old clothes, hollow eyes, drifting"
+  },
+  "ghoul": {
+   "name": "Ghoul",
+   "size": "Medium",
+   "type": "undead",
+   "desc": "emaciated pale-grey undead, long claws, sharp teeth, crouching hungrily"
+  },
+  "giant-ape": {
+   "name": "Giant Ape",
+   "size": "Huge",
+   "type": "beast",
+   "desc": "enormous great ape, dark fur, roaring with fists raised"
+  },
+  "giant-badger": {
+   "name": "Giant Badger",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "large badger with black-and-white striped face, long digging claws"
+  },
+  "giant-bat": {
+   "name": "Giant Bat",
+   "size": "Large",
+   "type": "beast",
+   "desc": "huge bat with leathery wings spread wide, fangs bared"
+  },
+  "giant-boar": {
+   "name": "Giant Boar",
+   "size": "Large",
+   "type": "beast",
+   "desc": "massive wild boar with huge tusks and bristly ridge of fur"
+  },
+  "giant-centipede": {
+   "name": "Giant Centipede",
+   "size": "Small",
+   "type": "beast",
+   "desc": "long segmented red-brown centipede, many legs, pincer jaws"
+  },
+  "giant-constrictor-snake": {
+   "name": "Giant Constrictor Snake",
+   "size": "Huge",
+   "type": "beast",
+   "desc": "enormous patterned snake, thick coils, head reared high"
+  },
+  "giant-crab": {
+   "name": "Giant Crab",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "large armoured crab with huge pincers raised"
+  },
+  "giant-crocodile": {
+   "name": "Giant Crocodile",
+   "size": "Huge",
+   "type": "beast",
+   "desc": "gigantic crocodile with jaws wide open, massive armoured head"
+  },
+  "giant-eagle": {
+   "name": "Giant Eagle",
+   "size": "Large",
+   "type": "celestial",
+   "desc": "giant eagle with golden-brown feathers, wise eyes, huge talons"
+  },
+  "giant-elk": {
+   "name": "Giant Elk",
+   "size": "Huge",
+   "type": "celestial",
+   "desc": "majestic giant elk with enormous antlers, noble stance"
+  },
+  "giant-fire-beetle": {
+   "name": "Giant Fire Beetle",
+   "size": "Small",
+   "type": "beast",
+   "desc": "beetle with a dark red shell and two glowing orange spots on its head"
+  },
+  "giant-frog": {
+   "name": "Giant Frog",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "large mottled frog, wide mouth open, long tongue"
+  },
+  "giant-goat": {
+   "name": "Giant Goat",
+   "size": "Large",
+   "type": "beast",
+   "desc": "large mountain goat with curled horns, charging"
+  },
+  "giant-hyena": {
+   "name": "Giant Hyena",
+   "size": "Large",
+   "type": "beast",
+   "desc": "large spotted hyena with powerful jaws, hunched back"
+  },
+  "giant-lizard": {
+   "name": "Giant Lizard",
+   "size": "Large",
+   "type": "beast",
+   "desc": "large green lizard, tongue flicking, clawed feet"
+  },
+  "giant-octopus": {
+   "name": "Giant Octopus",
+   "size": "Large",
+   "type": "beast",
+   "desc": "huge red-brown octopus, tentacles spreading out"
+  },
+  "giant-owl": {
+   "name": "Giant Owl",
+   "size": "Large",
+   "type": "celestial",
+   "desc": "giant owl with tawny feathers and large amber eyes, wings half spread"
+  },
+  "giant-poisonous-snake": {
+   "name": "Giant Poisonous Snake",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "large venomous snake with bright warning colours, fangs dripping"
+  },
+  "giant-rat": {
+   "name": "Giant Rat",
+   "size": "Small",
+   "type": "beast",
+   "desc": "dog-sized rat, mangy fur, red eyes, yellow teeth"
+  },
+  "giant-rat-diseased": {
+   "name": "Giant Rat (Diseased)",
+   "size": "Small",
+   "type": "beast",
+   "desc": "dog-sized rat with patchy fur, sores and a sickly green tinge"
+  },
+  "giant-scorpion": {
+   "name": "Giant Scorpion",
+   "size": "Large",
+   "type": "beast",
+   "desc": "huge black scorpion, pincers open, stinger raised"
+  },
+  "giant-sea-horse": {
+   "name": "Giant Sea Horse",
+   "size": "Large",
+   "type": "beast",
+   "desc": "large seahorse with a curled tail and fin crest, ridged scales"
+  },
+  "giant-seahorse": {
+   "name": "Giant Seahorse",
+   "size": "Large",
+   "type": "beast",
+   "desc": "large seahorse with a curled tail and fin crest, ridged scales"
+  },
+  "giant-shark": {
+   "name": "Giant Shark",
+   "size": "Huge",
+   "type": "beast",
+   "desc": "massive shark with jaws gaping open, rows of teeth"
+  },
+  "giant-spider": {
+   "name": "Giant Spider",
+   "size": "Large",
+   "type": "beast",
+   "desc": "huge black spider with hairy legs, many glinting eyes"
+  },
+  "giant-toad": {
+   "name": "Giant Toad",
+   "size": "Large",
+   "type": "beast",
+   "desc": "fat warty toad, wide mouth open"
+  },
+  "giant-venomous-snake": {
+   "name": "Giant Venomous Snake",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "large venomous snake with bright warning colours, fangs dripping"
+  },
+  "giant-vulture": {
+   "name": "Giant Vulture",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "huge bald-headed vulture with ragged dark wings, hooked beak"
+  },
+  "giant-wasp": {
+   "name": "Giant Wasp",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "giant yellow-and-black wasp, wings buzzing, stinger out"
+  },
+  "giant-weasel": {
+   "name": "Giant Weasel",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "large sleek weasel, brown fur, sharp teeth"
+  },
+  "giant-wolf-spider": {
+   "name": "Giant Wolf Spider",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "large hairy brown spider, eight eyes, legs ready to pounce"
+  },
+  "gibbering-mouther": {
+   "name": "Gibbering Mouther",
+   "size": "Medium",
+   "type": "aberration",
+   "desc": "shapeless blob of flesh covered in many eyes and gibbering mouths"
+  },
+  "glabrezu": {
+   "name": "Glabrezu",
+   "size": "Large",
+   "type": "fiend",
+   "desc": "huge demon with a dog-like head, four arms (two with pincers), muscular red skin"
+  },
+  "gladiator": {
+   "name": "Gladiator",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "arena gladiator with a helmet, spear and shield, bare muscular arms"
+  },
+  "gnoll": {
+   "name": "Gnoll",
+   "size": "Medium",
+   "type": "humanoid (gnoll)",
+   "desc": "hyena-headed humanoid with spotted fur, crude armour, spear"
+  },
+  "gnoll-warrior": {
+   "name": "Gnoll Warrior",
+   "size": "Medium",
+   "type": "fiend",
+   "desc": "hyena-headed warrior with spotted fur, bone trophies, spear and shield"
+  },
+  "goat": {
+   "name": "Goat",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "goat with short horns and a beard"
+  },
+  "goblin": {
+   "name": "Goblin",
+   "size": "Small",
+   "type": "humanoid (goblinoid)",
+   "desc": "small and wiry, green-grey skin, pointed ears, crude leather armour, rusty scimitar"
+  },
+  "goblin-boss": {
+   "name": "Goblin Boss",
+   "size": "Small",
+   "type": "fey",
+   "desc": "goblin leader in mismatched armour with a dented helm, scimitar, smug grin"
+  },
+  "goblin-minion": {
+   "name": "Goblin Minion",
+   "size": "Small",
+   "type": "fey",
+   "desc": "scrawny small goblin with a dagger, nervous wide eyes"
+  },
+  "goblin-warrior": {
+   "name": "Goblin Warrior",
+   "size": "Small",
+   "type": "fey",
+   "desc": "small wiry goblin in leather armour, scimitar and shield"
+  },
+  "gold-dragon-wyrmling": {
+   "name": "Gold Dragon Wyrmling",
+   "size": "Medium",
+   "type": "dragon",
+   "desc": "a hatchling dragon with an oversized head and big eyes, stubby horns, small wings half spread, fierce and curious; gleaming gold scales, long whisker-like tendrils, smooth swept-back horns, a calm regal gaze"
+  },
+  "gorgon": {
+   "name": "Gorgon",
+   "size": "Large",
+   "type": "construct",
+   "desc": "bull made of iron plates, metal horns, breathing a greenish petrifying gas"
+  },
+  "gray-ooze": {
+   "name": "Gray Ooze",
+   "size": "Medium",
+   "type": "ooze",
+   "desc": "puddle of grey sludge that looks like wet stone, rising in a pseudopod"
+  },
+  "green-dragon-wyrmling": {
+   "name": "Green Dragon Wyrmling",
+   "size": "Medium",
+   "type": "dragon",
+   "desc": "a hatchling dragon with an oversized head and big eyes, stubby horns, small wings half spread, fierce and curious; emerald-green scales, a tall crest running from its head down its neck, wisps of green poison gas"
+  },
+  "green-hag": {
+   "name": "Green Hag",
+   "size": "Medium",
+   "type": "fey",
+   "desc": "withered hag with green skin, long black hair, crooked nose, claw-like nails"
+  },
+  "grick": {
+   "name": "Grick",
+   "size": "Medium",
+   "type": "aberration",
+   "desc": "worm-like creature with a beak surrounded by four tentacles, stony grey skin"
+  },
+  "griffon": {
+   "name": "Griffon",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "creature with an eagle's head, wings and front legs, a lion's back half"
+  },
+  "grimlock": {
+   "name": "Grimlock",
+   "size": "Medium",
+   "type": "aberration",
+   "desc": "eyeless grey-skinned humanoid with a primitive club, sniffing the air"
+  },
+  "guard": {
+   "name": "Guard",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "town guard in chain mail with a spear and a tabard"
+  },
+  "guard-captain": {
+   "name": "Guard Captain",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "veteran guard captain in polished armour, longsword, plumed helmet"
+  },
+  "guardian-naga": {
+   "name": "Guardian Naga",
+   "size": "Large",
+   "type": "celestial",
+   "desc": "golden serpent with a calm human-like face, glowing eyes"
+  },
+  "gynosphinx": {
+   "name": "Gynosphinx",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "lion body with a woman's face and feathered wings, enigmatic expression"
+  },
+  "half-dragon": {
+   "name": "Half-Dragon",
+   "size": "Medium",
+   "type": "dragon",
+   "desc": "humanoid with dragon features: scales, horns, slit eyes, armour, greatsword"
+  },
+  "half-red-dragon-veteran": {
+   "name": "Half-Red Dragon Veteran",
+   "size": "Medium",
+   "type": "humanoid (human)",
+   "desc": "veteran warrior with red dragon scales on the face, horns, plate armour, longsword"
+  },
+  "harpy": {
+   "name": "Harpy",
+   "size": "Medium",
+   "type": "monstrosity",
+   "desc": "creature with a woman's upper body and the wings, legs and talons of a vulture, wild hair"
+  },
+  "hawk": {
+   "name": "Hawk",
+   "size": "Tiny",
+   "type": "beast",
+   "desc": "small hawk with keen eyes, wings spread"
+  },
+  "hell-hound": {
+   "name": "Hell Hound",
+   "size": "Medium",
+   "type": "fiend",
+   "desc": "black hound with glowing red eyes, smoke and flame dripping from its jaws"
+  },
+  "hezrou": {
+   "name": "Hezrou",
+   "size": "Large",
+   "type": "fiend",
+   "desc": "bulky toad-like demon with spines on its back, gaping mouth"
+  },
+  "hill-giant": {
+   "name": "Hill Giant",
+   "size": "Huge",
+   "type": "giant",
+   "desc": "enormous crude giant in animal skins, holding a boulder"
+  },
+  "hippogriff": {
+   "name": "Hippogriff",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "creature with an eagle's head and wings and a horse's body"
+  },
+  "hippopotamus": {
+   "name": "Hippopotamus",
+   "size": "Large",
+   "type": "beast",
+   "desc": "hippo with mouth wide open, tusks visible"
+  },
+  "hobgoblin": {
+   "name": "Hobgoblin",
+   "size": "Medium",
+   "type": "humanoid (goblinoid)",
+   "desc": "disciplined goblin-kin soldier with orange-red skin, chain mail, longsword"
+  },
+  "hobgoblin-captain": {
+   "name": "Hobgoblin Captain",
+   "size": "Medium",
+   "type": "fey",
+   "desc": "goblin-kin officer with orange-red skin, ornate armour, greatsword, commanding scowl"
+  },
+  "hobgoblin-warrior": {
+   "name": "Hobgoblin Warrior",
+   "size": "Medium",
+   "type": "fey",
+   "desc": "goblin-kin soldier with orange-red skin, chain mail, longsword and shield"
+  },
+  "homunculus": {
+   "name": "Homunculus",
+   "size": "Tiny",
+   "type": "construct",
+   "desc": "tiny winged humanoid made of clay, bat wings, sharp teeth"
+  },
+  "horned-devil": {
+   "name": "Horned Devil",
+   "size": "Large",
+   "type": "fiend",
+   "desc": "large winged devil with big horns, a barbed tail and a fork, armoured scales"
+  },
+  "hunter-shark": {
+   "name": "Hunter Shark",
+   "size": "Large",
+   "type": "beast",
+   "desc": "sleek grey shark, teeth bared, fins slicing through water"
+  },
+  "hydra": {
+   "name": "Hydra",
+   "size": "Huge",
+   "type": "monstrosity",
+   "desc": "giant reptile with five snake-like heads, all snapping"
+  },
+  "hyena": {
+   "name": "Hyena",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "spotted hyena laughing, hunched back"
+  },
+  "ice-devil": {
+   "name": "Ice Devil",
+   "size": "Large",
+   "type": "fiend",
+   "desc": "insect-like devil with pale blue armoured body, frosty breath, spear of ice"
+  },
+  "ice-mephit": {
+   "name": "Ice Mephit",
+   "size": "Small",
+   "type": "elemental",
+   "desc": "small impish elemental of ice with frosty wings, sharp crystal fingers"
+  },
+  "imp": {
+   "name": "Imp",
+   "size": "Tiny",
+   "type": "fiend",
+   "desc": "tiny red devil with bat wings, barbed tail and a mischievous grin"
+  },
+  "incubus": {
+   "name": "Incubus",
+   "size": "Medium",
+   "type": "fiend",
+   "desc": "elegant fiend with bat-like wings, small horns, dark formal clothes and a charming yet sinister smile"
+  },
+  "invisible-stalker": {
+   "name": "Invisible Stalker",
+   "size": "Large",
+   "type": "elemental",
+   "desc": "barely visible humanoid outline of rippling air, a shimmer where a figure stands"
+  },
+  "iron-golem": {
+   "name": "Iron Golem",
+   "size": "Large",
+   "type": "construct",
+   "desc": "giant iron humanoid with a horned helm, glowing furnace eyes, sword"
+  },
+  "jackal": {
+   "name": "Jackal",
+   "size": "Small",
+   "type": "beast",
+   "desc": "jackal with large ears, tan fur, teeth bared"
+  },
+  "killer-whale": {
+   "name": "Killer Whale",
+   "size": "Huge",
+   "type": "beast",
+   "desc": "black-and-white orca bursting from water, jaws open"
+  },
+  "knight": {
+   "name": "Knight",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "armoured knight in plate mail with a longsword and heraldic shield"
+  },
+  "kobold": {
+   "name": "Kobold",
+   "size": "Small",
+   "type": "humanoid (kobold)",
+   "desc": "small reptilian humanoid with red-brown scales and a spear"
+  },
+  "kobold-warrior": {
+   "name": "Kobold Warrior",
+   "size": "Small",
+   "type": "dragon",
+   "desc": "small reptilian humanoid in scrap armour, spear and shield, fierce"
+  },
+  "kraken": {
+   "name": "Kraken",
+   "size": "Gargantuan",
+   "type": "monstrosity",
+   "desc": "colossal squid with huge tentacles, giant intelligent eye, dark sea water around it"
+  },
+  "lamia": {
+   "name": "Lamia",
+   "size": "Large",
+   "type": "fiend",
+   "desc": "lion-bodied creature with a woman's upper body in jewellery and robes, dagger, sly smile"
+  },
+  "lemure": {
+   "name": "Lemure",
+   "size": "Medium",
+   "type": "fiend",
+   "desc": "melting blob of fiendish flesh with a vague face, crawling"
+  },
+  "lich": {
+   "name": "Lich",
+   "size": "Medium",
+   "type": "undead",
+   "desc": "robed skeletal mage with a tattered crown and green soul-light in its eyes"
+  },
+  "lion": {
+   "name": "Lion",
+   "size": "Large",
+   "type": "beast",
+   "desc": "lion with a full mane, roaring"
+  },
+  "lizard": {
+   "name": "Lizard",
+   "size": "Tiny",
+   "type": "beast",
+   "desc": "small green lizard on a rock"
+  },
+  "lizardfolk": {
+   "name": "Lizardfolk",
+   "size": "Medium",
+   "type": "humanoid (lizardfolk)",
+   "desc": "reptilian humanoid with green scales, shield and spear"
+  },
+  "mage": {
+   "name": "Mage",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "wizard in robes with a spellbook and glowing hand, focused eyes"
+  },
+  "magma-mephit": {
+   "name": "Magma Mephit",
+   "size": "Small",
+   "type": "elemental",
+   "desc": "small impish elemental made of lava, dripping molten rock, bat wings"
+  },
+  "magmin": {
+   "name": "Magmin",
+   "size": "Small",
+   "type": "elemental",
+   "desc": "small squat humanoid of magma with flaming hair, fiery grin"
+  },
+  "mammoth": {
+   "name": "Mammoth",
+   "size": "Huge",
+   "type": "beast",
+   "desc": "woolly mammoth with huge curved tusks and shaggy brown fur"
+  },
+  "manticore": {
+   "name": "Manticore",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "lion body, bat wings, a human-like face, and a spiked tail"
+  },
+  "marilith": {
+   "name": "Marilith",
+   "size": "Large",
+   "type": "fiend",
+   "desc": "six-armed armoured demon with a snake's lower body, a sword in every hand"
+  },
+  "mastiff": {
+   "name": "Mastiff",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "big mastiff dog, short brown coat, alert and snarling"
+  },
+  "medusa": {
+   "name": "Medusa",
+   "size": "Medium",
+   "type": "monstrosity",
+   "desc": "woman with hissing snakes for hair, scaled skin, glowing eyes, bow"
+  },
+  "merfolk": {
+   "name": "Merfolk",
+   "size": "Medium",
+   "type": "humanoid (merfolk)",
+   "desc": "person with a fish tail, blue-green scales and a trident"
+  },
+  "merfolk-skirmisher": {
+   "name": "Merfolk Skirmisher",
+   "size": "Medium",
+   "type": "elemental",
+   "desc": "merfolk warrior with blue-green scales, trident and shell armour"
+  },
+  "merrow": {
+   "name": "Merrow",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "large brutish sea creature with green scaly skin, a harpoon and seaweed"
+  },
+  "mimic": {
+   "name": "Mimic",
+   "size": "Medium",
+   "type": "monstrosity",
+   "desc": "wooden treasure chest with teeth and a long tongue"
+  },
+  "minotaur": {
+   "name": "Minotaur",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "bull-headed humanoid with large horns, greataxe, muscular body"
+  },
+  "minotaur-of-baphomet": {
+   "name": "Minotaur of Baphomet",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "bull-headed humanoid with large curling horns and a glowing red brand, greataxe"
+  },
+  "minotaur-skeleton": {
+   "name": "Minotaur Skeleton",
+   "size": "Large",
+   "type": "undead",
+   "desc": "skeleton of a bull-headed creature with huge horns and a greataxe"
+  },
+  "mule": {
+   "name": "Mule",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "mule with saddle bags, long ears"
+  },
+  "mummy": {
+   "name": "Mummy",
+   "size": "Medium or small",
+   "type": "undead",
+   "desc": "bandage-wrapped undead with glowing eyes, rotting cloth"
+  },
+  "mummy-lord": {
+   "name": "Mummy Lord",
+   "size": "Medium or small",
+   "type": "undead",
+   "desc": "regal bandage-wrapped undead king with gold jewellery and a crown, burning eyes"
+  },
+  "nalfeshnee": {
+   "name": "Nalfeshnee",
+   "size": "Large",
+   "type": "fiend",
+   "desc": "bloated boar-headed demon with tiny wings, heavy belly, cruel eyes"
+  },
+  "night-hag": {
+   "name": "Night Hag",
+   "size": "Medium",
+   "type": "fiend",
+   "desc": "blue-black skinned hag with white hair and horns, a dark crystal pendant"
+  },
+  "nightmare": {
+   "name": "Nightmare",
+   "size": "Large",
+   "type": "fiend",
+   "desc": "black horse with fiery mane and hooves, glowing red eyes"
+  },
+  "noble": {
+   "name": "Noble",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "noble in rich clothes with a rapier and jewels, proud look"
+  },
+  "ochre-jelly": {
+   "name": "Ochre Jelly",
+   "size": "Large",
+   "type": "ooze",
+   "desc": "yellow-orange blob of ooze sliding over stone"
+  },
+  "octopus": {
+   "name": "Octopus",
+   "size": "Small",
+   "type": "beast",
+   "desc": "small reddish octopus with curling tentacles"
+  },
+  "ogre": {
+   "name": "Ogre",
+   "size": "Large",
+   "type": "giant",
+   "desc": "huge brutish humanoid with hide clothing and a tree-trunk club"
+  },
+  "ogre-zombie": {
+   "name": "Ogre Zombie",
+   "size": "Large",
+   "type": "undead",
+   "desc": "rotting ogre with dead eyes and torn skin, a broken club"
+  },
+  "oni": {
+   "name": "Oni",
+   "size": "Large",
+   "type": "fiend",
+   "desc": "blue-skinned ogre mage with horns, a glaive, fine robes and a sinister smile"
+  },
+  "orc": {
+   "name": "Orc",
+   "size": "Medium",
+   "type": "humanoid (orc)",
+   "desc": "tusked grey-green warrior with greataxe and crude armour"
+  },
+  "otyugh": {
+   "name": "Otyugh",
+   "size": "Large",
+   "type": "aberration",
+   "desc": "garbage-pit creature: round body with three legs, a huge toothy mouth and tentacles with eyes on a stalk"
+  },
+  "owl": {
+   "name": "Owl",
+   "size": "Tiny",
+   "type": "beast",
+   "desc": "small owl with big round eyes"
+  },
+  "owlbear": {
+   "name": "Owlbear",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "hulking bear body with an owl head and beak, brown feathers fading into fur"
+  },
+  "panther": {
+   "name": "Panther",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "black panther with glowing yellow eyes, crouching"
+  },
+  "pegasus": {
+   "name": "Pegasus",
+   "size": "Large",
+   "type": "celestial",
+   "desc": "white winged horse with feathered wings spread, gentle eyes"
+  },
+  "phase-spider": {
+   "name": "Phase Spider",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "large spider shimmering with violet light, half fading between worlds"
+  },
+  "piranha": {
+   "name": "Piranha",
+   "size": "Tiny",
+   "type": "beast",
+   "desc": "small fish with sharp teeth, red belly"
+  },
+  "pirate": {
+   "name": "Pirate",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "scruffy pirate with a bandana, cutlass and pistol, gold earring"
+  },
+  "pirate-captain": {
+   "name": "Pirate Captain",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "pirate captain with a tricorne hat, long coat, cutlass, weathered face"
+  },
+  "pit-fiend": {
+   "name": "Pit Fiend",
+   "size": "Large",
+   "type": "fiend",
+   "desc": "massive winged devil with red scales, horns, a mace and a flaming aura"
+  },
+  "planetar": {
+   "name": "Planetar",
+   "size": "Large",
+   "type": "celestial",
+   "desc": "tall angel with emerald-green skin, feathered wings and a greatsword of light"
+  },
+  "plesiosaurus": {
+   "name": "Plesiosaurus",
+   "size": "Large",
+   "type": "beast",
+   "desc": "long-necked marine reptile with flippers, small head with sharp teeth"
+  },
+  "poisonous-snake": {
+   "name": "Poisonous Snake",
+   "size": "Tiny",
+   "type": "beast",
+   "desc": "small bright snake with warning colours, hissing"
+  },
+  "polar-bear": {
+   "name": "Polar Bear",
+   "size": "Large",
+   "type": "beast",
+   "desc": "white polar bear standing tall, claws ready"
+  },
+  "pony": {
+   "name": "Pony",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "small sturdy pony with a shaggy mane"
+  },
+  "priest": {
+   "name": "Priest",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "priest in white robes with a holy symbol, mace and a soft divine glow"
+  },
+  "priest-acolyte": {
+   "name": "Priest Acolyte",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "young temple acolyte in plain grey robes, holy symbol on a cord, a simple wooden mace"
+  },
+  "pseudodragon": {
+   "name": "Pseudodragon",
+   "size": "Tiny",
+   "type": "dragon",
+   "desc": "tiny red-bronze dragon with big eyes and wings, cat-sized"
+  },
+  "pteranodon": {
+   "name": "Pteranodon",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "flying reptile with long beak and crest, wings spread"
+  },
+  "purple-worm": {
+   "name": "Purple Worm",
+   "size": "Gargantuan",
+   "type": "monstrosity",
+   "desc": "enormous purple worm bursting from the ground, round toothy mouth"
+  },
+  "quasit": {
+   "name": "Quasit",
+   "size": "Tiny",
+   "type": "fiend",
+   "desc": "small green demon with horns, bat wings and claws, sneering"
+  },
+  "quipper": {
+   "name": "Quipper",
+   "size": "Tiny",
+   "type": "beast",
+   "desc": "tiny fish with sharp teeth"
+  },
+  "rakshasa": {
+   "name": "Rakshasa",
+   "size": "Medium",
+   "type": "fiend",
+   "desc": "tiger-headed fiend in fine noble robes, hands with backwards palms, sly grin"
+  },
+  "rat": {
+   "name": "Rat",
+   "size": "Tiny",
+   "type": "beast",
+   "desc": "small brown rat with red eyes"
+  },
+  "raven": {
+   "name": "Raven",
+   "size": "Tiny",
+   "type": "beast",
+   "desc": "black raven with glossy feathers, beak open"
+  },
+  "red-dragon-wyrmling": {
+   "name": "Red Dragon Wyrmling",
+   "size": "Medium",
+   "type": "dragon",
+   "desc": "a hatchling dragon with an oversized head and big eyes, stubby horns, small wings half spread, fierce and curious; crimson-red scales, a crown of swept-back horns, smoke and embers curling from its nostrils"
+  },
+  "reef-shark": {
+   "name": "Reef Shark",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "reef shark with grey-blue body, open jaws"
+  },
+  "remorhaz": {
+   "name": "Remorhaz",
+   "size": "Huge",
+   "type": "monstrosity",
+   "desc": "long centipede-like creature with an armoured blue-white body, glowing red-hot plates on its back"
+  },
+  "rhinoceros": {
+   "name": "Rhinoceros",
+   "size": "Large",
+   "type": "beast",
+   "desc": "rhinoceros charging, huge horn"
+  },
+  "riding-horse": {
+   "name": "Riding Horse",
+   "size": "Large",
+   "type": "beast",
+   "desc": "brown riding horse with saddle and bridle"
+  },
+  "roc": {
+   "name": "Roc",
+   "size": "Gargantuan",
+   "type": "monstrosity",
+   "desc": "colossal bird of prey with huge talons and brown-gold feathers, head and wings filling the token"
+  },
+  "roper": {
+   "name": "Roper",
+   "size": "Large",
+   "type": "aberration",
+   "desc": "stalagmite-like creature with one eye, a toothy mouth and long sticky tendrils"
+  },
+  "rug-of-smothering": {
+   "name": "Rug of Smothering",
+   "size": "Large",
+   "type": "construct",
+   "desc": "ornate patterned rug rising off the floor like a wave, its edges curling to wrap around prey"
+  },
+  "rust-monster": {
+   "name": "Rust Monster",
+   "size": "Medium",
+   "type": "monstrosity",
+   "desc": "insect-like creature with a rust-red carapace, feathery antennae and a tail like a propeller"
+  },
+  "saber-toothed-tiger": {
+   "name": "Saber-Toothed Tiger",
+   "size": "Large",
+   "type": "beast",
+   "desc": "large prehistoric cat with huge saber fangs, striped tawny fur"
+  },
+  "sahuagin": {
+   "name": "Sahuagin",
+   "size": "Medium",
+   "type": "humanoid (sahuagin)",
+   "desc": "fish-like humanoid with green scales, fins and a spear"
+  },
+  "sahuagin-warrior": {
+   "name": "Sahuagin Warrior",
+   "size": "Medium",
+   "type": "fiend",
+   "desc": "fish-like humanoid warrior with green scales, fins and a trident"
+  },
+  "salamander": {
+   "name": "Salamander",
+   "size": "Large",
+   "type": "elemental",
+   "desc": "snake-tailed fire creature with a humanoid upper body of flame-red scales, spear"
+  },
+  "satyr": {
+   "name": "Satyr",
+   "size": "Medium",
+   "type": "fey",
+   "desc": "goat-legged humanoid with horns and a pan flute, mischievous grin"
+  },
+  "scorpion": {
+   "name": "Scorpion",
+   "size": "Tiny",
+   "type": "beast",
+   "desc": "small brown scorpion, stinger raised"
+  },
+  "scout": {
+   "name": "Scout",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "scout in hooded leather armour with a longbow and shortsword"
+  },
+  "sea-hag": {
+   "name": "Sea Hag",
+   "size": "Medium",
+   "type": "fey",
+   "desc": "hideous hag with green-grey skin, seaweed hair and webbed hands"
+  },
+  "sea-horse": {
+   "name": "Sea Horse",
+   "size": "Tiny",
+   "type": "beast",
+   "desc": "small seahorse with a curled tail"
+  },
+  "seahorse": {
+   "name": "Seahorse",
+   "size": "Tiny",
+   "type": "beast",
+   "desc": "small seahorse with a curled tail"
+  },
+  "shadow": {
+   "name": "Shadow",
+   "size": "Medium",
+   "type": "undead",
+   "desc": "dark humanoid shadow with faint glowing eyes, wisps trailing off it"
+  },
+  "shambling-mound": {
+   "name": "Shambling Mound",
+   "size": "Large",
+   "type": "plant",
+   "desc": "heap of rotting vegetation shaped like a hulking humanoid"
+  },
+  "shield-guardian": {
+   "name": "Shield Guardian",
+   "size": "Large",
+   "type": "construct",
+   "desc": "large construct of stone and metal with a glowing amulet on its chest"
+  },
+  "shrieker": {
+   "name": "Shrieker",
+   "size": "Medium",
+   "type": "plant",
+   "desc": "tall purple-grey mushroom with a wide cap, mouth-like opening"
+  },
+  "shrieker-fungus": {
+   "name": "Shrieker Fungus",
+   "size": "Medium",
+   "type": "plant",
+   "desc": "tall purple-grey mushroom with a wide cap, mouth-like opening"
+  },
+  "silver-dragon-wyrmling": {
+   "name": "Silver Dragon Wyrmling",
+   "size": "Medium",
+   "type": "dragon",
+   "desc": "a hatchling dragon with an oversized head and big eyes, stubby horns, small wings half spread, fierce and curious; shining silver scales, a frill like a flowing cape behind its head, serene face, frosty breath"
+  },
+  "skeleton": {
+   "name": "Skeleton",
+   "size": "Medium",
+   "type": "undead",
+   "desc": "humanoid skeleton with cracked bones, a rusted shortsword and faintly glowing eye sockets"
+  },
+  "solar": {
+   "name": "Solar",
+   "size": "Large",
+   "type": "celestial",
+   "desc": "radiant angel with golden skin, glowing white wings and a greatsword of light"
+  },
+  "specter": {
+   "name": "Specter",
+   "size": "Medium",
+   "type": "undead",
+   "desc": "pale ghostly figure with hollow eyes, wisps fading into darkness"
+  },
+  "sphinx-of-lore": {
+   "name": "Sphinx of Lore",
+   "size": "Large",
+   "type": "celestial",
+   "desc": "lion body with a woman's face and feathered wings, enigmatic expression, glowing runes"
+  },
+  "sphinx-of-valor": {
+   "name": "Sphinx of Valor",
+   "size": "Large",
+   "type": "celestial",
+   "desc": "majestic lion body with a bearded man's face and a mane, great feathered wings"
+  },
+  "sphinx-of-wonder": {
+   "name": "Sphinx of Wonder",
+   "size": "Tiny",
+   "type": "celestial",
+   "desc": "tiny winged sphinx with a lion's body and a child-like curious face"
+  },
+  "spider": {
+   "name": "Spider",
+   "size": "Tiny",
+   "type": "beast",
+   "desc": "small black spider on its web"
+  },
+  "spirit-naga": {
+   "name": "Spirit Naga",
+   "size": "Large",
+   "type": "fiend",
+   "desc": "dark serpent with a human-like face and black hair, sinister eyes"
+  },
+  "sprite": {
+   "name": "Sprite",
+   "size": "Tiny",
+   "type": "fey",
+   "desc": "tiny fairy warrior with dragonfly wings, a little bow"
+  },
+  "spy": {
+   "name": "Spy",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "spy in a dark cloak with a hood, hand crossbow and shortsword"
+  },
+  "steam-mephit": {
+   "name": "Steam Mephit",
+   "size": "Small",
+   "type": "elemental",
+   "desc": "small impish elemental made of steam, white wispy body and wings"
+  },
+  "stirge": {
+   "name": "Stirge",
+   "size": "Tiny",
+   "type": "monstrosity",
+   "desc": "bat-like creature with a long needle beak and insect legs"
+  },
+  "stone-giant": {
+   "name": "Stone Giant",
+   "size": "Huge",
+   "type": "giant",
+   "desc": "tall grey-skinned giant with stony features, holding a boulder"
+  },
+  "stone-golem": {
+   "name": "Stone Golem",
+   "size": "Large",
+   "type": "construct",
+   "desc": "hulking stone statue come to life, carved features, glowing eyes"
+  },
+  "storm-giant": {
+   "name": "Storm Giant",
+   "size": "Huge",
+   "type": "giant",
+   "desc": "towering giant with purple-blue skin, wild white hair, lightning crackling around a greatsword"
+  },
+  "succubus": {
+   "name": "Succubus",
+   "size": "Medium",
+   "type": "fiend",
+   "desc": "elegant fiend with bat-like wings, small horns, dark formal clothes and a charming yet sinister smile"
+  },
+  "succubus-incubus": {
+   "name": "Succubus/Incubus",
+   "size": "Medium",
+   "type": "fiend (shapechanger)",
+   "desc": "elegant fiend with bat-like wings, small horns, dark formal clothes and a charming yet sinister smile"
+  },
+  "swarm-of-bats": {
+   "name": "Swarm of Bats",
+   "size": "Large",
+   "type": "swarm of tiny beasts",
+   "desc": "a dense swirling mass of many small brown bats"
+  },
+  "swarm-of-beetles": {
+   "name": "Swarm of Beetles",
+   "size": "Medium",
+   "type": "swarm of Tiny beasts",
+   "desc": "a dense mass of many shiny black beetles crawling over each other"
+  },
+  "swarm-of-centipedes": {
+   "name": "Swarm of Centipedes",
+   "size": "Medium",
+   "type": "swarm of Tiny beasts",
+   "desc": "a dense tangle of many red-brown centipedes"
+  },
+  "swarm-of-crawling-claws": {
+   "name": "Swarm of Crawling Claws",
+   "size": "Medium",
+   "type": "swarm of tiny undead",
+   "desc": "a dense mass of many severed undead hands crawling over each other"
+  },
+  "swarm-of-insects": {
+   "name": "Swarm of Insects",
+   "size": "Medium",
+   "type": "swarm of tiny beasts",
+   "desc": "a dense buzzing cloud of many insects"
+  },
+  "swarm-of-piranhas": {
+   "name": "Swarm of Piranhas",
+   "size": "Medium",
+   "type": "swarm of tiny beasts",
+   "desc": "a dense school of many piranhas with sharp teeth and red bellies"
+  },
+  "swarm-of-poisonous-snakes": {
+   "name": "Swarm of Poisonous Snakes",
+   "size": "Medium",
+   "type": "swarm of Tiny beasts",
+   "desc": "a dense knot of many small bright-coloured snakes"
+  },
+  "swarm-of-quippers": {
+   "name": "Swarm of Quippers",
+   "size": "Medium",
+   "type": "swarm of Tiny beasts",
+   "desc": "a dense school of many tiny toothy fish"
+  },
+  "swarm-of-rats": {
+   "name": "Swarm of Rats",
+   "size": "Medium",
+   "type": "swarm of tiny beasts",
+   "desc": "a tight mass of many brown rats with red eyes"
+  },
+  "swarm-of-ravens": {
+   "name": "Swarm of Ravens",
+   "size": "Medium",
+   "type": "swarm of tiny beasts",
+   "desc": "a dense flapping mass of many black ravens"
+  },
+  "swarm-of-spiders": {
+   "name": "Swarm of Spiders",
+   "size": "Medium",
+   "type": "swarm of Tiny beasts",
+   "desc": "a dense crawling mass of many small black spiders"
+  },
+  "swarm-of-venomous-snakes": {
+   "name": "Swarm of Venomous Snakes",
+   "size": "Medium",
+   "type": "swarm of tiny beasts",
+   "desc": "a dense knot of many small bright-coloured snakes"
+  },
+  "swarm-of-wasps": {
+   "name": "Swarm of Wasps",
+   "size": "Medium",
+   "type": "swarm of Tiny beasts",
+   "desc": "a dense buzzing cloud of many yellow-and-black wasps"
+  },
+  "tarrasque": {
+   "name": "Tarrasque",
+   "size": "Gargantuan",
+   "type": "monstrosity",
+   "desc": "colossal reptilian monster with a spiked shell, horns and huge jaws, head and shoulders only"
+  },
+  "thug": {
+   "name": "Thug",
+   "size": "Medium",
+   "type": "humanoid (any race)",
+   "desc": "burly street thug with a club and leather jacket, scowl"
+  },
+  "tiger": {
+   "name": "Tiger",
+   "size": "Large",
+   "type": "beast",
+   "desc": "striped orange tiger, snarling"
+  },
+  "tough": {
+   "name": "Tough",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "burly street tough with a club and leather jacket, scowl"
+  },
+  "tough-boss": {
+   "name": "Tough Boss",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "scarred gang boss with a heavy club, leather coat and gold teeth"
+  },
+  "treant": {
+   "name": "Treant",
+   "size": "Huge",
+   "type": "plant",
+   "desc": "ancient walking tree with a bark face and moss beard"
+  },
+  "tribal-warrior": {
+   "name": "Tribal Warrior",
+   "size": "Medium",
+   "type": "humanoid (any race)",
+   "desc": "warrior in hide armour with a spear, face paint and feathers"
+  },
+  "triceratops": {
+   "name": "Triceratops",
+   "size": "Huge",
+   "type": "beast",
+   "desc": "three-horned dinosaur with a bony frill, head lowered"
+  },
+  "troll": {
+   "name": "Troll",
+   "size": "Large",
+   "type": "giant",
+   "desc": "tall lanky green troll with long claws, warty skin and a big nose"
+  },
+  "troll-limb": {
+   "name": "Troll Limb",
+   "size": "Small",
+   "type": "giant",
+   "desc": "a severed troll arm crawling on its own, green warty skin, claws"
+  },
+  "tyrannosaurus-rex": {
+   "name": "Tyrannosaurus Rex",
+   "size": "Huge",
+   "type": "beast",
+   "desc": "huge predatory dinosaur with massive jaws and tiny arms, roaring"
+  },
+  "unicorn": {
+   "name": "Unicorn",
+   "size": "Large",
+   "type": "celestial",
+   "desc": "white horse with a spiralling golden horn and silver mane"
+  },
+  "vampire-bat": {
+   "name": "Vampire, Bat Form",
+   "size": "Tiny",
+   "type": "undead",
+   "desc": "black bat with red eyes and dripping fangs"
+  },
+  "vampire-familiar": {
+   "name": "Vampire Familiar",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "pale servant in dark clothes with a dagger, haunted eyes, two bite marks on the neck"
+  },
+  "vampire-mist": {
+   "name": "Vampire, Mist Form",
+   "size": "Medium",
+   "type": "undead",
+   "desc": "swirling dark-red mist with the faint shape of a face and fangs"
+  },
+  "vampire-spawn": {
+   "name": "Vampire Spawn",
+   "size": "Medium or small",
+   "type": "undead",
+   "desc": "pale undead with gaunt features, red eyes and long fangs"
+  },
+  "vampire-vampire": {
+   "name": "Vampire, Vampire Form",
+   "size": "Medium",
+   "type": "undead",
+   "desc": "elegant pale vampire noble with dark cloak, red eyes and fangs"
+  },
+  "venomous-snake": {
+   "name": "Venomous Snake",
+   "size": "Tiny",
+   "type": "beast",
+   "desc": "small bright snake with warning colours, hissing"
+  },
+  "veteran": {
+   "name": "Veteran",
+   "size": "Medium",
+   "type": "humanoid (any race)",
+   "desc": "grizzled soldier in battered armour with longsword and shortsword"
+  },
+  "violet-fungus": {
+   "name": "Violet Fungus",
+   "size": "Medium",
+   "type": "plant",
+   "desc": "purple mushroom with whip-like tendrils reaching out"
+  },
+  "vrock": {
+   "name": "Vrock",
+   "size": "Large",
+   "type": "fiend",
+   "desc": "vulture-headed demon with grey feathers and talons, spreading wings"
+  },
+  "vulture": {
+   "name": "Vulture",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "bald-headed vulture with ragged dark wings"
+  },
+  "warhorse": {
+   "name": "Warhorse",
+   "size": "Large",
+   "type": "beast",
+   "desc": "armoured warhorse with barding, rearing"
+  },
+  "warhorse-skeleton": {
+   "name": "Warhorse Skeleton",
+   "size": "Large",
+   "type": "undead",
+   "desc": "skeleton of a horse with tattered barding, glowing eye sockets"
+  },
+  "warrior-infantry": {
+   "name": "Warrior Infantry",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "foot soldier in leather armour with spear and shield"
+  },
+  "warrior-veteran": {
+   "name": "Warrior Veteran",
+   "size": "Medium or small",
+   "type": "humanoid",
+   "desc": "grizzled soldier in battered armour with longsword and shortsword"
+  },
+  "water-elemental": {
+   "name": "Water Elemental",
+   "size": "Large",
+   "type": "elemental",
+   "desc": "crashing wave of water shaped like a humanoid, foamy crest"
+  },
+  "weasel": {
+   "name": "Weasel",
+   "size": "Tiny",
+   "type": "beast",
+   "desc": "small brown weasel, sleek body"
+  },
+  "werebear-bear": {
+   "name": "Werebear, Bear Form",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "huge brown bear with human-like intelligent eyes"
+  },
+  "werebear-human": {
+   "name": "Werebear, Human Form",
+   "size": "Medium",
+   "type": "monstrosity",
+   "desc": "large bearded woodsman in furs with a greataxe, a hint of bear-like features"
+  },
+  "werebear-hybrid": {
+   "name": "Werebear, Hybrid Form",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "hulking bear-man hybrid standing upright, brown fur, claws and torn clothing"
+  },
+  "wereboar-boar": {
+   "name": "Wereboar, Boar Form",
+   "size": "Small",
+   "type": "monstrosity",
+   "desc": "wild boar with bristly hide, curved tusks and human-like eyes"
+  },
+  "wereboar-human": {
+   "name": "Wereboar, Human Form",
+   "size": "Medium",
+   "type": "monstrosity",
+   "desc": "stocky brutish man with bristly hair and a maul, hint of tusks"
+  },
+  "wereboar-hybrid": {
+   "name": "Wereboar, Hybrid Form",
+   "size": "Medium",
+   "type": "monstrosity",
+   "desc": "boar-headed humanoid with bristly fur, tusks and a maul"
+  },
+  "wererat-human": {
+   "name": "Wererat, Human Form",
+   "size": "Medium",
+   "type": "monstrosity",
+   "desc": "wiry sneaky person with beady eyes and a hand crossbow"
+  },
+  "wererat-hybrid": {
+   "name": "Wererat, Hybrid Form",
+   "size": "Medium",
+   "type": "monstrosity",
+   "desc": "rat-headed humanoid with grey fur, long tail and a shortsword"
+  },
+  "wererat-rat": {
+   "name": "Wererat, Rat Form",
+   "size": "Small",
+   "type": "monstrosity",
+   "desc": "large rat with beady intelligent eyes"
+  },
+  "weretiger-human": {
+   "name": "Weretiger, Human Form",
+   "size": "Medium",
+   "type": "monstrosity",
+   "desc": "athletic person with striped hair, a scimitar and feline eyes"
+  },
+  "weretiger-hybrid": {
+   "name": "Weretiger, Hybrid Form",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "tiger-headed humanoid with striped fur and claws"
+  },
+  "weretiger-tiger": {
+   "name": "Weretiger, Tiger Form",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "striped tiger with human-like eyes, snarling"
+  },
+  "werewolf-human": {
+   "name": "Werewolf, Human Form",
+   "size": "Medium",
+   "type": "monstrosity",
+   "desc": "rough man in tattered clothes with wild hair and wolfish yellow eyes"
+  },
+  "werewolf-hybrid": {
+   "name": "Werewolf, Hybrid Form",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "wolf-headed humanoid with grey fur, claws and torn clothing, howling"
+  },
+  "werewolf-wolf": {
+   "name": "Werewolf, Wolf Form",
+   "size": "Medium",
+   "type": "monstrosity",
+   "desc": "large grey wolf with human-like eyes"
+  },
+  "white-dragon-wyrmling": {
+   "name": "White Dragon Wyrmling",
+   "size": "Medium",
+   "type": "dragon",
+   "desc": "a hatchling dragon with an oversized head and big eyes, stubby horns, small wings half spread, fierce and curious; icy white-blue scales, a smooth beaked crest, feral pale eyes, frost forming on its jaws"
+  },
+  "wight": {
+   "name": "Wight",
+   "size": "Medium",
+   "type": "undead",
+   "desc": "undead warrior in old armour with glowing eyes and a longsword"
+  },
+  "will-o-wisp": {
+   "name": "Will-o’-Wisp",
+   "size": "Tiny",
+   "type": "undead",
+   "desc": "floating ball of eerie blue-white light, faint ghostly face"
+  },
+  "winter-wolf": {
+   "name": "Winter Wolf",
+   "size": "Large",
+   "type": "monstrosity",
+   "desc": "large white wolf with frost on its fur, icy breath"
+  },
+  "wolf": {
+   "name": "Wolf",
+   "size": "Medium",
+   "type": "beast",
+   "desc": "grey wolf mid-snarl, thick fur, head lowered"
+  },
+  "worg": {
+   "name": "Worg",
+   "size": "Large",
+   "type": "fey",
+   "desc": "huge black wolf with burning eyes and a sinister intelligence"
+  },
+  "wraith": {
+   "name": "Wraith",
+   "size": "Medium or small",
+   "type": "undead",
+   "desc": "dark hooded spectre in shredded shadow robes with glowing eyes"
+  },
+  "wyvern": {
+   "name": "Wyvern",
+   "size": "Large",
+   "type": "dragon",
+   "desc": "two-legged dragon with leathery wings and a barbed tail stinger"
+  },
+  "xorn": {
+   "name": "Xorn",
+   "size": "Medium",
+   "type": "elemental",
+   "desc": "round stony creature with three arms, three eyes and a huge mouth on top"
+  },
+  "young-black-dragon": {
+   "name": "Young Black Dragon",
+   "size": "Large",
+   "type": "dragon",
+   "desc": "a lean young dragon, sleek body, horns still growing, wings raised, head and upper body filling the token; glossy black scales, horns curving forward beside a skull-like face, acid dripping from its jaws"
+  },
+  "young-blue-dragon": {
+   "name": "Young Blue Dragon",
+   "size": "Large",
+   "type": "dragon",
+   "desc": "a lean young dragon, sleek body, horns still growing, wings raised, head and upper body filling the token; deep sapphire-blue scales, one great horn on its snout, frilled ears, lightning crackling between its teeth"
+  },
+  "young-brass-dragon": {
+   "name": "Young Brass Dragon",
+   "size": "Large",
+   "type": "dragon",
+   "desc": "a lean young dragon, sleek body, horns still growing, wings raised, head and upper body filling the token; burnished brass scales, a wide blade-shaped frill sweeping back from its head, warm amber eyes"
+  },
+  "young-bronze-dragon": {
+   "name": "Young Bronze Dragon",
+   "size": "Large",
+   "type": "dragon",
+   "desc": "a lean young dragon, sleek body, horns still growing, wings raised, head and upper body filling the token; bronze scales edged with sea-green, a ridged fin-like frill, sea spray and sparks around its jaws"
+  },
+  "young-copper-dragon": {
+   "name": "Young Copper Dragon",
+   "size": "Large",
+   "type": "dragon",
+   "desc": "a lean young dragon, sleek body, horns still growing, wings raised, head and upper body filling the token; copper scales with turquoise patina, ridged brow plates, a sly playful grin"
+  },
+  "young-gold-dragon": {
+   "name": "Young Gold Dragon",
+   "size": "Large",
+   "type": "dragon",
+   "desc": "a lean young dragon, sleek body, horns still growing, wings raised, head and upper body filling the token; gleaming gold scales, long whisker-like tendrils, smooth swept-back horns, a calm regal gaze"
+  },
+  "young-green-dragon": {
+   "name": "Young Green Dragon",
+   "size": "Large",
+   "type": "dragon",
+   "desc": "a lean young dragon, sleek body, horns still growing, wings raised, head and upper body filling the token; emerald-green scales, a tall crest running from its head down its neck, wisps of green poison gas"
+  },
+  "young-red-dragon": {
+   "name": "Young Red Dragon",
+   "size": "Large",
+   "type": "dragon",
+   "desc": "a lean young dragon, sleek body, horns still growing, wings raised, head and upper body filling the token; crimson-red scales, a crown of swept-back horns, smoke and embers curling from its nostrils"
+  },
+  "young-silver-dragon": {
+   "name": "Young Silver Dragon",
+   "size": "Large",
+   "type": "dragon",
+   "desc": "a lean young dragon, sleek body, horns still growing, wings raised, head and upper body filling the token; shining silver scales, a frill like a flowing cape behind its head, serene face, frosty breath"
+  },
+  "young-white-dragon": {
+   "name": "Young White Dragon",
+   "size": "Large",
+   "type": "dragon",
+   "desc": "a lean young dragon, sleek body, horns still growing, wings raised, head and upper body filling the token; icy white-blue scales, a smooth beaked crest, feral pale eyes, frost forming on its jaws"
+  },
+  "zombie": {
+   "name": "Zombie",
+   "size": "Medium",
+   "type": "undead",
+   "desc": "shambling corpse in torn clothes, grey rotting skin"
+  }
+ }
+}
