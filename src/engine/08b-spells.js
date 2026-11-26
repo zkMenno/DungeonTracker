@@ -44,7 +44,7 @@ function spellRollLine(sp){
   if (sp.attack) out.push('{{spells.tab.toHitD20}} '+sgn(st.atk)+(spellCount(sp, sp.level) > 1 ? ' × '+spellCount(sp, sp.level) : ''));
   if (sp.save) out.push('{{spells.tab.dcSave dc='+st.dc+' ability='+ABIL[sp.save-1].toUpperCase()+'}}');
   const groups = spellGroups(sp, sp.level);
-  if (groups.length) out.push(groups.map(g => diceTxt(g.x)+(g.mod ? sgn(g.mod) : '')+' '+(g.heal ? '💚' : g.type.split(' / ').map(t => dmgIcon(t)).join(''))+' '+(g.type||'')).join(' + ')+(groups[0].heal ? ' healing' : ''));
+  if (groups.length) out.push(groups.map(g => diceTxt(g.x)+(g.mod ? sgn(g.mod) : '')+' '+(g.heal ? '💚' : g.type.split(' / ').map(t => dmgIcon(t)).join(''))+' '+esc(g.type||'')).join(' + ')+(groups[0].heal ? ' healing' : ''));
   return out.join(', ');
 }
 // The dice groups a spell rolls at slot level lvl: [{x: {n, d, flat}, mod, type, heal}]. Damage types are one
