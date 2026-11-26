@@ -4,7 +4,7 @@
 // character" question, My characters first on the home page, no maker's name in the footer, and the DM
 // screen asking before it takes a player off, makes a new table code or clears a running fight's turn order.
 // Run: node tools/test/web/e2e-ux.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
-const { chromium } = require('playwright'), watch = require('./watch');
+const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 (async () => {
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
@@ -69,11 +69,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const gap = await d.evaluate(() => { const a = document.querySelector('.dmintro').getBoundingClientRect(), c = document.querySelector('#dm .card').getBoundingClientRect(); return Math.round(c.top - a.bottom); });
   ok('DM screen: the intro doesn’t touch the first card', gap >= 8, gap);
   await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'UX table'); await d.click('#dmmakego');
-  await d.waitForSelector('.dmtable .dmcode code'); const code = await d.textContent('.dmtable .dmcode code');
+  await d.waitForSelector('.dmtable .dmcode code', { state: 'attached' }); const code = await d.textContent('.dmtable .dmcode code');
   await k.evaluate(() => { const a = document.querySelector('#mine .ch .open'); if (a) a.click(); }); await k.waitForSelector('#vitals');
   await k.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await k.waitForSelector('#srcode'); await k.fill('#srcode', code); await k.click('[data-act=srtjoin]');
   await k.waitForFunction(() => SR.table && SR.table.name === 'UX table', null, { timeout: 10000 }).catch(() => {});
-  await d.reload(); await d.waitForSelector('[data-kick]');
+  await d.reload(); await d.waitForSelector('[data-kick]', { state: 'attached' }); await dmTab(d, 'settings');
   ok('the ✕ buttons have a visible “Take off the table” label', /Take off the table/.test(await d.textContent('.dmkick')));
   await d.click('[data-kick]'); await d.waitForSelector('.dmask');
   ok('✕ asks first, naming the player, with Cancel focused (a second Enter doesn’t confirm)', /Kestra/.test(await d.textContent('.dmask')) && await d.evaluate(() => document.activeElement && document.activeElement.id === 'dmaskno'));
@@ -84,6 +84,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.click('#dmaskyes'); await d.waitForFunction(old => { const c = document.querySelector('.dmtable .dmcode code'); return c && c.textContent !== old; }, code, { timeout: 10000 }).catch(() => {});
   ok('…and Make a new code makes one', (await d.textContent('.dmtable .dmcode code')) !== code);
   // a fight with Kestra's Initiative in it: New fight asks before clearing it
+  await dmTab(d, 'combat');
   await d.click('#dmfight'); await d.waitForTimeout(300);
   ok('New fight with nothing in it starts at once', !await d.$('.dmask'));
   await k.evaluate(() => rollCheckMode('Initiative', D.initiative, 'norm')); await k.waitForFunction(() => checkRoll && !checkRoll.veil, null, { timeout: 15000 }).catch(() => {}); await k.waitForTimeout(500); await k.evaluate(() => closeRoll());
@@ -93,7 +94,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…but with Initiative rolls in it, it asks first', !!await d.$('#dmturns .dmask'));
   await d.click('#dmaskno');
   ok('…Cancel keeps the order', await d.evaluate(() => document.querySelectorAll('.dmturnl li').length > 0));
-  await d.click('[data-kick]'); await d.click('#dmaskyes'); await d.waitForFunction(() => !document.querySelector('[data-kick]'), null, { timeout: 10000 }).catch(() => {});
+  await dmTab(d, 'settings'); await d.click('[data-kick]'); await d.click('#dmaskyes'); await d.waitForFunction(() => !document.querySelector('[data-kick]'), null, { timeout: 10000 }).catch(() => {});
   ok('✕ then Take off: she is off the table', !await d.$('[data-kick]'));
   ok('the DM screen fits 320 px', await (async () => { await d.setViewportSize({ width: 320, height: 800 }); await d.waitForTimeout(200); return noSideways(d); })());
 

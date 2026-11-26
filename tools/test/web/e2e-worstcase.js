@@ -7,7 +7,7 @@
 // Every admin tab and the DM screen must not scroll sideways, and no element may run past the right edge of the
 // screen. The admin Players list pages 25 at a time, so this tests the layout with long names, not 1,000+ rows.
 // Run: node tools/test/web/e2e-worstcase.js [server URL], or as part of bash tools/test.sh web (needs the mail sink).
-const { chromium } = require('playwright'), fs = require('fs'), { createHmac } = require('crypto'), watch = require('./watch'), { auditFocus } = require('../focus-rings');
+const { chromium } = require('playwright'), fs = require('fs'), { createHmac } = require('crypto'), watch = require('./watch'), dmTab = require('./dmtab'), { auditFocus } = require('../focus-rings');
 const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
 (async () => {
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
@@ -89,9 +89,13 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await api('/api/collections/tables/records/' + T.id, { method: 'PATCH', headers: S, body: JSON.stringify({ name: 'The Long Winter Campaign of the Hollow Crown and Many Names' }) });
   const claim = (await api('/api/collections/dm_claims/records?sort=-created&filter=' + encodeURIComponent("table='" + T.id + "'"), { headers: S })).items[0];
   await api('/api/collections/dm_claims/records/' + claim.id, { method: 'PATCH', headers: S, body: JSON.stringify({ code: 'DM-FIXT01' }) });
-  await d.click('#dmcheck'); await d.waitForSelector('#dmtray', { timeout: 15000 }); await d.waitForTimeout(800);
-  { const o = await overflow(d); ok('DM screen: long table and character names fit 320 px', !o.wide && !o.bad.length, o); }
+  await d.click('#dmcheck'); await d.waitForSelector('#dmtray', { timeout: 15000, state: 'attached' }); await d.waitForTimeout(800);
+  { const o = await overflow(d); ok('DM screen: long table and character names fit 320 px (header and Overview)', !o.wide && !o.bad.length, o); }
+  await dmTab(d, 'party');
+  { const o = await overflow(d); ok('…and in the Party tab (#357)', !o.wide && !o.bad.length, o); }
+  await dmTab(d, 'combat');
   await d.click('#dmfight').catch(() => {});
+  await dmTab(d, 'rolls');
   for (let i = 0; i < 12; i++) {
     await d.click('#dmclear').catch(() => {}); await d.click('[data-die="100"]'); await d.click('[data-die="100"]'); await d.click('[data-die="100"]');
     for (let m = 0; m < 3; m++) await d.click('[data-mod="1"]');
@@ -105,6 +109,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   { const o = await overflow(d); ok('…and scrolled to the bottom (feed and turn order)', !o.wide && !o.bad.length, o); }
 
   // ── the enemy tracker at 320 px ──
+  await dmTab(d, 'combat');
   const fits = async what => { const o = await overflow(d); ok('DM enemies: ' + what + ' fits 320 px', !o.wide && !o.bad.length, o); };
   const foeType = async (name, hp, atk) => {
     await d.click('#foenew'); await d.waitForSelector('#foename');

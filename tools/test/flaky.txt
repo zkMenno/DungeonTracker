@@ -1,0 +1,10 @@
+# Known flaky tests: tools/test.sh gives each one retry, logged in test-timings.tsv (retries=1) and in the Ready issue.
+# One line per test: its name, then the open "Job: Flaky" issue. A test stays here only while that issue is open:
+# the chat that closes the issue removes the line in the same commit (CLAUDE.md "Verification loop"; #364).
+e2e-foevis    #361 board not ready in 15 s after a long run
+e2e-helppage  #305 two sections open together
+e2e-legal     #304 export still collecting under the full suite
+units         #285 Units fold timeout under the full suite
+roll-card     #233 fixture page load timeout under load
+rolltest      #229 depends on test order
+e2e-verifyparty  #371 waitForFunction timeout at line 65 under the full suite

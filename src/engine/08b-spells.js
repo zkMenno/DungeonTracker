@@ -102,7 +102,7 @@ function concBox(sp){
 // (rounded down), 10 at least, 30 at most. S.cc keeps the open checks [{dc, sp, at}] (newest last, at most 4); the
 // same rule adds them on the server (server/pb_hooks/board_utils.js ccAdd: the DM's damage from the board) and on the
 // player's own board (web/board.js), so this sheet asks wherever the damage came from: a card at the bottom with
-// 🎲 Roll, ✍️ I rolled it (typed dice) and Skip. The roll is the banner's CON save (War Caster and Eldritch Mind give
+// 🎲 Roll, ✍️ I rolled physical dice (typed dice) and Skip. The roll is the banner's CON save (War Caster and Eldritch Mind give
 // advantage, §20) with the DC on the card; its total keeps or ends the spell (ccApply, from the state before the roll,
 // so a reroll or Bless changes the outcome instead of counting twice). An entry for a spell no longer held is dropped.
 function ccAdd(n){
@@ -134,7 +134,7 @@ function ccPaint(){
   if (fresh) requestAnimationFrame(() => el.classList.remove('pre'));
   say('{{plain:board.extras.ccSay spell='+k.sp+' dc='+k.dc+'}}');
 }
-// 🎲 Roll / ✍️ I rolled it: the CON save on the roll card, with the DC
+// 🎲 Roll / ✍️ I rolled physical dice: the CON save on the roll card, with the DC
 function ccRoll(){
   const k = ccNext(); if (!k) return;
   const s = D.saves.find(x => x.a === 'con'); if (!s) return;
@@ -163,7 +163,7 @@ function ccResult(k){
 // ── Area saves in one go (#346, map mode extras) ──
 // The board's "Ask for saves" on a spell area (server/pb_hooks/board_hooks.js saves) puts a prompt in the tracker of
 // every character inside: S.ask {id, t: the table, sp: the spell, ab, dc, half, at}. This sheet shows it as a card like
-// the concentration check's (🎲 Roll, ✍️ I rolled it, Not now) and sends the save's total back (SHEET.saves, op
+// the concentration check's (🎲 Roll, ✍️ I rolled physical dice, Not now) and sends the save's total back (SHEET.saves, op
 // answer); a reroll or a boost on the roll card sends the new total. The server takes the prompt off once answered or
 // when the asker ends the saves. The DM's board shows everyone's results and applies the damage.
 const AS_AB = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };

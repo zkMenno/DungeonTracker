@@ -77,7 +77,10 @@
     "cancel": "Text: Cancel",
     "couldnTReach": "Text: Couldn’t reach the server. Reload to try a…",
     "emailsToday": "Text: Code emails today",
-    "ofBudget": ["Number: code emails sent today out of the day’s limit", "Numbers come with a space every three digits: 1 of 100 000."],
+    "ofBudget": [
+      "Number: code emails sent today out of the day’s limit",
+      "Numbers come with a space every three digits: 1 of 100 000."
+    ],
     "chartSignups": "Overview chart title",
     "chartCharacters": "Overview chart title",
     "chartWays": "Overview chart title (counts per sign-in way; a player can have several)",
@@ -391,5 +394,39 @@
     "addPictureHint": "Under the file picker",
     "upload": "Button",
     "pickFirst": "Error: Upload without a file"
+  },
+  "guide": {
+    "_": [
+      "Site admin: the 📖 Guide tab",
+      "The staff guide to map mode (#309), for admins and moderators: boards and links, helping a player join, storage, the art library, what to watch. Keep it true to what the board does."
+    ],
+    "tab": "Tab name",
+    "title": "Card heading",
+    "intro": "Line under the heading",
+    "hBoards": "Fold heading",
+    "boards1": "Fold text",
+    "boards2": "Fold text",
+    "boards3": "Fold text",
+    "hJoin": "Fold heading",
+    "join1": "Fold text, before the list",
+    "join2": "List item",
+    "join3": "List item",
+    "join4": "List item",
+    "join5": "List item",
+    "join6": "List item",
+    "join7": "List item",
+    "hLinks": "Fold heading",
+    "links1": "Fold text",
+    "hStorage": "Fold heading",
+    "storage1": "Fold text",
+    "storage2": "Fold text",
+    "hArt": "Fold heading",
+    "art1": "Fold text",
+    "hReports": "Fold heading",
+    "reports1": "Fold text",
+    "hWatch": "Fold heading",
+    "watch1": "Fold text",
+    "hRules": "Fold heading",
+    "rules1": "Fold text"
   }
 }

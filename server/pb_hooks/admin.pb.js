@@ -473,7 +473,7 @@ routerAdd("GET", "/api/admin/characters", (e) => {
 routerAdd("POST", "/api/admin/characters/{id}/unshare", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), me = u.requireStaff(e);
   const c = $app.findRecordById("characters", e.request.pathValue("id")), was = c.getString("visibility") || "private";
-  if (was !== "private") { c.set("visibility", "private"); $app.save(c); }
+  if (was !== "private") require(`${__hooks}/ddb_utils.js`).charSet(c.id, { visibility: "private" });   // only the sharing, on the record as stored now (#362)
   let owner = ""; try { owner = $app.findRecordById("users", c.getString("owner")).getString("username"); } catch (_) {}
   u.log(u.who(me), "unshare", owner, c.getString("name") + " (D&D Beyond " + c.getInt("ddb_id") + "), was " + was, c.getString("owner"));
   return e.json(200, { ok: true });

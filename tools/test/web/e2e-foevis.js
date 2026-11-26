@@ -10,14 +10,14 @@
 // DM's own board the goblin waits in the tray, marked hidden; the wolf's pop shows its choice; a tap on the goblin in
 // the tray puts it on the map and shows it to the players again. Screenshots: foevis-*.png in $OUT.
 // Run: node tools/test/web/e2e-foevis.js [server URL], or through bash tools/verify.sh e2e-foevis.
-const { chromium } = require('playwright'), watch = require('./watch');
+const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 (async () => {
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
   const make = async (email, view, touch, dark) => {
-    const ctx = await b.newContext({ viewport: view, colorScheme: dark ? 'dark' : 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
+    const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: view, colorScheme: dark ? 'dark' : 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
     const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs);
     await watch.signUp(p, B, email); return p;
   };
@@ -27,7 +27,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const d = await make('fvd' + t + '@example.test', { width: 1280, height: 800 });
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
   await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Ambush night'); await d.click('#dmmakego');
-  await d.waitForSelector('#dmturns', { timeout: 15000 });
+  await d.waitForSelector('#dmturns', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat');
   const code = await d.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
   await a.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await a.waitForSelector('#srcode'); await a.fill('#srcode', code); await a.press('#srcode', 'Enter');
   await a.waitForFunction(() => SR.table && SR.table.kind === 'code' && SR.unsub, null, { timeout: 10000 }).catch(() => {});
@@ -123,12 +123,29 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await pick(firstId, 'h');
   const sentOk = await a.waitForFunction(() => (TR.turns && TR.turns.list || []).length === 2, null, { timeout: 5000 }).then(() => true).catch(() => false);
   ok('the DM hides the first row (' + o[0].n + ') while it\'s ' + onName + '\'s turn; the players\' strip has two rows', sentOk && o.findIndex(x => x.on) === 1, { o, rows: await rows() });
-  await d.reload(); await d.waitForSelector('#dmturns'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 3, null, { timeout: 10000 });
+  await d.reload(); await d.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d, 'combat'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 3, null, { timeout: 10000 });
   // waits for the right row (the screen paints again as each feed comes in); a wrong row stays wrong and times out
   await d.waitForFunction(n => { const li = document.querySelector('#dmturns .dmturnl li.on .dmtn'); return li && li.textContent === n; }, onName, { timeout: 4000 }).catch(() => {});
   const after = await order();
   ok('…after a reload the DM screen still has ' + onName + '\'s turn, not the row above it', (after.find(x => x.on) || {}).n === onName, after);
   ok('…and the players\' strip too', await a.evaluate(n => TR.turns && TR.turns.list[TR.turns.cur].n === n, onName), await rows());
+  // ── A Name only enemy at 0 HP stays in the order as Down (#290 item 2; Menno, 25 Nov), and Next passes it ──
+  await pick(firstId, 'b');   // every row shown again
+  await pick('fvwolf', 'n');
+  // (the fight reaches the server a moment after a tap, the order at once: wait for the fight, so the order isn't
+  // filtered by the fight from before; that race is older than this test: see the Ready issue)
+  await d.waitForFunction(async t => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
+    const f = (await (await fetch('/api/foes/fight?table=' + t, { headers: { Authorization: tk } })).json()).fight;
+    return f.copies.every(c => c.vis !== 'h') && (f.copies.find(c => c.id === 'fvwolf') || {}).vis === 'n'; }, tid, { polling: 250, timeout: 10000 }).catch(() => {});
+  await d.fill('#foeamt', '20'); await d.click('[data-foehurt="fvwolf"]');   // the DM screen's own Hurt
+  ok('set-up: the wolf (Name only) drops to 0 HP', await d.waitForFunction(() => /Down/.test((document.querySelector('[data-foe="fvwolf"]') || {}).textContent || ''), null, { timeout: 5000 }).then(() => true).catch(() => false));
+  const wolfDown = await d.waitForFunction(() => [...document.querySelectorAll('#dmturns .dmturnl li')].some(li => /^Wolf/.test(li.querySelector('.dmtn').textContent) && /Down/.test(li.textContent)), null, { timeout: 8000 }).then(() => true).catch(() => false);
+  ok('the DM\'s turn order keeps the wolf, marked Down', wolfDown, await order());
+  const pipDown = await a.waitForFunction(() => (TR.turns && TR.turns.list || []).some(x => x.n === 'Wolf' && x.d === true && x.b === false), null, { timeout: 8000 }).then(() => true).catch(() => false);
+  ok('…the players\' strip too (a row marked down, nothing more)', pipDown, await a.evaluate(() => TR.turns && TR.turns.list));
+  const seenOn = [];
+  for (let k = 0; k < 4; k++) { const was = await onAt(); await d.click('#dmnext'); await d.waitForFunction(w => [...document.querySelectorAll('#dmturns .dmturnl li')].findIndex(li => li.classList.contains('on')) !== w, was, { timeout: 5000 }).catch(() => {}); seenOn.push((await order()).find(x => x.on)); }
+  ok('…and Next passes it (four turns, never the wolf\'s)', seenOn.length === 4 && seenOn.every(x => x && !/^Wolf/.test(x.n)), seenOn);
   ok('no page errors', !a.errs.length && !d.errs.length && !pb.errs.length && !db.errs.length, a.errs.concat(d.errs, pb.errs, db.errs).slice(0, 5));
   await b.close();
 })().catch(e => { console.error(e); process.exit(1); });

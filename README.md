@@ -21,7 +21,16 @@ One engine, two ways to run it:
 ## Build and test
     npm ci                               # once: esbuild (the build minifies the web app's JavaScript), eslint, playwright
     node tools/build.js
-    bash tools/test.sh                   # everything, ~10 min (or: sheets ~5 min · web ~8 min · server ~2 min)
+    bash tools/test.sh                   # everything (= all), ~2 h on a 2-core Claude workspace (25 Nov)
+    bash tools/test.sh smoke             # ~10 min: a sheet, a roll, sync, sign-in, a table, the DM screen, offline open
+    bash tools/test.sh affected          # smoke + what the changed files need (tools/test/map.json; diff against
+                                         # AFFECTED_BASE, default origin/staging); an unmapped file runs everything
+    bash tools/test.sh affected --resume # any level: skip tests that passed on this commit (after a restart)
+    bash tools/test.sh all --parallel    # any level: the sheet tests beside the web tests (full suite 82 → 51 min, 25 Nov);
+                                         # under that load a timing check can flake: re-run a failure alone once
+    NODE_OPTIONS="--require $PWD/tools/test/sleep-audit.js" node tools/test/<test>.js   # how much of a test is fixed sleeps
+                                         # every run writes test-timings.tsv and prints its 15 slowest tests;
+                                         # tools/test/flaky.txt: known flakes with an open Job get one logged retry
     bash tools/test.sh sheets            # lint + every browser test on the claude.ai sheets and the fixture sheets in tools/test/fixtures/sheets
     bash tools/test.sh web               # fresh local server: rules, web e2e (incl. CSP watch), move, headers + rate limits
     bash tools/test.sh server            # the same without any browser test, ~2 min (what CI runs on every push)
@@ -40,8 +49,15 @@ One engine, two ways to run it:
     # older one into $PB_WORK/pocketbase when Go 1.27 is here, and refuses to test against one that sends no CSP
     bash tools/devserver.sh reset fixtures   # same, but D&D Beyond answers come from tools/test/fixtures/ddb (no network)
     DDB_FIXTURES=tools/test/fixtures/ddb PB_BIN=/path/to/pocketbase bash tools/test.sh web   # what CI's Sunday browser run does
+Test servers run with the per-address rate limits off (`DT_TEST_NO_LIMITS=1`, set by `tools/test.sh` and `tools/verify.sh`;
+`LIMITS=on` keeps them on), because every test sends from 127.0.0.1 and used to wait out each other's minute. The server
+honours it only with `DDB_FIXTURES` set, listening on a loopback address, with no outside `ORIGIN` or `APP_URL`, so it
+can't work on staging or live (`server/limits_switch.go`, proved by `tools/test/web/limitswitchtest.py`); `limits.py`
+gets the limits back on the same database, and refuses to run on a server that answers `X-Test-Limits: off`.
 On a machine that can't reach other sites, `TEST_OFFLINE_EXTERNAL=1` makes the claude.ai sheet tests refuse Google Fonts
 and take three.js from `web/three.min.js` instead of cdnjs (see `tools/test/lib.js`), so page loads don't hang.
+Claude workspaces reach Google Fonts and cdnjs through their proxy (25 Nov): leave it unset there. With it set, the
+system fonts stand in and three 320 px layout checks fail (header-row, filter-bar, hp-roll), which is not a bug.
 Paths and ports are environment variables with this machine's values as defaults (PB_BIN, APP_DIR, PB_WORK, PB_PORT,
 CHROMIUM, OUT, MAILSINK, MAILSINK_PORT: see the top of `tools/devserver.sh` and `tools/test.sh`). The fixtures are raw
 D&D Beyond answers for the characters the web tests use, all invented: Corwin Tidewell (900000001) and Pip Mossbottom
@@ -165,7 +181,8 @@ Compose project `apps`, shared Caddy for HTTPS, service `dnd` behind profile `dn
 
 ### GitHub Actions minutes (private repo since 29 Oct 2026)
 The free plan has 2,000 minutes a month, shared with Menno's other private repos. The rules:
-- The full suite (`bash tools/test.sh all`) runs locally before every push; CI never runs "just to check".
+- The merge's tests (`bash tools/test.sh affected`) run locally before every push, the full suite weekly and before a
+  sensitive batch goes live; CI never runs "just to check".
 - Work goes to `staging` in batches, not commit by commit: one push is one test + build + deploy (~7 billed minutes
   measured 12–17 Nov: the server tests take ~4.5 of them; GitHub rounds each job up to a whole minute). Builder
   chats park branches and one merge chat lands them (see "Shipping" below).
@@ -199,7 +216,7 @@ trigger to `deploy.yml` without telling Menno; it would make every PR push cost 
    builders' work.
 2. Checks locally, cheap: `npm run check` (build + lint), then `bash tools/verify.sh <tests>`: the tests for the area
    it touched plus those `REVIEW.md`'s checklist names for its diff, on a fresh local server, with screenshots it looks
-   at (CLAUDE.md "Verification loop"). The full suite is the merge chat's job, once per batch.
+   at (CLAUDE.md "Verification loop"). The batch's run is the merge chat's job, once per batch.
 3. Does not edit `claude/todo.md` or `_archive/shipped-log-*.md` (project docs every chat touches). The merge chat
    writes them once per batch. Docs that belong to the change (README, `DESIGN.md`, its own spec) stay on its branch.
 4. Files one issue `Ready: <topic>`, label `ready-to-merge`, with: branch; the `staging` commit it started from; tier
@@ -241,8 +258,9 @@ email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Do
 2. Groups them: sensitive work alone with its review attached, everything else together when the files don't overlap.
 3. Fetches, then builds one branch `batch-<date>` from the latest `staging`, brings in each parked branch and settles
    conflicts there. Never a force-push: a changed branch gets a new name. If `staging` moves later (the text editor
-   commits there), it merges `staging` in again and re-runs the suite.
-4. Runs the full suite once on the batch (`bash tools/test.sh all`, in the background, polled about every 10 minutes,
+   commits there), it merges `staging` in again and re-runs step 4's tests.
+4. Runs the batch's tests once (`bash tools/test.sh affected`: smoke plus what the batch's files need; the full suite,
+   `all`, instead on Monday's batch and on any sensitive batch going live; in the background, polled about every 10 minutes,
    no `dist` rebuild while it runs) and opens ONE PR into `staging`. No CI starts. For each Ready issue with "Changes
    checks", it also runs `staging`'s old version of each edited test on the batch (`git show origin/staging:<file> >
    /tmp/old-<name>`): if that fails, the issue must say which behaviour changed on purpose, else it's left out.
@@ -281,8 +299,8 @@ email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Do
 
 **Merging on a schedule** is switched on (Menno, 10 Nov 2026). Two scheduled tasks work in turn, four times a day:
 - *Merge prep* (07:53, 11:53, 15:53, 18:53 Paris) does the merge chat's steps 1 to 4 for the open `ready-to-merge`
-  issues: one branch per group (sensitive work alone, and only with its independent review in the issue), the full
-  suite, then ONE PR titled `Scheduled batch <date time>: #n, #m` with the tested head in its body. It never merges.
+  issues: one branch per group (sensitive work alone, and only with its independent review in the issue), step 4's
+  tests, then ONE PR titled `Scheduled batch <date time>: #n, #m` with the tested head in its body. It never merges.
 - *Merge run* (08:38, 12:38, 16:38, 19:38) lands at most one `Scheduled batch` PR (still mergeable, head equal to the
   tested head, `staging` not moved since), waits for the CI run and `tools/check-pages.js` on staging, then
   fast-forwards `main`. Until the end of Tue 17 Nov every open `ready-to-merge` issue counts as approved and the run

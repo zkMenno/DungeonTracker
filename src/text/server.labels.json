@@ -198,6 +198,7 @@
     "sceneNotesLong": "Scenes: the DM's Scene Prep notes are over 4,000 characters",
     "sceneFull": "Scenes: a DM saves a 31st scene",
     "sceneQuota": "Scenes: saving it would go over the DM's 100 MB",
+    "sceneUndoQuota": "Scenes: loading one would go over the DM's 100 MB (the Undo copy of the board counts)",
     "sceneBig": "Scenes: the board's data (mostly enemies) is too big for one scene",
     "sceneNoUndo": "Scenes: Undo after the day it's kept, or done already",
     "stickerGone": "Stickers: the sticker was removed (or the DM's own picture deleted)",

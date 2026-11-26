@@ -100,7 +100,7 @@
     corners: [], pop: null, panel: '', mapSel: '', dragging: null, feed: '', ask: null,
     coverSel: '', coverCol: '',   // the DM's selected cover (Cover panel) and the colour the next one gets
     sel: new Set(), selBox: false,   // multi-select (#347): the picked tokens; selBox: the next drag on the map draws a box
-    fogged: { t: [], f: [] },     // the DM's board: the enemies under fog (#338), from the routes' answers and the fight record
+    fogged: { t: [], f: [], s: [] },     // the DM's board: the enemies under fog (#338), from the routes' answers and the fight record
     fogDraft: null, fogGen: 0,    // the DM's fog being painted: {map id: cells} until the server has it
     fogTool: Object.assign({ add: true, rect: false, size: 2 }, ls.get('dt-board-fog-tool') || {}),
   };
@@ -145,7 +145,7 @@
     askSt.form = { fx: fxId, sp: f.sp, ab: ABS6.includes(ab) ? ab : 'dex', dc: sv.dc ? String(sv.dc) : '', half: sv.dc ? !!sv.half : true };
     paintAsk(); const d = $('#baskdc'); if (d && !d.value) d.focus({ preventScroll: true });
   }
-  const askMine = () => { const a = st.board && st.board.ask; return !!a && (st.isDm || a.by === st.me); };
+  const askMine = () => { const a = st.board && st.board.ask; return !!a && (st.isDm || a.by === st.me || (a.by !== 'dm' && !!st.chars[a.by] && !!st.chars[a.by].rec && st.chars[a.by].rec.owner === st.me)); };   // (a.by === st.me: an ask from before #352)
   function paintAsk() {
     let el = $('#bsaves'); const a = st.board && st.board.ask, F = askSt.form;
     if (a && a.id !== askSt.id) { askSt.id = a.id; askSt.foes = {}; askSt.dmg = ''; }
@@ -593,6 +593,29 @@
       el.style.width = (g.w * g.c * m.scale) + 'px'; el.style.height = (g.h * g.c * m.scale) + 'px'; el.style.zIndex = String(i);
     });
   }
+  // Reveal around heroes (#358): per map, the DM switches it on with a light radius (3, 6, 9 or 18 m) and whether
+  // darkvision counts. The server then lifts the fog along each seated character's path as it moves
+  // (server/pb_hooks/board_fog.js reveal), in the move's own save; this page only shows the setting and the fog it gets.
+  const REVEAL_M = [3, 6, 9, 18];
+  function revealPart() {
+    const maps = visibleMaps().slice().sort((a, b) => a.order - b.order), rv = st.board.reveal || {};
+    return '<h3 class="bpsub">{{board.fog.revealTitle}}</h3><p class="small muted">{{board.fog.revealHow}}</p>' + maps.map((m, i) => {
+      const r = rv[m.id], name = maps.length > 1 ? ' {{plain:board.fog.revealMap n=' + (i + 1) + '}}' : '';
+      return '<div class="breveal"><label class="bcheck"><input type="checkbox" data-reveal="' + esc(m.id) + '"' + (r ? ' checked' : '') + '> {{board.fog.reveal}}' + name + '</label>'
+        + (r ? '<div class="bprow" role="group" aria-label="{{attr:board.fog.revealRadius}}">' + REVEAL_M.map(n => '<button type="button" class="chip' + (r.m === n ? ' on' : '') + '" data-act="revealm" data-map="' + esc(m.id) + '" data-m="' + n + '" aria-pressed="' + (r.m === n) + '">' + n + ' m</button>').join('') + '</div>'
+          + '<label class="bcheck"><input type="checkbox" data-revealdv="' + esc(m.id) + '"' + (r.dv ? ' checked' : '') + '> {{board.fog.revealDv}}</label>' : '') + '</div>';
+    }).join('');
+  }
+  const revealKept = {};   // the last setting per map, so switching off and on again keeps its radius (this page only)
+  async function revealSend(id, v) {
+    if (v) revealKept[id] = v;
+    if (!st.live) { toast('{{plain:board.msg.offline}}', 'bad'); paintPanel(); return; }
+    try { const r = await api('/api/board/fog', { table: TID, reveal: { [id]: v } }); takeBoard(r.board, { quiet: true, own: true, fogged: r.fogged }); }
+    catch (e) { toast(errText(e), 'bad'); readBoard().catch(() => {}); }
+    if (st.panel === 'fog') paintPanel();
+  }
+  const revealOf = id => (st.board.reveal || {})[id] || revealKept[id] || { m: 9, dv: true };
+
   // The DM's tools: Add fog or Clear fog, with a brush (1, 2 or 4 squares wide) or a rectangle
   function fogPanel() {
     const T = st.fogTool, chip = (act, on, data, body) => '<button type="button" class="chip' + (on ? ' on' : '') + '" data-act="' + act + '" ' + data + ' aria-pressed="' + on + '">' + body + '</button>';
@@ -603,7 +626,7 @@
       + '<div class="bprow" role="group" aria-label="{{attr:board.fog.shape}}">' + chip('fogshape', !T.rect, 'data-rect="0"', '{{board.fog.brush}}') + chip('fogshape', T.rect, 'data-rect="1"', '{{board.fog.rect}}') + '</div>'
       + (T.rect ? '' : '<div class="bprow" role="group" aria-label="{{attr:board.fog.size}}">' + [[1, '{{board.fog.small}}'], [2, '{{board.fog.medium}}'], [4, '{{board.fog.large}}']].map(([n, w]) => chip('fogsize', T.size === n, 'data-n="' + n + '"', w)).join('') + '</div>')
       + '<div class="bprow"><button type="button" class="btn" data-act="fogall" data-v=""' + (any ? '' : ' disabled') + '>{{board.fog.clearAll}}</button><button type="button" class="btn" data-act="fogall" data-v="*">{{board.fog.fogAll}}</button></div>'
-      + '<p class="small muted">{{board.fog.enemies}}</p>');
+      + '<p class="small muted">{{board.fog.enemies}}</p>' + revealPart());
   }
   // a stroke: the cells of every shown map under the brush (a line from a to b, world px) or inside the rectangle a–b
   function fogMark(a, b, rect) {
@@ -671,18 +694,21 @@
     if (Object.keys(body).length) fogSend(body);
   }
   // the DM's board: the enemies under fog join the board's tokens and foes, marked fog (dimmed, drawn as any token)
-  function takeFogged(g) { if (!st.isDm || !g) return; st.fogged = { t: Array.isArray(g.t) ? g.t.filter(t => t && typeof t.id === 'string') : [], f: Array.isArray(g.f) ? g.f : [] }; }
+  function takeFogged(g) { if (!st.isDm || !g) return; st.fogged = { t: Array.isArray(g.t) ? g.t.filter(t => t && typeof t.id === 'string') : [], f: Array.isArray(g.f) ? g.f : [],
+    s: Array.isArray(g.s) ? g.s.filter(k => k && typeof k.id === 'string') : [] }; }   // s: the stickers under fog (#352), drawn under the DM's dim fog
   function withFogged(nb) {
     if (!st.isDm) return nb;
     const ids = new Set(nb.tokens.map(t => t.id)), fids = new Set(nb.foes.map(f => f.id));
     nb.tokens = nb.tokens.concat(st.fogged.t.filter(t => !ids.has(t.id)).map(t => Object.assign({}, t, { fog: true })));
     nb.foes = nb.foes.concat(st.fogged.f.filter(f => f && !fids.has(f.id)));
+    const sids = new Set((nb.stickers || []).map(k => k.id));
+    nb.stickers = (nb.stickers || []).concat((st.fogged.s || []).filter(k => !sids.has(k.id)));
     return nb;
   }
   // the fight record changed the list (the live fight, readFight): the board again from what players have plus it
   function refog() {
     if (!st.board || !st.pub) return;
-    st.board.tokens = st.pub.tokens.slice(); st.board.foes = st.pub.foes.slice();
+    st.board.tokens = st.pub.tokens.slice(); st.board.foes = st.pub.foes.slice(); st.board.stickers = (st.pub.stickers || []).slice();
     withFogged(st.board); drawAll();
   }
 
@@ -890,7 +916,7 @@
   }
 
   function paintTop() {
-    const n = $('#bname'); if (n) n.textContent = st.name || '{{plain:board.top.yourTable}}';
+    const n = $('#bname'); if (n) { n.textContent = st.name || '{{plain:board.top.yourTable}}'; n.title = n.textContent; }   // title: the whole name when two lines cut it (board.css)
     const r = $('#bround');
     if (r) { const row = turnsOn() && Array.isArray(st.turns.list) ? st.turns.list[st.turns.cur] : null;
       r.textContent = row ? '{{plain:board.top.round n=' + st.turns.round + ' who=' + (row.n || '') + '}}' : ''; r.hidden = !row; }
@@ -946,7 +972,7 @@
     return h ? Array.from({ length: n }, (_, i) => (i === n - 1 && l) || {}) : Array.isArray(r[k]) ? r[k] : (r[k === 'undo' ? 'canUndo' : 'canRedo'] ? [{}] : []); };
   const norm = r => ({ id: r.id, table: r.table, grid: r.grid || { sq: 100, ox: 0, oy: 0, show: true }, locked: !!r.locked, tokens: Array.isArray(r.tokens) ? r.tokens : [],
     foes: Array.isArray(r.foes) ? r.foes : [], fx: Array.isArray(r.fx) ? r.fx : [], covers: Array.isArray(r.covers) ? r.covers : [], undo: hl(r, 'undo'), redo: hl(r, 'redo'), turn: r.turn || {}, v: +r.v || 0,
-    party: Array.isArray(r.party) ? r.party : [], fog: r.fog && typeof r.fog === 'object' && !Array.isArray(r.fog) ? r.fog : {},
+    party: Array.isArray(r.party) ? r.party : [], fog: r.fog && typeof r.fog === 'object' && !Array.isArray(r.fog) ? r.fog : {}, reveal: r.reveal && typeof r.reveal === 'object' && !Array.isArray(r.reveal) ? r.reveal : {},
     stickers: Array.isArray(r.stickers) ? r.stickers : [],   // the DM's stickers (#344, drawn by web/board-scenes.js)
     ask: r.ask && typeof r.ask === 'object' && !Array.isArray(r.ask) && typeof r.ask.id === 'string' ? r.ask : null });   // #346: the open area save   // the seats' HP and conditions (#252); the fog of war (#338)
   const entryKey = e => e ? [e.id, e.x, e.y, e.tx, e.ty, e.by, e.k, e.v || '', e.v ? JSON.stringify(e.to || e.rm || '') : '', Array.isArray(e.g) ? JSON.stringify(e.g) : ''].join(':') : '';
@@ -968,7 +994,7 @@
     const nb = norm(raw), ob = st.board;
     if (ob && nb.v < ob.v) return;   // an older answer arriving late
     if (opts && opts.fogged) takeFogged(opts.fogged);
-    st.pub = { tokens: nb.tokens.slice(), foes: nb.foes.slice() };
+    st.pub = { tokens: nb.tokens.slice(), foes: nb.foes.slice(), stickers: nb.stickers.slice() };
     withFogged(nb);   // the DM's board: the enemies under fog too (#338)
     const moved = ob ? nb.tokens.filter(t => { const o = ob.tokens.find(x => x.id === t.id); return o && (o.x !== t.x || o.y !== t.y); }).map(t => t.id) : [];
     // undo or redo: the redo list grew by an entry (undo) or lost the one it ended with (redo)
@@ -1169,7 +1195,13 @@
     document.body.appendChild(el); requestAnimationFrame(() => el.classList.remove('pre'));
   }
   function listen() {
-    sub('board', 'boards', st.board.id, e => { if (e.record && e.action !== 'delete') takeBoard(e.record); });
+    sub('board', 'boards', st.board.id, e => { if (!e.record || e.action === 'delete') return;
+      // the DM's board: a sticker that left the players' board went under fog (#352), into the fight record, which this
+      // board may not be listening to yet (a table without a fight gets one just for it): read it again
+      const had = st.isDm && st.pub && st.pub.stickers ? st.pub.stickers.map(k => k.id).join() : null;
+      takeBoard(e.record);
+      if (had !== null && Array.isArray(e.record.stickers) && e.record.stickers.length < had.split(',').filter(Boolean).length) readFight();
+    });
     if (st.feed) sub('feed', 'roll_feeds', st.feed, e => { if (e.record && e.action !== 'delete') takeRolls(e.record.rolls || []); });
     sub('table', 'tables', TID, e => {
       if (e.action === 'delete' || !e.record) { location.href = '/'; return; }
@@ -1971,6 +2003,7 @@
       case 'fogshape': st.fogTool.rect = b.dataset.rect === '1'; ls.set('dt-board-fog-tool', st.fogTool); paintPanel(); break;
       case 'fogsize': st.fogTool.size = [1, 2, 4].includes(+b.dataset.n) ? +b.dataset.n : 2; ls.set('dt-board-fog-tool', st.fogTool); paintPanel(); break;
       case 'fogall': fogWhole(b.dataset.v === '*'); break;
+      case 'revealm': { const id = b.dataset.map, n = +b.dataset.m; if (REVEAL_M.includes(n)) revealSend(id, Object.assign({}, revealOf(id), { m: n })); break; }
       case 'coveradd': addCover(b.dataset.sh); break;
       case 'covercol': {
         const k = b.dataset.col; if (!COVER_COLS.includes(k)) break;
@@ -2077,7 +2110,10 @@
       else if (e.target.id === 'bpamt' && st.pop) st.pop.amt = e.target.value;
       else if (e.target.id === 'bpname' && st.pop) st.pop.nm = e.target.value;
     });
-    document.addEventListener('change', e => { if (e.target.id === 'brcodm') { setCodm(e.target.value); return; } if (e.target.dataset && e.target.dataset.scale) { const m = st.maps.find(x => x.id === e.target.dataset.scale); if (m) layout({ maps: [{ id: m.id, scale: m.scale }] }); } });
+    document.addEventListener('change', e => { if (e.target.id === 'brcodm') { setCodm(e.target.value); return; }
+      const rvd = e.target.dataset || {};   // Reveal around heroes (#358): on or off, and whether darkvision counts
+      if (rvd.reveal) { revealSend(rvd.reveal, e.target.checked ? revealOf(rvd.reveal) : null); return; }
+      if (rvd.revealdv) { revealSend(rvd.revealdv, Object.assign({}, revealOf(rvd.revealdv), { dv: e.target.checked })); return; } if (e.target.dataset && e.target.dataset.scale) { const m = st.maps.find(x => x.id === e.target.dataset.scale); if (m) layout({ maps: [{ id: m.id, scale: m.scale }] }); } });
     $('#bfile').addEventListener('change', e => upload(e.target.files[0]));
     $('#btray').addEventListener('pointerdown', trayDrag);
     addEventListener('resize', () => { if (st.follow) followMe(false); if (st.pop) paintPop(); });

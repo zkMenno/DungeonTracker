@@ -160,6 +160,7 @@
     "sceneNotesLong": "Scene notes are 4,000 characters at most.",
     "sceneFull": "You have 30 scenes already. Delete one first.",
     "sceneQuota": "That scene doesn’t fit in your 100 MB. Delete an older scene or some handouts first.",
+    "sceneUndoQuota": "Loading it keeps this board for Undo, and that copy doesn’t fit in your 100 MB. Delete an older scene or some handouts first.",
     "sceneBig": "This board holds too much to save as one scene. Take a few enemies off and try again.",
     "sceneNoUndo": "There is no load to undo here any more.",
     "stickerGone": "That sticker isn’t there any more.",

@@ -17,11 +17,13 @@
 import urllib.parse, json, os, struct, sys, urllib.error, urllib.request, uuid, zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import random
+ADDR = '10.250.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address (X-Forwarded-For, trusted by the local server): its board calls, uploads and code tries don't share 127.0.0.1's allowances with the other tests' (#361, as #351)
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 def req(method, path, body=None, tok=None):
     r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None,
-                               headers={'content-type': 'application/json', **({'Authorization': tok} if tok else {})})
+                               headers={'content-type': 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})})
     try:
         with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
     except urllib.error.HTTPError as e: s, b = e.code, e.read()
@@ -82,7 +84,7 @@ PHOTO = open(os.path.join(HERE, '..', 'fixtures', 'portrait-photo.jpg'), 'rb').r
 def up(eid, data, tok, ctype='image/png'):
     k = uuid.uuid4().hex
     body = ('--%s\r\nContent-Disposition: form-data; name="file"; filename="t"\r\nContent-Type: %s\r\n\r\n' % (k, ctype)).encode() + data + ('\r\n--%s--\r\n' % k).encode()
-    r = urllib.request.Request(B + '/api/foe-pic/' + eid, method='POST', data=body, headers={'content-type': 'multipart/form-data; boundary=' + k, 'Authorization': tok})
+    r = urllib.request.Request(B + '/api/foe-pic/' + eid, method='POST', data=body, headers={'content-type': 'multipart/form-data; boundary=' + k, 'X-Forwarded-For': ADDR, 'Authorization': tok})
     try:
         with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read())
     except urllib.error.HTTPError as e: return e.code, e.read()[:200]

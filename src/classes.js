@@ -53,7 +53,7 @@
      weapons(x)      → extra attacks for the Combat tab, in derive()'s weapon shape (Soulknife's Psychic Blades);
                        x is derive's x plus ftToM (feet → metres). Run inside derive, so no engine globals.
      afterCast(sp, r)→ an offer shown on the card of a spell just cast (r = the slot resource spent, or null):
-                       { act, label, note, own? } (Wild Magic Surge; own: also "✍️ I rolled it myself", §8c ownOpt). act is a data-act the engine handles (§8c).
+                       { act, label, note, own? } (Wild Magic Surge; own: also "✍️ I rolled physical dice", §8c ownOpt). act is a data-act the engine handles (§8c).
      toggle.offer    → (on a toggle) { act, label, note }: an offer on the card that opens when the state is switched on
                        (Rage → 🌀 Wild Surge, §8c); not forced, the player taps it or not
      toggle.extra    → (on a toggle) [{ act, label, why? }]: more buttons on the state's strip on the Combat tab while
@@ -80,11 +80,16 @@ const sorcSpell = sp => !!sp && (sp.from === 'Sorcerer' || (sp.alsoFrom || []).i
 // flow (§8c giveBI: shows the die, can roll it for the ally at the table); Cutting Words for College of Lore.
 const bardButtons = D => [{ label:'🎵 Inspire', n:1, title:'Bardic Inspiration', flow:'giveBI', die:D.biDie },
   D.lore && { label:'✂️ Cutting Words', n:1, title:'Cutting Words', note:'Reaction: when a creature within 18 m makes a damage roll or succeeds on an ability check or attack roll, roll a <b>'+D.biDie+'</b> and subtract it from that roll.' }].filter(Boolean);
+// Giant's Might (Rune Knight) switched on: its automatic counter (§2, autos in the Fighter module) is active
+const giantOn = () => typeof RES !== 'undefined' && RES.some(r => r.toggle && /^Giant[’']s Might$/.test(r.name) && S.active && S.active[r.key]);
 const CLASS_MODULES = {
   // ---- Fighter (Battle Master tracked) ----
   Fighter: {
     subs: ['Battle Master', 'Rune Knight'],   // subclasses with their own tracking (subclassNote, §11); others show as text.
     // Rune Knight (#198 item 9): Giant's Might and each rune's uses come with D&D Beyond's action data, so §2's automatic counters track them.
+    // Giant's Might (Menno, 25 Nov: "doesn't translate into damage rolls"): its counter becomes an on/off state (autos
+    // below), and while it's on the damage step offers +1d6 once per turn on a weapon attack or unarmed strike (riders).
+    // Not automatic: the player picks which attack of the turn gets it, like Sneak Attack.
     // Second Wind (heal 1d10 + level), Action Surge, superiority dice (d8 → d12 by level), Extra Attack at 5
     derive: x => {
       const f = x.lvl('Fighter'), sw = x.act('Second Wind'), surge = x.act('Action Surge'), sup = x.act('Superiority Dice');
@@ -111,6 +116,7 @@ const CLASS_MODULES = {
     // Commanding Presence (Battle Master) on social checks, Tactical Mind on any failed ability check
     checkRows: k => {
       const sd = sdLeft(), isSave = / save$/.test(k.label), rows = [];
+      if (giantOn() && /^(Strength|Athletics)/.test(k.label)) rows.push(optRow('🗿 Giant’s Might', [['', 'Advantage on Strength checks and saves: roll with advantage.']]));
       if (D.superiorityDice && /^(Intimidation|Performance|Persuasion)$/.test(k.label))
         rows.push(optRow('', [sd && !k.cmd && { key: 'commanding', name: 'Commanding Presence', tip: 'Spend a superiority die and add a '+D.superiorityDice.die+' to this check.', status: sd+' '+D.superiorityDice.die+' left', b: ob('maneuver','🗣️ +'+D.superiorityDice.die,' data-man="commanding"') }]));
       if (!isSave && D.secondWind && S.sw < D.secondWind.max)
@@ -124,13 +130,22 @@ const CLASS_MODULES = {
       return [{ key:'precision', label:'Precision Attack', short:'Precision', emoji:'🎯', dice:'1'+die, cost:{ key:'sd', n:1 }, fx:'precision',
         note:'Missed by a little? Spend a superiority die and add a '+die+' to this roll.' }];
     },
-    // Menacing Attack (Battle Master): a superiority die on damage
+    // Menacing Attack (Battle Master): a superiority die on damage. Giant's Might (Rune Knight): +1d6 once per turn
+    // while it's on (not when the attack already carries it, the Giant's Might combo's own 1d6)
     riders: (w, c) => {
-      if (!D.superiorityDice || w.spell || (c.hrid && c.hrid.precision)) return [];
+      const giant = !w.spell && giantOn() && !(w.xdmg || []).some(x => /Giant/.test(x.src || '')) && { key:'giant', label:'Giant’s Might', short:'Giant', emoji:'🗿',
+        dice:'1d6', type:w.dmgType, once:'turn', note:'You’re enlarged: once on each of your turns, one weapon attack or unarmed strike deals an extra 1d6 damage.' };
+      if (!D.superiorityDice || w.spell || (c.hrid && c.hrid.precision)) return giant ? [giant] : [];
       const die = D.superiorityDice.die;
-      return [{ key:'menacing', label:'Menacing Attack', short:'Menacing', emoji:'👹', dice:'1'+die, cost:{ key:'sd', n:1 }, fx:'menacing', after:'DC '+D.maneuverDC+' WIS save or Frightened', tag:'DC '+D.maneuverDC+' WIS',
+      return [giant, { key:'menacing', label:'Menacing Attack', short:'Menacing', emoji:'👹', dice:'1'+die, cost:{ key:'sd', n:1 }, fx:'menacing', after:'DC '+D.maneuverDC+' WIS save or Frightened', tag:'DC '+D.maneuverDC+' WIS',
         note:'Spend a superiority die: add a '+die+' to damage. The target makes a <b>DC '+D.maneuverDC+' WIS save</b> or is Frightened until the end of your next turn.' }];
     },
+    // Giant's Might's own uses stay D&D Beyond's; the module makes the counter an on/off state (Grow / Shrink back)
+    autos: {
+      'Giant[’\']s Might': () => ({ emoji:'🗿', terms:['Giant’s Might', "Giant's Might"],
+        desc:'Bonus action: you become Large for 1 minute. Advantage on Strength checks and saves, and once on each of your turns one weapon attack or unarmed strike deals an extra 1d6.',
+        toggle:{ on:'🗿 Grow', off:'Shrink back', onChip:'🗿 Giant’s Might',
+          onDesc:'You’re <b>Large</b> for 1 minute. <b>Advantage</b> on Strength checks and saves. Once on each of your turns, <b>+1d6</b> on one weapon attack or unarmed strike: tap it on the damage step.' } }) },
     longRestNote: 'you can swap one Fighter weapon mastery'
   },
   // ---- Rogue (Soulknife tracked) ----
