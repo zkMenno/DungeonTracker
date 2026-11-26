@@ -155,7 +155,7 @@ function rollHitDie(cls){
     + '<div class="nums"><span class="n'+(veil?' still':'')+'">'+(veil?'?':'+'+heal)+'<small>{{menu.rest.hpHealed}}</small></span></div>'
     + '<div class="bd"><div class="ln"><span class="lb">{{menu.rest.hitDie2}}</span><span class="dc">1'+h.die+'</span> '+(veil?'<b class="die q">?</b>':dieF(v,'hd'))+' <span class="mod">'+sgn(con)+'</span> = <b>'+(veil?'?':heal)+'</b></div>'
     + (veil ? '' : '<div class="ln"><span class="lb">Hit points</span>'+from+' → <b>'+S.hp+'</b> / '+D.hpMax+'</div>' + srMark(srv)) + '</div>'
-    + (veil ? '' : '<div class="nextrow">'+(hdLeft(h) ? mineBtn('data-act="hdroll" data-cls="'+esc(cls)+'"', '{{plain:menu.rest.hitDie cls='+cls+'}}')+'<button class="btn" data-act="hdroll" data-cls="'+esc(cls)+'">{{menu.rest.rollAnother}}</button>' : '')+'<button class="btn done" data-act="close">'+WORD.ok+'</button></div>');
+    + (veil ? '' : '<div class="nextrow">'+(hdLeft(h) ? '<button class="btn" data-act="hdroll" data-cls="'+esc(cls)+'">{{menu.rest.rollAnother}}</button>' : '')+'<button class="btn done" data-act="close">'+WORD.ok+'</button></div>');
   showRoll(card(true), false, 'next');
   // the same healing animation as potions and healing spells (the tent one if the die heals nothing)
   afterShared({ dice: [{n:1, s:sides}], mod: con, label: '{{plain:menu.rest.hitDie cls='+cls+'}}', kind: 'hitdie' },
@@ -164,7 +164,7 @@ function rollHitDie(cls){
     hdBusy = false;
     if (gen !== restGen) return;   // a long rest came in between: it already restored everything
     hdTo(cls, (S.hd[cls]||0) + 1); restSpent[cls] = (restSpent[cls]||0) + 1; S.hp = Math.min(D.hpMax, S.hp + heal);
-    ownUndo(() => { restSpent[cls] = Math.max(0, (restSpent[cls]||0) - 1); restLog.pop(); });   // "✍️ Use my roll instead" (§23)
+    ownUndo(() => { restSpent[cls] = Math.max(0, (restSpent[cls]||0) - 1); restLog.pop(); });   // the correction "✍️ I rolled physical dice" (§23)
     restLog.push(cls+' {{plain:menu.rest.rolledHp die='+h.die+' roll='+v+' con='+sgn(con)+' heal='+heal+'}}');
     save(); paintRes(); paintRest();
     flipKeys.add('hd'); if (!$('#dock').hidden) showRoll(card(false), true); flipKeys.clear();   // stays until you tap Aye: easy to miss otherwise
@@ -248,7 +248,7 @@ function paintRest(){
         return '<div class="srrow'+(left?'':' out')+'"><div class="srformula">'+throwHtml('1'+h.die+sgn(con))+'</div>'
           + '<div class="srinfo">{{menu.rest.classDice cls='+esc(h.cls)+'}}</div>'
           + '<div class="srbtns">'+diePips(h)+'</div>'
-          + '<div class="srroll">'+(left ? mineBtn('data-act="hdroll" data-cls="'+esc(h.cls)+'"', '{{plain:menu.rest.hitDie cls='+h.cls+'}}') : '')+'<button class="btn primary rollbtn hdroll" data-act="hdroll" data-cls="'+esc(h.cls)+'"'+(left?'':' disabled')+'>{{menu.rest.roll}}</button></div></div>'; }).join('')
+          + '<div class="srroll">'+'<button class="btn primary rollbtn hdroll" data-act="hdroll" data-cls="'+esc(h.cls)+'"'+(left?'':' disabled')+'>{{menu.rest.roll}}</button></div></div>'; }).join('')
     + '</div>'
     + '<div class="srend restnav"><span class="navl"><button class="btn" data-act="restmode" data-rest="choose">{{menu.rest.back3}}</button><button class="btn" data-act="restclose">{{menu.rest.cancel}}</button></span>'
     + '<span class="navr"><button class="btn primary" data-act="finishshort">{{menu.rest.shortRestDone2}}</button></span></div>';

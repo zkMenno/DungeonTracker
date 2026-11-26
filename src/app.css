@@ -2851,13 +2851,12 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 /* ── Roll card focus: while the dice roll, the card itself holds keyboard focus (§4 rollFocus) for a moment; no ring ── */
 .roll[tabindex="-1"]:focus{outline:none}
 
-/* "✍️ I rolled it" beside a roll button, and "✍️ Use my roll instead" on a roll card (#274 C, src/engine/06c-own-dice.js,
-   23-shared-rolls.js): a quiet second button, so the roll button stays the main one */
+/* "✍️ I rolled physical dice": beside a card's own roll button, and once under the numbers of a roll card just made (#274 C,
+   #367; src/engine/06c-own-dice.js, 23-shared-rolls.js): a quiet second button, so the roll button stays the main one */
 .btn.mine { border-style: dashed; white-space: nowrap; }
 .atkgo, .rollbtns { display: inline-flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; min-width: 0; }
-.redorow { justify-content: flex-end; }
-.minerow { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-.qrmine { margin-inline-start: auto; }
+.roll .nextrow.redorow { justify-content: space-between; flex-wrap: nowrap; }
+.redolead { flex: 1 1 auto; min-width: 0; font-weight: 600; text-wrap: balance; }
 
 /* ── Handouts on the sheet (§23c, #339): the list and one handout, in the app's own window (.modal .mbox) ────────── */
 .mbox.hobox{max-width:560px;display:grid;gap:12px;max-height:calc(100dvh - 32px);box-sizing:border-box}

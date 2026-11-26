@@ -53,7 +53,7 @@
      weapons(x)      → extra attacks for the Combat tab, in derive()'s weapon shape (Soulknife's Psychic Blades);
                        x is derive's x plus ftToM (feet → metres). Run inside derive, so no engine globals.
      afterCast(sp, r)→ an offer shown on the card of a spell just cast (r = the slot resource spent, or null):
-                       { act, label, note, own? } (Wild Magic Surge; own: also "✍️ I rolled it myself", §8c ownOpt). act is a data-act the engine handles (§8c).
+                       { act, label, note, own? } (Wild Magic Surge; own: also "✍️ I rolled physical dice", §8c ownOpt). act is a data-act the engine handles (§8c).
      toggle.offer    → (on a toggle) { act, label, note }: an offer on the card that opens when the state is switched on
                        (Rage → 🌀 Wild Surge, §8c); not forced, the player taps it or not
      toggle.extra    → (on a toggle) [{ act, label, why? }]: more buttons on the state's strip on the Combat tab while
