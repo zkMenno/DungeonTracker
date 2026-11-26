@@ -27,7 +27,9 @@
       "In a fight",
       "e.g. \"Round 3, Pip’s turn\""
     ],
-    "reconnecting": "Pill while the connection is down"
+    "reconnecting": "Pill while the connection is down",
+    "fullScreen": "Hover text and screen-reader label of the top bar's full-screen button (right side; not on iPhones or installed apps)",
+    "leaveFullScreen": "The same button while the board is full screen"
   },
   "bar": {
     "_": [

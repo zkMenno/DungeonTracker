@@ -117,6 +117,9 @@ body.mode-grid .bgrid{background-color:var(--brass)}
   pointer-events:none;z-index:10}
 .btop > *{pointer-events:auto}
 .bback{background:var(--surface);flex:none}
+/* full screen (#406): right end of the top bar, after the reconnecting note when it shows; a 44 px square like ← Sheet */
+.bfs{background:var(--surface);flex:none;min-width:44px;min-height:44px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;margin-left:auto}
+.bconn:not([hidden]) + .bfs{margin-left:0}
 .btitle{min-width:0;background:color-mix(in srgb,var(--surface) 88%,transparent);border-radius:12px;padding:4px 12px;box-shadow:0 0 0 1px var(--line)}
 .btitle h1{font-family:var(--f-display,inherit);font-size:1.125rem;overflow-wrap:anywhere;line-height:1.25}
 /* phones: a long table name keeps to two lines, so the title card never covers the "no map yet" note under it; the
