@@ -260,6 +260,26 @@ module.exports.assertPlainNote = function assertPlainNote(text) {
 // the shared rate limiter, for hook files that already require this one (guard_utils.js)
 module.exports.recent = recent;
 
+// ── Writing a few fields of a character (#362) ─────────────────────────────────────────────────────────────────
+// charSet(id, fields | fn) → the saved record: changes only those fields, on the record as stored at that moment.
+// Why: a save writes the whole record. A route that read the character, then saved it with one field changed, put
+// back everything else as it was when read: a new character's first data save landing in between (the sheet's first
+// open and its "Verify to join" card's code request go out together) was undone, and the record stayed `data: {}`
+// (board "1 of 1 HP", #362). The read and the write run in one transaction, which SQLite runs one at a time
+// (PocketBase has a single writer, as in playRevSave below), so nothing lands in between. fn(record) may set fields
+// from the fresh record itself (e.g. a sharing change that depends on the current one) and return false to save
+// nothing. The record's hooks run as for any save (syncMembership, the board's party summary).
+module.exports.charSet = function charSet(id, fields) {
+  let out = null;
+  $app.runInTransaction(tx => {
+    const r = tx.findRecordById("characters", id);
+    if (typeof fields === "function") { if (fields(r) === false) { out = r; return; } }
+    else for (const k of Object.keys(fields)) r.set(k, fields[k]);
+    tx.save(r); out = r;
+  });
+  return out;
+};
+
 // ── Tracker versions (#29) ────────────────────────────────────────────────────────────────────────────────
 // A play update. The page sends the rev it read; another save that got in since makes it stale: refused with 409
 // "play_stale" (the page re-reads, merges and sends again, web/sheet-boot.js). No rev (an older page, the dashboard):

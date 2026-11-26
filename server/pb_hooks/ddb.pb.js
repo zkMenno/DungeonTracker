@@ -107,7 +107,8 @@ onRecordUpdateRequest((e) => {
     const f = u.ddbFacts(id, e.auth && e.auth.collection().name === "users" ? e.auth.id : "");
     e.record.set("name", f.name); e.record.set("campaign", f.campaign); e.record.set("checked", new DateTime());
     // the fetch can take a while: if another account's proof un-verified this copy meanwhile, keep it un-verified
-    // (the record was read before the fetch). The superuser's own edits are left as they are.
+    // (the record was read before the fetch). The superuser's own edits are left as they are. (Every other field this
+    // save doesn't change is kept as stored at the write: server/char_keep.go, #362.)
     if (!e.hasSuperuserAuth()) e.record.set("verified", $app.findRecordById("characters", e.record.id).getBool("verified"));
   }
   e.next();
@@ -136,8 +137,13 @@ onRecordUpdateRequest((e) => { const u = require(`${__hooks}/ddb_utils.js`); u.a
 routerAdd("POST", "/api/claim/{id}", (e) => {
   const rec = $app.findRecordById("characters", e.request.pathValue("id"));
   if (rec.getString("owner") !== e.auth.id) throw new ForbiddenError("{{plain:server.ddb.notYourTracker}}");
-  let code = rec.getString("claim_code");
-  if (!code) { code = "SHEET-" + $security.randomStringWithAlphabet(6, "ABCDEFGHJKMNPQRSTUVWXYZ23456789"); rec.set("claim_code", code); $app.save(rec); }
+  // only the code is written, on the record as stored now (ddb_utils.js charSet): this request goes out with the
+  // sheet's first save, and a whole-record save here once put that save's data back to {} (#362)
+  let code = "";
+  require(`${__hooks}/ddb_utils.js`).charSet(rec.id, r => {
+    code = r.getString("claim_code"); if (code) return false;
+    code = "SHEET-" + $security.randomStringWithAlphabet(6, "ABCDEFGHJKMNPQRSTUVWXYZ23456789"); r.set("claim_code", code);
+  });
   return e.json(200, { code });
 }, $apis.requireAuth());
 // POST /api/claim/{id}/check → {verified, visibility, was}: the server reads the public sheet fresh from D&D Beyond (ddbGet keeps no copy). If the code is in
@@ -157,19 +163,23 @@ routerAdd("POST", "/api/claim/{id}/check", (e) => {
   const rec = $app.findRecordById("characters", first.id);
   if (rec.getString("owner") !== e.auth.id || rec.getString("claim_code") !== code) return e.json(200, { verified: false });
   const others = $app.findRecordsByFilter("characters", "ddb_id = {:d} && verified = true && id != {:id}", "", 50, 0, { d: rec.getInt("ddb_id"), id: rec.id });
-  for (const o of others) { o.set("verified", false); $app.save(o); }
+  for (const o of others) u.charSet(o.id, { verified: false });   // only the proof: never another player's sheet as read here (#362)
   // ddb_user: the D&D Beyond account that owns the sheet, now proven to be this player (shared rolling matches it
   // against a campaign's DM). The save also puts the character at its campaign's table (table.pb.js).
   // the fresh read also refreshes name and campaign, and restarts the re-check's clock (#43)
-  const f = u.factsOf(json); rec.set("name", f.name); rec.set("campaign", f.campaign); rec.set("checked", new DateTime());
-  rec.set("verified", true); rec.set("claim_code", ""); rec.set("ddb_user", Number(((json || {}).data || {}).userId) || 0);
-  // auto Party (#322; Menno, 24 Nov): a private character in a campaign is shared with that campaign's verified players
-  // and its DM the moment it's verified (one step less). The answer says what it was, so the browser can offer Undo
-  // (a plain sharing change, back to "private"). "Anyone signed in" already includes the party and stays as it is.
-  const was = rec.getString("visibility") || "private";
-  if (f.campaign && was === "private") rec.set("visibility", "party");
-  $app.save(rec);
-  return e.json(200, { verified: true, visibility: rec.getString("visibility"), was });
+  // written on the record as stored after the D&D Beyond read (ddb_utils.js charSet), so a sheet save during the
+  // read keeps its data (#362); only these fields change
+  const f = u.factsOf(json); let was = "private";
+  const saved = u.charSet(rec.id, r => {
+    r.set("name", f.name); r.set("campaign", f.campaign); r.set("checked", new DateTime());
+    r.set("verified", true); r.set("claim_code", ""); r.set("ddb_user", Number(((json || {}).data || {}).userId) || 0);
+    // auto Party (#322; Menno, 24 Nov): a private character in a campaign is shared with that campaign's verified players
+    // and its DM the moment it's verified (one step less). The answer says what it was, so the browser can offer Undo
+    // (a plain sharing change, back to "private"). "Anyone signed in" already includes the party and stays as it is.
+    was = r.getString("visibility") || "private";
+    if (f.campaign && was === "private") r.set("visibility", "party");
+  });
+  return e.json(200, { verified: true, visibility: saved.getString("visibility"), was });
 }, $apis.requireAuth());
 
 // POST /api/ddb/campaign/{id} → {campaign, campaignName, changed}: the Campaigns tab's Refresh (#321; web/index.js
@@ -187,9 +197,9 @@ routerAdd("POST", "/api/ddb/campaign/{id}", (e) => {
   const f = u.factsOf(u.ddbGet(rec.getInt("ddb_id")).json);
   const changed = f.campaign !== rec.getString("campaign") || f.name !== rec.getString("name");
   if (changed) {
-    // read again after the fetch: a proof or sharing change meanwhile is kept, only name and campaign change
-    const r = $app.findRecordById("characters", rec.id);
-    r.set("name", f.name); r.set("campaign", f.campaign); r.set("checked", new DateTime()); $app.save(r);
+    // on the record as stored after the fetch (ddb_utils.js charSet): a proof, sharing change or sheet save meanwhile
+    // is kept, only name and campaign change (#362)
+    u.charSet(rec.id, { name: f.name, campaign: f.campaign, checked: new DateTime() });
   }
   return e.json(200, { campaign: f.campaign, campaignName: f.campaignName, changed });
 }, $apis.requireAuth("users"));

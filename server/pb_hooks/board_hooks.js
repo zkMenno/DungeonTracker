@@ -731,13 +731,13 @@ function sheetFacts(app, cid) {
     let ch; try { ch = app.findRecordById("characters", cid); } catch (_) { return null; }
     const data = J(ch, "data") || {};
     let mx = 0, cur = null, ac = 0, dv = 0;
-    try { const D = require((typeof __hooks === "undefined" ? "." : __hooks) + "/sheet_model.js").derive(data); mx = Number(D.hpMax); cur = Number.isFinite(+D.hpCur) ? +D.hpCur : null;
+    if (Object.keys(data).length) try { const D = require((typeof __hooks === "undefined" ? "." : __hooks) + "/sheet_model.js").derive(data); mx = Number(D.hpMax); cur = Number.isFinite(+D.hpCur) ? +D.hpCur : null;
       ac = Number.isInteger(+D.ac) && +D.ac > 0 && +D.ac < 100 ? +D.ac : 0;   // AC (#347: the DM's board shows it on the token)
       const s = (D.senses || []).find(x => x && x.name === "Darkvision"); dv = s && Number(s.m) > 0 ? Math.min(300, Number(s.m)) : 0; }   // darkvision in metres (#358: how far the fog lifts; server only, never on the board)
     catch (err) { $app.logger().warn("board: sheet model", "character", cid, "error", String(err)); }
     // its D&D Beyond picture: an https address on dndbeyond.com only (no URL() in the hooks' engine, hence the pattern)
     const avs = String(data.avatar || ""), av = avs.length <= 200 && /^https:\/\/([a-z0-9-]+\.)*dndbeyond\.com\/[^\s"'<>\\]*$/i.test(avs) ? avs : "";
-    f = { u, sy: data.syncedAt, st: String(data.syncedAt == null ? "" : data.syncedAt).slice(0, 40),   // the sync time as the sheet stores it (an ISO date): review, 19 Nov
+    f = { u, none: !Object.keys(data).length, sy: data.syncedAt, st: String(data.syncedAt == null ? "" : data.syncedAt).slice(0, 40),   // the sync time as the sheet stores it (an ISO date): review, 19 Nov
       n: data.name, av, mx: Number.isFinite(mx) && mx >= 1 ? mx : 0, cur, ac, dv, temp: (data.hp || {}).temp, cond: Array.isArray(data.conditions) ? data.conditions : [] };
     st.set(key, JSON.stringify(f));
   }
@@ -746,9 +746,14 @@ function sheetFacts(app, cid) {
 }
 // One seat as the board shows it, from the character's sheet and tracker: the tracker counts only while it's from the
 // sheet's last sync (as the sheet and web/board.js info() do); else the sheet's own numbers.
+// A record that holds no sheet yet (`data: {}`: just added, its first save not in yet) has no seat on the board: the
+// model can't read it, and it showed as "1 of 1 HP" with no AC until the sheet was saved again (#362). The seat
+// appears with its real numbers on that save (the character's update runs partySafe). A seat the board already
+// shows from real data is kept as it was.
 function seatOf(app, cid, old) {
   const f = sheetFacts(app, cid);
   if (!f) return null;
+  if (f.none) return old && old.st ? old : null;
   let s = null; try { const p = app.findFirstRecordByFilter("play", "character = {:c}", { c: cid }); s = J(p, "state"); } catch (_) {}
   if (!s || s.stamp !== f.sy) s = null;
   const max = f.mx || (old && old.st === f.st && old.max > 0 ? old.max : 1);
