@@ -38,7 +38,7 @@
     { "files": ["web/**"], "tests": ["@web"], "fallback": true },
 
     { "files": ["server/pb_hooks/board*", "server/board_*.go", "server/pb_hooks/scenes*", "server/pb_hooks/handouts*", "server/pb_hooks/monster_drawn.js", "server/pb_hooks/npc_drawn.js"], "tests": ["board*test", "handoutstest", "foevistest", "foepicstest", "jointest", "seatrulestest", "e2e-board*", "e2e-join", "e2e-foevis", "e2e-handouts", "e2e-hiddenrolls", "board-*"] },
-    { "files": ["server/pb_hooks/table*", "server/live_pings.go", "server/realtime_guard.go"], "tests": ["rolltest", "turntest", "livepingtest", "realtimeguardtest", "seatrulestest", "jointest", "rollowntest", "e2e-tables", "e2e-turns", "e2e-rolls", "e2e-dminit", "e2e-handouts", "e2e-aim"] },
+    { "files": ["server/pb_hooks/table*", "server/live_pings.go", "server/realtime_guard.go"], "tests": ["rolltest", "turntest", "livepingtest", "realtimeguardtest", "realtimeconntest", "seatrulestest", "jointest", "rollowntest", "e2e-tables", "e2e-turns", "e2e-rolls", "e2e-dminit", "e2e-handouts", "e2e-aim"] },
     { "files": ["server/pb_hooks/foes*"], "tests": ["foestest", "foeshardtest", "foesunchangedtest", "foepicstest", "e2e-enemies", "e2e-foepic"] },
     { "files": ["server/pb_hooks/admin*", "server/pb_hooks/art*", "server/art_library.go"], "tests": ["admintest", "arttest", "e2e-admin", "e2e-adminart"] },
     { "files": ["server/pb_hooks/feedback*", "server/feedback_shots.go"], "tests": ["feedbacktest", "e2e-feedback", "privacytest"] },

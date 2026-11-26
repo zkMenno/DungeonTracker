@@ -57,14 +57,25 @@ const (
 
 var errMapFull = errors.New("full")
 
-// decodeMap: decodeUpload's checks with the map's larger limits.
+// mapCost: the bytes a map of cfg takes while it's decoded and worked on. At least 4 bytes a pixel whatever it decodes
+// to: makeSized keeps up to mapBig px, so the resize's first pass is a 4-byte copy at the picture's full height and the
+// parchment another one. Counting a greyscale map's 1 byte let a 30 MP one through the 32 MB check, and it peaked at
+// 211 MB against 62 MB for a colour map at the cap (Gemini review 26 Nov, #387; measured with Go's heap stats). The
+// portrait, screenshot and art paths shrink to 2,000 px or less first, so decodeUpload keeps counting bytes: a 48 MP
+// greyscale portrait peaked at 61 MB there.
+func mapCost(cfg image.Config, src []byte, format string) int64 {
+	return int64(cfg.Width) * int64(cfg.Height) * int64(max(bytesPerPixel(cfg.ColorModel), 4)+jpegWorkPerPixel(src, format))
+}
+
+// decodeMap: decodeUpload's checks with the map's larger limits, counted in pixels (mapCost). Also enemy pictures
+// (foe_pics.go) and handout pictures (board_handouts.go).
 func decodeMap(src []byte) (image.Image, string, error) {
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(src))
 	if err != nil || (format != "jpeg" && format != "png" && format != "webp") {
 		return nil, "", errPortraitType
 	}
 	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > mapMaxEdge || cfg.Height > mapMaxEdge ||
-		int64(cfg.Width)*int64(cfg.Height)*int64(bytesPerPixel(cfg.ColorModel)+jpegWorkPerPixel(src, format)) > mapMaxMem ||
+		mapCost(cfg, src, format) > mapMaxMem ||
 		(format == "jpeg" && tooManyScans(src)) {
 		return nil, "", errPortraitBig
 	}
