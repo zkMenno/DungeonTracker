@@ -279,6 +279,7 @@ elif [ -x "$PB_BIN" ]; then
   t slowbodytest "slow senders hold no JS gate slot (server: 40 unfinished posts, saves still answer; pentest #216)" python3 tools/test/web/slowbodytest.py "$B"
   t slowuploadtest "big uploads on a slow line arrive whole (server: 10 MB map, enemy picture, art candidate at 3 Mbit/s; #311)" python3 tools/test/web/slowuploadtest.py "$B"
   t realtimeguardtest "live topics: single records and the app's pings only, 8 per account and topic (server; pentest #216)" python3 tools/test/web/realtimeguardtest.py "$B"
+  t realtimeconntest "live connections: 64 bare ones per address, signed-in ones not counted (server; #387)" python3 tools/test/web/realtimeconntest.py "$B"
   t expandtest "expanded characters never carry someone else's sheet (memberships, back-relations, live updates)" python3 tools/test/web/expandtest.py "$B"
   t portraittest "own portraits (server: resized, no metadata, sheet's own access, deleted with character and account)" python3 tools/test/web/portraittest.py "$B"
   # fake mail server for the login codes (the tests give PocketBase its port as the SMTP server). One already

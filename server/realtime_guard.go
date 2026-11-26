@@ -23,12 +23,27 @@
 // same topic (a player with the same sheet open on a few phones and tabs; it caps how many rule checks one account can
 // make a save cost). A topic may carry PocketBase's "?options=…" (the sheet sends the character as a query).
 // Pinned by realtime_guard_test.go and tools/test/web/realtimeguardtest.py.
+//
+// How many live connections may be open (Gemini review 26 Nov, #387): the topics are capped above, the connections
+// weren't, and each open one costs the server a little memory (about 50 KB, the 8 Nov speed review) and Caddy a
+// connection. guardConnect refuses a new one past rtAll on the whole site or rtPerAddr from one address (an IPv6
+// address as its /64, lineKeys in portrait.go), and tighter for connections no one has signed into yet: past
+// rtAnonPerAddr of those from one address, and, once the site holds rtAnonAll of them, past rtAnonBusy from one address
+// (an address of players has one or two at a time; a cap on the site alone would refuse everyone, as every connection
+// opens anonymous). A connection opens signed out and is signed into by its first
+// subscribe a moment later (the browser can't send the sign-in with it), so a page of ours is anonymous for about a
+// second, a sign-in screen (@oauth2) a little longer; anything else holding an anonymous connection open isn't one of our
+// pages. So a crowd on one convention Wi-Fi, signed in, fits (rtPerAddr), and one address opening hundreds of bare
+// connections is refused at rtAnonPerAddr. A refused page gets the "busy" answer; the PocketBase SDK connects again by
+// itself a moment later. realtime_guard_test.go pins it (TestRealtimeConnCaps).
 package main
 
 import (
+	"net"
 	"net/http"
 	"regexp"
 	"strings"
+	"sync"
 
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
@@ -39,6 +54,99 @@ const (
 	maxSubs         = 20 // topics in one subscribe request
 	perAccountTopic = 8  // live connections of one account on the same topic
 )
+
+// Live connections open at once (see the header). Variables only for the tests.
+var (
+	rtAll         = 3000 // on the whole site: about 150 MB at 50 KB each, inside the container's 1 GB with the JS gate's share
+	rtPerAddr     = 600  // from one address: a convention Wi-Fi of ~350 players with a sheet and a board open
+	rtAnonAll     = 500  // not signed into (yet), on the whole site
+	rtAnonPerAddr = 64   // not signed into (yet), from one address: dozens of pages opening at the same second
+	rtAnonBusy    = 4    // the same, once the site holds rtAnonAll of them
+)
+
+// rtOpen: the live connections open right now, by address key. rtMu guards it.
+var (
+	rtMu   sync.Mutex
+	rtOpen = map[string]map[subscriptions.Client]struct{}{}
+	rtN    int
+)
+
+// signedIn: someone has signed into connection c (its subscribe carried a sign-in).
+func signedIn(c subscriptions.Client) bool {
+	a, _ := c.Get(apis.RealtimeClientAuthKey).(*core.Record)
+	return a != nil
+}
+
+// rtAdmit counts c as open from key, or says no (nothing counted) when a cap above is reached.
+func rtAdmit(key string, c subscriptions.Client) bool {
+	rtMu.Lock()
+	defer rtMu.Unlock()
+	mine := rtOpen[key]
+	if rtN >= rtAll || len(mine) >= rtPerAddr {
+		return false
+	}
+	anon := 0
+	for o := range mine {
+		if !signedIn(o) {
+			anon++
+		}
+	}
+	if anon >= rtAnonPerAddr {
+		return false
+	}
+	if anon >= rtAnonBusy && rtN >= rtAnonAll { // below rtAnonAll open, the anonymous ones can't be rtAnonAll
+		all := 0
+		for _, set := range rtOpen {
+			for o := range set {
+				if !signedIn(o) {
+					all++
+				}
+			}
+		}
+		if all >= rtAnonAll {
+			return false
+		}
+	}
+	if mine == nil {
+		mine = map[subscriptions.Client]struct{}{}
+		rtOpen[key] = mine
+	}
+	mine[c] = struct{}{}
+	rtN++
+	return true
+}
+
+// rtLeave: connection c from key has closed.
+func rtLeave(key string, c subscriptions.Client) {
+	rtMu.Lock()
+	defer rtMu.Unlock()
+	if mine := rtOpen[key]; mine != nil {
+		if _, ok := mine[c]; ok {
+			delete(mine, c)
+			rtN--
+		}
+		if len(mine) == 0 {
+			delete(rtOpen, key)
+		}
+	}
+}
+
+// guardConnect: the OnRealtimeConnectRequest hook (see the header). It runs for as long as the connection stays open.
+func guardConnect(e *core.RealtimeConnectRequestEvent) error {
+	ip, _ := e.Client.Get(apis.RealtimeClientIPKey).(string) // PocketBase sets it from RealIP (the proxy's header)
+	if ip == "" && e.Request != nil {
+		ip = e.Request.RemoteAddr
+		if h, _, err := net.SplitHostPort(ip); err == nil {
+			ip = h
+		}
+	}
+	key := lineKeys("", ip)[1]
+	if !rtAdmit(key, e.Client) {
+		return busyError()
+	}
+	defer rtLeave(key, e.Client)
+	return e.Next()
+}
 
 var (
 	recordTopic = regexp.MustCompile(`^(?:play|roll_feeds|tables|foe_fights|boards)/[a-z0-9]{15}$|^dt/(?:notes|foes|handouts|draw)/[a-z0-9]{15}$|^dt/party/[0-9]{1,20}$`)
@@ -130,5 +238,6 @@ func hasTopic(subs map[string]subscriptions.SubscriptionOptions, base string) bo
 }
 
 func registerRealtimeGuard(app core.App) {
+	app.OnRealtimeConnectRequest().BindFunc(guardConnect)
 	app.OnRealtimeSubscribeRequest().BindFunc(guardSubscribe)
 }

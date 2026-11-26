@@ -6,9 +6,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
+	"hash/crc32"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -193,5 +197,140 @@ func TestGateSlowUpload(t *testing.T) {
 			t.Errorf("POST %s: no answer", path)
 		}
 		srv.Close()
+	}
+}
+
+// ── #387: the gate and realtime DoS (26 Nov Gemini review, folds #226) ─────────────────────────────────────────────
+
+// The Go routes that send a file or the live board state run no hook while their answer goes out, so they don't wait
+// at the gate: a slow reader of a big answer held a slot for as long as it took to read (#226). Writes stay gated.
+func TestGateFileReads(t *testing.T) {
+	for _, path := range []string{"/api/files/boards/abc123abc123abc/x1/map_big.jpg", "/api/art/goblins/goblin",
+		"/api/admin/art/file/v1/goblin.jpg", "/api/admin/feedback/f1/shots/a.jpg", "/api/account/feedback/f1/shots/a.jpg",
+		"/api/board/live/abc123abc123abc"} {
+		for _, m := range []string{http.MethodGet, http.MethodHead} {
+			if gateFor(m, path) != nil {
+				t.Errorf("%s %s waits at the JS gate", m, path)
+			}
+		}
+	}
+	for _, path := range []string{"/api/files/token", "/api/board/live", "/api/board/pic/abc123abc123abc/abc123abc123abc"} {
+		if gateFor(http.MethodPost, path) != jsSlots {
+			t.Errorf("POST %s isn't gated", path)
+		}
+	}
+	if gateFor(http.MethodGet, "/api/board/pic/abc123abc123abc/abc123abc123abc") != jsSlots {
+		t.Error("GET /api/board/pic (served from a JS hook) isn't gated")
+	}
+}
+
+// 32 players reading an 8 MB map very slowly (as many as there are slots) don't stop a 33rd player's save.
+func TestGateSlowReaders(t *testing.T) {
+	old := jsWait
+	jsWait = time.Second
+	defer func() { jsWait = old }()
+	mapBytes := make([]byte, 8<<20)
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		e := &core.RequestEvent{Event: router.Event{Request: r, Response: w}}
+		h := &hook.Hook[*core.RequestEvent]{}
+		h.BindFunc(jsGate)
+		_ = h.Trigger(e, func(*core.RequestEvent) error {
+			if r.Method == http.MethodGet {
+				w.Write(mapBytes) // blocks while the reader doesn't read
+				return nil
+			}
+			w.Write([]byte("saved"))
+			return nil
+		})
+	}))
+	srv.Config.ConnState = func(c net.Conn, s http.ConnState) {
+		if tc, ok := c.(*net.TCPConn); ok && s == http.StateNew {
+			tc.SetWriteBuffer(4096) // small buffers so the 8 MB can't hide in them
+		}
+	}
+	srv.Start()
+	defer srv.Close()
+	addr := strings.TrimPrefix(srv.URL, "http://")
+	var readers []net.Conn
+	for i := 0; i < jsAtOnce; i++ {
+		c, err := net.Dial("tcp", addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.(*net.TCPConn).SetReadBuffer(4096)
+		c.Write([]byte("GET /api/files/boards/abc123abc123abc/x1/map_big.jpg HTTP/1.1\r\nHost: x\r\n\r\n"))
+		readers = append(readers, c) // never read
+	}
+	defer func() {
+		for _, c := range readers {
+			c.Close()
+		}
+	}()
+	time.Sleep(300 * time.Millisecond) // every reader is inside its handler by now
+	req, _ := http.NewRequest(http.MethodPatch, srv.URL+"/api/collections/play/records/x", strings.NewReader("{}"))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if string(b) != "saved" {
+		t.Fatalf("the 33rd player's save: %d %q", res.StatusCode, b)
+	}
+}
+
+// Two requests from one address: the first ending (its count at 0) mustn't forget the address while the second still
+// counts on it, or a third gets a fresh counter and the address passes its bodyPerAddr share.
+func TestGateAddrShareRace(t *testing.T) {
+	ip := "203.0.113.77"
+	k1, c1 := addrCounter(ip) // request 1 starts
+	k2, c2 := addrCounter(ip) // request 2 starts, same counter
+	giveBack(k1, c1, 0)       // request 1 ends with nothing counted
+	w2 := &budgetWriter{addr: c2}
+	if _, err := w2.Write(make([]byte, 20<<20)); err != nil {
+		t.Fatal(err)
+	}
+	k3, c3 := addrCounter(ip) // request 3
+	w3 := &budgetWriter{addr: c3}
+	_, err := w3.Write(make([]byte, 20<<20))
+	giveBack(k2, c2, w2.n)
+	giveBack(k3, c3, w3.n)
+	if !errors.Is(err, errBodyBudget) {
+		t.Fatalf("one address held %d MB of bodies (share %d MB)", (w2.n+w3.n)>>20, bodyPerAddr>>20)
+	}
+	if bodyBytes.Load() != 0 {
+		t.Fatalf("budget not given back: %d", bodyBytes.Load())
+	}
+}
+
+// grayPNG: just a PNG header claiming w×h greyscale pixels (enough for image.DecodeConfig; decoding it would fail).
+func grayPNG(w, h int) []byte {
+	var b bytes.Buffer
+	b.WriteString("\x89PNG\r\n\x1a\n")
+	ihdr := make([]byte, 13)
+	binary.BigEndian.PutUint32(ihdr[0:], uint32(w))
+	binary.BigEndian.PutUint32(ihdr[4:], uint32(h))
+	ihdr[8], ihdr[9] = 8, 0 // 8-bit greyscale
+	chunk := func(kind string, data []byte) {
+		binary.Write(&b, binary.BigEndian, uint32(len(data)))
+		b.WriteString(kind)
+		b.Write(data)
+		binary.Write(&b, binary.BigEndian, crc32.ChecksumIEEE(append([]byte(kind), data...)))
+	}
+	chunk("IHDR", ihdr)
+	chunk("IEND", nil)
+	return b.Bytes()
+}
+
+// A 30 MP greyscale map is refused before it's decoded: it decodes at 1 byte a pixel, then the resize and the parchment
+// work at 4 (211 MB measured, against 62 MB for a colour map at the cap), so the map's cap counts pixels. Enemy and
+// handout pictures share decodeMap. Portraits don't need it (they shrink to 512 px first: 61 MB at 48 MP greyscale).
+func TestGreyscalePixelCap(t *testing.T) {
+	if _, _, err := decodeMap(grayPNG(6000, 5000)); !errors.Is(err, errPortraitBig) {
+		t.Errorf("map: 30 MP greyscale not refused as too big (%v)", err)
+	}
+	// 8 MP greyscale is still fine (it fails later only because grayPNG has no pixels)
+	if _, _, err := decodeMap(grayPNG(4000, 2000)); errors.Is(err, errPortraitBig) {
+		t.Error("map: 8 MP greyscale refused")
 	}
 }
