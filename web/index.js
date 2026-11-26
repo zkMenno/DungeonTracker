@@ -726,7 +726,8 @@ const dataCard = () => `<section class="card">${secH('🗄️', '{{home.data.you
     <div id="delbox" hidden></div></section>`;
 // Downloads everything this app keeps about you as one JSON file: the account (with its units choice), your
 // characters (with their own pictures, if any), their trackers, the notes you wrote (own and party log), your seats
-// at tables and the tables you run or made, your DM enemies and fights, the feedback you sent, the outside sign-ins linked to the account (service and its account number),
+// at tables and the tables you run or made, your DM enemies and fights, the feedback you sent (with its screenshots,
+// #381), the outside sign-ins linked to the account (service and its account number),
 // and your recent sign-ins (time and method, the last 90 days). The Privacy page and the Your data tab promise
 // "everything" (#84): tools/test/web/e2e-export.js holds this list to it.
 async function exportData() {
@@ -752,9 +753,9 @@ async function exportData() {
     ]);
     // own pictures (#83) go in too, as data: addresses (portraitPicture), so the file holds everything we keep
     const withPics = characters.some(c => c.portrait) || enemyPictures.length ? await pb.files.getToken(own) : '';
-    const asData = async (rec, file) => {
+    const asData = async (rec, file, own) => {
       try {
-        const res = await fetch(pb.files.getURL(rec, file, { token: withPics }));
+        const res = own ? await fetch(own, { headers: { Authorization: pb.authStore.token } }) : await fetch(pb.files.getURL(rec, file, { token: withPics }));
         if (!res.ok) throw new Error('picture ' + res.status);   // never an error page saved as a picture
         const b = await res.blob();
         return await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(''); r.readAsDataURL(b); });
@@ -762,6 +763,14 @@ async function exportData() {
     };
     for (const c of characters) if (c.portrait) c.portraitPicture = await asData(c, c.portrait);
     for (const p of enemyPictures) if (p.file) p.picture = await asData(p, p.file);
+    // feedback screenshots (#381): the player's own, from their own route (the feedback files are staff-only otherwise);
+    // in the file as pictures (data: addresses), without the route's ids and file names
+    for (const f of feedback) {
+      const names = Array.isArray(f.shots) ? f.shots : [];
+      f.pictures = [];
+      for (const n of names) f.pictures.push(await asData(null, null, '/api/account/feedback/' + encodeURIComponent(f.id) + '/shots/' + encodeURIComponent(n)));
+      delete f.id; delete f.shots;
+    }
     const data = { exported: new Date().toISOString(), account: { email: account.email, username: account.username, verified: account.verified, created: account.created, units: account.units || '' },
       linkedSignIns: linked, characters, trackers, notes, tableSeats, tables, enemyTypes, enemyPictures, fights, feedback, signins };
     const a = document.createElement('a');

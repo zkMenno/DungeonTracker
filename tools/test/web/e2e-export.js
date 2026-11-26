@@ -1,6 +1,6 @@
 // "Download my data" holds everything the account has (#84: the Privacy page and the Your data tab say "everything"):
 // the account with its units, characters, trackers, notes, table seats and tables, DM enemies and fights, feedback,
-// linked outside sign-ins and recent sign-ins, and nothing of another account. Pattern: e2e-legal.js.
+// linked outside sign-ins and recent sign-ins, and nothing of another account. Feedback screenshots too (#381). Pattern: e2e-legal.js.
 // Run: node tools/test/web/e2e-export.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh, with fixtures). Prints PASS/FAIL per check, exits non-zero on a failure.
 // Invented accounts (exporter@example.test, and a second one made straight on the server); both deleted at the end.
@@ -50,6 +50,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const picUp = await p.evaluate(async b64 => { const fd = new FormData(); fd.append('file', new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'image/jpeg' }), 'p.jpg');
     const r = await fetch('/api/foe-pic/expfoe1', { method: 'POST', body: fd, headers: { Authorization: pb.authStore.token } }); return r.status; }, jpg);
   ok('set-up: a token picture for the enemy type', picUp === 200, picUp);
+  // a feedback note with a screenshot (#381, DT-PRIV-001): the picture goes in the file too, as a JPEG
+  const shotUp = await p.evaluate(async b64 => { const fd = new FormData(); for (const [k, v] of [['kind', 'bug'], ['text', 'Export test shot'], ['page', '/x']]) fd.append(k, v);
+    fd.append('shot', new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'image/jpeg' }), 's.jpg');
+    const r = await fetch('/api/feedback/shots', { method: 'POST', body: fd, headers: { Authorization: pb.authStore.token } }); return r.status; }, jpg);
+  ok('set-up: a feedback note with a screenshot', shotUp === 200, shotUp);
   // Download my data.
   await p.goto(B + '/'); await p.click('[data-hometab=data]'); await p.waitForSelector('#export');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#export')]);
@@ -58,6 +63,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…the character, its tracker and the sign-ins', (data.characters || []).length === 1 && Array.isArray(data.trackers) && (data.signins || []).length >= 1);
   ok('…the seat at the table, and the table itself (run by this account)', (data.tableSeats || []).some(s => s.table === table.id) && (data.tables || []).some(t => t.id === table.id), { seats: data.tableSeats, tables: data.tables });
   ok('…the feedback it sent', (data.feedback || []).some(f => f.text === 'Export test idea'), data.feedback);
+  ok('…with its screenshots inside the file, as JPEGs (#381)', (data.feedback || []).some(f => f.text === 'Export test shot' && f.screenshots === 1 && (f.pictures || []).length === 1 && /^data:image\/jpeg;base64,.{100}/.test(f.pictures[0])),
+    (data.feedback || []).map(f => [f.text, f.screenshots, (f.pictures || []).map(x => String(x).slice(0, 30))]));
   ok('…the DM enemy type and the fight', (data.enemyTypes || []).some(f => f.eid === 'expfoe1') && (data.fights || []).some(f => f.id === fight.id), { enemyTypes: data.enemyTypes, fights: data.fights });
   ok('…the enemy type\'s token picture, as a PNG inside the file', (data.enemyPictures || []).some(x => x.eid === 'expfoe1' && /^data:image\/png;base64,/.test(x.picture || '')), (data.enemyPictures || []).map(x => [x.eid, (x.picture || '').slice(0, 30)]));
   ok('…the linked Google sign-in: the service and its account number', (data.linkedSignIns || []).some(l => l.service === 'google' && l.accountNumber === 'export-test-1234'), data.linkedSignIns);

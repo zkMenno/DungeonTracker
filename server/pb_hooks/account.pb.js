@@ -30,8 +30,9 @@ onRecordAuthWithOAuth2Request((e) => {
 // POST /api/account/code {purpose: "password"} | {purpose: "email", email} → {sent, current}
 // Sends the code(s) and stores {purpose, to, code, code2, at, tries} under "acct:<user id>".
 // The one-a-minute limit is checked before any account lookup, so the "address already has an account" branch can't be
-// probed in bulk. That branch answers exactly like a real send, in about the same time (no code goes to the taken
-// address), so it doesn't reveal who has an account; the change can then never be confirmed.
+// probed in bulk. That branch answers exactly like a real send, in about the same time, and counts against the same
+// mail limits (no code goes to the taken address), so it doesn't reveal who has an account; the change can then
+// never be confirmed (tools/test/web/emailhinttest.py).
 routerAdd("POST", "/api/account/code", (e) => {
   const body = e.requestInfo().body || {}, me = e.auth;
   const purpose = body.purpose === "email" ? "email" : "password";
@@ -58,9 +59,12 @@ routerAdd("POST", "/api/account/code", (e) => {
   $app.store().set(key, JSON.stringify({ purpose, to, code, code2, at: Date.now(), tries: 0 }));
   const s = $app.settings().meta;
   // sends one code mail; `what` completes "Your code to …"
-  // the email budget (mail_utils.js allowMail) counts these too; over it the request fails before anything is sent
+  // the email budget (mail_utils.js allowMail) counts these too; over it the request fails before anything is sent.
+  // A taken address counts exactly like a free one, though no code goes to it (#381, DTS-SEC-002): skipping its count
+  // let the 6th ask in an hour answer 200 for a taken address and 429 for a free one, so the limit itself told who
+  // has an account. (Counting it can't lock its owner out any more than asking sign-in codes for it already could.)
   const mu = require(`${__hooks}/mail_utils.js`);
-  if ((purpose !== "email" || !taken) && mu.allowMail(to, purpose !== "email" && me.verified())) throw new TooManyRequestsError("{{plain:server.ddb.mailBusy}}");
+  if (mu.allowMail(to, purpose !== "email" && me.verified())) throw new TooManyRequestsError("{{plain:server.ddb.mailBusy}}");
   if (purpose === "email" && mu.allowMail(me.email(), me.verified())) throw new TooManyRequestsError("{{plain:server.ddb.mailBusy}}");
   const mail = (addr, c, what) => { const m = mu.codeMail(c, what);
     $app.newMailClient().send(new MailerMessage({ from: { address: s.senderAddress, name: s.senderName }, to: [{ address: addr }], subject: m.subject, html: m.html })); };

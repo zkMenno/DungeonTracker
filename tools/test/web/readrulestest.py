@@ -95,7 +95,7 @@ s, l = req('GET', '/api/collections/play/records?c=' + U + '&filter=' + q("chara
 check('…and reads its tracker the way the public sheet asks (?c=)', s == 200 and len(l.get('items', [])) == 1, l)
 r = sees('', A, NA); check('signed out: nothing', r == {**NONE, 'note': False}, r)
 
-# ── A table's tablet: the trackers of Party and Public sheets seated at its table, nothing else ──────────────
+# ── A table's tablet: no sheet, no tracker, no note (#381; the board's party summary has what it shows) ──────
 host = user('host')
 S, _ = char(host, NO_CAMP, 'party'); H, _ = char(host, NO_CAMP2, 'private'); O, _ = char(host, IN_C, 'party')   # O: Party, but not seated
 s, m = req('POST', '/api/tables', {'name': 'RR tablet ' + RUN, 'dm': True}, host[0]); T = m['table']['id']
@@ -105,7 +105,7 @@ s, L = req('POST', '/api/board/link', {'table': T}, host[0])
 s, J = screen_join(req, _su, {'code': L.get('code')}, xff='10.233.%d.7' % (int(RUN[:2], 16)))
 G = J.get('token')
 check('(set-up: a tablet on the table)', s == 200 and G, J)
-r = sees(G, S); check('the tablet reads a seated Party sheet\'s tracker (not the sheet)', r == {'sheet': False, 'tracker': True}, r)
+r = sees(G, S); check('the tablet reads neither a seated Party sheet nor its tracker (#381: the party summary has HP and conditions)', r == NONE, r)
 r = sees(G, H); check('…not a seated Private one\'s', r == NONE, r)
 r = sees(G, O); check('…nor an unseated Party one\'s', r == NONE, r)
 r = sees(G, A); check('…nor another table\'s Party sheet', r == NONE, r)

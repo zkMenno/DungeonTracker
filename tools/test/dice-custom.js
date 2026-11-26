@@ -84,11 +84,13 @@ withBrowser(async browser => {
   check('format: only the known fields are kept', JSON.stringify(fmt.extra) === JSON.stringify(['col', 'finish', 'font', 'size']), fmt.extra);
   check('format: the name is plain text, 24 characters at most', fmt.name && !/[<>\u0007]/.test(fmt.name.name) && fmt.name.name.length <= 24 && fmt.empty === 'My dice', fmt.name);
   check('format: bad ids or looks drop the entry', fmt.badId.every(x => x === null), fmt.badId);
-  // claude.ai sheets get the numeral fonts from Google Fonts: every family is in the page's own link (the built sheet)
-  // and the theme's (written into the page head on sync)
-  const gf = await p.evaluate(() => { const href = decodeURIComponent((document.querySelector('link[href^="https://fonts.googleapis.com/css2"]') || {}).href || '');
-    return Object.values(CD_FONTS).map(F => F.stack.match(/"([^"]+)"/)[1]).filter(n => { const q = 'family=' + n.replace(/ /g, '+'); return !THEME.fonts.includes(q) || !href.includes(q); }); });
-  check('claude.ai: all 26 numeral font families are in the Google Fonts link (page head and the theme\'s)', !gf.length, gf);
+  // claude.ai sheets get the numeral fonts from our own fonts.css on dungeontracker.com (#381, no Google Fonts): the
+  // page's link (the built sheet) and the theme's (written into the page head on sync) are that file, and it has
+  // every family (web/fonts/fonts.css, read here as the server sends it)
+  const css = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'fonts', 'fonts.css'), 'utf8');
+  const gf = await p.evaluate(css => { const href = (document.querySelector('link[href="https://dungeontracker.com/fonts/fonts.css"]') || {}).href || '';
+    return [href && THEME.fonts === href ? '' : 'link: ' + href + ' / ' + THEME.fonts].filter(Boolean).concat(Object.values(CD_FONTS).map(F => F.stack.match(/"([^"]+)"/)[1]).filter(n => !css.includes("font-family: '" + n + "'"))); }, css);
+  check('claude.ai: the page and the theme link our fonts.css, which has all 26 numeral font families', !gf.length, gf);
   await p.close2();
 
   // ── Broken stored data falls back: no errors, only the good sets, a missing pick rolls a real set ─────────

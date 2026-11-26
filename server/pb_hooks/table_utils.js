@@ -443,6 +443,24 @@ module.exports.seat = function seat(t, ch, app) {
   try { app.save(m); return true; }
   catch (_) { try { app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: t.id, c: ch.id }); return true; } catch (_) { return false; } }   // seated by a save at the same moment, or not at all
 };
+// A DM's account is deleted (#381, DTF-PRIV-001, Menno 26 Nov; admin.pb.js, users onRecordDelete): every table they
+// run loses them as its DM the way /api/dm/leave does (the DM fields, the D&D Beyond account they proved it with in
+// dm_ddb_user, the turn order, the DM feed, the stored fight), and the map pictures on that table's board go, files
+// included (PocketBase removes a record's files with it). The table stays for its players; a code table with nobody
+// left at it goes, as on /api/dm/leave (dropIfEmpty). Their saved scenes and stickers need nothing here: those name
+// the DM's account and go with it. app: the delete's transaction (admin.pb.js), so all of it goes with the account or
+// none of it.
+module.exports.forgetDm = function forgetDm(userId, app) {
+  app = app || $app;
+  if (!userId) return;
+  for (const T of app.findRecordsByFilter("tables", "dm = {:u}", "", 0, 0, { u: userId })) {
+    T.set("dm", ""); T.set("dm_ddb_user", 0); T.set("dm_how", ""); T.set("dm_checked", ""); T.set("turns", null); app.save(T);
+    module.exports.clearDmFeed(T.id, app); module.exports.dropFoes(T.id, app);
+    for (const b of app.findRecordsByFilter("boards", "table = {:t}", "", 0, 0, { t: T.id }))
+      for (const m of app.findRecordsByFilter("board_maps", "board = {:b}", "", 0, 0, { b: b.id })) app.delete(m);
+    module.exports.dropIfEmpty(T, app);
+  }
+};
 // A code table nobody can reach any more (no character at it, no DM) is deleted with its feeds
 // (app: the transaction, so a join at the same moment either comes first and keeps it, or finds it gone)
 module.exports.dropIfEmpty = function dropIfEmpty(t, app) {

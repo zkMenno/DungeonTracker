@@ -58,7 +58,7 @@ async function withBrowser(fn) {
   if (failed) { console.log(failed + ' failed'); process.exitCode = 1; }
 }
 // TEST_OFFLINE_EXTERNAL=1: for machines whose network can't reach (or hangs on) other sites. The claude.ai sheets
-// load Google Fonts and three.js from cdnjs; with this set, font requests are refused at once (the system fonts
+// load their fonts and three.js from https://dungeontracker.com (#381; Google Fonts and cdnjs before); with this set, font requests are refused at once (the system fonts
 // stand in) and three.js comes from the app's own copy (web/three.min.js, the same r128), so page loads don't wait
 // for a connection that never comes. Off by default: normally the tests load what a real claude.ai sheet loads.
 // (Also: the web app's first-time tips, src/engine/99-start.js, count as seen, so their card never covers what a
@@ -69,7 +69,7 @@ async function offlineExternal(ctx) {
   await ctx.addInitScript(() => { try { if (location.protocol !== 'file:') localStorage.setItem('dt-tips', '123'); } catch (_) {} });
   if (!process.env.TEST_OFFLINE_EXTERNAL) return;
   const three = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'three.min.js'));
-  await ctx.route(/^https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com)\//, r =>
+  await ctx.route(/^https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com|dungeontracker\.com\/(?:three\.min\.js|fonts\/))/, r =>
     /\/three\.min\.js$/.test(r.request().url()) ? r.fulfill({ status: 200, contentType: 'text/javascript', body: three }) : r.abort());
 }
 // Opens a sheet (a SHEETS name, a file name in dist/claude, or an absolute path) in a fresh context: empty

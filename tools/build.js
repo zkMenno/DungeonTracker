@@ -127,7 +127,7 @@ fs.writeFileSync(out+'/web/sw-register.js', inject(RJ('web/sw-register.js'), 'LO
 // A web page's <head>: the same as the claude.ai sheets (reset, fonts), then engine CSS by link. Every path is
 // absolute: sheet.html is also served at /<username>/<D&D Beyond id> (server/pocketbase-main.go), where relative
 // paths would miss. Fonts: the web app serves its own copies (web/fonts, GDPR: no visitor ever contacts Google);
-// claude.ai sheets keep Google Fonts. Adds the manifest, icons, theme and skin CSS, and the offline script, and on every
+// claude.ai sheets load the same copies from https://dungeontracker.com (#381). Adds the manifest, icons, theme and skin CSS, and the offline script, and on every
 // page but the sheets (opts.sheet) the mouse-hover descriptions (web/hovertip.js; the sheets have the engine's own).
 // Page titles: "<what this page is> - Dungeon Tracker", the same pattern as pageTitle() in web/sw-register.js.
 // TX(key): a text for HTML from the build's own page parts (escaped, no tags); TITLE(what): the title pattern of
@@ -156,7 +156,7 @@ const share = (title, opts) => [
 // in <head>, and the page's own <body> tag ends it (tools/test/install-ua.js checks every built page).
 const head = (title, opts = {}) => R('src/head.html').replace(/<title>[^<]*<\/title>/, '<title>'+title+'</title>')
     .replace('</head><body>', share(title, opts))   // see below
-    .replace(/<link rel="preconnect"[^>]*>\n?/g, '').replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/, '<link rel="stylesheet" href="/fonts/fonts.css">')
+    .replace(/<link href="https:\/\/dungeontracker\.com\/fonts\/fonts\.css"[^>]*>/, '<link rel="stylesheet" href="/fonts/fonts.css">')
   + '\n<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png?v=7" type="image/png" sizes="96x96"><link rel="icon" href="/favicon.ico?v=7" sizes="16x16 32x32 48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=6">'
   + '<meta name="apple-mobile-web-app-title" content="' + TX('common.app.shortName') + '">'   // iPhone icon label (older iOS used the long page title)
   + '<meta name="theme-color" content="#0C141C"><link rel="stylesheet" href="/engine/theme.css"><link rel="stylesheet" href="/engine/skins.css">'

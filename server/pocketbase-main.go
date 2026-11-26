@@ -245,7 +245,8 @@ func (w *oauthRedirectWriter) Unwrap() http.ResponseWriter { return w.ResponseWr
 
 // cspHeader: scripts only from this server and our own statistics server (stats.dungeontracker.com, web/stats.js),
 // no inline scripts, no inline event handlers, so even a string that slipped past every other check can't run as
-// code. Fonts are self-hosted (web/fonts): nothing loads from Google.
+// code. Fonts are self-hosted (web/fonts): nothing loads from Google, nor from cdnjs (the claude.ai sheets load
+// three.js and the fonts from this server too since #381), so there is nothing here to narrow for them.
 var cspHeader = strings.Join([]string{
 	"default-src 'self'", "script-src 'self' https://stats.dungeontracker.com", "connect-src 'self' https://stats.dungeontracker.com", "img-src 'self' data: https:",
 	"style-src 'self' 'unsafe-inline'", "font-src 'self'",
@@ -274,6 +275,11 @@ func securityHeaders(e *core.RequestEvent) error {
 	if !strings.HasPrefix(p, "/_/") {
 		h.Set("Content-Security-Policy", cspHeader)
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		// the claude.ai sheets load our fonts from this server (#381, DTE-PRIV-001: no Google Fonts), and a browser
+		// uses a font from another site only when it says it may. Fonts only: they hold nothing about anyone.
+		if strings.HasPrefix(p, "/fonts/") {
+			h.Set("Access-Control-Allow-Origin", "*")
+		}
 		if !strings.HasPrefix(p, "/api/") && !taggedQuery.MatchString(e.Request.URL.RawQuery) {
 			if p == "/" || alwaysCheck.MatchString(p) || !hasExt.MatchString(p) {
 				h.Set("Cache-Control", "no-cache")
