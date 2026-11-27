@@ -33,7 +33,7 @@ const (
 	handoutBig   = 2048
 	handoutSmall = 1024
 	handoutMax   = 12        // handouts a table (handouts.pb.js MAX: keep the two the same)
-	handoutQuota = 100 << 20 // stored handout pictures per DM (handouts.pb.js QUOTA)
+	handoutQuota = 200 << 20 // everything a DM uploads, all tables, unless staff set the account another (quotaFor; handouts_utils.js QUOTA; Menno 26 Nov, #369)
 	handoutTitle = 80
 )
 
@@ -82,7 +82,7 @@ func handoutTitleOf(s string) string {
 }
 
 // handoutBytes: what a DM stores now (all their tables): handout pictures, and since #344 saved scenes and sticker
-// pictures too, one 100 MB a DM (pb_hooks/scenes_utils.js storedBytes counts the same; since #352 a scene load's Undo copy counts too, for the day it's kept)
+// pictures too, and since #369 their board maps and enemy pictures (Menno 26 Nov: every upload counts, the built-in art never), one 200 MB a DM (pb_hooks/scenes_utils.js storedBytes counts the same; since #352 a scene load's Undo copy counts too, for the day it's kept)
 func handoutBytes(app core.App, dm string) (int64, error) {
 	var total int64
 	cut := time.Now().UTC().Add(-24 * time.Hour).Format("2006-01-02 15:04:05.000Z") // an Undo copy counts for its day
@@ -90,6 +90,8 @@ func handoutBytes(app core.App, dm string) (int64, error) {
 		"SELECT COALESCE(SUM(bytes), 0) AS n FROM board_handouts WHERE dm = {:d}",
 		"SELECT COALESCE(SUM(bytes), 0) AS n FROM board_scenes WHERE dm = {:d} AND (kind = 'scene' OR updated > {:cut})",
 		"SELECT COALESCE(SUM(bytes), 0) AS n FROM board_stickers WHERE dm = {:d}",
+		"SELECT COALESCE(SUM(bytes), 0) AS n FROM board_maps WHERE by = {:d}",
+		"SELECT COALESCE(SUM(bytes), 0) AS n FROM foe_pics WHERE owner = {:d}",
 	} {
 		var row struct {
 			N int64 `db:"n"`
@@ -100,6 +102,18 @@ func handoutBytes(app core.App, dm string) (int64, error) {
 		total += row.N
 	}
 	return total, nil
+}
+
+// quotaFor: how much account uid may store, all its uploads together (#369, Menno 26 Nov: 200 MB for everyone,
+// more for friends): users.storage_mb when an admin set it (POST /api/admin/users/{id}/storage), else handoutQuota.
+// pb_hooks/scenes_utils.js quotaOf reads the same.
+func quotaFor(app core.App, uid string) int64 {
+	if u, err := app.FindRecordById("users", uid); err == nil {
+		if mb := u.GetInt("storage_mb"); mb > 0 {
+			return int64(mb) << 20
+		}
+	}
+	return handoutQuota
 }
 
 // addHandout stores the new handout in a transaction that checks the DM, the count and the quota again.
@@ -121,7 +135,7 @@ func addHandout(e *core.RequestEvent, tableId, title string, big, small []byte, 
 		if err != nil {
 			return err
 		}
-		if used+int64(len(big)+len(small)) > handoutQuota {
+		if used+int64(len(big)+len(small)) > quotaFor(tx, e.Auth.Id) {
 			return errHandoutQuota
 		}
 		col, err := tx.FindCollectionByNameOrId("board_handouts")
@@ -166,7 +180,7 @@ func uploadHandout(e *core.RequestEvent) error {
 	if n, err := e.App.CountRecords("board_handouts", dbx.HashExp{"table": tableId}); err == nil && n >= handoutMax {
 		return e.BadRequestError(serverTexts["handoutFull"], nil)
 	}
-	if used, err := handoutBytes(e.App, e.Auth.Id); err == nil && used >= handoutQuota {
+	if used, err := handoutBytes(e.App, e.Auth.Id); err == nil && used >= quotaFor(e.App, e.Auth.Id) {
 		return e.BadRequestError(serverTexts["handoutQuota"], nil)
 	}
 	if !rateOK("map:"+lineKeys(e.Auth.Id, e.RealIP())[1], time.Now()) {
