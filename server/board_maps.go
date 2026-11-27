@@ -19,8 +19,9 @@
 //     JPEG. Nothing of the original survives: Go's JPEG writer writes no metadata (no location, camera or date).
 //     Peak memory for one map: the decoded upload (≤ 96 MB) plus the 4096 px copy (≤ 64 MB), one at a time.
 //
-// Who sees it: both files are protected, so PocketBase serves them only with a file token, checking board_maps'
-// view rule: the table's DM, and the players seated at it unless the DM has hidden the map. At most mapMax a board.
+// Who sees it: both files are protected. PocketBase serves them only to the table's DM and co-DM (boardMapsFileGate);
+// everyone else at the table reads a fogged copy through GET /api/board/mapimg/… (#398, server/board_mapmask.go),
+// checked against board_maps' view rule (a hidden map: the DM-like only). At most mapMax a board.
 package main
 
 import (
@@ -363,6 +364,7 @@ func mapCache(e *core.FileDownloadRequestEvent) error {
 }
 
 func registerBoardMaps(app core.App) {
+	app.OnFileDownloadRequest("board_maps").BindFunc(boardMapsFileGate) // the DM-like only; players get the masked copy (#398, board_mapmask.go)
 	app.OnFileDownloadRequest("board_maps").BindFunc(mapCache)
 }
 
@@ -374,11 +376,11 @@ func registerBoardMaps(app core.App) {
 // an art-library handout's picture (GET /api/art/…, approved pictures only); the handout routes stay closed to it. Live drawing and pings (#389: POST /api/board/live and its GET; board_live.go's liveAccess checks the tablet's
 // table, link and Allow itself, as for phones). It runs right after PocketBase reads the
 // session and before the rate limiter, so a refused call costs nothing.
-var tabletOK = regexp.MustCompile(`^(POST /api/board/(open|move|undo|redo|cover|name|fx|layout|foehp|live)|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12}|live/[a-z0-9]{15})|GET /api/art/[a-z0-9][a-z0-9-]{0,29}/[a-z0-9][a-z0-9-]{0,59}|GET /api/collections/(boards|board_maps|board_handouts|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
+var tabletOK = regexp.MustCompile(`^(POST /api/board/(open|move|undo|redo|cover|name|fx|layout|foehp|live)|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12}|live/[a-z0-9]{15}|mapimg/[a-z0-9]{15}/[a-z0-9]{15})|GET /api/art/[a-z0-9][a-z0-9-]{0,29}/[a-z0-9][a-z0-9-]{0,59}|GET /api/collections/(boards|board_maps|board_handouts|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
 
 // spectatorOK (#292): a spectator board (a board link of kind "spectator", for a stream) reads and never writes: the
 // board's own open, its pictures, the read API, live updates and files. No move, draw, ping, cover or anything else.
-var spectatorOK = regexp.MustCompile(`^(POST /api/board/open|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12}|live/[a-z0-9]{15})|GET /api/art/[a-z0-9][a-z0-9-]{0,29}/[a-z0-9][a-z0-9-]{0,59}|GET /api/collections/(boards|board_maps|board_handouts|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
+var spectatorOK = regexp.MustCompile(`^(POST /api/board/open|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12}|live/[a-z0-9]{15}|mapimg/[a-z0-9]{15}/[a-z0-9]{15})|GET /api/art/[a-z0-9][a-z0-9-]{0,29}/[a-z0-9][a-z0-9-]{0,59}|GET /api/collections/(boards|board_maps|board_handouts|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
 
 func tabletGate(e *core.RequestEvent) error {
 	if e.Auth == nil || e.Auth.Collection().Name != "board_guests" {

@@ -472,6 +472,7 @@ func main() {
 		loadServerTexts(hooksDir)
 		portraitRoutes(se.Router)     // own portraits (server/portrait.go)
 		boardMapRoutes(se.Router)     // map-mode board maps (server/board_maps.go)
+		boardMapMaskRoutes(se.Router) // the fogged copy players get (server/board_mapmask.go, #398)
 		boardHandoutRoutes(se.Router) // handout pictures (server/board_handouts.go, #339)
 		boardStickerRoutes(se.Router) // the DM's own sticker pictures (server/board_stickers.go, #344)
 		foePicRoutes(se.Router)       // enemy types' own token pictures (server/foe_pics.go)

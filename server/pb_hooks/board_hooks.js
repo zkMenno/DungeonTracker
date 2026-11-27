@@ -126,11 +126,16 @@ function fightRec(app, tableId) {
 }
 // The enemies under fog kept for the DM (#338; foe_fights.fogged): {t: their tokens, f: their summaries, s: the
 // stickers under fog (#352; Menno, 25 Nov: hidden from players like enemies)}
+// mf, mr: the fog and "Reveal around heroes" of the maps the DM has hidden, {map id: …} as boards.fog and boards.reveal
+// (#398: on the board record players would learn a hidden map's id and fog shape; board_fog.js byShown)
 function fogOf(fr) {
-  const f = fr ? J(fr, "fogged") : null;
+  const f = fr ? J(fr, "fogged") : null, obj = v => v && typeof v === "object" && !Array.isArray(v) ? v : {};
   return { t: f && Array.isArray(f.t) ? f.t.filter(x => x && typeof x.id === "string") : [], f: f && Array.isArray(f.f) ? f.f : [],
-    s: f && Array.isArray(f.s) ? f.s.filter(x => x && typeof x.id === "string") : [] };
+    s: f && Array.isArray(f.s) ? f.s.filter(x => x && typeof x.id === "string") : [], mf: obj(f && f.mf), mr: obj(f && f.mr) };
 }
+// The board's whole fog and reveal settings, the hidden maps' included (the DM's view; syncFoes sorts them again)
+const fogAll = (rec, fr) => Object.assign({}, fogOf(fr).mf, J(rec, "fog") || {});
+const revealOfAll = (rec, fr) => Object.assign({}, fogOf(fr).mr, J(rec, "reveal") || {});
 // Sorts the stickers (#352) as split() does the enemies: pub the board's (what players read), hid those kept for the
 // DM. A sticker whose middle is under fog is the DM's only: it leaves the board players read, and comes back (at the
 // end) when the fog lifts. A square of w squares: its height isn't known here (the picture's), its middle is near enough.
@@ -161,16 +166,19 @@ function syncFoes(app, tableId, rec, fight, fr, maps) {
   let dm = ""; try { dm = app.findRecordById("tables", tableId).getString("dm"); } catch (_) {}
   const pics = picsOf(app, dm), allowed = bu.foesSummary(fight, pics).map(f => f.id);
   const had = fogOf(fr), hadTokens = J(rec, "tokens") || [];
-  const ms = maps || mapsIn(app, rec.id), fog = FG.keepFor(J(rec, "fog") || {}, ms);
+  const ms = maps || mapsIn(app, rec.id), fog = FG.keepFor(fogAll(rec, fr), ms);
   const sp = FG.split(hadTokens, had.t, FG.index(fog, ms), J(rec, "grid") || bu.DEFAULT_GRID, allowed);
   const under = sp.hid.map(t => t.id), wasUnder = had.t.map(t => t.id);
   const sk = splitStickers(J(rec, "stickers") || [], had.s, FG.index(fog, ms), J(rec, "grid") || bu.DEFAULT_GRID);
   const foes = bu.foesSummary(FG.fogHidden(fight, under), pics);
   let tokens = sp.tokens, board = false;
-  const hadFog = J(rec, "fog") || {};
-  if (!bu.sameJson(hadFog, fog)) { rec.set("fog", fog); board = true; }   // a removed map's fog goes
-  const hadRv = J(rec, "reveal") || {}, rv = FG.keepReveal(hadRv, ms);
-  if (!bu.sameJson(hadRv, rv)) { rec.set("reveal", rv); board = true; }   // and its "Reveal around heroes" (#358)
+  // a removed map's fog goes, and a hidden map's waits in the DM-only fight record (#398) until it shows again
+  // (a table with no DM and no fight record has nowhere DM-only to keep them: they stay on the board, never lost)
+  const toDm = !!(fr || dm), split2 = o => { const b = FG.byShown(o, ms); return toDm ? b : { pub: Object.assign({}, b.pub, b.hid), hid: {} }; };
+  const fogBy = split2(fog), hadFog = J(rec, "fog") || {};
+  if (!bu.sameJson(hadFog, fogBy.pub)) { rec.set("fog", fogBy.pub); board = true; }
+  const rvBy = split2(FG.keepReveal(revealOfAll(rec, fr), ms)), hadRv = J(rec, "reveal") || {};
+  if (!bu.sameJson(hadRv, rvBy.pub)) { rec.set("reveal", rvBy.pub); board = true; }   // and its "Reveal around heroes" (#358)
   if (!bu.sameJson(J(rec, "foes"), foes) || !bu.sameJson(hadTokens, tokens)) {
     board = true;
     // a token that left (out of the fight, Hidden by the DM: #263, or under fog: #338) leaves no trace players can
@@ -189,9 +197,10 @@ function syncFoes(app, tableId, rec, fight, fr, maps) {
   }
   // the stickers under fog (#352) leave the players' board in the same save (and its v goes up once)
   if (!bu.sameJson(J(rec, "stickers") || [], sk.pub)) { if (!board) rec.set("v", rec.getInt("v") + 1); rec.set("stickers", sk.pub); board = true; }
-  const keep = { t: sp.hid, f: fight ? bu.foesSummary({ types: fight.types, copies: (fight.copies || []).filter(c => c && under.indexOf(c.id) >= 0) }, pics) : [], s: sk.hid };
+  const keep = { t: sp.hid, f: fight ? bu.foesSummary({ types: fight.types, copies: (fight.copies || []).filter(c => c && under.indexOf(c.id) >= 0) }, pics) : [], s: sk.hid,
+    mf: fogBy.hid, mr: rvBy.hid };
   let fogChanged = false;
-  if (!fr && sk.hid.length && dm) {   // no fight at this table yet: one (empty) to keep the DM's hidden stickers in
+  if (!fr && (sk.hid.length || Object.keys(fogBy.hid).length || Object.keys(rvBy.hid).length) && dm) {   // no fight at this table yet: one (empty) to keep the DM's hidden stickers (and hidden maps' fog) in
     fr = new Record(app.findCollectionByNameOrId("foe_fights"));
     fr.set("table", tableId); fr.set("dm", dm); fr.set("v", 0); fr.set("data", { types: {}, copies: [], num: {}, init: {}, lair: false });
   }
@@ -204,7 +213,8 @@ function syncFoes(app, tableId, rec, fight, fr, maps) {
 // fr: the fight record when the caller has already changed it in memory.
 function fogStep(tx, T, rec, maps, fr) {
   if (!fr) fr = fightRec(tx, T.id);
-  if (!fr && !(J(rec, "tokens") || []).some(t => t && t.k === "f") && !(J(rec, "stickers") || []).length) return { fr: null, board: false };
+  if (!fr && !(J(rec, "tokens") || []).some(t => t && t.k === "f") && !(J(rec, "stickers") || []).length &&
+    !Object.keys(J(rec, "fog") || {}).length && !Object.keys(J(rec, "reveal") || {}).length) return { fr: null, board: false };
   const fight = fr ? J(fr, "data") : null, r = syncFoes(tx, T.id, rec, fight, fr, maps);
   fr = r.fr;
   if (fr && r.fog) tx.save(fr);
@@ -898,4 +908,4 @@ function foePic(e) {
   return null;
 }
 
-module.exports = { endAsk, seatAcs, size, codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps, revealStep, revealAll };
+module.exports = { fogAll, revealOfAll, endAsk, seatAcs, size, codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps, revealStep, revealAll };
