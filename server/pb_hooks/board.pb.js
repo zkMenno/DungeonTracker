@@ -13,6 +13,7 @@
 //   • POST /api/board/fog    {table, fog: {map: …}}      → {board, fogged}: the DM's fog of war (#338, below)
 //   • POST /api/board/name   {table, id, n}             → {board}: renames a character's or a summon's token (#291, at the end)
 //   • POST /api/board/size   {table, id, sz, ti?}       → {board}: a token's size, the DM or its owner (#347)
+//   • POST /api/board/flip   {table, id}                 → {board}: a token's picture mirrored, or back; who may size it (#411)
 //   • POST /api/board/undo   {table}  / POST /api/board/redo {table} → {board, done}: anyone at the table steps the
 //       shared history back or forward (10 deep); in a fight an undone move gives its squares back. Locked: DM only.
 //   • GET  /api/board/pic/{table}/{character}?token=… : a seated character's uploaded portrait, for whoever reads the
@@ -234,6 +235,7 @@ onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_ho
 onRecordAfterDeleteSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).picsChanged(e.app, e.record.getString("owner")); } catch (err) { e.app.logger().warn("board foe pics", "error", String(err)); } }, "foe_pics");
 
 routerAdd("POST", "/api/board/size", (e) => require(`${__hooks}/board_hooks.js`).size(e), $apis.requireAuth("users"));   // #347: a token's size (board_hooks.js size)
+routerAdd("POST", "/api/board/flip", (e) => require(`${__hooks}/board_hooks.js`).flip(e), $apis.requireAuth("users"));   // #411: a token mirrored left-right (board_hooks.js flip)
 routerAdd("POST", "/api/board/hp", (e) => require(`${__hooks}/board_hooks.js`).dmHp(e), $apis.requireAuth("users"));
 // #346: area saves in one go (ask, answer, end; board_hooks.js saves)
 routerAdd("POST", "/api/board/saves", (e) => require(`${__hooks}/board_hooks.js`).saves(e), $apis.requireAuth("users"));

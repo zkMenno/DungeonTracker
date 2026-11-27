@@ -36,15 +36,18 @@ function plain(s, n, keepLines) {
 const stickerKey = s => typeof s === "string" && ((s.slice(0, 2) === "b:" && BUILT_IN.indexOf(s.slice(2)) >= 0) || (s.slice(0, 2) === "u:" && ID15.test(s.slice(2))));
 const stickerId = s => typeof s === "string" && /^k[a-z0-9]{7}$/.test(s);
 
-// One sticker as the DM's board sends it: {s, x, y, w?, r?}; id from the server for a new one
+// One sticker as the DM's board sends it: {s, x, y, w?, r?, fl?}; id from the server for a new one
 function checkSticker(raw, id) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) bad("a sticker is an object");
   if (!stickerKey(raw.s)) bad("not a sticker");
   if (!stickerId(id)) bad("bad id");
   const r = raw.r == null ? 0 : Number(raw.r);
   if (!Number.isInteger(r) || r < 0 || r > 3) bad("a quarter turn is 0 to 3");
-  return { id, s: raw.s, x: tenth(raw.x, -500, 500, "x off the board"), y: tenth(raw.y, -500, 500, "y off the board"),
+  if (raw.fl != null && typeof raw.fl !== "boolean") bad("fl: true or false");
+  const out = { id, s: raw.s, x: tenth(raw.x, -500, 500, "x off the board"), y: tenth(raw.y, -500, 500, "y off the board"),
     w: tenth(raw.w == null ? 1 : raw.w, 0.5, 8, "a sticker is ½ to 8 squares"), r };
+  if (raw.fl === true) out.fl = true;   // mirrored left-right (#411); a sticker without it faces as drawn
+  return out;
 }
 // a list as stored (from a board or a scene): every entry checked, broken ones dropped, at most MAX_STICKERS
 function cleanStickers(list) {

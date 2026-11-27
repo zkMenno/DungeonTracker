@@ -82,7 +82,9 @@
     "nothing": "Undo with nothing to undo",
     "nothingRedo": "Redo with nothing to redo",
     "coverUndone": "Toast: someone undid a cover shape’s move, resize or removal",
-    "coverRedone": "Toast: someone redid a cover shape’s change"
+    "coverRedone": "Toast: someone redid a cover shape’s change",
+    "flipUndone": "Map board: toast when someone undoes a token's flip",
+    "flipRedone": "Map board: toast when someone redoes a token's flip"
   },
   "empty": {
     "_": [
@@ -497,7 +499,8 @@
     "web": "Prop name (button and screen readers)",
     "altar": "Prop name (button and screen readers)",
     "fountain": "Prop name (button and screen readers)",
-    "lever": "Prop name (button and screen readers)"
+    "lever": "Prop name (button and screen readers)",
+    "flip": "Map board, Stickers panel: button that mirrors the selected sticker left-right"
   },
   "extras": {
     "_": [
@@ -630,6 +633,7 @@
     "medium": "Map board, size: one square",
     "large": "Map board, size: 2 × 2 squares",
     "huge": "Map board, size: 3 × 3 squares",
-    "gargantuan": "Map board, size: 4 × 4 squares"
+    "gargantuan": "Map board, size: 4 × 4 squares",
+    "flip": "Map board, token panel: button that mirrors the token's picture left-right (the DM, or a player for their own token)"
   }
 }

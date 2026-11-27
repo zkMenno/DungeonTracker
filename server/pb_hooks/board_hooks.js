@@ -337,9 +337,26 @@ function history(e, dir) {
 // the DM, or the token's owner (a character's player; a summon's caster's player) while the board isn't locked. A
 // tablet never. Not in the shared history: a size isn't a move. → {board}
 function size(e) {
-  const at = access(e), b = e.requestInfo().body || {};
-  if (at.guest) throw new NotFoundError("{{plain:server.table.notThere}}");
+  const b = e.requestInfo().body || {};
   let sz; try { sz = bu.checkSize(b); } catch (err) { throw new BadRequestError(String(err.message || err)); }
+  const set = t => { const nt = Object.assign({}, t, { sz: sz.sz }); if (sz.ti) nt.ti = true; else delete nt.ti; return nt; };
+  return editToken(e, b, set, null);
+}
+
+// POST /api/board/flip {table, id} (#411, Menno 26 Nov): the token's picture mirrored left-right, or back (the name,
+// AC badge and HP bar never). Who: exactly who may size it (above). Stored on the token (fl), in the shared history
+// like a move (board_utils applyFlip), so Undo and Redo flip it again.
+function flip(e) {
+  const b = e.requestInfo().body || {};
+  return editToken(e, b, t => { const o = Object.assign({}, t); if (o.fl === true) delete o.fl; else o.fl = true; return o; }, true);
+}
+
+// A change to one token by whoever may size it (#347, shared with the flip since #411): the DM and the co-DM any token
+// (one under fog too, in the fight record; no history there, as players don't know it), its owner their own while
+// the map isn't locked. set(t) → the changed token. hist: put it in the shared history (a flip; a size isn't).
+function editToken(e, b, set, hist) {
+  const at = access(e);
+  if (at.guest) throw new NotFoundError("{{plain:server.table.notThere}}");
   if (typeof b.id !== "string") throw new BadRequestError("board: bad token");
   let rec = null, why = "", fr = null, isDmOut = false;
   $app.runInTransaction(tx => {
@@ -351,9 +368,9 @@ function size(e) {
     const tokens = J(rec, "tokens") || [], i = tokens.findIndex(x => x && x.id === b.id);
     if (i < 0 && isDm) {   // an enemy under fog (#338): only the DM's board has it
       fr = fightRec(tx, T.id);
-      const hid = fogOf(fr), ft = hid.t.find(x => x.id === b.id);
-      if (!ft) { why = "noToken"; return; }
-      ft.sz = sz.sz; if (sz.ti) ft.ti = true; else delete ft.ti;
+      const hid = fogOf(fr), j = hid.t.findIndex(x => x.id === b.id);
+      if (j < 0) { why = "noToken"; return; }
+      hid.t[j] = set(hid.t[j]);
       fr.set("fogged", hid); tx.save(fr); return;
     }
     if (i < 0) { why = "noToken"; return; }
@@ -364,9 +381,15 @@ function size(e) {
       let owner = ""; try { owner = cid ? tx.findRecordById("characters", cid).getString("owner") : ""; } catch (_) {}
       if (!owner || owner !== at.me) { why = "notYours"; return; }
     }
-    const nt = Object.assign({}, t, { sz: sz.sz }); if (sz.ti) nt.ti = true; else delete nt.ti;
+    const nt = set(t);
     if (bu.sameJson(nt, t)) return;
     const next = tokens.slice(); next[i] = nt;
+    if (hist) {
+      const u = require((typeof __hooks === "undefined" ? "." : __hooks) + "/table_utils.js");
+      const turns = u.turnsStale(u.turnsOf(T), Date.now()) ? null : u.turnsOf(T);
+      const r = bu.applyFlip(tokens, J(rec, "turn"), J(rec, "undo"), t.id, { me: at.me, isDm }, turns);
+      rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo);
+    }
     rec.set("tokens", next); rec.set("v", rec.getInt("v") + 1);
     if (revealStep(tx, rec, tokens) || t.k === "f") fr = fogStep(tx, T, rec).fr;   // a bigger enemy may now reach a fogged square; a bigger hero sees further (#358)
     tx.save(rec);
@@ -917,4 +940,4 @@ function foePic(e) {
   return null;
 }
 
-module.exports = { fogAll, revealOfAll, endAsk, seatAcs, size, codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps, revealStep, revealAll };
+module.exports = { fogAll, revealOfAll, endAsk, seatAcs, size, flip, codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps, revealStep, revealAll };
