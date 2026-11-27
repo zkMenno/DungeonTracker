@@ -64,9 +64,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   { const fs0 = await d.isVisible('#bfs'), lab0 = await d.getAttribute('#bfs', 'aria-label');
     await d.click('#bfs'); await d.waitForFunction(() => !!document.fullscreenElement && document.querySelector('#bfs').getAttribute('aria-label') !== 'Full screen', null, { timeout: 5000 }).catch(() => {});
     const on = await d.evaluate(() => !!document.fullscreenElement), lab1 = await d.getAttribute('#bfs', 'aria-label');
-    await d.click('#bfs'); await d.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 }).catch(() => {});
-    const off = await d.evaluate(() => !document.fullscreenElement);
-    ok('the top bar has a full-screen button: in, then out again', fs0 && on && off && lab0 === 'Full screen' && lab1 === 'Leave full screen', { fs0, on, off, lab0, lab1 }); }
+    // and the same on the way out (#422: the failing run was on a batch from before the wait above, #416)
+    await d.click('#bfs'); await d.waitForFunction(() => !document.fullscreenElement && document.querySelector('#bfs').getAttribute('aria-label') !== 'Leave full screen', null, { timeout: 5000 }).catch(() => {});
+    const off = await d.evaluate(() => !document.fullscreenElement), lab2 = await d.getAttribute('#bfs', 'aria-label');
+    ok('the top bar has a full-screen button: in, then out again', fs0 && on && off && lab0 === 'Full screen' && lab1 === 'Leave full screen' && lab2 === 'Full screen', { fs0, on, off, lab0, lab1, lab2 }); }
   ok('no map yet: the DM is asked to drop or choose one', /Drop a map here/.test(await d.textContent('#bempty')) && await d.isVisible('#bempty [data-act="pickmap"]'));
   { const n = await d.evaluate(() => { const b = document.querySelector('#bempty [data-act="pickmap"]'), r = b.getBoundingClientRect(), p = document.querySelector('#bempty p').getBoundingClientRect();
       return { button: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b, text: !!document.elementFromPoint(p.left + 4, p.top + p.height / 2).closest('#bempty') }; });
