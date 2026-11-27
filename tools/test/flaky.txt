@@ -8,3 +8,6 @@ units         #285 Units fold timeout under the full suite
 roll-card     #233 fixture page load timeout under load
 rolltest      #229 depends on test order
 e2e-verifyparty  #371 waitForFunction timeout at line 65 under the full suite
+signintest    #440 cron clean-up row still there right after the route answered
+e2e-bgremove  #441 background-removal dialog not open in 30 s under the full suite
+e2e-admin     #442 waitForFunction timeout under the full suite
