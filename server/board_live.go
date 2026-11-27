@@ -90,6 +90,7 @@ type liveTable struct {
 	used    time.Time
 	buckets map[string]*bucket   // sender + kind
 	readers map[string]time.Time // client id → when it was last seen to read the board
+	dead    bool                 // swept (liveSweep): a sender still holding it takes a fresh one (liveHeld, #393)
 }
 
 var liveTables sync.Map // table id → *liveTable
@@ -97,6 +98,19 @@ var liveTables sync.Map // table id → *liveTable
 func liveOf(table string) *liveTable {
 	v, _ := liveTables.LoadOrStore(table, &liveTable{buckets: map[string]*bucket{}, readers: map[string]time.Time{}})
 	return v.(*liveTable)
+}
+
+// liveHeld: the table's live state, locked (the caller unlocks), never one the sweep has just dropped: before #393 a
+// line sent between the look-up and the lock went into a table nobody read any more.
+func liveHeld(table string) *liveTable {
+	for {
+		lt := liveOf(table)
+		lt.mu.Lock()
+		if !lt.dead {
+			return lt
+		}
+		lt.mu.Unlock()
+	}
 }
 
 // prune drops faded lines (lt.mu held).
@@ -231,8 +245,7 @@ func livePost(e *core.RequestEvent) error {
 		return err
 	}
 	now := time.Now()
-	lt := liveOf(b.Table)
-	lt.mu.Lock()
+	lt := liveHeld(b.Table)
 	lt.used = now
 	lt.prune(now)
 	take := func(kind string, max, rate float64) bool {
@@ -311,8 +324,7 @@ func liveGet(e *core.RequestEvent) error {
 	if _, err := liveAccess(e, table); err != nil {
 		return err
 	}
-	lt := liveOf(table)
-	lt.mu.Lock()
+	lt := liveHeld(table)
 	now := time.Now()
 	lt.used = now
 	lt.prune(now)
@@ -336,7 +348,8 @@ func liveSend(app core.App, lt *liveTable, board *core.Record, table string, msg
 	rule := board.Collection().ViewRule
 	now := time.Now()
 	for _, c := range app.SubscriptionsBroker().Clients() {
-		if c.IsDiscarded() || !c.HasSubscription(topic) {
+		names := subscribedAs(c, topic) // (with or without ?options=, live_pings.go: #393)
+		if c.IsDiscarded() || len(names) == 0 {
 			continue
 		}
 		// a connection whose sign-in went (a tablet's link ended, a sign-out) gets nothing, kept or not (review, #343)
@@ -359,21 +372,25 @@ func liveSend(app core.App, lt *liveTable, board *core.Record, table string, msg
 			lt.readers[c.Id()] = now
 			lt.mu.Unlock()
 		}
-		m, cc := subscriptions.Message{Name: topic, Data: data}, c
-		routine.FireAndForget(func() { cc.Send(m) }) // a slow client never holds the sender
+		for _, n := range names {
+			m, cc := subscriptions.Message{Name: n, Data: data}, c
+			routine.FireAndForget(func() { cc.Send(m) }) // a slow client never holds the sender
+		}
 	}
 }
 
-// liveSweep: tables nobody has marked for a while go (a locked one after 12 h).
+// liveSweep: tables nobody has marked for a while go (a locked one after 12 h). The check and the removal happen
+// under the table's lock, and the table is marked dead, so a sender that looked it up just before (liveHeld) sees it
+// went and takes the fresh one (#393).
 func liveSweep(now time.Time) {
 	liveTables.Range(func(k, v any) bool {
 		lt := v.(*liveTable)
 		lt.mu.Lock()
-		idle := now.Sub(lt.used) > liveIdle && (!lt.locked || now.Sub(lt.lockAt) > 12*time.Hour)
-		lt.mu.Unlock()
-		if idle {
-			liveTables.Delete(k)
+		if now.Sub(lt.used) > liveIdle && (!lt.locked || now.Sub(lt.lockAt) > 12*time.Hour) {
+			lt.dead = true
+			liveTables.CompareAndDelete(k, lt)
 		}
+		lt.mu.Unlock()
 		return true
 	})
 }

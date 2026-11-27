@@ -5,9 +5,11 @@
 // The top half is pure (no PocketBase globals), so tools/test/board-scenes.js tests it with plain node; the bottom half
 // (save, load, the sticker picture) runs only on the server, and tools/test/web/boardscenestest.py tests it there.
 //
-// What a scene holds (board_scenes.data): {grid, covers, fog: {map index: its fog}, stickers, maps: [{w, h, x, y,
+// What a scene holds (board_scenes.data): {grid, covers, fog: {map index: its fog}, reveal: {map index: its "Reveal
+// around heroes"} (#393), stickers, maps: [{w, h, x, y,
 // scale, order, hidden, f, s}] (f and s: the names of its two files in the scene's own maps field), chars: the
-// characters' tokens, foes: {types, copies, tok}: the enemies on the board, their fight entries and squares}. Loading
+// characters' tokens, foes: {types, copies, tok, hb}: the enemies on the board, their fight entries and squares, and
+// whether the fight hid Bloodied from players (#347; kept since #393, with Tiny tokens: ti)}. Loading
 // one replaces the board: its maps (new copies of the scene's files), grid, covers, fog, stickers and tokens. The
 // characters go back on their squares only where they sit at this table; the enemies join this table's fight as new
 // copies (the ones already in it stay there, off the board). Spell areas, an open "Ask for saves", summons, the shared
@@ -73,13 +75,14 @@ const ownIds = list => cleanStickers(list).filter(s => s.s.slice(0, 2) === "u:")
 function enemiesOf(fight, tokens) {
   const f = fight && typeof fight === "object" ? fight : {}, copies = Array.isArray(f.copies) ? f.copies : [], types = f.types && typeof f.types === "object" ? f.types : {};
   const out = { types: {}, copies: [], tok: [] }, seen = new Set();
+  if (f.hb === true) out.hb = true;   // Hide Bloodied (#347): loads back with the scene (#393)
   for (const t of Array.isArray(tokens) ? tokens : []) {
     if (!t || t.k !== "f" || !FOE.test(String(t.id)) || seen.has(t.id)) continue;
     const c = copies.find(x => x && x.id === t.id);
     if (!c || !types[c.t]) continue;
     seen.add(t.id);
     out.copies.push(c); out.types[c.t] = types[c.t];
-    out.tok.push({ id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp });
+    out.tok.push(Object.assign({ id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp }, t.ti === true ? { ti: true } : {}));   // Tiny (#347, #393)
   }
   return out;
 }
@@ -108,6 +111,14 @@ function joinEnemies(fight, foes, maxCopies, reuse, rnd) {
   }
   return { fight: out, ids, added };
 }
+// Hide Bloodied after a load (#393): a scene saved with it on turns it on (hiding more is the safe side); the table's
+// own setting otherwise stays. The Undo (reuse) gives back exactly what the table had before the load.
+function hbAfter(fight, foes, reuse) {
+  if (!fight || typeof fight !== "object") return fight;
+  const on = reuse ? !!(foes && foes.hb === true) : fight.hb === true || !!(foes && foes.hb === true), out = Object.assign({}, fight);
+  if (on) out.hb = true; else delete out.hb;
+  return out;
+}
 // the copies the Undo takes back out of the fight (those a load added), and their initiative entries
 function dropCopies(fight, ids) {
   if (!fight || !Array.isArray(ids) || !ids.length) return fight;
@@ -127,13 +138,13 @@ function tokensFor(data, seated, ids, checkToken) {
   for (const t of Array.isArray(data && data.foes && data.foes.tok) ? data.foes.tok : []) {
     const id = t && ids[t.id];
     if (!id || seen.has(id)) continue;
-    try { const c = checkToken({ k: "f", id, x: t.x, y: t.y, sz: t.sz, sp: t.sp }); seen.add(id); out.push(c); } catch (_) {}
+    try { const c = checkToken({ k: "f", id, x: t.x, y: t.y, sz: t.sz, sp: t.sp, ti: t.ti === true }); seen.add(id); out.push(c); } catch (_) {}
   }
   return out.slice(0, 60);
 }
 
 module.exports = { BUILT_IN, MAX_STICKERS, MAX_OWN, MAX_SCENES, NAME, NOTES, DATA_MAX, QUOTA, UNDO_MS, plain, stickerKey, stickerId,
-  checkSticker, cleanStickers, putSticker, delSticker, ownIds, enemiesOf, joinEnemies, dropCopies, tokensFor };
+  checkSticker, cleanStickers, putSticker, delSticker, ownIds, enemiesOf, joinEnemies, hbAfter, dropCopies, tokensFor };
 
 // ── On the server only (PocketBase globals) ─────────────────────────────────────────────────────────────────────
 
@@ -177,19 +188,21 @@ function fileBytes(app, rec, name) {
 function snapshot(tx, T, rec, fr) {
   const B = require(`${__hooks}/board_hooks.js`), FG = require(`${__hooks}/board_fog.js`);
   const ms = tx.findRecordsByFilter("board_maps", "board = {:b}", "order", 5, 0, { b: rec.id });
-  const files = [], maps = [], fog = {}, had = B.fogAll(rec, fr);   // the hidden maps' fog too (#398: in the fight record)
+  const files = [], maps = [], fog = {}, reveal = {}, had = B.fogAll(rec, fr);   // the hidden maps' fog too (#398: in the fight record)
+  const rv = B.revealOfAll(rec, fr);   // and their "Reveal around heroes" (#393; a hidden map's is in the fight record too, #398)
   let bytes = 0;
   ms.forEach((m, i) => {
     const big = fileBytes(tx, m, m.getString("file")), small = fileBytes(tx, m, m.getString("small"));
     bytes += big.length + small.length;
     files.push($filesystem.fileFromBytes(big, "map.jpg"), $filesystem.fileFromBytes(small, "map-small.jpg"));
     maps.push({ w: m.getInt("w"), h: m.getInt("h"), x: m.getFloat("x"), y: m.getFloat("y"), scale: m.getFloat("scale"), order: m.getInt("order"), hidden: m.getBool("hidden") });
+    if (rv[m.id]) { try { const c = FG.checkReveal(rv[m.id]); if (c) reveal[String(i)] = c; } catch (_) {} }
     if (typeof had[m.id] === "string" && FG.decode(had[m.id], FG.cells({ w: m.getInt("w"), h: m.getInt("h") }).w * FG.cells({ w: m.getInt("w"), h: m.getInt("h") }).h)) fog[String(i)] = had[m.id];
   });
   const tokens = (B.J(rec, "tokens") || []).concat(B.fogOf(fr).t);
   const data = {
-    grid: B.J(rec, "grid") || { sq: 100, ox: 0, oy: 0, show: true }, covers: B.J(rec, "covers") || [], fog, stickers: cleanStickers((B.J(rec, "stickers") || []).concat(B.fogOf(fr).s)), maps,   // those under fog too (#352)
-    chars: tokens.filter(t => t && t.k === "c").map(t => Object.assign({ id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp }, typeof t.n === "string" ? { n: t.n } : {})),
+    grid: B.J(rec, "grid") || { sq: 100, ox: 0, oy: 0, show: true }, covers: B.J(rec, "covers") || [], fog, reveal, stickers: cleanStickers((B.J(rec, "stickers") || []).concat(B.fogOf(fr).s)), maps,   // those under fog too (#352)
+    chars: tokens.filter(t => t && t.k === "c").map(t => Object.assign({ id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp }, typeof t.n === "string" ? { n: t.n } : {}, t.ti === true ? { ti: true } : {})),
     foes: enemiesOf(fr ? B.J(fr, "data") : null, tokens),
   };
   return { data, files, bytes };
@@ -220,7 +233,7 @@ function lay(tx, T, rec, sc, me, reuse, over) {
   const data = B.J(sc, "data") || {};
   // the maps: the board's own go (PocketBase deletes their files after the save), the scene's are copied in
   for (const m of tx.findRecordsByFilter("board_maps", "board = {:b}", "", 0, 0, { b: rec.id })) tx.delete(m);
-  const col = tx.findCollectionByNameOrId("board_maps"), fog = {}, names = sc.getStringSlice("maps");
+  const col = tx.findCollectionByNameOrId("board_maps"), fog = {}, reveal = {}, names = sc.getStringSlice("maps");
   (Array.isArray(data.maps) ? data.maps : []).slice(0, 5).forEach((m, i) => {
     if (!m || names.indexOf(m.f) < 0 || names.indexOf(m.s) < 0) return;
     const n = new Record(col);
@@ -236,6 +249,8 @@ function lay(tx, T, rec, sc, me, reuse, over) {
     tx.save(n);
     const fg = data.fog && data.fog[String(i)];
     if (typeof fg === "string" && FG.decode(fg, FG.cells(m).w * FG.cells(m).h)) fog[n.id] = fg;
+    const rv = data.reveal && data.reveal[String(i)];   // (#393; fogStep below moves a hidden map's to the fight record)
+    if (rv) { try { const c = FG.checkReveal(rv); if (c) reveal[n.id] = c; } catch (_) {} }
   });
   if (over && storedBytes(tx, me) > quotaOf(tx, me)) throw new BadRequestError(over);   // (rolls the load back)
   // the enemies join the fight (the DM screen takes the fight in live; v counts the save, as the fight route does)
@@ -263,6 +278,7 @@ function lay(tx, T, rec, sc, me, reuse, over) {
     dropped = (foes.copies || []).length - (clean ? Object.keys(ids).length : 0);
   }
   if (fr) {
+    fd = hbAfter(fd, foes, reuse);   // Hide Bloodied comes along (#393; joinEnemies builds a fight without it)
     let clean = fd; try { clean = f.checkFight(fd); } catch (_) {}
     fr.set("data", clean); fr.set("fogged", { t: [], f: [], s: [] }); fr.set("v", fr.getInt("v") + 1); tx.save(fr);   // every enemy on the board now; fogStep sorts them again
   }
@@ -274,7 +290,7 @@ function lay(tx, T, rec, sc, me, reuse, over) {
   let grid; try { grid = bu.checkGrid(data.grid); } catch (_) { grid = { sq: 100, ox: 0, oy: 0, show: true }; }
   // the DM's own stickers come along only while they still exist (and are theirs)
   const own = new Set(tx.findRecordsByFilter("board_stickers", "dm = {:d}", "", 0, 0, { d: me }).map(s => s.id));
-  rec.set("grid", grid); rec.set("covers", covers); rec.set("fog", fog);
+  rec.set("grid", grid); rec.set("covers", covers); rec.set("fog", fog); rec.set("reveal", reveal);
   rec.set("stickers", cleanStickers(data.stickers).filter(s => s.s.slice(0, 2) !== "u:" || own.has(s.s.slice(2))));
   rec.set("tokens", tokensFor(data, seated, ids, bu.checkToken));
   rec.set("fx", []); rec.set("undo", []); rec.set("redo", []); rec.set("turn", {});
@@ -299,7 +315,7 @@ const item = r => { let d = null; try { d = JSON.parse(r.getString("data") || "n
 
 // GET /api/board/sticker/{table}/{id}?token=<file token>: one of the DM's own sticker pictures. The table's DM may
 // always see their own (their sticker list); the seated players and the table's tablet only while it lies on that
-// board, and only while it is the table's DM's (a sticker of an earlier DM of the table stays on the server).
+// board (the co-DM also while it lies under fog: #393), and only while it is the table's DM's (a sticker of an earlier DM of the table stays on the server).
 function pic(e) {
   const B = require(`${__hooks}/board_hooks.js`), { recent } = require(`${__hooks}/guard_utils.js`);
   const tid = e.request.pathValue("table"), id = e.request.pathValue("id"), tok = e.request.url.query().get("token") || "";
@@ -312,7 +328,12 @@ function pic(e) {
   if (!dm || !(isDm || B.atTable($app, tid, { guest, auth: who, me: who.id }))) throw nope();
   let k; try { k = $app.findRecordById("board_stickers", id); } catch (_) { throw nope(); }
   if (k.getString("dm") !== dm) throw nope();
-  if (!isDm) { const rec = B.boardOf($app, tid, false); if (!rec || ownIds(B.J(rec, "stickers")).indexOf(id) < 0) throw nope(); }
+  if (!isDm) {
+    // on the board players read; for the co-DM also under fog (#393: they see what's under it, as the DM does)
+    const rec = B.boardOf($app, tid, false), codm = !guest && B.dmLike(T, who.id);
+    const on = rec ? ownIds(B.J(rec, "stickers")).concat(codm ? ownIds(B.fogOf(B.fightRec($app, tid)).s) : []) : [];
+    if (on.indexOf(id) < 0) throw nope();
+  }
   const f = k.getString("file"); if (!f) throw nope();
   const fsys = $app.newFilesystem();
   try {
