@@ -134,7 +134,7 @@
     "equippedV": "equipped",
     "notEquippedV": "not equipped",
     "entryHint": "{name} ({what}, ×{n})",
-    "matchesDndBeyondNothing": "Matches D&D Beyond, nothing to enter.",
+    "matchesDndBeyondNothing": "Nothing changed here to enter on D&D Beyond.",
     "toEnterInDnd": "To enter in D&D Beyond",
     "copy": "Copy",
     "clear": "Clear",

@@ -19,6 +19,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // tracker visibility values → their labels
 const VIS = { private: '{{home.list.onlyMe}}', party: '{{home.list.myPartyCanSee}}', public: '{{home.list.anyoneSignedIn}}' };
+// the same setting on someone else's sheet ("My party" would be the reader's, QA 27 Nov)
+const VIS_OTHER = { private: '{{home.list.onlyMe}}', party: '{{home.list.sharedWithParty}}', public: '{{home.list.anyoneSignedIn}}' };
 const PENDING = 'pending-ddb';   // a character link pasted on the front page, added right after sign-in (this tab only)
 const isAuto = u => /^player-[a-z0-9]{5}$/.test(u || '');   // the name every new account starts with
 
@@ -402,6 +404,9 @@ function bindCoffee() {
   });
 }
 
+// the tab bar stuck at the top (home.css .hometabs, top 8px): .stuck lays a page-coloured strip over the gap above it
+// (QA 27 Nov: scrolled cards showed through)
+addEventListener('scroll', () => { const n = document.querySelector('.hometabs'); if (n) n.classList.toggle('stuck', n.getBoundingClientRect().top <= 8.5); }, { passive: true });
 // Draws the signed-in home: the four tabs, the Characters tab opening on My characters, with Add a character and
 // (while it's still player-xxxxx) the username card under the list. Binds every card, then loads the lists.
 // (Menno, 8 Nov: returning players reach their sheet first. A player with no characters yet sees a one-line empty
@@ -545,7 +550,8 @@ function pwPrompt(me) {
     <div id="firstcode"></div>
     <div class="row authsub saverow"><button class="btn" type="button" id="firstpwno">{{home.account.notNow}}</button>
       <button class="btn primary" type="button" id="firstpwok">{{home.account.savePassword}} <span class="okmk" aria-hidden="true">✓</span></button></div>`;
-  const tab = document.querySelector('.htab[data-tab=chars]'); (tab ? tab.prepend(card) : $('#main').prepend(card));   // on top of the Characters tab
+  const tab = document.querySelector('.htab[data-tab=chars]'), mine = tab && !reset && tab.querySelector('.mycard');
+  if (mine) mine.after(card); else (tab ? tab.prepend(card) : $('#main').prepend(card));   // under My characters (returning players reach their sheet first); a reset on top
   const saved = r => { keepSignedIn(r); pwRemember(r.email); card.remove(); done('{{plain:home.account.passwordSaved}}', '{{plain:home.account.nextTimeSignIn}}'); };
   $('#firstpwno').onclick = () => { if (!reset) try { localStorage.setItem('pw-later-' + me.id, '1'); } catch (_) {} card.remove(); };
   $('#firstpwok').onclick = async () => {
@@ -882,7 +888,7 @@ function drawLists(list, me) {
         <span class="small muted">${esc([d.race && d.race.name, cls].filter(Boolean).join(' ') || '{{plain:home.list.notSyncedYet}}')}${camp ? ', ' + esc(camp) : ''}${!own && c.handle ? ', by @' + esc(c.handle) : ''}</span></a>
       ${own ? `<div class="chctl">${c.verified ? '' : `<button class="btn small" data-claim="${esc(c.id)}">{{home.list.verify}}</button>`}
         <select data-vis="${esc(c.id)}" aria-label="{{attr:home.list.whoCanSeeThe}}">${Object.entries(VIS).map(([k, t]) => `<option value="${k}"${c.visibility === k ? ' selected' : ''}${k === 'party' && !c.verified ? ' disabled' : ''}>${t}${k === 'party' && !c.verified ? ' {{home.list.verifyFirst}}' : ''}</option>`).join('')}</select></div>`
-        : `<span class="small muted">${esc(VIS[c.visibility] || '')}</span>`}${more}${cont}</div>
+        : `<span class="small muted">${esc(VIS_OTHER[c.visibility] || '')}</span>`}${more}${cont}</div>
       <div class="claim" id="claim-${esc(c.id)}" hidden></div>`;
   };
   // your list: ⭐ playing now first, then your own order (sort), then by name; archived ones folded away below
