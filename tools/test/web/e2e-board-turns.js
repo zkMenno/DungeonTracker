@@ -70,9 +70,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const at = async id => (await boardOf()).tokens.find(x => x.id === id);
   // the board moves a token on screen before the server has it (#341/#351 run: the check read the server a moment too
   // soon): wait for the server's board, a state, not a fixed wait
-  const onServer = (id, k, v) => d.waitForFunction(async ([t, id, k, v]) => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
+  const onServer = (id, k, v) => watch.poll(d, async ([t, id, k, v]) => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
     const r = await fetch('/api/board/open', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: tk }, body: JSON.stringify({ table: t }) });
-    const x = ((await r.json()).board.tokens || []).find(z => z.id === id); return !!x && x[k] === v; }, [tid, id, k, v], { polling: 250, timeout: 5000 }).catch(() => {});
+    const x = ((await r.json()).board.tokens || []).find(z => z.id === id); return !!x && x[k] === v; }, [tid, id, k, v], { timeout: 5000, every: 250 });
   // a square's centre on a page's screen (the board's own geometry and view)
   const tapSq = async (p, x, y) => { const s = await p.evaluate(([x, y]) => { const w = BOARD.geom.sqToWorld(x + 0.5, y + 0.5), v = BOARD.view.get(); return { x: w.x * v.z + v.x, y: w.y * v.z + v.y }; }, [x, y]);
     await p.mouse.click(s.x, s.y); };
