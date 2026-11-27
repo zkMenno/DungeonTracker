@@ -2349,7 +2349,8 @@ button.chip.ic.term{text-decoration:none}
 .viewonly .atkbtn,.viewonly .spbtn,.viewonly .rollbtn,.viewonly .rollpill,.viewonly .composer,.viewonly .addcard,.viewonly .chbtns,.viewonly .concbox button:not([data-act="concopen"]),.viewonly .itemdel,.viewonly .eqbtn{opacity:.4;cursor:not-allowed}
 .viewonly .composer,.viewonly .addcard{display:none}
 .viewnote{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:200;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:1rem;box-shadow:var(--shadow);max-width:calc(100vw - 32px);text-align:center}
-.viewonly #restbtn,.viewonly .hptile{opacity:.6}
+.viewonly #restbtn{opacity:.6}   /* the HP tile opens its drawer for viewers since #409, so it looks normal */
+.viewonly #hpedit [aria-disabled="true"]{opacity:.4;cursor:not-allowed}   /* in a drawer a viewer opened (#409) */
 
 /* ── Sync with D&D Beyond window (web app, §21 syncWindow) ─────────────────────────────────────────────── */
 /* two numbered parts, a table of what differs */
