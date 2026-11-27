@@ -200,7 +200,7 @@ var shortPaths = map[string]string{"/admin": "/admin.html", "/admin/": "/admin.h
 // our own page instead: signed-in.html (src/signed-in.html + web/signed-in.js) closes the tab or goes home.
 // Only the Location of that one redirect changes: the status code, the realtime message and everything else stay
 // PocketBase's. Checked by tools/test/web/oauthtest.py; check again when upgrading PocketBase (the paths are constants
-// in apis/record_auth_with_oauth2_redirect.go, v0.40.5).
+// in apis/record_auth_with_oauth2_redirect.go, v0.40.5; unchanged in v0.40.6).
 const (
 	signedInPage = "/signed-in.html"
 	signInFailed = "/signed-in.html?failed=1"
@@ -546,7 +546,7 @@ func main() {
 
 // dbConnect opens a SQLite database the way PocketBase's DefaultDBConnect does (same pragmas, same order), except
 // for a smaller page cache: 8 MB per connection instead of 32 MB, so the pool above can't outgrow the container.
-// Copied from core/db_connect.go (v0.40.5): check it again when upgrading PocketBase.
+// Copied from core/db_connect.go (v0.40.5; unchanged in v0.40.6): check it again when upgrading PocketBase.
 func dbConnect(dbPath string) (*dbx.DB, error) {
 	pragmas := "?_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)&_pragma=journal_size_limit(200000000)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(ON)&_pragma=temp_store(MEMORY)&_pragma=cache_size(-8000)&_defensive=1"
 	return dbx.Open("sqlite", dbPath+pragmas)

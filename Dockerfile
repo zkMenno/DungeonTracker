@@ -20,7 +20,9 @@ ARG REG=
 ARG GOARM64=v8.2
 
 # 1. PocketBase v0.40.x from source (same as the official binary, plus our flags). The Go version must match server/go.mod.
-FROM ${REG}golang:1.27-alpine@sha256:eb61c3873c97416fff0116553fff65d67a3549f72e11d9758849a689cdd8b523 AS pb
+#    The tag names the patch release (#228): Go 1.27.3 or newer carries the fix for the eMudhra certificate authority
+#    compromise, which our outgoing TLS (D&D Beyond, mail) relies on; the root certificates below come from this image.
+FROM ${REG}golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS pb
 ARG GOARM64
 WORKDIR /src
 COPY server/go.mod server/go.sum ./
