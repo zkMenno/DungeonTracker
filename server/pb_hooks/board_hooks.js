@@ -377,15 +377,15 @@ function editToken(e, b, set, hist) {
     const t = tokens[i];
     if (!isDm) {
       if (rec.getBool("locked")) { why = "locked"; return; }
+      const cid = t.k === "c" ? t.id : t.k === "s" ? t.of : "";
+      let owner = ""; try { owner = cid ? tx.findRecordById("characters", cid).getString("owner") : ""; } catch (_) {}
+      if (!owner || owner !== at.me) { why = "notYours"; return; }
       if (hist) {   // a flip: in Turn mode only on that hero's turn, as a move (#411 review: else it takes the active player's Undo)
         const u = require((typeof __hooks === "undefined" ? "." : __hooks) + "/table_utils.js");
         const turns = u.turnsStale(u.turnsOf(T), Date.now()) ? null : u.turnsOf(T);
         const no = bu.mayMove(t, { isDm: false }, turns, false);
         if (no) { why = no; return; }
       }
-      const cid = t.k === "c" ? t.id : t.k === "s" ? t.of : "";
-      let owner = ""; try { owner = cid ? tx.findRecordById("characters", cid).getString("owner") : ""; } catch (_) {}
-      if (!owner || owner !== at.me) { why = "notYours"; return; }
     }
     const nt = set(t);
     if (bu.sameJson(nt, t)) return;
