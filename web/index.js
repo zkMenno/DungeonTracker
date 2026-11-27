@@ -814,6 +814,12 @@ function askDelete() {
 function ownPic(c) {
   return c.portrait && loadLists.token ? pb.files.getURL(c, c.portrait, { token: loadLists.token }) : '';
 }
+// A character's face for a row: its picture (own upload first, then D&D Beyond's) over its initials; the list rows and
+// the Campaigns tab's "Your characters" (#408, Menno 26 Nov: his own row had no picture) both use it.
+function charFace(c) {
+  const pic = ownPic(c) || avatarSrc((c.data || {}).avatar), ini = String(c.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+  return `<span class="chpic" data-i="${esc(ini)}" aria-hidden="true">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}</span>`;
+}
 function avatarSrc(u) {
   if (!u) return '';
   try { const url = new URL(String(u)); return url.protocol === 'https:' && /(^|\.)dndbeyond\.com$/i.test(url.hostname) ? url.href : ''; } catch (_) { return ''; }
@@ -871,8 +877,7 @@ function drawLists(list, me) {
         ${c.archived ? '' : `<button class="btn small" data-move="${esc(c.id)}" data-d="-1">{{home.list.moveUp}}</button><button class="btn small" data-move="${esc(c.id)}" data-d="1">{{home.list.moveDown}}</button>`}
         <button class="btn small" data-arch="${esc(c.id)}">${c.archived ? '{{home.list.unarchive}}' : '{{home.list.archive}}'}</button>
         <button class="btn small danger" data-rm="${esc(c.id)}" data-ddb="${esc(String(c.ddb_id || ''))}">{{home.list.remove}}</button></div></details>` : '';
-    const pic = ownPic(c) || avatarSrc(d.avatar), ini = String(c.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
-    const face = `<span class="chpic" data-i="${esc(ini)}" aria-hidden="true">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}</span>`;
+    const face = charFace(c);
     return `<div class="ch${c.archived ? ' archived' : ''}${cont ? ' chlast' : ''}">${tools}<a class="open" href="${esc(sheetLink(c))}">${face}<b>${esc(c.name || '{{plain:home.list.character}}')}${own && c.verified ? '<span class="vtick" tabindex="0" aria-label="{{attr:home.list.verified}}" data-tip="{{attr:home.list.verifiedYouProvedThis}}">✓</span>' : ''}</b>
         <span class="small muted">${esc([d.race && d.race.name, cls].filter(Boolean).join(' ') || '{{plain:home.list.notSyncedYet}}')}${camp ? ', ' + esc(camp) : ''}${!own && c.handle ? ', by @' + esc(c.handle) : ''}</span></a>
       ${own ? `<div class="chctl">${c.verified ? '' : `<button class="btn small" data-claim="${esc(c.id)}">{{home.list.verify}}</button>`}
@@ -976,7 +981,7 @@ function drawCampaigns(list, me, row) {
     const who = t && (t.character || t.dm || k.mine.some(c => c.verified))
       ? (others.length ? '{{home.camps.atTable names=' + esc(others.join(', ')) + '}}' : '{{home.camps.nobodyElse}}')
       : (k.mine.length ? '{{home.camps.notSeatedYet}}' : '');
-    const me1 = c => `<li class="campme1"><a class="open" href="${esc(sheetLink(c))}"><b>${esc(c.name || '{{plain:home.list.character}}')}</b></a>
+    const me1 = c => `<li class="campme1"><a class="open" href="${esc(sheetLink(c))}">${charFace(c)}<b>${esc(c.name || '{{plain:home.list.character}}')}</b></a>
         ${c.verified ? '<span class="joined"><span aria-hidden="true">✓</span> {{home.camps.joined}}</span>'
           : `<button class="btn small primary" type="button" data-claim="${esc(c.id)}" data-box="cclaim-${esc(c.id)}">{{home.camps.verifyToJoin}}</button>`}
         <div class="claim" id="cclaim-${esc(c.id)}" hidden></div></li>`;

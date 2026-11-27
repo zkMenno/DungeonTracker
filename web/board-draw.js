@@ -1,6 +1,6 @@
 // Web app: the map board's marks (map mode gap 2, #343; spec: the project doc claude/map-mode-parity.md, "The four
 // gaps"): a ruler, pings and drawn lines. Decided (Menno, 24 Nov 21:10): everyone seated draws, lines fade after about a
-// minute, the DM clears them all or locks drawing.
+// minute, the DM clears them all or locks drawing; anyone clears their own early with Clear mine (#407, Menno 26 Nov).
 // What it does:
 //   • ✏️ Marks in the bottom bar opens a row of tools: Ruler, Ping, Draw, Arrow (and for the DM: Clear drawings, Lock
 //     drawing). A picked tool gets one finger or the mouse; two fingers still pinch and pan (web/board.js routes them).
@@ -86,6 +86,10 @@
   }
   function dropLine(id) { const r = st.lines.get(id); if (!r) return; clearTimeout(r.t); r.svg.remove(); st.lines.delete(id); }
   function clearLines() { for (const id of [...st.lines.keys()]) dropLine(id); }
+  // one drawer's lines (Clear mine, #407): by the colour key each line carries ("dm", "tablet" or a character id)
+  function linesBy(by) { return [...st.lines.entries()].filter(([, r]) => r && r.svg && r.svg.dataset.by === by).map(([id]) => id); }
+  function dropMine(by) { for (const id of linesBy(by)) dropLine(id); }
+  function mineCount() { return linesBy(myBy()).length; }
 
   function showPing(p) {
     const L = layer(); if (!L || !Number.isFinite(+p.x) || !Number.isFinite(+p.y)) return;
@@ -239,7 +243,8 @@
     row.innerHTML = '<div class="bdrow">'
       + TOOLS.map(([k, ic, lab]) => '<button type="button" class="bb" data-dact="tool" data-tool="' + k + '" aria-pressed="' + (st.tool === k) + '"'
         + (locked && (k === 'line' || k === 'arrow') ? ' disabled' : '') + '><span aria-hidden="true">' + ic + '</span><span class="blab">' + lab + '</span></button>').join('')
-      + (s.isDm ? '<span class="bdsep"></span><button type="button" class="bb" data-dact="clear"' + (st.lines.size ? '' : ' disabled') + '><span aria-hidden="true">🧽</span><span class="blab">{{board.draw.clear}}</span></button>'
+      + '<span class="bdsep"></span><button type="button" class="bb" data-dact="mine"' + (mineCount() ? '' : ' disabled') + '><span aria-hidden="true">⌫</span><span class="blab">{{board.draw.clearMine}}</span></button>'
+      + (s.isDm ? '<button type="button" class="bb" data-dact="clear"' + (st.lines.size ? '' : ' disabled') + '><span aria-hidden="true">🧽</span><span class="blab">{{board.draw.clear}}</span></button>'
         + '<button type="button" class="bb" data-dact="lock" aria-pressed="' + st.locked + '"><span aria-hidden="true">' + (st.locked ? '🔒' : '🔓') + '</span><span class="blab">' + (st.locked ? '{{board.draw.unlock}}' : '{{board.draw.lock}}') + '</span></button>' : '')
       + '<button type="button" class="bb" data-dact="done"><span class="blab bdshow">{{board.draw.done}}</span></button></div>'
       + '<p class="bdhint small">' + (locked ? '{{board.draw.lockedHint}}' : (HINT[st.tool] || '{{board.draw.hintPing}}')) + '</p>';
@@ -255,6 +260,12 @@
     if (a === 'tools') { st.open = !st.open; if (!st.open) setTool(''); paint(); return; }
     if (a === 'done') { st.open = false; setTool(''); paint(); return; }
     if (a === 'tool') { setTool(st.tool === b.dataset.tool ? '' : b.dataset.tool); paint(); return; }
+    if (a === 'mine') {   // Clear mine (#407): your own lines, on every board; the server knows who you are
+      b.disabled = true;
+      try { await B.draw.send({ k: 'mine' }); dropMine(myBy()); B.toast('{{plain:board.draw.clearedMine}}'); }
+      catch (err) { B.toast(errText(err), 'bad'); }
+      paint(); return;
+    }
     if (a === 'clear' || a === 'lock') {
       b.disabled = true;
       try {
@@ -271,6 +282,7 @@
     if (m.k === 'ping') { if (!mineEcho(m)) showPing(m); return; }
     if (m.k === 'line' && m.line) { showLine(Object.assign({}, m.line, { at: Date.now() })); if (st.open) paint(); return; }   // live: it was just drawn
     if (m.k === 'clear') { clearLines(); if (st.open) paint(); return; }
+    if (m.k === 'mine' && m.by) { dropMine(m.by); if (st.open) paint(); return; }
     if (m.k === 'lock') { st.locked = !!m.on; if (st.locked && !S().isDm && (st.tool === 'line' || st.tool === 'arrow')) setTool(''); paint(); }
   }
   async function readAll() {

@@ -166,7 +166,13 @@
     "otpSubject": [
       "Sign-in code email: subject",
       "{OTP} is the code; PocketBase fills it in."
-    ]
+    ],
+    "suOtpSubject": ["PocketBase dashboard code email (staff only, the superusers’ sign-in): subject. {OTP} is the code; plain words, it’s a security message"],
+    "suOtpTitle": ["PocketBase dashboard code email: heading"],
+    "suOtpLead": ["PocketBase dashboard code email: text above the code, from the live site"],
+    "suOtpLeadStaging": ["PocketBase dashboard code email: text above the code, from staging"],
+    "suOtpAfter": ["PocketBase dashboard code email: under the code (the code’s life is set in the superuser MFA migration: 5 minutes)"],
+    "suOtpNote": ["PocketBase dashboard code email: small print, what to do if it wasn’t you"]
   },
   "staff": {
     "_": [

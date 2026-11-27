@@ -48,6 +48,12 @@ const SHOTS = [
     await p.evaluate(() => { const b = [...document.querySelectorAll('[data-act]')].find(x => /spend/i.test(x.dataset.act || '')); if (b) b.click(); }); }, { signed: true }],
   ['temphp', 'SHEET', p => p.evaluate(() => { S.temp = 12; save(); paintVitals(); }), { signed: true, after: p => p.evaluate(() => { S.temp = 0; save(); }) }],
   ['offline', 'SHEET', async p => { await p.context().setOffline(true); await p.waitForTimeout(1500); }, { signed: true, after: p => p.context().setOffline(false) }],
+  // the PocketBase dashboard's sign-in code email as stored at boot (#412), rendered on a blank page (local only: the
+  // test superuser reads it; outside pictures refused, so the logo's alt text shows)
+  ['suotpmail', '/', async p => { const su = await watch.su(SITE);
+    const t = (await (await fetch(SITE + '/api/collections/_superusers', { headers: { Authorization: su } })).json()).otp.emailTemplate;
+    await p.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, r => r.abort()); await p.goto('about:blank');
+    await p.setContent(t.body.split('{OTP}').join('48210793'), { waitUntil: 'load' }); }, { signed: true }],
   // (the DM screen listens live, so "network idle" never comes either: wait for it to draw past "Loading…"; #193)
   ['dm', '/dm.html', null, { signed: true, ready: '#dm .dmintro' }],
 ];

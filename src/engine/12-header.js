@@ -231,6 +231,9 @@ function openDrawer(kind){
   // phones: the drawer sits in the sticky header, so the page can't scroll it into view; it ends 10 px above the
   // screen's bottom and scrolls inside itself, with the "scroll for more" strip (Menno, 8 Nov: the Conditions
   // drawer ran past the bottom of his phone and its end couldn't be reached). §18c markScroll / fitBox.
+  // a viewer of a shared sheet (#409) reads the drawer: what would change or roll looks unavailable (the click guard, §20,
+  // blocks it and says why); the HP amount box can't be typed in
+  if (VIEW && typeof viewAllowed === 'function') { box.querySelectorAll('button').forEach(b => { if (!b.classList.contains('winx') && !viewAllowed(b)) b.setAttribute('aria-disabled', 'true'); }); box.querySelectorAll('input,select,textarea').forEach(i => { i.disabled = true; }); }
   markScroll(box);
   if (kb) { const f = [...box.querySelectorAll('button, input')].find(x => !x.disabled && !x.classList.contains('winx') && x.offsetParent !== null); if (f) f.focus({ preventScroll: true }); }
   // phones: the drawer folds open (grid row + content fade, §4 foldOpen); already open: the new content fades in.

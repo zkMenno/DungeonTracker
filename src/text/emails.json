@@ -65,7 +65,13 @@
     "changeLead": "Confirm that your Dungeon Tracker account should sign in with this address from now on.",
     "changeButton": "Confirm the new email",
     "changeNote": "Didn’t ask for this? You can ignore this email: nothing changes.",
-    "otpSubject": "{OTP} is your Dungeon Tracker code"
+    "otpSubject": "{OTP} is your Dungeon Tracker code",
+    "suOtpSubject": "{OTP} is your code for the PocketBase dashboard",
+    "suOtpTitle": "Your PocketBase dashboard code",
+    "suOtpLead": "Someone is signing in to the PocketBase dashboard of Dungeon Tracker: the admin back end, for staff only. Type this code there to finish signing in:",
+    "suOtpLeadStaging": "Someone is signing in to the PocketBase dashboard of Dungeon Tracker’s <b>staging</b> copy (staging.dungeontracker.com): the admin back end, for staff only. Type this code there to finish signing in:",
+    "suOtpAfter": "It works for 5 minutes.",
+    "suOtpNote": "Didn’t try to sign in? Someone has your dashboard password: change it."
   },
   "staff": {
     "subject": "You’re invited to help run Dungeon Tracker",

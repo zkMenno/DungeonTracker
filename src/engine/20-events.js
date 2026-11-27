@@ -10,7 +10,10 @@
 const VIEW_OK = new Set(['close','coinuse','rollview','tipclose','tabprev','tabnext','tabl','tabr','reload','spfav','cbfav','gearfav','fav','qrfav','trf','trs','trall','spf','spe','spall','trclr','fbopen',
   'restclose','rollboxclose','hpclose','menu','menuview','diceset','dsprev','diceedit','dsmove','dsgmove','dsmake','dsmine','dsdel','jump','jumpto','jumpedit','secmove','wmove',
   'notescope','notefilter','copychanges','concopen','diceask','diceaskno','skinpick','skinmode','tabbar','rollstyle','snd','feedback','install','fullscreen']);
-VIEW_OK.add('grown'); VIEW_OK.add('rollspeed');   // the Grow tab's look-ahead and roll speed are view prefs (the plan itself, gstar / gmark, isn't)
+VIEW_OK.add('grown'); VIEW_OK.add('rollspeed');
+// a viewer opens the header's drawers to read them: HP, Core stats, Conditions (#409, Menno 26 Nov: "so that other players can
+// get to know their party members a bit better without changing anything"); inside, every change and roll stays blocked
+['hpmenu', 'statsmenu', 'condmenu'].forEach(a => VIEW_OK.add(a));   // the Grow tab's look-ahead and roll speed are view prefs (the plan itself, gstar / gmark, isn't)
 // May a viewer press this button? Terms, tabs, VIEW_OK actions, and plain buttons inside a tooltip bubble.
 const viewAllowed = el => !!(el.dataset.term || el.dataset.tab || VIEW_OK.has(el.dataset.act) || el.closest('.bubble') && !el.dataset.act && !el.dataset.pip);
 let viewNoteT = null;

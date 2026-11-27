@@ -44,6 +44,24 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   const pip = await a.$('#res .pip'); if (pip) await pip.click();
   await a.waitForTimeout(300);
   ok('tapping a tracker changes nothing and says why', await a.evaluate(b => JSON.stringify(S) === b && !document.querySelector('#viewnote').hidden, before));
+  // #409 (Menno, 26 Nov): a viewer opens the HP, Core stats and Conditions drawers to read them; changes stay blocked
+  { const r = {}, s0 = await a.evaluate(() => JSON.stringify(S));
+    await a.evaluate(() => scrollTo(0, 0));
+    for (const [k, sel] of [['hp', '[data-act="hpmenu"]'], ['stats', '[data-act="statsmenu"]'], ['cond', '[data-act="condmenu"]']]) {
+      const t = await a.$('#vitals ' + sel + ', ' + sel); if (!t) { r[k] = 'no opener'; continue; }
+      await t.click(); await a.waitForFunction(k => !document.querySelector('#hpedit').hidden && drawerKind === k, k, { timeout: 3000 }).catch(() => {});
+      r[k] = await a.evaluate(k => !document.querySelector('#hpedit').hidden && drawerKind === k, k);
+      if (k === 'hp') {   // the drawer shows the live HP; Heal is greyed out and does nothing; the amount box can't be typed in
+        r.hpShown = await a.evaluate(() => document.querySelector('#hpedit').textContent.includes(String(S.hp)));
+        r.dim = await a.evaluate(() => { const h = document.querySelector('#hpedit [data-act="heal"], #hpedit [data-act="hpadj"]'); return !!h && h.getAttribute('aria-disabled') === 'true'; });
+        r.boxOff = await a.evaluate(() => { const i = document.querySelector('#hpamt'); return !i || i.disabled; });
+        await a.screenshot({ path: watch.shot('shared-viewer-hp.png') }).catch(() => {});
+        const h = await a.$('#hpedit [data-act="heal"], #hpedit [data-act="hpadj"]'); if (h) await h.click({ force: true });
+      }
+      await a.evaluate(() => closeDrawer()); await a.waitForTimeout(200);
+    }
+    r.same = await a.evaluate(b => JSON.stringify(S) === b, s0);
+    ok('a viewer opens the HP, Core stats and Conditions drawers, and still can\'t change anything', r.hp === true && r.stats === true && r.cond === true && r.hpShown && r.dim && r.boxOff && r.same, r); }
   ok('nothing of it is kept on the viewer\'s device', await a.evaluate(() => !Object.keys(localStorage).some(k => /-play-900000001$/.test(k))));
   ok('…neither its tracker (view key) nor a copy of the sheet', await a.evaluate(() => !localStorage.getItem(SKEY) && !localStorage.getItem('sheet-cache-' + window.SHEET.character.id)));
   // the owner changes HP: the viewer sees it without reloading

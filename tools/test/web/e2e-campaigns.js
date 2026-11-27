@@ -57,6 +57,8 @@ const wren = campaign => fs.writeFileSync(path.join(FIX, WREN + '.json'), JSON.s
     ok('1. …the campaign has its own card, named', !!(await card(a, CAMP)) && /Saltreach Crossing/.test(txt));
     ok('1. …with the other player at its table, though his sheet is private', /Corwin Tidewell/.test(await a.textContent('.campcard[data-camp="' + CAMP + '"]')));
     ok('3. …and your own character in it, shown as joined', await a.$eval('.campcard[data-camp="' + CAMP + '"]', el => /Pip Mossbottom/.test(el.textContent) && !!el.querySelector('.campme .joined')));
+    // #408 (Menno, 26 Nov): your own character's row shows its face (picture or initials) like the list rows do
+    ok('3b. …with its picture or initials, like the list', await a.$eval('.campcard[data-camp="' + CAMP + '"] .campme1', el => { const f = el.querySelector('.open > .chpic'); return !!f && (!!f.querySelector('img') || !!f.dataset.i); }));
     ok('6. verified: at the table without a second check (no Verify on the card)', !(await a.$('.campcard[data-camp="' + CAMP + '"] [data-claim]')));
     { const r = await api('/api/tables', null, ann.tok); const tb = (r.j.tables || []).find(x => x.kind === 'campaign');
       ok('6. …and the server has seated it', !!tb && tb.members.some(m => m.character === ann.chars[0].id), r.j); }

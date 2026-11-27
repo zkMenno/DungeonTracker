@@ -12,7 +12,9 @@
     "sheet": "Sheet",
     "yourTable": "Your table",
     "round": "Round {n}, {who}’s turn",
-    "reconnecting": "Reconnecting…"
+    "reconnecting": "Reconnecting…",
+    "fullScreen": "Full screen",
+    "leaveFullScreen": "Leave full screen"
   },
   "bar": {
     "label": "Board controls",
@@ -286,6 +288,8 @@
     "line": "Draw",
     "arrow": "Arrow",
     "clear": "Clear drawings",
+    "clearMine": "Clear mine",
+    "clearedMine": "Your drawings are cleared.",
     "lock": "Lock drawing",
     "unlock": "Let everyone draw",
     "done": "Done",

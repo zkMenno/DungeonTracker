@@ -10,6 +10,8 @@
 //	                                     k "line" {pts: [x0, y0, x1, y1, …], arrow?}: a free line or an arrow
 //	                                     k "clear": the DM wipes every line; k "lock" {on}: the DM stops (or lets) the
 //	                                     others draw. Pings aren't drawing: a lock doesn't stop them.
+//	                                     k "mine": anyone who may draw removes their own lines early (#407, Menno 26 Nov);
+//	                                     "own" is the sender's "by" from their sign-in, never from the body.
 //	                                     → {ok, id}. Each goes out at once as {k, id, by, …} on the topic.
 //	GET  /api/board/live/{table}         → {locked, ttl, lines}: what a board opening (or coming back online) shows.
 //
@@ -115,6 +117,19 @@ func (lt *liveTable) addLine(l liveLine) {
 	if n := len(lt.lines) - liveMaxLines; n > 0 {
 		lt.lines = append(lt.lines[:0:0], lt.lines[n:]...)
 	}
+}
+
+// dropBy: removes every line drawn as by (k "mine", #407); how many went.
+func (lt *liveTable) dropBy(by string) int {
+	kept := lt.lines[:0:0]
+	for _, l := range lt.lines {
+		if l.By != by {
+			kept = append(kept, l)
+		}
+	}
+	n := len(lt.lines) - len(kept)
+	lt.lines = kept
+	return n
 }
 
 // livePts: a line's points, checked and rounded to a tenth of a pixel; nil when it isn't one.
@@ -259,6 +274,13 @@ func livePost(e *core.RequestEvent) error {
 		l := liveLine{ID: id, By: w.by, Pts: pts, Arrow: b.Arrow, At: now.UnixMilli()}
 		lt.addLine(l)
 		msg = map[string]any{"k": "line", "id": id, "line": l, "ttl": liveTTL.Milliseconds()}
+	case "mine":
+		if !take("mine", 10, 2) {
+			lt.mu.Unlock()
+			return liveErr(http.StatusTooManyRequests, "Easy there.")
+		}
+		lt.dropBy(w.by)
+		msg = map[string]any{"k": "mine", "id": id, "by": w.by}
 	case "clear", "lock":
 		if !w.isDm {
 			lt.mu.Unlock()

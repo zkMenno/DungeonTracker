@@ -2023,10 +2023,43 @@
       case 'maphide': { const m = st.maps.find(x => x.id === b.dataset.id); if (m) layout({ maps: [{ id: m.id, hidden: !m.hidden }] }); break; }
       case 'mapdel': dropMap(b.dataset.id); break;
       case 'back': e.preventDefault(); goBack(); break;
+      case 'fullscreen': fsToggle(); break;
       default:
         if (b.dataset.place && !b._dragged) place(b.dataset.place, b.dataset.id);
     }
   }
+  // ── Full screen (#406, Menno 26 Nov: "map mode doesnt have a button to enter / exit full screen?") ──────────────
+  // The sheet's button (src/engine/12-header.js fsOk / fsBtn / toggleFullscreen) on the board's top bar, right side; the
+  // shared tablet opens this same page, so it has it too. Hidden where a page can't go full screen (iPhone Safari) and in
+  // an installed app, but kept while its own full screen is on, so it can be left. No animation (DESIGN.md §3).
+  const FS_ICON = {
+    on: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    off: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  };
+  function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+  function fsOk() {
+    try {
+      if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) return false;
+      if (navigator.standalone || (!fsEl() && window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches)) return false;
+      return !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+    } catch (_) { return false; }
+  }
+  function fsBtn() {
+    if (!fsOk()) return '<span id="bfs" hidden></span>';
+    const on = !!fsEl(), lab = on ? '{{attr:board.top.leaveFullScreen}}' : '{{attr:board.top.fullScreen}}';
+    return '<button type="button" class="btn bfs" id="bfs" data-act="fullscreen" aria-pressed="' + on + '" aria-label="' + lab + '" title="' + lab + '">' + (on ? FS_ICON.off : FS_ICON.on) + '</button>';
+  }
+  function fsToggle() {
+    const de = document.documentElement;
+    try {
+      const p = fsEl() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (de.requestFullscreen || de.webkitRequestFullscreen).call(de);
+      if (p && p.catch) p.catch(() => {});
+    } catch (_) { /* not allowed here */ }
+  }
+  // the button, Esc or the browser's own exit: swap the icon and label (focus stays on it)
+  const fsChange = () => { const b = $('#bfs'); if (!b) return; const f = document.activeElement === b; b.outerHTML = fsBtn(); if (f && $('#bfs')) $('#bfs').focus({ preventScroll: true }); };
+  document.addEventListener('fullscreenchange', fsChange);
+  document.addEventListener('webkitfullscreenchange', fsChange);
   function goBack() {
     const back = ls.get('dt-board-back');
     location.href = back && back.t === TID && typeof back.u === 'string' && /^\/(?!\/)[a-z0-9/_-]*$/i.test(back.u) ? back.u : '/';   // never "//host": another site (#391)
@@ -2070,7 +2103,7 @@
     const app = $('#board');
     app.innerHTML = '<div id="bstage" class="bstage" aria-label="{{attr:board.stage}}"><div id="bworld" class="bworld"><div id="bpaper" class="bpaper"></div><div id="bmaps"></div><div id="bgrid" class="bgrid"></div><div id="bcovers" class="bcovers"></div><div id="bfog" class="bfog" aria-hidden="true"></div><div id="bfx" class="bfx" aria-hidden="true"></div><div id="btokens"></div><div id="bfxtop" class="bfx" aria-hidden="true"></div></div></div>'
       + '<header class="btop"><a class="btn bback" href="/" data-act="back">← {{board.top.sheet}}</a><div class="btitle"><h1 id="bname"></h1><p id="bround" class="small" hidden></p><p id="bmove" class="small bmove" hidden></p></div>'
-      + '<span id="bconn" class="bconn" role="status" hidden>{{board.top.reconnecting}}</span></header>'
+      + '<span id="bconn" class="bconn" role="status" hidden>{{board.top.reconnecting}}</span>' + fsBtn() + '</header>'
       + '<p id="blocknote" class="blocknote" hidden>{{board.msg.lockedNote}}</p>'
       + '<div id="bask" class="bask card" role="dialog" aria-labelledby="basktext" hidden><p id="basktext"></p><div class="baskbtns"><button type="button" class="btn" data-act="askno">{{board.turn.cancel}}</button><button type="button" class="btn primary" data-act="askyes" id="baskyes"></button></div></div>'
       + '<div id="bempty" class="bempty" hidden></div>'
