@@ -128,6 +128,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   const bad = [];
   for (const u of locs) { const r = await fetch(B + u), h = await r.text(); if (r.status !== 200 || /name="robots" content="noindex/.test(h)) bad.push(u + ' ' + r.status); }
   ok('#20 every sitemap page loads and may be indexed', !bad.length, bad);
+  const sh = await (await fetch(B + '/someone/12345678')).text();
+  ok('#20 a sheet link (/<username>/<id>) is marked noindex', /<meta name="robots" content="noindex">/.test(sh));
 
   ok('no script errors', !errs.length, errs);
   await b.close();
