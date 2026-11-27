@@ -85,3 +85,16 @@ module.exports.noteStored = (p, timeout = 15000) => p.waitForFunction(() => !pen
 // until(p, fn, arg): waits for fn(arg) on the page to come true, but never throws. For waits that a test checks
 // itself right after: if the state never comes, the check reports a FAIL with its own words instead of a timeout.
 module.exports.until = (p, fn, arg, timeout = 10000) => p.waitForFunction(fn, arg, { timeout }).then(() => true, () => false);
+// poll(p, fn, arg): runs fn(arg) on the page every `every` ms until it answers true, for checks that must await
+// (a fetch to the server). Never hand waitForFunction an async check: Playwright counts its promise as an answer and
+// returns on the first try, true or not, so the wait never waits (#303: e2e-boardnames read the server before the DM
+// screen's save, 400 ms after the change, and the fight looked lost). Never throws: true once fn answered true, else
+// false after `timeout` ms (an error on the page counts as not yet).
+module.exports.poll = async (p, fn, arg, { timeout = 15000, every = 300 } = {}) => {
+  const end = Date.now() + timeout;
+  for (;;) {
+    if (await p.evaluate(fn, arg).catch(() => false)) return true;
+    if (Date.now() >= end) return false;
+    await new Promise(r => setTimeout(r, every));
+  }
+};

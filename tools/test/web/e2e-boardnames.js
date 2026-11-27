@@ -62,8 +62,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const fight = async () => (await call(d, '/api/foes/fight?table=' + tid)).j.fight;
 
   // the DM screen sends the fight to the server in the background: wait until it's there, by its state
-  await d.reload(); await d.waitForSelector('.foerow');
-  await d.waitForFunction(async tid => { const r = await fetch('/api/foes/fight?table=' + tid, { headers: { Authorization: JSON.parse(localStorage.getItem('pocketbase_auth')).token } }); const j = await r.json().catch(() => ({})); return !!(j.fight && j.fight.copies && j.fight.copies.length === 3); }, tid, { polling: 300, timeout: 15000 }).catch(() => {});
+  await watch.poll(d, async tid => { const r = await fetch('/api/foes/fight?table=' + tid, { headers: { Authorization: JSON.parse(localStorage.getItem('pocketbase_auth')).token } }); const j = await r.json().catch(() => ({})); return !!(j.fight && j.fight.copies && j.fight.copies.length === 3); }, tid);
   ok('the DM screen saved the fight to the server', ((await fight()) || { copies: [] }).copies.length === 3, await fight());
 
   // ── The board: the DM places the goblins; two familiars (owls) ──
