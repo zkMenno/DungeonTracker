@@ -224,6 +224,14 @@ func addMap(e *core.RequestEvent, tableId string, big, small []byte, w, h int) (
 		if n >= mapMax {
 			return errMapFull
 		}
+		// every map counts toward its uploader's 200 MB with their other uploads (#369, Menno 26 Nov; handoutBytes)
+		used, err := handoutBytes(tx, e.Auth.Id)
+		if err != nil {
+			return err
+		}
+		if used+int64(len(big)+len(small)) > quotaFor(tx, e.Auth.Id) {
+			return errHandoutQuota
+		}
 		col, err := tx.FindCollectionByNameOrId("board_maps")
 		if err != nil {
 			return err
@@ -247,6 +255,8 @@ func addMap(e *core.RequestEvent, tableId string, big, small []byte, w, h int) (
 		m.Set("scale", 1)
 		m.Set("order", int(n))
 		m.Set("hidden", false)
+		m.Set("bytes", len(big)+len(small))
+		m.Set("by", e.Auth.Id)
 		if err := tx.Save(m); err != nil {
 			return err
 		}
@@ -261,6 +271,10 @@ func uploadMap(e *core.RequestEvent) error {
 	tableId := e.Request.PathValue("table")
 	if _, err := mapTable(e, tableId); err != nil {
 		return err
+	}
+	// already full: say so before the upload is read in (the transaction checks again with the map's own size)
+	if used, err := handoutBytes(e.App, e.Auth.Id); err == nil && used >= quotaFor(e.App, e.Auth.Id) {
+		return e.BadRequestError(serverTexts["handoutQuota"], nil)
 	}
 	if !rateOK("map:"+lineKeys(e.Auth.Id, e.RealIP())[1], time.Now()) {
 		return e.Error(http.StatusTooManyRequests, serverTexts["portraitBusy"], nil)
@@ -321,6 +335,8 @@ func uploadMap(e *core.RequestEvent) error {
 		return e.NotFoundError("", nil)
 	case errors.Is(err, errMapFull):
 		return e.BadRequestError(serverTexts["mapFull"], nil)
+	case errors.Is(err, errHandoutQuota):
+		return e.BadRequestError(serverTexts["handoutQuota"], nil)
 	case err != nil:
 		return e.InternalServerError("", err)
 	}

@@ -83,7 +83,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await d.waitForFunction(() => document.querySelectorAll('#dmoparty .dmoprow').length === 2 && !!document.querySelector('#dmoparty a.dmoprow'), null, { timeout: 10000 }).catch(() => {});
   { const ov = await d.evaluate(() => [...document.querySelectorAll('#dmoparty .dmoprow')].map(r => ({ n: r.querySelector('.dmopn').textContent, href: r.getAttribute('href'), tab: r.target || '', ac: /AC \d+/.test(r.textContent) })));
     const pip = ov.find(x => /Pip/.test(x.n)), cor = ov.find(x => /Corwin/.test(x.n));
-    ok('#357 Overview: both seated, with AC; Pip\'s row opens his sheet in a new tab, Corwin\'s (Private) is a plain row', pip && cor && pip.ac && cor.ac && /^\/[a-z0-9-]+\/900000002$/.test(pip.href || '') && pip.tab === '_blank' && !cor.href, ov); }
+    ok('#357 Overview: both seated; Pip\'s row (Party) has AC and opens his sheet in a new tab, Corwin\'s (Private) is a plain row with only his name, no AC (#369)', pip && cor && pip.ac && !cor.ac && /^\/[a-z0-9-]+\/900000002$/.test(pip.href || '') && pip.tab === '_blank' && !cor.href, ov); }
   await dmTab(d, 'party');
   await api('/api/collections/characters/records/'+h.cid, {method:'PATCH', headers:{Authorization: su}, body: JSON.stringify({visibility:'public'})});
   await d.click('#dmpartyre'); await d.waitForFunction(() => document.querySelectorAll('#dmparty a').length === 2, null, { timeout: 10000 }).catch(() => {});

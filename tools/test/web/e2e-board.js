@@ -30,7 +30,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const player = async (email, link, view, touch) => {
     const p = await make(email, view, touch);
     await p.fill('#add input[name=url]', link); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
-    p.cid = await p.evaluate(() => window.SHEET.character.id); p.name = await p.evaluate(() => DATA.name); return p;
+    p.cid = await p.evaluate(() => window.SHEET.character.id); p.name = await p.evaluate(() => DATA.name);
+    await p.evaluate(async () => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token; await fetch('/api/collections/characters/records/' + window.SHEET.character.id, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: tk }, body: JSON.stringify({ visibility: 'party' }) }); });   // Party: a Private seat shows only its name on the board (#369, Menno 26 Nov)
+    return p;
   };
   const a = await player('bo1' + t + '@example.test', 'https://www.dndbeyond.com/characters/900000002', { width: 390, height: 844 }, true);   // Pip, phone
   const h = await player('bo2' + t + '@example.test', 'https://www.dndbeyond.com/characters/900000001', { width: 1280, height: 800 });       // Corwin, laptop
@@ -58,8 +60,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.goto(B + '/board/' + tid); await d.waitForSelector('#bbar'); await d.waitForFunction(() => document.body.classList.contains('ready'));
   ok('/board/<table> opens the board for the DM, with the table\'s name', (await d.textContent('#bname')) === 'Board night');
   // #406 (Menno, 26 Nov): a full-screen button on the board's top bar, in and out again, its label following
+  // (the label changes on fullscreenchange, a moment after fullscreenElement is set: wait for both)
   { const fs0 = await d.isVisible('#bfs'), lab0 = await d.getAttribute('#bfs', 'aria-label');
-    await d.click('#bfs'); await d.waitForFunction(() => !!document.fullscreenElement, null, { timeout: 5000 }).catch(() => {});
+    await d.click('#bfs'); await d.waitForFunction(() => !!document.fullscreenElement && document.querySelector('#bfs').getAttribute('aria-label') !== 'Full screen', null, { timeout: 5000 }).catch(() => {});
     const on = await d.evaluate(() => !!document.fullscreenElement), lab1 = await d.getAttribute('#bfs', 'aria-label');
     await d.click('#bfs'); await d.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 }).catch(() => {});
     const off = await d.evaluate(() => !document.fullscreenElement);

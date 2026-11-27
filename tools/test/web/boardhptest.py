@@ -10,7 +10,7 @@
 #     concentration, a hit at 0 is a failed death save, healing clears them; conditions on and off by name
 #   • a tracker from before the last sync (the owner hasn't opened the sheet since) is refused, not overwritten
 # And the party summary on the board (#252 part 1; Menno 19 Nov: everyone at the table, the board tablet included,
-# sees every seated character's HP and conditions, even of a Private sheet; the sheet itself stays private):
+# sees every seated character's HP and conditions; since #369, Menno 26 Nov, a Private sheet shows only its name):
 #   • the board carries per seat its name, HP, max HP, temporary HP, conditions and concentration, nothing more
 #   • a seated player and a live tablet read it; an outsider, a tablet whose link ended and someone signed out don't
 #   • a change on a sheet (the owner's tracker) and a seat leaving show on the board
@@ -49,7 +49,7 @@ const j=JSON.parse(fs.readFileSync(r+'/tools/test/fixtures/ddb/'+process.argv[2]
 def data_of(ddb, stamp): return json.loads(subprocess.check_output(['node', '-e', COMPACT, ROOT, str(ddb), str(stamp)]))
 STAMP, STAMP_OLD, STAMP_NEW = '2026-11-18T10:00:00.000Z', '2026-11-17T09:00:00.000Z', '2026-11-19T08:00:00.000Z'   # ISO dates, as the sheet stores syncedAt
 def mk(tok, owner, ddb):
-    s, c = req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': owner, 'data': data_of(ddb, STAMP), 'visibility': 'private'}, tok)
+    s, c = req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': owner, 'data': data_of(ddb, STAMP), 'visibility': 'party'}, tok)   # Party, not verified: no other player opens it (#369: a Private one shows only its name, at the end)
     assert s == 200, (s, c)
     s, p = req('POST', '/api/collections/play/records', {'character': c['id'], 'state': {'stamp': STAMP, 'hp': 34, 'temp': 0, 'at': {'hp': 1000}, 'by': {'hp': 'phone1'}}}, tok)
     assert s == 200, (s, p)
@@ -135,11 +135,11 @@ pip = party.get(ca['id'], {})
 check('…Pip\'s seat: name, HP, the sheet\'s max HP, temporary HP, conditions, concentration', pip.get('n') == 'Pip Mossbottom' and pip.get('hp') == 30 and pip.get('max') == 45
       and pip.get('temp') == 2 and pip.get('cond') == ['Prone'] and pip.get('conc') == 'Bless', pip)
 check('…and nothing more of the sheet', set(pip) <= {'id', 'n', 'pic', 'av', 'hp', 'max', 'temp', 'cond', 'conc', 'st'}, sorted(pip))
-check('Pip\'s sheet is Private, yet Corwin\'s player reads Pip\'s seat on the board (Menno, 19 Nov)', ca.get('visibility', 'private') == 'private' and pip.get('hp') == 30)
+check('Pip\'s sheet is shared but not verified, so Corwin\'s player can\'t open it, yet reads Pip\'s seat on the board (Menno, 19 Nov)', ca.get('visibility') == 'party' and pip.get('hp') == 30)
 s, _ = req('GET', '/api/collections/characters/records/' + ca['id'], tok=tb); check('…while Pip\'s sheet itself stays closed to Corwin\'s player (404)', s == 404, s)
 s, _ = req('GET', '/api/collections/play/records/' + pa['id'], tok=tb); check('…and so does Pip\'s tracker (404)', s == 404, s)
 s, r = req('GET', '/api/collections/boards/records/' + BID, tok=GT)
-check('the board tablet reads every seat too, Private ones included', s == 200 and any(x['id'] == ca['id'] and x['hp'] == 30 for x in r.get('party', [])), [s, r.get('party') if isinstance(r, dict) else r])
+check('the board tablet reads every seat too', s == 200 and any(x['id'] == ca['id'] and x['hp'] == 30 for x in r.get('party', [])), [s, r.get('party') if isinstance(r, dict) else r])
 s, _ = req('GET', '/api/collections/boards/records/' + BID, tok=to); check('an outsider can\'t read the board or its summary (404)', s == 404, s)
 s, _ = req('GET', '/api/collections/boards/records/' + BID); check('…nor someone signed out', s in (401, 403, 404), s)
 s, r = hp({'delta': -5}); seat = lambda: {x['id']: x for x in req('GET', '/api/collections/boards/records/' + BID, tok=tb)[1].get('party', [])}
@@ -185,4 +185,16 @@ mem = req('GET', '/api/collections/memberships/records?filter=' + urllib.request
 req('DELETE', '/api/collections/memberships/records/' + mem['id'], tok=_su())
 left = [x['id'] for x in req('GET', '/api/collections/boards/records/' + BID, tok=td)[1].get('party', [])]
 check('Corwin leaves the table: his seat leaves the summary (the DM\'s read)', left == [ca['id']], left)
+
+# ── A Private sheet shows only its name (#369, Menno 26 Nov; it used to show everything, Menno 19 Nov) ────────────────
+s, _ = req('PATCH', '/api/collections/characters/records/' + ca['id'], {'visibility': 'private'}, ta)
+pv = {x['id']: x for x in req('GET', '/api/collections/boards/records/' + BID, tok=td)[1].get('party', [])}.get(ca['id'], {})
+check('Pip goes Private: the board keeps only the seat\'s name for everyone, the DM too', s == 200 and pv.get('n') == 'Pip Mossbottom' and pv.get('priv') is True
+      and not ({'hp', 'max', 'temp', 'cond', 'conc', 'pic', 'av', 'tm'} & set(pv)), pv)
+s, r = hp({'delta': -2}); check('…the DM can\'t change a Private sheet\'s HP from the board (400)', s == 400 and 'Private' in json.dumps(r), [s, r])
+s, r = req('POST', '/api/board/open', {'table': T}, td); check('…nor reads its AC', s == 200 and ca['id'] not in (r.get('acs') or {}), r.get('acs'))
+s, _ = getpic(ftok(td)); check('…its portrait through the board: 404 for the DM', s == 404, s)
+s, img = getpic(ftok(ta)); check('…while its owner still gets it', s == 200 and img[:2] == b'\xff\xd8', s)
+s, _ = req('PATCH', '/api/collections/characters/records/' + ca['id'], {'visibility': 'party'}, ta)
+check('shared again: the seat has its HP back', s == 200 and +({x['id']: x for x in req('GET', '/api/collections/boards/records/' + BID, tok=td)[1].get('party', [])}.get(ca['id'], {}).get('max') or 0) > 0)
 sys.exit(0 if ok else 1)

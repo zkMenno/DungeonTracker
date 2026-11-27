@@ -425,12 +425,14 @@
         : '<ul class="admsins">' + sins.items.map(x => '<li><span class="when">' + esc(when(x.created)) + '</span> <span class="muted">(' + esc(WAY[x.method] || WAY.other) + ')</span></li>').join('') + '</ul>';
       const ways = [u.pw ? '{{admin.players.password}}' : '', '{{admin.players.emailedCodes}}'].concat(u.social.map(esc)).filter(Boolean).join(', ');
       const fact = (k, v) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>';
+      const st = u.storage || { mb: 0, used: 0, quota: 200 << 20 }, mbOf = n => (Math.round(n / 104857.6) / 10).toLocaleString();
       // in sections (Menno, 31 Oct): who they are, their characters, helping them in, and (admins) account changes
       const sec = (emo, title, body, cls) => '<section class="admsec' + (cls ? ' ' + cls : '') + '"><h3><span class="emo" aria-hidden="true">' + emo + '</span>' + title + '</h3>' + body + '</section>';
       box.innerHTML = '<div class="admud"><div class="row admback"><button class="btn small" type="button" data-back>{{admin.players.backToTheList}}</button></div>'
         + '<h3 class="admuname">' + esc(u.username || '–') + (u.verified ? '' : ' <span class="chip">{{admin.players.unverified}}</span>') + '</h3>'
         + sec('🪪', '{{admin.players.secInfo}}', '<dl class="admfacts">' + fact('{{admin.players.email}}', esc(u.email))
-          + fact('{{admin.players.joined}}', esc(day(u.created))) + fact('{{admin.players.signsInWith}}', ways) + fact('{{admin.players.recentSignins}}', signins) + '</dl>')
+          + fact('{{admin.players.joined}}', esc(day(u.created))) + fact('{{admin.players.signsInWith}}', ways) + fact('{{admin.players.recentSignins}}', signins)
+          + fact('{{admin.players.storageUsed}}', esc('{{plain:admin.players.storageOf used=' + mbOf(st.used) + ' quota=' + mbOf(st.quota) + '}}')) + '</dl>')
         + sec('🎲', u.characters.length === 1 ? '{{admin.players.oneCharacter}}' : '{{admin.players.characters n=' + u.characters.length + '}}',
           u.characters.length ? '<ul class="admchars">' + u.characters.map(c => '<li><b>' + esc(c.name || '–') + '</b><span class="small muted">' + SHARE[c.visibility || 'private']
             + (c.verified ? ', {{admin.players.verifiedOwner}}' : '') + ', ' + esc(day(c.updated)) + '</span></li>').join('') + '</ul>' : '<p class="small muted">{{admin.players.noCharacters}}</p>')
@@ -440,7 +442,10 @@
         + (ADMIN ? sec('⚠️', '{{admin.players.secAccount}}', '<p class="small muted">{{admin.players.secAccountWhy}}</p>'
           + (u.pw ? act('remove-password', '{{admin.players.removePassword}}', '{{admin.players.removePasswordWhy}}') : '')
           + '<form class="admact admemail"><div><b>{{admin.players.moveToNewEmail}}</b><span class="small muted">{{admin.players.moveToNewEmailWhy}}</span></div>'
-          + '<div class="row"><input type="email" name="email" maxlength="200" required autocomplete="off" aria-label="{{attr:admin.players.newEmail}}" placeholder="{{attr:admin.players.newEmail}}"><button class="btn" type="submit">{{admin.players.move}}</button></div></form>', 'admsec-warn') : '')
+          + '<div class="row"><input type="email" name="email" maxlength="200" required autocomplete="off" aria-label="{{attr:admin.players.newEmail}}" placeholder="{{attr:admin.players.newEmail}}"><button class="btn" type="submit">{{admin.players.move}}</button></div></form>'
+          // the account's upload allowance (#369, Menno 26 Nov: more space for friends, 200 MB for everyone else)
+          + '<form class="admact admstorage"><div><b>{{admin.players.storage}}</b><span class="small muted">{{admin.players.storageWhy}}</span></div>'
+          + '<div class="row"><input type="number" name="mb" min="0" max="100000" step="1" inputmode="numeric" value="' + esc(String(st.mb || 0)) + '" aria-label="{{attr:admin.players.storageMb}}"><button class="btn" type="submit">{{admin.players.storageSave}}</button></div></form>', 'admsec-warn') : '')
         + '<p class="small admok" role="status"></p></div>';
       box.querySelector('[data-back]').onclick = () => list(last.q, last.page, last.show);
       const ok = m => { const p = box.querySelector('.admok'); if (p) p.textContent = m; };
@@ -459,6 +464,11 @@
         if (a === 'logout') run(a, null, '{{plain:admin.players.askLogout}}', '{{plain:admin.players.askLogoutText name=' + nm + '}}', '{{plain:admin.players.signThemOut}}', '{{plain:admin.players.doneLogout}}');
         if (a === 'remove-password') run(a, null, '{{plain:admin.players.askRemovePw}}', '{{plain:admin.players.askRemovePwText}}', '{{plain:admin.players.remove}}', '{{plain:admin.players.doneRemovePw}}');
       });
+      const fs = box.querySelector('.admstorage');
+      if (fs) fs.onsubmit = async ev => { ev.preventDefault(); const mb = Number(fs.mb.value);
+        uerr(''); try { await api('/api/admin/users/' + encodeURIComponent(u.id) + '/storage', { method: 'POST', body: { mb } }); }
+        catch (e) { uerr((e && e.message) || '{{admin.players.thatDidnTWork}}'); return; }
+        await detail(u.id); ok('{{plain:admin.players.storageDone}}'); };
       const fe = box.querySelector('.admemail');
       if (fe) fe.onsubmit = ev => { ev.preventDefault(); const to = fe.email.value.trim();
         run('email', { email: to }, '{{plain:admin.players.askEmail}}', '{{plain:admin.players.askEmailText email=' + to + '}}', '{{plain:admin.players.move}}', '{{plain:admin.players.doneEmail}}', true); };
@@ -498,7 +508,7 @@
     const act = (a, t, why) => '<div class="admact"><div><b>' + t + '</b><span class="small muted">' + why + '</span></div><div class="row"><button class="btn" type="button" data-do="' + a + '">' + t + '</button></div></div>';
 
     // ── Admin log (admins) ───────────────────────────────────────────────────────────────────────────────
-    const ACT = { logout: '{{admin.log.logout}}', limits: '{{admin.log.limits}}', 'remove-password': '{{admin.log.removePassword}}', email: '{{admin.log.email}}', feedback: '{{admin.log.feedback}}', 'feedback-edit': '{{admin.log.feedbackEdit}}', unshare: '{{admin.log.unshare}}',
+    const ACT = { logout: '{{admin.log.logout}}', limits: '{{admin.log.limits}}', 'remove-password': '{{admin.log.removePassword}}', email: '{{admin.log.email}}', storage: '{{admin.log.storage}}', feedback: '{{admin.log.feedback}}', 'feedback-edit': '{{admin.log.feedbackEdit}}', unshare: '{{admin.log.unshare}}',
       signin: '{{admin.log.signin}}', 'app-on': '{{admin.log.appOn}}', 'recovery-new': '{{admin.log.recoveryNew}}', 'invite-used': '{{admin.log.inviteUsed}}', 'staff-add': '{{admin.log.staffAdd}}',
       'staff-role': '{{admin.log.staffRole}}', 'staff-reset-app': '{{admin.log.staffResetApp}}', 'staff-reinvite': '{{admin.log.staffReinvite}}', 'staff-remove': '{{admin.log.staffRemove}}' };
     const logCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">📜</span>{{admin.log.adminLog}}</h2><p class="small muted">{{admin.log.whatIsKept}}</p>'

@@ -66,8 +66,8 @@ check('…and the code the card shows is the one stored (the data save doesn\'t 
 
 # ── 2. A seat whose record has no sheet data yet ───────────────────────────────────────────────────────────────────
 (td, _), (ta, ia), (tb, ib) = user('sdd'), user('sda'), user('sdb')
-s, ca = req('POST', '/api/collections/characters/records', {'ddb_id': 900000002, 'owner': ia, 'data': {}, 'visibility': 'private'}, ta)
-s2, cb = req('POST', '/api/collections/characters/records', {'ddb_id': 900000002, 'owner': ib, 'data': PIP, 'visibility': 'private'}, tb)
+s, ca = req('POST', '/api/collections/characters/records', {'ddb_id': 900000002, 'owner': ia, 'data': {}, 'visibility': 'party'}, ta)   # Party: a Private seat shows only its name since #369
+s2, cb = req('POST', '/api/collections/characters/records', {'ddb_id': 900000002, 'owner': ib, 'data': PIP, 'visibility': 'party'}, tb)
 assert s == 200 and s2 == 200, (s, ca, s2, cb)
 s, m = req('POST', '/api/tables', {'name': 'Seat data', 'dm': True}, td); T, CODE = m['table']['id'], m['code']
 for tok, c in [(ta, ca), (tb, cb)]:

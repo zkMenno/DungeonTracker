@@ -161,7 +161,7 @@ check('…and lays a cover', s == 200, [s, r])
 NOTES = 'Secret: the boss carries the vault key. Trapdoor under the chest.'
 s, r = scene({'op': 'save', 'name': 'Goblin den', 'notes': NOTES}); SC = (r.get('item') or {}).get('id', '')
 check('the DM saves the board as "Goblin den" with Scene Prep notes', s == 200 and SC and r['item']['notes'] == NOTES and r['item']['maps'] == 1 and r['item']['stickers'] == 3, r)
-check('…it counts toward the 100 MB (its map copies and data)', r['item']['bytes'] > 20000 and r.get('used', 0) >= r['item']['bytes'] and r.get('quota') == 100 * 1024 * 1024, r)
+check('…it counts toward the 200 MB (its map copies and data; #369)', r['item']['bytes'] > 20000 and r.get('used', 0) >= r['item']['bytes'] and r.get('quota') == 200 * 1024 * 1024, r)
 s, h = req('POST', '/api/board/handout', {'table': T1, 'op': 'info'}, td)
 check('…the handouts\' storage line counts it too (one 100 MB)', s == 200 and h['used'] == r['used'], [h, r.get('used')])
 s, r = scene({'op': 'save', 'name': ''}); check('a scene needs a name', s == 400, [s, r])

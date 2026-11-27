@@ -93,11 +93,20 @@ func setFoePic(e *core.RequestEvent, eid string, pic []byte) (*core.Record, erro
 			r.Set("owner", e.Auth.Id)
 			r.Set("eid", eid)
 		}
+		// it counts toward the DM's 200 MB with their other uploads (#369; the picture it replaces stops counting)
+		used, err := handoutBytes(tx, e.Auth.Id)
+		if err != nil {
+			return err
+		}
+		if used-int64(r.GetInt("bytes"))+int64(len(pic)) > quotaFor(tx, e.Auth.Id) {
+			return errHandoutQuota
+		}
 		f, err := filesystem.NewFileFromBytes(pic, "token.png")
 		if err != nil {
 			return err
 		}
 		r.Set("file", f)
+		r.Set("bytes", len(pic))
 		if err := tx.Save(r); err != nil {
 			return err
 		}
@@ -172,6 +181,8 @@ func uploadFoePic(e *core.RequestEvent) error {
 	switch {
 	case errors.Is(err, errNotYours):
 		return e.NotFoundError("", nil)
+	case errors.Is(err, errHandoutQuota):
+		return e.BadRequestError(serverTexts["handoutQuota"], nil)
 	case err != nil:
 		return e.InternalServerError("", err)
 	}

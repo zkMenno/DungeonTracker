@@ -58,10 +58,14 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
         await a.screenshot({ path: watch.shot('shared-viewer-hp.png') }).catch(() => {});
         const h = await a.$('#hpedit [data-act="heal"], #hpedit [data-act="hpadj"]'); if (h) await h.click({ force: true });
       }
+      if (k === 'cond') {   // its OK button closes it for a viewer too (batch p review: condclose was blocked)
+        const okb = await a.$('#hpedit [data-act="condclose"]'); if (okb) await okb.click({ timeout: 3000 }).catch(() => {});
+        await a.waitForTimeout(200); r.condOk = await a.evaluate(() => document.querySelector('#hpedit').hidden);
+      }
       await a.evaluate(() => closeDrawer()); await a.waitForTimeout(200);
     }
     r.same = await a.evaluate(b => JSON.stringify(S) === b, s0);
-    ok('a viewer opens the HP, Core stats and Conditions drawers, and still can\'t change anything', r.hp === true && r.stats === true && r.cond === true && r.hpShown && r.dim && r.boxOff && r.same, r); }
+    ok('a viewer opens the HP, Core stats and Conditions drawers (Conditions\' OK closes it), and still can\'t change anything', r.hp === true && r.stats === true && r.cond === true && r.condOk === true && r.hpShown && r.dim && r.boxOff && r.same, r); }
   ok('nothing of it is kept on the viewer\'s device', await a.evaluate(() => !Object.keys(localStorage).some(k => /-play-900000001$/.test(k))));
   ok('…neither its tracker (view key) nor a copy of the sheet', await a.evaluate(() => !localStorage.getItem(SKEY) && !localStorage.getItem('sheet-cache-' + window.SHEET.character.id)));
   // the owner changes HP: the viewer sees it without reloading

@@ -26,6 +26,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     const p = await make(email, view, touch);
     await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/' + id); await p.click('#add button'); await watch.onboard(p);
     await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals'); p.cid = await p.evaluate(() => window.SHEET.character.id);
+    await p.evaluate(async () => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token; await fetch('/api/collections/characters/records/' + window.SHEET.character.id, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: tk }, body: JSON.stringify({ visibility: 'party' }) }); });   // Party: a Private seat shows only its name on the board (#369, Menno 26 Nov)
     // the sheet's D&D Beyond data reaches the server record a moment after the sheet shows; the board's summary is
     // worked out from that record, so wait for it (a state; once it was still {} when the seat was taken: "1 of 1 HP")
     const su = await watch.su(B);

@@ -11,7 +11,7 @@
 // in AppInfra (REVIEW.md R14). It is more specific than POST /api/board/map/{table}, so the router sends it here.
 // Built on the enemy picture (server/foe_pics.go: makeFoePic): the one picture slot, the per-account and per-address
 // line, the header checks before decoding; kept see-through, at most foePicEdge px, a brand-new PNG with no metadata.
-// Limits: stickerMax a DM, and their 100 MB (handoutBytes: handouts, scenes and stickers together). A refused upload
+// Limits: stickerMax a DM, and their 200 MB (handoutBytes: every upload of theirs together, #369). A refused upload
 // stores nothing.
 package main
 
@@ -84,7 +84,7 @@ func addSticker(e *core.RequestEvent, name string, pic []byte) (*core.Record, er
 		if err != nil {
 			return err
 		}
-		if used+int64(len(pic)) > handoutQuota {
+		if used+int64(len(pic)) > quotaFor(tx, e.Auth.Id) {
 			return errHandoutQuota
 		}
 		col, err := tx.FindCollectionByNameOrId("board_stickers")
@@ -118,7 +118,7 @@ func uploadSticker(e *core.RequestEvent) error {
 	if n, err := e.App.CountRecords("board_stickers", dbx.HashExp{"dm": e.Auth.Id}); err == nil && n >= stickerMax {
 		return e.BadRequestError(serverTexts["stickerFull"], nil)
 	}
-	if used, err := handoutBytes(e.App, e.Auth.Id); err == nil && used >= handoutQuota {
+	if used, err := handoutBytes(e.App, e.Auth.Id); err == nil && used >= quotaFor(e.App, e.Auth.Id) {
 		return e.BadRequestError(serverTexts["handoutQuota"], nil)
 	}
 	if !rateOK("map:"+lineKeys(e.Auth.Id, e.RealIP())[1], time.Now()) {

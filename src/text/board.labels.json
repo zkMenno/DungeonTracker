@@ -373,7 +373,7 @@
     "libraryEmpty": "DM: the art library is empty",
     "showNote": "DM primary button: show the note to the table",
     "writeFirst": "DM: Show the note with an empty note box",
-    "storage": "DM panel: what the DM stores (handouts, scenes, stickers: one 100 MB) and this table's handouts",
+    "storage": "DM panel: what the DM stores (maps, handouts, scenes, stickers and enemy pictures: one 200 MB) and this table's handouts",
     "uploading": "DM: while a picture uploads",
     "shown": "Toast after the DM shows one",
     "removed": "Toast after the DM removes one",
