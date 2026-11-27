@@ -4,7 +4,7 @@
 # Each player: GET /api/ddb/<id> (the 1 MB test character 900000003), then PATCH their character with a ~90 KB sheet.
 # A 429 ("busy") is tried again the way busyRetry in web/sw-register.js does it (the server's "Your turn in <n> s"),
 # so the numbers show what players would see. Reports: how many got their sheet, the server's peak memory (RSS), and
-# how long it took. The burst goes through PocketBase's real D&D Beyond path ($http.send): a stand-in D&D Beyond,
+# how long it took. The burst goes through PocketBase's real D&D Beyond path (server/ddb_fetch.go since #400; $http.send before): a stand-in D&D Beyond,
 # started by this script, answers with the saved test character after DELAY seconds (default 1, like the real one).
 #
 # Run, from the repo root (Linux; the PocketBase process must run on this machine so its memory can be read):

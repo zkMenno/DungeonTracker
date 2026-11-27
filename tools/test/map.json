@@ -46,7 +46,7 @@
     { "files": ["server/pb_hooks/admin*", "server/pb_hooks/art*", "server/art_library.go"], "tests": ["admintest", "signinhardentest", "arttest", "e2e-admin", "e2e-adminart", "boardquotatest"] },
     { "files": ["server/pb_hooks/feedback*", "server/feedback_shots.go"], "tests": ["feedbacktest", "e2e-feedback", "privacytest"] },
     { "files": ["server/portrait*.go", "server/foe_pics.go"], "tests": ["go-portrait", "portraittest", "foepicstest", "boardquotatest", "e2e-portrait", "e2e-foepic"] },
-    { "files": ["server/pb_hooks/account*", "server/pb_hooks/signins*", "server/pb_hooks/mail_utils.js", "server/pb_hooks/_limits.pb.js", "server/js_gate.go", "server/record_hooks.go", "server/pb_hooks/guard_utils.js", "server/pb_hooks/ddb*"], "tests": ["@server", "@web"] },
+    { "files": ["server/pb_hooks/account*", "server/pb_hooks/signins*", "server/pb_hooks/mail_utils.js", "server/pb_hooks/_limits.pb.js", "server/js_gate.go", "server/ddb_fetch*.go", "server/record_hooks.go", "server/pb_hooks/guard_utils.js", "server/pb_hooks/ddb*"], "tests": ["@server", "@web"] },
     { "files": ["server/**"], "tests": ["@server"], "fallback": true }
   ]
 }
