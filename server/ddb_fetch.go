@@ -134,6 +134,7 @@ func ddbGet(path, fixture string, max int64, fresh bool) (map[string]any, error)
 		return nil, err
 	}
 	a := v.(*ddbAnswer)
+	// body: the same bytes for every joiner (no hook writes into it; a copy each would double a rush's memory)
 	out := map[string]any{"statusCode": a.status, "body": a.body, "json": nil, "tooBig": a.tooBig}
 	if a.body == nil {
 		out["body"] = []byte{}

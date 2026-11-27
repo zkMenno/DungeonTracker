@@ -294,7 +294,7 @@ routerAdd("POST", "/api/dm/check", (e) => {
   const accounts = $app.findRecordsByFilter("characters", "owner = {:o} && verified = true && ddb_user > 0", "", 20, 0, { o: me }).map(c => c.getInt("ddb_user"));
   if (!mine && !accounts.length) return e.json(200, { dm: false, how: "", claim });
   if (!u.allowDm(me)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
-  // and the account's D&D Beyond allowance, as every other read (#400): the check reads up to two members' sheets
+  // and the account's D&D Beyond allowance (#400): charged once, though the check may read up to two members' sheets
   require(`${__hooks}/ddb_utils.js`).allowFetch(me);
   const c = u.dmCampaign(t, 2, true); if (!c) throw new BadRequestError("{{plain:server.table.cantReadCampaign}}");
   let how = "";

@@ -378,6 +378,7 @@ func TestGateDdbReaders(t *testing.T) {
 		{http.MethodPatch, "/api/collections/characters/records/abc123abc123abc", ddbSlots},
 		{http.MethodPatch, "/api/collections/pbc_1234567890/records/abc123abc123abc", ddbSlots},
 		{http.MethodPost, "/api/collections/pbc_1234567890/records", ddbSlots},
+		{http.MethodPatch, "/api/collections/Characters/records/abc123abc123abc", ddbSlots},
 		{http.MethodPost, "/api/claim/abc123abc123abc/check", ddbSlots},
 		{http.MethodPost, "/api/dm/check", ddbSlots},
 		{http.MethodGet, "/api/collections/characters/records/abc123abc123abc", jsSlots},

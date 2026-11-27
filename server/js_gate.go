@@ -227,7 +227,7 @@ func ddbReader(method, p string) bool {
 	}
 	coll, rest, _ := strings.Cut(rest, "/")
 	id, _ := charsCollId.Load().(string)
-	if coll != "characters" && (id == "" || coll != id) {
+	if !strings.EqualFold(coll, "characters") && (id == "" || coll != id) { // PocketBase matches names in any case
 		return false
 	}
 	switch {

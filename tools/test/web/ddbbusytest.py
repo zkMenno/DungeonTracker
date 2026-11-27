@@ -95,7 +95,8 @@ try:
     n = hits.get('/character/v5/character/' + SAME, 0)
     check('ten pulls of one character at the same moment: all get the sheet, and D&D Beyond is asked once (asked %d times)' % n, res.count(200) == 10 and n == 1, {'answers': res, 'asked': n})
     s, b = req('GET', '/api/ddb/' + BIG, tok=toks[5])
-    time.sleep(0.5)
+    last, end = -1, time.time() + 5
+    while bigSent[0] != last and time.time() < end: last = bigSent[0]; time.sleep(0.1)   # until the stand-in stops sending
     check('a 10 MB answer is refused as too big', s == 400 and 'too big' in json.dumps(b), [s, b])
     check('…without reading all of it (D&D Beyond got to send %d KB of 10,240 before we stopped reading)' % (bigSent[0] // 1024), bigSent[0] < 10 * 1024 * 1024, bigSent[0])
     s, b = req('GET', '/api/ddb/' + REDIR, tok=toks[6])
