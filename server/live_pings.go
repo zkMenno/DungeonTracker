@@ -35,6 +35,18 @@ import (
 type pingTarget struct {
 	client subscriptions.Client
 	topic  string
+	name   string // the client's own subscription (the topic, or the topic with its ?options=: subscribedAs)
+}
+
+// subscribedAs: the subscriptions of c that are topic, with or without ?options= (#393: PocketBase's HasSubscription
+// matches the whole string, so a client that subscribed with options got none of our own messages). PocketBase's own
+// record events go out the same way (one message per matching subscription, named as the client subscribed).
+func subscribedAs(c subscriptions.Client, topic string) []string {
+	var out []string
+	for s := range c.Subscriptions(topic + "?") {
+		out = append(out, s)
+	}
+	return out
 }
 
 // pendingDeletes: the targets worked out before a delete, sent once it succeeded (key: collection/record id).
@@ -101,7 +113,8 @@ func pingTargets(app core.App, r *core.Record) []pingTarget {
 	var out []pingTarget
 	rule := r.Collection().ListRule
 	for _, c := range app.SubscriptionsBroker().Clients() {
-		if c.IsDiscarded() || !c.HasSubscription(topic) {
+		names := subscribedAs(c, topic)
+		if c.IsDiscarded() || len(names) == 0 {
 			continue
 		}
 		auth, _ := c.Get(apis.RealtimeClientAuthKey).(*core.Record)
@@ -111,7 +124,9 @@ func pingTargets(app core.App, r *core.Record) []pingTarget {
 		info := &core.RequestInfo{Context: core.RequestInfoContextRealtime, Method: "GET", Auth: auth,
 			Query: map[string]string{"c": r.GetString("character")}}
 		if ok, _ := app.CanAccessRecord(r, info, rule); ok {
-			out = append(out, pingTarget{c, topic})
+			for _, n := range names {
+				out = append(out, pingTarget{c, topic, n})
+			}
 		}
 	}
 	return out
@@ -120,7 +135,7 @@ func pingTargets(app core.App, r *core.Record) []pingTarget {
 func sendPings(targets []pingTarget) {
 	for _, t := range targets {
 		data, _ := json.Marshal(map[string]string{"ping": t.topic})
-		msg, c := subscriptions.Message{Name: t.topic, Data: data}, t.client
+		msg, c := subscriptions.Message{Name: t.name, Data: data}, t.client
 		routine.FireAndForget(func() { c.Send(msg) }) // as PocketBase's own broadcast: a slow client never holds the write
 	}
 }

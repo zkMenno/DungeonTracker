@@ -223,7 +223,7 @@
     "li08": "<b>Leave</b> gets your character up from a table.",
     "p09": "The table’s maker gets <b>Manage</b>: take a character off (the code changes), <b>New code</b> or <b>Delete table</b>. A table holds up to 12 characters.",
     "h10": "Who sees a roll",
-    "p11": "At a table, <b>Roll to</b> sits at the top of Quick roll: <b>🎲 Table</b>, <b>🤫 DM only</b> (the others see \"rolled to the DM\") or <b>🙈 Just me</b>. It’s for the next roll only.",
+    "p11": "At a table, <b>Roll to</b> sits at the top of Quick roll: <b>🎲 Table</b>, <b>🤫 DM only</b> (the DM and any co-DM see it; the others see \"rolled to the DM\") or <b>🙈 Just me</b>. It’s for the next roll only.",
     "p12": "To stop sharing altogether, switch off <b>Share my rolls</b> in the ☰ menu. <b>📜 Notes → 🎲 Rolls</b> shows the table’s rolls from the last 24 hours.",
     "h13": "The others’ dice",
     "p14": "Other players’ 3D dice roll across your screen in their own sets. Switch it off with <b>Show the others’ dice</b> in the ☰ menu.",

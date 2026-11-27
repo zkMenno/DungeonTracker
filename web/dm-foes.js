@@ -355,6 +355,16 @@
       if (x.dirty || (!r.fight && mine && cleanFight(mine).copies.length)) { x.dirty = true; keep(); return fightSend(tid); }
       if (r.fight && r.v !== x.v) takeFight(tid, r.fight, r.v);
     }
+    // A fight someone else started (#419: the co-DM, on their own DM screen) has no record this screen listens to yet:
+    // dm.js calls this when the table's board changes (a saved fight updates the board), and it reads the fight once
+    // every 3 seconds at most, until there is one to follow
+    let sought = 0, soon = 0;
+    function seek(){
+      if (!started || !S.tid || sub.id || busy.fight[S.tid]) return;
+      const wait = sought + 3000 - Date.now();
+      if (wait > 0) { if (!soon) soon = setTimeout(() => { soon = 0; seek(); }, wait); return; }   // the last change in a burst still counts
+      sought = Date.now(); fightOpen(S.tid);
+    }
     function fightChanged(tid){ const x = F(tid); x.dirty = true; x.gen = (x.gen || 0) + 1; keep(); if (!started) return; clearTimeout(T.fight[tid]); T.fight[tid] = setTimeout(() => fightSend(tid), 400); }
     async function fightSend(tid){
       if (!started || busy.fight[tid]) return;
@@ -396,7 +406,7 @@
       if (S.tid) fightOpen(S.tid);
       addEventListener('online', () => { wait.lib = 0; libSend(); for (const tid of Object.keys(st.f)) if (st.f[tid].dirty) { wait.fight[tid] = 0; fightSend(tid); } });
     }
-    return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, st };
+    return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, seek, st };
   };
 
   const alive = c => c.hp > 0;
@@ -433,5 +443,5 @@
   // a new fight: the enemies stay, but none has rolled initiative yet (dm.js calls this when New fight starts)
   const newFight = () => { ensure(); S.fight.init = Object.create(null); saveFight(); H.repaint(); };
   /*__PARTS__*/   // tools/build.js puts the parts here (fight, book, bestiary, taps), inside this same function
-  window.DMFoes = { init: hooks => { H = hooks; SY = makeSync(); bind(H.root); SY.start(); return { card, alive: aliveRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, escape: () => escapeKey() }; } };
+  window.DMFoes = { init: hooks => { H = hooks; SY = makeSync(); bind(H.root); SY.start(); return { card, alive: aliveRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, seek: () => SY.seek(), escape: () => escapeKey() }; } };
 })();

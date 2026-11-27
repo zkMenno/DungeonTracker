@@ -129,7 +129,8 @@
     "tableFull": "Joining a table with 12 characters",
     "deleteInstead": "The maker of a code table trying to step down as its DM",
     "tooManyClaims": "DM screen: asking for a DM code with 5 codes already waiting (one account, last 24 hours)",
-    "codmBad": "Co-DM pick: the character isn't seated at the table, or is the DM's own"
+    "codmBad": "Co-DM pick: the character isn't seated at the table, or is the DM's own",
+    "journalDmOnly": "Refusal when the co-DM asks for the DM journal or the party log's pins (#419)"
   },
   "portrait": {
     "_": [

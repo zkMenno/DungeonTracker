@@ -10,7 +10,7 @@
    The engine reads PACK.* and degrades gracefully when an optional hook is missing.
 
    Pack functions run lazily (at render time), so they may use engine globals: D (derived sheet),
-   DATA (raw D&D Beyond data), S (play state), sgn, esc, toolBonus, oilDC, comboCard, fmtTip, classEmo…
+   DATA (raw D&D Beyond data), S (play state), sgn, esc, toolBonus, oilDCnow(), comboCard, fmtTip, classEmo…
    Never touch those at the top level of this script — #main hasn't run yet.
 
    REQUIRED
@@ -274,7 +274,7 @@ const PACK = (() => {
       'Hide': ['Action', '**Stealth ('+sgn(D.sk('Stealth'))+') vs DC 15 to become hidden.**\n## 📋 You need\n• Heavy obscurement, or three-quarters or total cover\n• To be out of the enemy’s sight\n## ✨ While hidden\n• You’re Invisible: your attacks have advantage\n• Attacking gives you away', 'Only you.'],
       'Invisible': ['Condition', '**Your attacks: advantage. Attacks on you: disadvantage.**\n• From hiding, it ends when you attack'],
       'Thieves’ Tools': ['Tool · action', '**Pick a lock or disarm a trap: DC 15 each.**\n• You roll **'+sgn(toolBonus('dex','Thieves'))+'**'+(toolProf('Thieves')?' (proficient)':'')],
-      'Oil': ['Item', '**Throw it, or pour it and set it alight.**\n## 🫗 Throw (replaces one attack)\n• Target within 6 m: DC '+oilDC+' DEX save\n• On a fail: +5 fire damage the next time it takes fire damage, within a minute\n## 🔥 Pour and light\n• A 1.5 m square burns for 2 rounds\n• 5 fire damage to anyone in it\n## 🏮 Also\n• Lantern fuel'],
+      'Oil': ['Item', '**Throw it, or pour it and set it alight.**\n## 🫗 Throw (replaces one attack)\n• Target within 6 m: DC '+oilDCnow()+' DEX save\n• On a fail: +5 fire damage the next time it takes fire damage, within a minute\n## 🔥 Pour and light\n• A 1.5 m square burns for 2 rounds\n• 5 fire damage to anyone in it\n## 🏮 Also\n• Lantern fuel'],
       'Dodge': ['Action', '**Hard to hit until your next turn.**\n• Attacks against you: disadvantage, if you can see the attacker\n• Your DEX saves: advantage\n## ⚠️ Ends early\n• If you’re Incapacitated or your speed drops to 0'],
       'Help': ['Action', '**Give an ally advantage.** Pick one:\n• Their next check for a task, before your next turn\n• Their next attack this turn on an enemy within 1.5 m of you'],
       'Search': ['Action', '**Look, listen, find.**\n• A Perception or Investigation check, the DM picks'],

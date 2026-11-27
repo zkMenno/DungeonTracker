@@ -37,6 +37,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
   const call = async (p, path, body) => p.evaluate(async ([path, body]) => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
     const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined });
     let j = null; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; }, [path, body]);
+  // #426: the DM's open page saves its own fight 400 ms after each change (web/dm-foes.js fightChanged). A fight this
+  // test posts while one of those saves is still on its way is overwritten by it, and placing that fight's enemies on
+  // the board then fails ("board: not at this table"). So before each post: the page has nothing unsent (dirty false
+  // in its dm-foes-sync), a state, not a sleep.
+  const settled = () => d.waitForFunction(t => { const x = ((JSON.parse(localStorage.getItem('dm-foes-sync') || '{}').f) || {})[t]; return !x || !x.dirty; }, tid, { timeout: 15000 });
   const ty = { id: 'hrty1', name: 'Raider', ac: 13, hp: 11, ib: 2, atk: [{ n: 'Scimitar', hit: 4, dmg: '1d6+2' }], u: 1000 };
   const fight = { types: { hrty1: ty }, num: { hrty1: 2 }, init: {}, lair: false, copies: [
     { id: 'hrgob1', t: 'hrty1', name: 'Goblin 1', max: 7, hp: 7, cond: [], lu: 0, sp: [], vis: 'h' },
@@ -94,6 +99,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
     { id: 'hrr2', t: 'hrty1', name: 'Raider 2', max: 11, hp: 11, cond: [], lu: 0, sp: [] },
     { id: 'hrr3', t: 'hrty1', name: 'Raider 3', max: 11, hp: 11, cond: [], lu: 0, sp: [], vis: 'h' },
     { id: 'hrr4', t: 'hrty1', name: 'Raider 4', max: 11, hp: 11, cond: [], lu: 0, sp: [], vis: 'h' }] };
+  await settled();
   ok('the mixed fight is on the account (two raiders Hidden)', (await call(d, '/api/foes/fight', { table: tid, fight: mixed })).s === 200);
   // this device's copy of the first fight goes, so the reload takes the account's (as a fresh device would)
   await d.evaluate(t => { localStorage.removeItem('dm-foes-fight-' + t); const s = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'); if (s.f) delete s.f[t]; localStorage.setItem('dm-foes-sync', JSON.stringify(s)); }, tid);
@@ -137,10 +143,12 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
     { id: 'hrf1', t: 'hrty1', name: 'Raider 1', max: 11, hp: 11, cond: [], lu: 0, sp: [] },
     { id: 'hrf2', t: 'hrty1', name: 'Raider 2', max: 11, hp: 11, cond: [], lu: 0, sp: [] },
     { id: 'hrf3', t: 'hrty1', name: 'Raider 3', max: 11, hp: 11, cond: [], lu: 0, sp: [] }] };
+  await settled();
   ok('a fight of three open raiders', (await call(d, '/api/foes/fight', { table: tid, fight: fogged })).s === 200);
   const placed = await call(d, '/api/board/layout', { table: tid, place: [{ k: 'f', id: 'hrf1', x: 10, y: 1, sz: 1, sp: 6 }, { k: 'f', id: 'hrf2', x: 11, y: 1, sz: 1, sp: 6 }, { k: 'f', id: 'hrf3', x: 1, y: 1, sz: 1, sp: 6 }] });
-  const mid = await call(d, '/api/collections/board_maps/records?filter=' + encodeURIComponent('board="' + ((placed.j || {}).board || {}).id + '"'));
-  const fogR = await call(d, '/api/board/fog', { table: tid, fog: { [((mid.j || {}).items || [{}])[0].id]: '*' } });
+  const mapId = (((placed.j || {}).maps || [])[0] || {}).id;   // the layout's answer names the board's maps (board.pb.js)
+  ok('the three raiders stand on the board, which has the map', placed.s === 200 && !!mapId, [placed.s, placed.j]);
+  const fogR = mapId ? await call(d, '/api/board/fog', { table: tid, fog: { [mapId]: '*' } }) : { s: 0 };
   ok('…Raider 3 stands on the map, the map is all fog: it is under fog for the DM', up === 200 && fogR.s === 200 && ((fogR.j || {}).fogged || { t: [] }).t.map(x => x.id).join() === 'hrf3', [up, fogR]);
   await d.evaluate(t => { localStorage.removeItem('dm-foes-fight-' + t); const s = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'); if (s.f) delete s.f[t]; localStorage.setItem('dm-foes-sync', JSON.stringify(s)); }, tid);
   await d.reload(); await d.waitForSelector('#dmfoes'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 3, null, { timeout: 10000 });

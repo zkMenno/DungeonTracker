@@ -478,7 +478,17 @@ function compact(full){
       duration: dur.durationInterval ? dur.durationInterval+' '+(dur.durationUnit||'') : (dur.durationType||null),
       save: abId(x.saveDcAbilityId), attack: x.attackType || null,   // attackType 1 melee, 2 ranged
       scale: x.scaleType || null,
-      dmg: mods.filter(m => m.type==='damage' && m.die && m.die.diceString).map(m => ({dice: dieStr(m.die), type: m.subType, up: ups(m)})).slice(0,3),
+      // (#392: damage parts that are a choice, Chromatic Orb's six types, each carry D&D Beyond's restriction "Choose …":
+      // they become one part naming every type, ch: 1, so all six fit in the three kept. The rest stay one part each;
+      // spellGroups, §8b, tells a sum (Flame Strike) from a choice without the restriction by the spell's text)
+      dmg: (() => { const out = [];
+        // (also one part: same dice under different conditions, Hunger of Hadar's cold at the start of a turn and acid at
+        // its end, as before; same dice under the same condition, or none, stay apart)
+        mods.filter(m => m.type==='damage' && m.die && m.die.diceString).forEach(m => { const rs = String(m.restriction || '').trim(), ch = /^choose\b/i.test(rs);
+          const same = rs && out.find(g => g.rs && g.dice === dieStr(m.die) && (ch ? g.rs === rs : g.rs !== rs && !/^choose\b/i.test(g.rs)));
+          if (same) { same.type += ' / ' + m.subType; same.ch = 1; return; }
+          out.push(Object.assign({dice: dieStr(m.die), type: m.subType, up: ups(m)}, ch ? {ch: 1} : {}, {rs})); });
+        return out.slice(0,3).map(({rs, ...g}) => g); })(),
       heal: hm ? {dice: dieStr(hm.die), mod: !!hm.usePrimaryStat, up: ups(hm)} : null,
       extra: hl.filter(h => h.typeId===16).map(h => [h.level, h.value||0, h.details||'']),   // extra beams / darts / rays
       higher: !!(x.higherLevelDescription || hl.length || mods.some(m => ups(m).length)),
@@ -674,7 +684,8 @@ function derive(c){
   // (an armour without its AC, odd homebrew: 10, not NaN; fuzz test of 8 Nov)
   if (armor) { const aac = +armor.ac || 10; ac = (+armor.bonus||0) + (armor.armorType===1 ? aac + mod.dex : armor.armorType===2 ? aac + Math.min(mod.dex,2) : aac); }
   else {   // Unarmored Defense / Draconic Resilience: 10 + DEX + another ability, whichever set is best
-    const ua = mods.filter(m => m.type==='set' && m.sub==='unarmored-armor-class' && m.statId).map(m => 10 + mod.dex + statById(m.statId));
+    // (#392: a Monk's, the WIS one, only without a shield; a Barbarian's CON one takes a shield)
+    const ua = mods.filter(m => m.type==='set' && m.sub==='unarmored-armor-class' && m.statId && !(shield && m.statId === 5)).map(m => 10 + mod.dex + statById(m.statId));
     // Draconic Resilience from the feature itself (#180: the AppTester-05 Draconic Sorcerer's answer carries no
     // modifier for it, so the sheet said 10 + DEX): 2024 (SRD 5.2) 10 + DEX + CHA, 2014 13 + DEX
     const drac = c.classes.find(k => k.name === 'Sorcerer' && (k.features || []).some(f => f.name === 'Draconic Resilience'));
@@ -710,18 +721,20 @@ function derive(c){
   const archery = mods.filter(m=>m.type==='bonus' && m.sub==='ranged-weapon-attacks').reduce((a,m)=>a+(m.value||0),0);
   // proficient with this weapon: simple / martial category, or the base weapon by name
   const profWith = w => (w.category===1 && has('proficiency','simple-weapons')) || (w.category===2 && has('proficiency','martial-weapons')) || has('proficiency', slug(w.base || w.name));
-  // Monk Martial Arts: unarmed strikes and Monk weapons (simple melee, martial melee with Light) may use DEX and the Martial Arts die
-  const monk = lvl('Monk'), maDie = monk ? MA_DIE(monk, (c.classes.find(k => k.name === 'Monk') || {}).ed) : 0;
-  const monkWeapon = w => monk && w.attackType !== 2 && (w.category === 1 || (w.category === 2 && w.props.includes('Light'))) && !w.props.some(p => /^(Heavy|Two-Handed)/.test(p));
+  // Monk Martial Arts: unarmed strikes and Monk weapons (simple melee, martial melee with Light) may use DEX and the Martial Arts die,
+  // only without armour and a shield (both editions; #392). In armour the Unarmed Strike stays (Flurry of Blows uses
+  // it) with STR and 1 + STR damage, and Monk weapons roll their own die.
+  const monk0 = lvl('Monk'), maOff = !!(armor || shield), monk = maOff ? 0 : monk0, maDie = monk ? MA_DIE(monk, (c.classes.find(k => k.name === 'Monk') || {}).ed) : 0;
+  const monkWeapon = w => monk0 && w.attackType !== 2 && (w.category === 1 || (w.category === 2 && w.props.includes('Light'))) && !w.props.some(p => /^(Heavy|Two-Handed)/.test(p));
   // one entry per weapon name (an equipped copy wins over a spare); ranged weapons first, then equipped ones
   const seen = new Set(); const weapons = [];
   c.inventory.filter(i=>i.damage && i.filter==='Weapon').sort((a,b)=>(b.equipped-a.equipped)).forEach(w => {
     if (seen.has(w.name)) return; seen.add(w.name);
     const ranged = w.attackType===2; const finesse = w.props.some(p=>p.startsWith('Finesse'));
     const mw = monkWeapon(w);
-    const a = ranged ? 'dex' : finesse ? (mod.dex>=mod.str?'dex':'str') : mw ? (mod.dex>mod.str?'dex':'str') : 'str';   // a tie goes to STR for Monk weapons (Rage counts)
+    const a = ranged ? 'dex' : finesse ? (mod.dex>=mod.str?'dex':'str') : mw && monk ? (mod.dex>mod.str?'dex':'str') : 'str';   // a tie goes to STR for Monk weapons (Rage counts)
     const mb = w.bonus||0;   // magic +1/+2/+3 (D&D Beyond, or added in this app)
-    const wd = String(w.damage||'').match(/^(\d+)d(\d+)$/), dice = mw && wd && +wd[1] === 1 && maDie > +wd[2] ? '1d'+maDie : w.damage;
+    const wd = String(w.damage||'').match(/^(\d+)d(\d+)$/), dice = mw && monk && wd && +wd[1] === 1 && maDie > +wd[2] ? '1d'+maDie : w.damage;
     const hit = mod[a] + (profWith(w)?pb:0) + (ranged?archery:0) + mb;
     const thrown = w.props.some(p=>p.startsWith('Thrown'));
     const vers = (w.props.find(p=>p.startsWith('Versatile'))||'').match(/\((.+)\)/);
@@ -738,9 +751,9 @@ function derive(c){
   });
   weapons.sort((x,y)=> (y.ranged - x.ranged) || (y.equipped - x.equipped));
   let unarmed = {name:'Unarmed Strike', hit: mod.str+pb, flat: 1+mod.str};
-  if (monk) {   // Martial Arts: a real attack with a die, STR or DEX
-    const a = mod.dex > mod.str ? 'dex' : 'str';
-    weapons.push({ name:'Unarmed Strike', ranged:false, finesse:true, light:false, a, hit: mod[a]+pb, dice:'1d'+maDie, dmgMod: mod[a], dmgType:'Bludgeoning', equipped:true,
+  if (monk0) {   // Martial Arts: a real attack with a die, STR or DEX (in armour: STR, 1 + STR, no die)
+    const a = monk && mod.dex > mod.str ? 'dex' : 'str';
+    weapons.push({ name:'Unarmed Strike', ranged:false, finesse:!!monk, light:false, a, hit: mod[a]+pb, dice: monk ? '1d'+maDie : '', dmgMod: mod[a] + (monk ? 0 : 1), dmgType:'Bludgeoning', equipped:true,
       versatile:null, range:'1.5 m', thrownHit:null, mastery:null, base:'Unarmed Strike', xdmg:[], twoHanded:false, masteryOnItem:null, props:['Martial Arts'], unarmed:true, monkWeapon:true });
     unarmed = null;
   }
@@ -806,7 +819,7 @@ function derive(c){
   const critMin = featNames.has('Superior Critical') ? 18 : featNames.has('Improved Critical') ? 19 : 20;
   // heavy armour worn with "Stealth: Disadvantage" (D&D Beyond's stealthCheck 2): a disadvantage edge on Stealth (#189)
   if (armor && armor.stealthDis) edges.push({ mode: 'dis', sub: 'stealth', rs: '', who: armor.name || 'Armor', src: 'item' });
-  return { c, sgn, ed: edAll, edOf: ed, totalLevel, pb, score, mod, saves, saveNotes, saveFrom, checkNotes, edges, edgesKnown, skills, sk, hpMax, hpCur, ac, armor, shield, initiative, initNote, critMin,
+  return { c, sgn, ed: edAll, edOf: ed, totalLevel, pb, score, mod, saves, saveAll, saveNotes, saveFrom, checkNotes, edges, edgesKnown, skills, sk, hpMax, hpCur, ac, armor, shield, initiative, initNote, critMin,
     speedFt, speedM: ftToM(speedFt), weapons, unarmed, masteries, archery, ...modular,
     savage, ammo, nextXp, line, profs, feats, jack, jackEd, checkBonus, featActs,
     // Disciple of Life (Life Domain): D&D Beyond's bonus to healing spells, 2; the slot's level is added when cast (§8b)

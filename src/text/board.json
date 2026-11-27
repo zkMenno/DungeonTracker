@@ -51,7 +51,9 @@
     "nothing": "Nothing left to undo.",
     "nothingRedo": "Nothing to redo.",
     "coverUndone": "Cover change undone (made by {who})",
-    "coverRedone": "Cover change made again (made by {who})"
+    "coverRedone": "Cover change made again (made by {who})",
+    "flipUndone": "{name}’s flip undone (flipped by {who})",
+    "flipRedone": "{name} flipped again (flipped by {who})"
   },
   "empty": {
     "dmDrop": "Drop a map here, or choose one.",
@@ -382,7 +384,8 @@
     "web": "Web",
     "altar": "Altar",
     "fountain": "Fountain",
-    "lever": "Lever"
+    "lever": "Lever",
+    "flip": "Flip"
   },
   "extras": {
     "yourTurn": "Your turn!",
@@ -500,6 +503,7 @@
     "medium": "Small or Medium",
     "large": "Large",
     "huge": "Huge",
-    "gargantuan": "Gargantuan"
+    "gargantuan": "Gargantuan",
+    "flip": "Flip"
   }
 }

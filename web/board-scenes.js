@@ -80,6 +80,7 @@
     const p = window.BOARD.geom.sqToWorld(s.x, s.y), w = s.w * sq;
     el.style.width = el.style.height = w + 'px';
     el.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px) rotate(' + (s.r * 90) + 'deg)';
+    el.classList.toggle('fl', s.fl === true);   // mirrored left-right (#411; board-scenes.css flips the picture inside)
     el.style.setProperty('--fs', (w * 0.78) + 'px');
   }
 
@@ -115,7 +116,7 @@
 
   // ── The DM's Stickers panel ──────────────────────────────────────────────────────────────────────────
   async function put(s) {
-    try { const r = await send('/api/board/sticker', { op: 'put', st: { id: s.id, s: s.s, x: s.x, y: s.y, w: s.w, r: s.r } }); o.take(r.board, r.fogged); }
+    try { const r = await send('/api/board/sticker', { op: 'put', st: { id: s.id, s: s.s, x: s.x, y: s.y, w: s.w, r: s.r, fl: s.fl === true } }); o.take(r.board, r.fogged); }
     catch (e) { o.toast(errText(e), 'bad'); paint(true); }
   }
   async function addSticker(key) {
@@ -143,6 +144,7 @@
     if (what === 'smaller') n.w = Math.max(0.5, Math.round((s.w - 0.5) * 10) / 10);
     if (what === 'bigger') n.w = Math.min(8, Math.round((s.w + 0.5) * 10) / 10);
     if (what === 'turn') n.r = (s.r + 1) % 4;
+    if (what === 'flip') { if (s.fl === true) delete n.fl; else n.fl = true; }
     await put(n); paintSk();
   }
   async function ownList() {
@@ -179,6 +181,7 @@
       + '<div class="bskrow"><button type="button" class="btn small" data-sk="smaller"' + (s.w <= 0.5 ? ' disabled' : '') + '>{{board.stickers.smaller}}</button>'
       + '<button type="button" class="btn small" data-sk="bigger"' + (s.w >= 8 ? ' disabled' : '') + '>{{board.stickers.bigger}}</button>'
       + '<button type="button" class="btn small" data-sk="turn">{{board.stickers.turn}}</button>'
+      + '<button type="button" class="btn small" data-sk="flip" aria-pressed="' + (s.fl === true) + '">{{board.stickers.flip}}</button>'
       + '<button type="button" class="btn small danger" data-sk="remove">{{board.stickers.remove}}</button></div></div>'
       : '<p class="small muted">{{board.stickers.hint}}</p>';
     p.innerHTML = '<div class="bphead"><h2 class="bskh2"><span class="emo" aria-hidden="true">🧩</span>{{board.stickers.title}}</h2><button type="button" class="btn small" data-sk="close">{{board.stickers.close}}</button></div>'

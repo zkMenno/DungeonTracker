@@ -89,10 +89,11 @@ const CLASS_MODULES = {
     // Giant's Might (Menno, 25 Nov: "doesn't translate into damage rolls"): its counter becomes an on/off state (autos
     // below), and while it's on the damage step offers +1d6 once per turn on a weapon attack or unarmed strike (riders).
     // Not automatic: the player picks which attack of the turn gets it, like Sneak Attack.
-    // Second Wind (heal 1d10 + level), Action Surge, superiority dice (d8 → d12 by level), Extra Attack at 5
+    // Second Wind (heal 1d10 + level), Action Surge, superiority dice (d8 → d12 by level), Extra Attack: 2 attacks at 5,
+    // 3 at 11, 4 at 20 (both editions; #392: it stopped at 2)
     derive: x => {
       const f = x.lvl('Fighter'), sw = x.act('Second Wind'), surge = x.act('Action Surge'), sup = x.act('Superiority Dice');
-      return { fighter: f, attacksPerAction: f >= 5 ? 2 : 1,
+      return { fighter: f, attacksPerAction: f >= 20 ? 4 : f >= 11 ? 3 : f >= 5 ? 2 : 1,
         secondWind: sw ? {max: sw.max, used: sw.used, heal: '1d10'+x.sgn(f)} : null,
         actionSurge: surge ? {max: surge.max, used: surge.used} : null,
         superiorityDice: sup ? {max: sup.max, used: sup.used, die: f >= 18 ? 'd12' : f >= 10 ? 'd10' : 'd8'} : null,
@@ -325,7 +326,8 @@ const CLASS_MODULES = {
     // Stunning Strike (Monk 5+) on a melee monk-weapon hit; Open Hand Technique on Flurry of Blows hits
     riders: (w, c) => {
       if (w.spell || w.ranged || !w.monkWeapon) return [];
-      return [D.monk >= 5 && { key:'stun', label:'Stunning Strike', emoji:'⚡', cost:{ key:'focus', n:1 }, once:'turn', after:'DC '+D.focusDC+' Constitution save',
+      // (once a turn on 2024 rules only: 2014's Stunning Strike can follow every hit, a ki point each; #392)
+      return [D.monk >= 5 && { key:'stun', label:'Stunning Strike', emoji:'⚡', cost:{ key:'focus', n:1 }, once: D.monkEd === 2014 ? undefined : 'turn', after:'DC '+D.focusDC+' Constitution save',
           note: D.monkEd === 2014 ? 'Target makes a <b>DC '+D.focusDC+' CON save</b> or is Stunned until the end of your next turn.'
             : 'Target makes a <b>DC '+D.focusDC+' CON save</b> or is Stunned until the start of your next turn. On a success: speed halved, and the next attack against it has advantage.' },
         D.openHand && c.o.label === 'Flurry of Blows' && { key:'openhand', label:'Open Hand Technique', emoji:'🖐️', once:'hit', after:'push, topple or no reactions',
@@ -339,31 +341,40 @@ const CLASS_MODULES = {
     derive: x => { const p = x.lvl('Paladin'), l = x.act('Lay On Hands: Healing Pool') || x.act('Lay on Hands') || x.actRe(/^Lay on Hands/i), cd = x.act('Channel Divinity');
       return { paladin: p, palEd: x.ed('Paladin'), attacksPerAction: p >= 5 ? 2 : 1, loh: { max: (l && l.max) || 5*p, used: l ? l.used : 0 },
         channel: cd ? { max: cd.max, used: cd.used } : null, sacredBonus: Math.max(1, x.mod.cha),
-        devotion: x.c.classes.some(c => c.name === 'Paladin' && /Devotion/.test(c.sub || '')) }; },
+        devotion: x.c.classes.some(c => c.name === 'Paladin' && /Devotion/.test(c.sub || '')),
+        // Divine Smite: a spell on 2024 rules, a class feature on 2014 (D&D Beyond lists no spell then; #392)
+        smite: (x.c.spells || []).some(s => s.name === 'Divine Smite') || x.c.classes.some(c => c.name === 'Paladin' && (c.features || []).some(f => f.name === 'Divine Smite')) }; },
     // Lay on Hands as a pool; Channel Divinity with Sacred Weapon (Devotion) and Divine Sense buttons.
     // 2014 rules: Channel Divinity comes all back on a short rest, and Divine Sense is its own feature (1 + CHA uses
     // a long rest), so it isn't claimed here and becomes an automatic counter.
     resources: D => [{ key:'loh', name:'Lay on Hands', emoji:'🙌', pool:true, max:D.loh.max, used:D.loh.used, short:0, unit:['point','points'], ddb:'Actions → Lay On Hands: Healing Pool',
       terms:['Lay on Hands','Lay On Hands','Lay On Hands: Healing Pool','Lay On Hands: Heal'],
-      desc:'Bonus action: touch a creature and restore Hit Points from this pool. 5 points also end the Poisoned condition. Refills on a long rest.',
+      desc: D.palEd === 2014 ? 'Action: touch a creature and restore Hit Points from this pool. 5 points also cure one disease or neutralise one poison. Refills on a long rest.'
+        : 'Bonus action: touch a creature and restore Hit Points from this pool. 5 points also end the Poisoned condition. Refills on a long rest.',
       buttons:[{ label:'🙌 Heal me 5', n:5, title:'Lay on Hands', heal:5, note:'You restore 5 Hit Points to yourself.' }] },
       D.channel && D.channel.max && { key:'cd', name:'Channel Divinity', emoji:'✨', max:D.channel.max, used:D.channel.used, short: D.palEd === 2014 ? 'all' : 1, unit:['use','uses'],
         terms: D.palEd === 2014 ? ['Channel Divinity','Sacred Weapon'] : ['Channel Divinity','Sacred Weapon','Divine Sense'], ddb:'Actions → Channel Divinity',
-        desc:(D.palEd === 2014 ? 'All back on a short or long rest.' : 'One use back on a short rest, all on a long rest.')+(D.devotion ? ' Sacred Weapon: +'+D.sacredBonus+' to hit with a melee weapon for 10 minutes.' : ''),
+        desc:(D.palEd === 2014 ? 'All back on a short or long rest.' : 'One use back on a short rest, all on a long rest.')+(D.devotion ? ' Sacred Weapon: +'+D.sacredBonus+' to hit with a melee weapon for '+(D.palEd === 2014 ? '1 minute.' : '10 minutes.') : ''),
         buttons:[D.devotion && { label:'⚔️ Sacred Weapon', n:1, title:'Sacred Weapon', activate:'sacred',
-            note:'As part of the Attack action: your melee weapon shines (bright light 6 m) and you add <b>+'+D.sacredBonus+'</b> to its attack rolls for 10 minutes. Its damage can be radiant. The sheet adds it for you.' },
+            // (2014: an action, 1 minute; 2024: part of the Attack action, 10 minutes, and its damage can be radiant; #392)
+            note: D.palEd === 2014 ? 'Action: your weapon shines (bright light 6 m) and you add <b>+'+D.sacredBonus+'</b> to its attack rolls for 1 minute. The sheet adds it for you.'
+              : 'As part of the Attack action: your melee weapon shines (bright light 6 m) and you add <b>+'+D.sacredBonus+'</b> to its attack rolls for 10 minutes. Its damage can be radiant. The sheet adds it for you.' },
           D.palEd !== 2014 && { label:'👁️ Divine Sense', n:1, title:'Divine Sense', note:'Bonus action: for 10 minutes you know the location of any Celestial, Fiend or Undead within 18 m, and of any consecrated or desecrated place.' }].filter(Boolean) }],
     // on/off states this class can have (shown as a strip on the Combat tab while on)
-    actives: D => [D.devotion && { key:'sacred', chip:'⚔️ Sacred Weapon', off:'End', desc:'<b>+'+D.sacredBonus+'</b> to hit with your melee weapon (added for you). 10 minutes; ends if you drop the weapon.' }],
+    actives: D => [D.devotion && { key:'sacred', chip:'⚔️ Sacred Weapon', off:'End', desc:'<b>+'+D.sacredBonus+'</b> to hit with your melee weapon (added for you). '+(D.palEd === 2014 ? '1 minute' : '10 minutes')+'; ends if you drop the weapon.' }],
     // Sacred Weapon: +CHA to hit with melee weapons while it is on (only for a Devotion paladin: a state left on after a
     // re-sync that changed the subclass adds nothing)
     hitRiders: (w, c) => D.devotion && S.active.sacred && !w.spell && !w.ranged ? [{ key:'sacred', label:'Sacred Weapon', emoji:'⚔️', flat:D.sacredBonus, auto:true, note:'+'+D.sacredBonus+' (your CHA) while your weapon shines.' }] : [],
-    // Divine Smite on a melee weapon hit: one option per slot level with a slot left (2d8 + 1d8 per level above 1st)
+    // Divine Smite on a melee weapon hit: one option per slot level with a slot left (2d8 + 1d8 per level above 1st), and
+    // one for a Pact Magic slot (#392: any spell slot may pay for it, both editions). 2024: a spell, a bonus action, once a
+    // turn. 2014: a class feature, no once-a-turn limit, at most 5d8 (a 4th-level slot or higher).
     riders: (w, c) => {
-      if (w.spell || w.ranged || !(DATA.spells||[]).some(s => s.name === 'Divine Smite')) return [];
-      return RES.filter(r => r.spell && !r.freeOf && r.key !== 'pact' && r.max - S[r.key] > 0).map(r => ({ key:'smite'+r.slotLevel, group:'smite', once:'turn',
-        label:'Divine Smite (lvl '+r.slotLevel+')', short:'Smite lvl '+r.slotLevel, emoji:'✨', dice:(1 + r.slotLevel)+'d8', type:'Radiant', cost:{ key:r.key, n:1 },
-        note:'Bonus action, right after the hit: spend a level '+r.slotLevel+' slot. +1d8 more against Fiends and Undead.' }));
+      if (w.spell || w.ranged || !D.smite) return [];
+      const old = D.palEd === 2014, dice = lv => Math.min(1 + lv, old ? 5 : 99)+'d8';
+      return RES.filter(r => r.spell && !r.freeOf && r.max - S[r.key] > 0).map(r => { const pact = r.key === 'pact';
+        return { key: pact ? 'smitepact' : 'smite'+r.slotLevel, group:'smite', once: old ? undefined : 'turn',
+          label:'Divine Smite ('+(pact ? 'Pact Magic, ' : '')+'lvl '+r.slotLevel+')', short:'Smite '+(pact ? 'pact ' : '')+'lvl '+r.slotLevel, emoji:'✨', dice: dice(r.slotLevel), type:'Radiant', cost:{ key:r.key, n:1 },
+          note:(old ? 'Right after the hit: spend a ' : 'Bonus action, right after the hit: spend a ')+(pact ? 'Pact Magic slot (level '+r.slotLevel+')' : 'level '+r.slotLevel+' slot')+'. +1d8 more against Fiends and Undead.' }; });
     },
     longRestNote: 'Lay on Hands refills'
   },
