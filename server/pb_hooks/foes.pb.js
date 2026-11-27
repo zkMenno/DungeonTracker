@@ -93,7 +93,7 @@ routerAdd("POST", "/api/foes/fight", (e) => {
   const merged = base !== null && u.keepHurts(tid, fight, base);
   $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", tid), dm = T.getString("dm");
-    if (!B.dmLike(T, me)) { gone = true; return; }
+    if (!B.dmLike(T, me, tx)) { gone = true; return; }
     let r = null; try { r = tx.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tid }); } catch (_) {}
     if (r && r.getString("dm") !== dm) { tx.delete(r); r = null; }   // left over from an earlier DM: never theirs to see
     if (!r) { r = new Record(tx.findCollectionByNameOrId("foe_fights")); r.set("table", tid); r.set("dm", dm); r.set("v", 0); }

@@ -13,7 +13,7 @@
    ADD_MAX, ADD_ID, addClean, addRows (§2 S.addm), fillTpl, esc, $ (§2), S, ui, save, saveUi, VIEW, ARROW_N, healPotion, tick
    (§3), derive (§1), §4–§5 dice and fx, deskFine, HAS_ARROWS / paintRes / classEmo (§10). At run time: render (§13),
    G / G_OWN / G_PACK / PROF_KEYS / profKey (§16, which calls itemTips() once G is built), confirmBox (§17), coinUse / coinLog (§19).
-   oilDC, USES and CONSUMABLE are built as this file loads; addPotionUses() runs again when added items change.
+   USES and CONSUMABLE are built as this file loads (oilDCnow reads D when asked); addPotionUses() runs again when added items change.
    ============================================================================ */
 // ── Tool checks ────────────────────────────────────────────────────────────────────────────────────────────
 // proficient with a tool? (matched on the start of its name, so 'Thieves' finds "Thieves' Tools")
@@ -40,9 +40,10 @@ const USE_ALIAS = {'Oil (flask)':'Oil', 'Ball Bearings (bag of 1,000)':'Ball Bea
   'Rope, Hempen (50 feet)':'Rope', 'Rope, Silk (50 feet)':'Rope', "Clothes, Traveler's":"Traveler's Clothes"};
 // an inventory name → the name its uses and counter go by
 const useKey = n => USE_ALIAS[n] || n;
-// the save DC of a thrown oil flask (8 + DEX + proficiency), fixed as the page loads. On the 2014 rules it's a ranged
+// the save DC of a thrown oil flask (8 + DEX + proficiency), from D as it is now (#392: fixed at load, an attuned DEX
+// item didn't change it). On the 2014 rules it's a ranged
 // attack instead, with DEX and no proficiency (an improvised weapon), and an action (AppTester-04 report, 8 Nov).
-const oilDC = 8 + D.mod.dex + D.pb;
+const oilDCnow = () => 8 + D.mod.dex + D.pb;
 // What a piece of kit does, by inventory name: () → {text, roll?: [check label, bonus]}. Texts are built when shown,
 // so bonuses stay current. Healing potions are added by addPotionUses(); packs can read them.
 const USES = {
@@ -52,7 +53,7 @@ const USES = {
   'Tinderbox': () => ({text:'{{plain:gear.items.lightACandleLantern}}'}),
   'Hooded Lantern': () => ({text:'{{plain:gear.items.brightLight9M}}'}),
   'Candle': () => ({text:'{{plain:gear.items.brightLight15}}'}),
-  'Oil': () => ({text: D.ed === 2014 ? '{{plain:gear.items.throwOil2014 hit='+sgn(D.mod.dex)+'}}' : '{{plain:gear.items.throwInsteadOfOne oilDC='+oilDC+'}}'}),
+  'Oil': () => ({text: D.ed === 2014 ? '{{plain:gear.items.throwOil2014 hit='+sgn(D.mod.dex)+'}}' : '{{plain:gear.items.throwInsteadOfOne oilDC='+oilDCnow()+'}}'}),
   'Ball Bearings': () => ({text:'{{plain:gear.items.spillABagTo}}'}),
   'Rope': () => ({text:'{{plain:gear.items.fHemp}}'}),
   'Crowbar': () => ({text:'{{plain:gear.items.advantageOnStrengthChecks str='+sgn(D.mod.str)+'}}'}),
@@ -701,6 +702,11 @@ function addedCtl(i){
 // the item charge counters, then render the whole page again at the same scroll position
 function addedChanged(){
   ADDED = addRows(S.addm); GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA));
+  // what was worked out from D at load follows too (#392): the signature weapon (by name), the automatic combos, the
+  // glossary's numbers (AC, saves, skills). SPELL.casters and oilDCnow read D when asked. RES stays as loaded: its
+  // maximums come from D&D Beyond, not from the gear.
+  const sig = SIG_W && SIG_W.name; SIG_W = (sig && !(PACK.signatureWeapon) && D.weapons.find(w => w.name === sig)) || sigWeapon(); AUTO_COMBOS = null;
+  if (typeof glossRefresh === 'function') glossRefresh();
   addPotionUses(); refreshCharges(); itemTips();
   HAS_ARROWS = HAS_ARROWS || DATA.inventory.some(i => /Arrow/.test(i.name)) || D.weapons.some(w => /bow\b/i.test(w.name) && !/crossbow/i.test(w.name));
   const y = window.scrollY; render(); window.scrollTo(0, y);

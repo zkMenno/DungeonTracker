@@ -51,6 +51,9 @@ export default [{
 },
 // tests: code inside page.evaluate(() => …) runs in the sheet and uses its globals (S, D, cur…)
 { files: ['tools/**/*.js'], rules: { 'no-undef': 'off' } },
+// An async check in waitForFunction returns on its first try, true or not, so the wait never waits (#303): use
+// watch.poll (tools/test/web/watch.js) for checks that await
+{ files: ['tools/test/**/*.js'], rules: { 'no-restricted-syntax': ['error', { selector: "CallExpression[callee.property.name='waitForFunction'] > :function[async=true]", message: 'waitForFunction does not wait for an async check (#303): use watch.poll' }] } },
 // server hooks: the goja globals above and nothing else, so a typo in a rarely run path fails here, not live (#91)
 { files: ['server/pb_hooks/*.js'],
   languageOptions: { ecmaVersion: 2023, sourceType: 'script',

@@ -3,7 +3,10 @@
 // themselves once it's back (tried again after 10 s, 30 s, 60 s, then every 60 s), with no other change needed. A
 // refusal (400) isn't tried again. The faults are Playwright routes on /api.
 // Run: node tools/test/web/e2e-retry.js [server URL], or as part of bash tools/test.sh web. Default server:
-// http://127.0.0.1:8090 (tools/devserver.sh). Prints PASS/FAIL per check and exits non-zero on a failure. ~2 min.
+// http://127.0.0.1:8090 (tools/devserver.sh). Prints PASS/FAIL per check and exits non-zero on a failure. ~30 s.
+// Page time (#374): the page runs on Playwright's clock (page.clock, installed before it opens), so the 10, 30 and 60 s
+// waits pass by moving that clock on, half a second at a time, until what is waited for has happened (pass()); the
+// backoff gaps are measured in page time (Date.now() inside the page when each try starts), not on this machine's clock.
 const { chromium } = require('playwright'), watch = require('./watch');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 (async () => {
@@ -11,13 +14,22 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const ctx = await b.newContext({ viewport:{width:390, height:844} }); const p = await ctx.newPage(); p.setDefaultTimeout(30000);
+  // each read of the play record (the start of a try: it reads first) noted in page time, as window.__tries
+  await p.addInitScript(() => { const f = window.fetch; window.__tries = []; window.fetch = function (u, o) {
+    try { if (/\/api\/collections\/play\/records/.test(String((u && u.url) || u)) && !/^(POST|PATCH|DELETE)$/i.test((o && o.method) || 'GET')) window.__tries.push(Date.now()); } catch (_) {}
+    return f.apply(this, arguments); }; });
+  await p.clock.install();
+  // pass(fn, ms): moves the page's clock on 500 ms at a time (its timers fire at their own time) until fn() is true,
+  // at most ms of page time; true if it came true. A wait for a state, not a sleep.
+  const pass = async (fn, ms) => { for (let i = 0; i <= ms / 500; i++) { if (await fn()) return true; await p.clock.runFor(500); } return !!(await fn()); };
+  const tries = () => p.evaluate(() => window.__tries.slice());
   p.errs = []; watch(p, p.errs);
   await p.goto(B+'/#signin'); await p.fill('input[name=email]', 'retry'+Date.now()+'@example.test'); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1'); await p.evaluate(watch.makeAccount); await p.click('#pwgo'); await p.waitForSelector('#add');
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
-  await p.evaluate(() => { S.hp = 3; save(); }); await p.waitForTimeout(2500);   // a play record exists
   const cid = await p.evaluate(() => window.SHEET.character.id), tok = await p.evaluate(() => window.SHEET.pb.authStore.token);
   const api = async q => (await (await fetch(B+'/api/collections/'+q+'/records?perPage=200&filter='+encodeURIComponent('character="'+cid+'"'), { headers:{ Authorization: tok } })).json()).items || [];
   const hp = async () => { const r = await api('play'); return r[0] && r[0].state.hp; };
+  await p.evaluate(() => { S.hp = 3; save(); }); await pass(async () => (await hp()) === 3, 10000);   // a play record exists
   const bar = () => p.evaluate(() => { const o = document.querySelector('.offline'); return o && !o.hidden ? o.textContent : ''; });
   // the fault: every play and notes request gets answer `how` (a status, or 'abort' for no answer); requests are counted
   let writes = [];
@@ -30,7 +42,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // 1. 502, then 500 for the note: the change and the note wait, the bar says so, both arrive once the server is back.
   await p.evaluate(() => showTab('notes')); await p.waitForTimeout(300);
   await fault(502);
-  await p.evaluate(() => { S.hp = 9; save(); }); await p.waitForTimeout(2000);
+  await p.evaluate(() => { S.hp = 9; save(); }); await pass(async () => !!(await bar()), 5000);
   const said = await bar();
   ok('502: the "isn\'t saving" bar shows while the phone is online', /isn’t saving/.test(said), said);
   await clear(); await fault(500);
@@ -39,8 +51,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     { list: await p.textContent('#notelist'), box: await p.inputValue('#note-text') });
   ok('…and waits in the queue on the device', await p.evaluate(c => (JSON.parse(localStorage.getItem('note-queue-' + c)) || []).length === 1, cid));
   ok('…nothing reached the server yet', (await hp()) === 3);
-  await clear(); await p.waitForTimeout(12000);   // first try again: 10 s after the failure, no other change made
-  ok('server back: the tracker change arrives by itself within ~10 s', (await hp()) === 9, await hp());
+  await clear();   // first try again: 10 s after the failure, no other change made
+  const back1 = await p.evaluate(() => Date.now());
+  ok('server back: the tracker change arrives by itself within ~10 s', await pass(async () => (await hp()) === 9 && (await api('notes')).some(n => /bridge is out/.test(n.text)), 12000)
+    && await p.evaluate(t => Date.now() - t, back1) <= 12000, await hp());
   ok('…and the note too', (await api('notes')).some(n => /bridge is out/.test(n.text)));
   ok('…the bar goes', !(await bar()), await bar());
 
@@ -52,27 +66,30 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.fill('#note-text', 'Slow order: second'); await p.click('[data-act="addnote"]'); await p.waitForTimeout(2500);
   const queued = await p.evaluate(c => (JSON.parse(localStorage.getItem('note-queue-' + c)) || []).map(o => o.data && o.data.text), cid);
   ok('slow 502: a note written while another waits for its answer queues behind it', JSON.stringify(queued) === JSON.stringify(['Slow order: first', 'Slow order: second']), queued);
-  await p.unroute(/\/api\/collections\/notes\/records/); await p.waitForTimeout(12000);
+  await p.unroute(/\/api\/collections\/notes\/records/);
+  await pass(async () => (await api('notes')).filter(n => /^Slow order/.test(n.text)).length === 2, 12000);
   { const got = (await api('notes')).sort((a, b) => a.created < b.created ? -1 : 1).map(n => n.text).filter(t => /^Slow order/.test(t));
     ok('…both arrive, in order', JSON.stringify(got) === JSON.stringify(['Slow order: first', 'Slow order: second']), got); }
 
   // 2. No answer, then 429: tried again after about 10 s and then 30 s more; stops once sent.
-  writes = []; await fault('abort');
-  await p.evaluate(() => { S.hp = 11; save(); }); await p.waitForTimeout(13000);
+  writes = []; await fault('abort'); const t2 = (await tries()).length;
+  await p.evaluate(() => { S.hp = 11; save(); });
+  await pass(async () => (await tries()).length >= t2 + 2, 15000);   // the first try and the one 10 s after it, both unanswered
   ok('no answer: the bar shows', /isn’t saving/.test(await bar()), await bar());
   await clear(); await fault(429);
-  await p.waitForTimeout(30000);
-  const plays = writes.filter(w => /\/play\//.test(w.u) && w.m === 'GET'),   // each try reads first, and stops there on a failed read
-    gaps = plays.slice(1).map((w, i) => Math.round((w.t - plays[i].t) / 1000));
+  await pass(async () => (await tries()).length >= t2 + 3, 35000);   // ~30 s later: a 429
+  const plays = (await tries()).slice(t2, t2 + 3),   // each try reads first, and stops there on a failed read
+    gaps = plays.slice(1).map((t, i) => Math.round((t - plays[i]) / 1000));
   ok('…tried again after ~10 s, then ~30 s (backoff)', gaps.length === 2 && Math.abs(gaps[0] - 10) <= 2 && Math.abs(gaps[1] - 30) <= 2, gaps);
   ok('…still not on the server during the 429', (await hp()) === 9);
-  await clear(); await p.waitForTimeout(62000);   // the next try is 60 s after the last
-  ok('429 cleared: the change arrives on the next try, no other change made', (await hp()) === 11, await hp());
+  await clear();   // the next try is 60 s after the last
+  ok('429 cleared: the change arrives on the next try, no other change made', await pass(async () => (await hp()) === 11, 62000), await hp());
   ok('…the bar goes', !(await bar()), await bar());
 
   // 3. A refusal (400) isn't tried again, and shows no "isn't saving" bar.
   writes = []; await fault(400);
-  await p.evaluate(() => { S.hp = 12; save(); }); await p.waitForTimeout(13000);
+  await p.evaluate(() => { S.hp = 12; save(); });
+  await pass(async () => writes.some(w => /\/play\//.test(w.u) && w.m !== 'GET'), 5000); await pass(() => false, 13000);   // sent, then 13 s of page time for any try again
   ok('400: sent once, not tried again', writes.filter(w => /\/play\//.test(w.u) && w.m !== 'GET').length === 1, writes);
   ok('…no "isn\'t saving" bar', !(await bar()), await bar());
   await clear();

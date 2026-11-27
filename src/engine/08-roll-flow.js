@@ -289,7 +289,7 @@ function rollDamage(variant){
   const w = cur.w, mult = curCrit() ? 2 : 1;
   const p = parseDice(variant==='two' && w.versatile ? w.versatile : w.dice);
   cur.view = 'dmg';
-  cur.dmg = { variant, p, mult, wdie:(p.n*mult)+'d'+p.d, wd:rollDice(p.n*mult, p.d), alt:null, flat: cur.o.noMod ? Math.min(0,w.dmgMod) : w.dmgMod, rid:{} };
+  cur.dmg = { variant, p, mult, wdie: p.n ? (p.n*mult)+'d'+p.d : '', wd:rollDice(p.n*mult, p.d), alt:null, flat: cur.o.noMod ? Math.min(0,w.dmgMod) : w.dmgMod, rid:{} };
   // Great Weapon Fighting: melee, held in two hands → 1s and 2s on the weapon dice count as 3
   cur.dmg.gwf = D.feats.includes('Great Weapon Fighting') && !w.ranged && !w.spell && (w.twoHanded || variant === 'two');
   if (cur.dmg.gwf) cur.dmg.raw = cur.dmg.wd.slice(), cur.dmg.wd = cur.dmg.wd.map(v => Math.max(3, v));
@@ -364,7 +364,8 @@ function curSheetHtml(anim){
     h += riderRows(w, c, 'dmg');
     h += castOfferRow(w);
     h += optRow('{{rolls.attack.rerolls}}', [D.savage && o.savage!==false && !d.alt && { key: 'savage', name: 'Savage Attacker', tip: '{{rolls.attack.rerollTheWeaponDice}}', status: '{{rolls.riders.oncePerStatus once='+'turn'+'}}', b: ob('savage','{{rolls.attack.savageReroll}}') }]);
-    h += boostBox([inspItem('inspdmg','{{rolls.attack.damageDie}}', d.insp)]);
+    // (Heroic Inspiration rerolls a damage die: only when there is one, #392)
+    h += boostBox([d.wd.length || Object.values(d.rid||{}).some(x => x.vals && x.vals.length) ? inspItem('inspdmg','{{rolls.attack.damageDie}}', d.insp) : null]);
     const next = o.queue && o.queue.length ? nb('nextatk','{{rolls.attack.next label='+esc(o.queue[0].label)+'}}') : '<button class="btn done" data-act="close">'+WORD.ok+'</button>';
     h += '<div class="nextrow navrow">'+(c.t ? '<button class="btn" data-act="rollview" data-v="hit">'+navLabel('back','{{rolls.attack.hitRoll}}')+'</button>' : '<span></span>')+next+'</div>';
   }

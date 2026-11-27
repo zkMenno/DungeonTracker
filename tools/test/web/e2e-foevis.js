@@ -134,9 +134,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await pick('fvwolf', 'n');
   // (the fight reaches the server a moment after a tap, the order at once: wait for the fight, so the order isn't
   // filtered by the fight from before; that race is older than this test: see the Ready issue)
-  await d.waitForFunction(async t => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
+  await watch.poll(d, async t => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
     const f = (await (await fetch('/api/foes/fight?table=' + t, { headers: { Authorization: tk } })).json()).fight;
-    return f.copies.every(c => c.vis !== 'h') && (f.copies.find(c => c.id === 'fvwolf') || {}).vis === 'n'; }, tid, { polling: 250, timeout: 10000 }).catch(() => {});
+    return f.copies.every(c => c.vis !== 'h') && (f.copies.find(c => c.id === 'fvwolf') || {}).vis === 'n'; }, tid, { timeout: 10000, every: 250 });
   await d.fill('#foeamt', '20'); await d.click('[data-foehurt="fvwolf"]');   // the DM screen's own Hurt
   ok('set-up: the wolf (Name only) drops to 0 HP', await d.waitForFunction(() => /Down/.test((document.querySelector('[data-foe="fvwolf"]') || {}).textContent || ''), null, { timeout: 5000 }).then(() => true).catch(() => false));
   const wolfDown = await d.waitForFunction(() => [...document.querySelectorAll('#dmturns .dmturnl li')].some(li => /^Wolf/.test(li.querySelector('.dmtn').textContent) && /Down/.test(li.textContent)), null, { timeout: 8000 }).then(() => true).catch(() => false);

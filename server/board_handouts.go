@@ -39,25 +39,44 @@ const (
 
 var errHandoutFull, errHandoutQuota = errors.New("full"), errors.New("quota")
 
-// readHandoutUpload: the "title" part (if it comes first) and the "file" part, at most mapMaxBytes (+1 to tell).
+// readHandoutUpload: the "title" part and the "file" part, at most mapMaxBytes (+1 to tell).
 func readHandoutUpload(r *http.Request) (title string, file []byte, err error) {
+	return readFormUpload(r, "title", 4*handoutTitle+1)
+}
+
+// readFormUpload: one short text part (text, at most textMax bytes) and the "file" part, in either order (#393: a title
+// sent after the picture used to be lost). The text may end inside a letter where textMax cut it: the stored title's
+// cleaner (handoutTitleOf) drops that broken end.
+func readFormUpload(r *http.Request, text string, textMax int64) (txt string, file []byte, err error) {
 	mr, err := r.MultipartReader()
 	if err != nil {
 		return "", nil, err
 	}
+	got := false
 	for {
 		p, err := mr.NextPart()
+		if err == io.EOF && got {
+			return txt, file, nil
+		}
 		if err != nil {
-			return title, nil, err
+			return txt, nil, err
 		}
 		switch p.FormName() {
-		case "title":
-			b, _ := io.ReadAll(io.LimitReader(p, 4*handoutTitle+1))
-			title = string(b)
+		case text:
+			b, _ := io.ReadAll(io.LimitReader(p, textMax))
+			txt = string(b)
 		case "file":
+			if got { // a second file: not ours to take
+				p.Close()
+				return txt, nil, errNoUpload
+			}
 			b, err := io.ReadAll(io.LimitReader(p, mapMaxBytes+1))
 			p.Close()
-			return title, b, err
+			if err != nil || len(b) > mapMaxBytes {
+				return txt, b, err // (too big: the caller answers 413 without reading on)
+			}
+			file, got = b, true
+			continue
 		}
 		p.Close()
 	}
@@ -65,9 +84,7 @@ func readHandoutUpload(r *http.Request) (title string, file []byte, err error) {
 
 // handoutTitleOf: the title as stored: trimmed, plain (no control characters), at most handoutTitle characters
 func handoutTitleOf(s string) string {
-	if !utf8.ValidString(s) {
-		return ""
-	}
+	s = strings.ToValidUTF8(s, "") // a title cut inside a letter (readFormUpload's limit) keeps what came before (#393)
 	s = strings.Map(func(r rune) rune {
 		if r < 32 || r == 127 {
 			return ' '
@@ -220,7 +237,7 @@ func uploadHandout(e *core.RequestEvent) error {
 		}
 		big, small, w, h, err = func() ([]byte, []byte, int, int, error) {
 			defer func() { <-portraitSlot }()
-			return makeSized(src, handoutBig, handoutSmall)
+			return makeSized(src, handoutBig, handoutSmall, handoutFileMax, handoutSmallMax)
 		}()
 		src = nil
 	}

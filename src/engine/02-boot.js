@@ -418,8 +418,9 @@ function slotsFor(cls){
 // Casting numbers per class, slot totals and Pact Magic: {slots, pact: {n, lvl} | null, casters}
 const SPELL = (() => {
   const s = slotsFor(DATA.classes);
-  const casters = DATA.classes.filter(k => k.spellAbility).map(k => { const ab = ABIL[k.spellAbility-1], atk = D.pb + D.mod[ab]; return {cls:k.name, ab, atk, dc: 8 + atk}; });
-  return { slots: s.slots, pact: s.pact, casters };
+  // casters: read from D each time (#392: an attuned +INT item left the Spells tab's attack and DC as at load)
+  const casters = () => DATA.classes.filter(k => k.spellAbility).map(k => { const ab = ABIL[k.spellAbility-1], atk = D.pb + D.mod[ab]; return {cls:k.name, ab, atk, dc: 8 + atk}; });
+  return { slots: s.slots, pact: s.pact, get casters(){ return casters(); } };
 })();
 // spell slots (sl1…sl9, long rest), Pact Magic slots (short rest) and limited free casts become resources too
 SPELL.slots.forEach((n, i) => RES.push({ key:'sl'+(i+1), name: ORD(i+1)+'-level slots', label: ORD(i+1)+'-level slots', emoji:'🪄', spell:true, slotLevel:i+1, max:n,

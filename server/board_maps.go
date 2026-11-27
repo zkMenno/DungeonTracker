@@ -89,11 +89,33 @@ func decodeMap(src []byte) (image.Image, string, error) {
 
 // makeMap turns an upload into the two stored JPEGs and the big one's size.
 func makeMap(src []byte) (big, small []byte, w, h int, err error) {
-	return makeSized(src, mapBig, mapSmall)
+	return makeSized(src, mapBig, mapSmall, mapFileMax, mapSmallMax)
 }
 
-// makeSized: makeMap with other long sides (a handout, server/board_handouts.go: 2048 and 1024 px).
-func makeSized(src []byte, bigEdge, smallEdge int) (big, small []byte, w, h int, err error) {
+// The largest file each record field takes (pb_migrations/1764100000_board.js board_maps, 1764700200_handouts_journal.js
+// board_handouts): makeSized keeps under them, or the save would fail with a 500 (#393).
+const (
+	mapFileMax, mapSmallMax         = 8 << 20, 3 << 20
+	handoutFileMax, handoutSmallMax = 4 << 20, 2 << 20
+)
+
+// encUnder: m as a JPEG of at most max bytes, at mapQuality when it fits (nearly every picture), else at the first
+// lower quality that does (a big, noisy photo); errPortraitBig when even the lowest doesn't.
+func encUnder(m image.Image, max int) ([]byte, error) {
+	for _, q := range []int{mapQuality, 70, 58, 45} {
+		var buf bytes.Buffer
+		if err := jpeg.Encode(&buf, m, &jpeg.Options{Quality: q}); err != nil {
+			return nil, err
+		}
+		if buf.Len() <= max {
+			return buf.Bytes(), nil
+		}
+	}
+	return nil, errPortraitBig
+}
+
+// makeSized: makeMap with other long sides and limits (a handout, server/board_handouts.go: 2048 and 1024 px).
+func makeSized(src []byte, bigEdge, smallEdge, bigMax, smallMax int) (big, small []byte, w, h int, err error) {
 	img, format, err := decodeMap(src)
 	if err != nil {
 		return nil, nil, 0, 0, err
@@ -116,15 +138,10 @@ func makeSized(src []byte, bigEdge, smallEdge int) (big, small []byte, w, h int,
 			flat = nil
 		}
 	}
-	enc := func(m image.Image) ([]byte, error) {
-		var buf bytes.Buffer
-		err := jpeg.Encode(&buf, m, &jpeg.Options{Quality: mapQuality})
-		return buf.Bytes(), err
-	}
-	if big, err = enc(turned); err != nil {
+	if big, err = encUnder(turned, bigMax); err != nil {
 		return nil, nil, 0, 0, err
 	}
-	if small, err = enc(imaging.Fit(turned, smallEdge, smallEdge, imaging.Lanczos)); err != nil {
+	if small, err = encUnder(imaging.Fit(turned, smallEdge, smallEdge, imaging.Lanczos), smallMax); err != nil {
 		return nil, nil, 0, 0, err
 	}
 	return big, small, turned.Bounds().Dx(), turned.Bounds().Dy(), nil

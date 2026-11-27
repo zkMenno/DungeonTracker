@@ -2,6 +2,12 @@
  "about": "Intended differences for tools/test/engine-diff.js. Each entry: the issue that made the change, why, and regexes on kind (data, derive, text, state, state-text), fixture, path, old and new; a difference every given regex matches is approved. Keep the regexes as tight as the change: an entry that matches anything hides real differences.",
  "approved": [
   { "issue": 129, "why": "Metric texts: D&D Beyond's miles, inches and pounds in feature and item texts read in km, cm and kg (1.5 km a mile, 2.5 cm an inch, lbToKg)",
-    "kind": "^(text|state-text)$", "old": "^\\d+(\\.\\d+)? (miles?|inch(es)?|pounds?|lb)$", "new": "^\\d+(\\.\\d+)? (km|cm|kg)$" }
+    "kind": "^(text|state-text)$", "old": "^\\d+(\\.\\d+)? (miles?|inch(es)?|pounds?|lb)$", "new": "^\\d+(\\.\\d+)? (km|cm|kg)$" },
+  { "issue": 392, "why": "D.saveAll (the flat bonus to every saving throw) is now part of D, so death saves can add it",
+    "kind": "^derive$", "path": "^saveAll$", "old": "^\\(none\\)$", "new": "^-?\\d+$" },
+  { "issue": 392, "why": "compact(): damage parts that are a choice (D&D Beyond's \"Choose …\" restriction, Chromatic Orb) or the same dice under different conditions (Hunger of Hadar) become one part naming every type, marked ch: 1; the parts after it move up",
+    "kind": "^(data|derive)$", "fixture": "^ddb/90000000[23]$", "path": "^(c\\.)?spells\\.(13|41)\\.dmg\\.\\d+\\.(type|dice|up(\\.\\d+)*|ch)$" },
+  { "issue": 392, "why": "The Spells tab names every type of a choice spell (all six of Chromatic Orb's, not the first three), and Hunger of Hadar's types read as one part",
+    "kind": "^(text|state-text)$", "fixture": "^ddb/90000000[23]( #\\d+)?$", "path": "^tab spells @(43|254|356)$" }
  ]
 }

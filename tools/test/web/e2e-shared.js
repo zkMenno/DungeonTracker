@@ -61,9 +61,11 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
       }
       if (k === 'cond') {   // its OK button closes it for a viewer too (batch p review: condclose was blocked)
         const okb = await a.$('#hpedit [data-act="condclose"]'); if (okb) await okb.click({ timeout: 3000 }).catch(() => {});
-        await a.waitForTimeout(200); r.condOk = await a.evaluate(() => document.querySelector('#hpedit').hidden);
+        // #431: the drawer folds shut (170 ms, then a timer: src/engine/04-dice.js foldShut), so under load a fixed 200 ms
+        // wait read it still open. Wait for it to be shut instead.
+        r.condOk = await a.waitForFunction(() => document.querySelector('#hpedit').hidden, null, { timeout: 5000 }).then(() => true, () => false);
       }
-      await a.evaluate(() => closeDrawer()); await a.waitForTimeout(200);
+      await a.evaluate(() => closeDrawer()); await a.waitForFunction(() => document.querySelector('#hpedit').hidden, null, { timeout: 5000 }).catch(() => {});
     }
     r.same = await a.evaluate(b => JSON.stringify(S) === b, s0);
     ok('a viewer opens the HP, Core stats and Conditions drawers (Conditions\' OK closes it), and still can\'t change anything', r.hp === true && r.stats === true && r.cond === true && r.condOk === true && r.hpShown && r.dim && r.boxOff && r.same, r); }

@@ -145,12 +145,14 @@ let hdBusy = false;
 // restGen: bumped by every long rest; a hit-die roll still landing from before it doesn't spend a die or heal after the
 // rest restored them (edge-case hunt, 1 Nov 2026: a long rest during the animation lost a die)
 let restGen = 0;
-// Spends and rolls one hit die of a class during a short rest (heals d + CON, at least 0).
+// Spends and rolls one hit die of a class during a short rest: heals d + CON, at least 1 on 2024 rules, at least 0 on
+// 2014 (the class's edition; #392: 2024 healed 0 on a low roll with a negative CON).
 function rollHitDie(cls){
   const h = D.hitDice.find(x=>x.cls===cls); if (!h || hdLeft(h) <= 0 || hdBusy) return;
   hdBusy = true; cur = null; checkRoll = null;
   const sides = +h.die.slice(1), con = D.mod.con, from = S.hp, gen = restGen;
-  let v = r(sides), heal = Math.max(0, v + con), srv = null;   // the server's die once it answers (§23)
+  const least = ((DATA.classes || []).find(k => k.name === cls) || {}).ed === 2014 ? 0 : 1;
+  let v = r(sides), heal = Math.max(least, v + con), srv = null;   // the server's die once it answers (§23)
   const card = veil => '<span hidden data-heal></span><div class="head"><span class="title">{{menu.rest.hitDie cls='+esc(cls)+'}}</span><button class="x" data-act="close" aria-label="{{attr:menu.rest.close}}">×</button></div>'
     + '<div class="nums"><span class="n'+(veil?' still':'')+'">'+(veil?'?':'+'+heal)+'<small>{{menu.rest.hpHealed}}</small></span></div>'
     + '<div class="bd"><div class="ln"><span class="lb">{{menu.rest.hitDie2}}</span><span class="dc">1'+h.die+'</span> '+(veil?'<b class="die q">?</b>':dieF(v,'hd'))+' <span class="mod">'+sgn(con)+'</span> = <b>'+(veil?'?':heal)+'</b></div>'
@@ -159,7 +161,7 @@ function rollHitDie(cls){
   showRoll(card(true), false, 'next');
   // the same healing animation as potions and healing spells (the tent one if the die heals nothing)
   afterShared({ dice: [{n:1, s:sides}], mod: con, label: '{{plain:menu.rest.hitDie cls='+cls+'}}', kind: 'hitdie' },
-    (res, s2) => { srv = res ? res.srv : s2; if (res) { v = res.vals[0][0]; heal = Math.max(0, v + con); } },
+    (res, s2) => { srv = res ? res.srv : s2; if (res) { v = res.vals[0][0]; heal = Math.max(least, v + con); } },
     () => fx(heal > 0 ? 'heal' : 'rest', () => {
     hdBusy = false;
     if (gen !== restGen) return;   // a long rest came in between: it already restored everything

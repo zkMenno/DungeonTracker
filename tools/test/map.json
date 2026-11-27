@@ -32,15 +32,15 @@
     { "files": ["src/*.html", "src/spell-areas.json"], "tests": ["@web", "home-dice"] },
 
     { "files": ["web/board*", "web/map.js", "web/tablet*", "web/token-icons.svg", "web/bg-remove*"], "tests": ["e2e-board*", "e2e-join", "e2e-foevis", "e2e-hiddenrolls", "e2e-handouts", "e2e-bgremove", "e2e-tokenart", "e2e-monstericons*", "e2e-npcicons", "e2e-itemicons", "board-*"] },
-    { "files": ["web/dm*", "web/stats.js"], "tests": ["e2e-dm", "e2e-enemies", "e2e-foepic", "e2e-dminit", "e2e-turns", "e2e-campaigns", "e2e-verifyparty", "e2e-tables", "e2e-monstericons*", "e2e-boardhp", "e2e-boardfront"] },
+    { "files": ["web/dm*", "web/stats.js"], "tests": ["e2e-dm", "e2e-enemies", "e2e-foepic", "e2e-dminit", "e2e-turns", "e2e-campaigns", "e2e-verifyparty", "e2e-tables", "e2e-monstericons*", "e2e-boardhp", "e2e-boardfront", "codmscreentest", "e2e-codmscreen"] },
     { "files": ["web/admin*"], "tests": ["e2e-admin", "e2e-adminart", "admintest", "signinhardentest", "arttest"] },
     { "files": ["web/feedback*"], "tests": ["e2e-feedback", "feedbacktest"] },
     { "files": ["web/sw.template.js", "web/sw-register.js", "web/manifest.webmanifest"], "tests": ["e2e-sw", "e2e-offline", "e2e-install", "install-ua"] },
     { "files": ["web/help.js"], "tests": ["e2e-help", "e2e-helppage"] },
     { "files": ["web/**"], "tests": ["@web"], "fallback": true },
 
-    { "files": ["server/pb_hooks/board*", "server/board_*.go", "server/pb_hooks/scenes*", "server/pb_hooks/handouts*", "server/pb_hooks/monster_drawn.js", "server/pb_hooks/npc_drawn.js"], "tests": ["board*test", "handoutstest", "foevistest", "foepicstest", "jointest", "seatrulestest", "e2e-board*", "e2e-join", "e2e-foevis", "e2e-handouts", "e2e-hiddenrolls", "e2e-privseat", "board-*"] },
-    { "files": ["server/pb_hooks/table*", "server/live_pings.go", "server/realtime_guard.go"], "tests": ["rolltest", "recheck", "dmprooftest", "turntest", "livepingtest", "realtimeguardtest", "realtimeconntest", "seatrulestest", "jointest", "rollowntest", "e2e-tables", "e2e-turns", "e2e-rolls", "e2e-dminit", "e2e-handouts", "e2e-aim"] },
+    { "files": ["server/pb_hooks/board*", "server/board_*.go", "server/pb_hooks/scenes*", "server/pb_hooks/handouts*", "server/pb_hooks/monster_drawn.js", "server/pb_hooks/npc_drawn.js"], "tests": ["board*test", "handoutstest", "foevistest", "foepicstest", "jointest", "seatrulestest", "e2e-board*", "e2e-join", "e2e-foevis", "e2e-handouts", "e2e-hiddenrolls", "e2e-privseat", "board-*", "codmscreentest", "e2e-codmscreen"] },
+    { "files": ["server/pb_hooks/table*", "server/live_pings.go", "server/realtime_guard.go"], "tests": ["rolltest", "recheck", "dmprooftest", "turntest", "livepingtest", "realtimeguardtest", "realtimeconntest", "seatrulestest", "jointest", "rollowntest", "e2e-tables", "e2e-turns", "e2e-rolls", "e2e-dminit", "e2e-handouts", "e2e-aim", "codmscreentest", "e2e-codmscreen"] },
     { "files": ["server/pb_hooks/foes*"], "tests": ["foestest", "foeshardtest", "foesunchangedtest", "foepicstest", "boardquotatest", "e2e-enemies", "e2e-foepic"] },
     { "files": ["server/pb_hooks/mail_utils.js", "server/pb_hooks/ddb.pb.js", "src/text/emails*"], "tests": ["suotptest"] },
     { "files": ["server/pb_hooks/admin*", "server/pb_hooks/art*", "server/art_library.go"], "tests": ["admintest", "signinhardentest", "arttest", "e2e-admin", "e2e-adminart", "boardquotatest"] },

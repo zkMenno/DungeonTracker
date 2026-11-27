@@ -95,6 +95,7 @@ body.mode-grid .bgrid{background-color:var(--brass)}
    the face's bottom edge, a third of a square high (it scales with the board's zoom like the token), so copies stay apart (Goblin 1 and 2: G1, G2) */
 .blook{width:60%;height:60%;margin-bottom:14%;color:var(--ink);display:block}   /* lifted clear of the badge */
 .blook[hidden],.bbadge[hidden]{display:none}
+.btok.flip .bface img,.btok.flip .bface .blook{transform:scaleX(-1)}   /* #411: only the picture mirrors (never the initial, name, AC or HP bar); no animation */
 /* a book monster's own icon (#289, /monster-icons/): drawn for tokens, so a little bigger than the type icon; its mark's
    badge (crown, age, moon…) is filled with the enemy face's own colour */
 .blook.mon{width:74%;height:74%;margin-bottom:0;--tb:color-mix(in srgb,#B3261E 14%,var(--surface))}

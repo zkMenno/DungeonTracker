@@ -18,7 +18,6 @@ package main
 import (
 	"context"
 	"errors"
-	"io"
 	"net/http"
 	"time"
 
@@ -36,28 +35,9 @@ const (
 
 var errStickerFull = errors.New("stickers full")
 
-// readStickerUpload: the "name" part (if it comes first) and the "file" part, at most mapMaxBytes (+1 to tell).
+// readStickerUpload: the "name" part and the "file" part, in either order (board_handouts.go readFormUpload).
 func readStickerUpload(r *http.Request) (name string, file []byte, err error) {
-	mr, err := r.MultipartReader()
-	if err != nil {
-		return "", nil, err
-	}
-	for {
-		p, err := mr.NextPart()
-		if err != nil {
-			return name, nil, err
-		}
-		switch p.FormName() {
-		case "name":
-			b, _ := io.ReadAll(io.LimitReader(p, 4*stickerName+1))
-			name = string(b)
-		case "file":
-			b, err := io.ReadAll(io.LimitReader(p, mapMaxBytes+1))
-			p.Close()
-			return name, b, err
-		}
-		p.Close()
-	}
+	return readFormUpload(r, "name", 4*stickerName+1)
 }
 
 // stickerNameOf: as a handout title (plain, trimmed), at most stickerName characters

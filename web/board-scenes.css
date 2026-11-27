@@ -56,3 +56,5 @@
 .bscadd p{margin:0 0 8px}
 @media (hover:hover) and (pointer:fine){ .bskb:not(:disabled):hover{border-color:var(--brass)} }
 .bskb:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+/* a flipped sticker (#411): the picture mirrored left-right inside its turned box; no animation (DESIGN §3) */
+.bstk.fl>.bstke,.bstk.fl>img{transform:scaleX(-1)}

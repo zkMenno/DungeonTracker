@@ -20,6 +20,7 @@
 //   • GET /api/board/sticker/{table}/{id}?token=<file token>: the picture of the DM's own sticker id, for whoever reads
 //       that table's board while it lies there, and the DM always (their list). Anything else: 404.
 // Rate: the board's own (240 a minute per account, board_hooks.js access), plus /api/board/ per address.
+// Cron board-scene-undo-cleanup (daily, 04:47): Undo copies older than a day go, every DM's (#393).
 
 routerAdd("POST", "/api/board/scene", (e) => {
   const B = require(`${__hooks}/board_hooks.js`), S = require(`${__hooks}/scenes_utils.js`);
@@ -171,3 +172,11 @@ routerAdd("POST", "/api/board/sticker", (e) => {
 }, $apis.requireAuth("users"));
 
 routerAdd("GET", "/api/board/sticker/{table}/{id}", (e) => require(`${__hooks}/scenes_utils.js`).pic(e));
+
+// A load's Undo copy is kept a day (scenes_utils.js UNDO_MS). Before #393 an old one went only at that DM's next save
+// or load, so a DM who never came back kept its map copies on the server for good. Once a day, every DM's: at most
+// 200 a run (each delete takes its map files with it), the rest the next day.
+cronAdd("board-scene-undo-cleanup", "47 4 * * *", () => {
+  const cut = new Date(Date.now() - require(`${__hooks}/scenes_utils.js`).UNDO_MS).toISOString().replace("T", " ");
+  for (const r of $app.findRecordsByFilter("board_scenes", "kind = 'undo' && updated < {:c}", "", 200, 0, { c: cut })) { try { $app.delete(r); } catch (_) {} }
+});

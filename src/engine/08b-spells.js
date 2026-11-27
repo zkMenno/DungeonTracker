@@ -47,8 +47,8 @@ function spellRollLine(sp){
   if (groups.length) out.push(groups.map(g => diceTxt(g.x)+(g.mod ? sgn(g.mod) : '')+' '+(g.heal ? '💚' : g.type.split(' / ').map(t => dmgIcon(t)).join(''))+' '+esc(g.type||'')).join(' + ')+(groups[0].heal ? ' healing' : ''));
   return out.join(', ');
 }
-// The dice groups a spell rolls at slot level lvl: [{x: {n, d, flat}, mod, type, heal}]. Damage types are one
-// group when the options share a die (Chromatic Orb: "Acid / Cold / …"); healing adds the casting modifier if the
+// The dice groups a spell rolls at slot level lvl: [{x: {n, d, flat}, mod, type, heal}]. Each damage part is a group
+// (Flame Strike: fire + radiant); a choice of types is one group (Chromatic Orb: "Acid / Cold / …", #392); healing adds the casting modifier if the
 // spell says so. Save spells with several beams roll them all together; attack spells roll per beam. Agonizing
 // Blast adds the casting modifier to Eldritch Blast. Empowered Evocation (School of Evocation, Wizard 10, both
 // editions; D.empEvo from the Wizard module) adds INT to ONE damage roll of a Wizard evocation spell: here when the
@@ -60,11 +60,27 @@ function spellGroups(sp, lvl){
   if (sp.heal) { const x = spellDice(sp.heal, sp, lvl); return x ? [{x, mod: sp.heal.mod ? st.mod : 0, type:'', heal:true}] : []; }
   const ds = sp.dmg || [];
   if (!ds.length) return [];
-  const same = ds.every(g => g.dice === ds[0].dice);
+  const parts = dmgParts(sp, ds);
   const agon = sp.name === 'Eldritch Blast' && (DATA.classOpts || (DATA.maneuvers||[]).map(m => m.name)).some(n => /^Agonizing Blast/.test(n)) ? st.mod : 0;
   const evo = empEvo(sp) && !(sp.attack && spellCount(sp, lvl) > 1) ? D.mod.int : 0;
-  return (same ? [ds[0]] : ds).map((g, i) => { const x = spellDice(g, sp, lvl); if (x && times > 1) { x.n *= times; x.flat *= times; }
-    return {x, mod: i === 0 ? agon + evo : 0, type: same ? ds.map(z => z.type).join(' / ') : g.type}; }).filter(g => g.x);
+  return parts.map((g, i) => { const x = spellDice(g, sp, lvl); if (x && times > 1) { x.n *= times; x.flat *= times; }
+    return {x, mod: i === 0 ? agon + evo : 0, type: g.type}; }).filter(g => g.x);
+}
+// A spell's damage parts as rolls (#392: Flame Strike's 4d6 fire + 4d6 radiant rolled 4d6 once). A part compact()
+// marked as a choice (ch: D&D Beyond's "Choose …") is one roll naming its types. Parts with the same dice and no
+// such mark are a sum when the spell's text names those dice once per part ("4d6 fire damage and 4d6 radiant damage"),
+// and a choice of types otherwise (an older sheet's Chromatic Orb, "3d8 damage of the chosen type"): one roll then.
+function dmgParts(sp, ds){
+  const txt = String(sp.text || ''), seen = new Set(), out = [];
+  const times = dice => (txt.match(new RegExp('\\b' + String(dice).replace(/[+]/g, '\\+') + '\\b', 'gi')) || []).length;
+  ds.forEach(g => {
+    if (g.ch) { out.push(g); return; }
+    if (seen.has(g.dice)) return;
+    const same = ds.filter(z => !z.ch && z.dice === g.dice);
+    if (same.length > 1 && times(g.dice) < same.length) { seen.add(g.dice); out.push({ ...g, type: same.map(z => z.type).join(' / ') }); }
+    else out.push(g);
+  });
+  return out;
 }
 // ── Concentration ──────────────────────────────────────────────────────────────────────────────────────────
 let concOpen = false;   // the fold-out list of concentration spells is open
@@ -615,7 +631,7 @@ function boardPlace(name, lvl){
   const dmg = (sp.dmg || [])[0];
   const pl = { c: window.SHEET.character ? window.SHEET.character.id : '', sp: sp.name, lvl: +lvl || sp.level, base: sp.level,
     sh: sp.aoe ? String(sp.aoe[0] || '').toLowerCase() : '', ft: sp.aoe ? +sp.aoe[1] || 0 : 0, origin: String(sp.origin || '').toLowerCase(),
-    conc: !!sp.conc, save: sp.save ? ABIL[sp.save - 1] : '', dmg: dmg ? String(dmg.type || '').toLowerCase() : '',
+    conc: !!sp.conc, save: sp.save ? ABIL[sp.save - 1] : '', dmg: dmg ? String(dmg.type || '').toLowerCase().split(' / ')[0] : '',
     // (#346: the save's DC and whether a success halves the damage, for the board's Ask for saves)
     dc: sp.save ? spellStats(sp).dc : 0, half: !!sp.save && (/half as much|half damage|half the damage/i.test(sp.text||'') || (!sp.level && !!D.potent)),
     // the D&D Beyond Extras that may be what this spell brings (Find Familiar's owl): its HP then stays on this sheet (P2-3 a)

@@ -6,7 +6,7 @@
    PACK.* and degrades gracefully when an optional hook is missing.
 
    Pack functions run lazily (at render time), so they may use engine globals: D (derived sheet),
-   DATA (raw D&D Beyond data), S (play state), sgn, esc, toolBonus, oilDC, comboCard, fmtTip, classEmo…
+   DATA (raw D&D Beyond data), S (play state), sgn, esc, toolBonus, oilDCnow(), comboCard, fmtTip, classEmo…
    Never touch those at the top level of a pack script — #main hasn't run yet.
 
    REQUIRED

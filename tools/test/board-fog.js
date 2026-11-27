@@ -78,6 +78,9 @@ r = F.split([ch, g2], [g3], idx, grid, ['gob2', 'gob3']);
 ok('one the fog no longer covers comes back, after the others', r.tokens.map(t => t.id).join() === [ch.id, 'gob2', 'gob3'].join() && !r.hid.length, r);
 r = F.split([ch, g2], [g1], idx, grid, ['gob2']);
 ok('an enemy out of the fight (or Hidden) leaves both lists', !r.tokens.some(t => t.id === 'gob1') && !r.hid.length, r);
+// a flipped enemy (#411) stays flipped going under the fog and staying there (the hidden copy is rebuilt field by field)
+r = F.split([ch, Object.assign({}, g1, { fl: true })], [Object.assign({}, g3, { x: 4, fl: true })], idx, grid, ['gob1', 'gob3']);
+ok('a flipped enemy going under fog, and one staying under it, stay flipped (#411)', r.hid.length === 2 && r.hid.every(t => t.fl === true), r.hid);
 r = F.split([ch, g1], [Object.assign({}, g1, { x: 30 })], idx, grid, ['gob1']);
 ok('the same enemy twice: the board\'s one counts', r.hid.length === 1 && !r.tokens.some(t => t.id === 'gob1'), r);
 ok('a fogged token keeps only a token\'s own keys', JSON.stringify(Object.keys(F.split([], [Object.assign({ extra: 1 }, g1)], idx, grid, ['gob1']).hid[0]).sort()) === JSON.stringify(['id', 'k', 'sp', 'sz', 'x', 'y']));

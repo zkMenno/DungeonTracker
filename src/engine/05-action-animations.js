@@ -19,7 +19,7 @@ const dmgIcon = t => DMG_ICON[String(t||'').toLowerCase().split(/[ /]/)[0]] || '
 // a damage-type tag for a weapon card: icon and lower-case name ('' when there is no type)
 const dmgTag = t => t ? '<span class="dtag">'+dmgIcon(t)+' '+esc(String(t).toLowerCase())+'</span>' : '';
 // the main element of a spell (healing counts as its own)
-const spellEl = x => x.heal ? 'heal' : ((x.dmg||[])[0]||{}).type || '';
+const spellEl = x => x.heal ? 'heal' : String(((x.dmg||[])[0]||{}).type || '').split(' / ')[0];   // (a choice of types, #392: the first)
 // emoji for a spell: healing, its element, attack or generic
 const spellIcon = x => x.heal ? '💚' : dmgIcon(spellEl(x)) || (x.attack ? '🎯' : (x.dmg||[]).length ? '💥' : '✨');
 // The bursts by kind: d = how long it plays (ms), html() = what it shows. Read at play time, so a burst can use

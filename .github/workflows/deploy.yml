@@ -135,6 +135,19 @@ jobs:
       - name: Check the new build answers
         if: steps.look.outputs.exists == 'true'
         run: bash tools/deploy-wait.sh "$PUBLIC_URL" "$TARGET"
+      # IndexNow (#433): tells Bing (and through it ChatGPT search), Yandex and others that the public pages in
+      # web/sitemap.xml may have changed. A few seconds inside this job, so no extra billed minute. The key is public by
+      # design (the file web/<key>.txt proves the site is ours). Never fails the deploy: live is already up.
+      - name: Tell IndexNow
+        if: steps.look.outputs.exists == 'true'
+        continue-on-error: true
+        env:
+          INDEXNOW_KEY: 0d8b512f764c42ccf528c90b34c16cc3
+        run: |
+          urls=$(grep -o '<loc>[^<]*</loc>' web/sitemap.xml | sed 's/<[^>]*>//g' | jq -R . | jq -sc .)
+          body=$(jq -nc --arg k "$INDEXNOW_KEY" --argjson u "$urls" '{host:"dungeontracker.com", key:$k, keyLocation:("https://dungeontracker.com/"+$k+".txt"), urlList:$u}')
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 -H 'Content-Type: application/json; charset=utf-8' -d "$body" https://api.indexnow.org/IndexNow) || code="no answer"
+          echo "IndexNow answered $code for $(jq length <<<"$urls") pages (200 or 202: accepted)"
   # Sunday: skip the browser tests when main's commit already passed a scheduled browser run.
   browser-due:
     if: github.event_name == 'schedule'

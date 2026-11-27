@@ -249,8 +249,13 @@ onRecordUpdateRequest((e) => {
   // the same length cap as a new note, unless the text didn't change (ticking an old long to-do stays possible)
   if (!e.hasSuperuserAuth() && e.record.getString("text").length > 10000 && e.record.getString("text") !== e.record.original().getString("text")) throw new BadRequestError("{{plain:server.ddb.noteTooLong}}");
   e.record.set("by", e.record.original().getString("by"));
-  // the DM's pin and "edited by the DM" stay as they were (only POST /api/journal/party sets them, #339)
-  if (!e.hasSuperuserAuth()) { e.record.set("pinned", e.record.original().getBool("pinned")); e.record.set("dm_edit", e.record.original().getBool("dm_edit")); }
+  // the DM's pin and "edited by the DM" stay as they were (only POST /api/journal/party sets them, #339), except that an
+  // author who rewrites the entry makes the words theirs again: the DM's mark goes (#410 item 3). (The DM's own
+  // correction goes through that route, not this request, so this is always the author.)
+  if (!e.hasSuperuserAuth()) {
+    const o = e.record.original(), rewrote = e.record.getString("text") !== o.getString("text");
+    e.record.set("pinned", o.getBool("pinned")); e.record.set("dm_edit", o.getBool("dm_edit") && !rewrote);
+  }
   e.next(); }, "notes");
 
 // ── Email codes double as sign-up ──────────────────────────────────────────────────────────────────────────

@@ -249,4 +249,51 @@ s, r = scene({'op': 'delete', 'id': SC}); check('the DM deletes a scene', s == 2
 s, r = stick({'op': 'forget', 'id': OWN}); check('the DM deletes their sticker picture: off their boards too', s == 200 and r['items'] == [] and not any(x['s'].startswith('u:') for x in board().get('stickers', [])), [r, board().get('stickers')])
 check('…and nobody gets the picture any more', pic_status(ta) == 404 and pic_status(td) == 404)
 
+# ── What a scene keeps (#393): Hide Bloodied, "Reveal around heroes" (a shown and a hidden map), Tiny tokens ──────
+T3, C3 = table('Scenes three'); T4, C4 = table('Scenes four')
+for c in (C3, C4): req('POST', '/api/tables/join', {'code': c, 'character': ca['id']}, ta)
+s, r = lay({'grid': {'sq': 100, 'ox': 0, 'oy': 0, 'show': True}}, T3); B3 = r['board']['id']
+s, r = lay({'grid': {'sq': 100, 'ox': 0, 'oy': 0, 'show': True}}, T4); B4 = r['board']['id']
+upmap(T3, td, jpeg(800, 600)); upmap(T3, td, jpeg(640, 480))
+MS = sorted(maps(B3), key=lambda m: m['order']); MA, MB = MS[0]['id'], MS[1]['id']
+req('POST', '/api/foes/fight', {'table': T3, 'fight': {'types': {'gob1': gob}, 'num': {}, 'lair': False, 'hb': True, 'init': {},
+    'copies': [{'id': 'hbboss', 't': 'gob1', 'name': 'Bloody', 'max': 7, 'hp': 2, 'hb': True}]}}, td)
+s, r = lay({'place': [{'k': 'f', 'id': 'hbboss', 'x': 2, 'y': 2, 'sz': 1, 'sp': 6, 'ti': True}, {'k': 'c', 'id': ca['id'], 'x': 4, 'y': 2, 'sz': 1, 'sp': 6, 'ti': True}]}, T3)
+s1, _ = req('POST', '/api/board/fog', {'table': T3, 'reveal': {MA: {'m': 12, 'dv': True}, MB: {'m': 6, 'dv': False}}}, td)
+s2, _ = lay({'maps': [{'id': MB, 'hidden': True}]}, T3)
+check('set-up: Hide Bloodied on, reveal on two maps (the second then hidden), a Tiny enemy and a Tiny hero', s == 200 and s1 == 200 and s2 == 200
+      and all(t.get('ti') for t in r['board']['tokens']), [s, s1, s2, r.get('board', {}).get('tokens')])
+s, r = scene({'op': 'save', 'name': 'Bloody den'}, td, T3); SC3 = (r.get('item') or {}).get('id', '')
+check('the DM saves it as a scene', s == 200 and SC3, [s, r])
+req('POST', '/api/foes/fight', {'table': T4, 'fight': {'types': {}, 'num': {}, 'lair': False, 'init': {}, 'copies': []}}, td)
+s, r = scene({'op': 'load', 'id': SC3}, td, T4); nb = r.get('board') or {}
+m4 = sorted(maps(B4), key=lambda m: m['order']); f4 = req('GET', '/api/foes/fight?table=' + T4, tok=td)[1]
+check('…and loads it at a table without Hide Bloodied: the fight has it on now', s == 200 and f4['fight'].get('hb') is True, [s, f4.get('fight')])
+check('…the boss still hides its own Bloodied', any(c.get('hb') is True for c in f4['fight']['copies']), f4['fight']['copies'])
+rv = dict((f4.get('fogged') or {}).get('mr') or {}); rv.update(nb.get('reveal') or {})
+check('…"Reveal around heroes" on both new maps, at their radius', len(m4) == 2 and rv.get(m4[0]['id']) == {'m': 12, 'dv': True} and rv.get(m4[1]['id']) == {'m': 6, 'dv': False}, [rv, [m['id'] for m in m4]])
+check('…players read only the shown map\'s (the hidden one\'s stays the DM\'s)', len(m4) == 2 and (board(B4).get('reveal') or {}) == {m4[0]['id']: {'m': 12, 'dv': True}}, board(B4).get('reveal'))
+check('…the enemy and the hero are still Tiny', len([t for t in nb.get('tokens', []) if t.get('ti') is True]) == 2, nb.get('tokens'))
+s, r = scene({'op': 'undo'}, td, T4); f4 = req('GET', '/api/foes/fight?table=' + T4, tok=td)[1]['fight']
+check('Undo: the table\'s own fight is back, Hide Bloodied off again', s == 200 and not f4.get('hb') and f4['copies'] == [], f4)
+
+# ── The co-DM sees a sticker picture under fog (#393), the Undo copies go every day ─────────────────────────────
+s, r = upsticker(td, png(64, 64), 'Altar'); OWN3 = r.get('id', '')
+lay({'maps': [{'id': MB, 'hidden': False}]}, T3)
+s, r = stick({'op': 'put', 'st': {'s': 'u:' + OWN3, 'x': 1, 'y': 1}}, td, T3)
+def allfog(w, h, MAXC=128):   # every cell of a w × h map fogged (board_fog.js cells and its run lengths)
+    c = max(1, -(-max(w, h) // MAXC)); return '0.' + b36(-(-w // c) * -(-h // c))
+s2, r2 = req('POST', '/api/board/fog', {'table': T3, 'fog': {MA: allfog(800, 600)}}, td)
+s3, _ = req('POST', '/api/tables/codm', {'table': T3, 'character': ca['id']}, td)
+check('set-up: the DM\'s own sticker lies under fog, the seated player is co-DM', s == 200 and s2 == 200 and s3 == 200 and 'u:' + OWN3 in json.dumps(r2.get('fogged')), [s, s2, s3, r2.get('fogged')])
+def pic3(tok):
+    try: return urllib.request.urlopen(B + '/api/board/sticker/%s/%s?token=%s' % (T3, OWN3, ftok(tok))).status
+    except urllib.error.HTTPError as e: return e.code
+check('…the co-DM gets its picture (they see what\'s under fog)', pic3(ta) == 200, pic3(ta))
+s, r = req('GET', '/api/crons', tok=_su())
+check('a daily clean-up of the scene Undo copies is set up', s == 200 and any(c.get('id') == 'board-scene-undo-cleanup' for c in (r or [])), [s, r])
+scene({'op': 'load', 'id': SC3}, td, T4)
+s, _ = req('POST', '/api/crons/board-scene-undo-cleanup', tok=_su())
+check('…it runs, and keeps an Undo under a day old', s in (200, 204) and scene({'op': 'list'}, td, T4)[1].get('undo') is True, s)
+
 print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
