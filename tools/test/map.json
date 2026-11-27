@@ -23,7 +23,7 @@
     { "files": ["src/engine/21-sync.js"], "tests": ["e2e-merge", "e2e-retry", "e2e-copy", "playrevtest"] },
     { "files": ["src/engine/03-play-state.js"], "tests": ["e2e-retry", "e2e-notequeue", "e2e-signin-save", "playrevtest", "e2e-signout"] },
     { "files": ["src/engine/23-shared-rolls.js", "src/engine/23b-turns.js", "src/engine/23c-handouts.js", "src/dm-dice-api.js"], "tests": ["e2e-tables", "e2e-turns", "e2e-dminit", "e2e-hiddenrolls", "e2e-handouts", "e2e-dm", "rolltest", "turntest", "rollowntest", "e2e-aim"] },
-    { "files": ["src/engine/06-3d-dice.js", "src/engine/06b-throw-dice.js", "src/engine/06d-sounds.js", "src/engine/18b-dice-maker.js", "src/dice-standalone.js", "src/home-dice-api.js", "src/bgdice.html"], "tests": ["home-dice", "dice-custom", "throw", "sounds", "dice-nowebgl", "e2e-home320"] },
+    { "files": ["src/engine/06-3d-dice.js", "src/engine/06b-throw-dice.js", "src/engine/06d-sounds.js", "src/engine/18b-dice-maker.js", "src/dice-standalone.js", "src/home-dice-api.js", "src/bgdice.html"], "tests": ["home-dice", "dice-custom", "throw", "throw-errors", "sounds", "dice-nowebgl", "e2e-home320"] },
     { "files": ["src/engine/18c-portrait.js"], "tests": ["e2e-portrait", "portraittest"] },
 
     { "files": ["src/text/**"], "tests": ["text-safety", "escape-text", "notes-dialogs", "e2e-legal", "e2e-help", "e2e-helppage", "privacytest", "e2e-ux"] },
@@ -31,7 +31,7 @@
     { "files": ["src/*.html", "src/spell-areas.json"], "tests": ["@web", "home-dice"] },
 
     { "files": ["web/board*", "web/map.js", "web/tablet*", "web/token-icons.svg", "web/bg-remove*"], "tests": ["e2e-board*", "e2e-join", "e2e-foevis", "e2e-hiddenrolls", "e2e-handouts", "e2e-bgremove", "e2e-tokenart", "e2e-monstericons*", "e2e-npcicons", "e2e-itemicons", "board-*"] },
-    { "files": ["web/dm*", "web/stats.js"], "tests": ["e2e-dm", "e2e-enemies", "e2e-foepic", "e2e-dminit", "e2e-turns", "e2e-campaigns", "e2e-verifyparty", "e2e-tables", "e2e-monstericons*", "e2e-boardhp"] },
+    { "files": ["web/dm*", "web/stats.js"], "tests": ["e2e-dm", "e2e-enemies", "e2e-foepic", "e2e-dminit", "e2e-turns", "e2e-campaigns", "e2e-verifyparty", "e2e-tables", "e2e-monstericons*", "e2e-boardhp", "e2e-boardfront"] },
     { "files": ["web/admin*"], "tests": ["e2e-admin", "e2e-adminart", "admintest", "signinhardentest", "arttest"] },
     { "files": ["web/feedback*"], "tests": ["e2e-feedback", "feedbacktest"] },
     { "files": ["web/sw.template.js", "web/sw-register.js", "web/manifest.webmanifest"], "tests": ["e2e-sw", "e2e-offline", "e2e-install", "install-ua"] },

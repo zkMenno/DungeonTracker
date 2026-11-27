@@ -187,8 +187,20 @@ function thSimulate(objs, v, box){
 //          die keeps its pose; without face it rests on a random face as usual
 //   k      its size relative to the others (the tray draws a d4 a little bigger); opt.dieK: the dice's size in px
 //          (see dieK below), to match the pictures
+// A failure while the dice are being set up (a lost WebGL context, a die that can't be built) must never leave the
+// overlay, which takes every touch, on screen with the roll unfinished (#394): what was added goes, and the automatic
+// throw plays instead (it falls back to the flat dice itself).
 function throwDice(dice, done, opt){
   if (!d3Ready()) return dice3d(dice, done);
+  const added = [];
+  try { return throwDiceIn(dice, done, opt, added); }
+  catch (e) {
+    for (const x of added) { try { if (x.die) D3.scene.remove(x.die); else x.remove(); } catch (_) {} }
+    try { console.error(e); } catch (_) {}
+    return dice3d(dice, done);
+  }
+}
+function throwDiceIn(dice, done, opt, added){
   const T = THREE, W = window.innerWidth, Hh = window.innerHeight, fine = matchMedia('(pointer:fine)').matches;
   d3Size(W, Hh);   // (§6: only when the screen size changed)
   D3.cam.aspect = W / Hh; D3.cam.updateProjectionMatrix();
@@ -203,7 +215,7 @@ function throwDice(dice, done, opt){
     + '<span class="throwwhat">'+thWhatHtml(dice)+'</span></span>'
     + '<small>'+(fine ? '{{rolls.throw.clickOrPressEnter}}' : '{{rolls.throw.tapForAnAutomatic}}')+'</small></span>'
     + '<button type="button" class="btn small throwskip">{{rolls.throw.rollForMe}}</button>';
-  wrap.appendChild(hint); document.body.appendChild(wrap);
+  wrap.appendChild(hint); document.body.appendChild(wrap); added.push(wrap);
   try { wrap.focus({preventScroll:true}); } catch(_){}
   const visH = 2 * Math.tan(T.MathUtils.degToRad(17.5)) * 12, px = visH / Hh;   // world units per pixel
   // ── Where the dice rest ──
@@ -233,7 +245,7 @@ function throwDice(dice, done, opt){
     const rest = tw !== null ? thFace(d.s, Math.round(f.face)).premultiply(new T.Quaternion().setFromEuler(new T.Euler(tw * .12, -tw * .1, tw)))
       : thFace(d.s, 1 + Math.floor(Math.random() * d.s)).premultiply(new T.Quaternion().setFromEuler(new T.Euler(
         (Math.random() - .5) * .5, (Math.random() - .5) * .5, (Math.random() - .5) * 2 * Math.PI))), q = rest.clone();
-    die.scale.setScalar(sz); die.position.set(x, y, 0); die.quaternion.copy(q); D3.scene.add(die);
+    die.scale.setScalar(sz); die.position.set(x, y, 0); die.quaternion.copy(q); D3.scene.add(die); added.push({ die });
     return { die, mat, d, fin, r: size, sz, hx: x, hy: y, x, y, z: 0, rest, q, ph: Math.random() * 6, landed: 0, path: null, stop: 0 };
   });
   // state: 'wait' (resting), 'hold' (being dragged), 'fly' (thrown), 'gone' (cleaned up)
@@ -248,6 +260,12 @@ function throwDice(dice, done, opt){
   // a gentle toss up the table; lively ("Roll for me", Escape) = a firmer one, a little to either side.
   const launch = (vs, lively) => {
     if (mode !== 'wait' && mode !== 'hold') return;
+    try { launchIn(vs, lively); } catch (e) {   // the throw couldn't be worked out: clear up, the roll still finishes (#394)
+      if (mode !== 'gone') { teardown(); wrap.remove(); done(); }
+      try { console.error(e); } catch (_) {}
+    }
+  };
+  const launchIn = (vs, lively) => {
     let vx = vs.x * 1000 * px * .55, vy = -vs.y * 1000 * px * .55, sp = Math.hypot(vx, vy);
     if (lively || sp < TH.vMin * .6) { const a = Math.PI/2 + (Math.random() - .5) * (lively ? 1 : .7);
       sp = lively ? TH.vMin * 2.6 + Math.random() * 2.4 : TH.vMin * 1.6 + Math.random() * 1.5; vx = Math.cos(a) * sp; vy = Math.sin(a) * sp; }

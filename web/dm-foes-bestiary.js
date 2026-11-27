@@ -70,8 +70,10 @@
       + '<button type="button" class="btn" id="foepicup"' + (S.picBusy ? ' disabled' : '') + '>' + (has ? '{{home.dm.foes.picChange}}' : '{{home.dm.foes.picAdd}}') + '</button></div>'
       + '<span class="small muted">{{home.dm.foes.picHelp}}</span>' + st + '</div>';
   }
+  // read again when the form opens after 90 s: the addresses carry a file token, and PocketBase's run out after about
+  // 3 minutes (#394: a picture opened later showed nothing)
   async function loadPics(){
-    if (S.picsLoaded || !H.pb || !H.pb.authStore.isValid) return; S.picsLoaded = true;
+    if ((S.picsLoaded && Date.now() - (S.picsAt || 0) < 90000) || !H.pb || !H.pb.authStore.isValid) return; S.picsLoaded = true; S.picsAt = Date.now();
     try {
       const list = await H.pb.collection('foe_pics').getFullList({ requestKey: null });
       const tok = list.length ? await H.pb.files.getToken({ requestKey: null }) : '';

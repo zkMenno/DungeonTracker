@@ -94,7 +94,7 @@
   const st = {
     me: '', isDm: false, coDm: false, role: '', dmId: '', name: '', members: [],   // members: [{character, name}] from GET /api/tables
     mine: '', seatUser: {},                                 // your character here; account id → its seat (whoName)
-    board: null, maps: [], fileToken: '', chars: {},        // chars: character id → {rec, D, play, playId, rev, pic}
+    board: null, maps: [], fileToken: '', fileTokenAt: 0, chars: {},   // chars: character id → {rec, D, play, playId, rev, pic}
     fight: null, fightV: 0, turns: null, live: false, started: false,
     view: { x: 0, y: 0, z: 1 }, follow: false, mode: '',    // mode: '' | 'grid' | 'corners' | 'maps'
     corners: [], pop: null, panel: '', mapSel: '', dragging: null, feed: '', ask: null,
@@ -221,9 +221,9 @@
   }
   // several enemies' HP in one fight save (fightChange changes one copy)
   async function fightChangeMany(fn) {
-    try { const r = await pb.send('/api/foes/fight?table=' + encodeURIComponent(TID), { requestKey: null }); st.fight = r.fight; } catch (e) { toast(errText(e), 'bad'); return; }
+    let v; try { const r = await pb.send('/api/foes/fight?table=' + encodeURIComponent(TID), { requestKey: null }); st.fight = r.fight; v = r.v; } catch (e) { toast(errText(e), 'bad'); return; }
     (st.fight.copies || []).forEach(fn);
-    try { const r = await api('/api/foes/fight', { table: TID, fight: st.fight }); st.fight = r.fight; st.fightV = r.v; drawTokens(); paintTray(); }
+    try { const r = await api('/api/foes/fight', { table: TID, fight: st.fight, v }); st.fight = r.fight; st.fightV = r.v; drawTokens(); paintTray(); }
     catch (e) { toast(errText(e), 'bad'); readFight(); }
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ask]'); if (b && b.closest('#bsaves')) askAct(b.dataset.ask, b); });
@@ -323,7 +323,7 @@
     const hp = s && Number.isFinite(+s.hp) ? Math.min(Math.max(0, +s.hp), ch.D.hpMax) : ch.D.hpCur;
     const cond = s ? CONDS.filter(c => s.cond && s.cond[c[0]]).map(c => c[0]) : CONDS.filter(c => (ch.rec.data.conditions || []).includes(c[1])).map(c => c[0]);
     const mine = ch.rec.owner === st.me;
-    return { ac: +ch.D.ac > 0 ? +ch.D.ac : +(st.acs || {})[t.id] > 0 ? +st.acs[t.id] : null, name, pic: ch.pic || '', foe: false, readable: true, hp, max: ch.D.hpMax, temp: s ? Math.max(0, +s.temp || 0) : Math.max(0, +(ch.rec.data.hp || {}).temp || 0),
+    return { ac: +ch.D.ac > 0 ? +ch.D.ac : +(st.acs || {})[t.id] > 0 ? +st.acs[t.id] : null, name, pic: ch.rec && ch.rec.portrait && st.fileToken ? pb.files.getURL(ch.rec, ch.rec.portrait, { token: st.fileToken }) : ch.pic || '', foe: false, readable: true, hp, max: ch.D.hpMax, temp: s ? Math.max(0, +s.temp || 0) : Math.max(0, +(ch.rec.data.hp || {}).temp || 0),
       cond, tm: tmOf(s && s.ctm), conc: s && s.conc ? s.conc : null, bloodied: hp > 0 && hp * 2 < ch.D.hpMax, down: hp <= 0, ring: ringOf(t.id), mine, mayEdit: mine || st.isDm };
   }
   // A summon (#258, P2-3 a): a D&D Beyond creature's HP is its caster's companion on the sheet (play state.pet, §12c),
@@ -371,6 +371,9 @@
     return true;
   }
   const mayHistory = () => st.live && !!st.board && !SPEC() && (st.isDm || !st.board.locked);
+  // Turn mode (Menno, 26 Nov; #389 on the server, #394 here): only the DM, the co-DM and the player whose turn it is
+  // step the history, so everyone else's Undo and Redo are greyed out
+  const turnHistory = () => st.isDm || !turnsOn() || (!!st.mine && !TABLET && activeChar() === st.mine);
   // In a fight, how far the active token may still go this turn (server: board_utils.js applyMove): walk squares left,
   // and with Dash (twice its speed, once a turn: a turn that already went past its speed has dashed). null outside a
   // fight, for the DM's own moves (never limited) and for a token that isn't the active one.
@@ -553,7 +556,7 @@
     el.style.width = (at.w * sq) + 'px'; el.style.height = (at.h * sq) + 'px';
     el.dataset.col = COVER_COLS.includes(at.col || c.col) ? (at.col || c.col) : 'night';
     el.classList.toggle('circle', c.sh === 'circle'); el.classList.toggle('sel', sel); el.classList.toggle('mov', mayMoveCover());
-    const want = sel ? ['nw', 'ne', 'sw', 'se'] : [];
+    const want = sel && st.isDm && st.live ? ['nw', 'ne', 'sw', 'se'] : [];   // the handles only where they work (the resize below; #394: a screen saw them)
     if (el.querySelectorAll('.bch').length !== want.length) el.innerHTML = want.map(h => '<span class="bch ' + h + '" data-h="' + h + '"></span>').join('');
   }
   // where a drag of cover c puts it: whole move (dx, dy in screen px), or a resize from handle h; half-square steps
@@ -773,7 +776,12 @@
         el = document.createElement('button'); el.type = 'button'; el.className = 'btok'; el.dataset.id = t.id;
         el.innerHTML = '<span class="bface"><img alt="" draggable="false" hidden><span class="bini" aria-hidden="true"></span><svg class="blook" aria-hidden="true" hidden><use></use><use class="bmark2"></use><use class="bmark"></use></svg></span><span class="bbadge" aria-hidden="true" hidden></span><span class="bhp" aria-hidden="true"><i></i></span><span class="bconds" aria-hidden="true"></span><span class="bac" aria-hidden="true" hidden></span><span class="bsz" aria-hidden="true" hidden></span>';
         // a picture that won't load (D&D Beyond unreachable, an old address) shows the initial instead
-        const im = el.querySelector('img'); im.addEventListener('error', () => { im.dataset.bad = im.getAttribute('src') || ''; im.hidden = true; paintToken(el, (st.board.tokens || []).find(x => x.id === el.dataset.id) || t); });
+        // one with a file token (#394) first gets a second try with a fresh token: the one it had may have run out
+        const im = el.querySelector('img'); im.addEventListener('error', () => {
+          const k = im.dataset.k || '', again = /[?&]token=/.test(im.getAttribute('src') || '') && im.dataset.retry !== k;
+          im.hidden = true; im.dataset.k = '';
+          if (again) { im.dataset.retry = k; st.fileTokenAt = 0; freshToken(); return; }
+          im.dataset.bad = k; paintToken(el, (st.board.tokens || []).find(x => x.id === el.dataset.id) || t); });
         box.appendChild(el);
       }
       if (st.dragging && st.dragging.id === t.id && st.dragging.moved) continue;   // under the finger: the drag places it
@@ -855,10 +863,13 @@
     el.classList.toggle('fogd', !!t.fog);   // the DM's board: an enemy under fog (#338), hidden from players
     el.setAttribute('aria-label', label(t, i) + (showAc ? ', {{plain:board.tokens.acTag n=' + i.ac + '}}' : '') + (st.sel.has(t.id) ? ', {{plain:board.tokens.selTag}}' : '') + (t.fog ? ', {{plain:board.fog.underTag}}' : ''));
     const img = el.querySelector('img'), ini = el.querySelector('.bini');
-    const look = el.querySelector('.blook'), badge = el.querySelector('.bbadge'), hasPic = !!(i.pic && img.dataset.bad !== i.pic);
+    // a picture is known by its address without the file token, so a new token (#394) never reloads one on screen;
+    // a new picture waits for a fresh token when ours is old (showing the initial meanwhile)
+    const key = picKey(i.pic), wait = !!i.pic && img.dataset.k !== key && /[?&]token=/.test(i.pic) && tokenOld() && freshToken();
+    const look = el.querySelector('.blook'), badge = el.querySelector('.bbadge'), hasPic = !!(i.pic && img.dataset.bad !== key && !wait);
     const mic = hasPic ? null : (i.npc ? npcIcon(i.npc) : null) || monsterIcon(i.mi), useLook = !hasPic && !!(mic || i.look);   // pick order: picture → role icon (an NPC) → own icon → type icon
-    if (i.pic && img.dataset.bad !== i.pic) { if (img.getAttribute('src') !== i.pic) img.src = i.pic; img.hidden = false; ini.textContent = ''; }
-    else { img.hidden = true; img.removeAttribute('src'); ini.textContent = useLook ? '' : i.emo || initialOf(i.name); }
+    if (hasPic) { if (img.dataset.k !== key) { img.src = i.pic; img.dataset.k = key; } img.hidden = false; ini.textContent = ''; }
+    else { img.hidden = true; img.removeAttribute('src'); img.dataset.k = ''; ini.textContent = useLook ? '' : i.emo || initialOf(i.name); }
     // an enemy's look (#278): its creature type's icon in the middle, its initial and copy number in a badge ("G2")
     // (with the DM's own picture, #278 job 2, the badge stays: two goblins with one picture still read G1 and G2)
     const useBadge = useLook || (i.foe && hasPic);
@@ -976,8 +987,8 @@
   function paintBar() {
     const b = st.board, set = (id, on, dis) => { const el = $(id); if (!el) return; if (on !== undefined) el.setAttribute('aria-pressed', String(!!on)); if (dis !== undefined) el.disabled = !!dis; };
     set('#bfollow', st.follow, !myToken());
-    set('#bundo', undefined, !(b && (b.undo || []).length && mayHistory()));
-    set('#bredo', undefined, !(b && (b.redo || []).length && mayHistory()));
+    set('#bundo', undefined, !(b && (b.undo || []).length && mayHistory() && turnHistory()));
+    set('#bredo', undefined, !(b && (b.redo || []).length && mayHistory() && turnHistory()));
     const mode = $('#bmode'); if (mode) { mode.textContent = turnsOn() ? '{{plain:board.bar.turnMode}}' : '{{plain:board.bar.freeMode}}'; mode.classList.toggle('turn', turnsOn()); }
     const lk = $('#block'); if (lk) { lk.setAttribute('aria-pressed', String(!!(b && b.locked))); lk.disabled = !st.live; lk.querySelector('.blab').textContent = b && b.locked ? '{{plain:board.bar.locked}}' : '{{plain:board.bar.lock}}'; }
     for (const id of ['#bmapsbtn', '#bgridbtn', '#bcoverbtn', '#bfogbtn']) set(id, undefined, !st.live);
@@ -1099,6 +1110,21 @@
     } catch (_) { /* kept as they were; the next reconnect reads them again */ }
     drawAll(); if (st.panel === 'maps') paintPanel();
   }
+  // File tokens (#394): PocketBase's run out after about 3 minutes, and pictures that appear later (a new portrait, an
+  // enemy's picture) need a live one. tokenOld: ours is older than 90 s; freshToken: one request at a time, then the
+  // tokens are drawn again; a failed request is tried again 10 s later at the soonest (the old token is used meanwhile).
+  // picKey: a picture's address without its token. (The maps get theirs from readMaps, which asks for a new one.)
+  const TOKEN_MS = 90000;
+  let tokWait = null, tokTried = 0;
+  const tokenOld = () => (!st.fileToken || Date.now() - st.fileTokenAt > TOKEN_MS) && Date.now() - tokTried > 10000;
+  const picKey = u => String(u || '').replace(/([?&])token=[^&]*&?/, '$1').replace(/[?&]$/, '');
+  function freshToken() {
+    if (tokWait) return tokWait;
+    tokTried = Date.now();
+    tokWait = pb.files.getToken({ requestKey: null }).then(t => { st.fileToken = t; st.fileTokenAt = Date.now(); }, () => {})
+      .then(() => { tokWait = null; drawTokens(); });
+    return tokWait;
+  }
   // The characters seated here: each one this board may read (the sheet rules), its model (max HP) and its tracker
   // The sheets this board reads (#265): only your own character's (its model for max HP, speed and companions, its
   // tracker, live), and another's only when the board needs that sheet itself: the DM placing it (its speed) or its
@@ -1113,8 +1139,8 @@
     catch (_) { delete st.chars[id]; return; }   // not shared with this board: the party summary shows it
     const c = st.chars[id] || {};
     c.rec = rec; try { c.D = window.BOARD_MODEL.derive(rec.data); } catch (_) { c.D = null; }
-    if (rec.portrait && !c.pic) { try { c.pic = pb.files.getURL(rec, rec.portrait, { token: st.fileToken || await pb.files.getToken({ requestKey: null }) }); } catch (_) { /* initials */ } }
-    else if (!rec.portrait && rec.data && rec.data.avatar) c.pic = ddbImg(rec.data.avatar);
+    if (rec.portrait) c.pic = '';   // its address is built when drawn (info), with a fresh file token (#394)
+    else if (rec.data && rec.data.avatar) c.pic = ddbImg(rec.data.avatar);
     try { const p = await pb.collection('play').getFirstListItem(pb.filter('character = {:c}', { c: id }), { requestKey: null }); c.play = p.state; c.playId = p.id; c.rev = typeof p.rev === 'number' ? p.rev : null; } catch (_) { c.play = null; }
     st.chars[id] = c;
     watchPlay(id);
@@ -1391,6 +1417,7 @@
   let pendingStep = '';   // this page's Undo or Redo on its way (see takeBoard)
   async function step(dir) {
     if (!mayHistory()) return;
+    if (!turnHistory()) { toast('{{plain:server.board.turnUndo}}', 'bad'); return; }   // (Ctrl+Z: the buttons are greyed out)
     try {
       pendingStep = dir;
       const r = await api('/api/board/' + dir, { table: TID }).finally(() => { pendingStep = ''; });
@@ -1413,6 +1440,18 @@
   let tool = null, toolPid = null;
   const HOLD_MS = 500;
   const stage = () => $('#bstage');
+  // pointer capture keeps a drag on its element when the finger leaves it; it throws when the pointer is already gone
+  // (a touch the browser cancelled in between), which mustn't stop the gesture (#394)
+  const capture = (el, id) => { try { el.setPointerCapture(id); } catch (_) { /* not essential */ } };
+  // a second finger takes over (pinch) mid-gesture: whatever the first one showed goes back (#394: the box, a lifted
+  // cover and a token's new size stayed on screen)
+  function panAbort() {
+    const p = pan; pan = null; if (!p) return;
+    clearTimeout(p.hold);
+    if (p.kind === 'box') boxShow(null);
+    if (p.kind === 'cover' || p.kind === 'coverSize') { const el = document.querySelector('.bcover[data-id="' + p.id + '"]'); if (el) el.classList.remove('lift'); drawCovers(); }
+    if (p.kind === 'size') drawTokens();
+  }
   function cancelDrag() {
     const d = st.dragging; st.dragging = null; if (!d) return;
     clearTimeout(d.hold);
@@ -1431,6 +1470,7 @@
       if (st.dragging) cancelDrag();
       if (pan && pan.kind === 'fog') fogEnd(pan, false);   // so does a fog stroke: two fingers move the map
       if (toolPid !== null) { toolPid = null; if (tool && tool.cancel) tool.cancel(); }
+      panAbort();
       const [a, b] = [...ptrs.values()];
       pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: st.view.z, w: toWorld((a.x + b.x) / 2, (a.y + b.y) / 2) };
       pan = null; return;
@@ -1438,13 +1478,13 @@
     if (ptrs.size > 2) return;
     if (st.mode === 'corners') { cornerTap(e); return; }
     // the Fog panel (#338): one finger or the left button paints, on tokens too
-    if (st.mode === 'fog' && st.isDm && st.live && !fogPan && visibleMaps().length) { fogBegin(e); stage().setPointerCapture(e.pointerId); return; }
-    if (fogPan) { pan = { kind: 'view', sx: e.clientX, sy: e.clientY, vx: st.view.x, vy: st.view.y, moved: false }; stage().setPointerCapture(e.pointerId); return; }
+    if (st.mode === 'fog' && st.isDm && st.live && !fogPan && visibleMaps().length) { fogBegin(e); capture(stage(), e.pointerId); return; }
+    if (fogPan) { pan = { kind: 'view', sx: e.clientX, sy: e.clientY, vx: st.view.x, vy: st.view.y, moved: false }; capture(stage(), e.pointerId); return; }
     if (tool && tool.active && tool.active() && !/^(grid|maps|fog)$/.test(st.mode) && tool.down(e, tokEl ? tokEl.dataset.id : '')) {
-      toolPid = e.pointerId; stage().setPointerCapture(e.pointerId); return; }
+      toolPid = e.pointerId; capture(stage(), e.pointerId); return; }
     if (tokEl && st.board && e.target.closest('.bsz')) {   // the size handle (#347): drag out or in, a square at a time
       const t = st.board.tokens.find(x => x.id === tokEl.dataset.id); if (!t || !maySize(t, info(t))) return;
-      pan = { kind: 'size', id: t.id, sx: e.clientX, sy: e.clientY, sz: t.sz, to: t.sz, moved: false }; stage().setPointerCapture(e.pointerId); return;
+      pan = { kind: 'size', id: t.id, sx: e.clientX, sy: e.clientY, sz: t.sz, to: t.sz, moved: false }; capture(stage(), e.pointerId); return;
     }
     if (tokEl && st.board) {
       const t = st.board.tokens.find(x => x.id === tokEl.dataset.id); if (!t) return;
@@ -1457,10 +1497,10 @@
       // a finger (or the mouse) held still on a token picks it (#347), then taps pick more
       const mine = st.dragging; mine.hold = setTimeout(() => { if (st.dragging !== mine || mine.moved) return; mine.held = true; selToggle(t.id);
         if (navigator.vibrate) { try { navigator.vibrate(8); } catch (_) { /* no vibration: fine */ } } }, 450);
-      tokEl.setPointerCapture(e.pointerId); return;
+      capture(tokEl, e.pointerId); return;
     }
     if (!st.mode && st.live && (st.selBox || (e.shiftKey && e.pointerType === 'mouse'))) {   // #347: the box
-      pan = { kind: 'box', sx: e.clientX, sy: e.clientY, moved: false }; stage().setPointerCapture(e.pointerId); return;
+      pan = { kind: 'box', sx: e.clientX, sy: e.clientY, moved: false }; capture(stage(), e.pointerId); return;
     }
     // a cover (#291): the DM's handles resize it; a mouse drags it at once, a finger after a short hold (or at once
     // when the DM has it selected), so a finger on a big cover still pans the map
@@ -1468,18 +1508,18 @@
     const cv = cvEl && st.board && !st.mode.match(/^(grid|corners|maps)$/) ? (st.board.covers || []).find(c => c.id === cvEl.dataset.id) : null;
     if (cv && hEl && st.isDm && st.live) {
       pan = { kind: 'coverSize', id: cv.id, h: hEl.dataset.h, sx: e.clientX, sy: e.clientY, c: Object.assign({}, cv), moved: false };
-      stage().setPointerCapture(e.pointerId); return;
+      capture(stage(), e.pointerId); return;
     }
     if (cv && mayMoveCover() && (e.pointerType !== 'touch' || (coverBoss() && st.coverSel === cv.id))) {
       pan = { kind: 'cover', id: cv.id, sx: e.clientX, sy: e.clientY, c: Object.assign({}, cv), moved: false };
-      stage().setPointerCapture(e.pointerId); return;
+      capture(stage(), e.pointerId); return;
     }
     if (st.mode === 'maps' && mapEl) {
       const m = st.maps.find(x => x.id === mapEl.dataset.id); if (!m) return;
       st.mapSel = m.id; paintPanel(); drawMaps();
-      pan = { kind: 'map', id: m.id, sx: e.clientX, sy: e.clientY, mx: m.x, my: m.y }; stage().setPointerCapture(e.pointerId); return;
+      pan = { kind: 'map', id: m.id, sx: e.clientX, sy: e.clientY, mx: m.x, my: m.y }; capture(stage(), e.pointerId); return;
     }
-    if (st.mode === 'grid') { const g = G(); pan = { kind: 'grid', sx: e.clientX, sy: e.clientY, ox: g.ox, oy: g.oy }; stage().setPointerCapture(e.pointerId); return; }
+    if (st.mode === 'grid') { const g = G(); pan = { kind: 'grid', sx: e.clientX, sy: e.clientY, ox: g.ox, oy: g.oy }; capture(stage(), e.pointerId); return; }
     pan = { kind: 'view', sx: e.clientX, sy: e.clientY, vx: st.view.x, vy: st.view.y, moved: false, cover: cv ? cv.id : '' };
     if (!cv && tool && tool.hold && !/^(grid|fog)$/.test(st.mode)) {   // a finger (or the mouse) held still on the map: a ping (#343)
       const mine = pan, pid = e.pointerId;
@@ -1494,7 +1534,7 @@
         const el = document.querySelector('.bcover[data-id="' + cv.id + '"]'); if (el) el.classList.add('lift');
         if (navigator.vibrate) { try { navigator.vibrate(8); } catch (_) { /* no vibration: fine */ } } }, 300);
     }
-    stage().setPointerCapture(e.pointerId);
+    capture(stage(), e.pointerId);
   }
   function onMove(e) {
     const p = ptrs.get(e.pointerId); if (!p) return;
@@ -1757,10 +1797,11 @@
   }
   // the DM's enemy: the fight changes on the server (POST /api/foes/fight), the DM screen takes it in live
   async function fightChange(id, fn) {
-    try { const r = await pb.send('/api/foes/fight?table=' + encodeURIComponent(TID), { requestKey: null }); st.fight = r.fight; } catch (e) { toast(errText(e), 'bad'); return; }
+    // v: the version just read (#394), so damage a player lands in between is laid on this save, not lost (foes.pb.js)
+    let v; try { const r = await pb.send('/api/foes/fight?table=' + encodeURIComponent(TID), { requestKey: null }); st.fight = r.fight; v = r.v; } catch (e) { toast(errText(e), 'bad'); return; }
     const c = st.fight && (st.fight.copies || []).find(x => x.id === id); if (!c) return false;
     fn(c);
-    try { const r = await api('/api/foes/fight', { table: TID, fight: st.fight }); st.fight = r.fight; st.fightV = r.v; drawTokens(); paintPop(); paintTray(); return true; }
+    try { const r = await api('/api/foes/fight', { table: TID, fight: st.fight, v }); st.fight = r.fight; st.fightV = r.v; drawTokens(); paintPop(); paintTray(); return true; }
     catch (e) { toast(errText(e), 'bad'); readFight(); return false; }
   }
   function popAct(act, btn) {
@@ -1888,7 +1929,7 @@
         + (full ? '<p class="small muted">{{board.cover.full}}</p>' : '')
         + '<p class="small muted">' + (sel ? '{{board.cover.colourSel}}' : '{{board.cover.colourNext}}') + '</p>'
         + '<div class="bprow bcvcols" role="group" aria-label="{{attr:board.cover.colour}}">' + COVER_COLS.map(k => '<button type="button" class="bcvsw" data-act="covercol" data-col="' + k + '" data-c="' + k + '" aria-pressed="' + (col === k) + '"><span class="bvh">' + ({ night: '{{plain:board.cover.night}}', stone: '{{plain:board.cover.stone}}', parchment: '{{plain:board.cover.parchment}}', forest: '{{plain:board.cover.forest}}', water: '{{plain:board.cover.water}}' })[k] + '</span></button>').join('') + '</div>'
-        + (sel ? '<p class="small muted">{{board.cover.selHow}}</p><div class="bprow"><button type="button" class="btn" data-act="coverdel">{{board.cover.remove}}</button></div>'
+        + (sel ? '<p class="small muted">' + (st.isDm ? '{{board.cover.selHow}}' : '{{board.cover.selHowMove}}') + '</p><div class="bprow"><button type="button" class="btn" data-act="coverdel">{{board.cover.remove}}</button></div>'
           : '<p class="small muted">' + (n ? '{{board.cover.pick}}' : '{{board.cover.how}}') + '</p>');
       return;
     }
@@ -2125,17 +2166,21 @@
   }
   function goBack() { location.href = backTo().u; }
   function paintBack() { const a = $('.bback'), b = backTo(); if (!a) return; a.href = b.u; a.textContent = '← ' + b.t; }
-  // the tray: a press and drag puts the token where it's dropped (a ghost follows the finger)
+  // the tray: a press and drag puts the token where it's dropped (a ghost follows the finger). A finger sliding
+  // sideways scrolls the tray instead (touch-action: pan-x on .btitem, #394; the browser then cancels the pointer), so
+  // on touch only a drag that goes more up or down than sideways lifts a token
   function trayDrag(e) {
     const it = e.target.closest('.btitem'); if (!it || !st.live) return;
     const sx = e.clientX, sy = e.clientY; let ghost = null;
     it._dragged = false;
     const mv = ev => {
-      if (!ghost && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 8) return;
+      if (ev.pointerId !== e.pointerId || (!ghost && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 8)) return;
+      if (!ghost && ev.pointerType === 'touch' && Math.abs(ev.clientY - sy) < Math.abs(ev.clientX - sx)) return;
       if (!ghost) { ghost = it.cloneNode(true); ghost.classList.add('ghost'); document.body.appendChild(ghost); it._dragged = true; }
       ghost.style.transform = 'translate(' + (ev.clientX - 20) + 'px,' + (ev.clientY - 20) + 'px)';
     };
     const up = ev => {
+      if (ev.pointerId !== e.pointerId) return;   // (another finger)
       removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
       if (ghost) { ghost.remove(); if (ev.type === 'pointerup' && !ev.target.closest('#btray,#bbar')) place(it.dataset.place, it.dataset.id, ev.clientX, ev.clientY);
         setTimeout(() => { it._dragged = false; }, 0); }
@@ -2278,9 +2323,10 @@
     st.live = navigator.onLine; st.started = true;
     st.follow = v && typeof v.follow === 'boolean' ? v.follow : phone();
     listen();
-    if (window.BoardHandouts) window.BoardHandouts.mount({ tid: TID, pb, toast, isDm: () => st.isDm && !st.coDm, tablet: isTablet() });   // (the co-DM: not the handouts set-up, #292)   // handouts (#339, web/board-handouts.js)
+    if (window.BoardHandouts) window.BoardHandouts.mount({ tid: TID, pb, toast, isDm: () => st.isDm && !st.coDm, tablet: isTablet(),
+      busy: () => !!(st.dragging || pan || pinch || toolPid !== null) });   // (the co-DM: not the handouts set-up, #292)   // handouts (#339, web/board-handouts.js)
     if (window.BoardScenes) window.BoardScenes.mount({ tid: TID, pb, toast, isDm: () => st.isDm && !st.coDm, tablet: isTablet(), stickers: () => (st.board && st.board.stickers) || [],   // scenes and stickers (#344, web/board-scenes.js)
-      fileToken: () => st.fileToken, take: (b, fogged) => takeBoard(b, { quiet: true, own: true, fogged }), readMaps, readFight });
+      fileToken: () => (Date.now() - st.fileTokenAt < TOKEN_MS ? st.fileToken : ''), take: (b, fogged) => takeBoard(b, { quiet: true, own: true, fogged }), readMaps, readFight });
     await readMaps(); await readChars(); await readFight(); await readFeed();
     // the view as this device left it (the board keeps its place when you switch to the sheet and back), else fit
     if (v && Number.isFinite(v.z) && v.z > 0) { st.view = { x: v.x + (innerWidth - (v.w || innerWidth)) / 2, y: v.y + (innerHeight - (v.h || innerHeight)) / 2, z: clampZ(v.z) }; applyView(); }
