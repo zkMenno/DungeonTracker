@@ -336,6 +336,8 @@ var serverTexts = map[string]string{
 	"artOnlyHere": "Art pictures can only be added from the Site admin’s 🎨 Art tab.",
 	// a request that waited too long at the JS gate (server/js_gate.go)
 	"busy": "Lots of players are syncing right now.",
+	// a shared sheet's rules text from a paid book, for anyone but its owner (server/rules_text.go, #32)
+	"rulesOwnerOnly": "Rules text shows only to the sheet’s owner.",
 }
 
 // loadServerTexts fills serverTexts from <hooksDir>/go-texts.json (keys it doesn't know are ignored).
@@ -477,6 +479,7 @@ func main() {
 		applyLimitSwitch(se) // test servers only: per-address limits off when every guard holds (server/limits_switch.go, #365)
 		// Headers and the sign-in code tries, in Go so no request holds a JS engine for its whole life (above).
 		loadServerTexts(hooksDir)
+		loadSRDNames(hooksDir)         // which rules text a shared sheet's viewers still get (server/rules_text.go, #32)
 		portraitRoutes(se.Router)      // own portraits (server/portrait.go)
 		boardMapRoutes(se.Router)      // map-mode board maps (server/board_maps.go)
 		boardMapMaskRoutes(se.Router)  // the fogged copy players get (server/board_mapmask.go, #398)
