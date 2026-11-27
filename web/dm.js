@@ -283,7 +283,9 @@
   let roles = null;
   const rolesWatch = () => { if (roles || !window.BoardRoles) return roles;
     const el = document.createElement('div'); el.id = 'brallow'; el.className = 'brallow'; el.setAttribute('aria-live', 'assertive'); el.hidden = true; document.body.appendChild(el);
-    roles = window.BoardRoles.watch({ api, table: () => (st.cur ? st.cur.id : ''), el, errText: failText, toast: null, onStatus: r => { const L = st.link; if (!L || !st.cur || L.tid !== st.cur.id) return; L.on = !!r.active; L.screens = +r.tablets || 0; if (!L.on || L.screens) L.code = ''; paint(); } });
+    roles = window.BoardRoles.watch({ api, table: () => (st.cur ? st.cur.id : ''), el, errText: failText, toast: null, onStatus: r => { const L = st.link; if (!L || !st.cur || L.tid !== st.cur.id) return; const was = [L.on, L.screens, L.code].join();
+      L.on = !!r.active; L.screens = +r.tablets || 0; if (!L.on || L.screens) L.code = '';
+      if ([L.on, L.screens, L.code].join() !== was) paint(); } });   // (asked every 3 s while a screen waits: redrawn only when it changed, #394)
     return roles; };
   async function loadLink(){
     const t = st.cur; if (!t) return;
@@ -571,6 +573,8 @@
       + '<div class="row dmheadb"><a class="btn" href="/board/' + esc(encodeURIComponent(t.id)) + '" target="_blank" rel="noopener"><span aria-hidden="true">🗺️</span> {{server.boardLink.openBoard}}</a>'
       + '<button type="button" class="btn dmdicebtn" id="dmdicebtn" aria-haspopup="dialog"><span aria-hidden="true">🎲</span> {{home.dm.yourDice}}</button></div></section>';
   }
+  // stuck at the top: the strip over the gap above the bar (home.css .hometabs.stuck; QA 27 Nov)
+  addEventListener('scroll', () => { const n = document.querySelector('.hometabs'); if (n) n.classList.toggle('stuck', n.getBoundingClientRect().top <= 8.5); }, { passive: true });
   const tabBar = () => '<nav class="hometabs dmtabs" role="tablist" aria-label="{{attr:home.dm.tabs}}">' + TABS.map(([k, e, l]) =>
     '<button type="button" role="tab" id="dmt-' + k + '" data-dmtab="' + k + '" aria-controls="dmp-' + k + '" aria-selected="' + (st.tab === k) + '" tabindex="' + (st.tab === k ? 0 : -1) + '"><span class="dmte" aria-hidden="true">' + e + '</span><span class="dmtl">' + l + '</span></button>').join('') + '</nav>';
   // who's seated (from the table card, which moved to Settings)
@@ -589,7 +593,7 @@
       const cond = (Array.isArray(x.cond) ? x.cond : []).map(String), lvl = hp === 0 ? ' down' : hp * 2 <= max ? ' low' : '';
       const inner = '<span class="dmopn">' + esc(x.n || '?') + (links[x.id] ? ' <span aria-hidden="true">↗</span>' : '') + '</span>'
         + '<span class="dmopnum"><span class="dmophp">' + esc('{{plain:home.dm.ovHp hp=' + hp + ' max=' + max + '}}') + '</span>' + (temp ? ' <span class="dmoptemp">' + esc('{{plain:home.dm.ovTemp n=' + temp + '}}') + '</span>' : '')
-        + (ac ? ' <span class="dmopac">' + esc('{{plain:home.dm.ovAc n=' + ac + '}}') + '</span>' : '') + '</span>'
+        + (ac ? ', <span class="dmopac">' + esc('{{plain:home.dm.ovAc n=' + ac + '}}') + '</span>' : '') + '</span>'
         + '<span class="dmopbar' + lvl + '" aria-hidden="true"><span style="transform:scaleX(' + (hp / max).toFixed(3) + ')"></span></span>'
         + (cond.length || x.conc ? '<span class="small dmopc">' + (cond.length ? esc(cond.join(', ')) : '') + (cond.length && x.conc ? '. ' : '') + (x.conc ? esc('{{plain:home.dm.ovConc spell=' + x.conc + '}}') : '') + '</span>' : '');
       return '<li>' + (links[x.id] ? '<a class="dmoprow" id="dmop-' + esc(x.id) + '" href="' + esc(links[x.id]) + '" target="_blank" rel="noopener">' + inner + '</a>' : '<div class="dmoprow">' + inner + '</div>') + '</li>';

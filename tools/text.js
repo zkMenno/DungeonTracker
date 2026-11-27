@@ -161,7 +161,7 @@ const KEYWORD = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'd
 const MARKER = /^\{\{(?:(attr|plain):)?([a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9_]+)+)/;
 const JS_ESC = { "'": "\\'", '"': '\\"', '`': '\\`', '\\': '\\\\', '\n': '\\n', '\r': '\\r', '\t': '\\t', '\u2028': '\\u2028', '\u2029': '\\u2029' };
 // A text as the inside of a JS literal with quote q (' " or `).
-// "</" becomes "<\/" (same string in JS) so a text can never end the <script> it's inlined in (claude.ai sheets).
+// "</" becomes "<\/" (same string in JS) so a text can never end a <script> it's inlined in.
 const jsEsc = (s, q) => s.replace(/[\\\n\r\t\u2028\u2029'"`]|\$\{|<\//g, c => c === '</' ? '<\\/' : c === '${' ? (q === '`' ? '\\${' : c) : (c === q || !"'\"`".includes(c) ? JS_ESC[c] : c));
 
 // Fills every marker in a JavaScript (or JSON) source and returns the result. ctx: { texts, file (for errors),

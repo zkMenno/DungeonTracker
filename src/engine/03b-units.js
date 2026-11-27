@@ -4,7 +4,7 @@
 // and pounds instead (Menno, 31 Oct):
 //   • for their account: users.units (home page → Account), the default on every sheet they open;
 //   • for one character: characters.units (☰ → Customise → Units, the owner only), which wins over the account's.
-//     Copies, try-out sheets and the claude.ai sheet have no record: there it's this device's choice (ui.units).
+//     Copies and try-out sheets have no record: there it's this device's choice (ui.units).
 // A shared sheet you open (VIEW) uses your own account's choice, not the owner's.
 // How: the page keeps building metric HTML, and unitPass() turns every metric amount it finds in the page's text
 // (and aria-label, title, aria-valuetext) into feet, pounds or miles before it's seen: a MutationObserver runs it on everything drawn
@@ -18,10 +18,10 @@
 // Defines: unitsAccount, unitsOwn, unitsOf, IMP, unitText, unitPass, unitWatch (started by §99), setUnits, unitsRow (the ☰ menu row, §18).
 const UNIT_OK = u => u === 'metric' || u === 'imperial';
 // the account's choice (the signed-in player's own record), else metric
-const unitsAccount = () => { try { const r = window.SHEET && window.SHEET.pb && window.SHEET.pb.authStore.record; return r && r.units === 'imperial' ? 'imperial' : 'metric'; } catch (_) { return 'metric'; } };
+const unitsAccount = () => { try { const r = window.SHEET.pb && window.SHEET.pb.authStore.record; return r && r.units === 'imperial' ? 'imperial' : 'metric'; } catch (_) { return 'metric'; } };
 // this character's own choice ('' = none, the account's applies)
-const unitsOwn = () => { if (VIEW) return ''; const c = window.SHEET && window.SHEET.character;
-  if (window.SHEET && window.SHEET.setUnits) return c && UNIT_OK(c.units) ? c.units : '';
+const unitsOwn = () => { if (VIEW) return ''; const c = window.SHEET.character;
+  if (window.SHEET.setUnits) return c && UNIT_OK(c.units) ? c.units : '';
   return UNIT_OK(ui.units) ? ui.units : ''; };
 const unitsOf = () => unitsOwn() || unitsAccount();
 const IMP = () => unitsOf() === 'imperial';
@@ -80,7 +80,7 @@ function unitWatch(){
 async function setUnits(u){
   if (VIEW) return;
   u = UNIT_OK(u) ? u : '';
-  if (window.SHEET && window.SHEET.setUnits) { try { await window.SHEET.setUnits(u); } catch (_) { setMsg('{{menu.units.couldNotSave}}'); return; } }
+  if (window.SHEET.setUnits) { try { await window.SHEET.setUnits(u); } catch (_) { setMsg('{{menu.units.couldNotSave}}'); return; } }
   else { ui.units = u; saveUi(); }
   render(); unitWatch(); unitPass();
   if (typeof menuOpen !== 'undefined' && menuOpen) paintMenu();
@@ -90,7 +90,7 @@ async function setUnits(u){
 // sheets have no row (they follow your account).
 function unitsRow(open, chev){
   if (VIEW) return '';
-  const own = unitsOwn(), cur = unitsOf(), acct = unitsAccount(), hasAcct = !!(window.SHEET && window.SHEET.pb && window.SHEET.setUnits);
+  const own = unitsOwn(), cur = unitsOf(), acct = unitsAccount(), hasAcct = !!(window.SHEET.pb && window.SHEET.setUnits);
   const b = (u, t) => '<button type="button" data-act="units" data-u="'+u+'" aria-pressed="'+(cur === u)+'">'+t+'</button>';
   const sub = (cur === 'imperial' ? '{{menu.units.imperial}}' : '{{menu.units.metric}}') + ', ' + (!hasAcct ? '{{menu.units.onThisDevice}}' : own ? '{{menu.units.thisCharacter}}' : '{{menu.units.fromAccount}}');
   const note = !hasAcct ? '{{menu.units.thisDevice}}' : '{{menu.units.overrides}}' + (own ? ' <button type="button" class="linkbtn" data-act="units" data-u="">{{menu.units.useAccount}}</button>'

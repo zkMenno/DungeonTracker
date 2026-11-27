@@ -13,7 +13,9 @@ withBrowser(async browser => {
   check('metric by default: the Speed tile in metres', (await tile()).includes(metric.m + 'm'), await tile());
   await p.evaluate(() => toggleMenu()); await p.click('#menubox [data-act=menuview][data-v=units]'); await p.waitForSelector('#menubox .unitspick');
   check('☰ → Customise: Units is the last row and folds open, Metric on', await p.evaluate(() => { const r = document.querySelector('#menubox .unitspick');
-    const rows = [...document.querySelectorAll('#menubox .menulink')]; if (rows[rows.length - 2] && rows[rows.length - 2].dataset.v !== 'units' && rows[rows.length - 1].dataset.v !== 'units') return false;
+    // the last row of its group: no other row after it before the next group heading (Help) or the end
+    const u = document.querySelector('#menubox .menulink[data-v=units]'); if (!u) return false;
+    for (let e = u.nextElementSibling; e && !e.matches('h3.mgroup'); e = e.nextElementSibling) if (e.matches('.menulink') || e.querySelector('.menulink')) return false;
     return !!r && r.querySelector('[data-u=metric]').getAttribute('aria-pressed') === 'true'; }));
   await p.click('#menubox [data-act=units][data-u=imperial]'); await p.waitForTimeout(300);
   check('Imperial: the Speed tile in feet', (await tile()).includes(metric.ft + 'ft'), { tile: await tile(), ft: metric.ft });

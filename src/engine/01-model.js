@@ -500,8 +500,8 @@ function compact(full){
     // keep}: keep is that class's always-prepared spells as the stored character had them (compact already), kept as
     // they were, so a failed read never looks like the spells were removed (review M1, 8 Nov). Added after the
     // "spells known" check above, so they never turn a known list into a prepared one; and after the spells granted
-    // by feats and the species, so such a copy (with its own free casts) is the one kept (review L4). Without the key
-    // (claude.ai sheets): nothing added.
+    // by feats and the species, so such a copy (with its own free casts) is the one kept (review L4). Without the key: nothing
+    // added.
     const extra = (Array.isArray(d.dtAlwaysPrepared) ? d.dtAlwaysPrepared : []).slice(0, 6).map(x => {
       const cls = x && typeof x === 'object' ? clsName(x.characterClassId) : null; if (!cls) return [];
       const have = new Set((d.classSpells||[]).filter(cs => cs && cs.characterClassId === x.characterClassId)

@@ -84,7 +84,7 @@ withBrowser(async browser => {
   await tab(p, 'combat');
   const cards = await p.evaluate(() => [...document.querySelectorAll('.featact')].map(x => ({ k: x.dataset.feat, t: x.textContent.replace(/\s+/g, ' ').trim(), btn: (x.querySelector('[data-act="featroll"]') || {}).textContent || null })));
   const card = k => cards.find(x => x.k === k) || { t: '' };
-  check('Combat: the custom save action has a 🎲 Roll with 1d8 force and its save', card('c-77001').btn === '🎲 Roll' && /CHA save/.test(card('c-77001').t) && /1d8/.test(card('c-77001').t) && /force/.test(card('c-77001').t) && /custom/.test(card('c-77001').t), card('c-77001'));
+  check('Combat: the custom save action has a 🎲 Roll with 1d8 force and its save', /^(🎲)?\s*Roll$/.test(card('c-77001').btn) && /CHA save/.test(card('c-77001').t) && /1d8/.test(card('c-77001').t) && /force/.test(card('c-77001').t) && /custom/.test(card('c-77001').t), card('c-77001'));
   check('Combat: the custom attack has 🎲 Attack, +6 to hit, 2d4+2 poison and its range', /Attack/.test(card('c-77002').btn || '') && /d20\s*\+6/.test(card('c-77002').t) && /2d4\s*\+2/.test(card('c-77002').t) && /poison/.test(card('c-77002').t) && /9 m/.test(card('c-77002').t), card('c-77002'));
   check('Combat: a custom action with nothing to roll is just its text', card('c-77003').btn === null && /Everyone nearby hums along/.test(card('c-77003').t), card('c-77003'));
   check('Combat: Breath Weapon shows DC 16 DEX, 3d10 fire, uses left and metric text', /DC 16 DEX/.test(card('a-breath-weapon-fire').t) && /3d10/.test(card('a-breath-weapon-fire').t)

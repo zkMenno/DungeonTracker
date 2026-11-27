@@ -1,6 +1,5 @@
 // Builds everything in dist/ from src/, packs/, data/ and web/. Needs Node and the devDependency esbuild (npm ci):
 // the web app's JavaScript is minified with it (minifyWeb, below).
-//   dist/claude/  one self-contained HTML per character: the claude.ai artifacts (the layout buildDoc() writes)
 //   dist/web/     the web app PocketBase serves: engine files, packs, items.json, and the built pages index.html,
 //                 sheet.html, try.html, legal.html, help.html, dm.html, admin.html, 404.html, signed-in.html, home-dice.js, dm-dice.js, sw.js and cms-config.yml (the rest is copied
 //                 from web/), and a brotli copy (<file>.br) of each text file of 1 KB or more (precompress, below)
@@ -35,44 +34,18 @@ const H = (src, file) => textErr(() => TEXT.fillHtml(src, { texts: TEXTS, file, 
 // files, for tools/test/text-check.js (it checks the marker scanner against a real JavaScript parser on each).
 const FILLED = new Set();
 const RJ = p => (FILLED.add(p), J(R(p), p));
-// The claude.ai sheets (dist/claude). tools/test/lib.js knows them by name (and builds its fixture sheets from
-// trial-brute.html).
-const SHEETS = [   // pack file, data file, page title, output name
-  { pack:'henry',  data:'henry',  title:'Henry Gibbs',      out:'henry.html' },
-  { pack:'wick',   data:'wick',   title:'Wick Softtoppoms', out:'wick.html' },
-  { pack:'tester2', data:'tester2', title:'AppTester-02',    out:'apptester2.html' },
-  { pack:'trial-brute', data:'trial-brute', title:'Torgan Ironvow', out:'trial-brute.html' },
-  { pack:'trial-mage',  data:'trial-mage',  title:'Vexa Emberscale', out:'trial-mage.html' },
-];
 // The engine lives in src/engine/ as one file per section (00-header … 22-move). They are joined in name order into
-// one script: the claude.ai page keeps it as its single #main part (buildDoc writes it back on sync), the web app
-// gets engine/main.js.
+// one script, engine/main.js.
 const ENGINE_DIR = path.join(__dirname, '..', 'src', 'engine');
 // The whole engine as one script (src/engine/*.js joined in name order).
 const engine = () => fs.readdirSync(ENGINE_DIR).filter(f => f.endsWith('.js')).sort().map(f => RJ('src/engine/' + f)).join('\n');
-// A pack's id, read from its source text (PACK = { id, theme, … }): it names the #<id>-data script.
-const packId = src => (src.match(/\bid:\s*["']([a-z0-9-]+)["'],\s*theme:/) || [])[1];   // PACK = { id, theme, … }
-// ── claude.ai sheets ───────────────────────────────────────────────────────────────────────────────────────
-// One claude.ai sheet as a single HTML file: head, CSS, the character's data, the item list, themes, class modules,
-// the pack and the engine, each in its own <script>/<style> with the id the engine looks for. items.json is
-// escaped ("<" → \u003c) so no item text can close the script tag.
-// the visit-statistics block of src/head.html (Umami + web/stats.js): only for the web app, never in a claude.ai sheet
+// the visit-statistics block of src/head.html (Umami + web/stats.js): left out on staff pages (opts.noStats, below)
 const STATS = /<!-- visit statistics[\s\S]*?<script defer src="\/stats\.js"><\/script>\n/;
-function claudeDoc(s){
-  const pack = R('packs/'+s.pack+'.js'), id = packId(pack);
-  return R('src/head.html').replace(/<title>[^<]*<\/title>/, '<title>'+s.title+'</title>').replace(STATS, '') + '\n'
-    + '<style id="theme-css">'+R('src/theme.css')+'</style>\n<style id="css">'+R('src/app.css')+'</style>\n<div id="app"></div>\n'
-    + '<script id="'+id+'-data" type="application/json">'+R('data/'+s.data+'.json')+'</script>\n'
-    + '<script id="items-data" type="application/json">'+R('data/items.json').trim().replace(/</g,'\\u003c')+'</script>\n'
-    + '<script id="themes">'+R('src/themes.js')+'</script>\n<script id="classes">'+R('src/classes.js')+'</script>\n'
-    + '<script id="pack">'+pack+'</script>\n<script id="main">'+engine()+'</script>\n</body></html>';
-}
 // The looks, checked (throws with a list of what's missing): skins.css, the picker list, words and dice for the web app.
 const { build: buildLooks, inject } = require('./looks.js');
 const LOOKS = (() => { try { return buildLooks(path.join(__dirname, '..')); } catch (e) { console.error('❌ ' + e.message); process.exit(1); } })();
 const out = path.join(__dirname, '..', 'dist');
-fs.mkdirSync(out+'/claude', {recursive:true});
-for (const s of SHEETS) fs.writeFileSync(out+'/claude/'+s.out, claudeDoc(s));
+fs.rmSync(out+'/claude', { recursive: true, force: true });   // the retired claude.ai sheets (#397): an old checkout's copies go
 // ── Web app: engine, packs and static files ────────────────────────────────────────────────────────────────
 // Engine parts as files, plus packs; the shell pages live in web/ (sw.template.js is only the source of sw.js).
 // The web engine gets the looks filled in: skins.css (built), each look's dice (themes.js) and words (main.js).
@@ -98,7 +71,7 @@ fs.copyFileSync(path.join(__dirname,'..','data','art','base-prompts.json'), out+
 { const N = JSON.parse(fs.readFileSync(path.join(__dirname,'..','data','art','npcs.json'),'utf8'));   // 📖 the DM's monster book finds the everyday NPC roles (#293, tools/art/npcs.py): name and borrowed stat block per book only
   fs.writeFileSync(out+'/web/npc-roles.json', JSON.stringify({ r: N.roles.map(r => ({ i: r.i, n: r.n, s: r.stats })) })); }
 // Packs: only the ones the web app can load: bare (everyone), the try-out characters' (web/try-boot.js) and those the
-// server hands out (PACKS in server/pb_hooks/ddb_utils.js). The others (wick, tester2) are for claude.ai sheets only.
+// server hands out (PACKS in server/pb_hooks/ddb_utils.js). The others (wick, tester2) are for the tests only (tools/test/lib.js serves them).
 { const served = (R('server/pb_hooks/ddb_utils.js').match(/const PACKS = \{([^}]*)\}/) || [, ''])[1].match(/"([a-z0-9-]+)"/g) || [];
   const WEB_PACKS = new Set(['bare', 'trial-brute', 'trial-mage', ...served.map(q => q.slice(1, -1))]);
   for (const n of WEB_PACKS) { if (!fs.existsSync(path.join(__dirname,'..','packs',n+'.js'))) { console.error('❌ the web app needs packs/'+n+'.js'); process.exit(1); }
@@ -124,10 +97,9 @@ fs.copyFileSync(path.join(__dirname,'..','src','icons.svg'), out+'/web/icons.svg
 fs.writeFileSync(out+'/web/icons.js', fs.readFileSync(out+'/web/icons.js','utf8').replace('/*__ICON_MAP__*/{}', fs.readFileSync(path.join(__dirname,'..','src','icons.json'),'utf8').trim()));
 fs.writeFileSync(out+'/web/sw-register.js', inject(RJ('web/sw-register.js'), 'LOOKS', LOOKS.list, 'web/sw-register.js'));   // the theme picker's looks
 // ── Web app: pages ─────────────────────────────────────────────────────────────────────────────────────────
-// A web page's <head>: the same as the claude.ai sheets (reset, fonts), then engine CSS by link. Every path is
+// A web page's <head>: src/head.html (reset, fonts, visit statistics), then engine CSS by link. Every path is
 // absolute: sheet.html is also served at /<username>/<D&D Beyond id> (server/pocketbase-main.go), where relative
-// paths would miss. Fonts: the web app serves its own copies (web/fonts, GDPR: no visitor ever contacts Google);
-// claude.ai sheets load the same copies from https://dungeontracker.com (#381). Adds the manifest, icons, theme and skin CSS, and the offline script, and on every
+// paths would miss. Fonts: the web app serves its own copies (web/fonts, GDPR: no visitor ever contacts Google, #381). Adds the manifest, icons, theme and skin CSS, and the offline script, and on every
 // page but the sheets (opts.sheet) the mouse-hover descriptions (web/hovertip.js; the sheets have the engine's own).
 // Page titles: "<what this page is> - Dungeon Tracker", the same pattern as pageTitle() in web/sw-register.js.
 // TX(key): a text for HTML from the build's own page parts (escaped, no tags); TITLE(what): the title pattern of
@@ -150,15 +122,14 @@ const share = (title, opts) => [
   '<meta property="og:image:alt" content="' + TX('common.pages.shareImageAlt') + '">',
   '<meta name="twitter:card" content="summary_large_image">', '<meta name="twitter:image:alt" content="' + TX('common.pages.shareImageAlt') + '">',
 ].filter(Boolean).join('');
-// src/head.html closes <head> and opens <body> early (the claude.ai sheets' layout). On the web pages that pushed the
-// title, the manifest link, the icons and theme-color into <body>, where Chrome ignores a manifest: "This app cannot be
-// installed" and a generic letter icon (#98, 12 Nov). So the web pages drop that early close: everything below stays
-// in <head>, and the page's own <body> tag ends it (tools/test/install-ua.js checks every built page).
+// Everything below stays in <head>, and the page's own <body> tag ends it: a <body> any earlier pushed the title, the
+// manifest link, the icons and theme-color into <body>, where Chrome ignores a manifest: "This app cannot be
+// installed" and a generic letter icon (#98, 12 Nov; tools/test/install-ua.js checks every built page). The link
+// previews go right after src/head.html's reset <style>.
 // opts.noStats: no visit statistics (Umami's pulse.js and web/stats.js) on staff pages (Menno, 26 Nov: none on /admin.html, #391)
 const head = (title, opts = {}) => R('src/head.html').replace(/<title>[^<]*<\/title>/, '<title>'+title+'</title>')
     .replace(opts.noStats ? STATS : /(?!)/, '')
-    .replace('</head><body>', share(title, opts))   // see below
-    .replace(/<link href="https:\/\/dungeontracker\.com\/fonts\/fonts\.css"[^>]*>/, '<link rel="stylesheet" href="/fonts/fonts.css">')
+    .replace('</style>\n', () => '</style>' + share(title, opts) + '\n')   // see above
   + '\n<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png?v=7" type="image/png" sizes="96x96"><link rel="icon" href="/favicon.ico?v=7" sizes="16x16 32x32 48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=6">'
   + '<meta name="apple-mobile-web-app-title" content="' + TX('common.app.shortName') + '">'   // iPhone icon label (older iOS used the long page title)
   + '<meta name="theme-color" content="#0C141C"><link rel="stylesheet" href="/engine/theme.css"><link rel="stylesheet" href="/engine/skins.css">'
@@ -351,7 +322,7 @@ fs.writeFileSync(out+'/text-used.json', JSON.stringify({ used: Object.fromEntrie
 minifyWeb(out + '/web');
 stamp(out + '/web');
 precompress(out + '/web');
-console.log('built', SHEETS.map(s=>s.out).join(', '), '+ web');
+console.log('built web');
 
 // ── Brotli copies ──────────────────────────────────────────────────────────────────────────────────────────
 // precompress(W): next to each text file of the built web app (scripts, styles, pages, JSON, SVG, the manifest) of
@@ -385,7 +356,7 @@ function precompress(W) {
 // ── Minifying ──────────────────────────────────────────────────────────────────────────────────────────────
 // minifyWeb(W): every JavaScript and CSS file of the built web app, minified in place with esbuild (whitespace, comments,
 // local names), so a phone downloads about a third of it. The sources stay as they are (readable, commented); the
-// claude.ai sheets aren't minified (each keeps its engine as written, see buildDoc). Left alone: the two vendored
+// Left alone: the two vendored
 // libraries that come minified (pocketbase.umd, three.min) and sw.js (written later by stamp). qrcode.js is minified
 // here; legalComments 'inline' keeps its /*! MIT notice (its licence asks for it), and nothing else of ours has one. No source maps: the code is in the repository.
 // Top-level names are kept (esbuild doesn't rename them in a plain script): the engine's files share one global scope
@@ -459,7 +430,7 @@ function stamp(W) {
     fs.writeFileSync(path.join(W, f), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify(map))); }
   // 2. the pages' tags (a file that isn't there stops the build)
   const TAG = /(<(?:script|link)\b[^>]*?\b(?:src|href)=")\/([^"?#]+\.(?:js|css))(?:\?v=[0-9a-f]*)?"/g;
-  for (const page of ['index.html', 'sheet.html', 'legal.html', 'help.html', 'try.html', '404.html', 'signed-in.html', 'dm.html', 'admin.html', 'board.html', 'map.html']) { const f = path.join(W, page);
+  for (const page of ['index.html', 'sheet.html', 'legal.html', 'help.html', 'try.html', '404.html', 'signed-in.html', 'dm.html', 'admin.html', 'board.html', 'map.html', 'tablet.html']) { const f = path.join(W, page);
     fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(TAG, (m, a, rel) => a + '/' + rel + '?v=' + hashOf(rel) + '"')); }
   // 3. the service worker's file list, after checking the shell is complete: each page's tags are in its groups
   const shell = f => (SHELL.find(([, re]) => re.test(f)) || [0])[0];

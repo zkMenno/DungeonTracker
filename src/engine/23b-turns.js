@@ -20,7 +20,7 @@
 var TR = { turns: null, unsub: null, open: false, table: '', key: '', nkey: '' };
 const TR_STALE = 6 * 3600000;
 // the strip can show: your own sheet in the web app, at a table
-const trOn = () => !!(window.SHEET && window.SHEET.watchTable && typeof SR !== 'undefined' && SR && SR.table && !VIEW && !window.SHEET.copy && !window.SHEET.trial);
+const trOn = () => !!(window.SHEET.watchTable && typeof SR !== 'undefined' && SR && SR.table && !VIEW && !window.SHEET.copy && !window.SHEET.trial);
 
 // The order as it came from the server, checked again (it's the DM's data, read by everyone at the table): null
 // unless it has a start time, a round and a list; rows without a name are dropped; cur kept on the list.
@@ -32,7 +32,7 @@ function trClean(v){
   return { since: +v.since, round: Math.max(1, Math.floor(+v.round) || 1), cur: list.length ? Math.min(list.length - 1, Math.max(0, Math.floor(+v.cur) || 0)) : 0, list };
 }
 // is it this character's turn in t?
-const trMine = t => !!(t && t.list.length && window.SHEET && t.list[t.cur].c === window.SHEET.character.id);
+const trMine = t => !!(t && t.list.length && t.list[t.cur].c === window.SHEET.character.id);
 
 // Listens to the current table's record (again): called by §23 srListen whenever the table rolls go to changes.
 // The table list from GET /api/tables already has the order, so the strip shows straight away.
@@ -65,7 +65,7 @@ function trSet(v, quiet){
 }
 // the key of this character's coming turn when it's next in t (one before), else ''
 function trNextKey(t){
-  const L = t.list, n = L.length, me = window.SHEET && window.SHEET.character.id;
+  const L = t.list, n = L.length, me = window.SHEET.character.id;
   if (n < 2 || trMine(t) || L[(t.cur + 1) % n].c !== me) return '';
   return t.since + ':' + (t.round + (t.cur + 1 >= n ? 1 : 0));
 }

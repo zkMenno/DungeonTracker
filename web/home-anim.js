@@ -151,7 +151,7 @@
     const setHot = d => { if (hot === d) return; if (hot) hot.classList.remove('hot'); hot = d; if (d) d.classList.add('hot'); document.documentElement.classList.toggle('grab-die', !!d); };
     // pick up die d at pointer position e
     const start = (e, d) => {
-      held = lift(d); held.held = true; held.vx = held.vy = held.va = 0; held.px = e.clientX; held.py = e.clientY; held.t = performance.now();
+      trap(true); held = lift(d); held.held = true; held.vx = held.vy = held.va = 0; held.px = e.clientX; held.py = e.clientY; held.t = performance.now();
       d.classList.add('held'); setHot(null); document.documentElement.classList.add('grabbing-die'); run();
     };
     // press: mouse and pen grab at once; touch waits for a 220 ms still hold
@@ -159,11 +159,12 @@
       if (held || e.button > 0) return; const d = hit(e.clientX, e.clientY, e.target); if (!d) return;
       if (e.pointerType === 'mouse' || e.pointerType === 'pen') { e.preventDefault(); return start(e, d); }
       const x0 = e.clientX, y0 = e.clientY;   // touch: a short still hold picks it up
+      trap(true);
       hold = setTimeout(() => { hold = 0; start({ clientX: x0, clientY: y0 }, d); if (navigator.vibrate) navigator.vibrate(8); }, 220);
     });
     // move: drag the held die and track its speed for the throw (or hover-light dice with the mouse)
     addEventListener('pointermove', e => {
-      if (hold && e.pointerType !== 'mouse') { clearTimeout(hold); hold = 0; }   // moved: it's a scroll
+      if (hold && e.pointerType !== 'mouse') { clearTimeout(hold); hold = 0; if (!held) trap(false); }   // moved: it's a scroll
       if (!held) { if (e.pointerType === 'mouse') setHot(hit(e.clientX, e.clientY, e.target)); return; }
       const now = performance.now(), dt = Math.max(8, now - held.t), dx = e.clientX - held.px, dy = e.clientY - held.py;
       held.x += dx; held.y += dy; held.a += dx * 0.4;
@@ -171,11 +172,18 @@
       held.px = e.clientX; held.py = e.clientY; held.t = now;
     });
     addEventListener('mouseout', e => { if (!e.relatedTarget) setHot(null); });
-    // while a die is held, a finger drags the die, not the page
-    addEventListener('touchmove', e => { if (held) e.preventDefault(); }, { passive: false });
+    // While a die is held, a finger drags the die, not the page. The listener that stops the scroll can't be passive,
+    // and one on the window makes every touch scroll anywhere wait for this script first (#395: on a phone the whole
+    // sheet scrolled late). So it is there only from a touch landing on a die (the hold that may pick it up; the
+    // browser checks for it again at the first move, which comes after the pick-up) until that touch ends or turns
+    // into a scroll. The rest of the time no touch listener here can hold a scroll back.
+    const noScroll = e => { if (held) e.preventDefault(); };
+    let trapped = false;
+    const trap = on => { if (on === trapped) return; trapped = on;
+      if (on) addEventListener('touchmove', noScroll, { passive: false }); else removeEventListener('touchmove', noScroll, { passive: false }); };
     // let go: the die flies on with its last speed (and spins with it), unless it was held still before release
     const drop = () => {
-      clearTimeout(hold); hold = 0; if (!held) return; const s = held; held = null;
+      clearTimeout(hold); hold = 0; trap(false); if (!held) return; const s = held; held = null;
       s.held = false; s.d.classList.remove('held'); document.documentElement.classList.remove('grabbing-die');
       if (performance.now() - s.t > 90) s.vx = s.vy = 0;   // stopped before letting go: no throw
       s.va = s.vx * 1.6; run();

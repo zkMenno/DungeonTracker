@@ -1,4 +1,4 @@
-// Engine guards (#85), on the claude.ai sheets (the same engine as the web app's sheet). Why: a confirm box that
+// Engine guards (#85), on the test sheets (the web app's sheet, tools/test/lib.js). Why: a confirm box that
 // deletes or overwrites must offer a plain way out whatever the look, and a viewer of someone else's shared sheet
 // must not be able to write to it by any path, keys included.
 //   • every confirm box (Delete note, Delete copy, Overwrite…) says "Cancel", not the look's word ("Belay that",
@@ -8,7 +8,7 @@
 // (The merge limits, a resource, an item and coins spent on both phones, are in tools/test/fuzz-play.js.)
 // Run: node tools/test/engine-guards.js (after node tools/build.js), or via bash tools/test.sh sheets.
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, DIST } = require('./lib');
+const { check, withBrowser, openSheet, DIST, url, WEB } = require('./lib');
 
 withBrowser(async browser => {
   // ── Cancel is plain ──
@@ -24,7 +24,7 @@ withBrowser(async browser => {
     return { out, word: typeof WORD.cancel };
   });
   check('confirm boxes say "Cancel" next to Delete and Overwrite (not the look\'s word)', btns.out.length === 2 && btns.out.every(b => b[0] === 'Cancel'), btns);
-  const web = path.join(DIST, '..', 'web', 'engine', 'main.js');
+  const web = path.join(WEB, 'engine', 'main.js');
   if (fs.existsSync(web)) {
     const src = fs.readFileSync(web, 'utf8'), words = ['Belay that', 'Begone', 'Nay', 'Abort', 'Not now', 'Retreat', 'Refuse', 'Hold'];
     const left = words.filter(w => new RegExp('cancel:\\s*["\']' + w + '["\']').test(src));
@@ -37,7 +37,7 @@ withBrowser(async browser => {
   await ctx.addInitScript(() => { window.SHEET = { mine: false, character: { id: 'viewtest' } }; });
   const v = await ctx.newPage(); v.errs = []; v.on('pageerror', e => v.errs.push(e.message));
   const reqs = []; v.on('request', r => { if (r.method() !== 'GET') reqs.push(r.method() + ' ' + r.url()); });
-  await v.goto('file://' + path.join(DIST, 'apptester2.html')); await v.waitForTimeout(900);
+  await v.goto(url(path.join(DIST, 'apptester2.html'))); await v.waitForTimeout(900);
   await v.evaluate(() => showTab('notes')); await v.waitForTimeout(400);
   const r = await v.evaluate(async () => {
     const before = NOTES.length, box = !!document.querySelector('#note-text, .composer');

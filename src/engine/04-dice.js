@@ -113,8 +113,10 @@ function batchLayout(write){
   }
 }
 // Sets the CSS variables the dock and desktop windows are placed with: --hdrB (bottom of the sticky header),
-// --paneW (width of the tabbed column, desktop) and --paneL (where the tab bar starts, to line it up with that column).
+// --paneW (width of the tabbed column, desktop), --paneL (where the tab bar starts, to line it up with that column) and
+// --nameB (bottom of the name and class line: the desktop ☰ menu window starts under it, #425).
 function fitDock(){ if (measureLater(fitDock)) return; const tp = document.querySelector('.top'); if (tp) document.documentElement.style.setProperty('--hdrB', Math.round(tp.getBoundingClientRect().bottom)+'px');
+  const nm = document.querySelector('.idrow .whodesk') || document.querySelector('.idrow .who h1'); if (nm) { const b = nm.getBoundingClientRect().bottom; if (b > 0) document.documentElement.style.setProperty('--nameB', Math.round(b)+'px'); }
   const pn = document.querySelector('.panes'); if (pn && deskFine()) document.documentElement.style.setProperty('--paneW', Math.round(pn.getBoundingClientRect().width)+'px');
   // desktop: line the tab bar up with the tabbed column
   const tw = document.querySelector('.top .wrap'); if (pn && tw && innerWidth >= 1040) { const r = pn.getBoundingClientRect(); if (r.width) document.documentElement.style.setProperty('--paneL', Math.max(0, Math.round(r.left - tw.getBoundingClientRect().left - parseFloat(getComputedStyle(tw).paddingLeft)))+'px'); } }
@@ -215,6 +217,10 @@ function morphInto(a, b){
   for (let i = bn.length; i < an.length; i++) an[i].remove();
 }
 function showRoll(html, again, trans){
+  // A repaint in place of the card that is sliding away (closed with × or Escape in the last 200 ms) leaves it closed:
+  // the dice landing just then, or a tap's in-place refresh, used to cancel the close and bring the card back with
+  // focus on the page (#403: Escape a moment before a save's dice landed). A new card (again false) still opens.
+  if (again && closeTimer) return;
   clearTimeout(closeTimer); closeTimer = null;   // a card closing just now must not hide this one (closeRoll)
   // keyboard focus (see rollFocus above): fkb = a keyboard player's control has focus, fin = focus is in the card
   const fa = document.activeElement, fkb = !!(fa && fa !== document.body && fa.matches && fa.matches(':focus-visible')),

@@ -24,7 +24,7 @@
   const $ = s => document.querySelector(s);
   const REDUCE = matchMedia('(prefers-reduced-motion: reduce)');
   const SVGNS = 'http://www.w3.org/2000/svg';
-  const TTL = 60000, PING_MS = 2000, MAX_PTS = 256, MAX_LINES = 40;
+  const TTL = 60000, PING_MS = 2000, MAX_PTS = 256, MAX_LINES = 40, MAX_PINGS = 8;
   const st = { open: false, tool: '', locked: false, lines: new Map(), stroke: null, ruler: null, rulerOff: null, me: '' };
 
   const S = () => B.state();
@@ -98,6 +98,8 @@
     d.style.transform = 'translate(' + (+p.x) + 'px,' + (+p.y) + 'px) scale(' + (1 / Math.max(0.05, B.view.get().z)) + ')';
     d.innerHTML = '<i></i><i></i><b></b>';
     L.appendChild(d);
+    // at most 8 pulses at once (#394): a burst from the whole table drops the oldest, so the page never piles them up
+    const all = L.querySelectorAll('.bdping'); for (let i = 0; i < all.length - MAX_PINGS; i++) all[i].remove();
     setTimeout(() => d.remove(), PING_MS + 200);
     const sr = $('#bdsr'); if (sr) { sr.textContent = ''; sr.textContent = '{{plain:board.draw.pinged}}'; }
   }

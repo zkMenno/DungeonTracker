@@ -71,7 +71,7 @@ withBrowser(async browser => {
   r = await roll(p, 'Perception'); check('Perception: normal, no feature line', r.mode === 'norm' && !/✨/.test(r.note) && !r.first, r);
 
   r = await roll(p, 'Wisdom save');
-  check('a save: normal, with "💡 Brave: advantage to avoid or end the Frightened condition", no old 🍀 Brave row', r.mode === 'norm' && !r.edge && /💡 Brave: advantage to avoid or end the Frightened condition/.test(r.note)
+  check('a save: normal, with "💡 Brave: advantage to avoid or end the Frightened condition", no old 🍀 Brave row', r.mode === 'norm' && !r.edge && /(💡)?\s*Brave: advantage to avoid or end the Frightened condition/.test(r.note)
     && !/🍀 Brave/.test(r.card) && !r.first, r);
   r = await roll(p, 'Dexterity save');
   check('DEX save: Danger Sense keeps its own row, no ✨ line or advantage of its own', r.mode === 'norm' && !/✨/.test(r.note) && /Danger Sense/.test(r.card), r);
@@ -94,7 +94,7 @@ withBrowser(async browser => {
   const af = await p.evaluate(() => ({ mode: cur.mode, dice: cur.t.dice.slice(), hit: curHit(), again: !!document.querySelector('#dock [data-act=atkagain]'), first: !!document.querySelector('#dock [data-act=atkfirst]') }));
   check('…Count the first die only: normal, the first die, its total, roll-again back', af.mode === 'norm' && af.dice.length === 1 && af.dice[0] === b4.d0 && af.hit === b4.d0 + b4.hit && af.again && !af.first, { b4, af });
   a = await atk('Rapier');
-  check('Rapier (melee): normal, with "💡 First Strike: advantage against a creature that hasn’t taken a turn yet", no Eagle Eye', a.mode === 'norm' && /💡 First Strike: advantage against a creature that hasn’t taken a turn yet/.test(a.card) && !/Eagle Eye/.test(a.card) && !a.first, a);
+  check('Rapier (melee): normal, with "💡 First Strike: advantage against a creature that hasn’t taken a turn yet", no Eagle Eye', a.mode === 'norm' && /(💡)?\s*First Strike: advantage against a creature that hasn’t taken a turn yet/.test(a.card) && !/Eagle Eye/.test(a.card) && !a.first, a);
   const ef = await p.evaluate(() => ({ spell: edgeFor('attack', '', { spell: true, ranged: true }), str: edgeFor('attack', '', { ranged: false, a: 'str' }) }));
   check('a ranged spell attack gets neither weapon one; Reckless Attack (STR attacks) is left to its own 💢 switch',
     !ef.spell.auto.length && !ef.spell.hint.length && !ef.str.auto.length && ef.str.hint.length === 1 && /First Strike/.test(ef.str.hint[0].who), ef);

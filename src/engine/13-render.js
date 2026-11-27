@@ -46,7 +46,7 @@ function bindCrest(){
 // (?copy=1, web/sheet-boot.js; "Play my copy" once there is one). An <a>, not a button, so the read-only guard
 // (§20) lets it through. The copy itself (COPY_OF, set by sheet-boot.js: {name, handle, copiedAt, original}) says
 // where it came from, with Open original · Recopy… · Delete copy (copyAgain / copyDelete below).
-const COPY_OF = window.SHEET && window.SHEET.copy ? window.SHEET.copyOf : null;
+const COPY_OF = window.SHEET.copy ? window.SHEET.copyOf : null;
 const viewBar = () => '<div class="viewbar"><span class="vic" aria-hidden="true">👀</span><span><b>'+esc(DATA.name)+'</b> {{sheet.page.sharedWithYouYou}}</span>'
   + '<a class="btn small" href="?copy=1">'+(window.SHEET.hasCopy ? '{{sheet.page.playMyCopy}}' : '{{sheet.page.playACopy}}')+'</a></div>';
 const copyBar = () => '<div class="copybar"><span class="vic" aria-hidden="true">🎭</span><span>{{sheet.page.copyBanner name='+esc(COPY_OF.name || DATA.name)+' handle='+esc(COPY_OF.handle)

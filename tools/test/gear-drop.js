@@ -18,9 +18,9 @@
 // Run: node tools/test/gear-drop.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
 // Screenshots (390 px, dark and light): $GEAR_SHOTS, else $OUT.
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, fixtureSheet, OUT, DIST } = require('./lib');
-// the web app's looks (☰ → Theme), laid over a claude.ai sheet for the layout checks
-const SKINS = path.join(DIST, '..', 'web', 'engine', 'skins.css');
+const { check, withBrowser, openSheet, fixtureSheet, OUT, url, WEB } = require('./lib');
+// the web app's looks (☰ → Theme): the page has them, setLook adds the style sheet again (harmless) and picks one
+const SKINS = path.join(WEB, 'engine', 'skins.css');
 const LOOKS = [...new Set((fs.readFileSync(SKINS, 'utf8').match(/data-skin=([a-z-]+)/g) || []).map(x => x.slice(10)))];
 const setLook = async (p, look) => { if (!p._skins) { await p.addStyleTag({ path: SKINS }); p._skins = true; }
   await p.evaluate(l => { document.documentElement.dataset.skin = l; }, look); await p.waitForTimeout(80); };
@@ -54,13 +54,13 @@ withBrowser(async browser => {
     await p.waitForTimeout(250); };
   // where each gear row's buttons sit: acts (their data-act / class, left to right), gap (row's right edge − the last
   // button's right edge), below (the group starts under the name), beside (right of the name and its text), h (smallest height), at (the Attune button: under
-  // the name, at its left edge, and not in the group)
+  // the name, at its left edge (the item picture's, on a row that has one), and not in the group)
   const layout = p => p.evaluate(() => [...document.querySelectorAll('[data-panel="gear"] .item.gr')].filter(r => r.querySelector('.gearctl .btn') && r.offsetParent).map(r => {
     const n = r.querySelector('.iname').getBoundingClientRect(), bs = [...r.querySelectorAll('.gearctl .btn')], b0 = bs[0].getBoundingClientRect(), bl = bs[bs.length - 1].getBoundingClientRect();
-    const at = r.querySelector('.atline .gat'), ar = at && at.getBoundingClientRect();
+    const at = r.querySelector('.atline .gat'), ar = at && at.getBoundingClientRect(), ic = [...r.querySelectorAll('.itic')].find(x => x.offsetParent && x.getBoundingClientRect().width);
     return { name: r.querySelector('.iname').textContent, acts: bs.map(x => x.dataset.act || (x.classList.contains('rollbtn') ? 'roll' : '?')),
       gap: Math.round(r.getBoundingClientRect().right - bl.right), below: b0.top >= n.bottom - 2, beside: b0.left >= r.querySelector('.n').getBoundingClientRect().right - 1, h: Math.min(...[...r.querySelectorAll('.gearctl .btn,.atline .btn')].map(x => x.getBoundingClientRect().height)),
-      at: !at ? null : { inGroup: !!r.querySelector('.gearctl .gat'), under: ar.top >= n.bottom - 2, dx: Math.round(ar.left - n.left) } }; }));
+      at: !at ? null : { inGroup: !!r.querySelector('.gearctl .gat'), under: ar.top >= n.bottom - 2, dx: Math.round(ar.left - (ic ? ic.getBoundingClientRect().left : n.left)) } }; }));
   // the order rule: Drop first (when there is one), Equip / Unequip last (when there is one); right edge within 1 px
   const tidy = r => (!r.acts.includes('geardrop') || r.acts[0] === 'geardrop') && (!r.acts.includes('geareq') || r.acts[r.acts.length - 1] === 'geareq')
     && Math.abs(r.gap) <= 1 && r.h >= 44 && (!r.at || (!r.at.inGroup && r.at.under && Math.abs(r.at.dx) <= 1));
@@ -465,7 +465,7 @@ withBrowser(async browser => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 900 }, colorScheme: 'dark' });
     await ctx.addInitScript(() => { window.SHEET = { mine: false, character: { id: 'viewtest' } }; });
     const v = await ctx.newPage(); v.errs = []; v.on('pageerror', e2 => v.errs.push(e2.message));
-    await v.goto('file://' + F); await v.waitForTimeout(900);
+    await v.goto(url(F)); await v.waitForTimeout(900);
     await v.evaluate(() => { document.querySelector('[data-tab="gear"]').click(); const r = JSON.parse(JSON.stringify(S)); r.gear = { '900100001:q': 1, '900100001:e': true, '900100001:lost': 1, '900100003:q': 1, '900100003:e': true, '900100003:eq': false }; takeRemote(r); });
     await v.waitForTimeout(300);
     const r = await v.evaluate(() => ({ view: VIEW, lost: [...document.querySelectorAll('.lostcard .iname')].map(x => x.textContent), buttons: document.querySelectorAll('[data-act="geardrop"],[data-act="geareq"],[data-act="gearback"]').length,

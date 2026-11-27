@@ -6,8 +6,8 @@
 // nothing else changed: HP max, level, spells, coins, the rope; the tracker keeps its values); the left-out
 // differences still show afterwards; a sync clears every drop and
 // unequip; Wild Magic's surge table is only read again with the features; bringing in all the rest makes it match;
-// the pick window (three sections, #95: switches, "Bring in N of M", the left-out line, Cancel) at 390 px dark and light; and the
-// claude.ai Pull path (a stand-in for the Claude app's browser and the artifact save) with a pick.
+// the pick window (three sections, #95: switches, "Bring in N of M", the left-out line, Cancel) at 390 px dark and light.
+// (The claude.ai Pull path with a pick went with the claude.ai sheets, #397; the web app's is e2e-sync.)
 // Run: node tools/test/partial-sync.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
 // Screenshots: $PSYNC_SHOTS, else $OUT.
 const fs = require('fs'), path = require('path');
@@ -215,23 +215,4 @@ withBrowser(async browser => {
   await pl.mouse.move(0, 0); await pl.waitForTimeout(500); await shot(pl, 'sync-pick-390-light');
   check('light: no page errors', !pl.errs.length, pl.errs); await pl.close2();
 
-  // ── claude.ai: Pull with a pick (the Claude app's browser and the artifact save are stand-ins) ──
-  const F3 = fixtureSheet('rogue-fighter', null, 'partial-sync-claude');
-  const q = await openSheet(browser, F3, 390, 'dark');
-  await q.evaluate(B2 => {
-    const raw = JSON.stringify({ id: 1, success: true, data: { id: DATA.id } });
-    window.__real = compact; compact = () => JSON.parse(JSON.stringify(B2));
-    const mcp = { listTools: async () => ({ servers: [1] }), callTool: async (srv, tool) => tool === 'preview_start' ? { content: [{ type: 'text', text: 'tabId: t1' }] } : tool === 'get_page_text' ? { content: [{ type: 'text', text: raw }] } : {} };
-    window.claude = { use: async n => n === 'mcp' ? mcp : n === 'artifact' ? { publish: async html => { window.__doc = html; } } : null };
-    window.__doc = null; pull();
-  }, ddbSide(await q.evaluate(() => syncStored())));
-  await q.waitForSelector('.pkbox'); await pkNone(q); await pkTick(q, 'i:' + BOX); await q.click('.pkbox [data-m="1"]');
-  await q.waitForFunction(() => window.__doc !== null, null, { timeout: 5000 }).catch(() => {});
-  const doc = await q.evaluate(() => { const m = (window.__doc || '').match(/<script id="trial-brute-data" type="application\/json">([\s\S]*?)<\/script>/); const d = m ? JSON.parse(m[1]) : null;
-    return d && { box: d.inventory.some(i => i.name.startsWith('Infernal')), rope: d.inventory.some(i => i.name === 'Rope'), gp: d.currency.gp, level: d.classes.map(c => c.level).join(), part: !!d.partAt, msg: document.querySelector('#syncmsg') && document.querySelector('#syncmsg').textContent }; });
-  check('claude.ai Pull: the republished page has the new item and nothing else new (rope, 42 gp, levels 3/3)', doc && doc.box && doc.rope && doc.gp === 42 && doc.level === '3,3' && doc.part, doc);
-  // Cancel in the pick window: nothing published, "Sync cancelled."
-  await q.evaluate(() => { window.__doc = null; pull(); }); await q.waitForSelector('.pkbox'); await q.click('.pkbox [data-m="0"]'); await q.waitForTimeout(300);
-  check('claude.ai Pull, Cancel: nothing published, "Sync cancelled."', await q.evaluate(() => window.__doc === null && /Sync cancelled/.test((document.querySelector('#syncmsg') || {}).textContent || '')));
-  check('claude.ai: no page errors', !q.errs.length, q.errs); await q.close2();
 });

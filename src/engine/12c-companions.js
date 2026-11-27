@@ -145,7 +145,7 @@ function petDamage(id, i, crit){
     (res, srv) => { me.srv = res ? res.srv : srv; if (!res) return; groups.forEach((g, k) => { g.vals = res.vals[k]; }); },
     () => fx('impact', () => { if (petRoll.me !== me || $('#dock').hidden) return; flipKeys.add('petd'); showRoll(card(false), true); flipKeys.clear(); }, groups.flatMap(g => asDice(g.vals, g.s))));
 }
-// A companion picture that can't load (offline, gone from D&D Beyond, or blocked on a claude.ai sheet) becomes the 🐾
+// A companion picture that can't load (offline, or gone from D&D Beyond) becomes the 🐾
 // placeholder instead of an empty box, like the crest falls back to initials. One listener for every card, drawn now or
 // later: image errors don't bubble, so it listens in the capture phase (no inline onerror: CSP).
 document.addEventListener('error', e => { const im = e.target;

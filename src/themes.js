@@ -1,7 +1,6 @@
 
 // ── THEMES: the look and voice a character pack can pick (PACK.theme) ──────────────────────────────────────
-// Defines one global, THEMES. Loaded before #classes, the pack and the engine (claude.ai: <script id="themes">; web
-// app: /engine/themes.js), and also built into the front page's dice (tools/build.js → web/home-dice.js).
+// Defines one global, THEMES. Loaded before #classes, the pack and the engine (/engine/themes.js), and also built into the front page's dice (tools/build.js → web/home-dice.js).
 // Only "pirate" exists; the web app's other looks are skins on top of it, one file each in src/looks/ (their dice go
 // into skinDice below and their words into §2 SKIN_WORDS at build time, see tools/looks.js).
 // A theme is:
@@ -20,15 +19,11 @@
 //                shine:true adds polished reflections (studio:'cool' for silver tones, 'rose' for rose gold).
 //              group: menu section (labels in diceGroups). The order here is the default order within each group
 //              (players can reorder in ☰ → Dice sets). defaultDice: the fallback when no set is picked.
-//   4. fonts:  the stylesheet the tokens' --f-* families need (claude.ai sheets: written into the page head on sync,
-//              §21): our own copies on dungeontracker.com (web/fonts/fonts.css, which also has the dice maker's numeral
-//              fonts, CD_FONTS, §6: the browser downloads one only when a die uses it), never Google Fonts (#381,
-//              DTE-PRIV-001). The web app links its own /fonts/fonts.css. Keep it the same as src/head.html's.
+//   (fonts: the pages link the app's own /fonts/fonts.css, src/head.html; never Google Fonts, #381, DTE-PRIV-001.)
 // Add a theme: copy "pirate", rename the key, change words/dice/fonts, ship matching #theme-css tokens.
 const THEMES = {
   pirate: {
     name: 'Pirate',
-    fonts: 'https://dungeontracker.com/fonts/fonts.css',
     words: {
       ok: 'Aye ✓',                       // closes a drawer / confirms
       log: 'Captain’s log',              // Notes tab heading
@@ -74,8 +69,7 @@ const THEMES = {
       lightning: { name:'Thunderstrike', group:'elemental', desc:'Thunderhead, white numerals', tex:'storm', glow:0xd6c2ff, grad:[0x8A93A8,0x1E2236], body:0x444A60, ink:'#EAF6FF', rim:'rgba(0,0,20,.8)', bold:true, font:'"Alegreya SC", Georgia, serif', metal:.2, rough:.4, css:['#7A8296','#161A2C','#EAF6FF'] }
     },
     // The web app's other looks (☰ → Theme, <html data-skin>) offer their own dice sets instead of the pirate ones
-    // (§6 skinDiceSets). They live in src/looks/*.js (dice); tools/build.js fills them in here for the web app only,
-    // so the claude.ai sheets (always pirate) keep this empty.
+    // (§6 skinDiceSets). They live in src/looks/*.js (dice); tools/build.js fills them in here.
     skinDice: /*__SKIN_DICE__*/{}
   }
 };

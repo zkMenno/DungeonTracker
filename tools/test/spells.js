@@ -1,7 +1,7 @@
 // Spells tab: pick what you're concentrating on without casting, CON save button, no concentration while raging,
 // spell tag icons explain themselves (tap on phones, hover on desktop), only useful spell filters, combo favourites.
 // Run: node tools/test/spells.js (after node tools/build.js), or as part of bash tools/test.sh sheets. Uses the built
-// claude.ai sheets in dist/claude through lib.js; prints PASS/FAIL per check and exits non-zero on a failure.
+// test sheets (the web app's sheet) through lib.js; prints PASS/FAIL per check and exits non-zero on a failure.
 // All on AppTester-02, at phone and desktop width. Then the tracker buttons that move uses between trackers on the
 // class fixtures: Flexible Casting both ways, Sorcerous Restoration, Arcane Recovery's slot picker and budget,
 // Magical Cunning, Mystic Arcanum, and the 2014 Ki Points / Divine Sense / half hit dice.

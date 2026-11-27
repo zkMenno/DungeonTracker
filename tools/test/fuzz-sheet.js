@@ -12,7 +12,7 @@
 // FUZZ_KINDS=random,evil only those kinds; FUZZ_N=<n> per fixture and kind (default 12: about 300 cases in all), FUZZ_RENDER=<n> sheets opened (default all 17).
 // Run: node tools/test/fuzz-sheet.js (after node tools/build.js), or via bash tools/test.sh sheets.
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, OUT, DIST } = require('./lib');
+const { check, withBrowser, openSheet, OUT, DIST, url } = require('./lib');
 const { fuzzMutate, KINDS } = require('./fuzz-mutate');
 const FIX = path.join(__dirname, 'fixtures', 'ddb'), FIXES = ['900000001', '900000002', '900000003'];
 const N = +process.env.FUZZ_N || 12, RENDER = process.env.FUZZ_RENDER != null ? +process.env.FUZZ_RENDER : 99;
@@ -86,7 +86,7 @@ withBrowser(async browser => {
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => /three\.min\.js$/.test(r.request().url()) ? r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'three.min.js')) }) : r.abort());
     const pg = await ctx.newPage(), errs = [], cons = [];
     pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error' && /^panel /.test(m.text())) cons.push(m.text()); });
-    await pg.goto('file://' + f); await pg.waitForTimeout(700);
+    await pg.goto(url(f)); await pg.waitForTimeout(700);
     const r = await pg.evaluate(async () => {
       const tabs = (typeof PACK === 'object' ? PACK.tabs : []).map(t => t[0]), texts = [];
       for (const t of tabs) { try { showTab(t); } catch (e) { return { err: 'showTab ' + t + ': ' + e.message }; } await new Promise(res => setTimeout(res, 60)); texts.push(document.body.innerText); }

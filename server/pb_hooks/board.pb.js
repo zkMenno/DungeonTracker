@@ -144,7 +144,7 @@ routerAdd("POST", "/api/board/layout", (e) => {
       // the enemies under fog (#338) are on the DM's board too: the DM may take one off or place over it, and the 60
       // tokens a board holds count them
       const hid = B.fogOf(fr).t, had = (B.J(rec, "tokens") || []).concat(hid.filter(x => !(B.J(rec, "tokens") || []).some(t => t.id === x.id)));
-      if (fr && hid.length) fr.set("fogged", { t: [], f: B.fogOf(fr).f, s: B.fogOf(fr).s });   // all of them are in had now; fogStep sorts them again
+      if (fr && hid.length) fr.set("fogged", Object.assign(B.fogOf(fr), { t: [] }));   // all of them are in had now; fogStep sorts them again
       let tokens; try { tokens = bu.applyLayout(had, b, seated, copies); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
       // a spell area riding on a token taken off (an aura, Find Familiar's emanation) ends with its summons, as when an
       // enemy is hidden (foesToBoard): it would otherwise float where the token was (#313, DTS-DATA-002)
@@ -438,14 +438,16 @@ routerAdd("POST", "/api/board/fog", (e) => {
     if (!rec) { bad = "board fog: no board"; throw ROLLBACK; }
     const ms = B.mapsIn(tx, rec.id);
     if (b.fog == null && b.reveal == null) { bad = "board fog: send fog or reveal"; throw ROLLBACK; }
-    if (b.fog != null) { let fog; try { fog = FG.applyFog(B.J(rec, "fog") || {}, b.fog, ms); } catch (err) { bad = String(err.message || err); throw ROLLBACK; } rec.set("fog", fog); }
+    // the hidden maps' fog and reveal wait in the fight record (#398): changed here with the rest, sorted back by fogStep
+    fr = B.fightRec(tx, T.id);
+    if (b.fog != null) { let fog; try { fog = FG.applyFog(B.fogAll(rec, fr), b.fog, ms); } catch (err) { bad = String(err.message || err); throw ROLLBACK; } rec.set("fog", fog); }
     if (b.reveal != null) {   // "Reveal around heroes" per map (#358): switched on, the fog lifts around every hero at once
-      let r; try { r = FG.applyReveal(B.J(rec, "reveal") || {}, b.reveal, ms); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
+      let r; try { r = FG.applyReveal(B.revealOfAll(rec, fr), b.reveal, ms); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
       rec.set("reveal", r.reveal);
       if (r.on.length) { const only = {}; r.on.forEach(id => { only[id] = r.reveal[id]; }); B.revealAll(tx, rec, ms, only); }   // only the maps just switched on
     }
     rec.set("v", rec.getInt("v") + 1);
-    fr = B.fogStep(tx, T, rec, ms).fr;
+    fr = B.fogStep(tx, T, rec, ms, fr).fr;
     tx.save(rec);
   }); } catch (err) { if (!bad) throw err; }
   if (gone) throw new NotFoundError("{{plain:server.table.notThere}}");

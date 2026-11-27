@@ -1,4 +1,4 @@
-// Edge cases of the device and the character, on the claude.ai sheets (the same engine as the web app's sheet). Why:
+// Edge cases of the device and the character, on the test sheets (the web app's sheet, tools/test/lib.js). Why:
 // players open their sheet on tiny or zoomed screens, in private windows, on full phones and with only a keyboard,
 // and some characters have no weapons, no spells or are level 1 or 20; none of that may break the sheet.
 //   • storage that throws on every read and write (private mode, blocked site data): the sheet opens, HP and a roll work
@@ -12,7 +12,7 @@
 //     the same for a save from the Stats list
 //   • a sheet with no weapons, one with no spells, a level 1 and a level 20 character: every tab draws, no NaN
 // Run: node tools/test/edge-screens.js (after node tools/build.js), or via bash tools/test.sh sheets.
-const { check, withBrowser, openSheet, offlineExternal, fixtureSheet, wait, shot, SHEETS } = require('./lib');
+const { check, withBrowser, openSheet, offlineExternal, fixtureSheet, wait, shot, SHEETS, url } = require('./lib');
 
 // every tab shown in turn: → {wide: tabs with a sideways scroll, nan: a "NaN" seen, notDrawn}
 const tabsCheck = p => p.evaluate(async () => {
@@ -37,7 +37,7 @@ withBrowser(async browser => {
     await ctx.addInitScript(() => { const no = () => { throw new DOMException('blocked', 'SecurityError'); };
       Object.defineProperty(window, 'localStorage', { get: no }); Object.defineProperty(window, 'sessionStorage', { get: no }); });
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-    await p.goto('file://' + SHEETS['rogue-fighter']); await p.waitForTimeout(900);
+    await p.goto(url(SHEETS['rogue-fighter'])); await p.waitForTimeout(900);
     const r = await p.evaluate(async () => { const hp = S.hp; S.hp = Math.max(0, hp - 3); save(); paintVitals();
       attackSetup('Shortbow'); await new Promise(res => setTimeout(res, 400));
       return { app: !!document.querySelector('#vitals .hptile'), hp: S.hp, was: hp, dock: !!document.querySelector('#dock .atkopt') }; });
@@ -49,7 +49,7 @@ withBrowser(async browser => {
     await ctx.addInitScript(() => { const set = Storage.prototype.setItem;
       Storage.prototype.setItem = function (k, v) { if (window.__full) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; });
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-    await p.goto('file://' + SHEETS['rogue-fighter']); await p.waitForTimeout(900);
+    await p.goto(url(SHEETS['rogue-fighter'])); await p.waitForTimeout(900);
     const r = await p.evaluate(async () => { window.__full = true; const hp = S.hp; S.hp = Math.max(0, hp - 2); save(); S.temp = 4; save(); paintVitals();
       await new Promise(res => setTimeout(res, 300));
       return { toasts: [...document.querySelectorAll('.toast')].filter(t => t.getAttribute('role') === 'alert').length, mem: DIRTY_MEM > 0, hp: S.hp, want: Math.max(0, hp - 2), temp: S.temp }; });
@@ -151,11 +151,24 @@ withBrowser(async browser => {
   { const p = await openSheet(browser, 'rogue-fighter', 390);
     await p.evaluate(() => showTab('stats'));
     const k = await p.evaluate(() => { const b = [...document.querySelectorAll('[data-panel="stats"] .rollpill[data-save]')].find(x => x.offsetParent); return b ? b.dataset.save : null; });
-    await p.focus('[data-panel="stats"] .rollpill[data-save="' + k + '"]'); await p.keyboard.press('Enter'); await p.waitForTimeout(700);
+    // states, not fixed pauses (R13, #403): the card open with focus in it, then closed with focus back on the save
+    const shut = () => p.waitForFunction(k => document.querySelector('#dock').hidden && document.activeElement.dataset.save === k, k, { timeout: 5000 }).catch(() => {});
+    await p.focus('[data-panel="stats"] .rollpill[data-save="' + k + '"]'); await p.keyboard.press('Enter');
+    await p.waitForFunction(() => !document.querySelector('#dock').hidden && !!document.activeElement.closest('#dock'), null, { timeout: 5000 }).catch(() => {});
     const r1 = await p.evaluate(() => ({ open: !document.querySelector('#dock').hidden, inCard: !!document.activeElement.closest('#dock') }));
-    await p.keyboard.press('Escape'); await p.waitForTimeout(700);
+    await p.keyboard.press('Escape'); await shut();
     const r2 = await p.evaluate(() => ({ open: !document.querySelector('#dock').hidden, save: document.activeElement.dataset.save || '' }));
     check('keyboard: a save opened with Enter puts focus on its card; Escape closes it and focus is back on that save', k && r1.open && r1.inCard && !r2.open && r2.save === k, { k, r1, r2 });
+    // #403: Escape a moment before the dice land. The landing repaints the card in place while it slides away (200 ms);
+    // that used to cancel the close, so the card came back with focus on the page. Here the landing's own repaint
+    // runs straight after Escape, in one go, so the timing can't miss the window.
+    await p.focus('[data-panel="stats"] .rollpill[data-save="' + k + '"]'); await p.keyboard.press('Enter');
+    await p.waitForFunction(() => !document.querySelector('#dock').hidden && !!document.activeElement.closest('#dock'), null, { timeout: 5000 }).catch(() => {});
+    await p.evaluate(() => { document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      if (!document.querySelector('#dock').hidden) paintCheck(true, false); });
+    await shut();
+    const r3 = await p.evaluate(() => ({ open: !document.querySelector('#dock').hidden, save: document.activeElement.dataset.save || '' }));
+    check('keyboard: Escape just before the dice land still closes the card, and focus is back on that save', !r3.open && r3.save === k, r3);
     await p.close2(); }
 
   // ── the open Inspiration & Blessings box (Menno, 8 Nov): bar and rows one panel, at 320 px and 1100 px ──

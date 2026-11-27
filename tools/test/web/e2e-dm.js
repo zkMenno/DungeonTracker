@@ -63,6 +63,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
     for (const r of (all.items || [])) if (r.id !== a.cid && r.id !== h.cid) await api('/api/collections/characters/records/'+r.id, {method:'PATCH', headers:{Authorization: su}, body: JSON.stringify({visibility:'private'})});
     await d.click('#dmpartyre'); }
   await d.waitForFunction(() => { const c = document.querySelector('#dmparty'); return c && !/Reading/.test(c.textContent); }, null, { timeout: 10000 }).catch(() => {});
+  ok('QA 27 Nov: Party sheets\' subtitle says what the card is (not the old home-page promo)', await d.evaluate(() => { const t = document.querySelector('#dmparty .small.muted').textContent; return /shared sheets/.test(t) && !/Running a campaign/.test(t); }));
   ok('📚 Party sheets: both sheets private, the card says how to share one', await d.evaluate(() => !document.querySelector('#dmparty a') && /My party and DM can see/.test(document.querySelector('#dmparty').textContent)));
   await api('/api/collections/characters/records/'+a.cid, {method:'PATCH', headers:{Authorization: su}, body: JSON.stringify({visibility:'party'})});
   await d.click('#dmpartyre'); await d.waitForSelector('#dmparty a', { timeout: 10000 }).catch(() => {});
@@ -83,6 +84,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await d.waitForFunction(() => document.querySelectorAll('#dmoparty .dmoprow').length === 2 && !!document.querySelector('#dmoparty a.dmoprow'), null, { timeout: 10000 }).catch(() => {});
   { const ov = await d.evaluate(() => [...document.querySelectorAll('#dmoparty .dmoprow')].map(r => ({ n: r.querySelector('.dmopn').textContent, href: r.getAttribute('href'), tab: r.target || '', ac: /AC \d+/.test(r.textContent) })));
     const pip = ov.find(x => /Pip/.test(x.n)), cor = ov.find(x => /Corwin/.test(x.n));
+    ok('QA 27 Nov: Overview row reads "… HP, AC n" (a comma between HP and AC)', await d.evaluate(() => [...document.querySelectorAll('#dmoparty .dmopnum')].some(x => /HP, AC \d+/.test(x.textContent))));
     ok('#357 Overview: both seated; Pip\'s row (Party) has AC and opens his sheet in a new tab, Corwin\'s (Private) is a plain row with only his name, no AC (#369)', pip && cor && pip.ac && !cor.ac && /^\/[a-z0-9-]+\/900000002$/.test(pip.href || '') && pip.tab === '_blank' && !cor.href, ov); }
   await dmTab(d, 'party');
   await api('/api/collections/characters/records/'+h.cid, {method:'PATCH', headers:{Authorization: su}, body: JSON.stringify({visibility:'public'})});
@@ -172,6 +174,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await d.setViewportSize({ width: 1024, height: 900 });
   await dmTab(d, 'combat');
   await d.click('#dmfight'); await d.waitForFunction(() => /line up here/.test(document.querySelector('#dmturns').textContent));
+  ok('QA 27 Nov: empty turn order points at 🎲 Your dice, not "the dice below"', await d.evaluate(() => { const t = document.querySelector('#dmturns').textContent; return /Your dice/.test(t) && !/dice below/.test(t); }));
   ok('⚔️ Turn order: a new fight starts empty', true);
   await a.evaluate(() => rollCheckMode('Initiative', D.initiative, 'norm')); await a.waitForFunction(() => checkRoll && !checkRoll.veil, null, { timeout: 15000 }).catch(() => {});
   const pipInit = await a.evaluate(() => checkRoll.t.pick + D.initiative); await a.evaluate(() => closeRoll());

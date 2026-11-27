@@ -305,6 +305,7 @@
     "forest": "Colour name (screen readers)",
     "water": "Colour name (screen readers)",
     "selHow": "Hint next to Remove, a cover selected",
+    "selHowMove": "The same hint on a table screen, which can move a cover but not resize it",
     "remove": "Button: remove the selected cover",
     "pick": "Hint when covers exist, none selected",
     "how": "Hint when the map has no covers yet",

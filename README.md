@@ -1,8 +1,9 @@
 # Character sheets
 
-One engine, two ways to run it:
-- **claude.ai sheets** (Henry and Wick, two players' own sheets kept out of the tests; AppTester-02, and the made-up try-out characters Torgan Ironvow and Vexa Emberscale): one self-contained HTML file each → `dist/claude/`
-- **Web app** (accounts, several sheets per account, party sharing): `dist/web/` served by PocketBase
+One engine, run by the web app (accounts, several sheets per account, party sharing): `dist/web/` served by PocketBase.
+(Until #397, 27 Nov 2026, it also built self-contained claude.ai sheets into `dist/claude/`. That build is retired: the
+copies players already have keep working as they are and get no updates; they load their fonts and three.js from
+dungeontracker.com, so `/fonts/` keeps its cross-site header and `/three.min.js` stays where it is.)
 
 ## Layout
 - `src/` the engine: `head.html`, `theme.css`, `app.css`, `themes.js`, `classes.js` (class/species modules: numbers, trackers, damage riders),
@@ -11,7 +12,7 @@ One engine, two ways to run it:
 - `src/legal.html` + `src/site.json`: the web app's Privacy & terms page (operator, contact, email provider filled in from site.json)
 - `src/text/` every user-facing text, one JSON file per screen, each with a `.labels.json` for the text editor (see Texts below)
 - `packs/` per-character packs (`henry.js` is the full pirate pack; `bare.js` for everyone else, with the list of pack fields in its header)
-- `data/` synced D&D Beyond data for the claude.ai sheets, `items.json` (SRD 5.2 items for ➕ Add item, built by `tools/items.py`), and `monsters-2024.json` / `monsters-2014.json` (the DM's monster book: SRD 5.2 and 5.1, built by `tools/monsters.py` from the 5e-bits database, checked by `tools/test/monsters-check.js`)
+- `data/` synced D&D Beyond data for the test sheets (Henry, Wick, AppTester-02) and the try-out characters, `items.json` (SRD 5.2 items for ➕ Add item, built by `tools/items.py`), and `monsters-2024.json` / `monsters-2014.json` (the DM's monster book: SRD 5.2 and 5.1, built by `tools/monsters.py` from the 5e-bits database, checked by `tools/test/monsters-check.js`)
 - `web/` web app pages: `index.html` (built), `index.js` (sign in, characters, add by link, verify, sharing), `sheet-boot.js` (loads a sheet; db on PocketBase), `home.css`,
   `sw.template.js` + `sw-register.js` (offline: a first visit saves only what the page used, taken from the browser's cache as the page reports it, plus the small every-page files so a sheet link opened later offline says so; the rest is saved on first use; a deploy downloads only the changed files this device had saved, and files that didn't change are kept across deploys, see `stamp()` in `tools/build.js`; a page slower than 3.5 s or answering 5xx shows its saved copy), `three.min.js` (r128) and `fonts/` (self-hosted: the app loads nothing from other sites but the characters' D&D Beyond portraits, see Privacy & terms)
 - `server/` PocketBase: `pb_migrations/` (`1761000000_schema.js`: the whole schema, access rules and settings; later changes go in new files), `pb_hooks/` (D&D Beyond proxy with a 60 s cache, plus a subclass's always-prepared spells, kept 6 hours, campaign + pack from the server, no-markup check on stored data, verify, email codes), `pocketbase-main.go` (PocketBase with JS hooks; the security and caching headers and the sign-in code tries as Go middlewares, never JS ones: a JS `routerUse` holds a JS engine for each open sheet's realtime connection; the build's brotli copies (`<file>.br`) for browsers that take them; and the sheet-link route: `/<username>/<id>` and `/<id>` get `sheet.html`; any other address that isn't a file gets `404.html` (from `src/404.html`) with status 404, except under `/api/` and `/_/`; after a Google/Apple/Discord sign-in the provider's tab lands on `signed-in.html` (from `src/signed-in.html` + `web/signed-in.js`: closes itself or goes home) instead of PocketBase's dashboard page behind the password prompt; build with `go build`)
@@ -31,8 +32,8 @@ One engine, two ways to run it:
     NODE_OPTIONS="--require $PWD/tools/test/sleep-audit.js" node tools/test/<test>.js   # how much of a test is fixed sleeps
                                          # every run writes test-timings.tsv and prints its 15 slowest tests;
                                          # tools/test/flaky.txt: known flakes with an open Job get one logged retry
-    bash tools/test.sh sheets            # lint + every browser test on the claude.ai sheets and the fixture sheets in tools/test/fixtures/sheets
-    bash tools/test.sh web               # fresh local server: rules, web e2e (incl. CSP watch), move, headers + rate limits
+    bash tools/test.sh sheets            # lint + every browser test on the test sheets (the web app's sheet, no server) and the fixture sheets
+    bash tools/test.sh web               # fresh local server: rules, web e2e (incl. CSP watch), headers + rate limits
     bash tools/test.sh server            # the same without any browser test, ~2 min (what CI runs on every push)
     bash tools/verify.sh <tests>         # a builder's check: set-up, fresh local server, the named tests, screenshots, a "Verified:" line
     node tools/test/engine-diff.js origin/staging   # "no behaviour change" work: the engine at a ref (built in a /tmp worktree) against this
@@ -54,10 +55,9 @@ Test servers run with the per-address rate limits off (`DT_TEST_NO_LIMITS=1`, se
 honours it only with `DDB_FIXTURES` set, listening on a loopback address, with no outside `ORIGIN` or `APP_URL`, so it
 can't work on staging or live (`server/limits_switch.go`, proved by `tools/test/web/limitswitchtest.py`); `limits.py`
 gets the limits back on the same database, and refuses to run on a server that answers `X-Test-Limits: off`.
-On a machine that can't reach other sites, `TEST_OFFLINE_EXTERNAL=1` makes the claude.ai sheet tests refuse Google Fonts
-and take three.js from `web/three.min.js` instead of cdnjs (see `tools/test/lib.js`), so page loads don't hang.
-Claude workspaces reach Google Fonts and cdnjs through their proxy (25 Nov): leave it unset there. With it set, the
-system fonts stand in and three 320 px layout checks fail (header-row, filter-bar, hp-roll), which is not a bug.
+On a machine that can't reach other sites, `TEST_OFFLINE_EXTERNAL=1` makes the sheet tests refuse anything not from
+their own file server (see `tools/test/lib.js`), so a stray request can't hang a page load. The sheets need nothing
+from other sites (fonts and three.js come from the app itself), so it changes nothing else.
 Paths and ports are environment variables with this machine's values as defaults (PB_BIN, APP_DIR, PB_WORK, PB_PORT,
 CHROMIUM, OUT, MAILSINK, MAILSINK_PORT: see the top of `tools/devserver.sh` and `tools/test.sh`). The fixtures are raw
 D&D Beyond answers for the characters the web tests use, all invented: Corwin Tidewell (900000001) and Pip Mossbottom
@@ -66,7 +66,9 @@ Warlock 6 / Bard 6 in no campaign); 900000040 is a link to Odessa Brightscale (`
 Life Domain), and `always-prepared/<subclass id>-<level>.json` holds the subclass spell answers (an invented Life Domain
 one; none for a subclass means that read fails, which the sheet must survive). They are hand-made from real answers' structure, every name, id and player text
 made up: edit them, don't refresh them, and never save a real character's answer here (it holds the player's D&D
-Beyond username and user id). The claude.ai sheet tests use the built sheets plus the fixture sheets in
+Beyond username and user id). The sheet tests (`tools/test/lib.js`: the built try-out page `dist/web/try.html` with a character in it and
+`tools/test/sheet-boot-test.js` in place of its boot script, served on 127.0.0.1, no PocketBase) use the test
+characters (Henry, Wick, AppTester-02, Torgan, Vexa) plus the fixture sheets in
 `tools/test/fixtures/sheets` (Pip Marrowby, and Kestra again, compacted by the engine from 900000003; and four invented
 class sheets for the class modules: cleric-wizard, druid-sorc, warlock-high and legacy-2014, a 2014-rules character;
 and five for the class extras, tested by `tools/test/class-extras.js`: wild-sorc (Wild Magic Surge, Tides of Chaos),
@@ -357,10 +359,6 @@ You are a builder chat: follow CLAUDE.md "How changes ship" (park a branch, file
 - 🎭 Play a copy (`?copy=1` on a shared sheet): a private copy on the viewer's device only, never on the server and never
   synced (snapshot `copy-<handle>-<id>`, tracker and notes under keys ending `-copy-<record id>`; at most 10 per device;
   removed when opened online after the original stopped being shared). See `playCopy` in `web/sheet-boot.js`.
-
-## Moving a claude.ai sheet to the web app
-On the claude.ai sheet: ☰ → Sync → 📦 Move to the web app → Copy code. In the web app, open your own copy of the same
-character: ☰ → Sync → 📥 Bring over from claude.ai → paste. The tracker is replaced, the notes are added (no doubles).
 
 ## Security (what protects what)
 - Access rules (migrations): trackers and notes are the owner's; sharing is read-only; nothing can be moved to another character.

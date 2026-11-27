@@ -8,7 +8,7 @@
 //   openDiceMaker, cdForget (§18b, "Make your own", ✎ and 🗑 in the dice list); confirmBox (§17); closeRollBox, rollBoxOpen (§18d);
 //   closeRest, restMode (§18e); foldOpen, foldShut (§4);
 //   rollStyleRow (§6b); sndRow (§6d); isDesk, setTabBar (§15, the Tabs row: tabBarRow); unitsRow (§3b); srMenuRow (§23); fx, fxBusy (§5); showRoll, closeRoll, fitDock, deskFine, r (§4); G (§16); window.Skin (web/sw-register.js),
-//   window.SHEET (web app). Defines helpQ (the "?" links to Help, used by §12, §12b, §18e, §10, §23) and helpWarm.
+//   window.SHEET. Defines helpQ (the "?" links to Help, used by §12, §12b, §18e, §10, §23) and helpWarm.
 // State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'tabs' | 'tips' | 'rolling' | 'speed' | 'sounds' | 'units' | 'portrait'), diceEdit, diceDel.
 // ── ☰ Menu ─────────────────────────────────────────────────────────────────────────────────────────────────
 let menuOpen = false;
@@ -44,17 +44,7 @@ function paintMenu(){
   const chev = open => '<span class="chev mchev'+(open?' open':'')+'" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
   // last sync time and the number of differences from D&D Beyond (the change list)
   const when = new Date(DATA.syncedAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}), pend = changes().length;
-  const syncOpen = menuView === 'sync', diceOpen = menuView === 'dice', skinOpen = menuView === 'skin';
-  // one sync option button (disabled while a sync runs)
-  const opt = (act, ico, t, sub, off) => '<button class="dsopt syncopt" id="'+act+'btn" data-act="'+act+'"'+(off||syncing?' disabled':'')+'><span class="mico" aria-hidden="true">'+ico+'</span><span class="dst"><b data-label="'+t+'">'+(syncing?'{{menu.menu.working}}':t)+'</b><span>'+sub+'</span></span></button>';
-  const syncBody = '<div class="msub"><div class="diceset">'
-    + opt('pull', '⬇️', '{{menu.menu.pullFromDndBeyond}}', '{{menu.menu.dndBeyondThisApp}}')
-    // push needs the pack's scheduled tasks (PACK.sync, claude.ai only); the web app only reads D&D Beyond
-    + (PACK.sync && PACK.sync.pushTask && !window.SHEET ? opt('push', '⬆️', pend ? (pend===1 ? '{{menu.menu.pushOne}}' : '{{menu.menu.pushMany n='+pend+'}}') : '{{menu.menu.pushChanges}}', pend ? '{{menu.menu.thisAppDndBeyond}}' : '{{menu.menu.nothingToPushMatches}}', !pend) : '')
-    // moving to the web app: the claude.ai sheet gives a code, your own web-app copy takes it (§22)
-    + (!window.SHEET ? opt('moveout', '📦', '{{menu.menu.moveToTheWeb}}', '{{menu.menu.copyThisTrackerAnd}}')
-      : !VIEW && !window.SHEET.trial ? opt('movein', '📥', '{{menu.menu.bringOverFromClaude}}', '{{menu.menu.pasteTheCodeFrom}}') : '')
-    + '</div></div>';
+  const diceOpen = menuView === 'dice', skinOpen = menuView === 'skin';
   // the dice-set list, grouped; in edit mode each group and set gets ↑ ↓ buttons. First "Make your own" (§18b; greyed
   // out with the reason once this device has CD_MAX sets of its own), and ✎ on each of those sets to change it
   const full = DICE_CUSTOM.length >= CD_MAX;
@@ -75,28 +65,27 @@ function paintMenu(){
                 + (diceDel === s.custom ? '<button class="dsdel arm" data-act="dsdel" data-id="'+esc(s.custom)+'">{{menu.maker.deleteAsk name='+esc(s.name)+'}}</button>'
                   : '<button class="dsdel" data-act="dsdel" data-id="'+esc(s.custom)+'" aria-label="{{attr:menu.maker.deleteSet name='+esc(s.name)+'}}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>')+'</span>' : '')
               + '<button class="dspick'+(k===cur?' on':'')+'" data-act="diceset" data-k="'+k+'" aria-pressed="'+(k===cur)+'" aria-label="'+(k===cur?'{{attr:menu.menu.inUse}} ':'{{attr:menu.menu.use}} ')+esc(s.name)+'"><span class="dsdot" aria-hidden="true">'+(k===cur?'✓':'')+'</span></button></div>'; }).join('')+'</div>').join('') + '</div>';
-  // web app: one Sync row that opens its own window (§21); claude.ai sheets fold the options open instead. Not on a
+  // one Sync row that opens its own window (§21). Not on a
   // shared sheet (only its owner syncs) nor on a private copy of one (it never syncs: Recopy… on its banner, §13)
-  const webSync = window.SHEET && !VIEW && !window.SHEET.copy
+  const webSync = !VIEW && !window.SHEET.copy
     ? '<button class="menulink" data-act="syncwin"><span class="mico" aria-hidden="true">🔄</span><span class="dst"><b>{{menu.menu.syncWithDndBeyond}}</b><span>{{menu.menu.lastSynced}} '+esc(when)+(pend ? ' '+(pend===1 ? '{{menu.menu.differenceOne}}' : '{{menu.menu.differenceMany n='+pend+'}}') : '')+(DATA_OLD && !window.SHEET.trial ? ' {{menu.menu.syncForNewDetails}}' : '')+'</span></span><span class="mchev" aria-hidden="true">›</span></button>'
     : null;
   box.innerHTML = '<div class="cardhead" style="margin-bottom:8px"><h2 class="boxh">{{menu.menu.menu}}</h2><button class="x2" data-act="menu" aria-label="{{attr:menu.menu.close}}">×</button></div>'
     // more above: a "scroll for more" strip under the header; more below: the drawers' own strip at the bottom edge
     // (.restbox.more::after; markScroll, app.css)
     + '<div class="mscroll mup" aria-hidden="true"><span></span></div>'
-    // web app, in groups (Menno, 30 Oct): back to your characters on top (claude.ai sheets have none); General: sync,
+    // in groups (Menno, 30 Oct): back to your characters on top; General: sync,
     // support, add to home screen; Customise: portrait (§18c), theme, dice sets, how dice roll (§6b), rolling with your party (§23), units;
     // Help: the Help page, report a bug. While dice sets are being reordered (diceEdit) only the sets show.
-    + (window.SHEET && !diceEdit ? '<a class="menulink homelink" href="/"><span class="mico" aria-hidden="true">‹</span><span class="dst"><b>'+(window.SHEET.trial && !window.SHEET.copy ? '{{menu.menu.backToDungeonTracker}}' : '{{menu.menu.backToAllCharacters}}')+'</b></span></a><div style="height:8px"></div>' : '')
-    + (window.SHEET && !diceEdit ? '<h3 class="mgroup">{{menu.menu.groupGeneral}}</h3>' : '')
-    + (window.SHEET ? (webSync || '') : '<button class="menulink'+(syncOpen?' open':'')+'" data-act="menuview" data-v="sync" aria-expanded="'+syncOpen+'"><span class="mico" aria-hidden="true">🔄</span><span class="dst"><b>{{menu.menu.syncDndBeyond}}</b><span>{{menu.menu.lastSynced}} '+esc(when)+(pend ? ' {{menu.menu.toPush n='+pend+'}}' : '')+(DATA_OLD ? ' {{menu.menu.syncForNewDetails}}' : '')+'</span></span>'+chev(syncOpen)+'</button>'
-    + (syncOpen ? syncBody : ''))
-    + (window.SHEET && !diceEdit ? '<div style="height:8px"></div><a class="menulink" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{menu.menu.supportDungeonTracker}}</b><span>{{menu.menu.buyACoffeeOn}}</span></span></a>' : '')
+    + (!diceEdit ? '<a class="menulink homelink" href="/"><span class="mico" aria-hidden="true">‹</span><span class="dst"><b>'+(window.SHEET.trial && !window.SHEET.copy ? '{{menu.menu.backToDungeonTracker}}' : '{{menu.menu.backToAllCharacters}}')+'</b></span></a><div style="height:8px"></div>' : '')
+    + (!diceEdit ? '<h3 class="mgroup">{{menu.menu.groupGeneral}}</h3>' : '')
+    + (webSync || '')
+    + (!diceEdit ? '<div style="height:8px"></div><a class="menulink" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{menu.menu.supportDungeonTracker}}</b><span>{{menu.menu.buyACoffeeOn}}</span></span></a>' : '')
     // full screen, while the header has no room for its button (phones: the ⚠ Conditions word comes first, §12 fitHdr)
     + (!diceEdit && fsOk() && (!isDesk() || document.querySelector('.idrow.nofs')) ? '<div style="height:8px"></div><button class="menulink" data-act="fullscreen"><span class="mico" aria-hidden="true">'+(fsEl() ? FS_ICON.off : FS_ICON.on)+'</span><span class="dst"><b>'+(fsEl() ? '{{sheet.page.leaveFullScreen}}' : '{{sheet.page.fullScreen}}')+'</b><span>{{sheet.page.fullScreenSub}}</span></span></button>' : '')
-    + (window.SHEET && window.openInstall && !diceEdit && !(window.isInstalled && window.isInstalled()) ? '<div style="height:8px"></div><button class="menulink" data-act="install"><span class="mico" aria-hidden="true">📲</span><span class="dst"><b>{{common.install.menu}}</b><span>{{common.install.menuSub}}</span></span></button>' : '')
-    + (window.SHEET && !diceEdit ? '<h3 class="mgroup">{{menu.menu.groupCustomise}}</h3>' : '')
-    + (window.SHEET && !diceEdit ? portraitRow(menuView === 'portrait', chev) : '')   // your own picture for this character (§18c), first under Customise
+    + (window.openInstall && !diceEdit && !(window.isInstalled && window.isInstalled()) ? '<div style="height:8px"></div><button class="menulink" data-act="install"><span class="mico" aria-hidden="true">📲</span><span class="dst"><b>{{common.install.menu}}</b><span>{{common.install.menuSub}}</span></span></button>' : '')
+    + (!diceEdit ? '<h3 class="mgroup">{{menu.menu.groupCustomise}}</h3>' : '')
+    + (!diceEdit ? portraitRow(menuView === 'portrait', chev) : '')   // your own picture for this character (§18c), first under Customise
     + skinRow(skinOpen, chev)
     + (diceEdit ? '' : tabBarRow(menuView === 'tabs', chev))   // tabs at the top or the bottom of the screen (§15), phones and tablets only
     + '<div style="height:8px"></div>'
@@ -107,23 +96,23 @@ function paintMenu(){
     + (diceEdit ? '' : turnAlertRow(menuView === 'turnalert', chev))   // #346: the buzz and banner on your turn: On / Off
     + (diceEdit ? '' : boardFxRow(menuView === 'boardfx', chev))   // map mode's spell areas: Animated / Still (#257)   // slow / normal / quick (§6b, #51)
     + (diceEdit ? '' : sndRow(menuView === 'sounds', chev))   // sounds on rolls, and your own (§6d)
-    + (window.SHEET && !diceEdit ? srMenuRow() : '')
-    + (!diceEdit ? unitsRow(menuView === 'units', chev) : '')   // metres or feet (§3b), last under Customise; also on the claude.ai sheet
-    + (window.SHEET && !diceEdit ? '<h3 class="mgroup">{{menu.menu.groupHelp}}</h3>' : '')
-    + (window.SHEET && !diceEdit ? '<a class="menulink" href="/help.html" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{menu.menu.help}}</b><span>{{menu.menu.helpSub}}</span></span></a>' : '')
-    + (window.SHEET && !diceEdit ? tipsRow(menuView === 'tips', chev) : '')   // play a part of the first-time tips again (§99)
-    + (window.SHEET && window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{menu.menu.goesStraightToThe}}</span></span></button>' : '')
+    + (!diceEdit ? srMenuRow() : '')
+    + (!diceEdit ? unitsRow(menuView === 'units', chev) : '')   // metres or feet (§3b), last under Customise
+    + (!diceEdit ? '<h3 class="mgroup">{{menu.menu.groupHelp}}</h3>' : '')
+    + (!diceEdit ? '<a class="menulink" href="/help.html" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{menu.menu.help}}</b><span>{{menu.menu.helpSub}}</span></span></a>' : '')
+    + (!diceEdit ? tipsRow(menuView === 'tips', chev) : '')   // play a part of the first-time tips again (§99)
+    + (window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{menu.menu.goesStraightToThe}}</span></span></button>' : '')
     // the small print, as in the site footer (#31): Wizards' Fan Content Policy notice word for word, then "not affiliated"
-    + (window.SHEET && !diceEdit ? '<p class="small muted mfine">{{common.footer.fcp}} {{common.footer.fan}}</p>' : '');
+    + (!diceEdit ? '<p class="small muted mfine">{{common.footer.fcp}} {{common.footer.fan}}</p>' : '');
   // (no Aye at the bottom since 4 Nov, Menno: every row saves the moment it changes; ×, ☰ again or Escape close it)
   // where the "more above" strip sits: just under the sticky header
   const hd = box.querySelector('.cardhead');
   if (hd) box.style.setProperty('--mhead', Math.max(0, hd.offsetHeight - 12) + 'px');
 }
 // Web app: ☰ → Theme. The looks (src/looks/, listed by web/sw-register.js: window.Skin) and light / dark / follow the device,
-// saved for this character on this device (Skin.set). Empty on claude.ai sheets.
+// saved for this character on this device (Skin.set).
 function skinRow(open, chev){
-  const K = window.Skin; if (!K || !window.SHEET) return '';
+  const K = window.Skin; if (!K) return '';
   const cur = K.skin(), mode = K.mode(), it = K.list.find(x => x[0] === cur) || K.list[0], ML = {auto:'{{menu.theme.auto}}', light:'{{menu.theme.light}}', dark:'{{menu.theme.dark}}'};
   return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="skin" aria-expanded="'+open+'"><span class="mico" aria-hidden="true">🎨</span><span class="dst"><b>{{menu.theme.theme}}</b><span>'+esc(it[1])+', '+ML[mode].toLowerCase()+'</span></span>'+chev(open)+'</button>'
     + (open ? '<div class="msub skinpick"><div class="skingrid">'+K.list.map(([k, n, e, dk, ac, lt, sea, hp]) => '<button class="skinopt'+(k===cur?' on':'')+'" data-act="skinpick" data-k="'+k+'" aria-pressed="'+(k===cur)+'">'
@@ -157,15 +146,15 @@ function skinPick(k){ const K = window.Skin; if (!K) return; const was = K.skin(
 // ── Help links (#115) ─────────────────────────────────────────────────────────────────────────────────────────
 // Every link to Help opens it in a new tab (its Back closes that tab, so you're back on this sheet). helpQ: the small
 // "?" on the busiest panels (HP, Conditions, Rest, Attacks, Share my rolls), opening Help at that topic (#hp,
-// #conditions, #rests, #attacks, #table: ids kept stable in src/help.html). Web app only: '' on the claude.ai sheets.
+// #conditions, #rests, #attacks, #table: ids kept stable in src/help.html).
 function helpQ(id){
-  return window.SHEET ? '<a class="helpq" href="/help.html#'+id+'" target="_blank" rel="noopener" aria-label="{{attr:menu.menu.helpHere}}" title="{{attr:menu.menu.helpHere}}">?</a>' : '';
+  return '<a class="helpq" href="/help.html#'+id+'" target="_blank" rel="noopener" aria-label="{{attr:menu.menu.helpHere}}" title="{{attr:menu.menu.helpHere}}">?</a>';
 }
 // Help works offline at the table: the first time the ☰ menu opens while online (once per visit), the Help page and the
 // files it loads are fetched through the service worker, which keeps a copy of every file it knows (web/sw.template.js).
 let helpWarmed = false;
 function helpWarm(){
-  if (helpWarmed || !window.SHEET || !navigator.serviceWorker || !navigator.serviceWorker.controller || !navigator.onLine) return;
+  if (helpWarmed || !navigator.serviceWorker || !navigator.serviceWorker.controller || !navigator.onLine) return;
   const c = navigator.connection; if (c && c.saveData) return;
   helpWarmed = true;
   fetch('/help.html', { credentials: 'same-origin' }).then(r => r.ok ? r.text() : '').then(html => {
@@ -232,7 +221,7 @@ function lookAskMaybe(){
   paint(); document.body.appendChild(wrap);
   try { wrap.querySelector('.skinopt.on, .skinopt').focus({preventScroll:true}); } catch(_){}
 }
-if (window.SHEET) setTimeout(lookAskMaybe, 1200);
+setTimeout(lookAskMaybe, 1200);
 // light / dark / auto: no reload needed (CSS only)
 function skinMode(m){ const K = window.Skin; if (!K) return; K.set(K.skin(), m); paintMenu(); settingSaved({auto:'{{plain:menu.theme.lightDarkFollowsYour}}', light:'{{plain:menu.theme.lightMode}}', dark:'{{plain:menu.theme.darkMode}}'}[m] || m); }
 // Desktop windows (rest, menu, Quick roll) leave the way they arrived: fade, lift and shrink a touch; then done().
@@ -323,7 +312,7 @@ function previewDiceSet(k){
 // After a new player's first 3D throw (with the random set they were given): a small note offering the dice picker,
 // once per device. It goes away by itself after 15 s.
 function dicePromptMaybe(){
-  if (!ui.diceAuto || ui.dicePrompted || VIEW || (window.SHEET && window.SHEET.rec)) return;   // not while recording (try.html?rec=1)
+  if (!ui.diceAuto || ui.dicePrompted || VIEW || (window.SHEET.rec)) return;   // not while recording (try.html?rec=1)
   ui.dicePrompted = true; saveUi();
   const s = DICE_SETS[ui.dice] || {}, el = document.createElement('div'); el.className = 'diceask'; el.setAttribute('role', 'status');
   el.innerHTML = '<span>{{menu.dice.youJustRolledThe}} <b>'+esc(s.name||'')+'</b> {{menu.dice.diceFancyADifferent}}</span>'
@@ -332,11 +321,11 @@ function dicePromptMaybe(){
 }
 // removes that note
 function closeDiceAsk(){ const el = document.querySelector('.diceask'); if (el) el.remove(); }
-// Selects a set (no throw: the row's preview does that). Remembered on this device, per look: in the web app for this
-// character only (Skin.setDice, web/sw-register.js), on claude.ai sheets in ui.diceBySkin.
+// Selects a set (no throw: the row's preview does that). Remembered on this device, per look: for this character only
+// (Skin.setDice, web/sw-register.js), or in ui.diceBySkin where the looks script is missing.
 function pickDiceSet(k){
   if (!DICE_SETS[k]) return; const same = ui.dice === k; ui.dice = k; ui.diceAuto = false;
-  if (window.SHEET && window.Skin && window.Skin.setDice) window.Skin.setDice(DICE_LOOK, k); else ui.diceBySkin = Object.assign({}, ui.diceBySkin, { [DICE_LOOK]: k });
+  if (window.Skin && window.Skin.setDice) window.Skin.setDice(DICE_LOOK, k); else ui.diceBySkin = Object.assign({}, ui.diceBySkin, { [DICE_LOOK]: k });
   saveUi(); paintMenu();
   if (!same) settingSaved('{{plain:menu.dice.savedDice name='+DICE_SETS[k].name+'}}');
   const b = document.querySelector('.dspick.on'); if (b && b.animate && !reduceMotion()) b.animate([{transform:'scale(.6)'},{transform:'scale(1.15)'},{transform:'scale(1)'}], {duration:260, easing:EASE.out});

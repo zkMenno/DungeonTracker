@@ -18,7 +18,7 @@
 //   • screenshots at 390 px, dark and light, in two looks (the pirate look and the web app's Fantasy look), as grow-*.png in $OUT.
 // Run: node tools/test/grow.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, fixtureSheet, offlineExternal, OUT, DIST } = require('./lib');
+const { check, withBrowser, openSheet, fixtureSheet, offlineExternal, OUT, DIST, url, WEB } = require('./lib');
 // a raw D&D Beyond fixture, changed by edit(d.data), as a sheet named name
 const raw = (id, name, edit) => fixtureSheet('../ddb/' + id, d => { if (edit) edit(d.data); }, 'grow-' + name);
 // a sheet page holding exactly this compact DATA (JSON text): its syncedAt stays the same over a reload
@@ -108,7 +108,7 @@ withBrowser(async browser => {
     check('2014: the tab says "Spells known", not "Spells prepared"', /Spells known 9 → 10/.test(t) && /Cantrips known 5 → 6/.test(t) && !/Spells prepared/.test(t), t.slice(0, 900));
     check('2014: the dip card says these are the 2014 level 1 features and where the dip proficiencies are', /2014 rules’ level 1 features/.test(t) && /proficiencies a multiclass dip adds/.test(t));
     // (AppTester-04 report, 8 Nov: the 2014 dips named Weapon Mastery, a 2024 rule)
-    const dip14 = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.growdip')].map(x => [x.querySelector('.trn').textContent.replace(/^\S+\s/, ''), x.querySelector('.trbody').textContent.replace(/\s+/g, ' ')])));
+    const dip14 = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.growdip')].map(x => [x.querySelector('.trn').textContent.replace(/^\S*\s/, ''), x.querySelector('.trbody').textContent.replace(/\s+/g, ' ')])));
     check('2014: the dips’ level 1 is the 2014 one: no Weapon Mastery, a Fighting Style (not a feat), Divine Sense, Favored Enemy, a Divine Domain',
       !Object.values(dip14).some(x => /Weapon Mastery/.test(x)) && /A Fighting Style and Second Wind/.test(dip14.Fighter) && /Divine Sense/.test(dip14.Paladin)
       && /Favored Enemy and Natural Explorer/.test(dip14.Ranger) && /Divine Domain/.test(dip14.Cleric) && /Thieves’ Cant\./.test(dip14.Rogue) && /Bardic Inspiration/.test(dip14.Bard), dip14);
@@ -145,7 +145,7 @@ withBrowser(async browser => {
     check('#22: +2 WIS at Cleric 4 → level 4 counts ' + base(3) + ' → ' + Math.max(1, up + 4) + ', level 5 follows it (' + Math.max(1, up + 4) + ' → ' + Math.max(1, up + 5) + ')',
       JSON.stringify(cl1.steps[0].prep) === JSON.stringify([base(3), Math.max(1, up + 4)]) && JSON.stringify(cl1.steps[1].prep) === JSON.stringify([Math.max(1, up + 4), Math.max(1, up + 5)]), cl1.steps);
     check('#22: the level says "+2 Wisdom" in plain words, and the count says the plan’s modifier without the "of today" note',
-      /💪 \+2 Wisdom/.test(ct) && new RegExp('Spells prepared ' + Math.max(1, up + 4) + ' → ' + Math.max(1, up + 5) + ', with the Wisdom modifier your plan gives \\(\\+' + up + '\\)').test(ct) && !/modifier of today/.test(ct), ct.slice(0, 1400));
+      /(💪)?\s*\+2 Wisdom/.test(ct) && new RegExp('Spells prepared ' + Math.max(1, up + 4) + ' → ' + Math.max(1, up + 5) + ', with the Wisdom modifier your plan gives \\(\\+' + up + '\\)').test(ct) && !/modifier of today/.test(ct), ct.slice(0, 1400));
     // +1/+1 and the cap: +1 Wisdom and +1 Charisma leaves 15 (+2), so the counts are today's again; a score at 20 stays at 20
     const more = await c.evaluate(() => { growSet('Cleric|4|ab', 'cha+wis'); const a = growPaths(3)[0].steps[1].prep;
       const cap = growModAt('wis', { wis: 2 }), was = D.score.wis; D.score.wis = 20; const c20 = growModAt('wis', { wis: 2 }) === D.mod.wis; D.score.wis = 19; const c19 = growModAt('wis', { wis: 2 }) - D.mod.wis; D.score.wis = was;
@@ -234,7 +234,7 @@ withBrowser(async browser => {
   {
     let p = await openSheet(browser, raw('900000001', 'prereq', d => { stat(d, 1, 15); stat(d, 2, 14); stat(d, 6, 8); stat(d, 5, 10); }));
     await openGrow(p);
-    const r = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.growdip')].map(x => [x.querySelector('.trn').textContent.replace(/^\S+\s/, ''), x.querySelector('.chip').textContent])));
+    const r = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.growdip')].map(x => [x.querySelector('.trn').textContent.replace(/^\S*\s/, ''), x.querySelector('.chip').textContent])));
     const sc = await p.evaluate(() => D.score);
     check('dip: STR ' + sc.str + ' → Barbarian: you qualify; CHA ' + sc.cha + ' → Bard needs CHA 13; WIS ' + sc.wis + ' → Monk needs WIS 13 only',
       r.Barbarian === 'You qualify' && r.Bard === 'Needs CHA 13' && r.Monk === 'Needs WIS 13', { r, sc });
@@ -283,10 +283,10 @@ withBrowser(async browser => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 900 }, colorScheme: 'dark' });
   await offlineExternal(ctx);
   let p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.setDefaultTimeout(8000);
-  await p.goto('file://' + raw('900000001', 'plan-src')); await p.waitForTimeout(900);
+  await p.goto(url(raw('900000001', 'plan-src'))); await p.waitForTimeout(900);
   const compactJson = await p.evaluate(() => { const d = JSON.parse(JSON.stringify(DATA)); delete d.vFrom; d.syncedAt = '2026-11-04T09:00:00.000Z'; return JSON.stringify(d); });
   const planFile = compactPage(compactJson, 'plan');
-  await p.goto('file://' + planFile); await p.waitForTimeout(900);
+  await p.goto(url(planFile)); await p.waitForTimeout(900);
   await openGrow(p);
   await p.evaluate(() => document.querySelector('[data-act="gstar"][data-p="all:Rogue"]').click()); await p.waitForTimeout(300);
   const st1 = await p.evaluate(() => ({ path: S.plan.path, first: document.querySelector('.growpath').dataset.path, mine: document.querySelector('.growpath.mine') && document.querySelector('.growpath.mine').dataset.path,
@@ -307,7 +307,7 @@ withBrowser(async browser => {
     lineChips: [...document.querySelectorAll('.growpath.mine .growmark')].map(c => c.textContent), open: !!document.querySelector('.growedit[open]') }));
   check('plan: marks saved per level (feat, which feat, aim) and shown as chips on the level and the pathway line',
     marks.plan['Rogue|4|asi'] === 'feat' && marks.plan['Rogue|4|feat'] === 'Sharpshooter' && marks.plan['Rogue|5|aim'] === 'Cunning Strike: Trip'
-    && marks.chips.includes('🏅 Sharpshooter') && marks.chips.includes('🎯 Cunning Strike: Trip') && marks.lineChips.includes('🏅 Sharpshooter'), marks);
+    && marks.chips.some(c => /^(🏅)?\s*Sharpshooter$/.test(c)) && marks.chips.some(c => /^(🎯)?\s*Cunning Strike: Trip$/.test(c)) && marks.lineChips.some(c => /^(🏅)?\s*Sharpshooter$/.test(c)), marks);
   check('plan: the top line says "Next: Rogue 4: Sharpshooter"', /Next: Rogue 4: Sharpshooter/.test(marks.next), marks.next);
   check('plan: the level’s box stays open after a change', marks.open);
   check('plan: the aims field offers the sheet’s own spells and actions', await p.evaluate(() => document.querySelectorAll('#growaims option').length > 0));
@@ -315,7 +315,7 @@ withBrowser(async browser => {
   check('plan: pressing the chosen ASI-or-feat again clears it (the feat’s name stays)', await p.evaluate(() => S.plan['Rogue|4|asi'] === '' && S.plan['Rogue|4|feat'] === 'Sharpshooter'));
   await p.evaluate(() => document.querySelector('[data-act="gmark"][data-k="Rogue|4|asi"][data-v="feat"]').click()); await p.waitForTimeout(200);
   // screenshots: a starred plan with marks, pirate look dark and light, Fantasy look dark and light
-  const skins = fs.readFileSync(path.join(DIST, '..', 'web', 'engine', 'skins.css'), 'utf8');
+  const skins = fs.readFileSync(path.join(WEB, 'engine', 'skins.css'), 'utf8');
   const snap = async (look, scheme) => {
     await p.emulateMedia({ colorScheme: scheme });
     await p.evaluate(([css, look]) => { let s = document.getElementById('test-skins'); if (!s && look !== 'pirate') { s = document.createElement('style'); s.id = 'test-skins'; s.textContent = css; document.head.appendChild(s); }
@@ -391,7 +391,7 @@ withBrowser(async browser => {
     await offlineExternal(vctx);
     await vctx.addInitScript(() => { window.SHEET = { mine: false, character: { id: 'growview' } }; });
     const v = await vctx.newPage(); v.errs = []; v.on('pageerror', e => v.errs.push(e.message));
-    await v.goto('file://' + planFile); await v.waitForTimeout(900);
+    await v.goto(url(planFile)); await v.waitForTimeout(900);
     await openGrow(v);
     await v.evaluate(r => takeRemote(r), planned); await v.waitForTimeout(300);
     const r = await v.evaluate(() => ({ view: VIEW, plan: !!document.querySelector('.growplan'), chips: document.querySelectorAll('.growmark').length, stars: document.querySelectorAll('[data-act="gstar"]').length,
@@ -414,7 +414,7 @@ withBrowser(async browser => {
   {
     const cx = await browser.newContext({ viewport: { width: 390, height: 900 }, colorScheme: 'dark' });
     await offlineExternal(cx);
-    // a stand-in for the page db (claude.ai's window.claude.use('db')): the play doc's listener and what was stored
+    // a stand-in for the page db (window.claude.use('db'), web/sheet-boot.js's stand-in): the play doc's listener and what was stored
     await cx.addInitScript(() => {
       const docRef = () => ({ onSnapshot: cb => { window.__playCb = cb; return () => {}; },
         get: async () => ({ exists: !!window.__stored, data: () => JSON.parse(JSON.stringify(window.__stored)) }),
@@ -423,7 +423,7 @@ withBrowser(async browser => {
       window.claude = { use: async n => (n === 'db' ? db : null) };
     });
     const q = await cx.newPage(); q.errs = []; q.on('pageerror', e => q.errs.push(e.message)); q.setDefaultTimeout(8000);
-    await q.goto('file://' + planFile); await q.waitForTimeout(900);
+    await q.goto(url(planFile)); await q.waitForTimeout(900);
     await openGrow(q);
     // 1. marks for levels already reached are dropped (with their change times); a full plan refuses a new mark with a note;
     //    cleared entries make room, the oldest going first

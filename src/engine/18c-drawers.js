@@ -91,6 +91,17 @@ if (window.MutationObserver) new MutationObserver(() => { if (!hintFrame) hintFr
 // (a box that is hidden again is marked closed, so its next opening settles first)
 const SCROLL_RO = window.ResizeObserver ? new ResizeObserver(es => es.forEach(e => { const b = e.target.closest('.restbox,.hpmenu'); if (!b) return;
   if (b.hidden) { b._open = false; return; } if (b._upd) b._upd(); })) : null;
+// The page's scroll and resize reach every box through one listener each, for the boxes still on the page (#395: every
+// full render() makes new drawer boxes, and each used to add two window listeners of its own that were never taken off,
+// so a long session gathered hundreds, each run on every scroll and holding its old box)
+const SCROLL_BOXES = new Set();
+let scrollBound = false;
+function scrollBoxes(box){
+  SCROLL_BOXES.add(box); if (scrollBound) return; scrollBound = true;
+  const each = fn => { for (const b of SCROLL_BOXES) if (!b.isConnected) SCROLL_BOXES.delete(b); else fn(b); };
+  window.addEventListener('resize', () => each(b => b._upd && b._upd()));
+  window.addEventListener('scroll', () => each(b => { if (!b.hidden) fitBox(b); }), {passive:true});
+}
 function markScroll(box){
   if (!box) return;
   fitBox(box);
@@ -101,8 +112,7 @@ function markScroll(box){
     if (over > 0 && over <= 24) { box.classList.add('noscroll'); box.scrollTop = 0; }
     box.classList.toggle('more', !box.classList.contains('noscroll') && box.scrollHeight - box.scrollTop - box.clientHeight > 10); box.classList.toggle('moreup', box.scrollTop > 10); };
   box._upd = upd;
-  if (!box.dataset.scrollhint) { box.dataset.scrollhint = '1'; box.addEventListener('scroll', upd, {passive:true}); window.addEventListener('resize', upd);
-    window.addEventListener('scroll', () => { if (!box.hidden) fitBox(box); }, {passive:true});
+  if (!box.dataset.scrollhint) { box.dataset.scrollhint = '1'; box.addEventListener('scroll', upd, {passive:true}); scrollBoxes(box);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => upd()); }
   // watch the box and its content for size changes (re-observing the same element is a no-op)
   if (SCROLL_RO) { SCROLL_RO.observe(box); [...box.children].forEach(c => SCROLL_RO.observe(c)); }

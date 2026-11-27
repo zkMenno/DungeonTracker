@@ -12,7 +12,7 @@
 // keyboard, and the keyboard going away lets go of the field.
 // Run: node tools/test/keyboard-android.js (after the build), or via bash tools/test.sh sheets.
 const path = require('path');
-const { check, withBrowser, offlineExternal, DIST } = require('./lib');
+const { check, withBrowser, offlineExternal, DIST, url } = require('./lib');
 const W = 412, H = 915, KB = 330;   // a common Android phone, and the keyboard's height
 
 async function phone(browser, bottom) {
@@ -20,7 +20,7 @@ async function phone(browser, bottom) {
   await offlineExternal(ctx);
   await ctx.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
   const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.setDefaultTimeout(8000);
-  await p.goto('file://' + path.join(DIST, 'trial-brute.html')); await p.waitForTimeout(900);
+  await p.goto(url(path.join(DIST, 'trial-brute.html'))); await p.waitForTimeout(900);
   if (bottom) await p.evaluate(() => setTabBar('bottom'));
   // (counts clicks that reach the sheet's own handlers, to see a stray click doing something)
   await p.evaluate(() => { window._acts = []; document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('[data-act],[data-term]'); if (a) _acts.push(a.dataset.act || a.dataset.term); }); });

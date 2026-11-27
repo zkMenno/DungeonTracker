@@ -28,7 +28,7 @@ withBrowser(async browser => {
     check(at + 'Henry\'s Gear tab has "what it does" lines (Rope among them)', v.length >= 5 && !!rope(), v.map(t => t.k));
     check(at + 'every one starts folded to one line with a chevron', v.every(t => t.details && !t.open && t.chev && t.lines === 1), v.filter(t => !(t.details && !t.open && t.chev && t.lines === 1)));
     check(at + 'each folded line is one tap target at least 44 px high', v.every(t => t.tapH >= 44), v.map(t => t.tapH));
-    check(at + 'short names keep their buttons beside them (Rope, Rations, Backpack)', ['Rope', 'Rations', 'Backpack'].every(n => (v.find(t => t.name === n) || {}).beside), v.map(t => [t.name, t.beside]));
+    check(at + 'short names keep their buttons beside them (Rope, Backpack; and Rations, two buttons, from 1280 px: at 390 px the item picture leaves them no room)', (width < 1000 ? ['Rope', 'Backpack'] : ['Rope', 'Rations', 'Backpack']).every(n => (v.find(t => t.name === n) || {}).beside), v.map(t => [t.name, t.beside]));
     await center(p); await settled(p, ROPE); await shot(p, 'gear-fold-' + width + '-' + scheme + '-folded');
     // tap → open, whole text; the others stay shut
     await p.click(ROPE + ' > summary'); await p.waitForFunction(() => (ui.tipOpen || {})['g:Rope']); v = await look(p);

@@ -23,7 +23,7 @@
 // skipped (reduced motion) so the checks don't wait on them. Then phone-width screenshots of every new card, light and
 // dark, as xtra-*.png in $OUT.
 // Run: node tools/test/class-extras.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
-const { check, withBrowser, openSheet, wait, shot, fixtureSheet, offlineExternal, SHEETS } = require('./lib');
+const { check, withBrowser, openSheet, wait, shot, fixtureSheet, offlineExternal, SHEETS, url } = require('./lib');
 // a sheet with animations off (the OS's reduced-motion setting), so a flow's result is written in at once
 async function openCalm(browser, sheet, width = 390, scheme = 'dark') { const p = await openSheet(browser, sheet, width, scheme); await p.emulateMedia({ reducedMotion: 'reduce' }); return p; }
 // every die the page rolls on this device lands on the same face: 1 → a natural 1, 0.999 → the highest face
@@ -346,7 +346,7 @@ withBrowser(async browser => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 900 } }); await offlineExternal(ctx);
     await ctx.addInitScript(s => { window.SHEET = s; }, stub);
     const v = await ctx.newPage(); v.errs = []; v.on('pageerror', e => v.errs.push(e.message)); v.setDefaultTimeout(8000);
-    await v.goto('file://' + SHEETS['wild-sorc']); await v.waitForTimeout(900); await v.emulateMedia({ reducedMotion: 'reduce' });
+    await v.goto(url(SHEETS['wild-sorc'])); await v.waitForTimeout(900); await v.emulateMedia({ reducedMotion: 'reduce' });
     await keep(v, 'sorc', sorcRows);
     const got = await v.evaluate(() => ({ sfx: STORE_SFX, stored: surgeStored(), mine: surgeMine() }));
     await v.evaluate(() => { wildRoll = null; surgeRoll = { ed: 2024, spent: false, surged: true, d100: null, back: false }; surgeD100(); }); await v.waitForTimeout(300);

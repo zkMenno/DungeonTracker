@@ -4,8 +4,7 @@
    A character loads every module whose key matches one of its classes (by name) or whose match(DATA) is true
    (species and the like). Modules run lazily (inside derive and at render time), like PACK, so they may use
    engine globals: D, S, sgn, esc, optRow, ob, hasBoost, sdLeft…  Never touch those at the top level.
-   Loaded before the pack and the engine: as <script id="classes"> in a claude.ai sheet, as /engine/classes.js in the
-   web app (tools/build.js). The engine collects the matching ones in MODS (activeModules, src/engine/01-model.js).
+   Loaded before the pack and the engine, as /engine/classes.js (tools/build.js). The engine collects the matching ones in MODS (activeModules, src/engine/01-model.js).
 
    A module may define:
      match(DATA)   → true when it applies (default: a class with the module's name)

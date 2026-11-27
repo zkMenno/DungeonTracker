@@ -168,7 +168,12 @@ reuse(ia1); reuse(ia2)
 jobs = [(TA1, ia2, totp(sa1)), (TA2, ia1, totp(sa2))]
 with ThreadPoolExecutor(2) as ex: two = list(ex.map(lambda j: req('POST', '/api/admin/staff/'+j[1]+'/remove', {'code': j[2]}, j[0]), jobs))
 admins = req('GET', '/api/collections/staff/records?perPage=200&filter=' + urllib.parse.quote("role='admin'"), tok=SU)[1]['items']
-check('two admins removing each other at once: one admin is left, the other asker refused (not an error)', len(admins) == 1 and sorted(x[0] for x in two)[0] == 200 and sorted(x[0] for x in two)[1] in (400, 404), [[x[0], msg(x[1])] for x in two])
+# The refused asker gets 400/404 when its request is checked before the other one lands, or 401 when the other removal
+# lands first: its own staff account is gone by then, so its token no longer signs anyone in (#414, seen under load).
+# Both are a refusal; a 401 only counts when the asker it came from is the one that was removed.
+gone = [j[0] for j, x in zip(jobs, two) if x[0] == 401]
+lost = [i for i in (ia1, ia2) if not req('GET', '/api/collections/staff/records/'+i, tok=SU)[0] == 200]
+check('two admins removing each other at once: one admin is left, the other asker refused (not an error)', len(admins) == 1 and sorted(x[0] for x in two)[0] == 200 and sorted(x[0] for x in two)[1] in (400, 401, 404) and (not gone or (len(lost) == 1 and gone == [TA1 if lost[0] == ia1 else TA2])), [[x[0], msg(x[1])] for x in two])
 # clean up: this test's staff go, the other admins get their role back (other tests count the staff accounts)
 for x in others: req('PATCH', '/api/collections/staff/records/'+x, {'role': 'admin'}, SU)
 for n in ['h388a1', 'h388a2', 'h388h', 'h388i', 'h388m1', 'h388m2']:

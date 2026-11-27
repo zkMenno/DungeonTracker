@@ -11,7 +11,7 @@
 //   from save() / pushPlay().
 // Web app: a sheet someone shared with you opens read-only (VIEW). It shows their live tracker, keeps nothing on
 // this device (so it never mixes with your own tracker for the same character) and blocks every control that changes it.
-const VIEW = !!(window.SHEET && window.SHEET.mine === false);
+const VIEW = !!(window.SHEET.mine === false);
 // localStorage key for S; a shared sheet and a private copy of one get their own keys (STORE_SFX, §2), apart from
 // your own sheet of the same character
 const SKEY = PACK.id+'-play-' + DATA.id + STORE_SFX;
@@ -324,7 +324,7 @@ function partJudge(){
   let m = null; try { m = sessionStorage.getItem(PART_KEY); } catch (_) { /* no session storage: nothing pending */ }
   const drop = () => { try { sessionStorage.removeItem(PART_KEY); } catch (_) { /* nothing to drop */ } };
   if (!m || m <= (DATA.partAt || '')) { drop(); PART_HOLD = ''; return; }   // none pending, or this page has it: a real one
-  if (window.SHEET && window.SHEET.fromCopy) { PART_HOLD = m.slice(0, 40); return; }   // can't tell on the copy: wait
+  if (window.SHEET.fromCopy) { PART_HOLD = m.slice(0, 40); return; }   // can't tell on the copy: wait
   drop(); PART_HOLD = ''; PART_CAP = m.slice(0, 40);   // the server's character is still behind it: a false claim
 }
 partJudge();
@@ -336,7 +336,7 @@ window.partSettle = () => { const held = PART_HOLD; partJudge(); if (held && !PA
 // the saved state's added items differ from §2's list: use these and derive again
 // (and the same for the dropped / unequipped gear)
 if (addedMoved() || gearMoved()) { ADDED = addRows(S.addm); GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }
-// DB: the page db (claude.ai) or its PocketBase stand-in (web/sheet-boot.js); null until bootStore() connects
+// DB: the page db, PocketBase through its stand-in (web/sheet-boot.js); null until bootStore() connects
 let remoteTimer = null, DB = null;
 const PLAY_DOC = 'play/' + PACK.id;   // shared play state in the page's db (collection 'play' is in the db access rules)
 // SKEY+'-dirty' marks a change this device hasn't stored remotely yet (offline, or closed within the 800 ms): on the
@@ -541,7 +541,7 @@ function deviceFull(){
 // A stored copy from a newer sync (stamps are ISO times, so they compare as text) means another device synced D&D
 // Beyond since this page loaded: writing now would put this page's older tracker over it. So nothing is written; a
 // short note says why and the page reloads to get the new character (at most every 30 s, so a page that can't get a
-// newer version, such as an older claude.ai sheet, doesn't keep reloading).
+// newer version doesn't keep reloading).
 // A write that fails while the device is still online (the server answers 5xx or 429, or doesn't answer: #74, from the
 // #68 report) is tried again by itself after 10 s, 30 s, 60 s and then every 60 s, until it goes through; the browser's
 // `online` event never fires for these, so without it the change waited for the next one. While it lasts the page
@@ -643,7 +643,7 @@ const newerPart = p => typeof p === 'string' && p > (DATA.partAt || '') && p > P
 let elseTimer = null;
 function syncedElsewhere(part, onSave){
   let last = 0; try { last = +sessionStorage.getItem('synced-reload') || 0; } catch(_){}
-  if (DIRTY_MEM && (part || (window.SHEET && window.SHEET.fromCopy))) return;
+  if (DIRTY_MEM && (part || (window.SHEET.fromCopy))) return;
   const wait = 30000 - (Date.now() - last);
   if (wait > 0) { if (onSave) { clearTimeout(elseTimer); elseTimer = setTimeout(() => { elseTimer = null; syncedElsewhere(part, true); }, Math.min(30000, wait) + 50); } return; }
   try { sessionStorage.setItem('synced-reload', Date.now()); if (part) sessionStorage.setItem(PART_KEY, String(part).slice(0, 40)); } catch(_){}
@@ -657,13 +657,12 @@ function syncedElsewhere(part, onSave){
 // order, favourites, filters, last bardic die. Kept per character (UI_KEY): in the web app every character on the
 // pack "bare" shares PACK.id, so one key for all of them mixed their tabs, favourites and orders (and a tab another
 // character doesn't have left the sheet blank). The first time a character opens, it takes the old shared key's
-// settings: in the web app only the ones that belong to the device (UI_DEVICE: rolling style, roll mode, dice), on a
-// claude.ai sheet all of them, since there each sheet has its own storage and the old key was this character's.
+// settings, only the ones that belong to the device (UI_DEVICE: rolling style, roll mode, dice).
 const UI_KEY = PACK.id+'-ui-'+DATA.id;
 const UI_DEVICE = ['rolling', 'askAdv', 'rollSpeed', 'longRolls', 'tabBar', 'mode', 'bardDie', 'dice', 'diceAuto', 'dicePrompted', 'diceBySkin', 'diceOrder', 'diceGroupOrder'];
 let ui = ls.get(UI_KEY) || (() => {
   const old = ls.get(PACK.id+'-ui'), o = { tab: PACK.tabs[0][0], mode: 'adv' };
-  if (old && typeof old === 'object') Object.keys(old).forEach(k => { if (!window.SHEET || UI_DEVICE.includes(k)) o[k] = old[k]; });
+  if (old && typeof old === 'object') Object.keys(old).forEach(k => { if (UI_DEVICE.includes(k)) o[k] = old[k]; });
   return o;
 })();
 if (!ui || typeof ui !== 'object') ui = { tab: PACK.tabs[0][0], mode: 'adv' };

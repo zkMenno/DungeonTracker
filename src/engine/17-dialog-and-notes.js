@@ -1,6 +1,6 @@
 // ── §17 Confirm dialog and notes: every delete or wipe asks first; story log, to-dos, party log ────────────
-// confirmBox() is the one confirm dialog. The Notes tab keeps a log per character in the page db (claude.ai) or
-// PocketBase (web app, via the db stand-in in web/sheet-boot.js: collections "notes" and "partynotes").
+// confirmBox() is the one confirm dialog. The Notes tab keeps a log per character in
+// PocketBase (via the db stand-in in web/sheet-boot.js: collections "notes" and "partynotes").
 // bootStore() connects that db at startup (called from §99): notes, plus the shared play state S (§3).
 // Defines: confirmBox, NOTES and the notes UI state, notesPanel, paintNotes, notesStore, addNote, setNoteScope,
 //   subscribeNotes, bootStore, takeRemote, paintRemote, PARTY_LOG, pendingIds.
@@ -109,7 +109,7 @@ const pendingIds = new Set();
 // Notes sub-tabs (web app, verified character in a campaign): "own" = this character's log, "party" = the shared party log
 let noteScope = 'own';
 // does this sheet have a party log? (web app, verified character in a campaign)
-const PARTY_LOG = () => !!(window.SHEET && window.SHEET.partyLog);
+const PARTY_LOG = () => !!(window.SHEET.partyLog);
 // db collection for the notes on show
 const NOTE_COL = () => noteScope === 'party' ? 'partynotes' : 'notes';
 // switches between My notes and Party log: redraws the panel and subscribes to the other collection
@@ -238,7 +238,7 @@ async function bootStore(){
     // #312): reload to the new version now, not at this page's next save, which would throw that change away.
     // Not on a page opened from the device's offline copy (window.SHEET.fromCopy): its reloads are capped by the boot
     // (web/sheet-boot.js copy-reload), and each of the other device's saves would otherwise reload it every 30 s
-    if (!VIEW && newerSync(r.stamp) && !(window.SHEET && window.SHEET.fromCopy)) return syncedElsewhere();
+    if (!VIEW && newerSync(r.stamp) && !(window.SHEET.fromCopy)) return syncedElsewhere();
     if (r.stamp !== DATA.syncedAt) return;
     // another device brought in some parts from D&D Beyond since this page loaded: reload to get them, as for a sync
     // (this device's unsent changes stay on it: same stamp, merged after the reload)

@@ -95,8 +95,8 @@ async function install() {
 const pageKey = p => SHEET_PATH.test(p) ? '/sheet.html' : p === '/index.html' ? '/' : p;
 // A page's report (sw-register.js): its own address and the addresses of this site it loaded before the worker
 // controlled it. Saves each one this build lists and hasn't saved yet, fetched at that same address (the browser's cache
-// answers), plus the every-page group's files other than fonts. Failures are skipped: a file missed here is saved
-// the next time it's used.
+// answers; fonts from that cache only, see below), plus the every-page group's files other than fonts. Failures are
+// skipped: a file missed here is saved the next time it's used.
 self.addEventListener('message', e => {
   const d = e.data, used = d && Array.isArray(d.used) ? d.used.slice(0, 400) : null;
   if (used && typeof d.page === 'string') e.waitUntil(report(d.page, used).catch(() => {}));
@@ -113,7 +113,14 @@ async function report(page, used) {
   await Promise.all([...want].map(async ([key, at]) => {
     try {
       if ((await c.match(key) || { headers: new Headers() }).headers.get('x-sw-hash') === HASH.get(key)) return;   // saved already
-      await keep(c, key, await fetch(at));
+      // A font only from the browser's cache, never the network (#395): the page asks for a font with its Origin and
+      // the server's answer varies on it (Vary: Origin), so a plain fetch here, which has none, missed that cache and
+      // downloaded the font a second time (alegreya-700, 24 KB, on every first visit). Missed: the fetch handler
+      // saves it the next time a page asks for it.
+      const font = /\.woff2$/.test(key);
+      const res = await fetch(at, font ? { mode: 'same-origin', cache: 'only-if-cached' } : undefined);
+      if (font && !res.ok) return;
+      await keep(c, key, res);
     } catch (_) {}
   }));
 }

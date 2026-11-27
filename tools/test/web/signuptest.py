@@ -8,7 +8,7 @@
 # the new account's email or password; the sign-in card no longer offers a password sign-up.
 # Run: python3 tools/test/web/signuptest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web
 # (after the mail sink starts). Needs the test superuser from tools/devserver.sh and the mail sink ($MAILSINK).
-import json, os, re, statistics, sys, time, urllib.parse, urllib.request, urllib.error
+import json, math, os, re, statistics, sys, time, urllib.parse, urllib.request, urllib.error
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 SINK = os.environ.get('MAILSINK', '/tmp/mailsink.txt')
 # One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
@@ -50,12 +50,30 @@ check('…whatever else the request holds', c == b, c)
 # ── no timing difference worth measuring ──
 def took(addr):
     t0 = time.perf_counter(); signup(addr); return (time.perf_counter() - t0) * 1000
-# interleaved (so a busy moment on the machine hits both alike), after a few warm-up requests; 40 of each
+# Pairs of a used and an unused address sent back to back (which goes first alternates), after a few warm-up requests.
+# The gap is the median of the per-pair differences, and the check asks whether the pairs show a difference of 5 ms
+# or more: it fails when the 95% range of that median lies wholly above 5 ms (or below -5 ms). Why (#415): a refused
+# sign-up takes about 110 ms here, and on a busy 2-core machine (the full suite with --parallel) single requests swing
+# by up to ±100 ms, so 40 samples gave a median gap of 5 to 6 ms with no difference at all. So the run keeps adding pairs
+# until that range is at most ±2.5 ms wide (40 pairs on a quiet machine, more under load, at most 400) and only a
+# difference the measurements actually show fails. On a quiet machine this is the old check (gap under about 6 ms);
+# a real one, such as answering a used address before the password is worked out (~100 ms), fails at any load.
+def pair(i):
+    other = 'fresh%d-' % i + t + '@example.test'
+    if i % 2: f = took(other); u = took(used)
+    else: u = took(used); f = took(other)
+    return u - f
+def median_range(xs):   # the median and its 95% range from the order statistics (no assumption about the spread)
+    s = sorted(xs); n = len(s); h = 1.96 * math.sqrt(n) / 2
+    return statistics.median(s), s[max(0, math.floor(n / 2 - h) - 1)], s[min(n - 1, math.ceil(n / 2 + h) - 1)]
 for _ in range(5): took(used)
-ms_used, ms_fresh = [], []
-for i in range(40): ms_used.append(took(used)); ms_fresh.append(took('fresh%d-' % i + t + '@example.test'))
-gap = abs(statistics.median(ms_used) - statistics.median(ms_fresh))
-check('a used and an unused address take the same time (median gap %.1f ms, under 5 ms)' % gap, gap < 5)
+diffs = [pair(i) for i in range(40)]
+while True:
+    gap, lo, hi = median_range(diffs)
+    if hi - lo <= 5 or len(diffs) >= 400: break
+    diffs += [pair(len(diffs) + i) for i in range(20)]
+check('a used and an unused address take the same time (median gap per pair %.1f ms, 95%% range %.1f to %.1f, %d pairs; no difference of 5 ms shown)' % (gap, lo, hi, len(diffs)),
+      not (lo > 5 or hi < -5), {'gap': gap, 'range': [lo, hi], 'pairs': len(diffs)})
 
 # ── a code sign-in still makes a new account ──
 viacode = 'code' + t + '@example.test'

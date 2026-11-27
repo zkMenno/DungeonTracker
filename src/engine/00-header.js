@@ -1,25 +1,16 @@
 
 /* ============================================================================
    CHARACTER SHEET ENGINE
-   A live D&D play sheet (2024 rules, and the 2014 rest rules where a class differs) built from D&D Beyond data, for one character at a time. It runs in two places:
-   as a standalone claude.ai artifact (everything in one HTML page) and in the web app (web/sheet-boot.js sets
-   window.SHEET, then loads the same engine as /engine/main.js). This file holds no code: it is the map.
-
-   FILE MAP of a claude.ai page (one self-republishing file; buildDoc() in §21 writes these parts back in this order)
-     <style id="theme-css">   theme tokens: colours, fonts, textures (swap to reskin)
-     <style id="css">         engine styles, theme-agnostic
-     <div id="app">           render() fills it
-     <script id="<id>-data">  compact D&D Beyond JSON (written by Sync; <id> = PACK.id)
-     <script id="items-data"> SRD 5.2 item list for Gear → ➕ Add item (the web app fetches items.json instead)
-     <script id="themes">     THEMES: wording, dice sets, fonts per theme
-     <script id="classes">    CLASS_MODULES: class / species rules (resources, derived numbers, roll-sheet rows)
-     <script id="pack">       PACK: everything about this character + campaign
-     <script id="main">       this engine
+   A live D&D play sheet (2024 rules, and the 2014 rest rules where a class differs) built from D&D Beyond data, for one character at a time,
+   in the web app: web/sheet-boot.js (or web/try-boot.js) puts the character's data in the page (<script id="<id>-data">,
+   <id> = PACK.id), sets window.SHEET, then loads /engine/themes.js (THEMES), /engine/classes.js (CLASS_MODULES), the
+   pack (PACK) and this engine as /engine/main.js. This file holds no code: it is the map. (Until #397, 27 Nov 2026,
+   the same engine also ran as a self-contained claude.ai sheet; that build is retired.)
 
    DATA FLOW
      D&D Beyond JSON ──compact()──▶ DATA (stored in the page) ──derive()──▶ D (read-only sheet numbers)
      S  = play state at the table (HP, uses, ammo, coins…): this device's localStorage + the db doc
-          play/<PACK.id> (the artifact's db, or PocketBase in the web app), so phone and laptop stay in step.
+          play/<PACK.id> (PocketBase), so phone and laptop stay in step.
           Resets to D&D Beyond's numbers after each sync. A sync can bring in only some parts (the player unticks the
           rest, §21 syncPart): DATA keeps its syncedAt (DATA.partAt marks it) and S only takes the parts brought in.
           S.addm = items added in the app, one entry each (removed ones leave a tombstone), merged item by item across
@@ -82,7 +73,7 @@
       08b-spells            Spells tab and casting           20-events             one delegated click handler
       08c-class-flows       surges, Wild Surge, give Bardic Insp.
       09-combos             combo recipes (pack or auto)     21-sync               D&D Beyond sync
-      10-panels             stats, combat, resources        22-move               📦/📥 claude.ai → web app
+      10-panels             stats, combat, resources
       12b-conditions        conditions, roll effects         23-shared-rolls       rolling with the table (web app)
       12c-companions        🐾 companion cards               23b-turns             the DM's turn order on the sheet
                                                              23c-handouts          the DM's handouts on the sheet
