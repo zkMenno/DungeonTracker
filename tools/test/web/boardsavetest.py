@@ -37,7 +37,7 @@ const j=JSON.parse(fs.readFileSync(r+'/tools/test/fixtures/ddb/'+process.argv[2]
 def data_of(ddb, stamp): return json.loads(subprocess.check_output(['node', '-e', COMPACT, ROOT, str(ddb), str(stamp)]))
 STAMP, STAMP2 = '2026-11-24T10:00:00.000Z', '2026-11-24T12:00:00.000Z'
 def mk(tok, owner, ddb):
-    s, c = req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': owner, 'data': data_of(ddb, STAMP), 'visibility': 'private'}, tok); assert s == 200, (s, c)
+    s, c = req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': owner, 'data': data_of(ddb, STAMP), 'visibility': 'party'}, tok); assert s == 200, (s, c)   # Party: a Private seat shows only its name since #369
     s, p = req('POST', '/api/collections/play/records', {'character': c['id'], 'state': {'stamp': STAMP, 'hp': 30, 'temp': 0}}, tok); assert s == 200, (s, p)
     return c, p
 

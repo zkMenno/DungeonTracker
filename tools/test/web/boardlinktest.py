@@ -120,7 +120,8 @@ s, l = get('/api/collections/roll_feeds/records'); check('the roll feed: its tab
 check('no seat\'s tracker, not even a sheet shared with the party (#381: coins and items stay off the tablet; HP and conditions come from the party summary)', get('/api/collections/play/records/' + pb_['id'])[0] == 404)
 s, l = get('/api/collections/play/records'); check('…and the tracker list is empty', s == 200 and l.get('items') == [], [s, l])
 s, bd = get('/api/collections/boards/records/' + BID); seats = {x.get('id'): x for x in (bd.get('party') or [])} if s == 200 else {}
-check('…while the board\'s party summary still has every seat with its HP and conditions', set(seats) == {ca['id'], cb['id']} and all('hp' in x and 'cond' in x for x in seats.values()), [s, seats])
+check('…while the board\'s party summary still has every seat: HP and conditions for a shared sheet, only the name of a Private one (#369)', set(seats) == {ca['id'], cb['id']}
+      and 'hp' in seats[cb['id']] and 'cond' in seats[cb['id']] and seats[ca['id']].get('priv') is True and 'hp' not in seats[ca['id']] and seats[ca['id']].get('n'), [s, seats])
 check('…of a private sheet at the table: no', get('/api/collections/play/records/' + pa['id'])[0] == 404)
 check('…of a party sheet at another table: no', get('/api/collections/play/records/' + po['id'])[0] == 404)
 for coll, rid in [('characters', cb['id']), ('notes', ''), ('foe_fights', ''), ('board_guests', ''), ('users', ib)]:

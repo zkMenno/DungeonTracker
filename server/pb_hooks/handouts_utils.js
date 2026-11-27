@@ -3,7 +3,7 @@
 // The limits here and in server/board_handouts.go are the same numbers: keep them together (MAX, QUOTA).
 const H = typeof __hooks === "undefined" ? "." : __hooks;
 const { recent } = require(H + "/guard_utils.js");
-const MAX = 12, QUOTA = 100 * 1024 * 1024, NOTE = 1000, TITLE = 80;   // handouts a table; picture bytes a DM (board_handouts.go)
+const MAX = 12, QUOTA = 200 * 1024 * 1024, NOTE = 1000, TITLE = 80;   // handouts a table; picture bytes a DM (board_handouts.go)
 const JMAX = 300, JTEXT = 4000;                                        // journal entries a table, characters an entry
 const PARTY_TEXT = 10000;                                              // a party log entry (as ddb.pb.js's own cap)
 const ID = /^[a-z0-9]{15}$/;
@@ -17,10 +17,10 @@ const item = r => ({ id: r.id, table: r.getString("table"), kind: r.getString("k
   art: r.getString("art"), file: r.getString("file"), small: r.getString("small"), w: r.getInt("w"), h: r.getInt("h"), shown: r.getInt("shown") });
 
 // what a DM stores now, over all their tables (bytes): handout pictures, and since #344 saved scenes and sticker
-// pictures too (one 100 MB a DM: scenes_utils.js storedBytes)
+// pictures too (one 200 MB a DM for everything they upload: scenes_utils.js storedBytes)
 const used = (app, dm) => require(H + "/scenes_utils.js").storedBytes(app, dm);
 const countOf = (app, table) => app.countRecords("board_handouts", $dbx.hashExp({ table }));
-const info = (app, t, me) => ({ used: used(app, me), quota: QUOTA, n: countOf(app, t.id), max: MAX });
+const info = (app, t, me) => ({ used: used(app, me), quota: require(H + "/scenes_utils.js").quotaOf(app, me), n: countOf(app, t.id), max: MAX });
 
 // POST /api/board/handout {table, op, …}: the table's DM only
 function handout(e) {

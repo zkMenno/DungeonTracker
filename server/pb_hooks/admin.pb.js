@@ -433,7 +433,8 @@ routerAdd("GET", "/api/admin/users/{id}", (e) => {
   const chars = $app.findRecordsByFilter("characters", "owner = {:o}", "-updated", 100, 0, { o: r.id }).map(c => ({
     name: c.getString("name"), visibility: c.getString("visibility"), verified: c.getBool("verified"), updated: c.getString("updated") }));
   return e.json(200, { id: r.id, username: r.getString("username"), email: r.email(), created: r.getString("created"), verified: r.verified(),
-    pw: r.getBool("pw_set"), social, characters: chars });
+    pw: r.getBool("pw_set"), social, characters: chars,
+    storage: { mb: r.getInt("storage_mb"), used: require(`${__hooks}/scenes_utils.js`).storedBytes($app, r.id), quota: require(`${__hooks}/scenes_utils.js`).quotaOf($app, r.id) } });
 }, $apis.requireAuth("staff"));
 
 // POST /api/admin/users/{id}/{action} → {ok} — one action on one player:
@@ -445,12 +446,20 @@ routerAdd("GET", "/api/admin/users/{id}", (e) => {
 //                    signed out, so only the new address gets in; the old address gets a notice
 routerAdd("POST", "/api/admin/users/{id}/{action}", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), me = u.requireStaff(e), mine = me.getString("role"), action = e.request.pathValue("action");
-  const ADMIN_ONLY = { "remove-password": 1, email: 1 }, ALL = { logout: 1, limits: 1, "remove-password": 1, email: 1 };
+  const ADMIN_ONLY = { "remove-password": 1, email: 1, storage: 1 }, ALL = { logout: 1, limits: 1, "remove-password": 1, email: 1, storage: 1 };
   if (!ALL[action]) throw new NotFoundError("Not found.");
   if (ADMIN_ONLY[action] && mine !== "admin") throw new NotFoundError("Not found.");
   const r = $app.findRecordById("users", e.request.pathValue("id")), name = r.getString("username") || r.email(), by = u.who(me);
   const body = e.requestInfo().body || {};
   if (action === "logout") { r.refreshTokenKey(); $app.save(r); u.log(by, action, name, "", r.id); }
+  else if (action === "storage") {
+    const mb = typeof body.mb === "number" ? body.mb : NaN;   // a real number: no null, true or "5" (review, #369)
+    if (!Number.isInteger(mb) || mb < 0 || mb > 100000) throw new BadRequestError("{{plain:server.admin.storageBad}}");
+    const was = r.getInt("storage_mb");
+    r.set("storage_mb", mb); $app.save(r);
+    u.log(by, action, name, (was || "default") + " → " + (mb || "default") + " MB", r.id);
+    return e.json(200, { ok: true, mb, used: require(`${__hooks}/scenes_utils.js`).storedBytes($app, r.id) });
+  }
   else if (action === "limits") {
     const m = require(`${__hooks}/mail_utils.js`); $app.store().remove("mail-to:" + m.normAddr(r.email())); u.log(by, action, name, "", r.id);
   }

@@ -306,7 +306,7 @@
     "h49": "Online and hybrid play",
     "p50": "Players at home open the same board from their sheet: what one does, all see. Mix a tablet at the table with players joining online, and a spectator board for the stream. If the connection drops the board says <b>Reconnecting…</b>, keeps the last picture and waits; nothing is lost.",
     "h51": "Storage and uploads",
-    "p52": "A board holds up to 5 maps of 10 MB each. Handout pictures, scenes and your own stickers share 100 MB a DM account, over all your tables; each panel shows how much you’ve used. Uploads are JPEG, PNG or WebP, 10 MB at most; a very big map is shrunk on your device before it’s sent."
+    "p52": "A board holds up to 5 maps. Everything you upload as a DM (maps, handout pictures, scenes, your own stickers and enemy pictures) shares 200 MB a DM account, over all your tables, and the built-in art doesn’t count; each panel shows how much you’ve used. Uploads are JPEG, PNG or WebP, 10 MB at most; a very big map is shrunk on your device before it’s sent."
   },
   "customise": {
     "title": "Customise",

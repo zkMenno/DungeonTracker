@@ -38,6 +38,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', ROOT = path.join(__dirname
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p);
   await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
   const cid = await p.evaluate(() => window.SHEET.character.id);
+  await p.evaluate(async () => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token; await fetch('/api/collections/characters/records/' + window.SHEET.character.id, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: tk }, body: JSON.stringify({ visibility: 'party' }) }); });   // Party: a Private seat shows only its name on the board (#369, Menno 26 Nov)
   const jn = await call(p, '/api/tables/join', { code: tb.j.code, character: cid });
   ok('Pip joins the table straight after the sheet shows', jn.s === 200, jn);
   ok('…the "Verify to join" card shows (the request that crossed the first save)', await p.waitForSelector('#verifynudge', { timeout: 10000 }).then(() => true, () => false));

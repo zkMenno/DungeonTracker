@@ -5,7 +5,7 @@
 #   • the DM shows a note, an uploaded picture or an approved art-library picture; a seated player and the table's
 #     tablet read it (the records API the pages use) and fetch its picture; an outsider and the signed out get nothing
 #   • nobody but the DM adds, shows again or removes one (players, outsiders, the tablet; the records API is closed)
-#   • limits: 12 a table, a note's 1,000 characters, no tags, 100 MB of pictures a DM; the stored size is hidden
+#   • limits: 12 a table, a note's 1,000 characters, no tags, 200 MB of uploads a DM (#369); the stored size is hidden
 #   • Remove: gone for everyone, its files too
 #   • the DM journal: add, edit, pin, remove for the DM; a player, an outsider, the tablet and even the DM through the
 #     records API get nothing, and a new DM of the table doesn't see the old DM's entries
@@ -143,17 +143,17 @@ check('a PNG becomes a JPEG; a long title is cut to 80 characters, a control cha
 
 # ── The DM's storage quota ───────────────────────────────────────────────────────────
 s, r = ho(td, 'info'); used0 = r.get('used', 0) if s == 200 else 0
-check('info: the DM\'s stored pictures, of 100 MB', s == 200 and used0 > 0 and r['quota'] == 100 * 1024 * 1024, r)
+check('info: the DM\'s stored uploads, of 200 MB (#369: every upload counts, 200 MB a DM)', s == 200 and used0 > 0 and r['quota'] == 200 * 1024 * 1024, r)
 s, sr = req('GET', '/api/collections/board_handouts/records/' + P1, tok=SU)
 check('the stored size is the two files together', s == 200 and sr.get('bytes', 0) > 0, sr)
-req('PATCH', '/api/collections/board_handouts/records/' + P1, {'bytes': 100 * 1024 * 1024 - 1000}, SU)
-s, r = up(td, jpeg(800, 600)); check('an upload past the DM\'s 100 MB is refused, and nothing is stored', s == 400 and '100 MB' in json.dumps(r) and len(items(td)) == 3, r)
+req('PATCH', '/api/collections/board_handouts/records/' + P1, {'bytes': 200 * 1024 * 1024 - 1000}, SU)
+s, r = up(td, jpeg(800, 600)); check('an upload past the DM\'s 200 MB is refused, and nothing is stored', s == 400 and 'fill your storage' in json.dumps(r) and len(items(td)) == 3, r)
 s, r = ho(td, 'note', note='Notes take no storage'); N2 = (r.get('item') or {}).get('id', '') if s == 200 else ''
 check('…a note still goes', s == 200 and N2, r)
 # the quota is the DM's over all their tables: a second table of theirs is full too
 s, m2 = req('POST', '/api/tables', {'name': 'Second table', 'dm': True}, td); T2 = m2['table']['id']
 s, r = req('POST', '/api/board/handout-pic/' + T2, None, td, *form({}, [('file', jpeg(400, 300), 'image/jpeg')]))
-check('…and the quota counts all the DM\'s tables', s == 400 and '100 MB' in json.dumps(r), r)
+check('…and the quota counts all the DM\'s tables', s == 400 and 'fill your storage' in json.dumps(r), r)
 req('PATCH', '/api/collections/board_handouts/records/' + P1, {'bytes': sr.get('bytes', 1)}, SU)
 
 # ── The live ping: a show, a Show again and a Remove reach the table's screens, nobody else ────────────
