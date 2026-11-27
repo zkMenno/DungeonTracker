@@ -27,7 +27,9 @@
       "In a fight",
       "e.g. \"Round 3, Pip’s turn\""
     ],
-    "reconnecting": "Pill while the connection is down"
+    "reconnecting": "Pill while the connection is down",
+    "fullScreen": "Hover text and screen-reader label of the top bar's full-screen button (right side; not on iPhones or installed apps)",
+    "leaveFullScreen": "The same button while the board is full screen"
   },
   "bar": {
     "_": [
@@ -390,6 +392,8 @@
     "line": "Tool: free drawing",
     "arrow": "Tool: a straight arrow",
     "clear": "DM button: wipe every drawing on every board",
+    "clearMine": "Everyone's button: remove your own drawings early, on every board",
+    "clearedMine": "Toast after Clear mine",
     "lock": "DM button: only the DM may draw",
     "unlock": "DM button while drawing is locked",
     "done": "Button: put the tools away",
