@@ -252,7 +252,8 @@ async function signedIn() {
       '{{plain:home.top.otherUnsentDelete}}', '{{plain:home.top.otherUnsentKeep}}');
     if (!go) { pb.authStore.clear(); forgetLists(); window.wipeLocal(true); return renderLogin('signin'); }   // only this account's login goes
   }
-  window.claimLocal(me0, true);
+  // a character pasted on the front page before signing in (PENDING, sessionStorage) survives the other account's wipe
+  const pend0 = ss.get(PENDING); window.claimLocal(me0, true); if (pend0 && !ss.get(PENDING)) ss.set(PENDING, pend0);
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   const next = new URLSearchParams(location.search).get('next');
   // only somewhere on this site (no "//other.site", no tricks with tabs or backslashes). The whole address (u.href)
@@ -355,7 +356,7 @@ function renderUsernameStep(c) {
   $('#main').innerHTML = `
     <form id="ustep" class="card onb">
       <p class="stepno">{{home.onboarding.step2Of2}}</p>
-      <h2>{{home.onboarding.isIn name=${esc(c.name || '{{plain:home.onboarding.yourCharacter}}')}}}</h2>
+      <h1>{{home.onboarding.isIn name=${esc(c.name || '{{plain:home.onboarding.yourCharacter}}')}}}</h1>
       <p>{{home.onboarding.pickAUsernameFor}}</p>
       <p class="linkpreview"><code>${esc(location.host)}/<b id="upv">${esc(me.username)}</b>/${esc(c.ddb_id)}</code></p>
       <label>{{home.onboarding.username}} <input name="u" value="${esc(me.username || '')}" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" required></label>

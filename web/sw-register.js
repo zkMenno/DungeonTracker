@@ -276,7 +276,10 @@ window.loginCheck = (pb, opts) => {
     || /^(camp-names|verify-later|private-seat-later|home-tab|dt-board-back)$/.test(k) || /^(dt-board-view-|dt-sync-)/.test(k);
   // this tab's sessionStorage (reload markers, a sheet summary kept over a sync, a toast waiting): all of it, except the
   // staff sign-in of Site admin (dt-staff, its own login with its own sign-out, web/admin.js)
-  const wipeSession = () => { try { Object.keys(sessionStorage).filter(k => k !== 'dt-staff').forEach(k => sessionStorage.removeItem(k)); } catch (_) {} };
+  // and the reload mark of a tracker whose unsent changes stay (part-reload-<tracker>, 03-play-state.js PART_KEY), so its
+  // reload still holds the newer part (the 4 Nov M3 case; independent review, 27 Nov)
+  const wipeSession = keep => { try { Object.keys(sessionStorage).filter(k => k !== 'dt-staff' && !(keep && k.startsWith('part-reload-') && keep.has(k.slice(12))))
+    .forEach(k => sessionStorage.removeItem(k)); } catch (_) {} };
   // the try-out sheets' D&D Beyond ids (data/trial-*.json): their trackers live on this device only, so "-dirty" never clears
   const TRY = /-play-(900000011|900000004)(-|$)/;
   // Changes not sent yet, in one pass and one rule for both uses (#86): `keys` are what wipeLocal(true) keeps, `count`
@@ -301,7 +304,7 @@ window.loginCheck = (pb, opts) => {
     try {
       keys().filter(k => isData(k) && !keep.has(k)).forEach(k => localStorage.removeItem(k));
     } catch (_) {}
-    wipeSession();
+    wipeSession(keep);
   };
   const authId = v => { try { const a = JSON.parse(v); return (a && a.token && a.record && a.record.id) || null; } catch (_) { return null; } };
   const playerPage = () => { const p = location.pathname;

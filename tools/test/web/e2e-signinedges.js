@@ -31,23 +31,29 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // 1. late answers to a login check (the helper every page now uses: home, sheet, DM screen)
   await p.goto(B + '/#signin'); await p.waitForSelector('#login');
   const X = await signIn(`edges-x-${t}@example.test`);
-  let hold = null; const gate = new Promise(r => { hold = r; });
-  await p.route(/auth-refresh/, async r => { await gate; r.continue().catch(() => {}); });
+  // each answer is held in the route until the next account is in (no fixed waits: R13). gated(answer) holds every
+  // auth-refresh until release(); started resolves once one has gone out, done once its answer is back in the page
+  const gated = answer => { let release, started, done; const g = { gate: new Promise(r => { release = r; }), started: new Promise(r => { started = r; }), done: new Promise(r => { done = r; }) };
+    g.release = release; p.route(/auth-refresh/, async r => { started(); await g.gate; await answer(r).catch(() => {}); done(); }); return g; };
+  const frames = () => p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));   // the answer's handlers have run
+  let g = gated(r => r.continue());
   const late200 = p.evaluate(() => window.loginCheck(pb).then(() => 'ok', e => 'err ' + e.status));
-  await p.waitForTimeout(300);
+  await g.started;
   const Y = await signIn(`edges-y-${t}@example.test`);
-  hold(); await late200; await p.unroute(/auth-refresh/);
+  g.release(); await late200; await p.unroute(/auth-refresh/);
   ok('a late good answer for X, after Y signed in, leaves Y signed in (#405 item 4)', (await who()) === Y && X !== Y, { who: await who(), X, Y });
   // a late refusal: X's login check answered 401 after Y is in
-  await p.route(/auth-refresh/, async r => { await new Promise(res => setTimeout(res, 800)); r.fulfill({ status: 401, contentType: 'application/json', body: '{"status":401,"message":"no"}' }); });
+  const no401 = r => r.fulfill({ status: 401, contentType: 'application/json', body: '{"status":401,"message":"no"}' });
+  g = gated(no401);
   const r401 = p.evaluate(() => window.loginCheck(pb).then(() => null, e => ({ status: e.status, switched: !!e.switched, gone: window.loginGone(e) })));
-  await p.waitForTimeout(200); await signIn(`edges-x-${t}@example.test`);
-  const e401 = await r401;
+  await g.started; await signIn(`edges-x-${t}@example.test`); g.release();
+  const e401 = await r401; await p.unroute(/auth-refresh/);
   ok('a late 401 for the old login is marked switched, and loginGone says no (#405 item 5)', e401 && e401.status === 401 && e401.switched && !e401.gone, e401);
-  // the home page's own boot check: a slow 401 that lands after another account signed in signs nobody out
-  await p.goto(B + '/'); await p.waitForTimeout(300);   // signed in as X: its boot check goes out and answers 401 after 0.8 s
-  const nowY = await signIn(`edges-y-${t}@example.test`); await p.waitForTimeout(1500);
-  ok('…and on the home page, the boot check\'s late 401 doesn\'t sign the new account out', (await who()) === nowY, await who());
+  // the home page's own boot check: a 401 that lands after another account signed in signs nobody out
+  g = gated(no401);
+  await p.goto(B + '/'); await g.started;   // signed in as X: its boot check is out, held
+  const nowY = await signIn(`edges-y-${t}@example.test`); g.release(); await g.done; await frames();
+  ok('…and on the home page, the boot check\'s late 401 doesn\'t sign the new account out', (await who()) === nowY && !!nowY, { who: await who(), nowY });
   await p.unroute(/auth-refresh/);
 
   // 2. the providers: the first fetch fails, the second brings one (an invented Google) → its button goes in, typed text stays
@@ -69,11 +75,22 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const next = new URL(p.url()).searchParams.get('next') || '';
   ok('a board opened signed out comes back with ?t= and #place= (#396)', next === '/board.html?t=abcdefghijklmno#place=c:xyz', p.url());
 
+
+  // 3b. a character pasted on the front page survives signing in on a device another account used last (independent
+  //     review, 27 Nov): X used this device (nothing unsent), a newcomer pastes a link signed out, then signs in as Y
+  await p.goto(B + '/#signin'); await p.waitForSelector('#login');
+  await p.evaluate(x => { localStorage.removeItem('pocketbase_auth'); localStorage.setItem('dt-account', x); sessionStorage.setItem('pending-ddb', '900000003'); }, X);
+  await p.goto(B + '/#signin'); await p.waitForSelector('#login');
+  await p.fill('input[name=email]', `edges-y-${t}@example.test`); await p.evaluate(() => { document.querySelector('.pwbox').open = true; });
+  await p.fill('input[name=password]', PW); await p.click('#pwgo');
+  await p.waitForFunction(() => document.querySelector('#ustep') || /\/900000003\/?$/.test(location.pathname) || document.querySelector('#add input[name=url]'), null, { timeout: 30000 });
+  const landed = await p.evaluate(() => document.querySelector('#ustep') ? 'step 2' : document.querySelector('#add input[name=url]') ? 'step 1 (link lost)' : location.pathname);
+  ok('a character pasted signed out is still added after signing in where another account was last', landed !== 'step 1 (link lost)', landed);
   // 4. Help with a broken escape in its address
   const before = errs.length;
-  await p.goto(B + '/help.html#%E0%A4%A'); await p.waitForTimeout(800);
-  await p.evaluate(() => { const a = document.createElement('a'); a.href = '#%E0'; document.body.appendChild(a); a.click(); });
-  await p.waitForTimeout(300);
+  await p.goto(B + '/help.html#%E0%A4%A', { waitUntil: 'load' }); await frames();
+  await p.evaluate(() => new Promise(r => { addEventListener('hashchange', () => requestAnimationFrame(() => requestAnimationFrame(r)), { once: true });
+    const a = document.createElement('a'); a.href = '#%E0'; document.body.appendChild(a); a.click(); }));
   ok('Help with a broken %-escape in the address or a link: no URIError (#396)', errs.length === before, errs.slice(before));
 
   // 5. /signed-in.html past its 15 s poll: the sign-in saved while the tab was away is found when it's shown again

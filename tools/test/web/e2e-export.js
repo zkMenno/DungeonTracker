@@ -105,6 +105,12 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const otherData = await (await fetch(B + '/api/account/dm-data', { headers: { Authorization: otherTok } })).json();
   ok('the account\'s own file route: the DM gets the map (200), another account 404, and its own list holds only its own journal', mine === 200 && theirs === 404
     && (otherData.journal || []).length === 1 && !(otherData.maps || []).length && !(otherData.scenes || []).length, { mine, theirs, otherData: JSON.stringify(otherData).slice(0, 300) });
+  // …and the same for a scene's picture and a sticker, the two kinds that check ownership by their own dm field
+  const st = async (u, tok) => (await fetch(B + u, { headers: { Authorization: tok } })).status;
+  const sceneU = '/api/account/files/board_scenes/' + scene.id + '/' + [].concat(scene.maps || [])[0], stickU = '/api/account/files/board_stickers/' + sticker.id + '/' + (sticker.file || '');
+  const own2 = await p.evaluate(async us => Promise.all(us.map(async u => (await fetch(u, { headers: { Authorization: pb.authStore.token } })).status)), [sceneU, stickU]);
+  const their2 = [await st(sceneU, otherTok), await st(stickU, otherTok)];
+  ok('…a scene\'s picture and a sticker too: the DM 200, another account 404', own2.every(x => x === 200) && their2.every(x => x === 404), { own2, their2 });
   ok('…and nothing of the other account', !js.includes('otherfoe') && !js.includes('ogre') && !js.includes(other.id || 'none'));
   ok('the Your data tab says what the file holds', /enemies/.test(await p.evaluate(() => document.querySelector('#export').closest('section').textContent)));
   ok('no page errors', !errs.length, errs);

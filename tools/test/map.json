@@ -37,6 +37,7 @@
     { "files": ["web/feedback*"], "tests": ["e2e-feedback", "feedbacktest"] },
     { "files": ["web/sw.template.js", "web/sw-register.js", "web/manifest.webmanifest"], "tests": ["e2e-sw", "e2e-offline", "e2e-install", "install-ua", "e2e-signout", "e2e-signinedges"] },
     { "files": ["web/signed-in.js", "web/index.js"], "tests": ["e2e-signinedges", "e2e-signout", "e2e-export"] },
+    { "files": ["web/*.css", "web/home-anim.js", "web/feedback.js", "web/index.js", "web/dm.js", "web/board.js", "web/tablet*", "tools/build.js"], "tests": ["e2e-a11ypages"] },
     { "files": ["web/help.js"], "tests": ["e2e-help", "e2e-helppage", "e2e-signinedges"] },
     { "files": ["web/**"], "tests": ["@web"], "fallback": true },
 
