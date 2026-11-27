@@ -42,7 +42,7 @@
       + '<input id="tbcode" class="codein" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="11" value="' + esc(st.code) + '" aria-describedby="tbmsg"></label>'
       + (st.player ? '<p class="small">{{server.boardLink.playerHere}}</p>' : '')
       + '<p class="small dmmsg' + (st.msg ? ' bad' : '') + '" id="tbmsg" role="status">' + esc(st.msg) + '</p>'
-      + '<div class="row saverow"><button type="button" class="btn primary" id="tbgo"' + (ok && !st.busy ? '' : ' disabled') + '>' + (st.busy ? '{{server.boardLink.opening}}' : '{{server.boardLink.open}}') + '</button></div></section>';
+      + '<div class="row saverow"><a class="btn" href="/">{{server.boardLink.tabletHome}}</a><button type="button" class="btn primary" id="tbgo"' + (ok && !st.busy ? '' : ' disabled') + '>' + (st.busy ? '{{server.boardLink.opening}}' : '{{server.boardLink.open}}') + '</button></div></section>';
   }
   async function go(){
     if (st.busy || !whole(st.code)) return;

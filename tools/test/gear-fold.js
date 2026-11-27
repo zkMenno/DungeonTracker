@@ -9,7 +9,7 @@ const { check, withBrowser, openSheet, settled, shot } = require('./lib');
 const ROPE = '[data-panel="gear"] details.use[data-tipk="g:Rope"]';
 // what the Gear tab shows: each "what it does" line (folded or open, line count, tap height) and its row's layout
 const look = p => p.evaluate(() => [...document.querySelectorAll('[data-panel="gear"] .item .use')].map(d => {
-  const tx = d.querySelector('.usetx') || d, s = d.querySelector('summary'), row = d.closest('.item'), n = row.querySelector('.iname'), c = row.querySelector('.gearctl');
+  const tx = d.querySelector(d.open ? '.foldbd' : '.foldln') || d, s = d.querySelector('summary'), row = d.closest('.item'), n = row.querySelector('.iname'), c = row.querySelector('.gearctl');
   const lh = parseFloat(getComputedStyle(tx).lineHeight);
   return { k: d.dataset.tipk, details: d.tagName === 'DETAILS', open: !!d.open, chev: !!(s && s.querySelector('.chev')), lines: Math.round(tx.getBoundingClientRect().height / lh),
     tapH: s ? s.getBoundingClientRect().height : 0, name: n && n.textContent,

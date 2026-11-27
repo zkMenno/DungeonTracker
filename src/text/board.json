@@ -14,7 +14,9 @@
     "round": "Round {n}, {who}’s turn",
     "reconnecting": "Reconnecting…",
     "fullScreen": "Full screen",
-    "leaveFullScreen": "Leave full screen"
+    "leaveFullScreen": "Leave full screen",
+    "dmScreen": "DM screen",
+    "home": "Home"
   },
   "bar": {
     "label": "Board controls",

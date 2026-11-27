@@ -12,7 +12,7 @@ const hit = (a, b) => a && b && a.left < b.right - .5 && b.left < a.right - .5 &
 const look = p => p.evaluate(() => {
   const box = el => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
   const pane = document.querySelector('[data-panel="combat"]');
-  const tips = [...pane.querySelectorAll('.tip')].map(t => { const tx = t.querySelector('.tiptx'), lh = parseFloat(getComputedStyle(tx).lineHeight);
+  const tips = [...pane.querySelectorAll('.tip')].map(t => { const tx = t.querySelector(t.open ? '.foldbd' : '.foldln'), lh = parseFloat(getComputedStyle(tx).lineHeight);
     return { k: t.dataset.tipk, details: t.tagName === 'DETAILS', open: t.open, chev: !!t.querySelector('summary .chev'),
       lines: Math.round(tx.getBoundingClientRect().height / lh), full: tx.textContent, box: box(t), tapH: t.querySelector('summary').getBoundingClientRect().height }; });
   const cards = [...pane.querySelectorAll('.atk')].map(c => { const s = c.querySelector('[data-act="fav"]'), name = c.querySelector('.t');

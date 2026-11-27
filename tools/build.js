@@ -152,7 +152,9 @@ const sheetFrame = (title, scripts) => head(title, { sheet: true }) + '<link rel
   + R('src/bgdice.html').replace('class="bgdice"', 'class="bgdice sheetdice"') + DICE_DEFS
   + '<div id="app">' + BOOT + '</div>\n' + scripts + '<script src="/home-anim.js" defer></script>\n</body></html>';
 // Every page goes through H() as a whole, so the texts in its template parts (src/*.html and the strings here) are filled.
-fs.writeFileSync(out+'/web/sheet.html', H(sheetFrame(TITLE(TX('common.pages.sheet')), '<script src="/pocketbase.umd.js"></script>\n<script src="/sheet-boot.js"></script>\n'), 'sheet.html'));
+// Not indexed (Menno, 27 Nov): every sheet link (/<username>/<id>) gets this page, signed-out visitors (crawlers too)
+// are sent to sign in, so a search engine could only list a username leading to the sign-in page.
+fs.writeFileSync(out+'/web/sheet.html', H(sheetFrame(TITLE(TX('common.pages.sheet')), '<script src="/pocketbase.umd.js"></script>\n<script src="/sheet-boot.js"></script>\n').replace('<link rel="stylesheet" href="/engine/app.css">', '<meta name="robots" content="noindex"><link rel="stylesheet" href="/engine/app.css">'), 'sheet.html'));
 // Try-out sheets (web/try-boot.js): two made-up characters anyone can open without an account. Not indexed.
 fs.mkdirSync(out+'/web/trial', {recursive:true});
 for (const t of ['trial-brute','trial-mage']) fs.copyFileSync(path.join(__dirname,'..','data',t+'.json'), out+'/web/trial/'+t+'.json');
