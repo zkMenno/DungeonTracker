@@ -214,7 +214,7 @@ func fileReadPath(method, p string) bool {
 	switch {
 	case strings.HasPrefix(p, "/api/files/") && p != "/api/files/token",
 		strings.HasPrefix(p, "/api/art/"), strings.HasPrefix(p, "/api/admin/art/file/"),
-		strings.HasPrefix(p, "/api/board/live/"):
+		strings.HasPrefix(p, "/api/board/live/"), strings.HasPrefix(p, "/api/board/mapimg/"):
 		return true
 	case strings.HasPrefix(p, "/api/admin/feedback/"), strings.HasPrefix(p, "/api/account/feedback/"):
 		return strings.Contains(p, "/shots/")

@@ -9,8 +9,8 @@
 // map), at most 128 cells along its long side: a 4096 px map gets 32 px cells, a 1024 px one 8 px cells. It is stored
 // run-length encoded, as the lengths of alternating clear and fogged runs, row by row, in base 36 joined by "."
 // ("0.cog" = every cell of a 128 × 128 map fogged), at most 6000 characters a map. It also answers whether a token
-// stands under fog: the middle of the token in a fogged cell of any shown map lying there (a hidden map doesn't count:
-// players don't see it). Any, not the topmost: every board draws all the maps' fog over all the maps (web/board.js
+// stands under fog: the middle of the token in a fogged cell of any shown map lying there, or on any hidden map (#398:
+// a hidden map hides what stands on it; its own fog doesn't count, players don't see it). Any, not the topmost: every board draws all the maps' fog over all the maps (web/board.js
 // #bfog), so players see black wherever any map has fog, and a map uploaded or moved on top (with no fog of its own)
 // never shows the enemies the fog below it hides (independent review, 24 Nov).
 // Reveal around heroes (#358, map mode gap 1 "Later"): per map, the DM may switch on "Reveal around heroes" (boards.reveal,
@@ -94,13 +94,26 @@ function applyFog(had, body, maps) {
   return out;
 }
 
-// For the under() checks: each shown map with fog on it ({m, g: cells, bits})
+// For the under() checks: each shown map with fog on it ({m, g: cells, bits}), and each hidden map as fogged all over
+// ({m, all: true}; #398, Menno 26 Nov: a hidden map hides what stands on it, like fog does, whatever its own fog).
+// A hidden map hides only where no shown map lies: a new map lands at 0,0 under the one in play, and the DM hiding it
+// to prepare must not take the enemies of the shown map away (boardrolestest). idx.shown: the shown maps, for that.
 function index(fog, maps) {
   const f = fog && typeof fog === "object" ? fog : {};
-  return (maps || []).filter(m => m && !m.hidden && Number(m.w) > 0 && Number(m.h) > 0 && typeof f[m.id] === "string")
-    .map(m => { const g = cells(m); return { m, g, bits: decode(f[m.id], g.w * g.h) }; }).filter(e => e.bits);
+  const ok = m => m && Number(m.w) > 0 && Number(m.h) > 0;
+  const idx = (maps || []).filter(m => ok(m) && !m.hidden && typeof f[m.id] === "string")
+    .map(m => { const g = cells(m); return { m, g, bits: decode(f[m.id], g.w * g.h) }; }).filter(e => e.bits)
+    .concat((maps || []).filter(m => ok(m) && m.hidden).map(m => ({ m, all: true })));
+  idx.shown = (maps || []).filter(m => ok(m) && !m.hidden);
+  return idx;
 }
-// Whether token t ({x, y, sz} in squares) stands under fog: its middle, in a fogged cell of any shown map there
+// whether board point (px, py) lies on map m (its picture's pixels, scaled and placed)
+function onMap(m, px, py) {
+  const s = Number(m.scale) || 1, lx = (px - (Number(m.x) || 0)) / s, ly = (py - (Number(m.y) || 0)) / s;
+  return lx >= 0 && ly >= 0 && lx < Number(m.w) && ly < Number(m.h);
+}
+// Whether token t ({x, y, sz} in squares) stands under fog: its middle, in a fogged cell of any shown map there, or on
+// a hidden map where no shown map lies (#398)
 function under(idx, grid, t) {
   if (!idx || !idx.length || !t) return false;
   const sq = Number(grid && grid.sq) || 100, ox = Number(grid && grid.ox) || 0, oy = Number(grid && grid.oy) || 0, sz = Number(t.sz) || 1;
@@ -108,6 +121,7 @@ function under(idx, grid, t) {
   for (const e of idx) {
     const s = Number(e.m.scale) || 1, lx = (px - (Number(e.m.x) || 0)) / s, ly = (py - (Number(e.m.y) || 0)) / s;
     if (lx < 0 || ly < 0 || lx >= Number(e.m.w) || ly >= Number(e.m.h)) continue;
+    if (e.all) { if (!(idx.shown || []).some(m => onMap(m, px, py))) return true; continue; }   // on a hidden map, and on no shown one
     const cx = Math.min(e.g.w - 1, Math.floor(lx / e.g.c)), cy = Math.min(e.g.h - 1, Math.floor(ly / e.g.c));
     if (e.bits[cy * e.g.w + cx] === 1) return true;
   }
@@ -224,4 +238,16 @@ function reveal(fog, maps, grid, rv, moves) {
   return { fog: out, changed };
 }
 
-module.exports = { checkReveal, keepReveal, applyReveal, reveal, REVEAL_DEFAULT, M_PER_SQ, MAX_CELLS, MAX_RLE, cells, decode, encode, checkFog, keepFor, applyFog, index, under, split, fogHidden };
+// ── A hidden map's fog and reveal setting (#398; Menno 27 Nov, the spec on #398) ─────────────
+// While a map is hidden its entries in boards.fog and boards.reveal would tell players its id and the shape of its
+// fog, so they wait in the DM-only fight record (foe_fights.fogged.mf and .mr) and come back when the map shows.
+// byShown(o, maps) → {pub: the entries of shown maps (the board's), hid: those of hidden maps (the DM's)}. An entry of
+// a map that isn't there goes from both.
+function byShown(o, maps) {
+  const pub = {}, hid = {};
+  if (!o || typeof o !== "object" || Array.isArray(o)) return { pub, hid };
+  for (const m of maps || []) if (m && mapId(m.id) && o[m.id] != null) (m.hidden ? hid : pub)[m.id] = o[m.id];
+  return { pub, hid };
+}
+
+module.exports = { byShown, checkReveal, keepReveal, applyReveal, reveal, REVEAL_DEFAULT, M_PER_SQ, MAX_CELLS, MAX_RLE, cells, decode, encode, checkFog, keepFor, applyFog, index, under, split, fogHidden };

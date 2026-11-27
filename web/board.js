@@ -100,7 +100,7 @@
     corners: [], pop: null, panel: '', mapSel: '', dragging: null, feed: '', ask: null,
     coverSel: '', coverCol: '',   // the DM's selected cover (Cover panel) and the colour the next one gets
     sel: new Set(), selBox: false,   // multi-select (#347): the picked tokens; selBox: the next drag on the map draws a box
-    fogged: { t: [], f: [], s: [] },     // the DM's board: the enemies under fog (#338), from the routes' answers and the fight record
+    fogged: { t: [], f: [], s: [], mf: {}, mr: {} },     // the DM's board: the enemies under fog (#338), from the routes' answers and the fight record
     fogDraft: null, fogGen: 0,    // the DM's fog being painted: {map id: cells} until the server has it
     fogTool: Object.assign({ add: true, rect: false, size: 2 }, ls.get('dt-board-fog-tool') || {}),
   };
@@ -456,11 +456,57 @@
     want.forEach((m, i) => {
       let el = box.querySelector('[data-id="' + m.id + '"]');
       if (!el) { el = document.createElement('img'); el.dataset.id = m.id; el.alt = ''; el.draggable = false; el.decoding = 'async'; el.className = 'bmap'; box.appendChild(el); }
-      const src = st.fileToken ? pb.files.getURL({ id: m.id, collectionId: m.collectionId, collectionName: 'board_maps' }, SMALL_MAPS && m.small ? m.small : m.file, { token: st.fileToken }) : '';
-      if (src && el.dataset.f !== (SMALL_MAPS && m.small ? m.small : m.file)) { el.src = src; el.dataset.f = SMALL_MAPS && m.small ? m.small : m.file; }
+      mapSrc(el, m);
       el.style.transform = 'translate(' + m.x + 'px,' + m.y + 'px)'; el.style.width = (m.w * m.scale) + 'px'; el.style.height = (m.h * m.scale) + 'px';
       el.style.zIndex = String(i); el.classList.toggle('hid', !!m.hidden); el.classList.toggle('sel', st.mode === 'maps' && st.mapSel === m.id);
     });
+  }
+  // The map picture (#398): the DM and co-DM read the stored file; everyone else the server's masked copy, where every
+  // pixel under fog or a cover is black (server/board_mapmask.go), so DevTools shows no secret room. The masked copy
+  // reloads when what shapes it changes (mapKey: the shown maps' fog and places, the covers, the grid), at most every
+  // 2 s: the fog canvas clears at once, the picture under it follows. A busy server (503) is asked again 2 s later.
+  const MASK_EVERY = 2000, TOKEN_AGE = 120000;   // a file token lasts 180 s (PocketBase): a fresh one past 2 minutes
+  const boxOf = m => [m.x, m.y, m.x + m.w * m.scale, m.y + m.h * m.scale];
+  const meets = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  // only what lies over map m (as the server keys it): a change elsewhere doesn't reload this map
+  function mapKey(m) {
+    const b = st.board || {}, g = b.grid || {}, fog = b.fog || {}, sq = +g.sq || 100, ox = +g.ox || 0, oy = +g.oy || 0, box = boxOf(m);
+    const k = stable([m.id, m.x, m.y, m.scale, m.w, m.h,
+      visibleMaps().filter(x => fog[x.id] && meets(box, boxOf(x))).map(x => [x.id, x.x, x.y, x.scale, fog[x.id]]),
+      (b.covers || []).filter(c => meets(box, [ox + c.x * sq, oy + c.y * sq, ox + (c.x + c.w) * sq, oy + (c.y + (c.sh === 'rect' ? c.h : c.w)) * sq])).map(c => [c.sh, c.x, c.y, c.w, c.h]), [sq, ox, oy]]);
+    let h = 5381; for (let i = 0; i < k.length; i++) h = (h * 33 + k.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+  }
+  let tokenP = null;
+  const freshToken = () => tokenP || (tokenP = pb.files.getToken({ requestKey: null }).then(t => { st.fileToken = t; st.fileTokenAt = Date.now(); }, () => {}).finally(() => { tokenP = null; }));
+  const again = (el, m, ms) => setTimeout(() => { if (el.isConnected) mapSrc(el, st.maps.find(x => x.id === m.id) || m); }, ms);
+  function mapSrc(el, m) {
+    if (!st.fileToken) return;
+    const file = SMALL_MAPS && m.small ? m.small : m.file;
+    if (st.isDm) {
+      if (el.dataset.f !== file) { el.src = pb.files.getURL({ id: m.id, collectionId: m.collectionId, collectionName: 'board_maps' }, file, { token: st.fileToken }); el.dataset.f = file; }
+      return;
+    }
+    const want = file + ':' + mapKey(m);
+    if (el.dataset.f === want) return;
+    const wait = (+el.dataset.at || 0) + MASK_EVERY - Date.now();
+    if (wait > 0) { if (!el.dataset.later) { el.dataset.later = '1'; setTimeout(() => { delete el.dataset.later; if (el.isConnected) mapSrc(el, st.maps.find(x => x.id === m.id) || m); }, wait); } return; }
+    if (Date.now() - (st.fileTokenAt || 0) > TOKEN_AGE) { freshToken().then(() => mapSrc(el, st.maps.find(x => x.id === m.id) || m)); return; }
+    el.dataset.f = want; el.dataset.at = String(Date.now());
+    const url = '/api/board/mapimg/' + TID + '/' + m.id + '?' + (SMALL_MAPS && m.small ? 's=small&' : '') + 'k=' + want.split(':')[1] + '&token=' + encodeURIComponent(st.fileToken);
+    // loaded aside first: the picture on the board stays until the new one is there (never a broken one meanwhile).
+    // A failure (the server busy: 503; a token that ran out) is asked again with a fresh token, 2, 4, 8… s apart, up to 6 times.
+    const im = new Image();
+    im.onload = () => { if (el.dataset.f === want) { el.src = url; delete el.dataset.err; } };
+    im.onerror = () => {
+      if (el.dataset.f !== want) return;
+      const n = el.dataset.err && el.dataset.err.split('|')[0] === want ? +el.dataset.err.split('|')[1] + 1 : 1;
+      if (n > 6) return;
+      const back = MASK_EVERY * Math.pow(2, n - 1);   // the throttle above holds every redraw back until then too
+      el.dataset.err = want + '|' + n; el.dataset.f = ''; el.dataset.at = String(Date.now() + back - MASK_EVERY); st.fileTokenAt = 0;
+      again(el, m, back);
+    };
+    im.src = url;
   }
   let gridLine = 0, gridKey = '';
   function gridMask(g, sq) {
@@ -695,7 +741,9 @@
   }
   // the DM's board: the enemies under fog join the board's tokens and foes, marked fog (dimmed, drawn as any token)
   function takeFogged(g) { if (!st.isDm || !g) return; st.fogged = { t: Array.isArray(g.t) ? g.t.filter(t => t && typeof t.id === 'string') : [], f: Array.isArray(g.f) ? g.f : [],
-    s: Array.isArray(g.s) ? g.s.filter(k => k && typeof k.id === 'string') : [] }; }   // s: the stickers under fog (#352), drawn under the DM's dim fog
+    s: Array.isArray(g.s) ? g.s.filter(k => k && typeof k.id === 'string') : [],   // s: the stickers under fog (#352), drawn under the DM's dim fog
+    mf: obj(g.mf), mr: obj(g.mr) }; }   // the hidden maps' fog and reveal settings (#398: kept off the board players read)
+  const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   function withFogged(nb) {
     if (!st.isDm) return nb;
     const ids = new Set(nb.tokens.map(t => t.id)), fids = new Set(nb.foes.map(f => f.id));
@@ -703,12 +751,14 @@
     nb.foes = nb.foes.concat(st.fogged.f.filter(f => f && !fids.has(f.id)));
     const sids = new Set((nb.stickers || []).map(k => k.id));
     nb.stickers = (nb.stickers || []).concat((st.fogged.s || []).filter(k => !sids.has(k.id)));
+    nb.fog = Object.assign({}, st.fogged.mf, nb.fog); nb.reveal = Object.assign({}, st.fogged.mr, nb.reveal);
     return nb;
   }
   // the fight record changed the list (the live fight, readFight): the board again from what players have plus it
   function refog() {
     if (!st.board || !st.pub) return;
     st.board.tokens = st.pub.tokens.slice(); st.board.foes = st.pub.foes.slice(); st.board.stickers = (st.pub.stickers || []).slice();
+    st.board.fog = Object.assign({}, st.pub.fog); st.board.reveal = Object.assign({}, st.pub.reveal);
     withFogged(st.board); drawAll();
   }
 
@@ -994,7 +1044,7 @@
     const nb = norm(raw), ob = st.board;
     if (ob && nb.v < ob.v) return;   // an older answer arriving late
     if (opts && opts.fogged) takeFogged(opts.fogged);
-    st.pub = { tokens: nb.tokens.slice(), foes: nb.foes.slice(), stickers: nb.stickers.slice() };
+    st.pub = { tokens: nb.tokens.slice(), foes: nb.foes.slice(), stickers: nb.stickers.slice(), fog: Object.assign({}, nb.fog), reveal: Object.assign({}, nb.reveal) };
     withFogged(nb);   // the DM's board: the enemies under fog too (#338)
     const moved = ob ? nb.tokens.filter(t => { const o = ob.tokens.find(x => x.id === t.id); return o && (o.x !== t.x || o.y !== t.y); }).map(t => t.id) : [];
     // undo or redo: the redo list grew by an entry (undo) or lost the one it ended with (redo)
@@ -1017,7 +1067,11 @@
         const tk = nb.tokens.find(x => x.id === last.id); toast('{{plain:board.turn.wentOver who=' + (tk ? info(tk).name : '?') + ' n=' + last.o + '}}'); }
       cause = { remote: !own, step: (opts && opts.step) || stepped, back: !!(opts && opts.back), slide: !(opts && opts.noSlide), by };
     }
-    const mapsChanged = ob && !moved.length && same(ob.tokens, nb.tokens) && sameLast(ob.undo, nb.undo) && same(ob.foes, nb.foes) && ob.locked === nb.locked && same(ob.grid, nb.grid) && same(ob.fx, nb.fx) && same(ob.party, nb.party) && same(ob.covers, nb.covers) && same(ob.fog, nb.fog) && same(ob.stickers, nb.stickers);
+    // enemies that just left or came back (and their undo entries) may be a map the DM hid or showed (#398: a hidden map takes the
+    // enemies on it off the players' board in that same save): the maps are read again then too (rare, one call)
+    const left = !st.isDm && ob ? ob.tokens.filter(t => t.k === 'f' && !nb.tokens.some(x => x.id === t.id)).length +
+      nb.tokens.filter(t => t.k === 'f' && !ob.tokens.some(x => x.id === t.id)).length : 0;   // (and back, when it shows)
+    const mapsChanged = ob && !moved.length && (left || same(ob.tokens, nb.tokens) && sameLast(ob.undo, nb.undo) && same(ob.foes, nb.foes) && ob.locked === nb.locked && same(ob.grid, nb.grid) && same(ob.fx, nb.fx) && same(ob.party, nb.party) && same(ob.covers, nb.covers) && same(ob.fog, nb.fog) && same(ob.stickers, nb.stickers));
     st.board = nb;
     if (moved.length && !(opts && opts.noSlide)) slideTokens(moved);
     drawAll();
@@ -1040,7 +1094,7 @@
         pb.collection('board_maps').getFullList({ filter: pb.filter('board = {:b}', { b: st.board.id }), sort: 'order', requestKey: null }),
         pb.files.getToken({ requestKey: null }),
       ]);
-      st.fileToken = token;
+      st.fileToken = token; st.fileTokenAt = Date.now();
       st.maps = list.map(m => ({ id: m.id, collectionId: m.collectionId, file: m.file, small: m.small, w: +m.w || 1, h: +m.h || 1, x: +m.x || 0, y: +m.y || 0, scale: +m.scale || 1, order: +m.order || 0, hidden: !!m.hidden }));
     } catch (_) { /* kept as they were; the next reconnect reads them again */ }
     drawAll(); if (st.panel === 'maps') paintPanel();

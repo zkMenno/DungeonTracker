@@ -75,18 +75,26 @@ try:
     board = lambda tok=tp: req('GET', '/api/collections/boards/records/' + BID, tok=tok)[1] or {}
     names = lambda b: [k['s'] for k in (b.get('stickers') or [])]
     hidden = lambda tok: [k['s'] for k in ((req('GET', '/api/foes/fight?table=' + T, tok=tok)[1] or {}).get('fogged') or {}).get('s', [])]
+    # #398 (review): a hidden map's fog waits in the DM's fight record, and must survive the handover too
+    upmap(T, t1); M2 = [m['id'] for m in req('GET', '/api/collections/board_maps/records?filter=' + urllib.parse.quote('board="%s"' % BID), tok=t1)[1]['items'] if m['id'] != M][0]
+    req('POST', '/api/board/layout', {'table': T, 'maps': [{'id': M2, 'x': 3000, 'hidden': True}]}, t1)
+    req('POST', '/api/board/fog', {'table': T, 'fog': {M2: '*'}}, t1)
+    mf = lambda tok: ((req('GET', '/api/foes/fight?table=' + T, tok=tok)[1] or {}).get('fogged') or {}).get('mf', {})
+    check('set-up (#398): the first DM fogs a hidden map; its fog is the DM\'s, not on the board', M2 in mf(t1) and M2 not in (board().get('fog') or {}), [mf(t1), board().get('fog')])
     check('set-up: a chest under the first DM\'s fog, on no player\'s board', s == 200 and names(board()) == [] and hidden(t1) == ['b:chest'], [names(board()), hidden(t1)])
 
     s, x = req('POST', '/api/dm/check', {'campaign': str(CAMP)}, t2)
     check('a second account takes the DM seat', s == 200 and x.get('dm') and req('GET', '/api/collections/tables/records/' + T, tok=SU)[1].get('dm') == d2, [s, x])
     check('…the chest is still on the board for the new DM (under the fog)', hidden(t2) == ['b:chest'], hidden(t2))
     check('…and still on no player\'s board', names(board()) == [], names(board()))
+    check('#398: the hidden map\'s fog moved to the new DM, still off the players\' board', M2 in mf(t2) and M2 not in (board().get('fog') or {}), [mf(t2), board().get('fog')])
     s, r = req('GET', '/api/foes/fight?table=' + T, tok=t1); check('…the old DM reads nothing of it any more', s in (403, 404) or not ((r or {}).get('fogged') or {}).get('s'), [s, r])
     s, r = req('POST', '/api/board/fog', {'table': T, 'fog': {M: ''}}, t2)
     check('the new DM clears the fog: the chest is on Pip\'s board again', s == 200 and names(board()) == ['b:chest'], [s, names(board())])
     req('POST', '/api/board/fog', {'table': T, 'fog': {M: LEFT}}, t2)
     s, x = req('POST', '/api/dm/leave', {'table': T}, t2)
     check('the new DM steps down: the table has no DM, and the hidden chest shows to nobody', s == 200 and names(board()) == [], [s, names(board())])
+    check('#398: …and the hidden map keeps its fog (back on the board: no DM record to keep it in)', M2 in (req('GET', '/api/collections/boards/records/' + BID, tok=SU)[1].get('fog') or {}), req('GET', '/api/collections/boards/records/' + BID, tok=SU)[1].get('fog'))
 finally:
     for cid in IDS:
         f = os.path.join(D, '%d.json' % cid)
