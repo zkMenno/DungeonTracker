@@ -95,5 +95,43 @@ func applyLimitSwitch(se *core.ServeEvent) {
 		e.Response.Header().Set("X-Test-Limits", "off")
 		return e.Next()
 	}})
+	collectionLimitsOff(se.App)
 	log.Printf("TEST SERVER: per-address rate limits are OFF (DT_TEST_NO_LIMITS, DDB_FIXTURES, %s)", se.Server.Addr)
+}
+
+// collectionLimitsOff: unbinding the middleware above only stops the limits PocketBase checks there. Its record routes
+// (list, view, create, update, delete) and the code sign-in check the same rules again themselves
+// (checkCollectionRateLimit in PocketBase's apis/), so "characters:create" (50 in 10 minutes), "*:requestOTP" (150)
+// and "users:create" stayed on, and a full test run from 127.0.0.1 used them up after about 60 web tests (#377: "#add"
+// timeouts, then hung tests). Those checks are skipped when the settings' rate limits are switched off, so on a test
+// server that turned the limits off they are switched off in memory, and again after every settings reload.
+// Never written to the database: a settings save (a test changing the mail settings) stores the value the database had,
+// so the same database started again without the switch (limits.py, last) has every limit back. A test server
+// only: a save there that asks for the limits off on purpose stores the database's value too.
+func collectionLimitsOff(app core.App) {
+	stored := app.Settings().RateLimits.Enabled
+	app.Settings().RateLimits.Enabled = false
+	app.OnSettingsReload().Bind(&hook.Handler[*core.SettingsReloadEvent]{Id: "dtTestLimitsReload", Func: func(e *core.SettingsReloadEvent) error {
+		err := e.Next()
+		if err == nil {
+			stored = e.App.Settings().RateLimits.Enabled // only a reload that worked says what the database holds
+		}
+		e.App.Settings().RateLimits.Enabled = false
+		return err
+	}})
+	keep := func(e *core.ModelEvent) error {
+		st, ok := e.Model.(*core.Settings)
+		if !ok {
+			return e.Next()
+		}
+		was := st.RateLimits.Enabled
+		if !was {
+			st.RateLimits.Enabled = stored // the database keeps the value it had
+		}
+		err := e.Next()
+		st.RateLimits.Enabled = was
+		return err
+	}
+	app.OnModelCreateExecute().Bind(&hook.Handler[*core.ModelEvent]{Id: "dtTestLimitsKeepC", Func: keep})
+	app.OnModelUpdateExecute().Bind(&hook.Handler[*core.ModelEvent]{Id: "dtTestLimitsKeepU", Func: keep})
 }
