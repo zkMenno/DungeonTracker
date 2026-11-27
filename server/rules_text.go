@@ -6,7 +6,9 @@
 // party, the DM, a public link, a live update, a copy made with ?copy=1), the server replaces each text that isn't SRD
 // with "Rules text shows only to the sheet's owner." (src/text/server.json, server.ddb.rulesOwnerOnly). Names and
 // numbers stay, so the sheet still reads and the dice still roll. SRD 5.1/5.2 text (CC-BY-4.0) stays, as does text
-// the player wrote (custom items and custom actions). The owner and the superuser get the record as stored.
+// the player wrote (custom items and custom actions). The owner and the superuser get the record as stored, and so
+// does anyone in the sheet's D&D Beyond campaign: a verified character of their own in it, or its proven DM (Menno,
+// 27 Nov: D&D Beyond's content sharing already shows them the books; campaignPeer below).
 //
 // What counts as SRD: the name list in pb_hooks/srd_names.json (tools/srd-names.js), read once at start. Without
 // it (a missing or broken file) nothing counts as SRD: every rules text is replaced, never shown. The stored sheet
@@ -29,6 +31,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/types"
 )
@@ -293,10 +296,32 @@ func rulesForViewer(raw []byte, note string) (out []byte, keep bool) {
 	return bytes.TrimRight(buf.Bytes(), "\n"), false
 }
 
-// stripRulesFor: enrichCharacter's part for a record going to someone who isn't its owner. Left alone when its
-// data is hidden from this answer anyway.
-func stripRulesFor(r *core.Record) {
+// campaignPeer: may this signed-in account (me) see the full rules text of this sheet because they share its D&D
+// Beyond campaign (Menno, 27 Nov 2026, #32 option 2: a DM who shares paid books through D&D Beyond's campaign content
+// sharing shares them with the whole party there too)? Yes when the sheet is verified and has a campaign, and either
+// me owns a verified character in that same campaign (D&D Beyond's campaign id, as the party rule reads it) or me is
+// the proven DM of that campaign's table (a tables row of kind "campaign": its dm is only set by the D&D Beyond DM
+// claim, as the DM read rule in pb_migrations/1763700000_dm_read.js). An unverified character proves nothing: anyone
+// can add a public D&D Beyond sheet. Any database error counts as no.
+func campaignPeer(app core.App, me string, r *core.Record) bool {
+	camp := r.GetString("campaign")
+	if me == "" || camp == "" || !r.GetBool("verified") {
+		return false
+	}
+	var one string // (Select("1") would be quoted as a column name by dbx)
+	if app.DB().Select("id").From("characters").AndWhere(dbx.HashExp{"owner": me, "verified": true, "campaign": camp}).Limit(1).Row(&one) == nil {
+		return true
+	}
+	return app.DB().Select("id").From("tables").AndWhere(dbx.HashExp{"kind": "campaign", "campaign": camp, "dm": me}).Limit(1).Row(&one) == nil
+}
+
+// stripRulesFor: enrichCharacter's part for a record going to someone (me, "" when signed out) who isn't its owner.
+// Left alone when its data is hidden from this answer anyway, or when me shares the sheet's campaign (campaignPeer).
+func stripRulesFor(app core.App, me string, r *core.Record) {
 	if _, shown := r.PublicExport()["data"]; !shown {
+		return
+	}
+	if campaignPeer(app, me, r) {
 		return
 	}
 	raw, ok := r.GetRaw("data").(types.JSONRaw)
