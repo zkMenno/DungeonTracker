@@ -715,7 +715,10 @@ module.exports.recheckAccess = function recheckAccess(opts) {
     let json;
     try { json = u.ddbGet(c.getInt("ddb_id")).json; }
     catch (err) { if (busy(err) || paused()) { out.stopped = "busy"; break; } out.failed++; if (gone(err)) unreadable.push(c.id); continue; }
-    if (!self.factsShapeOk(json, c.getInt("ddb_id"))) { odd++; $app.logger().warn("access re-check: D&D Beyond answer in an unknown shape, skipped", "character", c.id); continue; }
+    // an answer in an odd shape tells nothing: skipped, and counted as unreadable, so a sheet that only ever answers that
+    // way still leaves the party 28 days after its last good read, unless many do at once (ddb-drift below; #405 item 6,
+    // Menno 27 Nov: "End at 28 days"). Before, it stayed in the party for good and was read again every night.
+    if (!self.factsShapeOk(json, c.getInt("ddb_id"))) { odd++; unreadable.push(c.id); $app.logger().warn("access re-check: D&D Beyond answer in an unknown shape, skipped", "character", c.id); continue; }
     reads.push({ c, f: u.factsOf(json) });
   }
   out.held = 0; out.odd = odd;

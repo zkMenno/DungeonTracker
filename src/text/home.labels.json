@@ -103,6 +103,11 @@
     "signOutAnyway": "Text: Sign out anyway",
     "unsentOne": "Question before signing out: one unsent change",
     "unsentMany": "Question before signing out: unsent changes",
+    "otherUnsentTitle": "Question after signing in as a different account on this device: title (#405)",
+    "otherUnsentOne": "The same question: one unsent change of the account that was here before",
+    "otherUnsentMany": "The same question: several unsent changes",
+    "otherUnsentKeep": "Its button that signs out again and keeps the changes",
+    "otherUnsentDelete": "Its button that deletes them",
     "account": "Home ☰ menu: the link to the Account tab (title)",
     "accountSub": "Home ☰ menu: the link to the Account tab (line under it)"
   },
