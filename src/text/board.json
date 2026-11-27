@@ -286,6 +286,8 @@
     "line": "Draw",
     "arrow": "Arrow",
     "clear": "Clear drawings",
+    "clearMine": "Clear mine",
+    "clearedMine": "Your drawings are cleared.",
     "lock": "Lock drawing",
     "unlock": "Let everyone draw",
     "done": "Done",
