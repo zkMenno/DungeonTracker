@@ -24,8 +24,8 @@ func registerRecordHooks(app core.App) {
 // enrichCharacter: a character pulled into another answer by ?expand= (notes, play or memberships → character) never
 // carries the full sheet of someone else's character, in a list or a single record (security audit 11 Nov 2026, #44).
 // Opening a sheet itself (context "default") and live updates ("realtime", one record at a time) get it as the access
-// rules allow, but without the rules text from paid books when the requester isn't the owner (#32,
-// server/rules_text.go). The superuser gets everything. The app itself never asks for an expand.
+// rules allow, but without the rules text from paid books when the requester isn't the owner or in the sheet's
+// D&D Beyond campaign (#32, server/rules_text.go). The superuser gets everything. The app itself never asks for an expand.
 func enrichCharacter(e *core.RecordEnrichEvent) error {
 	info := e.RequestInfo
 	if info != nil && info.HasSuperuserAuth() {
@@ -39,7 +39,7 @@ func enrichCharacter(e *core.RecordEnrichEvent) error {
 		if info != nil && info.Context == core.RequestInfoContextExpand {
 			e.Record.Hide("data")
 		} else {
-			stripRulesFor(e.Record)
+			stripRulesFor(e.App, me, e.Record)
 		}
 	}
 	return e.Next()
