@@ -74,7 +74,7 @@ withBrowser(async browser => {
   check('2024: every option has its own key', new Set(so.map(x => x.k)).size === so.length, so);
   if (pact) {
     await p.evaluate(() => { const w = D.weapons.find(x => !x.ranged && !x.spell && !x.unarmed); attackSetup(w.name); });
-    await p.waitForTimeout(200); await p.evaluate(() => { const b = document.querySelector('#dock .atkopt.norm'); if (b) b.click(); }); await wait(p, 1500);
+    await p.waitForSelector('#dock .atkopt.norm', { timeout: 10000 }).catch(() => {}); await p.evaluate(() => { const b = document.querySelector('#dock .atkopt.norm'); if (b) b.click(); }); await wait(p, 1500);
     await p.evaluate(() => { const b = document.querySelector('#dock [data-act="rolldmg"]'); if (b) b.click(); }); await wait(p, 1500);
     const k = pact.k; await p.evaluate(k => { const b = document.querySelector('#dock [data-act="rider"][data-k="' + k + '"]'); if (b) b.click(); }, k); await wait(p, 1500);
     const r = await p.evaluate(k => ({ v: cur && cur.dmg && cur.dmg.rid[k] ? cur.dmg.rid[k].vals.length : 0, crit: curCrit(), pact: S.pact }), k);
@@ -96,7 +96,7 @@ withBrowser(async browser => {
     const bow = d.inventory.find(i => i.name === 'Shortbow');
     d.inventory.push({ ...clone(bow), id: 900100091, name: 'Blowgun', type: 'Blowgun', base: 'Blowgun', damage: '1', props: ['Ammunition', 'Range', 'Loading'], range: 25, longRange: 100, text: 'Invented.' });
   }, 'blowgun'));
-  await p.evaluate(() => { S.insp = true; attackSetup('Blowgun'); }); await p.waitForTimeout(200);
+  await p.evaluate(() => { S.insp = true; attackSetup('Blowgun'); }); await p.waitForSelector('#dock .atkopt.norm', { timeout: 10000 }).catch(() => {});
   await p.evaluate(() => { const b = document.querySelector('#dock .atkopt.norm'); if (b) b.click(); }); await wait(p, 1500);
   await p.evaluate(() => { const b = document.querySelector('#dock [data-act="rolldmg"]'); if (b) b.click(); }); await wait(p, 1500);
   const bg = await p.evaluate(() => { let err = null; const btn = !!document.querySelector('#dock [data-act="inspdmg"]'); try { inspDmg(); } catch (e) { err = String(e); }
@@ -125,7 +125,7 @@ withBrowser(async browser => {
   check('in Leather: AC 15 (11 + DEX 4)', mv.ac === 15, mv);
   check('… Martial Arts off in armour too', mv.ua && mv.ua.a === 'str' && !/d/.test(mv.ua.dice || ''), mv);
   // the Unarmed Strike still rolls (Flurry of Blows needs it): damage 1 + STR
-  await p.evaluate(() => attackSetup('Unarmed Strike')); await p.waitForTimeout(200);
+  await p.evaluate(() => attackSetup('Unarmed Strike')); await p.waitForSelector('#dock .atkopt.norm', { timeout: 10000 }).catch(() => {});
   await p.evaluate(() => { const b = document.querySelector('#dock .atkopt.norm'); if (b) b.click(); }); await wait(p, 1500);
   await p.evaluate(() => { const b = document.querySelector('#dock [data-act="rolldmg"]'); if (b) b.click(); }); await wait(p, 1500);
   const ud = await p.evaluate(() => cur && cur.dmg ? { total: curDmg(), str: D.mod.str } : null);
