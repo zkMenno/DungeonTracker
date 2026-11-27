@@ -161,7 +161,7 @@ jobs:
       !cancelled() && needs.prebuilt.result != 'failure' && needs.prebuilt.outputs.exists != 'true' &&
       needs.browser-due.outputs.due != 'false'
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: ${{ github.event_name == 'push' && 10 || 25 }}
+    timeout-minutes: ${{ github.event_name == 'push' && 15 || 25 }}   # 15: the server part ran 9.5 min by 26 Nov and passed 10 min with batch p (#416, cancelled at 10:05 with every section green)
     permissions:
       contents: read
     steps:
