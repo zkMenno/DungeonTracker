@@ -1,0 +1,167 @@
+// Phone speed and battery (#395), so they stay fixed. On the try-out sheet (try.html, no account needed):
+//   • no touch or wheel listener of ours on the window can hold a scroll back while nothing is held (web/home-anim.js
+//     used to keep a non-passive window touchmove for the background dice, so every touch scroll on a phone waited
+//     for the main thread); a touch held on a background die still picks it up and drags it without scrolling the
+//     page, and the listener goes again when the finger lifts
+//   • the sound engine's AudioContext (src/engine/06d-sounds.js) naps when the tab is hidden and after 20 s with
+//     nothing played, and a tap wakes it; uploaded sounds aren't decoded while sounds are off, and are once on
+//   • after the WebGL context is lost (a phone backgrounding the page), the next roll draws 3D dice again
+//     (src/engine/06-3d-dice.js) instead of nothing for the rest of the visit
+//   • opening a drawer after a full render no longer adds window listeners each time (src/engine/18c-drawers.js)
+//   • the Remove background slider (web/bg-remove.js) re-cuts the picture once a frame at most, not once per input
+// Run: node tools/test/web/e2e-battery.js [server URL], or bash tools/verify.sh e2e-battery.
+const { chromium } = require('playwright'), watch = require('./watch');
+const B = process.argv[2] || 'http://127.0.0.1:8090';
+(async () => {
+  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const b = await chromium.launch({ executablePath: watch.CHROMIUM, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), errs = [];
+  const open = async (init) => {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark', serviceWorkers: 'block' });
+    if (init) await ctx.addInitScript(init);
+    const p = await ctx.newPage(); p.setDefaultTimeout(30000); watch(p, errs);
+    await p.goto(B + '/try.html?c=brute'); await p.waitForSelector('#vitals'); await p.waitForTimeout(800);
+    const cdp = await ctx.newCDPSession(p), urls = {};
+    cdp.on('Debugger.scriptParsed', e => { urls[e.scriptId] = e.url; }); await cdp.send('Debugger.enable');
+    // our listeners of the given types on the window: [{type, passive, file}]
+    p.winListeners = async re => { const { result } = await cdp.send('Runtime.evaluate', { expression: 'window' });
+      const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId });
+      return listeners.filter(l => re.test(l.type)).map(l => ({ type: l.type, passive: l.passive, file: (urls[l.scriptId] || '').replace(/^.*\//, '').replace(/\?.*/, '') }))
+        .filter(l => /\.js$/.test(l.file)); };
+    p.cdp = cdp; return p;
+  };
+
+  // ── Background dice: no scroll-blocking listener at rest; a held die still drags ──
+  {
+    const p = await open();
+    const block = l => /^(touchstart|touchmove|wheel|mousewheel)$/.test(l.type) && !l.passive;
+    const rest = (await p.winListeners(/^(touch|wheel|mousewheel)/)).filter(block);
+    ok('at rest no listener of ours on the window can hold a touch scroll back', !rest.length, rest);
+    // a die whose centre isn't under something you can use (home-anim.js picks up only there)
+    const at = await p.evaluate(() => { const busy = 'a,button,input,textarea,select,label,summary,video,.sw,#tray,.phone,.clip,.card,.features li,.steps > li,.dicebox,.quicklink,.pc,.msg,.faqlist details,.finalcta,.lostcard';
+      // the biggest first: the dice drift as they tumble, and a big one is still under the finger 220 ms later
+      const all = [...document.querySelectorAll('.bgdice .bd')].sort((a, c) => c.getBoundingClientRect().width - a.getBoundingClientRect().width);
+      for (const d of all) { const r = d.getBoundingClientRect(); if (r.width < 40 || r.top < 80 || r.bottom > innerHeight - 80) continue;
+        const x = r.left + r.width / 2, y = r.top + r.height / 2, t = document.elementFromPoint(x, y); if (t && !t.closest(busy)) return { x, y, i: [...document.querySelectorAll('.bgdice .bd')].indexOf(d) }; }
+      return null; });
+    ok('there is a background die to hold on the sheet', !!at, at);
+    if (at) {
+      const touch = (type, x, y) => p.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      const y0 = await p.evaluate(() => scrollY);
+      await touch('touchStart', at.x, at.y); await p.waitForTimeout(400);
+      const held = await p.evaluate(() => document.documentElement.classList.contains('grabbing-die'));
+      ok('a 220 ms still touch on a die picks it up', held);
+      const during = (await p.winListeners(/^touchmove$/)).filter(block);
+      ok('…and only now a touchmove listener can stop the scroll (home-anim.js)', during.length === 1 && during[0].file === 'home-anim.js', during);
+      for (let k = 1; k <= 8; k++) { await touch('touchMove', at.x - k * 6, at.y + k * 12); await p.waitForTimeout(16); }
+      const moved = await p.evaluate(i => { const d = document.querySelectorAll('.bgdice .bd')[i]; return { top: d.style.top, y: scrollY }; }, at.i);
+      ok('dragging the held die moves the die, not the page', moved.y === y0 && !!moved.top, { y0, moved });
+      await touch('touchEnd'); await p.waitForTimeout(100);
+      const after = (await p.winListeners(/^(touch|wheel|mousewheel)/)).filter(block);
+      ok('…and once the finger lifts, no blocking listener is left', !after.length, after);
+    }
+    // a swipe that starts on a die but moves at once is a scroll, and leaves nothing behind either
+    if (at) {
+      const touch = (type, x, y) => p.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      await touch('touchStart', at.x, at.y); for (let k = 1; k <= 4; k++) { await touch('touchMove', at.x, at.y - k * 20); await p.waitForTimeout(16); } await touch('touchEnd');
+      await p.waitForTimeout(100);
+      const left = (await p.winListeners(/^touchmove$/)).filter(block);
+      ok('a swipe over a die is a scroll and leaves no blocking listener', !left.length && !(await p.evaluate(() => document.documentElement.classList.contains('grabbing-die'))), left);
+    }
+
+    // ── Drawers: opening one after a full render adds no window listeners ──
+    const count = async () => (await p.winListeners(/^(scroll|resize)$/)).filter(l => l.file === 'main.js').length;
+    await p.evaluate(() => { toggleMenu(); toggleMenu(); }); await p.waitForTimeout(200);
+    const n0 = await count();
+    for (let i = 0; i < 5; i++) { await p.evaluate(() => { render(); toggleMenu(); }); await p.waitForTimeout(150); await p.evaluate(() => toggleMenu()); await p.waitForTimeout(100); }
+    const n1 = await count();
+    ok('five renders, each with the ☰ menu opened after: the window\'s scroll and resize listeners stay ' + n0 + ' (now ' + n1 + ')', n1 === n0, { n0, n1 });
+    await p.evaluate(() => toggleMenu()); await p.waitForTimeout(300);
+    ok('…and the open menu still fits its box (the strip check runs)', await p.evaluate(() => { const m = document.querySelector('#menubox'); return !!m && !m.hidden && typeof m._upd === 'function'; }));
+    await p.evaluate(() => toggleMenu());
+    await p.context().close();
+  }
+
+  // ── Sounds: the AudioContext naps when hidden and when idle; uploads decode only when they may play ──
+  {
+    const p = await open(() => { try { localStorage.setItem('dt-sound', JSON.stringify({ on: true, vol: 50 })); } catch (_) {} });
+    await p.mouse.click(200, 400); await p.waitForTimeout(300);   // the first tap makes the context
+    const st = () => p.evaluate(() => SND.ctx ? SND.ctx.state : 'none');
+    ok('sounds on: the first tap starts the AudioContext', await st() === 'running', await st());
+    const hide = h => p.evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => h ? 'hidden' : 'visible' }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+    await hide(true); await p.waitForTimeout(500);
+    ok('a hidden tab: the AudioContext is suspended (no silent audio keeping the phone awake)', await st() === 'suspended', await st());
+    await hide(false); await p.mouse.click(200, 400); await p.waitForTimeout(300);
+    ok('back, and a tap: it runs again', await st() === 'running', await st());
+    ok('…and a sound plays', await p.evaluate(() => sndPreview('dice')) === true);
+    await p.waitForTimeout(21000);
+    ok('20 s with nothing played: it naps', await st() === 'suspended', await st());
+    await p.evaluate(() => sndPreview('dice')); await p.waitForTimeout(300);
+    ok('…and the next sound wakes it', await st() === 'running', await st());
+    await p.context().close();
+  }
+  {
+    // an uploaded sound kept from before (a tiny WAV in IndexedDB, as the menu's Upload keeps it), sounds off
+    const seed = await open(() => { try { localStorage.setItem('dt-sound', JSON.stringify({ on: false, vol: 50 })); } catch (_) {} });
+    await seed.evaluate(() => new Promise(done => {
+      const n = 1600, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), s = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+      s(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); s(8, 'WAVE'); s(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(Math.sin(i / 4) * 8000), true);
+      const q = indexedDB.open('dt-sounds', 1); q.onupgradeneeded = () => q.result.createObjectStore('slots');
+      q.onsuccess = () => { const tx = q.result.transaction('slots', 'readwrite'); tx.objectStore('slots').put({ name: 'ding.wav', type: 'audio/wav', bytes: buf, dur: 0.2, at: Date.now() }, 'crit'); tx.oncomplete = () => done(); };
+    }));
+    await seed.addInitScript(() => { window.__dec = 0; for (const C of [window.OfflineAudioContext, window.AudioContext]) if (C) { const o = C.prototype.decodeAudioData;
+      C.prototype.decodeAudioData = function(){ window.__dec++; return o.apply(this, arguments); }; } });
+    await seed.reload(); await seed.waitForSelector('#vitals'); await seed.waitForTimeout(1500);
+    const off = await seed.evaluate(() => ({ dec: __dec, up: SND.up.crit ? { name: SND.up.crit.name, dur: SND.up.crit.dur, buf: !!SND.up.crit.buf } : null }));
+    ok('sounds off: a kept upload is listed (name, length) but not decoded', off.dec === 0 && off.up && off.up.name === 'ding.wav' && off.up.dur > 0 && !off.up.buf, off);
+    await seed.mouse.click(200, 400);
+    await seed.evaluate(() => sndAct({ do: 'on' })); await seed.waitForTimeout(800);
+    const on = await seed.evaluate(() => ({ dec: __dec, buf: !!(SND.up.crit && SND.up.crit.buf) }));
+    ok('…switched on: it is decoded, ready to play', on.dec >= 1 && on.buf, on);
+    ok('…and it plays as the natural 20', await seed.evaluate(() => sndPreview('crit')) === true && await seed.evaluate(() => SND.log.slice(-1)[0].src === 'upload'));
+    await seed.context().close();
+  }
+
+  // ── 3D dice after a lost WebGL context ──
+  {
+    const p = await open();
+    const can = await p.evaluate(() => d3Can());
+    ok('WebGL is there in this browser (else the 3D checks below mean nothing)', can);
+    if (can) {
+      await p.evaluate(() => window.d3Load && window.d3Load()); await p.waitForFunction(() => !!window.THREE, null, { timeout: 20000 });
+      const roll = () => p.evaluate(() => new Promise(done => { const r0 = D3.r, f0 = r0 ? r0.info.render.frame : 0;
+        dice3d([{ s: 20, v: 17 }, { s: 6, v: 4 }], () => done({ same: r0 === D3.r, frames: D3.r ? D3.r.info.render.frame - (r0 === D3.r ? f0 : 0) : 0, lost: D3.r ? D3.r.getContext().isContextLost() : null }), { set: diceSet() }); }));
+      const r1 = await roll();
+      ok('a roll draws 3D dice (' + r1.frames + ' frames)', r1.frames > 10 && r1.lost === false, r1);
+      await p.evaluate(() => D3.r.getContext().getExtension('WEBGL_lose_context').loseContext()); await p.waitForTimeout(300);
+      const r2 = await roll();
+      ok('after the WebGL context is lost, the next roll draws 3D dice again on a new renderer (' + r2.frames + ' frames)', !r2.same && r2.frames > 10 && r2.lost === false, r2);
+      const r3 = await roll();
+      ok('…and the one after uses that renderer again', r3.same && r3.frames > 10, r3);
+    }
+    await p.context().close();
+  }
+
+  // ── Remove background: the slider re-cuts once a frame ──
+  {
+    const p = await open();
+    await p.addScriptTag({ url: '/bg-remove.js' });
+    await p.evaluate(async () => { const c = document.createElement('canvas'); c.width = c.height = 400; const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, 400, 400); g.fillStyle = '#b22'; g.beginPath(); g.arc(200, 200, 120, 0, 7); g.fill();
+      const blob = await new Promise(ok => c.toBlob(ok, 'image/png')); window.BGRemove.dialog(blob).then(v => { window.__bgDone = v; }); });
+    await p.waitForSelector('dialog.bgdlg [data-bg=cut]'); await p.click('dialog.bgdlg [data-bg=cut]'); await p.waitForTimeout(200);
+    const n = await p.evaluate(() => new Promise(done => { let k = 0; const o = CanvasRenderingContext2D.prototype.putImageData;
+      CanvasRenderingContext2D.prototype.putImageData = function(){ k++; return o.apply(this, arguments); };
+      const r = document.querySelector('dialog.bgdlg input[type=range]');
+      for (let i = 0; i < 12; i++) { r.value = String(20 + i * 3); r.dispatchEvent(new Event('input', { bubbles: true })); }
+      requestAnimationFrame(() => requestAnimationFrame(() => { CanvasRenderingContext2D.prototype.putImageData = o; done(k); })); }));
+    ok('twelve slider moves in one frame cut the picture once (' + n + ')', n === 1, n);
+    await p.click('dialog.bgdlg [data-bg=cancel]');
+    await p.context().close();
+  }
+
+  ok('no page errors', !errs.length, errs);
+  await b.close();
+})().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exitCode = 1; });

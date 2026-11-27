@@ -622,20 +622,30 @@ function sndPlayType(o, type, p, t){
 }
 
 // ── Playing ────────────────────────────────────────────────────────────────────────────────────────────────
-// The live AudioContext, made (or woken) on demand; null without Web Audio
+// The live AudioContext, made (or woken) on demand; null without Web Audio. Every use puts off its next nap (sndIdle).
 function sndCtx(){
-  if (SND.ctx) { if (SND.ctx.state === 'suspended') try { SND.ctx.resume().catch(() => {}); } catch (_) {} return SND.ctx; }
+  if (SND.ctx) { if (SND.ctx.state === 'suspended') try { SND.ctx.resume().catch(() => {}); } catch (_) {} sndIdle(); return SND.ctx; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
   try { SND.ctx = new AC(); SND.bus = sndBus(SND.ctx, document.hidden ? 0 : sndGain()); } catch (_) { SND.ctx = null; SND.bus = null; return null; }
   // a silent sample, so iOS lets later sounds through
   try { const s = SND.ctx.createBufferSource(); s.buffer = SND.ctx.createBuffer(1, 1, 22050); s.connect(SND.ctx.destination); s.start(0); } catch (_) {}
-  return SND.ctx;
+  sndIdle(); return SND.ctx;
 }
+// Battery (#395): a running AudioContext keeps the phone's sound output awake, playing silence, for as long as the page
+// is open. So it naps (suspend) once nothing has played for SND_IDLE ms (every sound is under 1.5 s) and as soon as
+// the tab is hidden; the next sound, or the next tap while sounds are on, wakes it again (sndCtx, resume). A sound
+// asked for while it wakes is scheduled on its clock, which stood still while it slept, so it plays as it wakes.
+const SND_IDLE = 20000;
+let sndNapT = 0;
+function sndNap(){ clearTimeout(sndNapT); sndNapT = 0; const c = SND.ctx; if (c && c.state === 'running') try { c.suspend().catch(() => {}); } catch (_) {} }
+function sndIdle(){ clearTimeout(sndNapT); sndNapT = setTimeout(sndNap, SND_IDLE); }
 // The first tap or key press makes the AudioContext (browsers allow sound only after one); later ones wake it if the
 // phone put it to sleep. Only while sounds are on.
 ['pointerdown', 'keydown', 'touchend'].forEach(ev => document.addEventListener(ev, () => { if (sndPrefs().on) sndCtx(); }, { capture: true, passive: true }));
-// A hidden tab goes quiet at once (sounds already on their way too), and comes back at the set volume
-document.addEventListener('visibilitychange', () => { if (SND.bus) SND.bus.master.gain.setTargetAtTime(document.hidden ? 0 : sndGain(), SND.ctx.currentTime, .02); });
+// A hidden tab goes quiet at once (sounds already on their way too), and comes back at the set volume; once the fade
+// to silence is done (~0.1 s), the context naps until it's needed again (above)
+document.addEventListener('visibilitychange', () => { if (!SND.bus) return; SND.bus.master.gain.setTargetAtTime(document.hidden ? 0 : sndGain(), SND.ctx.currentTime, .02);
+  clearTimeout(sndNapT); sndNapT = document.hidden ? setTimeout(sndNap, 150) : 0; if (!document.hidden) sndIdle(); });
 // Plays one sound: fn(o, t) schedules it. what / info go into SND.log. opt: at (seconds from now), p (profile: its
 // brightness and room; none for an uploaded sound), quiet (someone else's roll), to (their gain), preview (a ▶ in the
 // menu: plays even with sounds off). Returns true if it played.
@@ -757,13 +767,28 @@ function sndNorm(buf){ let pk = 0; for (let ch = 0; ch < buf.numberOfChannels; c
   return pk > .001 ? Math.min(1.5, .55 / pk) : 1; }
 // a file's name as plain text, at most 40 characters
 const sndName = v => String(v || '').replace(/[\u0000-\u001f\u007f<>]/g, '').slice(0, 40) || 'sound';
-// Loads this device's uploaded sounds (once, at start)
+// Loads this device's uploaded sounds (once, at start): their names and lengths at once, for the menu; the sounds
+// themselves are decoded (CPU and a few MB each) only once they may play: sounds on, or the Sounds section open for
+// its ▶ buttons (sndReady; #395: before, every sheet open decoded them, sounds off or not)
 async function sndLoad(){
   for (const slot of SND_SLOTS) {
     const rec = await sndStore('readonly', st => st.get(slot)); if (!rec || !rec.bytes) continue;
-    const buf = await sndDecode(rec.bytes.slice(0)); if (buf) SND.up[slot] = { name: sndName(rec.name), dur: buf.duration, buf, norm: sndNorm(buf) };
+    if (!SND.up[slot]) SND.up[slot] = { name: sndName(rec.name), dur: +rec.dur || 0, buf: null, bytes: rec.bytes };
   }
+  SND.loaded = true;
+  if (sndPrefs().on) await sndReady();
   if (typeof menuOpen !== 'undefined' && menuOpen && typeof menuView !== 'undefined' && menuView === 'sounds') paintMenu();
+}
+// Decodes the uploads not decoded yet (each once; a file that won't decode any more is dropped from the list)
+let sndReadyP = null;
+function sndReady(){
+  if (!SND.loaded || !SND_SLOTS.some(s => SND.up[s] && !SND.up[s].buf)) return Promise.resolve();
+  return sndReadyP || (sndReadyP = (async () => {
+    for (const slot of SND_SLOTS) { const up = SND.up[slot]; if (!up || up.buf || !up.bytes) continue;
+      const buf = await sndDecode(up.bytes.slice(0));
+      if (SND.up[slot] !== up) continue;   // replaced or removed meanwhile
+      if (buf) Object.assign(up, { dur: buf.duration, buf, norm: sndNorm(buf), bytes: null }); else delete SND.up[slot]; }
+  })().finally(() => { sndReadyP = null; }));
 }
 try { if (window.indexedDB) setTimeout(sndLoad, 0); else SND.dbOk = false; } catch (_) { SND.dbOk = false; }
 // Checks and keeps an uploaded file for slot: its kind, size, that it decodes, and its length. Resolves with '' or the
@@ -809,6 +834,7 @@ function sndRow(open, chev){
   const row = '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="sounds" aria-expanded="'+!!open+'"><span class="mico" aria-hidden="true">🔊</span>'
     + '<span class="dst"><b>{{menu.sound.title}}</b><span>'+esc(sndSub())+'</span></span>'+(chev ? chev(!!open) : '')+'</button>';
   if (!open) return row;
+  sndReady();   // the ▶ of an upload needs it decoded (sounds off: not done at start)
   const play = (k, label) => '<button type="button" class="sndplay" data-act="snd" data-do="play" data-k="'+k+'" aria-label="{{attr:menu.sound.playLabel what='+esc(label)+'}}"><span aria-hidden="true">▶</span> '+esc(label)+'</button>';
   const slot = s => { const up = SND.up[s], msg = Date.now() - (SND.msgAt[s] || 0) < 30000 ? SND.msg[s] : '';   // a message shows for 30 s
     return '<div class="sndslot"><div class="sndslh"><span class="dst"><b>'+esc(SND_SLOTNAME[s])+'</b><span>'
@@ -834,9 +860,9 @@ function sndRow(open, chev){
 // pick (choose a file), rm (Remove)
 function sndAct(ds){
   const k = ds.k;
-  if (ds.do === 'on') { const on = !sndPrefs().on; sndSave({ on }); if (on) { sndCtx(); sndPreview('dice'); } return paintMenu(); }
+  if (ds.do === 'on') { const on = !sndPrefs().on; sndSave({ on }); if (on) { sndCtx(); sndPreview('dice'); sndReady(); } return paintMenu(); }
   if (ds.do === 'play') return sndPreview(k);
-  if (ds.do === 'slot') return sndUp(k, k, { preview: true });
+  if (ds.do === 'slot') { if (SND.up[k] && !SND.up[k].buf) { sndCtx(); return sndReady().then(() => sndUp(k, k, { preview: true })); } return sndUp(k, k, { preview: true }); }
   if (ds.do === 'pick') { SND.msg[k] = ''; const i = document.querySelector('#menubox input[data-sndfile="'+k+'"]'); if (i) i.click(); return; }
   if (ds.do === 'rm') return sndRemove(k);
 }

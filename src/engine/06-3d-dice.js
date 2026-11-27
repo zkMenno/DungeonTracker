@@ -52,7 +52,8 @@ function d3Can(){
 }
 // True once three.js and the WebGL renderer are up; sets them up on the first call after three.js has loaded.
 function d3Ready(){
-  if (D3.r) return true;
+  if (D3.r && D3.lost !== D3.r) return true;
+  if (D3.r) { const old = D3.r; D3.r = null; D3.sz = null; D3_KEEP.clear(); try { old.dispose(); } catch (_) {} }   // its context was lost (below)
   if (!D3.failed && !d3Can()) D3.failed = true;   // no WebGL here: flat dice, and three.js isn't fetched
   if (D3.failed) return false;
   if (!window.THREE && window.d3Load) window.d3Load();   // the first roll: three.js starts loading now (above)
@@ -64,6 +65,12 @@ function d3Ready(){
     const scene = new T.Scene(), cam = new T.PerspectiveCamera(35, 1, .1, 100); cam.position.set(0, 0, 12);
     d3Lights(scene);
     try { document.fonts && document.fonts.load('84px "Pirata One"'); } catch(_){}
+    // A phone that puts the page in the background (or runs short of graphics memory) can take the WebGL context away
+    // (#395: the dice were gone for good after that, every roll after showing nothing). The renderer is marked lost
+    // (a throw on screen just finishes unseen: three.js draws nothing on a lost context) and the next roll sets up a
+    // new one on a new canvas, above. The shapes and drawn faces (D3.geo, D3.tex) are three.js objects: the new
+    // renderer uploads them again.
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (D3.r === r) D3.lost = r; }, false);
     Object.assign(D3, {r, scene, cam, canvas}); return true;
   } catch(e) { D3.failed = true; return false; }
 }

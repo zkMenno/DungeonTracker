@@ -91,7 +91,10 @@
         note.textContent = '{{plain:board.bg.done}}'; };
       const close = v => { dlg.close(); dlg.remove(); done(v); };
       dlg.addEventListener('cancel', e => { e.preventDefault(); close(null); });
-      tol.addEventListener('input', () => { if (cutDone) run(); });   // the slider re-cuts what's shown, from the original
+      // the slider re-cuts what's shown, from the original: once a frame at most (#395: a drag sends dozens of input
+      // events a second and each cut floods the whole picture, so a phone's main thread fell behind the finger)
+      let reCut = 0;
+      tol.addEventListener('input', () => { if (cutDone && !reCut) reCut = requestAnimationFrame(() => { reCut = 0; if (cutDone) run(); }); });
       dlg.addEventListener('click', e => { const b = e.target.closest('[data-bg]'); if (!b) return;
         if (b.dataset.bg === 'cancel') close(null);
         else if (b.dataset.bg === 'cut') run();
