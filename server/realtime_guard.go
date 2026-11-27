@@ -88,6 +88,9 @@ func acctKey(a *core.Record) string { return a.Collection().Id + "/" + a.Id }
 func rtSignIn(a *core.Record, c subscriptions.Client) {
 	rtMu.Lock()
 	defer rtMu.Unlock()
+	if c.IsDiscarded() { // closed while its subscribe ran: rtLeave has already been (review, #399)
+		return
+	}
 	k := acctKey(a)
 	if was, ok := rtAcctOf[c]; ok && was != k { // signed in again after PocketBase cleared its sign-in
 		rtUnindex(c)
