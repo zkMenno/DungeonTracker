@@ -357,9 +357,14 @@
     }
     // A fight someone else started (#419: the co-DM, on their own DM screen) has no record this screen listens to yet:
     // dm.js calls this when the table's board changes (a saved fight updates the board), and it reads the fight once
-    // a second at most, until there is one to follow
-    let sought = 0;
-    function seek(){ if (!started || !S.tid || sub.id || busy.fight[S.tid] || Date.now() - sought < 1000) return; sought = Date.now(); fightOpen(S.tid); }
+    // every 3 seconds at most, until there is one to follow
+    let sought = 0, soon = 0;
+    function seek(){
+      if (!started || !S.tid || sub.id || busy.fight[S.tid]) return;
+      const wait = sought + 3000 - Date.now();
+      if (wait > 0) { if (!soon) soon = setTimeout(() => { soon = 0; seek(); }, wait); return; }   // the last change in a burst still counts
+      sought = Date.now(); fightOpen(S.tid);
+    }
     function fightChanged(tid){ const x = F(tid); x.dirty = true; x.gen = (x.gen || 0) + 1; keep(); if (!started) return; clearTimeout(T.fight[tid]); T.fight[tid] = setTimeout(() => fightSend(tid), 400); }
     async function fightSend(tid){
       if (!started || busy.fight[tid]) return;

@@ -121,18 +121,26 @@
   // device) shows here at once, instead of at the next reload, so this screen doesn't send its older turn back with the
   // next roll. The table record is followed (its read rule: the DM and the seated); turnsAdopt takes a newer one only.
   function listenTurns(id){
-    let live = true, un = null;
+    let live = true, un = null, tries = 0, had = !!(st.cur && st.cur.turns && +st.cur.turns.since);   // had: the server's order was on
     const got = rec => {
       if (!live || !st.cur || st.cur.id !== id || !rec) return;
-      const v = rec.turns, pub = turnsPublic();
-      if (!v || typeof v !== 'object' || !+v.since) return;
+      const v = rec.turns, pub = turnsPublic(), on = !!(v && typeof v === 'object' && +v.since);
+      // End fight on the other screen: the server's order went from on to none (review #419). Ended here too, without
+      // sending (nothing new), so this screen's next roll or Next turn doesn't bring the old fight back
+      if (!on) { if (had && turnsGet().on) { turnsSet({ since: Date.now(), cur: 0, round: 1, on: false }); st.sent = st.cur.id + JSON.stringify(turnsPublic()); paintTurns(); } had = false; return; }
+      had = true;
       // the echo of this screen's own send: nothing new
       if (pub && +pub.since === +v.since && pub.round === +v.round && pub.cur === +v.cur && pub.list.length === (Array.isArray(v.list) ? v.list.length : -1)) return;
       const before = turnsGet().at; turnsAdopt(v);
       if (turnsGet().at !== before) { st.sent = st.cur.id + JSON.stringify(turnsPublic()); paintTurns(); }
     };
-    pb.collection('tables').subscribe(id, e => got(e.record), { fields: 'id,turns' }).then(f => { if (live) un = f; else f(); }, () => {});
-    st.unsub.push(() => { live = false; if (un) un().catch(() => {}); });
+    const read = () => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(got, () => {});
+    // a first subscribe that fails is tried again with a growing pause, and a reconnect reads what it missed (as the feeds)
+    const sub = () => pb.collection('tables').subscribe(id, e => got(e.record), { fields: 'id,turns' })
+      .then(f => { if (live) { un = f; if (tries) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
+    sub();
+    const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (live) read(); }).catch(() => null);
+    st.unsub.push(() => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); });
   }
 
   // ── The Overview's party (#357 B2, Menno's 1a): the board's party summary ──────────────────────────────────

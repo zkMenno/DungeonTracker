@@ -502,7 +502,7 @@ routerAdd("POST", "/api/tables/turns", (e) => {
   let gone = false;
   $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", t.id);
-    if (!may(T)) { gone = true; return; }
+    if (!may(T)) { gone = true; return; }   // DM or co-DM again on the table read here (the seat outside it: leaving clears codm too)
     T.set("turns", turns); tx.save(T);
     // map mode phase 2: spell areas whose rounds have run out leave the board as the turn reaches them (board_fx.js)
     if (turns) {

@@ -9,7 +9,7 @@
 //   • The co-DM makes a goblin and puts it in the fight: the DM's Combat tab shows the goblin without a reload.
 //   • The co-DM starts a fight, rolls the goblins' initiative and one behind the screen, and taps Next turn: the DM's
 //     screen shows the same order with the turn on the second row, without a reload; the DM's Next turn reaches the
-//     co-DM's screen the same way.
+//     co-DM's screen the same way; the co-DM's End fight ends it on the DM's screen, and stays ended.
 //   • A plain player's /dm.html shows no table (the "become the DM" cards).
 // Screenshots: codmscreen-*.png in $OUT.
 // Run: node tools/test/web/e2e-codmscreen.js [server URL], or through bash tools/verify.sh e2e-codmscreen.
@@ -92,6 +92,13 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
     const back = await c.waitForFunction(() => { const l = [...document.querySelectorAll('#dmturns .dmturnl li')]; return l.length === 2 && l[0].classList.contains('on') && /2/.test((document.querySelector('#dmturns').textContent.match(/Round \d+/) || [''])[0]); }, null, { timeout: 15000 }).then(() => true).catch(() => false);
     ok('the DM\'s Next turn (round 2) shows on the co-DM\'s screen without a reload', back, await order(c));
     await c.screenshot({ path: OUT + '/codmscreen-combat-390.png' });
+    // End fight on the co-DM's screen ends it on the DM's too (review #419), and the DM's next roll doesn't bring it back
+    await c.click('#dmend');
+    const ended = await d.waitForFunction(() => !document.querySelector('#dmend'), null, { timeout: 15000 }).then(() => true).catch(() => false);
+    ok('the co-DM\'s End fight ends the fight on the DM\'s screen without a reload', ended);
+    await dmTab(d, 'rolls'); await d.click('[data-die="6"]'); await d.click('#dmroll'); await d.waitForSelector('.dmres');
+    const stillOff = await call(d, '/api/collections/tables/records/' + tid);
+    ok('…and the DM\'s next roll leaves it ended on the server', stillOff.s === 200 && !(stillOff.j.turns && stillOff.j.turns.since), stillOff.j && stillOff.j.turns);
     ok('co-DM: the page never asked for the journal and got no 403', c.refused.length === 0, c.refused);
 
     // ── A plain player ─────────────────────────────────────────────────────────────────────────────────────
