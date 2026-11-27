@@ -1009,6 +1009,10 @@
       ? '<p>{{board.empty.dmDrop}}</p><p><button type="button" class="btn primary" data-act="pickmap">{{board.empty.choose}}</button></p>'
       : '<p>{{board.empty.noMap}}</p>';
   }
+  // a tray dot's picture: the sheet this board read (its portrait), else the D&D Beyond avatar in the party summary;
+  // none: the dot shows the initial (QA 27 Nov: blank circles)
+  const trayPic = id => { const c = st.chars[id], seat = ((st.board && st.board.party) || []).find(x => x && x.id === id);
+    return (c && c.pic && !/^\/api\//.test(c.pic) ? c.pic : '') || (seat ? ddbImg(seat.av) : '') || (c && c.rec && c.rec.data ? ddbImg(c.rec.data.avatar) : ''); };
   // The DM's tray: the party's characters and the fight's enemies not on the board yet; drag one on, or tap it
   function paintTray() {
     const tr = $('#btray'); if (!tr) return;
@@ -1019,7 +1023,7 @@
     tr.hidden = !chars.length && !foes.length;
     if (tr.hidden) { tr.innerHTML = ''; return; }
     tr.innerHTML = '<span class="btraylab">{{board.tray.place}}</span>'
-      + chars.map(m => '<button type="button" class="btitem" data-place="c" data-id="' + esc(m.character) + '"><span class="bdot" style="--ring:' + ringOf(m.character) + '"></span><span class="btn-n">' + esc(m.name || '?') + '</span></button>').join('')
+      + chars.map(m => { const pic = trayPic(m.character); return '<button type="button" class="btitem" data-place="c" data-id="' + esc(m.character) + '"><span class="bdot' + (pic ? ' pic' : '') + '" style="--ring:' + ringOf(m.character) + (pic ? ';background-image:url(&quot;' + esc(pic) + '&quot;)' : '') + '" aria-hidden="true">' + esc(initialOf(m.name)) + '</span><span class="btn-n">' + esc(m.name || '?') + '</span></button>'; }).join('')
       + foes.map(c => '<button type="button" class="btitem foe' + (visOf(c) === 'h' ? ' hid' : '') + '" data-place="f" data-id="' + esc(c.id) + '"'
         + (visOf(c) === 'h' ? ' title="{{attr:board.tray.hiddenHelp}}"' : '') + '><span class="bdot" style="--ring:#B3261E"></span><span class="btn-n">'
         + (visOf(c) === 'h' ? '<span aria-hidden="true">🙈 </span>' : '') + esc(c.name || '?') + (visOf(c) === 'h' ? '<span class="vh"> ({{board.tray.hidden}})</span>' : '') + '</span></button>').join('');

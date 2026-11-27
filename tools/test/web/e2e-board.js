@@ -71,6 +71,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   { const n = await d.evaluate(() => { const b = document.querySelector('#bempty [data-act="pickmap"]'), r = b.getBoundingClientRect(), p = document.querySelector('#bempty p').getBoundingClientRect();
       return { button: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b, text: !!document.elementFromPoint(p.left + 4, p.top + p.height / 2).closest('#bempty') }; });
     ok('…its button takes the tap, its words don\'t (a tap there reaches the board, #267)', n.button && !n.text, n); }
+  ok('QA 27 Nov: the tray\'s character dots show an initial or a picture, never a blank circle', await d.$$eval('#btray .btitem:not(.foe) .bdot', els => els.length === 2 && els.every(e => /^[A-Z?]$/.test(e.textContent) || e.classList.contains('pic'))));
   ok('the tray offers both characters and the goblin', (await d.$$eval('#btray .btitem', els => els.map(e => e.textContent))).join('|').includes('Goblin 1') && await d.$$eval('#btray .btitem', els => els.length) === 3);
 
   // ── A map: 1200 × 800, squares of 60 px starting at (10, 20) ──
