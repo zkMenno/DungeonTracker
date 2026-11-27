@@ -104,7 +104,8 @@
     "tableFull": "That table is full: 12 characters at most. Ask whoever made it to make room, or make a new table.",
     "deleteInstead": "You made this table: delete it instead (on the DM screen or under Notes → 🎲 Rolls → Manage).",
     "tooManyClaims": "You have DM codes waiting for 5 campaigns already. Use one of them, or wait a day.",
-    "codmBad": "Pick a player seated at this table. The DM can’t be their own co-DM."
+    "codmBad": "Pick a player seated at this table. The DM can’t be their own co-DM.",
+    "journalDmOnly": "The DM journal is the DM’s own. As co-DM you run the fight, the turn order and the dice."
   },
   "portrait": {
     "tooBig": "That picture is over 5 MB. Try a smaller one.",
