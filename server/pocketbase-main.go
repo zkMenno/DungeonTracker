@@ -328,6 +328,7 @@ var serverTexts = map[string]string{
 	"shotTooBig":   "Those screenshots are too big: 5 MB each and 8 MB together at most.",
 	"shotMany":     "Three screenshots at most.",
 	"shotRate":     "That’s a lot of screenshots. Wait a few minutes and try again.",
+	"shotSlow":     "The screenshots took too long to arrive. Try again on a better connection.",
 	"shotOnlyHere": "Screenshots can only be sent from the 🐞 Feedback box.",
 	// art library candidates (server/art_library.go, #279; admins only)
 	"artTooBig":   "That picture is over 10 MB. Try a smaller one.",
@@ -476,15 +477,16 @@ func main() {
 		applyLimitSwitch(se) // test servers only: per-address limits off when every guard holds (server/limits_switch.go, #365)
 		// Headers and the sign-in code tries, in Go so no request holds a JS engine for its whole life (above).
 		loadServerTexts(hooksDir)
-		portraitRoutes(se.Router)     // own portraits (server/portrait.go)
-		boardMapRoutes(se.Router)     // map-mode board maps (server/board_maps.go)
-		boardMapMaskRoutes(se.Router) // the fogged copy players get (server/board_mapmask.go, #398)
-		boardHandoutRoutes(se.Router) // handout pictures (server/board_handouts.go, #339)
-		boardStickerRoutes(se.Router) // the DM's own sticker pictures (server/board_stickers.go, #344)
-		foePicRoutes(se.Router)       // enemy types' own token pictures (server/foe_pics.go)
-		feedbackRoutes(se.Router)     // feedback screenshots (server/feedback_shots.go)
-		artRoutes(se.Router)          // art library pictures (server/art_library.go, #279)
-		boardLiveRoutes(se.Router)    // map board pings and drawings (server/board_live.go, #343)
+		portraitRoutes(se.Router)      // own portraits (server/portrait.go)
+		boardMapRoutes(se.Router)      // map-mode board maps (server/board_maps.go)
+		boardMapMaskRoutes(se.Router)  // the fogged copy players get (server/board_mapmask.go, #398)
+		boardHandoutRoutes(se.Router)  // handout pictures (server/board_handouts.go, #339)
+		boardStickerRoutes(se.Router)  // the DM's own sticker pictures (server/board_stickers.go, #344)
+		foePicRoutes(se.Router)        // enemy types' own token pictures (server/foe_pics.go)
+		feedbackRoutes(se.Router)      // feedback screenshots (server/feedback_shots.go)
+		accountExportRoutes(se.Router) // the DM's board data for Download my data (server/account_export.go, #396)
+		artRoutes(se.Router)           // art library pictures (server/art_library.go, #279)
+		boardLiveRoutes(se.Router)     // map board pings and drawings (server/board_live.go, #343)
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtHeaders", Func: securityHeaders})
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtJsGate", Func: jsGate}) // a rush waits here (server/js_gate.go)
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtOtpTries", Func: otpTries})

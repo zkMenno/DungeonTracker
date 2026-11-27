@@ -2327,7 +2327,9 @@
 
   (async () => {
     if (!ID.test(TID)) { fail('{{board.fail.noTable}}'); return; }
-    if (!pb.authStore.isValid) { location.href = '/?next=' + encodeURIComponent(location.pathname); return; }
+    // back here after sign-in: the whole address, ?t= (board.html?t=…) and #place=… (the sheet's Place on board) too (#396)
+    const here = () => location.pathname + location.search + location.hash;
+    if (!pb.authStore.isValid) { location.href = '/?next=' + encodeURIComponent(here()); return; }
     st.me = pb.authStore.record.id;
     { const c = ls.get(COVER_KEY); st.coverCol = COVER_COLS.includes(c) ? c : 'night'; }
     shell();
@@ -2336,7 +2338,7 @@
     try { await readTable(); await readBoard(); }
     catch (e) {
       if (e && (e.status === 404 || e.status === 403)) { fail('{{board.fail.notYours}}'); return; }
-      if (e && e.status === 401) { location.href = '/?next=' + encodeURIComponent(location.pathname); return; }
+      if (e && e.status === 401) { location.href = '/?next=' + encodeURIComponent(here()); return; }
       fail('{{board.fail.offline}}'); return;
     }
     st.live = navigator.onLine; st.started = true;

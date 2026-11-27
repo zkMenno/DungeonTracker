@@ -1,0 +1,149 @@
+// account_export.go: the DM's own board data for "Download my data" (web/index.js exportData; #396).
+//
+// The export promises everything the account has (#84, the Privacy page and the Your data tab). Five collections were
+// missing from it, because a player can't list them through the records API: the DM journal, saved scenes, stickers
+// (superuser-only rules), and the table's handouts and board maps (readable, but only per table). Two routes:
+//
+//	GET /api/account/dm-data                       → {journal, scenes, stickers, handouts, maps}: the signed-in account's
+//	                                                  own records (journal, scenes and stickers: dm = them; handouts: put up
+//	                                                  by them; maps: on boards of tables they run), each with its file names
+//	GET /api/account/files/{col}/{id}/{name}       → one of those files, for the page to put into the file as a picture
+//
+// Only the account's own records; another account's, or none, is the same 404, so the answer doesn't say which exist.
+// Undo snapshots (board_scenes kind "undo") are the board's own working copies, not something the DM saved: left out.
+// Read-only: nothing is written. Never cached. The file route sits outside the JS gate (js_gate.go fileReadPath), as
+// a map is up to 8 MB and a slow reader must not hold a slot.
+package main
+
+import (
+	"net/http"
+	"slices"
+
+	"github.com/pocketbase/dbx"
+	"github.com/pocketbase/pocketbase/apis"
+	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/router"
+)
+
+// exportFiles: the collections the file route serves, with their file fields
+var exportFiles = map[string][]string{
+	"board_scenes":   {"maps"},
+	"board_stickers": {"file"},
+	"board_handouts": {"file"},
+	"board_maps":     {"file"},
+}
+
+// exportRowsMax: a ceiling on each list, far above what any account can make (5 maps a board, 40 stickers…)
+const exportRowsMax = 2000
+
+// ownsForExport: is rec the signed-in account's own? journal, scenes, stickers and handouts by their dm field (for a
+// handout, whoever put it up); a map by its board's table's DM
+func ownsForExport(app core.App, rec *core.Record, me string) bool {
+	if rec.Collection().Name != "board_maps" {
+		return rec.GetString("dm") == me
+	}
+	b, err := app.FindRecordById("boards", rec.GetString("board"))
+	if err != nil {
+		return false
+	}
+	t, err := app.FindRecordById("tables", b.GetString("table"))
+	return err == nil && t.GetString("dm") == me
+}
+
+// exportRow: a record as the file holds it: every field except the ones that are only the server's (bytes, ids of
+// other collections stay, as the rest of the export keeps them)
+func exportRow(rec *core.Record) map[string]any {
+	out := map[string]any{"id": rec.Id}
+	for _, f := range rec.Collection().Fields {
+		n := f.GetName()
+		if n == "id" || n == "bytes" || n == "dm" {
+			continue
+		}
+		out[n] = rec.Get(n)
+	}
+	return out
+}
+
+func accountDmData(e *core.RequestEvent) error {
+	if e.Auth == nil || e.Auth.Collection().Name != "users" {
+		return e.UnauthorizedError("", nil)
+	}
+	me := e.Auth.Id
+	rowsOf := func(recs []*core.Record) []map[string]any {
+		out := make([]map[string]any, 0, len(recs))
+		for _, r := range recs {
+			out = append(out, exportRow(r))
+		}
+		return out
+	}
+	data := map[string]any{}
+	for _, c := range []struct {
+		key, col string
+		where    dbx.Expression
+	}{
+		{"journal", "dm_journal", dbx.HashExp{"dm": me}},
+		{"scenes", "board_scenes", dbx.HashExp{"dm": me, "kind": "scene"}},
+		{"stickers", "board_stickers", dbx.HashExp{"dm": me}},
+		{"handouts", "board_handouts", dbx.HashExp{"dm": me}},
+	} {
+		recs := []*core.Record{}
+		if err := e.App.RecordQuery(c.col).AndWhere(c.where).OrderBy("created ASC").Limit(exportRowsMax).All(&recs); err != nil {
+			return e.InternalServerError("", err)
+		}
+		data[c.key] = rowsOf(recs)
+	}
+	// maps: on the boards of the tables this account runs as DM
+	maps := []*core.Record{}
+	err := e.App.RecordQuery("board_maps").
+		InnerJoin("boards", dbx.NewExp("[[boards.id]] = [[board_maps.board]]")).
+		InnerJoin("tables", dbx.NewExp("[[tables.id]] = [[boards.table]]")).
+		AndWhere(dbx.HashExp{"tables.dm": me}).Limit(exportRowsMax).All(&maps)
+	if err != nil {
+		return e.InternalServerError("", err)
+	}
+	data["maps"] = rowsOf(maps)
+	e.Response.Header().Set("Cache-Control", "private, no-store")
+	return e.JSON(http.StatusOK, data)
+}
+
+func accountFile(e *core.RequestEvent) error {
+	if e.Auth == nil || e.Auth.Collection().Name != "users" {
+		return e.NotFoundError("", nil)
+	}
+	fields, ok := exportFiles[e.Request.PathValue("col")]
+	if !ok {
+		return e.NotFoundError("", nil)
+	}
+	rec, err := e.App.FindRecordById(e.Request.PathValue("col"), e.Request.PathValue("id"))
+	name := e.Request.PathValue("name")
+	if err != nil || name == "" || !ownsForExport(e.App, rec, e.Auth.Id) {
+		return e.NotFoundError("", nil)
+	}
+	if rec.Collection().Name == "board_scenes" && rec.GetString("kind") != "scene" {
+		return e.NotFoundError("", nil)
+	}
+	has := false
+	for _, f := range fields {
+		if slices.Contains(rec.GetStringSlice(f), name) {
+			has = true
+		}
+	}
+	if !has {
+		return e.NotFoundError("", nil)
+	}
+	fsys, err := e.App.NewFilesystem()
+	if err != nil {
+		return e.InternalServerError("", err)
+	}
+	defer fsys.Close()
+	e.Response.Header().Set("Cache-Control", "private, no-store")
+	if err := fsys.Serve(e.Response, e.Request, rec.BaseFilesPath()+"/"+name, name); err != nil {
+		return e.NotFoundError("", nil)
+	}
+	return nil
+}
+
+func accountExportRoutes(r *router.Router[*core.RequestEvent]) {
+	r.GET("/api/account/dm-data", accountDmData).Bind(apis.RequireAuth("users"))
+	r.GET("/api/account/files/{col}/{id}/{name}", accountFile).Bind(apis.RequireAuth("users"))
+}

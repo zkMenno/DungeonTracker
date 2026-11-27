@@ -95,6 +95,11 @@
     "signOutAnyway": "Leave anyway",
     "unsentOne": "{n} change on this device hasn’t reached the server yet (made offline). Go online and open the sheet first to send it, or sign out and lose it.",
     "unsentMany": "{n} changes on this device haven’t reached the server yet (made offline). Go online and open the sheet first to send them, or sign out and lose them.",
+    "otherUnsentTitle": "Changes from the last account",
+    "otherUnsentOne": "{n} change from the last account on this device hasn’t been sent. Delete it?",
+    "otherUnsentMany": "{n} changes from the last account on this device haven’t been sent. Delete them?",
+    "otherUnsentKeep": "Sign out",
+    "otherUnsentDelete": "Delete",
     "account": "Account and your data",
     "accountSub": "Your username, password, units, download or delete"
   },
