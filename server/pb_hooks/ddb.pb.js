@@ -160,7 +160,7 @@ routerAdd("POST", "/api/claim/{id}/check", (e) => {
   u.allowFetch(e.auth.id);   // each check reads D&D Beyond
   const code = first.getString("claim_code");
   if (!code) throw new BadRequestError("{{plain:server.ddb.askForACode}}");
-  const json = u.ddbGet(first.getInt("ddb_id")).json;
+  const json = u.ddbGet(first.getInt("ddb_id"), true).json;   // fresh: the code was just pasted on D&D Beyond (#400)
   if (u.ownText(json).indexOf(code) < 0) return e.json(200, { verified: false });
   // read again after the fetch (#352, as the campaign Refresh below): a sharing change made while D&D Beyond answered
   // is the one auto Party looks at and keeps, not the one from before
