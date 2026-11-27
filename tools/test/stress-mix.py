@@ -396,7 +396,7 @@ def worker(w, steps, t0, mix, q, endv):   # endv: shared end time; a stop moves 
                 else: await sync(c, a)
         async def dm(ti, delay):
             await asyncio.sleep(delay); t = tables[ti]; tok = t['tok']; rnd = random.Random(t['id']); hp = {}; rno = 1
-            board = bool(t.get('board') and R.get('dm_move'))
+            board = bool(t.get('board') and R.get('dm_move')); dmfx = []   # the DM's spell areas: at most 3 standing (12 a board)
             keep.add(asyncio.create_task(connect(tok, ['roll_feeds/' + t['feed'], 'roll_feeds/' + t['dm_feed'], 'foe_fights/' + t['fight'], 'dt/foes/' + t['uid']] + (['boards/' + t['board'], 'dt/draw/' + t['id']] if board else []), '')))
             note('DM screen open', await req(rs, 'GET', '/api/foes/fight?table=' + t['id'], tok=tok))
             if board: note('board open (with its map)', await board_open(rs, t, tok))
@@ -410,7 +410,11 @@ def worker(w, steps, t0, mix, q, endv):   # endv: shared end time; a stop moves 
                 elif k == 'dm_turn':
                     rows = [{'n': f'Hero {j}', 't': rnd.randint(1, 25)} for j in range(5)] + [{'n': 'Goblins', 't': 12}, {'n': 'Ogre', 't': 6}]
                     note('turn order (DM)', await req(rs, 'POST', '/api/tables/turns', {'table': t['id'], 'turns': {'since': int(time.time() * 1000) - 60000, 'round': rno, 'cur': rnd.randrange(len(rows)), 'list': rows}}, tok)); rno = rno % 50 + 1
-                elif k == 'dm_fx': note('spell area (DM)', await req(rs, 'POST', '/api/board/fx', {'table': t['id'], 'op': 'place', 'fx': FX('dm', rnd.randint(0, 20), rnd.randint(0, 20))}, tok), busy=(400,))
+                elif k == 'dm_fx':
+                    if len(dmfx) >= 3: note('spell area removed (DM)', await req(rs, 'POST', '/api/board/fx', {'table': t['id'], 'op': 'remove', 'id': dmfx.pop(0)}, tok)); continue
+                    r = await req(rs, 'POST', '/api/board/fx', {'table': t['id'], 'op': 'place', 'fx': FX('dm', rnd.randint(0, 20), rnd.randint(0, 20))}, tok)
+                    got = [f['id'] for f in ((r[1] or {}).get('board') or {}).get('fx') or [] if f.get('by') == 'dm' and f['id'] not in dmfx] if r[0] == 200 else []
+                    dmfx += got[-1:]; note('spell area (DM)', r, busy=(400,))
                 elif k == 'dm_move': note('token move (DM)', await req(rs, 'POST', '/api/board/move', {'table': t['id'], 'id': rnd.choice(t['tokens'][-5:]), 'x': tick_x(), 'y': rnd.randint(0, 20)}, tok))
                 else: note('roll (DM)', await req(rs, 'POST', '/api/roll', {'dice': [{'n': 1, 's': 20}], 'mod': 4, 'kind': 'attack', 'label': 'Scimitar', 'table': t['id'], 'to': 'table'}, tok))
         tasks, prev = [], 0
@@ -526,7 +530,7 @@ async def burst(kind, n):   # n players do the same thing in the same second; on
         chars = [c for c in st['chars'] if c['table'] is not None and tables[c['table']].get('board')][:n]
     else: chars = st['chars'][:n]
     if len(chars) < n: sys.exit(f'only {len(chars)} players set up for {kind}, {n} asked')
-    s = Http(100000); res = collections.Counter(); times = []; held = []; ready = asyncio.Event()
+    s = Http(100000); res = collections.Counter(); times = []; held = []; ready = asyncio.Event(); placed = []
     async def one(i, c):
         a = accs[c['acc']]; tok = a['tok']; t1 = time.time(); t = tables[c['table']] if c['table'] is not None else None
         if kind == 'sync':
@@ -542,7 +546,9 @@ async def burst(kind, n):   # n players do the same thing in the same second; on
         elif kind == 'board': r = await board_open(s, t, tok)
         elif kind == 'move': r = await req(s, 'POST', '/api/board/move', {'table': t['id'], 'id': c['id'], 'x': random.randint(-50, 50), 'y': random.randint(0, 20)}, tok, timeout=300)
         elif kind == 'ping': r = await req(s, 'POST', '/api/board/live', {'table': t['id'], 'k': 'ping', 'x': random.randint(0, 3000), 'y': random.randint(0, 3000)}, tok, timeout=300)
-        elif kind == 'fx': r = await req(s, 'POST', '/api/board/fx', {'table': t['id'], 'op': 'place', 'fx': FX(c['id'], random.randint(0, 20), random.randint(0, 20))}, tok, timeout=300)
+        elif kind == 'fx':
+            r = await req(s, 'POST', '/api/board/fx', {'table': t['id'], 'op': 'place', 'fx': FX(c['id'], random.randint(0, 20), random.randint(0, 20))}, tok, timeout=300)
+            if r[0] == 200: placed.extend((t['id'], tok, f['id']) for f in ((r[1] or {}).get('board') or {}).get('fx') or [] if f.get('by') == c['id'])
         elif kind == 'hp': r = await req(s, 'PATCH', '/api/collections/play/records/' + c['play'], {'state': {'hp': random.randint(1, 30), 'temp': 0}}, tok, timeout=300)
         elif kind == 'note': r = await req(s, 'POST', '/api/collections/notes/records', {'character': c['id'], 'author': a['uid'], 'scope': 'own', 'kind': 'story', 'text': 'Burst note', 'at': int(time.time() * 1000)}, tok, timeout=300)
         elif kind == 'home': r = await req(s, 'GET', '/api/collections/characters/records?perPage=1000&skipTotal=1&sort=name&fields=' + HOME_F + '&filter=' + urllib.parse.quote(f"owner='{a['uid']}'"), tok=tok, timeout=300)
@@ -560,7 +566,10 @@ async def burst(kind, n):   # n players do the same thing in the same second; on
     await asyncio.gather(*[one(i, c) for i, c in enumerate(chars)]); t1 = time.time()
     await asyncio.sleep(3); stop[0] = True
     for g in held: await g.aclose()
-    await s.close(); sv = server_numbers(samples, t0 - 2, t1 + 2)
+    sv = server_numbers(samples, t0 - 2, t1 + 2)
+    for tid, tok, fid in set(placed):   # not timed: the spell areas go again, so the next round's boards start empty
+        await req(s, 'POST', '/api/board/fx', {'table': tid, 'op': 'remove', 'id': fid}, tok)
+    await s.close()
     print(f"{kind} {n} at once: {res.get('ok', 0)} ok, {res.get('busy', 0)} busy, all done in {t1 - t0:.1f} s (half within {q95(times, .5):.2f} s, 95 % within {q95(times, .95):.2f} s);"
           f" other answers {dict((k, v) for k, v in res.items() if k not in ('ok', 'busy')) or 'none'}; memory peak {sv.get('anon_peak', '?')} MB (with file cache {sv.get('cg_peak', '?')} MB),"
           f" CPU {sv.get('cpu_avg', 0):.2f} cores ({sv.get('cpu_peak', 0):.2f} peak), connections {sv.get('conns_peak', '?')}, OOM kills {sv.get('oom_kills', '?')}, restarts {sv.get('restarts', '?')}", flush=True)
