@@ -69,10 +69,13 @@ function handout(e) {
   return e.json(200, Object.assign({ item: out }, info($app, t, at.me)));
 }
 
-// the table of a journal call, if the signed-in account is its DM now; else the same 404 as a table that isn't there
+// the table of a journal call, if the signed-in account is its DM now; its co-DM gets 403 (#419); else the same 404 as a
+// table that isn't there
 function dmOf(e) {
   const b = e.requestInfo().body || {}, me = e.auth.id;
   let t = null; try { t = $app.findRecordById("tables", String(b.table || "")); } catch (_) {}
+  // the co-DM (#419, Menno 27 Nov): the DM screen yes, the journal and the party log's pins no: refused outright
+  if (t && t.getString("dm") && t.getString("codm") === me) throw new ForbiddenError("{{plain:server.table.journalDmOnly}}");
   if (!t || t.getString("dm") !== me) throw new NotFoundError("{{plain:server.table.notThere}}");
   if (!recent("journal-rl:" + me, 120, 60000)) throw new TooManyRequestsError("{{plain:server.board.tooMany}}");
   return { t, me, b };

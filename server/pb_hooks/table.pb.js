@@ -54,7 +54,7 @@ onBootstrap((e) => {
 // checkRoll has the limits) → {id, vals, d20, total, at, shared, to}.
 // Who may roll to a table: with a character, its owner, and only while that character is a member there (for a
 // campaign table: still verified and still in that campaign, checked again here). Without a character: the table's
-// DM (phase 1c: proven by /api/dm/check, or "I'm running this" on a code table). Anyone else gets the same 404 as for a table that doesn't exist. Without a table
+// DM (phase 1c: proven by /api/dm/check, or "I'm running this" on a code table), or its co-DM while seated (#419). Anyone else gets the same 404 as for a table that doesn't exist. Without a table
 // it's simply a fair roll for yourself, never shared. "by" is the character's name from the server, never the body's.
 // Shared when: a table, to is not "self", the character's Share switch is on, and the table is under 60 a minute.
 // A roll "to the DM" goes in full to the DM feed; the table feed gets a stub (who, what kind: no label, no numbers).
@@ -63,6 +63,8 @@ onBootstrap((e) => {
 // it, ~1,000 players rolling in the same moment queue up and each waiting request holds its own script engine,
 // which took memory past the live container's 1 GB in the 31 Oct load test (tools/test/load-rolls.py).
 routerAdd("POST", "/api/roll", (e) => {
+  // the DM, or the co-DM while seated at the table (#419: the co-DM rolls from the DM screen, as the DM)
+  const codmOrDm = (T, uid) => { const B = require(`${__hooks}/board_hooks.js`); return B.dmLike(T, uid) && (T.getString("dm") === uid || B.seated($app, T.id, uid)); };
   const gate = require(`${__hooks}/table_utils.js`).rollGate();
   try {
   const u = require(`${__hooks}/table_utils.js`);
@@ -80,7 +82,7 @@ routerAdd("POST", "/api/roll", (e) => {
       if (ch.getString("owner") !== e.auth.id) throw nope();
       if (table.getString("kind") === "campaign" && !(ch.getBool("verified") && ch.getString("campaign") && ch.getString("campaign") === table.getString("campaign"))) throw nope();
       try { member = $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: table.id, c: ch.id }); } catch (_) { throw nope(); }
-    } else if (table.getString("dm") !== e.auth.id) throw nope();
+    } else if (!codmOrDm(table, e.auth.id)) throw nope();
   } else if (r.character) {
     // a roll for yourself with a character named: it must still be yours (keeps the answer honest, nothing stored)
     try { ch = $app.findRecordById("characters", r.character); } catch (_) { throw nope(); }
@@ -131,6 +133,7 @@ routerAdd("POST", "/api/roll", (e) => {
     $app.runInTransaction(tx => {
       const dmNow = tx.findRecordById("tables", table.id).getString("dm"), dmMoved = dmNow !== table.getString("dm");
       if (dmMoved && !ch) { lost = true; return; }
+      if (!ch && !codmOrDm(tx.findRecordById("tables", table.id), e.auth.id)) { lost = true; return; }   // a co-DM removed meanwhile
       const push = (audience, item) => {
         const f = tx.findFirstRecordByFilter("roll_feeds", "table = {:t} && audience = {:a}", { t: table.id, a: audience });
         let list = []; try { list = JSON.parse(f.getString("rolls") || "[]"); } catch (_) {}
@@ -478,7 +481,9 @@ routerAdd("POST", "/api/tables/turns", (e) => {
   const u = require(`${__hooks}/table_utils.js`), me = e.auth.id, b = e.requestInfo().body || {};
   const nope = () => new NotFoundError("{{plain:server.table.notThere}}");
   let t; try { t = $app.findRecordById("tables", String(b.table || "")); } catch (_) { throw nope(); }
-  if (t.getString("dm") !== me) throw nope();
+  // the DM, or the co-DM seated at the table (#419: Next turn from the co-DM's DM screen)
+  const B = require(`${__hooks}/board_hooks.js`), may = T => B.dmLike(T, me) && (T.getString("dm") === me || B.seated($app, T.id, me));
+  if (!may(t)) throw nope();
   let turns; try { turns = u.checkTurns(b.turns, Date.now()); } catch (err) { throw new BadRequestError(String(err.message || err)); }
   if (!u.allowTurns(me)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
   if (turns) {
@@ -489,7 +494,7 @@ routerAdd("POST", "/api/tables/turns", (e) => {
     // enemies the DM hides from the players (#263) leave the list, and "bloodied" goes for those shown by name only;
     // the DM screen does the same (dm.js turnsPublic), this makes sure of it (board_utils turnsSeen)
     let fight = null;
-    try { const f = $app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: t.id, me }); fight = JSON.parse(f.getString("data") || "null");
+    try { const f = $app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: t.id, me: t.getString("dm") }); fight = JSON.parse(f.getString("data") || "null");
       // and those standing under the board's fog of war (#338), as if Hidden
       fight = require(`${__hooks}/board_fog.js`).fogHidden(fight, require(`${__hooks}/board_hooks.js`).fogOf(f).t.map(x => x.id)); } catch (_) {}
     turns = require(`${__hooks}/board_utils.js`).turnsSeen(turns, fight, "{{plain:home.dm.hiddenRow}}");
@@ -497,7 +502,7 @@ routerAdd("POST", "/api/tables/turns", (e) => {
   let gone = false;
   $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", t.id);
-    if (T.getString("dm") !== me) { gone = true; return; }
+    if (!may(T)) { gone = true; return; }
     T.set("turns", turns); tx.save(T);
     // map mode phase 2: spell areas whose rounds have run out leave the board as the turn reaches them (board_fx.js)
     if (turns) {
@@ -526,7 +531,7 @@ routerAdd("POST", "/api/tables/turns", (e) => {
 // ── GET /api/tables ────────────────────────────────────────────────────────────────────────────────────────
 // ?character=<id> (yours): repairs its membership first, then the tables it's at. Without it: every table any of
 // your characters is at, or that you're the DM of. Each: {id, kind, name, dm (you are its DM), feed, dm_feed (only
-// for its DM), campaign (a campaign table's D&D Beyond id, for the home page's Campaigns tab, #321), last (your last roll there), members: [{character, name}], character (yours, at that table),
+// for its DM and its seated co-DM, #419), campaign (a campaign table's D&D Beyond id, for the home page's Campaigns tab, #321), last (your last roll there), members: [{character, name}], character (yours, at that table),
 // turns (the DM's turn order as the players see it, or null: everyone at the table reads it anyway, see /turns)}.
 routerAdd("GET", "/api/tables", (e) => {
   const u = require(`${__hooks}/table_utils.js`), me = e.auth.id, cid = String(e.request.url.query().get("character") || "");
@@ -560,11 +565,13 @@ routerAdd("GET", "/api/tables", (e) => {
   for (const tid of ids) {
     const t = tabs[tid]; if (!t) continue;
     const isDm = t.getString("dm") === me, feed = (a) => feeds[tid + ":" + a] || "";
+    // the co-DM (#292), seated here (it always is: the tables come from its seats): the DM feed too, for the DM screen (#419)
+    const coOf = (T, id) => !!me && !!T.getString("dm") && T.getString("codm") === me && mine.some(m => m.getString("table") === id);
     const my = mine.find(m => m.getString("table") === tid);
     const code = t.getString("kind") === "code", manage = code && (isDm || t.getString("creator") === me);
     // a code table's code: everyone at it sees it (to invite friends); a kick changes it
     // a campaign table's join code too, for its Join QR (#287): everyone at it, like a code table's
-    out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), campaign: t.getString("campaign"), dm: isDm, has_dm: !!t.getString("dm"), code: code ? t.getString("code") : t.getString("kind") === "campaign" ? u.joinCode(t) : "", manage, made: code && t.getString("creator") === me, feed: feed("table"), dm_feed: isDm ? feed("dm") : "",
+    out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), campaign: t.getString("campaign"), dm: isDm, has_dm: !!t.getString("dm"), code: code ? t.getString("code") : t.getString("kind") === "campaign" ? u.joinCode(t) : "", manage, made: code && t.getString("creator") === me, feed: feed("table"), dm_feed: isDm || coOf(t, tid) ? feed("dm") : "",
       last: my ? String(my.get("last") || "") : "", character: my ? my.getString("character") : "", turns: u.turnsOf(t),
       codm: !!me && t.getString("codm") === me && !!t.getString("dm"),   // the asker is this table's co-DM (#292)
       members: (seats[tid] || []).slice(0, 50).map(m => Object.assign({ character: m.getString("character"), name: m.getString("name") },
