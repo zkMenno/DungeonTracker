@@ -13,7 +13,8 @@
 //   #7 the DM screen, signed out, sends no foe requests before it leaves for the sign-in page;
 //   #17 a DM's board says ← DM screen and leads there; #16 the tablet page links home;
 //   #12 ← / → don't switch the sheet's tab behind an open Rest window;
-//   #20 /robots.txt and /sitemap.xml exist, and the sitemap's pages load and may be indexed.
+//   #20 /robots.txt and /sitemap.xml exist, and the sitemap's pages load and may be indexed; #433 robots lets every
+//   crawler in, and the IndexNow key file is served.
 // Needs tools/mailsink.py (tools/test.sh starts it). Run: node tools/test/web/e2e-accountux.js [server URL].
 const fs = require('fs'), { chromium } = require('playwright'), watch = require('./watch');
 const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
@@ -128,6 +129,12 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   const bad = [];
   for (const u of locs) { const r = await fetch(B + u), h = await r.text(); if (r.status !== 200 || /name="robots" content="noindex/.test(h)) bad.push(u + ' ' + r.status); }
   ok('#20 every sitemap page loads and may be indexed', !bad.length, bad);
+  // #433: every crawler may read the site (only /api/ and /_/ blocked), and IndexNow's key file (the key the deploy
+  // workflow sends) answers with just the key
+  ok('#433 robots.txt lets every crawler in, blocking only /api/ and /_/', /^User-agent: \*$/m.test(rt) && (rt.match(/^Disallow:.*$/gm) || []).join() === 'Disallow: /api/,Disallow: /_/', rt.match(/^Disallow:.*$/gm));
+  const ixKey = (require('fs').readFileSync(require('path').join(__dirname, '../../../.github/workflows/deploy.yml'), 'utf8').match(/INDEXNOW_KEY: ([0-9a-f]{32})/) || [])[1];
+  const ix = ixKey && await fetch(B + '/' + ixKey + '.txt');
+  ok('#433 the IndexNow key file answers with the key', !!ix && ix.status === 200 && (await ix.text()).trim() === ixKey, [ixKey, ix && ix.status]);
   const sh = await (await fetch(B + '/someone/12345678')).text();
   ok('#20 a sheet link (/<username>/<id>) is marked noindex', /<meta name="robots" content="noindex">/.test(sh));
 
