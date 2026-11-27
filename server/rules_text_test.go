@@ -142,3 +142,32 @@ func TestRulesTextNames(t *testing.T) {
 		}
 	}
 }
+
+// The independent review's cases: a paid species' traits and race actions, a paid feat's SRD-sounding option, a paid
+// subclass's spell list filed as a class feature, a paid spell's extra-beam details.
+func TestRulesTextReviewCases(t *testing.T) {
+	loadTestSRD(t)
+	raw := `{"race":{"name":"Astral Elf","traits":[{"name":"Fey Ancestry","text":"PAID-FEY"},{"name":"Darkvision","text":"PAID-DARK"}]},
+	 "actions":[{"src":"race","name":"Breath Weapon","text":"PAID-BREATH"},{"src":"class","name":"Second Wind","text":"SRD-WIND"}],
+	 "feats":[{"name":"Elemental Adept","text":"PAID-ADEPT","opts":[{"n":"Fire","t":"PAID-FIRE"}]}],
+	 "classes":[{"name":"Cleric","ed":2014,"level":1,"sub":"Tempest Domain","features":[{"name":"Domain Spells","text":"PAID-TEMPEST-LIST"},{"name":"Spellcasting","text":"SRD-CASTING"}]},
+	  {"name":"Paladin","ed":2014,"level":3,"sub":"Oath of Devotion","features":[{"name":"Oath Spells","text":"SRD-DEVOTION-LIST"}]}],
+	 "spells":[{"name":"Booming Blade","text":"PAID-BB","extra":[[5,2,"PAID-BEAMS"]]},{"name":"Scorching Ray","text":"SRD-RAY","extra":[[3,1,"SRD-RAYS"]]}]}`
+	out, keep := rulesForViewer([]byte(raw), note)
+	if keep {
+		t.Fatal("unchanged")
+	}
+	s := string(out)
+	if strings.Contains(s, "PAID-") {
+		t.Errorf("paid text reached the viewer: %s", s)
+	}
+	for _, w := range []string{"SRD-WIND", "SRD-CASTING", "SRD-DEVOTION-LIST", "SRD-RAY", "SRD-RAYS"} {
+		if !strings.Contains(s, w) {
+			t.Errorf("SRD text %s was taken out: %s", w, s)
+		}
+	}
+	// the same traits on an SRD species stay
+	if out, keep := rulesForViewer([]byte(`{"race":{"name":"High Elf","traits":[{"name":"Fey Ancestry","text":"SRD-FEY"}]}}`), note); !keep {
+		t.Errorf("an SRD species' trait was changed: %s", out)
+	}
+}

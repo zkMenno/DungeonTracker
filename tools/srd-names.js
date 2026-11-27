@@ -22,8 +22,9 @@ const norm = s => String(s || '').toLowerCase().replace(/[‘’]/g, "'").replac
 const SUB_2014 = { Berserker: 'Path of the Berserker', Lore: 'College of Lore', Life: 'Life Domain', Land: 'Circle of the Land',
   Champion: 'Champion', 'Open Hand': 'Way of the Open Hand', Devotion: 'Oath of Devotion', Hunter: 'Hunter', Thief: 'Thief',
   Draconic: 'Draconic Bloodline', Fiend: 'The Fiend', Evocation: 'School of Evocation' };
+const SUB_LIST = { '2014|Cleric|Domain Spells': 'Life Domain', '2014|Paladin|Oath Spells': 'Oath of Devotion' };
 const out = { source: 'Names from the System Reference Document 5.1 and 5.2 by Wizards of the Coast LLC, CC-BY-4.0, via 5e-bits/5e-database. Built by tools/srd-names.js.',
-  spells: new Set(), items: new Set(), feats: new Set(), traits: new Set(), backgrounds: new Set(), monsters: new Set(), options: new Set(),
+  spells: new Set(), species: new Set(), items: new Set(), feats: new Set(), traits: new Set(), backgrounds: new Set(), monsters: new Set(), options: new Set(),
   classes: { 2014: {}, 2024: {} }, subclasses: { 2014: {}, 2024: {} } };
 const add = (set, name) => { const n = norm(name); if (n) set.add(n); };
 // a feature's name, and for "Fighting Style: Archery" also "fighting style" (the feature) and "archery" (the option)
@@ -33,11 +34,18 @@ for (const ed of ['2014', '2024']) {
   for (const x of J(ed, 'Equipment').concat(J(ed, 'Magic-Items'))) add(out.items, x.name);
   for (const x of J(ed, 'Feats')) { add(out.feats, x.name); add(out.options, x.name); }
   for (const x of J(ed, 'Traits')) addFeature(out.traits, x.name);
+  // a species' traits count as SRD only on an SRD species (D&D Beyond's race.fullName: "Hill Dwarf", "Dragonborn"),
+  // so a paid species' "Breath Weapon" or "Fey Ancestry" stays hidden (independent review, #32)
+  for (const f of ed === '2014' ? ['Races', 'Subraces'] : ['Species']) for (const x of J(ed, f)) add(out.species, x.name);
   for (const x of J(ed, 'Backgrounds')) add(out.backgrounds, x.name);
   for (const x of J(ed, 'Monsters')) add(out.monsters, x.name);
   const subName = {}; for (const s of J(ed, 'Subclasses')) subName[s.index] = ed === '2014' ? (SUB_2014[s.name] || s.name) : s.name;
   for (const f of J(ed, 'Features')) {
     const cls = f.class && f.class.name; if (!cls) continue;
+    // the 2014 list files a subclass's spell list under the class ("Domain Spells", "Oath Spells"): the SRD's own
+    // subclass's only, or a paid Tempest Domain's list would pass as a Cleric feature (independent review, #32)
+    const own = SUB_LIST[ed + '|' + cls + '|' + f.name];
+    if (own) { const per = out.subclasses[ed][cls] = out.subclasses[ed][cls] || {}; addFeature(per[own] = per[own] || new Set(), f.name); continue; }
     if (f.subclass) { const sub = subName[f.subclass.index] || f.subclass.name;
       const per = out.subclasses[ed][cls] = out.subclasses[ed][cls] || {}; addFeature(per[sub] = per[sub] || new Set(), f.name); }
     else addFeature(out.classes[ed][cls] = out.classes[ed][cls] || new Set(), f.name);
@@ -48,7 +56,7 @@ for (const ed of ['2014', '2024']) {
 }
 const sorted = s => [...s].sort();
 const json = { source: out.source };
-for (const k of ['spells', 'items', 'feats', 'traits', 'backgrounds', 'monsters', 'options']) json[k] = sorted(out[k]);
+for (const k of ['spells', 'species', 'items', 'feats', 'traits', 'backgrounds', 'monsters', 'options']) json[k] = sorted(out[k]);
 json.classes = {}; json.subclasses = {};
 for (const ed of ['2014', '2024']) {
   json.classes[ed] = Object.fromEntries(Object.keys(out.classes[ed]).sort().map(c => [c, sorted(out.classes[ed][c])]));

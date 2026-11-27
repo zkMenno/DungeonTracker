@@ -11,7 +11,8 @@
 // What counts as SRD: the name list in pb_hooks/srd_names.json (tools/srd-names.js), read once at start. Without
 // it (a missing or broken file) nothing counts as SRD: every rules text is replaced, never shown. The stored sheet
 // keeps no source book, so the check is by name: class features per class and rules edition (DATA.classes[].ed),
-// subclass features only under the SRD's own subclass, spells, items, feats, traits and backgrounds by name 🟡.
+// subclass features only under the SRD's own subclass, species traits only on an SRD species, spells,
+// items, feats and backgrounds by name 🟡. Not stripped (short, mechanical): an advantage's condition (mods[].rs).
 //
 // Runs from enrichCharacter (server/record_hooks.go), so every way PocketBase hands a record out goes through it:
 // a view, a list, a live update and an expand. A record whose data is hidden already (a list of several,
@@ -34,9 +35,9 @@ import (
 
 // srdNames: srd_names.json as sets of normalised names (normName).
 type srdNames struct {
-	spells, items, feats, traits, backgrounds, monsters, options, any map[string]bool
-	classes                                                           map[string]map[string]map[string]bool            // edition → class → features
-	subclasses                                                        map[string]map[string]map[string]map[string]bool // edition → class → subclass → features
+	spells, species, items, feats, traits, backgrounds, monsters, options, any map[string]bool
+	classes                                                                    map[string]map[string]map[string]bool            // edition → class → features
+	subclasses                                                                 map[string]map[string]map[string]map[string]bool // edition → class → subclass → features
 }
 
 // srd: loaded at start (loadSRDNames); the empty list until then, so nothing counts as SRD.
@@ -65,14 +66,14 @@ func setOf(list []string) map[string]bool {
 // parseSRDNames reads srd_names.json's shape.
 func parseSRDNames(b []byte) (*srdNames, error) {
 	var raw struct {
-		Spells, Items, Feats, Traits, Backgrounds, Monsters, Options []string
-		Classes                                                      map[string]map[string][]string
-		Subclasses                                                   map[string]map[string]map[string][]string
+		Spells, Species, Items, Feats, Traits, Backgrounds, Monsters, Options []string
+		Classes                                                               map[string]map[string][]string
+		Subclasses                                                            map[string]map[string]map[string][]string
 	}
 	if err := json.Unmarshal(b, &raw); err != nil {
 		return nil, err
 	}
-	n := &srdNames{spells: setOf(raw.Spells), items: setOf(raw.Items), feats: setOf(raw.Feats), traits: setOf(raw.Traits),
+	n := &srdNames{spells: setOf(raw.Spells), species: setOf(raw.Species), items: setOf(raw.Items), feats: setOf(raw.Feats), traits: setOf(raw.Traits),
 		backgrounds: setOf(raw.Backgrounds), monsters: setOf(raw.Monsters), options: setOf(raw.Options), any: map[string]bool{},
 		classes: map[string]map[string]map[string]bool{}, subclasses: map[string]map[string]map[string]map[string]bool{}}
 	for _, l := range [][]string{raw.Spells, raw.Feats, raw.Traits, raw.Options} {
@@ -147,13 +148,19 @@ func (n *srdNames) stripRules(d map[string]any, note string) bool {
 			changed = true
 		}
 	}
-	// a feature's or feat's picked options [{n, t}]: an option's text stays only when its name is SRD
-	opts := func(m map[string]any) {
+	// a feature's or feat's picked options [{n, t}]: an option's text stays only when the feature or feat is SRD and
+	// so is the option's name (a paid Elemental Adept's "Fire" stays hidden: independent review)
+	opts := func(m map[string]any, parentSRD bool) {
 		for _, o := range objs(m["opts"]) {
-			if !n.options[normName(strOf(o, "n"))] && !n.any[normName(strOf(o, "n"))] {
+			if nn := normName(strOf(o, "n")); !parentSRD || (!n.options[nn] && !n.any[nn]) {
 				clear(o, "t")
 			}
 		}
+	}
+	// a species' traits and actions: only on an SRD species (race.name is D&D Beyond's full name, "Hill Dwarf")
+	speciesSRD := false
+	if race, ok := d["race"].(map[string]any); ok {
+		speciesSRD = n.species[normName(strOf(race, "name"))]
 	}
 	for _, k := range objs(d["classes"]) {
 		cls, sub := strOf(k, "name"), strOf(k, "sub")
@@ -175,10 +182,11 @@ func (n *srdNames) stripRules(d map[string]any, note string) bool {
 			return false
 		}
 		for _, f := range objs(k["features"]) {
-			if !isSRD(strOf(f, "name"), false) {
+			srdF := isSRD(strOf(f, "name"), false)
+			if !srdF {
 				hide(f, "text")
 			}
-			opts(f)
+			opts(f, srdF)
 		}
 		// the Grow tab's next levels {n, l, s, t}: s = 1 for a subclass feature
 		for _, f := range objs(k["next"]) {
@@ -188,13 +196,24 @@ func (n *srdNames) stripRules(d map[string]any, note string) bool {
 		}
 	}
 	for _, a := range objs(d["actions"]) {
-		if !n.any[normName(strOf(a, "name"))] {
+		if !n.any[normName(strOf(a, "name"))] || (strOf(a, "src") == "race" && !speciesSRD) {
 			hide(a, "text")
 		}
 	}
 	for _, s := range objs(d["spells"]) {
 		if !n.spells[normName(strOf(s, "name"))] {
 			hide(s, "text")
+			// extra beams and darts: [level, count, details], the details a short text of the spell's
+			if ex, ok := s["extra"].([]any); ok {
+				for _, e := range ex {
+					if row, ok := e.([]any); ok && len(row) > 2 {
+						if t, ok := row[2].(string); ok && t != "" {
+							row[2] = ""
+							changed = true
+						}
+					}
+				}
+			}
 		}
 	}
 	for _, i := range objs(d["inventory"]) {
@@ -215,7 +234,7 @@ func (n *srdNames) stripRules(d map[string]any, note string) bool {
 	}
 	if race, ok := d["race"].(map[string]any); ok {
 		for _, t := range objs(race["traits"]) {
-			if !n.traits[normName(strOf(t, "name"))] && !n.any[normName(strOf(t, "name"))] {
+			if nn := normName(strOf(t, "name")); !speciesSRD || (!n.traits[nn] && !n.any[nn]) {
 				hide(t, "text")
 			}
 		}
@@ -224,10 +243,11 @@ func (n *srdNames) stripRules(d map[string]any, note string) bool {
 		hide(bg, "ftext")
 	}
 	for _, f := range objs(d["feats"]) {
-		if !n.feats[normName(strOf(f, "name"))] {
+		srdF := n.feats[normName(strOf(f, "name"))]
+		if !srdF {
 			hide(f, "text")
 		}
-		opts(f)
+		opts(f, srdF)
 	}
 	// companions: kind is the creature's own name when the player gave it a nickname
 	for _, c := range objs(d["creatures"]) {
@@ -279,7 +299,11 @@ func stripRulesFor(r *core.Record) {
 	if _, shown := r.PublicExport()["data"]; !shown {
 		return
 	}
-	raw, _ := r.GetRaw("data").(types.JSONRaw)
+	raw, ok := r.GetRaw("data").(types.JSONRaw)
+	if !ok { // not stored as JSON (never seen): nothing of it goes out
+		r.Set("data", types.JSONRaw("{}"))
+		return
+	}
 	if out, keep := rulesForViewer(raw, serverTexts["rulesOwnerOnly"]); !keep {
 		r.Set("data", types.JSONRaw(out))
 	}
