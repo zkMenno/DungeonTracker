@@ -1,11 +1,11 @@
 // "Throw it yourself" (src/engine/06b-throw-dice.js): the dice wait until the player flicks them, then land on the
-// values the roll already uses. Checks the host gate (claude.ai sheets never get it), the ☰ menu setting, a check
+// values the roll already uses. Checks the preview-host gate and the switch, the ☰ menu setting, a check
 // that waits, a mouse drag that throws, a tap and Enter that throw, "Roll for me" and Escape (they throw the waiting
 // dice from where they rest, no automatic overlay), the hint (what to do, the dice as the sheet writes them, the quick
 // way), the room between several dice (six fit a 390 × 844 phone), the damage step with several dice, and that
 // reduced motion and the Automatic setting never show the waiting dice.
-// The claude.ai test sheets open from file:// (no host, no window.SHEET), so the feature is off there, as it must be;
-// the test checks that first and then switches it on directly (FEATURES.throwDice = true), as the engine allows.
+// The test sheets start with the feature off (tools/test/sheet-boot-test.js: rolls go automatically there); the test
+// checks that the switch hides it, then switches it on directly (FEATURES.throwDice = true), as the engine allows.
 // Run: node tools/test/throw.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
 const { check, withBrowser, openSheet, wait, shot } = require('./lib');
 
@@ -66,9 +66,9 @@ withBrowser(async browser => {
   const hosts = await p.evaluate(() => ['staging.dungeontracker.com', 'localhost', '127.0.0.1', 'pb.localhost', 'dungeontracker.com', 'app.dungeontracker.com', 'staging.dungeontracker.com.evil.example', 'notlocalhost', 'claude.ai', ''].map(h => [h, previewHost(h)]));
   const want = { 'staging.dungeontracker.com': true, localhost: true, '127.0.0.1': true, 'pb.localhost': true };
   check('gate: preview hosts are staging, localhost, 127.0.0.1 and *.localhost only', hosts.every(([h, ok]) => ok === !!want[h]), hosts);
-  check('gate: off on a claude.ai sheet (no window.SHEET)', await p.evaluate(() => FEATURES.throwDice === false && !window.SHEET));
+  check('switch: off on a test sheet', await p.evaluate(() => FEATURES.throwDice === false));
   await p.click('#menubtn'); await p.waitForTimeout(300);
-  check('gate: no Rolling setting in the ☰ menu on a claude.ai sheet', await p.evaluate(() => !document.querySelector('[data-act="rollstyle"]') && !!document.querySelector('#menubox:not([hidden])')));
+  check('switch off: no Rolling setting in the ☰ menu', await p.evaluate(() => !document.querySelector('[data-act="rollstyle"]') && !!document.querySelector('#menubox:not([hidden])')));
   await p.click('#menubox [data-act="menu"]'); await p.waitForTimeout(300);
   // even with the setting stored, the feature being off means the automatic throw
   await p.evaluate(() => { ui.rolling = 'throw'; saveUi(); });

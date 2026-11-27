@@ -10,7 +10,7 @@
        "📴 Rolled on this device, not shared".
      immediate rolls (rerolls, boosts, potions, hit dice, Second Wind): withRoll(spec, local, go) hands go() the
        server's numbers (or the local ones).
-   Without a table (claude.ai sheets, try-out sheets, shared or copied sheets, not verified yet) both run exactly as
+   Without a table (try-out sheets, shared or copied sheets, not verified yet) both run exactly as
    before, synchronously, so nothing about those sheets changes.
    A spec: { dice: [{n, s, min?}], mode: ''|'adv'|'dis', mod, label, kind, of?, again?, target? }. A result: { vals:
    [[faces per group]], d20: {dice, pick} | null, srv: {id, shared, local, table, hit?, tn?} | {own, table, id?, shared?} | null }.
@@ -27,9 +27,9 @@
 // var, not const: the notes panel (§17) and the menu (§18) can be drawn before this section has run, and they look at SR
 var SR = { tables: [], table: null, feed: [], seen: new Set(), unsub: null, share: true, booted: false, to: 'table', toUsed: false, flying: 0 };
 // rolls go to a table: the web app, your own sheet, a table to roll to
-const srActive = () => !!(SR.table && window.SHEET && window.SHEET.roll && !VIEW && !window.SHEET.copy && !window.SHEET.trial);
+const srActive = () => !!(SR.table && window.SHEET.roll && !VIEW && !window.SHEET.copy && !window.SHEET.trial);
 // this sheet could sit at a table (shown in the menu even before the table answers)
-const srPossible = () => !!(window.SHEET && window.SHEET.roll && !VIEW && !window.SHEET.copy && !window.SHEET.trial);
+const srPossible = () => !!(window.SHEET.roll && !VIEW && !window.SHEET.copy && !window.SHEET.trial);
 
 // ── Rolling through the server ─────────────────────────────────────────────────────────────────────────────
 // The device's own roll for a spec (the same shape as the server's answer)
@@ -173,7 +173,7 @@ function ownRedo(){
     if (ownLast !== L) return;   // another roll started meanwhile: that one stands
     ownRestore(L);
     const old = L.srv;
-    if (old && old.id && old.shared && SR.table && window.SHEET && window.SHEET.unroll && !(res.srv && res.srv.id === old.id))
+    if (old && old.id && old.shared && SR.table && window.SHEET.unroll && !(res.srv && res.srv.id === old.id))
       window.SHEET.unroll(SR.table.id, old.id).catch(() => {});
     ownKeep(L.spec, res, L.run); L.run(res);
   }), () => {}, { redo: true });
@@ -326,7 +326,7 @@ const srTags = e => !e.o && !e.tn ? '' : '<span class="srtags">'+(e.o ? '<span c
 // the target's name and HIT or MISS, its last word kept with the result (no lone "HIT" on a line at 390 px)
 const srTn = e => esc(String(e.tn)).replace(/ (?=\S+$)/, '\u00a0')+(e.hit === true ? ':\u00a0{{rolls.aim.hit}}' : e.hit === false ? ':\u00a0{{rolls.aim.miss}}' : '');
 function srRow(e){
-  const time = srTime(e.at), me = window.SHEET && e.c === window.SHEET.character.id;
+  const time = srTime(e.at), me = e.c === window.SHEET.character.id;
   if (e.h) return '<div class="rlrow hid"><span class="srt">'+time+'</span><span class="srwho">'+esc(e.by)+'</span><span class="srwhat">'+(e.c ? '{{sheet.shared.rolledToDm}}' : '{{sheet.shared.dmHidden}}')+'</span></div>';
   const nat = srNat(e);
   return '<div class="rlrow'+(nat === 20 ? ' nat20' : nat === 1 ? ' nat1' : '')+(me ? ' me' : '')+'"><span class="srt">'+time+'</span><span class="srwho">'+esc(e.by)+(me ? ' <span class="small muted">{{sheet.shared.you}}</span>' : '')+'</span>'
@@ -365,7 +365,7 @@ function srPanel(){
 // character and Delete), then Join with a code and Make a table. srTab holds what's being typed and the last message.
 var srTab = { msg: '', bad: false, busy: false, open: '' };   // open: the table whose manage row is showing
 function srTablesCard(){
-  if (!window.SHEET || !window.SHEET.tableDo || VIEW || window.SHEET.copy || window.SHEET.trial) return '';
+  if (!window.SHEET.tableDo || VIEW || window.SHEET.copy || window.SHEET.trial) return '';
   const me = window.SHEET.character.id;
   const rows = SR.tables.map(t => {
     const code = t.kind === 'code', others = (t.members || []).filter(m => m.character !== me);

@@ -5,7 +5,7 @@
 // the Wizards small print last and smaller). Run: node tools/test/menu-polish.js
 // (after the build), or via bash tools/test.sh sheets.
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, DIST } = require('./lib');
+const { check, withBrowser, openSheet, WEB } = require('./lib');
 
 withBrowser(async browser => {
   // ── the menu after a reload, and the gap under an open section ──
@@ -13,7 +13,7 @@ withBrowser(async browser => {
     await p.evaluate(() => { toggleMenu(); });
     await p.evaluate(() => { menuView = 'tabs'; paintMenu(); });
     const gap = await p.evaluate(() => { const sub = document.querySelector('#menubox .msub'); if (!sub) return null; const next = sub.nextElementSibling && sub.nextElementSibling.nextElementSibling;
-      const a = document.querySelectorAll('#menubox .menulink'), closedGap = a[1] && a[0] ? a[1].getBoundingClientRect().top - a[0].getBoundingClientRect().bottom : 0;
+      const a = [...document.querySelectorAll('#menubox .menulink')], pairs = a.filter(x => x.nextElementSibling && x.nextElementSibling.classList.contains('menulink')), closedGap = pairs.length ? Math.min(...pairs.map(x => x.nextElementSibling.getBoundingClientRect().top - x.getBoundingClientRect().bottom)) : 0;   // two closed rows right after each other (not across a group heading)
       return { below: next ? Math.round(next.getBoundingClientRect().top - sub.getBoundingClientRect().bottom) : null, closedGap: Math.round(closedGap) }; });
     check('an open section has a bigger gap below its content than closed rows have between them', gap && gap.below >= 20 && gap.below > gap.closedGap, gap);
     await p.evaluate(() => { menuAfterReload(); sessionStorage.setItem('dt-saved', 'Theme: Icebreaker'); });
@@ -25,7 +25,7 @@ withBrowser(async browser => {
     check('menu: no page errors', !p.errs.length, p.errs); await p.close2();
   }
   // ── the footer (the built home page) ──
-  const html = fs.readFileSync(path.join(DIST, '..', 'web', 'legal.html'), 'utf8'), foot = (html.match(/<footer class="foot">[\s\S]*?<\/footer>/) || [''])[0];
+  const html = fs.readFileSync(path.join(WEB, 'legal.html'), 'utf8'), foot = (html.match(/<footer class="foot">[\s\S]*?<\/footer>/) || [''])[0];
   const at = re => foot.search(re);
   // #323 (Menno, 20 Nov): two tiers, the personal band (made with, then the coffee) and the small print (the links,
   // the beta line, the Wizards notice last). Changed from #198's one column on purpose.

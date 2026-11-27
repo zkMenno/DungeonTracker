@@ -11,16 +11,15 @@
 //   3. Two-phone merge (mergeState §3, the core of §17 takeRemote, in two pages, so each phone has its own device id):
 //      merging the same remote copy twice equals merging it once; either phone merging gets the same tracker; and
 //      neither phone's change is lost (counters add up, a state both changed goes to the later change).
-//   4. Export → import: the Move code (§22 moveCode → readMoveCode → moveReplace on another page) gives back the same
-//      tracker and the same notes.
+//   4. (Export → import of the claude.ai Move code went with §22 and the claude.ai sheets, #397.)
 //   5. Rests (§18e) with damage and healing (§12 hurt, §5 healMe) and hit dice in any order: no use count below 0 or
 //      above its maximum (a rest never gives back more than was spent), hit dice within 0..total, HP within 0..max,
 //      temporary HP never below 0; a long rest ends at full HP.
-// PROPS_N=<n> cases per property (default 1000); PROPS_SEED=<n> replays one run; PROPS_ONLY=dice,units,merge,export,rests
-// runs only those. Done means (#190): 1,000 cases each in under 10 s for all five (printed at the end).
+// PROPS_N=<n> cases per property (default 1000); PROPS_SEED=<n> replays one run; PROPS_ONLY=dice,units,merge,rests
+// runs only those. Done means (#190): 1,000 cases each in under 10 s for all four (printed at the end).
 // Run: node tools/test/props.js (after node tools/build.js), or via bash tools/test.sh sheets.
 const fc = require('fast-check'), esbuild = require('esbuild');
-const { check, withBrowser, offlineExternal, SHEETS } = require('./lib');
+const { check, withBrowser, offlineExternal, SHEETS, url } = require('./lib');
 const tu = require('../../server/pb_hooks/table_utils.js');
 const N = +process.env.PROPS_N || 1000, SEED = process.env.PROPS_SEED != null ? +process.env.PROPS_SEED : Date.now() % 2147483647;
 const ONLY = process.env.PROPS_ONLY ? process.env.PROPS_ONLY.split(',') : null, on = k => !ONLY || ONLY.includes(k);
@@ -129,38 +128,6 @@ function mergeArbs(fc, info) {
   return { phone, apply, get };
 }
 
-// 4. Export → import: a random tracker and notes, the Move code, then a fresh page's tracker replaced by it
-function pageExport([n, seed]) {
-  const o = { numRuns: n, seed }, f0 = normalizeState(freshState());
-  const keys = RES.map(r => [r.key, r.max]), cls = D.hitDice.map(h => [h.cls, h.total]), names = [...new Set(DATA.inventory.map(i => useKey(i.name)))];
-  const text = fc.string({ unit: 'binary', maxLength: 40 });
-  const tracker = fc.record({
-    hp: fc.integer({ min: 0, max: D.hpMax }), temp: fc.integer({ min: 0, max: 30 }), exh: fc.integer({ min: 0, max: 6 }), insp: fc.boolean(),
-    dsS: fc.integer({ min: 0, max: 3 }), dsF: fc.integer({ min: 0, max: 3 }),
-    cond: fc.subarray(CONDS.map(c => c[0])), res: fc.tuple(...keys.map(([, m]) => fc.integer({ min: 0, max: Number.isFinite(m) ? m : 9 }))),
-    hd: fc.tuple(...cls.map(([, t]) => fc.integer({ min: 0, max: t }))), spent: fc.dictionary(fc.constantFrom(...names), fc.integer({ min: 0, max: 3 }), { maxKeys: 3 }),
-    coins: fc.tuple(...COINS.map(() => fc.integer({ min: 0, max: 5000 }))), coinLog: fc.array(text, { maxLength: 3 }), times: fc.integer({ min: 1, max: 2e12 }) });
-  const note = fc.record({ text: text, kind: fc.constantFrom('note', 'quest', 'npc', 'loot'), done: fc.boolean(), at: fc.integer({ min: 1, max: 2e12 }), session: fc.integer({ min: 0, max: 99 }), stitle: text });
-  const was = { S, NOTES: NOTES.slice(), noteScope };
-  try {
-    return pageReport(fc.check(fc.property(tracker, fc.array(note, { maxLength: 4 }), (t, notes) => {
-      const s = Object.assign(JSON.parse(JSON.stringify(f0)), { hp: t.hp, temp: t.temp, exh: t.exh, insp: t.insp, dsS: t.hp ? 0 : t.dsS, dsF: t.hp ? 0 : t.dsF,
-        cond: Object.fromEntries(t.cond.map(c => [c, true])), spent: t.spent, coins: Object.fromEntries(COINS.map(([k], i) => [k, t.coins[i]])), coinLog: t.coinLog });
-      keys.forEach(([k], i) => { s[k] = t.res[i]; }); cls.forEach(([c], i) => { s.hd[c] = t.hd[i]; s.hdl[c + '|@'] = { e: 0, n: t.hd[i] }; });
-      Object.keys(fieldsOf(s)).forEach((f, i) => { s.at[f] = t.times + i; s.by[f] = DEVICE; });
-      S = normalizeState(s); NOTES = notes.map((x, i) => Object.assign({ id: 'n' + i, author: 'someone' }, x)); noteScope = 'own';
-      const before = JSON.parse(JSON.stringify(S)), code = moveCode();
-      // the other page: a fresh tracker, then 📥 Bring over (§22 moveIn: read the code, the copy takes this sync's stamp)
-      S = normalizeState(freshState()); const got = readMoveCode(code);
-      if (!got.ok) throw new Error('the code was refused: ' + got.why);
-      const st = JSON.parse(JSON.stringify(got.data.state)); st.stamp = S.stamp; moveReplace(st);
-      if (!sameState(S, before)) { const a = fieldsOf(before), b = fieldsOf(S); throw new Error('tracker changed: ' + JSON.stringify(Object.keys(Object.assign({}, a, b)).filter(k => canon(a[k]) !== canon(b[k])).map(k => [k, a[k], b[k]]))); }
-      const sent = notes.map(noteOnly).map(x => Object.assign({}, x, { stitle: String(x.stitle).slice(0, 80) }));
-      if (canon(got.data.notes) !== canon(sent)) throw new Error('notes changed: ' + JSON.stringify([sent, got.data.notes]).slice(0, 300));
-    }), o));
-  } finally { S = was.S; NOTES = was.NOTES; noteScope = was.noteScope; PREV = JSON.parse(JSON.stringify(S)); }
-}
-
 // 5. Rests, damage, healing and hit dice in any order: the limits hold after every step
 function pageRests([n, seed]) {
   const o = { numRuns: n, seed }, keys = RES.map(r => [r.key, r.max]), cls = D.hitDice.map(h => h.cls);
@@ -216,7 +183,7 @@ withBrowser(async browser => {
     await offlineExternal(ctx);
     await ctx.addInitScript(d => { try { localStorage.setItem('dt-device', JSON.stringify(d)); } catch (_) {} }, dev);
     const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
-    await p.goto('file://' + SHEETS['rogue-fighter']); await p.waitForFunction(() => typeof mergeState === 'function' && typeof S === 'object');
+    await p.goto(url(SHEETS['rogue-fighter'])); await p.waitForFunction(() => typeof mergeState === 'function' && typeof S === 'object');
     await p.addScriptTag({ content: FC_JS + '\nvar pageReport = ' + pageReport.toString() + ';\n' + mergeArbs.toString() });
     return p;
   };
@@ -280,10 +247,6 @@ withBrowser(async browser => {
     // one page is enough (phone B's copy comes in), so fast-check runs in it
     const tw = await A.evaluate(pageTwice, [N, SEED, ia, ib.device]);
     check('merge: the same copy merged twice equals merging it once', !tw, tw);
-  });
-  if (on('export')) await timed('export', async () => {
-    const r = await A.evaluate(pageExport, [N, SEED]);
-    check('export → import: the Move code gives another page the same tracker and the same notes', !r, r);
   });
   if (on('rests')) await timed('rests', async () => {
     const r = await A.evaluate(pageRests, [N, SEED]);

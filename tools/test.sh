@@ -1,5 +1,6 @@
 #!/bin/bash
-# Builds, lints and runs the tests. Browser tests use the built sheets in dist/claude; the web tests run only when
+# Builds, lints and runs the tests. The sheet tests open the built web app's sheet without a server (tools/test/lib.js
+# serves dist/web itself); the web tests run only when
 # a PocketBase binary is there (they start a fresh local server via tools/devserver.sh and the fake mail server
 # tools/mailsink.py). Screenshots go to $OUT (default /tmp/sheet-tests). Exits non-zero if anything failed.
 # Needs node, playwright + Chromium ($CHROMIUM, default /opt/pw-browsers/chromium), python3 with aiosmtpd for the
@@ -28,7 +29,7 @@
 # Every run writes test-timings.tsv in the repo root (TIMINGS=… moves it; git ignores it): commit, test, seconds,
 # result, retries, level, run. It ends with the run's slowest 15 tests. A test listed in tools/test/flaky.txt (only
 # while its "Job: Flaky" issue is open) gets one retry, logged there as retries=1; any other failure is never re-run.
-#   bash tools/test.sh sheets   build, lint, the claude.ai sheet tests (sounds too), "Make your own" dice and the front page's dice tray
+#   bash tools/test.sh sheets   build, lint, the sheet tests (sounds too), "Make your own" dice and the front page's dice tray
 #                               (about 5 minutes)
 #   bash tools/test.sh web      build, lint, server rules, shared rolls, site admin, outside logins, web e2e, limits
 #                               (about 8 minutes)
@@ -176,7 +177,7 @@ if [ "$part" = contrast ]; then
   echo; [ $fail = 0 ] && echo "ALL GREEN (contrast)" || echo "SOMETHING FAILED"; exit $fail
 fi
 
-# ── claude.ai sheet tests ───────────────────────────────────────────────────────────────────────────────────
+# ── Sheet tests (the web app's sheet, no PocketBase: tools/test/lib.js) ───────────────────────────────────────────────────────────────────────────────────
 # (edge-screens: private mode, full storage, 320 px / 200 % zoom / landscape, keyboard-only rolling (focus, Escape), no weapons / no spells / level 1 / 20)
 # (sheet-a11y: axe on every tab, the 44 px audit at 320 / 390 px and the keyboard paths, #108)
 # (phone-fit: the name whole and tile values that fit at 320 / 390 / 768 px in three looks, 44 px tap areas, Enter = Damage in the HP drawer)
@@ -193,13 +194,13 @@ fi
 # nothing becomes an element or attribute, about 4 minutes)
 # (fuzz-sheet: compact() and derive() on ~300 seeded odd D&D Beyond answers, and 17 of them drawn as sheets, about 1 minute)
 # (rests: what short and long rests give back on every sheet, by class and rules edition, pinned in expect.json)
-# (props: property tests, #190: dice text and roll bounds, units there and back, two-phone merge, Move code export → import,
+# (props: property tests, #190: dice text and roll bounds, units there and back, two-phone merge,
 # rests within their limits; 1,000 fast-check cases each, about 3 s; replay a failure with PROPS_SEED=<n>)
 # (sounds: what each kind of roll sounds like, the dice sets' sounds and your own uploads, §6d)
 # (home-dice: the front page's dice tray, which shares the sheet's dice code; dice-custom: "Make your own" dice, also on a
 # try-out sheet; both serve dist/web themselves, no PocketBase)
 sheet_tests(){ for n in install-ua smoke notes-dialogs text-safety dice-memory dice-nowebgl header-row rests combat tips-star gear-fold class-extras combos-build roll-card own-dice own-roll-once sr-audience items gear-drop gear-favs sync-new-items item-text partial-sync sync-live sync-sections spells filter-bar death-saves free-roll hp-roll qr-sort menu-scroll menu-polish folds focus-rings arrivals conditions edges item-checks units review-fixes edge-cases edge-screens phone-fit sheet-320 keyboard-android core-stats header-scroll breakit-sheet worst-case escape-text escape-panels sync-edge sync-gear-marks fuzz-sheet fuzz-play props engine-guards throw sounds dice-custom home-dice grow apptester03 apptester04 apptester05 apptester06 notch-gap sheet-a11y board-scenes qr-favs tip-tabbar res-fold tip-long giants-might combat-order hp-amount merge-removed scroll-hints session-notes spell-action-tags; do t "$n" "$n" node "tools/test/$n.js"; done; }
-# --parallel: the sheet tests (no server: file pages and their own static servers) run beside the web tests, so the
+# --parallel: the sheet tests (no PocketBase: lib.js's file server and their own static servers) run beside the web tests, so the
 # fixed waits of one overlap the other's work on 2 cores. Their output goes to a log, shown at the end of the run.
 sheet_pid=; SHEET_LOG="${OUT:-/tmp/sheet-tests}-sheets.log"; SHEET_FAIL="$TIMINGS.sheetfail"
 if [ "$part" = web ] || [ "$part" = server ] || [ "$part" = stress ]; then :
@@ -277,7 +278,7 @@ elif [ -x "$PB_BIN" ]; then
   t foestest "DM's enemies on the account (server: only the owner, only the table's DM; players get bloodied yes/no)" python3 tools/test/web/foestest.py "$B"
   t dmreadtest "the campaign DM reads shared sheets (server: Party and Public only, read-only, follows the DM seat)" python3 tools/test/web/dmreadtest.py "$B"
   t deletetest "account delete (server: a DM and table maker leaves nothing behind; the other player's table still works)" python3 tools/test/web/deletetest.py "$B"
-  t ownfontstest "own fonts and three.js (the claude.ai sheets load nothing from Google Fonts or cdnjs, #381)" python3 tools/test/web/ownfontstest.py "$B"
+  t ownfontstest "own fonts and three.js (nothing from Google Fonts or cdnjs, #381)" python3 tools/test/web/ownfontstest.py "$B"
   t sweeptest "sweep #70 gaps (server: parallel code requests, outside-login fields, feedback rules, markup in notes)" python3 tools/test/web/sweeptest.py "$B"
   t privacytest "privacy page promises (server: feedback 12 months, staff log forgets a deleted account, no social names)" python3 tools/test/web/privacytest.py "$B"
   t playrevtest "tracker version check (server: a save on an old version is refused, one locked step, #29)" python3 tools/test/web/playrevtest.py "$B"
@@ -306,7 +307,7 @@ elif [ -x "$PB_BIN" ]; then
   t accounttest "account (first-password window, sign out everywhere, remove password; #93)" python3 tools/test/web/accounttest.py "$B"
   t signuptest "sign-up shows no one's account (a used and an unused address answer alike; #45)" python3 tools/test/web/signuptest.py "$B"
   t oauthtest "outside logins (OAuth2 against a fake provider)" python3 tools/test/web/oauthtest.py "$B"
-  [ "$part" = server ] || for n in e2e e2e-items e2e-boardtab e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-signout e2e-switchacct e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-hproll e2e-dm e2e-enemies e2e-foepic e2e-bgremove e2e-tokenart e2e-monstericons e2e-monstericons-2 e2e-npcicons e2e-itemicons e2e-tables e2e-turns e2e-typedroll e2e-dminit e2e-board e2e-join e2e-boardhp e2e-privseat e2e-boarddraw e2e-boardnames e2e-foevis e2e-boardfog e2e-hiddenrolls e2e-boardscenes e2e-extras e2e-campaigns e2e-verifyparty e2e-sync e2e-sync-elsewhere e2e-retry e2e-notequeue e2e-signin-save e2e-addlimit e2e-adderrors e2e-pets e2e-install e2e-admin e2e-adminart e2e-worstcase e2e-theirdice e2e-legal e2e-export e2e-device e2e-help e2e-helppage e2e-signedin e2e-security e2e-ux e2e-portrait e2e-sweep e2e-home320 e2e-dmtabs e2e-dmoverview e2e-boardreveal e2e-unhideturns e2e-seatdata e2e-aim e2e-board-turns e2e-boardcover e2e-boardfx e2e-boardroles e2e-boardtokens; do t "$n" "web $n" node "tools/test/web/$n.js" "$B"; done
+  [ "$part" = server ] || for n in e2e e2e-items e2e-boardtab e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-signout e2e-switchacct e2e-merge e2e-look e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-hproll e2e-dm e2e-enemies e2e-foepic e2e-bgremove e2e-tokenart e2e-monstericons e2e-monstericons-2 e2e-npcicons e2e-itemicons e2e-tables e2e-turns e2e-typedroll e2e-dminit e2e-board e2e-join e2e-boardhp e2e-privseat e2e-boarddraw e2e-boardnames e2e-foevis e2e-boardfog e2e-hiddenrolls e2e-boardscenes e2e-extras e2e-campaigns e2e-verifyparty e2e-sync e2e-sync-elsewhere e2e-retry e2e-notequeue e2e-signin-save e2e-addlimit e2e-adderrors e2e-pets e2e-install e2e-admin e2e-adminart e2e-worstcase e2e-theirdice e2e-legal e2e-export e2e-device e2e-help e2e-helppage e2e-signedin e2e-security e2e-ux e2e-portrait e2e-sweep e2e-home320 e2e-dmtabs e2e-dmoverview e2e-boardreveal e2e-unhideturns e2e-seatdata e2e-aim e2e-board-turns e2e-boardcover e2e-boardfx e2e-boardroles e2e-boardtokens; do t "$n" "web $n" node "tools/test/web/$n.js" "$B"; done
   [ "$part" = server ] || t e2e-handouts "web e2e-handouts (a handout reaches every seated screen within 1 s; the DM journal never does; #339)" node tools/test/web/e2e-handouts.js "$B"
   # after the browser tests: it uses up much of this address's 20 tries in 10 minutes at notes with screenshots
   t feedbacktest "feedback screenshots and the staff workbench (server: signed in only, no metadata, staff-only reads, statuses, 90 days; #188)" python3 tools/test/web/feedbacktest.py "$B"

@@ -236,7 +236,7 @@ function gearPanel(){
 // Each gear row starts with its item's drawing (#331: tools/art/icon_art_items.py through tools/art/icons.py, served
 // as /item-icons/): the family's own small SVG in the item's colour (--ia), its magic mark (+1, flame…) and a ring in
 // its rarity's colour (--ir) on magic items. Why: a player scanning for "the potion" or "the rope" at the table finds a
-// picture faster than a name. Web app only (window.withV): a claude.ai sheet has no /item-icons/ and shows none.
+// picture faster than a name.
 // The row holds an empty placeholder (span.itic, data-itn: the name); paintItemIcons fills the Gear tab's when it is
 // shown (showTab §14), so nothing is fetched until the tab opens and then only the index (once) and the families its
 // own rows use. An item with no drawing keeps an empty placeholder (display:none), never a broken image.
@@ -505,13 +505,12 @@ function refreshCharges(){
 // Pick from the SRD 5.2 item list: the item works at once (S.added → ADDED, merged into DATA.inventory) and goes on
 // the change list until D&D Beyond has it.
 // Shared sheets in the web app are read-only: nothing to add there
-const CAN_ADD = () => !(window.SHEET && window.SHEET.mine === false);
+const CAN_ADD = () => !(window.SHEET.mine === false);
 let ITEMS = null;   // the item list, once loaded
-// the item list ({items: […]}): embedded in the claude.ai page (#items-data), fetched once in the web app
+// the item list ({items: […]}): fetched once (items.json)
 async function loadItems(){
   if (ITEMS) return ITEMS;
-  const el = document.getElementById('items-data');
-  ITEMS = el ? JSON.parse(el.textContent) : await (await fetch(window.withV ? window.withV('/items.json') : '/items.json')).json();
+  ITEMS = await (await fetch(window.withV ? window.withV('/items.json') : '/items.json')).json();
   return ITEMS;
 }
 // the picker's category chips (none picked = everything; tapping the picked one again unpicks it)

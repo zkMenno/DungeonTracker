@@ -1,12 +1,71 @@
-// Shared bits for the claude.ai sheet tests (combat, items, smoke, spells): open a built sheet in a fresh browser
-// context, wait out the roll animations, collect failed checks and page errors, and exit non-zero if anything failed.
-// Needs playwright and Chromium ($CHROMIUM, default /opt/pw-browsers/chromium), and the sheets built in dist/claude.
-// Screenshots go to $OUT (default <tmp>/sheet-tests).
-const path = require('path'), os = require('os'), fs = require('fs');
+// Shared bits for the sheet tests (combat, items, smoke, spells and the rest of @sheets): open a test sheet in a fresh
+// browser context, wait out the roll animations, collect failed checks and page errors, and exit non-zero if anything
+// failed. Needs playwright and Chromium ($CHROMIUM, default /opt/pw-browsers/chromium), and the web app built in
+// dist/web (node tools/build.js). Screenshots go to $OUT (default <tmp>/sheet-tests).
+// The test sheets are the web app's own sheet (#397: the claude.ai sheets are retired): each is the built try-out page
+// (dist/web/try.html) with the character in the page and tools/test/sheet-boot-test.js in place of try-boot.js, served
+// by a small file server here on 127.0.0.1 (dist/web, the test-only packs from packs/, and the sheets in $OUT at a
+// try-out sheet's address). Open one
+// with url(file): the address of a file in $OUT (or DIST, the built test sheets). No PocketBase: like a try-out sheet,
+// the tracker and notes stay in the browser.
+const path = require('path'), os = require('os'), fs = require('fs'), http = require('http'), { createHash } = require('crypto');
 const { chromium } = require('playwright');
-const DIST = path.join(__dirname, '..', '..', 'dist', 'claude');
+const ROOT = path.join(__dirname, '..', '..'), WEB = path.join(ROOT, 'dist', 'web');
 const OUT = process.env.OUT || path.join(os.tmpdir(), 'sheet-tests');   // screenshots land here
-fs.mkdirSync(OUT, { recursive: true });
+const DIST = path.join(OUT, 'sheets');   // the built test sheets, one per character in BUILT (below)
+fs.mkdirSync(DIST, { recursive: true });
+// A file server for a built web app (web: its dist/web) on 127.0.0.1: /try.html?t=<path> and /t/<path> are tdir/<path>, /sheet-boot-test.js
+// this folder's, /packs/<name>.js the web app's or else this checkout's packs/ (wick and tester2 are test-only packs),
+// /sw.js nothing (no service worker in tests), the rest the web app. → { url(file in tdir), up (a promise) }.
+// The sheet tests use one for this checkout (url, serverUp below); tools/test/engine-diff.js one per ref.
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json' };
+const inside = (dir, f) => { const r = path.relative(dir, f); return r && !r.startsWith('..') && !path.isAbsolute(r) ? f : null; };
+function serve(web, tdir) {
+  const server = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://x'), p = decodeURIComponent(u.pathname), t = u.searchParams.get('t');
+    const f = p === '/try.html' && t ? inside(tdir, path.join(tdir, t)) : p.startsWith('/t/') ? inside(tdir, path.join(tdir, p.slice(3)))
+      : p === '/sheet-boot-test.js' ? path.join(__dirname, 'sheet-boot-test.js')
+      : p === '/sw.js' ? null
+      : /^\/packs\/[a-z0-9-]+\.js$/.test(p) && !fs.existsSync(path.join(web, p)) ? path.join(ROOT, p)
+      : inside(web, path.join(web, p === '/' ? 'index.html' : p));
+    let body = null; try { if (f && fs.statSync(f).isFile()) body = fs.readFileSync(f); } catch (_) {}
+    if (!body) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('not found'); }
+    res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); res.end(body);
+  });
+  server.listen(0, '127.0.0.1'); server.unref();   // unref: a test still ends when its browser closes
+  const up = new Promise(r => server.listening ? r() : server.once('listening', r));
+  // the address of a test sheet in tdir: http://127.0.0.1:<port>/try.html?c=<key>&t=<its path in tdir>, a try-out
+  // sheet's address (web/sw-register.js keeps a character's look and dice sets under its ?c=; key: one per file)
+  const url = f => {
+    const a = server.address(); if (!a) throw new Error('lib.js: the test file server isn\'t listening yet');
+    const r = inside(tdir, path.resolve(f)); if (!r) throw new Error('lib.js url(): ' + f + ' is not in ' + tdir);
+    const rel = path.relative(tdir, r).split(path.sep).join('/'), key = 't-' + createHash('sha1').update(rel).digest('hex').slice(0, 10);
+    return 'http://127.0.0.1:' + a.port + '/try.html?c=' + key + '&t=' + encodeURIComponent(rel);
+  };
+  return { url, up };
+}
+// This checkout's: url(file in $OUT) is a test sheet's address (DIST, the built ones, is in $OUT).
+const { url, up: serverUp } = serve(WEB, OUT);
+// One test sheet as HTML: the built try-out page with the character (data, JSON text) in the page as #<pack id>-data,
+// titled with its name, an empty <script id="pack"> (a test may put another pack there) and the test boot script for pack.
+// tryHtml: another build's try.html (engine-diff.js); default this checkout's.
+const TRY = (() => { const f = path.join(WEB, 'try.html'); if (!fs.existsSync(f)) throw new Error('lib.js: no dist/web/try.html: run node tools/build.js first'); return fs.readFileSync(f, 'utf8'); })();
+const BOOT_TAG = /<script src="\/try-boot\.js(?:\?v=[0-9a-f]+)?"><\/script>/;
+if (!BOOT_TAG.test(TRY)) throw new Error('lib.js: dist/web/try.html has no try-boot.js tag to swap');
+const packId = src => (src.match(/\bid:\s*["']([a-z0-9-]+)["'],\s*theme:/) || [])[1];
+function sheetHtml(pack, data, tryHtml = TRY) {
+  const id = packId(fs.readFileSync(path.join(ROOT, 'packs', pack + '.js'), 'utf8')), name = JSON.parse(data).name || '?';
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  if (!BOOT_TAG.test(tryHtml)) throw new Error('lib.js sheetHtml: that try.html has no try-boot.js tag to swap');
+  return tryHtml.replace(/<title>[^<]*<\/title>/, () => '<title>' + esc(name) + '</title>')
+    .replace(BOOT_TAG, () => '<script id="' + id + '-data" type="application/json">' + data.replace(/</g, '\\u003c') + '</script>\n'
+      + '<script id="pack"></script>\n<script src="/sheet-boot-test.js" data-pack="' + pack + '" data-id="' + id + '"></script>');
+}
+// The built test sheets (what dist/claude had): pack, data file, file name in DIST.
+const BUILT = [['henry', 'henry', 'henry.html'], ['wick', 'wick', 'wick.html'], ['tester2', 'tester2', 'apptester2.html'],
+  ['trial-brute', 'trial-brute', 'trial-brute.html'], ['trial-mage', 'trial-mage', 'trial-mage.html']];
+for (const [pack, data, out] of BUILT) fs.writeFileSync(path.join(DIST, out), sheetHtml(pack, fs.readFileSync(path.join(ROOT, 'data', data + '.json'), 'utf8').trim()));
 // Fixture sheets: a made-up character in tools/test/fixtures/sheets/<name>.json, for class features no built sheet
 // has (rogue-fighter: a halfling Rogue 3 / Fighter 3 Battle Master, for Sneak Attack, Steady Aim, superiority dice
 // and Halfling Luck; sorc-warlock-bard: Kestra Galeborn, a dragonborn Sorcerer 8 / Warlock 6 / Bard 6, the same
@@ -31,7 +90,7 @@ function fixtureSheet(name, edit, as) {
   if (edit) { const d = JSON.parse(data); edit(d); data = JSON.stringify(d); name = as || name + '-edited'; }
   const title = JSON.parse(data).name;
   const src = fs.readFileSync(path.join(DIST, 'trial-brute.html'), 'utf8'), re = /(<script id="trial-brute-data" type="application\/json">)[\s\S]*?(<\/script>)/;
-  if (!re.test(src)) throw new Error('fixtureSheet: no #trial-brute-data script in dist/claude/trial-brute.html');
+  if (!re.test(src)) throw new Error('fixtureSheet: no #trial-brute-data script in ' + path.join(DIST, 'trial-brute.html'));
   const f = path.join(OUT, 'fixture-' + name + '.html');
   fs.writeFileSync(f, src.replace(re, (m, a, b) => a + data + b).replace(/<title>[^<]*<\/title>/, () => '<title>' + title + '</title>'));
   return f;
@@ -57,38 +116,25 @@ async function withBrowser(fn) {
   finally { await browser.close(); }
   if (failed) { console.log(failed + ' failed'); process.exitCode = 1; }
 }
-// The claude.ai sheets load their fonts and three.js from https://dungeontracker.com (#381; Google Fonts and cdnjs
-// before). Tests always answer those from this checkout's own copies (web/fonts, web/three.min.js: the same files the
-// server sends), so a test measures the fonts a real sheet gets, and doesn't depend on what live serves today (before
-// "ship it" live lacks the fonts' cross-site header, so a sheet on a test machine fell back to the system fonts and
-// width checks failed). TEST_OFFLINE_EXTERNAL=1: for machines whose network can't reach (or hangs on) other sites:
-// anything else from Google Fonts or cdnjs is refused at once.
-// (Also: the web app's first-time tips, src/engine/99-start.js, count as seen, so their card never covers what a
-// test taps on a try-out sheet.)
+// What every test context gets: the visit statistics never load, the web app's first-time tips (src/engine/99-start.js)
+// count as seen (so their card never covers what a test taps), and with TEST_OFFLINE_EXTERNAL=1 (machines whose
+// network can't reach, or hangs on, other sites) anything from another site is refused at once. (The name is from when
+// the sheets loaded fonts and three.js from dungeontracker.com; now everything comes from the test file server.)
 async function offlineExternal(ctx) {
-  // (only on http pages: a claude.ai sheet opened from a file never shows tips, and writing to a file page's storage
-  // as it opens made Chromium drop that page's newest saves on a quick reload now and then)
-  await ctx.addInitScript(() => { try { if (location.protocol !== 'file:') localStorage.setItem('dt-tips', '123'); } catch (_) {} });
-  const web = path.join(__dirname, '..', '..', 'web');
-  await ctx.route(/^https:\/\/dungeontracker\.com\/(?:three\.min\.js|fonts\/[a-z0-9.-]+\.(?:css|woff2))(?:\?.*)?$/, r => {
-    const f = new URL(r.request().url()).pathname.slice(1), file = path.join(web, f);
-    if (!fs.existsSync(file)) return r.fulfill({ status: 404, body: '' });
-    const type = f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'font/woff2';
-    return r.fulfill({ status: 200, contentType: type, headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(file) });
-  });
+  await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '123'); } catch (_) {} });
+  await ctx.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
   if (!process.env.TEST_OFFLINE_EXTERNAL) return;
-  await ctx.route(/^https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com)\//, r => r.abort());
+  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => r.abort());
 }
-// Opens a sheet (a SHEETS name, a file name in dist/claude, or an absolute path) in a fresh context: empty
+// Opens a sheet (a SHEETS name, a file name in DIST, or an absolute path in $OUT) in a fresh context: empty
 // localStorage, the given width and colour scheme. page.errs collects uncaught page errors; page.close2() closes it.
 async function openSheet(browser, sheet, width = 390, scheme = 'dark') {
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
   await offlineExternal(ctx);
-  await ctx.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());   // visit statistics: never in tests
   const page = await ctx.newPage(); page.errs = [];
   page.on('pageerror', e => page.errs.push(e.message)); page.setDefaultTimeout(8000);
   const f = SHEETS[sheet] || sheet;
-  await page.goto('file://' + (path.isAbsolute(f) ? f : path.join(DIST, f)));
+  await serverUp; await page.goto(url(path.isAbsolute(f) ? f : path.join(DIST, f)));
   // Ready = the sheet has drawn (ui, the ☰ button), its fonts are in and no animation still runs (looping and scroll-driven ones aside), then one more frame:
   // a state, not the old fixed 900 ms (#364). A page that never gets there (not a sheet) still gets the 900 ms.
   const ready = await page.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('#menubtn')
@@ -132,4 +178,4 @@ const settled = (page, sel, ms = 5000) => page.evaluate(([sel, ms]) => new Promi
 }), [sel, ms]).catch(() => false);
 // Saves a screenshot as $OUT/<name>.png.
 const shot = (page, name) => page.screenshot({ path: path.join(OUT, name + '.png') });
-module.exports = { check, withBrowser, openSheet, offlineExternal, wait, settled, shot, fixtureSheet, SHEETS, OUT, DIST };
+module.exports = { check, withBrowser, openSheet, offlineExternal, wait, settled, shot, fixtureSheet, sheetHtml, serve, url, serverUp, SHEETS, OUT, DIST, WEB };
