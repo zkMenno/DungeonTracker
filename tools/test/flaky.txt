@@ -7,6 +7,5 @@ e2e-legal     #304 export still collecting under the full suite
 units         #285 Units fold timeout under the full suite
 roll-card     #233 fixture page load timeout under load
 rolltest      #229 depends on test order
-e2e-verifyparty  #371 waitForFunction timeout at line 65 under the full suite
 e2e-hiddenrolls  #426 board map list empty under the full web part
 e2e-shared    #431 Conditions OK did not close the drawer under the full suite
