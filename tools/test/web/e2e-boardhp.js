@@ -31,6 +31,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await a.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await a.click('#add button'); await watch.onboard(a);
   await a.waitForURL(/\/[a-z0-9-]+\/\d+$/); await a.waitForSelector('#vitals');
   a.cid = await a.evaluate(() => window.SHEET.character.id);
+  await a.evaluate(async () => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token; await fetch('/api/collections/characters/records/' + window.SHEET.character.id, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: tk }, body: JSON.stringify({ visibility: 'party' }) }); });   // Party: a Private seat shows only its name and the DM can't change its HP (#369, Menno 26 Nov)
   const d = await make('bhpd' + t + '@example.test', { width: 1280, height: 800 });
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
   await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'HP night'); await d.click('#dmmakego');
@@ -84,7 +85,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await h.waitForURL(/\/[a-z0-9-]+\/\d+$/); await h.waitForSelector('#vitals'); h.cid = await h.evaluate(() => window.SHEET.character.id);
   await h.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await h.waitForSelector('#srcode'); await h.fill('#srcode', code); await h.press('#srcode', 'Enter');
   await h.waitForFunction(() => SR.table && SR.table.kind === 'code', null, { timeout: 10000 }).catch(() => {});
-  ok('Pip\'s sheet is Private', (await call(a, '/api/collections/characters/records/' + a.cid)).j.visibility === 'private');
+  ok('Pip\'s sheet is shared with the party, not verified (a Private one shows only its name: #369)', (await call(a, '/api/collections/characters/records/' + a.cid)).j.visibility === 'party');
   ok('the DM places Corwin too', (await call(d, '/api/board/layout', { table: tid, place: [{ k: 'c', id: h.cid, x: 5, y: 2 }] })).s === 200);
   await h.emulateMedia({ colorScheme: 'dark' });
   await h.goto(B + '/board/' + tid); await h.waitForSelector('#bbar');  await h.waitForFunction(() => document.body.classList.contains('ready'));
