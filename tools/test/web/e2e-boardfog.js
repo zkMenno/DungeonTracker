@@ -139,11 +139,42 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('"Fog every map": both enemies leave Pip\'s board', !(await pb.$('.btok.foe')));
   await db.waitForFunction(() => document.querySelectorAll('.btok.fogd').length === 2, null, { timeout: 3000 }).catch(() => {});
   ok('…the DM sees both dimmed', await db.$$eval('.btok.fogd', e => e.length) === 2);
+  // #398: the picture itself is masked on the server for Pip (black under the fog), whole for the DM
+  const mid = p => p.evaluate(() => { const i = document.querySelector('#bmaps img'); if (!i || !i.complete || !i.naturalWidth) return -1;
+    const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const x = c.getContext('2d'); x.drawImage(i, 0, 0);
+    const d = x.getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data; return d[0] + d[1] + d[2]; });
+  await pb.waitForFunction(() => /\/api\/board\/mapimg\//.test((document.querySelector('#bmaps img') || {}).src || ''), null, { timeout: 5000 }).catch(() => {});
+  const fogSrc = await pb.$eval('#bmaps img', i => i.src);
+  await pb.waitForFunction(s0 => { const i = document.querySelector('#bmaps img'); return i && i.complete && i.naturalWidth > 0; }, fogSrc, { timeout: 8000 }).catch(() => {});
+  ok('#398: Pip\'s map picture comes from the masked route', /\/api\/board\/mapimg\//.test(fogSrc), fogSrc);
+  await pb.waitForFunction(() => { const i = document.querySelector('#bmaps img'); if (!i || !i.complete || !i.naturalWidth) return false;
+    const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const x = c.getContext('2d'); x.drawImage(i, 0, 0);
+    const d = x.getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data; return d[0] + d[1] + d[2] < 40; }, null, { timeout: 8000, polling: 250 }).catch(() => {});
+  ok('#398: …black under the fog (the middle of the map), within the 2 s reload and its build', await mid(pb) >= 0 && await mid(pb) < 40, await mid(pb));
+  ok('#398: the DM\'s picture is the whole map there', await mid(db) > 60, await mid(db));
+  // a file token lasts 180 s; Pip's runs out here (10 s for this run, PocketBase's least), and the board must ask for a fresh one itself
+  const su = async (path, body, method) => {   // the test superuser, from this script (not a page)
+    const hd = Object.assign({ 'content-type': 'application/json' }, watch.OWN || {});
+    const tk = (await (await fetch(B + '/api/collections/_superusers/auth-with-password', { method: 'POST', headers: hd, body: JSON.stringify({ identity: 'admin@example.test', password: 'TestPass-12345' }) })).json()).token;
+    const r = await fetch(B + path, { method: method || 'GET', headers: Object.assign({ Authorization: tk }, hd), body: body ? JSON.stringify(body) : undefined });
+    if (r.status !== 200) console.log('su', path, r.status, (await r.text()).slice(0, 200));
+    return r.status; };
+  ok('#398 set-up: file tokens last 10 s for this part', await su('/api/collections/users', { fileToken: { duration: 10 } }, 'PATCH') === 200);
+  await pb.reload(); await ready(pb); await mapIn(pb);
+  const srcOk = () => pb.evaluate(async () => (await fetch(document.querySelector('#bmaps img').src, { cache: 'no-store' })).ok);
+  for (const t0 = Date.now(); Date.now() - t0 < 20000 && await srcOk();) await pb.waitForFunction(t => Date.now() > t, Date.now() + 1000);   // until it runs out (a state, polled)
+  ok('#398 set-up: Pip\'s file token has run out', !(await srcOk()));
 
   // ── Screenshots: the DM's board (Fog panel open, the goblin under fog) and Pip's phone, light and dark ──
   await db.click('#bpanel [data-act="fogall"][data-v=""]');
   await pb.waitForFunction(() => document.querySelectorAll('.btok.foe').length === 2, null, { timeout: 3000 }).catch(() => {});
   ok('"Clear all fog": both are back on Pip\'s board', await pb.$$eval('.btok.foe', e => e.length) === 2);
+  await pb.waitForFunction(() => { const i = document.querySelector('#bmaps img'); if (!i || !i.complete || !i.naturalWidth) return false;
+    const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const x = c.getContext('2d'); x.drawImage(i, 0, 0);
+    const d = x.getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data; return d[0] + d[1] + d[2] > 60; }, null, { timeout: 8000, polling: 250 }).catch(() => {});
+  ok('#398: …and Pip\'s picture shows the map again, with a fresh file token after the old one ran out', await mid(pb) > 60,
+    [await mid(pb), await pb.$eval('#bmaps img', i => [i.src.replace(/token=[^&]+/, 'token=…'), i.dataset.f, i.dataset.err, i.dataset.at, Date.now()])]);
+  await su('/api/collections/users', { fileToken: { duration: 180 } }, 'PATCH');
   await db.click('#bpanel [data-act="fogtool"][data-add="1"]'); await db.click('#bpanel [data-act="fogshape"][data-rect="1"]');
   await drag(db, [4, 4], [596, 796]);
   await pb.waitForSelector(sel('bfgob1'), { state: 'detached', timeout: 3000 }).catch(() => {});
