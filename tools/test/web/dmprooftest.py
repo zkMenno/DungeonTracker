@@ -3,6 +3,7 @@
 #   1. DM proof: a DM proven "by account" loses the seat at the nightly re-check once a newer proof by another account
 #      un-verifies their character; a DM proven by code keeps it without a character; an older DM (no dm_how stored)
 #      who owns such a character is stored as "account"; /api/dm/leave clears what endDm clears.
+#      The DM check counts against the account's 40 D&D Beyond reads in 10 minutes (#400).
 #   2. Save limits per account: play 150 a minute, characters 200, notes 120 (pb_hooks/_limits.pb.js), and the per-IP
 #      labels play:update and notes:update are set (migration 1763900000).
 #   3. The table list: 50 code tables with 3 players each come back whole (members sorted by name, the right feeds, the
@@ -97,6 +98,16 @@ try:
     if s==429: time.sleep(61); s,x = req('POST','/api/dm/leave',{'table':tid},td2)   # the per-IP limit, used up by the tests before this one in the full suite (all from 127.0.0.1)
     x2 = tbl(tid)
     check('stepping down clears the DM\'s D&D Beyond account, proof and date, as the re-check does', s==200 and x2.get('dm')=='' and not x2.get('dm_ddb_user') and x2.get('dm_how')=='' and x2.get('dm_checked')=='', [s, x2.get('dm_ddb_user'), x2.get('dm_how'), x2.get('dm_checked')])
+
+    # the DM check reads D&D Beyond, so it counts against the account's allowance like every other read (#400): an
+    # account that used up its 40 reads in 10 minutes gets "slow down", not another fetch
+    tl, ul = user('proof-limit')
+    lim = mk(tl, ul, 900000096)
+    req('PATCH','/api/collections/characters/records/'+lim['id'],{'verified':True,'ddb_user':900100097},SU)
+    for _ in range(45):
+        if req('GET','/api/ddb/900000096',tok=tl)[0] == 429: break
+    s,x = req('POST','/api/dm/check',{'campaign':str(CAMP)},tl)
+    check('the DM check counts against the account\'s D&D Beyond reads: past 40, "slow down" instead of a fetch', s==429 and 'slow down' in json.dumps(x), [s,x])
 
     # ── 2. Save limits per account ───────────────────────────────────────────────────────────────────────────────
     (ts,us) = user('proof-saver')

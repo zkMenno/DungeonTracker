@@ -362,3 +362,35 @@ func TestGateFileReadsNoJSRoute(t *testing.T) {
 		t.Fatalf("found only %d JS GET routes: the pattern no longer matches pb_hooks", n)
 	}
 }
+
+// The routes that fetch from D&D Beyond inside a hook (#400): a character's create and update (ddbFacts), the Verify
+// check and the DM check wait in the /api/ddb/ queue, not the general one, so a rush of syncs can't hold every slot
+// that saves and page loads need for up to 8 s each. Reads and deletes of characters, and asking for a code, stay general.
+func TestGateDdbReaders(t *testing.T) {
+	charsCollId.Store("pbc_1234567890")
+	t.Cleanup(func() { charsCollId.Store("") })
+	for _, c := range []struct {
+		method, path string
+		want         chan struct{}
+	}{
+		{http.MethodPost, "/api/collections/characters/records", ddbSlots},
+		{http.MethodPost, "/api/collections/characters/records/", ddbSlots},
+		{http.MethodPatch, "/api/collections/characters/records/abc123abc123abc", ddbSlots},
+		{http.MethodPatch, "/api/collections/pbc_1234567890/records/abc123abc123abc", ddbSlots},
+		{http.MethodPost, "/api/collections/pbc_1234567890/records", ddbSlots},
+		{http.MethodPost, "/api/claim/abc123abc123abc/check", ddbSlots},
+		{http.MethodPost, "/api/dm/check", ddbSlots},
+		{http.MethodGet, "/api/collections/characters/records/abc123abc123abc", jsSlots},
+		{http.MethodGet, "/api/collections/characters/records", jsSlots},
+		{http.MethodDelete, "/api/collections/characters/records/abc123abc123abc", jsSlots},
+		{http.MethodPost, "/api/claim/abc123abc123abc", jsSlots},
+		{http.MethodPost, "/api/dm/claim", jsSlots},
+		{http.MethodPatch, "/api/collections/play/records/abc123abc123abc", jsSlots},
+		{http.MethodPatch, "/api/collections/characters_x/records/abc", jsSlots},
+		{http.MethodPatch, "/api/collections/characters/records/abc/x", jsSlots},
+	} {
+		if got := gateFor(c.method, c.path); got != c.want {
+			t.Errorf("%s %s: wrong queue", c.method, c.path)
+		}
+	}
+}
