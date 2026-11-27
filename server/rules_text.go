@@ -8,7 +8,8 @@
 // numbers stay, so the sheet still reads and the dice still roll. SRD 5.1/5.2 text (CC-BY-4.0) stays, as does text
 // the player wrote (custom items and custom actions). The owner and the superuser get the record as stored, and so
 // does anyone in the sheet's D&D Beyond campaign: a verified character of their own in it, or its proven DM (Menno,
-// 27 Nov: D&D Beyond's content sharing already shows them the books; campaignPeer below).
+// 27 Nov: where the DM shares books through D&D Beyond's content sharing, the party reads them there anyway; we
+// can't see whether sharing is on, so campaign membership is taken as enough; campaignPeer below).
 //
 // What counts as SRD: the name list in pb_hooks/srd_names.json (tools/srd-names.js), read once at start. Without
 // it (a missing or broken file) nothing counts as SRD: every rules text is replaced, never shown. The stored sheet
