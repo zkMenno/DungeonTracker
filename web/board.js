@@ -480,8 +480,11 @@
     let h = 5381; for (let i = 0; i < k.length; i++) h = (h * 33 + k.charCodeAt(i)) >>> 0;
     return h.toString(36);
   }
-  let tokenP = null;
-  const freshMapToken = () => tokenP || (tokenP = pb.files.getToken({ requestKey: null }).then(t => { st.fileToken = t; st.fileTokenAt = Date.now(); }, () => {}).finally(() => { tokenP = null; }));
+  // freshMapToken: one request at a time, resolving to whether it worked. After a failure (no network, an ended tablet
+  // link, a 429) the next try waits 10 s, never back to back (batch r review: the old loop asked nonstop).
+  let tokenP = null, mapTokFailAt = 0;
+  const freshMapToken = () => tokenP || (Date.now() - mapTokFailAt < 10000 ? Promise.resolve(false) : (tokenP = pb.files.getToken({ requestKey: null })
+    .then(t => { st.fileToken = t; st.fileTokenAt = Date.now(); return true; }, () => { mapTokFailAt = Date.now(); return false; }).finally(() => { tokenP = null; })));
   const again = (el, m, ms) => setTimeout(() => { if (el.isConnected) mapSrc(el, st.maps.find(x => x.id === m.id) || m); }, ms);
   function mapSrc(el, m) {
     if (!st.fileToken) return;
@@ -494,7 +497,7 @@
     if (el.dataset.f === want) return;
     const wait = (+el.dataset.at || 0) + MASK_EVERY - Date.now();
     if (wait > 0) { if (!el.dataset.later) { el.dataset.later = '1'; setTimeout(() => { delete el.dataset.later; if (el.isConnected) mapSrc(el, st.maps.find(x => x.id === m.id) || m); }, wait); } return; }
-    if (Date.now() - (st.fileTokenAt || 0) > TOKEN_AGE) { freshMapToken().then(() => mapSrc(el, st.maps.find(x => x.id === m.id) || m)); return; }
+    if (Date.now() - (st.fileTokenAt || 0) > TOKEN_AGE) { freshMapToken().then(ok => ok ? mapSrc(el, st.maps.find(x => x.id === m.id) || m) : again(el, m, 10000)); return; }
     el.dataset.f = want; el.dataset.at = String(Date.now());
     const url = '/api/board/mapimg/' + TID + '/' + m.id + '?' + (SMALL_MAPS && m.small ? 's=small&' : '') + 'k=' + want.split(':')[1] + '&token=' + encodeURIComponent(st.fileToken);
     // loaded aside first: the picture on the board stays until the new one is there (never a broken one meanwhile).
