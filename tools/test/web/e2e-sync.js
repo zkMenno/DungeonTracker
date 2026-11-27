@@ -49,7 +49,10 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
     ok('Life Domain: the three missing domain spells come in as always prepared, from the Cleric (Cure Wounds was there already)', reads['1103/3'] === 200
       && JSON.stringify(L.sp) === JSON.stringify([['Aid', 'Cleric'], ['Bless', 'Cleric'], ['Lesser Restoration', 'Cleric']]), { L, reads });
     ok('Life Domain: cast with the Cleric\'s save DC', !!L.cleric && L.dc.every(x => x === L.cleric), L);
-    const srvL = (await api('/api/collections/characters/records?filter=' + encodeURIComponent('ddb_id=900000040'), { headers: { Authorization: su } })).items.map(i => i.data).find(d => d && d.spells);   // (foestest.py adds a slim copy of 900000040 first, so not items[0])
+    // this run's own Odessa, by her record id: other tests (foestest.py) and earlier runs on the same server leave more
+    // records with ddb_id 900000040, so a filter on it can find someone else's (#429: a second run patched the first run's)
+    const cidL = await r.evaluate(() => window.SHEET.character.id), recUrl = '/api/collections/characters/records/' + cidL;
+    const srvL = (await api(recUrl, { headers: { Authorization: su } })).data;
     ok('Life Domain: saved on the server with the character', ['Aid', 'Bless', 'Lesser Restoration'].every(n => srvL.spells.some(s => s.name === n && s.always)));
     await r.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); closeTip(); showTab('spells'); }); await r.waitForSelector('[data-panel="spells"] .spell .spn .term');
     const names = await r.evaluate(() => [...document.querySelectorAll('[data-panel="spells"] .spell .spn .term')].map(x => x.textContent));
@@ -59,7 +62,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
     ok('Life Domain: a sync reads them again, so no false differences', left === 0, left);
     // review M1: the spells read fails at the next sync (here: the network refuses it). The stored domain spells are
     // kept, so the Sync window doesn't offer to remove them, and bringing in the rest keeps them.
-    const recL = (await api('/api/collections/characters/records?filter=' + encodeURIComponent('ddb_id=900000040'), { headers: { Authorization: su } })).items.find(i => i.data && i.data.spells), dL = recL.data;
+    const recL = await api(recUrl, { headers: { Authorization: su } }), dL = recL.data;
     dL.hp.base -= 5; await api('/api/collections/characters/records/' + recL.id, { method: 'PATCH', headers: { Authorization: su }, body: JSON.stringify({ data: dL }) });
     await r.route(/\/api\/ddb\/spells\//, rt => rt.abort());
     await r.reload(); await r.waitForSelector('#vitals'); await r.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); });

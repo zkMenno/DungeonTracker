@@ -6,7 +6,8 @@
 // the system killed it. A request waiting here holds only its connection, a few KB, so a rush now costs time instead
 // of memory (tools/test/load-sync.py has the numbers before and after).
 // Two queues, so a rush of D&D Beyond reads can't hold up saves and page loads:
-//   - /api/ddb/…: ddbAtOnce at once. D&D Beyond's own limit (MAX_AT_ONCE = 48 in server/pb_hooks/ddb_utils.js) stays
+//   - /api/ddb/…, and the other routes whose hook reads D&D Beyond (ddbReader: a character's create and update, the
+//     Verify check, the DM check; #400): ddbAtOnce at once. D&D Beyond's own limit (MAX_AT_ONCE = 48 in server/pb_hooks/ddb_utils.js) stays
 //     below it, so the rest of the slots hand out its tickets ("Your turn in n s") and those still spread a rush out;
 //   - every other API request (saves, lists, tables): jsAtOnce at once.
 //
@@ -195,10 +196,47 @@ func gateFor(method, path string) chan struct{} {
 		path == "/api/oauth2-redirect", portraitPath(method, path), feedbackShotsPath(method, path),
 		boardMapPath(method, path), foePicPath(method, path), artPath(method, path), fileReadPath(method, path):
 		return nil
-	case strings.HasPrefix(path, "/api/ddb/"):
+	case strings.HasPrefix(path, "/api/ddb/"), ddbReader(method, path):
 		return ddbSlots
 	}
 	return jsSlots
+}
+
+// charsCollId: the characters collection's id, set when the server starts (main's OnServe), so a create or update
+// addressed by id instead of name waits in the same queue as one addressed by name.
+var charsCollId atomic.Value
+
+// ddbReader: the routes outside /api/ddb/ whose hook can read D&D Beyond (#400; up to 8 s, ddb_utils.js): a character's
+// create and update (ddbFacts: name and campaign come from D&D Beyond), the Verify check (POST /api/claim/{id}/check)
+// and the DM check (POST /api/dm/check). They wait in the D&D Beyond queue, so a rush of them can't hold every slot
+// that saves and page loads need. (An update that only changes sharing reads nothing, but can't be told apart before
+// its hook runs; it just waits with the reads.)
+func ddbReader(method, p string) bool {
+	if method != http.MethodPost && method != http.MethodPatch {
+		return false
+	}
+	if p == "/api/dm/check" {
+		return true
+	}
+	if method == http.MethodPost && strings.HasPrefix(p, "/api/claim/") && strings.HasSuffix(p, "/check") && strings.Count(p, "/") == 4 {
+		return true
+	}
+	rest, ok := strings.CutPrefix(p, "/api/collections/")
+	if !ok {
+		return false
+	}
+	coll, rest, _ := strings.Cut(rest, "/")
+	id, _ := charsCollId.Load().(string)
+	if !strings.EqualFold(coll, "characters") && (id == "" || coll != id) { // PocketBase matches names in any case
+		return false
+	}
+	switch {
+	case method == http.MethodPost:
+		return rest == "records" || rest == "records/"
+	default: // PATCH records/{id}
+		rid, ok := strings.CutPrefix(rest, "records/")
+		return ok && rid != "" && !strings.Contains(rid, "/")
+	}
 }
 
 // fileReadPath: the reads Go answers without a hook, whose answer can be large (#226, #387): a record's file

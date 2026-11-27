@@ -5,7 +5,7 @@ import globals from 'globals';
 // (taken from PocketBase v0.40.5's plugins/jsvm/binds.go and jsvm.go, plus every app hook, core/app.go On* with the first
 // letter lower-cased, except onServe, which jsvm leaves out; #91). Moving PocketBase to a new minor version: check this list against its plugins/jsvm again.
 const PB_GLOBALS = [
-  '$apis', '$app', '$dbx', '$filepath', '$filesystem', '$http', '$mails', '$os', '$security', '$template', '__hooks',
+  '$apis', '$app', '$dbx', '$filepath', '$filesystem', '$http', '$dtDdb', '$mails', '$os', '$security', '$template', '__hooks',
   'routerAdd', 'routerUse', 'cronAdd', 'cronRemove', 'sleep', 'arrayOf', 'readerToString', 'toBytes', 'toString',
   'unmarshal', 'nullArray', 'nullBool', 'nullFloat', 'nullInt', 'nullObject', 'nullString', 'ApiError',
   'BadRequestError', 'ForbiddenError', 'InternalServerError', 'NotFoundError', 'TooManyRequestsError',

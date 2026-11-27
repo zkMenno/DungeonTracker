@@ -601,14 +601,15 @@ module.exports.turnsOf = function turnsOf(t) {
 // The campaign as D&D Beyond has it right now, read fresh from one of the verified members' public sheets:
 // { id, name, description, dmUserId, … } (null if no member's sheet can be read). ddbGet always fetches, so the DM's
 // latest edit to the description counts. At most two members are tried (tries: more, for the nightly re-check): each
-// fetch can take up to 8 s.
-module.exports.dmCampaign = function dmCampaign(table, tries){
+// fetch can take up to 8 s. fresh (the DM check): never join a read of that sheet already under way (single-flight,
+// server/ddb_fetch.go), so a description edited a moment ago counts (#400).
+module.exports.dmCampaign = function dmCampaign(table, tries, fresh){
   const u = require(`${__hooks}/ddb_utils.js`);
   const ms = $app.findRecordsByFilter("memberships", "table = {:t}", "-last", tries || 2, 0, { t: table.id });
   for (const m of ms) {
     try {
       const ch = $app.findRecordById("characters", m.getString("character"));
-      const c = ((u.ddbGet(ch.getInt("ddb_id")).json || {}).data || {}).campaign;
+      const c = ((u.ddbGet(ch.getInt("ddb_id"), fresh).json || {}).data || {}).campaign;
       if (c && String(c.id) === table.getString("campaign")) return c;
     } catch (_) {}
   }

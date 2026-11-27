@@ -29,6 +29,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dop251/goja"
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
@@ -421,7 +422,9 @@ func main() {
 	// Beyond it every request builds a fresh JS engine and reloads the hook helpers. Sized to the JS gate
 	// (server/js_gate.go) plus room for what runs outside it (cron jobs, hooks fired by Go code), so a rush never builds
 	// fresh ones (#213: those took a 1,000-player rush past 1 GB).
-	jsvm.MustRegister(app, jsvm.Config{HooksDir: hooksDir, MigrationsDir: migrationsDir, HooksPoolSize: jsAtOnce + ddbAtOnce + 8})
+	// OnInit: $dtDdb.get, the D&D Beyond fetcher in Go (server/ddb_fetch.go, #400), for server/pb_hooks/ddb_utils.js.
+	jsvm.MustRegister(app, jsvm.Config{HooksDir: hooksDir, MigrationsDir: migrationsDir, HooksPoolSize: jsAtOnce + ddbAtOnce + 8,
+		OnInit: func(vm *goja.Runtime) { _ = vm.Set("$dtDdb", map[string]any{"get": ddbGet}) }})
 	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{Dir: migrationsDir, Automigrate: false})
 
 	registerKeepStored(app)    // a character save keeps what it didn't mean to change (server/char_keep.go, #362)
@@ -436,6 +439,9 @@ func main() {
 	registerRealtimeGuard(app) // live topics only for single records and the app's own pings (server/realtime_guard.go, #216)
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
+		if c, err := se.App.FindCollectionByNameOrId("characters"); err == nil {
+			charsCollId.Store(c.Id) // the JS gate's D&D Beyond queue knows the collection by id too (server/js_gate.go ddbReader, #400)
+		}
 		// Request bodies: at most 2 MB (a sheet's data is a few hundred KB; own portraits 5 MB, server/portrait.go). PocketBase's own limit is 32 MB, and its
 		// record routes raise it per collection, so a few parallel 30 MB posts could run the 512 MB container out of
 		// memory (security review 29 Oct 2026). This runs before those route limits; the smaller one wins. Backup

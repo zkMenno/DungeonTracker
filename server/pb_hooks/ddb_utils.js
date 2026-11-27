@@ -67,22 +67,20 @@ module.exports.packFor = id => PACKS[id] || "bare";
 //     before any of this, server/js_gate.go lets at most 64 /api/ddb/ requests in at once and the rest wait in Go,
 //     where waiting costs no engine (#213): MAX_AT_ONCE must stay below 64, so the slots above it hand out tickets;
 //   • after D&D Beyond answers 429 or 503, nobody asks again for 60 s (it's struggling or telling us to slow down);
-//   • an 8 s timeout, and a user-agent that says who we are.
-// The answer is read and parsed by PocketBase in Go ($http.send's body and json): far cheaper than parsing it again in
-// the JS engine, and the proxy sends the bytes on untouched. Only the name and campaign are kept, for 5 minutes (the
+//   • the fetch itself is Go's, server/ddb_fetch.go ($dtDdb.get, #400): an 8 s timeout, our user-agent, no cookies, no
+//     redirects followed, the answer read through a cap (never whole into memory), and two fetches of the same path at
+//     once share one request (single-flight).
+// The answer is read and parsed in Go ($dtDdb.get's body and json): far cheaper than parsing it again in the JS
+// engine, and the proxy sends the bytes on untouched. Only the name and campaign are kept, for 5 minutes (the
 // save after a sync needs them); the answer itself is never kept in memory.
 // Load test (tools/test/load-sync.py, 1 CPU, GOMEMLIMIT 384 MiB, D&D Beyond answering in 1 s): see the numbers there.
 const MAX_BYTES = 3000000, FACTS_MS = 5 * 60000, PAUSE_MS = 60000, MAX_AT_ONCE = 48, RATE = 50;
 // Test mode: with DDB_FIXTURES=<dir> set on the PocketBase process (tools/devserver.sh fixtures, CI), D&D Beyond is
-// never asked; <dir>/<id>.json (a saved raw API answer, tools/test/fixtures/ddb/) stands in for it. Returns what
-// $http.send would: { statusCode, body, json }, 404 for an id without a file, so the checks below run unchanged.
-// DDB_URL (load tests only) points the fetch at another server instead, e.g. tools/test/load-sync.py's stand-in.
-// Neither is ever set in production (the Dockerfile and AppInfra don't set them). id is digits only (checked by ddbGet),
-// or <digits>-<digits> for always-prepared spells (checked by alwaysPrepared).
-function ddbFixture(dir, id) {
-  try { const body = $os.readFile(dir + "/" + id + ".json"); return { statusCode: 200, body, json: JSON.parse(toString(body)) }; }
-  catch (_) { return { statusCode: 404, body: [], json: null }; }
-}
+// never asked; <dir>/<fixture>.json (a saved raw API answer, tools/test/fixtures/ddb/) stands in for it, read by
+// $dtDdb.get through the same cap (404 for a missing file), so the checks below run unchanged. DDB_URL (load tests only)
+// points the fetch at another server instead, e.g. tools/test/load-sync.py's stand-in. Neither is ever set in
+// production (the Dockerfile and AppInfra don't set them). The fixture name is digits only (checked by ddbGet), or
+// always-prepared/<digits>-<digits> (checked by alwaysPrepared); server/ddb_fetch.go checks both shapes again.
 // The name, campaign id and campaign name from a D&D Beyond answer. The campaign name (its DM's, on D&D Beyond) names
 // a new campaign table (table_utils.js syncMembership), never the name in a player's stored sheet (audit 11 Nov, #46):
 // control characters become spaces, it's cut to 60 characters, and one that looks like markup is left out.
@@ -109,10 +107,12 @@ function busyTicket(st, msg) {
 // unless only429: one subclass's spells read answering 503 mustn't pause every character sync; review L2), the
 // count of fetches in flight (all busy: a ticket, busyTicket), the 8 s timeout and our user-agent. path is built by
 // the caller from checked digits only, and always goes to character-service.dndbeyond.com (DDB_URL: load tests only);
-// fixture() stands in for the network in tests (DDB_FIXTURES). check(res) runs while the fetch still counts as in
-// flight and returns what the caller gets. A network failure is "D&D Beyond didn't answer".
-function ddbFetch(path, fixture, check, only429) {
-  const st = $app.store(), fixtures = $os.getenv("DDB_FIXTURES"), base = $os.getenv("DDB_URL");   // tests only
+// fixture names the file that stands in for the network in tests (DDB_FIXTURES), max the most bytes read (more is
+// res.tooBig, no body), fresh: don't join a fetch of the same path already under way (single-flight in
+// server/ddb_fetch.go). check(res) runs while the fetch still counts as in flight and returns what the caller gets.
+// A network failure is "D&D Beyond didn't answer".
+function ddbFetch(path, fixture, max, check, only429, fresh) {
+  const st = $app.store();
   if (Date.now() < Number(st.get("ddb-pause") || 0)) throw new TooManyRequestsError("{{plain:server.ddb.slowDown}} Your turn in 30 s.");
   // The count of fetches in flight, kept as "<count>|<last change>", read and changed in one atomic step (setFunc), so a
   // rush of requests starting together can't all read the same count and pass MAX_AT_ONCE (#313, DTS-SEC-001; it was a
@@ -125,10 +125,7 @@ function ddbFetch(path, fixture, check, only429) {
   try {
     let res;
     try {
-      res = fixtures ? fixture(fixtures) : $http.send({
-        url: (base || "https://character-service.dndbeyond.com") + path, method: "GET", timeout: 8,
-        headers: { "accept": "application/json", "user-agent": "DungeonTracker/1.0 (+https://dungeontracker.com)" },
-      });
+      res = $dtDdb.get(path, fixture, max, !!fresh);   // server/ddb_fetch.go
     } catch (_) { throw new BadRequestError("{{plain:server.ddb.dndBeyondDidnT}}"); }
     // only "slow down" (429) and "overloaded" (503) pause everyone: other 5xx can come from one broken sheet, and
     // anyone signed in could ask for that sheet every minute to pause fetches for the whole site
@@ -137,21 +134,24 @@ function ddbFetch(path, fixture, check, only429) {
   }
   finally { st.setFunc("ddb-busy", old => Math.max(0, count(old) - 1) + "|" + Date.now()); }
 }
-// One public character from D&D Beyond: { body (the bytes as sent), json (parsed) }, always fetched fresh.
-// Private, missing or failing sheets and answers over 3 MB become a BadRequestError the player can act on; a busy
-// moment or a pause a 429 the browser retries by itself. Remembers the facts of every good answer for ddbFacts.
-module.exports.ddbGet = function ddbGet(id) {
+// One public character from D&D Beyond: { body (the bytes as sent), json (parsed) }, never from a cache (a fetch of
+// the same character already under way may be shared: single-flight, server/ddb_fetch.go). fresh: the caller needs
+// the sheet as it is from now on (the Verify check, the DM check: the player has just edited it), so it never joins
+// one already under way. Private, missing or failing sheets and answers over 3 MB become a BadRequestError the player
+// can act on; a busy moment or a pause a 429 the browser retries by itself. Remembers the facts of every good answer
+// for ddbFacts.
+module.exports.ddbGet = function ddbGet(id, fresh) {
   id = String(id);
   if (!/^\d{4,12}$/.test(id)) throw new BadRequestError("{{plain:server.ddb.badCharacterId}}");
-  return ddbFetch("/character/v5/character/" + id + "?includeCustomItems=true", dir => ddbFixture(dir, id), res => {
+  return ddbFetch("/character/v5/character/" + id + "?includeCustomItems=true", id, MAX_BYTES, res => {
     if (res.statusCode === 403 || res.statusCode === 401) throw new BadRequestError("{{plain:server.ddb.thisCharacterSheetIsn}}");
     if (res.statusCode === 404) throw new BadRequestError("{{plain:server.ddb.dndBeyondCanT}}");
     if (res.statusCode !== 200) throw new BadRequestError("{{plain:server.ddb.dndBeyondDidnT}}");
-    if (res.body.length > MAX_BYTES) throw new BadRequestError("{{plain:server.ddb.thatCharacterIsToo}}");
+    if (res.tooBig) throw new BadRequestError("{{plain:server.ddb.thatCharacterIsToo}}");
     if (!res.json) throw new BadRequestError("{{plain:server.ddb.dndBeyondDidnT}}");
     $app.store().set("ddbf:" + id, Date.now() + "|" + JSON.stringify(factsOf(res.json)));   // a plain string: hook VMs don't share JS objects
     return { body: res.body, json: res.json };
-  });
+  }, false, fresh);
 };
 
 // ── Always-prepared spells ─────────────────────────────────────────────────────────────────────────────────
@@ -185,9 +185,9 @@ module.exports.alwaysPrepared = function alwaysPrepared(classId, level, userId) 
   if (userId) module.exports.allowFetch(userId);
   let ms = AP_MS;
   const text = ddbFetch("/character/v5/game-data/always-prepared-spells?classId=" + classId + "&classLevel=" + level + "&sharingSetting=2",
-    dir => ddbFixture(dir + "/always-prepared", classId + "-" + level), res => {
+    "always-prepared/" + classId + "-" + level, AP_MAX, res => {
       if (res.statusCode === 400 || res.statusCode === 404) { ms = AP_NONE_MS; return AP_NONE; }
-      if (res.statusCode !== 200 || res.body.length > AP_MAX || !res.json || res.json.success !== true || !Array.isArray(res.json.data))
+      if (res.statusCode !== 200 || res.tooBig || !res.json || res.json.success !== true || !Array.isArray(res.json.data))
         throw new BadRequestError("{{plain:server.ddb.dndBeyondDidnT}}");
       return toString(res.body);
     }, true);
