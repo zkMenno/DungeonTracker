@@ -12,14 +12,13 @@
 // line below and stops if that line changes: keep it as it is.
 
 // ── three.js and the renderer ──────────────────────────────────────────────────────────────────────────────
-// claude.ai sheets load our copy from dungeontracker.com at once (#381, DTE-SEC-002: before, cdnjs without a check of
-// what it sent; now the one place we already trust for the app); the web app serves the same copy (web/three.min.js, r128: works offline
+// The web app serves its own copy (web/three.min.js, r128: works offline
 // and under the app's Content-Security-Policy, which allows scripts from the app's own server only) and loads it at the
 // first roll: window.d3Load(), called when a roll's animation starts (fx, §5) and by d3Ready() below. At 600 KB
 // (119 KB over the wire) it is the biggest file; until #89 it came at the first tap or once the browser was idle, so
 // every sheet open paid for it, rolls or not. The burst before the dice (§5, Normal speed) gives it time; a roll that
 // still gets there first plays the flat dice (diceFx, §5) as it always has, and the next one is 3D.
-(function(){ try { const s = document.createElement('script'); s.src = window.SHEET ? (window.withV ? window.withV('/three.min.js') : '/three.min.js') : 'https://dungeontracker.com/three.min.js'; s.async = true; const go = () => { if (!s.parentNode) document.head.appendChild(s); }; if (!window.SHEET) return go(); window.d3Load = go; } catch(_){} })();
+(function(){ try { const s = document.createElement('script'); s.src = window.withV ? window.withV('/three.min.js') : '/three.min.js'; s.async = true; window.d3Load = () => { if (!s.parentNode) document.head.appendChild(s); }; } catch(_){} })();
 // the shared renderer, scene, camera and canvas, plus caches; failed: WebGL didn't start (don't try again)
 const D3 = { r:null, scene:null, cam:null, canvas:null, geo:{}, tex:{}, failed:false };
 // Dropping a die's materials (#51, 11 Nov): three.js throws a shader program away with the last material that uses it,
@@ -431,7 +430,7 @@ const CD_FINISHES = ['matte', 'glossy', 'metal', 'pearl', 'glass', 'wood', 'ston
 // License (Permanent Marker: Apache 2.0), self-hosted in web/fonts (the CSP is font-src 'self'; @font-face in
 // web/fonts/fonts.css, copyright notices in web/fonts/OFL.txt). Each one is downloaded only when it's used (cdFont, or
 // the maker's picker drawing its buttons), and the service worker then keeps it: none is in the app shell beyond the
-// pirate look's own. claude.ai sheets get the same families from the Google Fonts link in src/head.html. The order
+// pirate look's own. The order
 // here is the picker's. bold: drawn at weight 700 (the files there are 700, or 500 + 700); the others have one
 // weight, 400. scale (optional): the numerals drawn that much bigger, for a font whose digits come out small or
 // thin next to the others (the player's size on top; a numeral too wide still shrinks to fit). A key is lower-case a-z (it's stored with the set, and will travel with shared rolls): never rename
@@ -574,7 +573,7 @@ if (typeof saveUi === 'function') {
     ui.diceBySkin = Object.assign({}, ui.diceBySkin, { [DICE_LOOK]: ui.dice }); saveUi(); }
   // web app: a set picked for this character (☰ → Dice Sets, per look, web/sw-register.js Skin.dice) wins over the
   // device's; a character without one rolls the device's set above
-  const charSet = window.SHEET && window.Skin && window.Skin.dice ? window.Skin.dice(DICE_LOOK) : null;
+  const charSet = window.SHEET && window.Skin && window.Skin.dice ? window.Skin.dice(DICE_LOOK) : null;   // (not in the front page's and DM screen's dice, tools/build.js)
   if (DICE_SETS[charSet]) ui.dice = charSet;
 }
 let DICE_PREVIEW = null;   // a set being previewed from the picker (not selected)

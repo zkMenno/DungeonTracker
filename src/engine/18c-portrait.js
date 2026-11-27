@@ -12,7 +12,7 @@
 const PIC = { busy: false, msg: '' };
 // The row: closed it says which picture is in use; open, a preview and the buttons (primary on the right).
 function portraitRow(open, chev){
-  const S = window.SHEET; if (!S || !S.setPortrait || VIEW) return '';
+  const S = window.SHEET; if (!S.setPortrait || VIEW) return '';
   const own = !!S.portrait, src = own ? S.portrait : AVATAR;
   const sub = own ? '{{menu.portrait.subOwn}}' : src ? '{{menu.portrait.subDdb}}' : '{{menu.portrait.subNone}}';
   const row = '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="portrait" aria-expanded="'+!!open+'"><span class="mico" aria-hidden="true">👤</span>'
@@ -35,7 +35,7 @@ function picReload(){
 }
 // Sends a picked file; a refusal (too big, not a picture, offline) is said under the buttons.
 async function picUpload(file){
-  if (PIC.busy || !window.SHEET || !window.SHEET.setPortrait) return;
+  if (PIC.busy || !window.SHEET.setPortrait) return;
   PIC.busy = true; PIC.msg = '{{plain:menu.portrait.sending}}'; paintMenu();
   try { await window.SHEET.setPortrait(file); PIC.msg = '{{plain:menu.portrait.saved}}'; paintMenu(); picReload(); }
   catch(e) { PIC.busy = false; PIC.msg = (e && e.message) || '{{plain:menu.portrait.failed}}'; paintMenu(); }

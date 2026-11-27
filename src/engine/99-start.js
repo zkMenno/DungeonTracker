@@ -22,9 +22,9 @@ render();
 unitWatch(); unitPass();   // feet and pounds, when chosen (§3b)
 bootStore();
 // web app: what changed after a sync, else (at most hourly) whether D&D Beyond has a newer version
-if (window.SHEET && !VIEW) { syncChangedCard(); if (!$('#syncnudge')) setTimeout(syncCheck, 2500); }
+if (!VIEW) { syncChangedCard(); if (!$('#syncnudge')) setTimeout(syncCheck, 2500); }
 // which display settings this device uses, anonymously, at most weekly (§98; web app only, off with "Count my visits")
-if (window.SHEET && !VIEW) setTimeout(sendPrefStats, 20000);
+if (!VIEW) setTimeout(sendPrefStats, 20000);
 // First-time tips, in parts (web app, your own sheet or a try-out sheet; #82). Each part is a few short pointers in a card
 // at the bottom, shown the first time the player meets that part of the sheet:
 //   1 Your sheet: the first time this device opens a sheet (tiles, the Core stats drawer, rolling, ☰ → Sync and its
@@ -35,7 +35,7 @@ if (window.SHEET && !VIEW) setTimeout(sendPrefStats, 20000);
 // Each tip outlines what it talks about (the spotlight below), or shows on its own when that isn't on screen. Next steps
 // through; the last step or "Skip tips" ends that part for good on this device. Seen parts are the digits in dt-tips
 // ("1" from before the parts existed still means part 1 was seen). ☰ → Help → Tips plays any part again (§18).
-// Not on a shared sheet (read-only) or the claude.ai sheets. Nothing blocks the sheet meanwhile.
+// Not on a shared sheet (read-only) or a copy. Nothing blocks the sheet meanwhile.
 // (The Core stats, sort and Sync-sections steps came with #96, once #77, #79, #80 and #95 had landed.)
 // (var and function declarations, not const: the menu (§18) can be drawn before this section has run)
 var TIP_PARTS = {
@@ -48,7 +48,7 @@ var TIP_PARTS = {
     ['{{plain:sheet.tips.b3title}}', '{{sheet.tips.b3}}', '[data-tab="notes"]']]]
 };
 // may this sheet show tips at all; which parts this device has seen; mark one seen
-function tipsOk(){ return !!(window.SHEET && !VIEW && !window.SHEET.copy); }
+function tipsOk(){ return !!(!VIEW && !window.SHEET.copy); }
 function tipsSeen(){ try { return localStorage.getItem('dt-tips') || ''; } catch (_) { return '123'; } }
 function tipsMark(n){ try { const s = tipsSeen(); if (!s.includes(n)) localStorage.setItem('dt-tips', s + n); } catch (_) {} }
 var tipPart = 0;   // the part on screen (0: none)

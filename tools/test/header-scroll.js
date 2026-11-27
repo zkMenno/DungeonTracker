@@ -6,7 +6,7 @@
 // the page landing just under the visible header.
 // Run: node tools/test/header-scroll.js (after the build), or via bash tools/test.sh sheets.
 const path = require('path');
-const { check, withBrowser, offlineExternal, DIST } = require('./lib');
+const { check, withBrowser, offlineExternal, DIST, url } = require('./lib');
 
 async function sheet(browser, w, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: opts.h || 760 }, isMobile: w < 1000, hasTouch: w < 1000, serviceWorkers: 'block',
@@ -19,7 +19,7 @@ async function sheet(browser, w, opts = {}) {
   // layout shifts not caused by input, from the start
   await ctx.addInitScript(() => { window._cls = 0; try { new PerformanceObserver(l => l.getEntries().forEach(e => { if (!e.hadRecentInput) window._cls += e.value; })).observe({ type: 'layout-shift', buffered: true }); } catch (_) {} });
   const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.setDefaultTimeout(8000);
-  await p.goto('file://' + path.join(DIST, 'trial-brute.html')); await p.waitForTimeout(900);
+  await p.goto(url(path.join(DIST, 'trial-brute.html'))); await p.waitForTimeout(900);
   if (opts.name) await p.evaluate(n => { DATA.name = n; render(); }, opts.name);
   if (opts.bottom) await p.evaluate(() => setTabBar('bottom'));
   await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300);

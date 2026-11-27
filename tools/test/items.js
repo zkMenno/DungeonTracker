@@ -5,7 +5,7 @@
 // separately and one entered in D&D Beyond (only one goes), and the cap of 50 (Add item and Found something? say to
 // enter some in D&D Beyond; counters and coins still work), with the tracker's size at the cap.
 // Run: node tools/test/items.js (after node tools/build.js), or as part of bash tools/test.sh sheets. Uses the built
-// claude.ai sheets in dist/claude through lib.js; prints PASS/FAIL per check and exits non-zero on a failure.
+// test sheets (the web app's sheet) through lib.js; prints PASS/FAIL per check and exits non-zero on a failure.
 const fs = require('fs'), path = require('path');
 const { check, withBrowser, openSheet, shot, fixtureSheet, wait, DIST, OUT } = require('./lib');
 const ADD_MAX_LIVE = 60;   // (§2 ADD_MAX.live: what a merge may hold)

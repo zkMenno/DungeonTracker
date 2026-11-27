@@ -20,7 +20,7 @@
 
 // ── Feature switch ─────────────────────────────────────────────────────────────────────────────────────────
 // Staging and live run the same build, so features that aren't released yet are switched on by the address the app
-// is opened at: the staging site and local development. claude.ai sheets have no window.SHEET and never get them.
+// is opened at: the staging site and local development.
 // True for a host name where preview features are on: staging.dungeontracker.com, localhost, 127.0.0.1, *.localhost.
 function previewHost(h){
   h = String(h || '').toLowerCase();
@@ -31,7 +31,7 @@ function previewHost(h){
 // Tests may switch a feature on directly: FEATURES.throwDice = true.
 const FEATURES = {
   preview: previewHost(location.hostname),   // staging and local: where the next preview feature goes first
-  throwDice: !!window.SHEET,
+  throwDice: !!window.SHEET,   // every sheet; off where this file is built into the front page's dice (no window.SHEET)
 };
 
 // ── The setting ────────────────────────────────────────────────────────────────────────────────────────────

@@ -5,7 +5,7 @@
    Handouts list until the DM removes it. So at a table (§23's SR.table) this sheet listens to the table's handouts
    (window.SHEET.handouts, web/sheet-boot.js: the server's ping dt/handouts/<table>, then a read through the rule): one
    the DM shows (or shows again) while the sheet is open opens over it at once; ☰ → 📜 Handouts lists them all.
-   Without a table (claude.ai sheets, try-out, shared or copied sheets) nothing here runs.
+   Without a table (try-out, shared or copied sheets) nothing here runs.
    Defines: HO, hoListen, hoMenuRow, hoOpen, hoList. Relies on: SR (§23), window.SHEET, esc, $ (§2), menuOpen and
    toggleMenu (§18). Called from srListen (§23) whenever the table changes.
    ============================================================================ */

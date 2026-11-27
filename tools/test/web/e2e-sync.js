@@ -214,11 +214,6 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await p.reload(); await p.waitForSelector('#vitals'); await p.waitForTimeout(2500);
   await p.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); });
   const FAR = '2099-01-01T00:00:00.000Z';
-  // a Move code from another sheet that did a sync of some parts: its part doesn't come along
-  const mcode = await p.evaluate(far => { const st = JSON.parse(JSON.stringify(S)); st.part = far; return MOVE_TAG + JSON.stringify({ ddb: DATA.id, name: DATA.name, syncedAt: DATA.syncedAt, at: Date.now(), state: st, notes: [] }); }, FAR);
-  await p.evaluate(() => { moveIn(); }); await p.waitForSelector('#movepaste'); await p.fill('#movepaste', mcode); await p.click('.mbtns [data-m="1"]');
-  await p.waitForSelector('.modal h3'); await p.click('.mbtns [data-m="1"]'); await watch.saved(p);
-  ok('a Move code with another sheet\'s part: the tracker keeps this sheet\'s own', await p.evaluate(() => S.part === (DATA.partAt || '')));
   // a stored tracker claiming a sync of some parts the server never got (changed under the page)
   let loads = 0; p.on('load', () => { loads++; });
   await p.evaluate(() => { try { sessionStorage.removeItem('synced-reload'); } catch (_) {} });

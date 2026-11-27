@@ -1,7 +1,7 @@
 /* ============================================================================
    ENGINE STYLES (src/app.css): every sheet's layout and components, theme-agnostic.
-   Colours, fonts and textures come from the tokens in src/theme.css (and the looks' skins.css in the web app, built from src/looks/). Inlined as
-   <style id="css"> in the claude.ai sheets, served as /engine/app.css in the web app (web/sheet.css adds a little).
+   Colours, fonts and textures come from the tokens in src/theme.css (and the looks' skins.css in the web app, built from src/looks/). Served as
+   /engine/app.css (web/sheet.css adds a little).
    Layout: sticky header (name, vitals tiles, tab strip) over the panels. Desktop (1040px+) mirrors D&D Beyond:
    abilities and saves | skills | the tabbed panel. Phones show one panel at a time.
    Breakpoints: 700px (wider phones, tablets), 1040px (desktop; with pointer:fine for mouse-only changes), 1300px+.
@@ -1786,7 +1786,7 @@ h3 .emo{font-size:.9em}
 .helpq{position:relative;flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--brass) 70%,var(--line));
   color:var(--brass);font:700 .95rem/1 var(--f-body,inherit);text-decoration:none;align-self:center;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
   transition:background-color .15s,color .15s,transform var(--t-press) var(--ease-out)}
-.helpq::before{content:"";position:absolute;inset:-9px}
+.helpq::before{content:"";position:absolute;inset:-10px}   /* a 44 px tap area round the 26 px circle (its 1.5 px border inside it); -9 px left 42 (sheet-a11y, #397) */
 .helpq:active{transform:scale(.92);background:color-mix(in srgb,var(--brass) 25%,transparent)}
 .helpq:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 @media (hover:hover) and (pointer:fine){ .helpq:hover{background:var(--brass);color:var(--bg)} }

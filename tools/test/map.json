@@ -1,10 +1,10 @@
 {
-  "_about": "Which tests a changed file needs (tools/test/affected.js, `bash tools/test.sh affected`). Each rule: file globs (** any folders, * within one) → test names. A name may be a pattern (e2e-board*) or a group: @sheets (the claude.ai sheet tests), @server (the server tests, no browser), @web (the web e2e tests), @all. A file that matches no rule runs the full suite: when you add a file in a new place, add a rule. A changed test file runs itself. `needs`: a test that only works after another in the same run (fixed accounts); the runner runs that one first. `smoke` is the smoke level, and every affected run includes it.",
+  "_about": "Which tests a changed file needs (tools/test/affected.js, `bash tools/test.sh affected`). Each rule: file globs (** any folders, * within one) → test names. A name may be a pattern (e2e-board*) or a group: @sheets (the sheet tests: the web app's sheet without a server, tools/test/lib.js), @server (the server tests, no browser), @web (the web e2e tests), @all. A file that matches no rule runs the full suite: when you add a file in a new place, add a rule. A changed test file runs itself. `needs`: a test that only works after another in the same run (fixed accounts); the runner runs that one first. `smoke` is the smoke level, and every affected run includes it.",
   "smoke": ["smoke", "roll-card", "sync-live", "apitest", "rolltest", "e2e", "e2e-sync", "e2e-rolls", "e2e-tables", "e2e-dm", "e2e-offline"],
   "needs": { "e2e-items": ["e2e"], "rolltest": ["apitest"] },
   "notTests": {
     "_about": "Files in tools/test/ and tools/test/web/ that no level runs on purpose: helpers, tools and opt-in runs. Every other file there must be in a tools/test.sh level, or the lint fails (node tools/test/affected.js orphans, #391).",
-    "lib.js": "helpers for the sheet tests", "pick.js": "helpers for the Sync window (partial-sync, e2e-sync)",
+    "lib.js": "helpers for the sheet tests", "sheet-boot-test.js": "the sheet tests' boot script, served by lib.js", "pick.js": "helpers for the Sync window (partial-sync, e2e-sync)",
     "fuzz-mutate.js": "the seeded mutations fuzz-sheet uses", "sleep-audit.js": "measures a test's fixed sleeps, loaded by hand with NODE_OPTIONS (#364)",
     "engine-diff.js": "the old engine as oracle for refactors, run by hand (#191)", "polish.sh": "the polish-phase suite, its own runner (tools/test/polish/)",
     "load-night.py": "load test by hand before a big evening", "load-notes.py": "load test by hand", "load-rolls.py": "load test by hand", "load-sync.py": "load test by hand",
@@ -20,7 +20,7 @@
     { "files": ["tools/test/expect.json", "tools/test/pick.js"], "tests": ["@sheets"] },
 
     { "files": ["src/engine/**", "src/classes.js", "src/themes.js", "packs/**", "data/*.json", "src/icons.json", "src/icons.svg"], "tests": ["@sheets", "e2e", "e2e-items", "e2e-sync", "e2e-sync-elsewhere", "e2e-rolls", "e2e-hproll", "e2e-typedroll", "e2e-theirdice", "e2e-aim", "e2e-worstcase", "e2e-offline", "e2e-security", "e2e-ux", "e2e-signedin"] },
-    { "files": ["src/engine/21-sync.js", "src/engine/22-move.js"], "tests": ["e2e-merge", "e2e-move", "e2e-retry", "e2e-copy", "playrevtest"] },
+    { "files": ["src/engine/21-sync.js"], "tests": ["e2e-merge", "e2e-retry", "e2e-copy", "playrevtest"] },
     { "files": ["src/engine/03-play-state.js"], "tests": ["e2e-retry", "e2e-notequeue", "e2e-signin-save", "playrevtest", "e2e-signout"] },
     { "files": ["src/engine/23-shared-rolls.js", "src/engine/23b-turns.js", "src/engine/23c-handouts.js", "src/dm-dice-api.js"], "tests": ["e2e-tables", "e2e-turns", "e2e-dminit", "e2e-hiddenrolls", "e2e-handouts", "e2e-dm", "rolltest", "turntest", "rollowntest", "e2e-aim"] },
     { "files": ["src/engine/06-3d-dice.js", "src/engine/06b-throw-dice.js", "src/engine/06d-sounds.js", "src/engine/18b-dice-maker.js", "src/dice-standalone.js", "src/home-dice-api.js", "src/bgdice.html"], "tests": ["home-dice", "dice-custom", "throw", "sounds", "dice-nowebgl", "e2e-home320"] },

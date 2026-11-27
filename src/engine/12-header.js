@@ -371,7 +371,7 @@ try { document.fonts.addEventListener('loadingdone', FONTS_DONE); } catch (_) { 
 // ── Full screen ────────────────────────────────────────────────────────────────────────────────────────────
 // The full-screen button left of ☰ (Menno, 8 Nov): the sheet fills the whole screen, without the browser's bars, at
 // the table. Only where the browser can do it (Chrome and others on Android and computers; iPhone browsers have no
-// element full screen, and a claude.ai sheet's frame may not allow it) and not when the sheet already runs as an
+// element full screen) and not when the sheet already runs as an
 // installed app (the manifest's display: standalone, or iOS's home-screen mode), where there are no bars to hide.
 // Browsers only go full screen from a tap, so it never starts by itself. <html> is what goes full screen, so
 // everything fixed (the roll card, toasts, ↕ Sections, menus, dialogs) stays inside it and keeps working.
@@ -403,14 +403,14 @@ function fsBtn(){
 // ← Sheet comes back here (dt-board-back on this device). Not on shared sheets, private copies or the try-out sheets.
 // The tables arrive after the first render (srBoot, §23, asks window.SHEET.tables()), so the button is painted again
 // once that answer is in (the wrapper below), and its address follows the table picked at the moment it's tapped.
-function boardTable(){ try { return SR.table && !VIEW && window.SHEET && !window.SHEET.copy && !window.SHEET.trial && /^[a-z0-9]{15}$/.test(SR.table.id) ? SR.table : null; } catch (_) { return null; } }
+function boardTable(){ try { return SR.table && !VIEW && !window.SHEET.copy && !window.SHEET.trial && /^[a-z0-9]{15}$/.test(SR.table.id) ? SR.table : null; } catch (_) { return null; } }
 function boardBtn(){
   const t = boardTable();
   if (!t) return '<span id="boardbtn" hidden></span>';
   return '<a class="btn menubtn boardbtn" id="boardbtn" href="/board/'+t.id+'" aria-label="{{attr:board.sheet.openLabel}}" title="{{attr:board.sheet.open}}" style="text-decoration:none"><span aria-hidden="true">🗺️</span></a>';
 }
 function paintBoardBtn(){ const b = $('#boardbtn'); if (!b) return; const h = boardBtn(); if (b.outerHTML !== h) { b.outerHTML = h; fitHdr(true); } }
-if (window.SHEET && typeof window.SHEET.tables === 'function') {
+if (typeof window.SHEET.tables === 'function') {
   const askTables = window.SHEET.tables;
   // (and the Spells tab's 📍 Place on board buttons, §8b, which also need the table: drawn again once it's known)
   let hadTable = !!boardTable();

@@ -6,7 +6,7 @@
 // inset (ordinary browser) changes nothing.
 // Run: node tools/test/notch-gap.js (after the build), or via bash tools/test.sh sheets.
 const path = require('path');
-const { check, withBrowser, offlineExternal, DIST } = require('./lib');
+const { check, withBrowser, offlineExternal, DIST, url } = require('./lib');
 
 async function sheet(browser, inset) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
@@ -14,7 +14,7 @@ async function sheet(browser, inset) {
   await ctx.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
   const p = await ctx.newPage(); p.setDefaultTimeout(8000);
   if (inset) { const s = await ctx.newCDPSession(p); await s.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: inset, topMax: inset } }); }
-  await p.goto('file://' + path.join(DIST, 'trial-brute.html')); await p.waitForTimeout(900);
+  await p.goto(url(path.join(DIST, 'trial-brute.html'))); await p.waitForTimeout(900);
   await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300);
   p.close2 = () => ctx.close();
   return p;
