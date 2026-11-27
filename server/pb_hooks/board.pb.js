@@ -55,7 +55,7 @@ routerAdd("POST", "/api/board/move", (e) => {
   if (!many && typeof b.id !== "string") throw new BadRequestError("board: bad token");
   let rec = null, why = "", fr = null, isDmOut = false;
   $app.runInTransaction(tx => {
-    const T = tx.findRecordById("tables", at.t.id), isDm = !at.guest && B.dmLike(T, at.me);
+    const T = tx.findRecordById("tables", at.t.id), isDm = !at.guest && B.dmLike(T, at.me, tx);
     if (!isDm && !B.atTable(tx, T.id, at)) { why = "gone"; return; }
     rec = B.boardOf(tx, T.id, false);
     if (!rec) { why = "noToken"; return; }
@@ -123,7 +123,7 @@ routerAdd("POST", "/api/board/layout", (e) => {
   let rec = null, bad = "", gone = false, fr = null;
   try { $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", at.t.id);
-    if (at.screen ? !B.atTable(tx, T.id, at) : !B.dmLike(T, at.me)) { gone = true; return; }
+    if (at.screen ? !B.atTable(tx, T.id, at) : !B.dmLike(T, at.me, tx)) { gone = true; return; }
     rec = B.boardOf(tx, T.id, true);
     fr = B.fightRec(tx, T.id);
     // a central screen (#389, the 26 Nov review): the DM's lock holds for the grid and the maps too, and while a shown
@@ -318,7 +318,7 @@ routerAdd("POST", "/api/board/fx", (e) => {
   const AZ = "abcdefghijklmnopqrstuvwxyz0123456789", newId = p => p + $security.randomStringWithAlphabet(8, AZ);
   let rec = null, why = "", bad = "";
   $app.runInTransaction(tx => {
-    const T = tx.findRecordById("tables", at.t.id), isDm = !at.guest && B.dmLike(T, at.me), screen = at.screen && B.atTable(tx, T.id, at);
+    const T = tx.findRecordById("tables", at.t.id), isDm = !at.guest && B.dmLike(T, at.me, tx), screen = at.screen && B.atTable(tx, T.id, at);
     const mine = at.guest ? [] : tx.findRecordsByFilter("memberships", "table = {:t} && user = {:me}", "", 0, 0, { t: T.id, me: at.me }).map(m => m.getString("character"));
     if (!isDm && !screen && !mine.length) { why = "gone"; return; }
     if (screen && op !== "remove" && op !== "move") { why = "fxNotYours"; return; }   // a screen moves or removes spell areas (#292), never casts
@@ -386,7 +386,7 @@ routerAdd("POST", "/api/board/cover", (e) => {
   const AZ = "abcdefghijklmnopqrstuvwxyz0123456789";
   let rec = null, why = "", bad = "";
   $app.runInTransaction(tx => {
-    const T = tx.findRecordById("tables", at.t.id), isDm = !at.guest && B.dmLike(T, at.me);
+    const T = tx.findRecordById("tables", at.t.id), isDm = !at.guest && B.dmLike(T, at.me, tx);
     if (!isDm && !B.atTable(tx, T.id, at)) { why = "gone"; return; }
     const screen = !!at.screen;   // the central screen places, moves and removes cover shapes (#292)
     if ((why = C.mayCover(op, { isDm, screen }, false) || "")) return;   // the DM's ops first: a player never learns more
@@ -433,7 +433,7 @@ routerAdd("POST", "/api/board/fog", (e) => {
   let rec = null, bad = "", gone = false, fr = null;
   try { $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", at.t.id);
-    if (!B.dmLike(T, at.me)) { gone = true; return; }
+    if (!B.dmLike(T, at.me, tx)) { gone = true; return; }
     rec = B.boardOf(tx, T.id, false);
     if (!rec) { bad = "board fog: no board"; throw ROLLBACK; }
     const ms = B.mapsIn(tx, rec.id);
@@ -485,7 +485,7 @@ routerAdd("POST", "/api/board/name", (e) => {
   const raw = b.n.replace(/\s+/g, " ").trim();
   let rec = null, why = "";
   $app.runInTransaction(tx => {
-    const T = tx.findRecordById("tables", at.t.id), isDm = (!at.guest && B.dmLike(T, at.me)) || (at.screen && B.atTable(tx, T.id, at));
+    const T = tx.findRecordById("tables", at.t.id), isDm = (!at.guest && B.dmLike(T, at.me, tx)) || (at.screen && B.atTable(tx, T.id, at));
     const mine = at.guest ? [] : tx.findRecordsByFilter("memberships", "table = {:t} && user = {:me}", "", 0, 0, { t: T.id, me: at.me }).map(m => m.getString("character"));
     if (!isDm && !mine.length) { why = "gone"; return; }
     rec = B.boardOf(tx, T.id, false);

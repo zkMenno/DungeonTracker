@@ -6,7 +6,7 @@
 //   atTable(app, tableId, at): the same check again inside a write's transaction.
 //   makeLink(e), endLink(e), linkStatus(e), join(e), joinWait(e), allowScreen(e): the board link routes (#240, decision 4;
 //     board.pb.js); since #292 one screen a link, let in only after Allow, and spectator links (kind "spectator").
-//   dmLike(T, uid): the table's DM or its co-DM (#292); codmOnLeave(app, membership) clears a co-DM who left. Since #266 any
+//   dmLike(T, uid, app?): the table's DM or its seated co-DM (#292, #410); codmOnLeave(app, membership) clears a co-DM who left. Since #266 any
 //     seated player hosts a link too, and the DM ends any; linksOnLeave(app, membership) ends a leaving host's links,
 //     linksOnDmChange(app, table, oldDm) an old DM's (#272).
 //   boardOf(app, tableId, make): the table's board record (made with an empty layout when make and there's none).
@@ -61,7 +61,15 @@ const seated = (app, tableId, me) => { try { app.findFirstRecordByFilter("member
 // The co-DM (#292, Menno 19 Nov: "the DM names one; everything except removing the DM"): tables.codm, a player seated
 // at the table. dmLike: the table's DM, or its co-DM while the table has a DM. Every DM check of the board goes through
 // it; naming or removing a co-DM and anything that changes who the DM is stay the DM's own (table.pb.js).
-const dmLike = (T, uid) => !!uid && !!T && !!T.getString("dm") && (T.getString("dm") === uid || T.getString("codm") === uid);
+// The co-DM only while seated (#410 item 1, as board_maps.go dmLike and the read rules): if the leave clean-up
+// (codmOnLeave) ever failed, tables.codm alone no longer counts. app: the transaction when inside one (else $app).
+const dmLike = (T, uid, app) => {
+  if (!uid || !T || !T.getString("dm")) return false;
+  if (T.getString("dm") === uid) return true;
+  if (T.getString("codm") !== uid) return false;
+  const a = app || (typeof $app === "undefined" ? null : $app);
+  return !!a && seated(a, T.id, uid);
+};
 // A screen's kind (#292): "spectator" (view-only, for a stream) or a central screen (anything else, the older tablets)
 const SPECTATOR = "spectator";
 const isSpectator = auth => isGuest(auth) && auth.getString("kind") === SPECTATOR;
@@ -291,7 +299,7 @@ function history(e, dir) {
   const at = access(e);
   let rec = null, why = "", done = null, fr = null, isDmOut = false;
   $app.runInTransaction(tx => {
-    const T = tx.findRecordById("tables", at.t.id), isDm = !at.guest && dmLike(T, at.me);
+    const T = tx.findRecordById("tables", at.t.id), isDm = !at.guest && dmLike(T, at.me, tx);
     if (!isDm && !atTable(tx, T.id, at)) { why = "gone"; return; }
     rec = boardOf(tx, T.id, false);
     if (!rec) return;
@@ -343,7 +351,7 @@ function size(e) {
   if (typeof b.id !== "string") throw new BadRequestError("board: bad token");
   let rec = null, why = "", fr = null, isDmOut = false;
   $app.runInTransaction(tx => {
-    const T = tx.findRecordById("tables", at.t.id), isDm = dmLike(T, at.me);   // the DM or the co-DM (#292, merged with #347)
+    const T = tx.findRecordById("tables", at.t.id), isDm = dmLike(T, at.me, tx);   // the DM or the co-DM (#292, merged with #347)
     if (!isDm && !atTable(tx, T.id, at)) { why = "gone"; return; }
     rec = boardOf(tx, T.id, false);
     if (!rec) { why = "noToken"; return; }
@@ -622,7 +630,7 @@ function dmHp(e) {
   let out = null, why = "";
   try { $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", at.t.id);
-    if (!dmLike(T, at.me)) { why = "gone"; return; }
+    if (!dmLike(T, at.me, tx)) { why = "gone"; return; }
     try { tx.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: T.id, c: cid }); } catch (_) { why = "gone"; return; }
     const f = sheetFacts(tx, cid);
     if (f && f.priv) { why = "private"; return; }   // a Private sheet: the DM changes nothing in it (#369, privacy page "dmWhy")
