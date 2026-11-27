@@ -68,12 +68,52 @@ var (
 	rtAnonBusy    = 4    // the same, once the site holds rtAnonAll of them
 )
 
-// rtOpen: the live connections open right now, by address key. rtMu guards it.
+// rtOpen: the live connections open right now, by address key. rtAcct: the connections each account has signed into
+// (key acctKey; entries go when the connection closes, rtLeave), so a subscribe reads only that account's connections
+// instead of copying every one on the site (#399: 0.3–0.45 ms and 167 KB per subscribe at 3,000 connections before).
+// An entry whose sign-in PocketBase later cleared (a password change, a deleted account) stays until it closes; the
+// counting re-checks each one's sign-in. rtMu guards all three.
 var (
-	rtMu   sync.Mutex
-	rtOpen = map[string]map[subscriptions.Client]struct{}{}
-	rtN    int
+	rtMu     sync.Mutex
+	rtOpen   = map[string]map[subscriptions.Client]struct{}{}
+	rtN      int
+	rtAcct   = map[string]map[subscriptions.Client]struct{}{}
+	rtAcctOf = map[subscriptions.Client]string{} // the other way round: which rtAcct entry a connection is in
 )
+
+// acctKey: the key of account a in rtAcct.
+func acctKey(a *core.Record) string { return a.Collection().Id + "/" + a.Id }
+
+// rtSignIn notes that connection c is signed into account a (after a subscribe went through).
+func rtSignIn(a *core.Record, c subscriptions.Client) {
+	rtMu.Lock()
+	defer rtMu.Unlock()
+	k := acctKey(a)
+	if was, ok := rtAcctOf[c]; ok && was != k { // signed in again after PocketBase cleared its sign-in
+		rtUnindex(c)
+	}
+	rtAcctOf[c] = k
+	if rtAcct[k] == nil {
+		rtAcct[k] = map[subscriptions.Client]struct{}{}
+	}
+	rtAcct[k][c] = struct{}{}
+}
+
+// rtAccountConns: account a's other live connections still signed into it (not c, not closed).
+func rtAccountConns(a *core.Record, c subscriptions.Client) []subscriptions.Client {
+	rtMu.Lock()
+	defer rtMu.Unlock()
+	var out []subscriptions.Client
+	for o := range rtAcct[acctKey(a)] {
+		if o == c || o.IsDiscarded() {
+			continue
+		}
+		if b, _ := o.Get(apis.RealtimeClientAuthKey).(*core.Record); b != nil && b.Id == a.Id && b.Collection().Id == a.Collection().Id {
+			out = append(out, o)
+		}
+	}
+	return out
+}
 
 // signedIn: someone has signed into connection c (its subscribe carried a sign-in).
 func signedIn(c subscriptions.Client) bool {
@@ -131,6 +171,22 @@ func rtLeave(key string, c subscriptions.Client) {
 		}
 		if len(mine) == 0 {
 			delete(rtOpen, key)
+		}
+	}
+	rtUnindex(c)
+}
+
+// rtUnindex takes connection c out of rtAcct. rtMu held.
+func rtUnindex(c subscriptions.Client) {
+	k, ok := rtAcctOf[c]
+	if !ok {
+		return
+	}
+	delete(rtAcctOf, c)
+	if set := rtAcct[k]; set != nil {
+		delete(set, c)
+		if len(set) == 0 {
+			delete(rtAcct, k)
 		}
 	}
 }
@@ -193,16 +249,9 @@ func guardSubscribe(e *core.RealtimeSubscribeRequestEvent) error {
 		}
 		seen[b] = true
 	}
-	var mine []subscriptions.Client // this account's other live connections, read once
+	var mine []subscriptions.Client // this account's other live connections, read once (from rtAcct, #399)
 	if e.Auth != nil {
-		for _, c := range e.App.SubscriptionsBroker().Clients() {
-			if c == e.Client || c.IsDiscarded() {
-				continue
-			}
-			if a, _ := c.Get(apis.RealtimeClientAuthKey).(*core.Record); a != nil && a.Id == e.Auth.Id && a.Collection().Id == e.Auth.Collection().Id {
-				mine = append(mine, c)
-			}
-		}
+		mine = rtAccountConns(e.Auth, e.Client)
 	}
 	if e.Auth != nil && len(mine) >= perAccountConns {
 		// this subscribe would sign one more connection into the account (one already signed in as it re-subscribes)
@@ -234,7 +283,13 @@ func guardSubscribe(e *core.RealtimeSubscribeRequestEvent) error {
 		keep = append(keep, t)
 	}
 	e.Subscriptions = keep
-	return e.Next()
+	if err := e.Next(); err != nil {
+		return err
+	}
+	if e.Auth != nil {
+		rtSignIn(e.Auth, e.Client)
+	}
+	return nil
 }
 
 // hasTopic: subs (a client's subscriptions, each maybe with "?options=…") holds topic base.
