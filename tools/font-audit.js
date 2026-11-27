@@ -100,7 +100,7 @@ function scan([ref, keep]) {
     ['tips', '/try.html?c=brute', false, null, { tips: true }],
     ['home', '/', true, async (p, audit) => {
       await p.click('#tmbtn'); await p.waitForTimeout(500); await audit('☰ menu'); await p.click('#tmbtn'); await p.waitForTimeout(300);
-      await tabNamed('Party')(p); await p.waitForTimeout(500); await audit('party tab (invite, DM)');
+      await p.click('[data-hometab=party]'); await p.waitForTimeout(500); await audit('campaigns tab (invite, DM)');   // (the Party tab is Campaigns since #321)
       await accountTab(p); await p.waitForTimeout(500); await audit('account tab');
       await p.evaluate(() => { for (const b of document.querySelectorAll('#secem,#secpw')) b.click(); }); await p.waitForTimeout(500); await audit('sign-in & security open');
       await p.evaluate(() => { askYes('Remove Discord?', 'You can still roll in with your email. You can link Discord again any time.', 'Remove'); }); await p.waitForTimeout(500); await audit('askYes'); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
@@ -110,7 +110,11 @@ function scan([ref, keep]) {
       await p.evaluate(() => { const u = pb.authStore.record.username; document.querySelector('#delname').value = u; }); await p.click('#delgo'); await p.waitForTimeout(400); await audit('delete account step 2');
     }],
     ['dm', '/dm.html', true, async (p, audit) => {
-      await p.evaluate(() => { document.querySelector('#dmmake').open = true; }); await p.fill('#dmname', 'Thursday fight club'); await p.click('#dmmakego');
+      // a new DM makes a table (the phone run); the laptop run finds it already made. Its code is on ⚙️ Settings
+      // (the DM screen's tabs since batch m)
+      await p.waitForSelector('#dmmake, #dmt-settings');
+      if (await p.$('#dmmake')) { await p.evaluate(() => { document.querySelector('#dmmake').open = true; }); await p.fill('#dmname', 'Thursday fight club'); await p.click('#dmmakego'); }
+      await p.waitForSelector('#dmt-settings'); await p.click('#dmt-settings');
       await p.waitForSelector('.dmtable code'); await p.waitForTimeout(800); await audit('with a table');
       DMCODE = await p.evaluate(() => document.querySelector('.dmtable code').textContent);
     }],

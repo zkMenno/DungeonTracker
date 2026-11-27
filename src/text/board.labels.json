@@ -29,7 +29,9 @@
     ],
     "reconnecting": "Pill while the connection is down",
     "fullScreen": "Hover text and screen-reader label of the top bar's full-screen button (right side; not on iPhones or installed apps)",
-    "leaveFullScreen": "The same button while the board is full screen"
+    "leaveFullScreen": "The same button while the board is full screen",
+    "dmScreen": "Board top bar: the back button's name when it leads to the DM screen (← DM screen)",
+    "home": "Board top bar: the back button's name when it leads to the home page (← Home)"
   },
   "bar": {
     "_": [

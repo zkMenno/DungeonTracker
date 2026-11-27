@@ -93,7 +93,9 @@
     "signOutWithUnsent": "Leave the table with unsent changes?",
     "signOutAnyway": "Leave anyway",
     "unsentOne": "{n} change on this device hasn’t reached the server yet (made offline). Go online and open the sheet first to send it, or sign out and lose it.",
-    "unsentMany": "{n} changes on this device haven’t reached the server yet (made offline). Go online and open the sheet first to send them, or sign out and lose them."
+    "unsentMany": "{n} changes on this device haven’t reached the server yet (made offline). Go online and open the sheet first to send them, or sign out and lose them.",
+    "account": "Account and your data",
+    "accountSub": "Your username, password, units, download or delete"
   },
   "login": {
     "thisCodeHasRun": "<b>This code has run out.</b> Send a new one.",
@@ -263,7 +265,9 @@
     "unlinkYes": "Remove",
     "unlinked": "{name} removed",
     "unlinkedText": "That login can’t be used for this account any more.",
-    "unlinkRelay": "Your account’s email is Apple’s hidden address, so sign-in codes reach you only through Apple. Set a password first, or keep Apple."
+    "unlinkRelay": "Your account’s email is Apple’s hidden address, so sign-in codes reach you only through Apple. Set a password first, or keep Apple.",
+    "unameAutoNow": "Your sheet links use {name}, a name made up for you. Pick your own on the Characters tab.",
+    "unameAutoGo": "Choose my username"
   },
   "help": {
     "helpFeedback": "Help & feedback",

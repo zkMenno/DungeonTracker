@@ -101,7 +101,9 @@
     "signOutWithUnsent": "Text: Sign out with unsent changes?",
     "signOutAnyway": "Text: Sign out anyway",
     "unsentOne": "Question before signing out: one unsent change",
-    "unsentMany": "Question before signing out: unsent changes"
+    "unsentMany": "Question before signing out: unsent changes",
+    "account": "Home ☰ menu: the link to the Account tab (title)",
+    "accountSub": "Home ☰ menu: the link to the Account tab (line under it)"
   },
   "login": {
     "_": [
@@ -296,7 +298,9 @@
     "unlinkYes": "Confirm box button",
     "unlinked": "After removing a linked login: title",
     "unlinkedText": "After removing a linked login: text",
-    "unlinkRelay": "Confirm text when removing Apple from an account whose email is Apple's hidden relay address"
+    "unlinkRelay": "Confirm text when removing Apple from an account whose email is Apple's hidden relay address",
+    "unameAutoNow": "Account tab, while the username is still player-xxxxx: where to change it ({name}: that username)",
+    "unameAutoGo": "Account tab, while the username is still player-xxxxx: button that opens the username card on the Characters tab"
   },
   "help": {
     "_": [

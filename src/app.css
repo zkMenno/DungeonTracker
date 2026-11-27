@@ -356,6 +356,12 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 :is(.item,.resrow) .use .chev{flex:none;align-self:flex-start;width:8px;height:8px;margin:13px 4px 0 0;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
   transform:rotate(45deg);transition:transform var(--t-small) var(--ease-out)}
 :is(.item,.resrow) .use[open] .chev{transform:translateY(4px) rotate(225deg)}
+/* open folded texts (foldBox, §10; QA 26 Nov #3): the text sits under <summary>, which keeps only the chevron, at the
+   same top-right spot as when folded; the preview line stays for screen readers only */
+details:is(.tip,.use){position:relative}
+details:is(.tip,.use)[open] > summary .foldln{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+:is(.item,.resrow) .use[open] > summary{position:absolute;top:-6px;right:-6px;margin:0;min-width:44px;justify-content:flex-end;z-index:1}
+:is(.item,.resrow) .use .foldbd{padding:0 22px 4px 0;margin-top:-2px}
 @media (hover:hover) and (pointer:fine){ :is(.item,.resrow) .use > summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} :is(.item,.resrow) .use > summary:hover .chev{border-color:var(--ink)} }
 .resrow .use > summary{margin-top:0;margin-bottom:-4px}   /* a resource's fold: no reach up into its name above, so its tap line stays 44 px (sheet-a11y) */
 .item .btn{align-self:center}
@@ -658,6 +664,8 @@ details.tip{padding:0}
 .tip .chev{flex:none;width:8px;height:8px;margin:6px 2px 0 0;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
   transform:rotate(45deg);transition:transform var(--t-small) var(--ease-out)}
 .tip[open] .chev{transform:translateY(4px) rotate(225deg)}
+.tip[open] > summary{position:absolute;top:0;right:0;min-width:44px;min-height:44px;justify-content:flex-end;z-index:1}
+.tip .foldbd{padding:10px 30px 10px 10px}
 @media (hover:hover) and (pointer:fine){ .tip > summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} .tip > summary:hover .chev{border-color:var(--ink)} }
 
 /* ── Change list: differences from D&D Beyond ──────────────────────────────────────────────────────────── */
