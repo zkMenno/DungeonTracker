@@ -246,6 +246,7 @@ elif [ -x "$PB_BIN" ]; then
   t boardfxtest "board spell areas (server: who places, moves and removes, limits, concentration and rounds end them, #256)" python3 tools/test/web/boardfxtest.py "$B"
   t boardcovertest "board cover shapes (server: the DM places, edits and removes, players and the tablet move unless locked, Undo, 30 at most, #291)" python3 tools/test/web/boardcovertest.py "$B"
   t boardfogtest "board fog of war (server: only the DM paints, enemies under fog reach no player, the strip or the targets, reveal, #338)" python3 tools/test/web/boardfogtest.py "$B"
+  t boardmasktest "board map picture masked under fog and covers (server: players and tablets get black pixels, DM the file, /api/files 404, hidden maps; #398)" python3 tools/test/web/boardmasktest.py "$B"
   t boardrevealtest "board reveal around heroes (server: only the DM switches it, a hero's move lifts fog by radius or darkvision, #358)" python3 tools/test/web/boardrevealtest.py "$B"
   t boardpermstest "board permissions (server: the screen honours lock and fog on layout, tablets draw live, handouts' host check, no land on a since-hidden enemy, the damage cap, Turn-mode Undo; #389)" python3 tools/test/web/boardpermstest.py "$B"
   t handoutstest "handouts and the DM journal (server: the DM shows, players and the tablet read, 12 a table, 100 MB a DM, the ping, the journal reaches nobody else, party log pins; #339)" python3 tools/test/web/handoutstest.py "$B"
