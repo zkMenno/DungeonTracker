@@ -57,6 +57,7 @@ function checkToken(t) {
   if (t.k === "c" ? !charId(t.id) : !foeId(t.id)) throw new Error("board: bad token id");
   const o = { k: t.k, id: t.id, x: int(t.x, -MAX_XY, MAX_XY), y: int(t.y, -MAX_XY, MAX_XY), sz: int(t.sz == null ? 1 : t.sz, 1, 4), sp: int(t.sp == null ? 6 : t.sp, 0, MAX_SP) };
   if (t.ti === true && o.sz === 1) o.ti = true;   // Tiny (#347): drawn at half a square, still one square for areas, reach and fog
+  if (t.fl === true) o.fl = true;   // flipped left-right (#411): only the picture is drawn mirrored; a token without it faces as drawn
   return o;
 }
 // A size from the token's menu (#347): Tiny, Small or Medium (1), Large (2), Huge (3), Gargantuan (4). → {sz, ti?}
@@ -184,6 +185,18 @@ function histDrop(h, ids) {
   return out;
 }
 
+// A flip (#411): the token's picture mirrored left-right, or back. In the shared history like a move: {id, fl: 1, by,
+// k, n: 0}; undo and redo both flip it again (a flip is its own inverse). → {tokens, turn, undo, redo} or throws.
+function applyFlip(tokens, turnState, undo, id, who, turns) {
+  const i = (Array.isArray(tokens) ? tokens : []).findIndex(t => t.id === id);
+  if (i < 0) throw new Error("board: no such token");
+  const turn = moveTurn(turnState, turns), next = tokens.slice();
+  next[i] = flipped(tokens[i]);
+  const entry = { id, fl: 1, by: String(who.me || ""), k: turn.key, n: 0 };
+  return { tokens: next, turn, undo: FX().fitHistory((Array.isArray(undo) ? undo : []).concat([entry])), redo: [] };
+}
+const flipped = t => { const o = Object.assign({}, t); if (o.fl === true) delete o.fl; else o.fl = true; return o; };
+
 // Undo (dir "undo") or redo ("redo") the last entry whose token is still on the board. In a fight an undone move gives
 // its squares back, and a redone one takes them again. In a fight a player may only step a move of the active token
 // made in this turn (review, 18 Nov: stepping older entries let a token move further than twice its speed, or move
@@ -244,7 +257,7 @@ function applyHistory(dir, tokens, turnState, undo, redo, turns, isDm, fx, ended
       if (e.k !== turn.key || !row || row.c !== (tk.k === "s" ? tk.of : e.id)) return { err: "otherTurn" };
     }
     const next = tokens.slice();
-    next[i] = Object.assign({}, tokens[i], dir === "undo" ? { x: e.x, y: e.y } : { x: e.tx, y: e.ty });
+    next[i] = e.fl ? flipped(tokens[i]) : Object.assign({}, tokens[i], dir === "undo" ? { x: e.x, y: e.y } : { x: e.tx, y: e.ty });   // a flip (#411)
     if (e.n && e.k === turn.key) turn.used[e.id] = Math.max(0, (Number(turn.used[e.id]) || 0) + (dir === "undo" ? -e.n : e.n));
     to.push(e);
     const out = { tokens: next, turn, done: e };
@@ -514,4 +527,4 @@ function histOf(undo, redo) {
   return { u: u.length, r: r.length, lu: u.length ? u[u.length - 1] : null, lr: r.length ? r[r.length - 1] : null };
 }
 
-module.exports = { applyMoveMany, histDrop, checkSize, hidesBloodied, LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, ccAdd, tmKey, tmLeft, tmNew, tmClean, timersUp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf };
+module.exports = { applyMoveMany, applyFlip, histDrop, checkSize, hidesBloodied, LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, ccAdd, tmKey, tmLeft, tmNew, tmClean, timersUp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf };
