@@ -2181,7 +2181,7 @@
   function backTo() {
     const back = ls.get('dt-board-back');
     if (back && back.t === TID && typeof back.u === 'string' && /^\/(?!\/)[a-z0-9/_-]*$/i.test(back.u)) return { u: back.u, t: '{{plain:board.top.sheet}}' };   // never "//host": another site (#391)
-    return st.isDm ? { u: '/dm.html', t: '{{plain:board.top.dmScreen}}' } : { u: '/', t: '{{plain:board.top.home}}' };
+    return st.isDm ? { u: '/dm.html?table=' + encodeURIComponent(TID), t: '{{plain:board.top.dmScreen}}' } : { u: '/', t: '{{plain:board.top.home}}' };
   }
   function goBack() { location.href = backTo().u; }
   function paintBack() { const a = $('.bback'), b = backTo(); if (!a) return; a.href = b.u; a.textContent = '← ' + b.t; }

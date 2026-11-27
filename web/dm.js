@@ -43,6 +43,8 @@
   const SIDES = [4, 6, 8, 10, 12, 20, 100];
   const box = $('#dm');
   // remembered on this device (wrapped: storage can be off)
+  // you're the co-DM of the table showing, not its DM (#419; GET /api/tables codm)
+  const co = () => !!(st && st.cur && !st.cur.dm && st.cur.codm);
   const store = { get: k => { try { return localStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
 
   const st = {
@@ -80,7 +82,7 @@
   async function loadTables(){
     let list = [];
     // offline or the server unreachable: say so (with Try again) instead of showing "Become the DM"
-    try { list = ((await api('/api/tables')).tables || []).filter(t => t.dm); st.offline = false; }
+    try { list = ((await api('/api/tables')).tables || []).filter(t => t.dm || t.codm); st.offline = false; }   // and the tables you're co-DM of (#419)
     catch (e) { if (!window.loginGone || !window.loginGone(e)) { st.offline = true; return paint(); } list = []; }
     st.tables = list;
     // ?table=<id>: Run as DM on a campaign's card on the home page (#322); else the table run last on this device
@@ -97,8 +99,9 @@
     if (t && st.cur && t.id === st.cur.id && st.unsub.length) { st.cur = t; turnsAdopt(t.turns); return paint(); }
     st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = [];
     st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry);
-    if (t) { store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); }
-    paint(); loadParty(); loadLink(); journal.load(); loadOverview();
+    if (t) { store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); listenTurns(t.id); }
+    // the co-DM (#419): no party sheets (the proven DM's read), no board link card and no journal (the DM's own)
+    paint(); if (!co()) { loadParty(); loadLink(); journal.load(); } loadOverview();
   }
   // One feed: read now, then every change, and again after a reconnect (realtime misses what happened meanwhile).
   // A first subscribe that fails (a flaky connection) is tried again with a growing pause, up to about a minute.
@@ -111,6 +114,32 @@
       .then(f => { if (live) { un = f; if (tries) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
     read(); sub();
     const conn = pb.realtime.subscribe('PB_CONNECT', () => read()).catch(() => null);
+    st.unsub.push(() => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); });
+  }
+
+  // The table's turn order, live (#419): the co-DM's Next turn (or the DM's, on the co-DM's screen; or the DM's other
+  // device) shows here at once, instead of at the next reload, so this screen doesn't send its older turn back with the
+  // next roll. The table record is followed (its read rule: the DM and the seated); turnsAdopt takes a newer one only.
+  function listenTurns(id){
+    let live = true, un = null, tries = 0, had = !!(st.cur && st.cur.turns && +st.cur.turns.since);   // had: the server's order was on
+    const got = rec => {
+      if (!live || !st.cur || st.cur.id !== id || !rec) return;
+      const v = rec.turns, pub = turnsPublic(), on = !!(v && typeof v === 'object' && +v.since);
+      // End fight on the other screen: the server's order went from on to none (review #419). Ended here too, without
+      // sending (nothing new), so this screen's next roll or Next turn doesn't bring the old fight back
+      if (!on) { if (had && turnsGet().on) { turnsSet({ since: Date.now(), cur: 0, round: 1, on: false }); st.sent = st.cur.id + JSON.stringify(turnsPublic()); paintTurns(); } had = false; return; }
+      had = true;
+      // the echo of this screen's own send: nothing new
+      if (pub && +pub.since === +v.since && pub.round === +v.round && pub.cur === +v.cur && pub.list.length === (Array.isArray(v.list) ? v.list.length : -1)) return;
+      const before = turnsGet().at; turnsAdopt(v);
+      if (turnsGet().at !== before) { st.sent = st.cur.id + JSON.stringify(turnsPublic()); paintTurns(); }
+    };
+    const read = () => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(got, () => {});
+    // a first subscribe that fails is tried again with a growing pause, and a reconnect reads what it missed (as the feeds)
+    const sub = () => pb.collection('tables').subscribe(id, e => got(e.record), { fields: 'id,turns' })
+      .then(f => { if (live) { un = f; if (tries) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
+    sub();
+    const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (live) read(); }).catch(() => null);
     st.unsub.push(() => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); });
   }
 
@@ -134,7 +163,8 @@
   function ovListen(t, id){
     let live = true, un = null;
     const sig = p => (p || []).map(x => x && x.id + ':' + x.st).join();
-    const got = rec => { const O = st.ov; if (!live || st.cur !== t || !rec) return; const p = Array.isArray(rec.party) ? rec.party : [], again = sig(p) !== sig(O.party); O.party = p; paintOv(); if (again) loadOverview(); };
+    const got = rec => { const O = st.ov; if (!live || st.cur !== t || !rec) return; if (foes.seek) foes.seek();   // a fight the co-DM started (#419)
+      const p = Array.isArray(rec.party) ? rec.party : [], again = sig(p) !== sig(O.party); O.party = p; paintOv(); if (again) loadOverview(); };
     let tries = 0;   // a first subscribe that fails is tried again with a growing pause, up to about a minute (as the feeds; review #357)
     const sub = () => pb.collection('boards').subscribe(id, e => { if (e.record) got(e.record); }, { fields: 'id,party' })
       .then(f => { if (live) { un = f; if (tries) loadOverview(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
@@ -228,6 +258,12 @@
           + '<div class="dmcoderow"><code id="dmcodev">' + esc(c.code) + '</code><button type="button" class="btn small" id="dmcopy">{{home.dm.copy}}</button></div></div>' : '')
       + (st.msg ? '<p class="small dmmsg' + (st.bad ? ' bad' : '') + '" role="status">' + esc(st.msg) + '</p>' : '')
       + '<div class="row saverow"><button type="button" class="btn primary" id="dmcheck"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? '{{home.dm.checking}}' : '{{home.dm.check}}') + '</button></div>';
+  }
+  // the co-DM's Table tab (#419): what they share with the DM, and the picker when they run or help run several tables
+  function coCard(){
+    const t = st.cur, picker = st.tables.length > 1 ? '<label class="dmfield"><span class="small muted">{{home.dm.pickTable}}</span><select id="dmpick">'
+      + st.tables.map(x => '<option value="' + esc(x.id) + '"' + (x === t ? ' selected' : '') + '>' + esc(x.name || x.id) + '</option>').join('') + '</select></label>' : '';
+    return '<section class="card dmtable dmco" id="dmco">' + secH('🔑', '{{home.dm.tableTitle}}') + '<p class="small">{{home.dm.codmText}}</p>' + picker + '</section>';
   }
   function tableCard(){
     const t = st.cur;
@@ -563,19 +599,23 @@
   // switches at once (no slide: tens of times a session, DESIGN.md §3), ← → Home End move along the bar, and the tab
   // sits in the address (/dm.html#combat) so a reload keeps it. Opening: the address's tab, else Combat while a fight
   // is on, else Overview (Menno's 3a). A live update to a hidden tab is skipped and drawn when the tab shows (swap).
-  const TABS = [['overview', '🏰', '{{home.dm.tabOverview}}'], ['party', '🍻', '{{home.dm.tabParty}}'], ['combat', '⚔️', '{{home.dm.tabCombat}}'], ['rolls', '🎲', '{{home.dm.tabRolls}}'], ['settings', '⚙️', '{{home.dm.tabSettings}}']];
-  const tabOk = k => TABS.some(x => x[0] === k);
+  const ALL_TABS = [['overview', '🏰', '{{home.dm.tabOverview}}'], ['party', '🍻', '{{home.dm.tabParty}}'], ['combat', '⚔️', '{{home.dm.tabCombat}}'], ['rolls', '🎲', '{{home.dm.tabRolls}}'], ['settings', '⚙️', '{{home.dm.tabSettings}}']];
+  // the co-DM (#419, Menno 27 Nov): Overview, Combat and Rolls, and a Table tab with the picker only; Party (its journal
+  // and the proven DM's sheets) and the table's settings stay the DM's. The server refuses those too.
+  const CO_TABS = ALL_TABS.filter(x => x[0] !== 'party').map(x => x[0] === 'settings' ? ['settings', '🔑', '{{home.dm.tabTable}}'] : x);
+  const tabsNow = () => co() ? CO_TABS : ALL_TABS;
+  const tabOk = k => tabsNow().some(x => x[0] === k);
   const hashTab = () => { const h = location.hash.slice(1); return tabOk(h) ? h : ''; };
   function headerCard(){
     const t = st.cur;
     return '<section class="card dmhead" id="dmhead"><div class="dmheadt"><h2 class="dmname">' + esc(t.name || '{{plain:home.dm.tableTitle}}') + '</h2>'
-      + '<p class="small muted">' + (t.kind === 'campaign' ? '{{home.dm.kindCampaign}}' : '{{home.dm.kindCode}}') + '</p></div>'
+      + '<p class="small muted">' + (co() ? '{{home.dm.kindCodm}}' : t.kind === 'campaign' ? '{{home.dm.kindCampaign}}' : '{{home.dm.kindCode}}') + '</p></div>'
       + '<div class="row dmheadb"><a class="btn" href="/board/' + esc(encodeURIComponent(t.id)) + '" target="_blank" rel="noopener"><span aria-hidden="true">🗺️</span> {{server.boardLink.openBoard}}</a>'
       + '<button type="button" class="btn dmdicebtn" id="dmdicebtn" aria-haspopup="dialog"><span aria-hidden="true">🎲</span> {{home.dm.yourDice}}</button></div></section>';
   }
   // stuck at the top: the strip over the gap above the bar (home.css .hometabs.stuck; QA 27 Nov)
   addEventListener('scroll', () => { const n = document.querySelector('.hometabs'); if (n) n.classList.toggle('stuck', n.getBoundingClientRect().top <= 8.5); }, { passive: true });
-  const tabBar = () => '<nav class="hometabs dmtabs" role="tablist" aria-label="{{attr:home.dm.tabs}}">' + TABS.map(([k, e, l]) =>
+  const tabBar = () => '<nav class="hometabs dmtabs" role="tablist" aria-label="{{attr:home.dm.tabs}}">' + tabsNow().map(([k, e, l]) =>
     '<button type="button" role="tab" id="dmt-' + k + '" data-dmtab="' + k + '" aria-controls="dmp-' + k + '" aria-selected="' + (st.tab === k) + '" tabindex="' + (st.tab === k ? 0 : -1) + '"><span class="dmte" aria-hidden="true">' + e + '</span><span class="dmtl">' + l + '</span></button>').join('') + '</nav>';
   // who's seated (from the table card, which moved to Settings)
   function seatedCard(){
@@ -625,7 +665,8 @@
       case 'party': return '<div class="dmcols dmcols-party"><div class="dmcol">' + seatedCard() + partyCard() + '</div><div class="dmcol">' + journal.card() + '</div></div>';
       case 'combat': return '<div class="dmcols dmcols-combat"><div class="dmcol">' + turnsCard() + '</div><div class="dmcol">' + foes.card() + '</div></div>';
       case 'rolls': return '<div class="dmcols dmcols-rolls"><div class="dmcol">' + (diceOver() ? '' : trayCard()) + '</div><div class="dmcol">' + feedCard() + '</div></div>';
-      case 'settings': return '<div class="dmcols dmcols-set"><div class="dmcol">' + tableCard() + anotherRow() + '</div><div class="dmcol">' + boardCard() + '</div></div>';
+      case 'settings': return co() ? '<div class="dmcols dmcols-set"><div class="dmcol">' + coCard() + anotherRow() + '</div></div>'
+        : '<div class="dmcols dmcols-set"><div class="dmcol">' + tableCard() + anotherRow() + '</div><div class="dmcol">' + boardCard() + '</div></div>';
     }
     return '';
   }
@@ -640,7 +681,7 @@
     document.body.classList.toggle('dmtabbed', tabs);
     st.painting = true;   // (a typed-initiative box taken out here fires change: skipped, see paintTurns)
     try { keepFocus(() => { box.innerHTML = tabs
-      ? headerCard() + tabBar() + TABS.map(x => panel(x[0])).join('') + diceSheet() + fab()
+      ? headerCard() + tabBar() + tabsNow().map(x => panel(x[0])).join('') + diceSheet() + fab()
       : '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? backRow() : '') + becomeCard() + makeCard(); }); } finally { st.painting = false; }
     st.dirty.clear();
   }
@@ -785,7 +826,7 @@
     if (e.key === 'Tab' && diceOver()) { const sh = $('#dmsheet'), f = sh ? [...sh.querySelectorAll('button:not([disabled]), input, select, a[href]')] : [];
       if (f.length && (e.shiftKey ? document.activeElement === f[0] : document.activeElement === f[f.length - 1])) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } return; }
     const tb = e.target.closest && e.target.closest('[data-dmtab]'); if (!tb) return;
-    const i = TABS.findIndex(x => x[0] === tb.dataset.dmtab), n = TABS.length;
+    const TABS = tabsNow(), i = TABS.findIndex(x => x[0] === tb.dataset.dmtab), n = TABS.length;
     const j = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
     if (j < 0) return; e.preventDefault(); showTab(TABS[j][0], true);
   });
