@@ -9,3 +9,4 @@ roll-card     #233 fixture page load timeout under load
 rolltest      #229 depends on test order
 e2e-hiddenrolls  #426 board map list empty under the full web part
 e2e-shared    #431 Conditions OK did not close the drawer under the full suite
+e2e-extras    #439 "I rolled it" with a 2 does not end Bless, 1 in 4 rounds
