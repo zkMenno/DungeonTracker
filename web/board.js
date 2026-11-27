@@ -854,6 +854,7 @@
     el.style.setProperty('--ring', i.ring); el.style.setProperty('--sq', (tiny ? sq / 2 : sq) + 'px');
     el.style.transform = 'translate(' + (tiny ? p.x + sq / 4 : p.x) + 'px,' + (tiny ? p.y + sq / 4 : p.y) + 'px)';
     el.classList.toggle('tiny', tiny); el.classList.toggle('sel', st.sel.has(t.id));
+    el.classList.toggle('flip', t.fl === true);   // #411: the picture mirrored (board.css: the face's picture only)
     // the AC badge (#347, decision 1): the DM's board only; a player's board never has an enemy's AC to show
     const acEl = el.querySelector('.bac'), showAc = st.isDm && i.ac != null;
     const acText = showAc ? '{{plain:board.tokens.acTag n=' + i.ac + '}}' : '';
@@ -1102,6 +1103,7 @@
     if (e && Array.isArray(e.g)) return dir === 'undo' ? '{{plain:board.tokens.groupUndone n=' + e.g.length + ' who=' + whoName(e.by) + '}}' : '{{plain:board.tokens.groupRedone n=' + e.g.length + ' who=' + whoName(e.by) + '}}';   // #347
     if (e && e.v) return dir === 'undo' ? '{{plain:board.undo.coverUndone who=' + whoName(e.by) + '}}' : '{{plain:board.undo.coverRedone who=' + whoName(e.by) + '}}';
     const t = (st.board && st.board.tokens || []).find(x => x.id === e.id), n = t ? info(t).name : memberName(e.id) || '?';
+    if (e && e.fl) return dir === 'undo' ? '{{plain:board.undo.flipUndone name=' + n + ' who=' + whoName(e.by) + '}}' : '{{plain:board.undo.flipRedone name=' + n + ' who=' + whoName(e.by) + '}}';   // #411
     return dir === 'undo' ? '{{plain:board.undo.undone name=' + n + ' who=' + whoName(e.by) + '}}' : '{{plain:board.undo.redone name=' + n + ' who=' + whoName(e.by) + '}}';
   };
 
@@ -1709,7 +1711,16 @@
     const tiny = t.ti === true && t.sz === 1;
     return '<div class="bpsize" role="group" aria-label="{{attr:board.tokens.sizeTitle}}"><span class="small muted">{{board.tokens.sizeTitle}}</span><div class="bprow">'
       + SIZE_OPTS.map(([n, ti, w]) => { const on = t.sz === n && tiny === ti;
-        return '<button type="button" class="chip' + (on ? ' on' : '') + '" data-act="size" data-n="' + n + '" data-ti="' + (ti ? 1 : 0) + '" aria-pressed="' + on + '"' + (off ? ' disabled' : '') + '>' + w + '</button>'; }).join('') + '</div></div>';
+        return '<button type="button" class="chip' + (on ? ' on' : '') + '" data-act="size" data-n="' + n + '" data-ti="' + (ti ? 1 : 0) + '" aria-pressed="' + on + '"' + (off ? ' disabled' : '') + '>' + w + '</button>'; }).join('') + '</div></div>'
+      // the flip (#411): who may size it may mirror its picture left-right (POST /api/board/flip); outside the Size group
+      + '<div class="bpsize"><div class="bprow"><button type="button" class="chip' + (t.fl === true ? ' on' : '') + '" data-act="flip" aria-pressed="' + (t.fl === true) + '"' + (off ? ' disabled' : '') + '><span aria-hidden="true">⇆</span> {{board.tokens.flip}}</button></div></div>';
+  }
+  async function sendFlip(t) {
+    const flip = x => { if (x.fl === true) delete x.fl; else x.fl = true; };
+    flip(t); drawTokens(); if (st.pop) paintPop();   // at once, until the server answers
+    try { const r = await api('/api/board/flip', { table: TID, id: t.id }); takeBoard(r.board, { quiet: true, noSlide: true, own: true, fogged: r.fogged }); }
+    catch (e) { toast(errText(e), 'bad'); flip(t); drawTokens(); readBoard().catch(() => {}); }
+    if (st.pop) paintPop();
   }
   async function sendSize(t, sz, ti) {
     if (t.sz === sz && (t.ti === true) === ti) return;
@@ -1868,6 +1879,7 @@
       return;
     }
     if (act === 'endconc') { if (dmOn) { dmChange(t.id, { conc: null }); return; } playChange(t.id, s => { s.conc = null; return ['conc']; }); return; }
+    if (act === 'flip') { sendFlip(t); return; }
     if (act === 'size') { sendSize(t, Math.max(1, Math.min(4, +btn.dataset.n || 1)), btn.dataset.ti === '1' && +btn.dataset.n === 1); return; }
     if (act === 'sp') {
       const d = +btn.dataset.d, nt = Object.assign({}, t);
