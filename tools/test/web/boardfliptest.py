@@ -7,6 +7,7 @@
 #   • the flip is stored on the token (fl) and every board reads it; flipping again takes it off
 #   • it is in the shared history like a move: Undo flips it back, Redo again
 #   • a token placed without it (an old board) stays as it was; a layout save keeps a flip
+#   • in Turn mode a player flips only on their hero's turn (else their flip took the active player's Undo)
 #   • a sticker flips through the DM's sticker route (fl), a move keeps it; a player can't
 # Run: python3 tools/test/web/boardfliptest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
 import random
@@ -78,6 +79,16 @@ lay({'locked': True})
 s, r = flip(ca['id'], ta); check('…not while the DM has locked the map', s == 400 and tok_of(ca['id']).get('fl') is True, [s, r])
 lay({'locked': False})
 s, r = flip(ca['id'], td); check('the DM may flip a hero too', s == 200 and 'fl' not in tok_of(ca['id']), [s, r])
+
+# ── Turn mode (#411 review): a player flips only on their own turn, so it can't take the active player's Undo ──
+import time as _t
+turns = lambda cur: req('POST', '/api/tables/turns', {'table': T, 'turns': {'since': int(_t.time() * 1000), 'round': 1, 'cur': cur, 'list': [{'n': 'A', 't': 18, 'c': ca['id']}, {'n': 'B', 't': 10, 'c': cb['id']}]}}, td)
+s, _ = turns(0); check('set-up: Turn mode, the first hero\'s turn', s == 200, s)
+s, r = flip(cb['id'], tb); check('the other player can\'t flip their hero off their turn', s == 400 and 'fl' not in tok_of(cb['id']), [s, r])
+s, r = flip(ca['id'], ta); check('…the player whose turn it is can', s == 200 and tok_of(ca['id']).get('fl') is True, [s, r])
+s, r = req('POST', '/api/board/undo', {'table': T}, ta); check('…and takes it back with Undo', s == 200 and 'fl' not in tok_of(ca['id']), [s, r])
+s, r = flip(cb['id'], td); check('the DM flips anyone in Turn mode', s == 200 and tok_of(cb['id']).get('fl') is True, [s, r])
+flip(cb['id'], td); req('POST', '/api/tables/turns', {'table': T, 'turns': None}, td)
 
 # ── A sticker ───────────────────────────────────────────────────────────────────────────────────────────
 stick = lambda body, tok=td: req('POST', '/api/board/sticker', dict({'table': T}, **body), tok)

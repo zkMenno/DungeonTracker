@@ -1711,9 +1711,9 @@
     const tiny = t.ti === true && t.sz === 1;
     return '<div class="bpsize" role="group" aria-label="{{attr:board.tokens.sizeTitle}}"><span class="small muted">{{board.tokens.sizeTitle}}</span><div class="bprow">'
       + SIZE_OPTS.map(([n, ti, w]) => { const on = t.sz === n && tiny === ti;
-        return '<button type="button" class="chip' + (on ? ' on' : '') + '" data-act="size" data-n="' + n + '" data-ti="' + (ti ? 1 : 0) + '" aria-pressed="' + on + '"' + (off ? ' disabled' : '') + '>' + w + '</button>'; }).join('') + '</div>'
-      // the flip (#411): who may size it may mirror its picture left-right (POST /api/board/flip)
-      + '<div class="bprow"><button type="button" class="chip' + (t.fl === true ? ' on' : '') + '" data-act="flip" aria-pressed="' + (t.fl === true) + '"' + (off ? ' disabled' : '') + '><span aria-hidden="true">⇆</span> {{board.tokens.flip}}</button></div></div>';
+        return '<button type="button" class="chip' + (on ? ' on' : '') + '" data-act="size" data-n="' + n + '" data-ti="' + (ti ? 1 : 0) + '" aria-pressed="' + on + '"' + (off ? ' disabled' : '') + '>' + w + '</button>'; }).join('') + '</div></div>'
+      // the flip (#411): who may size it may mirror its picture left-right (POST /api/board/flip); outside the Size group
+      + '<div class="bpsize"><div class="bprow"><button type="button" class="chip' + (t.fl === true ? ' on' : '') + '" data-act="flip" aria-pressed="' + (t.fl === true) + '"' + (off ? ' disabled' : '') + '><span aria-hidden="true">⇆</span> {{board.tokens.flip}}</button></div></div>';
   }
   async function sendFlip(t) {
     const flip = x => { if (x.fl === true) delete x.fl; else x.fl = true; };
