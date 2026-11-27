@@ -190,6 +190,23 @@ var shortPaths = map[string]string{"/admin": "/admin.html", "/admin/": "/admin.h
 	// the shared tablet of a table (map mode #240; Menno 19 Nov: both names); the code after # survives the redirect
 	"/tablet": "/tablet.html", "/screen": "/tablet.html"}
 
+// ── Staging stays out of search engines ───────────────────────────────────────────────────────────────
+
+// Staging (APP_URL or ORIGIN starting https://staging.) answers /robots.txt with "disallow everything" instead of the
+// public file, so no crawler reads staging at all (#433, Menno 27 Nov). Caddy's X-Robots-Tag noindex header (AppInfra)
+// stays as the second lock. Live serves web/robots.txt unchanged.
+var stagingURL = regexp.MustCompile(`(?i)^https?://staging\.`)
+
+const stagingRobots = "# staging.dungeontracker.com: not for search engines (#433). The real site is https://dungeontracker.com\nUser-agent: *\nDisallow: /\n"
+
+func stagingSite(getenv func(string) string) bool {
+	u := getenv("APP_URL")
+	if u == "" {
+		u = getenv("ORIGIN")
+	}
+	return stagingURL.MatchString(u)
+}
+
 // ── After a Google / Apple / Discord sign-in ──────────────────────────────────────────────────────────────
 
 // Social sign-in opens the provider in a pop-up (on phones: a new tab). The provider sends that tab back to
@@ -496,7 +513,12 @@ func main() {
 		if !se.Router.HasRoute("GET", "/{path...}") {
 			public := os.DirFS(publicDir)
 			static := apis.Static(public, false)
+			onStaging := stagingSite(os.Getenv)
 			se.Router.GET("/{path...}", func(e *core.RequestEvent) error {
+				if onStaging && e.Request.URL.Path == "/robots.txt" {
+					e.Response.Header().Set("Cache-Control", "no-cache")
+					return e.String(http.StatusOK, stagingRobots)
+				}
 				if to, ok := shortPaths[e.Request.URL.Path]; ok {
 					if q := e.Request.URL.RawQuery; q != "" {
 						to += "?" + q // keep ?… (the fragment, #…, the browser keeps by itself)
