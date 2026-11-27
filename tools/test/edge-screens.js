@@ -1,4 +1,4 @@
-// Edge cases of the device and the character, on the claude.ai sheets (the same engine as the web app's sheet). Why:
+// Edge cases of the device and the character, on the test sheets (the web app's sheet, tools/test/lib.js). Why:
 // players open their sheet on tiny or zoomed screens, in private windows, on full phones and with only a keyboard,
 // and some characters have no weapons, no spells or are level 1 or 20; none of that may break the sheet.
 //   • storage that throws on every read and write (private mode, blocked site data): the sheet opens, HP and a roll work
@@ -12,7 +12,7 @@
 //     the same for a save from the Stats list
 //   • a sheet with no weapons, one with no spells, a level 1 and a level 20 character: every tab draws, no NaN
 // Run: node tools/test/edge-screens.js (after node tools/build.js), or via bash tools/test.sh sheets.
-const { check, withBrowser, openSheet, offlineExternal, fixtureSheet, wait, shot, SHEETS } = require('./lib');
+const { check, withBrowser, openSheet, offlineExternal, fixtureSheet, wait, shot, SHEETS, url } = require('./lib');
 
 // every tab shown in turn: → {wide: tabs with a sideways scroll, nan: a "NaN" seen, notDrawn}
 const tabsCheck = p => p.evaluate(async () => {
@@ -37,7 +37,7 @@ withBrowser(async browser => {
     await ctx.addInitScript(() => { const no = () => { throw new DOMException('blocked', 'SecurityError'); };
       Object.defineProperty(window, 'localStorage', { get: no }); Object.defineProperty(window, 'sessionStorage', { get: no }); });
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-    await p.goto('file://' + SHEETS['rogue-fighter']); await p.waitForTimeout(900);
+    await p.goto(url(SHEETS['rogue-fighter'])); await p.waitForTimeout(900);
     const r = await p.evaluate(async () => { const hp = S.hp; S.hp = Math.max(0, hp - 3); save(); paintVitals();
       attackSetup('Shortbow'); await new Promise(res => setTimeout(res, 400));
       return { app: !!document.querySelector('#vitals .hptile'), hp: S.hp, was: hp, dock: !!document.querySelector('#dock .atkopt') }; });
@@ -49,7 +49,7 @@ withBrowser(async browser => {
     await ctx.addInitScript(() => { const set = Storage.prototype.setItem;
       Storage.prototype.setItem = function (k, v) { if (window.__full) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; });
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-    await p.goto('file://' + SHEETS['rogue-fighter']); await p.waitForTimeout(900);
+    await p.goto(url(SHEETS['rogue-fighter'])); await p.waitForTimeout(900);
     const r = await p.evaluate(async () => { window.__full = true; const hp = S.hp; S.hp = Math.max(0, hp - 2); save(); S.temp = 4; save(); paintVitals();
       await new Promise(res => setTimeout(res, 300));
       return { toasts: [...document.querySelectorAll('.toast')].filter(t => t.getAttribute('role') === 'alert').length, mem: DIRTY_MEM > 0, hp: S.hp, want: Math.max(0, hp - 2), temp: S.temp }; });

@@ -1,13 +1,13 @@
 // Notes and dialogs (#314, Gemini review J4): the five findings, each with a check that fails on the code before it.
 // 1. Notes kept on this device (no db yet) move up once a db is there: a failed save is never marked "moved" early,
 //    the failed ones are tried again on the next snapshot and the ones that made it are not sent twice.
-// 2. Bringing a tracker over from claude.ai (moveIn) says how many notes couldn't be saved instead of "brought N".
+// 2. (Bringing a tracker over from claude.ai, moveIn: gone with the claude.ai sheets, #397.)
 // 3. A read-only shared sheet (VIEW) shows no Edit, Delete or done-tick buttons on notes.
 // 4. The confirm dialog keeps Tab and Shift+Tab inside itself, and brings focus back in when it left.
 // 5. A card tooltip's text is read without running anything in it (DOMParser, not a detached innerHTML).
 // Run: node tools/test/notes-dialogs.js (after the build). No server needed.
 const path = require('path');
-const { check, withBrowser, openSheet, offlineExternal, DIST } = require('./lib');
+const { check, withBrowser, openSheet, offlineExternal, DIST, url } = require('./lib');
 
 withBrowser(async browser => {
   const p = await openSheet(browser, 'henry.html', 390, 'dark');
@@ -32,20 +32,6 @@ withBrowser(async browser => {
   check('the note that failed stays on this device, the saved ones go', mv.afterFail.left.join() === 'two', mv);
   check('two snapshots at once send each note once', mv.afterFail.saved.slice().sort().join() === 'one,three', mv);
   check('the retry moves the rest and marks it moved', mv.afterRetry.moved && mv.afterRetry.saved.slice().sort().join() === 'one,three,two', mv);
-
-  // ── 2. moveIn ──
-  const mi = await p.evaluate(async () => {
-    const msgs = [], was = { setMsg, confirmBox, DB };
-    const code = MOVE_TAG + JSON.stringify({ ddb: DATA.id, name: DATA.name, syncedAt: DATA.syncedAt, at: Date.now(), state: S,
-      notes: [{ text: 'a', kind: 'story', at: 11 }, { text: 'b', kind: 'story', at: 12 }, { text: 'c', kind: 'story', at: 13 }] });
-    setMsg = h => msgs.push(String(h || ''));
-    confirmBox = async (t, b, o, d, read) => { if (read) read({ querySelector: () => ({ value: code }) }); return true; };
-    DB = { doc: () => ({ set: async () => {} }),
-      collection: () => ({ doc: () => ({ set: async n => { if (n.text === 'b') throw Object.assign(new Error('refused'), { status: 400 }); } }) }) };
-    try { await moveIn(); } finally { setMsg = was.setMsg; confirmBox = was.confirmBox; DB = was.DB; }
-    return msgs.pop() || '';
-  });
-  check('bringing over: one note refused says so', /1/.test(mi) && /couldn/i.test(mi) && !/3 notes/.test(mi), mi);
 
   // ── 4. the confirm dialog's focus trap ──
   const trap = [];
@@ -76,7 +62,7 @@ withBrowser(async browser => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 900 } }); await offlineExternal(ctx);
   await ctx.addInitScript(() => { window.SHEET = { mine: false, character: { id: 'viewtest' } }; });
   const v = await ctx.newPage(); v.errs = []; v.on('pageerror', e => v.errs.push(e.message)); v.setDefaultTimeout(8000);
-  await v.goto('file://' + path.join(DIST, 'henry.html')); await v.waitForFunction(() => typeof paintNotes === 'function' && typeof showTab === 'function' && document.readyState === 'complete');
+  await v.goto(url(path.join(DIST, 'henry.html'))); await v.waitForFunction(() => typeof paintNotes === 'function' && typeof showTab === 'function' && document.readyState === 'complete');
   const btns = await v.evaluate(() => { NOTES = [{ id: 'a', text: 'story', kind: 'story', at: 1 }, { id: 'b', text: 'todo', kind: 'todo', done: false, at: 2 }];
     notesReady = true; showTab('notes'); paintNotes();
     return { notes: document.querySelectorAll('#notelist article').length,

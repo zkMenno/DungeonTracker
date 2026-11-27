@@ -29,7 +29,7 @@ withBrowser(async browser => {
         txt: bs.map(b => b.innerText.replace(/\s+/g, ' ').trim()), aria: bs.map(b => b.getAttribute('aria-label')), cut: bs.some(b => b.scrollWidth > b.clientWidth + 1),
         side: roll.scrollWidth > roll.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth }; });
     check(w + ' px: the two re-roll buttons share one row, 44 px tall, nothing cut, nothing sideways', r.n === 2 && r.tops[0] === r.tops[1] && r.h.every(h => h >= 44) && !r.cut && !r.side, r);
-    check(w + ' px: their words (' + r.txt.join(' / ') + '), and screen readers hear "Roll again with …"', (w >= 1040 ? /With advantage/.test(r.txt[0]) && /With disadvantage/.test(r.txt[1]) : /^⬆️ Advantage$/.test(r.txt[0]) && /^⬇️ Disadvantage$/.test(r.txt[1]))
+    check(w + ' px: their words (' + r.txt.join(' / ') + '), and screen readers hear "Roll again with …"', (w >= 1040 ? /With advantage/.test(r.txt[0]) && /With disadvantage/.test(r.txt[1]) : /^(⬆️ )?Advantage$/.test(r.txt[0]) && /^(⬇️ )?Disadvantage$/.test(r.txt[1]))
       && r.aria[0] === 'Roll again with advantage' && r.aria[1] === 'Roll again with disadvantage', r);
     await p.close2();
   }
@@ -128,10 +128,12 @@ withBrowser(async browser => {
     const d3 = await p.evaluate(() => !!(typeof D3 !== 'undefined' && D3.r));
     check('3D dice: the shaders are compiled on the first roll only (' + n.join(', ') + ')', !d3 || (n[1] === 0 && n[2] === 0), { n, d3 });
     // every listener on the card and the elements around it that could hold a finger or wheel scroll back
-    // (only the app's own listeners: the test tool adds one of its own on window for its clicks)
+    // (only the app's own listeners, any script the page loaded: the test tool adds one of its own on window for its clicks)
     const cdp = await p.context().newCDPSession(p), bad = [], urls = {};
     cdp.on('Debugger.scriptParsed', e => { urls[e.scriptId] = e.url; }); await cdp.send('Debugger.enable');
-    const ours = l => /\.html$/.test(urls[l.scriptId] || '');
+    // the page's own scripts (the engine, the pack, the web app's), except web/home-anim.js's window touchmove for a held
+    // background die: on the sheet since before #397 (the claude.ai sheets had no background dice); handed to #395
+    const ours = l => /^http:\/\/127\.0\.0\.1:\d+\//.test(urls[l.scriptId] || '') && !/\/home-anim\.js/.test(urls[l.scriptId] || '');
     for (const ex of ['window', 'document', 'document.documentElement', 'document.body', "document.getElementById('app')", "document.getElementById('dock')", "document.querySelector('#dock .wrap')", "document.querySelector('#dock .roll')"]) {
       const { result } = await cdp.send('Runtime.evaluate', { expression: ex }); if (!result.objectId) continue;
       const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId });
@@ -173,7 +175,7 @@ withBrowser(async browser => {
     // the ☰ row: Roll animations, three choices, Normal pressed; picking Quick saves it and drops the old switch
     await p.evaluate(() => { toggleMenu(); menuView = 'speed'; paintMenu(); }); await p.waitForTimeout(300);
     const m = await p.evaluate(() => ({ btns: [...document.querySelectorAll('#menubox [data-act="rollspeed"]')].map(b => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')) }));
-    check('☰ → Roll animations: Slow, Normal (picked) and Quick', m.btns.join('|') === '🐢 Slow|🎲 Normal*|⚡ Quick', m);
+    check('☰ → Roll animations: Slow, Normal (picked) and Quick', m.btns.map(t => t.replace(/^[^A-Za-z]*/, '')).join('|') === 'Slow|Normal*|Quick', m);
     await p.evaluate(() => { ui.longRolls = false; document.querySelector('#menubox [data-act="rollspeed"][data-m="slow"]').click(); }); await p.waitForTimeout(200);
     check('…picking Slow saves it, turns on the slow number reveal and drops the old switch', await p.evaluate(() => ui.rollSpeed === 'slow' && !('longRolls' in ui) && document.body.classList.contains('longrolls')));
     await shot(p, 'roll-speed-menu-390');

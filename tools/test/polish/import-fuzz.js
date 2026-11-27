@@ -11,7 +11,7 @@
 // Then the cases that changed the most numbers are drawn as sheets: every tab, no page errors, no "NaN", no "undefined".
 // Run: node tools/test/polish/import-fuzz.js (after node tools/build.js), or bash tools/test/polish.sh.
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, OUT, DIST } = require('../lib');
+const { check, withBrowser, openSheet, OUT, DIST, url } = require('../lib');
 const FIXDIR = path.join(__dirname, '..', 'fixtures');
 const FIXES = { '900000001': 'ddb/900000001.json', '900000002': 'ddb/900000002.json', '900000003': 'ddb/900000003.json',
   'sage-trio': 'raw/sage-trio.json', 'thistledown': 'raw/thistledown.json' };
@@ -103,7 +103,7 @@ withBrowser(async browser => {
     await ctx.route(/^https?:\/\//, r => /three\.min\.js$/.test(r.request().url()) ? r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(__dirname, '..', '..', '..', 'web', 'three.min.js')) }) : r.abort());
     const pg = await ctx.newPage(), errs = [];
     pg.on('pageerror', e => errs.push(e.message));
-    await pg.goto('file://' + f); await pg.waitForTimeout(600);
+    await pg.goto(url(f)); await pg.waitForTimeout(600);
     const r = await pg.evaluate(async () => {
       let tabs; try { tabs = TABS.map(t => t[0]); } catch (_) { tabs = (typeof PACK === 'object' ? PACK.tabs : []).map(t => t[0]); }   // (TABS is unset when the engine stopped early)
       const texts = [];

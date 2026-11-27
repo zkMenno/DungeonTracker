@@ -144,7 +144,6 @@
     "checkDndBeyond": "Check D&D Beyond",
     "checking": "Checking…",
     "checkFailed": "Couldn’t reach D&D Beyond",
-    "enterTheseInThe": "Enter these in the D&D Beyond app, then tap Clear. Syncing clears the list too. Or tell Claude “push {name}”.",
     "inspGained": "Heroic Inspiration gained",
     "inspUsed": "Heroic Inspiration used",
     "inspOn": "Switch on Inspiration at the top of the sheet",

@@ -5,14 +5,14 @@
 // Escape closes and gives focus back) and with reduced motion (opens at once, nothing slides).
 // Run: node tools/test/core-stats.js (after the build), or via bash tools/test.sh sheets.
 const path = require('path');
-const { check, withBrowser, offlineExternal, DIST } = require('./lib');
+const { check, withBrowser, offlineExternal, DIST, url } = require('./lib');
 
 async function phone(browser, w, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: 800 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', reducedMotion: opts.reduce ? 'reduce' : 'no-preference' });
   await offlineExternal(ctx);
   await ctx.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
   const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.setDefaultTimeout(8000);
-  await p.goto('file://' + path.join(DIST, 'trial-brute.html')); await p.waitForTimeout(900);
+  await p.goto(url(path.join(DIST, 'trial-brute.html'))); await p.waitForTimeout(900);
   await p.evaluate(() => document.fonts.ready);
   p.close2 = () => ctx.close();
   return p;

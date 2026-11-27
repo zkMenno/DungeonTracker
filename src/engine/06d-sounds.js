@@ -34,7 +34,7 @@
 //   choice, §18b), and the synth parts (sndBus, sndOut, SND_ACTP, SND_V voices, SND_R recipes, sndPlayType) that the
 //   tests also render offline.
 // Uses: ls (§2), DICE_SETS, DICE_SKIN, DICE_LOOK, diceSet, d3Ready (§6), TH (§6b), cur, checkRoll (§8), hdBusy (§18e, at
-//   run time), paintMenu, menuOpen (§18), esc (§2). claude.ai sheets: works the same; where IndexedDB is blocked the
+//   run time), paintMenu, menuOpen (§18), esc (§2). Where IndexedDB is blocked the
 //   upload slots say so, and without Web Audio nothing plays (no errors).
 
 // ── Settings ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -827,7 +827,7 @@ function sndRow(open, chev){
     + '<h4 class="menuh sndh">{{menu.sound.ownTitle}}</h4>'
     + (SND.dbOk === false ? '<p class="small muted sndnote">{{menu.sound.noUploads}}</p>'
       : '<p class="small muted sndnote">{{menu.sound.ownNote n='+SND_MAX_S+' kb='+SND_MAX_KB+'}}</p>' + SND_SLOTS.map(slot).join('') + '<p class="small muted sndnote"><b>{{menu.sound.stays}}</b></p>')
-    + (window.SHEET ? '<p class="small muted sndnote">{{menu.sound.others}}</p>' : '')
+    + '<p class="small muted sndnote">{{menu.sound.others}}</p>'
     + '</div>';
 }
 // The row's buttons (§20 data-act "snd"): do = on (the switch), play (a ▶ of the sounds), slot (▶ an upload),

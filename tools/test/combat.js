@@ -6,7 +6,7 @@
 // disadvantage" on the hit card (crits and fumbles follow the kept die, damage doubles), the second d20 linked to the
 // same shared roll at a table (a stand-in server), and the old question when "Ask about advantage every time" is on.
 // Run: node tools/test/combat.js (after node tools/build.js), or as part of bash tools/test.sh sheets. Uses the built
-// claude.ai sheets in dist/claude through lib.js; prints PASS/FAIL per check and exits non-zero on a failure.
+// test sheets (the web app's sheet) through lib.js; prints PASS/FAIL per check and exits non-zero on a failure.
 // Each part runs at phone (390 px) and desktop (1400 px) width. Dice are random, so checks compare totals with
 // what was rolled rather than fixed numbers.
 const { check, withBrowser, openSheet, wait, shot } = require('./lib');
@@ -140,7 +140,7 @@ withBrowser(async browser => {
     await p.evaluate(() => { localStorage.removeItem(UI_KEY); localStorage.setItem(PACK.id + '-ui', JSON.stringify({ tab: 'no-such-tab', rolling: 'auto', favs: ['x'] })); });
     await p.reload(); await p.waitForTimeout(900);
     check(at+'view settings live under a per-character key', await p.evaluate(() => UI_KEY === PACK.id + '-ui-' + DATA.id && !!localStorage.getItem(UI_KEY)));
-    check(at+'old shared settings carried over (claude.ai sheet: all of them)', await p.evaluate(() => ui.rolling === 'auto' && JSON.stringify(ui.favs) === '["x"]'));
+    check(at+'old shared settings carried over: only the device ones (rolling style), not the character ones (favourites)', await p.evaluate(() => ui.rolling === 'auto' && !(ui.favs || []).includes('x')));
     check(at+'an unknown saved tab opens the first tab', await p.evaluate(() => ui.tab === TABS[0][0] && !!document.querySelector('.panel.on')));
     await p.evaluate(() => showTab('no-such-tab'));
     check(at+'showTab with an unknown tab shows a panel', await p.evaluate(() => visTabs().includes(ui.tab) && !!document.querySelector('.panel.on')));

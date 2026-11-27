@@ -14,18 +14,18 @@
 //     leave the same value on both sides count once; hit dice don't: they have their own ledger (§3 S.hdl), so both
 //     devices spend one die at a time on the same classes
 //   • hit dice by hand: one each offline counts twice, a long rest on one phone beats the other's older spend, records
-//     from before the ledger load and merge (and, with OLD_DIST set to an older build's dist/claude, the older engine
+//     from before the ledger load and merge (and, with OLD_DIST set to the dist/claude of a build from before #397, the older engine
 //     itself takes a tracker with the ledger and its spend comes through)
 //   • merging two offline copies gives the same tracker on either device (mergeState in both orders), times aside
 //   • added items (§2 S.addm, 10 Nov): add, ×, equip and Clear on both phones; an item added survives unless it was
 //     removed, one removed never comes back unless the other phone changed it (newest change wins), nothing appears
-//     that nobody added; Move replaces the added items (what it doesn't bring gets a tombstone); and a third actor,
+//     that nobody added; and a third actor,
 //     an older page (it knows only S.added: the whole list, newest wins; addm carried as one plain field, its entries'
 //     change times dropped): everything settles with no write loop, no new page's item is lost (the older page's ×
 //     isn't taken over, so its removals may come back: counted), nothing removed on a new page comes back
 //   • normalizeState on random junk never throws and always gives counters that are finite numbers
 // FUZZ_N=<n> scenarios (default 80). Run: node tools/test/fuzz-play.js (after the build), or bash tools/test.sh sheets.
-const { check, withBrowser, offlineExternal, SHEETS } = require('./lib');
+const { check, withBrowser, offlineExternal, SHEETS, url } = require('./lib');
 const N = +process.env.FUZZ_N || 80, ONE = process.env.FUZZ_SEED != null ? +process.env.FUZZ_SEED : null;
 // mulberry32, the same generator as fuzz-mutate.js
 const rng = seed => { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
@@ -62,11 +62,6 @@ function pageEdit(e) {
   else S[e.k] = e.v;
   save(); return [];
 }
-// 📥 Bring over (§22 moveIn without its windows): the stored copy taken in first, then the tracker st replaces this one
-function pageMove([server, st]) {
-  if (server && server.stamp === S.stamp) takeRemote(server);
-  st = JSON.parse(JSON.stringify(st)); st.stamp = S.stamp; moveReplace(st); save(); addedChanged(); return JSON.parse(JSON.stringify(S));
-}
 // the live added items' ids of a tracker, and whether its mirror S.added is what its addm says
 const pageLive = s => ({ ids: Object.keys(s.addm || {}).filter(id => s.addm[id] && s.addm[id].inv).sort(), mirror: canon(addRows(addClean(s.addm), true)) === canon(s.added) });
 // pushPlay without a db: the stored copy (same sync) merged in first, then S is what the db holds
@@ -85,7 +80,7 @@ withBrowser(async browser => {
     await offlineExternal(ctx);
     await ctx.addInitScript(d => { try { localStorage.setItem('dt-device', JSON.stringify(d)); } catch (_) {} }, dev);
     const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
-    await p.goto('file://' + SHEETS['rogue-fighter']); await p.waitForTimeout(900);
+    await p.goto(url(SHEETS['rogue-fighter'])); await p.waitForTimeout(900);
     return p;
   };
   const A = await open('deviceaaaa01'), B = await open('devicebbbb02');
@@ -235,7 +230,7 @@ withBrowser(async browser => {
     const before = sa.hd; sv = await A.evaluate(s => { const o = JSON.parse(JSON.stringify(s)); Object.keys(o.at).forEach(k => { if (/^hdl\./.test(k)) delete o.at[k]; }); return o; }, sa);
     await A.evaluate(pageDeliver, sv); [sa, sb] = await settle();
     check('hit dice: an older page\'s copy with the ledger\'s change times dropped changes nothing', JSON.stringify(sa.hd) === JSON.stringify(before) && JSON.stringify(sb.hd) === JSON.stringify(before), { a: sa.hd, before });
-    // 5. The older engine itself (OLD_DIST=<a dist/claude built from an older commit: 66e1a80, before the ledger, or
+    // 5. The older engine itself (OLD_DIST=<a dist/claude built from an older commit, before #397: 66e1a80, before the ledger, or
     // e30612d, before S.addm>): it takes a tracker with the ledger in
     // without errors, shows its hit dice, keeps the ledger, and its own spend reaches this page
     if (process.env.OLD_DIST) {
@@ -244,7 +239,7 @@ withBrowser(async browser => {
       fs.writeFileSync(f, fs.readFileSync(path.join(process.env.OLD_DIST, 'trial-brute.html'), 'utf8').replace(re, (m, a, b) => a + data + b));
       const ctx = await browser.newContext({ viewport: { width: 390, height: 900 } }); await offlineExternal(ctx);
       await ctx.addInitScript(() => { try { localStorage.setItem('dt-device', JSON.stringify('deviceold0003')); } catch (_) {} });
-      const O = await ctx.newPage(); O.errs = []; O.on('pageerror', x => O.errs.push(x.message)); await O.goto('file://' + f); await O.waitForTimeout(900);
+      const O = await ctx.newPage(); O.errs = []; O.on('pageerror', x => O.errs.push(x.message)); await O.goto(url(f)); await O.waitForTimeout(900);
       [sa] = await settle();
       const o = await O.evaluate(([s, c]) => { const had = typeof hdTo === 'function'; S = normalizeState(JSON.parse(JSON.stringify(s))); PREV = JSON.parse(JSON.stringify(S)); BASE = null;
         const r = JSON.parse(JSON.stringify(s)); takeRemote(r); const shown = S.hd[c];
@@ -270,7 +265,7 @@ withBrowser(async browser => {
         !oa.hasAddm && oa.shown && oa.kept && !!(ya && ya.inv && yb && yb.inv) && /older page/.test((ya || { inv: {} }).inv.text || '') && !!(sa.addm[ix] && sa.addm[ix].inv) && !O.errs.length,
         { shown: oa.shown, kept: oa.kept, hasAddm: oa.hasAddm, y: !!ya, yText: ya && ya.inv.text, x: sa.addm[ix], errs: O.errs });
       await ctx.close();
-    } else console.log('SKIP older engine check (set OLD_DIST to a dist/claude built from an older commit)');
+    } else console.log('SKIP older engine check (set OLD_DIST to a dist/claude built from a commit before #397)');
   }
 
   // ── The last one, spent on both phones (#85) ──
@@ -323,23 +318,6 @@ withBrowser(async browser => {
     check('an item added on one phone: ' + (pick.qty + 1) + ' used of ' + (pick.qty + 1) + ' on both phones and in the db',
       [ca, cb, cd].every(s => s.spent[pick.n] === pick.qty + 1), [ca.spent[pick.n], cb.spent[pick.n], cd.spent[pick.n]]);
   }
-
-  // ── Added items: Move replaces them (§22 moveReplace) ──
-  // A and B both have X and Y (stored in the db); B adds Z offline. On A, 📥 Bring over takes a tracker with only W:
-  // X and Y get tombstones (they'd come back from B otherwise), W comes in, and Z, which nothing replaced, stays.
-  { await A.evaluate(pageStart, [0, 20]); await B.evaluate(pageStart, [0, 20]);
-    let sv = await A.evaluate(pagePush, null); await B.evaluate(pageDeliver, sv);
-    const [x] = await A.evaluate(pageEdit, { k: 'add', n: 'Move X' }), [y] = await A.evaluate(pageEdit, { k: 'add', n: 'Move Y' });
-    sv = await A.evaluate(pagePush, sv); await B.evaluate(pageDeliver, sv); sv = await B.evaluate(pagePush, sv);
-    const [z] = await B.evaluate(pageEdit, { k: 'add', n: 'Move Z' });
-    // the tracker brought over: this one with its added items swapped for W (as another sheet would have it)
-    const st = await A.evaluate(() => { const o = JSON.parse(JSON.stringify(S)), w = invFrom({ n: 'Move W', k: 'gear' }, null, 1, false); w.id = 'add-movew0001';
-      o.addm = { [w.id]: { inv: w, had: 0, at: Date.now(), t: Date.now() } }; o.added = []; Object.keys(o.at).forEach(k => { if (/^addm\./.test(k)) delete o.at[k]; }); return o; });
-    sv = await A.evaluate(pageMove, [sv, st]); sv = await B.evaluate(pagePush, sv);
-    for (let i = 0; i < 6; i++) { let sent = false; for (const pg of [A, B]) if (await pg.evaluate(pageDeliver, sv)) { sv = await pg.evaluate(pagePush, sv); sent = true; } if (!sent) break; }
-    const [la, lb] = [await A.evaluate(pageLive, await A.evaluate(pageState)), await B.evaluate(pageLive, await B.evaluate(pageState))], want = ['add-movew0001', z].sort().join();
-    check('Move: the added items brought over replace this tracker\'s (X, Y gone on both phones, W in), and B\'s offline Z, which nothing replaced, stays',
-      la.ids.join() === want && lb.ids.join() === want && !la.ids.includes(x) && !la.ids.includes(y), { a: la.ids, b: lb.ids, want }); }
 
   // ── Added items with an older page in play (§2 addSettle; spec §4) ──
   // The older page is played here in Node, as its engine merges: it knows S.added only, a top-level field (the newer

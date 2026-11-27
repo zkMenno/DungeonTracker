@@ -168,7 +168,7 @@ function ccResult(k){
 // when the asker ends the saves. The DM's board shows everyone's results and applies the damage.
 const AS_AB = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 let asLater = '';   // "Not now": that ask's id stays hidden on this page until a new one comes
-const asNext = () => !VIEW && S && S.ask && typeof S.ask === 'object' && S.ask.id && S.ask.id !== asLater && window.SHEET && window.SHEET.saves ? S.ask : null;
+const asNext = () => !VIEW && S && S.ask && typeof S.ask === 'object' && S.ask.id && S.ask.id !== asLater && window.SHEET.saves ? S.ask : null;
 function asPaint(){
   const k = asNext(), dk = $('#dock'), busy = !!(k && checkRoll && checkRoll.as && checkRoll.as.id === k.id && dk && !dk.hidden);
   let el = document.getElementById('asask');
@@ -613,7 +613,7 @@ const placeRow = (sp, lvl) => boardPlaceable(sp) ? '<div class="nextrow"><span><
 function boardPlace(name, lvl){
   const sp = spellBy(name), t = boardTable(); if (!sp || !t || !boardPlaceable(sp)) return;
   const dmg = (sp.dmg || [])[0];
-  const pl = { c: window.SHEET && window.SHEET.character ? window.SHEET.character.id : '', sp: sp.name, lvl: +lvl || sp.level, base: sp.level,
+  const pl = { c: window.SHEET.character ? window.SHEET.character.id : '', sp: sp.name, lvl: +lvl || sp.level, base: sp.level,
     sh: sp.aoe ? String(sp.aoe[0] || '').toLowerCase() : '', ft: sp.aoe ? +sp.aoe[1] || 0 : 0, origin: String(sp.origin || '').toLowerCase(),
     conc: !!sp.conc, save: sp.save ? ABIL[sp.save - 1] : '', dmg: dmg ? String(dmg.type || '').toLowerCase() : '',
     // (#346: the save's DC and whether a success halves the damage, for the board's Ask for saves)

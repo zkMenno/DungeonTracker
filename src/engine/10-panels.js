@@ -402,7 +402,7 @@ function changesText(){
 // The D&D Beyond column: from the latest reading on this page (LIVE: the Sync window, Check or the update nudge
 // read it) or else the last sync's copy, said so; Check D&D Beyond reads it now (own web sheet only).
 function changesHtml(){
-  const L = LIVE || undefined, c = changes(L), own = window.SHEET && window.SHEET.read && !VIEW;
+  const L = LIVE || undefined, c = changes(L), own = window.SHEET.read && !VIEW;
   const tm = t => new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   const note = own ? '<p class="small muted chlive">'+(L ? '{{sheet.changes.checkedAt when='+esc(tm(L.at))+'}}' : '{{sheet.changes.lastSyncCopy when='+esc(tm(DATA.syncedAt))+'}}')
     +' <button class="btn small" data-act="checkddb">{{sheet.changes.checkDndBeyond}}</button></p>' : '';
@@ -410,8 +410,7 @@ function changesHtml(){
   return '<div class="changes"><div class="cardhead" style="margin-bottom:6px"><h3><span class="emo" aria-hidden="true">📝</span>{{sheet.changes.toEnterInDnd}} <span class="chip brass">'+c.length+'</span></h3><div class="chbtns"><button class="btn small" data-act="copychanges">{{sheet.changes.copy}}</button><button class="btn small" data-act="clearchanges">{{sheet.changes.clear}}</button></div></div>'
     // the same table as the Sync with D&D Beyond window (§21): what, this sheet, D&D Beyond, and where to change it
     + syncTableHtml(c, !!L) + note
-    + '<p class="small muted" style="margin:6px 0 0">'+(window.SHEET ? '{{sheet.changes.changeTheseOnDnd}}'
-      : '{{sheet.changes.enterTheseInThe name='+esc(FIRST_NAME)+'}}')+'</p></div>';
+    + '<p class="small muted" style="margin:6px 0 0">{{sheet.changes.changeTheseOnDnd}}</p></div>';
 }
 // repaint the change list (save() calls this on every change)
 function paintChanges(){ const n = $('#notechanges'); if (n) { n.innerHTML = changesHtml(); } }

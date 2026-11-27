@@ -269,13 +269,10 @@ document.addEventListener('click', e => {
     case 'hpfill': return hpFill(+ds.n);   // a recent amount under the box: fills it, doesn't apply it (§12)
     case 'hpclose': return closeHpMenu();
     // ☰ menu: sync, feedback, add to home screen, move, ordering, dice sets, theme
-    case 'sync': case 'pull': return window.SHEET ? syncWindow() : pull();
+    case 'sync': case 'pull': return syncWindow();
     case 'syncwin': return syncWindow();
     case 'feedback': if (menuOpen) { menuOpen = false; paintMenu(); } return window.openFeedback && window.openFeedback('bug');
     case 'install': if (menuOpen) { menuOpen = false; paintMenu(); } return window.openInstall && window.openInstall();
-    case 'moveout': return moveOut();
-    case 'movein': return moveIn();
-    case 'push': return push();
     case 'menu': return toggleMenu();
     case 'fullscreen': if (menuOpen) { menuOpen = false; paintMenu(); } return toggleFullscreen();   // the header's full-screen button, or its ☰ line on phones (§12, §18)
     case 'jump': return openJump();
@@ -368,7 +365,7 @@ document.addEventListener('click', e => {
       return;
     }
     case 'checkddb': {   // Notes → change list: read D&D Beyond now and compare with it (syncLive §21)
-      if (!window.SHEET || !window.SHEET.read || el.disabled) return;
+      if (!window.SHEET.read || el.disabled) return;
       el.disabled = true; el.textContent = '{{plain:sheet.changes.checking}}';
       const fail = () => { el.disabled = false; el.textContent = '{{plain:sheet.changes.checkFailed}}'; setTimeout(() => { el.textContent = '{{plain:sheet.changes.checkDndBeyond}}'; }, 2500); };
       window.SHEET.read().then(raw => { const L = syncLive(raw); if (!L) return fail(); LIVE = L; paintChanges(); }, fail);
