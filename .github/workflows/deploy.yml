@@ -161,7 +161,7 @@ jobs:
       !cancelled() && needs.prebuilt.result != 'failure' && needs.prebuilt.outputs.exists != 'true' &&
       needs.browser-due.outputs.due != 'false'
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: ${{ github.event_name == 'push' && 10 || 25 }}
+    timeout-minutes: ${{ github.event_name == 'push' && 14 || 25 }}
     permissions:
       contents: read
     steps:
