@@ -15,6 +15,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   const su = (await watch.su(B));
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const ctx = await b.newContext({viewport:{width:390,height:844}, colorScheme:'dark', reducedMotion: 'reduce'}); const p = await ctx.newPage(); p.setDefaultTimeout(30000);
+  await p.clock.install();   // page time (#374): the 30 s reload window below passes on Playwright's clock, not in real time
   const errs = []; watch(p, errs);
   const EMAIL = 'sync'+Date.now()+'@example.test';
   // The update check (engine §21 syncCheck: 2.5 s after the sheet starts, it asks D&D Beyond through SHEET.peek and
@@ -237,8 +238,12 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   const mineHp = await p.evaluate(() => ({ hp: S.hp, part: DATA.partAt || '' }));
   const stored = (await api('/api/collections/play/records/' + play.id, { headers: { Authorization: su } })).state;
   ok('…then settles: the change reaches the server and the false part is gone there', stored.hp === mineHp.hp && stored.part === mineHp.part, { stored: [stored.hp, stored.part], mineHp });
-  await p.waitForTimeout(32000);
-  ok('…and no more reloads (after 30 s more)', loads === 1, loads);
+  // 32 s of page time at once (its timers fire at their own time). A reload one of them asks for notes itself at once
+  // (beforeunload, in sessionStorage, which the reloaded page keeps), though its 'load' comes later in real time.
+  await p.evaluate(() => { sessionStorage.removeItem('dt-test-left'); addEventListener('beforeunload', () => sessionStorage.setItem('dt-test-left', '1')); });
+  await p.clock.runFor(32000);
+  const leftAt = await p.evaluate(() => sessionStorage.getItem('dt-test-left')).catch(() => 'navigating');
+  ok('…and no more reloads (after 30 s more)', loads === 1 && !leftAt, { loads, leftAt });
 
   // ── Offline during a sync of some parts, and the reload landing on the device's offline copy (review M3) ──
   // B takes 3 damage offline while A brings in Level/HP; back online, B reloads for the newer part, but the server
