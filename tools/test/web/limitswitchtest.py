@@ -8,7 +8,7 @@
 # Runs its OWN PocketBase (port 8095, its own database in /tmp/limitswitch), started again for each case, so it leaves
 # the server under test alone; the URL argument is accepted and ignored.
 # Run: python3 tools/test/web/limitswitchtest.py, or bash tools/verify.sh limitswitchtest
-import json, os, subprocess, sys, urllib.error, urllib.request, uuid
+import json, os, sqlite3, subprocess, sys, urllib.error, urllib.request, uuid
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 PORT = 8095
 B = 'http://127.0.0.1:%d' % PORT
@@ -65,6 +65,26 @@ try:
     codes, marked = probe()
     check('every guard holds: %d password tries from one address, none refused for the address (all 400)' % len(codes), codes == [400] * len(codes), codes)
     check('…every answer carries X-Test-Limits: off, and the log says the limits are off', marked and log_says('per-address rate limits are OFF'), [marked])
+    # #377: PocketBase's record routes check the per-collection rules themselves (not in the middleware the switch
+    # unbinds), so "users:create", "characters:create" and "*:requestOTP" stayed on and a full run used them up.
+    # Sign-ups past the users:create allowance: refused as every sign-up is (400), never for the address (429).
+    def creates(n): return [req('POST', '/api/collections/users/records', {'email': 'nobody-%s@example.test' % uuid.uuid4().hex[:10], 'password': 'Passw0rd-x1', 'passwordConfirm': 'Passw0rd-x1'})[0] for _ in range(n)]
+    SU, _ = allowance(); st = req('GET', '/api/settings', tok=SU)[2]
+    NC = {r['label']: r['maxRequests'] for r in st['rateLimits']['rules']}['users:create']
+    codes = creates(NC + 5)
+    check('…the per-collection rules too: %d sign-ups past users:create\'s %d, none refused for the address (all 400, #377)' % (len(codes), NC), codes == [400] * len(codes), sorted(set(codes)))
+    # a settings save (as the mail tests do) reloads the settings: the limits stay off, and the database keeps them on
+    s, _, _ = req('PATCH', '/api/settings', {'meta': {**st['meta'], 'senderName': 'Limit switch test'}}, SU)
+    # (what the database holds, read from its file: the API shows the running server's settings, which say off)
+    db = sqlite3.connect('/tmp/limitswitch/pb_data/data.db'); stored = json.loads(db.execute("SELECT value FROM _params WHERE id='settings'").fetchone()[0])['rateLimits']['enabled']; db.close()
+    codes = creates(NC + 5)   # past the allowance again: a reload that put the limit back would show 429s here
+    check('…after a settings save: still off, and the saved settings keep rate limits on', s == 200 and stored is True and codes == [400] * len(codes), [s, stored, sorted(set(codes))])
+    # the same database started again without the switch (as limits.py runs, last): the rule is back
+    e = dict(os.environ, PB_PORT=str(PORT), PB_HOST='127.0.0.1', PB_WORK='/tmp/limitswitch', PB_PID='/tmp/limitswitch.pid', PB_LOG=LOG, DDB_FIXTURES=FIX)
+    e.pop('DT_TEST_NO_LIMITS', None)
+    subprocess.run(['bash', os.path.join(ROOT, 'tools/devserver.sh')], env=e, capture_output=True, text=True)
+    codes = creates(NC + 5)
+    check('…the same database without the switch: sign-ups past the allowance are refused for the address (429)', codes[:NC].count(400) == NC and 429 in codes[NC:], [codes.count(400), codes.count(429)])
 
     # 2. without the switch (the same as staging and live): the limits are on
     start(DDB_FIXTURES=FIX)

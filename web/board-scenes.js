@@ -37,10 +37,11 @@
   const send = (path, body) => o.pb.send(path, { method: 'POST', body: Object.assign({ table: o.tid }, body), requestKey: null });
 
   // ── The sticker layer (everyone) ─────────────────────────────────────────────────────────────────────
-  // the file token for the DM's own pictures: the board's own when it has one, else ours (a few minutes each)
+  // the file token for the DM's own pictures: the board's own while it's fresh, else ours. PocketBase's last about
+  // 3 minutes, so ours is asked for again after 90 s (#394: a picture added later used a token that had run out)
   async function token() {
     const t = o.fileToken && o.fileToken(); if (t) return t;
-    if (st.token && Date.now() - st.tokenAt < 4 * 60000) return st.token;
+    if (st.token && Date.now() - st.tokenAt < 90000) return st.token;
     try { st.token = await o.pb.files.getToken(); st.tokenAt = Date.now(); } catch (_) {}
     return st.token;
   }

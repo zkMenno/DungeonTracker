@@ -267,7 +267,7 @@
       "Change list: an item D&D Beyond lists twice",
       "When D&D Beyond has two entries with the same name (a spare dagger and an equipped one): which one, as D&D Beyond has it."
     ],
-    "matchesDndBeyondNothing": "Text: Matches D&D Beyond, nothing to enter.",
+    "matchesDndBeyondNothing": "Notes tab, change list empty: nothing changed on this sheet to copy over (says nothing about newer edits on D&D Beyond)",
     "toEnterInDnd": "Text: To enter in D&D Beyond",
     "copy": "Button: Copy",
     "clear": "Button: Clear",
@@ -277,7 +277,6 @@
     "checkDndBeyond": "Button: Check D&D Beyond (reads it now)",
     "checking": "Button, while reading: Checking…",
     "checkFailed": "Button, after a failed read: Couldn’t reach D&D Beyond",
-    "enterTheseInThe": "Text: Enter these in the D&D Beyond app, then tap Clear.…",
     "inspGained": "Change list: you gained Heroic Inspiration",
     "inspUsed": "Change list: you used Heroic Inspiration",
     "inspOn": "Change list, how to enter it in D&D Beyond: gained",

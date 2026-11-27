@@ -167,7 +167,7 @@ s, _ = upmap(T, ta); check('a player can\'t upload a map (404)', s == 404)
 s, d = upmap(T, td); check('the DM uploads a map (a photo with GPS and camera tags)', s == 200 and d.get('id'), d)
 MID = d.get('id', '')
 s, mrec = req('GET', '/api/collections/board_maps/records/' + MID, tok=ta); check('a seated player reads the map record', s == 200, mrec)
-ftok = req('POST', '/api/files/token', tok=ta)[1]['token']
+ftok = req('POST', '/api/files/token', tok=td)[1]['token']   # the DM: a player reads the masked copy instead (#398, boardmasktest)
 s, img = req('GET', '/api/files/board_maps/%s/%s?token=%s' % (MID, mrec.get('file', ''), ftok))
 size, app = jpeg_size(img) if s == 200 else (None, True)
 check('…and its file, a fresh JPEG without EXIF or other metadata', s == 200 and img[:2] == b'\xff\xd8' and not app and b'Exif' not in img, [s, size])

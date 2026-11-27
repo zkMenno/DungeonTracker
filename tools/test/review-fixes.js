@@ -1,4 +1,4 @@
-// Fixes from the pre-launch engine review (29 Oct 2026), on the claude.ai test sheets:
+// Fixes from the pre-launch engine review (29 Oct 2026), on the test sheets (tools/test/lib.js):
 //   • a magic item counts only while equipped (and attuned when it needs it): tester2's Ring of Protection
 //   • compact() skips entries without a definition instead of throwing (a broken item, feat, trait, class feature)
 //   • Champion: Improved Critical crits on 19, Superior Critical on 18 (D.critMin)

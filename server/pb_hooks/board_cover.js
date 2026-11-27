@@ -9,8 +9,9 @@
 // exists), and steps cover moves, resizes and removals in the board's shared undo history (board_utils.applyHistory).
 // Why the server checks at all: every board at the table reads the record live, so nothing may go in that a board
 // could choke on, and a player's phone must not add or delete covers.
-// Not a secret: a cover only paints over the map. The map picture itself stays readable by everyone at the table (as
-// before); real fog of war, which hides the map, is a later job (map-mode-parity.md, gap 1).
+// Since #398 the server also masks what lies under a cover in the map picture players get (server/board_mapmask.go).
+// Anyone at the table may still move a cover unless the board is locked, so the lock is what keeps a cover's secret;
+// real fog of war (board_fog.js) is the DM's alone.
 
 const MAX_COVERS = 30, MAX_XY = 500, MAX_WH = 200;
 const SHAPES = ["rect", "square", "circle"];

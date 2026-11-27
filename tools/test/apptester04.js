@@ -24,7 +24,7 @@
 // Run: node tools/test/apptester04.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
 // Screenshots (390 px, dark and light): $OUT/at04-*.png.
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, OUT, DIST } = require('./lib');
+const { check, withBrowser, openSheet, OUT, DIST, url } = require('./lib');
 const RAW_F = path.join(__dirname, 'fixtures', 'raw', 'thistledown.json');
 const RAW = JSON.parse(fs.readFileSync(RAW_F, 'utf8'));
 // A copy of the built trial-brute.html with this raw answer (edited by edit(data), optionally) as its data. Every
@@ -242,7 +242,10 @@ withBrowser(async browser => {
   check('Gear: End attunement on the three attuned, Attune on the brooch, "Attuned to 3 of 3"', a0.btn[CLOAK] === 'End attunement' && a0.btn[RING] === 'End attunement' && a0.btn[STAFF] === 'End attunement'
     && a0.btn[BROOCH] === 'Attune' && !a0.btn[LEATHER] && /Attuned to 3 of 3/.test(a0.line), a0);
   check('Gear: the attunement buttons are 44 px tall, on their own line under the name (Menno, 8 Nov), not in the row\'s buttons on the right', await p.evaluate(() => { const at = [...document.querySelectorAll('[data-panel="gear"] .atline .gat')];
-    return at.length === 4 && !document.querySelector('.gearctl .gat') && at.every(b => { const r = b.getBoundingClientRect(), n = b.closest('.item').querySelector('.iname').getBoundingClientRect(); return r.height >= 44 && r.top >= n.bottom - 2 && Math.abs(r.left - n.left) <= 1; }); }));
+    return at.length === 4 && !document.querySelector('.gearctl .gat') && at.every(b => { const r = b.getBoundingClientRect(), it = b.closest('.item'), n = it.querySelector('.iname').getBoundingClientRect();
+      // at the name's left edge, or the item picture's on a row that has one (the web app's item icons)
+      const ic = [...it.querySelectorAll('.itic')].find(x => x.offsetParent && x.getBoundingClientRect().width), left = ic ? ic.getBoundingClientRect().left : n.left;
+      return r.height >= 44 && r.top >= n.bottom - 2 && Math.abs(r.left - left) <= 1; }); }));
   await p.evaluate(() => document.querySelector('[data-act="gearat"][data-k="900402"]').scrollIntoView({ block: 'center' }));
   await shot(p, 'gear-attune-390-dark');
   // End attunement: asks first
@@ -354,7 +357,7 @@ withBrowser(async browser => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 900 }, colorScheme: 'dark' });
     await ctx.addInitScript(() => { window.SHEET = { mine: false, character: { id: 'viewtest' } }; });
     const v = await ctx.newPage(); v.errs = []; v.on('pageerror', e => v.errs.push(e.message));
-    await v.goto('file://' + rawSheet('thistledown-view')); await v.waitForTimeout(900);
+    await v.goto(url(rawSheet('thistledown-view'))); await v.waitForTimeout(900);
     await v.evaluate(() => { showTab('gear'); const r = JSON.parse(JSON.stringify(S)); r.gear = { '900402:q': 1, '900402:e': true, '900402:a': 1, '900402:at': 0 }; takeRemote(r); });
     await v.waitForTimeout(300);
     const r = await v.evaluate(() => ({ view: VIEW, btns: document.querySelectorAll('[data-act="gearat"]').length, ac: D.ac, n: attuneCount(),

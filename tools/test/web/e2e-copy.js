@@ -87,7 +87,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
 
   // 6. after the owner syncs, the copy is unchanged; Recopy takes the new data and starts the tracker over
   const t0 = await a.evaluate(() => DATA.syncedAt);
-  h.evaluate(() => { pull(); }); for (let i = 0; i < 2; i++) { await h.waitForSelector('.mbtns [data-m="1"]'); await h.click('.mbtns [data-m="1"]'); await h.waitForTimeout(300); }
+  h.evaluate(() => { syncWindow(); }); for (let i = 0; i < 2; i++) { await h.waitForSelector('.mbtns [data-m="1"]'); await h.click('.mbtns [data-m="1"]'); await h.waitForTimeout(300); }
   for (let i = 0; i < 40; i++) { const r = await api('/api/collections/characters/records/'+h.cid, {headers:{Authorization: htok}}); if (r.data && r.data.syncedAt !== t0) break; await h.waitForTimeout(500); }
   await a.reload(); await a.waitForSelector('.copybar'); await a.waitForFunction(() => typeof S === 'object' && typeof DATA === 'object');
   ok('6. after the owner syncs, the copy is unchanged', await a.evaluate(t => DATA.syncedAt === t && S.hp === 6, t0), await a.evaluate(() => [DATA.syncedAt, S.hp]));

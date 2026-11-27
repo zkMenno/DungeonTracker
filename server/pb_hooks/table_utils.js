@@ -546,17 +546,23 @@ module.exports.allowFoes = userId => recent("foes-rl:" + userId, 120, 60000);
 // The stickers under the board's fog (#352: kept in the fight record, foe_fights.fogged.s) are the board's, not the
 // fight's: they move to a new, empty fight record of the table's DM by then (call this after saving the new DM), so
 // they stay on the board and stay hidden from players. A table left without a DM drops them with the fight (nobody
-// would see them, and putting them back on the board would show them to the players).
+// would see them, and putting them back on the board would show them to the players). The hidden maps' fog and reveal
+// settings (#398: fogged.mf, .mr) move with them; with no DM they go back onto the board (no enemy is left to hide).
 module.exports.dropFoes = function dropFoes(tableId, app) {
   app = app || $app;
-  let hid = [];
-  try { const f = app.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tableId }); hid = require(`${__hooks}/board_hooks.js`).fogOf(f).s.filter(k => String(k.s).slice(0, 2) === "b:"); app.delete(f); } catch (_) {}   // (the drawn set only: a "u:" picture stays the last DM's)
+  let hid = [], mf = {}, mr = {};
+  try { const f = app.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tableId }), g = require(`${__hooks}/board_hooks.js`).fogOf(f);
+    hid = g.s.filter(k => String(k.s).slice(0, 2) === "b:"); mf = g.mf; mr = g.mr; app.delete(f); } catch (_) {}   // (the drawn set only: a "u:" picture stays the last DM's)
   try {
     const dm = app.findRecordById("tables", tableId).getString("dm");
-    if (hid.length && dm) {
+    const maps = Object.keys(mf).length || Object.keys(mr).length;
+    if ((hid.length || maps) && dm) {
       const r = new Record(app.findCollectionByNameOrId("foe_fights"));
-      r.set("table", tableId); r.set("dm", dm); r.set("v", 0); r.set("data", { types: {}, copies: [], num: {}, init: {}, lair: false }); r.set("fogged", { t: [], f: [], s: hid });
+      r.set("table", tableId); r.set("dm", dm); r.set("v", 0); r.set("data", { types: {}, copies: [], num: {}, init: {}, lair: false }); r.set("fogged", { t: [], f: [], s: hid, mf, mr });
       app.save(r);
+    } else if (maps) {   // no DM: the hidden maps' fog goes back onto the board (#398 review), so showing one later never drops it
+      const B = require(`${__hooks}/board_hooks.js`), b = B.boardOf(app, tableId, false);
+      if (b) { b.set("fog", Object.assign({}, mf, B.J(b, "fog") || {})); b.set("reveal", Object.assign({}, mr, B.J(b, "reveal") || {})); app.save(b); }
     }
   } catch (_) {}
   try { require(`${__hooks}/board_hooks.js`).foesToBoard(app, tableId, null); } catch (_) {}   // and the enemies leave the map-mode board

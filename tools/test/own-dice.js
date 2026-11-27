@@ -131,7 +131,7 @@ withBrowser(async browser => {
   await p.evaluate(() => { window.__srv = []; window.__hang = false; window.SHEET = { roll: b => { window.__srv.push(b); return window.__hang ? new Promise(() => {}) : Promise.resolve({ id: 'r' + window.__srv.length, vals: b.own ? b.own.vals : [[7]], d20: null, total: 0, shared: true, to: b.to, own: !!b.own }); }, unroll: () => Promise.resolve({}), character: { id: 'c1' } }; SR.table = { id: 't1', name: 'Test table', members: [] }; ui.rolling = 'own'; });
   check('(stub) the sheet counts as at a table', await p.evaluate(() => srActive()));
   await p.evaluate(() => rollCheckMode('Athletics', 6, 'norm')); await p.waitForTimeout(250);
-  check('At a table: the entry says typed numbers go to the table as real dice', /marked 🎲 real dice/.test(await p.evaluate(() => document.querySelector('.ownask').innerText)));
+  check('At a table: the entry says typed numbers go to the table as real dice', /marked (🎲)?\s*real dice/.test(await p.evaluate(() => document.querySelector('.ownask').innerText)));
   await type(p, [14]); await p.waitForFunction(() => checkRoll && checkRoll.srv && !checkRoll.veil, null, { timeout: 6000 }).catch(() => {});
   check('At a table: the typed 14 goes to the server as own, and the card says it was shared', await p.evaluate(() => window.__srv.length === 1 && JSON.stringify(window.__srv[0].own) === '{"vals":[[14]]}' && window.__srv[0].mod === 6 && checkRoll.t.pick === 14 && checkRoll.srv.own && checkRoll.srv.shared) && /Your own dice, shared with Test table/.test(await dock(p)));
   await p.evaluate(() => { closeRoll(); window.__hang = true; rollCheckMode('Athletics', 6, 'norm'); }); await p.waitForTimeout(250);

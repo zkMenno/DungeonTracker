@@ -21,7 +21,7 @@
   const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ';
   const clean = s => String(s || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 8);
   const whole = c => c.length === 8 || c.length === 6;   // 6: a link made before the 8-letter codes (#320)
-  const st = { code: '', msg: '', busy: false, player: false, wait: '' };
+  const st = { code: '', msg: '', busy: false, player: false, wait: '', waitAt: 0 };
   const rec = pb.authStore.record;
   // a live tablet session: back to its board
   if (pb.authStore.isValid && rec && rec.collectionName === 'board_guests' && rec.table) { location.replace('/board/' + encodeURIComponent(rec.table)); return; }
@@ -50,7 +50,7 @@
     try {
       const r = await pb.send('/api/board/join', { method: 'POST', body: { code: st.code }, requestKey: null });
       if (r.token) { inside(r); return; }   // (a server from before #292)
-      st.wait = String(r.wait || ''); st.busy = false; paint(); poll();
+      st.wait = String(r.wait || ''); st.waitAt = Date.now(); st.busy = false; paint(); poll();
       return;
     } catch (e) {
       st.msg = (navigator.onLine && e && e.response && e.response.message) || '{{plain:server.boardLink.offline}}';
@@ -62,9 +62,14 @@
     pb.authStore.save(r.token, Object.assign({ collectionName: 'board_guests' }, r.record || {}, { table: r.table, kind: r.kind || '' }));
     location.replace('/board/' + encodeURIComponent(r.table));
   }
-  // asks every 2 s while waiting for Allow; a network hiccup just asks again
+  // asks every 2 s while waiting for Allow; a network hiccup just asks again. Not while the page is hidden (it asks
+  // again as it comes back), and not past the wait's 10 minutes (#394: it asked every 2 s for ever): then back to
+  // the code with the server's own words for a wait that ran out
+  const WAIT_MS = 10 * 60000 + 30000;
   async function poll(){
     const w = st.wait; if (!w) return;
+    if (Date.now() - st.waitAt > WAIT_MS) { st.wait = ''; st.msg = '{{plain:server.boardLink.denied}}'; paint(); return; }
+    if (document.hidden) { addEventListener('visibilitychange', function back(){ if (document.hidden) return; removeEventListener('visibilitychange', back); poll(); }); return; }
     try {
       const r = await pb.send('/api/board/join/wait', { method: 'POST', body: { wait: w }, requestKey: null });
       if (st.wait !== w) return;

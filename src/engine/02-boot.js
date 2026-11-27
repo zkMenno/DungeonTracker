@@ -183,8 +183,8 @@ function addSettle(s){
 // device never share a key: your own sheet (''), someone's sheet shared with you ('-view-<record id>') and your
 // private copy of one (web/sheet-boot.js, ?copy=1: '-copy-<original's record id>'). All three have the same PACK.id
 // and DATA.id. The copy's "Delete copy" removes every key containing its suffix. UI_KEY (§3) stays shared on purpose.
-const STORE_SFX = window.SHEET && window.SHEET.mine === false ? '-view-'+window.SHEET.character.id
-  : window.SHEET && window.SHEET.copy ? '-copy-'+window.SHEET.copy : '';
+const STORE_SFX = window.SHEET.mine === false ? '-view-'+window.SHEET.character.id
+  : window.SHEET.copy ? '-copy-'+window.SHEET.copy : '';
 // This device's saved added items (addm) and their change times, read before the play state, so a sync keeps them
 // (§3 freshState starts from these, like the Grow plan's PLAN0); none for a shared sheet: the owner's list comes with
 // their tracker. ADDED: the live ones, in the order they were added, with their descriptions.
@@ -210,7 +210,7 @@ function addSpend(m, spent, at){
       m[id] = q > take ? Object.assign({}, m[id], { inv: Object.assign({}, m[id].inv, { qty: q - take }), t: now }) : { gone: now };
       at['addm.' + id] = now; }); });
 }
-const ADDM0 = (() => { const none = { addm: {}, at: {} }; if (window.SHEET && window.SHEET.mine === false) return none;
+const ADDM0 = (() => { const none = { addm: {}, at: {} }; if (window.SHEET.mine === false) return none;
   try { const s = JSON.parse(localStorage.getItem(PACK.id+'-play-'+DATA.id+STORE_SFX)); if (!s || typeof s !== 'object') return none;
     const c = { addm: s.addm, added: s.added, at: {} };
     Object.keys(s.at && typeof s.at === 'object' ? s.at : {}).forEach(k => { const t = +s.at[k]; if ((k === 'added' || k.slice(0, 5) === 'addm.') && Number.isFinite(t) && t > 0) c.at[k] = t; });
@@ -272,7 +272,7 @@ const gearFlat = recs => { const out = {}; Object.entries(recs || {}).forEach(([
 const gearEff = g => gearView(keepGear(g, true));
 // This device's saved layer, read before the play state (like ADDED) so a sync of some parts keeps it; a shared sheet gets its
 // owner's with their tracker. GEAR is always the layer that counts (gearEff).
-let GEAR = gearEff((() => { if (window.SHEET && window.SHEET.mine === false) return null;
+let GEAR = gearEff((() => { if (window.SHEET.mine === false) return null;
   // (a saved tracker from before a full sync starts over without its marks, so items follow D&D Beyond; Menno, 17 Nov)
   try { const s = JSON.parse(localStorage.getItem(PACK.id+'-play-'+DATA.id+STORE_SFX)); return s && s.stamp === DATA.syncedAt ? s.gear : null; } catch(_) { return null; } })());
 // does the play state's gear (S.gear, flat) differ from GEAR, the layer the inventory was built with?
@@ -477,15 +477,12 @@ if (DATA.background) FEATURE_SRC[DATA.background.feat] = '{{plain:sheet.trackers
 (DATA.feats||[]).forEach(f => { FEATURE_SRC[f.name] = '{{plain:sheet.trackers.fromFeat}}'; });
 // where a feature comes from on this sheet ("Rogue 3", "Halfling"), or null
 const srcTag = term => FEATURE_SRC[term] || null;
-// the claude.ai browser tool that Sync (§21) reads D&D Beyond through
-const HOST = 'host:claude_browser';
 // ── Theme and wording ──────────────────────────────────────────────────────────────────────────────────────
 // Active theme (#themes): wording, dice sets, fonts. WORD falls back to plain English for keys a theme leaves out.
 const THEME = THEMES[PACK.theme] || THEMES[Object.keys(THEMES)[0]];
 // The web app's other looks (☰ → Theme, <html data-skin>) speak their own few words; no skin = the pack's theme.
 const SKIN = document.documentElement.getAttribute('data-skin') || '';
-// { <look>: words }: each look's words (src/looks/*.js), filled in by tools/build.js for the web app only (the
-// claude.ai sheets are always pirate, so theirs stays empty).
+// { <look>: words }: each look's words (src/looks/*.js), filled in by tools/build.js.
 const SKIN_WORDS = /*__SKIN_WORDS__*/{};
 // a skin's words replace the theme's; plain English fills any gaps
 const WORD = Object.assign({ ok:'{{sheet.words.ok}}', log:'{{sheet.words.log}}', turn:'{{sheet.words.turn}}', clean:'{{sheet.words.clean}}',
@@ -518,10 +515,8 @@ const esc = s => String(s==null?'':s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<
 // D&D Beyond.
 const ddbImg = s => { try { const u = new URL(String(s || '')); return u.protocol === 'https:' && /(^|\.)dndbeyond\.com$/i.test(u.hostname) ? u.href : ''; } catch(_) { return ''; } };
 // The picture for the crest (§13): the player's own one when there is one (window.SHEET.portrait, #83: fetched from
-// our own server by web/sheet-boot.js and kept as a data: address; §18c), else the D&D Beyond portrait, checked by ddbImg. Web app only (window.SHEET):
-// a claude.ai artifact's CSP may not allow images from other sites, so those sheets keep the initials. A picture
-// that fails to load shows the initials too (bindCrest, §13).
-const AVATAR = window.SHEET && window.SHEET.portrait ? String(window.SHEET.portrait) : window.SHEET && DATA.avatar ? ddbImg(DATA.avatar) : '';
+// our own server by web/sheet-boot.js and kept as a data: address; §18c), else the D&D Beyond portrait, checked by ddbImg. A picture that fails to load shows the initials too (bindCrest, §13).
+const AVATAR = window.SHEET.portrait ? String(window.SHEET.portrait) : DATA.avatar ? ddbImg(DATA.avatar) : '';
 // the theme's confirm tick gets a gentle pulse (same rhythm as the next-step arrows); WORD.ok is HTML from here on.
 // A no-break space before it: the ✓ never drops onto a line of its own ("Aye / ✓" in the HP drawer on a phone).
 WORD.ok = esc(WORD.ok).replace(/\s*(✓|✔)\s*$/, '&nbsp;<span class="okmk" aria-hidden="true">$1</span>');

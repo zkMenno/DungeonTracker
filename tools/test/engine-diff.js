@@ -13,13 +13,13 @@
 // difference every given regex matches is approved (counted, listed with -v), anything else fails the run.
 // usage: node tools/test/engine-diff.js <old ref> [--new <ref>] [--states <n>] [-v]
 //   <old ref>      a commit, tag or branch (origin/<branch> is tried, then a shallow fetch of it)
-//   --new <ref>    compare against another ref instead of this checkout's dist/ (default: this checkout, after node tools/build.js)
+//   --new <ref>    compare against another ref instead of this checkout's dist/web (default: this checkout, after node tools/build.js)
 //   --states <n>   generated play states in all (default 300)
 //   -v             list approved differences too
 // A refactor's Ready issue: `node tools/test/engine-diff.js origin/staging` → 0 differences. Report: $OUT/engine-diff/report.json.
 // The worktrees stay in /tmp/engine-diff/<sha> (built once, reused); `git worktree prune` after deleting them.
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
-const { check, withBrowser, offlineExternal, OUT } = require('./lib');
+const { check, withBrowser, offlineExternal, sheetHtml, serve, OUT, WEB } = require('./lib');
 const ROOT = path.join(__dirname, '..', '..'), FIX = path.join(__dirname, 'fixtures');
 const args = process.argv.slice(2), flag = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args.splice(i, 2)[1]; };
 const VERBOSE = args.includes('-v') && !!args.splice(args.indexOf('-v'), 1);
@@ -35,24 +35,23 @@ function commitOf(ref) {
   for (const r of [ref, 'origin/' + ref]) { try { return git('rev-parse', '--verify', '--quiet', r + '^{commit}'); } catch (_) {} }
   git('fetch', '--quiet', '--depth=1', 'origin', ref); return git('rev-parse', 'FETCH_HEAD^{commit}');
 }
-// The built claude.ai try-out sheet of a ref (dist/claude/trial-brute.html): a worktree in /tmp, node_modules lent from here
+// The built web app of a ref (its dist/web, whose try.html the sheets are made from, tools/test/lib.js sheetHtml): a
+// worktree in /tmp, node_modules lent from here. Each engine gets its own file server (lib.js serve). (Before #397 this
+// compared the claude.ai sheets; any ref with a dist/web/try.html works, so refs from before #397 too.)
+const side = (ref, sha, web) => Object.assign({ ref, sha, web, tryHtml: fs.readFileSync(path.join(web, 'try.html'), 'utf8') }, serve(web, REPORT));
 function buildAt(ref) {
-  const sha = commitOf(ref), dir = path.join('/tmp/engine-diff', sha.slice(0, 12)), sheet = path.join(dir, 'dist', 'claude', 'trial-brute.html');
-  if (fs.existsSync(sheet)) return { ref, sha, sheet };
+  const sha = commitOf(ref), dir = path.join('/tmp/engine-diff', sha.slice(0, 12)), web = path.join(dir, 'dist', 'web');
+  if (fs.existsSync(path.join(web, 'try.html'))) return side(ref, sha, web);
   if (!fs.existsSync(path.join(dir, '.git'))) { fs.mkdirSync('/tmp/engine-diff', { recursive: true }); try { git('worktree', 'prune'); } catch (_) {} git('worktree', 'add', '--quiet', '--detach', dir, sha); }
   if (!fs.existsSync(path.join(dir, 'node_modules'))) fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'));
   execFileSync('node', ['tools/build.js'], { cwd: dir, stdio: ['ignore', 'ignore', 'inherit'] });
-  return { ref, sha, sheet };
+  return side(ref, sha, web);
 }
-const here = () => { const sheet = path.join(ROOT, 'dist', 'claude', 'trial-brute.html');
-  if (!fs.existsSync(sheet)) { console.log('FAIL no dist/claude/trial-brute.html here: run node tools/build.js first'); process.exit(1); }
-  return { ref: 'this checkout', sha: git('rev-parse', 'HEAD') + (git('status', '--porcelain', '--untracked-files=no') ? ' (+ changes)' : ''), sheet }; };
+const here = () => side('this checkout', git('rev-parse', 'HEAD') + (git('status', '--porcelain', '--untracked-files=no') ? ' (+ changes)' : ''), WEB);
 // A sheet page of one engine with the raw D&D Beyond answer in its data script (compacted in the page, as a first open)
-const DATA_RE = /(<script id="trial-brute-data" type="application\/json">)[\s\S]*?(<\/script>)/;
-function pageFile(side, eng, fix, raw) {
-  const src = fs.readFileSync(eng.sheet, 'utf8'); if (!DATA_RE.test(src)) throw new Error(eng.ref + ': no #trial-brute-data script in its trial-brute.html');
-  const f = path.join(REPORT, side + '-' + fix + '.html');
-  fs.writeFileSync(f, src.replace(DATA_RE, (m, a, b) => a + raw.replace(/</g, '\\u003c') + b)); return f;
+function pageFile(which, eng, fix, raw) {
+  const f = path.join(REPORT, which + '-' + fix + '.html');
+  fs.writeFileSync(f, sheetHtml('trial-brute', raw.trim(), eng.tryHtml)); return f;
 }
 const FIXTURES = ['raw', 'ddb'].flatMap(d => fs.readdirSync(path.join(FIX, d)).filter(f => f.endsWith('.json')).map(f => [d + '/' + f.slice(0, -5), fs.readFileSync(path.join(FIX, d, f), 'utf8')]));
 
@@ -145,20 +144,20 @@ function genState(r, info) {
 withBrowser(async browser => {
   const old = buildAt(OLD), neu = NEW ? buildAt(NEW) : here();
   console.log('old: ' + old.ref + ' (' + old.sha.slice(0, 12) + ')   new: ' + neu.ref + ' (' + neu.sha.slice(0, 12) + ')   ' + FIXTURES.length + ' characters, ' + STATES + ' play states');
-  const open = async f => {
+  const open = async (eng, f) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 900 }, reducedMotion: 'reduce' });
     await offlineExternal(ctx); await ctx.addInitScript(steady);
     await ctx.addInitScript({ content: 'window.pageText = ' + pageText.toString() + ';' });   // (pageSnap and pageState use it)
     await ctx.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
     const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.setDefaultTimeout(15000);
-    await p.goto('file://' + f); await p.waitForFunction(() => typeof DATA === 'object' && typeof D === 'object' && document.querySelector('[data-panel]'));
+    await eng.up; await p.goto(eng.url(f)); await p.waitForFunction(() => typeof DATA === 'object' && typeof D === 'object' && document.querySelector('[data-panel]'));
     await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     return p;
   };
   const diffs = [], errs = [], r = rng(191), perFix = Math.ceil(STATES / FIXTURES.length);
   let states = 0;
   for (const [fix, raw] of FIXTURES) {
-    const [po, pn] = await Promise.all([open(pageFile('old', old, fix.replace('/', '-'), raw)), open(pageFile('new', neu, fix.replace('/', '-'), raw))]);
+    const [po, pn] = await Promise.all([open(old, pageFile('old', old, fix.replace('/', '-'), raw)), open(neu, pageFile('new', neu, fix.replace('/', '-'), raw))]);
     const [so, sn] = await Promise.all([po.evaluate(pageSnap), pn.evaluate(pageSnap)]);
     diffs.push(...diffJson('data', fix, so.data, sn.data), ...diffJson('derive', fix, so.derive, sn.derive), ...diffText('text', fix, so.text, sn.text));
     for (let k = 0; k < perFix && states < STATES; k++, states++) {

@@ -6,7 +6,6 @@
 //   list        the theme picker's entries (→ SKINS in dist/web/sw-register.js, window.Skin.list)
 //   words       each look's few words (→ SKIN_WORDS in the web engine, §2)
 //   dice        each look's dice sets (→ THEMES.pirate.skinDice in the web engine's themes.js, §6)
-// The claude.ai sheets only ever wear the pirate look, so their engine keeps the empty placeholders.
 //
 // One file per look: src/looks/NN-<key>.js (NN = build order; `pick` sets its place in the picker; the key is <html data-skin="<key>">).
 // 00-pirate.js is the base look (base: true): its tokens are src/theme.css itself, its words and dice THEMES.pirate in
@@ -107,7 +106,7 @@ function skinsCss(looks){
     css.push(sel + ' body:not(.front){background:' + GRID + '}');
     if (s.line) { const m = svg(s.line); css.push(sel + ' .top::after{-webkit-mask:' + m + ' repeat-x center/24px 8px;mask:' + m + ' repeat-x center/24px 8px}'); }
   }
-  // pirate on the web: the same quiet grid instead of the big compass rose (the claude.ai sheets keep theirs)
+  // pirate: the same quiet grid instead of the big compass rose
   css.push(':root:not([data-skin]) body:not(.front){background:' + GRID + '}');
   // small theme symbols float with the background dice: only the current look's set shows (src/bgdice.html)
   css.push('.bdg{display:none}');

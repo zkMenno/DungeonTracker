@@ -177,7 +177,7 @@ function fileBytes(app, rec, name) {
 function snapshot(tx, T, rec, fr) {
   const B = require(`${__hooks}/board_hooks.js`), FG = require(`${__hooks}/board_fog.js`);
   const ms = tx.findRecordsByFilter("board_maps", "board = {:b}", "order", 5, 0, { b: rec.id });
-  const files = [], maps = [], fog = {}, had = B.J(rec, "fog") || {};
+  const files = [], maps = [], fog = {}, had = B.fogAll(rec, fr);   // the hidden maps' fog too (#398: in the fight record)
   let bytes = 0;
   ms.forEach((m, i) => {
     const big = fileBytes(tx, m, m.getString("file")), small = fileBytes(tx, m, m.getString("small"));

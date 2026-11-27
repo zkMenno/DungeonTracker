@@ -54,7 +54,15 @@ const scaled = Object.assign({}, big, { scale: 0.5 });
 ok('a map scaled to half: its fog shrinks with it', F.under(F.index(fog, [scaled]), grid, { x: 9, y: 5, sz: 1 }) && !F.under(F.index(fog, [scaled]), grid, { x: 11, y: 5, sz: 1 }));
 const over = { id: 'ccccccccccccccc', w: 1000, h: 1000, x: 0, y: 0, scale: 1, order: 5 };
 ok('a map without fog laid on top (an upload, a move): still under the fog below, as every board draws it (review, 24 Nov)', F.under(F.index(fog, [big, over]), grid, { x: 5, y: 5, sz: 1 }));
-ok('fog on a hidden map doesn\'t count (players don\'t see that map)', !F.under(F.index(fog, [Object.assign({}, big, { hidden: true })]), grid, { x: 5, y: 5, sz: 1 }));
+// #398 (Menno, 26 Nov): a hidden map hides what stands on it, like fog does, whatever its own fog; off it, nothing
+ok('a token on a hidden map counts as under fog, with or without fog on it (#398)', F.under(F.index(fog, [Object.assign({}, big, { hidden: true })]), grid, { x: 5, y: 5, sz: 1 }) &&
+  F.under(F.index({}, [Object.assign({}, big, { hidden: true })]), grid, { x: 30, y: 5, sz: 1 }));
+ok('a hidden map under a shown one hides nothing of the shown one (a new map lands at 0,0; boardrolestest)', !F.under(F.index({}, [big, Object.assign({}, other, { x: 0, hidden: true })]), grid, { x: 5, y: 5, sz: 1 }));
+ok('…but where it reaches past the shown map, it hides', F.under(F.index({}, [Object.assign({}, big, { w: 400 }), Object.assign({}, other, { x: 0, hidden: true })]), grid, { x: 5, y: 5, sz: 1 }));
+ok('a token beside a hidden map is not under it (#398)', !F.under(F.index({}, [Object.assign({}, big, { hidden: true })]), grid, { x: 45, y: 5, sz: 1 }));
+{ const hid = Object.assign({}, other, { hidden: true }), o = { [big.id]: 'a', [hid.id]: 'b', zzzzzzzzzzzzzzz: 'c' }, r = F.byShown(o, [big, hid]);
+  ok('byShown: a shown map\'s entry stays on the board, a hidden one\'s goes to the DM, a gone map\'s from both (#398)',
+    JSON.stringify(r) === JSON.stringify({ pub: { [big.id]: 'a' }, hid: { [hid.id]: 'b' } }), JSON.stringify(r)); }
 ok('fog on the top map over a clear one below counts', F.under(F.index({ [over.id]: F.checkFog('*', over) }, [big, over]), grid, { x: 30, y: 5, sz: 1 }) === false && F.under(F.index({ [over.id]: F.checkFog('*', over) }, [big, over]), grid, { x: 5, y: 5, sz: 1 }));
 
 // split: enemies into shown and under fog

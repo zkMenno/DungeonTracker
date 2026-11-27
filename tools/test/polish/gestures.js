@@ -2,7 +2,7 @@
 // Input.dispatchTouchEvent), so a finger that moves also scrolls the page, the way it does on a phone. Playwright's
 // touchscreen API only taps, and synthetic TouchEvents never scroll, so neither could catch "a drag that should have
 // been a scroll". Firefox and WebKit have no such input in Playwright: their touch handling is a hand check.
-// What it checks, on the built AppTester-02 sheet (dist/claude/apptester2.html: many weapons) at 390 × 844, touch:
+// What it checks, on the built AppTester-02 sheet (tools/test/lib.js, apptester2.html: many weapons) at 390 × 844, touch:
 //   weapons (src/engine/18c-drawers.js bindDragList, §10 'atk'): hold 0.5 s then drag down → the order changes and the
 //     drop doesn't count as a tap (no roll); a quick vertical swipe over a weapon → the page scrolls, the order stays;
 //     a hold shorter than 0.35 s then a move → a scroll, not a drag; a long press alone selects no text
@@ -13,7 +13,7 @@
 // Run: node tools/test/polish/gestures.js (after node tools/build.js; no server). Prints PASS/FAIL; non-zero on a failure.
 // Screenshots of a weapon mid-drag: $OUT/gesture-*.png.
 const { chromium } = require('playwright'), path = require('path');
-const lib = require('../lib'), { offlineExternal, OUT, DIST } = lib;
+const lib = require('../lib'), { offlineExternal, OUT, DIST, url } = lib;
 // lib.check prints PASS/FAIL; this also sets the exit code (lib.withBrowser would, but it launches its own Chromium)
 const check = (n, c, d) => { if (!lib.check(n, c, d)) process.exitCode = 1; return c; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -23,7 +23,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, colorScheme: 'dark' });
     await offlineExternal(ctx);
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.setDefaultTimeout(10000);
-    await p.goto('file://' + path.join(DIST, 'apptester2.html')); await sleep(1200);
+    await p.goto(url(path.join(DIST, 'apptester2.html'))); await sleep(1200);
     const cdp = await ctx.newCDPSession(p);
     const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
     // a finger: down at (x, y), held `hold` ms, then moved by (dx, dy) in `steps` steps over `ms`, then lifted
@@ -120,7 +120,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   try {
     const { webkit } = require('playwright'), w = await webkit.launch();
     const q = await (await w.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage();
-    await q.goto('file://' + path.join(DIST, 'apptester2.html')); await sleep(1500);
+    await q.goto(url(path.join(DIST, 'apptester2.html'))); await sleep(1500);
     const cs = await q.evaluate(() => { const one = s => { const e = document.querySelector(s); if (!e) return null; const c = getComputedStyle(e); return { sel: c.webkitUserSelect || c.userSelect, callout: c.webkitTouchCallout }; };
       const btns = [...document.querySelectorAll('button')].filter(b => b.offsetParent), bad = btns.filter(b => { const c = getComputedStyle(b); return (c.webkitUserSelect || c.userSelect) !== 'none'; });
       return { tab: one('#tabs .tab'), weapon: one('.atklist > .atkdrag'), buttons: btns.length, buttonsWithCalloutOrSelect: bad.length }; });

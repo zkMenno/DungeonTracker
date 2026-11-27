@@ -7,7 +7,7 @@
 // "ask about advantage", units, the others' dice, Quick roll's sort, Grow's look-ahead, and per tab whether the
 // cards were reordered and which card is on top (the app's own card titles). Never a name, a character, a link, notes
 // or anything typed. The address sent is "/sheet" (never the sheet's link), like the page views.
-// Only where Umami runs (the web app on dungeontracker.com: not the claude.ai sheets, staging or tests) and never when
+// Only where Umami runs (dungeontracker.com: not staging or tests) and never when
 // this browser switched visit counting off (Privacy & terms → "Count my visits", localStorage "umami.disabled").
 // Kept in localStorage "dt-prefstats-at" (the last send time), per device, not per character.
 const PREFSTATS_KEY = 'dt-prefstats-at', PREFSTATS_EVERY = 7 * 864e5;

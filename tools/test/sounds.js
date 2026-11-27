@@ -10,7 +10,7 @@
 // an uploaded sound (a tiny generated WAV) winning over the set's (the "every roll" one replacing the dice, never an
 // action), the upload refusing a too-big, too-long or non-audio file, Remove, the sounds staying after a reload
 // (IndexedDB), off = silent, a hidden tab = silent, the others' dice quieter (and silent with "Show the others' dice"
-// off), and no page errors on the claude.ai sheet. Every made-up sound is rendered offline: the dice and the natural
+// off), and no page errors on the test sheet. Every made-up sound is rendered offline: the dice and the natural
 // 20 / 1 must end within 1.5 s, every action sound within 1.45 s, all quiet but not silent. Screenshots of ☰ → Sounds
 // at 390 px, dark and light, go to $SND_OUT (default $OUT/sounds); WAVs to listen to (a little louder than the default
 // volume) go to $SND_WAV (default the same folder).

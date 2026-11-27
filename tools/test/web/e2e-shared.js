@@ -34,6 +34,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   // the viewer finds Corwin under "Shared with you" and opens it
   await a.goto(B+'/'); await a.click('[data-hometab=party]'); await a.waitForSelector('#shared .ch a.open');
   ok('Corwin is listed under Shared with you', !!(await a.$('#shared a.open[href="'+h.path+'"]')));
+  ok('QA 27 Nov: his card says "Shared with the party and DM", not the owner\'s own "My party…"', await a.evaluate(p => { const r = document.querySelector('#shared a.open[href="'+p+'"]').closest('.ch').textContent; return /Shared with the party and DM/.test(r) && !/My party and DM can see/.test(r); }, h.path));
   await a.click('#shared a.open[href="'+h.path+'"]'); await a.waitForSelector('#vitals'); await a.waitForTimeout(1500);
   ok('opens read-only with a banner', await a.evaluate(() => VIEW && !!document.querySelector('.viewbar') && document.body.classList.contains('viewonly')));
   ok('shows the owner\'s live HP (30)', await a.evaluate(() => S.hp) === 30, await a.evaluate(() => S.hp));

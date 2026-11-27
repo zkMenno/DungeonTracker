@@ -15,7 +15,7 @@
 // Run: node tools/test/dice-custom.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
 // TEST_OFFLINE_EXTERNAL=1 answers the claude.ai sheets' Google Fonts / cdnjs requests locally (tools/test/lib.js).
 const http = require('http'), fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, wait, settled, shot, offlineExternal, OUT } = require('./lib');
+const { check, withBrowser, openSheet, wait, settled, shot, offlineExternal, OUT, url, DIST } = require('./lib');
 const WEB = path.join(__dirname, '..', '..', 'dist', 'web');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -84,13 +84,12 @@ withBrowser(async browser => {
   check('format: only the known fields are kept', JSON.stringify(fmt.extra) === JSON.stringify(['col', 'finish', 'font', 'size']), fmt.extra);
   check('format: the name is plain text, 24 characters at most', fmt.name && !/[<>\u0007]/.test(fmt.name.name) && fmt.name.name.length <= 24 && fmt.empty === 'My dice', fmt.name);
   check('format: bad ids or looks drop the entry', fmt.badId.every(x => x === null), fmt.badId);
-  // claude.ai sheets get the numeral fonts from our own fonts.css on dungeontracker.com (#381, no Google Fonts): the
-  // page's link (the built sheet) and the theme's (written into the page head on sync) are that file, and it has
-  // every family (web/fonts/fonts.css, read here as the server sends it)
+  // the numeral fonts come from the app's own fonts.css (#381, no Google Fonts): the page links it, and it has every
+  // family (web/fonts/fonts.css, read here as the server sends it)
   const css = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'fonts', 'fonts.css'), 'utf8');
-  const gf = await p.evaluate(css => { const href = (document.querySelector('link[href="https://dungeontracker.com/fonts/fonts.css"]') || {}).href || '';
-    return [href && THEME.fonts === href ? '' : 'link: ' + href + ' / ' + THEME.fonts].filter(Boolean).concat(Object.values(CD_FONTS).map(F => F.stack.match(/"([^"]+)"/)[1]).filter(n => !css.includes("font-family: '" + n + "'"))); }, css);
-  check('claude.ai: the page and the theme link our fonts.css, which has all 26 numeral font families', !gf.length, gf);
+  const gf = await p.evaluate(css => [document.querySelector('link[rel="stylesheet"][href^="/fonts/fonts.css"]') ? '' : 'no link to /fonts/fonts.css'].filter(Boolean)
+    .concat(Object.values(CD_FONTS).map(F => F.stack.match(/"([^"]+)"/)[1]).filter(n => !css.includes("font-family: '" + n + "'"))), css);
+  check('the page links our fonts.css, which has all 26 numeral font families', !gf.length, gf);
   await p.close2();
 
   // ── Broken stored data falls back: no errors, only the good sets, a missing pick rolls a real set ─────────
@@ -100,7 +99,7 @@ withBrowser(async browser => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 900 } }); await offlineExternal(ctx);
     const q = await ctx.newPage(); q.errs = []; q.on('pageerror', e => q.errs.push(e.message));
     await q.addInitScript(raw => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('dt-dice-custom', raw); } }, raw);
-    await q.goto('file://' + path.join(__dirname, '..', '..', 'dist', 'claude', 'trial-brute.html')); await q.waitForTimeout(900);
+    await q.goto(url(path.join(DIST, 'trial-brute.html'))); await q.waitForTimeout(900);
     const r = await q.evaluate(() => ({ mine: DICE_CUSTOM.map(e => e.id + ':' + e.name), sets: Object.keys(DICE_SETS).filter(k => DICE_SETS[k].custom), dice: ui.dice, ok: !!DICE_SETS[ui.dice] }));
     const want = what === 'one good among bad' ? ['good01:Good'] : [];
     check('stored data "' + what + '": only valid sets load, no page errors, a real set is in use', JSON.stringify(r.mine) === JSON.stringify(want) && r.sets.length === want.length && r.ok && !q.errs.length, { r, errs: q.errs });
@@ -109,7 +108,7 @@ withBrowser(async browser => {
   { // a character whose pick is a set that's gone (deleted on this device) rolls a real one
     const ctx = await browser.newContext({ viewport: { width: 390, height: 900 } }); await offlineExternal(ctx);
     const q = await ctx.newPage(); q.errs = []; q.on('pageerror', e => q.errs.push(e.message));
-    await q.goto('file://' + path.join(__dirname, '..', '..', 'dist', 'claude', 'trial-brute.html')); await q.waitForTimeout(900);
+    await q.goto(url(path.join(DIST, 'trial-brute.html'))); await q.waitForTimeout(900);
     await q.evaluate(() => { ui.dice = 'my-gone00'; ui.diceBySkin = { pirate: 'my-gone00' }; saveUi(); }); await q.reload(); await q.waitForTimeout(900);
     const r = await q.evaluate(() => ({ dice: ui.dice, ok: !!DICE_SETS[ui.dice] && !DICE_SETS[ui.dice].custom }));
     check('a pick of a deleted set falls back to one of the look\'s sets', r.ok && !q.errs.length, { r, errs: q.errs }); await ctx.close();
@@ -226,7 +225,7 @@ withBrowser(async browser => {
     const q = await ctx.newPage(); q.errs = []; q.on('pageerror', e => q.errs.push(e.message));
     const ten = JSON.stringify({ v: 1, sets: Array.from({ length: 12 }, (_, i) => ({ id: 'full' + String(i).padStart(2, '0'), name: 'Set ' + i, cd: { col: ['#aabbcc', '#112233', '#ffffff'], finish: 'matte', font: 'pirate', size: 1 } })) });
     await q.addInitScript(raw => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('dt-dice-custom', raw); } }, ten);
-    await q.goto('file://' + path.join(__dirname, '..', '..', 'dist', 'claude', 'trial-brute.html')); await q.waitForTimeout(900);
+    await q.goto(url(path.join(DIST, 'trial-brute.html'))); await q.waitForTimeout(900);
     await q.evaluate(() => { ui.dicePrompted = true; saveUi(); }); await openDiceMenu(q);
     const r = await q.evaluate(() => ({ n: DICE_CUSTOM.length, off: document.querySelector('[data-act="dsmake"]').disabled, txt: document.querySelector('[data-act="dsmake"]').textContent }));
     check('full: twelve stored, ten kept; "Make your own" is off and says why', r.n === 10 && r.off && /10 sets/.test(r.txt), r);
@@ -236,7 +235,7 @@ withBrowser(async browser => {
   // ── Reduced motion: a still preview, rolls without 3D dice ───────────────────────────────────────────────
   { const ctx = await browser.newContext({ viewport: { width: 390, height: 900 }, reducedMotion: 'reduce' }); await offlineExternal(ctx);
     const q = await ctx.newPage(); q.errs = []; q.on('pageerror', e => q.errs.push(e.message));
-    await q.goto('file://' + path.join(__dirname, '..', '..', 'dist', 'claude', 'trial-brute.html')); await q.waitForTimeout(900); await three(q);
+    await q.goto(url(path.join(DIST, 'trial-brute.html'))); await q.waitForTimeout(900); await three(q);
     await q.evaluate(() => { ui.dicePrompted = true; saveUi(); }); await openDiceMenu(q); await q.click('[data-act="dsmake"]'); await q.waitForSelector('.dmaker'); await q.waitForTimeout(300);
     const a = await q.evaluate(() => MAKER.g.die.die.quaternion.toArray()); await q.waitForTimeout(500); const b = await q.evaluate(() => MAKER.g.die.die.quaternion.toArray());
     check('reduced motion: the preview die stands still', JSON.stringify(a) === JSON.stringify(b));

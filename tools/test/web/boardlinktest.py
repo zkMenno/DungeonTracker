@@ -138,10 +138,14 @@ time.sleep(1.5); check('…nor live, from another table', not lvc.events and not
 s, d = req('GET', '/api/collections/characters/records/' + co['id'], tok=ta); check('a player still opens a public sheet by its link', s == 200, d)
 req('PATCH', '/api/collections/characters/records/' + cb['id'], {'visibility': 'party'}, tb)
 s, ft = req('POST', '/api/files/token', tok=G); FT = ft.get('token') if s == 200 else ''
+# #398: a tablet reads a map through the masked route (server/board_mapmask.go); PocketBase's own file route is the DM's
 def mapfile(mid):
+    return req('GET', '/api/board/mapimg/%s/%s?token=%s' % (T, mid, FT))[0]
+def rawmap(mid):
     rows = su_list('board_maps', 'id = "%s"' % mid); f = rows[0]['file'] if rows else 'x.jpg'
     return req('GET', '/api/files/board_maps/%s/%s?token=%s' % (mid, f, FT))[0]
 check('a file token, and with it the shown map', FT and mapfile(MAP) == 200, ft)
+check('…through the masked route only: the stored file is the DM\'s (#398)', rawmap(MAP) == 404)
 check('…not the map the DM hid', mapfile(HID) == 404)
 check('…not another table\'s map', mapfile(MAP2) == 404)
 
