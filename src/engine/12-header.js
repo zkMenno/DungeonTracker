@@ -123,8 +123,10 @@ function dsBox(){
 }
 // a pip tap: set the count to that pip (tapping the last one on takes it off again)
 function dsPip(k, i){ const key = k === 's' ? 'dsS' : 'dsF'; S[key] = S[key] === i + 1 ? i : i + 1; save(); paintVitals(); }
-// roll a death save on the check card (the drawer closes so the card has the screen)
-function dsRoll(){ closeDrawer(); rollCheckMode('{{plain:sheet.death.saveLabel}}', 0, 'norm', { ds: true }); }
+// roll a death save on the check card (the drawer closes so the card has the screen). It adds the flat bonus to every
+// saving throw (D.saveAll: a Ring or Cloak of Protection; #392 added nothing). Not a Paladin's own Aura of Protection: it
+// needs the Paladin conscious (and the sheet doesn't count the aura on saves yet).
+function dsRoll(){ closeDrawer(); rollCheckMode('{{plain:sheet.death.saveLabel}}', D.saveAll || 0, 'norm', { ds: true }); }
 // The outcome of the check card k (k.ds): from the pips as they were before this roll (k.dsBefore), so a reroll
 // (Luck, Inspiration) or a boost (Bless) changes the result instead of counting twice. Returns 'nat20' | 'nat1' | 'ok' | 'fail'.
 function dsApply(k){

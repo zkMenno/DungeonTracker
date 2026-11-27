@@ -5,7 +5,7 @@
    proficiency notes (each overriding the one before), then spells and engine fallbacks that only fill gaps
    (header tiles, proficiencies, senses, actions, damage types, coins, tracked features).
    Defines: SKILL_INFO, G, G_OWN, GA (aliases), GKEYS/GRE (what linkify matches), CORE_PROF, linkify, decorate, fmtB, fmtTip,
-   closeTip, toggleTip. Uses D, DATA, RES, PACK (§02), spellTip (§08b), srcTag (§02), useBlock (§10), invBlock / itemTips (§11), condBlock (§12b), tabBarH (§15: the bottom tab bar, when the tabs sit there).
+   closeTip, toggleTip, coreTips / glossRefresh (the numbers from D written again after an equip or attune, #392). Uses D, DATA, RES, PACK (§02), spellTip (§08b), srcTag (§02), useBlock (§10), invBlock / itemTips (§11), condBlock (§12b), tabBarH (§15: the bottom tab bar, when the tabs sit there).
    Item tooltips (itemTips) go in last, after GKEYS, so item names are tappable on the Gear tab but never linked in prose.
    An item named like something G already explains (a Shield next to the Shield spell) keeps its own entry in ITEM_G
    (§11): toggleTip opens that one for an item's name (data-item) and G's everywhere else. Defines G_PACK too.
@@ -91,15 +91,30 @@ const G = Object.assign({}, ruleTips(), PACK_G, abilityTips(), skillTips(), PROF
 const G_PACK = new Set(Object.keys(PACK_G));
 // every spell on the sheet: "3rd-level Evocation · Sorcerer" and its spell text
 (DATA.spells||[]).forEach(sp => { if (!G[sp.name]) G[sp.name] = [(sp.level ? ORD(sp.level)+'-level ' : '')+(sp.school||'')+(sp.level ? '' : ' cantrip')+(sp.from && !/^(class|race|feat|item|background)$/.test(sp.from) ? ', from '+[sp.from].concat(sp.alsoFrom||[]).join(' / ') : ''), spellTip(sp)]; });
-// the header tiles (Armour, Speed, Initiative) open these in their drawers; a pack may write richer ones
-if (!G['Armour Class']) { const ua = !D.armor && D.c.mods.some(m => m.type==='set' && m.sub==='unarmored-armor-class' && m.statId) ? D.c.mods.find(m => m.type==='set' && m.sub==='unarmored-armor-class' && m.statId) : null;
-  G['Armour Class'] = ['{{plain:glossary.core.armourClass.label}}', '{{plain:glossary.core.armourClass.text ac='+D.ac+'}}'
-    + (D.armor ? '\n• '+D.armor.name+' '+D.armor.ac + (D.armor.armorType===1 ? '\n{{plain:glossary.core.dex dex='+sgn(D.mod.dex)+'}}' : D.armor.armorType===2 ? '\n{{plain:glossary.core.dexMax2 dex='+sgn(Math.min(D.mod.dex,2))+'}}' : '')
-      : ua ? '\n{{plain:glossary.core.exNoArmour dex='+sgn(D.mod.dex)+' ability='+ABIL[ua.statId-1].toUpperCase()+' mod='+sgn(D.mod[ABIL[ua.statId-1]])+'}}' : '\n{{plain:glossary.core.exNoArmour2 dex='+sgn(D.mod.dex)+'}}')
-    + (D.shield ? '\n{{plain:glossary.core.shield ac='+(D.shield.ac||2)+'}}' : '')]; }
-if (!G['Speed']) G['Speed'] = ['{{plain:glossary.core.speed.label}}', '{{plain:glossary.core.speed.text m='+D.speedM+' ft='+D.speedFt+' squares='+(D.speedFt/5)+'}}'];
-if (!G['Initiative']) G['Initiative'] = ['{{plain:glossary.core.initiative.label}}', '{{plain:glossary.core.initiative.text initiative='+sgn(D.initiative)+'}} '+sgn(D.mod.dex)
-  + (D.initNote ? D.initNote.split('; ').map(t => '\n• '+t).join('') : ''), null, '<span class="rollbtns">'+'<button class="btn primary rollbtn" data-act="rollinit">{{glossary.core.roll}}</button></span>'];
+// the header tiles (Armour, Speed, Initiative) open these in their drawers; a pack may write richer ones (coreTips(); force:
+// written again from the new D, glossRefresh below)
+function coreTips(force){
+  if (force || !G['Armour Class']) { const ua = !D.armor && D.c.mods.some(m => m.type==='set' && m.sub==='unarmored-armor-class' && m.statId) ? D.c.mods.find(m => m.type==='set' && m.sub==='unarmored-armor-class' && m.statId) : null;
+    G['Armour Class'] = ['{{plain:glossary.core.armourClass.label}}', '{{plain:glossary.core.armourClass.text ac='+D.ac+'}}'
+      + (D.armor ? '\n• '+D.armor.name+' '+D.armor.ac + (D.armor.armorType===1 ? '\n{{plain:glossary.core.dex dex='+sgn(D.mod.dex)+'}}' : D.armor.armorType===2 ? '\n{{plain:glossary.core.dexMax2 dex='+sgn(Math.min(D.mod.dex,2))+'}}' : '')
+        : ua ? '\n{{plain:glossary.core.exNoArmour dex='+sgn(D.mod.dex)+' ability='+ABIL[ua.statId-1].toUpperCase()+' mod='+sgn(D.mod[ABIL[ua.statId-1]])+'}}' : '\n{{plain:glossary.core.exNoArmour2 dex='+sgn(D.mod.dex)+'}}')
+      + (D.shield ? '\n{{plain:glossary.core.shield ac='+(D.shield.ac||2)+'}}' : '')]; }
+  if (force || !G['Speed']) G['Speed'] = ['{{plain:glossary.core.speed.label}}', '{{plain:glossary.core.speed.text m='+D.speedM+' ft='+D.speedFt+' squares='+(D.speedFt/5)+'}}'];
+  if (force || !G['Initiative']) G['Initiative'] = ['{{plain:glossary.core.initiative.label}}', '{{plain:glossary.core.initiative.text initiative='+sgn(D.initiative)+'}} '+sgn(D.mod.dex)
+    + (D.initNote ? D.initNote.split('; ').map(t => '\n• '+t).join('') : ''), null, '<span class="rollbtns">'+'<button class="btn primary rollbtn" data-act="rollinit">{{glossary.core.roll}}</button></span>'];
+}
+coreTips(false);
+// After equipping or attuning (§11 addedChanged; #392: the tips kept the numbers of the page's load, an AC tip said 14
+// with a shield on): the rule, ability and skill tips and the header tiles' tips are written again from D. The pack's
+// own entries and anything else stay as they are. The tiles' tips a pack wrote stay the pack's.
+function glossRefresh(){
+  const rules = ruleTips(), own = Object.assign({}, abilityTips(), skillTips());
+  Object.keys(rules).forEach(k => { if (!G_PACK.has(k) && !(k in own)) G[k] = rules[k]; });
+  Object.assign(G, own);
+  const tiles = ['Armour Class', 'Speed', 'Initiative'].filter(k => !G_PACK.has(k)), keep = {};
+  ['Armour Class', 'Speed', 'Initiative'].forEach(k => { if (G_PACK.has(k)) keep[k] = G[k]; });
+  if (tiles.length) { coreTips(true); Object.assign(G, keep); }
+}
 // Proficiencies and senses: a plain explanation for any the pack doesn't describe, so every character's taps work.
 const CORE_PROF = new Set();   // proficiency terms added here: tappable in the Proficiencies card, never auto-linked in prose
 (() => {

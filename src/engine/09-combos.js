@@ -4,10 +4,14 @@
    A combo: { id, title, when, steps: [[A/B/F/M/R tag, text, button?]], formula, mode, roll: [{w, label, mode, …}] }.
    Defines: SIG_W (also the default favourite attack, §10), combos(), autoCombos(), rollCombo().
    Relies on: PACK, DATA, D, RES, resBy, itemSpellOn (§2), parseDice (§4), startAttack / findW (§8), spell helpers (§8b).
-   SIG_W is worked out once as this file loads, from D as it is then. The Combos tab itself is in §10.
+   SIG_W is worked out as this file loads and again when the gear changes (sigWeapon, from §11 addedChanged; #392).
+   The Combos tab itself is in §10.
    ============================================================================ */
 // The weapon a combo step uses when it doesn't name one (the pack's signature weapon, else the first equipped).
-const SIG_W = (PACK.signatureWeapon && PACK.signatureWeapon()) || D.weapons.find(w=>w.equipped) || D.weapons[0];
+// sigWeapon(): worked out again from the new D after equipping or attuning (§11 addedChanged; #392: the old copy kept the
+// old to-hit and damage), keeping the same weapon by name when it's still there.
+const sigWeapon = () => (PACK.signatureWeapon && PACK.signatureWeapon()) || D.weapons.find(w=>w.equipped) || D.weapons[0];
+let SIG_W = sigWeapon();
 // the combo list: the pack's hand-written combos, or the automatic ones
 const combos = () => PACK.combos ? PACK.combos() : autoCombos();
 // Automatic combos for characters without hand-written ones, built from simple rules over the sheet:
@@ -101,7 +105,7 @@ function autoCombos(){
     if (hm && bow) out.push({ id:'auto-mark', title:'{{plain:rolls.combos.markAndShoot}}', when:'{{plain:rolls.combos.markOneTargetThen}}', mode:'norm',
       steps:[['B','{{plain:rolls.combos.castHunterSMark}}', castBtn(hm.name)], ['A','{{plain:rolls.combos.markShoot weapon='+bow.name+' twice='+(two ? ' {{plain:rolls.combos.twice}}' : '')+'}}'], ['F','{{plain:rolls.combos.markEach colossus='+(resBy('hmfree') || D.colossus ? '; {{plain:rolls.combos.colossus}}' : '')+'}}']],
       formula: Array(atkN).fill(bow.dice+sgn(bow.dmgMod)+' + 1d6').join(' + '), roll: atkSteps(bow, {mode:'norm'}) });
-    if (sp.some(x => x.name === 'Divine Smite') && melee) out.push({ id:'auto-smite', title:'{{plain:rolls.combos.hitThenSmite}}', when:'{{plain:rolls.combos.saveYourSlotUntil}}', mode:'norm',
+    if ((D.smite || sp.some(x => x.name === 'Divine Smite')) && melee) out.push({ id:'auto-smite', title:'{{plain:rolls.combos.hitThenSmite}}', when:'{{plain:rolls.combos.saveYourSlotUntil}}', mode:'norm',
       steps:[['A','{{plain:rolls.combos.attackWithYour weapon='+melee.name+'}}'], ['B','{{plain:rolls.combos.itHitDivineSmite}}']],
       formula: melee.dice+sgn(melee.dmgMod)+' + 2d8', roll: atkSteps(melee, {mode:'norm'}) });
     // plain Extra Attack (level 5+ martial class) with the signature weapon, when no martial combo above covers it

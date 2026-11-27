@@ -64,6 +64,7 @@ function knackBack(){
 function inspDmg(){
   const d = cur && cur.dmg; if (!d || !S.insp) return;
   const all = d.wd.map((v,i)=>[d.wd,i,v,d.p.d,'wd']).concat(...Object.values(d.rid||{}).map(x => x.vals.map((v,i)=>[x.vals,i,v,x.die,'rid'])));
+  if (!all.length) return;   // (no damage dice to reroll: a Blowgun's 1, an Unarmed Strike in armour; #392 crashed here)
   const lo = all.reduce((a,b)=> b[2] < a[2] ? b : a), me = cur;
   S.insp = false; save(); paintRes(); paintUse();
   const c = $('#inspchip'); if (c) { c.className = 'chip ghost'; c.textContent = '{{plain:rolls.boosts.noneYet}}'; }
