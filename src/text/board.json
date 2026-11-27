@@ -12,7 +12,9 @@
     "sheet": "Sheet",
     "yourTable": "Your table",
     "round": "Round {n}, {who}’s turn",
-    "reconnecting": "Reconnecting…"
+    "reconnecting": "Reconnecting…",
+    "fullScreen": "Full screen",
+    "leaveFullScreen": "Leave full screen"
   },
   "bar": {
     "label": "Board controls",

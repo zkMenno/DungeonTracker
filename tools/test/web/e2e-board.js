@@ -57,6 +57,13 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // ── The DM opens the empty board ──
   await d.goto(B + '/board/' + tid); await d.waitForSelector('#bbar'); await d.waitForFunction(() => document.body.classList.contains('ready'));
   ok('/board/<table> opens the board for the DM, with the table\'s name', (await d.textContent('#bname')) === 'Board night');
+  // #406 (Menno, 26 Nov): a full-screen button on the board's top bar, in and out again, its label following
+  { const fs0 = await d.isVisible('#bfs'), lab0 = await d.getAttribute('#bfs', 'aria-label');
+    await d.click('#bfs'); await d.waitForFunction(() => !!document.fullscreenElement, null, { timeout: 5000 }).catch(() => {});
+    const on = await d.evaluate(() => !!document.fullscreenElement), lab1 = await d.getAttribute('#bfs', 'aria-label');
+    await d.click('#bfs'); await d.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 }).catch(() => {});
+    const off = await d.evaluate(() => !document.fullscreenElement);
+    ok('the top bar has a full-screen button: in, then out again', fs0 && on && off && lab0 === 'Full screen' && lab1 === 'Leave full screen', { fs0, on, off, lab0, lab1 }); }
   ok('no map yet: the DM is asked to drop or choose one', /Drop a map here/.test(await d.textContent('#bempty')) && await d.isVisible('#bempty [data-act="pickmap"]'));
   { const n = await d.evaluate(() => { const b = document.querySelector('#bempty [data-act="pickmap"]'), r = b.getBoundingClientRect(), p = document.querySelector('#bempty p').getBoundingClientRect();
       return { button: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b, text: !!document.elementFromPoint(p.left + 4, p.top + p.height / 2).closest('#bempty') }; });
