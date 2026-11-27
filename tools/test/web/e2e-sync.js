@@ -28,6 +28,10 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await watch.signUp(p, B, EMAIL);
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
   await watchPeek(p); await peeked(p); const SHEET = p.url();
+  // #372: a new character is stored empty (data {}) and the sheet's first open saves the full one; window.SHEET.saved
+  // settles once that save is stored (web/sheet-boot.js). Under load it could still be on its way when the test reads
+  // the stored record further down (data.spells undefined: "reading 'find'"), so wait for it here.
+  await watch.until(p, () => !!(window.SHEET && window.SHEET.saved)); await p.evaluate(() => window.SHEET.saved);
   ok('a freshly added sheet: no update card', await p.evaluate(() => !document.querySelector('#syncnudge')));
   // Pip's patron has no saved always-prepared answer (fixtures/ddb/always-prepared), so that read fails: the sheet
   // still opens with D&D Beyond's spells (its patron spells come in the character answer)
@@ -82,6 +86,8 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   // make the stored sheet older than D&D Beyond's (fixture dateModified: 20 Oct 2026)
   const cid = await p.evaluate(() => window.SHEET.character.id);
   const rec = await api('/api/collections/characters/records/'+cid, { headers: { Authorization: su } });
+  ok('Pip\'s first save is on the server (with his spells)', !!(rec.data && Array.isArray(rec.data.spells) && rec.data.spells.length), Object.keys(rec.data || {}));
+  if (!(rec.data && Array.isArray(rec.data.spells) && rec.data.spells.length)) throw new Error('Pip\'s first save never reached the server');
   const data = rec.data, gone = data.spells.find(s => s.level > 0) || data.spells[0];
   data.syncedAt = '2026-10-01T09:00:00.000Z'; data.ddbModified = '2026-10-01T08:00:00.000Z'; data.hp.base = data.hp.base - 5; data.spells = data.spells.filter(s => s !== gone);
   await api('/api/collections/characters/records/'+cid, { method: 'PATCH', headers: { Authorization: su }, body: JSON.stringify({ data }) });
