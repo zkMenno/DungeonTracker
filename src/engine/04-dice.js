@@ -215,6 +215,10 @@ function morphInto(a, b){
   for (let i = bn.length; i < an.length; i++) an[i].remove();
 }
 function showRoll(html, again, trans){
+  // A repaint in place of the card that is sliding away (closed with × or Escape in the last 200 ms) leaves it closed:
+  // the dice landing just then, or a tap's in-place refresh, used to cancel the close and bring the card back with
+  // focus on the page (#403: Escape a moment before a save's dice landed). A new card (again false) still opens.
+  if (again && closeTimer) return;
   clearTimeout(closeTimer); closeTimer = null;   // a card closing just now must not hide this one (closeRoll)
   // keyboard focus (see rollFocus above): fkb = a keyboard player's control has focus, fin = focus is in the card
   const fa = document.activeElement, fkb = !!(fa && fa !== document.body && fa.matches && fa.matches(':focus-visible')),
