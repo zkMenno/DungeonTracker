@@ -283,7 +283,9 @@
   let roles = null;
   const rolesWatch = () => { if (roles || !window.BoardRoles) return roles;
     const el = document.createElement('div'); el.id = 'brallow'; el.className = 'brallow'; el.setAttribute('aria-live', 'assertive'); el.hidden = true; document.body.appendChild(el);
-    roles = window.BoardRoles.watch({ api, table: () => (st.cur ? st.cur.id : ''), el, errText: failText, toast: null, onStatus: r => { const L = st.link; if (!L || !st.cur || L.tid !== st.cur.id) return; L.on = !!r.active; L.screens = +r.tablets || 0; if (!L.on || L.screens) L.code = ''; paint(); } });
+    roles = window.BoardRoles.watch({ api, table: () => (st.cur ? st.cur.id : ''), el, errText: failText, toast: null, onStatus: r => { const L = st.link; if (!L || !st.cur || L.tid !== st.cur.id) return; const was = [L.on, L.screens, L.code].join();
+      L.on = !!r.active; L.screens = +r.tablets || 0; if (!L.on || L.screens) L.code = '';
+      if ([L.on, L.screens, L.code].join() !== was) paint(); } });   // (asked every 3 s while a screen waits: redrawn only when it changed, #394)
     return roles; };
   async function loadLink(){
     const t = st.cur; if (!t) return;

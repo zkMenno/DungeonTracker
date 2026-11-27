@@ -215,6 +215,7 @@
     "forest": "Forest",
     "water": "Deep water",
     "selHow": "Drag it to move it, or drag a corner to resize it.",
+    "selHowMove": "Drag it to move it.",
     "remove": "Remove cover",
     "pick": "Tap a cover to change it. Players can move covers too, unless you lock the board.",
     "how": "Covers hide parts of the map until the party gets there. Players can move them too, unless you lock the board.",

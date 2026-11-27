@@ -7,7 +7,7 @@
 // the art library, and per handout Show again and Remove. When the DM shows one, every open board of the table (the
 // tablet too) and every seated sheet (src/engine/23c-handouts.js) opens it within a second: the server pings
 // dt/handouts/<table> (no content: server/live_pings.go) and this page reads the list again through its read rule.
-// It is its own file so the board (web/board.js) only mounts it: BoardHandouts.mount({tid, pb, toast, isDm, tablet}),
+// It is its own file so the board (web/board.js) only mounts it: BoardHandouts.mount({tid, pb, toast, isDm, tablet, busy}),
 // after the board has read its table. Nothing here moves on the map, so the board's frame rate (#265) is untouched:
 // the panel and the viewer are plain DOM over the stage, drawn only when they open or the list changes.
 // Pictures: an upload's files are protected (a file token, as the maps); an art-library picture comes from
@@ -40,12 +40,24 @@
       paintBtn(); if (st.open) paintPanel();
       // the newest one shown since the last read opens on its own, on every screen but the DM's (who just showed it:
       // a toast says so, and the panel stays where it was)
-      if (fresh.length && !o.isDm()) openView(fresh.sort((a, b) => b.shown - a.shown)[0].id);
+      if (fresh.length && !o.isDm()) whenFree(fresh.sort((a, b) => b.shown - a.shown)[0].id);
     } catch (_) { /* offline or a refused read: the list stays as it was; the next ping or reconnect reads again */ }
     loading = false;
     if (again) { again = false; load(); }
   }
   const soon = () => { clearTimeout(timer); timer = setTimeout(load, 120); };
+  // a handout that opens by itself waits while a finger (or the mouse) is still moving something on the board
+  // (o.busy: a token, the map, a pinch, a line being drawn), then opens as it's let go (#394: it opened over the drag
+  // and the token stayed lifted under it). Only the newest waits.
+  let waiting = '';
+  function whenFree(id) {
+    if (!o.busy || !o.busy()) { waiting = ''; openView(id); return; }
+    const first = !waiting; waiting = id; if (!first) return;
+    const go = () => setTimeout(() => { if (!waiting || (o.busy && o.busy())) return;
+      removeEventListener('pointerup', go, true); removeEventListener('pointercancel', go, true);
+      const w = waiting; waiting = ''; openView(w); }, 0);
+    addEventListener('pointerup', go, true); addEventListener('pointercancel', go, true);
+  }
 
   // ── The bar button and the panel ───────────────────────────────────────────────────────
   function paintBtn() {
