@@ -305,7 +305,9 @@ function featRoll(key){
 // while they roll (shared with the table, §23), then the total; half on a success when the text says so.
 function featEffect(fa){
   const p = parseDice(fa.dice), flat = fa.dmgMod || 0; let vals = rollDice(p.n, p.d), srv = null;
-  const half = /half/i.test(fa.text || '');
+  // half damage on a success: only when the text says so ("half as much damage", "half damage"), not for any "half"
+  // ("half your proficiency bonus", "speed halved"; #392)
+  const half = /\bhalf (as much|(the|that|this) )?damage\b|\bhalf as much\b/i.test(fa.text || '');
   const card = veil => '<div class="head"><span class="title">'+esc(fa.name)+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
     + (fa.save ? '<div class="stepnote dmgc"><b>'+(fa.save.dc ? '{{spells.cast.dcSave dc='+esc(fa.save.dc)+' ability='+esc(fa.save.ab.toUpperCase())+'}}' : '{{sheet.combat.saveNoDc ability='+esc(fa.save.ab.toUpperCase())+'}}')+'</b> '+(half ? '{{spells.cast.halfDamageOnA}}' : '{{spells.cast.targetsRollToResist}}')+'</div>' : '')
     + '<div class="nums"><span class="n'+(veil?' still':'')+'">'+(veil ? '?' : sum(vals) + flat)+'<small>{{spells.cast.damage types='+esc(String(fa.type || '').toLowerCase())+'}}</small></span></div>'
