@@ -1,0 +1,123 @@
+// The sign-in, onboarding and Account fixes from the QA report of 26 Nov 2026 (Gemini's UX sweep), one check per
+// finding, each of which failed before the fix:
+//   #1 Enter in the sign-in card's password box signs in (it used to email a code instead);
+//   #2 a new account with no character yet reaches Account and Your data from the ☰ menu (onboarding had no way there);
+//   #10 the Account tab says where the player-xxxxx username is changed, and its button leads there;
+//   #9 the username box's pattern compiles (no "not a valid regular expression" in the console);
+//   #4 a password saved on the Characters tab shows as set on the Account tab at once (it said "Not set");
+//   #14 Enter works in the Account boxes, code boxes say autocomplete="one-time-code", "Send a new code" stays;
+//   #8 after an email change the ☰ menu shows the new address;
+//   #15 the yes/no box is named by its title and starts on Cancel;
+//   #11 a second tap on "Delete my account" folds it shut;
+//   #13 logo → front page → Back: the home page again;
+//   #7 the DM screen, signed out, sends no foe requests before it leaves for the sign-in page;
+//   #17 a DM's board says ← DM screen and leads there; #16 the tablet page links home;
+//   #12 ← / → don't switch the sheet's tab behind an open Rest window.
+// Needs tools/mailsink.py (tools/test.sh starts it). Run: node tools/test/web/e2e-accountux.js [server URL].
+const fs = require('fs'), { chromium } = require('playwright'), watch = require('./watch');
+const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
+(async () => {
+  const ok = (n, c, info) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || info === undefined ? '' : ' ' + JSON.stringify(info))); };
+  const su = await watch.su(B);
+  await fetch(B + '/api/settings', { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: su }, body: JSON.stringify({ meta: { senderName: 'Character sheets', senderAddress: 'sheets@example.test' }, smtp: { enabled: true, host: '127.0.0.1', port: watch.MAIL_PORT, tls: false } }) });
+  // the newest code mailed to an address (polls up to 10 s), and how many codes that address has had
+  const mails = to => (fs.existsSync(MAIL) ? fs.readFileSync(MAIL, 'utf8') : '').split('=== TO ').filter(x => x.startsWith(to));
+  const codeFor = async (to, after = 0) => { for (let i = 0; i < 40; i++) { const l = mails(to); const m = l.length > after && l[l.length - 1].match(/(?:code: |Subject: )(\d{6})/); if (m) return m[1]; await new Promise(r => setTimeout(r, 250)); } return null; };
+  const b = await chromium.launch({ executablePath: watch.CHROMIUM });
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: watch.OWN }), p = await ctx.newPage(); p.setDefaultTimeout(15000);
+  const errs = watch(p, []), cons = []; p.on('console', m => cons.push(m.text()));
+  // the ✓ pop-up after a save: tapped away, and gone, before the next step (no fixed waits, REVIEW.md R13)
+  const shut = async () => { await p.evaluate(() => { const d = document.querySelector('#donepop'); if (d) d.click(); }); await p.waitForFunction(() => !document.querySelector('#donepop')); };
+  const stamp = Date.now(), email = 'uxa' + stamp + '@example.test', email2 = 'uxb' + stamp + '@example.test';
+
+  // #1: an account with a password (made by the superuser, as the other tests do); Enter in the password box
+  await p.goto(B + '/#signin'); await p.fill('input[name=email]', 'uxpw' + stamp + '@example.test');
+  await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('#authpw', watch.PW); await p.evaluate(watch.makeAccount);
+  await p.press('#authpw', 'Enter');
+  ok('#1 Enter in the password box signs in (no code box)', await watch.until(p, () => !!document.querySelector('#add')) && !(await p.$('#codebox')));
+  await p.evaluate(() => { pb.authStore.clear(); localStorage.clear(); }); fs.writeFileSync(MAIL, '');
+
+  // a brand-new account by emailed code: onboarding step 1, no characters
+  await p.goto(B + '/#signin'); await p.fill('input[name=email]', email); await p.click('button[value=code]'); await p.waitForSelector('input[name=code]');
+  await p.fill('input[name=code]', await codeFor(email)); await p.click('button[value=otp]'); await p.waitForSelector('form.onb');
+  await p.click('#tmbtn');
+  ok('#2 onboarding: the ☰ menu has Account and your data', !!(await p.$('#tmbox:not([hidden]) #tmacct')));
+  await p.click('#tmacct'); await p.waitForSelector('.hometabs');
+  ok('#2 …which opens the home page on its Account tab', await p.evaluate(() => document.querySelector('[data-hometab=account]').getAttribute('aria-selected') === 'true' && !document.querySelector('.htab[data-tab=account]').hidden && !!document.querySelector('#secem') && !!document.querySelector('#delacct')));
+  const hint = await p.evaluate(() => { const h = document.querySelector('.htab[data-tab=account] .unhint'); return h && h.textContent; });
+  ok('#10 the Account tab names the made-up username and where to change it', !!hint && /player-/.test(hint), hint);
+  await p.click('#unamego');
+  ok('#10 …its button opens the username box on the Characters tab', await p.evaluate(() => document.activeElement === document.querySelector('#uname [name=u]') && !document.querySelector('.htab[data-tab=chars]').hidden));
+  const valid = await p.evaluate(() => { const i = document.querySelector('#uname [name=u]'); i.value = 'good_name-1'; const a = i.checkValidity(); i.value = 'no spaces'; return a && !i.checkValidity(); });
+  ok('#9 the username pattern works (accepts good_name-1, refuses spaces) and the console has no pattern error', valid && !cons.some(t => /Pattern attribute|not a valid regular expression/i.test(t)), cons.filter(t => /attern/.test(t)));
+  await p.evaluate(() => { document.querySelector('#uname [name=u]').value = pb.authStore.record.username; });
+
+  // #4: save a password on the Characters tab (Enter in the second box), then look at Account
+  await p.waitForSelector('#firstpw'); await p.fill('#firstpw', watch.PW); await p.fill('#firstpw2', watch.PW); await p.press('#firstpw2', 'Enter');
+  // (a code sign-in a moment ago: no fresh code needed, but if the server asks, give it)
+  if (await watch.until(p, () => !!document.querySelector('#firstcodein'), null, 4000)) { await p.fill('#firstcodein', await codeFor(email, 1)); await p.press('#firstcodein', 'Enter'); }
+  ok('#14 Enter in "Save a password" saves it', await watch.until(p, () => !document.querySelector('.pwprompt')));
+  await p.click('[data-hometab=account]');
+  ok('#4 the Account tab says the password is set, with Remove, without a reload', await p.evaluate(() => !document.querySelector('#secpwrm').hidden && !/Not set/.test(document.querySelector('#secpwtxt').textContent)));
+
+  // #14: Change password: one-time-code box, Send a new code stays, Enter saves
+  await shut();
+  let n = mails(email).length; await p.click('#secpw'); await p.click('#pwsend'); await p.waitForSelector('#pwcode');
+  ok('#14 the password code box says autocomplete="one-time-code"', await p.getAttribute('#pwcode', 'autocomplete') === 'one-time-code');
+  ok('#14 "Send a new code" stays after the first code', await p.evaluate(() => { const s = document.querySelector('#pwsend'); return !!s && !s.hidden && /new code/i.test(s.textContent); }));
+  await p.fill('#pwcode', await codeFor(email, n)); await p.fill('#pwnew', watch.PW + 'x'); await p.fill('#pwnew2', watch.PW + 'x'); await p.press('#pwnew2', 'Enter');
+  ok('#14 Enter in "Repeat it" saves the new password', await watch.until(p, () => document.querySelector('#secpwbox').hidden));
+
+  // #14 + #8: Change email with Enter in each box; the ☰ menu follows
+  await shut();
+  n = mails(email).length; await p.click('#secem'); await p.fill('#newemail', email2); await p.press('#newemail', 'Enter');
+  ok('#14 Enter in "New email" sends the codes', await watch.until(p, () => !!document.querySelector('#emcode2')));
+  ok('#14 both email code boxes say autocomplete="one-time-code"', await p.evaluate(() => ['#emcode', '#emcode2'].every(s => document.querySelector(s).getAttribute('autocomplete') === 'one-time-code')));
+  await p.fill('#emcode', await codeFor(email2)); await p.fill('#emcode2', await codeFor(email, n)); await p.press('#emcode2', 'Enter');
+  await watch.until(p, () => document.querySelector('#secembox').hidden);
+  ok('#8 after the email change the ☰ menu shows the new address', await p.evaluate(e2 => document.querySelector('#tmbox .tmhead .dst > span').textContent === e2, email2));
+
+  // #15: the yes/no box
+  await shut();
+  await p.click('#secpwrm'); await p.waitForSelector('.askpop');
+  ok('#15 the yes/no box is named by its title and starts on Cancel', await p.evaluate(() => { const d = document.querySelector('.askpop'), t = d && document.getElementById(d.getAttribute('aria-labelledby'));
+    return !!t && /password/i.test(t.textContent) && document.activeElement && document.activeElement.dataset.a === '0'; }));
+  await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('.askpop'));
+
+  // #11: Delete my account folds shut on a second tap
+  await p.click('[data-hometab=data]'); await p.click('#delacct'); await p.fill('#delname', 'half typed'); await p.click('#delacct');
+  ok('#11 a second tap on Delete my account folds it shut', await p.evaluate(() => document.querySelector('#delbox').hidden && document.querySelector('#delacct').getAttribute('aria-expanded') === 'false'));
+
+  // #13: logo → front page → Back
+  await p.click('.top .brand'); await p.waitForFunction(() => !document.querySelector('#landing').hidden);
+  await p.goBack();
+  ok('#13 Back from the front page shows the home page again', await watch.until(p, () => document.querySelector('#landing').hidden && !!document.querySelector('.hometabs, form.onb')));
+
+  // #17: this account runs a table; its board's back button names the DM screen
+  const tok = await p.evaluate(() => pb.authStore.token);
+  const t = await (await fetch(B + '/api/tables', { method: 'POST', headers: Object.assign({ 'content-type': 'application/json', Authorization: tok }, watch.OWN), body: JSON.stringify({ name: 'UX table', dm: true }) })).json();
+  const tid = t.id || (t.table && t.table.id);
+  if (tid) {
+    await p.goto(B + '/board/' + tid);
+    ok('#17 a DM\'s board: ← DM screen, leading to /dm.html', await watch.until(p, () => { const a = document.querySelector('.bback'); return !!a && /DM screen/.test(a.textContent) && a.getAttribute('href') === '/dm.html'; }),
+      await p.evaluate(() => { const a = document.querySelector('.bback'); return a && [a.textContent, a.getAttribute('href')]; }));
+    ok('#5 the board\'s stage is a named region', await p.evaluate(() => document.querySelector('#bstage').getAttribute('role') === 'region'));
+  } else ok('#17 made a table for the board check', false, t);
+
+  // #7 and #16: signed out
+  const q = await (await b.newContext({ extraHTTPHeaders: watch.OWN })).newPage(), asked = [];
+  q.on('request', r => { if (/\/api\/(foes|realtime)/.test(r.url())) asked.push(r.url()); });
+  await q.goto(B + '/dm.html'); await q.waitForURL(/next=/);
+  ok('#7 the DM screen, signed out, asks the server nothing about foes', !asked.length, asked);
+  await q.goto(B + '/tablet.html');
+  ok('#16 the tablet page links home and names ⚙️ Settings', await watch.until(q, () => !!document.querySelector('#tablet a[href="/"]') && /Settings/.test(document.querySelector('#tablet').textContent)));
+
+  // #12: ← / → behind the Rest window
+  await q.goto(B + '/try.html?c=brute'); await q.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('[data-act="rest"]'));
+  const tab0 = await q.evaluate(() => ui.tab); await q.click('[data-act="rest"]'); await q.waitForSelector('#restbox:not([hidden])');
+  await q.keyboard.press('ArrowRight'); await q.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  ok('#12 → with the Rest window open leaves the sheet\'s tab alone', await q.evaluate(t0 => ui.tab === t0, tab0));
+
+  ok('no script errors', !errs.length, errs);
+  await b.close();
+})().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exit(1); });

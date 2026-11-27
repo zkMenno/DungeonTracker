@@ -163,6 +163,9 @@ async function renderLogin(mode) {
     const send = document.querySelector('button[value=code]');
     if (send) $('#login').requestSubmit(send); else { const c = document.querySelector('[name=code]'); if (c) c.focus(); }
   };
+  // Enter in the password box signs in with the password. A form's Enter uses its first submit button, which is
+  // "Email me a code", so pressing Enter after typing a password used to send a code instead (QA report 26 Nov, #1).
+  $('#authpw').addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); $('#login').requestSubmit($('#pwgo')); });
   // an email this device knows has a password: open the password box straight away
   const em = $('#authemail'), pwOpen = () => { if (pwKnown(em.value)) { const d = document.querySelector('.pwbox'); if (!d.open) d.open = true; } };
   em.addEventListener('input', pwOpen); em.addEventListener('change', pwOpen); pwOpen();
@@ -266,6 +269,7 @@ function topMenu(me) {
       ${K ? `<p class="tmlbl" id="tmlbl">{{home.top.lightOrDark}}</p><div class="tmmode" role="group" aria-labelledby="tmlbl">${Object.entries(ML).map(([m, t]) => `<button type="button" data-tmode="${m}" aria-pressed="${m === K.mode()}">${t}</button>`).join('')}</div>` : ''}
       ${window.isInstalled && window.isInstalled() ? '' : '<button type="button" class="tmlink" data-install><span class="mico" aria-hidden="true">📲</span><span class="dst"><b>{{common.install.menu}}</b><span>{{common.install.menuSub}}</span></span></button>'}
       <a class="tmlink" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{home.top.supportDungeonTracker}}</b><span>{{menu.menu.buyACoffeeOn}}</span></span></a>
+      <button type="button" class="tmlink" id="tmacct"><span class="mico" aria-hidden="true">⚙️</span><span class="dst"><b>{{home.top.account}}</b><span>{{home.top.accountSub}}</span></span></button>
       <a class="tmlink" href="/help.html" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{home.top.help}}</b><span>{{home.top.helpSub}}</span></span></a>
       <button type="button" class="tmlink" data-feedback="bug"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{home.top.goesStraightToThe}}</span></span></button>
       <button type="button" class="tmlink" id="out"><span class="mico" aria-hidden="true">↩️</span><span class="dst"><b>{{home.top.signOut}}</b><span>{{home.top.signOutSub}}</span></span></button>
@@ -283,6 +287,12 @@ function topMenu(me) {
     box.querySelectorAll('[data-tmode]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
   box.querySelector('[data-feedback]').addEventListener('click', () => show(false));   // the feedback box takes over
   $('#out').onclick = e => { e.preventDefault(); show(false); signOut(); };
+  // Account and your data, from anywhere: the only way there for a new account with no character yet (onboarding has
+  // no tabs) and for a DM who never adds one (QA report 26 Nov, #2: username, password, units and Delete my account
+  // were out of reach). Opens the home page on its Account tab.
+  $('#tmacct').onclick = () => { show(false); try { localStorage.setItem('home-tab', 'account'); } catch (_) {}
+    if (location.pathname !== '/') { location.href = '/'; return; }
+    if (location.hash) history.pushState(null, '', '/'); msg(''); renderHome(); window.scrollTo(0, 0); };
 }
 // a tap anywhere outside the open ☰ menu closes it
 document.addEventListener('click', e => { const box = $('#tmbox'), who = $('#who');
@@ -423,7 +433,7 @@ async function renderHome() {
     ${auto ? nameCard(me) : ''}${coffeeCard()}${visCard()}
     </div>
     <div class="htab" data-tab="party">${campHead()}<div id="shared" class="camps"><p class="muted">{{home.list.loading}}</p></div>` + joinCard() + inviteCard() + '</div>'
-    + '<div class="htab" data-tab="account">' + (auto ? '' : nameCard(me)) + unitsCard(me) + secCard(me) + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div>';
+    + '<div class="htab" data-tab="account">' + (auto ? nameHint(me) : nameCard(me)) + unitsCard(me) + secCard(me) + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div>';
   // shows one tab and remembers it on this device
   // (a proper tab widget for screen readers: each tab names its panel, only the chosen tab is in the Tab order, and
   // ← / → / Home / End move between tabs)
@@ -441,7 +451,8 @@ async function renderHome() {
   pwPrompt(me);
   $('#add').addEventListener('submit', addCharacter); $('#uname').addEventListener('submit', saveName);
   { const u = $('#uname [name=u]'); u.addEventListener('input', () => { $('#unpv').textContent = u.value.trim().toLowerCase() || 'name'; }); }   // the example link follows what you type
-  bindSec(); bindUnits(me); $('#export').onclick = exportData; $('#delacct').onclick = askDelete; bindInvite(); bindCoffee(); bindCampaigns();
+  const ug = $('#unamego'); if (ug) ug.onclick = () => { showTab('chars'); const i = $('#uname [name=u]'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); i.select(); } };
+  bindSec(); bindUnits(me); $('#export').onclick = () => busy($('#export'), exportData); $('#delacct').onclick = askDelete; bindInvite(); bindCoffee(); bindCampaigns();
   await loadLists();
 }
 
@@ -480,9 +491,14 @@ function nameCard(me) {
   const auto = isAuto(me.username);
   return `<form id="uname" class="card">${secH('👤', '{{home.account.yourUsername}}')}
       <p class="small muted">{{home.account.yourSheetLinksLook}} <code>${esc(location.host)}/<b id="unpv">${esc(me.username || 'name')}</b>/123456789</code>${auto ? ' {{home.account.pickYourOwnBefore}}' : '{{home.account.changingChangesLinks}}'}</p>
-      <div class="row"><input name="u" value="${esc(me.username || '')}" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{1,18}[a-zA-Z0-9]" aria-label="{{attr:home.account.username}}" required>
+      <div class="row"><input name="u" value="${esc(me.username || '')}" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" pattern="[a-zA-Z0-9][a-zA-Z0-9_\\-]{1,18}[a-zA-Z0-9]" aria-label="{{attr:home.account.username}}" required>
       <button class="btn${auto ? ' primary' : ''}">{{home.account.save}} <span class="okmk" aria-hidden="true">✓</span></button></div></form>`;
 }
+// While the username is still player-xxxxx its card sits on the Characters tab; the Account tab says so and leads there
+// (QA 26 Nov, #10: someone looking for it under Account found nothing).
+const nameHint = me => `<section class="card unhint">${secH('👤', '{{home.account.yourUsername}}')}
+    <p class="small muted">{{home.account.unameAutoNow name=${esc(me.username || '')}}}</p>
+    <div class="row saverow"><button class="btn" type="button" id="unamego">{{home.account.unameAutoGo}}</button></div></section>`;
 // Saves a new username (the server checks it); the session record is updated so the page shows it at once.
 async function saveName(e) {
   e.preventDefault();
@@ -517,6 +533,19 @@ function fieldErr(box, text) {
 const apiErr = e => netErr(e) || (e && e.response && e.response.message) || (e && e.message) || '{{home.account.thatDidnTWork}}';
 // POST to an account route (server/pb_hooks/account.pb.js) as the signed-in user
 const account = (path, body) => pb.send('/api/account/' + path, { method: 'POST', body: body || {} });
+// Runs fn with btn switched off until it settles, so a double tap on a slow connection sends one request, not two (QA
+// 26 Nov, #14: a second "confirm" used up a code try or swapped the success note for "code used"). A button that is
+// already busy does nothing.
+async function busy(btn, fn) {
+  if (!btn || btn.disabled) return; btn.disabled = true; btn.setAttribute('aria-busy', 'true');
+  try { return await fn(); } finally { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+}
+// Enter in any of these fields presses that button (the Account forms are rows of fields, not <form>s, so Enter did
+// nothing; QA 26 Nov, #14). Fields added later are covered too: the listener reads the ids when a key comes in.
+function enterPresses(pairs) {
+  return e => { if (e.key !== 'Enter' || e.isComposing || !e.target.id) return; const b = pairs[e.target.id] && $(pairs[e.target.id]);
+    if (b && !b.disabled && !b.hidden) { e.preventDefault(); b.click(); } };
+}
 // The two password boxes of a pair: {pw} (8–72 characters, both the same), or {err} for under the boxes.
 function readPair(a, b) {
   const pw = a.value;
@@ -527,7 +556,12 @@ function readPair(a, b) {
 }
 // A fresh token after a password or email change (the server ends the old sessions): keep this device signed in.
 // r: the route's answer {token, record, email}.
-function keepSignedIn(r) { if (r && r.token) pb.authStore.save(r.token, Object.assign({}, r.record, { email: r.email })); }
+function keepSignedIn(r) { if (r && r.token) pb.authStore.save(r.token, Object.assign({}, r.record, { email: r.email }));
+  const em = r && r.email, s = document.querySelector('#tmbox .tmhead .dst > span');   // the ☰ menu shows the new email too (QA 26 Nov, #8)
+  if (em && s) s.textContent = em; }
+// The Account tab's password row, redrawn from pb.authStore (bindSec sets it). The Characters tab's "Save a password"
+// card calls it too, so Account no longer says "Not set" right after a password was saved there (QA 26 Nov, #4).
+let repaintPw = () => {};
 
 // "Save a password for next time" on the Characters tab: for accounts made with an emailed code, or after "Forgot your
 // password?" on the sign-in page (then it says "Choose a new password"). Right after a code sign-in it's just the two
@@ -546,9 +580,10 @@ function pwPrompt(me) {
     <div class="row authsub saverow"><button class="btn" type="button" id="firstpwno">{{home.account.notNow}}</button>
       <button class="btn primary" type="button" id="firstpwok">{{home.account.savePassword}} <span class="okmk" aria-hidden="true">✓</span></button></div>`;
   const tab = document.querySelector('.htab[data-tab=chars]'); (tab ? tab.prepend(card) : $('#main').prepend(card));   // on top of the Characters tab
-  const saved = r => { keepSignedIn(r); pwRemember(r.email); card.remove(); done('{{plain:home.account.passwordSaved}}', '{{plain:home.account.nextTimeSignIn}}'); };
+  const saved = r => { keepSignedIn(r); pwRemember(r.email); card.remove(); repaintPw(); done('{{plain:home.account.passwordSaved}}', '{{plain:home.account.nextTimeSignIn}}'); };
   $('#firstpwno').onclick = () => { if (!reset) try { localStorage.setItem('pw-later-' + me.id, '1'); } catch (_) {} card.remove(); };
-  $('#firstpwok').onclick = async () => {
+  card.addEventListener('keydown', enterPresses({ firstpw: '#firstpwok', firstpw2: '#firstpwok', firstcodein: '#firstpwok' }));
+  $('#firstpwok').onclick = () => busy($('#firstpwok'), async () => {
     const { pw, err } = readPair($('#firstpw'), $('#firstpw2')); if (err) return fieldErr(card, err);
     fieldErr(card, ''); const code = $('#firstcodein');
     try {
@@ -563,7 +598,7 @@ function pwPrompt(me) {
         $('#firstcodein').focus();
       } catch (e2) { fieldErr(card, apiErr(e2)); }
     }
-  };
+  });
 }
 // ── Account tab ────────────────────────────────────────────────────────────────────────────────────────────
 // How a sign-in happened (signins.method), and when: "11 Nov 2026, 16:20" in this device's time zone.
@@ -594,48 +629,53 @@ function bindSec() {
   const paintPw = () => { const has = !!(pb.authStore.record && pb.authStore.record.pw_set);
     $('#secpwtxt').textContent = has ? '{{plain:home.account.setYouCanAlso}}' : '{{plain:home.account.notSetYouSign}}';
     $('#secpwlbl').textContent = has ? '{{plain:home.account.changePassword}}' : '{{plain:home.account.setAPassword}}'; $('#secpwrm').hidden = !has; };
-  paintPw();
+  paintPw(); repaintPw = () => { if ($('#secpwtxt')) paintPw(); };
   // change email: one code to the new address, one to the current one
   $('#secem').onclick = () => {
     if (!toggle('#secembox', `<label class="authlbl" for="newemail">{{home.account.newEmail}}</label><div class="authrow"><input id="newemail" type="email" autocomplete="email" placeholder="you@example.com"><button class="btn primary" type="button" id="emsend">{{home.account.sendCodes}}</button></div>
       <p class="muted">{{home.account.weSendA6}}</p><div id="emstep2"></div>`, '#secpwbox')) return;
     const box = $('#secembox');
-    $('#emsend').onclick = async () => {
+    box.addEventListener('keydown', enterPresses({ newemail: '#emsend', emcode: '#emok', emcode2: '#emok' }));
+    $('#emsend').onclick = () => busy($('#emsend'), async () => {
       const email = $('#newemail').value.trim(); if (!email) return fieldErr(box, '{{plain:home.account.typeTheNewEmail}}');
       fieldErr(box, '');
       try { const sent = await account('code', { purpose: 'email', email });
-        $('#emstep2').innerHTML = `<label class="authlbl" for="emcode">{{home.account.codeSentTo email=${esc(email)}}}</label><input id="emcode" class="codein" inputmode="numeric" maxlength="6" placeholder="123456">
-          <label class="authlbl" for="emcode2">{{home.account.codeSentTo email=${esc(sent.current || '{{plain:home.account.yourCurrentEmail}}')}}}</label><input id="emcode2" class="codein" inputmode="numeric" maxlength="6" placeholder="123456">
+        $('#emstep2').innerHTML = `<label class="authlbl" for="emcode">{{home.account.codeSentTo email=${esc(email)}}}</label><input id="emcode" class="codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
+          <label class="authlbl" for="emcode2">{{home.account.codeSentTo email=${esc(sent.current || '{{plain:home.account.yourCurrentEmail}}')}}}</label><input id="emcode2" class="codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
           <div class="row authsub saverow"><button class="btn primary" type="button" id="emok">{{home.account.changeEmail2}}</button></div>`;
         $('#emcode').focus();
-        $('#emok').onclick = async () => {
+        $('#emok').onclick = () => busy($('#emok'), async () => {
           fieldErr(box, '');
-          try { const r = await account('confirm', { code: $('#emcode').value, code2: $('#emcode2').value }); keepSignedIn(r);
+          try { const r = await account('confirm', { code: $('#emcode').value.trim(), code2: $('#emcode2').value.trim() }); keepSignedIn(r);
             $('#secemail').textContent = r.email; close('#secembox', '#secem'); done('{{plain:home.account.emailChanged}}', '{{plain:home.account.youNowSignIn email=' + r.email + '}}'); }
-          catch (e) { fieldErr(box, apiErr(e)); } };
+          catch (e) { fieldErr(box, apiErr(e)); } });
       } catch (e) { fieldErr(box, apiErr(e)); }
-    };
+    });
   };
   // set or change the password: a code to your email first, then the new password twice
   $('#secpw').onclick = () => {
     if (!toggle('#secpwbox', `<p class="muted">{{home.account.firstWeEmailYou}}</p><button class="btn primary" type="button" id="pwsend">{{home.account.emailMeACode}}</button><div id="pwstep2"></div>`, '#secembox')) return;
     const box = $('#secpwbox');
-    $('#pwsend').onclick = async () => {
+    box.addEventListener('keydown', enterPresses({ pwcode: '#pwok', pwnew: '#pwok', pwnew2: '#pwok' }));
+    // after the first code the button stays as "Send a new code" (QA 26 Nov, #14: it was hidden, so an expired code
+    // meant folding the box shut and open again); a new code keeps what was typed in the password boxes
+    $('#pwsend').onclick = () => busy($('#pwsend'), async () => {
       fieldErr(box, '');
-      try { const r = await account('code', { purpose: 'password' }); $('#pwsend').hidden = true;
-        $('#pwstep2').innerHTML = `<p class="pwnote">{{home.account.codeSentTo3}} <b>${esc(r.sent)}</b>.</p><label class="authlbl" for="pwcode">{{home.account.code2}}</label><input id="pwcode" class="codein" inputmode="numeric" maxlength="6" placeholder="123456">
+      const kept = [$('#pwnew'), $('#pwnew2')].map(x => x ? x.value : '');
+      try { const r = await account('code', { purpose: 'password' }); $('#pwsend').textContent = '{{plain:home.login.sendANewCode3}}'; $('#pwsend').classList.remove('primary');
+        $('#pwstep2').innerHTML = `<p class="pwnote">{{home.account.codeSentTo3}} <b>${esc(r.sent)}</b>.</p><label class="authlbl" for="pwcode">{{home.account.code2}}</label><input id="pwcode" class="codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
           <label class="authlbl" for="pwnew">{{home.account.newPassword2}}</label><input id="pwnew" type="password" autocomplete="new-password" minlength="8" placeholder="{{attr:home.account.atLeast8Characters}}">
           <label class="authlbl" for="pwnew2">{{home.account.repeatIt}}</label><input id="pwnew2" type="password" autocomplete="new-password" minlength="8" placeholder="{{attr:home.account.theSamePasswordAgain}}">
           <div class="row authsub saverow"><button class="btn primary" type="button" id="pwok">{{home.account.savePassword}} <span class="okmk" aria-hidden="true">✓</span></button></div>`;
-        $('#pwcode').focus();
-        $('#pwok').onclick = async () => {
+        $('#pwnew').value = kept[0]; $('#pwnew2').value = kept[1]; $('#pwcode').focus();
+        $('#pwok').onclick = () => busy($('#pwok'), async () => {
           const { pw, err } = readPair($('#pwnew'), $('#pwnew2')); if (err) return fieldErr(box, err);
           fieldErr(box, '');
-          try { const r = await account('confirm', { code: $('#pwcode').value, password: pw }); keepSignedIn(r);
+          try { const r = await account('confirm', { code: $('#pwcode').value.trim(), password: pw }); keepSignedIn(r);
             pwRemember(r.email); close('#secpwbox', '#secpw'); paintPw(); done('{{plain:home.account.passwordSaved}}', '{{plain:home.account.signInWithIt}}'); }
-          catch (e) { fieldErr(box, apiErr(e)); } };
+          catch (e) { fieldErr(box, apiErr(e)); } });
       } catch (e) { fieldErr(box, apiErr(e)); }
-    };
+    });
   };
   // remove the password: back to codes only (also signs out other devices)
   $('#secpwrm').onclick = async () => {
@@ -683,15 +723,18 @@ function bindSec() {
   };
 }
 // A small yes/no box in the page's style (no browser pop-ups): resolves true for yes; Escape or a tap outside is no.
+// Its title names the dialog, and focus starts on Cancel: every use is something hard to undo (remove a password, sign
+// out everywhere), so a stray Enter or Space keeps things as they are (QA 26 Nov, #15; the sheet's confirmBox does the same).
 function askYes(title, text, yes) {
   return new Promise(res => {
     const p = document.createElement('div'); p.className = 'donepop askpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true');
-    p.innerHTML = `<div class="donecard askcard"><b>${esc(title)}</b><span>${esc(text)}</span><div class="row"><button class="btn" type="button" data-a="0">{{home.account.cancel}}</button><button class="btn primary" type="button" data-a="1">${esc(yes)}</button></div></div>`;
+    p.setAttribute('aria-labelledby', 'asktitle'); p.setAttribute('aria-describedby', 'asktext');
+    p.innerHTML = `<div class="donecard askcard"><b id="asktitle">${esc(title)}</b><span id="asktext">${esc(text)}</span><div class="row"><button class="btn" type="button" data-a="0">{{home.account.cancel}}</button><button class="btn primary" type="button" data-a="1">${esc(yes)}</button></div></div>`;
     const release = window.trapFocus ? window.trapFocus(p) : () => {};   // Tab stays inside; focus goes back after
     const end = v => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key); release(); res(v); };
     const key = e => { if (e.key === 'Escape') end(false); };
     p.onclick = e => { const b = e.target.closest('[data-a]'); if (b) end(b.dataset.a === '1'); else if (e.target === p) end(false); };
-    document.addEventListener('keydown', key); document.body.appendChild(p); requestAnimationFrame(() => p.classList.add('show')); p.querySelector('[data-a="1"]').focus();
+    document.addEventListener('keydown', key); document.body.appendChild(p); requestAnimationFrame(() => p.classList.add('show')); p.querySelector('[data-a="0"]').focus();
   });
 }
 // Account tab → Help & feedback: the 🐞 box (web/feedback.js opens it for any [data-feedback])
@@ -785,13 +828,18 @@ async function exportData() {
 }
 // Delete: say exactly what goes, ask for the username typed out (with or without quotes), then one last yes/no.
 // The server's cascade deletes take the characters, trackers and notes with the account.
+// A second tap on "Delete my account" folds it shut again, as Change email and Change password do (QA 26 Nov, #11: it
+// drew the box again and wiped what was typed). Enter in the name box is the Delete button.
 function askDelete() {
-  const me = pb.authStore.record, box = $('#delbox'); box.hidden = false; $('#delacct').setAttribute('aria-expanded', 'true');
+  const me = pb.authStore.record, box = $('#delbox');
+  if (!box.hidden) { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); return; }
+  box.hidden = false; $('#delacct').setAttribute('aria-expanded', 'true');
   box.innerHTML = `<div class="claim delclaim"><p>{{home.data.deleteAsk}}</p>
     <p class="delask"><label for="delname">{{home.data.deleteType name=${esc(me.username)}}}</label></p>
     <input id="delname" autocomplete="off" autocapitalize="none" spellcheck="false">
     <div class="row"><button class="btn danger" id="delgo">{{home.data.deleteEverything}}</button><button class="btn" id="delno">{{home.data.keepMyAccount}}</button></div></div>`;
   $('#delno').onclick = () => { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); };
+  $('#delname').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#delgo').click(); } });
   $('#delgo').onclick = () => {
     const typed = $('#delname').value.trim().toLowerCase().replace(/^["“”'‘’]+|["“”'‘’]+$/g, '');
     if (typed !== me.username) return msg('{{plain:home.data.thatSNotYour}}', true);
@@ -799,10 +847,11 @@ function askDelete() {
     box.innerHTML = `<div class="claim delclaim dellast"><p>{{home.data.deleteLast name=${esc(me.username)}}}</p>
       <div class="row"><button class="btn danger solid" id="delyes">{{home.data.yesDeleteForever}}</button><button class="btn" id="delno2">{{home.data.noKeepMyAccount}}</button></div></div>`;
     $('#delno2').onclick = () => { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); };
-    $('#delyes').onclick = async () => {
+    $('#delyes').onclick = () => busy($('#delyes'), async () => {
       try { await pb.collection('users').delete(me.id); signOut(true); msg('{{plain:home.data.yourAccountAndEverything}}'); }
       catch (e) { msg('{{plain:home.data.couldnTDeleteThe}}', true); }
-    };
+    });
+    $('#delno2').focus();   // (the safe answer first, as in askYes)
   };
 }
 
@@ -1172,6 +1221,8 @@ document.addEventListener('click', e => {
 window.addEventListener('hashchange', () => {
   if (location.hash === '#signin' && !pb.authStore.isValid) renderLogin('signin');
   if (location.hash === '#front') { showLanding(); window.scrollTo(0, 0); }   // signed in or out (the logo links here)
+  // Back from /#front (the logo) to /: signed in, the home page again (QA 26 Nov, #13: the front page stayed, under /)
+  if (!location.hash && pb.authStore.isValid && !$('#landing').hidden) signedIn();
 });
 
 // First paint: refresh a saved login and go home (or to ?next=); signed out, the sign-in card for #signin or ?next=,

@@ -253,7 +253,8 @@
     "denied": "Tablet page: the screen was turned away, or its 10 minutes of waiting ran out",
     "waitTitle": "Tablet page: heading while the screen waits for Allow",
     "waitText": "Tablet page: what to do while waiting for Allow",
-    "waitCancel": "Tablet page: stop waiting and go back to the code"
+    "waitCancel": "Tablet page: stop waiting and go back to the code",
+    "tabletHome": "Tablet page: link back to the home page, left of Open"
   },
   "roll": {
     "_": "Rolls in map mode: messages when a roll typed from real dice or an attack aimed at an enemy is refused",

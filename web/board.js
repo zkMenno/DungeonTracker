@@ -1130,6 +1130,7 @@
     // the players' Join QR (#287): the table's join code (a campaign table's too, so the DM's Remove keeps someone out)
     st.joinCode = t && (t.kind === 'code' || t.kind === 'campaign') ? String(t.code || '') : '';
     turnAlertCheck(!alertSeen.started); alertSeen.started = true;   // (#346: what's on when the board opens isn't buzzed; after a reconnect it is)
+    paintBack();
   }
   // everything again: at the start and after every reconnect (realtime resubscribes by itself but misses what
   // happened meanwhile)
@@ -2060,10 +2061,16 @@
   const fsChange = () => { const b = $('#bfs'); if (!b) return; const f = document.activeElement === b; b.outerHTML = fsBtn(); if (f && $('#bfs')) $('#bfs').focus({ preventScroll: true }); };
   document.addEventListener('fullscreenchange', fsChange);
   document.addEventListener('webkitfullscreenchange', fsChange);
-  function goBack() {
+  // Where ← goes: the sheet that opened this board (dt-board-back on this device), else the DM screen for this
+  // table's DM, else the home page. paintBack() names it on the button (QA 26 Nov, #17: a DM who opened the board
+  // from the DM screen saw "← Sheet").
+  function backTo() {
     const back = ls.get('dt-board-back');
-    location.href = back && back.t === TID && typeof back.u === 'string' && /^\/(?!\/)[a-z0-9/_-]*$/i.test(back.u) ? back.u : '/';   // never "//host": another site (#391)
+    if (back && back.t === TID && typeof back.u === 'string' && /^\/(?!\/)[a-z0-9/_-]*$/i.test(back.u)) return { u: back.u, t: '{{plain:board.top.sheet}}' };   // never "//host": another site (#391)
+    return st.isDm ? { u: '/dm.html', t: '{{plain:board.top.dmScreen}}' } : { u: '/', t: '{{plain:board.top.home}}' };
   }
+  function goBack() { location.href = backTo().u; }
+  function paintBack() { const a = $('.bback'), b = backTo(); if (!a) return; a.href = b.u; a.textContent = '← ' + b.t; }
   // the tray: a press and drag puts the token where it's dropped (a ghost follows the finger)
   function trayDrag(e) {
     const it = e.target.closest('.btitem'); if (!it || !st.live) return;
@@ -2101,7 +2108,7 @@
   // ── Start ───────────────────────────────────────────────────────────────────────────────────────────────
   function shell() {
     const app = $('#board');
-    app.innerHTML = '<div id="bstage" class="bstage" aria-label="{{attr:board.stage}}"><div id="bworld" class="bworld"><div id="bpaper" class="bpaper"></div><div id="bmaps"></div><div id="bgrid" class="bgrid"></div><div id="bcovers" class="bcovers"></div><div id="bfog" class="bfog" aria-hidden="true"></div><div id="bfx" class="bfx" aria-hidden="true"></div><div id="btokens"></div><div id="bfxtop" class="bfx" aria-hidden="true"></div></div></div>'
+    app.innerHTML = '<div id="bstage" class="bstage" role="region" aria-label="{{attr:board.stage}}"><div id="bworld" class="bworld"><div id="bpaper" class="bpaper"></div><div id="bmaps"></div><div id="bgrid" class="bgrid"></div><div id="bcovers" class="bcovers"></div><div id="bfog" class="bfog" aria-hidden="true"></div><div id="bfx" class="bfx" aria-hidden="true"></div><div id="btokens"></div><div id="bfxtop" class="bfx" aria-hidden="true"></div></div></div>'
       + '<header class="btop"><a class="btn bback" href="/" data-act="back">← {{board.top.sheet}}</a><div class="btitle"><h1 id="bname"></h1><p id="bround" class="small" hidden></p><p id="bmove" class="small bmove" hidden></p></div>'
       + '<span id="bconn" class="bconn" role="status" hidden>{{board.top.reconnecting}}</span>' + fsBtn() + '</header>'
       + '<p id="blocknote" class="blocknote" hidden>{{board.msg.lockedNote}}</p>'
@@ -2127,6 +2134,7 @@
       + '<section id="bpanel" class="bpanel" hidden></section>'
       + '<section id="bpop" class="bpop" role="dialog" aria-modal="false" hidden></section>'
       + '<input type="file" id="bfile" accept="image/jpeg,image/png,image/webp" hidden>';
+    paintBack();
     const s = stage();
     s.addEventListener('pointerdown', onDown); addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
     s.addEventListener('wheel', onWheel, { passive: false });

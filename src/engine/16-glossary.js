@@ -216,7 +216,7 @@ itemTips();
 // node. Skips buttons, links, headings, roll cards, bubbles and other places where a button would be in the way.
 // Then wraps chips whose text is a single term (weapon properties and masteries). Panels use markText() below, which
 // does this and decorate() in one walk.
-const LINK_SKIP = 'button,a,input,label,textarea,h1,nav,.tr > summary,.roll,.bubble,.kv dd,.tag,.term,.num,.notelist,.changes,script,style';
+const LINK_SKIP = 'button,a,input,label,textarea,h1,nav,.tr > summary,.foldln,.roll,.bubble,.kv dd,.tag,.term,.num,.notelist,.changes,script,style';
 function linkify(root){
   if (!root) return;
   textNodes(root, LINK_SKIP).forEach(n => { const out = linkHtml(n.nodeValue, esc); if (out != null) swapText(n, out); });

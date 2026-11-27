@@ -111,11 +111,15 @@ function bump(dir){
   cur.animate([{transform:'translateX(0)'},{transform:'translateX('+(-dir*14)+'px)'},{transform:'translateX(0)'}], {duration:220, easing:'ease-out'});
 }
 // ── Keys and swipes ────────────────────────────────────────────────────────────────────────────────────────
-// keyboard: ← / → step tabs, unless you're typing or holding a modifier
+// keyboard: ← / → step tabs, unless you're typing or holding a modifier, or a window or drawer is open over the sheet
+// (QA 26 Nov, #12: an arrow pressed in the Rest window flipped the tab behind it)
+const overSheet = () => !!(menuOpen || rollBoxOpen || drawerKind
+  || document.querySelector('[aria-modal="true"], .modal, .fbpop, .donepop, #restbox:not([hidden])'));
 document.addEventListener('keydown', e => {
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
   const t = e.target; if (t && (t.closest('input,textarea,select,[contenteditable]') )) return;
+  if (overSheet()) return;
   e.preventDefault(); stepTab(e.key === 'ArrowRight' ? 1 : -1, true);
 });
 // Touch: the open panel and both neighbours follow the finger. A swipe is taken once it moves LOCK px and is mostly

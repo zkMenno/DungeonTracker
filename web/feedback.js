@@ -70,7 +70,15 @@
     p.addEventListener('click', e => {
       if (e.target === p || e.target.closest('.fbx,.fbcancel')) return close();
       const rm = e.target.closest('[data-rm]'); if (rm) { shots.splice(Number(rm.dataset.rm), 1); paintShots(); err(''); const a = p.querySelector('.fbadd'); if (a) a.focus(); return; }
-      const k = e.target.closest('[data-kind]'); if (k) p.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-checked', String(b === k)));
+      const k = e.target.closest('[data-kind]'); if (k) pickKind(k);
+    });
+    // The kind is a radio group: only the checked one is in the Tab order, and ← → ↑ ↓ move the choice (QA 26 Nov, #19)
+    const pickKind = k => p.querySelectorAll('[data-kind]').forEach(b => { const on = b === k; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
+    pickKind(p.querySelector('[data-kind][aria-checked="true"]') || p.querySelector('[data-kind]'));
+    p.querySelector('.fbkinds').addEventListener('keydown', e => {
+      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
+      const l = [...p.querySelectorAll('[data-kind]')], i = l.indexOf(document.activeElement); if (i < 0) return;
+      e.preventDefault(); const n = l[(i + d + l.length) % l.length]; pickKind(n); n.focus();
     });
     // Sends it: the text is required; page and device only when ticked; a signed-in player is the author.
     // On success the card turns into a thank-you; on failure the button comes back with a reason (rate limit, offline).
@@ -93,6 +101,7 @@
           if (!r.ok && r.status !== 500) { const d = await r.json().catch(() => null); throw new Error(r.status === 401 ? '{{common.feedback.signInAgain}}' : (d && d.message) || '{{common.feedback.couldnTSendThat}}'); }
         } else r = await fetch('/api/collections/feedback/records', { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, me ? { Authorization: me.token } : {}), body: JSON.stringify(body) });
         if (r.status === 429) throw new Error('{{common.feedback.thatSALot}}');
+        if (r.status === 401 && me) throw new Error('{{common.feedback.signInAgain}}');   // an expired login: as on the screenshot path (QA 26 Nov, #19)
         if (!r.ok) throw new Error(navigator.onLine ? '{{common.feedback.couldnTSendThat}}' : '{{common.feedback.youReOfflineTry}}');
         p.querySelector('.fbcard').innerHTML = '<span class="fbtick-big" aria-hidden="true">✓</span><h2>{{common.feedback.thankYou}}</h2><p class="fbsub">{{common.feedback.yourMessageIsIn}} ' + (body.contact || me ? '{{common.feedback.ifAReplyHelps}}' : '') + '</p><div class="fbrow"><button type="button" class="btn primary fbx2">{{common.feedback.close2}}</button></div>';
         p.querySelector('.fbx2').addEventListener('click', close); p.querySelector('.fbx2').focus();
