@@ -17,7 +17,7 @@ const fs = require('fs'), path = require('path');
 const { check, withBrowser, openSheet } = require('./lib');
 const AXE = fs.readFileSync(path.join(__dirname, '..', '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
 const SHEETS = ['sorc-warlock-bard', 'tester2', 'warlock-high'];
-const FAIL_RULES = ['label-content-name-mismatch', 'target-size'];
+const FAIL_RULES = ['label-content-name-mismatch', 'target-size', 'nested-interactive', 'aria-prohibited-attr'];   // (+2: QA report 26 Nov, #3 and #5)
 // Known short of 44 px with dead space beside it, each looked at: the spell-slot column's "Pact Magic" heading at
 // 320 px is 40 px tall (the slot chip under it is plain text).
 const ALLOW = [/^\.term Pact Magic$/];

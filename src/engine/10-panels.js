@@ -159,10 +159,21 @@ function weaponCard(w){
 // to one line with a chevron and opens with a tap. Open or shut is remembered per tip on this device (ui.tipOpen,
 // keyed by card, e.g. "w:Spear"); shut is the default. A <details>, so the keyboard and screen readers get it for free.
 const tipIsOpen = k => !!(ui.tipOpen && ui.tipOpen[k]);
+// One folded text (the tip boxes here, a resource's text in §10 resFold, an item's "what it does" in §11 useFold):
+// <summary> holds the closed one-line preview as plain words (.foldln) and the chevron; the text itself, where
+// linkify() turns rule words into glossary buttons, sits under it (.foldbd), shown once open. Nothing tappable goes in
+// <summary>: a screen reader reads it as one button, so a glossary button inside it can't be reached, and its tap also
+// folded the box (axe nested-interactive, 20 on the test sheets; QA report 26 Nov, #3). Open, the preview line is kept
+// for screen readers only and the chevron stays at the top right (app.css). cls: the <details> classes, tx: the text's
+// class (tiptx, usetx), on both. html is HTML already escaped by its maker; the preview drops its tags.
+function foldBox(cls, key, html, tx){
+  const line = String(html || '').replace(/<(br|\/p|\/div|\/li)\b[^>]*>/gi, ' ').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+  return '<details class="'+cls+'" data-tipk="'+esc(key)+'"'+(tipIsOpen(key) ? ' open' : '')+'><summary><span class="'+tx+' foldln">'+line+'</span><span class="chev" aria-hidden="true"></span></summary>'   // esc-ok: html and line are escaped HTML (see above)
+    + '<div class="'+tx+' foldbd">'+html+'</div></details>';   // esc-ok: as above
+}
 function foldTips(k, html){
   let n = 0;
-  return String(html || '').replace(/<p class="tip">([\s\S]*?)<\/p>/g, (_, inner) => { const key = k + (n++ ? '#'+n : '');
-    return '<details class="tip" data-tipk="'+esc(key)+'"'+(tipIsOpen(key) ? ' open' : '')+'><summary><span class="tiptx">'+inner+'</span><span class="chev" aria-hidden="true"></span></summary></details>'; });
+  return String(html || '').replace(/<p class="tip">([\s\S]*?)<\/p>/g, (_, inner) => foldBox('tip', k + (n++ ? '#'+n : ''), inner, 'tiptx'));
 }
 // (also the Gear tab's folded "what it does" lines, details.use, #276)
 document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.classList || !(d.classList.contains('tip') || d.classList.contains('use')) || !d.dataset.tipk) return;
@@ -454,7 +465,7 @@ let HAS_ARROWS = (DATA.inventory||[]).some(i => /Arrow/.test(i.name)) || D.weapo
 // A resource's text folded to one line with a chevron, a tap opens it, like an item's "what it does" (Menno, 25 Nov:
 // "Make the descriptions of these actions also collapsible, like item descriptions"); open or shut remembered per
 // resource on this device (ui.tipOpen "r:<key>", §10 foldTips), shut by default. desc is HTML (esc-ok above).
-const resFold = x => !x.desc ? '' : '<details class="use small" data-tipk="r:'+esc(x.key)+'"'+(tipIsOpen('r:'+x.key) ? ' open' : '')+'><summary><span class="usetx">'+x.desc+'</span><span class="chev" aria-hidden="true"></span></summary></details>';   // esc-ok: desc is HTML (src/classes.js header: modules plainEsc D&D Beyond text; 02-boot escapes automatic counters')
+const resFold = x => !x.desc ? '' : foldBox('use small', 'r:'+x.key, x.desc, 'usetx');   // esc-ok: desc is HTML (src/classes.js header: modules plainEsc D&D Beyond text; 02-boot escapes automatic counters')
 function resHtml(){
   const pips = pipsHtml;
   // − / + for an inventory count (arrows, potions): moves S.spent for that item

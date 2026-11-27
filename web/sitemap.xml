@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- sitemap.xml for DungeonTracker.com (Menno, 27 Nov 2026; QA report 26 Nov, #20): the public pages a search engine
+     should find. Every other page is private or noindex (see robots.txt). No dates: a stale date misleads more than
+     none. A new public page goes here and in tools/test/web/e2e-accountux.js's robots check. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://dungeontracker.com/</loc></url>
+  <url><loc>https://dungeontracker.com/help.html</loc></url>
+  <url><loc>https://dungeontracker.com/legal.html</loc></url>
+</urlset>

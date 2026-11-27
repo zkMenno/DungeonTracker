@@ -1,0 +1,10 @@
+# robots.txt for DungeonTracker.com (Menno, 27 Nov 2026; QA report 26 Nov, #20: this answered with the 404 page).
+# Search engines may read every page; the private ones (sheets in play, the DM screen, boards, tablets, admin) carry
+# their own <meta name="robots" content="noindex">, which a crawler can only see if it may fetch them, so they are not
+# blocked here. Only the API and the server dashboard are off limits. Staging adds an X-Robots-Tag noindex header in
+# Caddy (AppInfra), so this same file is safe there. The public pages are listed in /sitemap.xml.
+User-agent: *
+Disallow: /api/
+Disallow: /_/
+
+Sitemap: https://dungeontracker.com/sitemap.xml

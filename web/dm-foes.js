@@ -386,6 +386,8 @@
     }
     function start(){
       if (started) return;
+      // signed out: dm.js is on its way to the sign-in page, so no requests that can only answer 401 (QA 26 Nov, #7)
+      if (!H.pb || !H.pb.authStore || !H.pb.authStore.isValid) return;
       ensure();   // this device's list is read first: an answer from the server is laid over it, never in its place
       started = true;
       libSend(); libPull();

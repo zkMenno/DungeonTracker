@@ -170,8 +170,7 @@ function gearPanel(){
   // "What it does" under an item (#276, feedback H4-8): folded to one line with a chevron, a tap opens it. Same
   // <details> as the tip boxes (#209, §10 foldTips), so the keyboard and screen readers get it for free; open or shut
   // is remembered per item on this device in ui.tipOpen ("g:<item>"), shut by default.
-  const useFold = (k, t) => { const key = 'g:' + k;
-    return '<details class="use" data-tipk="'+esc(key)+'"'+(tipIsOpen(key) ? ' open' : '')+'><summary><span class="usetx">'+esc(t)+'</span><span class="chev" aria-hidden="true"></span></summary></details>'; };
+  const useFold = (k, t) => foldBox('use', 'g:' + k, esc(t), 'usetx');   // (§10 foldBox: no glossary button inside <summary>)
   const row = i => {
     const un = useKey(i.name), u = USES[un] && !shown.has(un) ? USES[un]() : null; if (u) shown.add(un);
     const live = u && (un in CONSUMABLE), wa = i.filter==='Weapon' || i.filter==='Armor';

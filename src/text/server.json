@@ -196,7 +196,7 @@
     "end": "End board link",
     "ended": "Board link ended: the tablet has left the board.",
     "tabletTitle": "The table’s screen",
-    "tabletText": "Show the table’s battle map on this tablet or computer. On the DM’s screen choose Board, then Show board on a tablet; or, on any seated player’s board, Tablet. Scan the QR or type the 8 letters here.",
+    "tabletText": "Show the table’s battle map on this tablet or computer. On the DM screen, open ⚙️ Settings and tap Show board on a tablet; or tap 📺 Tablet at the bottom of the board. Then scan the QR or type the 8 letters here.",
     "codeLabel": "Code from the board’s screen",
     "playerHere": "Someone is signed in on this device. Opening the board as the table’s screen signs them out here (not on their own phone, and their sheet stays saved).",
     "open": "Open the board",
@@ -213,7 +213,8 @@
     "denied": "This screen wasn’t let in, or the link has ended. Ask at the table for a new code.",
     "waitTitle": "Waiting to be let in",
     "waitText": "Ask whoever showed the code to tap Allow on their phone. This screen comes in by itself then.",
-    "waitCancel": "Cancel"
+    "waitCancel": "Cancel",
+    "tabletHome": "← Home"
   },
   "roll": {
     "ownBad": "Your d{s} shows 1 to {s}, so {v} doesn’t fit. Look at the die again and type what it shows.",
