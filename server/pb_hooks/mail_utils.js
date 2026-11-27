@@ -81,6 +81,14 @@ module.exports.pbTemplates = function pbTemplates() {
   };
 };
 
+// The PocketBase dashboard's sign-in code (the _superusers collection's OTP mail; #412, Menno 27 Nov): the same layout,
+// plain words (a security message), and the staging copy says it's staging. Set at boot by ddb.pb.js. staging: true
+// when APP_URL / ORIGIN is the staging site.
+module.exports.suOtpTemplate = function suOtpTemplate(staging) {
+  return { subject: "{{plain:emails.pb.suOtpSubject OTP=" + "{OTP}" + "}}", body: module.exports.layout({ title: "{{plain:emails.pb.suOtpTitle}}",
+    lead: staging ? "{{emails.pb.suOtpLeadStaging}}" : "{{emails.pb.suOtpLead}}", code: "{OTP}", after: "{{emails.pb.suOtpAfter}}", note: "{{emails.pb.suOtpNote}}" }) };
+};
+
 // The note to the support address when someone sends feedback (feedback.pb.js): { subject, html }.
 // f: { kind: "bug"|"idea"|"other", text, from (plain text: who sent it), page, device, shots (how many screenshots
 // came with it: only the number, the pictures stay in the app, #188) }. Everything the sender typed
