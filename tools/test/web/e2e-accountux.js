@@ -12,7 +12,8 @@
 //   #13 logo → front page → Back: the home page again;
 //   #7 the DM screen, signed out, sends no foe requests before it leaves for the sign-in page;
 //   #17 a DM's board says ← DM screen and leads there; #16 the tablet page links home;
-//   #12 ← / → don't switch the sheet's tab behind an open Rest window.
+//   #12 ← / → don't switch the sheet's tab behind an open Rest window;
+//   #20 /robots.txt and /sitemap.xml exist, and the sitemap's pages load and may be indexed.
 // Needs tools/mailsink.py (tools/test.sh starts it). Run: node tools/test/web/e2e-accountux.js [server URL].
 const fs = require('fs'), { chromium } = require('playwright'), watch = require('./watch');
 const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
@@ -117,6 +118,16 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   const tab0 = await q.evaluate(() => ui.tab); await q.click('[data-act="rest"]'); await q.waitForSelector('#restbox:not([hidden])');
   await q.keyboard.press('ArrowRight'); await q.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   ok('#12 → with the Rest window open leaves the sheet\'s tab alone', await q.evaluate(t0 => ui.tab === t0, tab0));
+
+  // #20: robots.txt and sitemap.xml are real files (they answered with the 404 page); every sitemap page loads and is
+  // not marked noindex
+  const rb = await fetch(B + '/robots.txt'), rt = await rb.text();
+  ok('#20 /robots.txt is plain text naming the sitemap', rb.status === 200 && /text\/plain/.test(rb.headers.get('content-type')) && /^Sitemap: https:\/\/dungeontracker\.com\/sitemap\.xml$/m.test(rt), [rb.status, rb.headers.get('content-type')]);
+  const sm = await fetch(B + '/sitemap.xml'), st = await sm.text(), locs = [...st.matchAll(/<loc>https:\/\/dungeontracker\.com(\/[^<]*)<\/loc>/g)].map(m => m[1]);
+  ok('#20 /sitemap.xml is XML listing the public pages', sm.status === 200 && /xml/.test(sm.headers.get('content-type')) && locs.length >= 3, [sm.status, sm.headers.get('content-type'), locs]);
+  const bad = [];
+  for (const u of locs) { const r = await fetch(B + u), h = await r.text(); if (r.status !== 200 || /name="robots" content="noindex/.test(h)) bad.push(u + ' ' + r.status); }
+  ok('#20 every sitemap page loads and may be indexed', !bad.length, bad);
 
   ok('no script errors', !errs.length, errs);
   await b.close();
