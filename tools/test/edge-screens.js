@@ -151,11 +151,24 @@ withBrowser(async browser => {
   { const p = await openSheet(browser, 'rogue-fighter', 390);
     await p.evaluate(() => showTab('stats'));
     const k = await p.evaluate(() => { const b = [...document.querySelectorAll('[data-panel="stats"] .rollpill[data-save]')].find(x => x.offsetParent); return b ? b.dataset.save : null; });
-    await p.focus('[data-panel="stats"] .rollpill[data-save="' + k + '"]'); await p.keyboard.press('Enter'); await p.waitForTimeout(700);
+    // states, not fixed pauses (R13, #403): the card open with focus in it, then closed with focus back on the save
+    const shut = () => p.waitForFunction(k => document.querySelector('#dock').hidden && document.activeElement.dataset.save === k, k, { timeout: 5000 }).catch(() => {});
+    await p.focus('[data-panel="stats"] .rollpill[data-save="' + k + '"]'); await p.keyboard.press('Enter');
+    await p.waitForFunction(() => !document.querySelector('#dock').hidden && !!document.activeElement.closest('#dock'), null, { timeout: 5000 }).catch(() => {});
     const r1 = await p.evaluate(() => ({ open: !document.querySelector('#dock').hidden, inCard: !!document.activeElement.closest('#dock') }));
-    await p.keyboard.press('Escape'); await p.waitForTimeout(700);
+    await p.keyboard.press('Escape'); await shut();
     const r2 = await p.evaluate(() => ({ open: !document.querySelector('#dock').hidden, save: document.activeElement.dataset.save || '' }));
     check('keyboard: a save opened with Enter puts focus on its card; Escape closes it and focus is back on that save', k && r1.open && r1.inCard && !r2.open && r2.save === k, { k, r1, r2 });
+    // #403: Escape a moment before the dice land. The landing repaints the card in place while it slides away (200 ms);
+    // that used to cancel the close, so the card came back with focus on the page. Here the landing's own repaint
+    // runs straight after Escape, in one go, so the timing can't miss the window.
+    await p.focus('[data-panel="stats"] .rollpill[data-save="' + k + '"]'); await p.keyboard.press('Enter');
+    await p.waitForFunction(() => !document.querySelector('#dock').hidden && !!document.activeElement.closest('#dock'), null, { timeout: 5000 }).catch(() => {});
+    await p.evaluate(() => { document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      if (!document.querySelector('#dock').hidden) paintCheck(true, false); });
+    await shut();
+    const r3 = await p.evaluate(() => ({ open: !document.querySelector('#dock').hidden, save: document.activeElement.dataset.save || '' }));
+    check('keyboard: Escape just before the dice land still closes the card, and focus is back on that save', !r3.open && r3.save === k, r3);
     await p.close2(); }
 
   // ── the open Inspiration & Blessings box (Menno, 8 Nov): bar and rows one panel, at 320 px and 1100 px ──
