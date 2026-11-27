@@ -23,6 +23,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const a = await make('bt1' + t + '@example.test', { width: 390, height: 844 }, true);   // Pip's player, phone
   await a.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await a.click('#add button'); await watch.onboard(a);
   await a.waitForURL(/\/[a-z0-9-]+\/\d+$/); await a.waitForSelector('#vitals');
+  await a.evaluate(async () => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token; await fetch('/api/collections/characters/records/' + window.SHEET.character.id, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: tk }, body: JSON.stringify({ visibility: 'party' }) }); });   // Party: a Private seat shows only its name on the board (#369, Menno 26 Nov)
   const d = await make('btd' + t + '@example.test', { width: 1280, height: 800 });
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
   await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Token night'); await d.click('#dmmakego');

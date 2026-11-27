@@ -742,5 +742,16 @@
     "close": "Close",
     "undone": "Back to Only me: only you see this sheet.",
     "undoFailed": "Couldn’t switch it back. Change it on your home page, on the character’s row."
+  },
+  "privSeat": {
+    "label": "This character is Private",
+    "title": "At your table, others see only this character’s name",
+    "why": "It’s Private, so the map board shows the others, the DM included, no picture, HP or conditions. Share it with your party and DM, or anyone signed in, to show them.",
+    "later": "Later",
+    "public": "Anyone",
+    "party": "Party and DM",
+    "done": "Shared. The board shows its HP and conditions now.",
+    "close": "Close",
+    "failed": "That didn’t save. Try again, or change it on your home page."
   }
 }

@@ -319,7 +319,7 @@ var serverTexts = map[string]string{
 	"mapTooBig":    "That map is over 10 MB. Try a smaller one.",
 	"mapFull":      "This board has 5 maps already. Remove one first.",
 	"handoutFull":  "This table has 12 handouts already. Remove one first.",
-	"handoutQuota": "Your pictures and scenes fill your 100 MB. Remove some first.",
+	"handoutQuota": "Your uploads fill your storage. Remove a map, scene, handout or sticker first.",
 	"stickerFull":  "You have 40 stickers of your own already. Remove one first.",
 	// an enemy type's own token picture (server/foe_pics.go)
 	"foePicTooBig": "That picture is over 10 MB. Try a smaller one.",

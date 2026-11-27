@@ -38,13 +38,13 @@
     { "files": ["web/help.js"], "tests": ["e2e-help", "e2e-helppage"] },
     { "files": ["web/**"], "tests": ["@web"], "fallback": true },
 
-    { "files": ["server/pb_hooks/board*", "server/board_*.go", "server/pb_hooks/scenes*", "server/pb_hooks/handouts*", "server/pb_hooks/monster_drawn.js", "server/pb_hooks/npc_drawn.js"], "tests": ["board*test", "handoutstest", "foevistest", "foepicstest", "jointest", "seatrulestest", "e2e-board*", "e2e-join", "e2e-foevis", "e2e-handouts", "e2e-hiddenrolls", "board-*"] },
+    { "files": ["server/pb_hooks/board*", "server/board_*.go", "server/pb_hooks/scenes*", "server/pb_hooks/handouts*", "server/pb_hooks/monster_drawn.js", "server/pb_hooks/npc_drawn.js"], "tests": ["board*test", "handoutstest", "foevistest", "foepicstest", "jointest", "seatrulestest", "e2e-board*", "e2e-join", "e2e-foevis", "e2e-handouts", "e2e-hiddenrolls", "e2e-privseat", "board-*"] },
     { "files": ["server/pb_hooks/table*", "server/live_pings.go", "server/realtime_guard.go"], "tests": ["rolltest", "recheck", "dmprooftest", "turntest", "livepingtest", "realtimeguardtest", "realtimeconntest", "seatrulestest", "jointest", "rollowntest", "e2e-tables", "e2e-turns", "e2e-rolls", "e2e-dminit", "e2e-handouts", "e2e-aim"] },
-    { "files": ["server/pb_hooks/foes*"], "tests": ["foestest", "foeshardtest", "foesunchangedtest", "foepicstest", "e2e-enemies", "e2e-foepic"] },
+    { "files": ["server/pb_hooks/foes*"], "tests": ["foestest", "foeshardtest", "foesunchangedtest", "foepicstest", "boardquotatest", "e2e-enemies", "e2e-foepic"] },
     { "files": ["server/pb_hooks/mail_utils.js", "server/pb_hooks/ddb.pb.js", "src/text/emails*"], "tests": ["suotptest"] },
-    { "files": ["server/pb_hooks/admin*", "server/pb_hooks/art*", "server/art_library.go"], "tests": ["admintest", "signinhardentest", "arttest", "e2e-admin", "e2e-adminart"] },
+    { "files": ["server/pb_hooks/admin*", "server/pb_hooks/art*", "server/art_library.go"], "tests": ["admintest", "signinhardentest", "arttest", "e2e-admin", "e2e-adminart", "boardquotatest"] },
     { "files": ["server/pb_hooks/feedback*", "server/feedback_shots.go"], "tests": ["feedbacktest", "e2e-feedback", "privacytest"] },
-    { "files": ["server/portrait*.go", "server/foe_pics.go"], "tests": ["go-portrait", "portraittest", "foepicstest", "e2e-portrait", "e2e-foepic"] },
+    { "files": ["server/portrait*.go", "server/foe_pics.go"], "tests": ["go-portrait", "portraittest", "foepicstest", "boardquotatest", "e2e-portrait", "e2e-foepic"] },
     { "files": ["server/pb_hooks/account*", "server/pb_hooks/signins*", "server/pb_hooks/mail_utils.js", "server/pb_hooks/_limits.pb.js", "server/js_gate.go", "server/record_hooks.go", "server/pb_hooks/guard_utils.js", "server/pb_hooks/ddb*"], "tests": ["@server", "@web"] },
     { "files": ["server/**"], "tests": ["@server"], "fallback": true }
   ]
