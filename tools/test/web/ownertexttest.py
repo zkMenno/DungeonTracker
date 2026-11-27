@@ -73,17 +73,23 @@ check('setup: R adds 900000002, in the same campaign', s==200 and cr.get('campai
 s,v = req('GET',C+cp['id'],tok=tr); check('R, not verified yet: still the note (anyone can add a public D&D Beyond sheet)', s==200 and stripped(v.get('data')), v)
 req('PATCH',C+cr['id'],{'verified':True},SU)
 s,v = req('GET',C+cp['id'],tok=tr); check('R verified in the same campaign: the full text, as D&D Beyond\'s content sharing shows it', s==200 and paid(v.get('data')) and NOTE not in json.dumps(v.get('data'), ensure_ascii=False), v)
-s,v = req('GET',C+cp['id'],tok=tq); check('Q (no campaign) still gets the note', s==200 and stripped(v.get('data')), v)
+req('PATCH',C+cq['id'],{'verified':True},SU)
+s,v = req('GET',C+cp['id'],tok=tq); check('Q, verified but not in this campaign, still gets the note', s==200 and stripped(v.get('data')), v)
 (td,idm) = user('otd1')
-# (the campaign's table may exist already, made by the other tests: D takes its DM seat, then it's handed back)
+# D first sits as DM of another campaign's table: that gives nothing here
+s,o = req('POST','/api/collections/tables/records',{'kind':'campaign','campaign':'900200777','name':'Elsewhere','dm':idm},SU)
+s,v = req('GET',C+cp['id'],tok=td); check('the DM of another campaign: still the note', s==200 and stripped(v.get('data')), v)
+if o.get('id'): req('DELETE','/api/collections/tables/records/'+o['id'],tok=SU)
+# then takes the DM seat of the sheet's campaign table (verifying P made it, syncMembership); handed back after,
+# whatever happens in between
 s,l = req('GET','/api/collections/tables/records?filter='+urllib.parse.quote('kind = "campaign" && campaign = "900200001"'),tok=SU)
-had = l.get('items',[{}])[0] if s==200 and l.get('items') else None
-if had: s,t = req('PATCH','/api/collections/tables/records/'+had['id'],{'dm':idm},SU)
-else: s,t = req('POST','/api/collections/tables/records',{'kind':'campaign','campaign':'900200001','name':'Saltreach','dm':idm},SU)
-check('setup: D is the campaign table\'s DM', s==200, t)
-s,v = req('GET',C+cp['id'],tok=td); check('the campaign\'s DM: the full text', s==200 and paid(v.get('data')), v)
-if had: req('PATCH','/api/collections/tables/records/'+had['id'],{'dm':had.get('dm','')},SU)
-elif t.get('id'): req('DELETE','/api/collections/tables/records/'+t['id'],tok=SU)
+had = l['items'][0] if s==200 and l.get('items') else None
+check('setup: the campaign\'s table exists', had, l)
+if had:
+    try:
+        s,t = req('PATCH','/api/collections/tables/records/'+had['id'],{'dm':idm},SU); check('setup: D is the campaign table\'s DM', s==200, t)
+        s,v = req('GET',C+cp['id'],tok=td); check('the campaign\'s DM: the full text', s==200 and paid(v.get('data')), v)
+    finally: req('PATCH','/api/collections/tables/records/'+had['id'],{'dm':had.get('dm','')},SU)
 req('PATCH',C+cr['id'],{'verified':False},SU)
 s,v = req('GET',C+cp['id'],tok=tr); check('R un-verified again: back to the note', s==200 and stripped(v.get('data')), v)
 req('DELETE',C+cr['id'],tok=SU)
