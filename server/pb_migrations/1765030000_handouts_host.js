@@ -19,6 +19,9 @@ migrate((app) => {
   }
   app.save(c);
 }, (app) => {
+  // (#405 item 3, checked in #393: down() can't tell a host part up() added from one that was there before, as nothing
+  // records which. None can have been: board_handouts was made without it (1764700200), 1764900000 only added
+  // "allowed = true", and no later migration adds it, so on every database the part down() takes out is up()'s.)
   const c = app.findCollectionByNameOrId("board_handouts");
   for (const k of ["listRule", "viewRule"]) if (c[k]) c[k] = String(c[k]).split(LIVE + HOST).join(LIVE);
   app.save(c);
