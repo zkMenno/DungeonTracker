@@ -13,6 +13,7 @@
 //   - ☰ → Tabs: Bottom (8 Nov) is kept like the other rows, and the open menu then ends 10 px above the bottom tab bar
 //   - the Sync window's "What a sync changes" link opens in a new tab and wears the look's colours (ink, brass
 //     underline; never the browser's blue) in all eight looks, light and dark.
+//   - #425 (27 Nov): on a computer the menu window starts under the name and class line, covering the tiles and tabs; the Fan Content notice at its end is small print with a 44 px link.
 // Screenshots (menu-scroll-*): the menu at the top and scrolled to the end, the Sync window, Quick roll at the end of
 // its list, at 390 px in the default look (pirate, Henry's) and Icewind, light and dark.
 // Run: node tools/test/menu-scroll.js (after node tools/build.js), or via bash tools/test.sh sheets.
@@ -184,6 +185,17 @@ withBrowser(async browser => {
       await openMenu(p);
       const m = await p.evaluate(() => { const b = document.querySelector('#menubox'); return { foot: !!b.querySelector('.menufoot'), closers: b.querySelectorAll('[data-act="menu"]').length, scrolls: b.scrollHeight > b.clientHeight + 24 }; });
       check('1280: the menu window has no Aye footer, only its ×', !m.foot && m.closers === 1, m);
+      // #425 (Menno, 27 Nov): the grown menu's window starts under the name and class line, over the tiles and tabs,
+      // and is clearly taller than the 480 px it had under the tabs; its Fan Content notice is small print
+      const g = await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), b = r('#menubox'),
+        f = document.querySelector('#menubox .mfine'), a = f && f.querySelector('a');
+        return { top: Math.round(b.top), h: Math.round(b.height), name: Math.round(r('.idrow .whodesk').bottom), tiles: Math.round(r('.top .vitals').top),
+          btns: Math.round(r('.idrow > .tbtns').bottom), fine: f && parseFloat(getComputedStyle(f).fontSize), body: parseFloat(getComputedStyle(document.body).fontSize),
+          tap: a && Math.round(a.getBoundingClientRect().height) }; });
+      check('1280: the menu window starts under the name and class line', g.top > g.name && g.top - g.name <= 24, g);
+      check('1280: ... and covers the tiles and the tabs (the header buttons sit beside the name, so they stay)', g.top <= g.tiles, g);
+      check('1280: ... and is far taller than before (over 600 of 800 px)', g.h > 600, g);
+      check('1280: the Fan Content notice is small print (under 0.8 × the body text), its link a 44 px target', g.fine && g.fine < g.body * .8 && g.tap >= 44, g);
       if (m.scrolls) {
         await p.evaluate(() => { const b = document.querySelector('#menubox'); b.scrollTop = (b.scrollHeight - b.clientHeight) / 2; }); await p.waitForTimeout(300);
         check('1280: half-way down, the "scroll for more" fade shows at the bottom edge', await p.evaluate(() => { const b = document.querySelector('#menubox'), s = getComputedStyle(b, '::after'); return b.classList.contains('more') && /scroll for more/i.test(s.content) && s.position === 'sticky'; }));
