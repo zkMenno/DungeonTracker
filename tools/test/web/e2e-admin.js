@@ -213,7 +213,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
     return { n: ds.length, shut, full: ds.every(d => d.querySelector('summary').textContent.trim().length > 5 && d.textContent.length > 150), text: document.querySelector('[data-tab=guide]').textContent }; });
   await m.screenshot({ path: watch.shot('admin-guide.png'), fullPage: true });
   ok('the Guide tab: eight closed folds, each with a heading and text', gd.n === 8 && gd.shut && gd.full, { n: gd.n, shut: gd.shut, full: gd.full });
-  ok('…it covers joining, board links, the 100 MB storage and the art library, and fills every placeholder', /TBL-7KQ3MX2A/.test(gd.text) && /End board link/.test(gd.text) && /100 MB/.test(gd.text) && /art library \(admins\)/.test(gd.text) && !/\{\{|\}\}/.test(gd.text));
+  ok('…it covers joining, board links, the 200 MB storage (#369) and the art library, and fills every placeholder', /TBL-7KQ3MX2A/.test(gd.text) && /End board link/.test(gd.text) && /200 MB/.test(gd.text) && /art library \(admins\)/.test(gd.text) && !/\{\{|\}\}/.test(gd.text));
   await m.click('[data-admtab=players]'); await m.fill('.admfind input', pname); await m.click('.admfind button'); await m.waitForFunction(() => document.querySelectorAll('#admusers .admu').length === 1);
   await m.click('#admusers .admu'); await m.waitForSelector('.admud');
   ok('…a player’s page has only the moderator’s actions', await m.evaluate(() => !!document.querySelector('[data-do=limits]') && !document.querySelector('[data-do=remove-password]') && !document.querySelector('.admemail')));
