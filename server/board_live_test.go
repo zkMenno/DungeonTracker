@@ -43,6 +43,25 @@ func TestLiveLinesCapAndFade(t *testing.T) {
 	}
 }
 
+// k "mine" (#407): only the sender's own lines go; everyone else's stay.
+func TestLiveDropBy(t *testing.T) {
+	lt := &liveTable{}
+	for i, by := range []string{"aaa", "bbb", "aaa", "dm", "aaa"} {
+		lt.addLine(liveLine{ID: string(rune('a' + i)), By: by})
+	}
+	if n := lt.dropBy("aaa"); n != 3 || len(lt.lines) != 2 {
+		t.Fatalf("dropBy(aaa): removed %d, left %d", n, len(lt.lines))
+	}
+	for _, l := range lt.lines {
+		if l.By == "aaa" {
+			t.Fatalf("a line of aaa stayed")
+		}
+	}
+	if n := lt.dropBy("nobody"); n != 0 || len(lt.lines) != 2 {
+		t.Fatalf("dropBy(nobody) changed something: %d", n)
+	}
+}
+
 func TestLiveBucket(t *testing.T) {
 	var b bucket
 	now := time.Now()
