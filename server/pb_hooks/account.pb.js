@@ -205,7 +205,12 @@ onRecordAuthWithPasswordRequest((e) => {
   // (after #451's lookup above), so a spelling that finds no account counts on its own, never together with one that
   // finds an account (else ten tries in one spelling, then one in another, showed which; review).
   // A fixed-size key per name, dropped by the same clean-up; the per-IP limit caps how many names one sender makes.
-  const who = e.record ? e.record.id : "?" + $security.sha256(String(e.identity || "")).slice(0, 32);
+  // An address is hashed in the form #451's lookup uses (trimmed, A to Z lowercased), not as it arrived: a body
+  // server/email_case.go doesn't rewrite (a key "Identity", a form or XML body) still reaches here in capitals, and the
+  // lookup finds a real account in any spelling, so an unknown one must count every spelling together too (review of
+  // batch x). A username stays exactly as typed, as PocketBase looks those up.
+  const typed = String(e.identity || ""), norm = typed.trim().replace(/[A-Z]/g, c => c.toLowerCase());
+  const who = e.record ? e.record.id : "?" + $security.sha256(norm.indexOf("@") > 0 ? norm : typed).slice(0, 32);
   const key = "pw-try:" + who, now = Date.now(); let n = 0;
   $app.store().setFunc(key, old => { const p = String(old || "0|0").split("|").map(Number), fresh = now - (p[1] || 0) < 15 * 60000;
     n = (fresh ? p[0] || 0 : 0) + 1; return n + "|" + (fresh ? p[1] : now); });

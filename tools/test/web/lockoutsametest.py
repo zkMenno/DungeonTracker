@@ -42,6 +42,24 @@ REAL2, NONE2 = 'lockreal2' + t + '@example.test', 'locknone2' + t + '@example.te
 req('POST', '/api/collections/users/records', {'email': REAL2, 'password': 'Right-pass-123', 'passwordConfirm': 'Right-pass-123'}, SU)
 r2 = tries(REAL2.upper(), 10) + tries(REAL2, 1); n2 = tries(NONE2.upper(), 10) + tries(NONE2, 1)
 check('ten tries in capitals, then one in lowercase: the same answers with and without an account', [x[0] for x in r2] == [x[0] for x in n2], [[x[0] for x in r2], [x[0] for x in n2]])
+# the same, sent in shapes server/email_case.go doesn't rewrite (a key "Identity", a form body) and with spaces around:
+# PocketBase still reads them, and the case-blind lookup (#451) finds a real account in any of them, so an unknown
+# address must count all its spellings together too (review of batch x)
+def raw(ident, i, kind):
+    if kind == 'form':
+        bd = '----lk'; data = ''.join('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (bd, k, v) for k, v in (('identity', ident), ('password', 'w-%d' % i))) + '--%s--\r\n' % bd
+        h = {'content-type': 'multipart/form-data; boundary=' + bd}
+    else: data = json.dumps({'Identity': ident, 'password': 'w-%d' % i}); h = {'content-type': 'application/json'}
+    r = urllib.request.Request(B + '/api/collections/users/auth-with-password', method='POST', data=data.encode(), headers=h)
+    try:
+        with urllib.request.urlopen(r) as f: return f.status
+    except urllib.error.HTTPError as e: return e.code
+for kind in ('form', 'Identity'):
+    R3, N3 = 'lockreal3%s%s@example.test' % (kind.lower(), t), 'locknone3%s%s@example.test' % (kind.lower(), t)
+    req('POST', '/api/collections/users/records', {'email': R3, 'password': 'Right-pass-123', 'passwordConfirm': 'Right-pass-123'}, SU)
+    r3 = [raw(R3.upper(), i, kind) for i in range(10)] + [raw(' ' + R3 + ' ', 10, kind)]
+    n3 = [raw(N3.upper(), i, kind) for i in range(10)] + [raw(' ' + N3 + ' ', 10, kind)]
+    check('%s body: ten tries in capitals, then one with spaces: the same answers with and without an account' % kind, r3 == n3, [r3, n3])
 U2 = 'lockrush' + t + '@example.test'
 with ThreadPoolExecutor(30) as ex: codes = list(ex.map(lambda i: req('POST', '/api/collections/users/auth-with-password', {'identity': U2, 'password': 'w-%d' % i})[0], range(30)))
 check('an address nobody has, 30 tries at once: at most 10 get a 400', codes.count(400) <= 10 and codes.count(429) >= 20, codes)
