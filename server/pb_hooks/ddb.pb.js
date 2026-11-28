@@ -398,6 +398,7 @@ cronAdd("hourly-cleanup", "23 * * * *", () => {
     else if (k.indexOf("su-mail:") === 0 && !v.split(",").some(t => now - Number(t) < 86400000)) st.remove(k);  // superuser codes: a day (admin.pb.js)
     else if (k === "mail-newday" && !v.split(",").some(t => now - Number(t) < 86400000)) st.remove(k);  // the day has passed
     else if (k.indexOf("acct-ask:") === 0 && now - Number(v) > 60000) st.remove(k);                            // one a minute
+    else if (k.indexOf("del-ok:") === 0 && now - Number(v || 0) > 10 * 60000) st.remove(k);                   // delete permits: 10 minutes (account.pb.js, #453)
     else if (k.indexOf("acct:") === 0) { let at = 0; try { at = JSON.parse(v).at; } catch (_) {}                // a pending account code (account.pb.js)
       if (!(now - at <= 10 * 60000)) st.remove(k); }                                                          // lives 10 minutes
     else if (k.indexOf("ddbf:") === 0 && now - Number(v.split("|")[0]) > 5 * 60000) st.remove(k);              // D&D Beyond facts: 5 minutes

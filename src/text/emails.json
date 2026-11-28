@@ -4,6 +4,7 @@
     "changeEmail": "change your email to this address",
     "moveAccount": "move your account to a new email address ({email})",
     "newPassword": "set a new password",
+    "deleteAccount": "delete your account",
     "openAdmin": "open Site admin"
   },
   "moved": {

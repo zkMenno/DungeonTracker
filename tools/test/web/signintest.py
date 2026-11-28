@@ -125,6 +125,6 @@ s,d = req('GET','/api/admin/users/'+ia+'/signins'); check('…nor does a visitor
 req('DELETE','/api/collections/staff/records/'+(st or {}).get('id',''),tok=SU)
 
 # ── Deleting the account takes its sign-ins along ──
-s,_ = req('DELETE','/api/collections/users/records/'+ib,tok=tb)
+s,_ = req('DELETE','/api/collections/users/records/'+ib,tok=SU)   # (the superuser: a player's own delete needs an emailed code since #453)
 check('a deleted account leaves no sign-ins behind', s==204 and allof(ib)==[], [s, allof(ib)])
 sys.exit(0 if ok else 1)

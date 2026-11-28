@@ -27,7 +27,7 @@ onRecordAuthWithOAuth2Request((e) => {
 }, "users");
 
 // ── Codes for a password or email change ───────────────────────────────────────────────────────────────────
-// POST /api/account/code {purpose: "password"} | {purpose: "email", email} → {sent, current}
+// POST /api/account/code {purpose: "password"} | {purpose: "delete"} | {purpose: "email", email} → {sent, current}
 // Sends the code(s) and stores {purpose, to, code, code2, at, tries} under "acct:<user id>".
 // The one-a-minute limit is checked before any account lookup, so the "address already has an account" branch can't be
 // probed in bulk. That branch answers exactly like a real send, in about the same time, and counts against the same
@@ -35,7 +35,7 @@ onRecordAuthWithOAuth2Request((e) => {
 // never be confirmed (tools/test/web/emailhinttest.py).
 routerAdd("POST", "/api/account/code", (e) => {
   const body = e.requestInfo().body || {}, me = e.auth;
-  const purpose = body.purpose === "email" ? "email" : "password";
+  const purpose = body.purpose === "email" || body.purpose === "delete" ? body.purpose : "password";
   let to = me.email();
   const key = "acct:" + me.id, ask = "acct-ask:" + me.id;
   // the address is checked for its shape first (a typo doesn't use up the minute; the check reveals nothing)
@@ -73,7 +73,7 @@ routerAdd("POST", "/api/account/code", (e) => {
     if (taken) sleep(150 + Math.floor(Math.random() * 250)); else mail(to, code, "{{plain:emails.codeFor.changeEmail}}");
     mail(me.email(), code2, "{{plain:emails.codeFor.moveAccount email=" + to.replace(/[<>&"]/g, "") + "}}");
   }
-  else mail(to, code, "{{plain:emails.codeFor.newPassword}}");
+  else mail(to, code, purpose === "delete" ? "{{plain:emails.codeFor.deleteAccount}}" : "{{plain:emails.codeFor.newPassword}}");
   return e.json(200, { sent: to, current: purpose === "email" ? me.email() : "" });
 }, $apis.requireAuth("users"));
 
@@ -81,6 +81,8 @@ routerAdd("POST", "/api/account/code", (e) => {
 // Checks the code(s) from /code and applies the change: the new password, or the new email (marked verified, since
 // the code proved it). Three wrong tries or 10 minutes end the request. The email is checked for an existing account
 // again here, because one may have signed up with it since the code went out. The old address gets a notice.
+// A "delete" code changes nothing here: it allows this account's own delete for the next 10 minutes (the delete hook
+// below, #453), and the answer carries no new token.
 routerAdd("POST", "/api/account/confirm", (e) => {
   const body = e.requestInfo().body || {}, key = "acct:" + e.auth.id, raw = String($app.store().get(key) || "");
   if (!raw) throw new BadRequestError("{{plain:server.account.askForACode}}");
@@ -96,6 +98,10 @@ routerAdd("POST", "/api/account/confirm", (e) => {
   if (String(body.code || "").trim() !== st.code || (st.code2 && String(body.code2 || "").trim() !== st.code2)) {
     if (n >= 3) $app.store().remove(key);
     throw new BadRequestError(n >= 3 ? "{{plain:server.account.tooManyWrongCodes}}" : (st.code2 ? "{{plain:server.account.oneOfTheCodes}}" : "{{plain:server.account.thatCodeIsnT}}"));
+  }
+  if (st.purpose === "delete") {
+    $app.store().remove(key); $app.store().remove("acct-ask:" + e.auth.id); $app.store().set("del-ok:" + e.auth.id, String(Date.now()));
+    return e.json(200, { ok: true, purpose: "delete" });
   }
   const rec = $app.findRecordById("users", e.auth.id);
   if (st.purpose === "password") { rec.setPassword(pw); rec.set("pw_set", true); }
@@ -117,6 +123,22 @@ routerAdd("POST", "/api/account/confirm", (e) => {
   // a new email or password signs out old sessions (PocketBase rotates the token key): hand this one a fresh token
   return e.json(200, { ok: true, purpose: st.purpose, email: rec.email(), token: rec.newAuthToken(), record: rec });
 }, $apis.requireAuth("users"));
+
+// ── Deleting an account needs a fresh emailed code ──────────────────────────────────────────────────────────
+// Break-it A3 on #436 (#453, Menno said yes 28 Nov): the delete needed only the username, which is on screen, and two
+// taps, so anyone holding an unlocked, signed-in phone for a minute could delete everything for good. Now a player's
+// own delete goes through only within 10 minutes of a "delete" code confirmed on /api/account/confirm (above), once:
+// the permit ("del-ok:<user id>" = when, in memory; the hourly clean-up in ddb.pb.js drops old ones) is taken in one
+// atomic step, so two deletes at once can't both use it. The dashboard's superuser deletes as before. It runs for
+// the collection whatever the address says (its id, any letter case) and for deletes inside a batch request too.
+onRecordDeleteRequest((e) => {
+  if (e.hasSuperuserAuth()) return e.next();
+  const key = "del-ok:" + e.record.id, now = Date.now(); let at = 0;
+  $app.store().setFunc(key, old => { at = Number(old || 0); return ""; });
+  $app.store().remove(key);
+  if (!at || now - at > 10 * 60 * 1000) throw new BadRequestError("{{plain:server.account.askForACode}}");
+  return e.next();
+}, "users");
 
 // ── Password right after a code sign-in ────────────────────────────────────────────────────────────────────
 // POST /api/account/first-password {password} → {ok, email, token, record}
