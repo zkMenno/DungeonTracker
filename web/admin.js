@@ -377,7 +377,7 @@
       + '<select name="sort" aria-label="{{attr:admin.players.sort}}">' + SORTS.map(([k, t]) => '<option value="' + k + '">' + t + '</option>').join('') + '</select>'
       + '<button class="btn primary" type="submit">{{admin.players.search}}</button></form>'
       + '<div id="admusers" aria-live="polite"></div><p class="small admerr" id="admuerr" role="alert"></p></section>';
-    let last = { q: '', page: 0 };
+    let last = { q: '', page: 0 }, listSeq = 0;   // listSeq: only the newest list() call draws (#442: an older, slower answer can arrive last)
     function bindPlayers(){
       const f = el.querySelector('.admfind');
       f.onsubmit = ev => { ev.preventDefault(); list(f.q.value.trim(), 0, f.show.value, f.sort.value); };
@@ -390,7 +390,9 @@
     // (when they last signed in with a code or played: how the server works it out is in admin.pb.js)
     async function list(q, page, show, sort){
       show = show || last.show || 'all'; sort = sort || last.sort || 'joined'; last = { q, page, show, sort }; uerr(''); const box = el.querySelector('#admusers'); if (!box) return;
-      let d; try { d = await api('/api/admin/users?q=' + encodeURIComponent(q) + '&page=' + page + '&show=' + encodeURIComponent(show) + '&sort=' + encodeURIComponent(sort)); } catch (e) { uerr((e && e.message) || '{{admin.players.couldnTLoad}}'); return; }
+      const mine = ++listSeq;
+      let d; try { d = await api('/api/admin/users?q=' + encodeURIComponent(q) + '&page=' + page + '&show=' + encodeURIComponent(show) + '&sort=' + encodeURIComponent(sort)); } catch (e) { if (mine !== listSeq) return; uerr((e && e.message) || '{{admin.players.couldnTLoad}}'); return; }
+      if (mine !== listSeq) return;   // a newer search or filter was asked for meanwhile: its answer draws, not this one
       const order = (SORTS.find(x => x[0] === d.sort) || SORTS[0])[2];
       box.innerHTML = (d.items.length ? '<p class="small muted admorder">' + order + '</p><ul class="admusers">' + d.items.map(u => '<li><button class="admu" type="button" data-u="' + esc(u.id) + '">'
           + '<span class="admun"><b>' + esc(u.username || '–') + '</b>' + (u.role ? '<span class="chip">' + ROLE[u.role] + '</span>' : '') + '</span>'
