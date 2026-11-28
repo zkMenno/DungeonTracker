@@ -942,7 +942,11 @@ async function loadLists() {
     try { ftok = list.some(c => c.portrait) ? await pb.files.getToken() : ''; } catch (_) { ftok = ''; }
     // saved only while the same login holds: a sign-out meanwhile (the login check failing) has wiped this device (#47)
     if (pb.authStore.isValid && pb.authStore.record && pb.authStore.record.id === me) try { localStorage.setItem('sheet-list', JSON.stringify(list)); } catch (_) {} }
-  catch (e) {   // offline: the last list this device saw (sheets opened before open offline too)
+  catch (e) {
+    // cancelled because a newer list load started (the SDK cancels the older of two to the same address): that one
+    // draws, so this one stops without a word; it used to say "lost in the fog" over a list that was fine (#304)
+    if (e && e.isAbort) return;
+    // offline: the last list this device saw (sheets opened before open offline too)
     try { list = JSON.parse(localStorage.getItem('sheet-list')) || []; } catch (_) { list = []; }
     msg(navigator.onLine ? '{{plain:home.list.couldnTLoadYour}}' : '{{plain:home.list.offlineShowingTheSheets}}', navigator.onLine); }
   // still the same account? A sign-out (and another sign-in) while these were loading must not draw them (#388)
