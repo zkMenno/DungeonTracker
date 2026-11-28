@@ -9,7 +9,8 @@
 // the player wrote (custom items and custom actions). The owner and the superuser get the record as stored, and so
 // does anyone in the sheet's D&D Beyond campaign: a verified character of their own in it, or its proven DM (Menno,
 // 27 Nov: where the DM shares books through D&D Beyond's content sharing, the party reads them there anyway; we
-// can't see whether sharing is on, so campaign membership is taken as enough; campaignPeer below).
+// can't see whether sharing is on, so campaign membership is taken as enough; campaignPeer below), and that table's
+// seated co-DM (#471, Menno 28 Nov).
 //
 // What counts as SRD: the name list in pb_hooks/srd_names.json (tools/srd-names.js), read once at start. Without
 // it (a missing or broken file) nothing counts as SRD: every rules text is replaced, never shown. The stored sheet
@@ -302,7 +303,8 @@ func rulesForViewer(raw []byte, note string) (out []byte, keep bool) {
 // sharing shares them with the whole party there too)? Yes when the sheet is verified and has a campaign, and either
 // me owns a verified character in that same campaign (D&D Beyond's campaign id, as the party rule reads it) or me is
 // the proven DM of that campaign's table (a tables row of kind "campaign": its dm is only set by the D&D Beyond DM
-// claim, as the DM read rule in pb_migrations/1763700000_dm_read.js). An unverified character proves nothing: anyone
+// claim, as the DM read rule in pb_migrations/1763700000_dm_read.js), or that table's co-DM while seated at it and the
+// table has a DM (#471). An unverified character proves nothing: anyone
 // can add a public D&D Beyond sheet. Any database error counts as no.
 func campaignPeer(app core.App, me string, r *core.Record) bool {
 	camp := r.GetString("campaign")
@@ -313,7 +315,22 @@ func campaignPeer(app core.App, me string, r *core.Record) bool {
 	if app.DB().Select("id").From("characters").AndWhere(dbx.HashExp{"owner": me, "verified": true, "campaign": camp}).Limit(1).Row(&one) == nil {
 		return true
 	}
-	return app.DB().Select("id").From("tables").AndWhere(dbx.HashExp{"kind": "campaign", "campaign": camp, "dm": me}).Limit(1).Row(&one) == nil
+	if app.DB().Select("id").From("tables").AndWhere(dbx.HashExp{"kind": "campaign", "campaign": camp, "dm": me}).Limit(1).Row(&one) == nil {
+		return true
+	}
+	// The co-DM of that campaign's table (#471, Menno 28 Nov: "like the DM"): named by its DM, seated at it, and only
+	// while the table has a DM (dmLike, board_maps.go, as every other co-DM check). Removing the role or leaving the
+	// table takes the text away again.
+	ts, err := app.FindRecordsByFilter("tables", "kind = 'campaign' && campaign = {:c} && codm = {:me}", "", 5, 0, dbx.Params{"c": camp, "me": me})
+	if err != nil {
+		return false
+	}
+	for _, t := range ts {
+		if dmLike(app, t, me) {
+			return true
+		}
+	}
+	return false
 }
 
 // stripRulesFor: enrichCharacter's part for a record going to someone (me, "" when signed out) who isn't its owner.

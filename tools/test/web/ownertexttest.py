@@ -89,7 +89,28 @@ if had:
     try:
         s,t = req('PATCH','/api/collections/tables/records/'+had['id'],{'dm':idm},SU); check('setup: D is the campaign table\'s DM', s==200, t)
         s,v = req('GET',C+cp['id'],tok=td); check('the campaign\'s DM: the full text', s==200 and paid(v.get('data')), v)
-    finally: req('PATCH','/api/collections/tables/records/'+had['id'],{'dm':had.get('dm','')},SU)
+        # The co-DM (#471, Menno 28 Nov: "like the DM"): E, with a character of their own outside the campaign
+        # (900000003, unverified), reads as the DM only while named co-DM and seated at the campaign's table (as
+        # dmLike, #292/#410); a plain seated player keeps the note, and losing the role takes the text away again.
+        (te,ie) = user('otc1')
+        s,ce = req('POST','/api/collections/characters/records',{'ddb_id':900000003,'owner':ie,'data':{'id':900000003},'visibility':'private'},te)
+        check('setup: E adds a character outside the campaign', s==200 and ce.get('id') and ce.get('campaign')!='900200001', ce)
+        T = '/api/collections/tables/records/'+had['id']
+        s,t = req('PATCH',T,{'codm':ie},SU)
+        s,v = req('GET',C+cp['id'],tok=te); check('co-DM named but not seated at the table: still the note', s==200 and stripped(v.get('data')), [t, v])
+        s,m = req('POST','/api/collections/memberships/records',{'table':had['id'],'character':ce.get('id'),'user':ie,'name':'Testa E'},SU)
+        check('setup: E sits at the campaign\'s table', s==200 and m.get('id'), m)
+        s,t = req('PATCH',T,{'codm':''},SU)
+        s,v = req('GET',C+cp['id'],tok=te); check('a plain seated player (not co-DM): still the note', s==200 and stripped(v.get('data')), v)
+        s,t = req('PATCH',T,{'codm':ie},SU); check('setup: the DM names E co-DM', s==200 and t.get('codm')==ie, t)
+        s,v = req('GET',C+cp['id'],tok=te); check('the seated co-DM: the full text, like the DM', s==200 and paid(v.get('data')) and NOTE not in json.dumps(v.get('data'), ensure_ascii=False), v)
+        s,t = req('PATCH',T,{'codm':''},SU)
+        s,v = req('GET',C+cp['id'],tok=te); check('co-DM role removed: back to the note', s==200 and stripped(v.get('data')), v)
+        s,t = req('PATCH',T,{'codm':ie,'dm':''},SU)
+        s,v = req('GET',C+cp['id'],tok=te); check('a co-DM at a table with no DM counts for nothing: the note', s==200 and stripped(v.get('data')), [t, v])
+        if m.get('id'): req('DELETE','/api/collections/memberships/records/'+m['id'],tok=SU)
+        if ce.get('id'): req('DELETE',C+ce['id'],tok=SU)
+    finally: req('PATCH','/api/collections/tables/records/'+had['id'],{'dm':had.get('dm',''),'codm':had.get('codm','')},SU)
 req('PATCH',C+cr['id'],{'verified':False},SU)
 s,v = req('GET',C+cp['id'],tok=tr); check('R un-verified again: back to the note', s==200 and stripped(v.get('data')), v)
 req('DELETE',C+cr['id'],tok=SU)
