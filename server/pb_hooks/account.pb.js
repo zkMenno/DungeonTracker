@@ -174,10 +174,12 @@ routerAdd("POST", "/api/account/remove-password", (e) => {
 // whatever the address says ("users" or its id "_pb_users_auth_", any letter case), so no spelling skips the count.
 // e.next() checks the password and throws when it's wrong, so only a sign-in that works clears the count.
 onRecordAuthWithPasswordRequest((e) => {
-  // an address or name nobody has is counted too, under a hash of what was typed (trimmed, lowercased), so it turns
-  // 429 on the same try as a real account and the lock can't tell which emails have one (#452, break-it A2 on #436).
+  // an address or name nobody has is counted too, under a hash of exactly what was typed, so it turns 429 on the same
+  // try as a real account and the lock can't tell which emails have one (#452, break-it A2 on #436). Exactly as typed,
+  // because PocketBase looks accounts up that way: a spelling that finds no account must count on its own, never
+  // together with one that finds an account (else ten tries in capitals, then one in lowercase, showed which; review).
   // A fixed-size key per name, dropped by the same clean-up; the per-IP limit caps how many names one sender makes.
-  const who = e.record ? e.record.id : "?" + $security.sha256(String(e.identity || "").trim().toLowerCase()).slice(0, 32);
+  const who = e.record ? e.record.id : "?" + $security.sha256(String(e.identity || "")).slice(0, 32);
   const key = "pw-try:" + who, now = Date.now(); let n = 0;
   $app.store().setFunc(key, old => { const p = String(old || "0|0").split("|").map(Number), fresh = now - (p[1] || 0) < 15 * 60000;
     n = (fresh ? p[0] || 0 : 0) + 1; return n + "|" + (fresh ? p[1] : now); });

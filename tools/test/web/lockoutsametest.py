@@ -36,7 +36,12 @@ check('a real account: 400 ten times, then 429', [x[0] for x in real] == [400]*1
 check('an address nobody has: the same answers, try for try', [x[0] for x in nobody] == [x[0] for x in real], [x[0] for x in nobody])
 check('…with the same messages', [x[1] for x in nobody] == [x[1] for x in real], [x[1] for x in nobody][-3:])
 check('a username nobody has: the same answers', [x[0] for x in uname] == [x[0] for x in real], [x[0] for x in uname])
-check('…the same address in capitals shares the count (already locked)', tries('LockNobody' + t + '@Example.test', 1)[0][0] == 429)
+# each spelling counts on its own, as PocketBase looks accounts up by the exact text: ten tries in capitals, then one in
+# lowercase, must answer the same whether or not the lowercase address has an account (review of #452)
+REAL2, NONE2 = 'lockreal2' + t + '@example.test', 'locknone2' + t + '@example.test'
+req('POST', '/api/collections/users/records', {'email': REAL2, 'password': 'Right-pass-123', 'passwordConfirm': 'Right-pass-123'}, SU)
+r2 = tries(REAL2.upper(), 10) + tries(REAL2, 1); n2 = tries(NONE2.upper(), 10) + tries(NONE2, 1)
+check('ten tries in capitals, then one in lowercase: the same answers with and without an account', [x[0] for x in r2] == [x[0] for x in n2], [[x[0] for x in r2], [x[0] for x in n2]])
 U2 = 'lockrush' + t + '@example.test'
 with ThreadPoolExecutor(30) as ex: codes = list(ex.map(lambda i: req('POST', '/api/collections/users/auth-with-password', {'identity': U2, 'password': 'w-%d' % i})[0], range(30)))
 check('an address nobody has, 30 tries at once: at most 10 get a 400', codes.count(400) <= 10 and codes.count(429) >= 20, codes)
