@@ -9,3 +9,4 @@ roll-card     #233 fixture page load timeout under load
 rolltest      #229 depends on test order
 e2e-extras    #439 "I rolled it" with a 2 does not end Bless, 1 in 4 rounds
 e2e-boardfx   #307 waitForSelector timeout under the full suite
+e2e-retry     #469 sync bar still shown after the fault clears (fails on clean staging too)
