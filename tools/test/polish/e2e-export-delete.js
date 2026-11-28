@@ -74,7 +74,13 @@ const ok = (n, c, d, known) => { if (!c && known) return console.log('KNOWN ' + 
   ok('export: the table she runs', (data.tables || []).some(t => t.id === T), data.tables);
 
   // ── Delete my account (the page's own flow) ──
-  await p.click('#delacct'); await p.fill('#delname', await p.evaluate(() => pb.authStore.record.username)); await p.click('#delgo');
+  // the emailed code first (#453): the server's mail pointed at the fake mail server, the code read from its file
+  const MAIL = process.env.MAILSINK || '/tmp/mailsink.txt', su1 = await watch.su(B);
+  await fetch(B + '/api/settings', { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: su1 }, body: JSON.stringify({ smtp: { enabled: true, host: '127.0.0.1', port: watch.MAIL_PORT, tls: false } }) });
+  const mails = () => (fs.existsSync(MAIL) ? fs.readFileSync(MAIL, 'utf8') : '').split('=== TO ').filter(x => x.startsWith(email)), n0 = mails().length;
+  await p.click('#delacct'); await p.fill('#delname', await p.evaluate(() => pb.authStore.record.username)); await p.click('#delsend'); await p.waitForSelector('#delcode');
+  let code = ''; for (let i = 0; i < 40 && !code; i++) { const m = mails(); if (m.length > n0) code = (/Subject: \D*(\d{6})/.exec(m[m.length - 1]) || [])[1] || ''; if (!code) await new Promise(r => setTimeout(r, 250)); }
+  await p.fill('#delcode', code); await p.click('#delgo');
   await p.waitForSelector('#delyes'); await p.click('#delyes'); await p.waitForSelector('#landing:not([hidden])');
   ok('delete: the account is gone', (await count('users', 'id="' + uid + '"')) === 0);
   ok('delete: the character and its tracker (with play_rev) are gone', (await count('characters', 'owner="' + uid + '"')) === 0 && (await count('play', 'character="' + cid + '"')) === 0);

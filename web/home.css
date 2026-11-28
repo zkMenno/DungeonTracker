@@ -872,6 +872,8 @@ body > #msg.bad::before{top:9px}
 .delclaim p{margin:0 0 8px;line-height:1.5}
 .delclaim .delask label{display:inline;font-weight:700}
 .delclaim input{width:100%;box-sizing:border-box;margin:0 0 12px}
+.delclaim .pwnote{margin:12px 0 8px}
+.delclaim .codein{max-width:14rem}
 .btn.danger.solid{background:var(--hp);border-color:var(--hp);color:#fff}
 @media (hover:hover) and (pointer:fine){ .btn.danger.solid:hover{filter:brightness(1.1)} }   /* (its own border is already red, so the .btn hover's border change can't show) */
 
