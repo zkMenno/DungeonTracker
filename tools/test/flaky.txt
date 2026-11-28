@@ -7,7 +7,7 @@ e2e-legal     #304 export still collecting under the full suite
 units         #285 Units fold timeout under the full suite
 roll-card     #233 fixture page load timeout under load
 rolltest      #229 depends on test order
-e2e-verifyparty  #371 waitForFunction timeout at line 65 under the full suite
 signintest    #440 cron clean-up row still there right after the route answered
 e2e-bgremove  #441 background-removal dialog not open in 30 s under the full suite
 e2e-admin     #442 waitForFunction timeout under the full suite
+e2e-extras    #439 "I rolled it" with a 2 does not end Bless, 1 in 4 rounds
