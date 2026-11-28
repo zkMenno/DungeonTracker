@@ -134,8 +134,23 @@ body.mode-grid .bgrid{background-color:var(--brass)}
 /* ── Bottom bar: one row; on phones one thumb bar of icons (labels go below 600 px) ────────────────────── */
 .bbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;align-items:center;gap:4px;padding:6px;
   background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:999px;box-shadow:0 0 0 1px var(--line),0 6px 20px rgba(0,0,0,.2);z-index:10;
-  max-width:calc(100vw - 16px);box-sizing:border-box;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none}
+  max-width:calc(100vw - 16px);box-sizing:border-box;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none;scroll-padding-inline:56px}
 .bbar::-webkit-scrollbar{display:none}
+/* ── Bottom bar: the ends when it scrolls (#370, web/board-bar.js): where more buttons are hidden, that end fades into
+   the bar and holds a round ‹ or ›. Laid over the bar (fixed, lined up by the script); only the arrow takes taps. ── */
+.bbedge{position:fixed;z-index:11;width:64px;display:flex;align-items:center;pointer-events:none;opacity:0;visibility:hidden;
+  transition:opacity var(--t-small) var(--ease-out),visibility 0s linear var(--t-small)}
+.bbedge.l{justify-content:flex-start;padding-left:6px;border-radius:999px 0 0 999px;background:linear-gradient(to right,var(--surface) 55%,transparent)}
+.bbedge.r{justify-content:flex-end;padding-right:6px;border-radius:0 999px 999px 0;background:linear-gradient(to left,var(--surface) 55%,transparent)}
+.bbedge.on{opacity:1;visibility:visible;transition:opacity var(--t-small) var(--ease-out),visibility 0s}
+.bbedge.on .bbarrow,.bbedge.guard .bbarrow{pointer-events:auto}
+.bbedge.guard .bbarrow{cursor:default}
+.bbarrow{position:relative;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-size:1.375rem;line-height:1;
+  display:flex;align-items:center;justify-content:center;padding:0 0 3px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.2);flex:none;
+  transition:transform var(--t-press) var(--ease-out),border-color var(--t-small) ease}
+.bbarrow::before{content:"";position:absolute;inset:-4px}
+.bbarrow:active{transform:scale(.94)}
+@media (hover:hover) and (pointer:fine){ .bbarrow:hover{border-color:var(--brass)} }
 .bdm{display:none;align-items:center;gap:4px;padding-left:4px;margin-left:2px;border-left:1px solid var(--line)}
 body.dm .bdm{display:flex}
 .bb{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:0 14px;min-height:44px;min-width:44px;justify-content:center;font-weight:700;font-size:.9375rem;white-space:nowrap;flex:none;background:transparent;border-color:transparent}
@@ -191,7 +206,7 @@ body.offline .bbar .bb[data-act="undo"],body.offline .bbar .bb[data-act="redo"]{
 .bpname label{display:grid;gap:4px;font-size:.875rem}
 .bpname input{font:inherit;font-size:1rem;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raised,var(--surface));color:var(--ink);min-width:0;width:100%;box-sizing:border-box}
 .bpname input:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
-.bphp .bld{color:#B3261E}
+.bphp .bld{color:var(--hp)}
 .bhpbar{height:8px;border-radius:99px;background:color-mix(in srgb,var(--ink) 16%,transparent);overflow:hidden;margin:4px 0 12px}
 .bhpbar i{display:block;height:100%;background:#2F8F4E;transform-origin:left center}
 .bpamt label{display:grid;gap:4px;font-weight:600;font-size:.875rem;margin-bottom:8px}
@@ -251,9 +266,9 @@ button.chip::before,#bpop .btn.small::before{content:"";position:absolute;left:0
 .bfxword.hit{background:#8C1D18;color:#FFF6E6}
 .bfxword.gold{background:#E2B04A;color:#2A1B05}
 .bfxword.dim{background:color-mix(in srgb,var(--ink) 70%,transparent)}
-.bfxnum{font-family:var(--f-display,inherit);font-weight:800;font-size:max(calc(18px * var(--iz,1)),calc(var(--sq) * .4));line-height:1;color:#C0392B;
+.bfxnum{font-family:var(--f-display,inherit);font-weight:800;font-size:max(calc(18px * var(--iz,1)),calc(var(--sq) * .4));line-height:1;color:var(--hp);
   text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 2px 6px rgba(0,0,0,.35);font-variant-numeric:tabular-nums}
-.bfxnum.heal{color:#2F8F4E}
+.bfxnum.heal{color:var(--good)}
 .bfxring{border-radius:50%;box-shadow:0 0 0 calc(var(--sq) * .04 + 2px) var(--brass)}
 .bfxring.gold{box-shadow:0 0 0 calc(var(--sq) * .06 + 3px) #E2B04A,0 0 calc(var(--sq) * .3) #E2B04A}
 
@@ -360,8 +375,8 @@ body.drawing .bstage{cursor:crosshair}
 .basklist{flex-basis:100%;list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .basklist li{display:flex;justify-content:space-between;gap:10px;padding:6px 2px;border-bottom:1px solid var(--line)}
 .basklist .baskn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.basklist .ok{color:var(--good,#2E7D32)}
-.basklist .bad{color:var(--bad,#B3261E)}
+.basklist .ok{color:var(--good)}
+.basklist .bad{color:var(--hp)}
 
 /* ── Token polish (#347): the DM's AC badge, Tiny, the size handle, multi-select ── */
 .bac{position:absolute;left:14.6%;top:14.6%;transform:translate(-50%,-50%);white-space:nowrap;font-size:max(12px,calc(var(--sq) * .2));font-weight:700;line-height:1;padding:3px 6px;

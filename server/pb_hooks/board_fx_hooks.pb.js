@@ -8,7 +8,8 @@
 //   • Leaving: a character that gets up from a table (or is deleted, which deletes its seats) takes its effects and
 //     summons off that table's board.
 //   • Aiming guides: an instantaneous area (Fireball's sphere) stays only while it's being aimed; untouched for a
-//     minute, it goes (checked every minute here, and on every write to the board).
+//     minute, it goes (checked every minute here, and on every write to the board). The minute's check reads only the
+//     boards whose aiming flag is on (#399; board.pb.js sets it on each save of fx), not a LIKE over every board.
 // Rounds running out in turn mode are checked where the turn order is saved (table.pb.js, POST /api/tables/turns).
 // None of these may make the sheet's save, a seat change or the clean-up fail: errors are logged, not thrown.
 
@@ -30,7 +31,7 @@ onRecordAfterDeleteSuccess((e) => {
 cronAdd("board-fx-aim", "* * * * *", () => {
   try {
     const F = require(`${__hooks}/board_fx.js`), now = Date.now();
-    for (const b of $app.findRecordsByFilter("boards", "fx ~ '\"i\":true'", "", 200, 0)) {
+    for (const b of $app.findRecordsByFilter("boards", "aiming = true", "", 200, 0)) {
       try { require(`${__hooks}/board_hooks.js`).endFx($app, b.id, (fx, tk) => F.aimedOut(fx, tk, now)); } catch (err) { console.log("board fx aim: " + err); }
     }
   } catch (err) { console.log("board fx aim: " + err); }

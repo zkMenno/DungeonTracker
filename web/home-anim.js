@@ -47,6 +47,11 @@
       if (parts.length > 1) { line.textContent = ''; parts.forEach(t => { const s = document.createElement('span'); s.className = 'tl'; s.textContent = t; line.appendChild(s); }); }
     }
     if (line && !still) {
+      // a screen reader gets the sentence whole from a hidden copy just before it; the letter spans are hidden from it
+      // (half-typed letters have opacity 0 and some readers spell span-split words out) (#396)
+      const sr = document.createElement('span'); sr.className = 'sr-only'; const tls = line.querySelectorAll(':scope > .tl');
+      sr.textContent = (tls.length ? [...tls].map(t => t.textContent.trim()).join(' ') : line.textContent).replace(/\s+/g, ' ').trim();
+      line.before(sr); line.setAttribute('aria-hidden', 'true');
       // wrap every word of every text node in .tw, each of its letters in .tc (a <b> or <i> in the text stays around them)
       const tw = document.createTreeWalker(line, NodeFilter.SHOW_TEXT), nodes = [];
       while (tw.nextNode()) nodes.push(tw.currentNode);
