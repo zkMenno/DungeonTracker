@@ -523,9 +523,13 @@ const sameJson = (a, b) => canon(a) === canon(b);
 // each, and they went to every screen on every change); screens get their lengths and last entries, which is all
 // web/board.js needs for the undo and redo buttons, the "undone by" toasts and who moved a token. The routes undo and
 // redo on the server, so no screen ever needs the lists themselves.
+// boards.aiming (#399): whether a board's fx (its raw JSON text) holds an effect still being aimed ("i": true)
+function aimingOf(fxText) {
+  try { const l = JSON.parse(fxText || "null"); return Array.isArray(l) && l.some(f => !!(f && f.i)); } catch (_) { return false; }
+}
 function histOf(undo, redo) {
   const u = Array.isArray(undo) ? undo : [], r = Array.isArray(redo) ? redo : [];
   return { u: u.length, r: r.length, lu: u.length ? u[u.length - 1] : null, lr: r.length ? r[r.length - 1] : null };
 }
 
-module.exports = { applyMoveMany, applyFlip, histDrop, checkSize, hidesBloodied, LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, ccAdd, tmKey, tmLeft, tmNew, tmClean, timersUp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf };
+module.exports = { applyMoveMany, applyFlip, histDrop, checkSize, hidesBloodied, LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, ccAdd, tmKey, tmLeft, tmNew, tmClean, timersUp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf, aimingOf };

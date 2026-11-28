@@ -1,6 +1,7 @@
 // "Download my data" holds everything the account has (#84: the Privacy page and the Your data tab say "everything"):
 // the account with its units, characters, trackers, notes, table seats and tables, DM enemies and fights, feedback,
-// linked outside sign-ins and recent sign-ins, and nothing of another account. Feedback screenshots too (#381). Pattern: e2e-legal.js.
+// linked outside sign-ins and recent sign-ins, and nothing of another account. Feedback screenshots too (#381), and the
+// DM's journal, scenes, stickers, handouts and board maps with their pictures (#396). Pattern: e2e-legal.js.
 // Run: node tools/test/web/e2e-export.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh, with fixtures). Prints PASS/FAIL per check, exits non-zero on a failure.
 // Invented accounts (exporter@example.test, and a second one made straight on the server); both deleted at the end.
@@ -56,6 +57,24 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     fd.append('shot', new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'image/jpeg' }), 's.jpg');
     const r = await fetch('/api/feedback/shots', { method: 'POST', body: fd, headers: { Authorization: pb.authStore.token } }); return r.status; }, jpg);
   ok('set-up: a feedback note with a screenshot', shotUp === 200, shotUp);
+  // the DM's board data (#396): a journal entry, a saved scene with a map, a sticker, a handout and a board map, made
+  // straight on the server (superuser; these collections have no player create rule), plus an undo snapshot, which is
+  // the board's own working copy and stays out. The other account gets a journal entry of its own, which must stay out.
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const jpgBuf = Buffer.from(jpg, 'base64');
+  const form = async (col, fields, files) => { const fd = new FormData(); for (const [k, v] of Object.entries(fields)) fd.append(k, typeof v === 'string' ? v : JSON.stringify(v));
+    for (const [k, buf, type, n] of files) fd.append(k, new Blob([buf], { type }), n);
+    const r = await fetch(B + '/api/collections/' + col + '/records', { method: 'POST', headers: { Authorization: su }, body: fd }); const j = await r.json().catch(() => ({})); return Object.assign(j, { _status: r.status }); };
+  const board = await api('POST', '/api/collections/boards/records', { table: table.id });
+  const journal = await api('POST', '/api/collections/dm_journal/records', { table: table.id, dm: uid, text: 'Export journal: the vault key is under the anvil' });
+  const scene = await form('board_scenes', { dm: uid, kind: 'scene', name: 'Export scene', data: { v: 1 } }, [['maps', jpgBuf, 'image/jpeg', 'm.jpg']]);
+  const undo = await api('POST', '/api/collections/board_scenes/records', { dm: uid, kind: 'undo', table: table.id, name: 'Export undo copy', data: { v: 1 } });
+  const sticker = await form('board_stickers', { dm: uid, name: 'Export sticker' }, [['file', png, 'image/png', 's.png']]);
+  const handout = await form('board_handouts', { table: table.id, dm: uid, kind: 'image', title: 'Export handout', w: 10, h: 10 }, [['file', jpgBuf, 'image/jpeg', 'h.jpg']]);
+  const bmap = await form('board_maps', { board: board.id, w: 100, h: 100, x: 0, y: 0, scale: 1, order: 0 }, [['file', jpgBuf, 'image/jpeg', 'b.jpg']]);
+  const otherJournal = await api('POST', '/api/collections/dm_journal/records', { table: table.id, dm: other.id, text: 'Someone else’s journal' });
+  ok('set-up: the DM\'s journal, scene, undo copy, sticker, handout and board map', [board, journal, scene, undo, sticker, handout, bmap, otherJournal].every(x => x._status === 200),
+    [board, journal, scene, undo, sticker, handout, bmap, otherJournal].map(x => x._status + ' ' + (x.message || '')));
   // Download my data.
   await p.goto(B + '/'); await p.click('[data-hometab=data]'); await p.waitForSelector('#export');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#export')]);
@@ -69,6 +88,29 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…the DM enemy type and the fight', (data.enemyTypes || []).some(f => f.eid === 'expfoe1') && (data.fights || []).some(f => f.id === fight.id), { enemyTypes: data.enemyTypes, fights: data.fights });
   ok('…the enemy type\'s token picture, as a PNG inside the file', (data.enemyPictures || []).some(x => x.eid === 'expfoe1' && /^data:image\/png;base64,/.test(x.picture || '')), (data.enemyPictures || []).map(x => [x.eid, (x.picture || '').slice(0, 30)]));
   ok('…the linked Google sign-in: the service and its account number', (data.linkedSignIns || []).some(l => l.service === 'google' && l.accountNumber === 'export-test-1234'), data.linkedSignIns);
+  const pic = (rows, name, key, re) => (rows || []).some(x => x[key] === name && (x.pictures || []).length === 1 && re.test(x.pictures[0]));
+  ok('…the DM journal (#396)', (data.dmJournal || []).some(j => /vault key/.test(j.text)), data.dmJournal);
+  ok('…the saved scene with its map, as a JPEG, but not the board\'s undo copy', pic(data.boardScenes, 'Export scene', 'name', /^data:image\/jpeg;base64,.{100}/) && !js.includes('Export undo copy'),
+    (data.boardScenes || []).map(x => [x.name, (x.pictures || []).map(y => String(y).slice(0, 30))]));
+  ok('…the sticker, as a PNG', pic(data.boardStickers, 'Export sticker', 'name', /^data:image\/png;base64,/), (data.boardStickers || []).map(x => [x.name, (x.pictures || []).map(y => String(y).slice(0, 30))]));
+  ok('…the handout, as a JPEG', pic(data.boardHandouts, 'Export handout', 'title', /^data:image\/jpeg;base64,.{100}/), (data.boardHandouts || []).map(x => [x.title, (x.pictures || []).map(y => String(y).slice(0, 30))]));
+  ok('…the board map at full size, as a JPEG', (data.boardMaps || []).some(x => x.id === bmap.id && (x.pictures || []).length === 1 && x.pictures[0].length > jpg.length * 0.9),
+    (data.boardMaps || []).map(x => [x.id, (x.pictures || []).map(y => String(y).length)]));
+  ok('…and not another account\'s journal', !js.includes('Someone else’s journal'));
+  // the file route serves only the account's own files: the other account gets a 404 for the DM's map
+  const otherTok = (await (await fetch(B + '/api/collections/users/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identity: 'exporter-other@example.test', password: 'Passw0rd-other' }) })).json()).token;
+  const fname = (bmap.file || '');
+  const mine = await p.evaluate(async u => (await fetch(u, { headers: { Authorization: pb.authStore.token } })).status, '/api/account/files/board_maps/' + bmap.id + '/' + fname);
+  const theirs = (await fetch(B + '/api/account/files/board_maps/' + bmap.id + '/' + fname, { headers: { Authorization: otherTok } })).status;
+  const otherData = await (await fetch(B + '/api/account/dm-data', { headers: { Authorization: otherTok } })).json();
+  ok('the account\'s own file route: the DM gets the map (200), another account 404, and its own list holds only its own journal', mine === 200 && theirs === 404
+    && (otherData.journal || []).length === 1 && !(otherData.maps || []).length && !(otherData.scenes || []).length, { mine, theirs, otherData: JSON.stringify(otherData).slice(0, 300) });
+  // …and the same for a scene's picture and a sticker, the two kinds that check ownership by their own dm field
+  const st = async (u, tok) => (await fetch(B + u, { headers: { Authorization: tok } })).status;
+  const sceneU = '/api/account/files/board_scenes/' + scene.id + '/' + [].concat(scene.maps || [])[0], stickU = '/api/account/files/board_stickers/' + sticker.id + '/' + (sticker.file || '');
+  const own2 = await p.evaluate(async us => Promise.all(us.map(async u => (await fetch(u, { headers: { Authorization: pb.authStore.token } })).status)), [sceneU, stickU]);
+  const their2 = [await st(sceneU, otherTok), await st(stickU, otherTok)];
+  ok('…a scene\'s picture and a sticker too: the DM 200, another account 404', own2.every(x => x === 200) && their2.every(x => x === 404), { own2, their2 });
   ok('…and nothing of the other account', !js.includes('otherfoe') && !js.includes('ogre') && !js.includes(other.id || 'none'));
   ok('the Your data tab says what the file holds', /enemies/.test(await p.evaluate(() => document.querySelector('#export').closest('section').textContent)));
   ok('no page errors', !errs.length, errs);
