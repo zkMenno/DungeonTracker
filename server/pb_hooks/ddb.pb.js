@@ -71,7 +71,7 @@ routerAdd("GET", "/api/ddb/{id}", (e) => {
   if (!/^\d{4,12}$/.test(id)) throw new BadRequestError("{{plain:server.ddb.badCharacterId}}");
   if (!$app.countRecords("characters", $dbx.hashExp({ owner: e.auth.id, ddb_id: Number(id) }))) throw new ForbiddenError("{{plain:server.ddb.ownCharacterOnly}}");
   u.allowFetch(e.auth.id);   // 40 reads in 10 minutes per account
-  return e.blob(200, "application/json", u.ddbGet(id).body);
+  return e.blob(200, "application/json", u.charOf(id).body);   // an answer without the character: a 400 (#458)
 }, $apis.requireAuth());
 // GET /api/ddb/spells/{classId}/{level} → a subclass's always-prepared spells at that class level (D&D Beyond's
 // character answer leaves them out; ddb_utils.js alwaysPrepared has the guards). Signed-in users only; the same
@@ -168,7 +168,7 @@ routerAdd("POST", "/api/claim/{id}/check", (e) => {
   u.allowFetch(e.auth.id);   // each check reads D&D Beyond
   const code = first.getString("claim_code");
   if (!code) throw new BadRequestError("{{plain:server.ddb.askForACode}}");
-  const json = u.ddbGet(first.getInt("ddb_id"), true).json;   // fresh: the code was just pasted on D&D Beyond (#400)
+  const json = u.charOf(first.getInt("ddb_id"), true).json;   // fresh: the code was just pasted on D&D Beyond (#400); only this character's answer (#458)
   if (u.ownText(json).indexOf(code) < 0) return e.json(200, { verified: false });
   // read again after the fetch (#352, as the campaign Refresh below): a sharing change made while D&D Beyond answered
   // is the one auto Party looks at and keeps, not the one from before
@@ -206,7 +206,7 @@ routerAdd("POST", "/api/ddb/campaign/{id}", (e) => {
   let rec; try { rec = $app.findRecordById("characters", e.request.pathValue("id")); } catch (_) { throw new NotFoundError("{{plain:server.table.noCharacter}}"); }
   if (rec.getString("owner") !== e.auth.id) throw new ForbiddenError("{{plain:server.ddb.notYourTracker}}");
   u.allowFetch(e.auth.id);
-  const f = u.factsOf(u.ddbGet(rec.getInt("ddb_id")).json);
+  const f = u.factsOf(u.charOf(rec.getInt("ddb_id")).json);   // an answer without the character changes nothing (#458)
   const changed = f.campaign !== rec.getString("campaign") || f.name !== rec.getString("name");
   if (changed) {
     // on the record as stored after the fetch (ddb_utils.js charSet): a proof, sharing change or sheet save meanwhile
