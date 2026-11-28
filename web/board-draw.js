@@ -125,6 +125,7 @@
     const sq = sqPx(), flat = Math.round(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) / sq);
     const dh = (Number(b.h) || 0) - (Number(a.h) || 0), n = Math.max(flat, Math.round(Math.abs(dh) / 1.5));
     const m = Math.round(n * 1.5 * 10) / 10, hm = Math.round(Math.abs(dh) * 10) / 10;
+    if (dh && n === 1) return { n, text: dh > 0 ? '{{plain:board.draw.measureOneUp h=' + hm + '}}' : '{{plain:board.draw.measureOneDown h=' + hm + '}}' };
     if (dh) return { n, text: dh > 0 ? '{{plain:board.draw.measureUp m=' + m + ' n=' + n + ' h=' + hm + '}}' : '{{plain:board.draw.measureDown m=' + m + ' n=' + n + ' h=' + hm + '}}' };
     if (n === 1) return { n, text: '{{plain:board.draw.measureOne}}' };
     return { n, text: '{{plain:board.draw.measure m=' + m + ' n=' + n + '}}' };
