@@ -2,7 +2,7 @@
 // 28 Nov: walls and lights as a field per map, token lights on the board keyed by token; doors stay usable on a locked
 // map, only a locked door stops players; a player lights their own character's token, the DM any). Routes: board.pb.js
 // POST /api/board/walls, /api/board/door, /api/board/tlight; the sight it gives "Reveal around heroes": board_fog.js
-// reveal; data: pb_migrations/1765070000_board_walls.js. The page: web/board-walls.js.
+// reveal; data: pb_migrations/1765070481_board_walls.js. The page: web/board-walls.js.
 // Not a hook file (no .pb.js): handlers require() it. Everything here is pure (no PocketBase globals), so
 // tools/test/board-walls.js tests it with plain node (and tools/test/web/boardwallstest.py on a server).
 //
