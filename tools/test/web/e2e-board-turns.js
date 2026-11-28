@@ -76,9 +76,17 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // a square's centre on a page's screen (the board's own geometry and view)
   const tapSq = async (p, x, y) => { const s = await p.evaluate(([x, y]) => { const w = BOARD.geom.sqToWorld(x + 0.5, y + 0.5), v = BOARD.view.get(); return { x: w.x * v.z + v.x, y: w.y * v.z + v.y }; }, [x, y]);
     await p.mouse.click(s.x, s.y); };
-  // a drag of a token to a square: past the drawn reach a move takes a drag (a tap there is never a move)
-  const dragTo = async (p, id, x, y) => { const s = await p.evaluate(([id, x, y]) => { const t = BOARD.state().tokens.find(t => t.id === id), v = BOARD.view.get(), at = (x, y) => { const w = BOARD.geom.sqToWorld(x + 0.5, y + 0.5); return { x: w.x * v.z + v.x, y: w.y * v.z + v.y }; };
-      return { from: at(t.x, t.y), to: at(x, y) }; }, [id, x, y]);
+  // a drag of a token to a square: past the drawn reach a move takes a drag (a tap there is never a move).
+  // The press starts on the token as drawn on screen (#434): its own box once nothing on it or the world is sliding
+  // (.slide, .glide: a late board update or the follow view can still be moving it), not where the state says it
+  // will end up, so the press can't land beside it and pan the map instead.
+  const dragTo = async (p, id, x, y) => {
+    await watch.until(p, id => { const el = document.querySelector('.btok[data-id="' + id + '"]'), w = document.querySelector('#bworld');
+      return !!el && !el.classList.contains('slide') && !(w && w.classList.contains('glide'))
+        && !document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.target && (a.effect.target === el || a.effect.target === w)); }, id, 5000);
+    const s = await p.evaluate(([id, x, y]) => { const t = BOARD.state().tokens.find(t => t.id === id), v = BOARD.view.get(), sq = BOARD.geom.sq * v.z,
+      r = document.querySelector('.btok[data-id="' + id + '"]').getBoundingClientRect(), from = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      return { from, to: { x: from.x + (x - t.x) * sq, y: from.y + (y - t.y) * sq } }; }, [id, x, y]);
     await p.mouse.move(s.from.x, s.from.y); await p.mouse.down(); await p.mouse.move((s.from.x + s.to.x) / 2, (s.from.y + s.to.y) / 2, { steps: 5 }); await p.mouse.move(s.to.x, s.to.y, { steps: 5 }); await p.mouse.up(); };
 
   // ── The reach, on every board ──
