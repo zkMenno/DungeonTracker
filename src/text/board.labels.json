@@ -141,7 +141,13 @@
     "cancel": "Button: stop tapping corners",
     "cornersHow": "While tapping corners",
     "cornersN": "How many corners so far",
-    "cornersBad": "Corners too close or too far apart"
+    "cornersBad": "Corners too close or too far apart",
+    "type": "Grid panel: label of the grid type picker (#480)",
+    "typeSq": "Grid type choice",
+    "typeHf": "Grid type choice",
+    "typeHp": "Grid type choice",
+    "typeNone": "Grid type choice: tokens stand anywhere, distances in metres",
+    "typeMoves": "Grid panel: shown when the type changed and tokens are on the map"
   },
   "maps": {
     "_": [
@@ -205,7 +211,15 @@
     "dashGo": "Button: take Dash and move",
     "overGo": "Button: move past the speed anyway",
     "cancel": "Button: don’t move",
-    "wentOver": "Message to the whole table after a move past someone’s speed"
+    "wentOver": "Message to the whole table after a move past someone’s speed",
+    "yourMoveHex": "Turn mode on a hex map (#480): as yourMove/theirMove",
+    "yourMoveDashedHex": "Turn mode on a hex map (#480): as yourMove/theirMove",
+    "theirMoveHex": "Turn mode on a hex map (#480): as yourMove/theirMove",
+    "theirMoveDashedHex": "Turn mode on a hex map (#480): as yourMove/theirMove",
+    "yourMoveM": "Turn mode on a gridless map (#480): as yourMove/theirMove",
+    "yourMoveDashedM": "Turn mode on a gridless map (#480): as yourMove/theirMove",
+    "theirMoveM": "Turn mode on a gridless map (#480): as yourMove/theirMove",
+    "theirMoveDashedM": "Turn mode on a gridless map (#480): as yourMove/theirMove"
   },
   "fx": {
     "_": [
@@ -422,7 +436,10 @@
     "measureUp": "Ruler between tokens at different heights (#479): {h} is how much higher the end is",
     "measureDown": "Ruler between tokens at different heights (#479): {h} is how much lower the end is",
     "measureOneUp": "Ruler, one square away and higher (#479)",
-    "measureOneDown": "Ruler, one square away and lower (#479)"
+    "measureOneDown": "Ruler, one square away and lower (#479)",
+    "measureHex": "Ruler on a hex map (#480)",
+    "measureHexOne": "Ruler on a hex map, one hex (#480)",
+    "measureFree": "Ruler with no grid: the straight line in metres (#480)"
   },
   "scenes": {
     "_": [

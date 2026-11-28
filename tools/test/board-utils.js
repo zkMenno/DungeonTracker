@@ -211,4 +211,33 @@ check('the server keeps an NPC type\'s role, species and age; human and adult ar
     b.applyHeight(toks, null, [], COR, 3, { me: 'dm' }, turns).undo, [], turns, false).err === 'otherTurn');
 }
 
+// ── Grid types (#480, spec W1-3): hex and none on the grid, off-square places, the turn check in hexes and metres ──
+{
+  const G = require('../../server/pb_hooks/board_grid.js');
+  check('a grid keeps its type (hex flat, hex pointy, none); squares carry none', b.checkGrid({ sq: 80, ox: 0, oy: 0, t: 'hp' }).t === 'hp' && b.checkGrid({ sq: 80, ox: 0, oy: 0, t: 'n' }).t === 'n'
+    && !('t' in b.checkGrid({ sq: 80, ox: 0, oy: 0, t: 's' })) && !('t' in b.checkGrid({ sq: 80, ox: 0, oy: 0 })));
+  check('refused: an unknown grid type', throws(() => b.checkGrid({ sq: 80, ox: 0, oy: 0, t: 'tri' })) && throws(() => b.checkGrid({ sq: 80, ox: 0, oy: 0, t: '<b>' })));
+  check('off squares a token may stand between whole squares (two decimals kept); on squares still not', b.checkToken({ k: 'c', id: PIP, x: 2.456, y: -1.2 }, true).x === 2.46
+    && throws(() => b.checkToken({ k: 'c', id: PIP, x: 2.5, y: 0 }, false)) && throws(() => b.checkToken({ k: 'c', id: PIP, x: NaN, y: 0 }, true)) && throws(() => b.checkToken({ k: 'c', id: PIP, x: 501, y: 0 }, true)));
+  const HP = { sq: 100, ox: 0, oy: 0, t: 'hp' }, NO = { sq: 100, ox: 0, oy: 0, t: 'n' };
+  const turns = { since: 1, round: 1, cur: 0, list: [{ c: PIP }] }, who = { me: 'u1' };
+  const hx = (q, r) => Object.assign({ k: 'c', id: PIP, sz: 1, sp: 4 }, G.place(G.toPoint({ q, r }, 'hp'), 1, HP));
+  const t0 = hx(0, 0), to4 = hx(4, 0), to5 = hx(3, 2);
+  const m4 = b.applyMove([t0], null, [], { id: PIP, x: to4.x, y: to4.y }, who, turns, HP);
+  check('hex: a 4-hex move fits a speed of 4 and counts 4', !m4.err && m4.turn.used[PIP] === 4 && m4.tokens[0].x === to4.x, m4.err || m4.turn);
+  check('hex: 5 hexes is too far (Dash or Move anyway asks first)', b.applyMove([t0], null, [], { id: PIP, x: to5.x, y: to5.y }, who, turns, HP).err === 'tooFar'
+    && !b.applyMove([t0], null, [], { id: PIP, x: to5.x, y: to5.y, dash: true }, who, turns, HP).err);
+  const n0 = { k: 'c', id: PIP, x: 0, y: 0, sz: 1, sp: 4 };
+  const n1 = b.applyMove([n0], null, [], { id: PIP, x: 2.4, y: 3.2 }, who, turns, NO);
+  check('none: the straight line counts (2.4, 3.2 away = 4 squares)', !n1.err && n1.turn.used[PIP] === 4 && n1.tokens[0].x === 2.4, n1.err || n1.turn);
+  check('none: a hair further is too far', b.applyMove([n0], null, [], { id: PIP, x: 2.45, y: 3.2 }, who, turns, NO).err === 'tooFar');
+  check('squares unchanged: a half square is still refused', throws(() => b.applyMove([n0], null, [], { id: PIP, x: 1.5, y: 0 }, who, null, null)));
+  const many = b.applyMoveMany([n0, Object.assign({}, n0, { id: COR })], null, [], [{ id: PIP, x: 1.25, y: 0 }, { id: COR, x: 2.5, y: 0.75 }], { me: 'dm', isDm: true }, null, NO);
+  check('none: a group move lands off squares too', !many.err && many.tokens[1].y === 0.75);
+  let tk = [Object.assign({}, n0, { sp: 40 })], tn = null;
+  for (let i = 0; i < 100; i++) { const r = b.applyMove(tk, tn, [], { id: PIP, x: Math.round((tk[0].x + 0.01) * 100) / 100, y: Math.round((tk[0].y + 0.01) * 100) / 100 }, who, turns, NO); tk = r.tokens; tn = r.turn; }
+  check('none: 100 tiny diagonal steps count at least the 1.41 squares they travelled (rounded up; review of #480)', tn.used[PIP] >= 1.41, tn.used);
+  check('layout off squares: free places allowed', b.applyLayout([], { place: [{ k: 'c', id: PIP, x: 1.33, y: 2.5 }] }, [PIP], [], true)[0].x === 1.33);
+}
+
 if (failed) { console.log(failed + ' failed'); process.exit(1); }

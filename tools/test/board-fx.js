@@ -129,5 +129,12 @@ check('Spirit Guardians follows its caster\'s token, not its stored x/y, and doe
   F.inside(sg, [pipTok, T1(23, 20), T1(1, 0)]).join() === 't23_20');
 check('a Large token counts when any of its squares is inside', F.inside(ball, [T1(14, 9, 2)]).length === 0 && F.inside(ball, [T1(13, 10, 2)]).length === 1);
 
+// review of #480: a summon on a hex or gridless map stands between whole squares (its caster does too), snapped to a hex
+{ const G = require('../../server/pb_hooks/board_grid.js'), HP = { sq: 100, ox: 0, oy: 0, t: 'hp' };
+  const s = F.checkSummons([{ n: 'Owl', x: 4.37, y: 2.12, sz: 1 }], fam, () => id('s'), HP)[0], m = G.mid(s), c = G.toPoint(G.hexAt(m, 'hp'), 'hp');
+  check('hex: a summon beside a caster between whole squares is taken, on a hex\'s middle', Math.hypot(m.x - c.x, m.y - c.y) < 0.011, s);
+  check('no grid: where the caster put it', F.checkSummons([{ n: 'Owl', x: 4.37, y: 2.12 }], fam, () => id('s'), { sq: 100, ox: 0, oy: 0, t: 'n' })[0].x === 4.37);
+  check('squares: still whole squares only', throws(() => F.checkSummons([{ n: 'Owl', x: 4.37, y: 2 }], fam, () => id('s'), { sq: 100, ox: 0, oy: 0 }))); }
+
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);

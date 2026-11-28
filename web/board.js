@@ -377,7 +377,6 @@
   // In a fight, how far the active token may still go this turn (server: board_utils.js applyMove): walk squares left,
   // and with Dash (twice its speed, once a turn: a turn that already went past its speed has dashed). null outside a
   // fight, for the DM's own moves (never limited) and for a token that isn't the active one.
-  const sqDist = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
   function reachOf(t) {
     if (!t || !turnsOn() || activeChar() !== t.id) return null;
     const tn = st.board.turn || {}, used = tn.key === turnKeyNow() ? Number((tn.used || {})[t.id]) || 0 : 0, sp = Math.max(0, +t.sp || 0);
@@ -394,7 +393,18 @@
   const sqToWorld = (x, y) => ({ x: G().ox + x * G().sq, y: G().oy + y * G().sq });
   const toWorld = (sx, sy) => ({ x: (sx - st.view.x) / st.view.z, y: (sy - st.view.y) / st.view.z });
   // the square a token whose top-left corner is at world (wx, wy) snaps to: the nearest (top-left square, sizes 2–4)
-  const snap = (wx, wy) => ({ x: Math.round((wx - G().ox) / G().sq), y: Math.round((wy - G().oy) / G().sq) });
+  // Grid types (#480; server/pb_hooks/board_grid.js, loaded here as window.BOARD_GRID): squares, hex (flat or pointy
+  // tops) or none. Places stay in square units; off squares they carry two decimals. snap takes the token's size: on hex
+  // a Large token snaps to the corner its three hexes share.
+  const GR = window.BOARD_GRID;
+  const gType = () => GR.type(G());
+  const snap = (wx, wy, sz) => { sz = +sz || 1; return GR.place({ x: (wx - G().ox) / G().sq + sz / 2, y: (wy - G().oy) / G().sq + sz / 2 }, sz, G()); };
+  // a token's distance to place to (squares, hexes, or the straight line in squares), as the server counts it
+  const gDist = (t, to) => GR.dist(t, Object.assign({ sz: t.sz }, to), G());
+  // the box a token is drawn in (world px): on hex 1, 2 or 3 hexes wide, centred on its middle
+  const tokBox = t => { const d = GR.drawn(t.sz, G()), p = sqToWorld(t.x + (t.sz - d) / 2, t.y + (t.sz - d) / 2); return { x: p.x, y: p.y, w: d * G().sq }; };
+  // a count of squares or hexes for the texts; with no grid the metres' worth, one decimal
+  const nText = n => String(Math.round(n * 10) / 10);
   const clampZ = z => Math.min(4, Math.max(0.05, z));
   // the only place the view changes: listeners (BOARD.view.on) get {x, y, z, glide}; glide: the world eases there in
   // 250 ms (--ease-in-out, Follow me) instead of jumping, so a screen-space layer can ease the same way
@@ -516,19 +526,25 @@
   }
   let gridLine = 0, gridKey = '';
   function gridMask(g, sq) {
-    const w = Math.round(Math.max(1, 1.2 / st.view.z) * 100) / 100, key = sq + ':' + w; if (key === gridKey) return; gridKey = key;
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + sq + '" height="' + sq + '"><path d="M0 ' + w / 2 + 'H' + sq + 'M' + w / 2 + ' 0V' + sq + '" stroke="#000" stroke-width="' + w + '" fill="none"/></svg>';
+    const w = Math.round(Math.max(1, 1.2 / st.view.z) * 100) / 100, k = gType(), key = sq + ':' + w + ':' + k; if (key === gridKey) return; gridKey = key;
+    // hex (#480): one repeating tile of hex outlines (board_grid.js tile), lined up on the grid's origin like the squares
+    const T = GR.hex(G()) ? GR.tile(k, sq) : null;
+    const svg = T ? '<svg xmlns="http://www.w3.org/2000/svg" width="' + T.w * sq + '" height="' + T.h * sq + '"><path d="' + T.d + '" stroke="#000" stroke-width="' + w + '" fill="none"/></svg>'
+      : '<svg xmlns="http://www.w3.org/2000/svg" width="' + sq + '" height="' + sq + '"><path d="M0 ' + w / 2 + 'H' + sq + 'M' + w / 2 + ' 0V' + sq + '" stroke="#000" stroke-width="' + w + '" fill="none"/></svg>';
     g.style.maskImage = g.style.webkitMaskImage = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
   }
   function drawGrid(live) {
     const g = $('#bgrid'); if (!g) return;
     const { sq, ox, oy, show } = G(), r = mapsRect() || { x: 0, y: 0, w: sq * 30, h: sq * 20 }, pad = sq * 12;
-    // the grid covers the maps and twelve squares around them, lined up on the grid's own origin
-    const x0 = Math.floor((r.x - pad - ox) / sq) * sq + ox, y0 = Math.floor((r.y - pad - oy) / sq) * sq + oy;
-    const w = Math.ceil((r.w + 2 * pad) / sq + 1) * sq, h = Math.ceil((r.h + 2 * pad) / sq + 1) * sq;
-    g.hidden = !show && st.mode !== 'grid' && st.mode !== 'corners';
+    // the grid covers the maps and twelve squares around them, lined up on the grid's own origin; a hex grid's tile is
+    // 1 × √3 or √3 × 1 squares (#480), so it lines up in whole tiles
+    const tl = GR.hex(G()) ? GR.tile(gType(), 1) : { w: 1, h: 1 }, tw = tl.w * sq, th = tl.h * sq;
+    const x0 = Math.floor((r.x - pad - ox) / tw) * tw + ox, y0 = Math.floor((r.y - pad - oy) / th) * th + oy;
+    const w = Math.ceil((r.w + 2 * pad) / tw + 1) * tw, h = Math.ceil((r.h + 2 * pad) / th + 1) * th;
+    // no grid (#480): no lines, except while the DM sets it up
+    g.hidden = (!show || gType() === 'n') && st.mode !== 'grid' && st.mode !== 'corners';
     g.style.transform = 'translate(' + x0 + 'px,' + y0 + 'px)'; g.style.width = w + 'px'; g.style.height = h + 'px';
-    g.style.backgroundSize = g.style.maskSize = g.style.webkitMaskSize = sq + 'px ' + sq + 'px';
+    g.style.backgroundSize = g.style.maskSize = g.style.webkitMaskSize = tw + 'px ' + th + 'px';
     // the lines: one square's picture, tiled as a mask (#265: two gradients drawn per square made every pan and zoom
     // frame repaint thousands of squares; 23–36 fps → 52–55 at CPU ×1). Their width stays about 1.2 screen px, worked
     // out again when a zoom rests (mid-gesture they scale with the map, like the map's own lines)
@@ -848,9 +864,9 @@
     return { href: '/npc-icons/' + e[0] + '.svg' + q + '#m', acc: e[1], mark: mk(own(niIdx.species, n.s)), mark2: mk(own(niIdx.ages, n.a)) };
   }
   function paintToken(el, t) {
-    const i = info(t), sq = G().sq, p = sqToWorld(t.x, t.y), tiny = t.ti === true && t.sz === 1;
+    const i = info(t), sq = G().sq, bx = tokBox(t), p = { x: bx.x, y: bx.y }, tiny = t.ti === true && t.sz === 1;
     // Tiny (#347): half a square, in the middle of its square (areas, reach and the ruler still use the whole square)
-    el.style.width = el.style.height = (tiny ? sq / 2 : t.sz * sq) + 'px';
+    el.style.width = el.style.height = (tiny ? sq / 2 : bx.w) + 'px';
     el.style.setProperty('--ring', i.ring); el.style.setProperty('--sq', (tiny ? sq / 2 : sq) + 'px');
     el.style.transform = 'translate(' + (tiny ? p.x + sq / 4 : p.x) + 'px,' + (tiny ? p.y + sq / 4 : p.y) + 'px)';
     el.classList.toggle('tiny', tiny); el.classList.toggle('sel', st.sel.has(t.id));
@@ -918,10 +934,24 @@
     if (!box) { box = document.createElement('div'); box.className = 'breach';
       box.innerHTML = '<div class="bdash"><span>{{board.turn.dash}}</span></div><div class="bwalk"></div>'; fx.prepend(box); }
     box.hidden = false;
-    const sq = G().sq, put = (el, n) => { const a = sqToWorld(t.x - n, t.y - n); el.hidden = n <= 0 && el.classList.contains('bdash');
+    const sq = G().sq, k = gType();
+    box.classList.toggle('round', k === 'n'); box.classList.toggle('hexes', GR.hex(G()));
+    // squares: a square box per band; no grid (#480): a circle as far as it may go from its middle; hex: the hexes
+    const put = (el, n) => { const a = sqToWorld(t.x - n, t.y - n); el.hidden = n <= 0 && el.classList.contains('bdash');
       el.style.transform = 'translate(' + a.x + 'px,' + a.y + 'px)'; el.style.width = el.style.height = ((2 * n + t.sz) * sq) + 'px'; };
     put(box.querySelector('.bwalk'), r.walk); put(box.querySelector('.bdash'), r.walk + r.dash);
     box.querySelector('.bdash').hidden = !r.dash;
+    let hx = box.querySelector('.bhexreach');
+    if (GR.hex(G())) {
+      if (!hx) { hx = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); hx.setAttribute('class', 'bhexreach'); hx.setAttribute('aria-hidden', 'true'); box.appendChild(hx); }
+      const walk = Math.floor(r.walk + 1e-9), all = Math.floor(r.walk + r.dash + 1e-9), mid = GR.mid(t), lim = all + 2;
+      const near = GR.hexesWithin(t, all, G()), inWalk = new Set(GR.hexesWithin(t, walk, G()).map(c => c.x.toFixed(3) + ',' + c.y.toFixed(3)));
+      const ox = mid.x - lim, oy = mid.y - lim, d = (list) => list.map(c => GR.hexPath({ x: c.x - ox, y: c.y - oy }, k, sq)).join('');
+      hx.setAttribute('width', String(2 * lim * sq)); hx.setAttribute('height', String(2 * lim * sq));
+      hx.style.transform = 'translate(' + (G().ox + ox * sq) + 'px,' + (G().oy + oy * sq) + 'px)';
+      hx.innerHTML = '<path class="hw" d="' + d(near.filter(c => inWalk.has(c.x.toFixed(3) + ',' + c.y.toFixed(3)))) + '"/><path class="hd" d="' + d(near.filter(c => !inWalk.has(c.x.toFixed(3) + ',' + c.y.toFixed(3)))) + '"/>';
+      hx.removeAttribute('hidden');
+    } else if (hx) hx.setAttribute('hidden', '');   // (an <svg> has no .hidden property: the attribute)
     box.style.setProperty('--sq', sq + 'px');
     paintMove(t, r);
   }
@@ -929,7 +959,13 @@
   function paintMove(t, r) {
     const el = $('#bmove'); if (!el) return;
     if (!t || !r) { el.hidden = true; return; }
-    const mine = myToken() && myToken().id === t.id, n = r.walk;
+    const mine = myToken() && myToken().id === t.id, k = gType();
+    // squares, hexes (#480) or, with no grid, metres
+    const n = k === 'n' ? nText(r.walk * 1.5) : nText(r.walk), u = k === 'n' ? 'M' : GR.hex(G()) ? 'Hex' : '';
+    if (u) { el.textContent = mine ? (r.dashed ? (u === 'M' ? '{{plain:board.turn.yourMoveDashedM n=' + n + '}}' : '{{plain:board.turn.yourMoveDashedHex n=' + n + '}}') : (u === 'M' ? '{{plain:board.turn.yourMoveM n=' + n + '}}' : '{{plain:board.turn.yourMoveHex n=' + n + '}}'))
+      : (r.dashed ? (u === 'M' ? '{{plain:board.turn.theirMoveDashedM who=' + info(t).name + ' n=' + n + '}}' : '{{plain:board.turn.theirMoveDashedHex who=' + info(t).name + ' n=' + n + '}}')
+        : (u === 'M' ? '{{plain:board.turn.theirMoveM who=' + info(t).name + ' n=' + n + '}}' : '{{plain:board.turn.theirMoveHex who=' + info(t).name + ' n=' + n + '}}'));
+      el.hidden = false; return; }
     el.textContent = mine ? (r.dashed ? '{{plain:board.turn.yourMoveDashed n=' + n + '}}' : '{{plain:board.turn.yourMove n=' + n + '}}')
       : (r.dashed ? '{{plain:board.turn.theirMoveDashed who=' + info(t).name + ' n=' + n + '}}' : '{{plain:board.turn.theirMove who=' + info(t).name + ' n=' + n + '}}');
     el.hidden = false;
@@ -980,7 +1016,7 @@
         of: t.k === 's' ? t.of : undefined, fx: t.k === 's' ? t.fx : undefined, save: i.save || undefined,
         hp: i.readable ? i.hp : null, max: i.readable ? i.max : null, temp: i.readable ? i.temp : 0, bloodied: !!i.bloodied, down: !!i.down,
         cond: i.cond.slice(), conc: i.conc || null, active: activeChar() === t.id }; }) : [];
-    return JSON.parse(JSON.stringify({ tokens, grid: { sq: g.sq, ox: g.ox, oy: g.oy, show: g.show !== false },
+    return JSON.parse(JSON.stringify({ tokens, grid: Object.assign({ sq: g.sq, ox: g.ox, oy: g.oy, show: g.show !== false }, GR.type(g) !== 's' ? { t: GR.type(g) } : {}),
       turn: { on: turnsOn(), active: activeChar(), round: turnsOn() ? +st.turns.round || 0 : 0, used: (b && b.turn && b.turn.used) || {} },
       foes: b ? b.foes : [], fx: b ? b.fx : [], covers: b ? b.covers : [], mineChars: Object.keys(st.chars).filter(id => st.chars[id].rec && st.chars[id].rec.owner === st.me),
       seated: st.members.map(m => m.character), locked: !!(b && b.locked), live: st.live, isDm: st.isDm, me: st.me, table: TID, phone: phone() }));
@@ -1320,10 +1356,10 @@
   function tryMove(t, x, y, back) {
     const r = !st.isDm ? reachOf(t) : null;
     if (!r) { sendMove(t, x, y, back); return; }
-    const n = sqDist(t, { x, y });
-    if (n <= r.walk) { sendMove(t, x, y, back, { dash: r.dashed }); return; }
-    if (n <= r.walk + r.dash) { ask(t, x, y, 'dash', 0, () => sendMove(t, x, y, back, { dash: true })); return; }
-    ask(t, x, y, 'over', n - r.walk - r.dash, () => sendMove(t, x, y, back, { dash: true, over: true }));   // past Dash too: Dash counts
+    const n = gDist(t, { x, y });
+    if (n <= r.walk + 1e-9) { sendMove(t, x, y, back, { dash: r.dashed }); return; }
+    if (n <= r.walk + r.dash + 1e-9) { ask(t, x, y, 'dash', 0, () => sendMove(t, x, y, back, { dash: true })); return; }
+    ask(t, x, y, 'over', nText(n - r.walk - r.dash), () => sendMove(t, x, y, back, { dash: true, over: true }));   // past Dash too: Dash counts
   }
   function ask(t, x, y, kind, past, yes) {
     const name = info(t).name;
@@ -1333,8 +1369,8 @@
     $('#bask').hidden = false; $('#baskyes').focus({ preventScroll: true });
     // the square it would go to, marked in #bfx until the answer
     const fx = $('#bfx'); let m = fx.querySelector('.baskto'); if (!m) { m = document.createElement('div'); m.className = 'baskto'; fx.appendChild(m); }
-    const a = sqToWorld(x, y), sq = G().sq; m.hidden = false; m.classList.toggle('over', kind === 'over');
-    m.style.transform = 'translate(' + a.x + 'px,' + a.y + 'px)'; m.style.width = m.style.height = (t.sz * sq) + 'px';
+    const a = tokBox({ x, y, sz: t.sz }); m.hidden = false; m.classList.toggle('over', kind === 'over'); m.classList.toggle('round', gType() !== 's');
+    m.style.transform = 'translate(' + a.x + 'px,' + a.y + 'px)'; m.style.width = m.style.height = a.w + 'px';
   }
   function closeAsk(go) {
     const a = st.ask; st.ask = null;
@@ -1350,10 +1386,13 @@
     if (!turnsOn() || !st.live || st.mode) return false;
     const t = st.board && (st.board.tokens || []).find(x => x.id === activeChar()), r = reachOf(t);
     if (!t || !r || !mayMove(t)) return false;
-    const w = toWorld(e.clientX, e.clientY), to = { x: Math.floor((w.x - G().ox) / G().sq), y: Math.floor((w.y - G().oy) / G().sq) };
-    // a big token: the tapped square becomes its top-left corner's nearest place that still covers it
-    if (t.sz > 1) { to.x = Math.min(to.x, Math.max(to.x - t.sz + 1, t.x)); to.y = Math.min(to.y, Math.max(to.y - t.sz + 1, t.y)); }
-    if ((to.x === t.x && to.y === t.y) || sqDist(t, to) > r.walk + r.dash) return false;
+    const w = toWorld(e.clientX, e.clientY);
+    let to;
+    if (gType() === 's') { to = { x: Math.floor((w.x - G().ox) / G().sq), y: Math.floor((w.y - G().oy) / G().sq) };
+      // a big token: the tapped square becomes its top-left corner's nearest place that still covers it
+      if (t.sz > 1) { to.x = Math.min(to.x, Math.max(to.x - t.sz + 1, t.x)); to.y = Math.min(to.y, Math.max(to.y - t.sz + 1, t.y)); } }
+    else to = snap(w.x - t.sz * G().sq / 2, w.y - t.sz * G().sq / 2, t.sz);   // hex or none (#480): its middle where the finger is
+    if ((to.x === t.x && to.y === t.y) || gDist(t, to) > r.walk + r.dash + 1e-9) return false;
     slideTokens([t.id]); tryMove(t, to.x, to.y, { x: t.x, y: t.y });
     return true;
   }
@@ -1612,11 +1651,14 @@
         if (st.sel.size) { selToggle(t.id); return; }   // picking (#347): a tap picks or unpicks instead of opening the menu
         openPop(t.id); return; }
       if (e.type !== 'pointerup') { drawTokens(); return; }
-      const to = snap(d.wx + (e.clientX - d.sx) / st.view.z, d.wy + (e.clientY - d.sy) / st.view.z);
+      const to = snap(d.wx + (e.clientX - d.sx) / st.view.z, d.wy + (e.clientY - d.sy) / st.view.z, t.sz);
       if (to.x === t.x && to.y === t.y) { drawTokens(); return; }
       if (d.group && d.group.length > 1) {   // #347: every picked token by the same squares, one request, one Undo
         const mx = to.x - t.x, my = to.y - t.y;
-        sendMany(d.group.map(g => ({ id: g.id, x: g.x + mx, y: g.y + my }))); return;
+        // off squares (#480) each lands on its own hex (or stays where it is moved to with no grid)
+        const at = g => { if (gType() === 's') return { x: g.x + mx, y: g.y + my }; const k = st.board.tokens.find(x => x.id === g.id) || { sz: 1 };
+          return GR.place({ x: g.x + mx + (k.sz || 1) / 2, y: g.y + my + (k.sz || 1) / 2 }, k.sz || 1, G()); };
+        sendMany(d.group.map(g => Object.assign({ id: g.id }, at(g)))); return;
       }
       tryMove(t, to.x, to.y, d.from); return;
     }
@@ -1685,7 +1727,8 @@
     const t = st.board.tokens.find(x => x.id === tokEl.dataset.id); if (!t) return;
     const D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (D) { e.preventDefault(); if (!mayMove(t)) { toast(st.board.locked && !st.isDm ? '{{plain:board.msg.locked}}' : !st.live ? '{{plain:board.msg.offline}}' : '{{plain:board.msg.notTheirTurn}}', 'bad'); return; }
-      tryMove(t, t.x + D[0], t.y + D[1], { x: t.x, y: t.y }); return; }
+      const kTo = gType() === 's' ? { x: t.x + D[0], y: t.y + D[1] } : GR.hex(G()) ? GR.step(t, D, G()) : GR.place({ x: t.x + t.sz / 2 + D[0], y: t.y + t.sz / 2 + D[1] }, t.sz, G());   // (#480: the hex that way)
+      tryMove(t, kTo.x, kTo.y, { x: t.x, y: t.y }); return; }
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPop(t.id); }
   }
 
@@ -1987,7 +2030,10 @@
       p.innerHTML = '<div class="bphead"><h2>{{board.grid.title}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
         + (st.mode === 'corners'
           ? '<p>{{board.grid.cornersHow}}</p><p class="small muted">{{board.grid.cornersN n=' + st.corners.length + '}}</p><div class="bprow"><button type="button" class="btn" data-act="cornersoff">{{board.grid.cancel}}</button></div>'
-          : '<label class="bslide"><span>{{board.grid.size}} <b class="num" id="bsqv">' + g.sq + '</b></span><input id="bsq" type="range" min="20" max="400" step="1" value="' + g.sq + '"></label>'
+          : '<label class="bgtype"><span>{{board.grid.type}}</span><select id="bgt">' + [['s', '{{board.grid.typeSq}}'], ['hf', '{{board.grid.typeHf}}'], ['hp', '{{board.grid.typeHp}}'], ['n', '{{board.grid.typeNone}}']]
+              .map(([v, l]) => '<option value="' + v + '"' + (GR.type(g) === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>'
+            + (GR.type(g) !== GR.type((st.board && st.board.grid) || {}) && (st.board.tokens || []).length ? '<p class="small muted">{{board.grid.typeMoves}}</p>' : '')
+            + '<label class="bslide"><span>{{board.grid.size}} <b class="num" id="bsqv">' + g.sq + '</b></span><input id="bsq" type="range" min="20" max="400" step="1" value="' + g.sq + '"></label>'
             + '<p class="small muted">{{board.grid.dragHow}}</p>'
             + '<label class="bcheck"><input type="checkbox" id="bshow"' + (g.show ? ' checked' : '') + '> {{board.grid.show}}</label>'
             + '<div class="bprow"><button type="button" class="btn" data-act="corners">{{board.grid.twoCorners}}</button><button type="button" class="btn primary" data-act="gridsave">{{board.grid.save}}</button></div>');
@@ -2112,7 +2158,7 @@
     if (kind === 'c') { const ch = st.chars[id]; if (ch && ch.D) { sp = Math.max(0, Math.min(40, Math.floor((ch.D.speedM || 9) / 1.5 + 1e-9))); } }
     else { const c = st.fight && (st.fight.copies || []).find(x => x.id === id), ty = c && st.fight.types ? st.fight.types[c.t] : null;
       const m = ty && String(ty.kind || '').match(/^\s*(tiny|small|medium|large|huge|gargantuan)\b/i); if (m) { sz = SIZES[m[1].toLowerCase()]; ti = /^tiny$/i.test(m[1]); } }
-    const at = snap(w.x - sz * g.sq / 2, w.y - sz * g.sq / 2), put = () => layout({ place: [Object.assign({ k: kind, id, x: at.x, y: at.y, sz, sp }, ti ? { ti: true } : {})] });
+    const at = snap(w.x - sz * g.sq / 2, w.y - sz * g.sq / 2, sz), put = () => layout({ place: [Object.assign({ k: kind, id, x: at.x, y: at.y, sz, sp }, ti ? { ti: true } : {})] });
     // a Hidden enemy (#263) put on the map is revealed there (an ambush): shown as Bloodied/down, then placed (the server
     // refuses to place a Hidden copy)
     const c = kind === 'f' && st.fight && (st.fight.copies || []).find(x => x.id === id);
@@ -2164,7 +2210,7 @@
       case 'pickmap': { const f = $('#bfile'); if (f) { f.value = ''; f.click(); } break; }
       case 'corners': st.mode = 'corners'; st.corners = []; paintPanel(); paintBar(); break;
       case 'cornersoff': st.mode = 'grid'; st.corners = []; paintPanel(); paintBar(); break;
-      case 'gridsave': { const g = G(); layout({ grid: { sq: g.sq, ox: g.ox, oy: g.oy, show: g.show } }).then(ok => { if (ok) { toast('{{plain:board.grid.saved}}'); closePanel(); } }); break; }
+      case 'gridsave': { const g = G(); layout({ grid: { sq: g.sq, ox: g.ox, oy: g.oy, show: g.show, t: GR.type(g) } }).then(ok => { if (ok) { toast('{{plain:board.grid.saved}}'); closePanel(); } }); break; }
       case 'mapsel': st.mapSel = b.dataset.id; paintPanel(); drawMaps(); break;
       case 'maphide': { const m = st.maps.find(x => x.id === b.dataset.id); if (m) layout({ maps: [{ id: m.id, hidden: !m.hidden }] }); break; }
       case 'mapdel': dropMap(b.dataset.id); break;
@@ -2296,6 +2342,7 @@
     document.addEventListener('input', e => {
       if (e.target.id === 'bsq' && st.gridDraft) { const sq = +e.target.value, g = st.gridDraft; g.sq = sq; g.ox = Math.min(g.ox, sq - 1); g.oy = Math.min(g.oy, sq - 1); $('#bsqv').textContent = sq; drawGrid(); drawTokens(); }
       else if (e.target.id === 'bshow' && st.gridDraft) { st.gridDraft.show = e.target.checked; drawGrid(); }
+      else if (e.target.id === 'bgt' && st.gridDraft) { st.gridDraft.t = e.target.value; drawGrid(); drawTokens(); paintReach(); paintPanel(); }   // (#480: Save sends it)
       else if (e.target.dataset.scale) { const m = st.maps.find(x => x.id === e.target.dataset.scale); if (m) { m.scale = Math.max(0.05, +e.target.value / 100); drawMaps(); drawGrid(); const lab = e.target.parentElement.querySelector('.num'); if (lab) lab.textContent = Math.round(m.scale * 100) + ' %'; } }
       else if (e.target.id === 'bpamt' && st.pop) st.pop.amt = e.target.value;
       else if (e.target.id === 'bpname' && st.pop) st.pop.nm = e.target.value;
@@ -2329,7 +2376,7 @@
   // ── The public surface (#253): the only way animations (#239) and phase 2's effects reach the board ─────────
   window.BOARD = Object.freeze({
     geom: Object.freeze({ sqToWorld: (x, y) => sqToWorld(+x || 0, +y || 0), toWorld: (sx, sy) => toWorld(+sx || 0, +sy || 0),
-      snap: (wx, wy) => snap(+wx || 0, +wy || 0), get sq() { return G().sq; } }),
+      snap: (wx, wy, sz) => snap(+wx || 0, +wy || 0, +sz || 1), get sq() { return G().sq; }, get type() { return gType(); } }),
     view: Object.freeze({ get: () => ({ x: st.view.x, y: st.view.y, z: st.view.z }), on: fn => { if (typeof fn !== 'function') return () => {}; viewSubs.add(fn); return () => viewSubs.delete(fn); } }),
     fx: Object.freeze({ on: fxOn, emit: (type, d) => { if (typeof type === 'string' && /^[a-z][a-z0-9:-]{0,31}$/.test(type)) fxEmit(type, d); } }),
     state: stateCopy,
