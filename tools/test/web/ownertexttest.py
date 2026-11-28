@@ -5,7 +5,8 @@
 # can't be subscribed to at all, #216: checked below.) Also: the owner and the
 # superuser get the sheet as stored, the stored copy never changes, and a list of several sheets still carries no
 # one else's data (unchanged, pb_hooks/ddb.pb.js).
-# Own accounts (otp1, otq1), invented D&D Beyond ids 900000001 and 900000003 (saved answers, tools/test/fixtures/ddb).
+# Players in the sheet's own D&D Beyond campaign (a verified character in it, or its proven DM) get the full text
+# (Menno, 27 Nov). Own accounts (otp1, otq1, otr1, otd1), invented D&D Beyond ids 900000001 and 900000003 (saved answers, tools/test/fixtures/ddb).
 # Run: python3 tools/test/web/ownertexttest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
 import json, urllib.request, urllib.error, urllib.parse, sys, threading, queue
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
@@ -61,6 +62,37 @@ s,v = req('GET',C+cp['id'])
 check('signed out: no paid text either way', not paid(v), [s, v])
 s,v = req('GET',C+cp['id'],tok=SU); check('the superuser gets the sheet as stored', s==200 and paid(v.get('data')), v)
 s,v = req('GET',C+cp['id'],tok=tp); check('the stored sheet didn\'t change from being viewed', s==200 and v['data'] == sheet(900000001,'P'), v)
+
+# ── The sheet's own D&D Beyond campaign (Menno, 27 Nov: option 2) ─────────────────────
+# P's character 900000001 is in campaign 900200001 (Saltreach Crossing, the saved answer); so is 900000002. A player
+# whose own VERIFIED character is in it, and the campaign table's DM, get the full text; an unverified one doesn't.
+req('PATCH',C+cp['id'],{'verified':True},SU)
+(tr,ir) = user('otr1')
+s,cr = req('POST','/api/collections/characters/records',{'ddb_id':900000002,'owner':ir,'data':{'id':900000002},'visibility':'private'},tr)
+check('setup: R adds 900000002, in the same campaign', s==200 and cr.get('campaign')=='900200001', cr)
+s,v = req('GET',C+cp['id'],tok=tr); check('R, not verified yet: still the note (anyone can add a public D&D Beyond sheet)', s==200 and stripped(v.get('data')), v)
+req('PATCH',C+cr['id'],{'verified':True},SU)
+s,v = req('GET',C+cp['id'],tok=tr); check('R verified in the same campaign: the full text, as D&D Beyond\'s content sharing shows it', s==200 and paid(v.get('data')) and NOTE not in json.dumps(v.get('data'), ensure_ascii=False), v)
+req('PATCH',C+cq['id'],{'verified':True},SU)
+s,v = req('GET',C+cp['id'],tok=tq); check('Q, verified but not in this campaign, still gets the note', s==200 and stripped(v.get('data')), v)
+(td,idm) = user('otd1')
+# D first sits as DM of another campaign's table: that gives nothing here
+s,o = req('POST','/api/collections/tables/records',{'kind':'campaign','campaign':'900200777','name':'Elsewhere','dm':idm},SU)
+s,v = req('GET',C+cp['id'],tok=td); check('the DM of another campaign: still the note', s==200 and stripped(v.get('data')), v)
+if o.get('id'): req('DELETE','/api/collections/tables/records/'+o['id'],tok=SU)
+# then takes the DM seat of the sheet's campaign table (verifying P made it, syncMembership); handed back after,
+# whatever happens in between
+s,l = req('GET','/api/collections/tables/records?filter='+urllib.parse.quote('kind = "campaign" && campaign = "900200001"'),tok=SU)
+had = l['items'][0] if s==200 and l.get('items') else None
+check('setup: the campaign\'s table exists', had, l)
+if had:
+    try:
+        s,t = req('PATCH','/api/collections/tables/records/'+had['id'],{'dm':idm},SU); check('setup: D is the campaign table\'s DM', s==200, t)
+        s,v = req('GET',C+cp['id'],tok=td); check('the campaign\'s DM: the full text', s==200 and paid(v.get('data')), v)
+    finally: req('PATCH','/api/collections/tables/records/'+had['id'],{'dm':had.get('dm','')},SU)
+req('PATCH',C+cr['id'],{'verified':False},SU)
+s,v = req('GET',C+cp['id'],tok=tr); check('R un-verified again: back to the note', s==200 and stripped(v.get('data')), v)
+req('DELETE',C+cr['id'],tok=SU)
 
 # ── Live updates ──────────────────────────────────────────────────────────────
 # No page may subscribe to a character (server/realtime_guard.go, #216), so no live update of a sheet reaches anyone.

@@ -57,6 +57,15 @@ function png(w, h, px) {   // an RGBA PNG made here
   ok('Cancel uploads nothing', none.s === 200 && none.j.items.length === 0, none.j);
   ok('…and the focus goes back to the picture button', await d.evaluate(() => document.activeElement && document.activeElement.id === 'foepicup'));
 
+  // #441: the panel repaints while the file chooser is open (here: Add attack; at a table, the fight's sync or the
+  // pictures loading). The pick must still open the dialog, not go to a file field the repaint threw away.
+  const [chooser] = await Promise.all([d.waitForEvent('filechooser'), d.click('#foepicup')]);
+  await d.click('#foeaddatk'); await d.waitForSelector('#foean0');
+  await chooser.setFiles(onWhite);
+  ok('a picture picked while the panel repainted still opens the dialog (#441)', await d.waitForSelector('dialog.bgdlg[open]', { timeout: 5000 }).then(() => true, () => false));
+  if (await d.$('dialog.bgdlg[open]')) { await d.click('[data-bg=cancel]'); await d.waitForSelector('dialog.bgdlg', { state: 'detached' }); }
+  await d.click('#foecancel'); await d.click('[data-foeedit="gob1"]'); await d.waitForSelector('#foepicup');   // Cancel drops the unsaved attack row
+
   // a picture on white: remove, undo, remove, use
   await d.setInputFiles('#foepicfile', onWhite); await d.waitForSelector('dialog.bgdlg[open]');
   const alphaAt = (fx, fy) => d.evaluate(([fx, fy]) => { const c = document.querySelector('.bgdlg canvas'); return c.getContext('2d').getImageData(Math.floor(c.width * fx), Math.floor(c.height * fy), 1, 1).data[3]; }, [fx, fy]);

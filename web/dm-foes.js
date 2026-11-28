@@ -303,6 +303,12 @@
 
     // ── the fight ──
     const F = tid => st.f[tid] || (st.f[tid] = { v: 0, dirty: false, on: false });
+    // this tab's id on its fight saves: a save sent again after a lost answer never gets its own change laid twice by
+    // the server's merge of older saves (#460, table_utils keepChanges). Kept in sessionStorage so a reload of the
+    // same tab (which resends the unsent change on its old version) stays the same sender; a second tab gets its own
+    // id, so its stale copy still takes the first tab's changes (batch w review).
+    const SRC = (() => { const mk = () => Math.random().toString(36).slice(2, 12).padEnd(6, '0');
+      try { let s = sessionStorage.getItem('dm-foes-src'); if (!/^[a-z0-9]{4,16}$/.test(s || '')) { s = mk(); sessionStorage.setItem('dm-foes-src', s); } return s; } catch (_) { return mk(); } })();
     // the fight from the account becomes this device's (and the screen's, if this table is open)
     function takeFight(tid, fight, v){
       const f = cleanFight(fight); H.store.set('dm-foes-fight-' + tid, JSON.stringify(f));
@@ -311,11 +317,20 @@
     }
     // Damage the server merged into a save (sent: the fight as sent, back: as stored): each copy's HP lost on the way,
     // taken off the same copy in this device's newer fight (and the open screen's), never below 0
+    // …and (#460) each other field the server laid from another copy (the board's conditions, Hidden, a new name),
+    // while this device's copy still holds what it sent
     function landMerged(tid, sent, back){
-      const lost = {};
-      for (const c of (back && back.copies) || []) { const s = (sent.copies || []).find(x => x.id === c.id); if (s && +s.hp > +c.hp) lost[c.id] = +s.hp - +c.hp; }
-      if (!Object.keys(lost).length) return;
-      const hit = f => { for (const c of (f && f.copies) || []) if (lost[c.id]) c.hp = Math.max(0, (+c.hp || 0) - lost[c.id]); return f; };
+      const lost = {}, put = {}, J = v => JSON.stringify(v === undefined ? null : v);
+      for (const c of (back && back.copies) || []) {
+        const s = (sent.copies || []).find(x => x.id === c.id); if (!s) continue;
+        if (+s.hp > +c.hp) lost[c.id] = +s.hp - +c.hp;
+        for (const k of new Set(Object.keys(s).concat(Object.keys(c)))) if (k !== 'id' && k !== 'hp' && J(s[k]) !== J(c[k])) (put[c.id] = put[c.id] || {})[k] = [s[k], c[k]];
+      }
+      if (!Object.keys(lost).length && !Object.keys(put).length) return;
+      const hit = f => { for (const c of (f && f.copies) || []) {
+        if (lost[c.id]) c.hp = Math.max(0, (+c.hp || 0) - lost[c.id]);
+        for (const k of Object.keys(put[c.id] || {})) { const [was, now] = put[c.id][k]; if (J(c[k]) !== J(was)) continue; if (now === undefined) delete c[k]; else c[k] = now; }
+      } return f; };
       H.store.set('dm-foes-fight-' + tid, JSON.stringify(hit(cleanFight(getJ('dm-foes-fight-' + tid)))));
       if (S.tid === tid && S.fight) { hit(S.fight); H.repaint(); }
     }
@@ -351,7 +366,9 @@
       const x = F(tid), mine = getJ('dm-foes-fight-' + tid);
       if (r.id) listen(tid, r.id); else unlisten();
       takeFogged(tid, r.fogged);
-      if (!x.on && mine && r.fight) { const m = mergeFights(r.fight, mine); H.store.set('dm-foes-fight-' + tid, JSON.stringify(m)); if (S.tid === tid) { S.fight = m; H.repaint(); H.order(); } x.dirty = true; keep(); return fightSend(tid); }
+      // the merge starts from the account's fight, so it goes with that version (#460): a board change saved before it
+      // lands is then laid on it by the server, not undone
+      if (!x.on && mine && r.fight) { const m = mergeFights(r.fight, mine); H.store.set('dm-foes-fight-' + tid, JSON.stringify(m)); if (S.tid === tid) { S.fight = m; H.repaint(); H.order(); } x.v = r.v; x.on = true; x.dirty = true; keep(); return fightSend(tid); }
       if (x.dirty || (!r.fight && mine && cleanFight(mine).copies.length)) { x.dirty = true; keep(); return fightSend(tid); }
       if (r.fight && r.v !== x.v) takeFight(tid, r.fight, r.v);
     }
@@ -375,7 +392,7 @@
       try {
         // v: the version this device last had, so damage players landed meanwhile stays (map mode #248, foes.pb.js); not
         // before this device has met the account's fight (x.on), whose HP it then already holds (mergeFights)
-        const r = await H.api('/api/foes/fight', Object.assign({ table: tid, fight: fight || {} }, x.on ? { v: x.v } : {}));
+        const r = await H.api('/api/foes/fight', Object.assign({ table: tid, fight: fight || {}, src: SRC }, x.on ? { v: x.v } : {}));
         wait.fight[tid] = 0; x.v = r.v; x.on = true; x.stuck = false; if ((x.gen || 0) === gen) x.dirty = false; keep(); listen(tid, r.id); takeFogged(tid, r.fogged);
         // #356: the server reads the players' turn strip through the fight it has stored, and a fight save only takes
         // rows away. The order goes out at once, this save 400 ms later: an enemy just shown again (Hidden → shown) was
