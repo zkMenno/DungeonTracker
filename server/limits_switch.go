@@ -2,7 +2,8 @@
 // limits can be turned off, so the test suite stops waiting out "a fresh minute" (every test sends from 127.0.0.1, so
 // they all share one address's allowance). Turned off are PocketBase's own per-IP rules (the settings' rateLimits,
 // middleware "pbRateLimit") and this server's per-address upload counter (rateOK in portrait.go: portraits, board
-// maps, stickers, handouts, enemy pictures), and the support mail's per-server cap of 20 a day (#447). Per-account limits and the per-address lock-outs in the JS hooks (wrong
+// maps, stickers, handouts, enemy pictures), and the support mail's per-server cap of 20 a day (#447).
+// Per-account limits and the per-address lock-outs in the JS hooks (wrong
 // board codes, staff sign-in) stay on: they are what the security tests check, with invented addresses.
 //
 // Why it can't reach staging or live: it is decided once, when the server starts, from its start command and
