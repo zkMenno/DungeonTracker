@@ -842,13 +842,33 @@ async function exportData() {
     ]);
     // own pictures (#83) go in too, as data: addresses (portraitPicture), so the file holds everything we keep
     const withPics = characters.some(c => c.portrait) || enemyPictures.length ? await pb.files.getToken(own) : '';
+    // One picture as a data: address. Pictures share the per-address /api/account/ limit (60 a minute): a DM with
+    // 40+ stickers, scenes and handouts passes it, and each picture past it got a 429 and quietly went missing (#462).
+    // Now a 429 waits (the server's Retry-After, else 5, 10, 20 then 30 s) and tries again, saying it's still
+    // collecting; a picture that still won't come is counted, and the message after the download says how many.
+    // (The client paces itself rather than the route getting a limit of its own: no migration, and an export is rare.)
+    let missing = 0, done = 0;
+    const total = characters.filter(c => c.portrait).length + enemyPictures.filter(p => p.file).length
+      + feedback.reduce((n, f) => n + (Array.isArray(f.shots) ? f.shots.length : 0), 0)
+      + [[dm.scenes, 'maps'], [dm.stickers, 'file'], [dm.handouts, 'file'], [dm.maps, 'file']].reduce((n, [rows, k]) => n + rows.reduce((m, r) => m + (Array.isArray(r[k]) ? r[k].length : r[k] ? 1 : 0), 0), 0);
+    const wait = ms => new Promise(ok => setTimeout(ok, ms));
     const asData = async (rec, file, own) => {
       try {
-        const res = own ? await fetch(own, { headers: { Authorization: pb.authStore.token } }) : await fetch(pb.files.getURL(rec, file, { token: withPics }));
-        if (!res.ok) throw new Error('picture ' + res.status);   // never an error page saved as a picture
-        const b = await res.blob();
-        return await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(''); r.readAsDataURL(b); });
-      } catch (_) { return ''; }   // one picture that won't come doesn't stop the rest of the export
+        for (let tries = 0; ; tries++) {
+          const res = own ? await fetch(own, { headers: { Authorization: pb.authStore.token } }) : await fetch(pb.files.getURL(rec, file, { token: withPics }));
+          if (res.status === 429 && tries < 8) {
+            const after = parseInt(res.headers.get('Retry-After') || '', 10);
+            msg('{{plain:home.data.stillCollecting done=' + done + ' total=' + total + '}}');
+            await wait(after > 0 && after <= 120 ? after * 1000 : [5, 10, 20][tries] * 1000 || 30000);
+            continue;
+          }
+          if (!res.ok) throw new Error('picture ' + res.status);   // never an error page saved as a picture
+          const b = await res.blob();
+          const url = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(''); r.readAsDataURL(b); });
+          if (!url) throw new Error('picture unread');
+          done++; return url;
+        }
+      } catch (_) { missing++; done++; return ''; }   // one picture that won't come doesn't stop the rest of the export
     };
     for (const c of characters) if (c.portrait) c.portraitPicture = await asData(c, c.portrait);
     for (const p of enemyPictures) if (p.file) p.picture = await asData(p, p.file);
@@ -876,7 +896,8 @@ async function exportData() {
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     a.download = 'dungeon-tracker-' + (account.username || 'data') + '.json'; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    msg('{{plain:home.data.downloaded characters=' + (characters.length === 1 ? '{{plain:home.data.characterOne n=' + characters.length + '}}' : '{{plain:home.data.characterMany n=' + characters.length + '}}') + ' notes=' + (notes.length === 1 ? '{{plain:home.data.noteOne n=' + notes.length + '}}' : '{{plain:home.data.noteMany n=' + notes.length + '}}') + '}}');
+    const got = '{{plain:home.data.downloaded characters=' + (characters.length === 1 ? '{{plain:home.data.characterOne n=' + characters.length + '}}' : '{{plain:home.data.characterMany n=' + characters.length + '}}') + ' notes=' + (notes.length === 1 ? '{{plain:home.data.noteOne n=' + notes.length + '}}' : '{{plain:home.data.noteMany n=' + notes.length + '}}') + '}}';
+    msg(missing ? got + ' ' + (missing === 1 ? '{{plain:home.data.missingOne}}' : '{{plain:home.data.missingMany n=' + missing + '}}') : got, !!missing);
   } catch (e) { msg('{{plain:home.data.couldnTCollectYour}}', true); }
 }
 // Delete: say exactly what goes, email a code to the account's address (#453: someone holding a signed-in phone can't
