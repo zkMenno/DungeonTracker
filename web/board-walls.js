@@ -10,6 +10,8 @@
 //   • Doors: a small door mark at every door for everyone at the table (the DM sees the wall lines too; players and the
 //     table's screen see only the door marks: Menno, 28 Nov). A tap opens or closes it, on a locked map too; a locked
 //     door says "Locked" unless you're the DM. A door under fog doesn't show to players. A spectator sees no marks.
+//   • Map files (#482): a Universal VTT export (.dd2vtt, .uvtt, .df2vtt) dropped on the board or picked in Maps comes in
+//     with its walls, doors, lights and grid (importVtt below; the server: server/board_vtt.go).
 //   • 🔥 Light (a seated player whose character is on the map): the light their own token carries (Menno, 28 Nov).
 // Nothing here moves a token: walls never block moves (flexible rules). Reveal around heroes reads the walls on the
 // server. Wall edits and door taps are in the shared Undo (the board's ↶); stepText words its toast.
@@ -399,6 +401,68 @@
     }
   }
 
+  // ── Universal VTT map files (#482; the server's side: server/board_vtt.go) ─────────────────────────────
+  // A .dd2vtt, .uvtt or .df2vtt dropped on the board or picked in Maps: opened here, its picture shrunk to what a map
+  // upload takes (4096 px a side, 8 megapixels; WebP, else JPEG) so a 40 MB export still goes in, and sent to the map
+  // upload with the file's walls, doors, lights and grid (the "vtt" part, before the picture). The board's grid then
+  // follows the file's (the first map), or the new map is scaled to the board's squares (another map is there).
+  const VTT = /\.(?:dd2vtt|uvtt|df2vtt)$/i, VTT_MAX = 100 * 1024 * 1024, BODY_MAX = 10 * 1024 * 1024, EDGE = 4096, PIXELS = 8e6;
+  const isVtt = f => !!f && VTT.test(f.name || '');
+  function b64bytes(s) {   // base64 → bytes, in slices (a 40 MB string at once can fail on a phone)
+    const clean = s.replace(/^data:[^,]*,/, '').replace(/\s+/g, ''), out = new Uint8Array(Math.floor(clean.length * 3 / 4));
+    let n = 0;
+    for (let i = 0; i < clean.length; i += 4 * 65536) { const bin = atob(clean.slice(i, i + 4 * 65536)); for (let j = 0; j < bin.length; j++) out[n++] = bin.charCodeAt(j); }
+    return out.subarray(0, n);
+  }
+  const blobOf = (c, type, q) => new Promise(res => c.toBlob(b => res(b), type, q));
+  async function importVtt(file) {
+    if (!isDm() || st.busy) return;
+    if (file.size > VTT_MAX) { st.ctx.toast('{{plain:board.walls.vttTooBig}}', 'bad'); return; }
+    st.busy = true; st.ctx.toast('{{plain:board.walls.vttReading}}');
+    try {
+      let j; try { j = JSON.parse(await file.text()); } catch (_) { j = null; }
+      if (!j || typeof j !== 'object' || typeof j.image !== 'string' || !j.resolution) { st.ctx.toast('{{plain:board.walls.vttBad}}', 'bad'); return; }
+      let bmp; try { bmp = await createImageBitmap(new Blob([b64bytes(j.image)])); } catch (_) { st.ctx.toast('{{plain:board.walls.vttBad}}', 'bad'); return; }
+      const k = Math.min(1, EDGE / Math.max(bmp.width, bmp.height), Math.sqrt(PIXELS / (bmp.width * bmp.height)));
+      const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); if (bmp.close) bmp.close();
+      const data = JSON.stringify({ format: j.format, resolution: j.resolution, line_of_sight: j.line_of_sight || [], objects_line_of_sight: j.objects_line_of_sight || [], portals: j.portals || [], lights: j.lights || [] });
+      j = null;
+      let pic = null;
+      for (const q of [0.9, 0.8, 0.7]) {
+        pic = await blobOf(c, 'image/webp', q);
+        if (!pic || pic.type !== 'image/webp') pic = await blobOf(c, 'image/jpeg', q);   // a browser that can't make WebP
+        if (pic && pic.size + data.length < BODY_MAX - 32 * 1024) break;
+      }
+      if (!pic || pic.size + data.length >= BODY_MAX - 32 * 1024) { st.ctx.toast('{{plain:board.walls.vttTooBig}}', 'bad'); return; }
+      const fd = new FormData(); fd.append('vtt', data); fd.append('file', pic, pic.type === 'image/webp' ? 'map.webp' : 'map.jpg');
+      st.ctx.toast('{{plain:board.maps.uploading}}');
+      const res = await fetch('/api/board/map/' + st.ctx.tid, { method: 'POST', body: fd, headers: { Authorization: st.ctx.pb.authStore.token } });
+      const r = await res.json().catch(() => ({}));
+      if (!res.ok) { st.ctx.toast(r.message || '{{plain:board.msg.notSent}}', 'bad'); return; }
+      // the grid: the file's squares, or the map scaled to the board's (a map is already there)
+      const v = r.vtt || {}, ppg = +v.sq || 0, others = st.maps.filter(m => m.id !== r.id).length;
+      if (ppg > 0) {
+        const body = {};
+        if (!others && ppg >= 20 && ppg <= 400) { const sq = Math.round(ppg); body.grid = { sq, ox: 0, oy: 0, show: S().grid.show !== false }; body.maps = [{ id: r.id, scale: sq / ppg }]; }
+        else body.maps = [{ id: r.id, scale: Math.min(20, Math.max(0.05, (S().grid.sq || 100) / ppg)) }];
+        try { await send('layout', body); } catch (_) { /* the map is in; the DM sets the grid by hand */ }
+      }
+      try { await send('layout', {}); } catch (_) { /* touches the board, so every board reads the maps again */ }
+      if (st.ctx.readMaps) await st.ctx.readMaps();
+      await readMaps();
+      const msg = '{{plain:board.walls.vttDone walls=' + Math.max(0, (+v.walls || 0) - (+v.doors || 0)) + ' doors=' + (+v.doors || 0) + ' lights=' + (+v.lights || 0) + '}}';
+      st.ctx.toast(+v.of > +v.walls ? msg + ' ' + '{{plain:board.walls.vttKept n=' + (+v.walls || 0) + ' of=' + (+v.of || 0) + '}}' : msg);
+    } catch (_) { st.ctx.toast('{{plain:board.msg.notSent}}', 'bad'); }
+    finally { st.busy = false; }
+  }
+  // before web/board.js's own picker and drop (capture): a map file is ours, a picture stays theirs
+  function vttHooks() {
+    const f = $('#bfile'); if (f && !/dd2vtt/.test(f.accept || '')) f.accept = (f.accept ? f.accept + ',' : '') + '.dd2vtt,.uvtt,.df2vtt';
+    document.addEventListener('change', e => { if (e.target && e.target.id === 'bfile' && isVtt(e.target.files && e.target.files[0])) { e.stopImmediatePropagation(); importVtt(e.target.files[0]); } }, true);
+    document.addEventListener('drop', e => { const x = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (isVtt(x) && isDm()) { e.preventDefault(); e.stopImmediatePropagation(); importVtt(x); } }, true);
+  }
+
   // The toast for an Undo or Redo of a wall entry (web/board.js stepText asks)
   function stepText(dir, e, who) {
     const w = who || '?';
@@ -413,6 +477,7 @@
     const r = await readBoard();
     mount2();
     if (st.bid) { try { await ctx.pb.collection('boards').subscribe(st.bid, ev => { if (ev && ev.record) takeBoard(ev.record); }); } catch (_) { /* the reconnect reads again */ } }
+    vttHooks();
     const stage = $('#bstage');
     if (stage) { stage.addEventListener('pointerdown', onDown, true); addEventListener('pointerup', onUp, true); addEventListener('pointercancel', e => downs.delete(e.pointerId), true); }
     B.view.on(zoomVars);

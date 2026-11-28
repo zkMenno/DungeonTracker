@@ -1,0 +1,205 @@
+// Universal VTT map files (#482; server/board_vtt.go). Why: a DM's Dungeondraft or Dungeon Alchemist export is the
+// fastest way to a map with walls and doors, and what the server stores from it is what every board draws and the fog
+// of war's sight uses, so the walls must land on the right pixels of the stored picture, the caps must hold, and a file
+// that isn't one must be refused with a clear message, never half stored. Fixtures: testdata/vtt (README there).
+// Run: cd server && go test -run Vtt .
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"mime/multipart"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+)
+
+// the data part as the page sends it: the file without its picture
+func vttData(t *testing.T, name string) []byte {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/vtt/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(raw, &m); err != nil {
+		t.Fatal(err)
+	}
+	delete(m, "image")
+	b, _ := json.Marshal(m)
+	return b
+}
+
+func segs(o *vttOut, k string) [][]int {
+	var out [][]int
+	for _, w := range o.Walls {
+		if w["k"] == k {
+			out = append(out, w["a"].([]int))
+		}
+	}
+	return out
+}
+
+func has(list [][]int, a []int) bool {
+	for _, x := range list {
+		if fmt.Sprint(x) == fmt.Sprint(a) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestVttFormats(t *testing.T) {
+	for _, c := range []struct {
+		file          string
+		walls, lights int
+		door          string
+	}{{"room.dd2vtt", 10, 2, "c"}, {"room.uvtt", 10, 2, "o"}, {"room.df2vtt", 6, 0, "c"}} {
+		o, err := parseVtt(vttData(t, c.file), 500, 400)
+		if err != nil {
+			t.Fatalf("%s: %v", c.file, err)
+		}
+		if o.Sq != 50 {
+			t.Errorf("%s: a square is %v px, want 50 (pixels_per_grid)", c.file, o.Sq)
+		}
+		if n := len(segs(o, "w")); n != c.walls || o.Doors != 1 || o.Kept != c.walls+1 || o.Of != c.walls+1 {
+			t.Errorf("%s: %d walls, %d doors, kept %d of %d; want %d and 1", c.file, n, o.Doors, o.Kept, o.Of, c.walls)
+		}
+		// the dividing wall from square 5,0 to 5,3, in picture pixels; the door from 5,3 to 5,4 (map origin taken off)
+		if !has(segs(o, "w"), []int{250, 0, 250, 150}) || !has(segs(o, "d"), []int{250, 150, 250, 200}) {
+			t.Errorf("%s: walls not on the picture's pixels: %v", c.file, o.Walls)
+		}
+		for _, w := range o.Walls {
+			if w["k"] == "d" && w["s"] != c.door {
+				t.Errorf("%s: the door is %v, want %s (closed: false = open)", c.file, w["s"], c.door)
+			}
+		}
+		if len(o.Lights) != c.lights {
+			t.Errorf("%s: %d lights, want %d", c.file, len(o.Lights), c.lights)
+		}
+		if c.lights > 0 {
+			l := o.Lights[0]
+			if l["x"] != 100 || l["y"] != 100 || l["d"] != 6.0 || l["b"] != 3.0 {
+				t.Errorf("%s: a light of range 4 squares at 2,2: %v, want 100,100, 6 m dim, 3 m bright", c.file, l)
+			}
+		}
+	}
+}
+
+// the page shrank the picture: the walls shrink with it
+func TestVttScaled(t *testing.T) {
+	o, err := parseVtt(vttData(t, "room.dd2vtt"), 250, 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.Sq != 25 || !has(segs(o, "w"), []int{125, 0, 125, 75}) {
+		t.Errorf("half-size picture: square %v, walls %v", o.Sq, segs(o, "w"))
+	}
+}
+
+// what the server stores is what pb_hooks/board_walls.js accepts: ids of 4 to 8 letters or digits, whole pixels on the picture
+func TestVttStoredShape(t *testing.T) {
+	o, _ := parseVtt(vttData(t, "many.dd2vtt"), 500, 400)
+	seen := map[string]bool{}
+	for _, w := range append(append([]map[string]any{}, o.Walls...), o.Lights...) {
+		id := w["i"].(string)
+		if len(id) < 4 || len(id) > 8 || strings.Trim(id, "abcdefghijklmnopqrstuvwxyz0123456789") != "" || seen[id] {
+			t.Errorf("bad or double id %q", id)
+		}
+		seen[id] = true
+	}
+}
+
+func TestVttCaps(t *testing.T) {
+	o, err := parseVtt(vttData(t, "many.dd2vtt"), 500, 400)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.Kept != 400 || o.Of != 606 || o.Doors != 1 {
+		t.Errorf("605 walls (the pillar too) and a door: kept %d of %d (%d doors), want 400 of 606 with the door", o.Kept, o.Of, o.Doors)
+	}
+	if !has(segs(o, "w"), []int{0, 0, 500, 400}) {
+		t.Error("the longest wall wasn't kept")
+	}
+	if len(o.Lights) != 40 || o.LOf != 50 {
+		t.Errorf("50 lights: kept %d of %d, want 40", len(o.Lights), o.LOf)
+	}
+	// too many points: refused as too big, nothing kept
+	var m map[string]any
+	_ = json.Unmarshal(vttData(t, "room.dd2vtt"), &m)
+	long := make([]map[string]float64, vttMaxPoints+1)
+	for i := range long {
+		long[i] = map[string]float64{"x": float64(i%10) + .1, "y": 1}
+	}
+	m["line_of_sight"] = []any{long}
+	b, _ := json.Marshal(m)
+	if len(b) <= vttMaxBytes {
+		if _, err := parseVtt(b, 500, 400); !errors.Is(err, errVttBig) {
+			t.Errorf("50,001 points: %v, want errVttBig", err)
+		}
+	}
+	if _, err := parseVtt(bytes.Repeat([]byte(" "), vttMaxBytes+1), 500, 400); !errors.Is(err, errVttBad) {
+		t.Errorf("over 2 MB of data: %v, want refused", err)
+	}
+}
+
+func TestVttBadFiles(t *testing.T) {
+	good := vttData(t, "room.dd2vtt")
+	edit := func(f func(m map[string]any)) []byte {
+		var m map[string]any
+		_ = json.Unmarshal(good, &m)
+		f(m)
+		b, _ := json.Marshal(m)
+		return b
+	}
+	res := func(m map[string]any) map[string]any { return m["resolution"].(map[string]any) }
+	for name, src := range map[string][]byte{
+		"not JSON":                   []byte("PNG\x89 not a map"),
+		"an empty file":              {},
+		"a list":                     []byte("[1,2,3]"),
+		"no pixels_per_grid":         edit(func(m map[string]any) { delete(res(m), "pixels_per_grid") }),
+		"a grid of 2 px":             edit(func(m map[string]any) { res(m)["pixels_per_grid"] = 2 }),
+		"no map size":                edit(func(m map[string]any) { delete(res(m), "map_size") }),
+		"a picture of another shape": edit(func(m map[string]any) { res(m)["map_size"] = map[string]any{"x": 10, "y": 20} }),
+		"a wall point as text": edit(func(m map[string]any) {
+			m["line_of_sight"] = []any{[]any{map[string]any{"x": "a", "y": 1}, map[string]any{"x": 2, "y": 2}}}
+		}),
+		"a wall point missing y": edit(func(m map[string]any) {
+			m["line_of_sight"] = []any{[]any{map[string]any{"x": 1}, map[string]any{"x": 2, "y": 2}}}
+		}),
+	} {
+		if _, err := parseVtt(src, 500, 400); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+// the upload's parts: the data before the picture; an upload without it is an ordinary map
+func TestVttUploadParts(t *testing.T) {
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	f, _ := mw.CreateFormField("vtt")
+	_, _ = f.Write(vttData(t, "room.dd2vtt"))
+	p, _ := mw.CreateFormFile("file", "map.webp")
+	_, _ = p.Write([]byte("picture"))
+	mw.Close()
+	r := httptest.NewRequest("POST", "/api/board/map/x", &body)
+	r.Header.Set("Content-Type", mw.FormDataContentType())
+	vtt, file, err := readMapUploadVtt(r)
+	if err != nil || string(file) != "picture" || len(vtt) == 0 {
+		t.Fatalf("parts: %v %q %d", err, file, len(vtt))
+	}
+	body.Reset()
+	mw = multipart.NewWriter(&body)
+	f, _ = mw.CreateFormField("vtt")
+	_, _ = f.Write(bytes.Repeat([]byte("x"), vttMaxBytes+1))
+	mw.Close()
+	r = httptest.NewRequest("POST", "/api/board/map/x", &body)
+	r.Header.Set("Content-Type", mw.FormDataContentType())
+	if _, _, err := readMapUploadVtt(r); !errors.Is(err, errVttBig) {
+		t.Errorf("a 2 MB data part: %v, want errVttBig", err)
+	}
+}
