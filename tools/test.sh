@@ -297,6 +297,7 @@ elif [ -x "$PB_BIN" ]; then
   t foeshardtest "DM's stored fight hardening (rate limit first; deleted when the DM seat changes hands or the DM steps down)" python3 tools/test/web/foeshardtest.py "$B"
   t foesunchangedtest "DM's enemy saves that change nothing write nothing (#171)" python3 tools/test/web/foesunchangedtest.py "$B"
   t foesstaletest "DM's fight saves on an older version keep the board's changes (server: two DM copies, a resend never lays itself twice; #460)" python3 tools/test/web/foesstaletest.py "$B"
+  t opscanarytest "restore canary (server: ops_canary superuser-only, one record restorecanary01, safe to run twice, down removes it; #461)" python3 tools/test/web/opscanarytest.py "$B"
   t livepingtest "live pings per character (server: only the topic's clients that may read the note or enemy type, no content; #110)" python3 tools/test/web/livepingtest.py "$B"
   t slowbodytest "slow senders hold no JS gate slot (server: 40 unfinished posts, saves still answer; pentest #216)" python3 tools/test/web/slowbodytest.py "$B"
   t slowuploadtest "big uploads on a slow line arrive whole (server: 10 MB map, enemy picture, art candidate at 3 Mbit/s; #311)" python3 tools/test/web/slowuploadtest.py "$B"
