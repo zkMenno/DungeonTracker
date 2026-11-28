@@ -69,6 +69,7 @@
     "couldnTPickA": "Couldn’t pick a username. Try again.",
     "badCharacterId": "That character link doesn’t look right. It looks like dndbeyond.com/characters/12345678.",
     "lotsOfPlayersAre": "Lots of players are syncing right now.",
+    "rulesOwnerOnly": "Rules text shows only to the sheet’s owner.",
     "dndBeyondDidnT": "D&D Beyond didn’t answer just now. Try again in a minute.",
     "thisCharacterSheetIsn": "This character sheet isn’t public yet. On D&D Beyond, open your character and go to Manage → Character Settings → Character Privacy (scroll all the way down) and pick Public. Then try again.",
     "dndBeyondCanT": "D&D Beyond can’t find that character. Check the link: it looks like dndbeyond.com/characters/12345678.",

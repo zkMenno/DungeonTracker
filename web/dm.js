@@ -837,8 +837,9 @@
   // ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────
   (async () => {
     if (!pb.authStore.isValid) { location.href = '/?next=' + encodeURIComponent('/dm.html'); return; }
-    window.claimLocal(pb.authStore.record && pb.authStore.record.id);   // another account's saved foes: gone first (#47)
-    try { await pb.collection('users').authRefresh({ requestKey: null }); }
+    // another account's saved foes: gone first (#47); its unsent ones wait for the home page's question (#405 item 7)
+    if (!window.claimLocal(pb.authStore.record && pb.authStore.record.id)) { location.replace('/'); return; }
+    try { await window.loginCheck(pb); }
     catch (e) { if (window.loginGone ? window.loginGone(e) : e && (e.status === 401 || e.status === 403 || e.status === 404)) { window.forcedOut(pb); location.href = '/?next=' + encodeURIComponent('/dm.html'); return; } }
     await loadTables();
   })();

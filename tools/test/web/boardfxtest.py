@@ -94,11 +94,15 @@ s, r = req('POST', '/api/board/redo', {'table': T}, tb); f = [x for x in r['boar
 check('…and Redo moves it again', s == 200 and f.get('x') == 12, r)
 s, r = fx(ta, 'place', fx={'sp': 'Burning Hands', 'by': A, 'sh': 'cone', 'a': 3, 'x': 6, 'y': 5, 'd': 0, 'i': True}); CONE = r['board']['fx'][-1]['id'] if s == 200 else ''
 s, r = fx(tb, 'move', id=CONE, d=90); check('a cone is aimed (rotated) by anyone', s == 200 and [x for x in r['board']['fx'] if x['id'] == CONE][0]['d'] == 90, r)
+aiming = lambda: req('GET', '/api/collections/boards/records/' + BID, tok=SU)[1].get('aiming')   # hidden: superuser only
+check('…the board is flagged as aiming while it is (#399: the minute\'s check reads only flagged boards)', aiming() is True, aiming())
+check('…and players don\'t see the flag (hidden)', 'aiming' not in view(tb), view(tb).keys())
 s, r = fx(ta, 'move', id='enosuchfx', x=1); check('moving an effect that isn\'t there: 400', s == 400, r)
 
 # ── Removing: the caster their own, the DM any ─────────────────────────────────────────
 s, r = fx(tb, 'remove', id=F1); check('another player can\'t remove Pip\'s fog', s == 400 and F1 in ids(), r)
 s, r = fx(ta, 'remove', id=CONE); check('the caster removes their own (an aiming guide, after the roll)', s == 200 and CONE not in ids(), r)
+check('…and the flag goes with the last aim', aiming() is False, aiming())
 DARK = [x['id'] for x in fxs() if x['sp'] == 'Darkness'][0]
 s, r = fx(ta, 'remove', id=DARK); check('…a player can\'t remove the DM\'s', s == 400)
 s, r = fx(td, 'remove', id=DARK); check('the DM removes any', s == 200 and DARK not in ids(), r)
@@ -178,5 +182,11 @@ s, r = req('POST', '/api/board/undo', {'table': T}, td); check('…and Undo can\
 s, r = req('DELETE', '/api/collections/characters/records/' + A, tok=ta)
 check('a character deleted (its seat goes with it) takes its effects and summons too', wait(lambda: not [x for x in fxs() if x['by'] == A] and not summons()), [s, fxs(), summons()])
 
+# ── An aiming guide untouched for a minute ends by itself (the board-fx-aim cron, every minute; #399) ──────────
+# The aim is written as if placed two minutes ago (the superuser, past the routes), so the next minute's run ends it.
+old = [x for x in fxs() if not x.get('i')] + [{'id': 'eaimold', 'sp': 'Fireball', 'by': 'dm', 'sh': 'sphere', 'a': 4, 'x': 3, 'y': 3, 'i': True, 'at': int(time.time() * 1000) - 120000}]
+s, r = req('PATCH', '/api/collections/boards/records/' + BID, {'fx': old}, SU)
+check('(an old aim written, the board flagged)', s == 200 and aiming() is True, [s, r])
+check('the minute\'s check ends an aim untouched for a minute, and the flag goes', wait(lambda: 'eaimold' not in ids() and aiming() is False, 75), [ids(), aiming()])
 print('\nall passed' if ok else '\nSOMETHING FAILED')
 sys.exit(0 if ok else 1)

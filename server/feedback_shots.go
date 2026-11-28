@@ -20,7 +20,7 @@
 // metadata, so no location, camera, date or comments survive (tested: tools/test/web/feedbacktest.py).
 // Limits: shotPerWindow tries at a note with screenshots per shotWindow per account and twice that per address (an
 // IPv6 /64 as one), one
-// upload at a time per account and address (joinLine, shared with portraits), and the body read within 20 s before
+// upload at a time per account and address (joinLine, shared with portraits), and the body read within 2 minutes (shotReadBy) before
 // the working slot, so a stalled sender only holds its own place in the line.
 //
 // The note is saved with app.Save here, so it gets the collection's field checks (kind, text length, email) and the
@@ -40,7 +40,9 @@ import (
 	"image/draw"
 	"image/jpeg"
 	"io"
+	"net"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -195,6 +197,17 @@ func readShotForm(r *http.Request) (map[string]string, [][]byte, error) {
 	}
 }
 
+// shotReadBy: how long the screenshots have to arrive. Two minutes, as Caddy gives an upload on the live server: 8 MB
+// on a 3 Mbit/s line takes about 22 s, past the 20 s this used to be, so the shots failed with a 400 (#396). A
+// variable only for tests.
+var shotReadBy = 2 * time.Minute
+
+// readTimedOut: the body stopped coming before its read deadline (a 408, "try again", not the 400 of a broken form)
+func readTimedOut(err error) bool {
+	var ne net.Error
+	return err != nil && (errors.Is(err, os.ErrDeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()))
+}
+
 // sendShots: POST /api/feedback/shots (see the header)
 func sendShots(e *core.RequestEvent) error {
 	if e.Auth == nil || e.Auth.Collection().Name != "users" {
@@ -227,11 +240,13 @@ func sendShots(e *core.RequestEvent) error {
 		return e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
 	}
 	rc := http.NewResponseController(e.Response)
-	_ = rc.SetReadDeadline(time.Now().Add(20 * time.Second))
+	_ = rc.SetReadDeadline(time.Now().Add(shotReadBy))
 	fields, shots, err := readShotForm(e.Request)
 	_ = rc.SetReadDeadline(time.Time{})
 	var tooBig *http.MaxBytesError
 	switch {
+	case readTimedOut(err):
+		return e.Error(http.StatusRequestTimeout, serverTexts["shotSlow"], nil)
 	case errors.As(err, &tooBig) || errors.Is(err, errUploadTooBig):
 		return e.Error(http.StatusRequestEntityTooLarge, serverTexts["shotTooBig"], nil)
 	case errors.Is(err, errTooManyShots):

@@ -99,10 +99,12 @@
     all.setAttribute('aria-pressed', String(!openAll));
   }
   all.addEventListener('click', () => { const o = all.dataset.do === 'open'; secs.filter(x => !x.s.hidden).forEach(x => setOpen(x, o)); });
+  // an address's #part as text; a broken %-escape (a pasted or typed link, #396: URIError) is taken as it is
+  const undo = h => { try { return decodeURIComponent(h); } catch (_) { return h; } };
   // a chip, a contents link, a "see Sync" link in the text: open there without adding a history entry (Back stays one step)
   document.addEventListener('click', e => {
     const a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a || e.defaultPrevented) return;
-    const id = decodeURIComponent(a.getAttribute('href').slice(1));
+    const id = undo(a.getAttribute('href').slice(1));
     if (id === 'feedback') { e.preventDefault(); if (window.openFeedback) window.openFeedback('idea'); return; }
     if (!id || !document.getElementById(id)) return;
     e.preventDefault(); history.replaceState(null, '', '#' + id); reveal(id, true);
@@ -195,7 +197,7 @@
   });
 
   // an address with #section or #subheading (a "?" on the sheet, a shared link) opens its section
-  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id) reveal(id, false); };
+  const fromHash = () => { const id = undo(location.hash.slice(1)); if (id) reveal(id, false); };
   addEventListener('hashchange', fromHash);
   ready = true;
   if (box.value) run();   // a value the browser kept after going back

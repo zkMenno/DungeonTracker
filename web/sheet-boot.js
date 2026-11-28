@@ -20,6 +20,9 @@ const ASSET_V = /*__ASSET_V__*/{};
 // Add a file's content hash to its path (?v= or &v=); unchanged for a path the map doesn't know.
 const withV = p => ASSET_V[p] ? p + (p.includes('?') ? '&' : '?') + 'v=' + ASSET_V[p] : p;
 window.withV = withV;
+// window.loginCheck (web/sw-register.js) guards against a late answer after an account switch; a page paired with an
+// older cached sw-register.js falls back to the plain check (independent review, 27 Nov)
+const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.collection('users').authRefresh(Object.assign({ requestKey: null }, o));
 
 // ── Open the sheet ─────────────────────────────────────────────────────────────────────────────────────────
 // Sign in, find the character, put its data in the page, set window.SHEET / window.claude, then load the engine.
@@ -48,14 +51,16 @@ window.withV = withV;
   // login, which isValid just found unexpired. The refresh's answer is still waited for before anything else
   // happens: only a login the server refuses (401/403/404) is dropped and sends the player to sign in; a 429 or a
   // restart keeps it (window.loginGone, sw-register.js).
-  const refreshed = pb.collection('users').authRefresh(quick(4000)).then(() => null, e => e);
+  const refreshed = loginCheck(pb, quick(4000)).then(() => null, e => e);
   const signedOut = async () => { const e = await refreshed; if (!e || !window.loginGone(e)) return false;
     window.forcedOut(pb); location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return true; };
 
   // find the character (and keep a copy of your own for offline use, window.sheetCache in web/sw-register.js);
   // offline or slow, fall back to the copy this address showed last
   const me = pb.authStore.record && pb.authStore.record.id;
-  window.claimLocal(me);   // another account's copies on this device are wiped before any is used (#47)
+  // another account's copies on this device are wiped before any is used (#47); its unsent changes wait for the home
+  // page's question (#405 item 7), so the sheet goes there first
+  if (!window.claimLocal(me)) { location.replace('/'); return; }
   const route = location.pathname.match(/^\/(?:([a-z0-9_-]{3,20})\/)?(\d{4,12})\/?$/);   // [, username?, D&D Beyond id]
   // ?copy=1: a private copy of someone's sheet (playCopy). Only on /<username>/<id>: /<id> is your own sheet.
   if (route && route[1] && new URLSearchParams(location.search).get('copy') === '1') { if (await signedOut()) return; return playCopy(pb, me, route, app, fail, offline, quick); }
@@ -613,7 +618,7 @@ function offlineBadge() {
       t.textContent = '{{plain:common.sheetLoad.signInToSave}}'; btn.type = 'button'; btn.className = 'offre'; btn.textContent = '{{plain:common.sheetLoad.signInButton}}';
       // (signed in again in another tab meanwhile: the login holds, so this tab just reloads and sends what waited)
       btn.onclick = async () => { const pb = window.SHEET && window.SHEET.pb;
-        try { if (pb) { await pb.collection('users').authRefresh({ requestKey: null }); location.reload(); return; } } catch (_) {}
+        try { if (pb) { await loginCheck(pb); location.reload(); return; } } catch (_) {}
         try { window.forcedOut(pb); } catch (_) {} location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); };
       b.append(t, btn); }
       b.hidden = false; requestAnimationFrame(fit); return; }
@@ -683,7 +688,7 @@ function sheetDb(pb, ch, me, mine) {
     if (held) return 'held';
     if (!e || ![400, 401, 403, 404].includes(e.status)) return '';
     if (Date.now() - loginOkAt < 60000) return '';
-    try { await pb.collection('users').authRefresh({ requestKey: null }); loginOkAt = Date.now(); return ''; }
+    try { await loginCheck(pb); loginOkAt = Date.now(); return ''; }
     catch (e2) {
       if (!window.loginGone(e2)) return e2 && e2.status && e2.status < 500 && e2.status !== 429 ? '' : 'retry';
       held = true; try { dispatchEvent(new CustomEvent('dt-signin')); } catch (_) {}

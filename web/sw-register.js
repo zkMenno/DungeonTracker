@@ -225,7 +225,19 @@ if (/^staging\./.test(location.hostname)) addEventListener('DOMContentLoaded', (
 // A failed login refresh throws the saved login away only when the server says the login itself is no good (401, 403,
 // or the account is gone: 404). Anything else (offline, a timeout, 429 too many requests, 5xx while a deploy restarts
 // the server) keeps it: the page goes on with what it has and tries again later.
-window.loginGone = e => !!(e && (e.status === 401 || e.status === 403 || e.status === 404));
+// A refusal that came back after the saved login changed (signed out, or another account signed in while the check was
+// on its way: e.switched, set by loginCheck below) is about the old login, so it never signs anyone out (#405 items 4-5).
+window.loginGone = e => !!(e && !e.switched && (e.status === 401 || e.status === 403 || e.status === 404));
+// loginCheck(pb, opts) → the server's answer: the login check every page uses, by hand rather than the SDK's authRefresh(),
+// which saves its answer whenever it arrives, so a late answer put account X's login back over Y's after a switch in
+// the same browser (#388, #405). The answer is kept only while the saved login is still the one it checked; an error
+// that arrives after a switch carries e.switched. opts go to pb.send (requestKey, signal).
+window.loginCheck = (pb, opts) => {
+  const tok0 = pb.authStore.token;
+  return pb.send('/api/collections/users/auth-refresh', Object.assign({ method: 'POST', requestKey: null }, opts || {}))
+    .then(r => { if (r && r.token && pb.authStore.token === tok0) pb.authStore.save(r.token, r.record); return r; },
+      e => { if (pb.authStore.token !== tok0 && e && typeof e === 'object') e.switched = true; throw e; });
+};
 
 // ── This device's copies of a player's data, and whose they are (#47, security audit Nov 2026, finding 5) ─────────
 // One wipe for every way out: the Sign out button (web/index.js), and every sign-out the app does by itself (a login
@@ -233,8 +245,10 @@ window.loginGone = e => !!(e && (e.status === 401 || e.status === 403 || e.statu
 // the next person on a shared phone or laptop can't read the last player's data, signed out or signed in as someone
 // else. Wiped: the offline copies of sheets (sheet-cache-, sheet-at-), the list, the last sheet, trackers and notes
 // kept here (…-play-…, …-notes-…, also those of shared and try-out sheets), unsent and failed notes, the DM's saved
-// foes, and the "Play a copy" copies of other players' sheets (copy-<handle>-<id>). Kept: the device's settings (looks,
-// light or dark, dice sets) and the app files. Nothing on the server changes.
+// foes, and the "Play a copy" copies of other players' sheets (copy-<handle>-<id>), the campaign names, board views,
+// the sync card's reminders and the "later" notes, and this tab's sessionStorage (#396). Kept: the device's settings
+// (looks, light or dark, dice sets, custom sounds: Menno 27 Nov, "settings all stay") and the app files. Nothing on
+// the server changes.
 // The account mark (localStorage dt-account: the record id of the account whose data this is) stays after every
 // sign-out, so whatever lands here afterwards (unsent changes kept, a save from another tab still open) is wiped as
 // soon as a different account signs in. It's only an id, never shown.
@@ -243,7 +257,8 @@ window.loginGone = e => !!(e && (e.status === 401 || e.status === 403 || e.statu
 //     same account signs back in, wiped if a different one does. Try-out sheets' trackers never count as unsent.
 //   forcedOut(pb): drop the login and wipe, keeping the unsent changes.
 //   claimLocal(me): call with the signed-in account's id before anything stored is drawn. Data of another account is
-//     wiped first, unsent changes included; then the device is marked as this account's.
+//     wiped first; then the device is marked as this account's. Its unsent changes go only once the player said so
+//     (claimPending, claimLocal(me, true): the home page asks, #405 item 7); until then claimLocal returns false.
 //     A device from before the mark (no dt-account, review 11 Nov): wiped whole only on positive evidence of another
 //     account (an offline sheet copy, which is only ever the owner's own, of another owner; a list with none of this
 //     account's characters, or someone else's private one). Otherwise only the list goes (the server sends it again):
@@ -254,8 +269,17 @@ window.loginGone = e => !!(e && (e.status === 401 || e.status === 403 || e.statu
   const MARK = 'dt-account';
   const keys = () => { try { return Object.keys(localStorage); } catch (_) { return []; } };
   const getJ = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } };
+  // #396: also the campaign names, each board's view, which sheet opened a board, the sync card's reminders, the "verify
+  // later" and "private seat later" notes and the home page's last tab, all of them about this account
   const isData = k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|pw-later-|dt-pw-emails$|dm-foes-(lib|sync|fight-))/.test(k)
-    || /^copy-[a-z0-9_-]{3,20}-\d{4,12}$/.test(k) || /-(play|notes|surge|ui)-/.test(k) || /^dm-(table$|turns-)/.test(k);
+    || /^copy-[a-z0-9_-]{3,20}-\d{4,12}$/.test(k) || /-(play|notes|surge|ui)-/.test(k) || /^dm-(table$|turns-)/.test(k)
+    || /^(camp-names|verify-later|private-seat-later|home-tab|dt-board-back)$/.test(k) || /^(dt-board-view-|dt-sync-)/.test(k);
+  // this tab's sessionStorage (reload markers, a sheet summary kept over a sync, a toast waiting): all of it, except the
+  // staff sign-in of Site admin (dt-staff, its own login with its own sign-out, web/admin.js)
+  // and the reload mark of a tracker whose unsent changes stay (part-reload-<tracker>, 03-play-state.js PART_KEY), so its
+  // reload still holds the newer part (the 4 Nov M3 case; independent review, 27 Nov)
+  const wipeSession = keep => { try { Object.keys(sessionStorage).filter(k => k !== 'dt-staff' && !(keep && k.startsWith('part-reload-') && keep.has(k.slice(12))))
+    .forEach(k => sessionStorage.removeItem(k)); } catch (_) {} };
   // the try-out sheets' D&D Beyond ids (data/trial-*.json): their trackers live on this device only, so "-dirty" never clears
   const TRY = /-play-(900000011|900000004)(-|$)/;
   // Changes not sent yet, in one pass and one rule for both uses (#86): `keys` are what wipeLocal(true) keeps, `count`
@@ -264,7 +288,10 @@ window.loginGone = e => !!(e && (e.status === 401 || e.status === 403 || e.statu
     const out = new Set(); let count = 0;
     keys().forEach(k => {
       if (/^note-queue-/.test(k)) { const q = getJ(k); if (Array.isArray(q) && q.length) { out.add(k); count += q.length; } }
-      else if (/-play-.*-dirty$/.test(k) && !TRY.test(k) && !/-copy-/.test(k) && +localStorage.getItem(k)) { out.add(k); out.add(k.slice(0, -'-dirty'.length)); count += 1; }
+      else if (/-play-.*-dirty$/.test(k) && !TRY.test(k) && !/-copy-/.test(k) && +localStorage.getItem(k)) {
+        // the tracker with what belongs to it: -base (the last copy both sides agreed on, without which the merge after
+        // signing back in adds counters twice), -part and -syncsec (#396; src/engine/03-play-state.js)
+        const t = k.slice(0, -'-dirty'.length); out.add(k); out.add(t); keys().forEach(j => { if (j.startsWith(t + '-')) out.add(j); }); count += 1; }
       else if (k === 'dm-foes-sync') { const y = getJ(k) || {};
         const n = Object.keys(y.pend || {}).length + (y.del || []).length + Object.values(y.f || {}).filter(x => x && x.dirty).length;
         if (n) { out.add(k); count += n; } }
@@ -277,6 +304,7 @@ window.loginGone = e => !!(e && (e.status === 401 || e.status === 403 || e.statu
     try {
       keys().filter(k => isData(k) && !keep.has(k)).forEach(k => localStorage.removeItem(k));
     } catch (_) {}
+    wipeSession(keep);
   };
   const authId = v => { try { const a = JSON.parse(v); return (a && a.token && a.record && a.record.id) || null; } catch (_) { return null; } };
   const playerPage = () => { const p = location.pathname;
@@ -291,20 +319,31 @@ window.loginGone = e => !!(e && (e.status === 401 || e.status === 403 || e.statu
     if (was && now !== was && playerPage()) location.replace('/');
   });
   window.forcedOut = pb => { try { pb.authStore.clear(); } catch (_) {} window.wipeLocal(true); };
-  window.claimLocal = me => {
-    if (!me) return;
+  // is the data on this device another account's? (the rule described above; the list goes when it can't tell)
+  const otherAccount = me => {
     let was = null; try { was = localStorage.getItem(MARK); } catch (_) {}
-    if (was !== me) {
-      let other = !!was;
-      if (!was) {
-        other = keys().some(k => { if (!/^sheet-cache-/.test(k) || k === 'sheet-cache-lru') return false; const c = getJ(k); return !!c && !!c.owner && c.owner !== me; });
-        const l = getJ('sheet-list');
-        if (Array.isArray(l) && l.length && (!l.some(c => c && c.owner === me) || l.some(c => c && c.owner !== me && c.visibility === 'private'))) other = true;
-        if (!other) try { localStorage.removeItem('sheet-list'); } catch (_) {}
-      }
-      if (other) window.wipeLocal(false);
+    if (was === me) return false;
+    if (was) return true;
+    let other = keys().some(k => { if (!/^sheet-cache-/.test(k) || k === 'sheet-cache-lru') return false; const c = getJ(k); return !!c && !!c.owner && c.owner !== me; });
+    const l = getJ('sheet-list');
+    if (Array.isArray(l) && l.length && (!l.some(c => c && c.owner === me) || l.some(c => c && c.owner !== me && c.visibility === 'private'))) other = true;
+    if (!other) try { localStorage.removeItem('sheet-list'); } catch (_) {}
+    return other;
+  };
+  // claimPending(me) → how many unsent changes of another account this device holds (0: none, claimLocal just goes ahead).
+  // The home page asks before they go (#405 item 7, Menno 27 Nov: "Ask first").
+  window.claimPending = me => (me && otherAccount(me) ? unsent().count : 0);
+  // claimLocal(me, force) → false while another account's unsent changes wait for that answer: everything else of the
+  // other account is wiped, the changes and the mark stay (so a "Sign out" keeps them for their own account), and the
+  // caller sends the player to the home page, which asks. force (the player said Delete): wiped whole, then marked.
+  window.claimLocal = (me, force) => {
+    if (!me) return true;
+    if (otherAccount(me)) {
+      if (!force && unsent().count) { window.wipeLocal(true); return false; }
+      window.wipeLocal(false);
     }
     try { localStorage.setItem(MARK, me); } catch (_) {}
+    return true;
   };
 })();
 

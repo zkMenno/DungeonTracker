@@ -133,10 +133,44 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…the device is now marked as B\'s', await p.evaluate(() => localStorage.getItem('dt-account')) === meB);
   await p.unroute(/\/api\/collections\/characters\/records/);
 
-  // 8. A's unsent changes don't survive a different account: A's queue is wiped when B signs in.
-  await p.evaluate(m => { localStorage.setItem('dt-account', m); localStorage.setItem('note-queue-zzz', JSON.stringify([{ op: 'create', body: 'A' }])); }, meA);
-  await p.goto(B + '/'); await p.waitForSelector('#mine .ch a.open');
-  ok('another account\'s unsent notes are wiped when B is the one signed in', !(await data(p)).includes('note-queue-zzz'));
+  // 8. A's unsent changes and a different account: the home page asks first (#405 item 7, Menno 27 Nov "Ask first").
+  // Sign out keeps them for A (B's login goes, the device stays A's); Delete wipes them and B goes on. Before, they
+  // were wiped without a word.
+  const authB = await p.evaluate(() => localStorage.getItem('pocketbase_auth'));
+  const plant = () => p.evaluate(m => { localStorage.setItem('dt-account', m); localStorage.setItem('note-queue-zzz', JSON.stringify([{ op: 'create', body: 'A' }])); }, meA);
+  await plant(); await p.goto(B + '/'); await p.waitForSelector('.askpop', { timeout: 10000 }).catch(() => {});
+  const ask = await p.evaluate(() => { const d = document.querySelector('.askpop'); return d ? { text: d.textContent, focus: document.activeElement && document.activeElement.textContent } : null; });
+  ok('B signing in with A\'s unsent note on the device: asked first, naming 1 change, focus on Sign out', !!ask && /1 change from the last account/.test(ask.text) && /Sign out/.test(ask.focus || ''), ask);
+  ok('…and nothing of it is wiped while the question is open', (await data(p)).includes('note-queue-zzz'));
+  await p.click('.askpop [data-a="0"]'); await p.waitForSelector('#login', { timeout: 10000 }).catch(() => {});
+  ok('Sign out: B\'s login goes, A\'s note stays, the device stays A\'s', !((await login(p)) || {}).token && (await data(p)).includes('note-queue-zzz')
+    && await p.evaluate(() => localStorage.getItem('dt-account')) === meA, await data(p));
+  await p.evaluate(a => localStorage.setItem('pocketbase_auth', a), authB);
+  await p.goto(B + '/'); await p.waitForSelector('.askpop', { timeout: 10000 }).catch(() => {});
+  await p.click('.askpop [data-a="1"]').catch(() => {}); await p.waitForSelector('#mine .ch a.open');
+  ok('Delete: A\'s unsent note is wiped and B goes on, the device B\'s', !(await data(p)).includes('note-queue-zzz') && await p.evaluate(() => localStorage.getItem('dt-account')) === meB);
+  await plant(); await p.goto(sheetUrl.replace(/\/[^/]+\/(\d+)$/, '/$1')).catch(() => {}); await p.waitForURL(u => new URL(u).pathname === '/', { timeout: 10000 }).catch(() => {});
+  await p.waitForSelector('.askpop', { timeout: 10000 }).catch(() => {});
+  ok('a sheet opened with A\'s note waiting goes to the home page, which asks', new URL(p.url()).pathname === '/' && !!(await p.$('.askpop')), p.url());
+  await p.click('.askpop [data-a="1"]').catch(() => {}); await p.waitForSelector('#mine .ch a.open');
+
+  // 8b. What else Sign out wipes (#396): the campaign names, a board's view, the sync card's reminders, the "later" notes,
+  // the home tab and this tab's sessionStorage (all but Site admin's own staff sign-in); the device's settings stay
+  // (Menno 27 Nov: "settings all stay"). And a forced sign-out keeps a tracker's -base with its unsent change.
+  await p.evaluate(() => { for (const k of ['camp-names', 'dt-board-view-abc', 'dt-sync-checked-1', 'verify-later', 'private-seat-later', 'home-tab', 'dt-board-back']) localStorage.setItem(k, '{}');
+    localStorage.setItem('dt-mode', 'dark'); localStorage.setItem('dt-look-123', '{}'); sessionStorage.setItem('copy-reload', 'x'); sessionStorage.setItem('dt-staff', 'keep'); });
+  await p.evaluate(() => document.querySelector('#out').click());   // ☰ → Leave the table
+  await p.waitForFunction(() => !localStorage.getItem('pocketbase_auth'), null, { timeout: 10000 }).catch(() => {});
+  const after = await p.evaluate(() => ({ local: Object.keys(localStorage), session: Object.keys(sessionStorage) }));
+  ok('Sign out wipes the campaign names, board views, sync reminders, "later" notes and the home tab',
+    !['camp-names', 'dt-board-view-abc', 'dt-sync-checked-1', 'verify-later', 'private-seat-later', 'home-tab', 'dt-board-back'].some(k => after.local.includes(k)), after.local);
+  ok('…and this tab\'s sessionStorage, all but the staff sign-in', !after.session.includes('copy-reload') && after.session.includes('dt-staff'), after.session);
+  ok('…keeping the device\'s settings (light or dark, a character\'s look)', after.local.includes('dt-mode') && after.local.includes('dt-look-123'), after.local);
+  const kept = await p.evaluate(() => { for (const k of ['x-play-77', 'x-play-77-base', 'x-play-77-part']) localStorage.setItem(k, '{}'); localStorage.setItem('x-play-77-dirty', '1');
+    window.wipeLocal(true); return ['x-play-77', 'x-play-77-base', 'x-play-77-part', 'x-play-77-dirty'].filter(k => localStorage.getItem(k) !== null); });
+  ok('a forced sign-out keeps an unsent tracker with its -base and -part (the merge after signing back in needs them)', kept.length === 4, kept);
+  await p.evaluate(() => { for (const k of ['x-play-77', 'x-play-77-base', 'x-play-77-part', 'x-play-77-dirty']) localStorage.removeItem(k); });
+  await p.evaluate(a => localStorage.setItem('pocketbase_auth', a), authB);
 
   // 9. A device from before the mark (no dt-account), as left by the old forced sign-outs.
   const legacy = await p.evaluate(([m, a]) => {

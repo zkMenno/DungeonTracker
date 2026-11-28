@@ -61,9 +61,13 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
     await v.click('#verifynudge [data-vn=copy]');
     ok('1. Copy puts the code on the clipboard', await v.evaluate(() => navigator.clipboard.readText()).catch(() => '') === code);
     await shot(v, 'card-390');
+    // the check's own answers, for the FAIL line: a bare timeout here once hid that the check said "ask for a code"
+    // (#371: the sheet's first save put the handed-out code back to empty; fixed on the server by keepStored, #362)
+    const checks = []; v.on('response', r => { if (/\/api\/claim\/[^/]+\/check$/.test(r.url())) checks.push(r.text().then(b => r.status() + ' ' + b, () => String(r.status()))); });
     await v.click('#verifynudge [data-vn=check]');
-    await v.waitForFunction(() => /isn’t on the sheet yet/.test((document.querySelector('#verifynudge .vnstate') || {}).textContent || ''));
-    ok('1. Check now without the code: "isn\'t on the sheet yet"', true);
+    const notYet = await watch.until(v, () => /isn’t on the sheet yet/.test((document.querySelector('#verifynudge .vnstate') || {}).textContent || ''), null, 20000);
+    ok('1. Check now without the code: "isn\'t on the sheet yet"', notYet, notYet ? undefined
+      : { card: await v.textContent('#verifynudge .vnstate').catch(() => '(no state line)'), checks: await Promise.all(checks) });
     vfix('My notes. ' + code);   // the player pastes it on D&D Beyond and comes back
     // (the card checks at most once per 10 s by itself: wait that out on the page's own clock, not a sleep here)
     await v.waitForFunction(() => { document.dispatchEvent(new Event('visibilitychange')); return /Joined/.test((document.querySelector('#verifynudge') || {}).textContent || ''); }, null, { timeout: 20000, polling: 1000 });

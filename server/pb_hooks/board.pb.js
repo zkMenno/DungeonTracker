@@ -215,6 +215,20 @@ onRecordUpdate((e) => {
   }
   e.next();
 }, "boards");
+// boards.aiming (#399, pb_migrations/1765050900_hot_indexes.js): true while an effect in fx is still being aimed ("i":
+// true), written in every save that changes fx, whichever route or hook made it, so the board-fx-aim cron
+// (board_fx_hooks.pb.js) reads only those boards. A save that leaves fx alone parses nothing.
+// (Each handler runs in its own VM: the check is board_utils.js aimingOf.)
+onRecordCreate((e) => {
+  try { e.record.set("aiming", require(`${__hooks}/board_utils.js`).aimingOf(e.record.getString("fx"))); } catch (err) { e.app.logger().warn("board aiming", "error", String(err)); }
+  e.next();
+}, "boards");
+onRecordUpdate((e) => {
+  if (e.record.getString("fx") !== e.record.original().getString("fx")) {
+    try { e.record.set("aiming", require(`${__hooks}/board_utils.js`).aimingOf(e.record.getString("fx"))); } catch (err) { e.app.logger().warn("board aiming", "error", String(err)); }
+  }
+  e.next();
+}, "boards");
 // The DM changed (stepped down, handed over, or ended by the nightly re-check; any path, the dashboard too): the old
 // DM's board links and their tablets end in the same save (#272; board_hooks.js linksOnDmChange). A failure here never
 // fails the change of DM: it's logged, and the read rules refuse those tablets anyway (1764400000_board_links_host.js).

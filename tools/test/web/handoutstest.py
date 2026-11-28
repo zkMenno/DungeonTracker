@@ -181,10 +181,17 @@ s, p = req('POST', '/api/admin/art/packs', {'name': 'Handout test pack', 'slug':
 s, c = req('POST', '/api/admin/art/candidate', None, TA, *form({'pack': PK, 'monster': 'goblin'}, [('file', png(128, 128), 'image/png')]))
 s, a = req('POST', '/api/admin/art/variant/%s/goblin/approve' % PK, {'name': (c or {}).get('name', '')}, TA)
 s, r = ho(td, 'art', pack='hotest', monster='goblin'); check('a draft pack\'s picture can\'t be shown', s == 400, r)
+HOT = {'pack': 'hotest', 'name': 'Handout test pack', 'monster': 'goblin'}
+inlib = lambda: HOT in (req('GET', '/api/art-library', tok=td)[1] or {}).get('items', [])
+check('(the library, cached since #399, lists no draft pack)', not inlib())
 req('POST', '/api/admin/art/packs/' + PK, {'status': 'live'}, TA)
 s, lib = req('GET', '/api/art-library', tok=td)
 check('the DM lists the live library\'s approved pictures', s == 200 and {'pack': 'hotest', 'name': 'Handout test pack', 'monster': 'goblin'} in lib['items'], lib)
 s, r = req('GET', '/api/art-library'); check('…signed out: 401', s == 401, r)
+req('POST', '/api/admin/art/packs/' + PK, {'status': 'draft'}, TA)
+check('the cached list drops a pack the moment it goes back to draft (#399)', not inlib())
+req('POST', '/api/admin/art/packs/' + PK, {'status': 'live'}, TA)
+check('…and lists it again once it\'s live', inlib())
 s, r = ho(td, 'art', pack='hotest', monster='goblin', title='What you see'); A1 = (r.get('item') or {}).get('id', '') if s == 200 else ''
 check('the DM shows an approved picture (by reference: no storage used)', s == 200 and r['item']['art'] == 'hotest/goblin' and r['used'] == used0, r)
 s, r = ho(td, 'art', pack='hotest', monster='orc'); check('…a monster with no approved picture is refused', s == 400, r)

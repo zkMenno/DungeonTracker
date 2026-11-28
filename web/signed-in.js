@@ -8,7 +8,7 @@
 //              provider's site the app tab loses its handle on the pop-up and the SDK can't close it (review, 3 Nov);
 //   ?failed=1  if the tab stays open: the "didn't work" card (button back to the sign-in), nothing else;
 //   otherwise  if the tab stays open: watches for the sign-in to land in this browser (storage event, plus a poll
-//              for 15 s) and then goes home, signed in. The button home is always there.
+//              for 15 s, and a look each time the tab is shown again) and then goes home, signed in. The button home is always there.
 // Reads only whether a token is there, never the account; changes nothing. No inline script on the page (CSP).
 (function () {
   try { window.close(); } catch (_) {}
@@ -26,5 +26,9 @@
   window.addEventListener('storage', e => { if ((e.key === 'pocketbase_auth' || e.key === null) && signedIn()) home(); });
   const start = Date.now();
   poll = setInterval(() => { if (signedIn()) home(); else if (Date.now() - start > 15000) clearInterval(poll); }, 500);
+  // after the 15 s poll only the storage event was left, and a phone that froze this tab or the other one can miss it
+  // (#396): coming back to this tab looks again
+  const back = () => { if (document.visibilityState !== 'hidden' && signedIn()) home(); };
+  document.addEventListener('visibilitychange', back); window.addEventListener('focus', back); window.addEventListener('pageshow', back);
   if (signedIn()) setTimeout(home, 300);   // already there: a moment for close() to win in a pop-up
 })();

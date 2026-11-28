@@ -218,7 +218,7 @@ func stagingSite(getenv func(string) string) bool {
 // our own page instead: signed-in.html (src/signed-in.html + web/signed-in.js) closes the tab or goes home.
 // Only the Location of that one redirect changes: the status code, the realtime message and everything else stay
 // PocketBase's. Checked by tools/test/web/oauthtest.py; check again when upgrading PocketBase (the paths are constants
-// in apis/record_auth_with_oauth2_redirect.go, v0.40.5).
+// in apis/record_auth_with_oauth2_redirect.go, v0.40.5; unchanged in v0.40.6).
 const (
 	signedInPage = "/signed-in.html"
 	signInFailed = "/signed-in.html?failed=1"
@@ -345,6 +345,7 @@ var serverTexts = map[string]string{
 	"shotTooBig":   "Those screenshots are too big: 5 MB each and 8 MB together at most.",
 	"shotMany":     "Three screenshots at most.",
 	"shotRate":     "That’s a lot of screenshots. Wait a few minutes and try again.",
+	"shotSlow":     "The screenshots took too long to arrive. Try again on a better connection.",
 	"shotOnlyHere": "Screenshots can only be sent from the 🐞 Feedback box.",
 	// art library candidates (server/art_library.go, #279; admins only)
 	"artTooBig":   "That picture is over 10 MB. Try a smaller one.",
@@ -352,6 +353,8 @@ var serverTexts = map[string]string{
 	"artOnlyHere": "Art pictures can only be added from the Site admin’s 🎨 Art tab.",
 	// a request that waited too long at the JS gate (server/js_gate.go)
 	"busy": "Lots of players are syncing right now.",
+	// a shared sheet's rules text from a paid book, for anyone but its owner (server/rules_text.go, #32)
+	"rulesOwnerOnly": "Rules text shows only to the sheet’s owner.",
 }
 
 // loadServerTexts fills serverTexts from <hooksDir>/go-texts.json (keys it doesn't know are ignored).
@@ -493,15 +496,17 @@ func main() {
 		applyLimitSwitch(se) // test servers only: per-address limits off when every guard holds (server/limits_switch.go, #365)
 		// Headers and the sign-in code tries, in Go so no request holds a JS engine for its whole life (above).
 		loadServerTexts(hooksDir)
-		portraitRoutes(se.Router)     // own portraits (server/portrait.go)
-		boardMapRoutes(se.Router)     // map-mode board maps (server/board_maps.go)
-		boardMapMaskRoutes(se.Router) // the fogged copy players get (server/board_mapmask.go, #398)
-		boardHandoutRoutes(se.Router) // handout pictures (server/board_handouts.go, #339)
-		boardStickerRoutes(se.Router) // the DM's own sticker pictures (server/board_stickers.go, #344)
-		foePicRoutes(se.Router)       // enemy types' own token pictures (server/foe_pics.go)
-		feedbackRoutes(se.Router)     // feedback screenshots (server/feedback_shots.go)
-		artRoutes(se.Router)          // art library pictures (server/art_library.go, #279)
-		boardLiveRoutes(se.Router)    // map board pings and drawings (server/board_live.go, #343)
+		loadSRDNames(hooksDir)         // which rules text a shared sheet's viewers still get (server/rules_text.go, #32)
+		portraitRoutes(se.Router)      // own portraits (server/portrait.go)
+		boardMapRoutes(se.Router)      // map-mode board maps (server/board_maps.go)
+		boardMapMaskRoutes(se.Router)  // the fogged copy players get (server/board_mapmask.go, #398)
+		boardHandoutRoutes(se.Router)  // handout pictures (server/board_handouts.go, #339)
+		boardStickerRoutes(se.Router)  // the DM's own sticker pictures (server/board_stickers.go, #344)
+		foePicRoutes(se.Router)        // enemy types' own token pictures (server/foe_pics.go)
+		feedbackRoutes(se.Router)      // feedback screenshots (server/feedback_shots.go)
+		accountExportRoutes(se.Router) // the DM's board data for Download my data (server/account_export.go, #396)
+		artRoutes(se.Router)           // art library pictures (server/art_library.go, #279)
+		boardLiveRoutes(se.Router)     // map board pings and drawings (server/board_live.go, #343)
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtHeaders", Func: securityHeaders})
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtJsGate", Func: jsGate}) // a rush waits here (server/js_gate.go)
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtOtpTries", Func: otpTries})
@@ -574,7 +579,7 @@ func main() {
 
 // dbConnect opens a SQLite database the way PocketBase's DefaultDBConnect does (same pragmas, same order), except
 // for a smaller page cache: 8 MB per connection instead of 32 MB, so the pool above can't outgrow the container.
-// Copied from core/db_connect.go (v0.40.5): check it again when upgrading PocketBase.
+// Copied from core/db_connect.go (v0.40.5; unchanged in v0.40.6): check it again when upgrading PocketBase.
 func dbConnect(dbPath string) (*dbx.DB, error) {
 	pragmas := "?_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)&_pragma=journal_size_limit(200000000)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(ON)&_pragma=temp_store(MEMORY)&_pragma=cache_size(-8000)&_defensive=1"
 	return dbx.Open("sqlite", dbPath+pragmas)

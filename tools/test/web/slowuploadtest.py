@@ -7,7 +7,7 @@
 # Sent straight to PocketBase: Caddy's own upload timeouts on the live server are AppInfra's (handoff #317).
 # Run: python3 tools/test/web/slowuploadtest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/verify.sh
 # slowuploadtest. Needs the test superuser from tools/devserver.sh and Pillow. Takes about 90 s. Prints PASS/FAIL per
-# check, exits 1 if any failed.
+# check, exits 1 if any failed. Also two feedback screenshots at 8 MB together (#396).
 import io, json, os, socket, sys, time, urllib.error, urllib.parse, urllib.request, uuid
 from PIL import Image
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
@@ -40,10 +40,13 @@ BIG = jpg[:2] + pad + jpg[2:]
 MB = len(BIG) / 1024 / 1024
 
 # Sends one multipart upload over a raw socket at RATE; returns (status, answer, seconds).
-def slow_post(path, tok, fields, data):
+# files: (form name, bytes) pairs; data alone is one "file".
+def slow_post(path, tok, fields, data, files=None):
     k = uuid.uuid4().hex
     body = b''.join(('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (k, n, v)).encode() for n, v in fields.items())
-    body += ('--%s\r\nContent-Disposition: form-data; name="file"; filename="big.jpg"\r\nContent-Type: image/jpeg\r\n\r\n' % k).encode() + data + ('\r\n--%s--\r\n' % k).encode()
+    for part, d in (files or [('file', data)]):
+        body += ('--%s\r\nContent-Disposition: form-data; name="%s"; filename="big.jpg"\r\nContent-Type: image/jpeg\r\n\r\n' % (k, part)).encode() + d + b'\r\n'
+    body += ('--%s--\r\n' % k).encode()
     head = ('POST %s HTTP/1.1\r\nHost: %s\r\nAuthorization: %s\r\nContent-Type: multipart/form-data; boundary=%s\r\nContent-Length: %d\r\nConnection: close\r\n\r\n'
             % (path, U.netloc, tok, k, len(body))).encode()
     c = socket.create_connection((U.hostname, U.port or 80)); c.settimeout(90)
@@ -80,6 +83,15 @@ for name, path, fields in [('a board map', '/api/board/map/' + T, {}), ('an enem
     tok = ta if 'art' in path else td
     s, d, took = slow_post(path, tok, fields, BIG)
     check('%s of %.1f MB at 3 Mbit/s arrives whole and is saved (%d after %.0f s; the old limits cut it at 15 s)' % (name, MB, s, took), s == 200 and took > 20, d)
+
+# Feedback screenshots (#396): two of ~3.9 MB (8 MB together is the most) take ~21 s at 3 Mbit/s. The route used to
+# give them 20 s (server/feedback_shots.go) and answered 400; now it has two minutes, like Caddy.
+SHOT = jpg[:2] + block * max(0, (int(3.9 * 1024 * 1024) - len(jpg)) // len(block)) + jpg[2:]
+s, d, took = slow_post('/api/feedback/shots', td, {'kind': 'bug', 'text': 'Slow upload test ' + R, 'page': '/'}, None, [('shot', SHOT), ('shot', SHOT)])
+check('two feedback screenshots of %.1f MB together at 3 Mbit/s arrive and are saved (%d after %.0f s; the old limit cut them at 20 s)' % (2 * len(SHOT) / 1024 / 1024, s, took),
+      s == 200 and took > 20, d)
+for f in req('GET', '/api/collections/feedback/records?perPage=10&filter=' + urllib.parse.quote("text~'Slow upload test %s'" % R), tok=SU)[1].get('items', []):
+    req('DELETE', '/api/collections/feedback/records/' + f['id'], tok=SU)
 
 req('POST', '/api/tables/delete', {'table': T}, td)
 # leave nothing behind on a shared server: the pack (and its picture), the staff account and the player (with their enemy type)
