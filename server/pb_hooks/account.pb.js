@@ -169,11 +169,15 @@ routerAdd("POST", "/api/account/remove-password", (e) => {
 // get in with an emailed code.
 // A hook on password sign-ins (8 Nov 2026; it was a routerUse, which ran on every request and kept a JS engine for
 // each open realtime connection: see the speed review in server/pocketbase-main.go). PocketBase runs it after finding
-// the account (by email or username, as it always does; e.record is empty when there is none: then PocketBase answers
+// the account (by email or username, as it always does; an email in another letter case is looked up again first, #451;
+// e.record is empty when there is none: then PocketBase answers
 // as for a wrong password and nothing is counted) and before it checks the password. It runs for the collection
 // whatever the address says ("users" or its id "_pb_users_auth_", any letter case), so no spelling skips the count.
 // e.next() checks the password and throws when it's wrong, so only a sign-in that works clears the count.
 onRecordAuthWithPasswordRequest((e) => {
+  // an email saved with capitals: PocketBase's exact lookup missed it, so look again in any case (#451). The address
+  // was already trimmed and lowercased on the way in (server/email_case.go).
+  if (!e.record && String(e.identity || "").indexOf("@") > 0) e.record = require(`${__hooks}/mail_utils.js`).findAnyCase(e.identity);
   if (!e.record) return e.next();
   const key = "pw-try:" + e.record.id, now = Date.now(); let n = 0;
   $app.store().setFunc(key, old => { const p = String(old || "0|0").split("|").map(Number), fresh = now - (p[1] || 0) < 15 * 60000;

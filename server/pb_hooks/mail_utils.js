@@ -128,6 +128,17 @@ module.exports.feedbackMail = function feedbackMail(f) {
 // server can override them with the env variables.
 // (tests: the dev server passes MAIL_DAY / MAIL_NEW much higher, so a full suite of sign-ins doesn't run out)
 const MAIL_DAY = +$os.getenv("MAIL_DAY") || 1200, MAIL_NEW = +$os.getenv("MAIL_NEW") || 300;
+// findAnyCase: the player account with this email in any letter case, or null (#451). The app saves every account it
+// makes in lowercase, and server/email_case.go lowercases what a player types, so PocketBase's own exact lookup finds
+// those; this is for an account saved with capitals (an outside login or the superuser), which the two sign-in hooks
+// (codes in ddb.pb.js, passwords in account.pb.js) look for when PocketBase found nothing. Two accounts that differ
+// only in case (none on live, AppInfra's count on #451): the verified one, then the oldest, so the answer is stable.
+module.exports.findAnyCase = function findAnyCase(email) {
+  const e = String(email || "").trim().replace(/[A-Z]/g, c => c.toLowerCase());   // A to Z only, as SQLite's lower()
+  if (!e || e.indexOf("@") < 1) return null;
+  try { const r = $app.findRecordsByFilter("users", "email:lower = {:e}", "-verified,created", 1, 0, { e }); return (r && r[0]) || null; }
+  catch (_) { return null; }
+};
 module.exports.normAddr = function normAddr(email) {
   const e = String(email || "").trim().toLowerCase(), at = e.lastIndexOf("@");
   if (at < 1) return e;
