@@ -87,8 +87,10 @@
     st.tables = list;
     // ?table=<id>: Run as DM on a campaign's card on the home page (#322); else the table run last on this device
     // (read once: dropped from the address, so a later reload of the list keeps the table picked since; review #322)
-    const q = new URLSearchParams(location.search), want = q.get('table') || store.get('dm-table');
+    const q = new URLSearchParams(location.search), asked0 = q.get('table'), want = asked0 || store.get('dm-table');
     if (q.has('table')) { q.delete('table'); try { history.replaceState(null, '', '/dm.html' + (q.toString() ? '?' + q : '')); } catch (_) {} }
+    // a ?table= link to a table that's gone or not yours: say so instead of quietly showing another one (#455, break-it N3)
+    if (asked0 && !list.some(t => t.id === asked0)) { st.tableMsg = '{{plain:home.dm.tableGone}}'; if (!list.length) { st.msg = st.tableMsg; st.bad = true; } }
     pick(list.find(t => t.id === want) || list[0] || null);
   }
   // shows one table and listens to its two feeds

@@ -346,7 +346,7 @@
     "rollForMe": "Roll for me",
     "use": "Use these",
     "shared": "🎲 Your own dice, shared with {table}",
-    "toDm": "🎲 Your own dice, sent to the DM only",
+    "toDm": "🎲 Your own dice, sent to the DM and co-DM only",
     "mine": "I rolled physical dice",
     "mineLabel": "I rolled physical dice: type what they show for {what}",
     "redoLead": "I rolled physical dice",

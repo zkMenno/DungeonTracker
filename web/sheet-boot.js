@@ -71,12 +71,31 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
   // its pretty one
   const keepCopy = ch => { if (ch.owner === me) window.sheetCache.put(ch, [location.pathname, '/' + ch.handle + '/' + ch.ddb_id]); else window.sheetCache.drop(ch.id, null, true); };   // (keepUnsent: a sheet not mine never takes my unsent tracker, review 12 Nov)
   let ch, fromCopy = false;
+  // The slow first open (#456): the boot card says the line is weak and keeps asking, 20 s then 45 s then without a
+  // limit; a refusal (a status) ends it the usual way. Gives the character, or null after drawing the message.
+  const stillOpening = async () => {
+    app.innerHTML = '<div class="boot"><svg class="bootd20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><p role="status">{{common.sheetLoad.weakStillOpening}}</p><div class="bootbar" aria-hidden="true"><span></span></div></div>';
+    let last;
+    for (const ms of [20000, 45000, 0]) {
+      try { return await findSheet(pb, me, route, ms ? quick(ms) : { requestKey: null }); }
+      catch (e) { last = e; if (e && e.status) break; if (!navigator.onLine) break; }
+    }
+    fail((busy(last) ? '{{common.sheetLoad.tooBusy}}' : !navigator.onLine ? '{{common.sheetLoad.youReOfflineAnd}}' : last && last.status === 400 ? safe(last.message)
+      : last && last.status === 404 ? '{{common.sheetLoad.thatCharacterIsnT}}' : '{{common.sheetLoad.cantReachYet}}')
+      + '</p><p><button class="btn primary" type="button" data-retry>{{common.sheetLoad.tryAgain}}</button>');
+    const b = app.querySelector('[data-retry]'); if (b) b.addEventListener('click', () => location.reload());
+    return null;
+  };
   let stuckCheck = null, engineOn = false;   // the stale bar's check, once the engine runs (stuck below)
   try { const f = await found; if (f.e) throw f.e; ch = f.c; keepCopy(ch); }
   catch (e) {
     try { const id = localStorage.getItem(ALIAS); ch = (offline(e) || busy(e)) && id ? window.sheetCache.get(id) : null; } catch (_) { ch = null; }
-    if (!ch) return fail(busy(e) ? '{{common.sheetLoad.tooBusy}}' : offline(e) ? '{{common.sheetLoad.youReOfflineAnd}}' : (e && e.status === 400 && safe(e.message)) || '{{common.sheetLoad.thatCharacterIsnT}}');
-    fromCopy = true;
+    // No copy on this device, the device online, and the server just didn't answer in time (a slow line, not a
+    // refusal): that isn't "offline". Keep asking with longer limits, saying so, and only then give up with Try again
+    // (#456, break-it B: at ~100 kbit/s the first open said "You're offline" after 6 s and never tried again).
+    if (!ch && navigator.onLine && e && !e.status && !busy(e)) { ch = await stillOpening(); if (!ch) return; keepCopy(ch); }
+    else if (!ch) return fail(busy(e) ? '{{common.sheetLoad.tooBusy}}' : offline(e) ? '{{common.sheetLoad.youReOfflineAnd}}' : (e && e.status === 400 && safe(e.message)) || '{{common.sheetLoad.thatCharacterIsnT}}');
+    else fromCopy = true;
   }
   const mine = ch.owner === me;
   const pretty = '/' + ch.handle + '/' + ch.ddb_id;

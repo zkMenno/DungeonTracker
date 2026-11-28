@@ -22,3 +22,4 @@ tools/test/fixtures/ddb/90000009[56].json
 
 # tools/test.sh timings and resume record (#364)
 test-timings.tsv
+tools/test/fixtures/ddb/90000005[1-5].json

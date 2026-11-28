@@ -148,7 +148,11 @@
 
   // ── The DM's controls ──────────────────────────────────────────────────────────────
   const api = body => o.pb.send('/api/board/handout', { method: 'POST', body: Object.assign({ table: o.tid }, body), requestKey: null });
-  const errText = e => (e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
+  // the server's reason in our words: too big (413, or a cut-off upload: no status) and too many (429, PocketBase's own
+  // English "Too Many Requests.") get our texts (#457, break-it B finding 4); else its message, else "didn't go through"
+  const errText = e => e && e.status === 429 ? '{{plain:board.msg.tooManyUploads}}' : e && e.status === 413 ? '{{plain:board.maps.tooBig}}'
+    : (e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
+  const TOO_BIG = 10 * 1024 * 1024;   // as the server's mapMaxBytes (server/board_maps.go): checked here first, so a big file isn't sent at all
   async function info() { try { const r = await api({ op: 'info' }); st.info = r; if (st.open) paintPanel(); } catch (_) {} }
   async function act(body, done) {
     if (st.busy) return;
@@ -168,6 +172,7 @@
   }
   async function upload(f) {
     if (!f || st.busy) return;
+    if (f.size > TOO_BIG) { st.msg = '{{plain:board.maps.tooBig}}'; paintPanel(); return; }
     const title = ($('#bhotitle') || {}).value || '';
     st.busy = true; st.msg = '{{plain:board.handouts.uploading}}'; paintPanel();
     try {

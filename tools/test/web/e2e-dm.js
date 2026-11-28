@@ -105,7 +105,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await a.waitForFunction(() => { const n = document.querySelector('#dock .roll .nums .n'); return n && !/\?/.test(n.textContent); }, null, { timeout: 15000 }).catch(() => {});
   const mark = await a.evaluate(() => (document.querySelector('#dock .srmark') || {}).textContent || '');
   const tot = await a.evaluate(() => parseInt(document.querySelector('#dock .roll .nums .n').textContent, 10));
-  ok('the card says "To the DM only"', /To the DM only/.test(mark), mark);
+  ok('the card says "To the DM and co-DM" (#449)', /To the DM and co-DM/.test(mark), mark);
   await dmTab(d, 'rolls');
   await d.waitForFunction(() => [...document.querySelectorAll('#dmfeed .rlrow.dmonly')].some(r => /Pip/.test(r.textContent)), null, { timeout: 6000 }).catch(() => {});
   const dmRow = await d.evaluate(() => { const r = [...document.querySelectorAll('#dmfeed .rlrow.dmonly')].find(x => /Pip/.test(x.textContent)); return r && { text: r.textContent, tot: +r.querySelector('.srtot').textContent }; });

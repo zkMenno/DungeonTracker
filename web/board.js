@@ -2063,7 +2063,8 @@
     try {
       const res = await fetch('/api/board/map/' + TID, { method: 'POST', body: fd, headers: { Authorization: pb.authStore.token } });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(j.message || '{{plain:board.msg.notSent}}', 'bad'); return; }
+      // the upload limit (429) and too big (413) in our own words, not the server's English (#457)
+      if (!res.ok) { toast(res.status === 429 ? '{{plain:board.msg.tooManyUploads}}' : res.status === 413 ? '{{plain:board.maps.tooBig}}' : j.message || '{{plain:board.msg.notSent}}', 'bad'); return; }
       await layout({}, true);   // touches the board, so every open board reads the maps again
       await readMaps(); if (!st.maps.some(m => m.id !== j.id)) fit();
       toast('{{plain:board.maps.added}}');

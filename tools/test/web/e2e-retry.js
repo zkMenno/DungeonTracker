@@ -31,6 +31,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const hp = async () => { const r = await api('play'); return r[0] && r[0].state.hp; };
   await p.evaluate(() => { S.hp = 3; save(); }); await pass(async () => (await hp()) === 3, 10000);   // a play record exists
   const bar = () => p.evaluate(() => { const o = document.querySelector('.offline'); return o && !o.hidden ? o.textContent : ''; });
+  // gone(): the bar hides (#469). The server holds the write a moment before the page has read its answer and cleared
+  // the unsent mark (pushPlay's finally in src/engine/03-play-state.js), so a check straight after the server read
+  // races it. Waits on the page's state in real time (the page's clock doesn't move the network), never throws.
+  const gone = () => watch.poll(p, () => { const o = document.querySelector('.offline'); return !o || o.hidden; }, null, { timeout: 5000, every: 100 });
   // the fault: every play and notes request gets answer `how` (a status, or 'abort' for no answer); requests are counted
   let writes = [];
   const fault = how => p.route(/\/api\/collections\/(play|notes)\/records/, r => {
@@ -56,7 +60,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('server back: the tracker change arrives by itself within ~10 s', await pass(async () => (await hp()) === 9 && (await api('notes')).some(n => /bridge is out/.test(n.text)), 12000)
     && await p.evaluate(t => Date.now() - t, back1) <= 12000, await hp());
   ok('…and the note too', (await api('notes')).some(n => /bridge is out/.test(n.text)));
-  ok('…the bar goes', !(await bar()), await bar());
+  ok('…the bar goes', await gone(), await bar());
 
   // 1b. One write at a time (review, 11 Nov): the first note's 502 comes back slowly; a second note written meanwhile
   // waits behind it, so the queue keeps their order and both arrive in that order.
@@ -84,7 +88,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…still not on the server during the 429', (await hp()) === 9);
   await clear();   // the next try is 60 s after the last
   ok('429 cleared: the change arrives on the next try, no other change made', await pass(async () => (await hp()) === 11, 62000), await hp());
-  ok('…the bar goes', !(await bar()), await bar());
+  ok('…the bar goes', await gone(), await bar());
 
   // 3. A refusal (400) isn't tried again, and shows no "isn't saving" bar.
   writes = []; await fault(400);

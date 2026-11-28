@@ -57,6 +57,9 @@
   "sheetLoad": {
     "yourCharacters": "← Your characters",
     "youReOfflineAnd": "You’re offline, and this sheet hasn’t been opened on this device before.",
+    "weakStillOpening": "📶 Weak connection, still opening your sheet…",
+    "cantReachYet": "Dungeon Tracker isn’t answering on this connection yet.",
+    "tryAgain": "Try again",
     "thatCharacterIsnT": "That character isn’t here, or isn’t shared with you.",
     "tooBusy": "Dungeon Tracker is very busy right now. Wait a moment, then reload this page.",
     "thisCharacterHasnT": "This character hasn’t been synced by its owner yet.",

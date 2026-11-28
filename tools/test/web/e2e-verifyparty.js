@@ -124,6 +124,13 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
     await a.click('.campcard[data-camp="' + CAMP + '"] a[href^="/dm.html?table="]'); await a.waitForSelector('.dmtable', { state: 'attached' });
     ok('5. Run as DM opens that campaign\'s table', /Saltreach Crossing/.test(await a.textContent('.dmname')));
     ok('6. the running table\'s screen has no "become the DM" or "make a table" card', !(await a.$('#dmbecome')) && !(await a.$('#dmmake')));
+    {   // a Run as DM link to a table that's gone: a note, not a silent switch to another table (#455, break-it N3)
+      await a.goto(B + '/dm.html?table=nosuchtable0000'); await a.waitForSelector('.dmtable', { state: 'attached' });
+      await watch.until(a, () => [...document.querySelectorAll('.dmmsg')].some(e => /isn’t there/.test(e.textContent)));
+      const note = await a.evaluate(() => [...document.querySelectorAll('.dmmsg')].map(e => e.textContent).join(' '));
+      ok('5. a ?table= link to a table that isn’t there says so, and the DM still gets their own table', /isn’t there any more/.test(note || '') && /Saltreach Crossing/.test(await a.textContent('.dmname')), note);
+      await a.goto(B + '/dm.html?table=' + tb.id); await a.waitForSelector('.dmtable', { state: 'attached' });
+    }
     await dmTab(a, 'settings'); await a.click('#dmanother'); await a.waitForSelector('#dmbecome');
     ok('6. "Run another campaign" opens it, with the way back', /Run another campaign/.test(await a.textContent('#dmbecome .sech')) && !(await a.$('.dmtable')) && !!(await a.$('#dmbackto')));
     await shot(a, 'dmanother-390');

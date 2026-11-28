@@ -166,7 +166,11 @@ check('…and the 511 KB one is still there after the refused save', s3 == 200 a
 
 # ── D&D Beyond slow and broken ───────────────────────────────────────────────────────────────────────────────
 (t_d, _) = U[1]
-ddb = lambda cid: req('GET','/api/ddb/%d' % cid, tok=t_d, timeout=40)
+# the proxy reads only a character the account has added (#438): U[0]'s Pip (900000002) through it; the failing
+# answers through adding a character (U[1]), the other route that reads D&D Beyond, with the same guards (ddbGet)
+mk(t_own, i_own, 900000003)   # the 1 MB character, read through the proxy below while D&D Beyond is slow
+ddb = lambda cid: req('GET','/api/ddb/%d' % cid, tok=t_own, timeout=40) if cid in (900000002, 900000003) else \
+    req('POST','/api/collections/characters/records',{'ddb_id':cid,'owner':U[1][1],'data':{'id':cid},'visibility':'private'},t_d,timeout=40)
 holder = {}
 th = threading.Thread(target=lambda: holder.update(slow=(time.time(), ddb(910000008), time.time())))
 th.start(); time.sleep(0.5)

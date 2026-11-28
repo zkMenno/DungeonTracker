@@ -49,6 +49,9 @@
     "logsWhat": "Server logs of refused or failed requests, including IP addresses",
     "logsWhy": "Security: spotting abuse, limiting sign-in attempts",
     "logsHowLong": "5 days",
+    "errorsWhat": "Script errors on your device: the error’s text, the kind of page it happened on (“a sheet”, never which one), the line of our code it came from, and your browser, its version and your system. Email addresses, web addresses, quoted text and long numbers are taken out before it’s sent. No account, name or IP address",
+    "errorsWhy": "To find and fix bugs you might never tell us about",
+    "errorsHowLong": "5 days, with the server logs (and in the backups, up to 32 days)",
     "backupsWhat": "Daily backups of all of the above, on the same server in Germany and in Hetzner’s own backups of that server, plus a second copy of each nightly backup at Scaleway in France, encrypted on our server before upload (Scaleway only ever holds the encrypted file, never the key)",
     "backupsWhy": "So a server fault doesn’t lose your data",
     "backupsHowLong": "Up to 32 days, then deleted",
@@ -84,7 +87,7 @@
   "rights": {
     "title": "Your rights",
     "text": "Under the GDPR you can see, correct, download, and delete your data, object to how it’s used, and limit it.",
-    "download": "<b>Download your data</b> and <b>delete your account</b> yourself on the <a href=\"/\">home page</a> (Your data). Deleting removes your account, characters, trackers, notes, enemies and feedback straight away (the emailed copy of feedback in our support mailbox stays until we delete it). A few shared things go a little later: your rolls in a table’s feed within 24 hours, your character in a turn order once that fight has sat untouched for 6 hours, and a table you made with a code once nobody has rolled there for 30 days. The copies in the backups are gone within 32 days.",
+    "download": "<b>Download your data</b> and <b>delete your account</b> yourself on the <a href=\"/\">home page</a> (Your data). Deleting removes your account, characters, trackers, notes, enemies, feedback, maps, scenes, journal and handouts straight away (the emailed copy of feedback in our support mailbox stays until we delete it). A few shared things go a little later: your rolls in a table’s feed within 24 hours, your character in a turn order once that fight has sat untouched for 6 hours, and a table you made with a code once nobody has rolled there for 30 days. The copies in the backups are gone within 32 days.",
     "copyBefore": "<b>Someone else shared your character?</b> Anyone can add a character whose D&D Beyond sheet is public, and share it here. If a copy of yours is shared without your OK, email",
     "copyAfter": "with the link to the character. We make that copy private as soon as we can. A copy someone already saved on their own device with “Play a copy” stays there: we can’t reach it, but it can no longer be refreshed. Making your sheet private on D&D Beyond stops new copies.",
     "emailBefore": "For anything else, email",

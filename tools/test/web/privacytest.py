@@ -95,4 +95,15 @@ check('outside logins map no display name', s==200 and not (((u or {}).get('oaut
 c = db(); n = c.execute("SELECT count(*) FROM users WHERE name != ''").fetchone()[0]; c.close()
 check('no account has a stored display name', n == 0, n)
 req('DELETE','/api/collections/users/records/'+ib,tok=SU)
+# ── Who sees a roll "to the DM": the co-DM gets the DM's feed (#419, server/pb_hooks/table.pb.js; codmscreentest), so
+# every text that tells a player who sees such a roll names the co-DM too (#449, Menno 28 Nov) ──
+TXT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'src', 'text')
+def text(f, *ks):
+    with open(os.path.join(TXT, f + '.json'), encoding='utf-8') as fh: v = json.load(fh)
+    for k in ks: v = v[k]
+    return v
+for f, ks in [('sheet', ('shared', 'toDm')), ('sheet', ('shared', 'toDmOnly')), ('sheet', ('turns', 'hiddenNum')), ('rolls', ('own', 'toDm')), ('legal', ('stored', 'rollsWhy'))]:
+    try: t = text(f, *ks)
+    except (KeyError, OSError) as e: t = 'missing: ' + str(e)
+    check(f + '.' + '.'.join(ks) + ' says the co-DM sees rolls to the DM too', 'co-DM' in t, t)
 print('ALL PASS' if not failed else str(failed)+' FAILED'); sys.exit(1 if failed else 0)

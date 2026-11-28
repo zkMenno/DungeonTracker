@@ -491,7 +491,10 @@ const WORD = Object.assign({ ok:'{{sheet.words.ok}}', log:'{{sheet.words.log}}',
 // the character's first name and initials (for hints and the avatar)
 if (typeof DATA.name !== 'string' || !DATA.name.trim()) DATA.name = '?';   // a D&D Beyond sheet with no name
 const FIRST_NAME = DATA.name.split(/\s+/)[0];
-const INITIALS = DATA.name.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('');
+// each a whole character as the eye sees it (an emoji, an accented letter), never half of one (#455, break-it N1)
+const INITIALS = (() => { let seg; try { seg = new Intl.Segmenter(); } catch (_) {}
+  const first = w => seg ? seg.segment(w)[Symbol.iterator]().next().value.segment : Array.from(w)[0];
+  return DATA.name.split(/\s+/).filter(Boolean).slice(0,2).map(w=>first(w).toUpperCase()).join(''); })();
 // ── Keyboard and screen-reader helpers (accessibility check, 3 Nov 2026) ─────────────────────────────────────
 // A redraw replaces the control that had focus, and focus falls back to the page itself: a keyboard or screen-reader
 // player loses their place. ctlKey() names a control by what it is (id, or its data-act / data-term / data-d …), not
