@@ -194,7 +194,8 @@ func gateFor(method, path string) chan struct{} {
 	switch {
 	case !strings.HasPrefix(path, "/api/"), path == "/api/health", strings.HasPrefix(path, "/api/realtime"), strings.HasPrefix(path, "/api/backups"),
 		path == "/api/oauth2-redirect", portraitPath(method, path), feedbackShotsPath(method, path),
-		boardMapPath(method, path), foePicPath(method, path), artPath(method, path), fileReadPath(method, path):
+		boardMapPath(method, path), foePicPath(method, path), artPath(method, path), fileReadPath(method, path),
+		clientErrorPath(method, path):
 		return nil
 	case strings.HasPrefix(path, "/api/ddb/"), ddbReader(method, path):
 		return ddbSlots
