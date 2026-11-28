@@ -266,12 +266,14 @@ module.exports.keepHurts = function keepHurts(tableId, fight, base) {
 // still holds its "before" (a field that device changed itself stays its own). src: a random id per page, so a device
 // whose answer got lost never has its own change laid twice when it sends again. In $app.store() ("fchg:<table>"):
 // at most FCHG_MAX saves; from is the oldest base the list still covers in full (a save based before it, after a
-// server restart or a long-open screen, falls back to the last save winning, as before #460).
+// server restart or a long-open screen, falls back to the last save winning, as before #460); rid, the fight record
+// they belong to: a new fight at the table (dropFoes on a DM change, whose version starts again at 0) never gets them
+// (review). Only each enemy's own fields: the turn order and the lair are the last save's, as before.
 const FCHG_MAX = 60;
 module.exports.FCHG_MS = 12 * 3600000;
 const goodSrc = s => typeof s === "string" && /^[a-z0-9]{4,16}$/.test(s) ? s : "";
 const fchgRead = tableId => { try { const o = JSON.parse(String($app.store().get("fchg:" + tableId) || "null")); return o && Array.isArray(o.l) ? o : null; } catch (_) { return null; } };
-module.exports.noteChanges = function noteChanges(tableId, had, hadV, fight, v, src) {
+module.exports.noteChanges = function noteChanges(tableId, rid, had, hadV, fight, v, src) {
   if (!had || !Array.isArray(had.copies) || !fight || !Array.isArray(fight.copies)) return;
   const same = require(`${__hooks}/foes_utils.js`).same, ch = [];
   for (const c of fight.copies) {
@@ -282,16 +284,16 @@ module.exports.noteChanges = function noteChanges(tableId, had, hadV, fight, v, 
   }
   $app.store().setFunc("fchg:" + tableId, old => {
     let o = null; try { o = JSON.parse(String(old || "null")); } catch (_) {}
-    if (!o || !Array.isArray(o.l)) o = { from: hadV, l: [] };
+    if (!o || !Array.isArray(o.l) || o.rid !== rid) o = { rid, from: hadV, l: [] };
     o.l.push({ v, s: goodSrc(src), at: Date.now(), ch });
     while (o.l.length > FCHG_MAX) o.from = o.l.shift().v;   // a base before the dropped save isn't covered any more
     return JSON.stringify(o);
   });
 };
 // Lays the DM's changes saved after base (noteChanges) on the fight being saved. Changes fight; true if any did.
-module.exports.keepChanges = function keepChanges(tableId, fight, base, src) {
+module.exports.keepChanges = function keepChanges(tableId, rid, fight, base, src) {
   if (!Number.isInteger(base) || !fight || !Array.isArray(fight.copies)) return false;
-  const o = fchgRead(tableId); if (!o || base < o.from) return false;
+  const o = fchgRead(tableId); if (!o || !rid || o.rid !== rid || base < o.from) return false;
   const same = require(`${__hooks}/foes_utils.js`).same, me = goodSrc(src);
   let any = false;
   for (const e of o.l) {
@@ -606,6 +608,9 @@ module.exports.dropFoes = function dropFoes(tableId, app) {
   let hid = [], mf = {}, mr = {};
   try { const f = app.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tableId }), g = require(`${__hooks}/board_hooks.js`).fogOf(f);
     hid = g.s.filter(k => String(k.s).slice(0, 2) === "b:"); mf = g.mf; mr = g.mr; app.delete(f); } catch (_) {}   // (the drawn set only: a "u:" picture stays the last DM's)
+  // what the server kept for the old fight's next saves (players' hits, the DM's own changes: #460 review): never laid
+  // on the next one, whose version starts again at 0
+  try { $app.store().remove("hurt:" + tableId); $app.store().remove("fchg:" + tableId); } catch (_) {}
   try {
     const dm = app.findRecordById("tables", tableId).getString("dm");
     const maps = Object.keys(mf).length || Object.keys(mr).length;

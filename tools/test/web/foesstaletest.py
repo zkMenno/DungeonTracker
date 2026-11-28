@@ -8,6 +8,7 @@
 #   • a field both changed keeps the screen's (it changed it itself), a copy the screen removed stays removed
 #   • a save sent again after a lost answer (same src, same v) never lays its own change twice
 #   • a save based on the stored version merges nothing; a save without v is the last save winning, as before
+#   • a new fight record at the same table (a DM change) never gets the old fight's notes
 # Own account (fst1), a code table it makes itself: no D&D Beyond answers.
 # Run: python3 tools/test/web/foesstaletest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
 import json, urllib.request, urllib.error, sys
@@ -81,6 +82,15 @@ s,r = board(lambda f: cp(f,'gobc1').update(hp=10))
 old = clone(r['fight']); cp(old,'gobc1')['hp'] = 17
 s,r = req('POST','/api/foes/fight',{'table':T,'fight':old},t)
 check('a save without v is stored as sent (as before #460: the page sends v whenever it has one)', s==200 and cp(r['fight'],'gobc1')['hp']==17 and 'merged' not in r, r)
+
+# a new fight at the same table (the old record gone, as dropFoes does on a DM change; v starts again at 0): the
+# old fight's notes are never laid on it (review of #460)
+s,g = req('GET','/api/foes/fight?table='+T,tok=t)
+req('DELETE','/api/collections/foe_fights/records/'+g['id'],tok=SU)
+s,r = req('POST','/api/foes/fight',{'table':T,'fight':START},t)
+nv = r['v']; mine = clone(r['fight']); cp(mine,'gobc3')['hp'] = 19
+s,r = req('POST','/api/foes/fight',{'table':T,'fight':mine,'v':nv,'src':'new1abc'},t)
+check('a new fight at the table, saved on its own version, gets nothing from the old fight\'s notes', s==200 and all(c['hp']==(19 if c['id']=='gobc3' else 20) and c['cond']==[] and c['name'].startswith('Goblin') for c in r['fight']['copies']) and 'merged' not in r, r)
 
 # a stranger's src can't reach another table's notes: a second DM's stale save at its own table merges only its own
 t2, _ = user('fst2')
