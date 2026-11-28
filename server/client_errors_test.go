@@ -20,6 +20,9 @@ func TestClientErrScrub(t *testing.T) {
 		t.Errorf("scrubErr: %q", got)
 	}
 	got = scrubErr(`Unexpected token, "Henry Gibbs the pirate" is not valid JSON at /pipm/123456 or ‘Ann’ in dungeontracker.com/pipm`, 300)
+	if g := scrubErr("Couldn't open 'Henry Gibbs'", 300); strings.Contains(g, "Henry") {
+		t.Errorf("an apostrophe let a name through: %q", g)
+	}
 	for _, bad := range []string{"Henry", "Ann", "pipm"} {
 		if strings.Contains(got, bad) {
 			t.Errorf("scrubErr kept %q: %q", bad, got)
@@ -76,7 +79,7 @@ func TestClientErrLimits(t *testing.T) {
 		clientErrOK("ip:198.51.100."+string(rune('a'+i%26))+string(rune('a'+i/26)), now.Add(62*time.Second))
 	}
 	if clientErrOK("ip:203.0.113.9", now.Add(62*time.Second)) {
-		t.Error("past 300 a minute in all, a new address still reports")
+		t.Error("past the overall cap a minute, a new address still reports")
 	}
 }
 

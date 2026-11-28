@@ -50,7 +50,7 @@ var (
 	reEmail  = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
 	reURL    = regexp.MustCompile(`(?i)\b(?:https?|wss?|blob|data):[^\s'"()<>]*`)
 	reDigits = regexp.MustCompile(`\d{4,}`)
-	reQuoted = regexp.MustCompile("\"[^\"]*\"|'[^']*'|“[^”]*”|‘[^’]*’|`[^`]*`")
+	reQuoted = regexp.MustCompile("(^|[^\\pL])(?:\"[^\"]*\"|'[^']*'|“[^”]*”|‘[^’]*’|`[^`]*`)") // a ' after a letter is an apostrophe (Couldn't), not a quote
 	rePath   = regexp.MustCompile(`(?:[A-Za-z0-9.-]*)?/[^\s'"()<>,;]+`)
 	reCtl    = regexp.MustCompile(`[\x00-\x1f\x7f]+`)
 	reWhere  = regexp.MustCompile(`[^A-Za-z0-9._:/-]`)
@@ -61,8 +61,8 @@ var (
 func scrubErr(s string, n int) string {
 	s = reEmail.ReplaceAllString(s, "[email]")
 	s = reURL.ReplaceAllString(s, "[link]")
-	s = reQuoted.ReplaceAllString(s, `"…"`)  // a browser quotes what it couldn't read: a name, a note (review of #459)
-	s = rePath.ReplaceAllString(s, "[path]") // an address without https:// still holds a username (/pipm/123456)
+	s = reQuoted.ReplaceAllString(s, `${1}"…"`) // a browser quotes what it couldn't read: a name, a note (review of #459)
+	s = rePath.ReplaceAllString(s, "[path]")    // an address without https:// still holds a username (/pipm/123456)
 	s = reDigits.ReplaceAllString(s, "#")
 	s = strings.TrimSpace(reCtl.ReplaceAllString(s, " "))
 	if r := []rune(s); len(r) > n {

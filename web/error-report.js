@@ -23,7 +23,7 @@
   const clean = (s, n) => String(s == null ? '' : s)
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]')
     .replace(/\b(?:https?|wss?|blob|data):[^\s'"()<>]*/gi, '[link]')
-    .replace(/"[^"]*"|'[^']*'|“[^”]*”|‘[^’]*’|`[^`]*`/g, '"…"')   // quoted text: a browser quotes what it couldn't read (a name, a note)
+    .replace(/(^|[^\p{L}])(?:"[^"]*"|'[^']*'|“[^”]*”|‘[^’]*’|`[^`]*`)/gu, '$1"…"')   // quoted text: a browser quotes what it couldn't read (a name, a note); a ' after a letter is an apostrophe
     .replace(/(?:[A-Za-z0-9.-]*)?\/[^\s'"()<>,;]+/g, '[path]')   // an address without https:// still holds a username
     .replace(/\d{4,}/g, '#').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n);
   // "https://dungeontracker.com/sheet-boot.js?v=3:212:9" → "sheet-boot.js:212:9"; '' for another site's file

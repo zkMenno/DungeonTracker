@@ -34,9 +34,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('a script error on the front page reaches the server log', !!one, one);
   ok('…with the page kind “/”, where in our script, and the browser', d1.page === '/' && /^Chrome \d+, /.test(d1.browser || '') && typeof d1.where === 'string', d1);
   ok('…the email, the web address and the long number are taken out', !/example\.test|@|pipm|123456789|https/.test(d1.error || '') && /\[email\]/.test(d1.error || '') && /\[link\]/.test(d1.error || ''), d1.error);
-  await thrown(p, 'boom quoted ' + tag + ' "Henry Gibbs the pirate" is not valid JSON at /pipm/abc');
+  await thrown(p, 'boom quoted ' + tag + ' "Henry Gibbs the pirate" is not valid JSON at /pipm/abc; couldn\'t open \'Ann Vale\'');
   const [q] = await logs('boom quoted ' + tag);
-  ok('…quoted text (a name a browser couldn’t read) and a bare path are taken out too (review of #459)', !!q && !/Henry|pipm/.test(q.data.error), q && q.data);
+  ok('…quoted text (a name a browser couldn’t read) and a bare path are taken out too (review of #459)', !!q && !/Henry|pipm|Ann/.test(q.data.error), q && q.data);
   ok('…and the line holds only page, where, browser and error', Object.keys(d1).sort().join() === 'browser,error,page,where', Object.keys(d1));
 
   // ── Signed in, on a sheet: the kind, never the sheet's address or the account ──
