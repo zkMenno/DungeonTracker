@@ -646,7 +646,7 @@
     const list = turnOrder(), T = turnsGet(), cur = curIdx(list, T);
     return '<section class="card dmoturns" id="dmoturns">' + secH('⚔️', '{{home.dm.ovInit}}')
       + (list.length ? '<p class="small muted">' + '{{plain:home.dm.round n=' + T.round + '}}' + '</p><ol class="dmturnl">' + list.map((x, i) => '<li class="' + (i === cur ? 'on' : '') + (x.pc ? '' : ' npc') + (x.lair ? ' lair' : '') + '"'
-          + (i === cur ? ' aria-current="true"' : '') + '><span class="dmtn">' + esc(x.name) + '</span><b class="dmtt">' + (x.hid ? '<span class="dmthid" title="{{attr:home.dm.hiddenNum}}" aria-label="{{attr:home.dm.hiddenNum}}">🙈</span> ' : '') + x.t + '</b></li>').join('') + '</ol>'
+          + (i === cur ? ' aria-current="true"' : '') + '><span class="dmtn">' + esc(x.name) + (x.down ? ' <span class="small muted">{{home.dm.foes.down}}</span>' : '') + '</span><b class="dmtt">' + (x.hid ? '<span class="dmthid" title="{{attr:home.dm.hiddenNum}}" aria-label="{{attr:home.dm.hiddenNum}}">🙈</span> ' : '') + x.t + '</b></li>').join('') + '</ol>'
           + '<div class="row saverow"><button type="button" class="btn primary" id="dmonext">{{home.dm.nextTurn}}</button></div>'
         : '<p class="muted">{{home.dm.ovInitEmpty}}</p>') + '</section>';
   }
