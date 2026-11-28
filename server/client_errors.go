@@ -1,0 +1,197 @@
+// Script errors on players' devices, reported to our server log (#459, break-it B finding 3, Menno 28 Nov 2026).
+// Before this a script error in a player's browser reached nobody: the sheet could hang on "Reading D&D Beyond…" with
+// two errors in its console and we'd never know. web/error-report.js now sends each new error once.
+//
+// What one report may hold, and nothing else (the Privacy page says so, legal.json stored.errors*):
+//   - the error's text, at most 300 characters, scrubbed again here: email addresses, web addresses and runs of 4 or
+//     more digits (a D&D Beyond id, a phone number) are taken out;
+//   - which kind of page it was ("/sheet", "/dm.html", never which sheet: the same kinds web/stats.js sends);
+//   - where in our scripts (file name and line, e.g. "sheet-boot.js:212"), scrubbed the same way;
+//   - the browser and its major version and the system ("Chrome 131, Android"), read here from the User-Agent.
+//
+// No account, name, address or IP is written: the entry is a log line of its own (level warn, so the log keeps it:
+// settings logs.minLevel 4), kept as long as the server logs (logs.maxDays 5). The request itself (204) is an info
+// line the log doesn't keep.
+//
+// Limits: 10 reports a minute per address (an IPv6 /64 counts as one) and 300 a minute in all; past either the report
+// is dropped silently (the page doesn't care). The per-address count is off on a local test server like the other
+// per-address limits (limitsOff, server/limits_switch.go); the overall one always holds. The page itself sends at most
+// 5 a load. Pinned by client_errors_test.go (scrubbing, kinds, limits) and tools/test/web/errorreporttest.js.
+package main
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/router"
+)
+
+const (
+	clientErrPath    = "/api/client-error"
+	clientErrMaxBody = 4 << 10 // a report is a few hundred bytes
+	clientErrPerAddr = 10      // a minute
+	clientErrAll     = 300     // a minute, every address together
+)
+
+// the page kinds a report may name (web/error-report.js kind(), as web/stats.js)
+var clientErrKinds = map[string]bool{"/": true, "/sheet": true, "/dm.html": true, "/board": true, "/tablet": true, "/try.html": true,
+	"/help.html": true, "/legal.html": true, "/admin.html": true, "/404.html": true, "/other": true}
+
+var (
+	reEmail  = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
+	reURL    = regexp.MustCompile(`(?i)\b(?:https?|wss?|blob|data):[^\s'"()<>]*`)
+	reDigits = regexp.MustCompile(`\d{4,}`)
+	reCtl    = regexp.MustCompile(`[\x00-\x1f\x7f]+`)
+	reWhere  = regexp.MustCompile(`[^A-Za-z0-9._:/-]`)
+)
+
+// scrubErr: the text with emails, web addresses and long numbers taken out, control characters made spaces, at most n
+// characters (whole characters, never half of one).
+func scrubErr(s string, n int) string {
+	s = reEmail.ReplaceAllString(s, "[email]")
+	s = reURL.ReplaceAllString(s, "[link]")
+	s = reDigits.ReplaceAllString(s, "#")
+	s = strings.TrimSpace(reCtl.ReplaceAllString(s, " "))
+	if r := []rune(s); len(r) > n {
+		s = string(r[:n])
+	}
+	return s
+}
+
+// scrubWhere: "file.js:12:5" with only the file's own name (no address, folder or query), then letters, digits and
+// . _ : - kept.
+var reLineCol = regexp.MustCompile(`(:\d{1,7}){1,2}$`)
+
+func scrubWhere(s string) string {
+	pos := reLineCol.FindString(s)
+	file := strings.TrimSuffix(s, pos)
+	if i := strings.IndexAny(file, "?#"); i >= 0 {
+		file = file[:i]
+	}
+	if i := strings.LastIndex(file, "/"); i >= 0 {
+		file = file[i+1:]
+	}
+	file = reDigits.ReplaceAllString(reWhere.ReplaceAllString(file, ""), "#")
+	return scrubErr(file, 60) + pos
+}
+
+var (
+	reFirefox = regexp.MustCompile(`Firefox/(\d+)`)
+	reEdge    = regexp.MustCompile(`Edg(?:A|iOS)?/(\d+)`)
+	reChrome  = regexp.MustCompile(`(?:Chrome|CriOS)/(\d+)`)
+	reSafari  = regexp.MustCompile(`Version/(\d+)[.\d]* (?:Mobile/\S+ )?Safari/`)
+)
+
+// browserOf: "Chrome 131, Android" from a User-Agent: the browser's name and major version and the system, nothing
+// finer (no device model or build).
+func browserOf(ua string) string {
+	name := "other"
+	if m := reFirefox.FindStringSubmatch(ua); m != nil {
+		name = "Firefox " + m[1]
+	} else if m := reEdge.FindStringSubmatch(ua); m != nil {
+		name = "Edge " + m[1]
+	} else if m := reChrome.FindStringSubmatch(ua); m != nil {
+		name = "Chrome " + m[1]
+	} else if m := reSafari.FindStringSubmatch(ua); m != nil {
+		name = "Safari " + m[1]
+	}
+	sys := "other"
+	switch {
+	case strings.Contains(ua, "Android"):
+		sys = "Android"
+	case strings.Contains(ua, "iPhone"), strings.Contains(ua, "iPad"):
+		sys = "iOS"
+	case strings.Contains(ua, "Windows"):
+		sys = "Windows"
+	case strings.Contains(ua, "Mac OS X"), strings.Contains(ua, "Macintosh"):
+		sys = "macOS"
+	case strings.Contains(ua, "CrOS"):
+		sys = "ChromeOS"
+	case strings.Contains(ua, "Linux"):
+		sys = "Linux"
+	}
+	return name + ", " + sys
+}
+
+// the counters: reports per address in the last minute, and every report in the last minute
+var clientErrRate = struct {
+	sync.Mutex
+	at    map[string][]time.Time
+	all   []time.Time
+	swept time.Time
+}{at: map[string][]time.Time{}}
+
+// clientErrOK: may this address send a report now? Counts it if so.
+func clientErrOK(addr string, now time.Time) bool {
+	clientErrRate.Lock()
+	defer clientErrRate.Unlock()
+	recent := func(ts []time.Time) []time.Time {
+		keep := ts[:0]
+		for _, t := range ts {
+			if now.Sub(t) < time.Minute {
+				keep = append(keep, t)
+			}
+		}
+		return keep
+	}
+	clientErrRate.all = recent(clientErrRate.all)
+	if len(clientErrRate.all) >= clientErrAll {
+		return false
+	}
+	if now.Sub(clientErrRate.swept) > time.Minute { // forget idle addresses once a minute
+		clientErrRate.swept = now
+		for k, ts := range clientErrRate.at {
+			if len(ts) == 0 || now.Sub(ts[len(ts)-1]) >= time.Minute {
+				delete(clientErrRate.at, k)
+			}
+		}
+	}
+	if !limitsOff.Load() {
+		mine := recent(clientErrRate.at[addr])
+		if len(mine) >= clientErrPerAddr {
+			clientErrRate.at[addr] = mine
+			return false
+		}
+		clientErrRate.at[addr] = append(mine, now)
+	}
+	clientErrRate.all = append(clientErrRate.all, now)
+	return true
+}
+
+// clientErrorPath: the report route (js_gate.go gateFor: it needs no JS slot)
+func clientErrorPath(method, path string) bool {
+	return method == http.MethodPost && path == clientErrPath
+}
+
+func clientErrorRoutes(r *router.Router[*core.RequestEvent]) {
+	r.POST(clientErrPath, func(e *core.RequestEvent) error {
+		var in struct {
+			M string `json:"m"`
+			K string `json:"k"`
+			W string `json:"w"`
+		}
+		raw, err := io.ReadAll(http.MaxBytesReader(e.Response, e.Request.Body, clientErrMaxBody))
+		if err != nil || json.Unmarshal(raw, &in) != nil {
+			return e.NoContent(http.StatusBadRequest)
+		}
+		msg := scrubErr(in.M, 300)
+		if msg == "" {
+			return e.NoContent(http.StatusBadRequest)
+		}
+		if !clientErrOK(lineKeys("", e.RealIP())[1], time.Now()) {
+			return e.NoContent(http.StatusNoContent) // over a limit: dropped without a word (and without a log line)
+		}
+		kind := in.K
+		if !clientErrKinds[kind] {
+			kind = "/other"
+		}
+		e.App.Logger().Warn("client error", "page", kind, "where", scrubWhere(in.W), "browser", browserOf(e.Request.UserAgent()), "error", msg)
+		return e.NoContent(http.StatusNoContent)
+	})
+}
