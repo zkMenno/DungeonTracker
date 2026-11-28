@@ -111,7 +111,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     const sp = await make('', { width: 1920, height: 1080 });
     await sp.goto(B + '/tablet#' + spCode); await sp.waitForSelector('#tbback');
     const dcard = await d.waitForSelector('#brallow:not([hidden]) [data-brallow]', { timeout: 15000 }).then(() => true).catch(() => false);
-    ok('the DM gets "A spectator board wants to join"', dcard && /spectator board wants to join/i.test(await d.innerText('#brallow')));
+    ok('the DM gets "A spectator view wants to join"', dcard && /spectator view wants to join/i.test(await d.innerText('#brallow')));
     await d.click('#brallow [data-brallow]');
     await sp.waitForURL(new RegExp('/board/' + tid + '$')); await ready(sp);
     await sp.waitForSelector('.btok[data-id="rlgob"]');
