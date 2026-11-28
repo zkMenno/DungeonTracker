@@ -161,7 +161,7 @@ routerAdd("POST", "/api/account/remove-password", (e) => {
 // The per-IP limit on password sign-ins is generous (a whole convention shares one Wi-Fi, migration 1762800000), so
 // guessing is limited per account too: at most 10 tries for one account in 15 minutes that don't end in a sign-in;
 // after that every try is refused until the 15 minutes from the first are over, right password or not. Keyed by the
-// account (so its email and its username share one count; names nobody has aren't stored) in server memory
+// account (so its email and its username share one count; a name nobody has is counted by a hash of it, #452) in server memory
 // ($app.store(), "pw-try:<account id>" = "<tries>|<first try>"; the hourly clean-up in ddb.pb.js drops old ones).
 // Each try is counted BEFORE the password is checked, in one atomic step (setFunc), so tries sent all at once can't
 // slip past (review 30 Oct); a sign-in that works clears the count. A restart gives back a few tries, which the IP
@@ -170,12 +170,15 @@ routerAdd("POST", "/api/account/remove-password", (e) => {
 // A hook on password sign-ins (8 Nov 2026; it was a routerUse, which ran on every request and kept a JS engine for
 // each open realtime connection: see the speed review in server/pocketbase-main.go). PocketBase runs it after finding
 // the account (by email or username, as it always does; e.record is empty when there is none: then PocketBase answers
-// as for a wrong password and nothing is counted) and before it checks the password. It runs for the collection
+// as for a wrong password, counted under the name's hash) and before it checks the password. It runs for the collection
 // whatever the address says ("users" or its id "_pb_users_auth_", any letter case), so no spelling skips the count.
 // e.next() checks the password and throws when it's wrong, so only a sign-in that works clears the count.
 onRecordAuthWithPasswordRequest((e) => {
-  if (!e.record) return e.next();
-  const key = "pw-try:" + e.record.id, now = Date.now(); let n = 0;
+  // an address or name nobody has is counted too, under a hash of what was typed (trimmed, lowercased), so it turns
+  // 429 on the same try as a real account and the lock can't tell which emails have one (#452, break-it A2 on #436).
+  // A fixed-size key per name, dropped by the same clean-up; the per-IP limit caps how many names one sender makes.
+  const who = e.record ? e.record.id : "?" + $security.sha256(String(e.identity || "").trim().toLowerCase()).slice(0, 32);
+  const key = "pw-try:" + who, now = Date.now(); let n = 0;
   $app.store().setFunc(key, old => { const p = String(old || "0|0").split("|").map(Number), fresh = now - (p[1] || 0) < 15 * 60000;
     n = (fresh ? p[0] || 0 : 0) + 1; return n + "|" + (fresh ? p[1] : now); });
   if (n > 10) throw new TooManyRequestsError("{{plain:server.account.tooManyPasswords}}");
