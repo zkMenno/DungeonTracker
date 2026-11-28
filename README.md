@@ -412,11 +412,17 @@ You are a builder chat: follow CLAUDE.md "How changes ship" (tier 1: the fast la
   younger than a week (`ddb.pb.js`, `table_utils.js`); a daily mail budget (`MAIL_DAY`, `MAIL_NEW` in `mail_utils.js`).
 
 ## Licence
-The code is © Menno (github.com/zkMenno), **all rights reserved** (see `LICENSE`): private, not to be used, copied or
-shared without permission. Until 29 October 2026 it was public under the AGPL v3; copies from then keep that licence.
+The code is © Menno (github.com/zkMenno), licensed under the **GNU Affero General Public License v3.0 or later**
+(see `LICENSE`): you may use, change and share it, and if you run a changed version as a website, you publish your
+changes under the same licence. Between 29 October and 28 November 2026 the code was private (all rights reserved);
+copies taken before 29 October were already under the AGPL v3.
 
-Third-party parts and other rights:
-- the name and logo "Dungeon Tracker", and the character artwork in `web/media/` (all rights reserved);
+Forks run under their own name: the licence covers the code, not the name "Dungeon Tracker". Not taking pull
+requests for now.
+
+Not covered by the AGPL (third-party parts and other rights):
+- the name and logo "Dungeon Tracker", and the artwork in `web/media/` and `data/art/` (all rights reserved; the
+  token icons from game-icons.net are CC BY 3.0, credited on the legal page);
 - rules text: `data/items.json`, `data/monsters-*.json` (credit: SRD 5.1 and 5.2, CC-BY-4.0, in the legal page's credits), and the Grow tab's class data (`GROW_SRD`, `GROW_SPELLS` in `src/engine/11b-grow.js`:
   other classes' level 1 summarised, hit dice, multiclass prerequisites and proficiencies, the 2024 cantrip and
   prepared-spell counts) come from the System Reference Document 5.2 by Wizards of the Coast LLC, used under
