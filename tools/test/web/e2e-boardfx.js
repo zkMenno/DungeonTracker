@@ -69,7 +69,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await k.evaluate(() => goTab('spells'));
   const placeBtn = sp => '.spell [data-act="boardplace"][data-spell="' + sp + '"]';
   await k.waitForSelector(placeBtn('Fireball'), { timeout: 10000 });
-  ok('Fireball\'s row has 📍 Place on board (Kestra sits at a table)', /Place on board/.test(await k.textContent(placeBtn('Fireball'))));
+  ok('Fireball\'s row has 📍 Place on map (Kestra sits at a table)', /Place on map/.test(await k.textContent(placeBtn('Fireball'))));
   { const plain = await k.evaluate(() => (DATA.spells || []).filter(x => !x.aoe && !boardPlaceable(x)).map(x => x.name)[0]);
     ok('…a spell with no area and no summon (' + plain + ') doesn\'t', !!plain && !(await k.$(placeBtn(plain))) && !!(await k.$('.spell [data-act="cast"][data-spell="' + plain + '"]'))); }
   await k.click(placeBtn('Fireball'));
