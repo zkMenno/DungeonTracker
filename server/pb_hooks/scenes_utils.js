@@ -85,7 +85,7 @@ function enemiesOf(fight, tokens) {
     if (!c || !types[c.t]) continue;
     seen.add(t.id);
     out.copies.push(c); out.types[c.t] = types[c.t];
-    out.tok.push(Object.assign({ id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp }, t.ti === true ? { ti: true } : {}, t.fl === true ? { fl: true } : {}));   // Tiny (#347, #393), flipped (#411, #444)
+    out.tok.push(Object.assign({ id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp }, t.ti === true ? { ti: true } : {}, t.fl === true ? { fl: true } : {}, t.h ? { h: t.h } : {}));   // Tiny (#347, #393), flipped (#411, #444), height (#479)
   }
   return out;
 }
@@ -141,7 +141,7 @@ function tokensFor(data, seated, ids, checkToken) {
   for (const t of Array.isArray(data && data.foes && data.foes.tok) ? data.foes.tok : []) {
     const id = t && ids[t.id];
     if (!id || seen.has(id)) continue;
-    try { const c = checkToken({ k: "f", id, x: t.x, y: t.y, sz: t.sz, sp: t.sp, ti: t.ti === true, fl: t.fl === true }); seen.add(id); out.push(c); } catch (_) {}
+    try { const c = checkToken({ k: "f", id, x: t.x, y: t.y, sz: t.sz, sp: t.sp, ti: t.ti === true, fl: t.fl === true, h: t.h }); seen.add(id); out.push(c); } catch (_) {}
   }
   return out.slice(0, 60);
 }
@@ -205,7 +205,7 @@ function snapshot(tx, T, rec, fr) {
   const tokens = (B.J(rec, "tokens") || []).concat(B.fogOf(fr).t);
   const data = {
     grid: B.J(rec, "grid") || { sq: 100, ox: 0, oy: 0, show: true }, covers: B.J(rec, "covers") || [], fog, reveal, stickers: cleanStickers((B.J(rec, "stickers") || []).concat(B.fogOf(fr).s)), maps,   // those under fog too (#352)
-    chars: tokens.filter(t => t && t.k === "c").map(t => Object.assign({ id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp }, typeof t.n === "string" ? { n: t.n } : {}, t.ti === true ? { ti: true } : {}, t.fl === true ? { fl: true } : {})),   // flipped too (#444)
+    chars: tokens.filter(t => t && t.k === "c").map(t => Object.assign({ id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp }, typeof t.n === "string" ? { n: t.n } : {}, t.ti === true ? { ti: true } : {}, t.fl === true ? { fl: true } : {}, t.h ? { h: t.h } : {})),   // flipped too (#444), height (#479)
     foes: enemiesOf(fr ? B.J(fr, "data") : null, tokens),
   };
   return { data, files, bytes };

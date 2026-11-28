@@ -128,5 +128,6 @@
   "maps": "how many maps",
   "tokens": "how many tokens",
   "stickers": "how many stickers",
-  "campaign": "the campaign’s name"
+  "campaign": "the campaign’s name",
+  "h": "a height in metres, like 4.5"
 }

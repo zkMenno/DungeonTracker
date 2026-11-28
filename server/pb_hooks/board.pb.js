@@ -54,6 +54,7 @@ routerAdd("POST", "/api/board/move", (e) => {
   const at = B.access(e), b = e.requestInfo().body || {};
   const many = Array.isArray(b.many);   // several tokens at once (#347, multi-select): {table, many: [{id, x, y}]}
   if (!many && typeof b.id !== "string") throw new BadRequestError("board: bad token");
+  // a height (#479): {table, id, h} with no x or y sets the token's height; who may is who may move it
   let rec = null, why = "", fr = null, isDmOut = false;
   $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", at.t.id), isDm = !at.guest && B.dmLike(T, at.me, tx);
@@ -92,6 +93,12 @@ routerAdd("POST", "/api/board/move", (e) => {
     const who = { me: at.by, isDm };
     why = bu.mayMove(t, who, turns, rec.getBool("locked")) || "";
     if (why) return;
+    if (b.h != null && b.x == null && b.y == null) {
+      let r; try { r = bu.applyHeight(tokens, B.J(rec, "turn"), B.J(rec, "undo"), b.id, b.h, who, turns); } catch (err) { why = "bad"; return; }
+      if (r.err) return;   // already at that height: nothing to save
+      rec.set("tokens", r.tokens); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1);
+      tx.save(rec); return;
+    }
     let r; try { r = bu.applyMove(tokens, B.J(rec, "turn"), B.J(rec, "undo"), b, who, turns); } catch (err) { why = "bad"; return; }
     if (r.err) { why = r.err; return; }
     rec.set("tokens", r.tokens); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1);

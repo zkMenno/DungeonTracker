@@ -53,7 +53,9 @@
     "coverUndone": "Cover change undone (made by {who})",
     "coverRedone": "Cover change made again (made by {who})",
     "flipUndone": "{name}’s flip undone (flipped by {who})",
-    "flipRedone": "{name} flipped again (flipped by {who})"
+    "flipRedone": "{name} flipped again (flipped by {who})",
+    "heightUndone": "{name}’s height put back (set by {who})",
+    "heightRedone": "{name}’s height set again (set by {who})"
   },
   "empty": {
     "dmDrop": "Drop a map here, or choose one.",
@@ -308,7 +310,9 @@
     "lockedOn": "Drawing locked: only you can draw now.",
     "lockedOff": "Everyone can draw again.",
     "cleared": "Drawings cleared.",
-    "pinged": "Someone pinged the map."
+    "pinged": "Someone pinged the map.",
+    "measureUp": "{m} m ({n} squares, {h} m up)",
+    "measureDown": "{m} m ({n} squares, {h} m down)"
   },
   "scenes": {
     "button": "Scenes",
@@ -504,6 +508,13 @@
     "large": "Large",
     "huge": "Huge",
     "gargantuan": "Gargantuan",
-    "flip": "Flip"
+    "flip": "Flip",
+    "heightTitle": "Height",
+    "heightUp": "↑ {m} m",
+    "heightDown": "↓ {m} m",
+    "heightGround": "On the ground",
+    "heightRaise": "Up 1.5 m",
+    "heightLower": "Down 1.5 m",
+    "heightReset": "Ground"
   }
 }
