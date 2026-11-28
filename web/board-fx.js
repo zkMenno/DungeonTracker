@@ -87,9 +87,9 @@
     };
     return (S.tokens || []).filter(t => {
       if (f.sh === 'emanation' && t.id === f.on) return false;
-      const sz = t.sz || 1;
-      for (let i = 0; i < sz; i++) for (let j = 0; j < sz; j++) if (hit(t.x + i + 0.5, t.y + j + 0.5)) return true;
-      return false;
+      // its squares' middles; on hex its 1, 3 or 7 hexes', with no grid only its own middle (#480, board_grid.js cellsOf,
+      // as the server's board_fx.js inside)
+      return window.BOARD_GRID.cellsOf(t, S.grid).some(c => hit(c.x, c.y));
     }).map(t => t.id);
   }
   const AIMED = ['cone', 'line', 'cube'];
