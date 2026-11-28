@@ -14,7 +14,7 @@
 //     per copy since #263) and drops enemy tokens whose copy has left the fight or is Hidden (with their history); called by foes.pb.js and table_utils.dropFoes.
 //   syncFoes(app, tableId, rec, fight, fr, maps?): the same in memory, with the fog (#338): enemies under fog leave the
 //     board's tokens and foes for the fight record's fogged list (the DM's board and screen read it) and come back when
-//     it lifts; fightRec(app, tableId), fogOf(fightRec), mapsIn(app, boardId) feed it; turnsAfterFog(app, T, fight, ids)
+//     it lifts; fightRec(app, tableId), fogOf(fightRec), mapsIn(app, boardId) feed it; turnsAfterFog(app, T, fight, r, fr)
 //     takes their rows off the players' turn strip.
 //   history(e, dir): the undo and redo routes (token moves, and since phase 2 spell areas' moves and removals, and
 //     since #291 cover shapes' moves, resizes and removals).
@@ -226,7 +226,7 @@ function fogStep(tx, T, rec, maps, fr) {
   const fight = fr ? J(fr, "data") : null, r = syncFoes(tx, T.id, rec, fight, fr, maps);
   fr = r.fr;
   if (fr && r.fog) tx.save(fr);
-  turnsAfterFog(tx, T, fight, r.fresh);
+  turnsAfterFog(tx, T, fight, r, fr);
   return { fr, board: r.board };
 }
 // Reveal around heroes (#358; board_fog.js reveal): after a change to the board's tokens (a move, a group move, Undo
@@ -279,15 +279,21 @@ function foesToBoard(app, tableId, fight, fr) {
   if (r.board) app.save(rec);
   return r.under;
 }
-// The players' turn strip after enemies went under fog (#338): their rows go as a Hidden enemy's do (turnsSeen). The
-// strip only loses rows here; a row the fog gives back returns with the DM screen's next order (it sends one when it
-// hears of the reveal: web/dm-foes.js). T: the table record (saved here when the strip changed).
-function turnsAfterFog(app, T, fight, under) {
-  if (!under || !under.length || !fight) return;
+// The players' turn strip after the fog moved (#338): rows of enemies now under fog go as a Hidden enemy's do
+// (turnsSeen). Rows the fog gives back return here too (#383): rebuilt from the DM's whole order (foe_fights.turns_dm,
+// kept by POST /api/tables/turns) when it belongs to the same fight (its since); without it (a fight begun before
+// #383, or a DM screen that never sent one) the strip only loses rows, and given-back rows wait for the DM screen's
+// next order (it sends one when it hears of the reveal: web/dm-foes.js). T: the table record (saved here when the
+// strip changed). r: syncFoes' answer {under, fresh, shown}; fr: the fight record (or null).
+function turnsAfterFog(app, T, fight, r, fr) {
+  if (!r || !fight || (!(r.fresh || []).length && !(r.shown || []).length)) return;
   const u = require((typeof __hooks === "undefined" ? "." : __hooks) + "/table_utils.js"), had = u.turnsOf(T);
   if (!had) return;
   const FG = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fog.js");
-  const seen = bu.turnsSeen(had, FG.fogHidden(fight, under), "{{plain:home.dm.hiddenRow}}");
+  let full = null;
+  try { const o = fr ? J(fr, "turns_dm") : null; if (o && Array.isArray(o.list) && o.since === had.since) full = o; } catch (_) {}
+  if (!full && !(r.fresh || []).length) return;   // only rows to give back, and nothing to rebuild them from
+  const seen = bu.turnsSeen(full || had, FG.fogHidden(fight, r.under || []), "{{plain:home.dm.hiddenRow}}");
   if (!bu.sameJson(seen, had)) { T.set("turns", seen); app.save(T); }
 }
 

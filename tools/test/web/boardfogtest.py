@@ -194,6 +194,13 @@ check('…with its name and its square', any(t['id'] == 'fglurk' and t['x'] == 6
 check('…and nothing left under fog for the DM', req('GET', '/api/foes/fight?table=' + T, tok=td)[1]['fogged']['t'] == [])
 s, r = req('POST', '/api/tables/turns', {'table': T, 'turns': turns()}, td)
 check('the DM screen\'s next order gives back its row', 'Lurker' in json.dumps(table()['turns']), table()['turns'])
+# rows the fog gives back come back by themselves, no DM screen open (#383: the DM's whole order, foe_fights.turns_dm)
+s, _ = fogs({MID: '*'}); T3 = table()['turns']
+check('"Fog all" with the order up: the three enemies\' rows leave the players\' strip', s == 200 and not any(n in json.dumps(T3) for n in ('Lurker', 'Scout', 'Guard')), T3)
+s, _ = fogs({MID: ''}); T4 = table()['turns']
+check('…"Clear all": their rows are back, in the DM\'s order, with no DM screen sending one (#383)', s == 200 and [x['n'] for x in T4['list']] == ['Pip', 'Lurker', 'Scout', 'Guard'] and T4['cur'] == 0, T4)
+fr = req('GET', '/api/foes/fight?table=' + T, tok=td)[1]; rr = req('GET', '/api/collections/foe_fights/records', tok=td)[1]
+check('…the DM\'s whole order is in no answer, the DM\'s own fight read and the records API included', 'turns_dm' not in json.dumps(fr) and 'turns_dm' not in json.dumps(rr), [list(fr), rr])
 
 # ── All, none, and a removed map ───────────────────────────────────────────────────────────────────
 s, r = fogs({MID: '*'})

@@ -488,6 +488,7 @@ routerAdd("POST", "/api/tables/turns", (e) => {
   if (!may(t)) throw nope();
   let turns; try { turns = u.checkTurns(b.turns, Date.now()); } catch (err) { throw new BadRequestError(String(err.message || err)); }
   if (!u.allowTurns(me)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
+  let dmOrder = null;
   if (turns) {
     // a character id that isn't seated here (someone who left since the roll) keeps its name, loses the id: the
     // list never points at a character outside the table
@@ -495,6 +496,7 @@ routerAdd("POST", "/api/tables/turns", (e) => {
     turns.list.forEach(x => { if (x.c && !seated.has(x.c)) delete x.c; });
     // enemies the DM hides from the players (#263) leave the list, and "bloodied" goes for those shown by name only;
     // the DM screen does the same (dm.js turnsPublic), this makes sure of it (board_utils turnsSeen)
+    dmOrder = JSON.parse(JSON.stringify(turns));   // the order before Hidden and fogged rows go (#383: foe_fights.turns_dm)
     let fight = null;
     try { const f = $app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: t.id, me: t.getString("dm") }); fight = JSON.parse(f.getString("data") || "null");
       // and those standing under the board's fog of war (#338), as if Hidden
@@ -506,6 +508,12 @@ routerAdd("POST", "/api/tables/turns", (e) => {
     const T = tx.findRecordById("tables", t.id);
     if (!may(T)) { gone = true; return; }   // DM or co-DM again on the table read here (the seat outside it: leaving clears codm too)
     T.set("turns", turns); tx.save(T);
+    // the DM's whole order, kept where only the server reads it (#383): when the fog later gives enemies back, their
+    // rows return to the players' strip from here (board_hooks.js turnsAfterFog), DM screen open or not
+    try {
+      const f = tx.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: T.id, me: T.getString("dm") });
+      f.set("turns_dm", dmOrder); tx.save(f);
+    } catch (_) {}   // no fight record: no enemies, so nothing for the fog to give back
     // map mode phase 2: spell areas whose rounds have run out leave the board as the turn reaches them (board_fx.js)
     if (turns) {
       try {

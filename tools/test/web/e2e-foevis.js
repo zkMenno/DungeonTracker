@@ -141,6 +141,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('set-up: the wolf (Name only) drops to 0 HP', await d.waitForFunction(() => /Down/.test((document.querySelector('[data-foe="fvwolf"]') || {}).textContent || ''), null, { timeout: 5000 }).then(() => true).catch(() => false));
   const wolfDown = await d.waitForFunction(() => [...document.querySelectorAll('#dmturns .dmturnl li')].some(li => /^Wolf/.test(li.querySelector('.dmtn').textContent) && /Down/.test(li.textContent)), null, { timeout: 8000 }).then(() => true).catch(() => false);
   ok('the DM\'s turn order keeps the wolf, marked Down', wolfDown, await order());
+  await dmTab(d, 'overview');   // the Overview's initiative list shows the same tag (#383)
+  const ovDown = await d.waitForFunction(() => [...document.querySelectorAll('#dmoturns .dmturnl li')].some(li => /^Wolf/.test(li.querySelector('.dmtn').textContent) && /Down/.test(li.querySelector('.dmtn').textContent)), null, { timeout: 5000 }).then(() => true).catch(() => false);
+  ok('…and the Overview\'s initiative list marks it Down too (#383)', ovDown, await d.evaluate(() => [...document.querySelectorAll('#dmoturns .dmturnl li .dmtn')].map(x => x.textContent)));
+  await dmTab(d, 'combat');
   const pipDown = await a.waitForFunction(() => (TR.turns && TR.turns.list || []).some(x => x.n === 'Wolf' && x.d === true && x.b === false), null, { timeout: 8000 }).then(() => true).catch(() => false);
   ok('…the players\' strip too (a row marked down, nothing more)', pipDown, await a.evaluate(() => TR.turns && TR.turns.list));
   const seenOn = [];
