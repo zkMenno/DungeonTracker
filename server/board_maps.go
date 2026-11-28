@@ -328,6 +328,10 @@ func uploadMap(e *core.RequestEvent) error {
 	}
 	var big, small []byte
 	var w, h int
+	var vtt *vttOut
+	if err == nil && vttSrc != nil && !vttShapeOK(vttSrc) { // counted before anything is built (#482 review: 2 MB of "[]" took 140 MB)
+		return e.BadRequestError(serverTexts["vttBig"], nil)
+	}
 	if err == nil {
 		ctx, cancel := context.WithTimeout(e.Request.Context(), 20*time.Second)
 		defer cancel()
@@ -338,7 +342,11 @@ func uploadMap(e *core.RequestEvent) error {
 		}
 		big, small, w, h, err = func() ([]byte, []byte, int, int, error) {
 			defer func() { <-portraitSlot }()
-			return makeMap(src)
+			b, s, w, h, err := makeMap(src)
+			if err == nil && vttSrc != nil { // the map file's data is read in the same single slot as the picture
+				vtt, err = parseVtt(vttSrc, w, h)
+			}
+			return b, s, w, h, err
 		}()
 		src = nil
 	}
@@ -351,16 +359,12 @@ func uploadMap(e *core.RequestEvent) error {
 		return e.BadRequestError(serverTexts["portraitType"], nil)
 	case errors.Is(err, errPortraitBig):
 		return e.BadRequestError(serverTexts["portraitPixels"], nil)
+	case errors.Is(err, errVttBig):
+		return e.BadRequestError(serverTexts["vttBig"], nil)
+	case errors.Is(err, errVttBad):
+		return e.BadRequestError(serverTexts["vttBad"], nil)
 	case err != nil:
 		return e.InternalServerError("", err)
-	}
-	var vtt *vttOut
-	if vttSrc != nil {
-		if vtt, err = parseVtt(vttSrc, w, h); errors.Is(err, errVttBig) {
-			return e.BadRequestError(serverTexts["vttBig"], nil)
-		} else if err != nil {
-			return e.BadRequestError(serverTexts["vttBad"], nil)
-		}
 	}
 	m, err := addMap(e, tableId, big, small, w, h, vtt)
 	switch {
