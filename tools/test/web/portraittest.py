@@ -103,6 +103,7 @@ C1 = A.get('campaign'); check('both characters are in one campaign', C1 and Bc.g
 for c in (A, Bc): patch(c['id'], {'verified': True}, SU)
 s, l = req('GET', '/api/collections/tables/records?filter=' + urllib.parse.quote("kind='campaign' && campaign='" + C1 + "'"), tok=SU)
 T1 = l['items'][0]['id'] if s == 200 and l['items'] else req('POST', '/api/collections/tables/records', {'kind': 'campaign', 'campaign': C1, 'name': 'Saltreach Crossing'}, SU)[1]['id']
+DM0 = req('GET', '/api/collections/tables/records/' + T1, tok=SU)[1].get('dm', '')   # given back at the end (#229)
 check('prte holds the campaign table\'s DM seat', req('PATCH', '/api/collections/tables/records/' + T1, {'dm': ie}, SU)[0] == 200)
 
 # ── Upload and what is stored ──
@@ -181,4 +182,7 @@ check('(prtb uploads one too)', s == 200 and on_disk(Bc['id'], n2))
 check('deleting the account', req('DELETE', '/api/collections/users/records/' + ib, tok=tb)[0] == 204)
 check('…deletes its characters\' pictures from disk', req('GET', '/api/collections/characters/records/' + Bc['id'], tok=SU)[0] == 404 and gone(Bc['id'], n2), files_of(Bc['id']))
 
+# the shared campaign table's DM seat back as it was: the next test on this server starts from its own state (#229:
+# rolltest's "a roll to the DM while the table has none" found prte still seated)
+req('PATCH', '/api/collections/tables/records/' + T1, {'dm': DM0}, SU)
 print('portraits:', 'all passed' if ok else 'FAILED'); sys.exit(0 if ok else 1)
