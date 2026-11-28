@@ -342,6 +342,9 @@
       "Message after downloading your data",
       "{characters} and {notes} are the counts below."
     ],
+    "stillCollecting": "Download my data: waiting out the server’s limit while fetching pictures",
+    "missingOne": "Download my data: added after “Downloaded…” when one picture is missing",
+    "missingMany": "Download my data: added after “Downloaded…” when several pictures are missing",
     "characterOne": "Download message: one character",
     "characterMany": "Download message: several characters",
     "noteOne": "Download message: one note",
