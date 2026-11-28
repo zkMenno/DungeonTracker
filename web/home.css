@@ -1228,17 +1228,17 @@ select option:disabled{color:var(--muted)}
   .ch > .small.muted{grid-column:1/-1}
   .secrow .secbtns > .btn{align-self:auto}
 }
-/* 320 px phones: the name takes the whole first line (with ⋯), ☆ moves down next to Verify and who-can-see, and
-   Continue → takes a line of its own (the list shrank to a bare ▾ and the name to one word a line). The ⋯ sits over
-   the name's top-right corner, where an empty float keeps the first lines clear of it, so a long name runs the card's
-   whole width under it (#105) */
+/* 320 px phones: the name takes the whole first line, with ☆ and ⋯ over its top-right corner (an empty float keeps
+   the first lines clear of them, so a long name runs the card's whole width under them; #105); Verify and who-can-see
+   get the whole second line, so "My party and DM can see" fits beside Verify or drops under it, never past the card
+   (#455); Continue → takes a line of its own */
 @media (max-width:380px){
   .ch > .open{grid-row:1;grid-column:1/-1}
-  .ch > .open::before{content:"";float:right;width:52px;height:44px}
+  .ch > .open::before{content:"";float:right;width:100px;height:44px}
   .ch > .chmore{align-self:start;z-index:1}
-  .ch > .chstar{grid-row:2;grid-column:1}
-  .ch > .chctl{grid-row:2;grid-column:2/-1;flex-wrap:nowrap}
-  .ch > .chctl select{white-space:nowrap;padding-left:10px;padding-right:26px}
+  .ch > .chstar{grid-row:1;grid-column:3;align-self:start;z-index:1}
+  .ch > .chctl{grid-row:2;grid-column:1/-1;flex-wrap:wrap}
+  .ch > .chctl select{white-space:nowrap;padding-left:10px;padding-right:26px;flex:1 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
   .ch > .chctl .btn{padding-left:10px;padding-right:10px}
   .ch > .contbtn{grid-row:3;grid-column:1/-1;justify-self:stretch;justify-content:center}
 }

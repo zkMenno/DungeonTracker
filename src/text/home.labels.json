@@ -383,6 +383,7 @@
     "copied": "Button after copying",
     "notYet": "Message: the code isn’t in the description yet",
     "youreDm": "Message: it worked ({name} = the campaign)",
+    "tableGone": "Message: a Run as DM link names a table that’s gone or not yours",
     "tableTitle": "A table without a name",
     "nobody": "Nobody at the table",
     "pickTable": "Picker label when you run several tables",
