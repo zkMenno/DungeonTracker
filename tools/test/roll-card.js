@@ -193,10 +193,15 @@ withBrowser(async browser => {
       const r = await p.evaluate(k => new Promise(done => { openDrawer(k); const box = document.querySelector('#hpedit'), seen = []; const t0 = performance.now();
         const f = () => { const cs = getComputedStyle(box), bar = box.offsetWidth - box.clientWidth - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
           if (bar > 0.5 || box.classList.contains('more')) seen.push(Math.round(performance.now() - t0) + (bar > 0.5 ? ' bar' : '') + (box.classList.contains('more') ? ' more' : ''));
-          if (performance.now() - t0 < 900) requestAnimationFrame(f); else done({ seen: seen.slice(0, 4), settling: box.classList.contains('settling'), over: box.scrollHeight - box.clientHeight }); };
+          // watched for at least 900 ms and until it has settled (its opening done; at most 4 s): a fixed 900 ms ended
+          // mid-opening on a busy machine, where the box rightly still hid its scroll bar (#233)
+          const ms = performance.now() - t0;
+          if (ms < 900 || (box.classList.contains('settling') && ms < 4000)) requestAnimationFrame(f); else done({ seen: seen.slice(0, 4), settling: box.classList.contains('settling'), over: box.scrollHeight - box.clientHeight }); };
         requestAnimationFrame(f); }), k);
       check(w + '×' + h + ', ' + k.replace('term:', '') + ' window: no scroll bar or "scroll for more" while it opens or once open', !r.seen.length && !r.settling && r.over <= 24, r);
-      await p.evaluate(() => closeDrawer()); await p.waitForTimeout(450);
+      await p.evaluate(() => closeDrawer());   // then until its closing has played out (was a fixed 450 ms)
+      await p.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' && a.timeline === document.timeline
+        && a.effect && a.effect.getTiming().iterations !== Infinity), null, { timeout: 4000, polling: 'raf' }).catch(() => {});
     }
     if (w < 1040) {   // a long Quick roll on a short phone still shows its strip once it stands still
       await p.evaluate(() => openRollBox()); await p.waitForTimeout(900);
