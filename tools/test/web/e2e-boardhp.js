@@ -177,7 +177,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.goto(B + '/dm.html#settings'); await d.waitForSelector('#dmboard');
   await d.waitForSelector('#dmboard [data-endlink]', { timeout: 8000 }).catch(() => {});
   const line = await d.textContent('#dmboard .dmlinks').catch(() => '');
-  ok('the DM\'s Board card lists Pip\'s link by name', /Pip Mossbottom’s board link/.test(line), line);
+  ok('the DM\'s Map card lists Pip\'s link by name', /Pip Mossbottom’s map link/.test(line), line);
   await d.screenshot({ path: watch.shot('boardhp-dm-card-1280-light.png'), clip: await d.$eval('#dmboard', e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top + scrollY, width: r.width, height: r.height }; }), fullPage: true });
   await d.click('#dmboard [data-endlink]');
   await d.waitForFunction(() => !document.querySelector('#dmboard [data-endlink]'), null, { timeout: 5000 }).catch(() => {});

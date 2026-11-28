@@ -1052,7 +1052,7 @@
     const none = !visibleMaps().length;
     e.hidden = !none || !st.board || !!st.panel;
     if (!e.hidden) e.innerHTML = st.isDm
-      ? '<p>{{board.empty.dmDrop}}</p><p><button type="button" class="btn primary" data-act="pickmap">{{board.empty.choose}}</button></p>'
+      ? '<p><strong>{{board.empty.dmIntro}}</strong></p><p>{{board.empty.dmDrop}}</p><p><button type="button" class="btn primary" data-act="pickmap">{{board.empty.choose}}</button></p>'
       : '<p>{{board.empty.noMap}}</p>';
   }
   // a tray dot's picture: the sheet this board read (its portrait), else the D&D Beyond avatar in the party summary;
