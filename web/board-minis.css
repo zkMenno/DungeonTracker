@@ -1,0 +1,57 @@
+/* Minis mode on the map-mode board (#478; web/board-minis.js; spec: the project doc claude/board-best-spec.md W1-1).
+   A flat TV or tablet with real minis on it: the bars fold into one corner button, tokens become a coloured ring with
+   the creature's initial on the ring's lower edge (where a mini's base doesn't cover it), portraits only when asked.
+   Fog, spell areas, pings, the reach ring and the active highlight are untouched. No motion of its own. */
+body.minis .btop,body.minis #bbar,body.minis .bbedge,body.minis #bdtools,body.minis #btray,body.minis #bmove{display:none!important}
+
+/* the quiet token: a thick ring in the token's colour, an open middle for the mini's base, the initial on the ring */
+body.minis:not(.minipics) .btok .bface{background:color-mix(in srgb,var(--ring) 14%,transparent);
+  box-shadow:inset 0 0 0 calc(var(--sq) * .09 + 2px) var(--ring),0 0 0 1px rgba(0,0,0,.35)}
+body.minis:not(.minipics) .btok .bface>*,body.minis:not(.minipics) .btok .bbadge{display:none!important}
+body.minis:not(.minipics) .btok::after{content:attr(data-mini);position:absolute;left:50%;bottom:0;transform:translateX(-50%);
+  min-width:calc(var(--sq) * .34);padding:0 calc(var(--sq) * .05);border-radius:999px;background:var(--ring);color:#fff;
+  font-family:var(--f-display,inherit);font-weight:700;font-size:calc(var(--sq) * .24);line-height:1.3;text-align:center;
+  font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+body.minis .btok.active .bface{box-shadow:inset 0 0 0 calc(var(--sq) * .09 + 2px) var(--brass),0 0 0 calc(var(--sq) * .03 + 3px) var(--brass)}
+
+/* the corner button and its panel (safe areas: a tablet's rounded corners) */
+.bminis[hidden]{display:none}
+.bminicorner{position:fixed;right:calc(env(safe-area-inset-right) + 10px);bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:30;
+  width:44px;height:44px;border-radius:50%;border:1px solid var(--line,rgba(0,0,0,.2));background:var(--surface);color:var(--ink);
+  font-size:20px;display:grid;place-items:center;cursor:pointer;opacity:.7;box-shadow:0 2px 8px rgba(0,0,0,.25);
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;
+  transition:opacity var(--t-small) ease,transform var(--t-press) var(--ease-out)}
+.bminicorner[aria-expanded="true"]{opacity:1}
+.bminicorner:active{transform:scale(.97)}
+.bminicorner:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+@media (hover:hover) and (pointer:fine){.bminicorner:hover{opacity:1}}
+.bminipanel,.bminicalbox{background:var(--surface);color:var(--ink);border-radius:16px;box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28)}
+.bminipanel{position:fixed;right:calc(env(safe-area-inset-right) + 10px);bottom:calc(env(safe-area-inset-bottom) + 62px);z-index:30;
+  width:min(320px,calc(100vw - 20px));max-height:calc(100dvh - 90px);overflow:auto;overscroll-behavior:contain;padding:12px 14px;
+  display:grid;gap:10px;transform-origin:100% 100%;transition:opacity var(--t-menu) var(--ease-out),transform var(--t-menu) var(--ease-out)}
+@starting-style{.bminipanel{opacity:0;transform:scale(.95)}}
+.bminipanel h2{margin:0}
+.bminirow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bminirow.end{justify-content:flex-end}
+.bminirow .btn{min-height:44px}
+.bminipad{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:4px;justify-content:center}
+.bminipad .btn{min-width:44px;min-height:44px;padding:0;font-size:18px}
+.bminipad .up{grid-area:1/2}.bminipad .lf{grid-area:2/1}.bminipad .rt{grid-area:2/3}.bminipad .dn{grid-area:3/2}
+.bminisz{border:0;margin:0;padding:0;display:grid;gap:4px}
+.bminisz label,.bminisw{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+.bminisz input,.bminisw input{width:20px;height:20px;margin:0;accent-color:var(--brass)}
+
+/* measuring: the card outline, in screen space (never turned with the map), its corner grip a 44 px target */
+.bminical{position:fixed;inset:0;z-index:40;background:color-mix(in srgb,var(--bg,#000) 82%,transparent);display:grid;
+  grid-template-rows:1fr auto;justify-items:center;align-items:center;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px)}
+.bminicard{position:relative;border:2px dashed var(--brass);border-radius:3.18mm;box-sizing:border-box;background:color-mix(in srgb,var(--brass) 10%,transparent)}
+.bminigrip{position:absolute;right:-22px;bottom:-22px;width:44px;height:44px;border-radius:50%;background:var(--brass);
+  box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:nwse-resize;touch-action:none}
+.bminicalbox{width:min(440px,100%);padding:12px 14px;display:grid;gap:8px}
+.bminicalbox h2{margin:0;font-size:1.1rem}
+.bminicalbox p{margin:0;text-wrap:pretty}
+.bminidiag input{width:7em;font-size:16px;min-height:44px}
+.bminicalbox select{font-size:16px;min-height:44px}
+.bminicalbox .bad{color:var(--bad,#B3261E)}
+.bminical .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.bminipanel{transition:opacity 150ms ease}}
