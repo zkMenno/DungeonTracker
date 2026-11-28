@@ -279,7 +279,8 @@ body.front{background:
   .steps > li > div > h3{grid-column:2;grid-row:1;margin:0}
   .steps > li > div > :not(h3){grid-column:1/-1}
 }
-.trust{list-style:none;padding:0;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 24px;color:var(--muted)}
+.trust{list-style:none;padding:0;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 24px;color:var(--muted);text-align:center}
+.trust li{text-wrap:balance}
 /* bottom of the front page: a divider above the read-only / free / EU line; the EU flag is drawn (Windows shows
    the 🇪🇺 emoji as the letters "EU") */
 .rule-trust{margin:32px auto 24px}
