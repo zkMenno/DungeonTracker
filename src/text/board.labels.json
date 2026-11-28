@@ -419,7 +419,9 @@
     "cleared": "Toast after the DM cleared the drawings",
     "pinged": "Screen readers: announced when a ping arrives",
     "measureUp": "Ruler between tokens at different heights (#479): {h} is how much higher the end is",
-    "measureDown": "Ruler between tokens at different heights (#479): {h} is how much lower the end is"
+    "measureDown": "Ruler between tokens at different heights (#479): {h} is how much lower the end is",
+    "measureOneUp": "Ruler, one square away and higher (#479)",
+    "measureOneDown": "Ruler, one square away and lower (#479)"
   },
   "scenes": {
     "_": [

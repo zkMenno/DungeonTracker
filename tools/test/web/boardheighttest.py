@@ -10,14 +10,15 @@
 #   • a layout save (the DM's size or speed) keeps it; a scene saved and loaded keeps it; 0 is stored as no h, so an
 #     old board loads unchanged
 # Run: python3 tools/test/web/boardheighttest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
-import random, os, sys, json, time, urllib.error, urllib.request
+import random, os, sys, io, json, time, uuid, urllib.error, urllib.request
+from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 ADDR = '10.251.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address (X-Forwarded-For): its own allowances
 
-def req(method, path, body=None, tok=None):
-    data = json.dumps(body).encode() if body is not None else None
-    r = urllib.request.Request(B + path, method=method, data=data, headers={'content-type': 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})})
+def req(method, path, body=None, tok=None, raw=None, ctype=None):
+    data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+    r = urllib.request.Request(B + path, method=method, data=data, headers={'content-type': ctype or 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})})
     try:
         with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
     except urllib.error.HTTPError as e: s, b = e.code, e.read()
@@ -95,4 +96,19 @@ s, r = hgt(ca['id'], 12, ta); used = (board().get('turn') or {}).get('used', {})
 check('…the player whose turn it is can, and it costs no squares', s == 200 and tok_of(ca['id']).get('h') == 12 and not used.get(ca['id']), [s, used])
 s, r = req('POST', '/api/board/undo', {'table': T}, ta); check('…and takes it back with Undo', s == 200 and tok_of(ca['id']).get('h') == 6, [s, r])
 req('POST', '/api/tables/turns', {'table': T, 'turns': None}, td)
+
+# ── Under fog (review of #479): an enemy the fog hides keeps its height, and has it when the fog lifts ──
+def upmap(tok):
+    b = io.BytesIO(); Image.new('RGB', (1200, 800), (120, 140, 90)).save(b, 'JPEG', quality=60); k = uuid.uuid4().hex
+    body = ('--%s\r\nContent-Disposition: form-data; name="file"; filename="m.jpg"\r\nContent-Type: image/jpeg\r\n\r\n' % k).encode() + b.getvalue() + ('\r\n--%s--\r\n' % k).encode()
+    return req('POST', '/api/board/map/' + T, tok=tok, raw=body, ctype='multipart/form-data; boundary=' + k)
+s, _ = upmap(td); MAPS = req('GET', '/api/collections/board_maps/records?filter=' + urllib.request.quote('board="%s"' % BID), tok=td)[1]['items']
+FID = foe['id']; hgt(FID, 9)
+s1, _ = req('POST', '/api/board/fog', {'table': T, 'fog': {MAPS[0]['id']: '*'}}, td)
+check('the whole map fogged: the flying goblin leaves the players\' board', s == 200 and s1 == 200 and not tok_of(FID), [s, s1, tok_of(FID)])
+s, r = scene({'op': 'save', 'name': 'Fogged tower'}); SC2 = (r.get('item') or {}).get('id', '')
+s1, _ = req('POST', '/api/board/fog', {'table': T, 'fog': {MAPS[0]['id']: ''}}, td)
+check('…the fog lifted: it comes back at 9 m', s1 == 200 and tok_of(FID).get('h') == 9, tok_of(FID))
+hgt(FID, 0); s, r = scene({'op': 'load', 'id': SC2}); hid = [t for t in board(td).get('tokens', []) if t.get('k') == 'f']
+check('…a scene saved while it was under fog keeps the height too', s == 200 and SC2 and ((hid and hid[0].get('h') == 9) or (r.get('fogged') or {}).get('t', [{}])[0].get('h') == 9), [s, hid, r.get('fogged')])
 print('ALL GREEN' if ok else 'SOMETHING FAILED'); sys.exit(0 if ok else 1)
