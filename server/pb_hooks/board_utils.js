@@ -58,8 +58,17 @@ function checkToken(t) {
   const o = { k: t.k, id: t.id, x: int(t.x, -MAX_XY, MAX_XY), y: int(t.y, -MAX_XY, MAX_XY), sz: int(t.sz == null ? 1 : t.sz, 1, 4), sp: int(t.sp == null ? 6 : t.sp, 0, MAX_SP) };
   if (t.ti === true && o.sz === 1) o.ti = true;   // Tiny (#347): drawn at half a square, still one square for areas, reach and fog
   if (t.fl === true) o.fl = true;   // flipped left-right (#411): only the picture is drawn mirrored; a token without it faces as drawn
+  if (t.h != null && Number(t.h) !== 0) o.h = checkHeight(t.h);   // its height in metres (#479); on the ground: no h
   return o;
 }
+// A token's height (#479, spec W1-2): metres in 1.5 m steps, from 30 m down to 300 m up. Stored only when not 0.
+const MIN_H = -30, MAX_H = 300;
+function checkHeight(v) {
+  const n = Number(v), q = n / 1.5;
+  if (!isFinite(n) || n < MIN_H || n > MAX_H || Math.abs(q - Math.round(q)) > 1e-9) throw new Error("board: height is -30 to 300 m in 1.5 m steps");
+  return Math.round(q) * 1.5;
+}
+const withHeight = (t, h) => { const o = Object.assign({}, t); if (h) o.h = h; else delete o.h; return o; };
 // A size from the token's menu (#347): Tiny, Small or Medium (1), Large (2), Huge (3), Gargantuan (4). → {sz, ti?}
 function checkSize(b) {
   const sz = Number(b && b.sz);
@@ -82,6 +91,7 @@ function applyLayout(tokens, b, seated, copies) {
     if (t.k === "c" ? seated.indexOf(t.id) < 0 : copies.indexOf(t.id) < 0) throw new Error("board: not at this table");
     const i = out.findIndex(o => o.id === t.id);
     if (i >= 0 && typeof out[i].n === "string") t.n = out[i].n;   // a nickname (#291) stays through a size or speed change
+    if (i >= 0 && raw.h == null && out[i].h) t.h = out[i].h;     // and its height (#479), unless the layout sets one
     if (i >= 0) out[i] = t; else out.push(t);
   }
   if (out.length > MAX_TOKENS) throw new Error("board: at most 60 tokens");
@@ -195,6 +205,19 @@ function applyFlip(tokens, turnState, undo, id, who, turns) {
   const entry = { id, fl: 1, by: String(who.me || ""), k: turn.key, n: 0 };
   return { tokens: next, turn, undo: FX().fitHistory((Array.isArray(undo) ? undo : []).concat([entry])), redo: [] };
 }
+// A height change (#479): who may set it is who may move the token (the route's mayMove, before this). In the shared
+// history like a flip: {id, hf (from), ht (to), by, k, n: 0}; undo puts hf back, redo ht. → {tokens, turn, undo, redo}
+// or {err: "nothing"} when it's already there; throws on a bad height.
+function applyHeight(tokens, turnState, undo, id, h, who, turns) {
+  const i = (Array.isArray(tokens) ? tokens : []).findIndex(t => t.id === id);
+  if (i < 0) throw new Error("board: no such token");
+  const to = checkHeight(h), from = Number(tokens[i].h) || 0;
+  if (to === from) return { err: "nothing" };
+  const turn = moveTurn(turnState, turns), next = tokens.slice();
+  next[i] = withHeight(tokens[i], to);
+  const entry = { id, hf: from, ht: to, by: String(who.me || ""), k: turn.key, n: 0 };
+  return { tokens: next, turn, undo: FX().fitHistory((Array.isArray(undo) ? undo : []).concat([entry])), redo: [] };
+}
 const flipped = t => { const o = Object.assign({}, t); if (o.fl === true) delete o.fl; else o.fl = true; return o; };
 
 // Undo (dir "undo") or redo ("redo") the last entry whose token is still on the board. In a fight an undone move gives
@@ -257,7 +280,9 @@ function applyHistory(dir, tokens, turnState, undo, redo, turns, isDm, fx, ended
       if (e.k !== turn.key || !row || row.c !== (tk.k === "s" ? tk.of : e.id)) return { err: "otherTurn" };
     }
     const next = tokens.slice();
-    next[i] = e.fl ? flipped(tokens[i]) : Object.assign({}, tokens[i], dir === "undo" ? { x: e.x, y: e.y } : { x: e.tx, y: e.ty });   // a flip (#411)
+    next[i] = e.fl ? flipped(tokens[i])   // a flip (#411)
+      : e.ht != null ? withHeight(tokens[i], dir === "undo" ? Number(e.hf) || 0 : Number(e.ht) || 0)   // a height (#479)
+      : Object.assign({}, tokens[i], dir === "undo" ? { x: e.x, y: e.y } : { x: e.tx, y: e.ty });
     if (e.n && e.k === turn.key) turn.used[e.id] = Math.max(0, (Number(turn.used[e.id]) || 0) + (dir === "undo" ? -e.n : e.n));
     to.push(e);
     const out = { tokens: next, turn, done: e };
@@ -532,4 +557,4 @@ function histOf(undo, redo) {
   return { u: u.length, r: r.length, lu: u.length ? u[u.length - 1] : null, lr: r.length ? r[r.length - 1] : null };
 }
 
-module.exports = { applyMoveMany, applyFlip, histDrop, checkSize, hidesBloodied, LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, ccAdd, tmKey, tmLeft, tmNew, tmClean, timersUp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf, aimingOf };
+module.exports = { applyMoveMany, applyFlip, applyHeight, checkHeight, histDrop, checkSize, hidesBloodied, LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, ccAdd, tmKey, tmLeft, tmNew, tmClean, timersUp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf, aimingOf };

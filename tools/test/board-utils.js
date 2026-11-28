@@ -186,4 +186,29 @@ check('the server keeps an NPC type\'s role, species and age; human and adult ar
   check('taking the condition off takes its timer too', !d.cond.Blinded && !d.ctm.Blinded);
 }
 
+// ── Height tag (#479, spec W1-2): metres in 1.5 m steps, −30 to +300, kept through layout, scenes and undo ──
+{
+  check('a height is kept on the token (metres); 0 is no h', b.checkToken({ k: 'c', id: PIP, x: 0, y: 0, h: 9 }).h === 9 && !('h' in b.checkToken({ k: 'c', id: PIP, x: 0, y: 0, h: 0 }))
+    && b.checkToken({ k: 'c', id: PIP, x: 0, y: 0, h: -30 }).h === -30 && b.checkToken({ k: 'c', id: PIP, x: 0, y: 0, h: 300 }).h === 300 && b.checkToken({ k: 'c', id: PIP, x: 0, y: 0, h: '4.5' }).h === 4.5);
+  check('refused: off the 1.5 m steps, under −30, over 300, not a number', throws(() => b.checkHeight(1)) && throws(() => b.checkHeight(-31.5)) && throws(() => b.checkHeight(301.5))
+    && throws(() => b.checkHeight('up')) && throws(() => b.checkHeight(Infinity)) && throws(() => b.checkToken({ k: 'c', id: PIP, x: 0, y: 0, h: 2 })));
+  const toks = [{ k: 'c', id: PIP, x: 1, y: 1, sz: 1, sp: 6 }, { k: 'c', id: COR, x: 4, y: 1, sz: 1, sp: 6 }];
+  const r = b.applyHeight(toks, null, [], PIP, 9, { me: 'u1' }, null);
+  check('a height change: the token, one history entry {hf, ht}', r.tokens[0].h === 9 && r.undo.length === 1 && r.undo[0].hf === 0 && r.undo[0].ht === 9 && r.undo[0].n === 0 && !('h' in toks[0]));
+  check('the same height again: nothing', b.applyHeight(r.tokens, null, r.undo, PIP, 9, { me: 'u1' }, null).err === 'nothing');
+  check('a bad height or token: refused', throws(() => b.applyHeight(toks, null, [], PIP, 2, { me: 'u1' }, null)) && throws(() => b.applyHeight(toks, null, [], OTHER, 3, { me: 'u1' }, null)));
+  const u = b.applyHistory('undo', r.tokens, null, r.undo, [], null, false);
+  check('undo takes the height back (no h left), redo puts it again', !('h' in u.tokens[0]) && u.tokens[0].x === 1 && b.applyHistory('redo', u.tokens, null, u.undo, u.redo, null, false).tokens[0].h === 9);
+  const down = b.applyHeight(r.tokens, null, r.undo, PIP, -3, { me: 'u1' }, null), ud = b.applyHistory('undo', down.tokens, null, down.undo, [], null, false);
+  check('undo of a second change goes back to the first height', ud.tokens[0].h === 9);
+  const lay = b.applyLayout(r.tokens, { place: [{ k: 'c', id: PIP, x: 1, y: 1, sz: 2, sp: 6 }] }, [PIP, COR], []);
+  check('a layout change (size) keeps the height; a layout that sets one changes it', lay[0].h === 9 && lay[0].sz === 2
+    && b.applyLayout(r.tokens, { place: [{ k: 'c', id: PIP, x: 1, y: 1, h: 1.5 }] }, [PIP, COR], [])[0].h === 1.5);
+  const turns = { since: 1, round: 1, cur: 0, list: [{ c: PIP }] };
+  const ft = b.applyHeight(toks, null, [], PIP, 6, { me: 'u1' }, turns);
+  check('in a fight a height costs no squares', ft.undo[0].n === 0 && JSON.stringify(ft.turn.used) === '{}');
+  check('in a fight a player undoes another token\'s height only as the DM', b.applyHistory('undo', b.applyHeight(toks, null, [], COR, 3, { me: 'dm' }, turns).tokens, null,
+    b.applyHeight(toks, null, [], COR, 3, { me: 'dm' }, turns).undo, [], turns, false).err === 'otherTurn');
+}
+
 if (failed) { console.log(failed + ' failed'); process.exit(1); }

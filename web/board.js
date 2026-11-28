@@ -777,7 +777,7 @@
       let el = box.querySelector('[data-id="' + t.id + '"]');
       if (!el) {
         el = document.createElement('button'); el.type = 'button'; el.className = 'btok'; el.dataset.id = t.id;
-        el.innerHTML = '<span class="bface"><img alt="" draggable="false" hidden><span class="bini" aria-hidden="true"></span><svg class="blook" aria-hidden="true" hidden><use></use><use class="bmark2"></use><use class="bmark"></use></svg></span><span class="bbadge" aria-hidden="true" hidden></span><span class="bhp" aria-hidden="true"><i></i></span><span class="bconds" aria-hidden="true"></span><span class="bac" aria-hidden="true" hidden></span><span class="bsz" aria-hidden="true" hidden></span>';
+        el.innerHTML = '<span class="bface"><img alt="" draggable="false" hidden><span class="bini" aria-hidden="true"></span><svg class="blook" aria-hidden="true" hidden><use></use><use class="bmark2"></use><use class="bmark"></use></svg></span><span class="bbadge" aria-hidden="true" hidden></span><span class="bhp" aria-hidden="true"><i></i></span><span class="bconds" aria-hidden="true"></span><span class="bht" aria-hidden="true" hidden></span><span class="bac" aria-hidden="true" hidden></span><span class="bsz" aria-hidden="true" hidden></span>';
         // a picture that won't load (D&D Beyond unreachable, an old address) shows the initial instead
         // one with a file token (#394) first gets a second try with a fresh token: the one it had may have run out
         const im = el.querySelector('img'); im.addEventListener('error', () => {
@@ -865,7 +865,7 @@
     el.classList.toggle('mine', i.mine); el.classList.toggle('fixed', !mayMove(t));
     el.classList.toggle('active', activeChar() === t.id);
     el.classList.toggle('fogd', !!t.fog);   // the DM's board: an enemy under fog (#338), hidden from players
-    el.setAttribute('aria-label', label(t, i) + (showAc ? ', {{plain:board.tokens.acTag n=' + i.ac + '}}' : '') + (st.sel.has(t.id) ? ', {{plain:board.tokens.selTag}}' : '') + (t.fog ? ', {{plain:board.fog.underTag}}' : ''));
+    el.setAttribute('aria-label', label(t, i) + (showAc ? ', {{plain:board.tokens.acTag n=' + i.ac + '}}' : '') + (st.sel.has(t.id) ? ', {{plain:board.tokens.selTag}}' : '') + (t.fog ? ', {{plain:board.fog.underTag}}' : '') + (Number(t.h) ? ', ' + heightText(t.h) : ''));
     const img = el.querySelector('img'), ini = el.querySelector('.bini');
     // a picture is known by its address without the file token, so a new token (#394) never reloads one on screen;
     // a new picture waits for a fresh token when ours is old (showing the initial meanwhile)
@@ -893,7 +893,13 @@
     // (#346: the soonest condition timer as "⏳2")
     const soon = i.tm ? Math.min(...i.cond.map(n => i.tm[n] || 999)) : 999;
     conds.textContent = shown + (i.cond.length > 3 ? ' +' + (i.cond.length - 3) : '') + (soon < 999 ? ' ⏳' + soon : ''); conds.hidden = !i.cond.length;
+    // its height (#479): "↑ 9 m" or "↓ 3 m" under the token; on the ground nothing
+    const ht = el.querySelector('.bht'), hText = heightText(t.h);
+    ht.hidden = !hText; if (ht.textContent !== hText) ht.textContent = hText;
   }
+  // a height in metres as the board writes it (#479): "↑ 9 m", "↓ 1.5 m", '' on the ground
+  const metres = n => String(Math.round(Math.abs(n) * 10) / 10);
+  const heightText = h => { const n = Number(h) || 0; return !n ? '' : n > 0 ? '{{plain:board.tokens.heightUp m=' + metres(n) + '}}' : '{{plain:board.tokens.heightDown m=' + metres(n) + '}}'; };
   // a token slides to where a remote move, undo or redo put it (250 ms, --ease-in-out); none on keys or own drags.
   // The one place tokens slide (#239 times it with the Roll animations setting)
   function slideTokens(ids) {
@@ -970,7 +976,7 @@
   function stateCopy() {
     const b = st.board, g = G();
     const tokens = b ? (b.tokens || []).map(t => { const i = info(t);
-      return { k: t.k, id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp, name: i.name, foe: i.foe, mine: i.mine, readable: i.readable, ring: i.ring,
+      return { k: t.k, id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp, h: Number(t.h) || 0, name: i.name, foe: i.foe, mine: i.mine, readable: i.readable, ring: i.ring,
         of: t.k === 's' ? t.of : undefined, fx: t.k === 's' ? t.fx : undefined, save: i.save || undefined,
         hp: i.readable ? i.hp : null, max: i.readable ? i.max : null, temp: i.readable ? i.temp : 0, bloodied: !!i.bloodied, down: !!i.down,
         cond: i.cond.slice(), conc: i.conc || null, active: activeChar() === t.id }; }) : [];
@@ -1044,7 +1050,7 @@
     party: Array.isArray(r.party) ? r.party : [], fog: r.fog && typeof r.fog === 'object' && !Array.isArray(r.fog) ? r.fog : {}, reveal: r.reveal && typeof r.reveal === 'object' && !Array.isArray(r.reveal) ? r.reveal : {},
     stickers: Array.isArray(r.stickers) ? r.stickers : [],   // the DM's stickers (#344, drawn by web/board-scenes.js)
     ask: r.ask && typeof r.ask === 'object' && !Array.isArray(r.ask) && typeof r.ask.id === 'string' ? r.ask : null });   // #346: the open area save   // the seats' HP and conditions (#252); the fog of war (#338)
-  const entryKey = e => e ? [e.id, e.x, e.y, e.tx, e.ty, e.by, e.k, e.v || '', e.v ? JSON.stringify(e.to || e.rm || '') : '', Array.isArray(e.g) ? JSON.stringify(e.g) : ''].join(':') : '';
+  const entryKey = e => e ? [e.id, e.x, e.y, e.tx, e.ty, e.by, e.k, e.v || '', e.v ? JSON.stringify(e.to || e.rm || '') : '', Array.isArray(e.g) ? JSON.stringify(e.g) : '', e.fl ? 'fl' : '', e.ht != null ? e.hf + '>' + e.ht : ''].join(':') : '';   // a flip (#411) and a height (#479) carry no squares: their own fields tell two apart
   // a history entry that moved token id: a plain move of it, or a group move (#347) it was in
   const entryHas = (e, id) => !!e && (e.id === id || (Array.isArray(e.g) && e.g.some(m => m && m.id === id)));
   // The same data whatever the order of its keys: a route's answer (/api/board/open, a move) and the live record list
@@ -1103,6 +1109,7 @@
     if (e && Array.isArray(e.g)) return dir === 'undo' ? '{{plain:board.tokens.groupUndone n=' + e.g.length + ' who=' + whoName(e.by) + '}}' : '{{plain:board.tokens.groupRedone n=' + e.g.length + ' who=' + whoName(e.by) + '}}';   // #347
     if (e && e.v) return dir === 'undo' ? '{{plain:board.undo.coverUndone who=' + whoName(e.by) + '}}' : '{{plain:board.undo.coverRedone who=' + whoName(e.by) + '}}';
     const t = (st.board && st.board.tokens || []).find(x => x.id === e.id), n = t ? info(t).name : memberName(e.id) || '?';
+    if (e && e.ht != null) return dir === 'undo' ? '{{plain:board.undo.heightUndone name=' + n + ' who=' + whoName(e.by) + '}}' : '{{plain:board.undo.heightRedone name=' + n + ' who=' + whoName(e.by) + '}}';   // #479
     if (e && e.fl) return dir === 'undo' ? '{{plain:board.undo.flipUndone name=' + n + ' who=' + whoName(e.by) + '}}' : '{{plain:board.undo.flipRedone name=' + n + ' who=' + whoName(e.by) + '}}';   // #411
     return dir === 'undo' ? '{{plain:board.undo.undone name=' + n + ' who=' + whoName(e.by) + '}}' : '{{plain:board.undo.redone name=' + n + ' who=' + whoName(e.by) + '}}';
   };
@@ -1715,6 +1722,28 @@
       // the flip (#411): who may size it may mirror its picture left-right (POST /api/board/flip); outside the Size group
       + '<div class="bpsize"><div class="bprow"><button type="button" class="chip' + (t.fl === true ? ' on' : '') + '" data-act="flip" aria-pressed="' + (t.fl === true) + '"' + (off ? ' disabled' : '') + '><span aria-hidden="true">⇆</span> {{board.tokens.flip}}</button></div></div>';
   }
+  // Height (#479, spec W1-2): whoever may move the token sets it, 1.5 m a tap, −30 to +300 m (POST /api/board/move {id, h})
+  function heightRow(t, off) {
+    if (!mayMove(t) || t.fog) return '';
+    const h = Number(t.h) || 0, dis = off ? ' disabled' : '';
+    return '<div class="bpsize bpheight" role="group" aria-label="{{attr:board.tokens.heightTitle}}"><span class="small muted">{{board.tokens.heightTitle}}</span><div class="bprow">'
+      + '<button type="button" class="chip" data-act="height" data-d="-1" aria-label="{{attr:board.tokens.heightLower}}"' + (off || h <= -30 ? ' disabled' : '') + '>↓</button>'
+      + '<span class="bphv" role="status">' + (h ? esc(heightText(h)) : '{{board.tokens.heightGround}}') + '</span>'
+      + '<button type="button" class="chip" data-act="height" data-d="1" aria-label="{{attr:board.tokens.heightRaise}}"' + (off || h >= 300 ? ' disabled' : '') + '>↑</button>'
+      + (h ? '<button type="button" class="chip" data-act="height" data-d="0"' + dis + '>{{board.tokens.heightReset}}</button>' : '') + '</div></div>';
+  }
+  let heightReq = Promise.resolve();
+  function sendHeight(t, d) {
+    const was = Number(t.h) || 0, to = d === 0 ? 0 : Math.max(-30, Math.min(300, Math.round((was + d * 1.5) / 1.5) * 1.5));
+    if (to === was) return;
+    if (to) t.h = to; else delete t.h; drawTokens(); if (st.pop) paintPop();   // at once, until the server answers
+    // one at a time, in order: quick taps land as the last one left them
+    heightReq = heightReq.then(async () => {
+      try { const r = await api('/api/board/move', { table: TID, id: t.id, h: to }); takeBoard(r.board, { quiet: true, noSlide: true, own: true, fogged: r.fogged }); }
+      catch (e) { toast(errText(e), 'bad'); readBoard().catch(() => {}); }
+      if (st.pop) paintPop();
+    });
+  }
   async function sendFlip(t) {
     const flip = x => { if (x.fl === true) delete x.fl; else x.fl = true; };
     flip(t); drawTokens(); if (st.pop) paintPop();   // at once, until the server answers
@@ -1775,7 +1804,7 @@
     p.innerHTML = '<div class="bphead"><span class="bdot" style="--ring:' + i.ring + '"></span><h2>' + (i.emo ? '<span aria-hidden="true">' + i.emo + '</span> ' : '') + esc(i.name) + '</h2>'
       + (canName && !st.pop.naming ? '<button type="button" class="iconbtn" data-act="rename" aria-label="{{attr:board.name.rename}}">✎</button>' : '')
       + '<button type="button" class="iconbtn" data-act="closepop" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
-      + naming + hpRow + ctrls + (i.summon ? summonRow : conds + tms + conc) + visRow(t, i, off) + sizeRow(t, i, off) + dmTools;
+      + naming + hpRow + ctrls + (i.summon ? summonRow : conds + tms + conc) + visRow(t, i, off) + sizeRow(t, i, off) + heightRow(t, off) + dmTools;
     p.hidden = false; p.classList.remove('shut'); p.removeAttribute('aria-hidden');
     p.classList.toggle('sheet', phone() || innerWidth < 700);
     if (!p.classList.contains('sheet')) {   // a popover beside the token, growing from it (DESIGN.md §4)
@@ -1880,6 +1909,7 @@
     }
     if (act === 'endconc') { if (dmOn) { dmChange(t.id, { conc: null }); return; } playChange(t.id, s => { s.conc = null; return ['conc']; }); return; }
     if (act === 'flip') { sendFlip(t); return; }
+    if (act === 'height') { sendHeight(t, Math.max(-1, Math.min(1, +btn.dataset.d || 0))); return; }
     if (act === 'size') { sendSize(t, Math.max(1, Math.min(4, +btn.dataset.n || 1)), btn.dataset.ti === '1' && +btn.dataset.n === 1); return; }
     if (act === 'sp') {
       const d = +btn.dataset.d, nt = Object.assign({}, t);

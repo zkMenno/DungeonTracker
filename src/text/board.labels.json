@@ -84,7 +84,9 @@
     "coverUndone": "Toast: someone undid a cover shape’s move, resize or removal",
     "coverRedone": "Toast: someone redid a cover shape’s change",
     "flipUndone": "Map board: toast when someone undoes a token's flip",
-    "flipRedone": "Map board: toast when someone redoes a token's flip"
+    "flipRedone": "Map board: toast when someone redoes a token's flip",
+    "heightUndone": "Toast after Undo of a height change (#479)",
+    "heightRedone": "Toast after Redo of a height change (#479)"
   },
   "empty": {
     "_": [
@@ -416,7 +418,11 @@
     "lockedOn": "Toast for the DM after locking",
     "lockedOff": "Toast for the DM after unlocking",
     "cleared": "Toast after the DM cleared the drawings",
-    "pinged": "Screen readers: announced when a ping arrives"
+    "pinged": "Screen readers: announced when a ping arrives",
+    "measureUp": "Ruler between tokens at different heights (#479): {h} is how much higher the end is",
+    "measureDown": "Ruler between tokens at different heights (#479): {h} is how much lower the end is",
+    "measureOneUp": "Ruler, one square away and higher (#479)",
+    "measureOneDown": "Ruler, one square away and lower (#479)"
   },
   "scenes": {
     "_": [
@@ -635,6 +641,13 @@
     "large": "Map board, size: 2 × 2 squares",
     "huge": "Map board, size: 3 × 3 squares",
     "gargantuan": "Map board, size: 4 × 4 squares",
-    "flip": "Map board, token panel: button that mirrors the token's picture left-right (the DM, or a player for their own token)"
+    "flip": "Map board, token panel: button that mirrors the token's picture left-right (the DM, or a player for their own token)",
+    "heightTitle": "Token menu: the height row's title (#479)",
+    "heightUp": "Under a token and in its menu: how high it flies; {m} is metres",
+    "heightDown": "Under a token and in its menu: how far below the ground it is; {m} is metres",
+    "heightGround": "Token menu: the height when it stands on the ground",
+    "heightRaise": "Button (screen readers): raise the token 1.5 m",
+    "heightLower": "Button (screen readers): lower the token 1.5 m",
+    "heightReset": "Button: back on the ground"
   }
 }
