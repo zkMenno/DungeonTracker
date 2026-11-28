@@ -303,9 +303,12 @@
 
     // ── the fight ──
     const F = tid => st.f[tid] || (st.f[tid] = { v: 0, dirty: false, on: false });
-    // this page's id on its fight saves: a save sent again after a lost answer never gets its own change laid twice by
-    // the server's merge of older saves (#460, table_utils keepChanges)
-    const SRC = Math.random().toString(36).slice(2, 12).padEnd(6, '0');
+    // this tab's id on its fight saves: a save sent again after a lost answer never gets its own change laid twice by
+    // the server's merge of older saves (#460, table_utils keepChanges). Kept in sessionStorage so a reload of the
+    // same tab (which resends the unsent change on its old version) stays the same sender; a second tab gets its own
+    // id, so its stale copy still takes the first tab's changes (batch w review).
+    const SRC = (() => { const mk = () => Math.random().toString(36).slice(2, 12).padEnd(6, '0');
+      try { let s = sessionStorage.getItem('dm-foes-src'); if (!/^[a-z0-9]{4,16}$/.test(s || '')) { s = mk(); sessionStorage.setItem('dm-foes-src', s); } return s; } catch (_) { return mk(); } })();
     // the fight from the account becomes this device's (and the screen's, if this table is open)
     function takeFight(tid, fight, v){
       const f = cleanFight(fight); H.store.set('dm-foes-fight-' + tid, JSON.stringify(f));
