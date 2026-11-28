@@ -9,7 +9,7 @@
 // around heroes"} (#393), stickers, maps: [{w, h, x, y,
 // scale, order, hidden, f, s}] (f and s: the names of its two files in the scene's own maps field), chars: the
 // characters' tokens, foes: {types, copies, tok, hb}: the enemies on the board, their fight entries and squares, and
-// whether the fight hid Bloodied from players (#347; kept since #393, with Tiny tokens: ti)}. Loading
+// whether the fight hid Bloodied from players (#347; kept since #393, with Tiny tokens: ti, and flipped ones: fl, #444)}. Loading
 // one replaces the board: its maps (new copies of the scene's files), grid, covers, fog, stickers and tokens. The
 // characters go back on their squares only where they sit at this table; the enemies join this table's fight as new
 // copies (the ones already in it stay there, off the board). Spell areas, an open "Ask for saves", summons, the shared
@@ -85,7 +85,7 @@ function enemiesOf(fight, tokens) {
     if (!c || !types[c.t]) continue;
     seen.add(t.id);
     out.copies.push(c); out.types[c.t] = types[c.t];
-    out.tok.push(Object.assign({ id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp }, t.ti === true ? { ti: true } : {}));   // Tiny (#347, #393)
+    out.tok.push(Object.assign({ id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp }, t.ti === true ? { ti: true } : {}, t.fl === true ? { fl: true } : {}));   // Tiny (#347, #393), flipped (#411, #444)
   }
   return out;
 }
@@ -141,7 +141,7 @@ function tokensFor(data, seated, ids, checkToken) {
   for (const t of Array.isArray(data && data.foes && data.foes.tok) ? data.foes.tok : []) {
     const id = t && ids[t.id];
     if (!id || seen.has(id)) continue;
-    try { const c = checkToken({ k: "f", id, x: t.x, y: t.y, sz: t.sz, sp: t.sp, ti: t.ti === true }); seen.add(id); out.push(c); } catch (_) {}
+    try { const c = checkToken({ k: "f", id, x: t.x, y: t.y, sz: t.sz, sp: t.sp, ti: t.ti === true, fl: t.fl === true }); seen.add(id); out.push(c); } catch (_) {}
   }
   return out.slice(0, 60);
 }
@@ -205,7 +205,7 @@ function snapshot(tx, T, rec, fr) {
   const tokens = (B.J(rec, "tokens") || []).concat(B.fogOf(fr).t);
   const data = {
     grid: B.J(rec, "grid") || { sq: 100, ox: 0, oy: 0, show: true }, covers: B.J(rec, "covers") || [], fog, reveal, stickers: cleanStickers((B.J(rec, "stickers") || []).concat(B.fogOf(fr).s)), maps,   // those under fog too (#352)
-    chars: tokens.filter(t => t && t.k === "c").map(t => Object.assign({ id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp }, typeof t.n === "string" ? { n: t.n } : {}, t.ti === true ? { ti: true } : {})),
+    chars: tokens.filter(t => t && t.k === "c").map(t => Object.assign({ id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp }, typeof t.n === "string" ? { n: t.n } : {}, t.ti === true ? { ti: true } : {}, t.fl === true ? { fl: true } : {})),   // flipped too (#444)
     foes: enemiesOf(fr ? B.J(fr, "data") : null, tokens),
   };
   return { data, files, bytes };
