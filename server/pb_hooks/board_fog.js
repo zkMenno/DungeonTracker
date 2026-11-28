@@ -194,7 +194,13 @@ function applyReveal(had, body, maps) {
 // Clears every cell whose middle lies within the radius of the path (a capsule) on each shown map that has fog and
 // reveal on. A map whose fog would then be too long to store (MAX_RLE) keeps its old fog: never a fog nobody can load.
 // → {fog: the new boards.fog, changed: whether any cell cleared}
-function reveal(fog, maps, grid, rv, moves) {
+// sight (#481; board_walls.js sightOf): the walls, closed doors and lights on the board. With any of them the fog
+// clears only where a hero can see: a cell clears when the line from the token's middle to the cell's middle meets no
+// wall and the cell lies within the hero's radius (the setting, its darkvision or the light it carries) at some point
+// of its path, or lies in a light's reach that the light itself lights (no wall between) and the hero can see from
+// where it ends. Without walls and lights (no sight, or empty) this is the radius-only reveal above, unchanged.
+function reveal(fog, maps, grid, rv, moves, sight) {
+  if (sight && ((sight.walls && sight.walls.length) || (sight.lights && sight.lights.length))) return revealSeen(fog, maps, grid, rv, moves, sight);
   const f = fog && typeof fog === "object" && !Array.isArray(fog) ? fog : {}, out = Object.assign({}, f);
   if (!rv || !moves || !moves.length) return { fog: out, changed: false };
   const sq = Number(grid && grid.sq) || 100, ox = Number(grid && grid.ox) || 0, oy = Number(grid && grid.oy) || 0;
@@ -233,6 +239,62 @@ function reveal(fog, maps, grid, rv, moves) {
     if (bits.indexOf(1) < 0) { delete out[m.id]; changed = true; continue; }
     const enc = encode(bits);
     if (enc.length > MAX_RLE) continue;   // too detailed to store: this map keeps its fog (the DM can clear by hand)
+    out[m.id] = enc; changed = true;
+  }
+  return { fog: out, changed };
+}
+
+// The same with walls and lights (#481). Paths are walked a square at a time (at most 24 points), lights from where
+// the hero ends. Each line is checked only against the walls near it.
+function revealSeen(fog, maps, grid, rv, moves, sight) {
+  const W = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js");
+  const f = fog && typeof fog === "object" && !Array.isArray(fog) ? fog : {}, out = Object.assign({}, f);
+  if (!rv || !moves || !moves.length) return { fog: out, changed: false };
+  const sq = Number(grid && grid.sq) || 100, ox = Number(grid && grid.ox) || 0, oy = Number(grid && grid.oy) || 0;
+  const walls = sight.walls || [], lights = sight.lights || [], carry = sight.carry || {};
+  let changed = false;
+  for (const m of maps || []) {
+    const set = m && !m.hidden && rv[m.id], had = set && typeof f[m.id] === "string" ? f[m.id] : null;
+    if (!had || !(Number(m.w) > 0) || !(Number(m.h) > 0)) continue;
+    const g = cells(m), bits = decode(had, g.w * g.h);
+    if (!bits) continue;
+    const s = Number(m.scale) || 1, mx = Number(m.x) || 0, my = Number(m.y) || 0, k = g.c * s;
+    let hit = false;
+    // every fogged cell whose middle lies within r of (px, py), as cell index → [middle x, y], with the walls near
+    const around = (px, py, r) => {
+      const c0 = Math.max(0, Math.floor((px - r - mx) / k)), c1 = Math.min(g.w - 1, Math.floor((px + r - mx) / k));
+      const r0 = Math.max(0, Math.floor((py - r - my) / k)), r1 = Math.min(g.h - 1, Math.floor((py + r - my) / k));
+      const list = [], r2 = r * r;
+      for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) {
+        const i = cy * g.w + cx; if (bits[i] !== 1) continue;
+        const qx = mx + (cx + 0.5) * k, qy = my + (cy + 0.5) * k;
+        if ((qx - px) * (qx - px) + (qy - py) * (qy - py) <= r2) list.push([i, qx, qy]);
+      }
+      return list;
+    };
+    for (const mv of moves) {
+      const sz = Number(mv.sz) || 1, own = Number(carry[mv.id]) || 0;
+      const r = Math.max((Math.max(set.m, set.dv ? Number(mv.dv) || 0 : 0) / M_PER_SQ + sz / 2) * sq, own ? own + sz / 2 * sq : 0);
+      const ax = ox + (Number(mv.x0) + sz / 2) * sq, ay = oy + (Number(mv.y0) + sz / 2) * sq;
+      const bx = ox + (Number(mv.x1) + sz / 2) * sq, by = oy + (Number(mv.y1) + sz / 2) * sq;
+      if (![ax, ay, bx, by, r].every(Number.isFinite)) continue;
+      const steps = Math.min(23, Math.ceil(Math.hypot(bx - ax, by - ay) / sq));
+      for (let j = 0; j <= steps; j++) {
+        const px = steps ? ax + (bx - ax) * j / steps : bx, py = steps ? ay + (by - ay) * j / steps : by;
+        const ws = W.near(walls, px - r, py - r, px + r, py + r);
+        for (const [i, qx, qy] of around(px, py, r)) if (bits[i] === 1 && !W.blocked(ws, px, py, qx, qy)) { bits[i] = 0; hit = true; }
+      }
+      // lit cells the hero sees from where it ends
+      for (const L of lights) {
+        if (!Number.isFinite(L.r) || !(L.r > 0)) continue;
+        const ws = W.near(walls, Math.min(L.x - L.r, bx), Math.min(L.y - L.r, by), Math.max(L.x + L.r, bx), Math.max(L.y + L.r, by));
+        for (const [i, qx, qy] of around(L.x, L.y, L.r)) if (bits[i] === 1 && !W.blocked(ws, L.x, L.y, qx, qy) && !W.blocked(ws, bx, by, qx, qy)) { bits[i] = 0; hit = true; }
+      }
+    }
+    if (!hit) continue;
+    if (bits.indexOf(1) < 0) { delete out[m.id]; changed = true; continue; }
+    const enc = encode(bits);
+    if (enc.length > MAX_RLE) continue;
     out[m.id] = enc; changed = true;
   }
   return { fog: out, changed };

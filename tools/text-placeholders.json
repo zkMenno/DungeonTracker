@@ -128,5 +128,7 @@
   "maps": "how many maps",
   "tokens": "how many tokens",
   "stickers": "how many stickers",
-  "campaign": "the campaign’s name"
+  "campaign": "the campaign’s name",
+  "bright": "a light's bright reach in metres, like 6",
+  "dim": "a light's dim reach in metres, like 12"
 }

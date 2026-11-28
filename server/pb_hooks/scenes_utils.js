@@ -198,7 +198,9 @@ function snapshot(tx, T, rec, fr) {
     const big = fileBytes(tx, m, m.getString("file")), small = fileBytes(tx, m, m.getString("small"));
     bytes += big.length + small.length;
     files.push($filesystem.fileFromBytes(big, "map.jpg"), $filesystem.fileFromBytes(small, "map-small.jpg"));
-    maps.push({ w: m.getInt("w"), h: m.getInt("h"), x: m.getFloat("x"), y: m.getFloat("y"), scale: m.getFloat("scale"), order: m.getInt("order"), hidden: m.getBool("hidden") });
+    const dims = { w: m.getInt("w"), h: m.getInt("h") }, Wl = require(`${__hooks}/board_walls.js`);   // its walls, doors and lights too (#481)
+    maps.push({ w: dims.w, h: dims.h, x: m.getFloat("x"), y: m.getFloat("y"), scale: m.getFloat("scale"), order: m.getInt("order"), hidden: m.getBool("hidden"),
+      walls: Wl.wallsOf(B.J(m, "walls"), dims), lights: Wl.lightsOf(B.J(m, "lights"), dims) });
     if (rv[m.id]) { try { const c = FG.checkReveal(rv[m.id]); if (c) reveal[String(i)] = c; } catch (_) {} }
     if (typeof had[m.id] === "string" && FG.decode(had[m.id], FG.cells({ w: m.getInt("w"), h: m.getInt("h") }).w * FG.cells({ w: m.getInt("w"), h: m.getInt("h") }).h)) fog[String(i)] = had[m.id];
   });
@@ -207,8 +209,17 @@ function snapshot(tx, T, rec, fr) {
     grid: B.J(rec, "grid") || { sq: 100, ox: 0, oy: 0, show: true }, covers: B.J(rec, "covers") || [], fog, reveal, stickers: cleanStickers((B.J(rec, "stickers") || []).concat(B.fogOf(fr).s)), maps,   // those under fog too (#352)
     chars: tokens.filter(t => t && t.k === "c").map(t => Object.assign({ id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp }, typeof t.n === "string" ? { n: t.n } : {}, t.ti === true ? { ti: true } : {}, t.fl === true ? { fl: true } : {})),   // flipped too (#444)
     foes: enemiesOf(fr ? B.J(fr, "data") : null, tokens),
+    tl: tlOf(B.J(rec, "tlights"), tokens.filter(t => t && t.k === "c").map(t => t.id)),   // the lights the heroes carry (#481)
   };
   return { data, files, bytes };
+}
+
+// The token lights (boards.tlights, #481) of the characters in ids, checked: {id: {b, d}}
+function tlOf(tl, ids) {
+  const Wl = require(`${__hooks}/board_walls.js`), out = {};
+  if (!tl || typeof tl !== "object" || Array.isArray(tl)) return out;
+  for (const id of ids || []) if (tl[id]) { try { out[id] = Wl.checkRadius(tl[id].b, tl[id].d); } catch (_) {} }
+  return out;
 }
 
 // Store a snapshot on scene record r (new or replaced): the files first, then the data with their names
@@ -246,6 +257,7 @@ function lay(tx, T, rec, sc, me, reuse, over) {
     n.set("small", $filesystem.fileFromBytes(small, "map-small.jpg"));
     for (const k of ["w", "h", "x", "y", "scale", "order"]) n.set(k, m[k]);
     n.set("hidden", m.hidden === true);
+    { const Wl = require(`${__hooks}/board_walls.js`); n.set("walls", Wl.wallsOf(m.walls, m)); n.set("lights", Wl.lightsOf(m.lights, m)); }   // (#481)
     // the copy counts toward the loading DM's 200 MB like an upload (#369): the board's old maps went above, so a
     // load that only swaps maps of the same size fits whenever the scene itself did
     n.set("bytes", big.length + small.length); n.set("by", me);
@@ -295,7 +307,9 @@ function lay(tx, T, rec, sc, me, reuse, over) {
   const own = new Set(tx.findRecordsByFilter("board_stickers", "dm = {:d}", "", 0, 0, { d: me }).map(s => s.id));
   rec.set("grid", grid); rec.set("covers", covers); rec.set("fog", fog); rec.set("reveal", reveal);
   rec.set("stickers", cleanStickers(data.stickers).filter(s => s.s.slice(0, 2) !== "u:" || own.has(s.s.slice(2))));
-  rec.set("tokens", tokensFor(data, seated, ids, bu.checkToken));
+  const laid = tokensFor(data, seated, ids, bu.checkToken);
+  rec.set("tokens", laid);
+  rec.set("tlights", tlOf(data.tl, (laid || []).filter(t => t && t.k === "c").map(t => t.id))); rec.set("wv", rec.getInt("wv") + 1);   // the heroes' lights (#481)
   rec.set("fx", []); rec.set("undo", []); rec.set("redo", []); rec.set("turn", {});
   B.endAsk(tx, rec);   // an open "Ask for saves" ends with its spell areas: the prompts leave the players' sheets (#352)
   rec.set("v", rec.getInt("v") + 1);
