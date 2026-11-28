@@ -52,4 +52,22 @@ ok('switching back to squares: whole squares again', G.regrid([{ x: 2.96, y: 1.6
 ok('the ruler\'s ends: a square\'s middle, a hex\'s middle, the point itself', JSON.stringify(G.cellMid({ x: 3.2, y: 1.9 }, SQ)) === '{"x":3.5,"y":1.5}'
   && near(G.cellMid({ x: 0.6, y: 0.4 }, HP).x, 0.5) && G.cellMid({ x: 0.6, y: 0.4 }, NO).x === 0.6);
 ok('the grid tile has paths for both hex kinds', /^M/.test(G.tile('hp', 100).d) && /^M/.test(G.tile('hf', 100).d) && near(G.tile('hp', 100).h, Math.sqrt(3)));
+// review of #480: a Large token's one-hex move counts 1 on both kinds; arrow keys go straight on average; summons
+for (const [n, g] of [['pointy', HP], ['flat', HF]]) {
+  let wrong = 0;
+  for (let q = -4; q <= 4; q++) for (let r = -4; r <= 4; r++) for (const v of [0, 1, 2, 3, 4, 5]) {
+    const c = G.toPoint({ q, r }, g.t), a = (g.t === 'hp' ? 30 : 0) * Math.PI / 180 + v * Math.PI / 3;
+    const L = Object.assign({ sz: 2 }, G.place({ x: c.x + Math.cos(a) / Math.sqrt(3), y: c.y + Math.sin(a) / Math.sqrt(3) }, 2, g)), m = G.mid(L);
+    for (const [dq, dr] of [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]) {
+      const d = G.toPoint({ q: dq, r: dr }, g.t), o = G.toPoint({ q: 0, r: 0 }, g.t);
+      const L2 = Object.assign({ sz: 2 }, G.place({ x: m.x + d.x - o.x, y: m.y + d.y - o.y }, 2, g));
+      if (G.dist(L, L2, g) !== 1) wrong++;
+    }
+  }
+  ok(n + ': every one-hex move of a Large token counts 1 (every corner, every direction)', wrong === 0, wrong);
+  let t = Object.assign({ sz: 1 }, G.place({ x: 5.5, y: 5.5 }, 1, g)); const m0 = G.mid(t), across = g.t === 'hp' ? [0, 1] : [1, 0];
+  for (let i = 0; i < 6; i++) t = Object.assign({ sz: 1 }, G.step(t, across, g));
+  const m6 = G.mid(t), side = g.t === 'hp' ? Math.abs(m6.x - m0.x) : Math.abs(m6.y - m0.y);
+  ok(n + ': six arrow steps across the rows go straight (no drift sideways)', side < 0.01 && G.dist(Object.assign({ sz: 1 }, G.place(m0, 1, g)), t, g) === 6, { m0, m6 });
+}
 process.exitCode = fails ? 1 : 0;

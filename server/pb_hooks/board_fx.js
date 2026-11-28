@@ -62,7 +62,10 @@ function checkFx(raw, id, turns, now) {
 
 // The summons placed with an effect: [{n, ic?, sz?, sp?, x, y, pet?, hp?}] → tokens {k:"s", id, x, y, sz, sp, of, fx,
 // pet, hp, n, ic}. of: the caster's character id (or "dm"). ids: a function giving fresh summon ids.
-function checkSummons(list, fx, ids) {
+// grid (#480): on hex or no grid a summon stands between whole squares: snapped to the space beside its caster
+function checkSummons(list, fx, ids, grid) {
+  const GR = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_grid.js"), free = GR.free(grid);
+  const pos = (v, what) => { if (!free) return int(v, -MAX_XY, MAX_XY, what); const n = Number(v); if (!isFinite(n) || n < -MAX_XY || n > MAX_XY) bad(what); return n; };
   if (list == null) return [];
   if (!Array.isArray(list) || list.length > MAX_SUMMONS) bad("at most 8 summons a spell");
   return list.map(s => {
@@ -76,8 +79,10 @@ function checkSummons(list, fx, ids) {
       hp = { now, max };
     }
     const ic = typeof s.ic === "string" && /^[a-z0-9-]{1,24}$/.test(s.ic) ? s.ic : null;
-    return { k: "s", id: ids(), x: int(s.x, -MAX_XY, MAX_XY, "x off the board"), y: int(s.y, -MAX_XY, MAX_XY, "y off the board"),
-      sz: int(s.sz == null ? 1 : s.sz, 1, 4, "size is 1 to 4"), sp: int(s.sp == null ? 6 : s.sp, 0, 40, "speed is 0 to 40"),
+    const sz = int(s.sz == null ? 1 : s.sz, 1, 4, "size is 1 to 4"), x = pos(s.x, "x off the board"), y = pos(s.y, "y off the board");
+    const at = free ? GR.place({ x: x + sz / 2, y: y + sz / 2 }, sz, grid) : { x, y };
+    return { k: "s", id: ids(), x: at.x, y: at.y,
+      sz, sp: int(s.sp == null ? 6 : s.sp, 0, 40, "speed is 0 to 40"),
       of: fx.by, fx: fx.id, pet, hp, n: name(s.n), ic };
   });
 }
@@ -203,6 +208,7 @@ function history(dir, e, fxList, tokens, ended) {
 // the turn bar; the server doesn't store it. tokens: [{id, x, y, sz}] in squares, x/y their top-left square.
 // grid (#480): on hex a token counts when one of its 1, 3 or 7 hexes' middles is inside; with no grid its own middle.
 function inside(f, tokens, grid) {
+  const GR = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_grid.js");   // (once, not per token)
   const R = (f.d || 0) * Math.PI / 180, ux = Math.cos(R), uy = Math.sin(R);
   // an effect that follows a token sits on that token: an emanation reaches a squares from its edge
   const host = f.on ? (tokens || []).find(t => t.id === f.on) : null;
@@ -220,7 +226,7 @@ function inside(f, tokens, grid) {
   };
   return (tokens || []).filter(t => {
     if (t.id === f.on && f.sh === "emanation") return false;   // an emanation doesn't count its own caster
-    return require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_grid.js").cellsOf(t, grid).some(c => hit(c.x, c.y));
+    return GR.cellsOf(t, grid).some(c => hit(c.x, c.y));
   }).map(t => t.id);
 }
 

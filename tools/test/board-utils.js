@@ -209,6 +209,9 @@ check('the server keeps an NPC type\'s role, species and age; human and adult ar
   check('squares unchanged: a half square is still refused', throws(() => b.applyMove([n0], null, [], { id: PIP, x: 1.5, y: 0 }, who, null, null)));
   const many = b.applyMoveMany([n0, Object.assign({}, n0, { id: COR })], null, [], [{ id: PIP, x: 1.25, y: 0 }, { id: COR, x: 2.5, y: 0.75 }], { me: 'dm', isDm: true }, null, NO);
   check('none: a group move lands off squares too', !many.err && many.tokens[1].y === 0.75);
+  let tk = [Object.assign({}, n0, { sp: 40 })], tn = null;
+  for (let i = 0; i < 100; i++) { const r = b.applyMove(tk, tn, [], { id: PIP, x: Math.round((tk[0].x + 0.01) * 100) / 100, y: Math.round((tk[0].y + 0.01) * 100) / 100 }, who, turns, NO); tk = r.tokens; tn = r.turn; }
+  check('none: 100 tiny diagonal steps count at least the 1.41 squares they travelled (rounded up; review of #480)', tn.used[PIP] >= 1.41, tn.used);
   check('layout off squares: free places allowed', b.applyLayout([], { place: [{ k: 'c', id: PIP, x: 1.33, y: 2.5 }] }, [PIP], [], true)[0].x === 1.33);
 }
 

@@ -149,7 +149,8 @@ function applyMove(tokens, turnState, undo, b, who, turns, grid) {
   let n = 0, o = 0;
   if (turns && !who.isDm) {
     const used = Number(turn.used[t.id]) || 0, cap = t.sp * (b.dash === true ? 2 : 1);
-    n = Math.round(GR().dist(t, Object.assign({ sz: t.sz }, to), grid) * 100) / 100;
+    // (rounded up to the hundredth: tiny steps with no grid never count less than they go; review of #480)
+    n = Math.ceil(GR().dist(t, Object.assign({ sz: t.sz }, to), grid) * 100 - 1e-6) / 100;
     if (used + n > cap + 1e-9 && b.over !== true) return { err: "tooFar" };
     o = Math.round(Math.max(0, used + n - cap) * 100) / 100;
     turn.used[t.id] = Math.round((used + n) * 100) / 100;

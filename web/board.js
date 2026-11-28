@@ -1720,7 +1720,7 @@
     const t = st.board.tokens.find(x => x.id === tokEl.dataset.id); if (!t) return;
     const D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (D) { e.preventDefault(); if (!mayMove(t)) { toast(st.board.locked && !st.isDm ? '{{plain:board.msg.locked}}' : !st.live ? '{{plain:board.msg.offline}}' : '{{plain:board.msg.notTheirTurn}}', 'bad'); return; }
-      const kTo = gType() === 's' ? { x: t.x + D[0], y: t.y + D[1] } : GR.place({ x: t.x + t.sz / 2 + D[0], y: t.y + t.sz / 2 + D[1] }, t.sz, G());   // (#480: the hex that way)
+      const kTo = gType() === 's' ? { x: t.x + D[0], y: t.y + D[1] } : GR.hex(G()) ? GR.step(t, D, G()) : GR.place({ x: t.x + t.sz / 2 + D[0], y: t.y + t.sz / 2 + D[1] }, t.sz, G());   // (#480: the hex that way)
       tryMove(t, kTo.x, kTo.y, { x: t.x, y: t.y }); return; }
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPop(t.id); }
   }
