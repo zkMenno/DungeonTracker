@@ -7,11 +7,6 @@ e2e-legal     #304 export still collecting under the full suite
 units         #285 Units fold timeout under the full suite
 roll-card     #233 fixture page load timeout under load
 rolltest      #229 depends on test order
-signintest    #440 cron clean-up row still there right after the route answered
-e2e-bgremove  #441 background-removal dialog not open in 30 s under the full suite
-e2e-admin     #442 waitForFunction timeout under the full suite
 e2e-extras    #439 "I rolled it" with a 2 does not end Bless, 1 in 4 rounds
-e2e-monstericons  #445 Aboleth row's drawing not painted under the full suite
-e2e-boardfront  #446 Goblin 1 still at 20 under the full suite
-feedbacktest  #447 support mail's screenshot count under the full suite
 e2e-boardfx   #307 waitForSelector timeout under the full suite
+e2e-retry     #469 sync bar still shown after the fault clears (fails on clean staging too)

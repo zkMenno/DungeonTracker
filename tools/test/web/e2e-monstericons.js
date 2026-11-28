@@ -99,7 +99,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
 
   // the DM screen's enemy rows: the same looks, small
   await d.goto(B + '/dm.html#combat'); await d.waitForSelector('#dmfoes .foerow');
-  await d.waitForFunction(() => document.querySelectorAll('.foerow .foeic.mon').length === 5, null, { timeout: 10000 }).catch(() => {});
+  // each drawing is its own SVG file, loaded after the row is drawn: wait until all five have painted, not only until
+  // they are there (#445: under the full suite the aboleth's file came last and measured 0 wide)
+  await d.waitForFunction(() => { const l = [...document.querySelectorAll('.foerow .foeic.mon')];
+    return l.length === 5 && l.every(ic => { try { return ic.firstElementChild.getBBox().width > 0; } catch (_) { return false; } }); }, null, { timeout: 10000 }).catch(() => {});
   const rows = await d.evaluate(() => [...document.querySelectorAll('.foerow')].map(li => { const ic = li.querySelector('.foeic'); let w = 0; try { w = ic ? ic.firstElementChild.getBBox().width : 0; } catch (_) {}
     return { n: li.querySelector('.foename').textContent, mon: !!ic && ic.classList.contains('mon'), href: ic ? ic.firstElementChild.getAttribute('href') : '', drawn: w > 0 }; }));
   const row = n => rows.find(r => r.n === n) || {};

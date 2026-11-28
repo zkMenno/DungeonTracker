@@ -21,7 +21,8 @@ onRecordAfterCreateSuccess((e) => {
     // counted in one step (setFunc), so feedback sent at the same moment can't slip past the cap
     const key = "fbmail:" + new Date().toISOString().slice(0, 10);
     $app.store().setFunc(key, n => Number(n || 0) + 1);
-    if (Number($app.store().get(key)) > MAX_A_DAY) return;
+    // a local test server with the limits switch on has no cap (server/limits_switch.go sets the key; #447)
+    if (Number($app.store().get(key)) > MAX_A_DAY && $app.store().get("dt:testLimitsOff") !== true) return;
     const r = e.record, ok = a => /^[^\s@<>",;:]+@[^\s@<>",;:]+\.[a-z0-9-]{2,}$/i.test(a) ? a : "";
     let acct = null; if (r.getString("author")) { try { acct = $app.findRecordById("users", r.getString("author")); } catch (_) {} }
     const typed = ok(r.getString("contact"));

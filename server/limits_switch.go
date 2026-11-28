@@ -2,7 +2,8 @@
 // limits can be turned off, so the test suite stops waiting out "a fresh minute" (every test sends from 127.0.0.1, so
 // they all share one address's allowance). Turned off are PocketBase's own per-IP rules (the settings' rateLimits,
 // middleware "pbRateLimit") and this server's per-address upload counter (rateOK in portrait.go: portraits, board
-// maps, stickers, handouts, enemy pictures). Per-account limits and the per-address lock-outs in the JS hooks (wrong
+// maps, stickers, handouts, enemy pictures), and the support mail's per-server cap of 20 a day (#447).
+// Per-account limits and the per-address lock-outs in the JS hooks (wrong
 // board codes, staff sign-in) stay on: they are what the security tests check, with invented addresses.
 //
 // Why it can't reach staging or live: it is decided once, when the server starts, from its start command and
@@ -36,6 +37,9 @@ import (
 
 // limitsOff: true only after limitSwitch allowed it at start (read by rateOK in portrait.go). Never set anywhere else.
 var limitsOff atomic.Bool
+
+// testLimitsOffKey: the app store key the JS hooks read to see the switch (true only when limitsOff is; no hook writes it)
+const testLimitsOffKey = "dt:testLimitsOff"
 
 // loopbackHost: "localhost" or a loopback IP (127.0.0.0/8, ::1). An empty host (":8090") listens everywhere: not loopback.
 func loopbackHost(h string) bool {
@@ -90,6 +94,9 @@ func applyLimitSwitch(se *core.ServeEvent) {
 		return
 	}
 	limitsOff.Store(true)
+	// the support mail's 20-a-day cap (pb_hooks/feedback.pb.js) is per server, and the whole test suite runs against one
+	// server, so earlier tests used it up before feedbacktest's mail (#447). Set here only, in memory, after the checks above.
+	se.App.Store().Set(testLimitsOffKey, true)
 	se.Router.Unbind(apis.DefaultRateLimitMiddlewareId)
 	se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtTestLimits", Func: func(e *core.RequestEvent) error {
 		e.Response.Header().Set("X-Test-Limits", "off")

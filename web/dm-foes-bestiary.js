@@ -65,7 +65,6 @@
     if (!F.id) return '<div class="dmfield foepic"><span class="small muted">{{home.dm.foes.fPic}}</span><span class="small muted">{{home.dm.foes.picSaveFirst}}</span></div>';
     return '<div class="dmfield foepic" role="group" aria-labelledby="foepiclab"><span class="small muted" id="foepiclab">{{home.dm.foes.fPic}}</span><div class="row foepicrow">'
       + (has ? '<img class="foepicprev" alt="{{attr:home.dm.foes.picAlt}}" src="' + esc(S.pics[F.id]) + '">' : '')
-      + '<input type="file" id="foepicfile" accept="image/png,image/jpeg,image/webp" hidden>'
       + (has ? '<button type="button" class="btn quiet" id="foepicdel"' + (S.picBusy ? ' disabled' : '') + '>{{home.dm.foes.picRemove}}</button>' : '')
       + '<button type="button" class="btn" id="foepicup"' + (S.picBusy ? ' disabled' : '') + '>' + (has ? '{{home.dm.foes.picChange}}' : '{{home.dm.foes.picAdd}}') + '</button></div>'
       + '<span class="small muted">{{home.dm.foes.picHelp}}</span>' + st + '</div>';
