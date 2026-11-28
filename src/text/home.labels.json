@@ -337,7 +337,7 @@
     "yesDeleteForever": "Button: Yes, delete forever",
     "noKeepMyAccount": "Button: No, keep my account",
     "yourAccountAndEverything": "Text: Your account and everything in it are deleted.",
-    "couldnTDeleteThe": "Text: Couldn’t delete the account. Try again, or email the…",
+    "couldnTDeleteThe": "Text: Couldn’t delete the account. Ask for a new code and try again…",
     "downloaded": [
       "Message after downloading your data",
       "{characters} and {notes} are the counts below."

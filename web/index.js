@@ -885,12 +885,15 @@ function askDelete() {
     <p class="muted">{{home.account.firstWeEmailYou}}</p><button class="btn" type="button" id="delsend">{{home.account.emailMeACode}}</button><div id="delstep2"></div>
     <div class="row"><button class="btn danger" id="delgo">{{home.data.deleteEverything}}</button><button class="btn" id="delno">{{home.data.keepMyAccount}}</button></div></div>`;
   $('#delno').onclick = () => { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); };
-  box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && (e.target.id === 'delname' || e.target.id === 'delcode')) { e.preventDefault(); $('#delgo').click(); } });
+  // Enter in the name or the code box is the Delete button (on the inputs: the box itself stays, and a listener on it
+  // was added again on every open; review of #453)
+  const enterGo = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#delgo').click(); } };
+  $('#delname').addEventListener('keydown', enterGo);
   $('#delsend').onclick = () => busy($('#delsend'), async () => {
     const kept = $('#delcode') ? $('#delcode').value : '';
     try { const r = await account('code', { purpose: 'delete' }); msg(''); $('#delsend').textContent = '{{plain:home.login.sendANewCode3}}';
       $('#delstep2').innerHTML = `<p class="pwnote">{{home.account.codeSentTo3}} <b>${esc(r.sent)}</b>.</p><label class="authlbl" for="delcode">{{home.account.code2}}</label><input id="delcode" class="codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">`;
-      $('#delcode').value = kept; $('#delcode').focus(); }
+      $('#delcode').value = kept; $('#delcode').addEventListener('keydown', enterGo); $('#delcode').focus(); }
     catch (e) { msg(apiErr(e), true); }
   });
   $('#delgo').onclick = () => busy($('#delgo'), async () => {
@@ -904,7 +907,9 @@ function askDelete() {
     $('#delno2').onclick = () => { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); };
     $('#delyes').onclick = () => busy($('#delyes'), async () => {
       try { await pb.collection('users').delete(me.id); signOut(true); msg('{{plain:home.data.yourAccountAndEverything}}'); }
-      catch (e) { msg('{{plain:home.data.couldnTDeleteThe}}', true); }
+      // the code allows one try (account.pb.js): after a failure a new code is needed, so the box closes and opens
+      // fresh with Email me a code, and the message says so (review of #453)
+      catch (e) { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); msg('{{plain:home.data.couldnTDeleteThe}}', true); }
     });
     $('#delno2').focus();   // (the safe answer first, as in askYes)
   });
