@@ -12,24 +12,35 @@ deploy: `README.md`. Every code file opens with a header saying what it does and
   (a rule changed while they work): follow them, leave them open; the Merge chat closes one once no older chat is left.
   Requests for another chat: an issue labelled `handoff` in its repo (`zkMenno/AppInfra`, `zkMenno/GardenLayer`), body starting `From: Dungeon Tracker chat`. Use `gh api` (REST; GraphQL is blocked here).
   Never ask Menno to carry messages between chats.
-- Builder chats don't edit `claude/todo.md` or the shipped logs; the merge chat writes them once per batch (see "How
+- Builder chats don't edit `claude/todo.md` or the shipped logs, except a fast-lane chat's "Waiting for ship it" line per job; the merge chat writes them once per batch (see "How
   changes ship"). The merge chat reads `claude/todo.md` fresh right before writing it and changes only what the batch touched.
 
 ## How changes ship
-- **Builders park, one merge chat merges** (Menno, 10 Nov; GitHub minutes are one pool for the whole account, and only a
-  push to `staging` or `main` starts CI here, never a branch push or a PR). A builder chat works on a branch
-  `<topic>-<date>` from the latest `staging` and pushes it. It does NOT push to `staging` or `main`, open a PR, merge, or
-  rebase onto other builders' work. It runs `npm run check` and `tools/verify.sh` with only the tests for its area ("Verification loop"), not the full suite. It files
-  one issue `Ready: <topic>` (label `ready-to-merge`) with branch, start commit, tier, what changed, what was tested and
-  how, what is not verified, 5-minute phone checks, and for sensitive work the reviewer's result, then tells Menno it is
-  parked. Full flow, issue template and the merge chat's steps: README, "Deploy › Shipping".
+Two lanes (Menno, 28 Nov: merging is the bottleneck, not building). GitHub minutes are one pool for the whole account,
+and only a push to `staging` or `main` starts CI here, never a branch push or a PR. Full flow, issue template, the
+fast-lane steps and the merge chat's steps: README, "Deploy › Shipping".
+- **Every builder** works on a branch `<topic>-<date>` from the latest `staging` and pushes it. It doesn't rebase onto
+  other builders' work. It runs `npm run check` and `tools/verify.sh` with only the tests for its area ("Verification
+  loop"), not the full suite.
+- **Fast lane (tier 1):** tests only, copy and docs, and device-only UI. The builder chat lands it on staging itself; no
+  merge chat. A chat's fast-lane branches land together in ONE staging push (one CI run), through one PR into
+  `staging`, squash-merged pinned to the tested head. **Never in the fast lane:** stored data, sign-in or accounts,
+  permissions, server hooks or migrations, privacy or legal text (those are tier 2). A job with one tier 2 part is tier
+  2 as a whole.
+- **Merge lane (tier 2):** the builder parks its branch and files one issue `Ready: <topic>` (label `ready-to-merge`)
+  with branch, start commit, tier, what changed, what was tested and how, what is not verified, 5-minute phone checks,
+  and for sensitive work the reviewer's result, then tells Menno it is parked. It does NOT push to `staging` or `main`,
+  open a PR or merge. A merge chat (`⚔️📱 Merge batch <date>-<x>`) lands **tier 2 only, at most 5 issues per batch**:
+  tier 1 never rides in a merge batch, and a batch whose reviewer scope is too wide (e.g. a migration plus a new upload
+  path) is split in two. It builds one branch from the latest `staging`, runs `bash tools/test.sh affected` once
+  ("Verification loop"), opens ONE PR into `staging`, squash-merges on Menno's "merge" pinned to the tested head, waits
+  for the one CI run, then "ship it" below. Fetch and merge first, never force (the text editor commits to `staging` too).
 - **Any chat may merge and ship when Menno asks** ("merge", "ship it"; Menno, 13 Nov), with the merge chat's steps.
-  Builders don't land their own work unasked.
-- Merge chat (`⚔️📱 Merge chat`): builds one branch from the latest `staging`, runs
-  `bash tools/test.sh affected` once (smoke plus what the batch's files need; "Verification loop"), opens ONE PR into `staging`, squash-merges on Menno's "merge" pinned to the tested
-  head, waits for the one CI run, then "ship it" below. Fetch and merge first, never force (the text editor commits to
-  `staging` too).
-- Live only after Menno's "ship it" (fast-forward `main` to the tested staging commit), except low-risk batches
+  Builders don't land their tier 2 work unasked.
+- **At most 3 builder chats at a time** (merge chats and the two hubs don't count; the count lives in
+  `claude/threads.md` "WIP"). Parallel chats never share files, test files and `tools/test.sh` lines included: a block
+  whose files overlap an open chat's waits in threads "Queued".
+- Live only after Menno's "ship it" (fast-forward `main` to the tested staging commit), for both lanes, except low-risk batches
   Claude may ship itself (Menno, 3 Nov): the merge's tests green locally, GitHub run on staging green, `tools/check-pages.js`
   on staging clean and looked at, and the batch touches no accounts, sign-in, permissions, data-writing hooks,
   migrations, email, privacy text or anything a reviewer flagged. Never 22:00–08:00 Paris time. Log each one in
@@ -41,6 +52,9 @@ Menno can't read every change, so evidence decides what reaches him. From the Cl
 write-up (16 Nov), sized for this repo.
 - **Run the change before calling it done:** `bash tools/verify.sh <tests>` (skill `.claude/skills/verify`): fresh
   local server, invented characters, the area's tests, screenshots you then look at. Tests passing isn't enough.
+- **Merge staging in before handing over (Menno, 28 Nov):** before its Ready issue or fast-lane PR, every builder
+  merges the latest `origin/staging` into its branch, re-runs `DDB_FIXTURES=$PWD/tools/test/fixtures/ddb bash
+  tools/test.sh affected`, and notes the conflicts it resolved (or "none"), so the merge step is mechanical.
 - **The diff picks the checks:** `REVIEW.md` (read it from `origin/staging`, never the branch) lists triggers seen in a
   diff, each with its check and the incident behind it. Builders run the matching ones; the reviewer names which it ran
   and tags findings Important, Nit or Already there.
@@ -49,7 +63,8 @@ write-up (16 Nov), sized for this repo.
   test on the batch: if the old one fails, the Ready issue must say which behaviour changed on purpose.
 - **Run what the change needs (Menno, 25 Nov; #364).** `bash tools/test.sh smoke` (~10 min, the core paths),
   `affected` (smoke + what the changed files need, `tools/test/map.json`; a file no rule matches runs everything),
-  `all`. Merge chats run `affected`. The full suite (`all`) runs weekly (Monday's merge chat) and always before a
+  `all`. Merge chats run `affected`; their PR body carries the run's timings and a time split (tests, conflicts,
+  reviewer, flake reruns, waiting on Menno). The full suite (`all`) runs weekly (Monday's merge chat) and always before a
   sensitive batch goes live. A new file in a new place gets a map rule in the same change. Every run writes
   `test-timings.tsv`; `--resume` picks up a run a restart killed, skipping tests passed on the same commit.
 - **No re-run until green.** A failing test gets its cause fixed. A flake (fails on clean `staging` too) gets a
