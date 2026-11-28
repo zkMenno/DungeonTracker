@@ -150,7 +150,7 @@
     "bookText": "DM tools: 📖 card text (the SRD monster book)",
     "bossTitle": "DM tools: 🐉 card heading",
     "bossText": "DM tools: 🐉 card text (conditions, legendary, recharge, lair, group saves)",
-    "note": "DM tools: the line under the cards, with the link to Help"
+    "note": "DM tools: the line under the cards: first the map mode line (#477, VTT only describes it) with its Help link, then the enemy note with the link to Help"
   },
   "how": {
     "_": [

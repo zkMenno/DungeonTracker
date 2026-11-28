@@ -104,7 +104,7 @@
     "bookText": "The SRD monsters for the 2024 and 2014 rules, with their attacks and stat blocks. Search by name or challenge rating and send them straight into the fight.",
     "bossTitle": "When the dragon wakes",
     "bossText": "Conditions that change the rolls, legendary actions that count down, recharge dice, lair actions on initiative 20, and one group save for a whole pack.",
-    "note": "Enemy rolls stay behind the screen until you show them. Your enemy list is saved on the device you run the table from. <a href=\"/help.html#dm\" target=\"_blank\" rel=\"noopener\">How the DM screen works</a>"
+    "note": "Map mode: a simple VTT for your in-person table. Like D&D Beyond Maps, built for the table in the room. <a href=\"/help.html#map\" target=\"_blank\" rel=\"noopener\">How map mode works</a><br>Enemy rolls stay behind the screen until you show them. Your enemy list is saved on the device you run the table from. <a href=\"/help.html#dm\" target=\"_blank\" rel=\"noopener\">How the DM screen works</a>"
   },
   "how": {
     "title": "How it works",
