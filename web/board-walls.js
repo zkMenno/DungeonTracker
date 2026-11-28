@@ -416,13 +416,16 @@
   }
   const blobOf = (c, type, q) => new Promise(res => c.toBlob(b => res(b), type, q));
   async function importVtt(file) {
-    if (!isDm() || st.busy) return;
+    if (!isDm()) return;
+    if (st.busy) { st.ctx.toast('{{plain:board.walls.vttBusy}}'); return; }
     if (file.size > VTT_MAX) { st.ctx.toast('{{plain:board.walls.vttTooBig}}', 'bad'); return; }
     st.busy = true; st.ctx.toast('{{plain:board.walls.vttReading}}');
     try {
       let j; try { j = JSON.parse(await file.text()); } catch (_) { j = null; }
       if (!j || typeof j !== 'object' || typeof j.image !== 'string' || !j.resolution) { st.ctx.toast('{{plain:board.walls.vttBad}}', 'bad'); return; }
-      let bmp; try { bmp = await createImageBitmap(new Blob([b64bytes(j.image)])); } catch (_) { st.ctx.toast('{{plain:board.walls.vttBad}}', 'bad'); return; }
+      let bytes; try { bytes = b64bytes(j.image); } catch (_) { st.ctx.toast('{{plain:board.walls.vttBad}}', 'bad'); return; }
+      let bmp; try { bmp = await createImageBitmap(new Blob([bytes])); } catch (_) { st.ctx.toast('{{plain:board.walls.vttDevice}}', 'bad'); return; }   // a picture this device can't open (too big for a phone), or none
+      bytes = null;
       const k = Math.min(1, EDGE / Math.max(bmp.width, bmp.height), Math.sqrt(PIXELS / (bmp.width * bmp.height)));
       const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
       c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); if (bmp.close) bmp.close();
@@ -460,7 +463,7 @@
   function vttHooks() {
     const f = $('#bfile'); if (f && !/dd2vtt/.test(f.accept || '')) f.accept = (f.accept ? f.accept + ',' : '') + '.dd2vtt,.uvtt,.df2vtt';
     document.addEventListener('change', e => { if (e.target && e.target.id === 'bfile' && isVtt(e.target.files && e.target.files[0])) { e.stopImmediatePropagation(); importVtt(e.target.files[0]); } }, true);
-    document.addEventListener('drop', e => { const x = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (isVtt(x) && isDm()) { e.preventDefault(); e.stopImmediatePropagation(); importVtt(x); } }, true);
+    document.addEventListener('drop', e => { const x = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (isVtt(x) && isDm() && e.target && e.target.closest && e.target.closest('#bstage')) { e.preventDefault(); e.stopImmediatePropagation(); importVtt(x); } }, true);
   }
 
   // The toast for an Undo or Redo of a wall entry (web/board.js stepText asks)

@@ -141,6 +141,17 @@ func TestVttCaps(t *testing.T) {
 			t.Errorf("50,001 points: %v, want errVttBig", err)
 		}
 	}
+	// counted before decoding (review, 28 Nov: 2 MB of empty lists took 140 MB to decode)
+	empty := append(append([]byte(`{"line_of_sight":[`), bytes.Repeat([]byte("[],"), 600000)...), []byte("[]]}")...)
+	if _, err := parseVtt(empty, 500, 400); !errors.Is(err, errVttBig) || vttShapeOK(empty) {
+		t.Errorf("600,000 empty lines: %v, want refused before decoding", err)
+	}
+	if vttShapeOK([]byte(strings.Repeat("[", 9) + strings.Repeat("]", 9))) {
+		t.Error("nine levels deep: allowed")
+	}
+	if !vttShapeOK(vttData(t, "room.uvtt")) || !vttShapeOK([]byte(`{"a":"[[[[[[[[[[\"{"}`)) {
+		t.Error("a real file, or brackets inside text, refused")
+	}
 	if _, err := parseVtt(bytes.Repeat([]byte(" "), vttMaxBytes+1), 500, 400); !errors.Is(err, errVttBad) {
 		t.Errorf("over 2 MB of data: %v, want refused", err)
 	}

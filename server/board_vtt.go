@@ -84,10 +84,42 @@ func finite(v *float64) (float64, bool) {
 	return *v, true
 }
 
+// vttShapeOK: a cheap count before the data is decoded (independent review, 28 Nov: 2 MB of empty "[]" or "{}"
+// took 104–140 MB to decode): at most 2 × vttMaxPoints objects and lists in all, and no deeper than 8 levels.
+func vttShapeOK(src []byte) bool {
+	n, depth, inStr, esc := 0, 0, false, false
+	for _, c := range src {
+		switch {
+		case inStr:
+			if esc {
+				esc = false
+			} else if c == '\\' {
+				esc = true
+			} else if c == '"' {
+				inStr = false
+			}
+		case c == '"':
+			inStr = true
+		case c == '{' || c == '[':
+			n++
+			depth++
+			if n > 2*vttMaxPoints || depth > 8 {
+				return false
+			}
+		case c == '}' || c == ']':
+			depth--
+		}
+	}
+	return true
+}
+
 // parseVtt reads the file's data (src, its picture left out) for a stored picture of w × h pixels.
 func parseVtt(src []byte, w, h int) (*vttOut, error) {
 	if len(src) == 0 || len(src) > vttMaxBytes || w < 1 || h < 1 {
 		return nil, errVttBad
+	}
+	if !vttShapeOK(src) {
+		return nil, errVttBig
 	}
 	var f vttFile
 	if err := json.Unmarshal(src, &f); err != nil {
