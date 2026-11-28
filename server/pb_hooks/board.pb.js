@@ -360,7 +360,7 @@ routerAdd("POST", "/api/board/fx", (e) => {
         if (isDm && f.by !== "dm") {   // the DM places for a character seated at this table only
           try { tx.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: T.id, c: f.by }); } catch (_) { why = "fxNotYours"; return; }
         }
-        const sm = F.checkSummons(b.summons, f, () => newId("s")), r = F.place(fx, tokens, f, sm);
+        const sm = F.checkSummons(b.summons, f, () => newId("s"), B.J(rec, "grid")), r = F.place(fx, tokens, f, sm);
         if (r.err) { why = r.err; return; }
         fx = r.fx; tokens = F.numberSummons(r.tokens, sm.map(x => x.id));   // Owl, or Owl 1 and Owl 2 (#291)
       } else if (op === "hp") {

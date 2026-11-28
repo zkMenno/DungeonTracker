@@ -38,9 +38,18 @@
   const NB = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
   // the corners of a hex: pointy tops at 30° + 60°k, flat tops at 60°k; the radius 1/√3
   const corners = (c, k) => [0, 1, 2, 3, 4, 5].map(i => { const a = (k === 'hp' ? 30 : 0) * Math.PI / 180 + i * Math.PI / 3; return { x: c.x + Math.cos(a) / S3, y: c.y + Math.sin(a) / S3 }; });
-  // the hex a token counts from: its middle's hex; a Large token's middle is a corner, so it's nudged a hair (the same
-  // way every time) into one of its three
-  const refHex = (t, k) => { const m = mid(t); return hexAt((Number(t.sz) || 1) === 2 ? { x: m.x + 0.013, y: m.y + 0.021 } : m, k); };
+  // the three hexes round a corner (a Large token's), each once
+  function around(m, k) {
+    const out = [], seen = {};
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, c = hexAt({ x: m.x + Math.cos(a) * 0.2, y: m.y + Math.sin(a) * 0.2 }, k), key = c.q + ',' + c.r;
+      if (!seen[key]) { seen[key] = 1; out.push(c); } }
+    return out;
+  }
+  // the hex a token counts from: its middle's hex; for a Large token (middle on a corner) the topmost of its three,
+  // then the leftmost, so a move counts the hexes its whole shape moved (review of #480: a fixed nudge miscounted on
+  // flat tops)
+  const refHex = (t, k) => { const m = mid(t); if ((Number(t.sz) || 1) !== 2) return hexAt(m, k);
+    return around(m, k).map(h => ({ h, p: toPoint(h, k) })).sort((a, b) => (Math.round((a.p.y - b.p.y) * 1000) || Math.round((a.p.x - b.p.x) * 1000)))[0].h; };
 
   // Where a token of size sz whose middle is dropped at p (square units) lands: its new {x, y} (top-left of its box)
   function place(p, sz, g) {
@@ -82,12 +91,7 @@
     if (k === 'n') return [mid(t)];
     const h = refHex(t, k);
     if (sz === 1) return [toPoint(h, k)];
-    if (sz === 2) {   // the three hexes around its corner
-      const m = mid(t), seen = {};
-      for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, c = hexAt({ x: m.x + Math.cos(a) * 0.2, y: m.y + Math.sin(a) * 0.2 }, k), key = c.q + ',' + c.r;
-        if (!seen[key]) { seen[key] = 1; out.push(toPoint(c, k)); } }
-      return out;
-    }
+    if (sz === 2) return around(mid(t), k).map(c => toPoint(c, k));   // the three hexes round its corner
     out.push(toPoint(h, k)); for (const [dq, dr] of NB) out.push(toPoint({ q: h.q + dq, r: h.r + dr }, k));
     return out;
   }
@@ -112,6 +116,17 @@
     return k === 'hp' ? { w: 1, h: S3, d: ps.join('') } : { w: S3, h: 1, d: ps.join('') };
   }
 
-  const G = { TYPES, type, hex, free, mid, place, cellMid, dist, pointDist, cellsOf, drawn, regrid, hexesWithin, hexPath, tile, hexAt, toPoint, r2 };
+  // One arrow-key step on hex (review of #480): left and right along a pointy-top row (up and down a flat-top column)
+  // are straight; across them it zigzags between the two neighbours, so pressing on goes straight on average.
+  // D: [dx, dy], each -1, 0 or 1 (one of them 0). → the token's new {x, y}
+  function step(t, D, g) {
+    const k = type(g), m = mid(t), h = hexAt(m, k), odd = v => ((v % 2) + 2) % 2 === 1;
+    let dq, dr;
+    if (k === 'hp') { if (!D[1]) { dq = D[0]; dr = 0; } else { dr = D[1]; dq = D[1] < 0 ? (odd(h.r) ? 0 : 1) : (odd(h.r) ? -1 : 0); } }
+    else { if (!D[0]) { dq = 0; dr = D[1]; } else { dq = D[0]; dr = D[0] < 0 ? (odd(h.q) ? 0 : 1) : (odd(h.q) ? -1 : 0); } }
+    const a = toPoint({ q: 0, r: 0 }, k), b = toPoint({ q: dq, r: dr }, k);
+    return place({ x: m.x + b.x - a.x, y: m.y + b.y - a.y }, t.sz, g);
+  }
+  const G = { step, TYPES, type, hex, free, mid, place, cellMid, dist, pointDist, cellsOf, drawn, regrid, hexesWithin, hexPath, tile, hexAt, toPoint, r2 };
   if (typeof module !== 'undefined' && module.exports) module.exports = G; else root.BOARD_GRID = G;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
