@@ -412,7 +412,29 @@ func otpTries(e *core.RequestEvent) error {
 		}
 		return e.BadRequestError(serverTexts["tooManyWrongCodes"], nil)
 	}
+	if err != nil && codeGone(e.App, id) {
+		return e.BadRequestError(serverTexts["codeGone"], map[string]router.SafeErrorItem{"otpId": codeErr{"code_gone", serverTexts["codeGone"]}})
+	}
 	return err
+}
+
+// codeErr: an error with a fixed code a page can test for (PocketBase puts it in the answer's data)
+type codeErr struct{ code, msg string }
+
+func (c codeErr) Code() string  { return c.code }
+func (c codeErr) Error() string { return c.msg }
+
+// codeGone: a refused try whose code isn't there any more (used on another device: PocketBase deletes it once it
+// works) or has run out (10 minutes). Those say "used or ran out" (data.otpId.code "code_gone", web/index.js), not
+// the same "didn't work" as a typo (#454, break-it A7 on #436). Looked up only after PocketBase refused the try, so
+// a code that works costs nothing extra, and it shows nothing new: the one asking already holds this code's id.
+func codeGone(app core.App, id string) bool {
+	otp, err := app.FindOTPById(id)
+	if err != nil {
+		return true
+	}
+	col, err := app.FindCachedCollectionByNameOrId(otp.CollectionRef())
+	return err == nil && otp.HasExpired(col.OTP.DurationTime())
 }
 
 // ── Server ─────────────────────────────────────────────────────────────────────────────────────────────────

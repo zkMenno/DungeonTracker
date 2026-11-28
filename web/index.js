@@ -197,8 +197,16 @@ async function renderLogin(mode) {
   }, 3000);
   // One submit handler for every button (e.submitter.value): code / resend → email a code; otp → sign in with it;
   // in → sign in with a password. Errors stay vague on purpose (no "no such email").
-  $('#login').addEventListener('submit', async e => {
+  // The pressed button is off until its request settles (busy(), as on the Account forms), so a double tap on a slow
+  // line sends one code, not two of the address's five an hour (#454, break-it A5 on #436). Enter with no button
+  // (an older browser) runs it as before.
+  $('#login').addEventListener('submit', e => {
     e.preventDefault();
+    const btn = e.submitter && e.submitter.closest('button');
+    if (btn && btn.disabled) return;
+    return btn ? busy(btn, () => loginGo(e)) : loginGo(e);
+  });
+  async function loginGo(e) {
     const f = e.target, go = e.submitter && e.submitter.value, email = f.email.value.trim();
     if (go === 'code' || go === 'resend') {
       if (!email) return msg('{{plain:home.login.typeYourEmailFirst2}}', true);
@@ -218,7 +226,10 @@ async function renderLogin(mode) {
       try { await pb.collection('users').authWithOTP(otpId, code); otpId = null; msg(''); signedIn(); }
       // Two different "too many": a 429 (the server's limit on tries for this email or connection, "Too many
       // attempts") means wait, while "Too many wrong codes" (400, three wrong tries) means this code is used up.
-      catch (err) { const m = String((err && err.response && err.response.message) || '');
+      // a code used on another device or run out: the server says so (data.otpId.code "code_gone", server/
+      // pocketbase-main.go codeGone), shown as it is, not "didn't work" (#454, break-it A7 on #436)
+      catch (err) { const m = String((err && err.response && err.response.message) || ''), d = (err && err.response && err.response.data) || {};
+        if (d.otpId && d.otpId.code === 'code_gone' && m) return msg(m, true);
         msg(netErr(err) || srvErr(err) || (err && err.status === 429 || /Too many attempts|Too many requests/i.test(m) ? '{{plain:home.login.tooManyTriesFor}}'
           : /Too many/.test(m) ? '{{plain:home.login.threeWrongTriesThat}}' : '{{plain:home.login.thatCodeDidnT}}'), true); }
       return;
@@ -238,7 +249,7 @@ async function renderLogin(mode) {
       perr(netErr(err) || srvErr(err) || (err && err.status === 429 ? '{{plain:home.login.tooManyPwTries}}'
         : '{{plain:home.login.emailOrPasswordNot}}'), true);
     }
-  });
+  }
 }
 
 // Just signed in: back to where you came from (?next=, same site only), or add the character pasted on the front

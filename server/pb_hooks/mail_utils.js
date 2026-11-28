@@ -28,14 +28,17 @@ module.exports.esc = esc;
 // title is optional.
 module.exports.layout = function layout(o) {
   const p = (html, extra) => '<p style="margin:0 0 14px;font:17px/1.55 ' + SERIF + ';color:' + C.ink + ';' + (extra || "") + '">' + html + "</p>";
-  return ('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>' + esc(o.title) + "</title></head>"
+  return ('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"></head>'
     + '<body style="margin:0;padding:0;background:' + C.page + '">'
     + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + C.page + ';padding:28px 12px"><tr><td align="center">'
     + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">'
     // the logo row
-    // (the alt text, in gold small capitals, stands in when a mail app blocks pictures)
-    + '<tr><td style="padding:0 4px 16px"><a href="' + SITE + '" style="text-decoration:none"><img src="' + PIC + '/mail-logo.png?v=2" width="225" height="44" alt="{{attr:emails.layout.brand}}"'
-    + ' style="display:block;border:0;font:700 20px/44px ' + SC + ';font-variant:small-caps;color:' + C.gold + '"></a></td></tr>'
+    // (the alt text, in gold small capitals, stands in when a mail app blocks pictures). Not a link, and the page has
+    // no <title>: the plain-text part of every mail is made from this HTML by PocketBase (tools/mailer html2text),
+    // which wrote a picture-only link as "[LINK](https://…)" and the title before the heading, so the heading came
+    // twice (#454, break-it A6 on #436). The footer keeps the link to the site.
+    + '<tr><td style="padding:0 4px 16px"><img src="' + PIC + '/mail-logo.png?v=2" width="225" height="44" alt="{{attr:emails.layout.brand}}"'
+    + ' style="display:block;border:0;font:700 20px/44px ' + SC + ';font-variant:small-caps;color:' + C.gold + '"></td></tr>'
     // the card
     + '<tr><td style="background:' + C.card + ';border:1px solid ' + C.edge + ';border-radius:16px;padding:26px 24px">'
     + '<h1 style="margin:0 0 14px;font:700 23px/1.25 ' + SC + ';font-variant:small-caps;letter-spacing:.03em;color:' + C.ink + '">' + esc(o.title) + "</h1>"
