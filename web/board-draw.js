@@ -8,6 +8,7 @@
 //     "9 m (6 squares)" (1.5 m a square, a diagonal step counts one square as in the 2024 rules). Only on this screen.
 //     Between tokens at different heights (#479) the larger of the squares across and the squares up or down
 //     counts, "9 m (6 squares, 4.5 m up)".
+//     On a hex map it counts hexes, "9 m (6 hexes)"; with no grid it reads the straight line in metres (#480).
 //   • Ping: a tap with the Ping tool, or a finger (or the mouse) held still on the empty map without a tool, shows a
 //     pulse on every board of the table and the tablet in the pinger's colour, for about 2 s.
 //   • Draw and Arrow: a free line or a straight arrow in the drawer's colour (their token's ring; the DM's red), on every
@@ -107,7 +108,9 @@
   }
 
   // ── Ruler (this screen only) ────────────────────────────────────────────────────────────────────────────
-  const centreOfSq = (wx, wy) => { const g = S().grid, sq = g.sq; return { x: g.ox + (Math.floor((wx - g.ox) / sq) + 0.5) * sq, y: g.oy + (Math.floor((wy - g.oy) / sq) + 0.5) * sq }; };
+  // the middle of the cell under a point: a square's, a hex's (#480), or the point itself with no grid
+  const GR = window.BOARD_GRID;
+  const centreOfSq = (wx, wy) => { const g = S().grid, sq = g.sq, c = GR.cellMid({ x: (wx - g.ox) / sq, y: (wy - g.oy) / sq }, g); return { x: g.ox + c.x * sq, y: g.oy + c.y * sq }; };
   function tokenCentre(id) {
     const t = (S().tokens || []).find(x => x.id === id); if (!t) return null;
     const p = B.geom.sqToWorld(t.x, t.y), h = (t.sz || 1) * sqPx() / 2; return { x: p.x + h, y: p.y + h };
@@ -122,6 +125,11 @@
   // squares between two points snapped to square centres: a diagonal step is one square (2024 rules); with heights
   // (#479, a: from, b: to, each with h in metres) the larger of the squares across and the squares up or down counts
   function measure(a, b) {
+    const g = S().grid, k = GR.type(g), u = p => ({ x: (p.x - g.ox) / g.sq, y: (p.y - g.oy) / g.sq });
+    // hex and no-grid rulers (#480) count the flat distance only; heights (#479) count on squares (batch y: a follow-up)
+    if (k === 'n') return { n: 0, text: '{{plain:board.draw.measureFree m=' + Math.round(GR.pointDist(u(a), u(b), g) * 1.5 * 10) / 10 + '}}' };   // no grid (#480): metres
+    if (GR.hex(g)) { const n = GR.pointDist(u(a), u(b), g);   // hexes (#480)
+      return { n, text: n === 1 ? '{{plain:board.draw.measureHexOne}}' : '{{plain:board.draw.measureHex m=' + Math.round(n * 1.5 * 10) / 10 + ' n=' + n + '}}' }; }
     const sq = sqPx(), flat = Math.round(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) / sq);
     const dh = (Number(b.h) || 0) - (Number(a.h) || 0), n = Math.max(flat, Math.round(Math.abs(dh) / 1.5));
     const m = Math.round(n * 1.5 * 10) / 10, hm = Math.round(Math.abs(dh) * 10) / 10;

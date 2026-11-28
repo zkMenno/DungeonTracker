@@ -94,7 +94,13 @@
     "cancel": "Cancel",
     "cornersHow": "Tap two opposite corners of one square on the map. The grid lines up with it.",
     "cornersN": "Corners tapped: {n} of 2",
-    "cornersBad": "Those corners make a square under 20 or over 400 map pixels. Zoom in and tap again."
+    "cornersBad": "Those corners make a square under 20 or over 400 map pixels. Zoom in and tap again.",
+    "type": "Grid",
+    "typeSq": "Squares",
+    "typeHf": "Hexes, flat top",
+    "typeHp": "Hexes, pointy top",
+    "typeNone": "No grid (free placement)",
+    "typeMoves": "Saving moves every token to the nearest space on the new grid."
   },
   "maps": {
     "title": "Maps",
@@ -142,7 +148,15 @@
     "dashGo": "Dash",
     "overGo": "Move anyway",
     "cancel": "Cancel",
-    "wentOver": "{who} moved {n} squares past their speed"
+    "wentOver": "{who} moved {n} squares past their speed",
+    "yourMoveHex": "Your move: {n} hexes",
+    "yourMoveDashedHex": "Your move: {n} hexes (dashing)",
+    "theirMoveHex": "{who} can move {n} hexes",
+    "theirMoveDashedHex": "{who} can move {n} hexes (dashing)",
+    "yourMoveM": "Your move: {n} m",
+    "yourMoveDashedM": "Your move: {n} m (dashing)",
+    "theirMoveM": "{who} can move {n} m",
+    "theirMoveDashedM": "{who} can move {n} m (dashing)"
   },
   "fx": {
     "hit": "HIT",
@@ -315,7 +329,10 @@
     "measureUp": "{m} m ({n} squares, {h} m up)",
     "measureDown": "{m} m ({n} squares, {h} m down)",
     "measureOneUp": "1.5 m (1 square, {h} m up)",
-    "measureOneDown": "1.5 m (1 square, {h} m down)"
+    "measureOneDown": "1.5 m (1 square, {h} m down)",
+    "measureHex": "{m} m ({n} hexes)",
+    "measureHexOne": "1.5 m (1 hex)",
+    "measureFree": "{m} m"
   },
   "scenes": {
     "button": "Scenes",
