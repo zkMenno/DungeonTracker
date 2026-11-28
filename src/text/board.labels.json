@@ -682,6 +682,11 @@
     "editUndone": "Text: Wall change undone by {who}",
     "editRedone": "Text: Wall change redone by {who}",
     "doorOpenedBy": "Text: Door opened again by {who}",
-    "doorClosedBy": "Text: Door closed again by {who}"
+    "doorClosedBy": "Text: Door closed again by {who}",
+    "vttReading": "Text: Reading the map file…",
+    "vttBad": "Text: That map file can’t be read. Export it a…",
+    "vttTooBig": "Text: That map file is too big to bring in (10…",
+    "vttDone": "Text: Map in with its walls ({walls}), doors (…",
+    "vttKept": "Text: The file had {of} walls; the {n} longest…"
   }
 }

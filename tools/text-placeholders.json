@@ -130,5 +130,8 @@
   "stickers": "how many stickers",
   "campaign": "the campaign’s name",
   "bright": "a light's bright reach in metres, like 6",
-  "dim": "a light's dim reach in metres, like 12"
+  "dim": "a light's dim reach in metres, like 12",
+  "walls": "a number of walls",
+  "doors": "a number of doors",
+  "lights": "a number of lights"
 }
