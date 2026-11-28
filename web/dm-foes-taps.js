@@ -21,9 +21,13 @@
       if (e.target.id === 'foebq') { S.book.q = txt(e.target.value, 40); S.book.shown = 40; S.book.msg = ''; redrawRes(); }
       if (e.target.id === 'foegsdc') S.gs.dc = String(e.target.value).slice(0, 3);
     });
-    // the token picture's file (#278 job 2): the chosen file goes up for the type the form shows
-    box.addEventListener('change', e => { if (e.target.id !== 'foepicfile') return; const f = e.target.files && e.target.files[0]; e.target.value = '';
-      if (f && S.form && S.form.id) choosePic(S.form.id, f); });
+    // the token picture's file (#278 job 2): the chosen file goes up for the type whose form was open when the file was
+    // asked for. One file field for the page, outside the card: the card is redrawn while the file chooser is open (the
+    // fight's sync, the pictures loading), and a redrawn field dropped the pick without a word (#441).
+    const picIn = document.createElement('input'); let pickFor = '';
+    picIn.type = 'file'; picIn.id = 'foepicfile'; picIn.accept = 'image/png,image/jpeg,image/webp'; picIn.hidden = true; document.body.appendChild(picIn);
+    picIn.addEventListener('change', () => { const f = picIn.files && picIn.files[0], id = pickFor || (S.form && S.form.id); picIn.value = ''; pickFor = '';
+      if (f && id) choosePic(id, f); });
     box.addEventListener('change', e => { if (e.target.id === 'foegsab') { S.gs.ab = ABS.includes(e.target.value) ? e.target.value : 'dex'; return; } if (e.target.id === 'foebcr') { S.book.cr = BANDS[e.target.value] ? e.target.value : ''; S.book.shown = 40; S.book.msg = ''; H.repaint(); focus('#foebcr'); } });
     box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'foeamt') { e.preventDefault(); const c = copyOf(S.open); if (c && amt()) { setHp(c, -amt()); S.amt = ''; H.repaint(); } } });
     box.addEventListener('click', e => {
@@ -73,7 +77,7 @@
         case 'foebmore': S.book.shown += 40; return H.repaint();
         case 'foenew': S.form = blank(); H.repaint(); return focus('#foename');
         case 'foeaddatk': S.form.atk.push(noAtk()); H.repaint(); return focus('#foean' + (S.form.atk.length - 1));
-        case 'foepicup': { const f = box.querySelector('#foepicfile'); if (f) f.click(); return; }
+        case 'foepicup': pickFor = (S.form && S.form.id) || ''; picIn.click(); return;
         case 'foepicdel': if (S.form && S.form.id) dropPic(S.form.id); return;
         case 'foecancel': S.form = null; S.ask = ''; return H.repaint();
         case 'foesave': saveForm(); return H.repaint();
