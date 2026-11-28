@@ -936,8 +936,15 @@ function ownPic(c) {
 }
 // A character's face for a row: its picture (own upload first, then D&D Beyond's) over its initials; the list rows and
 // the Campaigns tab's "Your characters" (#408, Menno 26 Nov: his own row had no picture) both use it.
+// The first letters of a name's first two words, each a whole character as the eye sees it (an emoji, an accented
+// letter), not half of one: "🐉 Élodie" gives 🐉É, not "?" (#455, break-it N1)
+function initials(name) {
+  let seg; try { seg = new Intl.Segmenter(); } catch (_) {}
+  const first = w => seg ? seg.segment(w)[Symbol.iterator]().next().value.segment : Array.from(w)[0];
+  return String(name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => first(w).toUpperCase()).join('');
+}
 function charFace(c) {
-  const pic = ownPic(c) || avatarSrc((c.data || {}).avatar), ini = String(c.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+  const pic = ownPic(c) || avatarSrc((c.data || {}).avatar), ini = initials(c.name);
   return `<span class="chpic" data-i="${esc(ini)}" aria-hidden="true">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}</span>`;
 }
 function avatarSrc(u) {
@@ -1001,7 +1008,7 @@ function drawLists(list, me) {
     return `<div class="ch${c.archived ? ' archived' : ''}${cont ? ' chlast' : ''}">${tools}<a class="open" href="${esc(sheetLink(c))}">${face}<b>${esc(c.name || '{{plain:home.list.character}}')}${own && c.verified ? '<span class="vtick" tabindex="0" aria-label="{{attr:home.list.verified}}" data-tip="{{attr:home.list.verifiedYouProvedThis}}">✓</span>' : ''}</b>
         <span class="small muted">${esc([d.race && d.race.name, cls].filter(Boolean).join(' ') || '{{plain:home.list.notSyncedYet}}')}${camp ? ', ' + esc(camp) : ''}${!own && c.handle ? ', by @' + esc(c.handle) : ''}</span></a>
       ${own ? `<div class="chctl">${c.verified ? '' : `<button class="btn small" data-claim="${esc(c.id)}">{{home.list.verify}}</button>`}
-        <select data-vis="${esc(c.id)}" aria-label="{{attr:home.list.whoCanSeeThe}}">${Object.entries(VIS).map(([k, t]) => `<option value="${k}"${c.visibility === k ? ' selected' : ''}${k === 'party' && !c.verified ? ' disabled' : ''}>${t}${k === 'party' && !c.verified ? ' {{home.list.verifyFirst}}' : ''}</option>`).join('')}</select></div>`
+        <select data-vis="${esc(c.id)}" aria-label="{{attr:home.list.whoCanSeeThe}}">${Object.entries(VIS).map(([k, t]) => `<option value="${k}"${c.visibility === k ? ' selected' : ''}${k === 'party' && !c.verified ? ' disabled' : ''}>${t}${k === 'party' && !c.verified && c.visibility !== 'party' ? ' {{home.list.verifyFirst}}' : ''}</option>`).join('')}</select></div>`
         : `<span class="small muted">${esc(VIS_OTHER[c.visibility] || '')}</span>`}${more}${cont}</div>
       <div class="claim" id="claim-${esc(c.id)}" hidden></div>`;
   };
