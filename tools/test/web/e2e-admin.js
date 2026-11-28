@@ -29,6 +29,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   // a player (also signed in in the admin's browser, to check the page leaves that login alone) and the first admin
   const pemail = 'kim'+t+'@example.test', pname = 'kim'+String(t).slice(-6);
   await fetch(B+'/api/collections/users/records', { method: 'POST', headers: S, body: JSON.stringify({ email: pemail, username: pname, password: 'Passw0rd-x1', passwordConfirm: 'Passw0rd-x1' }) });
+  // a second player, so the full Players list and a name search differ even on a fresh server (#442)
+  await fetch(B+'/api/collections/users/records', { method: 'POST', headers: S, body: JSON.stringify({ email: 'lee'+t+'@example.test', username: 'lee'+String(t).slice(-6), password: 'Passw0rd-x1', passwordConfirm: 'Passw0rd-x1' }) });
   const boss = 'boss'+t+'@example.test';
   await fetch(B+'/api/collections/staff/records', { method: 'POST', headers: S, body: JSON.stringify({ email: boss, name: 'Boss', role: 'admin', password: 'Staff-Pass-1234', passwordConfirm: 'Staff-Pass-1234' }) });
 
@@ -157,9 +159,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   ok('…hovering a day shows its count', await p.waitForFunction(() => { const t = document.querySelector('[data-chart=signups] .admtip'); return !t.hidden && /: \d+ new/.test(t.textContent); }, null, { timeout: 3000 }).then(() => true, () => false),
     await p.evaluate(() => { const t = document.querySelector('[data-chart=signups] .admtip'); return t && [t.hidden, t.textContent]; }));
   await p.click('[data-admtab=players]'); await p.fill('.admfind input', pname); await p.click('.admfind button'); await p.waitForFunction(() => document.querySelectorAll('#admusers .admu').length === 1);
-  await p.selectOption('.admfind select[name=show]', 'nochars'); await p.waitForTimeout(400);
+  await Promise.all([p.waitForResponse(r => new URL(r.url()).searchParams.get('show') === 'nochars'), p.selectOption('.admfind select[name=show]', 'nochars')]); await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   ok('Players: the filter narrows the list (No characters yet: the new player is there)', await p.evaluate(x => [...document.querySelectorAll('#admusers .admu')].some(b => b.textContent.includes(x)), pname));
-  await p.selectOption('.admfind select[name=show]', 'chars'); await p.waitForTimeout(400);
+  await Promise.all([p.waitForResponse(r => new URL(r.url()).searchParams.get('show') === 'chars'), p.selectOption('.admfind select[name=show]', 'chars')]); await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   ok('…and Has characters leaves them out', await p.evaluate(x => ![...document.querySelectorAll('#admusers .admu')].some(b => b.textContent.includes(x)), pname));
   await p.selectOption('.admfind select[name=show]', 'all'); await p.click('.admfind button'); await p.waitForFunction(() => document.querySelectorAll('#admusers .admu').length === 1);
   await p.click('#admusers .admu'); await p.waitForSelector('.admud');
@@ -204,6 +206,12 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await m.fill('#adminv [name=pw]', 'Mod-Pass-123456'); await m.fill('#adminv [name=pw2]', 'Mod-Pass-123456'); await m.click('#adminv button'); await m.waitForSelector('#admlogin');
   ok('the invite link sets a password, then the sign-in has their email filled in', await m.inputValue('#admlogin [name=email]') === mod);
   const mkey = await firstSignIn(m, mod, 'Mod-Pass-123456');
+  // #442: the Players list asked for right after sign-in (everyone, no search) is held back here until the name search
+  // below has been answered, so it arrives last, as it can on a busy server. The list must still show the search.
+  let searched, listed; const searchAnswered = new Promise(r => { searched = r; }), listAnswered = new Promise(r => { listed = r; });
+  m.on('response', r => { const u = new URL(r.url()); if (u.pathname === '/api/admin/users' && u.searchParams.get('q') === pname) searched(); });
+  m.on('requestfinished', q => { const u = new URL(q.url()); if (u.pathname === '/api/admin/users' && u.searchParams.get('q') === '') listed(); });
+  await m.route(u => u.pathname === '/api/admin/users' && u.searchParams.get('q') === '', async r => { await searchAnswered; await r.continue(); });
   await m.fill('#admtotp [name=code]', totp(mkey)); await m.click('#admtotp button'); await m.waitForSelector('#admsaved'); await m.click('#admsaved'); await m.waitForSelector('#admnums .admnum');
   ok('the moderator’s page: players, numbers and feedback; no Staff, log, recording or tools', await m.evaluate(() => !document.querySelector('#admstaff') && !document.querySelector('#admlogbtn') && !document.querySelector('.admlinks') && !document.querySelector('.admrec')));
   ok('the moderator’s tabs: Overview, Players, Feedback and Guide', (await m.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback,guide');
@@ -214,7 +222,12 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await m.screenshot({ path: watch.shot('admin-guide.png'), fullPage: true });
   ok('the Guide tab: eight closed folds, each with a heading and text', gd.n === 8 && gd.shut && gd.full, { n: gd.n, shut: gd.shut, full: gd.full });
   ok('…it covers joining, board links, the 200 MB storage (#369) and the art library, and fills every placeholder', /TBL-7KQ3MX2A/.test(gd.text) && /End board link/.test(gd.text) && /200 MB/.test(gd.text) && /art library \(admins\)/.test(gd.text) && !/\{\{|\}\}/.test(gd.text));
-  await m.click('[data-admtab=players]'); await m.fill('.admfind input', pname); await m.click('.admfind button'); await m.waitForFunction(() => document.querySelectorAll('#admusers .admu').length === 1);
+  await m.click('[data-admtab=players]'); await m.fill('.admfind input', pname); await m.click('.admfind button'); 
+  await m.waitForFunction(() => document.querySelectorAll('#admusers .admu').length === 1);   // the search shows first
+  await listAnswered; await m.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));   // the late list has been read and drawn
+  ok('Players: a slow earlier list that arrives after the search doesn’t replace the search result (#442)', await m.evaluate(() => document.querySelectorAll('#admusers .admu').length === 1),
+    await m.evaluate(() => document.querySelectorAll('#admusers .admu').length));
+  await m.unroute(u => u.pathname === '/api/admin/users' && u.searchParams.get('q') === '');
   await m.click('#admusers .admu'); await m.waitForSelector('.admud');
   ok('…a player’s page has only the moderator’s actions', await m.evaluate(() => !!document.querySelector('[data-do=limits]') && !document.querySelector('[data-do=remove-password]') && !document.querySelector('.admemail')));
   await m.click('#admout'); await m.waitForSelector('#admlogin');
@@ -226,4 +239,4 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   ok('…and the app code signs in', true);
   ok('no page errors (moderator)', !m.errs.length, m.errs);
   await b.close();
-})().catch(e => { console.error('ERR', e.message); process.exit(1); });
+})().catch(e => { console.error('ERR', e.message, ((e.stack || '').match(/e2e-admin\.js:\d+/) || [''])[0]); process.exit(1); });   // the line, so a flake can be found (#442)
