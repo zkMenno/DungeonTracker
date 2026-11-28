@@ -263,9 +263,13 @@ s1, _ = req('POST', '/api/board/fog', {'table': T3, 'reveal': {MA: {'m': 12, 'dv
 s2, _ = lay({'maps': [{'id': MB, 'hidden': True}]}, T3)
 check('set-up: Hide Bloodied on, reveal on two maps (the second then hidden), a Tiny enemy and a Tiny hero', s == 200 and s1 == 200 and s2 == 200
       and all(t.get('ti') for t in r['board']['tokens']), [s, s1, s2, r.get('board', {}).get('tokens')])
+f1, _ = req('POST', '/api/board/flip', {'table': T3, 'id': 'hbboss'}, td); f2, _ = req('POST', '/api/board/flip', {'table': T3, 'id': ca['id']}, td)
+check('…both mirrored (#444)', f1 == 200 and f2 == 200, [f1, f2])
 s, r = scene({'op': 'save', 'name': 'Bloody den'}, td, T3); SC3 = (r.get('item') or {}).get('id', '')
 check('the DM saves it as a scene', s == 200 and SC3, [s, r])
 req('POST', '/api/foes/fight', {'table': T4, 'fight': {'types': {}, 'num': {}, 'lair': False, 'init': {}, 'copies': []}}, td)
+lay({'place': [{'k': 'c', 'id': ca['id'], 'x': 7, 'y': 7, 'sz': 1, 'sp': 6}]}, T4); f3, _ = req('POST', '/api/board/flip', {'table': T4, 'id': ca['id']}, td)
+check('set-up: the hero stands mirrored on the other table\'s own board too', f3 == 200 and any(t.get('fl') for t in board(B4).get('tokens', [])), board(B4).get('tokens'))
 s, r = scene({'op': 'load', 'id': SC3}, td, T4); nb = r.get('board') or {}
 m4 = sorted(maps(B4), key=lambda m: m['order']); f4 = req('GET', '/api/foes/fight?table=' + T4, tok=td)[1]
 check('…and loads it at a table without Hide Bloodied: the fight has it on now', s == 200 and f4['fight'].get('hb') is True, [s, f4.get('fight')])
@@ -274,8 +278,10 @@ rv = dict((f4.get('fogged') or {}).get('mr') or {}); rv.update(nb.get('reveal') 
 check('…"Reveal around heroes" on both new maps, at their radius', len(m4) == 2 and rv.get(m4[0]['id']) == {'m': 12, 'dv': True} and rv.get(m4[1]['id']) == {'m': 6, 'dv': False}, [rv, [m['id'] for m in m4]])
 check('…players read only the shown map\'s (the hidden one\'s stays the DM\'s)', len(m4) == 2 and (board(B4).get('reveal') or {}) == {m4[0]['id']: {'m': 12, 'dv': True}}, board(B4).get('reveal'))
 check('…the enemy and the hero are still Tiny', len([t for t in nb.get('tokens', []) if t.get('ti') is True]) == 2, nb.get('tokens'))
-s, r = scene({'op': 'undo'}, td, T4); f4 = req('GET', '/api/foes/fight?table=' + T4, tok=td)[1]['fight']
+check('…and still mirrored (#444)', len([t for t in nb.get('tokens', []) if t.get('fl') is True]) == 2, nb.get('tokens'))
+s, r = scene({'op': 'undo'}, td, T4); ub4 = r.get('board') or {}; f4 = req('GET', '/api/foes/fight?table=' + T4, tok=td)[1]['fight']
 check('Undo: the table\'s own fight is back, Hide Bloodied off again', s == 200 and not f4.get('hb') and f4['copies'] == [], f4)
+check('…and the hero is back on its own square, still mirrored (#444)', [(t['x'], t['y'], t.get('fl')) for t in ub4.get('tokens', []) if t['id'] == ca['id']] == [(7, 7, True)], ub4.get('tokens'))
 
 # ── The co-DM sees a sticker picture under fog (#393), the Undo copies go every day ─────────────────────────────
 s, r = upsticker(td, png(64, 64), 'Altar'); OWN3 = r.get('id', '')

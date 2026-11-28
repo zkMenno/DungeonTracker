@@ -92,5 +92,10 @@ codes = [post('/api/collections/users/auth-with-password', {'identity':'more%d@e
 check('…but password guessing across accounts is still limited per IP', 429 in codes)
 codes = [post('/api/collections/users/request-otp', {'email':'hall%d@example.test' % i}) for i in range(155)]
 check('…and so are code requests', 429 in codes)
+# A table on one wifi shares one address (#352 item 5): its lines and pings (POST /api/board/live, up to 5 a second per
+# device) have their own 600 a minute, so a busy evening of marks never uses up the 240 board calls its moves need.
+codes = [post('/api/board/live', {'table': 'x', 'k': 'ping', 'x': 0, 'y': 0}) for i in range(250)]
+check('250 marks a minute from one address are let through (#352)', 429 not in codes)
+check('…and the table\'s moves still get through after them', post('/api/board/move', {'table': 'x', 'id': 'x', 'x': 0, 'y': 0}) != 429)
 print('ALL PASS' if ok else 'SOME FAILED')
 sys.exit(0 if ok else 1)

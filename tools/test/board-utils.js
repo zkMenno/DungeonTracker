@@ -84,6 +84,10 @@ check('bloodied below half HP, down at 0, known conditions', s[0].b === true && 
 check('never HP, max HP, AC, attacks or the type', s.every(x => JSON.stringify(Object.keys(x).sort()) === '["b","cond","d","id","n"]'));
 check('names cleaned ("<" made harmless)', s[0].n.indexOf('<') < 0);
 check('no fight: no enemies', b.foesSummary(null).length === 0);
+// bloodied at exactly half (#290 item 8): the board and the players' turn strip say the same, as the DM screen does
+{ const half = { copies: [{ id: 'wolf1', t: 'w', name: 'Wolf', max: 8, hp: 4 }], init: { wolf: ['wolf1'] } };
+  const tr = b.turnsSeen({ since: 1, round: 1, cur: 0, list: [{ n: 'Wolf', t: 12, b: true }] }, half, 'A hidden figure');
+  check('an 8-HP enemy at 4 is bloodied on the board and on the turn strip alike', b.foesSummary(half)[0].b === true && tr.list[0].b === true); }
 // an enemy token's look (#278): only the icon key, from whole words of the creature type, or the DM's choice
 const L = (kind, look) => b.lookOf(Object.assign({ kind }, look === undefined ? {} : { look }));
 check('looks from the creature type', L('Small humanoid (goblinoid)') === 'humanoid' && L('Medium undead') === 'undead' && L('Huge dragon') === 'dragon' && L('Swarm of Tiny Beasts') === 'swarm');

@@ -54,4 +54,11 @@ const data = { chars: [{ id: 'abcdefghij12345', x: 3, y: 4, sz: 1, sp: 6, n: 'Pi
 const t = S.tokensFor(data, ['abcdefghij12345'], { aaaa: 'snew123', bbbb: 'bbbb' }, bu.checkToken);
 ok('only characters seated here, enemies by their new ids, broken squares dropped', t.map(x => x.id).join() === 'abcdefghij12345,snew123' && t[0].n === 'Pip ‹3', t);
 
+// a token's flip (#411) comes back with a scene and its Undo (#444)
+const fe = S.enemiesOf({ types: { gob1: { id: 'gob1', name: 'Goblin' } }, copies: [{ id: 'aaaa', t: 'gob1' }, { id: 'bbbb', t: 'gob1' }] },
+  [{ k: 'f', id: 'aaaa', x: 1, y: 1, sz: 1, sp: 6, fl: true }, { k: 'f', id: 'bbbb', x: 2, y: 1, sz: 1, sp: 6 }]);
+ok('a saved scene keeps a mirrored enemy mirrored, the other as drawn', fe.tok[0].fl === true && !('fl' in fe.tok[1]), fe.tok);
+const ft = S.tokensFor({ chars: [{ id: 'abcdefghij12345', x: 3, y: 4, sz: 1, sp: 6, fl: true }], foes: fe }, ['abcdefghij12345'], { aaaa: 'snew123', bbbb: 'bbbb' }, bu.checkToken);
+ok('…and loading it puts the mirrored hero and enemy down mirrored', ft.length === 3 && ft[0].fl === true && ft[1].fl === true && !('fl' in ft[2]), ft);
+
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);
