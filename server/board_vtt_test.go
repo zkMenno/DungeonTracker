@@ -146,6 +146,11 @@ func TestVttCaps(t *testing.T) {
 	if _, err := parseVtt(empty, 500, 400); !errors.Is(err, errVttBig) || vttShapeOK(empty) {
 		t.Errorf("600,000 empty lines: %v, want refused before decoding", err)
 	}
+	for _, flood := range []string{`{"line_of_sight":[[` + strings.Repeat("0,", 600000) + `0]]}`, `{"portals":[` + strings.Repeat("null,", 300000) + `null]}`} {
+		if vttShapeOK([]byte(flood)) {
+			t.Errorf("a list of 2 MB of bare numbers or nulls: allowed before decoding")
+		}
+	}
 	if vttShapeOK([]byte(strings.Repeat("[", 9) + strings.Repeat("]", 9))) {
 		t.Error("nine levels deep: allowed")
 	}

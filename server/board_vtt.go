@@ -85,7 +85,8 @@ func finite(v *float64) (float64, bool) {
 }
 
 // vttShapeOK: a cheap count before the data is decoded (independent review, 28 Nov: 2 MB of empty "[]" or "{}"
-// took 104–140 MB to decode): at most 2 × vttMaxPoints objects and lists in all, and no deeper than 8 levels.
+// took 104–140 MB to decode): at most 4 × vttMaxPoints objects, lists and list elements in all (a wall point is about
+// three: its braces and two commas), and no deeper than 8 levels.
 func vttShapeOK(src []byte) bool {
 	n, depth, inStr, esc := 0, 0, false, false
 	for _, c := range src {
@@ -100,10 +101,15 @@ func vttShapeOK(src []byte) bool {
 			}
 		case c == '"':
 			inStr = true
+		case c == ',': // every element of a list counts, not only objects (re-review: a list of 2 MB of numbers took 300 MB)
+			n++
+			if n > 4*vttMaxPoints {
+				return false
+			}
 		case c == '{' || c == '[':
 			n++
 			depth++
-			if n > 2*vttMaxPoints || depth > 8 {
+			if n > 4*vttMaxPoints || depth > 8 {
 				return false
 			}
 		case c == '}' || c == ']':
