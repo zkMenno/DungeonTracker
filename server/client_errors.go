@@ -3,8 +3,9 @@
 // two errors in its console and we'd never know. web/error-report.js now sends each new error once.
 //
 // What one report may hold, and nothing else (the Privacy page says so, legal.json stored.errors*):
-//   - the error's text, at most 300 characters, scrubbed again here: email addresses, web addresses and runs of 4 or
-//     more digits (a D&D Beyond id, a phone number) are taken out;
+//   - the error's text, at most 300 characters, scrubbed again here: email addresses, web addresses, paths (/x/…),
+//     quoted text (a browser quotes what it couldn't read: a name, a note) and runs of 4 or more digits (a D&D Beyond
+//     id) are taken out;
 //   - which kind of page it was ("/sheet", "/dm.html", never which sheet: the same kinds web/stats.js sends);
 //   - where in our scripts (file name and line, e.g. "sheet-boot.js:212"), scrubbed the same way;
 //   - the browser and its major version and the system ("Chrome 131, Android"), read here from the User-Agent.
@@ -13,8 +14,9 @@
 // settings logs.minLevel 4), kept as long as the server logs (logs.maxDays 5). The request itself (204) is an info
 // line the log doesn't keep.
 //
-// Limits: 10 reports a minute per address (an IPv6 /64 counts as one) and 300 a minute in all; past either the report
-// is dropped silently (the page doesn't care). The per-address count is off on a local test server like the other
+// Limits: 10 reports a minute per address (an IPv6 /64 counts as one) and 120 a minute in all; past either the report
+// is dropped silently (the page doesn't care). The same line (page, where, error) is written once per 10 minutes, so
+// a thousand players hitting one bug, or one sender from many addresses, add one line, not thousands. The per-address count is off on a local test server like the other
 // per-address limits (limitsOff, server/limits_switch.go); the overall one always holds. The page itself sends at most
 // 5 a load. Pinned by client_errors_test.go (scrubbing, kinds, limits) and tools/test/web/errorreporttest.js.
 package main
@@ -36,7 +38,8 @@ const (
 	clientErrPath    = "/api/client-error"
 	clientErrMaxBody = 4 << 10 // a report is a few hundred bytes
 	clientErrPerAddr = 10      // a minute
-	clientErrAll     = 300     // a minute, every address together
+	clientErrAll     = 120     // a minute, every address together
+	clientErrSame    = 10      // minutes the same line (page, where, error) is written once
 )
 
 // the page kinds a report may name (web/error-report.js kind(), as web/stats.js)
@@ -47,6 +50,8 @@ var (
 	reEmail  = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
 	reURL    = regexp.MustCompile(`(?i)\b(?:https?|wss?|blob|data):[^\s'"()<>]*`)
 	reDigits = regexp.MustCompile(`\d{4,}`)
+	reQuoted = regexp.MustCompile("\"[^\"]*\"|'[^']*'|“[^”]*”|‘[^’]*’|`[^`]*`")
+	rePath   = regexp.MustCompile(`(?:[A-Za-z0-9.-]*)?/[^\s'"()<>,;]+`)
 	reCtl    = regexp.MustCompile(`[\x00-\x1f\x7f]+`)
 	reWhere  = regexp.MustCompile(`[^A-Za-z0-9._:/-]`)
 )
@@ -56,6 +61,8 @@ var (
 func scrubErr(s string, n int) string {
 	s = reEmail.ReplaceAllString(s, "[email]")
 	s = reURL.ReplaceAllString(s, "[link]")
+	s = reQuoted.ReplaceAllString(s, `"…"`)  // a browser quotes what it couldn't read: a name, a note (review of #459)
+	s = rePath.ReplaceAllString(s, "[path]") // an address without https:// still holds a username (/pipm/123456)
 	s = reDigits.ReplaceAllString(s, "#")
 	s = strings.TrimSpace(reCtl.ReplaceAllString(s, " "))
 	if r := []rune(s); len(r) > n {
@@ -164,6 +171,33 @@ func clientErrOK(addr string, now time.Time) bool {
 	return true
 }
 
+// the lines written lately (page|where|error → when), to write each once per clientErrSame minutes; at most 1,000 kept
+var clientErrSeen = struct {
+	sync.Mutex
+	at map[string]time.Time
+}{at: map[string]time.Time{}}
+
+// clientErrNew: true if this line wasn't written in the last clientErrSame minutes (and marks it written).
+func clientErrNew(line string, now time.Time) bool {
+	clientErrSeen.Lock()
+	defer clientErrSeen.Unlock()
+	if t, ok := clientErrSeen.at[line]; ok && now.Sub(t) < clientErrSame*time.Minute {
+		return false
+	}
+	if len(clientErrSeen.at) >= 1000 {
+		for k, t := range clientErrSeen.at {
+			if now.Sub(t) >= clientErrSame*time.Minute {
+				delete(clientErrSeen.at, k)
+			}
+		}
+		if len(clientErrSeen.at) >= 1000 {
+			clientErrSeen.at = map[string]time.Time{}
+		}
+	}
+	clientErrSeen.at[line] = now
+	return true
+}
+
 // clientErrorPath: the report route (js_gate.go gateFor: it needs no JS slot)
 func clientErrorPath(method, path string) bool {
 	return method == http.MethodPost && path == clientErrPath
@@ -191,7 +225,11 @@ func clientErrorRoutes(r *router.Router[*core.RequestEvent]) {
 		if !clientErrKinds[kind] {
 			kind = "/other"
 		}
-		e.App.Logger().Warn("client error", "page", kind, "where", scrubWhere(in.W), "browser", browserOf(e.Request.UserAgent()), "error", msg)
+		where, browser := scrubWhere(in.W), browserOf(e.Request.UserAgent())
+		if !clientErrNew(kind+"|"+where+"|"+msg, time.Now()) {
+			return e.NoContent(http.StatusNoContent)
+		}
+		e.App.Logger().Warn("client error", "page", kind, "where", where, "browser", browser, "error", msg)
 		return e.NoContent(http.StatusNoContent)
 	})
 }

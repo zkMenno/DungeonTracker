@@ -19,6 +19,12 @@ func TestClientErrScrub(t *testing.T) {
 	if !strings.Contains(got, "[email]") || !strings.Contains(got, "[link]") {
 		t.Errorf("scrubErr: %q", got)
 	}
+	got = scrubErr(`Unexpected token, "Henry Gibbs the pirate" is not valid JSON at /pipm/123456 or ‘Ann’ in dungeontracker.com/pipm`, 300)
+	for _, bad := range []string{"Henry", "Ann", "pipm"} {
+		if strings.Contains(got, bad) {
+			t.Errorf("scrubErr kept %q: %q", bad, got)
+		}
+	}
 	if n := len([]rune(scrubErr(strings.Repeat("é", 500), 300))); n != 300 {
 		t.Errorf("scrubErr cap: %d runes", n)
 	}
@@ -32,10 +38,10 @@ func TestClientErrScrub(t *testing.T) {
 
 func TestClientErrBrowser(t *testing.T) {
 	for ua, want := range map[string]string{
-		"Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.81 Mobile Safari/537.36": "Chrome 131, Android",
+		"Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.81 Mobile Safari/537.36":               "Chrome 131, Android",
 		"Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1": "Safari 18, iOS",
-		"Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0": "Firefox 133, Windows",
-		"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0": "Edge 131, macOS",
+		"Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0":                                                        "Firefox 133, Windows",
+		"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0":     "Edge 131, macOS",
 		"curl/8.5": "other, other",
 	} {
 		if got := browserOf(ua); got != want {
@@ -71,5 +77,15 @@ func TestClientErrLimits(t *testing.T) {
 	}
 	if clientErrOK("ip:203.0.113.9", now.Add(62*time.Second)) {
 		t.Error("past 300 a minute in all, a new address still reports")
+	}
+}
+
+func TestClientErrSameLineOnce(t *testing.T) {
+	now := time.Now()
+	if !clientErrNew("/sheet|x.js:1|boom", now) || clientErrNew("/sheet|x.js:1|boom", now.Add(time.Minute)) {
+		t.Error("the same line twice within 10 minutes")
+	}
+	if !clientErrNew("/sheet|x.js:1|boom", now.Add(11*time.Minute)) {
+		t.Error("the same line again after 10 minutes is refused")
 	}
 }

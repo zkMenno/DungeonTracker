@@ -3,7 +3,8 @@
 // of every page (src/head.html), as a plain script, so it hears errors from the page's own scripts as they start.
 // What goes out, and nothing more (the Privacy page says so, legal.json stored.errors*; the server scrubs it again
 // and adds only the browser's name and version, server/client_errors.go):
-//   m  the error's text, at most 300 characters, with email addresses, web addresses and runs of 4+ digits taken out
+//   m  the error's text, at most 300 characters, with email addresses, web addresses, paths, quoted text (a name a
+//      browser couldn't read) and runs of 4+ digits taken out
 //   k  the KIND of page ("/sheet", "/dm.html"…), never its address: a sheet's link holds a username and an id
 //   w  where in OUR scripts: the file's name and line ("sheet-boot.js:212:9")
 // Skipped: errors from other sites' scripts and browser extensions ("Script error." and files not on this site),
@@ -22,6 +23,8 @@
   const clean = (s, n) => String(s == null ? '' : s)
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]')
     .replace(/\b(?:https?|wss?|blob|data):[^\s'"()<>]*/gi, '[link]')
+    .replace(/"[^"]*"|'[^']*'|“[^”]*”|‘[^’]*’|`[^`]*`/g, '"…"')   // quoted text: a browser quotes what it couldn't read (a name, a note)
+    .replace(/(?:[A-Za-z0-9.-]*)?\/[^\s'"()<>,;]+/g, '[path]')   // an address without https:// still holds a username
     .replace(/\d{4,}/g, '#').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n);
   // "https://dungeontracker.com/sheet-boot.js?v=3:212:9" → "sheet-boot.js:212:9"; '' for another site's file
   const ours = f => { try { return new URL(f, location.href).origin === location.origin; } catch (_) { return false; } };
