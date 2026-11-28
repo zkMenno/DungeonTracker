@@ -243,6 +243,33 @@ s,_ = req('POST','/api/crons/hourly-cleanup',{},SU); check('the hourly clean-up 
 s,x = req('GET','/api/collections/users/records/'+ib,tok=tb); check('…and keeps password accounts', s==200)
 s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'visibility':''},ta)
 s,x = req('GET','/api/collections/characters/records/'+wa['id'],tok=ta); check('an empty sharing choice means private', x['visibility']=='private')
+# ── #458: a D&D Beyond answer without the character in it is refused, never saved ─────────────────────────────
+# D&D Beyond answering 200 with no character (data missing, empty, or another character's) is written into the
+# saved-answers folder the server reads (DDB_FIXTURES), as tools/test/web/recheck.py does; the files go at the end.
+import os, copy
+FX = os.environ.get('DDB_FIXTURES') or os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'ddb')
+good = json.load(open(os.path.join(FX, '900000002.json')))
+def answer(cid, a): json.dump(a, open(os.path.join(FX, '%d.json' % cid), 'w'))
+def pip(cid): a = copy.deepcopy(good); a['data']['id'] = cid; return a
+EMPTY = [{'id':0,'success':True,'message':'','data':None}, {'success':True}, {'success':True,'data':{}}, pip(900000001)]
+td, idd = user('dana')
+try:
+    for n, a in enumerate(EMPTY):
+        answer(900000051 + n, a)
+        s,x = mk(td, idd, 900000051 + n, 'private')
+        s2,l = req('GET','/api/collections/characters/records?filter='+urllib.parse.quote('ddb_id=%d' % (900000051 + n)),tok=SU)
+        check('#458: adding a character D&D Beyond answers without it (%s) is refused with a message, nothing stored'
+              % ['data null','no data','data empty','another character'][n], s==400 and x.get('message') and s2==200 and l['totalItems']==0)
+    # a character added while D&D Beyond answered normally, then the answer comes back empty
+    answer(900000055, pip(900000055)); s,dc = mk(td, idd, 900000055, 'private'); check('#458: dana adds a character', s==200)
+    camp = dc.get('campaign')
+    answer(900000055, EMPTY[0])
+    s,x = req('GET','/api/ddb/900000055',tok=td); check('#458: the first open or Sync gets a 400 with a message, not an empty sheet', s==400 and x.get('message'))
+    s,x = req('POST','/api/ddb/campaign/'+dc.get('id',''),{},td)
+    s2,y = req('GET','/api/collections/characters/records/'+dc.get('id',''),tok=SU)
+    check('#458: the home page\'s campaign refresh is refused too, and keeps the stored campaign and name', s==400 and y.get('campaign')==camp and y.get('name')==dc.get('name'))
+finally:
+    for n in range(5): os.path.exists(os.path.join(FX, '%d.json' % (900000051 + n))) and os.remove(os.path.join(FX, '%d.json' % (900000051 + n)))
 with urllib.request.urlopen(B+'/health') as f: check('/health answers (it asks the database)', f.status==200 and f.read()==b'ok')
 print('ALL PASS' if ok else 'SOME FAILED')
 sys.exit(0 if ok else 1)
