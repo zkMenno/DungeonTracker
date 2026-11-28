@@ -265,6 +265,8 @@ onRecordUpdateRequest((e) => {
 // and the inbox of whoever owns the address.
 onRecordRequestOTPRequest((e) => {
   const email = String((e.requestInfo().body || {}).email || "").trim().toLowerCase();
+  // an account saved with capitals: PocketBase's exact lookup missed it, so it isn't made a second time below (#451)
+  if (!e.record && email) e.record = require(`${__hooks}/mail_utils.js`).findAnyCase(email);
   if (email) {
     // the email budget (mail_utils.js allowMail): per address (normalised), per day for everyone, new addresses per
     // hour. Anyone can ask codes for any address, so a full address can hold up a stranger's sign-in for an hour.
