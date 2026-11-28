@@ -84,8 +84,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     const got = await call(d, '/api/foes/fight?table=' + tid);
     const sent = []; await db.route('**/api/foes/fight', r => { if (r.request().method() === 'POST') sent.push(r.request().postDataJSON()); r.continue(); });
     await db.click('.btok[data-id="gobc1"]'); await db.waitForSelector('#bpop:not([hidden]) #bpamt');
-    await db.fill('#bpamt', '3'); await db.click('#bpop [data-act="hp"][data-d="-1"]');
-    for (let i = 0; i < 50 && !sent.length; i++) await db.waitForTimeout(100);   // (until the save has gone)
+    await db.fill('#bpamt', '3');
+    // until the server has answered the save, not only until it left (#446: read before it was stored, the fight still had 20)
+    const [saved] = await Promise.all([db.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/foes/fight'),
+      db.click('#bpop [data-act="hp"][data-d="-1"]')]);
+    ok('…the board\'s save is accepted', saved.status() === 200, saved.status());
     ok('the DM\'s 3 damage from the board is sent with the fight version it read', sent.length === 1 && Number.isInteger(sent[0].v) && sent[0].v >= got.j.v, sent.map(x => x.v).concat([got.j.v]));
     const after = (await call(d, '/api/foes/fight?table=' + tid)).j.fight.copies.find(c => c.id === 'gobc1');
     ok('…and Goblin 1 is at 17 of 20', after && after.hp === 17, after);
