@@ -96,7 +96,7 @@
   }
   function onMove(e) {
     const d = st.drag; if (!d || e.pointerId !== d.pid) return;
-    const z = window.BOARD.view.get().z, sq = window.BOARD.geom.sq, dx = (e.clientX - d.sx) / z / sq, dy = (e.clientY - d.sy) / z / sq;
+    const sq = window.BOARD.geom.sq, w = window.BOARD.geom.delta(e.clientX - d.sx, e.clientY - d.sy), dx = w.x / sq, dy = w.y / sq;   // (a turned map in minis mode, #478)
     if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) return;
     d.moved = true; d.el.classList.add('drag');
     const s = (o.stickers() || []).find(x => x.id === d.id); if (!s) return;
