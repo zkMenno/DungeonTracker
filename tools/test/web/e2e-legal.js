@@ -69,10 +69,18 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // the suite). Here the list loads right as the export starts, every time. The test waits for the export's own end:
   // the file, or its "couldn't collect" message (then it fails at once, saying so, instead of 30 s without a word).
   await p.goto(B + '/'); await p.click('[data-hometab=data]'); await p.waitForSelector('#export');
+  // two list loads at once (a quick second save does this): the SDK cancels the first, which used to show "lost in the
+  // fog" as an error, and here ended this check early under load (#304). The newer one draws; no error.
+  await p.evaluate(() => { loadLists(); return loadLists(); });
+  ok('two list loads at once: no "couldn\'t load" error (#304)', !(await p.$('#msg.bad')), await p.textContent('#msg'));
+  const open = new Map(); const seen = r => { if (r.url().includes('/api/')) open.set(r, Date.now()); }, gone = r => open.delete(r);
+  p.on('request', seen); p.on('requestfinished', gone); p.on('requestfailed', gone);
   const dlWait = p.waitForEvent('download').catch(() => null);
   await p.evaluate(() => { document.querySelector('#export').click(); loadLists(); });
   const dl = await Promise.race([dlWait, p.waitForSelector('#msg.bad').then(() => null).catch(() => null)]);
-  ok('download my data while the character list loads too: the file comes (#261)', !!dl, await p.textContent('#msg'));
+  p.off('request', seen); p.off('requestfinished', gone); p.off('requestfailed', gone);
+  ok('download my data while the character list loads too: the file comes (#261)', !!dl, { msg: await p.textContent('#msg'),
+    stillOpen: [...open].map(([r, t]) => r.url().replace(B, '').slice(0, 60) + ' ' + (Date.now() - t) + ' ms') });
   if (!dl) { await b.close(); return; }
   const data = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
   ok('download my data: account, character, tracker and notes as JSON', data.account.email === 'leaver@example.test' && data.characters.length === 1
