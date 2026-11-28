@@ -57,13 +57,21 @@ routerAdd("GET", "/health", (e) => { $app.db().newQuery("SELECT 1").execute(); r
 // one route or record event it's for, or a Go middleware.
 
 // ── D&D Beyond proxy ───────────────────────────────────────────────────────────────────────────────────────
-// GET /api/ddb/{id} → D&D Beyond's character JSON. Signed-in users only; rate limited in the settings migration.
+// GET /api/ddb/{id} → D&D Beyond's character JSON. Signed-in users only, and only for an account that has a character
+// record with that D&D Beyond id (#438): the id is in every share link (/<handle>/<ddb_id>), and the raw answer holds
+// the paid rules text a shared sheet hides from everyone but its owner (#32). Every caller in the browser is the owner
+// (web/sheet-boot.js: the first open, Sync, the update nudge; a new character is added first, its record made by the
+// create hook's own read); ?copy=1 uses the stored sheet, not this route. Checked before any fetch, so it costs
+// D&D Beyond nothing. Rate limited in the settings migration.
 // ddbGet checks the id, limits and pauses fetches, and turns D&D Beyond's errors into readable messages.
 // The answer goes out as the bytes D&D Beyond sent, never re-encoded from a parsed object: re-encoding a 1 MB sheet
 // took about half the time and a large share of the memory of a sync (measured 27 Oct 2026).
 routerAdd("GET", "/api/ddb/{id}", (e) => {
-  const u = require(`${__hooks}/ddb_utils.js`); u.allowFetch(e.auth.id);   // 40 reads in 10 minutes per account
-  return e.blob(200, "application/json", u.ddbGet(e.request.pathValue("id")).body);
+  const u = require(`${__hooks}/ddb_utils.js`), id = e.request.pathValue("id");
+  if (!/^\d{4,12}$/.test(id)) throw new BadRequestError("{{plain:server.ddb.badCharacterId}}");
+  if (!$app.countRecords("characters", $dbx.hashExp({ owner: e.auth.id, ddb_id: Number(id) }))) throw new ForbiddenError("{{plain:server.ddb.ownCharacterOnly}}");
+  u.allowFetch(e.auth.id);   // 40 reads in 10 minutes per account
+  return e.blob(200, "application/json", u.ddbGet(id).body);
 }, $apis.requireAuth());
 // GET /api/ddb/spells/{classId}/{level} → a subclass's always-prepared spells at that class level (D&D Beyond's
 // character answer leaves them out; ddb_utils.js alwaysPrepared has the guards). Signed-in users only; the same

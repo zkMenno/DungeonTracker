@@ -61,6 +61,7 @@
     "aSheetCanT": "This sheet belongs to one character and can’t switch to another.",
     "whatTracker": "Tracker",
     "notYourTracker": "Only this character’s owner can change it.",
+    "ownCharacterOnly": "Only this character’s owner can read it from D&D Beyond here.",
     "askForACode": "Ask for a code first.",
     "notesCanTContain": "Notes can’t contain angle brackets (the less-than and greater-than signs).",
     "tooManyCodes": "Too many codes were asked for this email. Wait an hour and try again, or sign in with your password if you have one.",

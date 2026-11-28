@@ -34,7 +34,9 @@ verify = lambda rid: req('PATCH','/api/collections/characters/records/'+rid,{'ve
 # The D&D Beyond proxy needs a signed-in user. Each account adds its own copy of a character; the server sets the
 # campaign and refuses doubles, trackers for someone else and self-verification.
 (ta,ia),(tb,ib),(tc,ic) = user('alice'), user('bob'), user('carol')
-s,d = req('GET','/api/ddb/900000002',tok=ta); check('proxy fetches D&D Beyond for a signed-in user', s==200 and d['data']['name'])
+# #438: only for an account with a character record of that id (the id is in every share link, and the raw answer
+# holds the paid rules text a shared sheet hides). Checked before any fetch.
+s,_ = req('GET','/api/ddb/900000002',tok=ta); check('proxy refuses a signed-in user who hasn\'t added that character (403)', s==403)
 s,_ = req('GET','/api/ddb/900000002'); check('proxy refuses anonymous', s==401)
 # A subclass's always-prepared spells (ddb_utils.js alwaysPrepared): the invented Life Domain answer (fixtures/ddb/
 # always-prepared/1103-3.json); only digits and a level 1-20, nothing else reaches D&D Beyond; a missing answer fails.
@@ -52,12 +54,16 @@ s,d = req('GET','/api/ddb/spells/1103/4',tok=ta); check('…and asked again, sti
 mk = lambda tok, owner, ddb, vis, extra={}: req('POST','/api/collections/characters/records',dict({'ddb_id':ddb,'owner':owner,'pack':'bare','data':{'id':ddb},'visibility':vis,'campaign':'FAKE'},**extra),tok)
 
 s,wa = mk(ta,ia,900000002,'private'); check('alice adds Pip', s==200)
+s,d = req('GET','/api/ddb/900000002',tok=ta); check('proxy fetches D&D Beyond for the owner of that character', s==200 and d['data']['name'])
 C1 = wa.get('campaign'); check('server sets the campaign from D&D Beyond, not the browser', C1 and C1 != 'FAKE')
 s,wb = mk(tb,ib,900000002,'private'); check('bob adds Pip too: his own, separate tracker', s==200 and wb['id'] != wa['id'])
 s,_  = mk(ta,ia,900000002,'private'); check('alice can\'t add the same character twice', s>=400)
 s,_  = mk(tb,ia,900000001,'private'); check('bob can\'t create a tracker for alice', s>=400)
 s,_  = mk(ta,ia,900000001,'party',{'verified':True}); check('nobody can mark themselves verified', s>=400)
 s,hb = mk(tb,ib,900000001,'party'); check('bob adds Corwin, shared with the party', s==200 and hb.get('campaign')==C1)
+s,_ = req('GET','/api/ddb/900000001',tok=ta); check('alice, in the same party, still can\'t read Corwin\'s D&D Beyond answer (403)', s==403)
+s,_ = req('GET','/api/ddb/900000001',tok=tb); check('…bob, who added him, can', s==200)
+s,_ = req('GET','/api/ddb/900000001',tok=SU); check('…a superuser can\'t either (no character record of its own)', s==403)
 s,tc_ = mk(tc,ic,900000003,'party'); check('carol adds Kestra (not in Saltreach Crossing)', s==200 and tc_.get('campaign')!=C1)
 # units (metric / imperial, pb_migrations/1763100000_units.js): the account's default and one character's own choice,
 # each set by its owner only, and only to the two known values
