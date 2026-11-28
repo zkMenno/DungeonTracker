@@ -448,7 +448,8 @@ const pbDate = ms => new Date(ms).toISOString().replace("T", " ");
 
 // Hosts (#266, Menno 19 Nov): the DM or any player seated at the table opens a link (sessions are in person, online or
 // hybrid, and the DM isn't always the one with the tablet). One live link per host and table, at most MAX_HOSTS a table;
-// a host lists and ends their own, the DM ends any of the table's. A tablet can't open one.
+// a host lists and ends their own, the DM ends any of the table's. The cap is for players: the DM may always open one
+// (#290 item 4). A tablet can't open one.
 const MAX_HOSTS = 4, MAX_LINKS = 6;   // hosts a table (#266), and links a table at once (#292: one a screen)
 const WAIT_MS = 10 * 60000, MAX_WAITING = 3;   // a screen waits 10 minutes for Allow; at most 3 wait on one link
 const ticketHash = t => $security.sha256("board-wait:" + t);
@@ -479,7 +480,8 @@ function makeLink(e) {
       .filter(l => !tx.countRecords("board_guests", $dbx.exp("link = {:l} AND allowed = 1", { l: l.id }))));
     // at most MAX_HOSTS hosts a table (#266) and MAX_LINKS links in all (#292: a host may set up several screens)
     const live = liveOf(tx, at.t.id), hosts = new Set(live.map(l => l.getString("made_by")));
-    if (live.length >= MAX_LINKS || (!hosts.has(at.me) && hosts.size >= MAX_HOSTS)) { full = true; return; }
+    // the DM (or co-DM) always may: four players hosting never lock the table's DM out (#290 item 4); MAX_LINKS still caps
+    if (live.length >= MAX_LINKS || (!hosts.has(at.me) && hosts.size >= MAX_HOSTS && !at.isDm)) { full = true; return; }
     for (let i = 0; i < 4; i++) {
       code = $security.randomStringWithAlphabet(bu2.CODE_LEN, bu2.CODE_ABC);
       try { tx.findFirstRecordByFilter("board_links", "code_hash = {:h}", { h: hash(code) }); continue; } catch (_) {}
