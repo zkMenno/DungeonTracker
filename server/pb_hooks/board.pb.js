@@ -140,6 +140,9 @@ routerAdd("POST", "/api/board/layout", (e) => {
     const oldGrid = B.J(rec, "grid") || bu.DEFAULT_GRID, GR = require(`${__hooks}/board_grid.js`);
     if (grid && GR.type(grid) !== GR.type(oldGrid)) {
       rec.set("tokens", GR.regrid(before, grid));
+      // the history's places are on the old grid: an Undo would put a token back between hexes, or half a square off a
+      // square grid, so a switch starts it afresh (a rare DM set-up step)
+      rec.set("undo", []); rec.set("redo", []);
       const hid = B.fogOf(fr); if (fr && hid.t.length) { fr.set("fogged", Object.assign(hid, { t: GR.regrid(hid.t, grid) })); tx.save(fr); }
     }
     if (grid) rec.set("grid", grid);

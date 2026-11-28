@@ -91,7 +91,10 @@ lay({'grid': {'sq': 100, 'ox': 0, 'oy': 0, 'show': True, 't': 'hf'}}); H = {t['i
 check('flat-top hexes: every token on a hex\'s middle (in flat-top terms)', board()['grid'].get('t') == 'hf' and all(isinstance(v[0], (int, float)) for v in H.values()), H)
 scene = lambda body: req('POST', '/api/board/scene', dict({'table': T}, **body), td)
 s, r = scene({'op': 'save', 'name': 'Hex cave'}); SC = (r.get('item') or {}).get('id', '')
+move(ca['id'], 1.11, 2.22, td)   # a move on the hex grid: an Undo entry between whole squares
 s, r = lay({'grid': {'sq': 100, 'ox': 0, 'oy': 0, 'show': True}})
+s2, r2 = req('POST', '/api/board/undo', {'table': T}, td)
+check('…the history starts afresh on a switch (an Undo can\'t put a token back on the old grid)', all(float(t['x']).is_integer() and float(t['y']).is_integer() for t in board()['tokens']) and not (r2 or {}).get('done'), [s2, r2])
 check('back to squares: no type stored, every token on whole squares', s == 200 and 't' not in board()['grid'] and all(float(t['x']).is_integer() and float(t['y']).is_integer() for t in board()['tokens']), board()['tokens'])
 s, r = move(ca['id'], 2.5, 1); check('…and a half square is refused again', s == 400, [s, r])
 s, r = scene({'op': 'load', 'id': SC}); L = {t['id']: (t['x'], t['y']) for t in board(td).get('tokens', [])}
