@@ -20,6 +20,10 @@
     "openAdmin": [
       "Code email: what the code is for (Site admin)",
       "Completes “Here’s your code to …:”."
+    ],
+    "deleteAccount": [
+      "Code email: what the code is for (deleting the account)",
+      "Completes “Here’s your code to …:”."
     ]
   },
   "moved": {

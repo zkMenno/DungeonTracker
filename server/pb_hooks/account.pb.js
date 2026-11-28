@@ -27,7 +27,7 @@ onRecordAuthWithOAuth2Request((e) => {
 }, "users");
 
 // ── Codes for a password or email change ───────────────────────────────────────────────────────────────────
-// POST /api/account/code {purpose: "password"} | {purpose: "email", email} → {sent, current}
+// POST /api/account/code {purpose: "password"} | {purpose: "delete"} | {purpose: "email", email} → {sent, current}
 // Sends the code(s) and stores {purpose, to, code, code2, at, tries} under "acct:<user id>".
 // The one-a-minute limit is checked before any account lookup, so the "address already has an account" branch can't be
 // probed in bulk. That branch answers exactly like a real send, in about the same time, and counts against the same
@@ -35,7 +35,7 @@ onRecordAuthWithOAuth2Request((e) => {
 // never be confirmed (tools/test/web/emailhinttest.py).
 routerAdd("POST", "/api/account/code", (e) => {
   const body = e.requestInfo().body || {}, me = e.auth;
-  const purpose = body.purpose === "email" ? "email" : "password";
+  const purpose = body.purpose === "email" || body.purpose === "delete" ? body.purpose : "password";
   let to = me.email();
   const key = "acct:" + me.id, ask = "acct-ask:" + me.id;
   // the address is checked for its shape first (a typo doesn't use up the minute; the check reveals nothing)
@@ -73,7 +73,7 @@ routerAdd("POST", "/api/account/code", (e) => {
     if (taken) sleep(150 + Math.floor(Math.random() * 250)); else mail(to, code, "{{plain:emails.codeFor.changeEmail}}");
     mail(me.email(), code2, "{{plain:emails.codeFor.moveAccount email=" + to.replace(/[<>&"]/g, "") + "}}");
   }
-  else mail(to, code, "{{plain:emails.codeFor.newPassword}}");
+  else mail(to, code, purpose === "delete" ? "{{plain:emails.codeFor.deleteAccount}}" : "{{plain:emails.codeFor.newPassword}}");
   return e.json(200, { sent: to, current: purpose === "email" ? me.email() : "" });
 }, $apis.requireAuth("users"));
 
@@ -81,6 +81,8 @@ routerAdd("POST", "/api/account/code", (e) => {
 // Checks the code(s) from /code and applies the change: the new password, or the new email (marked verified, since
 // the code proved it). Three wrong tries or 10 minutes end the request. The email is checked for an existing account
 // again here, because one may have signed up with it since the code went out. The old address gets a notice.
+// A "delete" code changes nothing here: it allows this account's own delete for the next 10 minutes (the delete hook
+// below, #453), and the answer carries no new token.
 routerAdd("POST", "/api/account/confirm", (e) => {
   const body = e.requestInfo().body || {}, key = "acct:" + e.auth.id, raw = String($app.store().get(key) || "");
   if (!raw) throw new BadRequestError("{{plain:server.account.askForACode}}");
@@ -96,6 +98,10 @@ routerAdd("POST", "/api/account/confirm", (e) => {
   if (String(body.code || "").trim() !== st.code || (st.code2 && String(body.code2 || "").trim() !== st.code2)) {
     if (n >= 3) $app.store().remove(key);
     throw new BadRequestError(n >= 3 ? "{{plain:server.account.tooManyWrongCodes}}" : (st.code2 ? "{{plain:server.account.oneOfTheCodes}}" : "{{plain:server.account.thatCodeIsnT}}"));
+  }
+  if (st.purpose === "delete") {
+    $app.store().remove(key); $app.store().remove("acct-ask:" + e.auth.id); $app.store().set("del-ok:" + e.auth.id, String(Date.now()));
+    return e.json(200, { ok: true, purpose: "delete" });
   }
   const rec = $app.findRecordById("users", e.auth.id);
   if (st.purpose === "password") { rec.setPassword(pw); rec.set("pw_set", true); }
@@ -117,6 +123,22 @@ routerAdd("POST", "/api/account/confirm", (e) => {
   // a new email or password signs out old sessions (PocketBase rotates the token key): hand this one a fresh token
   return e.json(200, { ok: true, purpose: st.purpose, email: rec.email(), token: rec.newAuthToken(), record: rec });
 }, $apis.requireAuth("users"));
+
+// ── Deleting an account needs a fresh emailed code ──────────────────────────────────────────────────────────
+// Break-it A3 on #436 (#453, Menno said yes 28 Nov): the delete needed only the username, which is on screen, and two
+// taps, so anyone holding an unlocked, signed-in phone for a minute could delete everything for good. Now a player's
+// own delete goes through only within 10 minutes of a "delete" code confirmed on /api/account/confirm (above), once:
+// the permit ("del-ok:<user id>" = when, in memory; the hourly clean-up in ddb.pb.js drops old ones) is taken in one
+// atomic step, so two deletes at once can't both use it. The dashboard's superuser deletes as before. It runs for
+// the collection whatever the address says (its id, any letter case) and for deletes inside a batch request too.
+onRecordDeleteRequest((e) => {
+  if (e.hasSuperuserAuth()) return e.next();
+  const key = "del-ok:" + e.record.id, now = Date.now(); let at = 0;
+  $app.store().setFunc(key, old => { at = Number(old || 0); return ""; });
+  $app.store().remove(key);
+  if (!at || now - at > 10 * 60 * 1000) throw new BadRequestError("{{plain:server.account.askForACode}}");
+  return e.next();
+}, "users");
 
 // ── Password right after a code sign-in ────────────────────────────────────────────────────────────────────
 // POST /api/account/first-password {password} → {ok, email, token, record}
@@ -161,7 +183,7 @@ routerAdd("POST", "/api/account/remove-password", (e) => {
 // The per-IP limit on password sign-ins is generous (a whole convention shares one Wi-Fi, migration 1762800000), so
 // guessing is limited per account too: at most 10 tries for one account in 15 minutes that don't end in a sign-in;
 // after that every try is refused until the 15 minutes from the first are over, right password or not. Keyed by the
-// account (so its email and its username share one count; names nobody has aren't stored) in server memory
+// account (so its email and its username share one count; a name nobody has is counted by a hash of it, #452) in server memory
 // ($app.store(), "pw-try:<account id>" = "<tries>|<first try>"; the hourly clean-up in ddb.pb.js drops old ones).
 // Each try is counted BEFORE the password is checked, in one atomic step (setFunc), so tries sent all at once can't
 // slip past (review 30 Oct); a sign-in that works clears the count. A restart gives back a few tries, which the IP
@@ -169,13 +191,27 @@ routerAdd("POST", "/api/account/remove-password", (e) => {
 // get in with an emailed code.
 // A hook on password sign-ins (8 Nov 2026; it was a routerUse, which ran on every request and kept a JS engine for
 // each open realtime connection: see the speed review in server/pocketbase-main.go). PocketBase runs it after finding
-// the account (by email or username, as it always does; e.record is empty when there is none: then PocketBase answers
-// as for a wrong password and nothing is counted) and before it checks the password. It runs for the collection
+// the account (by email or username, as it always does; an email in another letter case is looked up again first, #451;
+// e.record is empty when there is none: then PocketBase answers as for a wrong password, counted under the name's hash)
+// and before it checks the password. It runs for the collection
 // whatever the address says ("users" or its id "_pb_users_auth_", any letter case), so no spelling skips the count.
 // e.next() checks the password and throws when it's wrong, so only a sign-in that works clears the count.
 onRecordAuthWithPasswordRequest((e) => {
-  if (!e.record) return e.next();
-  const key = "pw-try:" + e.record.id, now = Date.now(); let n = 0;
+  // an email saved with capitals: PocketBase's exact lookup missed it, so look again in any case (#451). The address
+  // was already trimmed and lowercased on the way in (server/email_case.go).
+  if (!e.record && String(e.identity || "").indexOf("@") > 0) e.record = require(`${__hooks}/mail_utils.js`).findAnyCase(e.identity);
+  // an address or name nobody has is counted too, under a hash of exactly what was typed, so it turns 429 on the same
+  // try as a real account and the lock can't tell which emails have one (#452, break-it A2 on #436). Exactly as typed
+  // (after #451's lookup above), so a spelling that finds no account counts on its own, never together with one that
+  // finds an account (else ten tries in one spelling, then one in another, showed which; review).
+  // A fixed-size key per name, dropped by the same clean-up; the per-IP limit caps how many names one sender makes.
+  // An address is hashed in the form #451's lookup uses (trimmed, A to Z lowercased), not as it arrived: a body
+  // server/email_case.go doesn't rewrite (a key "Identity", a form or XML body) still reaches here in capitals, and the
+  // lookup finds a real account in any spelling, so an unknown one must count every spelling together too (review of
+  // batch x). A username stays exactly as typed, as PocketBase looks those up.
+  const typed = String(e.identity || ""), norm = typed.trim().replace(/[A-Z]/g, c => c.toLowerCase());
+  const who = e.record ? e.record.id : "?" + $security.sha256(norm.indexOf("@") > 0 ? norm : typed).slice(0, 32);
+  const key = "pw-try:" + who, now = Date.now(); let n = 0;
   $app.store().setFunc(key, old => { const p = String(old || "0|0").split("|").map(Number), fresh = now - (p[1] || 0) < 15 * 60000;
     n = (fresh ? p[0] || 0 : 0) + 1; return n + "|" + (fresh ? p[1] : now); });
   if (n > 10) throw new TooManyRequestsError("{{plain:server.account.tooManyPasswords}}");

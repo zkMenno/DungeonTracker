@@ -140,6 +140,20 @@ function ddbFetch(path, fixture, max, check, only429, fresh) {
 // one already under way. Private, missing or failing sheets and answers over 3 MB become a BadRequestError the player
 // can act on; a busy moment or a pause a 429 the browser retries by itself. Remembers the facts of every good answer
 // for ddbFacts.
+// Does a D&D Beyond answer hold the character asked for (#458)? Its `data` must be an object with that id. D&D Beyond
+// answers 403/404 for private and deleted sheets today; a 200 without the character (a change of shape, cf. #390) was
+// saved as a nameless character and left the sheet stuck on "Reading D&D Beyond…". ddbGet itself still passes such
+// an answer on: the nightly re-check (table_utils.js recheckAccess) counts odd shapes to spot D&D Beyond changing
+// (factsShapeOk, the same test plus the campaign's). Everything that hands the answer to a player or saves from it
+// asks charOf below.
+function charShapeOk(json, id) { const d = json && json.data; return !!d && typeof d === "object" && !Array.isArray(d) && Number(d.id) === Number(id); }
+module.exports.charShapeOk = charShapeOk;
+// ddbGet for a player or a save: an answer without the character is "D&D Beyond didn't answer" (a 400), never passed on.
+module.exports.charOf = function charOf(id, fresh) {
+  const r = module.exports.ddbGet(id, fresh);
+  if (!charShapeOk(r.json, id)) throw new BadRequestError("{{plain:server.ddb.dndBeyondDidnT}}");
+  return r;
+};
 module.exports.ddbGet = function ddbGet(id, fresh) {
   id = String(id);
   if (!/^\d{4,12}$/.test(id)) throw new BadRequestError("{{plain:server.ddb.badCharacterId}}");
@@ -149,7 +163,9 @@ module.exports.ddbGet = function ddbGet(id, fresh) {
     if (res.statusCode !== 200) throw new BadRequestError("{{plain:server.ddb.dndBeyondDidnT}}");
     if (res.tooBig) throw new BadRequestError("{{plain:server.ddb.thatCharacterIsToo}}");
     if (!res.json) throw new BadRequestError("{{plain:server.ddb.dndBeyondDidnT}}");
-    $app.store().set("ddbf:" + id, Date.now() + "|" + JSON.stringify(factsOf(res.json)));   // a plain string: hook VMs don't share JS objects
+    // only an answer that holds this character is remembered for ddbFacts (#458): one without it must not name the
+    // character or its campaign in a save
+    if (charShapeOk(res.json, id)) $app.store().set("ddbf:" + id, Date.now() + "|" + JSON.stringify(factsOf(res.json)));   // a plain string: hook VMs don't share JS objects
     return { body: res.body, json: res.json };
   }, false, fresh);
 };
@@ -217,7 +233,7 @@ module.exports.ddbFacts = function ddbFacts(id, userId) {
   const hit = String($app.store().get("ddbf:" + id) || ""), cut = hit.indexOf("|");
   if (cut > 0 && Date.now() - Number(hit.slice(0, cut)) < FACTS_MS) { try { return JSON.parse(hit.slice(cut + 1)); } catch (_) {} }
   if (userId) module.exports.allowFetch(userId);
-  return factsOf(module.exports.ddbGet(id).json);
+  return factsOf(module.exports.charOf(id).json);
 };
 
 // The facts the last good fetch of this character remembered (kept until the hourly clean-up; no fetch of its own), or null. Used where a fetch

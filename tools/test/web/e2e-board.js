@@ -38,7 +38,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const h = await player('bo2' + t + '@example.test', 'https://www.dndbeyond.com/characters/900000001', { width: 1280, height: 800 });       // Corwin, laptop
   const d = await make('bod' + t + '@example.test', { width: 1280, height: 800 });
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
-  await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Board night'); await d.click('#dmmakego');
+  // a double tap on Create a table makes one table (#457, break-it B finding 6)
+  await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Board night'); await d.dblclick('#dmmakego');
   await d.waitForSelector('#dmturns', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat');
   const code = await d.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
   for (const p of [a, h]) {
@@ -52,6 +53,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // a fight with one goblin (Small, 7 HP), the way the DM screen saves one
   const tok = p => p.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')).token);
   const call = async (p, path, body) => p.evaluate(async ([path, body, tk]) => { const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined }); return { s: r.status, j: await r.json().catch(() => null) }; }, [path, body, await tok(p)]);
+  const made = (((await call(d, '/api/tables')).j || {}).tables || []).filter(x => x.dm && x.name === 'Board night').length;
+  ok('a double tap on Create a table makes one table', made === 1, made);
   const fight = { types: { gob1: { id: 'gob1', name: 'Goblin', ac: 15, hp: 7, kind: 'Small humanoid (goblinoid)', atk: [] } }, copies: [{ id: 'gobc1', t: 'gob1', name: 'Goblin 1', max: 7, hp: 7, cond: [] }], num: { gob1: 1 }, init: {}, lair: false };
   ok('the DM\'s fight is saved', (await call(d, '/api/foes/fight', { table: tid, fight })).s === 200);
   const boardOf = async p => (await call(p, '/api/board/open', { table: tid })).j.board;
@@ -81,6 +84,15 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     for (let i = 10; i < 1200; i += 60) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 800); x.stroke(); }
     for (let j = 20; j < 800; j += 60) { x.beginPath(); x.moveTo(0, j); x.lineTo(1200, j); x.stroke(); }
     x.fillStyle = '#4a7a3a'; x.fillRect(370, 260, 240, 180); return c.toDataURL('image/png'); })).split(',')[1], 'base64');
+  {   // past the per-address upload limit: our own words, not PocketBase's "Too Many Requests." (#457, break-it B finding 4)
+    const MAPUP = /\/api\/board\/map\/[a-z0-9]+$/;
+    await d.route(MAPUP, r => r.request().method() === 'POST' ? r.fulfill({ status: 429, contentType: 'application/json', body: '{"status":429,"message":"Too Many Requests.","data":{}}' }) : r.continue());
+    await d.setInputFiles('#bfile', { name: 'cave.png', mimeType: 'image/png', buffer: png });
+    const said = await watch.until(d, () => [...document.querySelectorAll('#btoasts .btoast')].some(t => /a lot of uploads/.test(t.textContent)));
+    const toasts = await d.$$eval('#btoasts .btoast', ts => ts.map(t => t.textContent));
+    ok('a map upload past the limit says so in our words, not “Too Many Requests.”', said && !toasts.some(t => /Too Many Requests/.test(t)), toasts);
+    await d.unroute(MAPUP);
+  }
   await d.setInputFiles('#bfile', { name: 'cave.png', mimeType: 'image/png', buffer: png });
   await d.waitForFunction(() => { const i = document.querySelector('#bmaps img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 20000 });
   ok('the DM uploads a map: it shows on the board and the empty note goes', await d.isHidden('#bempty'));

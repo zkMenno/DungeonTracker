@@ -14,7 +14,7 @@
     "thatCodeIsnT": "That code isn’t right. Check the code in the email and type it again.",
     "thatEmailCanT": "That email can’t be used. Try another address.",
     "youDonTHave": "You don’t have a password to remove.",
-    "codeGone": "That code has run out. Ask for a new one.",
+    "codeGone": "That code was already used or has run out. Ask for a new one.",
     "tooManyPasswords": "Too many wrong passwords for this account. Wait 15 minutes, or sign in with an emailed code.",
     "signOutFirst": "Sign out first, then sign in with that account.",
     "signUpWithCode": "New accounts start with an emailed code, or with Google, Apple or Discord. You can add a password afterwards under Account."
@@ -61,6 +61,7 @@
     "aSheetCanT": "This sheet belongs to one character and can’t switch to another.",
     "whatTracker": "Tracker",
     "notYourTracker": "Only this character’s owner can change it.",
+    "ownCharacterOnly": "Only this character’s owner can read it from D&D Beyond here.",
     "askForACode": "Ask for a code first.",
     "notesCanTContain": "Notes can’t contain angle brackets (the less-than and greater-than signs).",
     "tooManyCodes": "Too many codes were asked for this email. Wait an hour and try again, or sign in with your password if you have one.",

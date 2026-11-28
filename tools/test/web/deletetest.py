@@ -71,7 +71,10 @@ before = {c: count(c, f) for c, f in [('characters','owner="%s"' % idd), ('notes
 check('setup: the superuser sees each of them before the delete', all(v >= 1 for v in before.values()), before)
 
 # ── The delete ──────────────────────────────────────────────────────────
-s,d = req('DELETE','/api/collections/users/records/'+idd,tok=td); check('Dora deletes her account (2xx)', 200 <= s < 300, d)
+# her own delete needs an emailed code since #453 (accountdeletetest.py checks that path, after the mail sink starts);
+# the clean-up below is the same whoever deletes, so the superuser does it here
+s,d = req('DELETE','/api/collections/users/records/'+idd,tok=td); check('Dora\'s own delete without an emailed code: refused (400), nothing gone', s == 400 and req('GET','/api/collections/users/records/'+idd,tok=SU)[0] == 200, [s, d])
+s,d = req('DELETE','/api/collections/users/records/'+idd,tok=SU); check('her account is deleted (2xx)', 200 <= s < 300, d)
 s,_ = req('GET','/api/collections/users/records/'+idd,tok=SU); check('…the account is gone', s==404)
 for c, f in [('characters','owner="%s"' % idd), ('play','character="%s"' % cd['id']), ('notes','author="%s"' % idd),
              ('feedback','author="%s"' % idd), ('foe_types','owner="%s"' % idd), ('memberships','character="%s"' % cd['id']),

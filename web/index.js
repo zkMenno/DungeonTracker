@@ -197,9 +197,17 @@ async function renderLogin(mode) {
   }, 3000);
   // One submit handler for every button (e.submitter.value): code / resend → email a code; otp → sign in with it;
   // in → sign in with a password. Errors stay vague on purpose (no "no such email").
-  $('#login').addEventListener('submit', async e => {
+  // The pressed button is off until its request settles (busy(), as on the Account forms), so a double tap on a slow
+  // line sends one code, not two of the address's five an hour (#454, break-it A5 on #436). Enter with no button
+  // (an older browser) runs it as before.
+  $('#login').addEventListener('submit', e => {
     e.preventDefault();
-    const f = e.target, go = e.submitter && e.submitter.value, email = f.email.value.trim();
+    const btn = e.submitter && e.submitter.closest('button');
+    if (btn && btn.disabled) return;
+    return btn ? busy(btn, () => loginGo(e)) : loginGo(e);
+  });
+  async function loginGo(e) {
+    const f = e.target, go = e.submitter && e.submitter.value, email = f.email.value.trim().replace(/[A-Z]/g, c => c.toLowerCase());   // any case is the same account (#451; the server does it too)
     if (go === 'code' || go === 'resend') {
       if (!email) return msg('{{plain:home.login.typeYourEmailFirst2}}', true);
       msg('{{plain:home.login.sendingACode}}');
@@ -218,7 +226,10 @@ async function renderLogin(mode) {
       try { await pb.collection('users').authWithOTP(otpId, code); otpId = null; msg(''); signedIn(); }
       // Two different "too many": a 429 (the server's limit on tries for this email or connection, "Too many
       // attempts") means wait, while "Too many wrong codes" (400, three wrong tries) means this code is used up.
-      catch (err) { const m = String((err && err.response && err.response.message) || '');
+      // a code used on another device or run out: the server says so (data.otpId.code "code_gone", server/
+      // pocketbase-main.go codeGone), shown as it is, not "didn't work" (#454, break-it A7 on #436)
+      catch (err) { const m = String((err && err.response && err.response.message) || ''), d = (err && err.response && err.response.data) || {};
+        if (d.otpId && d.otpId.code === 'code_gone' && m) return msg(m, true);
         msg(netErr(err) || srvErr(err) || (err && err.status === 429 || /Too many attempts|Too many requests/i.test(m) ? '{{plain:home.login.tooManyTriesFor}}'
           : /Too many/.test(m) ? '{{plain:home.login.threeWrongTriesThat}}' : '{{plain:home.login.thatCodeDidnT}}'), true); }
       return;
@@ -238,7 +249,7 @@ async function renderLogin(mode) {
       perr(netErr(err) || srvErr(err) || (err && err.status === 429 ? '{{plain:home.login.tooManyPwTries}}'
         : '{{plain:home.login.emailOrPasswordNot}}'), true);
     }
-  });
+  }
 }
 
 // Just signed in: back to where you came from (?next=, same site only), or add the character pasted on the front
@@ -831,13 +842,33 @@ async function exportData() {
     ]);
     // own pictures (#83) go in too, as data: addresses (portraitPicture), so the file holds everything we keep
     const withPics = characters.some(c => c.portrait) || enemyPictures.length ? await pb.files.getToken(own) : '';
+    // One picture as a data: address. Pictures share the per-address /api/account/ limit (60 a minute): a DM with
+    // 40+ stickers, scenes and handouts passes it, and each picture past it got a 429 and quietly went missing (#462).
+    // Now a 429 waits (the server's Retry-After, else 5, 10, 20 then 30 s) and tries again, saying it's still
+    // collecting; a picture that still won't come is counted, and the message after the download says how many.
+    // (The client paces itself rather than the route getting a limit of its own: no migration, and an export is rare.)
+    let missing = 0, done = 0;
+    const total = characters.filter(c => c.portrait).length + enemyPictures.filter(p => p.file).length
+      + feedback.reduce((n, f) => n + (Array.isArray(f.shots) ? f.shots.length : 0), 0)
+      + [[dm.scenes, 'maps'], [dm.stickers, 'file'], [dm.handouts, 'file'], [dm.maps, 'file']].reduce((n, [rows, k]) => n + rows.reduce((m, r) => m + (Array.isArray(r[k]) ? r[k].length : r[k] ? 1 : 0), 0), 0);
+    const wait = ms => new Promise(ok => setTimeout(ok, ms));
     const asData = async (rec, file, own) => {
       try {
-        const res = own ? await fetch(own, { headers: { Authorization: pb.authStore.token } }) : await fetch(pb.files.getURL(rec, file, { token: withPics }));
-        if (!res.ok) throw new Error('picture ' + res.status);   // never an error page saved as a picture
-        const b = await res.blob();
-        return await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(''); r.readAsDataURL(b); });
-      } catch (_) { return ''; }   // one picture that won't come doesn't stop the rest of the export
+        for (let tries = 0; ; tries++) {
+          const res = own ? await fetch(own, { headers: { Authorization: pb.authStore.token } }) : await fetch(pb.files.getURL(rec, file, { token: withPics }));
+          if (res.status === 429 && tries < 8) {
+            const after = parseInt(res.headers.get('Retry-After') || '', 10);
+            msg('{{plain:home.data.stillCollecting done=' + done + ' total=' + total + '}}');
+            await wait(after > 0 && after <= 120 ? after * 1000 : [5, 10, 20][tries] * 1000 || 30000);
+            continue;
+          }
+          if (!res.ok) throw new Error('picture ' + res.status);   // never an error page saved as a picture
+          const b = await res.blob();
+          const url = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(''); r.readAsDataURL(b); });
+          if (!url) throw new Error('picture unread');
+          done++; return url;
+        }
+      } catch (_) { missing++; done++; return ''; }   // one picture that won't come doesn't stop the rest of the export
     };
     for (const c of characters) if (c.portrait) c.portraitPicture = await asData(c, c.portrait);
     for (const p of enemyPictures) if (p.file) p.picture = await asData(p, p.file);
@@ -865,10 +896,14 @@ async function exportData() {
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     a.download = 'dungeon-tracker-' + (account.username || 'data') + '.json'; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    msg('{{plain:home.data.downloaded characters=' + (characters.length === 1 ? '{{plain:home.data.characterOne n=' + characters.length + '}}' : '{{plain:home.data.characterMany n=' + characters.length + '}}') + ' notes=' + (notes.length === 1 ? '{{plain:home.data.noteOne n=' + notes.length + '}}' : '{{plain:home.data.noteMany n=' + notes.length + '}}') + '}}');
+    const got = '{{plain:home.data.downloaded characters=' + (characters.length === 1 ? '{{plain:home.data.characterOne n=' + characters.length + '}}' : '{{plain:home.data.characterMany n=' + characters.length + '}}') + ' notes=' + (notes.length === 1 ? '{{plain:home.data.noteOne n=' + notes.length + '}}' : '{{plain:home.data.noteMany n=' + notes.length + '}}') + '}}';
+    msg(missing ? got + ' ' + (missing === 1 ? '{{plain:home.data.missingOne}}' : '{{plain:home.data.missingMany n=' + missing + '}}') : got, !!missing);
   } catch (e) { msg('{{plain:home.data.couldnTCollectYour}}', true); }
 }
-// Delete: say exactly what goes, ask for the username typed out (with or without quotes), then one last yes/no.
+// Delete: say exactly what goes, email a code to the account's address (#453: someone holding a signed-in phone can't
+// delete it), ask for the username typed out (with or without quotes) and the code, then one last yes/no. The code is
+// checked on "Delete everything" (/api/account/confirm), so a wrong one is said before the last question; the server
+// refuses the delete itself without it (account.pb.js).
 // The server's cascade deletes take the characters, trackers and notes with the account.
 // A second tap on "Delete my account" folds it shut again, as Change email and Change password do (QA 26 Nov, #11: it
 // drew the box again and wiped what was typed). Enter in the name box is the Delete button.
@@ -879,22 +914,37 @@ function askDelete() {
   box.innerHTML = `<div class="claim delclaim"><p>{{home.data.deleteAsk}}</p>
     <p class="delask"><label for="delname">{{home.data.deleteType name=${esc(me.username)}}}</label></p>
     <input id="delname" autocomplete="off" autocapitalize="none" spellcheck="false">
+    <p class="muted">{{home.account.firstWeEmailYou}}</p><button class="btn" type="button" id="delsend">{{home.account.emailMeACode}}</button><div id="delstep2"></div>
     <div class="row"><button class="btn danger" id="delgo">{{home.data.deleteEverything}}</button><button class="btn" id="delno">{{home.data.keepMyAccount}}</button></div></div>`;
   $('#delno').onclick = () => { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); };
-  $('#delname').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#delgo').click(); } });
-  $('#delgo').onclick = () => {
+  // Enter in the name or the code box is the Delete button (on the inputs: the box itself stays, and a listener on it
+  // was added again on every open; review of #453)
+  const enterGo = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#delgo').click(); } };
+  $('#delname').addEventListener('keydown', enterGo);
+  $('#delsend').onclick = () => busy($('#delsend'), async () => {
+    const kept = $('#delcode') ? $('#delcode').value : '';
+    try { const r = await account('code', { purpose: 'delete' }); msg(''); $('#delsend').textContent = '{{plain:home.login.sendANewCode3}}';
+      $('#delstep2').innerHTML = `<p class="pwnote">{{home.account.codeSentTo3}} <b>${esc(r.sent)}</b>.</p><label class="authlbl" for="delcode">{{home.account.code2}}</label><input id="delcode" class="codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">`;
+      $('#delcode').value = kept; $('#delcode').addEventListener('keydown', enterGo); $('#delcode').focus(); }
+    catch (e) { msg(apiErr(e), true); }
+  });
+  $('#delgo').onclick = () => busy($('#delgo'), async () => {
     const typed = $('#delname').value.trim().toLowerCase().replace(/^["“”'‘’]+|["“”'‘’]+$/g, '');
     if (typed !== me.username) return msg('{{plain:home.data.thatSNotYour}}', true);
+    // the code first: the server answers "Ask for a code first" when none was sent, and says what's wrong with a typed one
+    try { await account('confirm', { code: $('#delcode') ? $('#delcode').value.trim() : '' }); } catch (e) { return msg(apiErr(e), true); }
     msg('');
     box.innerHTML = `<div class="claim delclaim dellast"><p>{{home.data.deleteLast name=${esc(me.username)}}}</p>
       <div class="row"><button class="btn danger solid" id="delyes">{{home.data.yesDeleteForever}}</button><button class="btn" id="delno2">{{home.data.noKeepMyAccount}}</button></div></div>`;
     $('#delno2').onclick = () => { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); };
     $('#delyes').onclick = () => busy($('#delyes'), async () => {
       try { await pb.collection('users').delete(me.id); signOut(true); msg('{{plain:home.data.yourAccountAndEverything}}'); }
-      catch (e) { msg('{{plain:home.data.couldnTDeleteThe}}', true); }
+      // the code allows one try (account.pb.js): after a failure a new code is needed, so the box closes and opens
+      // fresh with Email me a code, and the message says so (review of #453)
+      catch (e) { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); msg('{{plain:home.data.couldnTDeleteThe}}', true); }
     });
     $('#delno2').focus();   // (the safe answer first, as in askYes)
-  };
+  });
 }
 
 // ── Character lists ────────────────────────────────────────────────────────────────────────────────────────
@@ -907,8 +957,15 @@ function ownPic(c) {
 }
 // A character's face for a row: its picture (own upload first, then D&D Beyond's) over its initials; the list rows and
 // the Campaigns tab's "Your characters" (#408, Menno 26 Nov: his own row had no picture) both use it.
+// The first letters of a name's first two words, each a whole character as the eye sees it (an emoji, an accented
+// letter), not half of one: "🐉 Élodie" gives 🐉É, not "?" (#455, break-it N1)
+function initials(name) {
+  let seg; try { seg = new Intl.Segmenter(); } catch (_) {}
+  const first = w => seg ? seg.segment(w)[Symbol.iterator]().next().value.segment : Array.from(w)[0];
+  return String(name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => first(w).toUpperCase()).join('');
+}
 function charFace(c) {
-  const pic = ownPic(c) || avatarSrc((c.data || {}).avatar), ini = String(c.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+  const pic = ownPic(c) || avatarSrc((c.data || {}).avatar), ini = initials(c.name);
   return `<span class="chpic" data-i="${esc(ini)}" aria-hidden="true">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}</span>`;
 }
 function avatarSrc(u) {
@@ -972,7 +1029,7 @@ function drawLists(list, me) {
     return `<div class="ch${c.archived ? ' archived' : ''}${cont ? ' chlast' : ''}">${tools}<a class="open" href="${esc(sheetLink(c))}">${face}<b>${esc(c.name || '{{plain:home.list.character}}')}${own && c.verified ? '<span class="vtick" tabindex="0" aria-label="{{attr:home.list.verified}}" data-tip="{{attr:home.list.verifiedYouProvedThis}}">✓</span>' : ''}</b>
         <span class="small muted">${esc([d.race && d.race.name, cls].filter(Boolean).join(' ') || '{{plain:home.list.notSyncedYet}}')}${camp ? ', ' + esc(camp) : ''}${!own && c.handle ? ', by @' + esc(c.handle) : ''}</span></a>
       ${own ? `<div class="chctl">${c.verified ? '' : `<button class="btn small" data-claim="${esc(c.id)}">{{home.list.verify}}</button>`}
-        <select data-vis="${esc(c.id)}" aria-label="{{attr:home.list.whoCanSeeThe}}">${Object.entries(VIS).map(([k, t]) => `<option value="${k}"${c.visibility === k ? ' selected' : ''}${k === 'party' && !c.verified ? ' disabled' : ''}>${t}${k === 'party' && !c.verified ? ' {{home.list.verifyFirst}}' : ''}</option>`).join('')}</select></div>`
+        <select data-vis="${esc(c.id)}" aria-label="{{attr:home.list.whoCanSeeThe}}">${Object.entries(VIS).map(([k, t]) => `<option value="${k}"${c.visibility === k ? ' selected' : ''}${k === 'party' && !c.verified ? ' disabled' : ''}>${t}${k === 'party' && !c.verified && c.visibility !== 'party' ? ' {{home.list.verifyFirst}}' : ''}</option>`).join('')}</select></div>`
         : `<span class="small muted">${esc(VIS_OTHER[c.visibility] || '')}</span>`}${more}${cont}</div>
       <div class="claim" id="claim-${esc(c.id)}" hidden></div>`;
   };

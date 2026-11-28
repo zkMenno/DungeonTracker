@@ -112,6 +112,20 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const their2 = [await st(sceneU, otherTok), await st(stickU, otherTok)];
   ok('…a scene\'s picture and a sticker too: the DM 200, another account 404', own2.every(x => x === 200) && their2.every(x => x === 404), { own2, their2 });
   ok('…and nothing of the other account', !js.includes('otherfoe') && !js.includes('ogre') && !js.includes(other.id || 'none'));
+  {   // the per-address limit mid-export (#462): a 429 waits and tries again, a picture that never comes is counted
+    let mapTries = 0;
+    await p.route(/\/api\/account\/files\/board_maps\//, r => mapTries++ ? r.continue() : r.fulfill({ status: 429, headers: { 'Retry-After': '1' }, contentType: 'application/json', body: '{"message":"Too Many Requests."}' }));
+    await p.route(/\/api\/account\/files\/board_stickers\//, r => r.fulfill({ status: 429, headers: { 'Retry-After': '1' }, contentType: 'application/json', body: '{"message":"Too Many Requests."}' }));
+    await p.evaluate(() => { window.__msgs = []; new MutationObserver(() => window.__msgs.push(document.querySelector('#msg').textContent)).observe(document.querySelector('#msg'), { childList: true, characterData: true, subtree: true }); });
+    const [dl2] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.click('#export')]);
+    const d2 = JSON.parse(fs.readFileSync(await dl2.path(), 'utf8'));
+    await watch.until(p, () => /couldn’t be fetched/.test(document.querySelector('#msg').textContent));
+    const msgs = await p.evaluate(() => window.__msgs.concat(document.querySelector('#msg').textContent));
+    ok('a picture refused once for the limit (429) is fetched again and is in the file', mapTries >= 2 && (d2.boardMaps || []).some(x => x.id === bmap.id && (x.pictures || [])[0] && x.pictures[0].length > jpg.length * 0.9), { mapTries });
+    ok('…the page says it’s still collecting while it waits', msgs.some(m => /Still collecting your pictures/.test(m)), msgs);
+    ok('…and a picture that never comes is counted: “1 picture couldn’t be fetched”', msgs.some(m => /1 picture couldn’t be fetched/.test(m)), msgs);
+    await p.unroute(/\/api\/account\/files\/board_maps\//); await p.unroute(/\/api\/account\/files\/board_stickers\//);
+  }
   ok('the Your data tab says what the file holds', /enemies/.test(await p.evaluate(() => document.querySelector('#export').closest('section').textContent)));
   ok('no page errors', !errs.length, errs);
 

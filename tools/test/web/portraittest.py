@@ -178,7 +178,7 @@ req('DELETE', '/api/collections/characters/records/' + A['id'], tok=ta)
 check('removing the character deletes its picture from disk', gone(A['id'], n1), files_of(A['id']))
 s, d = up(Bc['id'], tb); n2 = d.get('portrait')
 check('(prtb uploads one too)', s == 200 and on_disk(Bc['id'], n2))
-check('deleting the account', req('DELETE', '/api/collections/users/records/' + ib, tok=tb)[0] == 204)
+check('deleting the account (the superuser: a player\'s own delete needs an emailed code since #453)', req('DELETE', '/api/collections/users/records/' + ib, tok=SU)[0] == 204)
 check('…deletes its characters\' pictures from disk', req('GET', '/api/collections/characters/records/' + Bc['id'], tok=SU)[0] == 404 and gone(Bc['id'], n2), files_of(Bc['id']))
 
 print('portraits:', 'all passed' if ok else 'FAILED'); sys.exit(0 if ok else 1)

@@ -410,7 +410,7 @@ function stamp(W) {
   const ALL = 3, HOME = 1, SHEET = 2;
   const SHELL = [
     [ALL, /^sheet\.html$/],                                                // every sheet address
-    [ALL, /^(?:sw-register|feedback|home-anim|icons|stats)\.js$|^icons\.(?:css|svg)$|^engine\/(?:theme|skins)\.css$|^fonts\/fonts\.css$/],   // every page's <head> (+ the icon sprite)
+    [ALL, /^(?:sw-register|feedback|home-anim|icons|stats|error-report)\.js$|^icons\.(?:css|svg)$|^engine\/(?:theme|skins)\.css$|^fonts\/fonts\.css$/],   // every page's <head> (+ the icon sprite)
     [ALL, /^pocketbase\.umd\.js$|^sheet-boot\.js$|^sheet\.css$/],          // sheet.html's own scripts (pocketbase: the home page's too)
     [HOME, /^index\.html$|^(?:index|home-dice|hovertip)\.js$|^home\.css$/],   // the home page
     [SHEET, /^engine\/(?:app\.css|themes\.js|classes\.js|main\.js)$|^packs\/bare\.js$/],   // a sheet: engine, the pack everyone gets

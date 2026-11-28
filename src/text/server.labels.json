@@ -18,7 +18,7 @@
     "thatCodeIsnT": "Text: That code isn’t right.",
     "thatEmailCanT": "Text: That email can’t be used. Try another address.",
     "youDonTHave": "Text: You don’t have a password to remove.",
-    "codeGone": "Sign-in code: a code id that isn't one",
+    "codeGone": "Sign-in code: used already, ran out, or a code id that isn't one (#454)",
     "tooManyPasswords": "Text: Too many wrong passwords for this account.…",
     "signOutFirst": "Sign-in with Google/Apple/Discord refused because the request came from a signed-in session",
     "signUpWithCode": "A password sign-up sent straight to the server (the app no longer offers one); the same answer for every address"
@@ -79,6 +79,7 @@
       "Fills {what} in “{what} can’t contain HTML.”"
     ],
     "notYourTracker": "Text: Not your tracker.",
+    "ownCharacterOnly": "Answer when an account asks the server to read a D&D Beyond character it hasn’t added itself (#438). The browser never asks for one, so players rarely see it. Plain text, one short sentence.",
     "askForACode": "Text: Ask for a code first.",
     "notesCanTContain": "Text: Notes can't contain HTML tags.",
     "tooManyCodes": "Sign-in: too many codes",

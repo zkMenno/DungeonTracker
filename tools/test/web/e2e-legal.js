@@ -82,7 +82,18 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const uid = await p.evaluate(() => pb.authStore.record.id);
   await p.click('#delacct'); await p.fill('#delname', 'not-me'); await p.click('#delgo'); await p.waitForTimeout(500);
   ok('delete asks for the username typed out', /not your username/.test(await p.textContent('#msg')) && !!(await p.$('#add')));
-  await p.fill('#delname', '"' + await p.evaluate(() => pb.authStore.record.username) + '"'); await p.click('#delgo'); await p.waitForSelector('#delyes'); await p.click('#delyes'); await p.waitForSelector('#landing:not([hidden])');
+  // the right name but no emailed code yet (#453): refused, nothing deleted
+  await p.fill('#delname', '"' + await p.evaluate(() => pb.authStore.record.username) + '"'); await p.click('#delgo');
+  await p.waitForFunction(() => /code/i.test(document.querySelector('#msg').textContent));
+  ok('delete asks for the emailed code first (#453)', !(await p.$('#delyes')) && /code/i.test(await p.textContent('#msg')), await p.textContent('#msg'));
+  // the code from the mail sink (tools/mailsink.py), the newest one to this address
+  const MAIL = process.env.MAILSINK || '/tmp/mailsink.txt', mailed = () => (fs.existsSync(MAIL) ? fs.readFileSync(MAIL, 'utf8') : '').split('=== TO ').filter(x => x.startsWith('leaver@example.test'));
+  // point the server's mail at the fake mail server (as e2e-codes does), so the test also runs alone
+  await fetch(B + '/api/settings', { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: su0 }, body: JSON.stringify({ meta: { senderName: 'Dungeon Tracker', senderAddress: 'sheets@example.test' }, smtp: { enabled: true, host: '127.0.0.1', port: watch.MAIL_PORT, tls: false } }) });
+  const before = mailed().length; await p.click('#delsend'); await p.waitForSelector('#delcode');
+  let code = ''; for (let i = 0; i < 40 && !code; i++) { const m = mailed(); if (m.length > before) code = (/Subject: \D*(\d{6})/.exec(m[m.length - 1]) || [])[1] || ''; if (!code) await new Promise(r => setTimeout(r, 250)); }
+  ok('…Email me a code sends one to the account\'s address', !!code);
+  await p.fill('#delcode', code); await p.click('#delgo'); await p.waitForSelector('#delyes'); await p.click('#delyes'); await p.waitForSelector('#landing:not([hidden])');
   const su = (await watch.su(B));
   // how many records of a collection match a filter (as the superuser)
   const count = async (col, f) => (await (await fetch(B + '/api/collections/' + col + '/records?filter=' + encodeURIComponent(f), { headers: { Authorization: su } })).json()).totalItems;
