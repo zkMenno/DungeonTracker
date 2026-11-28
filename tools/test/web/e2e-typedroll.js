@@ -44,8 +44,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await bd.goto(B + '/board/' + T); await bd.waitForFunction(() => document.body.classList.contains('ready') && window.BOARD, null, { timeout: 30000 }).catch(() => {});
   await bd.evaluate(() => { window.__rolls = []; window.BOARD.fx.on('roll', r => window.__rolls.push(r)); });
   const boardSaw = (k, total) => bd.waitForFunction(([k, total]) => window.__rolls.some(r => r.k === k && r.t === total), [k, total], { timeout: 10000 }).then(() => true).catch(() => false);
-  await d.goto(B + '/dm.html#combat'); await d.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d, 'combat'); await d.waitForTimeout(800);
-  await d.click('#dmfight'); await d.waitForTimeout(300);
+  await d.goto(B + '/dm.html#combat'); await d.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d, 'combat'); await d.waitForSelector('#dmfight'); await watch.still(d);   // the table's turn order is drawn
+  await d.click('#dmfight'); await a.waitForFunction(() => TR.turns && TR.turns.on && TR.turns.since, null, { timeout: 8000 }).catch(() => {});   // the fight reached Pip's sheet
   const type = async (p, vals) => { await p.waitForSelector('.ownask input'); const ins = await p.$$('.ownask input'); for (let i = 0; i < vals.length; i++) await ins[i].fill(String(vals[i])); await p.click('.ownask [data-own="ok"]'); };
   const dmRow = name => d.evaluate(n => { const li = [...document.querySelectorAll('#dmturns li')].find(x => (x.querySelector('.dmtn') || {}).textContent === n); return li ? +li.querySelector('.dmtt').textContent : null; }, name);
 
