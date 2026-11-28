@@ -204,24 +204,41 @@ The free plan has 2,000 minutes a month, shared with Menno's other private repos
   would cut a deploy off halfway) and dropping CI's own test run (it is the independent check). Re-measure if the
   pool runs short: the commands are in that doc.
 
-### Shipping: builder chats park, the merge chat merges (10 Nov 2026)
+### Shipping: the fast lane and the merge lane (10 Nov 2026; lanes 28 Nov)
 Why: the 2,000 minutes are one pool for the whole zkMenno account (GardenLayer included). `deploy.yml` runs on a push to
 `main` or `staging`, on the Sunday schedule and by hand. It has **no `pull_request` trigger**, so here a branch push, a
 PR and a draft PR cost nothing. What costs is landing on `staging` (~7 billed minutes: fast tests, image build, staging
-deploy; every text-editor save counts too) and, much less, on `main` (~1: the tested image is only deployed). So builder
-chats must not each push to `staging`: they park a branch, and one chat lands one batch. Never add a `pull_request`
+deploy; every text-editor save counts too) and, much less, on `main` (~1: the tested image is only deployed). So each
+chat lands at most one staging push: tier 1 work goes through the **fast lane** (the builder chat lands it itself, one
+push per chat), tier 2 work is parked and lands in a **merge chat** batch (Menno, 28 Nov: merging is the bottleneck, not
+building).
+
+- **Fast lane (tier 1):** tests only, copy and docs, and device-only UI. **Never in the fast lane:** stored data, sign-in
+  or accounts, permissions, server hooks or migrations, privacy or legal text (those are tier 2). A job with one tier 2
+  part is tier 2 as a whole.
+- **Merge lane (tier 2):** a merge chat, **at most 5 issues per batch**, tier 2 only. Tier 1 never rides in a merge
+  batch; if the reviewer's scope across the issues is too wide (e.g. a migration plus a new upload path), split into two
+  batches.
+- **Live** still needs Menno's "ship it" for both lanes (any chat may run it).
+- **At most 3 builder chats at a time** (merge chats and the two hubs don't count; the count lives in
+  `claude/threads.md` "WIP"). No new builder while its files overlap an open chat's (test files and `tools/test.sh`
+  lines included): it waits in threads "Queued".
+ Never add a `pull_request`
 trigger to `deploy.yml` without telling Menno; it would make every PR push cost minutes.
 
 **A builder chat**
 1. Works on its own branch from the latest `staging`, named `<topic>-<date>` (e.g. `consumable-sync-2026-11-10`), and
-   pushes it. It does not push to `staging` or `main`, does not open a PR, does not merge and does not rebase onto other
-   builders' work.
+   pushes it. It does not rebase onto other builders' work. Tier 2: it does not push to `staging` or `main`, does not
+   open a PR and does not merge (tier 1 lands through the fast lane below).
 2. Checks locally, cheap: `npm run check` (build + lint), then `bash tools/verify.sh <tests>`: the tests for the area
    it touched plus those `REVIEW.md`'s checklist names for its diff, on a fresh local server, with screenshots it looks
    at (CLAUDE.md "Verification loop"). The batch's run is the merge chat's job, once per batch.
+   Before any Ready issue or fast-lane PR (every lane): merges the latest `origin/staging` into the branch, re-runs
+   `DDB_FIXTURES=$PWD/tools/test/fixtures/ddb bash tools/test.sh affected`, and writes the conflicts it resolved (or
+   "none") in the Ready issue or PR, so the merge step is mechanical.
 3. Does not edit `claude/todo.md` or `_archive/shipped-log-*.md` (project docs every chat touches). The merge chat
-   writes them once per batch. Docs that belong to the change (README, `DESIGN.md`, its own spec) stay on its branch.
-4. Files one issue `Ready: <topic>`, label `ready-to-merge`, with: branch; the `staging` commit it started from; tier
+   writes them once per batch (a fast-lane chat adds only its "Waiting for ship it" lines). Docs that belong to the change (README, `DESIGN.md`, its own spec) stay on its branch.
+4. Tier 2 (merge lane): files one issue `Ready: <topic>`, label `ready-to-merge`, with: branch; the `staging` commit it started from; tier
    (0/1/2 from the job card) and whether it is sensitive; what changed (1 to 3 sentences); what was tested and how; what
    is not verified; docs touched (or "none"); hand checks for a phone (5 minutes, only what needs a person, see
    CLAUDE.md rule 4); for sensitive work, the independent reviewer's result. It then tells Menno the work is parked and
@@ -244,20 +261,36 @@ trigger to `deploy.yml` without telling Menno; it would make every PR push cost 
    Verified: <tools/verify.sh's line: tests run, screenshots looked at; or "none (why)">
    REVIEW.md items run: <R2, R8…, or "none matched">
    Changes checks: <existing tests, REVIEW.md, tools/verify.sh or CLAUDE.md edited, and why; or "no">
+   Conflicts resolved: <after merging the latest staging in, or "none">
    ```
-5. A change that only touches repo docs may be merged by the chat itself (standing rule 1), as a PR into `main`. Afterwards
-   it brings `staging` up to date with `main` (a fast-forward when `staging` has nothing new, else merge `main` into
-   `staging`; both pushes are docs-only, so no CI), so "ship it" stays a fast-forward. Urgent security fixes are landed
-   right away and Menno is told.
+5. Tier 1 (tests only, copy and docs, device-only UI): lands itself through the fast lane below; no Ready issue, no
+   merge chat. Urgent security fixes are landed right away and Menno is told.
+
+**Fast lane** (Menno, 28 Nov): the builder chat lands its tier 1 jobs on staging itself.
+1. Collect the chat's fast-lane branches; land them together in ONE staging push (one CI run), at the end or at a
+   natural break.
+2. On a branch `fastlane-<date>-<topic>` from the latest `origin/staging`: merge each job branch, then
+   `DDB_FIXTURES=$PWD/tools/test/fixtures/ddb bash tools/test.sh affected` plus staging's old version of every edited
+   test (an old one that fails must be a behaviour changed on purpose, named in the PR). Docs only: `npm run check`, no
+   suite (a docs-only push costs no Actions minutes).
+3. One PR into staging (gh api REST) with what's in it, the tests run, the timings line and "Verified:"; squash-merge it
+   pinned to the tested head (`-f sha=<tested head>`). Never force; if staging moved, merge it in and re-run affected.
+4. After the staging run is green: `tools/check-pages.js` on staging, looked at; close each job's issue with the staging
+   commit; one line per job in `claude/todo.md` "Waiting for ship it" (read fresh); the merged branches in
+   `claude/branches-to-delete.md`.
+5. Live only on Menno's "ship it" (this or any chat). Not allowed here: anything touching stored data, sign-in or
+   accounts, permissions, server hooks or migrations, privacy or legal text: those park as Ready for a merge chat.
 
 *Sensitive* means anything that touches accounts, sign-in, permissions, data-writing hooks, migrations, the data model,
 email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Dockerfile`), or anything a reviewer flagged
 (the list in CLAUDE.md, "How changes ship"). When unsure, treat it as sensitive.
 
-**The merge chat** (name: `⚔️📱 Merge chat`)
+**The merge chat** (name: `⚔️📱 Merge batch <date>-<x>`; tier 2 only, at most 5 issues)
 1. Lists the open issues: `gh api "repos/zkMenno/DungeonTracker/issues?labels=ready-to-merge&state=open"`. Tells Menno
    how many wait and what each touches.
-2. Groups them: sensitive work alone with its review attached, everything else together when the files don't overlap.
+2. Groups them: tier 2 only, at most 5 issues per batch; sensitive work alone with its review attached, the rest
+   together when the files don't overlap; two batches when the reviewer's scope is too wide. Builders already merged
+   staging in and re-ran `affected`, so conflicts should be none; any left go in the PR body.
 3. Fetches, then builds one branch `batch-<date>` from the latest `staging`, brings in each parked branch and settles
    conflicts there. Never a force-push: a changed branch gets a new name. If `staging` moves later (the text editor
    commits there), it merges `staging` in again and re-runs step 4's tests.
@@ -268,7 +301,8 @@ email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Do
    /tmp/old-<name>`): if that fails, the issue must say which behaviour changed on purpose, else it's left out.
    A failing test may be re-run once to tell a flake from a real failure; a test that passes on the re-run still gets a
    `Job: Flaky <test>` issue (never "passed on re-run" and forgotten). Real failures: fix in the batch or leave the
-   issue out, at most three rounds, then report.
+   issue out, at most three rounds, then report. The PR body carries the run's 15-slowest list and a **time split**
+   (tests, conflicts, reviewer, flake reruns, waiting on Menno).
 5. On Menno's "merge": squash-merges pinned to the tested head
    (`gh api -X PUT repos/zkMenno/DungeonTracker/pulls/<n>/merge -f merge_method=squash -f sha=<head>`). That push to
    `staging` starts the one CI run. It waits for it to go green (`gh run list -R zkMenno/DungeonTracker --branch staging`),
@@ -301,7 +335,7 @@ email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Do
 
 **Merging on a schedule** is switched on (Menno, 10 Nov 2026). Two scheduled tasks work in turn, four times a day:
 - *Merge prep* (07:53, 11:53, 15:53, 18:53 Paris) does the merge chat's steps 1 to 4 for the open `ready-to-merge`
-  issues: one branch per group (sensitive work alone, and only with its independent review in the issue), step 4's
+  issues: one branch per group (tier 2 only, at most 5 issues; sensitive work alone, and only with its independent review in the issue), step 4's
   tests, then ONE PR titled `Scheduled batch <date time>: #n, #m` with the tested head in its body. It never merges.
 - *Merge run* (08:38, 12:38, 16:38, 19:38) lands at most one `Scheduled batch` PR (still mergeable, head equal to the
   tested head, `staging` not moved since), waits for the CI run and `tools/check-pages.js` on staging, then
@@ -322,7 +356,7 @@ start prompt) every week or two, or when they compact:
   shipped log, "Shipped by Claude" entries.
 - *Planning hub*: owns the rest of `claude/todo.md` (open work, priorities, what Menno should do) and
   `claude/roadmap.md`, and writes the start prompt for each new builder chat (job, what's decided with doc paths,
-  commits, first step; template below). Builders never talk to it directly: they file `Ready:` issues and the
+  commits, first step; template below). Builders never talk to it directly: they file `Ready:` issues (or land tier 1 through the fast lane) and the
   planning hub reads the closed ones when it refreshes the to-do list.
 Both hubs read `claude/todo.md` fresh right before writing and change only their own parts.
 
@@ -336,7 +370,7 @@ Relevant files: claude/todo.md (project doc), the open ready-to-merge issues, to
 Builder chat (named ⚔️📱 #<issue> <job>):
 Continue Dungeon Tracker from claude/todo.md. Job: #<issue> <the job>.
 Relevant files: <exact repo paths and project docs for this job>.
-You are a builder chat: follow CLAUDE.md "How changes ship" (park a branch, file a Ready issue, never push to staging or main).
+You are a builder chat: follow CLAUDE.md "How changes ship" (tier 1: the fast lane, one staging push; tier 2: park a branch and file a Ready issue, never push to staging or main).
 ```
 
 ## Data model (server)
