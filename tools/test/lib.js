@@ -144,6 +144,15 @@ async function openSheet(browser, sheet, width = 390, scheme = 'dark') {
   page.close2 = () => ctx.close();
   return page;
 }
+// still(page): waits until the page is calm, for a check or a screenshot right after a change (#290 item 5, instead of
+// a fixed pause): fonts in, no animation still running (looping and scroll-driven ones aside), then two frames, so
+// what was just drawn is painted. Countdowns (over 1 s, like a roll card's autobar before it closes itself) aren't
+// waited for: waiting them out would change what's on screen. Never throws: at most ms, then a check after it fails.
+const still = async (page, ms = 5000) => {
+  await page.waitForFunction(() => document.fonts.status === 'loaded' && !document.getAnimations().some(a => { const t = a.effect && a.effect.getTiming();
+    return a.playState === 'running' && a.timeline === document.timeline && t && t.iterations !== Infinity && !(Number(t.duration) > 1000); }), null, { timeout: ms, polling: 'raf' }).catch(() => {});
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))).catch(() => {});
+};
 // Waits until the open roll sheet has its dice written in (the 3D dice can take longer on a cold start). Never
 // throws: a check after it will fail instead.
 const wait = async (page, ms = ROLL_MS) => {
@@ -178,4 +187,4 @@ const settled = (page, sel, ms = 5000) => page.evaluate(([sel, ms]) => new Promi
 }), [sel, ms]).catch(() => false);
 // Saves a screenshot as $OUT/<name>.png.
 const shot = (page, name) => page.screenshot({ path: path.join(OUT, name + '.png') });
-module.exports = { check, withBrowser, openSheet, offlineExternal, wait, settled, shot, fixtureSheet, sheetHtml, serve, url, serverUp, SHEETS, OUT, DIST, WEB };
+module.exports = { check, withBrowser, openSheet, offlineExternal, wait, settled, still, shot, fixtureSheet, sheetHtml, serve, url, serverUp, SHEETS, OUT, DIST, WEB };
