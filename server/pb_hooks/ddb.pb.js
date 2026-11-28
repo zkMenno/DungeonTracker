@@ -264,7 +264,8 @@ onRecordUpdateRequest((e) => {
 // The email budget (mail_utils.js allowMail, on top of the per-IP limit) protects the month's email allowance (Scaleway)
 // and the inbox of whoever owns the address.
 onRecordRequestOTPRequest((e) => {
-  const email = String((e.requestInfo().body || {}).email || "").trim().toLowerCase();
+  // A to Z lowercased only, as server/email_case.go and SQLite's lower() do, so a new account is found again as typed (#451)
+  const email = String((e.requestInfo().body || {}).email || "").trim().replace(/[A-Z]/g, c => c.toLowerCase());
   // an account saved with capitals: PocketBase's exact lookup missed it, so it isn't made a second time below (#451)
   if (!e.record && email) e.record = require(`${__hooks}/mail_utils.js`).findAnyCase(email);
   if (email) {

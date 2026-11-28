@@ -199,7 +199,7 @@ async function renderLogin(mode) {
   // in → sign in with a password. Errors stay vague on purpose (no "no such email").
   $('#login').addEventListener('submit', async e => {
     e.preventDefault();
-    const f = e.target, go = e.submitter && e.submitter.value, email = f.email.value.trim().toLowerCase();   // any case is the same account (#451; the server does it too)
+    const f = e.target, go = e.submitter && e.submitter.value, email = f.email.value.trim().replace(/[A-Z]/g, c => c.toLowerCase());   // any case is the same account (#451; the server does it too, A to Z only)
     if (go === 'code' || go === 'resend') {
       if (!email) return msg('{{plain:home.login.typeYourEmailFirst2}}', true);
       msg('{{plain:home.login.sendingACode}}');

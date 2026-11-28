@@ -134,7 +134,7 @@ const MAIL_DAY = +$os.getenv("MAIL_DAY") || 1200, MAIL_NEW = +$os.getenv("MAIL_N
 // (codes in ddb.pb.js, passwords in account.pb.js) look for when PocketBase found nothing. Two accounts that differ
 // only in case (none on live, AppInfra's count on #451): the verified one, then the oldest, so the answer is stable.
 module.exports.findAnyCase = function findAnyCase(email) {
-  const e = String(email || "").trim().toLowerCase();
+  const e = String(email || "").trim().replace(/[A-Z]/g, c => c.toLowerCase());   // A to Z only, as SQLite's lower()
   if (!e || e.indexOf("@") < 1) return null;
   try { const r = $app.findRecordsByFilter("users", "email:lower = {:e}", "-verified,created", 1, 0, { e }); return (r && r[0]) || null; }
   catch (_) { return null; }

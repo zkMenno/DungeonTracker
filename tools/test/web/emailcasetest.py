@@ -46,7 +46,7 @@ def code_signin(typed, old=None):
     s2, d = req('POST', '/api/collections/users/auth-with-otp', {'otpId': (o or {}).get('otpId', ''), 'password': c or '000000'})
     return s, (d or {}).get('token'), c, ((d or {}).get('record') or {}).get('id')
 def accounts(addr):
-    db = sqlite3.connect(DBF, timeout=10); n = db.execute('SELECT count(*) FROM users WHERE lower(email) = ?', (addr.lower(),)).fetchone()[0]; db.close(); return n
+    db = sqlite3.connect(DBF, timeout=10); n = sum(1 for (e,) in db.execute('SELECT email FROM users') if e.lower() == addr.lower()); db.close(); return n
 
 t = str(int(time.time()))
 # ── an ordinary account (lowercase, as the code sign-up makes it) ──
@@ -81,4 +81,8 @@ s1, _ = req('POST', '/api/collections/users/request-otp', {'email': 'CASE' + t +
 s2, _ = req('POST', '/api/collections/users/request-otp', {'email': 'Nobody' + t + '@example.test'})
 check('a code for a capitalised known address and for an unknown one: the same answer (200)', s1 == s2 == 200, [s1, s2])
 check('…the unknown one is made in lowercase only', accounts('nobody' + t + '@example.test') == 1, accounts('nobody' + t + '@example.test'))
+E = 'Élise' + t + '@Example.test'
+s, te, ce, _ = code_signin(E)
+s2, te2, _, _ = code_signin(E, ce)
+check('an address with an accented capital: signs in, and again as typed, to one account', bool(te) and bool(te2) and accounts(E) == 1, [s, s2, accounts(E)])
 sys.exit(0 if ok else 1)

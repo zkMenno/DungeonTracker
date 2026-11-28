@@ -51,10 +51,17 @@ func emailCase(e *core.RequestEvent) error {
 }
 
 // lowerAddr: the address trimmed, and lowercased when it is an email (an "@" in it; "identity" may be a username).
+// A to Z only, as SQLite's lower() does (the case-blind lookup in mail_utils.js): an account saved as "Élise@…" by an
+// outside login is then still found as typed (review of #451).
 func lowerAddr(field, v string) string {
 	v = strings.TrimSpace(v)
 	if field == "email" || strings.Contains(v, "@") {
-		v = strings.ToLower(v)
+		v = strings.Map(func(r rune) rune {
+			if r >= 'A' && r <= 'Z' {
+				return r + ('a' - 'A')
+			}
+			return r
+		}, v)
 	}
 	return v
 }

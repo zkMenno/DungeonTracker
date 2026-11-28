@@ -28,6 +28,9 @@ func TestEmailCase(t *testing.T) {
 	if get(out, "identity") != "UserName" {
 		t.Errorf("a username keeps its letters (trimmed only): %s", out)
 	}
+	if got := lowerAddr("email", "Élise@X.Test"); got != "Élise@x.test" {
+		t.Errorf("only A to Z are lowercased, as SQLite's lower(): %q", got)
+	}
 	out = normaliseSignIn("application/x-www-form-urlencoded", []byte(`email=+A%40B.Test&x=1`), "email")
 	if string(out) != "email=a%40b.test&x=1" {
 		t.Errorf("form: %s", out)
