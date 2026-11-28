@@ -244,6 +244,25 @@ function reveal(fog, maps, grid, rv, moves, sight) {
   return { fog: out, changed };
 }
 
+// The fogged cells each light reaches and lights (no wall between), once per map and call: [[cell, x, y]]. Each
+// line costs the walls near it out of budget.n; past it, the rest stay dark this time (the next move tries again).
+// Independent review, 28 Nov: per hero, 40 lights at 60 m took 3 s in node.
+// The heroes' own sight has a bigger budget of its own (the path a square at a time, up to 60 m around): past it, the
+// furthest points of a long path see nothing more this time.
+const SIGHT_BUDGET = 200000, SEE_BUDGET = 600000;
+function litCells(lights, walls, around, budget) {
+  const W = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js"), out = [], seen = new Set();
+  for (const L of lights) {
+    if (!Number.isFinite(L.r) || !(L.r > 0)) continue;
+    const ws = W.near(walls, L.x - L.r, L.y - L.r, L.x + L.r, L.y + L.r);
+    for (const c of around(L.x, L.y, L.r)) {
+      if (seen.has(c[0])) continue;
+      if ((budget.n -= ws.length + 1) < 0) return out;
+      if (!W.blocked(ws, L.x, L.y, c[1], c[2])) { seen.add(c[0]); out.push(c); }
+    }
+  }
+  return out;
+}
 // The same with walls and lights (#481). Paths are walked a square at a time (at most 24 points), lights from where
 // the hero ends. Each line is checked only against the walls near it.
 function revealSeen(fog, maps, grid, rv, moves, sight) {
@@ -252,6 +271,7 @@ function revealSeen(fog, maps, grid, rv, moves, sight) {
   if (!rv || !moves || !moves.length) return { fog: out, changed: false };
   const sq = Number(grid && grid.sq) || 100, ox = Number(grid && grid.ox) || 0, oy = Number(grid && grid.oy) || 0;
   const walls = sight.walls || [], lights = sight.lights || [], carry = sight.carry || {};
+  const budget = { n: SIGHT_BUDGET }, seeBudget = { n: SEE_BUDGET };   // wall checks this call may make for lights (a lit room far off is a bonus, never a stall)
   let changed = false;
   for (const m of maps || []) {
     const set = m && !m.hidden && rv[m.id], had = set && typeof f[m.id] === "string" ? f[m.id] : null;
@@ -259,7 +279,7 @@ function revealSeen(fog, maps, grid, rv, moves, sight) {
     const g = cells(m), bits = decode(had, g.w * g.h);
     if (!bits) continue;
     const s = Number(m.scale) || 1, mx = Number(m.x) || 0, my = Number(m.y) || 0, k = g.c * s;
-    let hit = false;
+    let hit = false, lit = null;
     // every fogged cell whose middle lies within r of (px, py), as cell index → [middle x, y], with the walls near
     const around = (px, py, r) => {
       const c0 = Math.max(0, Math.floor((px - r - mx) / k)), c1 = Math.min(g.w - 1, Math.floor((px + r - mx) / k));
@@ -282,13 +302,22 @@ function revealSeen(fog, maps, grid, rv, moves, sight) {
       for (let j = 0; j <= steps; j++) {
         const px = steps ? ax + (bx - ax) * j / steps : bx, py = steps ? ay + (by - ay) * j / steps : by;
         const ws = W.near(walls, px - r, py - r, px + r, py + r);
-        for (const [i, qx, qy] of around(px, py, r)) if (bits[i] === 1 && !W.blocked(ws, px, py, qx, qy)) { bits[i] = 0; hit = true; }
+        for (const [i, qx, qy] of around(px, py, r)) {
+          if ((seeBudget.n -= ws.length + 1) < 0) break;
+          if (bits[i] === 1 && !W.blocked(ws, px, py, qx, qy)) { bits[i] = 0; hit = true; }
+        }
       }
-      // lit cells the hero sees from where it ends
-      for (const L of lights) {
-        if (!Number.isFinite(L.r) || !(L.r > 0)) continue;
-        const ws = W.near(walls, Math.min(L.x - L.r, bx), Math.min(L.y - L.r, by), Math.max(L.x + L.r, bx), Math.max(L.y + L.r, by));
-        for (const [i, qx, qy] of around(L.x, L.y, L.r)) if (bits[i] === 1 && !W.blocked(ws, L.x, L.y, qx, qy) && !W.blocked(ws, bx, by, qx, qy)) { bits[i] = 0; hit = true; }
+      // lit cells the hero sees from where it ends (each line costs the walls near it, out of the call's budget)
+      if (!lights.length) continue;
+      if (!lit) lit = litCells(lights, walls, around, budget);
+      const fogLit = lit.filter(c => bits[c[0]] === 1);
+      if (!fogLit.length) continue;
+      let x0 = bx, y0 = by, x1 = bx, y1 = by;
+      for (const c of fogLit) { x0 = Math.min(x0, c[1]); y0 = Math.min(y0, c[2]); x1 = Math.max(x1, c[1]); y1 = Math.max(y1, c[2]); }
+      const ws = W.near(walls, x0, y0, x1, y1);
+      for (const [i, qx, qy] of fogLit) {
+        if ((budget.n -= ws.length + 1) < 0) break;
+        if (bits[i] === 1 && !W.blocked(ws, bx, by, qx, qy)) { bits[i] = 0; hit = true; }
       }
     }
     if (!hit) continue;

@@ -336,38 +336,37 @@ function history(e, dir) {
     // walls and doors (#481): their entries are stepped here (board_walls.js), the others by applyHistory. The entries
     // above the newest wall entry go to applyHistory first, so it never skips past one (it would drop it unseen).
     const side = dir === "undo" ? "undo" : "redo", other = dir === "undo" ? "redo" : "undo";
-    let fromAll = J(rec, side) || [], toAll = J(rec, other) || [];
-    const wi = fromAll.map(x => !!(x && x.w)).lastIndexOf(true);
-    let r = null;
-    if (wi < fromAll.length - 1) {
-      const lists = {}; lists[side] = fromAll.slice(wi + 1); lists[other] = toAll;
-      r = bu.applyHistory(dir, tokens, J(rec, "turn"), lists.undo, lists.redo, turns, isDm, fx, ended, covers);
-      if (r && Array.isArray(r[side])) r[side] = fromAll.slice(0, wi + 1).concat(r[side]);
-      if (r || wi < 0) fromAll = null;   // stepped (or refused) there; or no wall entry at all
-      else fromAll = fromAll.slice(0, wi + 1);   // everything above it was skipped: the wall entry is next
-    }
-    if (fromAll) {
-      const Wl = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js");
-      while (fromAll.length && fromAll[fromAll.length - 1] && fromAll[fromAll.length - 1].w) {
-        const e = fromAll[fromAll.length - 1];
-        let m = null; try { m = tx.findRecordById("board_maps", e.w); } catch (_) {}
-        const st = m && m.getString("board") === rec.id && !m.getBool("hidden") ? Wl.stepEntry(dir, e, Wl.wallsOf(J(m, "walls"), { w: m.getInt("w"), h: m.getInt("h") }), isDm) : { skip: true };
-        if (st.err) { why = st.err; return; }
-        fromAll = fromAll.slice(0, -1);
-        if (st.skip) continue;   // its door or map went, or it changed since: the entry leaves the history
-        m.set("walls", st.list); tx.save(m);
-        const F2 = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
-        rec.set(side, fromAll); rec.set(other, F2.fitHistory(toAll.concat([e]))); rec.set("wv", rec.getInt("wv") + 1); rec.set("v", rec.getInt("v") + 1);
-        if (e.d && st.list.some(x => x.i === e.d && x.s === "o")) revealAll(tx, rec);   // a door that opens again lets heroes see through
-        fr = fogStep(tx, T, rec).fr;
-        tx.save(rec); done = e; isDmOut = isDm;
-        return;
+    const all0 = J(rec, side) || [], toAll = J(rec, other) || [];
+    let fromAll = all0, r = null;
+    const Wl = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js");
+    // Repeat until something is stepped (or refused): the entries above the newest wall entry go to applyHistory; if
+    // it skipped them all, the wall entry is stepped here; one that can't be (its door or map went, or it changed
+    // since) leaves the history, and the search goes on below it (independent review, 28 Nov: never past one unseen).
+    for (;;) {
+      if (!fromAll.length) break;
+      const wi = fromAll.map(x => !!(x && x.w)).lastIndexOf(true);
+      if (wi < fromAll.length - 1) {
+        const lists = {}; lists[side] = fromAll.slice(wi + 1); lists[other] = toAll;
+        r = bu.applyHistory(dir, tokens, J(rec, "turn"), lists.undo, lists.redo, turns, isDm, fx, ended, covers);
+        if (r && Array.isArray(r[side])) r[side] = fromAll.slice(0, wi + 1).concat(r[side]);
+        if (r || wi < 0) break;
+        fromAll = fromAll.slice(0, wi + 1);   // everything above it was skipped: the wall entry is next
       }
-      // nothing left to step among the wall entries: what's under them, if anything, goes to applyHistory
-      const lists = {}; lists[side] = fromAll; lists[other] = toAll;
-      r = bu.applyHistory(dir, tokens, J(rec, "turn"), lists.undo, lists.redo, turns, isDm, fx, ended, covers);
-      if (!r && fromAll.length !== (J(rec, side) || []).length) { rec.set(side, fromAll); rec.set("v", rec.getInt("v") + 1); tx.save(rec); return; }   // dropped entries only
+      const e = fromAll[fromAll.length - 1];
+      let m = null; try { m = tx.findRecordById("board_maps", e.w); } catch (_) {}
+      const st = m && m.getString("board") === rec.id && !m.getBool("hidden") ? Wl.stepEntry(dir, e, Wl.wallsOf(J(m, "walls"), { w: m.getInt("w"), h: m.getInt("h") }), isDm) : { skip: true };
+      if (st.err) { why = st.err; return; }
+      fromAll = fromAll.slice(0, -1);
+      if (st.skip) continue;
+      m.set("walls", st.list); tx.save(m);
+      const F2 = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
+      rec.set(side, fromAll); rec.set(other, F2.fitHistory(toAll.concat([e]))); rec.set("wv", rec.getInt("wv") + 1); rec.set("v", rec.getInt("v") + 1);
+      if (e.d && st.list.some(x => x.i === e.d && x.s === "o")) revealAll(tx, rec);   // a door that opens again lets heroes see through
+      fr = fogStep(tx, T, rec).fr;
+      tx.save(rec); done = e; isDmOut = isDm;
+      return;
     }
+    if (!r && fromAll.length !== all0.length) { rec.set(side, fromAll); rec.set("v", rec.getInt("v") + 1); tx.save(rec); return; }   // only dropped entries
     if (!r) return;
     if (r.err && !r.undo) { why = r.err; return; }
     if (r.err) { why = r.err; rec.set("undo", r.undo); rec.set("redo", r.redo); tx.save(rec); return; }   // the ended spell's (or the full board's cover) entry dropped

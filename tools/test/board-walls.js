@@ -99,5 +99,18 @@ fg = run('c', [], { charaaaaaaaaaaa: { b: 15, d: 15 } }, { [M.id]: { m: 1.5, dv:
 ok('a hero\'s own torch reaches further than the setting, but not through the wall', clearAt(fg, 350, 950) && !clearAt(fg, 750, 450), [clearAt(fg, 350, 950), clearAt(fg, 750, 450)]);
 ok('a hidden map is never revealed', F.reveal({ [M.id]: allFog }, withWalls(wallSegs('o'), [], true), grid, rv, hero, { walls: [], lights: [{ x: 1, y: 1, r: 100 }] }).changed === false);
 
+// the worst case stays bounded (independent review, 28 Nov: 40 lights at 60 m took 3 s per call): a 3000 px map fogged
+// all over, 400 walls, 40 lights of 60 m, six heroes walking 20 squares with a 60 m radius
+{
+  const BM = { id: 'bbbbbbbbbbbbbbb', w: 3000, h: 3000, x: 0, y: 0, scale: 1 }, bg = F.cells(BM), BN = bg.w * bg.h;
+  const ws = Array.from({ length: 400 }, (_, i) => ({ i: 'w' + String(i).padStart(3, '0'), a: [(i * 137) % 3000, (i * 251) % 3000, Math.min(3000, (i * 137) % 3000 + 120), Math.min(3000, (i * 251) % 3000 + 90)], k: 'w' }));
+  const ls = Array.from({ length: 40 }, (_, i) => ({ i: 'l' + String(i).padStart(3, '0'), x: (i * 311) % 3000, y: (i * 577) % 3000, b: 30, d: 60 }));
+  const maps = [Object.assign({}, BM, { walls: ws, lights: ls })], toks = [0, 1, 2, 3, 4, 5].map(i => ({ k: 'c', id: 'c' + i, x: 3 + i * 4, y: 5 + i * 3, sz: 1 }));
+  const t0 = Date.now();
+  const r = F.reveal({ [BM.id]: F.encode(new Array(BN).fill(1)) }, maps, grid, { [BM.id]: { m: 60, dv: true } }, toks.map(t => ({ id: t.id, x0: t.x, y0: t.y, x1: t.x + 20, y1: t.y + 2, sz: 1, dv: 0 })), W.sightOf(maps, grid, toks, {}));
+  const ms = Date.now() - t0;
+  ok('the worst case (400 walls, 40 lights of 60 m, six heroes) stays under a fixed budget: ' + ms + ' ms in node', r && ms < 400, ms);
+}
+
 console.log(fails ? fails + ' FAILED' : 'ALL PASS');
 process.exit(fails ? 1 : 0);
