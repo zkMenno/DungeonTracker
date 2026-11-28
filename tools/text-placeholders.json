@@ -128,5 +128,7 @@
   "maps": "how many maps",
   "tokens": "how many tokens",
   "stickers": "how many stickers",
-  "campaign": "the campaign’s name"
+  "campaign": "the campaign’s name",
+  "cm": "a size in centimetres, like 2.54",
+  "deg": "an angle in degrees: 0, 90, 180 or 270"
 }
