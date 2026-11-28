@@ -167,6 +167,7 @@
       "Short messages at the bottom of the board."
     ],
     "notSent": "Something failed",
+    "tooManyUploads": "Message: the upload limit for this address was reached (instead of the server’s own English)",
     "locked": "A player tried to move on a locked map",
     "lockedNote": "Note at the top for players while locked",
     "lockedNow": "To the DM after locking",
