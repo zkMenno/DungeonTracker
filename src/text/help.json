@@ -299,7 +299,7 @@
     "p42": "Never an enemy’s HP or armour class. On the DM screen you choose, per enemy, what players see: <b>Hidden</b>, <b>Name only</b>, <b>Bloodied</b> (the default) or an <b>HP bar</b>. <b>Hide Bloodied</b> drops the mark for one enemy or the whole table. A hidden enemy waits in your tray until you put it on the map; an enemy under fog stays hidden until you clear it.",
     "h43": "Who can do what",
     "li44": "<b>DM:</b> everything: maps, grid, cover, fog, lock, handouts, scenes and stickers, anyone’s HP.",
-    "li45": "<b>Co-DM:</b> a seated player the DM names on the board’s <b>📺</b> panel. They run the board with you, but can’t name a co-DM, and don’t get your DM screen, journal or scenes.",
+    "li45": "<b>Co-DM:</b> a seated player the DM names on the board’s <b>📺</b> panel. They run the board and the fight with you, and see what’s rolled to the DM and behind the screen, as you do. They can’t name a co-DM, and don’t get your journal, party sheets or scenes.",
     "li46": "<b>Players:</b> move tokens (unless locked), their own character’s HP and conditions, their spells, rolls, marks and pings.",
     "li47": "<b>Central screen:</b> the tablet on the table (see above).",
     "li48": "<b>Spectator:</b> a view-only board for a stream or a recording, opened by the DM or co-DM from <b>📺</b>. No controls, nothing hidden, and a green, blue, magenta or see-through background for OBS (add ?bg=green to its address, or press B).",
