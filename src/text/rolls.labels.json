@@ -480,7 +480,7 @@
       "Keep it short: it sits on a button."
     ],
     "shared": "On a roll card at a table: the typed numbers reached the table ({table} = its name)",
-    "toDm": "On a roll card at a table: the typed numbers went to the DM only",
+    "toDm": "On a roll card at a table: the typed numbers went to the DM and co-DM only",
     "mine": [
       "Small button beside a card's own roll button (Bardic Inspiration, a Concentration or spell save the DM asks for): type this one roll from real dice, without switching to My own dice",
       "Keep it short: it sits on a button beside another one."
