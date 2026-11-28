@@ -3,26 +3,20 @@
   "hero": {
     "_": [
       "Top of the page",
-      "The headline, the list and the buttons at the top."
+      "The headline, one line and the big gold button. Keep the line short: one or two sentences."
     ],
-    "eyebrow": "Top: small line above the headline",
     "title": "Top: the big headline",
-    "lede": "Top: the line under the headline",
-    "perk1": "Top: list, first point",
-    "perk2": "Top: list, second point",
-    "perk3": "Top: list, third point",
-    "perk4": "Top: list, fourth point",
+    "lede": [
+      "Top: the line under the headline",
+      "At most about 25 words. It also carries the worry-taker (free, no password, nothing changes on D&D Beyond)."
+    ],
     "proof": [
-      "Top: the short line above the big gold button",
+      "What it does: the line under its heading",
       "Keep it true: no numbers or quotes we can’t back up."
     ],
-    "risk": [
-      "Top: the small line right under the big gold button",
-      "What takes the worry away: free, no password, nothing changes on D&D Beyond."
-    ],
-    "tryAsk": "Under the six features, above the dice: the line before the try-out button",
-    "tryButton": "Under the six features, above the dice: the try-out button",
-    "tryLink": "Link under the big button: open the sample characters"
+    "risk": "Bottom of the page: the small line under the last gold button",
+    "tryAsk": "After “What it does”: the heading of the sample-character section",
+    "tryButton": "After “What it does”: the sample-character button"
   },
   "cta": {
     "_": [
@@ -38,7 +32,6 @@
       "Quick link box",
       "The “paste your character link” box at the top and in step II."
     ],
-    "label": "Quick link box: the line above it",
     "placeholder": "Quick link box: the example in the empty box",
     "start": "Quick link box: Start button",
     "readOnly": "Quick link box: the note, first line",
@@ -89,13 +82,28 @@
     "dmTitle": "Features: 🛡️ heading (for the DM)",
     "dmText": "Features: 🛡️ text (the DM screen)"
   },
+  "art": {
+    "_": [
+      "Picture slots",
+      "Placeholders until the pictures are made: each says what its picture will show. Once a picture is in, its line becomes the picture’s description for screen readers."
+    ],
+    "soon": "Picture slots: the bold words at the start of each slot",
+    "roll": "Picture slot: Every roll",
+    "rules": "Picture slot: Every rule",
+    "track": "Picture slot: Track as you play",
+    "notes": "Picture slot: Notes",
+    "combos": "Picture slot: Combos",
+    "dm": "Picture slot: Run the table",
+    "enemies": "Picture slot: DM tools, enemies",
+    "book": "Picture slot: DM tools, monster book",
+    "boss": "Picture slot: DM tools, the dragon"
+  },
   "dice": {
     "_": [
       "Pick your dice",
       "The dice section."
     ],
     "theme": "Dice set name line: the word before the theme (“… · Theme: Pirate · Gems”)",
-    "eyebrow": "Dice: small line above the heading",
     "title": "Dice: heading",
     "textBefore": "Dice: text before the number of sets",
     "textAfter": "Dice: text after the number of sets",
@@ -180,7 +188,6 @@
       "Questions",
       "The questions and answers near the bottom. Search engines read them too: keep answers true to how the app works."
     ],
-    "eyebrow": "Questions: small line above the heading",
     "title": "Questions: heading",
     "freeQ": "Question 1",
     "freeA": "Answer 1",
