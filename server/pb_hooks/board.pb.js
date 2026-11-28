@@ -65,7 +65,7 @@ routerAdd("POST", "/api/board/move", (e) => {
     if (many) {   // (enemies under fog aren't in tokens: a group never has one, so it never shows where one went)
       const turns = u.turnsStale(u.turnsOf(T), Date.now()) ? null : u.turnsOf(T), who = { me: at.by, isDm };
       for (const m of b.many) { const tk = m && tokens.find(x => x.id === m.id); if (!tk) { why = "noToken"; return; } why = bu.mayMove(tk, who, turns, rec.getBool("locked")) || ""; if (why) return; }
-      let r; try { r = bu.applyMoveMany(tokens, B.J(rec, "turn"), B.J(rec, "undo"), b.many, who, turns); } catch (err) { why = "bad"; return; }
+      let r; try { r = bu.applyMoveMany(tokens, B.J(rec, "turn"), B.J(rec, "undo"), b.many, who, turns, B.J(rec, "grid")); } catch (err) { why = "bad"; return; }
       if (r.err === "nothing") return;
       if (r.err) { why = r.err; return; }
       rec.set("tokens", r.tokens); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1);
@@ -79,7 +79,7 @@ routerAdd("POST", "/api/board/move", (e) => {
       fr = B.fightRec(tx, T.id);
       const hid = B.fogOf(fr), ft = hid.t.find(x => x.id === b.id);
       if (ft) {
-        let to; try { to = bu.checkToken(Object.assign({}, ft, { x: b.x, y: b.y })); } catch (err) { why = "bad"; return; }
+        let to; try { to = bu.checkToken(Object.assign({}, ft, { x: b.x, y: b.y }), !!(B.J(rec, "grid") || {}).t); } catch (err) { why = "bad"; return; }
         ft.x = to.x; ft.y = to.y; fr.set("fogged", hid);
         const r = B.fogStep(tx, T, rec, null, fr);
         if (!r.board) tx.save(fr);   // still under fog: only the fight record changed, the players' board isn't saved at all
@@ -92,7 +92,7 @@ routerAdd("POST", "/api/board/move", (e) => {
     const who = { me: at.by, isDm };
     why = bu.mayMove(t, who, turns, rec.getBool("locked")) || "";
     if (why) return;
-    let r; try { r = bu.applyMove(tokens, B.J(rec, "turn"), B.J(rec, "undo"), b, who, turns); } catch (err) { why = "bad"; return; }
+    let r; try { r = bu.applyMove(tokens, B.J(rec, "turn"), B.J(rec, "undo"), b, who, turns, B.J(rec, "grid")); } catch (err) { why = "bad"; return; }
     if (r.err) { why = r.err; return; }
     rec.set("tokens", r.tokens); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1);
     // a hero lifts the fog along its path on a map with "Reveal around heroes" (#358), and the enemies there come back
@@ -136,6 +136,12 @@ routerAdd("POST", "/api/board/layout", (e) => {
       if (B.mapsIn(tx, rec.id).some(m => !m.hidden && fog[m.id])) { bad = B.TEXT.fogMoves; throw ROLLBACK; }
     }
     const before = B.J(rec, "tokens") || [];
+    // a new grid type (#480: squares, hex or none): every token, those under fog too, lands where its middle was
+    const oldGrid = B.J(rec, "grid") || bu.DEFAULT_GRID, GR = require(`${__hooks}/board_grid.js`);
+    if (grid && GR.type(grid) !== GR.type(oldGrid)) {
+      rec.set("tokens", GR.regrid(before, grid));
+      const hid = B.fogOf(fr); if (fr && hid.t.length) { fr.set("fogged", Object.assign(hid, { t: GR.regrid(hid.t, grid) })); tx.save(fr); }
+    }
     if (grid) rec.set("grid", grid);
     if (b.locked != null) rec.set("locked", b.locked === true);
     if (b.place != null || b.remove != null) {
@@ -146,7 +152,7 @@ routerAdd("POST", "/api/board/layout", (e) => {
       // tokens a board holds count them
       const hid = B.fogOf(fr).t, had = (B.J(rec, "tokens") || []).concat(hid.filter(x => !(B.J(rec, "tokens") || []).some(t => t.id === x.id)));
       if (fr && hid.length) fr.set("fogged", Object.assign(B.fogOf(fr), { t: [] }));   // all of them are in had now; fogStep sorts them again
-      let tokens; try { tokens = bu.applyLayout(had, b, seated, copies); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
+      let tokens; try { tokens = bu.applyLayout(had, b, seated, copies, GR.free(grid || oldGrid)); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
       // a spell area riding on a token taken off (an aura, Find Familiar's emanation) ends with its summons, as when an
       // enemy is hidden (foesToBoard): it would otherwise float where the token was (#313, DTS-DATA-002)
       const off = had.map(t => t.id).filter(id => !tokens.some(t => t.id === id));

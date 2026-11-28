@@ -14,6 +14,8 @@
 const FX = () => require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
 // the cover shapes (#291), the same way: their moves, resizes and removals share the history
 const CV = () => require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_cover.js");
+// the grid types (#480): squares, hex or none; their snapping and distances, shared with the board
+const GR = () => require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_grid.js");
 const MAX_TOKENS = 60, MAX_XY = 500, MAX_SP = 40, MAX_FOES = 40;
 const CONDS = ["Blinded", "Charmed", "Deafened", "Frightened", "Grappled", "Incapacitated", "Invisible",
   "Paralyzed", "Petrified", "Poisoned", "Prone", "Restrained", "Stunned", "Unconscious"];
@@ -41,21 +43,27 @@ function nextName(list, base, set) {
 // a creature's plain name, short enough that " 999" still fits the 60 characters
 const baseName = s => Array.from(name(s)).slice(0, 56).join("");
 
-// The grid: sq = the map's pixels per square (20–400), ox/oy = where the first line lies (0 to sq-1), show.
+// The grid: sq = the map's pixels per square (20–400), ox/oy = where the first line lies (0 to sq-1), show, and its
+// type t (#480): "hf" hex with flat tops, "hp" hex with pointy tops, "n" none; squares carry no t (old boards).
 function checkGrid(g) {
   if (!g || typeof g !== "object" || Array.isArray(g)) throw new Error("board: bad grid");
   const sq = int(g.sq, 20, 400);
-  return { sq, ox: int(g.ox, 0, sq - 1), oy: int(g.oy, 0, sq - 1), show: g.show !== false };
+  const o = { sq, ox: int(g.ox, 0, sq - 1), oy: int(g.oy, 0, sq - 1), show: g.show !== false };
+  if (g.t != null && g.t !== "s") { if (GR().TYPES.indexOf(g.t) < 0) throw new Error("board: bad grid type"); o.t = g.t; }
+  return o;
 }
+// A place on the board in squares: whole squares on a square grid; off it (free, #480: hex or none) two decimals
+const at = (v, free) => { if (!free) return int(v, -MAX_XY, MAX_XY); const n = Number(v);
+  if (!isFinite(n) || n < -MAX_XY || n > MAX_XY) throw new Error("board: bad number"); return Math.round(n * 100) / 100; };
 const DEFAULT_GRID = { sq: 100, ox: 0, oy: 0, show: true };
 
 // One token: {k: "c" character | "f" a copy in the DM's fight, id, x, y (its top-left square), sz 1–4 squares, sp its
 // speed in squares (set by the DM; turn mode measures against it)}
-function checkToken(t) {
+function checkToken(t, free) {
   if (!t || typeof t !== "object") throw new Error("board: bad token");
   if (t.k !== "c" && t.k !== "f") throw new Error("board: bad token kind");
   if (t.k === "c" ? !charId(t.id) : !foeId(t.id)) throw new Error("board: bad token id");
-  const o = { k: t.k, id: t.id, x: int(t.x, -MAX_XY, MAX_XY), y: int(t.y, -MAX_XY, MAX_XY), sz: int(t.sz == null ? 1 : t.sz, 1, 4), sp: int(t.sp == null ? 6 : t.sp, 0, MAX_SP) };
+  const o = { k: t.k, id: t.id, x: at(t.x, free), y: at(t.y, free), sz: int(t.sz == null ? 1 : t.sz, 1, 4), sp: int(t.sp == null ? 6 : t.sp, 0, MAX_SP) };
   if (t.ti === true && o.sz === 1) o.ti = true;   // Tiny (#347): drawn at half a square, still one square for areas, reach and fog
   if (t.fl === true) o.fl = true;   // flipped left-right (#411): only the picture is drawn mirrored; a token without it faces as drawn
   return o;
@@ -70,7 +78,7 @@ function checkSize(b) {
 // The DM's layout change applied to the stored tokens. place: tokens to add or replace (by id); remove: ids.
 // seated: the character ids seated at the table; copies: the copy ids in the DM's fight. A token for anything else is
 // refused, so the board never names a character from another table.
-function applyLayout(tokens, b, seated, copies) {
+function applyLayout(tokens, b, seated, copies, free) {
   const out = (Array.isArray(tokens) ? tokens : []).slice();
   const rm = Array.isArray(b.remove) ? b.remove : [];
   if (rm.length > MAX_TOKENS) throw new Error("board: too many removals");
@@ -78,7 +86,7 @@ function applyLayout(tokens, b, seated, copies) {
   const put = Array.isArray(b.place) ? b.place : [];
   if (put.length > MAX_TOKENS) throw new Error("board: too many tokens");
   for (const raw of put) {
-    const t = checkToken(raw);
+    const t = checkToken(raw, free);
     if (t.k === "c" ? seated.indexOf(t.id) < 0 : copies.indexOf(t.id) < 0) throw new Error("board: not at this table");
     const i = out.findIndex(o => o.id === t.id);
     if (i >= 0 && typeof out[i].n === "string") t.n = out[i].n;   // a nickname (#291) stays through a size or speed change
@@ -130,18 +138,21 @@ function moveTurn(turnState, turns) {
 // don't. over: the mover confirmed going past that ("Move anyway?", Menno 19 Nov: map mode is for fun and guidance, the
 // DM and the player stay flexible); it still counts, and its entry says by how much (o, squares past), so every board
 // can tell the table.
-function applyMove(tokens, turnState, undo, b, who, turns) {
+// grid (#480): the board's grid; on hex the move counts hexes, with no grid the straight line in squares (to two
+// decimals), and both may land off whole squares.
+function applyMove(tokens, turnState, undo, b, who, turns, grid) {
   const i = (Array.isArray(tokens) ? tokens : []).findIndex(t => t.id === b.id);
   if (i < 0) throw new Error("board: no such token");
-  const t = tokens[i], to = { x: int(b.x, -MAX_XY, MAX_XY), y: int(b.y, -MAX_XY, MAX_XY) };
+  const free = GR().free(grid);
+  const t = tokens[i], to = { x: at(b.x, free), y: at(b.y, free) };
   const turn = moveTurn(turnState, turns);
   let n = 0, o = 0;
   if (turns && !who.isDm) {
     const used = Number(turn.used[t.id]) || 0, cap = t.sp * (b.dash === true ? 2 : 1);
-    n = dist(t, to);
-    if (used + n > cap && b.over !== true) return { err: "tooFar" };
-    o = Math.max(0, used + n - cap);
-    turn.used[t.id] = used + n;
+    n = Math.round(GR().dist(t, Object.assign({ sz: t.sz }, to), grid) * 100) / 100;
+    if (used + n > cap + 1e-9 && b.over !== true) return { err: "tooFar" };
+    o = Math.round(Math.max(0, used + n - cap) * 100) / 100;
+    turn.used[t.id] = Math.round((used + n) * 100) / 100;
   }
   const next = tokens.slice(); next[i] = Object.assign({}, t, to);
   const entry = { id: t.id, x: t.x, y: t.y, tx: to.x, ty: to.y, by: String(who.me || ""), k: turn.key, n };
@@ -153,7 +164,8 @@ function applyMove(tokens, turnState, undo, b, who, turns) {
 // the table (decision 3); in a fight only the DM (a player's turn moves one token, counted against its speed). One
 // history entry {g: [{id, x, y, tx, ty}], by, k, n: 0}, so one Undo puts them all back. Who may move each is the
 // route's check (mayMove), before this.
-function applyMoveMany(tokens, turnState, undo, list, who, turns) {
+function applyMoveMany(tokens, turnState, undo, list, who, turns, grid) {
+  const free = GR().free(grid);
   if (!Array.isArray(list) || list.length < 2 || list.length > MAX_TOKENS) throw new Error("board: bad group");
   if (turns && !who.isDm) return { err: "notYourTurn" };
   const next = (Array.isArray(tokens) ? tokens : []).slice(), seen = {}, g = [];
@@ -162,7 +174,7 @@ function applyMoveMany(tokens, turnState, undo, list, who, turns) {
     seen[m.id] = true;
     const i = next.findIndex(t => t.id === m.id);
     if (i < 0) throw new Error("board: no such token");
-    const t = next[i], to = { x: int(m.x, -MAX_XY, MAX_XY), y: int(m.y, -MAX_XY, MAX_XY) };
+    const t = next[i], to = { x: at(m.x, free), y: at(m.y, free) };
     if (to.x === t.x && to.y === t.y) continue;
     g.push({ id: t.id, x: t.x, y: t.y, tx: to.x, ty: to.y });
     next[i] = Object.assign({}, t, to);

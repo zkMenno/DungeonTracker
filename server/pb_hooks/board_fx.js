@@ -201,7 +201,8 @@ function history(dir, e, fxList, tokens, ended) {
 
 // Which tokens are inside an effect (5e's grid rule: a square counts when its centre is inside). For #257's marks and
 // the turn bar; the server doesn't store it. tokens: [{id, x, y, sz}] in squares, x/y their top-left square.
-function inside(f, tokens) {
+// grid (#480): on hex a token counts when one of its 1, 3 or 7 hexes' middles is inside; with no grid its own middle.
+function inside(f, tokens, grid) {
   const R = (f.d || 0) * Math.PI / 180, ux = Math.cos(R), uy = Math.sin(R);
   // an effect that follows a token sits on that token: an emanation reaches a squares from its edge
   const host = f.on ? (tokens || []).find(t => t.id === f.on) : null;
@@ -219,9 +220,7 @@ function inside(f, tokens) {
   };
   return (tokens || []).filter(t => {
     if (t.id === f.on && f.sh === "emanation") return false;   // an emanation doesn't count its own caster
-    const sz = t.sz || 1;
-    for (let i = 0; i < sz; i++) for (let j = 0; j < sz; j++) if (hit(t.x + i + 0.5, t.y + j + 0.5)) return true;
-    return false;
+    return require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_grid.js").cellsOf(t, grid).some(c => hit(c.x, c.y));
   }).map(t => t.id);
 }
 

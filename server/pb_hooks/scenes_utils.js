@@ -295,7 +295,7 @@ function lay(tx, T, rec, sc, me, reuse, over) {
   const own = new Set(tx.findRecordsByFilter("board_stickers", "dm = {:d}", "", 0, 0, { d: me }).map(s => s.id));
   rec.set("grid", grid); rec.set("covers", covers); rec.set("fog", fog); rec.set("reveal", reveal);
   rec.set("stickers", cleanStickers(data.stickers).filter(s => s.s.slice(0, 2) !== "u:" || own.has(s.s.slice(2))));
-  rec.set("tokens", tokensFor(data, seated, ids, bu.checkToken));
+  rec.set("tokens", tokensFor(data, seated, ids, t => bu.checkToken(t, !!grid.t)));   // off whole squares on hex or no grid (#480)
   rec.set("fx", []); rec.set("undo", []); rec.set("redo", []); rec.set("turn", {});
   B.endAsk(tx, rec);   // an open "Ask for saves" ends with its spell areas: the prompts leave the players' sheets (#352)
   rec.set("v", rec.getInt("v") + 1);
