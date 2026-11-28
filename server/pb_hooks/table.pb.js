@@ -637,6 +637,10 @@ cronAdd("roll-cleanup", "*/15 * * * *", () => {
     // players' damage kept for the DM's next save (table_utils hurtFoe): gone once its newest entry is older than ATK_MS
     if (/^hurt:/.test(k)) { let l = []; try { l = JSON.parse(String(st.get(k) || "[]")); } catch (_) {}
       if (!Array.isArray(l) || !l.some(h => h && now - Number(h.at) < u.ATK_MS)) st.remove(k); continue; }
+    // the DM's own fight changes kept for a save based on an older version (table_utils noteChanges, #460): gone once
+    // the newest is older than FCHG_MS
+    if (/^fchg:/.test(k)) { let o = null; try { o = JSON.parse(String(st.get(k) || "null")); } catch (_) {}
+      if (!o || !Array.isArray(o.l) || !o.l.some(e => e && now - Number(e.at) < u.FCHG_MS)) st.remove(k); continue; }
     // the board's per-account limits (board_hooks.js recent(): board routes, pictures, making links) count a minute,
     // so they go after the same hour as the rest (#313: they were never dropped)
     if (!/^(roll-rl|roll-tbl|dm-rl|join-rl|make-rl|turns-rl|foes-rl|save-rl|land-rl|board-rl|board-pic|board-link-make):/.test(k)) continue;

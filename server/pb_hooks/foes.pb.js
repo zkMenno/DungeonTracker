@@ -11,7 +11,8 @@
 //       changed something: a save identical to the stored fight writes nothing and keeps v, as an unchanged type does;
 //       #171). v: the version the DM's device last had. Damage players landed since (map mode #248, table_utils
 //       hurtFoe) is laid again on the saved fight, so a DM's edit at that moment doesn't undo it; merged: true then,
-//       and the device takes the fight it gets back.
+//       and the device takes the fight it gets back. The DM's own changes from another copy (the board, another
+//       screen) saved after v are laid again the same way (#460, table_utils keepChanges); src: the sending page's id.
 // Who: signed in. Types: only your own (the owner is always you, from the sign-in, never the body). Fights: only the
 // table's DM; anyone else, and a table that doesn't exist, get the same 404 as the other DM routes. The DM is checked
 // again inside the transaction, so a handover at the same moment can't leave the old DM's fight on the table.
@@ -90,7 +91,12 @@ routerAdd("POST", "/api/foes/fight", (e) => {
   let fight; try { fight = f.checkFight(b.fight); } catch (err) { throw new BadRequestError(String(err.message || err)); }
   let gone = false, out = null;
   const base = b.v === undefined || b.v === null ? null : Number(b.v);
-  const merged = base !== null && u.keepHurts(tid, fight, base);
+  const src = typeof b.src === "string" ? b.src : "";
+  // players' hits and the DM's own changes from another copy (the board, another screen: #460) saved after base
+  let rid = ""; if (base !== null) { try { rid = $app.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tid }).id; } catch (_) {} }
+  const hurt = base !== null && u.keepHurts(tid, fight, base), kept = base !== null && u.keepChanges(tid, rid, fight, base, src);
+  const merged = hurt || kept;
+  let note = null;
   $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", tid), dm = T.getString("dm");
     if (!B.dmLike(T, me, tx)) { gone = true; return; }
@@ -99,8 +105,11 @@ routerAdd("POST", "/api/foes/fight", (e) => {
     if (!r) { r = new Record(tx.findCollectionByNameOrId("foe_fights")); r.set("table", tid); r.set("dm", dm); r.set("v", 0); }
     else { let had = null; try { had = JSON.parse(r.getString("data") || "null"); } catch (_) {}   // stored JSON comes back as raw bytes
       if (f.same(had, fight)) { out = { id: r.id, v: r.getInt("v"), fight }; return; } }   // nothing changed: no write, v stays (#171)
-    r.set("data", fight); r.set("v", r.getInt("v") + 1); tx.save(r);
+    let had = null; if (!r.isNew()) { try { had = JSON.parse(r.getString("data") || "null"); } catch (_) {} }   // what this save replaces (#460)
+    const hadV = r.getInt("v");
+    r.set("data", fight); r.set("v", hadV + 1); tx.save(r);
     out = { id: r.id, v: r.getInt("v"), fight };
+    note = { rid: r.id, had, hadV, v: r.getInt("v") };
     // what players may know of it, on the map-mode board (decision 1); never a reason for the DM's save to fail (review, 18 Nov)
     let under = [];   // the copies under the board's fog (#338): hidden from players like a Hidden one
     try { under = require(`${__hooks}/board_hooks.js`).foesToBoard(tx, tid, fight, r) || []; } catch (err) { console.log("board foes: " + err); }
@@ -113,6 +122,10 @@ routerAdd("POST", "/api/foes/fight", (e) => {
     } catch (err) { console.log("turns seen: " + err); }
   });
   if (gone) throw nope();
+  // what this save changed, for a save based on an older version (#460); never a reason for the save to fail. Read
+  // and noted outside the transaction: two saves in the same instant can still miss each other (the last one wins,
+  // as before), and notes are laid in order, so the result still matches what is stored
+  if (note && note.had) { try { u.noteChanges(tid, note.rid, note.had, note.hadV, fight, note.v, src); } catch (err) { console.log("fight changes: " + err); } }
   if (merged) out.merged = true;
   return e.json(200, out);
 }, $apis.requireAuth("users"));
