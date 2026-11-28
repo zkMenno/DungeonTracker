@@ -248,6 +248,12 @@ onRecordAfterCreateSuccess((e) => { e.next(); try { require(`${__hooks}/board_ho
 onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).picsChanged(e.app, e.record.getString("owner")); } catch (err) { e.app.logger().warn("board foe pics", "error", String(err)); } }, "foe_pics");
 onRecordAfterDeleteSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).picsChanged(e.app, e.record.getString("owner")); } catch (err) { e.app.logger().warn("board foe pics", "error", String(err)); } }, "foe_pics");
 
+// Walls, doors and light (#481; board_hooks.js walls, door, tlight; checks: board_walls.js; spec W1-4 in the project doc
+// claude/board-best-spec.md): the DM draws walls and lights per map; anyone at the table opens and closes doors (not a
+// locked one); a token's light by the DM, or by a player for their own character.
+routerAdd("POST", "/api/board/walls", (e) => require(`${__hooks}/board_hooks.js`).walls(e), $apis.requireAuth("users"));
+routerAdd("POST", "/api/board/door", (e) => require(`${__hooks}/board_hooks.js`).door(e), $apis.requireAuth("users", "board_guests"));
+routerAdd("POST", "/api/board/tlight", (e) => require(`${__hooks}/board_hooks.js`).tlight(e), $apis.requireAuth("users"));
 routerAdd("POST", "/api/board/size", (e) => require(`${__hooks}/board_hooks.js`).size(e), $apis.requireAuth("users"));   // #347: a token's size (board_hooks.js size)
 routerAdd("POST", "/api/board/flip", (e) => require(`${__hooks}/board_hooks.js`).flip(e), $apis.requireAuth("users"));   // #411: a token mirrored left-right (board_hooks.js flip)
 routerAdd("POST", "/api/board/hp", (e) => require(`${__hooks}/board_hooks.js`).dmHp(e), $apis.requireAuth("users"));

@@ -1,0 +1,103 @@
+// Unit test of walls, doors and light (#481; server/pb_hooks/board_walls.js, and board_fog.js reveal with sight),
+// plain node, no server. Why: walls decide which fog a hero's move lifts, so a wall the server misreads either shows
+// players the room behind it or keeps a lit room dark; and what the DM's board or a player sends must never break a
+// map's walls (size, shape, a locked door). Who may do what on a server: tools/test/web/boardwallstest.py; the page:
+// e2e-boardwalls.js. Run: node tools/test/board-walls.js (or bash tools/verify.sh board-walls).
+const W = require('../../server/pb_hooks/board_walls.js'), F = require('../../server/pb_hooks/board_fog.js');
+let fails = 0;
+const ok = (n, c, d) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+const throws = f => { try { f(); return false; } catch (_) { return true; } };
+const M = { id: 'aaaaaaaaaaaaaaa', w: 2000, h: 1000, x: 0, y: 0, scale: 1 };
+
+// segments
+ok('a wall is kept on the picture and rounded', JSON.stringify(W.checkSeg({ i: 'w001', a: [-5, 10.4, 2500, 999.6] }, M)) === JSON.stringify({ i: 'w001', a: [0, 10, 2000, 1000], k: 'w' }), W.checkSeg({ i: 'w001', a: [-5, 10.4, 2500, 999.6] }, M));
+ok('a door starts closed', W.checkSeg({ i: 'd001', a: [0, 0, 10, 0], k: 'd' }, M).s === 'c');
+ok('a window has no state', W.checkSeg({ i: 'n001', a: [0, 0, 10, 0], k: 'n', s: 'o' }, M).s === undefined);
+for (const [n, s] of [['no id', { a: [0, 0, 1, 1] }], ['a long id', { i: 'abcdefghi', a: [0, 0, 1, 1] }], ['an id with a <', { i: 'ab<d', a: [0, 0, 1, 1] }], ['three numbers', { i: 'w002', a: [0, 0, 1] }],
+  ['text ends', { i: 'w002', a: ['0', 0, 1, 1] }], ['a point', { i: 'w002', a: [5, 5, 5, 5] }], ['a bad kind', { i: 'w002', a: [0, 0, 1, 1], k: 'x' }], ['a bad door', { i: 'w002', a: [0, 0, 1, 1], k: 'd', s: 'x' }], ['Infinity', { i: 'w002', a: [0, 0, Infinity, 1] }]])
+  ok('refused as a wall: ' + n, throws(() => W.checkSeg(s, M)));
+ok('a light: dim defaults to twice bright; radii to ½ m', JSON.stringify(W.checkLight({ i: 'l001', x: 5, y: 5, b: 6.2 }, M)) === JSON.stringify({ i: 'l001', x: 5, y: 5, b: 6, d: 12.5 }), W.checkLight({ i: 'l001', x: 5, y: 5, b: 6.2 }, M));
+ok('a light over 60 m or dim under bright is refused', throws(() => W.checkLight({ i: 'l001', x: 1, y: 1, b: 6, d: 61 }, M)) && throws(() => W.checkLight({ i: 'l001', x: 1, y: 1, b: 9, d: 6 }, M)) && throws(() => W.checkLight({ i: 'l001', x: 1, y: 1, b: -1, d: 6 }, M)));
+
+// edits
+const seg = (i, k, s) => Object.assign({ i, a: [100, 0, 100, 1000], k: k || 'w' }, s ? { s } : {});
+let e = W.applyEdit([], { add: [seg('w001'), seg('d001', 'd')] }, M, W.checkSeg, W.MAX_WALLS, 'wall');
+ok('the DM adds two segments', e.list.length === 2 && e.put.length === 2 && e.took.length === 0);
+e = W.applyEdit(e.list, { set: [seg('d001', 'd', 'l')], rm: ['w001'] }, M, W.checkSeg, W.MAX_WALLS, 'wall');
+ok('…locks the door and removes the wall: took holds the old versions', e.list.length === 1 && e.list[0].s === 'l' && e.took.map(x => x.i + (x.s || '')).join() === 'w001,d001c', e);
+ok('an id already there is refused on add', throws(() => W.applyEdit(e.list, { add: [seg('d001')] }, M, W.checkSeg, 400, 'wall')));
+ok('an unknown id is refused on set and rm', throws(() => W.applyEdit(e.list, { rm: ['zzzz'] }, M, W.checkSeg, 400, 'wall')) && throws(() => W.applyEdit(e.list, { set: [seg('zzzz')] }, M, W.checkSeg, 400, 'wall')));
+ok('nothing to change is refused', throws(() => W.applyEdit([], {}, M, W.checkSeg, 400, 'wall')) && throws(() => W.applyEdit([], [], M, W.checkSeg, 400, 'wall')));
+const many = n => Array.from({ length: n }, (_, j) => seg('w' + String(j).padStart(3, '0')));
+ok('400 walls fit, the 401st is refused ("full")', W.applyEdit([], { add: many(400) }, M, W.checkSeg, 400, 'wall').list.length === 400 &&
+  /full$/.test((() => { try { W.applyEdit(many(400), { add: [seg('x999')] }, M, W.checkSeg, 400, 'wall'); } catch (er) { return er.message; } })()));
+ok('more than 400 changes at once are refused', throws(() => W.applyEdit([], { add: many(401) }, M, W.checkSeg, 1000, 'wall')));
+ok('40 lights fit, the 41st is refused', throws(() => W.applyEdit(W.lightsOf(Array.from({ length: 40 }, (_, j) => ({ i: 'l' + String(j).padStart(3, '0'), x: 1, y: 1, b: 1 })), M), { add: [{ i: 'l999', x: 1, y: 1, b: 1 }] }, M, W.checkLight, W.MAX_LIGHTS, 'light')));
+ok('a stored list read back drops bad entries, doubles and anything past the cap', W.wallsOf([seg('w001'), { i: 'w001', a: [0, 0, 1, 1] }, 'x', null, { i: 'bad<', a: [0, 0, 1, 1] }].concat(many(450)), M).length === 400);
+
+// doors
+const ds = [seg('d001', 'd'), seg('d002', 'd', 'l'), seg('w001')];
+ok('anyone at the table opens a closed door', W.tapDoor(ds, 'd001', 'o', 'table').list[0].s === 'o');
+ok('…not a locked one ("Locked")', W.tapDoor(ds, 'd002', 'o', 'table').err === 'doorLocked');
+ok('…and never locks one', W.tapDoor(ds, 'd001', 'l', 'table').err === 'doorLocked');
+ok('the DM opens a locked door, and locks one', W.tapDoor(ds, 'd002', 'o', 'dm').list[1].s === 'o' && W.tapDoor(ds, 'd001', 'l', 'dm').list[0].s === 'l');
+ok('a wall is not a door; an unknown id or state is refused', W.tapDoor(ds, 'w001', 'o', 'dm').err === 'noDoor' && W.tapDoor(ds, 'zzzz', 'o', 'dm').err === 'noDoor' && W.tapDoor(ds, 'd001', 'x', 'dm').err === 'noDoor');
+ok('a tap that changes nothing says so (two taps at once)', W.tapDoor(ds, 'd001', 'c', 'table').err === 'same');
+
+// history
+const en = W.doorEntry(M.id, 'd001', 'c', 'o', 'u1', 7), opened = W.tapDoor(ds, 'd001', 'o', 'table').list;
+ok('a door tap\'s Undo closes it again, its Redo opens it', W.stepEntry('undo', en, opened, false).list[0].s === 'c' && W.stepEntry('redo', en, ds, false).list[0].s === 'o');
+ok('a tap someone changed since is skipped', W.stepEntry('undo', en, ds, false).skip === true);
+ok('a door that went is skipped', W.stepEntry('undo', en, [seg('w001')], false).skip === true);
+ok('a player can\'t step the DM locking a door', W.stepEntry('undo', W.doorEntry(M.id, 'd001', 'c', 'l', 'dm', 1), ds, false).err === 'wallDm');
+const ed = W.editEntry(M.id, [seg('w009')], [seg('w001')], 'dm', 3);
+ok('a wall edit\'s Undo takes the new segment out and puts the old one back (the DM only)', (() => { const r = W.stepEntry('undo', ed, [seg('w009'), seg('d001', 'd')], true); return r.list.map(x => x.i).sort().join() === 'd001,w001'; })() && W.stepEntry('undo', ed, [], false).err === 'wallDm');
+ok('…its Redo does it again', W.stepEntry('redo', ed, [seg('w001')], true).list.map(x => x.i).join() === 'w009');
+ok('an edit too big for the history isn\'t kept as an entry', W.editEntry(M.id, many(200), [], 'dm', 1) === null);
+
+// token lights
+const toks = [{ k: 'c', id: 'charaaaaaaaaaaa', x: 1, y: 1, sz: 1 }, { k: 'f', id: 'foe1', x: 5, y: 5, sz: 1 }];
+let tl = W.setTLight({}, 'charaaaaaaaaaaa', { b: 6, d: 12 }, toks);
+ok('a token gets a torch', tl.charaaaaaaaaaaa.b === 6 && tl.charaaaaaaaaaaa.d === 12);
+ok('…a token not on the board is refused; a gone token\'s light goes', throws(() => W.setTLight(tl, 'nope', { b: 1 }, toks)) && !W.setTLight(Object.assign({ gone: { b: 1, d: 2 } }, tl), 'foe1', { b: 1, d: 2 }, toks).gone);
+ok('…and puts it out with null', !W.setTLight(tl, 'charaaaaaaaaaaa', null, toks).charaaaaaaaaaaa);
+
+// sight
+const grid = { sq: 100, ox: 0, oy: 0 };
+const withWalls = (ws, ls, hidden) => [Object.assign({}, M, { walls: ws, lights: ls || [], hidden: !!hidden })];
+let sg = W.sightOf(withWalls([seg('w001'), seg('d001', 'd', 'o'), seg('d002', 'd'), seg('n001', 'n')]), grid, toks, tl);
+ok('walls and closed doors stop sight; open doors and windows don\'t', sg.walls.length === 2, sg.walls);
+ok('a token\'s torch is a light at its middle (12 m dim = 8 squares + half the token)', sg.lights.length === 1 && sg.lights[0].x === 150 && sg.lights[0].r === 850, sg.lights);
+ok('a hidden map\'s walls do nothing', W.sightOf(withWalls([seg('w001')], [], true), grid, [], {}).walls.length === 0);
+ok('a map moved and scaled moves its walls', JSON.stringify(W.sightOf([Object.assign({}, M, { x: 50, y: 20, scale: 2, walls: [seg('w001')] })], grid, [], {}).walls[0]) === '[250,20,250,2020]');
+ok('a line through a wall is stopped; one ending on it or beside it isn\'t', W.blocked([[100, 0, 100, 1000]], 50, 50, 150, 50) && !W.blocked([[100, 0, 100, 1000]], 50, 50, 100, 50) && !W.blocked([[100, 0, 100, 500]], 50, 600, 150, 600));
+ok('a line through the corner where two walls meet is stopped', W.blocked([[100, 0, 100, 100], [100, 100, 200, 100]], 50, 150, 150, 50));
+
+// reveal with sight: a 2000 × 1000 map (16 px cells, 125 × 63), fogged all over, reveal on at 9 m
+const cellsOf = F.cells(M), N = cellsOf.w * cellsOf.h, allFog = F.encode(new Array(N).fill(1));
+const rv = { [M.id]: { m: 9, dv: true } };
+const clearAt = (fog, px, py) => { const b = fog[M.id] ? F.decode(fog[M.id], N) : new Array(N).fill(0); return b[Math.floor(py / cellsOf.c) * cellsOf.w + Math.floor(px / cellsOf.c)] === 0; };
+// a wall at x = 500 from top to bottom, with a door in it from y 400 to 600; the hero stands at square (3, 4): its middle 350, 450
+const wallSegs = st => [{ i: 'w001', a: [500, 0, 500, 400], k: 'w' }, { i: 'd001', a: [500, 400, 500, 600], k: 'd', s: st }, { i: 'w002', a: [500, 600, 500, 1000], k: 'w' }];
+const hero = [{ id: 'charaaaaaaaaaaa', x0: 3, y0: 4, x1: 3, y1: 4, sz: 1, dv: 0 }];
+const run = (st, ls, tls, set) => { const maps = withWalls(wallSegs(st), ls); return F.reveal({ [M.id]: allFog }, maps, grid, set || rv, hero, W.sightOf(maps, grid, [{ k: 'c', id: 'charaaaaaaaaaaa', x: 3, y: 4, sz: 1 }], tls || {})).fog; };
+let fg = run('c');
+ok('a closed door: the hero\'s side clears, the far room (6 m away, inside 9 m) stays fogged', clearAt(fg, 350, 450) && clearAt(fg, 450, 450) && !clearAt(fg, 750, 450), [clearAt(fg, 350, 450), clearAt(fg, 750, 450)]);
+fg = run('o');
+ok('the door open: the far room clears through it', clearAt(fg, 750, 450) && !clearAt(fg, 750, 100), [clearAt(fg, 750, 450), clearAt(fg, 750, 100)]);
+fg = run('n');
+ok('without walls it clears the radius as before', (() => { const r = F.reveal({ [M.id]: allFog }, withWalls([]), grid, rv, hero, W.sightOf(withWalls([]), grid, [], {})).fog, o = F.reveal({ [M.id]: allFog }, withWalls([]), grid, rv, hero).fog; return r[M.id] === o[M.id]; })());
+// a lit room behind the door, 25 m away: its light shows once the door opens
+const far = [{ i: 'l001', x: 1700, y: 500, b: 3, d: 4.5 }];
+fg = run('c', far);
+ok('a light behind a closed door shows nothing', !clearAt(fg, 1700, 500));
+fg = run('o', far);
+ok('the door open: the lit spot 25 m away clears (the hero sees it through the door)', clearAt(fg, 1700, 500) && !clearAt(fg, 1300, 100), [clearAt(fg, 1700, 500)]);
+fg = run('c', [], {}, { [M.id]: { m: 1.5, dv: true } });
+ok('(a 1.5 m setting alone: 5 m away stays fogged)', !clearAt(fg, 350, 950));
+fg = run('c', [], { charaaaaaaaaaaa: { b: 15, d: 15 } }, { [M.id]: { m: 1.5, dv: true } });
+ok('a hero\'s own torch reaches further than the setting, but not through the wall', clearAt(fg, 350, 950) && !clearAt(fg, 750, 450), [clearAt(fg, 350, 950), clearAt(fg, 750, 450)]);
+ok('a hidden map is never revealed', F.reveal({ [M.id]: allFog }, withWalls(wallSegs('o'), [], true), grid, rv, hero, { walls: [], lights: [{ x: 1, y: 1, r: 100 }] }).changed === false);
+
+console.log(fails ? fails + ' FAILED' : 'ALL PASS');
+process.exit(fails ? 1 : 0);

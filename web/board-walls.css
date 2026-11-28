@@ -1,0 +1,42 @@
+/* Walls, doors and light on the map board (#481; web/board-walls.js). World space inside #bworld, so panning and zooming
+   move them with the map. --iz (1 / zoom) keeps the lines and door marks a steady size on screen. Nothing animates. */
+.bwalls{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+.bw{stroke-linecap:round;stroke-width:calc(3px * var(--iz,1));opacity:.75}
+.bwalls.editing .bw{opacity:1;stroke-width:calc(4px * var(--iz,1))}
+.bw.kw{stroke:#2B1D12}
+.bw.kd{stroke:#C27A1F;stroke-width:calc(6px * var(--iz,1))}
+.bw.kd.so{stroke-dasharray:calc(6px * var(--iz,1)) calc(6px * var(--iz,1))}
+.bw.kd.sl{stroke:#8C1D18}
+.bw.kn{stroke:#3F7FA8;stroke-dasharray:calc(10px * var(--iz,1)) calc(5px * var(--iz,1))}
+.bw.hid{opacity:.35}
+.bw.sel{stroke:#E2B04A;stroke-width:calc(7px * var(--iz,1));opacity:1}
+.bw.draft{fill:none;stroke-dasharray:calc(8px * var(--iz,1)) calc(5px * var(--iz,1));opacity:1}
+.bwdot{fill:#E2B04A;stroke:#2B1D12;stroke-width:calc(2px * var(--iz,1));r:calc(7px * var(--iz,1))}
+.blight{pointer-events:none}
+.blight.dim{fill:rgba(255,214,120,.10);stroke:rgba(226,176,74,.9);stroke-width:calc(2px * var(--iz,1));stroke-dasharray:calc(6px * var(--iz,1)) calc(4px * var(--iz,1))}
+.blight.dim.sel{stroke:#E2B04A;stroke-width:calc(4px * var(--iz,1))}
+.blight.dim.tok{fill:rgba(255,214,120,.06)}
+.blight.bright{fill:rgba(255,214,120,.22);stroke:none}
+.bdoors{position:absolute;left:0;top:0;width:0;height:0;overflow:visible}
+.bdoor,.bwh{position:absolute;left:0;top:0;padding:0;border:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
+  -webkit-touch-callout:none}
+.bdoor{width:max(calc(44px * var(--iz,1)),calc(var(--sq,100px) * .5));height:max(calc(44px * var(--iz,1)),calc(var(--sq,100px) * .5));margin:calc(max(calc(44px * var(--iz,1)),calc(var(--sq,100px) * .5)) / -2) 0 0 calc(max(calc(44px * var(--iz,1)),calc(var(--sq,100px) * .5)) / -2);
+  display:grid;place-items:center;border-radius:28%;background:color-mix(in srgb,var(--surface,#F6EEDD) 92%,transparent);box-shadow:0 0 0 calc(2px * var(--iz,1)) #C27A1F,0 calc(2px * var(--iz,1)) calc(6px * var(--iz,1)) rgba(0,0,0,.3);
+  font-size:max(calc(22px * var(--iz,1)),calc(var(--sq,100px) * .26));line-height:1;transition:background-color var(--t-small,160ms) ease}
+.bdoor > span{display:block;transform:scale(1);transition:transform var(--t-press,120ms) var(--ease-out,ease)}
+.bdoor:active > span{transform:scale(.9)}
+.bdoor.so{background:color-mix(in srgb,#C27A1F 22%,var(--surface,#F6EEDD));box-shadow:0 0 0 calc(2px * var(--iz,1)) #C27A1F}
+.bdoor.so > span{opacity:.6}
+.bdoor.sl{box-shadow:0 0 0 calc(2px * var(--iz,1)) #8C1D18,0 calc(2px * var(--iz,1)) calc(6px * var(--iz,1)) rgba(0,0,0,.3)}
+.bdoor.hid{opacity:.5}
+.bdoor:focus-visible,.bwh:focus-visible{outline:none;box-shadow:0 0 0 calc(3px * var(--iz,1)) var(--focus,#3F7FA8),0 0 0 calc(6px * var(--iz,1)) var(--surface,#fff)}
+@media (hover:hover) and (pointer:fine){ .bdoor:hover{background:var(--surface,#F6EEDD);box-shadow:0 0 0 calc(3px * var(--iz,1)) #C27A1F} .bwh:hover{background:#F2C668} }
+.bwh{width:calc(44px * var(--iz,1));height:calc(44px * var(--iz,1));margin:calc(-22px * var(--iz,1)) 0 0 calc(-22px * var(--iz,1));border-radius:50%;background:#E2B04A;
+  box-shadow:0 0 0 calc(3px * var(--iz,1)) #2B1D12;opacity:.9;touch-action:none;cursor:grab}
+.bwh:active{cursor:grabbing}
+.bwlist{flex-wrap:nowrap}
+.bwtl{display:inline-flex;align-items:center;gap:6px;padding:0 6px;min-height:44px;font-weight:700;font-size:.9375rem;white-space:nowrap}
+.bwtl span{max-width:12em;overflow:hidden;text-overflow:ellipsis}
+.bwtl select{font:inherit;font-size:16px;min-height:40px;border-radius:10px;border:1px solid var(--line,#ccc);background:var(--surface,#fff);color:inherit;padding:0 8px}
+.bwtl select:focus-visible{outline:none;box-shadow:0 0 0 3px var(--focus,#3F7FA8)}
+body.walling .bstage{cursor:crosshair}

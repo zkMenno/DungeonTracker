@@ -217,7 +217,12 @@
     "askEmpty": "Ask for saves: no tokens inside",
     "askGone": "Answering or ending saves that ended or were replaced",
     "askBusy": "Asking for saves: another one is still open",
-    "sizeNotYours": "Map board: a player tries to resize someone else’s token"
+    "sizeNotYours": "Map board: a player tries to resize someone else’s token",
+    "wallDm": "Text: Only the DM can change walls, or lock an…",
+    "doorLocked": "Text: Locked. Only the DM can open this door.",
+    "noDoor": "Text: That door isn’t there any more.",
+    "wallsFull": "Text: A map holds at most 400 walls and 40 lig…",
+    "tlightNotYours": "Text: You can light your own character’s token…"
   },
   "boardLink": {
     "_": "Board link: a shared tablet opens the table's board with the DM's 8-letter code (shown \"ABCD EFGH\") (no account)",
