@@ -121,7 +121,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await a.waitForFunction(() => !document.querySelector('#ccask'));
   const playOf = async () => (await call(a, '/api/collections/play/records?filter=' + encodeURIComponent('character="' + a.cid + '"'))).j.items[0].state;
   // the DM takes 7 from Pip on the board (the play record must hold Bless first)
-  for (let i = 0; i < 30 && (await playOf()).conc !== 'Bless'; i++) await a.waitForTimeout(300);
+  await watch.saved(a);   // this save is on the server (#439: the server's old copy could already match)
   ok('the DM takes 7 from Pip on the board', (await call(d, '/api/board/hp', { table: tid, character: a.cid, delta: -7 })).s === 200);
   ok('the server notes a concentration check, DC 10', (await playOf()).cc && (await playOf()).cc.slice(-1)[0].dc === 10, (await playOf()).cc);
   await a.waitForSelector('#ccask', { timeout: 10000 }).catch(() => {});
@@ -141,7 +141,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('the card is gone once answered', !(await a.$('#ccask')));
   // ✍️ I rolled it, a typed 2 (+ bonus): Bless ends
   await a.evaluate(() => { S.conc = 'Bless'; S.cc = []; S.hp = 30; save(); paintVitals(); });
-  for (let i = 0; i < 30 && (await playOf()).conc !== 'Bless'; i++) await a.waitForTimeout(300);
+  await watch.saved(a);   // this save is on the server (#439: the server's old copy could already match)
   ok('the DM takes 9 more', (await call(d, '/api/board/hp', { table: tid, character: a.cid, delta: -9 })).s === 200);
   await a.waitForSelector('#ccask', { timeout: 10000 }).catch(() => {});
   if (await a.$('#ccask .mine')) {
@@ -151,7 +151,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     const r2 = await a.evaluate(() => ({ tot: checkRoll.t.pick + checkRoll.bonus, conc: S.conc }));
     ok('"I rolled it" with a 2 (' + r2.tot + ' vs DC 10): Bless ends', r2.tot < 10 && r2.conc === null, r2);
     await a.evaluate(() => closeRoll());
-    for (let i = 0; i < 30 && (await playOf()).conc; i++) await a.waitForTimeout(300);
+    await watch.saved(a);   // this save is on the server (#439: the server's old copy could already match)
     ok('the ended concentration reaches the server', (await playOf()).conc === null || (await playOf()).conc === undefined, (await playOf()).conc);
   } else ok('"I rolled it" is offered on the card', false);
   // damage on the sheet itself: 24 → DC 12; Skip keeps the spell
@@ -167,7 +167,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await a.evaluate(() => { S.hp = 40; save(); paintVitals(); });
   // Pip's own board: the banner points to the sheet
   await a.evaluate(() => { S.conc = 'Bless'; S.cc = [{ dc: 11, sp: 'Bless', at: Date.now() }]; save(); });
-  for (let i = 0; i < 30 && !((await playOf()).cc || []).length; i++) await a.waitForTimeout(300);
+  await watch.saved(a);   // this save is on the server (#439: the server's old copy could already match)
   await openBoard(a);
   await a.waitForSelector('#ccnote', { timeout: 8000 }).catch(() => {});
   cc = await a.evaluate(() => (document.querySelector('#ccnote') || {}).textContent || '');
