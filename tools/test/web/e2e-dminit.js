@@ -21,7 +21,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   };
   const player = async (email, link) => {
     const p = await signUp(email);
-    await p.fill('#add input[name=url]', link); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals'); await p.waitForTimeout(800);
+    await p.fill('#add input[name=url]', link); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals'); await watch.saved(p);   // the new sheet's first save is in
     p.cid = await p.evaluate(() => window.SHEET.character.id); p.name = await p.evaluate(() => DATA.name); return p;
   };
   const a = await player('di1'+t+'@example.test', 'https://www.dndbeyond.com/characters/900000002');   // Pip
@@ -37,7 +37,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     await p.waitForFunction(() => SR.table && SR.table.kind === 'code' && SR.unsub, null, { timeout: 10000 }).catch(() => {});
     await p.evaluate(() => goTab(TABS[0][0]));
   }
-  await d.reload(); await d.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d, 'combat'); await d.waitForTimeout(800);
+  await d.reload(); await d.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d, 'combat'); await d.waitForSelector('#dmfight'); await watch.still(d);   // the table's turn order is drawn
   await d.click('#dmfight');
   const waitFight = p => p.waitForFunction(() => TR.turns && TR.turns.since, null, { timeout: 6000 }).then(() => true, () => false);
   ok('New fight reaches both sheets', await waitFight(a) && await waitFight(h));
@@ -95,11 +95,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('Pip then rolls on the sheet: his roll (' + pipRolled + ') replaces the typed 14', await d.evaluate(([c, v]) => (document.querySelector('[data-initedit="' + c + '"]') || {}).textContent === String(v), [a.cid, pipRolled]));
 
   // the DM screen at phone width
-  await d.setViewportSize({ width: 390, height: 844 }); await d.waitForTimeout(200);
-  await d.evaluate(() => document.querySelector('#dmturns').scrollIntoView()); await d.waitForTimeout(150);
+  await d.setViewportSize({ width: 390, height: 844 }); await watch.still(d);
+  await d.evaluate(() => document.querySelector('#dmturns').scrollIntoView()); await watch.still(d);
   ok('390 px: the turn order fits (nothing sideways)', await d.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await d.screenshot({ path: watch.shot('dminit-order-390-dark.png') });
-  await d.emulateMedia({ colorScheme: 'light' }); await d.waitForTimeout(150);
+  await d.emulateMedia({ colorScheme: 'light' }); await watch.still(d);
   await d.screenshot({ path: watch.shot('dminit-order-390-light.png') });
 
   ok('no page errors', !a.errs.length && !h.errs.length && !d.errs.length, { a: a.errs, h: h.errs, d: d.errs });

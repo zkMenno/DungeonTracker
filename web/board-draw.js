@@ -134,7 +134,7 @@
   }
   function placeLabel() {
     const r = st.ruler; if (!r || !r.lab) return;
-    const v = B.view.get(); r.lab.style.transform = 'translate(' + (r.b.x * v.z + v.x) + 'px,' + (r.b.y * v.z + v.y - 28) + 'px) translate(-50%,-100%)';
+    const p = B.geom.toScreen(r.b.x, r.b.y); r.lab.style.transform = 'translate(' + p.x + 'px,' + (p.y - 28) + 'px) translate(-50%,-100%)';   // (a turned map in minis mode, #478)
   }
   function endRuler() {
     const r = st.ruler; st.ruler = null; if (!r) return;

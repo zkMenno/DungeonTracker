@@ -40,6 +40,10 @@ s,t = tables(td, pip['id']); check('before verifying: Pip is at no table', s==20
 verify(pip['id']); verify(corwin['id'])
 s,t = tables(td, pip['id']); s2,t2 = tables(te, corwin['id'])
 T = t['tables'][0] if t.get('tables') else {}
+# its own start (#229): the campaign table is the invented D&D Beyond campaign every test's Pip and Corwin join, and an
+# earlier test on the same server may have left someone in its DM seat (portraittest did: then a roll "to the DM"
+# came back shared). Nobody holds the seat here until this test claims it below (what the nightly re-check writes).
+if T.get('id'): req('PATCH','/api/collections/tables/records/'+T['id'],{'dm':'','dm_how':'','dm_ddb_user':0},SU)
 check('verified: Pip and Corwin are at the same campaign table, with both names', s==200 and len(t['tables'])==1 and t2['tables'] and t2['tables'][0]['id']==T.get('id')
     and {pip['id'],corwin['id']} <= {m['character'] for m in T['members']} and T['kind']=='campaign', t)   # (apitest's verified characters in the campaign are there too)
 # A campaign table's name comes from the server's D&D Beyond fetch, never from a player's stored sheet (audit 11 Nov, #46)
