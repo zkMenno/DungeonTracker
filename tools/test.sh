@@ -230,9 +230,11 @@ listening(){ (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 if [ "$part" = sheets ]; then :
 elif [ "$part" = stress ] && [ -x "$PB_BIN" ]; then
   # Its own fresh server, reading D&D Beyond from the stand-in that stress.py starts on DDB_STUB_PORT (slow, broken and
-  # oversized answers besides the saved fixtures), so DDB_FIXTURES is left out for it.
+  # oversized answers besides the saved fixtures), so DDB_FIXTURES is left out for it. Made as every test server is first
+  # (reset with fixtures: the password-only test superuser signs in), then started again on the same database without
+  # the saved answers, pointed at the stand-in, as ddbbusytest does (#472: a plain reset left stress.py no superuser).
   step "server for the stress tests (fresh database, D&D Beyond stand-in on port ${DDB_STUB_PORT:-8097})"
-  ( unset DDB_FIXTURES; export DDB_URL=http://127.0.0.1:${DDB_STUB_PORT:-8097}; bash tools/devserver.sh reset >/dev/null ) && echo started || { echo "SOMETHING FAILED (server)"; exit 1; }
+  bash tools/devserver.sh reset fixtures >/dev/null && ( unset DDB_FIXTURES; export DDB_URL=http://127.0.0.1:${DDB_STUB_PORT:-8097}; bash tools/devserver.sh >/dev/null ) && echo started || { echo "SOMETHING FAILED (server)"; exit 1; }
   t stress "stress (concurrent saves, rolls, turn order, limits, D&D Beyond slow and broken)" python3 tools/test/web/stress.py "$B"
   [ -f "${PB_PID:-/tmp/pb.pid}" ] && kill "$(cat "${PB_PID:-/tmp/pb.pid}")" 2>/dev/null
 elif [ -x "$PB_BIN" ]; then
