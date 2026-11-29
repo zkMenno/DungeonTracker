@@ -10,7 +10,7 @@
 // pins has no such card. Screenshots: the Gear tab at 390 px, light and dark.
 // Run: node tools/test/gear-favs.js (after node tools/build.js).
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, OUT, DIST } = require('./lib');
+const { check, withBrowser, openSheet, still, OUT, DIST } = require('./lib');
 
 const RAW = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'raw', 'sage-trio.json'), 'utf8'));
 const sheet = (name, edit) => { const raw = JSON.parse(JSON.stringify(RAW)); edit(raw.data);
@@ -32,7 +32,7 @@ const pin = async (p, n) => { await tipOf(p, n);
   check('the Pin button can be tapped (nothing on top of it)', top);
   await p.evaluate(() => document.querySelector('.bubble .gpin').click()); await p.waitForSelector('.bubble', { state: 'detached' }); };
 const pinBtn = async (p, n) => { await tipOf(p, n); const r = await p.evaluate(() => { const b = document.querySelector('.bubble .gpin'); return { t: b.textContent, pressed: b.getAttribute('aria-pressed') }; }); await p.evaluate(() => closeTip('now')); return r; };
-const gearTab = p => p.evaluate(() => { closeTip(); showTab('gear'); }).then(() => p.waitForTimeout(250));
+const gearTab = p => p.evaluate(() => { closeTip(); showTab('gear'); }).then(() => still(p));
 
 withBrowser(async browser => {
   for (const theme of ['light', 'dark']) {
@@ -50,7 +50,7 @@ withBrowser(async browser => {
       let c2 = await card(p, '.gearpins');
       const shown = await pinBtn(p, 'Quarterstaff');
       check('"☆ Pin" in the Quarterstaff\'s tooltip pins it: in Favourites, the tooltip then says "★ Pinned"', !!c2 && /Favourites/.test(c2.title) && c2.names[0] === 'Quarterstaff' && shown.pressed === 'true' && shown.t === '★ Pinned', [c2, shown]);
-      await p.reload(); await p.waitForTimeout(900); await gearTab(p);
+      await p.reload(); await p.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('#menubtn')); await gearTab(p);   // the sheet has drawn again
       c2 = await card(p, '.gearpins');
       check('a reload keeps the pin', !!c2 && c2.names[0] === 'Quarterstaff', c2);
       await pin(p, 'Quarterstaff');
