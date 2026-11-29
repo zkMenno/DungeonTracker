@@ -354,7 +354,7 @@ function offWall(ws, px, py, fx, fy) {
 // All the work one call may do, in wall checks (cells looked at and angle bins filled count a quarter each). Past it
 // the rest stays fogged this time and the next move or tap goes on from there. Spent in order of what matters: where
 // each hero stands now, then the lit cells they see from there, then the squares their paths crossed (last first).
-// And a clock: at most WORK_MS a call, whatever the server's load (a slow call holds the table's other saves, which
+// And a clock: about WORK_MS a call (checked every row and view, so up to ~0.09 s past it on goja at the limits), whatever the server's load (a slow call holds the table's other saves, which
 // queue behind its transaction). Sized on goja (server/board_reveal_speed_test.go): a door tap at a typical table needs
 // about 0.12 s, so the limits only cut big boards, group moves of many heroes and very bright maps.
 const WORK = 1500000, WORK_MS = 150;
