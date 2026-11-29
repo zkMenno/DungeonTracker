@@ -5,7 +5,8 @@
 //   • The screen's save of Goblin 2's 5 damage is held on its way while the DM hits Goblin 1 for 3 on the board: once
 //     it lands, Goblin 1 is still at 17 of 20 on the account and on the screen, and Goblin 2 at 15.
 //   • (#501 item 5) A save whose answer was lost, sent again from a new tab, keeps its first sender id: 5 damage once;
-//     but while the first tab is still open, the new tab sends under its own id (the review's two-open-tabs case).
+//     but while the first tab is still open, the new tab sends under its own id (the review's two-open-tabs case),
+//     and a frozen tab whose id was taken over sends under a fresh one once awake (review round 2).
 //   • A screen that meets the account's fight for the first time (fightOpen's merge with this device's own copy)
 //     sends the version it read: a board hit landing before that save keeps its damage too.
 // Screenshot: fightsaves-screen.png in $OUT.
@@ -144,7 +145,33 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
     const own5 = await m.evaluate(() => sessionStorage.getItem('dm-foes-src'));
     ok('…a new tab, the first still open, sends under its own id', b5.src !== sent5[0].src && b5.src === own5, [sent5[0].src, b5.src, own5]);
     await n.unroute('**/api/foes/fight');
-    ok('no page errors', !d.errs.length && !db.errs.length && !n.errs.length && !m.errs.length, d.errs.concat(db.errs, n.errs, m.errs));
+    ok('(the first tab\'s change lands too, then it closes)', await watch.until(n, () => !Object.values((JSON.parse(localStorage.getItem('dm-foes-sync') || '{}').f) || {}).some(x => x.dirty), null, 30000));
+    const nerrs = n.errs.slice(); await n.close();
+
+    // ── 6. A tab frozen in the background (phones) can't answer: a new tab takes its id over, and the frozen tab, once
+    // awake, sends its unsent change under a fresh id, so the server never skips the new tab's saves (review round 2)
+    await dmTab(m, 'combat'); await m.waitForFunction(() => document.querySelectorAll('.foerow').length >= 2, null, { timeout: 15000 });
+    const sent6 = [], { atAccount: at6 } = await lost(m, sent6, true), mid = await m.evaluate(() => sessionStorage.getItem('dm-foes-src'));
+    await m.evaluate(() => document.querySelectorAll('.foerow .foehead')[1].click());   // Goblin 2
+    await m.fill('#foeamt', '1'); await m.click('[data-foehurt]');
+    ok('(the tab\'s hit reached the account, its answer lost, its change still unsent)', await within(at6, 15000) === 200 && await dirty(m) && sent6[0].src === mid, [sent6[0] && sent6[0].src, mid]);
+    // frozen: the tab's main thread waits on a request the test holds (DevTools' freeze still lets a page answer in
+    // headless Chromium); it runs nothing, so it can't answer the ask, as a phone's frozen background tab
+    let thaw; const thawed = new Promise(r => { thaw = r; }); let held6; const isHeld = new Promise(r => { held6 = r; });
+    await m.route('**/__frozen', async r => { held6(); await thawed; r.fulfill({ status: 200, body: 'ok' }); });
+    const frozen = m.evaluate(() => { const x = new XMLHttpRequest(); x.open('GET', '/__frozen', false); x.send(); });
+    await isHeld;
+    const k = await page();
+    const resent6 = k.waitForRequest(r => /\/api\/foes\/fight$/.test(r.url()) && r.method() === 'POST', { timeout: 20000 });
+    await k.goto(B + '/dm.html'); await k.waitForSelector('#dmturns', { state: 'attached' });
+    const r6 = await resent6, b6 = r6.postDataJSON(); await r6.response();
+    ok('…a new tab, the first one frozen (no answer), takes its id over and marks it taken', b6.src === mid && await k.evaluate(id => !!localStorage.getItem('dm-foes-taken-' + id), mid), [mid, b6.src]);
+    await m.unroute('**/api/foes/fight'); thaw(); await frozen; await m.unroute('**/__frozen');
+    const woke = m.waitForRequest(r => /\/api\/foes\/fight$/.test(r.url()) && r.method() === 'POST', { timeout: 20000 });
+    await m.evaluate(() => dispatchEvent(new Event('online')));   // (its retry, now rather than after the back-off)
+    const w6 = (await woke).postDataJSON(), mnow = await m.evaluate(() => sessionStorage.getItem('dm-foes-src'));
+    ok('…and the frozen tab, awake, sends under a fresh id of its own', w6.src !== mid && w6.src === mnow, [mid, w6.src, mnow]);
+    ok('no page errors', !d.errs.length && !db.errs.length && !nerrs.length && !m.errs.length && !k.errs.length, d.errs.concat(db.errs, nerrs, m.errs, k.errs));
     await call('/api/tables/delete', { table: tid });
   } catch (e) { process.exitCode = 1; console.log('FAIL ' + (e && e.stack || e)); }
   finally { await b.close(); }

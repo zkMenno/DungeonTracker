@@ -310,7 +310,7 @@
     // id, so its stale copy still takes the first tab's changes (batch w review). An unsent change keeps the id it was
     // first sent under (x.src, saved with it): a new tab that sends it again after a lost answer is the same sender,
     // or the server would lay that first send's damage on it a second time (#501 item 5).
-    const SRC = (() => { const mk = () => Math.random().toString(36).slice(2, 12).padEnd(6, '0');
+    let SRC = (() => { const mk = () => Math.random().toString(36).slice(2, 12).padEnd(6, '0');
       try { let s = sessionStorage.getItem('dm-foes-src'); if (!/^[a-z0-9]{4,16}$/.test(s || '')) { s = mk(); sessionStorage.setItem('dm-foes-src', s); } return s; } catch (_) { return mk(); } })();
     // …but only when the tab that owned the id is gone (review of #501 item 5): while that tab is still open it keeps
     // sending under its id, and a second tab using it too would make the server skip the first tab's later changes,
@@ -321,9 +321,20 @@
     const bc = (() => { try { const c = new BroadcastChannel('dm-foes-src'); c.onmessage = e => { const m = e.data || {}; if (m.q === SRC) c.postMessage({ a: SRC }); }; return c; } catch (_) { return null; } })();
     const isOpen = id => !bc ? Promise.resolve(true) : new Promise(res => { let t = 0; const on = e => { if ((e.data || {}).a === id) { clearTimeout(t); bc.removeEventListener('message', on); res(true); } };
       bc.addEventListener('message', on); t = setTimeout(() => { bc.removeEventListener('message', on); res(false); }, 500); bc.postMessage({ q: id }); });
+    // A tab that takes an id over marks it taken (its own key, dm-foes-taken-<id>: dm-foes-sync is written whole by
+    // every tab, #504). A tab that was frozen in the background (phones do this; so does the back/forward cache) can't
+    // answer the ask, so it may wake to find its id taken: it then takes a fresh id before it sends, so at worst its
+    // first send's damage counts twice, as before #501, never lost (review round 2). Both tabs open: the second sends
+    // under its own id, and the same counts-twice case stands. Marks older than 14 days are dropped on start.
+    const TAKEN = 'dm-foes-taken-';
+    const taken = id => { try { return !!localStorage.getItem(TAKEN + id); } catch (_) { return false; } };
+    try { for (const k of Object.keys(localStorage)) if (k.startsWith(TAKEN) && !(Date.now() - (+localStorage.getItem(k) || 0) < 14 * 864e5)) localStorage.removeItem(k); } catch (_) {}
+    const fresh = () => { SRC = Math.random().toString(36).slice(2, 12).padEnd(6, '0'); try { sessionStorage.setItem('dm-foes-src', SRC); } catch (_) {} };
     async function srcOf(x){
-      if (!goodId(x.src) || x.src === SRC) return SRC;
+      const was = SRC; if (taken(SRC)) fresh();   // this tab's id was taken over while it slept (its old mark stays)
+      if (!goodId(x.src) || x.src === was) { x.src = SRC; keep(); return SRC; }   // this tab's own change
       if (await isOpen(x.src)) { x.src = SRC; keep(); return SRC; }   // asked each time: a reloaded tab gets its old id back
+      try { localStorage.setItem(TAKEN + x.src, String(Date.now())); } catch (_) {}
       return x.src;
     }
     // the fight from the account becomes this device's (and the screen's, if this table is open)
