@@ -8,7 +8,8 @@
 //     "9 m (6 squares)" (1.5 m a square, a diagonal step counts one square as in the 2024 rules). Only on this screen.
 //     Between tokens at different heights (#479) the larger of the squares across and the squares up or down
 //     counts, "9 m (6 squares, 4.5 m up)".
-//     On a hex map it counts hexes, "9 m (6 hexes)"; with no grid it reads the straight line in metres (#480).
+//     On a hex map it counts hexes, "9 m (6 hexes)", heights too (#493); with no grid it reads the straight line in
+//     metres (#480), through the air between different heights (#493).
 //   • Ping: a tap with the Ping tool, or a finger (or the mouse) held still on the empty map without a tool, shows a
 //     pulse on every board of the table and the tablet in the pinger's colour, for about 2 s.
 //   • Draw and Arrow: a free line or a straight arrow in the drawer's colour (their token's ring; the DM's red), on every
@@ -23,6 +24,31 @@
 // Globals: none (one closure). Needs window.BOARD with pointer and draw (web/board.js); without them it does nothing.
 (() => {
   'use strict';
+  // The ruler's readout from a to b (world px, each with h: its height in metres, #479). g: the grid, GR: BOARD_GRID,
+  // sq: a square's side in px. Squares: both ends at square centres, a diagonal step is one square (2024 rules); with
+  // heights the larger of the steps across and the 1.5 m steps up or down counts. Hexes (#480) the same, in hexes
+  // (#493). No grid: the straight line in metres, the height in it too (#493). → {n: steps, text}.
+  // Pure and above the page's guard, so tools/test/board-ruler.js runs it in node.
+  function rulerText(g, GR, sq, a, b) {
+    const k = GR.type(g), u = p => ({ x: (p.x - g.ox) / g.sq, y: (p.y - g.oy) / g.sq }), r1 = v => Math.round(v * 10) / 10;
+    const dh = (Number(b.h) || 0) - (Number(a.h) || 0), hm = r1(Math.abs(dh));   // (texts stay whole keys: tools/text.js)
+    if (k === 'n') {   // no grid: metres, straight through the air
+      const m = r1(Math.hypot(GR.pointDist(u(a), u(b), g) * 1.5, dh));
+      return { n: 0, text: dh > 0 ? '{{plain:board.draw.measureFreeUp m=' + m + ' h=' + hm + '}}' : dh < 0 ? '{{plain:board.draw.measureFreeDown m=' + m + ' h=' + hm + '}}' : '{{plain:board.draw.measureFree m=' + m + '}}' };
+    }
+    const flat = GR.hex(g) ? GR.pointDist(u(a), u(b), g) : Math.round(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) / sq);
+    const n = Math.max(flat, Math.round(Math.abs(dh) / 1.5)), m = r1(n * 1.5);
+    if (GR.hex(g)) {
+      if (dh && n === 1) return { n, text: dh > 0 ? '{{plain:board.draw.measureHexOneUp h=' + hm + '}}' : '{{plain:board.draw.measureHexOneDown h=' + hm + '}}' };
+      if (dh) return { n, text: dh > 0 ? '{{plain:board.draw.measureHexUp m=' + m + ' n=' + n + ' h=' + hm + '}}' : '{{plain:board.draw.measureHexDown m=' + m + ' n=' + n + ' h=' + hm + '}}' };
+      return { n, text: n === 1 ? '{{plain:board.draw.measureHexOne}}' : '{{plain:board.draw.measureHex m=' + m + ' n=' + n + '}}' };
+    }
+    if (dh && n === 1) return { n, text: dh > 0 ? '{{plain:board.draw.measureOneUp h=' + hm + '}}' : '{{plain:board.draw.measureOneDown h=' + hm + '}}' };
+    if (dh) return { n, text: dh > 0 ? '{{plain:board.draw.measureUp m=' + m + ' n=' + n + ' h=' + hm + '}}' : '{{plain:board.draw.measureDown m=' + m + ' n=' + n + ' h=' + hm + '}}' };
+    if (n === 1) return { n, text: '{{plain:board.draw.measureOne}}' };
+    return { n, text: '{{plain:board.draw.measure m=' + m + ' n=' + n + '}}' };
+  }
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { rulerText }; return; }
   const B = window.BOARD; if (!B || !B.draw || !B.pointer) return;
   const $ = s => document.querySelector(s);
   const REDUCE = matchMedia('(prefers-reduced-motion: reduce)');
@@ -122,22 +148,7 @@
       if (p.x >= a.x && p.x < a.x + w && p.y >= a.y && p.y < a.y + w) return Number(t.h) || 0; }
     return 0;
   }
-  // squares between two points snapped to square centres: a diagonal step is one square (2024 rules); with heights
-  // (#479, a: from, b: to, each with h in metres) the larger of the squares across and the squares up or down counts
-  function measure(a, b) {
-    const g = S().grid, k = GR.type(g), u = p => ({ x: (p.x - g.ox) / g.sq, y: (p.y - g.oy) / g.sq });
-    // hex and no-grid rulers (#480) count the flat distance only; heights (#479) count on squares (batch y: a follow-up)
-    if (k === 'n') return { n: 0, text: '{{plain:board.draw.measureFree m=' + Math.round(GR.pointDist(u(a), u(b), g) * 1.5 * 10) / 10 + '}}' };   // no grid (#480): metres
-    if (GR.hex(g)) { const n = GR.pointDist(u(a), u(b), g);   // hexes (#480)
-      return { n, text: n === 1 ? '{{plain:board.draw.measureHexOne}}' : '{{plain:board.draw.measureHex m=' + Math.round(n * 1.5 * 10) / 10 + ' n=' + n + '}}' }; }
-    const sq = sqPx(), flat = Math.round(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) / sq);
-    const dh = (Number(b.h) || 0) - (Number(a.h) || 0), n = Math.max(flat, Math.round(Math.abs(dh) / 1.5));
-    const m = Math.round(n * 1.5 * 10) / 10, hm = Math.round(Math.abs(dh) * 10) / 10;
-    if (dh && n === 1) return { n, text: dh > 0 ? '{{plain:board.draw.measureOneUp h=' + hm + '}}' : '{{plain:board.draw.measureOneDown h=' + hm + '}}' };
-    if (dh) return { n, text: dh > 0 ? '{{plain:board.draw.measureUp m=' + m + ' n=' + n + ' h=' + hm + '}}' : '{{plain:board.draw.measureDown m=' + m + ' n=' + n + ' h=' + hm + '}}' };
-    if (n === 1) return { n, text: '{{plain:board.draw.measureOne}}' };
-    return { n, text: '{{plain:board.draw.measure m=' + m + ' n=' + n + '}}' };
-  }
+  const measure = (a, b) => rulerText(S().grid, GR, sqPx(), a, b);
   function paintRuler() {
     const r = st.ruler, L = layer(); if (!r || !L) return;
     if (!r.svg) {
