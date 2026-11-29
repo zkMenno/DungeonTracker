@@ -275,11 +275,13 @@ onRecordRequestOTPRequest((e) => {
   // A to Z lowercased only, as server/email_case.go and SQLite's lower() do, so a new account is found again as typed (#451)
   const email = String((e.requestInfo().body || {}).email || "").trim().replace(/[A-Z]/g, c => c.toLowerCase());
   // an account saved with capitals: PocketBase's exact lookup missed it, so it isn't made a second time below (#451)
+  // PocketBase reads the address under any spelling ("Email", "e_mail", "E-MAIL") and any application/json… type, but
+  // this hook (and its mail budget) only under "email": anything else is refused, the same for every address, so a
+  // code can't go out uncounted and the answer can't tell who has an account (#501 item 3 and its review). The app
+  // always sends "email"; server/email_case.go renames "Email" or "EMAIL" to it first.
+  if (!email) throw new BadRequestError("{{plain:server.account.thatDoesnTLook}}");
   if (!e.record && email) e.record = require(`${__hooks}/mail_utils.js`).findAnyCase(email);
-  // the address the budget counts: the account PocketBase found when the body's "email" is empty. PocketBase reads the
-  // key in any spelling ("Email", "e_mail", "E-MAIL") and any application/json… type, and mails only an account it
-  // found, so this counts every code it sends whatever the body looked like (#501 item 3, review)
-  const budgetAddr = email || (e.record ? e.record.email() : "");
+  const budgetAddr = email;
   if (budgetAddr) {
     // the email budget (mail_utils.js allowMail): per address (normalised), per day for everyone, new addresses per
     // hour. Anyone can ask codes for any address, so a full address can hold up a stranger's sign-in for an hour.
