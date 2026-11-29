@@ -406,7 +406,7 @@
   // upload takes (4096 px a side, 8 megapixels; WebP, else JPEG) so a 40 MB export still goes in, and sent to the map
   // upload with the file's walls, doors, lights and grid (the "vtt" part, before the picture). The board's grid then
   // follows the file's (the first map), or the new map is scaled to the board's squares (another map is there).
-  const VTT = /\.(?:dd2vtt|uvtt|df2vtt)$/i, VTT_MAX = 25 * 1024 * 1024, BODY_MAX = 10 * 1024 * 1024, EDGE = 4096, PIXELS = 8e6;
+  const VTT = /\.(?:dd2vtt|uvtt|df2vtt)$/i, VTT_MAX = 25 * 1024 * 1024, DATA_MAX = 2 * 1024 * 1024, BODY_MAX = 10 * 1024 * 1024, EDGE = 4096, PIXELS = 8e6;
   const isVtt = f => !!f && VTT.test(f.name || '');
   function b64bytes(s) {   // base64 → bytes, in slices (a 40 MB string at once can fail on a phone)
     const clean = s.replace(/^data:[^,]*,/, '').replace(/\s+/g, ''), out = new Uint8Array(Math.floor(clean.length * 3 / 4));
@@ -431,6 +431,7 @@
       c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); if (bmp.close) bmp.close();
       const data = JSON.stringify({ format: j.format, resolution: j.resolution, line_of_sight: j.line_of_sight || [], objects_line_of_sight: j.objects_line_of_sight || [], portals: j.portals || [], lights: j.lights || [] });
       j = null;
+      if (new Blob([data]).size >= DATA_MAX) { st.ctx.toast('{{plain:board.walls.vttTooMuch}}', 'bad'); return; }   // the server's limit on what comes besides the picture (board_vtt.go vttMaxBytes)
       let pic = null;
       for (const q of [0.9, 0.8, 0.7]) {
         pic = await blobOf(c, 'image/webp', q);

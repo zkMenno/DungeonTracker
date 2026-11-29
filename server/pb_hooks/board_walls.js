@@ -21,7 +21,7 @@
 // {w: map, id: "w*", wa: the segments it put in, wr: the segments it took out, by, x: stamp}. Only the DM-like steps a
 // wall edit or a tap that locked or unlocked a door; anyone who may tap doors steps a plain open or close.
 
-const MAX_WALLS = 400, MAX_LIGHTS = 40, MAX_TLIGHTS = 60, MAX_EDIT = 400, MAX_R = 60, ENTRY_BYTES = 4000, M_PER_SQ = 1.5;
+const MAX_WALLS = 400, MAX_LIGHTS = 40, MAX_TLIGHTS = 60, MAX_EDIT = 400, MAX_R = 60, PLAYER_R = 24, ENTRY_BYTES = 4000, M_PER_SQ = 1.5;
 const KINDS = ["w", "d", "n"], DOOR = ["o", "c", "l"];
 const segId = s => typeof s === "string" && /^[a-z0-9]{4,8}$/.test(s);
 const tokId = s => typeof s === "string" && /^[a-z0-9]{1,20}$/i.test(s);
@@ -96,6 +96,11 @@ function tapDoor(list, id, s, may) {
   return { list: next, from, to: s };
 }
 
+// Whether a wall or light edit may let heroes see more (so the fog is revealed again; 29 Nov review: skip it when it
+// can't): a light added or changed, or a segment that stopped sight taken out (removed, or changed: a wall made a
+// window, a door opened or moved). Walls only added, lights only removed: nothing more shows.
+const stops = s => s && (s.k === "w" || (s.k === "d" && s.s !== "o"));
+const showsMore = (wallsTook, lightsEdit) => (wallsTook || []).some(stops) || !!(lightsEdit && ((lightsEdit.add && lightsEdit.add.length) || (lightsEdit.set && lightsEdit.set.length)));
 // History entries (stamp: any number that tells two taps of the same door apart on the page)
 const doorEntry = (mapId, id, from, to, by, stamp) => ({ w: mapId, id: "w" + id, d: id, o: from, t: to, by: String(by || ""), x: stamp });
 // a wall edit's entry, or null when it's too big to keep (it then isn't undoable; Redo still clears)
@@ -122,14 +127,20 @@ function stepEntry(dir, e, list, isDm) {
   return { list: next };
 }
 
-// The token lights (boards.tlights): one token's light set ({b, d}) or put out (null). tokens: the board's. → the new map
+// The token lights (boards.tlights): one token's light set ({b, d}) or put out (null). tokens: the board's. max: the
+// largest dim radius this sender may set (a player: PLAYER_R, what the page offers them; the DM: 60 m). → the new map
 // {token id: {b, d}} (entries of tokens no longer on the board go). Throws on a bad light or an unknown token.
-function setTLight(had, id, l, tokens) {
+function setTLight(had, id, l, tokens, max) {
   const on = new Set((tokens || []).filter(t => t && tokId(t.id)).map(t => t.id)), out = {};
   for (const k of Object.keys(had && typeof had === "object" && !Array.isArray(had) ? had : {})) if (on.has(k)) { try { out[k] = checkRadius(had[k].b, had[k].d); } catch (_) {} }
   if (!tokId(id) || !on.has(id)) bad("no such token");
   if (l == null) delete out[id];
-  else { if (typeof l !== "object" || Array.isArray(l)) bad("a light is {b, d}"); out[id] = checkRadius(l.b, l.d); }
+  else {
+    if (typeof l !== "object" || Array.isArray(l)) bad("a light is {b, d}");
+    const c = checkRadius(l.b, l.d);
+    if (max != null && c.d > max) bad("a light: at most " + max + " m");   // 29 Nov review: players were let up to 60 m
+    out[id] = c;
+  }
   if (Object.keys(out).length > MAX_TLIGHTS) bad("full");
   return out;
 }
@@ -192,4 +203,4 @@ function wallIndex(walls, size) {
   } };
 }
 
-module.exports = { MAX_WALLS, MAX_LIGHTS, MAX_EDIT, ENTRY_BYTES, checkSeg, checkLight, checkRadius, wallsOf, lightsOf, applyEdit, tapDoor, doorEntry, editEntry, dmOnly, stepEntry, setTLight, sightOf, cuts, blocked, near, wallIndex };
+module.exports = { PLAYER_R, MAX_WALLS, MAX_LIGHTS, MAX_EDIT, ENTRY_BYTES, checkSeg, checkLight, checkRadius, wallsOf, lightsOf, applyEdit, showsMore, tapDoor, doorEntry, editEntry, dmOnly, stepEntry, setTLight, sightOf, cuts, blocked, near, wallIndex };

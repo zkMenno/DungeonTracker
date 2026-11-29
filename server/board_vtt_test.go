@@ -219,3 +219,23 @@ func TestVttUploadParts(t *testing.T) {
 		t.Errorf("a 2 MB data part: %v, want errVttBig", err)
 	}
 }
+
+// a light off the picture is left out, not pulled to its edge (#482 review nit, 29 Nov): the room is 10 × 8 squares
+func TestVttLightsOffPicture(t *testing.T) {
+	var m map[string]any
+	if err := json.Unmarshal(vttData(t, "room.dd2vtt"), &m); err != nil {
+		t.Fatal(err)
+	}
+	at := func(x, y float64) map[string]any {
+		return map[string]any{"position": map[string]any{"x": x, "y": y}, "range": 4}
+	}
+	m["lights"] = []any{at(2, 2), at(-3, 2), at(2, 11), at(10, 8), at(14, -1)}
+	b, _ := json.Marshal(m)
+	o, err := parseVtt(b, 500, 400)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(o.Lights) != 2 || o.LOf != 5 || o.Lights[1]["x"] != 500 || o.Lights[1]["y"] != 400 {
+		t.Errorf("lights at 2,2, off the picture three times and on its far corner: kept %v of %d, want the first and the corner", o.Lights, o.LOf)
+	}
+}

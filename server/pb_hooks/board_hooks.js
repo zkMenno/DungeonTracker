@@ -361,7 +361,7 @@ function history(e, dir) {
       m.set("walls", st.list); tx.save(m);
       const F2 = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
       rec.set(side, fromAll); rec.set(other, F2.fitHistory(toAll.concat([e]))); rec.set("wv", rec.getInt("wv") + 1); rec.set("v", rec.getInt("v") + 1);
-      if (e.d && st.list.some(x => x.i === e.d && x.s === "o")) revealAll(tx, rec);   // a door that opens again lets heroes see through
+      if (e.d ? st.list.some(x => x.i === e.d && x.s === "o") : Wl.showsMore(dir === "undo" ? e.wa : e.wr)) revealAll(tx, rec);   // a door that opens again, or walls stepped away, let heroes see through
       fr = fogStep(tx, T, rec).fr;
       tx.save(rec); done = e; isDmOut = isDm;
       return;
@@ -397,7 +397,7 @@ const stamp = () => Date.now() % 1e9;
 // POST /api/board/walls {table, map, walls?: {add, set, rm}, lights?: {add, set, rm}} → {board, walls, lights}: the DM
 // (and co-DM) draws, changes and removes one map's walls, doors, windows and lights. Wall edits on a shown map go in the
 // shared Undo (lights don't: they're set-up, like the grid). Every board reads the walls again (boards.wv). A light or
-// a removed wall may let heroes see more: the fog is revealed again around every hero (#358 with sight).
+// a removed wall may let heroes see more: only then is the fog revealed again around every hero (#358 with sight).
 function walls(e) {
   const W = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js"), F = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
   const at = access(e, true), b = e.requestInfo().body || {};
@@ -413,6 +413,7 @@ function walls(e) {
     if (!m) { bad = "board walls: not a map of this board"; throw ROLLBACK; }
     const dims = { w: m.getInt("w"), h: m.getInt("h") };
     let edit = null;
+    const more = !m.getBool("hidden") && (b.lights != null && W.showsMore([], b.lights));   // and below: walls taken out
     try {
       if (b.walls != null) { edit = W.applyEdit(W.wallsOf(J(m, "walls"), dims), b.walls, dims, W.checkSeg, W.MAX_WALLS, "wall"); m.set("walls", edit.list); }
       if (b.lights != null) m.set("lights", W.applyEdit(W.lightsOf(J(m, "lights"), dims), b.lights, dims, W.checkLight, W.MAX_LIGHTS, "light").list);
@@ -424,7 +425,7 @@ function walls(e) {
       rec.set("redo", []);
     }
     rec.set("wv", rec.getInt("wv") + 1); rec.set("v", rec.getInt("v") + 1);
-    revealAll(tx, rec);
+    if (more || (edit && !m.getBool("hidden") && W.showsMore(edit.took))) revealAll(tx, rec);   // walls only added, lights only removed: nothing more shows (29 Nov review)
     fr = fogStep(tx, T, rec).fr;
     tx.save(rec);
   }); } catch (err) { if (!bad) throw err; }
@@ -463,7 +464,8 @@ function door(e) {
 }
 // POST /api/board/tlight {table, id, l: {b, d} | null} → {board}: the light a token carries (a torch, the Light cantrip,
 // custom). The DM-like for any token; a player for their own character's token (Menno, 28 Nov); a screen never. Not in
-// the Undo (like a size). A brighter hero or a new light may show more: revealed again around every hero.
+// the Undo (like a size). A brighter hero or a new light may show more: only then revealed again around every hero.
+// A player sets at most W.PLAYER_R (24 m, what the page offers them); the DM up to 60 m.
 function tlight(e) {
   const W = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js");
   const at = access(e), b = e.requestInfo().body || {};
@@ -478,9 +480,11 @@ function tlight(e) {
     const tokens = J(rec, "tokens") || [], t = tokens.find(x => x && x.id === b.id);
     if (!t) { why = "noToken"; return; }
     if (!isDm && (t.k !== "c" || !tx.findRecordsByFilter("memberships", "table = {:t} && user = {:u} && character = {:c}", "", 1, 0, { t: T.id, u: at.me, c: t.id }).length)) { why = "tlightNotYours"; return; }
-    try { rec.set("tlights", W.setTLight(J(rec, "tlights"), t.id, b.l, tokens)); } catch (err) { bad = String(err.message || err); return; }
+    const had = (J(rec, "tlights") || {})[t.id];
+    try { rec.set("tlights", W.setTLight(J(rec, "tlights"), t.id, b.l, tokens, isDm ? null : W.PLAYER_R)); } catch (err) { bad = String(err.message || err); return; }
     rec.set("wv", rec.getInt("wv") + 1); rec.set("v", rec.getInt("v") + 1);
-    revealAll(tx, rec);
+    const now = (J(rec, "tlights") || {})[t.id];
+    if (now && (!had || !(Number(had.d) >= now.d))) revealAll(tx, rec);   // a light put out or made smaller shows nothing more
     fr = fogStep(tx, T, rec).fr;
     tx.save(rec);
   });

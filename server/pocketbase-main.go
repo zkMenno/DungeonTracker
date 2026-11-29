@@ -337,7 +337,7 @@ var serverTexts = map[string]string{
 	"mapTooBig":    "That map is over 10 MB. Try a smaller one.",
 	"mapFull":      "This board has 5 maps already. Remove one first.",
 	"vttBad":       "That map file can’t be read. Export it again as Universal VTT (.dd2vtt, .uvtt or .df2vtt).",
-	"vttBig":       "That map file has too many walls to read (over 50,000 points). Simplify the walls and export it again.",
+	"vttBig":       "That map file has too much in it to read: over 50,000 wall points, or over 2 MB besides its picture. Simplify its walls and lights and export it again.",
 	"handoutFull":  "This table has 12 handouts already. Remove one first.",
 	"handoutQuota": "Your uploads fill your storage. Remove a map, scene, handout or sticker first.",
 	"stickerFull":  "You have 40 stickers of your own already. Remove one first.",

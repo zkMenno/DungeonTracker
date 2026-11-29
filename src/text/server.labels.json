@@ -176,6 +176,8 @@
     "noToken": "Map: the token was removed meanwhile",
     "tooMany": "Map: more than 240 moves or changes a minute from one account",
     "mapTooBig": "Map: the DM’s map upload is over 10 MB",
+    "vttBad": "Map file (Universal VTT): the DM’s file isn’t one the board can read",
+    "vttBig": "Map file (Universal VTT): too many wall points, or over 2 MB of data besides the picture",
     "mapFull": "Map: the DM uploads a 6th map to one map",
     "foePicTooBig": "Enemy form: the DM’s token picture upload is over 10 MB",
     "fxFull": "Map: a 13th spell area is placed on one map",

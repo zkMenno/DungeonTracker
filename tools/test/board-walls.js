@@ -61,6 +61,8 @@ let tl = W.setTLight({}, 'charaaaaaaaaaaa', { b: 6, d: 12 }, toks);
 ok('a token gets a torch', tl.charaaaaaaaaaaa.b === 6 && tl.charaaaaaaaaaaa.d === 12);
 ok('…a token not on the board is refused; a gone token\'s light goes', throws(() => W.setTLight(tl, 'nope', { b: 1 }, toks)) && !W.setTLight(Object.assign({ gone: { b: 1, d: 2 } }, tl), 'foe1', { b: 1, d: 2 }, toks).gone);
 ok('…and puts it out with null', !W.setTLight(tl, 'charaaaaaaaaaaa', null, toks).charaaaaaaaaaaa);
+ok('a player\'s torch is at most 24 m (what the page offers; the DM still up to 60 m; 29 Nov review)', throws(() => W.setTLight({}, 'charaaaaaaaaaaa', { b: 30, d: 60 }, toks, W.PLAYER_R)) && W.setTLight({}, 'charaaaaaaaaaaa', { b: 12, d: 24 }, toks, W.PLAYER_R).charaaaaaaaaaaa.d === 24 && W.setTLight({}, 'charaaaaaaaaaaa', { b: 30, d: 60 }, toks).charaaaaaaaaaaa.d === 60);
+ok('an edit shows more only with a light added or changed, or a wall or closed door taken out', !W.showsMore([], { rm: ['l001'] }) && !W.showsMore([{ k: 'n' }, { k: 'd', s: 'o' }]) && W.showsMore([{ k: 'w' }]) && W.showsMore([{ k: 'd', s: 'l' }]) && W.showsMore([], { add: [{}] }) && W.showsMore([], { set: [{}] }));
 
 // sight
 const grid = { sq: 100, ox: 0, oy: 0 };

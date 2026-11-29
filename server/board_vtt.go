@@ -12,7 +12,8 @@
 //   - the walls in squares become segments in the stored picture's pixels (board_maps.walls, as pb_hooks/board_walls.js
 //     stores them: ids, whole pixels on the picture, kind wall or door), doors closed unless closed is false;
 //   - at most 400 segments: the doors first, then the longest walls (vttOut.Of says how many there were);
-//   - lights: range in squares × 1.5 m as the dim radius (at most 60 m), half of it bright, at most 40;
+//   - lights: range in squares × 1.5 m as the dim radius (at most 60 m), half of it bright, at most 40; a light off
+//     the picture is left out;
 //   - the grid: one square in the stored picture's pixels (vttOut.Sq), so the page sets the board's grid or the map's
 //     scale to match.
 //
@@ -153,6 +154,12 @@ func parseVtt(src []byte, w, h int) (*vttOut, error) {
 		}
 		return math.Round(math.Min(float64(w), math.Max(0, (x-ox)*kx))), math.Round(math.Min(float64(h), math.Max(0, (y-oy)*ky))), true
 	}
+	onPic := func(p vttXY) bool { // whether a point lies on the picture (half a pixel of rounding either side)
+		x, _ := finite(p.X)
+		y, _ := finite(p.Y)
+		x, y = (x-ox)*kx, (y-oy)*ky
+		return x >= -0.5 && y >= -0.5 && x <= float64(w)+0.5 && y <= float64(h)+0.5
+	}
 	type seg struct {
 		a       [4]float64
 		door    bool
@@ -224,7 +231,7 @@ func parseVtt(src []byte, w, h int) (*vttOut, error) {
 		}
 		x, y, ok := px(l.Position)
 		r, ok2 := finite(l.Range)
-		if !ok || !ok2 || r <= 0 {
+		if !ok || !ok2 || r <= 0 || !onPic(l.Position) { // a light off the picture is dropped, not pulled to its edge (#482 review nit)
 			continue
 		}
 		d := math.Min(vttMaxR, math.Round(r*1.5*2)/2)

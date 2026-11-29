@@ -584,6 +584,7 @@
     "vttReading": "Reading the map file…",
     "vttBad": "That map file can’t be read. Export it again as Universal VTT (.dd2vtt, .uvtt or .df2vtt).",
     "vttTooBig": "That map file is too big to bring in (25 MB at most).",
+    "vttTooMuch": "That map file has too much in it besides its picture (2 MB at most). Simplify its walls and lights and export it again.",
     "vttDone": "Map in with its walls ({walls}), doors ({doors}) and lights ({lights}).",
     "vttKept": "The file had {of} walls and doors; the {n} longest are kept, doors first.",
     "vttDevice": "This device can’t open the map file’s picture (it may be too big for a phone). Try it on a computer.",
