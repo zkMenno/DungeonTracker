@@ -1,5 +1,5 @@
 {
- "about": "Dungeon Tracker DM art library: map props, spell and hazard overlays, terrain tiles and the SRD item families, each with a visual brief. Monsters: token-descriptions.json. NPC roles: npcs.json. Written for Dungeon Tracker; original generic fantasy depictions.",
+ "about": "Dungeon Tracker DM art library: map props, spell and hazard overlays, terrain tiles and the SRD item families, each with a visual brief. Monsters: token-descriptions.json. NPC roles: npcs.json. Written for Dungeon Tracker; original generic fantasy depictions. Items added 29 Nov: per-item icons that split over-grouped families (tier 1, core gear), iconic magic items (tier 2) and tack and vehicles (tier tack: not in data/items.json yet); covers lists the SRD names each draws.",
  "style": {
   "props": "top-down map prop for a battle map, seen straight down from directly above (orthographic), painted fantasy style matching the tokens: rich painterly brushwork, soft warm light from the top-left, gentle drop shadow to the bottom-right; the object alone on a plain flat light-grey background (#D9D9D9) for removal, no rim, no circle, no floor around it; sized to fill its footprint of w × h squares (1 square = 1.5 m)",
   "effects": "top-down spell or hazard overlay for a battle map, seen straight down, painterly, semi-transparent where it says translucent so the map shows through, soft edges, centred on a plain flat dark-grey background (#303030) for removal, filling its footprint of w × h squares",
@@ -11,7 +11,7 @@
   "props": 473,
   "effects": 42,
   "terrain": 30,
-  "items": 111
+  "items": 371
  },
  "props": [
   {
@@ -4913,6 +4913,2630 @@
    "kind": "wondrous",
    "srd_items": 1,
    "desc": "folded pair of feathered wings"
+  },
+  {
+   "id": "shortsword",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Shortsword"
+   ],
+   "tier": "1",
+   "desc": "short straight steel blade, simple crossguard, leather-wrapped grip, round iron pommel"
+  },
+  {
+   "id": "longsword",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Longsword"
+   ],
+   "tier": "1",
+   "desc": "long double-edged steel sword, wide crossguard, hand-and-a-half leather grip, brass wheel pommel"
+  },
+  {
+   "id": "handaxe",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Handaxe"
+   ],
+   "tier": "1",
+   "desc": "small one-handed hatchet, short ash haft, single bearded iron head with a bright edge"
+  },
+  {
+   "id": "battleaxe",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Battleaxe"
+   ],
+   "tier": "1",
+   "desc": "broad crescent-bladed war axe on a long oak haft bound with leather and iron rings"
+  },
+  {
+   "id": "shortbow",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Shortbow"
+   ],
+   "tier": "1",
+   "desc": "compact curved wooden bow with a taut string, wrapped grip, small and light"
+  },
+  {
+   "id": "longbow",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Longbow"
+   ],
+   "tier": "1",
+   "desc": "tall yew longbow taller than a person, gentle curve, pale string, linen grip wrap"
+  },
+  {
+   "id": "hand-crossbow",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Hand Crossbow"
+   ],
+   "tier": "1",
+   "desc": "tiny one-handed crossbow, pistol grip, small steel prod, dark wood stock"
+  },
+  {
+   "id": "light-crossbow",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Light Crossbow"
+   ],
+   "tier": "1",
+   "desc": "standard wooden crossbow with steel prod, stirrup at the front, a bolt resting in the groove"
+  },
+  {
+   "id": "heavy-crossbow",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Heavy Crossbow"
+   ],
+   "tier": "1",
+   "desc": "massive crossbow with thick steel prod and a crank winch on the stock, iron-bound dark wood"
+  },
+  {
+   "id": "light-hammer",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Light Hammer"
+   ],
+   "tier": "1",
+   "desc": "small throwing hammer, short handle, square iron head with a flat face"
+  },
+  {
+   "id": "warhammer",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Warhammer"
+   ],
+   "tier": "1",
+   "desc": "one-handed war hammer, heavy square iron head with a back spike, leather-wrapped haft"
+  },
+  {
+   "id": "greatclub",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Greatclub"
+   ],
+   "tier": "1",
+   "desc": "huge two-handed knotted wooden club, thick gnarled end studded with iron nails"
+  },
+  {
+   "id": "glaive",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Glaive"
+   ],
+   "tier": "1",
+   "desc": "long pole topped with a single curved cleaver-like blade, red cloth tassel below the head"
+  },
+  {
+   "id": "halberd",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Halberd"
+   ],
+   "tier": "1",
+   "desc": "long polearm with an axe blade, a back hook and a spear point, iron langets down the shaft"
+  },
+  {
+   "id": "pike",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Pike"
+   ],
+   "tier": "1",
+   "desc": "very long thin ash pole ending in a small leaf-shaped steel point, shown diagonally"
+  },
+  {
+   "id": "javelin",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Javelin"
+   ],
+   "tier": "1",
+   "desc": "light throwing spear, slim shaft, narrow iron point, leather finger loop at the balance"
+  },
+  {
+   "id": "net",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Net"
+   ],
+   "tier": "1",
+   "desc": "bundled weighted rope net, small lead weights knotted along its edge, draping loosely"
+  },
+  {
+   "id": "blowgun-needles",
+   "kind": "ammunition",
+   "srd_items": 1,
+   "covers": [
+    "Needles"
+   ],
+   "tier": "1",
+   "desc": "bundle of slender blowgun darts with tufted fluff ends, tied with twine"
+  },
+  {
+   "id": "bolts",
+   "kind": "ammunition",
+   "srd_items": 1,
+   "covers": [
+    "Bolts"
+   ],
+   "tier": "1",
+   "desc": "short thick crossbow bolts with square iron heads and leather fletching, a small bundle"
+  },
+  {
+   "id": "sling-bullets",
+   "kind": "ammunition",
+   "srd_items": 1,
+   "covers": [
+    "Bullets, Sling"
+   ],
+   "tier": "1",
+   "desc": "handful of smooth grey lead sling bullets spilling from a small leather pouch"
+  },
+  {
+   "id": "firearm-bullets",
+   "kind": "ammunition",
+   "srd_items": 1,
+   "covers": [
+    "Bullets, Firearm"
+   ],
+   "tier": "1",
+   "desc": "small paper cartridges and round lead balls beside a brass powder horn"
+  },
+  {
+   "id": "padded-armor",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Padded Armor"
+   ],
+   "tier": "1",
+   "desc": "quilted cloth gambeson, thick stitched diamond padding, cream and brown linen"
+  },
+  {
+   "id": "studded-leather",
+   "kind": "armour",
+   "srd_items": 2,
+   "covers": [
+    "Studded Leather Armor",
+    "Glamoured Studded Leather"
+   ],
+   "tier": "1",
+   "desc": "dark leather jerkin covered in rows of round brass rivets, shoulder guards"
+  },
+  {
+   "id": "chain-shirt",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Chain Shirt"
+   ],
+   "tier": "1",
+   "desc": "short-sleeved shirt of fine interlocking steel rings, hip length, light and flexible"
+  },
+  {
+   "id": "ring-mail",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Ring Mail"
+   ],
+   "tier": "1",
+   "desc": "leather coat with large iron rings sewn flat across it in rows"
+  },
+  {
+   "id": "chain-mail",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Chain Mail"
+   ],
+   "tier": "1",
+   "desc": "full hauberk of heavy steel chain with long sleeves and an attached coif"
+  },
+  {
+   "id": "half-plate",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Half-Plate Armor"
+   ],
+   "tier": "1",
+   "desc": "steel breastplate with pauldrons and upper leg plates over a chain skirt, no full limbs"
+  },
+  {
+   "id": "splint-armor",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Splint Armor"
+   ],
+   "tier": "1",
+   "desc": "armour of vertical steel strips riveted to leather backing, plated shoulders"
+  },
+  {
+   "id": "healing-potion",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Healing"
+   ],
+   "tier": "1",
+   "desc": "small round glass flask of glowing ruby-red liquid, cork stopper, twine at the neck"
+  },
+  {
+   "id": "greater-healing",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Greater Healing"
+   ],
+   "tier": "1",
+   "desc": "larger round flask of bright crimson liquid with a silver neck band and wax-sealed cork"
+  },
+  {
+   "id": "superior-healing",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Superior Healing"
+   ],
+   "tier": "1",
+   "desc": "tall faceted crystal bottle of deep red liquid with gold filigree cage and glowing core"
+  },
+  {
+   "id": "supreme-healing",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Supreme Healing"
+   ],
+   "tier": "1",
+   "desc": "ornate teardrop crystal vessel of radiant scarlet liquid, gold stopper shaped like a flame"
+  },
+  {
+   "id": "poison-vial",
+   "kind": "potion",
+   "srd_items": 2,
+   "covers": [
+    "Poison, Basic",
+    "Potion of Poison"
+   ],
+   "tier": "1",
+   "desc": "slim dark green glass vial with murky green liquid, black wax seal, a tiny drip on the side"
+  },
+  {
+   "id": "antitoxin",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Antitoxin"
+   ],
+   "tier": "1",
+   "desc": "small clear vial of pale milky-white liquid, green leaf tied to the neck"
+  },
+  {
+   "id": "acid-vial",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Acid"
+   ],
+   "tier": "1",
+   "desc": "thick glass vial of fizzing yellow-green liquid, smoking faintly at the stopper, lead cap"
+  },
+  {
+   "id": "alchemists-fire",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Alchemist's Fire"
+   ],
+   "tier": "1",
+   "desc": "stoppered clay flask with an oily orange glow inside and a cloth wick tied at the neck"
+  },
+  {
+   "id": "holy-water",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Holy Water"
+   ],
+   "tier": "1",
+   "desc": "clear glass flask of shimmering water with soft golden light, a small sun charm tied to the neck"
+  },
+  {
+   "id": "oil-flask",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Oil"
+   ],
+   "tier": "1",
+   "desc": "squat clay flask of amber lamp oil, cork stopper, a greasy sheen on the outside"
+  },
+  {
+   "id": "perfume",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Perfume"
+   ],
+   "tier": "1",
+   "desc": "elegant tiny glass perfume bottle with a rose-pink liquid and a silk tassel atomiser bulb"
+  },
+  {
+   "id": "empty-vial",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Vial"
+   ],
+   "tier": "1",
+   "desc": "small empty clear glass vial with a cork, standing upright"
+  },
+  {
+   "id": "glass-bottle",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Bottle, Glass"
+   ],
+   "tier": "1",
+   "desc": "tall green glass bottle with a long neck and a cork"
+  },
+  {
+   "id": "lamp",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Lamp"
+   ],
+   "tier": "1",
+   "desc": "small brass oil lamp with a curved handle and a single bright flame at the spout"
+  },
+  {
+   "id": "hooded-lantern",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Lantern, Hooded"
+   ],
+   "tier": "1",
+   "desc": "iron lantern with glass panes and a hinged metal hood half lowered over the flame"
+  },
+  {
+   "id": "bullseye-lantern",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Lantern, Bullseye"
+   ],
+   "tier": "1",
+   "desc": "lantern with a single polished lens at the front throwing a cone of warm light"
+  },
+  {
+   "id": "tinderbox",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Tinderbox"
+   ],
+   "tier": "1",
+   "desc": "small tin box opened to show flint, steel striker and dry tinder, a spark leaping"
+  },
+  {
+   "id": "lock",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Lock"
+   ],
+   "tier": "1",
+   "desc": "heavy iron padlock with a curved shackle and a keyhole, an iron key beside it"
+  },
+  {
+   "id": "chain",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Chain"
+   ],
+   "tier": "1",
+   "desc": "coil of heavy iron chain links piled loosely"
+  },
+  {
+   "id": "iron-spikes",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Spikes, Iron"
+   ],
+   "tier": "1",
+   "desc": "bundle of long iron pitons tied with cord, a small mallet beside them"
+  },
+  {
+   "id": "ball-bearings",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Ball bearings"
+   ],
+   "tier": "1",
+   "desc": "small cloth pouch spilling shiny steel ball bearings"
+  },
+  {
+   "id": "manacles",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Manacles"
+   ],
+   "tier": "1",
+   "desc": "pair of iron wrist shackles joined by a short chain, with a key"
+  },
+  {
+   "id": "grappling-hook",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Grappling Hook"
+   ],
+   "tier": "1",
+   "desc": "four-pronged iron grappling hook with a coil of rope tied to its ring"
+  },
+  {
+   "id": "block-and-tackle",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Block and tackle"
+   ],
+   "tier": "1",
+   "desc": "wooden pulley blocks with iron hooks threaded with thick rope"
+  },
+  {
+   "id": "wooden-ladder",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Ladder"
+   ],
+   "tier": "1",
+   "desc": "short wooden ladder with round rungs, leaning diagonally"
+  },
+  {
+   "id": "shovel",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Shovel"
+   ],
+   "tier": "1",
+   "desc": "iron spade shovel with a worn wooden handle and a bit of earth on the blade"
+  },
+  {
+   "id": "portable-ram",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Ram, Portable"
+   ],
+   "tier": "1",
+   "desc": "thick iron-capped wooden battering log with rope handles on its sides"
+  },
+  {
+   "id": "hunting-trap",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Hunting Trap"
+   ],
+   "tier": "1",
+   "desc": "open steel jaw trap with serrated teeth and a chain stake"
+  },
+  {
+   "id": "basket",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Basket"
+   ],
+   "tier": "1",
+   "desc": "woven wicker basket with a handle"
+  },
+  {
+   "id": "bucket",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Bucket"
+   ],
+   "tier": "1",
+   "desc": "wooden bucket with iron bands and a rope handle, water inside"
+  },
+  {
+   "id": "jug",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Jug"
+   ],
+   "tier": "1",
+   "desc": "round clay jug with a small handle and a cork"
+  },
+  {
+   "id": "blanket",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Blanket"
+   ],
+   "tier": "1",
+   "desc": "folded thick wool blanket with a simple striped edge"
+  },
+  {
+   "id": "component-pouch",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Component Pouch"
+   ],
+   "tier": "1",
+   "desc": "leather belt pouch with many small compartments, feathers, herbs and a crystal peeking out"
+  },
+  {
+   "id": "pouch",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Pouch"
+   ],
+   "tier": "1",
+   "desc": "small drawstring leather coin pouch with a few coins"
+  },
+  {
+   "id": "sack",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Sack"
+   ],
+   "tier": "1",
+   "desc": "plain burlap sack tied at the top with rope"
+  },
+  {
+   "id": "spellbook",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Spellbook"
+   ],
+   "tier": "1",
+   "desc": "thick leather-bound tome with brass corners, a glowing clasp and geometric tooled patterns"
+  },
+  {
+   "id": "parchment",
+   "kind": "gear",
+   "srd_items": 2,
+   "covers": [
+    "Parchment",
+    "Paper"
+   ],
+   "tier": "1",
+   "desc": "stack of curling cream parchment sheets tied with a ribbon"
+  },
+  {
+   "id": "ink-bottle",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Ink"
+   ],
+   "tier": "1",
+   "desc": "small squat glass ink bottle of black ink, cork beside it"
+  },
+  {
+   "id": "ink-pen",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Ink Pen"
+   ],
+   "tier": "1",
+   "desc": "long feather quill pen with a metal nib, a drop of ink on the tip"
+  },
+  {
+   "id": "signal-whistle",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Signal Whistle"
+   ],
+   "tier": "1",
+   "desc": "small brass whistle on a leather cord"
+  },
+  {
+   "id": "magnifying-glass",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Magnifying Glass"
+   ],
+   "tier": "1",
+   "desc": "round glass lens in a brass rim with a carved wooden handle"
+  },
+  {
+   "id": "map-case",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Case, Map or Scroll"
+   ],
+   "tier": "1",
+   "desc": "long leather tube with a brass cap and a shoulder strap"
+  },
+  {
+   "id": "bolt-case",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Case, Crossbow Bolt"
+   ],
+   "tier": "1",
+   "desc": "wooden case with a lid holding a row of crossbow bolts"
+  },
+  {
+   "id": "iron-pot",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Pot, Iron"
+   ],
+   "tier": "1",
+   "desc": "black cast-iron cooking pot with a wire handle"
+  },
+  {
+   "id": "fine-clothes",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Clothes, Fine"
+   ],
+   "tier": "1",
+   "desc": "folded velvet doublet in deep blue with gold buttons and a lace collar"
+  },
+  {
+   "id": "travelers-clothes",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Clothes, Traveler's"
+   ],
+   "tier": "1",
+   "desc": "sturdy hooded wool cloak over brown travel tunic and boots, neatly folded"
+  },
+  {
+   "id": "costume",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Costume"
+   ],
+   "tier": "1",
+   "desc": "jester-style costume with a bright patterned tunic and a feathered mask"
+  },
+  {
+   "id": "arcane-orb",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Orb"
+   ],
+   "tier": "1",
+   "desc": "smooth glass orb with swirling violet light inside, set on a small bronze claw stand"
+  },
+  {
+   "id": "arcane-crystal",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Crystal"
+   ],
+   "tier": "1",
+   "desc": "long clear quartz crystal point with a faint blue glow, wrapped in silver wire"
+  },
+  {
+   "id": "arcane-rod",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Rod"
+   ],
+   "tier": "1",
+   "desc": "short polished metal rod capped with a gem at each end"
+  },
+  {
+   "id": "wooden-staff",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Staff"
+   ],
+   "tier": "1",
+   "desc": "tall natural wooden staff with a gnarled top wrapped in leather and a few feathers"
+  },
+  {
+   "id": "yew-wand",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Yew Wand"
+   ],
+   "tier": "1",
+   "desc": "slender dark yew wand with bark still on the grip and a few tiny leaves at the tip"
+  },
+  {
+   "id": "mistletoe",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Sprig of Mistletoe"
+   ],
+   "tier": "1",
+   "desc": "sprig of mistletoe with pale white berries tied with a red string"
+  },
+  {
+   "id": "holy-amulet",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Amulet"
+   ],
+   "tier": "1",
+   "desc": "silver pendant on a chain, a radiant sun disc with a soft glow"
+  },
+  {
+   "id": "emblem",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Emblem"
+   ],
+   "tier": "1",
+   "desc": "bronze sunburst badge riveted on a small round leather shield strap"
+  },
+  {
+   "id": "reliquary-focus",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Reliquary"
+   ],
+   "tier": "1",
+   "desc": "small ornate gold box with glass windows and a tiny bone inside, carried on a chain"
+  },
+  {
+   "id": "carpenters-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Carpenter's Tools"
+   ],
+   "tier": "1",
+   "desc": "hand saw, wooden mallet and chisel laid together"
+  },
+  {
+   "id": "cobblers-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Cobbler's Tools"
+   ],
+   "tier": "1",
+   "desc": "boot on an iron last with a small hammer and awl"
+  },
+  {
+   "id": "jewelers-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Jeweler's Tools"
+   ],
+   "tier": "1",
+   "desc": "tiny pliers, loupe and a cut gemstone on a velvet cloth"
+  },
+  {
+   "id": "leatherworkers-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Leatherworker's Tools"
+   ],
+   "tier": "1",
+   "desc": "rolled leather with a curved knife, awl and waxed thread"
+  },
+  {
+   "id": "masons-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Mason's Tools"
+   ],
+   "tier": "1",
+   "desc": "brick trowel, stone chisel and a heavy mallet beside a cut stone"
+  },
+  {
+   "id": "potters-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Potter's Tools"
+   ],
+   "tier": "1",
+   "desc": "half-shaped clay pot on a small wheel with wire cutter and wooden ribs"
+  },
+  {
+   "id": "smiths-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Smith's Tools"
+   ],
+   "tier": "1",
+   "desc": "blacksmith hammer and tongs holding a glowing orange bar"
+  },
+  {
+   "id": "tinkers-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Tinker's Tools"
+   ],
+   "tier": "1",
+   "desc": "small open box of gears, springs, tiny screwdrivers and pliers"
+  },
+  {
+   "id": "weavers-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Weaver's Tools"
+   ],
+   "tier": "1",
+   "desc": "small hand loom with colourful threads and a wooden shuttle"
+  },
+  {
+   "id": "woodcarvers-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Woodcarver's Tools"
+   ],
+   "tier": "1",
+   "desc": "carving knives beside a half-carved wooden bird"
+  },
+  {
+   "id": "brewers-supplies",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Brewer's Supplies"
+   ],
+   "tier": "1",
+   "desc": "small wooden keg, hops and a copper funnel"
+  },
+  {
+   "id": "glassblowers-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Glassblower's Tools"
+   ],
+   "tier": "1",
+   "desc": "long iron blowpipe with a glowing molten glass bulb at its end"
+  },
+  {
+   "id": "calligraphers-supplies",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Calligrapher's Supplies"
+   ],
+   "tier": "1",
+   "desc": "set of fine brushes and quills beside an ink stone and a blank scroll"
+  },
+  {
+   "id": "cartographers-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Cartographer's Tools"
+   ],
+   "tier": "1",
+   "desc": "brass compass dividers, ruler and a rolled map with only coastline drawings"
+  },
+  {
+   "id": "navigators-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Navigator's Tools"
+   ],
+   "tier": "1",
+   "desc": "brass sextant beside a compass rose dial"
+  },
+  {
+   "id": "disguise-kit",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Disguise Kit"
+   ],
+   "tier": "1",
+   "desc": "small open case of face paints, false beard and a hand mirror"
+  },
+  {
+   "id": "forgery-kit",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Forgery Kit"
+   ],
+   "tier": "1",
+   "desc": "wax seals, a small stamp, coloured inks and blank papers in a slim case"
+  },
+  {
+   "id": "healers-kit",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Healer's Kit"
+   ],
+   "tier": "1",
+   "desc": "leather satchel with rolled bandages, splints and small salve jars, a green cross-shaped leaf stitched on"
+  },
+  {
+   "id": "herbalism-kit",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Herbalism Kit"
+   ],
+   "tier": "1",
+   "desc": "mortar and pestle with dried herbs, small clippers and pouches"
+  },
+  {
+   "id": "poisoners-kit",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Poisoner's Kit"
+   ],
+   "tier": "1",
+   "desc": "dark leather case with tiny vials, a glass syringe and a skull-shaped stopper"
+  },
+  {
+   "id": "dice-set",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Dice"
+   ],
+   "tier": "1",
+   "desc": "handful of carved bone dice of different shapes in a small cup"
+  },
+  {
+   "id": "strategy-board",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Dragonchess"
+   ],
+   "tier": "1",
+   "desc": "layered three-tier game board with carved stone pieces"
+  },
+  {
+   "id": "playing-cards",
+   "kind": "tool",
+   "srd_items": 2,
+   "covers": [
+    "Playing Cards",
+    "Three-Dragon Ante"
+   ],
+   "tier": "1",
+   "desc": "fanned deck of cards with ornate patterned backs, faces hidden"
+  },
+  {
+   "id": "bagpipes",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Bagpipes"
+   ],
+   "tier": "1",
+   "desc": "tartan bag with three wooden drone pipes and a chanter"
+  },
+  {
+   "id": "dulcimer",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Dulcimer"
+   ],
+   "tier": "1",
+   "desc": "trapezoid wooden hammered dulcimer with many strings and two small mallets"
+  },
+  {
+   "id": "flute",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Flute"
+   ],
+   "tier": "1",
+   "desc": "long silver transverse flute"
+  },
+  {
+   "id": "lute",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Lute"
+   ],
+   "tier": "1",
+   "desc": "pear-shaped lute with a bent-back pegbox and rosette sound hole"
+  },
+  {
+   "id": "lyre",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Lyre"
+   ],
+   "tier": "1",
+   "desc": "small U-shaped wooden lyre with a crossbar and gut strings"
+  },
+  {
+   "id": "pan-flute",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Pan flute"
+   ],
+   "tier": "1",
+   "desc": "row of bound bamboo pipes of graded lengths"
+  },
+  {
+   "id": "shawm",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Shawm"
+   ],
+   "tier": "1",
+   "desc": "conical wooden double-reed horn flaring at the end"
+  },
+  {
+   "id": "viol",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Viol"
+   ],
+   "tier": "1",
+   "desc": "bowed string instrument like a small cello with a wooden bow"
+  },
+  {
+   "id": "flame-blade",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Flame Tongue"
+   ],
+   "tier": "2",
+   "desc": "longsword wreathed in flickering orange flame along the blade"
+  },
+  {
+   "id": "frost-blade",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Frost Brand"
+   ],
+   "tier": "2",
+   "desc": "pale steel longsword rimed in frost, cold mist curling off it"
+  },
+  {
+   "id": "vorpal-blade",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Vorpal Sword"
+   ],
+   "tier": "2",
+   "desc": "impossibly keen silver sword with a mirror edge, a thin bright line of light along it"
+  },
+  {
+   "id": "holy-blade",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Holy Avenger"
+   ],
+   "tier": "2",
+   "desc": "radiant white-gold longsword with a winged crossguard, golden light"
+  },
+  {
+   "id": "sun-hilt",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Sun Blade"
+   ],
+   "tier": "2",
+   "desc": "ornate golden hilt projecting a blade made of pure sunlight"
+  },
+  {
+   "id": "luck-blade",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Luck Blade"
+   ],
+   "tier": "2",
+   "desc": "elegant sword with a four-leaf motif crossguard and a soft green shimmer"
+  },
+  {
+   "id": "dancing-sword",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Dancing Sword"
+   ],
+   "tier": "2",
+   "desc": "longsword floating upright in the air on its own, faint swirl of wind"
+  },
+  {
+   "id": "defender-blade",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Defender"
+   ],
+   "tier": "2",
+   "desc": "broad sword with a shield-shaped crossguard and a pale blue glow"
+  },
+  {
+   "id": "soul-blade",
+   "kind": "weapon",
+   "srd_items": 2,
+   "covers": [
+    "Nine Lives Stealer",
+    "Sword of Life Stealing"
+   ],
+   "tier": "2",
+   "desc": "black steel sword with a bleeding-red glowing fuller and wisps of pale smoke"
+  },
+  {
+   "id": "sharpness-blade",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Sword of Sharpness"
+   ],
+   "tier": "2",
+   "desc": "slender gleaming sword with a razor glint on the edge"
+  },
+  {
+   "id": "wounding-blade",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Sword of Wounding"
+   ],
+   "tier": "2",
+   "desc": "cruel jagged sword with serrated edge, dark red"
+  },
+  {
+   "id": "dragon-slayer-blade",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Dragon Slayer"
+   ],
+   "tier": "2",
+   "desc": "longsword with a crossguard shaped like spread dragon wings and a scaled grip"
+  },
+  {
+   "id": "giant-slayer-axe",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Giant Slayer"
+   ],
+   "tier": "2",
+   "desc": "massive greataxe with a broad blade and a stone-coloured shimmer"
+  },
+  {
+   "id": "berserker-axe",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Berserker Axe"
+   ],
+   "tier": "2",
+   "desc": "brutal blood-red greataxe with a dark glow and bone handle"
+  },
+  {
+   "id": "thrower-hammer",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Dwarven Thrower"
+   ],
+   "tier": "2",
+   "desc": "heavy ornate warhammer with braided steel bands, flying in an arc"
+  },
+  {
+   "id": "thunder-maul",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Hammer of Thunderbolts"
+   ],
+   "tier": "2",
+   "desc": "huge maul crackling with lightning, storm-grey head"
+  },
+  {
+   "id": "disruption-mace",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Mace of Disruption"
+   ],
+   "tier": "2",
+   "desc": "flanged mace glowing with white holy light"
+  },
+  {
+   "id": "smiting-mace",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Mace of Smiting"
+   ],
+   "tier": "2",
+   "desc": "heavy steel mace with sharp flanges and a bright edge glow"
+  },
+  {
+   "id": "terror-mace",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Mace of Terror"
+   ],
+   "tier": "2",
+   "desc": "black spiked mace trailing dark smoke shaped like screaming faces"
+  },
+  {
+   "id": "oath-bow",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Oathbow"
+   ],
+   "tier": "2",
+   "desc": "elegant white-wood longbow with a glowing green string"
+  },
+  {
+   "id": "lightning-javelin",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Javelin of Lightning"
+   ],
+   "tier": "2",
+   "desc": "javelin wrapped in crackling blue lightning"
+  },
+  {
+   "id": "sea-trident",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Trident of Fish Command"
+   ],
+   "tier": "2",
+   "desc": "coral-encrusted trident with swirling water and a small fish"
+  },
+  {
+   "id": "venom-dagger",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Dagger of Venom"
+   ],
+   "tier": "2",
+   "desc": "black dagger dripping green venom"
+  },
+  {
+   "id": "speed-scimitar",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Scimitar of Speed"
+   ],
+   "tier": "2",
+   "desc": "curved scimitar with motion streaks of wind behind it"
+  },
+  {
+   "id": "slaying-arrow",
+   "kind": "ammunition",
+   "srd_items": 1,
+   "covers": [
+    "Ammunition of Slaying"
+   ],
+   "tier": "2",
+   "desc": "single black arrow with a wicked barbed head and dark red fletching"
+  },
+  {
+   "id": "demon-plate",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Demon Armor"
+   ],
+   "tier": "2",
+   "desc": "black spiked plate armour with clawed gauntlets and a horned helm, red glow"
+  },
+  {
+   "id": "dwarven-plate",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Dwarven Plate"
+   ],
+   "tier": "2",
+   "desc": "thick stout plate armour with geometric engraving and gold trim"
+  },
+  {
+   "id": "elven-chain",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Elven Chain"
+   ],
+   "tier": "2",
+   "desc": "silvery fine chain shirt that shimmers like water, leaf-shaped edges"
+  },
+  {
+   "id": "dragon-scale",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Dragon Scale Mail"
+   ],
+   "tier": "2",
+   "desc": "armour of large overlapping crimson dragon scales"
+  },
+  {
+   "id": "invulnerable-plate",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Armor of Invulnerability"
+   ],
+   "tier": "2",
+   "desc": "heavy golden-steel plate armour with a faint protective shimmer"
+  },
+  {
+   "id": "ethereal-plate",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Plate Armor of Etherealness"
+   ],
+   "tier": "2",
+   "desc": "pale ghostly translucent plate armour, half fading"
+  },
+  {
+   "id": "adamantine-plate",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Adamantine Armor"
+   ],
+   "tier": "2",
+   "desc": "dark grey-black plate armour with a dull metallic sheen"
+  },
+  {
+   "id": "mithral-mail",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Mithral Armor"
+   ],
+   "tier": "2",
+   "desc": "bright silver featherlight chain armour with a cool glow"
+  },
+  {
+   "id": "animated-shield",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Animated Shield"
+   ],
+   "tier": "2",
+   "desc": "shield floating in the air by itself, glowing edge"
+  },
+  {
+   "id": "arrow-catching-shield",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Arrow-Catching Shield"
+   ],
+   "tier": "2",
+   "desc": "round shield with arrows stuck in it and a swirl drawing them in"
+  },
+  {
+   "id": "spellguard-shield",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Spellguard Shield"
+   ],
+   "tier": "2",
+   "desc": "tall kite shield with a shimmering violet ward across its face"
+  },
+  {
+   "id": "potion-invisibility",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Invisibility"
+   ],
+   "tier": "2",
+   "desc": "half-transparent bottle whose liquid fades into nothing"
+  },
+  {
+   "id": "potion-giant-strength",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Giant Strength"
+   ],
+   "tier": "2",
+   "desc": "heavy stone-grey jug-shaped bottle of murky brown liquid with a fist-shaped stopper"
+  },
+  {
+   "id": "potion-speed",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Speed"
+   ],
+   "tier": "2",
+   "desc": "narrow tilted bottle of electric yellow liquid with speed streaks"
+  },
+  {
+   "id": "potion-flying",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Flying"
+   ],
+   "tier": "2",
+   "desc": "pale sky-blue bottle with a feather-shaped stopper, floating slightly"
+  },
+  {
+   "id": "potion-resistance",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Resistance"
+   ],
+   "tier": "2",
+   "desc": "sturdy hexagonal bottle with a swirling liquid split in four colours"
+  },
+  {
+   "id": "potion-water-breathing",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Water Breathing"
+   ],
+   "tier": "2",
+   "desc": "sea-green bottle with bubbles rising and a shell stopper"
+  },
+  {
+   "id": "potion-climbing",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Climbing"
+   ],
+   "tier": "2",
+   "desc": "brown-amber bottle with a vine wrapped round it"
+  },
+  {
+   "id": "potion-growth",
+   "kind": "potion",
+   "srd_items": 2,
+   "covers": [
+    "Potion of Growth",
+    "Potion of Diminution"
+   ],
+   "tier": "2",
+   "desc": "pair of bottles, one huge and one tiny, matching purple liquid"
+  },
+  {
+   "id": "potion-gaseous-form",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Gaseous Form"
+   ],
+   "tier": "2",
+   "desc": "cloudy grey bottle leaking wisps of mist from the stopper"
+  },
+  {
+   "id": "potion-heroism",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Heroism"
+   ],
+   "tier": "2",
+   "desc": "bright gold bottle with a lion-head stopper"
+  },
+  {
+   "id": "potion-mind",
+   "kind": "potion",
+   "srd_items": 2,
+   "covers": [
+    "Potion of Mind Reading",
+    "Potion of Clairvoyance"
+   ],
+   "tier": "2",
+   "desc": "violet bottle with a glowing eye pattern swirling in the liquid"
+  },
+  {
+   "id": "potion-animal-friendship",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Animal Friendship"
+   ],
+   "tier": "2",
+   "desc": "leaf-green bottle with a paw-shaped stopper"
+  },
+  {
+   "id": "love-philter",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Philter of Love"
+   ],
+   "tier": "2",
+   "desc": "rose-pink heart-shaped bottle with a ribbon"
+  },
+  {
+   "id": "oil-etherealness",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Oil of Etherealness"
+   ],
+   "tier": "2",
+   "desc": "pale translucent oil flask that seems to fade at the edges"
+  },
+  {
+   "id": "oil-sharpness",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Oil of Sharpness"
+   ],
+   "tier": "2",
+   "desc": "slim silver flask with a gleaming blade-shaped stopper"
+  },
+  {
+   "id": "oil-slipperiness",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Oil of Slipperiness"
+   ],
+   "tier": "2",
+   "desc": "slick black oil flask with drips sliding down"
+  },
+  {
+   "id": "staff-archmage",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of the Magi"
+   ],
+   "tier": "2",
+   "desc": "tall ornate staff topped with a ring of floating gems and starlight"
+  },
+  {
+   "id": "staff-power",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of Power"
+   ],
+   "tier": "2",
+   "desc": "heavy metal-shod staff with a crackling crystal crown"
+  },
+  {
+   "id": "staff-fire",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of Fire"
+   ],
+   "tier": "2",
+   "desc": "dark red staff with a burning ember head"
+  },
+  {
+   "id": "staff-frost",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of Frost"
+   ],
+   "tier": "2",
+   "desc": "pale blue staff with an icicle head and frost along its length"
+  },
+  {
+   "id": "staff-healing",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of Healing"
+   ],
+   "tier": "2",
+   "desc": "white wood staff topped with a soft green-gold glowing flower"
+  },
+  {
+   "id": "staff-woodlands",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of the Woodlands"
+   ],
+   "tier": "2",
+   "desc": "living oak staff sprouting leaves and small branches"
+  },
+  {
+   "id": "staff-python",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of the Python"
+   ],
+   "tier": "2",
+   "desc": "staff carved as a coiled green snake with gleaming eyes"
+  },
+  {
+   "id": "staff-insects",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of Swarming Insects"
+   ],
+   "tier": "2",
+   "desc": "staff with a hive-like head and a small cloud of buzzing insects"
+  },
+  {
+   "id": "staff-storm",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of Thunder and Lightning"
+   ],
+   "tier": "2",
+   "desc": "steel-banded staff with forked lightning crackling at its tip"
+  },
+  {
+   "id": "staff-withering",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of Withering"
+   ],
+   "tier": "2",
+   "desc": "twisted grey dead-wood staff with brittle crumbling tip"
+  },
+  {
+   "id": "staff-charming",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of Charming"
+   ],
+   "tier": "2",
+   "desc": "slim rosewood staff topped with a rose-coloured crystal heart"
+  },
+  {
+   "id": "staff-striking",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of Striking"
+   ],
+   "tier": "2",
+   "desc": "iron-capped quarterstaff with a force shockwave at one end"
+  },
+  {
+   "id": "wand-fireballs",
+   "kind": "wand",
+   "srd_items": 1,
+   "covers": [
+    "Wand of Fireballs"
+   ],
+   "tier": "2",
+   "desc": "red wand with a small fire orb at its tip"
+  },
+  {
+   "id": "wand-lightning",
+   "kind": "wand",
+   "srd_items": 1,
+   "covers": [
+    "Wand of Lightning Bolts"
+   ],
+   "tier": "2",
+   "desc": "jagged silver wand with blue lightning arcing at its tip"
+  },
+  {
+   "id": "wand-missiles",
+   "kind": "wand",
+   "srd_items": 1,
+   "covers": [
+    "Wand of Magic Missiles"
+   ],
+   "tier": "2",
+   "desc": "slim wand trailing three small glowing violet darts"
+  },
+  {
+   "id": "wand-web",
+   "kind": "wand",
+   "srd_items": 1,
+   "covers": [
+    "Wand of Web"
+   ],
+   "tier": "2",
+   "desc": "grey wand with sticky silk threads hanging from its tip"
+  },
+  {
+   "id": "wand-wonder",
+   "kind": "wand",
+   "srd_items": 1,
+   "covers": [
+    "Wand of Wonder"
+   ],
+   "tier": "2",
+   "desc": "twisted multicoloured wand spraying butterflies and sparks"
+  },
+  {
+   "id": "wand-polymorph",
+   "kind": "wand",
+   "srd_items": 1,
+   "covers": [
+    "Wand of Polymorph"
+   ],
+   "tier": "2",
+   "desc": "wand with a shimmering tip turning into a small frog"
+  },
+  {
+   "id": "wand-war-mage",
+   "kind": "wand",
+   "srd_items": 3,
+   "covers": [
+    "Wand of the War Mage +1",
+    "Wand of the War Mage +2",
+    "Wand of the War Mage +3"
+   ],
+   "tier": "2",
+   "desc": "steel-capped battle wand with a crystal tip and a leather grip"
+  },
+  {
+   "id": "immovable-rod",
+   "kind": "rod",
+   "srd_items": 1,
+   "covers": [
+    "Immovable Rod"
+   ],
+   "tier": "2",
+   "desc": "plain iron rod with a single button, hanging fixed in mid-air"
+  },
+  {
+   "id": "rod-lordly-might",
+   "kind": "rod",
+   "srd_items": 1,
+   "covers": [
+    "Rod of Lordly Might"
+   ],
+   "tier": "2",
+   "desc": "heavy flanged sceptre-mace with several hidden blades and studs"
+  },
+  {
+   "id": "rod-absorption",
+   "kind": "rod",
+   "srd_items": 1,
+   "covers": [
+    "Rod of Absorption"
+   ],
+   "tier": "2",
+   "desc": "dark rod with a swirling vortex gem pulling in light"
+  },
+  {
+   "id": "rod-rulership",
+   "kind": "rod",
+   "srd_items": 1,
+   "covers": [
+    "Rod of Rulership"
+   ],
+   "tier": "2",
+   "desc": "golden sceptre topped with a crown motif"
+  },
+  {
+   "id": "ring-three-wishes",
+   "kind": "ring",
+   "srd_items": 1,
+   "covers": [
+    "Ring of Three Wishes"
+   ],
+   "tier": "2",
+   "desc": "gold ring set with three glowing star gems"
+  },
+  {
+   "id": "ring-invisibility",
+   "kind": "ring",
+   "srd_items": 1,
+   "covers": [
+    "Ring of Invisibility"
+   ],
+   "tier": "2",
+   "desc": "plain gold band half-faded into transparency"
+  },
+  {
+   "id": "ring-protection",
+   "kind": "ring",
+   "srd_items": 1,
+   "covers": [
+    "Ring of Protection"
+   ],
+   "tier": "2",
+   "desc": "silver ring with a small shield-shaped stone and a faint glow"
+  },
+  {
+   "id": "ring-regeneration",
+   "kind": "ring",
+   "srd_items": 1,
+   "covers": [
+    "Ring of Regeneration"
+   ],
+   "tier": "2",
+   "desc": "green-gold ring with a vine pattern and a red stone"
+  },
+  {
+   "id": "ring-shooting-stars",
+   "kind": "ring",
+   "srd_items": 1,
+   "covers": [
+    "Ring of Shooting Stars"
+   ],
+   "tier": "2",
+   "desc": "dark ring with glittering tiny stars streaming off it"
+  },
+  {
+   "id": "ring-ram",
+   "kind": "ring",
+   "srd_items": 1,
+   "covers": [
+    "Ring of the Ram"
+   ],
+   "tier": "2",
+   "desc": "heavy ring shaped like ram horns curling around"
+  },
+  {
+   "id": "ring-spell-storing",
+   "kind": "ring",
+   "srd_items": 1,
+   "covers": [
+    "Ring of Spell Storing"
+   ],
+   "tier": "2",
+   "desc": "ring with a glowing violet gem swirling with trapped energy"
+  },
+  {
+   "id": "ring-warmth",
+   "kind": "ring",
+   "srd_items": 1,
+   "covers": [
+    "Ring of Warmth"
+   ],
+   "tier": "2",
+   "desc": "copper ring with a small ember glow"
+  },
+  {
+   "id": "ring-water-walking",
+   "kind": "ring",
+   "srd_items": 1,
+   "covers": [
+    "Ring of Water Walking"
+   ],
+   "tier": "2",
+   "desc": "blue ring with tiny ripples beneath it"
+  },
+  {
+   "id": "ring-elemental",
+   "kind": "ring",
+   "srd_items": 2,
+   "covers": [
+    "Ring of Elemental Command",
+    "Ring of Djinni Summoning"
+   ],
+   "tier": "2",
+   "desc": "ring with a gem swirling with fire, water, air and stone"
+  },
+  {
+   "id": "bag-of-holding",
+   "kind": "wondrous",
+   "srd_items": 2,
+   "covers": [
+    "Bag of Holding",
+    "Handy Haversack"
+   ],
+   "tier": "2",
+   "desc": "plain cloth bag whose opening shows a starry void inside"
+  },
+  {
+   "id": "bag-of-tricks",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Bag of Tricks"
+   ],
+   "tier": "2",
+   "desc": "furry grey bag with a small fuzzy ball poking out"
+  },
+  {
+   "id": "bag-of-beans",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Bag of Beans"
+   ],
+   "tier": "2",
+   "desc": "small sack spilling large speckled magical beans"
+  },
+  {
+   "id": "cloak-displacement",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Cloak of Displacement"
+   ],
+   "tier": "2",
+   "desc": "dark cloak with shimmering doubled blurry outline"
+  },
+  {
+   "id": "cloak-bat",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Cloak of the Bat"
+   ],
+   "tier": "2",
+   "desc": "black leathery cloak with scalloped bat-wing edges"
+  },
+  {
+   "id": "cloak-manta",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Cloak of the Manta Ray"
+   ],
+   "tier": "2",
+   "desc": "sea-blue cloak shaped like a manta ray"
+  },
+  {
+   "id": "cloak-elven",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Cloak of Elvenkind"
+   ],
+   "tier": "2",
+   "desc": "green-grey hooded cloak that blends into forest leaves"
+  },
+  {
+   "id": "cloak-protection",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Cloak of Protection"
+   ],
+   "tier": "2",
+   "desc": "deep blue cloak with a silver clasp and soft glow"
+  },
+  {
+   "id": "boots-speed",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Boots of Speed"
+   ],
+   "tier": "2",
+   "desc": "sleek red boots with motion streaks"
+  },
+  {
+   "id": "winged-boots",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Winged Boots"
+   ],
+   "tier": "2",
+   "desc": "leather boots with small white feathered wings at the heels"
+  },
+  {
+   "id": "spider-slippers",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Slippers of Spider Climbing"
+   ],
+   "tier": "2",
+   "desc": "soft black slippers with fine spider-web pattern and sticky silk"
+  },
+  {
+   "id": "horn-blasting",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Horn of Blasting"
+   ],
+   "tier": "2",
+   "desc": "brass horn with a sound blast shockwave"
+  },
+  {
+   "id": "warrior-horns",
+   "kind": "wondrous",
+   "srd_items": 4,
+   "covers": [
+    "Brass Horn of Valhalla",
+    "Bronze Horn of Valhalla",
+    "Iron Horn of Valhalla",
+    "Silver Horn of Valhalla"
+   ],
+   "tier": "2",
+   "desc": "curved war horn with metal bands and ghostly warrior spirits rising from it"
+  },
+  {
+   "id": "fireball-necklace",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Necklace of Fireballs"
+   ],
+   "tier": "2",
+   "desc": "necklace strung with glowing orange fire beads"
+  },
+  {
+   "id": "prayer-beads",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Necklace of Prayer Beads"
+   ],
+   "tier": "2",
+   "desc": "string of polished beads with several bright gem beads"
+  },
+  {
+   "id": "ioun-stones",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Ioun Stone"
+   ],
+   "tier": "2",
+   "desc": "small coloured gemstones orbiting in a ring"
+  },
+  {
+   "id": "void-sphere",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Sphere of Annihilation"
+   ],
+   "tier": "2",
+   "desc": "perfect black sphere absorbing light around its edge"
+  },
+  {
+   "id": "force-cube",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Cube of Force"
+   ],
+   "tier": "2",
+   "desc": "small ivory cube with glowing faces and a translucent force box around it"
+  },
+  {
+   "id": "gate-cube",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Cubic Gate"
+   ],
+   "tier": "2",
+   "desc": "carnelian cube with each face showing a different glowing portal"
+  },
+  {
+   "id": "tiny-fortress",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Instant Fortress"
+   ],
+   "tier": "2",
+   "desc": "small iron cube unfolding into a miniature tower"
+  },
+  {
+   "id": "iron-flask",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Iron Flask"
+   ],
+   "tier": "2",
+   "desc": "black iron flask with a brass stopper and a trapped glow"
+  },
+  {
+   "id": "fire-bottle",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Efreeti Bottle"
+   ],
+   "tier": "2",
+   "desc": "brass bottle with flames and smoke curling from its lead stopper"
+  },
+  {
+   "id": "water-decanter",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Decanter of Endless Water"
+   ],
+   "tier": "2",
+   "desc": "stoppered flask with a geyser of water bursting out"
+  },
+  {
+   "id": "smoke-bottle",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Eversmoking Bottle"
+   ],
+   "tier": "2",
+   "desc": "smoky glass bottle pouring thick grey smoke"
+  },
+  {
+   "id": "illusion-deck",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Deck of Illusions"
+   ],
+   "tier": "2",
+   "desc": "deck of cards with a shimmering illusion rising above the top card"
+  },
+  {
+   "id": "fate-deck",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Mysterious Deck"
+   ],
+   "tier": "2",
+   "desc": "ornate deck of cards with glowing ivory backs and swirling light"
+  },
+  {
+   "id": "star-robe",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Robe of Stars"
+   ],
+   "tier": "2",
+   "desc": "dark blue robe sprinkled with glowing stars"
+  },
+  {
+   "id": "eye-robe",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Robe of Eyes"
+   ],
+   "tier": "2",
+   "desc": "robe covered in open eye patterns"
+  },
+  {
+   "id": "prism-robe",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Robe of Scintillating Colors"
+   ],
+   "tier": "2",
+   "desc": "robe rippling with shifting rainbow colours"
+  },
+  {
+   "id": "useful-robe",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Robe of Useful Items"
+   ],
+   "tier": "2",
+   "desc": "robe covered in cloth patches shaped like tools"
+  },
+  {
+   "id": "archmage-robe",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Robe of the Archmagi"
+   ],
+   "tier": "2",
+   "desc": "long rich robe with ornate embroidery and a faint aura"
+  },
+  {
+   "id": "brilliance-helm",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Helm of Brilliance"
+   ],
+   "tier": "2",
+   "desc": "gleaming helm studded with diamonds, rubies and opals"
+  },
+  {
+   "id": "giant-belt",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Belt of Giant Strength"
+   ],
+   "tier": "2",
+   "desc": "thick wide belt with a huge stone buckle"
+  },
+  {
+   "id": "ogre-gauntlets",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Gauntlets of Ogre Power"
+   ],
+   "tier": "2",
+   "desc": "oversized iron gauntlets with knuckle spikes"
+  },
+  {
+   "id": "life-trap-mirror",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Mirror of Life Trapping"
+   ],
+   "tier": "2",
+   "desc": "tall ornate mirror with faint figures trapped in the glass"
+  },
+  {
+   "id": "dragon-orb",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Dragon Orb"
+   ],
+   "tier": "2",
+   "desc": "large crystal orb with a swirling dragon shape inside"
+  },
+  {
+   "id": "planar-well",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Well of Many Worlds"
+   ],
+   "tier": "2",
+   "desc": "black cloth circle opening into a swirling portal"
+  },
+  {
+   "id": "horseshoes-pair",
+   "kind": "wondrous",
+   "srd_items": 2,
+   "covers": [
+    "Horseshoes of Speed",
+    "Horseshoes of a Zephyr"
+   ],
+   "tier": "2",
+   "desc": "pair of silver horseshoes with wind streaks"
+  },
+  {
+   "id": "figurine-animal",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Figurine of Wondrous Power"
+   ],
+   "tier": "2",
+   "desc": "small carved onyx statue of an animal with a faint glow"
+  },
+  {
+   "id": "tome",
+   "kind": "wondrous",
+   "srd_items": 7,
+   "covers": [
+    "Manual of Bodily Health",
+    "Manual of Gainful Exercise",
+    "Manual of Golems",
+    "Manual of Quickness of Action",
+    "Tome of Clear Thought",
+    "Tome of Leadership and Influence",
+    "Tome of Understanding"
+   ],
+   "tier": "2",
+   "desc": "heavy ornate tome with glowing gem on its cover and gold clasps"
+  },
+  {
+   "id": "glue-solvent",
+   "kind": "wondrous",
+   "srd_items": 2,
+   "covers": [
+    "Sovereign Glue",
+    "Universal Solvent"
+   ],
+   "tier": "2",
+   "desc": "small alabaster jar with a thick glowing liquid"
+  },
+  {
+   "id": "pigments",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Marvelous Pigments"
+   ],
+   "tier": "2",
+   "desc": "open wooden box of bright paint pots with a brush, colours glowing"
+  },
+  {
+   "id": "necklace-adaptation",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Necklace of Adaptation"
+   ],
+   "tier": "2",
+   "desc": "silver chain with a small bubble of air around it"
+  },
+  {
+   "id": "saddle",
+   "kind": "gear",
+   "srd_items": 3,
+   "covers": [
+    "Saddle, Riding",
+    "Saddle, Military",
+    "Saddle, Exotic"
+   ],
+   "tier": "tack",
+   "desc": "leather riding saddle with stirrups and a raised pommel"
+  },
+  {
+   "id": "bit-and-bridle",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Bit and Bridle"
+   ],
+   "tier": "tack",
+   "desc": "leather bridle with reins and a steel bit"
+  },
+  {
+   "id": "saddlebags",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Saddlebags"
+   ],
+   "tier": "tack",
+   "desc": "pair of buckled leather saddlebags joined by a strap"
+  },
+  {
+   "id": "barding",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Barding"
+   ],
+   "tier": "tack",
+   "desc": "horse armour of plates and chain draped over a wooden stand, with a face plate"
+  },
+  {
+   "id": "feed",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Feed"
+   ],
+   "tier": "tack",
+   "desc": "burlap sack of oats with a small scoop"
+  },
+  {
+   "id": "cart",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Cart"
+   ],
+   "tier": "tack",
+   "desc": "two-wheeled wooden hand cart with shafts"
+  },
+  {
+   "id": "wagon",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Wagon"
+   ],
+   "tier": "tack",
+   "desc": "four-wheeled covered wagon with a canvas top"
+  },
+  {
+   "id": "coach",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Carriage"
+   ],
+   "tier": "tack",
+   "desc": "enclosed four-wheeled carriage with lacquered doors and lanterns"
+  },
+  {
+   "id": "war-chariot",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Chariot"
+   ],
+   "tier": "tack",
+   "desc": "light two-wheeled war chariot with bronze front"
+  },
+  {
+   "id": "cargo-sled",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Sled"
+   ],
+   "tier": "tack",
+   "desc": "wooden sled with curved runners and a lashed load"
+  },
+  {
+   "id": "rowing-boat",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Rowboat"
+   ],
+   "tier": "tack",
+   "desc": "small wooden rowboat with two oars"
+  },
+  {
+   "id": "keelboat",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Keelboat"
+   ],
+   "tier": "tack",
+   "desc": "flat river keelboat with a small cabin and a single mast"
+  },
+  {
+   "id": "sailing-ship",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Sailing Ship"
+   ],
+   "tier": "tack",
+   "desc": "three-masted sailing ship with full sails"
+  },
+  {
+   "id": "oared-longship",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Longship"
+   ],
+   "tier": "tack",
+   "desc": "long narrow ship with a single square sail and a row of shields along its side"
+  },
+  {
+   "id": "galley",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Galley"
+   ],
+   "tier": "tack",
+   "desc": "long oared galley with banks of oars and a ram at the prow"
+  },
+  {
+   "id": "warship",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Warship"
+   ],
+   "tier": "tack",
+   "desc": "heavy fighting ship with high castles fore and aft and oars"
+  },
+  {
+   "id": "sky-ship",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Airship"
+   ],
+   "tier": "tack",
+   "desc": "wooden flying ship held up by a large gas balloon and propellers"
   }
  ]
 }
