@@ -279,7 +279,8 @@ body.front{background:
   .steps > li > div > h3{grid-column:2;grid-row:1;margin:0}
   .steps > li > div > :not(h3){grid-column:1/-1}
 }
-.trust{list-style:none;padding:0;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 24px;color:var(--muted)}
+.trust{list-style:none;padding:0;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:center;gap:16px 40px;color:var(--muted);text-align:center}
+.trust li{text-wrap:balance}
 /* bottom of the front page: a divider above the read-only / free / EU line; the EU flag is drawn (Windows shows
    the 🇪🇺 emoji as the letters "EU") */
 .rule-trust{margin:32px auto 24px}
@@ -496,6 +497,7 @@ footer.foot .foot-made a:not(.btn):not([class*="card"]){text-decoration:none;pad
   background:linear-gradient(currentColor,currentColor) 0 100%/100% 1px no-repeat}
 @media (hover:hover) and (pointer:fine){ footer.foot .foot-made a:not(.btn):not([class*="card"]):hover{background-size:100% 2px} }
 .foot-support{display:flex;flex-direction:column;align-items:center;gap:12px;text-wrap:balance}
+.foot-why>span{display:block}   /* phone: "Free, no ads." on its own line, the coffee line whole below it */
 .foot .btn.coffee{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;box-sizing:border-box;padding:10px 20px;line-height:1.2;text-decoration:none;
   background:var(--brass);border-color:var(--brass);color:var(--sea-ink,#0c141c);white-space:nowrap;min-width:min(100%,260px);
   transition:transform var(--t-press) var(--ease-out),background-color .15s ease}
@@ -504,6 +506,7 @@ footer.foot .foot-made a:not(.btn):not([class*="card"]){text-decoration:none;pad
 @media (min-width:640px){
   .foot-band{flex-direction:row;justify-content:space-between;text-align:left;padding:20px 24px;gap:16px 24px}
   .foot-support{flex-direction:row;gap:12px 16px;text-align:right}
+  .foot-why>span{display:inline}
   .foot .btn.coffee{min-width:0}
 }
 .foot-small{width:100%;display:grid;gap:12px;justify-items:center;padding-top:20px;border-top:1px solid var(--line);color:var(--muted)}

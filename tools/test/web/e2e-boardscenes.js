@@ -113,7 +113,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('the second table\'s board starts empty', !(await db.$('#bmaps img')) && !(await db.$('#bstickers .bstk')));
   await db.click('#bscbtn'); await db.waitForSelector('#bscpanel [data-sc="askload"]');
   await db.click('#bscpanel [data-sc="askload"]');
-  ok('Load asks first (it replaces the board)', await db.isVisible('#bscpanel [data-sc="load"]') && /replaces this board/.test(await db.textContent('#bscpanel')));
+  ok('Load asks first (it replaces what’s on the map)', await db.isVisible('#bscpanel [data-sc="load"]') && /replaces what’s on the map now/.test(await db.textContent('#bscpanel')));
   await db.click('#bscpanel [data-sc="load"]');
   await mapIn(db).catch(() => {}); await db.waitForFunction(() => document.querySelectorAll('#bstickers .bstk').length === 2, null, { timeout: 8000 }).catch(() => {});
   ok('…loaded: the map and both stickers arrive', !!(await db.$('#bmaps img')) && await db.$$eval('#bstickers .bstk', e => e.length) === 2);
