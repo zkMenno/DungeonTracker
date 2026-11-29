@@ -83,7 +83,7 @@ for (let n = 0; n < 300; n++) {
 ok('300 invented boards: every cell as the line-by-line check gives it', bad === 0, firstBad && { bad, ...firstBad });
 
 // with the real budget: a normal table never feels it (the same fog as with no budget at all) …
-const REAL = 750000;
+const REAL = 600000;
 for (const name of ['typical', 'bright']) {
   const sc = S.scene(name, F), sight = W.sightOf(sc.maps, sc.grid, sc.tokens, sc.tlights), rv = F.keepReveal(sc.rv, sc.maps);
   for (const [label, moves] of Object.entries(sc.calls)) {
