@@ -84,10 +84,12 @@ function checkSize(b) {
   return b.ti === true && sz === 1 ? { sz, ti: true } : { sz };
 }
 
-// The DM's layout change applied to the stored tokens. place: tokens to add or replace (by id); remove: ids.
+// The DM's layout change applied to the stored tokens. place: tokens to add or replace (by id); remove: ids. grid: the
+// board's grid (#480; on hex each place lands on a hex, #500).
 // seated: the character ids seated at the table; copies: the copy ids in the DM's fight. A token for anything else is
 // refused, so the board never names a character from another table.
-function applyLayout(tokens, b, seated, copies, free) {
+function applyLayout(tokens, b, seated, copies, grid) {
+  const free = typeof grid === "boolean" ? grid : GR().free(grid);   // (true or false: off whole squares or not, no snapping)
   const out = (Array.isArray(tokens) ? tokens : []).slice();
   const rm = Array.isArray(b.remove) ? b.remove : [];
   if (rm.length > MAX_TOKENS) throw new Error("board: too many removals");
@@ -96,6 +98,7 @@ function applyLayout(tokens, b, seated, copies, free) {
   if (put.length > MAX_TOKENS) throw new Error("board: too many tokens");
   for (const raw of put) {
     const t = checkToken(raw, free);
+    if (grid && typeof grid === "object") Object.assign(t, GR().snap(t, grid));   // on hex: on a hex (#500)
     if (t.k === "c" ? seated.indexOf(t.id) < 0 : copies.indexOf(t.id) < 0) throw new Error("board: not at this table");
     const i = out.findIndex(o => o.id === t.id);
     if (i >= 0 && typeof out[i].n === "string") t.n = out[i].n;   // a nickname (#291) stays through a size or speed change
@@ -154,7 +157,7 @@ function applyMove(tokens, turnState, undo, b, who, turns, grid) {
   const i = (Array.isArray(tokens) ? tokens : []).findIndex(t => t.id === b.id);
   if (i < 0) throw new Error("board: no such token");
   const free = GR().free(grid);
-  const t = tokens[i], to = { x: at(b.x, free), y: at(b.y, free) };
+  const t = tokens[i], to = GR().snap({ x: at(b.x, free), y: at(b.y, free), sz: t.sz }, grid);   // on hex: on a hex (#500)
   const turn = moveTurn(turnState, turns);
   let n = 0, o = 0;
   if (turns && !who.isDm) {
@@ -185,7 +188,7 @@ function applyMoveMany(tokens, turnState, undo, list, who, turns, grid) {
     seen[m.id] = true;
     const i = next.findIndex(t => t.id === m.id);
     if (i < 0) throw new Error("board: no such token");
-    const t = next[i], to = { x: at(m.x, free), y: at(m.y, free) };
+    const t = next[i], to = GR().snap({ x: at(m.x, free), y: at(m.y, free), sz: t.sz }, grid);   // on hex: on a hex (#500)
     if (to.x === t.x && to.y === t.y) continue;
     g.push({ id: t.id, x: t.x, y: t.y, tx: to.x, ty: to.y });
     next[i] = Object.assign({}, t, to);

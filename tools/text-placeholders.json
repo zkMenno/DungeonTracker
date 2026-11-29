@@ -130,6 +130,11 @@
   "tokens": "how many tokens",
   "stickers": "how many stickers",
   "campaign": "the campaign’s name",
+  "bright": "a light's bright reach in metres, like 6",
+  "dim": "a light's dim reach in metres, like 12",
+  "walls": "a number of walls",
+  "doors": "a number of doors",
+  "lights": "a number of lights",
   "cm": "a size in centimetres, like 2.54",
   "deg": "an angle in degrees: 0, 90, 180 or 270",
   "h": "a height in metres, like 4.5"

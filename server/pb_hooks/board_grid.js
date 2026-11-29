@@ -61,6 +61,23 @@
     if (sz === 2) { let best = Infinity; for (const v of corners(c, k)) { const d = Math.hypot(v.x - p.x, v.y - p.y); if (d < best) { best = d; m = v; } } }
     return { x: r2(m.x - sz / 2), y: r2(m.y - sz / 2) };
   }
+  // Where token t ({x, y, sz}) belongs on grid g (#500, batch y's review): on hex the place its middle's hex gives (a
+  // Large token: the nearest corner), so a crafted move or a size change can't leave it between hexes and the turn
+  // count stays exact; on squares and with no grid the place as it is (the caller checks those)
+  function snap(t, g) { return hex(g) ? place(mid(t), t.sz, g) : { x: t.x, y: t.y }; }
+  // Token t at a new size sz: on hex it keeps its middle (snapped again), elsewhere its top-left, as before
+  // (Large to smaller: the hex it counts from, refHex; smaller to Large: the corner of its hex whose three hexes count
+  // from that same hex, so Medium, Large and back lands where it began; review of #500)
+  function resized(t, sz, g) {
+    if (!hex(g)) return { x: t.x, y: t.y };
+    const k = type(g), was = Number(t.sz) || 1;
+    if (sz === 2 && was !== 2) {
+      const h = refHex(t, k), c = toPoint(h, k);
+      for (const v of corners(c, k)) { const p = place(v, 2, g), r = refHex({ x: p.x, y: p.y, sz: 2 }, k); if (r.q === h.q && r.r === h.r) return p; }
+      return place(c, 2, g);
+    }
+    return place(was === 2 ? toPoint(refHex(t, k), k) : mid(t), sz, g);
+  }
   // the middle of the cell under p (the ruler's ends): a square's, a hex's, or p itself with no grid
   function cellMid(p, g) {
     const k = type(g);
@@ -127,6 +144,6 @@
     const a = toPoint({ q: 0, r: 0 }, k), b = toPoint({ q: dq, r: dr }, k);
     return place({ x: m.x + b.x - a.x, y: m.y + b.y - a.y }, t.sz, g);
   }
-  const G = { step, TYPES, type, hex, free, mid, place, cellMid, dist, pointDist, cellsOf, drawn, regrid, hexesWithin, hexPath, tile, hexAt, toPoint, r2 };
+  const G = { step, TYPES, type, hex, free, mid, place, snap, resized, cellMid, dist, pointDist, cellsOf, drawn, regrid, hexesWithin, hexPath, tile, hexAt, toPoint, r2 };
   if (typeof module !== 'undefined' && module.exports) module.exports = G; else root.BOARD_GRID = G;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

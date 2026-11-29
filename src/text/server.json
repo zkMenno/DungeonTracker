@@ -138,6 +138,8 @@
     "noToken": "That token isn’t on the map any more. Reload the map.",
     "tooMany": "That’s a lot of moves at once. Wait a few seconds.",
     "mapTooBig": "That map is over 10 MB. Try a smaller one.",
+    "vttBad": "That map file can’t be read. Export it again as Universal VTT (.dd2vtt, .uvtt or .df2vtt).",
+    "vttBig": "That map file has too much in it to read: over 50,000 wall points, or over 2 MB besides its picture. Simplify its walls and lights and export it again.",
     "mapFull": "This table has 5 maps already. Remove one first.",
     "foePicTooBig": "That picture is over 10 MB. Try a smaller one.",
     "fxFull": "This map has 12 spell areas already. End one first.",
@@ -180,7 +182,12 @@
     "askEmpty": "Nobody is inside that area.",
     "askGone": "Those saves are over.",
     "askBusy": "The DM’s saves are still open: wait until they’re done.",
-    "sizeNotYours": "Only the DM or the token’s own player can change its size."
+    "sizeNotYours": "Only the DM or the token’s own player can change its size.",
+    "wallDm": "Only the DM can change walls, or lock and unlock doors.",
+    "doorLocked": "Locked. Only the DM can open this door.",
+    "noDoor": "That door isn’t there any more.",
+    "wallsFull": "A map holds at most 400 walls and 40 lights.",
+    "tlightNotYours": "You can light your own character’s token. Ask the DM for the others."
   },
   "boardLink": {
     "wrongCode": "That code doesn’t open a map. Check the 8 letters on the screen that showed it.",
