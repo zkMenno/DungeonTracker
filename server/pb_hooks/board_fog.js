@@ -309,13 +309,15 @@ function viewFrom(walls, px, py, b, cost) {
       // far[k]: walls that together span all of slice k (taken nearest far end first) stop every line through it by
       // the furthest far end among them
       const k = (i + BINS) % BINS;
-      if (far[k] !== Infinity) continue;
+      if (far[k] !== Infinity || cost.n < 0) continue;   // (out of budget: no bound, which only skips a shortcut)
       const s = Math.max(0, a * BW - i), u = Math.min(1, z * BW - i);   // the part of slice i it spans, 0 to 1
       if (!(u > s)) continue;
       // how far from the slice's start the walls so far span it without a gap (the ones further along wait)
       const c = cov[k] || (cov[k] = { reach: 0, wait: [] });
       cost.n -= 2;
-      if (s > c.reach) { c.wait.push(s, u); continue; }
+      if (c.gave) continue;
+      // too many pieces waiting (a chain of tiny walls): give the bound up for this slice; the fog stays the same
+      if (s > c.reach) { if (c.wait.length >= 64) { c.gave = true; continue; } c.wait.push(s, u); continue; }
       if (u <= c.reach) continue;
       c.reach = u;
       for (let grew = true; grew && c.reach < 1;) {

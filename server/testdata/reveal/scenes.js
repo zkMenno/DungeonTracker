@@ -103,6 +103,15 @@ function scene(name, FG) {
     hs = []; for (let j = 0; j < 8; j++) hs.push({ id: "hero" + j, k: "c", x: 39 + j % 3, y: 39 + Math.floor(j / 3), sz: 1, dv: 60 });
     rvM = 60;
     calls = { "door tap (all 8 heroes)": standing(hs), "a hero walks 20 squares": walk(hs[0], 20, 0) };
+  } else if (name === "chain") {
+    // the review's second attack (29 Nov): 2,000 one-pixel walls on one line east of the heroes, one slice wide, so a
+    // slice's "spanned without a gap" list would grow one wall a pass (2,000 passes of 2,000)
+    const segs = []; for (let m = 0; m < 2000; m++) segs.push([3926 - m, 175, 3925 - m, 175]);
+    maps = MAP_IDS.map((mid, n) => ({ id: mid, w: 4096, h: 4096, x: 0, y: 0, scale: 1, hidden: false, lights: [],
+      walls: segs.slice(n * 400, (n + 1) * 400).map((a, k) => ({ i: id("w", k), a, k: "w" })) }));
+    hs = []; for (let j = 0; j < 8; j++) hs.push({ id: "hero" + j, k: "c", x: 0, y: 0, sz: 1, dv: 60 });
+    rvM = 60;
+    calls = { "door tap (all 8 heroes)": standing(hs), "a hero walks 5 squares": [{ id: "hero0", x0: 0, y0: 5, x1: 0, y1: 0, sz: 1, dv: 60 }] };
   } else throw new Error("no scene " + name);
   const rv = {}; for (const m of maps) rv[m.id] = { m: rvM, dv: true };
   const tokens = hs.map(t => ({ id: t.id, k: "c", x: t.x, y: t.y, sz: 1 }));
