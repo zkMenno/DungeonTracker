@@ -70,4 +70,22 @@ for (const [n, g] of [['pointy', HP], ['flat', HF]]) {
   const m6 = G.mid(t), side = g.t === 'hp' ? Math.abs(m6.x - m0.x) : Math.abs(m6.y - m0.y);
   ok(n + ': six arrow steps across the rows go straight (no drift sideways)', side < 0.01 && G.dist(Object.assign({ sz: 1 }, G.place(m0, 1, g)), t, g) === 6, { m0, m6 });
 }
+// snap (#500): on hex a stored place is always a hex's (or, Large, a corner's); placing twice changes nothing; on
+// squares and with no grid it is the place as sent
+{
+  let moved = 0, off = 0, fst = null;
+  for (const g of [HP, HF]) for (let i = 0; i < 400; i++) {
+    const sz = 1 + (i % 4), t = { x: Math.round((i * 7.31 % 40 - 5) * 100) / 100, y: Math.round((i * 3.77 % 30 - 5) * 100) / 100, sz };
+    const a = Object.assign({ sz }, G.snap(t, g)), b = G.snap(a, g);
+    if (a.x !== b.x || a.y !== b.y) { moved++; fst = fst || { g: g.t, t, a, b }; }
+    const m = G.mid(a), c = sz === 2 ? null : G.toPoint(G.hexAt(m, g.t), g.t);
+    if (c && (Math.abs(c.x - m.x) > 0.006 || Math.abs(c.y - m.y) > 0.006)) off++;
+  }
+  ok('snap on hex: a snapped place snaps to itself (flat and pointy, sizes 1 to 4)', moved === 0, fst);
+  ok('…its middle on a hex\'s middle (Medium, Huge, Gargantuan)', off === 0, off);
+  ok('snap on squares and with no grid: the place as sent', JSON.stringify(G.snap({ x: 3, y: 4, sz: 2 }, SQ)) === '{"x":3,"y":4}' && JSON.stringify(G.snap({ x: 1.37, y: 2.81, sz: 1 }, NO)) === '{"x":1.37,"y":2.81}');
+  const r = G.resized({ x: 3.5, y: 2.6, sz: 1 }, 3, HP), mr = G.mid(Object.assign({ sz: 3 }, r)), m0 = G.mid({ x: 3.5, y: 2.6, sz: 1 });
+  ok('resized on hex: the middle stays on its hex', Math.hypot(mr.x - m0.x, mr.y - m0.y) < 0.02, { r, mr, m0 });
+  ok('resized on squares: the top-left stays (as before)', JSON.stringify(G.resized({ x: 3, y: 2, sz: 1 }, 3, SQ)) === '{"x":3,"y":2}');
+}
 process.exitCode = fails ? 1 : 0;
