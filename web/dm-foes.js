@@ -310,9 +310,22 @@
     // id, so its stale copy still takes the first tab's changes (batch w review). An unsent change keeps the id it was
     // first sent under (x.src, saved with it): a new tab that sends it again after a lost answer is the same sender,
     // or the server would lay that first send's damage on it a second time (#501 item 5).
-    const srcOf = x => /^[a-z0-9]{4,16}$/.test(x.src || '') ? x.src : SRC;
     const SRC = (() => { const mk = () => Math.random().toString(36).slice(2, 12).padEnd(6, '0');
       try { let s = sessionStorage.getItem('dm-foes-src'); if (!/^[a-z0-9]{4,16}$/.test(s || '')) { s = mk(); sessionStorage.setItem('dm-foes-src', s); } return s; } catch (_) { return mk(); } })();
+    // …but only when the tab that owned the id is gone (review of #501 item 5): while that tab is still open it keeps
+    // sending under its id, and a second tab using it too would make the server skip the first tab's later changes,
+    // which this tab's older copy then overwrites. So before each send of a change another tab started, this tab
+    // asks the others (BroadcastChannel) whether that id is still open: an answer within 500 ms, or no channel at
+    // all, and this tab sends under its own id, as before #501.
+    const goodId = s => /^[a-z0-9]{4,16}$/.test(s || '');
+    const bc = (() => { try { const c = new BroadcastChannel('dm-foes-src'); c.onmessage = e => { const m = e.data || {}; if (m.q === SRC) c.postMessage({ a: SRC }); }; return c; } catch (_) { return null; } })();
+    const isOpen = id => !bc ? Promise.resolve(true) : new Promise(res => { let t = 0; const on = e => { if ((e.data || {}).a === id) { clearTimeout(t); bc.removeEventListener('message', on); res(true); } };
+      bc.addEventListener('message', on); t = setTimeout(() => { bc.removeEventListener('message', on); res(false); }, 500); bc.postMessage({ q: id }); });
+    async function srcOf(x){
+      if (!goodId(x.src) || x.src === SRC) return SRC;
+      if (await isOpen(x.src)) { x.src = SRC; keep(); return SRC; }   // asked each time: a reloaded tab gets its old id back
+      return x.src;
+    }
     // the fight from the account becomes this device's (and the screen's, if this table is open)
     function takeFight(tid, fight, v){
       const f = cleanFight(fight); H.store.set('dm-foes-fight-' + tid, JSON.stringify(f));
@@ -396,7 +409,8 @@
       try {
         // v: the version this device last had, so damage players landed meanwhile stays (map mode #248, foes.pb.js); not
         // before this device has met the account's fight (x.on), whose HP it then already holds (mergeFights)
-        const r = await H.api('/api/foes/fight', Object.assign({ table: tid, fight: fight || {}, src: srcOf(x) }, x.on ? { v: x.v } : {}));
+        const src = await srcOf(x);
+        const r = await H.api('/api/foes/fight', Object.assign({ table: tid, fight: fight || {}, src }, x.on ? { v: x.v } : {}));
         wait.fight[tid] = 0; x.v = r.v; x.on = true; x.stuck = false; if ((x.gen || 0) === gen) { x.dirty = false; delete x.src; } keep(); listen(tid, r.id); takeFogged(tid, r.fogged);
         // #356: the server reads the players' turn strip through the fight it has stored, and a fight save only takes
         // rows away. The order goes out at once, this save 400 ms later: an enemy just shown again (Hidden → shown) was
