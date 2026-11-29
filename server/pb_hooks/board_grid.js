@@ -66,7 +66,18 @@
   // count stays exact; on squares and with no grid the place as it is (the caller checks those)
   function snap(t, g) { return hex(g) ? place(mid(t), t.sz, g) : { x: t.x, y: t.y }; }
   // Token t at a new size sz: on hex it keeps its middle (snapped again), elsewhere its top-left, as before
-  function resized(t, sz, g) { return hex(g) ? place(mid(t), sz, g) : { x: t.x, y: t.y }; }
+  // (Large to smaller: the hex it counts from, refHex; smaller to Large: the corner of its hex whose three hexes count
+  // from that same hex, so Medium, Large and back lands where it began; review of #500)
+  function resized(t, sz, g) {
+    if (!hex(g)) return { x: t.x, y: t.y };
+    const k = type(g), was = Number(t.sz) || 1;
+    if (sz === 2 && was !== 2) {
+      const h = refHex(t, k), c = toPoint(h, k);
+      for (const v of corners(c, k)) { const p = place(v, 2, g), r = refHex({ x: p.x, y: p.y, sz: 2 }, k); if (r.q === h.q && r.r === h.r) return p; }
+      return place(c, 2, g);
+    }
+    return place(was === 2 ? toPoint(refHex(t, k), k) : mid(t), sz, g);
+  }
   // the middle of the cell under p (the ruler's ends): a square's, a hex's, or p itself with no grid
   function cellMid(p, g) {
     const k = type(g);
