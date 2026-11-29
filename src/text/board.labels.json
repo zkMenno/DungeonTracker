@@ -667,5 +667,42 @@
     "heightRaise": "Button (screen readers): raise the token 1.5 m",
     "heightLower": "Button (screen readers): lower the token 1.5 m",
     "heightReset": "Button: back on the ground"
+  },
+  "minis": {
+    "_": [
+      "Minis mode",
+      "Minis mode (#478) for a TV or tablet lying flat with real minis on it: the map at true scale (squares of 2.54 cm), turned to face the DM, tokens drawn as quiet rings. The table screen and the DM's board on a laptop or tablet; never phones."
+    ],
+    "button": "Bar button that turns minis mode on",
+    "corner": "Screen readers: the small corner button that opens minis mode's settings",
+    "panelTitle": "Title of minis mode's settings panel",
+    "turnLeft": "Button: turn the map a quarter turn to the left",
+    "turnRight": "Button: turn the map a quarter turn to the right",
+    "panUp": "Arrow button (screen readers): move the map",
+    "panDown": "Arrow button (screen readers): move the map",
+    "panLeft": "Arrow button (screen readers): move the map",
+    "panRight": "Arrow button (screen readers): move the map",
+    "size": "Label: the size a square is drawn at",
+    "size254": "Square size choice",
+    "size25": "Square size choice",
+    "pics": "Switch: show the creatures' portraits on their tokens",
+    "follow": "Switch: in a fight the map keeps the active token in view",
+    "calibrate": "Button: open the screen measuring again",
+    "leave": "Button: back to the normal map",
+    "calTitle": "Title of the screen measuring window",
+    "calCard": "How to measure with a bank card",
+    "calSmaller": "Button: make the card outline smaller",
+    "calBigger": "Button: make the card outline bigger",
+    "calOr": "Lead-in for the diagonal input",
+    "calDiag": "Label of the diagonal input",
+    "calCm": "Unit choice",
+    "calIn": "Unit choice",
+    "calUse": "Button: measure from the typed diagonal",
+    "calBad": "Message: the typed diagonal can't be right",
+    "calCancel": "Button: close without saving",
+    "calSave": "Button: keep this measurement on this device",
+    "on": "Toast: minis mode turned on; {cm} is the square size",
+    "off": "Toast: minis mode turned off",
+    "facing": "Screen readers: which way the map faces after a turn; {deg} is 0, 90, 180 or 270"
   }
 }

@@ -994,7 +994,12 @@ body > #msg.bad::before{top:9px}
 .helpchip:active{transform:scale(.97);background:color-mix(in srgb,var(--brass) 18%,var(--raised))}
 .helpchip:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .helpnow{display:none;margin:6px 2px 0;font-size:var(--read,1rem);line-height:1.3;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.helpbar.reading .helpnow{display:block}
+.helpbar.reading .helpnow{display:block;height:calc(1.3 * var(--read,1rem))}
+/* #305: the bar sticks in the page's flow, so the "You're reading" line it shows once stuck pushed everything below
+   down by that line, a frame after the scroll: a tap in flight landed beside the heading it aimed at. The line is
+   given back as a negative top margin on what follows (it collapses with the margins already there, so the sum
+   stays the same), and what follows the bar never moves; the stuck bar still covers it. */
+.helpbar.reading + .helpflow{margin-top:calc(-6px - 1.3 * var(--read,1rem))}
 .helpnow b{color:var(--ink)} .helpnow span:not(:empty)::before{content:" › "}
 /* #198 items 5 and 6 (Menno, 17 Nov): the top bar's logo lines up with Help's wider column, and the bar of search and
    topics only gets its backdrop once it sticks while you read (at the top it was a dark box overhanging the column).

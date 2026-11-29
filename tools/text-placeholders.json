@@ -130,5 +130,7 @@
   "tokens": "how many tokens",
   "stickers": "how many stickers",
   "campaign": "the campaign’s name",
+  "cm": "a size in centimetres, like 2.54",
+  "deg": "an angle in degrees: 0, 90, 180 or 270",
   "h": "a height in metres, like 4.5"
 }

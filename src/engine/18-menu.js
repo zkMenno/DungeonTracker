@@ -245,6 +245,10 @@ function toggleMenu(){
     return foldShut(mb, () => { if (!menuOpen) { paintMenu(); refocus('#menubtn'); } });
   }
   menuOpen = !menuOpen;
+  // opened again while its close is still running (#285; the box is still shown): start at the main list as a finished
+  // close would have (paintMenu resets the view only once the fold or fade has ended), and stop the laptop's fade, whose
+  // end hides the box. (An open from shut keeps a view set just before it: the theme reload's restore, above.)
+  if (menuOpen && mb && !mb.hidden) { menuView = 'main'; diceEdit = false; diceDel = null; if (mb.getAnimations) mb.getAnimations().forEach(x => x.cancel()); }
   if (menuOpen) { if (restMode) closeRest(); if (rollBoxOpen) closeRollBox(); if (drawerKind && !$('#hpedit').hidden) closeDrawer(); }
   const wasShown = !!(mb && !mb.hidden);
   paintMenu(); if (menuOpen && !wasShown) markKey(mb);
