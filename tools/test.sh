@@ -148,6 +148,7 @@ else echo "(esc-lint skipped: run npm install once)"; fail=1; fi
 node tools/test/table-utils.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 node tools/test/board-utils.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 node tools/test/board-grid.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # hex and gridless maps' maths (#480)
+node tools/test/board-ruler.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # the map ruler's readout: heights on squares, hexes and no grid (#479, #493)
 node tools/test/board-minis.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # minis mode's true-scale maths (#478)
 node tools/test/bg-remove.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # Remove background, the cut-out (#278 job 3)
 node tools/test/board-fx.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # map mode phase 2: spell areas and summons (#256)
