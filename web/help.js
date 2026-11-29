@@ -127,7 +127,10 @@
         const r = cur.chip.getBoundingClientRect(), n = nav.getBoundingClientRect();
         if (r.left < n.left || r.right > n.right) nav.scrollLeft += r.left - n.left - (n.width - r.width) / 2; }
     }
-    document.documentElement.style.setProperty('--helpbar', Math.round(bar.offsetHeight + 12) + 'px');   // headings scroll in just under the bar
+    // headings scroll in just under the bar as it is once stuck: with its "You're reading" line (6 px above it, 1.3
+    // lines tall, home.css), which a jump from the top doesn't show yet (#305: what follows no longer moves when it comes)
+    const nowLine = bar.classList.contains('reading') ? 0 : 6 + 1.3 * parseFloat(getComputedStyle(now).fontSize);
+    document.documentElement.style.setProperty('--helpbar', Math.round(bar.offsetHeight + nowLine + 12) + 'px');
     up.classList.toggle('on', scrollY > Math.max(400, innerHeight * .8));
   }
   let queued = false;
