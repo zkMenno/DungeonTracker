@@ -10,6 +10,9 @@
 #     their speed without Dash or "Move anyway" (REVIEW.md R5: the server decides, not the board)
 #   • off squares a move may land between whole squares (two decimals); on squares a half square is still refused
 #   • a scene saved on hex loads as hex with its tokens where they were
+#   • #500: only the DM-like switch the grid type (a screen switching it cleared Undo); a grid sent without a type (a page
+#     from before hexes) keeps the board's type; on hex the server snaps every place to a hex (a crafted move, a group
+#     move, the DM placing, a size change keeping the middle), so the turn count stays exact
 # Run: python3 tools/test/web/boardhextest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
 import random, os, sys, json, math, time, urllib.error, urllib.request
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
@@ -92,11 +95,43 @@ check('flat-top hexes: every token on a hex\'s middle (in flat-top terms)', boar
 scene = lambda body: req('POST', '/api/board/scene', dict({'table': T}, **body), td)
 s, r = scene({'op': 'save', 'name': 'Hex cave'}); SC = (r.get('item') or {}).get('id', '')
 move(ca['id'], 1.11, 2.22, td)   # a move on the hex grid: an Undo entry between whole squares
-s, r = lay({'grid': {'sq': 100, 'ox': 0, 'oy': 0, 'show': True}})
+s, r = lay({'grid': {'sq': 100, 'ox': 0, 'oy': 0, 'show': True, 't': 's'}})   # squares said out loud: no type keeps the board's (#500)
 s2, r2 = req('POST', '/api/board/undo', {'table': T}, td)
 check('…the history starts afresh on a switch (an Undo can\'t put a token back on the old grid)', all(float(t['x']).is_integer() and float(t['y']).is_integer() for t in board()['tokens']) and not (r2 or {}).get('done'), [s2, r2])
 check('back to squares: no type stored, every token on whole squares', s == 200 and 't' not in board()['grid'] and all(float(t['x']).is_integer() and float(t['y']).is_integer() for t in board()['tokens']), board()['tokens'])
 s, r = move(ca['id'], 2.5, 1); check('…and a half square is refused again', s == 400, [s, r])
 s, r = scene({'op': 'load', 'id': SC}); L = {t['id']: (t['x'], t['y']) for t in board(td).get('tokens', [])}
 check('loading the hex scene: flat-top hexes, tokens where they stood', s == 200 and board()['grid'].get('t') == 'hf' and L == H, [s, board()['grid'], L, H])
+
+# ── #500 (batch y's review): who switches the grid type, a page that sends no type, places between hexes ──
+lay({'grid': {'sq': 100, 'ox': 0, 'oy': 0, 'show': True, 't': 'hp'}})
+s, L = req('POST', '/api/board/link', {'table': T}, td); s, J = req('POST', '/api/board/join', {'code': L['code']})
+st = req('POST', '/api/board/link/status', {'table': T}, td)[1] or {}
+wid = [w['id'] for l in st.get('links', []) for w in l.get('waiting', [])] + [w['id'] for w in st.get('waiting', [])]
+req('POST', '/api/board/link/allow', {'table': T, 'screen': wid[0], 'ok': True}, td)
+SCR = (req('POST', '/api/board/join/wait', {'wait': J['wait']})[1] or {}).get('token')
+check('set-up: a central screen is in, the board on pointy hexes', bool(SCR) and board()['grid'].get('t') == 'hp', J)
+x1, y1 = at_hex(2, 2); move(ca['id'], x1, y1, td); hist = (board(td).get('hist') or {}).get('u', 0)
+s, r = lay({'grid': {'sq': 100, 'ox': 0, 'oy': 0, 'show': True, 't': 's'}}, SCR)
+check('the screen can\'t switch the grid type (only the DM, as the layout): refused, hexes and the Undo kept', s == 404 and board()['grid'].get('t') == 'hp' and hist and (board(td).get('hist') or {}).get('u', 0) == hist, [s, r, board()['grid'], hist])
+s, r = lay({'grid': {'sq': 90, 'ox': 0, 'oy': 0, 'show': True, 't': 'hp'}}, SCR)
+check('…its size it still sets (as before)', s == 200 and board()['grid'].get('sq') == 90 and board()['grid'].get('t') == 'hp', [s, r])
+s, r = lay({'grid': {'sq': 100, 'ox': 0, 'oy': 0, 'show': True}})
+check('a page from before hexes saves a grid without a type: the board keeps its hexes, its tokens and its Undo', s == 200 and board()['grid'].get('t') == 'hp' and board()['grid'].get('sq') == 100 and (board(td).get('hist') or {}).get('u', 0) == hist, [s, board()['grid']])
+s, r = lay({'grid': {'sq': 100, 'ox': 0, 'oy': 0, 'show': True}}, SCR)
+check('…the screen\'s too', s == 200 and board()['grid'].get('t') == 'hp', [s, r])
+s, r = move(ca['id'], 3.37, 2.81)
+check('a crafted move between hexes lands on the hex under the token\'s middle', s == 200 and on_hex_middle(tok_of(ca['id'])), [s, tok_of(ca['id'])])
+s, r = req('POST', '/api/board/move', {'table': T, 'many': [{'id': ca['id'], 'x': 5.33, 'y': 4.07}, {'id': cb['id'], 'x': 1.5, 'y': 6.6}]}, ta)
+check('…a group move too', s == 200 and on_hex_middle(tok_of(ca['id'])), [s, r, tok_of(ca['id'])])
+s, r = lay({'place': [{'k': 'c', 'id': ca['id'], 'x': 7.77, 'y': 1.23, 'sz': 1, 'sp': 4}]})
+check('…and the DM\'s placing', s == 200 and on_hex_middle(tok_of(ca['id'])), [s, tok_of(ca['id'])])
+mid0 = lambda t: (t['x'] + t['sz'] / 2, t['y'] + t['sz'] / 2)
+before = mid0(tok_of(ca['id']))
+s, r = req('POST', '/api/board/size', {'table': T, 'id': ca['id'], 'sz': 3}, td); H3 = tok_of(ca['id'])
+check('resized to Huge on hex: its middle stays on the same hex (not half a hex off)', s == 200 and H3.get('sz') == 3 and on_hex_middle(H3) and math.hypot(mid0(H3)[0] - before[0], mid0(H3)[1] - before[1]) < 0.02, [s, H3, before])
+s, r = req('POST', '/api/board/size', {'table': T, 'id': ca['id'], 'sz': 1}, td); H1 = tok_of(ca['id'])
+check('…and back to Medium, on that hex again', s == 200 and on_hex_middle(H1) and math.hypot(mid0(H1)[0] - before[0], mid0(H1)[1] - before[1]) < 0.02, [s, H1, before])
+lay({'grid': {'sq': 100, 'ox': 0, 'oy': 0, 'show': True, 't': 'n'}})
+s, r = move(ca['id'], 1.37, 2.81); check('with no grid a token still stands anywhere (no snapping)', s == 200 and tok_of(ca['id'])['x'] == 1.37, tok_of(ca['id']))
 print('ALL GREEN' if ok else 'SOMETHING FAILED'); sys.exit(0 if ok else 1)
