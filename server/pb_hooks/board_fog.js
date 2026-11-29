@@ -246,15 +246,16 @@ function reveal(fog, maps, grid, rv, moves, sight) {
 
 // ── Sight past walls, made fast (#481; the merge chat measured 0.5 to 4.6 s per call on goja, 29 Nov) ───────────────
 // From one point (a hero, a light) the walls are sorted by direction into BINS slices of the circle around it (a
-// "pseudo-angle": cheaper than atan2, same order). A line from the point is checked only against the
-// walls of its own slice that are nearer than its far end, with the very test board_walls.js blocked() makes, so what a
+// "pseudo-angle": cheaper than atan2, same order), nearest first. A line from the point is checked only against the
+// walls of its own slice that are nearer than the cell, with the very test board_walls.js blocked() makes, so what a
 // hero sees is exactly what the line-by-line check gave (tools/test/board-reveal-speed.js compares both, cell for
-// cell). A wall spanning a whole slice also bounds how far anything in that slice is seen: cells past it need no line
-// test, and the box around everything the point could see bounds which cells are looked at at all (in a room with
-// closed doors: the room). The work is counted against one budget per call, so even the limits stay bounded (about
-// 1 µs of goja a unit): where each hero stands now goes first, then the rest of its path, then what the lights show it
-// (at the limits a long path's middle or a far lit room may wait for the next move).
-const BINS = 128, BW = BINS / 4, REVEAL = { budget: 1000000 };   // REVEAL.budget: tests set it higher to compare with the old check
+// cell). Walls that together span a whole slice also bound how far anything in it is seen: cells past them need no
+// line test, and the box around everything the point could see bounds which cells are looked at at all (in a room with
+// closed doors: the room). Every step is counted against one budget per call (about 1 µs of goja a unit; the review's
+// crafted board, 29 Nov, is a timed scene since), so even the limits stay bounded: the squares round each hero first,
+// then each hero's full view, the rest of its path, and what the lights show it (at the limits a long path's middle
+// or a far lit room may wait for the next move). A normal table never reaches the budget (tested).
+const BINS = 128, BW = BINS / 4, REVEAL = { budget: 750000 };   // REVEAL.budget: tests set it higher to compare with the old check
 // the pseudo-angle of (dx, dy): 0 to 4 around the circle, in the true angle's order
 function pang(dx, dy) {
   if (dy >= 0) { if (dx >= 0) { const s = dx + dy; return s ? dy / s : 0; } return 1 - dx / (dy - dx); }
@@ -283,38 +284,48 @@ function viewFrom(walls, px, py, b, cost) {
     if ((w[2] - w[0]) * (py - w[1]) - (w[3] - w[1]) * (px - w[0]) === 0) continue;   // from its own line a wall stops nothing (blocked())
     list.push({ w, d: segDist(w, px, py), f: Math.max(Math.hypot(w[0] - px, w[1] - py), Math.hypot(w[2] - px, w[3] - py)) });
   }
-  // by far end, nearest first: a native sort of numbers (goja runs a comparator in script, many times slower)
-  const order = new Float64Array(list.length);
-  for (let j = 0; j < list.length; j++) order[j] = Math.floor(list[j].f) * 8192 + j;
-  order.sort();
-  cost.n -= 400 + walls.length / 2 + list.length * 25;   // weighted by what each costs on goja (measured 29 Nov)
-  const bins = new Array(BINS), cov = new Array(BINS), far = new Array(BINS).fill(Infinity);
-  for (let o = 0; o < order.length; o++) {
-    const e = list[order[o] % 8192];
+  // two native sorts of numbers (goja runs a comparator in script, many times slower): by far end, nearest first, for
+  // the slices' bounds; by nearest point, for the slices' lists, so a line stops at the first wall past its cell
+  const byF = new Float64Array(list.length), byD = new Float64Array(list.length);
+  for (let j = 0; j < list.length; j++) {
+    const e = list[j];
     let a = pang(e.w[0] - px, e.w[1] - py), z = pang(e.w[2] - px, e.w[3] - py);
     if (a > z) { const t = a; a = z; z = t; }
     if (z - a > 2) { const t = a; a = z; z = t + 4; }   // it spans the place where the circle starts again
-    const i0 = Math.floor(a * BW) - 1, i1 = Math.min(Math.floor(z * BW) + 1, i0 + BINS - 1);
-    for (let i = i0; i <= i1; i++) {
+    e.a = a; e.z = z; e.i0 = Math.floor(a * BW) - 1; e.i1 = Math.min(Math.floor(z * BW) + 1, e.i0 + BINS - 1);
+    byF[j] = Math.floor(e.f) * 8192 + j; byD[j] = Math.floor(e.d) * 8192 + j;
+  }
+  byF.sort(); byD.sort();
+  cost.n -= 400 + walls.length / 2 + list.length * 30;   // weighted by what each costs on goja (measured 29 Nov)
+  const bins = new Array(BINS), cov = new Array(BINS), far = new Array(BINS).fill(Infinity);
+  for (let o = 0; o < byD.length; o++) {
+    const e = list[byD[o] % 8192];
+    for (let i = e.i0; i <= e.i1; i++) { const k = (i + BINS) % BINS; (bins[k] || (bins[k] = [])).push(e); }
+    cost.n -= e.i1 - e.i0 + 1;
+  }
+  for (let o = 0; o < byF.length; o++) {
+    const e = list[byF[o] % 8192], a = e.a, z = e.z;
+    for (let i = e.i0; i <= e.i1; i++) {
+      // far[k]: walls that together span all of slice k (taken nearest far end first) stop every line through it by
+      // the furthest far end among them
       const k = (i + BINS) % BINS;
-      (bins[k] || (bins[k] = [])).push(e);
-      // far[k]: walls that together span all of slice k (taken nearest first) stop every line through it by the
-      // furthest far end among them
       if (far[k] !== Infinity) continue;
       const s = Math.max(0, a * BW - i), u = Math.min(1, z * BW - i);   // the part of slice i it spans, 0 to 1
       if (!(u > s)) continue;
       // how far from the slice's start the walls so far span it without a gap (the ones further along wait)
       const c = cov[k] || (cov[k] = { reach: 0, wait: [] });
+      cost.n -= 2;
       if (s > c.reach) { c.wait.push(s, u); continue; }
       if (u <= c.reach) continue;
       c.reach = u;
       for (let grew = true; grew && c.reach < 1;) {
         grew = false;
+        cost.n -= c.wait.length / 2;
         for (let j = 0; j < c.wait.length; j += 2) if (c.wait[j] <= c.reach && c.wait[j + 1] > c.reach) { c.reach = c.wait[j + 1]; grew = true; }
       }
       if (c.reach >= 1) far[k] = (e.f + 2) * (e.f + 2);
     }
-    cost.n -= (i1 - i0 + 1) * 3;
+    cost.n -= e.i1 - e.i0 + 1;
   }
   return { px, py, bins, far };
 }
@@ -325,8 +336,8 @@ function sees(v, qx, qy, cost, W) {
   const l = v.bins[k];
   if (!l) return true;
   const dq = Math.sqrt(d2) + 1;
-  for (const e of l) {
-    if (e.d > dq) continue;   // further off than the cell: it can't stand between
+  for (const e of l) {   // nearest first
+    if (e.d > dq) break;   // this wall, and every one after it, is further off than the cell
     cost.n -= 2;
     if (W.crosses(e.w, v.px, v.py, qx, qy)) return false;
   }
@@ -384,11 +395,11 @@ function revealSeen(fog, maps, grid, rv, moves, sight) {
   const circle = (x, y, r) => [x - r, y - r, x + r, y + r];
   const empty = b => b[0] > b[2] || b[1] > b[3];
   // around one point of a hero's path: the cells it sees, within each map's own radius (v: a view made there already)
-  const lookOn = (p, px, py, v) => {
+  const lookOn = (p, px, py, v, cap) => {
     if (cost.n < 0) return;
     v = v || viewFrom(walls, px, py, circle(px, py, p.r), cost);
     for (const e of ms) {
-      const r = p.rOf(e), b = meet(circle(px, py, r), seenBox(v, r));
+      const r = Math.min(p.rOf(e), cap || Infinity), b = meet(circle(px, py, r), seenBox(v, r));
       if (!empty(b)) scan(e, b, px, py, r, (i, qx, qy) => { if (sees(v, qx, qy, cost, W)) { e.bits[i] = 0; e.hit = true; } });
     }
   };
@@ -404,11 +415,13 @@ function revealSeen(fog, maps, grid, rv, moves, sight) {
     paths.push({ ax, ay, bx, by, r, rOf, steps: Math.min(23, Math.ceil(Math.hypot(bx - ax, by - ay) / sq)) });
   }
   // where each hero stands now (its view kept, with every wall, for the lights below)
+  // first the few squares round each, so one hero's big view can't leave the others on fog (review, 29 Nov)
   for (const p of paths) {
     if (cost.n < 0) break;
     p.end = viewFrom(walls, p.bx, p.by, ALL, cost);
-    lookOn(p, p.bx, p.by, p.end);
+    lookOn(p, p.bx, p.by, p.end, 2 * sq);
   }
+  for (const p of paths) if (p.end) lookOn(p, p.bx, p.by, p.end);
   // the rest of each path, a square at a time
   for (const p of paths) for (let j = 0; j < p.steps; j++) {
     if (cost.n < 0) break;

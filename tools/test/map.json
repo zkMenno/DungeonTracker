@@ -53,7 +53,7 @@
     { "files": ["server/email_case*.go"], "tests": ["go-portrait", "emailcasetest", "@server", "@web"] },
     { "files": ["server/pb_hooks/account*", "server/pb_hooks/signins*", "server/pb_hooks/mail_utils.js", "server/pb_hooks/_limits.pb.js", "server/js_gate.go", "server/ddb_fetch*.go", "server/record_hooks.go", "server/pb_hooks/guard_utils.js", "server/pb_hooks/ddb*"], "tests": ["@server", "@web"] },
     { "files": ["web/error-report.js", "server/client_errors.go", "server/client_errors_test.go"], "tests": ["go-portrait", "errorreporttest", "e2e-sw", "e2e-legal", "privacytest"] },
-    { "files": ["server/testdata/reveal/**", "server/board_reveal_speed_test.go"], "tests": ["go-portrait"] },
+    { "files": ["server/testdata/reveal/**", "server/board_reveal_speed_test.go", "server/pb_hooks/board_fog.js", "server/pb_hooks/board_walls.js"], "tests": ["go-portrait"] },
     { "files": ["server/**"], "tests": ["@server"], "fallback": true }
   ]
 }

@@ -1,7 +1,8 @@
 // Invented boards for timing and checking "Reveal around heroes" with walls, doors and light (#481). Why: the reveal
 // runs inside every door tap, torch change and hero move on a walled map, inside the write, so its cost is what the
 // whole table waits on. These scenes are the cases the merge chat's reviewer measured on 29 Nov (#481): a typical table,
-// a bright one (60 m lights and sight), and the limits (5 maps, 2,000 walls, 208 lights, 8 heroes). Used by
+// a bright one (60 m lights and sight), the limits (5 maps, 2,000 walls, 208 lights, 8 heroes), and the
+// reviewer's crafted board (2,000 long walls just out of sight, so each line has hundreds of walls to pass by). Used by
 // server/board_reveal_speed_test.go (on goja, the server's own engine) and tools/test/board-reveal-speed.js (node:
 // the new reveal gives the same fog as the plain one-line-at-a-time check).
 // Pure: no PocketBase globals. scene(name) → {maps, grid, tokens, tlights, rv, fog, calls: {label: moves}}.
@@ -87,6 +88,21 @@ function scene(name, FG) {
     hs = heroes(8, maps, 512, 60, rand); rvM = 60;
     for (const t of hs) tl[t.id] = { b: 30, d: 60 };
     calls = { "door tap (all 8 heroes)": standing(hs), "a hero walks 60 squares": walk(hs[0], 60, 0) };
+  } else if (name === "crafted") {
+    // the review's attack (29 Nov): 5 maps at scale 2 stacked, 400 long walls each just past 60 m around the middle, so
+    // every cell's slice holds hundreds of walls further off than the cell; 8 heroes seeing 60 m in the open middle
+    maps = MAP_IDS.map((mid, n) => {
+      const walls = [];
+      for (let k = 0; k < 400; k++) {
+        const e = k % 4, o = Math.floor(k / 4) * 0.5 + n * 0.1;
+        const a = e === 0 ? [0, o, 4096, o] : e === 1 ? [0, 4096 - o, 4096, 4096 - o] : e === 2 ? [o, 0, o, 4096] : [4096 - o, 0, 4096 - o, 4096];
+        walls.push({ i: id("w", k), a, k: "w" });
+      }
+      return { id: mid, w: 4096, h: 4096, x: 0, y: 0, scale: 2, hidden: false, walls, lights: [] };
+    });
+    hs = []; for (let j = 0; j < 8; j++) hs.push({ id: "hero" + j, k: "c", x: 39 + j % 3, y: 39 + Math.floor(j / 3), sz: 1, dv: 60 });
+    rvM = 60;
+    calls = { "door tap (all 8 heroes)": standing(hs), "a hero walks 20 squares": walk(hs[0], 20, 0) };
   } else throw new Error("no scene " + name);
   const rv = {}; for (const m of maps) rv[m.id] = { m: rvM, dv: true };
   const tokens = hs.map(t => ({ id: t.id, k: "c", x: t.x, y: t.y, sz: 1 }));

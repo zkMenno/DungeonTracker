@@ -28,7 +28,7 @@ const cellsDiff = (sc, a, b) => {
 
 F.REVEAL.budget = Infinity;
 // the three timing scenes, every call
-for (const name of ['typical', 'bright', 'limits']) {
+for (const name of ['typical', 'bright', 'limits', 'crafted']) {
   const sc = S.scene(name, F);
   for (const [label, moves] of Object.entries(sc.calls)) {
     const r = same(sc, moves);
@@ -82,14 +82,24 @@ for (let n = 0; n < 300; n++) {
 }
 ok('300 invented boards: every cell as the line-by-line check gives it', bad === 0, firstBad && { bad, ...firstBad });
 
-// with the real budget: the limits stay bounded, and still clear where every hero stands
-F.REVEAL.budget = 1500000;
-{
-  const sc = S.scene('limits', F), sight = W.sightOf(sc.maps, sc.grid, sc.tokens, sc.tlights), rv = F.keepReveal(sc.rv, sc.maps);
+// with the real budget: a normal table never feels it (the same fog as with no budget at all) …
+const REAL = 750000;
+for (const name of ['typical', 'bright']) {
+  const sc = S.scene(name, F), sight = W.sightOf(sc.maps, sc.grid, sc.tokens, sc.tlights), rv = F.keepReveal(sc.rv, sc.maps);
+  for (const [label, moves] of Object.entries(sc.calls)) {
+    F.REVEAL.budget = Infinity; const all = JSON.stringify(F.reveal(sc.fog, sc.maps, sc.grid, rv, moves, sight));
+    F.REVEAL.budget = REAL; const real = JSON.stringify(F.reveal(sc.fog, sc.maps, sc.grid, rv, moves, sight));
+    ok(`${name}, ${label}: the real budget is never reached`, all === real);
+  }
+}
+// … and the limits and the crafted board stay bounded, and still clear where every hero stands
+F.REVEAL.budget = REAL;
+for (const name of ['limits', 'crafted']) {
+  const sc = S.scene(name, F), sight = W.sightOf(sc.maps, sc.grid, sc.tokens, sc.tlights), rv = F.keepReveal(sc.rv, sc.maps);
   for (const [label, moves] of Object.entries(sc.calls)) {
     const r = F.reveal(sc.fog, sc.maps, sc.grid, rv, moves, sight), idx = F.index(r.fog, sc.maps);
     const dark = moves.filter(m => F.under(idx, sc.grid, { x: m.x1, y: m.y1, sz: m.sz })).length;
-    ok(`limits, ${label}, real budget: the fog clears where every hero stands`, r.changed && dark === 0, { dark });
+    ok(`${name}, ${label}, real budget: the fog clears where every hero stands`, r.changed && dark === 0, { dark });
   }
 }
 // a wall keeps the far room fogged; opening its door clears it (the reveal test the job names)
