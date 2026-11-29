@@ -154,6 +154,14 @@ ok('a hidden map is never revealed', F.reveal({ [M.id]: allFog }, withWalls(wall
   const fromLeft = at(0), fromRight = at(6);
   ok('a hero stopping on a wall sees only the side it came from', clearAt(fromLeft, 250, 450) && !clearAt(fromLeft, 450, 450) && clearAt(fromRight, 450, 450) && !clearAt(fromRight, 250, 450), [clearAt(fromLeft, 450, 450), clearAt(fromRight, 250, 450)]);
 }
+// a Large hero stopping in a room's corner (its middle on both walls) sees the room, not out of it (29 Nov review)
+{
+  const CM = { id: 'ccccccccccccccc', w: 1000, h: 1000, x: 0, y: 0, scale: 1, walls: [{ i: 'w001', a: [500, 0, 500, 500], k: 'w' }, { i: 'w002', a: [0, 500, 500, 500], k: 'w' }], lights: [] };
+  const cg = F.cells(CM), CN = cg.w * cg.h;
+  const out = F.reveal({ [CM.id]: F.encode(new Array(CN).fill(1)) }, [CM], grid, { [CM.id]: { m: 3, dv: false } }, [{ id: 'c0', x0: 2, y0: 2, x1: 4, y1: 4, sz: 2, dv: 0 }], W.sightOf([CM], grid, [], {})).fog[CM.id];
+  const b = F.decode(out, CN), fogAt = (x, y) => b[Math.floor(y / cg.c) * cg.w + Math.floor(x / cg.c)] === 1;
+  ok('a Large hero in a room corner sees the room, not past its walls', !fogAt(450, 450) && fogAt(450, 560) && fogAt(560, 450) && fogAt(560, 560), [fogAt(450, 560), fogAt(560, 450), fogAt(560, 560)]);
+}
 // the speed cases (server/board_reveal_speed_test.go times them on goja): each still reveals something in node
 for (const c of require('./board-reveal-cases.js')(F, W)) ok('speed case reveals: ' + c.name, c.run().changed);
 

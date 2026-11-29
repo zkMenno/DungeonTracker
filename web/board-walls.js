@@ -431,7 +431,7 @@
       c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); if (bmp.close) bmp.close();
       const data = JSON.stringify({ format: j.format, resolution: j.resolution, line_of_sight: j.line_of_sight || [], objects_line_of_sight: j.objects_line_of_sight || [], portals: j.portals || [], lights: j.lights || [] });
       j = null;
-      if (new Blob([data]).size >= DATA_MAX) { st.ctx.toast('{{plain:board.walls.vttTooMuch}}', 'bad'); return; }   // the server's limit on what comes besides the picture (board_vtt.go vttMaxBytes)
+      if (new Blob([data]).size > DATA_MAX) { st.ctx.toast('{{plain:board.walls.vttTooMuch}}', 'bad'); return; }   // the server's limit on what comes besides the picture (board_vtt.go vttMaxBytes)
       let pic = null;
       for (const q of [0.9, 0.8, 0.7]) {
         pic = await blobOf(c, 'image/webp', q);

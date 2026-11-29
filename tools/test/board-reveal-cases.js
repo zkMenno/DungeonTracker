@@ -42,6 +42,12 @@ module.exports = function cases(F, W) {
   const bmaps = [map(0, 0, rooms(30, 20, 150), lightsOf(15, 30, 20, 30, 60))];
   const lmaps = [0, 1, 2, 3, 4].map(i => map(i, i * 3000, rooms(30, 20, 400), lightsOf(40, 30, 20, 30, 60))), lh = heroes(8, 0);
   const big = {}; lh.forEach(t => { big[t.id] = { b: 30, d: 60 }; });
+  // a light bomb (29 Nov review: 3.7 s on goja, the clock wasn't checked between light views): 400 long walls across the
+  // map, 39 lights beyond them and 1 before, 59 tokens carrying 60 m lights beyond the walls, one hero with 1.5 m
+  const bm = map(7, 0, Array.from({ length: 400 }, (_, i) => ({ i: 'w' + i.toString(36).padStart(3, '0'), a: [0, 1500 + i, 3000, 1500 + i], k: 'w' })),
+    Array.from({ length: 40 }, (_, i) => ({ i: 'l' + String(i).padStart(3, '0'), x: 1300 + (i % 8) * 60, y: i === 39 ? 300 : 1950 + Math.floor(i / 8) * 8, b: 30, d: 60 })));
+  const bt = Array.from({ length: 60 }, (_, i) => ({ k: 'c', id: id('c', i), x: i ? 10 + (i % 20) : 10, y: i ? 19 : 2, sz: 1 })), btl = {};
+  bt.forEach((t, i) => { if (i) btl[t.id] = { b: 30, d: 60 }; });
   const list = [
     { name: 'typical: a door tap or torch change (5 heroes, 18 m darkvision, 12 m torches)', typical: true, run: one(tmaps, th, torch, 9, still(th, 18)) },
     { name: 'typical: a hero walks 6 squares', typical: true, run: one(tmaps, th, torch, 9, walk(th.slice(0, 1), 18, 6, 0)) },
@@ -51,6 +57,7 @@ module.exports = function cases(F, W) {
     { name: 'bright: 15 lights of 60 m, 5 heroes seeing 60 m, a door tap', run: one(bmaps, th, {}, 60, still(th, 60)) },
     { name: 'limits: 5 maps, 2,000 walls, 208 lights, 8 heroes at 60 m, a door tap', limits: true, run: one(lmaps, lh, big, 60, still(lh, 60)) },
     { name: 'limits: the same, 8 heroes on a 60-square path', limits: true, run: one(lmaps, lh, big, 60, walk(lh, 60, 60, 0)) },
+    { name: 'limits: a light bomb (400 walls across, 99 lights of 60 m beyond them, one hero)', limits: true, run: one([bm], bt, btl, 1.5, still(bt.slice(0, 1), 0)) },
   ];
   list.fogged = fogged;
   return list;

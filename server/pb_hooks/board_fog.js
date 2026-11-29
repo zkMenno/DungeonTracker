@@ -277,15 +277,17 @@ for (let j = 0; j <= NB; j++) {
   if (a < 1) { EDX[j] = 1 - a; EDY[j] = a; } else if (a < 2) { EDX[j] = 1 - a; EDY[j] = 2 - a; }
   else if (a < 3) { EDX[j] = a - 3; EDY[j] = 2 - a; } else { EDX[j] = a - 3; EDY[j] = a - 4; }
 }
-// ws: the walls that may matter; → {px, py, bins, blk, n: the bin entries made (the work it cost)}. blk[j]: past this
+// ws: the walls that may matter; until: the call's clock (null past it). → {px, py, bins, blk, n: the bin entries made
+// (the work it cost)}. blk[j]: past this
 // squared distance everything in bin j is hidden: a wall covers the whole bin (both its edges cross the wall inside its
 // ends) and that far it has been crossed (a wall's distance along the rays of a bin is largest at an edge). A cell past
 // it is stopped by that wall whichever way cuts counts ends, so it needs no check; a small margin keeps cells on the
 // wall itself out of it.
-function viewOf(ws, px, py) {
+function viewOf(ws, px, py, until) {
   const bins = new Array(NB), blk = new Float64Array(NB).fill(Infinity);
-  let n = 0;
+  let n = 0, seen = 0;
   for (const w of ws) {
+    if (until && ++seen % 64 === 0 && Date.now() > until) return null;   // past the call's clock: no view (a partial one would see through the walls left out)
     const d1 = (w[2] - w[0]) * (py - w[1]) - (w[3] - w[1]) * (px - w[0]);
     if (d1 === 0) continue;   // on the wall's own line: it stops no line from here (board_walls.js cuts)
     let a = dia(w[0] - px, w[1] - py), b = dia(w[2] - px, w[3] - py);
@@ -325,18 +327,29 @@ function hid(cuts, l, px, py, qx, qy, d2, budget) {
   return false;
 }
 // A hero whose middle stands exactly on a wall (not just on its line) moves 1 px off it, toward where it came from
-// (standing: up and left), so it sees one side, not both (29 Nov review nit: board_walls.js cuts never stops a line
-// starting on the wall's line).
-function offWall(ws, px, py, fx, fy) {
+// (standing: up and left), so it sees one side, not both (29 Nov review: board_walls.js cuts never stops a line
+// starting on the wall's line). Off along the path first, so a Large token stopping in a room corner (its middle on
+// both walls) lands inside the room; along a wall it came beside, off along that wall's normal. Repeated until on none.
+function onWall(ws, px, py) {
   for (const w of ws) {
     const d1 = (w[2] - w[0]) * (py - w[1]) - (w[3] - w[1]) * (px - w[0]);
-    if (d1 !== 0 || px < Math.min(w[0], w[2]) || px > Math.max(w[0], w[2]) || py < Math.min(w[1], w[3]) || py > Math.max(w[1], w[3])) continue;
-    let nx = -(w[3] - w[1]), ny = w[2] - w[0];
-    const L = Math.hypot(nx, ny) || 1, side = (fx - px) * nx + (fy - py) * ny;
-    const sgn = side ? Math.sign(side) : (nx + ny > 0 ? -1 : 1);   // standing: the normal that points up and left
-    return [px + sgn * nx / L, py + sgn * ny / L];
+    if (d1 === 0 && px >= Math.min(w[0], w[2]) && px <= Math.max(w[0], w[2]) && py >= Math.min(w[1], w[3]) && py <= Math.max(w[1], w[3])) return w;
   }
-  return [px, py];
+  return null;
+}
+function offWall(ws, px, py, fx, fy) {
+  let w = onWall(ws, px, py);
+  if (!w) return [px, py];
+  let dx = fx - px, dy = fy - py;
+  if (!dx && !dy) { dx = -1; dy = -1; }
+  const L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+  let x = px + ux, y = py + uy;
+  for (let n = 0; n < 4 && (w = onWall(ws, x, y)); n++) {   // still on a wall (one it moved along): off along its normal, toward where it came from
+    const nx = -(w[3] - w[1]), ny = w[2] - w[0], M = Math.hypot(nx, ny) || 1, side = ux * nx + uy * ny;
+    const sg = side ? Math.sign(side) : (nx + ny > 0 ? -1 : 1);
+    x += sg * nx / M; y += sg * ny / M;
+  }
+  return [x, y];
 }
 // All the work one call may do, in wall checks (cells looked at and angle bins filled count a quarter each). Past it
 // the rest stays fogged this time and the next move or tap goes on from there. Spent in order of what matters: where
@@ -391,7 +404,7 @@ function revealSeen(fog, maps, grid, rv, moves, sight) {
       }
       return true;
     };
-    const view = (x0, y0, x1, y1, px, py) => { const v = viewOf(X.near(x0, y0, x1, y1), px, py); budget.n -= v.n / 4; return v; };
+    const view = (x0, y0, x1, y1, px, py, fx, fy) => { const ws = X.near(x0, y0, x1, y1), p = fx == null ? [px, py] : offWall(ws, px, py, fx, fy), v = viewOf(ws, p[0], p[1], budget.until); if (v) budget.n -= v.n / 4; else budget.n = 0; return v; };
     // the heroes on this map's reach: their radius, where they stand (moved off a wall), their path
     const hs = [];
     for (const mv of moves) {
@@ -409,7 +422,9 @@ function revealSeen(fog, maps, grid, rv, moves, sight) {
       if (over()) break;
       const ws = X.near(Math.min(mx, h.bx - h.r), Math.min(my, h.by - h.r), Math.max(MX1, h.bx + h.r), Math.max(MY1, h.by + h.r));
       const [px, py] = offWall(ws, h.bx, h.by, h.ax, h.ay);
-      h.end = viewOf(ws, px, py); budget.n -= h.end.n / 4;
+      h.end = viewOf(ws, px, py, budget.until);
+      if (!h.end) break;
+      budget.n -= h.end.n / 4;
       if (!h.off) h.swept = sweep(h.end, h.r);
     }
     // 2. lit cells (in a light's reach with no wall between) that a hero sees from where it stands. Cell by cell, in
@@ -431,7 +446,7 @@ function revealSeen(fog, maps, grid, rv, moves, sight) {
       const lv = new Array(ls.length);
       for (let oi = 0; oi < order.length && !over(); oi++) {
         const bi = order[oi], bl = inB[bi], bx0 = (bi % BW) * 8, by0 = Math.floor(bi / BW) * 8;
-        for (let cy = by0; cy < Math.min(g.h, by0 + 8); cy++) {
+        for (let cy = by0; cy < Math.min(g.h, by0 + 8) && !over(); cy++) {
           const qy = my + (cy + 0.5) * k;
           budget.n -= 2;
           for (let cx = bx0; cx < Math.min(g.w, bx0 + 8); cx++) {
@@ -443,7 +458,7 @@ function revealSeen(fog, maps, grid, rv, moves, sight) {
             for (let t = 0; t < bl.length; t++) {
               const L = ls[bl[t]], dx = qx - L.x, dy = qy - L.y;
               if (dx * dx + dy * dy > L.r * L.r) continue;
-              if (!lv[bl[t]]) lv[bl[t]] = view(L.x - L.r, L.y - L.r, L.x + L.r, L.y + L.r, L.x, L.y);
+              if (!lv[bl[t]]) { lv[bl[t]] = view(L.x - L.r, L.y - L.r, L.x + L.r, L.y + L.r, L.x, L.y); if (over()) break; }   // a view can be slow on goja: the clock after each (29 Nov review)
               budget.n--;
               if (sees(cuts, lv[bl[t]], qx, qy, budget)) { bits[i] = 0; hit = true; break; }
             }
@@ -458,7 +473,8 @@ function revealSeen(fog, maps, grid, rv, moves, sight) {
         if (h.off || j > h.steps || over()) continue;
         any = true;
         const t = (h.steps - j) / h.steps, px = h.ax + (h.bx - h.ax) * t, py = h.ay + (h.by - h.ay) * t;
-        sweep(view(px - h.r, py - h.r, px + h.r, py + h.r, px, py), h.r);
+        const v = view(px - h.r, py - h.r, px + h.r, py + h.r, px, py, h.ax, h.ay);   // a path square on a wall: off it too
+        if (v) sweep(v, h.r);
       }
       if (!any) break;
     }
