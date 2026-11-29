@@ -6,6 +6,9 @@
 //     drawing). A picked tool gets one finger or the mouse; two fingers still pinch and pan (web/board.js routes them).
 //   • Ruler: drag from a token (its centre) or any square; both ends snap to square centres and it reads metres first,
 //     "9 m (6 squares)" (1.5 m a square, a diagonal step counts one square as in the 2024 rules). Only on this screen.
+//     Between tokens at different heights (#479) the larger of the squares across and the squares up or down
+//     counts, "9 m (6 squares, 4.5 m up)".
+//     On a hex map it counts hexes, "9 m (6 hexes)"; with no grid it reads the straight line in metres (#480).
 //   • Ping: a tap with the Ping tool, or a finger (or the mouse) held still on the empty map without a tool, shows a
 //     pulse on every board of the table and the tablet in the pinger's colour, for about 2 s.
 //   • Draw and Arrow: a free line or a straight arrow in the drawer's colour (their token's ring; the DM's red), on every
@@ -105,16 +108,34 @@
   }
 
   // ── Ruler (this screen only) ────────────────────────────────────────────────────────────────────────────
-  const centreOfSq = (wx, wy) => { const g = S().grid, sq = g.sq; return { x: g.ox + (Math.floor((wx - g.ox) / sq) + 0.5) * sq, y: g.oy + (Math.floor((wy - g.oy) / sq) + 0.5) * sq }; };
+  // the middle of the cell under a point: a square's, a hex's (#480), or the point itself with no grid
+  const GR = window.BOARD_GRID;
+  const centreOfSq = (wx, wy) => { const g = S().grid, sq = g.sq, c = GR.cellMid({ x: (wx - g.ox) / sq, y: (wy - g.oy) / sq }, g); return { x: g.ox + c.x * sq, y: g.oy + c.y * sq }; };
   function tokenCentre(id) {
     const t = (S().tokens || []).find(x => x.id === id); if (!t) return null;
     const p = B.geom.sqToWorld(t.x, t.y), h = (t.sz || 1) * sqPx() / 2; return { x: p.x + h, y: p.y + h };
   }
-  // squares between two points snapped to square centres: a diagonal step is one square (2024 rules)
+  // the height (#479) of the token whose squares hold world point p, 0 on an empty square
+  function heightAt(p) {
+    const g = S().grid, sq = g.sq;
+    for (const t of S().tokens || []) { const a = B.geom.sqToWorld(t.x, t.y), w = (t.sz || 1) * sq;
+      if (p.x >= a.x && p.x < a.x + w && p.y >= a.y && p.y < a.y + w) return Number(t.h) || 0; }
+    return 0;
+  }
+  // squares between two points snapped to square centres: a diagonal step is one square (2024 rules); with heights
+  // (#479, a: from, b: to, each with h in metres) the larger of the squares across and the squares up or down counts
   function measure(a, b) {
-    const sq = sqPx(), n = Math.round(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) / sq);
+    const g = S().grid, k = GR.type(g), u = p => ({ x: (p.x - g.ox) / g.sq, y: (p.y - g.oy) / g.sq });
+    // hex and no-grid rulers (#480) count the flat distance only; heights (#479) count on squares (batch y: a follow-up)
+    if (k === 'n') return { n: 0, text: '{{plain:board.draw.measureFree m=' + Math.round(GR.pointDist(u(a), u(b), g) * 1.5 * 10) / 10 + '}}' };   // no grid (#480): metres
+    if (GR.hex(g)) { const n = GR.pointDist(u(a), u(b), g);   // hexes (#480)
+      return { n, text: n === 1 ? '{{plain:board.draw.measureHexOne}}' : '{{plain:board.draw.measureHex m=' + Math.round(n * 1.5 * 10) / 10 + ' n=' + n + '}}' }; }
+    const sq = sqPx(), flat = Math.round(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) / sq);
+    const dh = (Number(b.h) || 0) - (Number(a.h) || 0), n = Math.max(flat, Math.round(Math.abs(dh) / 1.5));
+    const m = Math.round(n * 1.5 * 10) / 10, hm = Math.round(Math.abs(dh) * 10) / 10;
+    if (dh && n === 1) return { n, text: dh > 0 ? '{{plain:board.draw.measureOneUp h=' + hm + '}}' : '{{plain:board.draw.measureOneDown h=' + hm + '}}' };
+    if (dh) return { n, text: dh > 0 ? '{{plain:board.draw.measureUp m=' + m + ' n=' + n + ' h=' + hm + '}}' : '{{plain:board.draw.measureDown m=' + m + ' n=' + n + ' h=' + hm + '}}' };
     if (n === 1) return { n, text: '{{plain:board.draw.measureOne}}' };
-    const m = Math.round(n * 1.5 * 10) / 10;
     return { n, text: '{{plain:board.draw.measure m=' + m + ' n=' + n + '}}' };
   }
   function paintRuler() {
@@ -177,7 +198,7 @@
       const w = B.geom.toWorld(e.clientX, e.clientY);
       if (st.tool === 'ruler') {
         endRuler();
-        const a = (tokenId && tokenCentre(tokenId)) || centreOfSq(w.x, w.y);
+        const a = (tokenId && tokenCentre(tokenId)) || centreOfSq(w.x, w.y); a.h = heightAt(a);
         st.ruler = { a, b: a }; paintRuler(); return true;
       }
       if (st.tool === 'ping') { st.stroke = { ping: true, sx: e.clientX, sy: e.clientY }; return true; }
@@ -191,7 +212,7 @@
       return false;
     },
     move(e) {
-      if (st.ruler && st.tool === 'ruler') { const w = B.geom.toWorld(e.clientX, e.clientY); st.ruler.b = centreOfSq(w.x, w.y); paintRuler(); return; }
+      if (st.ruler && st.tool === 'ruler') { const w = B.geom.toWorld(e.clientX, e.clientY); st.ruler.b = centreOfSq(w.x, w.y); st.ruler.b.h = heightAt(st.ruler.b); paintRuler(); return; }
       const s = st.stroke; if (!s || s.ping) return;
       if (Math.hypot(e.clientX - s.lx, e.clientY - s.ly) < 4) return;
       s.lx = e.clientX; s.ly = e.clientY;

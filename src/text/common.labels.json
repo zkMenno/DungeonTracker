@@ -235,8 +235,11 @@
       "Footer: made-by link",
       "Where \"Made with 🎲 by a fellow player\" leads (opens in a new tab)."
     ],
+    "supportFree": [
+      "Footer: first line before the coffee button (its own line on a phone)"
+    ],
     "supportWhy": [
-      "Footer: the line before the coffee button"
+      "Footer: second line before the coffee button"
     ],
     "coffee": [
       "Footer: the coffee button (links to the support address set under Support link)"

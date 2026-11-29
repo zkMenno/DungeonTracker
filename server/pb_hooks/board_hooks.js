@@ -746,7 +746,7 @@ function saves(e) {
       if (!recent("board-ask:" + at.me, 10, 60000)) { why = "askMany"; return; }
       const dc = Number(b.dc), ab = String(b.ab || "");
       if (ABS.indexOf(ab) < 0 || !Number.isInteger(dc) || dc < 1 || dc > 40) { bad = "board saves: ability and a DC of 1 to 40"; return; }
-      const tokens = J(rec, "tokens") || [], ids = F.inside(f, tokens), kind = id => (tokens.find(t => t.id === id) || {}).k;
+      const tokens = J(rec, "tokens") || [], ids = F.inside(f, tokens, J(rec, "grid")), kind = id => (tokens.find(t => t.id === id) || {}).k;   // (the grid: #480, hex and no grid count their own way)
       const c = ids.filter(id => kind(id) === "c").slice(0, 12), fo = ids.filter(id => kind(id) === "f").slice(0, 30);
       if (!c.length && !fo.length) { why = "askEmpty"; return; }
       if (cur && cur.id) for (const cid of cur.c || []) askPlay(tx, cid, null, cur.id, now);   // the one it replaces

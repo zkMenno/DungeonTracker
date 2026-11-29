@@ -620,7 +620,7 @@
     },
     "journal": {
       "title": "DM journal",
-      "private": "Only you see these notes. Your players never get them, not even on the board.",
+      "private": "Only you see these notes. Your players never get them, not even on the map.",
       "newLabel": "New note",
       "add": "Inscribe",
       "writeFirst": "Write the note first.",

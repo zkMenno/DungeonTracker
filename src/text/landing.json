@@ -126,7 +126,7 @@
     "eyebrow": "Before you roll",
     "title": "Questions players ask",
     "freeQ": "Is it free?",
-    "freeA": "Yes. No ads, no tracking cookies and no paid version: Dungeon Tracker is a free hobby project. If you enjoy it, you can <a href=\"https://buymeacoffee.com/zkmenno\" target=\"_blank\" rel=\"noopener\">buy me a coffee</a>.",
+    "freeA": "Yes. No ads, no tracking cookies and no paid version. Dungeon Tracker is a free, open source hobby project: its code is on <a href=\"https://github.com/zkMenno/DungeonTracker\" target=\"_blank\" rel=\"noopener\">GitHub</a> under the AGPL licence, so anyone can check what it does. If you enjoy it, you can <a href=\"https://buymeacoffee.com/zkmenno\" target=\"_blank\" rel=\"noopener\">buy me a coffee</a>.",
     "needQ": "Do I need a D&D Beyond character?",
     "needA": "Yes. Dungeon Tracker reads your character from D&D Beyond, so you need one there, set to public (making one is free). Not ready yet? <a href=\"#try\">Try a sample character</a> first: no account needed.",
     "ddbQ": "Does it change my D&D Beyond sheet?",
@@ -151,7 +151,7 @@
   },
   "trust": {
     "readOnly": "📖 Read-only: never changes your D&D Beyond sheet",
-    "free": "✨ Free: no ads, no tracking cookies",
+    "free": "✨ Free and open source: no ads, no tracking cookies",
     "eu": "🇪🇺 Hosted in the EU"
   },
   "try": {
