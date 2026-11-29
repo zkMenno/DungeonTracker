@@ -72,5 +72,16 @@ s, d = req('POST', '/api/account/confirm', {'code': c, 'password': 'New-pass-123
 to = (d or {}).get('token') or to
 check('a password code confirmed', s == 200, [s, d])
 check('…doesn\'t allow a delete', delete(io, to) == 400 and exists(io))
+# "No, keep my account" after the code was confirmed drops the permit at once (#501 item 1): before, it stayed for
+# the rest of the 10 minutes, so a borrowed phone could still delete after the owner said no
+_, prev = mailcode(O); oldc = re.search(r'Subject: \D*(\d{6})', prev).group(1) if prev else None
+s, d = req('POST', '/api/account/code', {'purpose': 'delete'}, to)
+c, _ = mailcode(O, oldc)
+s, d = req('POST', '/api/account/confirm', {'code': c}, to)
+check('(set-up) a second delete code confirmed', s == 200 and (d or {}).get('purpose') == 'delete', [s, d])
+s, d = req('POST', '/api/account/keep', {}, to)
+check('"No, keep my account": answered', s == 200, [s, d])
+check('…and the delete is refused again', delete(io, to) == 400 and exists(io))
+check('…"keep" needs a signed-in player', req('POST', '/api/account/keep', {})[0] == 401)
 check('the superuser still deletes without a code', delete(io, SU) == 204 and not exists(io))
 sys.exit(0 if ok else 1)

@@ -4,7 +4,8 @@
 //
 // What one report may hold, and nothing else (the Privacy page says so, legal.json stored.errors*):
 //   - the error's text, at most 300 characters, scrubbed again here: email addresses, web addresses, paths (/x/…),
-//     quoted text (a browser quotes what it couldn't read: a name, a note) and runs of 4 or more digits (a D&D Beyond
+//     quoted text (a browser quotes what it couldn't read: a name, a note), IP addresses, JWT-like tokens and runs of
+//     32+ token characters (#501), and runs of 4 or more digits (a D&D Beyond
 //     id) are taken out;
 //   - which kind of page it was ("/sheet", "/dm.html", never which sheet: the same kinds web/stats.js sends);
 //   - where in our scripts (file name and line, e.g. "sheet-boot.js:212"), scrubbed the same way;
@@ -50,17 +51,27 @@ var (
 	reEmail  = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
 	reURL    = regexp.MustCompile(`(?i)\b(?:https?|wss?|blob|data):[^\s'"()<>]*`)
 	reDigits = regexp.MustCompile(`\d{4,}`)
+	// a JWT (PocketBase's sign-in and file tokens: "eyJ…" header, "." payload, "." signature), whole or cut short, and
+	// any other unbroken run of 32+ token characters (a signature alone, a key)
+	reToken = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}(?:\.[A-Za-z0-9_-]*)?|\b[A-Za-z0-9_-]{32,}`)
+	reIP4   = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
+	// IPv6: eight groups, or any shorter form with "::"; it must stand alone (not inside a word like Foo::bar, and a time
+	// such as 12:30 has neither eight groups nor "::")
+	reIP6    = regexp.MustCompile(`(?i)(^|[^0-9a-z:.])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{0,4}::(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{0,4})($|[^0-9a-z:])`)
 	reQuoted = regexp.MustCompile("(^|[^\\pL])(?:\"[^\"]*\"|'[^']*'|“[^”]*”|‘[^’]*’|`[^`]*`)") // a ' after a letter is an apostrophe (Couldn't), not a quote
 	rePath   = regexp.MustCompile(`(?:[A-Za-z0-9.-]*)?/[^\s'"()<>,;]+`)
 	reCtl    = regexp.MustCompile(`[\x00-\x1f\x7f]+`)
 	reWhere  = regexp.MustCompile(`[^A-Za-z0-9._:/-]`)
 )
 
-// scrubErr: the text with emails, web addresses and long numbers taken out, control characters made spaces, at most n
+// scrubErr: the text with emails, web addresses, IP addresses, tokens and long numbers taken out, control characters made spaces, at most n
 // characters (whole characters, never half of one).
 func scrubErr(s string, n int) string {
 	s = reEmail.ReplaceAllString(s, "[email]")
 	s = reURL.ReplaceAllString(s, "[link]")
+	s = reToken.ReplaceAllString(s, "[token]") // a token in an error is a way in (#501 item 2)
+	s = reIP4.ReplaceAllString(s, "[ip]")      // an address says where a player is (#501 item 2)
+	s = reIP6.ReplaceAllString(s, "${1}[ip]${2}")
 	s = reQuoted.ReplaceAllString(s, `${1}"…"`) // a browser quotes what it couldn't read: a name, a note (review of #459)
 	s = rePath.ReplaceAllString(s, "[path]")    // an address without https:// still holds a username (/pipm/123456)
 	s = reDigits.ReplaceAllString(s, "#")

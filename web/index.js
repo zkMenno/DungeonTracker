@@ -936,7 +936,8 @@ function askDelete() {
     msg('');
     box.innerHTML = `<div class="claim delclaim dellast"><p>{{home.data.deleteLast name=${esc(me.username)}}}</p>
       <div class="row"><button class="btn danger solid" id="delyes">{{home.data.yesDeleteForever}}</button><button class="btn" id="delno2">{{home.data.noKeepMyAccount}}</button></div></div>`;
-    $('#delno2').onclick = () => { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); };
+    // "No" also drops the delete permit the code gave on the server (#501 item 1), so nobody can delete in the 10 minutes left
+    $('#delno2').onclick = () => { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); account('keep').catch(() => {}); };
     $('#delyes').onclick = () => busy($('#delyes'), async () => {
       try { await pb.collection('users').delete(me.id); signOut(true); msg('{{plain:home.data.yourAccountAndEverything}}'); }
       // the code allows one try (account.pb.js): after a failure a new code is needed, so the box closes and opens

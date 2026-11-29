@@ -90,6 +90,13 @@ if had:
     try:
         s,t = req('PATCH','/api/collections/tables/records/'+had['id'],{'dm':idm},SU); check('setup: D is the campaign table\'s DM', s==200, t)
         s,v = req('GET',C+cp['id'],tok=td); check('the campaign\'s DM: the full text', s==200 and paid(v.get('data')), v)
+        # the DM seat changes hands (#501 item 6, review of batch w): the new DM reads the full text, the old one is
+        # back to the note at once (nothing about D is kept from when D held the seat)
+        (td2,idm2) = user('otd2')
+        s,t = req('PATCH','/api/collections/tables/records/'+had['id'],{'dm':idm2},SU); check('setup: the DM seat goes from D to D2', s==200 and t.get('dm')==idm2, t)
+        s,v = req('GET',C+cp['id'],tok=td2); check('the new DM: the full text', s==200 and paid(v.get('data')), v)
+        s,v = req('GET',C+cp['id'],tok=td); check('the old DM: back to the note, no paid text', s==200 and stripped(v.get('data')) and not paid(v.get('data')), v)
+        s,t = req('PATCH','/api/collections/tables/records/'+had['id'],{'dm':idm},SU); check('setup: D takes the seat back', s==200 and t.get('dm')==idm, t)
         # The co-DM (#471, Menno 28 Nov: "like the DM"): E, with a character of their own outside the campaign
         # (900000003, unverified), reads as the DM only while named co-DM and seated at the campaign's table (as
         # dmLike, #292/#410); a plain seated player keeps the note, and losing the role takes the text away again.

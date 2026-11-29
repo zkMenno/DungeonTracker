@@ -6,6 +6,7 @@ package main
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -27,6 +28,18 @@ func TestEmailCase(t *testing.T) {
 	out = normaliseSignIn("application/json", []byte(`{"identity":" UserName ","password":"p"}`), "identity")
 	if get(out, "identity") != "UserName" {
 		t.Errorf("a username keeps its letters (trimmed only): %s", out)
+	}
+	// the key in another letter case becomes the exact key, so the mail budget hook reads it (#501 item 3)
+	out = normaliseSignIn("application/json", []byte(`{"Email":" Key.Case@Example.TEST"}`), "email")
+	if get(out, "email") != "key.case@example.test" || strings.Contains(string(out), "Email") {
+		t.Errorf("json Email key: %s", out)
+	}
+	out = normaliseSignIn("application/json", []byte(`{"IDENTITY":" Me@X.Test","password":"p"}`), "identity")
+	if get(out, "identity") != "me@x.test" || strings.Contains(string(out), "IDENTITY") {
+		t.Errorf("json IDENTITY key: %s", out)
+	}
+	if out = normaliseSignIn("application/json", []byte(`{"email":"a@x.test","EMAIL":"b@x.test"}`), "email"); out != nil {
+		t.Errorf("two address keys must be refused (nil): %s", out)
 	}
 	if got := lowerAddr("email", "Élise@X.Test"); got != "Élise@x.test" {
 		t.Errorf("only A to Z are lowercased, as SQLite's lower(): %q", got)
