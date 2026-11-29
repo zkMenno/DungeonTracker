@@ -86,6 +86,13 @@ for (const [n, g] of [['pointy', HP], ['flat', HF]]) {
   ok('snap on squares and with no grid: the place as sent', JSON.stringify(G.snap({ x: 3, y: 4, sz: 2 }, SQ)) === '{"x":3,"y":4}' && JSON.stringify(G.snap({ x: 1.37, y: 2.81, sz: 1 }, NO)) === '{"x":1.37,"y":2.81}');
   const r = G.resized({ x: 3.5, y: 2.6, sz: 1 }, 3, HP), mr = G.mid(Object.assign({ sz: 3 }, r)), m0 = G.mid({ x: 3.5, y: 2.6, sz: 1 });
   ok('resized on hex: the middle stays on its hex', Math.hypot(mr.x - m0.x, mr.y - m0.y) < 0.02, { r, mr, m0 });
+  let back = 0, b1 = null;
+  for (const g of [HP, HF]) for (let i = 0; i < 200; i++) {
+    const m = G.place({ x: (i * 1.73) % 20, y: (i * 2.41) % 15 }, 1, g), L = Object.assign({ sz: 2 }, G.resized(Object.assign({ sz: 1 }, m), 2, g));
+    const M = G.resized(L, 1, g);
+    if (M.x !== m.x || M.y !== m.y) { back++; b1 = b1 || { g: g.t, m, L, M }; }
+  }
+  ok('resized on hex: Medium, Large and back to Medium lands on the hex it began on (review of #500)', back === 0, { back, b1 });
   ok('resized on squares: the top-left stays (as before)', JSON.stringify(G.resized({ x: 3, y: 2, sz: 1 }, 3, SQ)) === '{"x":3,"y":2}');
 }
 process.exitCode = fails ? 1 : 0;
