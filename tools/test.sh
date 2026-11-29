@@ -155,6 +155,7 @@ node tools/test/store-clean.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || 
 node tools/test/board-cover.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # map mode: cover shapes and their Undo (#291)
 node tools/test/board-fog.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # map mode: the fog of war's cells and who stands under it (#338)
 node tools/test/board-walls.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # map mode: walls, doors and light, and the sight they give Reveal around heroes (#481)
+node tools/test/board-reveal-speed.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # map mode: the fast reveal past walls gives the old check's fog, cell for cell (#481; timed on goja: go test RevealSpeed)
 node tools/test/board-reveal.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # map mode: the fog lifting around heroes (#358)
 node tools/test/board-names.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # map mode: creature names, Owl then Owl 1 and Owl 2 (#291)
 # Texts: the text files, their labels, the markup rule, the marker scanner and the text editor's settings

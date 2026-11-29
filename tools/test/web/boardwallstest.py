@@ -185,6 +185,8 @@ s, r = tlight(cb['id'], {'b': 6, 'd': 12}, ta); check('…not another player\'s 
 s, r = tlight('wlgob', {'b': 6, 'd': 12}, ta); check('…nor the goblin', s == 400, [s, r])
 s, r = tlight(ka['id'], None, G); check('the tablet can\'t change a light', s in (401, 403, 404), [s, r])
 s, r = tlight(ka['id'], {'b': 6, 'd': 100}, ta); check('a 100 m light is refused', s == 400, [s, r])
+s, r = tlight(ka['id'], {'b': 12, 'd': 36}, ta); check('a player\'s light reaches 24 m at most (what the page offers; review of #481)', s == 400 and (board().get('tlights') or {}).get(ka['id']) == {'b': 6, 'd': 12}, [s, r])
+s, r = tlight(cb['id'], {'b': 30, 'd': 60}, td); check('…the DM\'s up to 60 m', s == 200 and (board().get('tlights') or {}).get(cb['id']) == {'b': 30, 'd': 60}, [s, r])
 s, r = tlight(cb['id'], {'b': 6, 'd': 12}, td); check('the DM lights any token', s == 200 and cb['id'] in (board().get('tlights') or {}), [s, r])
 s, r = tlight(cb['id'], None, td); check('…and puts it out', s == 200 and cb['id'] not in (board().get('tlights') or {}), [s, r])
 

@@ -462,8 +462,9 @@ function door(e) {
   return e.json(200, Object.assign(fogOut(rec, fr, isDm), { walls: J(m, "walls") || [] }));
 }
 // POST /api/board/tlight {table, id, l: {b, d} | null} → {board}: the light a token carries (a torch, the Light cantrip,
-// custom). The DM-like for any token; a player for their own character's token (Menno, 28 Nov); a screen never. Not in
-// the Undo (like a size). A brighter hero or a new light may show more: revealed again around every hero.
+// custom). The DM-like for any token, up to 60 m; a player for their own character's token (Menno, 28 Nov), up to 24 m (what
+// the page offers; review of #481, 29 Nov); a screen never. Not in the Undo (like a size). A brighter hero or a new light
+// may show more: revealed again around every hero.
 function tlight(e) {
   const W = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js");
   const at = access(e), b = e.requestInfo().body || {};
@@ -478,7 +479,7 @@ function tlight(e) {
     const tokens = J(rec, "tokens") || [], t = tokens.find(x => x && x.id === b.id);
     if (!t) { why = "noToken"; return; }
     if (!isDm && (t.k !== "c" || !tx.findRecordsByFilter("memberships", "table = {:t} && user = {:u} && character = {:c}", "", 1, 0, { t: T.id, u: at.me, c: t.id }).length)) { why = "tlightNotYours"; return; }
-    try { rec.set("tlights", W.setTLight(J(rec, "tlights"), t.id, b.l, tokens)); } catch (err) { bad = String(err.message || err); return; }
+    try { rec.set("tlights", W.setTLight(J(rec, "tlights"), t.id, b.l, tokens, isDm ? 0 : W.PLAYER_R)); } catch (err) { bad = String(err.message || err); return; }
     rec.set("wv", rec.getInt("wv") + 1); rec.set("v", rec.getInt("v") + 1);
     revealAll(tx, rec);
     fr = fogStep(tx, T, rec).fr;
