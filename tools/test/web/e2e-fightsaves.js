@@ -86,13 +86,17 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
 
     // ── 3. The answer is lost and the DM reloads: the same save goes again, laid once (batch w review) ─────────────
     await watch.until(d, () => { const st = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'); return !Object.values(st.f || {}).some(x => x.dirty); });
-    const g2 = await hpOf('gobc2'), sent3 = [];
+    // The save is caught, sent on to the account, and its answer lost; at3 resolves (with the server's status) once the
+    // server has answered it (#486: a caught request is not yet a laid one, so reading the HP on the catch alone read
+    // the old 15 under load, the run's [1,10]).
+    const g2 = await hpOf('gobc2'), sent3 = []; let reached; const at3 = new Promise(res => { reached = res; });
     await d.route('**/api/foes/fight', async r => { if (r.request().method() !== 'POST') return r.continue();
-      sent3.push(r.request().postDataJSON()); if (sent3.length === 1) { await r.fetch(); return r.abort('connectionreset'); } r.continue(); });
+      sent3.push(r.request().postDataJSON());
+      if (sent3.length === 1) { const a = await r.fetch(); reached(a.status()); return r.abort('connectionreset'); } r.continue(); });
     await d.evaluate(() => document.querySelectorAll('.foerow .foehead')[1].click());   // Goblin 2
     await d.fill('#foeamt', '5'); await d.click('[data-foehurt]');
-    for (let i = 0; i < 50 && !sent3.length; i++) await d.waitForTimeout(100);
-    ok('the screen\'s 5 damage reached the account but its answer was lost', sent3.length === 1 && await hpOf('gobc2') === g2 - 5, [sent3.length, await hpOf('gobc2')]);
+    let t3; const st3 = await Promise.race([at3, new Promise(res => { t3 = setTimeout(() => res('not within 15 s'), 15000); })]); clearTimeout(t3);
+    ok('the screen\'s 5 damage reached the account but its answer was lost', st3 === 200 && sent3.length === 1 && await hpOf('gobc2') === g2 - 5, [st3, sent3.length, await hpOf('gobc2')]);
     const again = d.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST', { timeout: 20000 });
     await d.reload(); await d.waitForSelector('#dmturns', { state: 'attached' }); await again;
     ok('…after the reload the screen sends it again as the same page', sent3.length >= 2 && sent3[1].src === sent3[0].src && sent3[1].v === sent3[0].v, sent3.map(x => ({ src: x.src, v: x.v })));
