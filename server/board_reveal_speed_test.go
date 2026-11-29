@@ -103,6 +103,8 @@ func TestRevealSpeed(t *testing.T) {
 		{"limits", "a hero walks 60 squares", time.Second},
 		{"crafted", "door tap (all 8 heroes)", time.Second},
 		{"crafted", "a hero walks 20 squares", time.Second},
+		{"chain", "door tap (all 8 heroes)", time.Second},
+		{"chain", "a hero walks 5 squares", time.Second},
 	}
 	for _, c := range cases {
 		fnV, err := mk(goja.Undefined(), vm.ToValue(c.scene), vm.ToValue(c.call))
