@@ -9,7 +9,15 @@
 // test sheets (the web app's sheet) through lib.js; prints PASS/FAIL per check and exits non-zero on a failure.
 // Each part runs at phone (390 px) and desktop (1400 px) width. Dice are random, so checks compare totals with
 // what was rolled rather than fixed numbers.
-const { check, withBrowser, openSheet, wait, shot } = require('./lib');
+const { check, withBrowser, openSheet, wait, still, shot } = require('./lib');
+// Taps a button on the Resources card (#487). Scrolling #res to the top put its buttons under the sheet's sticky
+// header, so Playwright scrolled again with the button at the bottom edge, where the ↕ Sections button (#jumpbtn,
+// drawn a moment after a scroll) came in under the pointer between press and release under load: the tap missed.
+// The middle of the screen is clear of both; still() lets the scroll settle first.
+async function tapRes(p, sel){
+  await p.evaluate(sel => document.querySelector('#res ' + sel).scrollIntoView({ block: 'center' }), sel); await still(p);
+  await p.click('#res ' + sel);
+}
 // The rider keys (extra damage options) offered on the open roll sheet's damage step.
 const riders = p => p.evaluate(() => [...document.querySelectorAll('#dock [data-act="rider"]')].map(b => b.dataset.k));
 // Closes any open roll, then attacks with the named weapon in the given mode (adv / norm / dis) and rolls damage.
@@ -60,8 +68,7 @@ withBrowser(async browser => {
     // Rage spends a use and adds itself; Frenzy, Smite, Hunter's Mark and Colossus Slayer are offered; Great Weapon
     // Fighting counts 1s and 2s as 3s; Smite spends the right slot and gives it back when swapped; no spells while raging.
     p = await openSheet(browser, 'tester2', width);
-    await p.evaluate(() => document.querySelector('#res').scrollIntoView());
-    await p.click('[data-act="reson"][data-k="rage"]'); await p.waitForTimeout(600);
+    await tapRes(p, '[data-act="reson"][data-k="rage"]'); await p.waitForTimeout(600);
     check(at+'Rage: switched on and one use spent', await p.evaluate(() => S.active.rage === true && S.rage === 3));
     await p.click('#dock [data-act="close"]'); await p.waitForTimeout(500);
     await attack(p, 'Glaive, +1', 'adv');
@@ -80,8 +87,7 @@ withBrowser(async browser => {
     check(at+'Rage ends', await p.evaluate(() => !S.active.rage));
     // Sacred Weapon (Channel Divinity button): +1 to hit with melee weapons, shown as an on state; Reckless Attack on
     // the setup
-    await p.evaluate(() => document.querySelector('#res').scrollIntoView());
-    await p.click('[data-act="resbtn"][data-k="cd"][data-i="0"]'); await p.waitForTimeout(500);
+    await tapRes(p, '[data-act="resbtn"][data-k="cd"][data-i="0"]'); await p.waitForTimeout(500);
     check(at+'Sacred Weapon: a Channel Divinity use spent, switched on, strip on the Combat tab', await p.evaluate(() => S.active.sacred && S.cd === 2 && !!document.querySelector('.activebar')));
     await p.click('#dock [data-act="close"]'); await p.waitForTimeout(500);
     // (the Glaive's Advantage card above was 💢 Go reckless, Menno 8 Nov: it switched Reckless Attack on; end it)
@@ -98,8 +104,7 @@ withBrowser(async browser => {
     await p.click('.activebar [data-act="resoff"][data-k="sacred"]'); await p.waitForTimeout(300);
     check(at+'Sacred Weapon ends', await p.evaluate(() => !S.active.sacred));
     // Flurry: 1 Focus, two unarmed strikes, Stunning Strike and Open Hand offered
-    await p.evaluate(() => document.querySelector('#res').scrollIntoView());
-    await p.click('[data-act="resbtn"][data-k="focus"][data-i="0"]'); await wait(p);
+    await tapRes(p, '[data-act="resbtn"][data-k="focus"][data-i="0"]'); await wait(p);
     check(at+'Flurry spends 1 Focus and queues a second strike', await p.evaluate(() => S.focus === 4 && cur.o.queue.length === 1 && cur.w.name === 'Unarmed Strike'));
     await p.click('#dock [data-act="rolldmg"]'); await wait(p);
     const fo = await riders(p);
