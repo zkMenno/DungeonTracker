@@ -1,6 +1,6 @@
 {
  "about": "Base battle maps for Dungeon Tracker. setting/place are app labels (D&D world names under the Fan Content Policy); desc is the image brief and names no setting, place or franchise. Beyond-fantasy maps are original genre settings, not any film or book.",
- "style": "top-down battle map seen straight down from directly above (orthographic, no perspective, no horizon, no walls seen from the side), painted fantasy style matching the token set but calmer and lower in contrast so tokens stand out, clear walkable floor versus walls and obstacles, scale 1 square = 1.5 m (a door is 1 square wide), no grid lines, no text, labels, people, creatures, tokens, compass or border",
+ "style": "top-down battle map seen straight down from directly above (orthographic, no perspective, no horizon, no walls seen from the side), painted fantasy style matching the token set but calmer and lower in contrast so tokens stand out, clear walkable floor versus walls and obstacles, scale 1 square = 1.5 m (a door is 1 square wide), no grid lines, no text, labels, people, creatures, tokens, compass or border; the canvas stays rectangular at the brief's size, but the playable area follows the natural shape of the place (irregular cave walls, ragged forest edges, winding shorelines, bending streets), and outside it is filled with what would really be there (solid dark rock, dense canopy, deep water, rooftops), never a straight frame; indoor rooms may stay rectangular",
  "count": 216,
  "maps": [
   {
