@@ -111,7 +111,8 @@
   "footer": {
     "madeBy": "Made with 🎲 by a fellow player",
     "madeByUrl": "https://github.com/zkMenno",
-    "supportWhy": "Free, no ads. A coffee keeps the server running.",
+    "supportFree": "Free, no ads.",
+    "supportWhy": "A coffee keeps the server running.",
     "coffee": "☕ Buy me a coffee",
     "fcp": "Dungeon Tracker is unofficial Fan Content permitted under the <a href=\"https://company.wizards.com/en/legal/fancontentpolicy\" target=\"_blank\" rel=\"noopener\">Fan Content Policy</a>. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.",
     "fan": "Dungeon Tracker is not affiliated with Wizards of the Coast or D&D Beyond.",
