@@ -4,6 +4,7 @@
 // damage on another enemy was put back without a word. Each check failed before its fix:
 //   • The screen's save of Goblin 2's 5 damage is held on its way while the DM hits Goblin 1 for 3 on the board: once
 //     it lands, Goblin 1 is still at 17 of 20 on the account and on the screen, and Goblin 2 at 15.
+//   • (#501 item 5) A save whose answer was lost, sent again from a new tab, keeps its first sender id: 5 damage once.
 //   • A screen that meets the account's fight for the first time (fightOpen's merge with this device's own copy)
 //     sends the version it read: a board hit landing before that save keeps its damage too.
 // Screenshot: fightsaves-screen.png in $OUT.
@@ -86,19 +87,47 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
 
     // ── 3. The answer is lost and the DM reloads: the same save goes again, laid once (batch w review) ─────────────
     await watch.until(d, () => { const st = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'); return !Object.values(st.f || {}).some(x => x.dirty); });
-    const g2 = await hpOf('gobc2'), sent3 = [];
-    await d.route('**/api/foes/fight', async r => { if (r.request().method() !== 'POST') return r.continue();
-      sent3.push(r.request().postDataJSON()); if (sent3.length === 1) { await r.fetch(); return r.abort('connectionreset'); } r.continue(); });
+    // lost(page, list): the page's first fight save reaches the account, then its answer is lost; the promise it gives
+    // back resolves (with the server's status) once the server has answered (#486: a caught request is not yet a laid
+    // one, so reading the HP on the catch alone read the old 15 under load). The page's later saves go through, or
+    // with hold refused, so the page keeps its change unsent.
+    const lost = async (pg, list, hold) => { let reached; const atAccount = new Promise(res => { reached = res; });
+      await pg.route('**/api/foes/fight', async r => { if (r.request().method() !== 'POST') return r.continue();
+        list.push(r.request().postDataJSON());
+        if (list.length === 1) { const a = await r.fetch(); reached(a.status()); return r.abort('connectionreset'); }
+        if (hold) return r.abort('failed'); r.continue(); });
+      return { atAccount }; };
+    const within = (pr, ms) => Promise.race([pr, new Promise(res => setTimeout(() => res('not within ' + ms + ' ms'), ms))]);
+    const g2 = await hpOf('gobc2'), sent3 = [], { atAccount: at3 } = await lost(d, sent3);
     await d.evaluate(() => document.querySelectorAll('.foerow .foehead')[1].click());   // Goblin 2
     await d.fill('#foeamt', '5'); await d.click('[data-foehurt]');
-    for (let i = 0; i < 50 && !sent3.length; i++) await d.waitForTimeout(100);
-    ok('the screen\'s 5 damage reached the account but its answer was lost', sent3.length === 1 && await hpOf('gobc2') === g2 - 5, [sent3.length, await hpOf('gobc2')]);
+    const st3 = await within(at3, 15000);
+    ok('the screen\'s 5 damage reached the account but its answer was lost', st3 === 200 && sent3.length === 1 && await hpOf('gobc2') === g2 - 5, [st3, sent3.length, await hpOf('gobc2')]);
     const again = d.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST', { timeout: 20000 });
     await d.reload(); await d.waitForSelector('#dmturns', { state: 'attached' }); await again;
     ok('…after the reload the screen sends it again as the same page', sent3.length >= 2 && sent3[1].src === sent3[0].src && sent3[1].v === sent3[0].v, sent3.map(x => ({ src: x.src, v: x.v })));
     ok('…and Goblin 2 lost 5 once, not twice', await hpOf('gobc2') === g2 - 5, [g2, await hpOf('gobc2')]);
     await d.unroute('**/api/foes/fight');
-    ok('no page errors', !d.errs.length && !db.errs.length, d.errs.concat(db.errs));
+
+    // ── 4. The answer is lost and the DM goes on in a new tab: it sends the change again as the same sender (#501 item 5)
+    // A new tab has its own sessionStorage, so its own page id; the unsent change keeps the id it was first sent under,
+    // or the server's merge of older saves lays the first send's 5 damage on it again.
+    const dirty = pg => pg.evaluate(() => Object.values((JSON.parse(localStorage.getItem('dm-foes-sync') || '{}').f) || {}).some(x => x.dirty));
+    await watch.until(d, () => !Object.values((JSON.parse(localStorage.getItem('dm-foes-sync') || '{}').f) || {}).some(x => x.dirty));
+    const g4 = await hpOf('gobc2'), sent4 = [], { atAccount: at4 } = await lost(d, sent4, true);
+    await d.evaluate(() => document.querySelectorAll('.foerow .foehead')[1].click());   // Goblin 2
+    await d.fill('#foeamt', '5'); await d.click('[data-foehurt]');
+    const st4 = await within(at4, 15000);
+    ok('(the screen\'s 5 damage reached the account, its answer lost, the change still unsent here)', st4 === 200 && await hpOf('gobc2') === g4 - 5 && await dirty(d), [st4, await hpOf('gobc2'), await dirty(d)]);
+    await d.goto(B + '/help.html'); await d.unroute('**/api/foes/fight');   // the first tab leaves the DM screen
+    const n = await page();
+    const resent = n.waitForRequest(r => /\/api\/foes\/fight$/.test(r.url()) && r.method() === 'POST', { timeout: 20000 });
+    await n.goto(B + '/dm.html'); await n.waitForSelector('#dmturns', { state: 'attached' });
+    const r4 = await resent, b4 = r4.postDataJSON(); await r4.response();
+    ok('…a new tab sends it again under the first tab\'s sender id', b4.src === sent4[0].src && b4.v === sent4[0].v, [sent4[0].src, b4.src, sent4[0].v, b4.v]);
+    ok('…and Goblin 2 lost 5 once, not twice', await hpOf('gobc2') === g4 - 5, [g4, await hpOf('gobc2')]);
+    ok('…and the change is sent: nothing unsent is left', await watch.until(n, () => !Object.values((JSON.parse(localStorage.getItem('dm-foes-sync') || '{}').f) || {}).some(x => x.dirty)));
+    ok('no page errors', !d.errs.length && !db.errs.length && !n.errs.length, d.errs.concat(db.errs, n.errs));
     await call('/api/tables/delete', { table: tid });
   } catch (e) { process.exitCode = 1; console.log('FAIL ' + (e && e.stack || e)); }
   finally { await b.close(); }
