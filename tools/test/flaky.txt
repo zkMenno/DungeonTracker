@@ -2,8 +2,4 @@
 # One line per test: its name, then the open "Job: Flaky" issue. A test stays here only while that issue is open:
 # the chat that closes the issue removes the line in the same commit (CLAUDE.md "Verification loop"; #364).
 e2e-foevis    #361 board not ready in 15 s after a long run
-e2e-helppage  #305 two sections open together
-e2e-legal     #304 export still collecting under the full suite
-roll-card     #233 fixture page load timeout under load
-rolltest      #229 depends on test order
 e2e-boardfx   #307 waitForSelector timeout under the full suite
