@@ -157,21 +157,39 @@ function sightOf(maps, grid, tokens, tlights) {
   return { walls, lights, carry };
 }
 
-// Whether the straight line from (ax, ay) to (bx, by) is stopped by a wall in walls. A line ending on a wall isn't
-// (the cell under a wall shows from its own side); one passing through a wall's end is (walls meet at corners).
+// Whether wall w ([x1, y1, x2, y2]) stops the straight line from (ax, ay) to (bx, by). A line ending on a wall isn't
+// stopped (the cell under a wall shows from its own side); one passing through a wall's end is (walls meet at corners).
+// A line starting on the wall's own line isn't either: only a point on the wall itself can (board_fog.js moves a hero
+// standing exactly on a wall off it first, so it sees one side, the 29 Nov review).
+function cuts(w, ax, ay, bx, by) {
+  const d1 = (w[2] - w[0]) * (ay - w[1]) - (w[3] - w[1]) * (ax - w[0]);
+  const d2 = (w[2] - w[0]) * (by - w[1]) - (w[3] - w[1]) * (bx - w[0]);
+  if ((d1 > 0 && d2 > 0) || (d1 < 0 && d2 < 0) || d1 === 0 || d2 === 0) return false;   // both ends on one side, or one on the wall's line
+  const d3 = (bx - ax) * (w[1] - ay) - (by - ay) * (w[0] - ax);
+  const d4 = (bx - ax) * (w[3] - ay) - (by - ay) * (w[2] - ax);
+  return !((d3 > 0 && d4 > 0) || (d3 < 0 && d4 < 0));
+}
+// Whether any wall in walls stops that line
 function blocked(walls, ax, ay, bx, by) {
-  for (const w of walls) {
-    const d1 = (w[2] - w[0]) * (ay - w[1]) - (w[3] - w[1]) * (ax - w[0]);
-    const d2 = (w[2] - w[0]) * (by - w[1]) - (w[3] - w[1]) * (bx - w[0]);
-    if ((d1 > 0 && d2 > 0) || (d1 < 0 && d2 < 0) || d1 === 0 || d2 === 0) continue;   // both ends on one side, or one on the wall's line
-    const d3 = (bx - ax) * (w[1] - ay) - (by - ay) * (w[0] - ax);
-    const d4 = (bx - ax) * (w[3] - ay) - (by - ay) * (w[2] - ax);
-    if ((d3 > 0 && d4 > 0) || (d3 < 0 && d4 < 0)) continue;
-    return true;
-  }
+  for (const w of walls) if (cuts(w, ax, ay, bx, by)) return true;
   return false;
 }
 // The walls that could stop a line inside box [x0, y0, x1, y1]
 const near = (walls, x0, y0, x1, y1) => walls.filter(w => Math.max(w[0], w[2]) >= x0 && Math.min(w[0], w[2]) <= x1 && Math.max(w[1], w[3]) >= y0 && Math.min(w[1], w[3]) <= y1);
+// The same from a grid of buckets (size px a side), for many boxes over one list (#481 speed, 29 Nov review: near()
+// over every wall per path step). → {near(x0, y0, x1, y1)}: the walls whose box meets that box, each once, in list order.
+function wallIndex(walls, size) {
+  const S = size > 0 ? size : 1000, buckets = new Map(), key = (i, j) => i * 100003 + j;
+  walls.forEach((w, n) => {
+    const i0 = Math.floor(Math.min(w[0], w[2]) / S), i1 = Math.floor(Math.max(w[0], w[2]) / S), j0 = Math.floor(Math.min(w[1], w[3]) / S), j1 = Math.floor(Math.max(w[1], w[3]) / S);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = key(i, j); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(n); }
+  });
+  return { near(x0, y0, x1, y1) {
+    const got = new Set(), i0 = Math.floor(x0 / S), i1 = Math.floor(x1 / S), j0 = Math.floor(y0 / S), j1 = Math.floor(y1 / S);
+    if ((i1 - i0 + 1) * (j1 - j0 + 1) > buckets.size) return near(walls, x0, y0, x1, y1);   // a box wider than the walls: one pass
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const b = buckets.get(key(i, j)); if (b) for (const n of b) got.add(n); }
+    return near(Array.from(got).sort((a, b) => a - b).map(n => walls[n]), x0, y0, x1, y1);
+  } };
+}
 
-module.exports = { MAX_WALLS, MAX_LIGHTS, MAX_EDIT, ENTRY_BYTES, checkSeg, checkLight, checkRadius, wallsOf, lightsOf, applyEdit, tapDoor, doorEntry, editEntry, dmOnly, stepEntry, setTLight, sightOf, blocked, near };
+module.exports = { MAX_WALLS, MAX_LIGHTS, MAX_EDIT, ENTRY_BYTES, checkSeg, checkLight, checkRadius, wallsOf, lightsOf, applyEdit, tapDoor, doorEntry, editEntry, dmOnly, stepEntry, setTLight, sightOf, cuts, blocked, near, wallIndex };

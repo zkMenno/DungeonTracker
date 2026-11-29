@@ -112,5 +112,48 @@ ok('a hidden map is never revealed', F.reveal({ [M.id]: allFog }, withWalls(wall
   ok('the worst case (400 walls, 40 lights of 60 m, six heroes) stays under a fixed budget: ' + ms + ' ms in node', r && ms < 400, ms);
 }
 
+// the fast sight (29 Nov: walls sorted into angle bins, shadows, lights cell by cell) gives exactly what the plain check
+// gives: every viewpoint against every wall with W.blocked. 40 random boards; walls at odd pixels so no hero stands on one.
+{
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const brute = (fog, m, set, moves, sg) => {
+    const g = F.cells(m), N = g.w * g.h, b = F.decode(fog, N), k = g.c, sq = 100;
+    const cellsIn = (px, py, r, f) => { for (let i = 0; i < N; i++) { if (b[i] !== 1) continue; const qx = (i % g.w + 0.5) * k, qy = (Math.floor(i / g.w) + 0.5) * k; if ((qx - px) ** 2 + (qy - py) ** 2 <= r * r) f(i, qx, qy); } };
+    for (const mv of moves) {
+      const own = sg.carry[mv.id] || 0, r = Math.max((Math.max(set.m, mv.dv) / 1.5 + mv.sz / 2) * sq, own ? own + mv.sz / 2 * sq : 0);
+      const ax = (mv.x0 + mv.sz / 2) * sq, ay = (mv.y0 + mv.sz / 2) * sq, bx = (mv.x1 + mv.sz / 2) * sq, by = (mv.y1 + mv.sz / 2) * sq;
+      const steps = Math.min(23, Math.ceil(Math.hypot(bx - ax, by - ay) / sq));
+      for (let j = 0; j <= steps; j++) { const px = steps ? ax + (bx - ax) * j / steps : bx, py = steps ? ay + (by - ay) * j / steps : by; cellsIn(px, py, r, (i, qx, qy) => { if (!W.blocked(sg.walls, px, py, qx, qy)) b[i] = 0; }); }
+      for (const L of sg.lights) cellsIn(L.x, L.y, L.r, (i, qx, qy) => { if (!W.blocked(sg.walls, L.x, L.y, qx, qy) && !W.blocked(sg.walls, bx, by, qx, qy)) b[i] = 0; });
+    }
+    return b;
+  };
+  let same = 0;
+  for (let t = 0; t < 40; t++) {
+    const w = 1500 + Math.floor(rnd() * 1500), h = 1000 + Math.floor(rnd() * 1000), odd = v => Math.floor(v) * 2 + 1;
+    const ws = Array.from({ length: 5 + Math.floor(rnd() * 80) }, (_, i) => { const x = odd(rnd() * w / 2), y = odd(rnd() * h / 2), L = 100 + rnd() * 500, r = rnd(); return { i: 'w' + i.toString(36).padStart(3, '0'), a: r < 0.35 ? [x, y, x, y + L] : r < 0.7 ? [x, y, x + L, y] : [x, y, x + odd(rnd() * 150), y + odd(rnd() * 150)], k: rnd() < 0.15 ? 'd' : 'w', s: rnd() < 0.5 ? 'o' : 'c' }; });
+    const ls = Array.from({ length: Math.floor(rnd() * 6) }, (_, i) => ({ i: 'l' + String(i).padStart(3, '0'), x: rnd() * w, y: rnd() * h, b: 3, d: 3 + rnd() * 20 }));
+    const m = { id: 'mmmmmmmmmmmmmmm', w, h, x: 0, y: 0, scale: 1, walls: ws, lights: ls }, g = F.cells(m), N = g.w * g.h;
+    const fog = F.encode(Array.from({ length: N }, () => rnd() < 0.9 ? 1 : 0));
+    const toks = Array.from({ length: 1 + Math.floor(rnd() * 4) }, (_, i) => ({ k: 'c', id: 'c' + i, x: Math.floor(rnd() * w / 100), y: Math.floor(rnd() * h / 100), sz: rnd() < 0.2 ? 2 : 1 }));
+    const tl = rnd() < 0.5 ? { c0: { b: 6, d: 12 } } : {}, set = { m: 1.5 + Math.floor(rnd() * 10) * 1.5, dv: true };
+    const moves = toks.map(tk => ({ id: tk.id, x0: tk.x - Math.floor(rnd() * 8), y0: tk.y, x1: tk.x, y1: tk.y, sz: tk.sz, dv: rnd() < 0.5 ? 18 : 0 }));
+    const sg = W.sightOf([m], grid, toks, tl), got = F.reveal({ [m.id]: fog }, [m], grid, { [m.id]: set }, moves, sg).fog[m.id];
+    const want = brute(fog, m, set, moves, sg), have = got ? F.decode(got, N) : new Array(N).fill(0);
+    if (want.every((v, i) => v === have[i])) same++;
+  }
+  ok('the fast sight clears exactly what checking every wall clears (40 random boards): ' + same + ' of 40', same === 40, same);
+}
+// a hero standing exactly on a wall sees the side it came from, not both (29 Nov review: a line starting on a wall's
+// line was never stopped)
+{
+  const maps = withWalls([{ i: 'w001', a: [350, 0, 350, 1000], k: 'w' }]);
+  const at = (x0) => F.reveal({ [M.id]: allFog }, maps, grid, rv, [{ id: 'charaaaaaaaaaaa', x0, y0: 4, x1: 3, y1: 4, sz: 1, dv: 0 }], W.sightOf(maps, grid, [], {})).fog;
+  const fromLeft = at(0), fromRight = at(6);
+  ok('a hero stopping on a wall sees only the side it came from', clearAt(fromLeft, 250, 450) && !clearAt(fromLeft, 450, 450) && clearAt(fromRight, 450, 450) && !clearAt(fromRight, 250, 450), [clearAt(fromLeft, 450, 450), clearAt(fromRight, 250, 450)]);
+}
+// the speed cases (server/board_reveal_speed_test.go times them on goja): each still reveals something in node
+for (const c of require('./board-reveal-cases.js')(F, W)) ok('speed case reveals: ' + c.name, c.run().changed);
+
 console.log(fails ? fails + ' FAILED' : 'ALL PASS');
 process.exit(fails ? 1 : 0);

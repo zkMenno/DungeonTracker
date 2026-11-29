@@ -45,6 +45,15 @@ function decode(s, n) {
   }
   return at === n ? out : null;
 }
+// The same into bytes (Uint8Array), for the reveal's loops: goja reads those several times faster than an Array
+function decodeBytes(s, n) {
+  const a = decode(s, n);
+  if (!a) return null;
+  const out = new Uint8Array(n);
+  let i = a.indexOf(1);
+  while (i >= 0) { const j = a.indexOf(0, i); const e = j < 0 ? n : j; out.fill(1, i, e); i = e < n ? a.indexOf(1, e) : -1; }
+  return out;
+}
 // the cells → the shortest string (a first clear run of 0 when it starts fogged; no empty runs after that)
 function encode(bits) {
   const runs = [];
@@ -244,54 +253,147 @@ function reveal(fog, maps, grid, rv, moves, sight) {
   return { fog: out, changed };
 }
 
-// The fogged cells each light reaches and lights (no wall between), once per map and call: [[cell, x, y]]. Each
-// line costs the walls near it out of budget.n; past it, the rest stay dark this time (the next move tries again).
-// Independent review, 28 Nov: per hero, 40 lights at 60 m took 3 s in node.
-// The heroes' own sight has a bigger budget of its own (the path a square at a time, up to 60 m around): past it, the
-// furthest points of a long path see nothing more this time.
-const SIGHT_BUDGET = 200000, SEE_BUDGET = 600000;
-function litCells(lights, walls, around, budget) {
-  const W = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js"), out = [], seen = new Set();
-  for (const L of lights) {
-    if (!Number.isFinite(L.r) || !(L.r > 0)) continue;
-    const ws = W.near(walls, L.x - L.r, L.y - L.r, L.x + L.r, L.y + L.r);
-    for (const c of around(L.x, L.y, L.r)) {
-      if (seen.has(c[0])) continue;
-      if ((budget.n -= ws.length + 1) < 0) return out;
-      if (!W.blocked(ws, L.x, L.y, c[1], c[2])) { seen.add(c[0]); out.push(c); }
-    }
-  }
-  return out;
+// Sight with walls (#481; speed: the 29 Nov review, a door tap 0.5–0.75 s on goja inside the write transaction).
+// From each point a hero or a light sees from, the walls near it are sorted once into NB angle bins around it (each
+// wall into every bin its ends span, plus one each side), nearest first; a cell is then checked only against the walls
+// in its own bin that are no further than it is. The test per wall is board_walls.js cuts, so the answer is the one the
+// plain check over every wall gives; only the work shrinks. Angles are "diamond" angles (0 to 4 around), which keep
+// the order of real angles without trigonometry.
+const NB = 128;
+function dia(dx, dy) {
+  if (dy >= 0) return dx >= 0 ? dy / (dx + dy) : 1 - dx / (dy - dx);
+  return dx < 0 ? 2 - dy / (-dx - dy) : 3 + dx / (dx - dy);
 }
-// The same with walls and lights (#481). Paths are walked a square at a time (at most 24 points), lights from where
-// the hero ends. Each line is checked only against the walls near it.
+function dist2(px, py, w) {   // the squared distance from a point to a wall
+  const vx = w[2] - w[0], vy = w[3] - w[1], L = vx * vx + vy * vy;
+  let t = L ? ((px - w[0]) * vx + (py - w[1]) * vy) / L : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const qx = w[0] + t * vx - px, qy = w[1] + t * vy - py;
+  return qx * qx + qy * qy;
+}
+// The direction of each bin's edge (diamond angle j * 4 / NB), for the shadows below
+const EDX = new Float64Array(NB + 1), EDY = new Float64Array(NB + 1);
+for (let j = 0; j <= NB; j++) {
+  const a = j * 4 / NB;
+  if (a < 1) { EDX[j] = 1 - a; EDY[j] = a; } else if (a < 2) { EDX[j] = 1 - a; EDY[j] = 2 - a; }
+  else if (a < 3) { EDX[j] = a - 3; EDY[j] = 2 - a; } else { EDX[j] = a - 3; EDY[j] = a - 4; }
+}
+// ws: the walls that may matter; → {px, py, bins, blk, n: the bin entries made (the work it cost)}. blk[j]: past this
+// squared distance everything in bin j is hidden: a wall covers the whole bin (both its edges cross the wall inside its
+// ends) and that far it has been crossed (a wall's distance along the rays of a bin is largest at an edge). A cell past
+// it is stopped by that wall whichever way cuts counts ends, so it needs no check; a small margin keeps cells on the
+// wall itself out of it.
+function viewOf(ws, px, py) {
+  const bins = new Array(NB), blk = new Float64Array(NB).fill(Infinity);
+  let n = 0;
+  for (const w of ws) {
+    const d1 = (w[2] - w[0]) * (py - w[1]) - (w[3] - w[1]) * (px - w[0]);
+    if (d1 === 0) continue;   // on the wall's own line: it stops no line from here (board_walls.js cuts)
+    let a = dia(w[0] - px, w[1] - py), b = dia(w[2] - px, w[3] - py);
+    if (d1 < 0) { const t = a; a = b; b = t; }   // the wall sweeps from a to b the way angles grow
+    let span = b - a; if (span < 0) span += 4;
+    const k0 = Math.floor(a * NB / 4) - 1, k = Math.min(NB - 1, Math.ceil(span * NB / 4) + 2), e = [w, dist2(px, py, w)];
+    for (let j = 0; j <= k; j++) { const i = (k0 + j + NB) % NB; (bins[i] || (bins[i] = [])).push(e); }
+    n += k + 1;
+    // the bins wholly inside (a, b): their two edges cross the wall strictly between its ends
+    const f0 = Math.floor(a * NB / 4) + 1, f1 = Math.floor((a + span) * NB / 4) - 1;
+    if (f1 < f0) continue;
+    const vx = w[2] - w[0], vy = w[3] - w[1], ax = w[0] - px, ay = w[1] - py, c = ax * vy - ay * vx;
+    const far = j => { const e2 = j % NB, dx = EDX[e2], dy = EDY[e2], den = dx * vy - dy * vx; if (!den) return Infinity; const t = c / den; return t * t * (dx * dx + dy * dy); };
+    let prev = far(f0);
+    for (let j = f0; j <= f1; j++) {
+      const next = far(j + 1), d = Math.max(prev, next) * 1.000001 + 1, i = j % NB;
+      if (d < blk[i]) blk[i] = d;
+      prev = next;
+    }
+    n += f1 - f0 + 1;
+  }
+  for (const l of bins) if (l && l.length > 1) l.sort((x, y) => x[1] - y[1]);
+  return { px, py, bins, blk, n };
+}
+// whether view v sees point (qx, qy); budget.n pays one per wall checked
+function sees(cuts, v, qx, qy, budget) {
+  const dx = qx - v.px, dy = qy - v.py, d2 = dx * dx + dy * dy;
+  if (!d2) return true;
+  const j = (dia(dx, dy) * NB / 4) & (NB - 1), l = v.bins[j];
+  if (!l || l[0][1] > d2) return true;
+  if (d2 > v.blk[j]) return false;
+  return !hid(cuts, l, v.px, v.py, qx, qy, d2, budget);
+}
+// whether a wall of bin l (nearest first) no further than d2 stops the line
+function hid(cuts, l, px, py, qx, qy, d2, budget) {
+  for (let j = 0; j < l.length; j++) { const e = l[j]; if (e[1] > d2) return false; budget.n--; if (cuts(e[0], px, py, qx, qy)) return true; }
+  return false;
+}
+// A hero whose middle stands exactly on a wall (not just on its line) moves 1 px off it, toward where it came from
+// (standing: up and left), so it sees one side, not both (29 Nov review nit: board_walls.js cuts never stops a line
+// starting on the wall's line).
+function offWall(ws, px, py, fx, fy) {
+  for (const w of ws) {
+    const d1 = (w[2] - w[0]) * (py - w[1]) - (w[3] - w[1]) * (px - w[0]);
+    if (d1 !== 0 || px < Math.min(w[0], w[2]) || px > Math.max(w[0], w[2]) || py < Math.min(w[1], w[3]) || py > Math.max(w[1], w[3])) continue;
+    let nx = -(w[3] - w[1]), ny = w[2] - w[0];
+    const L = Math.hypot(nx, ny) || 1, side = (fx - px) * nx + (fy - py) * ny;
+    const sgn = side ? Math.sign(side) : (nx + ny > 0 ? -1 : 1);   // standing: the normal that points up and left
+    return [px + sgn * nx / L, py + sgn * ny / L];
+  }
+  return [px, py];
+}
+// All the work one call may do, in wall checks (cells looked at and angle bins filled count a quarter each). Past it
+// the rest stays fogged this time and the next move or tap goes on from there. Spent in order of what matters: where
+// each hero stands now, then the lit cells they see from there, then the squares their paths crossed (last first).
+// And a clock: at most WORK_MS a call, whatever the server's load (a slow call holds the table's other saves, which
+// queue behind its transaction). Sized on goja (server/board_reveal_speed_test.go): a door tap at a typical table needs
+// about 0.12 s, so the limits only cut big boards, group moves of many heroes and very bright maps.
+const WORK = 1500000, WORK_MS = 150;
+// Paths are walked a square at a time (at most 24 points). sight.work and sight.ms change the two limits (the speed
+// test measures what a call leaves undone; nothing else sets them).
 function revealSeen(fog, maps, grid, rv, moves, sight) {
-  const W = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js");
+  const W = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js"), cuts = W.cuts;
   const f = fog && typeof fog === "object" && !Array.isArray(fog) ? fog : {}, out = Object.assign({}, f);
   if (!rv || !moves || !moves.length) return { fog: out, changed: false };
   const sq = Number(grid && grid.sq) || 100, ox = Number(grid && grid.ox) || 0, oy = Number(grid && grid.oy) || 0;
-  const walls = sight.walls || [], lights = sight.lights || [], carry = sight.carry || {};
-  const budget = { n: SIGHT_BUDGET }, seeBudget = { n: SEE_BUDGET };   // wall checks this call may make for lights (a lit room far off is a bonus, never a stall)
+  const walls = sight.walls || [], lights = sight.lights || [], carry = sight.carry || {}, X = W.wallIndex(walls, 8 * sq);
+  const budget = { n: Number(sight.work) || WORK, until: Date.now() + (Number(sight.ms) || WORK_MS) }, over = () => budget.n <= 0 || Date.now() > budget.until;
   let changed = false;
-  for (const m of maps || []) {
+  // the maps where the heroes stand first: past the clock, a far map waits
+  const ends = moves.map(mv => [ox + (Number(mv.x1) + (Number(mv.sz) || 1) / 2) * sq, oy + (Number(mv.y1) + (Number(mv.sz) || 1) / 2) * sq]);
+  const gap = m => { const s = Number(m.scale) || 1, x0 = Number(m.x) || 0, y0 = Number(m.y) || 0, x1 = x0 + Number(m.w) * s, y1 = y0 + Number(m.h) * s; let d = Infinity; for (const [x, y] of ends) d = Math.min(d, Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1))); return Number.isFinite(d) ? d : Infinity; };
+  const byNear = (maps || []).filter(m => m).map(m => [gap(m), m]).sort((p, q) => p[0] - q[0]).map(e => e[1]);
+  for (const m of byNear) {
     const set = m && !m.hidden && rv[m.id], had = set && typeof f[m.id] === "string" ? f[m.id] : null;
     if (!had || !(Number(m.w) > 0) || !(Number(m.h) > 0)) continue;
-    const g = cells(m), bits = decode(had, g.w * g.h);
+    if (over()) break;
+    const g = cells(m), bits = decodeBytes(had, g.w * g.h);
     if (!bits) continue;
     const s = Number(m.scale) || 1, mx = Number(m.x) || 0, my = Number(m.y) || 0, k = g.c * s;
-    let hit = false, lit = null;
-    // every fogged cell whose middle lies within r of (px, py), as cell index → [middle x, y], with the walls near
-    const around = (px, py, r) => {
-      const c0 = Math.max(0, Math.floor((px - r - mx) / k)), c1 = Math.min(g.w - 1, Math.floor((px + r - mx) / k));
-      const r0 = Math.max(0, Math.floor((py - r - my) / k)), r1 = Math.min(g.h - 1, Math.floor((py + r - my) / k));
-      const list = [], r2 = r * r;
-      for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) {
-        const i = cy * g.w + cx; if (bits[i] !== 1) continue;
-        const qx = mx + (cx + 0.5) * k, qy = my + (cy + 0.5) * k;
-        if ((qx - px) * (qx - px) + (qy - py) * (qy - py) <= r2) list.push([i, qx, qy]);
+    const MX1 = mx + g.w * k, MY1 = my + g.h * k;
+    let hit = false;
+    // clears every fogged cell whose middle lies within r of the view's point and that the view sees
+    const sweep = (v, r) => {
+      const bins = v.bins, blk = v.blk;
+      const c0 = Math.max(0, Math.floor((v.px - r - mx) / k)), c1 = Math.min(g.w - 1, Math.floor((v.px + r - mx) / k));
+      const r0 = Math.max(0, Math.floor((v.py - r - my) / k)), r1 = Math.min(g.h - 1, Math.floor((v.py + r - my) / k)), r2 = r * r;
+      for (let cy = r0; cy <= r1; cy++) {
+        const qy = my + (cy + 0.5) * k, dy = qy - v.py, dy2 = dy * dy;
+        if (dy2 > r2) continue;
+        budget.n -= (c1 - c0 + 1) / 4;
+        for (let cx = c0; cx <= c1; cx++) {
+          const i = cy * g.w + cx; if (bits[i] !== 1) continue;
+          const qx = mx + (cx + 0.5) * k, dx = qx - v.px, d2 = dx * dx + dy2;
+          if (d2 > r2) continue;
+          budget.n--;
+          // sees(), inlined: most cells have no wall nearer than they are in their direction
+          let l = null;
+          if (d2) { const a = dy >= 0 ? (dx >= 0 ? dy / (dx + dy) : 1 - dx / (dy - dx)) : (dx < 0 ? 2 - dy / (-dx - dy) : 3 + dx / (dx - dy)); const j = (a * NB / 4) & (NB - 1); l = bins[j]; if (l && l[0][1] <= d2 && d2 > blk[j]) continue; }
+          if (!l || l[0][1] > d2 || !hid(cuts, l, v.px, v.py, qx, qy, d2, budget)) { bits[i] = 0; hit = true; }
+        }
+        if (over()) return false;
       }
-      return list;
+      return true;
     };
+    const view = (x0, y0, x1, y1, px, py) => { const v = viewOf(X.near(x0, y0, x1, y1), px, py); budget.n -= v.n / 4; return v; };
+    // the heroes on this map's reach: their radius, where they stand (moved off a wall), their path
+    const hs = [];
     for (const mv of moves) {
       const sz = Number(mv.sz) || 1, own = Number(carry[mv.id]) || 0;
       const r = Math.max((Math.max(set.m, set.dv ? Number(mv.dv) || 0 : 0) / M_PER_SQ + sz / 2) * sq, own ? own + sz / 2 * sq : 0);
@@ -299,26 +401,66 @@ function revealSeen(fog, maps, grid, rv, moves, sight) {
       const bx = ox + (Number(mv.x1) + sz / 2) * sq, by = oy + (Number(mv.y1) + sz / 2) * sq;
       if (![ax, ay, bx, by, r].every(Number.isFinite)) continue;
       const steps = Math.min(23, Math.ceil(Math.hypot(bx - ax, by - ay) / sq));
-      for (let j = 0; j <= steps; j++) {
-        const px = steps ? ax + (bx - ax) * j / steps : bx, py = steps ? ay + (by - ay) * j / steps : by;
-        const ws = W.near(walls, px - r, py - r, px + r, py + r);
-        for (const [i, qx, qy] of around(px, py, r)) {
-          if ((seeBudget.n -= ws.length + 1) < 0) break;
-          if (bits[i] === 1 && !W.blocked(ws, px, py, qx, qy)) { bits[i] = 0; hit = true; }
+      if (Math.min(ax, bx) - r > MX1 || Math.max(ax, bx) + r < mx || Math.min(ay, by) - r > MY1 || Math.max(ay, by) + r < my) { hs.push({ ax, ay, bx, by, r, steps, off: true }); continue; }
+      hs.push({ ax, ay, bx, by, r, steps });
+    }
+    // 1. where each hero stands now: one view over the walls of the whole map and the hero's reach (it also sees lit cells far off)
+    for (const h of hs) {
+      if (over()) break;
+      const ws = X.near(Math.min(mx, h.bx - h.r), Math.min(my, h.by - h.r), Math.max(MX1, h.bx + h.r), Math.max(MY1, h.by + h.r));
+      const [px, py] = offWall(ws, h.bx, h.by, h.ax, h.ay);
+      h.end = viewOf(ws, px, py); budget.n -= h.end.n / 4;
+      if (!h.off) h.swept = sweep(h.end, h.r);
+    }
+    // 2. lit cells (in a light's reach with no wall between) that a hero sees from where it stands. Cell by cell, in
+    // blocks of 8 × 8 cells nearest the heroes first: the heroes are asked first (most cells are hidden from them, which
+    // the shadows answer at once), then the lights that reach the block, each light's view made when first needed.
+    const seers = hs.filter(h => h.end), ns = seers.length;
+    for (let j = 0; j < ns; j++) seers[j].r2 = seers[j].swept && !seers[j].off ? seers[j].r * seers[j].r : -1;   // a sweep the budget cut short proves nothing
+    const ls = ns ? lights.filter(L => Number.isFinite(L.r) && L.r > 0 && L.x + L.r >= mx && L.x - L.r <= MX1 && L.y + L.r >= my && L.y - L.r <= MY1) : [];
+    if (ls.length && !over()) {
+      const BW = Math.ceil(g.w / 8), BH = Math.ceil(g.h / 8), inB = new Array(BW * BH), order = [];
+      ls.forEach((L, n) => {
+        const b0 = Math.max(0, Math.floor((L.x - L.r - mx) / k / 8)), b1 = Math.min(BW - 1, Math.floor((L.x + L.r - mx) / k / 8));
+        const q0 = Math.max(0, Math.floor((L.y - L.r - my) / k / 8)), q1 = Math.min(BH - 1, Math.floor((L.y + L.r - my) / k / 8));
+        for (let by = q0; by <= q1; by++) for (let bx = b0; bx <= b1; bx++) { const i = by * BW + bx; if (!inB[i]) { inB[i] = []; order.push(i); } inB[i].push(n); }
+      });
+      const near2 = i => { const x = mx + ((i % BW) * 8 + 4) * k, y = my + (Math.floor(i / BW) * 8 + 4) * k; let d = Infinity; for (let j = 0; j < ns; j++) { const ex = x - seers[j].end.px, ey = y - seers[j].end.py; d = Math.min(d, ex * ex + ey * ey); } return d; };
+      const dist = new Map(order.map(i => [i, near2(i)]));
+      order.sort((p, q) => dist.get(p) - dist.get(q));
+      const lv = new Array(ls.length);
+      for (let oi = 0; oi < order.length && !over(); oi++) {
+        const bi = order[oi], bl = inB[bi], bx0 = (bi % BW) * 8, by0 = Math.floor(bi / BW) * 8;
+        for (let cy = by0; cy < Math.min(g.h, by0 + 8); cy++) {
+          const qy = my + (cy + 0.5) * k;
+          budget.n -= 2;
+          for (let cx = bx0; cx < Math.min(g.w, bx0 + 8); cx++) {
+            const i = cy * g.w + cx; if (bits[i] !== 1) continue;
+            const qx = mx + (cx + 0.5) * k;
+            let seen = false;   // a hero sees it, from outside its own radius (inside it, step 1 already found it hidden)
+            for (let j = 0; j < ns && !seen; j++) { const h = seers[j], ex = qx - h.end.px, ey = qy - h.end.py; if (ex * ex + ey * ey > h.r2) { budget.n--; seen = sees(cuts, h.end, qx, qy, budget); } }
+            if (!seen) continue;
+            for (let t = 0; t < bl.length; t++) {
+              const L = ls[bl[t]], dx = qx - L.x, dy = qy - L.y;
+              if (dx * dx + dy * dy > L.r * L.r) continue;
+              if (!lv[bl[t]]) lv[bl[t]] = view(L.x - L.r, L.y - L.r, L.x + L.r, L.y + L.r, L.x, L.y);
+              budget.n--;
+              if (sees(cuts, lv[bl[t]], qx, qy, budget)) { bits[i] = 0; hit = true; break; }
+            }
+          }
         }
       }
-      // lit cells the hero sees from where it ends (each line costs the walls near it, out of the call's budget)
-      if (!lights.length) continue;
-      if (!lit) lit = litCells(lights, walls, around, budget);
-      const fogLit = lit.filter(c => bits[c[0]] === 1);
-      if (!fogLit.length) continue;
-      let x0 = bx, y0 = by, x1 = bx, y1 = by;
-      for (const c of fogLit) { x0 = Math.min(x0, c[1]); y0 = Math.min(y0, c[2]); x1 = Math.max(x1, c[1]); y1 = Math.max(y1, c[2]); }
-      const ws = W.near(walls, x0, y0, x1, y1);
-      for (const [i, qx, qy] of fogLit) {
-        if ((budget.n -= ws.length + 1) < 0) break;
-        if (bits[i] === 1 && !W.blocked(ws, bx, by, qx, qy)) { bits[i] = 0; hit = true; }
+    }
+    // 3. the squares each path crossed, from the newest back (a long walk past the budget keeps its oldest steps fogged)
+    for (let j = 1; !over(); j++) {
+      let any = false;
+      for (const h of hs) {
+        if (h.off || j > h.steps || over()) continue;
+        any = true;
+        const t = (h.steps - j) / h.steps, px = h.ax + (h.bx - h.ax) * t, py = h.ay + (h.by - h.ay) * t;
+        sweep(view(px - h.r, py - h.r, px + h.r, py + h.r, px, py), h.r);
       }
+      if (!any) break;
     }
     if (!hit) continue;
     if (bits.indexOf(1) < 0) { delete out[m.id]; changed = true; continue; }
