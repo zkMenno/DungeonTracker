@@ -13,6 +13,11 @@
 // Prints PASS/FAIL per check and exits non-zero on a failure.
 const { chromium } = require('playwright'), watch = require('./watch');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
+// Its own time limit (#495): a crash used to leave the browser open, so node kept going until the suite's 1800 s step
+// limit. Now the browser closes on every path, and a run still going after 240 s (about 13 s normally) stops as failed.
+const LIMIT_S = 240;
+setTimeout(() => { console.log('FAIL e2e-signinedges: still running after ' + LIMIT_S + ' s, stopped (#495)'); process.exit(1); }, LIMIT_S * 1000).unref();
+let b = null;
 (async () => {
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d).slice(0, 400))); };
   const su = (await (await fetch(B + '/api/collections/_superusers/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' },
@@ -22,7 +27,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const t = Date.now().toString(36), PW = 'Passw0rd-edges', made = [];
   for (const n of ['x', 'y']) made.push(await api('POST', '/api/collections/users/records', { email: `edges-${n}-${t}@example.test`, password: PW, passwordConfirm: PW, username: `edges${n}${t}` }));
   ok('(set-up: two accounts)', made.every(m => m._status === 200), made.map(m => m._status));
-  const b = await chromium.launch({ executablePath: watch.CHROMIUM });
+  b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }), p = await ctx.newPage(); p.setDefaultTimeout(30000);
   const errs = []; watch(p, errs);
   const signIn = (em) => p.evaluate(async ([em, pw]) => { await pb.collection('users').authWithPassword(em, pw); return pb.authStore.record.id; }, [em, PW]);
@@ -93,18 +98,23 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     const a = document.createElement('a'); a.href = '#%E0'; document.body.appendChild(a); a.click(); }));
   ok('Help with a broken %-escape in the address or a link: no URIError (#396)', errs.length === before, errs.slice(before));
 
-  // 5. /signed-in.html past its 15 s poll: the sign-in saved while the tab was away is found when it's shown again
-  const q = await ctx.newPage(); const qerrs = []; watch(q, qerrs);
+  // 5. /signed-in.html past its 15 s poll: the sign-in saved while the tab was away is found when it's shown again.
+  //    Its own browser context (#495): in ctx, Y's sign-in from 3b is already in storage, so the page went home after
+  //    300 ms inside the fake clock's 16 s, never reached the 15 s path, and under load the next evaluate landed in
+  //    that navigation ("Execution context was destroyed")
+  const qctx = await b.newContext({ viewport: { width: 390, height: 844 } }), q = await qctx.newPage(); const qerrs = []; watch(q, qerrs);
   await q.clock.install();
   await q.goto(B + '/signed-in.html'); await q.clock.runFor(16000);
+  ok('(the signed-in page, nobody signed in yet, is still waiting after 16 s)', new URL(q.url()).pathname === '/signed-in.html', q.url());
   await q.evaluate(a => localStorage.setItem('pocketbase_auth', a), JSON.stringify({ token: 'x.y.z', record: { id: 'abc' } }));   // the same document: no storage event
   await q.clock.runFor(1000);
   await q.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await q.waitForURL(u => new URL(u).pathname === '/', { timeout: 5000 }).catch(() => {});
   ok('the signed-in page, shown again after 15 s, finds the sign-in and goes home (#396)', new URL(q.url()).pathname === '/', q.url());
-  await q.close();
+  await qctx.close();
 
   ok('no page errors', errs.length === 0, errs.slice(0, 3));
-  await b.close();
+  await b.close(); b = null;
   for (const m of made) if (m.id) await api('DELETE', '/api/collections/users/records/' + m.id);
-})().catch(e => { console.log('FAIL e2e-signinedges crashed: ' + (e && e.stack || e)); process.exitCode = 1; });
+})().catch(e => { console.log('FAIL e2e-signinedges crashed: ' + (e && e.stack || e)); process.exitCode = 1; })
+  .finally(() => b && b.close().catch(() => {}));
