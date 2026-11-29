@@ -392,33 +392,43 @@
   // while the DM's Grid panel is open, its unsaved draft (a live move meanwhile doesn't throw the DM's work away)
   const G = () => st.gridDraft || (st.board && st.board.grid) || { sq: 100, ox: 0, oy: 0, show: true };
   const sqToWorld = (x, y) => ({ x: G().ox + x * G().sq, y: G().oy + y * G().sq });
-  const toWorld = (sx, sy) => ({ x: (sx - st.view.x) / st.view.z, y: (sy - st.view.y) / st.view.z });
+  // Minis mode (#478, web/board-minis.js) turns the world a quarter turn at a time (st.view.r 0–3, so the map faces the
+  // DM's side of a flat screen) and locks the zoom to true scale (st.zLock). Every screen ↔ world sum goes through
+  // these: screen = (x, y) + turn(z × world)
+  const turn = (v, r) => { r = ((r % 4) + 4) % 4; return r === 0 ? v : r === 1 ? { x: -v.y, y: v.x } : r === 2 ? { x: -v.x, y: -v.y } : { x: v.y, y: -v.x }; };
+  const toWorld = (sx, sy) => { const v = turn({ x: sx - st.view.x, y: sy - st.view.y }, -(st.view.r || 0)); return { x: v.x / st.view.z, y: v.y / st.view.z }; };
+  const toScreen = (wx, wy) => { const v = turn({ x: wx * st.view.z, y: wy * st.view.z }, st.view.r || 0); return { x: st.view.x + v.x, y: st.view.y + v.y }; };
+  // a screen drag (dx, dy) in world px
+  const wd = (dx, dy) => { const v = turn({ x: dx, y: dy }, -(st.view.r || 0)); return { x: v.x / st.view.z, y: v.y / st.view.z }; };
+  // the view that puts world (wx, wy) at screen (sx, sy) with zoom z
+  const placeAt = (sx, sy, wx, wy, z) => { st.view.z = z; const v = turn({ x: wx * z, y: wy * z }, st.view.r || 0); st.view.x = sx - v.x; st.view.y = sy - v.y; };
   // the square a token whose top-left corner is at world (wx, wy) snaps to: the nearest (top-left square, sizes 2–4)
   const snap = (wx, wy) => ({ x: Math.round((wx - G().ox) / G().sq), y: Math.round((wy - G().oy) / G().sq) });
-  const clampZ = z => Math.min(4, Math.max(0.05, z));
+  const clampZ = z => st.zLock || Math.min(4, Math.max(0.05, z));
   // the only place the view changes: listeners (BOARD.view.on) get {x, y, z, glide}; glide: the world eases there in
   // 250 ms (--ease-in-out, Follow me) instead of jumping, so a screen-space layer can ease the same way
   const viewSubs = new Set();
   let viewSave = 0;
   function applyView(glide) {
     const w = $('#bworld'); if (!w) return;
-    w.style.transform = 'translate(' + st.view.x + 'px,' + st.view.y + 'px) scale(' + st.view.z + ')';
+    w.style.transform = 'translate(' + st.view.x + 'px,' + st.view.y + 'px)' + (st.view.r ? ' rotate(' + (st.view.r * 90) + 'deg)' : '') + ' scale(' + st.view.z + ')';
     if (st.coverSel) { const cv = $('#bcovers'); if (cv) cv.style.setProperty('--iz', String(1 / st.view.z)); }
     // the view is kept for the next visit, once the gesture rests (#265: not a JSON write to storage on every frame)
-    clearTimeout(viewSave); viewSave = setTimeout(() => ls.set(VIEW_KEY, { x: st.view.x, y: st.view.y, z: st.view.z, follow: st.follow, w: innerWidth, h: innerHeight }), 250);
-    const v = { x: st.view.x, y: st.view.y, z: st.view.z, glide: !!glide };
+    // (not in minis mode: leaving it puts back the view from before, web/board-minis.js)
+    clearTimeout(viewSave); if (!st.zLock) viewSave = setTimeout(() => ls.set(VIEW_KEY, { x: st.view.x, y: st.view.y, z: st.view.z, follow: st.follow, w: innerWidth, h: innerHeight }), 250);
+    const v = { x: st.view.x, y: st.view.y, z: st.view.z, r: st.view.r || 0, glide: !!glide };
     for (const fn of viewSubs) { try { fn(Object.assign({}, v)); } catch (e) { console.error(e); } }
   }
   function zoomAt(sx, sy, z) {
     z = clampZ(z); const w = toWorld(sx, sy);
-    st.view.z = z; st.view.x = sx - w.x * z; st.view.y = sy - w.y * z; applyView();
+    placeAt(sx, sy, w.x, w.y, z); applyView();
   }
   // fit a world rectangle on screen, with room for the top and bottom bars
   function fitRect(r) {
     if (!r) return;
     const top = 64, bottom = 88, W = innerWidth, H = Math.max(120, innerHeight - top - bottom);
     const z = clampZ(Math.min(W / Math.max(r.w, 1), H / Math.max(r.h, 1)) * 0.92);
-    st.view.z = z; st.view.x = (W - r.w * z) / 2 - r.x * z; st.view.y = top + (H - r.h * z) / 2 - r.y * z; applyView();
+    placeAt(W / 2, top + H / 2, r.x + r.w / 2, r.y + r.h / 2, z); applyView();
   }
   const visibleMaps = () => st.maps.filter(m => st.isDm || !m.hidden);
   function mapsRect() {
@@ -446,7 +456,7 @@
     const w = $('#bworld');
     const glide = !!(slide && w && !REDUCE.matches);
     if (glide) { w.classList.add('glide'); setTimeout(() => w.classList.remove('glide'), 260); }
-    st.view.z = z; st.view.x = innerWidth / 2 - p.x * z; st.view.y = (innerHeight - 24) / 2 - p.y * z; applyView(glide);
+    placeAt(innerWidth / 2, (innerHeight - 24) / 2, p.x, p.y, clampZ(z)); applyView(glide);
   }
   const setFollow = on => { st.follow = !!on; paintBar(); if (on) followMe(true); else applyView(); };
 
@@ -564,7 +574,7 @@
   }
   // where a drag of cover c puts it: whole move (dx, dy in screen px), or a resize from handle h; half-square steps
   function coverDragTo(c, kind, h, dx, dy) {
-    const k = 1 / (st.view.z * G().sq), q = v => Math.round(v * 2) / 2, ddx = dx * k, ddy = dy * k;
+    const o = wd(dx, dy), q = v => Math.round(v * 2) / 2, ddx = o.x / G().sq, ddy = o.y / G().sq;
     if (kind === 'cover') return { x: q(c.x + ddx), y: q(c.y + ddy), w: c.w, h: c.h, col: c.col };
     let x = c.x, y = c.y, w = c.w, hh = c.h;
     if (c.sh === 'rect') {
@@ -884,6 +894,9 @@
       for (const [u, h] of [[mk, mkHref], [mk2, mk2Href]]) if ((u.getAttribute('href') || '') !== h) { if (h) u.setAttribute('href', h); else u.removeAttribute('href'); }
       look.classList.toggle('mon', !!mic); el.classList.toggle('mon', !!mic); if (mic) look.style.setProperty('--ia', mic.acc); else look.style.removeProperty('--ia'); }
     if (useBadge) { badge.textContent = initialOf(i.name) + ((/\s(\d{1,2})$/.exec(i.name.trim()) || [])[1] || ''); }
+    // minis mode (#478): its quiet face, a ring with the initial and copy number ("G2"), so a mini can stand on it
+    const mini = i.emo || (initialOf(i.name) + ((/\s(\d{1,2})$/.exec(String(i.name || '').trim()) || [])[1] || ''));
+    if (el.dataset.mini !== mini) el.dataset.mini = mini;
     el.classList.toggle('summon', !!i.summon);
     const bar = el.querySelector('.bhp');
     // (summons too: their HP bar under the token; an enemy's only when the DM shows players its HP bar, #263, and then on the DM's board too)
@@ -1552,7 +1565,7 @@
     if (toolPid === e.pointerId) { tool.move(e); return; }
     if (pinch && ptrs.size >= 2) {
       const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      st.view.z = clampZ(pinch.z * d / pinch.d); st.view.x = mx - pinch.w.x * st.view.z; st.view.y = my - pinch.w.y * st.view.z;
+      placeAt(mx, my, pinch.w.x, pinch.w.y, clampZ(pinch.z * d / pinch.d));
       if (st.follow) setFollow(false); applyView(); drawGrid(true); return;
     }
     const d = st.dragging;
@@ -1563,7 +1576,7 @@
       if (!d.moved) { d.moved = true; clearTimeout(d.hold); if (d.held) { d.group = null; }   // a hold that picked it, then a drag: just this one
         d.els = (d.group || [{ id: d.id, wx: d.wx + (tinyOff(d.id)), wy: d.wy + (tinyOff(d.id)) }]).map(g => ({ g, el: document.querySelector('.btok[data-id="' + g.id + '"]') })).filter(x => x.el);
         for (const x of d.els) x.el.classList.add('lift'); }
-      const ox = dx / st.view.z, oy = dy / st.view.z;
+      const { x: ox, y: oy } = wd(dx, dy);
       for (const x of d.els) x.el.style.transform = 'translate(' + (x.g.wx + ox) + 'px,' + (x.g.wy + oy) + 'px)';
       return;
     }
@@ -1572,7 +1585,7 @@
     const dx = e.clientX - pan.sx, dy = e.clientY - pan.sy;
     if (pan.kind === 'box') { if (!pan.moved && Math.hypot(dx, dy) < 4) return; pan.moved = true; boxShow({ x: pan.sx, y: pan.sy }, { x: e.clientX, y: e.clientY }); return; }
     if (pan.kind === 'size') {   // #347: the token grows or shrinks under the finger, a square at a time
-      const n = Math.max(1, Math.min(4, Math.round(pan.sz + Math.max(dx, dy) / (G().sq * st.view.z))));
+      const o = wd(dx, dy), n = Math.max(1, Math.min(4, Math.round(pan.sz + Math.max(o.x, o.y) / G().sq)));
       pan.moved = pan.moved || Math.hypot(dx, dy) > 4;
       if (n !== pan.to) { pan.to = n; const el = document.querySelector('.btok[data-id="' + pan.id + '"]'); if (el) { el.style.width = el.style.height = (n * G().sq) + 'px'; el.style.setProperty('--sq', G().sq + 'px'); } }
       return;
@@ -1585,10 +1598,10 @@
       return;
     }
     if (pan.kind === 'view') { if (!pan.moved && Math.hypot(dx, dy) > 3) { pan.moved = true; clearTimeout(pan.hold); if (st.follow) setFollow(false); } st.view.x = pan.vx + dx; st.view.y = pan.vy + dy; applyView(); }
-    else if (pan.kind === 'map') { const m = st.maps.find(x => x.id === pan.id); if (m) { m.x = Math.round(pan.mx + dx / st.view.z); m.y = Math.round(pan.my + dy / st.view.z); drawMaps(); drawGrid(); } }
+    else if (pan.kind === 'map') { const m = st.maps.find(x => x.id === pan.id), o = wd(dx, dy); if (m) { m.x = Math.round(pan.mx + o.x); m.y = Math.round(pan.my + o.y); drawMaps(); drawGrid(); } }
     else if (pan.kind === 'grid') {
       const g = st.gridDraft, sq = g.sq, md = (v) => ((Math.round(v) % sq) + sq) % sq;
-      g.ox = md(pan.ox + dx / st.view.z); g.oy = md(pan.oy + dy / st.view.z); drawGrid(); drawTokens(); paintPanel();
+      const o = wd(dx, dy); g.ox = md(pan.ox + o.x); g.oy = md(pan.oy + o.y); drawGrid(); drawTokens(); paintPanel();
     }
   }
   function onUp(e) {
@@ -1605,7 +1618,7 @@
         if (st.sel.size) { selToggle(t.id); return; }   // picking (#347): a tap picks or unpicks instead of opening the menu
         openPop(t.id); return; }
       if (e.type !== 'pointerup') { drawTokens(); return; }
-      const to = snap(d.wx + (e.clientX - d.sx) / st.view.z, d.wy + (e.clientY - d.sy) / st.view.z);
+      const o = wd(e.clientX - d.sx, e.clientY - d.sy), to = snap(d.wx + o.x, d.wy + o.y);
       if (to.x === t.x && to.y === t.y) { drawTokens(); return; }
       if (d.group && d.group.length > 1) {   // #347: every picked token by the same squares, one request, one Undo
         const mx = to.x - t.x, my = to.y - t.y;
@@ -1676,7 +1689,8 @@
     const tokEl = e.target.closest && e.target.closest('.btok');
     if (!tokEl || !st.board) return;
     const t = st.board.tokens.find(x => x.id === tokEl.dataset.id); if (!t) return;
-    const D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    const D0 = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    const D = D0 && (q => [Math.round(q.x), Math.round(q.y)])(turn({ x: D0[0], y: D0[1] }, -(st.view.r || 0)));   // the screen's direction, on a turned map (#478)
     if (D) { e.preventDefault(); if (!mayMove(t)) { toast(st.board.locked && !st.isDm ? '{{plain:board.msg.locked}}' : !st.live ? '{{plain:board.msg.offline}}' : '{{plain:board.msg.notTheirTurn}}', 'bad'); return; }
       tryMove(t, t.x + D[0], t.y + D[1], { x: t.x, y: t.y }); return; }
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPop(t.id); }
@@ -2299,8 +2313,18 @@
   // ── The public surface (#253): the only way animations (#239) and phase 2's effects reach the board ─────────
   window.BOARD = Object.freeze({
     geom: Object.freeze({ sqToWorld: (x, y) => sqToWorld(+x || 0, +y || 0), toWorld: (sx, sy) => toWorld(+sx || 0, +sy || 0),
-      snap: (wx, wy) => snap(+wx || 0, +wy || 0), get sq() { return G().sq; } }),
-    view: Object.freeze({ get: () => ({ x: st.view.x, y: st.view.y, z: st.view.z }), on: fn => { if (typeof fn !== 'function') return () => {}; viewSubs.add(fn); return () => viewSubs.delete(fn); } }),
+      snap: (wx, wy) => snap(+wx || 0, +wy || 0), get sq() { return G().sq; },
+      toScreen: (wx, wy) => toScreen(+wx || 0, +wy || 0), delta: (dx, dy) => wd(+dx || 0, +dy || 0) }),
+    view: Object.freeze({ get: () => ({ x: st.view.x, y: st.view.y, z: st.view.z, r: st.view.r || 0 }),
+      // minis mode (#478, web/board-minis.js): set the view (a quarter turn r 0–3 and zoom z, with world (cx, cy) at
+      // screen (sx, sy)), lock the zoom (a number) or free it (null), and the follow switch (off while it's on)
+      set: v => { if (!v || typeof v !== 'object') return; if (v.r != null) st.view.r = ((Math.round(+v.r) % 4) + 4) % 4;
+        if (v.cx != null) { placeAt(+v.sx || 0, +v.sy || 0, +v.cx || 0, +v.cy || 0, clampZ(+v.z || st.view.z)); }
+        else if (v.x != null) { st.view.x = +v.x || 0; st.view.y = +v.y || 0; st.view.z = clampZ(+v.z || st.view.z); }
+        applyView(!!v.glide); drawGrid(); },
+      lock: z => { st.zLock = z > 0 && z < 50 ? +z : null; },
+      follow: on => setFollow(!!on),
+      on: fn => { if (typeof fn !== 'function') return () => {}; viewSubs.add(fn); return () => viewSubs.delete(fn); } }),
     fx: Object.freeze({ on: fxOn, emit: (type, d) => { if (typeof type === 'string' && /^[a-z][a-z0-9:-]{0,31}$/.test(type)) fxEmit(type, d); } }),
     state: stateCopy,
     // {speed: 'quick' | 'normal' | 'slow', reduce}: the Roll animations choice and reduced motion (#239)
@@ -2351,7 +2375,7 @@
       fileToken: () => (Date.now() - st.fileTokenAt < TOKEN_MS ? st.fileToken : ''), take: (b, fogged) => takeBoard(b, { quiet: true, own: true, fogged }), readMaps, readFight });
     await readMaps(); await readChars(); await readFight(); await readFeed();
     // the view as this device left it (the board keeps its place when you switch to the sheet and back), else fit
-    if (v && Number.isFinite(v.z) && v.z > 0) { st.view = { x: v.x + (innerWidth - (v.w || innerWidth)) / 2, y: v.y + (innerHeight - (v.h || innerHeight)) / 2, z: clampZ(v.z) }; applyView(); }
+    if (v && Number.isFinite(v.z) && v.z > 0) { st.view = { x: v.x + (innerWidth - (v.w || innerWidth)) / 2, y: v.y + (innerHeight - (v.h || innerHeight)) / 2, z: clampZ(v.z), r: st.view.r || 0 }; applyView(); }
     else fit();
     if (st.follow) followMe(false);
     motion(); drawAll();
