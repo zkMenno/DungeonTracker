@@ -7,18 +7,38 @@
 <section id="landing" class="landing" role="main" hidden>
   <div class="hero">
     <div class="hero-text">
-      <!-- the primary (stacked) logo, then the tagline in Alegreya italic (Menno, 9 Nov). The big
+      <!-- the primary (stacked) logo, then the tagline in Alegreya italic (Menno, 9 Nov); the eyebrow under them. The big
            logo wears the "doubloon foil" (Menno, 10 Nov: option A): a coin-like sheen on the d20 and "Tracker", from the
            --logo-hi / --logo / --logo-lo colours in web/home.css (the top bar's logo, icons and email logo wear it too) -->
       <p class="hero-logo"><svg class="hero-d20" aria-hidden="true" viewBox="0 0 100 100"><defs><linearGradient id="foil" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" class="f-hi"/><stop offset=".42" class="f-mid"/><stop offset=".55" class="f-lo"/><stop offset=".72" class="f-mid"/><stop offset="1" class="f-hi"/></linearGradient></defs><g fill="none" stroke="url(#foil)" stroke-width="3.2" stroke-linejoin="round"><polygon points="50,4 91,27 91,73 50,96 9,73 9,27"/><polygon points="50,25 74,66 26,66"/><path d="M50 4 50 25M9 27 50 25 91 27M9 27 26 66M91 27 74 66M9 73 26 66M91 73 74 66M50 96 26 66M50 96 74 66"/></g></svg><!--WORDMARK--></p>
       <h1 class="hero-title">{{landing.hero.title}}</h1>
-      <!-- the hero (28 Nov rework, landing-hero-design skill + DESIGN.md §9): logo, headline, one short line, one
-           button. Everything else (the perks, the "works with" line, the sample character, the paste-a-link box) sits
-           further down, so a phone visitor meets one sentence and one action. -->
+      <p class="eyebrow">{{landing.hero.eyebrow}}</p>
       <p class="lede">{{landing.hero.lede}}</p>
+      <ul class="perks">
+        <li>{{landing.hero.perk1}}</li>
+        <li>{{landing.hero.perk2}}</li>
+        <li>{{landing.hero.perk3}}</li>
+        <li>{{landing.hero.perk4}}</li>
+      </ul>
+      <!-- two ways in: the big gold button (sign-up), or paste a character link (which leads to the same sign-up). Log in
+           lives in the header; "Try a sample character" sits under the features, above the dice. Above the button a
+           short, honest proof line; right under it the line that takes the worry away (free, no password, read-only).
+           Every big gold button on the page says the same (landing.cta.button), so the promise is one text. -->
+      <p class="proof">{{landing.hero.proof}}</p>
       <div class="cta-row">
         <a class="btn cta" href="#signin" data-go="signup"><svg class="d20i" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg> {{landing.cta.button}}</a>
+        <p class="risk">{{landing.hero.risk}}</p>
+        <!-- the no-commitment way in, right under the promise: a phone visitor otherwise meets it only below the six
+             feature cards (UX review, 8 Nov) -->
+        <p class="herotry"><a href="#try">{{landing.hero.tryLink}}</a></p>
       </div>
+      <form id="quicklink" class="quicklink">
+        <label for="ql-url">{{landing.quick.label}}</label>
+        <div class="ql-row"><input id="ql-url" name="url" placeholder="{{attr:landing.quick.placeholder}}" autocomplete="off" inputmode="url">
+          <button class="btn">{{landing.quick.start}} <span aria-hidden="true">→</span></button></div>
+        <p class="ql-msg small" aria-live="polite"></p>
+        <p class="ql-note"><span class="qlico" aria-hidden="true">📖</span><span class="qltxt"><span>{{landing.quick.readOnly}}</span><span>{{landing.quick.sync}}</span></span></p>
+      </form>
     </div>
     <div class="hero-art" aria-hidden="true">
       <svg class="d20-big" viewBox="0 0 100 100"><use href="#d20"/></svg>
@@ -38,27 +58,18 @@
 
   <div class="rule" aria-hidden="true"><span></span></div>
 
-  <!-- what it does: six items, each an art slot (Gemini art to come; until then a dashed box with what the picture
-       will show), a heading and a sentence. No cards, no emoji (28 Nov rework). -->
-  <section class="feats" aria-labelledby="feats-h">
-  <h2 id="feats-h" class="reveal">{{landing.features.title}}</h2>
-  <p class="featlede reveal">{{landing.hero.proof}}</p>
+  <!-- the six cards' h3s sit under this hidden h2, so the headings go h1 → h2 → h3 (#105, axe) -->
+  <h2 class="sr-only">{{landing.features.title}}</h2>
   <ul class="features">
-    <li class="reveal"><figure class="artslot" data-art="roll"><!-- Gemini prompt (claude/landing-art-prompts.md): Painted fantasy scene, three-quarter view from slightly above: a halfling rogue at a candle-lit wooden table, a phone in one hand glowing warm gold, a single twenty-sided die mid-tumble in the air beside it. Warm lantern-gold light, deep sea-blue shadows, painterly brushwork, strong silhouette, clean negative space on the right. No text, no letters, no logos, no UI. 4:3. --><figcaption><b>{{landing.art.soon}}</b> {{landing.art.roll}}</figcaption></figure><h3>{{landing.features.rollTitle}}</h3><p>{{landing.features.rollText}}</p></li>
-    <li class="reveal"><figure class="artslot" data-art="rules"><!-- Gemini prompt (claude/landing-art-prompts.md): Painted fantasy illustration: an elf wizard leaning over an open spellbook whose page lights up with a soft golden glow where her finger touches it, small glowing runes lifting off the page. Warm lantern-gold light, deep sea-blue shadows, painterly brushwork. No readable text, no letters, no logos. 4:3. --><figcaption><b>{{landing.art.soon}}</b> {{landing.art.rules}}</figcaption></figure><h3>{{landing.features.rulesTitle}}</h3><p>{{landing.features.rulesText}}</p></li>
-    <li class="reveal"><figure class="artslot" data-art="track"><!-- Gemini prompt (claude/landing-art-prompts.md): Painted fantasy still life on a tavern table: a red heart-shaped glass vial half full, three small glowing spell-slot gems (two lit, one dim) and a coiled rope, lit by one lantern. Warm lantern-gold light, deep sea-blue shadows, painterly brushwork, simple uncluttered composition. No text, no numbers, no logos. 4:3. --><figcaption><b>{{landing.art.soon}}</b> {{landing.art.track}}</figcaption></figure><h3>{{landing.features.trackTitle}}</h3><p>{{landing.features.trackText}}</p></li>
-    <li class="reveal"><figure class="artslot" data-art="notes"><!-- Gemini prompt (claude/landing-art-prompts.md): Painted fantasy illustration: a weathered leather journal open on a ship-deck crate, a quill, a small hand-drawn map with a dotted route, and four different hands of an adventuring party resting around it. Warm lantern-gold light, deep sea-blue shadows, painterly brushwork. No readable writing, no logos. 4:3. --><figcaption><b>{{landing.art.soon}}</b> {{landing.art.notes}}</figcaption></figure><h3>{{landing.features.notesTitle}}</h3><p>{{landing.features.notesText}}</p></li>
-    <li class="reveal"><figure class="artslot" data-art="combos"><!-- Gemini prompt (claude/landing-art-prompts.md): Painted fantasy action moment: a dwarf paladin whose hammer strike and a glowing golden shield spell meet in one bright flash, two arcs of light braiding together. Warm lantern-gold light, deep sea-blue shadows, painterly brushwork, dynamic diagonal composition. No text, no logos. 4:3. --><figcaption><b>{{landing.art.soon}}</b> {{landing.art.combos}}</figcaption></figure><h3>{{landing.features.combosTitle}}</h3><p>{{landing.features.combosText}}</p></li>
-    <li class="reveal"><figure class="artslot" data-art="dm"><!-- Gemini prompt (claude/landing-art-prompts.md): Painted fantasy illustration from behind a dungeon master: a tall folding screen of dark wood, a few dice and small monster miniatures in front of it, the faces of four players softly lit on the far side of the table. Warm lantern-gold light, deep sea-blue shadows, painterly brushwork. No text, no logos. 4:3. --><figcaption><b>{{landing.art.soon}}</b> {{landing.art.dm}}</figcaption></figure><h3>{{landing.features.dmTitle}}</h3><p>{{landing.features.dmText}}</p></li>
+    <li class="reveal"><h3><span class="ficon">🎲</span>{{landing.features.rollTitle}}</h3><p>{{landing.features.rollText}}</p></li>
+    <li class="reveal"><h3><span class="ficon">💡</span>{{landing.features.rulesTitle}}</h3><p>{{landing.features.rulesText}}</p></li>
+    <li class="reveal"><h3><span class="ficon">❤️</span>{{landing.features.trackTitle}}</h3><p>{{landing.features.trackText}}</p></li>
+    <li class="reveal"><h3><span class="ficon">📜</span>{{landing.features.notesTitle}}</h3><p>{{landing.features.notesText}}</p></li>
+    <li class="reveal"><h3><span class="ficon">💥</span>{{landing.features.combosTitle}}</h3><p>{{landing.features.combosText}}</p></li>
+    <li class="reveal"><h3><span class="ficon">🛡️</span>{{landing.features.dmTitle}}</h3><p>{{landing.features.dmText}}</p></li>
   </ul>
-  </section>
 
-  <!-- the no-commitment way in, with a section of its own and its one button (was a link in the hero) -->
-  <section class="trysec reveal" aria-labelledby="trysec-h">
-    <h2 id="trysec-h">{{landing.hero.tryAsk}}</h2>
-    <p>{{landing.try.text}}</p>
-    <a class="btn trybtn" href="#try">{{landing.hero.tryButton}}</a>
-  </section>
+  <p class="tryrow tryrow-usp reveal">{{landing.hero.tryAsk}} <a class="btn trybtn" href="#try">{{landing.hero.tryButton}}</a></p>
 
   <!-- the big sentence on its own band, right after the benefits (features + try-out) and before the dice: it sums up
        what the six cards just said, and gives the eye a rest between two busy sections. web/home-anim.js splits it into
@@ -69,6 +80,7 @@
 
   <section class="dicebox reveal" aria-labelledby="dice-h">
     <div class="dice-text">
+      <p class="eyebrow">{{landing.dice.eyebrow}}</p>
       <h2 id="dice-h">{{landing.dice.title}}</h2>
       <p>{{landing.dice.textBefore}} <span id="dice-count">190</span> {{landing.dice.textAfter}}</p>
       <p>{{landing.dice.tapHint}}</p>
@@ -80,13 +92,13 @@
     </div>
   </section>
 
-  <!-- DM tools (#35): what the DM screen does with enemies, laid out like "What it does". Only live features. -->
+  <!-- DM tools (#35): what the DM screen does with enemies, in the features' card style. Only live features. -->
   <section class="how dmtools" aria-labelledby="dmtools-h">
     <h2 id="dmtools-h" class="reveal">{{landing.dmtools.title}}</h2>
     <ul class="features">
-      <li class="reveal"><figure class="artslot" data-art="enemies"><!-- Gemini prompt (claude/landing-art-prompts.md): Painted fantasy illustration: a pack of five goblins with crude spears charging out of a misty forest edge at dusk, each one slightly different, readable silhouettes. Warm lantern-gold rim light, deep sea-blue shadows, painterly brushwork. No text, no logos. 4:3. --><figcaption><b>{{landing.art.soon}}</b> {{landing.art.enemies}}</figcaption></figure><h3>{{landing.dmtools.enemiesTitle}}</h3><p>{{landing.dmtools.enemiesText}}</p></li>
-      <li class="reveal"><figure class="artslot" data-art="book"><!-- Gemini prompt (claude/landing-art-prompts.md): Painted fantasy still life: a heavy monster bestiary open on a stone shelf, painted creature sketches on its pages (an owlbear, a wolf, a giant spider), a brass bookmark ribbon. Warm lantern-gold light, deep sea-blue shadows, painterly brushwork. No readable text, no logos. 4:3. --><figcaption><b>{{landing.art.soon}}</b> {{landing.art.book}}</figcaption></figure><h3>{{landing.dmtools.bookTitle}}</h3><p>{{landing.dmtools.bookText}}</p></li>
-      <li class="reveal"><figure class="artslot" data-art="boss"><!-- Gemini prompt (claude/landing-art-prompts.md): Painted fantasy illustration: a red dragon waking in a cavern full of coins, one huge eye opening, smoke curling from its nostrils, a tiny adventuring party silhouetted at the cave mouth. Warm lantern-gold light from the treasure, deep sea-blue shadows, painterly brushwork. No text, no logos. 4:3. --><figcaption><b>{{landing.art.soon}}</b> {{landing.art.boss}}</figcaption></figure><h3>{{landing.dmtools.bossTitle}}</h3><p>{{landing.dmtools.bossText}}</p></li>
+      <li class="reveal"><h3><span class="ficon">👹</span>{{landing.dmtools.enemiesTitle}}</h3><p>{{landing.dmtools.enemiesText}}</p></li>
+      <li class="reveal"><h3><span class="ficon">📖</span>{{landing.dmtools.bookTitle}}</h3><p>{{landing.dmtools.bookText}}</p></li>
+      <li class="reveal"><h3><span class="ficon">🐉</span>{{landing.dmtools.bossTitle}}</h3><p>{{landing.dmtools.bossText}}</p></li>
     </ul>
     <p class="faqmore">{{landing.dmtools.note}}</p>
   </section>
@@ -107,8 +119,7 @@
       <li class="reveal"><span class="num">II</span><div><h3>{{landing.how.step2Title}}</h3>
         <form class="quicklink ql-step"><div class="ql-row"><input name="url" aria-label="{{attr:landing.how.linkLabel}}" placeholder="{{attr:landing.quick.placeholder}}" autocomplete="off" inputmode="url">
           <button class="btn">{{landing.quick.start}} <span aria-hidden="true">→</span></button></div><p class="ql-msg small" aria-live="polite"></p></form>
-        <p>{{landing.how.step2Text}}</p>
-        <p class="ql-note"><span class="qlico" aria-hidden="true">📖</span><span class="qltxt"><span>{{landing.quick.readOnly}}</span><span>{{landing.quick.sync}}</span></span></p></div></li>
+        <p>{{landing.how.step2Text}}</p></div></li>
       <li class="reveal"><span class="num">III</span><div><h3>{{landing.how.step3Title}}</h3>
         <ul class="substeps"><li>{{landing.how.step3a}}</li>
           <li>{{landing.how.step3b}}</li></ul></div></li>
@@ -123,6 +134,7 @@
   <!-- Questions: plain <details> rows (open and close without scripts, keyboard and screen readers included). The same
        questions go into the page as FAQPage structured data for search engines (faqData in tools/build.js). -->
   <section class="faq" aria-labelledby="faq-h">
+    <p class="eyebrow reveal">{{landing.faq.eyebrow}}</p>
     <h2 id="faq-h" class="reveal">{{landing.faq.title}}</h2>
     <div class="faqlist">
       <details class="reveal"><summary><span>{{landing.faq.freeQ}}</span><span class="faqchev" aria-hidden="true"></span></summary><p>{{landing.faq.freeA}}</p></details>
