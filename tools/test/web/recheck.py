@@ -121,6 +121,13 @@ try:
     check('#390: a sheet answer without its id is skipped (logged)', r)
     check('…and no character leaves the party', camp_of(mara)==str(CAMP) and camp_of(tobin)==str(CAMP), [camp_of(mara), camp_of(tobin)])
     s,x = req('GET','/api/collections/characters/records/'+tobin['id'],tok=t1); check('…so Mara still reads Tobin\'s party sheet', s==200)
+    # #405 item 6: one sheet that only ever answers in an odd shape, 30 days past its last good read, while the others
+    # read fine: treated as unreadable, so it leaves the party (before: skipped every night, in the party for good)
+    answer(900000091, 'Mara Shiftwell'); drift(900000092, 'Tobin Stayfast', 'char')
+    req('PATCH','/api/collections/characters/records/'+tobin['id'],{'checked':ago(30)},SU); req('PATCH','/api/collections/characters/records/'+mara['id'],{'checked':ago(15)},SU)
+    run(); until(lambda: camp_of(tobin)=='', 60)
+    check('#405: a sheet answering in an odd shape 28+ days past its last good read leaves the party', camp_of(tobin)=='', camp_of(tobin))
+    check('…while Mara, read fine, stays', camp_of(mara)==str(CAMP), camp_of(mara))
 finally:
     for cid in (900000091,900000092,900000093): gone(cid)
 print('ALL PASS' if ok else 'SOME FAILED')

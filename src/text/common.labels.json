@@ -91,6 +91,9 @@
     ],
     "yourCharacters": "Link: ← Your characters",
     "youReOfflineAnd": "Text: You’re offline, and this sheet hasn’t been opened on…",
+    "weakStillOpening": "Text: a first open on a slow line, still trying",
+    "cantReachYet": "Text: a first open on a slow line gave up (with Try again)",
+    "tryAgain": "Button: open the sheet again after a slow first open gave up",
     "thatCharacterIsnT": "Text: That character isn’t here, or isn’t shared with you.",
     "tooBusy": "Text: Dungeon Tracker is very busy right now. Wait a moment, then…",
     "thisCharacterHasnT": "Text: This character hasn’t been synced by its owner yet.",
@@ -232,8 +235,11 @@
       "Footer: made-by link",
       "Where \"Made with 🎲 by a fellow player\" leads (opens in a new tab)."
     ],
+    "supportFree": [
+      "Footer: first line before the coffee button (its own line on a phone)"
+    ],
     "supportWhy": [
-      "Footer: the line before the coffee button"
+      "Footer: second line before the coffee button"
     ],
     "coffee": [
       "Footer: the coffee button (links to the support address set under Support link)"

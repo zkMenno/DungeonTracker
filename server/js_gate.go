@@ -194,7 +194,8 @@ func gateFor(method, path string) chan struct{} {
 	switch {
 	case !strings.HasPrefix(path, "/api/"), path == "/api/health", strings.HasPrefix(path, "/api/realtime"), strings.HasPrefix(path, "/api/backups"),
 		path == "/api/oauth2-redirect", portraitPath(method, path), feedbackShotsPath(method, path),
-		boardMapPath(method, path), foePicPath(method, path), artPath(method, path), fileReadPath(method, path):
+		boardMapPath(method, path), foePicPath(method, path), artPath(method, path), fileReadPath(method, path),
+		clientErrorPath(method, path):
 		return nil
 	case strings.HasPrefix(path, "/api/ddb/"), ddbReader(method, path):
 		return ddbSlots
@@ -241,7 +242,7 @@ func ddbReader(method, p string) bool {
 
 // fileReadPath: the reads Go answers without a hook, whose answer can be large (#226, #387): a record's file
 // (/api/files/…, a board map is up to 10 MB; PocketBase serves it, and no JS hook is bound to file downloads), an art
-// library picture, a feedback screenshot and the live board state. Gated, a player reading one slowly held a slot for as
+// library picture, a feedback screenshot, the export's own files (account_export.go) and the live board state. Gated, a player reading one slowly held a slot for as
 // long as the reading took, so 32 slow readers of a map stopped every save on the site. GET and HEAD only; the reads
 // served from a JS hook (/api/board/pic/…, /api/board/foe/…, /api/board/sticker/…: portraits, at most portraitSide px)
 // stay gated, as their engine is busy while they send.
@@ -256,6 +257,8 @@ func fileReadPath(method, p string) bool {
 		return true
 	case strings.HasPrefix(p, "/api/admin/feedback/"), strings.HasPrefix(p, "/api/account/feedback/"):
 		return strings.Contains(p, "/shots/")
+	case strings.HasPrefix(p, "/api/account/files/"): // the DM's own maps, scenes, stickers and handouts for the export (#396)
+		return true
 	}
 	return false
 }

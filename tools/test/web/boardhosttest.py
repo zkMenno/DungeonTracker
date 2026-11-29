@@ -3,7 +3,7 @@
 # always the one with the tablet, so a seated player may now show the board on a tablet. A link lets a device with no
 # account see the table, so this pins who may open one, who may end it, and that it never outlives its host's seat:
 #   • the DM and seated players each open their own link (one per host: a new code ends that host's older one, never
-#     someone else's); at most 4 hosts a table; an outsider, a tablet and someone signed out can't open one
+#     someone else's); at most 4 hosts a table, the DM always (#290); an outsider, a tablet and someone signed out can't open one
 #   • a host ends their own; another player can't end it (404); the DM sees every host's link (never a code) and ends any
 #   • a host who leaves the table takes their links along: their tablets read nothing more
 # Its own server: each tablet join counts against the address for 15 minutes (boardlinktest counts its tries too).
@@ -59,6 +59,11 @@ s, _ = link(ta, '/end', {'link': LA.get('id', '')}); check('…and ending it by 
 s, J = screen_join(req, _su, {'code': LA2['code']}); GA = J.get('token'); check('(a tablet joins the new code)', s == 200 and board(GA) == 200, s)
 s, LC = link(tc); check('a third player opens one: 4 hosts', s == 200, s)
 s, r = link(te); check('a 5th host at the table is refused (400: at most 4)', s == 400, [s, r])
+# four players hosting never lock the DM out (#290 item 4): the cap is for players
+s, _ = link(td, '/end', {'link': LD.get('id', '')}); s2, LE = link(te)
+check('the DM ends theirs, a fourth player opens one: four players host', s == 200 and s2 == 200, [s, s2])
+s, LD = link(td); check('…and the DM may still open one (#290)', s == 200 and LD.get('code'), [s, LD])
+s, _ = link(te, '/end', {'link': LE.get('id', '')}); check('(the fourth player ends theirs again)', s == 200, s)
 s, _ = link(to); check('an outsider can\'t open one (404)', s == 404, s)
 s, _ = link(None); check('…nor someone signed out (401)', s == 401, s)
 s, _ = link(GA); check('…nor a tablet (refused)', s in (401, 403, 404), s)

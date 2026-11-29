@@ -102,7 +102,12 @@ try:
 except Exception as e: dated = False; print('(could not backdate rows in '+DB+': '+str(e)+')')
 check('two rows backdated in the test database (91 and 89 days)', dated)
 s,_ = req('POST','/api/crons/signin-log-cleanup',{},SU); check('the nightly clean-up runs', s==204, s)
-left = [r[0] for r in allof(ia)]
+# PocketBase's cron route starts the job in the background and answers 204 at once (apis/cron.go, FireAndForget), so
+# wait for the job's result, up to 5 s, before checking what is left (#440; the same race privacytest fixed in #206).
+for _ in range(50):
+    left = [r[0] for r in allof(ia)]
+    if old not in left: break
+    time.sleep(0.1)
 check('a row older than 90 days is deleted', old not in left, left)
 check('…a row of 89 days stays, and so does today’s', edge in left and mine_a[0][0] in left, left)
 
@@ -125,6 +130,6 @@ s,d = req('GET','/api/admin/users/'+ia+'/signins'); check('…nor does a visitor
 req('DELETE','/api/collections/staff/records/'+(st or {}).get('id',''),tok=SU)
 
 # ── Deleting the account takes its sign-ins along ──
-s,_ = req('DELETE','/api/collections/users/records/'+ib,tok=tb)
+s,_ = req('DELETE','/api/collections/users/records/'+ib,tok=SU)   # (the superuser: a player's own delete needs an emailed code since #453)
 check('a deleted account leaves no sign-ins behind', s==204 and allof(ib)==[], [s, allof(ib)])
 sys.exit(0 if ok else 1)

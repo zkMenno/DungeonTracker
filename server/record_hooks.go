@@ -1,7 +1,8 @@
 // Record hooks in Go that run on hot paths (#88, from the overnight sweep #70 and the #69 review, 12 Nov 2026).
 // A JS hook takes one of the 15 pooled JS engines for every call. These two ran often enough for that to matter:
 //   - enrichCharacter runs for every character record PocketBase sends: N engines for a list of N, and once per
-//     subscriber for a live update. It was the onRecordEnrich guard in pb_hooks/ddb.pb.js (#44).
+//     subscriber for a live update. It was the onRecordEnrich guard in pb_hooks/ddb.pb.js (#44). Since #32 it also
+//     replaces the paid-book rules text of a sheet going to anyone but its owner (server/rules_text.go).
 //   - logSignIn runs for every auth answer, including the token refresh on every sheet, home and DM page load. It was
 //     the onRecordAuthRequest hook in pb_hooks/signins.pb.js (#63).
 //
@@ -22,17 +23,23 @@ func registerRecordHooks(app core.App) {
 
 // enrichCharacter: a character pulled into another answer by ?expand= (notes, play or memberships → character) never
 // carries the full sheet of someone else's character, in a list or a single record (security audit 11 Nov 2026, #44).
-// Opening a sheet itself (context "default") and live updates ("realtime", one record at a time) are left as the
-// access rules allow. The app itself never asks for an expand, so nothing on the pages changes.
+// Opening a sheet itself (context "default") and live updates ("realtime", one record at a time) get it as the access
+// rules allow, but without the rules text from paid books when the requester isn't the owner or in the sheet's
+// D&D Beyond campaign (#32, server/rules_text.go). The superuser gets everything. The app itself never asks for an expand.
 func enrichCharacter(e *core.RecordEnrichEvent) error {
 	info := e.RequestInfo
-	if info != nil && info.Context == core.RequestInfoContextExpand && !info.HasSuperuserAuth() {
-		me := ""
-		if info.Auth != nil {
-			me = info.Auth.Id
-		}
-		if e.Record.GetString("owner") != me {
+	if info != nil && info.HasSuperuserAuth() {
+		return e.Next()
+	}
+	me := ""
+	if info != nil && info.Auth != nil {
+		me = info.Auth.Id
+	}
+	if e.Record.GetString("owner") != me || me == "" {
+		if info != nil && info.Context == core.RequestInfoContextExpand {
 			e.Record.Hide("data")
+		} else {
+			stripRulesFor(e.App, me, e.Record)
 		}
 	}
 	return e.Next()

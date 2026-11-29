@@ -99,10 +99,12 @@
     all.setAttribute('aria-pressed', String(!openAll));
   }
   all.addEventListener('click', () => { const o = all.dataset.do === 'open'; secs.filter(x => !x.s.hidden).forEach(x => setOpen(x, o)); });
+  // an address's #part as text; a broken %-escape (a pasted or typed link, #396: URIError) is taken as it is
+  const undo = h => { try { return decodeURIComponent(h); } catch (_) { return h; } };
   // a chip, a contents link, a "see Sync" link in the text: open there without adding a history entry (Back stays one step)
   document.addEventListener('click', e => {
     const a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a || e.defaultPrevented) return;
-    const id = decodeURIComponent(a.getAttribute('href').slice(1));
+    const id = undo(a.getAttribute('href').slice(1));
     if (id === 'feedback') { e.preventDefault(); if (window.openFeedback) window.openFeedback('idea'); return; }
     if (!id || !document.getElementById(id)) return;
     e.preventDefault(); history.replaceState(null, '', '#' + id); reveal(id, true);
@@ -125,7 +127,10 @@
         const r = cur.chip.getBoundingClientRect(), n = nav.getBoundingClientRect();
         if (r.left < n.left || r.right > n.right) nav.scrollLeft += r.left - n.left - (n.width - r.width) / 2; }
     }
-    document.documentElement.style.setProperty('--helpbar', Math.round(bar.offsetHeight + 12) + 'px');   // headings scroll in just under the bar
+    // headings scroll in just under the bar as it is once stuck: with its "You're reading" line (6 px above it, 1.3
+    // lines tall, home.css), which a jump from the top doesn't show yet (#305: what follows no longer moves when it comes)
+    const nowLine = bar.classList.contains('reading') ? 0 : 6 + 1.3 * parseFloat(getComputedStyle(now).fontSize);
+    document.documentElement.style.setProperty('--helpbar', Math.round(bar.offsetHeight + nowLine + 12) + 'px');
     up.classList.toggle('on', scrollY > Math.max(400, innerHeight * .8));
   }
   let queued = false;
@@ -195,7 +200,7 @@
   });
 
   // an address with #section or #subheading (a "?" on the sheet, a shared link) opens its section
-  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id) reveal(id, false); };
+  const fromHash = () => { const id = undo(location.hash.slice(1)); if (id) reveal(id, false); };
   addEventListener('hashchange', fromHash);
   ready = true;
   if (box.value) run();   // a value the browser kept after going back

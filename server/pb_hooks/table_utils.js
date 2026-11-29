@@ -257,6 +257,61 @@ module.exports.keepHurts = function keepHurts(tableId, fight, base) {
   return any;
 };
 
+// The DM's own changes from another copy of the fight (#460): the DM's board (web/board.js fightChange) and a DM screen
+// on another tab or device each save the whole fight. A screen with an unsent change ignores live updates, so its save
+// was based on an older version and put back what the board had changed (a hit on Goblin 1 undone without a word).
+// So every stored fight save notes what it changed per copy, against the fight it replaced: d, the HP it took off; k,
+// each other field as [before, after]. A later save whose base (the version its device last had) is older lays those
+// changes again: HP by the same amount (as keepHurts does for players' hits), another field only while the saving copy
+// still holds its "before" (a field that device changed itself stays its own). src: a random id per page, so a device
+// whose answer got lost never has its own change laid twice when it sends again. In $app.store() ("fchg:<table>"):
+// at most FCHG_MAX saves; from is the oldest base the list still covers in full (a save based before it, after a
+// server restart or a long-open screen, falls back to the last save winning, as before #460); rid, the fight record
+// they belong to: a new fight at the table (dropFoes on a DM change, whose version starts again at 0) never gets them
+// (review). Only each enemy's own fields: the turn order and the lair are the last save's, as before.
+const FCHG_MAX = 60;
+module.exports.FCHG_MS = 12 * 3600000;
+const goodSrc = s => typeof s === "string" && /^[a-z0-9]{4,16}$/.test(s) ? s : "";
+const fchgRead = tableId => { try { const o = JSON.parse(String($app.store().get("fchg:" + tableId) || "null")); return o && Array.isArray(o.l) ? o : null; } catch (_) { return null; } };
+module.exports.noteChanges = function noteChanges(tableId, rid, had, hadV, fight, v, src) {
+  if (!had || !Array.isArray(had.copies) || !fight || !Array.isArray(fight.copies)) return;
+  const same = require(`${__hooks}/foes_utils.js`).same, ch = [];
+  for (const c of fight.copies) {
+    const o = c && had.copies.find(x => x && x.id === c.id); if (!o) continue;
+    const d = (Number(o.hp) || 0) - (Number(c.hp) || 0), k = {};
+    for (const key of new Set(Object.keys(o).concat(Object.keys(c)))) if (key !== "id" && key !== "hp" && !same(o[key], c[key])) k[key] = [o[key] === undefined ? null : o[key], c[key] === undefined ? null : c[key]];
+    if (d || Object.keys(k).length) ch.push(Object.assign({ c: c.id }, d ? { d } : {}, Object.keys(k).length ? { k } : {}));
+  }
+  $app.store().setFunc("fchg:" + tableId, old => {
+    let o = null; try { o = JSON.parse(String(old || "null")); } catch (_) {}
+    if (!o || !Array.isArray(o.l) || o.rid !== rid) o = { rid, from: hadV, l: [] };
+    o.l.push({ v, s: goodSrc(src), at: Date.now(), ch });
+    while (o.l.length > FCHG_MAX) o.from = o.l.shift().v;   // a base before the dropped save isn't covered any more
+    return JSON.stringify(o);
+  });
+};
+// Lays the DM's changes saved after base (noteChanges) on the fight being saved. Changes fight; true if any did.
+module.exports.keepChanges = function keepChanges(tableId, rid, fight, base, src) {
+  if (!Number.isInteger(base) || !fight || !Array.isArray(fight.copies)) return false;
+  const o = fchgRead(tableId); if (!o || !rid || o.rid !== rid || base < o.from) return false;
+  const same = require(`${__hooks}/foes_utils.js`).same, me = goodSrc(src);
+  let any = false;
+  for (const e of o.l) {
+    if (!(e.v > base) || (me && e.s === me)) continue;
+    for (const h of e.ch || []) {
+      const c = fight.copies.find(x => x && x.id === h.c); if (!c) continue;   // a copy this device took away stays away
+      if (h.d) { c.hp = Math.max(0, Math.min(Number(c.max) || 1, (Number(c.hp) || 0) - h.d)); any = true; }
+      for (const key of Object.keys(h.k || {})) {
+        const [was, now] = h.k[key];
+        if (!same(c[key] === undefined ? null : c[key], was)) continue;   // this device changed it too: its own stays
+        if (now === null) delete c[key]; else c[key] = now;
+        any = true;
+      }
+    }
+  }
+  return any;
+};
+
 // A player's own dice set as it travels with a roll (shared rolling 2a), so the others see the roller's dice: the
 // colours ('#rrggbb', 3 or 4), the finish, the numeral font and size, and the set it started from. Cleaned to plain
 // values (unknown finish → "glossy", unknown font → "pirate", size clamped), at most 200 bytes; anything else, or
@@ -553,6 +608,9 @@ module.exports.dropFoes = function dropFoes(tableId, app) {
   let hid = [], mf = {}, mr = {};
   try { const f = app.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tableId }), g = require(`${__hooks}/board_hooks.js`).fogOf(f);
     hid = g.s.filter(k => String(k.s).slice(0, 2) === "b:"); mf = g.mf; mr = g.mr; app.delete(f); } catch (_) {}   // (the drawn set only: a "u:" picture stays the last DM's)
+  // what the server kept for the old fight's next saves (players' hits, the DM's own changes: #460 review): never laid
+  // on the next one, whose version starts again at 0
+  try { $app.store().remove("hurt:" + tableId); $app.store().remove("fchg:" + tableId); } catch (_) {}
   try {
     const dm = app.findRecordById("tables", tableId).getString("dm");
     const maps = Object.keys(mf).length || Object.keys(mr).length;
@@ -716,7 +774,10 @@ module.exports.recheckAccess = function recheckAccess(opts) {
     let json;
     try { json = u.ddbGet(c.getInt("ddb_id")).json; }
     catch (err) { if (busy(err) || paused()) { out.stopped = "busy"; break; } out.failed++; if (gone(err)) unreadable.push(c.id); continue; }
-    if (!self.factsShapeOk(json, c.getInt("ddb_id"))) { odd++; $app.logger().warn("access re-check: D&D Beyond answer in an unknown shape, skipped", "character", c.id); continue; }
+    // an answer in an odd shape tells nothing: skipped, and counted as unreadable, so a sheet that only ever answers that
+    // way still leaves the party 28 days after its last good read, unless many do at once (ddb-drift below; #405 item 6,
+    // Menno 27 Nov: "End at 28 days"). Before, it stayed in the party for good and was read again every night.
+    if (!self.factsShapeOk(json, c.getInt("ddb_id"))) { odd++; unreadable.push(c.id); $app.logger().warn("access re-check: D&D Beyond answer in an unknown shape, skipped", "character", c.id); continue; }
     reads.push({ c, f: u.factsOf(json) });
   }
   out.held = 0; out.odd = odd;

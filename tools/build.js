@@ -167,7 +167,7 @@ fs.writeFileSync(out+'/web/try.html', H(sheetFrame(TITLE(TX('common.pages.tryShe
 // page's own content (web/home.css .foot).
 const SITE_FOOT = '<footer class="foot"><div class="foot-band">'
   + '<p class="foot-made"><a href="{{attr:common.footer.madeByUrl}}" target="_blank" rel="noopener">{{common.footer.madeBy}}</a></p>'
-  + '<p class="foot-support"><span>{{common.footer.supportWhy}}</span> <a class="btn coffee" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a></p></div>'
+  + '<p class="foot-support"><span class="foot-why"><span>{{common.footer.supportFree}}</span> <span>{{common.footer.supportWhy}}</span></span> <a class="btn coffee" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a></p></div>'
   + '<div class="foot-small"><p class="foot-links"><a href="#" role="button" data-feedback="bug">{{common.footer.report}}</a> <a href="/help.html" target="_blank" rel="noopener">{{common.footer.help}}</a> <a href="/legal.html">{{common.footer.legal}}</a></p>'
   + '<p class="foot-beta"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.footer}}</p>'
   + '<p class="foot-wotc">{{common.footer.fcp}} {{common.footer.fan}}</p></div></footer>\n';
@@ -201,7 +201,7 @@ function faqData() {
 fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title: TX('common.pages.shareTitle'), url: '/' })
   + '<link rel="stylesheet" href="/home.css">\n'
   + TOPBAR('')
-  + R('src/landing.html').replace('<!--WORDMARK-->', WORDMARK('wm-stack')) + '\n<p id="msg" class="msg"></p><main id="main"></main>\n'
+  + R('src/landing.html').replace('<!--WORDMARK-->', WORDMARK('wm-stack')) + '\n<p id="msg" class="msg" role="status"></p><main id="main"></main>\n'
   + SITE_FOOT + faqData()
   + '<script src="/pocketbase.umd.js"></script>\n<script src="/index.js"></script>\n<script src="/home-dice.js" defer></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'index.html (src/landing.html, tools/build.js)'));
 // ── Web app: front-page dice ───────────────────────────────────────────────────────────────────────────────
@@ -258,16 +258,19 @@ fs.writeFileSync(out+'/web/map.html', H(head(TITLE(TX('server.join.title')), { u
   + SITE_FOOT + DICE_DEFS + '<script src="/pocketbase.umd.js"></script>\n<script src="/map.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'map.html (tools/build.js)'));
 // ── Web app: the map-mode board (#238) ────────────────────────────────────────────────────────────────────
 // /board/<table id> (server/pocketbase-main.go serves this page there; also /board.html?t=<table id>): the table's
-// battle map (web/board.js + web/board.css, its animations in web/board-anim.js, handouts in web/board-handouts.js + .css (#339), its ruler, pings and drawings in web/board-draw.js (#343), scenes and stickers in web/board-scenes.js + .css (#344), roles' cards and the spectator layout in web/board-roles.js + .css (#292); texts in src/text/board.json). Signed-in only, not indexed. Paths are
+// battle map (web/board.js + web/board.css, the bottom bar's ‹ › ends when it scrolls in web/board-bar.js (#370), its animations in web/board-anim.js, handouts in web/board-handouts.js + .css (#339), its ruler, pings and drawings in web/board-draw.js (#343), scenes and stickers in web/board-scenes.js + .css (#344), roles' cards and the spectator layout in web/board-roles.js + .css (#292); minis mode for a flat screen in web/board-minis.js + .css (#478); texts in src/text/board.json). Signed-in only, not indexed. Paths are
 // absolute, as on sheet.html, since the page is served under /board/. The page shows HP with the sheet's own model:
 // board-model.js is src/engine/01-model.js on its own (derive() turns a character's stored data into max HP and
 // speed; it reads no page, no S and nothing of the sheet but PACK, given empty here), in one closure, as
 // window.BOARD_MODEL = { derive }.
 fs.writeFileSync(out+'/web/board-model.js', '// Built by tools/build.js from src/engine/01-model.js. Do not edit.\n(function(){\nconst PACK = {}, CLASS_MODULES = undefined, DATA_V = 0;\n'
   + RJ('src/engine/01-model.js') + '\nwindow.BOARD_MODEL = { derive };\n})();\n');
-fs.writeFileSync(out+'/web/board.html', H(head(TITLE(TX('board.page.title')), { url: '/board.html' })+ '<meta name="robots" content="noindex"><link rel="stylesheet" href="/board.css"><link rel="stylesheet" href="/board-handouts.css"><link rel="stylesheet" href="/board-scenes.css"><link rel="stylesheet" href="/board-roles.css">\n'
+// /board-grid.js: the grid types' maths (#480), the server's own server/pb_hooks/board_grid.js as it is (window.BOARD_GRID
+// there), so the board and the server's turn check count alike
+fs.writeFileSync(out+'/web/board-grid.js', R('server/pb_hooks/board_grid.js'));
+fs.writeFileSync(out+'/web/board.html', H(head(TITLE(TX('board.page.title')), { url: '/board.html' })+ '<meta name="robots" content="noindex"><link rel="stylesheet" href="/board.css"><link rel="stylesheet" href="/board-handouts.css"><link rel="stylesheet" href="/board-scenes.css"><link rel="stylesheet" href="/board-roles.css"><link rel="stylesheet" href="/board-minis.css">\n'
   + '</head><body class="boardbody">\n<div id="board" class="board"></div>\n'
-  + '<script src="/pocketbase.umd.js"></script>\n<script src="/board-model.js"></script>\n<script src="/board-handouts.js"></script>\n<script src="/board-scenes.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/board.js"></script>\n<script src="/board-anim.js"></script>\n<script src="/board-draw.js"></script>\n</body></html>', 'board.html (tools/build.js)'));
+  + '<script src="/pocketbase.umd.js"></script>\n<script src="/board-model.js"></script>\n<script src="/board-grid.js"></script>\n<script src="/board-handouts.js"></script>\n<script src="/board-scenes.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/board.js"></script>\n<script src="/board-anim.js"></script>\n<script src="/board-draw.js"></script>\n<script src="/board-minis.js"></script>\n<script src="/board-bar.js"></script>\n</body></html>', 'board.html (tools/build.js)'));
 // ── Web app: Site admin ────────────────────────────────────────────────────────────────────────────────────
 // /admin.html (src/admin.html + web/admin.js): the same frame as the DM screen. For staff (admins and moderators): web/admin.js
 // shows its own staff sign-in to everyone; a player's login never opens it. Not indexed.
@@ -303,9 +306,9 @@ for (const f of fs.readdirSync(path.join(__dirname,'..','server','pb_hooks')))
 fs.writeFileSync(out+'/pb_hooks/sheet_model.js', '// Built by tools/build.js from src/engine/01-model.js. Do not edit.\n(function(){\nconst PACK = {}, CLASS_MODULES = undefined, DATA_V = 0;\n'
   + RJ('src/engine/01-model.js') + '\nmodule.exports = { derive };\n})();\n');
 // The texts the Go side shows (server/pocketbase-main.go: serverTexts, read at start from the hooks folder): the
-// sign-in code tries moved there from account.pb.js (8 Nov 2026), the own-portrait messages (server/portrait.go, #83), the feedback-screenshot ones (server/feedback_shots.go, #188), the map-mode map uploads (server/board_maps.go) and the JS gate's busy answer (server/js_gate.go, #213). Plain text; a key here must be one Go knows.
+// sign-in code tries moved there from account.pb.js (8 Nov 2026), the viewers' note in place of paid rules text (server/rules_text.go, #32), the own-portrait messages (server/portrait.go, #83), the feedback-screenshot ones (server/feedback_shots.go, #188), the map-mode map uploads (server/board_maps.go) and the JS gate's busy answer (server/js_gate.go, #213). Plain text; a key here must be one Go knows.
 { const plain = k => textErr(() => TEXT.fillOne(TEXTS, k, 'plain', {}, USED));
-  fs.writeFileSync(out+'/pb_hooks/go-texts.json', JSON.stringify({ codeGone: plain('server.account.codeGone'), tooManyWrongCodes: plain('server.account.tooManyWrongCodes'), busy: plain('server.ddb.lotsOfPlayersAre'),
+  fs.writeFileSync(out+'/pb_hooks/go-texts.json', JSON.stringify({ codeGone: plain('server.account.codeGone'), tooManyWrongCodes: plain('server.account.tooManyWrongCodes'), busy: plain('server.ddb.lotsOfPlayersAre'), rulesOwnerOnly: plain('server.ddb.rulesOwnerOnly'),
     ...Object.fromEntries(['tooBig', 'noFile', 'type', 'pixels', 'busy', 'onlyHere'].map(k => ['portrait' + k[0].toUpperCase() + k.slice(1), plain('server.portrait.' + k)])),
     ...Object.fromEntries(['tooBig', 'many', 'rate', 'onlyHere'].map(k => ['shot' + k[0].toUpperCase() + k.slice(1), plain('server.shots.' + k)])),
     ...Object.fromEntries(['tooBig', 'full', 'onlyHere'].map(k => ['art' + k[0].toUpperCase() + k.slice(1), plain('server.art.' + k)])),
@@ -410,7 +413,7 @@ function stamp(W) {
   const ALL = 3, HOME = 1, SHEET = 2;
   const SHELL = [
     [ALL, /^sheet\.html$/],                                                // every sheet address
-    [ALL, /^(?:sw-register|feedback|home-anim|icons|stats)\.js$|^icons\.(?:css|svg)$|^engine\/(?:theme|skins)\.css$|^fonts\/fonts\.css$/],   // every page's <head> (+ the icon sprite)
+    [ALL, /^(?:sw-register|feedback|home-anim|icons|stats|error-report)\.js$|^icons\.(?:css|svg)$|^engine\/(?:theme|skins)\.css$|^fonts\/fonts\.css$/],   // every page's <head> (+ the icon sprite)
     [ALL, /^pocketbase\.umd\.js$|^sheet-boot\.js$|^sheet\.css$/],          // sheet.html's own scripts (pocketbase: the home page's too)
     [HOME, /^index\.html$|^(?:index|home-dice|hovertip)\.js$|^home\.css$/],   // the home page
     [SHEET, /^engine\/(?:app\.css|themes\.js|classes\.js|main\.js)$|^packs\/bare\.js$/],   // a sheet: engine, the pack everyone gets

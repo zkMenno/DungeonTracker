@@ -87,8 +87,10 @@
     st.tables = list;
     // ?table=<id>: Run as DM on a campaign's card on the home page (#322); else the table run last on this device
     // (read once: dropped from the address, so a later reload of the list keeps the table picked since; review #322)
-    const q = new URLSearchParams(location.search), want = q.get('table') || store.get('dm-table');
+    const q = new URLSearchParams(location.search), asked0 = q.get('table'), want = asked0 || store.get('dm-table');
     if (q.has('table')) { q.delete('table'); try { history.replaceState(null, '', '/dm.html' + (q.toString() ? '?' + q : '')); } catch (_) {} }
+    // a ?table= link to a table that's gone or not yours: say so instead of quietly showing another one (#455, break-it N3)
+    if (asked0 && !list.some(t => t.id === asked0)) { st.tableMsg = '{{plain:home.dm.tableGone}}'; if (!list.length) { st.msg = st.tableMsg; st.bad = true; } }
     pick(list.find(t => t.id === want) || list[0] || null);
   }
   // shows one table and listens to its two feeds
@@ -646,7 +648,7 @@
     const list = turnOrder(), T = turnsGet(), cur = curIdx(list, T);
     return '<section class="card dmoturns" id="dmoturns">' + secH('⚔️', '{{home.dm.ovInit}}')
       + (list.length ? '<p class="small muted">' + '{{plain:home.dm.round n=' + T.round + '}}' + '</p><ol class="dmturnl">' + list.map((x, i) => '<li class="' + (i === cur ? 'on' : '') + (x.pc ? '' : ' npc') + (x.lair ? ' lair' : '') + '"'
-          + (i === cur ? ' aria-current="true"' : '') + '><span class="dmtn">' + esc(x.name) + '</span><b class="dmtt">' + (x.hid ? '<span class="dmthid" title="{{attr:home.dm.hiddenNum}}" aria-label="{{attr:home.dm.hiddenNum}}">🙈</span> ' : '') + x.t + '</b></li>').join('') + '</ol>'
+          + (i === cur ? ' aria-current="true"' : '') + '><span class="dmtn">' + esc(x.name) + (x.down ? ' <span class="small muted">{{home.dm.foes.down}}</span>' : '') + '</span><b class="dmtt">' + (x.hid ? '<span class="dmthid" title="{{attr:home.dm.hiddenNum}}" aria-label="{{attr:home.dm.hiddenNum}}">🙈</span> ' : '') + x.t + '</b></li>').join('') + '</ol>'
           + '<div class="row saverow"><button type="button" class="btn primary" id="dmonext">{{home.dm.nextTurn}}</button></div>'
         : '<p class="muted">{{home.dm.ovInitEmpty}}</p>') + '</section>';
   }
@@ -837,8 +839,9 @@
   // ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────
   (async () => {
     if (!pb.authStore.isValid) { location.href = '/?next=' + encodeURIComponent('/dm.html'); return; }
-    window.claimLocal(pb.authStore.record && pb.authStore.record.id);   // another account's saved foes: gone first (#47)
-    try { await pb.collection('users').authRefresh({ requestKey: null }); }
+    // another account's saved foes: gone first (#47); its unsent ones wait for the home page's question (#405 item 7)
+    if (!window.claimLocal(pb.authStore.record && pb.authStore.record.id)) { location.replace('/'); return; }
+    try { await window.loginCheck(pb); }
     catch (e) { if (window.loginGone ? window.loginGone(e) : e && (e.status === 401 || e.status === 403 || e.status === 404)) { window.forcedOut(pb); location.href = '/?next=' + encodeURIComponent('/dm.html'); return; } }
     await loadTables();
   })();

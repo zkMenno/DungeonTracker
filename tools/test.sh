@@ -147,6 +147,8 @@ else echo "(esc-lint skipped: run npm install once)"; fail=1; fi
 # shared rolling's dice, input checks and feed trim (server/pb_hooks/table_utils.js), without a server
 node tools/test/table-utils.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 node tools/test/board-utils.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+node tools/test/board-grid.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # hex and gridless maps' maths (#480)
+node tools/test/board-minis.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # minis mode's true-scale maths (#478)
 node tools/test/bg-remove.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # Remove background, the cut-out (#278 job 3)
 node tools/test/board-fx.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # map mode phase 2: spell areas and summons (#256)
 node tools/test/store-clean.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # the store clean-up drops every kind of counter (#313)
@@ -229,9 +231,11 @@ listening(){ (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 if [ "$part" = sheets ]; then :
 elif [ "$part" = stress ] && [ -x "$PB_BIN" ]; then
   # Its own fresh server, reading D&D Beyond from the stand-in that stress.py starts on DDB_STUB_PORT (slow, broken and
-  # oversized answers besides the saved fixtures), so DDB_FIXTURES is left out for it.
+  # oversized answers besides the saved fixtures), so DDB_FIXTURES is left out for it. Made as every test server is first
+  # (reset with fixtures: the password-only test superuser signs in), then started again on the same database without
+  # the saved answers, pointed at the stand-in, as ddbbusytest does (#472: a plain reset left stress.py no superuser).
   step "server for the stress tests (fresh database, D&D Beyond stand-in on port ${DDB_STUB_PORT:-8097})"
-  ( unset DDB_FIXTURES; export DDB_URL=http://127.0.0.1:${DDB_STUB_PORT:-8097}; bash tools/devserver.sh reset >/dev/null ) && echo started || { echo "SOMETHING FAILED (server)"; exit 1; }
+  bash tools/devserver.sh reset fixtures >/dev/null && ( unset DDB_FIXTURES; export DDB_URL=http://127.0.0.1:${DDB_STUB_PORT:-8097}; bash tools/devserver.sh >/dev/null ) && echo started || { echo "SOMETHING FAILED (server)"; exit 1; }
   t stress "stress (concurrent saves, rolls, turn order, limits, D&D Beyond slow and broken)" python3 tools/test/web/stress.py "$B"
   [ -f "${PB_PID:-/tmp/pb.pid}" ] && kill "$(cat "${PB_PID:-/tmp/pb.pid}")" 2>/dev/null
 elif [ -x "$PB_BIN" ]; then
@@ -282,6 +286,8 @@ elif [ -x "$PB_BIN" ]; then
   t recheck "access re-check (party and DM access follow D&D Beyond over time)" python3 tools/test/web/recheck.py "$B"
   t boardscenestest "saved scenes and stickers (server: the DM only, another DM gets nothing, 30 scenes, 40 stickers, the 100 MB quota, Undo of a load; #344)" python3 tools/test/web/boardscenestest.py "$B"
   t boardfliptest "the flip of a token or sticker (server: who may flip is who may size, stored, Undo and Redo; #411)" python3 tools/test/web/boardfliptest.py "$B"
+  t boardheighttest "the height tag (server: who may set it is who may move the token, 1.5 m steps, Undo and Redo, scenes; #479)" python3 tools/test/web/boardheighttest.py "$B"
+  t boardhextest "hex and gridless maps (server: grid type, tokens snapped on a switch, the turn check in hexes and metres, scenes; #480)" python3 tools/test/web/boardhextest.py "$B"
   t boardquotatest "a DM's one storage allowance (server: maps, enemy pictures and scene copies count, 200 MB or what an admin set, #369)" python3 tools/test/web/boardquotatest.py "$B"
   t boardfollowupstest "board follow-ups (server: a scene load ends the ask, ask.by never an account id, stickers under fog, Undo copies count toward the quota, Down rows; #355)" python3 tools/test/web/boardfollowupstest.py "$B"
   t boarddmchangetest "board DM handover (server: a DM change or leave keeps the stickers under fog; #355)" python3 tools/test/web/boarddmchangetest.py "$B"
@@ -296,12 +302,15 @@ elif [ -x "$PB_BIN" ]; then
   t playrevtest "tracker version check (server: a save on an old version is refused, one locked step, #29)" python3 tools/test/web/playrevtest.py "$B"
   t foeshardtest "DM's stored fight hardening (rate limit first; deleted when the DM seat changes hands or the DM steps down)" python3 tools/test/web/foeshardtest.py "$B"
   t foesunchangedtest "DM's enemy saves that change nothing write nothing (#171)" python3 tools/test/web/foesunchangedtest.py "$B"
+  t foesstaletest "DM's fight saves on an older version keep the board's changes (server: two DM copies, a resend never lays itself twice; #460)" python3 tools/test/web/foesstaletest.py "$B"
+  t opscanarytest "restore canary (server: ops_canary superuser-only, one record restorecanary01, safe to run twice, down removes it; #461)" python3 tools/test/web/opscanarytest.py "$B"
   t livepingtest "live pings per character (server: only the topic's clients that may read the note or enemy type, no content; #110)" python3 tools/test/web/livepingtest.py "$B"
   t slowbodytest "slow senders hold no JS gate slot (server: 40 unfinished posts, saves still answer; pentest #216)" python3 tools/test/web/slowbodytest.py "$B"
   t slowuploadtest "big uploads on a slow line arrive whole (server: 10 MB map, enemy picture, art candidate at 3 Mbit/s; #311)" python3 tools/test/web/slowuploadtest.py "$B"
   t realtimeguardtest "live topics: single records and the app's pings only, 8 per account and topic (server; pentest #216)" python3 tools/test/web/realtimeguardtest.py "$B"
   t realtimeconntest "live connections: 64 bare ones per address, signed-in ones not counted (server; #387)" python3 tools/test/web/realtimeconntest.py "$B"
   t expandtest "expanded characters never carry someone else's sheet (memberships, back-relations, live updates)" python3 tools/test/web/expandtest.py "$B"
+  t ownertexttest "a shared sheet's paid rules text reaches its owner only (#32: view, link, list)" python3 tools/test/web/ownertexttest.py "$B"
   t portraittest "own portraits (server: resized, no metadata, sheet's own access, deleted with character and account)" python3 tools/test/web/portraittest.py "$B"
   # fake mail server for the login codes (the tests give PocketBase its port as the SMTP server). One already
   # listening there is reused: it must write to the same $MAILSINK file.
@@ -317,9 +326,13 @@ elif [ -x "$PB_BIN" ]; then
   # after the fake mail server starts (above): its codes go out by mail
   t emailhinttest "email change (server: a taken and a free address get the same answers, #381)" python3 tools/test/web/emailhinttest.py "$B"
   t accounttest "account (first-password window, sign out everywhere, remove password; #93)" python3 tools/test/web/accounttest.py "$B"
+  t emailcasetest "emails in any letter case sign in to the same account (server: codes and passwords, an account saved with capitals; #451)" python3 tools/test/web/emailcasetest.py "$B"
+  t lockoutsametest "wrong passwords answer alike for every address (server: real, unknown, all at once; #452)" python3 tools/test/web/lockoutsametest.py "$B"
+  t signinpolishtest "sign-in polish (server: plain-text code mail without [LINK], used or ran-out codes say so; #454)" python3 tools/test/web/signinpolishtest.py "$B"
+  t accountdeletetest "deleting an account needs a fresh emailed code (server: refused without, one delete per code, superuser as before; #453)" python3 tools/test/web/accountdeletetest.py "$B"
   t signuptest "sign-up shows no one's account (a used and an unused address answer alike; #45)" python3 tools/test/web/signuptest.py "$B"
   t oauthtest "outside logins (OAuth2 against a fake provider)" python3 tools/test/web/oauthtest.py "$B"
-  [ "$part" = server ] || for n in e2e e2e-items e2e-boardtab e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-signout e2e-switchacct e2e-merge e2e-look e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-hproll e2e-dm e2e-enemies e2e-foepic e2e-bgremove e2e-tokenart e2e-monstericons e2e-monstericons-2 e2e-npcicons e2e-itemicons e2e-tables e2e-turns e2e-typedroll e2e-dminit e2e-board e2e-join e2e-boardhp e2e-privseat e2e-boarddraw e2e-boardnames e2e-foevis e2e-boardfog e2e-hiddenrolls e2e-boardscenes e2e-extras e2e-campaigns e2e-verifyparty e2e-sync e2e-sync-elsewhere e2e-retry e2e-notequeue e2e-signin-save e2e-addlimit e2e-adderrors e2e-pets e2e-install e2e-admin e2e-adminart e2e-worstcase e2e-theirdice e2e-legal e2e-export e2e-device e2e-help e2e-helppage e2e-signedin e2e-security e2e-ux e2e-portrait e2e-sweep e2e-home320 e2e-dmtabs e2e-dmoverview e2e-boardreveal e2e-unhideturns e2e-seatdata e2e-aim e2e-board-turns e2e-boardcover e2e-boardfx e2e-boardroles e2e-codmscreen e2e-boardtokens e2e-boardflip e2e-accountux e2e-boardfront e2e-battery; do t "$n" "web $n" node "tools/test/web/$n.js" "$B"; done
+  [ "$part" = server ] || for n in e2e e2e-items e2e-boardtab e2e-party e2e-codes e2e-shared e2e-copy e2e-offline errorreporttest e2e-slowfirst e2e-signout e2e-signinedges e2e-signinpolish e2e-a11ypages e2e-switchacct e2e-merge e2e-look e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-hproll e2e-dm e2e-enemies e2e-foepic e2e-bgremove e2e-tokenart e2e-monstericons e2e-monstericons-2 e2e-npcicons e2e-itemicons e2e-tables e2e-turns e2e-typedroll e2e-dminit e2e-board e2e-join e2e-boardhp e2e-privseat e2e-boarddraw e2e-boardnames e2e-foevis e2e-boardfog e2e-hiddenrolls e2e-boardscenes e2e-extras e2e-campaigns e2e-verifyparty e2e-sync e2e-sync-elsewhere e2e-retry e2e-notequeue e2e-signin-save e2e-addlimit e2e-adderrors e2e-pets e2e-install e2e-admin e2e-adminart e2e-worstcase e2e-theirdice e2e-legal e2e-export e2e-device e2e-help e2e-helppage e2e-signedin e2e-security e2e-ux e2e-portrait e2e-sweep e2e-home320 e2e-dmtabs e2e-dmoverview e2e-boardreveal e2e-unhideturns e2e-seatdata e2e-aim e2e-board-turns e2e-boardcover e2e-boardfx e2e-boardroles e2e-boardbar e2e-codmscreen e2e-boardtokens e2e-boardflip e2e-boardminis e2e-boardhex e2e-boardheight e2e-accountux e2e-boardfront e2e-fightsaves e2e-battery; do t "$n" "web $n" node "tools/test/web/$n.js" "$B"; done
   [ "$part" = server ] || t e2e-handouts "web e2e-handouts (a handout reaches every seated screen within 1 s; the DM journal never does; #339)" node tools/test/web/e2e-handouts.js "$B"
   # after the browser tests: it uses up much of this address's 20 tries in 10 minutes at notes with screenshots
   t feedbacktest "feedback screenshots and the staff workbench (server: signed in only, no metadata, staff-only reads, statuses, 90 days; #188)" python3 tools/test/web/feedbacktest.py "$B"

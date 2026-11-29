@@ -20,6 +20,9 @@ const ASSET_V = /*__ASSET_V__*/{};
 // Add a file's content hash to its path (?v= or &v=); unchanged for a path the map doesn't know.
 const withV = p => ASSET_V[p] ? p + (p.includes('?') ? '&' : '?') + 'v=' + ASSET_V[p] : p;
 window.withV = withV;
+// window.loginCheck (web/sw-register.js) guards against a late answer after an account switch; a page paired with an
+// older cached sw-register.js falls back to the plain check (independent review, 27 Nov)
+const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.collection('users').authRefresh(Object.assign({ requestKey: null }, o));
 
 // ── Open the sheet ─────────────────────────────────────────────────────────────────────────────────────────
 // Sign in, find the character, put its data in the page, set window.SHEET / window.claude, then load the engine.
@@ -48,14 +51,16 @@ window.withV = withV;
   // login, which isValid just found unexpired. The refresh's answer is still waited for before anything else
   // happens: only a login the server refuses (401/403/404) is dropped and sends the player to sign in; a 429 or a
   // restart keeps it (window.loginGone, sw-register.js).
-  const refreshed = pb.collection('users').authRefresh(quick(4000)).then(() => null, e => e);
+  const refreshed = loginCheck(pb, quick(4000)).then(() => null, e => e);
   const signedOut = async () => { const e = await refreshed; if (!e || !window.loginGone(e)) return false;
     window.forcedOut(pb); location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return true; };
 
   // find the character (and keep a copy of your own for offline use, window.sheetCache in web/sw-register.js);
   // offline or slow, fall back to the copy this address showed last
   const me = pb.authStore.record && pb.authStore.record.id;
-  window.claimLocal(me);   // another account's copies on this device are wiped before any is used (#47)
+  // another account's copies on this device are wiped before any is used (#47); its unsent changes wait for the home
+  // page's question (#405 item 7), so the sheet goes there first
+  if (!window.claimLocal(me)) { location.replace('/'); return; }
   const route = location.pathname.match(/^\/(?:([a-z0-9_-]{3,20})\/)?(\d{4,12})\/?$/);   // [, username?, D&D Beyond id]
   // ?copy=1: a private copy of someone's sheet (playCopy). Only on /<username>/<id>: /<id> is your own sheet.
   if (route && route[1] && new URLSearchParams(location.search).get('copy') === '1') { if (await signedOut()) return; return playCopy(pb, me, route, app, fail, offline, quick); }
@@ -66,12 +71,31 @@ window.withV = withV;
   // its pretty one
   const keepCopy = ch => { if (ch.owner === me) window.sheetCache.put(ch, [location.pathname, '/' + ch.handle + '/' + ch.ddb_id]); else window.sheetCache.drop(ch.id, null, true); };   // (keepUnsent: a sheet not mine never takes my unsent tracker, review 12 Nov)
   let ch, fromCopy = false;
+  // The slow first open (#456): the boot card says the line is weak and keeps asking, 20 s then 45 s then without a
+  // limit; a refusal (a status) ends it the usual way. Gives the character, or null after drawing the message.
+  const stillOpening = async () => {
+    app.innerHTML = '<div class="boot"><svg class="bootd20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><p role="status">{{common.sheetLoad.weakStillOpening}}</p><div class="bootbar" aria-hidden="true"><span></span></div></div>';
+    let last;
+    for (const ms of [20000, 45000, 0]) {
+      try { return await findSheet(pb, me, route, ms ? quick(ms) : { requestKey: null }); }
+      catch (e) { last = e; if (e && e.status) break; if (!navigator.onLine) break; }
+    }
+    fail((busy(last) ? '{{common.sheetLoad.tooBusy}}' : !navigator.onLine ? '{{common.sheetLoad.youReOfflineAnd}}' : last && last.status === 400 ? safe(last.message)
+      : last && last.status === 404 ? '{{common.sheetLoad.thatCharacterIsnT}}' : '{{common.sheetLoad.cantReachYet}}')
+      + '</p><p><button class="btn primary" type="button" data-retry>{{common.sheetLoad.tryAgain}}</button>');
+    const b = app.querySelector('[data-retry]'); if (b) b.addEventListener('click', () => location.reload());
+    return null;
+  };
   let stuckCheck = null, engineOn = false;   // the stale bar's check, once the engine runs (stuck below)
   try { const f = await found; if (f.e) throw f.e; ch = f.c; keepCopy(ch); }
   catch (e) {
     try { const id = localStorage.getItem(ALIAS); ch = (offline(e) || busy(e)) && id ? window.sheetCache.get(id) : null; } catch (_) { ch = null; }
-    if (!ch) return fail(busy(e) ? '{{common.sheetLoad.tooBusy}}' : offline(e) ? '{{common.sheetLoad.youReOfflineAnd}}' : (e && e.status === 400 && safe(e.message)) || '{{common.sheetLoad.thatCharacterIsnT}}');
-    fromCopy = true;
+    // No copy on this device, the device online, and the server just didn't answer in time (a slow line, not a
+    // refusal): that isn't "offline". Keep asking with longer limits, saying so, and only then give up with Try again
+    // (#456, break-it B: at ~100 kbit/s the first open said "You're offline" after 6 s and never tried again).
+    if (!ch && navigator.onLine && e && !e.status && !busy(e)) { ch = await stillOpening(); if (!ch) return; keepCopy(ch); }
+    else if (!ch) return fail(busy(e) ? '{{common.sheetLoad.tooBusy}}' : offline(e) ? '{{common.sheetLoad.youReOfflineAnd}}' : (e && e.status === 400 && safe(e.message)) || '{{common.sheetLoad.thatCharacterIsnT}}');
+    else fromCopy = true;
   }
   const mine = ch.owner === me;
   const pretty = '/' + ch.handle + '/' + ch.ddb_id;
@@ -613,7 +637,7 @@ function offlineBadge() {
       t.textContent = '{{plain:common.sheetLoad.signInToSave}}'; btn.type = 'button'; btn.className = 'offre'; btn.textContent = '{{plain:common.sheetLoad.signInButton}}';
       // (signed in again in another tab meanwhile: the login holds, so this tab just reloads and sends what waited)
       btn.onclick = async () => { const pb = window.SHEET && window.SHEET.pb;
-        try { if (pb) { await pb.collection('users').authRefresh({ requestKey: null }); location.reload(); return; } } catch (_) {}
+        try { if (pb) { await loginCheck(pb); location.reload(); return; } } catch (_) {}
         try { window.forcedOut(pb); } catch (_) {} location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); };
       b.append(t, btn); }
       b.hidden = false; requestAnimationFrame(fit); return; }
@@ -683,7 +707,7 @@ function sheetDb(pb, ch, me, mine) {
     if (held) return 'held';
     if (!e || ![400, 401, 403, 404].includes(e.status)) return '';
     if (Date.now() - loginOkAt < 60000) return '';
-    try { await pb.collection('users').authRefresh({ requestKey: null }); loginOkAt = Date.now(); return ''; }
+    try { await loginCheck(pb); loginOkAt = Date.now(); return ''; }
     catch (e2) {
       if (!window.loginGone(e2)) return e2 && e2.status && e2.status < 500 && e2.status !== 429 ? '' : 'retry';
       held = true; try { dispatchEvent(new CustomEvent('dt-signin')); } catch (_) {}

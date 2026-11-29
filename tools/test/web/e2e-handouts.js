@@ -105,6 +105,12 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.fill('#bhotitle', LONG);
   const pic = Buffer.from((await d.evaluate(() => { const c = document.createElement('canvas'); c.width = 900; c.height = 600; const x = c.getContext('2d');
     x.fillStyle = '#e8d9b0'; x.fillRect(0, 0, 900, 600); x.fillStyle = '#7a3b1e'; x.font = '64px serif'; x.fillText('A map of the mill', 120, 300); return c.toDataURL('image/png'); })).split(',')[1], 'base64');
+  {   // over 10 MB: refused before sending, with "too big" (not the vague "didn't go through"; #457, break-it B finding 4)
+    let sent = 0; const count = r => { if (/\/api\/board\/handout-pic\//.test(r.url())) sent++; }; d.on('request', count);
+    await d.setInputFiles('#bhofile', { name: 'huge.png', mimeType: 'image/png', buffer: Buffer.alloc(11 * 1024 * 1024, 1) });
+    const said = await watch.until(d, () => /over 10 MB/.test(document.body.textContent)); d.off('request', count);
+    ok('an 11 MB handout picture says it’s over 10 MB, and isn’t sent', said && !sent, { said, sent });
+  }
   const t1 = Date.now();
   await d.setInputFiles('#bhofile', { name: 'mill.png', mimeType: 'image/png', buffer: pic });
   const picOn = p => p.waitForFunction(() => { const i = document.querySelector('#bhoview img, .homodal img'); return !!(i && i.complete && i.naturalWidth > 0); }, null, { timeout: 10000 }).then(() => Date.now() - t1, () => null);

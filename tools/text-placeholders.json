@@ -61,6 +61,7 @@
   "max": "a maximum, a number",
   "mod": "a modifier, like +2",
   "n": "a number",
+  "done": "how many are done so far, a number",
   "t": "a title the player typed, like a session's name",
   "name": "a name (of a character, spell, item…)",
   "need": "what it costs",
@@ -128,5 +129,8 @@
   "maps": "how many maps",
   "tokens": "how many tokens",
   "stickers": "how many stickers",
-  "campaign": "the campaign’s name"
+  "campaign": "the campaign’s name",
+  "cm": "a size in centimetres, like 2.54",
+  "deg": "an angle in degrees: 0, 90, 180 or 270",
+  "h": "a height in metres, like 4.5"
 }

@@ -33,7 +33,11 @@
   let o = null;
   const st = { painted: '', sel: '', drag: null, sk: { open: false, own: null, busy: false, msg: '', info: null, ask: '' },
     sc: { open: false, items: null, undo: false, busy: false, msg: '', ask: '', edit: '', name: '', notes: '', ename: '', enotes: '', info: null, loaded: '' }, token: '', tokenAt: 0 };
-  const errText = e => (e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
+  // the server's reason in our words: too big (413, or a cut-off upload: no status) and too many (429, PocketBase's own
+  // English "Too Many Requests.") get our texts (#457, break-it B finding 4); else its message, else "didn't go through"
+  const errText = e => e && e.status === 429 ? '{{plain:board.msg.tooManyUploads}}' : e && e.status === 413 ? '{{plain:board.maps.tooBig}}'
+    : (e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
+  const TOO_BIG = 10 * 1024 * 1024;   // as the server's mapMaxBytes (server/board_maps.go): checked here first, so a big file isn't sent at all
   const send = (path, body) => o.pb.send(path, { method: 'POST', body: Object.assign({ table: o.tid }, body), requestKey: null });
 
   // ── The sticker layer (everyone) ─────────────────────────────────────────────────────────────────────
@@ -96,7 +100,7 @@
   }
   function onMove(e) {
     const d = st.drag; if (!d || e.pointerId !== d.pid) return;
-    const z = window.BOARD.view.get().z, sq = window.BOARD.geom.sq, dx = (e.clientX - d.sx) / z / sq, dy = (e.clientY - d.sy) / z / sq;
+    const sq = window.BOARD.geom.sq, w = window.BOARD.geom.delta(e.clientX - d.sx, e.clientY - d.sy), dx = w.x / sq, dy = w.y / sq;   // (a turned map in minis mode, #478)
     if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) return;
     d.moved = true; d.el.classList.add('drag');
     const s = (o.stickers() || []).find(x => x.id === d.id); if (!s) return;
@@ -153,6 +157,7 @@
   }
   async function upload(f) {
     if (!f || st.sk.busy) return;
+    if (f.size > TOO_BIG) { st.sk.msg = '{{plain:board.maps.tooBig}}'; paintSk(); return; }
     st.sk.busy = true; st.sk.msg = '{{plain:board.stickers.uploading}}'; paintSk();
     try {
       const fd = new FormData(); fd.append('name', String(f.name || '').replace(/\.[a-z0-9]{2,5}$/i, '').slice(0, 40)); fd.append('file', f);

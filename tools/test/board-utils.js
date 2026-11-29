@@ -84,6 +84,10 @@ check('bloodied below half HP, down at 0, known conditions', s[0].b === true && 
 check('never HP, max HP, AC, attacks or the type', s.every(x => JSON.stringify(Object.keys(x).sort()) === '["b","cond","d","id","n"]'));
 check('names cleaned ("<" made harmless)', s[0].n.indexOf('<') < 0);
 check('no fight: no enemies', b.foesSummary(null).length === 0);
+// bloodied at exactly half (#290 item 8): the board and the players' turn strip say the same, as the DM screen does
+{ const half = { copies: [{ id: 'wolf1', t: 'w', name: 'Wolf', max: 8, hp: 4 }], init: { wolf: ['wolf1'] } };
+  const tr = b.turnsSeen({ since: 1, round: 1, cur: 0, list: [{ n: 'Wolf', t: 12, b: true }] }, half, 'A hidden figure');
+  check('an 8-HP enemy at 4 is bloodied on the board and on the turn strip alike', b.foesSummary(half)[0].b === true && tr.list[0].b === true); }
 // an enemy token's look (#278): only the icon key, from whole words of the creature type, or the DM's choice
 const L = (kind, look) => b.lookOf(Object.assign({ kind }, look === undefined ? {} : { look }));
 check('looks from the creature type', L('Small humanoid (goblinoid)') === 'humanoid' && L('Medium undead') === 'undead' && L('Huge dragon') === 'dragon' && L('Swarm of Tiny Beasts') === 'swarm');
@@ -180,6 +184,60 @@ check('the server keeps an NPC type\'s role, species and age; human and adult ar
     && throws(() => b.applyHp(d, 30, { tm: { n: 'Prone', r: 1 } }, 5, T(0, 2))) && throws(() => b.applyHp(d, 30, { tm: { n: 'Blinded', r: 1 } }, 5, null)) && throws(() => b.applyHp(d, 30, { tm: { n: 'Blinded', r: 101 } }, 5, T(0, 2))));
   b.applyHp(d, 30, { cond: { n: 'Blinded', on: false } }, 6);
   check('taking the condition off takes its timer too', !d.cond.Blinded && !d.ctm.Blinded);
+}
+
+// ── Height tag (#479, spec W1-2): metres in 1.5 m steps, −30 to +300, kept through layout, scenes and undo ──
+{
+  check('a height is kept on the token (metres); 0 is no h', b.checkToken({ k: 'c', id: PIP, x: 0, y: 0, h: 9 }).h === 9 && !('h' in b.checkToken({ k: 'c', id: PIP, x: 0, y: 0, h: 0 }))
+    && b.checkToken({ k: 'c', id: PIP, x: 0, y: 0, h: -30 }).h === -30 && b.checkToken({ k: 'c', id: PIP, x: 0, y: 0, h: 300 }).h === 300 && b.checkToken({ k: 'c', id: PIP, x: 0, y: 0, h: '4.5' }).h === 4.5);
+  check('refused: off the 1.5 m steps, under −30, over 300, not a number', throws(() => b.checkHeight(1)) && throws(() => b.checkHeight(-31.5)) && throws(() => b.checkHeight(301.5))
+    && throws(() => b.checkHeight('up')) && throws(() => b.checkHeight(Infinity)) && throws(() => b.checkToken({ k: 'c', id: PIP, x: 0, y: 0, h: 2 })));
+  const toks = [{ k: 'c', id: PIP, x: 1, y: 1, sz: 1, sp: 6 }, { k: 'c', id: COR, x: 4, y: 1, sz: 1, sp: 6 }];
+  const r = b.applyHeight(toks, null, [], PIP, 9, { me: 'u1' }, null);
+  check('a height change: the token, one history entry {hf, ht}', r.tokens[0].h === 9 && r.undo.length === 1 && r.undo[0].hf === 0 && r.undo[0].ht === 9 && r.undo[0].n === 0 && !('h' in toks[0]));
+  check('the same height again: nothing', b.applyHeight(r.tokens, null, r.undo, PIP, 9, { me: 'u1' }, null).err === 'nothing');
+  check('a bad height or token: refused', throws(() => b.applyHeight(toks, null, [], PIP, 2, { me: 'u1' }, null)) && throws(() => b.applyHeight(toks, null, [], OTHER, 3, { me: 'u1' }, null)));
+  const u = b.applyHistory('undo', r.tokens, null, r.undo, [], null, false);
+  check('undo takes the height back (no h left), redo puts it again', !('h' in u.tokens[0]) && u.tokens[0].x === 1 && b.applyHistory('redo', u.tokens, null, u.undo, u.redo, null, false).tokens[0].h === 9);
+  const down = b.applyHeight(r.tokens, null, r.undo, PIP, -3, { me: 'u1' }, null), ud = b.applyHistory('undo', down.tokens, null, down.undo, [], null, false);
+  check('undo of a second change goes back to the first height', ud.tokens[0].h === 9);
+  const lay = b.applyLayout(r.tokens, { place: [{ k: 'c', id: PIP, x: 1, y: 1, sz: 2, sp: 6 }] }, [PIP, COR], []);
+  check('a layout change (size) keeps the height; a layout that sets one changes it', lay[0].h === 9 && lay[0].sz === 2
+    && b.applyLayout(r.tokens, { place: [{ k: 'c', id: PIP, x: 1, y: 1, h: 1.5 }] }, [PIP, COR], [])[0].h === 1.5);
+  const turns = { since: 1, round: 1, cur: 0, list: [{ c: PIP }] };
+  const ft = b.applyHeight(toks, null, [], PIP, 6, { me: 'u1' }, turns);
+  check('in a fight a height costs no squares', ft.undo[0].n === 0 && JSON.stringify(ft.turn.used) === '{}');
+  check('in a fight a player undoes another token\'s height only as the DM', b.applyHistory('undo', b.applyHeight(toks, null, [], COR, 3, { me: 'dm' }, turns).tokens, null,
+    b.applyHeight(toks, null, [], COR, 3, { me: 'dm' }, turns).undo, [], turns, false).err === 'otherTurn');
+}
+
+// ── Grid types (#480, spec W1-3): hex and none on the grid, off-square places, the turn check in hexes and metres ──
+{
+  const G = require('../../server/pb_hooks/board_grid.js');
+  check('a grid keeps its type (hex flat, hex pointy, none); squares carry none', b.checkGrid({ sq: 80, ox: 0, oy: 0, t: 'hp' }).t === 'hp' && b.checkGrid({ sq: 80, ox: 0, oy: 0, t: 'n' }).t === 'n'
+    && !('t' in b.checkGrid({ sq: 80, ox: 0, oy: 0, t: 's' })) && !('t' in b.checkGrid({ sq: 80, ox: 0, oy: 0 })));
+  check('refused: an unknown grid type', throws(() => b.checkGrid({ sq: 80, ox: 0, oy: 0, t: 'tri' })) && throws(() => b.checkGrid({ sq: 80, ox: 0, oy: 0, t: '<b>' })));
+  check('off squares a token may stand between whole squares (two decimals kept); on squares still not', b.checkToken({ k: 'c', id: PIP, x: 2.456, y: -1.2 }, true).x === 2.46
+    && throws(() => b.checkToken({ k: 'c', id: PIP, x: 2.5, y: 0 }, false)) && throws(() => b.checkToken({ k: 'c', id: PIP, x: NaN, y: 0 }, true)) && throws(() => b.checkToken({ k: 'c', id: PIP, x: 501, y: 0 }, true)));
+  const HP = { sq: 100, ox: 0, oy: 0, t: 'hp' }, NO = { sq: 100, ox: 0, oy: 0, t: 'n' };
+  const turns = { since: 1, round: 1, cur: 0, list: [{ c: PIP }] }, who = { me: 'u1' };
+  const hx = (q, r) => Object.assign({ k: 'c', id: PIP, sz: 1, sp: 4 }, G.place(G.toPoint({ q, r }, 'hp'), 1, HP));
+  const t0 = hx(0, 0), to4 = hx(4, 0), to5 = hx(3, 2);
+  const m4 = b.applyMove([t0], null, [], { id: PIP, x: to4.x, y: to4.y }, who, turns, HP);
+  check('hex: a 4-hex move fits a speed of 4 and counts 4', !m4.err && m4.turn.used[PIP] === 4 && m4.tokens[0].x === to4.x, m4.err || m4.turn);
+  check('hex: 5 hexes is too far (Dash or Move anyway asks first)', b.applyMove([t0], null, [], { id: PIP, x: to5.x, y: to5.y }, who, turns, HP).err === 'tooFar'
+    && !b.applyMove([t0], null, [], { id: PIP, x: to5.x, y: to5.y, dash: true }, who, turns, HP).err);
+  const n0 = { k: 'c', id: PIP, x: 0, y: 0, sz: 1, sp: 4 };
+  const n1 = b.applyMove([n0], null, [], { id: PIP, x: 2.4, y: 3.2 }, who, turns, NO);
+  check('none: the straight line counts (2.4, 3.2 away = 4 squares)', !n1.err && n1.turn.used[PIP] === 4 && n1.tokens[0].x === 2.4, n1.err || n1.turn);
+  check('none: a hair further is too far', b.applyMove([n0], null, [], { id: PIP, x: 2.45, y: 3.2 }, who, turns, NO).err === 'tooFar');
+  check('squares unchanged: a half square is still refused', throws(() => b.applyMove([n0], null, [], { id: PIP, x: 1.5, y: 0 }, who, null, null)));
+  const many = b.applyMoveMany([n0, Object.assign({}, n0, { id: COR })], null, [], [{ id: PIP, x: 1.25, y: 0 }, { id: COR, x: 2.5, y: 0.75 }], { me: 'dm', isDm: true }, null, NO);
+  check('none: a group move lands off squares too', !many.err && many.tokens[1].y === 0.75);
+  let tk = [Object.assign({}, n0, { sp: 40 })], tn = null;
+  for (let i = 0; i < 100; i++) { const r = b.applyMove(tk, tn, [], { id: PIP, x: Math.round((tk[0].x + 0.01) * 100) / 100, y: Math.round((tk[0].y + 0.01) * 100) / 100 }, who, turns, NO); tk = r.tokens; tn = r.turn; }
+  check('none: 100 tiny diagonal steps count at least the 1.41 squares they travelled (rounded up; review of #480)', tn.used[PIP] >= 1.41, tn.used);
+  check('layout off squares: free places allowed', b.applyLayout([], { place: [{ k: 'c', id: PIP, x: 1.33, y: 2.5 }] }, [PIP], [], true)[0].x === 1.33);
 }
 
 if (failed) { console.log(failed + ' failed'); process.exit(1); }

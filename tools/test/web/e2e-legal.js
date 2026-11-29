@@ -69,10 +69,18 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // the suite). Here the list loads right as the export starts, every time. The test waits for the export's own end:
   // the file, or its "couldn't collect" message (then it fails at once, saying so, instead of 30 s without a word).
   await p.goto(B + '/'); await p.click('[data-hometab=data]'); await p.waitForSelector('#export');
+  // two list loads at once (a quick second save does this): the SDK cancels the first, which used to show "lost in the
+  // fog" as an error, and here ended this check early under load (#304). The newer one draws; no error.
+  await p.evaluate(() => { loadLists(); return loadLists(); });
+  ok('two list loads at once: no "couldn\'t load" error (#304)', !(await p.$('#msg.bad')), await p.textContent('#msg'));
+  const open = new Map(); const seen = r => { if (r.url().includes('/api/')) open.set(r, Date.now()); }, gone = r => open.delete(r);
+  p.on('request', seen); p.on('requestfinished', gone); p.on('requestfailed', gone);
   const dlWait = p.waitForEvent('download').catch(() => null);
   await p.evaluate(() => { document.querySelector('#export').click(); loadLists(); });
   const dl = await Promise.race([dlWait, p.waitForSelector('#msg.bad').then(() => null).catch(() => null)]);
-  ok('download my data while the character list loads too: the file comes (#261)', !!dl, await p.textContent('#msg'));
+  p.off('request', seen); p.off('requestfinished', gone); p.off('requestfailed', gone);
+  ok('download my data while the character list loads too: the file comes (#261)', !!dl, { msg: await p.textContent('#msg'),
+    stillOpen: [...open].map(([r, t]) => r.url().replace(B, '').slice(0, 60) + ' ' + (Date.now() - t) + ' ms') });
   if (!dl) { await b.close(); return; }
   const data = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
   ok('download my data: account, character, tracker and notes as JSON', data.account.email === 'leaver@example.test' && data.characters.length === 1
@@ -82,7 +90,18 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const uid = await p.evaluate(() => pb.authStore.record.id);
   await p.click('#delacct'); await p.fill('#delname', 'not-me'); await p.click('#delgo'); await p.waitForTimeout(500);
   ok('delete asks for the username typed out', /not your username/.test(await p.textContent('#msg')) && !!(await p.$('#add')));
-  await p.fill('#delname', '"' + await p.evaluate(() => pb.authStore.record.username) + '"'); await p.click('#delgo'); await p.waitForSelector('#delyes'); await p.click('#delyes'); await p.waitForSelector('#landing:not([hidden])');
+  // the right name but no emailed code yet (#453): refused, nothing deleted
+  await p.fill('#delname', '"' + await p.evaluate(() => pb.authStore.record.username) + '"'); await p.click('#delgo');
+  await p.waitForFunction(() => /code/i.test(document.querySelector('#msg').textContent));
+  ok('delete asks for the emailed code first (#453)', !(await p.$('#delyes')) && /code/i.test(await p.textContent('#msg')), await p.textContent('#msg'));
+  // the code from the mail sink (tools/mailsink.py), the newest one to this address
+  const MAIL = process.env.MAILSINK || '/tmp/mailsink.txt', mailed = () => (fs.existsSync(MAIL) ? fs.readFileSync(MAIL, 'utf8') : '').split('=== TO ').filter(x => x.startsWith('leaver@example.test'));
+  // point the server's mail at the fake mail server (as e2e-codes does), so the test also runs alone
+  await fetch(B + '/api/settings', { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: su0 }, body: JSON.stringify({ meta: { senderName: 'Dungeon Tracker', senderAddress: 'sheets@example.test' }, smtp: { enabled: true, host: '127.0.0.1', port: watch.MAIL_PORT, tls: false } }) });
+  const before = mailed().length; await p.click('#delsend'); await p.waitForSelector('#delcode');
+  let code = ''; for (let i = 0; i < 40 && !code; i++) { const m = mailed(); if (m.length > before) code = (/Subject: \D*(\d{6})/.exec(m[m.length - 1]) || [])[1] || ''; if (!code) await new Promise(r => setTimeout(r, 250)); }
+  ok('…Email me a code sends one to the account\'s address', !!code);
+  await p.fill('#delcode', code); await p.click('#delgo'); await p.waitForSelector('#delyes'); await p.click('#delyes'); await p.waitForSelector('#landing:not([hidden])');
   const su = (await watch.su(B));
   // how many records of a collection match a filter (as the superuser)
   const count = async (col, f) => (await (await fetch(B + '/api/collections/' + col + '/records?filter=' + encodeURIComponent(f), { headers: { Authorization: su } })).json()).totalItems;

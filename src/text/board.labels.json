@@ -3,7 +3,7 @@
   "page": {
     "_": [
       "Page",
-      "The board's own page."
+      "The map's own page."
     ],
     "title": "Browser tab title"
   },
@@ -11,7 +11,7 @@
   "sheet": {
     "_": [
       "Sheet button",
-      "The 🗺️ Board button in the sheet's header."
+      "The 🗺️ Map button in the sheet's header."
     ],
     "open": "Button text",
     "openLabel": "Screen readers: the button's full meaning"
@@ -19,7 +19,7 @@
   "top": {
     "_": [
       "Top bar",
-      "Across the top of the board."
+      "Across the top of the map."
     ],
     "sheet": "Button back to the sheet (after an arrow)",
     "yourTable": "When the table has no name",
@@ -29,9 +29,9 @@
     ],
     "reconnecting": "Pill while the connection is down",
     "fullScreen": "Hover text and screen-reader label of the top bar's full-screen button (right side; not on iPhones or installed apps)",
-    "leaveFullScreen": "The same button while the board is full screen",
-    "dmScreen": "Board top bar: the back button's name when it leads to the DM screen (← DM screen)",
-    "home": "Board top bar: the back button's name when it leads to the home page (← Home)"
+    "leaveFullScreen": "The same button while the map is full screen",
+    "dmScreen": "Map top bar: the back button's name when it leads to the DM screen (← DM screen)",
+    "home": "Map top bar: the back button's name when it leads to the home page (← Home)"
   },
   "bar": {
     "_": [
@@ -70,7 +70,7 @@
     "you": "You moved it",
     "dm": "The DM moved it",
     "someone": "Someone we can't name",
-    "tablet": "Toasts: who made a change, when it was the shared board tablet"
+    "tablet": "Toasts: who made a change, when it was the shared map tablet"
   },
   "undo": {
     "_": [
@@ -83,30 +83,33 @@
     "nothingRedo": "Redo with nothing to redo",
     "coverUndone": "Toast: someone undid a cover shape’s move, resize or removal",
     "coverRedone": "Toast: someone redid a cover shape’s change",
-    "flipUndone": "Map board: toast when someone undoes a token's flip",
-    "flipRedone": "Map board: toast when someone redoes a token's flip"
+    "flipUndone": "Map: toast when someone undoes a token's flip",
+    "flipRedone": "Map: toast when someone redoes a token's flip",
+    "heightUndone": "Toast after Undo of a height change (#479)",
+    "heightRedone": "Toast after Redo of a height change (#479)"
   },
   "empty": {
     "_": [
       "No map yet",
-      "Shown in the middle of the board."
+      "Shown in the middle of the map."
     ],
+    "dmIntro": "To the DM, first line on an empty map: what map mode is (#477)",
     "dmDrop": "To the DM",
     "choose": "DM button: pick a map file",
     "noMap": "To the players"
   },
   "tray": {
-    "hidden": "After an enemy's name in the DM's board tray: the DM hid it from the players (#263)",
+    "hidden": "After an enemy's name in the DM's map tray: the DM hid it from the players (#263)",
     "hiddenHelp": "Tooltip on a hidden enemy in the DM's tray",
     "revealed": "Toast after the DM puts a hidden enemy on the map, which shows it to the players again",
     "_": [
       "The DM's tray",
-      "Characters and enemies not on the board yet."
+      "Characters and enemies not on the map yet."
     ],
     "place": "Before the list"
   },
   "pop": {
-    "hidden": "Toast after the DM picks Hidden for an enemy in its board pop: its token leaves the board",
+    "hidden": "Toast after the DM picks Hidden for an enemy in its map pop: its token leaves the map",
     "_": [
       "Token pop",
       "Opens when a token is tapped."
@@ -114,7 +117,7 @@
     "of": "After the HP number",
     "temp": "Temporary HP",
     "foeUnhurt": "An enemy that isn't bloodied",
-    "notShared": "A character whose sheet the board can't read",
+    "notShared": "A character whose sheet the map can't read",
     "dmChangeOnSheet": "To the DM, on a character's pop",
     "noConditions": "No conditions",
     "concentrating": "Concentration, {what} is the spell",
@@ -139,7 +142,13 @@
     "cancel": "Button: stop tapping corners",
     "cornersHow": "While tapping corners",
     "cornersN": "How many corners so far",
-    "cornersBad": "Corners too close or too far apart"
+    "cornersBad": "Corners too close or too far apart",
+    "type": "Grid panel: label of the grid type picker (#480)",
+    "typeSq": "Grid type choice",
+    "typeHf": "Grid type choice",
+    "typeHp": "Grid type choice",
+    "typeNone": "Grid type choice: tokens stand anywhere, distances in metres",
+    "typeMoves": "Grid panel: shown when the type changed and tokens are on the map"
   },
   "maps": {
     "_": [
@@ -164,9 +173,10 @@
   "msg": {
     "_": [
       "Messages",
-      "Short messages at the bottom of the board."
+      "Short messages at the bottom of the map."
     ],
     "notSent": "Something failed",
+    "tooManyUploads": "Message: the upload limit for this address was reached (instead of the server’s own English)",
     "locked": "A player tried to move on a locked map",
     "lockedNote": "Note at the top for players while locked",
     "lockedNow": "To the DM after locking",
@@ -179,8 +189,8 @@
   },
   "fail": {
     "_": [
-      "Board won't open",
-      "Instead of the board."
+      "Map won't open",
+      "Instead of the map."
     ],
     "home": "Button home",
     "noTable": "A wrong address",
@@ -202,12 +212,20 @@
     "dashGo": "Button: take Dash and move",
     "overGo": "Button: move past the speed anyway",
     "cancel": "Button: don’t move",
-    "wentOver": "Message to the whole table after a move past someone’s speed"
+    "wentOver": "Message to the whole table after a move past someone’s speed",
+    "yourMoveHex": "Turn mode on a hex map (#480): as yourMove/theirMove",
+    "yourMoveDashedHex": "Turn mode on a hex map (#480): as yourMove/theirMove",
+    "theirMoveHex": "Turn mode on a hex map (#480): as yourMove/theirMove",
+    "theirMoveDashedHex": "Turn mode on a hex map (#480): as yourMove/theirMove",
+    "yourMoveM": "Turn mode on a gridless map (#480): as yourMove/theirMove",
+    "yourMoveDashedM": "Turn mode on a gridless map (#480): as yourMove/theirMove",
+    "theirMoveM": "Turn mode on a gridless map (#480): as yourMove/theirMove",
+    "theirMoveDashedM": "Turn mode on a gridless map (#480): as yourMove/theirMove"
   },
   "fx": {
     "_": [
-      "Board effects and spell areas",
-      "Words that pop up on the board for a moment (hit, miss, natural 20 and 1), and map mode phase 2: spells placed on the board from the sheet's spell cards, with their marks on the tokens inside."
+      "Map effects and spell areas",
+      "Words that pop up on the map for a moment (hit, miss, natural 20 and 1), and map mode phase 2: spells placed on the map from the sheet's spell cards, with their marks on the tokens inside."
     ],
     "hit": "Over an enemy an attack hit",
     "miss": "Over an enemy an attack missed",
@@ -232,14 +250,14 @@
     "aimTurn": "Hint while turning a cone, line or cube",
     "aimAura": "Hint for an aura (nothing to aim)",
     "cancel": "Button: stop placing",
-    "placeBtn": "Button: put the spell on the board",
+    "placeBtn": "Button: put the spell on the map",
     "keys": "Screen readers: how the keyboard places a spell",
     "pickForm": "Above the choice of a summon's form (Find Familiar)",
     "yours": [
       "A companion from D&D Beyond among the forms",
       "e.g. \"Sphinx of Wonder (yours)\""
     ],
-    "noToken": "Message: the caster has no token on the board",
+    "noToken": "Message: the caster has no token on the map",
     "placed": [
       "Message after placing",
       "e.g. \"Fireball, 3 inside\""
@@ -274,10 +292,10 @@
       "e.g. \"Summoned by Pip\""
     ],
     "hpOnSheet": "DM's pop: the HP is changed on the player's sheet",
-    "dismiss": "Button in a summon's pop: take it off the board"
+    "dismiss": "Button in a summon's pop: take it off the map"
   },
   "bg": {
-    "_": "Map board: the Remove background dialog (#278 job 3), shown after the DM picks a token picture",
+    "_": "Map: the Remove background dialog (#278 job 3), shown after the DM picks a token picture",
     "title": "Remove background dialog (#278 job 3): its heading, shown after the DM picks a token picture",
     "hint": "Remove background dialog: the line under the picture before anything is removed",
     "tolerance": "Remove background dialog: label of the tolerance slider",
@@ -320,7 +338,7 @@
     ],
     "rename": "Screen readers: the ✎ button in the token pop",
     "label": "The name field’s label",
-    "sheetHint": "Under the field, for a character’s token (the board name doesn’t change the sheet)",
+    "sheetHint": "Under the field, for a character’s token (the map name doesn’t change the sheet)",
     "cancel": "Button: stop renaming",
     "save": "Button: save the new name"
   },
@@ -344,13 +362,13 @@
     "clearAll": "Button: take all fog off every map",
     "fogAll": "Button: cover every map in fog",
     "enemies": "Note at the bottom of the panel: what the fog does to enemies",
-    "noMap": "Shown instead of the tools when the board has no map yet",
-    "underTag": "Screen readers: added to an enemy token’s name on the DM’s board while it stands under fog",
+    "noMap": "Shown instead of the tools when the map has no map yet",
+    "underTag": "Screen readers: added to an enemy token’s name on the DM’s map while it stands under fog",
     "tooFine": "Toast: the painted fog has too many small bits to store",
     "revealTitle": "Heading of the Reveal around heroes part (#358)",
     "revealHow": "What Reveal around heroes does (under that heading)",
     "reveal": "Switch per map: lift the fog around heroes as they move",
-    "revealMap": "After the switch when the board has several maps: which one ({n} is its number)",
+    "revealMap": "After the switch when the map has several maps: which one ({n} is its number)",
     "revealRadius": "Screen readers: the light radius choices",
     "revealDv": "Switch: a hero's darkvision counts when it reaches further than the radius"
   },
@@ -388,16 +406,16 @@
   "draw": {
     "_": [
       "Marks",
-      "The ✏️ Marks button in the bottom bar and its row of tools: a ruler, pings and drawn lines that every board of the table sees for a minute (#343)."
+      "The ✏️ Marks button in the bottom bar and its row of tools: a ruler, pings and drawn lines that every map of the table sees for a minute (#343)."
     ],
     "button": "Bar button that opens the tools row",
     "label": "Screen readers: the tools row's name",
     "ruler": "Tool: measure a distance",
-    "ping": "Tool: tap to show a pulse on every board",
+    "ping": "Tool: tap to show a pulse on every map",
     "line": "Tool: free drawing",
     "arrow": "Tool: a straight arrow",
-    "clear": "DM button: wipe every drawing on every board",
-    "clearMine": "Everyone's button: remove your own drawings early, on every board",
+    "clear": "DM button: wipe every drawing on every map",
+    "clearMine": "Everyone's button: remove your own drawings early, on every map",
     "clearedMine": "Toast after Clear mine",
     "lock": "DM button: only the DM may draw",
     "unlock": "DM button while drawing is locked",
@@ -415,12 +433,19 @@
     "lockedOn": "Toast for the DM after locking",
     "lockedOff": "Toast for the DM after unlocking",
     "cleared": "Toast after the DM cleared the drawings",
-    "pinged": "Screen readers: announced when a ping arrives"
+    "pinged": "Screen readers: announced when a ping arrives",
+    "measureUp": "Ruler between tokens at different heights (#479): {h} is how much higher the end is",
+    "measureDown": "Ruler between tokens at different heights (#479): {h} is how much lower the end is",
+    "measureOneUp": "Ruler, one square away and higher (#479)",
+    "measureOneDown": "Ruler, one square away and lower (#479)",
+    "measureHex": "Ruler on a hex map (#480)",
+    "measureHexOne": "Ruler on a hex map, one hex (#480)",
+    "measureFree": "Ruler with no grid: the straight line in metres (#480)"
   },
   "scenes": {
     "_": [
       "Scenes",
-      "The DM's 🎬 Scenes button and panel on the board: saved boards to load at any of their tables, with Scene Prep notes (#344)."
+      "The DM's 🎬 Scenes button and panel on the map: saved maps to load at any of their tables, with Scene Prep notes (#344)."
     ],
     "button": "DM bar button: open the scenes panel",
     "title": "Panel heading",
@@ -430,13 +455,13 @@
     "holds": "Under a scene's name: what it holds",
     "load": "Button: first step of loading a scene",
     "loadSure": "The are-you-sure before a load",
-    "loadYes": "Button: load it (replaces the board)",
+    "loadYes": "Button: load it (replaces the map)",
     "cancel": "Button: back out",
     "loading": "While a scene loads",
     "loaded": "After a load, with the Undo button",
     "loadedToast": "Toast after a load",
     "undoThere": "The Undo note when the panel is reopened later",
-    "undo": "Button: put the board back",
+    "undo": "Button: put the map back",
     "undone": "Toast after Undo",
     "notes": "Button: open a scene's name, notes, Save over and Delete",
     "nameLabel": "Field label",
@@ -444,14 +469,14 @@
     "notesPrivate": "Under the new scene's notes",
     "saveEdit": "Button: save a scene's new name or notes",
     "edited": "Toast after that",
-    "over": "Button: first step of saving the board over a scene",
+    "over": "Button: first step of saving the map over a scene",
     "overSure": "Its are-you-sure",
     "overYes": "Button: do it",
     "delete": "Button: first step of deleting a scene",
     "deleteSure": "Its are-you-sure",
     "deleteYes": "Button: delete it",
     "newTitle": "Heading of the save form",
-    "save": "Button: save the board as a new scene",
+    "save": "Button: save the map as a new scene",
     "saved": "Toast after saving",
     "nameFirst": "Save pressed with no name",
     "storage": "Panel foot: the DM's storage and scene count"
@@ -469,7 +494,7 @@
     "smaller": "Button",
     "bigger": "Button",
     "turn": "Button: a quarter turn",
-    "remove": "Button: take it off the board",
+    "remove": "Button: take it off the map",
     "set": "Heading: the built-in props",
     "own": "Heading: the DM's own pictures",
     "ownLoading": "While the DM's own load",
@@ -478,7 +503,7 @@
     "upload": "Button",
     "uploading": "While uploading",
     "forget": "Button: first step of deleting one of the DM's own",
-    "forgetSure": "Button: delete it (off every board too)",
+    "forgetSure": "Button: delete it (off every map too)",
     "storage": "Panel foot: the DM's storage",
     "door": "Prop name (button and screen readers)",
     "chest": "Prop name (button and screen readers)",
@@ -500,14 +525,14 @@
     "altar": "Prop name (button and screen readers)",
     "fountain": "Prop name (button and screen readers)",
     "lever": "Prop name (button and screen readers)",
-    "flip": "Map board, Stickers panel: button that mirrors the selected sticker left-right"
+    "flip": "Map, Stickers panel: button that mirrors the selected sticker left-right"
   },
   "extras": {
     "_": [
       "Map mode extras (#346)",
-      "Your turn alerts, the concentration check, condition timers and area saves, on the sheet and the board."
+      "Your turn alerts, the concentration check, condition timers and area saves, on the sheet and the map."
     ],
-    "yourTurn": "Banner when your character's turn comes up (sheet and board)",
+    "yourTurn": "Banner when your character's turn comes up (sheet and map)",
     "youreNext": "Banner one turn before yours",
     "round": "Banner: small line under it; {n} = the round",
     "closeAlert": "Screen readers: the banner's ✕",
@@ -525,7 +550,7 @@
     "ccSay": "Screen readers, when the card appears",
     "ccKept": "Roll card result line",
     "ccLost": "Roll card result line",
-    "ccBoard": "Board banner's small line; {spell}, {dc}",
+    "ccBoard": "Map banner's small line; {spell}, {dc}",
     "tmHow": "Conditions drawer, above the timers (only during a fight)",
     "tmRounds": "A timer's value",
     "tmNone": "A condition with no timer",
@@ -573,38 +598,38 @@
     "askApplied": "Toast after applying",
     "askSkipped": "Added to the toast; {n} = how many",
     "askEnd": "Closes the saves for everyone",
-    "asBoard": "Board banner's small line for a player's own area save"
+    "asBoard": "Map banner's small line for a player's own area save"
   },
   "roles": {
-    "_": "Map mode roles (#292): co-DM, the table's central screen, spectator boards",
+    "_": "Map mode roles (#292): co-DM, the table's central screen, spectator views",
     "askScreen": "Allow card: a central screen typed the code and waits",
-    "askSpectator": "Allow card: a spectator board typed the code and waits",
+    "askSpectator": "Allow card: a spectator view typed the code and waits",
     "askText": "Allow card: what to check before tapping Allow",
     "deny": "Allow card: turn the screen away",
     "allow": "Allow card: let the screen in",
     "allowed": "Toast after Allow",
     "denied": "Toast after Deny",
     "gone": "Toast: the waiting screen is gone or someone else answered",
-    "kindLabel": "Board link panel: label of the kind choice (screen readers)",
-    "kindScreen": "Board link panel: kind button, a screen on the table",
-    "kindSpectator": "Board link panel: kind button, a spectator board",
-    "kindScreenText": "Board link panel: what a table screen does",
-    "kindSpectatorText": "Board link panel: what a spectator board is, and the background choice",
-    "showSpectator": "Board link panel: button that makes a spectator link",
-    "screensIn": "Board link panel: heading of the list of screens already in",
-    "oneScreen": "Board link panel: a row for a table screen (followed by its end time)",
-    "oneSpectator": "Board link panel: a row for a spectator board (followed by its end time)",
+    "kindLabel": "Map link panel: label of the kind choice (screen readers)",
+    "kindScreen": "Map link panel: kind button, a screen on the table",
+    "kindSpectator": "Map link panel: kind button, a spectator view",
+    "kindScreenText": "Map link panel: what a table screen does",
+    "kindSpectatorText": "Map link panel: what a spectator view is, and the background choice",
+    "showSpectator": "Map link panel: button that makes a spectator link",
+    "screensIn": "Map link panel: heading of the list of screens already in",
+    "oneScreen": "Map link panel: a row for a table screen (followed by its end time)",
+    "oneSpectator": "Map link panel: a row for a spectator view (followed by its end time)",
     "until": [
-      "Board link panel: when a screen's link ends",
+      "Map link panel: when a screen's link ends",
       "{time}: the clock time"
     ],
-    "endOne": "Board link panel: end one screen's link",
-    "codmTitle": "Board link panel: heading of the co-DM pick (DM only)",
-    "codmText": "Board link panel: what a co-DM may do",
-    "codmLabel": "Board link panel: label of the co-DM list",
-    "codmNone": "Board link panel: no co-DM",
+    "endOne": "Map link panel: end one screen's link",
+    "codmTitle": "Map link panel: heading of the co-DM pick (DM only)",
+    "codmText": "Map link panel: what a co-DM may do",
+    "codmLabel": "Map link panel: label of the co-DM list",
+    "codmNone": "Map link panel: no co-DM",
     "codmNow": [
-      "Board link panel: who the co-DM is",
+      "Map link panel: who the co-DM is",
       "{who}: the co-DM's character name"
     ],
     "codmSet": "Toast: co-DM named",
@@ -618,22 +643,66 @@
       "Token polish",
       "The DM’s AC badge, token sizes and picking several tokens at once (#347)."
     ],
-    "acTag": "Map board, the DM only: read out after a token’s name, its armour class (#347)",
-    "selTag": "Map board: read out after a picked token’s name (multi-select, #347)",
-    "picked": "Map board: the bar while tokens are picked (#347)",
-    "boxHint": "Map board: the bar when Box is on and nothing is picked yet",
-    "box": "Map board, the picking bar: button, the next drag on the map draws a box",
-    "clear": "Map board, the picking bar: button, unpicks every token",
-    "cantPick": "Map board: toast when a token you may not move is long-pressed",
-    "boxNone": "Map board: toast when a box picked nothing",
-    "groupUndone": "Map board: toast when someone undoes a move of several tokens",
-    "groupRedone": "Map board: toast when someone redoes a move of several tokens",
-    "sizeTitle": "Map board, a token’s menu: heading over the five sizes (#347)",
-    "tiny": "Map board, size: Tiny (half a square)",
-    "medium": "Map board, size: one square",
-    "large": "Map board, size: 2 × 2 squares",
-    "huge": "Map board, size: 3 × 3 squares",
-    "gargantuan": "Map board, size: 4 × 4 squares",
-    "flip": "Map board, token panel: button that mirrors the token's picture left-right (the DM, or a player for their own token)"
+    "acTag": "Map, the DM only: read out after a token’s name, its armour class (#347)",
+    "selTag": "Map: read out after a picked token’s name (multi-select, #347)",
+    "picked": "Map: the bar while tokens are picked (#347)",
+    "boxHint": "Map: the bar when Box is on and nothing is picked yet",
+    "box": "Map, the picking bar: button, the next drag on the map draws a box",
+    "clear": "Map, the picking bar: button, unpicks every token",
+    "cantPick": "Map: toast when a token you may not move is long-pressed",
+    "boxNone": "Map: toast when a box picked nothing",
+    "groupUndone": "Map: toast when someone undoes a move of several tokens",
+    "groupRedone": "Map: toast when someone redoes a move of several tokens",
+    "sizeTitle": "Map, a token’s menu: heading over the five sizes (#347)",
+    "tiny": "Map, size: Tiny (half a square)",
+    "medium": "Map, size: one square",
+    "large": "Map, size: 2 × 2 squares",
+    "huge": "Map, size: 3 × 3 squares",
+    "gargantuan": "Map, size: 4 × 4 squares",
+    "flip": "Map, token panel: button that mirrors the token's picture left-right (the DM, or a player for their own token)",
+    "heightTitle": "Token menu: the height row's title (#479)",
+    "heightUp": "Under a token and in its menu: how high it flies; {m} is metres",
+    "heightDown": "Under a token and in its menu: how far below the ground it is; {m} is metres",
+    "heightGround": "Token menu: the height when it stands on the ground",
+    "heightRaise": "Button (screen readers): raise the token 1.5 m",
+    "heightLower": "Button (screen readers): lower the token 1.5 m",
+    "heightReset": "Button: back on the ground"
+  },
+  "minis": {
+    "_": [
+      "Minis mode",
+      "Minis mode (#478) for a TV or tablet lying flat with real minis on it: the map at true scale (squares of 2.54 cm), turned to face the DM, tokens drawn as quiet rings. The table screen and the DM's board on a laptop or tablet; never phones."
+    ],
+    "button": "Bar button that turns minis mode on",
+    "corner": "Screen readers: the small corner button that opens minis mode's settings",
+    "panelTitle": "Title of minis mode's settings panel",
+    "turnLeft": "Button: turn the map a quarter turn to the left",
+    "turnRight": "Button: turn the map a quarter turn to the right",
+    "panUp": "Arrow button (screen readers): move the map",
+    "panDown": "Arrow button (screen readers): move the map",
+    "panLeft": "Arrow button (screen readers): move the map",
+    "panRight": "Arrow button (screen readers): move the map",
+    "size": "Label: the size a square is drawn at",
+    "size254": "Square size choice",
+    "size25": "Square size choice",
+    "pics": "Switch: show the creatures' portraits on their tokens",
+    "follow": "Switch: in a fight the map keeps the active token in view",
+    "calibrate": "Button: open the screen measuring again",
+    "leave": "Button: back to the normal map",
+    "calTitle": "Title of the screen measuring window",
+    "calCard": "How to measure with a bank card",
+    "calSmaller": "Button: make the card outline smaller",
+    "calBigger": "Button: make the card outline bigger",
+    "calOr": "Lead-in for the diagonal input",
+    "calDiag": "Label of the diagonal input",
+    "calCm": "Unit choice",
+    "calIn": "Unit choice",
+    "calUse": "Button: measure from the typed diagonal",
+    "calBad": "Message: the typed diagonal can't be right",
+    "calCancel": "Button: close without saving",
+    "calSave": "Button: keep this measurement on this device",
+    "on": "Toast: minis mode turned on; {cm} is the square size",
+    "off": "Toast: minis mode turned off",
+    "facing": "Screen readers: which way the map faces after a turn; {deg} is 0, 90, 180 or 270"
   }
 }

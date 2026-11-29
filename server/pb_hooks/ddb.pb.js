@@ -57,13 +57,21 @@ routerAdd("GET", "/health", (e) => { $app.db().newQuery("SELECT 1").execute(); r
 // one route or record event it's for, or a Go middleware.
 
 // ── D&D Beyond proxy ───────────────────────────────────────────────────────────────────────────────────────
-// GET /api/ddb/{id} → D&D Beyond's character JSON. Signed-in users only; rate limited in the settings migration.
+// GET /api/ddb/{id} → D&D Beyond's character JSON. Signed-in users only, and only for an account that has a character
+// record with that D&D Beyond id (#438): the id is in every share link (/<handle>/<ddb_id>), and the raw answer holds
+// the paid rules text a shared sheet hides from everyone but its owner (#32). Every caller in the browser is the owner
+// (web/sheet-boot.js: the first open, Sync, the update nudge; a new character is added first, its record made by the
+// create hook's own read); ?copy=1 uses the stored sheet, not this route. Checked before any fetch, so it costs
+// D&D Beyond nothing. Rate limited in the settings migration.
 // ddbGet checks the id, limits and pauses fetches, and turns D&D Beyond's errors into readable messages.
 // The answer goes out as the bytes D&D Beyond sent, never re-encoded from a parsed object: re-encoding a 1 MB sheet
 // took about half the time and a large share of the memory of a sync (measured 27 Oct 2026).
 routerAdd("GET", "/api/ddb/{id}", (e) => {
-  const u = require(`${__hooks}/ddb_utils.js`); u.allowFetch(e.auth.id);   // 40 reads in 10 minutes per account
-  return e.blob(200, "application/json", u.ddbGet(e.request.pathValue("id")).body);
+  const u = require(`${__hooks}/ddb_utils.js`), id = e.request.pathValue("id");
+  if (!/^\d{4,12}$/.test(id)) throw new BadRequestError("{{plain:server.ddb.badCharacterId}}");
+  if (!$app.countRecords("characters", $dbx.hashExp({ owner: e.auth.id, ddb_id: Number(id) }))) throw new ForbiddenError("{{plain:server.ddb.ownCharacterOnly}}");
+  u.allowFetch(e.auth.id);   // 40 reads in 10 minutes per account
+  return e.blob(200, "application/json", u.charOf(id).body);   // an answer without the character: a 400 (#458)
 }, $apis.requireAuth());
 // GET /api/ddb/spells/{classId}/{level} → a subclass's always-prepared spells at that class level (D&D Beyond's
 // character answer leaves them out; ddb_utils.js alwaysPrepared has the guards). Signed-in users only; the same
@@ -160,7 +168,7 @@ routerAdd("POST", "/api/claim/{id}/check", (e) => {
   u.allowFetch(e.auth.id);   // each check reads D&D Beyond
   const code = first.getString("claim_code");
   if (!code) throw new BadRequestError("{{plain:server.ddb.askForACode}}");
-  const json = u.ddbGet(first.getInt("ddb_id"), true).json;   // fresh: the code was just pasted on D&D Beyond (#400)
+  const json = u.charOf(first.getInt("ddb_id"), true).json;   // fresh: the code was just pasted on D&D Beyond (#400); only this character's answer (#458)
   if (u.ownText(json).indexOf(code) < 0) return e.json(200, { verified: false });
   // read again after the fetch (#352, as the campaign Refresh below): a sharing change made while D&D Beyond answered
   // is the one auto Party looks at and keeps, not the one from before
@@ -198,7 +206,7 @@ routerAdd("POST", "/api/ddb/campaign/{id}", (e) => {
   let rec; try { rec = $app.findRecordById("characters", e.request.pathValue("id")); } catch (_) { throw new NotFoundError("{{plain:server.table.noCharacter}}"); }
   if (rec.getString("owner") !== e.auth.id) throw new ForbiddenError("{{plain:server.ddb.notYourTracker}}");
   u.allowFetch(e.auth.id);
-  const f = u.factsOf(u.ddbGet(rec.getInt("ddb_id")).json);
+  const f = u.factsOf(u.charOf(rec.getInt("ddb_id")).json);   // an answer without the character changes nothing (#458)
   const changed = f.campaign !== rec.getString("campaign") || f.name !== rec.getString("name");
   if (changed) {
     // on the record as stored after the fetch (ddb_utils.js charSet): a proof, sharing change or sheet save meanwhile
@@ -264,7 +272,10 @@ onRecordUpdateRequest((e) => {
 // The email budget (mail_utils.js allowMail, on top of the per-IP limit) protects the month's email allowance (Scaleway)
 // and the inbox of whoever owns the address.
 onRecordRequestOTPRequest((e) => {
-  const email = String((e.requestInfo().body || {}).email || "").trim().toLowerCase();
+  // A to Z lowercased only, as server/email_case.go and SQLite's lower() do, so a new account is found again as typed (#451)
+  const email = String((e.requestInfo().body || {}).email || "").trim().replace(/[A-Z]/g, c => c.toLowerCase());
+  // an account saved with capitals: PocketBase's exact lookup missed it, so it isn't made a second time below (#451)
+  if (!e.record && email) e.record = require(`${__hooks}/mail_utils.js`).findAnyCase(email);
   if (email) {
     // the email budget (mail_utils.js allowMail): per address (normalised), per day for everyone, new addresses per
     // hour. Anyone can ask codes for any address, so a full address can hold up a stranger's sign-in for an hour.
@@ -398,6 +409,7 @@ cronAdd("hourly-cleanup", "23 * * * *", () => {
     else if (k.indexOf("su-mail:") === 0 && !v.split(",").some(t => now - Number(t) < 86400000)) st.remove(k);  // superuser codes: a day (admin.pb.js)
     else if (k === "mail-newday" && !v.split(",").some(t => now - Number(t) < 86400000)) st.remove(k);  // the day has passed
     else if (k.indexOf("acct-ask:") === 0 && now - Number(v) > 60000) st.remove(k);                            // one a minute
+    else if (k.indexOf("del-ok:") === 0 && now - Number(v || 0) > 10 * 60000) st.remove(k);                   // delete permits: 10 minutes (account.pb.js, #453)
     else if (k.indexOf("acct:") === 0) { let at = 0; try { at = JSON.parse(v).at; } catch (_) {}                // a pending account code (account.pb.js)
       if (!(now - at <= 10 * 60000)) st.remove(k); }                                                          // lives 10 minutes
     else if (k.indexOf("ddbf:") === 0 && now - Number(v.split("|")[0]) > 5 * 60000) st.remove(k);              // D&D Beyond facts: 5 minutes

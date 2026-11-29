@@ -275,7 +275,8 @@ body.front{background:
   .steps > li > div > h3{grid-column:2;grid-row:1;margin:0}
   .steps > li > div > :not(h3){grid-column:1/-1}
 }
-.trust{list-style:none;padding:0;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 24px;color:var(--muted)}
+.trust{list-style:none;padding:0;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:center;gap:16px 40px;color:var(--muted);text-align:center}
+.trust li{text-wrap:balance}
 /* bottom of the front page: a divider above the read-only / free / EU line; the EU flag is drawn (Windows shows
    the 🇪🇺 emoji as the letters "EU") */
 .rule-trust{margin:32px auto 24px}
@@ -483,6 +484,7 @@ footer.foot .foot-made a:not(.btn):not([class*="card"]){text-decoration:none;pad
   background:linear-gradient(currentColor,currentColor) 0 100%/100% 1px no-repeat}
 @media (hover:hover) and (pointer:fine){ footer.foot .foot-made a:not(.btn):not([class*="card"]):hover{background-size:100% 2px} }
 .foot-support{display:flex;flex-direction:column;align-items:center;gap:12px;text-wrap:balance}
+.foot-why>span{display:block}   /* phone: "Free, no ads." on its own line, the coffee line whole below it */
 .foot .btn.coffee{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;box-sizing:border-box;padding:10px 20px;line-height:1.2;text-decoration:none;
   background:var(--brass);border-color:var(--brass);color:var(--sea-ink,#0c141c);white-space:nowrap;min-width:min(100%,260px);
   transition:transform var(--t-press) var(--ease-out),background-color .15s ease}
@@ -491,6 +493,7 @@ footer.foot .foot-made a:not(.btn):not([class*="card"]){text-decoration:none;pad
 @media (min-width:640px){
   .foot-band{flex-direction:row;justify-content:space-between;text-align:left;padding:20px 24px;gap:16px 24px}
   .foot-support{flex-direction:row;gap:12px 16px;text-align:right}
+  .foot-why>span{display:inline}
   .foot .btn.coffee{min-width:0}
 }
 .foot-small{width:100%;display:grid;gap:12px;justify-items:center;padding-top:20px;border-top:1px solid var(--line);color:var(--muted)}
@@ -859,6 +862,8 @@ body > #msg.bad::before{top:9px}
 .delclaim p{margin:0 0 8px;line-height:1.5}
 .delclaim .delask label{display:inline;font-weight:700}
 .delclaim input{width:100%;box-sizing:border-box;margin:0 0 12px}
+.delclaim .pwnote{margin:12px 0 8px}
+.delclaim .codein{max-width:14rem}
 .btn.danger.solid{background:var(--hp);border-color:var(--hp);color:#fff}
 @media (hover:hover) and (pointer:fine){ .btn.danger.solid:hover{filter:brightness(1.1)} }   /* (its own border is already red, so the .btn hover's border change can't show) */
 
@@ -976,7 +981,12 @@ body > #msg.bad::before{top:9px}
 .helpchip:active{transform:scale(.97);background:color-mix(in srgb,var(--brass) 18%,var(--raised))}
 .helpchip:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .helpnow{display:none;margin:6px 2px 0;font-size:var(--read,1rem);line-height:1.3;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.helpbar.reading .helpnow{display:block}
+.helpbar.reading .helpnow{display:block;height:calc(1.3 * var(--read,1rem))}
+/* #305: the bar sticks in the page's flow, so the "You're reading" line it shows once stuck pushed everything below
+   down by that line, a frame after the scroll: a tap in flight landed beside the heading it aimed at. The line is
+   given back as a negative top margin on what follows (it collapses with the margins already there, so the sum
+   stays the same), and what follows the bar never moves; the stuck bar still covers it. */
+.helpbar.reading + .helpflow{margin-top:calc(-6px - 1.3 * var(--read,1rem))}
 .helpnow b{color:var(--ink)} .helpnow span:not(:empty)::before{content:" › "}
 /* #198 items 5 and 6 (Menno, 17 Nov): the top bar's logo lines up with Help's wider column, and the bar of search and
    topics only gets its backdrop once it sticks while you read (at the top it was a dark box overhanging the column).
@@ -1215,17 +1225,17 @@ select option:disabled{color:var(--muted)}
   .ch > .small.muted{grid-column:1/-1}
   .secrow .secbtns > .btn{align-self:auto}
 }
-/* 320 px phones: the name takes the whole first line (with ⋯), ☆ moves down next to Verify and who-can-see, and
-   Continue → takes a line of its own (the list shrank to a bare ▾ and the name to one word a line). The ⋯ sits over
-   the name's top-right corner, where an empty float keeps the first lines clear of it, so a long name runs the card's
-   whole width under it (#105) */
+/* 320 px phones: the name takes the whole first line, with ☆ and ⋯ over its top-right corner (an empty float keeps
+   the first lines clear of them, so a long name runs the card's whole width under them; #105); Verify and who-can-see
+   get the whole second line, so "My party and DM can see" fits beside Verify or drops under it, never past the card
+   (#455); Continue → takes a line of its own */
 @media (max-width:380px){
   .ch > .open{grid-row:1;grid-column:1/-1}
-  .ch > .open::before{content:"";float:right;width:52px;height:44px}
+  .ch > .open::before{content:"";float:right;width:100px;height:44px}
   .ch > .chmore{align-self:start;z-index:1}
-  .ch > .chstar{grid-row:2;grid-column:1}
-  .ch > .chctl{grid-row:2;grid-column:2/-1;flex-wrap:nowrap}
-  .ch > .chctl select{white-space:nowrap;padding-left:10px;padding-right:26px}
+  .ch > .chstar{grid-row:1;grid-column:3;align-self:start;z-index:1}
+  .ch > .chctl{grid-row:2;grid-column:1/-1;flex-wrap:wrap}
+  .ch > .chctl select{white-space:nowrap;padding-left:10px;padding-right:26px;flex:1 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
   .ch > .chctl .btn{padding-left:10px;padding-right:10px}
   .ch > .contbtn{grid-row:3;grid-column:1/-1;justify-self:stretch;justify-content:center}
 }

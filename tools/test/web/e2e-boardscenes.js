@@ -54,6 +54,12 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // ── Stickers ──
   await db.click('#bskbtn'); await db.waitForSelector('#bskpanel [data-key="b:chest"]');
   ok('the Stickers panel shows the drawn set (20)', await db.$$eval('#bskpanel .bskset [data-key^="b:"]', e => e.length) === 20);
+  {   // an own sticker over 10 MB: "too big", not sent (#457, break-it B finding 4)
+    let sent = 0; const count = r => { if (/\/api\/board\/map\/sticker/.test(r.url())) sent++; }; db.on('request', count);
+    await db.setInputFiles('#bskfile', { name: 'huge.png', mimeType: 'image/png', buffer: Buffer.alloc(11 * 1024 * 1024, 1) });
+    const said = await watch.until(db, () => /over 10 MB/.test(document.querySelector('#bskpanel').textContent)); db.off('request', count);
+    ok('an 11 MB sticker picture says it’s over 10 MB, and isn’t sent', said && !sent, { said, sent });
+  }
   const t0 = Date.now();
   await db.click('#bskpanel [data-key="b:chest"]');
   await db.waitForSelector('#bstickers .bstk');
@@ -107,7 +113,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('the second table\'s board starts empty', !(await db.$('#bmaps img')) && !(await db.$('#bstickers .bstk')));
   await db.click('#bscbtn'); await db.waitForSelector('#bscpanel [data-sc="askload"]');
   await db.click('#bscpanel [data-sc="askload"]');
-  ok('Load asks first (it replaces the board)', await db.isVisible('#bscpanel [data-sc="load"]') && /replaces this board/.test(await db.textContent('#bscpanel')));
+  ok('Load asks first (it replaces what’s on the map)', await db.isVisible('#bscpanel [data-sc="load"]') && /replaces what’s on the map now/.test(await db.textContent('#bscpanel')));
   await db.click('#bscpanel [data-sc="load"]');
   await mapIn(db).catch(() => {}); await db.waitForFunction(() => document.querySelectorAll('#bstickers .bstk').length === 2, null, { timeout: 8000 }).catch(() => {});
   ok('…loaded: the map and both stickers arrive', !!(await db.$('#bmaps img')) && await db.$$eval('#bstickers .bstk', e => e.length) === 2);

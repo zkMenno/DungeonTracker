@@ -34,7 +34,9 @@ verify = lambda rid: req('PATCH','/api/collections/characters/records/'+rid,{'ve
 # The D&D Beyond proxy needs a signed-in user. Each account adds its own copy of a character; the server sets the
 # campaign and refuses doubles, trackers for someone else and self-verification.
 (ta,ia),(tb,ib),(tc,ic) = user('alice'), user('bob'), user('carol')
-s,d = req('GET','/api/ddb/900000002',tok=ta); check('proxy fetches D&D Beyond for a signed-in user', s==200 and d['data']['name'])
+# #438: only for an account with a character record of that id (the id is in every share link, and the raw answer
+# holds the paid rules text a shared sheet hides). Checked before any fetch.
+s,_ = req('GET','/api/ddb/900000002',tok=ta); check('proxy refuses a signed-in user who hasn\'t added that character (403)', s==403)
 s,_ = req('GET','/api/ddb/900000002'); check('proxy refuses anonymous', s==401)
 # A subclass's always-prepared spells (ddb_utils.js alwaysPrepared): the invented Life Domain answer (fixtures/ddb/
 # always-prepared/1103-3.json); only digits and a level 1-20, nothing else reaches D&D Beyond; a missing answer fails.
@@ -52,12 +54,16 @@ s,d = req('GET','/api/ddb/spells/1103/4',tok=ta); check('…and asked again, sti
 mk = lambda tok, owner, ddb, vis, extra={}: req('POST','/api/collections/characters/records',dict({'ddb_id':ddb,'owner':owner,'pack':'bare','data':{'id':ddb},'visibility':vis,'campaign':'FAKE'},**extra),tok)
 
 s,wa = mk(ta,ia,900000002,'private'); check('alice adds Pip', s==200)
+s,d = req('GET','/api/ddb/900000002',tok=ta); check('proxy fetches D&D Beyond for the owner of that character', s==200 and d['data']['name'])
 C1 = wa.get('campaign'); check('server sets the campaign from D&D Beyond, not the browser', C1 and C1 != 'FAKE')
 s,wb = mk(tb,ib,900000002,'private'); check('bob adds Pip too: his own, separate tracker', s==200 and wb['id'] != wa['id'])
 s,_  = mk(ta,ia,900000002,'private'); check('alice can\'t add the same character twice', s>=400)
 s,_  = mk(tb,ia,900000001,'private'); check('bob can\'t create a tracker for alice', s>=400)
 s,_  = mk(ta,ia,900000001,'party',{'verified':True}); check('nobody can mark themselves verified', s>=400)
 s,hb = mk(tb,ib,900000001,'party'); check('bob adds Corwin, shared with the party', s==200 and hb.get('campaign')==C1)
+s,_ = req('GET','/api/ddb/900000001',tok=ta); check('alice, in the same party, still can\'t read Corwin\'s D&D Beyond answer (403)', s==403)
+s,_ = req('GET','/api/ddb/900000001',tok=tb); check('…bob, who added him, can', s==200)
+s,_ = req('GET','/api/ddb/900000001',tok=SU); check('…a superuser can\'t either (no character record of its own)', s==403)
 s,tc_ = mk(tc,ic,900000003,'party'); check('carol adds Kestra (not in Saltreach Crossing)', s==200 and tc_.get('campaign')!=C1)
 # units (metric / imperial, pb_migrations/1763100000_units.js): the account's default and one character's own choice,
 # each set by its owner only, and only to the two known values
@@ -237,6 +243,33 @@ s,_ = req('POST','/api/crons/hourly-cleanup',{},SU); check('the hourly clean-up 
 s,x = req('GET','/api/collections/users/records/'+ib,tok=tb); check('…and keeps password accounts', s==200)
 s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'visibility':''},ta)
 s,x = req('GET','/api/collections/characters/records/'+wa['id'],tok=ta); check('an empty sharing choice means private', x['visibility']=='private')
+# ── #458: a D&D Beyond answer without the character in it is refused, never saved ─────────────────────────────
+# D&D Beyond answering 200 with no character (data missing, empty, or another character's) is written into the
+# saved-answers folder the server reads (DDB_FIXTURES), as tools/test/web/recheck.py does; the files go at the end.
+import os, copy
+FX = os.environ.get('DDB_FIXTURES') or os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'ddb')
+good = json.load(open(os.path.join(FX, '900000002.json')))
+def answer(cid, a): json.dump(a, open(os.path.join(FX, '%d.json' % cid), 'w'))
+def pip(cid): a = copy.deepcopy(good); a['data']['id'] = cid; return a
+EMPTY = [{'id':0,'success':True,'message':'','data':None}, {'success':True}, {'success':True,'data':{}}, pip(900000001)]
+td, idd = user('dana')
+try:
+    for n, a in enumerate(EMPTY):
+        answer(900000051 + n, a)
+        s,x = mk(td, idd, 900000051 + n, 'private')
+        s2,l = req('GET','/api/collections/characters/records?filter='+urllib.parse.quote('ddb_id=%d' % (900000051 + n)),tok=SU)
+        check('#458: adding a character D&D Beyond answers without it (%s) is refused with a message, nothing stored'
+              % ['data null','no data','data empty','another character'][n], s==400 and x.get('message') and s2==200 and l['totalItems']==0)
+    # a character added while D&D Beyond answered normally, then the answer comes back empty
+    answer(900000055, pip(900000055)); s,dc = mk(td, idd, 900000055, 'private'); check('#458: dana adds a character', s==200)
+    camp = dc.get('campaign')
+    answer(900000055, EMPTY[0])
+    s,x = req('GET','/api/ddb/900000055',tok=td); check('#458: the first open or Sync gets a 400 with a message, not an empty sheet', s==400 and x.get('message'))
+    s,x = req('POST','/api/ddb/campaign/'+dc.get('id',''),{},td)
+    s2,y = req('GET','/api/collections/characters/records/'+dc.get('id',''),tok=SU)
+    check('#458: the home page\'s campaign refresh is refused too, and keeps the stored campaign and name', s==400 and y.get('campaign')==camp and y.get('name')==dc.get('name'))
+finally:
+    for n in range(5): os.path.exists(os.path.join(FX, '%d.json' % (900000051 + n))) and os.remove(os.path.join(FX, '%d.json' % (900000051 + n)))
 with urllib.request.urlopen(B+'/health') as f: check('/health answers (it asks the database)', f.status==200 and f.read()==b'ok')
 print('ALL PASS' if ok else 'SOME FAILED')
 sys.exit(0 if ok else 1)

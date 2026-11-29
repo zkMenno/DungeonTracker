@@ -54,6 +54,7 @@ routerAdd("POST", "/api/board/move", (e) => {
   const at = B.access(e), b = e.requestInfo().body || {};
   const many = Array.isArray(b.many);   // several tokens at once (#347, multi-select): {table, many: [{id, x, y}]}
   if (!many && typeof b.id !== "string") throw new BadRequestError("board: bad token");
+  // a height (#479): {table, id, h} with no x or y sets the token's height; who may is who may move it
   let rec = null, why = "", fr = null, isDmOut = false;
   $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", at.t.id), isDm = !at.guest && B.dmLike(T, at.me, tx);
@@ -65,7 +66,7 @@ routerAdd("POST", "/api/board/move", (e) => {
     if (many) {   // (enemies under fog aren't in tokens: a group never has one, so it never shows where one went)
       const turns = u.turnsStale(u.turnsOf(T), Date.now()) ? null : u.turnsOf(T), who = { me: at.by, isDm };
       for (const m of b.many) { const tk = m && tokens.find(x => x.id === m.id); if (!tk) { why = "noToken"; return; } why = bu.mayMove(tk, who, turns, rec.getBool("locked")) || ""; if (why) return; }
-      let r; try { r = bu.applyMoveMany(tokens, B.J(rec, "turn"), B.J(rec, "undo"), b.many, who, turns); } catch (err) { why = "bad"; return; }
+      let r; try { r = bu.applyMoveMany(tokens, B.J(rec, "turn"), B.J(rec, "undo"), b.many, who, turns, B.J(rec, "grid")); } catch (err) { why = "bad"; return; }
       if (r.err === "nothing") return;
       if (r.err) { why = r.err; return; }
       rec.set("tokens", r.tokens); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1);
@@ -79,7 +80,7 @@ routerAdd("POST", "/api/board/move", (e) => {
       fr = B.fightRec(tx, T.id);
       const hid = B.fogOf(fr), ft = hid.t.find(x => x.id === b.id);
       if (ft) {
-        let to; try { to = bu.checkToken(Object.assign({}, ft, { x: b.x, y: b.y })); } catch (err) { why = "bad"; return; }
+        let to; try { to = bu.checkToken(Object.assign({}, ft, { x: b.x, y: b.y }), !!(B.J(rec, "grid") || {}).t); } catch (err) { why = "bad"; return; }
         ft.x = to.x; ft.y = to.y; fr.set("fogged", hid);
         const r = B.fogStep(tx, T, rec, null, fr);
         if (!r.board) tx.save(fr);   // still under fog: only the fight record changed, the players' board isn't saved at all
@@ -92,7 +93,13 @@ routerAdd("POST", "/api/board/move", (e) => {
     const who = { me: at.by, isDm };
     why = bu.mayMove(t, who, turns, rec.getBool("locked")) || "";
     if (why) return;
-    let r; try { r = bu.applyMove(tokens, B.J(rec, "turn"), B.J(rec, "undo"), b, who, turns); } catch (err) { why = "bad"; return; }
+    if (b.h != null && b.x == null && b.y == null) {
+      let r; try { r = bu.applyHeight(tokens, B.J(rec, "turn"), B.J(rec, "undo"), b.id, b.h, who, turns); } catch (err) { why = "bad"; return; }
+      if (r.err) return;   // already at that height: nothing to save
+      rec.set("tokens", r.tokens); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1);
+      tx.save(rec); return;
+    }
+    let r; try { r = bu.applyMove(tokens, B.J(rec, "turn"), B.J(rec, "undo"), b, who, turns, B.J(rec, "grid")); } catch (err) { why = "bad"; return; }
     if (r.err) { why = r.err; return; }
     rec.set("tokens", r.tokens); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1);
     // a hero lifts the fog along its path on a map with "Reveal around heroes" (#358), and the enemies there come back
@@ -136,6 +143,15 @@ routerAdd("POST", "/api/board/layout", (e) => {
       if (B.mapsIn(tx, rec.id).some(m => !m.hidden && fog[m.id])) { bad = B.TEXT.fogMoves; throw ROLLBACK; }
     }
     const before = B.J(rec, "tokens") || [];
+    // a new grid type (#480: squares, hex or none): every token, those under fog too, lands where its middle was
+    const oldGrid = B.J(rec, "grid") || bu.DEFAULT_GRID, GR = require(`${__hooks}/board_grid.js`);
+    if (grid && GR.type(grid) !== GR.type(oldGrid)) {
+      rec.set("tokens", GR.regrid(before, grid));
+      // the history's places are on the old grid: an Undo would put a token back between hexes, or half a square off a
+      // square grid, so a switch starts it afresh (a rare DM set-up step)
+      rec.set("undo", []); rec.set("redo", []);
+      const hid = B.fogOf(fr); if (fr && hid.t.length) { fr.set("fogged", Object.assign(hid, { t: GR.regrid(hid.t, grid) })); tx.save(fr); }
+    }
     if (grid) rec.set("grid", grid);
     if (b.locked != null) rec.set("locked", b.locked === true);
     if (b.place != null || b.remove != null) {
@@ -146,7 +162,7 @@ routerAdd("POST", "/api/board/layout", (e) => {
       // tokens a board holds count them
       const hid = B.fogOf(fr).t, had = (B.J(rec, "tokens") || []).concat(hid.filter(x => !(B.J(rec, "tokens") || []).some(t => t.id === x.id)));
       if (fr && hid.length) fr.set("fogged", Object.assign(B.fogOf(fr), { t: [] }));   // all of them are in had now; fogStep sorts them again
-      let tokens; try { tokens = bu.applyLayout(had, b, seated, copies); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
+      let tokens; try { tokens = bu.applyLayout(had, b, seated, copies, GR.free(grid || oldGrid)); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
       // a spell area riding on a token taken off (an aura, Find Familiar's emanation) ends with its summons, as when an
       // enemy is hidden (foesToBoard): it would otherwise float where the token was (#313, DTS-DATA-002)
       const off = had.map(t => t.id).filter(id => !tokens.some(t => t.id === id));
@@ -212,6 +228,20 @@ onRecordUpdate((e) => {
   if (e.record.getString("undo") !== was.getString("undo") || e.record.getString("redo") !== was.getString("redo") || !e.record.getString("hist") || e.record.getString("hist") === "null") {
     try { const bu = require(`${__hooks}/board_utils.js`), L = f => { try { return JSON.parse(e.record.getString(f) || "null"); } catch (_) { return null; } };
       e.record.set("hist", bu.histOf(L("undo"), L("redo"))); } catch (err) { e.app.logger().warn("board hist", "error", String(err)); }
+  }
+  e.next();
+}, "boards");
+// boards.aiming (#399, pb_migrations/1765050900_hot_indexes.js): true while an effect in fx is still being aimed ("i":
+// true), written in every save that changes fx, whichever route or hook made it, so the board-fx-aim cron
+// (board_fx_hooks.pb.js) reads only those boards. A save that leaves fx alone parses nothing.
+// (Each handler runs in its own VM: the check is board_utils.js aimingOf.)
+onRecordCreate((e) => {
+  try { e.record.set("aiming", require(`${__hooks}/board_utils.js`).aimingOf(e.record.getString("fx"))); } catch (err) { e.app.logger().warn("board aiming", "error", String(err)); }
+  e.next();
+}, "boards");
+onRecordUpdate((e) => {
+  if (e.record.getString("fx") !== e.record.original().getString("fx")) {
+    try { e.record.set("aiming", require(`${__hooks}/board_utils.js`).aimingOf(e.record.getString("fx"))); } catch (err) { e.app.logger().warn("board aiming", "error", String(err)); }
   }
   e.next();
 }, "boards");
@@ -337,7 +367,7 @@ routerAdd("POST", "/api/board/fx", (e) => {
         if (isDm && f.by !== "dm") {   // the DM places for a character seated at this table only
           try { tx.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: T.id, c: f.by }); } catch (_) { why = "fxNotYours"; return; }
         }
-        const sm = F.checkSummons(b.summons, f, () => newId("s")), r = F.place(fx, tokens, f, sm);
+        const sm = F.checkSummons(b.summons, f, () => newId("s"), B.J(rec, "grid")), r = F.place(fx, tokens, f, sm);
         if (r.err) { why = r.err; return; }
         fx = r.fx; tokens = F.numberSummons(r.tokens, sm.map(x => x.id));   // Owl, or Owl 1 and Owl 2 (#291)
       } else if (op === "hp") {
