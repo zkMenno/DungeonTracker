@@ -40,8 +40,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.goto(B + '/menno-test/900000002'); await p.waitForFunction(() => /isn’t here/.test((document.querySelector('.boot') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});
   ok('the old address shows "not here"', /isn’t here/.test(await p.textContent('.boot')));
 
-  // front page → paste a link → sign up → the character is added straight away
-  const r = await page(); await r.goto(B + '/'); await r.fill('#ql-url', 'https://www.dndbeyond.com/characters/900000001/abc'); await r.click('#quicklink button');
+  // front page (How it works, step II; the hero box went in #466) → paste a link → sign up → the character is added straight away
+  const r = await page(); await r.goto(B + '/'); await r.fill('form.ql-step input[name=url]', 'https://www.dndbeyond.com/characters/900000001/abc'); await r.click('form.ql-step button');
   await r.waitForSelector('#login'); ok('a pasted link carries over to sign-in', /add your character straight away/.test(await r.textContent('#login')));
   await r.evaluate(() => { document.querySelector('.pwbox').open = true; }); await r.fill('input[name=email]', 'pender@example.test'); await r.fill('input[name=password]', 'Passw0rd-pender'); await r.evaluate(watch.makeAccount); await r.click('#pwgo');
   await r.waitForSelector('#ustep'); await r.click('#ustep button[value=go]');

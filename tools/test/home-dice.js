@@ -319,9 +319,11 @@ withBrowser(async browser => {
       const h = await openHome(browser, base, 390, 'dark', { stay: true });
       const ctas = await h.evaluate(() => [...document.querySelectorAll('#landing .btn.cta')].map(b => b.textContent.trim()));
       check('every big gold button says the same (hero, How it works, the end, the phone bar)', ctas.length === 4 && new Set(ctas).size === 1 && ctas[0].length > 0, ctas);
-      check('the promise line sits right under the hero button, the proof line above it', await h.evaluate(() => {
-        const b = document.querySelector('.hero .btn.cta'), r = b.nextElementSibling, p = b.parentElement.previousElementSibling;
-        return !!r && r.classList.contains('risk') && r.textContent.trim().length > 0 && !!p && p.classList.contains('proof'); }));
+      // the hero (28 Nov rework, DESIGN.md §9): logo, headline, one short line, one gold button, nothing else
+      check('the hero is the headline, one short line and one gold button: no list, label, form or second link', await h.evaluate(() => {
+        const t = document.querySelector('.hero .hero-text'), lede = t.querySelector('.lede');
+        return t.querySelectorAll('a,button,input,form,ul').length === 1 && !!t.querySelector('.btn.cta') && !t.querySelector('.eyebrow')
+          && !!lede && lede.textContent.trim().split(/\s+/).length <= 30; }));
       // questions: nine closed rows that open on a tap; the same nine in the FAQPage data (no CSP: it's not run)
       const faq = await h.evaluate(() => ({ rows: [...document.querySelectorAll('.faqlist details')].map(d => ({ q: d.querySelector('summary').textContent.replace(/\u00a0/g, ' ').trim(), open: d.open })),
         data: (() => { try { return JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent); } catch (e) { return null; } })() }));
