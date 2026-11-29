@@ -440,7 +440,13 @@
     "measureOneDown": "Ruler, one square away and lower (#479)",
     "measureHex": "Ruler on a hex map (#480)",
     "measureHexOne": "Ruler on a hex map, one hex (#480)",
-    "measureFree": "Ruler with no grid: the straight line in metres (#480)"
+    "measureFree": "Ruler with no grid: the straight line in metres (#480)",
+    "measureHexUp": "Ruler on a hex map between tokens at different heights (#493): {h} is how much higher the end is",
+    "measureHexDown": "Ruler on a hex map between tokens at different heights (#493): {h} is how much lower the end is",
+    "measureHexOneUp": "Ruler on a hex map, one hex away and higher (#493)",
+    "measureHexOneDown": "Ruler on a hex map, one hex away and lower (#493)",
+    "measureFreeUp": "Ruler with no grid to a higher token: the straight line through the air, {h} m up (#493)",
+    "measureFreeDown": "Ruler with no grid to a lower token: the straight line through the air, {h} m down (#493)"
   },
   "scenes": {
     "_": [
