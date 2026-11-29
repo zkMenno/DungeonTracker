@@ -32,6 +32,9 @@ const FIX = path.join(__dirname, '..', '..', '..', 'server', 'testdata', 'vtt');
   // a file that isn't a map file
   await db.setInputFiles('#bfile', { name: 'broken.dd2vtt', mimeType: 'application/octet-stream', buffer: Buffer.from('{"format": 0.3, "image": 5}') });
   ok('a broken map file says it can\'t be read', await toasted(/can.t be read/));
+  // the 25 MB cap (Menno, 29 Nov): a file just over it is refused before it is read
+  await db.setInputFiles('#bfile', { name: 'huge.dd2vtt', mimeType: 'application/octet-stream', buffer: Buffer.alloc(25 * 1024 * 1024 + 1, 32) });
+  ok('a map file over 25 MB is refused', await toasted(/25 MB at most/));
 
   // the room
   await db.setInputFiles('#bfile', path.join(FIX, 'room.dd2vtt'));

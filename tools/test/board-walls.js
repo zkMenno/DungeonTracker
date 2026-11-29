@@ -112,5 +112,14 @@ ok('a hidden map is never revealed', F.reveal({ [M.id]: allFog }, withWalls(wall
   ok('the worst case (400 walls, 40 lights of 60 m, six heroes) stays under a fixed budget: ' + ms + ' ms in node', r && ms < 400, ms);
 }
 
+// a drag past a sealed room never looks from inside it (review of batch 2026-11-29-z): the path stops at the first wall
+{
+  const room = [[800, 300, 1200, 300], [1200, 300, 1200, 700], [1200, 700, 800, 700], [800, 700, 800, 300]].map((a, j) => ({ i: 'r00' + j, a, k: 'w' }));
+  const maps = withWalls(room), mv = [{ id: 'charaaaaaaaaaaa', x0: 6, y0: 4, x1: 13, y1: 4, sz: 1, dv: 0 }];
+  const fr = F.reveal({ [M.id]: allFog }, maps, grid, rv, mv, W.sightOf(maps, grid, [{ k: 'c', id: 'charaaaaaaaaaaa', x: 13, y: 4, sz: 1 }], {})).fog;
+  ok('a drag straight through a sealed room leaves the room fogged; both ends clear', !clearAt(fr, 1000, 500) && !clearAt(fr, 900, 400) && clearAt(fr, 650, 450) && clearAt(fr, 1350, 450),
+    [clearAt(fr, 1000, 500), clearAt(fr, 650, 450), clearAt(fr, 1350, 450)]);
+}
+
 console.log(fails ? fails + ' FAILED' : 'ALL PASS');
 process.exit(fails ? 1 : 0);

@@ -141,7 +141,7 @@ function fightRec(app, tableId) {
 function fogOf(fr) {
   const f = fr ? J(fr, "fogged") : null, obj = v => v && typeof v === "object" && !Array.isArray(v) ? v : {};
   return { t: f && Array.isArray(f.t) ? f.t.filter(x => x && typeof x.id === "string") : [], f: f && Array.isArray(f.f) ? f.f : [],
-    s: f && Array.isArray(f.s) ? f.s.filter(x => x && typeof x.id === "string") : [], mf: obj(f && f.mf), mr: obj(f && f.mr) };
+    s: f && Array.isArray(f.s) ? f.s.filter(x => x && typeof x.id === "string") : [], mf: obj(f && f.mf), mr: obj(f && f.mr), tl: obj(f && f.tl) };
 }
 // The board's whole fog and reveal settings, the hidden maps' included (the DM's view; syncFoes sorts them again)
 const fogAll = (rec, fr) => Object.assign({}, fogOf(fr).mf, J(rec, "fog") || {});
@@ -207,10 +207,18 @@ function syncFoes(app, tableId, rec, fight, fr, maps) {
     }
     rec.set("foes", foes); rec.set("tokens", tokens); rec.set("v", rec.getInt("v") + 1);
   }
+  // the lights enemies under fog carry (#481) wait with them in the DM-only list and come back with them: players read
+  // boards.tlights, so a hidden enemy's torch would tell them it is there (review of batch 2026-11-29-z)
+  const tlNow = J(rec, "tlights"), tlHad = tlNow && typeof tlNow === "object" && !Array.isArray(tlNow) ? tlNow : {};
+  const tlPub = {}, tlHid = {}, onBoard = new Set(tokens.map(t => t && t.id)), hidIds = new Set(under);
+  for (const src of [had.tl, tlHad]) for (const k of Object.keys(src)) {
+    if (onBoard.has(k)) tlPub[k] = src[k]; else if (hidIds.has(k)) tlHid[k] = src[k];
+  }
+  if (!bu.sameJson(tlHad, tlPub)) { rec.set("tlights", tlPub); rec.set("wv", rec.getInt("wv") + 1); if (!board) rec.set("v", rec.getInt("v") + 1); board = true; }
   // the stickers under fog (#352) leave the players' board in the same save (and its v goes up once)
   if (!bu.sameJson(J(rec, "stickers") || [], sk.pub)) { if (!board) rec.set("v", rec.getInt("v") + 1); rec.set("stickers", sk.pub); board = true; }
   const keep = { t: sp.hid, f: fight ? bu.foesSummary({ types: fight.types, copies: (fight.copies || []).filter(c => c && under.indexOf(c.id) >= 0) }, pics) : [], s: sk.hid,
-    mf: fogBy.hid, mr: rvBy.hid };
+    mf: fogBy.hid, mr: rvBy.hid, tl: tlHid };
   let fogChanged = false;
   if (!fr && (sk.hid.length || Object.keys(fogBy.hid).length || Object.keys(rvBy.hid).length) && dm) {   // no fight at this table yet: one (empty) to keep the DM's hidden stickers (and hidden maps' fog) in
     fr = new Record(app.findCollectionByNameOrId("foe_fights"));

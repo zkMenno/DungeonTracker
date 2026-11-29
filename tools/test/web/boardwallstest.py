@@ -144,7 +144,9 @@ fight = {'types': {'gob1': gob}, 'num': {}, 'lair': False, 'init': {}, 'copies':
 req('POST', '/api/foes/fight', {'table': T, 'fight': fight}, td)
 # Corwin at square 3,4 (middle 350, 450), 1.5 squares from the door; the goblin at 6,4 (650, 450), behind it, 4.5 m from him
 s, r = lay({'place': [{'k': 'c', 'id': ka['id'], 'x': 3, 'y': 4, 'sz': 1, 'sp': 6}, {'k': 'c', 'id': cb['id'], 'x': 2, 'y': 12, 'sz': 1, 'sp': 6}, {'k': 'f', 'id': 'wlgob', 'x': 6, 'y': 4, 'sz': 1, 'sp': 6}]})
+s, r = tlight('wlgob', {'b': 6, 'd': 12}, td); check('the DM gives the goblin a torch', s == 200 and 'wlgob' in (board().get('tlights') or {}), [s, r])
 req('POST', '/api/board/fog', {'table': T, 'fog': {MID: '*'}}, td)
+check('…the goblin under fog: players no longer read its torch on the board (review of batch 2026-11-29-z)', 'wlgob' not in (board().get('tlights') or {}), board().get('tlights'))
 s, r = req('POST', '/api/board/fog', {'table': T, 'reveal': {MID: {'m': 9, 'dv': False}}}, td)
 b = board()
 foes = lambda: {t['id'] for t in board()['tokens'] if t['k'] == 'f'}
@@ -161,6 +163,7 @@ at, ev = live.first(lambda ev: 'wlgob' in json.dumps(ev), since=t0)
 check('Corwin\'s player opens the door: the goblin behind it is back on the other player\'s board within 1 s', s == 200 and at is not None and at - t0 < 1.0, [s, str(r)[:200], at and at - t0])
 check('…in that same save, the fog behind the door cleared', ev is not None and not fogged_px(ev['record']['fog'], 650, 450), ev and ev['record'].get('fog'))
 check('…and the door reads open for everyone', wallsOf(tb)[1]['s'] == 'o' and wallsOf(G)[1]['s'] == 'o')
+check('…and the goblin\'s torch is back with it', (board().get('tlights') or {}).get('wlgob') == {'b': 6, 'd': 12}, board().get('tlights'))
 s, r = req('POST', '/api/board/undo', {'table': T}, ta); check('he undoes his tap: the door is closed again (explored fog stays clear)', s == 200 and wallsOf(td)[1]['s'] == 'c' and not fogged_px(board()['fog'], 650, 450), [s, r])
 s, r = req('POST', '/api/board/redo', {'table': T}, ta); check('…and redoes it: open', s == 200 and wallsOf(td)[1]['s'] == 'o', [s, r])
 lay({'locked': True})

@@ -299,8 +299,12 @@ function revealSeen(fog, maps, grid, rv, moves, sight) {
       const bx = ox + (Number(mv.x1) + sz / 2) * sq, by = oy + (Number(mv.y1) + sz / 2) * sq;
       if (![ax, ay, bx, by, r].every(Number.isFinite)) continue;
       const steps = Math.min(23, Math.ceil(Math.hypot(bx - ax, by - ay) / sq));
+      // the points the hero looks from: along the straight line only while no wall cuts it from the start, then the end
+      // (a drag past a sealed room never looks from inside it; review of batch 2026-11-29-z)
+      const pathWs = W.near(walls, Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by));
       for (let j = 0; j <= steps; j++) {
-        const px = steps ? ax + (bx - ax) * j / steps : bx, py = steps ? ay + (by - ay) * j / steps : by;
+        let px = steps ? ax + (bx - ax) * j / steps : bx, py = steps ? ay + (by - ay) * j / steps : by;
+        if (j && j < steps && W.blocked(pathWs, ax, ay, px, py)) { j = steps; px = bx; py = by; }
         const ws = W.near(walls, px - r, py - r, px + r, py + r);
         for (const [i, qx, qy] of around(px, py, r)) {
           if ((seeBudget.n -= ws.length + 1) < 0) break;
