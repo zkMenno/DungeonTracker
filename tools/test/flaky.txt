@@ -3,4 +3,3 @@
 # the chat that closes the issue removes the line in the same commit (CLAUDE.md "Verification loop"; #364).
 e2e-fightsaves  #486 the screen's 5 damage reached the account but its answer was lost
 combat        #487 @390 slot or Rage check under the parallel full run
-e2e-signinedges  #495 page.evaluate during signed-in.html's navigation under load, then hung to 1800 s
