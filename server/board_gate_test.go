@@ -20,6 +20,10 @@ func TestBoardGateLiveDrawing(t *testing.T) {
 		{"POST /api/board/fog", false, false},
 		{"GET /api/board/live/" + tbl + "/x", false, false},
 		{"POST /api/board/livex", false, false},
+		{"POST /api/board/door", true, false},   // #481: the table's screen opens and closes doors, a stream never
+		{"POST /api/board/walls", false, false}, // the DM's walls and lights
+		{"POST /api/board/tlight", false, false},
+		{"POST /api/board/doorx", false, false},
 	}
 	for _, c := range cases {
 		if got := tabletOK.MatchString(c.req); got != c.tablet {
