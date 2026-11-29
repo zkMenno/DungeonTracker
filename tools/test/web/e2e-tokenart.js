@@ -70,7 +70,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
   })));
   // fit the board to all tokens, the way a phone first sees it
   await a.evaluate(() => { const b = document.querySelector('[data-act="fit"],#bfit'); if (b) b.click(); });
-  await a.waitForTimeout(400);   // (the fit glides 250 ms; a screenshot moment, not a state to wait on)
+  await watch.still(a);   // (the fit glides 250 ms)
   const s = await seen();
   ok('the goblins show the humanoid icon', s.gobc1 && s.gobc1.look === 'humanoid' && s.gobc2 && s.gobc2.look === 'humanoid', s);
   ok('the skeleton shows the undead icon', s.skec1 && s.skec1.look === 'undead', s.skec1);
@@ -84,7 +84,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
   ok('the copy badge is readable on a phone (≥ 9 px high)', bw >= 9, bw);
   await a.evaluate(() => { const e = document.querySelector('#bempty'); if (e) e.style.visibility = 'hidden'; });   // ("no map yet" sits over the tokens; screenshot only)
   await a.screenshot({ path: OUT + '/tokenart-phone-light.png' });
-  await a.emulateMedia({ colorScheme: 'dark' }); await a.waitForTimeout(150);
+  await a.emulateMedia({ colorScheme: 'dark' }); await watch.still(a);
   await a.screenshot({ path: OUT + '/tokenart-phone-dark.png' });
 
   // the DM's board shows the same

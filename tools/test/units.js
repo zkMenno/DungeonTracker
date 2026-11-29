@@ -42,4 +42,17 @@ withBrowser(async browser => {
     cv[0] === 'Range 20/60 ft' && cv[1] === '30 ft' && cv[2] === 'a 5-ft reach' && cv[3] === '67 feet' && cv[4] === '230 lb' && cv[5] === '0.5 lb' && cv[6] === '1 mile' && cv[7] === '2 m² and 5 mm', cv);
   check('no page errors', !p.errs.length, p.errs);
   await p.close2();
+  // #285: ☰ shut and opened again before its close had finished (a phone's 170 ms fold, a laptop's fade) opened
+  // straight into Units, so the next tap on Units shut it; on a laptop the fade's end then hid the reopened menu.
+  for (const w of [390, 1280]) {
+    const q = await openSheet(browser, 'trial-brute', w);
+    await q.evaluate(() => toggleMenu()); await q.click('#menubox [data-act=menuview][data-v=units]'); await q.waitForSelector('#menubox .unitspick');
+    await q.evaluate(() => { toggleMenu(); toggleMenu(); });   // shut, then open again at once
+    const at = await q.evaluate(() => ({ view: menuView, pick: !!document.querySelector('#menubox .unitspick') }));
+    await q.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#menubox')), null, { timeout: 3000 }).catch(() => {});
+    const after = await q.evaluate(() => ({ open: menuOpen, hidden: document.querySelector('#menubox').hidden }));
+    check(w + ' px: ☰ opened again while still closing starts at its main list, not in Units', at.view === 'main' && !at.pick, at);
+    check(w + ' px: …and stays shown once the close would have ended', after.open && !after.hidden, after);
+    await q.close2();
+  }
 });
