@@ -12,16 +12,20 @@
 // are there from the start). window.__sheetBooted is set once it ran.
 (async () => {
   const me = document.currentScript, pack = me.dataset.pack, id = me.dataset.id;
-  window.withV = p => p;
+  // the address with the build's ?v= the page already preloads (build.js ENGINE_PRELOAD), as try-boot.js does: without
+  // it every test sheet fetched the engine twice (700 KB more per page through the one-thread test server) and its
+  // load waited for both, which under a full run took roll-card's fixture past the 8 s goto (#233)
+  window.withV = p => { const l = [...document.querySelectorAll('link[rel=preload][as=script]')].find(x => x.getAttribute('href').split('?')[0] === p);
+    return l ? l.getAttribute('href') : p; };
   // a test may set its own window.SHEET first (an init script: a shared sheet, a copy…): that one stays
   if (!window.SHEET) window.SHEET = { trial: true, mine: true, partyLog: false, character: { id }, async pull() { throw new Error('test sheet: no sync'); } };
   const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok;
     s.onerror = () => no(new Error('load ' + src)); document.body.appendChild(s); });
-  await load('/engine/themes.js'); await load('/engine/classes.js');
+  await load(withV('/engine/themes.js')); await load(withV('/engine/classes.js'));
   // the page's own <script id="pack"> (empty in lib.js's sheets) may hold another pack a test put there: it ran as the
   // page was read (a pack only defines PACK), so the pack file is loaded only when PACK isn't there yet
   if (typeof PACK === 'undefined') await load('/packs/' + pack + '.js');
-  await load('/engine/main.js');
+  await load(withV('/engine/main.js'));
   if (typeof FEATURES === 'object') FEATURES.throwDice = false;
   if (window.d3Load) window.d3Load();   // three.js now, not at the first roll (see above)
   window.__sheetBooted = true;
