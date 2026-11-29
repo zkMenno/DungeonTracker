@@ -333,7 +333,13 @@
     "measureOneDown": "1.5 m (1 square, {h} m down)",
     "measureHex": "{m} m ({n} hexes)",
     "measureHexOne": "1.5 m (1 hex)",
-    "measureFree": "{m} m"
+    "measureFree": "{m} m",
+    "measureHexUp": "{m} m ({n} hexes, {h} m up)",
+    "measureHexDown": "{m} m ({n} hexes, {h} m down)",
+    "measureHexOneUp": "1.5 m (1 hex, {h} m up)",
+    "measureHexOneDown": "1.5 m (1 hex, {h} m down)",
+    "measureFreeUp": "{m} m ({h} m up)",
+    "measureFreeDown": "{m} m ({h} m down)"
   },
   "scenes": {
     "button": "Scenes",
