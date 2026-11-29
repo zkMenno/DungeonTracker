@@ -147,6 +147,7 @@ else echo "(esc-lint skipped: run npm install once)"; fail=1; fi
 # shared rolling's dice, input checks and feed trim (server/pb_hooks/table_utils.js), without a server
 node tools/test/table-utils.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 node tools/test/board-utils.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+node tools/test/board-minis.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # minis mode's true-scale maths (#478)
 node tools/test/bg-remove.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # Remove background, the cut-out (#278 job 3)
 node tools/test/board-fx.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # map mode phase 2: spell areas and summons (#256)
 node tools/test/store-clean.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # the store clean-up drops every kind of counter (#313)
@@ -229,9 +230,11 @@ listening(){ (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 if [ "$part" = sheets ]; then :
 elif [ "$part" = stress ] && [ -x "$PB_BIN" ]; then
   # Its own fresh server, reading D&D Beyond from the stand-in that stress.py starts on DDB_STUB_PORT (slow, broken and
-  # oversized answers besides the saved fixtures), so DDB_FIXTURES is left out for it.
+  # oversized answers besides the saved fixtures), so DDB_FIXTURES is left out for it. Made as every test server is first
+  # (reset with fixtures: the password-only test superuser signs in), then started again on the same database without
+  # the saved answers, pointed at the stand-in, as ddbbusytest does (#472: a plain reset left stress.py no superuser).
   step "server for the stress tests (fresh database, D&D Beyond stand-in on port ${DDB_STUB_PORT:-8097})"
-  ( unset DDB_FIXTURES; export DDB_URL=http://127.0.0.1:${DDB_STUB_PORT:-8097}; bash tools/devserver.sh reset >/dev/null ) && echo started || { echo "SOMETHING FAILED (server)"; exit 1; }
+  bash tools/devserver.sh reset fixtures >/dev/null && ( unset DDB_FIXTURES; export DDB_URL=http://127.0.0.1:${DDB_STUB_PORT:-8097}; bash tools/devserver.sh >/dev/null ) && echo started || { echo "SOMETHING FAILED (server)"; exit 1; }
   t stress "stress (concurrent saves, rolls, turn order, limits, D&D Beyond slow and broken)" python3 tools/test/web/stress.py "$B"
   [ -f "${PB_PID:-/tmp/pb.pid}" ] && kill "$(cat "${PB_PID:-/tmp/pb.pid}")" 2>/dev/null
 elif [ -x "$PB_BIN" ]; then
@@ -326,7 +329,7 @@ elif [ -x "$PB_BIN" ]; then
   t accountdeletetest "deleting an account needs a fresh emailed code (server: refused without, one delete per code, superuser as before; #453)" python3 tools/test/web/accountdeletetest.py "$B"
   t signuptest "sign-up shows no one's account (a used and an unused address answer alike; #45)" python3 tools/test/web/signuptest.py "$B"
   t oauthtest "outside logins (OAuth2 against a fake provider)" python3 tools/test/web/oauthtest.py "$B"
-  [ "$part" = server ] || for n in e2e e2e-items e2e-boardtab e2e-party e2e-codes e2e-shared e2e-copy e2e-offline errorreporttest e2e-slowfirst e2e-signout e2e-signinedges e2e-signinpolish e2e-a11ypages e2e-switchacct e2e-merge e2e-look e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-hproll e2e-dm e2e-enemies e2e-foepic e2e-bgremove e2e-tokenart e2e-monstericons e2e-monstericons-2 e2e-npcicons e2e-itemicons e2e-tables e2e-turns e2e-typedroll e2e-dminit e2e-board e2e-join e2e-boardhp e2e-privseat e2e-boarddraw e2e-boardnames e2e-foevis e2e-boardfog e2e-hiddenrolls e2e-boardscenes e2e-extras e2e-campaigns e2e-verifyparty e2e-sync e2e-sync-elsewhere e2e-retry e2e-notequeue e2e-signin-save e2e-addlimit e2e-adderrors e2e-pets e2e-install e2e-admin e2e-adminart e2e-worstcase e2e-theirdice e2e-legal e2e-export e2e-device e2e-help e2e-helppage e2e-signedin e2e-security e2e-ux e2e-portrait e2e-sweep e2e-home320 e2e-dmtabs e2e-dmoverview e2e-boardreveal e2e-unhideturns e2e-seatdata e2e-aim e2e-board-turns e2e-boardcover e2e-boardfx e2e-boardroles e2e-boardbar e2e-codmscreen e2e-boardtokens e2e-boardflip e2e-accountux e2e-boardfront e2e-fightsaves e2e-battery; do t "$n" "web $n" node "tools/test/web/$n.js" "$B"; done
+  [ "$part" = server ] || for n in e2e e2e-items e2e-boardtab e2e-party e2e-codes e2e-shared e2e-copy e2e-offline errorreporttest e2e-slowfirst e2e-signout e2e-signinedges e2e-signinpolish e2e-a11ypages e2e-switchacct e2e-merge e2e-look e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-hproll e2e-dm e2e-enemies e2e-foepic e2e-bgremove e2e-tokenart e2e-monstericons e2e-monstericons-2 e2e-npcicons e2e-itemicons e2e-tables e2e-turns e2e-typedroll e2e-dminit e2e-board e2e-join e2e-boardhp e2e-privseat e2e-boarddraw e2e-boardnames e2e-foevis e2e-boardfog e2e-hiddenrolls e2e-boardscenes e2e-extras e2e-campaigns e2e-verifyparty e2e-sync e2e-sync-elsewhere e2e-retry e2e-notequeue e2e-signin-save e2e-addlimit e2e-adderrors e2e-pets e2e-install e2e-admin e2e-adminart e2e-worstcase e2e-theirdice e2e-legal e2e-export e2e-device e2e-help e2e-helppage e2e-signedin e2e-security e2e-ux e2e-portrait e2e-sweep e2e-home320 e2e-dmtabs e2e-dmoverview e2e-boardreveal e2e-unhideturns e2e-seatdata e2e-aim e2e-board-turns e2e-boardcover e2e-boardfx e2e-boardroles e2e-boardbar e2e-codmscreen e2e-boardtokens e2e-boardflip e2e-boardminis e2e-accountux e2e-boardfront e2e-fightsaves e2e-battery; do t "$n" "web $n" node "tools/test/web/$n.js" "$B"; done
   [ "$part" = server ] || t e2e-handouts "web e2e-handouts (a handout reaches every seated screen within 1 s; the DM journal never does; #339)" node tools/test/web/e2e-handouts.js "$B"
   # after the browser tests: it uses up much of this address's 20 tries in 10 minutes at notes with screenshots
   t feedbacktest "feedback screenshots and the staff workbench (server: signed in only, no metadata, staff-only reads, statuses, 90 days; #188)" python3 tools/test/web/feedbacktest.py "$B"
