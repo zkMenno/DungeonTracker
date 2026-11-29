@@ -275,11 +275,17 @@ onRecordRequestOTPRequest((e) => {
   // A to Z lowercased only, as server/email_case.go and SQLite's lower() do, so a new account is found again as typed (#451)
   const email = String((e.requestInfo().body || {}).email || "").trim().replace(/[A-Z]/g, c => c.toLowerCase());
   // an account saved with capitals: PocketBase's exact lookup missed it, so it isn't made a second time below (#451)
+  // PocketBase reads the address under any spelling ("Email", "e_mail", "E-MAIL") and any application/json… type, but
+  // this hook (and its mail budget) only under "email": anything else is refused, the same for every address, so a
+  // code can't go out uncounted and the answer can't tell who has an account (#501 item 3 and its review). The app
+  // always sends "email"; server/email_case.go renames "Email" or "EMAIL" to it first.
+  if (!email) throw new BadRequestError("{{plain:server.account.thatDoesnTLook}}");
   if (!e.record && email) e.record = require(`${__hooks}/mail_utils.js`).findAnyCase(email);
-  if (email) {
+  const budgetAddr = email;
+  if (budgetAddr) {
     // the email budget (mail_utils.js allowMail): per address (normalised), per day for everyone, new addresses per
     // hour. Anyone can ask codes for any address, so a full address can hold up a stranger's sign-in for an hour.
-    const why = require(`${__hooks}/mail_utils.js`).allowMail(email, !!(e.record && e.record.verified()));
+    const why = require(`${__hooks}/mail_utils.js`).allowMail(budgetAddr, !!(e.record && e.record.verified()));
     // one answer whether or not the account has a password, so it doesn't show which accounts exist (Menno, 31 Oct)
     if (why === "address") throw new TooManyRequestsError("{{plain:server.ddb.tooManyCodes}}");
     if (why) throw new TooManyRequestsError("{{plain:server.ddb.mailBusy}}");

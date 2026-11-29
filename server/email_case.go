@@ -9,7 +9,8 @@
 // pb_hooks/mail_utils.js). Only the users collection's request-otp and auth-with-password, matched by pattern (the
 // collection's id and any letter case reach the same routes, as for otpTries). A password sign-in's identity is
 // lowercased only when it holds an "@": usernames are left as typed. JSON and form bodies; anything else goes on as
-// it came (PocketBase answers it as before). Checked by server/email_case_test.go and tools/test/web/emailcasetest.py.
+// it came (PocketBase answers it as before). A JSON key in another letter case ("Email") is renamed to the exact one,
+// so the mail budget counts it (#501 item 3). Checked by server/email_case_test.go and tools/test/web/emailcasetest.py.
 package main
 
 import (
@@ -44,6 +45,9 @@ func emailCase(e *core.RequestEvent) error {
 		return e.Next() // too big or cut off: PocketBase's own answer
 	}
 	out := normaliseSignIn(e.Request.Header.Get("Content-Type"), raw, field)
+	if out == nil {
+		return e.BadRequestError("Send the address once.", nil)
+	}
 	e.Request.Body = &router.RereadableReadCloser{ReadCloser: io.NopCloser(bytes.NewReader(out))}
 	e.Request.ContentLength = int64(len(out))
 	e.Request.Header.Set("Content-Length", strconv.Itoa(len(out)))
@@ -66,8 +70,9 @@ func lowerAddr(field, v string) string {
 	return v
 }
 
-// normaliseSignIn returns the body with field's text value trimmed and lowercased (lowerAddr). A body it can't read,
-// or without that field as text, comes back unchanged.
+// normaliseSignIn returns the body with field's text value trimmed and lowercased (lowerAddr), under the exact key
+// field even when it came as "Email" or "IDENTITY" (JSON only: PocketBase reads form keys exactly). A body it can't
+// read, or without that field as text, comes back unchanged; a JSON body with the field twice in different case, nil.
 func normaliseSignIn(contentType string, body []byte, field string) []byte {
 	mt, _, _ := mime.ParseMediaType(contentType)
 	switch mt {
@@ -76,11 +81,24 @@ func normaliseSignIn(contentType string, body []byte, field string) []byte {
 		if json.Unmarshal(body, &obj) != nil {
 			return body
 		}
+		// the key in any letter case, as PocketBase's own reading takes it ("Email" fills its email): renamed to the exact
+		// key, so the hooks that read body.email (the mail budget in pb_hooks/ddb.pb.js) see the same address PocketBase
+		// mails (#501 item 3). Two such keys ("email" and "EMAIL") are refused: which one PocketBase takes is a guess.
+		key, n := "", 0
+		for k := range obj {
+			if strings.EqualFold(k, field) {
+				key, n = k, n+1
+			}
+		}
+		if n > 1 {
+			return nil
+		}
 		var s string
-		if v, ok := obj[field]; !ok || json.Unmarshal(v, &s) != nil {
+		if n == 0 || json.Unmarshal(obj[key], &s) != nil {
 			return body
 		}
 		enc, _ := json.Marshal(lowerAddr(field, s))
+		delete(obj, key)
 		obj[field] = enc
 		out, err := json.Marshal(obj)
 		if err != nil {
