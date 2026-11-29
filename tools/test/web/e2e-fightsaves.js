@@ -4,7 +4,8 @@
 // damage on another enemy was put back without a word. Each check failed before its fix:
 //   • The screen's save of Goblin 2's 5 damage is held on its way while the DM hits Goblin 1 for 3 on the board: once
 //     it lands, Goblin 1 is still at 17 of 20 on the account and on the screen, and Goblin 2 at 15.
-//   • (#501 item 5) A save whose answer was lost, sent again from a new tab, keeps its first sender id: 5 damage once.
+//   • (#501 item 5) A save whose answer was lost, sent again from a new tab, keeps its first sender id: 5 damage once;
+//     but while the first tab is still open, the new tab sends under its own id (the review's two-open-tabs case).
 //   • A screen that meets the account's fight for the first time (fightOpen's merge with this device's own copy)
 //     sends the version it read: a board hit landing before that save keeps its damage too.
 // Screenshot: fightsaves-screen.png in $OUT.
@@ -97,7 +98,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
         if (list.length === 1) { const a = await r.fetch(); reached(a.status()); return r.abort('connectionreset'); }
         if (hold) return r.abort('failed'); r.continue(); });
       return { atAccount }; };
-    const within = (pr, ms) => Promise.race([pr, new Promise(res => setTimeout(() => res('not within ' + ms + ' ms'), ms))]);
+    const within = (pr, ms) => { let t; return Promise.race([pr, new Promise(res => { t = setTimeout(() => res('not within ' + ms + ' ms'), ms); })]).finally(() => clearTimeout(t)); };
     const g2 = await hpOf('gobc2'), sent3 = [], { atAccount: at3 } = await lost(d, sent3);
     await d.evaluate(() => document.querySelectorAll('.foerow .foehead')[1].click());   // Goblin 2
     await d.fill('#foeamt', '5'); await d.click('[data-foehurt]');
@@ -127,7 +128,23 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
     ok('…a new tab sends it again under the first tab\'s sender id', b4.src === sent4[0].src && b4.v === sent4[0].v, [sent4[0].src, b4.src, sent4[0].v, b4.v]);
     ok('…and Goblin 2 lost 5 once, not twice', await hpOf('gobc2') === g4 - 5, [g4, await hpOf('gobc2')]);
     ok('…and the change is sent: nothing unsent is left', await watch.until(n, () => !Object.values((JSON.parse(localStorage.getItem('dm-foes-sync') || '{}').f) || {}).some(x => x.dirty)));
-    ok('no page errors', !d.errs.length && !db.errs.length && !n.errs.length, d.errs.concat(db.errs, n.errs));
+
+    // ── 5. …but while the first tab is still open with its change unsent, a new tab keeps its own id (review of #501
+    // item 5): the first tab goes on sending under its id, and the server would skip its later changes for the second
+    await dmTab(n, 'combat'); await n.waitForFunction(() => document.querySelectorAll('.foerow').length >= 2, null, { timeout: 15000 });
+    const sent5 = [], { atAccount: at5 } = await lost(n, sent5, true);
+    await n.evaluate(() => document.querySelectorAll('.foerow .foehead')[1].click());   // Goblin 2
+    await n.fill('#foeamt', '2'); await n.click('[data-foehurt]');
+    const st5 = await within(at5, 15000);
+    ok('(the open tab\'s hit reached the account, its answer lost, its change still unsent)', st5 === 200 && await dirty(n), [st5, await dirty(n)]);
+    const m = await page();
+    const resent5 = m.waitForRequest(r => /\/api\/foes\/fight$/.test(r.url()) && r.method() === 'POST', { timeout: 20000 });
+    await m.goto(B + '/dm.html'); await m.waitForSelector('#dmturns', { state: 'attached' });
+    const r5 = await resent5, b5 = r5.postDataJSON(); await r5.response();
+    const own5 = await m.evaluate(() => sessionStorage.getItem('dm-foes-src'));
+    ok('…a new tab, the first still open, sends under its own id', b5.src !== sent5[0].src && b5.src === own5, [sent5[0].src, b5.src, own5]);
+    await n.unroute('**/api/foes/fight');
+    ok('no page errors', !d.errs.length && !db.errs.length && !n.errs.length && !m.errs.length, d.errs.concat(db.errs, n.errs, m.errs));
     await call('/api/tables/delete', { table: tid });
   } catch (e) { process.exitCode = 1; console.log('FAIL ' + (e && e.stack || e)); }
   finally { await b.close(); }
