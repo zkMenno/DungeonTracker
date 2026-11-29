@@ -500,7 +500,8 @@ function tlight(e) {
 function size(e) {
   const b = e.requestInfo().body || {};
   let sz; try { sz = bu.checkSize(b); } catch (err) { throw new BadRequestError(String(err.message || err)); }
-  const set = t => { const nt = Object.assign({}, t, { sz: sz.sz }); if (sz.ti) nt.ti = true; else delete nt.ti; return nt; };
+  // on hex the token keeps its middle's hex (#500: keeping its top-left left it between hexes)
+  const set = (t, grid) => { const nt = Object.assign({}, t, { sz: sz.sz }, require(`${__hooks}/board_grid.js`).resized(t, sz.sz, grid)); if (sz.ti) nt.ti = true; else delete nt.ti; return nt; };
   return editToken(e, b, set, null);
 }
 
@@ -514,7 +515,7 @@ function flip(e) {
 
 // A change to one token by whoever may size it (#347, shared with the flip since #411): the DM and the co-DM any token
 // (one under fog too, in the fight record; no history there, as players don't know it), its owner their own while
-// the map isn't locked. set(t) → the changed token. hist: put it in the shared history (a flip; a size isn't).
+// the map isn't locked. set(t, grid) → the changed token. hist: put it in the shared history (a flip; a size isn't).
 function editToken(e, b, set, hist) {
   const at = access(e);
   if (at.guest) throw new NotFoundError("{{plain:server.table.notThere}}");
@@ -531,7 +532,7 @@ function editToken(e, b, set, hist) {
       fr = fightRec(tx, T.id);
       const hid = fogOf(fr), j = hid.t.findIndex(x => x.id === b.id);
       if (j < 0) { why = "noToken"; return; }
-      hid.t[j] = set(hid.t[j]);
+      hid.t[j] = set(hid.t[j], J(rec, "grid") || bu.DEFAULT_GRID);
       fr.set("fogged", hid); tx.save(fr); return;
     }
     if (i < 0) { why = "noToken"; return; }
@@ -548,7 +549,7 @@ function editToken(e, b, set, hist) {
         if (no) { why = no; return; }
       }
     }
-    const nt = set(t);
+    const nt = set(t, J(rec, "grid") || bu.DEFAULT_GRID);
     if (bu.sameJson(nt, t)) return;
     const next = tokens.slice(); next[i] = nt;
     if (hist) {
