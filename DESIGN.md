@@ -121,3 +121,27 @@ every speed, a tap still skips to the result, and reduced motion plays none of t
 - Look at it the next day, and at slow speed (DevTools Animations at 10 %).
 - Every visual change: the worst-case data run, phone and laptop width, light and dark.
 - Screenshots go to Menno only for big visual changes (10 Nov); the rest is proven by tests.
+
+## 9. Public pages: the front page (Menno, 28 Nov 2026)
+
+From Google's gemini-frontend-design skill, kept as the `landing-hero-design` skill; this file wins where they differ.
+The front page has to work for one visitor, on a phone, mid-scroll, who has never heard of us.
+
+- **The hero is one column:** the stacked logo big, the headline, one or two lines (about 25 words at most), one gold
+  button. The proof video sits under it as the stage. No split layout, no list, no second link or form in the hero.
+- **One primary button per section.** Second ways in (the sample character, pasting a link) get a section of their
+  own further down. Choices between options are toggles or tabs, not rows of buttons.
+- **No small labels above or under headings** (no eyebrows, no all-caps kickers) and no decorative chips or badges.
+  A section starts with its heading. Numbering only for real steps (How it works keeps I, II, III).
+- **No cards in a grid for features:** open items (a picture, a heading, a sentence), separated by space. No emoji
+  as icons, no cards inside cards, no hover lift on things you can't click.
+- **Type:** on the front page the Alegreya family does the work (Alegreya SC for headings, Alegreya for text). IBM
+  Plex Mono only where it reads as data (dice notation, numbers); Pirata One only for its flourish. Body text keeps
+  one size for every paragraph and list; nothing under 13 px on the first screen.
+- **Copy:** lead with what the player gets, not the spec. No filler words (seamless, elevate, unlock), no stacked
+  adjectives, no headline split over a line break, no em dashes in new copy.
+- **Pictures:** our own art or SVG; never a guessed outside image link. A picture not made yet is a dashed picture
+  slot that says what it will show (`.artslot`, prompts in the project doc `claude/landing-art-prompts.md`); slots
+  don't go live. 🟡 Mind the launch plan: TTRPG Reddit dislikes AI art, so check which pictures go out at launch.
+- **Before calling it done:** screenshots at 390 × 844 and 1280 px, first screen and scrolled, nothing cut off or
+  overlapping.
