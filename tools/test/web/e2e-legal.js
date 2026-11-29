@@ -101,6 +101,17 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const before = mailed().length; await p.click('#delsend'); await p.waitForSelector('#delcode');
   let code = ''; for (let i = 0; i < 40 && !code; i++) { const m = mailed(); if (m.length > before) code = (/Subject: \D*(\d{6})/.exec(m[m.length - 1]) || [])[1] || ''; if (!code) await new Promise(r => setTimeout(r, 250)); }
   ok('…Email me a code sends one to the account\'s address', !!code);
+  // "No, keep my account" on the last question drops the permit the code gave (#501 item 1): a delete straight after
+  // it is refused, and the account is still there
+  await p.fill('#delcode', code); await p.click('#delgo'); await p.waitForSelector('#delyes');
+  const kept = p.waitForResponse(r => r.url().endsWith('/api/account/keep'));
+  await p.click('#delno2'); await kept;
+  const after = await p.evaluate(async id => { try { await pb.collection('users').delete(id); return 'deleted'; } catch (e) { return e.status; } }, uid);
+  ok('"No, keep my account" drops the delete permit at once (#501)', after === 400, after);
+  // a fresh code for the real delete below
+  await p.click('#delacct'); await p.fill('#delname', await p.evaluate(() => pb.authStore.record.username));
+  const before2 = mailed().length; await p.click('#delsend'); await p.waitForSelector('#delcode');
+  code = ''; for (let i = 0; i < 40 && !code; i++) { const m = mailed(); if (m.length > before2) code = (/Subject: \D*(\d{6})/.exec(m[m.length - 1]) || [])[1] || ''; if (!code) await new Promise(r => setTimeout(r, 250)); }
   await p.fill('#delcode', code); await p.click('#delgo'); await p.waitForSelector('#delyes'); await p.click('#delyes'); await p.waitForSelector('#landing:not([hidden])');
   const su = (await watch.su(B));
   // how many records of a collection match a filter (as the superuser)

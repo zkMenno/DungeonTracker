@@ -124,6 +124,15 @@ routerAdd("POST", "/api/account/confirm", (e) => {
   return e.json(200, { ok: true, purpose: st.purpose, email: rec.email(), token: rec.newAuthToken(), record: rec });
 }, $apis.requireAuth("users"));
 
+// POST /api/account/keep → {ok}
+// "No, keep my account" on the last delete question: the permit a confirmed "delete" code gave (del-ok, below) goes at
+// once. Before, it stayed for the rest of its 10 minutes, so whoever held the phone after the owner said no could still
+// delete (#501 item 1, review of #453). Always answers ok: there may be no permit (it expired, or none was asked).
+routerAdd("POST", "/api/account/keep", (e) => {
+  $app.store().remove("del-ok:" + e.auth.id);
+  return e.json(200, { ok: true });
+}, $apis.requireAuth("users"));
+
 // ── Deleting an account needs a fresh emailed code ──────────────────────────────────────────────────────────
 // Break-it A3 on #436 (#453, Menno said yes 28 Nov): the delete needed only the username, which is on screen, and two
 // taps, so anyone holding an unlocked, signed-in phone for a minute could delete everything for good. Now a player's

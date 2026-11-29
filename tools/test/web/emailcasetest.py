@@ -85,4 +85,42 @@ E = 'Élise' + t + '@Example.test'
 s, te, ce, _ = code_signin(E)
 s2, te2, _, _ = code_signin(E, ce)
 check('an address with an accented capital: signs in, and again as typed, to one account', bool(te) and bool(te2) and accounts(E) == 1, [s, s2, accounts(E)])
+
+# ── the mail budget counts a code asked under an "Email" key too (#501 item 3) ──
+# PocketBase reads the address from the key in any letter case ("Email", "EMAIL"), but the budget hook (ddb.pb.js)
+# read only "email": an "Email" key mailed a code to an existing account every time, past its 5 an hour
+def mails(addr):
+    try: t = open(SINK, encoding='utf8', errors='replace').read()
+    except FileNotFoundError: t = ''
+    return sum(1 for p in t.split('=== TO ') if p.lower().startswith(addr.lower()))
+K = 'keycase' + t + '@example.test'
+s, tk, _, _ = code_signin(K)
+check('(set-up) an account signed in with a code (1 mail)', bool(tk) and mails(K) == 1, mails(K))
+got = [req('POST', '/api/collections/users/request-otp', {'Email': K})[0] for _ in range(6)]
+time.sleep(1.5)
+check('codes asked under "Email": the budget stops them after 5 mails an hour', mails(K) <= 5 and got[-1] == 429, [mails(K), got])
+# PocketBase also takes "e_mail", "E-MAIL" and any application/json… type (review of #501): the hook refuses those (400),
+# for a known and an unknown address alike, so no code goes out uncounted and the answer shows no account.
+def raw_otp(data, ct):
+    r = urllib.request.Request(B + '/api/collections/users/request-otp', method='POST', data=data, headers={'content-type': ct})
+    try:
+        with urllib.request.urlopen(r) as f: return f.status
+    except urllib.error.HTTPError as e: return e.code
+for i, (key, ct) in enumerate((('e_mail', 'application/json'), ('E-MAIL', 'application/json'), ('Email', 'application/json-x'))):
+    Ki = 'keyvar%d' % i + t + '@example.test'
+    s, tki, _, _ = code_signin(Ki)
+    got = [raw_otp(json.dumps({key: Ki}).encode(), ct) for _ in range(6)]
+    time.sleep(1.5)
+    check('codes asked under %r as %s: refused, no mail' % (key, ct), bool(tki) and mails(Ki) == 1 and set(got) == {400}, [mails(Ki), got])
+    gu = [raw_otp(json.dumps({key: 'nobodyvar%d' % i + t + '@example.test'}).encode(), ct) for _ in range(6)]
+    check('…an unknown address under %r: the same answer' % key, set(gu) == {400}, gu)
+s, _ = req('POST', '/api/collections/users/request-otp', {'email': 'x' + K, 'EMAIL': 'y' + K})
+check('two address keys in different case: refused (which one gets the mail would be a guess)', s == 400, s)
+s, d = req('POST', '/api/collections/users/auth-with-password', {'Identity': CAP, 'password': 'Case-pass-123'})
+check('a password sign-in under "Identity" with capitals: the same account as "identity"', s == 200 and (d.get('record') or {}).get('id') == uid, [s, (d or {}).get('message')])
+# the account routes read only "email" and send nothing without it (no gap there, checked so it stays so)
+Q = 'newkey' + t + '@example.test'
+s, d = req('POST', '/api/account/code', {'purpose': 'email', 'Email': Q}, tb)
+time.sleep(1)
+check('Change email under an "Email" key: refused, and no mail to that address', s == 400 and mails(Q) == 0, [s, d, mails(Q)])
 sys.exit(0 if ok else 1)

@@ -37,6 +37,31 @@ func TestClientErrScrub(t *testing.T) {
 	if w := scrubWhere("/pipm/123456789:3:1"); strings.Contains(w, "pipm") || strings.Contains(w, "123456789") {
 		t.Errorf("scrubWhere kept the sheet's address: %q", w)
 	}
+	// IP addresses and JWT-like tokens go too (#501 item 2, review of #459): a fetch error can name the server it
+	// reached or carry a sign-in token
+	jwt := "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6Ijk5OXF3ZXJ0eSIsInR5cGUiOiJhdXRoIn0.dGhpcy1pcy1ub3QtYS1yZWFsLXNpZw"
+	got = scrubErr("Failed from 192.168.1.20 and 10.0.0.7:8090, v6 2001:db8:85a3::8a2e:370:7334 and fe80::1, token "+jwt+" (Bearer "+jwt[:60]+")", 300)
+	for _, bad := range []string{"192.168", "10.0", "2001:db8", "8a2e", "fe80", "eyJ", "dGhpcy1p", "JIUzI1"} {
+		if strings.Contains(got, bad) {
+			t.Errorf("scrubErr kept %q: %q", bad, got)
+		}
+	}
+	for _, keep := range []string{"[ip]", "[token]", "Failed from"} {
+		if !strings.Contains(got, keep) {
+			t.Errorf("scrubErr lost %q: %q", keep, got)
+		}
+	}
+	// addresses side by side, and a short token after "=" (review of #501)
+	got = scrubErr("fe80::1 fe80::2,2001:db8::7334 tok%3DeyJhbGciOi.eyJpZCI6.c2ln 1.2.3.4,5.6.7.8", 300)
+	for _, bad := range []string{"fe80", "2001", "db8", "eyJ", "1.2.3", "5.6.7"} {
+		if strings.Contains(got, bad) {
+			t.Errorf("scrubErr kept %q: %q", bad, got)
+		}
+	}
+	// ordinary error text stays readable: line numbers, a time, a short word with colons
+	if g := scrubErr("TypeError at sheet-boot.js:212:9 after 12:30, Foo::bar", 300); g != "TypeError at sheet-boot.js:212:9 after 12:30, Foo::bar" {
+		t.Errorf("scrubErr changed ordinary text: %q", g)
+	}
 }
 
 func TestClientErrBrowser(t *testing.T) {
