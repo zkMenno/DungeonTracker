@@ -220,7 +220,8 @@
   //          the newer copy of a type wins by u, and a type only here is added)
   //   h      id → a short hash of each type as last saved here (to see which changed); on: ids the server has
   //   pend   ids changed here and not yet confirmed; del: ids deleted here, not yet confirmed
-  //   f      table id → {v: the server's save count we have, dirty: unsent changes, on: sent at least once}
+  //   f      table id → {v: the server's save count we have, dirty: unsent changes, on: sent at least once, src: the
+  //          page id the unsent change was first sent under, kept until it lands (#501 item 5)}
   // Who wins: a type, the newer by u (the device clocks; a minute off doesn't matter for one DM); the fight, the last
   // save that reaches the server (one DM at one table: two devices tapping in the same second is the rare case).
   let SY = null;   // made in init (it reads this device's storage, which dm.js hands over)
@@ -306,13 +307,16 @@
     // this tab's id on its fight saves: a save sent again after a lost answer never gets its own change laid twice by
     // the server's merge of older saves (#460, table_utils keepChanges). Kept in sessionStorage so a reload of the
     // same tab (which resends the unsent change on its old version) stays the same sender; a second tab gets its own
-    // id, so its stale copy still takes the first tab's changes (batch w review).
+    // id, so its stale copy still takes the first tab's changes (batch w review). An unsent change keeps the id it was
+    // first sent under (x.src, saved with it): a new tab that sends it again after a lost answer is the same sender,
+    // or the server would lay that first send's damage on it a second time (#501 item 5).
+    const srcOf = x => /^[a-z0-9]{4,16}$/.test(x.src || '') ? x.src : SRC;
     const SRC = (() => { const mk = () => Math.random().toString(36).slice(2, 12).padEnd(6, '0');
       try { let s = sessionStorage.getItem('dm-foes-src'); if (!/^[a-z0-9]{4,16}$/.test(s || '')) { s = mk(); sessionStorage.setItem('dm-foes-src', s); } return s; } catch (_) { return mk(); } })();
     // the fight from the account becomes this device's (and the screen's, if this table is open)
     function takeFight(tid, fight, v){
       const f = cleanFight(fight); H.store.set('dm-foes-fight-' + tid, JSON.stringify(f));
-      const x = F(tid); x.v = v; x.dirty = false; x.on = true; keep();
+      const x = F(tid); x.v = v; x.dirty = false; x.on = true; delete x.src; keep();
       if (S.tid === tid) { S.fight = f; if (S.open && !f.copies.some(c => c.id === S.open)) S.open = ''; H.repaint(); H.order(); }
     }
     // Damage the server merged into a save (sent: the fight as sent, back: as stored): each copy's HP lost on the way,
@@ -368,8 +372,8 @@
       takeFogged(tid, r.fogged);
       // the merge starts from the account's fight, so it goes with that version (#460): a board change saved before it
       // lands is then laid on it by the server, not undone
-      if (!x.on && mine && r.fight) { const m = mergeFights(r.fight, mine); H.store.set('dm-foes-fight-' + tid, JSON.stringify(m)); if (S.tid === tid) { S.fight = m; H.repaint(); H.order(); } x.v = r.v; x.on = true; x.dirty = true; keep(); return fightSend(tid); }
-      if (x.dirty || (!r.fight && mine && cleanFight(mine).copies.length)) { x.dirty = true; keep(); return fightSend(tid); }
+      if (!x.on && mine && r.fight) { const m = mergeFights(r.fight, mine); H.store.set('dm-foes-fight-' + tid, JSON.stringify(m)); if (S.tid === tid) { S.fight = m; H.repaint(); H.order(); } x.v = r.v; x.on = true; if (!x.dirty) x.src = SRC; x.dirty = true; keep(); return fightSend(tid); }
+      if (x.dirty || (!r.fight && mine && cleanFight(mine).copies.length)) { if (!x.dirty) x.src = SRC; x.dirty = true; keep(); return fightSend(tid); }
       if (r.fight && r.v !== x.v) takeFight(tid, r.fight, r.v);
     }
     // A fight someone else started (#419: the co-DM, on their own DM screen) has no record this screen listens to yet:
@@ -382,7 +386,7 @@
       if (wait > 0) { if (!soon) soon = setTimeout(() => { soon = 0; seek(); }, wait); return; }   // the last change in a burst still counts
       sought = Date.now(); fightOpen(S.tid);
     }
-    function fightChanged(tid){ const x = F(tid); x.dirty = true; x.gen = (x.gen || 0) + 1; keep(); if (!started) return; clearTimeout(T.fight[tid]); T.fight[tid] = setTimeout(() => fightSend(tid), 400); }
+    function fightChanged(tid){ const x = F(tid); if (!x.dirty) x.src = SRC; x.dirty = true; x.gen = (x.gen || 0) + 1; keep(); if (!started) return; clearTimeout(T.fight[tid]); T.fight[tid] = setTimeout(() => fightSend(tid), 400); }
     async function fightSend(tid){
       if (!started || busy.fight[tid]) return;
       const x = F(tid); if (!x.dirty) return;
@@ -392,8 +396,8 @@
       try {
         // v: the version this device last had, so damage players landed meanwhile stays (map mode #248, foes.pb.js); not
         // before this device has met the account's fight (x.on), whose HP it then already holds (mergeFights)
-        const r = await H.api('/api/foes/fight', Object.assign({ table: tid, fight: fight || {}, src: SRC }, x.on ? { v: x.v } : {}));
-        wait.fight[tid] = 0; x.v = r.v; x.on = true; x.stuck = false; if ((x.gen || 0) === gen) x.dirty = false; keep(); listen(tid, r.id); takeFogged(tid, r.fogged);
+        const r = await H.api('/api/foes/fight', Object.assign({ table: tid, fight: fight || {}, src: srcOf(x) }, x.on ? { v: x.v } : {}));
+        wait.fight[tid] = 0; x.v = r.v; x.on = true; x.stuck = false; if ((x.gen || 0) === gen) { x.dirty = false; delete x.src; } keep(); listen(tid, r.id); takeFogged(tid, r.fogged);
         // #356: the server reads the players' turn strip through the fight it has stored, and a fight save only takes
         // rows away. The order goes out at once, this save 400 ms later: an enemy just shown again (Hidden → shown) was
         // still Hidden when its order arrived. So once a save changed who players may see, the order goes out again.
