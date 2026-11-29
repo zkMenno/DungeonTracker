@@ -41,7 +41,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('the old address shows "not here"', /isn’t here/.test(await p.textContent('.boot')));
 
   // front page → paste a link → sign up → the character is added straight away
-  const r = await page(); await r.goto(B + '/'); await r.fill('#ql-url', 'https://www.dndbeyond.com/characters/900000001/abc'); await r.click('#quicklink button');
+  const r = await page(); await r.goto(B + '/'); await r.fill('form.quicklink input[name=url]', 'https://www.dndbeyond.com/characters/900000001/abc'); await r.click('form.quicklink button');   // the box sits in How it works step II since #466
   await r.waitForSelector('#login'); ok('a pasted link carries over to sign-in', /add your character straight away/.test(await r.textContent('#login')));
   await r.evaluate(() => { document.querySelector('.pwbox').open = true; }); await r.fill('input[name=email]', 'pender@example.test'); await r.fill('input[name=password]', 'Passw0rd-pender'); await r.evaluate(watch.makeAccount); await r.click('#pwgo');
   await r.waitForSelector('#ustep'); await r.click('#ustep button[value=go]');
