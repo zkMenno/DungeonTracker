@@ -1155,6 +1155,7 @@
     if (st.isDm && ob && !same(ob.foes, nb.foes)) readFight();
   }
   const stepText = (dir, e) => {
+    if (e && e.w && window.BoardWalls) return window.BoardWalls.stepText(dir, e, whoName(e.by));   // a wall edit or a door tap (#481, web/board-walls.js)
     if (e && Array.isArray(e.g)) return dir === 'undo' ? '{{plain:board.tokens.groupUndone n=' + e.g.length + ' who=' + whoName(e.by) + '}}' : '{{plain:board.tokens.groupRedone n=' + e.g.length + ' who=' + whoName(e.by) + '}}';   // #347
     if (e && e.v) return dir === 'undo' ? '{{plain:board.undo.coverUndone who=' + whoName(e.by) + '}}' : '{{plain:board.undo.coverRedone who=' + whoName(e.by) + '}}';
     const t = (st.board && st.board.tokens || []).find(x => x.id === e.id), n = t ? info(t).name : memberName(e.id) || '?';
@@ -2450,6 +2451,7 @@
       busy: () => !!(st.dragging || pan || pinch || toolPid !== null) });   // (the co-DM: not the handouts set-up, #292)   // handouts (#339, web/board-handouts.js)
     if (window.BoardScenes) window.BoardScenes.mount({ tid: TID, pb, toast, isDm: () => st.isDm && !st.coDm, tablet: isTablet(), stickers: () => (st.board && st.board.stickers) || [],   // scenes and stickers (#344, web/board-scenes.js)
       fileToken: () => (Date.now() - st.fileTokenAt < TOKEN_MS ? st.fileToken : ''), take: (b, fogged) => takeBoard(b, { quiet: true, own: true, fogged }), readMaps, readFight });
+    { const av = p => (ASSET_V[p] ? p + '?v=' + ASSET_V[p] : p), l = document.createElement('link'), sc = document.createElement('script'); l.rel = 'stylesheet'; l.href = av('/board-walls.css'); document.head.appendChild(l); sc.src = av('/board-walls.js'); sc.onload = () => { if (window.BoardWalls) window.BoardWalls.mount({ pb, tid: TID, toast, readMaps }); }; document.head.appendChild(sc); }   // walls, doors and light (#481, web/board-walls.js)
     await readMaps(); await readChars(); await readFight(); await readFeed();
     // the view as this device left it (the board keeps its place when you switch to the sheet and back), else fit
     if (v && Number.isFinite(v.z) && v.z > 0) { st.view = { x: v.x + (innerWidth - (v.w || innerWidth)) / 2, y: v.y + (innerHeight - (v.h || innerHeight)) / 2, z: clampZ(v.z), r: st.view.r || 0 }; applyView(); }
