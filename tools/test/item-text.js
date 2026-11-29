@@ -8,7 +8,7 @@
 // custom item. Never real players' data or the publisher's text.
 // Run: node tools/test/item-text.js (after node tools/build.js).
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, OUT, DIST } = require('./lib');
+const { check, withBrowser, openSheet, still, OUT, DIST } = require('./lib');
 
 const RAW = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'raw', 'sage-trio.json'), 'utf8'));
 const DESC = '<p><strong>Tidecaller.</strong> While you hold it, you can breathe under water.</p><h4>Charges</h4><p>It has <b>3 charges</b> and regains 1d3 at dawn.</p>Loose words<h5><em>Curse</em></h5><p>Salt water stings you.</p>';
@@ -48,10 +48,10 @@ withBrowser(async browser => {
 
 async function showTipShot(p){
   await p.evaluate(() => { showTab('gear'); });
-  await p.waitForTimeout(300);
+  await still(p);
   // (the Favourites and gifts card, #275, lists Tide Charm a second time: take the one in the gear list)
   const t = p.locator('[data-panel="gear"] .card:not(.gearfavs) .term[data-term="Tide Charm"]'); await t.scrollIntoViewIfNeeded(); await t.click(); const ok = true;
-  await p.waitForTimeout(400);
+  await p.waitForSelector('.bubble').catch(() => {}); await still(p);   // the tooltip's pop, then a check and a screenshot
   check('on the Gear tab, tapping the name opens the formatted tooltip', ok && await p.evaluate(() => { const b = document.querySelector('.bubble'); return !!b && /Charges/.test(b.textContent) && !!b.querySelector('b'); }));
   await p.screenshot({ path: path.join(OUT, 'item-text-390-light.png') });
 }
