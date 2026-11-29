@@ -61,6 +61,7 @@ let tl = W.setTLight({}, 'charaaaaaaaaaaa', { b: 6, d: 12 }, toks);
 ok('a token gets a torch', tl.charaaaaaaaaaaa.b === 6 && tl.charaaaaaaaaaaa.d === 12);
 ok('…a token not on the board is refused; a gone token\'s light goes', throws(() => W.setTLight(tl, 'nope', { b: 1 }, toks)) && !W.setTLight(Object.assign({ gone: { b: 1, d: 2 } }, tl), 'foe1', { b: 1, d: 2 }, toks).gone);
 ok('…and puts it out with null', !W.setTLight(tl, 'charaaaaaaaaaaa', null, toks).charaaaaaaaaaaa);
+ok('a player\'s light reaches 24 m at most; the DM\'s 60 m', throws(() => W.setTLight(tl, 'charaaaaaaaaaaa', { b: 12, d: 36 }, toks, W.PLAYER_R)) && W.setTLight(tl, 'charaaaaaaaaaaa', { b: 12, d: 24 }, toks, W.PLAYER_R).charaaaaaaaaaaa.d === 24 && W.setTLight(tl, 'charaaaaaaaaaaa', { b: 30, d: 60 }, toks, 0).charaaaaaaaaaaa.d === 60);
 
 // sight
 const grid = { sq: 100, ox: 0, oy: 0 };

@@ -244,87 +244,205 @@ function reveal(fog, maps, grid, rv, moves, sight) {
   return { fog: out, changed };
 }
 
-// The fogged cells each light reaches and lights (no wall between), once per map and call: [[cell, x, y]]. Each
-// line costs the walls near it out of budget.n; past it, the rest stay dark this time (the next move tries again).
-// Independent review, 28 Nov: per hero, 40 lights at 60 m took 3 s in node.
-// The heroes' own sight has a bigger budget of its own (the path a square at a time, up to 60 m around): past it, the
-// furthest points of a long path see nothing more this time.
-const SIGHT_BUDGET = 200000, SEE_BUDGET = 600000;
-function litCells(lights, walls, around, budget) {
-  const W = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js"), out = [], seen = new Set();
-  for (const L of lights) {
-    if (!Number.isFinite(L.r) || !(L.r > 0)) continue;
-    const ws = W.near(walls, L.x - L.r, L.y - L.r, L.x + L.r, L.y + L.r);
-    for (const c of around(L.x, L.y, L.r)) {
-      if (seen.has(c[0])) continue;
-      if ((budget.n -= ws.length + 1) < 0) return out;
-      if (!W.blocked(ws, L.x, L.y, c[1], c[2])) { seen.add(c[0]); out.push(c); }
+// ── Sight past walls, made fast (#481; the merge chat measured 0.5 to 4.6 s per call on goja, 29 Nov) ───────────────
+// From one point (a hero, a light) the walls are sorted by direction into BINS slices of the circle around it (a
+// "pseudo-angle": cheaper than atan2, same order). A line from the point is checked only against the
+// walls of its own slice that are nearer than its far end, with the very test board_walls.js blocked() makes, so what a
+// hero sees is exactly what the line-by-line check gave (tools/test/board-reveal-speed.js compares both, cell for
+// cell). A wall spanning a whole slice also bounds how far anything in that slice is seen: cells past it need no line
+// test, and the box around everything the point could see bounds which cells are looked at at all (in a room with
+// closed doors: the room). The work is counted against one budget per call, so even the limits stay bounded (about
+// 1 µs of goja a unit): where each hero stands now goes first, then the rest of its path, then what the lights show it
+// (at the limits a long path's middle or a far lit room may wait for the next move).
+const BINS = 128, BW = BINS / 4, REVEAL = { budget: 1000000 };   // REVEAL.budget: tests set it higher to compare with the old check
+// the pseudo-angle of (dx, dy): 0 to 4 around the circle, in the true angle's order
+function pang(dx, dy) {
+  if (dy >= 0) { if (dx >= 0) { const s = dx + dy; return s ? dy / s : 0; } return 1 - dx / (dy - dx); }
+  return dx < 0 ? 2 - dy / (-dx - dy) : 3 + dx / (dx - dy);
+}
+// the unit direction of each slice's edges
+const EDGES = [];
+for (let k = 0; k <= BINS; k++) {
+  const p = k / BW, q = p - Math.floor(p), v = p < 1 ? [1 - q, q] : p < 2 ? [-q, 1 - q] : p < 3 ? [q - 1, -q] : [q, q - 1];
+  const n = Math.hypot(v[0], v[1]); EDGES.push([v[0] / n, v[1] / n]);
+}
+const Wl = () => require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js");
+// how near wall w comes to (px, py)
+function segDist(w, px, py) {
+  const dx = w[2] - w[0], dy = w[3] - w[1], L = dx * dx + dy * dy;
+  let t = L ? ((px - w[0]) * dx + (py - w[1]) * dy) / L : 0;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  return Math.hypot(w[0] + t * dx - px, w[1] + t * dy - py);
+}
+// What is seen from (px, py) past the walls touching box b ([x0, y0, x1, y1]): → {px, py, bins, far}. far[k]: the
+// squared distance past which nothing in slice k is seen (Infinity: its walls leave a gap)
+function viewFrom(walls, px, py, b, cost) {
+  const list = [];
+  for (const w of walls) {
+    if (Math.max(w[0], w[2]) < b[0] || Math.min(w[0], w[2]) > b[2] || Math.max(w[1], w[3]) < b[1] || Math.min(w[1], w[3]) > b[3]) continue;
+    if ((w[2] - w[0]) * (py - w[1]) - (w[3] - w[1]) * (px - w[0]) === 0) continue;   // from its own line a wall stops nothing (blocked())
+    list.push({ w, d: segDist(w, px, py), f: Math.max(Math.hypot(w[0] - px, w[1] - py), Math.hypot(w[2] - px, w[3] - py)) });
+  }
+  // by far end, nearest first: a native sort of numbers (goja runs a comparator in script, many times slower)
+  const order = new Float64Array(list.length);
+  for (let j = 0; j < list.length; j++) order[j] = Math.floor(list[j].f) * 8192 + j;
+  order.sort();
+  cost.n -= 400 + walls.length / 2 + list.length * 25;   // weighted by what each costs on goja (measured 29 Nov)
+  const bins = new Array(BINS), cov = new Array(BINS), far = new Array(BINS).fill(Infinity);
+  for (let o = 0; o < order.length; o++) {
+    const e = list[order[o] % 8192];
+    let a = pang(e.w[0] - px, e.w[1] - py), z = pang(e.w[2] - px, e.w[3] - py);
+    if (a > z) { const t = a; a = z; z = t; }
+    if (z - a > 2) { const t = a; a = z; z = t + 4; }   // it spans the place where the circle starts again
+    const i0 = Math.floor(a * BW) - 1, i1 = Math.min(Math.floor(z * BW) + 1, i0 + BINS - 1);
+    for (let i = i0; i <= i1; i++) {
+      const k = (i + BINS) % BINS;
+      (bins[k] || (bins[k] = [])).push(e);
+      // far[k]: walls that together span all of slice k (taken nearest first) stop every line through it by the
+      // furthest far end among them
+      if (far[k] !== Infinity) continue;
+      const s = Math.max(0, a * BW - i), u = Math.min(1, z * BW - i);   // the part of slice i it spans, 0 to 1
+      if (!(u > s)) continue;
+      // how far from the slice's start the walls so far span it without a gap (the ones further along wait)
+      const c = cov[k] || (cov[k] = { reach: 0, wait: [] });
+      if (s > c.reach) { c.wait.push(s, u); continue; }
+      if (u <= c.reach) continue;
+      c.reach = u;
+      for (let grew = true; grew && c.reach < 1;) {
+        grew = false;
+        for (let j = 0; j < c.wait.length; j += 2) if (c.wait[j] <= c.reach && c.wait[j + 1] > c.reach) { c.reach = c.wait[j + 1]; grew = true; }
+      }
+      if (c.reach >= 1) far[k] = (e.f + 2) * (e.f + 2);
+    }
+    cost.n -= (i1 - i0 + 1) * 3;
+  }
+  return { px, py, bins, far };
+}
+// whether (qx, qy) is seen from view v (no wall between)
+function sees(v, qx, qy, cost, W) {
+  const dx = qx - v.px, dy = qy - v.py, d2 = dx * dx + dy * dy, k = Math.floor(pang(dx, dy) * BW) % BINS;
+  if (d2 > v.far[k]) return false;
+  const l = v.bins[k];
+  if (!l) return true;
+  const dq = Math.sqrt(d2) + 1;
+  for (const e of l) {
+    if (e.d > dq) continue;   // further off than the cell: it can't stand between
+    cost.n -= 2;
+    if (W.crosses(e.w, v.px, v.py, qx, qy)) return false;
+  }
+  return true;
+}
+// the box around everything view v could see within R (null: no bound)
+function seenBox(v, R) {
+  let x0 = v.px, y0 = v.py, x1 = v.px, y1 = v.py;
+  for (let k = 0; k < BINS; k++) {
+    const r = Math.min(R, Math.sqrt(v.far[k])) * 1.001 + 2;
+    if (!Number.isFinite(r)) return null;
+    for (let j = k; j <= k + 1; j++) {
+      const x = v.px + EDGES[j][0] * r, y = v.py + EDGES[j][1] * r;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
     }
   }
-  return out;
+  return [x0, y0, x1, y1];
 }
-// The same with walls and lights (#481). Paths are walked a square at a time (at most 24 points), lights from where
-// the hero ends. Each line is checked only against the walls near it.
+const meet = (a, b) => (!a ? b : !b ? a : [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]);
+const ALL = [-Infinity, -Infinity, Infinity, Infinity];
+
+// The reveal with walls and lights (#481). Paths are walked a square at a time (at most 24 points); the lights show a
+// hero, from where it ends, what they light (no wall between), at any distance.
 function revealSeen(fog, maps, grid, rv, moves, sight) {
-  const W = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js");
   const f = fog && typeof fog === "object" && !Array.isArray(fog) ? fog : {}, out = Object.assign({}, f);
   if (!rv || !moves || !moves.length) return { fog: out, changed: false };
   const sq = Number(grid && grid.sq) || 100, ox = Number(grid && grid.ox) || 0, oy = Number(grid && grid.oy) || 0;
-  const walls = sight.walls || [], lights = sight.lights || [], carry = sight.carry || {};
-  const budget = { n: SIGHT_BUDGET }, seeBudget = { n: SEE_BUDGET };   // wall checks this call may make for lights (a lit room far off is a bonus, never a stall)
-  let changed = false;
+  const walls = sight.walls || [], lights = (sight.lights || []).filter(L => Number.isFinite(L.r) && L.r > 0), carry = sight.carry || {};
+  const cost = { n: REVEAL.budget }, W = Wl();
+  const ms = [];   // the maps that reveal, with their fog cells and where they lie on the board
   for (const m of maps || []) {
     const set = m && !m.hidden && rv[m.id], had = set && typeof f[m.id] === "string" ? f[m.id] : null;
     if (!had || !(Number(m.w) > 0) || !(Number(m.h) > 0)) continue;
     const g = cells(m), bits = decode(had, g.w * g.h);
     if (!bits) continue;
-    const s = Number(m.scale) || 1, mx = Number(m.x) || 0, my = Number(m.y) || 0, k = g.c * s;
-    let hit = false, lit = null;
-    // every fogged cell whose middle lies within r of (px, py), as cell index → [middle x, y], with the walls near
-    const around = (px, py, r) => {
-      const c0 = Math.max(0, Math.floor((px - r - mx) / k)), c1 = Math.min(g.w - 1, Math.floor((px + r - mx) / k));
-      const r0 = Math.max(0, Math.floor((py - r - my) / k)), r1 = Math.min(g.h - 1, Math.floor((py + r - my) / k));
-      const list = [], r2 = r * r;
-      for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) {
-        const i = cy * g.w + cx; if (bits[i] !== 1) continue;
-        const qx = mx + (cx + 0.5) * k, qy = my + (cy + 0.5) * k;
-        if ((qx - px) * (qx - px) + (qy - py) * (qy - py) <= r2) list.push([i, qx, qy]);
-      }
-      return list;
-    };
-    for (const mv of moves) {
-      const sz = Number(mv.sz) || 1, own = Number(carry[mv.id]) || 0;
-      const r = Math.max((Math.max(set.m, set.dv ? Number(mv.dv) || 0 : 0) / M_PER_SQ + sz / 2) * sq, own ? own + sz / 2 * sq : 0);
-      const ax = ox + (Number(mv.x0) + sz / 2) * sq, ay = oy + (Number(mv.y0) + sz / 2) * sq;
-      const bx = ox + (Number(mv.x1) + sz / 2) * sq, by = oy + (Number(mv.y1) + sz / 2) * sq;
-      if (![ax, ay, bx, by, r].every(Number.isFinite)) continue;
-      const steps = Math.min(23, Math.ceil(Math.hypot(bx - ax, by - ay) / sq));
-      for (let j = 0; j <= steps; j++) {
-        const px = steps ? ax + (bx - ax) * j / steps : bx, py = steps ? ay + (by - ay) * j / steps : by;
-        const ws = W.near(walls, px - r, py - r, px + r, py + r);
-        for (const [i, qx, qy] of around(px, py, r)) {
-          if ((seeBudget.n -= ws.length + 1) < 0) break;
-          if (bits[i] === 1 && !W.blocked(ws, px, py, qx, qy)) { bits[i] = 0; hit = true; }
-        }
-      }
-      // lit cells the hero sees from where it ends (each line costs the walls near it, out of the call's budget)
-      if (!lights.length) continue;
-      if (!lit) lit = litCells(lights, walls, around, budget);
-      const fogLit = lit.filter(c => bits[c[0]] === 1);
-      if (!fogLit.length) continue;
-      let x0 = bx, y0 = by, x1 = bx, y1 = by;
-      for (const c of fogLit) { x0 = Math.min(x0, c[1]); y0 = Math.min(y0, c[2]); x1 = Math.max(x1, c[1]); y1 = Math.max(y1, c[2]); }
-      const ws = W.near(walls, x0, y0, x1, y1);
-      for (const [i, qx, qy] of fogLit) {
-        if ((budget.n -= ws.length + 1) < 0) break;
-        if (bits[i] === 1 && !W.blocked(ws, bx, by, qx, qy)) { bits[i] = 0; hit = true; }
+    ms.push({ m, set, g, bits, mx: Number(m.x) || 0, my: Number(m.y) || 0, k: g.c * (Number(m.scale) || 1), hit: false });
+  }
+  if (!ms.length) return { fog: out, changed: false };
+  // the fogged cells of map e inside box b whose middle lies within r of (cx, cy): each(i, qx, qy)
+  const scan = (e, b, cx, cy, r, each) => {
+    const c0 = Math.max(0, Math.floor((b[0] - e.mx) / e.k)), c1 = Math.min(e.g.w - 1, Math.floor((b[2] - e.mx) / e.k));
+    const r0 = Math.max(0, Math.floor((b[1] - e.my) / e.k)), r1 = Math.min(e.g.h - 1, Math.floor((b[3] - e.my) / e.k));
+    if (c0 > c1 || r0 > r1) return;   // the box misses this map
+    const r2 = r * r, bits = e.bits, w = e.g.w;
+    for (let row = r0; row <= r1; row++) {
+      if ((cost.n -= c1 - c0 + 1) < 0) return;
+      const qy = e.my + (row + 0.5) * e.k, ddy = (qy - cy) * (qy - cy);
+      for (let col = c0, i = row * w + c0; col <= c1; col++, i++) {
+        if (bits[i] !== 1) continue;
+        const qx = e.mx + (col + 0.5) * e.k;
+        if ((qx - cx) * (qx - cx) + ddy <= r2) each(i, qx, qy);
       }
     }
-    if (!hit) continue;
-    if (bits.indexOf(1) < 0) { delete out[m.id]; changed = true; continue; }
-    const enc = encode(bits);
-    if (enc.length > MAX_RLE) continue;
-    out[m.id] = enc; changed = true;
+  };
+  const circle = (x, y, r) => [x - r, y - r, x + r, y + r];
+  const empty = b => b[0] > b[2] || b[1] > b[3];
+  // around one point of a hero's path: the cells it sees, within each map's own radius (v: a view made there already)
+  const lookOn = (p, px, py, v) => {
+    if (cost.n < 0) return;
+    v = v || viewFrom(walls, px, py, circle(px, py, p.r), cost);
+    for (const e of ms) {
+      const r = p.rOf(e), b = meet(circle(px, py, r), seenBox(v, r));
+      if (!empty(b)) scan(e, b, px, py, r, (i, qx, qy) => { if (sees(v, qx, qy, cost, W)) { e.bits[i] = 0; e.hit = true; } });
+    }
+  };
+  const paths = [];
+  for (const mv of moves) {
+    const sz = Number(mv.sz) || 1, own = Number(carry[mv.id]) || 0;
+    const ax = ox + (Number(mv.x0) + sz / 2) * sq, ay = oy + (Number(mv.y0) + sz / 2) * sq;
+    const bx = ox + (Number(mv.x1) + sz / 2) * sq, by = oy + (Number(mv.y1) + sz / 2) * sq;
+    // the radius is per map (its own reveal setting); a hero's own light carries on every map
+    const rOf = e => Math.max((Math.max(e.set.m, e.set.dv ? Number(mv.dv) || 0 : 0) / M_PER_SQ + sz / 2) * sq, own ? own + sz / 2 * sq : 0);   // as before: per map
+    const r = Math.max(...ms.map(rOf));
+    if (![ax, ay, bx, by, r].every(Number.isFinite)) continue;
+    paths.push({ ax, ay, bx, by, r, rOf, steps: Math.min(23, Math.ceil(Math.hypot(bx - ax, by - ay) / sq)) });
+  }
+  // where each hero stands now (its view kept, with every wall, for the lights below)
+  for (const p of paths) {
+    if (cost.n < 0) break;
+    p.end = viewFrom(walls, p.bx, p.by, ALL, cost);
+    lookOn(p, p.bx, p.by, p.end);
+  }
+  // the rest of each path, a square at a time
+  for (const p of paths) for (let j = 0; j < p.steps; j++) {
+    if (cost.n < 0) break;
+    lookOn(p, p.ax + (p.bx - p.ax) * j / p.steps, p.ay + (p.by - p.ay) * j / p.steps, null);
+  }
+  // what the lights light, seen from where each hero stands now: per hero, only inside the box it could see at all
+  // (a light's own view takes the walls between it and those boxes)
+  if (lights.length) {
+    const ends = [];
+    for (const p of paths) if (p.end) ends.push({ v: p.end, box: seenBox(p.end, Infinity) || ALL });
+    const lv = new Map();
+    for (const h of ends) for (const L of lights) {
+      if (cost.n < 0) break;
+      const c = circle(L.x, L.y, L.r);
+      let b = meet(c, h.box);
+      if (empty(b)) continue;
+      let v = lv.get(L);
+      if (!v) {
+        let x0 = L.x, y0 = L.y, x1 = L.x, y1 = L.y;
+        for (const o of ends) { const m = meet(c, o.box); if (!empty(m)) { x0 = Math.min(x0, m[0]); y0 = Math.min(y0, m[1]); x1 = Math.max(x1, m[2]); y1 = Math.max(y1, m[3]); } }
+        v = viewFrom(walls, L.x, L.y, [x0, y0, x1, y1], cost); v.box = seenBox(v, L.r); lv.set(L, v);
+      }
+      b = meet(b, v.box);
+      if (empty(b)) continue;
+      for (const e of ms) scan(e, b, L.x, L.y, L.r, (i, qx, qy) => { if (sees(v, qx, qy, cost, W) && sees(h.v, qx, qy, cost, W)) { e.bits[i] = 0; e.hit = true; } });
+    }
+  }
+  let changed = false;
+  for (const e of ms) {
+    if (!e.hit) continue;
+    if (e.bits.indexOf(1) < 0) { delete out[e.m.id]; changed = true; continue; }
+    const enc = encode(e.bits);
+    if (enc.length > MAX_RLE) continue;   // too detailed to store: this map keeps its fog (the DM can clear by hand)
+    out[e.m.id] = enc; changed = true;
   }
   return { fog: out, changed };
 }
@@ -341,4 +459,4 @@ function byShown(o, maps) {
   return { pub, hid };
 }
 
-module.exports = { byShown, checkReveal, keepReveal, applyReveal, reveal, REVEAL_DEFAULT, M_PER_SQ, MAX_CELLS, MAX_RLE, cells, decode, encode, checkFog, keepFor, applyFog, index, under, split, fogHidden };
+module.exports = { REVEAL, byShown, checkReveal, keepReveal, applyReveal, reveal, REVEAL_DEFAULT, M_PER_SQ, MAX_CELLS, MAX_RLE, cells, decode, encode, checkFog, keepFor, applyFog, index, under, split, fogHidden };

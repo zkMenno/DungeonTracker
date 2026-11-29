@@ -21,7 +21,7 @@
 // {w: map, id: "w*", wa: the segments it put in, wr: the segments it took out, by, x: stamp}. Only the DM-like steps a
 // wall edit or a tap that locked or unlocked a door; anyone who may tap doors steps a plain open or close.
 
-const MAX_WALLS = 400, MAX_LIGHTS = 40, MAX_TLIGHTS = 60, MAX_EDIT = 400, MAX_R = 60, ENTRY_BYTES = 4000, M_PER_SQ = 1.5;
+const MAX_WALLS = 400, MAX_LIGHTS = 40, MAX_TLIGHTS = 60, MAX_EDIT = 400, MAX_R = 60, PLAYER_R = 24, ENTRY_BYTES = 4000, M_PER_SQ = 1.5;
 const KINDS = ["w", "d", "n"], DOOR = ["o", "c", "l"];
 const segId = s => typeof s === "string" && /^[a-z0-9]{4,8}$/.test(s);
 const tokId = s => typeof s === "string" && /^[a-z0-9]{1,20}$/i.test(s);
@@ -123,13 +123,18 @@ function stepEntry(dir, e, list, isDm) {
 }
 
 // The token lights (boards.tlights): one token's light set ({b, d}) or put out (null). tokens: the board's. → the new map
-// {token id: {b, d}} (entries of tokens no longer on the board go). Throws on a bad light or an unknown token.
-function setTLight(had, id, l, tokens) {
+// {token id: {b, d}} (entries of tokens no longer on the board go). Throws on a bad light or an unknown token. maxD: the
+// furthest a light set by this sender may reach (a player: PLAYER_R, what the page offers; review of #481, 29 Nov).
+function setTLight(had, id, l, tokens, maxD) {
   const on = new Set((tokens || []).filter(t => t && tokId(t.id)).map(t => t.id)), out = {};
   for (const k of Object.keys(had && typeof had === "object" && !Array.isArray(had) ? had : {})) if (on.has(k)) { try { out[k] = checkRadius(had[k].b, had[k].d); } catch (_) {} }
   if (!tokId(id) || !on.has(id)) bad("no such token");
   if (l == null) delete out[id];
-  else { if (typeof l !== "object" || Array.isArray(l)) bad("a light is {b, d}"); out[id] = checkRadius(l.b, l.d); }
+  else {
+    if (typeof l !== "object" || Array.isArray(l)) bad("a light is {b, d}");
+    out[id] = checkRadius(l.b, l.d);
+    if (maxD && out[id].d > maxD) bad("a player's light reaches " + maxD + " m at most");
+  }
   if (Object.keys(out).length > MAX_TLIGHTS) bad("full");
   return out;
 }
@@ -160,18 +165,19 @@ function sightOf(maps, grid, tokens, tlights) {
 // Whether the straight line from (ax, ay) to (bx, by) is stopped by a wall in walls. A line ending on a wall isn't
 // (the cell under a wall shows from its own side); one passing through a wall's end is (walls meet at corners).
 function blocked(walls, ax, ay, bx, by) {
-  for (const w of walls) {
-    const d1 = (w[2] - w[0]) * (ay - w[1]) - (w[3] - w[1]) * (ax - w[0]);
-    const d2 = (w[2] - w[0]) * (by - w[1]) - (w[3] - w[1]) * (bx - w[0]);
-    if ((d1 > 0 && d2 > 0) || (d1 < 0 && d2 < 0) || d1 === 0 || d2 === 0) continue;   // both ends on one side, or one on the wall's line
-    const d3 = (bx - ax) * (w[1] - ay) - (by - ay) * (w[0] - ax);
-    const d4 = (bx - ax) * (w[3] - ay) - (by - ay) * (w[2] - ax);
-    if ((d3 > 0 && d4 > 0) || (d3 < 0 && d4 < 0)) continue;
-    return true;
-  }
+  for (const w of walls) if (crosses(w, ax, ay, bx, by)) return true;
   return false;
+}
+// Whether wall w ([x1, y1, x2, y2]) stops that line (the one test blocked() makes per wall; board_fog.js uses it too)
+function crosses(w, ax, ay, bx, by) {
+  const d1 = (w[2] - w[0]) * (ay - w[1]) - (w[3] - w[1]) * (ax - w[0]);
+  const d2 = (w[2] - w[0]) * (by - w[1]) - (w[3] - w[1]) * (bx - w[0]);
+  if ((d1 > 0 && d2 > 0) || (d1 < 0 && d2 < 0) || d1 === 0 || d2 === 0) return false;   // both ends on one side, or one on the wall's line
+  const d3 = (bx - ax) * (w[1] - ay) - (by - ay) * (w[0] - ax);
+  const d4 = (bx - ax) * (w[3] - ay) - (by - ay) * (w[2] - ax);
+  return !((d3 > 0 && d4 > 0) || (d3 < 0 && d4 < 0));
 }
 // The walls that could stop a line inside box [x0, y0, x1, y1]
 const near = (walls, x0, y0, x1, y1) => walls.filter(w => Math.max(w[0], w[2]) >= x0 && Math.min(w[0], w[2]) <= x1 && Math.max(w[1], w[3]) >= y0 && Math.min(w[1], w[3]) <= y1);
 
-module.exports = { MAX_WALLS, MAX_LIGHTS, MAX_EDIT, ENTRY_BYTES, checkSeg, checkLight, checkRadius, wallsOf, lightsOf, applyEdit, tapDoor, doorEntry, editEntry, dmOnly, stepEntry, setTLight, sightOf, blocked, near };
+module.exports = { PLAYER_R, MAX_WALLS, MAX_LIGHTS, MAX_EDIT, ENTRY_BYTES, checkSeg, checkLight, checkRadius, wallsOf, lightsOf, applyEdit, tapDoor, doorEntry, editEntry, dmOnly, stepEntry, setTLight, sightOf, blocked, crosses, near };
