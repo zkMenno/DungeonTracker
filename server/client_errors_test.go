@@ -51,6 +51,13 @@ func TestClientErrScrub(t *testing.T) {
 			t.Errorf("scrubErr lost %q: %q", keep, got)
 		}
 	}
+	// addresses side by side, and a short token after "=" (review of #501)
+	got = scrubErr("fe80::1 fe80::2,2001:db8::7334 tok%3DeyJhbGciOi.eyJpZCI6.c2ln 1.2.3.4,5.6.7.8", 300)
+	for _, bad := range []string{"fe80", "2001", "db8", "eyJ", "1.2.3", "5.6.7"} {
+		if strings.Contains(got, bad) {
+			t.Errorf("scrubErr kept %q: %q", bad, got)
+		}
+	}
 	// ordinary error text stays readable: line numbers, a time, a short word with colons
 	if g := scrubErr("TypeError at sheet-boot.js:212:9 after 12:30, Foo::bar", 300); g != "TypeError at sheet-boot.js:212:9 after 12:30, Foo::bar" {
 		t.Errorf("scrubErr changed ordinary text: %q", g)

@@ -276,10 +276,14 @@ onRecordRequestOTPRequest((e) => {
   const email = String((e.requestInfo().body || {}).email || "").trim().replace(/[A-Z]/g, c => c.toLowerCase());
   // an account saved with capitals: PocketBase's exact lookup missed it, so it isn't made a second time below (#451)
   if (!e.record && email) e.record = require(`${__hooks}/mail_utils.js`).findAnyCase(email);
-  if (email) {
+  // the address the budget counts: the account PocketBase found when the body's "email" is empty. PocketBase reads the
+  // key in any spelling ("Email", "e_mail", "E-MAIL") and any application/json… type, and mails only an account it
+  // found, so this counts every code it sends whatever the body looked like (#501 item 3, review)
+  const budgetAddr = email || (e.record ? e.record.email() : "");
+  if (budgetAddr) {
     // the email budget (mail_utils.js allowMail): per address (normalised), per day for everyone, new addresses per
     // hour. Anyone can ask codes for any address, so a full address can hold up a stranger's sign-in for an hour.
-    const why = require(`${__hooks}/mail_utils.js`).allowMail(email, !!(e.record && e.record.verified()));
+    const why = require(`${__hooks}/mail_utils.js`).allowMail(budgetAddr, !!(e.record && e.record.verified()));
     // one answer whether or not the account has a password, so it doesn't show which accounts exist (Menno, 31 Oct)
     if (why === "address") throw new TooManyRequestsError("{{plain:server.ddb.tooManyCodes}}");
     if (why) throw new TooManyRequestsError("{{plain:server.ddb.mailBusy}}");

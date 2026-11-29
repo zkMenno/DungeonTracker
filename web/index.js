@@ -909,14 +909,15 @@ async function exportData() {
 // drew the box again and wiped what was typed). Enter in the name box is the Delete button.
 function askDelete() {
   const me = pb.authStore.record, box = $('#delbox');
-  if (!box.hidden) { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); return; }
+  // folding it shut is a "no" too: a permit from a confirmed code goes (#501 item 1, review)
+  if (!box.hidden) { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); account('keep').catch(() => {}); return; }
   box.hidden = false; $('#delacct').setAttribute('aria-expanded', 'true');
   box.innerHTML = `<div class="claim delclaim"><p>{{home.data.deleteAsk}}</p>
     <p class="delask"><label for="delname">{{home.data.deleteType name=${esc(me.username)}}}</label></p>
     <input id="delname" autocomplete="off" autocapitalize="none" spellcheck="false">
     <p class="muted">{{home.account.firstWeEmailYou}}</p><button class="btn" type="button" id="delsend">{{home.account.emailMeACode}}</button><div id="delstep2"></div>
     <div class="row"><button class="btn danger" id="delgo">{{home.data.deleteEverything}}</button><button class="btn" id="delno">{{home.data.keepMyAccount}}</button></div></div>`;
-  $('#delno').onclick = () => { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); };
+  $('#delno').onclick = () => { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); account('keep').catch(() => {}); };
   // Enter in the name or the code box is the Delete button (on the inputs: the box itself stays, and a listener on it
   // was added again on every open; review of #453)
   const enterGo = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#delgo').click(); } };

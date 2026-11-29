@@ -99,6 +99,19 @@ check('(set-up) an account signed in with a code (1 mail)', bool(tk) and mails(K
 got = [req('POST', '/api/collections/users/request-otp', {'Email': K})[0] for _ in range(6)]
 time.sleep(1.5)
 check('codes asked under "Email": the budget stops them after 5 mails an hour', mails(K) <= 5 and got[-1] == 429, [mails(K), got])
+# PocketBase also takes "e_mail", "E-MAIL" and any application/json… type (review of #501): the hook counts the account
+# PocketBase found, so every spelling stays inside the budget. Each spelling on a fresh account.
+def raw_otp(data, ct):
+    r = urllib.request.Request(B + '/api/collections/users/request-otp', method='POST', data=data, headers={'content-type': ct})
+    try:
+        with urllib.request.urlopen(r) as f: return f.status
+    except urllib.error.HTTPError as e: return e.code
+for i, (key, ct) in enumerate((('e_mail', 'application/json'), ('E-MAIL', 'application/json'), ('Email', 'application/json-x'))):
+    Ki = 'keyvar%d' % i + t + '@example.test'
+    s, tki, _, _ = code_signin(Ki)
+    got = [raw_otp(json.dumps({key: Ki}).encode(), ct) for _ in range(6)]
+    time.sleep(1.5)
+    check('codes asked under %r as %s: at most 5 mails an hour' % (key, ct), bool(tki) and mails(Ki) <= 5, [mails(Ki), got])
 s, _ = req('POST', '/api/collections/users/request-otp', {'email': 'x' + K, 'EMAIL': 'y' + K})
 check('two address keys in different case: refused (which one gets the mail would be a guess)', s == 400, s)
 s, d = req('POST', '/api/collections/users/auth-with-password', {'Identity': CAP, 'password': 'Case-pass-123'})

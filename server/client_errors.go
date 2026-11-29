@@ -53,7 +53,7 @@ var (
 	reDigits = regexp.MustCompile(`\d{4,}`)
 	// a JWT (PocketBase's sign-in and file tokens: "eyJ…" header, "." payload, "." signature), whole or cut short, and
 	// any other unbroken run of 32+ token characters (a signature alone, a key)
-	reToken = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}(?:\.[A-Za-z0-9_-]*)?|\b[A-Za-z0-9_-]{32,}`)
+	reToken = regexp.MustCompile(`eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}(?:\.[A-Za-z0-9_-]*)?|\b[A-Za-z0-9_-]{32,}`)
 	reIP4   = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
 	// IPv6: eight groups, or any shorter form with "::"; it must stand alone (not inside a word like Foo::bar, and a time
 	// such as 12:30 has neither eight groups nor "::")
@@ -69,11 +69,12 @@ var (
 func scrubErr(s string, n int) string {
 	s = reEmail.ReplaceAllString(s, "[email]")
 	s = reURL.ReplaceAllString(s, "[link]")
-	s = reToken.ReplaceAllString(s, "[token]") // a token in an error is a way in (#501 item 2)
-	s = reIP4.ReplaceAllString(s, "[ip]")      // an address says where a player is (#501 item 2)
-	s = reIP6.ReplaceAllString(s, "${1}[ip]${2}")
-	s = reQuoted.ReplaceAllString(s, `${1}"…"`) // a browser quotes what it couldn't read: a name, a note (review of #459)
-	s = rePath.ReplaceAllString(s, "[path]")    // an address without https:// still holds a username (/pipm/123456)
+	s = reToken.ReplaceAllString(s, "[token]")    // a token in an error is a way in (#501 item 2)
+	s = reIP4.ReplaceAllString(s, "[ip]")         // an address says where a player is (#501 item 2)
+	s = reIP6.ReplaceAllString(s, "${1}[ip]${2}") // twice: each match takes the space or comma after it, so the
+	s = reIP6.ReplaceAllString(s, "${1}[ip]${2}") // address right after ("fe80::1 fe80::2") is only seen the second time
+	s = reQuoted.ReplaceAllString(s, `${1}"…"`)   // a browser quotes what it couldn't read: a name, a note (review of #459)
+	s = rePath.ReplaceAllString(s, "[path]")      // an address without https:// still holds a username (/pipm/123456)
 	s = reDigits.ReplaceAllString(s, "#")
 	s = strings.TrimSpace(reCtl.ReplaceAllString(s, " "))
 	if r := []rune(s); len(r) > n {
