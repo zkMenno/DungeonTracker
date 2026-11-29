@@ -180,7 +180,12 @@
     "askEmpty": "Nobody is inside that area.",
     "askGone": "Those saves are over.",
     "askBusy": "The DM’s saves are still open: wait until they’re done.",
-    "sizeNotYours": "Only the DM or the token’s own player can change its size."
+    "sizeNotYours": "Only the DM or the token’s own player can change its size.",
+    "wallDm": "Only the DM can change walls, or lock and unlock doors.",
+    "doorLocked": "Locked. Only the DM can open this door.",
+    "noDoor": "That door isn’t there any more.",
+    "wallsFull": "A map holds at most 400 walls and 40 lights.",
+    "tlightNotYours": "You can light your own character’s token. Ask the DM for the others."
   },
   "boardLink": {
     "wrongCode": "That code doesn’t open a map. Check the 8 letters on the screen that showed it.",
