@@ -28,7 +28,7 @@ const cellsDiff = (sc, a, b) => {
 
 F.REVEAL.budget = Infinity;
 // the three timing scenes, every call
-for (const name of ['typical', 'bright', 'limits', 'crafted']) {
+for (const name of ['typical', 'bright', 'limits', 'crafted', 'chain']) {
   const sc = S.scene(name, F);
   for (const [label, moves] of Object.entries(sc.calls)) {
     const r = same(sc, moves);
@@ -94,7 +94,7 @@ for (const name of ['typical', 'bright']) {
 }
 // … and the limits and the crafted board stay bounded, and still clear where every hero stands
 F.REVEAL.budget = REAL;
-for (const name of ['limits', 'crafted']) {
+for (const name of ['limits', 'crafted', 'chain']) {
   const sc = S.scene(name, F), sight = W.sightOf(sc.maps, sc.grid, sc.tokens, sc.tlights), rv = F.keepReveal(sc.rv, sc.maps);
   for (const [label, moves] of Object.entries(sc.calls)) {
     const r = F.reveal(sc.fog, sc.maps, sc.grid, rv, moves, sight), idx = F.index(r.fog, sc.maps);
