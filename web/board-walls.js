@@ -406,7 +406,7 @@
   // upload takes (4096 px a side, 8 megapixels; WebP, else JPEG) so a 40 MB export still goes in, and sent to the map
   // upload with the file's walls, doors, lights and grid (the "vtt" part, before the picture). The board's grid then
   // follows the file's (the first map), or the new map is scaled to the board's squares (another map is there).
-  const VTT = /\.(?:dd2vtt|uvtt|df2vtt)$/i, VTT_MAX = 100 * 1024 * 1024, BODY_MAX = 10 * 1024 * 1024, EDGE = 4096, PIXELS = 8e6;
+  const VTT = /\.(?:dd2vtt|uvtt|df2vtt)$/i, VTT_MAX = 25 * 1024 * 1024, BODY_MAX = 10 * 1024 * 1024, EDGE = 4096, PIXELS = 8e6;
   const isVtt = f => !!f && VTT.test(f.name || '');
   function b64bytes(s) {   // base64 → bytes, in slices (a 40 MB string at once can fail on a phone)
     const clean = s.replace(/^data:[^,]*,/, '').replace(/\s+/g, ''), out = new Uint8Array(Math.floor(clean.length * 3 / 4));

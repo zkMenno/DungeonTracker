@@ -717,7 +717,7 @@
     "doorClosedBy": "Text: Door closed again by {who}",
     "vttReading": "Text: Reading the map file…",
     "vttBad": "Text: That map file can’t be read. Export it a…",
-    "vttTooBig": "Text: That map file is too big to bring in (10…",
+    "vttTooBig": "Text: That map file is too big to bring in (25…",
     "vttDone": "Text: Map in with its walls ({walls}), doors (…",
     "vttKept": "Text: The file had {of} walls and doors; the {…",
     "vttDevice": "Text: This device can’t open the map file’s pi…",
