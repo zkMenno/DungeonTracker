@@ -10,7 +10,8 @@
     "load-night.py": "load test by hand before a big evening", "load-notes.py": "load test by hand", "load-rolls.py": "load test by hand", "load-sync.py": "load test by hand",
     "stress-mix.py": "1,000 to 10,000 players on a temporary server, by hand (#217)",
     "web/watch.js": "helpers for the web e2e tests", "web/dmtab.js": "helper: opens a DM screen tab", "web/screenjoin.py": "helper: the board link's join for the older board tests (#292)",
-    "web/board-perf.js": "the board's weight on a device, opt-in measurement (#265)"
+    "web/board-perf.js": "the board's weight on a device, opt-in measurement (#265)",
+    "board-reveal-cases.js": "helper: the boards the fog reveal is timed on (#481), loaded by board-walls.js and server/board_reveal_speed_test.go"
   },
   "rules": [
     { "files": ["**/*.md", "LICENSE", ".gitignore", ".claude/**", ".github/**", "tools/test/flaky.txt", "data/art/**", "tools/art/**", "tools/stageshow/**"], "tests": [] },
@@ -42,7 +43,7 @@
     { "files": ["web/help.js"], "tests": ["e2e-help", "e2e-helppage", "e2e-signinedges"] },
     { "files": ["web/**"], "tests": ["@web"], "fallback": true },
 
-    { "files": ["server/pb_hooks/board*", "server/board_*.go", "server/pb_hooks/scenes*", "server/pb_hooks/handouts*", "server/pb_hooks/monster_drawn.js", "server/pb_hooks/npc_drawn.js"], "tests": ["board*test", "handoutstest", "foevistest", "foepicstest", "jointest", "seatrulestest", "e2e-board*", "e2e-join", "e2e-foevis", "e2e-handouts", "e2e-hiddenrolls", "e2e-privseat", "board-*", "codmscreentest", "e2e-codmscreen"] },
+    { "files": ["server/pb_hooks/board*", "server/board_*.go", "tools/test/board-reveal-cases.js", "server/pb_hooks/scenes*", "server/pb_hooks/handouts*", "server/pb_hooks/monster_drawn.js", "server/pb_hooks/npc_drawn.js"], "tests": ["board*test", "handoutstest", "foevistest", "foepicstest", "jointest", "seatrulestest", "e2e-board*", "e2e-join", "e2e-foevis", "e2e-handouts", "e2e-hiddenrolls", "e2e-privseat", "board-*", "codmscreentest", "e2e-codmscreen"] },
     { "files": ["server/pb_hooks/table*", "server/live_pings.go", "server/realtime_guard.go", "server/realtime_guard*.go"], "tests": ["rolltest", "recheck", "dmprooftest", "turntest", "livepingtest", "realtimeguardtest", "realtimeconntest", "seatrulestest", "jointest", "rollowntest", "e2e-tables", "e2e-turns", "e2e-rolls", "e2e-dminit", "e2e-handouts", "e2e-aim", "codmscreentest", "e2e-codmscreen", "foesstaletest"] },
     { "files": ["server/pb_hooks/foes*"], "tests": ["foestest", "foeshardtest", "foesunchangedtest", "foesstaletest", "foepicstest", "boardquotatest", "e2e-enemies", "e2e-foepic", "e2e-fightsaves"] },
     { "files": ["server/pb_hooks/mail_utils.js", "server/pb_hooks/ddb.pb.js", "src/text/emails*"], "tests": ["suotptest"] },

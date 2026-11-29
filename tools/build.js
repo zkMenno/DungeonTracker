@@ -312,7 +312,7 @@ fs.writeFileSync(out+'/pb_hooks/sheet_model.js', '// Built by tools/build.js fro
     ...Object.fromEntries(['tooBig', 'noFile', 'type', 'pixels', 'busy', 'onlyHere'].map(k => ['portrait' + k[0].toUpperCase() + k.slice(1), plain('server.portrait.' + k)])),
     ...Object.fromEntries(['tooBig', 'many', 'rate', 'onlyHere'].map(k => ['shot' + k[0].toUpperCase() + k.slice(1), plain('server.shots.' + k)])),
     ...Object.fromEntries(['tooBig', 'full', 'onlyHere'].map(k => ['art' + k[0].toUpperCase() + k.slice(1), plain('server.art.' + k)])),
-    mapTooBig: plain('server.board.mapTooBig'), mapFull: plain('server.board.mapFull'), foePicTooBig: plain('server.board.foePicTooBig'),
+    mapTooBig: plain('server.board.mapTooBig'), mapFull: plain('server.board.mapFull'), vttBad: plain('server.board.vttBad'), vttBig: plain('server.board.vttBig'), foePicTooBig: plain('server.board.foePicTooBig'),
     handoutFull: plain('server.board.handoutFull'), handoutQuota: plain('server.board.handoutQuota'), stickerFull: plain('server.board.stickerFull') }, null, 1) + '\n'); }
 // ── The text editor's settings ─────────────────────────────────────────────────────────────────────────────
 // dist/web/cms-config.yml: what the text editor (edit.dungeontracker.com) shows, from the text files and their labels
@@ -426,7 +426,7 @@ function stamp(W) {
     if (fs.statSync(path.join(W, rel)).isDirectory()) walk(rel); else files.push(rel); });
   walk(''); files.sort();
   // 1. the map of script-loaded files
-  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|npc-roles\.json|spell-areas\.json|(?:monster|npc|item)-icons\/index\.json|board-fx\.(?:js|css)|bg-remove\.(?:js|css)|token-icons\.svg|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
+  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|npc-roles\.json|spell-areas\.json|(?:monster|npc|item)-icons\/index\.json|board-fx\.(?:js|css)|board-walls\.(?:js|css)|bg-remove\.(?:js|css)|token-icons\.svg|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
   const map = {}; files.filter(f => DYNAMIC.test(f)).forEach(f => { map['/' + f] = hashOf(f); });
   for (const f of ['sheet-boot.js', 'try-boot.js', 'feedback.js', 'icons.js', 'dm-foes.js', 'dm-3d.js', 'board.js']) { const src = fs.readFileSync(path.join(W, f), 'utf8');
     if (!MARK.test(src)) throw new Error(f + ': the ASSET_V marker is missing (tools/build.js fills in the map after it)');

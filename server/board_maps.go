@@ -1,7 +1,8 @@
 // Map pictures for the map-mode board (phase 1 job 1, 18 Nov 2026; spec: the project doc claude/map-mode-spec.md;
 // data model: pb_migrations/1764100000_board.js). The DM uploads a battle map; every board at the table shows it.
 //
-//	POST   /api/board/map/{table}   multipart, one file "file" (JPEG, PNG or WebP, at most 10 MB): a new map, the table's DM only
+//	POST   /api/board/map/{table}   multipart, one file "file" (JPEG, PNG or WebP, at most 10 MB): a new map, the table's DM only;
+//	                                 a "vtt" part before it: a Universal VTT file's walls, doors and lights (#482, board_vtt.go)
 //	DELETE /api/board/map/{id}      the DM removes one (PocketBase deletes both files)
 //
 // Built on the own-portrait route (server/portrait.go) and its hardening (#83, #111, #170, #216), so a map can't do
@@ -210,7 +211,7 @@ func readMapUpload(r *http.Request) ([]byte, error) {
 }
 
 // addMap stores a new map on the table's board (made if there's none yet), in a transaction that checks the DM again.
-func addMap(e *core.RequestEvent, tableId string, big, small []byte, w, h int) (*core.Record, error) {
+func addMap(e *core.RequestEvent, tableId string, big, small []byte, w, h int, vtt *vttOut) (*core.Record, error) {
 	var out *core.Record
 	err := e.App.RunInTransaction(func(tx core.App) error {
 		t, err := tx.FindRecordById("tables", tableId)
@@ -275,6 +276,10 @@ func addMap(e *core.RequestEvent, tableId string, big, small []byte, w, h int) (
 		m.Set("hidden", false)
 		m.Set("bytes", len(big)+len(small))
 		m.Set("by", e.Auth.Id)
+		if vtt != nil { // a Universal VTT file's walls, doors and lights (#482, board_vtt.go)
+			m.Set("walls", vtt.Walls)
+			m.Set("lights", vtt.Lights)
+		}
 		if err := tx.Save(m); err != nil {
 			return err
 		}
@@ -310,10 +315,12 @@ func uploadMap(e *core.RequestEvent) error {
 	}
 	rc := http.NewResponseController(e.Response)
 	_ = rc.SetReadDeadline(time.Now().Add(bigReadBy))
-	src, err := readMapUpload(e.Request)
+	vttSrc, src, err := readMapUploadVtt(e.Request) // a map file's walls come as "vtt" before the picture (#482)
 	_ = rc.SetReadDeadline(time.Time{})
 	var tooBig *http.MaxBytesError
 	switch {
+	case errors.Is(err, errVttBig):
+		return e.BadRequestError(serverTexts["vttBig"], nil)
 	case errors.As(err, &tooBig) || len(src) > mapMaxBytes:
 		err = errUploadTooBig
 	case err != nil || len(src) == 0:
@@ -321,6 +328,10 @@ func uploadMap(e *core.RequestEvent) error {
 	}
 	var big, small []byte
 	var w, h int
+	var vtt *vttOut
+	if err == nil && vttSrc != nil && !vttShapeOK(vttSrc) { // counted before anything is built (#482 review: 2 MB of "[]" took 140 MB)
+		return e.BadRequestError(serverTexts["vttBig"], nil)
+	}
 	if err == nil {
 		ctx, cancel := context.WithTimeout(e.Request.Context(), 20*time.Second)
 		defer cancel()
@@ -331,7 +342,11 @@ func uploadMap(e *core.RequestEvent) error {
 		}
 		big, small, w, h, err = func() ([]byte, []byte, int, int, error) {
 			defer func() { <-portraitSlot }()
-			return makeMap(src)
+			b, s, w, h, err := makeMap(src)
+			if err == nil && vttSrc != nil { // the map file's data is read in the same single slot as the picture
+				vtt, err = parseVtt(vttSrc, w, h)
+			}
+			return b, s, w, h, err
 		}()
 		src = nil
 	}
@@ -344,10 +359,14 @@ func uploadMap(e *core.RequestEvent) error {
 		return e.BadRequestError(serverTexts["portraitType"], nil)
 	case errors.Is(err, errPortraitBig):
 		return e.BadRequestError(serverTexts["portraitPixels"], nil)
+	case errors.Is(err, errVttBig):
+		return e.BadRequestError(serverTexts["vttBig"], nil)
+	case errors.Is(err, errVttBad):
+		return e.BadRequestError(serverTexts["vttBad"], nil)
 	case err != nil:
 		return e.InternalServerError("", err)
 	}
-	m, err := addMap(e, tableId, big, small, w, h)
+	m, err := addMap(e, tableId, big, small, w, h, vtt)
 	switch {
 	case errors.Is(err, errNotYours):
 		return e.NotFoundError("", nil)
@@ -358,7 +377,11 @@ func uploadMap(e *core.RequestEvent) error {
 	case err != nil:
 		return e.InternalServerError("", err)
 	}
-	return e.JSON(http.StatusOK, map[string]any{"id": m.Id, "w": w, "h": h, "order": m.GetInt("order")})
+	out := map[string]any{"id": m.Id, "w": w, "h": h, "order": m.GetInt("order")}
+	if vtt != nil {
+		out["vtt"] = vtt
+	}
+	return e.JSON(http.StatusOK, out)
 }
 
 // dropMap: DELETE /api/board/map/{id}. The DM of the map's table only; anyone else gets 404.
@@ -407,9 +430,9 @@ func registerBoardMaps(app core.App) {
 // signed-in session). Reads still go through each collection's rules (pb_migrations/1764200040_board_links.js): this
 // is the second lock, and keeps routes added later closed to tablets. Handouts (#339): the list (board_handouts) and
 // an art-library handout's picture (GET /api/art/…, approved pictures only); the handout routes stay closed to it. Live drawing and pings (#389: POST /api/board/live and its GET; board_live.go's liveAccess checks the tablet's
-// table, link and Allow itself, as for phones). It runs right after PocketBase reads the
+// table, link and Allow itself, as for phones). Doors (#481: POST /api/board/door; the route checks the screen's table). It runs right after PocketBase reads the
 // session and before the rate limiter, so a refused call costs nothing.
-var tabletOK = regexp.MustCompile(`^(POST /api/board/(open|move|undo|redo|cover|name|fx|layout|foehp|live)|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12}|live/[a-z0-9]{15}|mapimg/[a-z0-9]{15}/[a-z0-9]{15})|GET /api/art/[a-z0-9][a-z0-9-]{0,29}/[a-z0-9][a-z0-9-]{0,59}|GET /api/collections/(boards|board_maps|board_handouts|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
+var tabletOK = regexp.MustCompile(`^(POST /api/board/(open|move|undo|redo|cover|name|fx|layout|foehp|live|door)|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12}|live/[a-z0-9]{15}|mapimg/[a-z0-9]{15}/[a-z0-9]{15})|GET /api/art/[a-z0-9][a-z0-9-]{0,29}/[a-z0-9][a-z0-9-]{0,59}|GET /api/collections/(boards|board_maps|board_handouts|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
 
 // spectatorOK (#292): a spectator board (a board link of kind "spectator", for a stream) reads and never writes: the
 // board's own open, its pictures, the read API, live updates and files. No move, draw, ping, cover or anything else.

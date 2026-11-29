@@ -49,6 +49,8 @@ const TEXT = {
   nameNotYours: "{{plain:server.board.nameNotYours}}", nameEmpty: "{{plain:server.board.nameEmpty}}",
   // cover shapes (#291, POST /api/board/cover)
   coverDm: "{{plain:server.board.coverDm}}", coverFull: "{{plain:server.board.coverFull}}", coverGone: "{{plain:server.board.coverGone}}",
+  // walls, doors and light (#481)
+  wallDm: "{{plain:server.board.wallDm}}", doorLocked: "{{plain:server.board.doorLocked}}", noDoor: "{{plain:server.board.noDoor}}", wallsFull: "{{plain:server.board.wallsFull}}", tlightNotYours: "{{plain:server.board.tlightNotYours}}",
   fxGone: "{{plain:server.board.fxGone}}", fxNotYours: "{{plain:server.board.fxNotYours}}", fxEnded: "{{plain:server.board.fxEnded}}", fxHpSheet: "{{plain:server.board.fxHpSheet}}",
 };
 
@@ -158,8 +160,10 @@ function splitStickers(pub, hid, idx, grid) {
   return { pub: shown, hid: fog };
 }
 // a board's maps as the fog checks need them, read through app (inside a transaction: tx)
+// (walls and lights: #481, for the sight of "Reveal around heroes"; board_walls.js)
 const mapsIn = (app, boardId) => app.findRecordsByFilter("board_maps", "board = {:b}", "order", 5, 0, { b: boardId }).map(m => ({
   id: m.id, w: m.getInt("w"), h: m.getInt("h"), x: m.getFloat("x"), y: m.getFloat("y"), scale: m.getFloat("scale"), order: m.getInt("order"), hidden: m.getBool("hidden"),
+  walls: J(m, "walls") || [], lights: J(m, "lights") || [],
 }));
 
 // What players may know of the DM's fight, written onto the board record rec IN MEMORY (the caller saves): the summary
@@ -245,10 +249,13 @@ function revealStep(app, rec, before, maps, only) {
     const o = was[t.id];
     if (o && o.x === t.x && o.y === t.y && (o.sz || 1) === (t.sz || 1)) continue;
     const f = sheetFacts(app, t.id);
-    moves.push({ x0: o ? o.x : t.x, y0: o ? o.y : t.y, x1: t.x, y1: t.y, sz: t.sz || 1, dv: f && f.dv || 0 });
+    moves.push({ id: t.id, x0: o ? o.x : t.x, y0: o ? o.y : t.y, x1: t.x, y1: t.y, sz: t.sz || 1, dv: f && f.dv || 0 });
   }
   if (!moves.length) return false;
-  const ms = maps || mapsIn(app, rec.id), r = FG.reveal(fog, ms, J(rec, "grid") || bu.DEFAULT_GRID, FG.keepReveal(rv, ms), moves);
+  // walls, closed doors and lights (#481): the fog clears only where a hero can see; none on the board: as before
+  const ms = maps || mapsIn(app, rec.id), grid = J(rec, "grid") || bu.DEFAULT_GRID;
+  const sight = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js").sightOf(ms, grid, J(rec, "tokens") || [], J(rec, "tlights"));
+  const r = FG.reveal(fog, ms, grid, FG.keepReveal(rv, ms), moves, sight);
   if (!r.changed) return false;
   rec.set("fog", r.fog);
   return true;
@@ -326,7 +333,40 @@ function history(e, dir) {
     const ended = f => f.by !== "dm" && (!tx.findRecordsByFilter("memberships", "table = {:t} && character = {:c}", "", 1, 0, { t: T.id, c: f.by }).length
       || (f.conc && F.concEnded([f], [], f.by, concOf(tx, f.by)) !== null));
     const covers = J(rec, "covers") || [];
-    const r = bu.applyHistory(dir, tokens, J(rec, "turn"), J(rec, "undo"), J(rec, "redo"), turns, isDm, fx, ended, covers);
+    // walls and doors (#481): their entries are stepped here (board_walls.js), the others by applyHistory. The entries
+    // above the newest wall entry go to applyHistory first, so it never skips past one (it would drop it unseen).
+    const side = dir === "undo" ? "undo" : "redo", other = dir === "undo" ? "redo" : "undo";
+    const all0 = J(rec, side) || [], toAll = J(rec, other) || [];
+    let fromAll = all0, r = null;
+    const Wl = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js");
+    // Repeat until something is stepped (or refused): the entries above the newest wall entry go to applyHistory; if
+    // it skipped them all, the wall entry is stepped here; one that can't be (its door or map went, or it changed
+    // since) leaves the history, and the search goes on below it (independent review, 28 Nov: never past one unseen).
+    for (;;) {
+      if (!fromAll.length) break;
+      const wi = fromAll.map(x => !!(x && x.w)).lastIndexOf(true);
+      if (wi < fromAll.length - 1) {
+        const lists = {}; lists[side] = fromAll.slice(wi + 1); lists[other] = toAll;
+        r = bu.applyHistory(dir, tokens, J(rec, "turn"), lists.undo, lists.redo, turns, isDm, fx, ended, covers);
+        if (r && Array.isArray(r[side])) r[side] = fromAll.slice(0, wi + 1).concat(r[side]);
+        if (r || wi < 0) break;
+        fromAll = fromAll.slice(0, wi + 1);   // everything above it was skipped: the wall entry is next
+      }
+      const e = fromAll[fromAll.length - 1];
+      let m = null; try { m = tx.findRecordById("board_maps", e.w); } catch (_) {}
+      const st = m && m.getString("board") === rec.id && !m.getBool("hidden") ? Wl.stepEntry(dir, e, Wl.wallsOf(J(m, "walls"), { w: m.getInt("w"), h: m.getInt("h") }), isDm) : { skip: true };
+      if (st.err) { why = st.err; return; }
+      fromAll = fromAll.slice(0, -1);
+      if (st.skip) continue;
+      m.set("walls", st.list); tx.save(m);
+      const F2 = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
+      rec.set(side, fromAll); rec.set(other, F2.fitHistory(toAll.concat([e]))); rec.set("wv", rec.getInt("wv") + 1); rec.set("v", rec.getInt("v") + 1);
+      if (e.d ? st.list.some(x => x.i === e.d && x.s === "o") : Wl.showsMore(dir === "undo" ? e.wa : e.wr)) revealAll(tx, rec);   // a door that opens again, or walls stepped away, let heroes see through
+      fr = fogStep(tx, T, rec).fr;
+      tx.save(rec); done = e; isDmOut = isDm;
+      return;
+    }
+    if (!r && fromAll.length !== all0.length) { rec.set(side, fromAll); rec.set("v", rec.getInt("v") + 1); tx.save(rec); return; }   // only dropped entries
     if (!r) return;
     if (r.err && !r.undo) { why = r.err; return; }
     if (r.err) { why = r.err; rec.set("undo", r.undo); rec.set("redo", r.redo); tx.save(rec); return; }   // the ended spell's (or the full board's cover) entry dropped
@@ -347,13 +387,121 @@ function history(e, dir) {
   return e.json(200, Object.assign(fogOut(rec, fr, isDmOut), { done }));
 }
 
+// ── Walls, doors and light (#481; board_walls.js, board.pb.js) ─────────────────────────────────────────────
+// The map a wall route names: one of this board's maps. → its record, or null
+function wallMap(tx, rec, id) {
+  if (typeof id !== "string" || !/^[a-z0-9]{15}$/.test(id)) return null;
+  try { const m = tx.findRecordById("board_maps", id); return m.getString("board") === rec.id ? m : null; } catch (_) { return null; }
+}
+const stamp = () => Date.now() % 1e9;
+// POST /api/board/walls {table, map, walls?: {add, set, rm}, lights?: {add, set, rm}} → {board, walls, lights}: the DM
+// (and co-DM) draws, changes and removes one map's walls, doors, windows and lights. Wall edits on a shown map go in the
+// shared Undo (lights don't: they're set-up, like the grid). Every board reads the walls again (boards.wv). A light or
+// a removed wall may let heroes see more: only then is the fog revealed again around every hero (#358 with sight).
+function walls(e) {
+  const W = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js"), F = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
+  const at = access(e, true), b = e.requestInfo().body || {};
+  const ROLLBACK = new Error("board: rolled back");
+  let rec = null, m = null, bad = "", gone = false, fr = null;
+  if (b.walls == null && b.lights == null) throw new BadRequestError("board walls: send walls or lights");
+  try { $app.runInTransaction(tx => {
+    const T = tx.findRecordById("tables", at.t.id);
+    if (!dmLike(T, at.me, tx)) { gone = true; return; }
+    rec = boardOf(tx, T.id, false);
+    if (!rec) { bad = "board walls: no board"; throw ROLLBACK; }
+    m = wallMap(tx, rec, b.map);
+    if (!m) { bad = "board walls: not a map of this board"; throw ROLLBACK; }
+    const dims = { w: m.getInt("w"), h: m.getInt("h") };
+    let edit = null;
+    const more = !m.getBool("hidden") && (b.lights != null && W.showsMore([], b.lights));   // and below: walls taken out
+    try {
+      if (b.walls != null) { edit = W.applyEdit(W.wallsOf(J(m, "walls"), dims), b.walls, dims, W.checkSeg, W.MAX_WALLS, "wall"); m.set("walls", edit.list); }
+      if (b.lights != null) m.set("lights", W.applyEdit(W.lightsOf(J(m, "lights"), dims), b.lights, dims, W.checkLight, W.MAX_LIGHTS, "light").list);
+    } catch (err) { const t = String(err.message || err); bad = /full$/.test(t) ? TEXT.wallsFull : t; throw ROLLBACK; }
+    tx.save(m);
+    if (edit && !m.getBool("hidden")) {   // a hidden map's edits stay out of the history players read
+      const en = W.editEntry(m.id, edit.put, edit.took, at.by, stamp());
+      if (en) rec.set("undo", F.fitHistory((J(rec, "undo") || []).concat([en])));
+      rec.set("redo", []);
+    }
+    rec.set("wv", rec.getInt("wv") + 1); rec.set("v", rec.getInt("v") + 1);
+    if (more || (edit && !m.getBool("hidden") && W.showsMore(edit.took))) revealAll(tx, rec);   // walls only added, lights only removed: nothing more shows (29 Nov review)
+    fr = fogStep(tx, T, rec).fr;
+    tx.save(rec);
+  }); } catch (err) { if (!bad) throw err; }
+  if (gone) throw new NotFoundError("{{plain:server.table.notThere}}");
+  if (bad) throw new BadRequestError(bad);
+  return e.json(200, Object.assign(fogOut(rec, fr, true), { walls: J(m, "walls") || [], lights: J(m, "lights") || [] }));
+}
+// POST /api/board/door {table, map, id, s: "o" | "c" | "l"} → {board, walls}: a door opened or closed by anyone at the
+// table (a seated player, the DM, the central screen of #292; not a spectator), on a locked map too (Menno, 28 Nov);
+// a locked door only by the DM-like ("Locked"), and only they lock or unlock. In the shared Undo. Opening a door
+// reveals again around every hero who can now see through it.
+function door(e) {
+  const W = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js"), F = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
+  const at = access(e), b = e.requestInfo().body || {};
+  let rec = null, m = null, why = "", fr = null, isDm = false;
+  $app.runInTransaction(tx => {
+    const T = tx.findRecordById("tables", at.t.id);
+    isDm = !at.guest && dmLike(T, at.me, tx);
+    if (!isDm && !atTable(tx, T.id, at)) { why = "gone"; return; }
+    rec = boardOf(tx, T.id, false);
+    m = rec && wallMap(tx, rec, b.map);
+    if (!m || (!isDm && m.getBool("hidden"))) { why = "noDoor"; return; }   // a hidden map: as if it weren't there
+    const r = W.tapDoor(W.wallsOf(J(m, "walls"), { w: m.getInt("w"), h: m.getInt("h") }), b.id, b.s, isDm ? "dm" : "table");
+    if (r.err === "same") return;   // two taps at once: the second finds it done
+    if (r.err) { why = r.err; return; }
+    m.set("walls", r.list); tx.save(m);
+    if (!m.getBool("hidden")) { rec.set("undo", F.fitHistory((J(rec, "undo") || []).concat([W.doorEntry(m.id, b.id, r.from, r.to, at.by, stamp())]))); rec.set("redo", []); }
+    rec.set("wv", rec.getInt("wv") + 1); rec.set("v", rec.getInt("v") + 1);
+    if (r.to === "o") revealAll(tx, rec);
+    fr = fogStep(tx, T, rec).fr;
+    tx.save(rec);
+  });
+  if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
+  if (why) throw new BadRequestError(TEXT[why]);
+  return e.json(200, Object.assign(fogOut(rec, fr, isDm), { walls: J(m, "walls") || [] }));
+}
+// POST /api/board/tlight {table, id, l: {b, d} | null} → {board}: the light a token carries (a torch, the Light cantrip,
+// custom). The DM-like for any token; a player for their own character's token (Menno, 28 Nov); a screen never. Not in
+// the Undo (like a size). A brighter hero or a new light may show more: only then revealed again around every hero.
+// A player sets at most W.PLAYER_R (24 m, what the page offers them); the DM up to 60 m.
+function tlight(e) {
+  const W = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js");
+  const at = access(e), b = e.requestInfo().body || {};
+  if (at.guest) throw new NotFoundError("{{plain:server.table.notThere}}");
+  let rec = null, why = "", bad = "", fr = null, isDm = false;
+  $app.runInTransaction(tx => {
+    const T = tx.findRecordById("tables", at.t.id);
+    isDm = dmLike(T, at.me, tx);
+    if (!isDm && !seated(tx, T.id, at.me)) { why = "gone"; return; }
+    rec = boardOf(tx, T.id, false);
+    if (!rec) { why = "noToken"; return; }
+    const tokens = J(rec, "tokens") || [], t = tokens.find(x => x && x.id === b.id);
+    if (!t) { why = "noToken"; return; }
+    if (!isDm && (t.k !== "c" || !tx.findRecordsByFilter("memberships", "table = {:t} && user = {:u} && character = {:c}", "", 1, 0, { t: T.id, u: at.me, c: t.id }).length)) { why = "tlightNotYours"; return; }
+    const had = (J(rec, "tlights") || {})[t.id];
+    try { rec.set("tlights", W.setTLight(J(rec, "tlights"), t.id, b.l, tokens, isDm ? null : W.PLAYER_R)); } catch (err) { bad = String(err.message || err); return; }
+    rec.set("wv", rec.getInt("wv") + 1); rec.set("v", rec.getInt("v") + 1);
+    const now = (J(rec, "tlights") || {})[t.id];
+    if (now && (!had || !(Number(had.d) >= now.d))) revealAll(tx, rec);   // a light put out or made smaller shows nothing more
+    fr = fogStep(tx, T, rec).fr;
+    tx.save(rec);
+  });
+  if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
+  if (why) throw new BadRequestError(TEXT[why]);
+  if (bad) throw new BadRequestError(bad);
+  return e.json(200, fogOut(rec, fr, isDm));
+}
+
 // POST /api/board/size {table, id, sz, ti?} (#347): a token's size, Tiny to Gargantuan (board_utils checkSize). Who:
 // the DM, or the token's owner (a character's player; a summon's caster's player) while the board isn't locked. A
 // tablet never. Not in the shared history: a size isn't a move. → {board}
 function size(e) {
   const b = e.requestInfo().body || {};
   let sz; try { sz = bu.checkSize(b); } catch (err) { throw new BadRequestError(String(err.message || err)); }
-  const set = t => { const nt = Object.assign({}, t, { sz: sz.sz }); if (sz.ti) nt.ti = true; else delete nt.ti; return nt; };
+  // on hex the token keeps its middle's hex (#500: keeping its top-left left it between hexes)
+  const set = (t, grid) => { const nt = Object.assign({}, t, { sz: sz.sz }, require(`${__hooks}/board_grid.js`).resized(t, sz.sz, grid)); if (sz.ti) nt.ti = true; else delete nt.ti; return nt; };
   return editToken(e, b, set, null);
 }
 
@@ -367,7 +515,7 @@ function flip(e) {
 
 // A change to one token by whoever may size it (#347, shared with the flip since #411): the DM and the co-DM any token
 // (one under fog too, in the fight record; no history there, as players don't know it), its owner their own while
-// the map isn't locked. set(t) → the changed token. hist: put it in the shared history (a flip; a size isn't).
+// the map isn't locked. set(t, grid) → the changed token. hist: put it in the shared history (a flip; a size isn't).
 function editToken(e, b, set, hist) {
   const at = access(e);
   if (at.guest) throw new NotFoundError("{{plain:server.table.notThere}}");
@@ -384,7 +532,7 @@ function editToken(e, b, set, hist) {
       fr = fightRec(tx, T.id);
       const hid = fogOf(fr), j = hid.t.findIndex(x => x.id === b.id);
       if (j < 0) { why = "noToken"; return; }
-      hid.t[j] = set(hid.t[j]);
+      hid.t[j] = set(hid.t[j], J(rec, "grid") || bu.DEFAULT_GRID);
       fr.set("fogged", hid); tx.save(fr); return;
     }
     if (i < 0) { why = "noToken"; return; }
@@ -401,7 +549,7 @@ function editToken(e, b, set, hist) {
         if (no) { why = no; return; }
       }
     }
-    const nt = set(t);
+    const nt = set(t, J(rec, "grid") || bu.DEFAULT_GRID);
     if (bu.sameJson(nt, t)) return;
     const next = tokens.slice(); next[i] = nt;
     if (hist) {
@@ -433,7 +581,7 @@ function endFx(app, boardId, drop) {
 const out = rec => rec && {
   ask: J(rec, "ask") || null,   // #346: the open "Ask for saves"
   id: rec.id, table: rec.getString("table"), grid: J(rec, "grid"), locked: rec.getBool("locked"), tokens: J(rec, "tokens") || [],
-  foes: J(rec, "foes") || [], fx: J(rec, "fx") || [], covers: J(rec, "covers") || [], fog: J(rec, "fog") || {}, reveal: J(rec, "reveal") || {}, stickers: J(rec, "stickers") || [], party: J(rec, "party") || [], turn: J(rec, "turn") || {}, canUndo: (J(rec, "undo") || []).length > 0, canRedo: (J(rec, "redo") || []).length > 0, hist: J(rec, "hist"), v: rec.getInt("v"),
+  foes: J(rec, "foes") || [], fx: J(rec, "fx") || [], covers: J(rec, "covers") || [], fog: J(rec, "fog") || {}, reveal: J(rec, "reveal") || {}, stickers: J(rec, "stickers") || [], party: J(rec, "party") || [], turn: J(rec, "turn") || {}, tlights: J(rec, "tlights") || {}, wv: rec.getInt("wv"), canUndo: (J(rec, "undo") || []).length > 0, canRedo: (J(rec, "redo") || []).length > 0, hist: J(rec, "hist"), v: rec.getInt("v"),
 };
 
 const maps = boardId => $app.findRecordsByFilter("board_maps", "board = {:b}", "order", 5, 0, { b: boardId }).map(m => ({
@@ -962,4 +1110,4 @@ function foePic(e) {
   return null;
 }
 
-module.exports = { fogAll, revealOfAll, endAsk, seatAcs, size, flip, codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps, revealStep, revealAll };
+module.exports = { walls, door, tlight, fogAll, revealOfAll, endAsk, seatAcs, size, flip, codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps, revealStep, revealAll };

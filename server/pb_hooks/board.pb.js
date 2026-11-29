@@ -80,7 +80,9 @@ routerAdd("POST", "/api/board/move", (e) => {
       fr = B.fightRec(tx, T.id);
       const hid = B.fogOf(fr), ft = hid.t.find(x => x.id === b.id);
       if (ft) {
-        let to; try { to = bu.checkToken(Object.assign({}, ft, { x: b.x, y: b.y }), !!(B.J(rec, "grid") || {}).t); } catch (err) { why = "bad"; return; }
+        const g = B.J(rec, "grid") || bu.DEFAULT_GRID;
+        let to; try { to = bu.checkToken(Object.assign({}, ft, { x: b.x, y: b.y }), !!g.t); } catch (err) { why = "bad"; return; }
+        Object.assign(to, require(`${__hooks}/board_grid.js`).snap(to, g));   // on hex: on a hex (#500)
         ft.x = to.x; ft.y = to.y; fr.set("fogged", hid);
         const r = B.fogStep(tx, T, rec, null, fr);
         if (!r.board) tx.save(fr);   // still under fog: only the fight record changed, the players' board isn't saved at all
@@ -145,6 +147,10 @@ routerAdd("POST", "/api/board/layout", (e) => {
     const before = B.J(rec, "tokens") || [];
     // a new grid type (#480: squares, hex or none): every token, those under fog too, lands where its middle was
     const oldGrid = B.J(rec, "grid") || bu.DEFAULT_GRID, GR = require(`${__hooks}/board_grid.js`);
+    // a grid sent without a type (a page from before #480, the map file import) keeps the board's type; only the
+    // DM-like switch it, since a switch moves every token and starts the Undo afresh (#500, batch y's review)
+    if (grid && (b.grid.t == null || b.grid.t === "") && GR.type(oldGrid) !== "s") grid.t = GR.type(oldGrid);
+    if (at.screen && grid && GR.type(grid) !== GR.type(oldGrid)) { gone = true; throw ROLLBACK; }
     if (grid && GR.type(grid) !== GR.type(oldGrid)) {
       rec.set("tokens", GR.regrid(before, grid));
       // the history's places are on the old grid: an Undo would put a token back between hexes, or half a square off a
@@ -162,7 +168,7 @@ routerAdd("POST", "/api/board/layout", (e) => {
       // tokens a board holds count them
       const hid = B.fogOf(fr).t, had = (B.J(rec, "tokens") || []).concat(hid.filter(x => !(B.J(rec, "tokens") || []).some(t => t.id === x.id)));
       if (fr && hid.length) fr.set("fogged", Object.assign(B.fogOf(fr), { t: [] }));   // all of them are in had now; fogStep sorts them again
-      let tokens; try { tokens = bu.applyLayout(had, b, seated, copies, GR.free(grid || oldGrid)); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
+      let tokens; try { tokens = bu.applyLayout(had, b, seated, copies, grid || oldGrid); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
       // a spell area riding on a token taken off (an aura, Find Familiar's emanation) ends with its summons, as when an
       // enemy is hidden (foesToBoard): it would otherwise float where the token was (#313, DTS-DATA-002)
       const off = had.map(t => t.id).filter(id => !tokens.some(t => t.id === id));
@@ -190,7 +196,7 @@ routerAdd("POST", "/api/board/layout", (e) => {
     B.revealStep(tx, rec, before, ms);   // a hero the DM placed or moved lifts the fog around it (#358)
     fr = B.fogStep(tx, T, rec, ms, fr).fr;
     tx.save(rec);
-  }); } catch (err) { if (!bad) throw err; }
+  }); } catch (err) { if (!bad && !gone) throw err; }
   if (gone) throw new NotFoundError("{{plain:server.table.notThere}}");
   if (bad) throw new BadRequestError(bad);
   return e.json(200, Object.assign(B.fogOut(rec, at.isDm ? fr : null, at.isDm), { maps: B.maps(rec.id).filter(m => at.isDm || !m.hidden) }));
@@ -264,6 +270,12 @@ onRecordAfterCreateSuccess((e) => { e.next(); try { require(`${__hooks}/board_ho
 onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).picsChanged(e.app, e.record.getString("owner")); } catch (err) { e.app.logger().warn("board foe pics", "error", String(err)); } }, "foe_pics");
 onRecordAfterDeleteSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).picsChanged(e.app, e.record.getString("owner")); } catch (err) { e.app.logger().warn("board foe pics", "error", String(err)); } }, "foe_pics");
 
+// Walls, doors and light (#481; board_hooks.js walls, door, tlight; checks: board_walls.js; spec W1-4 in the project doc
+// claude/board-best-spec.md): the DM draws walls and lights per map; anyone at the table opens and closes doors (not a
+// locked one); a token's light by the DM, or by a player for their own character.
+routerAdd("POST", "/api/board/walls", (e) => require(`${__hooks}/board_hooks.js`).walls(e), $apis.requireAuth("users"));
+routerAdd("POST", "/api/board/door", (e) => require(`${__hooks}/board_hooks.js`).door(e), $apis.requireAuth("users", "board_guests"));
+routerAdd("POST", "/api/board/tlight", (e) => require(`${__hooks}/board_hooks.js`).tlight(e), $apis.requireAuth("users"));
 routerAdd("POST", "/api/board/size", (e) => require(`${__hooks}/board_hooks.js`).size(e), $apis.requireAuth("users"));   // #347: a token's size (board_hooks.js size)
 routerAdd("POST", "/api/board/flip", (e) => require(`${__hooks}/board_hooks.js`).flip(e), $apis.requireAuth("users"));   // #411: a token mirrored left-right (board_hooks.js flip)
 routerAdd("POST", "/api/board/hp", (e) => require(`${__hooks}/board_hooks.js`).dmHp(e), $apis.requireAuth("users"));
