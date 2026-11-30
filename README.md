@@ -262,10 +262,19 @@ trigger to `deploy.yml` without telling Menno; it would make every PR push cost 
    REVIEW.md items run: <R2, R8…, or "none matched">
    Changes checks: <existing tests, REVIEW.md, tools/verify.sh or CLAUDE.md edited, and why; or "no">
    Conflicts resolved: <after merging the latest staging in, or "none">
+   Ponytail review: <verdict; what was fixed, what was left and why; or "docs only" / "skill not listed">
    ```
 5. Tier 1 (tests only, copy and docs, device-only UI): lands itself through the fast lane below; no Ready issue, no
    merge chat. Urgent security fixes are landed right away and Menno is told.
-6. **Ponytail** (Menno, 30 Nov): builds in the `ponytail` skill's full mode, never ultra; this repo's rules win where they differ, test rules above all. Before any Ready issue, fast-lane PR or merge it runs `ponytail-review` on the branch, next to any required reviewer, and puts the result in the issue or PR. Skill not listed in the session: say so in one line and work as before.
+6. **Ponytail** (Menno, 30 Nov; skills `ponytail`, `ponytail-review`, `ponytail-audit`). Code is written in `ponytail`
+   full mode, never ultra; a builder subagent's brief says so too. This repo's rules win where they differ: tests
+   ("Verification loop"), file headers and why-comments, texts in `src/text/`, `DESIGN.md`. A limit left on purpose
+   gets `// shortcut: <limit>, <when to upgrade>`. Once per Ready issue or fast-lane PR (not for docs or copy only),
+   `ponytail-review` reads its diff against `origin/staging`; for sensitive work the independent reviewer runs it with
+   `REVIEW.md` in the same pass. Must fix: fixed before handing over (counts toward the three rounds). Should fix
+   inside the diff: fixed, or the reason given. Anything outside the diff: listed, not fixed. Its "Verdict: Ship"
+   means the review passed, not live: that still needs Menno's "ship it". Merge chats don't re-run it. Skill not
+   listed in the session: say so in one line and work as before.
 
 **Fast lane** (Menno, 28 Nov): the builder chat lands its tier 1 jobs on staging itself.
 1. Collect the chat's fast-lane branches; land them together in ONE staging push (one CI run), at the end or at a
@@ -274,7 +283,7 @@ trigger to `deploy.yml` without telling Menno; it would make every PR push cost 
    `DDB_FIXTURES=$PWD/tools/test/fixtures/ddb bash tools/test.sh affected` plus staging's old version of every edited
    test (an old one that fails must be a behaviour changed on purpose, named in the PR). Docs only: `npm run check`, no
    suite (a docs-only push costs no Actions minutes).
-3. One PR into staging (gh api REST) with what's in it, the tests run, the timings line and "Verified:"; squash-merge it
+3. One PR into staging (gh api REST) with what's in it, the tests run, the timings line, the Ponytail review line and "Verified:"; squash-merge it
    pinned to the tested head (`-f sha=<tested head>`). Never force; if staging moved, merge it in and re-run affected.
 4. After the staging run is green: `tools/check-pages.js` on staging, looked at; close each job's issue with the staging
    commit; one line per job in `claude/todo.md` "Waiting for ship it" (read fresh); the merged branches in
