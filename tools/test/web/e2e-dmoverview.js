@@ -41,11 +41,14 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
   await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Overview night'); await d.click('#dmmakego');
   await d.waitForSelector('#dmoparty');
+  // loadOverview() creates the board via POST /api/board/open and then repaints #dmoparty from the loading placeholder;
+  // wait for that state before checking the board and empty-table text (#515)
+  await watch.until(d, () => !document.querySelector('#dmoparty p.muted[role="status"]'));
   const code = await d.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
   const tid = await d.evaluate(() => location.pathname && (document.querySelector('.dmhead a[href^="/board/"]').getAttribute('href').split('/').pop()));
   { const su = await watch.su(B), r = await fetch(B + '/api/collections/boards/records?filter=' + encodeURIComponent("table='" + tid + "'"), { headers: { Authorization: su } }).then(x => x.json());
     ok('opening the DM screen made the table\'s board (Menno\'s 1a)', (r.items || []).length === 1, r.items && r.items.length); }
-  ok('no one seated yet: the Overview says so', await d.evaluate(() => /Nobody at the table yet/.test(document.querySelector('#dmoparty').textContent)));
+  ok('no one seated yet: the Overview says so', await d.evaluate(() => /Nobody at the table yet/.test(document.querySelector('#dmoparty').textContent)), await d.evaluate(() => document.querySelector('#dmoparty').textContent));
 
   for (const p of [a, h]) {
     await p.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await p.waitForSelector('#srcode'); await p.fill('#srcode', code); await p.press('#srcode', 'Enter');
