@@ -3,7 +3,8 @@
 D&D Beyond companion at https://dungeontracker.com (staging: https://staging.dungeontracker.com). PocketBase 0.40 +
 JS hooks, a plain-JS sheet engine, run by AppInfra on Menno's Hetzner server. Owner: Menno (not a coder: explain
 outcomes, prove with tests and screenshots). Code map: `claude/sheet-architecture.md` (project doc); build, tests and
-deploy: `README.md`. Every code file opens with a header saying what it does and why.
+deploy: `README.md`. Every code file opens with a header saying what it does and why. Lean coding rules in
+`.claude/skills/ponytail/SKILL.md` (and `CLAUDE.md`, `REVIEW.md`, `DESIGN.md`) win over any global Ponytail plugin hook.
 
 ## Start and end of every session
 - At the start, before any push to `staging` or `main`, and before finishing, check this repo's open issues labelled
@@ -80,8 +81,9 @@ write-up (16 Nov), sized for this repo.
   happens twice (or once at a table night), it also becomes a `REVIEW.md` item.
 - **Prune monthly** (the Planner, first session of the month): drop checklist items that never fired, slow or flaky
   tests nobody fixed, and rules here that no chat followed. The rule files only stay useful if they stay short.
-  The same session lists the `shortcut:` comments (`git grep -nE '(//|#) ?shortcut:'`, skill `.claude/skills/ponytail`):
-  a limit already reached, or one with no trigger, becomes a `Job:` issue.
+  The same session lists the `shortcut:` comments (`git grep -nE '(//|#|/[*]) ?(shortcut|ponytail):' -- ':!*.md'`, skill
+  `.claude/skills/ponytail`, plus any past-due rows in `CLEANUP.md`): a limit already reached, or one with no trigger,
+  becomes a `Job:` issue.
 
 ## Standing rules (Menno, 3 Nov 2026)
 1. **Merging without asking:** a PR that only changes docs or comments, has green CI and restarts nothing may be merged
