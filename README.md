@@ -265,6 +265,7 @@ trigger to `deploy.yml` without telling Menno; it would make every PR push cost 
    ```
 5. Tier 1 (tests only, copy and docs, device-only UI): lands itself through the fast lane below; no Ready issue, no
    merge chat. Urgent security fixes are landed right away and Menno is told.
+6. **Ponytail** (Menno, 30 Nov): builds in the `ponytail` skill's full mode, never ultra; this repo's rules win where they differ, test rules above all. Before any Ready issue, fast-lane PR or merge it runs `ponytail-review` on the branch, next to any required reviewer, and puts the result in the issue or PR. Skill not listed in the session: say so in one line and work as before.
 
 **Fast lane** (Menno, 28 Nov): the builder chat lands its tier 1 jobs on staging itself.
 1. Collect the chat's fast-lane branches; land them together in ONE staging push (one CI run), at the end or at a
