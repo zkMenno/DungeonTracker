@@ -12,7 +12,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const J = { 'content-type': 'application/json' };
   const su = (await (await fetch(B + '/api/collections/_superusers/auth-with-password', { method: 'POST', headers: J,
     body: JSON.stringify({ identity: 'admin@example.test', password: 'TestPass-12345' }) })).json()).token;
-  const tag = 'T' + Date.now().toString(36);   // marks this run's errors (letters only: digits runs get scrubbed)
+  let tn = Date.now(), tag = 'T';
+  while (tn) { tag += String.fromCharCode(97 + (tn % 26)); tn = Math.floor(tn / 26); }   // letters only: runs of 4+ digits get scrubbed (#512)
   // the log lines "client error" whose text holds s (the log is written in batches: wait up to 15 s for n of them)
   const logs = async (s, n = 1) => { let items = [];
     for (let i = 0; i < 30; i++) {

@@ -137,26 +137,31 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const r1 = await a.evaluate(() => { const k = checkRoll, tot = k.t.pick + k.bonus + k.cmd + boostSum(k) + (k.exh || 0); return { tot, conc: S.conc, cc: S.cc.length, line: (document.querySelector('#dock .dthres') || {}).textContent || '' }; });
   ok('a rolled save keeps or ends Bless by its total (' + r1.tot + ' vs DC 10)', (r1.tot >= 10 ? r1.conc === 'Bless' && /keep/.test(r1.line) : r1.conc === null && /ends/.test(r1.line)) && r1.cc === 0, r1);
   await a.evaluate(() => closeRoll());
-  await a.waitForFunction(() => !document.querySelector('#ccask'), null, { timeout: 3000 }).catch(() => {});
+  await a.waitForFunction(() => document.querySelector('#dock').hidden && !document.querySelector('#ccask'), null, { timeout: 5000 }).catch(() => {});
   ok('the card is gone once answered', !(await a.$('#ccask')));
   // ✍️ I rolled it, a typed 2 (+ bonus): Bless ends
   await a.evaluate(() => { S.conc = 'Bless'; S.cc = []; S.hp = 30; save(); paintVitals(); });
   await watch.saved(a);   // this save is on the server (#439: the server's old copy could already match)
   ok('the DM takes 9 more', (await call(d, '/api/board/hp', { table: tid, character: a.cid, delta: -9 })).s === 200);
   await a.waitForSelector('#ccask', { timeout: 10000 }).catch(() => {});
+  await shown(a, '#ccask'); await watch.still(a);
   if (await a.$('#ccask .mine')) {
     await a.click('#ccask .mine');
-    await a.waitForSelector('.ownask input'); for (const i of await a.$$('.ownask input')) await i.fill('2'); await a.click('.ownask [data-own="ok"]');   // (two boxes when the save has advantage)
-    await a.waitForFunction(() => checkRoll && checkRoll.cc && !checkRoll.veil && checkRoll.t.pick === 2, null, { timeout: 15000 }).catch(() => {});
+    await a.waitForSelector('.ownask input'); await watch.still(a);
+    for (const i of await a.$$('.ownask input')) await i.fill('2');
+    await a.click('.ownask [data-own="ok"]');
+    await a.waitForFunction(() => !document.querySelector('.ownask') && checkRoll && checkRoll.cc && !checkRoll.veil && checkRoll.t.pick === 2, null, { timeout: 15000 }).catch(() => {});
     const r2 = await a.evaluate(() => ({ tot: checkRoll.t.pick + checkRoll.bonus, conc: S.conc }));
     ok('"I rolled it" with a 2 (' + r2.tot + ' vs DC 10): Bless ends', r2.tot < 10 && r2.conc === null, r2);
     await a.evaluate(() => closeRoll());
+    await a.waitForFunction(() => document.querySelector('#dock').hidden, null, { timeout: 5000 }).catch(() => {});
     await watch.saved(a);   // this save is on the server (#439: the server's old copy could already match)
     ok('the ended concentration reaches the server', (await playOf()).conc === null || (await playOf()).conc === undefined, (await playOf()).conc);
   } else ok('"I rolled it" is offered on the card', false);
   // damage on the sheet itself: 24 → DC 12; Skip keeps the spell
   await a.evaluate(() => { S.conc = 'Bless'; S.cc = []; S.hp = 40; save(); hurt(24); save(); paintVitals(); });
   await a.waitForSelector('#ccask', { timeout: 5000 }).catch(() => {});
+  await shown(a, '#ccask'); await watch.still(a);
   cc = await a.evaluate(() => (document.querySelector('#ccask') || {}).textContent || '');
   ok('24 damage on the sheet asks for DC 12', /DC 12/.test(cc), cc);
   await a.click('#ccask [data-act="ccskip"]');

@@ -79,9 +79,11 @@ module.exports.signUp = async (p, B, email, pw = module.exports.PW) => {
 module.exports.saved = (p, timeout = 15000) => p.waitForFunction(() => typeof dirtyAt === 'function' && !remoteTimer && !pushing && !dirtyAt(), null, { timeout });
 // The Notes panel (src/engine/17-dialog-and-notes.js). notesShown(p, scope): it shows `scope` ('own' or 'party') and
 // that list came in from the server (notesReady, not the offline fallback). noteStored(p): every note added or
-// edited on p is stored on the server (pendingIds empty).
+// edited on p is stored on the server (pendingIds empty, and any queued follow-up writes such as a session rename
+// flushed out of localStorage; #511).
 module.exports.notesShown = (p, scope, timeout = 15000) => p.waitForFunction(sc => noteScope === sc && notesReady && !notesOffline, scope, { timeout });
-module.exports.noteStored = (p, timeout = 15000) => p.waitForFunction(() => !pendingIds.size, null, { timeout });
+module.exports.noteStored = (p, timeout = 15000) => p.waitForFunction(() => !pendingIds.size && Object.keys(localStorage)
+  .filter(k => k.startsWith('note-queue-')).every(k => { try { return !(JSON.parse(localStorage.getItem(k) || '[]') || []).length; } catch (_) { return true; } }), null, { timeout });
 // until(p, fn, arg): waits for fn(arg) on the page to come true, but never throws. For waits that a test checks
 // itself right after: if the state never comes, the check reports a FAIL with its own words instead of a timeout.
 module.exports.until = (p, fn, arg, timeout = 10000) => p.waitForFunction(fn, arg, { timeout }).then(() => true, () => false);
