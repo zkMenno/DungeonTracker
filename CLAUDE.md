@@ -80,8 +80,8 @@ write-up (16 Nov), sized for this repo.
   happens twice (or once at a table night), it also becomes a `REVIEW.md` item.
 - **Prune monthly** (the Planner, first session of the month): drop checklist items that never fired, slow or flaky
   tests nobody fixed, and rules here that no chat followed. The rule files only stay useful if they stay short.
-  The same session runs `ponytail-audit`'s debt ledger (`shortcut:` comments): a limit already reached, or one with no
-  trigger, becomes a `Job:` issue.
+  The same session lists the `shortcut:` comments (`git grep -nE '(//|#) ?shortcut:'`, skill `.claude/skills/ponytail`):
+  a limit already reached, or one with no trigger, becomes a `Job:` issue.
 
 ## Standing rules (Menno, 3 Nov 2026)
 1. **Merging without asking:** a PR that only changes docs or comments, has green CI and restarts nothing may be merged
