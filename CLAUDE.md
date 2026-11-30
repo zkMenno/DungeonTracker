@@ -90,10 +90,12 @@ write-up (16 Nov), sized for this repo.
    without asking, with a one-line report to Menno after. Everything else waits for his "merge": anything that
    restarts an app, touches sign-in, permissions, data or the data model, money, DNS or keys, or is hard to undo.
    Urgent security fixes: merge and tell him, as before.
-2. **Decisions that wait:** for a reversible choice with a written recommendation, if Menno hasn't answered in 3 days,
-   go with the recommendation and tell him what was chosen. Never for: the data model or stored data, URLs, accounts
-   and sign-in, payments and prices, deleting anything, anything public that's hard to take back, or things he said he
-   wants to decide himself.
+2. **Decisions that wait:** for a reversible choice with a written recommendation, if Menno hasn't answered in 3 days
+   (or **30 minutes** in a builder chat — ask as a plain message with the recommended option first, a one-line
+   consequence per option, and a 30-minute reminder; #113), go with the recommendation and tell him what was chosen.
+   Never for: the data model or stored data, URLs, accounts and sign-in, permissions, payments and prices, deleting
+   anything, legal or privacy text, anything public that's hard to take back, or things he said he wants to decide
+   himself (park the job or move to the next one until he answers).
 3. **Handoffs:** GitHub issues labelled `handoff`, one inbox per repo (see above; since 10 Nov).
 4. **Phone checks:** "does it show / look right" checks become automated screenshot runs (phone and laptop width,
    light and dark where it matters), sent to Menno in one go (`tools/check-pages.js` for staging and live, read-only;

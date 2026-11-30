@@ -31,7 +31,7 @@
 // Screenshots (phone-fit-*): the header per look, mode and width with the long name; phone-fit-cond-end-390x640.
 // Run: node tools/test/phone-fit.js (after node tools/build.js), or via bash tools/test.sh sheets.
 const http = require('http'), fs = require('fs'), path = require('path');
-const { check, withBrowser, OUT } = require('./lib');
+const { check, withBrowser, still, OUT } = require('./lib');
 const WEB = path.join(__dirname, '..', '..', 'dist', 'web');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -303,13 +303,25 @@ withBrowser(async browser => {
           pressed: [...m.querySelectorAll('.tabpos [data-act="tabbar"]')].map(x => x.getAttribute('aria-pressed')).join() }; });
       check(w + ' px: the "saved" note and the open menu end above the bar; the row now shows Bottom on', lifted.saved !== null && lifted.saved <= lifted.top && lifted.menu <= lifted.top - 8 && lifted.pressed === 'false,true', lifted);
       await p.click('#menubtn'); await p.waitForTimeout(400);
-      // the last content of every tab clears the bar; ↕ Sections sits above it
-      const ends = await p.evaluate(async () => { const out = [];
-        for (const k of visTabs()) { showTab(k); await new Promise(r => setTimeout(r, 120)); scrollTo(0, document.documentElement.scrollHeight); await new Promise(r => setTimeout(r, 150));
+      // the last content of every tab clears the bar; ↕ Sections sits above it (#513: wait for still() and settled scroll, no sleeps)
+      const ends = [];
+      for (const k of await p.evaluate(() => visTabs())) {
+        await p.evaluate(tab => showTab(tab), k);
+        await still(p);
+        await p.waitForFunction(() => {
+          const max = document.documentElement.scrollHeight - innerHeight;
+          if (max > 0 && Math.abs(scrollY - max) > 2) { scrollTo(0, document.documentElement.scrollHeight); return false; }
+          return true;
+        }, null, { timeout: 5000, polling: 'raf' }).catch(() => {});
+        await still(p);
+        const bad = await p.evaluate(tab => {
           const top = document.querySelector('#tabbar').getBoundingClientRect().top, pg = [...document.querySelectorAll('#pager .btn')].map(x => x.getBoundingClientRect().bottom);
           const cards = [...document.querySelector('.panel.on').children].filter(x => x.offsetParent), last = cards.length ? cards[cards.length - 1].getBoundingClientRect().bottom : 0;
-          if (Math.max(last, ...pg) > top - 4) out.push({ k, last: Math.round(last), pager: pg.map(Math.round), top: Math.round(top) }); }
-        showTab('combat'); scrollTo(0, 0); return out; });
+          return Math.max(last, ...pg) > top - 4 ? { k: tab, last: Math.round(last), pager: pg.map(Math.round), top: Math.round(top) } : null;
+        }, k);
+        if (bad) ends.push(bad);
+      }
+      await p.evaluate(() => { showTab('combat'); scrollTo(0, 0); });
       check(w + ' px, bottom: scrolled to the end, every tab\'s last card and the ‹ › pager show above the bar', !ends.length, ends);
       await p.evaluate(() => scrollTo(0, 300)); await p.waitForTimeout(800);   // (it steps aside while scrolling down, back after a pause)
       const jb = await p.evaluate(() => { const j = document.querySelector('#jumpbtn'), r = j.getBoundingClientRect(); return { shown: !j.hidden && getComputedStyle(j).opacity !== '0', bottom: Math.round(r.bottom), top: Math.round(document.querySelector('#tabbar').getBoundingClientRect().top) }; });
