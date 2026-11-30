@@ -12,15 +12,24 @@ says so in its Ready issue ("Changes checks: …"), and the merge chat looks at 
 1. **What players notice:** lost or wrong saves, a sheet that won't open, wrong numbers, broken offline play, a
    table's rolls not arriving. These matter more than style.
 2. **What players may read or change:** API rules, hooks, who can see whose sheet. These matter more than speed.
-3. **The diff-triggered items below:** run only those whose trigger matches the diff (`git diff --stat`), usually 2 to
+3. **Callers outside the diff and real load:** when a function, route, schema or behaviour changes, grep the whole tree
+   for untouched callers it could break. Check check-then-write races and scale for Dungeon Tracker's load (one
+   PocketBase server, tables of players, multi-tab DMs, offline phones).
+4. **The diff-triggered items below:** run only those whose trigger matches the diff (`git diff --stat`), usually 2 to
    6. Name each one you ran in the review.
+5. **Concrete findings only (Ponytail):** every finding names a concrete case (this input or situation gives this wrong
+   or wasted result). Grep the whole tree, tests and texts included, before calling code unused. Prefer fixes that delete
+   code. A `shortcut:` comment naming a valid limit is a decision, not a finding, unless real load already crosses it
+   or it names no upgrade trigger.
 
 Each finding gets a tag, so Menno only reads what needs him:
 - **Important:** must be fixed before it lands.
 - **Nit:** better but optional; the builder decides.
 - **Already there:** a problem that was in `staging` before this change. Its own `Job:` issue; not this change's fault.
 
-Each finding states *why*, in one line a non-coder can follow, plus file and line.
+Write each finding in plain English for a non-coder, with file and line and four short parts: **what this is**, **what
+breaks** (the concrete case), **smallest fix**, and **if we skip it**. End with `Verdict: PASS` or `Verdict: FIX FIRST`
+(never `Verdict: Ship`, which sounds like live `"ship it"`).
 
 ## Diff-triggered checklist
 Each item has a trigger you can see in a diff, the check, and the incident that put it here. Add an item when a miss

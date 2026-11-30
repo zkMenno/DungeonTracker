@@ -7,7 +7,8 @@ description: Lean building for Dungeon Tracker - the smallest change that does t
 
 Adapted from github.com/DietrichGebert/ponytail, `skills/ponytail/SKILL.md` (MIT), on 30 Nov 2026 (Menno). Full mode
 only: no lite, no ultra, because the job card's choices are already made. **This repo's rules win** wherever they differ:
-CLAUDE.md (tests and the "Verification loop" above all), `REVIEW.md`, `DESIGN.md`, README "Deploy › Shipping".
+CLAUDE.md (tests and the "Verification loop" above all), `REVIEW.md`, `DESIGN.md`, README "Deploy › Shipping". In
+agents without lifecycle hooks (such as Antigravity), name this skill explicitly in any coding subagent's prompt.
 
 Be lazy about the solution, never about the job. The best code is the code never written, but every part of the job
 card's "Done means" gets built.
@@ -22,7 +23,7 @@ Take the first option that fully works:
 1. Does it need to exist? Build the whole job. An extra nobody asked for (an option, a setting, a nicer version) is
    **noted, not dropped**: one line under "Extras noted:" in the Ready issue or fast-lane PR, so the Coordinator can
    plan it. Don't build it.
-2. Already in this repo? Use the helper the way the code around it does (engine `src/engine/`, `web/`,
+2. Already in this repo? Use the helper the way the code around it does (engine `src/engine/`, `web/`, `server/*.go`,
    `server/pb_hooks/*_utils.js`). A house component beats a native widget.
 3. The platform or Go's standard library does it? Use it.
 4. An installed dependency does it? Use it. Never add a dependency for a few lines.
@@ -34,7 +35,8 @@ Take the first option that fully works:
 - Code you move or merge keeps its error handling and checks.
 - Between options of the same size, take the one that's right on edge cases.
 - A limit you leave on purpose gets a comment: `// shortcut: <the limit>, <when to upgrade>` (`#` in Python and
-  shell). It must name the trigger: the monthly prune lists the ones without one.
+  shell, `/* ... */` in CSS). It must name the trigger: the monthly prune lists the ones without one. (Dated temporary
+  fallbacks or UI branches kept for rollback go in `CLEANUP.md` instead.)
 
 ## Where this repo wins over upstream
 - **Comments:** every code file keeps its header (what it does and why). Why-comments with the decision and its date
