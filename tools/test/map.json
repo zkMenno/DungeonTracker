@@ -19,6 +19,7 @@
     { "files": ["tools/test.sh", "tools/verify.sh", "tools/devserver.sh", "tools/build.js", "tools/mailsink.py", "tools/test/lib.js", "tools/test/web/lib*", "tools/test/fixtures/**", "package.json", "package-lock.json", "Dockerfile", "eslint.config.mjs", "server/pb_migrations/**", "server/go.mod", "server/go.sum", "server/pocketbase-main.go", "src/site.json"], "tests": ["@all"] },
     { "files": ["tools/test/map.json", "tools/test/affected.js"], "tests": [] },
     { "files": ["tools/test/board-*.js"], "tests": [] },
+    { "files": ["tools/test/art-prompts.js", "tools/test/npc-item-icons.js"], "tests": [] },
     { "files": ["tools/test/expect.json", "tools/test/pick.js"], "tests": ["@sheets"] },
 
     { "files": ["src/engine/**", "src/classes.js", "src/themes.js", "packs/**", "data/*.json", "src/icons.json", "src/icons.svg"], "tests": ["@sheets", "e2e", "e2e-items", "e2e-sync", "e2e-sync-elsewhere", "e2e-rolls", "e2e-hproll", "e2e-typedroll", "e2e-theirdice", "e2e-aim", "e2e-worstcase", "e2e-offline", "e2e-security", "e2e-ux", "e2e-signedin"] },
@@ -40,6 +41,7 @@
     { "files": ["web/sw.template.js", "web/sw-register.js", "web/manifest.webmanifest"], "tests": ["e2e-sw", "e2e-offline", "e2e-install", "install-ua", "e2e-signout", "e2e-signinedges", "e2e-cleanurls"] },
     { "files": ["web/signed-in.js", "web/index.js"], "tests": ["e2e-signinedges", "e2e-signout", "e2e-export"] },
     { "files": ["web/*.css", "web/home-anim.js", "web/feedback.js", "web/index.js", "web/dm.js", "web/board.js", "web/tablet*", "tools/build.js"], "tests": ["e2e-a11ypages"] },
+    { "files": ["web/item-art/**"], "tests": ["tip-long"] },
     { "files": ["web/help.js"], "tests": ["e2e-help", "e2e-helppage", "e2e-signinedges"] },
     { "files": ["web/**"], "tests": ["@web"], "fallback": true },
 
