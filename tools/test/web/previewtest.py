@@ -75,6 +75,8 @@ s, t, _ = tags('/help.html')
 check('help keeps its own description over the default, takes the default picture', t.get('og:description') == 'All the answers' and '/og-image/default-' in t.get('og:image', ''))
 s, t, _ = tags('/')
 check('the home page follows the default too', t.get('og:description') == 'Default words')
+_, _, m1 = tags('/map/AAAA1111'); _, t, m2 = tags('/map/BBBB2222')
+check('a table code never reaches another visitor’s /map page (kept pages use the built address)', 'AAAA1111' not in m2 and 'BBBB2222' not in m1 and t.get('og:url', '').endswith('/map'))
 
 # ── limits, escaping ──
 check('a title over 70 characters is refused', form('/api/admin/previews/home', ADM, {'title': 'x' * 71})[0] == 400)

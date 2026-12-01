@@ -151,7 +151,7 @@
         + '<div class="admcharts" id="admcharts"></div></div>'
         + '<div class="htab" data-tab="feedback"><section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🐞</span>{{admin.panel.feedback}}</h2>' + fbBar() + '<div id="admfb"><p class="muted">{{admin.panel.loading}}</p></div></section></div>'
         + '<div class="htab" data-tab="players">' + playersCard() + copiesCard() + '</div>'
-        + '<div class="htab" data-tab="guide">' + guideCard() + '</div><div class="htab" data-tab="previews">' + window.DTPreviews.html() + '</div>'
+        + '<div class="htab" data-tab="guide">' + guideCard() + '</div><div class="htab" data-tab="previews">' + (window.DTPreviews ? window.DTPreviews.html() : '') + '</div>'
         + (ADMIN ? '<div class="htab" data-tab="staff">' + staffCard() + logCard() + '</div><div class="htab" data-tab="tools">' + linksCard() + recordCard() + '</div><div class="htab" data-tab="art">' + artCard() + '</div>' : '');
       bindTabs(); bindPlayers(); bindFeedback(); loadFeedback(); if (ADMIN) { bindStaff(); bindLog(); }
       el.querySelector('#admout').onclick = async () => { try { await api('/api/admin/logout', { method: 'POST' }); } catch (_) {} keep(null); paintLogin('', '{{plain:admin.signin.signedOutNow}}'); };
@@ -183,8 +183,8 @@
       const show = k => { el.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; t.id = 'atab-' + t.dataset.tab; t.setAttribute('role', 'tabpanel'); t.setAttribute('aria-labelledby', 'abtn-' + t.dataset.tab); });
         el.querySelectorAll('[data-admtab]').forEach(b => { const on = b.dataset.admtab === k; b.id = 'abtn-' + b.dataset.admtab; b.setAttribute('aria-controls', 'atab-' + b.dataset.admtab); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
         try { sessionStorage.setItem('dt-admin-tab', k); } catch (_) {}
-        if (k === 'art' && ADMIN && !ART.mons) loadArt();
-        if (k === 'previews' && !el.querySelector('.admprevgrid')) window.DTPreviews.load({ api, token: () => (saved() || {}).token, esc, root: el }); };   // 🔗 Link previews (web/admin-previews.js, #546)   // the art library loads when its tab is first opened (210 KB of prompts)
+        if (k === 'art' && ADMIN && !ART.mons) loadArt();   // the art library loads when its tab is first opened (210 KB of prompts)
+        if (k === 'previews' && window.DTPreviews && !el.querySelector('.admprevgrid')) window.DTPreviews.load({ api, token: () => (saved() || {}).token, esc, root: el }); };   // 🔗 Link previews (web/admin-previews.js, #546)
       el.querySelectorAll('[data-admtab]').forEach(b => b.onclick = () => show(b.dataset.admtab));
       el.querySelector('.admtabs').addEventListener('keydown', e => {
         const l = [...el.querySelectorAll('[data-admtab]')], i = l.indexOf(document.activeElement); if (i < 0) return;

@@ -72,8 +72,8 @@ const (
 	previewAltMax    = 200
 	previewW         = 1200 // the picture, px: the 1.91 : 1 every big card uses
 	previewH         = 630
-	previewImgMax    = 2 << 20  // the upload and the stored JPEG
-	previewFieldMax  = 4 << 10  // one text part of the form
+	previewImgMax    = 2 << 20 // the upload and the stored JPEG
+	previewFieldMax  = 4 << 10 // one text part of the form
 	previewSheetTTL  = 10 * time.Minute
 	previewSheetKeep = 2000 // sheet answers kept at most (then all forgotten)
 )
@@ -115,6 +115,7 @@ type sheetAnswer struct {
 
 var previewMem = struct {
 	sync.Mutex
+	gen    uint64                 // goes up on every forget: an answer read before it isn't kept (review: no stale public sheet)
 	rows   map[string]*previewRow // nil: not read yet
 	pages  map[string][]byte      // rendered page (raw), by file and base address
 	gz     map[string][]byte      // the same, gzipped
@@ -125,15 +126,22 @@ var previewMem = struct {
 func previewForget() {
 	previewMem.Lock()
 	previewMem.rows, previewMem.pages, previewMem.gz, previewMem.sheets = nil, nil, nil, nil
+	previewMem.gen++
 	previewMem.Unlock()
 }
 
-// previewForgetSheets drops the kept sheet answers: called after any change to a character (a sheet going private
-// stops showing its preview at once)
-func previewForgetSheets() {
+// previewForgetSheet drops the kept answer of the changed character's link, and of its old link after a rename (a
+// sheet going private stops showing its preview at once)
+func previewForgetSheet(e *core.RecordEvent) error {
 	previewMem.Lock()
-	previewMem.sheets = nil
+	for _, r := range []*core.Record{e.Record, e.Record.Original()} {
+		if r != nil {
+			delete(previewMem.sheets, r.GetString("handle")+"/"+strconv.FormatInt(int64(r.GetInt("ddb_id")), 10))
+		}
+	}
+	previewMem.gen++
 	previewMem.Unlock()
+	return e.Next()
 }
 
 func rowOf(r *core.Record) *previewRow {
@@ -164,8 +172,8 @@ func registerLinkPreviews(app core.App) {
 	app.OnRecordAfterCreateSuccess(previewColl).BindFunc(func(e *core.RecordEvent) error { previewForget(); return e.Next() })
 	app.OnRecordAfterUpdateSuccess(previewColl).BindFunc(func(e *core.RecordEvent) error { previewForget(); return e.Next() })
 	app.OnRecordAfterDeleteSuccess(previewColl).BindFunc(func(e *core.RecordEvent) error { previewForget(); return e.Next() })
-	app.OnRecordAfterUpdateSuccess("characters").BindFunc(func(e *core.RecordEvent) error { previewForgetSheets(); return e.Next() })
-	app.OnRecordAfterDeleteSuccess("characters").BindFunc(func(e *core.RecordEvent) error { previewForgetSheets(); return e.Next() })
+	app.OnRecordAfterUpdateSuccess("characters").BindFunc(previewForgetSheet)
+	app.OnRecordAfterDeleteSuccess("characters").BindFunc(previewForgetSheet)
 }
 
 // ── A public sheet's preview ──────────────────────────────────────────────────────────────────────────────
@@ -183,9 +191,14 @@ func sheetPreview(app core.App, urlPath string) *charPreview {
 		previewMem.Unlock()
 		return a.c
 	}
+	gen := previewMem.gen
 	previewMem.Unlock()
 	c := readSheetPreview(app, m[1], m[2])
 	previewMem.Lock()
+	if previewMem.gen != gen { // changed meanwhile: answer this once, keep nothing
+		previewMem.Unlock()
+		return c
+	}
 	if previewMem.sheets == nil || len(previewMem.sheets) >= previewSheetKeep {
 		previewMem.sheets = map[string]sheetAnswer{}
 	}
@@ -281,17 +294,16 @@ func renderPreview(src []byte, base, urlPath string, page, def *previewRow, c *c
 	img, big := site(built["og:image"]), true
 	for _, r := range []*previewRow{page, def} {
 		if r != nil && r.Image != "" {
-			img = base + "/og-image/" + r.Page + "-" + strconv.FormatInt(r.Updated, 10) + ".jpg"
+			img = previewOrigin(base) + "/og-image/" + r.Page + "-" + strconv.FormatInt(r.Updated, 10) + ".jpg"
 			break
 		}
 	}
 	ourSize := built["og:image:width"] != "" // the built picture is 1200 × 630, and so is every uploaded one
-	pageURL := ""
-	if built["og:url"] != "" || c != nil {
-		pageURL = site(built["og:url"])
-		if base != "" {
-			pageURL = base + urlPath
-		}
+	// og:url: the built address (on the host asked for); the request's own path only for a public sheet, whose
+	// answer is never kept (a kept /map/<code> page would hand one table's join code to every later visitor: review)
+	pageURL := site(built["og:url"])
+	if c != nil && base != "" {
+		pageURL = base + urlPath
 	}
 	if c != nil {
 		title = c.Name
@@ -344,6 +356,14 @@ func renderPreview(src []byte, base, urlPath string, page, def *previewRow, c *c
 	return out.Bytes()
 }
 
+// previewOrigin: base, or the live site when the host asked for isn't one to name (chat apps ignore relative addresses)
+func previewOrigin(base string) string {
+	if base == "" {
+		return previewBuiltSite
+	}
+	return base
+}
+
 // previewBase: "https://<host>" of the request (http:// for a local test server), "" for a host it can't trust
 func previewBase(r *http.Request) string {
 	h := strings.ToLower(r.Host)
@@ -382,11 +402,12 @@ func servePreviewPage(e *core.RequestEvent, public fs.FS, name string) bool {
 	base := previewBase(e.Request)
 	key := name + " " + base
 	var raw, gz []byte
+	previewMem.Lock()
+	gen := previewMem.gen
 	if c == nil {
-		previewMem.Lock()
 		raw, gz = previewMem.pages[key], previewMem.gz[key]
-		previewMem.Unlock()
 	}
+	previewMem.Unlock()
 	if raw == nil {
 		src, err := fs.ReadFile(public, name)
 		if err != nil {
@@ -398,7 +419,11 @@ func servePreviewPage(e *core.RequestEvent, public fs.FS, name string) bool {
 		}
 		raw = renderPreview(src, base, urlPath, rows[page], rows["default"], c)
 		var buf bytes.Buffer
-		w, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
+		lvl := gzip.BestCompression // kept pages: once
+		if c != nil {
+			lvl = gzip.DefaultCompression // a public sheet, made each time
+		}
+		w, _ := gzip.NewWriterLevel(&buf, lvl)
 		_, _ = w.Write(raw)
 		_ = w.Close()
 		gz = buf.Bytes()
@@ -407,7 +432,7 @@ func servePreviewPage(e *core.RequestEvent, public fs.FS, name string) bool {
 			if previewMem.pages == nil {
 				previewMem.pages, previewMem.gz = map[string][]byte{}, map[string][]byte{}
 			}
-			if len(previewMem.pages) < 64 { // a few pages × a few hosts
+			if len(previewMem.pages) < 64 && previewMem.gen == gen { // a few pages × a few hosts; not if settings changed meanwhile
 				previewMem.pages[key], previewMem.gz[key] = raw, gz
 			}
 			previewMem.Unlock()
@@ -418,7 +443,7 @@ func servePreviewPage(e *core.RequestEvent, public fs.FS, name string) bool {
 	h.Set("Cache-Control", "no-cache")
 	h.Add("Vary", "Accept-Encoding")
 	body := raw
-	if strings.Contains(e.Request.Header.Get("Accept-Encoding"), "gzip") {
+	if acceptsGzip(e.Request.Header.Get("Accept-Encoding")) {
 		h.Set("Content-Encoding", "gzip")
 		body = gz
 	}
@@ -430,7 +455,24 @@ func servePreviewPage(e *core.RequestEvent, public fs.FS, name string) bool {
 	return true
 }
 
+// acceptsGzip: the Accept-Encoding header takes gzip (not "gzip;q=0"), as acceptsBrotli in pocketbase-main.go
+func acceptsGzip(h string) bool {
+	for _, part := range strings.Split(h, ",") {
+		name, params, _ := strings.Cut(strings.TrimSpace(part), ";")
+		if strings.EqualFold(strings.TrimSpace(name), "gzip") {
+			q := strings.ReplaceAll(strings.TrimSpace(params), " ", "")
+			return q != "q=0" && q != "q=0.0" && q != "q=0.00" && q != "q=0.000"
+		}
+	}
+	return false
+}
+
 // ── The staff routes ──────────────────────────────────────────────────────────────────────────────────────
+
+// previewSavePath: a picture upload, outside the JS gate like the other Go upload routes (server/js_gate.go gateFor)
+func previewSavePath(method, p string) bool {
+	return method == http.MethodPost && strings.HasPrefix(p, "/api/admin/previews/")
+}
 
 func linkPreviewRoutes(r *router.Router[*core.RequestEvent]) {
 	r.GET("/api/admin/previews", listPreviews)
@@ -570,11 +612,21 @@ func makePreviewImage(src []byte) ([]byte, error) {
 	if format != "jpeg" && format != "png" {
 		return nil, errPortraitType
 	}
-	if o := jpegOrientation(src); format == "jpeg" && o > 1 {
-		img = upright(img, o)
+	// cut and shrink first, then turn the small result (as makePortrait: no second full-size copy, review): a picture
+	// stored on its side (orientation 5–8) is cut to 630 × 1200 and comes out 1200 × 630 once turned
+	o := 1
+	if format == "jpeg" {
+		o = jpegOrientation(src)
 	}
-	var fit image.Image = imaging.Fill(img, previewW, previewH, imaging.Center, imaging.Lanczos) // a new picture
+	w, h := previewW, previewH
+	if o >= 5 {
+		w, h = h, w
+	}
+	var fit image.Image = imaging.Fill(img, w, h, imaging.Center, imaging.Lanczos) // a new picture
 	img = nil
+	if o > 1 {
+		fit = imaging.Clone(upright(fit, o))
+	}
 	flat := image.NewNRGBA(fit.Bounds())
 	draw.Draw(flat, flat.Bounds(), &image.Uniform{color.White}, image.Point{}, draw.Src)
 	draw.Draw(flat, flat.Bounds(), fit, fit.Bounds().Min, draw.Over)

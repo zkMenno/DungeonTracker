@@ -91,11 +91,11 @@ func TestPreviewPageWithoutTags(t *testing.T) {
 func TestDdbAvatar(t *testing.T) {
 	for in, want := range map[string]string{
 		"https://www.dndbeyond.com/avatars/1/2.jpeg": "https://www.dndbeyond.com/avatars/1/2.jpeg",
-		"http://www.dndbeyond.com/a.png":            "",
-		"https://evil.com/dndbeyond.com/a.png":      "",
-		"https://dndbeyond.com.evil.com/a.png":      "",
-		"javascript:alert(1)":                       "",
-		"":                                          "",
+		"http://www.dndbeyond.com/a.png":             "",
+		"https://evil.com/dndbeyond.com/a.png":       "",
+		"https://dndbeyond.com.evil.com/a.png":       "",
+		"javascript:alert(1)":                        "",
+		"":                                           "",
 	} {
 		if got := ddbAvatar(in); got != want {
 			t.Errorf("ddbAvatar(%q) = %q", in, got)

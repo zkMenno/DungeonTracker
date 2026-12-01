@@ -147,7 +147,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await p.selectOption('#admprevpage', 'help'); await p.fill('.admprevform [name=title]', 'Help, quickly');
   const wide = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 2400; c.height = 800; const g = c.getContext('2d'); g.fillStyle = '#336'; g.fillRect(0, 0, 2400, 800); g.fillStyle = '#c93'; g.fillRect(1800, 0, 600, 800); return c.toDataURL('image/png').split(',')[1]; });
   await p.setInputFiles('#admprevfile', { name: 'wide.png', mimeType: 'image/png', buffer: Buffer.from(wide, 'base64') });
-  await p.waitForSelector('.admcropfr'); await p.waitForTimeout(100);
+  await p.waitForSelector('.admcropfr'); await p.waitForFunction(() => document.querySelector('.admcropfr').offsetWidth > 0);
   const fr0 = await p.$eval('.admcropfr', e => [e.offsetLeft, e.offsetWidth / e.offsetHeight]);
   await p.focus('.admcropfr'); for (let i = 0; i < 40; i++) await p.keyboard.press('ArrowRight');
   const fr1 = await p.$eval('.admcropfr', e => e.offsetLeft);
