@@ -1047,29 +1047,41 @@ function partySafe(app, kind, r) {
   catch (err) { app.logger().warn("board party", "error", String(err)); }
 }
 
-// GET /api/board/pic/{table}/{character}?token=<file token>: a seated character's uploaded portrait (protected on the
-// character), for everyone who reads that table's board (an <img> can't send a header, hence the file token, as for
-// PocketBase's own protected files). Anyone else, a character not seated there, or no portrait: 404.
-function pic(e) {
-  const tid = e.request.pathValue("table"), cid = e.request.pathValue("character"), tok = e.request.url.query().get("token") || "";
-  const nope = () => new NotFoundError();
+// The three board picture routes' shared opening (#532: they had drifted, and this file's portrait route read the table
+// and the seats before counting the rate, so refused tries were never counted): the file token's account (an <img>
+// can't send a header, hence the token, as for PocketBase's own protected files), the ids' shapes, 240 a minute per
+// reader counted before any read, then the table and whether the reader reads its board (the DM, a seated player, the
+// table's live tablet). → {who, tid, id, T, guest}; anything else gets the same 404.
+function picReader(e, idName, idRe) {
+  const tid = e.request.pathValue("table"), id = e.request.pathValue(idName), tok = e.request.url.query().get("token") || "";
   let who = null; try { who = $app.findAuthRecordByToken(tok, "file"); } catch (_) {}
-  if (!who || !/^[a-z0-9]{15}$/.test(tid) || !/^[a-z0-9]{15}$/.test(cid)) throw nope();
-  let T; try { T = $app.findRecordById("tables", tid); } catch (_) { throw nope(); }
-  const guest = who.collection().name === "board_guests";
-  if (!(guest ? guestLive($app, who, tid, T) : (T.getString("dm") === who.id || seated($app, tid, who.id)))) throw nope();
-  try { $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: tid, c: cid }); } catch (_) { throw nope(); }
+  if (!who || !/^[a-z0-9]{15}$/.test(tid) || !idRe.test(id)) throw new NotFoundError();
   if (!recent("board-pic:" + who.id, 240, 60000)) throw new TooManyRequestsError("{{plain:server.board.tooMany}}");
-  const ch = require(`${__hooks}/table_utils.js`).charRow($app, cid); if (!ch) throw nope();   // the small columns, not the sheet (#524)
-  // a Private sheet's picture stays its owner's (#369; the board shows only its name): the same 404 for everyone else
-  if ((ch.getString("visibility") || "private") === "private" && ch.getString("owner") !== who.id) throw nope();
-  const f = ch.getString("portrait"); if (!f) throw nope();
+  let T; try { T = $app.findRecordById("tables", tid); } catch (_) { throw new NotFoundError(); }
+  const guest = isGuest(who);
+  if (!(guest ? guestLive($app, who, tid, T) : (T.getString("dm") === who.id || seated($app, tid, who.id)))) throw new NotFoundError();
+  return { who, tid, id, T, guest };
+}
+// ...and their shared ending: the stored picture f under base (a record's baseFilesPath), cached 10 minutes by the reader
+function servePic(e, base, f) {
+  if (!f) throw new NotFoundError();
   const fsys = $app.newFilesystem();
   try {
     e.response.header().set("Cache-Control", "private, max-age=600");
-    fsys.serve(e.response, e.request, $app.findCollectionByNameOrId("characters").id + "/" + cid + "/" + f, f);   // (a record's baseFilesPath)
+    fsys.serve(e.response, e.request, base + "/" + f, f);
   } finally { fsys.close(); }
   return null;
+}
+
+// GET /api/board/pic/{table}/{character}?token=<file token>: a seated character's uploaded portrait (protected on the
+// character), for everyone who reads that table's board. A character not seated there, or no portrait: 404.
+function pic(e) {
+  const { who, tid, id: cid } = picReader(e, "character", /^[a-z0-9]{15}$/), nope = () => new NotFoundError();
+  try { $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: tid, c: cid }); } catch (_) { throw nope(); }
+  const ch = require(`${__hooks}/table_utils.js`).charRow($app, cid); if (!ch) throw nope();   // the small columns, not the sheet (#524)
+  // a Private sheet's picture stays its owner's (#369; the board shows only its name): the same 404 for everyone else
+  if ((ch.getString("visibility") || "private") === "private" && ch.getString("owner") !== who.id) throw nope();
+  return servePic(e, $app.findCollectionByNameOrId("characters").id + "/" + cid, ch.getString("portrait"));   // (a record's baseFilesPath)
 }
 
 // A DM's token picture changed (foe_pics saved or deleted, server/foe_pics.go): every board where that DM runs a fight
@@ -1087,14 +1099,8 @@ function picsChanged(app, owner) {
 // stands in the board's foes with a picture (pv): pictures the DM has prepared for other enemies stay on the server
 // (Menno, 19 Nov). The type is looked up here from the DM's fight; players never learn its id. Anything else: 404.
 function foePic(e) {
-  const tid = e.request.pathValue("table"), cid = e.request.pathValue("copy"), tok = e.request.url.query().get("token") || "";
-  const nope = () => new NotFoundError();
-  let who = null; try { who = $app.findAuthRecordByToken(tok, "file"); } catch (_) {}
-  if (!who || !/^[a-z0-9]{15}$/.test(tid) || !/^[a-z0-9]{4,12}$/.test(cid)) throw nope();
-  if (!recent("board-pic:" + who.id, 240, 60000)) throw new TooManyRequestsError("{{plain:server.board.tooMany}}");   // counted before any read
-  let T; try { T = $app.findRecordById("tables", tid); } catch (_) { throw nope(); }
-  const guest = who.collection().name === "board_guests", dm = T.getString("dm");
-  if (!dm || !(guest ? guestLive($app, who, tid, T) : (dm === who.id || seated($app, tid, who.id)))) throw nope();
+  const { who, tid, id: cid, T, guest } = picReader(e, "copy", /^[a-z0-9]{4,12}$/), nope = () => new NotFoundError(), dm = T.getString("dm");
+  if (!dm) throw nope();
   const b = boardOf($app, tid, false); if (!b) throw nope();
   let fr; try { fr = $app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:d}", { t: tid, d: dm }); } catch (_) { throw nope(); }
   // on the board for everyone, or (the DM only) standing under fog (#338: the DM's board shows it dimmed)
@@ -1104,13 +1110,7 @@ function foePic(e) {
   const copy = (Array.isArray(fight.copies) ? fight.copies : []).find(c => c && c.id === cid);
   if (!copy || typeof copy.t !== "string" || !/^[a-z0-9]{4,12}$/.test(copy.t)) throw nope();
   let r; try { r = $app.findFirstRecordByFilter("foe_pics", "owner = {:o} && eid = {:e}", { o: dm, e: copy.t }); } catch (_) { throw nope(); }
-  const f = r.getString("file"); if (!f) throw nope();
-  const fsys = $app.newFilesystem();
-  try {
-    e.response.header().set("Cache-Control", "private, max-age=600");
-    fsys.serve(e.response, e.request, r.baseFilesPath() + "/" + f, f);
-  } finally { fsys.close(); }
-  return null;
+  return servePic(e, r.baseFilesPath(), r.getString("file"));
 }
 
-module.exports = { walls, door, tlight, fogAll, revealOfAll, endAsk, seatAcs, size, flip, codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps, revealStep, revealAll };
+module.exports = { picReader, servePic, walls, door, tlight, fogAll, revealOfAll, endAsk, seatAcs, size, flip, codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps, revealStep, revealAll };

@@ -83,7 +83,7 @@ func TestClientErrLimits(t *testing.T) {
 	limitsOff.Store(false)
 	defer limitsOff.Store(was)
 	clientErrRate.Lock()
-	clientErrRate.at, clientErrRate.all = map[string][]time.Time{}, nil
+	clientErrRate.at = map[string][]time.Time{}
 	clientErrRate.Unlock()
 	now := time.Now()
 	for i := 0; i < clientErrPerAddr; i++ {

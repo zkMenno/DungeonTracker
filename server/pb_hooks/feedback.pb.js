@@ -46,7 +46,7 @@ onRecordAfterCreateSuccess((e) => {
 // Privacy page promises both, src/text/legal.json stored.feedbackHowLong; #188): older notes go once a day, with their
 // screenshots. Deleted one record at a time through the app, not with one SQL DELETE (as before #188), so PocketBase
 // removes each note's files from the disk too. At most 20 × 200 a night; a longer backlog carries on the next night.
-// The day counters of the mail cap above (fbmail:<date>) go with them: only today's is needed.
+// The day counters of the mail cap above (fbmail:<date>) go once their day is over (table_utils.js sweepStore).
 // The copy already emailed to the support mailbox is Proton's, not the app's: the Privacy page says so (where.mailbox).
 cronAdd("feedback-cleanup", "29 3 * * *", () => {
   const iso = d => new Date(Date.now() - d * 864e5).toISOString().replace("T", " ");
@@ -58,8 +58,6 @@ cronAdd("feedback-cleanup", "29 3 * * *", () => {
       if (old.length < 200) break;
     }
   } catch (err) { $app.logger().warn("feedback cleanup failed", "error", String(err)); }
-  const today = "fbmail:" + new Date().toISOString().slice(0, 10), st = $app.store();
-  for (const k of Object.keys(st.getAll() || {})) if (k.indexOf("fbmail:") === 0 && k !== today) st.remove(k);
 });
 
 // GET /api/account/feedback → {items} — the signed-in player's own feedback, for "Download my data" (web/index.js
