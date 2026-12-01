@@ -22,6 +22,9 @@ const CONDS = ["Blinded", "Charmed", "Deafened", "Frightened", "Grappled", "Inca
 const charId = s => typeof s === "string" && /^[a-z0-9]{15}$/.test(s);   // a PocketBase record id (characters)
 const foeId = s => typeof s === "string" && /^[a-z0-9]{4,12}$/.test(s);  // a copy in the DM's fight (foes_utils goodId)
 const int = (v, lo, hi) => { const n = Number(v); if (!Number.isInteger(n) || n < lo || n > hi) throw new Error("board: bad number"); return n; };
+// a number in half-square steps (an area's centre or a cover piece's corner may sit on a square's corner), else NaN.
+// true, null and "" are no number here: board_fx.js's own copy read them as 1 and 0 (#532), board_cover.js's didn't.
+const halfOf = (v, lo, hi) => { const n = Number(v); return typeof v === "boolean" || v === null || v === "" || !isFinite(n) || n < lo || n > hi || Math.round(n * 2) !== n * 2 ? NaN : n; };
 // a name as the board shows it: at most 60 characters, "<" made harmless, no line breaks (the fight is cleaned already)
 const name = s => Array.from(String(s == null ? "" : s).replace(/</g, "‹").replace(/\s+/g, " ").trim()).slice(0, 60).join("") || "?";
 
@@ -573,4 +576,4 @@ function histOf(undo, redo) {
   return { u: u.length, r: r.length, lu: u.length ? u[u.length - 1] : null, lr: r.length ? r[r.length - 1] : null };
 }
 
-module.exports = { applyMoveMany, applyFlip, applyHeight, checkHeight, histDrop, checkSize, hidesBloodied, LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, ccAdd, tmKey, tmLeft, tmNew, tmClean, timersUp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf, aimingOf };
+module.exports = { charId, halfOf, applyMoveMany, applyFlip, applyHeight, checkHeight, histDrop, checkSize, hidesBloodied, LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, ccAdd, tmKey, tmLeft, tmNew, tmClean, timersUp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf, aimingOf };

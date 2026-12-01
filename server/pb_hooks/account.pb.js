@@ -137,7 +137,7 @@ routerAdd("POST", "/api/account/keep", (e) => {
 // Break-it A3 on #436 (#453, Menno said yes 28 Nov): the delete needed only the username, which is on screen, and two
 // taps, so anyone holding an unlocked, signed-in phone for a minute could delete everything for good. Now a player's
 // own delete goes through only within 10 minutes of a "delete" code confirmed on /api/account/confirm (above), once:
-// the permit ("del-ok:<user id>" = when, in memory; the hourly clean-up in ddb.pb.js drops old ones) is taken in one
+// the permit ("del-ok:<user id>" = when, in memory; the memory clean-up, table_utils.js sweepStore, drops old ones) is taken in one
 // atomic step, so two deletes at once can't both use it. The dashboard's superuser deletes as before. It runs for
 // the collection whatever the address says (its id, any letter case) and for deletes inside a batch request too.
 onRecordDeleteRequest((e) => {
@@ -193,7 +193,7 @@ routerAdd("POST", "/api/account/remove-password", (e) => {
 // guessing is limited per account too: at most 10 tries for one account in 15 minutes that don't end in a sign-in;
 // after that every try is refused until the 15 minutes from the first are over, right password or not. Keyed by the
 // account (so its email and its username share one count; a name nobody has is counted by a hash of it, #452) in server memory
-// ($app.store(), "pw-try:<account id>" = "<tries>|<first try>"; the hourly clean-up in ddb.pb.js drops old ones).
+// ($app.store(), "pw-try:<account id>" = "<tries>|<first try>"; the memory clean-up, table_utils.js sweepStore, drops old ones).
 // Each try is counted BEFORE the password is checked, in one atomic step (setFunc), so tries sent all at once can't
 // slip past (review 30 Oct); a sign-in that works clears the count. A restart gives back a few tries, which the IP
 // limit still slows down. Someone who knows a username can lock its owner out for 15 minutes at a time: they still
@@ -231,7 +231,7 @@ onRecordAuthWithPasswordRequest((e) => {
 // Three wrong tries end an emailed sign-in code: otpTries in server/pocketbase-main.go (Go since 8 Nov 2026, for the
 // same reason as above; PocketBase checks a code before any JS hook could see a wrong one, so it has to be a
 // middleware). Its texts, server.account.codeGone and tooManyWrongCodes, reach it through dist/pb_hooks/go-texts.json
-// (tools/build.js). Its counts ("otp-try:<otp id>") are in the same app store, dropped by the hourly clean-up in
+// (tools/build.js). Its counts ("otp-try:<otp id>") are in the same app store, dropped by the memory clean-up (table_utils.js sweepStore) in
 // ddb.pb.js.
 
 // ── PocketBase's own account mails: off ─────────────────────────────────────────────────────────────────────

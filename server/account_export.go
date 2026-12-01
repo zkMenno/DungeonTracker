@@ -131,16 +131,7 @@ func accountFile(e *core.RequestEvent) error {
 	if !has {
 		return e.NotFoundError("", nil)
 	}
-	fsys, err := e.App.NewFilesystem()
-	if err != nil {
-		return e.InternalServerError("", err)
-	}
-	defer fsys.Close()
-	e.Response.Header().Set("Cache-Control", "private, no-store")
-	if err := fsys.Serve(e.Response, e.Request, rec.BaseFilesPath()+"/"+name, name); err != nil {
-		return e.NotFoundError("", nil)
-	}
-	return nil
+	return serveFile(e, rec, name, "private, no-store")
 }
 
 func accountExportRoutes(r *router.Router[*core.RequestEvent]) {
