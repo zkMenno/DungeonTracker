@@ -129,7 +129,7 @@ const share = (title, opts) => [
 // manifest link, the icons and theme-color into <body>, where Chrome ignores a manifest: "This app cannot be
 // installed" and a generic letter icon (#98, 12 Nov; tools/test/install-ua.js checks every built page). The link
 // previews go right after src/head.html's reset <style>.
-// opts.noStats: no visit statistics (Umami's pulse.js and web/stats.js) on staff pages (Menno, 26 Nov: none on /admin.html, #391)
+// opts.noStats: no visit statistics (Umami's pulse.js and web/stats.js) on staff pages (Menno, 26 Nov: none on /admin, #391)
 const head = (title, opts = {}) => R('src/head.html').replace(/<title>[^<]*<\/title>/, '<title>'+title+'</title>')
     .replace(opts.noStats ? STATS : /(?!)/, '')
     .replace('</style>\n', () => '</style>' + share(title, opts) + '\n')   // see above
@@ -171,7 +171,7 @@ fs.writeFileSync(out+'/web/try.html', H(sheetFrame(TITLE(TX('common.pages.tryShe
 const SITE_FOOT = '<footer class="foot"><div class="foot-band">'
   + '<p class="foot-made"><a href="{{attr:common.footer.madeByUrl}}" target="_blank" rel="noopener">{{common.footer.madeBy}}</a></p>'
   + '<p class="foot-support"><span class="foot-why"><span>{{common.footer.supportFree}}</span> <span>{{common.footer.supportWhy}}</span></span> <a class="btn coffee" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a></p></div>'
-  + '<div class="foot-small"><p class="foot-links"><a href="#" role="button" data-feedback="bug">{{common.footer.report}}</a> <a href="/help.html" target="_blank" rel="noopener">{{common.footer.help}}</a> <a href="/legal.html">{{common.footer.legal}}</a></p>'
+  + '<div class="foot-small"><p class="foot-links"><a href="#" role="button" data-feedback="bug">{{common.footer.report}}</a> <a href="/help" target="_blank" rel="noopener">{{common.footer.help}}</a> <a href="/legal">{{common.footer.legal}}</a></p>'
   + '<p class="foot-beta"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.footer}}</p>'
   + '<p class="foot-wotc">{{common.footer.fcp}} {{common.footer.fan}}</p></div></footer>\n';
 // The top of the home page, Privacy & terms and the 404 page: a "Skip to content" link (the first thing Tab reaches,
@@ -238,18 +238,18 @@ const framePage = (file, o) => fs.writeFileSync(out+'/web/'+file, H(head(TITLE(T
 // ({{site.operator}}…). Values still in [brackets] are placeholders: the build warns but carries on.
 { const site = JSON.parse(R('src/site.json'));
   for (const [k, v] of Object.entries(site)) if (/^\[.*\]$/.test(String(v))) console.warn('⚠️  src/site.json: "' + k + '" is still a placeholder (' + v + '): fill it in before inviting players');
-  framePage('legal.html', { title: 'common.pages.legal', head: { url: '/legal.html' }, index: true, src: 'src/legal.html' }); }
+  framePage('legal.html', { title: 'common.pages.legal', head: { url: '/legal' }, index: true, src: 'src/legal.html' }); }
 // ── Web app: Help ──────────────────────────────────────────────────────────────────────────────────────────
-// /help.html: how every part of the app works, for players and DMs (src/help.html, texts in src/text/help.json, so the
+// /help: how every part of the app works, for players and DMs (src/help.html, texts in src/text/help.json, so the
 // text editor can change them). The same frame as Privacy & terms; web/help.js folds the sections, adds the sticky bar and
 // makes Back (#helpback) close the tab Help was opened in (every link to Help opens a new tab, #115). The pictures are phone
 // screenshots in web/media/help/, taken from the invented test characters by tools/help-shots.js.
-framePage('help.html', { title: 'common.pages.help', head: { url: '/help.html' }, index: true, src: 'src/help.html',
+framePage('help.html', { title: 'common.pages.help', head: { url: '/help' }, index: true, src: 'src/help.html',
   back: '<a class="btn login toplogin" id="helpback" href="/">{{common.pages.back}}</a>', scripts: '<script src="/help.js" defer></script>' });
 // ── Web app: the DM screen ─────────────────────────────────────────────────────────────────────────────────
-// /dm.html (src/dm.html + web/dm.js, shared rolling 1c): the same frame as Privacy & terms. Signed-in only (dm.js
+// /dm (src/dm.html + web/dm.js, shared rolling 1c): the same frame as Privacy & terms. Signed-in only (dm.js
 // sends anyone else to sign in); not indexed.
-framePage('dm.html', { title: 'home.dm.title', head: { url: '/dm.html' }, css: ['board-roles.css'], src: 'src/dm.html',
+framePage('dm.html', { title: 'home.dm.title', head: { url: '/dm' }, css: ['board-roles.css'], src: 'src/dm.html',
   scripts: '<script src="/pocketbase.umd.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm-journal.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n' });
 // ── Web app: joining a table by its Join QR or code (#287) ─────────────────────────────────────────────────
 // /map, /map?code=<code> and /map/<code> (server/pocketbase-main.go serves this page there): one box for the table
@@ -259,7 +259,7 @@ framePage('map.html', { title: 'server.join.title', head: { url: '/map' },
   main: '<main class="legalmain dmmain"><h1 class="pagetitle">{{server.join.title}}</h1><div id="join" aria-live="polite"><section class="card"><p class="muted">{{server.join.finding}}</p></section></div></main>',
   scripts: '<script src="/pocketbase.umd.js"></script>\n<script src="/map.js"></script>\n' });
 // ── Web app: the map-mode board (#238) ────────────────────────────────────────────────────────────────────
-// /board/<table id> (server/pocketbase-main.go serves this page there; also /board.html?t=<table id>): the table's
+// /board/<table id> (server/pocketbase-main.go serves this page there; also /board?t=<table id>): the table's
 // battle map (web/board.js + web/board.css, the bottom bar's ‹ › ends when it scrolls in web/board-bar.js (#370), its animations in web/board-anim.js, handouts in web/board-handouts.js + .css (#339), its ruler, pings and drawings in web/board-draw.js (#343), scenes and stickers in web/board-scenes.js + .css (#344), roles' cards and the spectator layout in web/board-roles.js + .css (#292); minis mode for a flat screen in web/board-minis.js + .css (#478); texts in src/text/board.json). Signed-in only, not indexed. Paths are
 // absolute, as on sheet.html, since the page is served under /board/. The page shows HP with the sheet's own model:
 // board-model.js is src/engine/01-model.js on its own (derive() turns a character's stored data into max HP and
@@ -270,13 +270,13 @@ fs.writeFileSync(out+'/web/board-model.js', '// Built by tools/build.js from src
 // /board-grid.js: the grid types' maths (#480), the server's own server/pb_hooks/board_grid.js as it is (window.BOARD_GRID
 // there), so the board and the server's turn check count alike
 fs.writeFileSync(out+'/web/board-grid.js', R('server/pb_hooks/board_grid.js'));
-fs.writeFileSync(out+'/web/board.html', H(head(TITLE(TX('board.page.title')), { url: '/board.html' })+ '<meta name="robots" content="noindex"><link rel="stylesheet" href="/board.css"><link rel="stylesheet" href="/board-handouts.css"><link rel="stylesheet" href="/board-scenes.css"><link rel="stylesheet" href="/board-roles.css"><link rel="stylesheet" href="/board-minis.css">\n'
+fs.writeFileSync(out+'/web/board.html', H(head(TITLE(TX('board.page.title')), { url: '/board' })+ '<meta name="robots" content="noindex"><link rel="stylesheet" href="/board.css"><link rel="stylesheet" href="/board-handouts.css"><link rel="stylesheet" href="/board-scenes.css"><link rel="stylesheet" href="/board-roles.css"><link rel="stylesheet" href="/board-minis.css">\n'
   + '</head><body class="boardbody">\n<div id="board" class="board"></div>\n'
   + '<script src="/pocketbase.umd.js"></script>\n<script src="/board-model.js"></script>\n<script src="/board-grid.js"></script>\n<script src="/board-handouts.js"></script>\n<script src="/board-scenes.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/board.js"></script>\n<script src="/board-anim.js"></script>\n<script src="/board-draw.js"></script>\n<script src="/board-minis.js"></script>\n<script src="/board-bar.js"></script>\n</body></html>', 'board.html (tools/build.js)'));
 // ── Web app: Site admin ────────────────────────────────────────────────────────────────────────────────────
-// /admin.html (src/admin.html + web/admin.js): the same frame as the DM screen. For staff (admins and moderators): web/admin.js
+// /admin (src/admin.html + web/admin.js): the same frame as the DM screen. For staff (admins and moderators): web/admin.js
 // shows its own staff sign-in to everyone; a player's login never opens it. Not indexed.
-framePage('admin.html', { title: 'admin.panel.siteAdmin', head: { url: '/admin.html', noStats: true }, css: ['admin.css'], src: 'src/admin.html',
+framePage('admin.html', { title: 'admin.panel.siteAdmin', head: { url: '/admin', noStats: true }, css: ['admin.css'], src: 'src/admin.html',
   scripts: '<script src="/qrcode.js"></script>\n<script src="/admin-previews.js"></script>\n<script src="/admin.js"></script>\n' });   // admin-previews.js: the 🔗 Link previews tab (#546)
 // ── Web app: page not found ────────────────────────────────────────────────────────────────────────────────
 // The front page's "Try a sample character" picker (<dialog id="try"> in src/landing.html), reused on the 404 page so
@@ -389,7 +389,8 @@ function minifyWeb(W) {
 //   3. sw.js (from web/sw.template.js) gets FILES, [path, hash] for every file it may cache plus a third element for
 //      the app shell (SHELL: the group mask), and VERSION, a hash of that list. Not in FILES: sw.js itself, the videos
 //      (media/*.mp4: streamed with range requests, never cached) and cms-config.yml (the text editor's
-//      settings: always fresh from the server). index.html is listed as "/".
+//      settings: always fresh from the server). Pages are listed at their addresses (#526): index.html as "/", dm.html as
+//      "/dm" (the server serves x.html at /x).
 // Hash = the first 10 hex digits of the file's sha1; the service worker checks the same of what it saves.
 // Every step re-runs cleanly on its own output (the map and the tags are replaced, not added).
 function stamp(W) {
@@ -438,7 +439,7 @@ function stamp(W) {
   for (const [page, g] of [['index.html', HOME], ['sheet.html', SHEET]]) for (const m of fs.readFileSync(path.join(W, page), 'utf8').matchAll(TAG))
     if (!(shell(m[2]) & g)) throw new Error('sw: ' + page + ' loads /' + m[2] + ', which is not in its app shell groups (SHELL in tools/build.js)');
   const list = files.filter(f => f !== 'sw.js' && f !== 'cms-config.yml' && !/^media\/.*\.(?:webm|mp4)$/.test(f) && !f.endsWith('.map') && !f.endsWith('.br'))
-    .map(f => [f === 'index.html' ? '/' : '/' + f, hashOf(f)].concat(shell(f) ? [shell(f)] : []));
+    .map(f => [f === 'index.html' ? '/' : '/' + f.replace(/^([a-z0-9-]+)\.html$/, '$1'), hashOf(f)].concat(shell(f) ? [shell(f)] : []));
   const version = createHash('sha1').update(JSON.stringify(list)).digest('hex').slice(0, 12);
   fs.writeFileSync(path.join(W, 'sw.js'), R('web/sw.template.js').replace('__VERSION__', version).replace('/*__FILES__*/[]', JSON.stringify(list)));
 }

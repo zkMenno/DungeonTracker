@@ -3,6 +3,7 @@
 // the security and caching headers and the sign-in code tries (Go middlewares, so no request holds a JS engine),
 // two hot record hooks (record_hooks.go), live pings per character instead of collection-wide (live_pings.go),
 // and database and JS-engine pool settings sized for a small container (see main).
+// Pages open at clean addresses (/dm, not /dm.html; cleanPage).
 // Built by the Dockerfile (go build, CGO off), run as `pocketbase serve --hooksDir … --migrationsDir … --publicDir …`;
 // tools/devserver.sh runs the same flags locally. Relies on server/pb_hooks (routes, checks, email codes),
 // server/pb_migrations (collections, access rules, settings) and the built web app (dist/web) as the public dir.
@@ -184,12 +185,37 @@ func serveNotFound(e *core.RequestEvent, public fs.FS) error {
 
 // ── Short addresses ───────────────────────────────────────────────────────────────────────────────────────
 
-// Short addresses for pages that are files: /admin opens the staff page (admin.html). A redirect rather than serving
-// the file here, so the page's own address stays admin.html (its relative links, the service worker's cache key).
+// Short addresses: /admin/ and /screen, other names for a page that opens at its clean address (cleanPage below).
 // 302, not permanent: browsers don't remember it, so the short address can change later without stale redirects.
-var shortPaths = map[string]string{"/admin": "/admin.html", "/admin/": "/admin.html",
+// /admin/ goes to /admin (not served there, so the page's relative links resolve as at /admin).
+var shortPaths = map[string]string{"/admin/": "/admin",
 	// the shared tablet of a table (map mode #240; Menno 19 Nov: both names); the code after # survives the redirect
-	"/tablet": "/tablet.html", "/screen": "/tablet.html"}
+	"/screen": "/tablet"}
+
+// ── Clean page addresses ──────────────────────────────────────────────────────────────────────────────────
+
+// Pages open at /<name>, never /<name>.html (#526, Menno 1 Dec: ".html" in an address looks amateur). The files on
+// disk stay <name>.html (tools/build.js). cleanPage decides for one GET path, given which public-dir files exist:
+//
+//	/<name>       → page "<name>.html" when that file exists; for /404 that is the 404 page with status 404;
+//	/<name>.html  → redirect (301) to /<name>, or / for index.html, when the file exists; ?query kept by the caller
+//	                (the browser keeps #fragment). Old links, bookmarks and emails keep working.
+//
+// One path segment, lower case only; anything else ("" for both) goes on to the usual static files and 404.
+var cleanName, htmlName = regexp.MustCompile(`^/([a-z0-9][a-z0-9-]*)$`), regexp.MustCompile(`^/([a-z0-9][a-z0-9-]*)\.html$`)
+
+func cleanPage(urlPath string, exists func(string) bool) (redirect, page string) {
+	if m := htmlName.FindStringSubmatch(urlPath); m != nil && exists(m[1]+".html") {
+		if m[1] == "index" {
+			return "/", ""
+		}
+		return "/" + m[1], ""
+	}
+	if m := cleanName.FindStringSubmatch(urlPath); m != nil && m[1] != "index" && exists(m[1]+".html") {
+		return "", m[1] + ".html"
+	}
+	return "", ""
+}
 
 // ── Staging stays out of search engines ───────────────────────────────────────────────────────────────
 
@@ -215,13 +241,13 @@ func stagingSite(getenv func(string) string) bool {
 // "done" page in the admin dashboard (../_/#/auth/oauth2-redirect-success, or …-failure). On the live site the
 // dashboard (/_/) sits behind Caddy's password prompt, so a player saw a browser "Sign in: username and password" box
 // right after signing in (Brave on Android, 3 Nov 2026). The sign-in itself had worked. So that redirect is pointed at
-// our own page instead: signed-in.html (src/signed-in.html + web/signed-in.js) closes the tab or goes home.
+// our own page instead: /signed-in (src/signed-in.html + web/signed-in.js) closes the tab or goes home.
 // Only the Location of that one redirect changes: the status code, the realtime message and everything else stay
 // PocketBase's. Checked by tools/test/web/oauthtest.py; check again when upgrading PocketBase (the paths are constants
 // in apis/record_auth_with_oauth2_redirect.go, v0.40.5; unchanged in v0.40.6).
 const (
-	signedInPage = "/signed-in.html"
-	signInFailed = "/signed-in.html?failed=1"
+	signedInPage = "/signed-in"
+	signInFailed = "/signed-in?failed=1"
 )
 
 // oauthRedirectWriter passes everything through to the real response writer, except that a redirect to PocketBase's
@@ -275,9 +301,10 @@ var cspHeader = strings.Join([]string{
 }, "; ")
 
 var (
-	taggedQuery = regexp.MustCompile(`(^|&)v=[0-9a-f]{10}(&|$)`) // a ?v=<content hash> address (tools/build.js stamp)
-	alwaysCheck = regexp.MustCompile(`\.html$|^/sw\.js$|\.webmanifest$`)
-	hasExt      = regexp.MustCompile(`(?i)\.[a-z0-9]+$`)
+	taggedQuery = regexp.MustCompile(`(^|&)v=[0-9a-f]{10}(&|$)`)         // a ?v=<content hash> address (tools/build.js stamp)
+	alwaysCheck = regexp.MustCompile(`\.html$|^/sw\.js$|\.webmanifest$`) // clean page addresses (/dm, #526) have no extension: hasExt below
+
+	hasExt = regexp.MustCompile(`(?i)\.[a-z0-9]+$`)
 )
 
 // securityHeaders sets the headers every response gets. The dashboard (/_/) has its own needs, so it gets only the
@@ -442,7 +469,7 @@ func codeGone(app core.App, id string) bool {
 // ── Server ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 // main starts PocketBase with JS hooks/migrations and a static public dir: the same flags as the official binary.
-// The catch-all GET route serves the public dir, except that sheet links get sheet.html, board links board.html, /admin and /admin/ redirect (302) to admin.html, content-hashed files get
+// The catch-all GET route serves the public dir, except that sheet links get sheet.html, board links board.html, pages open at /<name> (/<name>.html answers 301 there), content-hashed files get
 // a year-long Cache-Control, and addresses that aren't there get 404.html with status 404 (all above). It is only added when no hook has claimed "/{path...}" already.
 // maxBody: the largest request body the API takes (see the body limit in main)
 const maxBody int64 = 2 << 20
@@ -538,7 +565,7 @@ func main() {
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtJsGate", Func: jsGate}) // a rush waits here (server/js_gate.go)
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtOtpTries", Func: otpTries})
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtEmailCase", Func: emailCase}) // sign-in emails in any case (server/email_case.go, #451)
-		// After a social sign-in: PocketBase's redirect to its dashboard becomes one to signed-in.html (above).
+		// After a social sign-in: PocketBase's redirect to its dashboard becomes one to /signed-in (above).
 		// GET for most providers, POST for Apple (it answers with a form post).
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{
 			Id: "dtOAuth2Landing",
@@ -550,68 +577,92 @@ func main() {
 			},
 		})
 		if !se.Router.HasRoute("GET", "/{path...}") {
-			public := os.DirFS(publicDir)
-			previewPublic = public
-			static := apis.Static(public, false)
-			onStaging := stagingSite(os.Getenv)
-			se.Router.GET("/{path...}", func(e *core.RequestEvent) error {
-				if onStaging && e.Request.URL.Path == "/robots.txt" {
-					e.Response.Header().Set("Cache-Control", "no-cache")
-					return e.String(http.StatusOK, stagingRobots)
-				}
-				if to, ok := shortPaths[e.Request.URL.Path]; ok {
-					if q := e.Request.URL.RawQuery; q != "" {
-						to += "?" + q // keep ?… (the fragment, #…, the browser keeps by itself)
-					}
-					return e.Redirect(http.StatusFound, to)
-				}
-				if sheetPath.MatchString(e.Request.URL.Path) {
-					if servePreviewPage(e, public, "sheet.html") { // link preview tags from the settings (server/link_previews.go)
-						return nil
-					}
-					if serveBrotli(e, public, "sheet.html") {
-						return nil
-					}
-					return e.FileFS(public, "sheet.html")
-				}
-				if mapPath.MatchString(e.Request.URL.Path) {
-					if servePreviewPage(e, public, "map.html") {
-						return nil
-					}
-					if serveBrotli(e, public, "map.html") {
-						return nil
-					}
-					return e.FileFS(public, "map.html")
-				}
-				if boardPath.MatchString(e.Request.URL.Path) {
-					if serveBrotli(e, public, "board.html") {
-						return nil
-					}
-					return e.FileFS(public, "board.html")
-				}
-				if v := e.Request.URL.Query().Get("v"); taggedV.MatchString(v) {
-					name := strings.TrimPrefix(path.Clean(e.Request.URL.Path), "/")
-					if !strings.HasSuffix(name, ".html") && fs.ValidPath(name) && contentHash(public, name) == v {
-						e.Response.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-					}
-				}
-				if servePreviewPage(e, public, brotliName(e.Request.URL.Path)) { // the public pages' link previews
-					return nil
-				}
-				if (e.Request.Method == http.MethodGet || e.Request.Method == http.MethodHead) && serveBrotli(e, public, brotliName(e.Request.URL.Path)) {
-					return nil
-				}
-				err := static(e)
-				if errors.Is(err, router.ErrFileNotFound) && notFoundPage(e.Request.URL.Path) {
-					return serveNotFound(e, public)
-				}
-				return err
-			})
+			previewPublic = os.DirFS(publicDir) // the staff routes read the built tags (server/link_previews.go)
+			se.Router.GET("/{path...}", publicRoute(previewPublic, stagingSite(os.Getenv)))
 		}
 		return se.Next()
 	})
 	if err := app.Start(); err != nil {
 		log.Fatal(err)
+	}
+}
+
+// publicRoute is the catch-all GET route over the public dir (see main and the sections above): staging's robots.txt,
+// short addresses, sheet, map and board links, clean page addresses (cleanPage), content-hashed files, brotli copies,
+// and the 404 page. A function of its own so server/clean_urls_test.go can run it on a made-up public dir.
+func publicRoute(public fs.FS, onStaging bool) func(e *core.RequestEvent) error {
+	static := apis.Static(public, false)
+	return func(e *core.RequestEvent) error {
+		if onStaging && e.Request.URL.Path == "/robots.txt" {
+			e.Response.Header().Set("Cache-Control", "no-cache")
+			return e.String(http.StatusOK, stagingRobots)
+		}
+		if to, ok := shortPaths[e.Request.URL.Path]; ok {
+			if q := e.Request.URL.RawQuery; q != "" {
+				to += "?" + q // keep ?… (the fragment, #…, the browser keeps by itself)
+			}
+			return e.Redirect(http.StatusFound, to)
+		}
+		if sheetPath.MatchString(e.Request.URL.Path) {
+			if servePreviewPage(e, public, "sheet.html") { // link preview tags from the settings (server/link_previews.go, #546)
+				return nil
+			}
+			if serveBrotli(e, public, "sheet.html") {
+				return nil
+			}
+			return e.FileFS(public, "sheet.html")
+		}
+		if mapPath.MatchString(e.Request.URL.Path) {
+			if servePreviewPage(e, public, "map.html") {
+				return nil
+			}
+			if serveBrotli(e, public, "map.html") {
+				return nil
+			}
+			return e.FileFS(public, "map.html")
+		}
+		if boardPath.MatchString(e.Request.URL.Path) {
+			if serveBrotli(e, public, "board.html") {
+				return nil
+			}
+			return e.FileFS(public, "board.html")
+		}
+		to, page := cleanPage(e.Request.URL.Path, func(name string) bool { st, err := fs.Stat(public, name); return err == nil && !st.IsDir() })
+		if to != "" {
+			if q := e.Request.URL.RawQuery; q != "" {
+				to += "?" + q
+			}
+			return e.Redirect(http.StatusMovedPermanently, to)
+		}
+		if page == "404.html" {
+			return serveNotFound(e, public)
+		}
+		if page != "" {
+			if servePreviewPage(e, public, page) {
+				return nil
+			}
+			if serveBrotli(e, public, page) {
+				return nil
+			}
+			return e.FileFS(public, page)
+		}
+		if v := e.Request.URL.Query().Get("v"); taggedV.MatchString(v) {
+			name := strings.TrimPrefix(path.Clean(e.Request.URL.Path), "/")
+			if !strings.HasSuffix(name, ".html") && fs.ValidPath(name) && contentHash(public, name) == v {
+				e.Response.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			}
+		}
+		if servePreviewPage(e, public, brotliName(e.Request.URL.Path)) { // the home page (/)
+			return nil
+		}
+		if (e.Request.Method == http.MethodGet || e.Request.Method == http.MethodHead) && serveBrotli(e, public, brotliName(e.Request.URL.Path)) {
+			return nil
+		}
+		err := static(e)
+		if errors.Is(err, router.ErrFileNotFound) && notFoundPage(e.Request.URL.Path) {
+			return serveNotFound(e, public)
+		}
+		return err
 	}
 }
 

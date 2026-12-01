@@ -147,9 +147,9 @@ async function api(method, path, body, token) {
 async function run(browser, B, login) {
   const R = {};
   const tiles = () => !!document.querySelector('#vitals .tile, #vitals > *');
-  for (const [name, url, ready] of [['home', '/'], ['try', '/try.html?c=brute', tiles]]) {
+  for (const [name, url, ready] of [['home', '/'], ['try', '/try?c=brute', tiles]]) {
     const v = await coldWarm(browser, name, B + url, ready); Object.assign(R, v.out); await v.ctx.close(); }
-  const dm = await coldWarm(browser, 'dm', B + '/dm.html', () => !!document.querySelector('#dm .card') && !/…|\.\.\./.test(document.querySelector('#dm').textContent.slice(0, 80)), login);
+  const dm = await coldWarm(browser, 'dm', B + '/dm', () => !!document.querySelector('#dm .card') && !/…|\.\.\./.test(document.querySelector('#dm').textContent.slice(0, 80)), login);
   Object.assign(R, dm.out); await dm.ctx.close();
   const sh = await coldWarm(browser, 'sheet', B + '/900000003', tiles, login);
   Object.assign(R, sh.out);

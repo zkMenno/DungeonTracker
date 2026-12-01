@@ -1,5 +1,5 @@
 {
-  "_about": "The Help page (/help.html): how every part of the app works, one section per topic. Keep it true to what the app does: when a button or menu changes, change it here too. Words in {curly brackets} are filled in by the app. Saving here updates the test site (staging.dungeontracker.com) after the checks pass.",
+  "_about": "The Help page (/help): how every part of the app works, one section per topic. Keep it true to what the app does: when a button or menu changes, change it here too. Words in {curly brackets} are filled in by the app. Saving here updates the test site (staging.dungeontracker.com) after the checks pass.",
   "page": {
     "title": "Help",
     "lede": "How Dungeon Tracker works, from adding your character to rolling with your table. Search, or open a section below.",
@@ -349,7 +349,7 @@
     "h10": "Leave the table",
     "p11": "Your home page’s ☰ menu → <b>↩️ Leave the table</b> signs you out. Your characters stay in your account; this device’s offline copies are cleared. If changes haven’t been sent yet, you’re asked first.",
     "h12": "Your data",
-    "p13": "On <b>🗄️ Your data</b>, <b>⬇️ Download my data</b> saves everything this app keeps about you as one file: your account, characters, trackers, notes, tables, enemies, feedback and sign-ins. <b>Delete my account</b> removes your account, characters, trackers, notes, enemies and feedback for good (type your username to confirm). Your D&D Beyond characters aren’t touched. Your data is kept in the EU; see <a href=\"/legal.html\">Privacy & Terms</a>."
+    "p13": "On <b>🗄️ Your data</b>, <b>⬇️ Download my data</b> saves everything this app keeps about you as one file: your account, characters, trackers, notes, tables, enemies, feedback and sign-ins. <b>Delete my account</b> removes your account, characters, trackers, notes, enemies and feedback for good (type your username to confirm). Your D&D Beyond characters aren’t touched. Your data is kept in the EU; see <a href=\"/legal\">Privacy & Terms</a>."
   },
   "troubleshooting": {
     "title": "Troubleshooting",
@@ -372,7 +372,7 @@
     "li17": "\"This device is full\": free up some space to keep working offline.",
     "h18": "Report a bug or share an idea",
     "p19": "Tap <b>🐞 Report a bug or share an idea</b> in any ☰ menu. Add your email if you’d like a reply. Every message gets read.",
-    "p20": "Or email <a href=\"mailto:support@dungeontracker.com\">support@dungeontracker.com</a>. Privacy details: <a href=\"/legal.html\">Privacy & Terms</a>.",
+    "p20": "Or email <a href=\"mailto:support@dungeontracker.com\">support@dungeontracker.com</a>. Privacy details: <a href=\"/legal\">Privacy & Terms</a>.",
     "p21": "Dungeon Tracker is an unofficial fan project, not affiliated with Wizards of the Coast or D&D Beyond."
   }
 }
