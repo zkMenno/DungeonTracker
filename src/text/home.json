@@ -704,6 +704,7 @@
     "fallbackName": "D&D Beyond campaign",
     "yours": "Your characters",
     "joined": "At the table",
+    "openChar": "Open character",
     "verifyToJoin": "Verify to join",
     "atTable": "At the table: {names}.",
     "nobodyElse": "Nobody else at the table yet.",

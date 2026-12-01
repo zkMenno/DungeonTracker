@@ -1138,10 +1138,14 @@ function drawCampaigns(list, me, row) {
     const who = t && (t.character || t.dm || k.mine.some(c => c.verified))
       ? (others.length ? '{{home.camps.atTable names=' + esc(others.join(', ')) + '}}' : '{{home.camps.nobodyElse}}')
       : (k.mine.length ? '{{home.camps.notSeatedYet}}' : '');
-    const me1 = c => `<li class="campme1"><a class="open" href="${esc(sheetLink(c))}">${charFace(c)}<b>${esc(c.name || '{{plain:home.list.character}}')}</b></a>
-        ${c.verified ? '<span class="joined"><span aria-hidden="true">✓</span> {{home.camps.joined}}</span>'
-          : `<button class="btn small primary" type="button" data-claim="${esc(c.id)}" data-box="cclaim-${esc(c.id)}">{{home.camps.verifyToJoin}}</button>`}
-        <div class="claim" id="cclaim-${esc(c.id)}" hidden></div></li>`;
+    // your own character: highlighted, race and classes under the name (as the party's rows show them) and Open character (#527)
+    const me1 = c => { const d = c.data || {}, info = [d.race && d.race.name, (d.classes || []).map(k => k.name + ' ' + k.level).join(' / ')].filter(Boolean).join(' ');
+      const open = `<a class="btn small campopen${c.verified ? ' primary' : ''}" href="${esc(sheetLink(c))}"><span aria-hidden="true">📜</span> {{home.camps.openChar}}</a>`;
+      return `<li class="campme1"><a class="open" href="${esc(sheetLink(c))}">${charFace(c)}<span class="campmet"><b>${esc(c.name || '{{plain:home.list.character}}')}</b>
+        <span class="small muted campmeinfo">${esc(info || '{{plain:home.list.notSyncedYet}}')}</span></span></a>
+        <div class="campmeacts">${c.verified ? '<span class="joined"><span aria-hidden="true">✓</span> {{home.camps.joined}}</span>' + open
+          : open + `<button class="btn small primary" type="button" data-claim="${esc(c.id)}" data-box="cclaim-${esc(c.id)}">{{home.camps.verifyToJoin}}</button>`}</div>
+        <div class="claim" id="cclaim-${esc(c.id)}" hidden></div></li>`; };
     const pic = t && (loadLists.pics || {})[t.id];   // the table's campaign picture (#536), decorative: the name is under it
     return `<section class="card campcard" data-camp="${esc(k.id)}">${pic ? `<div class="campban"><img src="${esc(pic)}" alt="" decoding="async"></div>` : ''}${secH('🏰', esc(k.name))}
       ${t && t.dm ? `<p class="small campdm">{{home.camps.youDm}}</p><div class="row campacts">${k.mine.map(c => `<a class="btn" href="${esc(sheetLink(c))}"><span aria-hidden="true">🎲</span> ${'{{home.camps.playAs name=' + esc(c.name || '{{plain:home.list.character}}') + '}}'}</a>`).join('')}<a class="btn primary" href="/dm.html?table=${encodeURIComponent(t.id)}"><span aria-hidden="true">🛡️</span> {{home.camps.runDm}}</a></div>` : ''}

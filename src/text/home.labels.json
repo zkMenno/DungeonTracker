@@ -812,6 +812,7 @@
     "fallbackName": "A campaign whose name isn’t known yet",
     "yours": "Card: label over your own characters in this campaign",
     "joined": "Card: next to a verified character of yours (it rolls with the table)",
+    "openChar": "Card: button on a character of yours, opens its sheet",
     "verifyToJoin": "Card: button on a character of yours that isn’t verified yet",
     "atTable": "Card: the other players at the table ({names} = their characters)",
     "nobodyElse": "Card: no other player at the table",
