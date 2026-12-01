@@ -1309,10 +1309,10 @@
 
   // ── Live ────────────────────────────────────────────────────────────────────────────────────────────────
   const subs = {};
-  const sub = async (key, coll, id, cb) => {
+  const sub = async (key, coll, id, cb, fields) => {   // fields: only those in the events (#525)
     if (subs[key]) return;
     subs[key] = true;
-    try { subs[key] = await pb.collection(coll).subscribe(id, cb); } catch (_) { subs[key] = null; setTimeout(() => sub(key, coll, id, cb), 3000); }
+    try { subs[key] = await pb.collection(coll).subscribe(id, cb, fields ? { fields } : undefined); } catch (_) { subs[key] = null; setTimeout(() => sub(key, coll, id, cb, fields), 3000); }
   };
   function watchPlay(cid) {
     const c = st.chars[cid]; if (!c || !c.playId) return;
@@ -1354,7 +1354,7 @@
       if (e.action === 'delete' || !e.record) { location.href = '/'; return; }
       const was = turnsOn(); st.turns = e.record.turns || null; st.name = e.record.name || st.name; drawAll(); turnAlertCheck(false);
       if (was !== turnsOn()) toast(turnsOn() ? '{{plain:board.msg.fightOn}}' : '{{plain:board.msg.fightOff}}');
-    });
+    }, 'id,name,turns');   // a turn change carries the order, not the whole table record (#525)
     let first = true;   // the first connect is the start, already read
     pb.realtime.subscribe('PB_CONNECT', () => { setLive(true); if (first) { first = false; return; } readAll().catch(() => {}); fxEmit('connect', {}); }).catch(() => {});
     pb.realtime.onDisconnect = () => setLive(false);

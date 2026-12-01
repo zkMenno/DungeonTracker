@@ -23,8 +23,12 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
+  // #525: what a table record's realtime events carry (the keys of e.record per message on a tables/<id> topic)
+  const rtSpy = () => { window.__rt = []; const add = EventSource.prototype.addEventListener;
+    EventSource.prototype.addEventListener = function (topic, f, o) { if (/^tables\//.test(topic)) add.call(this, topic, e => { try { window.__rt.push(Object.keys(JSON.parse(e.data).record || {}).sort().join()); } catch (_) {} }, o); return add.call(this, topic, f, o); }; };
   const make = async (email, view, touch) => {
     const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: view, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
+    await ctx.addInitScript(rtSpy);
     const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx; p.errs = []; watch(p, p.errs);
     await watch.signUp(p, B, email); return p;
   };
@@ -190,6 +194,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await a.waitForFunction(() => __add.some(x => /bfxring/.test(x.c)), null, { timeout: 4000 }).catch(() => {});
   ok('Corwin\'s turn: his ring pulses (two runs of one animation)', (await a.evaluate(() => __add.some(x => x.c === 'bfxe bfxring'))), await a.evaluate(() => __add));
   ok('…and Corwin\'s reach shows ("Corwin can move 6 squares" on Pip\'s phone)', /Corwin.* can move 6 squares/.test(await a.textContent('#bmove')), await a.textContent('#bmove'));
+  { const keys = [...new Set(await a.evaluate(() => window.__rt))];
+    ok('#525: the turn change reaches Pip\'s board with only the table\'s id, name and turns', keys.length > 0 && keys.every(k => k === 'id,name,turns'), keys); }
 
   // ── Reduced motion (Corwin's laptop): a natural 1 shows MISS fading in place, no line, no shake ──
   await h.emulateMedia({ reducedMotion: 'reduce' });

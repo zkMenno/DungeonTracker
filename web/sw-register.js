@@ -7,7 +7,7 @@
 //   staging: a Staging bar on top of every page of staging.dungeontracker.com
 //   plus small helpers every page uses: pageTitle()/possessive(), busyRetry() (D&D Beyond rush hour), sheetCache
 //   (this device's offline copies of sheets: sheet-boot.js saves them, index.js drops them), trapFocus() (dialogs
-//   keep Tab inside) and installEvt / isInstalled() (Add to home screen)
+//   keep Tab inside), follow() (one record live: the sheet's feed and turn order, the DM screen's) and installEvt / isInstalled() (Add to home screen)
 // A file of its own because the Content-Security-Policy allows no inline scripts.
 
 // ── Theme ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -363,6 +363,24 @@ window.trapFocus = dialog => {
   };
   document.addEventListener('keydown', key, true);
   return () => { document.removeEventListener('keydown', key, true); if (before && before.focus && document.contains(before)) try { before.focus({ preventScroll: true }); } catch (_) {} };
+};
+
+// ── Follow one record live (#525: written five times in sheet-boot.js and dm.js) ──────────────────────────────
+// follow(pb, collection, id, o) → stop(). o.on(e): each realtime event; o.read(alive): reads the record now, at the
+// start (not when o.have: it came with the page a moment ago), after a first subscribe that needed retries, and after
+// every reconnect, since PocketBase resubscribes by itself but misses what happened meanwhile. Not on the first
+// connect: the SDK calls PB_CONNECT listeners then too, which read everything twice on open. alive() is false once
+// stopped (an answer that comes back later is dropped). o.fields: only those fields in the events. A first subscribe
+// that fails (a flaky connection) is tried again after 1, 2, 4… s, six times (about a minute in all).
+window.follow = (pb, coll, id, o) => {
+  let live = true, tries = 0, un = null, first = !pb.realtime.isConnected;   // first: the coming connect is the start
+  const alive = () => live, read = () => { if (live) o.read(alive); };
+  const sub = () => pb.collection(coll).subscribe(id, e => { if (live) o.on(e); }, o.fields ? { fields: o.fields } : undefined)
+    .then(f => { if (live) { un = f; if (tries) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
+  if (!o.have) read();
+  sub();
+  const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (first) { first = false; return; } read(); }).catch(() => null);
+  return () => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); };
 };
 
 // ── Add to home screen (an icon for the site, no app store) ──────────────────────────────────────────────────────

@@ -105,27 +105,22 @@
     // the co-DM (#419): no party sheets (the proven DM's read), no board link card and no journal (the DM's own)
     paint(); if (!co()) { loadParty(); loadLink(); journal.load(); } loadOverview();
   }
-  // One feed: read now, then every change, and again after a reconnect (realtime misses what happened meanwhile).
-  // A first subscribe that fails (a flaky connection) is tried again with a growing pause, up to about a minute.
+  // One feed: read now, then every change, and again after a reconnect (follow(), web/sw-register.js).
   function listen(which, id){
     if (!id) return;
-    let live = true, tries = 0, un = null;
-    const got = rolls => { if (!live) return; st.feed[which] = Array.isArray(rolls) ? rolls : []; st.loaded[which] = true; paintFeed(); turnsSend(); };
-    const read = () => pb.collection('roll_feeds').getOne(id, { requestKey: null }).then(r => got(r.rolls), () => {});
-    const sub = () => pb.collection('roll_feeds').subscribe(id, e => { if (e.record) got(e.record.rolls); })
-      .then(f => { if (live) { un = f; if (tries) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
-    read(); sub();
-    const conn = pb.realtime.subscribe('PB_CONNECT', () => read()).catch(() => null);
-    st.unsub.push(() => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); });
+    const got = rolls => { st.feed[which] = Array.isArray(rolls) ? rolls : []; st.loaded[which] = true; paintFeed(); turnsSend(); };
+    st.unsub.push(window.follow(pb, 'roll_feeds', id, {
+      read: alive => pb.collection('roll_feeds').getOne(id, { requestKey: null }).then(r => { if (alive()) got(r.rolls); }, () => {}),
+      on: e => { if (e.record) got(e.record.rolls); } }));
   }
 
   // The table's turn order, live (#419): the co-DM's Next turn (or the DM's, on the co-DM's screen; or the DM's other
   // device) shows here at once, instead of at the next reload, so this screen doesn't send its older turn back with the
   // next roll. The table record is followed (its read rule: the DM and the seated); turnsAdopt takes a newer one only.
   function listenTurns(id){
-    let live = true, un = null, tries = 0, had = !!(st.cur && st.cur.turns && +st.cur.turns.since);   // had: the server's order was on
+    let had = !!(st.cur && st.cur.turns && +st.cur.turns.since);   // had: the server's order was on
     const got = rec => {
-      if (!live || !st.cur || st.cur.id !== id || !rec) return;
+      if (!st.cur || st.cur.id !== id || !rec) return;
       const v = rec.turns, pub = turnsPublic(), on = !!(v && typeof v === 'object' && +v.since);
       // End fight on the other screen: the server's order went from on to none (review #419). Ended here too, without
       // sending (nothing new), so this screen's next roll or Next turn doesn't bring the old fight back
@@ -136,13 +131,8 @@
       const before = turnsGet().at; turnsAdopt(v);
       if (turnsGet().at !== before) { st.sent = st.cur.id + JSON.stringify(turnsPublic()); paintTurns(); }
     };
-    const read = () => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(got, () => {});
-    // a first subscribe that fails is tried again with a growing pause, and a reconnect reads what it missed (as the feeds)
-    const sub = () => pb.collection('tables').subscribe(id, e => got(e.record), { fields: 'id,turns' })
-      .then(f => { if (live) { un = f; if (tries) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
-    sub();
-    const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (live) read(); }).catch(() => null);
-    st.unsub.push(() => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); });
+    st.unsub.push(window.follow(pb, 'tables', id, { have: true, fields: 'id,turns', on: e => got(e.record),
+      read: alive => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(r => { if (alive()) got(r); }, () => {}) }));
   }
 
   // ── The Overview's party (#357 B2, Menno's 1a): the board's party summary ──────────────────────────────────
@@ -161,31 +151,29 @@
     if (b.id && O.board !== b.id) { O.board = b.id; ovListen(t, b.id); }
     paintOv();
   }
-  // the board record, live; read again after a reconnect. Only the party is used here.
+  // the board record, live; read again after a reconnect (follow()). Only the party is used here.
   function ovListen(t, id){
-    let live = true, un = null;
     const sig = p => (p || []).map(x => x && x.id + ':' + x.st).join();
-    const got = rec => { const O = st.ov; if (!live || st.cur !== t || !rec) return; if (foes.seek) foes.seek();   // a fight the co-DM started (#419)
+    const got = rec => { const O = st.ov; if (st.cur !== t || !rec) return; if (foes.seek) foes.seek();   // a fight the co-DM started (#419)
       const p = Array.isArray(rec.party) ? rec.party : [], again = sig(p) !== sig(O.party); O.party = p; paintOv(); if (again) loadOverview(); };
-    let tries = 0;   // a first subscribe that fails is tried again with a growing pause, up to about a minute (as the feeds; review #357)
-    const sub = () => pb.collection('boards').subscribe(id, e => { if (e.record) got(e.record); }, { fields: 'id,party' })
-      .then(f => { if (live) { un = f; if (tries) loadOverview(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
-    sub();
-    const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (live) loadOverview(); }).catch(() => null);
-    st.unsub.push(() => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); });
+    st.unsub.push(window.follow(pb, 'boards', id, { have: true, fields: 'id,party', read: () => loadOverview(), on: e => { if (e.record) got(e.record); } }));
   }
 
   // ── Party sheets ────────────────────────────────────────────────────────────────────────────────────────────
   // The campaign's shared sheets, by name; not the DM's own (they open them from home). A failed read says so, with
   // Refresh. Only the answer for the table still showing is kept (the DM may switch tables meanwhile).
   const PF = 'id,name,handle,ddb_id,visibility,data.race.name,data.classes';   // (id: the Overview's row links)
+  // the table's D&D Beyond campaign id, read once per table shown: party sheets and the journal's party log share it
+  // (#525; a failed read is asked again next time)
+  const campaignOf = t => t.campOnce || (t.campOnce = pb.collection('tables').getOne(t.id, { fields: 'campaign', requestKey: null })
+    .then(r => r.campaign, e => { t.campOnce = null; throw e; }));
   async function loadParty(){
     const t = st.cur, P = st.party;
     P.tid = t ? t.id : ''; P.list = []; P.err = false;
     if (!t || t.kind !== 'campaign') return paintParty();
     P.busy = true; paintParty();
     try {
-      const camp = (await pb.collection('tables').getOne(t.id, { fields: 'campaign', requestKey: null })).campaign;
+      const camp = await campaignOf(t);
       const me = pb.authStore.record && pb.authStore.record.id;
       const list = camp ? await pb.collection('characters').getFullList({ sort: 'name', fields: PF, requestKey: null,
         filter: pb.filter('campaign = {:c} && verified = true && (visibility = "party" || visibility = "public") && owner != {:m}', { c: camp, m: me || '' }) }) : [];
@@ -237,7 +225,7 @@
   const foes = window.DMFoes.init({ api, pb, err: errText, esc, store, secH: (e, t) => secH(e, t), root: box, table: () => st.cur && st.cur.id,
     repaint: () => keepFocus(() => swap('dmfoes', () => foes.card())), order: again => { if (again) st.again = true; paintTurns(); return turnsSend(); } });   // again: send even if unchanged (#356, dm-foes.js fightSend)
   // ── The DM journal and the party log (web/dm-journal.js, loaded before this file; #339)
-  const journal = window.DMJournal.init({ api, pb, esc, failText, secH: (e, t) => secH(e, t), root: box, table: () => st.cur,
+  const journal = window.DMJournal.init({ api, pb, esc, failText, secH: (e, t) => secH(e, t), root: box, table: () => st.cur, campaignOf: t => campaignOf(t),
     repaint: () => keepFocus(() => swap('dmjournal', () => journal.card())) });
 
   // ── Drawing ────────────────────────────────────────────────────────────────────────────────────────────────
