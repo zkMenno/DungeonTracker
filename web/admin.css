@@ -257,3 +257,31 @@
 .artproof .small{flex:1 1 6rem;min-width:0}
 .artapp{margin:0;color:var(--good);font-weight:600}
 .artup{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+/* 🔗 Link previews (web/admin-previews.js, #546): the form beside a mock chat-app card; one column on phones */
+.admprevgrid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:860px){.admprevgrid{grid-template-columns:minmax(0,1fr) minmax(0,22rem);align-items:start}.admprevside{position:sticky;top:12px}}
+.admprevform textarea{font:inherit;font-size:max(1rem,16px);font-weight:400;width:100%;box-sizing:border-box;resize:vertical;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--raised);color:var(--ink)}
+.admprevform input,.admprevform select{font-size:max(1rem,16px)}
+.admprevn{font-weight:400;font-variant-numeric:tabular-nums;justify-self:end}
+.admprevpic{display:grid;gap:6px}
+.admprevpic .lbl{font-weight:600}
+.admprevpic .row{justify-content:flex-start}
+.admprevfile{position:relative;cursor:pointer}
+.admprevfile:focus-within{outline:2px solid var(--brass);outline-offset:2px}
+.admprevform .admprevbtns{justify-content:flex-end}
+.admprevcard{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--raised);margin:6px 0 10px}
+.admprevimg{aspect-ratio:1200/630;background:var(--line)}
+.admprevimg img,.admprevimg canvas{display:block;width:100%;height:100%;object-fit:cover}
+.admprevtxt{display:grid;gap:2px;padding:10px 12px;min-width:0;overflow-wrap:anywhere}
+.admprevt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.admprevd{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted)}
+/* the cropper: the picture with the frame on top, the rest dimmed; a dashed square in the frame's middle */
+.admcropst{position:relative;overflow:hidden;border-radius:12px;touch-action:none;user-select:none;-webkit-user-select:none;background:#000;margin:6px 0}
+.admcropst img{display:block;width:100%;height:auto;pointer-events:none}
+.admcropfr{position:absolute;box-shadow:0 0 0 9999px rgba(0,0,0,.55);outline:2px solid #fff;outline-offset:-2px;cursor:move;box-sizing:border-box}
+.admcropfr:focus-visible{outline:3px solid var(--brass);outline-offset:-3px;box-shadow:0 0 0 9999px rgba(0,0,0,.55),0 0 0 6px rgba(255,255,255,.6)}
+.admcropsq{position:absolute;top:0;bottom:0;left:50%;aspect-ratio:1;transform:translateX(-50%);border-left:1px dashed rgba(255,255,255,.8);border-right:1px dashed rgba(255,255,255,.8);pointer-events:none}
+.admcroph{position:absolute;right:-14px;bottom:-14px;width:44px;height:44px;cursor:nwse-resize;background:radial-gradient(circle,#fff 0 7px,transparent 8px)}
+.admcropz{display:flex!important;align-items:center;gap:10px}
+.admcropz input{flex:1;min-height:44px}
+.admcropsoft{color:var(--hp);margin:0}

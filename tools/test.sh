@@ -299,6 +299,7 @@ elif [ -x "$PB_BIN" ]; then
   t realtimeconntest "live connections: 64 bare ones per address, signed-in ones not counted (server; #387)" python3 tools/test/web/realtimeconntest.py "$B"
   t expandtest "expanded characters never carry someone else's sheet (memberships, back-relations, live updates)" python3 tools/test/web/expandtest.py "$B"
   t ownertexttest "a shared sheet's paid rules text reaches its owner only (#32: view, link, list)" python3 tools/test/web/ownertexttest.py "$B"
+  t previewtest "link previews (server: staff routes for both roles, picture 1200 × 630 without metadata, tags at once, public sheets only, log; #546)" python3 tools/test/web/previewtest.py "$B"
   t portraittest "own portraits (server: resized, no metadata, sheet's own access, deleted with character and account)" python3 tools/test/web/portraittest.py "$B"
   # fake mail server for the login codes (the tests give PocketBase its port as the SMTP server; tools/devserver.sh mail)
   bash tools/devserver.sh mail || fail=1
