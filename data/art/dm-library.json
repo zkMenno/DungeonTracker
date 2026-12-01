@@ -1,0 +1,7542 @@
+{
+ "about": "Dungeon Tracker DM art library: map props, spell and hazard overlays, terrain tiles and the SRD item families, each with a visual brief. Monsters: token-descriptions.json. NPC roles: npcs.json. Written for Dungeon Tracker; original generic fantasy depictions. Items added 29 Nov: per-item icons that split over-grouped families (tier 1, core gear), iconic magic items (tier 2) and tack and vehicles (tier tack: not in data/items.json yet); covers lists the SRD names each draws.",
+ "style": {
+  "props": "top-down map prop for a battle map, seen straight down from directly above (orthographic), painted fantasy style matching the tokens: rich painterly brushwork, soft warm light from the top-left, gentle drop shadow to the bottom-right; the object alone on a plain flat light-grey background (#D9D9D9) for removal, no rim, no circle, no floor around it; sized to fill its footprint of w × h squares (1 square = 1.5 m)",
+  "effects": "top-down spell or hazard overlay for a battle map, seen straight down, painterly, semi-transparent where it says translucent so the map shows through, soft edges, centred on a plain flat dark-grey background (#303030) for removal, filling its footprint of w × h squares",
+  "terrain": "seamless tileable top-down floor texture, seen straight down, painterly fantasy style matching the props, even soft light with no strong shadows or vignette, covering 4 × 4 squares (6 × 6 m), edges must tile without seams",
+  "items": "painted fantasy item token: rich painterly brushwork, warm rim light, strong readable silhouette, a single object at a slight angle from above, centred and filling a circle with a dark round rim, plain flat light-grey background (#D9D9D9) outside the circle"
+ },
+ "negative": "text, letters, numbers, runes that read as writing, watermark, signature, logo, people or creatures unless named, more than one object unless named, cropped object, photo, 3D render, perspective view (except item tokens)",
+ "counts": {
+  "props": 473,
+  "effects": 42,
+  "terrain": 30,
+  "items": 371
+ },
+ "props": [
+  {
+   "id": "bar-counter",
+   "name": "Bar counter",
+   "w": 3,
+   "h": 1,
+   "desc": "long polished oak bar counter, brass foot rail, a few tankards and a rag on top",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "round-table",
+   "name": "Round table",
+   "w": 1,
+   "h": 1,
+   "desc": "round wooden tavern table, knots in the wood, two tankards and a candle stub",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "long-table",
+   "name": "Long table",
+   "w": 3,
+   "h": 1,
+   "desc": "long trestle table of rough planks, plates, bread and spilled ale",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "dining-table-set",
+   "name": "Dining table",
+   "w": 2,
+   "h": 1,
+   "desc": "rectangular dining table with a linen runner, plates, goblets and a candelabra",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "stool",
+   "name": "Stool",
+   "w": 1,
+   "h": 1,
+   "desc": "three-legged wooden stool",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "chair",
+   "name": "Chair",
+   "w": 1,
+   "h": 1,
+   "desc": "simple wooden chair with a straight back",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "armchair",
+   "name": "Armchair",
+   "w": 1,
+   "h": 1,
+   "desc": "worn leather armchair with brass studs",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "bench",
+   "name": "Bench",
+   "w": 2,
+   "h": 1,
+   "desc": "plain wooden bench",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "throne",
+   "name": "Throne",
+   "w": 1,
+   "h": 1,
+   "desc": "carved stone throne with red cushions and gilded armrests",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "bed-single",
+   "name": "Single bed",
+   "w": 1,
+   "h": 2,
+   "desc": "narrow wooden bed with a straw mattress and a wool blanket",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "bed-double",
+   "name": "Double bed",
+   "w": 2,
+   "h": 2,
+   "desc": "large four-poster bed with heavy curtains and pillows",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "bunk-bed",
+   "name": "Bunk bed",
+   "w": 1,
+   "h": 2,
+   "desc": "wooden bunk bed, rumpled blankets on both levels",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "cot",
+   "name": "Cot",
+   "w": 1,
+   "h": 2,
+   "desc": "canvas camp cot with a folded blanket",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "fireplace",
+   "name": "Fireplace",
+   "w": 2,
+   "h": 1,
+   "desc": "stone hearth with a crackling fire, iron grate and a hanging kettle",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "cooking-hearth",
+   "name": "Cooking hearth",
+   "w": 2,
+   "h": 1,
+   "desc": "wide kitchen hearth with a spit roast and a bubbling cauldron",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "stove",
+   "name": "Iron stove",
+   "w": 1,
+   "h": 1,
+   "desc": "black cast-iron stove, faint glow in the grate",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "kitchen-counter",
+   "name": "Kitchen counter",
+   "w": 2,
+   "h": 1,
+   "desc": "wooden worktop with knives, chopped vegetables and a cutting board",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "pantry-shelves",
+   "name": "Pantry shelves",
+   "w": 2,
+   "h": 1,
+   "desc": "shelves of jars, sacks of flour, hanging sausages and cheese",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "wardrobe",
+   "name": "Wardrobe",
+   "w": 1,
+   "h": 1,
+   "desc": "tall wooden wardrobe, doors slightly open, clothes inside",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "dresser",
+   "name": "Dresser",
+   "w": 1,
+   "h": 1,
+   "desc": "chest of drawers with a basin and pitcher on top",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "bookshelf",
+   "name": "Bookshelf",
+   "w": 2,
+   "h": 1,
+   "desc": "full bookshelf with leather books, candles and a skull",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "writing-desk",
+   "name": "Writing desk",
+   "w": 1,
+   "h": 1,
+   "desc": "small desk with papers, quill and inkwell, candle",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "rug-round",
+   "name": "Round rug",
+   "w": 2,
+   "h": 2,
+   "desc": "round woven rug in red and ochre patterns",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "rug-long",
+   "name": "Long rug",
+   "w": 3,
+   "h": 2,
+   "desc": "long patterned carpet runner, slightly frayed edges",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "bearskin-rug",
+   "name": "Bearskin rug",
+   "w": 2,
+   "h": 2,
+   "desc": "bearskin rug with the head still on",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "bathtub",
+   "name": "Bathtub",
+   "w": 1,
+   "h": 2,
+   "desc": "wooden bathtub with steaming water and a towel",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "washbasin",
+   "name": "Washbasin",
+   "w": 1,
+   "h": 1,
+   "desc": "ceramic basin on a stand with a pitcher",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "chamber-pot",
+   "name": "Chamber pot",
+   "w": 1,
+   "h": 1,
+   "desc": "clay chamber pot with a lid",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "crate",
+   "name": "Crate",
+   "w": 1,
+   "h": 1,
+   "desc": "wooden crate of plain planks, nailed shut",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "crate-stack",
+   "name": "Crate stack",
+   "w": 1,
+   "h": 1,
+   "desc": "three stacked wooden crates, one lid loose",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "barrel",
+   "name": "Barrel",
+   "w": 1,
+   "h": 1,
+   "desc": "oak barrel with iron hoops, seen from above",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "barrel-rack",
+   "name": "Barrel rack",
+   "w": 2,
+   "h": 1,
+   "desc": "wooden rack holding three barrels on their sides, one with a tap",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "keg",
+   "name": "Keg",
+   "w": 1,
+   "h": 1,
+   "desc": "small ale keg with a brass tap, foam on top",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "sacks",
+   "name": "Sacks",
+   "w": 1,
+   "h": 1,
+   "desc": "pile of burlap grain sacks",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "firewood",
+   "name": "Firewood pile",
+   "w": 1,
+   "h": 1,
+   "desc": "stacked split logs",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "coat-rack",
+   "name": "Coat rack",
+   "w": 1,
+   "h": 1,
+   "desc": "wooden coat stand with a cloak and hat",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "piano-harpsichord",
+   "name": "Harpsichord",
+   "w": 2,
+   "h": 1,
+   "desc": "ornate harpsichord with an open lid and sheet music",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "stage",
+   "name": "Small stage",
+   "w": 3,
+   "h": 2,
+   "desc": "raised wooden platform with a curtain and a lute on a stool",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "card-table",
+   "name": "Card table",
+   "w": 1,
+   "h": 1,
+   "desc": "round table with scattered cards, dice and coin stacks",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "dartboard",
+   "name": "Dartboard wall",
+   "w": 1,
+   "h": 1,
+   "desc": "wooden board on a stand with throwing darts stuck in it",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "hearth-rug-cat",
+   "name": "Sleeping cat",
+   "w": 1,
+   "h": 1,
+   "desc": "ginger cat curled up asleep on a small rug",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "candelabra",
+   "name": "Candelabra",
+   "w": 1,
+   "h": 1,
+   "desc": "tall iron candelabra with five burning candles",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "chandelier",
+   "name": "Chandelier",
+   "w": 2,
+   "h": 2,
+   "desc": "wagon-wheel chandelier hanging with candles, seen from below",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "cradle",
+   "name": "Cradle",
+   "w": 1,
+   "h": 1,
+   "desc": "wooden baby cradle with a soft blanket",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "spinning-wheel",
+   "name": "Spinning wheel",
+   "w": 1,
+   "h": 1,
+   "desc": "wooden spinning wheel with wool",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "loom",
+   "name": "Loom",
+   "w": 2,
+   "h": 1,
+   "desc": "large weaving loom with half-woven cloth",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "clothesline",
+   "name": "Clothesline",
+   "w": 3,
+   "h": 1,
+   "desc": "rope between two posts with hanging laundry",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "privy",
+   "name": "Outhouse",
+   "w": 1,
+   "h": 1,
+   "desc": "small wooden outhouse with a moon cut-out, seen from above",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "mirror-standing",
+   "name": "Standing mirror",
+   "w": 1,
+   "h": 1,
+   "desc": "tall framed mirror on a stand",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "trophy-wall",
+   "name": "Trophy mount",
+   "w": 1,
+   "h": 1,
+   "desc": "mounted stag head on a wooden plaque",
+   "cat": "tavern-and-home"
+  },
+  {
+   "id": "pillar-round",
+   "name": "Round pillar",
+   "w": 1,
+   "h": 1,
+   "desc": "thick round stone pillar, cracked base, seen from above",
+   "cat": "dungeon"
+  },
+  {
+   "id": "pillar-square",
+   "name": "Square pillar",
+   "w": 1,
+   "h": 1,
+   "desc": "square stone pillar with carved corners",
+   "cat": "dungeon"
+  },
+  {
+   "id": "pillar-broken",
+   "name": "Broken pillar",
+   "w": 1,
+   "h": 1,
+   "desc": "snapped stone pillar stump with rubble around it",
+   "cat": "dungeon"
+  },
+  {
+   "id": "fallen-pillar",
+   "name": "Fallen pillar",
+   "w": 3,
+   "h": 1,
+   "desc": "toppled stone column lying in sections",
+   "cat": "dungeon"
+  },
+  {
+   "id": "rubble-small",
+   "name": "Rubble",
+   "w": 1,
+   "h": 1,
+   "desc": "pile of broken stone blocks and dust",
+   "cat": "dungeon"
+  },
+  {
+   "id": "rubble-large",
+   "name": "Rubble heap",
+   "w": 2,
+   "h": 2,
+   "desc": "collapsed ceiling: big stone blocks, beams and dust",
+   "cat": "dungeon"
+  },
+  {
+   "id": "statue-knight",
+   "name": "Knight statue",
+   "w": 1,
+   "h": 1,
+   "desc": "stone statue of an armoured knight on a plinth, sword point down",
+   "cat": "dungeon"
+  },
+  {
+   "id": "statue-robed",
+   "name": "Robed statue",
+   "w": 1,
+   "h": 1,
+   "desc": "stone statue of a hooded robed figure holding an orb",
+   "cat": "dungeon"
+  },
+  {
+   "id": "statue-broken",
+   "name": "Broken statue",
+   "w": 1,
+   "h": 1,
+   "desc": "statue on a plinth with its head and arm broken off on the floor",
+   "cat": "dungeon"
+  },
+  {
+   "id": "statue-gargoyle",
+   "name": "Gargoyle statue",
+   "w": 1,
+   "h": 1,
+   "desc": "crouching winged stone gargoyle on a pedestal",
+   "cat": "dungeon"
+  },
+  {
+   "id": "sarcophagus",
+   "name": "Sarcophagus",
+   "w": 1,
+   "h": 2,
+   "desc": "carved stone sarcophagus with a figure on the lid",
+   "cat": "dungeon"
+  },
+  {
+   "id": "sarcophagus-open",
+   "name": "Open sarcophagus",
+   "w": 1,
+   "h": 2,
+   "desc": "stone sarcophagus with the lid pushed aside, bones inside",
+   "cat": "dungeon"
+  },
+  {
+   "id": "coffin",
+   "name": "Coffin",
+   "w": 1,
+   "h": 2,
+   "desc": "plain wooden coffin",
+   "cat": "dungeon"
+  },
+  {
+   "id": "coffin-open",
+   "name": "Open coffin",
+   "w": 1,
+   "h": 2,
+   "desc": "wooden coffin with lid ajar and a skeleton inside",
+   "cat": "dungeon"
+  },
+  {
+   "id": "crypt-niche",
+   "name": "Burial niche",
+   "w": 2,
+   "h": 1,
+   "desc": "wall alcove with shelves of wrapped bodies and skulls",
+   "cat": "dungeon"
+  },
+  {
+   "id": "bone-pile",
+   "name": "Bone pile",
+   "w": 1,
+   "h": 1,
+   "desc": "heap of old bones and skulls",
+   "cat": "dungeon"
+  },
+  {
+   "id": "skull-pile",
+   "name": "Skull pile",
+   "w": 1,
+   "h": 1,
+   "desc": "pyramid of stacked skulls",
+   "cat": "dungeon"
+  },
+  {
+   "id": "altar-dark",
+   "name": "Dark altar",
+   "w": 2,
+   "h": 1,
+   "desc": "black stone altar with candles, stains and a ritual dagger",
+   "cat": "dungeon"
+  },
+  {
+   "id": "summoning-circle",
+   "name": "Summoning circle",
+   "w": 3,
+   "h": 3,
+   "desc": "chalk and blood circle with runes and burned-down candles",
+   "cat": "dungeon"
+  },
+  {
+   "id": "iron-cage",
+   "name": "Iron cage",
+   "w": 1,
+   "h": 1,
+   "desc": "rusty iron cage with a bent bar",
+   "cat": "dungeon"
+  },
+  {
+   "id": "hanging-cage",
+   "name": "Hanging cage",
+   "w": 1,
+   "h": 1,
+   "desc": "gibbet cage hanging on a chain, seen from above",
+   "cat": "dungeon"
+  },
+  {
+   "id": "shackles-wall",
+   "name": "Wall shackles",
+   "w": 1,
+   "h": 1,
+   "desc": "chains and manacles bolted to a stone wall",
+   "cat": "dungeon"
+  },
+  {
+   "id": "rack",
+   "name": "Torture rack",
+   "w": 1,
+   "h": 2,
+   "desc": "wooden rack with ropes and a crank",
+   "cat": "dungeon"
+  },
+  {
+   "id": "iron-maiden",
+   "name": "Iron maiden",
+   "w": 1,
+   "h": 1,
+   "desc": "closed iron maiden, spikes visible at the seam",
+   "cat": "dungeon"
+  },
+  {
+   "id": "stocks",
+   "name": "Stocks",
+   "w": 1,
+   "h": 1,
+   "desc": "wooden stocks for head and hands",
+   "cat": "dungeon"
+  },
+  {
+   "id": "cell-bars",
+   "name": "Prison bars",
+   "w": 1,
+   "h": 1,
+   "desc": "section of iron bars with a locked gate",
+   "cat": "dungeon"
+  },
+  {
+   "id": "well",
+   "name": "Well",
+   "w": 1,
+   "h": 1,
+   "desc": "round stone well with a rope and bucket, dark water below",
+   "cat": "dungeon"
+  },
+  {
+   "id": "grate-floor",
+   "name": "Floor grate",
+   "w": 1,
+   "h": 1,
+   "desc": "iron floor grate over a dark drain",
+   "cat": "dungeon"
+  },
+  {
+   "id": "sewer-grate",
+   "name": "Sewer outlet",
+   "w": 1,
+   "h": 1,
+   "desc": "round sewer pipe opening with dripping water",
+   "cat": "dungeon"
+  },
+  {
+   "id": "lever",
+   "name": "Wall lever",
+   "w": 1,
+   "h": 1,
+   "desc": "iron lever on a stone plate, set in the up position",
+   "cat": "dungeon"
+  },
+  {
+   "id": "pressure-plate",
+   "name": "Pressure plate",
+   "w": 1,
+   "h": 1,
+   "desc": "slightly raised stone tile with a faint seam",
+   "cat": "dungeon"
+  },
+  {
+   "id": "brazier",
+   "name": "Brazier",
+   "w": 1,
+   "h": 1,
+   "desc": "iron brazier on three legs with glowing coals",
+   "cat": "dungeon"
+  },
+  {
+   "id": "torch-sconce",
+   "name": "Wall torch",
+   "w": 1,
+   "h": 1,
+   "desc": "burning torch in an iron wall sconce",
+   "cat": "dungeon"
+  },
+  {
+   "id": "cobwebs",
+   "name": "Cobwebs",
+   "w": 1,
+   "h": 1,
+   "desc": "thick corner cobwebs with a dried insect",
+   "cat": "dungeon"
+  },
+  {
+   "id": "spider-webs-large",
+   "name": "Web mass",
+   "w": 2,
+   "h": 2,
+   "desc": "thick sheets of sticky spider web strung across the floor",
+   "cat": "dungeon"
+  },
+  {
+   "id": "moss-patch",
+   "name": "Moss patch",
+   "w": 1,
+   "h": 1,
+   "desc": "damp green moss and small mushrooms on stone",
+   "cat": "dungeon"
+  },
+  {
+   "id": "puddle",
+   "name": "Puddle",
+   "w": 1,
+   "h": 1,
+   "desc": "shallow puddle of dark water on stone",
+   "cat": "dungeon"
+  },
+  {
+   "id": "blood-pool",
+   "name": "Dried stain",
+   "w": 1,
+   "h": 1,
+   "desc": "old dark-brown stain on flagstones, not gory",
+   "cat": "dungeon"
+  },
+  {
+   "id": "slime-trail",
+   "name": "Slime trail",
+   "w": 2,
+   "h": 1,
+   "desc": "glistening green slime trail across the floor",
+   "cat": "dungeon"
+  },
+  {
+   "id": "chest-dungeon",
+   "name": "Treasure chest",
+   "w": 1,
+   "h": 1,
+   "desc": "iron-banded wooden chest, closed, padlock",
+   "cat": "dungeon"
+  },
+  {
+   "id": "chest-open",
+   "name": "Open chest",
+   "w": 1,
+   "h": 1,
+   "desc": "open chest overflowing with gold coins and a goblet",
+   "cat": "dungeon"
+  },
+  {
+   "id": "mimic-chest",
+   "name": "Suspicious chest",
+   "w": 1,
+   "h": 1,
+   "desc": "chest with slightly too many teeth-like splinters at the lid edge",
+   "cat": "dungeon"
+  },
+  {
+   "id": "pit-open",
+   "name": "Open pit",
+   "w": 1,
+   "h": 1,
+   "desc": "square dark pit in the floor, spikes at the bottom",
+   "cat": "dungeon"
+  },
+  {
+   "id": "pit-covered",
+   "name": "Covered pit",
+   "w": 1,
+   "h": 1,
+   "desc": "floor tiles with a thin cracked seam outlining a trapdoor",
+   "cat": "dungeon"
+  },
+  {
+   "id": "collapsed-floor",
+   "name": "Collapsed floor",
+   "w": 2,
+   "h": 2,
+   "desc": "broken floor falling into darkness, jagged edges",
+   "cat": "dungeon"
+  },
+  {
+   "id": "weapon-rack",
+   "name": "Weapon rack",
+   "w": 2,
+   "h": 1,
+   "desc": "wooden rack with spears, swords and an axe",
+   "cat": "dungeon"
+  },
+  {
+   "id": "armour-stand",
+   "name": "Armour stand",
+   "w": 1,
+   "h": 1,
+   "desc": "suit of chain mail and helm on a wooden stand",
+   "cat": "dungeon"
+  },
+  {
+   "id": "target-dummy",
+   "name": "Training dummy",
+   "w": 1,
+   "h": 1,
+   "desc": "straw dummy on a post with arrow holes",
+   "cat": "dungeon"
+  },
+  {
+   "id": "banner-stand",
+   "name": "Banner",
+   "w": 1,
+   "h": 1,
+   "desc": "tall pole with a tattered red banner",
+   "cat": "dungeon"
+  },
+  {
+   "id": "altar-holy",
+   "name": "Holy altar",
+   "w": 2,
+   "h": 1,
+   "desc": "white marble altar with a gold cloth, candles and an offering bowl",
+   "cat": "temple"
+  },
+  {
+   "id": "font",
+   "name": "Holy water font",
+   "w": 1,
+   "h": 1,
+   "desc": "carved stone basin of clear glowing water",
+   "cat": "temple"
+  },
+  {
+   "id": "pew",
+   "name": "Pew",
+   "w": 3,
+   "h": 1,
+   "desc": "long wooden church pew",
+   "cat": "temple"
+  },
+  {
+   "id": "pulpit",
+   "name": "Pulpit",
+   "w": 1,
+   "h": 1,
+   "desc": "carved wooden lectern with an open holy book",
+   "cat": "temple"
+  },
+  {
+   "id": "shrine-nature",
+   "name": "Nature shrine",
+   "w": 1,
+   "h": 1,
+   "desc": "moss-covered stone cairn with flowers and antlers",
+   "cat": "temple"
+  },
+  {
+   "id": "shrine-roadside",
+   "name": "Roadside shrine",
+   "w": 1,
+   "h": 1,
+   "desc": "small wooden roof over a carved figure and offerings",
+   "cat": "temple"
+  },
+  {
+   "id": "idol-golden",
+   "name": "Golden idol",
+   "w": 1,
+   "h": 1,
+   "desc": "small golden idol on a pedestal, gem eyes",
+   "cat": "temple"
+  },
+  {
+   "id": "idol-giant",
+   "name": "Giant idol",
+   "w": 2,
+   "h": 2,
+   "desc": "huge stone idol head with gem eyes and offerings around it",
+   "cat": "temple"
+  },
+  {
+   "id": "offering-bowls",
+   "name": "Offerings",
+   "w": 1,
+   "h": 1,
+   "desc": "bowls of fruit, coins and incense smoke",
+   "cat": "temple"
+  },
+  {
+   "id": "incense-burner",
+   "name": "Incense burner",
+   "w": 1,
+   "h": 1,
+   "desc": "brass censer on a chain stand with curling smoke",
+   "cat": "temple"
+  },
+  {
+   "id": "prayer-candles",
+   "name": "Prayer candles",
+   "w": 1,
+   "h": 1,
+   "desc": "cluster of many small candles on a stone ledge",
+   "cat": "temple"
+  },
+  {
+   "id": "bell-temple",
+   "name": "Temple bell",
+   "w": 1,
+   "h": 1,
+   "desc": "large bronze bell in a wooden frame",
+   "cat": "temple"
+  },
+  {
+   "id": "stained-glass-light",
+   "name": "Stained light",
+   "w": 2,
+   "h": 2,
+   "desc": "coloured light pattern from a stained-glass window on the floor",
+   "cat": "temple"
+  },
+  {
+   "id": "mosaic-sun",
+   "name": "Sun mosaic",
+   "w": 3,
+   "h": 3,
+   "desc": "floor mosaic of a golden sun in blue tiles",
+   "cat": "temple"
+  },
+  {
+   "id": "mosaic-moon",
+   "name": "Moon mosaic",
+   "w": 3,
+   "h": 3,
+   "desc": "floor mosaic of a silver crescent moon on dark tiles",
+   "cat": "temple"
+  },
+  {
+   "id": "reliquary",
+   "name": "Reliquary",
+   "w": 1,
+   "h": 1,
+   "desc": "ornate gilded box with a glass window and a bone relic",
+   "cat": "temple"
+  },
+  {
+   "id": "meditation-mat",
+   "name": "Meditation mat",
+   "w": 1,
+   "h": 1,
+   "desc": "woven reed mat with a cushion",
+   "cat": "temple"
+  },
+  {
+   "id": "prayer-flags",
+   "name": "Prayer flags",
+   "w": 3,
+   "h": 1,
+   "desc": "string of colourful cloth flags between two poles",
+   "cat": "temple"
+  },
+  {
+   "id": "sacred-tree",
+   "name": "Sacred tree",
+   "w": 2,
+   "h": 2,
+   "desc": "ancient tree with ribbons tied to its branches, seen from above",
+   "cat": "temple"
+  },
+  {
+   "id": "holy-symbol-floor",
+   "name": "Floor sigil",
+   "w": 2,
+   "h": 2,
+   "desc": "inlaid gold holy sigil on a marble floor, circle and rays",
+   "cat": "temple"
+  },
+  {
+   "id": "crypt-entrance",
+   "name": "Crypt entrance",
+   "w": 2,
+   "h": 1,
+   "desc": "stone steps leading down to a dark crypt door",
+   "cat": "temple"
+  },
+  {
+   "id": "standing-stone",
+   "name": "Standing stone",
+   "w": 1,
+   "h": 1,
+   "desc": "tall weathered standing stone with carved spirals",
+   "cat": "temple"
+  },
+  {
+   "id": "stone-circle",
+   "name": "Stone circle",
+   "w": 4,
+   "h": 4,
+   "desc": "ring of standing stones around a flat altar stone",
+   "cat": "temple"
+  },
+  {
+   "id": "totem-pole",
+   "name": "Totem pole",
+   "w": 1,
+   "h": 1,
+   "desc": "carved and painted wooden totem with animal faces",
+   "cat": "temple"
+  },
+  {
+   "id": "ancestor-shrine",
+   "name": "Ancestor shrine",
+   "w": 1,
+   "h": 1,
+   "desc": "low table with small carved tablets, candles and rice bowls",
+   "cat": "temple"
+  },
+  {
+   "id": "alchemy-table",
+   "name": "Alchemy table",
+   "w": 2,
+   "h": 1,
+   "desc": "cluttered table of alembics, bubbling flasks and a burner",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "cauldron",
+   "name": "Cauldron",
+   "w": 1,
+   "h": 1,
+   "desc": "black iron cauldron with bubbling green brew over a fire",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "cauldron-cold",
+   "name": "Cold cauldron",
+   "w": 1,
+   "h": 1,
+   "desc": "empty iron cauldron with old residue",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "potion-shelf",
+   "name": "Potion shelf",
+   "w": 2,
+   "h": 1,
+   "desc": "shelves of colourful potion bottles and jars",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "specimen-jars",
+   "name": "Specimen jars",
+   "w": 1,
+   "h": 1,
+   "desc": "glass jars with floating eyes, a tentacle and a small creature",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "scroll-rack",
+   "name": "Scroll rack",
+   "w": 2,
+   "h": 1,
+   "desc": "honeycomb rack of rolled scrolls",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "library-shelves",
+   "name": "Library stacks",
+   "w": 3,
+   "h": 1,
+   "desc": "tall dark bookshelves packed with old tomes, a ladder leaning",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "reading-table",
+   "name": "Reading table",
+   "w": 2,
+   "h": 1,
+   "desc": "table with open books, maps and a magnifying glass",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "lectern-tome",
+   "name": "Tome lectern",
+   "w": 1,
+   "h": 1,
+   "desc": "iron lectern holding a huge chained spellbook",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "orrery",
+   "name": "Orrery",
+   "w": 1,
+   "h": 1,
+   "desc": "brass orrery of planets on arms around a glowing sun",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "telescope",
+   "name": "Telescope",
+   "w": 1,
+   "h": 1,
+   "desc": "large brass telescope on a tripod",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "globe",
+   "name": "Globe",
+   "w": 1,
+   "h": 1,
+   "desc": "wooden globe of an unknown world on a stand",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "crystal-ball-stand",
+   "name": "Crystal ball",
+   "w": 1,
+   "h": 1,
+   "desc": "glowing crystal ball on a carved stand on a small table",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "magic-circle-blue",
+   "name": "Magic circle",
+   "w": 3,
+   "h": 3,
+   "desc": "glowing blue arcane circle of runes inlaid in the floor",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "teleport-circle",
+   "name": "Teleport circle",
+   "w": 2,
+   "h": 2,
+   "desc": "silver runic circle with a swirling violet light",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "rune-stone",
+   "name": "Rune stone",
+   "w": 1,
+   "h": 1,
+   "desc": "stone slab with glowing carved runes",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "mirror-magic",
+   "name": "Magic mirror",
+   "w": 1,
+   "h": 1,
+   "desc": "ornate mirror with a swirling misty surface",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "arcane-pillar",
+   "name": "Arcane pylon",
+   "w": 1,
+   "h": 1,
+   "desc": "crystal obelisk humming with blue energy",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "floating-books",
+   "name": "Floating books",
+   "w": 1,
+   "h": 1,
+   "desc": "a few books floating in the air, pages fluttering",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "workbench-golem",
+   "name": "Golem workbench",
+   "w": 2,
+   "h": 1,
+   "desc": "table with clockwork parts, gears, tools and a half-built hand",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "clockwork-device",
+   "name": "Clockwork device",
+   "w": 1,
+   "h": 1,
+   "desc": "brass machine of gears and pipes with steam",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "stuffed-owlbear",
+   "name": "Taxidermy",
+   "w": 1,
+   "h": 1,
+   "desc": "stuffed creature on a plinth, glass eyes",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "bones-display",
+   "name": "Skeleton display",
+   "w": 1,
+   "h": 1,
+   "desc": "articulated skeleton on a stand",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "star-chart-table",
+   "name": "Star chart table",
+   "w": 2,
+   "h": 1,
+   "desc": "table with a large star map and brass instruments",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "familiar-perch",
+   "name": "Familiar perch",
+   "w": 1,
+   "h": 1,
+   "desc": "wooden perch with a sleeping raven",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "desk-wizard",
+   "name": "Wizard's desk",
+   "w": 2,
+   "h": 1,
+   "desc": "crowded desk with candles, skull, quills and open spellbook",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "ley-line",
+   "name": "Ley line",
+   "w": 3,
+   "h": 1,
+   "desc": "glowing blue line of energy running across the floor",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "portal-arch",
+   "name": "Portal arch",
+   "w": 2,
+   "h": 1,
+   "desc": "stone archway with a swirling glowing portal",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "anvil-enchanted",
+   "name": "Rune forge",
+   "w": 1,
+   "h": 1,
+   "desc": "anvil glowing with runes, sparks",
+   "cat": "arcane-and-library"
+  },
+  {
+   "id": "market-stall-fruit",
+   "name": "Fruit stall",
+   "w": 2,
+   "h": 1,
+   "desc": "market stall with a striped awning and baskets of fruit",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "market-stall-cloth",
+   "name": "Cloth stall",
+   "w": 2,
+   "h": 1,
+   "desc": "stall with bolts of coloured cloth under an awning",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "market-stall-weapons",
+   "name": "Weapon stall",
+   "w": 2,
+   "h": 1,
+   "desc": "stall with swords and shields on display",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "market-stall-fish",
+   "name": "Fish stall",
+   "w": 2,
+   "h": 1,
+   "desc": "stall with fish on ice and hanging nets",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "market-stall-potions",
+   "name": "Potion stall",
+   "w": 2,
+   "h": 1,
+   "desc": "stall with bottles, herbs and charms",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "cart-handcart",
+   "name": "Handcart",
+   "w": 1,
+   "h": 1,
+   "desc": "wooden handcart with sacks",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "cart-wagon",
+   "name": "Wagon",
+   "w": 2,
+   "h": 3,
+   "desc": "covered wooden wagon with canvas top, seen from above",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "cart-merchant",
+   "name": "Merchant wagon",
+   "w": 2,
+   "h": 3,
+   "desc": "colourful merchant caravan wagon with goods hanging",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "cart-broken",
+   "name": "Broken wagon",
+   "w": 2,
+   "h": 3,
+   "desc": "overturned wagon with a broken wheel, spilled crates",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "fountain",
+   "name": "Fountain",
+   "w": 2,
+   "h": 2,
+   "desc": "round stone fountain with a statue and water",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "fountain-small",
+   "name": "Small fountain",
+   "w": 1,
+   "h": 1,
+   "desc": "stone basin fountain with a spout",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "statue-hero",
+   "name": "Hero statue",
+   "w": 1,
+   "h": 1,
+   "desc": "bronze statue of a hero on horseback, seen from above",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "well-town",
+   "name": "Town well",
+   "w": 1,
+   "h": 1,
+   "desc": "stone well with a wooden roof and bucket",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "signpost",
+   "name": "Signpost",
+   "w": 1,
+   "h": 1,
+   "desc": "wooden signpost with blank arrow boards",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "lamppost",
+   "name": "Lamppost",
+   "w": 1,
+   "h": 1,
+   "desc": "iron street lamp with a lit lantern",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "notice-board",
+   "name": "Notice board",
+   "w": 1,
+   "h": 1,
+   "desc": "wooden board with pinned blank papers",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "gallows",
+   "name": "Gallows",
+   "w": 2,
+   "h": 2,
+   "desc": "wooden gallows platform with a noose",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "pillory",
+   "name": "Pillory",
+   "w": 1,
+   "h": 1,
+   "desc": "wooden pillory on a platform",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "bench-park",
+   "name": "Park bench",
+   "w": 2,
+   "h": 1,
+   "desc": "wooden bench with iron sides",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "flower-planter",
+   "name": "Flower planter",
+   "w": 1,
+   "h": 1,
+   "desc": "stone planter with colourful flowers",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "hay-bales",
+   "name": "Hay bales",
+   "w": 1,
+   "h": 1,
+   "desc": "stack of round hay bales",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "horse-trough",
+   "name": "Water trough",
+   "w": 2,
+   "h": 1,
+   "desc": "wooden water trough",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "hitching-post",
+   "name": "Hitching post",
+   "w": 2,
+   "h": 1,
+   "desc": "wooden rail for tying horses",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "anvil",
+   "name": "Anvil",
+   "w": 1,
+   "h": 1,
+   "desc": "iron anvil on a stump with a hammer",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "forge",
+   "name": "Forge",
+   "w": 2,
+   "h": 2,
+   "desc": "blacksmith forge with glowing coals, bellows and tongs",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "grindstone",
+   "name": "Grindstone",
+   "w": 1,
+   "h": 1,
+   "desc": "pedal grindstone wheel",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "tannery-rack",
+   "name": "Hide rack",
+   "w": 2,
+   "h": 1,
+   "desc": "wooden frames with stretched hides",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "woodpile-shed",
+   "name": "Woodshed",
+   "w": 2,
+   "h": 1,
+   "desc": "open shed full of stacked firewood",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "fence-wood",
+   "name": "Wooden fence",
+   "w": 3,
+   "h": 1,
+   "desc": "section of rail fence",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "fence-stone",
+   "name": "Stone wall",
+   "w": 3,
+   "h": 1,
+   "desc": "low dry-stone wall",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "hedge",
+   "name": "Hedge",
+   "w": 3,
+   "h": 1,
+   "desc": "trimmed green hedge",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "gate-wood",
+   "name": "Wooden gate",
+   "w": 2,
+   "h": 1,
+   "desc": "wooden farm gate",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "tent-market",
+   "name": "Market tent",
+   "w": 3,
+   "h": 3,
+   "desc": "large striped canvas tent seen from above",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "umbrella-table",
+   "name": "Café table",
+   "w": 1,
+   "h": 1,
+   "desc": "small round table with a parasol",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "cobbler-bench",
+   "name": "Workshop bench",
+   "w": 2,
+   "h": 1,
+   "desc": "craftsman's bench with tools and half-made shoes",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "pottery-wheel",
+   "name": "Potter's wheel",
+   "w": 1,
+   "h": 1,
+   "desc": "potter's wheel with a clay pot and shelves",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "mill-stone",
+   "name": "Millstone",
+   "w": 2,
+   "h": 2,
+   "desc": "large round millstone",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "scaffold",
+   "name": "Scaffolding",
+   "w": 2,
+   "h": 2,
+   "desc": "wooden scaffolding with planks and ropes",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "crane-dock",
+   "name": "Cargo crane",
+   "w": 2,
+   "h": 2,
+   "desc": "wooden crane with a rope and hook",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "toll-booth",
+   "name": "Toll booth",
+   "w": 1,
+   "h": 1,
+   "desc": "small wooden booth with a barrier pole",
+   "cat": "town-and-market"
+  },
+  {
+   "id": "tree-oak",
+   "name": "Oak tree",
+   "w": 2,
+   "h": 2,
+   "desc": "broad oak canopy seen from directly above, dense green leaves",
+   "cat": "nature"
+  },
+  {
+   "id": "tree-pine",
+   "name": "Pine tree",
+   "w": 2,
+   "h": 2,
+   "desc": "dark green pine tree from above, star-shaped",
+   "cat": "nature"
+  },
+  {
+   "id": "tree-birch",
+   "name": "Birch tree",
+   "w": 1,
+   "h": 1,
+   "desc": "light green birch canopy from above",
+   "cat": "nature"
+  },
+  {
+   "id": "tree-willow",
+   "name": "Willow tree",
+   "w": 3,
+   "h": 3,
+   "desc": "weeping willow canopy from above, trailing branches",
+   "cat": "nature"
+  },
+  {
+   "id": "tree-dead",
+   "name": "Dead tree",
+   "w": 2,
+   "h": 2,
+   "desc": "bare dead tree branches from above",
+   "cat": "nature"
+  },
+  {
+   "id": "tree-autumn",
+   "name": "Autumn tree",
+   "w": 2,
+   "h": 2,
+   "desc": "orange and red tree canopy from above",
+   "cat": "nature"
+  },
+  {
+   "id": "tree-palm",
+   "name": "Palm tree",
+   "w": 2,
+   "h": 2,
+   "desc": "palm fronds from above",
+   "cat": "nature"
+  },
+  {
+   "id": "tree-snowy",
+   "name": "Snowy pine",
+   "w": 2,
+   "h": 2,
+   "desc": "pine tree with snow on its branches from above",
+   "cat": "nature"
+  },
+  {
+   "id": "tree-giant",
+   "name": "Ancient tree",
+   "w": 4,
+   "h": 4,
+   "desc": "huge ancient tree canopy from above, gnarled roots at edges",
+   "cat": "nature"
+  },
+  {
+   "id": "tree-stump",
+   "name": "Tree stump",
+   "w": 1,
+   "h": 1,
+   "desc": "cut tree stump with rings and a mushroom",
+   "cat": "nature"
+  },
+  {
+   "id": "log-fallen",
+   "name": "Fallen log",
+   "w": 3,
+   "h": 1,
+   "desc": "mossy fallen tree trunk",
+   "cat": "nature"
+  },
+  {
+   "id": "bush",
+   "name": "Bush",
+   "w": 1,
+   "h": 1,
+   "desc": "round leafy bush",
+   "cat": "nature"
+  },
+  {
+   "id": "bush-berry",
+   "name": "Berry bush",
+   "w": 1,
+   "h": 1,
+   "desc": "bush with red berries",
+   "cat": "nature"
+  },
+  {
+   "id": "bush-thorny",
+   "name": "Thorn bush",
+   "w": 1,
+   "h": 1,
+   "desc": "tangled thorny bramble",
+   "cat": "nature"
+  },
+  {
+   "id": "flowers-wild",
+   "name": "Wildflowers",
+   "w": 1,
+   "h": 1,
+   "desc": "patch of colourful wildflowers in grass",
+   "cat": "nature"
+  },
+  {
+   "id": "mushrooms",
+   "name": "Mushroom ring",
+   "w": 1,
+   "h": 1,
+   "desc": "ring of pale mushrooms in grass",
+   "cat": "nature"
+  },
+  {
+   "id": "mushrooms-giant",
+   "name": "Giant mushrooms",
+   "w": 2,
+   "h": 2,
+   "desc": "cluster of huge glowing mushrooms from above",
+   "cat": "nature"
+  },
+  {
+   "id": "tall-grass",
+   "name": "Tall grass",
+   "w": 1,
+   "h": 1,
+   "desc": "patch of tall swaying grass",
+   "cat": "nature"
+  },
+  {
+   "id": "reeds",
+   "name": "Reeds",
+   "w": 1,
+   "h": 1,
+   "desc": "clump of cattail reeds",
+   "cat": "nature"
+  },
+  {
+   "id": "rock-small",
+   "name": "Rock",
+   "w": 1,
+   "h": 1,
+   "desc": "grey boulder from above",
+   "cat": "nature"
+  },
+  {
+   "id": "rock-large",
+   "name": "Boulder",
+   "w": 2,
+   "h": 2,
+   "desc": "large mossy boulder from above",
+   "cat": "nature"
+  },
+  {
+   "id": "rock-cluster",
+   "name": "Rocks",
+   "w": 2,
+   "h": 2,
+   "desc": "cluster of rocks and pebbles",
+   "cat": "nature"
+  },
+  {
+   "id": "cliff-edge",
+   "name": "Cliff edge",
+   "w": 3,
+   "h": 1,
+   "desc": "jagged rocky cliff edge dropping away",
+   "cat": "nature"
+  },
+  {
+   "id": "rock-outcrop",
+   "name": "Rock outcrop",
+   "w": 3,
+   "h": 3,
+   "desc": "raised rocky outcrop with cracks",
+   "cat": "nature"
+  },
+  {
+   "id": "crater",
+   "name": "Crater",
+   "w": 3,
+   "h": 3,
+   "desc": "small scorched crater in the ground",
+   "cat": "nature"
+  },
+  {
+   "id": "campfire-ring",
+   "name": "Stone fire ring",
+   "w": 1,
+   "h": 1,
+   "desc": "ring of stones with ash, unlit",
+   "cat": "nature"
+  },
+  {
+   "id": "anthill",
+   "name": "Giant anthill",
+   "w": 2,
+   "h": 2,
+   "desc": "large mound of dirt with holes",
+   "cat": "nature"
+  },
+  {
+   "id": "burrow",
+   "name": "Burrow",
+   "w": 1,
+   "h": 1,
+   "desc": "animal burrow hole in the ground",
+   "cat": "nature"
+  },
+  {
+   "id": "beehive-wild",
+   "name": "Wild beehive",
+   "w": 1,
+   "h": 1,
+   "desc": "beehive hanging in a branch, bees",
+   "cat": "nature"
+  },
+  {
+   "id": "bird-nest-giant",
+   "name": "Giant nest",
+   "w": 2,
+   "h": 2,
+   "desc": "huge nest of sticks with large eggs",
+   "cat": "nature"
+  },
+  {
+   "id": "spider-tree",
+   "name": "Webbed tree",
+   "w": 2,
+   "h": 2,
+   "desc": "tree canopy draped in spider web",
+   "cat": "nature"
+  },
+  {
+   "id": "vines",
+   "name": "Hanging vines",
+   "w": 1,
+   "h": 1,
+   "desc": "tangle of green vines",
+   "cat": "nature"
+  },
+  {
+   "id": "thicket",
+   "name": "Thicket",
+   "w": 2,
+   "h": 2,
+   "desc": "dense tangle of undergrowth, difficult to pass",
+   "cat": "nature"
+  },
+  {
+   "id": "ivy-wall",
+   "name": "Ivy wall",
+   "w": 2,
+   "h": 1,
+   "desc": "stone wall covered in ivy",
+   "cat": "nature"
+  },
+  {
+   "id": "cactus",
+   "name": "Cactus",
+   "w": 1,
+   "h": 1,
+   "desc": "desert cactus from above",
+   "cat": "nature"
+  },
+  {
+   "id": "desert-bones",
+   "name": "Desert skeleton",
+   "w": 2,
+   "h": 2,
+   "desc": "bleached bones of a huge beast in the sand",
+   "cat": "nature"
+  },
+  {
+   "id": "termite-mound",
+   "name": "Termite mound",
+   "w": 1,
+   "h": 1,
+   "desc": "tall red earth mound",
+   "cat": "nature"
+  },
+  {
+   "id": "fairy-ring",
+   "name": "Fairy ring",
+   "w": 2,
+   "h": 2,
+   "desc": "ring of glowing toadstools with sparkles",
+   "cat": "nature"
+  },
+  {
+   "id": "standing-crystal",
+   "name": "Crystal formation",
+   "w": 1,
+   "h": 1,
+   "desc": "cluster of large glowing crystals",
+   "cat": "nature"
+  },
+  {
+   "id": "hot-spring",
+   "name": "Hot spring",
+   "w": 2,
+   "h": 2,
+   "desc": "steaming blue pool with rocks",
+   "cat": "nature"
+  },
+  {
+   "id": "geyser",
+   "name": "Geyser",
+   "w": 1,
+   "h": 1,
+   "desc": "bubbling vent with steam",
+   "cat": "nature"
+  },
+  {
+   "id": "quicksand",
+   "name": "Quicksand",
+   "w": 2,
+   "h": 2,
+   "desc": "patch of rippling wet sand",
+   "cat": "nature"
+  },
+  {
+   "id": "snowdrift",
+   "name": "Snowdrift",
+   "w": 2,
+   "h": 1,
+   "desc": "heaped snow",
+   "cat": "nature"
+  },
+  {
+   "id": "ice-patch",
+   "name": "Ice patch",
+   "w": 2,
+   "h": 2,
+   "desc": "slippery cracked ice",
+   "cat": "nature"
+  },
+  {
+   "id": "tracks-animal",
+   "name": "Animal tracks",
+   "w": 2,
+   "h": 1,
+   "desc": "line of paw prints in mud",
+   "cat": "nature"
+  },
+  {
+   "id": "tracks-boots",
+   "name": "Footprints",
+   "w": 2,
+   "h": 1,
+   "desc": "line of boot prints in mud",
+   "cat": "nature"
+  },
+  {
+   "id": "leaf-pile",
+   "name": "Leaf pile",
+   "w": 1,
+   "h": 1,
+   "desc": "heap of fallen autumn leaves",
+   "cat": "nature"
+  },
+  {
+   "id": "haystack",
+   "name": "Haystack",
+   "w": 1,
+   "h": 1,
+   "desc": "tall haystack",
+   "cat": "nature"
+  },
+  {
+   "id": "scarecrow",
+   "name": "Scarecrow",
+   "w": 1,
+   "h": 1,
+   "desc": "ragged scarecrow on a pole",
+   "cat": "nature"
+  },
+  {
+   "id": "pond",
+   "name": "Pond",
+   "w": 3,
+   "h": 3,
+   "desc": "small pond with lily pads and reeds",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "stream",
+   "name": "Stream section",
+   "w": 3,
+   "h": 1,
+   "desc": "clear stream with stones",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "river-bend",
+   "name": "River bend",
+   "w": 4,
+   "h": 4,
+   "desc": "curving river with banks",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "waterfall-top",
+   "name": "Waterfall top",
+   "w": 2,
+   "h": 1,
+   "desc": "water rushing over a rocky edge",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "rapids",
+   "name": "Rapids",
+   "w": 3,
+   "h": 2,
+   "desc": "white water over rocks",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "stepping-stones",
+   "name": "Stepping stones",
+   "w": 3,
+   "h": 1,
+   "desc": "flat stones crossing water",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "lily-pads",
+   "name": "Lily pads",
+   "w": 1,
+   "h": 1,
+   "desc": "cluster of lily pads with a flower",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "bridge-wood",
+   "name": "Wooden bridge",
+   "w": 1,
+   "h": 3,
+   "desc": "plank bridge with rope rails",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "bridge-stone",
+   "name": "Stone bridge",
+   "w": 2,
+   "h": 4,
+   "desc": "arched stone bridge from above",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "bridge-rope",
+   "name": "Rope bridge",
+   "w": 1,
+   "h": 4,
+   "desc": "swaying rope and plank bridge",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "dock",
+   "name": "Dock",
+   "w": 2,
+   "h": 4,
+   "desc": "wooden jetty with posts and ropes",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "rowboat",
+   "name": "Rowboat",
+   "w": 1,
+   "h": 2,
+   "desc": "small rowboat with oars",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "canoe",
+   "name": "Canoe",
+   "w": 1,
+   "h": 2,
+   "desc": "wooden canoe",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "raft",
+   "name": "Raft",
+   "w": 2,
+   "h": 2,
+   "desc": "log raft tied with rope",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "fishing-nets",
+   "name": "Fishing nets",
+   "w": 1,
+   "h": 1,
+   "desc": "pile of nets with floats",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "lobster-pots",
+   "name": "Lobster pots",
+   "w": 1,
+   "h": 1,
+   "desc": "stacked wicker traps",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "buoy",
+   "name": "Buoy",
+   "w": 1,
+   "h": 1,
+   "desc": "floating red and white buoy",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "shipwreck-mast",
+   "name": "Wreck debris",
+   "w": 2,
+   "h": 2,
+   "desc": "broken mast, planks and torn sail on sand",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "seaweed",
+   "name": "Seaweed",
+   "w": 1,
+   "h": 1,
+   "desc": "tangle of wet seaweed",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "tide-pool",
+   "name": "Tide pool",
+   "w": 2,
+   "h": 2,
+   "desc": "rocky pool with starfish and anemones",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "coral",
+   "name": "Coral",
+   "w": 1,
+   "h": 1,
+   "desc": "colourful coral formation",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "sand-dune",
+   "name": "Sand dune",
+   "w": 3,
+   "h": 2,
+   "desc": "rippled sand dune",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "beach-umbrella-rocks",
+   "name": "Sea rocks",
+   "w": 2,
+   "h": 2,
+   "desc": "dark wet rocks with foam",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "lighthouse-base",
+   "name": "Lighthouse",
+   "w": 2,
+   "h": 2,
+   "desc": "round lighthouse tower from above with lantern glow",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "whirlpool",
+   "name": "Whirlpool",
+   "w": 3,
+   "h": 3,
+   "desc": "swirling vortex in dark water",
+   "cat": "water-and-coast"
+  },
+  {
+   "id": "mast",
+   "name": "Mast",
+   "w": 1,
+   "h": 1,
+   "desc": "ship's mast from above with rigging lines",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "ship-wheel",
+   "name": "Ship's wheel",
+   "w": 1,
+   "h": 1,
+   "desc": "wooden helm wheel on a post",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "cannon",
+   "name": "Cannon",
+   "w": 1,
+   "h": 2,
+   "desc": "iron cannon on a wooden carriage",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "cannonballs",
+   "name": "Cannonball stack",
+   "w": 1,
+   "h": 1,
+   "desc": "pyramid of iron cannonballs",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "cargo-hatch",
+   "name": "Cargo hatch",
+   "w": 2,
+   "h": 2,
+   "desc": "wooden grated hatch",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "anchor",
+   "name": "Anchor",
+   "w": 1,
+   "h": 1,
+   "desc": "iron anchor with coiled chain",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "capstan",
+   "name": "Capstan",
+   "w": 1,
+   "h": 1,
+   "desc": "wooden capstan with bars",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "rigging-coil",
+   "name": "Rope coil",
+   "w": 1,
+   "h": 1,
+   "desc": "coiled thick ship rope",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "hammock",
+   "name": "Hammock",
+   "w": 1,
+   "h": 2,
+   "desc": "canvas hammock slung between beams",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "ship-rail",
+   "name": "Ship rail",
+   "w": 3,
+   "h": 1,
+   "desc": "wooden ship railing",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "gangplank",
+   "name": "Gangplank",
+   "w": 1,
+   "h": 3,
+   "desc": "plank with cleats",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "crows-nest",
+   "name": "Crow's nest",
+   "w": 1,
+   "h": 1,
+   "desc": "round lookout basket from above",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "sail-furled",
+   "name": "Furled sail",
+   "w": 3,
+   "h": 1,
+   "desc": "sail rolled on a boom",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "rowing-bench",
+   "name": "Rowing bench",
+   "w": 2,
+   "h": 1,
+   "desc": "bench with oar ports",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "ship-small",
+   "name": "Sailing boat",
+   "w": 3,
+   "h": 6,
+   "desc": "small single-mast sailing boat from above",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "ship-galleon",
+   "name": "Galleon",
+   "w": 6,
+   "h": 14,
+   "desc": "large three-mast sailing ship from directly above",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "longship",
+   "name": "Longship",
+   "w": 3,
+   "h": 10,
+   "desc": "longship with shields along the sides and a dragon prow",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "airship",
+   "name": "Airship",
+   "w": 6,
+   "h": 12,
+   "desc": "wooden ship hull hanging under a large balloon",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "carriage",
+   "name": "Carriage",
+   "w": 2,
+   "h": 3,
+   "desc": "enclosed coach with lanterns",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "chariot",
+   "name": "Chariot",
+   "w": 2,
+   "h": 2,
+   "desc": "two-wheeled war chariot",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "sled",
+   "name": "Sled",
+   "w": 1,
+   "h": 2,
+   "desc": "wooden sled with furs",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "siege-ram",
+   "name": "Battering ram",
+   "w": 2,
+   "h": 4,
+   "desc": "covered battering ram on wheels",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "mine-cart",
+   "name": "Mine cart",
+   "w": 1,
+   "h": 1,
+   "desc": "iron mine cart full of ore",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "mine-rails",
+   "name": "Mine rails",
+   "w": 1,
+   "h": 3,
+   "desc": "section of mine cart rails",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "campfire",
+   "name": "Campfire",
+   "w": 1,
+   "h": 1,
+   "desc": "crackling campfire in a stone ring with logs",
+   "cat": "camp-and-travel"
+  },
+  {
+   "id": "campfire-cooking",
+   "name": "Cooking fire",
+   "w": 1,
+   "h": 1,
+   "desc": "campfire with a spit and a pot",
+   "cat": "camp-and-travel"
+  },
+  {
+   "id": "tent-small",
+   "name": "Small tent",
+   "w": 2,
+   "h": 2,
+   "desc": "two-person canvas tent from above",
+   "cat": "camp-and-travel"
+  },
+  {
+   "id": "tent-large",
+   "name": "Large tent",
+   "w": 3,
+   "h": 3,
+   "desc": "large pavilion tent from above",
+   "cat": "camp-and-travel"
+  },
+  {
+   "id": "tent-command",
+   "name": "Command tent",
+   "w": 4,
+   "h": 4,
+   "desc": "big striped command pavilion with flags",
+   "cat": "camp-and-travel"
+  },
+  {
+   "id": "bedroll-camp",
+   "name": "Bedroll",
+   "w": 1,
+   "h": 2,
+   "desc": "unrolled bedroll with a pack as a pillow",
+   "cat": "camp-and-travel"
+  },
+  {
+   "id": "lean-to",
+   "name": "Lean-to",
+   "w": 2,
+   "h": 1,
+   "desc": "branch shelter with a fur",
+   "cat": "camp-and-travel"
+  },
+  {
+   "id": "camp-gear",
+   "name": "Camp gear",
+   "w": 1,
+   "h": 1,
+   "desc": "backpacks, waterskins and a lantern",
+   "cat": "camp-and-travel"
+  },
+  {
+   "id": "horse-tethered",
+   "name": "Tethered horses",
+   "w": 2,
+   "h": 2,
+   "desc": "two horses tied to a post, seen from above",
+   "cat": "camp-and-travel"
+  },
+  {
+   "id": "saddles",
+   "name": "Saddles",
+   "w": 1,
+   "h": 1,
+   "desc": "saddles and blankets on a log",
+   "cat": "camp-and-travel"
+  },
+  {
+   "id": "cooking-pot",
+   "name": "Cooking pot",
+   "w": 1,
+   "h": 1,
+   "desc": "iron pot on a tripod",
+   "cat": "camp-and-travel"
+  },
+  {
+   "id": "map-table-camp",
+   "name": "Map table",
+   "w": 2,
+   "h": 1,
+   "desc": "folding table with a map and stones",
+   "cat": "camp-and-travel"
+  },
+  {
+   "id": "supply-pile",
+   "name": "Supplies",
+   "w": 2,
+   "h": 1,
+   "desc": "crates, barrels and sacks covered with a tarp",
+   "cat": "camp-and-travel"
+  },
+  {
+   "id": "lookout-post",
+   "name": "Watchtower",
+   "w": 2,
+   "h": 2,
+   "desc": "wooden watchtower platform from above",
+   "cat": "camp-and-travel"
+  },
+  {
+   "id": "palisade",
+   "name": "Palisade",
+   "w": 3,
+   "h": 1,
+   "desc": "wall of sharpened logs",
+   "cat": "camp-and-travel"
+  },
+  {
+   "id": "caravan-circle",
+   "name": "Wagon",
+   "w": 2,
+   "h": 3,
+   "desc": "wagon parked with crates beside it",
+   "cat": "camp-and-travel"
+  },
+  {
+   "id": "battlement",
+   "name": "Battlement",
+   "w": 3,
+   "h": 1,
+   "desc": "crenellated stone wall top",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "tower-round",
+   "name": "Round tower",
+   "w": 3,
+   "h": 3,
+   "desc": "round stone tower roof from above",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "portcullis",
+   "name": "Portcullis",
+   "w": 2,
+   "h": 1,
+   "desc": "iron portcullis gate",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "drawbridge",
+   "name": "Drawbridge",
+   "w": 2,
+   "h": 4,
+   "desc": "wooden drawbridge with chains",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "murder-hole",
+   "name": "Murder hole",
+   "w": 1,
+   "h": 1,
+   "desc": "square hole in a stone floor",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "arrow-slit",
+   "name": "Arrow slit",
+   "w": 1,
+   "h": 1,
+   "desc": "narrow window in thick wall",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "ballista",
+   "name": "Ballista",
+   "w": 2,
+   "h": 2,
+   "desc": "giant crossbow siege engine",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "catapult",
+   "name": "Catapult",
+   "w": 2,
+   "h": 3,
+   "desc": "wooden catapult with a loaded bucket",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "trebuchet",
+   "name": "Trebuchet",
+   "w": 3,
+   "h": 4,
+   "desc": "tall trebuchet with counterweight",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "siege-tower",
+   "name": "Siege tower",
+   "w": 3,
+   "h": 3,
+   "desc": "wooden siege tower from above",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "barricade",
+   "name": "Barricade",
+   "w": 2,
+   "h": 1,
+   "desc": "overturned tables and crates as a barricade",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "sandbags",
+   "name": "Sandbags",
+   "w": 2,
+   "h": 1,
+   "desc": "wall of sandbags",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "spike-barrier",
+   "name": "Spike barrier",
+   "w": 2,
+   "h": 1,
+   "desc": "wooden stakes angled outward",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "oil-cauldron",
+   "name": "Boiling oil",
+   "w": 1,
+   "h": 1,
+   "desc": "cauldron of boiling oil on the wall",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "armoury-rack",
+   "name": "Armoury",
+   "w": 2,
+   "h": 1,
+   "desc": "rack of shields and polearms",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "war-table",
+   "name": "War table",
+   "w": 2,
+   "h": 2,
+   "desc": "table with a map and carved army pieces",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "royal-dais",
+   "name": "Royal dais",
+   "w": 3,
+   "h": 2,
+   "desc": "raised platform with two thrones and banners",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "banquet-table",
+   "name": "Banquet table",
+   "w": 4,
+   "h": 1,
+   "desc": "long feast table with roast meats, fruit and candles",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "tapestry",
+   "name": "Tapestry",
+   "w": 2,
+   "h": 1,
+   "desc": "large woven tapestry of a battle scene",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "suit-armour-display",
+   "name": "Armour display",
+   "w": 1,
+   "h": 1,
+   "desc": "polished full plate armour on a stand",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "treasury-pile",
+   "name": "Treasury",
+   "w": 2,
+   "h": 2,
+   "desc": "heaps of gold, jewels and goblets",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "heraldic-shield",
+   "name": "Wall shield",
+   "w": 1,
+   "h": 1,
+   "desc": "painted shield with crossed swords",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "guard-post",
+   "name": "Guard post",
+   "w": 1,
+   "h": 1,
+   "desc": "small guard booth",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "stable-stall",
+   "name": "Stable stall",
+   "w": 1,
+   "h": 2,
+   "desc": "stall with straw and a feed bucket",
+   "cat": "castle-and-siege"
+  },
+  {
+   "id": "stalagmite",
+   "name": "Stalagmite",
+   "w": 1,
+   "h": 1,
+   "desc": "pointed rock spire rising from the cave floor",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "stalagmite-cluster",
+   "name": "Stalagmites",
+   "w": 2,
+   "h": 2,
+   "desc": "cluster of rock spires",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "stalactite-shadow",
+   "name": "Stalactites",
+   "w": 2,
+   "h": 2,
+   "desc": "cave ceiling spikes seen from below",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "cave-pool",
+   "name": "Cave pool",
+   "w": 2,
+   "h": 2,
+   "desc": "dark still underground pool",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "glowing-fungus",
+   "name": "Glowing fungus",
+   "w": 1,
+   "h": 1,
+   "desc": "cluster of bioluminescent blue mushrooms",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "fungus-forest",
+   "name": "Fungus forest",
+   "w": 3,
+   "h": 3,
+   "desc": "towering mushroom caps from above, glowing",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "crystal-cluster",
+   "name": "Crystals",
+   "w": 1,
+   "h": 1,
+   "desc": "cluster of purple crystals glowing faintly",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "lava-crack",
+   "name": "Lava crack",
+   "w": 3,
+   "h": 1,
+   "desc": "glowing crack of lava in rock",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "lava-pool",
+   "name": "Lava pool",
+   "w": 3,
+   "h": 3,
+   "desc": "bubbling pool of molten lava",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "chasm",
+   "name": "Chasm",
+   "w": 3,
+   "h": 2,
+   "desc": "deep dark chasm with jagged edges",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "rope-ladder",
+   "name": "Rope ladder",
+   "w": 1,
+   "h": 1,
+   "desc": "rope ladder going down a hole",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "mine-support",
+   "name": "Mine supports",
+   "w": 2,
+   "h": 1,
+   "desc": "wooden beams holding up a tunnel",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "ore-vein",
+   "name": "Ore vein",
+   "w": 1,
+   "h": 1,
+   "desc": "glittering vein of gold ore in rock",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "gem-vein",
+   "name": "Gem vein",
+   "w": 1,
+   "h": 1,
+   "desc": "rock with embedded raw gems",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "cave-bats",
+   "name": "Roosting bats",
+   "w": 1,
+   "h": 1,
+   "desc": "bats hanging from a rock",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "underground-river",
+   "name": "Underground river",
+   "w": 4,
+   "h": 2,
+   "desc": "dark rushing water in a rock channel",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "mushroom-farm",
+   "name": "Fungus farm",
+   "w": 3,
+   "h": 2,
+   "desc": "rows of cultivated mushrooms",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "spider-egg-sacs",
+   "name": "Egg sacs",
+   "w": 1,
+   "h": 1,
+   "desc": "white web egg sacs",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "drow-shrine",
+   "name": "Spider shrine",
+   "w": 2,
+   "h": 2,
+   "desc": "dark altar with a spider carving and purple candles",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "worm-tunnel",
+   "name": "Tunnel hole",
+   "w": 2,
+   "h": 2,
+   "desc": "round tunnel bored by a giant worm",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "cave-entrance",
+   "name": "Cave entrance",
+   "w": 3,
+   "h": 2,
+   "desc": "dark cave mouth among rocks",
+   "cat": "underdark-and-cave"
+  },
+  {
+   "id": "spike-trap",
+   "name": "Spike trap",
+   "w": 1,
+   "h": 1,
+   "desc": "floor spikes jutting from holes",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "blade-trap",
+   "name": "Swinging blade",
+   "w": 1,
+   "h": 3,
+   "desc": "huge pendulum blade on a track",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "dart-wall",
+   "name": "Dart trap",
+   "w": 1,
+   "h": 1,
+   "desc": "wall with small holes for darts",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "rolling-boulder",
+   "name": "Rolling boulder",
+   "w": 2,
+   "h": 2,
+   "desc": "giant round boulder in a corridor",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "bear-trap",
+   "name": "Bear trap",
+   "w": 1,
+   "h": 1,
+   "desc": "open iron jaw trap",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "net-trap",
+   "name": "Net trap",
+   "w": 2,
+   "h": 2,
+   "desc": "net hanging ready to drop",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "tripwire",
+   "name": "Tripwire",
+   "w": 2,
+   "h": 1,
+   "desc": "thin wire stretched between two pegs",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "rune-trap",
+   "name": "Glyph trap",
+   "w": 1,
+   "h": 1,
+   "desc": "faintly glowing glyph on the floor",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "fire-jet",
+   "name": "Fire jet",
+   "w": 1,
+   "h": 1,
+   "desc": "vent spewing a jet of flame",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "poison-gas-vent",
+   "name": "Gas vent",
+   "w": 1,
+   "h": 1,
+   "desc": "vent leaking green gas",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "flooding-room",
+   "name": "Flooding water",
+   "w": 3,
+   "h": 3,
+   "desc": "water pouring in, rising",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "crushing-walls",
+   "name": "Crushing wall",
+   "w": 3,
+   "h": 1,
+   "desc": "wall with spikes moving inward",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "falling-portcullis",
+   "name": "Gate trap",
+   "w": 2,
+   "h": 1,
+   "desc": "iron gate slamming down",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "acid-pool",
+   "name": "Acid pool",
+   "w": 2,
+   "h": 2,
+   "desc": "bubbling green acid",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "sinkhole",
+   "name": "Sinkhole",
+   "w": 2,
+   "h": 2,
+   "desc": "ground collapsing into darkness",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "explosive-barrels",
+   "name": "Powder kegs",
+   "w": 1,
+   "h": 1,
+   "desc": "black powder kegs, fuse attached",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "oil-slick",
+   "name": "Oil slick",
+   "w": 2,
+   "h": 2,
+   "desc": "black slippery oil spill",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "caltrops-floor",
+   "name": "Caltrops",
+   "w": 1,
+   "h": 1,
+   "desc": "scatter of spiky caltrops on the floor",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "thorn-vines",
+   "name": "Thorn vines",
+   "w": 2,
+   "h": 2,
+   "desc": "grasping thorny vines on the ground",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "electric-floor",
+   "name": "Lightning floor",
+   "w": 2,
+   "h": 2,
+   "desc": "metal plates crackling with lightning",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "ice-floor",
+   "name": "Slick ice",
+   "w": 2,
+   "h": 2,
+   "desc": "slippery icy floor",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "mud-pit",
+   "name": "Mud pit",
+   "w": 2,
+   "h": 2,
+   "desc": "deep sticky mud",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "broken-floorboards",
+   "name": "Rotten floor",
+   "w": 2,
+   "h": 1,
+   "desc": "rotten boards with holes",
+   "cat": "traps-and-hazards"
+  },
+  {
+   "id": "door-wood",
+   "name": "Wooden door",
+   "w": 1,
+   "h": 1,
+   "desc": "wooden door with iron hinges, seen from above in a doorway",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "door-iron",
+   "name": "Iron door",
+   "w": 1,
+   "h": 1,
+   "desc": "heavy riveted iron door",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "door-double",
+   "name": "Double door",
+   "w": 2,
+   "h": 1,
+   "desc": "ornate double doors",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "door-secret",
+   "name": "Secret door",
+   "w": 1,
+   "h": 1,
+   "desc": "stone wall section with a faint seam",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "door-broken",
+   "name": "Broken door",
+   "w": 1,
+   "h": 1,
+   "desc": "smashed wooden door hanging off hinges",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "door-barred",
+   "name": "Barred door",
+   "w": 1,
+   "h": 1,
+   "desc": "door with a wooden bar across it",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "door-cell",
+   "name": "Cell door",
+   "w": 1,
+   "h": 1,
+   "desc": "iron-barred cell door",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "archway",
+   "name": "Archway",
+   "w": 2,
+   "h": 1,
+   "desc": "stone archway",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "stairs-down",
+   "name": "Stairs down",
+   "w": 2,
+   "h": 2,
+   "desc": "stone staircase going down into darkness",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "stairs-up",
+   "name": "Stairs up",
+   "w": 2,
+   "h": 2,
+   "desc": "stone staircase going up",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "spiral-stairs",
+   "name": "Spiral stairs",
+   "w": 2,
+   "h": 2,
+   "desc": "spiral staircase from above",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "ladder",
+   "name": "Ladder",
+   "w": 1,
+   "h": 1,
+   "desc": "wooden ladder leaning up",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "trapdoor",
+   "name": "Trapdoor",
+   "w": 1,
+   "h": 1,
+   "desc": "wooden trapdoor in the floor",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "window",
+   "name": "Window",
+   "w": 1,
+   "h": 1,
+   "desc": "wooden window with shutters",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "window-stained",
+   "name": "Stained glass",
+   "w": 2,
+   "h": 1,
+   "desc": "stained glass window",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "wall-crack",
+   "name": "Cracked wall",
+   "w": 2,
+   "h": 1,
+   "desc": "crack in a stone wall",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "wall-hole",
+   "name": "Hole in wall",
+   "w": 1,
+   "h": 1,
+   "desc": "smashed hole through a wall",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "wall-section-stone",
+   "name": "Stone wall",
+   "w": 3,
+   "h": 1,
+   "desc": "section of thick stone wall from above",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "wall-section-wood",
+   "name": "Wood wall",
+   "w": 3,
+   "h": 1,
+   "desc": "section of plank wall from above",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "curtain",
+   "name": "Curtain",
+   "w": 2,
+   "h": 1,
+   "desc": "heavy velvet curtain",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "gate-iron",
+   "name": "Iron gate",
+   "w": 2,
+   "h": 1,
+   "desc": "wrought iron gate",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "portal-door",
+   "name": "Magic door",
+   "w": 1,
+   "h": 1,
+   "desc": "door glowing with runes",
+   "cat": "doors-walls-stairs"
+  },
+  {
+   "id": "coin-pile-small",
+   "name": "Coins",
+   "w": 1,
+   "h": 1,
+   "desc": "small pile of gold and silver coins",
+   "cat": "treasure-and-loot"
+  },
+  {
+   "id": "coin-pile-large",
+   "name": "Coin hoard",
+   "w": 2,
+   "h": 2,
+   "desc": "large heap of gold coins",
+   "cat": "treasure-and-loot"
+  },
+  {
+   "id": "gem-pile",
+   "name": "Gems",
+   "w": 1,
+   "h": 1,
+   "desc": "scattered sparkling gems",
+   "cat": "treasure-and-loot"
+  },
+  {
+   "id": "dragon-hoard",
+   "name": "Dragon hoard",
+   "w": 4,
+   "h": 4,
+   "desc": "enormous hoard of gold, gems, crowns and weapons",
+   "cat": "treasure-and-loot"
+  },
+  {
+   "id": "loot-sack",
+   "name": "Loot sack",
+   "w": 1,
+   "h": 1,
+   "desc": "bulging sack with coins spilling",
+   "cat": "treasure-and-loot"
+  },
+  {
+   "id": "goblet",
+   "name": "Goblet",
+   "w": 1,
+   "h": 1,
+   "desc": "jewelled golden goblet",
+   "cat": "treasure-and-loot"
+  },
+  {
+   "id": "crown",
+   "name": "Crown",
+   "w": 1,
+   "h": 1,
+   "desc": "golden crown with rubies",
+   "cat": "treasure-and-loot"
+  },
+  {
+   "id": "treasure-map",
+   "name": "Treasure map",
+   "w": 1,
+   "h": 1,
+   "desc": "old map with a marked spot",
+   "cat": "treasure-and-loot"
+  },
+  {
+   "id": "weapon-pile",
+   "name": "Weapon pile",
+   "w": 1,
+   "h": 1,
+   "desc": "heap of swords, shields and armour",
+   "cat": "treasure-and-loot"
+  },
+  {
+   "id": "backpack-dropped",
+   "name": "Dropped pack",
+   "w": 1,
+   "h": 1,
+   "desc": "abandoned adventurer's backpack",
+   "cat": "treasure-and-loot"
+  },
+  {
+   "id": "scroll-case",
+   "name": "Scroll case",
+   "w": 1,
+   "h": 1,
+   "desc": "leather scroll tube",
+   "cat": "treasure-and-loot"
+  },
+  {
+   "id": "locked-box",
+   "name": "Strongbox",
+   "w": 1,
+   "h": 1,
+   "desc": "small iron strongbox",
+   "cat": "treasure-and-loot"
+  },
+  {
+   "id": "jewellery-box",
+   "name": "Jewellery box",
+   "w": 1,
+   "h": 1,
+   "desc": "open box with necklaces and rings",
+   "cat": "treasure-and-loot"
+  },
+  {
+   "id": "artifact-pedestal",
+   "name": "Artifact",
+   "w": 1,
+   "h": 1,
+   "desc": "glowing relic on a stone pedestal",
+   "cat": "treasure-and-loot"
+  },
+  {
+   "id": "key-ring",
+   "name": "Keys",
+   "w": 1,
+   "h": 1,
+   "desc": "ring of iron keys",
+   "cat": "treasure-and-loot"
+  },
+  {
+   "id": "lantern-hanging",
+   "name": "Hanging lantern",
+   "w": 1,
+   "h": 1,
+   "desc": "lit lantern on a hook",
+   "cat": "light-and-remains"
+  },
+  {
+   "id": "lantern-floor",
+   "name": "Lantern",
+   "w": 1,
+   "h": 1,
+   "desc": "lit lantern on the ground",
+   "cat": "light-and-remains"
+  },
+  {
+   "id": "candles-cluster",
+   "name": "Candles",
+   "w": 1,
+   "h": 1,
+   "desc": "cluster of melted candles",
+   "cat": "light-and-remains"
+  },
+  {
+   "id": "torch-ground",
+   "name": "Dropped torch",
+   "w": 1,
+   "h": 1,
+   "desc": "burning torch lying on stone",
+   "cat": "light-and-remains"
+  },
+  {
+   "id": "magic-light",
+   "name": "Light orb",
+   "w": 1,
+   "h": 1,
+   "desc": "floating ball of soft white magical light",
+   "cat": "light-and-remains"
+  },
+  {
+   "id": "brazier-blue",
+   "name": "Ghost fire",
+   "w": 1,
+   "h": 1,
+   "desc": "brazier with blue magical flame",
+   "cat": "light-and-remains"
+  },
+  {
+   "id": "fire-pit",
+   "name": "Fire pit",
+   "w": 2,
+   "h": 2,
+   "desc": "large pit of roaring fire",
+   "cat": "light-and-remains"
+  },
+  {
+   "id": "corpse-adventurer",
+   "name": "Fallen adventurer",
+   "w": 1,
+   "h": 2,
+   "desc": "dead adventurer face-down, cloak, no gore",
+   "cat": "light-and-remains"
+  },
+  {
+   "id": "corpse-skeleton",
+   "name": "Old skeleton",
+   "w": 1,
+   "h": 2,
+   "desc": "skeleton in rusted armour lying on the floor",
+   "cat": "light-and-remains"
+  },
+  {
+   "id": "corpse-goblin",
+   "name": "Fallen goblin",
+   "w": 1,
+   "h": 1,
+   "desc": "goblin lying defeated, no gore",
+   "cat": "light-and-remains"
+  },
+  {
+   "id": "corpse-beast",
+   "name": "Dead beast",
+   "w": 2,
+   "h": 2,
+   "desc": "large dead beast lying on its side, no gore",
+   "cat": "light-and-remains"
+  },
+  {
+   "id": "grave",
+   "name": "Grave",
+   "w": 1,
+   "h": 2,
+   "desc": "grave mound with a headstone",
+   "cat": "light-and-remains"
+  },
+  {
+   "id": "grave-open",
+   "name": "Open grave",
+   "w": 1,
+   "h": 2,
+   "desc": "dug-open grave with a shovel",
+   "cat": "light-and-remains"
+  },
+  {
+   "id": "tombstone",
+   "name": "Tombstone",
+   "w": 1,
+   "h": 1,
+   "desc": "weathered tombstone",
+   "cat": "light-and-remains"
+  },
+  {
+   "id": "mausoleum",
+   "name": "Mausoleum",
+   "w": 3,
+   "h": 3,
+   "desc": "small stone mausoleum from above",
+   "cat": "light-and-remains"
+  },
+  {
+   "id": "chicken-coop",
+   "name": "Chicken coop",
+   "w": 2,
+   "h": 1,
+   "desc": "wooden coop with chickens",
+   "cat": "farm-and-animals"
+  },
+  {
+   "id": "pig-pen",
+   "name": "Pig pen",
+   "w": 2,
+   "h": 2,
+   "desc": "muddy pen with pigs",
+   "cat": "farm-and-animals"
+  },
+  {
+   "id": "cow",
+   "name": "Cow",
+   "w": 1,
+   "h": 2,
+   "desc": "cow seen from above",
+   "cat": "farm-and-animals"
+  },
+  {
+   "id": "sheep-flock",
+   "name": "Sheep",
+   "w": 2,
+   "h": 2,
+   "desc": "small flock of sheep",
+   "cat": "farm-and-animals"
+  },
+  {
+   "id": "goat-pen",
+   "name": "Goats",
+   "w": 2,
+   "h": 2,
+   "desc": "goats in a pen",
+   "cat": "farm-and-animals"
+  },
+  {
+   "id": "dog-sleeping",
+   "name": "Dog",
+   "w": 1,
+   "h": 1,
+   "desc": "dog curled up asleep",
+   "cat": "farm-and-animals"
+  },
+  {
+   "id": "horse",
+   "name": "Horse",
+   "w": 1,
+   "h": 2,
+   "desc": "saddled horse seen from above",
+   "cat": "farm-and-animals"
+  },
+  {
+   "id": "oxen",
+   "name": "Ox",
+   "w": 1,
+   "h": 2,
+   "desc": "ox with a yoke",
+   "cat": "farm-and-animals"
+  },
+  {
+   "id": "beehives",
+   "name": "Beehives",
+   "w": 2,
+   "h": 1,
+   "desc": "row of straw skeps",
+   "cat": "farm-and-animals"
+  },
+  {
+   "id": "crop-rows",
+   "name": "Crops",
+   "w": 3,
+   "h": 3,
+   "desc": "rows of green crops",
+   "cat": "farm-and-animals"
+  },
+  {
+   "id": "wheat-field",
+   "name": "Wheat",
+   "w": 3,
+   "h": 3,
+   "desc": "golden wheat field",
+   "cat": "farm-and-animals"
+  },
+  {
+   "id": "vegetable-garden",
+   "name": "Vegetable garden",
+   "w": 2,
+   "h": 2,
+   "desc": "raised beds with cabbages and carrots",
+   "cat": "farm-and-animals"
+  },
+  {
+   "id": "plough",
+   "name": "Plough",
+   "w": 1,
+   "h": 2,
+   "desc": "wooden plough",
+   "cat": "farm-and-animals"
+  },
+  {
+   "id": "windmill-base",
+   "name": "Windmill",
+   "w": 3,
+   "h": 3,
+   "desc": "windmill from above with sails",
+   "cat": "farm-and-animals"
+  },
+  {
+   "id": "water-wheel",
+   "name": "Water wheel",
+   "w": 2,
+   "h": 2,
+   "desc": "wooden water wheel on a stream",
+   "cat": "farm-and-animals"
+  },
+  {
+   "id": "compost",
+   "name": "Compost heap",
+   "w": 1,
+   "h": 1,
+   "desc": "steaming compost pile",
+   "cat": "farm-and-animals"
+  },
+  {
+   "id": "void-rift",
+   "name": "Void rift",
+   "w": 2,
+   "h": 2,
+   "desc": "tear in reality with stars and darkness inside",
+   "cat": "planar-and-eldritch"
+  },
+  {
+   "id": "eldritch-eye",
+   "name": "Eldritch eye",
+   "w": 2,
+   "h": 2,
+   "desc": "giant eye opening in the floor",
+   "cat": "planar-and-eldritch"
+  },
+  {
+   "id": "tentacles-floor",
+   "name": "Tentacles",
+   "w": 2,
+   "h": 2,
+   "desc": "tentacles reaching out of a dark pool",
+   "cat": "planar-and-eldritch"
+  },
+  {
+   "id": "floating-island",
+   "name": "Floating rock",
+   "w": 3,
+   "h": 3,
+   "desc": "chunk of earth floating with roots dangling",
+   "cat": "planar-and-eldritch"
+  },
+  {
+   "id": "astral-crystal",
+   "name": "Astral crystal",
+   "w": 1,
+   "h": 1,
+   "desc": "silver crystal shard floating",
+   "cat": "planar-and-eldritch"
+  },
+  {
+   "id": "hellfire-pit",
+   "name": "Hellfire",
+   "w": 2,
+   "h": 2,
+   "desc": "pit of red fire with chains",
+   "cat": "planar-and-eldritch"
+  },
+  {
+   "id": "infernal-throne",
+   "name": "Infernal throne",
+   "w": 2,
+   "h": 2,
+   "desc": "throne of black iron and bones",
+   "cat": "planar-and-eldritch"
+  },
+  {
+   "id": "celestial-pillar",
+   "name": "Celestial pillar",
+   "w": 1,
+   "h": 1,
+   "desc": "white marble pillar with golden light",
+   "cat": "planar-and-eldritch"
+  },
+  {
+   "id": "feywild-arch",
+   "name": "Fey arch",
+   "w": 2,
+   "h": 1,
+   "desc": "arch of living flowers and branches, glowing",
+   "cat": "planar-and-eldritch"
+  },
+  {
+   "id": "shadow-pool",
+   "name": "Shadow pool",
+   "w": 2,
+   "h": 2,
+   "desc": "pool of living darkness",
+   "cat": "planar-and-eldritch"
+  },
+  {
+   "id": "elemental-node-fire",
+   "name": "Fire node",
+   "w": 1,
+   "h": 1,
+   "desc": "crystal pulsing with flame",
+   "cat": "planar-and-eldritch"
+  },
+  {
+   "id": "elemental-node-water",
+   "name": "Water node",
+   "w": 1,
+   "h": 1,
+   "desc": "floating sphere of water",
+   "cat": "planar-and-eldritch"
+  },
+  {
+   "id": "elemental-node-air",
+   "name": "Air node",
+   "w": 1,
+   "h": 1,
+   "desc": "small whirlwind",
+   "cat": "planar-and-eldritch"
+  },
+  {
+   "id": "elemental-node-earth",
+   "name": "Earth node",
+   "w": 1,
+   "h": 1,
+   "desc": "floating boulder with glowing cracks",
+   "cat": "planar-and-eldritch"
+  },
+  {
+   "id": "soul-cage",
+   "name": "Soul cage",
+   "w": 1,
+   "h": 1,
+   "desc": "cage of glowing ghostly wisps",
+   "cat": "planar-and-eldritch"
+  },
+  {
+   "id": "bone-throne",
+   "name": "Bone throne",
+   "w": 2,
+   "h": 2,
+   "desc": "throne made of skulls and bones",
+   "cat": "planar-and-eldritch"
+  },
+  {
+   "id": "gravity-well",
+   "name": "Gravity well",
+   "w": 2,
+   "h": 2,
+   "desc": "swirling distortion pulling debris",
+   "cat": "planar-and-eldritch"
+  },
+  {
+   "id": "mirror-maze",
+   "name": "Mirror panels",
+   "w": 2,
+   "h": 1,
+   "desc": "standing panels of mirrors",
+   "cat": "planar-and-eldritch"
+  },
+  {
+   "id": "marker-objective",
+   "name": "Objective",
+   "w": 1,
+   "h": 1,
+   "desc": "glowing golden star shape on the ground",
+   "cat": "markers"
+  },
+  {
+   "id": "marker-danger",
+   "name": "Danger marker",
+   "w": 1,
+   "h": 1,
+   "desc": "red skull-shaped glow on the ground",
+   "cat": "markers"
+  },
+  {
+   "id": "marker-x",
+   "name": "X marks the spot",
+   "w": 1,
+   "h": 1,
+   "desc": "painted red X on the ground",
+   "cat": "markers"
+  },
+  {
+   "id": "marker-flag-red",
+   "name": "Red flag",
+   "w": 1,
+   "h": 1,
+   "desc": "small red banner on a pole",
+   "cat": "markers"
+  },
+  {
+   "id": "marker-flag-blue",
+   "name": "Blue flag",
+   "w": 1,
+   "h": 1,
+   "desc": "small blue banner on a pole",
+   "cat": "markers"
+  },
+  {
+   "id": "marker-flag-green",
+   "name": "Green flag",
+   "w": 1,
+   "h": 1,
+   "desc": "small green banner on a pole",
+   "cat": "markers"
+  },
+  {
+   "id": "marker-flag-gold",
+   "name": "Gold flag",
+   "w": 1,
+   "h": 1,
+   "desc": "small gold banner on a pole",
+   "cat": "markers"
+  },
+  {
+   "id": "marker-waypoint",
+   "name": "Waypoint",
+   "w": 1,
+   "h": 1,
+   "desc": "stone cairn with a ribbon",
+   "cat": "markers"
+  },
+  {
+   "id": "marker-campsite",
+   "name": "Camp marker",
+   "w": 1,
+   "h": 1,
+   "desc": "small tent icon shape in stones",
+   "cat": "markers"
+  },
+  {
+   "id": "marker-loot",
+   "name": "Loot sparkle",
+   "w": 1,
+   "h": 1,
+   "desc": "sparkling glint on the ground",
+   "cat": "markers"
+  },
+  {
+   "id": "marker-quest-giver",
+   "name": "Exclamation stone",
+   "w": 1,
+   "h": 1,
+   "desc": "carved stone with a glowing rune",
+   "cat": "markers"
+  },
+  {
+   "id": "marker-exit",
+   "name": "Exit",
+   "w": 1,
+   "h": 1,
+   "desc": "glowing green arrow shape on the floor",
+   "cat": "markers"
+  }
+ ],
+ "effects": [
+  {
+   "id": "fx-fire-circle",
+   "name": "Fireball blast",
+   "w": 4,
+   "h": 4,
+   "desc": "circular burst of orange fire and embers, translucent"
+  },
+  {
+   "id": "fx-fire-wall",
+   "name": "Wall of fire",
+   "w": 6,
+   "h": 1,
+   "desc": "line of roaring flames, translucent"
+  },
+  {
+   "id": "fx-burning-ground",
+   "name": "Burning ground",
+   "w": 2,
+   "h": 2,
+   "desc": "patch of flickering flames on the floor"
+  },
+  {
+   "id": "fx-ice-circle",
+   "name": "Ice storm",
+   "w": 4,
+   "h": 4,
+   "desc": "circle of hail, frost and ice shards, translucent"
+  },
+  {
+   "id": "fx-frost-cone",
+   "name": "Cone of cold",
+   "w": 3,
+   "h": 3,
+   "desc": "cone of icy blue mist and frost, translucent"
+  },
+  {
+   "id": "fx-lightning-line",
+   "name": "Lightning bolt",
+   "w": 6,
+   "h": 1,
+   "desc": "jagged bright lightning line, translucent"
+  },
+  {
+   "id": "fx-thunder-wave",
+   "name": "Thunderwave",
+   "w": 3,
+   "h": 3,
+   "desc": "shockwave ripple of air, translucent"
+  },
+  {
+   "id": "fx-darkness",
+   "name": "Darkness",
+   "w": 4,
+   "h": 4,
+   "desc": "sphere of pitch-black magical darkness with soft edges"
+  },
+  {
+   "id": "fx-fog",
+   "name": "Fog cloud",
+   "w": 4,
+   "h": 4,
+   "desc": "thick grey-white fog, translucent"
+  },
+  {
+   "id": "fx-stinking-cloud",
+   "name": "Stinking cloud",
+   "w": 4,
+   "h": 4,
+   "desc": "yellow-green noxious gas cloud, translucent"
+  },
+  {
+   "id": "fx-poison-cloud",
+   "name": "Cloudkill",
+   "w": 4,
+   "h": 4,
+   "desc": "dense green poisonous cloud, translucent"
+  },
+  {
+   "id": "fx-web",
+   "name": "Web",
+   "w": 4,
+   "h": 4,
+   "desc": "sheets of sticky magical web"
+  },
+  {
+   "id": "fx-grease",
+   "name": "Grease",
+   "w": 2,
+   "h": 2,
+   "desc": "slick shiny grease puddle"
+  },
+  {
+   "id": "fx-entangle",
+   "name": "Entangle",
+   "w": 4,
+   "h": 4,
+   "desc": "grasping vines and roots, translucent"
+  },
+  {
+   "id": "fx-spike-growth",
+   "name": "Spike growth",
+   "w": 4,
+   "h": 4,
+   "desc": "sharp thorns sprouting from the ground"
+  },
+  {
+   "id": "fx-spirit-guardians",
+   "name": "Spirit guardians",
+   "w": 6,
+   "h": 6,
+   "desc": "ring of ghostly radiant spirits circling, translucent"
+  },
+  {
+   "id": "fx-holy-light",
+   "name": "Radiant light",
+   "w": 2,
+   "h": 2,
+   "desc": "pillar of golden holy light from above"
+  },
+  {
+   "id": "fx-moonbeam",
+   "name": "Moonbeam",
+   "w": 2,
+   "h": 2,
+   "desc": "silvery pillar of moonlight, translucent"
+  },
+  {
+   "id": "fx-silence",
+   "name": "Silence",
+   "w": 4,
+   "h": 4,
+   "desc": "faint blue dome shimmer, translucent"
+  },
+  {
+   "id": "fx-sleet",
+   "name": "Sleet storm",
+   "w": 4,
+   "h": 4,
+   "desc": "swirling sleet and ice on the ground"
+  },
+  {
+   "id": "fx-acid-splash",
+   "name": "Acid splash",
+   "w": 1,
+   "h": 1,
+   "desc": "green acid splash with fumes"
+  },
+  {
+   "id": "fx-void-hunger",
+   "name": "Void hunger",
+   "w": 4,
+   "h": 4,
+   "desc": "black void with tentacle shadows, translucent"
+  },
+  {
+   "id": "fx-wall-of-force",
+   "name": "Wall of force",
+   "w": 6,
+   "h": 1,
+   "desc": "shimmering invisible-ish barrier, faint blue"
+  },
+  {
+   "id": "fx-wall-of-stone",
+   "name": "Wall of stone",
+   "w": 6,
+   "h": 1,
+   "desc": "rough stone wall section from above"
+  },
+  {
+   "id": "fx-wall-of-ice",
+   "name": "Wall of ice",
+   "w": 6,
+   "h": 1,
+   "desc": "translucent block wall of ice"
+  },
+  {
+   "id": "fx-wall-of-thorns",
+   "name": "Wall of thorns",
+   "w": 6,
+   "h": 1,
+   "desc": "dense thorny hedge wall"
+  },
+  {
+   "id": "fx-blade-barrier",
+   "name": "Blade barrier",
+   "w": 6,
+   "h": 1,
+   "desc": "whirling wall of spectral blades"
+  },
+  {
+   "id": "fx-black-tentacles",
+   "name": "Black tentacles",
+   "w": 4,
+   "h": 4,
+   "desc": "writhing black tentacles from the ground"
+  },
+  {
+   "id": "fx-tornado",
+   "name": "Whirlwind",
+   "w": 3,
+   "h": 3,
+   "desc": "swirling tornado from above"
+  },
+  {
+   "id": "fx-earthquake",
+   "name": "Earthquake fissures",
+   "w": 6,
+   "h": 6,
+   "desc": "cracked ground with fissures"
+  },
+  {
+   "id": "fx-sunbeam",
+   "name": "Sunbeam",
+   "w": 6,
+   "h": 1,
+   "desc": "blinding beam of sunlight, translucent"
+  },
+  {
+   "id": "fx-faerie-fire",
+   "name": "Faerie fire",
+   "w": 4,
+   "h": 4,
+   "desc": "sparkling violet and green motes, translucent"
+  },
+  {
+   "id": "fx-hypnotic",
+   "name": "Hypnotic pattern",
+   "w": 4,
+   "h": 4,
+   "desc": "swirling rainbow lights, translucent"
+  },
+  {
+   "id": "fx-magic-missile",
+   "name": "Magic darts",
+   "w": 1,
+   "h": 1,
+   "desc": "three glowing violet darts"
+  },
+  {
+   "id": "fx-shield-bubble",
+   "name": "Shield dome",
+   "w": 2,
+   "h": 2,
+   "desc": "translucent golden protective dome"
+  },
+  {
+   "id": "fx-teleport-flash",
+   "name": "Teleport flash",
+   "w": 1,
+   "h": 1,
+   "desc": "burst of blue sparkles"
+  },
+  {
+   "id": "fx-smoke",
+   "name": "Smoke",
+   "w": 2,
+   "h": 2,
+   "desc": "drifting grey smoke"
+  },
+  {
+   "id": "fx-explosion",
+   "name": "Explosion",
+   "w": 3,
+   "h": 3,
+   "desc": "bright blast with debris"
+  },
+  {
+   "id": "fx-healing-glow",
+   "name": "Healing glow",
+   "w": 1,
+   "h": 1,
+   "desc": "soft green rising sparkles"
+  },
+  {
+   "id": "fx-necrotic",
+   "name": "Necrotic aura",
+   "w": 2,
+   "h": 2,
+   "desc": "swirling dark purple wisps, translucent"
+  },
+  {
+   "id": "fx-rain",
+   "name": "Rain",
+   "w": 4,
+   "h": 4,
+   "desc": "rain streaks and puddles overlay"
+  },
+  {
+   "id": "fx-snowfall",
+   "name": "Snowfall",
+   "w": 4,
+   "h": 4,
+   "desc": "falling snow overlay, translucent"
+  }
+ ],
+ "terrain": [
+  {
+   "id": "tile-flagstone",
+   "name": "Flagstone floor",
+   "desc": "grey dungeon flagstones with worn cracks"
+  },
+  {
+   "id": "tile-cobblestone",
+   "name": "Cobblestone",
+   "desc": "rounded cobblestone street"
+  },
+  {
+   "id": "tile-wood-floor",
+   "name": "Wooden floor",
+   "desc": "warm oak floorboards"
+  },
+  {
+   "id": "tile-wood-rough",
+   "name": "Rough planks",
+   "desc": "weathered ship or barn planks"
+  },
+  {
+   "id": "tile-marble",
+   "name": "Marble floor",
+   "desc": "polished white and grey marble tiles"
+  },
+  {
+   "id": "tile-tiles-checker",
+   "name": "Checker tiles",
+   "desc": "black and white checker floor"
+  },
+  {
+   "id": "tile-carpet-red",
+   "name": "Red carpet",
+   "desc": "rich red patterned carpet"
+  },
+  {
+   "id": "tile-dirt",
+   "name": "Dirt",
+   "desc": "packed brown earth with pebbles"
+  },
+  {
+   "id": "tile-mud",
+   "name": "Mud",
+   "desc": "wet dark mud with puddles"
+  },
+  {
+   "id": "tile-grass",
+   "name": "Grass",
+   "desc": "short green grass with clover"
+  },
+  {
+   "id": "tile-grass-long",
+   "name": "Meadow",
+   "desc": "long grass with wildflowers"
+  },
+  {
+   "id": "tile-forest-floor",
+   "name": "Forest floor",
+   "desc": "leaves, moss, twigs and roots"
+  },
+  {
+   "id": "tile-sand",
+   "name": "Sand",
+   "desc": "rippled desert sand"
+  },
+  {
+   "id": "tile-beach",
+   "name": "Beach",
+   "desc": "wet sand with shells"
+  },
+  {
+   "id": "tile-snow",
+   "name": "Snow",
+   "desc": "fresh snow with faint drifts"
+  },
+  {
+   "id": "tile-ice",
+   "name": "Ice",
+   "desc": "cracked blue-white ice"
+  },
+  {
+   "id": "tile-water-shallow",
+   "name": "Shallow water",
+   "desc": "clear shallow water over stones"
+  },
+  {
+   "id": "tile-water-deep",
+   "name": "Deep water",
+   "desc": "dark blue deep water with ripples"
+  },
+  {
+   "id": "tile-swamp",
+   "name": "Swamp",
+   "desc": "murky green water with algae and reeds"
+  },
+  {
+   "id": "tile-lava",
+   "name": "Lava",
+   "desc": "glowing molten lava with dark crust"
+  },
+  {
+   "id": "tile-cave-rock",
+   "name": "Cave rock",
+   "desc": "uneven dark cave stone"
+  },
+  {
+   "id": "tile-gravel",
+   "name": "Gravel",
+   "desc": "grey gravel path"
+  },
+  {
+   "id": "tile-hay",
+   "name": "Straw",
+   "desc": "scattered straw on a barn floor"
+  },
+  {
+   "id": "tile-ash",
+   "name": "Ash",
+   "desc": "grey ash and cinders"
+  },
+  {
+   "id": "tile-bone-floor",
+   "name": "Bone floor",
+   "desc": "floor of packed bones and skulls"
+  },
+  {
+   "id": "tile-crystal",
+   "name": "Crystal floor",
+   "desc": "faceted glowing crystal ground"
+  },
+  {
+   "id": "tile-hell",
+   "name": "Hellscape",
+   "desc": "cracked black rock with red glowing seams"
+  },
+  {
+   "id": "tile-astral",
+   "name": "Astral",
+   "desc": "deep purple starry void with silver mist"
+  },
+  {
+   "id": "tile-feywild",
+   "name": "Fey grass",
+   "desc": "vivid blue-green grass with glowing flowers"
+  },
+  {
+   "id": "tile-road-dirt",
+   "name": "Dirt road",
+   "desc": "wagon-rutted dirt road"
+  }
+ ],
+ "items": [
+  {
+   "id": "alchemy-set",
+   "kind": "tool",
+   "srd_items": 3,
+   "desc": "brass and glass alembic, two bubbling flasks and a small burner on a wooden stand"
+  },
+  {
+   "id": "amulet",
+   "kind": "wondrous",
+   "srd_items": 15,
+   "desc": "ornate metal amulet with a set gemstone hanging on a fine chain"
+  },
+  {
+   "id": "arrows",
+   "kind": "ammunition",
+   "srd_items": 6,
+   "desc": "bundle of fletched arrows tied with leather, steel broadheads"
+  },
+  {
+   "id": "artisan-tools",
+   "kind": "tool",
+   "srd_items": 10,
+   "desc": "leather tool roll open with hammer, chisel, tongs and awl"
+  },
+  {
+   "id": "axe",
+   "kind": "weapon",
+   "srd_items": 2,
+   "desc": "single-bladed hand axe with a wrapped wooden handle"
+  },
+  {
+   "id": "backpack",
+   "kind": "pack",
+   "srd_items": 8,
+   "desc": "stuffed adventurer's backpack with a bedroll, rope and pans strapped on"
+  },
+  {
+   "id": "bag",
+   "kind": "wondrous",
+   "srd_items": 8,
+   "desc": "soft cloth drawstring bag, tied, slightly bulging"
+  },
+  {
+   "id": "barrel",
+   "kind": "gear",
+   "srd_items": 4,
+   "desc": "oak barrel with iron hoops, seen at an angle"
+  },
+  {
+   "id": "bedroll",
+   "kind": "gear",
+   "srd_items": 2,
+   "desc": "rolled wool bedroll tied with leather straps"
+  },
+  {
+   "id": "bell",
+   "kind": "wondrous",
+   "srd_items": 2,
+   "desc": "small polished brass hand bell with a wooden handle"
+  },
+  {
+   "id": "belt",
+   "kind": "wondrous",
+   "srd_items": 2,
+   "desc": "wide leather belt with a large ornate buckle"
+  },
+  {
+   "id": "blowgun",
+   "kind": "weapon",
+   "srd_items": 1,
+   "desc": "long thin hollow reed tube with a few darts"
+  },
+  {
+   "id": "boat",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "desc": "small folded wooden toy-like boat"
+  },
+  {
+   "id": "book",
+   "kind": "wondrous",
+   "srd_items": 9,
+   "desc": "thick leather-bound tome with metal corners and a clasp"
+  },
+  {
+   "id": "boots",
+   "kind": "wondrous",
+   "srd_items": 7,
+   "desc": "pair of sturdy knee-high leather boots"
+  },
+  {
+   "id": "bottle",
+   "kind": "wondrous",
+   "srd_items": 5,
+   "desc": "stoppered glass bottle with a wax seal"
+  },
+  {
+   "id": "bow",
+   "kind": "weapon",
+   "srd_items": 3,
+   "desc": "curved wooden longbow with a taut string"
+  },
+  {
+   "id": "bracers",
+   "kind": "wondrous",
+   "srd_items": 2,
+   "desc": "pair of engraved leather and metal bracers"
+  },
+  {
+   "id": "breastplate",
+   "kind": "armour",
+   "srd_items": 2,
+   "desc": "polished steel breastplate with straps"
+  },
+  {
+   "id": "broom",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "desc": "old wooden broom with bundled straw bristles"
+  },
+  {
+   "id": "caltrops",
+   "kind": "gear",
+   "srd_items": 3,
+   "desc": "scatter of small spiked iron caltrops"
+  },
+  {
+   "id": "candle",
+   "kind": "wondrous",
+   "srd_items": 2,
+   "desc": "wax candle in a brass holder, lit"
+  },
+  {
+   "id": "carpet",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "desc": "richly patterned rug, rolled half open"
+  },
+  {
+   "id": "chest",
+   "kind": "gear",
+   "srd_items": 2,
+   "desc": "wooden chest with iron bands and a heavy lock"
+  },
+  {
+   "id": "circlet",
+   "kind": "wondrous",
+   "srd_items": 2,
+   "desc": "thin silver circlet with a small gem at the front"
+  },
+  {
+   "id": "climbing-gear",
+   "kind": "gear",
+   "srd_items": 3,
+   "desc": "iron grappling hook with coiled rope and pitons"
+  },
+  {
+   "id": "cloak",
+   "kind": "wondrous",
+   "srd_items": 8,
+   "desc": "hooded travelling cloak with a clasp, gently folded"
+  },
+  {
+   "id": "club",
+   "kind": "weapon",
+   "srd_items": 2,
+   "desc": "knotted wooden club with a wrapped grip"
+  },
+  {
+   "id": "cookware",
+   "kind": "tool",
+   "srd_items": 2,
+   "desc": "iron cooking pot with a ladle and a small pan"
+  },
+  {
+   "id": "crab-apparatus",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "desc": "sealed iron barrel with crab-like legs and claws, portholes"
+  },
+  {
+   "id": "crossbow",
+   "kind": "weapon",
+   "srd_items": 3,
+   "desc": "wooden crossbow with a steel prod, loaded bolt"
+  },
+  {
+   "id": "crowbar",
+   "kind": "gear",
+   "srd_items": 3,
+   "desc": "iron crowbar with a flattened end"
+  },
+  {
+   "id": "crystal-ball",
+   "kind": "wondrous",
+   "srd_items": 8,
+   "desc": "clear crystal sphere on a carved wooden stand, misty inside"
+  },
+  {
+   "id": "cube",
+   "kind": "wondrous",
+   "srd_items": 3,
+   "desc": "small carved stone cube with runes on each face"
+  },
+  {
+   "id": "dagger",
+   "kind": "weapon",
+   "srd_items": 2,
+   "desc": "straight double-edged dagger with a leather grip"
+  },
+  {
+   "id": "dart",
+   "kind": "weapon",
+   "srd_items": 2,
+   "desc": "set of three small throwing darts with feathers"
+  },
+  {
+   "id": "deck",
+   "kind": "wondrous",
+   "srd_items": 4,
+   "desc": "fanned deck of illustrated tarot-like cards, no readable text"
+  },
+  {
+   "id": "drum",
+   "kind": "tool",
+   "srd_items": 1,
+   "desc": "hand drum with a hide skin and laced sides"
+  },
+  {
+   "id": "dust",
+   "kind": "wondrous",
+   "srd_items": 3,
+   "desc": "small paper packet spilling glittering dust"
+  },
+  {
+   "id": "elemental-vessel",
+   "kind": "wondrous",
+   "srd_items": 4,
+   "desc": "carved ceremonial bowl with swirling element inside"
+  },
+  {
+   "id": "fan",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "desc": "folding silk fan, half opened"
+  },
+  {
+   "id": "feather",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "desc": "single large feather with a shimmer"
+  },
+  {
+   "id": "figurine",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "desc": "small carved animal figurine of stone or ebony"
+  },
+  {
+   "id": "flail",
+   "kind": "weapon",
+   "srd_items": 1,
+   "desc": "flail with a spiked iron ball on a chain"
+  },
+  {
+   "id": "flask",
+   "kind": "potion",
+   "srd_items": 12,
+   "desc": "small stoppered glass flask with liquid"
+  },
+  {
+   "id": "gaming-set",
+   "kind": "tool",
+   "srd_items": 2,
+   "desc": "dice, carved game pieces and a small board"
+  },
+  {
+   "id": "gem",
+   "kind": "wondrous",
+   "srd_items": 7,
+   "desc": "single faceted gemstone catching the light"
+  },
+  {
+   "id": "gloves",
+   "kind": "wondrous",
+   "srd_items": 3,
+   "desc": "pair of fine leather gloves"
+  },
+  {
+   "id": "goggles",
+   "kind": "wondrous",
+   "srd_items": 4,
+   "desc": "pair of brass goggles with round lenses"
+  },
+  {
+   "id": "greataxe",
+   "kind": "weapon",
+   "srd_items": 3,
+   "desc": "huge double-bladed greataxe on a long haft"
+  },
+  {
+   "id": "greatsword",
+   "kind": "weapon",
+   "srd_items": 1,
+   "desc": "long two-handed greatsword with a wide crossguard"
+  },
+  {
+   "id": "hammer",
+   "kind": "weapon",
+   "srd_items": 3,
+   "desc": "war hammer with a heavy square head"
+  },
+  {
+   "id": "hat",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "desc": "wide-brimmed traveller's hat with a feather"
+  },
+  {
+   "id": "helm",
+   "kind": "wondrous",
+   "srd_items": 4,
+   "desc": "steel helmet with a nose guard"
+  },
+  {
+   "id": "hide-armor",
+   "kind": "armour",
+   "srd_items": 1,
+   "desc": "rough hide armour with fur trim"
+  },
+  {
+   "id": "holy-symbol",
+   "kind": "gear",
+   "srd_items": 4,
+   "desc": "silver holy symbol of a sun on a leather cord"
+  },
+  {
+   "id": "horn",
+   "kind": "wondrous",
+   "srd_items": 7,
+   "desc": "curved horn with brass bands and a strap"
+  },
+  {
+   "id": "horseshoes",
+   "kind": "wondrous",
+   "srd_items": 2,
+   "desc": "pair of iron horseshoes"
+  },
+  {
+   "id": "jar",
+   "kind": "wondrous",
+   "srd_items": 3,
+   "desc": "small clay jar with a stopper"
+  },
+  {
+   "id": "kit",
+   "kind": "tool",
+   "srd_items": 6,
+   "desc": "small leather kit with pouches and tools"
+  },
+  {
+   "id": "lance",
+   "kind": "weapon",
+   "srd_items": 1,
+   "desc": "long tapered jousting lance with a pennant"
+  },
+  {
+   "id": "lantern",
+   "kind": "wondrous",
+   "srd_items": 4,
+   "desc": "hooded brass lantern, lit"
+  },
+  {
+   "id": "leather-armor",
+   "kind": "armour",
+   "srd_items": 4,
+   "desc": "fitted leather cuirass with stitching"
+  },
+  {
+   "id": "lockpicks",
+   "kind": "tool",
+   "srd_items": 1,
+   "desc": "ring of slender lockpicks and a tension wrench"
+  },
+  {
+   "id": "mace",
+   "kind": "weapon",
+   "srd_items": 4,
+   "desc": "flanged steel mace"
+  },
+  {
+   "id": "mail",
+   "kind": "armour",
+   "srd_items": 6,
+   "desc": "coat of chain mail, draped"
+  },
+  {
+   "id": "map",
+   "kind": "tool",
+   "srd_items": 3,
+   "desc": "unrolled parchment map with a compass on it, no readable text"
+  },
+  {
+   "id": "maul",
+   "kind": "weapon",
+   "srd_items": 2,
+   "desc": "huge two-handed maul with a stone-like steel head"
+  },
+  {
+   "id": "mirror",
+   "kind": "wondrous",
+   "srd_items": 2,
+   "desc": "small hand mirror in an ornate frame"
+  },
+  {
+   "id": "morningstar",
+   "kind": "weapon",
+   "srd_items": 1,
+   "desc": "spiked morningstar on a wooden shaft"
+  },
+  {
+   "id": "musket",
+   "kind": "weapon",
+   "srd_items": 1,
+   "desc": "long flintlock musket with a wooden stock"
+  },
+  {
+   "id": "paints",
+   "kind": "tool",
+   "srd_items": 1,
+   "desc": "brushes and small paint pots on a palette"
+  },
+  {
+   "id": "pipes",
+   "kind": "wondrous",
+   "srd_items": 2,
+   "desc": "set of panpipes tied with cord"
+  },
+  {
+   "id": "pistol",
+   "kind": "weapon",
+   "srd_items": 1,
+   "desc": "flintlock pistol with brass fittings"
+  },
+  {
+   "id": "plate-armor",
+   "kind": "armour",
+   "srd_items": 11,
+   "desc": "full suit of shining plate armour on a stand"
+  },
+  {
+   "id": "pole",
+   "kind": "gear",
+   "srd_items": 2,
+   "desc": "long wooden pole, ten feet"
+  },
+  {
+   "id": "polearm",
+   "kind": "weapon",
+   "srd_items": 2,
+   "desc": "polearm with a broad blade on a long shaft"
+  },
+  {
+   "id": "portable-hole",
+   "kind": "wondrous",
+   "srd_items": 2,
+   "desc": "circle of deep black cloth folded like a handkerchief"
+  },
+  {
+   "id": "potion",
+   "kind": "potion",
+   "srd_items": 20,
+   "desc": "round glass potion bottle with a cork and coloured liquid"
+  },
+  {
+   "id": "quarterstaff",
+   "kind": "weapon",
+   "srd_items": 1,
+   "desc": "plain wooden quarterstaff with iron caps"
+  },
+  {
+   "id": "quill",
+   "kind": "tool",
+   "srd_items": 3,
+   "desc": "feather quill and a glass inkwell"
+  },
+  {
+   "id": "quiver",
+   "kind": "gear",
+   "srd_items": 4,
+   "desc": "leather quiver full of arrows"
+  },
+  {
+   "id": "rapier",
+   "kind": "weapon",
+   "srd_items": 1,
+   "desc": "slim rapier with an elegant swept hilt"
+  },
+  {
+   "id": "rations",
+   "kind": "gear",
+   "srd_items": 1,
+   "desc": "travel rations: bread, dried meat and cheese in cloth"
+  },
+  {
+   "id": "ring",
+   "kind": "ring",
+   "srd_items": 22,
+   "desc": "gold ring with a set gemstone"
+  },
+  {
+   "id": "robe",
+   "kind": "wondrous",
+   "srd_items": 9,
+   "desc": "long embroidered robe, neatly folded"
+  },
+  {
+   "id": "rod",
+   "kind": "rod",
+   "srd_items": 7,
+   "desc": "short metal rod with a decorated head"
+  },
+  {
+   "id": "rope",
+   "kind": "wondrous",
+   "srd_items": 4,
+   "desc": "coil of hempen rope"
+  },
+  {
+   "id": "scale-mail",
+   "kind": "armour",
+   "srd_items": 2,
+   "desc": "coat of overlapping metal scales"
+  },
+  {
+   "id": "scimitar",
+   "kind": "weapon",
+   "srd_items": 2,
+   "desc": "curved scimitar with a brass hilt"
+  },
+  {
+   "id": "scroll",
+   "kind": "scroll",
+   "srd_items": 5,
+   "desc": "rolled parchment scroll tied with a ribbon and wax seal"
+  },
+  {
+   "id": "shackles",
+   "kind": "wondrous",
+   "srd_items": 4,
+   "desc": "pair of iron shackles on a chain"
+  },
+  {
+   "id": "shield",
+   "kind": "armour",
+   "srd_items": 8,
+   "desc": "round wooden shield with an iron boss"
+  },
+  {
+   "id": "shot",
+   "kind": "ammunition",
+   "srd_items": 2,
+   "desc": "small pile of round lead shot and a pouch"
+  },
+  {
+   "id": "sickle",
+   "kind": "weapon",
+   "srd_items": 1,
+   "desc": "sickle with a curved blade"
+  },
+  {
+   "id": "sling",
+   "kind": "weapon",
+   "srd_items": 1,
+   "desc": "leather sling with a stone"
+  },
+  {
+   "id": "spear",
+   "kind": "weapon",
+   "srd_items": 4,
+   "desc": "spear with a leaf-shaped steel head"
+  },
+  {
+   "id": "spyglass",
+   "kind": "gear",
+   "srd_items": 2,
+   "desc": "brass spyglass, extended"
+  },
+  {
+   "id": "staff",
+   "kind": "staff",
+   "srd_items": 13,
+   "desc": "tall carved wooden staff topped with a crystal"
+  },
+  {
+   "id": "string-instrument",
+   "kind": "tool",
+   "srd_items": 4,
+   "desc": "wooden lute with strings"
+  },
+  {
+   "id": "sword",
+   "kind": "weapon",
+   "srd_items": 20,
+   "desc": "straight longsword with a cross guard"
+  },
+  {
+   "id": "tent",
+   "kind": "gear",
+   "srd_items": 1,
+   "desc": "small canvas two-person tent"
+  },
+  {
+   "id": "torch",
+   "kind": "gear",
+   "srd_items": 1,
+   "desc": "wooden torch burning brightly"
+  },
+  {
+   "id": "trap",
+   "kind": "gear",
+   "srd_items": 2,
+   "desc": "open iron hunting trap with jaws"
+  },
+  {
+   "id": "trident",
+   "kind": "weapon",
+   "srd_items": 2,
+   "desc": "three-pronged trident"
+  },
+  {
+   "id": "wand",
+   "kind": "wand",
+   "srd_items": 17,
+   "desc": "slender carved wand with a glowing tip"
+  },
+  {
+   "id": "war-pick",
+   "kind": "weapon",
+   "srd_items": 1,
+   "desc": "war pick with a spiked head"
+  },
+  {
+   "id": "waterskin",
+   "kind": "gear",
+   "srd_items": 1,
+   "desc": "leather waterskin with a stopper"
+  },
+  {
+   "id": "whip",
+   "kind": "weapon",
+   "srd_items": 1,
+   "desc": "coiled leather whip"
+  },
+  {
+   "id": "wind-instrument",
+   "kind": "tool",
+   "srd_items": 4,
+   "desc": "wooden flute with carved holes"
+  },
+  {
+   "id": "wings",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "desc": "folded pair of feathered wings"
+  },
+  {
+   "id": "shortsword",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Shortsword"
+   ],
+   "tier": "1",
+   "desc": "short straight steel blade, simple crossguard, leather-wrapped grip, round iron pommel"
+  },
+  {
+   "id": "longsword",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Longsword"
+   ],
+   "tier": "1",
+   "desc": "long double-edged steel sword, wide crossguard, hand-and-a-half leather grip, brass wheel pommel"
+  },
+  {
+   "id": "handaxe",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Handaxe"
+   ],
+   "tier": "1",
+   "desc": "small one-handed hatchet, short ash haft, single bearded iron head with a bright edge"
+  },
+  {
+   "id": "battleaxe",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Battleaxe"
+   ],
+   "tier": "1",
+   "desc": "broad crescent-bladed war axe on a long oak haft bound with leather and iron rings"
+  },
+  {
+   "id": "shortbow",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Shortbow"
+   ],
+   "tier": "1",
+   "desc": "compact curved wooden bow with a taut string, wrapped grip, small and light"
+  },
+  {
+   "id": "longbow",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Longbow"
+   ],
+   "tier": "1",
+   "desc": "tall yew longbow taller than a person, gentle curve, pale string, linen grip wrap"
+  },
+  {
+   "id": "hand-crossbow",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Hand Crossbow"
+   ],
+   "tier": "1",
+   "desc": "tiny one-handed crossbow, pistol grip, small steel prod, dark wood stock"
+  },
+  {
+   "id": "light-crossbow",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Light Crossbow"
+   ],
+   "tier": "1",
+   "desc": "standard wooden crossbow with steel prod, stirrup at the front, a bolt resting in the groove"
+  },
+  {
+   "id": "heavy-crossbow",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Heavy Crossbow"
+   ],
+   "tier": "1",
+   "desc": "massive crossbow with thick steel prod and a crank winch on the stock, iron-bound dark wood"
+  },
+  {
+   "id": "light-hammer",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Light Hammer"
+   ],
+   "tier": "1",
+   "desc": "small throwing hammer, short handle, square iron head with a flat face"
+  },
+  {
+   "id": "warhammer",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Warhammer"
+   ],
+   "tier": "1",
+   "desc": "one-handed war hammer, heavy square iron head with a back spike, leather-wrapped haft"
+  },
+  {
+   "id": "greatclub",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Greatclub"
+   ],
+   "tier": "1",
+   "desc": "huge two-handed knotted wooden club, thick gnarled end studded with iron nails"
+  },
+  {
+   "id": "glaive",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Glaive"
+   ],
+   "tier": "1",
+   "desc": "long pole topped with a single curved cleaver-like blade, red cloth tassel below the head"
+  },
+  {
+   "id": "halberd",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Halberd"
+   ],
+   "tier": "1",
+   "desc": "long polearm with an axe blade, a back hook and a spear point, iron langets down the shaft"
+  },
+  {
+   "id": "pike",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Pike"
+   ],
+   "tier": "1",
+   "desc": "very long thin ash pole ending in a small leaf-shaped steel point, shown diagonally"
+  },
+  {
+   "id": "javelin",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Javelin"
+   ],
+   "tier": "1",
+   "desc": "light throwing spear, slim shaft, narrow iron point, leather finger loop at the balance"
+  },
+  {
+   "id": "net",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Net"
+   ],
+   "tier": "1",
+   "desc": "bundled weighted rope net, small lead weights knotted along its edge, draping loosely"
+  },
+  {
+   "id": "blowgun-needles",
+   "kind": "ammunition",
+   "srd_items": 1,
+   "covers": [
+    "Needles"
+   ],
+   "tier": "1",
+   "desc": "bundle of slender blowgun darts with tufted fluff ends, tied with twine"
+  },
+  {
+   "id": "bolts",
+   "kind": "ammunition",
+   "srd_items": 1,
+   "covers": [
+    "Bolts"
+   ],
+   "tier": "1",
+   "desc": "short thick crossbow bolts with square iron heads and leather fletching, a small bundle"
+  },
+  {
+   "id": "sling-bullets",
+   "kind": "ammunition",
+   "srd_items": 1,
+   "covers": [
+    "Bullets, Sling"
+   ],
+   "tier": "1",
+   "desc": "handful of smooth grey lead sling bullets spilling from a small leather pouch"
+  },
+  {
+   "id": "firearm-bullets",
+   "kind": "ammunition",
+   "srd_items": 1,
+   "covers": [
+    "Bullets, Firearm"
+   ],
+   "tier": "1",
+   "desc": "small paper cartridges and round lead balls beside a brass powder horn"
+  },
+  {
+   "id": "padded-armor",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Padded Armor"
+   ],
+   "tier": "1",
+   "desc": "quilted cloth gambeson, thick stitched diamond padding, cream and brown linen"
+  },
+  {
+   "id": "studded-leather",
+   "kind": "armour",
+   "srd_items": 2,
+   "covers": [
+    "Studded Leather Armor",
+    "Glamoured Studded Leather"
+   ],
+   "tier": "1",
+   "desc": "dark leather jerkin covered in rows of round brass rivets, shoulder guards"
+  },
+  {
+   "id": "chain-shirt",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Chain Shirt"
+   ],
+   "tier": "1",
+   "desc": "short-sleeved shirt of fine interlocking steel rings, hip length, light and flexible"
+  },
+  {
+   "id": "ring-mail",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Ring Mail"
+   ],
+   "tier": "1",
+   "desc": "leather coat with large iron rings sewn flat across it in rows"
+  },
+  {
+   "id": "chain-mail",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Chain Mail"
+   ],
+   "tier": "1",
+   "desc": "full hauberk of heavy steel chain with long sleeves and an attached coif"
+  },
+  {
+   "id": "half-plate",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Half-Plate Armor"
+   ],
+   "tier": "1",
+   "desc": "steel breastplate with pauldrons and upper leg plates over a chain skirt, no full limbs"
+  },
+  {
+   "id": "splint-armor",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Splint Armor"
+   ],
+   "tier": "1",
+   "desc": "armour of vertical steel strips riveted to leather backing, plated shoulders"
+  },
+  {
+   "id": "healing-potion",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Healing"
+   ],
+   "tier": "1",
+   "desc": "small round glass flask of glowing ruby-red liquid, cork stopper, twine at the neck"
+  },
+  {
+   "id": "greater-healing",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Greater Healing"
+   ],
+   "tier": "1",
+   "desc": "larger round flask of bright crimson liquid with a silver neck band and wax-sealed cork"
+  },
+  {
+   "id": "superior-healing",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Superior Healing"
+   ],
+   "tier": "1",
+   "desc": "tall faceted crystal bottle of deep red liquid with gold filigree cage and glowing core"
+  },
+  {
+   "id": "supreme-healing",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Supreme Healing"
+   ],
+   "tier": "1",
+   "desc": "ornate teardrop crystal vessel of radiant scarlet liquid, gold stopper shaped like a flame"
+  },
+  {
+   "id": "poison-vial",
+   "kind": "potion",
+   "srd_items": 2,
+   "covers": [
+    "Poison, Basic",
+    "Potion of Poison"
+   ],
+   "tier": "1",
+   "desc": "slim dark green glass vial with murky green liquid, black wax seal, a tiny drip on the side"
+  },
+  {
+   "id": "antitoxin",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Antitoxin"
+   ],
+   "tier": "1",
+   "desc": "small clear vial of pale milky-white liquid, green leaf tied to the neck"
+  },
+  {
+   "id": "acid-vial",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Acid"
+   ],
+   "tier": "1",
+   "desc": "thick glass vial of fizzing yellow-green liquid, smoking faintly at the stopper, lead cap"
+  },
+  {
+   "id": "alchemists-fire",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Alchemist's Fire"
+   ],
+   "tier": "1",
+   "desc": "stoppered clay flask with an oily orange glow inside and a cloth wick tied at the neck"
+  },
+  {
+   "id": "holy-water",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Holy Water"
+   ],
+   "tier": "1",
+   "desc": "clear glass flask of shimmering water with soft golden light, a small sun charm tied to the neck"
+  },
+  {
+   "id": "oil-flask",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Oil"
+   ],
+   "tier": "1",
+   "desc": "squat clay flask of amber lamp oil, cork stopper, a greasy sheen on the outside"
+  },
+  {
+   "id": "perfume",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Perfume"
+   ],
+   "tier": "1",
+   "desc": "elegant tiny glass perfume bottle with a rose-pink liquid and a silk tassel atomiser bulb"
+  },
+  {
+   "id": "empty-vial",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Vial"
+   ],
+   "tier": "1",
+   "desc": "small empty clear glass vial with a cork, standing upright"
+  },
+  {
+   "id": "glass-bottle",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Bottle, Glass"
+   ],
+   "tier": "1",
+   "desc": "tall green glass bottle with a long neck and a cork"
+  },
+  {
+   "id": "lamp",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Lamp"
+   ],
+   "tier": "1",
+   "desc": "small brass oil lamp with a curved handle and a single bright flame at the spout"
+  },
+  {
+   "id": "hooded-lantern",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Lantern, Hooded"
+   ],
+   "tier": "1",
+   "desc": "iron lantern with glass panes and a hinged metal hood half lowered over the flame"
+  },
+  {
+   "id": "bullseye-lantern",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Lantern, Bullseye"
+   ],
+   "tier": "1",
+   "desc": "lantern with a single polished lens at the front throwing a cone of warm light"
+  },
+  {
+   "id": "tinderbox",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Tinderbox"
+   ],
+   "tier": "1",
+   "desc": "small tin box opened to show flint, steel striker and dry tinder, a spark leaping"
+  },
+  {
+   "id": "lock",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Lock"
+   ],
+   "tier": "1",
+   "desc": "heavy iron padlock with a curved shackle and a keyhole, an iron key beside it"
+  },
+  {
+   "id": "chain",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Chain"
+   ],
+   "tier": "1",
+   "desc": "coil of heavy iron chain links piled loosely"
+  },
+  {
+   "id": "iron-spikes",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Spikes, Iron"
+   ],
+   "tier": "1",
+   "desc": "bundle of long iron pitons tied with cord, a small mallet beside them"
+  },
+  {
+   "id": "ball-bearings",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Ball bearings"
+   ],
+   "tier": "1",
+   "desc": "small cloth pouch spilling shiny steel ball bearings"
+  },
+  {
+   "id": "manacles",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Manacles"
+   ],
+   "tier": "1",
+   "desc": "pair of iron wrist shackles joined by a short chain, with a key"
+  },
+  {
+   "id": "grappling-hook",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Grappling Hook"
+   ],
+   "tier": "1",
+   "desc": "four-pronged iron grappling hook with a coil of rope tied to its ring"
+  },
+  {
+   "id": "block-and-tackle",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Block and tackle"
+   ],
+   "tier": "1",
+   "desc": "wooden pulley blocks with iron hooks threaded with thick rope"
+  },
+  {
+   "id": "wooden-ladder",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Ladder"
+   ],
+   "tier": "1",
+   "desc": "short wooden ladder with round rungs, leaning diagonally"
+  },
+  {
+   "id": "shovel",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Shovel"
+   ],
+   "tier": "1",
+   "desc": "iron spade shovel with a worn wooden handle and a bit of earth on the blade"
+  },
+  {
+   "id": "portable-ram",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Ram, Portable"
+   ],
+   "tier": "1",
+   "desc": "thick iron-capped wooden battering log with rope handles on its sides"
+  },
+  {
+   "id": "hunting-trap",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Hunting Trap"
+   ],
+   "tier": "1",
+   "desc": "open steel jaw trap with serrated teeth and a chain stake"
+  },
+  {
+   "id": "basket",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Basket"
+   ],
+   "tier": "1",
+   "desc": "woven wicker basket with a handle"
+  },
+  {
+   "id": "bucket",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Bucket"
+   ],
+   "tier": "1",
+   "desc": "wooden bucket with iron bands and a rope handle, water inside"
+  },
+  {
+   "id": "jug",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Jug"
+   ],
+   "tier": "1",
+   "desc": "round clay jug with a small handle and a cork"
+  },
+  {
+   "id": "blanket",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Blanket"
+   ],
+   "tier": "1",
+   "desc": "folded thick wool blanket with a simple striped edge"
+  },
+  {
+   "id": "component-pouch",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Component Pouch"
+   ],
+   "tier": "1",
+   "desc": "leather belt pouch with many small compartments, feathers, herbs and a crystal peeking out"
+  },
+  {
+   "id": "pouch",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Pouch"
+   ],
+   "tier": "1",
+   "desc": "small drawstring leather coin pouch with a few coins"
+  },
+  {
+   "id": "sack",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Sack"
+   ],
+   "tier": "1",
+   "desc": "plain burlap sack tied at the top with rope"
+  },
+  {
+   "id": "spellbook",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Spellbook"
+   ],
+   "tier": "1",
+   "desc": "thick leather-bound tome with brass corners, a glowing clasp and geometric tooled patterns"
+  },
+  {
+   "id": "parchment",
+   "kind": "gear",
+   "srd_items": 2,
+   "covers": [
+    "Parchment",
+    "Paper"
+   ],
+   "tier": "1",
+   "desc": "stack of curling cream parchment sheets tied with a ribbon"
+  },
+  {
+   "id": "ink-bottle",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Ink"
+   ],
+   "tier": "1",
+   "desc": "small squat glass ink bottle of black ink, cork beside it"
+  },
+  {
+   "id": "ink-pen",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Ink Pen"
+   ],
+   "tier": "1",
+   "desc": "long feather quill pen with a metal nib, a drop of ink on the tip"
+  },
+  {
+   "id": "signal-whistle",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Signal Whistle"
+   ],
+   "tier": "1",
+   "desc": "small brass whistle on a leather cord"
+  },
+  {
+   "id": "magnifying-glass",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Magnifying Glass"
+   ],
+   "tier": "1",
+   "desc": "round glass lens in a brass rim with a carved wooden handle"
+  },
+  {
+   "id": "map-case",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Case, Map or Scroll"
+   ],
+   "tier": "1",
+   "desc": "long leather tube with a brass cap and a shoulder strap"
+  },
+  {
+   "id": "bolt-case",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Case, Crossbow Bolt"
+   ],
+   "tier": "1",
+   "desc": "wooden case with a lid holding a row of crossbow bolts"
+  },
+  {
+   "id": "iron-pot",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Pot, Iron"
+   ],
+   "tier": "1",
+   "desc": "black cast-iron cooking pot with a wire handle"
+  },
+  {
+   "id": "fine-clothes",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Clothes, Fine"
+   ],
+   "tier": "1",
+   "desc": "folded velvet doublet in deep blue with gold buttons and a lace collar"
+  },
+  {
+   "id": "travelers-clothes",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Clothes, Traveler's"
+   ],
+   "tier": "1",
+   "desc": "sturdy hooded wool cloak over brown travel tunic and boots, neatly folded"
+  },
+  {
+   "id": "costume",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Costume"
+   ],
+   "tier": "1",
+   "desc": "jester-style costume with a bright patterned tunic and a feathered mask"
+  },
+  {
+   "id": "arcane-orb",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Orb"
+   ],
+   "tier": "1",
+   "desc": "smooth glass orb with swirling violet light inside, set on a small bronze claw stand"
+  },
+  {
+   "id": "arcane-crystal",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Crystal"
+   ],
+   "tier": "1",
+   "desc": "long clear quartz crystal point with a faint blue glow, wrapped in silver wire"
+  },
+  {
+   "id": "arcane-rod",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Rod"
+   ],
+   "tier": "1",
+   "desc": "short polished metal rod capped with a gem at each end"
+  },
+  {
+   "id": "wooden-staff",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Staff"
+   ],
+   "tier": "1",
+   "desc": "tall natural wooden staff with a gnarled top wrapped in leather and a few feathers"
+  },
+  {
+   "id": "yew-wand",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Yew Wand"
+   ],
+   "tier": "1",
+   "desc": "slender dark yew wand with bark still on the grip and a few tiny leaves at the tip"
+  },
+  {
+   "id": "mistletoe",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Sprig of Mistletoe"
+   ],
+   "tier": "1",
+   "desc": "sprig of mistletoe with pale white berries tied with a red string"
+  },
+  {
+   "id": "holy-amulet",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Amulet"
+   ],
+   "tier": "1",
+   "desc": "silver pendant on a chain, a radiant sun disc with a soft glow"
+  },
+  {
+   "id": "emblem",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Emblem"
+   ],
+   "tier": "1",
+   "desc": "bronze sunburst badge riveted on a small round leather shield strap"
+  },
+  {
+   "id": "reliquary-focus",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Reliquary"
+   ],
+   "tier": "1",
+   "desc": "small ornate gold box with glass windows and a tiny bone inside, carried on a chain"
+  },
+  {
+   "id": "carpenters-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Carpenter's Tools"
+   ],
+   "tier": "1",
+   "desc": "hand saw, wooden mallet and chisel laid together"
+  },
+  {
+   "id": "cobblers-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Cobbler's Tools"
+   ],
+   "tier": "1",
+   "desc": "boot on an iron last with a small hammer and awl"
+  },
+  {
+   "id": "jewelers-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Jeweler's Tools"
+   ],
+   "tier": "1",
+   "desc": "tiny pliers, loupe and a cut gemstone on a velvet cloth"
+  },
+  {
+   "id": "leatherworkers-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Leatherworker's Tools"
+   ],
+   "tier": "1",
+   "desc": "rolled leather with a curved knife, awl and waxed thread"
+  },
+  {
+   "id": "masons-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Mason's Tools"
+   ],
+   "tier": "1",
+   "desc": "brick trowel, stone chisel and a heavy mallet beside a cut stone"
+  },
+  {
+   "id": "potters-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Potter's Tools"
+   ],
+   "tier": "1",
+   "desc": "half-shaped clay pot on a small wheel with wire cutter and wooden ribs"
+  },
+  {
+   "id": "smiths-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Smith's Tools"
+   ],
+   "tier": "1",
+   "desc": "blacksmith hammer and tongs holding a glowing orange bar"
+  },
+  {
+   "id": "tinkers-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Tinker's Tools"
+   ],
+   "tier": "1",
+   "desc": "small open box of gears, springs, tiny screwdrivers and pliers"
+  },
+  {
+   "id": "weavers-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Weaver's Tools"
+   ],
+   "tier": "1",
+   "desc": "small hand loom with colourful threads and a wooden shuttle"
+  },
+  {
+   "id": "woodcarvers-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Woodcarver's Tools"
+   ],
+   "tier": "1",
+   "desc": "carving knives beside a half-carved wooden bird"
+  },
+  {
+   "id": "brewers-supplies",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Brewer's Supplies"
+   ],
+   "tier": "1",
+   "desc": "small wooden keg, hops and a copper funnel"
+  },
+  {
+   "id": "glassblowers-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Glassblower's Tools"
+   ],
+   "tier": "1",
+   "desc": "long iron blowpipe with a glowing molten glass bulb at its end"
+  },
+  {
+   "id": "calligraphers-supplies",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Calligrapher's Supplies"
+   ],
+   "tier": "1",
+   "desc": "set of fine brushes and quills beside an ink stone and a blank scroll"
+  },
+  {
+   "id": "cartographers-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Cartographer's Tools"
+   ],
+   "tier": "1",
+   "desc": "brass compass dividers, ruler and a rolled map with only coastline drawings"
+  },
+  {
+   "id": "navigators-tools",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Navigator's Tools"
+   ],
+   "tier": "1",
+   "desc": "brass sextant beside a compass rose dial"
+  },
+  {
+   "id": "disguise-kit",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Disguise Kit"
+   ],
+   "tier": "1",
+   "desc": "small open case of face paints, false beard and a hand mirror"
+  },
+  {
+   "id": "forgery-kit",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Forgery Kit"
+   ],
+   "tier": "1",
+   "desc": "wax seals, a small stamp, coloured inks and blank papers in a slim case"
+  },
+  {
+   "id": "healers-kit",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Healer's Kit"
+   ],
+   "tier": "1",
+   "desc": "leather satchel with rolled bandages, splints and small salve jars, a green cross-shaped leaf stitched on"
+  },
+  {
+   "id": "herbalism-kit",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Herbalism Kit"
+   ],
+   "tier": "1",
+   "desc": "mortar and pestle with dried herbs, small clippers and pouches"
+  },
+  {
+   "id": "poisoners-kit",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Poisoner's Kit"
+   ],
+   "tier": "1",
+   "desc": "dark leather case with tiny vials, a glass syringe and a skull-shaped stopper"
+  },
+  {
+   "id": "dice-set",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Dice"
+   ],
+   "tier": "1",
+   "desc": "handful of carved bone dice of different shapes in a small cup"
+  },
+  {
+   "id": "strategy-board",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Dragonchess"
+   ],
+   "tier": "1",
+   "desc": "layered three-tier game board with carved stone pieces"
+  },
+  {
+   "id": "playing-cards",
+   "kind": "tool",
+   "srd_items": 2,
+   "covers": [
+    "Playing Cards",
+    "Three-Dragon Ante"
+   ],
+   "tier": "1",
+   "desc": "fanned deck of cards with ornate patterned backs, faces hidden"
+  },
+  {
+   "id": "bagpipes",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Bagpipes"
+   ],
+   "tier": "1",
+   "desc": "tartan bag with three wooden drone pipes and a chanter"
+  },
+  {
+   "id": "dulcimer",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Dulcimer"
+   ],
+   "tier": "1",
+   "desc": "trapezoid wooden hammered dulcimer with many strings and two small mallets"
+  },
+  {
+   "id": "flute",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Flute"
+   ],
+   "tier": "1",
+   "desc": "long silver transverse flute"
+  },
+  {
+   "id": "lute",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Lute"
+   ],
+   "tier": "1",
+   "desc": "pear-shaped lute with a bent-back pegbox and rosette sound hole"
+  },
+  {
+   "id": "lyre",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Lyre"
+   ],
+   "tier": "1",
+   "desc": "small U-shaped wooden lyre with a crossbar and gut strings"
+  },
+  {
+   "id": "pan-flute",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Pan flute"
+   ],
+   "tier": "1",
+   "desc": "row of bound bamboo pipes of graded lengths"
+  },
+  {
+   "id": "shawm",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Shawm"
+   ],
+   "tier": "1",
+   "desc": "conical wooden double-reed horn flaring at the end"
+  },
+  {
+   "id": "viol",
+   "kind": "tool",
+   "srd_items": 1,
+   "covers": [
+    "Viol"
+   ],
+   "tier": "1",
+   "desc": "bowed string instrument like a small cello with a wooden bow"
+  },
+  {
+   "id": "flame-blade",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Flame Tongue"
+   ],
+   "tier": "2",
+   "desc": "longsword wreathed in flickering orange flame along the blade"
+  },
+  {
+   "id": "frost-blade",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Frost Brand"
+   ],
+   "tier": "2",
+   "desc": "pale steel longsword rimed in frost, cold mist curling off it"
+  },
+  {
+   "id": "vorpal-blade",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Vorpal Sword"
+   ],
+   "tier": "2",
+   "desc": "impossibly keen silver sword with a mirror edge, a thin bright line of light along it"
+  },
+  {
+   "id": "holy-blade",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Holy Avenger"
+   ],
+   "tier": "2",
+   "desc": "radiant white-gold longsword with a winged crossguard, golden light"
+  },
+  {
+   "id": "sun-hilt",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Sun Blade"
+   ],
+   "tier": "2",
+   "desc": "ornate golden hilt projecting a blade made of pure sunlight"
+  },
+  {
+   "id": "luck-blade",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Luck Blade"
+   ],
+   "tier": "2",
+   "desc": "elegant sword with a four-leaf motif crossguard and a soft green shimmer"
+  },
+  {
+   "id": "dancing-sword",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Dancing Sword"
+   ],
+   "tier": "2",
+   "desc": "longsword floating upright in the air on its own, faint swirl of wind"
+  },
+  {
+   "id": "defender-blade",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Defender"
+   ],
+   "tier": "2",
+   "desc": "broad sword with a shield-shaped crossguard and a pale blue glow"
+  },
+  {
+   "id": "soul-blade",
+   "kind": "weapon",
+   "srd_items": 2,
+   "covers": [
+    "Nine Lives Stealer",
+    "Sword of Life Stealing"
+   ],
+   "tier": "2",
+   "desc": "black steel sword with a bleeding-red glowing fuller and wisps of pale smoke"
+  },
+  {
+   "id": "sharpness-blade",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Sword of Sharpness"
+   ],
+   "tier": "2",
+   "desc": "slender gleaming sword with a razor glint on the edge"
+  },
+  {
+   "id": "wounding-blade",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Sword of Wounding"
+   ],
+   "tier": "2",
+   "desc": "cruel jagged sword with serrated edge, dark red"
+  },
+  {
+   "id": "dragon-slayer-blade",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Dragon Slayer"
+   ],
+   "tier": "2",
+   "desc": "longsword with a crossguard shaped like spread dragon wings and a scaled grip"
+  },
+  {
+   "id": "giant-slayer-axe",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Giant Slayer"
+   ],
+   "tier": "2",
+   "desc": "massive greataxe with a broad blade and a stone-coloured shimmer"
+  },
+  {
+   "id": "berserker-axe",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Berserker Axe"
+   ],
+   "tier": "2",
+   "desc": "brutal blood-red greataxe with a dark glow and bone handle"
+  },
+  {
+   "id": "thrower-hammer",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Dwarven Thrower"
+   ],
+   "tier": "2",
+   "desc": "heavy ornate warhammer with braided steel bands, flying in an arc"
+  },
+  {
+   "id": "thunder-maul",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Hammer of Thunderbolts"
+   ],
+   "tier": "2",
+   "desc": "huge maul crackling with lightning, storm-grey head"
+  },
+  {
+   "id": "disruption-mace",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Mace of Disruption"
+   ],
+   "tier": "2",
+   "desc": "flanged mace glowing with white holy light"
+  },
+  {
+   "id": "smiting-mace",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Mace of Smiting"
+   ],
+   "tier": "2",
+   "desc": "heavy steel mace with sharp flanges and a bright edge glow"
+  },
+  {
+   "id": "terror-mace",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Mace of Terror"
+   ],
+   "tier": "2",
+   "desc": "black spiked mace trailing dark smoke shaped like screaming faces"
+  },
+  {
+   "id": "oath-bow",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Oathbow"
+   ],
+   "tier": "2",
+   "desc": "elegant white-wood longbow with a glowing green string"
+  },
+  {
+   "id": "lightning-javelin",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Javelin of Lightning"
+   ],
+   "tier": "2",
+   "desc": "javelin wrapped in crackling blue lightning"
+  },
+  {
+   "id": "sea-trident",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Trident of Fish Command"
+   ],
+   "tier": "2",
+   "desc": "coral-encrusted trident with swirling water and a small fish"
+  },
+  {
+   "id": "venom-dagger",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Dagger of Venom"
+   ],
+   "tier": "2",
+   "desc": "black dagger dripping green venom"
+  },
+  {
+   "id": "speed-scimitar",
+   "kind": "weapon",
+   "srd_items": 1,
+   "covers": [
+    "Scimitar of Speed"
+   ],
+   "tier": "2",
+   "desc": "curved scimitar with motion streaks of wind behind it"
+  },
+  {
+   "id": "slaying-arrow",
+   "kind": "ammunition",
+   "srd_items": 1,
+   "covers": [
+    "Ammunition of Slaying"
+   ],
+   "tier": "2",
+   "desc": "single black arrow with a wicked barbed head and dark red fletching"
+  },
+  {
+   "id": "demon-plate",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Demon Armor"
+   ],
+   "tier": "2",
+   "desc": "black spiked plate armour with clawed gauntlets and a horned helm, red glow"
+  },
+  {
+   "id": "dwarven-plate",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Dwarven Plate"
+   ],
+   "tier": "2",
+   "desc": "thick stout plate armour with geometric engraving and gold trim"
+  },
+  {
+   "id": "elven-chain",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Elven Chain"
+   ],
+   "tier": "2",
+   "desc": "silvery fine chain shirt that shimmers like water, leaf-shaped edges"
+  },
+  {
+   "id": "dragon-scale",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Dragon Scale Mail"
+   ],
+   "tier": "2",
+   "desc": "armour of large overlapping crimson dragon scales"
+  },
+  {
+   "id": "invulnerable-plate",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Armor of Invulnerability"
+   ],
+   "tier": "2",
+   "desc": "heavy golden-steel plate armour with a faint protective shimmer"
+  },
+  {
+   "id": "ethereal-plate",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Plate Armor of Etherealness"
+   ],
+   "tier": "2",
+   "desc": "pale ghostly translucent plate armour, half fading"
+  },
+  {
+   "id": "adamantine-plate",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Adamantine Armor"
+   ],
+   "tier": "2",
+   "desc": "dark grey-black plate armour with a dull metallic sheen"
+  },
+  {
+   "id": "mithral-mail",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Mithral Armor"
+   ],
+   "tier": "2",
+   "desc": "bright silver featherlight chain armour with a cool glow"
+  },
+  {
+   "id": "animated-shield",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Animated Shield"
+   ],
+   "tier": "2",
+   "desc": "shield floating in the air by itself, glowing edge"
+  },
+  {
+   "id": "arrow-catching-shield",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Arrow-Catching Shield"
+   ],
+   "tier": "2",
+   "desc": "round shield with arrows stuck in it and a swirl drawing them in"
+  },
+  {
+   "id": "spellguard-shield",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Spellguard Shield"
+   ],
+   "tier": "2",
+   "desc": "tall kite shield with a shimmering violet ward across its face"
+  },
+  {
+   "id": "potion-invisibility",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Invisibility"
+   ],
+   "tier": "2",
+   "desc": "half-transparent bottle whose liquid fades into nothing"
+  },
+  {
+   "id": "potion-giant-strength",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Giant Strength"
+   ],
+   "tier": "2",
+   "desc": "heavy stone-grey jug-shaped bottle of murky brown liquid with a fist-shaped stopper"
+  },
+  {
+   "id": "potion-speed",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Speed"
+   ],
+   "tier": "2",
+   "desc": "narrow tilted bottle of electric yellow liquid with speed streaks"
+  },
+  {
+   "id": "potion-flying",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Flying"
+   ],
+   "tier": "2",
+   "desc": "pale sky-blue bottle with a feather-shaped stopper, floating slightly"
+  },
+  {
+   "id": "potion-resistance",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Resistance"
+   ],
+   "tier": "2",
+   "desc": "sturdy hexagonal bottle with a swirling liquid split in four colours"
+  },
+  {
+   "id": "potion-water-breathing",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Water Breathing"
+   ],
+   "tier": "2",
+   "desc": "sea-green bottle with bubbles rising and a shell stopper"
+  },
+  {
+   "id": "potion-climbing",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Climbing"
+   ],
+   "tier": "2",
+   "desc": "brown-amber bottle with a vine wrapped round it"
+  },
+  {
+   "id": "potion-growth",
+   "kind": "potion",
+   "srd_items": 2,
+   "covers": [
+    "Potion of Growth",
+    "Potion of Diminution"
+   ],
+   "tier": "2",
+   "desc": "pair of bottles, one huge and one tiny, matching purple liquid"
+  },
+  {
+   "id": "potion-gaseous-form",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Gaseous Form"
+   ],
+   "tier": "2",
+   "desc": "cloudy grey bottle leaking wisps of mist from the stopper"
+  },
+  {
+   "id": "potion-heroism",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Heroism"
+   ],
+   "tier": "2",
+   "desc": "bright gold bottle with a lion-head stopper"
+  },
+  {
+   "id": "potion-mind",
+   "kind": "potion",
+   "srd_items": 2,
+   "covers": [
+    "Potion of Mind Reading",
+    "Potion of Clairvoyance"
+   ],
+   "tier": "2",
+   "desc": "violet bottle with a glowing eye pattern swirling in the liquid"
+  },
+  {
+   "id": "potion-animal-friendship",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Potion of Animal Friendship"
+   ],
+   "tier": "2",
+   "desc": "leaf-green bottle with a paw-shaped stopper"
+  },
+  {
+   "id": "love-philter",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Philter of Love"
+   ],
+   "tier": "2",
+   "desc": "rose-pink heart-shaped bottle with a ribbon"
+  },
+  {
+   "id": "oil-etherealness",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Oil of Etherealness"
+   ],
+   "tier": "2",
+   "desc": "pale translucent oil flask that seems to fade at the edges"
+  },
+  {
+   "id": "oil-sharpness",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Oil of Sharpness"
+   ],
+   "tier": "2",
+   "desc": "slim silver flask with a gleaming blade-shaped stopper"
+  },
+  {
+   "id": "oil-slipperiness",
+   "kind": "potion",
+   "srd_items": 1,
+   "covers": [
+    "Oil of Slipperiness"
+   ],
+   "tier": "2",
+   "desc": "slick black oil flask with drips sliding down"
+  },
+  {
+   "id": "staff-archmage",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of the Magi"
+   ],
+   "tier": "2",
+   "desc": "tall ornate staff topped with a ring of floating gems and starlight"
+  },
+  {
+   "id": "staff-power",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of Power"
+   ],
+   "tier": "2",
+   "desc": "heavy metal-shod staff with a crackling crystal crown"
+  },
+  {
+   "id": "staff-fire",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of Fire"
+   ],
+   "tier": "2",
+   "desc": "dark red staff with a burning ember head"
+  },
+  {
+   "id": "staff-frost",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of Frost"
+   ],
+   "tier": "2",
+   "desc": "pale blue staff with an icicle head and frost along its length"
+  },
+  {
+   "id": "staff-healing",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of Healing"
+   ],
+   "tier": "2",
+   "desc": "white wood staff topped with a soft green-gold glowing flower"
+  },
+  {
+   "id": "staff-woodlands",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of the Woodlands"
+   ],
+   "tier": "2",
+   "desc": "living oak staff sprouting leaves and small branches"
+  },
+  {
+   "id": "staff-python",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of the Python"
+   ],
+   "tier": "2",
+   "desc": "staff carved as a coiled green snake with gleaming eyes"
+  },
+  {
+   "id": "staff-insects",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of Swarming Insects"
+   ],
+   "tier": "2",
+   "desc": "staff with a hive-like head and a small cloud of buzzing insects"
+  },
+  {
+   "id": "staff-storm",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of Thunder and Lightning"
+   ],
+   "tier": "2",
+   "desc": "steel-banded staff with forked lightning crackling at its tip"
+  },
+  {
+   "id": "staff-withering",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of Withering"
+   ],
+   "tier": "2",
+   "desc": "twisted grey dead-wood staff with brittle crumbling tip"
+  },
+  {
+   "id": "staff-charming",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of Charming"
+   ],
+   "tier": "2",
+   "desc": "slim rosewood staff topped with a rose-coloured crystal heart"
+  },
+  {
+   "id": "staff-striking",
+   "kind": "staff",
+   "srd_items": 1,
+   "covers": [
+    "Staff of Striking"
+   ],
+   "tier": "2",
+   "desc": "iron-capped quarterstaff with a force shockwave at one end"
+  },
+  {
+   "id": "wand-fireballs",
+   "kind": "wand",
+   "srd_items": 1,
+   "covers": [
+    "Wand of Fireballs"
+   ],
+   "tier": "2",
+   "desc": "red wand with a small fire orb at its tip"
+  },
+  {
+   "id": "wand-lightning",
+   "kind": "wand",
+   "srd_items": 1,
+   "covers": [
+    "Wand of Lightning Bolts"
+   ],
+   "tier": "2",
+   "desc": "jagged silver wand with blue lightning arcing at its tip"
+  },
+  {
+   "id": "wand-missiles",
+   "kind": "wand",
+   "srd_items": 1,
+   "covers": [
+    "Wand of Magic Missiles"
+   ],
+   "tier": "2",
+   "desc": "slim wand trailing three small glowing violet darts"
+  },
+  {
+   "id": "wand-web",
+   "kind": "wand",
+   "srd_items": 1,
+   "covers": [
+    "Wand of Web"
+   ],
+   "tier": "2",
+   "desc": "grey wand with sticky silk threads hanging from its tip"
+  },
+  {
+   "id": "wand-wonder",
+   "kind": "wand",
+   "srd_items": 1,
+   "covers": [
+    "Wand of Wonder"
+   ],
+   "tier": "2",
+   "desc": "twisted multicoloured wand spraying butterflies and sparks"
+  },
+  {
+   "id": "wand-polymorph",
+   "kind": "wand",
+   "srd_items": 1,
+   "covers": [
+    "Wand of Polymorph"
+   ],
+   "tier": "2",
+   "desc": "wand with a shimmering tip turning into a small frog"
+  },
+  {
+   "id": "wand-war-mage",
+   "kind": "wand",
+   "srd_items": 3,
+   "covers": [
+    "Wand of the War Mage +1",
+    "Wand of the War Mage +2",
+    "Wand of the War Mage +3"
+   ],
+   "tier": "2",
+   "desc": "steel-capped battle wand with a crystal tip and a leather grip"
+  },
+  {
+   "id": "immovable-rod",
+   "kind": "rod",
+   "srd_items": 1,
+   "covers": [
+    "Immovable Rod"
+   ],
+   "tier": "2",
+   "desc": "plain iron rod with a single button, hanging fixed in mid-air"
+  },
+  {
+   "id": "rod-lordly-might",
+   "kind": "rod",
+   "srd_items": 1,
+   "covers": [
+    "Rod of Lordly Might"
+   ],
+   "tier": "2",
+   "desc": "heavy flanged sceptre-mace with several hidden blades and studs"
+  },
+  {
+   "id": "rod-absorption",
+   "kind": "rod",
+   "srd_items": 1,
+   "covers": [
+    "Rod of Absorption"
+   ],
+   "tier": "2",
+   "desc": "dark rod with a swirling vortex gem pulling in light"
+  },
+  {
+   "id": "rod-rulership",
+   "kind": "rod",
+   "srd_items": 1,
+   "covers": [
+    "Rod of Rulership"
+   ],
+   "tier": "2",
+   "desc": "golden sceptre topped with a crown motif"
+  },
+  {
+   "id": "ring-three-wishes",
+   "kind": "ring",
+   "srd_items": 1,
+   "covers": [
+    "Ring of Three Wishes"
+   ],
+   "tier": "2",
+   "desc": "gold ring set with three glowing star gems"
+  },
+  {
+   "id": "ring-invisibility",
+   "kind": "ring",
+   "srd_items": 1,
+   "covers": [
+    "Ring of Invisibility"
+   ],
+   "tier": "2",
+   "desc": "plain gold band half-faded into transparency"
+  },
+  {
+   "id": "ring-protection",
+   "kind": "ring",
+   "srd_items": 1,
+   "covers": [
+    "Ring of Protection"
+   ],
+   "tier": "2",
+   "desc": "silver ring with a small shield-shaped stone and a faint glow"
+  },
+  {
+   "id": "ring-regeneration",
+   "kind": "ring",
+   "srd_items": 1,
+   "covers": [
+    "Ring of Regeneration"
+   ],
+   "tier": "2",
+   "desc": "green-gold ring with a vine pattern and a red stone"
+  },
+  {
+   "id": "ring-shooting-stars",
+   "kind": "ring",
+   "srd_items": 1,
+   "covers": [
+    "Ring of Shooting Stars"
+   ],
+   "tier": "2",
+   "desc": "dark ring with glittering tiny stars streaming off it"
+  },
+  {
+   "id": "ring-ram",
+   "kind": "ring",
+   "srd_items": 1,
+   "covers": [
+    "Ring of the Ram"
+   ],
+   "tier": "2",
+   "desc": "heavy ring shaped like ram horns curling around"
+  },
+  {
+   "id": "ring-spell-storing",
+   "kind": "ring",
+   "srd_items": 1,
+   "covers": [
+    "Ring of Spell Storing"
+   ],
+   "tier": "2",
+   "desc": "ring with a glowing violet gem swirling with trapped energy"
+  },
+  {
+   "id": "ring-warmth",
+   "kind": "ring",
+   "srd_items": 1,
+   "covers": [
+    "Ring of Warmth"
+   ],
+   "tier": "2",
+   "desc": "copper ring with a small ember glow"
+  },
+  {
+   "id": "ring-water-walking",
+   "kind": "ring",
+   "srd_items": 1,
+   "covers": [
+    "Ring of Water Walking"
+   ],
+   "tier": "2",
+   "desc": "blue ring with tiny ripples beneath it"
+  },
+  {
+   "id": "ring-elemental",
+   "kind": "ring",
+   "srd_items": 2,
+   "covers": [
+    "Ring of Elemental Command",
+    "Ring of Djinni Summoning"
+   ],
+   "tier": "2",
+   "desc": "ring with a gem swirling with fire, water, air and stone"
+  },
+  {
+   "id": "bag-of-holding",
+   "kind": "wondrous",
+   "srd_items": 2,
+   "covers": [
+    "Bag of Holding",
+    "Handy Haversack"
+   ],
+   "tier": "2",
+   "desc": "plain cloth bag whose opening shows a starry void inside"
+  },
+  {
+   "id": "bag-of-tricks",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Bag of Tricks"
+   ],
+   "tier": "2",
+   "desc": "furry grey bag with a small fuzzy ball poking out"
+  },
+  {
+   "id": "bag-of-beans",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Bag of Beans"
+   ],
+   "tier": "2",
+   "desc": "small sack spilling large speckled magical beans"
+  },
+  {
+   "id": "cloak-displacement",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Cloak of Displacement"
+   ],
+   "tier": "2",
+   "desc": "dark cloak with shimmering doubled blurry outline"
+  },
+  {
+   "id": "cloak-bat",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Cloak of the Bat"
+   ],
+   "tier": "2",
+   "desc": "black leathery cloak with scalloped bat-wing edges"
+  },
+  {
+   "id": "cloak-manta",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Cloak of the Manta Ray"
+   ],
+   "tier": "2",
+   "desc": "sea-blue cloak shaped like a manta ray"
+  },
+  {
+   "id": "cloak-elven",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Cloak of Elvenkind"
+   ],
+   "tier": "2",
+   "desc": "green-grey hooded cloak that blends into forest leaves"
+  },
+  {
+   "id": "cloak-protection",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Cloak of Protection"
+   ],
+   "tier": "2",
+   "desc": "deep blue cloak with a silver clasp and soft glow"
+  },
+  {
+   "id": "boots-speed",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Boots of Speed"
+   ],
+   "tier": "2",
+   "desc": "sleek red boots with motion streaks"
+  },
+  {
+   "id": "winged-boots",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Winged Boots"
+   ],
+   "tier": "2",
+   "desc": "leather boots with small white feathered wings at the heels"
+  },
+  {
+   "id": "spider-slippers",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Slippers of Spider Climbing"
+   ],
+   "tier": "2",
+   "desc": "soft black slippers with fine spider-web pattern and sticky silk"
+  },
+  {
+   "id": "horn-blasting",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Horn of Blasting"
+   ],
+   "tier": "2",
+   "desc": "brass horn with a sound blast shockwave"
+  },
+  {
+   "id": "warrior-horns",
+   "kind": "wondrous",
+   "srd_items": 4,
+   "covers": [
+    "Brass Horn of Valhalla",
+    "Bronze Horn of Valhalla",
+    "Iron Horn of Valhalla",
+    "Silver Horn of Valhalla"
+   ],
+   "tier": "2",
+   "desc": "curved war horn with metal bands and ghostly warrior spirits rising from it"
+  },
+  {
+   "id": "fireball-necklace",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Necklace of Fireballs"
+   ],
+   "tier": "2",
+   "desc": "necklace strung with glowing orange fire beads"
+  },
+  {
+   "id": "prayer-beads",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Necklace of Prayer Beads"
+   ],
+   "tier": "2",
+   "desc": "string of polished beads with several bright gem beads"
+  },
+  {
+   "id": "ioun-stones",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Ioun Stone"
+   ],
+   "tier": "2",
+   "desc": "small coloured gemstones orbiting in a ring"
+  },
+  {
+   "id": "void-sphere",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Sphere of Annihilation"
+   ],
+   "tier": "2",
+   "desc": "perfect black sphere absorbing light around its edge"
+  },
+  {
+   "id": "force-cube",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Cube of Force"
+   ],
+   "tier": "2",
+   "desc": "small ivory cube with glowing faces and a translucent force box around it"
+  },
+  {
+   "id": "gate-cube",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Cubic Gate"
+   ],
+   "tier": "2",
+   "desc": "carnelian cube with each face showing a different glowing portal"
+  },
+  {
+   "id": "tiny-fortress",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Instant Fortress"
+   ],
+   "tier": "2",
+   "desc": "small iron cube unfolding into a miniature tower"
+  },
+  {
+   "id": "iron-flask",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Iron Flask"
+   ],
+   "tier": "2",
+   "desc": "black iron flask with a brass stopper and a trapped glow"
+  },
+  {
+   "id": "fire-bottle",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Efreeti Bottle"
+   ],
+   "tier": "2",
+   "desc": "brass bottle with flames and smoke curling from its lead stopper"
+  },
+  {
+   "id": "water-decanter",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Decanter of Endless Water"
+   ],
+   "tier": "2",
+   "desc": "stoppered flask with a geyser of water bursting out"
+  },
+  {
+   "id": "smoke-bottle",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Eversmoking Bottle"
+   ],
+   "tier": "2",
+   "desc": "smoky glass bottle pouring thick grey smoke"
+  },
+  {
+   "id": "illusion-deck",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Deck of Illusions"
+   ],
+   "tier": "2",
+   "desc": "deck of cards with a shimmering illusion rising above the top card"
+  },
+  {
+   "id": "fate-deck",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Mysterious Deck"
+   ],
+   "tier": "2",
+   "desc": "ornate deck of cards with glowing ivory backs and swirling light"
+  },
+  {
+   "id": "star-robe",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Robe of Stars"
+   ],
+   "tier": "2",
+   "desc": "dark blue robe sprinkled with glowing stars"
+  },
+  {
+   "id": "eye-robe",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Robe of Eyes"
+   ],
+   "tier": "2",
+   "desc": "robe covered in open eye patterns"
+  },
+  {
+   "id": "prism-robe",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Robe of Scintillating Colors"
+   ],
+   "tier": "2",
+   "desc": "robe rippling with shifting rainbow colours"
+  },
+  {
+   "id": "useful-robe",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Robe of Useful Items"
+   ],
+   "tier": "2",
+   "desc": "robe covered in cloth patches shaped like tools"
+  },
+  {
+   "id": "archmage-robe",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Robe of the Archmagi"
+   ],
+   "tier": "2",
+   "desc": "long rich robe with ornate embroidery and a faint aura"
+  },
+  {
+   "id": "brilliance-helm",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Helm of Brilliance"
+   ],
+   "tier": "2",
+   "desc": "gleaming helm studded with diamonds, rubies and opals"
+  },
+  {
+   "id": "giant-belt",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Belt of Giant Strength"
+   ],
+   "tier": "2",
+   "desc": "thick wide belt with a huge stone buckle"
+  },
+  {
+   "id": "ogre-gauntlets",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Gauntlets of Ogre Power"
+   ],
+   "tier": "2",
+   "desc": "oversized iron gauntlets with knuckle spikes"
+  },
+  {
+   "id": "life-trap-mirror",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Mirror of Life Trapping"
+   ],
+   "tier": "2",
+   "desc": "tall ornate mirror with faint figures trapped in the glass"
+  },
+  {
+   "id": "dragon-orb",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Dragon Orb"
+   ],
+   "tier": "2",
+   "desc": "large crystal orb with a swirling dragon shape inside"
+  },
+  {
+   "id": "planar-well",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Well of Many Worlds"
+   ],
+   "tier": "2",
+   "desc": "black cloth circle opening into a swirling portal"
+  },
+  {
+   "id": "horseshoes-pair",
+   "kind": "wondrous",
+   "srd_items": 2,
+   "covers": [
+    "Horseshoes of Speed",
+    "Horseshoes of a Zephyr"
+   ],
+   "tier": "2",
+   "desc": "pair of silver horseshoes with wind streaks"
+  },
+  {
+   "id": "figurine-animal",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Figurine of Wondrous Power"
+   ],
+   "tier": "2",
+   "desc": "small carved onyx statue of an animal with a faint glow"
+  },
+  {
+   "id": "tome",
+   "kind": "wondrous",
+   "srd_items": 7,
+   "covers": [
+    "Manual of Bodily Health",
+    "Manual of Gainful Exercise",
+    "Manual of Golems",
+    "Manual of Quickness of Action",
+    "Tome of Clear Thought",
+    "Tome of Leadership and Influence",
+    "Tome of Understanding"
+   ],
+   "tier": "2",
+   "desc": "heavy ornate tome with glowing gem on its cover and gold clasps"
+  },
+  {
+   "id": "glue-solvent",
+   "kind": "wondrous",
+   "srd_items": 2,
+   "covers": [
+    "Sovereign Glue",
+    "Universal Solvent"
+   ],
+   "tier": "2",
+   "desc": "small alabaster jar with a thick glowing liquid"
+  },
+  {
+   "id": "pigments",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Marvelous Pigments"
+   ],
+   "tier": "2",
+   "desc": "open wooden box of bright paint pots with a brush, colours glowing"
+  },
+  {
+   "id": "necklace-adaptation",
+   "kind": "wondrous",
+   "srd_items": 1,
+   "covers": [
+    "Necklace of Adaptation"
+   ],
+   "tier": "2",
+   "desc": "silver chain with a small bubble of air around it"
+  },
+  {
+   "id": "saddle",
+   "kind": "gear",
+   "srd_items": 3,
+   "covers": [
+    "Saddle, Riding",
+    "Saddle, Military",
+    "Saddle, Exotic"
+   ],
+   "tier": "tack",
+   "desc": "leather riding saddle with stirrups and a raised pommel"
+  },
+  {
+   "id": "bit-and-bridle",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Bit and Bridle"
+   ],
+   "tier": "tack",
+   "desc": "leather bridle with reins and a steel bit"
+  },
+  {
+   "id": "saddlebags",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Saddlebags"
+   ],
+   "tier": "tack",
+   "desc": "pair of buckled leather saddlebags joined by a strap"
+  },
+  {
+   "id": "barding",
+   "kind": "armour",
+   "srd_items": 1,
+   "covers": [
+    "Barding"
+   ],
+   "tier": "tack",
+   "desc": "horse armour of plates and chain draped over a wooden stand, with a face plate"
+  },
+  {
+   "id": "feed",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Feed"
+   ],
+   "tier": "tack",
+   "desc": "burlap sack of oats with a small scoop"
+  },
+  {
+   "id": "cart",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Cart"
+   ],
+   "tier": "tack",
+   "desc": "two-wheeled wooden hand cart with shafts"
+  },
+  {
+   "id": "wagon",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Wagon"
+   ],
+   "tier": "tack",
+   "desc": "four-wheeled covered wagon with a canvas top"
+  },
+  {
+   "id": "coach",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Carriage"
+   ],
+   "tier": "tack",
+   "desc": "enclosed four-wheeled carriage with lacquered doors and lanterns"
+  },
+  {
+   "id": "war-chariot",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Chariot"
+   ],
+   "tier": "tack",
+   "desc": "light two-wheeled war chariot with bronze front"
+  },
+  {
+   "id": "cargo-sled",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Sled"
+   ],
+   "tier": "tack",
+   "desc": "wooden sled with curved runners and a lashed load"
+  },
+  {
+   "id": "rowing-boat",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Rowboat"
+   ],
+   "tier": "tack",
+   "desc": "small wooden rowboat with two oars"
+  },
+  {
+   "id": "keelboat",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Keelboat"
+   ],
+   "tier": "tack",
+   "desc": "flat river keelboat with a small cabin and a single mast"
+  },
+  {
+   "id": "sailing-ship",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Sailing Ship"
+   ],
+   "tier": "tack",
+   "desc": "three-masted sailing ship with full sails"
+  },
+  {
+   "id": "oared-longship",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Longship"
+   ],
+   "tier": "tack",
+   "desc": "long narrow ship with a single square sail and a row of shields along its side"
+  },
+  {
+   "id": "galley",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Galley"
+   ],
+   "tier": "tack",
+   "desc": "long oared galley with banks of oars and a ram at the prow"
+  },
+  {
+   "id": "warship",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Warship"
+   ],
+   "tier": "tack",
+   "desc": "heavy fighting ship with high castles fore and aft and oars"
+  },
+  {
+   "id": "sky-ship",
+   "kind": "gear",
+   "srd_items": 1,
+   "covers": [
+    "Airship"
+   ],
+   "tier": "tack",
+   "desc": "wooden flying ship held up by a large gas balloon and propellers"
+  }
+ ]
+}

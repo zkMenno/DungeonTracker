@@ -110,8 +110,13 @@ const KINDS = ['weapon', 'armour', 'ammunition', 'potion', 'ring', 'wand', 'staf
 ok('families cover every kind the job names', KINDS.every(k => Object.values(itFam).some(f => f.kind === k)) && Object.values(itFam).every(f => KINDS.includes(f.kind)), KINDS.filter(k => !Object.values(itFam).some(f => f.kind === k)));
 const RAR = ['mundane', 'common', 'uncommon', 'rare', 'very-rare', 'legendary', 'artifact', 'varies'];
 ok('rarities: the six plus mundane and varies, each magic one with a colour', JSON.stringify(Object.keys(IT.rarity || {}).sort()) === JSON.stringify(RAR.slice().sort()) && RAR.filter(r => r !== 'mundane').every(r => /^#[0-9A-F]{6}$/i.test(IT.rarity[r].col)) && IT.rarity.mundane.col === null);
-const badRow = Object.entries(itRows).filter(([, r]) => !RAR.includes(r.r) || (r.m && !(IT.marks || {})[r.m]) || (r.c && !/^#[0-9A-F]{6}$/i.test(r.c)) || Object.keys(r).some(k => !['f', 'r', 'm', 'c'].includes(k)));
-ok('every item row well formed (known rarity and mark, hex colour)', badRow.length === 0, badRow.map(([n]) => n));
+const badRow = Object.entries(itRows).filter(([, r]) => !RAR.includes(r.r) || (r.m && !(IT.marks || {})[r.m]) || (r.c && !/^#[0-9A-F]{6}$/i.test(r.c)) || (r.a && !/^[a-z0-9-]{1,40}$/.test(r.a)) || Object.keys(r).some(k => !['f', 'r', 'm', 'c', 'a'].includes(k)));
+ok('every item row well formed (known rarity and mark, hex colour, own painting a slug)', badRow.length === 0, badRow.map(([n]) => n));
+// #506: the +1/+2/+3 marks keep the no-runes rule (glowing studs), and every own painting (a) is a brief in dm-library.json
+ok('no mark asks for runes', Object.values(IT.marks || {}).every(m => !/\brunes?\b/i.test(m.words)), Object.keys(IT.marks || {}).filter(k => /\brunes?\b/i.test(IT.marks[k].words)));
+{ const briefs = new Set(JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'data', 'art', 'dm-library.json'), 'utf8')).items.map(b => b.id));
+  const lost = Object.entries(itRows).filter(([, r]) => r.a && !briefs.has(r.a)).map(([n]) => n);
+  ok('every own painting names a brief in data/art/dm-library.json', !lost.length, lost); }
 ok('magic items carry their rarity (every SRD magic item is above mundane)', read('data/items.json').items.filter(i => i.k === 'magic').every(i => itRows[i.n] && itRows[i.n].r !== 'mundane'));
 ok('every magic potion has its own liquid colour', read('data/items.json').items.filter(i => i.k === 'potion' && itRows[i.n].f === 'potion').every(i => itRows[i.n].c), read('data/items.json').items.filter(i => i.k === 'potion' && itRows[i.n].f === 'potion' && !itRows[i.n].c).map(i => i.n));
 ok('item style is the base style worded for an object', IT.style === P.style.replace(/creature/g, 'item'));
