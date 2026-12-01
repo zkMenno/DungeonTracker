@@ -673,6 +673,7 @@
       "syncFightBig": "Enemies: the fight is too big to keep on the account (it stays on the device)",
       "away": "Enemies: a second browser tab on the same table (the fight runs in the other tab)",
       "useHere": "Enemies: button that moves the fight to this tab",
+      "useWait": "Enemies: after Use here, while the other tab finishes its save",
       "rechargeBack": "Text: {name} is back (rolled {n}).",
       "rechargeNot": "Text: {name} stays spent (rolled {n}).",
       "legTitle": "Text: Legendary actions",

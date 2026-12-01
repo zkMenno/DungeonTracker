@@ -10,7 +10,7 @@
 //     another tab", Use here moves the fight); P1, it never sends the first tab's unsent hit (it was counted twice);
 //     P2, when the holding tab closes with an unsent hit a waiting tab takes over, the hit lands once and live HP
 //     shows; a failed save waits (backoff), not every 0.4 s; an old flag without an owner is sent by one tab.
-// Screenshots: fightsaves-screen.png, fightsaves-tab-holder.png and fightsaves-tab-away.png in $OUT.
+// Screenshots: fightsaves-screen.png, fightsaves-tab-holder.png, fightsaves-tab-away.png and fightsaves-tab-wait.png in $OUT.
 // Run: node tools/test/web/e2e-fightsaves.js [server URL], or through bash tools/verify.sh e2e-fightsaves.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '/tmp';
@@ -156,9 +156,12 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
     // ── 5. One DM tab per table (#504; Menno, 2 Dec): a second tab on the same table waits, Use here moves the fight ─
     const clean = p => watch.until(p, () => { const st = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'); return !Object.values(st.f || {}).some(x => x.dirty); }, undefined, 15000);
     const rows = p => p.evaluate(() => [...document.querySelectorAll('.foerow .foehp')].map(x => x.textContent.trim()));
-    const away = p => p.waitForSelector('#foeuse', { timeout: 15000 }).then(() => true, () => false);
+    const away = p => p.waitForSelector('#foeuse, #foewait', { timeout: 15000 }).then(() => true, () => false);
     const holding = p => p.waitForFunction(() => document.querySelectorAll('.foerow').length === 3 && !document.querySelector('#foeuse'), null, { timeout: 15000 }).then(() => true, () => false);
-    const hit = async (p, i, n) => { await p.evaluate(i => document.querySelectorAll('.foerow .foehead')[i].click(), i); await p.fill('#foeamt', String(n)); await p.click('[data-foehurt]'); };
+    const hit = async (p, i, n) => {   // opens row i (a tap on an open row closes it), then deals n
+      await p.evaluate(i => document.querySelectorAll('.foerow .foehead')[i].click(), i);
+      if (!await p.$('#foeamt')) await p.evaluate(i => document.querySelectorAll('.foerow .foehead')[i].click(), i);
+      await p.fill('#foeamt', String(n)); await p.click('[data-foehurt]'); };
     await dmTab(d, 'combat'); ok('#504: Tab A holds Table 1', await holding(d));
     await d2.goto(B + '/dm.html?table=' + tid); await d2.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d2, 'combat');
     ok('#504: Tab B on the same table says it is open in another tab (no enemy rows, a Use here button)', await away(d2) && !(await rows(d2)).length, await rows(d2));
@@ -173,22 +176,37 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
     const t5b = d2.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST');
     await hit(d2, 0, 1);
     ok('#504: Tab B\'s hit after Use here is saved once', (await t5b).status() === 200 && await hpOf('gobc1') === g1 - 3, await hpOf('gobc1'));
-    await clean(d2); await d.click('#foeuse'); ok('#504: Use here back to Tab A', await holding(d) && await away(d2));
+    await clean(d2);
+    // Use here while the holder's save is on its way (review, 2 Dec): the fight moves only once that save has landed,
+    // so a late save can't undo the new tab's hits
+    let letSave; const held5 = new Promise(res => { letSave = res; });
+    await d2.route('**/api/foes/fight', async r => { if (r.request().method() !== 'POST') return r.continue(); await held5; r.continue(); });
+    const t5c = d2.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST');
+    const g5 = await hpOf('gobc1'); await hit(d2, 0, 2); await d2.waitForRequest(r => /\/api\/foes\/fight$/.test(r.url()) && r.method() === 'POST');
+    await d.click('#foeuse'); await watch.still(d); await watch.still(d2);
+    ok('#504: Use here while Tab B\'s save is on its way: Tab A waits and says so, Tab B takes no more hits', !!(await d.$('#foewait')) && !(await rows(d)).length && !(await rows(d2)).length, { a: await rows(d), b: await rows(d2) });
+    await d.screenshot({ path: OUT + '/fightsaves-tab-wait.png' });
+    letSave(); await t5c; await d2.unroute('**/api/foes/fight');
+    ok('#504: …the save lands, then the fight moves to Tab A', await holding(d) && await away(d2));
+    const t5d = d.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST');
+    await hit(d, 0, 1); await t5d; await clean(d);
+    ok('#504: …and both hits count once (Tab B\'s 2, Tab A\'s 1)', await hpOf('gobc1') === g5 - 3, [g5, await hpOf('gobc1')]);
 
     // ── 6. Probe P1 (#504, batch c review): a second tab opening the table doesn't send Tab A's unsent hit ───────
     // Tab A deals 4 and its save gets a 503; Tab B opens the same table. Before, B took the entry over and sent it,
     // then A resent its own copy on the old base: the goblin lost 8. Now B waits; A's retry (after its backoff) lands it.
     await clean(d); const p1g = await hpOf('gobc1');
     await d.route('**/api/foes/fight', r => r.request().method() === 'POST' ? r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }) : r.continue());
-    let p1Tries = 0; d.on('request', r => { if (/\/api\/foes\/fight$/.test(r.url()) && r.method() === 'POST') p1Tries++; });
+    const p1At = []; d.on('request', r => { if (/\/api\/foes\/fight$/.test(r.url()) && r.method() === 'POST') p1At.push(Date.now()); });
     const p1Fail = d.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST');
     await hit(d, 0, 4);
     ok('P1: Tab A\'s 4 damage on Goblin 1 gets a 503 (stays unsent)', (await p1Fail).status() === 503);
     const p1B = []; d2.on('request', r => { if (/\/api\/foes\/fight$/.test(r.url()) && r.method() === 'POST') p1B.push(r.postDataJSON().table); });
     await d2.goto(B + '/dm.html?table=' + tid); await d2.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d2, 'combat');
     ok('P1: Tab B opening the table waits (open in another tab)', await away(d2)); await watch.still(d2);
-    await d.waitForTimeout(3000);   // a window long enough to tell 0.4 s retries from the backoff's first 5 s
-    ok('P1: while its save fails Tab A waits between tries (backoff), not every 0.4 s', p1Tries <= 3, p1Tries);
+    await d.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST', { timeout: 20000 }).catch(() => null);   // its next try
+    const gap = p1At.length > 1 ? p1At[1] - p1At[0] : 0;
+    ok('P1: while its save fails Tab A waits between tries (backoff ~5 s), not every 0.4 s', gap >= 3000, p1At.map(t => t - p1At[0]));
     const p1Ok = d.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST' && r.status() === 200, { timeout: 30000 }).catch(() => null);
     await d.unroute('**/api/foes/fight');
     await p1Ok; await clean(d);
@@ -201,7 +219,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
     // device show live.
     const d3 = await page();
     await d3.goto(B + '/dm.html?table=' + tid); await d3.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d3, 'combat');
-    await away(d3); await d3.click('#foeuse'); ok('P2: a third tab takes the fight', await holding(d3) && await away(d) && await away(d2));
+    await away(d3); await d3.click('#foeuse'); ok('P2: a third tab takes the fight with Use here (not the tab waiting longer)', await holding(d3) && await away(d) && await away(d2));
     await clean(d3); const p2g2 = await hpOf('gobc2');
     await d3.route('**/api/foes/fight', r => r.request().method() === 'POST' ? r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }) : r.continue());
     const p2Fail = d3.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST');

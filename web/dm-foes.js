@@ -197,7 +197,7 @@
   function ensure(){
     const tid = H.table() || '';
     if (S.fight && S.tid === tid) return;
-    S.tid = tid; S.away = false; S.busy = false; S.open = ''; S.form = null; S.last = {}; S.mode = {}; S.ask = ''; S.msg = '';
+    S.tid = tid; S.away = false; S.asked = false; S.busy = false; S.open = ''; S.form = null; S.last = {}; S.mode = {}; S.ask = ''; S.msg = '';
     S.gs = { open: false, pick: {}, ab: S.gs.ab, dc: S.gs.dc, res: {}, err: '' }; S.cond = ''; S.info = '';
     if (!S.libRead) {
       S.libRead = true; const l = getJ('dm-foes-lib'); S.lib = (Array.isArray(l) ? l : []).slice(0, MAX_LIB * 2).map(cleanType).filter(Boolean);   // up to 120: types that didn't fit on a full account list stay here
@@ -209,7 +209,7 @@
   }
   const savePrefs = () => H.store.set('dm-foes-prefs', JSON.stringify({ hid: S.hid, each: S.each, rollHp: S.rollHp }));
   const saveLib = () => { SY.stamp(); H.store.set('dm-foes-lib', JSON.stringify(S.lib)); SY.libSoon(); };
-  const saveFight = () => { if (!S.tid || S.away) return;   // a tab following another (#504) never writes the fight
+  const saveFight = () => { if (!S.tid || S.away || !SY.holds(S.tid)) return;   // only the tab holding the table writes its fight (#504)
     H.store.set(fightKey(), JSON.stringify(S.fight)); SY.fightChanged(S.tid); };
 
   // ── On the account (phase 3, 11 Nov; server: server/pb_hooks/foes.pb.js) ──────────────────────────────────────
@@ -342,14 +342,21 @@
     // follows this device's copy as the holder writes it (S.away). Two tabs each sending their own copy of one fight
     // counted hits twice or lost them (three reviews), so two never do. The holder closing hands the lock to the
     // waiting tab, which takes over any unsent change (under the closed tab's `s`). Use here asks the holder to finish
-    // its save and let go (BroadcastChannel), and takes the lock after 5 s if it doesn't answer. Browsers without
-    // locks behave as before (every tab holds).
+    // its save and let go (BroadcastChannel); a tab never lets go while its save is on the way (a late save under the
+    // same sender id would undo the new holder's changes: review, 2 Dec), so a stuck tab is closed by hand. Browsers
+    // without locks behave as before (every tab holds).
     const LOCKS = !!(typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request);
     const lockName = tid => 'dm-foes-table-' + tid;
     let own = '', ask = null;   // own: the table this tab holds; ask: this tab's claim (held or queued)
     const holds = tid => !LOCKS || own === tid;
     const bc = typeof BroadcastChannel === 'function' ? new BroadcastChannel('dm-foes-tabs') : null;
     function dropSub(tid){ if (sub.tid === tid) { if (sub.off) sub.off().catch(() => {}); sub = { tid: '', id: '', off: null }; } }
+    // let go of a held lock once this tab's save for it isn't on the way any more
+    const letGo = me => { const go = () => { if (busy.fight[me.tid]) return setTimeout(go, 100); me.stop(); }; go(); };
+    // Use here names the tab that asked: another waiting tab the lock reaches first passes it on (the browser hands a
+    // lock to the longest waiting tab, not the one that tapped)
+    let wanted = null;   // {tid, to, at}
+    const passOn = tid => !!(wanted && wanted.tid === tid && wanted.to !== SRC && Date.now() - wanted.at < 10000);
     function lost(me){   // this tab no longer holds me.tid (handed over, or taken): it watches again
       if (me !== ask) return;
       if (own === me.tid) own = '';
@@ -359,12 +366,13 @@
     // the lock is this tab's: it shows this device's copy of the fight and reads the account's (fightOpen)
     const gotFor = me => () => new Promise(res => {
       me.rel = res; if (me !== ask) return res();
-      own = me.tid; clearTimeout(me.force);
+      if (passOn(me.tid)) { ask = null; res(); claim(me.tid); return; }   // queued again, behind the tab that asked
+      own = me.tid; S.asked = false; if (bc && wanted && wanted.tid === me.tid) { wanted = null; bc.postMessage({ got: me.tid }); }
       if (S.tid === me.tid) { S.away = false; S.fight = cleanFight(getJ('dm-foes-fight-' + me.tid)); H.repaint(); fightOpen(me.tid); }
     });
     function claim(tid){
       if (!LOCKS || !tid || (ask && ask.tid === tid)) return;
-      if (ask) { const old = ask; ask = null; if (own === old.tid) own = ''; dropSub(old.tid); old.stop(); }
+      if (ask) { const old = ask; ask = null; if (own === old.tid) own = ''; dropSub(old.tid); letGo(old); }
       const ac = new AbortController(), me = ask = { tid, rel: null, stop(){ ac.abort(); if (me.rel) me.rel(); } }, got = gotFor(me);
       navigator.locks.request(lockName(tid), { ifAvailable: true }, l => {
         if (l) return got();
@@ -373,18 +381,19 @@
         navigator.locks.request(lockName(tid), { signal: ac.signal }, got).catch(() => lost(me));
       }).catch(() => lost(me));
     }
-    // Use here: the holder finishes its save and lets go; after 5 s the lock is taken (a stuck or sleeping tab)
+    // Use here: the holder finishes the save on its way, then lets go (never taken from it: see above)
     function take(){
-      const tid = S.tid, me = ask; if (!LOCKS || !tid || own === tid || !me || me.tid !== tid) return;
-      if (bc) bc.postMessage({ give: tid });
-      clearTimeout(me.force);
-      me.force = setTimeout(() => { if (me === ask && own !== tid) navigator.locks.request(lockName(tid), { steal: true }, gotFor(me)).catch(() => lost(me)); }, bc ? 5000 : 0);
+      const tid = S.tid; if (!LOCKS || !bc || !tid || own === tid) return;
+      wanted = { tid, to: SRC, at: Date.now() }; bc.postMessage({ give: tid, to: SRC });
+      S.asked = true; H.repaint();
     }
     if (bc) bc.onmessage = e => {
-      const tid = e.data && e.data.give; if (!tid || own !== tid || !ask) return;
-      const me = ask; let n = 0;
-      const go = () => { if (me !== ask) return; if (busy.fight[tid] && n++ < 100) return setTimeout(go, 100); lost(me); me.stop(); };
-      go();
+      const m = e.data || {};
+      if (m.got) { if (wanted && wanted.tid === m.got) wanted = null; return; }
+      if (!m.give) return;
+      wanted = { tid: m.give, to: m.to, at: Date.now() };
+      if (own !== m.give || !ask) return;
+      const me = ask; lost(me); letGo(me);
     };
     // adopt another tab's stored entry for tid when this tab isn't busy or holding its own unsent edit for tid (#504)
     const syncF = tid => {
@@ -539,7 +548,7 @@
         if (d && !d.dirty && +d.v > +F(S.tid).v && +d.v > (asked[S.tid] || 0)) { asked[S.tid] = +d.v; fightOpen(S.tid); }
       });
     }
-    return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, seek, take, st };
+    return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, seek, take, holds, st };
   };
 
   const alive = c => c.hp > 0;
@@ -560,7 +569,8 @@
   const card = () => { ensure(); if (S.away) return awayCard(); if (S.form && H.root.querySelector('.foeform')) readForm(H.root); return '<div id="dmfoes">' + fightCard() + libCard() + '</div>'; };
   // this table's enemies are open in another tab (#504): one tab edits a fight; Use here moves it to this one
   const awayCard = () => '<div id="dmfoes"><section class="card dmfoe" id="dmfight2">' + H.secH('👹', '{{home.dm.foes.fightTitle}}')
-    + '<p class="small" role="status">{{home.dm.foes.away}}</p><div class="row saverow"><button type="button" class="btn primary" id="foeuse">{{home.dm.foes.useHere}}</button></div></section></div>';
+    + '<p class="small" role="status">{{home.dm.foes.away}}</p>' + (S.asked ? '<p class="small muted" role="status" id="foewait">{{home.dm.foes.useWait}}</p>'
+      : '<div class="row saverow"><button type="button" class="btn primary" id="foeuse">{{home.dm.foes.useHere}}</button></div>') + '</section></div>';
   // dm.js asks for each monster row of the turn order (key = its name, lower case): false when everything it stands for is down or gone
   const aliveRow = key => { ensure(); const ids = S.fight.init[key]; return !Array.isArray(ids) || ids.map(copyOf).filter(Boolean).some(alive); };
   // "Bloodied" for a turn-order row (phase 3; Menno, 11 Nov: a group row shows it as soon as any standing copy is at
