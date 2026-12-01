@@ -46,6 +46,9 @@ func publicReadCounted(method, path string, signedIn bool, find func(string) str
 
 func registerPublicRead(se *core.ServeEvent) {
 	se.App.OnFileDownloadRequest("characters").BindFunc(func(e *core.FileDownloadRequestEvent) error {
+		if !e.FileField.Protected { // only protected files (the portrait today) need a signed-in account's token
+			return e.Next()
+		}
 		if _, err := e.App.FindAuthRecordByToken(e.Request.URL.Query().Get("token"), core.TokenTypeFile); err != nil {
 			return e.NotFoundError("", nil)
 		}
