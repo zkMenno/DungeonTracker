@@ -54,7 +54,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await p.goto(B+'/#signin'); await p.fill('input[name=email]', pemail); await p.evaluate(() => { document.querySelector('.pwbox').open = true; });
   await p.fill('input[name=password]', 'Passw0rd-x1'); await p.click('#pwgo'); await p.waitForSelector('#add');
   const playerAuth = await p.evaluate(() => localStorage.getItem('pocketbase_auth'));
-  ok('a player’s ☰ menu has no Site admin row', await p.evaluate(() => !document.querySelector('[href="/admin.html"]')));
+  ok('a player’s ☰ menu has no Site admin row', await p.evaluate(() => !document.querySelector('[href="/admin"]')));
   ok('the front page asks for the visit statistics (so the check below can see them)', statsReq.length > 0, statsReq);
   statsReq.length = 0;
   await p.goto(B+'/admin.html'); await p.waitForSelector('#admlogin'); await p.waitForLoadState('load');

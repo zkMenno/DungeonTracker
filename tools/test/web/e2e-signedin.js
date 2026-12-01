@@ -39,7 +39,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     ok(scheme + ': the "almost there" card, one button home', a.id === 'signedok' && /Almost there/.test(a.title) && a.buttons.length === 1
       && a.buttons[0].href === '/' && /Back to Dungeon Tracker/.test(a.buttons[0].text), a);
     ok(scheme + ': …18 px text, no lone word on a line, no sideways scroll, not indexed', a.textSize === '18px' && !a.lone.length && !a.sideways && /noindex/.test(a.robots), a);
-    ok(scheme + ': …and it stays put while this browser isn\'t signed in', new URL(p.url()).pathname === '/signed-in.html');
+    ok(scheme + ': …and it stays put while this browser isn\'t signed in', new URL(p.url()).pathname === '/signed-in');
     await p.screenshot({ path: watch.shot('signedin-' + scheme + '.png'), fullPage: true });
     // 2. the other tab finishes the sign-in: the token lands in localStorage → home, signed in
     await p.evaluate(() => localStorage.setItem('pocketbase_auth', JSON.stringify({ token: 'x.y.z', record: null })));

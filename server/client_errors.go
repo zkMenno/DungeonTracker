@@ -7,7 +7,7 @@
 //     quoted text (a browser quotes what it couldn't read: a name, a note), IP addresses, JWT-like tokens and runs of
 //     32+ token characters (#501), and runs of 4 or more digits (a D&D Beyond
 //     id) are taken out;
-//   - which kind of page it was ("/sheet", "/dm.html", never which sheet: the same kinds web/stats.js sends);
+//   - which kind of page it was ("/sheet", "/dm", never which sheet: the same kinds web/stats.js sends);
 //   - where in our scripts (file name and line, e.g. "sheet-boot.js:212"), scrubbed the same way;
 //   - the browser and its major version and the system ("Chrome 131, Android"), read here from the User-Agent.
 //
@@ -43,9 +43,11 @@ const (
 	clientErrSame    = 10      // minutes the same line (page, where, error) is written once
 )
 
-// the page kinds a report may name (web/error-report.js kind(), as web/stats.js)
-var clientErrKinds = map[string]bool{"/": true, "/sheet": true, "/dm.html": true, "/board": true, "/tablet": true, "/try.html": true,
-	"/help.html": true, "/legal.html": true, "/admin.html": true, "/404.html": true, "/other": true}
+// the page kinds a report may name (web/error-report.js kind(), as web/stats.js); clean addresses since #526, the old
+// "/dm.html" kinds still taken from pages a device loaded before that update
+var clientErrKinds = map[string]bool{"/": true, "/sheet": true, "/dm": true, "/board": true, "/tablet": true, "/try": true,
+	"/help": true, "/legal": true, "/admin": true, "/404": true, "/other": true,
+	"/dm.html": true, "/try.html": true, "/help.html": true, "/legal.html": true, "/admin.html": true, "/404.html": true}
 
 var (
 	reEmail  = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)

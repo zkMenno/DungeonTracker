@@ -1,5 +1,5 @@
 {
-  "_about": "Who runs the web app, as shown on /legal.html. tools/build.js fills these into src/legal.html. Change, rebuild, update.",
+  "_about": "Who runs the web app, as shown on /legal. tools/build.js fills these into src/legal.html. Change, rebuild, update.",
   "operator": "Dungeon Tracker, a one-person business based in France",
   "contact": "privacy@dungeontracker.com",
   "support": "support@dungeontracker.com",

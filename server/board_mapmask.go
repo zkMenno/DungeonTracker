@@ -524,9 +524,7 @@ func mapImg(e *core.RequestEvent) error {
 	if err != nil {
 		return nope
 	}
-	ctx, cancel := context.WithTimeout(e.Request.Context(), maskWait)
-	defer cancel()
-	out, key, err := maskedFor(ctx, p, w.board.Id, func() ([]byte, error) {
+	return serveMask(e, p, w.board.Id, func() ([]byte, error) {
 		r, err := fsys.GetReader(m.BaseFilesPath() + "/" + p.file)
 		if err != nil {
 			return nil, err
@@ -534,24 +532,35 @@ func mapImg(e *core.RequestEvent) error {
 		defer r.Close()
 		return io.ReadAll(io.LimitReader(r, mapMaxBytes))
 	})
-	if errors.Is(err, errMaskBusy) {
-		e.Response.Header().Set("Retry-After", "2")
-		return e.Error(http.StatusServiceUnavailable, "The map is being prepared. Try again in a moment.", nil)
-	}
-	if err != nil {
-		e.App.Logger().Warn("board map mask", "map", id, "error", err.Error())
-		return nope
-	}
-	tag := `"` + key + `"`
+}
+
+// serveMask: the masked copy for p as a JPEG with its ETag. A request whose If-None-Match already holds this plan's key
+// gets 304 before anything is read or built: the key is the plan's hash, so it's known without the picture (Ponytail
+// #524: a 304 used to cost a full build whenever the 24 MB cache had dropped that copy).
+func serveMask(e *core.RequestEvent, p *maskPlan, board string, read func() ([]byte, error)) error {
+	tag := `"` + p.key() + `"`
 	h := e.Response.Header()
 	h.Set("Cache-Control", "private, no-cache")
 	h.Set("ETag", tag)
-	h.Set("Content-Type", "image/jpeg")
-	h.Set("X-Content-Type-Options", "nosniff")
 	if e.Request.Header.Get("If-None-Match") == tag {
 		e.Response.WriteHeader(http.StatusNotModified)
 		return nil
 	}
+	ctx, cancel := context.WithTimeout(e.Request.Context(), maskWait)
+	defer cancel()
+	out, _, err := maskedFor(ctx, p, board, read)
+	if errors.Is(err, errMaskBusy) {
+		h.Del("ETag")
+		e.Response.Header().Set("Retry-After", "2")
+		return e.Error(http.StatusServiceUnavailable, "The map is being prepared. Try again in a moment.", nil)
+	}
+	if err != nil {
+		h.Del("ETag")
+		e.App.Logger().Warn("board map mask", "map", p.target.ID, "error", err.Error())
+		return apis.NewNotFoundError("That map isn't there.", nil)
+	}
+	h.Set("Content-Type", "image/jpeg")
+	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Length", strconv.Itoa(len(out)))
 	e.Response.WriteHeader(http.StatusOK)
 	if e.Request.Method != http.MethodHead {

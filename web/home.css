@@ -130,7 +130,7 @@ footer.foot a{white-space:nowrap}
 #codebox input[name=code]{font-family:var(--f-num);font-size:1.5rem;letter-spacing:.3em}
 /* offline pill: the sheet page's copy is in sheet.css */
 .offline{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:300;background:#7a4b12;color:#fff;padding:8px 16px;border-radius:999px;font-size:var(--read);box-shadow:0 4px 14px rgba(0,0,0,.35);max-width:calc(100vw - 24px);text-align:center}
-/* footer and the legal page (/legal.html): sections fold open like the sheet's menus (the rest of the legal page is
+/* footer and the legal page (/legal): sections fold open like the sheet's menus (the rest of the legal page is
    in "Privacy & terms") */
 .foot{max-width:760px;margin:24px auto 0;padding:32px 16px 40px;text-align:center;color:var(--muted);font-size:var(--read);display:grid;gap:20px;justify-items:center;border-top:1px solid var(--line)}
 .legal details{border:1px solid var(--line);border-radius:12px;padding:0;margin:8px 0 0;background:var(--raised)}
@@ -944,7 +944,7 @@ body > #msg.bad::before{top:9px}
 .legal details > :last-child{margin-bottom:12px}
 .legal details > p:first-of-type,.legal details > table:first-of-type{margin-top:12px}
 
-/* ── Help (/help.html, src/help.html): the same frame; a contents card, then one card per section with its own
+/* ── Help (/help, src/help.html): the same frame; a contents card, then one card per section with its own
    address (/help#sharing), phone screenshots beside the text on wide screens and under it on phones ──────── */
 .helpmain{max-width:820px}
 .helplede{font-size:1.25rem;line-height:1.6;margin:4px 0 16px;color:var(--muted)}
@@ -1057,7 +1057,7 @@ body:has(main.helpmain) > .top{max-width:820px}
 @media (max-width:600px){ .legal table{display:block;overflow-x:auto;font-size:.875rem} }   /* phones: the storage table keeps 14 px (at 18 px it is 1.7 times the screen, scrolling) */
 .legalmain .pagetitle{margin-top:12px}
 
-/* ── Page not found (/404.html, src/404.html) ──────────────────────────────────────────────────────────────── */
+/* ── Page not found (/404, src/404.html) ──────────────────────────────────────────────────────────────── */
 /* one card under the top bar: a d20 showing a 1 (a natural 1) that rolls in, the line, and the way home */
 .lost{padding:32px 16px 64px}
 .lostcard{display:grid;justify-items:center;gap:8px;text-align:center;padding:48px 24px;border-radius:24px;border:1px solid color-mix(in srgb,var(--brass) 45%,var(--line));
@@ -1075,7 +1075,7 @@ body:has(main.helpmain) > .top{max-width:820px}
 }
 @media (max-width:520px){ .lostcard{padding:32px 16px} .lost-title{font-size:2.25rem} .lostbtns{flex-direction:column;align-items:stretch} .lostbtns .btn{justify-content:center} }
 
-/* ── After a Google / Apple / Discord sign-in (/signed-in.html, src/signed-in.html) ─────────────────────────── */
+/* ── After a Google / Apple / Discord sign-in (/signed-in, src/signed-in.html) ─────────────────────────── */
 /* the 404 page's card (a d20 showing a 20 this time), with the text at the reading size */
 .signedtext{margin:0 0 16px;max-width:560px;font-size:var(--read);line-height:1.55;text-wrap:balance}
 .signedin .lostdie span{font-size:1.75rem;color:var(--brass)}
@@ -1302,7 +1302,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,textarea:fo
 .pwpanel .pwgorow #pwforgot{order:1}
 /* the top ☰ menu's support row is a link (new tab), drawn like the button rows */
 a.tmlink{text-decoration:none;color:var(--ink)}
-/* ── DM screen (/dm.html, web/dm.js) ──────────────────────────────────────────────────────────────────────────
+/* ── DM screen (/dm, web/dm.js) ──────────────────────────────────────────────────────────────────────────
    The cards reuse the sheet's free-roll and Rolls-list shapes (copied here: home.css doesn't load the engine's CSS). */
 /* One gap between every section of the DM screen (Menno, 1 Dec: "still messy with too little whitespace between
    sections", #527): 18 px on a phone, 24 px from 960 px, and more air inside each card. */

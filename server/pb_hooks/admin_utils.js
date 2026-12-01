@@ -167,7 +167,7 @@ module.exports.sendInvite = function sendInvite(s, by) {
   s = $app.findRecordById("staff", s.id);   // a fresh copy, so the save below can't put back an older totp_last (review of #388)
   const token = $security.randomString(40), meta = $app.settings().meta, m = require(`${__hooks}/mail_utils.js`);
   s.setRandomPassword(); s.set("invite_hash", $security.sha256(token)); s.set("invite_until", Date.now() + 3 * 864e5); s.refreshTokenKey(); $app.save(s);
-  const url = (meta.appURL || "https://dungeontracker.com").replace(/\/$/, "") + "/admin.html#invite=" + s.id + "." + token;
+  const url = (meta.appURL || "https://dungeontracker.com").replace(/\/$/, "") + "/admin#invite=" + s.id + "." + token;
   $app.newMailClient().send(new MailerMessage({ from: { address: meta.senderAddress, name: meta.senderName }, to: [{ address: s.email() }],
     subject: "{{plain:emails.staff.subject}}",
     html: m.layout({ title: "{{plain:emails.staff.title}}", lead: "{{emails.staff.lead name=" + m.esc(by) + "}}",

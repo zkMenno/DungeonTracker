@@ -55,14 +55,16 @@ s,t,body = page_of('/media/nope.webp'); check('…also for a missing file', s ==
 s,t,body = page_of('/api/nope'); check('an unknown API address keeps the JSON 404', s == 404 and t.startswith('application/json'))
 s,t,body = page_of('/someone-else/12345678'); check('a sheet link still opens the sheet page', s == 200 and 'sheet-boot.js' in body)
 s,t,body = page_of('/sw.js'); check('the service worker is still served', s == 200 and 'javascript' in t)
-s,t,body = page_of('/404.html'); check('/404.html itself is a plain page (200)', s == 200 and 'class="lost"' in body)
-# Short addresses: /admin is the staff page (a 302 to admin.html, query kept), and nothing else changes
+s,t,body = page_of('/404'); check('/404 is just the 404 page (status 404)', s == 404 and 'class="lost"' in body)
+# Clean addresses (#526): pages open at /<name>; /<name>.html answers 301 there, query kept. Short addresses: /admin/
+# and /screen (302, query kept), and nothing else changes
 import http.client
 def head_of(path):
     u = urllib.parse.urlsplit(B); c = http.client.HTTPConnection(u.hostname, u.port); c.request('GET', path); r = c.getresponse(); r.read(); c.close()
     return r.status, r.getheader('Location')
-check('/admin goes to the staff page', head_of('/admin') == (302, '/admin.html'))
-check('…also /admin/ and with ?…', head_of('/admin/') == (302, '/admin.html') and head_of('/admin?x=1') == (302, '/admin.html?x=1'))
+s,t,body = page_of('/admin'); check('/admin is the staff page', s == 200 and 'admin.js' in body)
+check('…/admin/ goes there, and /admin.html with ?… too', head_of('/admin/') == (302, '/admin') and head_of('/admin.html?x=1') == (301, '/admin?x=1'))
+check('/404.html and /index.html: 301 to /404 and /', head_of('/404.html') == (301, '/404') and head_of('/index.html') == (301, '/'))
 check('…but /Admin and /admin/x are still not found', page_of('/Admin')[0] == 404 and page_of('/admin/x')[0] == 404)
 # A request body over 2 MB is refused before it's read (a few 30 MB posts could fill the server's memory)
 try:

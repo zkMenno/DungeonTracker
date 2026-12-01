@@ -1,4 +1,4 @@
-// ── DM enemies (loaded by /dm.html before web/dm.js; spec: the D&D project doc claude/spec-dm-enemies.md) ──────────
+// ── DM enemies (loaded by /dm before web/dm.js; spec: the D&D project doc claude/spec-dm-enemies.md) ──────────
 // The enemy tracker on the DM screen. Two cards:
 //   👹 Enemies in the fight: one row per enemy copy (name, AC, an HP bar). Tap a row to open it: change its HP
 //      (damage or heal), roll one of its attacks and then the damage, an advantage / disadvantage switch, its notes,
