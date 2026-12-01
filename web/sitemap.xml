@@ -4,6 +4,6 @@
      none. A new public page goes here and in tools/test/web/e2e-accountux.js's robots check. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://dungeontracker.com/</loc></url>
-  <url><loc>https://dungeontracker.com/help.html</loc></url>
-  <url><loc>https://dungeontracker.com/legal.html</loc></url>
+  <url><loc>https://dungeontracker.com/help</loc></url>
+  <url><loc>https://dungeontracker.com/legal</loc></url>
 </urlset>

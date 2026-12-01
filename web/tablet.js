@@ -1,4 +1,4 @@
-// ── The table's shared screen (/tablet.html; /tablet and /screen redirect here) ─────────────────────────────────────
+// ── The table's shared screen (/tablet; /screen redirects here) ─────────────────────────────────────
 // Map mode job 4 (#240; spec: the project doc claude/map-mode-spec.md, decision 4). A tablet or PC on the table, with
 // no account, opens one table's board: the DM's screen shows a QR (it opens /tablet#ABCDEFGH) and the 8-letter code
 //   as "ABCD EFGH" (#320; typed with or without the space; an older 6-letter one still works until it runs out).

@@ -5,7 +5,7 @@
 // and adds only the browser's name and version, server/client_errors.go):
 //   m  the error's text, at most 300 characters, with email addresses, web addresses, paths, quoted text (a name a
 //      browser couldn't read) and runs of 4+ digits taken out
-//   k  the KIND of page ("/sheet", "/dm.html"…), never its address: a sheet's link holds a username and an id
+//   k  the KIND of page ("/sheet", "/dm"…), never its address: a sheet's link holds a username and an id
 //   w  where in OUR scripts: the file's name and line ("sheet-boot.js:212:9")
 // Skipped: errors from other sites' scripts and browser extensions ("Script error." and files not on this site),
 // pictures that failed to load, and failed or refused requests (no connection, a 4xx or 5xx: the server logs those
@@ -14,11 +14,11 @@
   const ROUTE = '/api/client-error', MAX = 5, seen = new Set();
   let sent = 0;
   const p = location.pathname;
-  const kind = p === '/' || p === '/index.html' ? '/'
-    : /^\/(legal|help|dm|try|admin|404)\.html$/.test(p) ? p
-    : /^\/(?:[a-z0-9][a-z0-9_-]{1,18}[a-z0-9]\/)?\d{4,12}\/?$/.test(p) || p === '/sheet.html' ? '/sheet'
-    : /^\/(board(\.html|\/)|map\b)/.test(p) ? '/board'
-    : /^\/(tablet|screen)(\.html)?$/.test(p) ? '/tablet'
+  const kind = p === '/' ? '/'
+    : /^\/(legal|help|dm|try|admin|404)$/.test(p) ? p
+    : /^\/(?:[a-z0-9][a-z0-9_-]{1,18}[a-z0-9]\/)?\d{4,12}\/?$/.test(p) || p === '/sheet' ? '/sheet'
+    : /^\/(board(\/|$)|map\b)/.test(p) ? '/board'
+    : /^\/(tablet|screen)$/.test(p) ? '/tablet'
     : '/other';
   const clean = (s, n) => String(s == null ? '' : s)
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]')

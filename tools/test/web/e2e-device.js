@@ -100,7 +100,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await help.goto(B + '/help.html'); await sheet.goto(sheetUrl.replace(/\?.*$/, '')); await sheet.waitForTimeout(1500);
   await p.evaluate(() => { localStorage.removeItem('pocketbase_auth'); });
   await help.waitForTimeout(1500);
-  ok('a sign-out in another tab leaves Help where it is', new URL(help.url()).pathname === '/help.html', help.url());
+  ok('a sign-out in another tab leaves Help where it is', new URL(help.url()).pathname === '/help', help.url());
   ok('…and sends a sheet tab home', new URL(sheet.url()).pathname === '/', sheet.url());
   await help.close(); await sheet.close();
 

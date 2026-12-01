@@ -78,7 +78,7 @@ let b = null;
   await p.goto(B + '/board.html?t=abcdefghijklmno#place=c:xyz').catch(() => {});
   await p.waitForURL(/\?next=/, { timeout: 10000 }).catch(() => {});
   const next = new URL(p.url()).searchParams.get('next') || '';
-  ok('a board opened signed out comes back with ?t= and #place= (#396)', next === '/board.html?t=abcdefghijklmno#place=c:xyz', p.url());
+  ok('a board opened signed out comes back with ?t= and #place= (#396)', next === '/board?t=abcdefghijklmno#place=c:xyz', p.url());
 
 
   // 3b. a character pasted on the front page survives signing in on a device another account used last (independent
@@ -105,7 +105,7 @@ let b = null;
   const qctx = await b.newContext({ viewport: { width: 390, height: 844 } }), q = await qctx.newPage(); const qerrs = []; watch(q, qerrs);
   await q.clock.install();
   await q.goto(B + '/signed-in.html'); await q.clock.runFor(16000);
-  ok('(the signed-in page, nobody signed in yet, is still waiting after 16 s)', new URL(q.url()).pathname === '/signed-in.html', q.url());
+  ok('(the signed-in page, nobody signed in yet, is still waiting after 16 s)', new URL(q.url()).pathname === '/signed-in', q.url());
   await q.evaluate(a => localStorage.setItem('pocketbase_auth', a), JSON.stringify({ token: 'x.y.z', record: { id: 'abc' } }));   // the same document: no storage event
   await q.clock.runFor(1000);
   await q.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));

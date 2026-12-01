@@ -24,7 +24,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await f.click('.hero .herotry a'); await f.waitForSelector('#try[open]', { timeout: 5000 }).catch(() => {});
   ok('…and it opens the sample characters', await f.evaluate(() => document.querySelector('#try').open));
   await f.keyboard.press('Escape');
-  ok('the questions include one for DMs, linking to the DM help', await f.evaluate(() => [...document.querySelectorAll('.faqlist summary')].some(s => /DM/.test(s.textContent)) && !!document.querySelector('.faqlist a[href="/help.html#dm"]')));
+  ok('the questions include one for DMs, linking to the DM help', await f.evaluate(() => [...document.querySelectorAll('.faqlist summary')].some(s => /DM/.test(s.textContent)) && !!document.querySelector('.faqlist a[href="/help#dm"]')));
   ok('…and the FAQ structured data has it too', await f.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].some(s => /I’m the DM/.test(s.textContent))));
   // (8 Nov, Menno: the DM card replaced "Your sheet", still six cards; and a question saying you need a D&D Beyond character)
   const feats = await f.evaluate(() => [...document.querySelectorAll('.features li h3')].filter(h => !h.closest('.dmtools')).map(h => h.textContent.trim()));
