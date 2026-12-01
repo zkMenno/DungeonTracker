@@ -21,20 +21,26 @@ const swOf = dir => { const s = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8')
   // Prints PASS/FAIL for one check (with the detail on a failure) and marks the run failed if it didn't pass.
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
   // Build A = dist/web as built; build B = A with one changed file, stamped again, and items.json gone.
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-')), A = path.join(tmp, 'a'), B = path.join(tmp, 'b');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-')), A = path.join(tmp, 'a'), B = path.join(tmp, 'b'), C = path.join(tmp, 'c');
   fs.cpSync(WEB, A, { recursive: true }); fs.cpSync(WEB, B, { recursive: true });
   fs.appendFileSync(path.join(B, 'home.css'), '\n/* build B */\n');
   execFileSync(process.execPath, [path.join(__dirname, '..', '..', 'build.js'), '--stamp', B]);
   fs.rmSync(path.join(B, 'items.json'));
-  const swA = swOf(A), swB = swOf(B);
+  // Build C = B with the engine's on-demand files changed (3D dice, sounds, dice maker: loaded on first use, §6 engineLoad)
+  fs.cpSync(B, C, { recursive: true });
+  for (const f of ['dice3d.js', 'sounds.js', 'dice-maker.js']) fs.appendFileSync(path.join(C, 'engine', f), '\n/* build C */\n');
+  execFileSync(process.execPath, [path.join(__dirname, '..', '..', 'build.js'), '--stamp', C]);
+  const swA = swOf(A), swB = swOf(B), swC = swOf(C);
   const changed = swB.files.filter(([p, h]) => (swA.files.find(f => f[0] === p) || [])[1] !== h).map(f => f[0]).sort();
   ok('build B changes home.css and the pages that link it', JSON.stringify(changed) === JSON.stringify(['/', '/404', '/admin', '/dm', '/help', '/home.css', '/legal', '/map', '/signed-in', '/tablet']), changed);   // (tablet.html stamped since #394)
 
   // The server: root (A or B) as the public dir, sheet addresses get sheet.html like server/pocketbase-main.go, /api/
   // answers 404. Every request is logged as path+query. no-cache: the browser's own cache can't hide a download.
   // slow: ms the home page takes to answer; down: the home page answers 503 (a deploy restarting the server)
-  let root = A, slow = 0, down = false; const log = [];
+  // gone: the server answers nothing at all (the browser's offline switch doesn't reach the service worker's own fetches)
+  let root = A, slow = 0, down = false, gone = false; const log = [];
   const server = http.createServer(async (q, s) => {
+    if (gone) return q.socket.destroy();
     const u = new URL(q.url, 'http://x'); log.push(u.pathname + u.search);
     if (u.pathname.startsWith('/api/')) { s.writeHead(404, { 'content-type': 'application/json' }); return s.end('{}'); }
     if (u.pathname === '/' && down) { s.writeHead(503, { 'content-type': 'text/plain' }); return s.end('down'); }
@@ -133,6 +139,22 @@ const swOf = dir => { const s = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8')
       const before = await coins(); await q.evaluate(b => { const e = document.querySelector(b) || document.querySelector('[data-act="coinstep"][data-d="1"]'); if (e) e.click(); }, btn); await q.waitForTimeout(300);
       ok('…and still plays (Coins +1 adds a gold piece)', (await coins()) !== before, { before, after: await coins() }); }
     { const bad = q.errs.filter(e => !/Failed to fetch|NetworkError|ClientResponseError|net::/.test(e)); ok('…with no page errors' + (bad.length ? ': ' + JSON.stringify(bad) : ''), !bad.length); }
+
+    // The on-demand parts (Ponytail audit, 1 Dec 2026): used once on B, then build C changes them: the update brings the
+    // new copies, so offline the 3D dice, the sounds and the dice maker still work (they're shell files, tools/build.js).
+    /* global engineLoad, openDiceMaker, MAKER, sndPlayType, d3Lights */
+    await ctx2.setOffline(false); await q.reload(); await q.waitForSelector('#vitals .tile, #vitals > *', { timeout: 15000 });
+    await q.evaluate(() => Promise.all(['/engine/dice3d.js', '/engine/sounds.js', '/engine/dice-maker.js'].map(f => engineLoad(f)))); await q.waitForTimeout(1500);
+    const lazy = ['/engine/dice3d.js', '/engine/sounds.js', '/engine/dice-maker.js'];
+    { const c4 = (await cached(q))['sheets-' + swB.version] || []; ok('on-demand parts: saved once used', lazy.every(f => c4.includes(f)), lazy.filter(f => !c4.includes(f))); }
+    root = C; await q.reload();
+    for (let i = 0; i < 40 && (await q.evaluate(() => caches.keys())).join() !== 'sheets-' + swC.version; i++) await q.waitForTimeout(500);
+    await q.waitForTimeout(1000); await ctx2.setOffline(true); gone = true;
+    await q.reload().catch(() => {}); await q.waitForSelector('#vitals .tile, #vitals > *', { timeout: 15000 }).catch(() => {});
+    const off = await q.evaluate(async files => { const got = await Promise.all(files.map(f => engineLoad(f).then(() => true, () => false)));
+      const texts = await Promise.all(files.map(f => fetch(window.withV(f)).then(r => r.text(), () => '')));
+      await openDiceMaker(); return { got, newCopies: texts.map(t => t.includes('/* build C */')), d3: typeof d3Lights === 'function', synth: typeof sndPlayType === 'function', maker: !!MAKER }; }, lazy);
+    ok('…after an update, offline: the new 3D dice, sounds and dice maker code loads (from the saved copy)', off.got.every(Boolean) && off.newCopies.every(Boolean) && off.d3 && off.synth && off.maker, off);
     await ctx2.close();
   } finally {
     await b.close(); server.close(); fs.rmSync(tmp, { recursive: true, force: true });
