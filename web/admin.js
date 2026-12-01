@@ -151,7 +151,7 @@
         + '<div class="admcharts" id="admcharts"></div></div>'
         + '<div class="htab" data-tab="feedback"><section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🐞</span>{{admin.panel.feedback}}</h2>' + fbBar() + '<div id="admfb"><p class="muted">{{admin.panel.loading}}</p></div></section></div>'
         + '<div class="htab" data-tab="players">' + playersCard() + copiesCard() + '</div>'
-        + '<div class="htab" data-tab="guide">' + guideCard() + '</div>'
+        + '<div class="htab" data-tab="guide">' + guideCard() + '</div><div class="htab" data-tab="previews">' + (window.DTPreviews ? window.DTPreviews.html() : '') + '</div>'
         + (ADMIN ? '<div class="htab" data-tab="staff">' + staffCard() + logCard() + '</div><div class="htab" data-tab="tools">' + linksCard() + recordCard() + '</div><div class="htab" data-tab="art">' + artCard() + '</div>' : '');
       bindTabs(); bindPlayers(); bindFeedback(); loadFeedback(); if (ADMIN) { bindStaff(); bindLog(); }
       el.querySelector('#admout').onclick = async () => { try { await api('/api/admin/logout', { method: 'POST' }); } catch (_) {} keep(null); paintLogin('', '{{plain:admin.signin.signedOutNow}}'); };
@@ -177,13 +177,14 @@
     // Overview (numbers, charts), Players, Feedback, Guide, and for admins Staff (staff, log) · Tools (links, recording). The chosen
     // one is kept for this browser tab (sessionStorage, like the sign-in). A proper tab widget, as on the home page:
     // each tab names its panel, only the chosen one is in the Tab order, ← → Home End move between them.
-    const TABS = () => [['overview', '📊', '{{admin.panel.overview}}'], ['players', '👥', '{{admin.players.players}}'], ['feedback', '🐞', '{{admin.panel.feedback}}'], ['guide', '📖', '{{admin.guide.tab}}']]
+    const TABS = () => [['overview', '📊', '{{admin.panel.overview}}'], ['players', '👥', '{{admin.players.players}}'], ['feedback', '🐞', '{{admin.panel.feedback}}'], ['guide', '📖', '{{admin.guide.tab}}'], ['previews', '🔗', '{{admin.previews.tab}}']]
       .concat(ADMIN ? [['staff', '🛡️', '{{admin.staff.staff}}'], ['tools', '🧰', '{{admin.panel.tools}}'], ['art', '🎨', '{{admin.art.tab}}']] : []);
     function bindTabs(){
       const show = k => { el.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; t.id = 'atab-' + t.dataset.tab; t.setAttribute('role', 'tabpanel'); t.setAttribute('aria-labelledby', 'abtn-' + t.dataset.tab); });
         el.querySelectorAll('[data-admtab]').forEach(b => { const on = b.dataset.admtab === k; b.id = 'abtn-' + b.dataset.admtab; b.setAttribute('aria-controls', 'atab-' + b.dataset.admtab); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
         try { sessionStorage.setItem('dt-admin-tab', k); } catch (_) {}
-        if (k === 'art' && ADMIN && !ART.mons) loadArt(); };   // the art library loads when its tab is first opened (210 KB of prompts)
+        if (k === 'art' && ADMIN && !ART.mons) loadArt();   // the art library loads when its tab is first opened (210 KB of prompts)
+        if (k === 'previews' && window.DTPreviews && !el.querySelector('.admprevgrid')) window.DTPreviews.load({ api, token: () => (saved() || {}).token, esc, root: el }); };   // 🔗 Link previews (web/admin-previews.js, #546)
       el.querySelectorAll('[data-admtab]').forEach(b => b.onclick = () => show(b.dataset.admtab));
       el.querySelector('.admtabs').addEventListener('keydown', e => {
         const l = [...el.querySelectorAll('[data-admtab]')], i = l.indexOf(document.activeElement); if (i < 0) return;
@@ -512,7 +513,7 @@
     // ── Admin log (admins) ───────────────────────────────────────────────────────────────────────────────
     const ACT = { logout: '{{admin.log.logout}}', limits: '{{admin.log.limits}}', 'remove-password': '{{admin.log.removePassword}}', email: '{{admin.log.email}}', storage: '{{admin.log.storage}}', feedback: '{{admin.log.feedback}}', 'feedback-edit': '{{admin.log.feedbackEdit}}', unshare: '{{admin.log.unshare}}',
       signin: '{{admin.log.signin}}', 'app-on': '{{admin.log.appOn}}', 'recovery-new': '{{admin.log.recoveryNew}}', 'invite-used': '{{admin.log.inviteUsed}}', 'staff-add': '{{admin.log.staffAdd}}',
-      'staff-role': '{{admin.log.staffRole}}', 'staff-reset-app': '{{admin.log.staffResetApp}}', 'staff-reinvite': '{{admin.log.staffReinvite}}', 'staff-remove': '{{admin.log.staffRemove}}' };
+      'staff-role': '{{admin.log.staffRole}}', 'staff-reset-app': '{{admin.log.staffResetApp}}', 'staff-reinvite': '{{admin.log.staffReinvite}}', 'staff-remove': '{{admin.log.staffRemove}}', preview: '{{admin.log.preview}}', 'preview-reset': '{{admin.log.previewReset}}' };
     const logCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">📜</span>{{admin.log.adminLog}}</h2><p class="small muted">{{admin.log.whatIsKept}}</p>'
       + '<div class="row"><button class="btn small" type="button" id="admlogbtn" aria-expanded="false">{{admin.log.show}}</button></div><div id="admlog" hidden></div></section>';
     function bindLog(){
