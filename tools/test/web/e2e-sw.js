@@ -150,8 +150,9 @@ const swOf = dir => { const s = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8')
     root = C; await q.reload();
     for (let i = 0; i < 40 && (await q.evaluate(() => caches.keys())).join() !== 'sheets-' + swC.version; i++) await q.waitForTimeout(500);
     await q.waitForTimeout(1000); await ctx2.setOffline(true); gone = true;
-    await q.reload().catch(() => {}); await q.waitForSelector('#vitals .tile, #vitals > *', { timeout: 15000 }).catch(() => {});
-    const off = await q.evaluate(async files => { const got = await Promise.all(files.map(f => engineLoad(f).then(() => true, () => false)));
+    await q.reload().catch(() => {});
+    await q.waitForFunction(() => typeof engineLoad === 'function' && !!document.querySelector('#vitals .tile, #vitals > *'), null, { timeout: 30000 }).catch(() => {});
+    const off = await q.evaluate(async files => { if (typeof engineLoad !== 'function') return { sheet: 'did not open offline' }; const got = await Promise.all(files.map(f => engineLoad(f).then(() => true, () => false)));
       const texts = await Promise.all(files.map(f => fetch(window.withV(f)).then(r => r.text(), () => '')));
       await openDiceMaker(); return { got, newCopies: texts.map(t => t.includes('/* build C */')), d3: typeof d3Lights === 'function', synth: typeof sndPlayType === 'function', maker: !!MAKER }; }, lazy);
     ok('…after an update, offline: the new 3D dice, sounds and dice maker code loads (from the saved copy)', off.got.every(Boolean) && off.newCopies.every(Boolean) && off.d3 && off.synth && off.maker, off);
