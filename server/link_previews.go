@@ -359,8 +359,8 @@ func previewBase(r *http.Request) string {
 // servePreviewPage answers GET name (one of previewFile's files) with its tags filled in. False: nothing to fill in
 // (no settings and no public sheet), and the caller sends the built file as before.
 func servePreviewPage(e *core.RequestEvent, public fs.FS, name string) bool {
-	if e.Request.Method != http.MethodGet && e.Request.Method != http.MethodHead {
-		return false
+	if e.App == nil || (e.Request.Method != http.MethodGet && e.Request.Method != http.MethodHead) {
+		return false // no app: a route test on a made-up public dir (clean_urls_test.go)
 	}
 	page := ""
 	for p, f := range previewFile {
