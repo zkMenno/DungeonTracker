@@ -196,6 +196,17 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
     await k.unroute('**/api/foes/fight'); await thawK(); await k.evaluate(() => dispatchEvent(new Event('online'))); await settled(k, tid);
     ok('…both hits reach the account (1 + 2), none lost', await hpOf('gobc9') === g - 3, [g, await hpOf('gobc9')]);
 
+    // ── 9. A save that stalls in one tab (a suspended phone tab) holds the other tab's saves 20 s at most (review)
+    g -= 3; let let9; const stall = new Promise(r => { let9 = r; }), stalled = [];
+    await m.route('**/api/foes/fight', async r => { if (r.request().method() !== 'POST') return r.continue(); stalled.push(r); await stall; r.continue(); });
+    await hit9(m, 1); for (let i = 0; i < 50 && !stalled.length; i++) await m.waitForTimeout(100);
+    ok('(one tab\'s save of 1 damage stalls on its way)', stalled.length === 1);
+    const t9 = Date.now(); await hit9(k, 1);
+    const through = await watch.until(k, h => !(((JSON.parse(localStorage.getItem('dm-foes-sync') || '{}').f) || {})[h] || {}).dirty, tid, 40000);
+    ok('…the other tab\'s save still goes, within 30 s, with both hits', through && Date.now() - t9 < 30000 && await hpOf('gobc9') === g - 2, [Date.now() - t9, g, await hpOf('gobc9')]);
+    let9(); await m.unroute('**/api/foes/fight'); await settled(m, tid); await settled(k, tid);
+    ok('…and once the stalled save lands late, every hit still counted once', await hpOf('gobc9') === g - 2, [g, await hpOf('gobc9')]);
+
     ok('no page errors', !d.errs.length && !db.errs.length && !e4.length && !n4.errs.length && !n5errs.length && !m.errs.length && !k.errs.length, d.errs.concat(db.errs, e4, n4.errs, n5errs, m.errs, k.errs));
     await call('/api/tables/delete', { table: tid });
   } catch (e) { process.exitCode = 1; console.log('FAIL ' + (e && e.stack || e)); }
