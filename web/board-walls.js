@@ -203,7 +203,7 @@
     const w = B.geom.toWorld(sx, sy);
     if (st.tool === 'edit') { pick(w.x, w.y); return; }
     const m = st.chain ? st.maps.find(x => x.id === st.chain.map) : mapAt(w.x, w.y);
-    if (!m) { st.ctx.toast('{{plain:board.walls.onMap}}', 'bad'); return; }
+    if (!m) { st.ctx.toast('{{plain:board.walls.onMap}}'); return; }   // a hint, not an error: the plain toast (#538 job 4)
     if (st.tool === 'light') { const p = toMap(m, w.x, w.y); edit(m, { lights: { add: [{ i: id4(), x: p[0], y: p[1], b: 6, d: 12 }] } }, r => { const l = r.lights[r.lights.length - 1]; st.sel = l ? { map: m.id, l: l.i } : null; }); return; }
     const [x, y] = snapPoint(m, w.x, w.y), p = toMap(m, x, y), now = Date.now();
     const dbl = st.lastTap && now - st.lastTap.t < 350 && Math.hypot(sx - st.lastTap.x, sy - st.lastTap.y) < 20;
@@ -410,7 +410,7 @@
   // upload takes (4096 px a side, 8 megapixels; WebP, else JPEG) so a 40 MB export still goes in, and sent to the map
   // upload with the file's walls, doors, lights and grid (the "vtt" part, before the picture). The board's grid then
   // follows the file's (the first map), or the new map is scaled to the board's squares (another map is there).
-  const VTT = /\.(?:dd2vtt|uvtt|df2vtt)$/i, VTT_MAX = 25 * 1024 * 1024, DATA_MAX = 2 * 1024 * 1024, BODY_MAX = 10 * 1024 * 1024, EDGE = 4096, PIXELS = 8e6;
+  const VTT = /\.(?:dd2vtt|uvtt|df2vtt)$/i, VTT_MAX = 25 * 1024 * 1024, DATA_MAX = 2 * 1024 * 1024, BODY_MAX = 10 * 1024 * 1024;
   const isVtt = f => !!f && VTT.test(f.name || '');
   function b64bytes(s) {   // base64 → bytes, in slices (a 40 MB string at once can fail on a phone)
     const clean = s.replace(/^data:[^,]*,/, '').replace(/\s+/g, ''), out = new Uint8Array(Math.floor(clean.length * 3 / 4));
@@ -418,36 +418,28 @@
     for (let i = 0; i < clean.length; i += 4 * 65536) { const bin = atob(clean.slice(i, i + 4 * 65536)); for (let j = 0; j < bin.length; j++) out[n++] = bin.charCodeAt(j); }
     return out.subarray(0, n);
   }
-  const blobOf = (c, type, q) => new Promise(res => c.toBlob(b => res(b), type, q));
   async function importVtt(file) {
     if (!isDm()) return;
     if (st.busy) { st.ctx.toast('{{plain:board.walls.vttBusy}}'); return; }
     if (file.size > VTT_MAX) { st.ctx.toast('{{plain:board.walls.vttTooBig}}', 'bad'); return; }
-    st.busy = true; st.ctx.toast('{{plain:board.walls.vttReading}}');
+    st.busy = true; const t = st.ctx.toast('{{plain:board.walls.vttReading}}');   // one toast, changed in place as it goes (#538 job 4)
     try {
       let j; try { j = JSON.parse(await file.text()); } catch (_) { j = null; }
-      if (!j || typeof j !== 'object' || typeof j.image !== 'string' || !j.resolution) { st.ctx.toast('{{plain:board.walls.vttBad}}', 'bad'); return; }
-      let bytes; try { bytes = b64bytes(j.image); } catch (_) { st.ctx.toast('{{plain:board.walls.vttBad}}', 'bad'); return; }
-      let bmp; try { bmp = await createImageBitmap(new Blob([bytes])); } catch (_) { st.ctx.toast('{{plain:board.walls.vttDevice}}', 'bad'); return; }   // a picture this device can't open (too big for a phone), or none
-      bytes = null;
-      const k = Math.min(1, EDGE / Math.max(bmp.width, bmp.height), Math.sqrt(PIXELS / (bmp.width * bmp.height)));
-      const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
-      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); if (bmp.close) bmp.close();
+      if (!j || typeof j !== 'object' || typeof j.image !== 'string' || !j.resolution) { st.ctx.toast('{{plain:board.walls.vttBad}}', 'bad', t); return; }
       const data = JSON.stringify({ format: j.format, resolution: j.resolution, line_of_sight: j.line_of_sight || [], objects_line_of_sight: j.objects_line_of_sight || [], portals: j.portals || [], lights: j.lights || [] });
+      if (new Blob([data]).size > DATA_MAX) { st.ctx.toast('{{plain:board.walls.vttTooMuch}}', 'bad', t); return; }   // the server's limit on what comes besides the picture (board_vtt.go vttMaxBytes)
+      let bytes; try { bytes = b64bytes(j.image); } catch (_) { st.ctx.toast('{{plain:board.walls.vttBad}}', 'bad', t); return; }
       j = null;
-      if (new Blob([data]).size > DATA_MAX) { st.ctx.toast('{{plain:board.walls.vttTooMuch}}', 'bad'); return; }   // the server's limit on what comes besides the picture (board_vtt.go vttMaxBytes)
-      let pic = null;
-      for (const q of [0.9, 0.8, 0.7]) {
-        pic = await blobOf(c, 'image/webp', q);
-        if (!pic || pic.type !== 'image/webp') pic = await blobOf(c, 'image/jpeg', q);   // a browser that can't make WebP
-        if (pic && pic.size + data.length < BODY_MAX - 32 * 1024) break;
-      }
-      if (!pic || pic.size + data.length >= BODY_MAX - 32 * 1024) { st.ctx.toast('{{plain:board.walls.vttTooBig}}', 'bad'); return; }
-      const fd = new FormData(); fd.append('vtt', data); fd.append('file', pic, pic.type === 'image/webp' ? 'map.webp' : 'map.jpg');
-      st.ctx.toast('{{plain:board.maps.uploading}}');
+      const room = BODY_MAX - 32 * 1024 - data.length;
+      const pic = await st.ctx.shrink(new File([bytes], 'map'), room, true);   // always redrawn: the file's picture can be any format (web/board.js shrinkPic)
+      bytes = null;
+      if (!pic) { st.ctx.toast('{{plain:board.walls.vttDevice}}', 'bad', t); return; }   // a picture this device can't open (too big for a phone), or none
+      if (pic.size > room) { st.ctx.toast('{{plain:board.walls.vttTooBig}}', 'bad', t); return; }
+      const fd = new FormData(); fd.append('vtt', data); fd.append('file', pic);
+      st.ctx.toast('{{plain:board.maps.uploading}}', '', t);
       const res = await fetch('/api/board/map/' + st.ctx.tid, { method: 'POST', body: fd, headers: { Authorization: st.ctx.pb.authStore.token } });
       const r = await res.json().catch(() => ({}));
-      if (!res.ok) { st.ctx.toast(r.message || '{{plain:board.msg.notSent}}', 'bad'); return; }
+      if (!res.ok) { st.ctx.toast(r.message || '{{plain:board.msg.notSent}}', 'bad', t); return; }
       // the grid: the file's squares, or the map scaled to the board's (a map is already there)
       const v = r.vtt || {}, ppg = +v.sq || 0, others = st.maps.filter(m => m.id !== r.id).length;
       if (ppg > 0) {
@@ -459,8 +451,8 @@
       try { await send('layout', {}); } catch (_) { /* touches the board, so every board reads the maps again */ }
       await readMaps();
       const msg = '{{plain:board.walls.vttDone walls=' + Math.max(0, (+v.walls || 0) - (+v.doors || 0)) + ' doors=' + (+v.doors || 0) + ' lights=' + (+v.lights || 0) + '}}';
-      st.ctx.toast(+v.of > +v.walls ? msg + ' ' + '{{plain:board.walls.vttKept n=' + (+v.walls || 0) + ' of=' + (+v.of || 0) + '}}' : msg);
-    } catch (_) { st.ctx.toast('{{plain:board.msg.notSent}}', 'bad'); }
+      st.ctx.toast(+v.of > +v.walls ? msg + ' ' + '{{plain:board.walls.vttKept n=' + (+v.walls || 0) + ' of=' + (+v.of || 0) + '}}' : msg, '', t);
+    } catch (_) { st.ctx.toast('{{plain:board.msg.notSent}}', 'bad', t); }
     finally { st.busy = false; }
   }
   // before web/board.js's own picker and drop (capture): a map file is ours, a picture stays theirs

@@ -121,11 +121,11 @@
     "remove": "Delete",
     "scale": "Size",
     "dragHow": "Drag the map to move it.",
-    "limits": "Up to 5 maps, 10 MB each (JPEG, PNG or WebP).",
+    "limits": "Up to 5 maps (JPEG, PNG or WebP). Big pictures are shrunk before they’re sent.",
     "upload": "Upload a map",
     "uploading": "Sending the map…",
     "added": "Map added. Everyone at the table sees it.",
-    "tooBig": "That picture is over 10 MB. Try a smaller copy."
+    "tooBig": "This device couldn’t open that picture to shrink it. Try a smaller copy."
   },
   "msg": {
     "notSent": "That didn’t go through. Check your connection and try again.",

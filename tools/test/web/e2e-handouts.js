@@ -109,11 +109,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.fill('#bhotitle', LONG);
   const pic = Buffer.from((await d.evaluate(() => { const c = document.createElement('canvas'); c.width = 900; c.height = 600; const x = c.getContext('2d');
     x.fillStyle = '#e8d9b0'; x.fillRect(0, 0, 900, 600); x.fillStyle = '#7a3b1e'; x.font = '64px serif'; x.fillText('A map of the mill', 120, 300); return c.toDataURL('image/png'); })).split(',')[1], 'base64');
-  {   // over 10 MB: refused before sending, with "too big" (not the vague "didn't go through"; #457, break-it B finding 4)
+  {   // over 10 MB and not a picture this device can open (#538 job 4: one it can open is shrunk): refused before sending, with "too big" (not the vague "didn't go through"; #457, break-it B finding 4)
     let sent = 0; const count = r => { if (/\/api\/board\/handout-pic\//.test(r.url())) sent++; }; d.on('request', count);
     await d.setInputFiles('#bhofile', { name: 'huge.png', mimeType: 'image/png', buffer: Buffer.alloc(11 * 1024 * 1024, 1) });
-    const said = await watch.until(d, () => /over 10 MB/.test(document.body.textContent)); d.off('request', count);
-    ok('an 11 MB handout picture says it’s over 10 MB, and isn’t sent', said && !sent, { said, sent });
+    const said = await watch.until(d, () => /couldn’t open that picture/.test(document.body.textContent)); d.off('request', count);
+    ok('an 11 MB file this device can’t open as a picture: said so, and not sent', said && !sent, { said, sent });
   }
   const t1 = Date.now();
   await d.setInputFiles('#bhofile', { name: 'mill.png', mimeType: 'image/png', buffer: pic });

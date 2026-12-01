@@ -67,7 +67,7 @@
     const bmp = await createImageBitmap(blob), s = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
     const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * s)); c.height = Math.max(1, Math.round(bmp.height * s));
     const g = c.getContext('2d'); g.drawImage(bmp, 0, 0, c.width, c.height); if (bmp.close) bmp.close();
-    return { c, g, orig: g.getImageData(0, 0, c.width, c.height) };
+    return { c, g, orig: g.getImageData(0, 0, c.width, c.height), shrunk: s < 1 };
   }
   function dialog(blob) {
     return new Promise(async done => {
@@ -99,7 +99,11 @@
         if (b.dataset.bg === 'cancel') close(null);
         else if (b.dataset.bg === 'cut') run();
         else if (b.dataset.bg === 'undo') { L.g.putImageData(L.orig, 0, 0); cutDone = false; undo.disabled = true; note.textContent = '{{plain:board.bg.hint}}'; }
-        else if (b.dataset.bg === 'use') { if (!cutDone) { close(blob); return; } L.c.toBlob(p => close(p || blob), 'image/png'); }
+        else if (b.dataset.bg === 'use') {
+          // as it came when small; a big one (over 10 MB, or past 1024 px: the server keeps 512) goes as this WebP (#538 job 4)
+          if (!cutDone && !L.shrunk && blob.size <= 10 * 1024 * 1024) { close(blob); return; }
+          if (!cutDone) { L.c.toBlob(p => close(p || blob), 'image/webp', 0.9); return; }
+          L.c.toBlob(p => close(p || blob), 'image/png'); }
       });
       dlg.showModal();
     });

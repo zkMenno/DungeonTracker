@@ -152,7 +152,6 @@
   // English "Too Many Requests.") get our texts (#457, break-it B finding 4); else its message, else "didn't go through"
   const errText = e => e && e.status === 429 ? '{{plain:board.msg.tooManyUploads}}' : e && e.status === 413 ? '{{plain:board.maps.tooBig}}'
     : (e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
-  const TOO_BIG = 10 * 1024 * 1024;   // as the server's mapMaxBytes (server/board_maps.go): checked here first, so a big file isn't sent at all
   async function info() { try { const r = await api({ op: 'info' }); st.info = r; if (st.open) paintPanel(); } catch (_) {} }
   async function act(body, done) {
     if (st.busy) return;
@@ -172,10 +171,11 @@
   }
   async function upload(f) {
     if (!f || st.busy) return;
-    if (f.size > TOO_BIG) { st.msg = '{{plain:board.maps.tooBig}}'; paintPanel(); return; }
     const title = ($('#bhotitle') || {}).value || '';
     st.busy = true; st.msg = '{{plain:board.handouts.uploading}}'; paintPanel();
     try {
+      f = await o.shrink(f);   // over 10 MB or 8 MP: shrunk here first (#538 job 4, web/board.js shrinkPic)
+      if (!f || f.size > 10 * 1024 * 1024) throw { status: 413 };
       const fd = new FormData(); fd.append('title', title); fd.append('file', f);   // the title first: the server reads it before the picture
       await o.pb.send('/api/board/handout-pic/' + encodeURIComponent(o.tid), { method: 'POST', body: fd, requestKey: null });
       st.msg = ''; st.title = ''; o.toast('{{plain:board.handouts.shown}}');

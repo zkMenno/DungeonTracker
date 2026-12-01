@@ -124,11 +124,40 @@
   const errText = e => (e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
 
   // ── Toasts ──────────────────────────────────────────────────────────────────────────────────────────────
-  function toast(text, kind) {
-    const box = $('#btoasts'); if (!box) return;
-    const el = document.createElement('div'); el.className = 'btoast' + (kind ? ' ' + kind : ''); el.textContent = text;
-    box.appendChild(el); while (box.children.length > 3) box.firstChild.remove();
-    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 200); }, 4000);
+  // toast(text, kind[, el]): el, a toast it made before, is changed in place ("Sending the map…" becomes "Map added",
+  // #538 job 4: they stacked). Returns the toast, for that.
+  function toast(text, kind, el) {
+    const box = $('#btoasts'); if (!box) return null;
+    if (!el || !el.isConnected) { el = document.createElement('div'); box.appendChild(el); while (box.children.length > 3) box.firstChild.remove(); }
+    el.className = 'btoast' + (kind ? ' ' + kind : ''); el.textContent = text; clearTimeout(el.tm);
+    el.tm = setTimeout(() => { el.classList.add('out'); el.tm = setTimeout(() => el.remove(), 200); }, 4000);
+    return el;
+  }
+
+  // ── Big pictures shrink here first (#538 job 4, Menno 1 Dec: "a 20 MB map should just go in") ─────────────────────
+  // Maps, handouts, own stickers and VTT maps: a picture over 10 MB or 8 megapixels (the server's caps: mapMaxBytes and
+  // decodeUpload's memory limit, server/board_maps.go and portrait.go) is redrawn here at most 4096 px a side and 8 MP,
+  // as WebP (JPEG on a browser without it), stepping the quality down until it fits `room` bytes. A smaller one goes
+  // as it is. Over 100 MB isn't tried (a phone runs out of memory); null when this device can't open the picture and
+  // it's too big to send as it is. The result can still be over `room` (noise-like pictures): the caller says so.
+  const PIC_ROOM = 10 * 1024 * 1024 - 64 * 1024, PIC_EDGE = 4096, PIC_PIXELS = 8e6, PIC_MAX = 100 * 1024 * 1024;
+  async function shrinkPic(file, room, always) {
+    room = room || PIC_ROOM;
+    if (!file || file.size > PIC_MAX) return null;
+    let bmp; try { bmp = await createImageBitmap(file); } catch (_) { return file.size <= room && !always ? file : null; }
+    const k = Math.min(1, PIC_EDGE / Math.max(bmp.width, bmp.height), Math.sqrt(PIC_PIXELS / (bmp.width * bmp.height)));
+    if (k === 1 && file.size <= room && !always) { if (bmp.close) bmp.close(); return file; }
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.floor(bmp.width * k)); c.height = Math.max(1, Math.floor(bmp.height * k));
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); if (bmp.close) bmp.close();
+    const blobOf = (type, q) => new Promise(res => c.toBlob(b => res(b), type, q));
+    let pic = null;
+    for (const q of [0.9, 0.8, 0.7, 0.6]) {
+      pic = await blobOf('image/webp', q);
+      if (!pic || pic.type !== 'image/webp') pic = await blobOf('image/jpeg', q);   // a browser that can't make WebP
+      if (pic && pic.size <= room) break;
+    }
+    c.width = c.height = 0;   // the canvas's memory back at once (a phone)
+    return pic && new File([pic], String(file.name || 'picture').replace(/\.[a-z0-9]{2,5}$/i, '') + (pic.type === 'image/webp' ? '.webp' : '.jpg'), { type: pic.type });
   }
 
   // ── Area saves in one go (#346; server: board_hooks.js saves, boards.ask) ───────────────────────────────────────────
@@ -465,6 +494,12 @@
     return { x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad };
   }
   const fit = () => fitRect(mapsRect() || tokensRect(st.board ? st.board.tokens : []) || { x: G().ox, y: G().oy, w: G().sq * 20, h: G().sq * 14 });
+  // the maps' box off the screen altogether (a phone turned, a window made smaller: #538 job 4, it stayed off-screen)
+  function mapGone() {
+    const r = mapsRect(); if (!r) return false;
+    const c = [toScreen(r.x, r.y), toScreen(r.x + r.w, r.y), toScreen(r.x, r.y + r.h), toScreen(r.x + r.w, r.y + r.h)], xs = c.map(p => p.x), ys = c.map(p => p.y);
+    return Math.max(...xs) < 0 || Math.min(...xs) > innerWidth || Math.max(...ys) < 0 || Math.min(...ys) > innerHeight;
+  }
   const showAll = () => { const a = mapsRect(), b = tokensRect(st.board ? st.board.tokens : []);
     if (!a || !b) return fitRect(a || b || null) || fit();
     const x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y); fitRect({ x: x0, y: y0, w: Math.max(a.x + a.w, b.x + b.w) - x0, h: Math.max(a.y + a.h, b.y + b.h) - y0 }); };
@@ -2265,18 +2300,19 @@
   }
   async function upload(file) {
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) { toast('{{plain:board.maps.tooBig}}', 'bad'); return; }
-    const fd = new FormData(); fd.append('file', file);
-    toast('{{plain:board.maps.uploading}}');
+    const t = toast('{{plain:board.maps.uploading}}');
+    const pic = await shrinkPic(file);
+    if (!pic || pic.size > PIC_ROOM) { toast('{{plain:board.maps.tooBig}}', 'bad', t); return; }
+    const fd = new FormData(); fd.append('file', pic);
     try {
       const res = await saving(fetch('/api/board/map/' + TID, { method: 'POST', body: fd, headers: { Authorization: pb.authStore.token } }));
       const j = await res.json().catch(() => ({}));
       // the upload limit (429) and too big (413) in our own words, not the server's English (#457)
-      if (!res.ok) { toast(res.status === 429 ? '{{plain:board.msg.tooManyUploads}}' : res.status === 413 ? '{{plain:board.maps.tooBig}}' : j.message || '{{plain:board.msg.notSent}}', 'bad'); return; }
+      if (!res.ok) { toast(res.status === 429 ? '{{plain:board.msg.tooManyUploads}}' : res.status === 413 ? '{{plain:board.maps.tooBig}}' : j.message || '{{plain:board.msg.notSent}}', 'bad', t); return; }
       await layout({}, true);   // touches the board, so every open board reads the maps again
       await readMaps(); if (!st.maps.some(m => m.id !== j.id)) fit();
-      toast('{{plain:board.maps.added}}');
-    } catch (_) { toast('{{plain:board.msg.notSent}}', 'bad'); }
+      toast('{{plain:board.maps.added}}', '', t);
+    } catch (_) { toast('{{plain:board.msg.notSent}}', 'bad', t); }
   }
   async function dropMap(id) {
     try { await pb.send('/api/board/map/' + id, { method: 'DELETE', requestKey: null }); await layout({}, true); await readMaps(); }
@@ -2488,7 +2524,7 @@
       if (rvd.revealdv) { revealSend(rvd.revealdv, Object.assign({}, revealOf(rvd.revealdv), { dv: e.target.checked })); return; } if (e.target.dataset && e.target.dataset.scale) { const m = st.maps.find(x => x.id === e.target.dataset.scale); if (m) layout({ maps: [{ id: m.id, scale: m.scale }] }); } });
     $('#bfile').addEventListener('change', e => upload(e.target.files[0]));
     $('#btray').addEventListener('pointerdown', trayDrag);
-    addEventListener('resize', () => { if (st.follow) followMe(false); if (st.pop) paintPop(); });
+    addEventListener('resize', () => { if (st.follow) followMe(false); else if (mapGone()) { cancelAnimationFrame(fling); fit(); } if (st.pop) paintPop(); });
   }
   function fail(msg) { const app = $('#board'); app.innerHTML = '<div class="bfail card"><p>' + msg + '</p><p><a class="btn" href="/">{{board.fail.home}}</a></p></div>'; }
 
@@ -2575,11 +2611,11 @@
     st.follow = v && typeof v.follow === 'boolean' ? v.follow : phone();
     listen();
     const fileToken = () => (Date.now() - st.fileTokenAt < TOKEN_MS ? st.fileToken : '');   // the board's own while fresh (handouts, scenes)
-    if (window.BoardHandouts) window.BoardHandouts.mount({ tid: TID, pb, toast, isDm: () => st.isDm && !st.coDm, tablet: isTablet(), fileToken,
+    if (window.BoardHandouts) window.BoardHandouts.mount({ tid: TID, pb, toast, shrink: shrinkPic, isDm: () => st.isDm && !st.coDm, tablet: isTablet(), fileToken,
       busy: () => !!(st.dragging || pan || pinch || toolPid !== null) });   // (the co-DM: not the handouts set-up, #292)   // handouts (#339, web/board-handouts.js)
-    if (window.BoardScenes) window.BoardScenes.mount({ tid: TID, pb, toast, isDm: () => st.isDm && !st.coDm, tablet: isTablet(), stickers: () => (st.board && st.board.stickers) || [],   // scenes and stickers (#344, web/board-scenes.js)
+    if (window.BoardScenes) window.BoardScenes.mount({ tid: TID, pb, toast, shrink: shrinkPic, isDm: () => st.isDm && !st.coDm, tablet: isTablet(), stickers: () => (st.board && st.board.stickers) || [],   // scenes and stickers (#344, web/board-scenes.js)
       fileToken, take: (b, fogged) => takeBoard(b, { quiet: true, own: true, fogged }), readMaps, readFight });
-    { const av = p => (ASSET_V[p] ? p + '?v=' + ASSET_V[p] : p), l = document.createElement('link'), sc = document.createElement('script'); l.rel = 'stylesheet'; l.href = av('/board-walls.css'); document.head.appendChild(l); sc.src = av('/board-walls.js'); sc.onload = () => { if (window.BoardWalls) window.BoardWalls.mount({ pb, tid: TID, toast, readMaps, take: (b, fogged) => takeBoard(b, { quiet: true, own: true, fogged }) }); }; document.head.appendChild(sc); }   // walls, doors and light (#481, web/board-walls.js)
+    { const av = p => (ASSET_V[p] ? p + '?v=' + ASSET_V[p] : p), l = document.createElement('link'), sc = document.createElement('script'); l.rel = 'stylesheet'; l.href = av('/board-walls.css'); document.head.appendChild(l); sc.src = av('/board-walls.js'); sc.onload = () => { if (window.BoardWalls) window.BoardWalls.mount({ pb, tid: TID, toast, shrink: shrinkPic, readMaps, take: (b, fogged) => takeBoard(b, { quiet: true, own: true, fogged }) }); }; document.head.appendChild(sc); }   // walls, doors and light (#481, web/board-walls.js)
     await readMaps(); await readChars(); await readFight(); await readFeed();
     // the view as this device left it (the board keeps its place when you switch to the sheet and back), else fit
     if (v && Number.isFinite(v.z) && v.z > 0) { st.view = { x: v.x + (innerWidth - (v.w || innerWidth)) / 2, y: v.y + (innerHeight - (v.h || innerHeight)) / 2, z: clampZ(v.z), r: st.view.r || 0 }; applyView(); }

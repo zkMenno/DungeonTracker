@@ -54,11 +54,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // ── Stickers ──
   await watch.tool(db, '#bskbtn'); await db.waitForSelector('#bskpanel [data-key="b:chest"]');
   ok('the Stickers panel shows the drawn set (20)', await db.$$eval('#bskpanel .bskset [data-key^="b:"]', e => e.length) === 20);
-  {   // an own sticker over 10 MB: "too big", not sent (#457, break-it B finding 4)
+  {   // an own sticker over 10 MB it can’t open: "too big", not sent (#457; #538 job 4: a picture it can open is shrunk)
     let sent = 0; const count = r => { if (/\/api\/board\/map\/sticker/.test(r.url())) sent++; }; db.on('request', count);
     await db.setInputFiles('#bskfile', { name: 'huge.png', mimeType: 'image/png', buffer: Buffer.alloc(11 * 1024 * 1024, 1) });
-    const said = await watch.until(db, () => /over 10 MB/.test(document.querySelector('#bskpanel').textContent)); db.off('request', count);
-    ok('an 11 MB sticker picture says it’s over 10 MB, and isn’t sent', said && !sent, { said, sent });
+    const said = await watch.until(db, () => /couldn’t open that picture/.test(document.querySelector('#bskpanel').textContent)); db.off('request', count);
+    ok('an 11 MB file this device can’t open as a picture: said so, and not sent', said && !sent, { said, sent });
   }
   const t0 = Date.now();
   await db.click('#bskpanel [data-key="b:chest"]');

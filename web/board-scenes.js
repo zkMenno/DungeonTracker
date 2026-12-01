@@ -38,7 +38,6 @@
   // English "Too Many Requests.") get our texts (#457, break-it B finding 4); else its message, else "didn't go through"
   const errText = e => e && e.status === 429 ? '{{plain:board.msg.tooManyUploads}}' : e && e.status === 413 ? '{{plain:board.maps.tooBig}}'
     : (e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
-  const TOO_BIG = 10 * 1024 * 1024;   // as the server's mapMaxBytes (server/board_maps.go): checked here first, so a big file isn't sent at all
   const send = (path, body) => o.pb.send(path, { method: 'POST', body: Object.assign({ table: o.tid }, body), requestKey: null });
 
   // ── The sticker layer (everyone) ─────────────────────────────────────────────────────────────────────
@@ -164,10 +163,12 @@
   }
   async function upload(f) {
     if (!f || st.sk.busy) return;
-    if (f.size > TOO_BIG) { st.sk.msg = '{{plain:board.maps.tooBig}}'; paintSk(); return; }
     st.sk.busy = true; st.sk.msg = '{{plain:board.stickers.uploading}}'; paintSk();
     try {
-      const fd = new FormData(); fd.append('name', String(f.name || '').replace(/\.[a-z0-9]{2,5}$/i, '').slice(0, 40)); fd.append('file', f);
+      const name = String(f.name || '').replace(/\.[a-z0-9]{2,5}$/i, '').slice(0, 40);
+      f = await o.shrink(f);   // over 10 MB or 8 MP: shrunk here first (#538 job 4, web/board.js shrinkPic)
+      if (!f || f.size > 10 * 1024 * 1024) throw { status: 413 };
+      const fd = new FormData(); fd.append('name', name); fd.append('file', f);
       const r = await o.pb.send('/api/board/map/sticker', { method: 'POST', body: fd, requestKey: null });
       st.sk.msg = ''; st.sk.busy = false; await ownList(); if (r && r.id) await addSticker('u:' + r.id);
     } catch (e) { st.sk.msg = errText(e); }
