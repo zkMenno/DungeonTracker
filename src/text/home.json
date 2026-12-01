@@ -670,7 +670,19 @@
     "ovAc": "AC {n}",
     "ovConc": "Concentrating on {spell}",
     "ovFailed": "The party’s numbers didn’t load. Reload the page to try again.",
-    "ovInitEmpty": "No fight yet. Start one in the Combat tab: the order shows here too."
+    "ovInitEmpty": "No fight yet. Start one in the Combat tab: the order shows here too.",
+    "campimg": {
+      "title": "Campaign picture",
+      "text": "A banner over this screen and on the campaign card of everyone at the table. A JPEG, PNG or WebP picture up to 10 MB.",
+      "upload": "Hang a banner",
+      "replace": "Hang a new one",
+      "remove": "Remove",
+      "removeSure": "Remove the campaign picture for everyone at the table?",
+      "preview": "The campaign picture now",
+      "done": "The banner is up.",
+      "removed": "The banner is down.",
+      "tooBig": "That picture is over 10 MB. Try a smaller one."
+    }
   },
   "units": {
     "title": "Units",

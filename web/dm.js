@@ -29,6 +29,8 @@
 //      (which asks first: the screens on the old code are signed out).
 //   8. 📓 DM journal (#339, web/dm-journal.js): the DM's own notes for the table, never sent to anyone else, and on a
 //      campaign table its party log, where the DM pins or corrects an entry.
+//   9. 🖼️ Campaign picture (#536, web/dm-campimg.js): the table's banner over the header, put up, replaced or removed
+//      by the DM or co-DM on the Settings (co-DM: Table) tab.
 // Layout (#357, spec: the project doc claude/dm-screen-spec.md): a header with the table's name, then five tabs:
 //   🏰 Overview (the party from the board's summary with AC, the initiative now with Next turn, the last 3 rolls), 🍻 Party (who's seated, 6 and 8), ⚔️ Combat (the
 //   turn order and 5), 🎲 Rolls (3 and 4) and ⚙️ Settings (2's table controls, 7, Run another campaign: it leads to
@@ -103,7 +105,7 @@
     st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry);
     if (t) { store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); listenTurns(t.id); }
     // the co-DM (#419): no party sheets (the proven DM's read), no board link card and no journal (the DM's own)
-    paint(); if (!co()) { loadParty(); loadLink(); journal.load(); } loadOverview();
+    paint(); if (!co()) { loadParty(); loadLink(); journal.load(); } loadOverview(); campimg.load();
   }
   // One feed: read now, then every change, and again after a reconnect (follow(), web/sw-register.js).
   function listen(which, id){
@@ -227,6 +229,9 @@
   // ── The DM journal and the party log (web/dm-journal.js, loaded before this file; #339)
   const journal = window.DMJournal.init({ api, pb, esc, failText, secH: (e, t) => secH(e, t), root: box, table: () => st.cur, campaignOf: t => campaignOf(t),
     repaint: () => keepFocus(() => swap('dmjournal', () => journal.card())) });
+  // ── The table's campaign picture (web/dm-campimg.js, loaded before this file; #536): the header's banner, Settings' card
+  const campimg = window.DMCampImg.init({ pb, esc, failText, secH: (e, t) => secH(e, t), root: box, table: () => st.cur,
+    repaint: () => { if (st.cur && !st.adding) keepFocus(() => { swap('dmhead', headerCard); swap('dmcampimg', () => campimg.card()); }); } });
 
   // ── Drawing ────────────────────────────────────────────────────────────────────────────────────────────────
   const secH = (emo, title) => '<h2 class="sech"><span class="emo" aria-hidden="true">' + emo + '</span>' + title + '</h2>';
@@ -594,7 +599,7 @@
   const hashTab = () => { const h = location.hash.slice(1); return tabOk(h) ? h : ''; };
   function headerCard(){
     const t = st.cur;
-    return '<section class="card dmhead" id="dmhead"><div class="dmheadt"><h2 class="dmname">' + esc(t.name || '{{plain:home.dm.tableTitle}}') + '</h2>'
+    return '<section class="card dmhead" id="dmhead">' + campimg.banner() + '<div class="dmheadt"><h2 class="dmname">' + esc(t.name || '{{plain:home.dm.tableTitle}}') + '</h2>'
       + '<p class="small muted">' + (co() ? '{{home.dm.kindCodm}}' : t.kind === 'campaign' ? '{{home.dm.kindCampaign}}' : '{{home.dm.kindCode}}') + '</p></div>'
       + '<div class="row dmheadb"><a class="btn" href="/board/' + esc(encodeURIComponent(t.id)) + '" target="_blank" rel="noopener"><span aria-hidden="true">🗺️</span> {{server.boardLink.openBoard}}</a>'
       + '<button type="button" class="btn dmdicebtn" id="dmdicebtn" aria-haspopup="dialog"><span aria-hidden="true">🎲</span> {{home.dm.yourDice}}</button></div></section>';
@@ -651,8 +656,8 @@
       case 'party': return '<div class="dmcols dmcols-party"><div class="dmcol">' + seatedCard() + partyCard() + '</div><div class="dmcol">' + journal.card() + '</div></div>';
       case 'combat': return '<div class="dmcols dmcols-combat"><div class="dmcol">' + turnsCard() + '</div><div class="dmcol">' + foes.card() + '</div></div>';
       case 'rolls': return '<div class="dmcols dmcols-rolls"><div class="dmcol">' + (diceOver() ? '' : trayCard()) + '</div><div class="dmcol">' + feedCard() + '</div></div>';
-      case 'settings': return co() ? '<div class="dmcols dmcols-set"><div class="dmcol">' + coCard() + anotherRow() + '</div></div>'
-        : '<div class="dmcols dmcols-set"><div class="dmcol">' + tableCard() + anotherRow() + '</div><div class="dmcol">' + boardCard() + '</div></div>';
+      case 'settings': return co() ? '<div class="dmcols dmcols-set"><div class="dmcol">' + coCard() + campimg.card() + anotherRow() + '</div></div>'
+        : '<div class="dmcols dmcols-set"><div class="dmcol">' + tableCard() + campimg.card() + anotherRow() + '</div><div class="dmcol">' + boardCard() + '</div></div>';
     }
     return '';
   }
