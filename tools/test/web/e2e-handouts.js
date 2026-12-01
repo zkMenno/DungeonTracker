@@ -87,6 +87,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await h.keyboard.press('Escape'); ok('Escape closes Corwin\'s copy', await watch.until(h, () => document.querySelector('#bhoview').hidden));
 
   // ── Reopening it ──
+  const tabStays = async (p, sel) => { const n = await p.$$eval(sel + ' button, ' + sel + ' input, ' + sel + ' select, ' + sel + ' textarea, ' + sel + ' a[href]', l => l.length) + 2;   // round once, and past the ends
+    for (const back of [false, true]) for (let i = 0; i < n; i++) { await p.keyboard.press(back ? 'Shift+Tab' : 'Tab');
+    if (!await p.evaluate(s => { const w = document.querySelector(s); return !!w && w.contains(document.activeElement); }, sel)) return false; } return true; };   // #525
+  ok('#525: Tab and Shift+Tab stay inside the handout on Pip\'s sheet', await tabStays(a, '.homodal'));
   await a.click('.homodal [data-ho="close"]'); ok('Pip closes it', await watch.until(a, () => !document.querySelector('.homodal')));
   await a.evaluate(() => toggleMenu()); await a.waitForSelector('#menubox [data-ho="list"]');
   ok('☰ shows 📜 Handouts (1)', /Handouts \(1\)/.test(await a.textContent('#menubox [data-ho="list"]')));

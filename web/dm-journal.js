@@ -8,7 +8,7 @@
 //     the notes rule that lets the proven DM read it (#38), pinned first. The DM pins an entry or corrects it
 //     (POST /api/journal/party); the players see the pin and "Edited by the DM" on their sheets (engine §17).
 // Loaded before dm.js (like dm-foes.js): window.DMJournal.init(o) → {card(), load()}, o: {api, pb, esc, secH, failText,
-// table() (the table showing), repaint()}. Texts: src/text/home.json "dm.journal".
+// table() (the table showing), campaignOf(t) (its campaign id, read once: dm.js), repaint()}. Texts: src/text/home.json "dm.journal".
 (() => {
   window.DMJournal = { init(o) {
     const S = { tid: '', items: [], party: [], busy: false, msg: '', bad: false, edit: '', editP: '', ask: '', loading: false, draft: '', editText: null, editPText: null };
@@ -22,7 +22,7 @@
       try { const r = await o.api('/api/journal', { table: t.id, op: 'list' }); if (S.tid === t.id) S.items = r.items || []; } catch (e) { if (S.tid === t.id) { S.msg = o.failText(e); S.bad = true; } }
       if (t.kind === 'campaign') {
         try {
-          const camp = (await o.pb.collection('tables').getOne(t.id, { fields: 'campaign', requestKey: null })).campaign;
+          const camp = await o.campaignOf(t);
           const list = camp ? await o.pb.collection('notes').getList(1, 100, { filter: o.pb.filter('scope = "party" && campaign = {:c}', { c: camp }), sort: '-pinned,-created', fields: 'id,text,by,pinned,dm_edit,created,at', requestKey: null }) : { items: [] };
           if (S.tid === t.id) S.party = list.items || [];
         } catch (_) { /* the party log stays empty here; the journal still works */ }

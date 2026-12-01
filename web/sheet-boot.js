@@ -205,34 +205,21 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     // code tables (phase 2b): make one, join, leave, remove a character, a new code, delete. what: '' (make), 'join',
     // 'leave', 'kick', 'code', 'delete'; this character goes along where a route takes one
     tableDo: mine ? (what, body) => pb.send('/api/tables' + (what ? '/' + what : ''), { method: 'POST', body: Object.assign({ character: ch.id }, body), requestKey: null }) : null,
-    // Listens to a feed: cb(rolls) now, on every new roll, and after every reconnect (PocketBase resubscribes by
-    // itself but misses what happened meanwhile, so the feed is read again). A first subscribe that fails (a flaky
-    // connection while the sheet opens) is tried again after 1, 2, 4… s, six times (about a minute in all).
+    // Listens to a feed: cb(rolls) now, on every new roll, and after every reconnect (follow(), web/sw-register.js).
     // Returns a function that stops it.
-    feed(id, cb) {
-      let live = true, tries = 0, un = null;
-      const read = () => pb.collection('roll_feeds').getOne(id, { requestKey: null }).then(r => { if (live) cb(r.rolls || []); }, () => {});
-      const sub = () => pb.collection('roll_feeds').subscribe(id, e => { if (live && e.record) cb(e.record.rolls || []); })
-        .then(f => { if (live) { un = f; if (tries) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
-      read(); sub();
-      const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (live) read(); }).catch(() => null);
-      return () => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); };
-    },
+    feed: (id, cb) => window.follow(pb, 'roll_feeds', id, {
+      read: alive => pb.collection('roll_feeds').getOne(id, { requestKey: null }).then(r => { if (alive()) cb(r.rolls || []); }, () => false),
+      on: e => { if (e.record) cb(e.record.rolls || []); } }),
     // Listens to a table's turn order (tables.turns, set by its DM on the DM screen; engine §23b): cb(turns or null)
-    // now, on every change to the table, and after a reconnect, like feed() above. The server's read rule lets only
+    // now, on every change to the turn order, and after a reconnect, like feed() above. The server's read rule lets only
     // the table's DM and the players seated at it read the record, so the subscription only works for them.
     // A table that's deleted (or that this player was removed from) gives null: no fight to show.
     // have: the order came with the table list (GET /api/tables) a moment ago, so it isn't read again on open (one
     // request less per sheet); a reconnect still reads it.
-    watchTable(id, cb, have) {
-      let live = true, tries = 0, un = null;
-      const read = () => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(r => { if (live) cb(r.turns || null); }, e => { if (live && e && e.status === 404) cb(null); });
-      const sub = () => pb.collection('tables').subscribe(id, e => { if (live) cb(e.action === 'delete' || !e.record ? null : e.record.turns || null); })
-        .then(f => { if (live) { un = f; if (tries) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
-      if (!have) read(); sub();
-      const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (live) read(); }).catch(() => null);
-      return () => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); };
-    },
+    // fields: the event carries only the order (#525), not the whole table record on every turn change
+    watchTable: (id, cb, have) => window.follow(pb, 'tables', id, { have, fields: 'id,turns',
+      read: alive => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(r => { if (alive()) cb(r.turns || null); }, e => { const gone = !!(e && e.status === 404); if (gone && alive()) cb(null); return gone; }),
+      on: e => cb(e.action === 'delete' || !e.record ? null : e.record.turns || null) }),
     // Handouts (#339): the table's handouts, newest shown first: cb(list) now, on every ping on dt/handouts/<table>
     // (server/live_pings.go: a show, Show again or remove; the ping carries nothing) and after a reconnect. The read rule
     // lets only the table's DM, its seated players and its tablet read them. Returns a function that stops it.

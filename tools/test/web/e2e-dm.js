@@ -164,6 +164,22 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   ok('…and the DM\'s own list shows it in full, the same total', await d.evaluate(n => [...document.querySelectorAll('#dmfeed .rlrow.dmonly')].some(r => /ogre/.test(r.textContent) && /behind the screen/.test(r.textContent) && +r.querySelector('.srtot').textContent === n), hidden));
   { const times = await d.evaluate(() => [...document.querySelectorAll('#dmfeed .srt')].map(x => x.textContent));
     ok('roll times are 24-hour HH:MM (no AM/PM, en-US browser)', times.length >= 2 && times.every(x => /^\d\d:\d\d$/.test(x)), times); }
+  { // #525: a page that opens reads each record it follows once; the realtime's first connect reads nothing again (the
+    // sheet read its feed twice), and the DM screen fetches the campaign id once (party sheets and journal shared it)
+    const opened = async (p, url, sel) => {
+      const q = await p.ctx.newPage(), n = {};
+      q.on('request', r => { const m = r.method() === 'GET' && r.url().match(/\/api\/collections\/(roll_feeds|tables)\/records\/(\w+)/); if (m) n[m[1] + ' ' + m[2]] = (n[m[1] + ' ' + m[2]] || 0) + 1; });
+      const connected = q.waitForResponse(r => /\/api\/realtime$/.test(r.url()) && r.request().method() === 'POST');
+      await q.goto(url); await q.waitForSelector(sel, { state: 'attached' }); await connected;
+      await q.waitForFunction(() => document.readyState === 'complete');
+      await q.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));   // the connect's listeners have run
+      await q.close(); return n;
+    };
+    const dm = await opened(d, B + '/dm.html', '#dmfeed .rlrow'), sheet = await opened(h, h.url(), '#vitals');
+    const feeds = o => Object.keys(o).filter(k => /^roll_feeds/.test(k));
+    ok('#525: the DM screen reads each roll feed once when it opens (table and DM feed)', feeds(dm).length === 2 && feeds(dm).every(k => dm[k] === 1), dm);
+    ok('#525: …and the table record once (the campaign id fetched once)', Object.keys(dm).filter(k => /^tables/.test(k)).every(k => dm[k] === 1), dm);
+    ok('#525: a seated player\'s sheet reads the table feed once when it opens', feeds(sheet).length === 1 && sheet[feeds(sheet)[0]] === 1, sheet); }
   ok('the DM screen fits a phone too (no sideways scroll at 390 px)', await (async () => { await d.setViewportSize({ width: 390, height: 844 }); await d.waitForTimeout(200); return d.evaluate(() => document.documentElement.scrollWidth <= 391); })());
   await d.screenshot({ path: watch.shot('dm-screen-390.png'), fullPage: true });
   ok('hidden is the DM\'s own: a player can\'t read the DM feed', (await api('/api/collections/roll_feeds/records?filter='+encodeURIComponent("audience='dm'"), { headers: { Authorization: await h.evaluate(() => window.SHEET.pb.authStore.token) } })).items.length === 0);
