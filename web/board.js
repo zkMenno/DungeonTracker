@@ -2070,14 +2070,11 @@
   let roles = null;
   const rolesWatch = () => { if (roles || TABLET || !window.BoardRoles) return roles;
     const el = document.createElement('div'); el.id = 'brallow'; el.className = 'brallow'; el.setAttribute('aria-live', 'assertive'); el.hidden = true; $('#board').appendChild(el);
-    roles = window.BoardRoles.watch({ api, table: () => TID, el, toast, errText, onStatus: r => { L.r = r; L.on = !!r.active; L.until = r.expires || L.until; L.screens = +r.tablets || 0; if (!L.on || L.screens) L.code = ''; if (st.panel === 'tablet' && !L.busy) paintPanel(); } });
+    roles = window.BoardRoles.watch({ api, table: () => TID, el, toast, errText, onStatus: r => { L.r = r; window.BoardRoles.linkState(L, r); if (st.panel === 'tablet' && !L.busy) paintPanel(); } });
     return roles; };
-  let qrLoad = null;   // web/qrcode.js, fetched the first time a code is shown
-  const qrLib = () => qrLoad || (qrLoad = new Promise((ok, no) => { if (window.qrcode) return ok(); const sc = document.createElement('script'); sc.src = '/qrcode.js'; sc.onload = ok; sc.onerror = () => { qrLoad = null; no(); }; document.head.appendChild(sc); }));
-  const qrSvg = (text, cell) => { try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: cell || 5, margin: 2, scalable: true }); } catch (_) { return ''; } };   // cell: 5 the tablet link, 6 the Join QR (#287)
-  const hhmm = ms => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  const { qrLib, qrSvg, hhmm } = window.BoardRoles;   // the board link's shared parts, with the DM screen's (#525)
   async function linkStatus() {
-    try { const r = await api('/api/board/link/status', { table: TID }); L.r = r; L.on = !!r.active; L.until = r.expires || ''; L.screens = +r.tablets || 0; if (!L.on || L.screens) L.code = ''; }
+    try { const r = await api('/api/board/link/status', { table: TID }); L.r = r; window.BoardRoles.linkState(L, r); }
     catch (_) { /* the panel still offers to show one */ }
     if (st.panel === 'tablet') paintPanel();
     const w = rolesWatch(); if (w) w.kick();
@@ -2121,8 +2118,7 @@
   // ── The players' Join QR (#287) ──────────────────────────────────────────────────────────────────────────
   // Anyone at the table (not the shared tablet, which has no account) shows it: it opens /map?code=<code> on a
   // player's phone (web/map.js), which signs them in if needed, seats their character and opens this board. The code
-  // is read again first: a DM's kick or New code changes it. web/qrcode.js is fetched the first time (qrLib above).
-  // qrLib and qrSvg: shared with the tablet panel above
+  // is read again first: a DM's kick or New code changes it. web/qrcode.js is fetched the first time (qrLib, web/board-roles.js).
   async function openJoin() {
     if (st.panel === 'join') { closePanel(); paintBar(); return; }
     try { await readTable(); } catch (_) { /* offline: the code we have */ }

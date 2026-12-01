@@ -313,22 +313,20 @@
     st.working = false;
   }
   // ── 🗺️ Board and the board link (#240) ──────────────────────────────────────────────────────────────
-  let qrLoad = null;   // web/qrcode.js, fetched once, the first time a code is shown
-  const qrLib = () => qrLoad || (qrLoad = new Promise((ok, no) => { if (window.qrcode) return ok(); const s = document.createElement('script'); s.src = '/qrcode.js'; s.onload = ok; s.onerror = () => { qrLoad = null; no(); }; document.head.appendChild(s); }));
-  const qrSvg = text => { try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: false }); } catch (_) { return ''; } };
+  const BR = window.BoardRoles, { qrLib, hhmm } = BR, qrSvg = text => BR.qrSvg(text, 6, true);   // the board link's shared parts (#525)
   // the Allow cards (#292, web/board-roles.js): a screen that typed this table's code waits until the DM (or whoever
   // showed it) taps Allow; the DM screen shows the cards too, since the code is often shown from here
   let roles = null;
   const rolesWatch = () => { if (roles || !window.BoardRoles) return roles;
     const el = document.createElement('div'); el.id = 'brallow'; el.className = 'brallow'; el.setAttribute('aria-live', 'assertive'); el.hidden = true; document.body.appendChild(el);
     roles = window.BoardRoles.watch({ api, table: () => (st.cur ? st.cur.id : ''), el, errText: failText, toast: null, onStatus: r => { const L = st.link; if (!L || !st.cur || L.tid !== st.cur.id) return; const was = [L.on, L.screens, L.code].join();
-      L.on = !!r.active; L.screens = +r.tablets || 0; if (!L.on || L.screens) L.code = '';
+      BR.linkState(L, r);
       if ([L.on, L.screens, L.code].join() !== was) paint(); } });   // (asked every 3 s while a screen waits: redrawn only when it changed, #394)
     return roles; };
   async function loadLink(){
     const t = st.cur; if (!t) return;
     const L = st.link; if (L.tid !== t.id) Object.assign(L, { tid: t.id, on: false, code: '', until: '', screens: 0, msg: '', others: [] });
-    try { const r = await api('/api/board/link/status', { table: t.id }); if (st.cur !== t) return; L.on = !!r.active; L.until = r.expires || ''; L.screens = +r.tablets || 0; L.others = Array.isArray(r.others) ? r.others : []; if (!L.on || L.screens) L.code = '';
+    try { const r = await api('/api/board/link/status', { table: t.id }); if (st.cur !== t) return; BR.linkState(L, r); L.others = Array.isArray(r.others) ? r.others : [];
       if ((r.waiting || []).length || (r.links || []).some(l => !l.tablets)) { const w = rolesWatch(); if (w) w.kick(); } }
     catch (_) { return; }   // the card still offers Show board on a tablet
     paint();
@@ -405,8 +403,6 @@
     const list = st.feed.table.filter(e => e && e.id && !full.has(e.id)).concat([...full.values()]);
     return list.sort((a, b) => b.at - a.at);
   }
-  // a roll's time as 24-hour HH:MM in the device's own time zone (Menno: no AM/PM, whatever the browser's language)
-  const hhmm = at => { const d = new Date(+at); return isNaN(d) ? '' : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
   function row(e){
     const time = hhmm(e.at), mine = !e.c;
     if (e.h) return '<div class="rlrow hid"><span class="srt">' + time + '</span><span class="srwho">' + esc(e.by) + '</span><span class="srwhat">{{plain:sheet.shared.rolledToDm}}</span></div>';
