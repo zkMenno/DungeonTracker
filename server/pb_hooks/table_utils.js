@@ -539,6 +539,8 @@ module.exports.forgetDm = function forgetDm(userId, app) {
     module.exports.clearDmFeed(T.id, app); module.exports.dropFoes(T.id, app);
     for (const b of app.findRecordsByFilter("boards", "table = {:t}", "", 0, 0, { t: T.id }))
       for (const m of app.findRecordsByFilter("board_maps", "board = {:b}", "", 0, 0, { b: b.id })) app.delete(m);
+    // and the table's campaign picture (#536): it shows to everyone still at the table, and only a DM-like could remove it
+    for (const p of app.findRecordsByFilter("table_pics", "table = {:t}", "", 0, 0, { t: T.id })) app.delete(p);
     module.exports.dropIfEmpty(T, app);
   }
 };

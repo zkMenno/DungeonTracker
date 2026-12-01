@@ -992,7 +992,7 @@ async function loadLists() {
   const tablesP = pb.send('/api/tables', { requestKey: null }).then(r => (r && r.tables) || [], () => null);
   // the campaign pictures of those tables (#536; table_pics' rule: only tables you're at or run), with a file token
   const picsP = pb.collection('table_pics').getFullList({ fields: 'id,collectionId,collectionName,table,small', requestKey: null })
-    .then(async l => { const tok = l.length ? await pb.files.getToken({ requestKey: null }) : ''; return Object.fromEntries(l.map(r => [r.table, pb.files.getURL(r, r.small, { token: tok })])); }, () => null);
+    .then(async l => { let tok = ''; try { tok = l.length ? await pb.files.getToken({ requestKey: null }) : ''; } catch (_) { return null; } return Object.fromEntries(l.map(r => [r.table, pb.files.getURL(r, r.small, { token: tok })])); }, () => null);
   try { const col = pb.collection('characters');
     const own = await col.getFullList({ sort: 'name', fields: F, filter: pb.filter('owner = {:m}', { m: me }) });
     const camps = [...new Set(own.map(c => c.campaign).filter(Boolean))].slice(0, 20), p = { m: me };

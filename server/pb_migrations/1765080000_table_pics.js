@@ -4,8 +4,9 @@
 // campaign card of everyone at the table.
 //   • table_pics: table (unique; goes with the table), file (at most 1600 px on its long side, the DM screen) and small
 //     (800 px, the home page's cards): new JPEGs with no metadata, written only by server/campaign_image.go. bytes
-//     (hidden): what the two files take, counted toward by's storage (hidden: whose upload it was; the picture stays
-//     when that account goes, it belongs to the table and just counts for nobody, as board_maps.by).
+//     (hidden): what the two files take, counted toward by's storage (hidden: whose upload it was). When the table's
+//     DM deletes their account the picture goes, files included, with the table's maps (table_utils.js forgetDm); a
+//     co-DM's upload stays with the table then and just counts for nobody.
 // Who reads it: the table's DM and the accounts seated at it (the co-DM is seated), through the records API and the
 // file token (PocketBase checks the view rule for a protected file too). Not a board tablet or spectator link (their
 // session isn't in users), nobody else. Nobody writes it through the records API (create, update, delete: null).
