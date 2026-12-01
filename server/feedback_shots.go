@@ -45,7 +45,6 @@ import (
 	"os"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/disintegration/imaging"
@@ -78,40 +77,12 @@ var (
 	errShotField    = errors.New("field too long")
 )
 
-var shotRate = struct {
-	sync.Mutex
-	at    map[string][]time.Time
-	swept time.Time
-}{at: map[string][]time.Time{}}
+var shotRate = newLimiter(shotWindow)
 
 // shotRateOK counts one note with screenshots for every key and says whether each is within its limit a shotWindow
 // (limits[i] for keys[i]). Nothing is counted when one of them is over.
 func shotRateOK(keys []string, limits []int, now time.Time) bool {
-	shotRate.Lock()
-	defer shotRate.Unlock()
-	if len(shotRate.at) > 10000 && now.Sub(shotRate.swept) > 5*time.Second { // many senders: forget idle ones
-		shotRate.swept = now
-		for k, ts := range shotRate.at {
-			if len(ts) == 0 || now.Sub(ts[len(ts)-1]) >= shotWindow {
-				delete(shotRate.at, k)
-			}
-		}
-	}
-	kept := make([][]time.Time, len(keys))
-	for i, k := range keys {
-		for _, t := range shotRate.at[k] {
-			if now.Sub(t) < shotWindow {
-				kept[i] = append(kept[i], t)
-			}
-		}
-		if len(kept[i]) >= limits[i] {
-			return false
-		}
-	}
-	for i, k := range keys {
-		shotRate.at[k] = append(kept[i], now)
-	}
-	return true
+	return shotRate.ok(now, keys, limits)
 }
 
 // makeShot turns one upload into the stored JPEG (see the header). The format is read from the content.
@@ -329,16 +300,7 @@ func serveShot(e *core.RequestEvent) error {
 	if err != nil || !slices.Contains(rec.GetStringSlice(shotField), name) {
 		return e.NotFoundError("", nil)
 	}
-	fsys, err := e.App.NewFilesystem()
-	if err != nil {
-		return e.InternalServerError("", err)
-	}
-	defer fsys.Close()
-	e.Response.Header().Set("Cache-Control", "private, no-store")
-	if err := fsys.Serve(e.Response, e.Request, rec.BaseFilesPath()+"/"+name, name); err != nil {
-		return e.NotFoundError("", nil)
-	}
-	return nil
+	return serveFile(e, rec, name, "private, no-store")
 }
 
 // serveOwnShot: GET /api/account/feedback/{id}/shots/{name}. The author's own note only (the same 404 for another
@@ -352,16 +314,7 @@ func serveOwnShot(e *core.RequestEvent) error {
 	if err != nil || rec.GetString("author") != e.Auth.Id || !slices.Contains(rec.GetStringSlice(shotField), name) {
 		return e.NotFoundError("", nil)
 	}
-	fsys, err := e.App.NewFilesystem()
-	if err != nil {
-		return e.InternalServerError("", err)
-	}
-	defer fsys.Close()
-	e.Response.Header().Set("Cache-Control", "private, no-store")
-	if err := fsys.Serve(e.Response, e.Request, rec.BaseFilesPath()+"/"+name, name); err != nil {
-		return e.NotFoundError("", nil)
-	}
-	return nil
+	return serveFile(e, rec, name, "private, no-store")
 }
 
 // guardFeedback (records API create and update of feedback): see the header
