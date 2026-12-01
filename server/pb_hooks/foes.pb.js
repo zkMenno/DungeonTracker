@@ -92,9 +92,12 @@ routerAdd("POST", "/api/foes/fight", (e) => {
   let gone = false, out = null;
   const base = b.v === undefined || b.v === null ? null : Number(b.v);
   const src = typeof b.src === "string" ? b.src : "";
+  // sid: this save's own id; has: the ids of earlier saves the sending copy already holds (the DM screen, #507), so
+  // their changes are never laid on it twice, whichever tab sends it
+  const sid = typeof b.sid === "string" ? b.sid : "", has = Array.isArray(b.has) ? b.has.slice(0, 40) : [];
   // players' hits and the DM's own changes from another copy (the board, another screen: #460) saved after base
   let rid = ""; if (base !== null) { try { rid = $app.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tid }).id; } catch (_) {} }
-  const hurt = base !== null && u.keepHurts(tid, fight, base), kept = base !== null && u.keepChanges(tid, rid, fight, base, src);
+  const hurt = base !== null && u.keepHurts(tid, fight, base), kept = base !== null && u.keepChanges(tid, rid, fight, base, src, has);
   const merged = hurt || kept;
   let note = null;
   $app.runInTransaction(tx => {
@@ -125,7 +128,7 @@ routerAdd("POST", "/api/foes/fight", (e) => {
   // what this save changed, for a save based on an older version (#460); never a reason for the save to fail. Read
   // and noted outside the transaction: two saves in the same instant can still miss each other (the last one wins,
   // as before), and notes are laid in order, so the result still matches what is stored
-  if (note && note.had) { try { u.noteChanges(tid, note.rid, note.had, note.hadV, fight, note.v, src); } catch (err) { console.log("fight changes: " + err); } }
+  if (note && note.had) { try { u.noteChanges(tid, note.rid, note.had, note.hadV, fight, note.v, src, sid); } catch (err) { console.log("fight changes: " + err); } }
   if (merged) out.merged = true;
   return e.json(200, out);
 }, $apis.requireAuth("users"));

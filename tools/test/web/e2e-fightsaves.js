@@ -102,7 +102,79 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
     ok('…after the reload the screen sends it again as the same page', sent3.length >= 2 && sent3[1].src === sent3[0].src && sent3[1].v === sent3[0].v, sent3.map(x => ({ src: x.src, v: x.v })));
     ok('…and Goblin 2 lost 5 once, not twice', await hpOf('gobc2') === g2 - 5, [g2, await hpOf('gobc2')]);
     await d.unroute('**/api/foes/fight');
-    ok('no page errors', !d.errs.length && !db.errs.length, d.errs.concat(db.errs));
+
+    // Steps 4-7: several DM tabs on one device (#504, #507). Goblin 9 (third row) takes 1-2 at a time; each step checks
+    // its HP on the account against the hits made, so a hit lost or laid twice both show.
+    const unsent = (pg, t) => pg.evaluate(t => !!(((JSON.parse(localStorage.getItem('dm-foes-sync') || '{}').f) || {})[t] || {}).dirty, t);
+    const settled = (pg, t) => watch.until(pg, t => !(((JSON.parse(localStorage.getItem('dm-foes-sync') || '{}').f) || {})[t] || {}).dirty, t, 30000);
+    const hit9 = async (pg, n) => { await pg.evaluate(() => { const r = document.querySelectorAll('.foerow')[2]; if (!r.querySelector('#foeamt')) r.querySelector('.foehead').click(); });   // (a tap on an open row closes it)
+      await pg.fill('#foeamt', String(n)); await pg.click('[data-foehurt]'); };
+    const dmAt = async (pg, t) => { await pg.goto(B + '/dm.html?table=' + t); await pg.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(pg, 'combat');
+      await pg.waitForFunction(() => document.querySelectorAll('.foerow').length >= 3, null, { timeout: 15000 }); };
+    // lost(page): the page's first fight save reaches the account and its answer is lost; later ones fail (the change
+    // stays unsent here). Resolves with the server's status once it has answered.
+    const lost = async pg => { let n = 0, reached; const at = new Promise(res => { reached = res; });
+      await pg.route('**/api/foes/fight', async r => { if (r.request().method() !== 'POST') return r.continue();
+        if (++n === 1) { pg.first = r.request().postDataJSON(); const a = await r.fetch(); reached(a.status()); return r.abort('connectionreset'); } r.abort('failed'); });
+      return within(at, 15000); };
+    const within = (pr, ms) => { let t; return Promise.race([pr, new Promise(res => { t = setTimeout(() => res('not within ' + ms + ' ms'), ms); })]).finally(() => clearTimeout(t)); };
+    await settled(d, tid); await dmAt(d, tid);
+
+    // ── 4. #504: a tab saving another table kept this tab's unsent change (each tab wrote its whole old copy over it)
+    const t2 = (await call('/api/tables', { name: 'Other table', dm: true })).j.table.id;
+    ok('set-up: a second table with a fight', (await call('/api/foes/fight', { table: t2, fight: { types: { gob1: ty }, copies: [cp('gobd1', 'Goblin A')], num: { gob1: 1 } } })).s === 200);
+    const e = await page(); await e.goto(B + '/dm.html?table=' + t2); await e.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(e, 'combat');
+    await e.waitForFunction(() => document.querySelectorAll('.foerow').length === 1, null, { timeout: 15000 });
+    let g = await hpOf('gobc9');
+    await d.route('**/api/foes/fight', r => r.request().method() === 'POST' ? r.abort('failed') : r.continue());   // (offline for fight saves)
+    await hit9(d, 2);
+    ok('(the first tab\'s 2 damage on Goblin 9 is unsent)', await watch.until(d, t => !!(((JSON.parse(localStorage.getItem('dm-foes-sync') || '{}').f) || {})[t] || {}).dirty, tid));
+    const eSent = e.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST');
+    await e.evaluate(() => document.querySelector('.foerow .foehead').click()); await e.fill('#foeamt', '1'); await e.click('[data-foehurt]'); await eSent;
+    ok('a second tab saves another table\'s fight: the first tab\'s change is still marked unsent', await settled(e, t2) && await unsent(e, tid), await e.evaluate(() => localStorage.getItem('dm-foes-sync')));
+    await d.goto(B + '/help.html'); await d.unroute('**/api/foes/fight');   // the first tab leaves with it unsent
+    const n4 = await page(); await dmAt(n4, tid);
+    ok('…so a new tab sends it: Goblin 9 lost 2 on the account', await settled(n4, tid) && await hpOf('gobc9') === g - 2, [g, await hpOf('gobc9')]);
+    g -= 2; const e4 = e.errs.slice(); await e.close(); await call('/api/tables/delete', { table: t2 });
+
+    // ── 5. The answer is lost and the DM goes on in a new tab (#507): sent again as the same sender, laid once
+    ok('(the tab\'s 1 damage reached the account, its answer lost, the change unsent)', await (async () => { const at = lost(n4); await hit9(n4, 1); return await at === 200; })() && await unsent(n4, tid) && await hpOf('gobc9') === g - 1);
+    await n4.goto(B + '/help.html'); await n4.unroute('**/api/foes/fight');
+    const n5 = await page(); const re5 = n5.waitForRequest(r => /\/api\/foes\/fight$/.test(r.url()) && r.method() === 'POST', { timeout: 20000 });
+    await dmAt(n5, tid); const b5 = (await re5).postDataJSON(), a5 = n4.first;
+    ok('…a new tab sends it again under the same sender id', b5.src === a5.src && b5.v === a5.v, [a5.src, b5.src, a5.v, b5.v]);
+    ok('…and Goblin 9 lost 1 once, not twice', await settled(n5, tid) && await hpOf('gobc9') === g - 1, [g, await hpOf('gobc9')]);
+    g -= 1;
+
+    // ── 6. Two live tabs: one has an unsent change, a second opens and goes on; the first comes back and goes on too
+    ok('(the open tab\'s 1 damage reached the account, its answer lost, the change unsent)', await (async () => { const at = lost(n5); await hit9(n5, 1); return await at === 200; })() && await unsent(n5, tid));
+    const m = await page(); await dmAt(m, tid);
+    ok('…a second tab opens: Goblin 9 lost 1 once', await settled(m, tid) && await hpOf('gobc9') === g - 1, [g, await hpOf('gobc9')]);
+    await hit9(m, 1); await settled(m, tid);
+    await n5.unroute('**/api/foes/fight'); await n5.evaluate(() => dispatchEvent(new Event('online')));   // (the first tab back online)
+    await hit9(n5, 1); await settled(n5, tid);
+    ok('…both tabs go on hitting (1 each): every hit counted once, none lost', await hpOf('gobc9') === g - 3, [g, await hpOf('gobc9')]);
+    g -= 3; const n5errs = n5.errs.slice(); await n5.close();
+
+    // ── 7. A tab frozen in the background (phones): a new tab goes on meanwhile, the frozen one wakes and goes on
+    ok('(the tab\'s 1 damage reached the account, its answer lost, the change unsent)', await (async () => { const at = lost(m); await hit9(m, 1); return await at === 200; })() && await unsent(m, tid));
+    // frozen: its main thread waits on a request the test holds (DevTools' freeze still lets a page run in headless
+    // Chromium), so it runs nothing, as a phone's frozen background tab
+    let thaw; const thawed = new Promise(r => { thaw = r; }); let isHeld; const held7 = new Promise(r => { isHeld = r; });
+    await m.route('**/__frozen', async r => { isHeld(); await thawed; r.fulfill({ status: 200, body: 'ok' }); });
+    const frozen = m.evaluate(() => { const x = new XMLHttpRequest(); x.open('GET', '/__frozen', false); x.send(); }); await held7;
+    const k = await page(); await dmAt(k, tid);
+    ok('…a new tab opens while it is frozen: Goblin 9 lost 1 once', await settled(k, tid) && await hpOf('gobc9') === g - 1, [g, await hpOf('gobc9')]);
+    await hit9(k, 2); await settled(k, tid);
+    await m.unroute('**/api/foes/fight'); thaw(); await frozen; await m.unroute('**/__frozen');
+    await hit9(m, 1);   // straight after waking
+    await m.evaluate(() => dispatchEvent(new Event('online'))); await settled(m, tid); await settled(k, tid);
+    ok('…the frozen tab wakes and hits again: every hit counted once (1 + 2 + 1), none lost', await hpOf('gobc9') === g - 4, [g, await hpOf('gobc9')]);
+    const shows9 = await watch.until(k, h => new RegExp('^\\s*' + h + '\\s*/\\s*20').test(document.querySelectorAll('.foerow .foehp')[2].textContent), g - 4);
+    ok('…and the other tab shows it', shows9, await k.evaluate(() => document.querySelectorAll('.foerow .foehp')[2].textContent));
+    await k.screenshot({ path: OUT + '/fightsaves-tabs.png' });
+
+    ok('no page errors', !d.errs.length && !db.errs.length && !e4.length && !n4.errs.length && !n5errs.length && !m.errs.length && !k.errs.length, d.errs.concat(db.errs, e4, n4.errs, n5errs, m.errs, k.errs));
     await call('/api/tables/delete', { table: tid });
   } catch (e) { process.exitCode = 1; console.log('FAIL ' + (e && e.stack || e)); }
   finally { await b.close(); }
