@@ -38,15 +38,13 @@ const hoName = h => h.title ? esc(h.title) : h.kind === 'note' ? esc(String(h.no
 // one window at a time: the list or one handout
 function hoShell(){
   if (HO.box) return HO.box;
-  const prev = document.activeElement, wrap = document.createElement('div');
+  const wrap = document.createElement('div');
   wrap.className = 'modal homodal'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true');
-  const key = e => { if (e.key === 'Escape') { e.stopPropagation(); hoClose(); } };
-  wrap._done = () => { document.removeEventListener('keydown', key, true); if (prev && prev.focus && prev.isConnected) try { prev.focus({ preventScroll: true }); } catch (_) {} };
+  wrap._done = modalKeys(wrap, () => hoClose());   // Escape, Tab stays inside; _done puts the focus back
   wrap.addEventListener('click', e => { const b = e.target.closest('[data-ho]');
     if (e.target === wrap || (b && b.dataset.ho === 'close')) hoClose();
     else if (b && b.dataset.ho === 'open') hoOpen(b.dataset.id);
     else if (b && b.dataset.ho === 'back') hoList(); });
-  document.addEventListener('keydown', key, true);
   document.body.appendChild(wrap); HO.box = wrap;
   return wrap;
 }

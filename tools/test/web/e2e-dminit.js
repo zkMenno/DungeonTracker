@@ -12,8 +12,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
+  // #525: what a table record's realtime events carry (the keys of e.record per message on a tables/<id> topic)
+  const rtSpy = () => { window.__rt = []; const add = EventSource.prototype.addEventListener;
+    EventSource.prototype.addEventListener = function (topic, f, o) { if (/^tables\//.test(topic)) add.call(this, topic, e => { try { window.__rt.push(Object.keys(JSON.parse(e.data).record || {}).sort().join()); } catch (_) {} }, o); return add.call(this, topic, f, o); }; };
   const signUp = async (email, w = 390, h = 844) => {
-    const ctx = await b.newContext({viewport:{width:w,height:h}, colorScheme:'dark', reducedMotion: 'reduce', locale: 'en-US'}); const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx;
+    const ctx = await b.newContext({viewport:{width:w,height:h}, colorScheme:'dark', reducedMotion: 'reduce', locale: 'en-US'}); await ctx.addInitScript(rtSpy); const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx;
     p.errs = []; watch(p, p.errs);
     await p.goto(B+'/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1');
     await p.evaluate(watch.makeAccount); await p.click('#pwgo'); await p.waitForSelector('#add');
@@ -83,6 +86,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('Corwin changed from ' + corRolled + ' to 17: both sheets show ' + exp2, got2.every(Boolean), { a: await order(a), h: await order(h), ms: ms2 });
   ok('…within about a second', ms2 < 1500, ms2);
   ok('…and the DM screen shows 17 for Corwin', await d.evaluate(c => (document.querySelector('[data-initedit="' + c + '"]') || {}).textContent === '17', h.cid));
+  { const keys = [...new Set([...(await a.evaluate(() => window.__rt)), ...(await h.evaluate(() => window.__rt))])];
+    ok('#525: a turn change reaches the sheets with only the table\'s id and turns', keys.length > 0 && keys.every(k => k === 'id,turns'), keys); }
   // Escape closes an open box without a change
   await d.click('[data-initedit="' + a.cid + '"]'); await d.fill('#dmi-' + a.cid, '3'); await d.keyboard.press('Escape');
   ok('Escape closes the box without changing the number', await d.evaluate(c => !document.getElementById('dmi-' + c) && document.querySelector('[data-initedit="' + c + '"]').textContent === '14', a.cid));

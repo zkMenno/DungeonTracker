@@ -7,7 +7,7 @@
 // the art library, and per handout Show again and Remove. When the DM shows one, every open board of the table (the
 // tablet too) and every seated sheet (src/engine/23c-handouts.js) opens it within a second: the server pings
 // dt/handouts/<table> (no content: server/live_pings.go) and this page reads the list again through its read rule.
-// It is its own file so the board (web/board.js) only mounts it: BoardHandouts.mount({tid, pb, toast, isDm, tablet, busy}),
+// It is its own file so the board (web/board.js) only mounts it: BoardHandouts.mount({tid, pb, toast, isDm, tablet, busy, fileToken}),
 // after the board has read its table. Nothing here moves on the map, so the board's frame rate (#265) is untouched:
 // the panel and the viewer are plain DOM over the stage, drawn only when they open or the list changes.
 // Pictures: an upload's files are protected (a file token, as the maps); an art-library picture comes from
@@ -120,7 +120,7 @@
       const blob = await r.blob(), u = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
       st.blobs.set(h.art, u); return u;
     }
-    const token = await o.pb.files.getToken();
+    const token = (o.fileToken && o.fileToken()) || await o.pb.files.getToken();   // the board's own while fresh (#525)
     return o.pb.files.getURL(h, SMALL ? h.small : h.file, { token });
   }
   async function openView(id) {

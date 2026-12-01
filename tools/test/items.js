@@ -207,8 +207,19 @@ withBrowser(async browser => {
     await open(); await p.fill('#lootname', 'Weapon +1');
     const nb = await p.evaluate(() => ({ off: document.querySelector('[data-l="stow"]').disabled, t: document.querySelector('#lootwhat').textContent }));
     check(at+'a magic weapon on a base: Stow it off, points to Add item', nb.off && /Add item/.test(nb.t), nb);
+    // #525: Tab and Shift+Tab stay inside the window (aria-modal), here and in ➕ Add item's picker (list and details)
+    const tabStays = async sel => { const n = await p.$$eval(sel + ' button, ' + sel + ' input, ' + sel + ' select, ' + sel + ' textarea, ' + sel + ' a[href]', l => l.length) + 2;   // round once, and past the ends
+    for (const back of [false, true]) for (let i = 0; i < n; i++) { await p.keyboard.press(back ? 'Shift+Tab' : 'Tab');
+      if (!await p.evaluate(s => { const w = document.querySelector(s); return !!w && w.contains(document.activeElement); }, sel)) return false; } return true; };
+    check(at+'#525: Tab stays inside Found something?', await tabStays('.lootmodal'));
     await p.keyboard.press('Escape');
     check(at+'Escape closes', await p.evaluate(() => !document.querySelector('.lootmodal')));
+    await p.click('[data-act="additem"]'); await p.waitForSelector('#itq'); await p.fill('#itq', 'rope');
+    check(at+'#525: Tab stays inside ➕ Add item (the list)', await tabStays('.itemmodal'));
+    await p.click('.irow'); await p.waitForSelector('[data-i="add"]');
+    check(at+'#525: …and its item details', await tabStays('.itemmodal'));
+    await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
+    check(at+'#525: Escape steps back from the details, then closes, focus back on the page', await p.evaluate(() => !document.querySelector('.itemmodal') && document.activeElement !== document.body));
     await p.reload(); await p.waitForTimeout(900);
     check(at+'kept after reload', await p.evaluate(gp => ADDED.some(a => a.inv.name === 'Rope') && S.coins.gp === gp, s0.gp + 30));
     check(at+'no page errors', !p.errs.length, p.errs); await p.close2();

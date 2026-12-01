@@ -1098,6 +1098,7 @@
     foes: Array.isArray(r.foes) ? r.foes : [], fx: Array.isArray(r.fx) ? r.fx : [], covers: Array.isArray(r.covers) ? r.covers : [], undo: hl(r, 'undo'), redo: hl(r, 'redo'), turn: r.turn || {}, v: +r.v || 0,
     party: Array.isArray(r.party) ? r.party : [], fog: r.fog && typeof r.fog === 'object' && !Array.isArray(r.fog) ? r.fog : {}, reveal: r.reveal && typeof r.reveal === 'object' && !Array.isArray(r.reveal) ? r.reveal : {},
     stickers: Array.isArray(r.stickers) ? r.stickers : [],   // the DM's stickers (#344, drawn by web/board-scenes.js)
+    tlights: r.tlights && typeof r.tlights === 'object' && !Array.isArray(r.tlights) ? r.tlights : {}, wv: +r.wv || 0,   // token lights and the walls' version (#481, web/board-walls.js)
     ask: r.ask && typeof r.ask === 'object' && !Array.isArray(r.ask) && typeof r.ask.id === 'string' ? r.ask : null });   // #346: the open area save   // the seats' HP and conditions (#252); the fog of war (#338)
   const entryKey = e => e ? [e.id, e.x, e.y, e.tx, e.ty, e.by, e.k, e.v || '', e.v ? JSON.stringify(e.to || e.rm || '') : '', Array.isArray(e.g) ? JSON.stringify(e.g) : '', e.fl ? 'fl' : '', e.ht != null ? e.hf + '>' + e.ht : ''].join(':') : '';   // a flip (#411) and a height (#479) carry no squares: their own fields tell two apart
   // a history entry that moved token id: a plain move of it, or a group move (#347) it was in
@@ -1150,7 +1151,10 @@
     if (moved.length && !(opts && opts.noSlide)) slideTokens(moved);
     drawAll();
     if (moved.length && myToken() && moved.includes(myToken().id)) followMe(true);
-    if (mapsChanged) readMaps();   // a layout save with nothing else changed: a map was added, removed, hidden or moved
+    // a layout save with nothing else changed (a map added, removed, hidden or moved), or the walls changed (wv: a wall,
+    // door or light edit; #525, read here once for web/board-walls.js too)
+    if (mapsChanged || (ob && nb.wv !== ob.wv)) readMaps();
+    fxEmit('board', {});
     sheetsForSummons();
     if (st.isDm && ob && !same(ob.foes, nb.foes)) readFight();
   }
@@ -1172,25 +1176,20 @@
         pb.files.getToken({ requestKey: null }),
       ]);
       st.fileToken = token; st.fileTokenAt = Date.now();
-      st.maps = list.map(m => ({ id: m.id, collectionId: m.collectionId, file: m.file, small: m.small, w: +m.w || 1, h: +m.h || 1, x: +m.x || 0, y: +m.y || 0, scale: +m.scale || 1, order: +m.order || 0, hidden: !!m.hidden }));
+      st.maps = list.map(m => ({ id: m.id, collectionId: m.collectionId, file: m.file, small: m.small, w: +m.w || 1, h: +m.h || 1, x: +m.x || 0, y: +m.y || 0, scale: +m.scale || 1, order: +m.order || 0, hidden: !!m.hidden,
+        walls: m.walls, lights: m.lights }));   // (web/board-walls.js draws them)
     } catch (_) { /* kept as they were; the next reconnect reads them again */ }
     drawAll(); if (st.panel === 'maps') paintPanel();
+    fxEmit('maps', {});
   }
   // File tokens (#394): PocketBase's run out after about 3 minutes, and pictures that appear later (a new portrait, an
-  // enemy's picture) need a live one. tokenOld: ours is older than 90 s; freshToken: one request at a time, then the
-  // tokens are drawn again; a failed request is tried again 10 s later at the soonest (the old token is used meanwhile).
+  // enemy's picture) need a live one. tokenOld: ours is older than 90 s (and no failed ask in the last 10 s); a fresh
+  // one comes from freshMapToken above (#525: one route for maps and token pictures), then the tokens are drawn again.
   // picKey: a picture's address without its token. (The maps get theirs from readMaps, which asks for a new one.)
   const TOKEN_MS = 90000;
-  let tokWait = null, tokTried = 0;
-  const tokenOld = () => (!st.fileToken || Date.now() - st.fileTokenAt > TOKEN_MS) && Date.now() - tokTried > 10000;
+  const tokenOld = () => (!st.fileToken || Date.now() - st.fileTokenAt > TOKEN_MS) && Date.now() - mapTokFailAt > 10000;
   const picKey = u => String(u || '').replace(/([?&])token=[^&]*&?/, '$1').replace(/[?&]$/, '');
-  function freshToken() {
-    if (tokWait) return tokWait;
-    tokTried = Date.now();
-    tokWait = pb.files.getToken({ requestKey: null }).then(t => { st.fileToken = t; st.fileTokenAt = Date.now(); }, () => {})
-      .then(() => { tokWait = null; drawTokens(); });
-    return tokWait;
-  }
+  const freshToken = () => freshMapToken().then(ok => { if (ok) drawTokens(); });
   // The characters seated here: each one this board may read (the sheet rules), its model (max HP) and its tracker
   // The sheets this board reads (#265): only your own character's (its model for max HP, speed and companions, its
   // tracker, live), and another's only when the board needs that sheet itself: the DM placing it (its speed) or its
@@ -1309,10 +1308,10 @@
 
   // ── Live ────────────────────────────────────────────────────────────────────────────────────────────────
   const subs = {};
-  const sub = async (key, coll, id, cb) => {
+  const sub = async (key, coll, id, cb, fields) => {   // fields: only those in the events (#525)
     if (subs[key]) return;
     subs[key] = true;
-    try { subs[key] = await pb.collection(coll).subscribe(id, cb); } catch (_) { subs[key] = null; setTimeout(() => sub(key, coll, id, cb), 3000); }
+    try { subs[key] = await pb.collection(coll).subscribe(id, cb, fields ? { fields } : undefined); } catch (_) { subs[key] = null; setTimeout(() => sub(key, coll, id, cb, fields), 3000); }
   };
   function watchPlay(cid) {
     const c = st.chars[cid]; if (!c || !c.playId) return;
@@ -1354,7 +1353,7 @@
       if (e.action === 'delete' || !e.record) { location.href = '/'; return; }
       const was = turnsOn(); st.turns = e.record.turns || null; st.name = e.record.name || st.name; drawAll(); turnAlertCheck(false);
       if (was !== turnsOn()) toast(turnsOn() ? '{{plain:board.msg.fightOn}}' : '{{plain:board.msg.fightOff}}');
-    });
+    }, 'id,name,turns');   // a turn change carries the order, not the whole table record (#525)
     let first = true;   // the first connect is the start, already read
     pb.realtime.subscribe('PB_CONNECT', () => { setLive(true); if (first) { first = false; return; } readAll().catch(() => {}); fxEmit('connect', {}); }).catch(() => {});
     pb.realtime.onDisconnect = () => setLive(false);
@@ -2068,16 +2067,13 @@
   const L = { on: false, code: '', until: '', screens: 0, busy: false, msg: '', kind: '', r: null, codmBusy: false };
   // the Allow cards (#292): a screen that typed this board's code waits until someone here taps Allow
   let roles = null;
-  const rolesWatch = () => { if (roles || TABLET || !window.BoardRoles) return roles;
+  const rolesWatch = () => { if (roles || TABLET) return roles;
     const el = document.createElement('div'); el.id = 'brallow'; el.className = 'brallow'; el.setAttribute('aria-live', 'assertive'); el.hidden = true; $('#board').appendChild(el);
-    roles = window.BoardRoles.watch({ api, table: () => TID, el, toast, errText, onStatus: r => { L.r = r; L.on = !!r.active; L.until = r.expires || L.until; L.screens = +r.tablets || 0; if (!L.on || L.screens) L.code = ''; if (st.panel === 'tablet' && !L.busy) paintPanel(); } });
+    roles = window.BoardRoles.watch({ api, table: () => TID, el, toast, errText, onStatus: r => { L.r = r; window.BoardRoles.linkState(L, r); if (st.panel === 'tablet' && !L.busy) paintPanel(); } });
     return roles; };
-  let qrLoad = null;   // web/qrcode.js, fetched the first time a code is shown
-  const qrLib = () => qrLoad || (qrLoad = new Promise((ok, no) => { if (window.qrcode) return ok(); const sc = document.createElement('script'); sc.src = '/qrcode.js'; sc.onload = ok; sc.onerror = () => { qrLoad = null; no(); }; document.head.appendChild(sc); }));
-  const qrSvg = (text, cell) => { try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: cell || 5, margin: 2, scalable: true }); } catch (_) { return ''; } };   // cell: 5 the tablet link, 6 the Join QR (#287)
-  const hhmm = ms => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  const { qrLib, qrSvg, hhmm } = window.BoardRoles;   // the board link's shared parts, with the DM screen's (#525)
   async function linkStatus() {
-    try { const r = await api('/api/board/link/status', { table: TID }); L.r = r; L.on = !!r.active; L.until = r.expires || ''; L.screens = +r.tablets || 0; if (!L.on || L.screens) L.code = ''; }
+    try { const r = await api('/api/board/link/status', { table: TID }); L.r = r; window.BoardRoles.linkState(L, r); }
     catch (_) { /* the panel still offers to show one */ }
     if (st.panel === 'tablet') paintPanel();
     const w = rolesWatch(); if (w) w.kick();
@@ -2121,8 +2117,7 @@
   // ── The players' Join QR (#287) ──────────────────────────────────────────────────────────────────────────
   // Anyone at the table (not the shared tablet, which has no account) shows it: it opens /map?code=<code> on a
   // player's phone (web/map.js), which signs them in if needed, seats their character and opens this board. The code
-  // is read again first: a DM's kick or New code changes it. web/qrcode.js is fetched the first time (qrLib above).
-  // qrLib and qrSvg: shared with the tablet panel above
+  // is read again first: a DM's kick or New code changes it. web/qrcode.js is fetched the first time (qrLib, web/board-roles.js).
   async function openJoin() {
     if (st.panel === 'join') { closePanel(); paintBar(); return; }
     try { await readTable(); } catch (_) { /* offline: the code we have */ }
@@ -2405,6 +2400,7 @@
       on: fn => { if (typeof fn !== 'function') return () => {}; viewSubs.add(fn); return () => viewSubs.delete(fn); } }),
     fx: Object.freeze({ on: fxOn, emit: (type, d) => { if (typeof type === 'string' && /^[a-z][a-z0-9:-]{0,31}$/.test(type)) fxEmit(type, d); } }),
     state: stateCopy,
+    walls: () => ({ tl: st.board ? st.board.tlights : {}, fog: st.board ? st.board.fog : {}, maps: st.maps }),   // web/board-walls.js (#525)
     // {speed: 'quick' | 'normal' | 'slow', reduce}: the Roll animations choice and reduced motion (#239)
     motion,
     // a token's button, for flourishes that move the token itself (a shake, a tilt): animate only the individual
@@ -2413,6 +2409,7 @@
     // phase 2 (#257): the effects layer's route calls and toasts go through the board (answer taken in at once)
     send: body => fxSend(body && typeof body === 'object' ? body : {}),
     toast: (text, kind) => toast(String(text || ''), kind === 'bad' ? 'bad' : ''),
+    errText,   // a failed call's message for a toast: the server's reason (under 500), else "didn't go through" (#525)
     // the marks (#343, web/board-draw.js): a mark's colour ("dm", "tablet" or a character id, as its token's ring),
     // the pointer seam (one handler: {active(), down(e, tokenId), move(e), up(e), cancel(), hold(sx, sy)}) and the
     // live-only route and topic of this table (server/board_live.go)
@@ -2447,11 +2444,12 @@
     st.live = navigator.onLine; st.started = true;
     st.follow = v && typeof v.follow === 'boolean' ? v.follow : phone();
     listen();
-    if (window.BoardHandouts) window.BoardHandouts.mount({ tid: TID, pb, toast, isDm: () => st.isDm && !st.coDm, tablet: isTablet(),
+    const fileToken = () => (Date.now() - st.fileTokenAt < TOKEN_MS ? st.fileToken : '');   // the board's own while fresh (handouts, scenes)
+    if (window.BoardHandouts) window.BoardHandouts.mount({ tid: TID, pb, toast, isDm: () => st.isDm && !st.coDm, tablet: isTablet(), fileToken,
       busy: () => !!(st.dragging || pan || pinch || toolPid !== null) });   // (the co-DM: not the handouts set-up, #292)   // handouts (#339, web/board-handouts.js)
     if (window.BoardScenes) window.BoardScenes.mount({ tid: TID, pb, toast, isDm: () => st.isDm && !st.coDm, tablet: isTablet(), stickers: () => (st.board && st.board.stickers) || [],   // scenes and stickers (#344, web/board-scenes.js)
-      fileToken: () => (Date.now() - st.fileTokenAt < TOKEN_MS ? st.fileToken : ''), take: (b, fogged) => takeBoard(b, { quiet: true, own: true, fogged }), readMaps, readFight });
-    { const av = p => (ASSET_V[p] ? p + '?v=' + ASSET_V[p] : p), l = document.createElement('link'), sc = document.createElement('script'); l.rel = 'stylesheet'; l.href = av('/board-walls.css'); document.head.appendChild(l); sc.src = av('/board-walls.js'); sc.onload = () => { if (window.BoardWalls) window.BoardWalls.mount({ pb, tid: TID, toast, readMaps }); }; document.head.appendChild(sc); }   // walls, doors and light (#481, web/board-walls.js)
+      fileToken, take: (b, fogged) => takeBoard(b, { quiet: true, own: true, fogged }), readMaps, readFight });
+    { const av = p => (ASSET_V[p] ? p + '?v=' + ASSET_V[p] : p), l = document.createElement('link'), sc = document.createElement('script'); l.rel = 'stylesheet'; l.href = av('/board-walls.css'); document.head.appendChild(l); sc.src = av('/board-walls.js'); sc.onload = () => { if (window.BoardWalls) window.BoardWalls.mount({ pb, tid: TID, toast, readMaps, take: (b, fogged) => takeBoard(b, { quiet: true, own: true, fogged }) }); }; document.head.appendChild(sc); }   // walls, doors and light (#481, web/board-walls.js)
     await readMaps(); await readChars(); await readFight(); await readFeed();
     // the view as this device left it (the board keeps its place when you switch to the sheet and back), else fit
     if (v && Number.isFinite(v.z) && v.z > 0) { st.view = { x: v.x + (innerWidth - (v.w || innerWidth)) / 2, y: v.y + (innerHeight - (v.h || innerHeight)) / 2, z: clampZ(v.z), r: st.view.r || 0 }; applyView(); }
@@ -2459,6 +2457,7 @@
     if (st.follow) followMe(false);
     motion(); drawAll();
     document.body.classList.add('ready');
+    if (window.BoardMinis) window.BoardMinis.mount();   // minis mode's button, and back into it on a reload (#478, web/board-minis.js)
     keepAwake();
     if (!TABLET) linkStatus();   // a link of this player's still waiting for its screen: the Allow cards come back (#292)
   })();
