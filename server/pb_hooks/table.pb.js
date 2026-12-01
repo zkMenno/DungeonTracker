@@ -78,14 +78,14 @@ routerAdd("POST", "/api/roll", (e) => {
   if (r.table) {
     try { table = $app.findRecordById("tables", r.table); } catch (_) { throw nope(); }
     if (r.character) {
-      try { ch = $app.findRecordById("characters", r.character); } catch (_) { throw nope(); }
+      ch = u.charRow($app, r.character); if (!ch) throw nope();   // the small columns, not the sheet (#524)
       if (ch.getString("owner") !== e.auth.id) throw nope();
       if (table.getString("kind") === "campaign" && !(ch.getBool("verified") && ch.getString("campaign") && ch.getString("campaign") === table.getString("campaign"))) throw nope();
       try { member = $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: table.id, c: ch.id }); } catch (_) { throw nope(); }
     } else if (!codmOrDm(table, e.auth.id)) throw nope();
   } else if (r.character) {
     // a roll for yourself with a character named: it must still be yours (keeps the answer honest, nothing stored)
-    try { ch = $app.findRecordById("characters", r.character); } catch (_) { throw nope(); }
+    ch = u.charRow($app, r.character); if (!ch) throw nope();
     if (ch.getString("owner") !== e.auth.id) throw nope();
   }
 
@@ -131,9 +131,9 @@ routerAdd("POST", "/api/roll", (e) => {
     // the table as a stub only, and the old DM's own roll isn't shared: the next DM never sees what was meant for the
     // last one (race test, 3 Nov 2026)
     $app.runInTransaction(tx => {
-      const dmNow = tx.findRecordById("tables", table.id).getString("dm"), dmMoved = dmNow !== table.getString("dm");
+      const T = tx.findRecordById("tables", table.id), dmMoved = T.getString("dm") !== table.getString("dm");   // read once (#524)
       if (dmMoved && !ch) { lost = true; return; }
-      if (!ch && !codmOrDm(tx.findRecordById("tables", table.id), e.auth.id)) { lost = true; return; }   // a co-DM removed meanwhile
+      if (!ch && !codmOrDm(T, e.auth.id)) { lost = true; return; }   // a co-DM removed meanwhile
       const push = (audience, item) => {
         const f = tx.findFirstRecordByFilter("roll_feeds", "table = {:t} && audience = {:a}", { t: table.id, a: audience });
         let list = []; try { list = JSON.parse(f.getString("rolls") || "[]"); } catch (_) {}
@@ -144,7 +144,7 @@ routerAdd("POST", "/api/roll", (e) => {
       // "used" (the 30-day clean-up) and "last" (the default table) only need the hour: written at most hourly,
       // so a roll is two feed writes, not four
       const stale = (rec, f) => { const v = String(rec.get(f) || ""); return !v || Date.now() - new Date(v.replace(" ", "T")).getTime() > 3600000; };
-      if (stale(table, "used")) { const t = tx.findRecordById("tables", table.id); t.set("used", new DateTime()); tx.save(t); }
+      if (stale(table, "used")) { T.set("used", new DateTime()); tx.save(T); }
       if (member && stale(member, "last")) { const m = tx.findRecordById("memberships", member.id); m.set("last", new DateTime()); tx.save(m); }
     });
   }
@@ -165,8 +165,8 @@ routerAdd("POST", "/api/roll", (e) => {
 routerAdd("POST", "/api/roll/{id}/withdraw", (e) => {
   const b = e.requestInfo().body || {}, id = String(e.request.pathValue("id") || ""), tid = String(b.table || ""), cid = String(b.character || "");
   if (!/^[a-z0-9]{10,15}$/.test(id) || !/^[a-z0-9]{10,15}$/.test(tid) || !/^[a-z0-9]{10,15}$/.test(cid)) throw new BadRequestError("{{plain:server.table.notThere}}");
-  let ch; try { ch = $app.findRecordById("characters", cid); } catch (_) { throw new NotFoundError("{{plain:server.table.notThere}}"); }
-  if (ch.getString("owner") !== e.auth.id) throw new NotFoundError("{{plain:server.table.notThere}}");
+  const ch = require(`${__hooks}/table_utils.js`).charRow($app, cid);   // the small columns, not the sheet (#524)
+  if (!ch || ch.getString("owner") !== e.auth.id) throw new NotFoundError("{{plain:server.table.notThere}}");
   let removed = false;
   $app.runInTransaction(tx => {
     for (const f of tx.findRecordsByFilter("roll_feeds", "table = {:t}", "", 2, 0, { t: tid })) {
@@ -545,12 +545,14 @@ routerAdd("POST", "/api/tables/turns", (e) => {
 // turns (the DM's turn order as the players see it, or null: everyone at the table reads it anyway, see /turns)}.
 routerAdd("GET", "/api/tables", (e) => {
   const u = require(`${__hooks}/table_utils.js`), me = e.auth.id, cid = String(e.request.url.query().get("character") || "");
+  // characters' ids without their sheets (#524: up to 50 records of 300-512 KB read only for their ids)
+  const ids$ = (sql, params) => { const rows = arrayOf(new DynamicModel({ id: "" })); $app.db().newQuery(sql).bind(params).all(rows); return rows.map(r => r.id); };
   let chars;
   if (cid) {
-    let ch; try { ch = $app.findRecordById("characters", cid); } catch (_) { throw new NotFoundError("{{plain:server.table.noCharacter}}"); }
-    if (ch.getString("owner") !== me) throw new NotFoundError("{{plain:server.table.noCharacter}}");
+    const ch = u.charRow($app, cid);   // the small columns, not the sheet (#524)
+    if (!ch || ch.getString("owner") !== me) throw new NotFoundError("{{plain:server.table.noCharacter}}");
     u.syncMembership(ch); chars = [ch.id];
-  } else chars = $app.findRecordsByFilter("characters", "owner = {:o}", "", 50, 0, { o: me }).map(c => c.id);
+  } else chars = ids$("SELECT id FROM characters WHERE owner = {:o} LIMIT 50", { o: me });
   const mine = chars.length ? $app.findRecordsByFilter("memberships", chars.map((_, i) => "character = {:c" + i + "}").join(" || "), "-last", 100, 0,
     Object.fromEntries(chars.map((c, i) => ["c" + i, c]))) : [];
   const ids = [...new Set(mine.map(m => m.getString("table")))];
@@ -570,7 +572,7 @@ routerAdd("GET", "/api/tables", (e) => {
   }
   // campaign tables' seats whose character isn't verified (taken with the Join QR, #287): the DM screen offers Remove
   const unv = new Set(), cs = [].concat(...Object.keys(seats).filter(k => tabs[k] && tabs[k].getString("kind") === "campaign").map(k => seats[k].map(m => m.getString("character"))));
-  if (cs.length) { const [fc, pc] = any("id", cs.slice(0, 200)); for (const c of $app.findRecordsByFilter("characters", "(" + fc + ") && verified = false", "", 0, 0, pc)) unv.add(c.id); }
+  if (cs.length) { const l = cs.slice(0, 200), [, pc] = any("id", l); for (const c of ids$("SELECT id FROM characters WHERE verified = false AND id IN (" + l.map((_, i) => "{:x" + i + "}").join(", ") + ")", pc)) unv.add(c); }
   const out = [];
   for (const tid of ids) {
     const t = tabs[tid]; if (!t) continue;

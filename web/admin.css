@@ -1,4 +1,4 @@
-/* Site admin page (/admin.html, web/admin.js), for staff. Uses the home page's cards, buttons and tokens
+/* Site admin page (/admin, web/admin.js), for staff. Uses the home page's cards, buttons and tokens
    (web/home.css, src/theme.css); this adds the sign-in forms, QR code, number tiles, inbox, players, staff and links. */
 /* the second step's code box and Sign in on one row, the same size as on the players' sign-in (.authrow, .codein) */
 .admcode{margin-top:16px}

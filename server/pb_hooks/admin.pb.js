@@ -1,5 +1,5 @@
 /// <reference path="../pb_data/types.d.ts" />
-// Site admin routes: the /admin.html page (web/admin.js), for staff accounts only (collection "staff", separate from
+// Site admin routes: the /admin page (web/admin.js), for staff accounts only (collection "staff", separate from
 // players; admin_utils.js has the roles). Each handler runs in its own VM and require()s admin_utils.js itself.
 //
 // Signing in, two steps (PocketBase's own password/OTP routes are off for staff, so this is the only way in):

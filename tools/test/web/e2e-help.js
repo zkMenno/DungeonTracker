@@ -69,11 +69,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('/help.html#sharing lands on the sharing section, open', await p.evaluate(() => { const r = document.getElementById('sharing').getBoundingClientRect(); return r.top >= 0 && r.top < 260 && !document.getElementById('sharing-body').hidden; }));
   // the links to the page
   await p.goto(B + '/');
-  ok('the front page questions end with a link to Help, in a new tab', await p.evaluate(() => { const a = document.querySelector('.faqmore a[href="/help.html"]'); return !!a && a.target === '_blank'; }));
-  ok('the footer links to Help, in a new tab', await p.evaluate(() => { const a = document.querySelector('.foot-links a[href="/help.html"]'); return !!a && a.target === '_blank'; }));
+  ok('the front page questions end with a link to Help, in a new tab', await p.evaluate(() => { const a = document.querySelector('.faqmore a[href="/help"]'); return !!a && a.target === '_blank'; }));
+  ok('the footer links to Help, in a new tab', await p.evaluate(() => { const a = document.querySelector('.foot-links a[href="/help"]'); return !!a && a.target === '_blank'; }));
   await p.goto(B + '/try.html?c=brute'); await p.waitForSelector('#vitals');
   await p.click('[data-act="menu"]'); await p.waitForTimeout(300);
-  ok('the sheet\'s ☰ → Help links to the page', await p.evaluate(() => !!document.querySelector('#menubox a[href="/help.html"]')));
+  ok('the sheet\'s ☰ → Help links to the page', await p.evaluate(() => !!document.querySelector('#menubox a[href="/help"]')));
   // first-time tips on a sheet (§99): part 1 shown once on a fresh device, four steps, each outlining its subject; Got it ends them
   { const q = await ctx.newPage(); watch(q, errs);
     await q.addInitScript(() => { try { sessionStorage.setItem('tips-test', '1'); if (!sessionStorage.getItem('tips-cleared')) { localStorage.removeItem('dt-tips'); sessionStorage.setItem('tips-cleared', '1'); } } catch (_) {} });
@@ -92,7 +92,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     sp = await spot(); ok('…step 3 moves the spotlight to its own target', sp && sp.around, sp);
     await q.click('#tips [data-tip="3"]'); await q.waitForTimeout(400);
     sp = await spot(); ok('…step 4 lights the ☰ button and tells of Sync\'s sections', sp && sp.around && await q.evaluate(() => !!document.querySelector('[data-act="menu"].tiptarget') && /section by section/.test(document.querySelector('#tips p').textContent)), sp);
-    ok('…its Help link opens in a new tab', await q.evaluate(() => { const a = document.querySelector('#tips p a[href="/help.html"]'); return !!a && a.target === '_blank' && /noopener/.test(a.rel); }));
+    ok('…its Help link opens in a new tab', await q.evaluate(() => { const a = document.querySelector('#tips p a[href="/help"]'); return !!a && a.target === '_blank' && /noopener/.test(a.rel); }));
     if (process.env.TIPS_SHOTS) await q.screenshot({ path: process.env.TIPS_SHOTS + '/tips-step4.png' });
     ok('…four steps, the last one says Got it', /Got it/.test(await q.textContent('#tips .btn.primary')));
     await q.click('#tips [data-tip="4"]'); await q.waitForTimeout(200);

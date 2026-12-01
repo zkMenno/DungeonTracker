@@ -1,4 +1,4 @@
-// ── After a Google / Apple / Discord sign-in (/signed-in.html) ─────────────────────────────────────────────
+// ── After a Google / Apple / Discord sign-in (/signed-in) ─────────────────────────────────────────────
 // The provider's pop-up, or on phones a new tab, ends here (server/pocketbase-main.go sends PocketBase's own
 // "done" redirect to this page instead of the dashboard, which asks for the dashboard password). The sign-in itself
 // happens in the tab that opened this one (web/index.js, authWithOAuth2), which saves it in localStorage

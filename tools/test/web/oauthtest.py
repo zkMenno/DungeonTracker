@@ -3,7 +3,7 @@
 # Checks: a signed-out visitor gets an account; the same login again signs into that account; a login sent from a
 # signed-in session is refused and links nothing (security audit 1 Nov 2026: someone holding a player's phone could
 # otherwise attach their own Google login, a way back in that "sign out everywhere" doesn't end). And where the
-# sign-in tab lands afterwards: our /signed-in.html, never PocketBase's dashboard page behind the password prompt.
+# sign-in tab lands afterwards: our /signed-in, never PocketBase's dashboard page behind the password prompt.
 # The fake provider is a generic OpenID Connect one ("oidc") pointed at a tiny HTTP server below. It's removed again at
 # the end, so the sign-in page of later tests shows no extra button.
 # Run: python3 tools/test/web/oauthtest.py [server URL] (a fresh server: tools/devserver.sh reset), or via tools/test.sh.
@@ -88,7 +88,7 @@ try:
     # 3. Where the sign-in tab lands (3 Nov 2026). The provider sends the pop-up (a new tab on phones) back to
     # /api/oauth2-redirect; PocketBase passes the code to the waiting app tab over realtime and redirects the pop-up to
     # its dashboard (/_/), which on the live site is behind a password prompt. server/pocketbase-main.go points that
-    # redirect at our own /signed-in.html instead. Done the way the app does it: a realtime connection (its client id
+    # redirect at our own /signed-in instead. Done the way the app does it: a realtime connection (its client id
     # is the state), subscribed to @oauth2, then the provider's redirect.
     def realtime():
         """Opens /api/realtime (server-sent events) and subscribes to @oauth2. Returns (client id, connection, next event)."""
@@ -114,23 +114,23 @@ try:
     cid, conn, event, s0 = realtime()
     st, loc = landing('GET', {'state': cid, 'code': 'abc'})
     msg = event()
-    check('sign-in done: the tab goes to /signed-in.html (status kept, 307), never the dashboard /_/',
-          s0 == 204 and st == 307 and loc == '/signed-in.html', [s0, st, loc])
+    check('sign-in done: the tab goes to /signed-in (status kept, 307), never the dashboard /_/',
+          s0 == 204 and st == 307 and loc == '/signed-in', [s0, st, loc])
     check('…and the waiting app tab still got the code over realtime', msg.get('event') == '@oauth2'
           and json.loads(msg.get('data') or '{}').get('code') == 'abc' and json.loads(msg['data']).get('state') == cid, msg)
     conn.close()
     cid, conn, event, _ = realtime()
     st, loc = landing('GET', {'state': cid, 'error': 'access_denied'})
-    check('cancelled at the provider (error=access_denied): /signed-in.html?failed=1, not /_/', st == 307 and loc == '/signed-in.html?failed=1', [st, loc])
+    check('cancelled at the provider (error=access_denied): /signed-in?failed=1, not /_/', st == 307 and loc == '/signed-in?failed=1', [st, loc])
     conn.close()
     cid, conn, event, _ = realtime()
     st, loc = landing('POST', None, {'state': cid, 'code': 'abc'})
-    check('Apple\'s way (a form post): /signed-in.html with 303', st == 303 and loc == '/signed-in.html', [st, loc])
+    check('Apple\'s way (a form post): /signed-in with 303', st == 303 and loc == '/signed-in', [st, loc])
     conn.close()
     st, loc = landing('GET', {'state': 'no-such-client', 'code': 'abc'})
-    check('an unknown or old state: /signed-in.html?failed=1', st == 307 and loc == '/signed-in.html?failed=1', [st, loc])
-    with urllib.request.urlopen(B + '/signed-in.html') as f: page = f.read().decode()
-    check('/signed-in.html is there without signing in, and not indexed', f.status == 200 and 'noindex' in page and 'signed-in.js' in page)
+    check('an unknown or old state: /signed-in?failed=1', st == 307 and loc == '/signed-in?failed=1', [st, loc])
+    with urllib.request.urlopen(B + '/signed-in') as f: page = f.read().decode()
+    check('/signed-in is there without signing in, and not indexed', f.status == 200 and 'noindex' in page and 'signed-in.js' in page)
 finally:
     s, users = req('GET', '/api/collections/users', tok=SU); o2 = users['oauth2']
     o2['providers'] = [p for p in (o2.get('providers') or []) if p.get('name') != 'oidc']
