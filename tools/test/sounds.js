@@ -101,7 +101,7 @@ withBrowser(async browser => {
   h0 = await roll(p, 12, "startAttack(findW('Greataxe'), {mode:'norm'})");
   check('by default an attack is silent', !h0.log.length && !h0.starts, h0);
   await withD20(p, 12, "startAttack(findW('Greataxe'), {mode:'norm'})"); await settle(p); await reset(p);
-  await p.evaluate(() => sndSave({ on: true }));   // the rest checks what plays once switched on
+  await p.evaluate(() => { sndSave({ on: true }); return engineLoad('/engine/sounds.js'); });   // the rest checks what plays once switched on (and the synth is here)
   check('the pirate sets have their profiles (Doubloon: coin purse, walnut: ship\'s timber, Dragonfire: embers, Kraken: tide)',
     await p.evaluate(() => sndProfileOf(DICE_SETS.doubloon) === 'coin' && sndProfileOf(DICE_SETS.walnut) === 'tavern' && sndProfileOf(DICE_SETS.fire) === 'ember' && sndProfileOf(DICE_SETS.kraken) === 'tide'));
   let h = await roll(p, 12, "startAttack(findW('Greataxe'), {mode:'norm'})");
@@ -277,7 +277,7 @@ withBrowser(async browser => {
   // ── Spells by element (the mage: Burning Hands is fire, a copy of it made cold, Eldritch Blast force) ─────
   const m = await openSheet(browser, 'trial-mage', 390);
   await m.emulateMedia({ reducedMotion: 'reduce' });
-  await m.evaluate(() => { ui.dicePrompted = true; ui.dice = 'walnut'; saveUi(); S.slots = {}; save(); sndSave({ on: true }); });
+  await m.evaluate(() => { ui.dicePrompted = true; ui.dice = 'walnut'; saveUi(); S.slots = {}; save(); sndSave({ on: true }); return engineLoad('/engine/sounds.js'); });
   h = await act(m, () => castAt('Burning Hands', 1, ''));
   check('a fire spell (Burning Hands): the fire sound, then the dice', is(h, 'fire/action dice/set'), h);
   h = await act(m, () => { const sp = JSON.parse(JSON.stringify(spellBy('Burning Hands'))); sp.name = 'Cone of Cold (test)'; sp.dmg.forEach(x => { x.type = 'cold'; }); spellEffect(sp, 1); });
@@ -380,7 +380,7 @@ withBrowser(async browser => {
     const t = await ctx.newPage(); t.errs = []; t.on('pageerror', e => t.errs.push(e.message));
     await t.goto(base + '/try.html?c=brute'); await t.waitForFunction(() => !!window.Skin && !!document.querySelector('#menubtn'), null, { timeout: 15000 });
     await t.evaluate(() => { window.Skin.set('gothic', 'dark'); ui.dicePrompted = true; saveUi(); sndSave({ on: true }); }); await t.reload();
-    await t.waitForFunction(() => !!document.querySelector('#menubtn') && typeof DICE_LOOK !== 'undefined', null, { timeout: 15000 }); await t.waitForTimeout(500);
+    await t.waitForFunction(() => !!document.querySelector('#menubtn') && typeof DICE_LOOK !== 'undefined' && typeof sndPlayType === 'function', null, { timeout: 15000 }); await t.waitForTimeout(500);   // (sounds on: the synth loads at start)
     check('web app, Ravenloft: the look\'s sets sound like the crypt', await t.evaluate(() => DICE_LOOK === 'gothic' && Object.keys(DICE_SETS).filter(k => !DICE_SETS[k].custom).every(k => sndProfileOf(DICE_SETS[k]) === 'crypt')));
     await t.emulateMedia({ reducedMotion: 'reduce' }); await reset(t);
     await withD20(t, 12, "startAttack(findW('Greataxe'), {mode:'norm'})"); await settle(t); h = await heard(t); await t.evaluate(() => closeRoll()); await t.waitForTimeout(300);
