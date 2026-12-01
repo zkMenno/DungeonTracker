@@ -122,6 +122,8 @@
     "scale": "Size",
     "dragHow": "Drag the map to move it.",
     "limits": "Up to 5 maps (JPEG, PNG or WebP). Big pictures are shrunk before they’re sent.",
+    "ground": "Ground",
+    "groundHow": "No map yet? Cover the grid with a ground: 24 by 16 squares, sent as a map you can move, hide or delete.",
     "upload": "Upload a map",
     "uploading": "Sending the map…",
     "added": "Map added. Everyone at the table sees it.",

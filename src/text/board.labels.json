@@ -177,6 +177,8 @@
     "scale": "Slider label",
     "dragHow": "How to move a map",
     "limits": "The upload limits",
+    "ground": "Maps panel: the heading over the ground tiles",
+    "groundHow": "Maps panel: what a ground tile does",
     "upload": "Button: upload",
     "uploading": "While sending",
     "added": "After a map is added",
