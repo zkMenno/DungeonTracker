@@ -7,6 +7,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -16,6 +18,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/router"
 )
 
 // a bright, busy map picture (no pixel near black), w × h
@@ -212,6 +217,33 @@ func TestMaskCacheOnce(t *testing.T) {
 	maskCache.Unlock()
 	if over || maskGet(p.key()) != nil {
 		t.Fatal("the LRU kept more than its size, or never let the oldest go")
+	}
+}
+
+// A player's "anything new?" with the current ETag gets 304 without a build, even when the cache has dropped that copy
+// (#524); a stale ETag still gets the picture, built once.
+func TestMask304NoBuild(t *testing.T) {
+	p, src := testPlan(t)
+	p.target.ID = "map304nobuild01"
+	reads := 0
+	read := func() ([]byte, error) { reads++; return src, nil }
+	get := func(etag string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/board/mapimg/t/m", nil)
+		if etag != "" {
+			req.Header.Set("If-None-Match", etag)
+		}
+		if err := serveMask(&core.RequestEvent{Event: router.Event{Response: rec, Request: req}}, p, "", read); err != nil {
+			t.Fatal(err)
+		}
+		return rec
+	}
+	tag := `"` + p.key() + `"`
+	if r := get(tag); r.Code != http.StatusNotModified || r.Header().Get("ETag") != tag || reads != 0 {
+		t.Fatalf("matching If-None-Match: %d, ETag %q, built %d times; want 304, %s, 0", r.Code, r.Header().Get("ETag"), reads, tag)
+	}
+	if r := get(`"stale"`); r.Code != http.StatusOK || r.Header().Get("ETag") != tag || r.Body.Len() == 0 || reads != 1 {
+		t.Fatalf("stale If-None-Match: %d, %d bytes, built %d times; want 200 with the picture, built once", r.Code, r.Body.Len(), reads)
 	}
 }
 

@@ -78,7 +78,7 @@ const isSpectator = auth => isGuest(auth) && auth.getString("kind") === SPECTATO
 
 // A tablet (board_guests, #240): its link is for this table, not ended and not past its 12 hours.
 const isGuest = auth => !!auth && auth.collection().name === "board_guests";
-function guestLive(app, guest, tableId) {
+function guestLive(app, guest, tableId, T) {   // T: the table when the caller has it (#524: not read twice)
   if (guest.getString("table") !== tableId || !guest.getBool("allowed")) return false;   // a screen still waiting for Allow (#292) has nothing
 
   try {
@@ -86,7 +86,7 @@ function guestLive(app, guest, tableId) {
     if (l.getBool("revoked") || l.getString("table") !== tableId || new Date(l.getString("expires").replace(" ", "T")).getTime() <= Date.now()) return false;
     // its host is still the table's DM or seated at it (#266: any seated player may host a link; one who left takes it along)
     const by = l.getString("made_by");
-    return app.findRecordById("tables", tableId).getString("dm") === by || seated(app, tableId, by);   // (a co-DM is seated)
+    return (T || app.findRecordById("tables", tableId)).getString("dm") === by || seated(app, tableId, by);   // (a co-DM is seated)
   } catch (_) { return false; }
 }
 
@@ -95,7 +95,7 @@ function access(e, dmOnly) {
   const nope = () => new NotFoundError("{{plain:server.table.notThere}}");
   let t; try { t = $app.findRecordById("tables", tid); } catch (_) { throw nope(); }
   const isDm = !guest && dmLike(t, me), spec = guest && isSpectator(e.auth);
-  if (guest ? (dmOnly || !guestLive($app, e.auth, tid)) : (!isDm && (dmOnly || !seated($app, tid, me)))) throw nope();
+  if (guest ? (dmOnly || !guestLive($app, e.auth, tid, t)) : (!isDm && (dmOnly || !seated($app, tid, me)))) throw nope();
   if (isDm && t.getString("dm") !== me && !seated($app, tid, me)) throw nope();   // a co-DM who left (the hook clears it too)
   // a spectator (#292) reads the board and nothing else: every other board route is a 404 for it, routes added later too
   if (spec && SPECTATOR_OK.indexOf(String(e.request.url.path)) < 0) throw nope();
@@ -105,6 +105,8 @@ function access(e, dmOnly) {
     role: spec ? "spectator" : guest ? "screen" : isDm ? (t.getString("dm") === me ? "dm" : "codm") : "player" };
 }
 const SPECTATOR_OK = ["/api/board/open"];
+// who owns a character ("" if none), from its small columns, not its sheet (#524; table_utils.js charRow)
+const ownerOf = (app, cid) => { const c = cid ? require((typeof __hooks === "undefined" ? "." : __hooks) + "/table_utils.js").charRow(app, cid) : null; return c ? c.getString("owner") : ""; };
 const atTable = (app, tableId, at) => at.guest ? guestLive(app, at.auth, tableId) : seated(app, tableId, at.me);
 
 function boardOf(app, tableId, make) {
@@ -540,7 +542,7 @@ function editToken(e, b, set, hist) {
     if (!isDm) {
       if (rec.getBool("locked")) { why = "locked"; return; }
       const cid = t.k === "c" ? t.id : t.k === "s" ? t.of : "";
-      let owner = ""; try { owner = cid ? tx.findRecordById("characters", cid).getString("owner") : ""; } catch (_) {}
+      const owner = ownerOf(tx, cid);
       if (!owner || owner !== at.me) { why = "notYours"; return; }
       if (hist) {   // a flip: in Turn mode only on that hero's turn, as a move (#411 review: else it takes the active player's Undo)
         const u = require((typeof __hooks === "undefined" ? "." : __hooks) + "/table_utils.js");
@@ -871,7 +873,7 @@ function endAsk(tx, rec) {
 function askedBy(tx, cur, me) {
   if (!cur || !cur.by || cur.by === "dm") return false;
   if (cur.by === me) return true;
-  try { return tx.findRecordById("characters", cur.by).getString("owner") === me; } catch (_) { return false; }
+  return ownerOf(tx, cur.by) === me;
 }
 function saves(e) {
   const at = access(e), b = e.requestInfo().body || {}, op = String(b.op || "");
@@ -886,7 +888,7 @@ function saves(e) {
     if (op === "ask") {
       const f = (J(rec, "fx") || []).find(x => x && x.id === b.fx);
       if (!f) { why = "fxGone"; return; }
-      let mine = false; if (f.by !== "dm") { try { mine = tx.findRecordById("characters", f.by).getString("owner") === at.me; } catch (_) {} }
+      const mine = f.by !== "dm" && ownerOf(tx, f.by) === at.me;
       if (!at.isDm && !mine) { why = "askNotYours"; return; }
       // an open ask is replaced only by the DM or the one who asked it (review: a player must not wipe the DM's results)
       if (cur && cur.id && !at.isDm && !askedBy(tx, cur, at.me)) { why = "askBusy"; return; }
@@ -906,8 +908,7 @@ function saves(e) {
     if (op === "answer") {
       const cid = String(b.character || ""), t = Number(b.total);
       if ((cur.c || []).indexOf(cid) < 0) { why = "askGone"; return; }
-      let owner = ""; try { owner = tx.findRecordById("characters", cid).getString("owner"); } catch (_) {}
-      if (owner !== at.me) { why = "askNotYours"; return; }
+      if (ownerOf(tx, cid) !== at.me) { why = "askNotYours"; return; }
       if (!Number.isInteger(t) || t < -20 || t > 80) { bad = "board saves: a total of -20 to 80"; return; }
       cur.res = Object.assign({}, cur.res, { [cid]: { t, ok: t >= cur.dc } });
       askPlay(tx, cid, null, cur.id, now);
@@ -968,12 +969,13 @@ function sheetFacts(app, cid) {
 // A Private sheet (#369, Menno 26 Nov): the board shows only its name. No picture, HP, conditions, concentration or
 // timers reach anyone (the table, the screen, a stream, the DM): its owner's own board reads them from the sheet
 // itself (web/board.js), and the sheet tells its owner how to share it (web/sheet-boot.js privateSeatNote).
-function seatOf(app, cid, old) {
+// play: the tracker record a play hook just saved (#524: not read again); else it's read here.
+function seatOf(app, cid, old, play) {
   const f = sheetFacts(app, cid);
   if (!f) return null;
   if (f.priv) return { id: cid, n: bu.name(f.name || f.n), priv: true, st: f.st };
   if (f.none) return old && old.st ? old : null;
-  let s = null; try { const p = app.findFirstRecordByFilter("play", "character = {:c}", { c: cid }); s = J(p, "state"); } catch (_) {}
+  let s = null; try { s = J(play && play.getString("character") === cid ? play : app.findFirstRecordByFilter("play", "character = {:c}", { c: cid }), "state"); } catch (_) {}
   if (!s || s.stamp !== f.sy) s = null;
   const max = f.mx || (old && old.st === f.st && old.max > 0 ? old.max : 1);
   const hp = Math.min(Math.max(0, s ? (Number(s.hp) || 0) : (f.cur != null ? f.cur : max)), max);
@@ -989,15 +991,15 @@ const seatsAt = (app, tableId) => app.findRecordsByFilter("memberships", "table 
 // One tracker save then reaches the board as one update, the caster's "no longer concentrating" and the spell area's
 // end together: as two saves they could arrive in either order, and the board said "Fog Cloud ended" without
 // "(concentration)" (web/board-fx.js noticeEnded).
-function partyToBoard(app, tableId, onlyChar, drop) {
-  const first = boardOf(app, tableId, false);
-  if (!first) return;
-  // First, outside the write: the sheet model's numbers for the seats this save changes. Then everything is read
+// play (optional, #524): the tracker record a play hook just saved, for onlyChar's seat.
+function partyToBoard(app, tableId, onlyChar, drop, play) {
+  // First, outside the write: the sheet model's numbers for the seats this save changes (one seat: partyFor warms it
+  // once for all its tables, #524). Then everything is read
   // again inside the transaction that writes it, the board's own party included: two seats saved at the same moment
   // each keep the other's new numbers, never put back the ones read before (#313, DT-DATA-001).
   // sheetFacts keeps them in the server's store next to the character's "updated" time (#329), so the read inside the
   // transaction finds them there and runs no model while it holds the lock (unless the sheet was saved in between).
-  for (const cid of seatsAt(app, tableId)) if (!onlyChar || cid === onlyChar) sheetFacts(app, cid);
+  if (!onlyChar) { if (!boardOf(app, tableId, false)) return; for (const cid of seatsAt(app, tableId)) sheetFacts(app, cid); }
   // under the field's 16000 bytes whatever the names: measured as stored (& < > become 6 bytes each; 4 for any other
   // character beyond plain ASCII, the most UTF-8 takes), review 19 Nov
   const stored = x => JSON.stringify(x).replace(/[&<>]/g, "&amp;&").replace(/[^\x00-\x7f]/g, "xxxx").length;
@@ -1010,7 +1012,7 @@ function partyToBoard(app, tableId, onlyChar, drop) {
     for (const x of J(rec, "party") || []) if (x && x.id) byId[x.id] = x;
     const party = [];
     for (const cid of seatsAt(tx, tableId)) {
-      const seat = onlyChar && cid !== onlyChar && byId[cid] ? byId[cid] : seatOf(tx, cid, byId[cid]);
+      const seat = onlyChar && cid !== onlyChar && byId[cid] ? byId[cid] : seatOf(tx, cid, byId[cid], play);
       if (seat) party.push(seat);
     }
     while (party.length && stored(party) > 15000) party.pop();
@@ -1023,12 +1025,15 @@ function partyToBoard(app, tableId, onlyChar, drop) {
 }
 // conc (a tracker save, #302): the spell its sheet now concentrates on (null: none), so the caster's concentration
 // spell areas that ended go in the same board save as their seat (partyToBoard's drop).
-function partyFor(app, cid, conc) {
+// play: the tracker record the hook just saved (#524), passed on so the seat doesn't read it again.
+function partyFor(app, cid, conc, play) {
   if (!/^[a-z0-9]{15}$/.test(String(cid || ""))) return;
   const F = conc === undefined ? null : require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
   const drop = F ? (fx, tk) => F.concEnded(fx, tk, cid, conc) : null;
-  for (const m of app.findRecordsByFilter("memberships", "character = {:c}", "", 50, 0, { c: cid })) {
-    try { partyToBoard(app, m.getString("table"), cid, drop); } catch (err) { app.logger().warn("board party", "table", m.getString("table"), "error", String(err)); }
+  const seats = app.findRecordsByFilter("memberships", "character = {:c}", "", 50, 0, { c: cid });
+  if (seats.length) sheetFacts(app, cid);   // the model's numbers once, outside every board's write (#329, #524)
+  for (const m of seats) {
+    try { partyToBoard(app, m.getString("table"), cid, drop, play); } catch (err) { app.logger().warn("board party", "table", m.getString("table"), "error", String(err)); }
   }
 }
 
@@ -1038,8 +1043,9 @@ function partyFor(app, cid, conc) {
 function partySafe(app, kind, r) {
   try {
     if (kind === "seat") partyToBoard(app, r.getString("table"));
-    else if (kind === "play-update") { let conc = null; try { conc = (JSON.parse(r.getString("state") || "{}") || {}).conc || null; } catch (_) {} partyFor(app, r.getString("character"), conc); }
-    else partyFor(app, kind === "play" ? r.getString("character") : r.id);
+    else if (kind === "play-update") { let conc = null; try { conc = (JSON.parse(r.getString("state") || "{}") || {}).conc || null; } catch (_) {} partyFor(app, r.getString("character"), conc, r); }
+    else if (kind === "play") partyFor(app, r.getString("character"), undefined, r);
+    else partyFor(app, r.id);
   }
   catch (err) { app.logger().warn("board party", "error", String(err)); }
 }
@@ -1054,17 +1060,17 @@ function pic(e) {
   if (!who || !/^[a-z0-9]{15}$/.test(tid) || !/^[a-z0-9]{15}$/.test(cid)) throw nope();
   let T; try { T = $app.findRecordById("tables", tid); } catch (_) { throw nope(); }
   const guest = who.collection().name === "board_guests";
-  if (!(guest ? guestLive($app, who, tid) : (T.getString("dm") === who.id || seated($app, tid, who.id)))) throw nope();
+  if (!(guest ? guestLive($app, who, tid, T) : (T.getString("dm") === who.id || seated($app, tid, who.id)))) throw nope();
   try { $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: tid, c: cid }); } catch (_) { throw nope(); }
   if (!recent("board-pic:" + who.id, 240, 60000)) throw new TooManyRequestsError("{{plain:server.board.tooMany}}");
-  let ch; try { ch = $app.findRecordById("characters", cid); } catch (_) { throw nope(); }
+  const ch = require(`${__hooks}/table_utils.js`).charRow($app, cid); if (!ch) throw nope();   // the small columns, not the sheet (#524)
   // a Private sheet's picture stays its owner's (#369; the board shows only its name): the same 404 for everyone else
   if ((ch.getString("visibility") || "private") === "private" && ch.getString("owner") !== who.id) throw nope();
   const f = ch.getString("portrait"); if (!f) throw nope();
   const fsys = $app.newFilesystem();
   try {
     e.response.header().set("Cache-Control", "private, max-age=600");
-    fsys.serve(e.response, e.request, ch.baseFilesPath() + "/" + f, f);
+    fsys.serve(e.response, e.request, $app.findCollectionByNameOrId("characters").id + "/" + cid + "/" + f, f);   // (a record's baseFilesPath)
   } finally { fsys.close(); }
   return null;
 }
@@ -1091,7 +1097,7 @@ function foePic(e) {
   if (!recent("board-pic:" + who.id, 240, 60000)) throw new TooManyRequestsError("{{plain:server.board.tooMany}}");   // counted before any read
   let T; try { T = $app.findRecordById("tables", tid); } catch (_) { throw nope(); }
   const guest = who.collection().name === "board_guests", dm = T.getString("dm");
-  if (!dm || !(guest ? guestLive($app, who, tid) : (dm === who.id || seated($app, tid, who.id)))) throw nope();
+  if (!dm || !(guest ? guestLive($app, who, tid, T) : (dm === who.id || seated($app, tid, who.id)))) throw nope();
   const b = boardOf($app, tid, false); if (!b) throw nope();
   let fr; try { fr = $app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:d}", { t: tid, d: dm }); } catch (_) { throw nope(); }
   // on the board for everyone, or (the DM only) standing under fog (#338: the DM's board shows it dimmed)
