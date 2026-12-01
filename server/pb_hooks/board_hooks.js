@@ -22,9 +22,9 @@
 //   concOf(app, charId): the spell a character's sheet is concentrating on (phase 2's end-of-spell rules).
 //   saves(e): POST /api/board/saves, area saves in one go (#346): ask, answer, end (boards.ask, the prompts in state.ask).
 //   dmHp(e): POST /api/board/hp, the DM changes a seated character's HP, temporary HP, a condition or concentration (#252).
-//   partyToBoard(app, tableId, charId?, drop?): writes the party summary (#252 part 1) onto the table's board: every seated
+//   partyToBoard(app, tableId, charId?, drop?, play?): writes the party summary (#252 part 1) onto the table's board: every seated
 //     character's name, picture, HP, max HP, temporary HP, conditions and concentration (one seat, or all of them).
-//   partyFor(app, charId, conc?): partyToBoard for every table the character sits at (play, characters, memberships
+//   partyFor(app, charId, conc?, play?): partyToBoard for every table the character sits at (play, characters, memberships
 //     hooks); with conc (a tracker save) the caster's ended concentration spell areas go in the same save (#302).
 //   pic(e): GET /api/board/pic/{table}/{character}, a seated character's uploaded portrait for the board.
 //   picsOf(app, dm), picsChanged(app, owner), foePic(e): the DM's own enemy token pictures (#278 job 2): their versions for
