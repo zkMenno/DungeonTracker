@@ -1,0 +1,10 @@
+{
+ "frame": {
+  "token": "one subject centred inside a round token with a dark rim, three-quarter view from slightly above, plain flat light-grey background (#D9D9D9) outside the circle",
+  "prop": "seen straight down from directly above (orthographic), the object alone on a plain flat light-grey background (#D9D9D9), no rim, no floor",
+  "effect": "seen straight down, semi-transparent where it says translucent, soft edges, on a plain flat dark-grey background (#303030)",
+  "terrain": "seamless tileable floor texture seen straight down, even light, no vignette, edges tile without seams, covers 4 × 4 squares",
+  "map": "top-down battle map seen straight down from directly above (orthographic, no perspective, no horizon, no walls seen from the side), clear walkable floor versus walls and obstacles, 1 square = 1.5 m, no grid lines, no people or creatures, the playable area follows the natural shape of the place and the outside is filled with what would really be there",
+  "scene": "4:3 landscape illustration, one clear subject"
+ }
+}
