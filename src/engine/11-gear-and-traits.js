@@ -749,15 +749,13 @@ let itemBox = null;   // the open picker window, if any
 // bumps an existing counter or adds an entry to S.added (with what to search for in D&D Beyond).
 async function openItemPicker(){
   if (itemBox) return;
-  const prev = document.activeElement;
   const wrap = document.createElement('div'); wrap.className = 'modal itemmodal'; wrap.setAttribute('role','dialog'); wrap.setAttribute('aria-modal','true'); wrap.setAttribute('aria-label','{{plain:gear.add.addAnItem}}');
   wrap.innerHTML = '<div class="mbox ibox"><p class="muted">{{gear.add.openingTheItemList}}</p></div>';
-  document.body.appendChild(wrap); itemBox = wrap;
-  const close = () => { document.removeEventListener('keydown', key, true); wrap.remove(); itemBox = null; if (prev && prev.focus && prev.isConnected) try{ prev.focus({preventScroll:true}); }catch(_){} };
   // the picker's state, declared before the Escape handler reads it (Escape pressed while the list loads: no pick yet)
   let cat = 'all', q = '', pick = null, qty = 1, eq = true, base = null, scroll = 0;
-  const key = e => { if (e.key === 'Escape') { e.stopPropagation(); if (pick) { pick = null; paint(); } else close(); } };
-  document.addEventListener('keydown', key, true);
+  const release = modalKeys(wrap, () => { if (pick) { pick = null; paint(); } else close(); });   // Escape: back from the details, then close
+  document.body.appendChild(wrap); itemBox = wrap;
+  const close = () => { release(); wrap.remove(); itemBox = null; };
   // the tracker holds as many added items as it keeps (ADD_MAX, §2: the server's size limit): enter some in D&D Beyond
   // and sync first (Menno, 10 Nov)
   if (addFull()) { wrap.querySelector('.ibox').innerHTML = '<p class="addfull">{{gear.add.full n='+ADD_MAX.ui+'}}</p><div class="mbtns"><button class="btn" data-i="close">{{gear.add.close}}</button></div>';
@@ -841,13 +839,11 @@ let lootBox = null;   // the open window, if any
 const lootName = t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/</g, '‹');
 async function openLoot(){
   if (lootBox || itemBox) return;
-  const prev = document.activeElement;
   const wrap = document.createElement('div'); wrap.className = 'modal itemmodal lootmodal'; wrap.setAttribute('role','dialog'); wrap.setAttribute('aria-modal','true'); wrap.setAttribute('aria-labelledby','loottitle');
   wrap.innerHTML = '<div class="mbox lootbox"><p class="muted">{{gear.add.openingTheItemList}}</p></div>';
+  const release = modalKeys(wrap, () => close());
   document.body.appendChild(wrap); lootBox = wrap;
-  const close = () => { document.removeEventListener('keydown', key, true); wrap.remove(); lootBox = null; if (prev && prev.focus && prev.isConnected) try{ prev.focus({preventScroll:true}); }catch(_){} };
-  const key = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
-  document.addEventListener('keydown', key, true);
+  const close = () => { release(); wrap.remove(); lootBox = null; };
   // (no item list, offline on a first visit: names of your own and coins still work)
   let list = [];
   try { list = (await loadItems()).items; } catch (_) {}
