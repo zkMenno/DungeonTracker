@@ -231,8 +231,8 @@ onRecordAuthWithPasswordRequest((e) => {
 // Three wrong tries end an emailed sign-in code: otpTries in server/pocketbase-main.go (Go since 8 Nov 2026, for the
 // same reason as above; PocketBase checks a code before any JS hook could see a wrong one, so it has to be a
 // middleware). Its texts, server.account.codeGone and tooManyWrongCodes, reach it through dist/pb_hooks/go-texts.json
-// (tools/build.js). Its counts ("otp-try:<otp id>") are in the same app store, dropped by the memory clean-up (table_utils.js sweepStore) in
-// ddb.pb.js.
+// (tools/build.js). Its counts ("otp-try:<otp id>") are in the same app store, dropped by the memory clean-up (table_utils.js
+// sweepStore).
 
 // ── PocketBase's own account mails: off ─────────────────────────────────────────────────────────────────────
 // PocketBase has built-in routes that email an account (password reset, verification, email change). The app never

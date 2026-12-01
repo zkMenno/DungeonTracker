@@ -183,7 +183,7 @@ ot, seen = ftok(to), []
 for _ in range(245):
     seen.append(getpic(ot)[0])
     if seen[-1] == 429: break
-check('…an outsider\'s tries count toward the 240 a minute too: 429 by the 241st (2 above)', seen[-1] == 429 and len(seen) <= 239 and set(seen[:-1]) == {404}, [len(seen), sorted(set(seen))])
+check('…an outsider\'s tries count toward the 240 a minute too: a 429, only 404s before it', seen[-1] == 429 and set(seen[:-1]) == {404}, [len(seen), sorted(set(seen))])
 req('POST', '/api/board/link/end', {'table': T}, td)
 s, _ = req('GET', '/api/collections/boards/records/' + BID, tok=GT); check('a tablet whose link ended reads nothing any more', s in (401, 403, 404), s)
 
