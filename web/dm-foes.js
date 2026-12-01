@@ -225,10 +225,14 @@
   // save that reaches the server (one DM at one table: two devices tapping in the same second is the rare case).
   let SY = null;   // made in init (it reads this device's storage, which dm.js hands over)
   const makeSync = () => {
-    const st = Object.assign({ moved: false, h: {}, on: {}, pend: {}, del: [], f: {} }, (() => { const o = getJ('dm-foes-sync'); return o && typeof o === 'object' ? o : {}; })());
-    for (const k of ['h', 'on', 'pend', 'f']) if (!st[k] || typeof st[k] !== 'object' || Array.isArray(st[k])) st[k] = {};
-    if (!Array.isArray(st.del)) st.del = [];
-    const keep = () => H.store.set('dm-foes-sync', JSON.stringify(st));
+    const blank = () => ({ moved: false, h: {}, on: {}, pend: {}, del: [], f: {} });
+    const readSync = () => {
+      const o = Object.assign(blank(), (() => { const x = getJ('dm-foes-sync'); return x && typeof x === 'object' ? x : {}; })());
+      for (const k of ['h', 'on', 'pend', 'f']) if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = {};
+      if (!Array.isArray(o.del)) o.del = [];
+      return o;
+    };
+    const st = readSync();
     // whose copies these are: another account signed in on this device (a shared laptop) starts from nothing here,
     // and the last account's list and fights are wiped from the device (theirs are on their own account; unsent
     // changes were warned about at sign-out). Copies from before phase 3 (no account noted) are moved by whoever opens
@@ -237,9 +241,26 @@
     if (me && st.acct && st.acct !== me) {
       try { for (const k of Object.keys(localStorage)) if (/^dm-foes-(lib$|fight-)/.test(k)) H.store.set(k, ''); } catch (_) {}
       for (const k of Object.keys(st)) delete st[k];
-      Object.assign(st, { moved: false, h: {}, on: {}, pend: {}, del: [], f: {} });
+      Object.assign(st, blank(), { acct: me });
+      H.store.set('dm-foes-sync', JSON.stringify(st));
     }
     if (me) st.acct = me;
+    // Two DM tabs on one device share dm-foes-sync (#504): writing our whole in-memory copy wipes another tab's
+    // unsent flag or version for its table. Read fresh and merge only what this call owns (library vs one table).
+    const sameAcct = cur => !(me && cur.acct && cur.acct !== me);
+    const keepLib = () => {
+      const cur = readSync(); if (!sameAcct(cur)) return;
+      cur.moved = st.moved; cur.h = st.h; cur.on = st.on; cur.pend = st.pend; cur.del = st.del;
+      if (me) cur.acct = me;
+      H.store.set('dm-foes-sync', JSON.stringify(cur));
+    };
+    const keepFight = tid => {
+      if (!tid) return;
+      const cur = readSync(); if (!sameAcct(cur)) return;
+      cur.f[tid] = st.f[tid];
+      if (me) cur.acct = me;
+      H.store.set('dm-foes-sync', JSON.stringify(cur));
+    };
     const hash = t => { const j = JSON.stringify(Object.assign({}, t, { u: 0 })); let x = 2166136261; for (let i = 0; i < j.length; i++) { x ^= j.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0).toString(36); };
     const T = { lib: null, fight: {} }, wait = { lib: 0, fight: {} }, busy = { lib: false, fight: {} };
     let started = false, subLib = false;
@@ -253,7 +274,7 @@
       const now = Date.now(), ids = new Set();
       for (const t of S.lib) { ids.add(t.id); const h = hash(t); if (st.h[t.id] !== h) { if (st.h[t.id] !== undefined || !t.u) t.u = now; st.h[t.id] = h; st.pend[t.id] = 1; } }
       for (const id of Object.keys(st.h)) if (!ids.has(id)) { delete st.h[id]; delete st.pend[id]; if (st.on[id] && !st.del.includes(id)) st.del.push(id); }
-      keep();
+      keepLib();
     }
     // the account's list, laid over this device's: a type only there is added, a newer one replaces ours unless ours
     // has unsent changes, and one the account no longer has (deleted on another device) goes here too, once we know
@@ -272,7 +293,7 @@
       for (const id of Object.keys(st.on)) if (!got.has(id)) delete st.on[id];
       if (S.lib.length !== before) changed = true;
       for (const t of S.lib) st.h[t.id] = hash(t);
-      H.store.set('dm-foes-lib', JSON.stringify(S.lib)); keep();
+      H.store.set('dm-foes-lib', JSON.stringify(S.lib)); keepLib();
       if (changed) H.repaint();
     }
     async function libSend(){
@@ -302,17 +323,27 @@
     async function libPull(){ const n = sends; try { const r = await H.api('/api/foes/types'); if (n === sends && !busy.lib) takeLib(r.types || []); } catch (_) {} }
 
     // ── the fight ──
-    const F = tid => st.f[tid] || (st.f[tid] = { v: 0, dirty: false, on: false });
     // this tab's id on its fight saves: a save sent again after a lost answer never gets its own change laid twice by
     // the server's merge of older saves (#460, table_utils keepChanges). Kept in sessionStorage so a reload of the
     // same tab (which resends the unsent change on its old version) stays the same sender; a second tab gets its own
     // id, so its stale copy still takes the first tab's changes (batch w review).
     const SRC = (() => { const mk = () => Math.random().toString(36).slice(2, 12).padEnd(6, '0');
       try { let s = sessionStorage.getItem('dm-foes-src'); if (!/^[a-z0-9]{4,16}$/.test(s || '')) { s = mk(); sessionStorage.setItem('dm-foes-src', s); } return s; } catch (_) { return mk(); } })();
+    const F = tid => st.f[tid] || (st.f[tid] = { v: 0, dirty: false, on: false });
+    // true only for this tab's own unsent edit (or a legacy entry from before #504 that has no `by`)
+    const ownDirty = x => !!(x && x.dirty && (!x.by || x.by === SRC));
+    // adopt another tab's stored entry for tid when this tab isn't busy or holding its own unsent edit for tid (#504)
+    const syncF = tid => {
+      if (!tid || busy.fight[tid] || ownDirty(st.f[tid])) return F(tid);
+      const cur = readSync(); if (sameAcct(cur) && cur.f[tid]) st.f[tid] = cur.f[tid];
+      return F(tid);
+    };
+    const diskEntry = tid => { const cur = readSync(); return sameAcct(cur) ? cur.f[tid] : null; };
+    const diskDirty = tid => { const d = diskEntry(tid); return !!(d && d.dirty); };
     // the fight from the account becomes this device's (and the screen's, if this table is open)
     function takeFight(tid, fight, v){
       const f = cleanFight(fight); H.store.set('dm-foes-fight-' + tid, JSON.stringify(f));
-      const x = F(tid); x.v = v; x.dirty = false; x.on = true; keep();
+      const x = F(tid); x.v = v; x.dirty = false; x.on = true; keepFight(tid);
       if (S.tid === tid) { S.fight = f; if (S.open && !f.copies.some(c => c.id === S.open)) S.open = ''; H.repaint(); H.order(); }
     }
     // Damage the server merged into a save (sent: the fight as sent, back: as stored): each copy's HP lost on the way,
@@ -354,7 +385,7 @@
       H.pb.collection('foe_fights').subscribe(id, e => {
         if (me !== sub || !e.record || e.action === 'delete') return;
         takeFogged(tid, e.record.fogged);   // the fog changes on the board without a new version of the fight
-        const x = F(tid); if (x.dirty || busy.fight[tid] || +e.record.v <= x.v) return;
+        const x = F(tid); if (ownDirty(x) || diskDirty(tid) || busy.fight[tid] || +e.record.v <= x.v) return;
         takeFight(tid, e.record.data, +e.record.v);
       }).then(f => { if (me === sub) me.off = f; else f().catch(() => {}); }, () => { if (me === sub) sub = { tid: '', id: '', off: null }; });
     }
@@ -363,14 +394,15 @@
     async function fightOpen(tid){
       if (!started) return;
       let r; try { r = await H.api('/api/foes/fight?table=' + encodeURIComponent(tid)); } catch (e) { if (!gone(e)) later('fight', tid, () => fightOpen(tid)); return; }
-      const x = F(tid), mine = getJ('dm-foes-fight-' + tid);
+      const hadV = st.f[tid] ? st.f[tid].v : -1;   // before another tab's entry is adopted: this screen's fight goes with hadV
+      const x = syncF(tid), mine = getJ('dm-foes-fight-' + tid);
       if (r.id) listen(tid, r.id); else unlisten();
       takeFogged(tid, r.fogged);
       // the merge starts from the account's fight, so it goes with that version (#460): a board change saved before it
       // lands is then laid on it by the server, not undone
-      if (!x.on && mine && r.fight) { const m = mergeFights(r.fight, mine); H.store.set('dm-foes-fight-' + tid, JSON.stringify(m)); if (S.tid === tid) { S.fight = m; H.repaint(); H.order(); } x.v = r.v; x.on = true; x.dirty = true; keep(); return fightSend(tid); }
-      if (x.dirty || (!r.fight && mine && cleanFight(mine).copies.length)) { x.dirty = true; keep(); return fightSend(tid); }
-      if (r.fight && r.v !== x.v) takeFight(tid, r.fight, r.v);
+      if (!x.on && mine && r.fight) { const m = mergeFights(r.fight, mine); H.store.set('dm-foes-fight-' + tid, JSON.stringify(m)); if (S.tid === tid) { S.fight = m; H.repaint(); H.order(); } x.v = r.v; x.on = true; x.dirty = true; x.by = SRC; keepFight(tid); return fightSend(tid); }
+      if (x.dirty || (!r.fight && mine && cleanFight(mine).copies.length)) { x.dirty = true; x.by = SRC; keepFight(tid); return fightSend(tid); }
+      if (r.fight && (r.v !== x.v || r.v !== hadV)) takeFight(tid, r.fight, r.v);
     }
     // A fight someone else started (#419: the co-DM, on their own DM screen) has no record this screen listens to yet:
     // dm.js calls this when the table's board changes (a saved fight updates the board), and it reads the fight once
@@ -382,7 +414,7 @@
       if (wait > 0) { if (!soon) soon = setTimeout(() => { soon = 0; seek(); }, wait); return; }   // the last change in a burst still counts
       sought = Date.now(); fightOpen(S.tid);
     }
-    function fightChanged(tid){ const x = F(tid); x.dirty = true; x.gen = (x.gen || 0) + 1; keep(); if (!started) return; clearTimeout(T.fight[tid]); T.fight[tid] = setTimeout(() => fightSend(tid), 400); }
+    function fightChanged(tid){ const x = F(tid); x.dirty = true; x.gen = (x.gen || 0) + 1; x.by = SRC; keepFight(tid); if (!started) return; clearTimeout(T.fight[tid]); T.fight[tid] = setTimeout(() => fightSend(tid), 400); }
     async function fightSend(tid){
       if (!started || busy.fight[tid]) return;
       const x = F(tid); if (!x.dirty) return;
@@ -393,20 +425,23 @@
         // v: the version this device last had, so damage players landed meanwhile stays (map mode #248, foes.pb.js); not
         // before this device has met the account's fight (x.on), whose HP it then already holds (mergeFights)
         const r = await H.api('/api/foes/fight', Object.assign({ table: tid, fight: fight || {}, src: SRC }, x.on ? { v: x.v } : {}));
-        wait.fight[tid] = 0; x.v = r.v; x.on = true; x.stuck = false; if ((x.gen || 0) === gen) x.dirty = false; keep(); listen(tid, r.id); takeFogged(tid, r.fogged);
+        wait.fight[tid] = 0; x.v = r.v; x.on = true; x.stuck = false; if ((x.gen || 0) === gen) x.dirty = false; listen(tid, r.id); takeFogged(tid, r.fogged);
+        // another tab on this device changed this table while the save travelled (#504): its unsent flag and its newer
+        // copy here stay, and it sends them itself
+        const d = diskEntry(tid), other = !!(d && d.dirty && d.by && d.by !== SRC);
         // #356: the server reads the players' turn strip through the fight it has stored, and a fight save only takes
         // rows away. The order goes out at once, this save 400 ms later: an enemy just shown again (Hidden → shown) was
         // still Hidden when its order arrived. So once a save changed who players may see, the order goes out again.
         const seen = JSON.stringify(fight.copies.map(c => [c.id, c.vis || ''])); if (seen !== x.seen) { x.seen = seen; if (S.tid === tid) H.order(true); }
-        if (r.merged && (x.gen || 0) === gen) takeFight(tid, r.fight, r.v);   // the server laid players' damage on it: show that
+        if (r.merged && (x.gen || 0) === gen && !other) takeFight(tid, r.fight, r.v);   // the server laid players' damage on it: show that
         // …and when the DM changed the fight while this save travelled, lay that damage on the newer copy here, or the
         // next save (whose base is now r.v) would put the HP back and the player's hit would be lost (review, 19 Nov)
-        else if (r.merged && r.fight) landMerged(tid, fight, r.fight);
+        else { if (!other && !(d && !d.dirty && +d.v > +x.v)) keepFight(tid); if (r.merged && r.fight) landMerged(tid, fight, r.fight); }
       } catch (e) {
         if (!gone(e)) later('fight', tid, () => fightSend(tid));
         // refused (too big, or not your table any more): it stays unsent here, so no other device's save replaces it;
         // tried again on the next change
-        else { x.stuck = true; keep(); if (e.status === 400 && S.tid === tid) { S.info = '{{plain:home.dm.foes.syncFightBig}}'; H.repaint(); } busy.fight[tid] = false; return; }
+        else { x.stuck = true; const d = diskEntry(tid); if (!(d && d.dirty && d.by && d.by !== SRC)) keepFight(tid); if (e.status === 400 && S.tid === tid) { S.info = '{{plain:home.dm.foes.syncFightBig}}'; H.repaint(); } busy.fight[tid] = false; return; }
       }
       busy.fight[tid] = false;
       if (x.dirty) fightChanged(tid);
@@ -421,7 +456,16 @@
       // live: the server pings this account's own topic when its bestiary changes on another device (server/live_pings.go, #110)
       if (H.pb && !subLib) { subLib = true; let t = 0; H.pb.realtime.subscribe('dt/foes/' + ((H.pb.authStore.record || {}).id || '-'), () => { clearTimeout(t); t = setTimeout(() => { if (!busy.lib && !Object.keys(st.pend).length) libPull(); }, 300); }).catch(() => { subLib = false; }); }
       if (S.tid) fightOpen(S.tid);
-      addEventListener('online', () => { wait.lib = 0; libSend(); for (const tid of Object.keys(st.f)) if (st.f[tid].dirty) { wait.fight[tid] = 0; fightSend(tid); } });
+      // only this tab's own unsent tables: another tab resending one on the same base would get its damage laid twice (#504)
+      addEventListener('online', () => { wait.lib = 0; libSend(); for (const tid of Object.keys(st.f)) if (ownDirty(st.f[tid])) { wait.fight[tid] = 0; fightSend(tid); } });
+      // another tab on this device saved the table showing here: its live event was skipped while that save was still
+      // unsent on this device (listen), so the fight is read once now (#504)
+      const asked = {};
+      addEventListener('storage', e => {
+        if (e.key !== 'dm-foes-sync' || !S.tid || busy.fight[S.tid] || ownDirty(F(S.tid))) return;
+        const d = diskEntry(S.tid);
+        if (d && !d.dirty && +d.v > +F(S.tid).v && +d.v > (asked[S.tid] || 0)) { asked[S.tid] = +d.v; fightOpen(S.tid); }
+      });
     }
     return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, seek, st };
   };
