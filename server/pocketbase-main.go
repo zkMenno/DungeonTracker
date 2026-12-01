@@ -507,6 +507,7 @@ func main() {
 	registerRecordHooks(app)   // the characters enrich guard and the sign-in log (server/record_hooks.go, #88)
 	registerLivePings(app)     // notes and bestiary changes ping only their own topic (server/live_pings.go, #110)
 	registerBoardLive(app)     // map board pings and drawings, live only (server/board_live.go, #343)
+	registerLinkPreviews(app)  // link preview settings and sheets: forget kept tags on a change (server/link_previews.go, #546)
 	registerRealtimeGuard(app) // live topics only for single records and the app's own pings (server/realtime_guard.go, #216)
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
@@ -558,6 +559,7 @@ func main() {
 		accountExportRoutes(se.Router) // the DM's board data for Download my data (server/account_export.go, #396)
 		artRoutes(se.Router)           // art library pictures (server/art_library.go, #279)
 		boardLiveRoutes(se.Router)     // map board pings and drawings (server/board_live.go, #343)
+		linkPreviewRoutes(se.Router)   // link previews set by staff (server/link_previews.go, #546)
 		clientErrorRoutes(se.Router)   // script errors from players' devices into the log (server/client_errors.go, #459)
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtHeaders", Func: securityHeaders})
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtJsGate", Func: jsGate}) // a rush waits here (server/js_gate.go)
@@ -575,7 +577,8 @@ func main() {
 			},
 		})
 		if !se.Router.HasRoute("GET", "/{path...}") {
-			se.Router.GET("/{path...}", publicRoute(os.DirFS(publicDir), stagingSite(os.Getenv)))
+			previewPublic = os.DirFS(publicDir) // the staff routes read the built tags (server/link_previews.go)
+			se.Router.GET("/{path...}", publicRoute(previewPublic, stagingSite(os.Getenv)))
 		}
 		return se.Next()
 	})
@@ -601,12 +604,18 @@ func publicRoute(public fs.FS, onStaging bool) func(e *core.RequestEvent) error 
 			return e.Redirect(http.StatusFound, to)
 		}
 		if sheetPath.MatchString(e.Request.URL.Path) {
+			if servePreviewPage(e, public, "sheet.html") { // link preview tags from the settings (server/link_previews.go, #546)
+				return nil
+			}
 			if serveBrotli(e, public, "sheet.html") {
 				return nil
 			}
 			return e.FileFS(public, "sheet.html")
 		}
 		if mapPath.MatchString(e.Request.URL.Path) {
+			if servePreviewPage(e, public, "map.html") {
+				return nil
+			}
 			if serveBrotli(e, public, "map.html") {
 				return nil
 			}
@@ -629,6 +638,9 @@ func publicRoute(public fs.FS, onStaging bool) func(e *core.RequestEvent) error 
 			return serveNotFound(e, public)
 		}
 		if page != "" {
+			if servePreviewPage(e, public, page) {
+				return nil
+			}
 			if serveBrotli(e, public, page) {
 				return nil
 			}
@@ -639,6 +651,9 @@ func publicRoute(public fs.FS, onStaging bool) func(e *core.RequestEvent) error 
 			if !strings.HasSuffix(name, ".html") && fs.ValidPath(name) && contentHash(public, name) == v {
 				e.Response.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			}
+		}
+		if servePreviewPage(e, public, brotliName(e.Request.URL.Path)) { // the home page (/)
+			return nil
 		}
 		if (e.Request.Method == http.MethodGet || e.Request.Method == http.MethodHead) && serveBrotli(e, public, brotliName(e.Request.URL.Path)) {
 			return nil
