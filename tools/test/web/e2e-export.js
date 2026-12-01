@@ -1,7 +1,7 @@
 // "Download my data" holds everything the account has (#84: the Privacy page and the Your data tab say "everything"):
 // the account with its units, characters, trackers, notes, table seats and tables, DM enemies and fights, feedback,
 // linked outside sign-ins and recent sign-ins, and nothing of another account. Feedback screenshots too (#381), and the
-// DM's journal, scenes, stickers, handouts and board maps with their pictures (#396). Pattern: e2e-legal.js.
+// DM's journal, scenes, stickers, handouts and board maps with their pictures (#396), and campaign pictures (#536). Pattern: e2e-legal.js.
 // Run: node tools/test/web/e2e-export.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh, with fixtures). Prints PASS/FAIL per check, exits non-zero on a failure.
 // Invented accounts (exporter@example.test, and a second one made straight on the server); both deleted at the end.
@@ -72,9 +72,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const sticker = await form('board_stickers', { dm: uid, name: 'Export sticker' }, [['file', png, 'image/png', 's.png']]);
   const handout = await form('board_handouts', { table: table.id, dm: uid, kind: 'image', title: 'Export handout', w: 10, h: 10 }, [['file', jpgBuf, 'image/jpeg', 'h.jpg']]);
   const bmap = await form('board_maps', { board: board.id, w: 100, h: 100, x: 0, y: 0, scale: 1, order: 0 }, [['file', jpgBuf, 'image/jpeg', 'b.jpg']]);
+  const cpic = await form('table_pics', { table: table.id, by: uid, bytes: 100 }, [['file', jpgBuf, 'image/jpeg', 'c.jpg']]);   // the campaign picture (#536)
   const otherJournal = await api('POST', '/api/collections/dm_journal/records', { table: table.id, dm: other.id, text: 'Someone else’s journal' });
-  ok('set-up: the DM\'s journal, scene, undo copy, sticker, handout and board map', [board, journal, scene, undo, sticker, handout, bmap, otherJournal].every(x => x._status === 200),
-    [board, journal, scene, undo, sticker, handout, bmap, otherJournal].map(x => x._status + ' ' + (x.message || '')));
+  ok('set-up: the DM\'s journal, scene, undo copy, sticker, handout and board map', [board, journal, scene, undo, sticker, handout, bmap, cpic, otherJournal].every(x => x._status === 200),
+    [board, journal, scene, undo, sticker, handout, bmap, cpic, otherJournal].map(x => x._status + ' ' + (x.message || '')));
   // Download my data.
   await p.goto(B + '/'); await p.click('[data-hometab=data]'); await p.waitForSelector('#export');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#export')]);
@@ -96,6 +97,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…the handout, as a JPEG', pic(data.boardHandouts, 'Export handout', 'title', /^data:image\/jpeg;base64,.{100}/), (data.boardHandouts || []).map(x => [x.title, (x.pictures || []).map(y => String(y).slice(0, 30))]));
   ok('…the board map at full size, as a JPEG', (data.boardMaps || []).some(x => x.id === bmap.id && (x.pictures || []).length === 1 && x.pictures[0].length > jpg.length * 0.9),
     (data.boardMaps || []).map(x => [x.id, (x.pictures || []).map(y => String(y).length)]));
+  ok('…the campaign picture it put up, as a JPEG (#536)', (data.campaignPictures || []).some(x => x.id === cpic.id && (x.pictures || []).length === 1 && /^data:image\/jpeg;base64,.{100}/.test(x.pictures[0])),
+    (data.campaignPictures || []).map(x => [x.id, (x.pictures || []).map(y => String(y).slice(0, 30))]));
   ok('…and not another account\'s journal', !js.includes('Someone else’s journal'));
   // the file route serves only the account's own files: the other account gets a 404 for the DM's map
   const otherTok = (await (await fetch(B + '/api/collections/users/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identity: 'exporter-other@example.test', password: 'Passw0rd-other' }) })).json()).token;
@@ -108,9 +111,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // …and the same for a scene's picture and a sticker, the two kinds that check ownership by their own dm field
   const st = async (u, tok) => (await fetch(B + u, { headers: { Authorization: tok } })).status;
   const sceneU = '/api/account/files/board_scenes/' + scene.id + '/' + [].concat(scene.maps || [])[0], stickU = '/api/account/files/board_stickers/' + sticker.id + '/' + (sticker.file || '');
-  const own2 = await p.evaluate(async us => Promise.all(us.map(async u => (await fetch(u, { headers: { Authorization: pb.authStore.token } })).status)), [sceneU, stickU]);
-  const their2 = [await st(sceneU, otherTok), await st(stickU, otherTok)];
-  ok('…a scene\'s picture and a sticker too: the DM 200, another account 404', own2.every(x => x === 200) && their2.every(x => x === 404), { own2, their2 });
+  const picU = '/api/account/files/table_pics/' + cpic.id + '/' + (cpic.file || '');   // a campaign picture: owned by its uploader (#536)
+  const own2 = await p.evaluate(async us => Promise.all(us.map(async u => (await fetch(u, { headers: { Authorization: pb.authStore.token } })).status)), [sceneU, stickU, picU]);
+  const their2 = [await st(sceneU, otherTok), await st(stickU, otherTok), await st(picU, otherTok)];
+  ok('…a scene\'s picture, a sticker and a campaign picture too: the DM 200, another account 404', own2.every(x => x === 200) && their2.every(x => x === 404), { own2, their2 });
   ok('…and nothing of the other account', !js.includes('otherfoe') && !js.includes('ogre') && !js.includes(other.id || 'none'));
   {   // the per-address limit mid-export (#462): a 429 waits and tries again, a picture that never comes is counted
     let mapTries = 0;
