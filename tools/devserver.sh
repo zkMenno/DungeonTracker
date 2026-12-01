@@ -1,6 +1,11 @@
 #!/bin/bash
 # Local dev server for the web tests: PocketBase on 127.0.0.1:8090 with this repo's migrations and hooks, serving
 # dist/web. usage: bash tools/devserver.sh [reset] [fixtures]
+#        bash tools/devserver.sh mail   only the fake mail server (tools/mailsink.py, for the login codes) on
+#                                       127.0.0.1:$MAILSINK_PORT (2525), writing to $MAILSINK (/tmp/mailsink.txt); one
+#                                       already listening there is reused, so it must write to the same file. Exits
+#                                       non-zero, with a FAIL line, if none is up after 10 s (tools/test.sh and
+#                                       tools/verify.sh share it, #523)
 #   reset     start from an empty database
 #   fixtures  answer D&D Beyond requests from saved files (tools/test/fixtures/ddb/<id>.json) instead of the network:
 #             sets DDB_FIXTURES for PocketBase (see ddbGet in server/pb_hooks/ddb_utils.js). A DDB_FIXTURES already in
@@ -26,6 +31,12 @@ PB_PORT=${PB_PORT:-8090}
 PB_HOST=${PB_HOST:-127.0.0.1}
 PB_PID=${PB_PID:-/tmp/pb.pid}
 PB_LOG=${PB_LOG:-/tmp/pb.log}
+if [ "${1:-}" = mail ]; then
+  mp=${MAILSINK_PORT:-2525}; up(){ (exec 3<>"/dev/tcp/127.0.0.1/$mp") 2>/dev/null; }
+  up || { python3 "$APP_DIR/tools/mailsink.py" "${MAILSINK:-/tmp/mailsink.txt}" >/dev/null 2>&1 & }
+  for _ in $(seq 1 20); do up && exit 0; sleep 0.5; done
+  echo "FAIL mail server didn't start on port $mp (pip install aiosmtpd)"; exit 1
+fi
 reset=0
 for a in "$@"; do
   case "$a" in
