@@ -1,14 +1,14 @@
 <!-- /help: how every part of the app works. tools/build.js wraps it in the web app's <head>, like Privacy & terms.
      Its texts are in src/text/help.json ({{help.…}}, edited in the text editor). One card per section, each with its own
      address (/help#sharing); the pictures are screenshots of the invented test characters (tools/help-shots.js).
-     help.js (#115) folds each section, adds the sticky bar (search, section chips, open/close all, where you are) and the
+     help.js (#115) folds each section, adds the sticky bar (search, open/close all, where you are) and the
      floating "Contents" button, and makes Back close the tab; without it every section shows, with the contents card.
      The ids on some h3s are stable addresses the sheet's "?" buttons link to (#hp, #conditions, #rests, #attacks,
      #sharing-who), and the Map mode subheadings (#map-quickstart, #map-join…, #309): keep them. Keep it true to what the app does: change it when the app changes. -->
 <main class="legalmain helpmain">
 <h1 class="pagetitle" id="helptitle" tabindex="-1">{{help.page.title}}</h1>
 <p class="helplede">{{help.page.lede}}</p>
-<div class="helplayout" data-label="{{attr:help.page.menuLabel}}" data-here="{{attr:help.page.menuHere}}" data-open="{{attr:help.page.openAll}}" data-close="{{attr:help.page.closeAll}}" data-up="{{attr:help.page.upButton}}">
+<div class="helplayout" data-here="{{attr:help.page.menuHere}}" data-open="{{attr:help.page.openAll}}" data-close="{{attr:help.page.closeAll}}" data-up="{{attr:help.page.upButton}}">
 <div class="helpflow">
 <div class="card helpfind" hidden><label class="sr-only" for="helpq">{{help.page.searchLabel}}</label><input id="helpq" class="qrsearch" type="search" autocomplete="off" placeholder="{{attr:help.page.searchPh}}"><p id="helpcount" class="small muted" aria-live="polite" data-one="{{attr:help.page.foundOne}}" data-many="{{attr:help.page.foundMany}}"></p><p id="helpnone" class="small" hidden>{{help.page.noMatch}}</p></div>
 <nav class="card helptoc" id="contents" aria-labelledby="contents-h" tabindex="-1">
