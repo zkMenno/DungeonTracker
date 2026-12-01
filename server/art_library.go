@@ -267,7 +267,7 @@ func serveArtFile(e *core.RequestEvent) error {
 	if err != nil || !slices.Contains(rec.GetStringSlice(artField), name) {
 		return e.NotFoundError("", nil)
 	}
-	return serveArt(e, rec, name, "private, no-store")
+	return serveFile(e, rec, name, "private, no-store")
 }
 
 // serveApproved: GET /api/art/{pack}/{monster}, the approved picture for signed-in players and staff, and a board tablet
@@ -292,10 +292,12 @@ func serveApproved(e *core.RequestEvent) error {
 	if name == "" || !slices.Contains(rec.GetStringSlice(artField), name) {
 		return e.NotFoundError("", nil)
 	}
-	return serveArt(e, rec, name, "private, max-age=3600")
+	return serveFile(e, rec, name, "private, max-age=3600")
 }
 
-func serveArt(e *core.RequestEvent, rec *core.Record, name, cache string) error {
+// serveFile: one stored file of rec, with its Cache-Control; 404 when it isn't there. The routes check who may read
+// it first. One helper for the art, feedback screenshot and account export routes (#532).
+func serveFile(e *core.RequestEvent, rec *core.Record, name, cache string) error {
 	fsys, err := e.App.NewFilesystem()
 	if err != nil {
 		return e.InternalServerError("", err)

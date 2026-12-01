@@ -187,7 +187,7 @@ module.exports.ddbGet = function ddbGet(id, fresh) {
 //     a subclass doesn't cost the player's allowance on every open (review L1). Other failures are errors, not kept:
 //     a 403 can be D&D Beyond's firewall blocking our server, and kept as "none" it would make every such
 //     player's Sync offer to remove those spells for an hour (review, 8 Nov); as an error, the browser keeps them.
-// Kept as "<until>|<answer>" under ddbap:<classId>:<level> (the hourly clean-up in ddb.pb.js drops expired ones).
+// Kept as "<until>|<answer>" under ddbap:<classId>:<level> (the memory clean-up, table_utils.js sweepStore, drops expired ones).
 // The browser adds the answer to the character before compacting it (web/sheet-boot.js withExtras); a failure there
 // keeps the stored always-prepared spells, the sync goes on.
 // Test mode (DDB_FIXTURES): <dir>/always-prepared/<classId>-<level>.json stands in; none is a 404.
@@ -236,7 +236,7 @@ module.exports.ddbFacts = function ddbFacts(id, userId) {
   return factsOf(module.exports.charOf(id).json);
 };
 
-// The facts the last good fetch of this character remembered (kept until the hourly clean-up; no fetch of its own), or null. Used where a fetch
+// The facts the last good fetch of this character remembered (kept until the memory clean-up; no fetch of its own), or null. Used where a fetch
 // would cost D&D Beyond allowance for something minor, like a table's name (the facts carry the campaign id they
 // belong to, so a caller checks that it's the campaign it means).
 module.exports.factsOf = factsOf;   // for tools/test/table-utils.js

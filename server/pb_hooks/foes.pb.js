@@ -53,7 +53,7 @@ routerAdd("POST", "/api/foes/types", (e) => {
         let had = null; try { had = JSON.parse(r.getString("data") || "null"); } catch (_) {}   // the stored JSON comes back as raw bytes
         const hadU = had && +had.u || 0;
         if (hadU > t.u) continue;   // the stored one is newer (another device changed it later): it stays
-        if (f.same(had, t)) continue;   // nothing changed: no write (#171)
+        if (require(`${__hooks}/board_utils.js`).sameJson(had, t)) continue;   // nothing changed: no write (#171; one "same JSON" since #532)
       } else {
         if (count >= f.MAX_LIB) { full.push(t.id); continue; }
         r = new Record(col); r.set("owner", me); r.set("eid", t.id); count++;
@@ -104,7 +104,7 @@ routerAdd("POST", "/api/foes/fight", (e) => {
     if (r && r.getString("dm") !== dm) { tx.delete(r); r = null; }   // left over from an earlier DM: never theirs to see
     if (!r) { r = new Record(tx.findCollectionByNameOrId("foe_fights")); r.set("table", tid); r.set("dm", dm); r.set("v", 0); }
     else { let had = null; try { had = JSON.parse(r.getString("data") || "null"); } catch (_) {}   // stored JSON comes back as raw bytes
-      if (f.same(had, fight)) { out = { id: r.id, v: r.getInt("v"), fight }; return; } }   // nothing changed: no write, v stays (#171)
+      if (require(`${__hooks}/board_utils.js`).sameJson(had, fight)) { out = { id: r.id, v: r.getInt("v"), fight }; return; } }   // nothing changed: no write, v stays (#171)
     let had = null; if (!r.isNew()) { try { had = JSON.parse(r.getString("data") || "null"); } catch (_) {} }   // what this save replaces (#460)
     const hadV = r.getInt("v");
     r.set("data", fight); r.set("v", hadV + 1); tx.save(r);

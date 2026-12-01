@@ -34,3 +34,26 @@ func TestShotReadTimeout(t *testing.T) {
 		}
 	}
 }
+
+// One limiter for the Go routes (#532): a note with screenshots counts against its account and its address at once;
+// when one of them is full nothing is counted, so the other's tries aren't used up by refused notes.
+func TestShotRateBothKeys(t *testing.T) {
+	now := time.Now()
+	acct, addr := "fbu:test-both", "fbip:test-both"
+	for i := 0; i < shotPerWindow; i++ {
+		if !shotRateOK([]string{acct, addr}, []int{shotPerWindow, 2 * shotPerWindow}, now) {
+			t.Fatalf("note %d refused", i+1)
+		}
+	}
+	if shotRateOK([]string{acct, addr}, []int{shotPerWindow, 2 * shotPerWindow}, now) {
+		t.Fatal("an account past its 10 still sends")
+	}
+	for i := 0; i < shotPerWindow; i++ { // the refused note above wasn't counted on the address: 10 more fit there
+		if !shotRateOK([]string{"fbu:other", addr}, []int{shotPerWindow, 2 * shotPerWindow}, now) {
+			t.Fatalf("the address was charged for a refused note (%d)", i+1)
+		}
+	}
+	if !shotRateOK([]string{acct, addr}, []int{shotPerWindow, 2 * shotPerWindow}, now.Add(shotWindow+time.Second)) {
+		t.Error("after the window the account may send again")
+	}
+}

@@ -338,8 +338,8 @@ func securityHeaders(e *core.RequestEvent) error {
 
 // PocketBase's emailed sign-in code (users.otp: 10 minutes, one use, deleted once it works). On top of that, three
 // wrong tries end it: the code record is deleted and the player asks for a new one. Counted in memory (the app
-// store, which the JS hooks see as $app.store(): key "otp-try:<otp id>", value "<tries>|<ms>", so the hourly
-// clean-up in pb_hooks/ddb.pb.js drops old entries), which is fine because a restart only gives back a few tries on a
+// store, which the JS hooks see as $app.store(): key "otp-try:<otp id>", value "<tries>|<ms>", so the memory
+// clean-up, pb_hooks/table_utils.js sweepStore, drops old entries), which is fine because a restart only gives back a few tries on a
 // 10-minute code. Each try is counted before the code is checked, in one atomic step (SetFunc), so tries sent all at
 // once can't slip past (review 30 Oct): the 4th try is refused even with the right code. The path is matched by
 // pattern, not exact text: PocketBase also answers the same route under the collection's id ("_pb_users_auth_") or

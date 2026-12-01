@@ -124,8 +124,8 @@ module.exports.feedbackMail = function feedbackMail(f) {
 //     day's budget stays for players who already have an account; and together at most 60 % of MAIL_DAY in 24 hours,
 //     so someone asking codes for made-up addresses all day can't use up the rest (security review 30 Oct).
 // Returns "" when the mail may go, else the reason ("address" | "day" | "new"). Counts live in $app.store()
-// ("mail-to:<address>", "mail-day", "mail-new", "mail-newday"; "mail-alert" for budgetAlert). The hourly job in
-// ddb.pb.js drops the per-address and new-address ones; mail-day trims itself on every mail.
+// ("mail-to:<address>", "mail-day", "mail-new", "mail-newday"; "mail-alert" for budgetAlert). The memory clean-up
+// (table_utils.js sweepStore) drops the per-address and new-address ones; mail-day trims itself on every mail.
 // Defaults 1,200 and 300 (11 Nov: Scaleway raised the monthly limit to 50,000, shared with GardenLayer, so 1,200 a day
 // at most ~36,000 a month leaves GardenLayer ~14,000; were 300 and 100 since 31 Oct, 90 and 30 under Resend); the
 // server can override them with the env variables.

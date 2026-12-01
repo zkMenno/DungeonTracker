@@ -22,6 +22,9 @@ check('refused: an unknown shape, size 0 or over 40, a third of a square, off th
   && throws(() => F.checkFx(fog({ a: 41 }), 'e1', null, NOW)) && throws(() => F.checkFx(fog({ x: 10.3 }), 'e1', null, NOW))
   && throws(() => F.checkFx(fog({ y: 501 }), 'e1', null, NOW)) && throws(() => F.checkFx(fog({ by: '../x' }), 'e1', null, NOW))
   && throws(() => F.checkFx(fog({ sh: 'cone', d: 360 }), 'e1', null, NOW)) && throws(() => F.checkFx(null, 'e1', null, NOW)));
+check('refused, as cover pieces are (#532): a size or place of true, null or "" (they read as 1 and 0)',
+  [{ a: true }, { x: true }, { y: null }, { x: '' }, { sh: 'line', a: 4, w: true }].every(o => throws(() => F.checkFx(fog(o), 'e1', null, NOW)))
+  && throws(() => F.move([F.checkFx(fog(), 'e1', null, NOW)], 'e1', { x: true }, PIP, NOW)));
 check('a line has a width (1 square unless given), a sphere\'s direction is always 0',
   F.checkFx({ sp: 'Lightning Bolt', by: PIP, sh: 'line', a: 20, x: 0, y: 0, d: 90 }, 'e1', null, NOW).w === 1 && F.checkFx(fog({ d: 90 }), 'e1', null, NOW).d === 0);
 check('a hue is a short word or nothing (never markup or a colour string to inject)', F.checkFx(fog({ hue: 'fire' }), 'e1', null, NOW).hue === 'fire' && F.checkFx(fog({ hue: 'red;x:1' }), 'e1', null, NOW).hue === null);

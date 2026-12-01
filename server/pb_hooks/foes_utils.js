@@ -120,14 +120,4 @@ function checkFight(o) {
   return out;
 }
 
-// same: whether two cleaned values hold the same data, whatever the order of their keys. The routes skip a save that
-// would change nothing (#171, from the #131 re-audit): a repeated save then costs a read, not a write on SQLite's single
-// writer and a realtime round to the DM's other devices.
-function stable(v) {
-  if (Array.isArray(v)) return "[" + v.map(stable).join(",") + "]";
-  if (v && typeof v === "object") return "{" + Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + stable(v[k])).join(",") + "}";
-  return JSON.stringify(v === undefined ? null : v);
-}
-const same = (a, b) => stable(a) === stable(b);
-
-module.exports = { NPC_SP, same, cleanType, checkType, checkFight, goodId, MAX_LIB, MAX_COPIES, TYPE_BYTES, FIGHT_BYTES };
+module.exports = { NPC_SP, cleanType, checkType, checkFight, goodId, MAX_LIB, MAX_COPIES, TYPE_BYTES, FIGHT_BYTES };

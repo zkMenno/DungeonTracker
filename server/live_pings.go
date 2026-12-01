@@ -104,26 +104,18 @@ func pingTopic(r *core.Record) string {
 	return ""
 }
 
-// pingTargets: the clients subscribed to r's topic whose auth may list r. Every other client costs one map lookup.
-func pingTargets(app core.App, r *core.Record) []pingTarget {
-	topic := pingTopic(r)
-	if topic == "" {
-		return nil
-	}
+// subscribers: the clients subscribed to topic, with every name each subscribed by (with or without ?options=, #393),
+// that may get it (may decides; auth is nil for a client not signed in). One loop for the notes pings and the board's
+// live drawing (board_live.go, #532). Every other client costs one map lookup.
+func subscribers(app core.App, topic string, may func(c subscriptions.Client, auth *core.Record) bool) []pingTarget {
 	var out []pingTarget
-	rule := r.Collection().ListRule
 	for _, c := range app.SubscriptionsBroker().Clients() {
 		names := subscribedAs(c, topic)
 		if c.IsDiscarded() || len(names) == 0 {
 			continue
 		}
 		auth, _ := c.Get(apis.RealtimeClientAuthKey).(*core.Record)
-		// query c: the character, as the sheet sends it with every notes read (web/sheet-boot.js Q): the rule for a
-		// public sheet's own log asks for it (pb_migrations/1762000000_review_hardening.js C_PUB_LIST). It names the
-		// note's own character, which the topic already does, so it opens nothing new.
-		info := &core.RequestInfo{Context: core.RequestInfoContextRealtime, Method: "GET", Auth: auth,
-			Query: map[string]string{"c": r.GetString("character")}}
-		if ok, _ := app.CanAccessRecord(r, info, rule); ok {
+		if may(c, auth) {
 			for _, n := range names {
 				out = append(out, pingTarget{c, topic, n})
 			}
@@ -132,10 +124,35 @@ func pingTargets(app core.App, r *core.Record) []pingTarget {
 	return out
 }
 
-func sendPings(targets []pingTarget) {
+// sendAll: data to every target, as PocketBase's own broadcast: a slow client never holds the sender.
+func sendAll(targets []pingTarget, data []byte) {
 	for _, t := range targets {
-		data, _ := json.Marshal(map[string]string{"ping": t.topic})
 		msg, c := subscriptions.Message{Name: t.name, Data: data}, t.client
-		routine.FireAndForget(func() { c.Send(msg) }) // as PocketBase's own broadcast: a slow client never holds the write
+		routine.FireAndForget(func() { c.Send(msg) })
+	}
+}
+
+// pingTargets: the clients subscribed to r's topic whose auth may list r.
+func pingTargets(app core.App, r *core.Record) []pingTarget {
+	topic := pingTopic(r)
+	if topic == "" {
+		return nil
+	}
+	rule := r.Collection().ListRule
+	return subscribers(app, topic, func(_ subscriptions.Client, auth *core.Record) bool {
+		// query c: the character, as the sheet sends it with every notes read (web/sheet-boot.js Q): the rule for a
+		// public sheet's own log asks for it (pb_migrations/1762000000_review_hardening.js C_PUB_LIST). It names the
+		// note's own character, which the topic already does, so it opens nothing new.
+		info := &core.RequestInfo{Context: core.RequestInfoContextRealtime, Method: "GET", Auth: auth,
+			Query: map[string]string{"c": r.GetString("character")}}
+		ok, _ := app.CanAccessRecord(r, info, rule)
+		return ok
+	})
+}
+
+func sendPings(targets []pingTarget) {
+	if len(targets) > 0 { // one record's targets share its topic
+		data, _ := json.Marshal(map[string]string{"ping": targets[0].topic})
+		sendAll(targets, data)
 	}
 }

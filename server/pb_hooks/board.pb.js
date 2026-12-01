@@ -314,17 +314,7 @@ cronAdd("board-links-cleanup", "23 * * * *", () => {
   // screens that waited for Allow and got none in their 10 minutes (#292)
   const old = new Date(Date.now() - 10 * 60000).toISOString().replace("T", " ");
   for (const g of $app.findRecordsByFilter("board_guests", "allowed = false && created < {:old}", "", 500, 0, { old })) { try { $app.delete(g); } catch (_) {} }
-  // the server's memory ($app.store()): the board's per-address and per-account limits, each a list of times counting
-  // at most 10 minutes, go once none is from the last 15; the seats' sheet facts (board_hooks.js sheetFacts) once 6
-  // hours old (a seat still at a board works them out again on its next read). Before #389 only "blink:" went, so
-  // the others stayed until a restart.
-  const st = $app.store(), t = Date.now();
-  for (const k of Object.keys(st.getAll() || {})) {
-    if (/^seat-facts:/.test(k)) { let f = null; try { f = JSON.parse(String(st.get(k) || "null")); } catch (_) {}
-      if (!f || !(t - Number(f.at) < 6 * 3600000)) st.remove(k); continue; }
-    if (!/^(blink|blink-wait|board-ask|codm-rl|journal-rl):/.test(k)) continue;
-    if (!String(st.get(k) || "").split(",").map(Number).some(x => x && t - x < 15 * 60000)) st.remove(k);
-  }
+  // the server's memory ($app.store()), these limits and the seats' sheet facts included: table_utils.js sweepStore (#532)
 });
 // a deleted character's sheet facts go with it (#389)
 onRecordAfterDeleteSuccess((e) => { e.next(); try { $app.store().remove("seat-facts:" + e.record.id); } catch (_) {} }, "characters");

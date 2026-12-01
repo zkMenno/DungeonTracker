@@ -140,49 +140,17 @@ func browserOf(ua string) string {
 	return name + ", " + sys
 }
 
-// the counters: reports per address in the last minute, and every report in the last minute
-var clientErrRate = struct {
-	sync.Mutex
-	at    map[string][]time.Time
-	all   []time.Time
-	swept time.Time
-}{at: map[string][]time.Time{}}
+// the counters: reports per address in the last minute, and every report in the last minute (key "*")
+var clientErrRate = newLimiter(time.Minute)
 
-// clientErrOK: may this address send a report now? Counts it if so.
+// clientErrOK: may this address send a report now? Counts it if so. A local test server without limits keeps only the
+// overall cap.
 func clientErrOK(addr string, now time.Time) bool {
-	clientErrRate.Lock()
-	defer clientErrRate.Unlock()
-	recent := func(ts []time.Time) []time.Time {
-		keep := ts[:0]
-		for _, t := range ts {
-			if now.Sub(t) < time.Minute {
-				keep = append(keep, t)
-			}
-		}
-		return keep
-	}
-	clientErrRate.all = recent(clientErrRate.all)
-	if len(clientErrRate.all) >= clientErrAll {
-		return false
-	}
-	if now.Sub(clientErrRate.swept) > time.Minute { // forget idle addresses once a minute
-		clientErrRate.swept = now
-		for k, ts := range clientErrRate.at {
-			if len(ts) == 0 || now.Sub(ts[len(ts)-1]) >= time.Minute {
-				delete(clientErrRate.at, k)
-			}
-		}
-	}
+	keys, limits := []string{"*"}, []int{clientErrAll}
 	if !limitsOff.Load() {
-		mine := recent(clientErrRate.at[addr])
-		if len(mine) >= clientErrPerAddr {
-			clientErrRate.at[addr] = mine
-			return false
-		}
-		clientErrRate.at[addr] = append(mine, now)
+		keys, limits = append(keys, addr), append(limits, clientErrPerAddr)
 	}
-	clientErrRate.all = append(clientErrRate.all, now)
-	return true
+	return clientErrRate.ok(now, keys, limits)
 }
 
 // the lines written lately (page|where|error → when), to write each once per clientErrSame minutes; at most 1,000 kept

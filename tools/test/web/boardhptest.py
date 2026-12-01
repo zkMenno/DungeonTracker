@@ -177,6 +177,13 @@ s, _ = getpic(ftok(to)); check('an outsider: 404', s == 404, s)
 s, _ = getpic('nonsense'); check('no valid token: 404', s == 404, s)
 s, _ = getpic(ftok(tb), table=T2); check('another table\'s address: 404', s == 404, s)
 s, _ = getpic(ftok(to), table=T2); check('Oren\'s player, naming their own table, for Pip (not seated there): 404', s == 404, s)
+# #532: the three board picture routes count 240 a minute per reader before any read, refused tries included (this one
+# used to read the table and the seats first, so an outsider's tries were never counted)
+ot, seen = ftok(to), []
+for _ in range(245):
+    seen.append(getpic(ot)[0])
+    if seen[-1] == 429: break
+check('…an outsider\'s tries count toward the 240 a minute too: a 429, only 404s before it', seen[-1] == 429 and set(seen[:-1]) == {404}, [len(seen), sorted(set(seen))])
 req('POST', '/api/board/link/end', {'table': T}, td)
 s, _ = req('GET', '/api/collections/boards/records/' + BID, tok=GT); check('a tablet whose link ended reads nothing any more', s in (401, 403, 404), s)
 
