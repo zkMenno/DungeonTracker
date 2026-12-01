@@ -102,8 +102,75 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
     ok('…after the reload the screen sends it again as the same page', sent3.length >= 2 && sent3[1].src === sent3[0].src && sent3[1].v === sent3[0].v, sent3.map(x => ({ src: x.src, v: x.v })));
     ok('…and Goblin 2 lost 5 once, not twice', await hpOf('gobc2') === g2 - 5, [g2, await hpOf('gobc2')]);
     await d.unroute('**/api/foes/fight');
-    ok('no page errors', !d.errs.length && !db.errs.length, d.errs.concat(db.errs));
+
+    // ── 4. Two DM tabs on one device (#504): saving Table 2 (and My enemies) never wipes Table 1's unsent flag ───
+    const mk2 = await call('/api/tables', { name: 'Second table', dm: true });
+    const tid2 = mk2.s === 200 && mk2.j && mk2.j.table && mk2.j.table.id;
+    const ty2 = { id: 'orc1', name: 'Orc', ac: 13, hp: 20, kind: 'Medium humanoid', atk: [], u: Date.now() };
+    ok('set-up (#504): a second table with an Orc on the account', !!tid2
+      && (await call('/api/foes/fight', { table: tid2, fight: { types: { orc1: ty2 }, copies: [{ id: 'orcc1', t: 'orc1', name: 'Orc 1', max: 20, hp: 20, cond: [] }], num: { orc1: 1 } } })).s === 200);
+    const hpOf2 = async id => { const f = (await call('/api/foes/fight?table=' + tid2)).j.fight; const c = f.copies.find(x => x.id === id); return c ? c.hp : null; };
+    // both tabs open on their own tables (same localStorage, separate memory)
+    await d.goto(B + '/dm.html?table=' + tid); await d.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d, 'combat');
+    await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 3, null, { timeout: 15000 });
+    const d2 = await page();
+    await d2.goto(B + '/dm.html?table=' + tid2); await d2.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d2, 'combat');
+    await d2.waitForFunction(() => document.querySelectorAll('.foerow').length === 1, null, { timeout: 15000 });
+    await watch.until(d, () => { const st = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'); return !Object.values(st.f || {}).some(x => x.dirty); });
+    // Tab A deals 4 damage on Table 1 while its save is blocked (stays unsent in dm-foes-sync)
+    const g2Before = await hpOf('gobc2');
+    await d.route('**/api/foes/fight', r => r.request().method() === 'POST' ? r.abort('internetdisconnected') : r.continue());
+    await d.evaluate(() => document.querySelectorAll('.foerow .foehead')[1].click());
+    await d.fill('#foeamt', '4'); await d.click('[data-foehurt]');
+    await watch.until(d, t => !!(((JSON.parse(localStorage.getItem('dm-foes-sync') || '{}').f) || {})[t] || {}).dirty, tid);
+    // Tab B saves 6 damage on Table 2, and also saves a bestiary change (both write dm-foes-sync)
+    const t2Saved = d2.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST');
+    await d2.evaluate(() => document.querySelector('.foerow .foehead').click());
+    await d2.fill('#foeamt', '6'); await d2.click('[data-foehurt]');
+    ok('#504: Tab B saves 6 damage on Table 2', (await t2Saved).status() === 200 && await hpOf2('orcc1') === 14, await hpOf2('orcc1'));
+    const libSaved = d2.waitForResponse(r => /\/api\/foes\/types$/.test(r.url()) && r.request().method() === 'POST');
+    await d2.click('#foenew'); await d2.waitForSelector('#foename');
+    await d2.fill('#foename', 'Kobold'); await d2.fill('#foeac', '12'); await d2.fill('#foehp', '5'); await d2.click('#foesave');
+    ok('#504: Tab B also saves a bestiary edit', (await libSaved).status() === 200);
+    // Tab A's unsent flag for Table 1 must still be in dm-foes-sync (and counted by unsentChanges), once Tab B's saves settled
+    await watch.until(d2, t => { const s = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'); return !Object.keys(s.pend || {}).length && !((s.f || {})[t] || {}).dirty; }, tid2);
+    const syncState = await d.evaluate(t => { const s = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'); return { f1: (s.f || {})[t] || null, unsent: window.unsentChanges ? window.unsentChanges().count : -1 }; }, tid);
+    ok('#504: Table 1 still marked unsent in dm-foes-sync after Tab B saved Table 2 and My enemies', !!(syncState.f1 && syncState.f1.dirty) && syncState.unsent >= 1, syncState);
+    // reload Tab B on Table 2 while Table 1 is dirty (so B's memory holds A's dirty entry), then fire 'online':
+    // Table 1 is still Tab A's to send (both sending it on one base lays its damage twice)
+    await d2.goto(B + '/dm.html?table=' + tid2); await d2.waitForSelector('#dmturns', { state: 'attached' });
+    const bSent = []; d2.on('request', r => { if (/\/api\/foes\/fight$/.test(r.url()) && r.method() === 'POST') bSent.push(r.postDataJSON().table); });
+    await d2.evaluate(() => dispatchEvent(new Event('online'))); await watch.still(d2);
+    ok('#504: back online, Tab B doesn\'t send Table 1 (Tab A\'s unsent change)', !bSent.includes(tid), bSent);
+    // Tab A reconnects and reloads: its unsent damage on Table 1 must reach the server, once
+    const t1Resent = d.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST', { timeout: 15000 }).catch(() => null);
+    await d.unroute('**/api/foes/fight');
+    await d.goto(B + '/dm.html?table=' + tid); await d.waitForSelector('#dmturns', { state: 'attached' });
+    await t1Resent;
+    ok('#504: after Tab A reloads, Table 1\'s unsent 4 damage reaches the server once (and Table 2 stays at 14)', await hpOf('gobc2') === g2Before - 4 && await hpOf2('orcc1') === 14, { g2Before, g2Now: await hpOf('gobc2'), orc: await hpOf2('orcc1') });
+
+    // ── 5. Two DM tabs on the same table (#504): a save in one shows in the other ─────────────────────────────────
+    await dmTab(d, 'combat'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 3, null, { timeout: 15000 });
+    await d2.goto(B + '/dm.html?table=' + tid); await d2.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d2, 'combat');
+    await d2.waitForFunction(() => document.querySelectorAll('.foerow').length === 3, null, { timeout: 15000 });
+    await watch.until(d, () => { const st = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'); return !Object.values(st.f || {}).some(x => x.dirty); });
+    const g1 = await hpOf('gobc1');
+    // Tab B's answer waits until the account holds the hit, so Tab A hears of it live while the save is still unsent here
+    await d2.route('**/api/foes/fight', async r => { if (r.request().method() !== 'POST') return r.continue();
+      const a = await r.fetch(); await watch.poll(d, ([t, hp]) => fetch('/api/foes/fight?table=' + t, { headers: { Authorization: JSON.parse(localStorage.getItem('pocketbase_auth')).token } }).then(x => x.json()).then(j => j.fight.copies.some(c => c.id === 'gobc1' && c.hp === hp)), [tid, g1 - 2]);
+      r.fulfill({ response: a }); });
+    const t5Saved = d2.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST');
+    await d2.evaluate(() => document.querySelectorAll('.foerow .foehead')[0].click());
+    await d2.fill('#foeamt', '2'); await d2.click('[data-foehurt]');
+    ok('#504: Tab B saves 2 damage on Goblin 1 (same table)', (await t5Saved).status() === 200 && await hpOf('gobc1') === g1 - 2, await hpOf('gobc1'));
+    await d2.unroute('**/api/foes/fight');
+    const live = await watch.until(d, hp => { const r = document.querySelector('.foerow .foehp'); return !!r && new RegExp('^\\s*' + hp + '\\s*/\\s*20').test(r.textContent); }, g1 - 2);
+    ok('#504: …and Tab A shows it without a reload', live, await d.evaluate(() => [...document.querySelectorAll('.foerow .foehp')].map(x => x.textContent.trim())));
+    ok('#504: …laid once on the account', await hpOf('gobc1') === g1 - 2, await hpOf('gobc1'));
+
+    ok('no page errors', !d.errs.length && !db.errs.length && !d2.errs.length, d.errs.concat(db.errs, d2.errs));
     await call('/api/tables/delete', { table: tid });
+    if (tid2) await call('/api/tables/delete', { table: tid2 });
   } catch (e) { process.exitCode = 1; console.log('FAIL ' + (e && e.stack || e)); }
   finally { await b.close(); }
 })();
