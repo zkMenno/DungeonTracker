@@ -49,6 +49,8 @@ const wren = campaign => fs.writeFileSync(path.join(FIX, WREN + '.json'), JSON.s
     const ann = await account('cann', [900000002]);   // Pip
     const hal = await account('chal', [900000001]);   // Corwin
     await verify(ann.chars[0]); await verify(hal.chars[0]);
+    // a synced sheet carries race and classes (the bare one written above has neither): the card's second line shows them (#527)
+    await api('/api/collections/characters/records/' + ann.chars[0].id, { data: { id: 900000002, race: { name: 'Halfling' }, classes: [{ name: 'Warlock', level: 5 }] } }, su, 'PATCH');
     const a = await signedIn(ann.email);
     ok('2. the tab is called Campaigns', /Campaigns/.test(await a.textContent('[data-hometab=party]')) && !/Party/.test(await a.textContent('[data-hometab=party]')));
     await camps(a);
@@ -59,6 +61,13 @@ const wren = campaign => fs.writeFileSync(path.join(FIX, WREN + '.json'), JSON.s
     ok('3. …and your own character in it, shown as joined', await a.$eval('.campcard[data-camp="' + CAMP + '"]', el => /Pip Mossbottom/.test(el.textContent) && !!el.querySelector('.campme .joined')));
     // #408 (Menno, 26 Nov): your own character's row shows its face (picture or initials) like the list rows do
     ok('3b. …with its picture or initials, like the list', await a.$eval('.campcard[data-camp="' + CAMP + '"] .campme1', el => { const f = el.querySelector('.open > .chpic'); return !!f && (!!f.querySelector('img') || !!f.dataset.i); }));
+    // #527 (Menno, 1 Dec): your own character stands out, shows race, classes and level on a second line like the party's
+    // rows, and has an Open character button to its sheet
+    { const r = await a.$eval('.campcard[data-camp="' + CAMP + '"] .campme1', el => ({ hi: getComputedStyle(el).borderColor !== getComputedStyle(el.closest('.campcard')).borderColor,
+        info: (el.querySelector('.campmeinfo') || {}).textContent || '', open: (el.querySelector('a.campopen') || {}).href || '', link: el.querySelector('.open').href }));
+      ok('3c. …your own character is highlighted', r.hi, r);
+      ok('3c. …with its classes and level on a line under the name', /[A-Za-z]+ \d+/.test(r.info), r);
+      ok('3c. …and an Open character button to its sheet', !!r.open && r.open === r.link, r); }
     ok('6. verified: at the table without a second check (no Verify on the card)', !(await a.$('.campcard[data-camp="' + CAMP + '"] [data-claim]')));
     { const r = await api('/api/tables', null, ann.tok); const tb = (r.j.tables || []).find(x => x.kind === 'campaign');
       ok('6. …and the server has seated it', !!tb && tb.members.some(m => m.character === ann.chars[0].id), r.j); }

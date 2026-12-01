@@ -70,11 +70,19 @@ def item_set():
     fams = ITEMS['families']
     unknown = [k for k in icon_art_items.DRAW if k not in fams]
     if unknown: sys.exit('item drawn but not in items.json: ' + ', '.join(unknown))
+    # #506: a fifth entry, the item's own painted token in web/item-art/ (items.json a) when it has one apart from its
+    # family's; "unpainted" lists the families with no painting yet, and "art" hashes the paintings, so a repainted
+    # token gets a new address (the tooltip's ?v=, §11 itemArtOf)
+    art = os.path.join(ROOT, 'web', 'item-art')
+    painted = {f[:-5] for f in os.listdir(art) if f.endswith('.webp')}
+    ah = hashlib.sha256()
+    for f in sorted(painted): ah.update(f.encode()); ah.update(open(os.path.join(art, f + '.webp'), 'rb').read())
     ids = {}
     for n, it in sorted(ITEMS['items'].items()):
         m = it.get('m', '')
         ids[n] = [it['f'], it.get('c') or icon_art_items.ACC.get(it['f'], '#A8865A'), ('it-' + m) if m else '', ITEMS['rarity'][it['r']]['col'] or '']
-    write_set(OUT_ITEM, icon_art_items.DRAW, icon_art_items.MARKS, {'ids': ids})
+        if it.get('a') in painted: ids[n].append(it['a'])
+    write_set(OUT_ITEM, icon_art_items.DRAW, icon_art_items.MARKS, {'ids': ids, 'art': ah.hexdigest()[:10], 'unpainted': sorted(set(ITEMS['families']) - painted)})
     return ids
 
 def main():
