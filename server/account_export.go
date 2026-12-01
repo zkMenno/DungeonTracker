@@ -31,14 +31,18 @@ var exportFiles = map[string][]string{
 	"board_stickers": {"file"},
 	"board_handouts": {"file"},
 	"board_maps":     {"file"},
+	"table_pics":     {"file"},
 }
 
 // exportRowsMax: a ceiling on each list, far above what any account can make (5 maps a board, 40 stickers…)
 const exportRowsMax = 2000
 
 // ownsForExport: is rec the signed-in account's own? journal, scenes, stickers and handouts by their dm field (for a
-// handout, whoever put it up); a map by its board's table's DM
+// handout, whoever put it up); a campaign picture by its uploader (by, #536); a map by its board's table's DM
 func ownsForExport(app core.App, rec *core.Record, me string) bool {
+	if rec.Collection().Name == "table_pics" {
+		return rec.GetString("by") == me
+	}
 	if rec.Collection().Name != "board_maps" {
 		return rec.GetString("dm") == me
 	}
@@ -85,9 +89,14 @@ func accountDmData(e *core.RequestEvent) error {
 		{"scenes", "board_scenes", dbx.HashExp{"dm": me, "kind": "scene"}},
 		{"stickers", "board_stickers", dbx.HashExp{"dm": me}},
 		{"handouts", "board_handouts", dbx.HashExp{"dm": me}},
+		{"campaignPics", "table_pics", dbx.HashExp{"by": me}}, // the campaign pictures this account put up (#536)
 	} {
 		recs := []*core.Record{}
-		if err := e.App.RecordQuery(c.col).AndWhere(c.where).OrderBy("created ASC").Limit(exportRowsMax).All(&recs); err != nil {
+		q := e.App.RecordQuery(c.col).AndWhere(c.where).Limit(exportRowsMax)
+		if c.col != "table_pics" { // one picture a table, and no created field (it has updated)
+			q = q.OrderBy("created ASC")
+		}
+		if err := q.All(&recs); err != nil {
 			return e.InternalServerError("", err)
 		}
 		data[c.key] = rowsOf(recs)
