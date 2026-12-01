@@ -22,9 +22,9 @@
 //   concOf(app, charId): the spell a character's sheet is concentrating on (phase 2's end-of-spell rules).
 //   saves(e): POST /api/board/saves, area saves in one go (#346): ask, answer, end (boards.ask, the prompts in state.ask).
 //   dmHp(e): POST /api/board/hp, the DM changes a seated character's HP, temporary HP, a condition or concentration (#252).
-//   partyToBoard(app, tableId, charId?, drop?, play?): writes the party summary (#252 part 1) onto the table's board: every seated
+//   partyToBoard(app, tableId, charId?, drop?): writes the party summary (#252 part 1) onto the table's board: every seated
 //     character's name, picture, HP, max HP, temporary HP, conditions and concentration (one seat, or all of them).
-//   partyFor(app, charId, conc?, play?): partyToBoard for every table the character sits at (play, characters, memberships
+//   partyFor(app, charId, conc?): partyToBoard for every table the character sits at (play, characters, memberships
 //     hooks); with conc (a tracker save) the caster's ended concentration spell areas go in the same save (#302).
 //   pic(e): GET /api/board/pic/{table}/{character}, a seated character's uploaded portrait for the board.
 //   picsOf(app, dm), picsChanged(app, owner), foePic(e): the DM's own enemy token pictures (#278 job 2): their versions for
@@ -969,13 +969,12 @@ function sheetFacts(app, cid) {
 // A Private sheet (#369, Menno 26 Nov): the board shows only its name. No picture, HP, conditions, concentration or
 // timers reach anyone (the table, the screen, a stream, the DM): its owner's own board reads them from the sheet
 // itself (web/board.js), and the sheet tells its owner how to share it (web/sheet-boot.js privateSeatNote).
-// play: the tracker record a play hook just saved (#524: not read again); else it's read here.
-function seatOf(app, cid, old, play) {
+function seatOf(app, cid, old) {
   const f = sheetFacts(app, cid);
   if (!f) return null;
   if (f.priv) return { id: cid, n: bu.name(f.name || f.n), priv: true, st: f.st };
   if (f.none) return old && old.st ? old : null;
-  let s = null; try { s = J(play && play.getString("character") === cid ? play : app.findFirstRecordByFilter("play", "character = {:c}", { c: cid }), "state"); } catch (_) {}
+  let s = null; try { const p = app.findFirstRecordByFilter("play", "character = {:c}", { c: cid }); s = J(p, "state"); } catch (_) {}
   if (!s || s.stamp !== f.sy) s = null;
   const max = f.mx || (old && old.st === f.st && old.max > 0 ? old.max : 1);
   const hp = Math.min(Math.max(0, s ? (Number(s.hp) || 0) : (f.cur != null ? f.cur : max)), max);
@@ -991,8 +990,7 @@ const seatsAt = (app, tableId) => app.findRecordsByFilter("memberships", "table 
 // One tracker save then reaches the board as one update, the caster's "no longer concentrating" and the spell area's
 // end together: as two saves they could arrive in either order, and the board said "Fog Cloud ended" without
 // "(concentration)" (web/board-fx.js noticeEnded).
-// play (optional, #524): the tracker record a play hook just saved, for onlyChar's seat.
-function partyToBoard(app, tableId, onlyChar, drop, play) {
+function partyToBoard(app, tableId, onlyChar, drop) {
   // First, outside the write: the sheet model's numbers for the seats this save changes (one seat: partyFor warms it
   // once for all its tables, #524). Then everything is read
   // again inside the transaction that writes it, the board's own party included: two seats saved at the same moment
@@ -1012,7 +1010,7 @@ function partyToBoard(app, tableId, onlyChar, drop, play) {
     for (const x of J(rec, "party") || []) if (x && x.id) byId[x.id] = x;
     const party = [];
     for (const cid of seatsAt(tx, tableId)) {
-      const seat = onlyChar && cid !== onlyChar && byId[cid] ? byId[cid] : seatOf(tx, cid, byId[cid], play);
+      const seat = onlyChar && cid !== onlyChar && byId[cid] ? byId[cid] : seatOf(tx, cid, byId[cid]);
       if (seat) party.push(seat);
     }
     while (party.length && stored(party) > 15000) party.pop();
@@ -1025,15 +1023,14 @@ function partyToBoard(app, tableId, onlyChar, drop, play) {
 }
 // conc (a tracker save, #302): the spell its sheet now concentrates on (null: none), so the caster's concentration
 // spell areas that ended go in the same board save as their seat (partyToBoard's drop).
-// play: the tracker record the hook just saved (#524), passed on so the seat doesn't read it again.
-function partyFor(app, cid, conc, play) {
+function partyFor(app, cid, conc) {
   if (!/^[a-z0-9]{15}$/.test(String(cid || ""))) return;
   const F = conc === undefined ? null : require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
   const drop = F ? (fx, tk) => F.concEnded(fx, tk, cid, conc) : null;
   const seats = app.findRecordsByFilter("memberships", "character = {:c}", "", 50, 0, { c: cid });
   if (seats.length) sheetFacts(app, cid);   // the model's numbers once, outside every board's write (#329, #524)
   for (const m of seats) {
-    try { partyToBoard(app, m.getString("table"), cid, drop, play); } catch (err) { app.logger().warn("board party", "table", m.getString("table"), "error", String(err)); }
+    try { partyToBoard(app, m.getString("table"), cid, drop); } catch (err) { app.logger().warn("board party", "table", m.getString("table"), "error", String(err)); }
   }
 }
 
@@ -1043,9 +1040,8 @@ function partyFor(app, cid, conc, play) {
 function partySafe(app, kind, r) {
   try {
     if (kind === "seat") partyToBoard(app, r.getString("table"));
-    else if (kind === "play-update") { let conc = null; try { conc = (JSON.parse(r.getString("state") || "{}") || {}).conc || null; } catch (_) {} partyFor(app, r.getString("character"), conc, r); }
-    else if (kind === "play") partyFor(app, r.getString("character"), undefined, r);
-    else partyFor(app, r.id);
+    else if (kind === "play-update") { let conc = null; try { conc = (JSON.parse(r.getString("state") || "{}") || {}).conc || null; } catch (_) {} partyFor(app, r.getString("character"), conc); }
+    else partyFor(app, kind === "play" ? r.getString("character") : r.id);
   }
   catch (err) { app.logger().warn("board party", "error", String(err)); }
 }

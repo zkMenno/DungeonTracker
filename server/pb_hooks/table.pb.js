@@ -165,8 +165,8 @@ routerAdd("POST", "/api/roll", (e) => {
 routerAdd("POST", "/api/roll/{id}/withdraw", (e) => {
   const b = e.requestInfo().body || {}, id = String(e.request.pathValue("id") || ""), tid = String(b.table || ""), cid = String(b.character || "");
   if (!/^[a-z0-9]{10,15}$/.test(id) || !/^[a-z0-9]{10,15}$/.test(tid) || !/^[a-z0-9]{10,15}$/.test(cid)) throw new BadRequestError("{{plain:server.table.notThere}}");
-  let ch; try { ch = $app.findRecordById("characters", cid); } catch (_) { throw new NotFoundError("{{plain:server.table.notThere}}"); }
-  if (ch.getString("owner") !== e.auth.id) throw new NotFoundError("{{plain:server.table.notThere}}");
+  const ch = require(`${__hooks}/table_utils.js`).charRow($app, cid);   // the small columns, not the sheet (#524)
+  if (!ch || ch.getString("owner") !== e.auth.id) throw new NotFoundError("{{plain:server.table.notThere}}");
   let removed = false;
   $app.runInTransaction(tx => {
     for (const f of tx.findRecordsByFilter("roll_feeds", "table = {:t}", "", 2, 0, { t: tid })) {
