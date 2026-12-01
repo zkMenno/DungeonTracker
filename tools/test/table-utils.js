@@ -126,6 +126,30 @@ check('the DM-only stub has who and kind, no label, no numbers', s.h === true &&
   check('…a refused try isn\'t counted (the per-player list stays at 15)', String(mem.get('roll-tbl:t1:p1')).split(',').length === 15);
   delete global.$app; }
 
+// ── the server's memory clean-up (#532): one table of key prefixes, the five crons' sweeps merged ──
+{ const NOW = Date.UTC(2026, 11, 1, 12), H = 3600000, M = 60000, mem = new Map();
+  const st = { getAll: () => Object.fromEntries(mem), get: k => mem.get(k), remove: k => mem.delete(k) };
+  const old = { 'board-rl:a': String(NOW - 2 * H), 'board-pic:a': String(NOW - 2 * H), 'board-link-make:a': String(NOW - 2 * H),   // #313
+    'seat-facts:c': JSON.stringify({ at: NOW - 7 * H }), 'blink-wait:a': String(NOW - 16 * M), 'board-ask:a': String(NOW - 16 * M),   // #389
+    'codm-rl:a': String(NOW - 16 * M), 'journal-rl:a': String(NOW - 16 * M), 'make-rl:a': String(NOW - 25 * H),
+    'otp-try:o': '2|' + (NOW - 16 * M), 'acct:u': JSON.stringify({ at: NOW - 11 * M }), 'acct-ask:u': String(NOW - 2 * M), 'ddbap:x': (NOW - 1) + '|[]',
+    'ddbf:x': (NOW - 6 * M) + '|{}', 'stafft:s': JSON.stringify({ exp: NOW - 1 }), 'stepfail:s': JSON.stringify({ at: NOW - 2 * H }),
+    'atk:r': JSON.stringify({ at: NOW - 16 * M }), 'dof:r2': 'r', 'hurt:t': JSON.stringify([{ at: NOW - 16 * M }]),
+    'fchg:t': JSON.stringify({ l: [{ at: NOW - 13 * H }] }), 'fbmail:2026-11-30': '3', 'note-site': String(NOW - 2 * H), 'atk:bad': '{' };
+  const fresh = { 'board-rl:b': String(NOW - 30 * M), 'seat-facts:d': JSON.stringify({ at: NOW - H }), 'blink:b': String(NOW - 5 * M),
+    'make-rl:b': String(NOW - 23 * H), 'otp-try:p': '1|' + (NOW - M), 'acct:v': JSON.stringify({ at: NOW - M }), 'ddbap:y': (NOW + H) + '|[]',
+    'stafft:t': JSON.stringify({ exp: NOW + M, at: NOW - M }), 'atk:s': JSON.stringify({ at: NOW - M }), 'dof:s2': 's',
+    'hurt:u': JSON.stringify([{ at: NOW - 20 * M }, { at: NOW - M }]), 'fbmail:2026-12-01': '3', 'mail-day': String(NOW - 2 * H), 'other:x': 'kept' };
+  for (const [k, v] of Object.entries(Object.assign({}, old, fresh))) mem.set(k, v);
+  u.sweepStore(st, NOW);
+  check('memory clean-up: every stale key goes, #313\'s and #389\'s board limits included', Object.keys(old).every(k => !mem.has(k)), Object.keys(old).filter(k => mem.has(k)));
+  check('…and every key still in use stays (an unknown prefix and the self-trimming mail-day too)', Object.keys(fresh).every(k => mem.has(k)), Object.keys(fresh).filter(k => !mem.has(k)));
+  // every rate limit a hook counts with recent() or room() has a row, so a new limit can't be left out again
+  const fs = require('fs'), dir = __dirname + '/../../server/pb_hooks/', used = new Set();
+  for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.js'))) for (const m of fs.readFileSync(dir + f, 'utf8').matchAll(/\b(?:recent|room)\((["`])([a-z-]+):/g)) used.add(m[2]);
+  const missed = [...used].filter(p => !u.STORE_SWEEP.some(r => r[0] === p + ':'));
+  check('every limiter prefix in the hooks (' + used.size + ') has a clean-up row', used.size > 20 && !missed.length, missed); }
+
 // ── the DM's enemies on the account (foes_utils.js; DM tools phase 3) ──
 { const f = require('../../server/pb_hooks/foes_utils.js'), NOW = Date.UTC(2026, 10, 11);
   const ref = b => { try { f.checkType(b); return false; } catch (_) { return true; } };

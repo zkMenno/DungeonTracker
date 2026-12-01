@@ -475,14 +475,53 @@ func tooManyScans(b []byte) bool {
 	return n > allowed
 }
 
+// limiter: the Go routes' one rate limiter (#532; before, portraitRate, shotRate and clientErrRate were three copies).
+// The request times per key in the last window, in memory. ok counts one request for every key when each is under
+// its limit, and nothing when one is over. Idle keys are forgotten once a window, or every 5 s once there are many
+// (review, #170).
+type limiter struct {
+	sync.Mutex
+	window time.Duration
+	at     map[string][]time.Time
+	swept  time.Time
+}
+
+func newLimiter(window time.Duration) *limiter {
+	return &limiter{window: window, at: map[string][]time.Time{}}
+}
+
+func (l *limiter) ok(now time.Time, keys []string, limits []int) bool {
+	l.Lock()
+	defer l.Unlock()
+	if since := now.Sub(l.swept); since > l.window || (len(l.at) > 10000 && since > 5*time.Second) {
+		l.swept = now
+		for k, ts := range l.at {
+			if len(ts) == 0 || now.Sub(ts[len(ts)-1]) >= l.window {
+				delete(l.at, k)
+			}
+		}
+	}
+	kept := make([][]time.Time, len(keys))
+	for i, k := range keys {
+		for _, t := range l.at[k] {
+			if now.Sub(t) < l.window {
+				kept[i] = append(kept[i], t)
+			}
+		}
+		if len(kept[i]) >= limits[i] {
+			return false
+		}
+	}
+	for i, k := range keys {
+		l.at[k] = append(kept[i], now)
+	}
+	return true
+}
+
 // portraitRate: the uploads each address started in the last minute (an IPv6 address as its /64, from lineKeys).
 // PocketBase's own per-IP rule ("POST /api/portrait/", 20 a minute) counts every IPv6 address on its own, so a /64
 // (2^64 addresses) could walk past it (#170).
-var portraitRate = struct {
-	sync.Mutex
-	at    map[string][]time.Time
-	swept time.Time
-}{at: map[string][]time.Time{}}
+var portraitRate = newLimiter(time.Minute)
 
 // rateOK counts one upload for the address key and says whether it's within portraitPerMin a minute (always yes on a
 // local test server that turned the limits off, limitsOff).
@@ -490,28 +529,7 @@ func rateOK(key string, now time.Time) bool {
 	if limitsOff.Load() { // a local test server with DT_TEST_NO_LIMITS (server/limits_switch.go, #365)
 		return true
 	}
-	portraitRate.Lock()
-	defer portraitRate.Unlock()
-	keep := portraitRate.at[key][:0]
-	for _, t := range portraitRate.at[key] {
-		if now.Sub(t) < time.Minute {
-			keep = append(keep, t)
-		}
-	}
-	if len(portraitRate.at) > 10000 && now.Sub(portraitRate.swept) > 5*time.Second { // many addresses: forget idle ones, at most every 5 s (review, #170)
-		portraitRate.swept = now
-		for k, ts := range portraitRate.at {
-			if len(ts) == 0 || now.Sub(ts[len(ts)-1]) >= time.Minute {
-				delete(portraitRate.at, k)
-			}
-		}
-	}
-	if len(keep) >= portraitPerMin {
-		portraitRate.at[key] = keep
-		return false
-	}
-	portraitRate.at[key] = append(keep, now)
-	return true
+	return portraitRate.ok(now, []string{key}, []int{portraitPerMin})
 }
 
 // lineKeys: what one upload holds while it's in the line, its account and its address. An IPv6 address counts as its

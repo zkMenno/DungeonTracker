@@ -37,7 +37,6 @@ import (
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/router"
-	"github.com/pocketbase/pocketbase/tools/routine"
 	"github.com/pocketbase/pocketbase/tools/security"
 	"github.com/pocketbase/pocketbase/tools/subscriptions"
 )
@@ -347,15 +346,10 @@ func liveSend(app core.App, lt *liveTable, board *core.Record, table string, msg
 	lt.mu.Unlock()
 	rule := board.Collection().ViewRule
 	now := time.Now()
-	for _, c := range app.SubscriptionsBroker().Clients() {
-		names := subscribedAs(c, topic) // (with or without ?options=, live_pings.go: #393)
-		if c.IsDiscarded() || len(names) == 0 {
-			continue
-		}
+	sendAll(subscribers(app, topic, func(c subscriptions.Client, auth *core.Record) bool {
 		// a connection whose sign-in went (a tablet's link ended, a sign-out) gets nothing, kept or not (review, #343)
-		auth, _ := c.Get(apis.RealtimeClientAuthKey).(*core.Record)
 		if auth == nil {
-			continue
+			return false
 		}
 		lt.mu.Lock()
 		seen, known := lt.readers[c.Id()]
@@ -366,17 +360,14 @@ func liveSend(app core.App, lt *liveTable, board *core.Record, table string, msg
 				lt.mu.Lock()
 				delete(lt.readers, c.Id())
 				lt.mu.Unlock()
-				continue
+				return false
 			}
 			lt.mu.Lock()
 			lt.readers[c.Id()] = now
 			lt.mu.Unlock()
 		}
-		for _, n := range names {
-			m, cc := subscriptions.Message{Name: n, Data: data}, c
-			routine.FireAndForget(func() { cc.Send(m) }) // a slow client never holds the sender
-		}
-	}
+		return true
+	}), data)
 }
 
 // liveSweep: tables nobody has marked for a while go (a locked one after 12 h). The check and the removal happen

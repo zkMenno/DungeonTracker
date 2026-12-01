@@ -43,7 +43,7 @@ for (const f of fs.readdirSync(HOOKS).filter(f => f.endsWith('.pb.js')).sort()) 
   try { new Function('require', fs.readFileSync(path.join(HOOKS, f), 'utf8'))(require); }
   catch (err) { check('loads ' + f, false, String(err)); }
 }
-const CLEAN = ['hourly-cleanup', 'roll-cleanup', 'board-links-cleanup', 'staff-store-cleanup'];
+const CLEAN = ['hourly-cleanup', 'roll-cleanup', 'board-links-cleanup'];   // staff-store-cleanup went into roll-cleanup's one table (#532)
 check('the clean-up crons are there', CLEAN.every(c => typeof crons[c] === 'function'), Object.keys(crons));
 const runAll = at => { Date.now = () => at; for (const c of CLEAN) try { crons[c](); } catch (err) { console.log('  (' + c + ': ' + err + ')'); } Date.now = () => T0; };
 
@@ -56,6 +56,7 @@ const keys = {
   'board-link-make:usr000000000001': String(t),
   // already cleaned before #313 (a sample, so the test sees nothing else changed)
   'roll-rl:usr000000000001': String(t), 'join-rl:10.0.0.1': String(t), 'char-new:usr000000000001': String(t), 'blink:10.0.0.1': String(t),
+  'stepfail:stf000000000001': JSON.stringify({ n: 1, at: t }),                // admin.pb.js staff sign-in: its own cron before #532
   // never dropped before #389 (the 26 Nov review): the board link's code waits, the DM's ask, co-DM and journal limits,
   // and the seats' sheet facts (board_hooks.js sheetFacts: JSON with the time it was worked out)
   'blink-wait:10.0.0.1': String(t), 'board-ask:usr000000000001': String(t), 'codm-rl:usr000000000001': String(t),
