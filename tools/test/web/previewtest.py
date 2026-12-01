@@ -39,8 +39,10 @@ def tags(path):
 SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
 n = str(int(time.time() * 1000))[-8:]
 # staff (both roles, set up) and a player: tokens by impersonation (the two-step sign-in has its own test, admintest)
+MADE = []   # the staff accounts this test makes: removed at the end (admintest counts the staff list)
 def staff(role, setup=True):
     s, r = req('POST', '/api/collections/staff/records', {'email': role + ('' if setup else 'new') + n + '@example.test', 'password': 'Pw-' + n + 'xxxxxx', 'passwordConfirm': 'Pw-' + n + 'xxxxxx', 'role': role, 'name': role.title() + ' ' + n, 'totp_secret': 'JBSWY3DPEHPK3PXP' if setup else ''}, SU)
+    MADE.append(r['id'])
     return req('POST', '/api/collections/staff/impersonate/' + r['id'], {'duration': 600}, SU)[1]['token']
 ADM, MOD, NEW = staff('admin'), staff('moderator'), staff('moderator', False)
 s, u = req('POST', '/api/collections/users/records', {'email': 'pv' + n + '@example.test', 'username': 'pv' + n, 'password': 'Pw-' + n + 'xxxxxx', 'passwordConfirm': 'Pw-' + n + 'xxxxxx'}, SU)
@@ -116,4 +118,7 @@ check('a reset is logged', ('preview-reset', 'help') in [(r['action'], r['target
 s, t, page = tags('/help.html')
 check('back to default: help.html is the built page again', page == page0)
 check('a removed picture’s address is 404', raw('GET', d['image'] if d.get('image') else '/og-image/default-1.jpg')[0] == 404)
+# leave no accounts behind (the staff list and player counts of later tests)
+for i in MADE: req('DELETE', '/api/collections/staff/records/' + i, tok=SU)
+req('DELETE', '/api/collections/users/records/' + u['id'], tok=SU)
 print('ALL PASS' if ok else 'SOMETHING FAILED'); sys.exit(0 if ok else 1)
