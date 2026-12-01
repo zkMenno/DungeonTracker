@@ -17,18 +17,20 @@ const map = JSON.parse(fs.readFileSync(path.join(__dirname, 'map.json'), 'utf8')
 // The test names and their groups, read from tools/test.sh itself so the two can't drift apart.
 function testNames() {
   const sh = fs.readFileSync(path.join(root, 'tools', 'test.sh'), 'utf8');
-  const groups = { sheets: [], server: [], web: [] };
+  const groups = { sheets: [], server: [], web: [], lint: [], optIn: [] };
   const loop = re => ((sh.match(re) || [])[1] || '').trim().split(/\s+/).filter(Boolean);
   groups.sheets = loop(/for n in (install-ua[^;]*);/);
   groups.web = loop(/for n in (e2e e2e-items[^;]*);/);
-  for (const m of sh.matchAll(/(?:^\s*|\|\| |&& )t ([a-z0-9-]+) "[^"]*" (\S+)/gm)) {
-    if (m[1] === 'stress') continue;   // opt-in, never part of all
+  groups.lint = loop(/^LINT_CHECKS="([^"]*)"/m);   // the lint step's node checks, one loop (#523)
+  // a description may hold \" (seatdatatest's "1 of 1 HP" slipped out of every level this way, #523)
+  for (const m of sh.matchAll(/(?:^\s*|\|\| |&& )t ([a-z0-9-]+) "(?:[^"\\]|\\.)*" (\S+)/gm)) {
+    if (m[1] === 'stress') { groups.optIn.push(m[1]); continue; }   // opt-in, never part of all
     (m[2] === 'node' && /e2e/.test(m[1]) ? groups.web : groups.server).push(m[1]);
   }
   return groups;
 }
 const groups = testNames();
-const all = [...groups.sheets, ...groups.server, ...groups.web];
+const all = [...groups.sheets, ...groups.server, ...groups.web];   // lint and optIn aren't tests a level picks
 
 // Glob → RegExp: ** any folders, * anything but "/", ? one character.
 const rx = g => new RegExp('^' + g.split(/(\*\*\/?|\*|\?)/).map(p =>
@@ -66,16 +68,16 @@ function affected(base) {
 }
 
 // Test files no level runs (#391: 15 had slipped out of the suite). Every .js, .py and .sh in tools/test/ and
-// tools/test/web/ must be a name in a tools/test.sh level, be named by its path in tools/test.sh (the lint-step checks,
-// stress), or be listed in map.json "notTests" with why (helpers, tools, opt-in runs). Returns the orphans' paths.
+// tools/test/web/ must be a name in a tools/test.sh level, in its LINT_CHECKS list, the opt-in stress run, or be listed
+// in map.json "notTests" with why (helpers, tools, opt-in runs). A path merely mentioned in tools/test.sh no longer
+// counts (#523: seatdatatest's own line named its path while no level ran it). Returns the orphans' paths.
 function orphans(dir = path.join(root, 'tools', 'test')) {
-  const sh = fs.readFileSync(path.join(root, 'tools', 'test.sh'), 'utf8'), skip = map.notTests || {};
-  const out = [];
+  const skip = map.notTests || {}, out = [];
   for (const sub of ['', 'web/']) for (const f of fs.readdirSync(path.join(dir, sub)).sort()) {
     const m = f.match(/^([A-Za-z0-9_-]+)\.(js|py|sh)$/); if (!m) continue;
     const rel = sub + f, n = m[1];
-    const inLevel = sub ? groups.web.includes(n) || groups.server.includes(n) : groups.sheets.includes(n);
-    if (inLevel || sh.includes('tools/test/' + rel) || skip[rel]) continue;
+    const inLevel = sub ? [...groups.web, ...groups.server, ...groups.optIn].includes(n) : [...groups.sheets, ...groups.lint].includes(n);
+    if (inLevel || skip[rel] || rel === 'affected.js') continue;   // affected.js: this checker, run by the lint step
     out.push('tools/test/' + rel);
   }
   return out;
@@ -85,9 +87,9 @@ const level = process.argv[2];
 if (level === 'orphans') {
   const o = orphans(process.argv[3]);
   if (o.length) { o.forEach(f => console.log('FAIL ' + f + ' is in no tools/test.sh level: add it to one (and a map.json rule), or to map.json "notTests" with why')); process.exit(1); }
-  console.log('PASS orphans: every file in tools/test/ is in a level, or listed in map.json "notTests"'); process.exit(0);
+  console.log('PASS orphans: every file in tools/test/ is in a level or LINT_CHECKS, or listed in map.json "notTests"'); process.exit(0);
 }
-if (level === 'names') { for (const g in groups) for (const n of groups[g]) console.log(`${g}\t${n}`); process.exit(0); }
+if (level === 'names') { for (const g of ['sheets', 'server', 'web']) for (const n of groups[g]) console.log(`${g}\t${n}`); process.exit(0); }
 if (level !== 'smoke' && level !== 'affected') { console.error('usage: affected.js smoke|affected [base]|names'); process.exit(2); }
 const plain = map.rules.flatMap(r => r.tests).filter(t => t[0] !== '@' && !t.includes('*'));
 const unknown = [...map.smoke, ...Object.keys(map.needs), ...Object.values(map.needs).flat(), ...plain].filter(n => !all.includes(n));

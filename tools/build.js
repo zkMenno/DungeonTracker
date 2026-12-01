@@ -7,7 +7,8 @@
 //                 (the texts server/pocketbase-main.go shows)
 //   dist/brcache/  the brotli copies by content hash, so a build only compresses what changed (not served)
 //   dist/text-used.json  which texts the build used, for tools/test/text-check.js (not served)
-//   dist/engine.js       the web engine before minifying, for the lint step of tools/test.sh (not served)
+//   dist/lint/engine.js  themes + class modules + the web engine before minifying, for the lint step of tools/test.sh
+//                        (not served)
 // dist/web is emptied first, so a file removed from web/ (or no longer built) can't linger in the service worker's list.
 // usage: node tools/build.js   (also run by tools/test.sh, the Dockerfile and tools/refresh.js)
 //        node tools/build.js --stamp <dir>   only the last step (stamp(), below) on an already built web app in <dir>:
@@ -55,7 +56,9 @@ for (const f of ['theme.css','app.css','classes.js']) fs.copyFileSync(path.join(
 fs.writeFileSync(out+'/web/engine/skins.css', LOOKS.css);
 fs.writeFileSync(out+'/web/engine/themes.js', inject(R('src/themes.js'), 'SKIN_DICE', LOOKS.dice, 'src/themes.js'));
 fs.writeFileSync(out+'/web/engine/main.js', inject(engine(), 'SKIN_WORDS', LOOKS.words, 'src/engine/02-boot.js'));
-fs.copyFileSync(out+'/web/engine/main.js', out+'/engine.js');   // linted before minifying (tools/test.sh)
+// linted before minifying, as the browser joins them (tools/test.sh; the packs are linted on their own, #523)
+fs.rmSync(out+'/lint', { recursive: true, force: true }); fs.mkdirSync(out+'/lint');
+fs.writeFileSync(out+'/lint/engine.js', R('src/themes.js') + R('src/classes.js') + fs.readFileSync(out+'/web/engine/main.js', 'utf8'));
 fs.copyFileSync(path.join(__dirname,'..','data','items.json'), out+'/web/items.json');   // ➕ Add item list, fetched when opened
 for (const y of ['2024', '2014']) fs.copyFileSync(path.join(__dirname,'..','data','monsters-'+y+'.json'), out+'/web/monsters-'+y+'.json');   // 📖 DM monster book (tools/monsters.py), fetched when opened
 // Monster icons (tools/art/icons.py, #289): one SVG per drawn family, the marks and the id index; a board <use>s only its
@@ -221,41 +224,40 @@ fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title
     + parts.map(f => f === 'src/engine/06-3d-dice.js' ? d3.replace(loader, '') : RJ(f)).join('\n') + '})();\n');
   bundle('home-dice.js', ['src/engine/06-3d-dice.js', 'src/engine/06b-throw-dice.js', 'src/home-dice-api.js']);
   bundle('dm-dice.js', ['src/engine/06-3d-dice.js', 'src/dm-dice-api.js']); }
+// framePage(file, o): the site's plain page frame, shared by Privacy & terms, Help, the DM screen, joining a table,
+// Site admin, 404 and signed-in (#523: seven near-copies). <head> (o.head: head()'s options) with noindex unless
+// o.index, home.css and o.css; the top bar with o.back (the Back link by default); o.src's page (its first comment
+// dropped) or o.main, then o.tail; the footer, the dice shapes (<symbol>s), o.scripts, home-anim.js.
+const BACK = '<a class="btn login toplogin" href="/">{{common.pages.back}}</a>';
+const framePage = (file, o) => fs.writeFileSync(out+'/web/'+file, H(head(TITLE(TX(o.title)), o.head)
+  + (o.index ? '' : '<meta name="robots" content="noindex">') + ['home.css', ...(o.css || [])].map(c => '<link rel="stylesheet" href="/' + c + '">').join('') + '\n'
+  + TOPBAR(o.back ?? BACK) + (o.src ? R(o.src).replace(/<!--[\s\S]*?-->\n?/, '') : o.main) + (o.tail ?? '\n') + SITE_FOOT + DICE_DEFS
+  + (o.scripts || '') + '<script src="/home-anim.js" defer></script>\n</body></html>', file + ' (' + (o.src ? o.src + ', ' : '') + 'tools/build.js)'));
 // ── Web app: Privacy & terms ───────────────────────────────────────────────────────────────────────────────
 // Privacy & terms: src/legal.html, its texts from src/text/legal.json and the operator details from src/site.json
 // ({{site.operator}}…). Values still in [brackets] are placeholders: the build warns but carries on.
 { const site = JSON.parse(R('src/site.json'));
   for (const [k, v] of Object.entries(site)) if (/^\[.*\]$/.test(String(v))) console.warn('⚠️  src/site.json: "' + k + '" is still a placeholder (' + v + '): fill it in before inviting players');
-  fs.writeFileSync(out+'/web/legal.html', H(head(TITLE(TX('common.pages.legal')), { url: '/legal.html' }) + '<link rel="stylesheet" href="/home.css">\n'
-    + TOPBAR('<a class="btn login toplogin" href="/">{{common.pages.back}}</a>')
-    + R('src/legal.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT
-    + DICE_DEFS   // the dice shapes (<symbol>s)
-    + '<script src="/home-anim.js" defer></script>\n</body></html>', 'legal.html (src/legal.html, tools/build.js)')); }
+  framePage('legal.html', { title: 'common.pages.legal', head: { url: '/legal.html' }, index: true, src: 'src/legal.html' }); }
 // ── Web app: Help ──────────────────────────────────────────────────────────────────────────────────────────
 // /help.html: how every part of the app works, for players and DMs (src/help.html, texts in src/text/help.json, so the
 // text editor can change them). The same frame as Privacy & terms; web/help.js folds the sections, adds the sticky bar and
 // makes Back (#helpback) close the tab Help was opened in (every link to Help opens a new tab, #115). The pictures are phone
 // screenshots in web/media/help/, taken from the invented test characters by tools/help-shots.js.
-fs.writeFileSync(out+'/web/help.html', H(head(TITLE(TX('common.pages.help')), { url: '/help.html' }) + '<link rel="stylesheet" href="/home.css">\n'
-  + TOPBAR('<a class="btn login toplogin" id="helpback" href="/">{{common.pages.back}}</a>')
-  + R('src/help.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT
-  + DICE_DEFS
-  + '<script src="/help.js" defer></script><script src="/home-anim.js" defer></script>\n</body></html>', 'help.html (src/help.html, tools/build.js)'));
+framePage('help.html', { title: 'common.pages.help', head: { url: '/help.html' }, index: true, src: 'src/help.html',
+  back: '<a class="btn login toplogin" id="helpback" href="/">{{common.pages.back}}</a>', scripts: '<script src="/help.js" defer></script>' });
 // ── Web app: the DM screen ─────────────────────────────────────────────────────────────────────────────────
 // /dm.html (src/dm.html + web/dm.js, shared rolling 1c): the same frame as Privacy & terms. Signed-in only (dm.js
 // sends anyone else to sign in); not indexed.
-fs.writeFileSync(out+'/web/dm.html', H(head(TITLE(TX('home.dm.title')), { url: '/dm.html' }) + '<meta name="robots" content="noindex"><link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/board-roles.css">\n'
-  + TOPBAR('<a class="btn login toplogin" href="/">{{common.pages.back}}</a>')
-  + R('src/dm.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT + DICE_DEFS
-  + '<script src="/pocketbase.umd.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm-journal.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'dm.html (src/dm.html, tools/build.js)'));
+framePage('dm.html', { title: 'home.dm.title', head: { url: '/dm.html' }, css: ['board-roles.css'], src: 'src/dm.html',
+  scripts: '<script src="/pocketbase.umd.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm-journal.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n' });
 // ── Web app: joining a table by its Join QR or code (#287) ─────────────────────────────────────────────────
 // /map, /map?code=<code> and /map/<code> (server/pocketbase-main.go serves this page there): one box for the table
 // code, then the character picker (web/map.js; texts: src/text/server.json → join.*). Signed out it goes through the
 // app's own sign-in (/?next=) and comes back. Paths are absolute: the page is also served under /map/. Not indexed.
-fs.writeFileSync(out+'/web/map.html', H(head(TITLE(TX('server.join.title')), { url: '/map' }) + '<meta name="robots" content="noindex"><link rel="stylesheet" href="/home.css">\n'
-  + TOPBAR('<a class="btn login toplogin" href="/">{{common.pages.back}}</a>')
-  + '<main class="legalmain dmmain"><h1 class="pagetitle">{{server.join.title}}</h1><div id="join" aria-live="polite"><section class="card"><p class="muted">{{server.join.finding}}</p></section></div></main>\n'
-  + SITE_FOOT + DICE_DEFS + '<script src="/pocketbase.umd.js"></script>\n<script src="/map.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'map.html (tools/build.js)'));
+framePage('map.html', { title: 'server.join.title', head: { url: '/map' },
+  main: '<main class="legalmain dmmain"><h1 class="pagetitle">{{server.join.title}}</h1><div id="join" aria-live="polite"><section class="card"><p class="muted">{{server.join.finding}}</p></section></div></main>',
+  scripts: '<script src="/pocketbase.umd.js"></script>\n<script src="/map.js"></script>\n' });
 // ── Web app: the map-mode board (#238) ────────────────────────────────────────────────────────────────────
 // /board/<table id> (server/pocketbase-main.go serves this page there; also /board.html?t=<table id>): the table's
 // battle map (web/board.js + web/board.css, the bottom bar's ‹ › ends when it scrolls in web/board-bar.js (#370), its animations in web/board-anim.js, handouts in web/board-handouts.js + .css (#339), its ruler, pings and drawings in web/board-draw.js (#343), scenes and stickers in web/board-scenes.js + .css (#344), roles' cards and the spectator layout in web/board-roles.js + .css (#292); minis mode for a flat screen in web/board-minis.js + .css (#478); texts in src/text/board.json). Signed-in only, not indexed. Paths are
@@ -274,10 +276,8 @@ fs.writeFileSync(out+'/web/board.html', H(head(TITLE(TX('board.page.title')), { 
 // ── Web app: Site admin ────────────────────────────────────────────────────────────────────────────────────
 // /admin.html (src/admin.html + web/admin.js): the same frame as the DM screen. For staff (admins and moderators): web/admin.js
 // shows its own staff sign-in to everyone; a player's login never opens it. Not indexed.
-fs.writeFileSync(out+'/web/admin.html', H(head(TITLE(TX('admin.panel.siteAdmin')), { url: '/admin.html', noStats: true }) + '<meta name="robots" content="noindex"><link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/admin.css">\n'
-  + TOPBAR('<a class="btn login toplogin" href="/">{{common.pages.back}}</a>')
-  + R('src/admin.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT + DICE_DEFS
-  + '<script src="/qrcode.js"></script>\n<script src="/admin.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'admin.html (src/admin.html, tools/build.js)'));
+framePage('admin.html', { title: 'admin.panel.siteAdmin', head: { url: '/admin.html', noStats: true }, css: ['admin.css'], src: 'src/admin.html',
+  scripts: '<script src="/qrcode.js"></script>\n<script src="/admin.js"></script>\n' });
 // ── Web app: page not found ────────────────────────────────────────────────────────────────────────────────
 // The front page's "Try a sample character" picker (<dialog id="try"> in src/landing.html), reused on the 404 page so
 // its button opens the picker right there (web/home-anim.js opens it for any link to #try) instead of going to the
@@ -285,15 +285,11 @@ fs.writeFileSync(out+'/web/admin.html', H(head(TITLE(TX('admin.panel.siteAdmin')
 const TRY_DIALOG = (R('src/landing.html').match(/<dialog id="try"[\s\S]*?<\/dialog>/) || [''])[0] + '\n';
 // 404.html (src/404.html): what server/pocketbase-main.go answers, with status 404, for an address that doesn't exist.
 // The same frame as Privacy & terms (top bar, dice behind, footer); not indexed.
-fs.writeFileSync(out+'/web/404.html', H(head(TITLE(TX('common.pages.notFound'))) + '<meta name="robots" content="noindex"><link rel="stylesheet" href="/home.css">\n'
-  + TOPBAR('') + R('src/404.html').replace(/<!--[\s\S]*?-->\n?/, '') + TRY_DIALOG + SITE_FOOT + DICE_DEFS
-  + '<script src="/home-anim.js" defer></script>\n</body></html>', '404.html (src/404.html, tools/build.js)'));
+framePage('404.html', { title: 'common.pages.notFound', back: '', src: 'src/404.html', tail: TRY_DIALOG });
 // ── Web app: after a Google / Apple / Discord sign-in ──────────────────────────────────────────────────────
 // signed-in.html (src/signed-in.html + web/signed-in.js): where the sign-in pop-up (a new tab on phones) lands, instead of
 // PocketBase's dashboard page behind the password prompt (server/pocketbase-main.go). The 404 page's frame; not indexed.
-fs.writeFileSync(out+'/web/signed-in.html', H(head(TITLE(TX('common.pages.signedIn'))) + '<meta name="robots" content="noindex"><link rel="stylesheet" href="/home.css">\n'
-  + TOPBAR('') + R('src/signed-in.html').replace(/<!--[\s\S]*?-->\n?/, '') + SITE_FOOT + DICE_DEFS
-  + '<script src="/signed-in.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'signed-in.html (src/signed-in.html, tools/build.js)'));
+framePage('signed-in.html', { title: 'common.pages.signedIn', back: '', src: 'src/signed-in.html', tail: '', scripts: '<script src="/signed-in.js"></script>\n' });
 // ── Server hooks ───────────────────────────────────────────────────────────────────────────────────────────
 // server/pb_hooks with their texts (emails, messages players see) filled in → dist/pb_hooks, which the Dockerfile and
 // tools/devserver.sh give PocketBase. Only .js files have markers; anything else is copied as it is.
@@ -327,6 +323,9 @@ stamp(out + '/web');
 precompress(out + '/web');
 console.log('built web');
 
+// walk(d): every file under folder d, for precompress and minifyWeb
+function walk(d) { return fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]); }
+
 // ── Brotli copies ──────────────────────────────────────────────────────────────────────────────────────────
 // precompress(W): next to each text file of the built web app (scripts, styles, pages, JSON, SVG, the manifest) of
 // 1 KB or more, <file>.br: the same bytes compressed with brotli at its best setting. server/pocketbase-main.go
@@ -340,7 +339,6 @@ console.log('built web');
 // hash: a build only compresses what changed (the cache keeps only what this build used).
 function precompress(W) {
   const zlib = require('zlib'), TEXTY = /\.(?:js|css|html|json|svg|webmanifest|txt|xml)$/, CACHE = path.join(__dirname, '..', 'dist', 'brcache');
-  const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
   for (const f of walk(W)) if (f.endsWith('.br')) fs.rmSync(f);
   fs.mkdirSync(CACHE, { recursive: true });
   const used = new Set();
@@ -369,7 +367,6 @@ function precompress(W) {
 function minifyWeb(W) {
   let esbuild; try { esbuild = require('esbuild'); } catch (_) { console.error('❌ esbuild is missing: run npm ci (it minifies the web app)'); process.exit(1); }
   const MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/g, HOLD = '__ASSET_V_HOLD__';
-  const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
   for (const f of walk(W).filter(f => f.endsWith('.js') && !/(?:^|\/)(?:pocketbase\.umd|three\.min|sw)\.js$/.test(f))) {
     const src = fs.readFileSync(f, 'utf8'), marks = src.match(MARK) || [];
     const res = textErr(() => esbuild.transformSync(src.replace(MARK, HOLD), { loader: 'js', minify: true, legalComments: 'inline', charset: 'utf8' }));
