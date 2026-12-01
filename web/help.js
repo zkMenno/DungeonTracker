@@ -9,7 +9,8 @@
 //    opens its section and scrolls there. A closed section's text is hidden="until-found", so the browser's own
 //    find-in-page still finds it and opens it (beforematch).
 // 3. The sticky bar: a big search field, Open all / Close all and, once you're reading, the section and subheading you're
-//    in. No row of section chips any more (Menno, 1 Dec: the folded headings are menu enough).
+//    in. No row of section chips on top any more (Menno, 1 Dec); on wide screens the sections are a menu down the left
+//    instead (Menno, 2 Dec), the one you're in lit.
 // 4. Search: live, on the sections' whole text (accents and case ignored, D&D shorthand like hp, ac, init, dc and short
 //    rest understood, and map-mode words like vtt, aoe and fow, #309); matching sections stay and open, the rest hide, matches are highlighted (CSS Custom Highlight
 //    API, where the browser has it), with a count and a friendly "nothing found" that opens the feedback form. "/"
@@ -89,6 +90,10 @@
   const nowSec = el('b'), nowSub = el('span'); now.append(el('span', 'sr-only', (lay.dataset.here || '') + ' '), nowSec, nowSub);
   bar.append(top, now);
   lay.prepend(bar);
+  // the side menu (wide screens only, home.css): one link per section
+  const side = el('nav', 'helpside'); side.setAttribute('aria-label', lay.dataset.label || '');
+  secs.forEach(x => { const a = el('a', '', x.title); a.href = '#' + x.s.id; x.link = a; side.append(a); });
+  lay.prepend(side);
   const toc = document.getElementById('contents'); if (toc) toc.hidden = true;   // the folded headings do its job
   document.querySelectorAll('.helptop').forEach(a => { a.hidden = true; });   // the floating button does theirs
   function paintAll(){
@@ -116,6 +121,7 @@
     if (c && c.s.getBoundingClientRect().bottom < line) c = null;   // past its end, before the next one
     if (bar.getBoundingClientRect().top > 1) { c = null; sub = null; }   // the bar isn't stuck yet: you're still at the top
     bar.classList.toggle('reading', !!c);
+    secs.forEach(x => { if (x === c) x.link.setAttribute('aria-current', 'location'); else x.link.removeAttribute('aria-current'); });
     nowSec.textContent = c ? c.title : ''; nowSub.textContent = sub ? sub.textContent : '';
     // headings scroll in just under the bar as it is once stuck: with its "You're reading" line (6 px above it, 1.3
     // lines tall, home.css), which a jump from the top doesn't show yet (#305: what follows no longer moves when it comes)
@@ -167,7 +173,7 @@
     let shown = 0;
     secs.forEach(x => {
       const hit = ts.every(g => g.some(v => x.text.includes(v)));
-      x.s.hidden = !hit;
+      x.s.hidden = !hit; x.link.hidden = !hit;
       if (hit) shown++;
       if (ts.length && hit) { if (!x.open) setOpen(x, true); mark(x, ts.flat().filter(v => x.text.includes(v))); }
     });
