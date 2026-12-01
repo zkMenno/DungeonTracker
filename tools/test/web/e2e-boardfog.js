@@ -62,12 +62,12 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const png = Buffer.from((await db.evaluate(() => { const c = document.createElement('canvas'); c.width = 1200; c.height = 800; const x = c.getContext('2d');
     x.fillStyle = '#d9c9a3'; x.fillRect(0, 0, 1200, 800); x.fillStyle = '#4a7a3a'; x.fillRect(700, 200, 300, 300); x.fillStyle = '#7a4a3a'; x.fillRect(100, 450, 400, 250); return c.toDataURL('image/png'); })).split(',')[1], 'base64');
   await db.setInputFiles('#bfile', { name: 'keep.png', mimeType: 'image/png', buffer: png }); await mapIn(db);
-  await db.click('[data-act="fit"]');
+  await watch.tool(db, '[data-act="fit"]');
   const pb = await a.context().newPage(); pb.setDefaultTimeout(30000); pb.errs = []; watch(pb, pb.errs);
-  await pb.goto(B + '/board/' + tid); await ready(pb); await mapIn(pb); await pb.click('[data-act="fit"]');
+  await pb.goto(B + '/board/' + tid); await ready(pb); await mapIn(pb); await watch.tool(pb, '[data-act="fit"]');
   const sel = id => '.btok[data-id="' + id + '"]';
   ok('Pip\'s board shows both enemies', await pb.isVisible(sel('bfgob1')) && await pb.isVisible(sel('bfwolf')));
-  ok('players don\'t get the Fog button', !(await pb.isVisible('#bfogbtn')));
+  ok('players don\'t get the Fog button', !(await watch.toolShown(pb, '#bfogbtn')));
   ok('…and the route refuses a player', (await call(pb, '/api/board/fog', { table: tid, fog: { x: '*' } })).s === 404);
 
   // a world point (a map's own pixels) on the DM's screen
@@ -75,7 +75,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const drag = async (p, from, to, steps) => { const f = await scr(p, from[0], from[1]), g = await scr(p, to[0], to[1]); await p.mouse.move(f.x, f.y); await p.mouse.down(); await p.mouse.move(g.x, g.y, { steps: steps || 8 }); await p.mouse.up(); };
 
   // ── The DM drags a fog rectangle over the left half ──
-  await db.click('#bfogbtn'); await db.waitForSelector('#bpanel [data-act="fogshape"][data-rect="1"]');
+  await watch.tool(db, '#bfogbtn'); await db.waitForSelector('#bpanel [data-act="fogshape"][data-rect="1"]');
   await db.click('#bpanel [data-act="fogtool"][data-add="1"]'); await db.click('#bpanel [data-act="fogshape"][data-rect="1"]');
   const t0 = Date.now();
   await drag(db, [4, 4], [596, 796]);
@@ -182,8 +182,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   for (const [p, name, size] of [[db, 'dm-1280', { width: 1280, height: 800 }], [pb, 'phone-390', { width: 390, height: 844 }], [db, 'dm-390', { width: 390, height: 844 }]]) {
     for (const scheme of ['light', 'dark']) {
       await p.setViewportSize(size); await p.evaluate(m => localStorage.setItem('dt-mode', m), scheme); await p.reload(); await ready(p); await mapIn(p); await settled(p);
-      await p.click('[data-act="fit"]');
-      if (p === db) { await db.click('#bfogbtn'); await db.waitForSelector('#bpanel [data-act="fogall"]'); }
+      await watch.tool(p, '[data-act="fit"]');
+      if (p === db) { await watch.tool(db, '#bfogbtn'); await db.waitForSelector('#bpanel [data-act="fogall"]'); }
       await settled(p);
       const f = watch.shot('boardfog-' + name + '-' + scheme + '.png'); await p.screenshot({ path: f }); shots.push(f);
     }

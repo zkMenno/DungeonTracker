@@ -133,6 +133,16 @@ const swOf = dir => { const s = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8')
       const before = await coins(); await q.evaluate(b => { const e = document.querySelector(b) || document.querySelector('[data-act="coinstep"][data-d="1"]'); if (e) e.click(); }, btn); await q.waitForTimeout(300);
       ok('…and still plays (Coins +1 adds a gold piece)', (await coins()) !== before, { before, after: await coins() }); }
     { const bad = q.errs.filter(e => !/Failed to fetch|NetworkError|ClientResponseError|net::/.test(e)); ok('…with no page errors' + (bad.length ? ': ' + JSON.stringify(bad) : ''), !bad.length); }
+
+    // The on-demand parts (Ponytail audit, 1 Dec 2026): saved once used, and sheet shell files (tools/build.js SHELL), so
+    // a device that used them gets the new copies with an update (install(), as for home.css above) and keeps them
+    // offline. (A full update-then-offline round trip here hung under tools/test.sh --parallel: the build's list is checked.)
+    /* global engineLoad */
+    const lazy = ['/engine/dice3d.js', '/engine/sounds.js', '/engine/dice-maker.js'];
+    await ctx2.setOffline(false); await q.reload(); await q.waitForSelector('#vitals .tile, #vitals > *', { timeout: 30000 });
+    await q.evaluate(files => Promise.all(files.map(f => engineLoad(f))), lazy); await q.waitForTimeout(1500);
+    { const c4 = (await cached(q))['sheets-' + swB.version] || []; ok('on-demand parts (3D dice, sounds, dice maker): saved once used', lazy.every(f => c4.includes(f)), lazy.filter(f => !c4.includes(f))); }
+    { const m = lazy.map(f => (swB.files.find(x => x[0] === f) || [])[2]); ok('…and sheet shell files, so an update brings their new copies', m.every(x => x === 2), m); }
     await ctx2.close();
   } finally {
     await b.close(); server.close(); fs.rmSync(tmp, { recursive: true, force: true });

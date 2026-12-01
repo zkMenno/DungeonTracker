@@ -64,7 +64,7 @@ body.fx-aiming .bfxh{display:none}
 .btok.summon .bini{font-size:calc(var(--sq) * .5)}
 /* the aim screen's touch layer and the two bars (aiming; an area's bar), over the board's bottom bar */
 .bfxaim{position:absolute;inset:0;z-index:15;touch-action:none;cursor:crosshair;-webkit-tap-highlight-color:transparent}
-.bfxbar{position:fixed;left:50%;translate:-50% 0;bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:26;box-sizing:border-box;width:min(560px,calc(100vw - 16px));
+.bfxbar{position:fixed;left:50%;translate:-50% 0;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:26;box-sizing:border-box;width:min(560px,calc(100vw - 16px));
   display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px;border-radius:16px;background:var(--surface);color:var(--ink);
   box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28);transition:opacity var(--t-menu) var(--ease-out),transform var(--t-menu) var(--ease-out)}
 @starting-style{.bfxbar{opacity:0;transform:translateY(8px)}}

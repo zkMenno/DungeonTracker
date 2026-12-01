@@ -52,7 +52,7 @@ const FIX = path.join(__dirname, '..', '..', '..', 'server', 'testdata', 'vtt');
   const maps2 = (await call(d, '/api/collections/board_maps/records?filter=' + encodeURIComponent('board.table="' + tid + '"'))).j.items || [];
   ok('a plain picture still goes in as a plain map (no walls)', maps2.length === 2 && maps2.some(x => x.w === 300 && !(x.walls || []).length), maps2.map(x => [x.w, (x.walls || []).length]));
 
-  await db.click('[data-act="fit"]');
+  await watch.tool(db, '[data-act="fit"]');
   const f = watch.shot('boardvtt-dm-1280.png'); await db.screenshot({ path: f }); console.log('screenshots: ' + f);
   for (const [n, p] of [['DM screen', d], ['DM board', db]]) ok('no script errors or CSP blocks (' + n + ')', !p.errs.length, p.errs);
   await b.close();

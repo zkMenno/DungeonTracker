@@ -103,3 +103,12 @@ module.exports.poll = async (p, fn, arg, { timeout = 15000, every = 300 } = {}) 
     await new Promise(r => setTimeout(r, every));
   }
 };
+// The board's left rail (#538, web/board-bar.js): a tool sits in its group's flyout, closed until the group is tapped.
+// tool(p, sel) opens the group when the tool is in a closed one, then clicks (or with { tap: true } taps) the tool, as a person would;
+// toolShown(p, sel) says whether this person has that tool at all (present, not hidden, its group not hidden), open or not.
+module.exports.tool = async (p, sel, opts) => {
+  await p.evaluate(s => { const b = document.querySelector(s), f = b && b.closest('.bfly'); if (f && f.hidden) f.parentElement.querySelector('.brgb').click(); }, sel);
+  await (opts && opts.tap ? p.tap(sel) : p.click(sel, opts));
+};
+module.exports.toolShown = (p, sel) => p.evaluate(s => { const b = document.querySelector(s); if (!b || b.hidden || getComputedStyle(b).display === 'none') return false;
+  const g = b.closest('.brg'), bar = b.closest('.bbar'); return !(g && g.hidden) && !(bar && getComputedStyle(bar).display === 'none'); }, sel);

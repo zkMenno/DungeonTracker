@@ -60,17 +60,17 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     await d.waitForFunction(() => { const i = document.querySelector('#bmaps img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 20000 });
     ok('the DM places Pip on the board', (await call(d, '/api/board/layout', { table: tid, place: [{ k: 'c', id: a.cid, x: 3, y: 2 }] })).s === 200);
     await d.waitForFunction(id => BOARD.state().tokens.some(x => x.id === id), a.cid, { timeout: 15000 });
-    await d.click('[data-act="fit"]');
+    await watch.tool(d, '[data-act="fit"]');
     await a.goto(B + '/board/' + tid); await a.waitForSelector('#bbar'); await ready(a);
     const link = await call(d, '/api/board/link', { table: tid });
     const tab = await make('', { width: 1024, height: 768 }, true);
     await tab.goto(B + '/tablet#' + link.j.code); await allowScreen(d, tid); await tab.waitForURL(new RegExp('/board/' + tid + '$')); await ready(tab);
     await tab.waitForSelector('#bminibtn', { state: 'attached' });
-    ok('Minis mode: on the laptop and the tablet, not on the phone', await d.isVisible('#bminibtn') && await tab.isVisible('#bminibtn') && !(await a.isVisible('#bminibtn')));
+    ok('Minis mode: on the laptop and the tablet, not on the phone', await watch.toolShown(d, '#bminibtn') && await watch.toolShown(tab, '#bminibtn') && !(await watch.toolShown(a, '#bminibtn')));
 
     // ── The DM measures with the card outline: 342 px wide = a screen of 40 px/cm ──
     const before = await d.evaluate(() => BOARD.view.get());
-    await d.click('#bminibtn');
+    await watch.tool(d, '#bminibtn');
     await d.waitForSelector('#bminical');
     ok('turning it on the first time opens the measuring window', await d.isVisible('#bminicard'));
     const g = await d.$eval('#bminigrip', e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
@@ -117,7 +117,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
       && Math.abs(after.v.x - before.x) < 0.5 && Math.abs(after.v.y - before.y) < 0.5 && Math.abs(after.v.z - before.z) < 1e-6, { before, after });
     await d.mouse.move(640, 400); await d.mouse.wheel(0, -200);
     ok('…and the zoom is free again', await watch.until(d, z => Math.abs(BOARD.view.get().z - z) > 1e-6, after.v.z, 2000));
-    await d.click('#bminibtn');
+    await watch.tool(d, '#bminibtn');
     ok('turning it on again needs no measuring (kept on this device)', await d.evaluate(() => document.body.classList.contains('minis') && !document.querySelector('#bminical')));
     await d.reload(); await ready(d);
     ok('a reload with minis mode on comes back in minis mode, facing kept', await watch.until(d, () => document.body.classList.contains('minis') && BOARD.view.get().r === 3, null, 10000));
@@ -127,7 +127,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
 
     // ── The tablet measures by the diagonal, and leaving restores its exact view ──
     const tv0 = await tab.evaluate(() => BOARD.view.get());
-    await tab.tap('#bminibtn'); await tab.waitForSelector('#bminical');
+    await watch.tool(tab, '#bminibtn', { tap: true }); await tab.waitForSelector('#bminical');
     await tab.fill('#bminidiag', '2'); await tab.selectOption('#bminiunit', 'in'); await tab.tap('[data-mact="caldiag"]');
     ok('a 2-inch diagonal is refused with the message', await tab.isVisible('#bminicalbad'));
     const cw0 = await tab.$eval('#bminicard', e => e.getBoundingClientRect().width);

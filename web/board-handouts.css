@@ -3,7 +3,7 @@
    left on wider screens, so it never covers the board's own panel on the right; on a phone it's the same bottom card,
    above it. The viewer is a dimmed full-screen layer with the handout in the middle: an occasional overlay, so a
    150 ms opacity fade only (DESIGN.md §3, §7: reduced motion keeps the fade). 44 px tap targets, no hover on touch. */
-.bhopanel{left:calc(env(safe-area-inset-left) + 12px);right:auto;transform-origin:top left;z-index:26;max-height:calc(100dvh - 160px);overflow-y:auto;overscroll-behavior:contain;padding:14px 16px}
+.bhopanel{z-index:26;max-height:calc(100dvh - 160px);overflow-y:auto;overscroll-behavior:contain;padding:14px 16px}
 @media (max-width:640px){ .bhopanel{left:8px;right:8px;width:auto;max-height:60dvh;transform-origin:bottom center} }
 .bhopanel .bphead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .bhoh2{font-size:1.125rem;margin-right:auto;min-width:0;overflow-wrap:anywhere}

@@ -129,7 +129,7 @@
     "onlyHere": "Art pictures can only be added from the Site admin’s 🎨 Art tab."
   },
   "board": {
-    "locked": "The DM has locked the map. Ask them to move it.",
+    "locked": "The DM has locked the tokens. Ask them to move it.",
     "notYourTurn": "In a fight, only the token whose turn it is can move. Wait for the turn order to come round.",
     "otherTurn": "In a fight you can only undo or redo this turn’s moves. Ask the DM for older ones.",
     "turnUndo": "In a fight, only the DM and the player whose turn it is can undo or redo.",
