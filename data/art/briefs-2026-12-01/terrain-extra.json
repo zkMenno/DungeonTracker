@@ -1,0 +1,122 @@
+[
+ {
+  "id": "tile-ship-deck",
+  "name": "Ship deck",
+  "desc": "tarred ship deck planks with rows of nail heads and rope scuffs",
+  "cat": "indoors"
+ },
+ {
+  "id": "tile-stone-bricks",
+  "name": "Brick floor",
+  "desc": "worn dungeon floor of small grey bricks in a running bond",
+  "cat": "stone and dungeon"
+ },
+ {
+  "id": "tile-wet-stone",
+  "name": "Wet stone",
+  "desc": "dark dungeon flagstones with shallow puddles and green moss in the cracks",
+  "cat": "stone and dungeon"
+ },
+ {
+  "id": "tile-ruin-moss",
+  "name": "Mossy ruin",
+  "desc": "old ruin flagstones half covered by moss and creeping grass",
+  "cat": "stone and dungeon"
+ },
+ {
+  "id": "tile-rubble",
+  "name": "Rubble",
+  "desc": "broken stone blocks, gravel and dust from a collapsed wall",
+  "cat": "stone and dungeon"
+ },
+ {
+  "id": "tile-tavern-floor",
+  "name": "Tavern floor",
+  "desc": "worn oak floorboards with ale stains and scattered straw",
+  "cat": "indoors"
+ },
+ {
+  "id": "tile-mosaic",
+  "name": "Temple mosaic",
+  "desc": "faded temple floor mosaic of small square tiles in a plain abstract pattern, no symbols",
+  "cat": "indoors"
+ },
+ {
+  "id": "tile-sewer",
+  "name": "Sewer",
+  "desc": "wet brick sewer floor with a thin film of murky water",
+  "cat": "stone and dungeon"
+ },
+ {
+  "id": "tile-metal-grate",
+  "name": "Iron grate",
+  "desc": "heavy iron floor grating over darkness, rusted bolts",
+  "cat": "stone and dungeon"
+ },
+ {
+  "id": "tile-cave-wet",
+  "name": "Wet cave",
+  "desc": "dark wet cave floor with small stalagmite stubs and pools",
+  "cat": "stone and dungeon"
+ },
+ {
+  "id": "tile-fungus",
+  "name": "Fungus floor",
+  "desc": "dark cave floor with clusters of softly glowing blue and violet mushrooms",
+  "cat": "fire and planes"
+ },
+ {
+  "id": "tile-autumn-leaves",
+  "name": "Autumn leaves",
+  "desc": "forest floor thick with orange and red fallen leaves",
+  "cat": "nature"
+ },
+ {
+  "id": "tile-meadow",
+  "name": "Meadow",
+  "desc": "short meadow grass dotted with small wildflowers",
+  "cat": "nature"
+ },
+ {
+  "id": "tile-farmland",
+  "name": "Farmland",
+  "desc": "tilled brown soil in straight furrows with young green shoots",
+  "cat": "nature"
+ },
+ {
+  "id": "tile-jungle",
+  "name": "Jungle floor",
+  "desc": "jungle floor of roots, ferns and dark wet earth",
+  "cat": "nature"
+ },
+ {
+  "id": "tile-rocky",
+  "name": "Rocky ground",
+  "desc": "hard rocky ground with flat stones and patches of dry grass",
+  "cat": "nature"
+ },
+ {
+  "id": "tile-cracked-earth",
+  "name": "Cracked earth",
+  "desc": "dry desert earth broken into cracked plates",
+  "cat": "nature"
+ },
+ {
+  "id": "tile-river-pebbles",
+  "name": "River pebbles",
+  "desc": "smooth rounded river pebbles in many greys and browns",
+  "cat": "nature"
+ },
+ {
+  "id": "tile-tundra",
+  "name": "Tundra",
+  "desc": "frozen tundra of frost-covered low grass and hard ground",
+  "cat": "cold"
+ },
+ {
+  "id": "tile-obsidian",
+  "name": "Obsidian",
+  "desc": "glossy black volcanic glass floor with faint red glints in the cracks",
+  "cat": "fire and planes"
+ }
+]
