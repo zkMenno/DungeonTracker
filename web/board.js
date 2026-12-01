@@ -335,7 +335,7 @@
       const f = (st.board.foes || []).find(x => x.id === t.id) || { n: '?', b: false, d: false, cond: [] };
       const c = st.isDm && st.fight ? (st.fight.copies || []).find(x => x.id === t.id) : null;
       // the DM's own picture for this enemy type (#278 job 2): through the board's route, only while it stands here
-      const pic = f.pv && /^[a-z0-9]{1,16}$/.test(f.pv) && st.fileToken ? '/api/board/foe/' + TID + '/' + t.id + '?v=' + f.pv + '&token=' + encodeURIComponent(st.fileToken) : '';
+      const pic = (f.pv && /^[a-z0-9]{1,16}$/.test(f.pv) && st.fileToken ? '/api/board/foe/' + TID + '/' + t.id + '?v=' + f.pv + '&token=' + encodeURIComponent(st.fileToken) : '') || monsterArt(f.mi);   // else the book monster's painted token (#538 job 5)
       // the DM sees the copy as it is; players what the DM lets them (#263: the server's summary, an HP bar in tenths at most)
       const ty = c && st.fight.types ? st.fight.types[c.t] : null;   // its type's AC (#347): the DM's own fight record, never the players' board
       if (c) return { ac: ty && Number.isFinite(+ty.ac) && +ty.ac > 0 ? +ty.ac : null, name: c.name || f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', npc: npcOf(f), foe: true, readable: true, hp: c.hp, max: c.max, temp: 0, cond: Array.isArray(c.cond) ? c.cond : [], conc: null,
@@ -901,6 +901,21 @@
     if (!e || !miIdx.drawn.includes(e[0])) return null;
     const q = '?v=' + miIdx.v;
     return { href: '/monster-icons/' + e[0] + '.svg' + q + '#m', acc: e[1], mark: e[2] ? '/monster-icons/marks.svg' + q + '#k-' + e[2] : '' };
+  }
+  // monster art (#538 job 5, Menno 1 Dec): a painted 256 px token per book monster (web/art/tokens/enemies/, from the
+  // art/monster-tokens-webp branch; the 1024 px originals live in zkMenno/DungeonTracker-art), keyed like the icons
+  // above. The index loads once, the first time an enemy has an id; each picture loads when drawn and the service
+  // worker keeps it after its first use (never in the shell). Pick order: the DM's own picture, this art, the drawn
+  // icon, the type icon (a picture that fails to load falls back to the icons: drawToken's dataset.bad).
+  let artIdx = null, artWait = null;
+  function monsterArt(id) {
+    if (typeof id !== 'string' || !/^[a-z0-9-]{1,40}$/.test(id)) return '';
+    if (!artIdx) {
+      if (!artWait) artWait = fetch('/art/tokens/enemies/index.json').then(r => r.ok ? r.json() : null).catch(() => null)
+        .then(j => { artIdx = j && Array.isArray(j.ids) ? { v: String(j.v || ''), ids: new Set(j.ids) } : { v: '', ids: new Set() }; if (st.board) drawTokens(); });
+      return '';
+    }
+    return artIdx.ids.has(id) ? '/art/tokens/enemies/' + id + '.webp?v=' + encodeURIComponent(artIdx.v) : '';
   }
   // everyday NPC roles (#332, data/art/icons-npc/ as /npc-icons/): the board record's nr (role), ns (species), na (age),
   // the server's board_utils.js npcOf. /npc-icons/index.json maps a role to [family, accent] and a species or age to its
@@ -2215,7 +2230,9 @@
       + (st.mapSel === m.id ? '<label class="bslide"><span>{{board.maps.scale}} <b class="num">' + Math.round(m.scale * 100) + ' %</b></span><input type="range" data-scale="' + m.id + '" min="5" max="400" step="1" value="' + Math.round(m.scale * 100) + '"></label><p class="small muted">{{board.maps.dragHow}}</p>' : '') + '</li>').join('');
     p.innerHTML = '<div class="bphead"><h2>{{board.maps.title}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
       + (rows ? '<ul class="bmlist">' + rows + '</ul>' : '<p class="muted">{{board.maps.none}}</p>')
-      + '<div class="bprow"><span class="small muted">{{board.maps.limits}}</span><button type="button" class="btn primary" data-act="pickmap"' + (st.maps.length >= 5 ? ' disabled' : '') + '>{{board.maps.upload}}</button></div>';
+      + '<div class="bprow"><span class="small muted">{{board.maps.limits}}</span><button type="button" class="btn primary" data-act="pickmap"' + (st.maps.length >= 5 ? ' disabled' : '') + '>{{board.maps.upload}}</button></div>'
+      + '<h3 class="bskh">{{board.maps.ground}}</h3><p class="small muted">{{board.maps.groundHow}}</p><ul class="bskset bground">'
+      + terrain().ids.map(id => '<li><button type="button" class="bskb" data-act="ground" data-id="' + esc(id) + '"' + (st.maps.length >= 5 ? ' disabled' : '') + '><img src="' + tileSrc(id) + '" alt="" loading="lazy" decoding="async"><span class="small">' + esc(tileName(id)) + '</span></button></li>').join('') + '</ul>';
   }
   // ── Show the board on a tablet (#266, Menno 19 Nov: any seated player may host the board link, not only the DM) ──
   // The same link as the DM screen's Board card (#240): an 8-letter code ("ABCD EFGH", #320) and a QR for /tablet#CODE, 12 hours, ended by
@@ -2312,7 +2329,33 @@
       await layout({}, true);   // touches the board, so every open board reads the maps again
       await readMaps(); if (!st.maps.some(m => m.id !== j.id)) fit();
       toast('{{plain:board.maps.added}}', '', t);
+      return j.id;
     } catch (_) { toast('{{plain:board.msg.notSent}}', 'bad', t); }
+  }
+  // ── Ground (#538 job 5, Menno 1 Dec): no map yet? The DM covers the grid with a seamless tile ─────────────────────
+  // web/art/tokens/terrain/ (512 px tiles from the art/terrain-tokens-webp branch). A tap paints the tile over 24 × 16
+  // squares here (128 px a square, a tile = 4 squares) and sends it as an ordinary map, laid on the grid's corner and
+  // scaled to its squares: nothing new is stored, and the DM moves, hides or deletes it like any map.
+  let terr = null;
+  function terrain() {
+    if (!terr) { terr = { ids: [], v: '' }; fetch('/art/tokens/terrain/index.json').then(r => r.ok ? r.json() : null).catch(() => null)
+      .then(j => { if (j && Array.isArray(j.ids)) terr = { ids: j.ids.filter(x => /^[a-z0-9-]{1,40}$/.test(x)), v: String(j.v || '') }; if (st.panel === 'maps') paintPanel(); }); }
+    return terr;
+  }
+  const tileSrc = id => '/art/tokens/terrain/' + id + '.webp?v=' + encodeURIComponent(terrain().v);
+  const tileName = id => id.replace(/^tile-/, '').replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
+  async function ground(id) {
+    if (st.maps.length >= 5 || !terrain().ids.includes(id)) return;
+    const SQ = 128, img = new Image(); img.src = tileSrc(id);
+    try { await img.decode(); } catch (_) { toast('{{plain:board.msg.notSent}}', 'bad'); return; }
+    const c = document.createElement('canvas'); c.width = 24 * SQ; c.height = 16 * SQ; const x = c.getContext('2d');
+    for (let ty = 0; ty < c.height; ty += 4 * SQ) for (let tx = 0; tx < c.width; tx += 4 * SQ) x.drawImage(img, tx, ty, 4 * SQ, 4 * SQ);
+    const b = await new Promise(res => c.toBlob(res, 'image/webp', 0.85)); c.width = c.height = 0;
+    if (!b) { toast('{{plain:board.msg.notSent}}', 'bad'); return; }
+    const mid = await upload(new File([b], id + '.webp', { type: b.type }));
+    if (!mid) return;
+    await layout({ maps: [{ id: mid, x: G().ox, y: G().oy, scale: Math.min(20, Math.max(0.05, G().sq / SQ)) }] }, true);
+    await readMaps(); fit();
   }
   async function dropMap(id) {
     try { await pb.send('/api/board/map/' + id, { method: 'DELETE', requestKey: null }); await layout({}, true); await readMaps(); }
@@ -2382,6 +2425,7 @@
       case 'mapsel': st.mapSel = b.dataset.id; paintPanel(); drawMaps(); break;
       case 'maphide': { const m = st.maps.find(x => x.id === b.dataset.id); if (m) layout({ maps: [{ id: m.id, hidden: !m.hidden }] }); break; }
       case 'mapdel': dropMap(b.dataset.id); break;
+      case 'ground': ground(b.dataset.id); break;
       case 'back': e.preventDefault(); goBack(); break;
       case 'fullscreen': fsToggle(); break;
       default:
