@@ -739,18 +739,15 @@
   // withCode: the box also asks for a code from the authenticator app and resolves with it (false for no).
   function askYes(title, text, yes, withCode) {
     return new Promise(res => {
-      const back = document.activeElement, p = document.createElement('div'); p.className = 'donepop askpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true');
+      const p = document.createElement('div'); p.className = 'donepop askpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true');
       p.innerHTML = '<form class="donecard askcard"><b>' + esc(title) + '</b><span>' + esc(text) + '</span>'
         + (withCode ? '<label class="askcode">{{admin.signin.confirmWithApp}} <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label>' : '')
         + '<div class="row"><button class="btn" type="button" data-a="0">{{admin.panel.cancel}}</button>'
         + '<button class="btn primary" type="submit" data-a="1">' + esc(yes) + '</button></div></form>';
       const f = p.querySelector('form');
-      const end = v => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key); if (back && back.focus) back.focus(); res(v); };
-      const key = e => { if (e.key === 'Escape') end(false);
-        if (e.key === 'Tab') { const b = [...p.querySelectorAll('button,input')], i = b.indexOf(document.activeElement); e.preventDefault(); b[(i + (e.shiftKey ? b.length - 1 : 1)) % b.length].focus(); } };
+      let v = false; const close = window.popup(p, () => res(v)), end = x => { v = x; close(); };   // Tab stays inside, Escape is no, focus goes back (web/sw-register.js)
       f.onsubmit = e => { e.preventDefault(); end(withCode ? f.code.value.replace(/\D/g, '') || false : true); };
       p.onclick = e => { if (e.target.closest('[data-a="0"]') || e.target === p) end(false); };
-      document.addEventListener('keydown', key); document.body.appendChild(p); requestAnimationFrame(() => p.classList.add('show'));
       (withCode ? f.code : p.querySelector('[data-a="1"]')).focus();
     });
   }

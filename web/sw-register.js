@@ -7,7 +7,8 @@
 //   staging: a Staging bar on top of every page of staging.dungeontracker.com
 //   plus small helpers every page uses: pageTitle()/possessive(), busyRetry() (D&D Beyond rush hour), sheetCache
 //   (this device's offline copies of sheets: sheet-boot.js saves them, index.js drops them), trapFocus() (dialogs
-//   keep Tab inside) and installEvt / isInstalled() (Add to home screen)
+//   keep Tab inside), popup() (a page dialog: Tab, Escape, the fade), follow() (one record live: the sheet's feed and
+//   turn order, the DM screen's) and installEvt / isInstalled() (Add to home screen)
 // A file of its own because the Content-Security-Policy allows no inline scripts.
 
 // ── Theme ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -351,8 +352,7 @@ window.loginCheck = (pb, opts) => {
 // ── Dialogs keep the keyboard inside (accessibility, pre-launch review) ─────────────────────────────────────────
 // trapFocus(dialog) → release(): remembers what had the focus, keeps Tab and Shift+Tab inside the dialog while it's
 // open, and release() puts the focus back where it was (the button that opened it), so a keyboard or screen-reader
-// player never lands at the top of the page. Used by the feedback, support and install pop-ups (feedback.js) and askYes
-// (index.js).
+// player never lands at the top of the page. Used by popup() below (every page dialog) and admin.js's code view.
 window.trapFocus = dialog => {
   const before = document.activeElement;
   const items = () => [...dialog.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter(x => x.offsetParent !== null);
@@ -364,6 +364,38 @@ window.trapFocus = dialog => {
   };
   document.addEventListener('keydown', key, true);
   return () => { document.removeEventListener('keydown', key, true); if (before && before.focus && document.contains(before)) try { before.focus({ preventScroll: true }); } catch (_) {} };
+};
+
+// popup(el, onClose) → close(): a page's own dialog (the feedback, donate and install boxes, the home page's and
+// admin's askYes; #525: written five times). Adds it to the page and fades it in, keeps Tab inside (trapFocus) and
+// closes on Escape (capture: a menu that opened it can't swallow it). close() fades it out, removes it and puts the
+// focus back; onClose runs once, after.
+window.popup = (el, onClose) => {
+  const release = window.trapFocus(el);
+  let open = true;
+  const key = e => { if (e.key === 'Escape') close(); };
+  const close = () => { if (!open) return; open = false; el.classList.remove('show'); setTimeout(() => el.remove(), 200); document.removeEventListener('keydown', key, true); release(); if (onClose) onClose(); };
+  document.addEventListener('keydown', key, true); document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('show'));
+  return close;
+};
+
+// ── Follow one record live (#525: written five times in sheet-boot.js and dm.js) ──────────────────────────────
+// follow(pb, collection, id, o) → stop(). o.on(e): each realtime event; o.read(alive): reads the record now (its
+// promise resolves false when the read failed), at the start (not when o.have: it came with the page a moment ago),
+// after a first subscribe that needed retries, and after every reconnect, since PocketBase resubscribes by itself but
+// misses what happened meanwhile. Not on the first connect, unless the start read failed: the SDK calls PB_CONNECT
+// listeners then too, which read everything twice on open (a page opened offline still reads then).
+// alive() is false once stopped (an answer that comes back later is dropped). o.fields: only those fields in the
+// events. A first subscribe that fails (a flaky connection) is tried again after 1, 2, 4… s, six times (about a minute).
+window.follow = (pb, coll, id, o) => {
+  let live = true, tries = 0, un = null, first = !pb.realtime.isConnected;   // first: the coming connect is the start
+  const alive = () => live, read = () => (live ? Promise.resolve(o.read(alive)) : Promise.resolve());
+  const sub = () => pb.collection(coll).subscribe(id, e => { if (live) o.on(e); }, o.fields ? { fields: o.fields } : undefined)
+    .then(f => { if (live) { un = f; if (tries) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
+  const start = o.have ? Promise.resolve() : read();   // the start read (its answer, false when it failed)
+  sub();
+  const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (!first) return read(); first = false; start.then(ok => { if (ok === false) read(); }); }).catch(() => null);
+  return () => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); };
 };
 
 // ── Add to home screen (an icon for the site, no app store) ──────────────────────────────────────────────────────
