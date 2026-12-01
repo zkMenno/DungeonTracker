@@ -8,7 +8,12 @@
 // bad token counts as none). The collection in the address is looked up the way PocketBase itself does (its name in
 // any case, or its id), so /api/collections/CHARACTERS/… or /api/collections/<id>/… count too (#548 review). Signed-in players and the superuser keep PocketBase's limits only. Signed-out visitors
 // can't subscribe to live updates at all (server/realtime_guard.go), so a GET is all they can do.
-// Pinned by tools/test/web/limits.py (the 429, with the limits on) and public_read_test.go (what counts).
+// The uploaded character picture (characters.portrait, a protected file) stays for signed-in viewers only (Menno,
+// 1 Dec: a signed-out visitor sees the D&D Beyond picture): PocketBase checks a protected file against the sheet's read
+// rule, which now lets signed-out visitors of a Public sheet in, so a download without a file token (one is only given
+// to a signed-in account) answers 404 here, after PocketBase's own check.
+// Pinned by tools/test/web/limits.py (the 429, with the limits on), public_read_test.go (what counts) and
+// portraittest.py (no picture signed out).
 package main
 
 import (
@@ -40,6 +45,12 @@ func publicReadCounted(method, path string, signedIn bool, find func(string) str
 }
 
 func registerPublicRead(se *core.ServeEvent) {
+	se.App.OnFileDownloadRequest("characters").BindFunc(func(e *core.FileDownloadRequestEvent) error {
+		if _, err := e.App.FindAuthRecordByToken(e.Request.URL.Query().Get("token"), core.TokenTypeFile); err != nil {
+			return e.NotFoundError("", nil)
+		}
+		return e.Next()
+	})
 	se.Router.Bind(&hook.Handler[*core.RequestEvent]{
 		Id:       "dtPublicRead",
 		Priority: apis.DefaultLoadAuthTokenMiddlewarePriority + 1, // after the token is read: e.Auth is known
