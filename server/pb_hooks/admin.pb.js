@@ -553,14 +553,6 @@ cronAdd("admin-log-cleanup", "41 3 * * *", () => {
   try { $app.db().newQuery("DELETE FROM admin_log WHERE created < {:c}").bind({ c: cut }).execute(); } catch (_) {}
 });
 // Old sign-in lockouts, tickets and pending app secrets in server memory: dropped once an hour.
-cronAdd("staff-store-cleanup", "17 * * * *", () => {
-  const st = $app.store(), now = Date.now();
-  for (const k of Object.keys(st.getAll() || {})) {
-    if (!/^(stafflock|stafft|totpnew|stafffail|stepfail):/.test(k)) continue;
-    let v = null; try { v = JSON.parse(String(st.get(k) || "")); } catch (_) {}
-    if (!v || (v.exp && v.exp < now) || (v.at && now - v.at > (/^st(aff|ep)fail:/.test(k) ? 3600000 : 15 * 60000))) st.remove(k);
-  }
-});
 
 // ── PocketBase's own routes for staff: off ───────────────────────────────────────────────────────────────────
 // The only way into a staff session is the two-step sign-in above. PocketBase's built-in auth routes for the staff

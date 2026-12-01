@@ -287,7 +287,7 @@ const goodSrc = s => typeof s === "string" && /^[a-z0-9]{4,16}$/.test(s) ? s : "
 const fchgRead = tableId => { try { const o = JSON.parse(String($app.store().get("fchg:" + tableId) || "null")); return o && Array.isArray(o.l) ? o : null; } catch (_) { return null; } };
 module.exports.noteChanges = function noteChanges(tableId, rid, had, hadV, fight, v, src) {
   if (!had || !Array.isArray(had.copies) || !fight || !Array.isArray(fight.copies)) return;
-  const same = require(`${__hooks}/foes_utils.js`).same, ch = [];
+  const same = require(`${__hooks}/board_utils.js`).sameJson, ch = [];
   for (const c of fight.copies) {
     const o = c && had.copies.find(x => x && x.id === c.id); if (!o) continue;
     const d = (Number(o.hp) || 0) - (Number(c.hp) || 0), k = {};
@@ -306,7 +306,7 @@ module.exports.noteChanges = function noteChanges(tableId, rid, had, hadV, fight
 module.exports.keepChanges = function keepChanges(tableId, rid, fight, base, src) {
   if (!Number.isInteger(base) || !fight || !Array.isArray(fight.copies)) return false;
   const o = fchgRead(tableId); if (!o || !rid || o.rid !== rid || base < o.from) return false;
-  const same = require(`${__hooks}/foes_utils.js`).same, me = goodSrc(src);
+  const same = require(`${__hooks}/board_utils.js`).sameJson, me = goodSrc(src);
   let any = false;
   for (const e of o.l) {
     if (!(e.v > base) || (me && e.s === me)) continue;
@@ -551,6 +551,8 @@ module.exports.forgetDm = function forgetDm(userId, app) {
     module.exports.clearDmFeed(T.id, app); module.exports.dropFoes(T.id, app);
     for (const b of app.findRecordsByFilter("boards", "table = {:t}", "", 0, 0, { t: T.id }))
       for (const m of app.findRecordsByFilter("board_maps", "board = {:b}", "", 0, 0, { b: b.id })) app.delete(m);
+    // and the table's campaign picture (#536): it shows to everyone still at the table, and only a DM-like could remove it
+    for (const p of app.findRecordsByFilter("table_pics", "table = {:t}", "", 0, 0, { t: T.id })) app.delete(p);
     module.exports.dropIfEmpty(T, app);
   }
 };
@@ -852,4 +854,45 @@ module.exports.recheckAccess = function recheckAccess(opts) {
     }
   }
   return out;
+};
+
+// The server's memory clean-up (#532): every key prefix the hooks keep in $app.store() and when its key may go. Before,
+// five crons (table, board, ddb, admin, feedback) each swept their own prefixes, and a new limit was easy to leave out:
+// #313's board limits and #389's seat facts stayed until a restart. table.pb.js's 15-minute job runs it;
+// tools/test/table-utils.js checks every recent()/room() prefix in the hooks has a row here. A row: [prefix (or a whole
+// key), until(value, key, get)] → the ms after which the key goes; a value that can't be read goes at once.
+// mail-day and mail-alert trim themselves (mail_utils.js); an unknown key stays.
+const SW_H = 3600000, SW_M = 60000;
+const swNewest = v => Math.max(0, ...String(v || "").split(",").map(Number).filter(Boolean));
+const swList = ms => v => swNewest(v) + ms;                                 // a limiter's list of times (guard_utils recent)
+const swPart = (i, ms) => v => Number(String(v).split("|")[i] || 0) + ms;   // "<n>|<ms>", "<ms>|<data>"
+const swJson = f => v => { let o = null; try { o = JSON.parse(String(v || "null")); } catch (_) {} return o ? f(o) : 0; };
+const swAt = ms => swJson(o => Number(o.at) + ms);
+const swAtk = swAt(module.exports.ATK_MS);
+const swStaff = ms => swJson(o => Math.min(o.exp || Infinity, o.at ? o.at + ms : Infinity));   // admin.pb.js staff sign-in
+const swAts = (ms, of) => swJson(o => { const l = of(o); return Array.isArray(l) ? Math.max(0, ...l.map(e => (e && Number(e.at)) || 0)) + ms : 0; });
+module.exports.STORE_SWEEP = [
+  // rate limits counting up to an hour (table, board, sheet and account routes): an hour after their newest time
+  ...["roll-rl", "roll-tbl", "dm-rl", "join-rl", "turns-rl", "foes-rl", "save-rl", "land-rl", "board-rl", "board-pic",
+    "board-link-make"].map(p => [p + ":", swList(SW_H)]),
+  ["make-rl:", swList(24 * SW_H)], ["note-day:", swList(24 * SW_H)], ["su-mail:", swList(24 * SW_H)], ["mail-newday", swList(24 * SW_H)],
+  ...["blink", "blink-wait", "board-ask", "codm-rl", "journal-rl"].map(p => [p + ":", swList(15 * SW_M)]),   // the board's 10-minute ones
+  ["char-new:", swList(10 * SW_M)], ["ddb-rl:", swList(10 * SW_M)], ["note-rl:", swList(SW_M)], ["note-site", swList(SW_H)],
+  ["mail-to:", swList(SW_H)], ["mail-new", swList(SW_H)],                    // mail_utils.js allowMail
+  ["otp-try:", swPart(1, 15 * SW_M)], ["pw-try:", swPart(1, 15 * SW_M)],     // a code lives 10 minutes; password tries 15
+  ["acct-ask:", swPart(0, SW_M)], ["del-ok:", swPart(0, 10 * SW_M)], ["acct:", swAt(10 * SW_M)],   // account.pb.js (#453)
+  ["ddbf:", swPart(0, 5 * SW_M)], ["ddbap:", swPart(0, 0)],                  // D&D Beyond facts; always-prepared spells: their own end
+  ["seat-facts:", swAt(6 * SW_H)],                                           // board_hooks.js sheetFacts: worked out again on a read
+  ...["stafflock", "stafft", "totpnew"].map(p => [p + ":", swStaff(15 * SW_M)]), ["stafffail:", swStaff(SW_H)], ["stepfail:", swStaff(SW_H)],
+  ["atk:", swAtk], ["dof:", (v, k, get) => swAtk(get("atk:" + v))],          // targeted attacks (#248); a link goes with its attack
+  ["hurt:", swAts(module.exports.ATK_MS, o => o)], ["fchg:", swAts(module.exports.FCHG_MS, o => o.l)],   // keepHurts, noteChanges (#460)
+  ["fbmail:", (v, k) => Date.parse(k.slice(7)) + 24 * SW_H],                 // feedback.pb.js's mail count: its own day
+];
+module.exports.sweepStore = function sweepStore(st, now) {
+  const rows = module.exports.STORE_SWEEP, get = k => st.get(k);
+  for (const k of Object.keys(st.getAll() || {})) {
+    const row = rows.find(r => r[0].slice(-1) === ":" ? k.indexOf(r[0]) === 0 : k === r[0]); if (!row) continue;
+    let until = 0; try { until = row[1](st.get(k), k, get); } catch (_) {}
+    if (!(now <= until)) st.remove(k);
+  }
 };
