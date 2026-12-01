@@ -1,0 +1,44 @@
+{
+ "how": "prompt = subject + '. ' + look[kind] + '. ' + frame[kind] (frames.json) + '. Avoid: ' + negative (minus anything in drop_negative). kind is token, prop, effect, terrain, map or scene.",
+ "styles": {
+  "ink-wash": {
+   "name": "Ink and wash",
+   "pick": "recommended: the clearest contrast with the painted set, still reads at 40 px",
+   "look": {
+    "token": "bold confident ink linework with loose watercolour washes, limited palette of sepia, slate blue and one warm accent, visible paper grain, like a hand-inked bestiary plate",
+    "prop": "hand-inked outlines with flat watercolour washes, muted parchment palette, like a printed adventure-module map piece",
+    "effect": "loose watercolour bloom with a few ink strokes, muted palette with one bright accent",
+    "terrain": "hand-inked texture with flat watercolour washes, muted parchment palette, low contrast",
+    "map": "hand-inked lines with flat watercolour washes, muted parchment palette, like a classic printed adventure-module map in colour, calm so tokens stand out",
+    "scene": "ink and watercolour illustration, bold linework, limited palette of sepia, slate blue and lantern gold, paper grain"
+   },
+   "drop_negative": []
+  },
+  "bold-graphic": {
+   "name": "Bold graphic",
+   "pick": "safest at tiny sizes; closest to the app's own icons",
+   "look": {
+    "token": "clean flat-colour illustration, thick dark outlines, two-tone cel shading, strong simple shapes, high contrast",
+    "prop": "clean flat-colour illustration, thick dark outlines, two-tone shading, simple shapes",
+    "effect": "flat graphic shapes with soft gradients, thick outline only where solid",
+    "terrain": "flat graphic pattern with two tones, subtle, low contrast",
+    "map": "clean flat-colour map illustration, crisp outlines, two-tone shading, calm low-contrast floors",
+    "scene": "bold flat-colour illustration, thick outlines, cel shading, poster-like composition"
+   },
+   "drop_negative": []
+  },
+  "miniature": {
+   "name": "Painted miniature",
+   "pick": "the most different: tokens look like painted tabletop minis, maps like terrain dioramas; least consistent between images",
+   "look": {
+    "token": "a hand-painted tabletop miniature figure standing on a round black base, macro studio photograph, soft key light, shallow depth of field",
+    "prop": "a hand-painted tabletop terrain piece photographed straight down, soft even studio light",
+    "effect": "a painted resin effect piece for tabletop games, photographed straight down, translucent where it says translucent",
+    "terrain": "hand-built tabletop terrain surface photographed straight down, even light",
+    "map": "a hand-built tabletop terrain diorama photographed straight down, even studio light, painted miniature scenery",
+    "scene": "a tabletop diorama with painted miniatures, macro photograph, warm light"
+   },
+   "drop_negative": ["photo", "3D render"]
+  }
+ }
+}
