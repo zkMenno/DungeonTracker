@@ -33,7 +33,7 @@
   "panel": {
     "_": [
       "Site admin tab",
-      "The page for staff (/admin.html), in tabs: Overview, Players, and for admins Staff and Tools."
+      "The page for staff (/admin), in tabs: Overview, Players, and for admins Staff and Tools."
     ],
     "goliathBarbarianPaladinRage": "Text: Goliath Barbarian / Paladin: Rage, attacks, crits,…",
     "warlockSpellsSlotsEldritch": "Text: Warlock: spells, slots, Eldritch Blast, concentration,…",
@@ -237,7 +237,7 @@
   "signin": {
     "_": [
       "Staff sign-in",
-      "Signing in to /admin.html: password, then the authenticator app (or an emailed or recovery code). Words in {curly brackets} are filled in by the app."
+      "Signing in to /admin: password, then the authenticator app (or an emailed or recovery code). Words in {curly brackets} are filled in by the app."
     ],
     "staffSignIn": "Text: Staff sign-in",
     "notYourPlayerLogin": "Text: For staff accounts only. Your player login…",

@@ -101,7 +101,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   const tid = t.id || (t.table && t.table.id);
   if (tid) {
     await p.goto(B + '/board/' + tid);
-    ok('#17 a DM\'s board: ← DM screen, leading to /dm.html for this table (#419)', await watch.until(p, (id) => { const a = document.querySelector('.bback'); return !!a && /DM screen/.test(a.textContent) && a.getAttribute('href') === '/dm.html?table=' + encodeURIComponent(id); }, tid),
+    ok('#17 a DM\'s board: ← DM screen, leading to /dm for this table (#419)', await watch.until(p, (id) => { const a = document.querySelector('.bback'); return !!a && /DM screen/.test(a.textContent) && a.getAttribute('href') === '/dm?table=' + encodeURIComponent(id); }, tid),
       await p.evaluate(() => { const a = document.querySelector('.bback'); return a && [a.textContent, a.getAttribute('href')]; }));
     ok('#5 the board\'s stage is a named region', await p.evaluate(() => document.querySelector('#bstage').getAttribute('role') === 'region'));
   } else ok('#17 made a table for the board check', false, t);

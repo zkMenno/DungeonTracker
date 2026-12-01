@@ -14,7 +14,7 @@
 // Which look (data-skin: a key from src/looks/, none = pirate) and light/dark (data-theme; none = follow the device).
 // Every character remembers its own look, light/dark and dice sets on this device: localStorage dt-look-<who> =
 // {skin, mode, dice: {<look>: <dice set>}, asked}, where <who> is the D&D Beyond id from the sheet's address
-// (/<username>/<id> or /<id>) or try-<key> on a try-out sheet (try.html?c=<key>). dt-skin / dt-mode are this device's
+// (/<username>/<id> or /<id>) or try-<key> on a try-out sheet (/try?c=<key>). dt-skin / dt-mode are this device's
 // defaults: what a character without a choice of its own wears (and how earlier versions stored the one look), and
 // dt-mode is also the light/dark of every other page.
 (function () {
@@ -26,6 +26,7 @@
   // The character this page shows, read from the address so the first paint already wears its look ('' elsewhere).
   const who = (() => {
     const m = location.pathname.match(/^\/(?:[a-z0-9_-]{3,20}\/)?(\d{4,12})\/?$/); if (m) return m[1];
+    // the server answers /try; the sheet tests (tools/test/lib.js and the others' file servers) open the built file at /try.html
     const c = /^\/try(\.html)?$/.test(location.pathname) && new URLSearchParams(location.search).get('c');
     return c && /^[a-z0-9-]{1,20}$/.test(c) ? 'try-' + c : '';
   })();
@@ -308,8 +309,8 @@ window.loginCheck = (pb, opts) => {
   };
   const authId = v => { try { const a = JSON.parse(v); return (a && a.token && a.record && a.record.id) || null; } catch (_) { return null; } };
   const playerPage = () => { const p = location.pathname;
-    return p === '/' || p === '/index.html' || /^\/dm(\.html)?$/.test(p) || /^\/(?:[a-z0-9_-]{3,20}\/)?\d{4,12}\/?$/.test(p)
-      || /^\/board(?:\/|\.html$)/.test(p); };   // a map board shows the DM's controls and the table's board (#316, review J6)
+    return p === '/' || p === '/dm' || /^\/(?:[a-z0-9_-]{3,20}\/)?\d{4,12}\/?$/.test(p)
+      || /^\/board(?:\/|$)/.test(p); };   // a map board shows the DM's controls and the table's board (#316, review J6)
   // another tab changed the login: an account signed out, or another one in (a token refresh keeps the same id)
   addEventListener('storage', e => {
     if (e.key !== 'pocketbase_auth' && e.key !== null) return;

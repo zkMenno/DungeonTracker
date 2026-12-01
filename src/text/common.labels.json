@@ -24,7 +24,7 @@
   "tryout": {
     "_": [
       "Try-out sheets",
-      "The two sample characters anyone can open without an account (try.html)."
+      "The two sample characters anyone can open without an account (/try)."
     ],
     "dungeonTracker": "Link: ← Dungeon Tracker",
     "couldnTLoadThe": "Text: Couldn’t load the try-out character.",
@@ -190,7 +190,7 @@
     "legal": [
       "Browser tab title of Privacy & terms"
     ],
-    "help": "Page title of the Help page (/help.html)",
+    "help": "Page title of the Help page (/help)",
     "opening": [
       "Loading card on a sheet"
     ],
