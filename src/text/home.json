@@ -581,6 +581,7 @@
       "syncFightBig": "This fight is too big to keep on your account, so it stays on this device for now. Remove a few enemies and it goes up again.",
       "away": "These enemies are open in another tab on this device. One tab runs a fight at a time, so no hit is lost or counted twice.",
       "useHere": "Use here",
+      "useWait": "Waiting for the other tab to finish its save. If nothing happens, close that tab.",
       "rechargeBack": "{name} is back (rolled {n}).",
       "rechargeNot": "{name} stays spent (rolled {n}).",
       "legTitle": "Legendary actions",
