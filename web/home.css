@@ -1304,11 +1304,13 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,textarea:fo
 a.tmlink{text-decoration:none;color:var(--ink)}
 /* ── DM screen (/dm.html, web/dm.js) ──────────────────────────────────────────────────────────────────────────
    The cards reuse the sheet's free-roll and Rolls-list shapes (copied here: home.css doesn't load the engine's CSS). */
-.dmmain{display:grid;gap:14px}
-/* the cards inside #dm are spaced like the page's (the intro touched the first card, the cards each other) */
-#dm{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+/* One gap between every section of the DM screen (Menno, 1 Dec: "still messy with too little whitespace between
+   sections", #527): 18 px on a phone, 24 px from 960 px, and more air inside each card. */
+.dmmain{--dmgap:18px;display:grid;gap:var(--dmgap)}
+@media (min-width:960px){ .dmmain{--dmgap:24px} .dmmain .card{padding:20px} }
+#dm{display:grid;gap:var(--dmgap);grid-template-columns:minmax(0,1fr)}
 .dmintro{margin:0}
-.dmmain .card{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.dmmain .card{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 .dmmain .sech{margin:0}
 .dmmain p{margin:0}
 .dmfield{display:grid;gap:4px}
@@ -1324,9 +1326,10 @@ body.dmtabbed .foot{max-width:1148px}
 .dmheadb{gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .dmtabs{flex-wrap:nowrap}
 .dmtabs button{transition:transform var(--t-press) var(--ease-out);display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.dmpanel{display:grid;gap:14px;min-width:0}
+.dmpanel{display:grid;gap:var(--dmgap);min-width:0}
 .dmpanel[hidden]{display:none}
-.dmcols,.dmcol{display:grid;gap:14px;min-width:0;align-content:start;grid-template-columns:minmax(0,1fr)}
+/* #dmfoes (web/dm-foes.js) wraps two cards in one div: it had no gap, so Enemies and My enemies touched */
+.dmcols,.dmcol,#dmfoes{display:grid;gap:var(--dmgap);min-width:0;align-content:start;grid-template-columns:minmax(0,1fr)}
 @media (min-width:960px){
   .dmcols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
   .dmcols-combat{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
@@ -1654,13 +1657,16 @@ details.dmbecome:not([open]){gap:0}
 .dmcampprev{width:100%;margin:0;border-radius:12px;max-width:420px;border:1px solid var(--line)}
 .camplbl{margin:12px 0 4px}
 .campme{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.campme1{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--line);
-  border-radius:12px;background:var(--raised);min-height:44px;box-sizing:border-box}
+.campme1{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--brass);
+  border-radius:12px;background:color-mix(in srgb,var(--brass) 10%,var(--raised));min-height:44px;box-sizing:border-box}   /* yours stands out (#527) */
+.campmet{display:grid;gap:2px;min-width:0}
+.campmeinfo{overflow-wrap:anywhere}
+.campmeacts{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin-left:auto}
+.campmeacts > .btn{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px}
 .campme1 > .open{color:inherit;text-decoration:none;min-width:0;overflow-wrap:anywhere;flex:1 1 12ch;min-height:44px;display:flex;align-items:center;gap:10px}
 .campme1 > .open > .chpic{flex:none}   /* your character's face, as in the list (#408) */
-.campme1 > .open > b{min-width:0}   /* the whole row height is the tap target (#368) */
+.campme1 .campmet > b{min-width:0;overflow-wrap:anywhere}   /* the whole row height is the tap target (#368) */
 @media (hover:hover) and (pointer:fine){ .campme1 > .open:hover b{text-decoration:underline} }
-.campme1 > .btn{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px}
 .campme1 > .claim{flex-basis:100%;margin:4px 0 0}
 .campme1 .joined{color:var(--muted);white-space:nowrap}
 .campwho{margin:12px 0 0;text-wrap:pretty;overflow-wrap:anywhere}
