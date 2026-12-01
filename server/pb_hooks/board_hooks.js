@@ -1027,7 +1027,8 @@ function partyFor(app, cid, conc) {
   if (!/^[a-z0-9]{15}$/.test(String(cid || ""))) return;
   const F = conc === undefined ? null : require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
   const drop = F ? (fx, tk) => F.concEnded(fx, tk, cid, conc) : null;
-  const seats = app.findRecordsByFilter("memberships", "character = {:c}", "", 50, 0, { c: cid });
+  // only tables with a map board: a seat at a table without one costs nothing (no model run, no empty write; review, batch 1 Dec)
+  const seats = app.findRecordsByFilter("memberships", "character = {:c}", "", 50, 0, { c: cid }).filter(m => boardOf(app, m.getString("table"), false));
   if (seats.length) sheetFacts(app, cid);   // the model's numbers once, outside every board's write (#329, #524)
   for (const m of seats) {
     try { partyToBoard(app, m.getString("table"), cid, drop); } catch (err) { app.logger().warn("board party", "table", m.getString("table"), "error", String(err)); }
