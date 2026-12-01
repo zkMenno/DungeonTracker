@@ -31,8 +31,8 @@ const VIS_OTHER = { private: '{{home.list.visPrivate}}', party: '{{home.list.sha
 // dropdown's options can't carry a description (#548).
 const visMenu = c => { const cur = VIS[c.visibility] ? c.visibility : 'private';
   return `<details class="vismenu" data-vis="${esc(c.id)}"><summary class="btn small" aria-label="{{attr:home.list.whoCanSeeThe}}: ${VIS[cur]}"><span class="vissym" aria-hidden="true">${VIS_ICO[cur]}</span><span class="vislbl">${VIS[cur]}</span><span class="viscaret" aria-hidden="true">▾</span></summary>
-    <div class="visfold" role="menu">${Object.keys(VIS).map(k => { const locked = k === 'party' && !c.verified && cur !== 'party', tip = locked ? '{{plain:home.list.visPartyLocked}}' : VIS_TIP[k];
-      return `<div class="visrow"><button type="button" role="menuitemradio" data-v="${k}" aria-checked="${cur === k}"${locked ? ' aria-disabled="true"' : ''} data-tip="${esc(tip)}" data-tip-side><span aria-hidden="true">${VIS_ICO[k]}</span> <span class="visname">${VIS[k]}</span></button><span class="vistip small muted">${esc(tip)}</span></div>`; }).join('')}</div></details>`; };
+    <div class="visfold">${Object.keys(VIS).map(k => { const locked = k === 'party' && !c.verified && cur !== 'party', tip = locked ? '{{plain:home.list.visPartyLocked}}' : VIS_TIP[k];
+      return `<div class="visrow"><button type="button" data-v="${k}" aria-pressed="${cur === k}"${locked ? ' aria-disabled="true"' : ''} data-tip="${esc(tip)}" data-tip-side><span aria-hidden="true">${VIS_ICO[k]}</span> <span class="visname">${VIS[k]}</span></button><span class="vistip small muted">${esc(tip)}</span></div>`; }).join('')}</div></details>`; };
 const PENDING = 'pending-ddb';   // a character link pasted on the front page, added right after sign-in (this tab only)
 const isAuto = u => /^player-[a-z0-9]{5}$/.test(u || '');   // the name every new account starts with
 
@@ -1057,11 +1057,11 @@ function drawLists(list, me) {
   document.querySelectorAll('[data-claim]').forEach(b => b.addEventListener('click', () => startClaim(b.dataset.claim, b.dataset.box)));
   document.querySelectorAll('details.vismenu').forEach(m => m.addEventListener('click', async e => {
     const b = e.target.closest('[data-v]'); if (!b) return;
-    if (b.getAttribute('aria-disabled') === 'true' || b.getAttribute('aria-checked') === 'true') { m.open = false; return; }
-    const v = b.dataset.v, was = m.querySelector('[aria-checked="true"]');
+    if (b.getAttribute('aria-disabled') === 'true' || b.getAttribute('aria-pressed') === 'true') { m.open = false; return; }
+    const v = b.dataset.v, was = m.querySelector('[aria-pressed="true"]');
     try { await pb.collection('characters').update(m.dataset.vis, { visibility: v }); }
     catch (_) { msg('{{plain:home.list.couldnTChangeWho}}', true); return; }
-    if (was) was.setAttribute('aria-checked', 'false'); b.setAttribute('aria-checked', 'true');
+    if (was) was.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-pressed', 'true');
     m.querySelector('summary .vissym').textContent = VIS_ICO[v]; m.querySelector('summary .vislbl').textContent = b.querySelector('.visname').textContent;
     m.querySelector('summary').setAttribute('aria-label', '{{plain:home.list.whoCanSeeThe}}: ' + VIS[v]);
     m.open = false; m.querySelector('summary').focus(); msg('{{plain:home.list.saved who=' + VIS[v] + '}}');
