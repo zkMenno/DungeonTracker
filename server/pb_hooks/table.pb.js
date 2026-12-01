@@ -604,8 +604,8 @@ cronAdd("access-recheck", "41 2 * * *", () => {
 // 1. Feeds: entries older than 24 h go (a quiet table's last rolls would otherwise stay until its next roll).
 // 2. Tables: code tables unused for 30 days; campaign tables only once nobody is at them and they have no DM (one
 //    with players stays, however quiet: its feed ids are what the sheets are listening to).
-// 3. Rate-limit counters in memory older than an hour (the new-tables one: a day), the board's ones too, and players'
-//    damage kept for the DM's next save once older than 15 minutes (#313).
+// 3. The server's memory ($app.store()): rate limits, attacks, players' damage kept for the DM's next save and every
+//    other short-lived key, by one table of prefixes (table_utils.js sweepStore, #532; #313 and #389 were left out before).
 // 4. Turn orders untouched for 6 hours (table_utils clearStaleTurns).
 cronAdd("roll-cleanup", "*/15 * * * *", () => {
   const u = require(`${__hooks}/table_utils.js`), now = Date.now();
@@ -631,22 +631,6 @@ cronAdd("roll-cleanup", "*/15 * * * *", () => {
   // DM codes older than a day (dm_claims)
   try { for (const r of $app.findRecordsByFilter("dm_claims", "created < {:d}", "", 500, 0, { d: new Date(now - u.DAY).toISOString().replace("T", " ") })) $app.delete(r); }
   catch (err) { console.log("roll cleanup dm codes: " + err); }
-  const st = $app.store();
-  for (const k of Object.keys(st.getAll() || {})) {
-    // targeted attacks (#248): gone once older than ATK_MS (a "dof:" link once its attack is gone)
-    if (/^atk:/.test(k)) { if (!u.atkGet(k)) st.remove(k); continue; }
-    if (/^dof:/.test(k)) { if (!u.atkGet("atk:" + String(st.get(k) || ""))) st.remove(k); continue; }
-    // players' damage kept for the DM's next save (table_utils hurtFoe): gone once its newest entry is older than ATK_MS
-    if (/^hurt:/.test(k)) { let l = []; try { l = JSON.parse(String(st.get(k) || "[]")); } catch (_) {}
-      if (!Array.isArray(l) || !l.some(h => h && now - Number(h.at) < u.ATK_MS)) st.remove(k); continue; }
-    // the DM's own fight changes kept for a save based on an older version (table_utils noteChanges, #460): gone once
-    // the newest is older than FCHG_MS
-    if (/^fchg:/.test(k)) { let o = null; try { o = JSON.parse(String(st.get(k) || "null")); } catch (_) {}
-      if (!o || !Array.isArray(o.l) || !o.l.some(e => e && now - Number(e.at) < u.FCHG_MS)) st.remove(k); continue; }
-    // the board's per-account limits (board_hooks.js recent(): board routes, pictures, making links) count a minute,
-    // so they go after the same hour as the rest (#313: they were never dropped)
-    if (!/^(roll-rl|roll-tbl|dm-rl|join-rl|make-rl|turns-rl|foes-rl|save-rl|land-rl|board-rl|board-pic|board-link-make):/.test(k)) continue;
-    const last = Math.max(0, ...String(st.get(k) || "").split(",").map(Number).filter(Boolean));
-    if (now - last > (k.indexOf("make-rl:") === 0 ? 86400000 : 3600000)) st.remove(k);   // the make limit counts a day
-  }
+  // the server's memory: one table of key prefixes for every hook (table_utils.js sweepStore, #532)
+  try { u.sweepStore($app.store(), now); } catch (err) { console.log("roll cleanup memory: " + err); }
 });

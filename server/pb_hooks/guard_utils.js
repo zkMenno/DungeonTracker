@@ -21,7 +21,7 @@ const NOTE_TAG = /<\/?[a-zA-Z][^\s/>]*(?:>|[\s/][^<>]*?(?:>|[^\s/>=]\s*=))/;
 // the server's memory ($app.store(), read and written in one atomic setFunc, so requests sent all at once can't slip
 // past). True, and this request counted, while fewer than `max` are there; false, nothing counted, once `max` are.
 // `alsoOk(times, now)` can add a second condition on the same list (allowRoll's 20 in 10 seconds). Stale keys are
-// dropped by the clean-up crons (ddb.pb.js hourly, table.pb.js every 15 minutes, admin.pb.js hourly).
+// dropped by one clean-up (table_utils.js sweepStore, every 15 minutes), which needs a row for each new key prefix.
 function recent(key, max, windowMs, alsoOk) {
   const now = Date.now(); let ok = true;
   $app.store().setFunc(key, old => {

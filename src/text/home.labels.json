@@ -766,7 +766,23 @@
     "ovAc": "DM screen, Overview: a character’s armour class ({n})",
     "ovConc": "DM screen, Overview: the spell a character concentrates on ({spell})",
     "ovFailed": "DM screen, Overview: the party summary couldn’t be read",
-    "ovInitEmpty": "DM screen, Overview: the initiative card before a fight has any rolls"
+    "ovInitEmpty": "DM screen, Overview: the initiative card before a fight has any rolls",
+    "campimg": {
+      "_": [
+        "🖼️ Campaign picture",
+        "The DM screen's Settings card (co-DM: Table tab) where the DM or co-DM puts up, replaces or removes the table's banner picture (#536). The banner shows over the DM screen's header and on the home page's campaign cards."
+      ],
+      "title": "Card heading",
+      "text": "Under the heading",
+      "upload": "Button: pick a picture when the table has none",
+      "replace": "Button: pick a picture to replace the one there",
+      "remove": "Button: first step of removing the picture, and the second tap that removes it",
+      "removeSure": "The question before removing it",
+      "preview": "Screen readers: the small preview of the picture on the card",
+      "done": "After a picture is put up",
+      "removed": "After it is removed",
+      "tooBig": "The picture is over 10 MB even after the page made it smaller"
+    }
   },
   "units": {
     "_": [

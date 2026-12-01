@@ -400,7 +400,7 @@ async function signOut(force) {
 }
 // Drops what loadLists kept in memory for the account that was signed in (its sheets, its tables with their join
 // codes, the file token): the next account to sign in on this tab must never see them, not even for a moment (#388).
-function forgetLists() { loadLists.list = null; loadLists.tables = null; loadLists.token = ''; loadLists.drawn = false; loadLists.me = null; }
+function forgetLists() { loadLists.list = null; loadLists.tables = null; loadLists.pics = null; loadLists.token = ''; loadLists.drawn = false; loadLists.me = null; }
 
 // ── Returning player: the home tabs ────────────────────────────────────────────────────────────────────────
 // A section heading with its icon (an emoji from src/icons.json: web/icons.js draws it as the app's own icon).
@@ -836,7 +836,7 @@ async function exportData() {
       pb.collection('users').listExternalAuths(me.id, own).then(l => l.map(a => ({ service: a.provider, accountNumber: a.providerId, created: a.created }))),
       pb.send('/api/account/feedback', own).then(r => r.items),   // players can't list feedback, so it has its own route
       pb.collection('foe_pics').getFullList({ filter: pb.filter('owner = {:m}', mine), requestKey: null }),   // the DM's enemy token pictures (#278)
-      pb.send('/api/account/dm-data', own),   // the DM journal, scenes, stickers, handouts and board maps (#396; server/account_export.go)
+      pb.send('/api/account/dm-data', own),   // the DM journal, scenes, stickers, handouts, board maps (#396) and campaign pictures (#536; server/account_export.go)
     ]);
     // own pictures (#83) go in too, as data: addresses (portraitPicture), so the file holds everything we keep
     const withPics = characters.some(c => c.portrait) || enemyPictures.length ? await pb.files.getToken(own) : '';
@@ -848,7 +848,7 @@ async function exportData() {
     let missing = 0, done = 0;
     const total = characters.filter(c => c.portrait).length + enemyPictures.filter(p => p.file).length
       + feedback.reduce((n, f) => n + (Array.isArray(f.shots) ? f.shots.length : 0), 0)
-      + [[dm.scenes, 'maps'], [dm.stickers, 'file'], [dm.handouts, 'file'], [dm.maps, 'file']].reduce((n, [rows, k]) => n + rows.reduce((m, r) => m + (Array.isArray(r[k]) ? r[k].length : r[k] ? 1 : 0), 0), 0);
+      + [[dm.scenes, 'maps'], [dm.stickers, 'file'], [dm.handouts, 'file'], [dm.maps, 'file'], [dm.campaignPics || [], 'file']].reduce((n, [rows, k]) => n + rows.reduce((m, r) => m + (Array.isArray(r[k]) ? r[k].length : r[k] ? 1 : 0), 0), 0);
     const wait = ms => new Promise(ok => setTimeout(ok, ms));
     const asData = async (rec, file, own) => {
       try {
@@ -886,10 +886,10 @@ async function exportData() {
       delete r[field]; delete r.small;
     } };
     await filesOf('board_scenes', dm.scenes, 'maps'); await filesOf('board_stickers', dm.stickers, 'file');
-    await filesOf('board_handouts', dm.handouts, 'file'); await filesOf('board_maps', dm.maps, 'file');
+    await filesOf('board_handouts', dm.handouts, 'file'); await filesOf('board_maps', dm.maps, 'file'); await filesOf('table_pics', dm.campaignPics || [], 'file');
     const data = { exported: new Date().toISOString(), account: { email: account.email, username: account.username, verified: account.verified, created: account.created, units: account.units || '' },
       linkedSignIns: linked, characters, trackers, notes, tableSeats, tables, enemyTypes, enemyPictures, fights, feedback, signins,
-      dmJournal: dm.journal, boardScenes: dm.scenes, boardStickers: dm.stickers, boardHandouts: dm.handouts, boardMaps: dm.maps };
+      dmJournal: dm.journal, boardScenes: dm.scenes, boardStickers: dm.stickers, boardHandouts: dm.handouts, boardMaps: dm.maps, campaignPictures: dm.campaignPics || [] };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     a.download = 'dungeon-tracker-' + (account.username || 'data') + '.json'; document.body.appendChild(a); a.click(); a.remove();
@@ -988,6 +988,9 @@ async function loadLists() {
   // the tables you're at or run (GET /api/tables: who's at each, which you're the DM of), asked alongside, for the
   // Campaigns tab's cards; only in memory (it holds the tables' join codes), so offline the cards show without them
   const tablesP = pb.send('/api/tables', { requestKey: null }).then(r => (r && r.tables) || [], () => null);
+  // the campaign pictures of those tables (#536; table_pics' rule: only tables you're at or run), with a file token
+  const picsP = pb.collection('table_pics').getFullList({ fields: 'id,collectionId,collectionName,table,small', requestKey: null })
+    .then(async l => { let tok = ''; try { tok = l.length ? await pb.files.getToken({ requestKey: null }) : ''; } catch (_) { return null; } return Object.fromEntries(l.map(r => [r.table, pb.files.getURL(r, r.small, { token: tok })])); }, () => null);
   try { const col = pb.collection('characters');
     const own = await col.getFullList({ sort: 'name', fields: F, filter: pb.filter('owner = {:m}', { m: me }) });
     const camps = [...new Set(own.map(c => c.campaign).filter(Boolean))].slice(0, 20), p = { m: me };
@@ -1012,7 +1015,7 @@ async function loadLists() {
   if (ftok !== null) loadLists.token = ftok;
   loadLists.drawn = true; loadLists.list = list;
   drawLists(list, me);   // the Characters list doesn't wait for the tables
-  const tabs = await tablesP; if (tabs && still()) { loadLists.tables = tabs; drawLists(list, me); }
+  const tabs = await tablesP, pics = await picsP; if (tabs && still()) { loadLists.tables = tabs; loadLists.pics = pics || {}; drawLists(list, me); }
   const sh = $('#shared'); if (sh) sh.setAttribute('data-ready', '');   // the server's answer is drawn (tests wait on it)
 }
 // Draws the Characters list and the Campaigns cards (drawCampaigns) from list, with their controls
@@ -1141,7 +1144,8 @@ function drawCampaigns(list, me, row) {
         <div class="campmeacts">${c.verified ? '<span class="joined"><span aria-hidden="true">✓</span> {{home.camps.joined}}</span>' + open
           : open + `<button class="btn small primary" type="button" data-claim="${esc(c.id)}" data-box="cclaim-${esc(c.id)}">{{home.camps.verifyToJoin}}</button>`}</div>
         <div class="claim" id="cclaim-${esc(c.id)}" hidden></div></li>`; };
-    return `<section class="card campcard" data-camp="${esc(k.id)}">${secH('🏰', esc(k.name))}
+    const pic = t && (loadLists.pics || {})[t.id];   // the table's campaign picture (#536), decorative: the name is under it
+    return `<section class="card campcard" data-camp="${esc(k.id)}">${pic ? `<div class="campban"><img src="${esc(pic)}" alt="" decoding="async"></div>` : ''}${secH('🏰', esc(k.name))}
       ${t && t.dm ? `<p class="small campdm">{{home.camps.youDm}}</p><div class="row campacts">${k.mine.map(c => `<a class="btn" href="${esc(sheetLink(c))}"><span aria-hidden="true">🎲</span> ${'{{home.camps.playAs name=' + esc(c.name || '{{plain:home.list.character}}') + '}}'}</a>`).join('')}<a class="btn primary" href="/dm?table=${encodeURIComponent(t.id)}"><span aria-hidden="true">🛡️</span> {{home.camps.runDm}}</a></div>` : ''}
       ${k.mine.length ? `<p class="camplbl small muted">{{home.camps.yours}}</p><ul class="campme">${k.mine.map(me1).join('')}</ul>` : ''}
       ${who ? `<p class="small campwho">${who}</p>` : ''}

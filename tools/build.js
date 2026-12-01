@@ -250,7 +250,7 @@ framePage('help.html', { title: 'common.pages.help', head: { url: '/help' }, ind
 // /dm (src/dm.html + web/dm.js, shared rolling 1c): the same frame as Privacy & terms. Signed-in only (dm.js
 // sends anyone else to sign in); not indexed.
 framePage('dm.html', { title: 'home.dm.title', head: { url: '/dm' }, css: ['board-roles.css'], src: 'src/dm.html',
-  scripts: '<script src="/pocketbase.umd.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm-journal.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n' });
+  scripts: '<script src="/pocketbase.umd.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm-journal.js"></script>\n<script src="/dm-campimg.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n' });
 // ── Web app: joining a table by its Join QR or code (#287) ─────────────────────────────────────────────────
 // /map, /map?code=<code> and /map/<code> (server/pocketbase-main.go serves this page there): one box for the table
 // code, then the character picker (web/map.js; texts: src/text/server.json → join.*). Signed out it goes through the
@@ -277,7 +277,7 @@ fs.writeFileSync(out+'/web/board.html', H(head(TITLE(TX('board.page.title')), { 
 // /admin (src/admin.html + web/admin.js): the same frame as the DM screen. For staff (admins and moderators): web/admin.js
 // shows its own staff sign-in to everyone; a player's login never opens it. Not indexed.
 framePage('admin.html', { title: 'admin.panel.siteAdmin', head: { url: '/admin', noStats: true }, css: ['admin.css'], src: 'src/admin.html',
-  scripts: '<script src="/qrcode.js"></script>\n<script src="/admin.js"></script>\n' });
+  scripts: '<script src="/qrcode.js"></script>\n<script src="/admin-previews.js"></script>\n<script src="/admin.js"></script>\n' });   // admin-previews.js: the 🔗 Link previews tab (#546)
 // ── Web app: page not found ────────────────────────────────────────────────────────────────────────────────
 // The front page's "Try a sample character" picker (<dialog id="try"> in src/landing.html), reused on the 404 page so
 // its button opens the picker right there (web/home-anim.js opens it for any link to #try) instead of going to the

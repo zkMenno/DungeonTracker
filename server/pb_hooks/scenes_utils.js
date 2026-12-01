@@ -170,7 +170,8 @@ function storedBytes(app, dm) {
     // and since #369 (Menno, 26 Nov: "every custom or uploaded asset counts", 200 MB) the maps they put on any board
     // (an upload or a scene load: board_maps.by) and their enemy pictures; the built-in art never counts
     "SELECT COALESCE(SUM(bytes), 0) AS n FROM board_maps WHERE by = {:d}",
-    "SELECT COALESCE(SUM(bytes), 0) AS n FROM foe_pics WHERE owner = {:d}"]) {
+    "SELECT COALESCE(SUM(bytes), 0) AS n FROM foe_pics WHERE owner = {:d}",
+    "SELECT COALESCE(SUM(bytes), 0) AS n FROM table_pics WHERE by = {:d}"]) {   // campaign pictures (#536, server/campaign_image.go)
     const row = new DynamicModel({ n: 0 });
     try { app.db().newQuery(q).bind({ d: dm, cut: undoCut() }).one(row); } catch (_) { return Number.MAX_SAFE_INTEGER; }   // can't count: as full (the Go side refuses too)
     n += +row.n || 0;
@@ -334,15 +335,9 @@ const item = r => { let d = null; try { d = JSON.parse(r.getString("data") || "n
 // always see their own (their sticker list); the seated players and the table's tablet only while it lies on that
 // board (the co-DM also while it lies under fog: #393), and only while it is the table's DM's (a sticker of an earlier DM of the table stays on the server).
 function pic(e) {
-  const B = require(`${__hooks}/board_hooks.js`), { recent } = require(`${__hooks}/guard_utils.js`);
-  const tid = e.request.pathValue("table"), id = e.request.pathValue("id"), tok = e.request.url.query().get("token") || "";
-  const nope = () => new NotFoundError();
-  let who = null; try { who = $app.findAuthRecordByToken(tok, "file"); } catch (_) {}
-  if (!who || !ID15.test(tid) || !ID15.test(id)) throw nope();
-  if (!recent("board-pic:" + who.id, 240, 60000)) throw new TooManyRequestsError("{{plain:server.board.tooMany}}");
-  let T; try { T = $app.findRecordById("tables", tid); } catch (_) { throw nope(); }
-  const guest = B.isGuest(who), dm = T.getString("dm"), isDm = !guest && dm && dm === who.id;
-  if (!dm || !(isDm || B.atTable($app, tid, { guest, auth: who, me: who.id }))) throw nope();
+  const B = require(`${__hooks}/board_hooks.js`), nope = () => new NotFoundError();
+  const { who, tid, id, T, guest } = B.picReader(e, "id", ID15), dm = T.getString("dm"), isDm = !guest && dm && dm === who.id;
+  if (!dm) throw nope();
   let k; try { k = $app.findRecordById("board_stickers", id); } catch (_) { throw nope(); }
   if (k.getString("dm") !== dm) throw nope();
   if (!isDm) {
@@ -351,13 +346,7 @@ function pic(e) {
     const on = rec ? ownIds(B.J(rec, "stickers")).concat(codm ? ownIds(B.fogOf(B.fightRec($app, tid)).s) : []) : [];
     if (on.indexOf(id) < 0) throw nope();
   }
-  const f = k.getString("file"); if (!f) throw nope();
-  const fsys = $app.newFilesystem();
-  try {
-    e.response.header().set("Cache-Control", "private, max-age=600");
-    fsys.serve(e.response, e.request, k.baseFilesPath() + "/" + f, f);
-  } finally { fsys.close(); }
-  return null;
+  return B.servePic(e, k.baseFilesPath(), k.getString("file"));
 }
 
 Object.assign(module.exports, { pic, quotaOf, storedBytes, fileBytes, snapshot, keep, lay, dropOldUndo, item });
