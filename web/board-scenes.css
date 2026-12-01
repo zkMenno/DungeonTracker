@@ -11,7 +11,7 @@
 .bstickers.edit .bstk.sel{outline:2px solid var(--brass);outline-offset:2px}
 .bstickers.edit .bstk.drag{cursor:grabbing;opacity:.85}
 
-.bscpanel{left:calc(env(safe-area-inset-left) + 12px);right:auto;transform-origin:top left;z-index:26;max-height:calc(100dvh - 160px);overflow-y:auto;overscroll-behavior:contain;padding:14px 16px}
+.bscpanel{z-index:26;max-height:calc(100dvh - 160px);overflow-y:auto;overscroll-behavior:contain;padding:14px 16px}
 @media (max-width:640px){ .bscpanel{left:8px;right:8px;width:auto;max-height:60dvh;transform-origin:bottom center} }
 .bscpanel .bphead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .bskh2{font-size:1.125rem;margin-right:auto;min-width:0;overflow-wrap:anywhere}

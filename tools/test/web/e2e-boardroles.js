@@ -61,7 +61,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
 
     // ── A central screen: Pip's code, the tablet waits, Pip taps Allow ─────────────────────────────────────────
     await a.goto(B + '/board/' + tid); await ready(a);
-    await a.click('#btabbtn'); await a.waitForSelector('#bpanel:not([hidden]) [data-act="linkmake"]');
+    await watch.tool(a, '#btabbtn'); await a.waitForSelector('#bpanel:not([hidden]) [data-act="linkmake"]');
     ok('a player\'s 📺 panel has no Spectator choice and no Co-DM list', !(await a.$('#bpanel [data-act="linkkind"]')) && !(await a.$('#brcodm')));
     await a.click('#bpanel [data-act="linkmake"]'); await a.waitForSelector('#bpanel .blinkcode code');
     const pipCode = (await a.textContent('#bpanel .blinkcode code')).replace(/\s/g, '');
@@ -80,8 +80,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     ok('…Allow: the tablet opens the board', inside && await tab.isVisible('.btok[data-id="rlgob"]'), tab.url());
     ok('…and the card goes from Pip\'s phone', await watch.until(a, () => document.querySelector('#brallow').hidden, null, 6000));
     const vis = async (p, s) => p.evaluate(s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none'; }, s);
-    ok('the screen has the grid and cover tools', await vis(tab, '#bgridbtn') && await vis(tab, '#bcoverbtn'));
-    ok('…not the maps panel, fog or the lock', !(await vis(tab, '#bmapsbtn')) && !(await vis(tab, '#bfogbtn')) && !(await vis(tab, '#block')));
+    ok('the screen has the grid and cover tools', await watch.toolShown(tab, '#bgridbtn') && await watch.toolShown(tab, '#bcoverbtn'));
+    ok('…not the maps panel, fog or the lock', !(await watch.toolShown(tab, '#bmapsbtn')) && !(await watch.toolShown(tab, '#bfogbtn')) && !(await watch.toolShown(tab, '#block')));
     await tab.click('.btok[data-id="rlgob"]'); await tab.waitForSelector('#bpop:not([hidden]) [data-act="scrhp"]');
     await tab.screenshot({ path: watch.shot('boardroles-screen-goblin-1024.png') });
     ok('the goblin\'s pop on the screen has Damage and Heal, and no HP numbers', await tab.$$eval('#bpop [data-act="scrhp"]', l => l.length) === 2 && !(await tab.$('#bpop .bphp .num')));
@@ -92,14 +92,14 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     await tab.press('body', 'Escape').catch(() => {});
 
     // ── Co-DM: the DM picks Corwin in the 📺 panel ───────────────────────────────────────────────────────────
-    await d.click('#btabbtn'); await d.waitForSelector('#bpanel:not([hidden]) #brcodm');
+    await watch.tool(d, '#btabbtn'); await d.waitForSelector('#bpanel:not([hidden]) #brcodm');
     await d.selectOption('#brcodm', c.cid);
     const named = await watch.until(d, cid => { const o = document.querySelector('#brcodm option[value="' + cid + '"]'); return !!o && o.selected && /co-DM/.test(document.querySelector('#bpanel').innerText); }, c.cid, 8000);
     await d.screenshot({ path: watch.shot('boardroles-dm-panel-1280.png') });
     ok('the DM names Corwin co-DM from the 📺 panel', named);
     await c.goto(B + '/board/' + tid); await ready(c);
-    ok('Corwin\'s board now has the DM\'s tools', await c.evaluate(() => document.body.classList.contains('dm')) && await vis(c, '#block'));
-    await c.click('#btabbtn'); await c.waitForSelector('#bpanel:not([hidden]) [data-act="linkmake"]');
+    ok('Corwin\'s board now has the DM\'s tools', await c.evaluate(() => document.body.classList.contains('dm')) && await watch.toolShown(c, '#block'));
+    await watch.tool(c, '#btabbtn'); await c.waitForSelector('#bpanel:not([hidden]) [data-act="linkmake"]');
     ok('…and the Spectator choice, not the Co-DM list', !!(await c.$('#bpanel [data-act="linkkind"][data-kind="spectator"]')) && !(await c.$('#brcodm')));
     await c.screenshot({ path: watch.shot('boardroles-codm-panel-390.png') });
 
@@ -133,7 +133,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     const u = await us.newPage(); u.errs = []; watch(u, u.errs);
     const endTime = s => (String(s).match(/\d{1,2}:\d{2}(\s?[AP]M)?/i) || [''])[0];
     await u.goto(B + '/board/' + tid); await ready(u);
-    await u.click('#btabbtn'); await u.waitForSelector('#bpanel:not([hidden]) [data-act="linkend"]');
+    await watch.tool(u, '#btabbtn'); await u.waitForSelector('#bpanel:not([hidden]) [data-act="linkend"]');
     const onBoard = endTime(await u.innerText('#bpanel'));
     await u.goto(B + '/dm.html'); await u.waitForSelector('#dmboard [id="dmblinkend"]', { state: 'attached', timeout: 15000 });
     const onDm = endTime(await u.textContent('#dmboard'));

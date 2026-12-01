@@ -152,7 +152,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     ok('the DM lets the screen in and it opens the board', allowed.s === 200 && inside, allowed.s);
     if (inside) {
       await ready(tab); await tab.evaluate(() => { const f = document.querySelector('[data-act="fit"]'); if (f) f.click(); });
-      await tab.click('#bcoverbtn'); await tab.waitForSelector('#bpanel:not([hidden])');
+      await watch.tool(tab, '#bcoverbtn'); await tab.waitForSelector('#bpanel:not([hidden])');
       const c = await tab.$eval('#bcovers .bcover', e => { const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { x: r.left + r.width / 2, y: r.top + r.height / 2, top: at ? at.id || at.className : '' }; });
       await tab.touchscreen.tap(c.x, c.y);
       const sel = await until(tab, () => !!document.querySelector('#bcovers .bcover.sel'), null, 3000);
@@ -162,7 +162,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
       ok('…and its panel says only "Drag it to move it."', /Drag it to move it\.$/.test((await tab.innerText('#bpanel')).split('\n').find(l => /^Drag it/.test(l)) || ''));
     }
     await db.evaluate(() => { const f = document.querySelector('[data-act="fit"]'); if (f) f.click(); });
-    await db.click('#bcoverbtn'); await db.waitForSelector('#bpanel:not([hidden])');
+    await watch.tool(db, '#bcoverbtn'); await db.waitForSelector('#bpanel:not([hidden])');
     const dc = await db.$eval('#bcovers .bcover', e => { const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { x: r.left + r.width / 2, y: r.top + r.height / 2, top: at ? at.id || at.className : '' }; });
     await db.mouse.click(dc.x, dc.y);
     ok('…the DM picking it still gets the four handles', await until(db, () => document.querySelectorAll('#bcovers .bcover .bch').length === 4, null, 3000),

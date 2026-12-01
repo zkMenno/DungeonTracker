@@ -156,7 +156,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('no errors on the tablet', !tab.errs.length, tab.errs.slice(0, 5));
 
   // ── Any seated player hosts the board link (#266): Pip's phone shows a code; the DM's screen lists it and ends it ──
-  await a.click('#btabbtn'); await a.waitForSelector('#bpanel:not([hidden]) [data-act="linkmake"]');
+  await watch.tool(a, '#btabbtn'); await a.waitForSelector('#bpanel:not([hidden]) [data-act="linkmake"]');
   await a.click('#bpanel [data-act="linkmake"]'); await a.waitForSelector('#bpanel .blinkcode code');
   const pipCode = (await a.textContent('#bpanel .blinkcode code')).trim();
   ok('Pip\'s player shows the board on a tablet from the board: an 8-letter code as "ABCD EFGH" and a QR (#320)', /^[A-Z]{4}\u00a0[A-Z]{4}$/.test(pipCode) && await a.isVisible('#bpanel .blinkqr svg'), pipCode);

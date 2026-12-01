@@ -51,7 +51,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await db.waitForFunction(() => document.querySelectorAll('.btok').length === 2, null, { timeout: 8000 }).catch(() => {});
   const S3 = Math.sqrt(3), until = (p, fn, arg, ms) => watch.until(p, fn, arg, ms || 4000);
   const grid = t => call(d, '/api/board/open', { table: tid }).then(r => r.j.board.grid);
-  const pickType = async (t) => { await db.click('#bgridbtn'); await db.waitForSelector('#bgt'); await db.selectOption('#bgt', t); await db.click('[data-act="gridsave"]');
+  const pickType = async (t) => { await watch.tool(db, '#bgridbtn'); await db.waitForSelector('#bgt'); await db.selectOption('#bgt', t); await db.click('[data-act="gridsave"]');
     // (while the panel is open the board shows the unsaved draft: wait for Save's answer to close it)
     return await until(db, () => document.querySelector('#bpanel').hidden, null, 6000) && until(db, t => (BOARD.state().grid.t || 's') === t, t); };
   const toScr = (p, ux, uy) => p.evaluate(([ux, uy]) => { const g = BOARD.state().grid, v = BOARD.view.get(); return { x: (g.ox + ux * g.sq) * v.z + v.x, y: (g.oy + uy * g.sq) * v.z + v.y }; }, [ux, uy]);
@@ -77,7 +77,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     ok('Pip\'s phone: "Your move: 4 hexes"', await until(pb, () => (document.querySelector('#bmove') || {}).textContent === 'Your move: 4 hexes'), await pb.textContent('#bmove'));
     const hr = await pb.evaluate(() => { const s = document.querySelector('.breach .bhexreach'); return s && !s.hidden ? { w: (s.querySelector('.hw').getAttribute('d').match(/M/g) || []).length, dsh: (s.querySelector('.hd').getAttribute('d').match(/M/g) || []).length } : null; });
     ok('…the reach shows as hexes: 61 within 4 (walk), 156 more out to 8 (Dash)', !!hr && hr.w === 61 && hr.dsh === 156, hr);
-    await pb.click('[data-act="fit"]'); await pb.screenshot({ path: watch.shot('boardhex-pointy-pip-390.png') });
+    await watch.tool(pb, '[data-act="fit"]'); await pb.screenshot({ path: watch.shot('boardhex-pointy-pip-390.png') });
     // ── The ruler counts hexes ──
     if (!(await db.isVisible('#bdtools'))) await db.click('#bdrawbtn');
     await db.click('[data-tool="ruler"]');

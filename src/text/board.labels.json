@@ -31,27 +31,39 @@
     "fullScreen": "Hover text and screen-reader label of the top bar's full-screen button (right side; not on iPhones or installed apps)",
     "leaveFullScreen": "The same button while the map is full screen",
     "dmScreen": "Map top bar: the back button's name when it leads to the DM screen (← DM screen)",
-    "home": "Map top bar: the back button's name when it leads to the home page (← Home)"
+    "home": "Map top bar: the back button's name when it leads to the home page (← Home)",
+    "saved": "Top right, after a change: everything is saved",
+    "saving": "Top right, while a change is on its way to the server"
   },
   "bar": {
     "_": [
-      "Bottom bar",
-      "The row of controls at the bottom."
+      "Left rail tools",
+      "The map's tools, in the left rail's groups (View, Build the map, Table) and the top-right corner (Undo, Redo)."
     ],
     "label": "Screen readers: the bar's name",
     "fit": "Button: fit the map on screen",
     "follow": "Button: keep your own token in the middle",
     "showAll": "Button: fit every token and map",
-    "freeMode": "Chip: no fight, free moving",
-    "turnMode": "Chip: a fight is running",
+    "freeMode": "Top right: tokens move freely (no turns)",
+    "turnMode": "Top right: tokens move in turn order",
     "undo": "Button: undo the last move",
     "redo": "Button: make an undone move again",
     "maps": "DM button: the Maps panel",
     "grid": "DM button: the Grid panel",
-    "lock": "DM button: lock the map",
-    "locked": "DM button while locked",
+    "lock": "Table group: who may move tokens (off: every player moves their own; on: only the DM). Not the map's own lock.",
+    "locked": "The same button while it's on",
     "cover": "DM button: the Cover panel (cover shapes over the map)",
     "fog": "DM button: the Fog panel (fog of war: paint fog over the map, which hides the enemies under it from players)"
+  },
+  "rail": {
+    "_": [
+      "Left rail",
+      "The map's tools as a vertical rail on the left: one button per group; a tap opens the group's tools beside it."
+    ],
+    "view": "Group button (under its icon), its hover text and the open group's heading (Fit, Show all, Follow me, Minis mode)",
+    "build": "Group button, short (under its icon); the DM only",
+    "buildLong": "Its full name: hover text, screen readers and the open group's heading (Maps, Grid, Walls, Cover, Fog, Stickers)",
+    "table": "Group button (under its icon), its hover text and the open group's heading (the tablet link, Join, Handouts, Scenes, Lock tokens, My light)"
   },
   "token": {
     "hpBar": "Screen-reader words on an enemy token whose HP bar the DM shows players (#263): a percentage in steps of 10, never HP numbers",
@@ -168,7 +180,7 @@
     "upload": "Button: upload",
     "uploading": "While sending",
     "added": "After a map is added",
-    "tooBig": "File too big"
+    "tooBig": "Picture too big to shrink or open"
   },
   "msg": {
     "_": [
@@ -766,5 +778,50 @@
     "on": "Toast: minis mode turned on; {cm} is the square size",
     "off": "Toast: minis mode turned off",
     "facing": "Screen readers: which way the map faces after a turn; {deg} is 0, 90, 180 or 270"
+  },
+  "menu": {
+    "_": [
+      "Right-click and long-press menu",
+      "The menu a right-click (mouse) or a long press (touch) opens on the map board (#538 job 2): what can be done with the thing under the pointer. On a phone it opens as a sheet from the bottom."
+    ],
+    "label": "Screen readers: the menu's name; {what} is the thing's name (a token's name, \"Door\", \"The map\")",
+    "close": "The sheet's close button (phones)",
+    "pick": "Token: pick it (then taps pick more; drag one to move them all)",
+    "details": "Token: opens its card with conditions and HP",
+    "hide": "An enemy token: hide it from the players' boards",
+    "bigger": "Token or sticker one size bigger",
+    "smaller": "One size smaller",
+    "removeFoe": "An enemy or NPC token: take it off the map (Undo puts it back)",
+    "offBoard": "A hero's token: take it off the map (Undo puts it back)",
+    "duplicate": "A sticker or cover: one more, a square down and right",
+    "colour": "A cover: opens the Cover panel with it picked, to change its colour",
+    "cover": "The menu's title for a cover shape",
+    "drawing": "The menu's title for a drawn line or arrow",
+    "open": "A door: open it",
+    "close2": "A door: close it",
+    "lock": "A door: lock it (only the DM opens it then)",
+    "remove": "A sticker, wall, door, window or light: remove it",
+    "mapHide": "A map: hide it from the players",
+    "mapShow": "A hidden map: show it to the players again",
+    "mapScale": "A map: opens the Maps panel with it picked (its size slider)",
+    "editGrid": "Opens the Grid panel",
+    "mapRemove": "A map: delete it (asks first, as in the Maps panel)",
+    "ping": "The DM's long press on the empty map: a ping there (players' long press pings at once)",
+    "theMap": "The menu's title on the empty map",
+    "removed": "Toast after Remove; {what} is the thing's name",
+    "putBack": "Toast after Undo put a removed token or sticker back; {what} is its name",
+    "mapSure": "The menu's second step before a map is deleted (its file goes; Undo can't bring it back); {name} is the map's name",
+    "keep": "Second step: don't delete"
+  },
+  "edit": {
+    "_": [
+      "Edit map mode",
+      "The map rework, job 3: the map layer (maps, stickers, walls, cover) only moves while a Build tool is open (Edit map); in Play a stray drag pans the map instead. Edit map turns off with Done or after 2 minutes without a change."
+    ],
+    "chip": "Top right while a Build tool is open (laptop only; phones show just Done)",
+    "done": "Top right, beside Undo: closes the Build tools (back to Play)",
+    "doneLong": "Done's hover text and screen-reader name",
+    "editMap": "First item of the right-click / long-press menu on a sticker, cover, wall, door or map outside Edit map: opens its Build tool with it picked",
+    "locked": "Toast the first time the DM drags a cover or sticker in Play (once per device)"
   }
 }
