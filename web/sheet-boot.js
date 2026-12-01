@@ -208,7 +208,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     // Listens to a feed: cb(rolls) now, on every new roll, and after every reconnect (follow(), web/sw-register.js).
     // Returns a function that stops it.
     feed: (id, cb) => window.follow(pb, 'roll_feeds', id, {
-      read: alive => pb.collection('roll_feeds').getOne(id, { requestKey: null }).then(r => { if (alive()) cb(r.rolls || []); }, () => {}),
+      read: alive => pb.collection('roll_feeds').getOne(id, { requestKey: null }).then(r => { if (alive()) cb(r.rolls || []); }, () => false),
       on: e => { if (e.record) cb(e.record.rolls || []); } }),
     // Listens to a table's turn order (tables.turns, set by its DM on the DM screen; engine §23b): cb(turns or null)
     // now, on every change to the turn order, and after a reconnect, like feed() above. The server's read rule lets only
@@ -218,7 +218,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     // request less per sheet); a reconnect still reads it.
     // fields: the event carries only the order (#525), not the whole table record on every turn change
     watchTable: (id, cb, have) => window.follow(pb, 'tables', id, { have, fields: 'id,turns',
-      read: alive => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(r => { if (alive()) cb(r.turns || null); }, e => { if (alive() && e && e.status === 404) cb(null); }),
+      read: alive => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(r => { if (alive()) cb(r.turns || null); }, e => { const gone = !!(e && e.status === 404); if (gone && alive()) cb(null); return gone; }),
       on: e => cb(e.action === 'delete' || !e.record ? null : e.record.turns || null) }),
     // Handouts (#339): the table's handouts, newest shown first: cb(list) now, on every ping on dt/handouts/<table>
     // (server/live_pings.go: a show, Show again or remove; the ping carries nothing) and after a reconnect. The read rule

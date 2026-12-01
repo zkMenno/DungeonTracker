@@ -110,7 +110,7 @@
     if (!id) return;
     const got = rolls => { st.feed[which] = Array.isArray(rolls) ? rolls : []; st.loaded[which] = true; paintFeed(); turnsSend(); };
     st.unsub.push(window.follow(pb, 'roll_feeds', id, {
-      read: alive => pb.collection('roll_feeds').getOne(id, { requestKey: null }).then(r => { if (alive()) got(r.rolls); }, () => {}),
+      read: alive => pb.collection('roll_feeds').getOne(id, { requestKey: null }).then(r => { if (alive()) got(r.rolls); }, () => false),
       on: e => { if (e.record) got(e.record.rolls); } }));
   }
 
@@ -132,7 +132,7 @@
       if (turnsGet().at !== before) { st.sent = st.cur.id + JSON.stringify(turnsPublic()); paintTurns(); }
     };
     st.unsub.push(window.follow(pb, 'tables', id, { have: true, fields: 'id,turns', on: e => got(e.record),
-      read: alive => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(r => { if (alive()) got(r); }, () => {}) }));
+      read: alive => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(r => { if (alive()) got(r); }, () => false) }));
   }
 
   // ── The Overview's party (#357 B2, Menno's 1a): the board's party summary ──────────────────────────────────
@@ -305,7 +305,7 @@
   // the Allow cards (#292, web/board-roles.js): a screen that typed this table's code waits until the DM (or whoever
   // showed it) taps Allow; the DM screen shows the cards too, since the code is often shown from here
   let roles = null;
-  const rolesWatch = () => { if (roles || !window.BoardRoles) return roles;
+  const rolesWatch = () => { if (roles) return roles;
     const el = document.createElement('div'); el.id = 'brallow'; el.className = 'brallow'; el.setAttribute('aria-live', 'assertive'); el.hidden = true; document.body.appendChild(el);
     roles = window.BoardRoles.watch({ api, table: () => (st.cur ? st.cur.id : ''), el, errText: failText, toast: null, onStatus: r => { const L = st.link; if (!L || !st.cur || L.tid !== st.cur.id) return; const was = [L.on, L.screens, L.code].join();
       BR.linkState(L, r);

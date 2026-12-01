@@ -7,7 +7,8 @@
 //   staging: a Staging bar on top of every page of staging.dungeontracker.com
 //   plus small helpers every page uses: pageTitle()/possessive(), busyRetry() (D&D Beyond rush hour), sheetCache
 //   (this device's offline copies of sheets: sheet-boot.js saves them, index.js drops them), trapFocus() (dialogs
-//   keep Tab inside) and popup() (a dialog: Tab, Escape, the fade), follow() (one record live: the sheet's feed and turn order, the DM screen's) and installEvt / isInstalled() (Add to home screen)
+//   keep Tab inside), popup() (a page dialog: Tab, Escape, the fade), follow() (one record live: the sheet's feed and
+//   turn order, the DM screen's) and installEvt / isInstalled() (Add to home screen)
 // A file of its own because the Content-Security-Policy allows no inline scripts.
 
 // ── Theme ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -378,20 +379,22 @@ window.popup = (el, onClose) => {
 };
 
 // ── Follow one record live (#525: written five times in sheet-boot.js and dm.js) ──────────────────────────────
-// follow(pb, collection, id, o) → stop(). o.on(e): each realtime event; o.read(alive): reads the record now, at the
-// start (not when o.have: it came with the page a moment ago), after a first subscribe that needed retries, and after
-// every reconnect, since PocketBase resubscribes by itself but misses what happened meanwhile. Not on the first
-// connect: the SDK calls PB_CONNECT listeners then too, which read everything twice on open. alive() is false once
-// stopped (an answer that comes back later is dropped). o.fields: only those fields in the events. A first subscribe
-// that fails (a flaky connection) is tried again after 1, 2, 4… s, six times (about a minute in all).
+// follow(pb, collection, id, o) → stop(). o.on(e): each realtime event; o.read(alive): reads the record now (its
+// promise resolves false when the read failed), at the start (not when o.have: it came with the page a moment ago),
+// after a first subscribe that needed retries, and after every reconnect, since PocketBase resubscribes by itself but
+// misses what happened meanwhile. Not on the first connect when the start read already answered: the SDK calls
+// PB_CONNECT listeners then too, which read everything twice on open (a page opened offline still reads then).
+// alive() is false once stopped (an answer that comes back later is dropped). o.fields: only those fields in the
+// events. A first subscribe that fails (a flaky connection) is tried again after 1, 2, 4… s, six times (about a minute).
 window.follow = (pb, coll, id, o) => {
-  let live = true, tries = 0, un = null, first = !pb.realtime.isConnected;   // first: the coming connect is the start
-  const alive = () => live, read = () => { if (live) o.read(alive); };
+  let live = true, tries = 0, un = null, fresh = !!o.have, first = !pb.realtime.isConnected;   // first: the coming connect is the start
+  const alive = () => live;
+  const read = () => { if (live) Promise.resolve(o.read(alive)).then(ok => { if (ok !== false) fresh = true; }); };
   const sub = () => pb.collection(coll).subscribe(id, e => { if (live) o.on(e); }, o.fields ? { fields: o.fields } : undefined)
     .then(f => { if (live) { un = f; if (tries) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
   if (!o.have) read();
   sub();
-  const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (first) { first = false; return; } read(); }).catch(() => null);
+  const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (first) { first = false; if (fresh) return; } read(); }).catch(() => null);
   return () => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); };
 };
 

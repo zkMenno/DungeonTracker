@@ -2067,7 +2067,7 @@
   const L = { on: false, code: '', until: '', screens: 0, busy: false, msg: '', kind: '', r: null, codmBusy: false };
   // the Allow cards (#292): a screen that typed this board's code waits until someone here taps Allow
   let roles = null;
-  const rolesWatch = () => { if (roles || TABLET || !window.BoardRoles) return roles;
+  const rolesWatch = () => { if (roles || TABLET) return roles;
     const el = document.createElement('div'); el.id = 'brallow'; el.className = 'brallow'; el.setAttribute('aria-live', 'assertive'); el.hidden = true; $('#board').appendChild(el);
     roles = window.BoardRoles.watch({ api, table: () => TID, el, toast, errText, onStatus: r => { L.r = r; window.BoardRoles.linkState(L, r); if (st.panel === 'tablet' && !L.busy) paintPanel(); } });
     return roles; };
