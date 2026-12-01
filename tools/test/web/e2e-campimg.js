@@ -1,5 +1,5 @@
 // A table's campaign picture (#536, Menno 1 Dec 2026: "a DM should be able to upload a campaign image as well"; server:
-// server/campaign_image.go, server/pb_migrations/1765080000_table_pics.js; pages: web/dm-campimg.js, web/dm.js,
+// server/campaign_image.go, server/pb_migrations/1765090000_table_pics.js; pages: web/dm-campimg.js, web/dm.js,
 // web/index.js drawCampaigns). Why: it is a new upload path and new stored data. This checks Menno's decisions on a
 // real server, a D&D Beyond campaign table with a DM, a seated co-DM (Corwin's player) and a seated player (Pip's):
 //   1. the DM puts one up on the Settings tab (a big photo, made small on the page first): a banner over the header

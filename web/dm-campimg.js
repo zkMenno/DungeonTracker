@@ -1,5 +1,5 @@
 // ── DM screen: the table's campaign picture (#536, Menno 1 Dec 2026; server: server/campaign_image.go, data model:
-// server/pb_migrations/1765080000_table_pics.js) ─────────────────────────────────────────────────────────────────
+// server/pb_migrations/1765090000_table_pics.js) ─────────────────────────────────────────────────────────────────
 // The DM or co-DM of the table showing puts up one picture for it. It shows as a banner at the top of the DM screen's
 // header (banner()) and on the campaign card of everyone at the table (web/index.js drawCampaigns). The Settings tab's
 // card (card()) has Hang a picture / Hang a new one and Remove (which asks first, in place). A big photo is made small

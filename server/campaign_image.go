@@ -1,5 +1,5 @@
 // A table's campaign picture (#536, Menno 1 Dec 2026: "a DM should be able to upload a campaign image as well"; data
-// model: pb_migrations/1765080000_table_pics.js). The DM or co-DM of any table (a D&D Beyond campaign's or one with a
+// model: pb_migrations/1765090000_table_pics.js). The DM or co-DM of any table (a D&D Beyond campaign's or one with a
 // code) puts up one picture; it shows as a banner on the DM screen's header (web/dm-campimg.js) and on the campaign's
 // card on the home page of everyone at the table (web/index.js drawCampaigns).
 //
