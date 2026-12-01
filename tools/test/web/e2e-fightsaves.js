@@ -174,6 +174,28 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
     ok('…and the other tab shows it', shows9, await k.evaluate(() => document.querySelectorAll('.foerow .foehp')[2].textContent));
     await k.screenshot({ path: OUT + '/fightsaves-tabs.png' });
 
+    // ── 8. A woken tab never writes its old copy over a newer one (review): one tab's unsent hit, then that tab is
+    // frozen too; the other wakes with its own older unsent hit and sends. Both hits must reach the account.
+    g -= 4;
+    const freeze = async (pg, path) => { let go, on; const thawed = new Promise(r => { go = r; }), held = new Promise(r => { on = r; });
+      await pg.route('**/' + path, async r => { on(); await thawed; r.fulfill({ status: 200, body: 'ok' }); });
+      const done = pg.evaluate(p => { const x = new XMLHttpRequest(); x.open('GET', '/' + p, false); x.send(); }, path); await held;
+      return async () => { go(); await done; await pg.unroute('**/' + path); }; };
+    const offline = pg => pg.route('**/api/foes/fight', r => r.request().method() === 'POST' ? r.abort('failed') : r.continue());
+    await offline(m); await hit9(m, 1);
+    ok('(one tab\'s 1 damage is unsent)', await watch.until(m, t => !!(((JSON.parse(localStorage.getItem('dm-foes-sync') || '{}').f) || {})[t] || {}).dirty, tid));
+    const thawM = await freeze(m, '__frozen8m');
+    await offline(k); await hit9(k, 2);   // the other tab, which has seen the first hit, adds 2, also unsent
+    ok('(the other tab\'s copy holds both, unsent)', await watch.until(k, h => new RegExp('^\\s*' + h + '\\s*/').test(document.querySelectorAll('.foerow .foehp')[2].textContent), g - 3));
+    const thawK = await freeze(k, '__frozen8k');
+    // the first tab sleeps past its retry (5 s after the failed save), so that retry is the first thing it runs on waking
+    await k.waitForTimeout(6000);
+    await m.unroute('**/api/foes/fight');
+    const woke8 = m.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST', { timeout: 20000 });
+    await thawM(); await woke8; await settled(m, tid);
+    await k.unroute('**/api/foes/fight'); await thawK(); await k.evaluate(() => dispatchEvent(new Event('online'))); await settled(k, tid);
+    ok('…both hits reach the account (1 + 2), none lost', await hpOf('gobc9') === g - 3, [g, await hpOf('gobc9')]);
+
     ok('no page errors', !d.errs.length && !db.errs.length && !e4.length && !n4.errs.length && !n5errs.length && !m.errs.length && !k.errs.length, d.errs.concat(db.errs, e4, n4.errs, n5errs, m.errs, k.errs));
     await call('/api/tables/delete', { table: tid });
   } catch (e) { process.exitCode = 1; console.log('FAIL ' + (e && e.stack || e)); }

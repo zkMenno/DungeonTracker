@@ -403,7 +403,11 @@
     }
     function fightChanged(tid){ fx(tid, x => { x.dirty = true; }); if (started) sendSoon(tid); }
     function sendSoon(tid){ clearTimeout(T.fight[tid]); T.fight[tid] = setTimeout(() => fightSend(tid), 400); }
-    async function fightSend(tid){
+    // One save of a table's fight at a time on this device, whichever tab (review of #507): two in flight could arrive
+    // in the wrong order, and a tab woken on a phone reads the copy only once the lock comes, after the other tabs'
+    // writes it slept through have reached it, so it never sends or writes back an older copy. (No Web Locks: as before.)
+    function fightSend(tid){ if (started && !busy.fight[tid]) return navigator.locks ? navigator.locks.request('dm-foes-fight-' + tid, () => sendNow(tid)) : sendNow(tid); }
+    async function sendNow(tid){
       if (!started || busy.fight[tid]) return;
       const x = F(tid); if (!x.dirty) return;
       // the device's copy as stored now goes, and this save's id joins its list as it leaves: a copy made from it, in
@@ -420,7 +424,7 @@
         if (H.store.get('dm-foes-fight-' + tid) === had) { putFight(tid, back, r.v, []); fx(tid, y => { y.dirty = false; }); if (r.merged && S.tid === tid) { H.repaint(); H.order(); } }
         // changed since, from this copy (any tab): what changed is laid on the account's, or the next save (based on r.v)
         // would put back what the server laid, a player's hit (review, 19 Nov)
-        else if (now.h.includes(sid) && r.v > now.v) { putFight(tid, rebase(back, now.f, JSON.stringify(fight)), r.v, now.h); fx(tid, y => { y.dirty = true; }); if (S.tid === tid) H.repaint(); }
+        else if (now.h.includes(sid) && r.v > now.v) { putFight(tid, rebase(back, now.f, JSON.stringify(d.f)), r.v, now.h); fx(tid, y => { y.dirty = true; }); if (S.tid === tid) H.repaint(); }
         // (replaced by another copy meanwhile, the account's newer one: that copy's own sends decide)
         fx(tid, y => { y.on = true; y.stuck = false; });
         wait.fight[tid] = 0; listen(tid, r.id); takeFogged(tid, r.fogged);
