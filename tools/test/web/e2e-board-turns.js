@@ -104,7 +104,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('the reach takes no taps (it lies in #bfx)', (await a.$eval('#bfx .breach', e => getComputedStyle(e).pointerEvents)) === 'none');
 
   // ── Tap to move; past the walk: "Dash?"; past Dash: "Move anyway?" (down the phone's screen, zoomed out to see it) ──
-  await a.click('#bfollow'); for (let i = 0; i < 4; i++) await a.keyboard.press('-');
+  await watch.tool(a, '#bfollow'); for (let i = 0; i < 4; i++) await a.keyboard.press('-');
   await tapSq(a, 2, 6);
   await a.waitForFunction(id => BOARD.state().tokens.find(t => t.id === id).y === 6, a.cid, { timeout: 5000 }).catch(() => {}); await onServer(a.cid, 'y', 6);
   ok('a tap 4 squares away moves Pip there (server)', (await at(a.cid)).y === 6, await at(a.cid));

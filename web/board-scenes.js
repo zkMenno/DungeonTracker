@@ -315,7 +315,7 @@
     dm.insertBefore(mk('bscbtn', 'sc', '🎬', '{{board.scenes.button}}'), dm.querySelector('#block'));
     dm.insertBefore(mk('bskbtn', 'sk', '🧩', '{{board.stickers.button}}'), dm.querySelector('#block'));
     for (const [id, label] of [['bskpanel', '{{attr:board.stickers.title}}'], ['bscpanel', '{{attr:board.scenes.title}}']]) {
-      const p = document.createElement('section'); p.id = id; p.className = 'bpanel bscpanel'; p.hidden = true; p.setAttribute('aria-label', label); document.body.appendChild(p);
+      const p = document.createElement('section'); p.id = id; p.className = 'bpanel bscpanel'; p.hidden = true; p.setAttribute('aria-label', label); ($('#board') || document.body).appendChild(p);   // in #board, under the rail's flyouts (#538)
     }
     const file = document.createElement('input'); file.type = 'file'; file.id = 'bskfile'; file.accept = 'image/jpeg,image/png,image/webp'; file.hidden = true;
     file.addEventListener('change', () => { const f = file.files[0]; file.value = ''; upload(f); });

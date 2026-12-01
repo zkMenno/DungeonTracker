@@ -101,7 +101,7 @@
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'bb'; btn.id = 'bminibtn'; btn.dataset.mact = 'enter';
     btn.innerHTML = '<span aria-hidden="true">♟️</span><span class="blab">{{board.minis.button}}</span>';
-    bar.insertBefore(btn, $('#bmode') || null);
+    bar.appendChild(btn);
     const box = document.createElement('div'); box.id = 'bminis'; box.className = 'bminis';
     $('#board').appendChild(box);
     document.addEventListener('click', onClick);

@@ -252,11 +252,11 @@
   const TOOLS = [['ruler', '📏', '{{board.draw.ruler}}'], ['ping', '📍', '{{board.draw.ping}}'], ['line', '✏️', '{{board.draw.line}}'], ['arrow', '➹', '{{board.draw.arrow}}']];
   const HINT = { ruler: '{{board.draw.hintRuler}}', ping: '{{board.draw.hintPing}}', line: '{{board.draw.hintLine}}', arrow: '{{board.draw.hintArrow}}' };
   function mount() {
-    const bar = $('#bbar'), at = $('#bmode'); if (!bar || $('#bdrawbtn')) return !!bar;
+    const bar = $('#bbar'); if (!bar || $('#bdrawbtn')) return !!bar;
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'bb'; btn.id = 'bdrawbtn'; btn.dataset.dact = 'tools'; btn.setAttribute('aria-pressed', 'false'); btn.setAttribute('aria-controls', 'bdtools');
     btn.innerHTML = '<span aria-hidden="true">✏️</span><span class="blab">{{board.draw.button}}</span>';
-    bar.insertBefore(btn, at || null);
+    bar.appendChild(btn);
     const row = document.createElement('div'); row.id = 'bdtools'; row.className = 'bdtools'; row.setAttribute('role', 'toolbar'); row.setAttribute('aria-label', '{{attr:board.draw.label}}'); row.hidden = true;
     $('#board').appendChild(row);
     const sr = document.createElement('p'); sr.id = 'bdsr'; sr.className = 'bdsr'; sr.setAttribute('aria-live', 'polite'); $('#board').appendChild(sr);

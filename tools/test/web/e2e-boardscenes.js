@@ -44,15 +44,15 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const png = Buffer.from((await db.evaluate(() => { const c = document.createElement('canvas'); c.width = 1200; c.height = 800; const x = c.getContext('2d');
     x.fillStyle = '#9a9184'; x.fillRect(0, 0, 1200, 800); x.fillStyle = '#5b544b'; x.fillRect(100, 100, 1000, 40); x.fillRect(100, 660, 1000, 40); return c.toDataURL('image/png'); })).split(',')[1], 'base64');
   await db.setInputFiles('#bfile', { name: 'crypt.png', mimeType: 'image/png', buffer: png }); await mapIn(db);
-  await db.click('[data-act="fit"]');
+  await watch.tool(db, '[data-act="fit"]');
   const pb = await a.context().newPage(); pb.setDefaultTimeout(30000); pb.errs = []; watch(pb, pb.errs);
-  await pb.goto(B + '/board/' + tid); await ready(pb); await mapIn(pb); await pb.click('[data-act="fit"]');
-  ok('players get no Stickers or Scenes button', !(await pb.isVisible('#bskbtn')) && !(await pb.isVisible('#bscbtn')) && !(await pb.$('#bskpanel')));
+  await pb.goto(B + '/board/' + tid); await ready(pb); await mapIn(pb); await watch.tool(pb, '[data-act="fit"]');
+  ok('players get no Stickers or Scenes button', !(await watch.toolShown(pb, '#bskbtn')) && !(await watch.toolShown(pb, '#bscbtn')) && !(await pb.$('#bskpanel')));
   ok('…and the routes refuse a player', (await call(pb, '/api/board/sticker', { table: tid, op: 'put', st: { s: 'b:door', x: 1, y: 1 } })).s === 404
     && (await call(pb, '/api/board/scene', { table: tid, op: 'list' })).s === 404);
 
   // ── Stickers ──
-  await db.click('#bskbtn'); await db.waitForSelector('#bskpanel [data-key="b:chest"]');
+  await watch.tool(db, '#bskbtn'); await db.waitForSelector('#bskpanel [data-key="b:chest"]');
   ok('the Stickers panel shows the drawn set (20)', await db.$$eval('#bskpanel .bskset [data-key^="b:"]', e => e.length) === 20);
   {   // an own sticker over 10 MB: "too big", not sent (#457, break-it B finding 4)
     let sent = 0; const count = r => { if (/\/api\/board\/map\/sticker/.test(r.url())) sent++; }; db.on('request', count);
@@ -86,32 +86,32 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('Pip can\'t grab a sticker (no pointer events on his board)', await pb.$eval('#bstickers', el => getComputedStyle(el.querySelector('.bstk')).pointerEvents) === 'none');
 
   // ── Save a scene with notes ──
-  await db.click('#bscbtn'); await db.waitForSelector('#bscpanel #bscname');
+  await watch.tool(db, '#bscbtn'); await db.waitForSelector('#bscpanel #bscname');
   ok('one panel at a time: Stickers closed when Scenes opened', await db.isHidden('#bskpanel'));
   const NOTES = 'The lich hides behind the false wall. Trapdoor under the chest.';
   await db.fill('#bscname', 'Crypt'); await db.fill('#bscnotes', NOTES); await db.click('#bscpanel [data-sc="save"]');
   await db.waitForFunction(() => /Crypt/.test((document.querySelector('#bscpanel .bsclist') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
   ok('the DM saves the board as "Crypt"', /Crypt/.test(await db.textContent('#bscpanel .bsclist')) && /Maps: 1/.test(await db.textContent('#bscpanel .bsclist')));
   // a board change after the save (a sticker) reaching Pip's page shows the live events have come in by then
-  await db.click('#bskbtn'); await db.click('#bskpanel [data-key="b:door"]'); await pb.waitForFunction(() => document.querySelectorAll('#bstickers .bstk').length === 3, null, { timeout: 3000 }).catch(() => {});
+  await watch.tool(db, '#bskbtn'); await db.click('#bskpanel [data-key="b:door"]'); await pb.waitForFunction(() => document.querySelectorAll('#bstickers .bstk').length === 3, null, { timeout: 3000 }).catch(() => {});
   await db.click('#bskpanel [data-sk="remove"]'); await pb.waitForFunction(() => document.querySelectorAll('#bstickers .bstk').length === 2, null, { timeout: 3000 }).catch(() => {});
   ok('nothing of the notes on Pip\'s board page', !(await pb.content()).includes('false wall'));
-  await db.click('#bscbtn'); await db.waitForSelector('#bscpanel .bsclist');
+  await watch.tool(db, '#bscbtn'); await db.waitForSelector('#bscpanel .bsclist');
   // shots of the DM's panels and Pip's phone at this point
   const shots = [], settled = p => p.waitForFunction(() => { const i = document.querySelector('#bmaps img'); return (!i || i.complete) && document.getAnimations().every(x => x.playState !== 'running'); });
   const shoot = async (p, name) => { await settled(p); const f = watch.shot('boardscenes-' + name + '.png'); await p.screenshot({ path: f }); shots.push(f); };
   await shoot(db, 'dm-1280-scenes');
-  await db.click('#bskbtn'); await db.waitForSelector('#bskpanel [data-key="b:door"]'); await db.click('#bstickers .bstk'); await shoot(db, 'dm-1280-stickers');
+  await watch.tool(db, '#bskbtn'); await db.waitForSelector('#bskpanel [data-key="b:door"]'); await db.click('#bstickers .bstk'); await shoot(db, 'dm-1280-stickers');
   await shoot(pb, 'phone-390-dark');
-  await db.setViewportSize({ width: 390, height: 844 }); await db.click('[data-act="fit"]'); await shoot(db, 'dm-390-stickers');
-  await db.click('#bscbtn'); await db.waitForSelector('#bscpanel .bsclist'); await shoot(db, 'dm-390-scenes');
+  await db.setViewportSize({ width: 390, height: 844 }); await watch.tool(db, '[data-act="fit"]'); await shoot(db, 'dm-390-stickers');
+  await watch.tool(db, '#bscbtn'); await db.waitForSelector('#bscpanel .bsclist'); await shoot(db, 'dm-390-scenes');
   await db.setViewportSize({ width: 1280, height: 800 });
 
   // ── Load it at a second table ──
   const t2 = (await call(d, '/api/tables', { name: 'Second room', dm: true })).j.table.id;
   await db.goto(B + '/board/' + t2); await ready(db);
   ok('the second table\'s board starts empty', !(await db.$('#bmaps img')) && !(await db.$('#bstickers .bstk')));
-  await db.click('#bscbtn'); await db.waitForSelector('#bscpanel [data-sc="askload"]');
+  await watch.tool(db, '#bscbtn'); await db.waitForSelector('#bscpanel [data-sc="askload"]');
   await db.click('#bscpanel [data-sc="askload"]');
   ok('Load asks first (it replaces what’s on the map)', await db.isVisible('#bscpanel [data-sc="load"]') && /replaces what’s on the map now/.test(await db.textContent('#bscpanel')));
   await db.click('#bscpanel [data-sc="load"]');

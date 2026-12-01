@@ -229,7 +229,7 @@
     view.setAttribute('role', 'dialog'); view.setAttribute('aria-modal', 'true');
     const file = document.createElement('input'); file.type = 'file'; file.id = 'bhofile'; file.accept = 'image/jpeg,image/png,image/webp'; file.hidden = true;
     file.addEventListener('change', () => { const f = file.files[0]; file.value = ''; upload(f); });
-    document.body.append(panel, view, file);
+    ($('#board') || document.body).appendChild(panel); document.body.append(view, file);   // the panel in #board, under the rail's flyouts (#538)
     document.addEventListener('click', onClick);
     document.addEventListener('input', e => { if (e.target.id === 'bhotitle') st.title = e.target.value; else if (e.target.id === 'bhonote') st.note = e.target.value; });
     document.addEventListener('keydown', onKey, true);

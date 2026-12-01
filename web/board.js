@@ -113,6 +113,14 @@
   const tick = () => (CLOCK = Math.max(Date.now(), CLOCK + 1));
 
   const api = (path, body) => pb.send(path, { method: 'POST', body, requestKey: null });
+  // The save state top right (#538): the board saves as it goes, so it shows "Saving…" while any change this page sent
+  // (the board's own calls and its parts': walls, marks, scenes, stickers, handouts; the map upload's fetch too) is on
+  // its way, and "Saved" once none is. Hidden until the first change, and offline (the reconnecting pill says that).
+  let sending = 0;
+  function paintSave() { const el = $('#bsave'); if (!el) return; el.hidden = !st.saveSeen || !st.live;
+    const t = sending ? '{{plain:board.top.saving}}' : '{{plain:board.top.saved}}'; if (el.textContent !== t) el.textContent = t; el.classList.toggle('on', !!sending); }
+  function saving(p) { sending++; st.saveSeen = true; paintSave(); const done = () => { sending--; paintSave(); }; p.then(done, done); return p; }
+  { const send = pb.send.bind(pb); pb.send = (path, o) => { const p = send(path, o); return o && o.method && o.method !== 'GET' && !/^\/api\/(realtime|collections)\b/.test(path) ? saving(p) : p; }; }   // (not realtime subscribing nor sign-in refreshes)
   const errText = e => (e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
 
   // ── Toasts ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -436,9 +444,11 @@
   // fit a world rectangle on screen, with room for the top and bottom bars
   function fitRect(r) {
     if (!r) return;
-    const top = 64, bottom = 88, W = innerWidth, H = Math.max(120, innerHeight - top - bottom);
+    // clear of the top bar, and of the left rail (#538) when it shows: a fitted map never starts under the tools
+    const rail = $('#bbar'), rr = rail ? rail.getBoundingClientRect() : null, left = rr && rr.width ? rr.right + 8 : 0;   // (no box when hidden: minis mode, a spectator)
+    const top = 64, bottom = 24, W = Math.max(120, innerWidth - left), H = Math.max(120, innerHeight - top - bottom);
     const z = clampZ(Math.min(W / Math.max(r.w, 1), H / Math.max(r.h, 1)) * 0.92);
-    placeAt(W / 2, top + H / 2, r.x + r.w / 2, r.y + r.h / 2, z); applyView();
+    placeAt(left + W / 2, top + H / 2, r.x + r.w / 2, r.y + r.h / 2, z); applyView();
   }
   const visibleMaps = () => st.maps.filter(m => st.isDm || !m.hidden);
   function mapsRect() {
@@ -1036,6 +1046,7 @@
   }
 
   function paintTop() {
+    paintSave();
     const n = $('#bname'); if (n) { n.textContent = st.name || '{{plain:board.top.yourTable}}'; n.title = n.textContent; }   // title: the whole name when two lines cut it (board.css)
     const r = $('#bround');
     if (r) { const row = turnsOn() && Array.isArray(st.turns.list) ? st.turns.list[st.turns.cur] : null;
@@ -2147,7 +2158,7 @@
     const fd = new FormData(); fd.append('file', file);
     toast('{{plain:board.maps.uploading}}');
     try {
-      const res = await fetch('/api/board/map/' + TID, { method: 'POST', body: fd, headers: { Authorization: pb.authStore.token } });
+      const res = await saving(fetch('/api/board/map/' + TID, { method: 'POST', body: fd, headers: { Authorization: pb.authStore.token } }));
       const j = await res.json().catch(() => ({}));
       // the upload limit (429) and too big (413) in our own words, not the server's English (#457)
       if (!res.ok) { toast(res.status === 429 ? '{{plain:board.msg.tooManyUploads}}' : res.status === 413 ? '{{plain:board.maps.tooBig}}' : j.message || '{{plain:board.msg.notSent}}', 'bad'); return; }
@@ -2315,7 +2326,12 @@
     const app = $('#board');
     app.innerHTML = '<div id="bstage" class="bstage" role="region" aria-label="{{attr:board.stage}}"><div id="bworld" class="bworld"><div id="bpaper" class="bpaper"></div><div id="bmaps"></div><div id="bgrid" class="bgrid"></div><div id="bcovers" class="bcovers"></div><div id="bfog" class="bfog" aria-hidden="true"></div><div id="bfx" class="bfx" aria-hidden="true"></div><div id="btokens"></div><div id="bfxtop" class="bfx" aria-hidden="true"></div></div></div>'
       + '<header class="btop"><a class="btn bback" href="/" data-act="back">← {{board.top.sheet}}</a><div class="btitle"><h1 id="bname"></h1><p id="bround" class="small" hidden></p><p id="bmove" class="small bmove" hidden></p></div>'
-      + '<span id="bconn" class="bconn" role="status" hidden>{{board.top.reconnecting}}</span>' + fsBtn() + '</header>'
+      + '<span id="bconn" class="bconn" role="status" hidden>{{board.top.reconnecting}}</span>'
+      // top right, apart from the rail (#538): the movement mode, the save state, Undo and Redo, then full screen
+      + '<div id="bcl" class="bcl"><span id="bmode" class="bmode" role="status"></span><span id="bsave" class="bsave small" role="status" aria-live="polite"></span>'
+      + '<button type="button" class="bb" id="bundo" data-act="undo" aria-keyshortcuts="Control+Z" disabled><span aria-hidden="true">↶</span><span class="blab">{{board.bar.undo}}</span></button>'
+      + '<button type="button" class="bb" id="bredo" data-act="redo" aria-keyshortcuts="Control+Shift+Z" disabled><span aria-hidden="true">↷</span><span class="blab">{{board.bar.redo}}</span></button>'
+      + fsBtn() + '</div></header>'
       + '<p id="blocknote" class="blocknote" hidden>{{board.msg.lockedNote}}</p>'
       + '<div id="bask" class="bask card" role="dialog" aria-labelledby="basktext" hidden><p id="basktext"></p><div class="baskbtns"><button type="button" class="btn" data-act="askno">{{board.turn.cancel}}</button><button type="button" class="btn primary" data-act="askyes" id="baskyes"></button></div></div>'
       + '<div id="bempty" class="bempty" hidden></div>'
@@ -2325,9 +2341,6 @@
       + '<button type="button" class="bb" data-act="fit"><span aria-hidden="true">⤢</span><span class="blab">{{board.bar.fit}}</span></button>'
       + '<button type="button" class="bb" id="bfollow" data-act="follow" aria-pressed="false"><span aria-hidden="true">◎</span><span class="blab">{{board.bar.follow}}</span></button>'
       + '<button type="button" class="bb" data-act="all"><span aria-hidden="true">▣</span><span class="blab">{{board.bar.showAll}}</span></button>'
-      + '<span id="bmode" class="bmode" role="status"></span>'
-      + '<button type="button" class="bb" id="bundo" data-act="undo" aria-keyshortcuts="Control+Z" disabled><span aria-hidden="true">↶</span><span class="blab">{{board.bar.undo}}</span></button>'
-      + '<button type="button" class="bb" id="bredo" data-act="redo" aria-keyshortcuts="Control+Shift+Z" disabled><span aria-hidden="true">↷</span><span class="blab">{{board.bar.redo}}</span></button>'
       + '<button type="button" class="bb" id="btabbtn" data-act="tablet" aria-pressed="false"><span aria-hidden="true">📺</span><span class="blab">{{server.boardLink.button}}</span></button>'
       + '<button type="button" class="bb" id="bjoinbtn" data-act="join" aria-pressed="false" hidden><span aria-hidden="true">📲</span><span class="blab">{{server.join.barJoin}}</span></button>'
       + '<span class="bdm"><button type="button" class="bb" id="bmapsbtn" data-act="maps" aria-pressed="false"><span aria-hidden="true">🗺️</span><span class="blab">{{board.bar.maps}}</span></button>'

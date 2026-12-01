@@ -52,9 +52,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const seat = (await call(db, '/api/board/open', { table: tid })).j.board.party.map(x => x.id)[0] || cid;
   ok('the DM places Pip at 1,1 and the goblin at 7,1', (await call(d, '/api/board/layout', { table: tid, place: [
     { k: 'c', id: seat, x: 1, y: 1, sz: 1, sp: 6 }, { k: 'f', id: 'brgob1', x: 7, y: 1, sz: 1, sp: 6 }] })).s === 200);
-  await db.click('[data-act="fit"]');
+  await watch.tool(db, '[data-act="fit"]');
   const pb = await a.context().newPage(); pb.setDefaultTimeout(30000); pb.errs = []; watch(pb, pb.errs);
-  await pb.goto(B + '/board/' + tid); await ready(pb); await mapIn(pb); await pb.click('[data-act="fit"]');
+  await pb.goto(B + '/board/' + tid); await ready(pb); await mapIn(pb); await watch.tool(pb, '[data-act="fit"]');
   const sel = id => '.btok[data-id="' + id + '"]';
   await pb.waitForSelector(sel(seat), { timeout: 5000 }).catch(() => {});
   ok('Pip\'s board shows Pip and the goblin', await pb.isVisible(sel(seat)) && await pb.isVisible(sel('brgob1')));
@@ -62,14 +62,14 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // the fog's alpha on Pip's board in the middle of square (sx, sy) (the canvas is the map's cells: 1200 px → 10 px cells)
   const fogAt = (p, sx, sy) => p.evaluate(([sx, sy]) => { const c = document.querySelector('#bfog canvas.bfogmap'); if (!c) return 0;
     return c.getContext('2d').getImageData(Math.floor((sx + 0.5) * 100 / 10), Math.floor((sy + 0.5) * 100 / 10), 1, 1).data[3]; }, [sx, sy]);
-  await db.click('#bfogbtn'); await db.waitForSelector('#bpanel [data-act="fogall"][data-v="*"]');
+  await watch.tool(db, '#bfogbtn'); await db.waitForSelector('#bpanel [data-act="fogall"][data-v="*"]');
   await db.click('#bpanel [data-act="fogall"][data-v="*"]');
   await pb.waitForSelector(sel('brgob1'), { state: 'detached', timeout: 3000 }).catch(() => {});
   ok('"Fog every map": the goblin leaves Pip\'s board, Pip stands in black', !(await pb.$(sel('brgob1'))) && await fogAt(pb, 1, 1) === 255, await fogAt(pb, 1, 1));
 
   // ── The DM switches it on ──
   ok('the Fog panel has the switch, off', await db.isVisible('#bpanel input[data-reveal]') && !(await db.isChecked('#bpanel input[data-reveal]')));
-  ok('players don\'t get it (no Fog button), and the route refuses them', !(await pb.isVisible('#bfogbtn')) && (await call(pb, '/api/board/fog', { table: tid, reveal: { x: { m: 9 } } })).s === 404);
+  ok('players don\'t get it (no Fog button), and the route refuses them', !(await watch.toolShown(pb, '#bfogbtn')) && (await call(pb, '/api/board/fog', { table: tid, reveal: { x: { m: 9 } } })).s === 404);
   const t0 = Date.now();
   await db.check('#bpanel input[data-reveal]');
   await pb.waitForFunction(() => { const c = document.querySelector('#bfog canvas.bfogmap'); return c && c.getContext('2d').getImageData(15, 15, 1, 1).data[3] === 0; }, null, { timeout: 3000 }).catch(() => {});
@@ -105,8 +105,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   for (const [p, name, size] of [[db, 'dm-1280', { width: 1280, height: 800 }], [pb, 'phone-390', { width: 390, height: 844 }], [db, 'dm-390', { width: 390, height: 844 }]]) {
     for (const scheme of ['light', 'dark']) {
       await p.setViewportSize(size); await p.evaluate(m => localStorage.setItem('dt-mode', m), scheme); await p.reload(); await ready(p); await mapIn(p); await settled(p);
-      await p.click('[data-act="fit"]');
-      if (p === db) { await db.click('#bfogbtn'); await db.waitForSelector('#bpanel input[data-reveal]'); await db.$eval('#bpanel', e => { e.scrollTop = e.scrollHeight; }).catch(() => {}); }
+      await watch.tool(p, '[data-act="fit"]');
+      if (p === db) { await watch.tool(db, '#bfogbtn'); await db.waitForSelector('#bpanel input[data-reveal]'); await db.$eval('#bpanel', e => { e.scrollTop = e.scrollHeight; }).catch(() => {}); }
       await settled(p);
       const file = watch.shot('boardreveal-' + name + '-' + scheme + '.png'); await p.screenshot({ path: file }); shots.push(file);
     }

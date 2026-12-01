@@ -16,23 +16,31 @@
     "fullScreen": "Full screen",
     "leaveFullScreen": "Leave full screen",
     "dmScreen": "DM screen",
-    "home": "Home"
+    "home": "Home",
+    "saved": "Saved",
+    "saving": "Saving…"
   },
   "bar": {
-    "label": "Map controls",
+    "label": "Map tools",
     "fit": "Fit",
     "follow": "Follow me",
     "showAll": "Show all",
-    "freeMode": "Free",
-    "turnMode": "Turns",
+    "freeMode": "Free movement",
+    "turnMode": "In turns",
     "undo": "Undo",
     "redo": "Redo",
     "maps": "Maps",
     "grid": "Grid",
-    "lock": "Lock",
-    "locked": "Locked",
+    "lock": "Lock tokens",
+    "locked": "Tokens locked",
     "cover": "Cover",
     "fog": "Fog"
+  },
+  "rail": {
+    "view": "View",
+    "build": "Build",
+    "buildLong": "Build the map",
+    "table": "Table"
   },
   "token": {
     "hpBar": "about {pct} % of its HP",
@@ -122,10 +130,10 @@
   "msg": {
     "notSent": "That didn’t go through. Check your connection and try again.",
     "tooManyUploads": "That’s a lot of uploads in a short time. Wait a minute, then try again.",
-    "locked": "The DM has locked the map. Ask them to move it.",
-    "lockedNote": "🔒 The DM has locked the map: only the DM moves tokens now.",
-    "lockedNow": "Map locked: only you move tokens now.",
-    "unlockedNow": "Map unlocked: everyone at the table can move tokens.",
+    "locked": "The DM has locked the tokens. Ask them to move it.",
+    "lockedNote": "🔒 The DM has locked the tokens: only the DM moves them now.",
+    "lockedNow": "Tokens locked: only you move them now.",
+    "unlockedNow": "Tokens unlocked: everyone at the table can move theirs.",
     "offline": "You’re offline. Moves wait until the map is back.",
     "notTheirTurn": "In a fight, only the token whose turn it is can move.",
     "openSheetFirst": "Open your sheet once (it brings your tracker up to date), then try again here.",

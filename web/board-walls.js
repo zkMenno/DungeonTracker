@@ -278,16 +278,16 @@
   const HINT = { wall: '{{board.walls.hintWall}}', door: '{{board.walls.hintDoor}}', window: '{{board.walls.hintDoor}}', light: '{{board.walls.hintLight}}', edit: '{{board.walls.hintEdit}}' };
   function myTokens() { const s = S(); return s.tokens.filter(t => t.k === 'c' && (s.mineChars || []).includes(t.id)); }
   function mount2() {
-    const bar = $('#bbar'), at = $('#bmode'); if (!bar) return false;
+    const bar = $('#bbar'); if (!bar) return false;
     if (!$('#bwallbtn')) {
       const btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'bb'; btn.id = 'bwallbtn'; btn.dataset.wact = 'walls'; btn.setAttribute('aria-pressed', 'false'); btn.setAttribute('aria-controls', 'bwtools'); btn.hidden = true;
       btn.innerHTML = '<span aria-hidden="true">🧱</span><span class="blab">{{board.walls.button}}</span>';
-      bar.insertBefore(btn, at || null);
+      bar.appendChild(btn);
       const lb = document.createElement('button');
       lb.type = 'button'; lb.className = 'bb'; lb.id = 'blightbtn'; lb.dataset.wact = 'mylight'; lb.setAttribute('aria-pressed', 'false'); lb.setAttribute('aria-controls', 'bwtools'); lb.hidden = true;
       lb.innerHTML = '<span aria-hidden="true">🔥</span><span class="blab">{{board.walls.myLight}}</span>';
-      bar.insertBefore(lb, at || null);
+      bar.appendChild(lb);
       const row = document.createElement('div'); row.id = 'bwtools'; row.className = 'bdtools bwtools'; row.setAttribute('role', 'toolbar'); row.setAttribute('aria-label', '{{attr:board.walls.label}}'); row.hidden = true;
       ($('#board') || document.body).appendChild(row);
       document.addEventListener('click', onClick);
