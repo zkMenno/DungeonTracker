@@ -277,7 +277,7 @@ fs.writeFileSync(out+'/web/board.html', H(head(TITLE(TX('board.page.title')), { 
 // /admin.html (src/admin.html + web/admin.js): the same frame as the DM screen. For staff (admins and moderators): web/admin.js
 // shows its own staff sign-in to everyone; a player's login never opens it. Not indexed.
 framePage('admin.html', { title: 'admin.panel.siteAdmin', head: { url: '/admin.html', noStats: true }, css: ['admin.css'], src: 'src/admin.html',
-  scripts: '<script src="/qrcode.js"></script>\n<script src="/admin.js"></script>\n' });
+  scripts: '<script src="/qrcode.js"></script>\n<script src="/admin-previews.js"></script>\n<script src="/admin.js"></script>\n' });   // admin-previews.js: the 🔗 Link previews tab (#546)
 // ── Web app: page not found ────────────────────────────────────────────────────────────────────────────────
 // The front page's "Try a sample character" picker (<dialog id="try"> in src/landing.html), reused on the 404 page so
 // its button opens the picker right there (web/home-anim.js opens it for any link to #try) instead of going to the

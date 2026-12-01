@@ -232,7 +232,9 @@
     "staffRole": "Text: changed the role of",
     "staffResetApp": "Text: reset the app of",
     "staffReinvite": "Text: sent a new invite to",
-    "staffRemove": "Text: removed"
+    "staffRemove": "Text: removed",
+    "preview": "Log: a link preview changed (the page follows)",
+    "previewReset": "Log: a link preview back to the default (the page follows)"
   },
   "signin": {
     "_": [
@@ -436,5 +438,47 @@
     "watch1": "Fold text",
     "hRules": "Fold heading",
     "rules1": "Fold text"
+  },
+  "previews": {
+    "_": [
+      "Site admin: the 🔗 Link previews tab",
+      "What a shared link to the site shows in chat apps (#546)."
+    ],
+    "tab": "Tab name",
+    "title": "Card heading",
+    "intro": "Card intro",
+    "page": "Label of the page picker",
+    "pDefault": "Page picker: the default",
+    "pHome": "Page picker",
+    "pHelp": "Page picker",
+    "pDm": "Page picker",
+    "pLegal": "Page picker",
+    "pTry": "Page picker",
+    "pMap": "Page picker",
+    "pSheet": "Page picker",
+    "defaultNote": "Hint under the picker for the default",
+    "sheetNote": "Hint under the picker for character sheets",
+    "fTitle": "Field label",
+    "fDesc": "Field label",
+    "fPic": "Field label",
+    "fAlt": "Field label",
+    "choose": "Button: pick a picture to crop",
+    "removePic": "Button: drop the page's own picture",
+    "ownPic": "Picture note",
+    "fallbackPic": "Picture note",
+    "picGoes": "Picture note after Remove",
+    "newPic": "Picture note after choosing one",
+    "cropHelp": "How the cropper works",
+    "frame": "Screen-reader label of the crop frame",
+    "zoom": "Zoom slider label",
+    "soft": "Warning: the crop has too few pixels",
+    "cantOpen": "Error: the browser can't read the picture",
+    "looksLike": "Above the mock card",
+    "cacheNote": "Under the mock card: apps cache previews (links allowed)",
+    "reset": "Button",
+    "resetSure": "The same button asking to confirm",
+    "resetDone": "After a reset",
+    "save": "Primary button",
+    "saved": "After saving"
   }
 }

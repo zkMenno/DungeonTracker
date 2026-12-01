@@ -123,7 +123,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
 
   // help a player
   ok('the panel opens on the Overview tab, with the numbers first', await p.evaluate(() => document.querySelector('[data-admtab][aria-selected=true]').dataset.admtab === 'overview' && !document.querySelector('[data-tab=overview]').hidden && !!document.querySelector('[data-tab=overview] #admnums') && document.querySelector('[data-tab=players]').hidden));
-  ok('the tabs: Overview, Players, Feedback, Guide, Staff, Tools, Art', (await p.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback,guide,staff,tools,art');
+  ok('the tabs: Overview, Players, Feedback, Guide, Link previews, Staff, Tools, Art', (await p.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback,guide,previews,staff,tools,art');
   await p.waitForSelector('#admcharts .admchart');
   // #108 (sweep #67 items 20 and 21): the code-email count reads “1 of 100 000”; the two search forms (landmarks) have
   // names of their own; axe on every tab finds no landmark-unique or label-content-name-mismatch (the rest is counted)
@@ -132,15 +132,34 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   // (the page's CSP refuses an added script tag; a DevTools evaluate isn't bound by it)
   await p.evaluate(fs.readFileSync(require('path').join(__dirname, '..', '..', '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8') + ';0');
   const axeTally = {}, axeBad = [];
-  for (const tab of ['overview', 'players', 'feedback', 'guide', 'staff', 'tools', 'art']) {
+  for (const tab of ['overview', 'players', 'feedback', 'guide', 'previews', 'staff', 'tools', 'art']) {
     await p.click('[data-admtab='+tab+']'); await p.waitForTimeout(700);
     const vs = await p.evaluate(async () => (await axe.run(document, { rules: { 'label-content-name-mismatch': { enabled: true } } })).violations.map(v => [v.id, v.nodes.map(n => n.target.join(' '))]));
     for (const [id, ns] of vs) { axeTally[id] = (axeTally[id] || 0) + ns.length; if (id === 'landmark-unique' || id === 'label-content-name-mismatch') axeBad.push(tab + ': ' + id + ' ' + ns.slice(0, 3).join(' | ')); }
   }
   ok('admin: axe on every tab finds no landmark-unique or label-content-name-mismatch', !axeBad.length, axeBad);
-  console.log('admin axe findings, all rules, nodes summed over the seven tabs: ' + JSON.stringify(axeTally));
+  console.log('admin axe findings, all rules, nodes summed over the eight tabs: ' + JSON.stringify(axeTally));
   const names = await p.$$eval('form[role=search]', fs => fs.map(f => f.getAttribute('aria-label')));
   ok('admin: each search form has its own name', names.length >= 2 && names.every(Boolean) && new Set(names).size === names.length, names);
+  // 🔗 Link previews (#546): pick a page, choose a wide picture, the frame crops it (keyboard moves it), the card shows
+  // the crop, Save sends 1200 × 630 and the page's tags follow; Back to default after a yes
+  await p.click('[data-admtab=previews]'); await p.waitForSelector('#admprevpage');
+  await p.selectOption('#admprevpage', 'help'); await p.fill('.admprevform [name=title]', 'Help, quickly');
+  const wide = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 2400; c.height = 800; const g = c.getContext('2d'); g.fillStyle = '#336'; g.fillRect(0, 0, 2400, 800); g.fillStyle = '#c93'; g.fillRect(1800, 0, 600, 800); return c.toDataURL('image/png').split(',')[1]; });
+  await p.setInputFiles('#admprevfile', { name: 'wide.png', mimeType: 'image/png', buffer: Buffer.from(wide, 'base64') });
+  await p.waitForSelector('.admcropfr'); await p.waitForTimeout(100);
+  const fr0 = await p.$eval('.admcropfr', e => [e.offsetLeft, e.offsetWidth / e.offsetHeight]);
+  await p.focus('.admcropfr'); for (let i = 0; i < 40; i++) await p.keyboard.press('ArrowRight');
+  const fr1 = await p.$eval('.admcropfr', e => e.offsetLeft);
+  ok('previews: the frame keeps the 1.91 : 1 shape and the arrow keys move it', Math.abs(fr0[1] - 1200 / 630) < 0.03 && fr1 > fr0[0], [fr0, fr1]);
+  ok('previews: the card shows the crop and the new title', await p.evaluate(() => !!document.querySelector('.admprevimg canvas') && document.querySelector('.admprevt').textContent === 'Help, quickly'));
+  await p.click('.admprevform [type=submit]'); await p.waitForFunction(() => /Saved/.test(document.querySelector('.admok') && document.querySelector('.admok').textContent));
+  const pv = await (await fetch(B + '/help.html')).text(), img = (pv.match(/property="og:image" content="([^"]+)"/) || [])[1] || '';
+  const pic = img ? Buffer.from(await (await fetch(img.replace(/^https?:\/\/[^/]+/, B))).arrayBuffer()) : Buffer.alloc(0);
+  const sof = pic.indexOf(Buffer.from([0xff, 0xc0])) >= 0 ? pic.indexOf(Buffer.from([0xff, 0xc0])) : pic.indexOf(Buffer.from([0xff, 0xc2]));
+  ok('previews: saved: help.html names the title and a 1200 × 630 picture', /og:title" content="Help, quickly"/.test(pv) && sof > 0 && pic.readUInt16BE(sof + 7) === 1200 && pic.readUInt16BE(sof + 5) === 630, img);
+  await p.click('#admprevreset'); await p.click('#admprevreset'); await p.waitForFunction(() => /default/.test(document.querySelector('.admok').textContent));
+  ok('previews: Back to default (after a yes) puts the built tags back', !/Help, quickly/.test(await (await fetch(B + '/help.html')).text()));
   await p.click('[data-admtab=overview]');
   // a keyboard-only path (#108): → on the tab list moves to Players with focus; Tab reaches the search box; typing and
   // Enter search; every control the Tab key reaches on that tab shows a focus ring
@@ -214,7 +233,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await m.route(u => u.pathname === '/api/admin/users' && u.searchParams.get('q') === '', async r => { await searchAnswered; await r.continue(); });
   await m.fill('#admtotp [name=code]', totp(mkey)); await m.click('#admtotp button'); await m.waitForSelector('#admsaved'); await m.click('#admsaved'); await m.waitForSelector('#admnums .admnum');
   ok('the moderator’s page: players, numbers and feedback; no Staff, log, recording or tools', await m.evaluate(() => !document.querySelector('#admstaff') && !document.querySelector('#admlogbtn') && !document.querySelector('.admlinks') && !document.querySelector('.admrec')));
-  ok('the moderator’s tabs: Overview, Players, Feedback and Guide', (await m.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback,guide');
+  ok('the moderator’s tabs: Overview, Players, Feedback, Guide and Link previews', (await m.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback,guide,previews');
   // the staff guide (#309): moderators get it too; its folds start closed, each has a heading and text, and the art part says it's admins only
   await m.click('[data-admtab=guide]');
   const gd = await m.evaluate(() => { const ds = [...document.querySelectorAll('[data-tab=guide] details.admguide')]; const shut = ds.every(d => !d.open); ds.forEach(d => d.open = true);
