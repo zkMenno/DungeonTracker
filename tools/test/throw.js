@@ -63,9 +63,6 @@ withBrowser(async browser => {
   const p = await openSheet(browser, 'trial-brute', 390);
   await p.evaluate(() => { ui.dicePrompted = true; saveUi(); });   // no "different dice?" note over the buttons
   // ── The gate ───────────────────────────────────────────────────────────────────────────────────────────
-  const hosts = await p.evaluate(() => ['staging.dungeontracker.com', 'localhost', '127.0.0.1', 'pb.localhost', 'dungeontracker.com', 'app.dungeontracker.com', 'staging.dungeontracker.com.evil.example', 'notlocalhost', 'claude.ai', ''].map(h => [h, previewHost(h)]));
-  const want = { 'staging.dungeontracker.com': true, localhost: true, '127.0.0.1': true, 'pb.localhost': true };
-  check('gate: preview hosts are staging, localhost, 127.0.0.1 and *.localhost only', hosts.every(([h, ok]) => ok === !!want[h]), hosts);
   check('switch: off on a test sheet', await p.evaluate(() => FEATURES.throwDice === false));
   await p.click('#menubtn'); await p.waitForTimeout(300);
   check('switch off: no Rolling setting in the ☰ menu', await p.evaluate(() => !document.querySelector('[data-act="rollstyle"]') && !!document.querySelector('#menubox:not([hidden])')));

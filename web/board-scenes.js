@@ -9,8 +9,9 @@
 //     (emoji, the same names as scenes_utils.js BUILT_IN) and the DM's own pictures (GET /api/board/sticker/…, with
 //     the board's file token). Redrawn only when the list or the grid changes.
 //   • The DM's 🧩 Stickers button: a panel with the set and the DM's own pictures (and Upload); a tap lays one in the
-//     middle of the view. While the panel is open, the DM drags a sticker to move it, and taps one to pick it: Smaller,
-//     Bigger, Turn and Remove then act on it. Each change goes to POST /api/board/sticker and every board takes it in.
+//     middle of the view. While the panel is open, the DM drags a sticker to move it, and taps one to pick it (it stays picked: #538): Smaller,
+//     Bigger, Turn and Remove then act on it, and Delete removes it. A right-click or a long press on a sticker opens the
+//     board's menu with the same actions (#538 job 2), panel open or not; Undo puts a removed one back. Each change goes to POST /api/board/sticker and every board takes it in.
 //   • The DM's 🎬 Scenes button: a panel with their scenes (newest first): Load (after an "are you sure", then an Undo
 //     while it's there), Scene Prep notes (only ever in this DM's own list answer), Save over, Delete; and "Save this
 //     board as a scene" with a name and notes.
@@ -37,7 +38,6 @@
   // English "Too Many Requests.") get our texts (#457, break-it B finding 4); else its message, else "didn't go through"
   const errText = e => e && e.status === 429 ? '{{plain:board.msg.tooManyUploads}}' : e && e.status === 413 ? '{{plain:board.maps.tooBig}}'
     : (e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
-  const TOO_BIG = 10 * 1024 * 1024;   // as the server's mapMaxBytes (server/board_maps.go): checked here first, so a big file isn't sent at all
   const send = (path, body) => o.pb.send(path, { method: 'POST', body: Object.assign({ table: o.tid }, body), requestKey: null });
 
   // ── The sticker layer (everyone) ─────────────────────────────────────────────────────────────────────
@@ -90,11 +90,13 @@
 
   // dragging a sticker (the DM, with the Stickers panel open): it follows the finger 1:1, lands on release
   function onDown(e) {
-    if (!o.isDm() || !st.sk.open) return;
+    if (!o.isDm() || !st.sk.open || e.button > 0) return;   // (the right button: the board's menu, #538)
     const el = e.target.closest('.bstk'); if (!el) return;
     e.stopPropagation(); e.preventDefault();
     const s = (o.stickers() || []).find(x => x.id === el.dataset.id); if (!s) return;
-    st.drag = { id: s.id, el, sx: e.clientX, sy: e.clientY, x: s.x, y: s.y, moved: false, pid: e.pointerId };
+    const d = st.drag = { id: s.id, el, sx: e.clientX, sy: e.clientY, x: s.x, y: s.y, moved: false, pid: e.pointerId };
+    // a finger held still: its menu (#538 job 2; web/board.js's long press doesn't reach here while the panel is open)
+    if (e.pointerType === 'touch' && window.BOARD && window.BOARD.menu) d.hold = setTimeout(() => { if (st.drag === d && !d.moved) { d.held = true; window.BOARD.menu.at(d.sx, d.sy, el, true); } }, 500);
     try { el.setPointerCapture(e.pointerId); } catch (_) {}
     el.addEventListener('pointermove', onMove); el.addEventListener('pointerup', onUp); el.addEventListener('pointercancel', onUp);
   }
@@ -102,7 +104,7 @@
     const d = st.drag; if (!d || e.pointerId !== d.pid) return;
     const sq = window.BOARD.geom.sq, w = window.BOARD.geom.delta(e.clientX - d.sx, e.clientY - d.sy), dx = w.x / sq, dy = w.y / sq;   // (a turned map in minis mode, #478)
     if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) return;
-    d.moved = true; d.el.classList.add('drag');
+    d.moved = true; clearTimeout(d.hold); d.el.classList.add('drag');
     const s = (o.stickers() || []).find(x => x.id === d.id); if (!s) return;
     place(d.el, Object.assign({}, s, { x: d.x + dx, y: d.y + dy }), sq);
     d.nx = Math.round((d.x + dx) * 10) / 10; d.ny = Math.round((d.y + dy) * 10) / 10;
@@ -110,17 +112,17 @@
   function onUp(e) {
     const d = st.drag; if (!d || e.pointerId !== d.pid) return;
     d.el.removeEventListener('pointermove', onMove); d.el.removeEventListener('pointerup', onUp); d.el.removeEventListener('pointercancel', onUp);
-    d.el.classList.remove('drag');
+    d.el.classList.remove('drag'); clearTimeout(d.hold);
     st.drag = null;
     const s = (o.stickers() || []).find(x => x.id === d.id); if (!s) return;
     if (d.moved && e.type === 'pointerup') put(Object.assign({}, s, { x: d.nx, y: d.ny }));
-    else if (!d.moved) { st.sel = st.sel === s.id ? '' : s.id; paint(true); paintSk(); }
+    else if (!d.moved) { if (!d.held) { st.sel = s.id; paint(true); paintSk(); } }   // a picked sticker stays picked (#538 job 2)
     else paint(true);
   }
 
   // ── The DM's Stickers panel ──────────────────────────────────────────────────────────────────────────
   async function put(s) {
-    try { const r = await send('/api/board/sticker', { op: 'put', st: { id: s.id, s: s.s, x: s.x, y: s.y, w: s.w, r: s.r, fl: s.fl === true } }); o.take(r.board, r.fogged); }
+    try { const r = await send('/api/board/sticker', { op: 'put', st: Object.assign(s.id ? { id: s.id } : {}, { s: s.s, x: s.x, y: s.y, w: s.w, r: s.r, fl: s.fl === true }) }); o.take(r.board, r.fogged); }
     catch (e) { o.toast(errText(e), 'bad'); paint(true); }
   }
   async function addSticker(key) {
@@ -138,12 +140,16 @@
     st.sk.busy = false; paintSk(); paint(true);
   }
   function selected() { return (o.stickers() || []).find(s => s.id === st.sel) || null; }
-  async function act(what) {
-    const s = selected(); if (!s) return;
-    if (what === 'remove') {
-      try { const r = await send('/api/board/sticker', { op: 'del', id: s.id }); st.sel = ''; o.take(r.board, r.fogged); } catch (e) { o.toast(errText(e), 'bad'); }
+  const nameOf = s => s.s.slice(0, 2) === 'b:' ? NAMES[s.s.slice(2)] || '?' : '{{plain:board.stickers.ownNoName}}';
+  async function act(what, s) {
+    s = s || selected(); if (!s) return;
+    if (what === 'remove') {   // Undo puts it back (a new one in its place: the server's history doesn't hold stickers)
+      try { const r = await send('/api/board/sticker', { op: 'del', id: s.id }); if (st.sel === s.id) st.sel = ''; o.take(r.board, r.fogged);
+        if (window.BOARD && window.BOARD.menu) window.BOARD.menu.removed(nameOf(s), () => put({ s: s.s, x: s.x, y: s.y, w: s.w, r: s.r, fl: s.fl })); }
+      catch (e) { o.toast(errText(e), 'bad'); }
       paintSk(); return;
     }
+    if (what === 'duplicate') { await put({ s: s.s, x: s.x + 1, y: s.y + 1, w: s.w, r: s.r, fl: s.fl }); return; }
     const n = Object.assign({}, s);
     if (what === 'smaller') n.w = Math.max(0.5, Math.round((s.w - 0.5) * 10) / 10);
     if (what === 'bigger') n.w = Math.min(8, Math.round((s.w + 0.5) * 10) / 10);
@@ -157,10 +163,12 @@
   }
   async function upload(f) {
     if (!f || st.sk.busy) return;
-    if (f.size > TOO_BIG) { st.sk.msg = '{{plain:board.maps.tooBig}}'; paintSk(); return; }
     st.sk.busy = true; st.sk.msg = '{{plain:board.stickers.uploading}}'; paintSk();
     try {
-      const fd = new FormData(); fd.append('name', String(f.name || '').replace(/\.[a-z0-9]{2,5}$/i, '').slice(0, 40)); fd.append('file', f);
+      const name = String(f.name || '').replace(/\.[a-z0-9]{2,5}$/i, '').slice(0, 40);
+      f = await o.shrink(f);   // over 10 MB or 8 MP: shrunk here first (#538 job 4, web/board.js shrinkPic)
+      if (!f || f.size > 10 * 1024 * 1024) throw { status: 413 };
+      const fd = new FormData(); fd.append('name', name); fd.append('file', f);
       const r = await o.pb.send('/api/board/map/sticker', { method: 'POST', body: fd, requestKey: null });
       st.sk.msg = ''; st.sk.busy = false; await ownList(); if (r && r.id) await addSticker('u:' + r.id);
     } catch (e) { st.sk.msg = errText(e); }
@@ -297,6 +305,8 @@
     }
   }
   function onKey(e) {
+    // Delete or Backspace: the picked sticker (#538 job 2), not while typing
+    if ((e.key === 'Delete' || e.key === 'Backspace') && st.sk.open && st.sel && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) { e.preventDefault(); e.stopPropagation(); act('remove'); return; }
     if (e.key !== 'Escape') return;
     for (const w of ['sk', 'sc']) { const P = st[w], p = $(w === 'sk' ? '#bskpanel' : '#bscpanel');
       if (P.open && p && p.contains(document.activeElement)) { e.stopPropagation(); toggle(w, false); return; } }
@@ -309,13 +319,23 @@
     if (window.BOARD) window.BOARD.fx.on('draw', () => paint());
     paint();
     if (!o.isDm() || o.tablet) return;   // the tablet and players: the stickers only
+    // the right-click and long-press menu (#538 job 2): the topmost sticker under the pointer
+    if (window.BOARD && window.BOARD.menu) window.BOARD.menu.add(h => {
+      const s = (o.stickers() || []).slice().reverse().find(x => h.q.x >= x.x && h.q.y >= x.y && h.q.x <= x.x + x.w && h.q.y <= x.y + x.w);
+      if (!s || !window.BOARD.state().live) return null;
+      const go = w => () => { act(w, s); };
+      // Edit map (#538 job 3): the Stickers panel, this one picked
+      const edit = () => { const btn = $('#bskbtn'); if (btn && btn.getAttribute('aria-pressed') !== 'true') btn.click(); st.sel = s.id; paint(true); paintSk(); };
+      return { title: nameOf(s), edit, items: [['bigger', '{{plain:board.menu.bigger}}'], ['smaller', '{{plain:board.menu.smaller}}'], ['turn', '{{plain:board.stickers.turn}}'],
+        ['flip', '{{plain:board.stickers.flip}}'], ['duplicate', '{{plain:board.menu.duplicate}}'], ['remove', '{{plain:board.menu.remove}}']].map(([w, t]) => ({ t, run: go(w) })) };
+    });
     const dm = $('#bbar .bdm'); if (!dm) return;
     const mk = (id, act, emo, label) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'bb'; b.id = id; b.setAttribute('aria-pressed', 'false');
       b.dataset[act] = 'toggle'; b.innerHTML = '<span aria-hidden="true">' + emo + '</span><span class="blab">' + label + '</span>'; return b; };
     dm.insertBefore(mk('bscbtn', 'sc', '🎬', '{{board.scenes.button}}'), dm.querySelector('#block'));
     dm.insertBefore(mk('bskbtn', 'sk', '🧩', '{{board.stickers.button}}'), dm.querySelector('#block'));
     for (const [id, label] of [['bskpanel', '{{attr:board.stickers.title}}'], ['bscpanel', '{{attr:board.scenes.title}}']]) {
-      const p = document.createElement('section'); p.id = id; p.className = 'bpanel bscpanel'; p.hidden = true; p.setAttribute('aria-label', label); document.body.appendChild(p);
+      const p = document.createElement('section'); p.id = id; p.className = 'bpanel bscpanel'; p.hidden = true; p.setAttribute('aria-label', label); ($('#board') || document.body).appendChild(p);   // in #board, under the rail's flyouts (#538)
     }
     const file = document.createElement('input'); file.type = 'file'; file.id = 'bskfile'; file.accept = 'image/jpeg,image/png,image/webp'; file.hidden = true;
     file.addEventListener('change', () => { const f = file.files[0]; file.value = ''; upload(f); });
