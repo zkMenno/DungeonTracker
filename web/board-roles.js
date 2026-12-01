@@ -10,12 +10,15 @@
 //   • kindHtml / linksHtml / codmHtml: the parts of the board's 📺 panel: which kind of link to open (the DM and co-DM:
 //     a central screen or a spectator board for a stream), the asker's links with their screen, one End each (one
 //     screen a link, ended one by one), and the DM's co-DM pick (a seated player, or nobody).
+//   • The board link's shared parts (#525: they were copied in web/board.js and web/dm.js and drifted): linkState
+//     (a status answer onto the page's link state), qrLib and qrSvg (web/qrcode.js fetched once), and hhmm, one
+//     24-hour HH:MM for every time on both pages (Menno: no AM/PM, whatever the browser's language).
 //   • spectator(): a spectator board (a board link of kind "spectator", opened by the DM or co-DM) has no controls at
 //     all and a clean layout for OBS. Its background: ?bg=green, blue, magenta or transparent in the address (or the
 //     B key, which steps through them); the board's own colour otherwise. The server gives it the players' view only.
 (() => {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const hhmm = ms => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  const hhmm = at => { const d = new Date(+at); return isNaN(d) ? '' : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
   const SPECTATOR = 'spectator';
 
   // ── The Allow cards ───────────────────────────────────────────────────────────────────────────────────────────
@@ -83,6 +86,16 @@
       + (cur ? '<p class="small">' + esc('{{plain:board.roles.codmNow who=' + (cur.name || '?') + '}}') + '</p>' : '');
   }
 
+  // ── The board link's shared parts ─────────────────────────────────────────────────────────────────────────────
+  // L: the page's link state {on, code, until, screens}; r: POST /api/board/link/status's answer. The code shown goes
+  // once a screen is in or the link ended.
+  function linkState(L, r) { L.on = !!r.active; L.until = r.expires || L.until; L.screens = +r.tablets || 0; if (!L.on || L.screens) L.code = ''; }
+  let qrLoad = null;   // web/qrcode.js, fetched the first time a code is shown
+  const qrLib = () => qrLoad || (qrLoad = new Promise((ok, no) => { if (window.qrcode) return ok(); const sc = document.createElement('script'); sc.src = '/qrcode.js'; sc.onload = ok; sc.onerror = () => { qrLoad = null; no(); }; document.head.appendChild(sc); }));
+  // cell: 5 the board's tablet link, 6 the Join QR (#287) and the DM screen; fixed: drawn at its own size (the DM
+  // screen), else it fills its box (the board's panels)
+  const qrSvg = (text, cell, fixed) => { try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: cell || 5, margin: 2, scalable: !fixed }); } catch (_) { return ''; } };
+
   // ── The spectator board ───────────────────────────────────────────────────────────────────────────────────────
   const BGS = ['', 'green', 'blue', 'magenta', 'transparent'];
   function spectator() {
@@ -99,5 +112,5 @@
   }
   const isSpectatorRec = rec => !!(rec && rec.collectionName === 'board_guests' && rec.kind === SPECTATOR);
 
-  window.BoardRoles = { watch, kindHtml, linksHtml, codmHtml, spectator, isSpectatorRec, SPECTATOR };
+  window.BoardRoles = { watch, kindHtml, linksHtml, codmHtml, spectator, isSpectatorRec, SPECTATOR, linkState, qrLib, qrSvg, hhmm };
 })();

@@ -77,7 +77,7 @@ function ownAsk(spec, done, app, opt){
   ownOpen = el;
   // closes the entry, then hands over (and opens the next waiting one)
   const finish = then => {
-    document.removeEventListener('keydown', onKey, true); el.remove(); ownOpen = null;
+    document.removeEventListener('keydown', onKey, true); release(); el.remove(); ownOpen = null;
     const back = lastFocus && lastFocus !== document.body && lastFocus.isConnected ? lastFocus : document.querySelector('#dock .roll button.primary, #dock .roll button.done');
     if (back && back.focus) { try { back.focus({ preventScroll: true }); } catch (_) { /* gone meanwhile */ } }
     then();
@@ -92,19 +92,13 @@ function ownAsk(spec, done, app, opt){
     finish(() => { ownFx = true; try { done(ownResult(spec, boxes, vals)); } finally { ownFx = false; } });
   };
   const roll = () => finish(app);
-  // A modal box (aria-modal): Tab and Shift+Tab go round its own controls; focus that ended up outside comes back in.
-  // Keys typed inside stay inside (the sheet's own shortcuts never see digits typed here): Enter in a box uses the
-  // numbers, Escape lets the app roll; typing itself still works (no preventDefault on other keys). Keys aimed
-  // elsewhere aren't the box's business (Enter on a page button never submits it).
-  const focusables = () => [...el.querySelectorAll('input, button')];
+  // A modal box (aria-modal): Escape lets the app roll, Tab stays inside (modalKeys, §17). Keys typed inside stay
+  // inside (the sheet's own shortcuts never see digits typed here): Enter in a box uses the numbers; typing itself
+  // still works (no preventDefault on other keys). Keys aimed elsewhere aren't the box's business (Enter on a page
+  // button never submits it).
+  const release = modalKeys(el, () => roll());
   function onKey(e){
-    if (!el.isConnected) return;
-    const inside = e.target && el.contains(e.target);
-    if (e.key === 'Tab') { const f = focusables(), i = f.indexOf(document.activeElement);
-      if (!inside || (e.shiftKey && i <= 0) || (!e.shiftKey && i === f.length - 1)) { e.preventDefault(); e.stopPropagation(); (e.shiftKey ? f[f.length - 1] : f[0]).focus(); }
-      return; }
-    if (!inside) return;
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return roll(); }
+    if (!el.isConnected || !(e.target && el.contains(e.target)) || e.key === 'Tab' || e.key === 'Escape') return;
     if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.stopPropagation(); return submit(); }
     e.stopPropagation();
   }

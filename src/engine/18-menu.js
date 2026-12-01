@@ -197,7 +197,7 @@ function lookAskMaybe(){
   if (!K.own || !K.who) return; const o = K.own(); if (o.skin || o.asked) return;
   K.asked(); if (!K.own().asked) return;   // storage blocked: never ask (it couldn't remember the answer)
   if (document.querySelector('.modal') || (document.querySelector('#dock') || {}).childElementCount) return;   // something else is open: skip this time
-  const prev = document.activeElement, wrap = document.createElement('div');
+  const wrap = document.createElement('div');
   wrap.className = 'modal lookask'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', '{{plain:menu.theme.pickATheme}}');
   const paint = () => {
     const cur = K.skin(), mode = K.mode(), ML = {auto:'{{menu.theme.auto}}', light:'{{menu.theme.light}}', dark:'{{menu.theme.dark}}'};
@@ -208,8 +208,8 @@ function lookAskMaybe(){
       + '<div class="skinmode" role="group" aria-label="{{attr:menu.theme.lightOrDark}}">'+['auto','light','dark'].map(m => '<button data-i="mode" data-m="'+m+'" aria-pressed="'+(m===mode)+'">'+(m==='auto'?'🖥️ ':m==='light'?'☀️ ':'🌙 ')+ML[m]+'</button>').join('')+'</div>'
       + '<div class="mbtns"><button class="btn" data-i="close">{{menu.theme.notNow2}}</button></div></div>';
   };
-  const close = () => { document.removeEventListener('keydown', key, true); wrap.remove(); if (prev && prev.focus && prev.isConnected) try { prev.focus({preventScroll:true}); } catch(_){} };
-  const key = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  const release = modalKeys(wrap, () => close());   // Escape, Tab stays inside, focus back after
+  const close = () => { release(); wrap.remove(); };
   wrap.addEventListener('click', e => {
     if (e.target === wrap) return close();
     const b = e.target.closest('[data-i]'); if (!b) return;
@@ -217,7 +217,6 @@ function lookAskMaybe(){
     if (b.dataset.i === 'mode') { K.set(K.skin(), b.dataset.m); return paint(); }
     if (b.dataset.i === 'look') { const was = K.skin(); K.set(b.dataset.k, K.mode()); if (b.dataset.k !== was) location.reload(); else close(); }
   });
-  document.addEventListener('keydown', key, true);
   paint(); document.body.appendChild(wrap);
   try { wrap.querySelector('.skinopt.on, .skinopt').focus({preventScroll:true}); } catch(_){}
 }
@@ -232,6 +231,17 @@ function winOut(box, done){
   const rm = reduceMotion();
   const an = box.animate(rm ? [{opacity:1}, {opacity:0}] : [{opacity:1, transform:'translate(-50%,0) scale(1)'}, {opacity:0, transform:'translate(-50%,-10px) scale(.97)'}], {duration: rm ? 150 : 180, easing:EASE.out, fill:'forwards'});
   an.onfinish = () => { done(); an.cancel(); };
+}
+// Quick roll and the rest window close the same way (#525): a desktop window lifts out (winOut); on a phone, dir 'left'
+// or 'right' slides it out that way first (a swipe), then it folds up (foldShut); then done().
+function winSwipeOut(box, dir, done){
+  if (deskFine()) return winOut(box, done);
+  if ((dir === 'left' || dir === 'right') && !reduceMotion()) {
+    box.style.transition = 'transform .18s '+EASE.out+', opacity .18s '+EASE.out; box.style.transform = 'translateX('+(dir==='left'?'-':'')+'110%)'; box.style.opacity = '0';
+    box._swipe = setTimeout(() => foldShut(box, done), 170);
+    return;
+  }
+  foldShut(box, done);
 }
 // Opens or closes the ☰ menu. Opening closes the rest window, Quick roll and the HP drawer. Phones: it folds open
 // and shut (§4 foldOpen / foldShut); desktop: a window.

@@ -24,13 +24,7 @@ function openRollBox(){
 function closeRollBox(dir){
   const box = $('#rollbox'); if (!box || box.hidden) { rollBoxOpen = false; return paintRollBox(); }
   const done = () => { rollBoxOpen = false; box.style.transform = box.style.opacity = box.style.transition = ''; paintRollBox(); refocus('[data-act="rollflow"]'); };   // (focus back to the Roll tile, #215)
-  if (deskFine()) return winOut(box, done);
-  if ((dir === 'left' || dir === 'right') && !reduceMotion()) {
-    box.style.transition = 'transform .18s '+EASE.out+', opacity .18s '+EASE.out; box.style.transform = 'translateX('+(dir==='left'?'-':'')+'110%)'; box.style.opacity = '0';
-    box._swipe = setTimeout(() => foldShut(box, done), 170);
-    return;
-  }
-  foldShut(box, done);
+  winSwipeOut(box, dir, done);   // (§18)
 }
 // ── Sorting: the Stats tab's skills and Quick roll (Menno, 12 Nov, #79 #80) ───────────────────────────────────
 // One control for both, remembered per character (ui is per character): Sheet order (as D&D Beyond lists them), Name,

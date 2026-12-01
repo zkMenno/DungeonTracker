@@ -771,11 +771,9 @@ function askYes(title, text, yes, no) {
     const p = document.createElement('div'); p.className = 'donepop askpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true');
     p.setAttribute('aria-labelledby', 'asktitle'); p.setAttribute('aria-describedby', 'asktext');
     p.innerHTML = `<div class="donecard askcard"><b id="asktitle">${esc(title)}</b><span id="asktext">${esc(text)}</span><div class="row"><button class="btn" type="button" data-a="0">${no ? esc(no) : '{{home.account.cancel}}'}</button><button class="btn primary" type="button" data-a="1">${esc(yes)}</button></div></div>`;
-    const release = window.trapFocus ? window.trapFocus(p) : () => {};   // Tab stays inside; focus goes back after
-    const end = v => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key); release(); res(v); };
-    const key = e => { if (e.key === 'Escape') end(false); };
+    let v = false; const close = window.popup(p, () => res(v)), end = x => { v = x; close(); };   // Tab stays inside, Escape is no, focus goes back after
     p.onclick = e => { const b = e.target.closest('[data-a]'); if (b) end(b.dataset.a === '1'); else if (e.target === p) end(false); };
-    document.addEventListener('keydown', key); document.body.appendChild(p); requestAnimationFrame(() => p.classList.add('show')); p.querySelector('[data-a="0"]').focus();
+    p.querySelector('[data-a="0"]').focus();
   });
 }
 // Account tab → Help & feedback: the 🐞 box (web/feedback.js opens it for any [data-feedback])

@@ -48,7 +48,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const pl = await call(d, '/api/board/layout', { table: tid, place: [{ k: 'c', id: pip, x: 2, y: 3, sz: 1, sp: 6 }] });
   ok('the DM puts Pip on the map', pl.s === 200, pl);
   const pb = await a.context().newPage(); pb.setDefaultTimeout(30000); pb.errs = []; watch(pb, pb.errs);
+  const N = {}; pb.on('request', r => { const m = r.method() === 'GET' && r.url().match(/\/api\/collections\/(boards|board_maps)\/records/); if (m) N[m[1]] = (N[m[1]] || 0) + 1; });   // #525
   await pb.goto(B + '/board/' + tid); await ready(pb); await mapIn(pb); await pb.click('[data-act="fit"]');
+  ok('#525: Pip\'s board reads the maps once when it opens, and never the board record (the walls use the board\'s own)', N.board_maps === 1 && !N.boards, N);
   ok('players don\'t get the Walls button', !(await pb.isVisible('#bwallbtn')));
   await db.waitForSelector('#bwallbtn:not([hidden])');
 

@@ -60,7 +60,7 @@
   const sqPx = () => B.geom.sq;
   // a stroke's width in world px: a share of the square, and at least px on screen at today's zoom (a zoomed-out phone)
   const strokeW = (share, px) => Math.max(sqPx() * share, px / Math.max(0.05, B.view.get().z)).toFixed(1) + 'px';
-  const errText = e => (e && e.response && typeof e.response.message === 'string' && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
+  const errText = B.errText;   // the board's (#525)
   // my own mark's colour key, as the server works it out (server/board_live.go liveAccess)
   function myBy() {
     const s = S();

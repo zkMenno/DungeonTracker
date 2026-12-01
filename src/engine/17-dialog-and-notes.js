@@ -8,27 +8,34 @@
 //   paintRes, paintCoins, paintVitals, paintChanges, addedChanged, linkify, decorate (other sections, called later).
 //   Without a db, notes stay on this device.
 // ── Confirm dialog ─────────────────────────────────────────────────────────────────────────────────────────
+// modalKeys(wrap, onEscape) → release(): a sheet window's keyboard (aria-modal; #525: copied by hand into two windows
+// and missing from five). Escape calls onEscape (the window decides: close, or a step back); Tab and Shift+Tab go round
+// the window's own controls, and focus that ended up outside comes back in (#314). release() stops it and puts the
+// focus back where it was when the window opened.
+function modalKeys(wrap, onEscape){
+  const prev = document.activeElement;
+  const key = e => { if (e.key === 'Escape') { e.stopPropagation(); onEscape(); return; }
+    if (e.key !== 'Tab') return;
+    const f = [...wrap.querySelectorAll('button, input, textarea, select, a[href], [tabindex]:not([tabindex="-1"])')].filter(x => !x.disabled && x.getClientRects().length);
+    if (!f.length) return;
+    const i = f.indexOf(document.activeElement), inside = wrap.contains(document.activeElement);
+    if (!inside || (e.shiftKey && i <= 0) || (!e.shiftKey && i === f.length - 1)) { e.preventDefault(); e.stopPropagation(); (e.shiftKey ? f[f.length - 1] : f[0]).focus(); } };
+  document.addEventListener('keydown', key, true);
+  return () => { document.removeEventListener('keydown', key, true); if (prev && prev.focus && prev.isConnected) try { prev.focus({ preventScroll: true }); } catch (_) {} };
+}
 // Asks a yes/no question; resolves true for OK, false for Cancel, Escape or a click outside. title and body are HTML
 // (callers escape data); body without a leading tag is wrapped in <p>. danger === false makes OK a plain primary
 // button. no: the Cancel label (default a plain "Cancel", never the look's word: a way out of Delete or Overwrite must read plainly, #85). read(wrap): optional, called just before the dialog closes, to
 // pick up what was typed in it. Focus returns to where it was.
 function confirmBox(title, body, ok, danger, read, no){
   return new Promise(res => {
-    const prev = document.activeElement;
     // .confirm: a click in it never counts as a click outside the desktop window it was opened from (§4)
     const wrap = document.createElement('div'); wrap.className = 'modal confirm'; wrap.setAttribute('role','alertdialog'); wrap.setAttribute('aria-modal','true'); wrap.setAttribute('aria-labelledby','mtitle');
     wrap.innerHTML = '<div class="mbox"><h3 id="mtitle">'+title+'</h3>'+(body?(body[0]==='<'?body:'<p>'+body+'</p>'):'')+'<div class="mbtns"><button class="btn" data-m="0">'+(no||'{{sheet.words.cancel}}')+'</button><button class="btn '+(danger===false?'primary':'danger solid')+'" data-m="1">'+ok+'</button></div></div>';
-    const done = v => { if (read) try { read(wrap); } catch(_){} document.removeEventListener('keydown', key, true); wrap.remove(); if (prev && prev.focus && prev.isConnected) try{ prev.focus({preventScroll:true}); }catch(_){} res(v); };
-    // Escape cancels; Tab and Shift+Tab go round the box's own controls, and focus that ended up outside comes back in
-    // (aria-modal, #314: the trap copied from §6c's own-dice box)
-    const key = e => { if (e.key === 'Escape') { e.stopPropagation(); done(false); return; }
-      if (e.key !== 'Tab') return;
-      const f = [...wrap.querySelectorAll('button, input, textarea, select, a[href], [tabindex]:not([tabindex="-1"])')].filter(x => !x.disabled && x.getClientRects().length);
-      if (!f.length) return;
-      const i = f.indexOf(document.activeElement), inside = wrap.contains(document.activeElement);
-      if (!inside || (e.shiftKey && i <= 0) || (!e.shiftKey && i === f.length - 1)) { e.preventDefault(); e.stopPropagation(); (e.shiftKey ? f[f.length - 1] : f[0]).focus(); } };
+    // Escape cancels; Tab stays inside (modalKeys)
+    const release = modalKeys(wrap, () => done(false));
+    const done = v => { if (read) try { read(wrap); } catch(_){} release(); wrap.remove(); res(v); };
     wrap.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) done(b.dataset.m === '1'); else if (e.target === wrap) done(false); });
-    document.addEventListener('keydown', key, true);
     document.body.appendChild(wrap); wrap.querySelector('[data-m="0"]').focus({preventScroll:true});
   });
 }

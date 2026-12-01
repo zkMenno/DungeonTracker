@@ -44,6 +44,10 @@ const sent = () => p.waitForFunction(() => !window.unsentChanges().count, null, 
   await p.waitForSelector('.lookask', { timeout: 5000 }).catch(() => {});
   ok('a new player sees "Pick a theme" on their first sheet', !!(await p.$('.lookask')));
   ok('it lists every look and light / dark / auto', await p.evaluate(() => document.querySelectorAll('.lookask .skinopt').length === window.Skin.list.length && document.querySelectorAll('.lookask [data-i=mode]').length === 3));
+  const tabStays = async (p, sel) => { const n = await p.$$eval(sel + ' button, ' + sel + ' input, ' + sel + ' select, ' + sel + ' textarea, ' + sel + ' a[href]', l => l.length) + 2;   // round once, and past the ends
+    for (const back of [false, true]) for (let i = 0; i < n; i++) { await p.keyboard.press(back ? 'Shift+Tab' : 'Tab');
+    if (!await p.evaluate(s => { const w = document.querySelector(s); return !!w && w.contains(document.activeElement); }, sel)) return false; } return true; };   // #525
+  ok('#525: Tab and Shift+Tab stay inside "Pick a theme"', await tabStays(p, '.lookask'));
   await p.click('.lookask [data-i=mode][data-m=dark]'); ok('light/dark applies at once', await p.evaluate(() => document.documentElement.dataset.theme === 'dark'));
   await p.click('.lookask .mbtns [data-i=close]'); ok('"Not now" closes it', !(await p.$('.lookask')));
   ok('…and the choice is saved for this character, not the device', await p.evaluate(() => JSON.parse(localStorage.getItem('dt-look-900000002')).mode === 'dark' && !localStorage.getItem('dt-mode')));

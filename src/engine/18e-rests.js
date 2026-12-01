@@ -30,13 +30,7 @@ function closeRest(dir){
   const box = $('#restbox'); if (!box || box.hidden) { restMode = null; restLog = []; return paintRest(); }
   // (focus that was inside the box goes back to the Rest button: Escape left a keyboard player on the page itself, #215)
   const done = () => { restMode = null; restLog = []; box.style.transform = box.style.opacity = box.style.transition = ''; paintRest(); refocus('#restbtn'); };
-  if (deskFine()) return winOut(box, done);   // desktop window: fade and lift out, the reverse of how it came in
-  if ((dir === 'left' || dir === 'right') && !reduceMotion()) {
-    box.style.transition = 'transform .18s '+EASE.out+', opacity .18s '+EASE.out; box.style.transform = 'translateX('+(dir==='left'?'-':'')+'110%)'; box.style.opacity = '0';
-    box._swipe = setTimeout(() => foldShut(box, done), 170);
-    return;
-  }
-  foldShut(box, done);
+  winSwipeOut(box, dir, done);   // (§18)
 }
 // ── Rests ──────────────────────────────────────────────────────────────────────────────────────────────────
 // hit dice left for a class

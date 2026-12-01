@@ -15,7 +15,7 @@
 //     creature's initial and copy number (data-mini on each token, set by board.js), portraits optional. Fog, spell
 //     areas, pings, the reach ring and the active highlight still show. board.js already keeps the screen awake.
 //   • Leaving puts back the view from before (position, zoom, no turn).
-// Uses only window.BOARD (geom, view, fx, state, toast). Styles: web/board-minis.css. Texts: src/text/board.json minis.
+// Uses only window.BOARD (geom, view, fx, state, toast); window.BoardMinis.mount() is called by board.js when ready. Styles: web/board-minis.css. Texts: src/text/board.json minis.
 // The maths is plain functions at the bottom, tested by tools/test/board-minis.js.
 (() => {
   'use strict';
@@ -112,9 +112,9 @@
     B.fx.on('turn', () => followActive(true));
     B.fx.on('move', d => { const s = B.state(); if (d && s.turn && s.turn.active === d.id) followActive(true); });
     paint();
-    // a table screen that reloads stays in minis mode, once the board has read everything and put its own view back
-    if (cfg.on && cfg.pxcm > 0) { const go = () => { if (!document.body.classList.contains('ready')) return false; if (allowed()) enter(); else { cfg.on = false; save(); } return true; };
-      if (!go()) { const t = setInterval(() => { if (go()) clearInterval(t); }, 100); setTimeout(() => clearInterval(t), 60000); } }
+    // a table screen that reloads stays in minis mode (board.js mounts this once it has read everything and put its
+    // own view back)
+    if (cfg.on && cfg.pxcm > 0) { if (allowed()) enter(); else { cfg.on = false; save(); } }
     return true;
   }
   const sw = (id, on, lab) => '<label class="bminisw"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '><span>' + lab + '</span></label>';
@@ -207,6 +207,6 @@
   }
   function closeCal() { const d = $('#bminical'); if (d) d.remove(); cal = null; }
 
-  // the board mounts its bar once the table is read
-  if (!mount()) { const t = setInterval(() => { if (mount()) clearInterval(t); }, 200); setTimeout(() => clearInterval(t), 30000); }
+  // board.js mounts it once the board is ready (#525: it polled for the bar every 200 ms and for ready every 100 ms)
+  window.BoardMinis = Object.freeze({ mount });
 })();

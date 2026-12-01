@@ -128,7 +128,19 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     await sp.screenshot({ path: watch.shot('boardroles-spectator-390.png') });
     ok('spectator at 390: still no controls', !(await vis(sp, '#bbar')) && !(await vis(sp, '.bback')));
 
-    for (const [n, p] of [['the DM', d], ['Pip', a], ['Corwin', c], ['the screen', tab], ['the spectator', sp]]) ok('no errors on ' + n + '\'s pages', !p.errs.length, p.errs.slice(0, 5));
+    // ── One end time on both pages (#525): the DM's link read in en-US on the board's 📺 panel and on the DM screen ──
+    const us = await b.newContext({ storageState: await d.ctx.storageState(), extraHTTPHeaders: watch.OWN, viewport: { width: 1280, height: 800 }, locale: 'en-US' });
+    const u = await us.newPage(); u.errs = []; watch(u, u.errs);
+    const endTime = s => (String(s).match(/\d{1,2}:\d{2}(\s?[AP]M)?/i) || [''])[0];
+    await u.goto(B + '/board/' + tid); await ready(u);
+    await u.click('#btabbtn'); await u.waitForSelector('#bpanel:not([hidden]) [data-act="linkend"]');
+    const onBoard = endTime(await u.innerText('#bpanel'));
+    await u.goto(B + '/dm.html'); await u.waitForSelector('#dmboard [id="dmblinkend"]', { state: 'attached', timeout: 15000 });
+    const onDm = endTime(await u.textContent('#dmboard'));
+    ok('the link\'s end time reads the same on the board and the DM screen, 24-hour in en-US too', !!onBoard && onBoard === onDm && !/[AP]M/i.test(onBoard), [onBoard, onDm]);
+    await us.close();
+
+    for (const [n, p] of [['the DM', d], ['Pip', a], ['Corwin', c], ['the screen', tab], ['the spectator', sp], ['the DM in en-US', u]]) ok('no errors on ' + n + '\'s pages', !p.errs.length, p.errs.slice(0, 5));
   } catch (e) { process.exitCode = 1; console.log('FAIL crashed: ' + (e && e.stack || e)); }
   finally { await b.close(); }
 })();

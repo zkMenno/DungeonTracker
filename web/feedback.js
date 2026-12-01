@@ -41,11 +41,7 @@
       <div class="fbrow"><button type="button" class="btn fbcancel">{{common.feedback.cancel}}</button><button type="submit" class="btn primary fbsend">{{common.feedback.send}} <span aria-hidden="true">→</span></button></div>
       <p class="fbmailto">{{common.feedback.orEmail}}</p>
     </form>`;
-    // closes with a fade, then removes the dialog and its Escape listener
-    const release = window.trapFocus ? window.trapFocus(p) : () => {};   // Tab stays inside; focus goes back on close
-    const close = () => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key, true); release(); };
-    // Escape closes
-    const key = e => { if (e.key === 'Escape') close(); };
+    const close = window.popup(p);   // Tab stays inside, Escape closes, focus goes back on close (web/sw-register.js)
     // shows an error line under the form (empty text hides it)
     const err = t => { const e = p.querySelector('.fberr'); e.textContent = t || ''; e.hidden = !t; };
     // Screenshots (signed in only): at most 3, each shrunk before it's kept; a thumbnail with a × per picture
@@ -112,8 +108,7 @@
         err(x instanceof TypeError ? (navigator.onLine ? '{{plain:common.feedback.cantReach}}' : '{{plain:common.feedback.youReOfflineTry}}') : x.message);
       }
     });
-    document.addEventListener('keydown', key, true); document.body.appendChild(p);   // (capture: a menu that opened it can't swallow Escape)
-    requestAnimationFrame(() => p.classList.add('show')); setTimeout(() => p.querySelector('#fbtext').focus(), 50);
+    setTimeout(() => p.querySelector('#fbtext').focus(), 50);
   }
   window.openFeedback = openFeedback;
   // shrinkShot: a screenshot made smaller before it's sent: at most 2,000 px on its longest side (as the server keeps
@@ -153,13 +148,10 @@
       <p class="fbsub">{{common.donate.pick}}</p>
       <div class="dnlist">${WAYS.map(([href, e, t, sub]) => `<a class="dnway" href="${href}" target="_blank" rel="noopener"><span class="dnico" aria-hidden="true">${e}</span><span class="dntxt"><b>${t}</b><span>${sub}</span></span><span class="dngo" aria-hidden="true">→</span></a>`).join('')}</div>
       <p class="dnthanks">{{common.donate.thanks}}</p></div>`;
-    const release = window.trapFocus ? window.trapFocus(p) : () => {};   // Tab stays inside; focus goes back on close
-    const close = () => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key, true); release(); };
-    const key = e => { if (e.key === 'Escape') close(); };
+    const close = window.popup(p);   // Tab stays inside, Escape closes, focus goes back on close
     // the backdrop and × close; choosing a way opens it in a new tab and closes the dialog
     p.addEventListener('click', e => { if (e.target === p || e.target.closest('.fbx')) return close(); if (e.target.closest('.dnway')) setTimeout(close, 150); });
-    document.addEventListener('keydown', key, true); document.body.appendChild(p);   // (capture: a menu that opened it can't swallow Escape)
-    requestAnimationFrame(() => p.classList.add('show')); setTimeout(() => { const a = p.querySelector('.dnway'); if (a) a.focus(); }, 50);
+    setTimeout(() => { const a = p.querySelector('.dnway'); if (a) a.focus(); }, 50);
   }
   window.openDonate = openDonate;
 
@@ -199,12 +191,9 @@
       <p class="fbsub">{{common.install.text}}${ONLY_SHORTCUT.test(kind) ? '' : ' {{common.install.textApp}}'}</p>${note ? '<p class="fbsub innote">' + note + '</p>' : ''}
       <ol class="insteps">${steps}</ol>${kind === 'ios' ? '<p class="fbsub">{{common.install.iosBraveHint}}</p>' : ''}
       <div class="fbrow"><button type="button" class="btn primary inok">{{common.install.ok}}</button></div></div>`;
-    const release = window.trapFocus ? window.trapFocus(p) : () => {};
-    const close = () => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key, true); release(); };
-    const key = e => { if (e.key === 'Escape') close(); };
+    const close = window.popup(p);
     p.addEventListener('click', e => { if (e.target === p || e.target.closest('.fbx,.inok')) close(); });
-    document.addEventListener('keydown', key, true); document.body.appendChild(p);   // (capture: a menu that opened it can't swallow Escape)
-    requestAnimationFrame(() => p.classList.add('show')); setTimeout(() => { const b = p.querySelector('.inok'); if (b) b.focus(); }, 50);
+    setTimeout(() => { const b = p.querySelector('.inok'); if (b) b.focus(); }, 50);
   }
   window.openInstall = openInstall;
   document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-install]'); if (t) { e.preventDefault(); openInstall(); } });
