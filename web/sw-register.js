@@ -382,19 +382,18 @@ window.popup = (el, onClose) => {
 // follow(pb, collection, id, o) → stop(). o.on(e): each realtime event; o.read(alive): reads the record now (its
 // promise resolves false when the read failed), at the start (not when o.have: it came with the page a moment ago),
 // after a first subscribe that needed retries, and after every reconnect, since PocketBase resubscribes by itself but
-// misses what happened meanwhile. Not on the first connect when the start read already answered: the SDK calls
-// PB_CONNECT listeners then too, which read everything twice on open (a page opened offline still reads then).
+// misses what happened meanwhile. Not on the first connect, unless the start read failed: the SDK calls PB_CONNECT
+// listeners then too, which read everything twice on open (a page opened offline still reads then).
 // alive() is false once stopped (an answer that comes back later is dropped). o.fields: only those fields in the
 // events. A first subscribe that fails (a flaky connection) is tried again after 1, 2, 4… s, six times (about a minute).
 window.follow = (pb, coll, id, o) => {
-  let live = true, tries = 0, un = null, fresh = !!o.have, first = !pb.realtime.isConnected;   // first: the coming connect is the start
-  const alive = () => live;
-  const read = () => { if (live) Promise.resolve(o.read(alive)).then(ok => { if (ok !== false) fresh = true; }); };
+  let live = true, tries = 0, un = null, first = !pb.realtime.isConnected;   // first: the coming connect is the start
+  const alive = () => live, read = () => (live ? Promise.resolve(o.read(alive)) : Promise.resolve());
   const sub = () => pb.collection(coll).subscribe(id, e => { if (live) o.on(e); }, o.fields ? { fields: o.fields } : undefined)
     .then(f => { if (live) { un = f; if (tries) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
-  if (!o.have) read();
+  const start = o.have ? Promise.resolve() : read();   // the start read (its answer, false when it failed)
   sub();
-  const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (first) { first = false; if (fresh) return; } read(); }).catch(() => null);
+  const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (!first) return read(); first = false; start.then(ok => { if (ok === false) read(); }); }).catch(() => null);
   return () => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); };
 };
 
