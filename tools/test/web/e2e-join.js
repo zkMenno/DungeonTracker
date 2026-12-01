@@ -65,8 +65,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   ok('1. … with Kestra seated', (await seats(tid)).includes(one.chars[0].id));
   await p1.waitForSelector('#bbar'); await p1.waitForFunction(() => document.body.classList.contains('ready'));
   // the board's Join QR: /map?code=<the code>, the code written under it
-  ok('the board shows its Join QR button to a seated player', await p1.isVisible('#bjoinbtn'));
-  await p1.click('#bjoinbtn'); await p1.waitForSelector('#bpanel .bjqr svg');
+  ok('the board shows its Join QR button to a seated player', await watch.toolShown(p1, '#bjoinbtn'));
+  await watch.tool(p1, '#bjoinbtn'); await p1.waitForSelector('#bpanel .bjqr svg');
   ok('the board\'s Join QR opens /map?code=<code> and shows the code', await qrIs(p1, '.bjqr', B + '/map?code=' + encodeURIComponent(code), true) && await p1.textContent('.bjcode code') === code);
   await shot(p1, 'board-panel');
 
@@ -156,7 +156,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await pc.goto(B + '/map?code=' + encodeURIComponent(CC));
   ok('campaign QR: a verified player of that campaign goes straight onto its board', await onBoard(pc, CT));
   await pc.waitForSelector('#bbar'); await pc.waitForFunction(() => document.body.classList.contains('ready'));
-  await pc.click('#bjoinbtn'); await pc.waitForSelector('#bpanel .bjqr svg');
+  await watch.tool(pc, '#bjoinbtn'); await pc.waitForSelector('#bpanel .bjqr svg');
   ok('a campaign board\'s Join QR carries its join code, written under it', await qrIs(pc, '.bjqr', B + '/map?code=' + encodeURIComponent(CC), true) && await pc.textContent('.bjcode code') === CC);
   // Pip is in the campaign but not verified: one candidate, so no picker, and seated anyway (Menno, 19 Nov)
   const pip = await account('jpip', [900000002, 900000003]);

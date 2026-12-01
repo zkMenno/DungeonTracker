@@ -102,7 +102,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await pb.click('#bpop [data-act="size"][data-n="2"]');
   const pipBig = await db.waitForFunction(id => { const s = window.BOARD.state().tokens.find(x => x.id === id); return s && s.sz === 2; }, pip.id, { timeout: 4000 }).then(() => true).catch(() => false);
   ok('…Large reaches the DM\'s board', pipBig, await at(db, pip.id));
-  await pb.click('[data-act="closepop"]'); await pb.click('[data-act="all"]'); await still(pb);   // (the view followed Pip: everything back in view)
+  await pb.click('[data-act="closepop"]'); await watch.tool(pb, '[data-act="all"]'); await still(pb);   // (the view followed Pip: everything back in view)
   await pb.click(sel('btgob1')); await pb.waitForSelector('#bpop:not([hidden])');
   ok('…but not on an enemy\'s', !(await pb.$('#bpop [data-act="size"]')));
   await pb.click('[data-act="closepop"]');
@@ -115,7 +115,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // ── Multi-select on the DM's board: Shift and a click, a drag, one Undo ──
   await part('multi-select', async () => {
   const before = { gob: await at(db, 'btgob1'), wolf: await at(db, 'btwolf'), boss: await at(db, 'btboss') };
-  await db.click('[data-act="all"]'); await still(db);
+  await watch.tool(db, '[data-act="all"]'); await still(db);
   for (const id of ['btgob1', 'btwolf', 'btboss']) await db.click(sel(id), { modifiers: ['Shift'] });
   ok('three tokens picked, and the bar says so', (await db.$$('.btok.sel')).length === 3 && /3 picked/.test(await db.innerText('#bsel')), await db.innerText('#bsel').catch(() => ''));
   await still(db); await db.screenshot({ path: watch.shot('boardtokens-dm-picked-1280.png') });

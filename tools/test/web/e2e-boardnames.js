@@ -135,7 +135,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   for (const [p, name, size] of [[d, 'dm-1280', { width: 1280, height: 800 }], [a, 'phone-390', { width: 390, height: 844 }]]) {
     for (const scheme of ['light', 'dark']) {
       await p.setViewportSize(size); await p.evaluate(m => localStorage.setItem('dt-mode', m), scheme); await p.reload(); await ready(p); await settled(p);
-      await p.click('[data-act="all"]'); await settled(p);
+      await watch.tool(p, '[data-act="all"]'); await settled(p);
       const f2 = watch.shot('boardnames-' + name + '-' + scheme + '.png'); await p.screenshot({ path: f2 }); shots.push(f2);
     }
   }
