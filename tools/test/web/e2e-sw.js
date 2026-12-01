@@ -148,14 +148,17 @@ const swOf = dir => { const s = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8')
     const lazy = ['/engine/dice3d.js', '/engine/sounds.js', '/engine/dice-maker.js'];
     { const c4 = (await cached(q))['sheets-' + swB.version] || []; ok('on-demand parts: saved once used', lazy.every(f => c4.includes(f)), lazy.filter(f => !c4.includes(f))); }
     root = C; await q.reload();
-    for (let i = 0; i < 40 && (await q.evaluate(() => caches.keys())).join() !== 'sheets-' + swC.version; i++) await q.waitForTimeout(500);
+    for (let i = 0; i < 120 && (await q.evaluate(() => caches.keys())).join() !== 'sheets-' + swC.version; i++) await q.waitForTimeout(500);
+    { const k = await q.evaluate(() => caches.keys()); ok('build C: the update installed', k.join() === 'sheets-' + swC.version, k); }
     await q.waitForTimeout(1000); await ctx2.setOffline(true); gone = true;
     await q.reload().catch(() => {});
     await q.waitForFunction(() => typeof engineLoad === 'function' && !!document.querySelector('#vitals .tile, #vitals > *'), null, { timeout: 30000 }).catch(() => {});
-    const off = await q.evaluate(async files => { if (typeof engineLoad !== 'function') return { sheet: 'did not open offline' }; const got = await Promise.all(files.map(f => engineLoad(f).then(() => true, () => false)));
-      const texts = await Promise.all(files.map(f => fetch(window.withV(f)).then(r => r.text(), () => '')));
-      await openDiceMaker(); return { got, newCopies: texts.map(t => t.includes('/* build C */')), d3: typeof d3Lights === 'function', synth: typeof sndPlayType === 'function', maker: !!MAKER }; }, lazy);
-    ok('…after an update, offline: the new 3D dice, sounds and dice maker code loads (from the saved copy)', off.got.every(Boolean) && off.newCopies.every(Boolean) && off.d3 && off.synth && off.maker, off);
+    const off = await q.evaluate(async files => { if (typeof engineLoad !== 'function') return { sheet: 'did not open offline' };
+      const cap = (pr, v) => Promise.race([pr, new Promise(r => setTimeout(() => r(v), 10000))]);   // a hang is a FAIL, not a stuck run
+      const got = await Promise.all(files.map(f => cap(engineLoad(f).then(() => true, () => false), 'hung')));
+      const texts = await Promise.all(files.map(f => cap(fetch(window.withV(f)).then(r => r.text(), () => ''), 'hung')));
+      await cap(openDiceMaker(), 'hung'); return { got, newCopies: texts.map(t => t.includes('/* build C */')), d3: typeof d3Lights === 'function', synth: typeof sndPlayType === 'function', maker: !!MAKER }; }, lazy);
+    ok('…after an update, offline: the new 3D dice, sounds and dice maker code loads (from the saved copy)', off.got.every(g => g === true) && off.newCopies.every(Boolean) && off.d3 && off.synth && off.maker, off);
     await ctx2.close();
   } finally {
     await b.close(); server.close(); fs.rmSync(tmp, { recursive: true, force: true });
