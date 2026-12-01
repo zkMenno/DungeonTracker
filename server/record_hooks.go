@@ -36,7 +36,9 @@ func enrichCharacter(e *core.RecordEnrichEvent) error {
 	if info != nil && info.Auth != nil {
 		me = info.Auth.Id
 	}
-	if me == "" { // a signed-out visitor of a Public sheet (#548): no account or campaign ids from a link
+	// a signed-out visitor of a Public sheet (#548): no account or campaign ids in the answer. Tidiness, not a lock: a
+	// filter on them still works, and anyone signed in sees both anyway (review of #548).
+	if me == "" {
 		e.Record.Hide("owner", "campaign")
 	}
 	if e.Record.GetString("owner") != me || me == "" {

@@ -3,13 +3,26 @@
 package main
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
 
 func TestPublicReadCounted(t *testing.T) {
+	// what FindCachedCollectionByNameOrId gives: a name in any case, or an id
+	find := func(s string) string {
+		switch strings.ToLower(s) {
+		case "characters", "pbc_chars":
+			return "characters"
+		case "play", "notes", "tables":
+			return strings.ToLower(s)
+		case "pbc_tables":
+			return "tables"
+		}
+		return ""
+	}
 	for _, c := range []struct {
-		method, path string
+		method, path   string
 		signedIn, want bool
 	}{
 		{"GET", "/api/collections/characters/records", false, true},
@@ -21,8 +34,11 @@ func TestPublicReadCounted(t *testing.T) {
 		{"GET", "/api/collections/tables/records", false, false},
 		{"GET", "/api/collections/characters/recordsx", false, false},
 		{"GET", "/api/health", false, false},
+		{"GET", "/api/collections/CHARACTERS/records", false, true},  // PocketBase takes any case (#548 review)
+		{"GET", "/api/collections/pbc_chars/records/x", false, true}, // …or the collection's id
+		{"GET", "/api/collections/pbc_tables/records", false, false},
 	} {
-		if got := publicReadCounted(c.method, c.path, c.signedIn); got != c.want {
+		if got := publicReadCounted(c.method, c.path, c.signedIn, find); got != c.want {
 			t.Errorf("%s %s signedIn=%v: %v, want %v", c.method, c.path, c.signedIn, got, c.want)
 		}
 	}

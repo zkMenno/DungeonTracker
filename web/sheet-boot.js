@@ -47,8 +47,9 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
   const quick = ms => ({ requestKey: null, signal: timeout(ms) });
   // A visitor who isn't signed in may look at a Public sheet by its link, /<username>/<id> (#548, Menno 1 Dec 2026):
   // read-only, as the server's rules allow (anything else answers 404: notShared below). Your own /<id> and ?copy=1
-  // (a copy is made only once signed in) still go to sign in first.
-  const visitor = !pb.authStore.isValid && /^\/[a-z0-9_-]{3,20}\/\d{4,12}\/?$/.test(location.pathname) && new URLSearchParams(location.search).get('copy') !== '1';
+  // (a copy is made only once signed in) still go to sign in first, and so does a saved login that ran out: that is
+  // a player, maybe on their own sheet, not a visitor (review of #548).
+  const visitor = !pb.authStore.token && /^\/[a-z0-9_-]{3,20}\/\d{4,12}\/?$/.test(location.pathname) && new URLSearchParams(location.search).get('copy') !== '1';
   if (!pb.authStore.isValid && navigator.onLine && !visitor) { location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return; }
   // The login check (authRefresh) and the character lookup (findSheet, below) go out together: one round trip less
   // before the sheet shows (speed review, 8 Nov 2026: ~0.3 s on a phone's connection). The lookup uses the saved

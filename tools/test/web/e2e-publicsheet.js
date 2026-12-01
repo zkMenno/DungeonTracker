@@ -3,7 +3,8 @@
 // connection), with no Notes tab and a "Make your own copy" link; nothing is written, nothing reads D&D Beyond (no
 // /api/ddb request) and no uploaded picture is asked for. A Private or Campaign only sheet answers "isn't shared
 // publicly" with Sign in. "Make your own copy" goes to sign-in first, then opens the same private copy a signed-in
-// viewer gets, which offers no Verify (a copy lives only on that device). Screenshots: phone dark, laptop light.
+// viewer gets, which offers no Verify (a copy lives only on that device). A saved login that ran out goes to sign in
+// (it's a player, not a visitor). Screenshots: phone dark, laptop light.
 // Run: node tools/test/web/e2e-publicsheet.js [server URL] (default http://127.0.0.1:8090), or bash tools/verify.sh
 // e2e-publicsheet. Uses fresh email addresses each run; Corwin (900000001) from the saved D&D Beyond answers.
 const { chromium } = require('playwright'), watch = require('./watch');
@@ -37,7 +38,7 @@ const api = async (path, opt = {}) => (await fetch(B + path, { ...opt, headers: 
       ok('…no Notes tab, and no note of the owner\'s anywhere in the page', await v.evaluate(() => !document.querySelector('.tab[data-tab="notes"]') && !document.body.textContent.includes('Owner only plan')));
       const bar = await v.textContent('.viewbar').catch(() => '');
       ok('…the bar says it\'s Public and offers "Make your own copy"', /Public sheet/.test(bar) && /Make your own copy/.test(bar) && !!(await v.$('.viewbar a[href="?copy=1"]')), bar);
-      await v.evaluate(() => { S.hp = 1; save(); }); await v.waitForTimeout(1200);
+      await v.evaluate(() => { S.hp = 1; save(); }); await watch.until(v, () => !remoteTimer && !pushing);
       const srv = await api('/api/collections/play/records?filter=' + encodeURIComponent("character='" + cid + "'"), { headers: { Authorization: htok } });
       ok('…a change tried from the page reaches nothing (the server still has 17)', srv.items && srv.items[0] && srv.items[0].state.hp === 17, srv.items && srv.items[0] && srv.items[0].state.hp);
       ok('…every API request is a read of the sheet or its tracker: no write, no D&D Beyond, no live connection, no picture token',
@@ -61,13 +62,20 @@ const api = async (path, opt = {}) => (await fetch(B + path, { ...opt, headers: 
       ok('"Make your own copy" goes to sign-in first, coming back to the copy', decodeURIComponent(new URL(v.url()).search) === '?next=' + path + '?copy=1', v.url());
       await watch.signUp(v, B, 'pubvisitor' + t + '@example.test');
       await v.goto(B + path + '?copy=1'); await v.waitForSelector('.copybar'); await watch.until(v, () => typeof DB !== 'undefined' && DB === null && !VIEW);
-      await v.waitForTimeout(800);
+      await watch.still(v);
       ok('…once signed in, the copy opens (not read-only, on this device only)', await v.evaluate(() => !VIEW && DB === null && !!window.SHEET.copy));
       ok('…and offers no Verify', await v.evaluate(() => !document.querySelector('#verifynudge') && !/\bVerify\b/.test(document.querySelector('.copybar').textContent)));
       ok('no page errors or CSP blocks (copy)', !v.errs.length, v.errs);
     }
     await vc.close();
   }
+  // a saved login that ran out (a player back after 30 days, on their own Public sheet) is a player, not a visitor:
+  // off to sign in, as before #548 (review of #548: it opened read-only and dropped the sheet's copy on the device)
+  await h.goto(B + '/'); await h.evaluate(() => { const k = 'pocketbase_auth', a = JSON.parse(localStorage.getItem(k));
+    const b64 = o => btoa(JSON.stringify(o)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+    a.token = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ id: a.record.id, type: 'auth', exp: 1 }) + '.x'; localStorage.setItem(k, JSON.stringify(a)); });
+  await h.goto(B + path); await h.waitForURL(/\/\?next=/);
+  ok('an expired saved login on your own Public sheet goes to sign in, not to the visitor view', decodeURIComponent(new URL(h.url()).search) === '?next=' + path, h.url());
   ok('no page errors on the owner\'s page', !h.errs.length, h.errs);
   await b.close();
 })();
