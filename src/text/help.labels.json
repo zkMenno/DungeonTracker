@@ -23,7 +23,7 @@
   "gettingStarted": {
     "_": [
       "Getting started",
-      "Section of the Help page; its address is `/help.html#getting-started`."
+      "Section of the Help page; its address is `/help#getting-started`."
     ],
     "title": "Section heading",
     "p01": "text: Bring your D&D Beyond character to the table in …",
@@ -59,7 +59,7 @@
   "sheet": {
     "_": [
       "The sheet",
-      "Section of the Help page; its address is `/help.html#sheet`."
+      "Section of the Help page; its address is `/help#sheet`."
     ],
     "title": "Section heading",
     "p01": "text: What's on your sheet and how to get around it.",
@@ -94,7 +94,7 @@
   "rolling": {
     "_": [
       "Rolling dice",
-      "Section of the Help page; its address is `/help.html#rolling`."
+      "Section of the Help page; its address is `/help#rolling`."
     ],
     "title": "Section heading",
     "p01": "text: Roll the 3D dice, or roll your own and read the …",
@@ -134,7 +134,7 @@
   "tracking": {
     "_": [
       "Tracking as you play",
-      "Section of the Help page; its address is `/help.html#tracking`."
+      "Section of the Help page; its address is `/help#tracking`."
     ],
     "title": "Section heading",
     "p01": "text: What you change is saved to your account and sho…",
@@ -183,7 +183,7 @@
   "notes": {
     "_": [
       "Notes and the change list",
-      "Section of the Help page; its address is `/help.html#notes`."
+      "Section of the Help page; its address is `/help#notes`."
     ],
     "title": "Section heading",
     "p01": "text: Session notes, a party log, and what to copy bac…",
@@ -202,7 +202,7 @@
   "sync": {
     "_": [
       "Syncing with D&D Beyond",
-      "Section of the Help page; its address is `/help.html#sync`."
+      "Section of the Help page; its address is `/help#sync`."
     ],
     "title": "Section heading",
     "p01": "text: Build and level up on D&D Beyond, then bring the…",
@@ -222,7 +222,7 @@
   "sharing": {
     "_": [
       "Sharing and your party",
-      "Section of the Help page; its address is `/help.html#sharing`."
+      "Section of the Help page; its address is `/help#sharing`."
     ],
     "title": "Section heading",
     "p01": "text: Choose who sees your tracker, and look at your p…",
@@ -246,7 +246,7 @@
   "table": {
     "_": [
       "Rolling with your table",
-      "Section of the Help page; its address is `/help.html#table`."
+      "Section of the Help page; its address is `/help#table`."
     ],
     "title": "Section heading",
     "p01": "text: Share your rolls with your party and your DM as …",
@@ -268,7 +268,7 @@
   "dm": {
     "_": [
       "The DM screen",
-      "Section of the Help page; its address is `/help.html#dm`."
+      "Section of the Help page; its address is `/help#dm`."
     ],
     "title": "Section heading",
     "p01": "text: Your players' rolls live, and your own dice behi…",
@@ -296,7 +296,7 @@
   "map": {
     "_": [
       "Map mode: a simple VTT for your in-person table",
-      "Section of the Help page; its address is `/help.html#map`. Every subheading has its own address too (`#map-join`, `#map-tablet` and so on), used by links into Help: keep them."
+      "Section of the Help page; its address is `/help#map`. Every subheading has its own address too (`#map-join`, `#map-tablet` and so on), used by links into Help: keep them."
     ],
     "title": "Section heading",
     "p01": "text: The table's battle map: tokens for every character…",
@@ -355,7 +355,7 @@
   "customise": {
     "_": [
       "Customise",
-      "Section of the Help page; its address is `/help.html#customise`."
+      "Section of the Help page; its address is `/help#customise`."
     ],
     "title": "Section heading",
     "p01": "text: Each character keeps its own look on each device…",
@@ -371,7 +371,7 @@
   "offline": {
     "_": [
       "Offline and your home screen",
-      "Section of the Help page; its address is `/help.html#offline`."
+      "Section of the Help page; its address is `/help#offline`."
     ],
     "title": "Section heading",
     "p01": "text: Keep playing when the signal drops.",
@@ -388,7 +388,7 @@
   "account": {
     "_": [
       "Your account",
-      "Section of the Help page; its address is `/help.html#account`."
+      "Section of the Help page; its address is `/help#account`."
     ],
     "title": "Section heading",
     "p01": "text: Find these on your home page.",
@@ -410,7 +410,7 @@
   "troubleshooting": {
     "_": [
       "Troubleshooting",
-      "Section of the Help page; its address is `/help.html#troubleshooting`."
+      "Section of the Help page; its address is `/help#troubleshooting`."
     ],
     "title": "Section heading",
     "p01": "text: Something not working? Start here.",

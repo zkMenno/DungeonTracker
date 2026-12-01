@@ -26,9 +26,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('every {{placeholder}} is filled in', !/\{\{/.test(await p.content()));
   // visit statistics: named on the page, with a switch (Umami's own localStorage "umami.disabled")
   ok('the page names the visit statistics (Umami, own server, no cookies, 13 months)', /Umami/.test(await p.textContent('.legal')) && /13 months/.test(await p.textContent('.legal')));
-  ok('visit statistics on the legal page: "/legal.html"', await p.evaluate(() => window.__sent && window.__sent.url === '/legal.html'));
+  ok('visit statistics on the legal page: "/legal"', await p.evaluate(() => window.__sent && window.__sent.url === '/legal'));
   await p.goto(B + '/help.html'); await p.waitForTimeout(500);
-  ok('…and Help counts as Help, not "/other" (#90)', await p.evaluate(() => window.__sent && window.__sent.url === '/help.html' && window.__sent.title === '/help.html'), await p.evaluate(() => window.__sent));
+  ok('…and Help counts as Help, not "/other" (#90)', await p.evaluate(() => window.__sent && window.__sent.url === '/help' && window.__sent.title === '/help'), await p.evaluate(() => window.__sent));
   await p.goto(B + '/legal.html'); await p.waitForTimeout(500);
   await p.evaluate(() => { document.querySelectorAll('.legal details').forEach(d => { d.open = true; }); });
   ok('…the switch starts on', await p.isChecked('#statson'));
@@ -50,7 +50,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await setOauth([]);
 
   // Sign up, add Pip, write a note; the sheet menu links home, and nothing was loaded from another site.
-  await p.goto(B + '/'); ok('the home page links to it', !!(await p.$('footer a[href="/legal.html"]')));
+  await p.goto(B + '/'); ok('the home page links to it', !!(await p.$('footer a[href="/legal"]')));
   await p.click('.hero .btn.cta'); await p.fill('input[name=email]', 'leaver@example.test'); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-leaver');
   await p.evaluate(watch.makeAccount); await p.click('#pwgo'); await p.waitForSelector('#add');
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p);
@@ -59,7 +59,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('visit statistics on a sheet: only "/sheet", never its link or the character\'s name', sent && sent.url === '/sheet' && sent.title === '/sheet' && !/Pip|900000002/.test(JSON.stringify(sent)), sent);
   await p.evaluate(() => notesStore.add({ text: 'A note to take home', kind: 'story', done: false, at: Date.now(), session: 1 })); await p.waitForTimeout(1200);
   await p.evaluate(() => { menuOpen = true; paintMenu(); });
-  ok('the sheet\'s ☰ menu has a Back to all characters row (Privacy & terms is only in the home footer)', !!(await p.$('#menubox a.homelink[href="/"]')) && !(await p.$('#menubox a[href="/legal.html"]')));
+  ok('the sheet\'s ☰ menu has a Back to all characters row (Privacy & terms is only in the home footer)', !!(await p.$('#menubox a.homelink[href="/"]')) && !(await p.$('#menubox a[href="/legal"]')));
   ok('nothing loads from another site but the D&D Beyond portrait (fonts, scripts: all from this server)', outside.size === 0 || console.log('   outside:', [...outside]));
   ok('the privacy page names the D&D Beyond portraits', await (await fetch(B + '/legal.html')).text().then(t => /Character portraits:/.test(t)));
 

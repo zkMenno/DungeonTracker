@@ -23,7 +23,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 // A static server for dist/web on a free port ("/" is index.html; anything else missing is a 404). Resolves its base URL.
 function serve(){
   const server = http.createServer((q, s) => {
-    const u = decodeURIComponent(new URL(q.url, 'http://x').pathname), f = path.join(WEB, u === '/' ? 'index.html' : u);
+    const u = decodeURIComponent(new URL(q.url, 'http://x').pathname), f = path.join(WEB, u === '/' ? 'index.html' : /^\/[a-z0-9-]+$/.test(u) ? u + '.html' : u);   // /try is try.html, as the server (#526)
     if (!f.startsWith(WEB) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end(); }
     s.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(s);
   });
@@ -295,7 +295,7 @@ withBrowser(async browser => {
     // ── The rest of the front page: try-out characters in a new tab, the party tooltips on parchment ────────
     for (const scheme of ['light', 'dark']) {
       const h = await openHome(browser, base, 1200, scheme, { stay: true });
-      const links = await h.evaluate(() => [...document.querySelectorAll('#landing a[href*="try.html"]')].map(a => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel })));
+      const links = await h.evaluate(() => [...document.querySelectorAll('#landing a[href^="/try?"]')].map(a => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel })));
       check(scheme + ': every try-out link opens in a new tab', links.length >= 2 && links.every(l => l.target === '_blank' && /noopener/.test(l.rel)), links);
       if (scheme === 'light') {
         // the drawer slides open: click Torgan's card once it stands still (a click on the moving card timed out on a
@@ -303,7 +303,7 @@ withBrowser(async browser => {
         await h.click('.trybtn'); await h.waitForSelector('#try[open]'); await settled(h, '.trycard[href*="brute"]', 8000);
         const [tab] = await Promise.all([h.ctx.waitForEvent('page'), h.click('.trycard[href*="brute"]', { timeout: 20000 })]);
         await tab.waitForLoadState('domcontentloaded'); await h.waitForTimeout(200);
-        check('Torgan opens in a new tab, the dialog closes behind it', /try\.html\?c=brute/.test(tab.url()) && !/try\.html/.test(h.url()) && await h.evaluate(() => !document.querySelector('#try').open), tab.url());
+        check('Torgan opens in a new tab, the dialog closes behind it', /\/try\?c=brute/.test(tab.url()) && !/\/try\b/.test(h.url()) && await h.evaluate(() => !document.querySelector('#try').open), tab.url());
         await tab.close();
       }
       await h.evaluate(() => document.querySelector('.party').scrollIntoView({ block: 'center' })); await h.waitForTimeout(900);

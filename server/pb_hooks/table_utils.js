@@ -22,6 +22,17 @@ const FOE = /^[a-z0-9]{4,12}$/, AGAIN = ["adv", "dis", "luck", "low", "add"];
 // TAG and the rate limiter `recent` are shared with the other hooks (guard_utils.js, #88).
 const { TAG, recent } = require((typeof __hooks === "undefined" ? "." : __hooks) + "/guard_utils.js");
 
+// charRow(app, id): a character's small columns without its sheet (`data`, up to 300-512 KB), for the routes and hooks
+// that only need who owns it, its name, campaign or sharing (#524, Ponytail: rolls, /api/tables, the board's pictures,
+// notes). Answers like a record for those fields (getString, getBool, getInt, id), so callers read it the same way.
+// null when there's no such character. app: the transaction when inside one.
+const CHAR_ROW = { id: "", owner: "", name: "", campaign: "", verified: false, hide_rolls: false, visibility: "", portrait: "", ddb_id: 0 };
+module.exports.charRow = function charRow(app, id) {
+  const r = new DynamicModel(CHAR_ROW);
+  try { app.db().newQuery("SELECT " + Object.keys(CHAR_ROW).join(", ") + " FROM characters WHERE id = {:id} LIMIT 1").bind({ id: String(id || "") }).one(r); } catch (_) { return null; }
+  return { id: r.id, getString: f => String(r[f] == null ? "" : r[f]), getBool: f => !!r[f], getInt: f => Number(r[f]) || 0 };
+};
+
 // Throws a readable error (the route turns it into a 400) unless the request body is a valid roll. Returns it cleaned:
 // { table, character, dice:[{n,s,min?}], mode, mod, label, kind, to, of, look, set, cd? }.
 module.exports.checkRoll = function checkRoll(b) {
@@ -157,7 +168,8 @@ module.exports.rollSeat = function rollSeat(me, tid, cid) {
   const nope = () => new NotFoundError("{{plain:server.table.notThere}}");
   if (!ID.test(String(tid)) || !ID.test(String(cid))) throw nope();
   let table, ch;
-  try { table = $app.findRecordById("tables", tid); ch = $app.findRecordById("characters", cid); } catch (_) { throw nope(); }
+  try { table = $app.findRecordById("tables", tid); } catch (_) { throw nope(); }
+  ch = module.exports.charRow($app, cid); if (!ch) throw nope();
   if (ch.getString("owner") !== me) throw nope();
   if (table.getString("kind") === "campaign" && !(ch.getBool("verified") && ch.getString("campaign") && ch.getString("campaign") === table.getString("campaign"))) throw nope();
   try { $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: table.id, c: ch.id }); } catch (_) { throw nope(); }

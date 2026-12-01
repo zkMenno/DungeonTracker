@@ -306,7 +306,7 @@ function topMenu(me) {
       ${window.isInstalled && window.isInstalled() ? '' : '<button type="button" class="tmlink" data-install><span class="mico" aria-hidden="true">📲</span><span class="dst"><b>{{common.install.menu}}</b><span>{{common.install.menuSub}}</span></span></button>'}
       <a class="tmlink" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{home.top.supportDungeonTracker}}</b><span>{{menu.menu.buyACoffeeOn}}</span></span></a>
       <button type="button" class="tmlink" id="tmacct"><span class="mico" aria-hidden="true">⚙️</span><span class="dst"><b>{{home.top.account}}</b><span>{{home.top.accountSub}}</span></span></button>
-      <a class="tmlink" href="/help.html" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{home.top.help}}</b><span>{{home.top.helpSub}}</span></span></a>
+      <a class="tmlink" href="/help" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{home.top.help}}</b><span>{{home.top.helpSub}}</span></span></a>
       <button type="button" class="tmlink" data-feedback="bug"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{home.top.goesStraightToThe}}</span></span></button>
       <button type="button" class="tmlink" id="out"><span class="mico" aria-hidden="true">↩️</span><span class="dst"><b>{{home.top.signOut}}</b><span>{{home.top.signOutSub}}</span></span></button>
     </div>`;
@@ -353,7 +353,7 @@ function renderOnboarding() {
         <p class="promise">{{home.onboarding.readOnlyDungeonTracker}}</p>
       </div>
     </form>
-    <p class="small muted onbdm">{{home.dm.onboard}} <a href="/dm.html">{{home.dm.open}}</a></p>`;
+    <p class="small muted onbdm">{{home.dm.onboard}} <a href="/dm">{{home.dm.open}}</a></p>`;
   $('#add').addEventListener('submit', addCharacter);
   const u = $('#add [name=url]'); if (u) u.focus();
 }
@@ -503,9 +503,9 @@ const INVITE = '{{plain:home.invite.heyIFoundAn}}';
 const inviteCard = () => `<section class="card invite">${secH('✉️', '{{home.invite.inviteYourParty}}')}
     <p class="small muted">{{home.invite.playingWithFriendsWho}}</p>
     <div class="row saverow"><button class="btn" id="invcopy">{{home.invite.copyLink}}</button><button class="btn primary" id="invshare">{{home.invite.shareInvite}}</button></div></section>`;
-// The DM screen (/dm.html, web/dm.js): its own entry at the top of the home page, above the tabs, on every tab (#322;
+// The DM screen (/dm, web/dm.js): its own entry at the top of the home page, above the tabs, on every tab (#322;
 // it used to be a card at the bottom of the Party tab, where DMs didn't find it). A DM'd campaign's card also has Run as DM.
-const dmEntry = () => `<div class="dmlinkcard dmentry"><span class="small muted">{{home.dm.entryText}}</span><a class="btn small" href="/dm.html"><span aria-hidden="true">🛡️</span> {{home.dm.entry}}</a></div>`;
+const dmEntry = () => `<div class="dmlinkcard dmentry"><span class="small muted">{{home.dm.entryText}}</span><a class="btn small" href="/dm"><span aria-hidden="true">🛡️</span> {{home.dm.entry}}</a></div>`;
 // Copy puts note + link on the clipboard; Share uses the share sheet where there is one, else copies.
 function bindInvite() {
   const url = location.origin + '/';
@@ -802,7 +802,7 @@ function bindUnits(me){
 const helpCard = () => `<section class="card">${secH('💬', '{{home.help.helpFeedback}}')}
     <p class="muted">{{home.help.somethingBrokenConfusingOr}}</p>
     <div class="row"><button class="btn" type="button" data-feedback="bug">{{home.help.reportABug}}</button><button class="btn" type="button" data-feedback="idea">{{home.help.shareAnIdea}}</button></div></section>`;
-// ── Your data tab (GDPR, see /legal.html) ──────────────────────────────────────────────────────────────────
+// ── Your data tab (GDPR, see /legal) ──────────────────────────────────────────────────────────────────
 // Your data: download everything, and (in the danger zone) delete the account
 const dataCard = () => `<section class="card">${secH('🗄️', '{{home.data.yourData}}')}
     <p class="small muted">{{home.data.everythingThisAppKeeps}}</p>
@@ -1144,7 +1144,7 @@ function drawCampaigns(list, me, row) {
           : open + `<button class="btn small primary" type="button" data-claim="${esc(c.id)}" data-box="cclaim-${esc(c.id)}">{{home.camps.verifyToJoin}}</button>`}</div>
         <div class="claim" id="cclaim-${esc(c.id)}" hidden></div></li>`; };
     return `<section class="card campcard" data-camp="${esc(k.id)}">${secH('🏰', esc(k.name))}
-      ${t && t.dm ? `<p class="small campdm">{{home.camps.youDm}}</p><div class="row campacts">${k.mine.map(c => `<a class="btn" href="${esc(sheetLink(c))}"><span aria-hidden="true">🎲</span> ${'{{home.camps.playAs name=' + esc(c.name || '{{plain:home.list.character}}') + '}}'}</a>`).join('')}<a class="btn primary" href="/dm.html?table=${encodeURIComponent(t.id)}"><span aria-hidden="true">🛡️</span> {{home.camps.runDm}}</a></div>` : ''}
+      ${t && t.dm ? `<p class="small campdm">{{home.camps.youDm}}</p><div class="row campacts">${k.mine.map(c => `<a class="btn" href="${esc(sheetLink(c))}"><span aria-hidden="true">🎲</span> ${'{{home.camps.playAs name=' + esc(c.name || '{{plain:home.list.character}}') + '}}'}</a>`).join('')}<a class="btn primary" href="/dm?table=${encodeURIComponent(t.id)}"><span aria-hidden="true">🛡️</span> {{home.camps.runDm}}</a></div>` : ''}
       ${k.mine.length ? `<p class="camplbl small muted">{{home.camps.yours}}</p><ul class="campme">${k.mine.map(me1).join('')}</ul>` : ''}
       ${who ? `<p class="small campwho">${who}</p>` : ''}
       ${k.others.length ? `<p class="camplbl small muted">{{home.camps.shared}}</p><div class="list">${k.others.map(row).join('')}</div>` : ''}</section>`;

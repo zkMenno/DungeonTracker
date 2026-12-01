@@ -2,8 +2,9 @@
 // tools/build.js (stamp) fills in FILES: [path, content hash] for every file this build may cache, with a third
 // element for the app shell (a group mask, SHELL in tools/build.js), and VERSION, a hash of that list (each build has
 // its own cache, "sheets-<VERSION>"). The shell groups: 3 every page needs (the <head> files, the default look's
-// fonts, sheet.html and its boot script), 1 the home page (index.html, its script, styles and dice tray), 2 a sheet
-// (the engine and the bare pack).
+// fonts, the sheet page and its boot script), 1 the home page (/, its script, styles and dice tray), 2 a sheet
+// (the engine and the bare pack). Pages are listed and saved at their addresses (#526): /dm for dm.html, /sheet for
+// sheet.html; an old /<page>.html address is sent on to /<page> here too, so old bookmarks work offline.
 // A first visit saves only what that page used (#24, 11 Nov 2026: a lighter first load on a phone):
 //   install:  on a device with no older "sheets-" cache, nothing is downloaded here: the page is still loading its own
 //             files, and fetching them again in parallel cost a phone the shell twice (the fonts above all, which the
@@ -20,7 +21,7 @@
 //   activate: older builds' caches are deleted.
 //   fetch:    pages: network first (fresh when online), but no slower than PAGE_WAIT: on a weak signal, or when the
 //             server answers 5xx (a deploy restarting it), the saved copy is shown instead and the fresh page is still
-//             saved for next time when it arrives; offline, the saved copy; every sheet address is sheet.html.
+//             saved for next time when it arrives; offline, the saved copy; every sheet address is /sheet.
 //             Files in FILES: the saved copy if it has the content asked for (?v=<hash> on the address, else this
 //             build's hash), otherwise the network, saved for next time (three.js, the other packs and looks' fonts,
 //             items.json, icons, artwork and the rest of the engine are saved like this the first time they're used).
@@ -32,7 +33,7 @@
 // a comment above that line, or change their spelling.
 const VERSION = '__VERSION__', FILES = /*__FILES__*/[];
 const CACHE = 'sheets-' + VERSION, HASH = new Map(FILES.map(f => [f[0], f[1]]));
-const SHEET_PATH = /^\/(?:[a-z0-9_-]{3,20}\/)?\d{4,12}\/?$/;   // /<username>/<D&D Beyond id>: the server answers with sheet.html
+const SHEET_PATH = /^\/(?:[a-z0-9_-]{3,20}\/)?\d{4,12}\/?$/;   // /<username>/<D&D Beyond id>: the server answers with the sheet page (/sheet)
 const TAGGED = /^[0-9a-f]{10}$/;   // a ?v= content hash (tools/build.js); other ?v= values (the icons' ?v=4) are plain cache-busters
 const PAGE_WAIT = 3500;   // ms a page may take from the network before the saved copy is shown instead
 const HOME = 1, SHEET = 2;   // shell groups (FILES' third element is a mask of them; 3 = every page)
@@ -82,7 +83,7 @@ async function install() {
   await Promise.all(FILES.map(async ([key, hash]) => {
     try {
       if ((await c.match(key) || { headers: new Headers() }).headers.get('x-sw-hash') === hash) return have.add(key);   // an earlier try of this install
-      for (const o of olds) { const hit = await o.match(key); if (!hit) continue; held.add(key); if (hit.headers.get('x-sw-hash') === hash) { await c.put(key, hit); return have.add(key); } }
+      for (const o of olds) { const hit = await o.match(key) || (oldKey(key) && await o.match(oldKey(key))); if (!hit) continue; held.add(key); if (hit.headers.get('x-sw-hash') === hash) { await c.put(key, hit); return have.add(key); } }
     } catch (_) {}
   }));
   await Promise.all(FILES.filter(f => f[2] && held.has(f[0]) && !have.has(f[0])).map(async ([key, hash]) => {
@@ -91,8 +92,13 @@ async function install() {
     await keep(c, key, res);
   }));
 }
-// The key a page's address is saved under: one copy per page, whatever the ?query; every sheet address is sheet.html.
-const pageKey = p => SHEET_PATH.test(p) ? '/sheet.html' : p === '/index.html' ? '/' : p;
+// The key a page's address is saved under: one copy per page, whatever the ?query; every sheet address is /sheet.
+const pageKey = p => SHEET_PATH.test(p) ? '/sheet' : p;
+// A page of this build at an old address (/dm.html, /index.html): its clean address (/dm, /), else null. Builds
+// before #526 saved pages under those old keys, so install() looks there too.
+const OLD_PAGE = /^\/([a-z0-9-]+)\.html$/;
+const cleanOf = p => { const m = OLD_PAGE.exec(p), k = m && (m[1] === 'index' ? '/' : '/' + m[1]); return k && HASH.has(k) ? k : null; };
+const oldKey = k => k === '/' ? '/index.html' : /^\/[a-z0-9-]+$/.test(k) ? k + '.html' : null;
 // A page's report (sw-register.js): its own address and the addresses of this site it loaded before the worker
 // controlled it. Saves each one this build lists and hasn't saved yet, fetched at that same address (the browser's cache
 // answers; fonts from that cache only, see below), plus the every-page group's files other than fonts. Failures are
@@ -135,6 +141,8 @@ self.addEventListener('fetch', e => {
   if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/') || u.pathname.startsWith('/_/')) return;
   // pages: network first, saved for next time; slow, failing or offline, the saved page (or else the home page)
   if (r.mode === 'navigate') {
+    const to = cleanOf(u.pathname);   // an old /<page>.html link: on to /<page>, online or not (the server does the same)
+    if (to) { e.respondWith(Response.redirect(to + u.search + u.hash, 301)); return; }
     e.respondWith(page(e, r, pageKey(u.pathname)));
     return;
   }

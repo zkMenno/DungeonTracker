@@ -1,6 +1,6 @@
 /* ============================================================================
    WEB APP SHEET PAGE EXTRAS (web/sheet.css)
-   The sheet pages (/sheet.html at /<username>/<id>, and /try.html) use the engine's own styles (engine/app.css),
+   The sheet pages (/sheet at /<username>/<id>, and /try) use the engine's own styles (engine/app.css),
    exactly as the claude.ai sheets do. This file adds only what the web app needs on top: the loading card and
    "not here" message (web/sheet-boot.js, web/try-boot.js), the offline pill, the try-out bar, and the throwable
    background dice (web/home-anim.js). Loaded after app.css, so it wins ties.

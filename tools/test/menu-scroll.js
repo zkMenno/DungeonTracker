@@ -130,7 +130,7 @@ withBrowser(async browser => {
       check('390: swipes and the wheel on the Sync window don\'t scroll the page', (await sy(p)) === y4, { y4, y: await sy(p) });
       // the help link: a new tab, with rel=noopener
       const a = await p.evaluate(() => { const a = document.querySelector('.modal .synchelp a'); const r = a.getBoundingClientRect(); return { href: a.getAttribute('href'), target: a.target, rel: a.rel, h: Math.round(r.height) }; });
-      check('390: "What a sync changes" opens the Help page\'s Sync section in a new tab', a.href === '/help.html#sync' && a.target === '_blank' && /noopener/.test(a.rel), a);
+      check('390: "What a sync changes" opens the Help page\'s Sync section in a new tab', a.href === '/help#sync' && a.target === '_blank' && /noopener/.test(a.rel), a);
       check('390: the link is a 44 px tall target', a.h >= 44, a);
       const [tab] = await Promise.all([p.ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null), p.click('.modal .synchelp a')]);
       check('390: tapping it opens a second tab and leaves the sheet and its Sync window as they were', !!tab && await p.evaluate(() => !!document.querySelector('.modal .syncwin')) && /try\.html/.test(p.url()), { tab: tab && tab.url() });

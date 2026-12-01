@@ -1,4 +1,4 @@
-// The Help page's script (/help.html, src/help.html; reworked for #115, Menno 12 Nov 2026). Without it the page simply
+// The Help page's script (/help, src/help.html; reworked for #115, Menno 12 Nov 2026). Without it the page simply
 // shows every section, the contents card and a "Back to contents" link under each section. With it:
 // 1. Back (#helpback in the top bar): every link to Help opens it in a new tab, so Back closes that tab and you land on
 //    the tab you came from (your sheet). When the browser won't close it (Help opened directly, or an installed app
