@@ -546,6 +546,8 @@ func main() {
 				return e.Next()
 			},
 		})
+		// signed-out reads of Public sheets: their own per-address limit (server/public_read.go, #548)
+		registerPublicRead(se)
 		applyLimitSwitch(se) // test servers only: per-address limits off when every guard holds (server/limits_switch.go, #365)
 		// Headers and the sign-in code tries, in Go so no request holds a JS engine for its whole life (above).
 		loadServerTexts(hooksDir)
@@ -606,6 +608,9 @@ func publicRoute(public fs.FS, onStaging bool) func(e *core.RequestEvent) error 
 			return e.Redirect(http.StatusFound, to)
 		}
 		if sheetPath.MatchString(e.Request.URL.Path) {
+			// a sheet link is never for search engines, Public ones included (#548): the header for crawlers that skip
+			// the page's own <meta name="robots" content="noindex">, and robots.txt disallows the links as well
+			e.Response.Header().Set("X-Robots-Tag", "noindex, nofollow")
 			if servePreviewPage(e, public, "sheet.html") { // link preview tags from the settings (server/link_previews.go, #546)
 				return nil
 			}
