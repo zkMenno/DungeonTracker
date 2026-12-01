@@ -65,12 +65,12 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const tctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: { width: 1024, height: 768 }, colorScheme: 'light', locale: 'en-GB', hasTouch: true, isMobile: true });
   const tab = await tctx.newPage(); tab.setDefaultTimeout(30000); tab.errs = []; watch(tab, tab.errs);
   await tab.goto(B + '/tablet#' + link.j.code); await allowScreen(d, tid); await tab.waitForURL(new RegExp('/board/' + tid + '$')); await ready(tab);
-  ok('every board has the 📜 Handouts button, the tablet\'s too', await d.isVisible('#bhobtn') && await h.isVisible('#bhobtn') && await tab.isVisible('#bhobtn'));
+  ok('every board has the 📜 Handouts button, the tablet\'s too', await watch.toolShown(d, '#bhobtn') && await watch.toolShown(h, '#bhobtn') && await watch.toolShown(tab, '#bhobtn'));
   // Pip's sheet listens to the table's handouts (§23c)
   ok('Pip\'s sheet listens to the table\'s handouts', await watch.until(a, id => HO.table === id, tid), await a.evaluate(() => HO.table));
 
   // ── The DM shows a note ──
-  await d.click('#bhobtn'); await d.waitForSelector('#bhopanel:not([hidden]) #bhonote');
+  await watch.tool(d, '#bhobtn'); await d.waitForSelector('#bhopanel:not([hidden]) #bhonote');
   ok('the DM\'s panel offers a note, an upload and the art library', await d.isVisible('[data-ho="note"]') && await d.isVisible('[data-ho="pick"]') && await d.isVisible('[data-ho="lib"]'));
   await d.fill('#bhotitle', 'The innkeeper’s letter'); await d.fill('#bhonote', 'Meet me at the old mill at midnight.\nCome alone.');
   const seen = (p, sel, txt) => p.waitForFunction(([sel, txt]) => { const v = document.querySelector(sel); return !!(v && !v.hidden && v.textContent.includes(txt)); }, [sel, txt], { timeout: 5000 }).then(() => Date.now(), () => 0);
@@ -98,7 +98,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…which lists the letter', /innkeeper/.test(await a.textContent('.homodal .holist')));
   await a.click('.homodal .hoopen'); ok('…and opens it again', await watch.until(a, () => /old mill/.test((document.querySelector('.homodal') || {}).textContent || '')));
   await a.click('.homodal [data-ho="close"]');
-  await h.click('#bhobtn'); await h.waitForSelector('#bhopanel:not([hidden]) [data-ho="open"]');
+  await watch.tool(h, '#bhobtn'); await h.waitForSelector('#bhopanel:not([hidden]) [data-ho="open"]');
   ok('Corwin\'s board panel lists it, with no Show again or Remove for a player', (await h.$$('#bhopanel [data-ho="open"]')).length === 1 && !(await h.$('#bhopanel [data-ho="show"], #bhopanel [data-ho="ask"], #bhonote')));
   await h.click('#bhopanel [data-ho="open"]'); ok('…and reopens it', await watch.until(h, () => !document.querySelector('#bhoview').hidden && /old mill/.test(document.querySelector('#bhoview').textContent)));
   await h.click('#bhoview [data-ho="shut"]');
@@ -109,11 +109,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.fill('#bhotitle', LONG);
   const pic = Buffer.from((await d.evaluate(() => { const c = document.createElement('canvas'); c.width = 900; c.height = 600; const x = c.getContext('2d');
     x.fillStyle = '#e8d9b0'; x.fillRect(0, 0, 900, 600); x.fillStyle = '#7a3b1e'; x.font = '64px serif'; x.fillText('A map of the mill', 120, 300); return c.toDataURL('image/png'); })).split(',')[1], 'base64');
-  {   // over 10 MB: refused before sending, with "too big" (not the vague "didn't go through"; #457, break-it B finding 4)
+  {   // over 10 MB and not a picture this device can open (#538 job 4: one it can open is shrunk): refused before sending, with "too big" (not the vague "didn't go through"; #457, break-it B finding 4)
     let sent = 0; const count = r => { if (/\/api\/board\/handout-pic\//.test(r.url())) sent++; }; d.on('request', count);
     await d.setInputFiles('#bhofile', { name: 'huge.png', mimeType: 'image/png', buffer: Buffer.alloc(11 * 1024 * 1024, 1) });
-    const said = await watch.until(d, () => /over 10 MB/.test(document.body.textContent)); d.off('request', count);
-    ok('an 11 MB handout picture says it’s over 10 MB, and isn’t sent', said && !sent, { said, sent });
+    const said = await watch.until(d, () => /couldn’t open that picture/.test(document.body.textContent)); d.off('request', count);
+    ok('an 11 MB file this device can’t open as a picture: said so, and not sent', said && !sent, { said, sent });
   }
   const t1 = Date.now();
   await d.setInputFiles('#bhofile', { name: 'mill.png', mimeType: 'image/png', buffer: pic });
@@ -164,14 +164,14 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.click('#bhopanel [data-ho="ask"][data-id="' + note + '"]'); await d.click('#bhopanel [data-ho="remove"][data-id="' + note + '"]');
   ok('the DM removes the note: Pip\'s open copy closes', await watch.until(a, () => !document.querySelector('.homodal')));
   ok('…it\'s gone from Corwin\'s panel', await watch.until(h, () => !/innkeeper/.test(document.querySelector('#bhopanel').textContent)));
-  await tab.click('#bhobtn'); ok('…the tablet lists the picture and the art, not the note', await watch.until(tab, () => document.querySelectorAll('#bhopanel [data-ho="open"]').length === 2 && !/innkeeper/.test(document.querySelector('#bhopanel').textContent)));
+  await watch.tool(tab, '#bhobtn'); ok('…the tablet lists the picture and the art, not the note', await watch.until(tab, () => document.querySelectorAll('#bhopanel [data-ho="open"]').length === 2 && !/innkeeper/.test(document.querySelector('#bhopanel').textContent)));
   await a.evaluate(() => toggleMenu()); await a.waitForSelector('#menubox [data-ho="list"]');
   ok('…and Pip\'s ☰ says Handouts (2)', /Handouts \(2\)/.test(await a.textContent('#menubox [data-ho="list"]')));
   await a.evaluate(() => toggleMenu());
 
   // ── Pip's board on the phone: the panel and the viewer ──
   await a.goto(B + '/board/' + tid); await ready(a);
-  await a.click('#bhobtn'); await a.waitForSelector('#bhopanel:not([hidden]) [data-ho="open"]');
+  await watch.tool(a, '#bhobtn'); await a.waitForSelector('#bhopanel:not([hidden]) [data-ho="open"]');
   await a.screenshot({ path: watch.shot('ho-board-panel-390.png') });
   await a.click('#bhopanel [data-ho="open"]'); await picOn(a);
   await a.screenshot({ path: watch.shot('ho-board-viewer-390.png') });
@@ -196,7 +196,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.setViewportSize({ width: 390, height: 844 }); await d.evaluate(() => document.querySelector('#dmjournal').scrollIntoView());
   await d.locator('#dmjournal').screenshot({ path: watch.shot('ho-dm-journal-390.png') });
   // the players: a reload of their pages, then a direct call; nothing they get carries the journal's text
-  await h.reload(); await ready(h); await h.click('#bhobtn'); await h.waitForSelector('#bhopanel:not([hidden]) [data-ho="open"]');
+  await h.reload(); await ready(h); await watch.tool(h, '#bhobtn'); await h.waitForSelector('#bhopanel:not([hidden]) [data-ho="open"]');
   const own = await call(h, '/api/journal', { table: tid, op: 'list' });
   ok('a player\'s own call to the journal gets 404', own.s === 404, own);
   const rec = await call(a, '/api/collections/dm_journal/records');

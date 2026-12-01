@@ -109,7 +109,7 @@
     const svg = lineSvg(l);
     svg.style.animationDuration = TTL + 'ms'; svg.style.animationDelay = (-age) + 'ms';
     L.appendChild(svg);
-    const rec = { svg, t: setTimeout(() => dropLine(l.id), TTL - age) };
+    const rec = { svg, pts: l.pts, t: setTimeout(() => dropLine(l.id), TTL - age) };
     st.lines.set(l.id, rec);
     while (st.lines.size > MAX_LINES) dropLine(st.lines.keys().next().value);
   }
@@ -252,11 +252,11 @@
   const TOOLS = [['ruler', '📏', '{{board.draw.ruler}}'], ['ping', '📍', '{{board.draw.ping}}'], ['line', '✏️', '{{board.draw.line}}'], ['arrow', '➹', '{{board.draw.arrow}}']];
   const HINT = { ruler: '{{board.draw.hintRuler}}', ping: '{{board.draw.hintPing}}', line: '{{board.draw.hintLine}}', arrow: '{{board.draw.hintArrow}}' };
   function mount() {
-    const bar = $('#bbar'), at = $('#bmode'); if (!bar || $('#bdrawbtn')) return !!bar;
+    const bar = $('#bbar'); if (!bar || $('#bdrawbtn')) return !!bar;
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'bb'; btn.id = 'bdrawbtn'; btn.dataset.dact = 'tools'; btn.setAttribute('aria-pressed', 'false'); btn.setAttribute('aria-controls', 'bdtools');
     btn.innerHTML = '<span aria-hidden="true">✏️</span><span class="blab">{{board.draw.button}}</span>';
-    bar.insertBefore(btn, at || null);
+    bar.appendChild(btn);
     const row = document.createElement('div'); row.id = 'bdtools'; row.className = 'bdtools'; row.setAttribute('role', 'toolbar'); row.setAttribute('aria-label', '{{attr:board.draw.label}}'); row.hidden = true;
     $('#board').appendChild(row);
     const sr = document.createElement('p'); sr.id = 'bdsr'; sr.className = 'bdsr'; sr.setAttribute('aria-live', 'polite'); $('#board').appendChild(sr);
@@ -294,20 +294,40 @@
     if (a === 'tools') { st.open = !st.open; if (!st.open) setTool(''); paint(); return; }
     if (a === 'done') { st.open = false; setTool(''); paint(); return; }
     if (a === 'tool') { setTool(st.tool === b.dataset.tool ? '' : b.dataset.tool); paint(); return; }
-    if (a === 'mine') {   // Clear mine (#407): your own lines, on every board; the server knows who you are
-      b.disabled = true;
-      try { await B.draw.send({ k: 'mine' }); dropMine(myBy()); B.toast('{{plain:board.draw.clearedMine}}'); }
-      catch (err) { B.toast(errText(err), 'bad'); }
-      paint(); return;
-    }
+    if (a === 'mine') { b.disabled = true; await clearMine(); return; }
     if (a === 'clear' || a === 'lock') {
       b.disabled = true;
       try {
-        if (a === 'clear') { await B.draw.send({ k: 'clear' }); clearLines(); B.toast('{{plain:board.draw.cleared}}'); }
+        if (a === 'clear') await clearAll(true);
         else { const on = !st.locked; await B.draw.send({ k: 'lock', on }); st.locked = on; B.toast(on ? '{{plain:board.draw.lockedOn}}' : '{{plain:board.draw.lockedOff}}'); }
       } catch (err) { B.toast(errText(err), 'bad'); }
       paint();
     }
+  }
+
+  // Clear mine (#407): your own lines, on every board; the server knows who you are
+  async function clearMine() {
+    try { await B.draw.send({ k: 'mine' }); dropMine(myBy()); B.toast('{{plain:board.draw.clearedMine}}'); }
+    catch (err) { B.toast(errText(err), 'bad'); }
+    paint();
+  }
+  async function clearAll(raise) {   // the DM's Clear drawings (raise: the caller shows the error)
+    try { await B.draw.send({ k: 'clear' }); clearLines(); B.toast('{{plain:board.draw.cleared}}'); }
+    catch (err) { if (raise) throw err; B.toast(errText(err), 'bad'); }
+    paint();
+  }
+  // the right-click and long-press menu (#538 job 2): a line under the pointer. Lines aren't stored one by one (they
+  // fade after a minute), so it offers what the tools row does: Clear mine, and the DM's Clear drawings.
+  function menu(h) {
+    if (!S().live || !st.lines.size) return null;
+    const z = Math.max(0.05, B.view.get().z), reach = 12 / z, near = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+      const t = L2 ? Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.y - a[1]) * dy) / L2)) : 0; return Math.hypot(a[0] + t * dx - p.x, a[1] + t * dy - p.y) < reach; };
+    const hit = [...st.lines.values()].reverse().find(r => { const q = r.pts || []; for (let i = 0; i + 3 < q.length; i += 2) if (near(h.w, [q[i], q[i + 1]], [q[i + 2], q[i + 3]])) return true; return false; });
+    if (!hit) return null;
+    const items = [];
+    if (hit.svg.dataset.by === myBy()) items.push({ t: '{{plain:board.draw.clearMine}}', run: clearMine });
+    if (S().isDm) items.push({ t: '{{plain:board.draw.clear}}', run: () => clearAll(false) });
+    return items.length ? { title: '{{plain:board.menu.drawing}}', items } : null;
   }
 
   // ── Live ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -338,6 +358,7 @@
     if (!S().table || !S().me) return;
     started = true;
     B.draw.on(onLive).catch(() => {});
+    if (B.menu) B.menu.add(menu);
     readAll();
     B.fx.on('connect', readAll);
   }

@@ -2,7 +2,7 @@
    A flat TV or tablet with real minis on it: the bars fold into one corner button, tokens become a coloured ring with
    the creature's initial on the ring's lower edge (where a mini's base doesn't cover it), portraits only when asked.
    Fog, spell areas, pings, the reach ring and the active highlight are untouched. No motion of its own. */
-body.minis .btop,body.minis #bbar,body.minis .bbedge,body.minis #bdtools,body.minis #btray,body.minis #bmove{display:none!important}
+body.minis .btop,body.minis #bbar,body.minis #bdtools,body.minis #btray,body.minis #bmove{display:none!important}
 
 /* the quiet token: a thick ring in the token's colour, an open middle for the mini's base, the initial on the ring */
 body.minis:not(.minipics) .btok .bface{background:color-mix(in srgb,var(--ring) 14%,transparent);

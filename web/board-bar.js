@@ -1,49 +1,165 @@
-// Web app: the board's bottom bar shows when it scrolls (#370; Menno, 27 Nov: "fade and arrows"). The DM's bar is about
-// 1,590 px of buttons in a bar no wider than the window, and it hides its scrollbar, so at 1280 px Fog, Scenes, Stickers
-// and Lock sat past the right edge with nothing to say so. Now the end where more buttons are hidden fades out and holds
-// a round ‹ or › button that scrolls the bar by most of its width; a mouse user sees there is more, a phone user can
-// still swipe. Like the sheet's tab strip (src/app.css .tabwrap, src/engine/15-tabs.js tabEdges).
-// How: the two ends are separate elements laid over the bar's ends (fixed, lined up with its box), not children of
-// #bbar, because the board's other parts add their own buttons to the bar later (web/board-draw.js, board-handouts.js,
-// board-scenes.js) and an arrow inside would end up mid-bar. They follow the bar's size (a ResizeObserver: buttons shown
-// or hidden, the DM's tools appearing, the window resized) and its scroll. Arrows are for the pointer only: hidden from
-// screen readers and skipped by Tab (keyboard focus already scrolls the focused button into view; .bbar's
-// scroll-padding keeps it clear of the fade). When the bar reaches an end, that end's arrow goes, but swallows clicks
-// for half a second, so a quick double tap on › doesn't press the button that slid under the pointer. Looks: web/board.css "Bottom bar: the ends when it scrolls".
+// Web app: the board's left rail (#538 job 1; Menno, 1 Dec: "like D&D Beyond's VTT"; spec: project doc
+// claude/map-mode-rework-spec.md). Before, 19 tools sat in one flat bottom bar that scrolled sideways at 1024–1440 px
+// (#370's ‹ › ends) and panels opened left or right with no fixed place to look. Now #bbar is a vertical rail on the
+// left with one button per group: View, Mark (the board-draw.js Marks button itself, whose tools row is its flyout),
+// Build the map and Table. A tap opens the group's flyout beside the rail; picking a tool closes it again.
+// How: the board's other parts still add their buttons to #bbar (web/board-draw.js, board-walls.js, board-handouts.js,
+// board-scenes.js, board-minis.js), so this file watches the rail and moves every loose `.bb` into its group's flyout,
+// in the spec's order. A button that was in `.bdm` (the DM's tools) gets `.bdmo`, which CSS shows only to the DM and
+// the central screen, as before. A group with no tool to show (a player's Build) hides. Ids and data hooks stay, so
+// the tests and the click handlers still find every button (tests open the group first: watch.tool).
+// Also here, for every tool panel at once: one panel at a time (opening one presses the others' buttons off), Escape
+// closes the open flyout, else the open panels; a tap on the map closes the flyout and the list panels (Handouts,
+// Scenes, the tablet link, Join), not the tool panels whose tool works on the map. Looks: web/board.css "Left rail".
+// And the board's right-click and long-press menu (#538 job 2), window.BoardMenu: shown here, filled by web/board.js.
 (() => {
-  const reduce = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function mount(bar){
-    if (bar.dataset.edges) return; bar.dataset.edges = '1';
-    const end = side => {
-      const el = document.createElement('div'); el.className = 'bbedge ' + side; el.setAttribute('aria-hidden', 'true');
-      el.innerHTML = '<button type="button" class="bbarrow" tabindex="-1">' + (side === 'l' ? '‹' : '›') + '</button>';
-      el.firstChild.addEventListener('click', () => el.classList.contains('on') && bar.scrollBy({ left: (side === 'l' ? -1 : 1) * Math.max(120, bar.clientWidth * 0.6), behavior: reduce() ? 'auto' : 'smooth' }));
-      bar.after(el); return el;
+  // [group, icon, short label, long label]; Mark has no flyout of its own (#bdrawbtn is its button)
+  const GROUPS = [['view', '👁️', '{{board.rail.view}}', '{{attr:board.rail.view}}'], ['mark'], ['build', '🧱', '{{board.rail.build}}', '{{attr:board.rail.buildLong}}'],
+    ['table', '🎲', '{{board.rail.table}}', '{{attr:board.rail.table}}']];
+  // each tool's group and place in it (by id, else by data-act); anything new lands at the end of Table
+  const ORDER = { view: ['fit', 'all', 'bfollow', 'bminibtn'], build: ['bmapsbtn', 'bgridbtn', 'bwallbtn', 'bcoverbtn', 'bfogbtn', 'bskbtn'],
+    table: ['btabbtn', 'bjoinbtn', 'bhobtn', 'bscbtn', 'block', 'blightbtn'] };
+  const key = b => b.id || b.dataset.act || '';
+  const groupOf = b => Object.keys(ORDER).find(g => ORDER[g].includes(key(b))) || 'table';
+  const rank = b => { const g = ORDER[groupOf(b)], i = g.indexOf(key(b)); return i < 0 ? 99 : i; };
+  // the buttons whose tool opens a panel or a tools row (pressed = open), and those of them a map tap closes
+  const PANELS = ['bmapsbtn', 'bgridbtn', 'bcoverbtn', 'bfogbtn', 'btabbtn', 'bjoinbtn', 'bhobtn', 'bscbtn', 'bskbtn', 'bwallbtn', 'blightbtn', 'bdrawbtn'];
+  const LISTS = ['btabbtn', 'bjoinbtn', 'bhobtn', 'bscbtn'];
+  const pressed = ids => ids.map(id => document.getElementById(id)).filter(b => b && b.getAttribute('aria-pressed') === 'true');
+  const typing = t => /^(INPUT|TEXTAREA|SELECT)$/.test((t && t.tagName) || '') || (t && t.isContentEditable);
+
+  function mount(bar) {
+    if (bar.dataset.rail) return; bar.dataset.rail = '1';
+    bar.classList.add('brail');   // (no aria-orientation: not allowed on a <nav>, e2e-a11ypages' axe)
+    const groups = {};
+    for (const [g, icon, short, long] of GROUPS) {
+      const box = document.createElement('div'); box.className = 'brg'; box.dataset.g = g; groups[g] = box;
+      if (g !== 'mark') box.innerHTML = '<button type="button" class="brgb" aria-expanded="false" aria-controls="bfly-' + g + '" aria-label="' + long + '" title="' + long + '">'
+        + '<span class="brgi" aria-hidden="true">' + icon + '</span><span class="brgl">' + short + '</span></button>'
+        + '<div class="bfly" id="bfly-' + g + '" role="group" aria-label="' + long + '" hidden><p class="bflyh" aria-hidden="true">' + long + '</p></div>';
+    }
+    bar.prepend(...GROUPS.map(x => groups[x[0]]));
+    const pen = bar.querySelector('.bdm'); if (pen) bar.appendChild(pen);   // the DM's buttons arrive here (board-scenes.js): moved on at once
+    let busy = false;
+    // only when it changes: setting `hidden` again is still a mutation, and this runs from a MutationObserver
+    const hide = (el, h) => { if (el.hidden !== h) el.hidden = h; };
+    const place = () => {
+      if (busy) return; busy = true;
+      for (const b of bar.querySelectorAll('.bb')) {
+        if (b.id === 'bdrawbtn') { if (b.parentElement !== groups.mark) { b.classList.add('brgb', 'brmark'); groups.mark.appendChild(b); } continue; }
+        if (b.parentElement && b.parentElement.classList.contains('bfly')) continue;
+        if (b.closest('.bdm')) b.classList.add('bdmo');
+        const fly = groups[groupOf(b)].querySelector('.bfly'), r = rank(b);
+        const after = [...fly.querySelectorAll(':scope > .bb')].find(x => rank(x) > r);
+        fly.insertBefore(b, after || null);
+      }
+      // a group shows while it holds a tool this person can use; its button is marked while one of its tools is on
+      for (const g of ['view', 'build', 'table']) {
+        const tools = [...groups[g].querySelectorAll('.bfly > .bb')].filter(b => !b.hidden && getComputedStyle(b).display !== 'none');
+        hide(groups[g], !tools.length);
+        groups[g].querySelector('.brgb').classList.toggle('on', tools.some(b => b.getAttribute('aria-pressed') === 'true'));
+      }
+      hide(groups.mark, !groups.mark.querySelector('.bb:not([hidden])'));
+      editPaint();
+      busy = false;
     };
-    const L = end('l'), R = end('r');
-    let raf = 0;
-    // An arrow that just went (the bar reached its end) keeps catching clicks for half a second, doing nothing: the last
-    // › tap brings Lock (or Fit, with ‹) under the pointer, and a quick second click would otherwise press it.
-    const show = (el, on) => { if (el.classList.contains('on') === on) return; el.classList.toggle('on', on);
-      clearTimeout(el.guardT); el.classList.toggle('guard', !on); if (!on) el.guardT = setTimeout(() => el.classList.remove('guard'), 500); };
-    const place = () => { raf = 0;
-      const r = bar.getBoundingClientRect(), shown = r.width > 0 && r.height > 0 && getComputedStyle(bar).visibility !== 'hidden';
-      const max = bar.scrollWidth - bar.clientWidth, more = shown && max > 1;
-      for (const el of [L, R]) { el.style.top = r.top + 'px'; el.style.height = r.height + 'px'; }
-      L.style.left = r.left + 'px'; R.style.left = (r.right - R.offsetWidth) + 'px';
-      show(L, more && bar.scrollLeft > 4); show(R, more && bar.scrollLeft < max - 4);
-    };
-    const soon = () => { if (!raf) raf = requestAnimationFrame(place); };
-    bar.addEventListener('scroll', soon, { passive: true });
-    addEventListener('resize', soon);
-    if (window.ResizeObserver) { const ro = new ResizeObserver(soon); ro.observe(bar);
-      // the bar's width is capped at the window, so a button shown or hidden changes only what it holds: watch them too
-      const watchKids = () => { for (const k of bar.querySelectorAll('.bb, .bdm, .bmode')) ro.observe(k); };
-      watchKids(); new MutationObserver(() => { watchKids(); soon(); }).observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); }
-    // body.dm (the DM's tools) and the spectator's look are set by class on <body>
-    new MutationObserver(soon).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-    soon();
+    // Edit map (#538 job 3): on while one of Build's tools is open. Top right then shows "Editing the map" and Done;
+    // Done, or IDLE without a press or a key (DT_EDIT_IDLE: a test's shorter time), closes those tools: back to Play,
+    // where web/board.js keeps the DM's stray drags off the map layer.
+    const BUILD = ORDER.build, IDLE = () => +window.DT_EDIT_IDLE || 120000;
+    let editOn = false, idle = 0;
+    const done = () => { clearTimeout(idle); for (const b of pressed(BUILD)) b.click(); };
+    const wake = () => { clearTimeout(idle); if (editOn) idle = setTimeout(done, IDLE()); };
+    function editPaint() {
+      const on = pressed(BUILD).length > 0; if (on === editOn) return;
+      editOn = on; document.body.classList.toggle('editmap', on);
+      for (const id of ['bedit', 'bdone']) { const el = document.getElementById(id); if (el) hide(el, !on); }
+      wake();
+    }
+    window.BoardEdit = Object.freeze({ on: () => editOn });
+    document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#bdone')) done(); });
+    for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (editOn) wake(); }, true);
+    const flyOf = g => g.querySelector('.bfly');
+    const shut = except => { for (const g of Object.values(groups)) { const f = flyOf(g); if (f && g !== except && !f.hidden) { f.hidden = true; g.querySelector('.brgb').setAttribute('aria-expanded', 'false'); } } };
+    // opened from the keyboard (Enter or Space: a click with no pointer), focus goes to its first tool
+    const open = (g, kbd) => { shut(g); const f = flyOf(g), on = f.hidden; f.hidden = !on; g.querySelector('.brgb').setAttribute('aria-expanded', String(on));
+      const first = on && kbd && [...f.querySelectorAll('.bb')].find(b => !b.disabled && b.offsetParent); if (first) first.focus(); };
+    bar.addEventListener('click', e => {
+      const gb = e.target.closest('.brgb:not(.bb)'); if (gb) { open(gb.closest('.brg'), e.detail === 0); return; }
+      if (e.target.closest('.bfly .bb')) shut();   // a tool picked: its flyout closes (the tool's own handler runs after, on document)
+    });
+    // one panel at a time: before a panel's button opens it, the open ones close (each through its own button, so
+    // every part keeps its own state right). Capture: this runs before the parts' own click handlers.
+    document.addEventListener('click', e => {
+      const b = e.target.closest && e.target.closest('button'); if (!b || !PANELS.includes(b.id) || b.disabled || b.getAttribute('aria-pressed') === 'true') return;
+      if (b.id === 'bdrawbtn') shut();
+      for (const o of pressed(PANELS)) if (o !== b) o.click();
+    }, true);
+    // Escape: the open flyout, else the open panels (not while typing; a token's pop, a question, a picked token or a
+    // shown handout have their own Escape in board.js and the parts, and go first)
+    addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+      const fly = bar.querySelector('.bfly:not([hidden])');
+      if (fly) { e.stopPropagation(); shut(); const gb = fly.closest('.brg').querySelector('.brgb'); if (gb) gb.focus(); return; }
+      const shown = sel => { const el = document.querySelector(sel); return el && !el.hidden && !el.classList.contains('shut'); };
+      if (shown('#bpop') || shown('#bask') || shown('#bhoview') || shown('#bsel') || shown('#bminical')) return;
+      const on = pressed(PANELS); if (!on.length) return;
+      e.stopPropagation(); for (const b of on) b.click();
+    }, true);
+    // a tap on the map closes the flyout and the list panels
+    const stage = () => document.getElementById('bstage');
+    document.addEventListener('pointerdown', e => {
+      const s = stage(); if (!s || !s.contains(e.target)) return;
+      shut(); for (const b of pressed(LISTS)) b.click();
+    }, true);
+    new MutationObserver(place).observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'aria-pressed'] });
+    // body.dm (the DM's tools), body.scr (the central screen's) and the spectator's look are set by class on <body>
+    new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    place();
   }
+  // ── The right-click and long-press menu (#538 job 2) ─────────────────────────────────────────────────────
+  // window.BoardMenu.open({x, y, title, items: [{t, run}], sheet}): a menu at the pointer (mouse), or a sheet from the
+  // bottom (touch: sheet true). web/board.js works out what's under the pointer and which items go in; this file only
+  // shows them. One at a time; Escape, a tap outside or picking an item closes it. Arrow keys move between items.
+  // Looks: web/board.css "Context menu".
+  let menu = null, back = null;
+  function menuClose() {
+    if (!menu) return; const m = menu; menu = null; m.remove();
+    if (back && back.isConnected) back.focus({ preventScroll: true }); back = null;
+  }
+  function menuOpen(o) {
+    menuClose();
+    if (!o || !Array.isArray(o.items) || !o.items.length) return;
+    back = document.activeElement;
+    const m = document.createElement('div'); m.id = 'bctx'; m.className = 'bctx' + (o.sheet ? ' sheet' : '');
+    m.setAttribute('role', 'menu'); m.setAttribute('aria-label', '{{plain:board.menu.label what=' + String(o.title || '') + '}}');
+    const h = document.createElement('p'); h.className = 'bctxh'; h.textContent = String(o.title || ''); m.appendChild(h);
+    o.items.forEach((it, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'bctxi'; b.setAttribute('role', 'menuitem'); b.dataset.i = i; b.textContent = it.t; m.appendChild(b); });
+    if (o.sheet) { const c = document.createElement('button'); c.type = 'button'; c.className = 'btn small bctxc'; c.dataset.i = 'x'; c.textContent = '{{board.menu.close}}'; m.appendChild(c); }
+    m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const it = o.items[+b.dataset.i]; menuClose(); if (it && typeof it.run === 'function') it.run(); });
+    m.addEventListener('contextmenu', e => e.preventDefault());
+    (document.getElementById('board') || document.body).appendChild(m);
+    if (!o.sheet) {   // at the pointer, kept on screen
+      const r = m.getBoundingClientRect(), x = Math.max(8, Math.min(+o.x || 0, innerWidth - r.width - 8)), y = Math.max(8, Math.min(+o.y || 0, innerHeight - r.height - 8));
+      m.style.left = x + 'px'; m.style.top = y + 'px';
+    }
+    menu = m; const f = m.querySelector('.bctxi'); if (f) f.focus({ preventScroll: true });
+  }
+  addEventListener('keydown', e => {
+    if (!menu) return;
+    const items = [...menu.querySelectorAll('button')], i = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); menuClose(); return; }   // (only the menu: the rail's Escape on window too would close the panels)
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
+    else if (e.key === 'Tab') { e.preventDefault(); items[(i + (e.shiftKey ? items.length - 1 : 1)) % items.length].focus(); }
+  }, true);
+  // a press anywhere else closes it; on the map that press does nothing else (as a native menu), elsewhere (the rail,
+  // a panel) it goes on to its button
+  document.addEventListener('pointerdown', e => {
+    if (!menu || menu.contains(e.target)) return;
+    menuClose(); const s = document.getElementById('bstage'); if (s && s.contains(e.target)) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+  window.BoardMenu = Object.freeze({ open: menuOpen, close: menuClose, isOpen: () => !!menu });
+
   const find = () => { const bar = document.getElementById('bbar'); if (bar) { mount(bar); return true; } return false; };
-  if (!find()) { const mo = new MutationObserver(() => { if (find()) mo.disconnect(); }); mo.observe(document.body, { childList: true, subtree: true }); }
+  if (!find()) { const mo = new MutationObserver(() => { if (find()) mo.disconnect(); }); mo.observe(document.body || document.documentElement, { childList: true, subtree: true }); }
 })();

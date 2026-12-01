@@ -1,10 +1,13 @@
-// The DM's board bar on laptops (#370; Menno, 27 Nov: "fade and arrows"; code: web/board-bar.js, web/board.css "the ends
-// when it scrolls"). Why: the DM's bar is about 1,590 px of buttons and hides its scrollbar, so at 1024–1440 px the last
-// tools (Fog, Scenes, Stickers, Lock) were past the edge with nothing to say so (Gemini's QA, 27 Nov: 4 hidden at 1280).
-// With a mouse at 1024, 1280 and 1440 px: the bar's right end fades and shows ›; tapping › (a few times at most) brings
-// Lock fully into view, clear of the fade, and then the left end shows ‹ and the right one goes. At 1920 the bar fits:
-// no arrow. A quick second click where › was doesn't press Lock (it slid under the pointer). At 390 (a phone) the › shows too. The arrows stay out of Tab and of screen readers. Screenshots: the bar at
-// 1280 and 1440, light and dark, before and after (boardbar-*.png in $OUT).
+// The DM's board tools as a left rail (#538 job 1; spec: project doc claude/map-mode-rework-spec.md; code:
+// web/board-bar.js, web/board.css "Left rail"). Before, 19 tools sat in one bottom bar that scrolled sideways at
+// 1024–1440 px (#370) and panels opened left or right, two at once. Checks, as the DM:
+// - at 390, 1024, 1280 and 1920 px every tool is reachable: each group's flyout opens beside the rail and every tool
+//   in it lies fully inside the window, and nothing on the page scrolls sideways;
+// - the groups: View, Mark, Build the map, Table; Undo, Redo, the save state and the movement mode are top right;
+// - one flyout and one panel at a time (Stickers, then Maps, then Marks, then Handouts: only the last is open);
+// - Escape closes the open flyout, then the open panel; a tap on the map closes the flyout;
+// - after a change the save state says Saved; Lock reads "Lock tokens".
+// Screenshots: the rail with a flyout open and with a panel open, at 390 and 1280, light and dark (boardbar-*.png).
 // Run: node tools/test/web/e2e-boardbar.js [server URL], or through bash tools/verify.sh e2e-boardbar.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
@@ -12,7 +15,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   try {
-    const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: { width: 1280, height: 800 }, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB' });
+    const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: { width: 1280, height: 800 }, colorScheme: 'light', reducedMotion: 'reduce', locale: 'en-GB' });
     const d = await ctx.newPage(); d.setDefaultTimeout(30000); const errs = []; watch(d, errs);
     await watch.signUp(d, B, 'bbar' + Date.now() + '@example.test');
     await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
@@ -20,45 +23,83 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     await d.waitForSelector('#dmturns', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat');
     const id = await d.evaluate(async () => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token; return ((await (await fetch('/api/tables', { headers: { Authorization: tk } })).json()).tables || [])[0].id; });
     await d.goto(B + '/board/' + id); await d.waitForSelector('#bbar'); await d.waitForFunction(() => document.body.classList.contains('ready'));
-    await d.waitForFunction(() => document.body.classList.contains('dm'));
+    await d.waitForFunction(() => document.body.classList.contains('dm') && document.querySelector('#bskbtn.bdmo') && document.querySelector('#bhobtn') && document.querySelector('.brg[data-g=mark] #bdrawbtn'));
 
-    // what the page shows: the edges, Lock's box against the window and the right fade
-    const state = () => d.evaluate(() => { const bar = document.querySelector('#bbar'), lk = document.querySelector('#block'), r = lk.getBoundingClientRect(), br = bar.getBoundingClientRect();
-      const L = document.querySelector('.bbedge.l'), R = document.querySelector('.bbedge.r'), fade = R && R.classList.contains('on') ? R.getBoundingClientRect().left : br.right;
-      return { l: !!(L && L.classList.contains('on')), r: !!(R && R.classList.contains('on')), lockIn: r.left >= br.left && r.right <= Math.min(br.right, innerWidth) && r.right <= fade + 1,
-        sl: bar.scrollLeft, over: bar.scrollWidth - bar.clientWidth }; });
-    // after a tap on an arrow the bar scrolls smoothly: wait until it has moved and then holds still for a frame
-    const settled = from => d.waitForFunction(from => { const s = document.querySelector('#bbar').scrollLeft;
-      if (Math.abs(s - from) < 1) { window.__bbs = undefined; return false; } const same = window.__bbs === s; window.__bbs = s; return same; }, from, { polling: 'raf', timeout: 5000 }).catch(() => {});
-    const bar = async name => { const box = await d.$eval('#bbar', e => { const r = e.getBoundingClientRect(); return { x: 0, y: Math.max(0, r.top - 12), width: innerWidth, height: r.height + 24 }; });
-      await d.screenshot({ path: watch.shot('boardbar-' + name + '.png'), clip: box }); };
+    const groups = () => d.evaluate(() => [...document.querySelectorAll('#bbar > .brg')].filter(g => !g.hidden).map(g => g.dataset.g));
+    ok('the rail\'s groups: View, Mark, Build the map, Table', JSON.stringify(await groups()) === '["view","mark","build","table"]', await groups());
+    const where = await d.evaluate(() => ({ undo: !!document.querySelector('.btop #bcl #bundo'), redo: !!document.querySelector('.btop #bcl #bredo'), save: !!document.querySelector('.btop #bcl #bsave'),
+      mode: (document.querySelector('.btop #bcl #bmode') || {}).textContent, lock: (document.querySelector('#bfly-table #block .blab') || {}).textContent,
+      build: [...document.querySelectorAll('#bfly-build > .bb')].map(b => b.id), view: [...document.querySelectorAll('#bfly-view > .bb')].map(b => b.id || b.dataset.act) }));
+    ok('Undo, Redo, the save state and the movement mode are top right ("Free movement")', where.undo && where.redo && where.save && where.mode === 'Free movement', where);
+    ok('Build the map holds Maps, Grid, Walls, Cover, Fog and Stickers, in that order', where.build.join() === 'bmapsbtn,bgridbtn,bwallbtn,bcoverbtn,bfogbtn,bskbtn', where.build);
+    ok('View holds Fit, Show all, Follow me and Minis mode; the lock reads "Lock tokens"', where.view.join() === 'fit,all,bfollow,bminibtn' && where.lock === 'Lock tokens', where);
 
-    for (const w of [1024, 1280, 1440]) {
-      await d.setViewportSize({ width: w, height: 800 }); await d.evaluate(() => { document.querySelector('#bbar').scrollLeft = 0; });
-      await d.waitForFunction(() => document.querySelector('.bbedge.r.on') && !document.querySelector('.bbedge.l.on'), null, { timeout: 5000 }).catch(() => {});
-      let s = await state();
-      ok(w + ' px: the bar runs past the window, its right end shows › and the left none', s.over > 0 && s.r && !s.l && !s.lockIn, s);
-      if (w !== 1024) for (const scheme of ['light', 'dark']) { await d.emulateMedia({ colorScheme: scheme }); await bar(w + '-' + scheme + '-start'); }
-      await d.emulateMedia({ colorScheme: 'light' });
-      let taps = 0;
-      while (!s.lockIn && taps < 5) { const from = s.sl; await d.click('.bbedge.r.on .bbarrow'); taps++; await settled(from); s = await state(); }
-      ok(w + ' px: › brings Lock fully into view (' + taps + ' tap' + (taps === 1 ? '' : 's') + '), clear of the fade', s.lockIn && taps >= 1 && taps <= 3, { taps, s });
-      ok(w + ' px: at the end the right arrow goes and the left ‹ shows', !s.r && s.l, s);
-      if (w === 1280) {   // a quick second click where › was: Lock slid under the pointer, but it isn't pressed
-        await d.click('.bbedge.r .bbarrow', { force: true });
-        ok('1280 px: a quick second click where › was doesn\'t press Lock', (await d.getAttribute('#block', 'aria-pressed')) !== 'true', await d.getAttribute('#block', 'aria-pressed')); }
-      if (w !== 1024) for (const scheme of ['light', 'dark']) { await d.emulateMedia({ colorScheme: scheme }); await bar(w + '-' + scheme + '-end'); }
-      await d.emulateMedia({ colorScheme: 'light' });
-      const from = s.sl; await d.click('.bbedge.l.on .bbarrow'); await settled(from);
-      ok(w + ' px: ‹ scrolls back', (await state()).sl < from, await state());
+    // every tool reachable at four widths, nothing scrolls sideways
+    const reach = () => d.evaluate(async () => {
+      const out = { side: document.documentElement.scrollWidth > innerWidth + 1, bad: [], n: 0 };
+      for (const g of document.querySelectorAll('#bbar > .brg:not([hidden])')) {
+        const gb = g.querySelector('.brgb'), f = g.querySelector('.bfly');
+        if (!f) { const r = gb.getBoundingClientRect(); out.n++; if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) out.bad.push(gb.id); continue; }
+        gb.click(); await new Promise(r => requestAnimationFrame(r));
+        for (const t of f.querySelectorAll('.bb')) { if (t.hidden || getComputedStyle(t).display === 'none') continue; out.n++;
+          const r = t.getBoundingClientRect(); if (!r.width || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.bad.push(t.id || t.dataset.act); }
+        gb.click();
+      }
+      out.side = out.side || document.documentElement.scrollWidth > innerWidth + 1; return out; });
+    for (const w of [390, 1024, 1280, 1920]) {
+      await d.setViewportSize({ width: w, height: w === 390 ? 844 : 800 });
+      const r = await reach();
+      ok(w + ' px: every tool (' + r.n + ') opens fully inside the window, nothing scrolls sideways', !r.bad.length && !r.side && r.n >= 15, r);
     }
-    await d.setViewportSize({ width: 1920, height: 1000 }); await d.evaluate(() => { document.querySelector('#bbar').scrollLeft = 0; });
-    await d.waitForFunction(() => !document.querySelector('.bbedge.on'), null, { timeout: 5000 }).catch(() => {});
-    { const s = await state(); ok('1920 px: everything fits, no arrow', s.over <= 1 && !s.l && !s.r && s.lockIn, s); }
-    await d.setViewportSize({ width: 390, height: 844 }); await d.evaluate(() => { document.querySelector('#bbar').scrollLeft = 0; });
-    await d.waitForFunction(() => document.querySelector('.bbedge.r.on'), null, { timeout: 5000 }).catch(() => {});
-    ok('390 px: the right end shows › there too', (await state()).r, await state());
-    ok('the arrows are out of Tab and hidden from screen readers', await d.evaluate(() => [...document.querySelectorAll('.bbedge')].every(e => e.getAttribute('aria-hidden') === 'true' && e.querySelector('button').tabIndex === -1)));
+    await d.setViewportSize({ width: 1280, height: 800 });
+
+    // one flyout at a time; a tap on the map and Escape close it
+    const flys = () => d.evaluate(() => [...document.querySelectorAll('.bfly:not([hidden])')].map(f => f.id));
+    await d.click('.brg[data-g=view] .brgb'); await d.click('.brg[data-g=build] .brgb');
+    ok('one flyout at a time (View, then Build: only Build is open)', JSON.stringify(await flys()) === '["bfly-build"]', await flys());
+    await d.keyboard.press('Escape');
+    ok('Escape closes the open flyout', !(await flys()).length, await flys());
+    await d.click('.brg[data-g=table] .brgb'); await d.mouse.click(700, 450);
+    ok('a tap on the map closes it', !(await flys()).length, await flys());
+
+    // one panel at a time; Escape closes it
+    const panels = () => d.evaluate(() => [...document.querySelectorAll('#bpanel, .bpanel, #bdtools, #bwtools')].filter(p => !p.hidden && getComputedStyle(p).display !== 'none').map(p => p.id));
+    await watch.tool(d, '#bskbtn'); await d.waitForSelector('#bskpanel:not([hidden])');
+    ok('picking a tool closes its flyout', !(await flys()).length, await flys());
+    await watch.tool(d, '#bmapsbtn'); await d.waitForSelector('#bpanel:not([hidden])');
+    ok('Stickers, then Maps: only Maps is open', JSON.stringify(await panels()) === '["bpanel"]', await panels());
+    await d.click('#bdrawbtn'); await d.waitForSelector('#bdtools:not([hidden])');
+    ok('then Marks: only the marks row', JSON.stringify(await panels()) === '["bdtools"]', await panels());
+    await watch.tool(d, '#bhobtn'); await d.waitForSelector('#bhopanel:not([hidden])');
+    ok('then Handouts: only Handouts', JSON.stringify(await panels()) === '["bhopanel"]', await panels());
+    await d.click('#bstage', { position: { x: 900, y: 500 } });
+    ok('a tap on the map closes a list panel (Handouts)', !(await panels()).length, await panels());
+    await watch.tool(d, '#bmapsbtn'); await d.waitForSelector('#bpanel:not([hidden])');
+    for (const scheme of ['light', 'dark']) { await d.emulateMedia({ colorScheme: scheme }); await d.screenshot({ path: watch.shot('boardbar-1280-' + scheme + '-panel.png') }); }
+    await d.keyboard.press('Escape');
+    ok('Escape closes the open panel (Maps)', !(await panels()).length && (await d.getAttribute('#bmapsbtn', 'aria-pressed')) === 'false', await panels());
+    await watch.tool(d, '#bskbtn'); await d.waitForSelector('#bskpanel:not([hidden])'); await d.keyboard.press('Escape');
+    ok('…and Stickers', !(await panels()).length, await panels());
+
+    // a change: the save state, the lock's words
+    await watch.tool(d, '#block');
+    await d.waitForFunction(() => document.querySelector('#block').getAttribute('aria-pressed') === 'true');
+    await d.waitForFunction(() => !document.querySelector('#bsave').hidden && document.querySelector('#bsave').textContent === 'Saved', null, { timeout: 10000 }).catch(() => {});
+    ok('after a change the save state says Saved', await d.evaluate(() => !document.querySelector('#bsave').hidden && document.querySelector('#bsave').textContent === 'Saved'));
+    ok('the lock on reads "Tokens locked"', (await d.textContent('#block .blab')) === 'Tokens locked', await d.textContent('#block .blab'));
+    await watch.tool(d, '#block'); await d.waitForFunction(() => document.querySelector('#block').getAttribute('aria-pressed') === 'false');
+
+    // the keyboard: Enter on a group opens it and focuses its first tool
+    await d.focus('.brg[data-g=view] .brgb'); await d.keyboard.press('Enter');
+    ok('Enter on a group opens it with its first tool focused', await d.evaluate(() => document.activeElement && document.activeElement.dataset.act === 'fit'));
+    await d.keyboard.press('Escape');
+    ok('Escape gives focus back to the group button', await d.evaluate(() => document.activeElement && document.activeElement.matches('.brg[data-g=view] .brgb')));
+
+    for (const [w, h] of [[1280, 800], [390, 844]]) {
+      await d.setViewportSize({ width: w, height: h });
+      for (const scheme of ['light', 'dark']) { await d.emulateMedia({ colorScheme: scheme });
+        await d.click('.brg[data-g=build] .brgb'); await d.waitForFunction(() => getComputedStyle(document.querySelector('#bfly-build')).opacity === '1'); await d.screenshot({ path: watch.shot('boardbar-' + w + '-' + scheme + '-build.png') }); await d.keyboard.press('Escape'); }
+    }
     ok('no page errors', !errs.length, errs);
   } finally { await b.close(); }
 })();
