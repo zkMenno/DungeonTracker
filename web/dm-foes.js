@@ -37,6 +37,8 @@
 //   dm-foes-prefs        {hid, each, rollHp}: the three switches
 // On the account too (phase 3): the list and each table's fight are sent to the server and follow the DM between
 // devices (see "On the account" below; dm-foes-sync keeps what is still to send).
+// One DM tab per table (#504): a second tab on this device on the same table shows "open in another tab" and Use
+// here; only the tab holding the table's lock edits and sends its fight (see "One DM tab per table" below).
 // dm.js hands over what this needs in init({api, pb, err, esc, store, secH, table, repaint, order}); every value that is
 // drawn goes through esc(). No inline script, no outside source.
 (() => {
@@ -195,7 +197,7 @@
   function ensure(){
     const tid = H.table() || '';
     if (S.fight && S.tid === tid) return;
-    S.tid = tid; S.busy = false; S.open = ''; S.form = null; S.last = {}; S.mode = {}; S.ask = ''; S.msg = '';
+    S.tid = tid; S.away = false; S.busy = false; S.open = ''; S.form = null; S.last = {}; S.mode = {}; S.ask = ''; S.msg = '';
     S.gs = { open: false, pick: {}, ab: S.gs.ab, dc: S.gs.dc, res: {}, err: '' }; S.cond = ''; S.info = '';
     if (!S.libRead) {
       S.libRead = true; const l = getJ('dm-foes-lib'); S.lib = (Array.isArray(l) ? l : []).slice(0, MAX_LIB * 2).map(cleanType).filter(Boolean);   // up to 120: types that didn't fit on a full account list stay here
@@ -207,7 +209,8 @@
   }
   const savePrefs = () => H.store.set('dm-foes-prefs', JSON.stringify({ hid: S.hid, each: S.each, rollHp: S.rollHp }));
   const saveLib = () => { SY.stamp(); H.store.set('dm-foes-lib', JSON.stringify(S.lib)); SY.libSoon(); };
-  const saveFight = () => { if (!S.tid) return; H.store.set(fightKey(), JSON.stringify(S.fight)); SY.fightChanged(S.tid); };
+  const saveFight = () => { if (!S.tid || S.away) return;   // a tab following another (#504) never writes the fight
+    H.store.set(fightKey(), JSON.stringify(S.fight)); SY.fightChanged(S.tid); };
 
   // ── On the account (phase 3, 11 Nov; server: server/pb_hooks/foes.pb.js) ──────────────────────────────────────
   // The device copy stays the one the screen works on (it still works offline, and nothing is lost if the server is
@@ -262,7 +265,7 @@
       H.store.set('dm-foes-sync', JSON.stringify(cur));
     };
     const hash = t => { const j = JSON.stringify(Object.assign({}, t, { u: 0 })); let x = 2166136261; for (let i = 0; i < j.length; i++) { x ^= j.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0).toString(36); };
-    const T = { lib: null, fight: {}, look: 0 }, wait = { lib: 0, fight: {} }, busy = { lib: false, fight: {} };
+    const T = { lib: null, fight: {} }, wait = { lib: 0, fight: {} }, busy = { lib: false, fight: {} };
     let started = false, subLib = false;
     const later = (k, tid, fn) => {
       const w = tid ? (wait.fight[tid] = Math.min(60000, (wait.fight[tid] || 2500) * 2)) : (wait.lib = Math.min(60000, (wait.lib || 2500) * 2));
@@ -334,10 +337,55 @@
     const F = tid => st.f[tid] || (st.f[tid] = { v: 0, dirty: false, on: false });
     // true only for this tab's own unsent edit (an entry from before #504 without `by` is claimed once, in start())
     const ownDirty = x => !!(x && x.dirty && x.by === SRC);
-    // another tab's unsent edit that tab still looks after: it stamps `at` on every change and every send try, and
-    // its retries wait 60 s at most, so a flag untouched for 90 s belongs to a closed or stuck tab (#504, batch c P2)
-    const LIVE = 90000;
-    const theirsLive = d => !!(d && d.dirty && d.by !== SRC && Date.now() - (+d.at || 0) < LIVE);
+    // One DM tab per table (#504; Menno, 2 Dec): a browser lock per table. Only the tab holding it edits the fight,
+    // sends it and listens to the server; another tab on the same table shows "open in another tab" with Use here and
+    // follows this device's copy as the holder writes it (S.away). Two tabs each sending their own copy of one fight
+    // counted hits twice or lost them (three reviews), so two never do. The holder closing hands the lock to the
+    // waiting tab, which takes over any unsent change (under the closed tab's `s`). Use here asks the holder to finish
+    // its save and let go (BroadcastChannel), and takes the lock after 5 s if it doesn't answer. Browsers without
+    // locks behave as before (every tab holds).
+    const LOCKS = !!(typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request);
+    const lockName = tid => 'dm-foes-table-' + tid;
+    let own = '', ask = null;   // own: the table this tab holds; ask: this tab's claim (held or queued)
+    const holds = tid => !LOCKS || own === tid;
+    const bc = typeof BroadcastChannel === 'function' ? new BroadcastChannel('dm-foes-tabs') : null;
+    function dropSub(tid){ if (sub.tid === tid) { if (sub.off) sub.off().catch(() => {}); sub = { tid: '', id: '', off: null }; } }
+    function lost(me){   // this tab no longer holds me.tid (handed over, or taken): it watches again
+      if (me !== ask) return;
+      if (own === me.tid) own = '';
+      ask = null; dropSub(me.tid); clearTimeout(T.fight[me.tid]);
+      if (S.tid === me.tid) { S.away = true; S.open = ''; S.ask = ''; S.fight = cleanFight(getJ('dm-foes-fight-' + me.tid)); H.repaint(); claim(me.tid); }
+    }
+    // the lock is this tab's: it shows this device's copy of the fight and reads the account's (fightOpen)
+    const gotFor = me => () => new Promise(res => {
+      me.rel = res; if (me !== ask) return res();
+      own = me.tid; clearTimeout(me.force);
+      if (S.tid === me.tid) { S.away = false; S.fight = cleanFight(getJ('dm-foes-fight-' + me.tid)); H.repaint(); fightOpen(me.tid); }
+    });
+    function claim(tid){
+      if (!LOCKS || !tid || (ask && ask.tid === tid)) return;
+      if (ask) { const old = ask; ask = null; if (own === old.tid) own = ''; dropSub(old.tid); old.stop(); }
+      const ac = new AbortController(), me = ask = { tid, rel: null, stop(){ ac.abort(); if (me.rel) me.rel(); } }, got = gotFor(me);
+      navigator.locks.request(lockName(tid), { ifAvailable: true }, l => {
+        if (l) return got();
+        if (me !== ask) return;
+        if (S.tid === tid && !S.away) { S.away = true; H.repaint(); }
+        navigator.locks.request(lockName(tid), { signal: ac.signal }, got).catch(() => lost(me));
+      }).catch(() => lost(me));
+    }
+    // Use here: the holder finishes its save and lets go; after 5 s the lock is taken (a stuck or sleeping tab)
+    function take(){
+      const tid = S.tid, me = ask; if (!LOCKS || !tid || own === tid || !me || me.tid !== tid) return;
+      if (bc) bc.postMessage({ give: tid });
+      clearTimeout(me.force);
+      me.force = setTimeout(() => { if (me === ask && own !== tid) navigator.locks.request(lockName(tid), { steal: true }, gotFor(me)).catch(() => lost(me)); }, bc ? 5000 : 0);
+    }
+    if (bc) bc.onmessage = e => {
+      const tid = e.data && e.data.give; if (!tid || own !== tid || !ask) return;
+      const me = ask; let n = 0;
+      const go = () => { if (me !== ask) return; if (busy.fight[tid] && n++ < 100) return setTimeout(go, 100); lost(me); me.stop(); };
+      go();
+    };
     // adopt another tab's stored entry for tid when this tab isn't busy or holding its own unsent edit for tid (#504)
     const syncF = tid => {
       if (!tid || busy.fight[tid] || ownDirty(st.f[tid])) return F(tid);
@@ -345,6 +393,7 @@
       return F(tid);
     };
     const diskEntry = tid => { const cur = readSync(); return sameAcct(cur) ? cur.f[tid] : null; };
+    const diskDirty = tid => { const d = diskEntry(tid); return !!(d && d.dirty); };
     // the fight from the account becomes this device's (and the screen's, if this table is open)
     function takeFight(tid, fight, v){
       const f = cleanFight(fight); H.store.set('dm-foes-fight-' + tid, JSON.stringify(f));
@@ -390,12 +439,7 @@
       H.pb.collection('foe_fights').subscribe(id, e => {
         if (me !== sub || !e.record || e.action === 'delete') return;
         takeFogged(tid, e.record.fogged);   // the fog changes on the board without a new version of the fight
-        const x = F(tid); if (ownDirty(x) || busy.fight[tid] || +e.record.v <= x.v) return;
-        // another tab on this device holds an unsent change here: showing this record would write over it. While that
-        // tab is alive it sends it (and this tab looks again once the flag would go stale); a closed tab's change is
-        // taken over and sent by fightOpen, merged with this record by the server (#504, batch c P2)
-        const d = diskEntry(tid);
-        if (d && d.dirty) { if (d.by === SRC) return; clearTimeout(T.look); if (theirsLive(d)) T.look = setTimeout(() => { if (S.tid === tid) fightOpen(tid); }, LIVE - (Date.now() - (+d.at || 0)) + 500); else fightOpen(tid); return; }
+        const x = F(tid); if (!holds(tid) || ownDirty(x) || diskDirty(tid) || busy.fight[tid] || +e.record.v <= x.v) return;
         takeFight(tid, e.record.data, +e.record.v);
       }).then(f => { if (me === sub) me.off = f; else f().catch(() => {}); }, () => { if (me === sub) sub = { tid: '', id: '', off: null }; });
     }
@@ -403,16 +447,16 @@
     function unlisten(){ if (sub.tid && sub.tid !== S.tid) { if (sub.off) sub.off().catch(() => {}); sub = { tid: '', id: '', off: null }; } }
     async function fightOpen(tid){
       if (!started) return;
+      claim(tid); if (!holds(tid)) return;   // another tab holds this table: it reads and sends; this one follows it
       let r; try { r = await H.api('/api/foes/fight?table=' + encodeURIComponent(tid)); } catch (e) { if (!gone(e)) later('fight', tid, () => fightOpen(tid)); return; }
       const hadV = st.f[tid] ? st.f[tid].v : -1;   // before another tab's entry is adopted: this screen's fight goes with hadV
       const x = syncF(tid), mine = getJ('dm-foes-fight-' + tid);
       if (r.id) listen(tid, r.id); else unlisten();
       takeFogged(tid, r.fogged);
-      if (theirsLive(x)) return;   // another open tab's unsent change: that tab sends it (sending it here too counted it twice, P1)
       // the merge starts from the account's fight, so it goes with that version (#460): a board change saved before it
       // lands is then laid on it by the server, not undone
-      if (!x.on && mine && r.fight) { const m = mergeFights(r.fight, mine); H.store.set('dm-foes-fight-' + tid, JSON.stringify(m)); if (S.tid === tid) { S.fight = m; H.repaint(); H.order(); } x.v = r.v; x.on = true; x.dirty = true; x.by = SRC; x.s = SRC; x.at = Date.now(); keepFight(tid); return fightSend(tid); }
-      if (x.dirty || (!r.fight && mine && cleanFight(mine).copies.length)) { x.s = x.dirty ? x.s || x.by || SRC : SRC; x.dirty = true; x.by = SRC; x.at = Date.now(); keepFight(tid); return fightSend(tid); }
+      if (!x.on && mine && r.fight) { const m = mergeFights(r.fight, mine); H.store.set('dm-foes-fight-' + tid, JSON.stringify(m)); if (S.tid === tid) { S.fight = m; H.repaint(); H.order(); } x.v = r.v; x.on = true; x.dirty = true; x.by = SRC; x.s = SRC; keepFight(tid); return fightSend(tid); }
+      if (x.dirty || (!r.fight && mine && cleanFight(mine).copies.length)) { x.s = x.dirty ? x.s || x.by || SRC : SRC; x.dirty = true; x.by = SRC; keepFight(tid); return fightSend(tid); }
       if (r.fight && (r.v !== x.v || r.v !== hadV)) takeFight(tid, r.fight, r.v);
     }
     // A fight someone else started (#419: the co-DM, on their own DM screen) has no record this screen listens to yet:
@@ -426,15 +470,20 @@
       sought = Date.now(); fightOpen(S.tid);
     }
     function fightChanged(tid){ const x = F(tid); if (!x.dirty || x.by !== SRC || !x.s) x.s = SRC;   // an edit on top of another tab's entry is this tab's own
-      x.dirty = true; x.gen = (x.gen || 0) + 1; x.by = SRC; x.at = Date.now(); keepFight(tid); if (!started) return; clearTimeout(T.fight[tid]); T.fight[tid] = setTimeout(() => fightSend(tid), 400); }
-    async function fightSend(tid){
+      x.dirty = true; x.gen = (x.gen || 0) + 1; x.by = SRC; keepFight(tid); if (!started) return; clearTimeout(T.fight[tid]); T.fight[tid] = setTimeout(() => fightSend(tid), 400); }
+    // a table this tab no longer shows (a retry, back online): sent only while no other tab holds it (#504)
+    function fightSend(tid){
       if (!started || busy.fight[tid]) return;
+      if (holds(tid)) return sendNow(tid);
+      navigator.locks.request(lockName(tid), { ifAvailable: true }, l => l ? sendNow(tid) : null).catch(() => {});
+    }
+    async function sendNow(tid){
+      if (busy.fight[tid]) return;
       const x = F(tid); if (!x.dirty) return;
-      // the shared entry first (#504, P1): another live tab holds this table, or a newer save landed from another tab
-      // (whose copy of the fight on this device already held this tab's change): this tab's flag goes, nothing is sent
+      // the shared entry first: the tab that held this table since took this change over and sent it, or saved a newer
+      // copy: this tab's flag goes, nothing is sent
       const d0 = diskEntry(tid);
-      if (d0 && (theirsLive(d0) || (!d0.dirty && +d0.v > +x.v))) { st.f[tid] = d0; return; }
-      x.by = SRC; x.at = Date.now(); keepFight(tid);   // still this tab's: stamped, so other tabs see it alive
+      if (d0 && ((d0.dirty && d0.by !== SRC) || (!d0.dirty && +d0.v > +x.v))) { st.f[tid] = d0; return; }
       const gen = x.gen || 0, fight = cleanFight(getJ('dm-foes-fight-' + tid));
       for (const k of Object.keys(fight.types)) if (!fight.copies.some(c => c.t === k)) { delete fight.types[k]; delete fight.num[k]; }   // types no copy uses don't travel (keeps the fight small)
       busy.fight[tid] = true;
@@ -444,9 +493,8 @@
         const r = await H.api('/api/foes/fight', Object.assign({ table: tid, fight: fight || {}, src: x.s || SRC }, x.on ? { v: x.v } : {}));
         wait.fight[tid] = 0; x.v = r.v; x.on = true; x.stuck = false; if ((x.gen || 0) === gen) x.dirty = false; listen(tid, r.id); takeFogged(tid, r.fogged);
         // another tab on this device changed this table while the save travelled (#504): its unsent flag and its newer
-        // copy here stay, and it sends them itself. A tab that took over the same closed tab's change (same `s`) sends
-        // nothing newer: this answer is shown here (two takeovers at once left one screen behind, P2)
-        const d = diskEntry(tid), other = !!(d && d.dirty && d.by && d.by !== SRC && d.s !== x.s);
+        // copy here stay, and it sends them itself
+        const d = diskEntry(tid), other = !!(d && d.dirty && d.by && d.by !== SRC);
         // #356: the server reads the players' turn strip through the fight it has stored, and a fight save only takes
         // rows away. The order goes out at once, this save 400 ms later: an enemy just shown again (Hidden → shown) was
         // still Hidden when its order arrived. So once a save changed who players may see, the order goes out again.
@@ -476,7 +524,7 @@
       if (H.pb && !subLib) { subLib = true; let t = 0; H.pb.realtime.subscribe('dt/foes/' + ((H.pb.authStore.record || {}).id || '-'), () => { clearTimeout(t); t = setTimeout(() => { if (!busy.lib && !Object.keys(st.pend).length) libPull(); }, 300); }).catch(() => { subLib = false; }); }
       // unsent tables saved before #504 have no owner: the first tab to start claims them, so one tab sends each (nit 4)
       const cur = readSync(); let claimed = false;
-      if (sameAcct(cur)) for (const tid of Object.keys(cur.f)) { const e = cur.f[tid]; if (e && e.dirty && !e.by) { e.by = e.s = SRC; e.at = Date.now(); st.f[tid] = e; claimed = true; } }
+      if (sameAcct(cur)) for (const tid of Object.keys(cur.f)) { const e = cur.f[tid]; if (e && e.dirty && !e.by) { e.by = e.s = SRC; st.f[tid] = e; claimed = true; } }
       if (claimed) H.store.set('dm-foes-sync', JSON.stringify(cur));
       if (S.tid) fightOpen(S.tid);
       // only this tab's own unsent tables: another tab resending one on the same base would get its damage laid twice (#504)
@@ -485,12 +533,13 @@
       // unsent on this device (listen), so the fight is read once now (#504)
       const asked = {};
       addEventListener('storage', e => {
+        if (S.away && S.tid && e.key === 'dm-foes-fight-' + S.tid) { S.fight = cleanFight(getJ(e.key)); H.repaint(); return; }   // the holder's change, shown here
         if (e.key !== 'dm-foes-sync' || !S.tid || busy.fight[S.tid] || ownDirty(F(S.tid))) return;
         const d = diskEntry(S.tid);
         if (d && !d.dirty && +d.v > +F(S.tid).v && +d.v > (asked[S.tid] || 0)) { asked[S.tid] = +d.v; fightOpen(S.tid); }
       });
     }
-    return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, seek, st };
+    return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, seek, take, st };
   };
 
   const alive = c => c.hp > 0;
@@ -508,7 +557,10 @@
 
   // Both cards. An open form's typed text is read from the page first: anything may redraw them mid-typing (a roll, a
   // change from the DM's other device), and the form draws from S.form (#64)
-  const card = () => { ensure(); if (S.form && H.root.querySelector('.foeform')) readForm(H.root); return '<div id="dmfoes">' + fightCard() + libCard() + '</div>'; };
+  const card = () => { ensure(); if (S.away) return awayCard(); if (S.form && H.root.querySelector('.foeform')) readForm(H.root); return '<div id="dmfoes">' + fightCard() + libCard() + '</div>'; };
+  // this table's enemies are open in another tab (#504): one tab edits a fight; Use here moves it to this one
+  const awayCard = () => '<div id="dmfoes"><section class="card dmfoe" id="dmfight2">' + H.secH('👹', '{{home.dm.foes.fightTitle}}')
+    + '<p class="small" role="status">{{home.dm.foes.away}}</p><div class="row saverow"><button type="button" class="btn primary" id="foeuse">{{home.dm.foes.useHere}}</button></div></section></div>';
   // dm.js asks for each monster row of the turn order (key = its name, lower case): false when everything it stands for is down or gone
   const aliveRow = key => { ensure(); const ids = S.fight.init[key]; return !Array.isArray(ids) || ids.map(copyOf).filter(Boolean).some(alive); };
   // "Bloodied" for a turn-order row (phase 3; Menno, 11 Nov: a group row shows it as soon as any standing copy is at
@@ -527,5 +579,5 @@
   // a new fight: the enemies stay, but none has rolled initiative yet (dm.js calls this when New fight starts)
   const newFight = () => { ensure(); S.fight.init = Object.create(null); saveFight(); H.repaint(); };
   /*__PARTS__*/   // tools/build.js puts the parts here (fight, book, bestiary, taps), inside this same function
-  window.DMFoes = { init: hooks => { H = hooks; SY = makeSync(); bind(H.root); SY.start(); return { card, alive: aliveRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, seek: () => SY.seek(), escape: () => escapeKey() }; } };
+  window.DMFoes = { init: hooks => { H = hooks; SY = makeSync(); bind(H.root); H.root.addEventListener('click', e => { if (e.target.closest('#foeuse')) SY.take(); }); SY.start(); return { card, alive: aliveRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, seek: () => SY.seek(), escape: () => escapeKey() }; } };
 })();

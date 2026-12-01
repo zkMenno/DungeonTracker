@@ -671,6 +671,8 @@
       "syncFull": "Enemies: when the first move to the account doesn’t fit (more than 60 types); {n} is how many stay on this device",
       "syncBig": "Enemies: types too long to keep on the account; {n} is how many",
       "syncFightBig": "Enemies: the fight is too big to keep on the account (it stays on the device)",
+      "away": "Enemies: a second browser tab on the same table (the fight runs in the other tab)",
+      "useHere": "Enemies: button that moves the fight to this tab",
       "rechargeBack": "Text: {name} is back (rolled {n}).",
       "rechargeNot": "Text: {name} stays spent (rolled {n}).",
       "legTitle": "Text: Legendary actions",
