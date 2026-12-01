@@ -44,15 +44,15 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const png = Buffer.from((await db.evaluate(() => { const c = document.createElement('canvas'); c.width = 1200; c.height = 800; const x = c.getContext('2d');
     x.fillStyle = '#d9c9a3'; x.fillRect(0, 0, 1200, 800); x.fillStyle = '#6b5a45'; x.fillRect(590, 0, 20, 800); return c.toDataURL('image/png'); })).split(',')[1], 'base64');
   await db.setInputFiles('#bfile', { name: 'rooms.png', mimeType: 'image/png', buffer: png }); await mapIn(db);
-  await db.click('[data-act="fit"]');
+  await watch.tool(db, '[data-act="fit"]');
   const pl = await call(d, '/api/board/layout', { table: tid, place: [{ k: 'c', id: pip, x: 2, y: 3, sz: 1, sp: 6 }] });
   ok('the DM puts Pip on the map', pl.s === 200, pl);
   const pb = await a.context().newPage(); pb.setDefaultTimeout(30000); pb.errs = []; watch(pb, pb.errs);
   const N = {}; pb.on('request', r => { const m = r.method() === 'GET' && r.url().match(/\/api\/collections\/(boards|board_maps)\/records/); if (m) N[m[1]] = (N[m[1]] || 0) + 1; });   // #525
-  await pb.goto(B + '/board/' + tid); await ready(pb); await mapIn(pb); await pb.click('[data-act="fit"]');
+  await pb.goto(B + '/board/' + tid); await ready(pb); await mapIn(pb); await watch.tool(pb, '[data-act="fit"]');
   ok('#525: Pip\'s board reads the maps once when it opens, and never the board record (the walls use the board\'s own)', N.board_maps === 1 && !N.boards, N);
-  ok('players don\'t get the Walls button', !(await pb.isVisible('#bwallbtn')));
-  await db.waitForSelector('#bwallbtn:not([hidden])');
+  ok('players don\'t get the Walls button', !(await watch.toolShown(pb, '#bwallbtn')));
+  await db.waitForSelector('#bwallbtn:not([hidden])', { state: 'attached' });
 
   // a world point on a page's screen; a tap there with the mouse (the DM) or the finger (Pip)
   const scr = (p, wx, wy) => p.evaluate(([wx, wy]) => { const v = BOARD.view.get(); return { x: wx * v.z + v.x, y: wy * v.z + v.y }; }, [wx, wy]);
@@ -60,7 +60,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const walls = async () => ((await call(d, '/api/collections/board_maps/records?filter=' + encodeURIComponent('board.table="' + tid + '"'))).j.items[0] || {}).walls || [];
 
   // ── The DM draws: a wall in two stretches (600,0 → 600,300 → 600,500 is the door; 600,500 → 600,700) ──
-  await db.click('#bwallbtn'); await db.waitForSelector('#bwtools [data-wact="tool"][data-v="wall"][aria-pressed="true"]');
+  await watch.tool(db, '#bwallbtn'); await db.waitForSelector('#bwtools [data-wact="tool"][data-v="wall"][aria-pressed="true"]');
   ok('the Walls row opens with the Wall tool picked', true);
   await click(db, 600, 2);
   { const s = await scr(db, 600, 300); await db.mouse.click(s.x, s.y); await db.mouse.click(s.x, s.y); }   // the corner, and a second tap on it at once ends the line
@@ -102,9 +102,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('the DM locks it: Pip\'s tap says "Locked" and it stays shut', (await walls()).find(x => x.k === 'd').s === 'l' && await pb.evaluate(() => [...document.querySelectorAll('.btoast')].some(e => /Locked/.test(e.textContent))));
 
   // ── Pip's own light ──
-  await pb.waitForSelector('#blightbtn:not([hidden])', { timeout: 3000 }).catch(() => {});
-  ok('Pip gets the 🔥 Light button (his character is on the map)', await pb.isVisible('#blightbtn'));
-  await pb.tap('#blightbtn'); await pb.waitForSelector('#bwtools select[data-wtl]');
+  await pb.waitForSelector('#blightbtn:not([hidden])', { state: 'attached', timeout: 3000 }).catch(() => {});
+  ok('Pip gets the 🔥 Light button (his character is on the map)', await watch.toolShown(pb, '#blightbtn'));
+  await watch.tool(pb, '#blightbtn', { tap: true }); await pb.waitForSelector('#bwtools select[data-wtl]');
   await pb.selectOption('#bwtools select[data-wtl]', '6/12');
   await pb.waitForFunction(() => [...document.querySelectorAll('.btoast')].some(e => /Light set/.test(e.textContent)), null, { timeout: 3000 }).catch(() => {});
   const tl = (await call(d, '/api/board/open', { table: tid })).j;
@@ -117,8 +117,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   for (const [p, name, size] of [[db, 'dm-1280', { width: 1280, height: 800 }], [pb, 'phone-390', { width: 390, height: 844 }], [db, 'dm-390', { width: 390, height: 844 }]]) {
     for (const scheme of ['light', 'dark']) {
       await p.setViewportSize(size); await p.evaluate(m => localStorage.setItem('dt-mode', m), scheme); await p.reload(); await ready(p); await mapIn(p); await settled(p);
-      await p.click('[data-act="fit"]');
-      if (p === db) { await db.click('#bwallbtn'); await db.waitForSelector('#bwtools:not([hidden])'); await db.click('#bwtools [data-wact="tool"][data-v="edit"]'); await click(db, 600, 400); }
+      await watch.tool(p, '[data-act="fit"]');
+      if (p === db) { await watch.tool(db, '#bwallbtn'); await db.waitForSelector('#bwtools:not([hidden])'); await db.click('#bwtools [data-wact="tool"][data-v="edit"]'); await click(db, 600, 400); }
       await p.waitForSelector('.bdoor', { timeout: 5000 }).catch(() => {});
       await settled(p);
       const f = watch.shot('boardwalls-' + name + '-' + scheme + '.png'); await p.screenshot({ path: f }); shots.push(f);

@@ -103,7 +103,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
 
   // ── Grid: Tap two corners of one square ──
   const screenOf = (p, wx, wy) => p.evaluate(([wx, wy]) => { const m = new DOMMatrixReadOnly(getComputedStyle(document.querySelector('#bworld')).transform); return { x: m.a * wx + m.e, y: m.d * wy + m.f }; }, [wx, wy]);
-  await d.click('#bgridbtn'); await d.waitForSelector('#bpanel [data-act="corners"]'); await d.click('#bpanel [data-act="corners"]');
+  await watch.tool(d, '#bgridbtn'); await d.waitForSelector('#bpanel [data-act="corners"]'); await d.click('#bpanel [data-act="corners"]');
   for (const [wx, wy] of [[130, 140], [190, 200]]) { const s = await screenOf(d, wx, wy); await d.mouse.click(s.x, s.y); }
   await d.click('#bpanel [data-act="gridsave"]');
   await d.waitForFunction(() => !document.querySelector('#bpanel') || document.querySelector('#bpanel').hidden);
@@ -209,7 +209,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('Redo is now on for everyone', !(await a.$eval('#bredo', e => e.disabled)) && !(await d.$eval('#bredo', e => e.disabled)));
 
   // ── The DM's lock ──
-  await d.click('#block'); await a.waitForFunction(() => !document.querySelector('#blocknote').hidden, null, { timeout: 3000 }).catch(() => {});
+  await watch.tool(d, '#block'); await a.waitForFunction(() => !document.querySelector('#blocknote').hidden, null, { timeout: 3000 }).catch(() => {});
   ok('the DM locks: Pip\'s board says only the DM moves, Undo and Redo are off', await a.isVisible('#blocknote') && await a.$eval('#bundo', e => e.disabled) && await a.$eval('#bredo', e => e.disabled));
   const before = (await boardOf(d)).tokens.find(x => x.id === 'gobc1');
   const box2 = await a.$eval(gEl, e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }; });
@@ -221,8 +221,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…the server refuses a player\'s move too (not only the page)', (await call(a, '/api/board/move', { table: tid, id: 'gobc1', x: before.x + 1, y: before.y })).s === 400);
   await h.focus(gEl); await h.keyboard.press('ArrowDown');
   await h.waitForFunction(() => /locked/.test(document.querySelector('#btoasts').textContent), null, { timeout: 3000 }).catch(() => {});
-  ok('Corwin\'s arrow key on the locked map says so', /locked the map/.test(await toastOf(h)));
-  await d.click('#block'); await a.waitForFunction(() => document.querySelector('#blocknote').hidden, null, { timeout: 3000 }).catch(() => {});
+  ok('Corwin\'s arrow key on the locked map says so', /locked the tokens/.test(await toastOf(h)));
+  await watch.tool(d, '#block'); await a.waitForFunction(() => document.querySelector('#blocknote').hidden, null, { timeout: 3000 }).catch(() => {});
   ok('the DM unlocks: the note goes', await a.isHidden('#blocknote'));
 
   // ── HP from the token pop ──
@@ -270,15 +270,15 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     }
   }
   await d.setViewportSize({ width: 1280, height: 800 }); await d.evaluate(() => localStorage.setItem('dt-mode', 'light')); await d.reload(); await d.waitForFunction(() => document.body.classList.contains('ready'));
-  await d.click('#bgridbtn'); await d.waitForSelector('#bpanel:not([hidden])'); await settled(d); { const f = watch.shot('board-dm-grid-light.png'); await d.screenshot({ path: f }); shots.push(f); } await d.click('#bpanel [data-act="closepanel"]');
-  await d.click('#bmapsbtn'); await d.waitForSelector('#bpanel:not([hidden])'); await settled(d); { const f = watch.shot('board-dm-maps-light.png'); await d.screenshot({ path: f }); shots.push(f); } await d.click('#bpanel [data-act="closepanel"]');
+  await watch.tool(d, '#bgridbtn'); await d.waitForSelector('#bpanel:not([hidden])'); await settled(d); { const f = watch.shot('board-dm-grid-light.png'); await d.screenshot({ path: f }); shots.push(f); } await d.click('#bpanel [data-act="closepanel"]');
+  await watch.tool(d, '#bmapsbtn'); await d.waitForSelector('#bpanel:not([hidden])'); await settled(d); { const f = watch.shot('board-dm-maps-light.png'); await d.screenshot({ path: f }); shots.push(f); } await d.click('#bpanel [data-act="closepanel"]');
   console.log('screenshots: ' + shots.join(' '));
 
   // ── No map on the phone (#267): the DM hides the only map; Pip's board shows the "no map yet" note, which sits under
   //    the top bar and never takes the tap meant for Pip's own token in the middle of the screen ──
-  await d.click('#bmapsbtn'); await d.waitForSelector('#bpanel:not([hidden]) [data-act="maphide"]');
+  await watch.tool(d, '#bmapsbtn'); await d.waitForSelector('#bpanel:not([hidden]) [data-act="maphide"]');
   { const done = d.waitForResponse(r => r.url().endsWith('/api/board/layout')); await d.click('#bpanel [data-act="maphide"]'); await done; }
-  await d.click('#bmapsbtn').catch(() => {});
+  await watch.tool(d, '#bmapsbtn').catch(() => {});
   // (Pip's board opened again, for a fresh look at the note; the live path is checked below, #277)
   await a.reload(); await a.waitForFunction(() => document.body.classList.contains('ready'));
   await a.waitForSelector('#bempty:not([hidden])', { timeout: 10000 }).catch(() => {});
@@ -292,9 +292,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await a.mouse.click(em.tok.x, em.tok.y); await a.waitForSelector('#bpop:not([hidden])', { timeout: 5000 }).catch(() => {});
   ok('…and tapping Pip\'s token opens its pop', await a.isVisible('#bpop'));
   await a.click('#bpop [data-act="closepop"]').catch(() => {});
-  await d.click('#bmapsbtn'); await d.waitForSelector('#bpanel:not([hidden]) [data-act="maphide"]');
+  await watch.tool(d, '#bmapsbtn'); await d.waitForSelector('#bpanel:not([hidden]) [data-act="maphide"]');
   { const done = d.waitForResponse(r => r.url().endsWith('/api/board/layout')); await d.click('#bpanel [data-act="maphide"]'); await done; }
-  await d.click('#bmapsbtn').catch(() => {});
+  await watch.tool(d, '#bmapsbtn').catch(() => {});
   await a.reload(); await a.waitForFunction(() => document.body.classList.contains('ready'));
   ok('the DM shows the map again: the note goes from Pip\'s phone', await a.isHidden('#bempty'));
 
@@ -303,7 +303,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // Pip's board fresh from the route (as after opening it, a reconnect or Pip's own move): the board has history then
   await a.reload(); await a.waitForFunction(() => document.body.classList.contains('ready') && !!document.querySelector('#bmaps img'));
   ok('#277: Pip\'s board shows the map', await mapsOn(a) === 1, await mapsOn(a));
-  await d.click('#bmapsbtn'); await d.waitForSelector('#bpanel [data-act="maphide"]');
+  await watch.tool(d, '#bmapsbtn'); await d.waitForSelector('#bpanel [data-act="maphide"]');
   await d.click('#bpanel [data-act="maphide"]');
   ok('#277: the DM hides it: gone from Pip\'s open board within a second', await a.waitForFunction(() => !document.querySelector('#bmaps img'), null, { timeout: 1500 }).then(() => true, () => false), await mapsOn(a));
   await d.waitForFunction(() => /Show/.test((document.querySelector('#bpanel [data-act="maphide"]') || {}).textContent || ''));

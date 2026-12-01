@@ -48,14 +48,14 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     x.fillStyle = '#4a7a3a'; x.fillRect(700, 200, 300, 300); x.fillStyle = '#7a4a3a'; x.fillRect(100, 450, 400, 250); return c.toDataURL('image/png'); })).split(',')[1], 'base64');
   await d.setInputFiles('#bfile', { name: 'keep.png', mimeType: 'image/png', buffer: png });
   await d.waitForFunction(() => { const i = document.querySelector('#bmaps img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 20000 });
-  await d.click('[data-act="fit"]');
+  await watch.tool(d, '[data-act="fit"]');
   await a.goto(B + '/board/' + tid); await a.waitForSelector('#bbar'); await ready(a);
   await a.waitForFunction(() => { const i = document.querySelector('#bmaps img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 20000 });
-  await a.click('[data-act="fit"]');
-  ok('players don\'t get the Cover button', !(await a.isVisible('#bcoverbtn')));
+  await watch.tool(a, '[data-act="fit"]');
+  ok('players don\'t get the Cover button', !(await watch.toolShown(a, '#bcoverbtn')));
 
   // ── Two taps: Cover, then Rectangle ──
-  await d.click('#bcoverbtn'); await d.waitForSelector('#bpanel [data-act="coveradd"][data-sh="rect"]');
+  await watch.tool(d, '#bcoverbtn'); await d.waitForSelector('#bpanel [data-act="coveradd"][data-sh="rect"]');
   const t0 = Date.now();
   await d.click('#bpanel [data-act="coveradd"][data-sh="rect"]');
   await d.waitForSelector('#bcovers .bcover');
@@ -70,7 +70,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.click('#bpanel [data-act="covercol"][data-col="night"]');
   await d.waitForFunction(() => document.querySelector('#bcovers .bcover').dataset.col === 'night');
   await d.click('#bpanel [data-act="covercol"][data-col="stone"]');   // stone for the next one: deselect first
-  await d.click('#bpanel [data-act="closepanel"]'); await d.click('#bcoverbtn');
+  await d.click('#bpanel [data-act="closepanel"]'); await watch.tool(d, '#bcoverbtn');
   await d.click('#bpanel [data-act="covercol"][data-col="parchment"]');
   await d.click('#bpanel [data-act="coveradd"][data-sh="circle"]');
   await a.waitForFunction(() => document.querySelectorAll('#bcovers .bcover').length === 2, null, { timeout: 3000 });
@@ -128,7 +128,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.waitForFunction(([id, x]) => BOARD.state().covers.find(v => v.id === id).x === x, [c1.id, c1.x], { timeout: 3000 }).catch(() => {});
   ok('Pip\'s Undo of their own move puts the rectangle back on the DM\'s board', (await boardOf(d)).covers.find(c => c.id === c1.id).x === c1.x);
   await a.click('#bredo'); await d.waitForFunction(([id, x]) => BOARD.state().covers.find(v => v.id === id).x === x, [c1.id, c1.x + 3], { timeout: 3000 }).catch(() => {});
-  await d.click('#block'); await a.waitForSelector('#blocknote:not([hidden])');
+  await watch.tool(d, '#block'); await a.waitForSelector('#blocknote:not([hidden])');
   const before = (await boardOf(a)).covers.find(c => c.id === c1.id);
   p0 = await centre(a, c1.id);
   ok('locked: Pip\'s board no longer offers the cover to drag', !(await a.$('#bcovers .bcover.mov')));
@@ -136,7 +136,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   for (let i = 1; i <= 4; i++) await touch('touchMove', p0.x + i * sqPx / 2, p0.y); await touch('touchEnd');
   { const after = (await boardOf(d)).covers.find(c => c.id === c1.id); ok('…and the cover stays put', after.x === before.x && after.y === before.y, [before, after]); }
   ok('…the server refuses Pip\'s move too', (await call(a, '/api/board/cover', { table: tid, op: 'move', id: c1.id, x: 0, y: 0 })).s === 400);
-  await d.click('#block'); await a.waitForSelector('#blocknote', { state: 'hidden' });
+  await watch.tool(d, '#block'); await a.waitForSelector('#blocknote', { state: 'hidden' });
   ok('Pip\'s phone can\'t add a cover', (await call(a, '/api/board/cover', { table: tid, op: 'place', cover: { sh: 'rect', x: 0, y: 0, w: 2, h: 2, col: 'night' } })).s === 400);
   ok('…nor remove one', (await call(a, '/api/board/cover', { table: tid, op: 'remove', id: c1.id })).s === 400);
 
@@ -145,8 +145,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   for (const [p, name, size] of [[d, 'dm-1280', { width: 1280, height: 800 }], [a, 'phone-390', { width: 390, height: 844 }], [d, 'dm-390', { width: 390, height: 844 }]]) {
     for (const scheme of ['light', 'dark']) {
       await p.setViewportSize(size); await p.evaluate(m => localStorage.setItem('dt-mode', m), scheme); await p.reload(); await ready(p); await settled(p);
-      await p.click('[data-act="fit"]');
-      if (p === d) { await d.click('#bcoverbtn'); await d.click('#bcovers .bcover[data-id="' + c1.id + '"]', { force: true }); await d.waitForSelector('#bcovers .bcover.sel'); }
+      await watch.tool(p, '[data-act="fit"]');
+      if (p === d) { await watch.tool(d, '#bcoverbtn'); await d.click('#bcovers .bcover[data-id="' + c1.id + '"]', { force: true }); await d.waitForSelector('#bcovers .bcover.sel'); }
       await settled(p);
       const f = watch.shot('boardcover-' + name + '-' + scheme + '.png'); await p.screenshot({ path: f }); shots.push(f);
     }
