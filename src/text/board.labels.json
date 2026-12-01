@@ -778,5 +778,39 @@
     "on": "Toast: minis mode turned on; {cm} is the square size",
     "off": "Toast: minis mode turned off",
     "facing": "Screen readers: which way the map faces after a turn; {deg} is 0, 90, 180 or 270"
+  },
+  "menu": {
+    "_": [
+      "Right-click and long-press menu",
+      "The menu a right-click (mouse) or a long press (touch) opens on the map board (#538 job 2): what can be done with the thing under the pointer. On a phone it opens as a sheet from the bottom."
+    ],
+    "label": "Screen readers: the menu's name; {what} is the thing's name (a token's name, \"Door\", \"The map\")",
+    "close": "The sheet's close button (phones)",
+    "pick": "Token: pick it (then taps pick more; drag one to move them all)",
+    "details": "Token: opens its card with conditions and HP",
+    "hide": "An enemy token: hide it from the players' boards",
+    "bigger": "Token or sticker one size bigger",
+    "smaller": "One size smaller",
+    "removeFoe": "An enemy or NPC token: take it off the map (Undo puts it back)",
+    "offBoard": "A hero's token: take it off the map (Undo puts it back)",
+    "duplicate": "A sticker or cover: one more, a square down and right",
+    "colour": "A cover: opens the Cover panel with it picked, to change its colour",
+    "cover": "The menu's title for a cover shape",
+    "drawing": "The menu's title for a drawn line or arrow",
+    "open": "A door: open it",
+    "close2": "A door: close it",
+    "lock": "A door: lock it (only the DM opens it then)",
+    "remove": "A sticker, wall, door, window or light: remove it",
+    "mapHide": "A map: hide it from the players",
+    "mapShow": "A hidden map: show it to the players again",
+    "mapScale": "A map: opens the Maps panel with it picked (its size slider)",
+    "editGrid": "Opens the Grid panel",
+    "mapRemove": "A map: delete it (asks first, as in the Maps panel)",
+    "ping": "The DM's long press on the empty map: a ping there (players' long press pings at once)",
+    "theMap": "The menu's title on the empty map",
+    "removed": "Toast after Remove; {what} is the thing's name",
+    "putBack": "Toast after Undo put a removed token or sticker back; {what} is its name",
+    "mapSure": "The menu's second step before a map is deleted (its file goes; Undo can't bring it back); {name} is the map's name",
+    "keep": "Second step: don't delete"
   }
 }

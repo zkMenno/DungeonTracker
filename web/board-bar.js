@@ -11,6 +11,7 @@
 // Also here, for every tool panel at once: one panel at a time (opening one presses the others' buttons off), Escape
 // closes the open flyout, else the open panels; a tap on the map closes the flyout and the list panels (Handouts,
 // Scenes, the tablet link, Join), not the tool panels whose tool works on the map. Looks: web/board.css "Left rail".
+// And the board's right-click and long-press menu (#538 job 2), window.BoardMenu: shown here, filled by web/board.js.
 (() => {
   // [group, icon, short label, long label]; Mark has no flyout of its own (#bdrawbtn is its button)
   const GROUPS = [['view', '👁️', '{{board.rail.view}}', '{{attr:board.rail.view}}'], ['mark'], ['build', '🧱', '{{board.rail.build}}', '{{attr:board.rail.buildLong}}'],
@@ -99,6 +100,49 @@
     new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     place();
   }
+  // ── The right-click and long-press menu (#538 job 2) ─────────────────────────────────────────────────────
+  // window.BoardMenu.open({x, y, title, items: [{t, run}], sheet}): a menu at the pointer (mouse), or a sheet from the
+  // bottom (touch: sheet true). web/board.js works out what's under the pointer and which items go in; this file only
+  // shows them. One at a time; Escape, a tap outside or picking an item closes it. Arrow keys move between items.
+  // Looks: web/board.css "Context menu".
+  let menu = null, back = null;
+  function menuClose() {
+    if (!menu) return; const m = menu; menu = null; m.remove();
+    if (back && back.isConnected) back.focus({ preventScroll: true }); back = null;
+  }
+  function menuOpen(o) {
+    menuClose();
+    if (!o || !Array.isArray(o.items) || !o.items.length) return;
+    back = document.activeElement;
+    const m = document.createElement('div'); m.id = 'bctx'; m.className = 'bctx' + (o.sheet ? ' sheet' : '');
+    m.setAttribute('role', 'menu'); m.setAttribute('aria-label', '{{plain:board.menu.label what=' + String(o.title || '') + '}}');
+    const h = document.createElement('p'); h.className = 'bctxh'; h.textContent = String(o.title || ''); m.appendChild(h);
+    o.items.forEach((it, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'bctxi'; b.setAttribute('role', 'menuitem'); b.dataset.i = i; b.textContent = it.t; m.appendChild(b); });
+    if (o.sheet) { const c = document.createElement('button'); c.type = 'button'; c.className = 'btn small bctxc'; c.dataset.i = 'x'; c.textContent = '{{board.menu.close}}'; m.appendChild(c); }
+    m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const it = o.items[+b.dataset.i]; menuClose(); if (it && typeof it.run === 'function') it.run(); });
+    m.addEventListener('contextmenu', e => e.preventDefault());
+    (document.getElementById('board') || document.body).appendChild(m);
+    if (!o.sheet) {   // at the pointer, kept on screen
+      const r = m.getBoundingClientRect(), x = Math.max(8, Math.min(+o.x || 0, innerWidth - r.width - 8)), y = Math.max(8, Math.min(+o.y || 0, innerHeight - r.height - 8));
+      m.style.left = x + 'px'; m.style.top = y + 'px';
+    }
+    menu = m; const f = m.querySelector('.bctxi'); if (f) f.focus({ preventScroll: true });
+  }
+  addEventListener('keydown', e => {
+    if (!menu) return;
+    const items = [...menu.querySelectorAll('button')], i = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); menuClose(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
+    else if (e.key === 'Tab') { e.preventDefault(); items[(i + (e.shiftKey ? items.length - 1 : 1)) % items.length].focus(); }
+  }, true);
+  // a press anywhere else closes it; on the map that press does nothing else (as a native menu), elsewhere (the rail,
+  // a panel) it goes on to its button
+  document.addEventListener('pointerdown', e => {
+    if (!menu || menu.contains(e.target)) return;
+    menuClose(); const s = document.getElementById('bstage'); if (s && s.contains(e.target)) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+  window.BoardMenu = Object.freeze({ open: menuOpen, close: menuClose, isOpen: () => !!menu });
+
   const find = () => { const bar = document.getElementById('bbar'); if (bar) { mount(bar); return true; } return false; };
   if (!find()) { const mo = new MutationObserver(() => { if (find()) mo.disconnect(); }); mo.observe(document.body || document.documentElement, { childList: true, subtree: true }); }
 })();

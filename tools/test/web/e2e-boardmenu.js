@@ -1,0 +1,162 @@
+// The map board's right-click and long-press menu (#538 job 2; spec: project doc claude/map-mode-rework-spec.md).
+// Why each check: Menno (1 Dec) found no way to remove a thing where it lies (a sticker only from inside its panel,
+// Delete did nothing on it, no right-click, no long press), and a picked sticker un-picked itself when tapped again.
+// So: a right-click (mouse) and a long press (touch) open a menu for a token, a sticker, a cover, a door, a drawing and a
+// map; Remove removes and Undo brings it back; players never get the DM's items; Delete removes the picked thing; the
+// browser's own menu is blocked on the map only, never on a panel; a map's Delete asks once more.
+// Code: web/board.js (menuFor, menuAt, onContext, removeTokens, the long press in onDown, Delete in onKey),
+// web/board-bar.js (BoardMenu), web/board-scenes.js, board-walls.js and board-draw.js (their menu parts), web/board.css.
+// The DM on a laptop (1280 × 800, mouse) and on a phone (390 × 844, touch); Pip's player on a phone.
+// Screenshots: boardmenu-*.png in $OUT (the menu at 1280 and the sheet at 390, light and dark).
+// Run: node tools/test/web/e2e-boardmenu.js [server URL], or through bash tools/verify.sh e2e-boardmenu.
+const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
+const B = process.argv[2] || 'http://127.0.0.1:8090';
+(async () => {
+  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const b = await chromium.launch({ executablePath: watch.CHROMIUM });
+  const t = Date.now();
+  const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+  const opts = o => Object.assign({ extraHTTPHeaders: watch.OWN, viewport: { width: 1280, height: 800 }, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB' }, o);
+  const make = async (email, o) => { const ctx = await b.newContext(opts(o)); const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs); await watch.signUp(p, B, email); return p; };
+  const a = await make('bm1' + t + '@example.test', PHONE);   // Pip's player
+  await a.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await a.click('#add button'); await watch.onboard(a);
+  await a.waitForURL(/\/[a-z0-9-]+\/\d+$/); await a.waitForSelector('#vitals');
+  const d = await make('bmd' + t + '@example.test');
+  await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
+  await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Menu night'); await d.click('#dmmakego');
+  await d.waitForSelector('#dmturns', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat');
+  const code = await d.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
+  await a.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await a.waitForSelector('#srcode'); await a.fill('#srcode', code); await a.press('#srcode', 'Enter');
+  await a.waitForFunction(() => SR.table && SR.table.kind === 'code' && SR.unsub, null, { timeout: 10000 }).catch(() => {});
+  const tid = await a.evaluate(() => SR.table && SR.table.id);
+  ok('Pip\'s player is at the DM\'s table', !!tid, tid);
+  const call = async (p, path, body) => p.evaluate(async ([path, body]) => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
+    const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined });
+    let j = null; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; }, [path, body]);
+  const pip = ((await call(a, '/api/collections/characters/records?perPage=5')).j.items || [])[0];
+  const fight = { types: { bmty1: { id: 'bmty1', name: 'Raider', kind: 'Small humanoid (goblinoid)', ac: 13, hp: 11, ib: 1, atk: [], u: 1000 } }, num: { bmty1: 1 }, init: {}, lair: false,
+    copies: [{ id: 'bmgob1', t: 'bmty1', name: 'Goblin 1', max: 7, hp: 7, cond: [], lu: 0, sp: [] }] };
+  ok('the DM places the goblin and Pip', (await call(d, '/api/foes/fight', { table: tid, fight })).s === 200 && (await call(d, '/api/board/layout', { table: tid,
+    grid: { sq: 100, ox: 0, oy: 0, show: true }, place: [{ k: 'f', id: 'bmgob1', x: 2, y: 2, sz: 1, sp: 6 }, { k: 'c', id: pip.id, x: 4, y: 2, sz: 1, sp: 6 }] })).s === 200);
+  const open = async (ctx, view) => { const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs); if (view) await p.setViewportSize(view);
+    await p.goto(B + '/board/' + tid); await p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 15000 }); return p; };
+  const db = await open(d.context());
+  // one map (1200 × 800, its own squares of 100 px), a sticker, a cover and a door on it, and one line of the DM's
+  const png = Buffer.from((await db.evaluate(() => { const c = document.createElement('canvas'); c.width = 1200; c.height = 800; const x = c.getContext('2d');
+    x.fillStyle = '#d9c9a3'; x.fillRect(0, 0, 1200, 800); return c.toDataURL('image/png'); })).split(',')[1], 'base64');
+  await db.setInputFiles('#bfile', { name: 'menu.png', mimeType: 'image/png', buffer: png });
+  await db.waitForFunction(() => { const i = document.querySelector('#bmaps img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 20000 });
+  const board = async () => (await call(d, '/api/board/open', { table: tid })).j.board;
+  const map = (await call(d, '/api/board/maps?table=' + tid)).j;
+  const mapId = ((map && (map.items || map.maps)) || [])[0] && ((map.items || map.maps)[0]).id || await db.evaluate(() => document.querySelector('#bmaps img').dataset.id);
+  ok('a sticker, a cover and a door are laid', (await call(d, '/api/board/sticker', { table: tid, op: 'put', st: { s: 'b:chest', x: 7, y: 5, w: 1, r: 0 } })).s === 200
+    && (await call(d, '/api/board/cover', { table: tid, op: 'place', cover: { sh: 'rect', x: 9, y: 1, w: 2, h: 2, col: 'stone' } })).s === 200
+    && (await call(d, '/api/board/walls', { table: tid, map: mapId, walls: { add: [{ i: 'bmdr', a: [300, 600, 500, 600], k: 'd', s: 'c' }] } })).s === 200);
+  await db.reload(); await db.waitForFunction(() => document.body.classList.contains('ready') && document.querySelector('.bstk') && document.querySelector('.bcover') && document.querySelector('.bdoor'), null, { timeout: 15000 });
+  await watch.tool(db, '[data-act="fit"]');
+  const mid = (p, sel) => p.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);
+  const scr = (p, wx, wy) => p.evaluate(([x, y]) => window.BOARD.geom.toScreen(x, y), [wx, wy]);
+  const menu = p => p.evaluate(() => { const m = document.querySelector('#bctx'); return m ? { title: m.querySelector('.bctxh').textContent, items: [...m.querySelectorAll('.bctxi')].map(b => b.textContent), sheet: m.classList.contains('sheet') } : null; });
+  const right = async (p, at) => { await p.mouse.click(at.x, at.y, { button: 'right' }); await p.waitForSelector('#bctx', { timeout: 3000 }).catch(() => {}); return menu(p); };
+  const pickItem = async (p, text) => { await p.click('#bctx .bctxi >> text="' + text + '"'); await p.waitForSelector('#bctx', { state: 'detached', timeout: 3000 }); };
+  const tok = id => '.btok[data-id="' + id + '"]';
+  const until = (p, fn, arg) => watch.until(p, fn, arg, 8000);
+
+  // ── The goblin: right-click, Remove, Ctrl+Z ──
+  let m = await right(db, await mid(db, tok('bmgob1')));
+  ok('a right-click on the goblin opens its menu', !!m && m.title === 'Goblin 1' && !m.sheet && ['Pick', 'Conditions and HP', 'Hide from players', 'Remove from the map'].every(x => m.items.includes(x)), m);
+  const shots = [];
+  for (const scheme of ['light', 'dark']) { await db.emulateMedia({ colorScheme: scheme }); const f = watch.shot('boardmenu-laptop-' + scheme + '.png'); await db.screenshot({ path: f }); shots.push(f); }
+  await db.emulateMedia({ colorScheme: 'light' });
+  await pickItem(db, 'Remove from the map');
+  ok('Remove takes the goblin off the map', await until(db, () => !document.querySelector('.btok[data-id="bmgob1"]')) && !(await board()).tokens.some(x => x.id === 'bmgob1'));
+  await db.keyboard.press('Control+z');
+  ok('Ctrl+Z puts the goblin back on its square', await until(db, () => !!document.querySelector('.btok[data-id="bmgob1"]')) && (await board()).tokens.some(x => x.id === 'bmgob1' && x.x === 2 && x.y === 2));
+
+  // ── The browser's own menu: blocked on the map, never on a panel ──
+  const prevented = (p, sel) => p.evaluate(s => { const el = document.querySelector(s); const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }); el.dispatchEvent(e); const r = e.defaultPrevented; window.BoardMenu.close(); return r; }, sel);
+  await watch.tool(db, '#bmapsbtn'); await db.waitForSelector('#bpanel:not([hidden])');
+  ok('the browser\'s menu stays on a panel', !(await prevented(db, '#bpanel')));
+  ok('…and is blocked on the map', await prevented(db, '#bmaps img'));
+  await db.keyboard.press('Escape');
+
+  // ── The sticker: right-click Remove, Undo; picked stays picked; Delete ──
+  m = await right(db, await mid(db, '.bstk'));
+  ok('a right-click on the sticker opens its menu', !!m && m.title === 'Chest' && ['Bigger', 'Smaller', 'Turn', 'Flip', 'Duplicate', 'Remove'].every(x => m.items.includes(x)), m);
+  await pickItem(db, 'Remove');
+  ok('Remove takes the sticker away', await until(db, () => !document.querySelector('.bstk')));
+  await db.click('#bundo');
+  ok('Undo puts the sticker back where it was', await until(db, () => !!document.querySelector('.bstk')) && (await board()).stickers.some(s => s.s === 'b:chest' && s.x === 7 && s.y === 5));
+  await watch.tool(db, '#bskbtn'); await db.waitForSelector('#bskpanel:not([hidden])');
+  const sk = await mid(db, '.bstk');
+  await db.mouse.click(sk.x, sk.y); await db.mouse.click(sk.x, sk.y);
+  ok('a picked sticker stays picked when clicked again', await until(db, () => !!document.querySelector('.bstk.sel')));
+  await db.keyboard.press('Delete');
+  ok('Delete removes the picked sticker', await until(db, () => !document.querySelector('.bstk')));
+  await db.keyboard.press('Escape');
+
+  // ── The cover, the door, the drawing, the map ──
+  m = await right(db, await mid(db, '.bcover'));
+  ok('a right-click on the cover opens its menu', !!m && m.title === 'Cover' && ['Colour', 'Duplicate', 'Remove'].every(x => m.items.includes(x)), m);
+  await pickItem(db, 'Remove');
+  ok('Remove takes the cover away', await until(db, () => !document.querySelector('.bcover')));
+  await db.click('#bundo');
+  ok('Undo brings the cover back', await until(db, () => !!document.querySelector('.bcover')));
+  m = await right(db, await mid(db, '.bdoor'));
+  ok('a right-click on the door opens its menu', !!m && m.title === 'Door' && ['Open', 'Lock', 'Remove'].every(x => m.items.includes(x)), m);
+  await pickItem(db, 'Open');
+  ok('Open opens the door', await until(db, () => { const b = window.BOARD.walls().maps; return b.some(x => (x.walls || []).some(w => w.i === 'bmdr' && w.s === 'o')); }));
+  m = await right(db, await mid(db, '.bdoor')); await pickItem(db, 'Remove');
+  ok('Remove takes the door away', await until(db, () => !document.querySelector('.bdoor')));
+  await db.click('#bundo');
+  ok('Undo brings the door back', await until(db, () => !!document.querySelector('.bdoor')));
+  ok('the DM draws a line', (await call(d, '/api/board/live', { table: tid, k: 'line', pts: [100, 150, 600, 150] })).s === 200);
+  await until(db, () => !!document.querySelector('.bdl'));
+  m = await right(db, await scr(db, 350, 150));
+  ok('a right-click on the line offers Clear mine and Clear drawings', !!m && m.title === 'Drawing' && m.items.includes('Clear mine') && m.items.includes('Clear drawings'), m);
+  await pickItem(db, 'Clear drawings');
+  ok('…which clears it', await until(db, () => !document.querySelector('.bdl')));
+  m = await right(db, await scr(db, 1100, 700));
+  ok('a right-click on the map opens the map\'s menu', !!m && ['Ping here', 'Hide from players', 'Size', 'Edit grid', 'Delete the map'].every(x => m.items.includes(x)), m);
+  await db.click('#bctx .bctxi >> text="Delete the map"'); await until(db, () => /for good/.test((document.querySelector('#bctx .bctxh') || {}).textContent || ''));
+  m = await menu(db);
+  ok('Delete the map asks once more', !!m && /for good\?$/.test(m.title) && m.items.includes('Keep it'), m);
+  await db.keyboard.press('Escape');
+  ok('Escape keeps the map', !(await menu(db)) && await db.evaluate(() => !!document.querySelector('#bmaps img')));
+
+  // ── Delete on a picked enemy ──
+  m = await right(db, await mid(db, tok('bmgob1'))); await pickItem(db, 'Pick');
+  await db.keyboard.press('Delete');
+  ok('Delete removes the picked goblin', await until(db, () => !document.querySelector('.btok[data-id="bmgob1"]')));
+  await db.keyboard.press('Control+z');
+  ok('…and Ctrl+Z brings it back', await until(db, () => !!document.querySelector('.btok[data-id="bmgob1"]')));
+
+  // ── Long press (touch): the DM's phone, then Pip's ──
+  const hold = async (p, at) => { const cdp = await p.context().newCDPSession(p);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: Math.round(at.x), y: Math.round(at.y) }] });
+    await p.waitForSelector('#bctx', { timeout: 3000 }).catch(() => {});
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); return menu(p); };
+  const dctx = await b.newContext(opts(Object.assign({ storageState: await d.context().storageState() }, PHONE)));
+  const dp = await open(dctx); await watch.tool(dp, '[data-act="fit"]');
+  m = await hold(dp, await mid(dp, tok('bmgob1')));
+  ok('the DM\'s long press on the goblin opens the sheet, Pick first', !!m && m.sheet && m.items[0] === 'Pick' && m.items.includes('Remove from the map'), m);
+  for (const scheme of ['light', 'dark']) { await dp.emulateMedia({ colorScheme: scheme }); const f = watch.shot('boardmenu-phone-' + scheme + '.png'); await dp.screenshot({ path: f }); shots.push(f); }
+  await dp.emulateMedia({ colorScheme: 'light' });
+  await pickItem(dp, 'Remove from the map');
+  ok('Remove from the sheet takes it off', await until(dp, () => !document.querySelector('.btok[data-id="bmgob1"]')));
+  await dp.click('#bundo');
+  ok('the ↶ button puts it back', await until(dp, () => !!document.querySelector('.btok[data-id="bmgob1"]')));
+  ok('the long press didn\'t also pick the goblin', await dp.evaluate(() => !document.querySelector('.btok.sel')));
+  const ap = await open(a.context()); await watch.tool(ap, '[data-act="fit"]');
+  m = await hold(ap, await mid(ap, tok(pip.id)));
+  ok('Pip\'s long press on Pip: Pick first, none of the DM\'s items', !!m && m.items[0] === 'Pick' && !m.items.some(x => /Remove|Off the board|Hide/.test(x)), m);
+  await ap.keyboard.press('Escape');
+  m = await hold(ap, await mid(ap, tok('bmgob1')));
+  ok('Pip\'s long press on the goblin: no DM items', !!m && !m.items.some(x => /Remove|Hide|Bigger|Smaller/.test(x)), m);
+  await ap.keyboard.press('Escape');
+
+  console.log('screenshots: ' + shots.join(' '));
+  const errs = [].concat(db.errs, dp.errs, ap.errs);
+  ok('no page errors', !errs.length, errs.slice(0, 5));
+  await b.close();
+})().catch(e => { console.error(e); process.exit(1); });

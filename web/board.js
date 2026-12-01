@@ -1057,7 +1057,7 @@
   function paintBar() {
     const b = st.board, set = (id, on, dis) => { const el = $(id); if (!el) return; if (on !== undefined) el.setAttribute('aria-pressed', String(!!on)); if (dis !== undefined) el.disabled = !!dis; };
     set('#bfollow', st.follow, !myToken());
-    set('#bundo', undefined, !(b && (b.undo || []).length && mayHistory() && turnHistory()));
+    set('#bundo', undefined, !(b && mayHistory() && (putBack || ((b.undo || []).length && turnHistory()))));
     set('#bredo', undefined, !(b && (b.redo || []).length && mayHistory() && turnHistory()));
     const mode = $('#bmode'); if (mode) { mode.textContent = turnsOn() ? '{{plain:board.bar.turnMode}}' : '{{plain:board.bar.freeMode}}'; mode.classList.toggle('turn', turnsOn()); }
     const lk = $('#block'); if (lk) { lk.setAttribute('aria-pressed', String(!!(b && b.locked))); lk.disabled = !st.live; lk.querySelector('.blab').textContent = b && b.locked ? '{{plain:board.bar.locked}}' : '{{plain:board.bar.lock}}'; }
@@ -1129,6 +1129,7 @@
   function takeBoard(raw, opts) {
     const nb = norm(raw), ob = st.board;
     if (ob && nb.v < ob.v) return;   // an older answer arriving late
+    if (opts && opts.own) putBack = null;   // this person changed something else: Undo is the server's again (#538 job 2)
     if (opts && opts.fogged) takeFogged(opts.fogged);
     st.pub = { tokens: nb.tokens.slice(), foes: nb.foes.slice(), stickers: nb.stickers.slice(), fog: Object.assign({}, nb.fog), reveal: Object.assign({}, nb.reveal) };
     withFogged(nb);   // the DM's board: the enemies under fog too (#338)
@@ -1496,6 +1497,7 @@
   let pendingStep = '';   // this page's Undo or Redo on its way (see takeBoard)
   async function step(dir) {
     if (!mayHistory()) return;
+    if (dir === 'undo' && putBack) { const p = putBack; putBack = null; paintBar(); await p.run(); return; }   // Remove's way back first (#538 job 2)
     if (!turnHistory()) { toast('{{plain:server.board.turnUndo}}', 'bad'); return; }   // (Ctrl+Z: the buttons are greyed out)
     try {
       pendingStep = dir;
@@ -1542,7 +1544,7 @@
   function onDown(e) {
     const fogPan = st.mode === 'fog' && e.pointerType === 'mouse' && (e.button === 1 || e.button === 2 || fogSpace);
     if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse' && !fogPan) return;
-    cancelAnimationFrame(fling);
+    cancelAnimationFrame(fling); if (e.pointerType === 'touch') touchAt = performance.now();
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), vx: 0, vy: 0 });
     const tokEl = e.target.closest('.btok'), mapEl = e.target.closest('.bmap');
     if (ptrs.size === 2) {   // a second finger: pinch; a drag in progress goes back
@@ -1573,9 +1575,12 @@
       // dragging a picked token moves every picked one (#347): their starting places, in world space
       if (st.sel.size > 1 && st.sel.has(t.id) && st.dragging.may) st.dragging.group = [...st.sel].map(id => st.board.tokens.find(x => x.id === id)).filter(maySelect)
         .map(x => { const q = sqToWorld(x.x, x.y), tiny = x.ti === true && x.sz === 1, o = tiny ? G().sq / 4 : 0; return { id: x.id, wx: q.x + o, wy: q.y + o, x: x.x, y: x.y }; });
-      // a finger (or the mouse) held still on a token picks it (#347), then taps pick more
-      const mine = st.dragging; mine.hold = setTimeout(() => { if (st.dragging !== mine || mine.moved) return; mine.held = true; selToggle(t.id);
-        if (navigator.vibrate) { try { navigator.vibrate(8); } catch (_) { /* no vibration: fine */ } } }, 450);
+      // the mouse held still on a token picks it (#347), then clicks pick more; a finger held still opens the menu, Pick
+      // first (#538 job 2: the long press is the menu now)
+      const mine = st.dragging, pid = e.pointerId, touch = e.pointerType === 'touch';
+      mine.hold = setTimeout(() => { if (st.dragging !== mine || mine.moved) return; mine.held = true;
+        if (touch) { const q = ptrs.get(pid); cancelDrag(); if (q) menuAt(q.x, q.y, tokEl, true); return; }
+        selToggle(t.id); if (navigator.vibrate) { try { navigator.vibrate(8); } catch (_) { /* no vibration: fine */ } } }, touch ? HOLD_MS : 450);
       capture(tokEl, e.pointerId); return;
     }
     if (!st.mode && st.live && (st.selBox || (e.shiftKey && e.pointerType === 'mouse'))) {   // #347: the box
@@ -1601,16 +1606,18 @@
     if (st.mode === 'grid') { const g = G(); pan = { kind: 'grid', sx: e.clientX, sy: e.clientY, ox: g.ox, oy: g.oy }; capture(stage(), e.pointerId); return; }
     pan = { kind: 'view', sx: e.clientX, sy: e.clientY, vx: st.view.x, vy: st.view.y, moved: false, cover: cv ? cv.id : '' };
     if (!cv && tool && tool.hold && !/^(grid|fog)$/.test(st.mode)) {   // a finger (or the mouse) held still on the map: a ping (#343)
-      const mine = pan, pid = e.pointerId;
+      const mine = pan, pid = e.pointerId, dmTouch = e.pointerType === 'touch' && st.isDm, at = e.target;   // the DM's finger: the menu, Ping here first (#538 job 2)
       mine.hold = setTimeout(() => { const q = ptrs.get(pid); if (pan !== mine || mine.moved || !q || ptrs.size !== 1) return;
-        mine.held = true; tool.hold(q.x, q.y); }, HOLD_MS);
+        mine.held = true; if (dmTouch && menuAt(q.x, q.y, at, true)) return; tool.hold(q.x, q.y); }, HOLD_MS);
     }
     if (cv && mayMoveCover()) {   // a finger held still on a cover for 300 ms picks it up
       const mine = pan, pid = e.pointerId;
       mine.hold = setTimeout(() => { const q = ptrs.get(pid);
         if (pan !== mine || mine.moved || !q || ptrs.size !== 1) return;
-        pan = { kind: 'cover', id: cv.id, sx: q.x, sy: q.y, c: Object.assign({}, cv), moved: false, held: true };
+        const lifted = pan = { kind: 'cover', id: cv.id, sx: q.x, sy: q.y, c: Object.assign({}, cv), moved: false, held: true };
         const el = document.querySelector('.bcover[data-id="' + cv.id + '"]'); if (el) el.classList.add('lift');
+        // still held at 500 ms: its menu (#538 job 2) instead of a move
+        if (e.pointerType === 'touch' && coverBoss()) lifted.hold = setTimeout(() => { if (pan !== lifted || lifted.moved) return; panAbort(); menuAt(q.x, q.y, cvEl, true); }, HOLD_MS - 300);
         if (navigator.vibrate) { try { navigator.vibrate(8); } catch (_) { /* no vibration: fine */ } } }, 300);
     }
     capture(stage(), e.pointerId);
@@ -1714,6 +1721,82 @@
       fling = requestAnimationFrame(go);
     }
   }
+  // ── The right-click and long-press menu (#538 job 2; spec: project doc claude/map-mode-rework-spec.md) ─────────
+  // A right-click (mouse) or a long press (touch, 500 ms; see onDown) on the board opens window.BoardMenu
+  // (web/board-bar.js) with what can be done with the thing under the pointer, topmost first: a token, a cover, what
+  // the board's parts add (BOARD.menu.add: a sticker, a wall or door, a drawing), a map, else the empty map (the DM's
+  // Ping here). The browser's own menu is blocked on the map only (#bworld), never on panels or text fields.
+  // Remove's Undo: a token's removal isn't in the server's shared history (nor a sticker's), so the board keeps the last
+  // one removed here and the next Undo (↶ or Ctrl+Z) puts it back first, until this person changes something else.
+  const menuParts = [];
+  let putBack = null;   // {what, run}: the last removal's way back
+  function removed(what, run) { putBack = { what, run }; toast('{{plain:board.menu.removed what=' + what + '}}'); paintBar(); }
+  const mapName = m => m.name || '{{plain:board.maps.mapN n=' + (st.maps.slice().sort((a, b) => a.order - b.order).indexOf(m) + 1) + '}}';
+  async function removeTokens(list) {
+    const copies = list.map(t => Object.assign({}, t)), what = list.length === 1 ? info(list[0]).name : String(list.length);
+    closePop(); for (const t of list) st.sel.delete(t.id);
+    if (await layout({ remove: list.map(t => t.id) })) removed(what, () => layout({ place: copies }).then(ok => ok && toast('{{plain:board.menu.putBack what=' + what + '}}')));
+  }
+  function tokenMenu(t) {
+    const i = info(t), items = [];
+    if (maySelect(t) && !st.sel.has(t.id)) items.push({ t: '{{plain:board.menu.pick}}', run: () => selToggle(t.id) });
+    items.push({ t: '{{plain:board.menu.details}}', run: () => openPop(t.id) });
+    if (!st.live) return { title: i.name, items };
+    if (st.isDm && t.k === 'f') items.push({ t: '{{plain:board.menu.hide}}', run: () => fightChange(t.id, c => { c.vis = 'h'; }).then(ok => ok && toast('{{plain:board.pop.hidden name=' + String(i.name) + '}}')) });
+    if (maySize(t, i)) {
+      if (t.ti === true || t.sz < 4) items.push({ t: '{{plain:board.menu.bigger}}', run: () => sendSize(t, t.ti === true ? 1 : t.sz + 1, false) });
+      if (t.sz > 1 || t.ti !== true) items.push({ t: '{{plain:board.menu.smaller}}', run: () => sendSize(t, Math.max(1, t.sz - 1), t.sz === 1) });
+    }
+    if (t.k === 's' && (i.mine || st.isDm)) items.push({ t: '{{plain:board.summon.dismiss}}', run: () => fxSend({ op: 'remove', id: t.fx }) });   // (in the server's Undo)
+    else if (st.isDm && t.k !== 's') items.push({ t: t.k === 'c' ? '{{plain:board.menu.offBoard}}' : '{{plain:board.menu.removeFoe}}', run: () => removeTokens([t]) });
+    return { title: i.name, items };
+  }
+  function coverMenu(c) {
+    const cw = '{{plain:board.menu.cover}}';
+    return { title: cw, items: [
+      { t: '{{plain:board.menu.colour}}', run: () => selectCover(c.id) },
+      { t: '{{plain:board.menu.duplicate}}', run: () => coverSend({ op: 'place', cover: { sh: c.sh, x: c.x + 1, y: c.y + 1, w: c.w, h: c.h, col: c.col } }) },
+      { t: '{{plain:board.menu.remove}}', run: () => { if (st.coverSel === c.id) st.coverSel = ''; coverSend({ op: 'remove', id: c.id }).then(b => { if (b) toast('{{plain:board.menu.removed what=' + cw + '}}'); paintPanel(); }); } }] };   // (in the server's Undo)
+  }
+  function mapItems(m) {
+    const name = mapName(m);
+    return [{ t: m.hidden ? '{{plain:board.menu.mapShow}}' : '{{plain:board.menu.mapHide}}', run: () => layout({ maps: [{ id: m.id, hidden: !m.hidden }] }) },
+      { t: '{{plain:board.menu.mapScale}}', run: () => { openPanel('maps'); st.mapSel = m.id; paintPanel(); drawMaps(); } },
+      { t: '{{plain:board.menu.editGrid}}', run: () => openPanel('grid') },
+      // deleting a map takes its file: one more step, in the same menu (Undo can't bring it back)
+      { t: '{{plain:board.menu.mapRemove}}', run: () => window.BoardMenu.open({ x: menuLast.x, y: menuLast.y, sheet: menuLast.sheet, title: '{{plain:board.menu.mapSure name=' + name + '}}',
+        items: [{ t: '{{plain:board.menu.mapRemove}}', run: () => dropMap(m.id) }, { t: '{{plain:board.menu.keep}}' }] }) }];
+  }
+  function menuFor(sx, sy, el) {
+    const w = toWorld(sx, sy), g = G(), hit = { sx, sy, w, q: { x: (w.x - g.ox) / g.sq, y: (w.y - g.oy) / g.sq }, el };
+    const tokEl = el && el.closest && el.closest('.btok'), t = tokEl && st.board.tokens.find(x => x.id === tokEl.dataset.id);
+    if (t) return tokenMenu(t);
+    const cvEl = el && el.closest && el.closest('.bcover'), cv = cvEl && (st.board.covers || []).find(c => c.id === cvEl.dataset.id);
+    if (cv && coverBoss() && st.live) return coverMenu(cv);
+    for (const f of menuParts) { let r = null; try { r = f(hit); } catch (_) { /* one part's menu fails alone */ } if (r && r.items && r.items.length) return r; }
+    const ping = st.isDm && st.live && tool && tool.hold ? [{ t: '{{plain:board.menu.ping}}', run: () => tool.hold(sx, sy) }] : [];
+    const m = st.isDm && st.live && visibleMaps().slice().sort((a, b) => b.order - a.order).find(x => w.x >= x.x && w.y >= x.y && w.x <= x.x + x.w * x.scale && w.y <= x.y + x.h * x.scale);
+    if (m) return { title: mapName(m), items: ping.concat(mapItems(m)) };
+    return { title: '{{plain:board.menu.theMap}}', items: ping.concat(st.isDm && st.live ? [{ t: '{{plain:board.menu.editGrid}}', run: () => openPanel('grid') }] : []) };
+  }
+  let menuLast = { x: 0, y: 0, sheet: false };
+  // → true when a menu opened (a long press then isn't a tap, a pick or a ping too)
+  function menuAt(sx, sy, el, touch) {
+    if (!window.BoardMenu || !st.board) return false;
+    const m = menuFor(sx, sy, el); if (!m || !m.items.length) return false;
+    menuLast = { x: sx, y: sy, sheet: !!touch };
+    window.BoardMenu.open({ x: sx, y: sy, title: m.title, items: m.items, sheet: !!touch });
+    if (touch && navigator.vibrate) { try { navigator.vibrate(8); } catch (_) { /* no vibration: fine */ } }
+    return true;
+  }
+  let touchAt = -1e9;   // Android fires its own contextmenu on a long press too: the board's timer has that one
+  function onContext(e) {
+    const s = stage(), w = $('#bworld'); if (!s || !(e.target === s || (w && w.contains(e.target)))) return;
+    e.preventDefault();
+    if (st.mode === 'fog' || performance.now() - touchAt < 1500) return;   // (the right button drags the map in Fog)
+    menuAt(e.clientX, e.clientY, e.target, false);
+  }
+
   function onWheel(e) {
     e.preventDefault(); cancelAnimationFrame(fling);
     const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
@@ -1734,6 +1817,13 @@
     if (mod && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); step('redo'); return; }
     if (mod || e.altKey) return;
     if (e.key === 'Escape' && st.ask) { closeAsk(false); return; }
+    // Delete or Backspace (#538 job 2): the DM's picked enemies (else the one whose card is open), or the selected cover;
+    // stickers, walls and lights have theirs in their own files
+    if ((e.key === 'Delete' || e.key === 'Backspace') && st.live && st.board) {
+      const foes = (st.sel.size ? [...st.sel] : st.pop ? [st.pop.id] : []).map(id => st.board.tokens.find(t => t.id === id)).filter(t => t && t.k === 'f');
+      if (st.isDm && foes.length) { e.preventDefault(); removeTokens(foes); return; }
+      if (st.coverSel && coverBoss() && st.panel === 'cover') { e.preventDefault(); const id = st.coverSel; st.coverSel = ''; coverSend({ op: 'remove', id }).then(() => paintPanel()); return; }
+    }
     if (e.key === 'Escape' && (st.sel.size || st.selBox) && !st.pop) { selClear(); return; }   // #347
     if (e.key === 'Escape') { if (st.pop) { const id = st.pop.id; closePop(); const el = document.querySelector('.btok[data-id="' + id + '"]'); if (el) el.focus(); } else if (st.mode === 'corners') { st.mode = 'grid'; st.corners = []; paintPanel(); } else if (st.panel) closePanel(); return; }
     if (e.key === '+' || e.key === '=') { zoomAt(innerWidth / 2, innerHeight / 2, st.view.z * 1.25); drawGrid(); return; }
@@ -2361,7 +2451,7 @@
     document.addEventListener('click', onClick);
     document.addEventListener('keydown', onKey);
     document.addEventListener('keyup', e => { if (e.key === ' ') fogSpace = false; });
-    s.addEventListener('contextmenu', e => { if (st.mode === 'fog') e.preventDefault(); });   // the right button drags the map there
+    s.addEventListener('contextmenu', onContext);   // the menu (#538 job 2); in Fog the right button drags the map
     document.addEventListener('input', e => {
       if (e.target.id === 'bsq' && st.gridDraft) { const sq = +e.target.value, g = st.gridDraft; g.sq = sq; g.ox = Math.min(g.ox, sq - 1); g.oy = Math.min(g.oy, sq - 1); $('#bsqv').textContent = sq; drawGrid(); drawTokens(); }
       else if (e.target.id === 'bshow' && st.gridDraft) { st.gridDraft.show = e.target.checked; drawGrid(); }
@@ -2428,6 +2518,11 @@
     // live-only route and topic of this table (server/board_live.go)
     ring: id => id === 'dm' ? '#B3261E' : ringOf(String(id || '')),
     pointer: h => { tool = h && typeof h.down === 'function' ? h : null; toolPid = null; },
+    // the right-click and long-press menu (#538 job 2): add(fn) — fn({sx, sy, w: world point, q: in squares, el}) returns
+    // {title, items: [{t, run}]} for its thing under the pointer, or null; at(sx, sy, el, touch) opens it there (a
+    // part's own long press); removed(what, run) keeps a removal's way back for the next Undo
+    menu: Object.freeze({ add: fn => { if (typeof fn === 'function') menuParts.push(fn); }, at: (sx, sy, el, touch) => menuAt(+sx || 0, +sy || 0, el || null, !!touch),
+      removed: (what, run) => { if (typeof run === 'function') removed(String(what || ''), run); } }),
     draw: Object.freeze({
       send: body => pb.send('/api/board/live', { method: 'POST', body: Object.assign({}, body && typeof body === 'object' ? body : {}, { table: TID }) }),
       read: () => pb.send('/api/board/live/' + TID, { method: 'GET' }),

@@ -233,7 +233,9 @@
     draw(); paint();
   }
   // Edit: the nearest line within reach of the tap, or a light
-  function pick(wx, wy) {
+  function pick(wx, wy) { st.sel = nearest(wx, wy); draw(); paint(); }
+  // the line or light nearest a world point, within a finger's reach: {map, i} or {map, l}, else null
+  function nearest(wx, wy) {
     const z = Math.max(0.05, B.view.get().z), reach = 16 / z;
     let best = null, bd = reach;
     for (const m of shown()) {
@@ -244,7 +246,20 @@
         const d = Math.hypot(x1 + t * dx - wx, y1 + t * dy - wy); if (d < bd) { bd = d; best = { map: m.id, i: w.i }; }
       }
     }
-    st.sel = best; draw(); paint();
+    return best;
+  }
+  // the right-click and long-press menu (#538 job 2): a door's states (players: open or close an unlocked one), and the
+  // DM's Remove for a wall, door, window or light (wall edits are in the shared Undo)
+  function menu(h) {
+    const at = nearest(h.w.x, h.w.y), m = at && st.maps.find(x => x.id === at.map); if (!m || !S().live) return null;
+    const it = at.i ? m.walls.find(x => x.i === at.i) : m.lights.find(x => x.i === at.l); if (!it) return null;
+    const dm = isDm(), door = at.i && it.k === 'd', s = it.s || 'c', items = [];
+    if (!dm && (!door || s === 'l' || fogged(m, (it.a[0] + it.a[2]) / 2, (it.a[1] + it.a[3]) / 2))) return null;   // (players: no door under fog, none locked)
+    if (door) for (const [v, t] of [['o', '{{plain:board.menu.open}}'], ['c', '{{plain:board.menu.close2}}'], ['l', '{{plain:board.menu.lock}}']]) if (v !== s && (dm || v !== 'l')) items.push({ t, run: () => doorTo(m, it, v) });
+    const title = at.l ? '{{plain:board.walls.light}}' : it.k === 'd' ? '{{plain:board.walls.door}}' : it.k === 'n' ? '{{plain:board.walls.window}}' : '{{plain:board.walls.wall}}';
+    if (dm) items.push({ t: '{{plain:board.menu.remove}}', run: () => { if (st.sel && st.sel.map === m.id && (st.sel.i === at.i || st.sel.l === at.l)) st.sel = null;
+      edit(m, at.i ? { walls: { rm: [at.i] } } : { lights: { rm: [at.l] } }, () => st.ctx.toast('{{plain:board.menu.removed what=' + title + '}}')); } });
+    return { title, items };
   }
   function findSel() {
     const m = st.sel && st.maps.find(x => x.id === st.sel.map); if (!m) return null;
@@ -467,6 +482,7 @@
     mount2();
     B.fx.on('board', takeBoard); B.fx.on('maps', takeMaps);
     vttHooks();
+    if (B.menu) B.menu.add(menu);   // the right-click and long-press menu (#538 job 2)
     const stage = $('#bstage');
     if (stage) { stage.addEventListener('pointerdown', onDown, true); addEventListener('pointerup', onUp, true); addEventListener('pointercancel', e => downs.delete(e.pointerId), true); }
     B.view.on(zoomVars);
