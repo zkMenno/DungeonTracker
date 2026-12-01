@@ -6,6 +6,9 @@
 //     it lands, Goblin 1 is still at 17 of 20 on the account and on the screen, and Goblin 2 at 15.
 //   • A screen that meets the account's fight for the first time (fightOpen's merge with this device's own copy)
 //     sends the version it read: a board hit landing before that save keeps its damage too.
+//   • #504 (two tabs, one device): P1, a second tab opening the table never sends the first tab's unsent hit (it was
+//     counted twice); P2, a closed tab's unsent flag doesn't freeze another tab's live HP, and its hit still lands once;
+//     a failed save waits (backoff) instead of retrying every 0.4 s; an old flag without an owner is sent by one tab.
 // Screenshot: fightsaves-screen.png in $OUT.
 // Run: node tools/test/web/e2e-fightsaves.js [server URL], or through bash tools/verify.sh e2e-fightsaves.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
@@ -167,6 +170,62 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
     const live = await watch.until(d, hp => { const r = document.querySelector('.foerow .foehp'); return !!r && new RegExp('^\\s*' + hp + '\\s*/\\s*20').test(r.textContent); }, g1 - 2);
     ok('#504: …and Tab A shows it without a reload', live, await d.evaluate(() => [...document.querySelectorAll('.foerow .foehp')].map(x => x.textContent.trim())));
     ok('#504: …laid once on the account', await hpOf('gobc1') === g1 - 2, await hpOf('gobc1'));
+
+    // ── 6. Probe P1 (#504, batch c review): a second tab opening the table doesn't send Tab A's unsent hit ───────
+    // Tab A deals 4 and its save gets a 503; Tab B opens the same table. Before the fix B took the entry over and sent
+    // it, then A resent its own copy on the old base: the goblin lost 8 (ended at 12 instead of 16).
+    await watch.until(d, () => { const st = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'); return !Object.values(st.f || {}).some(x => x.dirty); });
+    const p1g = await hpOf('gobc1');
+    await d.route('**/api/foes/fight', r => r.request().method() === 'POST' ? r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }) : r.continue());
+    let p1Tries = 0; d.on('request', r => { if (/\/api\/foes\/fight$/.test(r.url()) && r.method() === 'POST') p1Tries++; });
+    const p1Fail = d.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST');
+    await d.evaluate(() => document.querySelectorAll('.foerow .foehead')[0].click());
+    await d.fill('#foeamt', '4'); await d.click('[data-foehurt]');
+    ok('P1: Tab A\'s 4 damage on Goblin 1 gets a 503 (stays unsent)', (await p1Fail).status() === 503);
+    const p1B = []; d2.on('request', r => { if (/\/api\/foes\/fight$/.test(r.url()) && r.method() === 'POST') p1B.push(r.postDataJSON().table); });
+    await d2.goto(B + '/dm.html?table=' + tid); await d2.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d2, 'combat');
+    await d2.waitForFunction(() => document.querySelectorAll('.foerow').length === 3, null, { timeout: 15000 }); await watch.still(d2);
+    await d.waitForTimeout(3000);   // a window long enough to tell 0.4 s retries from the backoff's first 5 s
+    ok('P1: while its save fails Tab A waits between tries (backoff), not every 0.4 s', p1Tries <= 3, p1Tries);
+    const p1Ok = d.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST' && r.status() === 200, { timeout: 30000 }).catch(() => null);
+    await d.unroute('**/api/foes/fight');
+    await p1Ok; await watch.until(d, () => { const st = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'); return !Object.values(st.f || {}).some(x => x.dirty); }, undefined, 15000);
+    ok('P1: Tab B leaves Tab A\'s unsent hit to Tab A', !p1B.includes(tid), p1B);
+    ok('P1: …and Goblin 1 lost 4 once (' + (p1g - 4) + ', not ' + (p1g - 8) + ')', await hpOf('gobc1') === p1g - 4, [p1g, await hpOf('gobc1')]);
+
+    // ── 7. Probe P2 (#504, batch c review): a closed tab's unsent flag doesn't freeze another tab's live HP ────────
+    // Tab A (a third page) makes an unsent hit on Goblin 2 and closes; its flag is aged past the 90 s a live tab keeps
+    // it fresh; another device saves Goblin 1 at 10. Before the fix Tab B kept showing 20/20 for ever.
+    const d3 = await page();
+    await d3.goto(B + '/dm.html?table=' + tid); await d3.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d3, 'combat');
+    await d3.waitForFunction(() => document.querySelectorAll('.foerow').length === 3, null, { timeout: 15000 });
+    const p2g1 = await hpOf('gobc1'), p2g2 = await hpOf('gobc2');
+    await d3.route('**/api/foes/fight', r => r.request().method() === 'POST' ? r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }) : r.continue());
+    const p2Fail = d3.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST');
+    await d3.evaluate(() => document.querySelectorAll('.foerow .foehead')[1].click());
+    await d3.fill('#foeamt', '3'); await d3.click('[data-foehurt]');
+    ok('P2: Tab A\'s 3 damage on Goblin 2 gets a 503', (await p2Fail).status() === 503);
+    const p2Errs = d3.errs.slice(); await d3.close();
+    await d2.evaluate(t => { const s = JSON.parse(localStorage.getItem('dm-foes-sync')); s.f[t].at = Date.now() - 120000; localStorage.setItem('dm-foes-sync', JSON.stringify(s)); }, tid);
+    const cur = (await call('/api/foes/fight?table=' + tid)).j;
+    const f2 = JSON.parse(JSON.stringify(cur.fight)); f2.copies.find(c => c.id === 'gobc1').hp = 10;
+    ok('P2: another device saves Goblin 1 at 10 HP', (await call('/api/foes/fight', { table: tid, fight: f2, v: cur.v })).s === 200);
+    const p2Live = await watch.until(d2, () => { const r = document.querySelector('.foerow .foehp'); return !!r && /^\s*10\s*\/\s*20/.test(r.textContent); }, undefined, 15000);
+    ok('P2: Tab B shows Goblin 1 at 10/20 live', p2Live, await d2.evaluate(() => [...document.querySelectorAll('.foerow .foehp')].map(x => x.textContent.trim())));
+    await watch.until(d2, () => { const st = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'); return !Object.values(st.f || {}).some(x => x.dirty); }, undefined, 15000);
+    ok('P2: …and the closed tab\'s 3 damage on Goblin 2 still lands, once', await hpOf('gobc2') === p2g2 - 3 && await hpOf('gobc1') === 10, { p2g1, p2g2, g1: await hpOf('gobc1'), g2: await hpOf('gobc2') });
+    d.errs.push(...p2Errs);
+    // an unsent flag saved before #504 (no `by`) on Table 1, two tabs open on Table 2, back online: before the fix
+    // every tab counted it as its own and sent it (nit 4); now the first tab to start claims it and only it sends
+    const cv = (await call('/api/foes/fight?table=' + tid)).j.v;
+    await d2.evaluate(([t, v]) => { const s = JSON.parse(localStorage.getItem('dm-foes-sync')); s.f[t] = { v, dirty: true, on: true }; localStorage.setItem('dm-foes-sync', JSON.stringify(s)); }, [tid, cv]);
+    const legacy = [], tabs = [];
+    for (let i = 0; i < 2; i++) { const t = await page(); tabs.push(t); t.on('request', r => { if (/\/api\/foes\/fight$/.test(r.url()) && r.method() === 'POST' && r.postDataJSON().table === tid) legacy.push(i); });
+      await t.goto(B + '/dm.html?table=' + tid2); await t.waitForSelector('#dmturns', { state: 'attached' }); await watch.still(t); }
+    for (const t of tabs) await t.evaluate(() => dispatchEvent(new Event('online')));
+    await watch.until(d2, () => { const st = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'); return !Object.values(st.f || {}).some(x => x.dirty); }, undefined, 15000);
+    for (const t of tabs) { await watch.still(t); d.errs.push(...t.errs); await t.close(); }
+    ok('#504: an unsent flag from before #504 is sent by one tab, once', legacy.length === 1, legacy);
 
     ok('no page errors', !d.errs.length && !db.errs.length && !d2.errs.length, d.errs.concat(db.errs, d2.errs));
     await call('/api/tables/delete', { table: tid });
