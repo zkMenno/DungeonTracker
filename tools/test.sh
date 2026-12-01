@@ -119,48 +119,36 @@ step build;  s0=$SECONDS; node tools/build.js || exit 1; record build $((SECONDS
 
 step lint; s0=$SECONDS
 
-# Each pack is linted as the browser sees it: themes + class modules + pack + engine in one file, so eslint can
-# check names across them. dist/engine.js is the engine before minifying (tools/build.js), so the names are readable.
-mkdir -p dist/lint
-for pack in packs/*.js; do n=$(basename "$pack" .js); cat src/themes.js src/classes.js "$pack" dist/engine.js > "dist/lint/$n.js"; done
-# server/pb_hooks too, with PocketBase's goja globals (eslint.config.mjs; #91). No eslint: the run fails, like the text
-# checks below, so a missing install can't pass as green.
-if [ -x node_modules/.bin/eslint ]; then node_modules/.bin/eslint dist/lint web tools src/looks server/pb_hooks || fail=1
-else echo "(lint FAILED: no eslint, run npm install once)"; fail=1; fi
+# The engine is linted as the browser sees it, themes + class modules + engine in one file (dist/lint/engine.js, before
+# minifying: tools/build.js), so eslint checks names across them; the packs, which only define PACK, are linted on their
+# own against the engine's names (eslint.config.mjs). Once, not once per pack (#523: 8.8 s → 1.8 s).
+# server/pb_hooks too, with PocketBase's goja globals (eslint.config.mjs; #91). No eslint, espree, js-yaml or ajv: the
+# run fails, so a missing install can't pass as green.
+if [ -x node_modules/.bin/eslint ] && [ -d node_modules/espree ] && [ -d node_modules/js-yaml ] && [ -d node_modules/ajv ]; then
+  node_modules/.bin/eslint dist/lint packs web tools src/looks server/pb_hooks || fail=1
+else echo "(lint FAILED: no eslint, espree, js-yaml or ajv, run npm install once)"; fail=1; fi
 # CSS: one rule per selector, so a component's styles stay in one place (tools/css-check.js)
 node tools/css-check.js || fail=1
-# every test file in tools/test/ is in a level (or listed in map.json "notTests" with why): none slips out of the suite (#391)
+# every test file in tools/test/ is in a level or LINT_CHECKS (or listed in map.json "notTests" with why): none slips out
+# of the suite (#391, #523)
 node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
-# the monster book data: shapes, and every formula rollable (tools/test/monsters-check.js)
-node tools/test/monsters-check.js | grep -v "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
-# map mode's spell areas data: shapes, units, the fixtures' spells (tools/test/spell-areas.js, #255)
-node tools/test/spell-areas.js | grep -v "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
-# the art library's base pack prompts: one per monster, lengths, no banned words (tools/test/art-prompts.js, #279)
-node tools/test/art-prompts.js | grep -v "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
-# monster icons: every SRD monster resolves to its icon or its type icon, drawings clean and small (tools/test/monster-icons.js, #289)
-node tools/test/monster-icons.js | grep -v "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
-# NPC role and item icons: every role and drawn item family clean and small, every item listed (tools/test/npc-item-icons.js, #331)
-node tools/test/npc-item-icons.js | grep -v "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
-# sheet text joined into the engine's HTML without esc() (tools/test/esc-lint.js; job #62)
-if [ -d node_modules/espree ]; then node tools/test/esc-lint.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
-else echo "(esc-lint skipped: run npm install once)"; fail=1; fi
-# shared rolling's dice, input checks and feed trim (server/pb_hooks/table_utils.js), without a server
-node tools/test/table-utils.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
-node tools/test/board-utils.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
-node tools/test/board-grid.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # hex and gridless maps' maths (#480)
-node tools/test/board-minis.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # minis mode's true-scale maths (#478)
-node tools/test/bg-remove.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # Remove background, the cut-out (#278 job 3)
-node tools/test/board-fx.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # map mode phase 2: spell areas and summons (#256)
-node tools/test/store-clean.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # the store clean-up drops every kind of counter (#313)
-node tools/test/board-cover.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # map mode: cover shapes and their Undo (#291)
-node tools/test/board-fog.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # map mode: the fog of war's cells and who stands under it (#338)
-node tools/test/board-walls.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # map mode: walls, doors and light, and the sight they give Reveal around heroes (#481)
-node tools/test/board-reveal.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # map mode: the fog lifting around heroes (#358)
-node tools/test/board-names.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # map mode: creature names, Owl then Owl 1 and Owl 2 (#291)
-# Texts: the text files, their labels, the markup rule, the marker scanner and the text editor's settings
-# (tools/test/text-check.js). The build above already stops on a missing text or changed placeholder.
-if [ -d node_modules/espree ] && [ -d node_modules/js-yaml ] && [ -d node_modules/ajv ]; then node tools/test/text-check.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
-else echo "(text checks FAILED: no espree, js-yaml or ajv, run npm install once)"; fail=1; fi
+# The node checks, tools/test/<name>.js, each quiet when it passes (#523: one loop; affected.js orphans reads this list):
+#   monsters-check  the monster book data: shapes, and every formula rollable
+#   spell-areas     map mode's spell areas data: shapes, units, the fixtures' spells (#255)
+#   art-prompts     the art library's base pack prompts: one per monster, lengths, no banned words (#279)
+#   monster-icons   every SRD monster resolves to its icon or its type icon, drawings clean and small (#289)
+#   npc-item-icons  NPC role and item icons: every role and drawn item family clean and small, every item listed (#331)
+#   esc-lint        sheet text joined into the engine's HTML without esc() (job #62)
+#   table-utils     shared rolling's dice, input checks and feed trim (server/pb_hooks/table_utils.js), without a server
+#   board-utils, board-grid (hex and gridless maths, #480), board-minis (true scale, #478), board-fx (spell areas and
+#   summons, #256), board-cover (cover shapes and their Undo, #291), board-fog (#338), board-walls (walls, doors, light
+#   and sight, #481), board-reveal (the fog lifting around heroes, #358), board-names (Owl, Owl 1, Owl 2, #291)
+#   bg-remove       Remove background, the cut-out (#278 job 3)
+#   store-clean     the store clean-up drops every kind of counter (#313)
+#   text-check      the text files, their labels, the markup rule, the marker scanner and the text editor's settings
+#                   (the build above already stops on a missing text or changed placeholder)
+LINT_CHECKS="monsters-check spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
+for n in $LINT_CHECKS; do node "tools/test/$n.js" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 record lint $((SECONDS - s0)) "$([ $fail = 0 ] && echo pass || echo fail)" 0
 [ "$part" = lint ] && { echo; [ $fail = 0 ] && echo "ALL GREEN (build + lint)" || echo "SOMETHING FAILED"; exit $fail; }
@@ -227,8 +215,6 @@ else sheet_tests; fi
 # accounts, so they need this fresh database; e2e runs before e2e-items, which uses its account.
 PB_BIN=${PB_BIN:-/home/claude/pbbin/pocketbase}; export PB_BIN APP_DIR=${APP_DIR:-$PWD}
 B=http://127.0.0.1:${PB_PORT:-8090}   # every web test takes the server URL as its first argument
-# True once something accepts connections on 127.0.0.1:<port>.
-listening(){ (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 if [ "$part" = sheets ]; then :
 elif [ "$part" = stress ] && [ -x "$PB_BIN" ]; then
   # Its own fresh server, reading D&D Beyond from the stand-in that stress.py starts on DDB_STUB_PORT (slow, broken and
@@ -314,12 +300,8 @@ elif [ -x "$PB_BIN" ]; then
   t expandtest "expanded characters never carry someone else's sheet (memberships, back-relations, live updates)" python3 tools/test/web/expandtest.py "$B"
   t ownertexttest "a shared sheet's paid rules text reaches its owner only (#32: view, link, list)" python3 tools/test/web/ownertexttest.py "$B"
   t portraittest "own portraits (server: resized, no metadata, sheet's own access, deleted with character and account)" python3 tools/test/web/portraittest.py "$B"
-  # fake mail server for the login codes (the tests give PocketBase its port as the SMTP server). One already
-  # listening there is reused: it must write to the same $MAILSINK file.
-  mp=${MAILSINK_PORT:-2525}
-  listening "$mp" || { python3 tools/mailsink.py "${MAILSINK:-/tmp/mailsink.txt}" >/dev/null 2>&1 & }
-  for _ in $(seq 1 20); do listening "$mp" && break; sleep 0.5; done
-  listening "$mp" || { echo "FAIL mail server didn't start (pip install aiosmtpd)"; fail=1; }
+  # fake mail server for the login codes (the tests give PocketBase its port as the SMTP server; tools/devserver.sh mail)
+  bash tools/devserver.sh mail || fail=1
   t admintest "site admin (staff accounts, two-step sign-in, invites)" python3 tools/test/web/admintest.py "$B"
   t suotptest "the PocketBase dashboard code email in the site layout (#412)" python3 tools/test/web/suotptest.py "$B"
   t signinhardentest "accounts and staff sign-in hardening (server: no password by account update, account and tracker limits, each staff code once, last admin kept, IPv6 /64; #388)" python3 tools/test/web/signinhardentest.py "$B"

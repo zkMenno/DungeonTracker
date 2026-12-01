@@ -20,7 +20,6 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 export PB_BIN=${PB_BIN:-/home/claude/pbbin/pocketbase} APP_DIR=$PWD DDB_FIXTURES=${DDB_FIXTURES:-$PWD/tools/test/fixtures/ddb}
 OUT=${OUT:-/tmp/verify}; B=http://127.0.0.1:${PB_PORT:-8090}
 step(){ echo; echo "== $*"; }
-listening(){ (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 
 # ── Set-up: each part only when missing ─────────────────────────────────────────
 step set-up
@@ -39,12 +38,10 @@ echo ok
 # ── A fresh local server with the invented characters and the fake mail server ─────────────────
 step "local server (fresh database, saved D&D Beyond answers${nolim:+, per-address limits off})"
 DT_TEST_NO_LIMITS=$nolim bash tools/devserver.sh reset >/dev/null || { echo "FAIL server didn't start (see ${PB_LOG:-/tmp/pb.log})"; exit 1; }
-mp=${MAILSINK_PORT:-2525}
-listening "$mp" || { python3 tools/mailsink.py "${MAILSINK:-/tmp/mailsink.txt}" >/dev/null 2>&1 & }
-for _ in $(seq 1 20); do listening "$mp" && break; sleep 0.5; done
+bash tools/devserver.sh mail; fail=$?   # the fake mail server (FAIL line if it didn't start, #523)
 echo "up at $B"
 
-fail=0; ran=()
+ran=()
 for n in "$@"; do
   # the test of the limits needs them on: the same database, started again without the switch (fresh counts)
   if [ "$n" = limits ] && [ -n "$nolim" ]; then step "server again, per-address limits on"; DT_TEST_NO_LIMITS= bash tools/devserver.sh >/dev/null || { echo "FAIL server didn't start"; exit 1; }; nolim=; fi
