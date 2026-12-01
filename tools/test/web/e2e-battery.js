@@ -114,8 +114,12 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     await seed.addInitScript(() => { window.__dec = 0; for (const C of [window.OfflineAudioContext, window.AudioContext]) if (C) { const o = C.prototype.decodeAudioData;
       C.prototype.decodeAudioData = function(){ window.__dec++; return o.apply(this, arguments); }; } });
     await seed.reload(); await seed.waitForSelector('#vitals'); await seed.waitForTimeout(1500);
-    const off = await seed.evaluate(() => ({ dec: __dec, up: SND.up.crit ? { name: SND.up.crit.name, dur: SND.up.crit.dur, buf: !!SND.up.crit.buf } : null }));
-    ok('sounds off: a kept upload is listed (name, length) but not decoded', off.dec === 0 && off.up && off.up.name === 'ding.wav' && off.up.dur > 0 && !off.up.buf, off);
+    // (Ponytail audit, 1 Dec 2026: before, every sheet open read the database and listed it, sounds off or not)
+    const off = await seed.evaluate(() => ({ dec: __dec, db: !!SND.dbp, up: !!SND.up.crit, synth: typeof sndPlayType === 'function' }));
+    ok('sounds off: a sheet open reads no sounds database, decodes nothing and fetches no synth', off.dec === 0 && !off.db && !off.up && !off.synth, off);
+    await seed.evaluate(() => toggleMenu()); await seed.click('#menubox [data-act="menuview"][data-v="sounds"]'); await seed.waitForTimeout(800);
+    const shown = await seed.evaluate(() => ({ up: SND.up.crit ? { name: SND.up.crit.name, dur: SND.up.crit.dur } : null, row: !!document.querySelector('#menubox .sndslot') && document.querySelector('#menubox .sndpick').textContent.includes('ding.wav') }));
+    ok('…the Sounds section opened: the kept upload is listed (name, length)', shown.up && shown.up.name === 'ding.wav' && shown.up.dur > 0 && shown.row, shown);
     await seed.mouse.click(200, 400);
     await seed.evaluate(() => sndAct({ do: 'on' })); await seed.waitForTimeout(800);
     const on = await seed.evaluate(() => ({ dec: __dec, buf: !!(SND.up.crit && SND.up.crit.buf) }));

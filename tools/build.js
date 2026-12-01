@@ -56,9 +56,14 @@ for (const f of ['theme.css','app.css','classes.js']) fs.copyFileSync(path.join(
 fs.writeFileSync(out+'/web/engine/skins.css', LOOKS.css);
 fs.writeFileSync(out+'/web/engine/themes.js', inject(R('src/themes.js'), 'SKIN_DICE', LOOKS.dice, 'src/themes.js'));
 fs.writeFileSync(out+'/web/engine/main.js', inject(engine(), 'SKIN_WORDS', LOOKS.words, 'src/engine/02-boot.js'));
+// The engine's on-demand files (src/engine/lazy/, not joined into main.js): code a sheet open mostly never runs, loaded
+// by engineLoad (§6) the first time it's needed, into the same global scope (Ponytail audit, 1 Dec 2026). dice3d.js: the
+// 3D drawing and the throw (with three.js, §6 d3Load); sounds.js: the synth (§6d sndLib); dice-maker.js: the window (§18b).
+const LAZY = { 'dice3d.js': ['06-3d-draw.js', '06b-throw.js'], 'sounds.js': ['06d-synth.js'], 'dice-maker.js': ['18b-dice-maker.js'] };
+for (const [f, parts] of Object.entries(LAZY)) fs.writeFileSync(out+'/web/engine/'+f, parts.map(x => RJ('src/engine/lazy/'+x)).join('\n'));
 // linted before minifying, as the browser joins them (tools/test.sh; the packs are linted on their own, #523)
 fs.rmSync(out+'/lint', { recursive: true, force: true }); fs.mkdirSync(out+'/lint');
-fs.writeFileSync(out+'/lint/engine.js', R('src/themes.js') + R('src/classes.js') + fs.readFileSync(out+'/web/engine/main.js', 'utf8'));
+fs.writeFileSync(out+'/lint/engine.js', R('src/themes.js') + R('src/classes.js') + ['main.js', ...Object.keys(LAZY)].map(f => fs.readFileSync(out+'/web/engine/'+f, 'utf8')).join('\n'));
 fs.copyFileSync(path.join(__dirname,'..','data','items.json'), out+'/web/items.json');   // ➕ Add item list, fetched when opened
 for (const y of ['2024', '2014']) fs.copyFileSync(path.join(__dirname,'..','data','monsters-'+y+'.json'), out+'/web/monsters-'+y+'.json');   // 📖 DM monster book (tools/monsters.py), fetched when opened
 // Monster icons (tools/art/icons.py, #289): one SVG per drawn family, the marks and the id index; a board <use>s only its
@@ -222,8 +227,8 @@ fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title
     + inject(R('src/themes.js'), 'SKIN_DICE', LOOKS.dice, 'src/themes.js')
     + '\nconst THEME = THEMES.pirate || THEMES[Object.keys(THEMES)[0]];\n' + RJ('src/dice-standalone.js') + '\n'
     + parts.map(f => f === 'src/engine/06-3d-dice.js' ? d3.replace(loader, '') : RJ(f)).join('\n') + '})();\n');
-  bundle('home-dice.js', ['src/engine/06-3d-dice.js', 'src/engine/06b-throw-dice.js', 'src/home-dice-api.js']);
-  bundle('dm-dice.js', ['src/engine/06-3d-dice.js', 'src/dm-dice-api.js']); }
+  bundle('home-dice.js', ['src/engine/06-3d-dice.js', 'src/engine/lazy/06-3d-draw.js', 'src/engine/06b-throw-dice.js', 'src/engine/lazy/06b-throw.js', 'src/home-dice-api.js']);
+  bundle('dm-dice.js', ['src/engine/06-3d-dice.js', 'src/engine/lazy/06-3d-draw.js', 'src/dm-dice-api.js']); }
 // framePage(file, o): the site's plain page frame, shared by Privacy & terms, Help, the DM screen, joining a table,
 // Site admin, 404 and signed-in (#523: seven near-copies). <head> (o.head: head()'s options) with noindex unless
 // o.index, home.css and o.css; the top bar with o.back (the Back link by default); o.src's page (its first comment
@@ -415,6 +420,9 @@ function stamp(W) {
     [ALL, /^pocketbase\.umd\.js$|^sheet-boot\.js$|^sheet\.css$/],          // sheet.html's own scripts (pocketbase: the home page's too)
     [HOME, /^index\.html$|^(?:index|home-dice|hovertip)\.js$|^home\.css$/],   // the home page
     [SHEET, /^engine\/(?:app\.css|themes\.js|classes\.js|main\.js)$|^packs\/bare\.js$/],   // a sheet: engine, the pack everyone gets
+    // the engine's on-demand parts (3D dice, sounds, dice maker): saved the first time they're used, like the rest, but
+    // as shell files a device that used them gets the new build's copy with the update, so they keep working offline
+    [SHEET, /^engine\/(?:dice3d|sounds|dice-maker)\.js$/],
     // the default (pirate) look's fonts, latin only (latin-ext loads only for letters outside it): Pirata One,
     // Alegreya SC 500/700 (+ italic 500, "Tracker"), Alegreya 400/500/700 (+ italic 400/500), IBM Plex Mono 500/700 (--f-* in src/theme.css)
     [ALL, /^fonts\/(?:pirata-one-400|alegreya-sc-(?:500|700)|alegreya-sc-italic-500|alegreya-(?:400|500|700)|alegreya-italic-(?:400|500)|ibm-plex-mono-(?:500|700))-latin\.woff2$/],
