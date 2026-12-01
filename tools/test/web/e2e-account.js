@@ -44,10 +44,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
     await fetch(B + '/api/collections/_externalAuths/records', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: su.token },
       body: JSON.stringify({ collectionRef: users.id, recordRef: uid, provider: 'google', providerId: 'g-' + Date.now() }) }); }
   await p.reload(); await p.click('[data-hometab=account]'); await p.waitForSelector('#seclinks [data-unlink]');
-  ok('…a linked Google login shows, with Remove', /Google/.test(await p.textContent('#seclinks')));
+  ok('…a linked Google login shows, with Disconnect (not Remove: Menno, 2 Dec)', /Google/.test(await p.textContent('#seclinks')) && (await p.textContent('#seclinks [data-unlink]')).trim() === 'Disconnect');
   await p.click('#seclinks [data-unlink]'); await p.click('.askpop [data-a="1"]');
   await p.waitForFunction(() => !document.querySelector('#seclinks [data-unlink]'), null, { timeout: 5000 }).catch(() => {});
-  ok('…and Remove (after a yes) takes it off', !(await p.$('#seclinks [data-unlink]')) && await p.evaluate(async () => (await pb.collection('_externalAuths').getFullList()).length === 0));
+  ok('…and Disconnect (after a yes) takes it off', !(await p.$('#seclinks [data-unlink]')) && await p.evaluate(async () => (await pb.collection('_externalAuths').getFullList()).length === 0));
   await p.evaluate(() => { const d = document.querySelector('#donepop'); if (d) d.remove(); });
   // change email: wrong code refused, right code changes it
   await p.click('#secem'); await p.fill('#newemail', email2); await p.click('#emsend'); await p.waitForSelector('#emcode');

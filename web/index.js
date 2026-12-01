@@ -734,7 +734,7 @@ function bindSec() {
     try { list = await pb.collection('_externalAuths').getFullList({ filter: pb.filter('recordRef = {:id}', { id: pb.authStore.record.id }), requestKey: null }); }
     catch (_) { txt.textContent = '{{plain:home.account.linkedCouldnt}}'; box.innerHTML = ''; return; }
     txt.textContent = list.length ? '{{plain:home.account.linkedSome}}' : '{{plain:home.account.linkedNone}}';
-    box.innerHTML = list.map(l => `<div class="secrow seclink"><div><b>${esc(NAMES[l.provider] || l.provider)}</b></div><button class="btn danger small" type="button" data-unlink="${esc(l.id)}" data-name="${esc(NAMES[l.provider] || l.provider)}">{{home.account.remove}}</button></div>`).join('');
+    box.innerHTML = list.map(l => `<div class="secrow seclink"><div><b>${esc(NAMES[l.provider] || l.provider)}</b></div><button class="btn danger small" type="button" data-unlink="${esc(l.id)}" data-name="${esc(NAMES[l.provider] || l.provider)}">{{home.account.disconnect}}</button></div>`).join('');
     box.querySelectorAll('[data-unlink]').forEach(b => b.onclick = async () => {
       // an account on Apple's hidden address (Hide my email) gets its codes only through Apple's relay: say so (review 1 Nov)
       const relay = /@privaterelay\.appleid\.com$/i.test((pb.authStore.record && pb.authStore.record.email) || '') && b.dataset.name === 'Apple';

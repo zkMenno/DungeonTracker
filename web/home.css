@@ -67,7 +67,7 @@ input,select{font:inherit;padding:12px 12px;border-radius:10px;border:1px solid 
 .list{display:grid;gap:8px}
 .ch{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 12px;border:1px solid var(--line);border-radius:12px;
   background:var(--raised);position:relative}
-.ch .open{display:grid;gap:2px;color:inherit;text-decoration:none;min-width:0;flex:1;grid-template-columns:40px minmax(0,1fr);column-gap:8px;
+.ch .open{display:grid;gap:2px;color:inherit;text-decoration:none;min-width:0;flex:1;grid-template-columns:48px minmax(0,1fr);column-gap:12px;
   align-items:center}
 @media (hover:hover) and (pointer:fine){ .ch .open:hover b{text-decoration:underline} }
 .ch .open:active,.campme1 > .open:active{opacity:.75}   /* press state (DESIGN.md §2; #368) */
@@ -96,7 +96,9 @@ footer.foot a{white-space:nowrap}
 /* phones: the portrait floats, so a long name and its class line run on under it across the card instead of
    down a narrow column beside it (#105: at 320 px a long name took 7 lines and the class line broke after each class) */
 @media (max-width:560px){ .ch > .open{grid-row:1;flex-basis:auto;grid-column:2/4;display:block}
-  .ch > .open > .chpic{float:left;margin:0 8px 4px 0} .ch > .open > :not(.chpic){display:block} }
+  .ch > .open > .chpic{float:left;margin:0 12px 4px 0} .ch > .open > :not(.chpic){display:block} }
+/* the narrowest phones keep the 40px portrait, so a long name still runs the card's width (#105; e2e-home320) */
+@media (max-width:360px){ .ch .chpic,.campme1 .chpic{width:40px;height:40px;font-size:1rem} .ch > .open > .chpic{margin-right:8px} .campme1 > .open{gap:8px} }
 @media (hover:hover) and (pointer:fine){ .ch .contbtn.btn.primary:hover{filter:brightness(1.08);border-color:var(--brass)} }
 @media (max-width:560px){
   .ch > .contbtn .d20i{display:none}
@@ -467,12 +469,13 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 .chmenu .btn{width:100%;text-align:left}
 /* an archived character is faded, but its ⋯ menu stays solid */
 .ch.archived > .open,.ch.archived > .chstar,.ch.archived .chctl > :not(.chmore){opacity:.7}
-/* the portrait at the start of the link (web/index.js card()): a 40px circle with a brass ring, the D&D Beyond
+/* the portrait at the start of the link (web/index.js card()): a 48px circle with a brass ring, 12px from the name like the
+   card's own padding (Menno, 2 Dec); the D&D Beyond
    picture or, without one (or if it can't load), the initials from data-i. The name and its line sit to its right,
    so the phone grid below still sees one .open cell. */
 .ch .open > :not(.chpic){grid-column:2}
-.chpic{grid-column:1;grid-row:1/3;width:40px;height:40px;border-radius:50%;overflow:hidden;display:grid;place-items:center;
-  background:var(--brass-soft);box-shadow:0 0 0 2px var(--brass);color:var(--ink);font-family:var(--f-display,var(--f-body));font-weight:700;font-size:1rem}
+.chpic{grid-column:1;grid-row:1/3;width:48px;height:48px;border-radius:50%;overflow:hidden;display:grid;place-items:center;
+  background:var(--brass-soft);box-shadow:0 0 0 2px var(--brass);color:var(--ink);font-family:var(--f-display,var(--f-body));font-weight:700;font-size:1.125rem}
 .chpic::before{content:attr(data-i);grid-area:1/1}
 .chpic img{grid-area:1/1;width:100%;height:100%;object-fit:cover;display:block;position:relative}
 .chpic:has(img){border-radius:10px}   /* a portrait: a rounded square, like D&D Beyond's (the initials stay round) */
@@ -1664,7 +1667,7 @@ details.dmbecome:not([open]){gap:0}
 .campmeinfo{overflow-wrap:anywhere}
 .campmeacts{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin-left:auto}
 .campmeacts > .btn{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px}
-.campme1 > .open{color:inherit;text-decoration:none;min-width:0;overflow-wrap:anywhere;flex:1 1 12ch;min-height:44px;display:flex;align-items:center;gap:10px}
+.campme1 > .open{color:inherit;text-decoration:none;min-width:0;overflow-wrap:anywhere;flex:1 1 12ch;min-height:44px;display:flex;align-items:center;gap:12px}
 .campme1 > .open > .chpic{flex:none}   /* your character's face, as in the list (#408) */
 .campme1 .campmet > b{min-width:0;overflow-wrap:anywhere}   /* the whole row height is the tap target (#368) */
 @media (hover:hover) and (pointer:fine){ .campme1 > .open:hover b{text-decoration:underline} }
