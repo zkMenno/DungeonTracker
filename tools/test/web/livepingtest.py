@@ -81,7 +81,7 @@ req('PATCH','/api/collections/characters/records/'+ca['id'],{'visibility':'publi
 s,_ = note(ta, ca['id'], 'own', 'now for everyone signed in')
 check('a public sheet\'s note doesn\'t ping a signed-in outsider (#548: its notes stay hidden)', s==200 and o1.got(0.5)==[])
 check('…nor a guest', g1.got(0.5)==[])
-a1.got(0.3)
+check('…while the owner still gets it', [x[0] for x in a1.got()]==[own])
 
 # ── The party log ────────────────────────────────────────────────────────────────────────────────────────
 s,_ = note(tb, cb['id'], 'party', 'B posts to the party log')
