@@ -13,7 +13,6 @@
     "foundMany": "Search: after the number when several match (\"3 sections match\")",
     "noMatch": "Search: when no section matches (the #feedback link opens the feedback form)",
     "contents": "Contents: heading",
-    "menuLabel": "Sticky bar: the row of section names (read aloud, not shown)",
     "menuHere": "Sticky bar: read aloud before the section you're reading (the line itself shows only the section)",
     "backToTop": "The link at the end of every section (shows only when the page's script can't run)",
     "openAll": "Sticky bar: button that opens every section",
