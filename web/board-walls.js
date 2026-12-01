@@ -15,8 +15,9 @@
 //   • 🔥 Light (a seated player whose character is on the map): the light their own token carries (Menno, 28 Nov).
 // Nothing here moves a token: walls never block moves (flexible rules). Reveal around heroes reads the walls on the
 // server. Wall edits and door taps are in the shared Undo (the board's ↶); stepText words its toast.
-// Data: board_maps.walls and .lights (read with the maps), boards.tlights and .wv (when wv changes, the maps' walls are
-// read again; a board change that moved no token may be a map moved or hidden: read again too).
+// Data: board.js's own board and maps (BOARD.walls(), its fx events 'board' and 'maps'; #525: this file read the board
+// and the maps a second time on every open, reconnect and map change): board_maps.walls and .lights, boards.tlights
+// and .fog. board.js reads the maps again when boards.wv changes (a wall, door or light edit).
 // Speed (#265's frame-rate bar): one SVG and one layer of buttons in world space inside #bworld, so panning and zooming
 // never redraws them; only the door marks' size follows the zoom (a CSS variable). Nothing animates.
 // Globals: window.BoardWalls {mount(ctx), stepText(dir, entry, who)}. Needs window.BOARD (web/board.js).
@@ -25,7 +26,7 @@
   const B = window.BOARD; if (!B) return;
   const $ = s => document.querySelector(s);
   const SVGNS = 'http://www.w3.org/2000/svg';
-  const st = { ctx: null, bid: '', maps: [], tl: {}, fog: {}, wv: null, sig: '', open: false, tool: '', chain: null, sel: null, drag: null, mine: false, panel: '', lastTap: null, busy: false };
+  const st = { ctx: null, maps: [], tl: {}, fog: {}, open: false, tool: '', chain: null, sel: null, drag: null, mine: false, panel: '', lastTap: null, busy: false };
   const S = () => B.state();
   const isDm = () => !!S().isDm;
   const guest = () => !!(B.draw && B.draw.guest());
@@ -37,33 +38,19 @@
 
   // ── Data ─────────────────────────────────────────────────────────────────────────────────────────────
   const shown = () => st.maps.filter(m => isDm() || !m.hidden);
-  async function readMaps() {
-    if (!st.bid) return;
-    try {
-      const list = await st.ctx.pb.collection('board_maps').getFullList({ filter: st.ctx.pb.filter('board = {:b}', { b: st.bid }), sort: 'order', fields: 'id,w,h,x,y,scale,order,hidden,walls,lights', requestKey: null });
-      st.maps = list.map(m => ({ id: m.id, w: +m.w || 1, h: +m.h || 1, x: +m.x || 0, y: +m.y || 0, scale: +m.scale || 1, hidden: !!m.hidden,
-        walls: Array.isArray(m.walls) ? m.walls : [], lights: Array.isArray(m.lights) ? m.lights : [] }));
-      if (st.sel && !findSel()) st.sel = null;
-    } catch (_) { /* kept; the next change or reconnect reads again */ }
+  // board.js's board (token lights, fog) and maps (walls, lights), copied: this file edits its maps in place until the
+  // next read brings the server's
+  function takeBoard() { const w = B.walls(); st.tl = w.tl || {}; st.fog = w.fog || {}; draw(); paint(); }
+  function takeMaps() {
+    st.maps = B.walls().maps.map(m => ({ id: m.id, w: +m.w || 1, h: +m.h || 1, x: +m.x || 0, y: +m.y || 0, scale: +m.scale || 1, hidden: !!m.hidden,
+      walls: Array.isArray(m.walls) ? m.walls.slice() : [], lights: Array.isArray(m.lights) ? m.lights.slice() : [] }));
+    if (st.sel && !findSel()) st.sel = null;
     draw(); paint();
   }
-  // a board record (live or read): token lights, fog, and whether the walls need reading again
-  function takeBoard(r) {
-    if (!r) return;
-    st.tl = r.tlights && typeof r.tlights === 'object' ? r.tlights : {};
-    st.fog = r.fog && typeof r.fog === 'object' ? r.fog : {};
-    const sig = JSON.stringify((r.tokens || []).map(t => [t.id, t.x, t.y]));
-    const again = st.wv !== +r.wv || sig === st.sig;   // walls changed, or a change that moved nobody (a map moved or hidden)
-    st.wv = +r.wv || 0; st.sig = sig;
-    if (again) readMaps(); else { draw(); paint(); }
-  }
-  async function readBoard() {
-    try { const r = await st.ctx.pb.collection('boards').getFirstListItem(st.ctx.pb.filter('table = {:t}', { t: st.ctx.tid }), { requestKey: null }); st.bid = r.id; st.wv = null; takeBoard(r); return r; }
-    catch (_) { return null; }
-  }
+  const readMaps = () => st.ctx.readMaps();   // board.js reads them; its 'maps' event brings them here
   async function send(path, body) {
     const r = await st.ctx.pb.send('/api/board/' + path, { method: 'POST', body: Object.assign({ table: st.ctx.tid }, body), requestKey: null });
-    if (r && r.board) { st.tl = r.board.tlights || st.tl; st.fog = r.board.fog || st.fog; st.wv = +r.board.wv || st.wv; }
+    if (r && r.board) st.ctx.take(r.board, r.fogged);   // board.js takes the answer (and reads the maps when wv moved)
     return r;
   }
   function mapAt(wx, wy) {   // the topmost shown map under a world point
@@ -453,7 +440,6 @@
         try { await send('layout', body); } catch (_) { /* the map is in; the DM sets the grid by hand */ }
       }
       try { await send('layout', {}); } catch (_) { /* touches the board, so every board reads the maps again */ }
-      if (st.ctx.readMaps) await st.ctx.readMaps();
       await readMaps();
       const msg = '{{plain:board.walls.vttDone walls=' + Math.max(0, (+v.walls || 0) - (+v.doors || 0)) + ' doors=' + (+v.doors || 0) + ' lights=' + (+v.lights || 0) + '}}';
       st.ctx.toast(+v.of > +v.walls ? msg + ' ' + '{{plain:board.walls.vttKept n=' + (+v.walls || 0) + ' of=' + (+v.of || 0) + '}}' : msg);
@@ -478,9 +464,8 @@
   async function mount(ctx) {
     if (st.ctx || !ctx || !ctx.pb) return;
     st.ctx = ctx;
-    const r = await readBoard();
     mount2();
-    if (st.bid) { try { await ctx.pb.collection('boards').subscribe(st.bid, ev => { if (ev && ev.record) takeBoard(ev.record); }); } catch (_) { /* the reconnect reads again */ } }
+    B.fx.on('board', takeBoard); B.fx.on('maps', takeMaps);
     vttHooks();
     const stage = $('#bstage');
     if (stage) { stage.addEventListener('pointerdown', onDown, true); addEventListener('pointerup', onUp, true); addEventListener('pointercancel', e => downs.delete(e.pointerId), true); }
@@ -493,9 +478,7 @@
     });
     // one tools row at a time: the marks' row (web/board-draw.js) and this one sit in the same place
     const db = $('#bdrawbtn'); if (db) db.addEventListener('click', () => { if (st.open) close(); }, true);
-    B.fx.on('connect', () => { readBoard(); });
-    if (!r) setTimeout(() => { if (!st.bid) readBoard(); }, 3000);
-    draw(); paint();
+    takeBoard(); takeMaps();   // what board.js has read so far
   }
   window.BoardWalls = Object.freeze({ mount, stepText });
 })();
