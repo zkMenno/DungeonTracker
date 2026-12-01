@@ -93,6 +93,13 @@ const FIRST = ['weapon', 'armour', 'potion', 'ring', 'scroll'];
 const firstMiss = Object.keys(items.families).filter(f => FIRST.includes(items.families[f].kind) && !I.idx.drawn.includes(f));
 ok(!firstMiss.length, 'items: every weapon, armour, potion, ring and scroll family is drawn' + (firstMiss.length ? ' (not drawn: ' + firstMiss.join(', ') + ')' : ''));
 const left = Object.keys(items.families).filter(f => !I.idx.drawn.includes(f));
+// #506: every item's tooltip token is a painting in web/item-art/ (its own, e[4], or its family's), and the index
+// carries the paintings' hash for the address
+{ const art = new Set(fs.readdirSync(path.join(R, 'web', 'item-art')).filter(f => f.endsWith('.webp')).map(f => f.slice(0, -5)));
+  const un = new Set(I.idx.unpainted || []), noArt = names.filter(n => { const e = I.idx.ids[n]; const a = e[4] || (un.has(e[0]) ? '' : e[0]); return a && !art.has(a); });
+  ok(/^[0-9a-f]{10}$/.test(I.idx.art || '') && !noArt.length, 'items: every tooltip token is a painting in web/item-art/' + (noArt.length ? ' (missing: ' + noArt.slice(0, 8).join(', ') + ')' : ''));
+  const big = [...art].filter(a => fs.statSync(path.join(R, 'web', 'item-art', a + '.webp')).size > 80000);
+  ok(!big.length, 'items: every painting under 80 KB' + (big.length ? ' (' + big.join(', ') + ')' : '')); }
 console.log('NOTE item families drawn: ' + I.idx.drawn.length + ' of ' + Object.keys(items.families).length + (left.length ? ' (left: ' + left.join(', ') + ')' : ''));
 
 console.log(fails ? fails + ' FAILED' : 'NPC and item icons: all good');
