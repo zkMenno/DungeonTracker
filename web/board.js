@@ -1183,20 +1183,13 @@
     fxEmit('maps', {});
   }
   // File tokens (#394): PocketBase's run out after about 3 minutes, and pictures that appear later (a new portrait, an
-  // enemy's picture) need a live one. tokenOld: ours is older than 90 s; freshToken: one request at a time, then the
-  // tokens are drawn again; a failed request is tried again 10 s later at the soonest (the old token is used meanwhile).
+  // enemy's picture) need a live one. tokenOld: ours is older than 90 s (and no failed ask in the last 10 s); a fresh
+  // one comes from freshMapToken above (#525: one route for maps and token pictures), then the tokens are drawn again.
   // picKey: a picture's address without its token. (The maps get theirs from readMaps, which asks for a new one.)
   const TOKEN_MS = 90000;
-  let tokWait = null, tokTried = 0;
-  const tokenOld = () => (!st.fileToken || Date.now() - st.fileTokenAt > TOKEN_MS) && Date.now() - tokTried > 10000;
+  const tokenOld = () => (!st.fileToken || Date.now() - st.fileTokenAt > TOKEN_MS) && Date.now() - mapTokFailAt > 10000;
   const picKey = u => String(u || '').replace(/([?&])token=[^&]*&?/, '$1').replace(/[?&]$/, '');
-  function freshToken() {
-    if (tokWait) return tokWait;
-    tokTried = Date.now();
-    tokWait = pb.files.getToken({ requestKey: null }).then(t => { st.fileToken = t; st.fileTokenAt = Date.now(); }, () => {})
-      .then(() => { tokWait = null; drawTokens(); });
-    return tokWait;
-  }
+  const freshToken = () => freshMapToken().then(ok => { if (ok) drawTokens(); });
   // The characters seated here: each one this board may read (the sheet rules), its model (max HP) and its tracker
   // The sheets this board reads (#265): only your own character's (its model for max HP, speed and companions, its
   // tracker, live), and another's only when the board needs that sheet itself: the DM placing it (its speed) or its
@@ -2416,6 +2409,7 @@
     // phase 2 (#257): the effects layer's route calls and toasts go through the board (answer taken in at once)
     send: body => fxSend(body && typeof body === 'object' ? body : {}),
     toast: (text, kind) => toast(String(text || ''), kind === 'bad' ? 'bad' : ''),
+    errText,   // a failed call's message for a toast: the server's reason (under 500), else "didn't go through" (#525)
     // the marks (#343, web/board-draw.js): a mark's colour ("dm", "tablet" or a character id, as its token's ring),
     // the pointer seam (one handler: {active(), down(e, tokenId), move(e), up(e), cancel(), hold(sx, sy)}) and the
     // live-only route and topic of this table (server/board_live.go)
@@ -2450,10 +2444,11 @@
     st.live = navigator.onLine; st.started = true;
     st.follow = v && typeof v.follow === 'boolean' ? v.follow : phone();
     listen();
-    if (window.BoardHandouts) window.BoardHandouts.mount({ tid: TID, pb, toast, isDm: () => st.isDm && !st.coDm, tablet: isTablet(),
+    const fileToken = () => (Date.now() - st.fileTokenAt < TOKEN_MS ? st.fileToken : '');   // the board's own while fresh (handouts, scenes)
+    if (window.BoardHandouts) window.BoardHandouts.mount({ tid: TID, pb, toast, isDm: () => st.isDm && !st.coDm, tablet: isTablet(), fileToken,
       busy: () => !!(st.dragging || pan || pinch || toolPid !== null) });   // (the co-DM: not the handouts set-up, #292)   // handouts (#339, web/board-handouts.js)
     if (window.BoardScenes) window.BoardScenes.mount({ tid: TID, pb, toast, isDm: () => st.isDm && !st.coDm, tablet: isTablet(), stickers: () => (st.board && st.board.stickers) || [],   // scenes and stickers (#344, web/board-scenes.js)
-      fileToken: () => (Date.now() - st.fileTokenAt < TOKEN_MS ? st.fileToken : ''), take: (b, fogged) => takeBoard(b, { quiet: true, own: true, fogged }), readMaps, readFight });
+      fileToken, take: (b, fogged) => takeBoard(b, { quiet: true, own: true, fogged }), readMaps, readFight });
     { const av = p => (ASSET_V[p] ? p + '?v=' + ASSET_V[p] : p), l = document.createElement('link'), sc = document.createElement('script'); l.rel = 'stylesheet'; l.href = av('/board-walls.css'); document.head.appendChild(l); sc.src = av('/board-walls.js'); sc.onload = () => { if (window.BoardWalls) window.BoardWalls.mount({ pb, tid: TID, toast, readMaps, take: (b, fogged) => takeBoard(b, { quiet: true, own: true, fogged }) }); }; document.head.appendChild(sc); }   // walls, doors and light (#481, web/board-walls.js)
     await readMaps(); await readChars(); await readFight(); await readFeed();
     // the view as this device left it (the board keeps its place when you switch to the sheet and back), else fit
@@ -2462,6 +2457,7 @@
     if (st.follow) followMe(false);
     motion(); drawAll();
     document.body.classList.add('ready');
+    if (window.BoardMinis) window.BoardMinis.mount();   // minis mode's button, and back into it on a reload (#478, web/board-minis.js)
     keepAwake();
     if (!TABLET) linkStatus();   // a link of this player's still waiting for its screen: the Allow cards come back (#292)
   })();

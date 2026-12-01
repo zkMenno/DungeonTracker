@@ -31,7 +31,7 @@
   const isDm = () => !!S().isDm;
   const guest = () => !!(B.draw && B.draw.guest());
   const spectator = () => { const r = st.ctx && st.ctx.pb.authStore.record; return !!(r && r.collectionName === 'board_guests' && r.kind === 'spectator'); };
-  const errText = e => (e && e.response && typeof e.response.message === 'string' && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
+  const errText = B.errText;   // the board's (#525)
   const id4 = () => Math.random().toString(36).slice(2, 8).padEnd(6, '0');
   const PRESETS = [[6, 12, '{{board.walls.torch}}'], [9, 18, '{{board.walls.lantern}}'], [1.5, 3, '{{board.walls.candle}}'], [12, 24, '{{board.walls.bright}}']];
   const radiusText = (b, d) => '{{plain:board.walls.radius bright=' + String(b).replace('.', ',') + ' dim=' + String(d).replace('.', ',') + '}}';
