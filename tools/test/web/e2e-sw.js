@@ -28,7 +28,7 @@ const swOf = dir => { const s = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8')
   fs.rmSync(path.join(B, 'items.json'));
   const swA = swOf(A), swB = swOf(B);
   const changed = swB.files.filter(([p, h]) => (swA.files.find(f => f[0] === p) || [])[1] !== h).map(f => f[0]).sort();
-  ok('build B changes home.css and the pages that link it', JSON.stringify(changed) === JSON.stringify(['/', '/404.html', '/admin.html', '/dm.html', '/help.html', '/home.css', '/legal.html', '/map.html', '/signed-in.html', '/tablet.html']), changed);   // (tablet.html stamped since #394)
+  ok('build B changes home.css and the pages that link it', JSON.stringify(changed) === JSON.stringify(['/', '/404', '/admin', '/dm', '/help', '/home.css', '/legal', '/map', '/signed-in', '/tablet']), changed);   // (tablet.html stamped since #394)
 
   // The server: root (A or B) as the public dir, sheet addresses get sheet.html like server/pocketbase-main.go, /api/
   // answers 404. Every request is logged as path+query. no-cache: the browser's own cache can't hide a download.
@@ -39,7 +39,8 @@ const swOf = dir => { const s = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8')
     if (u.pathname.startsWith('/api/')) { s.writeHead(404, { 'content-type': 'application/json' }); return s.end('{}'); }
     if (u.pathname === '/' && down) { s.writeHead(503, { 'content-type': 'text/plain' }); return s.end('down'); }
     if (u.pathname === '/' && slow) await new Promise(r => setTimeout(r, slow));
-    const rel = u.pathname === '/' ? 'index.html' : /^\/(?:[a-z0-9_-]{3,20}\/)?\d{4,12}\/?$/.test(u.pathname) ? 'sheet.html' : decodeURIComponent(u.pathname).slice(1);
+    if (/^\/[a-z0-9-]+\.html$/.test(u.pathname)) { s.writeHead(301, { location: u.pathname.slice(0, -5) + u.search }); return s.end(); }   // old addresses, as the server (#526)
+    const rel = u.pathname === '/' ? 'index.html' : /^\/(?:[a-z0-9_-]{3,20}\/)?\d{4,12}\/?$/.test(u.pathname) ? 'sheet.html' : /^\/[a-z0-9-]+$/.test(u.pathname) ? u.pathname.slice(1) + '.html' : decodeURIComponent(u.pathname).slice(1);
     const f = path.join(root, path.normalize(rel));
     if (!f.startsWith(root + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end(); }
     s.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' }); s.end(fs.readFileSync(f));
@@ -67,7 +68,7 @@ const swOf = dir => { const s = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8')
     ok('build A: one cache, named after its version', JSON.stringify(Object.keys(c1)) === JSON.stringify(['sheets-' + swA.version]), Object.keys(c1));
     ok('…holding the home page\'s app shell (' + shellA.length + ' files)', shellA.every(f => inA.includes(f)), shellA.filter(f => !inA.includes(f)));
     ok('…and exactly the fonts the page drew with (' + usedFonts.length + ')', usedFonts.length > 0 && JSON.stringify(inA.filter(f => FONT.test(f))) === JSON.stringify([...new Set(usedFonts)].sort()), { saved: inA.filter(f => FONT.test(f)), used: usedFonts });
-    ok('…and sheet.html with its boot script, so a sheet address opens offline', ['/sheet.html', '/sheet-boot.js', '/pocketbase.umd.js'].every(f => inA.includes(f)), inA);
+    ok('…and sheet.html with its boot script, so a sheet address opens offline', ['/sheet', '/sheet-boot.js', '/pocketbase.umd.js'].every(f => inA.includes(f)), inA);
     const extra = first.filter(f => /three\.min\.js|items\.json|\/engine\/main\.js|\/packs\/|\/fonts\/(?:cinzel|orbitron|exo-2|uncial|grenze)/.test(f));
     ok('a front-page visit downloads no engine, pack, three.js, item list or other looks\' fonts', !extra.length, extra);
     // A second visit on A: whatever the page uses beyond the shell (icons, artwork) is saved on first use.

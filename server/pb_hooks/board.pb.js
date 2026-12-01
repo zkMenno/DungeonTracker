@@ -43,8 +43,10 @@
 routerAdd("POST", "/api/board/open", (e) => {
   const B = require(`${__hooks}/board_hooks.js`);
   const at = B.access(e);
-  let rec = null;
-  $app.runInTransaction(tx => { rec = B.boardOf(tx, at.t.id, true); B.partyToBoard(tx, at.t.id); rec = B.boardOf(tx, at.t.id, false); });   // the summary filled in for a board made before it (#252)
+  // the board made, and its party summary filled in, only when it's new or has none yet (a board made before #252, or
+  // no seat yet): every other open is a plain read, no write transaction (#524, Ponytail)
+  let rec = B.boardOf($app, at.t.id, false);
+  if (!rec || !(B.J(rec, "party") || []).length) $app.runInTransaction(tx => { B.boardOf(tx, at.t.id, true); B.partyToBoard(tx, at.t.id); rec = B.boardOf(tx, at.t.id, false); });
   const isDm = at.isDm;   // the DM or the co-DM (#292)
   return e.json(200, Object.assign(B.fogOut(rec, isDm ? B.fightRec($app, at.t.id) : null, isDm), { role: at.role }, isDm ? { acs: B.seatAcs($app, at.t.id) } : {}));   // the DM: and the enemies under fog (#338); role: #292; the seats' AC (#347)
 }, $apis.requireAuth("users", "board_guests"));

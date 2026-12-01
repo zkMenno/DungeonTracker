@@ -106,7 +106,7 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
       ok('2. the privacy page says verifying shares the sheet with the campaign', /Verifying a character in a D&D Beyond campaign shares it/.test(await g.textContent('body'))); }
 
     // ── 4. the DM screen's entry above the tabs ──
-    ok('4. the DM screen button is above the tabs, on the Characters tab too', await h.evaluate(() => { document.querySelector('[data-hometab=chars]').click(); const a = document.querySelector('.dmentry a[href="/dm.html"]');
+    ok('4. the DM screen button is above the tabs, on the Characters tab too', await h.evaluate(() => { document.querySelector('[data-hometab=chars]').click(); const a = document.querySelector('.dmentry a[href="/dm"]');
       return !!(a && a.offsetParent) && !a.closest('.htab'); }));
     ok('4. …and no longer a card inside the Campaigns tab', await h.evaluate(() => !document.querySelector('.htab .dmlinkcard')));
 
@@ -121,7 +121,7 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
     const cardTxt = await a.textContent('.campcard[data-camp="' + CAMP + '"]');
     ok('5. one card with "Run as DM" and "Play as Pip Mossbottom"', /Run as DM/.test(cardTxt) && /Play as Pip Mossbottom/.test(cardTxt) && (await a.$$('.campcard[data-camp="' + CAMP + '"]')).length === 1, cardTxt);
     await shot(a, 'dmcard-390');
-    await a.click('.campcard[data-camp="' + CAMP + '"] a[href^="/dm.html?table="]'); await a.waitForSelector('.dmtable', { state: 'attached' });
+    await a.click('.campcard[data-camp="' + CAMP + '"] a[href^="/dm?table="]'); await a.waitForSelector('.dmtable', { state: 'attached' });
     ok('5. Run as DM opens that campaign\'s table', /Saltreach Crossing/.test(await a.textContent('.dmname')));
     ok('6. the running table\'s screen has no "become the DM" or "make a table" card', !(await a.$('#dmbecome')) && !(await a.$('#dmmake')));
     {   // a Run as DM link to a table that's gone: a note, not a silent switch to another table (#455, break-it N3)

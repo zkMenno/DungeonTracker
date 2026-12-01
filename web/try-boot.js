@@ -1,4 +1,4 @@
-// Try-out sheets (try.html?c=brute|mage): one of two made-up characters (data/trial-*.json, served from /trial/),
+// Try-out sheets (/try?c=brute|mage): one of two made-up characters (data/trial-*.json, served from /trial/),
 // no account needed. The engine runs exactly as on a real sheet; with no server behind it (window.claude is absent),
 // the tracker and notes stay in this browser (localStorage). A bar on top says so and links to sign-up.
 // Sets window.SHEET with trial: true (no sync, no party log), then loads themes → classes → the trial's pack → main.
