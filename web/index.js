@@ -400,7 +400,7 @@ async function signOut(force) {
 }
 // Drops what loadLists kept in memory for the account that was signed in (its sheets, its tables with their join
 // codes, the file token): the next account to sign in on this tab must never see them, not even for a moment (#388).
-function forgetLists() { loadLists.list = null; loadLists.tables = null; loadLists.token = ''; loadLists.drawn = false; loadLists.me = null; }
+function forgetLists() { loadLists.list = null; loadLists.tables = null; loadLists.pics = null; loadLists.token = ''; loadLists.drawn = false; loadLists.me = null; }
 
 // ── Returning player: the home tabs ────────────────────────────────────────────────────────────────────────
 // A section heading with its icon (an emoji from src/icons.json: web/icons.js draws it as the app's own icon).
@@ -988,6 +988,9 @@ async function loadLists() {
   // the tables you're at or run (GET /api/tables: who's at each, which you're the DM of), asked alongside, for the
   // Campaigns tab's cards; only in memory (it holds the tables' join codes), so offline the cards show without them
   const tablesP = pb.send('/api/tables', { requestKey: null }).then(r => (r && r.tables) || [], () => null);
+  // the campaign pictures of those tables (#536; table_pics' rule: only tables you're at or run), with a file token
+  const picsP = pb.collection('table_pics').getFullList({ fields: 'id,collectionId,collectionName,table,small', requestKey: null })
+    .then(async l => { let tok = ''; try { tok = l.length ? await pb.files.getToken({ requestKey: null }) : ''; } catch (_) { return null; } return Object.fromEntries(l.map(r => [r.table, pb.files.getURL(r, r.small, { token: tok })])); }, () => null);
   try { const col = pb.collection('characters');
     const own = await col.getFullList({ sort: 'name', fields: F, filter: pb.filter('owner = {:m}', { m: me }) });
     const camps = [...new Set(own.map(c => c.campaign).filter(Boolean))].slice(0, 20), p = { m: me };
@@ -1012,7 +1015,7 @@ async function loadLists() {
   if (ftok !== null) loadLists.token = ftok;
   loadLists.drawn = true; loadLists.list = list;
   drawLists(list, me);   // the Characters list doesn't wait for the tables
-  const tabs = await tablesP; if (tabs && still()) { loadLists.tables = tabs; drawLists(list, me); }
+  const tabs = await tablesP, pics = await picsP; if (tabs && still()) { loadLists.tables = tabs; loadLists.pics = pics || {}; drawLists(list, me); }
   const sh = $('#shared'); if (sh) sh.setAttribute('data-ready', '');   // the server's answer is drawn (tests wait on it)
 }
 // Draws the Characters list and the Campaigns cards (drawCampaigns) from list, with their controls
@@ -1141,7 +1144,8 @@ function drawCampaigns(list, me, row) {
         <div class="campmeacts">${c.verified ? '<span class="joined"><span aria-hidden="true">✓</span> {{home.camps.joined}}</span>' + open
           : open + `<button class="btn small primary" type="button" data-claim="${esc(c.id)}" data-box="cclaim-${esc(c.id)}">{{home.camps.verifyToJoin}}</button>`}</div>
         <div class="claim" id="cclaim-${esc(c.id)}" hidden></div></li>`; };
-    return `<section class="card campcard" data-camp="${esc(k.id)}">${secH('🏰', esc(k.name))}
+    const pic = t && (loadLists.pics || {})[t.id];   // the table's campaign picture (#536), decorative: the name is under it
+    return `<section class="card campcard" data-camp="${esc(k.id)}">${pic ? `<div class="campban"><img src="${esc(pic)}" alt="" decoding="async"></div>` : ''}${secH('🏰', esc(k.name))}
       ${t && t.dm ? `<p class="small campdm">{{home.camps.youDm}}</p><div class="row campacts">${k.mine.map(c => `<a class="btn" href="${esc(sheetLink(c))}"><span aria-hidden="true">🎲</span> ${'{{home.camps.playAs name=' + esc(c.name || '{{plain:home.list.character}}') + '}}'}</a>`).join('')}<a class="btn primary" href="/dm?table=${encodeURIComponent(t.id)}"><span aria-hidden="true">🛡️</span> {{home.camps.runDm}}</a></div>` : ''}
       ${k.mine.length ? `<p class="camplbl small muted">{{home.camps.yours}}</p><ul class="campme">${k.mine.map(me1).join('')}</ul>` : ''}
       ${who ? `<p class="small campwho">${who}</p>` : ''}
