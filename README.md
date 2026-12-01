@@ -411,7 +411,7 @@ You are a builder chat: follow CLAUDE.md "How changes ship" (tier 1: the fast la
   `admintest.py`; how to get in when it's used up: see Deploy).
 - Accounts: email and password changes are proven by codes (`account.pb.js`); a Google/Apple/Discord login sent
   while signed in is refused, so it can't be linked to someone else's account (`tools/test/web/oauthtest.py`, which also checks that the sign-in tab
-  lands on `/signed-in.html`, never the dashboard).
+  lands on `/signed-in`, never the dashboard).
 - Staff (`/admin`): separate accounts, password plus an authenticator app or recovery code, locks after wrong tries
   (`admin.pb.js`, `tools/test/web/admintest.py`).
 - Floods: per-account caps on notes, rolls, tables and DM codes, and a site-wide note cap that only counts accounts
