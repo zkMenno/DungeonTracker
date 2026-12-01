@@ -20,7 +20,7 @@ const COLOURS = ["night", "stone", "parchment", "forest", "water"];
 const coverId = s => typeof s === "string" && /^v[a-z0-9]{8}$/.test(s);
 const bad = m => { throw new Error("board cover: " + m); };
 // a number in half-square steps
-const half = (v, lo, hi, what) => { const n = Number(v); if (typeof v === "boolean" || v === null || v === "" || !isFinite(n) || n < lo || n > hi || Math.round(n * 2) !== n * 2) bad(what); return n; };
+const half = (v, lo, hi, what) => { const n = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_utils.js").halfOf(v, lo, hi); if (isNaN(n)) bad(what); return n; };
 
 // A new cover as the DM's board sends it: {sh, x, y, w, h?, col}. A square and a circle keep w = h. id and at come
 // from the server; by: who placed it.

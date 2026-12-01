@@ -338,8 +338,8 @@ func securityHeaders(e *core.RequestEvent) error {
 
 // PocketBase's emailed sign-in code (users.otp: 10 minutes, one use, deleted once it works). On top of that, three
 // wrong tries end it: the code record is deleted and the player asks for a new one. Counted in memory (the app
-// store, which the JS hooks see as $app.store(): key "otp-try:<otp id>", value "<tries>|<ms>", so the hourly
-// clean-up in pb_hooks/ddb.pb.js drops old entries), which is fine because a restart only gives back a few tries on a
+// store, which the JS hooks see as $app.store(): key "otp-try:<otp id>", value "<tries>|<ms>", so the memory
+// clean-up, pb_hooks/table_utils.js sweepStore, drops old entries), which is fine because a restart only gives back a few tries on a
 // 10-minute code. Each try is counted before the code is checked, in one atomic step (SetFunc), so tries sent all at
 // once can't slip past (review 30 Oct): the 4th try is refused even with the right code. The path is matched by
 // pattern, not exact text: PocketBase also answers the same route under the collection's id ("_pb_users_auth_") or
@@ -501,6 +501,7 @@ func main() {
 	registerKeepStored(app)    // a character save keeps what it didn't mean to change (server/char_keep.go, #362)
 	registerPortrait(app)      // only server/portrait.go writes characters.portrait
 	registerBoardMaps(app)     // map-mode board maps: private cache header (server/board_maps.go)
+	registerCampImg(app)       // a table's campaign picture: private cache header (server/campaign_image.go, #536)
 	registerBoardHandouts(app) // handout pictures: the same private cache header (server/board_handouts.go, #339)
 	registerFeedback(app)      // only server/feedback_shots.go writes feedback screenshots (#188)
 	registerArt(app)           // only server/art_library.go adds art library pictures (#279)
@@ -554,6 +555,7 @@ func main() {
 		boardMapMaskRoutes(se.Router)  // the fogged copy players get (server/board_mapmask.go, #398)
 		boardHandoutRoutes(se.Router)  // handout pictures (server/board_handouts.go, #339)
 		boardStickerRoutes(se.Router)  // the DM's own sticker pictures (server/board_stickers.go, #344)
+		campImgRoutes(se.Router)       // a table's campaign picture (server/campaign_image.go, #536)
 		foePicRoutes(se.Router)        // enemy types' own token pictures (server/foe_pics.go)
 		feedbackRoutes(se.Router)      // feedback screenshots (server/feedback_shots.go)
 		accountExportRoutes(se.Router) // the DM's board data for Download my data (server/account_export.go, #396)

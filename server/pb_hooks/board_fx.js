@@ -13,19 +13,18 @@
 // Why the server checks at all: every board at the table reads the record live, so nothing may go in that a board
 // could choke on, and a player's phone must not remove someone else's spell.
 
+// the board's own checks, one source (#532): a character id, a name as the board shows it, a half-square number
+const { charId, name, halfOf } = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_utils.js");
 const MAX_FX = 12, MAX_PER_CASTER = 4, MAX_SUMMONS = 8, MAX_XY = 500, MAX_ROUNDS = 600, AIM_MS = 60000;
 const MAX_TOKENS = 60, HIST_BYTES = 15000;
 const SHAPES = ["sphere", "cube", "cone", "line", "cylinder", "emanation"];
 const AIMED = ["cone", "line", "cube"];   // shapes with a direction
-const charId = s => typeof s === "string" && /^[a-z0-9]{15}$/.test(s);
 const fxId = s => typeof s === "string" && /^e[a-z0-9]{8}$/.test(s);
 const sumId = s => typeof s === "string" && /^s[a-z0-9]{8}$/.test(s);
 const bad = m => { throw new Error("board fx: " + m); };
 const int = (v, lo, hi, what) => { const n = Number(v); if (!Number.isInteger(n) || n < lo || n > hi) bad(what); return n; };
 // a number in half-square steps (a sphere's centre may sit on a square's corner: 2024 rules' points of origin)
-const half = (v, lo, hi, what) => { const n = Number(v); if (!isFinite(n) || n < lo || n > hi || Math.round(n * 2) !== n * 2) bad(what); return n; };
-// a name as the board shows it (board_utils' rule): at most 60 characters, "<" made harmless, no line breaks
-const name = s => Array.from(String(s == null ? "" : s).replace(/</g, "‹").replace(/\s+/g, " ").trim()).slice(0, 60).join("") || "?";
+const half = (v, lo, hi, what) => { const n = halfOf(v, lo, hi); if (isNaN(n)) bad(what); return n; };
 const bytes = v => encodeURIComponent(JSON.stringify(v)).replace(/%[0-9A-F]{2}/g, "x").length;   // UTF-8, as the field counts
 
 // The turn order's place: {s since, r round, c cur}, for "until"

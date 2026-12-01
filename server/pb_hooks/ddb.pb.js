@@ -383,11 +383,7 @@ onRecordUpdate((e) => {
 //    never verified (the code was never used), no password chosen, never signed in with a code, older than a day,
 //    no code asked in the last hour, and nothing attached (characters, notes, feedback). Password sign-ups are never
 //    verified (PocketBase's verification mail is off), so pw_set is what keeps them. Nothing of value is lost.
-// 2. Short-lived counters in $app.store() (memory) that would otherwise only grow: code and password tries, per-email
-//    code times, new characters, notes (minute, day, site), the email budget's new-address counts, the one-a-minute
-//    account code limit and the pending account codes themselves (acct:, #88), D&D Beyond reads, remembered facts and always-prepared spells (their list of kept keys,
-//    ddbap-keys, only names them: a dropped one is fetched again). Each is dropped once it's older than
-//    what it guards.
+// 2. (Its counters in $app.store() go with every other hook's since #532: table_utils.js sweepStore.)
 cronAdd("hourly-cleanup", "23 * * * *", () => {
   const iso = ms => new Date(ms).toISOString().replace("T", " ");   // PocketBase's stored date format
   let gone = 0;
@@ -402,25 +398,5 @@ cronAdd("hourly-cleanup", "23 * * * *", () => {
       + " LIMIT 500").bind({ day: iso(Date.now() - 24 * 3600000), hour: iso(Date.now() - 3600000) }).all(rows);
     for (const r of rows) { try { $app.delete($app.findRecordById("users", r.id)); gone++; } catch (_) {} }
   } catch (err) { console.log("cleanup accounts: " + err); }
-  const st = $app.store(), now = Date.now();
-  for (const k of Object.keys(st.getAll() || {})) {
-    const v = String(st.get(k) || "");
-    if (k.indexOf("otp-try:") === 0 && now - Number(v.split("|")[1] || 0) > 15 * 60000) st.remove(k);          // a code lives 10 minutes
-    else if (k.indexOf("char-new:") === 0 && !v.split(",").some(t => now - Number(t) < 600000)) st.remove(k);
-    else if (k.indexOf("pw-try:") === 0 && now - Number(v.split("|")[1] || 0) > 15 * 60000) st.remove(k);      // password tries: 15 minutes
-    else if (k.indexOf("note-rl:") === 0 && !v.split(",").some(t => now - Number(t) < 60000)) st.remove(k);
-    else if (k.indexOf("note-day:") === 0 && !v.split(",").some(t => now - Number(t) < 86400000)) st.remove(k);   // notes a day per account
-    else if (k === "note-site" && !v.split(",").some(t => now - Number(t) < 3600000)) st.remove(k);            // the site's notes an hour
-    else if (k.indexOf("ddb-rl:") === 0 && !v.split(",").some(t => now - Number(t) < 600000)) st.remove(k);    // D&D Beyond reads per account
-    else if ((k.indexOf("mail-to:") === 0 || k === "mail-new") && !v.split(",").some(t => now - Number(t) < 3600000)) st.remove(k);  // the hour has passed (mail_utils.js allowMail)
-    else if (k.indexOf("su-mail:") === 0 && !v.split(",").some(t => now - Number(t) < 86400000)) st.remove(k);  // superuser codes: a day (admin.pb.js)
-    else if (k === "mail-newday" && !v.split(",").some(t => now - Number(t) < 86400000)) st.remove(k);  // the day has passed
-    else if (k.indexOf("acct-ask:") === 0 && now - Number(v) > 60000) st.remove(k);                            // one a minute
-    else if (k.indexOf("del-ok:") === 0 && now - Number(v || 0) > 10 * 60000) st.remove(k);                   // delete permits: 10 minutes (account.pb.js, #453)
-    else if (k.indexOf("acct:") === 0) { let at = 0; try { at = JSON.parse(v).at; } catch (_) {}                // a pending account code (account.pb.js)
-      if (!(now - at <= 10 * 60000)) st.remove(k); }                                                          // lives 10 minutes
-    else if (k.indexOf("ddbf:") === 0 && now - Number(v.split("|")[0]) > 5 * 60000) st.remove(k);              // D&D Beyond facts: 5 minutes
-    else if (k.indexOf("ddbap:") === 0 && now > Number(v.slice(0, v.indexOf("|")))) st.remove(k);              // always-prepared spells: past their time
-  }
   if (gone) console.log("cleanup: removed " + gone + " unused accounts");
 });
