@@ -474,7 +474,9 @@
   function fitRect(r) {
     if (!r) return;
     // clear of the top bar, and of the left rail (#538) when it shows: a fitted map never starts under the tools
-    const rail = $('#bbar'), rr = rail ? rail.getBoundingClientRect() : null, left = rr && rr.width ? rr.right + 8 : 0;   // (no box when hidden: minis mode, a spectator)
+    // (no box when hidden: minis mode, a spectator). Not on a phone: there the rail's 60 px would shrink every token by
+    // a fifth (e2e-tokenart: icons under 14 px); it only covers the top-left corner, so a fitted map may run under it.
+    const rail = $('#bbar'), rr = rail && innerWidth >= 600 ? rail.getBoundingClientRect() : null, left = rr && rr.width ? rr.right + 8 : 0;
     const top = 64, bottom = 24, W = Math.max(120, innerWidth - left), H = Math.max(120, innerHeight - top - bottom);
     const z = clampZ(Math.min(W / Math.max(r.w, 1), H / Math.max(r.h, 1)) * 0.92);
     placeAt(left + W / 2, top + H / 2, r.x + r.w / 2, r.y + r.h / 2, z); applyView();

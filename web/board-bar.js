@@ -30,7 +30,7 @@
 
   function mount(bar) {
     if (bar.dataset.rail) return; bar.dataset.rail = '1';
-    bar.classList.add('brail'); bar.setAttribute('aria-orientation', 'vertical');
+    bar.classList.add('brail');   // (no aria-orientation: not allowed on a <nav>, e2e-a11ypages' axe)
     const groups = {};
     for (const [g, icon, short, long] of GROUPS) {
       const box = document.createElement('div'); box.className = 'brg'; box.dataset.g = g; groups[g] = box;
