@@ -99,7 +99,7 @@ function paintMenu(){
     + (!diceEdit ? srMenuRow() : '')
     + (!diceEdit ? unitsRow(menuView === 'units', chev) : '')   // metres or feet (§3b), last under Customise
     + (!diceEdit ? '<h3 class="mgroup">{{menu.menu.groupHelp}}</h3>' : '')
-    + (!diceEdit ? '<a class="menulink" href="/help.html" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{menu.menu.help}}</b><span>{{menu.menu.helpSub}}</span></span></a>' : '')
+    + (!diceEdit ? '<a class="menulink" href="/help" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{menu.menu.help}}</b><span>{{menu.menu.helpSub}}</span></span></a>' : '')
     + (!diceEdit ? tipsRow(menuView === 'tips', chev) : '')   // play a part of the first-time tips again (§99)
     + (window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{menu.menu.goesStraightToThe}}</span></span></button>' : '')
     // the small print, as in the site footer (#31): Wizards' Fan Content Policy notice word for word, then "not affiliated"
@@ -148,7 +148,7 @@ function skinPick(k){ const K = window.Skin; if (!K) return; const was = K.skin(
 // "?" on the busiest panels (HP, Conditions, Rest, Attacks, Share my rolls), opening Help at that topic (#hp,
 // #conditions, #rests, #attacks, #table: ids kept stable in src/help.html).
 function helpQ(id){
-  return '<a class="helpq" href="/help.html#'+id+'" target="_blank" rel="noopener" aria-label="{{attr:menu.menu.helpHere}}" title="{{attr:menu.menu.helpHere}}">?</a>';
+  return '<a class="helpq" href="/help#'+id+'" target="_blank" rel="noopener" aria-label="{{attr:menu.menu.helpHere}}" title="{{attr:menu.menu.helpHere}}">?</a>';
 }
 // Help works offline at the table: the first time the ☰ menu opens while online (once per visit), the Help page and the
 // files it loads are fetched through the service worker, which keeps a copy of every file it knows (web/sw.template.js).
@@ -157,7 +157,7 @@ function helpWarm(){
   if (helpWarmed || !navigator.serviceWorker || !navigator.serviceWorker.controller || !navigator.onLine) return;
   const c = navigator.connection; if (c && c.saveData) return;
   helpWarmed = true;
-  fetch('/help.html', { credentials: 'same-origin' }).then(r => r.ok ? r.text() : '').then(html => {
+  fetch('/help', { credentials: 'same-origin' }).then(r => r.ok ? r.text() : '').then(html => {
     const urls = [...html.matchAll(/(?:src|href)="(\/[^"/][^"]*\.(?:js|css)(?:\?[^"]*)?)"/g)].map(m => m[1]);
     return Promise.all([...new Set(urls)].map(u => fetch(u, { credentials: 'same-origin' }).catch(() => {})));
   }).catch(() => { helpWarmed = false; });
@@ -326,7 +326,7 @@ function previewDiceSet(k){
 // After a new player's first 3D throw (with the random set they were given): a small note offering the dice picker,
 // once per device. It goes away by itself after 15 s.
 function dicePromptMaybe(){
-  if (!ui.diceAuto || ui.dicePrompted || VIEW || (window.SHEET.rec)) return;   // not while recording (try.html?rec=1)
+  if (!ui.diceAuto || ui.dicePrompted || VIEW || (window.SHEET.rec)) return;   // not while recording (/try?rec=1)
   ui.dicePrompted = true; saveUi();
   const s = DICE_SETS[ui.dice] || {}, el = document.createElement('div'); el.className = 'diceask'; el.setAttribute('role', 'status');
   el.innerHTML = '<span>{{menu.dice.youJustRolledThe}} <b>'+esc(s.name||'')+'</b> {{menu.dice.diceFancyADifferent}}</span>'

@@ -1,4 +1,4 @@
-// Site admin page (/admin.html, built from src/admin.html), for staff accounts only: admins and moderators, which are
+// Site admin page (/admin, built from src/admin.html), for staff accounts only: admins and moderators, which are
 // their own accounts, separate from players (server/pb_hooks/admin.pb.js explains the two-step sign-in). This page
 // never uses the player's login: it talks to the server with fetch() and its own staff token, kept in sessionStorage
 // (this browser tab only, 2 hours at most).
@@ -352,7 +352,7 @@
     const recordCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🎬</span>{{admin.panel.recordTheTryOut}}</h2>'
       + '<p>{{admin.panel.recordingModeOpensA}}</p>'
       + '<div class="admrec">' + TRIALS.map(t => '<div class="admrecr"><div><b>' + esc(t.name) + '</b><span class="small muted">' + esc(t.what) + '</span></div>'
-        + '<div class="row"><a class="btn primary" href="/try.html?c=' + t.c + '&amp;rec=1&amp;fresh=1" target="_blank" rel="noopener">{{admin.panel.record}}</a><a class="btn" href="/try.html?c=' + t.c + '" target="_blank" rel="noopener">{{admin.panel.asVisitorsSeeIt}}</a></div></div>').join('') + '</div>'
+        + '<div class="row"><a class="btn primary" href="/try?c=' + t.c + '&amp;rec=1&amp;fresh=1" target="_blank" rel="noopener">{{admin.panel.record}}</a><a class="btn" href="/try?c=' + t.c + '" target="_blank" rel="noopener">{{admin.panel.asVisitorsSeeIt}}</a></div></div>').join('') + '</div>'
       + '<ul class="small admtips"><li>{{admin.panel.theFrontPageVideos}}</li>'
       + '<li>{{admin.panel.recordWithWinG}}</li>'
       + '<li>{{admin.panel.pickTheLookFirst}}</li>'
@@ -752,7 +752,7 @@
     });
   }
 
-  // ── Start (on /admin.html) ───────────────────────────────────────────────────────────────────────────────
+  // ── Start (on /admin) ───────────────────────────────────────────────────────────────────────────────
   const el = document.getElementById('admin');
   if (el) mount(el);
 })();

@@ -832,7 +832,7 @@
     s.src = v('/board-fx.js'); s.onerror = () => { fxLoaded = false; }; document.head.appendChild(s);
   }
   const initialOf = n => Array.from(String(n || '').trim() || '?')[0].toUpperCase();
-  // the enemy looks (#278): web/token-icons.svg's symbols t-<look>, game-icons.net (CC BY 3.0, credited on /legal.html).
+  // the enemy looks (#278): web/token-icons.svg's symbols t-<look>, game-icons.net (CC BY 3.0, credited on /legal).
   // Same list as server/pb_hooks/board_utils.js LOOKS; the server sends a copy's key (ic), never its creature type.
   const LOOKS = ['swarm', 'beast', 'undead', 'dragon', 'humanoid', 'monstrosity', 'fiend', 'elemental', 'giant', 'construct', 'plant', 'fey', 'celestial', 'aberration', 'ooze'];
   const TOKEN_ICONS = '/token-icons.svg' + (ASSET_V['/token-icons.svg'] ? '?v=' + ASSET_V['/token-icons.svg'] : '');
@@ -2268,7 +2268,7 @@
   function backTo() {
     const back = ls.get('dt-board-back');
     if (back && back.t === TID && typeof back.u === 'string' && /^\/(?!\/)[a-z0-9/_-]*$/i.test(back.u)) return { u: back.u, t: '{{plain:board.top.sheet}}' };   // never "//host": another site (#391)
-    return st.isDm ? { u: '/dm.html?table=' + encodeURIComponent(TID), t: '{{plain:board.top.dmScreen}}' } : { u: '/', t: '{{plain:board.top.home}}' };
+    return st.isDm ? { u: '/dm?table=' + encodeURIComponent(TID), t: '{{plain:board.top.dmScreen}}' } : { u: '/', t: '{{plain:board.top.home}}' };
   }
   function goBack() { location.href = backTo().u; }
   function paintBack() { const a = $('.bback'), b = backTo(); if (!a) return; a.href = b.u; a.textContent = '← ' + b.t; }
@@ -2427,7 +2427,7 @@
 
   (async () => {
     if (!ID.test(TID)) { fail('{{board.fail.noTable}}'); return; }
-    // back here after sign-in: the whole address, ?t= (board.html?t=…) and #place=… (the sheet's Place on board) too (#396)
+    // back here after sign-in: the whole address, ?t= (/board?t=…) and #place=… (the sheet's Place on board) too (#396)
     const here = () => location.pathname + location.search + location.hash;
     if (!pb.authStore.isValid) { location.href = '/?next=' + encodeURIComponent(here()); return; }
     st.me = pb.authStore.record.id;

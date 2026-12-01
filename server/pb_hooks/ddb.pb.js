@@ -121,7 +121,7 @@ onRecordUpdateRequest((e) => {
     // the fetch can take a while: if another account's proof un-verified this copy meanwhile, keep it un-verified
     // (the record was read before the fetch). The superuser's own edits are left as they are. (Every other field this
     // save doesn't change is kept as stored at the write: server/char_keep.go, #362.)
-    if (!e.hasSuperuserAuth()) e.record.set("verified", $app.findRecordById("characters", e.record.id).getBool("verified"));
+    if (!e.hasSuperuserAuth()) { const now = require(`${__hooks}/table_utils.js`).charRow($app, e.record.id); if (now) e.record.set("verified", now.getBool("verified")); }   // the small columns, not the sheet again (#524)
   }
   e.next();
 }, "characters");
@@ -225,7 +225,8 @@ onRecordCreateRequest((e) => {
   // "goblins<orcs" or "<3" is fine (ddb_utils.js assertPlainNote, #88)
   const u = require(`${__hooks}/ddb_utils.js`);
   u.assertPlainNote(e.record.getString("text")); u.assertPlainNote(e.record.getString("stitle"));   // and the session title (18 Nov)
-  const ch = $app.findRecordById("characters", e.record.getString("character")), party = e.record.getString("scope") === "party";
+  const ch = require(`${__hooks}/table_utils.js`).charRow($app, e.record.getString("character")), party = e.record.getString("scope") === "party";   // the small columns, not the sheet (#524)
+  if (!ch) throw new BadRequestError("{{plain:server.table.noCharacter}}");
   // Limits that a real table never meets, so free accounts can't fill the disk (security reviews 29 Oct and 1 Nov
   // 2026): per account 30 new notes a minute, 300 a day and 3,000 in all; 2,000 per character; 10,000 characters a
   // note (about 1,500 words; older, longer notes stay); and 3,000 new notes an hour from accounts younger than a week,

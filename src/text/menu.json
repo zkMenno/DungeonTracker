@@ -293,7 +293,7 @@
     "dungeonTrackerCanOnly": "Dungeon Tracker can only read your D&D Beyond sheet, not write to it. To match this sheet, open D&D Beyond on your phone or laptop and change these:",
     "thisSheetAndDnd": "✓ This sheet and D&D Beyond match. Nothing to change there.",
     "syncTheValuesOf": "Sync the values of D&D Beyond to this sheet",
-    "helpLink": "<a href=\"/help.html#sync\" target=\"_blank\" rel=\"noopener\">What a sync changes, and what it keeps</a>",
+    "helpLink": "<a href=\"/help#sync\" target=\"_blank\" rel=\"noopener\">What a sync changes, and what it keeps</a>",
     "getYourCharacterS": "Get your character’s latest version from D&D Beyond: new levels, spells and items",
     "andDndBeyondS": ", and D&D Beyond’s numbers for the {values} above.",
     "syncWithDndBeyond": "Sync with D&D Beyond",

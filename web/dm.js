@@ -1,4 +1,4 @@
-// ── DM screen (/dm.html; built by tools/build.js from src/dm.html, texts in src/text/home.json → dm.*) ─────────────
+// ── DM screen (/dm; built by tools/build.js from src/dm.html, texts in src/text/home.json → dm.*) ─────────────
 // The page for a campaign's DM (shared rolling 1c, spec: the D&D project doc _archive/spec-shared-rolling.md; server: server/pb_hooks/table.pb.js).
 //   1. Become the DM: paste the D&D Beyond campaign link → POST /api/dm/check. The server says yes straight away when
 //      this account has a verified character on the D&D Beyond account that runs the campaign. Otherwise it hands out
@@ -88,7 +88,7 @@
     // ?table=<id>: Run as DM on a campaign's card on the home page (#322); else the table run last on this device
     // (read once: dropped from the address, so a later reload of the list keeps the table picked since; review #322)
     const q = new URLSearchParams(location.search), asked0 = q.get('table'), want = asked0 || store.get('dm-table');
-    if (q.has('table')) { q.delete('table'); try { history.replaceState(null, '', '/dm.html' + (q.toString() ? '?' + q : '')); } catch (_) {} }
+    if (q.has('table')) { q.delete('table'); try { history.replaceState(null, '', '/dm' + (q.toString() ? '?' + q : '')); } catch (_) {} }
     // a ?table= link to a table that's gone or not yours: say so instead of quietly showing another one (#455, break-it N3)
     if (asked0 && !list.some(t => t.id === asked0)) { st.tableMsg = '{{plain:home.dm.tableGone}}'; if (!list.length) { st.msg = st.tableMsg; st.bad = true; } }
     pick(list.find(t => t.id === want) || list[0] || null);
@@ -239,7 +239,7 @@
   // "Run another campaign" under the table you run, and the way back from there: no page load (the feeds keep listening)
   const anotherRow = () => '<div class="row dmanother"><button type="button" class="btn quiet" id="dmanother"><span aria-hidden="true">➕</span> {{home.dm.runAnother}}</button></div>';
   const backRow = () => '<div class="row dmback"><button type="button" class="btn" id="dmbackto"><span aria-hidden="true">‹</span> {{home.dm.backToTable}}</button></div>';
-  function addDone(){ st.adding = false; if (/[?&]new\b/.test(location.search)) try { history.replaceState(null, '', '/dm.html'); } catch (_) {} }
+  function addDone(){ st.adding = false; if (/[?&]new\b/.test(location.search)) try { history.replaceState(null, '', '/dm'); } catch (_) {} }
   function becomeBody(c){
     return ''
       + '<p class="small muted">{{home.dm.becomeText}}</p>'
@@ -583,7 +583,7 @@
   // A header (the table's name and kind, 🗺️ Open board, on a laptop 🎲 Your dice), the home screen's tab bar (.hometabs:
   // same look and keys) and five panels, all drawn at once so every card keeps its id; only the chosen one shows. A tab
   // switches at once (no slide: tens of times a session, DESIGN.md §3), ← → Home End move along the bar, and the tab
-  // sits in the address (/dm.html#combat) so a reload keeps it. Opening: the address's tab, else Combat while a fight
+  // sits in the address (/dm#combat) so a reload keeps it. Opening: the address's tab, else Combat while a fight
   // is on, else Overview (Menno's 3a). A live update to a hidden tab is skipped and drawn when the tab shows (swap).
   const ALL_TABS = [['overview', '🏰', '{{home.dm.tabOverview}}'], ['party', '🍻', '{{home.dm.tabParty}}'], ['combat', '⚔️', '{{home.dm.tabCombat}}'], ['rolls', '🎲', '{{home.dm.tabRolls}}'], ['settings', '⚙️', '{{home.dm.tabSettings}}']];
   // the co-DM (#419, Menno 27 Nov): Overview, Combat and Rolls, and a Table tab with the picker only; Party (its journal
@@ -822,11 +822,11 @@
 
   // ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────
   (async () => {
-    if (!pb.authStore.isValid) { location.href = '/?next=' + encodeURIComponent('/dm.html'); return; }
+    if (!pb.authStore.isValid) { location.href = '/?next=' + encodeURIComponent('/dm'); return; }
     // another account's saved foes: gone first (#47); its unsent ones wait for the home page's question (#405 item 7)
     if (!window.claimLocal(pb.authStore.record && pb.authStore.record.id)) { location.replace('/'); return; }
     try { await window.loginCheck(pb); }
-    catch (e) { if (window.loginGone ? window.loginGone(e) : e && (e.status === 401 || e.status === 403 || e.status === 404)) { window.forcedOut(pb); location.href = '/?next=' + encodeURIComponent('/dm.html'); return; } }
+    catch (e) { if (window.loginGone ? window.loginGone(e) : e && (e.status === 401 || e.status === 403 || e.status === 404)) { window.forcedOut(pb); location.href = '/?next=' + encodeURIComponent('/dm'); return; } }
     await loadTables();
   })();
 })();

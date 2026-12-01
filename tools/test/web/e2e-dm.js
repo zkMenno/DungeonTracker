@@ -34,10 +34,10 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
 
   // the DM: the Party tab links to the DM screen
   const d = await signUp('dm'+t+'@example.test', 1024);
-  ok('a new account without characters: the first step links to the DM screen', await d.evaluate(() => !!document.querySelector('.onbdm a[href="/dm.html"]')));
+  ok('a new account without characters: the first step links to the DM screen', await d.evaluate(() => !!document.querySelector('.onbdm a[href="/dm"]')));
   { const q = await a.ctx.newPage(); await q.goto(B+'/'); await q.waitForSelector('[data-hometab=party]'); await q.click('[data-hometab=party]');
-    ok('…and a player\'s Party tab has a card that opens it', await q.evaluate(() => { const l = document.querySelector('.dmlinkcard a[href="/dm.html"]'); return !!(l && l.offsetParent); })); await q.close(); }
-  await d.click('.onbdm a'); await d.waitForURL(/\/dm\.html$/); await d.waitForSelector('#dmbecome');
+    ok('…and a player\'s Party tab has a card that opens it', await q.evaluate(() => { const l = document.querySelector('.dmlinkcard a[href="/dm"]'); return !!(l && l.offsetParent); })); await q.close(); }
+  await d.click('.onbdm a'); await d.waitForURL(/\/dm$/); await d.waitForSelector('#dmbecome');
   ok('not a DM yet: only the Become card', await d.evaluate(() => !document.querySelector('#dmtray') && !!document.querySelector('#dmlink')));
   await d.fill('#dmlink', CAMP); await d.click('#dmcheck'); await d.waitForSelector('#dmcodev');
   const code = await d.textContent('#dmcodev');
