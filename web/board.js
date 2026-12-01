@@ -575,6 +575,9 @@
   // ── Cover shapes (#291) ─────────────────────────────────────────────────────────────────────────────────
   // anyone at the table moves a cover unless the board is locked (the server checks: board_cover.js mayCover)
   const mayMoveCover = () => st.live && !!st.board && !SPEC() && (st.isDm || !st.board.locked);
+  // Edit map (#538 job 3): the DM's (and the central screen's) covers move only while the Cover panel is open; in Play a
+  // drag on one pans the map. Players keep moving covers while tokens aren't locked (Menno's call pending, option A).
+  const coverDrag = () => mayMoveCover() && (!coverBoss() || st.panel === 'cover');
   function drawCovers() {
     const box = $('#bcovers'); if (!box || !st.board) return;
     const list = st.board.covers || [];
@@ -594,7 +597,7 @@
     el.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px)';
     el.style.width = (at.w * sq) + 'px'; el.style.height = (at.h * sq) + 'px';
     el.dataset.col = COVER_COLS.includes(at.col || c.col) ? (at.col || c.col) : 'night';
-    el.classList.toggle('circle', c.sh === 'circle'); el.classList.toggle('sel', sel); el.classList.toggle('mov', mayMoveCover());
+    el.classList.toggle('circle', c.sh === 'circle'); el.classList.toggle('sel', sel); el.classList.toggle('mov', coverDrag());
     const want = sel && st.isDm && st.live ? ['nw', 'ne', 'sw', 'se'] : [];   // the handles only where they work (the resize below; #394: a screen saw them)
     if (el.querySelectorAll('.bch').length !== want.length) el.innerHTML = want.map(h => '<span class="bch ' + h + '" data-h="' + h + '"></span>').join('');
   }
@@ -1590,11 +1593,11 @@
     // when the DM has it selected), so a finger on a big cover still pans the map
     const cvEl = e.target.closest('.bcover'), hEl = e.target.closest('.bch');
     const cv = cvEl && st.board && !st.mode.match(/^(grid|corners|maps)$/) ? (st.board.covers || []).find(c => c.id === cvEl.dataset.id) : null;
-    if (cv && hEl && st.isDm && st.live) {
+    if (cv && hEl && st.isDm && st.live && st.panel === 'cover') {
       pan = { kind: 'coverSize', id: cv.id, h: hEl.dataset.h, sx: e.clientX, sy: e.clientY, c: Object.assign({}, cv), moved: false };
       capture(stage(), e.pointerId); return;
     }
-    if (cv && mayMoveCover() && (e.pointerType !== 'touch' || (coverBoss() && st.coverSel === cv.id))) {
+    if (cv && coverDrag() && (e.pointerType !== 'touch' || (coverBoss() && st.coverSel === cv.id))) {
       pan = { kind: 'cover', id: cv.id, sx: e.clientX, sy: e.clientY, c: Object.assign({}, cv), moved: false };
       capture(stage(), e.pointerId); return;
     }
@@ -1604,13 +1607,14 @@
       pan = { kind: 'map', id: m.id, sx: e.clientX, sy: e.clientY, mx: m.x, my: m.y }; capture(stage(), e.pointerId); return;
     }
     if (st.mode === 'grid') { const g = G(); pan = { kind: 'grid', sx: e.clientX, sy: e.clientY, ox: g.ox, oy: g.oy }; capture(stage(), e.pointerId); return; }
-    pan = { kind: 'view', sx: e.clientX, sy: e.clientY, vx: st.view.x, vy: st.view.y, moved: false, cover: cv ? cv.id : '' };
-    if (!cv && tool && tool.hold && !/^(grid|fog)$/.test(st.mode)) {   // a finger (or the mouse) held still on the map: a ping (#343)
+    pan = { kind: 'view', sx: e.clientX, sy: e.clientY, vx: st.view.x, vy: st.view.y, moved: false, cover: cv ? cv.id : '',
+      lock: coverBoss() && !st.panel && !!(cv || stickerAt(e.clientX, e.clientY)) };   // a drag on the locked map layer: the hint once (#538 job 3)
+    if ((!cv || !coverDrag()) && tool && tool.hold && !/^(grid|fog)$/.test(st.mode)) {   // a finger (or the mouse) held still on the map: a ping (#343)
       const mine = pan, pid = e.pointerId, dmTouch = e.pointerType === 'touch' && st.isDm, at = e.target;   // the DM's finger: the menu, Ping here first (#538 job 2)
       mine.hold = setTimeout(() => { const q = ptrs.get(pid); if (pan !== mine || mine.moved || !q || ptrs.size !== 1) return;
         mine.held = true; if (dmTouch && menuAt(q.x, q.y, at, true)) return; tool.hold(q.x, q.y); }, HOLD_MS);
     }
-    if (cv && mayMoveCover()) {   // a finger held still on a cover for 300 ms picks it up
+    if (cv && coverDrag()) {   // a finger held still on a cover for 300 ms picks it up
       const mine = pan, pid = e.pointerId;
       mine.hold = setTimeout(() => { const q = ptrs.get(pid);
         if (pan !== mine || mine.moved || !q || ptrs.size !== 1) return;
@@ -1661,7 +1665,7 @@
       const el = document.querySelector('.bcover[data-id="' + pan.id + '"]'); if (el) paintCover(el, pan.c, pan.to);
       return;
     }
-    if (pan.kind === 'view') { if (!pan.moved && Math.hypot(dx, dy) > 3) { pan.moved = true; clearTimeout(pan.hold); if (st.follow) setFollow(false); } st.view.x = pan.vx + dx; st.view.y = pan.vy + dy; applyView(); }
+    if (pan.kind === 'view') { if (!pan.moved && Math.hypot(dx, dy) > 3) { pan.moved = true; clearTimeout(pan.hold); if (st.follow) setFollow(false); if (pan.lock) lockHint(); } st.view.x = pan.vx + dx; st.view.y = pan.vy + dy; applyView(); }
     else if (pan.kind === 'map') { const m = st.maps.find(x => x.id === pan.id), o = wd(dx, dy); if (m) { m.x = Math.round(pan.mx + o.x); m.y = Math.round(pan.my + o.y); drawMaps(); drawGrid(); } }
     else if (pan.kind === 'grid') {
       const g = st.gridDraft, sq = g.sq, md = (v) => ((Math.round(v) % sq) + sq) % sq;
@@ -1734,7 +1738,7 @@
   const mapName = m => m.name || '{{plain:board.maps.mapN n=' + (st.maps.slice().sort((a, b) => a.order - b.order).indexOf(m) + 1) + '}}';
   async function removeTokens(list) {
     const copies = list.map(t => Object.assign({}, t)), what = list.length === 1 ? info(list[0]).name : String(list.length);
-    closePop(); for (const t of list) st.sel.delete(t.id);
+    closePop(); for (const t of list) st.sel.delete(t.id); selBar();
     if (await layout({ remove: list.map(t => t.id) })) removed(what, () => layout({ place: copies }).then(ok => ok && toast('{{plain:board.menu.putBack what=' + what + '}}')));
   }
   function tokenMenu(t) {
@@ -1753,7 +1757,7 @@
   }
   function coverMenu(c) {
     const cw = '{{plain:board.menu.cover}}';
-    return { title: cw, items: [
+    return { title: cw, edit: () => { openTool('bcoverbtn'); selectCover(c.id); }, items: [
       { t: '{{plain:board.menu.colour}}', run: () => selectCover(c.id) },
       { t: '{{plain:board.menu.duplicate}}', run: () => coverSend({ op: 'place', cover: { sh: c.sh, x: c.x + 1, y: c.y + 1, w: c.w, h: c.h, col: c.col } }) },
       { t: '{{plain:board.menu.remove}}', run: () => { if (st.coverSel === c.id) st.coverSel = ''; coverSend({ op: 'remove', id: c.id }).then(b => { if (b) toast('{{plain:board.menu.removed what=' + cw + '}}'); paintPanel(); }); } }] };   // (in the server's Undo)
@@ -1772,14 +1776,31 @@
     const tokEl = el && el.closest && el.closest('.btok'), t = tokEl && st.board.tokens.find(x => x.id === tokEl.dataset.id);
     if (t) return tokenMenu(t);
     const cvEl = el && el.closest && el.closest('.bcover'), cv = cvEl && (st.board.covers || []).find(c => c.id === cvEl.dataset.id);
-    if (cv && coverBoss() && st.live) return coverMenu(cv);
-    for (const f of menuParts) { let r = null; try { r = f(hit); } catch (_) { /* one part's menu fails alone */ } if (r && r.items && r.items.length) return r; }
+    if (cv && coverBoss() && st.live) return withEdit(coverMenu(cv));
+    for (const f of menuParts) { let r = null; try { r = f(hit); } catch (_) { /* one part's menu fails alone */ } if (r && r.items && r.items.length) return withEdit(r); }
     const ping = st.isDm && st.live && tool && tool.hold ? [{ t: '{{plain:board.menu.ping}}', run: () => tool.hold(sx, sy) }] : [];
     const m = st.isDm && st.live && visibleMaps().slice().sort((a, b) => b.order - a.order).find(x => w.x >= x.x && w.y >= x.y && w.x <= x.x + x.w * x.scale && w.y <= x.y + x.h * x.scale);
-    if (m) return { title: mapName(m), items: ping.concat(mapItems(m)) };
+    if (m) { const r = withEdit({ title: mapName(m), items: mapItems(m), edit: () => { openTool('bmapsbtn'); st.mapSel = m.id; paintPanel(); drawMaps(); } }); r.items = ping.concat(r.items); return r; }
     return { title: '{{plain:board.menu.theMap}}', items: ping.concat(st.isDm && st.live ? [{ t: '{{plain:board.menu.editGrid}}', run: () => openPanel('grid') }] : []) };
   }
   let menuLast = { x: 0, y: 0, sheet: false };
+  // Edit map (#538 job 3; web/board-bar.js keeps it: a Build tool open): the menu on a build thing outside it starts
+  // with Edit map, which opens that thing's tool with it picked (the part's own `edit`)
+  const editing = () => !!(window.BoardEdit && window.BoardEdit.on());
+  function withEdit(r) {
+    if (r && typeof r.edit === 'function' && coverBoss() && st.live && !editing()) r.items.unshift({ t: '{{plain:board.edit.editMap}}', run: r.edit });
+    return r;
+  }
+  function stickerAt(sx, sy) {
+    const w = toWorld(sx, sy), g = G(), x = (w.x - g.ox) / g.sq, y = (w.y - g.oy) / g.sq;
+    return ((st.board && st.board.stickers) || []).some(s => x >= s.x && y >= s.y && x <= s.x + s.w && y <= s.y + s.w);
+  }
+  function lockHint() {
+    if (ls.get('dt-board-lockhint')) return;
+    ls.set('dt-board-lockhint', 1); toast('{{plain:board.edit.locked}}');
+  }
+  // a Build tool's own button: clicked, so the one-panel-at-a-time rule closes the others (web/board-bar.js)
+  const openTool = id => { const b = document.getElementById(id); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); };
   // → true when a menu opened (a long press then isn't a tap, a pick or a ping too)
   function menuAt(sx, sy, el, touch) {
     if (!window.BoardMenu || !st.board) return false;
@@ -2419,6 +2440,7 @@
       + '<span id="bconn" class="bconn" role="status" hidden>{{board.top.reconnecting}}</span>'
       // top right, apart from the rail (#538): the movement mode, the save state, Undo and Redo, then full screen
       + '<div id="bcl" class="bcl"><span id="bmode" class="bmode" role="status"></span><span id="bsave" class="bsave small" role="status" aria-live="polite"></span>'
+      + '<span id="bedit" class="bedit" role="status" hidden>{{board.edit.chip}}</span><button type="button" class="bb bdone" id="bdone" title="{{attr:board.edit.doneLong}}" aria-label="{{attr:board.edit.doneLong}}" hidden><span aria-hidden="true">✓</span><span class="blab">{{board.edit.done}}</span></button>'
       + '<button type="button" class="bb" id="bundo" data-act="undo" aria-keyshortcuts="Control+Z" disabled><span aria-hidden="true">↶</span><span class="blab">{{board.bar.undo}}</span></button>'
       + '<button type="button" class="bb" id="bredo" data-act="redo" aria-keyshortcuts="Control+Shift+Z" disabled><span aria-hidden="true">↷</span><span class="blab">{{board.bar.redo}}</span></button>'
       + fsBtn() + '</div></header>'

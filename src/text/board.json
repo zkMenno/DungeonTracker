@@ -247,8 +247,8 @@
     "selHow": "Drag it to move it, or drag a corner to resize it.",
     "selHowMove": "Drag it to move it.",
     "remove": "Remove cover",
-    "pick": "Tap a cover to change it. Players can move covers too, unless you lock the map.",
-    "how": "Covers hide parts of the map until the party gets there. Players can move them too, unless you lock the map.",
+    "pick": "Tap a cover to change it. Players can move covers too, unless you use Lock tokens (in Table).",
+    "how": "Covers hide parts of the map until the party gets there. Players can move them too, unless you use Lock tokens (in Table).",
     "full": "That’s 30 covers, the most a map takes."
   },
   "name": {
@@ -666,5 +666,12 @@
     "putBack": "{what} put back.",
     "mapSure": "Delete {name} for good?",
     "keep": "Keep it"
+  },
+  "edit": {
+    "chip": "Editing the map",
+    "done": "Done",
+    "doneLong": "Done editing the map",
+    "editMap": "Edit map",
+    "locked": "The map is locked. Right-click or long-press › Edit map to change it."
   }
 }

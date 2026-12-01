@@ -61,6 +61,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const pickItem = async (p, text) => { await p.click('#bctx .bctxi >> text="' + text + '"'); await p.waitForSelector('#bctx', { state: 'detached', timeout: 3000 }); };
   const tok = id => '.btok[data-id="' + id + '"]';
   const until = (p, fn, arg) => watch.until(p, fn, arg, 8000);
+  const eventually = async fn => { const end = Date.now() + 8000; while (Date.now() < end) { if (await fn()) return true; await new Promise(r => setTimeout(r, 200)); } return false; };   // a server answer: polled, never a fixed wait
 
   // ── The goblin: right-click, Remove, Ctrl+Z ──
   let m = await right(db, await mid(db, tok('bmgob1')));
@@ -131,6 +132,45 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await db.keyboard.press('Control+z');
   ok('…and Ctrl+Z brings it back', await until(db, () => !!document.querySelector('.btok[data-id="bmgob1"]')));
 
+  // ── Edit map (#538 job 3): Play keeps the map layer still; a Build tool turns Edit map on; Done and idle turn it off ──
+  ok('a sticker is laid again', (await call(d, '/api/board/sticker', { table: tid, op: 'put', st: { s: 'b:barrel', x: 7, y: 5, w: 1, r: 0 } })).s === 200);
+  await until(db, () => !!document.querySelector('.bstk'));
+  await db.evaluate(() => localStorage.removeItem('dt-board-lockhint'));
+  const view = () => db.evaluate(() => JSON.stringify(window.BOARD.view.get()));
+  const drag = async (at, dx, dy) => { await db.mouse.move(at.x, at.y); await db.mouse.down(); await db.mouse.move(at.x + dx, at.y + dy, { steps: 8 }); await db.mouse.up(); };
+  const layer = async () => { const bd = await board(); return JSON.stringify([bd.covers.map(c => [c.x, c.y, c.w, c.h]), bd.stickers.map(k => [k.x, k.y, k.w]), await db.evaluate(() => window.BOARD.walls().maps.map(m => [m.x, m.y]))]); };
+  // a world point to the screen's left half, clear of the panels on the right
+  const centre = (wx, wy) => db.evaluate(([x, y]) => window.BOARD.view.set({ cx: x, cy: y, sx: 420, sy: 420, z: 0.8 }), [wx, wy]);
+  await centre(1000, 200); let l0 = await layer(), v0 = await view();
+  await drag(await mid(db, '.bcover'), 150, 60);
+  ok('in Play a drag on a cover pans the map and leaves the cover', (await layer()) === l0 && (await view()) !== v0);
+  ok('…and says once that the map is locked', await until(db, () => /The map is locked/.test(document.querySelector('#btoasts').textContent)));
+  await centre(750, 550); v0 = await view(); await drag(await mid(db, '.bstk'), -120, 40);
+  ok('a drag on a sticker pans the map too', (await layer()) === l0 && (await view()) !== v0);
+  await centre(400, 300); v0 = await view(); await drag(await scr(db, 400, 300), 80, -80);
+  ok('…and one on the map', (await layer()) === l0 && (await view()) !== v0);
+  ok('Done isn\'t there in Play', await db.evaluate(() => document.querySelector('#bdone').hidden && document.querySelector('#bedit').hidden));
+  await watch.tool(db, '#bcoverbtn'); await centre(1000, 200);
+  ok('opening Cover turns Edit map on: "Editing the map" and Done top right', await until(db, () => !document.querySelector('#bdone').hidden && /Editing the map/.test(document.querySelector('#bedit').textContent) && document.body.classList.contains('editmap')));
+  for (const scheme of ['light', 'dark']) { await db.emulateMedia({ colorScheme: scheme }); const f = watch.shot('boardedit-laptop-' + scheme + '.png'); await db.screenshot({ path: f }); shots.push(f); }
+  await db.emulateMedia({ colorScheme: 'light' });
+  const cv0 = (await board()).covers[0];
+  await drag(await mid(db, '.bcover'), 200, 0);
+  ok('…where the DM\'s drag moves the cover', await eventually(async () => (await board()).covers[0].x !== cv0.x), [cv0, (await board()).covers[0]]);
+  await db.click('#bdone');
+  ok('Done turns it off and closes the Cover panel', await until(db, () => document.querySelector('#bdone').hidden && !document.body.classList.contains('editmap') && document.querySelector('#bcoverbtn').getAttribute('aria-pressed') !== 'true'));
+  await db.evaluate(() => { window.DT_EDIT_IDLE = 800; });
+  await watch.tool(db, '#bmapsbtn'); await until(db, () => document.body.classList.contains('editmap'));
+  ok('Edit map turns itself off after the idle time', await until(db, () => !document.body.classList.contains('editmap') && document.querySelector('#bmapsbtn').getAttribute('aria-pressed') !== 'true'));
+  await db.evaluate(() => { window.DT_EDIT_IDLE = 0; });
+  m = await right(db, await mid(db, '.bstk'));
+  ok('outside Edit map, a sticker\'s menu starts with Edit map', !!m && m.items[0] === 'Edit map', m);
+  await pickItem(db, 'Edit map'); await centre(750, 550);
+  ok('…which opens Stickers with it picked', await until(db, () => { const p = document.querySelector('#bskpanel'); return p && !p.hidden && !!document.querySelector('.bstk.sel'); }));
+  m = await right(db, await mid(db, '.bstk'));
+  ok('inside Edit map the menu has no Edit map item', !!m && !m.items.includes('Edit map'), m);
+  await db.keyboard.press('Escape'); await db.click('#bdone');
+
   // ── Long press (touch): the DM's phone, then Pip's ──
   const hold = async (p, at) => { const cdp = await p.context().newCDPSession(p);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: Math.round(at.x), y: Math.round(at.y) }] });
@@ -142,6 +182,12 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('the DM\'s long press on the goblin opens the sheet, Pick first', !!m && m.sheet && m.items[0] === 'Pick' && m.items.includes('Remove from the map'), m);
   for (const scheme of ['light', 'dark']) { await dp.emulateMedia({ colorScheme: scheme }); const f = watch.shot('boardmenu-phone-' + scheme + '.png'); await dp.screenshot({ path: f }); shots.push(f); }
   await dp.emulateMedia({ colorScheme: 'light' });
+  await dp.keyboard.press('Escape');
+  await watch.tool(dp, '#bskbtn');
+  ok('on a phone, Edit map shows Done top right', await until(dp, () => !document.querySelector('#bdone').hidden));
+  for (const scheme of ['light', 'dark']) { await dp.emulateMedia({ colorScheme: scheme }); const f = watch.shot('boardedit-phone-' + scheme + '.png'); await dp.screenshot({ path: f }); shots.push(f); }
+  await dp.emulateMedia({ colorScheme: 'light' }); await dp.click('#bdone');
+  m = await hold(dp, await mid(dp, tok('bmgob1')));
   await pickItem(dp, 'Remove from the map');
   ok('Remove from the sheet takes it off', await until(dp, () => !document.querySelector('.btok[data-id="bmgob1"]')));
   await dp.click('#bundo');

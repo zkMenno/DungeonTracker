@@ -91,7 +91,7 @@
 
   // dragging a sticker (the DM, with the Stickers panel open): it follows the finger 1:1, lands on release
   function onDown(e) {
-    if (!o.isDm() || !st.sk.open) return;
+    if (!o.isDm() || !st.sk.open || e.button > 0) return;   // (the right button: the board's menu, #538)
     const el = e.target.closest('.bstk'); if (!el) return;
     e.stopPropagation(); e.preventDefault();
     const s = (o.stickers() || []).find(x => x.id === el.dataset.id); if (!s) return;
@@ -323,7 +323,9 @@
       const s = (o.stickers() || []).slice().reverse().find(x => h.q.x >= x.x && h.q.y >= x.y && h.q.x <= x.x + x.w && h.q.y <= x.y + x.w);
       if (!s || !window.BOARD.state().live) return null;
       const go = w => () => { act(w, s); };
-      return { title: nameOf(s), items: [['bigger', '{{plain:board.menu.bigger}}'], ['smaller', '{{plain:board.menu.smaller}}'], ['turn', '{{plain:board.stickers.turn}}'],
+      // Edit map (#538 job 3): the Stickers panel, this one picked
+      const edit = () => { const btn = $('#bskbtn'); if (btn && btn.getAttribute('aria-pressed') !== 'true') btn.click(); st.sel = s.id; paint(true); paintSk(); };
+      return { title: nameOf(s), edit, items: [['bigger', '{{plain:board.menu.bigger}}'], ['smaller', '{{plain:board.menu.smaller}}'], ['turn', '{{plain:board.stickers.turn}}'],
         ['flip', '{{plain:board.stickers.flip}}'], ['duplicate', '{{plain:board.menu.duplicate}}'], ['remove', '{{plain:board.menu.remove}}']].map(([w, t]) => ({ t, run: go(w) })) };
     });
     const dm = $('#bbar .bdm'); if (!dm) return;

@@ -60,8 +60,25 @@
         groups[g].querySelector('.brgb').classList.toggle('on', tools.some(b => b.getAttribute('aria-pressed') === 'true'));
       }
       hide(groups.mark, !groups.mark.querySelector('.bb:not([hidden])'));
+      editPaint();
       busy = false;
     };
+    // Edit map (#538 job 3): on while one of Build's tools is open. Top right then shows "Editing the map" and Done;
+    // Done, or IDLE without a press or a key (DT_EDIT_IDLE: a test's shorter time), closes those tools: back to Play,
+    // where web/board.js keeps the DM's stray drags off the map layer.
+    const BUILD = ORDER.build, IDLE = () => +window.DT_EDIT_IDLE || 120000;
+    let editOn = false, idle = 0;
+    const done = () => { clearTimeout(idle); for (const b of pressed(BUILD)) b.click(); };
+    const wake = () => { clearTimeout(idle); if (editOn) idle = setTimeout(done, IDLE()); };
+    function editPaint() {
+      const on = pressed(BUILD).length > 0; if (on === editOn) return;
+      editOn = on; document.body.classList.toggle('editmap', on);
+      for (const id of ['bedit', 'bdone']) { const el = document.getElementById(id); if (el) hide(el, !on); }
+      wake();
+    }
+    window.BoardEdit = Object.freeze({ on: () => editOn });
+    document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#bdone')) done(); });
+    for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (editOn) wake(); }, true);
     const flyOf = g => g.querySelector('.bfly');
     const shut = except => { for (const g of Object.values(groups)) { const f = flyOf(g); if (f && g !== except && !f.hidden) { f.hidden = true; g.querySelector('.brgb').setAttribute('aria-expanded', 'false'); } } };
     // opened from the keyboard (Enter or Space: a click with no pointer), focus goes to its first tool
@@ -131,7 +148,7 @@
   addEventListener('keydown', e => {
     if (!menu) return;
     const items = [...menu.querySelectorAll('button')], i = items.indexOf(document.activeElement);
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); menuClose(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); menuClose(); return; }   // (only the menu: the rail's Escape on window too would close the panels)
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
     else if (e.key === 'Tab') { e.preventDefault(); items[(i + (e.shiftKey ? items.length - 1 : 1)) % items.length].focus(); }
   }, true);

@@ -259,7 +259,9 @@
     const title = at.l ? '{{plain:board.walls.light}}' : it.k === 'd' ? '{{plain:board.walls.door}}' : it.k === 'n' ? '{{plain:board.walls.window}}' : '{{plain:board.walls.wall}}';
     if (dm) items.push({ t: '{{plain:board.menu.remove}}', run: () => { if (st.sel && st.sel.map === m.id && (st.sel.i === at.i || st.sel.l === at.l)) st.sel = null;
       edit(m, at.i ? { walls: { rm: [at.i] } } : { lights: { rm: [at.l] } }, () => st.ctx.toast('{{plain:board.menu.removed what=' + title + '}}')); } });
-    return { title, items };
+    // Edit map (#538 job 3): the Walls tools, Edit, this one picked
+    const editIt = () => { const btn = $('#bwallbtn'); if (btn && btn.getAttribute('aria-pressed') !== 'true') btn.click(); st.tool = 'edit'; st.chain = null; st.sel = at; draw(); paint(); };
+    return { title, items, edit: dm ? editIt : null };
   }
   function findSel() {
     const m = st.sel && st.maps.find(x => x.id === st.sel.map); if (!m) return null;

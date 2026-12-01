@@ -32,7 +32,9 @@ p{text-wrap:pretty}
 }
 
 /* ── The stage: pan, pinch and wheel land here; the world moves inside it ─────────────────────────────── */
-.bstage{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab;background:var(--bg)}
+/* no text selection on the map: a mouse pan left one behind, and the next drag (a cover's) then started the browser's
+   own drag of it and was cancelled (#538 job 3) */
+.bstage{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab;background:var(--bg);-webkit-user-select:none;user-select:none}
 .bstage:active{cursor:grabbing}
 body.mode-corners .bstage{cursor:crosshair}
 .bworld{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
@@ -457,3 +459,9 @@ body.drawing .bstage{cursor:crosshair}
 .bctx.sheet .bctxi{min-height:48px;font-size:1rem}
 .bctxc{align-self:flex-end;margin-top:4px}
 @media (prefers-reduced-motion:reduce){ @starting-style{.bctx,.bctx.sheet{transform:none}} }
+/* Edit map (#538 job 3): the quiet chip and Done top right while a Build tool is open (phones: Done only) */
+.bedit{font-size:.8125rem;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap;flex:none;color:var(--brass);background:var(--surface);
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--brass) 60%,transparent)}
+.bedit[hidden],.bdone[hidden]{display:none}
+.bcl .bdone{box-shadow:0 0 0 1px var(--brass)}
+@media (max-width:640px){ .bedit,body.editmap .btitle{display:none} }   /* no room on a phone: Done alone, the name back after it */

@@ -812,5 +812,16 @@
     "putBack": "Toast after Undo put a removed token or sticker back; {what} is its name",
     "mapSure": "The menu's second step before a map is deleted (its file goes; Undo can't bring it back); {name} is the map's name",
     "keep": "Second step: don't delete"
+  },
+  "edit": {
+    "_": [
+      "Edit map mode",
+      "The map rework, job 3: the map layer (maps, stickers, walls, cover) only moves while a Build tool is open (Edit map); in Play a stray drag pans the map instead. Edit map turns off with Done or after 2 minutes without a change."
+    ],
+    "chip": "Top right while a Build tool is open (laptop only; phones show just Done)",
+    "done": "Top right, beside Undo: closes the Build tools (back to Play)",
+    "doneLong": "Done's hover text and screen-reader name",
+    "editMap": "First item of the right-click / long-press menu on a sticker, cover, wall, door or map outside Edit map: opens its Build tool with it picked",
+    "locked": "Toast the first time the DM drags a cover or sticker in Play (once per device)"
   }
 }
