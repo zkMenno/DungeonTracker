@@ -277,7 +277,8 @@ module.exports.keepHurts = function keepHurts(tableId, fight, base) {
 // changes again: HP by the same amount (as keepHurts does for players' hits), another field only while the saving copy
 // still holds its "before" (a field that device changed itself stays its own). src: a random id per page, so a device
 // whose answer got lost never has its own change laid twice when it sends again (the board); i: the save's own id, and
-// a save's has: the saves whose changes its copy already holds, skipped the same way (the DM screen's tabs, #507). In $app.store() ("fchg:<table>"):
+// a save's has: the saves whose changes its copy already holds, skipped the same way (the DM screen's tabs, #507);
+// h: that list, kept, so a save arriving after a later one that held it is known to be older (heldSince). In $app.store() ("fchg:<table>"):
 // at most FCHG_MAX saves; from is the oldest base the list still covers in full (a save based before it, after a
 // server restart or a long-open screen, falls back to the last save winning, as before #460); rid, the fight record
 // they belong to: a new fight at the table (dropFoes on a DM change, whose version starts again at 0) never gets them
@@ -286,7 +287,7 @@ const FCHG_MAX = 60;
 module.exports.FCHG_MS = 12 * 3600000;
 const goodSrc = s => typeof s === "string" && /^[a-z0-9]{4,16}$/.test(s) ? s : "";
 const fchgRead = tableId => { try { const o = JSON.parse(String($app.store().get("fchg:" + tableId) || "null")); return o && Array.isArray(o.l) ? o : null; } catch (_) { return null; } };
-module.exports.noteChanges = function noteChanges(tableId, rid, had, hadV, fight, v, src, sid) {
+module.exports.noteChanges = function noteChanges(tableId, rid, had, hadV, fight, v, src, sid, has) {
   if (!had || !Array.isArray(had.copies) || !fight || !Array.isArray(fight.copies)) return;
   const same = require(`${__hooks}/foes_utils.js`).same, ch = [];
   for (const c of fight.copies) {
@@ -298,10 +299,16 @@ module.exports.noteChanges = function noteChanges(tableId, rid, had, hadV, fight
   $app.store().setFunc("fchg:" + tableId, old => {
     let o = null; try { o = JSON.parse(String(old || "null")); } catch (_) {}
     if (!o || !Array.isArray(o.l) || o.rid !== rid) o = { rid, from: hadV, l: [] };
-    o.l.push(Object.assign({ v, s: goodSrc(src), at: Date.now(), ch }, goodSrc(sid) ? { i: sid } : {}));
+    o.l.push(Object.assign({ v, s: goodSrc(src), at: Date.now(), ch }, goodSrc(sid) ? { i: sid } : {}, Array.isArray(has) && has.length ? { h: has.map(goodSrc).filter(Boolean).slice(-40) } : {}));
     while (o.l.length > FCHG_MAX) o.from = o.l.shift().v;   // a base before the dropped save isn't covered any more
     return JSON.stringify(o);
   });
+};
+// A save (sid, based on base) that a later stored save already held (its copy was made from this one, #507): this one
+// arrived late (it stalled, and another tab sent the newer copy), so storing it would put the older copy back.
+module.exports.heldSince = function heldSince(tableId, rid, base, sid) {
+  const me = goodSrc(sid), o = fchgRead(tableId); if (!me || !Number.isInteger(base) || !o || !rid || o.rid !== rid) return false;
+  return o.l.some(e => e.v > base && Array.isArray(e.h) && e.h.includes(me));
 };
 // Lays the DM's changes saved after base (noteChanges) on the fight being saved. Changes fight; true if any did.
 module.exports.keepChanges = function keepChanges(tableId, rid, fight, base, src, has) {

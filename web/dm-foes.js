@@ -406,7 +406,15 @@
     // One save of a table's fight at a time on this device, whichever tab (review of #507): two in flight could arrive
     // in the wrong order, and a tab woken on a phone reads the copy only once the lock comes, after the other tabs'
     // writes it slept through have reached it, so it never sends or writes back an older copy. (No Web Locks: as before.)
-    function fightSend(tid){ if (started && !busy.fight[tid]) return navigator.locks ? navigator.locks.request('dm-foes-fight-' + tid, () => sendNow(tid)) : sendNow(tid); }
+    // A tab whose save stalls (a suspended phone tab) holds it at most 20 s: then this tab takes it over, and that
+    // save's answer, if it ever comes, finds the copy changed and leaves it (review). One wait per tab and table.
+    const waiting = {};
+    function fightSend(tid){
+      if (!started || busy.fight[tid] || waiting[tid]) return;
+      if (!navigator.locks) return sendNow(tid);
+      waiting[tid] = true; const go = o => navigator.locks.request('dm-foes-fight-' + tid, o, () => { waiting[tid] = false; return sendNow(tid); });
+      return go(AbortSignal.timeout ? { signal: AbortSignal.timeout(20000) } : {}).catch(e => e && e.name === 'TimeoutError' ? go({ steal: true }) : undefined).finally(() => { waiting[tid] = false; });
+    }
     async function sendNow(tid){
       if (!started || busy.fight[tid]) return;
       const x = F(tid); if (!x.dirty) return;
@@ -420,8 +428,9 @@
         // before this device has met the account's fight (x.on), whose HP it then already holds (mergeFights)
         const r = await H.api('/api/foes/fight', Object.assign({ table: tid, fight: fight || {}, sid, has: d.h }, x.on ? { v: d.v } : {}));
         const back = r.merged && r.fight ? cleanFight(r.fight) : d.f, now = dev(tid);
+        // a newer copy of this device's, holding this one, reached the account first (this one stalled): nothing to do
         // the copy unchanged since it left: the account's is now this device's (with what the server laid on it)
-        if (H.store.get('dm-foes-fight-' + tid) === had) { putFight(tid, back, r.v, []); fx(tid, y => { y.dirty = false; }); if (r.merged && S.tid === tid) { H.repaint(); H.order(); } }
+        if (r.stale) { /* (nothing) */ } else if (H.store.get('dm-foes-fight-' + tid) === had) { putFight(tid, back, r.v, []); fx(tid, y => { y.dirty = false; }); if (r.merged && S.tid === tid) { H.repaint(); H.order(); } }
         // changed since, from this copy (any tab): what changed is laid on the account's, or the next save (based on r.v)
         // would put back what the server laid, a player's hit (review, 19 Nov)
         else if (now.h.includes(sid) && r.v > now.v) { putFight(tid, rebase(back, now.f, JSON.stringify(d.f)), r.v, now.h); fx(tid, y => { y.dirty = true; }); if (S.tid === tid) H.repaint(); }

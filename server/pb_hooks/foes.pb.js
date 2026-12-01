@@ -97,7 +97,8 @@ routerAdd("POST", "/api/foes/fight", (e) => {
   const sid = typeof b.sid === "string" ? b.sid : "", has = Array.isArray(b.has) ? b.has.slice(0, 40) : [];
   // players' hits and the DM's own changes from another copy (the board, another screen: #460) saved after base
   let rid = ""; if (base !== null) { try { rid = $app.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tid }).id; } catch (_) {} }
-  const hurt = base !== null && u.keepHurts(tid, fight, base), kept = base !== null && u.keepChanges(tid, rid, fight, base, src, has);
+  const late = base !== null && u.heldSince(tid, rid, base, sid);   // a newer copy of it is stored already: keep that (#507)
+  const hurt = !late && base !== null && u.keepHurts(tid, fight, base), kept = !late && base !== null && u.keepChanges(tid, rid, fight, base, src, has);
   const merged = hurt || kept;
   let note = null;
   $app.runInTransaction(tx => {
@@ -105,6 +106,7 @@ routerAdd("POST", "/api/foes/fight", (e) => {
     if (!B.dmLike(T, me, tx)) { gone = true; return; }
     let r = null; try { r = tx.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tid }); } catch (_) {}
     if (r && r.getString("dm") !== dm) { tx.delete(r); r = null; }   // left over from an earlier DM: never theirs to see
+    if (late && r) { let cur = null; try { cur = JSON.parse(r.getString("data") || "null"); } catch (_) {} out = { id: r.id, v: r.getInt("v"), fight: cur, stale: true }; return; }
     if (!r) { r = new Record(tx.findCollectionByNameOrId("foe_fights")); r.set("table", tid); r.set("dm", dm); r.set("v", 0); }
     else { let had = null; try { had = JSON.parse(r.getString("data") || "null"); } catch (_) {}   // stored JSON comes back as raw bytes
       if (f.same(had, fight)) { out = { id: r.id, v: r.getInt("v"), fight }; return; } }   // nothing changed: no write, v stays (#171)
@@ -128,7 +130,7 @@ routerAdd("POST", "/api/foes/fight", (e) => {
   // what this save changed, for a save based on an older version (#460); never a reason for the save to fail. Read
   // and noted outside the transaction: two saves in the same instant can still miss each other (the last one wins,
   // as before), and notes are laid in order, so the result still matches what is stored
-  if (note && note.had) { try { u.noteChanges(tid, note.rid, note.had, note.hadV, fight, note.v, src, sid); } catch (err) { console.log("fight changes: " + err); } }
+  if (note && note.had) { try { u.noteChanges(tid, note.rid, note.had, note.hadV, fight, note.v, src, sid, has); } catch (err) { console.log("fight changes: " + err); } }
   if (merged) out.merged = true;
   return e.json(200, out);
 }, $apis.requireAuth("users"));
