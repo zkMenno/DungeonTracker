@@ -32,9 +32,9 @@ RARITY = {
 }
 # Small marks on the drawing (and words in a prompt): what the item does that you can see.
 MARKS = {
-    'plus1': {'n': '+1', 'words': 'one small rune'},
-    'plus2': {'n': '+2', 'words': 'two small runes'},
-    'plus3': {'n': '+3', 'words': 'three small runes'},
+    'plus1': {'n': '+1', 'words': 'one small glowing stud'},
+    'plus2': {'n': '+2', 'words': 'two small glowing studs'},
+    'plus3': {'n': '+3', 'words': 'three small glowing studs'},
     'flame': {'n': 'fire', 'words': 'licking flames'},
     'frost': {'n': 'cold', 'words': 'frost and rime'},
     'bolt':  {'n': 'lightning or thunder', 'words': 'crackling lightning'},
@@ -297,6 +297,9 @@ def families():
 def main():
     src = json.load(open(os.path.join(ROOT, 'data', 'items.json')))['items']
     FAM = families()
+    # #506: an item a split-family brief names in its covers (data/art/dm-library.json) gets that painting (a); the
+    # rest, magic variants included, keep their family's
+    OWN = {c.lower(): b['id'] for b in json.load(open(os.path.join(ROOT, 'data', 'art', 'dm-library.json')))['items'] for c in b.get('covers', [])}
     rows, miss = {}, []
     for it in src:
         fam = family_of(it)
@@ -305,6 +308,7 @@ def main():
         mk = mark_of(it) if (it['k'] == 'magic' or it.get('rar') or it['n'] in RARITY_FIX) else ''
         if mk: row['m'] = mk
         if it['n'] in POTION: row['c'] = POTION[it['n']][0]
+        if it['n'].lower() in OWN: row['a'] = OWN[it['n'].lower()]
         rows[it['n']] = row
     if miss: sys.exit('items with no family:\n  ' + '\n  '.join(miss))
     used = {r['f'] for r in rows.values()}
@@ -318,7 +322,7 @@ def main():
         fams[k] = {'kind': kind, 'n': len(members), 'desc': desc, 'tpl': desc + '{rarity}{mark}', 'prompt': desc + '. ' + STYLE}
     out = {
         'about': ('The art library\'s items (#295, tools/art/items.py writes this file): every item in data/items.json '
-                  '(items: name → f family, r rarity, m mark, c potion colour) and the families a later part draws, one '
+                  '(items: name → f family, r rarity, m mark, c potion colour, a its own painting when a brief in dm-library.json covers it) and the families a later part draws, one '
                   'drawing each (families: kind, member count, prompt). A prompt for one item is its family\'s tpl with '
                   '{rarity} and {mark} filled from the words below (", with a soft green magical glow"); a mundane item '
                   'uses the family prompt as it is.'),

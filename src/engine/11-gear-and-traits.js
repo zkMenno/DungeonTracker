@@ -2,7 +2,7 @@
    §11 GEAR AND TRAITS — what each piece of kit does (2024 rules, metric), inventory counters, ➕ Add item, and the
    Gear and Traits tabs.
    Defines: TOOL_ABIL / toolAbility, USES and CONSUMABLE (item texts and use buttons), potion helpers, itemLeft /
-   invQty / paintInv / useItem (counters), gearPanel, item icons (ITIC, itemIcHolder, itemIconOf, paintItemIcons: #332), item tooltips (itemName, itemTip, itemTips, ITEM_G, itemAbout:
+   invQty / paintInv / useItem (counters), gearPanel, item icons (ITIC, itemIcHolder, itemIconOf, loadItemIcons, paintItemIcons: #332; itemArtOf, the tooltip's painted token: #506), item tooltips (itemName, itemTip, itemTips, ITEM_G, itemAbout:
    every item's name is a .term that opens its own description in the glossary bubble, §16, even when it shares a
    spell's name), dropping and unequipping gear (gearCtl, gearAsk with
    its confirm box, lostCard, gearDrop, gearBack, gearEq, refreshCharges), attunement (ATTUNE_MAX, gearAt, gearAtSwap,
@@ -251,22 +251,34 @@ function itemIconOf(n){
   const e = m.get(k) || (al && m.get(al)) || m.get(k + ' armor') || m.get(k.replace(/,? ?\+[1-3]$/, ''));
   return e && /^[a-z0-9-]{1,40}$/.test(e[0]) && ITIC.drawn.has(e[0]) ? e : null;
 }
+// the index, once (paintItemIcons, and an item tooltip's painted token, itemArtOf)
+function loadItemIcons(){
+  if (typeof window.withV !== 'function') return null;   // (the tests' bare engine)
+  if (!ITIC_WAIT) ITIC_WAIT = fetch(window.withV('/item-icons/index.json')).then(r => r.ok ? r.json() : null).catch(() => null).then(j => {
+    const by = new Map();
+    if (j && j.ids && typeof j.ids === 'object' && Array.isArray(j.drawn)) for (const [n, e] of Object.entries(j.ids)) {
+      if (!Array.isArray(e) || typeof e[0] !== 'string') continue;
+      const k = n.toLowerCase(); if (!by.has(k)) by.set(k, e);
+      const c = /^(.+?), (.+)$/.exec(k); if (c && !by.has(c[2] + ' ' + c[1])) by.set(c[2] + ' ' + c[1], e);   // "lantern, hooded" → "hooded lantern"
+    }
+    ITIC = { v: j && /^[0-9a-f]{1,16}$/.test(j.v) ? j.v : '', drawn: new Set(j && Array.isArray(j.drawn) ? j.drawn : []), by,
+      art: j && /^[0-9a-f]{10}$/.test(j.art) ? j.art : '', unpainted: new Set(j && Array.isArray(j.unpainted) ? j.unpainted : []) };
+    if (ui.tab === 'gear') paintItemIcons();
+  });
+  return ITIC_WAIT;
+}
+// #506: the item's painted token for the top of its tooltip (§16 toggleTip): web/item-art/<id>.webp, 256 px, about
+// 11 KB, sharp at 64 px on a 3× screen, fetched only when its tooltip opens. Its own painting (index e[4], when a brief
+// covers it) or its family's, else none (the family not painted yet). ?v= is the paintings' hash (tools/art/icons.py).
+function itemArtOf(n){
+  const e = itemIconOf(n); if (!e || !ITIC.art) return '';
+  const a = /^[a-z0-9-]{1,40}$/.test(e[4] || '') ? e[4] : ITIC.unpainted.has(e[0]) ? '' : e[0];
+  return a ? '/item-art/' + a + '.webp?v=' + ITIC.art : '';
+}
 function paintItemIcons(){
   if (typeof window.withV !== 'function') return;
   const holders = document.querySelectorAll('[data-panel="gear"] .itic[data-itn]:empty'); if (!holders.length) return;
-  if (!ITIC) {
-    if (!ITIC_WAIT) ITIC_WAIT = fetch(window.withV('/item-icons/index.json')).then(r => r.ok ? r.json() : null).catch(() => null).then(j => {
-      const by = new Map();
-      if (j && j.ids && typeof j.ids === 'object' && Array.isArray(j.drawn)) for (const [n, e] of Object.entries(j.ids)) {
-        if (!Array.isArray(e) || typeof e[0] !== 'string') continue;
-        const k = n.toLowerCase(); if (!by.has(k)) by.set(k, e);
-        const c = /^(.+?), (.+)$/.exec(k); if (c && !by.has(c[2] + ' ' + c[1])) by.set(c[2] + ' ' + c[1], e);   // "lantern, hooded" → "hooded lantern"
-      }
-      ITIC = { v: j && /^[0-9a-f]{1,16}$/.test(j.v) ? j.v : '', drawn: new Set(j && Array.isArray(j.drawn) ? j.drawn : []), by };
-      if (ui.tab === 'gear') paintItemIcons();
-    });
-    return;
-  }
+  if (!ITIC) { loadItemIcons(); return; }
   const hex = c => /^#[0-9A-Fa-f]{6}$/.test(c || '') ? c : '';
   holders.forEach(h => {
     const e = itemIconOf(h.dataset.itn); h.removeAttribute('data-itn'); if (!e) return;

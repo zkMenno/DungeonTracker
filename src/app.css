@@ -511,6 +511,7 @@ details:is(.tip,.use)[open] > summary .foldln{position:absolute;width:1px;height
 .bubble.up::after{bottom:-5px}
 .bubble .bk{font-size:.66rem;text-transform:uppercase;letter-spacing:.09em;font-weight:700;opacity:.85}
 .bubble .bt{margin:1px 0 3px;font-family:var(--f-pirate);font-weight:400;font-size:1.3rem}
+.bubble .btok{float:right;width:64px;height:64px;margin:0 0 4px 10px;border-radius:50%}   /* an item's painted token (#506, §16 toggleTip): round with its own dark rim, beside the kind and the name */
 /* phones: every tooltip uses the full width, short ones included */
 @media (max-width:700px){ .bubble{width:calc(100vw - 24px);max-width:calc(100vw - 24px)} }
 /* coin tooltips: ratio sits on the title line */

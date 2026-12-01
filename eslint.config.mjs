@@ -1,6 +1,13 @@
 // Lint for the engine. The browser loads themes → classes → a pack → the engine as plain scripts sharing one global
-// scope, so tools/test.sh lints each built combination as a single file (dist/lint/<pack>.js) to catch undefined names.
+// scope, so tools/build.js joins themes, classes and the engine into dist/lint/engine.js (PACK is its one name from a
+// pack), and each pack is linted on its own with the engine's top-level names as globals (#523: the 1.4 MB engine
+// once, not once per pack).
 import globals from 'globals';
+import { readFileSync } from 'node:fs';
+// The engine's top-level names (declarations at the start of a line), for the packs. No build yet: none, so a pack
+// using an engine name fails as undefined rather than passing unchecked.
+let ENGINE_NAMES = [];
+try { ENGINE_NAMES = [...readFileSync(new URL('./dist/lint/engine.js', import.meta.url), 'utf8').matchAll(/^(?:const|let|var|function\*?|async function|class) +([A-Za-z_$][\w$]*)/gm)].map(m => m[1]); } catch (_) {}
 // Server hooks (server/pb_hooks/*.js) run in PocketBase's goja engine, not a browser or node: only these globals exist
 // (taken from PocketBase v0.40.5's plugins/jsvm/binds.go and jsvm.go, plus every app hook, core/app.go On* with the first
 // letter lower-cased, except onServe, which jsvm leaves out; #91). Moving PocketBase to a new minor version: check this list against its plugins/jsvm again.
@@ -49,6 +56,12 @@ export default [{
   languageOptions: { ecmaVersion: 2023, sourceType: 'script', globals: { ...globals.browser, ...globals.node, PocketBase: 'readonly', THREE: 'readonly' } },
   rules: RULES
 },
+// the engine reads PACK, which the pack loaded before it defines
+{ files: ['dist/lint/engine.js'], languageOptions: { globals: { PACK: 'readonly' } } },
+// a pack only defines PACK (the engine reads it) and may call the engine's names from its functions
+{ files: ['packs/*.js'],
+  languageOptions: { ecmaVersion: 2023, sourceType: 'script', globals: Object.fromEntries(ENGINE_NAMES.map(n => [n, 'readonly'])) },
+  rules: { ...RULES, 'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none', varsIgnorePattern: '^(_|PACK$)' }] } },
 // tests: code inside page.evaluate(() => …) runs in the sheet and uses its globals (S, D, cur…)
 { files: ['tools/**/*.js'], rules: { 'no-undef': 'off' } },
 // An async check in waitForFunction returns on its first try, true or not, so the wait never waits (#303): use

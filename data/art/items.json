@@ -1,5 +1,5 @@
 {
-"about": "The art library's items (#295, tools/art/items.py writes this file): every item in data/items.json (items: name → f family, r rarity, m mark, c potion colour) and the families a later part draws, one drawing each (families: kind, member count, prompt). A prompt for one item is its family's tpl with {rarity} and {mark} filled from the words below (\", with a soft green magical glow\"); a mundane item uses the family prompt as it is.",
+"about": "The art library's items (#295, tools/art/items.py writes this file): every item in data/items.json (items: name → f family, r rarity, m mark, c potion colour, a its own painting when a brief in dm-library.json covers it) and the families a later part draws, one drawing each (families: kind, member count, prompt). A prompt for one item is its family's tpl with {rarity} and {mark} filled from the words below (\", with a soft green magical glow\"); a mundane item uses the family prompt as it is.",
 "lic": "Prompts written for Dungeon Tracker from the System Reference Document 5.2 by Wizards of the Coast LLC, licensed CC-BY-4.0 (creativecommons.org/licenses/by/4.0).",
 "pack": "base",
 "style": "painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background",
@@ -54,15 +54,15 @@
 "marks": {
 "plus1": {
 "n": "+1",
-"words": "one small rune"
+"words": "one small glowing stud"
 },
 "plus2": {
 "n": "+2",
-"words": "two small runes"
+"words": "two small glowing studs"
 },
 "plus3": {
 "n": "+3",
-"words": "three small runes"
+"words": "three small glowing studs"
 },
 "flame": {
 "n": "fire",
@@ -895,15 +895,18 @@
 "items": {
 "Acid": {
 "f": "flask",
-"r": "mundane"
+"r": "mundane",
+"a": "acid-vial"
 },
 "Adamantine Armor": {
 "f": "plate-armor",
-"r": "uncommon"
+"r": "uncommon",
+"a": "adamantine-plate"
 },
 "Alchemist's Fire": {
 "f": "flask",
-"r": "mundane"
+"r": "mundane",
+"a": "alchemists-fire"
 },
 "Alchemist's Supplies": {
 "f": "alchemy-set",
@@ -911,7 +914,8 @@
 },
 "Ammunition of Slaying": {
 "f": "arrows",
-"r": "very-rare"
+"r": "very-rare",
+"a": "slaying-arrow"
 },
 "Ammunition, +1": {
 "f": "arrows",
@@ -930,7 +934,8 @@
 },
 "Amulet": {
 "f": "holy-symbol",
-"r": "mundane"
+"r": "mundane",
+"a": "holy-amulet"
 },
 "Amulet of Health": {
 "f": "amulet",
@@ -947,11 +952,13 @@
 },
 "Animated Shield": {
 "f": "shield",
-"r": "very-rare"
+"r": "very-rare",
+"a": "animated-shield"
 },
 "Antitoxin": {
 "f": "flask",
-"r": "mundane"
+"r": "mundane",
+"a": "antitoxin"
 },
 "Apparatus of the Crab": {
 "f": "crab-apparatus",
@@ -975,7 +982,8 @@
 "Armor of Invulnerability": {
 "f": "plate-armor",
 "r": "legendary",
-"m": "shadow"
+"m": "shadow",
+"a": "invulnerable-plate"
 },
 "Armor of Resistance": {
 "f": "mail",
@@ -988,7 +996,8 @@
 },
 "Arrow-Catching Shield": {
 "f": "shield",
-"r": "rare"
+"r": "rare",
+"a": "arrow-catching-shield"
 },
 "Arrows": {
 "f": "arrows",
@@ -1000,7 +1009,8 @@
 },
 "Bag of Beans": {
 "f": "bag",
-"r": "rare"
+"r": "rare",
+"a": "bag-of-beans"
 },
 "Bag of Devouring": {
 "f": "bag",
@@ -1009,19 +1019,23 @@
 },
 "Bag of Holding": {
 "f": "bag",
-"r": "uncommon"
+"r": "uncommon",
+"a": "bag-of-holding"
 },
 "Bag of Tricks": {
 "f": "bag",
-"r": "uncommon"
+"r": "uncommon",
+"a": "bag-of-tricks"
 },
 "Bagpipes": {
 "f": "wind-instrument",
-"r": "mundane"
+"r": "mundane",
+"a": "bagpipes"
 },
 "Ball bearings": {
 "f": "caltrops",
-"r": "mundane"
+"r": "mundane",
+"a": "ball-bearings"
 },
 "Barrel": {
 "f": "barrel",
@@ -1029,11 +1043,13 @@
 },
 "Basket": {
 "f": "barrel",
-"r": "mundane"
+"r": "mundane",
+"a": "basket"
 },
 "Battleaxe": {
 "f": "axe",
-"r": "mundane"
+"r": "mundane",
+"a": "battleaxe"
 },
 "Bead of Force": {
 "f": "gem",
@@ -1053,19 +1069,23 @@
 },
 "Belt of Giant Strength": {
 "f": "belt",
-"r": "varies"
+"r": "varies",
+"a": "giant-belt"
 },
 "Berserker Axe": {
 "f": "greataxe",
-"r": "rare"
+"r": "rare",
+"a": "berserker-axe"
 },
 "Blanket": {
 "f": "bedroll",
-"r": "mundane"
+"r": "mundane",
+"a": "blanket"
 },
 "Block and tackle": {
 "f": "climbing-gear",
-"r": "mundane"
+"r": "mundane",
+"a": "block-and-tackle"
 },
 "Blowgun": {
 "f": "blowgun",
@@ -1073,7 +1093,8 @@
 },
 "Bolts": {
 "f": "arrows",
-"r": "mundane"
+"r": "mundane",
+"a": "bolts"
 },
 "Book": {
 "f": "book",
@@ -1090,7 +1111,8 @@
 },
 "Boots of Speed": {
 "f": "boots",
-"r": "rare"
+"r": "rare",
+"a": "boots-speed"
 },
 "Boots of Striding and Springing": {
 "f": "boots",
@@ -1103,7 +1125,8 @@
 },
 "Bottle, Glass": {
 "f": "bottle",
-"r": "mundane"
+"r": "mundane",
+"a": "glass-bottle"
 },
 "Bowl of Commanding Water Elementals": {
 "f": "elemental-vessel",
@@ -1120,7 +1143,8 @@
 },
 "Brass Horn of Valhalla": {
 "f": "horn",
-"r": "rare"
+"r": "rare",
+"a": "warrior-horns"
 },
 "Brazier of Commanding Fire Elementals": {
 "f": "elemental-vessel",
@@ -1133,11 +1157,13 @@
 },
 "Brewer's Supplies": {
 "f": "alchemy-set",
-"r": "mundane"
+"r": "mundane",
+"a": "brewers-supplies"
 },
 "Bronze Horn of Valhalla": {
 "f": "horn",
-"r": "very-rare"
+"r": "very-rare",
+"a": "warrior-horns"
 },
 "Brooch of Shielding": {
 "f": "amulet",
@@ -1150,15 +1176,18 @@
 },
 "Bucket": {
 "f": "barrel",
-"r": "mundane"
+"r": "mundane",
+"a": "bucket"
 },
 "Bullets, Firearm": {
 "f": "shot",
-"r": "mundane"
+"r": "mundane",
+"a": "firearm-bullets"
 },
 "Bullets, Sling": {
 "f": "shot",
-"r": "mundane"
+"r": "mundane",
+"a": "sling-bullets"
 },
 "Burglar's Pack": {
 "f": "backpack",
@@ -1166,7 +1195,8 @@
 },
 "Calligrapher's Supplies": {
 "f": "quill",
-"r": "mundane"
+"r": "mundane",
+"a": "calligraphers-supplies"
 },
 "Caltrops": {
 "f": "caltrops",
@@ -1186,7 +1216,8 @@
 },
 "Carpenter's Tools": {
 "f": "artisan-tools",
-"r": "mundane"
+"r": "mundane",
+"a": "carpenters-tools"
 },
 "Carpet of Flying": {
 "f": "carpet",
@@ -1195,15 +1226,18 @@
 },
 "Cartographer's Tools": {
 "f": "map",
-"r": "mundane"
+"r": "mundane",
+"a": "cartographers-tools"
 },
 "Case, Crossbow Bolt": {
 "f": "quiver",
-"r": "mundane"
+"r": "mundane",
+"a": "bolt-case"
 },
 "Case, Map or Scroll": {
 "f": "quiver",
-"r": "mundane"
+"r": "mundane",
+"a": "map-case"
 },
 "Censer of Controlling Air Elementals": {
 "f": "elemental-vessel",
@@ -1212,15 +1246,18 @@
 },
 "Chain": {
 "f": "shackles",
-"r": "mundane"
+"r": "mundane",
+"a": "chain"
 },
 "Chain Mail": {
 "f": "mail",
-"r": "mundane"
+"r": "mundane",
+"a": "chain-mail"
 },
 "Chain Shirt": {
 "f": "mail",
-"r": "mundane"
+"r": "mundane",
+"a": "chain-shirt"
 },
 "Chest": {
 "f": "chest",
@@ -1244,32 +1281,39 @@
 },
 "Cloak of Displacement": {
 "f": "cloak",
-"r": "rare"
+"r": "rare",
+"a": "cloak-displacement"
 },
 "Cloak of Elvenkind": {
 "f": "cloak",
-"r": "uncommon"
+"r": "uncommon",
+"a": "cloak-elven"
 },
 "Cloak of Protection": {
 "f": "cloak",
-"r": "uncommon"
+"r": "uncommon",
+"a": "cloak-protection"
 },
 "Cloak of the Bat": {
 "f": "cloak",
-"r": "rare"
+"r": "rare",
+"a": "cloak-bat"
 },
 "Cloak of the Manta Ray": {
 "f": "cloak",
 "r": "uncommon",
-"m": "wave"
+"m": "wave",
+"a": "cloak-manta"
 },
 "Clothes, Fine": {
 "f": "robe",
-"r": "mundane"
+"r": "mundane",
+"a": "fine-clothes"
 },
 "Clothes, Traveler's": {
 "f": "robe",
-"r": "mundane"
+"r": "mundane",
+"a": "travelers-clothes"
 },
 "Club": {
 "f": "club",
@@ -1277,11 +1321,13 @@
 },
 "Cobbler's Tools": {
 "f": "artisan-tools",
-"r": "mundane"
+"r": "mundane",
+"a": "cobblers-tools"
 },
 "Component Pouch": {
 "f": "bag",
-"r": "mundane"
+"r": "mundane",
+"a": "component-pouch"
 },
 "Cook's Utensils": {
 "f": "cookware",
@@ -1289,7 +1335,8 @@
 },
 "Costume": {
 "f": "robe",
-"r": "mundane"
+"r": "mundane",
+"a": "costume"
 },
 "Crowbar": {
 "f": "crowbar",
@@ -1297,7 +1344,8 @@
 },
 "Crystal": {
 "f": "crystal-ball",
-"r": "mundane"
+"r": "mundane",
+"a": "arcane-crystal"
 },
 "Crystal Ball": {
 "f": "crystal-ball",
@@ -1320,11 +1368,13 @@
 },
 "Cube of Force": {
 "f": "cube",
-"r": "rare"
+"r": "rare",
+"a": "force-cube"
 },
 "Cubic Gate": {
 "f": "cube",
-"r": "legendary"
+"r": "legendary",
+"a": "gate-cube"
 },
 "Dagger": {
 "f": "dagger",
@@ -1333,11 +1383,13 @@
 "Dagger of Venom": {
 "f": "dagger",
 "r": "rare",
-"m": "venom"
+"m": "venom",
+"a": "venom-dagger"
 },
 "Dancing Sword": {
 "f": "sword",
-"r": "very-rare"
+"r": "very-rare",
+"a": "dancing-sword"
 },
 "Dart": {
 "f": "dart",
@@ -1346,25 +1398,30 @@
 "Decanter of Endless Water": {
 "f": "bottle",
 "r": "uncommon",
-"m": "wave"
+"m": "wave",
+"a": "water-decanter"
 },
 "Deck of Illusions": {
 "f": "deck",
-"r": "uncommon"
+"r": "uncommon",
+"a": "illusion-deck"
 },
 "Defender": {
 "f": "sword",
 "r": "legendary",
-"m": "holy"
+"m": "holy",
+"a": "defender-blade"
 },
 "Demon Armor": {
 "f": "plate-armor",
 "r": "very-rare",
-"m": "shadow"
+"m": "shadow",
+"a": "demon-plate"
 },
 "Dice": {
 "f": "gaming-set",
-"r": "mundane"
+"r": "mundane",
+"a": "dice-set"
 },
 "Dimensional Shackles": {
 "f": "shackles",
@@ -1376,23 +1433,28 @@
 },
 "Disguise Kit": {
 "f": "kit",
-"r": "mundane"
+"r": "mundane",
+"a": "disguise-kit"
 },
 "Dragon Orb": {
 "f": "crystal-ball",
-"r": "artifact"
+"r": "artifact",
+"a": "dragon-orb"
 },
 "Dragon Scale Mail": {
 "f": "scale-mail",
-"r": "very-rare"
+"r": "very-rare",
+"a": "dragon-scale"
 },
 "Dragon Slayer": {
 "f": "sword",
-"r": "rare"
+"r": "rare",
+"a": "dragon-slayer-blade"
 },
 "Dragonchess": {
 "f": "gaming-set",
-"r": "mundane"
+"r": "mundane",
+"a": "strategy-board"
 },
 "Drum": {
 "f": "drum",
@@ -1400,7 +1462,8 @@
 },
 "Dulcimer": {
 "f": "string-instrument",
-"r": "mundane"
+"r": "mundane",
+"a": "dulcimer"
 },
 "Dungeoneer's Pack": {
 "f": "backpack",
@@ -1420,11 +1483,13 @@
 },
 "Dwarven Plate": {
 "f": "plate-armor",
-"r": "very-rare"
+"r": "very-rare",
+"a": "dwarven-plate"
 },
 "Dwarven Thrower": {
 "f": "hammer",
-"r": "very-rare"
+"r": "very-rare",
+"a": "thrower-hammer"
 },
 "Efficient Quiver": {
 "f": "quiver",
@@ -1433,7 +1498,8 @@
 "Efreeti Bottle": {
 "f": "bottle",
 "r": "very-rare",
-"m": "flame"
+"m": "flame",
+"a": "fire-bottle"
 },
 "Elemental Gem": {
 "f": "gem",
@@ -1441,11 +1507,13 @@
 },
 "Elven Chain": {
 "f": "mail",
-"r": "rare"
+"r": "rare",
+"a": "elven-chain"
 },
 "Emblem": {
 "f": "holy-symbol",
-"r": "mundane"
+"r": "mundane",
+"a": "emblem"
 },
 "Entertainer's Pack": {
 "f": "backpack",
@@ -1453,7 +1521,8 @@
 },
 "Eversmoking Bottle": {
 "f": "bottle",
-"r": "uncommon"
+"r": "uncommon",
+"a": "smoke-bottle"
 },
 "Explorer's Pack": {
 "f": "backpack",
@@ -1481,7 +1550,8 @@
 },
 "Figurine of Wondrous Power": {
 "f": "figurine",
-"r": "varies"
+"r": "varies",
+"a": "figurine-animal"
 },
 "Flail": {
 "f": "flail",
@@ -1490,7 +1560,8 @@
 "Flame Tongue": {
 "f": "sword",
 "r": "rare",
-"m": "flame"
+"m": "flame",
+"a": "flame-blade"
 },
 "Flask": {
 "f": "flask",
@@ -1498,7 +1569,8 @@
 },
 "Flute": {
 "f": "wind-instrument",
-"r": "mundane"
+"r": "mundane",
+"a": "flute"
 },
 "Folding Boat": {
 "f": "boat",
@@ -1506,16 +1578,19 @@
 },
 "Forgery Kit": {
 "f": "kit",
-"r": "mundane"
+"r": "mundane",
+"a": "forgery-kit"
 },
 "Frost Brand": {
 "f": "sword",
 "r": "very-rare",
-"m": "frost"
+"m": "frost",
+"a": "frost-blade"
 },
 "Gauntlets of Ogre Power": {
 "f": "gloves",
-"r": "uncommon"
+"r": "uncommon",
+"a": "ogre-gauntlets"
 },
 "Gem of Brightness": {
 "f": "gem",
@@ -1528,19 +1603,23 @@
 },
 "Giant Slayer": {
 "f": "greataxe",
-"r": "rare"
+"r": "rare",
+"a": "giant-slayer-axe"
 },
 "Glaive": {
 "f": "polearm",
-"r": "mundane"
+"r": "mundane",
+"a": "glaive"
 },
 "Glamoured Studded Leather": {
 "f": "leather-armor",
-"r": "rare"
+"r": "rare",
+"a": "studded-leather"
 },
 "Glassblower's Tools": {
 "f": "alchemy-set",
-"r": "mundane"
+"r": "mundane",
+"a": "glassblowers-tools"
 },
 "Gloves of Missile Snaring": {
 "f": "gloves",
@@ -1557,7 +1636,8 @@
 },
 "Grappling Hook": {
 "f": "climbing-gear",
-"r": "mundane"
+"r": "mundane",
+"a": "grappling-hook"
 },
 "Greataxe": {
 "f": "greataxe",
@@ -1565,7 +1645,8 @@
 },
 "Greatclub": {
 "f": "club",
-"r": "mundane"
+"r": "mundane",
+"a": "greatclub"
 },
 "Greatsword": {
 "f": "greatsword",
@@ -1573,28 +1654,34 @@
 },
 "Halberd": {
 "f": "polearm",
-"r": "mundane"
+"r": "mundane",
+"a": "halberd"
 },
 "Half-Plate Armor": {
 "f": "breastplate",
-"r": "mundane"
+"r": "mundane",
+"a": "half-plate"
 },
 "Hammer of Thunderbolts": {
 "f": "maul",
 "r": "legendary",
-"m": "bolt"
+"m": "bolt",
+"a": "thunder-maul"
 },
 "Hand Crossbow": {
 "f": "crossbow",
-"r": "mundane"
+"r": "mundane",
+"a": "hand-crossbow"
 },
 "Handaxe": {
 "f": "axe",
-"r": "mundane"
+"r": "mundane",
+"a": "handaxe"
 },
 "Handy Haversack": {
 "f": "bag",
-"r": "rare"
+"r": "rare",
+"a": "bag-of-holding"
 },
 "Hat of Disguise": {
 "f": "hat",
@@ -1606,15 +1693,18 @@
 },
 "Healer's Kit": {
 "f": "kit",
-"r": "mundane"
+"r": "mundane",
+"a": "healers-kit"
 },
 "Heavy Crossbow": {
 "f": "crossbow",
-"r": "mundane"
+"r": "mundane",
+"a": "heavy-crossbow"
 },
 "Helm of Brilliance": {
 "f": "helm",
-"r": "very-rare"
+"r": "very-rare",
+"a": "brilliance-helm"
 },
 "Helm of Comprehending Languages": {
 "f": "helm",
@@ -1631,7 +1721,8 @@
 },
 "Herbalism Kit": {
 "f": "kit",
-"r": "mundane"
+"r": "mundane",
+"a": "herbalism-kit"
 },
 "Hide Armor": {
 "f": "hide-armor",
@@ -1640,11 +1731,13 @@
 "Holy Avenger": {
 "f": "sword",
 "r": "legendary",
-"m": "holy"
+"m": "holy",
+"a": "holy-blade"
 },
 "Holy Water": {
 "f": "flask",
-"r": "mundane"
+"r": "mundane",
+"a": "holy-water"
 },
 "Horn": {
 "f": "horn",
@@ -1652,40 +1745,49 @@
 },
 "Horn of Blasting": {
 "f": "horn",
-"r": "rare"
+"r": "rare",
+"a": "horn-blasting"
 },
 "Horseshoes of a Zephyr": {
 "f": "horseshoes",
 "r": "very-rare",
-"m": "wind"
+"m": "wind",
+"a": "horseshoes-pair"
 },
 "Horseshoes of Speed": {
 "f": "horseshoes",
-"r": "rare"
+"r": "rare",
+"a": "horseshoes-pair"
 },
 "Hunting Trap": {
 "f": "trap",
-"r": "mundane"
+"r": "mundane",
+"a": "hunting-trap"
 },
 "Immovable Rod": {
 "f": "rod",
-"r": "uncommon"
+"r": "uncommon",
+"a": "immovable-rod"
 },
 "Ink": {
 "f": "quill",
-"r": "mundane"
+"r": "mundane",
+"a": "ink-bottle"
 },
 "Ink Pen": {
 "f": "quill",
-"r": "mundane"
+"r": "mundane",
+"a": "ink-pen"
 },
 "Instant Fortress": {
 "f": "cube",
-"r": "rare"
+"r": "rare",
+"a": "tiny-fortress"
 },
 "Ioun Stone": {
 "f": "gem",
-"r": "varies"
+"r": "varies",
+"a": "ioun-stones"
 },
 "Iron Bands": {
 "f": "shackles",
@@ -1693,36 +1795,44 @@
 },
 "Iron Flask": {
 "f": "bottle",
-"r": "legendary"
+"r": "legendary",
+"a": "iron-flask"
 },
 "Iron Horn of Valhalla": {
 "f": "horn",
-"r": "legendary"
+"r": "legendary",
+"a": "warrior-horns"
 },
 "Javelin": {
 "f": "spear",
-"r": "mundane"
+"r": "mundane",
+"a": "javelin"
 },
 "Javelin of Lightning": {
 "f": "spear",
 "r": "uncommon",
-"m": "bolt"
+"m": "bolt",
+"a": "lightning-javelin"
 },
 "Jeweler's Tools": {
 "f": "artisan-tools",
-"r": "mundane"
+"r": "mundane",
+"a": "jewelers-tools"
 },
 "Jug": {
 "f": "barrel",
-"r": "mundane"
+"r": "mundane",
+"a": "jug"
 },
 "Ladder": {
 "f": "pole",
-"r": "mundane"
+"r": "mundane",
+"a": "wooden-ladder"
 },
 "Lamp": {
 "f": "lantern",
-"r": "mundane"
+"r": "mundane",
+"a": "lamp"
 },
 "Lance": {
 "f": "lance",
@@ -1735,11 +1845,13 @@
 },
 "Lantern, Bullseye": {
 "f": "lantern",
-"r": "mundane"
+"r": "mundane",
+"a": "bullseye-lantern"
 },
 "Lantern, Hooded": {
 "f": "lantern",
-"r": "mundane"
+"r": "mundane",
+"a": "hooded-lantern"
 },
 "Leather Armor": {
 "f": "leather-armor",
@@ -1747,39 +1859,48 @@
 },
 "Leatherworker's Tools": {
 "f": "artisan-tools",
-"r": "mundane"
+"r": "mundane",
+"a": "leatherworkers-tools"
 },
 "Light Crossbow": {
 "f": "crossbow",
-"r": "mundane"
+"r": "mundane",
+"a": "light-crossbow"
 },
 "Light Hammer": {
 "f": "hammer",
-"r": "mundane"
+"r": "mundane",
+"a": "light-hammer"
 },
 "Lock": {
 "f": "chest",
-"r": "mundane"
+"r": "mundane",
+"a": "lock"
 },
 "Longbow": {
 "f": "bow",
-"r": "mundane"
+"r": "mundane",
+"a": "longbow"
 },
 "Longsword": {
 "f": "sword",
-"r": "mundane"
+"r": "mundane",
+"a": "longsword"
 },
 "Luck Blade": {
 "f": "sword",
-"r": "legendary"
+"r": "legendary",
+"a": "luck-blade"
 },
 "Lute": {
 "f": "string-instrument",
-"r": "mundane"
+"r": "mundane",
+"a": "lute"
 },
 "Lyre": {
 "f": "string-instrument",
-"r": "mundane"
+"r": "mundane",
+"a": "lyre"
 },
 "Mace": {
 "f": "mace",
@@ -1788,24 +1909,29 @@
 "Mace of Disruption": {
 "f": "mace",
 "r": "rare",
-"m": "holy"
+"m": "holy",
+"a": "disruption-mace"
 },
 "Mace of Smiting": {
 "f": "mace",
-"r": "rare"
+"r": "rare",
+"a": "smiting-mace"
 },
 "Mace of Terror": {
 "f": "mace",
 "r": "rare",
-"m": "shadow"
+"m": "shadow",
+"a": "terror-mace"
 },
 "Magnifying Glass": {
 "f": "spyglass",
-"r": "mundane"
+"r": "mundane",
+"a": "magnifying-glass"
 },
 "Manacles": {
 "f": "shackles",
-"r": "mundane"
+"r": "mundane",
+"a": "manacles"
 },
 "Mantle of Spell Resistance": {
 "f": "cloak",
@@ -1813,19 +1939,23 @@
 },
 "Manual of Bodily Health": {
 "f": "book",
-"r": "very-rare"
+"r": "very-rare",
+"a": "tome"
 },
 "Manual of Gainful Exercise": {
 "f": "book",
-"r": "very-rare"
+"r": "very-rare",
+"a": "tome"
 },
 "Manual of Golems": {
 "f": "book",
-"r": "very-rare"
+"r": "very-rare",
+"a": "tome"
 },
 "Manual of Quickness of Action": {
 "f": "book",
-"r": "very-rare"
+"r": "very-rare",
+"a": "tome"
 },
 "Map": {
 "f": "map",
@@ -1833,11 +1963,13 @@
 },
 "Marvelous Pigments": {
 "f": "jar",
-"r": "very-rare"
+"r": "very-rare",
+"a": "pigments"
 },
 "Mason's Tools": {
 "f": "artisan-tools",
-"r": "mundane"
+"r": "mundane",
+"a": "masons-tools"
 },
 "Maul": {
 "f": "maul",
@@ -1853,11 +1985,13 @@
 },
 "Mirror of Life Trapping": {
 "f": "mirror",
-"r": "very-rare"
+"r": "very-rare",
+"a": "life-trap-mirror"
 },
 "Mithral Armor": {
 "f": "mail",
-"r": "uncommon"
+"r": "uncommon",
+"a": "mithral-mail"
 },
 "Morningstar": {
 "f": "morningstar",
@@ -1869,66 +2003,81 @@
 },
 "Mysterious Deck": {
 "f": "deck",
-"r": "legendary"
+"r": "legendary",
+"a": "fate-deck"
 },
 "Navigator's Tools": {
 "f": "map",
-"r": "mundane"
+"r": "mundane",
+"a": "navigators-tools"
 },
 "Necklace of Adaptation": {
 "f": "amulet",
-"r": "uncommon"
+"r": "uncommon",
+"a": "necklace-adaptation"
 },
 "Necklace of Fireballs": {
 "f": "amulet",
 "r": "rare",
-"m": "flame"
+"m": "flame",
+"a": "fireball-necklace"
 },
 "Necklace of Prayer Beads": {
 "f": "amulet",
 "r": "rare",
-"m": "holy"
+"m": "holy",
+"a": "prayer-beads"
 },
 "Needles": {
 "f": "dart",
-"r": "mundane"
+"r": "mundane",
+"a": "blowgun-needles"
 },
 "Net": {
 "f": "trap",
-"r": "mundane"
+"r": "mundane",
+"a": "net"
 },
 "Nine Lives Stealer": {
 "f": "sword",
 "r": "very-rare",
-"m": "shadow"
+"m": "shadow",
+"a": "soul-blade"
 },
 "Oathbow": {
 "f": "bow",
-"r": "very-rare"
+"r": "very-rare",
+"a": "oath-bow"
 },
 "Oil": {
 "f": "flask",
-"r": "mundane"
+"r": "mundane",
+"a": "oil-flask"
 },
 "Oil of Etherealness": {
 "f": "flask",
-"r": "rare"
+"r": "rare",
+"a": "oil-etherealness"
 },
 "Oil of Sharpness": {
 "f": "flask",
-"r": "very-rare"
+"r": "very-rare",
+"a": "oil-sharpness"
 },
 "Oil of Slipperiness": {
 "f": "flask",
-"r": "uncommon"
+"r": "uncommon",
+"a": "oil-slipperiness"
 },
 "Orb": {
 "f": "crystal-ball",
-"r": "mundane"
+"r": "mundane",
+"a": "arcane-orb"
 },
 "Padded Armor": {
 "f": "leather-armor",
-"r": "mundane"
+"r": "mundane",
+"a": "padded-armor"
 },
 "Painter's Supplies": {
 "f": "paints",
@@ -1936,15 +2085,18 @@
 },
 "Pan flute": {
 "f": "wind-instrument",
-"r": "mundane"
+"r": "mundane",
+"a": "pan-flute"
 },
 "Paper": {
 "f": "scroll",
-"r": "mundane"
+"r": "mundane",
+"a": "parchment"
 },
 "Parchment": {
 "f": "scroll",
-"r": "mundane"
+"r": "mundane",
+"a": "parchment"
 },
 "Pearl of Power": {
 "f": "gem",
@@ -1952,7 +2104,8 @@
 },
 "Perfume": {
 "f": "flask",
-"r": "mundane"
+"r": "mundane",
+"a": "perfume"
 },
 "Periapt of Health": {
 "f": "amulet",
@@ -1970,11 +2123,13 @@
 "Philter of Love": {
 "f": "potion",
 "r": "uncommon",
-"c": "#E07AA8"
+"c": "#E07AA8",
+"a": "love-philter"
 },
 "Pike": {
 "f": "spear",
-"r": "mundane"
+"r": "mundane",
+"a": "pike"
 },
 "Pipes of Haunting": {
 "f": "pipes",
@@ -1995,19 +2150,23 @@
 },
 "Plate Armor of Etherealness": {
 "f": "plate-armor",
-"r": "legendary"
+"r": "legendary",
+"a": "ethereal-plate"
 },
 "Playing Cards": {
 "f": "deck",
-"r": "mundane"
+"r": "mundane",
+"a": "playing-cards"
 },
 "Poison, Basic": {
 "f": "flask",
-"r": "mundane"
+"r": "mundane",
+"a": "poison-vial"
 },
 "Poisoner's Kit": {
 "f": "kit",
-"r": "mundane"
+"r": "mundane",
+"a": "poisoners-kit"
 },
 "Pole": {
 "f": "pole",
@@ -2019,115 +2178,137 @@
 },
 "Pot, Iron": {
 "f": "cookware",
-"r": "mundane"
+"r": "mundane",
+"a": "iron-pot"
 },
 "Potion of Animal Friendship": {
 "f": "potion",
 "r": "uncommon",
-"c": "#8A6A3A"
+"c": "#8A6A3A",
+"a": "potion-animal-friendship"
 },
 "Potion of Clairvoyance": {
 "f": "potion",
 "r": "rare",
 "m": "eye",
-"c": "#4A8FC8"
+"c": "#4A8FC8",
+"a": "potion-mind"
 },
 "Potion of Climbing": {
 "f": "potion",
 "r": "common",
-"c": "#9A8A6A"
+"c": "#9A8A6A",
+"a": "potion-climbing"
 },
 "Potion of Diminution": {
 "f": "potion",
 "r": "rare",
-"c": "#7AC8C0"
+"c": "#7AC8C0",
+"a": "potion-growth"
 },
 "Potion of Flying": {
 "f": "potion",
 "r": "very-rare",
 "m": "wind",
-"c": "#E8E8F0"
+"c": "#E8E8F0",
+"a": "potion-flying"
 },
 "Potion of Gaseous Form": {
 "f": "potion",
 "r": "rare",
-"c": "#B8C0C8"
+"c": "#B8C0C8",
+"a": "potion-gaseous-form"
 },
 "Potion of Giant Strength": {
 "f": "potion",
 "r": "varies",
-"c": "#B0702A"
+"c": "#B0702A",
+"a": "potion-giant-strength"
 },
 "Potion of Greater Healing": {
 "f": "potion",
 "r": "uncommon",
-"c": "#C8302C"
+"c": "#C8302C",
+"a": "greater-healing"
 },
 "Potion of Growth": {
 "f": "potion",
 "r": "uncommon",
-"c": "#D86A2A"
+"c": "#D86A2A",
+"a": "potion-growth"
 },
 "Potion of Healing": {
 "f": "potion",
 "r": "common",
-"c": "#C8302C"
+"c": "#C8302C",
+"a": "healing-potion"
 },
 "Potion of Heroism": {
 "f": "potion",
 "r": "rare",
-"c": "#3F6AC8"
+"c": "#3F6AC8",
+"a": "potion-heroism"
 },
 "Potion of Invisibility": {
 "f": "potion",
 "r": "rare",
-"c": "#D8E8F0"
+"c": "#D8E8F0",
+"a": "potion-invisibility"
 },
 "Potion of Mind Reading": {
 "f": "potion",
 "r": "rare",
 "m": "eye",
-"c": "#9A55C8"
+"c": "#9A55C8",
+"a": "potion-mind"
 },
 "Potion of Poison": {
 "f": "potion",
 "r": "uncommon",
 "m": "venom",
-"c": "#5E9A3A"
+"c": "#5E9A3A",
+"a": "poison-vial"
 },
 "Potion of Resistance": {
 "f": "potion",
 "r": "uncommon",
-"c": "#8A8A8A"
+"c": "#8A8A8A",
+"a": "potion-resistance"
 },
 "Potion of Speed": {
 "f": "potion",
 "r": "very-rare",
-"c": "#E8C83A"
+"c": "#E8C83A",
+"a": "potion-speed"
 },
 "Potion of Superior Healing": {
 "f": "potion",
 "r": "rare",
-"c": "#C8302C"
+"c": "#C8302C",
+"a": "superior-healing"
 },
 "Potion of Supreme Healing": {
 "f": "potion",
 "r": "very-rare",
-"c": "#C8302C"
+"c": "#C8302C",
+"a": "supreme-healing"
 },
 "Potion of Water Breathing": {
 "f": "potion",
 "r": "uncommon",
 "m": "wave",
-"c": "#3A8AA8"
+"c": "#3A8AA8",
+"a": "potion-water-breathing"
 },
 "Potter's Tools": {
 "f": "artisan-tools",
-"r": "mundane"
+"r": "mundane",
+"a": "potters-tools"
 },
 "Pouch": {
 "f": "bag",
-"r": "mundane"
+"r": "mundane",
+"a": "pouch"
 },
 "Priest's Pack": {
 "f": "backpack",
@@ -2143,7 +2324,8 @@
 },
 "Ram, Portable": {
 "f": "crowbar",
-"r": "mundane"
+"r": "mundane",
+"a": "portable-ram"
 },
 "Rapier": {
 "f": "rapier",
@@ -2155,11 +2337,13 @@
 },
 "Reliquary": {
 "f": "holy-symbol",
-"r": "mundane"
+"r": "mundane",
+"a": "reliquary-focus"
 },
 "Ring Mail": {
 "f": "mail",
-"r": "mundane"
+"r": "mundane",
+"a": "ring-mail"
 },
 "Ring of Animal Influence": {
 "f": "ring",
@@ -2167,11 +2351,13 @@
 },
 "Ring of Djinni Summoning": {
 "f": "ring",
-"r": "legendary"
+"r": "legendary",
+"a": "ring-elemental"
 },
 "Ring of Elemental Command": {
 "f": "ring",
-"r": "legendary"
+"r": "legendary",
+"a": "ring-elemental"
 },
 "Ring of Evasion": {
 "f": "ring",
@@ -2188,7 +2374,8 @@
 },
 "Ring of Invisibility": {
 "f": "ring",
-"r": "legendary"
+"r": "legendary",
+"a": "ring-invisibility"
 },
 "Ring of Jumping": {
 "f": "ring",
@@ -2201,11 +2388,13 @@
 },
 "Ring of Protection": {
 "f": "ring",
-"r": "rare"
+"r": "rare",
+"a": "ring-protection"
 },
 "Ring of Regeneration": {
 "f": "ring",
-"r": "very-rare"
+"r": "very-rare",
+"a": "ring-regeneration"
 },
 "Ring of Resistance": {
 "f": "ring",
@@ -2214,11 +2403,13 @@
 "Ring of Shooting Stars": {
 "f": "ring",
 "r": "very-rare",
-"m": "bolt"
+"m": "bolt",
+"a": "ring-shooting-stars"
 },
 "Ring of Spell Storing": {
 "f": "ring",
-"r": "rare"
+"r": "rare",
+"a": "ring-spell-storing"
 },
 "Ring of Spell Turning": {
 "f": "ring",
@@ -2235,21 +2426,25 @@
 },
 "Ring of the Ram": {
 "f": "ring",
-"r": "rare"
+"r": "rare",
+"a": "ring-ram"
 },
 "Ring of Three Wishes": {
 "f": "ring",
-"r": "legendary"
+"r": "legendary",
+"a": "ring-three-wishes"
 },
 "Ring of Warmth": {
 "f": "ring",
 "r": "uncommon",
-"m": "frost"
+"m": "frost",
+"a": "ring-warmth"
 },
 "Ring of Water Walking": {
 "f": "ring",
 "r": "uncommon",
-"m": "wave"
+"m": "wave",
+"a": "ring-water-walking"
 },
 "Ring of X-ray Vision": {
 "f": "ring",
@@ -2262,32 +2457,39 @@
 "Robe of Eyes": {
 "f": "robe",
 "r": "rare",
-"m": "eye"
+"m": "eye",
+"a": "eye-robe"
 },
 "Robe of Scintillating Colors": {
 "f": "robe",
-"r": "very-rare"
+"r": "very-rare",
+"a": "prism-robe"
 },
 "Robe of Stars": {
 "f": "robe",
 "r": "very-rare",
-"m": "star"
+"m": "star",
+"a": "star-robe"
 },
 "Robe of the Archmagi": {
 "f": "robe",
-"r": "legendary"
+"r": "legendary",
+"a": "archmage-robe"
 },
 "Robe of Useful Items": {
 "f": "robe",
-"r": "uncommon"
+"r": "uncommon",
+"a": "useful-robe"
 },
 "Rod": {
 "f": "rod",
-"r": "mundane"
+"r": "mundane",
+"a": "arcane-rod"
 },
 "Rod of Absorption": {
 "f": "rod",
-"r": "very-rare"
+"r": "very-rare",
+"a": "rod-absorption"
 },
 "Rod of Alertness": {
 "f": "rod",
@@ -2295,11 +2497,13 @@
 },
 "Rod of Lordly Might": {
 "f": "rod",
-"r": "legendary"
+"r": "legendary",
+"a": "rod-lordly-might"
 },
 "Rod of Rulership": {
 "f": "rod",
-"r": "rare"
+"r": "rare",
+"a": "rod-rulership"
 },
 "Rod of Security": {
 "f": "rod",
@@ -2319,7 +2523,8 @@
 },
 "Sack": {
 "f": "bag",
-"r": "mundane"
+"r": "mundane",
+"a": "sack"
 },
 "Scale Mail": {
 "f": "scale-mail",
@@ -2339,11 +2544,13 @@
 },
 "Scimitar of Speed": {
 "f": "scimitar",
-"r": "very-rare"
+"r": "very-rare",
+"a": "speed-scimitar"
 },
 "Shawm": {
 "f": "wind-instrument",
-"r": "mundane"
+"r": "mundane",
+"a": "shawm"
 },
 "Shield": {
 "f": "shield",
@@ -2370,15 +2577,18 @@
 },
 "Shortbow": {
 "f": "bow",
-"r": "mundane"
+"r": "mundane",
+"a": "shortbow"
 },
 "Shortsword": {
 "f": "sword",
-"r": "mundane"
+"r": "mundane",
+"a": "shortsword"
 },
 "Shovel": {
 "f": "crowbar",
-"r": "mundane"
+"r": "mundane",
+"a": "shovel"
 },
 "Sickle": {
 "f": "sickle",
@@ -2386,11 +2596,13 @@
 },
 "Signal Whistle": {
 "f": "horn",
-"r": "mundane"
+"r": "mundane",
+"a": "signal-whistle"
 },
 "Silver Horn of Valhalla": {
 "f": "horn",
-"r": "rare"
+"r": "rare",
+"a": "warrior-horns"
 },
 "Sling": {
 "f": "sling",
@@ -2398,15 +2610,18 @@
 },
 "Slippers of Spider Climbing": {
 "f": "boots",
-"r": "uncommon"
+"r": "uncommon",
+"a": "spider-slippers"
 },
 "Smith's Tools": {
 "f": "artisan-tools",
-"r": "mundane"
+"r": "mundane",
+"a": "smiths-tools"
 },
 "Sovereign Glue": {
 "f": "jar",
-"r": "legendary"
+"r": "legendary",
+"a": "glue-solvent"
 },
 "Spear": {
 "f": "spear",
@@ -2426,27 +2641,33 @@
 },
 "Spellbook": {
 "f": "book",
-"r": "mundane"
+"r": "mundane",
+"a": "spellbook"
 },
 "Spellguard Shield": {
 "f": "shield",
-"r": "very-rare"
+"r": "very-rare",
+"a": "spellguard-shield"
 },
 "Sphere of Annihilation": {
 "f": "crystal-ball",
-"r": "legendary"
+"r": "legendary",
+"a": "void-sphere"
 },
 "Spikes, Iron": {
 "f": "caltrops",
-"r": "mundane"
+"r": "mundane",
+"a": "iron-spikes"
 },
 "Splint Armor": {
 "f": "plate-armor",
-"r": "mundane"
+"r": "mundane",
+"a": "splint-armor"
 },
 "Sprig of Mistletoe": {
 "f": "holy-symbol",
-"r": "mundane"
+"r": "mundane",
+"a": "mistletoe"
 },
 "Spyglass": {
 "f": "spyglass",
@@ -2454,59 +2675,72 @@
 },
 "Staff": {
 "f": "staff",
-"r": "mundane"
+"r": "mundane",
+"a": "wooden-staff"
 },
 "Staff of Charming": {
 "f": "staff",
-"r": "rare"
+"r": "rare",
+"a": "staff-charming"
 },
 "Staff of Fire": {
 "f": "staff",
 "r": "very-rare",
-"m": "flame"
+"m": "flame",
+"a": "staff-fire"
 },
 "Staff of Frost": {
 "f": "staff",
 "r": "very-rare",
-"m": "frost"
+"m": "frost",
+"a": "staff-frost"
 },
 "Staff of Healing": {
 "f": "staff",
-"r": "rare"
+"r": "rare",
+"a": "staff-healing"
 },
 "Staff of Power": {
 "f": "staff",
-"r": "very-rare"
+"r": "very-rare",
+"a": "staff-power"
 },
 "Staff of Striking": {
 "f": "staff",
-"r": "very-rare"
+"r": "very-rare",
+"a": "staff-striking"
 },
 "Staff of Swarming Insects": {
 "f": "staff",
-"r": "rare"
+"r": "rare",
+"a": "staff-insects"
 },
 "Staff of the Magi": {
 "f": "staff",
-"r": "legendary"
+"r": "legendary",
+"a": "staff-archmage"
 },
 "Staff of the Python": {
 "f": "staff",
-"r": "uncommon"
+"r": "uncommon",
+"a": "staff-python"
 },
 "Staff of the Woodlands": {
 "f": "staff",
-"r": "rare"
+"r": "rare",
+"a": "staff-woodlands"
 },
 "Staff of Thunder and Lightning": {
 "f": "staff",
 "r": "very-rare",
-"m": "bolt"
+"m": "bolt",
+"a": "staff-storm"
 },
 "Staff of Withering": {
 "f": "staff",
 "r": "rare",
-"m": "shadow"
+"m": "shadow",
+"a": "staff-withering"
 },
 "Stone of Controlling Earth Elementals": {
 "f": "elemental-vessel",
@@ -2524,25 +2758,30 @@
 },
 "Studded Leather Armor": {
 "f": "leather-armor",
-"r": "mundane"
+"r": "mundane",
+"a": "studded-leather"
 },
 "Sun Blade": {
 "f": "sword",
 "r": "rare",
-"m": "holy"
+"m": "holy",
+"a": "sun-hilt"
 },
 "Sword of Life Stealing": {
 "f": "sword",
 "r": "rare",
-"m": "shadow"
+"m": "shadow",
+"a": "soul-blade"
 },
 "Sword of Sharpness": {
 "f": "sword",
-"r": "very-rare"
+"r": "very-rare",
+"a": "sharpness-blade"
 },
 "Sword of Wounding": {
 "f": "sword",
-"r": "rare"
+"r": "rare",
+"a": "wounding-blade"
 },
 "Talisman of Pure Good": {
 "f": "amulet",
@@ -2568,27 +2807,33 @@
 },
 "Three-Dragon Ante": {
 "f": "deck",
-"r": "mundane"
+"r": "mundane",
+"a": "playing-cards"
 },
 "Tinderbox": {
 "f": "kit",
-"r": "mundane"
+"r": "mundane",
+"a": "tinderbox"
 },
 "Tinker's Tools": {
 "f": "artisan-tools",
-"r": "mundane"
+"r": "mundane",
+"a": "tinkers-tools"
 },
 "Tome of Clear Thought": {
 "f": "book",
-"r": "very-rare"
+"r": "very-rare",
+"a": "tome"
 },
 "Tome of Leadership and Influence": {
 "f": "book",
-"r": "very-rare"
+"r": "very-rare",
+"a": "tome"
 },
 "Tome of Understanding": {
 "f": "book",
-"r": "very-rare"
+"r": "very-rare",
+"a": "tome"
 },
 "Torch": {
 "f": "torch",
@@ -2601,15 +2846,18 @@
 "Trident of Fish Command": {
 "f": "trident",
 "r": "uncommon",
-"m": "wave"
+"m": "wave",
+"a": "sea-trident"
 },
 "Universal Solvent": {
 "f": "jar",
-"r": "legendary"
+"r": "legendary",
+"a": "glue-solvent"
 },
 "Vial": {
 "f": "flask",
-"r": "mundane"
+"r": "mundane",
+"a": "empty-vial"
 },
 "Vicious Weapon": {
 "f": "sword",
@@ -2617,11 +2865,13 @@
 },
 "Viol": {
 "f": "string-instrument",
-"r": "mundane"
+"r": "mundane",
+"a": "viol"
 },
 "Vorpal Sword": {
 "f": "sword",
-"r": "legendary"
+"r": "legendary",
+"a": "vorpal-blade"
 },
 "Wand": {
 "f": "wand",
@@ -2643,12 +2893,14 @@
 "Wand of Fireballs": {
 "f": "wand",
 "r": "rare",
-"m": "flame"
+"m": "flame",
+"a": "wand-fireballs"
 },
 "Wand of Lightning Bolts": {
 "f": "wand",
 "r": "rare",
-"m": "bolt"
+"m": "bolt",
+"a": "wand-lightning"
 },
 "Wand of Magic Detection": {
 "f": "wand",
@@ -2657,7 +2909,8 @@
 },
 "Wand of Magic Missiles": {
 "f": "wand",
-"r": "uncommon"
+"r": "uncommon",
+"a": "wand-missiles"
 },
 "Wand of Paralysis": {
 "f": "wand",
@@ -2665,7 +2918,8 @@
 },
 "Wand of Polymorph": {
 "f": "wand",
-"r": "very-rare"
+"r": "very-rare",
+"a": "wand-polymorph"
 },
 "Wand of Secrets": {
 "f": "wand",
@@ -2674,25 +2928,30 @@
 "Wand of the War Mage +1": {
 "f": "wand",
 "r": "uncommon",
-"m": "plus1"
+"m": "plus1",
+"a": "wand-war-mage"
 },
 "Wand of the War Mage +2": {
 "f": "wand",
 "r": "rare",
-"m": "plus2"
+"m": "plus2",
+"a": "wand-war-mage"
 },
 "Wand of the War Mage +3": {
 "f": "wand",
 "r": "very-rare",
-"m": "plus3"
+"m": "plus3",
+"a": "wand-war-mage"
 },
 "Wand of Web": {
 "f": "wand",
-"r": "uncommon"
+"r": "uncommon",
+"a": "wand-web"
 },
 "Wand of Wonder": {
 "f": "wand",
-"r": "rare"
+"r": "rare",
+"a": "wand-wonder"
 },
 "War Pick": {
 "f": "war-pick",
@@ -2700,7 +2959,8 @@
 },
 "Warhammer": {
 "f": "hammer",
-"r": "mundane"
+"r": "mundane",
+"a": "warhammer"
 },
 "Waterskin": {
 "f": "waterskin",
@@ -2727,11 +2987,13 @@
 },
 "Weaver's Tools": {
 "f": "artisan-tools",
-"r": "mundane"
+"r": "mundane",
+"a": "weavers-tools"
 },
 "Well of Many Worlds": {
 "f": "portable-hole",
-"r": "legendary"
+"r": "legendary",
+"a": "planar-well"
 },
 "Whip": {
 "f": "whip",
@@ -2744,7 +3006,8 @@
 },
 "Winged Boots": {
 "f": "boots",
-"r": "uncommon"
+"r": "uncommon",
+"a": "winged-boots"
 },
 "Wings of Flying": {
 "f": "wings",
@@ -2753,11 +3016,13 @@
 },
 "Woodcarver's Tools": {
 "f": "artisan-tools",
-"r": "mundane"
+"r": "mundane",
+"a": "woodcarvers-tools"
 },
 "Yew Wand": {
 "f": "wand",
-"r": "mundane"
+"r": "mundane",
+"a": "yew-wand"
 }
 }
 }
