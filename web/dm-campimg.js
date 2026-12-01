@@ -9,19 +9,31 @@
 // failText, table() (the table showing), root, repaint()}. Texts: src/text/home.json "dm.campimg".
 (() => {
   window.DMCampImg = { init(o) {
-    const S = { tid: '', big: '', small: '', busy: false, ask: false, msg: '', bad: false };
+    const S = { tid: '', rec: null, at: 0, renew: false, big: '', small: '', busy: false, ask: false, msg: '', bad: false };
+    const TOKEN_AGE = 120000;   // a file token lasts about 3 minutes: older than this, a new one before the picture is drawn again (as board.js fileTokenAt)
     const MAX = 10 * 1024 * 1024, EDGE = 1600;
     // the picture of the table showing (the records API: table_pics' rule lets its DM and the seated co-DM read it)
     async function load(){
-      const t = o.table(); S.tid = t ? t.id : ''; S.big = S.small = ''; S.ask = false; S.msg = '';
+      const t = o.table(); S.tid = t ? t.id : ''; S.rec = null; S.big = S.small = ''; S.ask = false; S.msg = '';
       if (!t) return o.repaint();
       try {
         const l = await o.pb.collection('table_pics').getList(1, 1, { filter: o.pb.filter('table = {:t}', { t: t.id }), fields: 'id,collectionId,collectionName,file,small', requestKey: null });
-        const r = l.items[0], tok = r ? await o.pb.files.getToken({ requestKey: null }) : '';
-        if (S.tid !== t.id) return;
-        if (r) { S.big = o.pb.files.getURL(r, r.file, { token: tok }); S.small = o.pb.files.getURL(r, r.small, { token: tok }); }
+        const r = l.items[0]; if (S.tid !== t.id) return;
+        S.rec = r || null; if (r) await urls();
       } catch (_) { /* no banner: the rest of the screen still works */ }
       o.repaint();
+    }
+    // the two addresses with a new file token
+    async function urls(){
+      const r = S.rec, tok = await o.pb.files.getToken({ requestKey: null });
+      if (r !== S.rec) return;
+      S.big = o.pb.files.getURL(r, r.file, { token: tok }); S.small = o.pb.files.getURL(r, r.small, { token: tok }); S.at = Date.now();
+    }
+    // drawn again with a token that is getting old (a picture no longer in the browser's cache would fail): a new one,
+    // then drawn once more
+    function keepFresh(){
+      if (!S.rec || S.renew || Date.now() - S.at < TOKEN_AGE) return;
+      S.renew = true; setTimeout(() => urls().then(o.repaint, () => {}).finally(() => { S.renew = false; }));
     }
     // a big photo made small (JPEG at most EDGE px), upright as the browser shows it; the file as it is when it can't be
     async function shrink(file){
@@ -49,7 +61,7 @@
       return call('POST', fd);
     }
     // the banner on the header: decorative (the table's name is right under it)
-    const banner = () => S.big && S.tid === (o.table() || {}).id ? '<div class="campban dmban"><img src="' + o.esc(S.big) + '" alt="" decoding="async"></div>' : '';
+    const banner = () => (keepFresh(), S.big && S.tid === (o.table() || {}).id) ? '<div class="campban dmban"><img src="' + o.esc(S.big) + '" alt="" decoding="async"></div>' : '';
     function card(){
       const has = !!S.big, b = S.busy ? ' disabled aria-busy="true"' : '';
       const acts = S.ask
