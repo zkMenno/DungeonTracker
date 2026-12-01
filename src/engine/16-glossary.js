@@ -410,9 +410,12 @@ function toggleTip(el){
   // a tip written for one roll card (data-tip: the advantage dice, a rider row; CARD_G above) opens its own entry
   const item = el.dataset.item ? ITEM_G.get(el.dataset.term) : null, card = el.dataset.tip ? CARD_G.get(el.dataset.tip) : null, g = card || item || G[el.dataset.term]; if (!g) return;
   // a dialog (not a tooltip: it holds buttons), named by its term
+  // an item's painted token at the top (#506, §11 itemArtOf), once the item index is in (the Gear tab loads it; opened
+  // from elsewhere first, this tap starts the load and the next one shows it): never a box that grows after placing
+  const term = el.dataset.term, art = !card && (item || ITEM_TIPS.has(term)) ? (ITIC ? itemArtOf(term) : (loadItemIcons(), '')) : '';
   const b = document.createElement('div'); b.id = 'bubble'; b.className = 'bubble'; b.setAttribute('role','dialog'); b.setAttribute('aria-label', el.dataset.term);
   const kb = !!(el.matches && el.matches(':focus-visible'));
-  b.innerHTML = '<button type="button" class="bclose" data-act="tipclose" aria-label="{{attr:glossary.bubble.close}}"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div class="bscroll"><div class="bk">'+esc((!item && !card && srcTag(el.dataset.term)) || g[0])+'</div><div class="bt'+(g[4]?' hassub':'')+'"><span>'+esc(el.dataset.term)+'</span>'+(g[4]?'<span class="bsub">'+esc(g[4])+'</span>':'')+'</div><div class="bx">'+fmtTip(g[1])+'</div></div>'
+  b.innerHTML = '<button type="button" class="bclose" data-act="tipclose" aria-label="{{attr:glossary.bubble.close}}"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div class="bscroll">'+(art ? '<img class="btok" src="'+esc(art)+'" alt="" width="64" height="64" decoding="async">' : '')+'<div class="bk">'+esc((!item && !card && srcTag(el.dataset.term)) || g[0])+'</div><div class="bt'+(g[4]?' hassub':'')+'"><span>'+esc(el.dataset.term)+'</span>'+(g[4]?'<span class="bsub">'+esc(g[4])+'</span>':'')+'</div><div class="bx">'+fmtTip(g[1])+'</div></div>'
     // trackers and buttons sit in a footer under the scrolling text, so they stay in reach on long tooltips
     + (() => { const f = (card ? '' : useBlock(el.dataset.term)+invBlock(el.dataset.term)+condBlock(el.dataset.term))+(g[3]?'<div class="ba">'+g[3]+'</div>':''); return f ? '<div class="bfoot">'+f+'</div>' : ''; })();
   b.querySelectorAll('.bx,.bw > span').forEach(decorate);
