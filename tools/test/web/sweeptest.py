@@ -3,7 +3,7 @@
 #     (server/pb_hooks/mail_utils.js allowMail reads and writes its counter in two steps; held at 12, 20 and 40 at once
 #     on 12 Nov; 12 here, so limits.py's per-IP allowance later in the run isn't used up, so this pins it)
 #   • outside logins: the privacy page says we keep only the address, the service and its account number, so the
-#     users collection must map no display name and no picture from Google/Apple/Discord (src/text/legal.json
+#     users collection must map no display name and no picture from Google/Apple/Discord/Twitch (src/text/legal.json
 #     where.oauthText; pb_migrations/1763200000_drop_user_avatar.js cleared the picture only)
 #   • feedback: anyone may send it, nobody but the superuser reads it, and nobody sends it in someone else's name
 #   • notes refuse markup as strictly as every other stored text (an unclosed tag too; ddb.pb.js's notes check)

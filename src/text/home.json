@@ -69,7 +69,8 @@
     "verifiedShared": "Verified. Your campaign and DM can now see this sheet, its tracker and its notes.",
     "undo": "Undo",
     "undone": "Back to Private.",
-    "close": "Close"
+    "close": "Close",
+    "manySavesWait": "That’s a lot of changes in one minute. Saving again in a minute…"
   },
   "top": {
     "yourCharacters": "Your characters",
