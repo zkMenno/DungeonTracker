@@ -1,45 +1,114 @@
 <!-- /legal: privacy notice, storage, terms, credits. tools/build.js wraps it in the web app's <head>. Its texts are in
      src/text/legal.json ({{legal.…}}, edited in the text editor), the operator details in src/site.json ({{site.…}}).
-     Each section folds open (<details>); add new sections the same way. Keep it true to what the app does: change it when
+     Each section folds open (<details>, with an id the side menu links to); add new sections the same way, with a menu
+     link. Wide screens show the menu on the left (home.css .legallayout, Help's .helpside look; web/legal.js opens a
+     section from it). Texts are short paragraphs and bullets (#565). Keep it true to what the app does: change it when
      the app changes. -->
 <main class="legalmain">
 <h1 class="pagetitle">{{legal.title}}</h1>
+<div class="legallayout">
+<nav class="helpside legalside" aria-label="{{attr:legal.menu}}">
+  <a href="#runs">{{legal.who.title}}</a><a href="#stored">{{legal.stored.title}}</a><a href="#where">{{legal.where.title}}</a>
+  <a href="#cookies">{{legal.cookies.title}}</a><a href="#rights">{{legal.rights.title}}</a><a href="#terms">{{legal.terms.title}}</a>
+  <a href="#credits">{{legal.credits.title}}</a>
+</nav>
 <section class="card legal">
   <p>{{legal.short.text}}</p>
+  <ul class="legalshort">
+    <li>{{legal.short.stores}}</li>
+    <li>{{legal.short.where}}</li>
+    <li>{{legal.short.noAds}}</li>
+    <li>{{legal.short.yours}}</li>
+  </ul>
   <p class="small muted">{{legal.short.updated}} {{site.updated}}.</p>
 
-  <details open><summary>{{legal.who.title}}</summary>
-    <p>{{site.operator}}{{legal.who.text}}
-    {{legal.who.contact}} <a href="mailto:{{attr:site.contact}}">{{site.contact}}</a>. {{legal.who.support}}</p>
+  <details open id="runs"><summary>{{legal.who.title}}</summary>
+    <p>{{site.operator}}{{legal.who.text}}</p>
+    <ul>
+      <li>{{legal.who.contact}} <a href="mailto:{{attr:site.contact}}">{{site.contact}}</a></li>
+      <li>{{legal.who.support}}</li>
+    </ul>
   </details>
 
-  <details><summary>{{legal.stored.title}}</summary>
-    <table>
-      <tr><th>{{legal.stored.colWhat}}</th><th>{{legal.stored.colWhy}}</th><th>{{legal.stored.colHowLong}}</th></tr>
-      <tr><td>{{legal.stored.accountWhat}}</td><td>{{legal.stored.accountWhy}}</td><td>{{legal.stored.accountHowLong}}</td></tr>
-      <tr><td>{{legal.stored.signinsWhat}}</td><td>{{legal.stored.signinsWhy}}</td><td>{{legal.stored.signinsHowLong}}</td></tr>
-      <tr><td>{{legal.stored.charsWhat}}</td><td>{{legal.stored.charsWhy}}</td><td>{{legal.stored.charsHowLong}}</td></tr>
-      <tr><td>{{legal.stored.portraitWhat}}</td><td>{{legal.stored.portraitWhy}}</td><td>{{legal.stored.portraitHowLong}}</td></tr>
-      <tr><td>{{legal.stored.trackersWhat}}</td><td>{{legal.stored.trackersWhy}}</td><td>{{legal.stored.trackersHowLong}}</td></tr>
-      <tr><td>{{legal.stored.campPicWhat}}</td><td>{{legal.stored.campPicWhy}}</td><td>{{legal.stored.campPicHowLong}}</td></tr>
-      <tr><td>{{legal.stored.partyWhat}}</td><td>{{legal.stored.partyWhy}}</td><td>{{legal.stored.partyHowLong}}</td></tr>
-      <tr><td>{{legal.stored.dmWhat}}</td><td>{{legal.stored.dmWhy}}</td><td>{{legal.stored.dmHowLong}}</td></tr>
-      <tr><td>{{legal.stored.previewWhat}}</td><td>{{legal.stored.previewWhy}}</td><td>{{legal.stored.previewHowLong}}</td></tr>
-      <tr><td>{{legal.stored.rollsWhat}}</td><td>{{legal.stored.rollsWhy}}</td><td>{{legal.stored.rollsHowLong}}</td></tr>
-      <tr><td>{{legal.stored.feedbackWhat}}</td><td>{{legal.stored.feedbackWhy}}</td><td>{{legal.stored.feedbackHowLong}}</td></tr>
-      <tr><td>{{legal.stored.staffWhat}}</td><td>{{legal.stored.staffWhy}}</td><td>{{legal.stored.staffHowLong}}</td></tr>
-      <tr><td>{{legal.stored.logsWhat}}</td><td>{{legal.stored.logsWhy}}</td><td>{{legal.stored.logsHowLong}}</td></tr>
-      <tr><td>{{legal.stored.errorsWhat}}</td><td>{{legal.stored.errorsWhy}}</td><td>{{legal.stored.errorsHowLong}}</td></tr>
-      <tr><td>{{legal.stored.statsWhat}}</td><td>{{legal.stored.statsWhy}}</td><td>{{legal.stored.statsHowLong}}</td></tr>
-      <tr><td>{{legal.stored.backupsWhat}}</td><td>{{legal.stored.backupsWhy}}</td><td>{{legal.stored.backupsHowLong}}</td></tr>
-    </table>
+  <details id="stored"><summary>{{legal.stored.title}}</summary>
+    <div class="legalitem"><h3>{{legal.stored.accountTitle}}</h3>
+      <p>{{legal.stored.accountWhat}}</p>
+      <h4>{{legal.stored.colWhy}}</h4><p>{{legal.stored.accountWhy}}</p>
+      <h4>{{legal.stored.colHowLong}}</h4><p>{{legal.stored.accountHowLong}}</p></div>
+    <div class="legalitem"><h3>{{legal.stored.signinsTitle}}</h3>
+      <p>{{legal.stored.signinsWhat}}</p>
+      <h4>{{legal.stored.colWhy}}</h4><p>{{legal.stored.signinsWhy}}</p>
+      <h4>{{legal.stored.colHowLong}}</h4><p>{{legal.stored.signinsHowLong}}</p></div>
+    <div class="legalitem"><h3>{{legal.stored.charsTitle}}</h3>
+      <p>{{legal.stored.charsWhat}}</p>
+      <h4>{{legal.stored.colWhy}}</h4><p>{{legal.stored.charsWhy}}</p>
+      <h4>{{legal.stored.colHowLong}}</h4><p>{{legal.stored.charsHowLong}}</p></div>
+    <div class="legalitem"><h3>{{legal.stored.portraitTitle}}</h3>
+      <p>{{legal.stored.portraitWhat}}</p>
+      <h4>{{legal.stored.colWhy}}</h4><p>{{legal.stored.portraitWhy}}</p>
+      <h4>{{legal.stored.colHowLong}}</h4><p>{{legal.stored.portraitHowLong}}</p></div>
+    <div class="legalitem"><h3>{{legal.stored.trackersTitle}}</h3>
+      <p>{{legal.stored.trackersWhat}}</p><p>{{legal.stored.trackersWhatDm}}</p>
+      <h4>{{legal.stored.colWhy}}</h4><p>{{legal.stored.trackersWhy}}</p>
+      <h4>{{legal.stored.colHowLong}}</h4><p>{{legal.stored.trackersHowLong}}</p></div>
+    <div class="legalitem"><h3>{{legal.stored.campPicTitle}}</h3>
+      <p>{{legal.stored.campPicWhat}}</p>
+      <h4>{{legal.stored.colWhy}}</h4><p>{{legal.stored.campPicWhy}}</p>
+      <h4>{{legal.stored.colHowLong}}</h4><p>{{legal.stored.campPicHowLong}}</p></div>
+    <div class="legalitem"><h3>{{legal.stored.partyTitle}}</h3>
+      <p>{{legal.stored.partyWhat}}</p>
+      <h4>{{legal.stored.colWhy}}</h4><p>{{legal.stored.partyWhy}}</p>
+      <h4>{{legal.stored.colHowLong}}</h4><p>{{legal.stored.partyHowLong}}</p></div>
+    <div class="legalitem"><h3>{{legal.stored.dmTitle}}</h3>
+      <ul><li>{{legal.stored.dmWhatCampaign}}</li><li>{{legal.stored.dmWhatPublic}}</li></ul><p>{{legal.stored.dmWhatParty}}</p>
+      <h4>{{legal.stored.colWhy}}</h4><p>{{legal.stored.dmWhy}}</p><ul><li>{{legal.stored.dmWhyPrivate}}</li><li>{{legal.stored.dmWhyMap}}</li><li>{{legal.stored.dmWhyVerify}}</li></ul>
+      <h4>{{legal.stored.colHowLong}}</h4><p>{{legal.stored.dmHowLong}}</p></div>
+    <div class="legalitem"><h3>{{legal.stored.previewTitle}}</h3>
+      <p>{{legal.stored.previewWhat}}</p>
+      <h4>{{legal.stored.colWhy}}</h4><p>{{legal.stored.previewWhy}}</p>
+      <h4>{{legal.stored.colHowLong}}</h4><p>{{legal.stored.previewHowLong}}</p></div>
+    <div class="legalitem"><h3>{{legal.stored.rollsTitle}}</h3>
+      <p>{{legal.stored.rollsWhat}}</p>
+      <h4>{{legal.stored.colWhy}}</h4><p>{{legal.stored.rollsWhy}}</p><ul><li>{{legal.stored.rollsWhyOff}}</li><li>{{legal.stored.rollsWhyDmOnly}}</li><li>{{legal.stored.rollsWhyNames}}</li></ul>
+      <h4>{{legal.stored.colHowLong}}</h4><p>{{legal.stored.rollsHowLong}}</p></div>
+    <div class="legalitem"><h3>{{legal.stored.feedbackTitle}}</h3>
+      <p>{{legal.stored.feedbackWhat}}</p>
+      <h4>{{legal.stored.colWhy}}</h4><p>{{legal.stored.feedbackWhy}}</p>
+      <h4>{{legal.stored.colHowLong}}</h4><p>{{legal.stored.feedbackHowLong}}</p><ul><li>{{legal.stored.feedbackHowLongShots}}</li><li>{{legal.stored.feedbackHowLongMailbox}}</li></ul></div>
+    <div class="legalitem"><h3>{{legal.stored.staffTitle}}</h3>
+      <p>{{legal.stored.staffWhat}}</p>
+      <h4>{{legal.stored.colWhy}}</h4><p>{{legal.stored.staffWhy}}</p>
+      <h4>{{legal.stored.colHowLong}}</h4><p>{{legal.stored.staffHowLong}}</p></div>
+    <div class="legalitem"><h3>{{legal.stored.logsTitle}}</h3>
+      <p>{{legal.stored.logsWhat}}</p><p>{{legal.stored.logsWhatPublic}}</p>
+      <h4>{{legal.stored.colWhy}}</h4><p>{{legal.stored.logsWhy}}</p>
+      <h4>{{legal.stored.colHowLong}}</h4><p>{{legal.stored.logsHowLong}}</p></div>
+    <div class="legalitem"><h3>{{legal.stored.errorsTitle}}</h3>
+      <p>{{legal.stored.errorsWhat}}</p><p>{{legal.stored.errorsWhatScrub}}</p>
+      <h4>{{legal.stored.colWhy}}</h4><p>{{legal.stored.errorsWhy}}</p>
+      <h4>{{legal.stored.colHowLong}}</h4><p>{{legal.stored.errorsHowLong}}</p></div>
+    <div class="legalitem"><h3>{{legal.stored.statsTitle}}</h3>
+      <p>{{legal.stored.statsWhat}}</p><p>{{legal.stored.statsWhatNot}}</p>
+      <h4>{{legal.stored.colWhy}}</h4><p>{{legal.stored.statsWhy}}</p>
+      <h4>{{legal.stored.colHowLong}}</h4><p>{{legal.stored.statsHowLong}}</p></div>
+    <div class="legalitem"><h3>{{legal.stored.backupsTitle}}</h3>
+      <p>{{legal.stored.backupsWhat}}</p>
+      <h4>{{legal.stored.colWhy}}</h4><p>{{legal.stored.backupsWhy}}</p>
+      <h4>{{legal.stored.colHowLong}}</h4><p>{{legal.stored.backupsHowLong}}</p></div>
     <h3>{{legal.stored.basisTitle}}</h3>
     <p>{{legal.stored.basisText}}</p>
     <h3>{{legal.stored.neverTitle}}</h3>
-    <p>{{legal.stored.neverText}}</p>
+    <ul>
+      <li>{{legal.stored.neverText}}</li>
+      <li>{{legal.stored.neverStats}}</li>
+      <li>{{legal.stored.neverPrivate}}</li>
+      <li>{{legal.stored.neverVerify}}</li>
+      <li>{{legal.stored.neverMap}}</li>
+      <li>{{legal.stored.neverParty}}</li>
+    </ul>
   </details>
 
-  <details><summary>{{legal.where.title}}</summary>
+  <details id="where"><summary>{{legal.where.title}}</summary>
     <ul>
       <li>{{legal.where.hosting}}</li>
       <li>{{legal.where.emailBefore}} {{site.emailProvider}}{{legal.where.emailAfter}}</li>
@@ -53,16 +122,38 @@
     <p>{{legal.where.outsideEu}}</p>
   </details>
 
-  <details><summary>{{legal.cookies.title}}</summary>
+  <details id="cookies"><summary>{{legal.cookies.title}}</summary>
     <p>{{legal.cookies.text}}</p>
+    <p>{{legal.cookies.keeps}}</p>
+    <ul>
+      <li>{{legal.cookies.keepSignin}}</li>
+      <li>{{legal.cookies.keepSheets}}</li>
+      <li>{{legal.cookies.keepView}}</li>
+      <li>{{legal.cookies.keepDays}}</li>
+    </ul>
+    <p>{{legal.cookies.textMore}}</p>
     <p>{{legal.cookies.stats}}</p>
+    <ul>
+      <li>{{legal.cookies.statsPages}}</li>
+      <li>{{legal.cookies.statsLooks}}</li>
+    </ul>
+    <p>{{legal.cookies.statsMore}}</p>
     <p class="statsopt"><label><input type="checkbox" id="statson" checked> {{legal.cookies.statsSwitch}}</label> <span class="small muted" id="statsnote" role="status"></span></p>
   </details>
 
-  <details><summary>{{legal.rights.title}}</summary>
+  <details id="rights"><summary>{{legal.rights.title}}</summary>
     <p>{{legal.rights.text}}</p>
     <ul>
       <li>{{legal.rights.download}}</li>
+      <li>{{legal.rights.deleteNow}}</li>
+      <li>{{legal.rights.later}}
+        <ul>
+          <li>{{legal.rights.laterRolls}}</li>
+          <li>{{legal.rights.laterTurns}}</li>
+          <li>{{legal.rights.laterTable}}</li>
+        </ul>
+      </li>
+      <li>{{legal.rights.backups}}</li>
       <li>{{legal.rights.copyBefore}} <a href="mailto:{{attr:site.contact}}">{{site.contact}}</a> {{legal.rights.copyAfter}}</li>
       <li>{{legal.rights.emailBefore}} <a href="mailto:{{attr:site.contact}}">{{site.contact}}</a>{{legal.rights.emailAfter}}</li>
       <li>{{legal.rights.complain}}</li>
@@ -70,7 +161,7 @@
     <p>{{legal.rights.age}}</p>
   </details>
 
-  <details><summary>{{legal.terms.title}}</summary>
+  <details id="terms"><summary>{{legal.terms.title}}</summary>
     <ul>
       <li>{{legal.terms.asIs}}</li>
       <li>{{legal.terms.allowed}}</li>
@@ -80,14 +171,16 @@
     </ul>
   </details>
 
-  <details><summary>{{legal.credits.title}}</summary>
+  <details id="credits"><summary>{{legal.credits.title}}</summary>
     <ul>
       <li>{{common.footer.fcp}} {{legal.credits.fan}}</li>
       <li>{{legal.credits.srd}}</li>
       <li>{{legal.credits.data}}</li>
       <li>{{legal.credits.icons}}</li>
       <li>{{legal.credits.built}}</li>
+      <li>{{legal.credits.fonts}}</li>
     </ul>
   </details>
 </section>
+</div>
 </main>

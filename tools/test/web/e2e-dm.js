@@ -175,7 +175,9 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
       await q.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));   // the connect's listeners have run
       await q.close(); return n;
     };
-    const dm = await opened(d, B + '/dm.html', '#dmfeed .rlrow'), sheet = await opened(h, h.url(), '#vitals');
+    // on its Rolls tab: a hidden tab's card is drawn when it shows, and since #528 the feed's first read waits for the
+    // live subscription, so it lands after the first paint (it used to race it)
+    const dm = await opened(d, B + '/dm.html#rolls', '#dmfeed .rlrow'), sheet = await opened(h, h.url(), '#vitals');
     const feeds = o => Object.keys(o).filter(k => /^roll_feeds/.test(k));
     ok('#525: the DM screen reads each roll feed once when it opens (table and DM feed)', feeds(dm).length === 2 && feeds(dm).every(k => dm[k] === 1), dm);
     ok('#525: …and the table record once (the campaign id fetched once)', Object.keys(dm).filter(k => /^tables/.test(k)).every(k => dm[k] === 1), dm);

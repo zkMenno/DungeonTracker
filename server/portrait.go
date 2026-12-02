@@ -58,6 +58,7 @@ import (
 	"net/netip"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/disintegration/imaging"
@@ -353,6 +354,11 @@ func uploadPortrait(e *core.RequestEvent) error {
 		return e.Error(http.StatusTooManyRequests, serverTexts["portraitBusy"], nil)
 	}
 	defer leave()
+	done, err := bodyFirst(e, 20*time.Second) // the whole body before a place in the line (#227)
+	defer done()
+	if err != nil {
+		return err
+	}
 	// a place in the line, or "busy" at once
 	select {
 	case portraitLine <- struct{}{}:
@@ -360,9 +366,8 @@ func uploadPortrait(e *core.RequestEvent) error {
 	default:
 		return e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
 	}
-	// the body is read now, before the line's single working slot, with 20 s to arrive: a sender that stalls only holds
-	// its own place in the line, never the slot, and only one place (re-review, 12 Nov: four stalled uploads from one
-	// address blocked everyone's)
+	// the body arrived in full before the place (bodyFirst, #227), so this reads it from memory; a sender that stalls
+	// holds no place and never the slot (re-review, 12 Nov: four stalled uploads from one address blocked everyone's)
 	rc := http.NewResponseController(e.Response)
 	_ = rc.SetReadDeadline(time.Now().Add(20 * time.Second))
 	src, err := readUpload(e.Request)
@@ -566,6 +571,61 @@ func joinLine(user, ip string) (leave func(), ok bool) {
 			portraitInLine.Delete(k)
 		}
 	}, true
+}
+
+// uploadBudget: upload bodies held in memory while they arrive, before their place in portraitLine, all together
+// (#227). joinLine lets an account and an address have one upload at a time and dtBodyLimit caps each at 10 MB, so
+// filling it takes seven senders on separate addresses at full size; past it an upload is "busy" at once. Kept apart
+// from the JS gate's bodyBudget, so slow uploads never make sheet saves busy. A variable only for the tests.
+var uploadBudget int64 = 64 << 20
+
+// uploadBytes: the upload body bytes counted against uploadBudget right now.
+var uploadBytes atomic.Int64
+
+// uploadCounter counts one upload's bytes against uploadBudget as they arrive (n: its share, given back when done).
+type uploadCounter struct{ n int64 }
+
+func (w *uploadCounter) Write(p []byte) (int, error) {
+	w.n += int64(len(p))
+	if uploadBytes.Add(int64(len(p))) > uploadBudget {
+		return 0, errBodyBudget
+	}
+	return len(p), nil
+}
+
+// failedBody hands a read error on to the route's own reader, so it answers as it always has (too big, too slow).
+type failedBody struct{ err error }
+
+func (f failedBody) Read([]byte) (int, error) { return 0, f.err }
+
+// bodyFirst reads an upload's whole body into memory within by, before the route asks for a place in portraitLine
+// (#227, the JS gate's #216 fix): a sender that trickles its body holds only its joinLine turn and its bytes, never one
+// of the line's places, so six slow senders can no longer stop everyone's portraits, screenshots and board pictures.
+// The route then reads the body as before, from memory. A body over the route's limit, too slow or broken is handed
+// on as a body that fails the same way at once; past uploadBudget the answer is "busy". done gives the bytes back.
+func bodyFirst(e *core.RequestEvent, by time.Duration) (done func(), err error) {
+	r := e.Request
+	if r.Body == nil || r.Body == http.NoBody {
+		return func() {}, nil
+	}
+	if _, ok := r.Body.(router.Rereader); !ok {
+		r.Body = &router.RereadableReadCloser{ReadCloser: r.Body}
+	}
+	rc := http.NewResponseController(e.Response)
+	_ = rc.SetReadDeadline(time.Now().Add(by)) // best effort: a writer that can't set deadlines (tests) runs without
+	w := &uploadCounter{}
+	_, err = io.Copy(w, r.Body)
+	done = func() { uploadBytes.Add(-w.n) }
+	switch {
+	case err == nil:
+		_ = rc.SetReadDeadline(time.Time{})
+		r.Body.(router.Rereader).Reread()
+		return done, nil
+	case errors.Is(err, errBodyBudget):
+		return done, e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
+	}
+	r.Body = io.NopCloser(failedBody{err}) // a failed read keeps its deadline (js_gate.go readBody)
+	return done, nil
 }
 
 var (
