@@ -8,6 +8,22 @@
 // Run: node tools/test/web/e2e-admin.js [server URL], or as part of bash tools/test.sh web (needs the mail sink).
 const { chromium } = require('playwright'), fs = require('fs'), { createHmac } = require('crypto'), watch = require('./watch'), { auditFocus } = require('../focus-rings');
 const B = watch.B, MAIL = watch.MAIL;
+// The whitespace pass (#578, Menno 2 Dec): every tab's first title starts at the same height, the cards of a tab are
+// --space-section apart (src/theme.css) and a card's title has at least 16 px under it. Returns what's off, per tab.
+const SPACING = ([sel, attr]) => new Promise(async done => {
+  const bad = [], tops = {}, tok = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--space-section'));
+  for (const b of document.querySelectorAll(sel)) {
+    b.click(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const tab = document.querySelector('.htab:not([hidden])'), t = tab.querySelector('.sech'), k = b.getAttribute(attr);
+    if (!t) continue;
+    tops[k] = Math.round(t.getBoundingClientRect().top - tab.getBoundingClientRect().top);
+    const cards = [...tab.children].filter(e => e.offsetParent && e.getBoundingClientRect().height).map(e => e.getBoundingClientRect());
+    cards.slice(1).forEach((c, i) => { const g = Math.round(c.top - cards[i].bottom); if (Math.abs(g - tok) > 1) bad.push(k + ': ' + g + ' px between cards'); });
+    tab.querySelectorAll('.card > .sech').forEach(s => { const n = s.nextElementSibling; if (n && n.offsetParent && n.getBoundingClientRect().top - s.getBoundingClientRect().bottom < 15.5) bad.push(k + ': ' + s.textContent.trim().slice(0, 20) + ' has ' + Math.round(n.getBoundingClientRect().top - s.getBoundingClientRect().bottom) + ' px under it'); });
+  }
+  if (new Set(Object.values(tops)).size > 1) bad.push('first titles at ' + JSON.stringify(tops));
+  done({ bad, tok, n: Object.keys(tops).length });
+});
 (async () => {
   const { ok } = watch;   // the shared set-up (#534)
   const J = { 'content-type': 'application/json' }, t = Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -119,6 +135,8 @@ const B = watch.B, MAIL = watch.MAIL;
   ok('Players: no match says what to try and offers “Show everyone”', /part of a username or email/.test(await p.textContent('#admusers')));
   await p.click('[data-clear]'); await p.waitForSelector('#admusers .admu');
   ok('…which clears the search and shows the list, newest first', await p.inputValue('.admfind input') === '' && /Newest first/.test(await p.textContent('#admusers')));
+  const sp = await p.evaluate(SPACING, ['[data-admtab]', 'data-admtab']);
+  ok('#578 the staff dashboard\'s tabs: first titles at the same height, cards ' + sp.tok + ' px apart, room under each title (' + JSON.stringify(sp.bad) + ')', sp.n >= 5 && sp.tok >= 16 && !sp.bad.length, sp);
   await p.click('[data-admtab=overview]');
 
   // help a player
