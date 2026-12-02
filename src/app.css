@@ -2123,7 +2123,14 @@ button.chip.ic.term{text-decoration:none}
 .item.gr{align-items:center;gap:6px 12px}
 .item.gr .n{flex:1 1 auto}
 .item.gr:has(> .atline) .n{flex-basis:100%}
-.item.gr > details.use{flex:0 0 100%;min-width:0}   /* the folded "what it does" line (#276): its own line under the name and buttons */
+.item.gr > details.use{flex:0 0 100%;min-width:0}
+/* H11-7 (Menno, 2 Dec): the chips (equipped, spare, attuned, custom) on a line of their own under the name, so the
+   buttons fit beside it; buttons that still don't fit go under the description (.ctlunder, gearFit §11), Drop on the
+   left and the main action on the right, no gap left on the name's line */
+.item.gr .chipline{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px}
+.item.gr .chipline .chip{margin:0}
+.item.gr.ctlunder > .gearctl{order:3;flex:1 1 100%;justify-content:flex-end}
+.item.gr.ctlunder > .gearctl:has(> .btn + .btn) > .gdrop{margin-right:auto}   /* the folded "what it does" line (#276): its own line under the name and buttons */
 .item.gr > .atline{flex:none}
 .gearctl{display:flex;align-items:center;justify-content:flex-end;gap:8px;align-self:center;flex-wrap:wrap;flex:0 1 auto;max-width:100%;margin-left:auto}
 @container (min-width:400px){

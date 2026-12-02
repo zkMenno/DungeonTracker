@@ -324,6 +324,23 @@ withBrowser(async browser => {
     await r.waitForTimeout(150); await shot(r, 'gear-rows-1100-dark'); await r.close2();
   }
 
+  // ── H11-7 (Menno, 2 Dec): chips under the name; buttons that don't fit beside the name go under the description,
+  // Drop on the left and the main action on the right; weapons and armour fold their facts like the other items ──
+  for (const [w, theme] of [[320, 'light'], [390, 'dark']]) {
+    const r = await openSheet(browser, F, w, theme); await gearTab(r); await r.waitForTimeout(400);
+    const rows = await r.evaluate(() => [...document.querySelectorAll('[data-panel="gear"] .item.gr')].filter(x => x.querySelector(':scope > .gearctl')).map(x => {
+      const R = e => e.getBoundingClientRect(), n = x.querySelector(':scope > .n'), c = x.querySelector(':scope > .gearctl'), d = x.querySelector(':scope > details.use'), b = [...c.querySelectorAll('.btn')];
+      const chip = x.querySelector('.chipline'), nm = x.querySelector('.iname');
+      return { name: nm && nm.textContent, under: x.classList.contains('ctlunder'), beside: R(c).top < R(n).bottom - 2,
+        afterDesc: !d || R(c).top >= R(d).bottom - 1, dropLeft: b.length < 2 || !b[0].classList.contains('gdrop') || Math.abs(R(b[0]).left - R(x).left) < 2,
+        lastRight: Math.abs(R(b[b.length - 1]).right - R(x).right) < 2, chipUnder: !chip || R(chip).top >= R(nm).bottom - 2,
+        wa: !!x.closest('section.card') && /Weapons|Armour/.test(x.closest('section.card').querySelector('h2').textContent), desc: !!d }; }));
+    const bad = rows.filter(x => (x.under ? x.beside || !x.afterDesc || !x.dropLeft : !x.beside) || !x.lastRight || !x.chipUnder);
+    check(w + ' px ' + theme + ': every row\'s buttons beside its name, or under its description with Drop on the left; the main action on the right; chips under the name', rows.length >= 10 && !bad.length, bad);
+    check(w + ' px ' + theme + ': some rows do go under (the test means something), weapons and armour fold their text', rows.some(x => x.under) && rows.filter(x => x.wa).length >= 3 && rows.filter(x => x.wa).every(x => x.desc), rows.filter(x => x.wa));
+    check(w + ' px: no page errors', !r.errs.length, r.errs); await r.close2();
+  }
+
   // ── item tooltips: D&D Beyond's own description, kept by compact() as plain text (v5) ──
   // compact() on an invented D&D Beyond answer: a homebrew item whose description has entities, a list, a table, an
   // escaped tag and more than the per-item cap, ITEM_DESC.max (20,000 characters since 25 Nov, 1,400 before; all text
