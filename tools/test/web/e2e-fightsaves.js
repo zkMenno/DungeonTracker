@@ -213,6 +213,36 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
     ok('P1: Tab B leaves Tab A\'s unsent hit to Tab A', !p1B.includes(tid), p1B);
     ok('P1: …and Goblin 1 lost 4 once (' + (p1g - 4) + ', not ' + (p1g - 8) + ')', await hpOf('gobc1') === p1g - 4, [p1g, await hpOf('gobc1')]);
 
+    // ── 6b. Probe P3 (review of ba2bc8d): a tab gets the fight back after a handover with its old unsent flag ─────
+    // Tab A's 4 damage gets a 503; Tab B takes the fight (Use here) and sends it; B deals 2; A takes it back. A used to
+    // resend its old flag on its old version: B's hits counted twice.
+    { await clean(d); const c = (await call('/api/foes/fight?table=' + tid)).j, f = JSON.parse(JSON.stringify(c.fight)); f.copies.find(x => x.id === 'gobc1').hp = 20;   // full HP again
+      await call('/api/foes/fight', { table: tid, fight: f, v: c.v }); await watch.until(d, () => /^\s*20\s*\//.test((document.querySelector('.foerow .foehp') || {}).textContent || ''), undefined, 15000); }
+    const p3g = await hpOf('gobc1');
+    await d.route('**/api/foes/fight', r => r.request().method() === 'POST' ? r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }) : r.continue());
+    const p3Fail = d.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST');
+    await hit(d, 0, 4); await p3Fail;
+    await d2.click('#foeuse'); ok('P3: Tab B takes the fight while Tab A\'s hit is unsent', await holding(d2)); await clean(d2);
+    ok('P3: …and sends Tab A\'s 4 damage once', await hpOf('gobc1') === p3g - 4, [p3g, await hpOf('gobc1')]);
+    const p3b = d2.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST');
+    await hit(d2, 0, 2); await p3b; await clean(d2);
+    await d.unroute('**/api/foes/fight');
+    const p3A = []; const p3L = r => { if (/\/api\/foes\/fight$/.test(r.url()) && r.method() === 'POST') p3A.push(r.postDataJSON()); }; d.on('request', p3L);
+    await d.click('#foeuse'); ok('P3: Tab A takes the fight back', await holding(d)); await watch.still(d); await clean(d);
+    d.off('request', p3L);
+    ok('P3: …without resending its old hit, and Goblin 1 lost 6 in all', !p3A.length && await hpOf('gobc1') === p3g - 6, { sent: p3A.length, p3g, now: await hpOf('gobc1') });
+    // the tab that tapped Use here closes while the holder's save is on its way: the fight settles in a tab at once
+    // (it used to be passed round for 10 s, nobody able to edit)
+    const tq = await page(); await tq.goto(B + '/dm.html?table=' + tid); await tq.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(tq, 'combat'); await away(tq);
+    let letQ; const heldQ = new Promise(res => { letQ = res; });
+    await d.route('**/api/foes/fight', async r => { if (r.request().method() !== 'POST') return r.continue(); await heldQ; r.continue(); });
+    const tQ = d.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST');
+    await hit(d, 1, 1); await d.waitForRequest(r => /\/api\/foes\/fight$/.test(r.url()) && r.method() === 'POST');
+    await tq.click('#foeuse'); await watch.still(tq); d.errs.push(...tq.errs); await tq.close();
+    letQ(); await tQ; await d.unroute('**/api/foes/fight');
+    const settled = await Promise.race([holding(d), holding(d2), new Promise(r => setTimeout(() => r(false), 4000))]);
+    ok('#504: the asking tab closed mid-handover: a remaining tab holds the fight within 4 s', !!settled, { a: await rows(d), b: await rows(d2) });
+
     // ── 7. Probe P2 (#504, batch c review): the tab holding the table closes with an unsent hit ───────────────────
     // A third tab takes the fight (Use here), makes an unsent hit on Goblin 2 and closes. Before, the other tabs kept
     // showing old HP for ever. Now a waiting tab takes over at once, its hit lands once, and later saves from another
