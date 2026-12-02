@@ -82,9 +82,10 @@ const B = watch.B;
     ok('…both arrive, in order', JSON.stringify(got) === JSON.stringify(['Slow order: first', 'Slow order: second']), got); }
 
   // 2. No answer, then 429: tried again after about 10 s and then 30 s more; stops once sent.
-  // The page's clock stands still here except in pass(): with it running, the real time a routed answer took under
-  // load (p.route() answers from this process) counted as page time too, and the gaps came out 13 s and 33 s (#592).
-  await p.clock.pauseAt(await p.evaluate(() => Date.now()));
+  // From here to the 429 the page's clock stands still except in pass(): running, it counted the real time a routed
+  // answer took under load (p.route() answers from this process) as page time too, and the gaps came out 13 s and
+  // 33 s (#592). (Paused a second ahead: it runs on meanwhile.)
+  await p.clock.pauseAt(await p.evaluate(() => Date.now() + 1000));
   writes = []; await fault('abort'); const t2 = (await tries()).length;
   await p.evaluate(() => { S.hp = 11; save(); });
   await pass(async () => (await tries()).length >= t2 + 2, 15000);   // the first try and the one 10 s after it, both unanswered

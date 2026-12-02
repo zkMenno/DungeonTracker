@@ -69,8 +69,7 @@ withBrowser(async browser => {
       const mid = await actLook(p, id, OPEN[id]);
       check('390 px, reduced motion, ' + id + ': the box fades in for 150 ms and the height does not animate', mid.fiDur === '0.15s' && mid.tDur === '0s' && !mid.anims.includes('grid-template-rows') && !mid.heightKf, mid);
       await p.waitForTimeout(300);
-      await p.evaluate(SHUT[id]); await p.waitForTimeout(60);
-      const cl = await state(p, id);
+      const cl = await actLook(p, id, SHUT[id]);
       check('390 px, reduced motion, ' + id + ': closing keeps the box for the fade (150 ms) before it collapses', !cl.hidden && cl.shut, cl);
       await p.waitForTimeout(400);
       check('390 px, reduced motion, ' + id + ': then it is gone', (await state(p, id)).hidden);
