@@ -67,10 +67,11 @@ def stray(tok):
             if not shared(c): bad.append((coll, x['id']))
     return bad
 
-# What any signed-in stranger can read: only the Public sheet, its tracker and its log, each opened by its id (the link),
-# never found by a list. "Nothing new" below means exactly this.
+# What any signed-in stranger can read: only the Public sheet and its tracker, each opened by its id (the link), never
+# found by a list, and never its log (#548, Menno 1 Dec 2026: a Public sheet's notes stay hidden). "Nothing new" below
+# means exactly this.
 NONE = reads(to)
-check('a stranger reads only the Public sheet, by its link', NONE=={'list':set(),'view':{'P'},'play':{'P'},'playlist':set(),'own':{'P'},'party':set(),'notelist':set()}, {k:sorted(v) for k,v in NONE.items()})
+check('a stranger reads only the Public sheet, by its link', NONE=={'list':set(),'view':{'P'},'play':{'P'},'playlist':set(),'own':set(),'party':set(),'notelist':set()}, {k:sorted(v) for k,v in NONE.items()})
 
 # ── The DM of another campaign (the one-alias rule) ─────────────────────────────────────
 r = reads(td); check('the DM of campaign Y gets nothing new in C1, though C1 has a table and dmrd is a campaign DM', r==NONE, {k:sorted(v) for k,v in r.items()})
@@ -119,7 +120,8 @@ req('PATCH','/api/collections/characters/records/'+A['id'],{'visibility':'privat
 r = reads(td); check('set to Private, the sheet closes to the DM (tracker and log too)', 'A' not in r['view'] and 'A' not in r['play'] and 'A' not in r['own'] and A['id'] not in r['list'] and r['party']=={'A','X'}, {k:sorted(v) for k,v in r.items()})
 req('PATCH','/api/collections/characters/records/'+P['id'],{'verified':False},SU)
 r = reads(td); check('an unverified sheet is no longer listed to the DM (only its public link still opens it, as for anyone)', P['id'] not in r['list'] and play['P'] not in r['playlist'] and own['P'] not in r['notelist'], {k:sorted(v) for k,v in r.items()})
-s,_ = req('GET','/api/collections/characters/records/'+P['id']); check('signed out: nothing', s in (403,404))
+s,_ = req('GET','/api/collections/characters/records/'+P['id']); s2,_ = req('GET','/api/collections/characters/records/'+A['id'])
+check('signed out: only the Public sheet, by its link (#548); the Private one stays closed', s == 200 and s2 in (403,404), [s, s2])
 
 # ── Leave the shared campaign as found ─────────────────────────────────────────────
 # Saltreach Crossing (Pip's and Corwin's campaign) is shared with the other server tests on this database: rolltest

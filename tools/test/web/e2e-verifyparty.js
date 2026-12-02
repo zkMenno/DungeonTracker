@@ -4,7 +4,7 @@
 // inside the screen of a table already running. Checks:
 //   1. your own unverified sheet in a campaign shows "Verify to join <campaign>" with the code and Copy; "Check now"
 //      without the code on D&D Beyond says it isn't there yet; coming back to the tab checks by itself and verifies
-//   2. verifying switches a private sheet to "My party and DM can see" at once, says so, and Undo puts it back
+//   2. verifying switches a private sheet to "Campaign only" at once, says so, and Undo puts it back
 //      (on the sheet and on the home page); the privacy page says verifying shares it
 //   3. "Later" hides the card for that sheet (it stays hidden after a reload)
 //   4. the DM screen has its own entry above the home tabs, not inside the Campaigns tab
@@ -76,8 +76,8 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
     ok('2. …and says the campaign and DM can now see it, with Undo', /campaign and DM can now see this sheet/.test(joined) && !!(await v.$('#verifynudge [data-vn=undo]')));
     { const r = await rec(vel.chars[0]); ok('2. the server: verified, and shared with the party', r.verified === true && r.visibility === 'party', [r.verified, r.visibility]); }
     await shot(v, 'joined-390');
-    await v.click('#verifynudge [data-vn=undo]'); await v.waitForFunction(() => /Back to Only me/.test((document.querySelector('#verifynudge') || {}).textContent || ''));
-    ok('2. Undo: back to Only me', (await rec(vel.chars[0])).visibility === 'private');
+    await v.click('#verifynudge [data-vn=undo]'); await v.waitForFunction(() => /Back to Private/.test((document.querySelector('#verifynudge') || {}).textContent || ''));
+    ok('2. Undo: back to Private', (await rec(vel.chars[0])).visibility === 'private');
     await v.click('#verifynudge [data-vn=close]');
     await v.reload(); await v.waitForSelector('#vitals'); await v.evaluate(() => window.SHEET.saved);
     ok('1. a verified sheet: no card', !(await v.$('#verifynudge')));
@@ -101,7 +101,7 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
     await h.click('.campcard .claim [data-check]'); await h.waitForSelector('.campcard .claim [data-undo]');
     ok('2. home page: verified, "Your campaign and DM can now see this sheet", Undo', /can now see this sheet/.test(await h.textContent('.campcard .claim')) && (await rec(hom.chars[0])).visibility === 'party');
     await h.click('.campcard .claim [data-undo]'); await h.waitForFunction(() => !document.querySelector('.campcard .claim [data-undo]'));
-    ok('2. …Undo there: back to Only me', (await rec(hom.chars[0])).visibility === 'private');
+    ok('2. …Undo there: back to Private', (await rec(hom.chars[0])).visibility === 'private');
     { const g = await page(); pages.push(g); await g.goto(B + '/legal.html'); await g.waitForLoadState('load');
       ok('2. the privacy page says verifying shares the sheet with the campaign', /Verifying a character in a D&D Beyond campaign shares it/.test(await g.textContent('body'))); }
 

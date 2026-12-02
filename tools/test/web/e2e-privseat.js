@@ -42,12 +42,12 @@ const B = watch.B;
     const has = await card(p), txt = has ? await p.textContent('#privnudge') : '';
     ok('2. seated at a table: the card says the others see only its name', has && /see only this character’s name/.test(txt), txt);
     const btns = has ? await p.$$eval('#privnudge .snrow button', bs => bs.map(x => [x.dataset.pv, x.classList.contains('primary')])) : [];
-    ok('2. …with Later, Anyone signed in and My party and DM can see (primary, last)', JSON.stringify(btns) === JSON.stringify([['later', false], ['public', false], ['party', true]]), btns);
+    ok('2. …with Later, Public and Campaign only (primary, last)', JSON.stringify(btns) === JSON.stringify([['later', false], ['public', false], ['party', true]]), btns);
     await p.evaluate(() => Promise.all(document.querySelector('#privnudge').getAnimations({ subtree: true }).map(a => a.finished.catch(() => {}))));   // the card's entrance done
     await p.screenshot({ path: watch.shot('privseat-card.png') });
     await p.click('#privnudge [data-pv=party]');
     await p.waitForFunction(() => /Shared/.test((document.querySelector('#privnudge') || {}).textContent || ''));
-    ok('3. "My party and DM can see" shares it', (await rec(pl.chars[0])).visibility === 'party');
+    ok('3. "Campaign only" shares it', (await rec(pl.chars[0])).visibility === 'party');
     await open(p, pl.chars[0]);
     ok('3. …and after a reload there\'s no card', !(await card(p)));
     await open(p, pl.chars[1]);

@@ -53,8 +53,8 @@ const B = watch.B;
   const k = await signUp('uxk' + t + '@example.test', 320, 'https://www.dndbeyond.com/characters/900000003');   // Kestra: the longest class line
   await k.goto(B + '/'); await k.waitForSelector('#mine .ch');
   const row = await k.evaluate(() => { const ch = document.querySelector('#mine .ch'), r = s => { const e = ch.querySelector(s); return e ? e.getBoundingClientRect() : null; };
-    return { name: r('.open').width, sel: r('select').width, selH: r('select').height, selOneLine: r('select').height < 52, cont: !!ch.querySelector('.contbtn') }; });
-  ok('home at 320 px: the character row keeps the name wide and the who-can-see list readable, 44 px tall', row.name >= 170 && row.sel >= 90 && row.selH >= 44 && row.selOneLine, row);
+    return { name: r('.open').width, sel: r('.vismenu summary').width, selH: r('.vismenu summary').height, selOneLine: r('.vismenu summary').height < 52,   /* #548: the sharing menu's button, was a <select> */ cont: !!ch.querySelector('.contbtn') }; });
+  ok('home at 320 px: the character row keeps the name wide and the sharing button readable, 44 px tall', row.name >= 170 && row.sel >= 90 && row.selH >= 44 && row.selOneLine, row);
   ok('…with Continue → on the row (this sheet was the last one opened)', row.cont, row);
   ok('…and no sideways scroll', await noSideways(k));
   // (Menno, 8 Nov: My characters first; Add a character and the player-xxxxx username card under it)

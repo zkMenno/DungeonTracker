@@ -131,7 +131,9 @@ const B = watch.B, MAIL = watch.MAIL;
   ok('#20 every sitemap page loads and may be indexed', !bad.length, bad);
   // #433: every crawler may read the site (only /api/ and /_/ blocked), and IndexNow's key file (the key the deploy
   // workflow sends) answers with just the key
-  ok('#433 robots.txt lets every crawler in, blocking only /api/ and /_/', /^User-agent: \*$/m.test(rt) && (rt.match(/^Disallow:.*$/gm) || []).join() === 'Disallow: /api/,Disallow: /_/', rt.match(/^Disallow:.*$/gm));
+  // #548: sheet links too (/*/0 … /*/9, Public sheets open signed out); which files that would catch: publicsharetest.py
+  const dis = (rt.match(/^Disallow:.*$/gm) || []).join();
+  ok('#433 robots.txt lets every crawler in, blocking only /api/, /_/ and sheet links (#548)', /^User-agent: \*$/m.test(rt) && dis === ['Disallow: /api/', 'Disallow: /_/'].concat([...'0123456789'].map(d => 'Disallow: /*/' + d)).join(), rt.match(/^Disallow:.*$/gm));
   const ixKey = (require('fs').readFileSync(require('path').join(__dirname, '../../../.github/workflows/deploy.yml'), 'utf8').match(/INDEXNOW_KEY: ([0-9a-f]{32})/) || [])[1];
   const ix = ixKey && await fetch(B + '/' + ixKey + '.txt');
   ok('#433 the IndexNow key file answers with the key', !!ix && ix.status === 200 && (await ix.text()).trim() === ixKey, [ixKey, ix && ix.status]);

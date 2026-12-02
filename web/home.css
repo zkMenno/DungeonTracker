@@ -107,9 +107,11 @@ footer.foot a{white-space:nowrap}
   .ch > .chctl:empty{display:none}
 }
 @media (max-width:520px){ .chctl{width:100%;justify-content:flex-start} }
-.chctl select{max-width:190px}
-.chctl select,.chctl .btn{min-height:44px;box-sizing:border-box}   /* 44 px to tap */
-@media (max-width:560px){ .chctl select{padding-left:12px;padding-right:32px;flex:1 1 auto;min-width:0;max-width:none} }
+.chctl .vismenu summary{max-width:210px}
+.chctl .btn{min-height:44px;box-sizing:border-box}   /* 44 px to tap */
+@media (max-width:560px){ .chctl .vismenu{flex:1 1 auto;min-width:0;position:static} .chctl .vismenu summary{max-width:none;width:100%;justify-content:space-between;gap:4px;padding-left:10px;padding-right:10px}
+  .chctl .visfold{left:0;right:0;width:auto} }   /* a phone: the menu under the whole card (.ch), its width */
+@media (max-width:420px){ .vismenu .vissym{display:none} }
 /* sign in: the password option folded under the code button; open, it is one framed box with the summary on top */
 /* the divider above stays put whether the box is open or not (it's on the wrapper); opening only draws the frame
    round the summary, so nothing jumps, and the fields fade in */
@@ -1121,14 +1123,31 @@ body:not(.front) main h2{font-size:1.25rem}
 /* Add a character: the link box, then the note on making it public */
 .addcard .addrow{margin:0 0 8px}
 .addnote{margin:0}
-/* Who can see your tracker?: one row per choice, with its icon and what it means; the verify hint under them */
-.visopts{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
-.visopts li{display:flex;gap:12px;align-items:flex-start;padding:12px 12px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
-.visico{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;font-size:1.25rem;line-height:1;background:color-mix(in srgb,var(--brass) 14%,transparent)}
-.vistxt{display:grid;gap:2px;min-width:0}
-.vishint{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;padding:12px 12px;border-radius:12px;line-height:1.45;
-  border:1px dashed color-mix(in srgb,var(--good) 60%,var(--line));background:color-mix(in srgb,var(--good) 7%,transparent)}
-.vishint .vtick{flex:none;margin:.2em 0 0;cursor:default}
+/* A character's sharing menu (web/index.js visMenu, #548): the row's button opens the three choices beside it, each
+   with what it means: hover text on a computer (web/hovertip.js), the line under it on a phone */
+.vismenu{position:relative}
+.vismenu summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.vismenu summary::-webkit-details-marker{display:none}
+.vismenu .vislbl{min-width:0;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;text-align:left}
+.vismenu .viscaret{transition:transform var(--t-small) var(--ease-out)}
+.vismenu[open] .viscaret{transform:rotate(180deg)}
+.visfold{position:absolute;right:0;top:calc(100% + 6px);z-index:6;display:grid;gap:4px;width:min(300px,calc(100vw - 32px));padding:8px;border-radius:12px;
+  background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);transform-origin:top right;
+  transition:opacity var(--t-small) var(--ease-out),transform var(--t-small) var(--ease-out)}
+@starting-style{ .vismenu[open] .visfold{opacity:0;transform:scale(.95)} }
+.visrow{display:grid;gap:2px}
+.visrow button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;border:1px solid transparent;border-radius:10px;
+  background:none;color:var(--ink);font:inherit;font-weight:700;text-align:left;cursor:pointer;transition:transform var(--t-press) var(--ease-out)}
+.visrow button[aria-pressed="true"]{border-color:var(--brass);background:var(--brass-soft)}
+.visrow button[aria-disabled="true"]{opacity:.55;cursor:default}
+.visrow button:active{transform:scale(.97)}
+.visrow button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.vistip{padding:0 12px 6px 40px;line-height:1.35;text-wrap:pretty}
+@media (hover:hover) and (pointer:fine){
+  .visrow button:not([aria-disabled="true"]):hover{border-color:var(--line);background:var(--raised)}
+  .vistip{display:none}
+}
+@media (prefers-reduced-motion:reduce){ .visfold{transition:opacity 150ms ease} @starting-style{ .vismenu[open] .visfold{transform:none} } }
 
 /* ── Top bar ☰ menu on the signed-in pages (topMenu in index.js): the sheet's ☰ button and menu rows ─────── */
 body > header.top{z-index:3}   /* the open menu lies over the page (main is z-index 1 too) */
@@ -1253,7 +1272,7 @@ select option:disabled{color:var(--muted)}
   .ch > .chmore{align-self:start;z-index:1}
   .ch > .chstar{grid-row:1;grid-column:3;align-self:start;z-index:1}
   .ch > .chctl{grid-row:2;grid-column:1/-1;flex-wrap:wrap}
-  .ch > .chctl select{white-space:nowrap;padding-left:10px;padding-right:26px;flex:1 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .ch > .chctl .vismenu{flex:1 1 auto;min-width:0}
   .ch > .chctl .btn{padding-left:10px;padding-right:10px}
   .ch > .contbtn{grid-row:3;grid-column:1/-1;justify-self:stretch;justify-content:center}
 }
