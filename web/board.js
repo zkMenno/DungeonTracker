@@ -2659,7 +2659,7 @@
     const fileToken = () => (Date.now() - st.fileTokenAt < TOKEN_MS ? st.fileToken : '');   // the board's own while fresh (handouts, scenes)
     if (window.BoardHandouts) window.BoardHandouts.mount({ tid: TID, pb, toast, shrink: shrinkPic, isDm: () => st.isDm && !st.coDm, tablet: isTablet(), fileToken,
       busy: () => !!(st.dragging || pan || pinch || toolPid !== null) });   // (the co-DM: not the handouts set-up, #292)   // handouts (#339, web/board-handouts.js)
-    if (window.BoardScenes) window.BoardScenes.mount({ tid: TID, pb, toast, shrink: shrinkPic, isDm: () => st.isDm && !st.coDm, tablet: isTablet(), stickers: () => (st.board && st.board.stickers) || [],   // scenes and stickers (#344, web/board-scenes.js)
+    if (window.BoardScenes) window.BoardScenes.mount({ tid: TID, pb, toast, shrink: shrinkPic, asset: p => (ASSET_V[p] ? p + '?v=' + ASSET_V[p] : p), isDm: () => st.isDm && !st.coDm, tablet: isTablet(), stickers: () => (st.board && st.board.stickers) || [],   // scenes and stickers (#344, web/board-scenes.js)
       fileToken, take: (b, fogged) => takeBoard(b, { quiet: true, own: true, fogged }), readMaps, readFight });
     { const av = p => (ASSET_V[p] ? p + '?v=' + ASSET_V[p] : p), l = document.createElement('link'), sc = document.createElement('script'); l.rel = 'stylesheet'; l.href = av('/board-walls.css'); document.head.appendChild(l); sc.src = av('/board-walls.js'); sc.onload = () => { if (window.BoardWalls) window.BoardWalls.mount({ pb, tid: TID, toast, shrink: shrinkPic, readMaps, take: (b, fogged) => takeBoard(b, { quiet: true, own: true, fogged }) }); }; document.head.appendChild(sc); }   // walls, doors and light (#481, web/board-walls.js)
     await readMaps(); await readChars(); await readFight(); await readFeed();

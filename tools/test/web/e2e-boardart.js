@@ -2,9 +2,13 @@
 // token, and Ground tiles for a board with no map. Why each check: Menno (1 Dec) had 381 painted enemy tokens and 30
 // seamless terrain tiles waiting on art branches while the board drew type icons and an empty grid. So: a foe whose
 // monster has art shows it on the DM's board and a player's (the icon stays for one without, and for one the DM gave a
-// look); the art index loads only when an enemy needs it and nothing under /art/ is in the offline cache before it's
-// drawn; a Ground tile in Maps covers the grid as an ordinary map, laid on the grid's corner at its square size.
-// Code: web/board.js (monsterArt in info, terrain, ground, the Maps panel), web/art/tokens/enemies|terrain/.
+// look); the art index loads only when an enemy needs it and nothing under /art/ is ever in the service worker's cache
+// (~25 MB: #562 keeps it out of sw.js, the browser's own cache keeps what a board used); a Ground tile in Maps covers the
+// grid as an ordinary map, laid on the grid's corner at its square size. Props and effects as stickers (#562): the
+// Stickers panel finds "chest" and "barrel", the Effects chip lists the 42 effects, a tapped one lands on every board as
+// its picture, the server refuses an art key it doesn't list, and players never load the art list.
+// Code: web/board.js (monsterArt in info, terrain, ground, the Maps panel), web/board-scenes.js (the Stickers panel),
+// server/pb_hooks/board_art.js and scenes_utils.js (stickerKey), web/art/tokens/.
 // The DM on a laptop (1280 × 800), Pip's player on a phone (390 × 844, dark). Screenshots: boardart-*.png in $OUT.
 // Run: node tools/test/web/e2e-boardart.js [server URL], or through bash tools/verify.sh e2e-boardart.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab'), path = require('path');
@@ -59,8 +63,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
     const g = await look(p, 'bag1'), r = await look(p, 'bar1'), o = await look(p, 'bao1');
     ok(who + ': the goblin shows its painted token, the raider and the ogre (a chosen look) their icons', /\/art\/tokens\/enemies\/goblin\.webp\?v=/.test(g || '') && r === 'icon' && o === 'icon', { g, r, o });
   }
-  let kept = []; for (let i = 0; i < 16 && !kept.some(u => /goblin\.webp/.test(u)); i++) { await db.waitForTimeout(500); kept = await cached(); }
-  ok('…and the goblin\'s picture is now in the offline cache (kept after its first use), no other enemy\'s', kept.some(u => /goblin\.webp/.test(u)) && !kept.some(u => /enemies\/(?!goblin|index)/.test(u)), kept);
+  await db.waitForTimeout(1500);
+  const sw = await db.evaluate(async () => (await (await fetch('/sw.js')).text()));
+  ok('…and the service worker neither lists nor keeps anything under /art/ (#562)', !sw.includes('"/art/') && !(await cached()).length, await cached());
   await db.screenshot({ path: path.join(OUT, 'boardart-foes-1280.png') }); await pb.screenshot({ path: path.join(OUT, 'boardart-foes-390-dark.png') });
 
   // ── Ground: Maps › a tile covers the grid as a map ──
@@ -74,6 +79,36 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
   ok('…laid on the grid\'s corner, 24 squares wide at the grid\'s size', Math.abs(rect.mw / rect.tw - 24) < 0.6 && Math.abs(rect.dx / rect.tw - 2) < 0.3 && Math.abs(rect.dy / rect.tw - 2) < 0.3, rect);
   await db.keyboard.press('Escape');
   await db.screenshot({ path: path.join(OUT, 'boardart-ground-1280.png') }); await pb.screenshot({ path: path.join(OUT, 'boardart-ground-390-dark.png') });
+
+  // ── Stickers (#562): props and effects from the art library ──
+  const listReq = []; pb.on('request', r => { if (/board-art\.js/.test(r.url())) listReq.push(r.url()); });
+  await watch.tool(db, '#bskbtn'); await db.waitForSelector('#bsklib [data-cat="effects"]');
+  const keys = () => db.$$eval('#bsklib [data-sk="add"]', e => e.map(x => x.dataset.key));
+  await db.fill('#bskq', 'chest'); let k = await keys();
+  ok('the search finds "chest": the drawn chest and the chests among the props', k.includes('b:chest') && k.includes('a:props/chest-open') && k.length < 20, k);
+  ok('…and the search box keeps its focus while typing', await db.evaluate(() => document.activeElement && document.activeElement.id === 'bskq'));
+  await db.fill('#bskq', 'barrel'); k = await keys();
+  ok('the search finds "barrel" among the props', k.includes('a:props/barrel') && k.includes('a:props/barrel-rack'), k);
+  await db.fill('#bskq', ''); await db.click('#bsklib [data-cat="effects"]'); k = await keys();
+  ok('the Effects chip lists the 42 effects and nothing else', k.length === 42 && k.every(x => x.startsWith('a:effects/')), k.length);
+  await watch.until(db, () => [...document.querySelectorAll('#bsklib img')].slice(0, 6).every(i => i.complete && i.naturalWidth > 0), null, 10000);
+  await db.screenshot({ path: path.join(OUT, 'boardart-stickers-1280.png') });
+  await db.click('#bsklib [data-cat="all"]'); await db.fill('#bskq', 'barrel'); await db.click('#bsklib [data-key="a:props/barrel"]');
+  const drawn = p => p.waitForFunction(() => { const i = document.querySelector('#bstickers .bstk[data-s="a:props/barrel"] img'); return i && i.complete && i.naturalWidth > 0 && i.getAttribute('src'); }, null, { timeout: 15000 })
+    .then(h => h.jsonValue(), () => null);
+  const ds = await drawn(db), ps = await drawn(pb);
+  ok('a tapped barrel lands on the DM\'s board and the player\'s as its picture', ds === '/art/tokens/props/barrel.webp' && ps === ds, { ds, ps });
+  await db.fill('#bskq', 'fireball'); await db.click('#bsklib [data-key="a:effects/fx-fire-circle"]');
+  const size = await db.waitForFunction(() => { const f = document.querySelector('#bstickers .bstk[data-s="a:effects/fx-fire-circle"]'), t = document.querySelector('#btokens [data-id="bag1"]');
+    return f && t && f.getBoundingClientRect().width / t.getBoundingClientRect().width; }, null, { timeout: 15000 }).then(h => h.jsonValue(), () => 0);
+  ok('a fireball lands at the art library\'s size, 4 squares', Math.abs(size - 4) < 0.3, size);
+  ok('…and the player\'s board never loaded the art list', !listReq.length, listReq);
+  const bad = await call(d, '/api/board/sticker', { table: tid, op: 'put', st: { s: 'a:props/nope', x: 1, y: 1, w: 1, r: 0 } }),
+    path2 = await call(d, '/api/board/sticker', { table: tid, op: 'put', st: { s: 'a:props/../../api/x', x: 1, y: 1, w: 1, r: 0 } });
+  ok('the server refuses an art key it doesn\'t list, and a path', bad.s === 400 && path2.s === 400, [bad.s, path2.s]);
+  await db.setViewportSize({ width: 390, height: 844 }); await db.emulateMedia({ colorScheme: 'dark' }); await db.waitForTimeout(400);
+  await db.screenshot({ path: path.join(OUT, 'boardart-stickers-390-dark.png') });
+  await watch.tool(pb, '[data-act="fit"]'); await pb.waitForTimeout(400); await pb.screenshot({ path: path.join(OUT, 'boardart-sticker-player-390-dark.png') });
 
   ok('no page errors', !db.errs.length && !pb.errs.length, [...db.errs, ...pb.errs].slice(0, 3));
   await b.close();
