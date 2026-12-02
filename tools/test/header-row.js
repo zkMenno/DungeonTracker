@@ -45,4 +45,20 @@ withBrowser(async browser => {
   { const p = await openSheet(browser, 'henry.html', 1280, 'light');
     const r = await p.evaluate(() => { toggleMenu(); const entry = !!document.querySelector('#menubox [data-act="fullscreen"]'); toggleMenu(); return { entry, btn: !!document.querySelector('#fsbtn').offsetParent, op: getComputedStyle(document.querySelector('#fsbtn')).opacity }; });
     check('laptop: the button in the header, no ☰ entry, and it stays visible', r.btn && !r.entry && r.op === '1', r); await p.close2(); }
+  // H11-2 (Menno, 2 Dec): a panel opened from a header tile has the open tile's 2 px gold edge; on a phone the two join
+  // like a folder tab (tabJoin, §18c): no line between them. Laptop: the panel is a window, gold edge, no tab.
+  const tab = (p, i) => p.evaluate(i => { const t = document.querySelectorAll('.vitals .vt.tile')[i]; t.click(); return new Promise(r => setTimeout(r, 600)); }, i).then(() => p.evaluate(() => {
+    const v = document.getElementById('vitals'), t = v.querySelector('.vt.tile[aria-expanded="true"]'), b = document.querySelector('#hpedit:not([hidden]),#rollbox:not([hidden])');
+    const tr = t.getBoundingClientRect(), br = b.getBoundingClientRect(), cs = getComputedStyle(b), gold = getComputedStyle(t).borderTopColor;
+    const hit = document.elementFromPoint(tr.left + tr.width / 2, br.top + 1);   // the panel's top edge under the tile
+    return { panel: b.id, w: cs.borderTopWidth, same: cs.borderTopColor === gold, join: v.classList.contains('tabjoin'), open: hit === t }; }));
+  for (const theme of ['dark', 'light']) {
+    const p = await openSheet(browser, 'henry.html', 390, theme);
+    for (const [i, n] of [[0, 'Core stats'], [1, 'Armour'], [4, 'Roll']]) {
+      const r = await tab(p, i);
+      check('390 px ' + theme + ', ' + n + ': the panel has the tile\'s 2 px gold edge and joins it like a tab (no line under the tile)', r.w === '2px' && r.same && r.join && r.open, r);
+      await p.keyboard.press('Escape'); await p.waitForTimeout(400); }
+    check('390 px ' + theme + ': no page errors', !p.errs.length, p.errs); await p.close2(); }
+  { const p = await openSheet(browser, 'henry.html', 1280, 'dark'); const r = await tab(p, 0);
+    check('laptop: the Core stats window has the gold 2 px edge, no tab join', r.w === '2px' && r.same && !r.join, r); await p.close2(); }
 });

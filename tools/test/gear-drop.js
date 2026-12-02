@@ -303,7 +303,7 @@ withBrowser(async browser => {
       if (sw > 390 || l.length < 10 || off.length) bad.push({ lk, sw, off }); }
     check('390 px ' + scheme + ', all ' + LOOKS.length + ' looks: the buttons on the right edge (Drop first, Equip last), Attune under the name, 44 px tall, no sideways scroll', LOOKS.length === 8 && !bad.length, bad);
     for (const lk of ['pirate', 'space']) { await setLook(r, lk);
-      await r.evaluate(() => { const s = [...document.querySelectorAll('[data-panel="gear"] section.card')].find(c => /Weapons and armour/.test(c.textContent)); s.scrollIntoView({ block: 'start' }); window.scrollBy(0, -150); });
+      await r.evaluate(() => { const s = [...document.querySelectorAll('[data-panel="gear"] section.card')].find(c => /Weapons/.test(c.querySelector('h2').textContent)); s.scrollIntoView({ block: 'start' }); window.scrollBy(0, -150); });
       await r.waitForTimeout(150); await shot(r, 'gear-rows-390-' + scheme + '-' + lk); }
     await setLook(r, 'pirate');
     if (scheme === 'light') { await r.click('[data-act="geareq"][data-k="'+SWORD+'"]'); await r.waitForSelector('.modal.confirm'); await r.waitForTimeout(450); await shot(r, 'gear-confirm-unequip-390-light'); await r.keyboard.press('Escape'); }
@@ -312,10 +312,15 @@ withBrowser(async browser => {
   {
     const r = await openSheet(browser, F, 1100, 'dark'); await gearTab(r);
     const l = await layout(r), sw = l.find(x => x.name === 'Shortsword');
+    // Weapons and Armour are two cards, weapons first (Menno, 2 Dec, H11-5)
+    const wa = await r.evaluate(() => { const cs = [...document.querySelectorAll('[data-panel="gear"] section.card')], t = c => c.querySelector('h2').textContent.trim(), at = n => cs.findIndex(c => t(c).endsWith(n));
+      const f = c => c ? [...c.querySelectorAll('.iname')].map(n => (DATA.inventory.find(x => x.name === n.textContent.trim()) || {}).filter) : null;
+      return { w: at('Weapons'), a: at('Armour'), old: cs.some(c => /Weapons and armour/.test(t(c))), wf: f(cs[at('Weapons')]), af: f(cs[at('Armour')]) }; });
+    check('Weapons and Armour are their own cards, weapons first, each holding only its kind', !wa.old && wa.w >= 0 && wa.a > wa.w && wa.wf.length && wa.wf.every(x => x === 'Weapon') && wa.af.length && wa.af.every(x => x === 'Armor'), wa);
     check('wide screen: every row\'s buttons sit beside its name on the right edge, Drop first and Equip / Unequip last, Attune under the name', !!sw && l.length >= 10 && l.every(x => tidy(x) && x.beside), l.filter(x => !tidy(x) || !x.beside));
     check('wide screen: the cloak\'s End attunement is under its name, not in the group', l.some(x => x.name === 'Cloak of Protection' && x.at && !x.at.inGroup && x.at.under), l.find(x => x.name === 'Cloak of Protection'));
     check('wide screen: no sideways scroll, no page errors', await r.evaluate(() => document.documentElement.scrollWidth <= 1100) && !r.errs.length, r.errs);
-    await r.evaluate(() => { [...document.querySelectorAll('[data-panel="gear"] section.card')].find(c => /Weapons and armour/.test(c.textContent)).scrollIntoView({ block: 'start' }); window.scrollBy(0, -200); });
+    await r.evaluate(() => { [...document.querySelectorAll('[data-panel="gear"] section.card')].find(c => /Weapons/.test(c.querySelector('h2').textContent)).scrollIntoView({ block: 'start' }); window.scrollBy(0, -200); });
     await r.waitForTimeout(150); await shot(r, 'gear-rows-1100-dark'); await r.close2();
   }
 
