@@ -4,9 +4,9 @@
 // then damage; a check rolls with Advantage when picked, once.
 // Run: node tools/test/web/e2e-pets.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const ctx = await b.newContext({viewport:{width:390,height:844}, colorScheme:'dark', reducedMotion: 'reduce'}); const p = await ctx.newPage(); p.setDefaultTimeout(30000);
   const errs = []; watch(p, errs);

@@ -17,9 +17,9 @@
 // Screenshots: boardfront-tablet-wait.png, boardfront-screen-cover.png, boardfront-journal.png in $OUT.
 // Run: node tools/test/web/e2e-boardfront.js [server URL], or through bash tools/verify.sh e2e-boardfront.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const su = await watch.su(B), J = { 'content-type': 'application/json', Authorization: su };
   const users0 = await (await fetch(B + '/api/collections/users', { headers: J })).json();
@@ -41,9 +41,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
       await pg.waitForTimeout(100); } return { s: 0 }; };
 
     const a = await make('bf1' + t + '@example.test', { width: 390, height: 844 }, true);   // Pip, phone
-    await a.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await a.click('#add button'); await watch.onboard(a);
-    await a.waitForURL(/\/[a-z0-9-]+\/\d+$/); await a.waitForSelector('#vitals');
-    a.cid = await a.evaluate(() => window.SHEET.character.id);
+    await watch.addChar(a, 'https://www.dndbeyond.com/characters/900000002');
     const d = await make('bfd' + t + '@example.test', { width: 1280, height: 800 });
     await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
     await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Front night'); await d.click('#dmmakego');

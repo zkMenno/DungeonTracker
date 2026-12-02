@@ -6,7 +6,7 @@
 // Screenshots (one contact sheet): $OUT/portrait-menu-390.png.
 // Run: node tools/test/web/e2e-portrait.js [server URL], or as part of bash tools/test.sh web.
 const { chromium } = require('playwright'), watch = require('./watch'), path = require('path'), fs = require('fs');
-const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '/tmp';
+const B = watch.B, OUT = process.env.OUT || '/tmp';
 // The invented characters' D&D Beyond portraits are made-up addresses on dndbeyond.com, so on a real network they
 // 404 and on a closed one they fail; either way the crest drops the broken picture (bindCrest, src/engine/13-render.js)
 // whenever the answer happens to arrive. That moment moved the header under an open ☰ menu, so a tap meant for a menu
@@ -16,7 +16,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
 const AVATARS = /^https:\/\/www\.dndbeyond\.com\/avatars\//, AVATAR_PIC = require('path').join(__dirname, '..', '..', '..', 'web', 'icon-192.png');
 const PHOTO = path.join(__dirname, '..', 'fixtures', 'portrait-photo.jpg');
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM }), errs = [];
   // Signs up a new account with a password in a fresh context (phone width), adds Pip: (page, sheet address).
   const signup = async (who) => {

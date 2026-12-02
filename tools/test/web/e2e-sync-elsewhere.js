@@ -7,10 +7,10 @@
 // tell the versions apart) through the superuser, then device A opens it and stores its fresh tracker.
 // Run: node tools/test/web/e2e-sync-elsewhere.js [server URL], or bash tools/verify.sh e2e-sync-elsewhere.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 const api = async (path, opt = {}) => (await fetch(B + path, { ...opt, headers: { 'content-type': 'application/json', ...(opt.headers || {}) } })).json();
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const su = await watch.su(B);
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const opts = { viewport: { width: 390, height: 844 }, colorScheme: 'dark', reducedMotion: 'reduce' };

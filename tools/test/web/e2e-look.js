@@ -9,7 +9,7 @@
 // Browser tests normally skip the "Pick a theme" window (navigator.webdriver); this one turns it on with
 // window.LOOK_ASK_TEST. Run: node tools/test/web/e2e-look.js [server URL], or via bash tools/test.sh web.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 // The invented characters' D&D Beyond portraits are made-up addresses on dndbeyond.com: on a real network they 404,
 // on a closed one they fail, and the crest drops the broken picture whenever that answer arrives (bindCrest), which
 // reflows the header mid-test. They get a real picture here (the app icon), served at once, so the header is the
