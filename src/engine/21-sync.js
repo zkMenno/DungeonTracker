@@ -515,11 +515,11 @@ async function syncChoose(full){
     if (rows.length) { keys = await syncPickBox(rows, keys, n); if (!keys) return null; }
     if (rows.length && keys.size < rows.length) {
       const lost = n ? syncLost(keys, a, b) : [], k = lost.length, lv = k===1 ? '{{menu.sync.valuesOne n='+k+'}}' : '{{menu.sync.valuesMany n='+k+'}}';
-      if (k && !await confirmBox('{{menu.sync.replaceInThisSheet values='+lv+'}}', '<p>{{menu.sync.pickLost}}</p>' + changeListHtml(lost, '{{menu.sync.keepThem}}'), '{{menu.sync.replace}}', false, null, '<span aria-hidden="true">←</span> {{menu.sync.goBack}}')) continue;
+      if (k && !await confirmBox('{{menu.sync.replaceInThisSheet values='+lv+'}}', '<div class="syncwin"><p>{{menu.sync.pickLost}}</p>' + changeListHtml(lost, '{{menu.sync.keepThem}}') + '</div>', '{{menu.sync.replace}}', false, null, '<span aria-hidden="true">←</span> {{menu.sync.goBack}}')) continue;
       return { keys, partAt: new Date().toISOString(),
         took: rows.filter(r => keys.has(r.k)).map(r => r.t + ': ' + r.d), left: rows.filter(r => !keys.has(r.k)).map(r => r.t) };
     }
-    if (!n || await confirmBox('{{menu.sync.replaceInThisSheet values='+vals+'}}', '<p>{{menu.sync.pressReplaceToUse}}</p><p>{{menu.sync.lostHere values='+vals+'}}</p><p>{{menu.sync.keepThem}}</p>', '{{menu.sync.replace}}', false, null, '<span aria-hidden="true">←</span> {{menu.sync.goBack}}')) return { all: true };
+    if (!n || await confirmBox('{{menu.sync.replaceInThisSheet values='+vals+'}}', '<div class="syncwin"><p>{{menu.sync.pressReplaceToUse}}</p><p>{{menu.sync.lostHere values='+vals+'}}</p><p>{{menu.sync.keepThem}}</p></div>', '{{menu.sync.replace}}', false, null, '<span aria-hidden="true">←</span> {{menu.sync.goBack}}')) return { all: true };
     if (!rows.length) return null;   // Go back with nothing to pick: back to the sheet
   }
 }
