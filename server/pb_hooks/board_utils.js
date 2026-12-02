@@ -28,21 +28,9 @@ const halfOf = (v, lo, hi) => { const n = Number(v); return typeof v === "boolea
 // a name as the board shows it: at most 60 characters, "<" made harmless, no line breaks (the fight is cleaned already)
 const name = s => Array.from(String(s == null ? "" : s).replace(/</g, "‹").replace(/\s+/g, " ").trim()).slice(0, 60).join("") || "?";
 
-// Creature names (#291 job 2, Menno 19 Nov): a creature alone on the board is just its name ("Owl"); once there are
-// two, they're numbered (Owl 1, Owl 2), the lowest free number first, and the one that was alone becomes "Owl 1". A
-// name someone gave (a nickname: anything but the plain name or the plain name and a number) is never renumbered.
-// The DM screen numbers its enemies the same way (web/dm-foes-fight.js deployType).
-// list: the creatures of the same kind already there ({n}); base: the new one's plain name; set(c, name) renames one.
-// Returns the new one's name.
-const autoName = (n, base) => n === base || (n.slice(0, base.length + 1) === base + " " && /^[1-9][0-9]{0,2}$/.test(n.slice(base.length + 1)));
-function nextName(list, base, set) {
-  const auto = (list || []).filter(c => c && typeof c.n === "string" && autoName(c.n, base));
-  if (!auto.length) return base;
-  const used = new Set(auto.map(c => (c.n === base ? 0 : Number(c.n.slice(base.length + 1)))));
-  const free = () => { let k = 1; while (used.has(k)) k++; used.add(k); return k; };
-  for (const c of auto) if (c.n === base) set(c, base + " " + free());
-  return base + " " + free();
-}
+// Creature names (#291 job 2): foes_utils.js autoName and nextName (#535: one source with the DM screen's enemies)
+const FU = () => require((typeof __hooks === "undefined" ? "." : __hooks) + "/foes_utils.js");
+const autoName = (n, base) => FU().autoName(n, base), nextName = (list, base, set) => FU().nextName(list, base, set);
 // a creature's plain name, short enough that " 999" still fits the 60 characters
 const baseName = s => Array.from(name(s)).slice(0, 56).join("");
 
@@ -462,20 +450,10 @@ const CONDS_OF = c => CONDS.filter(n => !!(c && typeof c === "object" && c[n]));
 // "n:<name>")}}, merged entry by entry like state.cond. The row is matched by who it is, not its place, so a Hidden
 // enemy's row showing up in the players' list (board_utils turnsSeen) doesn't move the end. Ends: POST /api/tables/turns
 // (table.pb.js, timersUp on every seated tracker). The sheet (src/engine/12b-conditions.js) and the board
-// (web/board.js) show "⏳ n" with the same arithmetic (tmLeft) and nudge the owner one round before.
-const tmKey = row => !row ? "" : row.c ? "c:" + row.c : "n:" + String(row.n || "");
-// rounds left on a timer in this order (0 or less: over), or null when the order is another fight or none
-function tmLeft(u, turns) {
-  if (!u || !turns || !Array.isArray(turns.list) || Number(turns.since) !== Number(u.s)) return null;
-  const cur = Number(turns.cur) || 0, at = turns.list.findIndex(x => tmKey(x) === u.k);
-  return Number(u.r) - Number(turns.round) + (at >= 0 && cur < at ? 1 : 0);
-}
-// a timer for n rounds from now (the current row), or null outside a fight
-function tmNew(turns, n) {
-  if (!turns || !Array.isArray(turns.list) || !turns.list.length || !Number(turns.since)) return null;
-  const cur = Math.min(turns.list.length - 1, Math.max(0, Number(turns.cur) || 0));
-  return { s: Number(turns.since), r: (Number(turns.round) || 1) + n, k: tmKey(turns.list[cur]).slice(0, 80) };
-}
+// (web/board.js) show "⏳ n" with the same arithmetic (cond_timers.js tmLeft) and nudge the owner one round before.
+// the arithmetic lives in cond_timers.js (#535), shared with the sheet
+const CT = () => require((typeof __hooks === "undefined" ? "." : __hooks) + "/cond_timers.js");
+const tmKey = row => CT().tmKey(row), tmLeft = (u, turns) => CT().tmLeft(u, turns), tmNew = (turns, n) => CT().tmNew(turns, n);
 // state.ctm cleaned: known conditions that are on, well-formed timers only
 function tmClean(s) {
   const out = {}, c = s.cond && typeof s.cond === "object" ? s.cond : {}, m = s.ctm && typeof s.ctm === "object" && !Array.isArray(s.ctm) ? s.ctm : {};

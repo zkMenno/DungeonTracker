@@ -1556,7 +1556,8 @@ details.dmbecome:not([open]){gap:0}
 .foerow.down .foename{text-decoration:line-through;opacity:.7}
 /* the enemy's token look in its row (#289: its own monster icon, else #278's type icon), the size of two lines of text */
 .foeic{width:1.9em;height:1.9em;vertical-align:-.6em;margin-right:8px;color:var(--ink);--tb:var(--surface)}
-.foeic:not(.mon){width:1.4em;height:1.4em;vertical-align:-.3em}
+.foeic:not(.mon):not(.foeart){width:1.4em;height:1.4em;vertical-align:-.3em}
+.foeart{border-radius:50%;object-fit:cover}   /* a book monster's painted token (#537): round, like the board's */
 .foehead{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"n ac hp" "bar bar bar";gap:4px 12px;align-items:center;width:100%;min-height:44px;padding:8px 12px;text-align:left;font:inherit;color:var(--ink);background:transparent;border:0;cursor:pointer;transition:background .12s ease,transform var(--t-press) var(--ease-out)}
 @media (hover:hover) and (pointer:fine){ .foehead:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} }
 .foehead:active{transform:scale(.98)}   /* a whole row: the cards' press (.trycard), with the app's press timing (DESIGN.md §4) */
@@ -1587,11 +1588,22 @@ details.dmbecome:not([open]){gap:0}
 .foetn b{overflow-wrap:anywhere}
 .foetctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .foetctl .frmod b{font-variant-numeric:tabular-nums}
-.foebook{display:grid;gap:10px;margin-top:8px;padding-top:10px;border-top:1px solid var(--line);grid-template-columns:minmax(0,1fr)}
+.foebook{display:grid;gap:10px;margin-top:8px;grid-template-columns:minmax(0,1fr)}
 .foebook input,.foebook select{min-width:0;min-height:44px}
 .foebook .dmfield{display:grid;gap:4px;min-width:0}
-.foebook .foerow3{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
-@media (max-width:400px){ .foebook .foerow3{grid-template-columns:minmax(0,1fr)} }   /* no lone words in "Challenge rating" / "Any challenge" (#181) */
+/* the search on its own line, the challenge and size filters side by side under it (#537) */
+.foebook .foerow3{grid-template-columns:repeat(2,minmax(0,1fr))}
+.foebook .foerow3>:first-child{grid-column:1/-1}
+@media (max-width:340px){ .foebook .foerow3{grid-template-columns:minmax(0,1fr)} }   /* no lone words in "Challenge rating" / "Any challenge" (#181) */
+/* the creature type chips: one row that scrolls sideways, so 16 chips don't push the list down on a phone */
+.foetys{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding-bottom:4px}
+.foetys .foecond{flex:none;white-space:nowrap;user-select:none}
+/* a book row: the token on the left, beside its name and its buttons */
+.foebk{grid-template-columns:52px minmax(0,1fr);column-gap:12px}
+.foebk .foetn,.foebk .foetctl{grid-column:2}
+.foetok{grid-row:1/span 2;align-self:center;width:52px;height:52px;display:grid;place-items:center}
+.foetok .foeic{width:52px;height:52px;margin:0;vertical-align:0}
+.foetok .foeic:not(.mon):not(.foeart){width:32px;height:32px}
 .foeeds,.foebn{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .foebn{justify-content:space-between}
 .foebook #foebres .foelist{max-height:60vh;overflow-y:auto;overscroll-behavior:contain}
