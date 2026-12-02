@@ -32,5 +32,26 @@ const tick = ms => new Promise(r => setTimeout(r, ms));
   check('a change between opening and the live subscription still reaches the page', seen === 2, { seen });
   change(3); await tick(10);
   check('…and later changes come through the subscription', seen === 3, { seen });
+
+  // A stalled connection (the review of #528): the first read comes after 2 s, not the SDK's 15 s, and once the late
+  // subscription is live a second read picks up what changed meanwhile.
+  rec = { v: 10 }; subs = []; seen = null;
+  win.follow(pb, 'roll_feeds', 'f2', { read: alive => Promise.resolve().then(() => { if (alive()) seen = rec.v; }), on: e => { seen = e.record.v; } });
+  await tick(1500);
+  check('a stalled subscription: no read before 2 s yet', seen === null, { seen });
+  await tick(800);
+  check('…the first read by 2 s', seen === 10, { seen });
+  change(11); ack(); await tick(10);
+  check('…and a change before the late subscription went live still arrives', seen === 11, { seen });
+
+  // A subscription that fails: the record is still read once.
+  const pbFail = { realtime: pb.realtime, collection: () => ({ subscribe: () => Promise.reject(new Error('no realtime')) }) };
+  let reads = 0; const stop = win.follow(pbFail, 'roll_feeds', 'f3', { read: () => { reads++; return Promise.resolve(); }, on: () => {} });
+  await tick(20); stop();
+  check('a subscription that fails still gets its read', reads === 1, { reads });
+  // have: the record came with the page: no start read.
+  let hreads = 0; win.follow(pb, 'tables', 't1', { have: true, read: () => { hreads++; return Promise.resolve(); }, on: () => {} });
+  await tick(2200); ack();
+  check('with have, nothing is read at the start', hreads === 0, { hreads });
   process.exit(fails ? 1 : 0);
 })();
