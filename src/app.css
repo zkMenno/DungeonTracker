@@ -136,6 +136,14 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
 .vt.tile[aria-expanded="true"]{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}
 /* the header buttons that open a drawer (Conditions, Rest, ☰) show they are open the same way as the tiles (Menno, 12 Nov) */
 .hbtns .btn[aria-expanded="true"]{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}
+/* the panel a tile or header button opens carries the same 2 px gold edge (Menno, 2 Dec, H11-2) */
+#hpedit,#rollbox,#restbox,#menubox{border:2px solid var(--brass)}
+/* phones: the open tile and its panel join like a folder tab (tabJoin, §18c): the tile takes the panel's colour, loses
+   its bottom edge, and its ::after bridges the gap and covers the panel's top edge under it (+3 px: the tile's 1 px bottom border, the panel's 2 px top) */
+.vitals.tabjoin .vt.tile[aria-expanded="true"]{position:relative;z-index:3;background:var(--surface);border-bottom-color:var(--surface);border-bottom-left-radius:0;border-bottom-right-radius:0;box-shadow:inset 1px 0 var(--brass),inset -1px 0 var(--brass),inset 0 1px var(--brass)}
+.vitals.tabjoin .vt.tile[aria-expanded="true"]::after{content:'';position:absolute;left:-1px;right:-1px;top:100%;height:calc(var(--tabgap,10px) + 3px);box-sizing:border-box;background:var(--surface);border:solid var(--brass);border-width:0 2px}
+#hpedit.tabl,#rollbox.tabl{border-top-left-radius:0}
+#hpedit.tabr,#rollbox.tabr{border-top-right-radius:0}
 .vt.tile .v .ico{color:var(--sea);opacity:.9}
 .iconbtn{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--raised);cursor:pointer;font-weight:700;font-size:1rem;line-height:1}
 /* the HP editor row */
@@ -843,7 +851,9 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .coinform .seg button{display:inline-flex;align-items:center;gap:4px}
 .coinform .seg .coinico{filter:none}
 .coinwarn{margin-top:10px;padding:8px 12px;border-radius:8px;border:1px solid var(--warn);display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:1rem}
-.coinlog{margin:8px 0 0;padding-left:18px;font-size:1rem;color:var(--muted)}
+/* the last five coin moves on one line, newest first, wrapping only when they don't fit (Menno, 2 Dec, H11-12) */
+.coinlog{display:flex;flex-wrap:wrap;gap:2px 16px;list-style:none;margin:8px 0 0;padding:0;font-size:1rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.coinlog li{white-space:nowrap}
 .coin .cn.term{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:color-mix(in srgb,var(--muted) 75%,var(--ink))}   /* a step toward ink: 4.5:1 on a selected coin's tint too */
 /* coin ± buttons and the amount box */
 .cstep{display:grid;grid-template-columns:1fr 1fr;gap:10px 5px;margin-top:4px;width:100%;max-width:96px}
@@ -976,7 +986,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .roll .boostlist > .opt{padding:9px 0;min-height:44px;box-sizing:border-box}
 .roll .boostlist > .opt + .opt,.roll .boostlist > .bardrow + .opt{border-top:1px solid color-mix(in srgb,var(--bg) 20%,transparent)}
 .roll .boostlist > .bardopt{padding-bottom:6px}
-.roll .boostlist > .bardrow{margin:0;padding:0 0 10px}
+.roll .boostlist > .bardrow{margin:0;padding:0 0 10px 14px}   /* the die chips line up with the text after the bullet (.od, H11-9) */
 .roll .bardrow > .btn{flex:none;white-space:nowrap}   /* "Roll d8" never breaks in two on a 320 px phone: the die chips wrap instead */
 .roll .boostlist .od{position:relative;padding-left:14px}
 .roll .boostlist .od::before{content:'';position:absolute;left:2px;top:.55em;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.6}
@@ -1193,7 +1203,10 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 @media (min-width:700px){ .vitals{grid-template-columns:minmax(0,1.4fr) repeat(5,minmax(0,1fr));gap:8px} }
 /* the line under the name; header fit on narrow phones */
 @media (max-width:380px){ .vitals{grid-template-columns:minmax(0,1.15fr) repeat(5,minmax(0,1fr));gap:3px} .vt{padding:6px 2px} }
-.hpmenu .winx{display:none}
+/* the ✕ in the top right corner of every drawer the header opens, phones too (Menno, 2 Dec, H11-10): it floats beside the
+   title and stays in view while the drawer scrolls (desktop windows place it themselves, below) */
+.hpmenu .winx{display:inline-grid;float:right;position:sticky;top:0;z-index:4;margin:-2px -2px -36px 10px}   /* (no height of its own: what follows keeps its full width) */
+.hpmenu .dhead,.hpmenu .bk{padding-right:44px}
 /* drawer footer: Done and the buttons */
 .hpfoot{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .hpfoot .ba{order:2}
@@ -1431,7 +1444,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 @keyframes modalin{from{opacity:0;transform:translate(-50%,-10px) scale(.97)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 @media (min-width:1040px) and (pointer:fine){
   #restbox:not([hidden]),#menubox:not([hidden]),#rollbox:not([hidden]),#hpedit:not([hidden]){position:fixed;left:50%;top:calc(var(--hdrB, 200px) + 14px);transform:translateX(-50%);width:min(780px,calc(100vw - 64px));
-    max-height:calc(100dvh - var(--hdrB, 200px) - 32px);margin:0;z-index:60;border:1px solid var(--brass);border-radius:16px;
+    max-height:calc(100dvh - var(--hdrB, 200px) - 32px);margin:0;z-index:60;border:2px solid var(--brass);border-radius:16px;
     box-shadow:0 0 0 100vmax rgba(4,7,12,.66),0 30px 80px -10px rgba(0,0,0,.75),inset 0 0 0 1px color-mix(in srgb,var(--brass) 25%,transparent);
     animation:modalin .24s var(--ease-out)}
   #restbox .boxh,#menubox .boxh,#rollbox .boxh{font-size:1.6rem}
@@ -2115,7 +2128,14 @@ button.chip.ic.term{text-decoration:none}
 .item.gr{align-items:center;gap:6px 12px}
 .item.gr .n{flex:1 1 auto}
 .item.gr:has(> .atline) .n{flex-basis:100%}
-.item.gr > details.use{flex:0 0 100%;min-width:0}   /* the folded "what it does" line (#276): its own line under the name and buttons */
+.item.gr > details.use{flex:0 0 100%;min-width:0}
+/* H11-7 (Menno, 2 Dec): the chips (equipped, spare, attuned, custom) on a line of their own under the name, so the
+   buttons fit beside it; buttons that still don't fit go under the description (.ctlunder, gearFit §11), Drop on the
+   left and the main action on the right, no gap left on the name's line */
+.item.gr .chipline{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px}
+.item.gr .chipline .chip{margin:0}
+.item.gr.ctlunder > .gearctl{order:3;flex:1 1 100%;justify-content:flex-end}
+.item.gr.ctlunder > .gearctl:has(> .btn + .btn) > .gdrop{margin-right:auto}   /* the folded "what it does" line (#276): its own line under the name and buttons */
 .item.gr > .atline{flex:none}
 .gearctl{display:flex;align-items:center;justify-content:flex-end;gap:8px;align-self:center;flex-wrap:wrap;flex:0 1 auto;max-width:100%;margin-left:auto}
 @container (min-width:400px){

@@ -155,6 +155,7 @@ function toggleGearFav(k){ const f = (ui.gearFav || []).slice(), x = f.indexOf(k
 function gearPanel(){
   const inv = DATA.inventory;
   const weaponsArmor = inv.filter(i => !i.inPack && (i.filter==='Weapon' || i.filter==='Armor'));
+  const weapons = weaponsArmor.filter(i => i.filter==='Weapon'), armour = weaponsArmor.filter(i => i.filter==='Armor');
   const ammo = inv.filter(i => /Arrow|Bolt|Bullet/.test(i.name));
   const pack = inv.filter(i => i.inPack);
   const other = inv.filter(i => !i.inPack && !weaponsArmor.includes(i) && !ammo.includes(i));
@@ -176,22 +177,26 @@ function gearPanel(){
     const un = useKey(i.name), u = USES[un] && !shown.has(un) ? USES[un]() : null; if (u) shown.add(un);
     const live = u && (un in CONSUMABLE), wa = i.filter==='Weapon' || i.filter==='Armor';
     const g = i.added ? {at: '', eq: '', drop: ''} : gearCtl(i);
+    const chips = (!i.added && wa ? (i.equipped ? '<span class="chip">equipped</span>' : '<span class="chip ghost">spare</span>') : '')
+      // (a custom item, made by the player on D&D Beyond, or a homebrew one, e.g. a DM's changed copy of a book item: tap
+      // its name for its own description)
+      + (i.custom ? '<span class="chip gift">{{gear.panel.customItem}}</span>' : i.hb ? '<span class="chip gift">{{gear.panel.homebrewItem}}</span>' : '')
+      // (attunement on the row, as D&D Beyond's list shows it: a Staff of Healing that isn't attuned does nothing yet)
+      + (i.attune ? (i.attuned ? '<span class="chip">{{gear.panel.attunedChip}}</span>' : '<span class="chip ghost">{{gear.panel.notAttunedChip}}</span>') : '');
+    // an item without our own "what it does" text folds D&D Beyond's description instead (H11-7: weapons and armour had none)
+    const blurb = u ? '' : gearBlurb(i);
     const acts = g.drop + (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
       + (live ? useBtn(un) : '') + g.eq;
     return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'"><span class="n">'+itemIcHolder(i.name)+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+esc(i.qty)+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+esc(itemUsesLeft(i))+' max='+esc(i.uses.max)+'}}</span>':'')
-    + (!i.added && wa ? (i.equipped ? ' <span class="chip">equipped</span>' : ' <span class="chip ghost">spare</span>') : '')
-    // (a custom item, made by the player on D&D Beyond, or a homebrew one, e.g. a DM's changed copy of a book item: tap
-    // its name for its own description)
-    + (i.custom ? ' <span class="chip gift">{{gear.panel.customItem}}</span>' : i.hb ? ' <span class="chip gift">{{gear.panel.homebrewItem}}</span>' : '')
-    // (attunement on the row, as D&D Beyond's list shows it: a Staff of Healing that isn't attuned does nothing yet)
-    + (i.attune ? (i.attuned ? ' <span class="chip">{{gear.panel.attunedChip}}</span>' : ' <span class="chip ghost">{{gear.panel.notAttunedChip}}</span>') : '')
+    // the row's chips on their own line under the name (Menno, 2 Dec, H11-7: so the buttons fit beside the name)
+    + (chips ? '<span class="chipline">' + chips + '</span>' : '')
     + (i.added ? '<span class="addline"><span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
     + '</span>'
     + (g.at ? '<span class="atline">'+g.at+'</span>' : '')
     + (acts ? '<span class="gearctl">'+acts+'</span>' : '')
     + (i.added ? addedCtl(i) : '')
     // (its own line under the name and the buttons, so a short name keeps its buttons beside it; app.css "gear rows")
-    + (u ? useFold(un, u.text) : '')+'</div>';
+    + (u ? useFold(un, u.text) : blurb ? useFold('i' + gearKey(i), blurb) : '')+'</div>';
   };
   // an item in this card equipped or unequipped here: the short note that this is the tracker only (the drops have
   // theirs in the fold)
@@ -212,14 +217,18 @@ function gearPanel(){
   let packHtml = topBoxes.map(b => boxRow(b, 1)).join('') + loose.map(row).join('');
   for (let b; (b = boxes.find(x => !done.has(x))); ) packHtml += boxRow(b, 1);
   packHtml += pack.filter(i => !i.isContainer && !done.has(i) && !loose.includes(i)).map(row).join('');
-  // carrying first by default; like every titled card it can be moved with ↕ Sections → Reorder
-  return (gifts.length ? '<section class="card gearfavs gearcustom"><h2><span class="emo" aria-hidden="true">✨</span>{{gear.panel.customItems}}</h2><div class="items">'+gifts.map(row).join('')+'</div></section>' : '')
-    + '<section class="card carrycard"><h2><span class="emo" aria-hidden="true">⚖️</span>{{gear.panel.carryingCapacity}}</h2>'+carryHTML()+'</section>'
+  // carrying first by default, Custom items right under New gear (Menno, 2 Dec, H11-3; first since 25 Nov before that);
+  // like every titled card they can be moved with ↕ Sections → Reorder
+  const giftCard = (gifts.length ? '<section class="card gearfavs gearcustom"><h2><span class="emo" aria-hidden="true">✨</span>{{gear.panel.customItems}}</h2><div class="items">'+gifts.map(row).join('')+'</div></section>' : '');
+  return '<section class="card carrycard"><h2><span class="emo" aria-hidden="true">⚖️</span>{{gear.panel.carryingCapacity}}</h2>'+carryHTML()+'</section>'
     + '<section class="card" id="coinbox"></section>'
     + (CAN_ADD() ? '<section class="card addcard"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🛒</span>{{gear.panel.newGear}}</h2><span class="addbtns"><button class="btn" data-act="foundloot">{{gear.panel.foundSomething}}</button><button class="btn primary" data-act="additem">{{gear.panel.addItem}}</button></span></div>'
       + '<p class="small muted" style="margin:0">'+(ADDED.length ? (ADDED.length===1 ? '{{gear.panel.addedOne n='+ADDED.length+'}}' : '{{gear.panel.addedMany n='+ADDED.length+'}}')+' <span class="chip addtag">{{gear.panel.notInDndBeyond}}</span>{{gear.panel.addedThen}}' : '{{gear.panel.pickedSomethingUpAdd}}')+'</p></section>' : '')
+    + giftCard
     + (favs.length ? '<section class="card gearfavs gearpins"><h2><span class="emo" aria-hidden="true">⭐</span>{{gear.panel.favourites}}</h2><div class="items">'+favs.map(row).join('')+'</div></section>' : '')
-    + '<section class="card"><h2><span class="emo" aria-hidden="true">⚔️</span>{{gear.panel.weaponsAndArmour}}</h2><div class="items">'+weaponsArmor.map(row).join('')+'</div>'+eqNote(weaponsArmor)+'</section>'
+    // Weapons and Armour each have a card (Menno, 2 Dec, H11-5); Armour only when there's some
+    + '<section class="card"><h2><span class="emo" aria-hidden="true">⚔️</span>{{gear.panel.weapons}}</h2><div class="items">'+weapons.map(row).join('')+'</div>'+eqNote(weapons)+'</section>'
+    + (armour.length ? '<section class="card"><h2><span class="emo" aria-hidden="true">🛡️</span>{{gear.panel.armour}}</h2><div class="items">'+armour.map(row).join('')+'</div>'+eqNote(armour)+'</section>' : '')
     + (HAS_ARROWS ? '<section class="card" id="ammobox"></section>' : '')
     + '<section class="card"><h2><span class="emo" aria-hidden="true">🎒</span>'+(boxes.length ? '{{gear.panel.bagsAndPacks}}' : '{{gear.panel.backpack}}')+'</h2><div class="items">'+packHtml+'</div>'+eqNote(pack.concat(boxes))+'</section>'
     + '<section class="card"><h2><span class="emo" aria-hidden="true">🧰</span>{{gear.panel.kitsToolsAndClothes}}</h2><div class="items">'+other.filter(i=>!i.isContainer && !/Backpack|Quiver/.test(i.name)).map(row).join('')+'</div>'
@@ -275,7 +284,30 @@ function itemArtOf(n){
   const a = /^[a-z0-9-]{1,40}$/.test(e[4] || '') ? e[4] : ITIC.unpainted.has(e[0]) ? '' : e[0];
   return a ? '/item-art/' + a + '.webp?v=' + ITIC.art : '';
 }
+// An item's D&D Beyond description as one plain line for its folded row text (H11-7): marks and headings dropped
+// (a weapon or armour starts with its facts, as its tooltip does; D&D Beyond's "Proficiency with a Dagger allows you…"
+// boilerplate is left out: it says nothing about the item)
+function gearBlurb(i){
+  const t = flatText(String(i.text || i.desc || '').replace(/<[^>]*>/g, ' ').replace(/\*\*|^#+\s*|\n#+\s*/g, ' ')), plain = /^Proficiency with an? /.test(t) ? '' : t;
+  if (i.filter !== 'Weapon' && i.filter !== 'Armor') return plain.slice(0, 600);
+  const facts = itemFactList(i, !!ARMOR_TXT[i.armorType] && (i.filter === 'Armor' || !!i.ac)).join(', ');
+  return [facts, plain].filter(Boolean).join('. ').slice(0, 600);
+}
+// Narrow lists (H11-7, Menno 2 Dec: "If the buttons … don't fit on one row, move it under the description"): a row whose
+// buttons wrapped under its name gets .ctlunder, which puts them under its description, Drop on the left and the main
+// action on the right (app.css "gear rows"). Measured with the class off, again whenever a row's size changes (fonts
+// arriving, a count changing, the screen turning; the class it sets settles in one more pass: same result, no change).
+let gearFitQ = 0;
+const GEARFIT_RO = window.ResizeObserver ? new ResizeObserver(() => { if (!gearFitQ) gearFitQ = requestAnimationFrame(() => { gearFitQ = 0; gearFit(); }); }) : null;
+function gearFit(){
+  const rows = [...document.querySelectorAll('[data-panel="gear"] .item.gr')];
+  rows.forEach(r => r.classList.remove('ctlunder'));
+  const under = rows.map(r => { const n = r.querySelector(':scope > .n'), c = r.querySelector(':scope > .gearctl'); if (!n || !c || !r.offsetParent) return false;
+    return c.getBoundingClientRect().top >= n.getBoundingClientRect().bottom - 2; });
+  rows.forEach((r, k) => { if (under[k]) r.classList.add('ctlunder'); if (GEARFIT_RO) GEARFIT_RO.observe(r); });
+}
 function paintItemIcons(){
+  gearFit();
   if (typeof window.withV !== 'function') return;
   const holders = document.querySelectorAll('[data-panel="gear"] .itic[data-itn]:empty'); if (!holders.length) return;
   if (!ITIC) { loadItemIcons(); return; }
@@ -302,16 +334,11 @@ function paintItemIcons(){
 // data-item: open the item's own entry (ITEM_G), not what the glossary says about that name elsewhere (§16 toggleTip)
 const itemName = n => ITEM_G.has(n) ? '<button type="button" class="term iname" data-term="'+esc(n)+'" data-item="1">'+esc(n)+'</button>'
   : G[n] ? '<button type="button" class="term iname" data-term="'+esc(n)+'">'+esc(n)+'</button>' : '<b class="iname">'+esc(n)+'</b>';
-// one item's glossary entry: [kind · rarity · attunement, facts line + description] (fmtTip markup, §16)
-function itemTip(i){
-  const w = i.filter === 'Weapon' && i.type !== 'Ammunition', ar = !!ARMOR_TXT[i.armorType] && (i.filter === 'Armor' || !!i.ac);
-  const kind = w ? (i.category === 2 ? '{{plain:gear.tip.martialWeapon}}' : i.category === 1 ? '{{plain:gear.tip.simpleWeapon}}' : '{{plain:gear.tip.weapon}}')
-    : ar ? ARMOR_TXT[i.armorType][0]
-    // (an item added here has the picker's own kind in type, "gear" or "tool": its filter reads better)
-    : i.added ? (i.filter && i.filter !== 'Other Gear' ? i.filter : '{{plain:gear.tip.item}}') : i.custom ? '{{plain:gear.tip.customItem}}' : (i.type || i.filter || '{{plain:gear.tip.item}}');
-  const cat = [kind, i.rarity && (i.magic || i.rarity !== 'Common') ? i.rarity : '', i.attune ? (i.attuned ? '{{plain:gear.tip.attuned}}' : '{{plain:gear.tip.needsAttunement}}') : ''].filter(Boolean).join(', ');
+// an item's facts (damage, range, properties, AC, stealth, weight, cost, capacity): the tooltip's line (itemTip) and
+// the Gear row's folded line for a weapon or armour (gearBlurb, H11-7). ar: it's armour with an AC to show
+function itemFactList(i, ar){
   const m = ftToM, props = (i.props || []).filter(Boolean);
-  const facts = [
+  return [
     i.damage && (i.damage + (i.bonus ? ' +' + i.bonus : '') + (i.dmgType ? ' ' + String(i.dmgType).toLowerCase() : '') + (i.xdmg || []).map(x => ' + ' + x.dice + (x.type ? ' ' + String(x.type).toLowerCase() : '')).join('')),
     i.range > 5 && (i.attackType === 2 || props.some(p => /^Thrown/.test(p))) && m(i.range) + (i.longRange > i.range ? '/' + m(i.longRange) : '') + ' m',
     props.length && props.join(', '),
@@ -322,6 +349,16 @@ function itemTip(i){
     i.custom && +i.cost > 0 && '{{plain:gear.tip.cost cost='+(+i.cost)+'}}',
     i.isContainer && +i.cap > 0 && '{{plain:gear.tip.holds kg='+lbToKg(+i.cap)+'}}'
   ].filter(Boolean);
+}
+// one item's glossary entry: [kind · rarity · attunement, facts line + description] (fmtTip markup, §16)
+function itemTip(i){
+  const w = i.filter === 'Weapon' && i.type !== 'Ammunition', ar = !!ARMOR_TXT[i.armorType] && (i.filter === 'Armor' || !!i.ac);
+  const kind = w ? (i.category === 2 ? '{{plain:gear.tip.martialWeapon}}' : i.category === 1 ? '{{plain:gear.tip.simpleWeapon}}' : '{{plain:gear.tip.weapon}}')
+    : ar ? ARMOR_TXT[i.armorType][0]
+    // (an item added here has the picker's own kind in type, "gear" or "tool": its filter reads better)
+    : i.added ? (i.filter && i.filter !== 'Other Gear' ? i.filter : '{{plain:gear.tip.item}}') : i.custom ? '{{plain:gear.tip.customItem}}' : (i.type || i.filter || '{{plain:gear.tip.item}}');
+  const cat = [kind, i.rarity && (i.magic || i.rarity !== 'Common') ? i.rarity : '', i.attune ? (i.attuned ? '{{plain:gear.tip.attuned}}' : '{{plain:gear.tip.needsAttunement}}') : ''].filter(Boolean).join(', ');
+  const facts = itemFactList(i, ar);
   // the description: D&D Beyond's (desc), or for an item added here its SRD text (cut at ADD_MAX.text when stored, §2)
   const t = String(i.added ? i.text || '' : i.desc || '').trim(), desc = i.added && t.length >= ADD_MAX.text ? t + ' …' : t;
   const lines = facts.length ? [facts.join(', ')] : [];

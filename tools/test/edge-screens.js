@@ -185,14 +185,18 @@ withBrowser(async browser => {
       const rows = [...l.querySelectorAll(':scope > .opt')].filter(o => o.querySelector('.btn')).map(o => { const r = o.getBoundingClientRect(), x = o.querySelector('.btn').getBoundingClientRect();
         return { right: Math.round((lr.right - x.right) / z), mid: Math.round(((x.top + x.bottom) / 2 - (r.top + r.bottom) / 2) / z) }; });
       const bd = l.querySelector('.bardrow > .btn');
+      // H11-9 (Menno, 2 Dec): the die chips start where the Bardic Inspiration text does (after its bullet)
+      const chip = l.querySelector('.bardseg button'), od = l.querySelector('.bardopt .od'), odPad = od ? parseFloat(getComputedStyle(od).paddingLeft) : 0;
+      const chipAlign = chip && od ? Math.round((chip.getBoundingClientRect().left - od.getBoundingClientRect().left) / z - odPad) : null;
       return { open: d.open, top: Math.round((lr.top - sr.bottom) / z), left: Math.round((sr.left - lr.left) / z), right: Math.round((lr.right - sr.right) / z),
         tint: cs.backgroundColor !== 'rgba(0, 0, 0, 0)', border: cs.borderLeftStyle === 'solid' && parseFloat(cs.borderLeftWidth) > 0 && cs.borderTopStyle === 'none', square: bar.borderBottomLeftRadius === '0px' && bar.borderBottomRightRadius === '0px',
-        rows, bardOneLine: !!bd && bd.getBoundingClientRect().height / z < 50 };
+        rows, bardOneLine: !!bd && bd.getBoundingClientRect().height / z < 50, chipAlign };
     });
     check(w + ' px ' + scheme + ': the open Inspiration box\'s rows are inside the same panel as its bar (edges line up, tinted, bordered, bar\'s bottom corners square)',
       b.open && Math.abs(b.top - 5) <= 1 && Math.abs(b.left - 8) <= 1 && Math.abs(b.right - 8) <= 1 && b.tint && b.border && b.square, b);
     check(w + ' px ' + scheme + ': each row\'s button on the panel\'s right, centred on its row; Roll d8 on one line',
       b.rows.length >= 2 && b.rows.every(r => Math.abs(r.right - 13) <= 1 && Math.abs(r.mid) <= 1) && b.bardOneLine, b.rows);
+    check(w + ' px ' + scheme + ': the Bardic Inspiration die chips line up with its text, not its bullet (H11-9)', b.chipAlign !== null && Math.abs(b.chipAlign) <= 1, b.chipAlign);
     await shot(p, 'edge-boosts-open-' + w + '-' + scheme);
     check(w + ' px ' + scheme + ' Inspiration box: no page errors', !p.errs.length, p.errs);
     await p.close2(); }

@@ -267,4 +267,12 @@ withBrowser(async browser => {
     check(at+'Cleric / Wizard: no page errors', !p.errs.length, p.errs);
     await p.close2();
   }
+  // H11-8 (Menno, 2 Dec): a weapon's name on the Combat tab opens the item's tooltip, as on the Gear tab
+  { const p = await openSheet(browser, 'rogue-fighter', 390);
+    await p.evaluate(() => showTab('combat')); await p.waitForTimeout(300);
+    const w = await p.evaluate(() => { const b = document.querySelector('[data-panel="combat"] .atk .t .iname'); if (!b) return null; b.scrollIntoView({ block: 'center' }); return b.textContent; });
+    if (w) { await p.click('[data-panel="combat"] .atk .t .iname'); await p.waitForSelector('.bubble'); }
+    const t = w && await p.evaluate(() => { const b = document.querySelector('.bubble'); return { title: (b.querySelector('h3,.btitle,b') || {}).textContent || '', have: /You have/.test(b.textContent), facts: /piercing|slashing|bludgeoning/.test(b.textContent) }; });
+    check('Combat tab: a weapon\'s name opens its item tooltip (facts, "You have")', !!w && t.have && t.facts, { w, t });
+    check('Combat tab tooltip: no page errors', !p.errs.length, p.errs); await p.close2(); }
 });

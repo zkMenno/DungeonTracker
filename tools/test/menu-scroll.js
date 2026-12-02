@@ -231,7 +231,7 @@ withBrowser(async browser => {
     }
 
     // ── One look for every open drawer (Menno, 12 Nov): the header button that opened it (Conditions, Rest, ☰, Roll,
-    //    the stat tiles) gets the brass border, and the drawer itself the same rope border as the HP drawer ──────────
+    //    the stat tiles) gets the brass border, and the drawer itself the same 2 px brass edge (H11-2, Menno 2 Dec; it was rope) ──────────
     { const p = await sheet(browser, base, 390, 844, false), bad = [];
       const col = v => p.evaluate(v => { const s = document.createElement('span'); s.style.color = 'var(' + v + ')'; document.body.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; }, v);
       const brass = await col('--brass'), rope = await col('--rope');
@@ -240,10 +240,10 @@ withBrowser(async browser => {
       for (const [btn, box, close] of [['#condbtn', '#hpedit', '#condbtn'], ['#restbtn', '#restbox', null], ['#menubtn', '#menubox', '#menubtn'], ['#rollbtn', '#rollbox', null], ['.hptile', '#hpedit', '.hptile']]) {
         if (!(await p.$(btn))) { bad.push({ btn, missing: true }); continue; }
         await p.click(btn); await p.waitForTimeout(450);
-        const l = await look(btn, box); if (!(l.open === 'true' && (btn === '.hptile' || l.btn === brass) && l.box === rope)) bad.push({ btn, l });   // the HP tile keeps its health colour and its own ring
+        const l = await look(btn, box); if (!(l.open === 'true' && (btn === '.hptile' || l.btn === brass) && l.box === brass)) bad.push({ btn, l });   // the HP tile keeps its health colour and its own ring
         if (close) await p.click(close); else await p.evaluate(() => { closeRest(); closeRollBox(); }); await p.waitForTimeout(400);
       }
-      check('390: every open drawer has a brass button and a rope border, like the HP drawer (Conditions, Rest, ☰, Roll; the HP drawer too)', !bad.length, { brass, rope, bad });
+      check('390: every open drawer has a brass button and the same brass edge (H11-2), like the HP drawer (Conditions, Rest, ☰, Roll; the HP drawer too)', !bad.length, { brass, rope, bad });
       check('drawers: no page errors', !p.errs.length, p.errs); await p.ctx.close();
     }
 
