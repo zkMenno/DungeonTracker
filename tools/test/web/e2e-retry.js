@@ -139,6 +139,7 @@ const B = watch.B;
   await p.fill('#note-text', 'Full device: the ferry is late'); await p.click('[data-act="addnote"]');
   ok('full device: the sheet says the device is full', await pass(async () => /This device is full/.test(await p.textContent('body')), 5000));
   ok('…the note isn\'t shown as saved', !/ferry is late/.test(await p.textContent('#notelist')), await p.textContent('#notelist'));
+  ok('…its text goes back into the box', (await p.inputValue('#note-text')) === 'Full device: the ferry is late', await p.inputValue('#note-text'));
   ok('…and no storage error escapes to the page', !p.errs.slice(errsBefore).some(e => /QuotaExceeded|full/.test(e)), p.errs.slice(errsBefore));
   await clear(); await p.evaluate(() => { Storage.prototype.setItem = window.__set; });
 

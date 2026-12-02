@@ -814,7 +814,6 @@ function sheetDb(pb, ch, me, mine) {
   // has none: it gets one before it is sent (flushQueue).
   const queue = () => { try { return JSON.parse(localStorage.getItem(QKEY)) || []; } catch (_) { return []; } };
   const qid = op => { if (!op.qid) op.qid = id15(); return op; };
-  // (a full device can't queue: thrown, so the engine puts the note back and says it couldn't be saved)
   // a device too full to queue a write (#103, #69's review): the sheet says the device is full (the engine's deviceFull,
   // once a visit) and the storage error goes to the engine, which shows the note as not saved
   const full = e => { if (typeof window.deviceFull === 'function') window.deviceFull(); throw e; };

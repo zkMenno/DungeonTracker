@@ -39,7 +39,7 @@ const B = watch.B;
   // dt-sync-…-<id> marks, and the character's queued and refused notes (note-queue-, note-failed-<record id>)
   const cid = await p.evaluate(() => window.SHEET.character.id);
   await p.evaluate(([d, c]) => { const pk = Object.keys(localStorage).find(k => k.endsWith('-play-' + d) && !k.startsWith('copy-')).slice(0, -('-play-' + d).length);
-    for (const k of [pk + '-play-' + d + '-part', pk + '-play-' + d + '-syncsec', pk + '-surge-' + d, 'dt-sync-checked-' + d, 'dt-sync-later-' + d]) localStorage.setItem(k, '1');
+    for (const k of [pk + '-play-' + d + '-part', pk + '-play-' + d + '-syncsec', pk + '-surge-' + d, 'dt-sync-checked-' + d, 'dt-sync-snoozed-' + d]) localStorage.setItem(k, '1');
     localStorage.setItem('note-queue-' + c, JSON.stringify([{ op: 'create', data: { id: 'x' } }])); localStorage.setItem('note-failed-' + c, '[]');
     localStorage.setItem('dt-sync-checked-1' + d, '1'); localStorage.setItem('note-queue-other', '[]'); }, [ddb, cid]);   // another character's, left alone
   const moreRe = '^((?!copy-)[a-z0-9-]+-(play-' + ddb + '-(part|syncsec)|surge-' + ddb + ')|dt-sync-[a-z]+-' + ddb + '|note-(queue|failed)-' + cid + ')$';
