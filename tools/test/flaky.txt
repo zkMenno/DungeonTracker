@@ -1,3 +1,5 @@
 # Known flaky tests: tools/test.sh gives each one retry, logged in test-timings.tsv (retries=1) and in the Ready issue.
 # One line per test: its name, then the open "Job: Flaky" issue. A test stays here only while that issue is open:
 # the chat that closes the issue removes the line in the same commit (CLAUDE.md "Verification loop"; #364).
+e2e-hiddenrolls #579
+e2e-admin #600

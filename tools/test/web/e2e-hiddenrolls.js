@@ -53,7 +53,11 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
   // ── Initiative, each copy its own roll ──
   await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 2, null, { timeout: 15000 }).catch(() => {});
   const order = await d.evaluate(() => [...document.querySelectorAll('#dmturns .dmturnl li')].map(e => e.textContent).join(' | '));
-  ok('the DM\'s turn order has both, the Hidden goblin too', /Goblin 1/.test(order) && /Wolf/.test(order), order);
+  // #579: once under --parallel load only "Goblin 1 15" was there; the detail now says whether the DM screen showed a
+  // failed roll (its message) and what the players' feed held, so the next miss names its cause
+  const why = async () => ({ order: await d.evaluate(() => [...document.querySelectorAll('#dmturns .dmturnl li')].map(e => e.textContent).join(' | ')),
+    msg: await d.evaluate(() => [...document.querySelectorAll('#dmfoes .dmmsg')].map(e => e.textContent).join(' ')), players: await a.evaluate(() => SR.feed.slice(-4).map(e => ({ l: e.l, h: !!e.h, at: e.at }))) });
+  ok('the DM\'s turn order has both, the Hidden goblin too', /Goblin 1/.test(order) && /Wolf/.test(order), /Goblin 1/.test(order) && /Wolf/.test(order) ? order : await why());
   await a.waitForFunction(() => (SR.feed || []).some(e => /Initiative Wolf/.test(e.l || '')), null, { timeout: 8000 }).catch(() => {});
   let f = await pfeed();
   ok('the players see the wolf\'s initiative', f.some(e => /Initiative Wolf/.test(e.l)), f);
