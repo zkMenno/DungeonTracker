@@ -23,6 +23,9 @@ const ui = p => p.evaluate(() => ({ keys: [...document.querySelectorAll('.pkbox 
   label: document.querySelector('.pkbox [data-m="1"]').textContent.trim(),
   secs: [...document.querySelectorAll('.pkbox [data-sec]')].map(x => x.dataset.sec + ':' + x.querySelector('[data-ps]').getAttribute('aria-checked')).join() }));
 
+// the height of the open window, and the height every step of the sync flow should have (Menno, 2 Dec: as big as the first step)
+const boxH = q => q.evaluate(() => { const b = document.querySelector('.modal .mbox'); return { h: b.offsetHeight, want: Math.min(760, innerHeight - 32) }; });
+
 withBrowser(async browser => {
   const F = fixtureSheet('sorc-warlock-bard', null, 'sync-sections');
   const p = await openSheet(browser, F, 390, 'dark');
@@ -87,10 +90,13 @@ withBrowser(async browser => {
   check('Usage\'s switch takes all its rows in: "Bring in all"', u.keys === 'slots+,coins+,hp+,uses+' && u.label === 'Bring in all' && u.secs === 'usage:true', u);
   await p.click('.pkbox [data-ps="usage"]'); u = await ui(p);
   check('…and out again', u.keys === 'slots,coins,hp,uses' && u.secs === 'usage:false', u);
+  const hPick = await boxH(p);
   await p.click('.pkbox [data-ps="usage"]'); await p.click('.pkbox [data-m="1"]');
   await p.waitForSelector('.modal h3:not(.pkbox h3)').catch(() => {});
   const rep = await p.evaluate(() => document.querySelector('.modal [data-m="1"]') && !document.querySelector('.pkbox') ? document.querySelector('.modal h3').textContent : '');
   check('bringing in all of Usage with play changes here: "Replace N values?" first', /^Replace \d+ values?/.test(rep), rep);
+  const hRep = await boxH(p);
+  check('the pick window and "Replace N values?" are the full window height, like the Sync window (H11-1)', hPick.h === hPick.want && hRep.h === hRep.want, { hPick, hRep });
   await p.click('.modal [data-m="1"]'); await p.waitForFunction(() => window.__res !== 'open');
   check('…Replace: a full sync (the tracker starts over from D&D Beyond\'s numbers)', await p.evaluate(() => window.__res && window.__res.all === true));
   await p.evaluate(() => { compact = window.__real; });
@@ -116,6 +122,21 @@ withBrowser(async browser => {
   check('Skills switched off, confirmed: remembered next time (Skills off, Usage on)', u.secs === 'skills:false,usage:true' && u.keys === 'level,coins+,hp+', u);
   await p.click('.pkbox [data-m="0"]'); await p.waitForTimeout(150);
   check('no page errors', !p.errs.length, p.errs); await p.close2();
+
+  // ── every step the same size (Menno, 2 Dec, H11-1): the Sync window, the pick window and "Replace?" fill the screen ──
+  const q0 = await openSheet(browser, fixtureSheet('sorc-warlock-bard', null, 'sync-sections-size'), 390, 'dark'); await q0.setViewportSize({ width: 390, height: 844 });
+  await q0.evaluate(() => { syncWindow(); }); await q0.waitForSelector('.modal .syncwin'); await q0.waitForTimeout(300);
+  const hWin = await boxH(q0);
+  check('390 × 844: the Sync window is the full window height (min(760 px, screen − 32 px))', hWin.h === hWin.want, hWin);
+  await q0.evaluate(() => document.querySelector('.modal [data-m="0"]').click());
+  await q0.evaluate(() => { const b = syncStored(); b.classes.find(c => c.name === 'Bard').level += 1; b.hp.base += 6; b.hp.removed = 3; b.slotsUsed[0] = 3; b.currency.gp += 5;
+    b.inventory.push(Object.assign({}, b.inventory[0], { id: 900999001, name: 'Lantern, hooded' })); syncPickBox(syncRows(syncStored(), b), null, 2); });
+  await q0.waitForSelector('.pkbox'); await q0.waitForTimeout(400);
+  // the sections end above the list's bottom: everything is in view, so the scroll room ends with them and no strip shows
+  const few = await q0.evaluate(() => { const l = document.querySelector('.pkbox .syncpick'), last = l.lastElementChild;
+    return { more: l.classList.contains('shmore'), sh: l.scrollHeight, end: Math.ceil(last.getBoundingClientRect().bottom - l.getBoundingClientRect().top), ch: l.clientHeight }; });
+  check('390 × 844: a short pick list in the full-height window: no "scroll for more" (shut rows take no room)', few.end <= few.ch && !few.more && few.sh <= few.ch, few);
+  check('390 × 844: no page errors', !q0.errs.length, q0.errs); await q0.close2();
 
   // ── the contact sheet: shut and open, 320 px, dark and light ──
   const shots = [];
