@@ -7,7 +7,8 @@
 //        node tools/test/affected.js affected [base]   base: AFFECTED_BASE or origin/staging; the diff is
 //                                                       merge-base(base, HEAD)..HEAD plus uncommitted changes
 //        node tools/test/affected.js names              every test name tools/test.sh knows, with its group
-//        node tools/test/affected.js orphans            fails on a test file no level runs (#391; in bash tools/test.sh lint)
+//        node tools/test/affected.js orphans            fails on a test file no level runs (#391), or node_modules, dist or
+//                                                       pb_data tracked in git (#570); in bash tools/test.sh lint
 // Why each test was picked goes to stderr (file → tests), so the run's log shows it.
 'use strict';
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
@@ -86,6 +87,11 @@ function orphans(dir = path.join(root, 'tools', 'test')) {
 const level = process.argv[2];
 if (level === 'orphans') {
   const o = orphans(process.argv[3]);
+  // Installed and built folders never go in git (#570: PR #564 tracked node_modules as a symlink to itself, and every
+  // clone that merged staging lost its packages). .gitignore covers them; this catches a forced add.
+  let tracked = '';
+  try { tracked = execFileSync('git', ['ls-files', '--', 'node_modules', 'dist', 'pb_data'], { cwd: root, encoding: 'utf8' }).trim(); } catch { /* no git (a tarball): nothing to check */ }
+  if (tracked) { tracked.split('\n').slice(0, 5).forEach(f => console.log('FAIL ' + f + ' is tracked in git: git rm --cached ' + f + ' (installed or built, #570)')); process.exit(1); }
   if (o.length) { o.forEach(f => console.log('FAIL ' + f + ' is in no tools/test.sh level: add it to one (and a map.json rule), or to map.json "notTests" with why')); process.exit(1); }
   console.log('PASS orphans: every file in tools/test/ is in a level or LINT_CHECKS, or listed in map.json "notTests"'); process.exit(0);
 }
