@@ -1,5 +1,5 @@
 // Unit test of creature names on the board (#291 job 2; server/pb_hooks/board_utils.js nextName and
-// board_fx.js numberSummons; the DM screen's copy of the rule is in web/dm-foes-fight.js deployType, run by
+// board_fx.js numberSummons; the DM screen uses the same rule, foes_utils.js nextName, in web/dm-foes-fight.js deployType, run by
 // e2e-boardnames and e2e-enemies). Menno, 19 Nov: a creature alone is just its name; once there are two they're numbered
 // (Owl 1, Owl 2), the lowest free number first; a nickname is never renumbered. Plain node, no server.
 // Run: node tools/test/board-names.js
