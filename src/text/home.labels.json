@@ -73,7 +73,8 @@
     "verifiedShared": "After verifying on the home page: the sheet was switched to Campaign only",
     "undo": "Button: back to Private after verifying",
     "undone": "After Undo",
-    "close": "Button: close the note after verifying"
+    "close": "Button: close the note after verifying",
+    "manySavesWait": "Home list: over the 200-saves-a-minute limit; the change is tried again after a minute"
   },
   "top": {
     "_": [

@@ -1,7 +1,8 @@
 // Saving while the server fails (#74): the phone is online, but the server answers 502, 500 or 429, or doesn't answer.
 // A tracker change and a note then wait on the device, the "isn't saving" bar shows, and both reach the server by
 // themselves once it's back (tried again after 10 s, 30 s, 60 s, then every 60 s), with no other change needed. A
-// refusal (400) isn't tried again. The faults are Playwright routes on /api.
+// refusal (400) isn't tried again. A home page character save answered 429 says so and goes again after a minute
+// (#147). The faults are Playwright routes on /api.
 // Run: node tools/test/web/e2e-retry.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh). Prints PASS/FAIL per check and exits non-zero on a failure. ~30 s.
 // Page time (#374): the page runs on Playwright's clock (page.clock, installed before it opens), so the 10, 30 and 60 s
@@ -98,6 +99,19 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…no "isn\'t saving" bar', !(await bar()), await bar());
   await clear();
   // (offline: the existing wording still wins over this one, and `online` sends it: tools/test/web/e2e-offline.js)
+
+  // 4. A character save on the home page over the account's saves-a-minute limit (429, #147): it says so and goes again
+  //    after the limit's minute, by itself (here: pinning the character, the first try answered 429).
+  await p.goto(B + '/'); await p.waitForSelector('[data-pin]');
+  let first = true;
+  await p.route(/\/api\/collections\/characters\/records\/[a-z0-9]+$/, r => {
+    if (r.request().method() === 'PATCH' && first) { first = false; return r.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ status: 429, message: 'Too many saves.', data: {} }) }); }
+    return r.continue(); });
+  const pinned = async () => { const r = await fetch(B + '/api/collections/characters/records/' + cid, { headers: { Authorization: tok } }); return !!(await r.json()).pinned; };
+  await p.click('[data-pin]');
+  ok('home 429: the page says it will save again in a minute', await pass(async () => /in a minute/.test(await p.textContent('body')), 3000));
+  ok('…and the pin reaches the server after that minute, no tap needed', await pass(pinned, 65000), await pinned());
+  await p.unroute(/\/api\/collections\/characters\/records\/[a-z0-9]+$/);
   await p.screenshot({ path: watch.shot('retry-done-390.png') });
   { const bad = p.errs.filter(e => !/Failed to fetch|NetworkError|ClientResponseError|net::|status of (400|429|500|502)/.test(e)); ok('no page errors or CSP blocks' + (bad.length ? ': ' + JSON.stringify(bad) : ''), !bad.length); }
   await b.close();
