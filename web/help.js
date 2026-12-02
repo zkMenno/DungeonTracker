@@ -114,7 +114,8 @@
   });
   // where you are: the section (and subheading) whose top has passed a line just under the bar; named in the bar
   function spy(){
-    const line = bar.getBoundingClientRect().bottom + 24, shown = secs.filter(x => !x.s.hidden);
+    // (+48: a jump lands a heading up to ~40 px under the bar, so +24 named the section above it; 2 Dec)
+    const line = bar.getBoundingClientRect().bottom + 48, shown = secs.filter(x => !x.s.hidden);
     let c = null, sub = null;
     shown.forEach(x => { if (x.s.getBoundingClientRect().top <= line) c = x; });
     if (c && c.open) c.subs.forEach(h => { if (h.getBoundingClientRect().top <= line) sub = h; });
