@@ -47,8 +47,10 @@ const B = watch.B;
     if (at) {
       const touch = (type, x, y) => p.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
       const y0 = await p.evaluate(() => scrollY);
-      await touch('touchStart', at.x, at.y); await p.waitForTimeout(400);
-      const held = await p.evaluate(() => document.documentElement.classList.contains('grabbing-die'));
+      // the pick-up itself (#576): a fixed 400 ms look missed it under --parallel load, where the 220 ms hold timer
+      // (web/home-anim.js) fired later than that; the touch stays put, so it is still a still hold
+      await touch('touchStart', at.x, at.y);
+      const held = await watch.until(p, () => document.documentElement.classList.contains('grabbing-die'), null, 5000);
       ok('a 220 ms still touch on a die picks it up', held);
       const during = (await p.winListeners(/^touchmove$/)).filter(block);
       ok('…and only now a touchmove listener can stop the scroll (home-anim.js)', during.length === 1 && during[0].file === 'home-anim.js', during);

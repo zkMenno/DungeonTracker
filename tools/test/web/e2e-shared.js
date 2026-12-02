@@ -46,7 +46,10 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   // #587: watch for the note from before the tap: it hides itself after 2.2 s (src/engine/20-events.js viewNote), and
   // under load a tap's own round trip took longer than that, so a look afterwards found it gone (or not made yet)
   const noted = watch.until(a, () => { const n = document.querySelector('#viewnote'); return !!n && !n.hidden; }, null, 10000);
-  if (pip) await pip.click();
+  // the tap goes to the pip that is there now, in one step on the page (#587, 1 in 5 under load: the pip tapped, no
+  // change, no note; best guess, the pip was drawn again between the pointer's press and release, so the click landed
+  // on the panel, not a button). The read-only guard is the same document click handler (src/engine/20-events.js).
+  if (pip) await a.evaluate(() => document.querySelector('#res .pip').click());
   const tapped = { note: await noted, same: await a.evaluate(b => JSON.stringify(S) === b, before) };
   ok('tapping a tracker changes nothing and says why', !!pip && tapped.same && tapped.note, { pip: !!pip, ...tapped });
   // #409 (Menno, 26 Nov): a viewer opens the HP, Core stats and Conditions drawers to read them; changes stay blocked

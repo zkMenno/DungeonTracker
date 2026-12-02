@@ -38,17 +38,20 @@ withBrowser(async browser => {
       const tag = reduced ? 'reduced motion: ' : '';
       let p = await sheet(browser, base, reduced);
       // someone else's roll
-      await p.evaluate(() => { srToast({ by: 'Ana', l: 'Longsword', t: 17, d: [{ s: 20, v: 12 }] }); });
-      await p.waitForTimeout(40);
-      let t = await probe(p, '.srtoast');
-      check(tag + 'a toast comes in by a transition on ' + (reduced ? 'opacity only' : 'opacity and transform') + ', no keyframe animation', t && /opacity/.test(t.tProp) && (reduced ? !/transform/.test(t.tProp) && t.tDur === '0.15s' : /transform/.test(t.tProp)) && !t.kf.length && t.anims.length > 0, t);
+      // the transitions it ran, from their transitionrun events (#594: a look at getAnimations() 40 ms later came after
+      // the 150 ms reduced-motion fade had already ended under --parallel load, and found none)
+      await p.evaluate(() => { window.__ran = []; document.addEventListener('transitionrun', e => { if (e.target.closest && e.target.closest('.srtoast')) window.__ran.push(e.propertyName); }, true);
+        srToast({ by: 'Ana', l: 'Longsword', t: 17, d: [{ s: 20, v: 12 }] }); });
+      await p.waitForFunction(() => window.__ran.length > 0, null, { timeout: 5000 }).catch(() => {});
+      let t = await probe(p, '.srtoast'); if (t) t.ran = await p.evaluate(() => window.__ran);
+      check(tag + 'a toast comes in by a transition on ' + (reduced ? 'opacity only' : 'opacity and transform') + ', no keyframe animation', t && /opacity/.test(t.tProp) && (reduced ? !/transform/.test(t.tProp) && t.tDur === '0.15s' : /transform/.test(t.tProp)) && !t.kf.length && t.ran.includes('opacity') && (reduced ? !t.ran.includes('transform') : true), t);
       await p.waitForTimeout(400);
       await p.evaluate(() => { srToast({ by: 'Bo', l: 'Dagger', t: 9, d: [{ s: 20, v: 5 }] }); srToast({ by: 'Cy', l: 'Bow', t: 21, d: [{ s: 20, v: 18 }] }); });
       await p.waitForTimeout(40);
       check(tag + 'rapid toasts stack (3 at most) and none restarts', (await p.evaluate(() => document.querySelectorAll('.srtoast').length)) === 3 && !p.errs.length, p.errs);
       // a fourth: the oldest leaves the way every toast leaves (.out, a fade), it doesn't vanish (review-animations, 11 Nov)
-      await p.evaluate(() => { srToast({ by: 'Di', l: 'Mace', t: 11, d: [{ s: 20, v: 8 }] }); }); await p.waitForTimeout(40);
-      const cap = await p.evaluate(() => [...document.querySelectorAll('.srtoast')].map(x => x.classList.contains('out')));
+      // (the toast and the look in one step: 40 ms later under load the leaving one had already gone, #594)
+      const cap = await p.evaluate(() => { srToast({ by: 'Di', l: 'Mace', t: 11, d: [{ s: 20, v: 8 }] }); return [...document.querySelectorAll('.srtoast')].map(x => x.classList.contains('out')); });
       await p.waitForTimeout(320); const capAfter = await p.evaluate(() => document.querySelectorAll('.srtoast').length);
       check(tag + 'a fourth toast: the oldest fades out (still there, leaving), then 3 are left', JSON.stringify(cap) === '[true,false,false,false]' && capAfter === 3, { cap, capAfter });
       // the saved sheet
