@@ -2,12 +2,8 @@
 # it uses up this IP's sign-in allowance, so later tests on the same server would be refused.
 # Run: python3 tools/test/web/limits.py [server URL] (default http://127.0.0.1:8090); tools/test.sh web runs it last.
 # Prints PASS/FAIL per check, exits 1 if any failed.
-import urllib.request, urllib.parse, urllib.error, json, sys
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
-ok = True
-# Prints PASS/FAIL for one check and remembers a failure.
-def check(name, cond):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name)
+import os, urllib.request, urllib.parse, urllib.error, json, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, check, all_ok   # the shared test helpers (#534)
 # The limits must be on for this test: a server started with the test switch (DT_TEST_NO_LIMITS, server/limits_switch.go,
 # #365) says so on every answer, and this test refuses to run against it (tools/test.sh starts the server again first).
 check('the server under test has its rate limits on (no X-Test-Limits: off)', urllib.request.urlopen(B + '/api/health').headers.get('X-Test-Limits') != 'off')
@@ -99,5 +95,5 @@ check('…and so are code requests', 429 in codes)
 codes = [post('/api/board/live', {'table': 'x', 'k': 'ping', 'x': 0, 'y': 0}) for i in range(250)]
 check('250 marks a minute from one address are let through (#352)', 429 not in codes)
 check('…and the table\'s moves still get through after them', post('/api/board/move', {'table': 'x', 'id': 'x', 'x': 0, 'y': 0}) != 429)
-print('ALL PASS' if ok else 'SOME FAILED')
-sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED')
+sys.exit(0 if all_ok() else 1)

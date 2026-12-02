@@ -8,31 +8,16 @@
 # default /home/claude/pbtest, as tools/devserver.sh makes it): the API can't set a "created" date, on purpose.
 # Reads codes from the mail sink ($MAILSINK, default /tmp/mailsink.txt; tools/test.sh starts it). Own accounts (sin*).
 # Run: python3 tools/test/web/signintest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
-import json, os, re, sqlite3, sys, time, urllib.request, urllib.error, urllib.parse
+import os, re, sqlite3, sys, time, urllib.request, urllib.error, urllib.parse
 import hmac, hashlib, base64, struct
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, _su, check, all_ok   # the shared test helpers (#534)
 SINK = os.environ.get('MAILSINK', '/tmp/mailsink.txt')
 DB = os.path.join(os.environ.get('PB_WORK', '/home/claude/pbtest'), 'pb_data', 'data.db')
-# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None,
-        headers={'content-type':'application/json', **({'Authorization':tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
-ok = True
-# Prints PASS/FAIL for one check and remembers a failure.
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got)[:300]))
 SU = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})[1]['token']
 req('PATCH','/api/settings',{'meta':{'senderName':'Dungeon Tracker','senderAddress':'sheets@example.test'},
     'smtp':{'enabled':True,'host':'127.0.0.1','port':int(os.environ.get('MAILSINK_PORT','2525'))}},SU)
 pw = lambda n: 'Passw0rd-'+n
 signin = lambda n: req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':pw(n)})
-# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
 # Signs up <n>@example.test and signs in with the password: (token, user id).
 def user(n):
     req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':pw(n),'passwordConfirm':pw(n)}, _su())
@@ -132,4 +117,4 @@ req('DELETE','/api/collections/staff/records/'+(st or {}).get('id',''),tok=SU)
 # ── Deleting the account takes its sign-ins along ──
 s,_ = req('DELETE','/api/collections/users/records/'+ib,tok=SU)   # (the superuser: a player's own delete needs an emailed code since #453)
 check('a deleted account leaves no sign-ins behind', s==204 and allof(ib)==[], [s, allof(ib)])
-sys.exit(0 if ok else 1)
+sys.exit(0 if all_ok() else 1)
