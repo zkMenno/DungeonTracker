@@ -170,5 +170,12 @@ check('the DM-only stub has who and kind, no label, no numbers', s.h === true &&
   check('turns: "bloodied" (b) is only true or false; false leaves it out; a number, text or object is refused',
     JSON.stringify(T(true)) === '{"n":"Goblins","t":null,"b":true}' && JSON.stringify(T(false)) === '{"n":"Goblins","t":null}' && T(3) === 'refused' && T('12/18') === 'refused' && T({ hp: 3 }) === 'refused'); }
 
+// ── the DM re-check writes only over the proof it read (#147, #87 review) ──
+{ const rec = (dm, d, at) => ({ getString: k => ({ dm, dm_checked: at })[k] || '', getInt: () => d });
+  const read = rec('u1', 7, '2026-12-01 04:00:00.000Z');
+  check('the re-check may end or renew a DM whose proof is as it read it', u.sameDmProof(rec('u1', 7, '2026-12-01 04:00:00.000Z'), read));
+  check('…not one who proved again while D&D Beyond was being read (a newer dm_checked)', !u.sameDmProof(rec('u1', 7, '2026-12-02 03:59:00.000Z'), read));
+  check('…nor a new DM or another D&D Beyond account', !u.sameDmProof(rec('u2', 7, '2026-12-01 04:00:00.000Z'), read) && !u.sameDmProof(rec('u1', 8, '2026-12-01 04:00:00.000Z'), read)); }
+
 console.log(failed ? failed + ' failed' : 'all table-utils checks passed');
 process.exit(failed ? 1 : 0);

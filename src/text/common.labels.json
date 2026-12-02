@@ -220,7 +220,7 @@
       "Followed by the page title pattern above."
     ],
     "signedIn": [
-      "Browser tab title of the page after a Google, Apple or Discord sign-in",
+      "Browser tab title of the page after a Google, Apple, Discord or Twitch sign-in",
       "Followed by the page title pattern above."
     ]
   },
@@ -290,8 +290,8 @@
   },
   "signedIn": {
     "_": [
-      "After a Google, Apple or Discord sign-in",
-      "The page the sign-in tab lands on (on phones: a new tab), once Google, Apple or Discord has answered. The sign-in itself finishes in the app’s own tab, so these words promise no more than that. The tab closes itself or goes home when it can; the second set is for a sign-in that didn’t work."
+      "After a Google, Apple, Discord or Twitch sign-in",
+      "The page the sign-in tab lands on (on phones: a new tab), once Google, Apple, Discord or Twitch has answered. The sign-in itself finishes in the app’s own tab, so these words promise no more than that. The tab closes itself or goes home when it can; the second set is for a sign-in that didn’t work."
     ],
     "eyebrow": "Back from sign-in: small line above the heading",
     "title": "Back from sign-in: heading",
