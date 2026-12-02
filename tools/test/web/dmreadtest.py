@@ -9,27 +9,8 @@
 # (in the app only the DM claim route in table.pb.js sets it). Own accounts (dmr*): runs on the same fresh database
 # as the other server tests.
 # Run: python3 tools/test/web/dmreadtest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
-import json, urllib.request, urllib.error, urllib.parse, sys
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
-# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None,
-        headers={'content-type':'application/json', **({'Authorization':tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
-# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-# Signs up <n>@example.test and signs in: (token, user id).
-def user(n):
-    req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, _su())
-    s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-# Prints PASS/FAIL for one check and remembers a failure.
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got)[:300]))
+import os, urllib.request, urllib.error, urllib.parse, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, user, check, all_ok   # the shared test helpers (#534)
 SU = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})[1]['token']
 q = lambda f: '?perPage=500'+('&filter='+urllib.parse.quote(f) if f else '')
 mk = lambda tok, owner, ddb, vis: req('POST','/api/collections/characters/records',{'ddb_id':ddb,'owner':owner,'pack':'bare','data':{'id':ddb},'visibility':vis},tok)[1]
@@ -145,4 +126,4 @@ s,_ = req('GET','/api/collections/characters/records/'+P['id']); check('signed o
 # rolls "to the DM while the table has none" there, and found dmrd still in the seat when it ran after this test (#328).
 # So the seat is emptied again.
 check('cleanup: Saltreach Crossing\'s DM seat is empty again for the next test', setdm(T1, '')==200 and not req('GET','/api/collections/tables/records/'+T1,tok=SU)[1].get('dm'))
-sys.exit(0 if ok else 1)
+sys.exit(0 if all_ok() else 1)

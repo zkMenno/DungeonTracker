@@ -11,21 +11,9 @@
 #   • a new fight record at the same table (a DM change) never gets the old fight's notes
 # Own account (fst1), a code table it makes itself: no D&D Beyond answers.
 # Run: python3 tools/test/web/foesstaletest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
-import json, urllib.request, urllib.error, sys
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None,
-        headers={'content-type':'application/json', **({'Authorization':tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
-    req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, SU)
-    s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got)[:400]))
+import os, json, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, user, check, all_ok, _su   # the shared test helpers (#534)
+SU = _su()
 cp = lambda f, i: next((c for c in f['copies'] if c['id'] == i), None)
 clone = lambda o: json.loads(json.dumps(o))
 
@@ -100,4 +88,4 @@ s,r = req('POST','/api/foes/fight',{'table':T2,'fight':START,'v':0},t2)
 check('another DM\'s table: a save on version 0 lays nothing from this table', s==200 and all(c['hp']==20 and c['cond']==[] for c in r['fight']['copies']) and 'merged' not in r, r)
 
 for tk, tb in [(t, T), (t2, T2)]: req('POST','/api/tables/delete',{'table':tb},tk)
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

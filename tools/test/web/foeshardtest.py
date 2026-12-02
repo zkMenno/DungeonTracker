@@ -11,27 +11,8 @@
 # (fhr, fha, fhb, fhp). Runs on the same fresh database as the other server tests, after rolltest.py (whose campaign
 # table it reuses; on a database without one it seats a verified Pip of its own to make it).
 # Run: python3 tools/test/web/foeshardtest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
-import json, urllib.request, urllib.error, urllib.parse, sys, time
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
-# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None,
-        headers={'content-type':'application/json', **({'Authorization':tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
-# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-# Signs up <n>@example.test with a password and signs in: (token, user id).
-def user(n):
-    req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, _su())
-    s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-# Prints PASS/FAIL for one check (with what came back when it fails) and remembers a failure.
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got)[:300]))
+import os, urllib.request, urllib.error, urllib.parse, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, user, check, all_ok   # the shared test helpers (#534)
 SU = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})[1]['token']
 q = lambda f: '?filter='+urllib.parse.quote(f)
 fights = lambda tid: req('GET','/api/collections/foe_fights/records'+q('table="'+tid+'"'),tok=SU)[1].get('items',[])   # what's stored, as the superuser sees it
@@ -81,4 +62,4 @@ check('B stores a fight of their own', s==200 and [x['dm'] for x in fights(CT)]=
 s,r = dm('leave',{'table':CT},tb); check('B steps down (/api/dm/leave): the table stays, without a DM', s==200 and camp() and camp()[0]['dm']=='', [s, r])
 check('…and B\'s stored fight is deleted with it', fights(CT)==[], fights(CT))
 
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)
