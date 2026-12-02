@@ -2496,6 +2496,7 @@ button.chip.ic.term{text-decoration:none}
 .skinsw span{position:absolute;right:4px;bottom:4px;width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1.5px rgba(0,0,0,.35)}
 .skinn{font-size:.92rem}
 .skinmode{display:flex;gap:6px;margin-top:10px}
+.skinpick > .skinmode{margin:0 0 10px}   /* the theme panel: light / dark above the looks (Menno, 2 Dec) */
 .skinmode button{flex:1;padding:8px 10px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;font-size:.9rem;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
 .skinmode button[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--bg)}
 @media (hover:hover) and (pointer:fine){ .skinmode button:hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 12%,var(--raised))} }
