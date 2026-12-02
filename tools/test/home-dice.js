@@ -319,9 +319,11 @@ withBrowser(async browser => {
       const h = await openHome(browser, base, 390, 'dark', { stay: true });
       const ctas = await h.evaluate(() => [...document.querySelectorAll('#landing .btn.cta')].map(b => b.textContent.trim()));
       check('every big gold button says the same (hero, How it works, the end, the phone bar)', ctas.length === 4 && new Set(ctas).size === 1 && ctas[0].length > 0, ctas);
-      check('the promise line sits right under the hero button, the proof line above it', await h.evaluate(() => {
+      // the read-only promise is said once, in the paste box, not again under the hero button (Menno, 2 Dec)
+      check('the try link sits right under the hero button, the proof line above it, the read-only line only in the paste box', await h.evaluate(() => {
         const b = document.querySelector('.hero .btn.cta'), r = b.nextElementSibling, p = b.parentElement.previousElementSibling;
-        return !!r && r.classList.contains('risk') && r.textContent.trim().length > 0 && !!p && p.classList.contains('proof'); }));
+        return !!r && r.classList.contains('herotry') && !document.querySelector('.hero .risk') && !!p && p.classList.contains('proof')
+          && document.querySelector('.hero .ql-note .qltxt').children.length === 2; }));
       // questions: nine closed rows that open on a tap; the same nine in the FAQPage data (no CSP: it's not run)
       const faq = await h.evaluate(() => ({ rows: [...document.querySelectorAll('.faqlist details')].map(d => ({ q: d.querySelector('summary').textContent.replace(/\u00a0/g, ' ').trim(), open: d.open })),
         data: (() => { try { return JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent); } catch (e) { return null; } })() }));
