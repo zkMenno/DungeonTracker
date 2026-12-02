@@ -409,18 +409,25 @@ func loadServerTexts(hooksDir string) {
 }
 
 // otpIDFrom finds the code's id in a sign-in body under any spelling of "otpId": PocketBase's JSON reading ignores key
-// case, so "OtpId" reached the code untouched by our count (#216 pentest, #230; PocketBase's own limit still held).
-// Two spellings at once: not ok (we could count one id while PocketBase tries the other).
+// case, "_" and "-" (encoding/json/v2, MatchCaseInsensitiveNames), so "OtpId" or "otp_id" reached the code untouched by
+// our count (#216 pentest, #230; PocketBase's own limit still held). Not ok: two spellings at once, or an id that isn't
+// one string (a form field sent twice is a list, of which PocketBase uses the first), as we could count one id while
+// PocketBase tries another.
 func otpIDFrom(body map[string]any) (id string, ok bool) {
 	n := 0
 	for k, v := range body {
-		if strings.EqualFold(k, "otpId") {
-			if n++; n > 1 {
-				return "", false
-			}
-			if v != nil {
-				id = cast.ToString(v)
-			}
+		if !strings.EqualFold(strings.NewReplacer("_", "", "-", "").Replace(k), "otpid") {
+			continue
+		}
+		if n++; n > 1 {
+			return "", false
+		}
+		switch v := v.(type) {
+		case nil:
+		case string:
+			id = v
+		default:
+			return "", false
 		}
 	}
 	return id, true

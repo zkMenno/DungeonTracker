@@ -1,8 +1,10 @@
 // Record hooks in Go that run on hot paths (#88, from the overnight sweep #70 and the #69 review, 12 Nov 2026).
-// A JS hook takes one of the 15 pooled JS engines for every call. These two ran often enough for that to matter:
+// A JS hook takes one of the 15 pooled JS engines for every call. The first two ran often enough for that to matter:
+//
 //   - enrichCharacter runs for every character record PocketBase sends: N engines for a list of N, and once per
 //     subscriber for a live update. It was the onRecordEnrich guard in pb_hooks/ddb.pb.js (#44). Since #32 it also
 //     replaces the paid-book rules text of a sheet going to anyone but its owner (server/rules_text.go).
+//
 //   - logSignIn runs for every auth answer, including the token refresh on every sheet, home and DM page load. It was
 //     the onRecordAuthRequest hook in pb_hooks/signins.pb.js (#63).
 //
