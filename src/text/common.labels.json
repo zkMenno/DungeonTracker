@@ -351,6 +351,7 @@
     "pick": "Line just above the ways to pay",
     "coffee": "Buy Me a Coffee: name",
     "coffeeSub": "Buy Me a Coffee: hint",
+    "coffeeSub2": "Buy Me a Coffee: second hint line",
     "paypal": "PayPal: name",
     "paypalSub": "PayPal: hint",
     "revolut": "Revolut: name",

@@ -68,6 +68,30 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('stored with its one screenshot, from the signed-in player', f2 && f2.shots.length === 1 && f2.author === au.record.id && f2.status === 'new', f2);
   const m3 = (await support(3)).find(m => m.html.includes('screenshot attached'));
   ok('the mail says one screenshot came with it (the picture stays in the app)', m3 && /Screenshots:<\/b> 1 \(in the Site admin/.test(m3.html), m3 && m3.html.slice(0, 300));
+  // ── Layout (#578, Menno 2 Dec): no line in the Feedback or Support popup ends on one lone word, and each ✕ is drawn
+  // centred in its circle; screenshots of both popups at 390 and 1280, light and dark ──
+  // in the page: the texts in the open popup whose last line holds a single word (words grouped into lines by height)
+  const lone = () => [...document.querySelectorAll('.fbpop .fbcard :is(h2, p, label, .dntxt > *)')].filter(e => e.offsetParent && e.textContent.trim()).flatMap(el => {
+    const ws = [], tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    // a word split over two text nodes ("support@…" in a link, then ".") counts once, on the line where it ends
+    for (let n, glue = false; (n = tw.nextNode()); glue = !/\s$/.test(n.data)) for (const m of n.data.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); const c = r.getClientRects()[0]; if (!c) continue;
+      const w = { t: m[0], y: c.top + c.height / 2 }; if (glue && m.index === 0 && ws.length) ws[ws.length - 1] = { t: ws[ws.length - 1].t + w.t, y: w.y }; else ws.push(w); }
+    const lines = []; for (const w of ws.sort((a, b2) => a.y - b2.y)) { const l = lines[lines.length - 1]; if (l && w.y - l.y < 8) l.ws.push(w.t); else lines.push({ y: w.y, ws: [w.t] }); }
+    return lines.length > 1 && lines[lines.length - 1].ws.length === 1 ? [el.className + ' "' + el.textContent.trim().slice(0, 40) + '…" ends on "' + lines[lines.length - 1].ws[0] + '"'] : [];
+  });
+  // in the page: how far the ✕ drawing's centre is from its button's centre, in px (-1 if it isn't a drawing)
+  const xoff = () => { const x = document.querySelector('.fbpop .fbx'), s = x && x.querySelector('svg'); if (!s) return -1;
+    const a = x.getBoundingClientRect(), c = s.getBoundingClientRect(); return Math.max(Math.abs(a.left + a.width / 2 - c.left - c.width / 2), Math.abs(a.top + a.height / 2 - c.top - c.height / 2)); };
+  for (const [w, h, scheme] of [[390, 1000, 'light'], [390, 1000, 'dark'], [1280, 1000, 'light'], [1280, 1000, 'dark']]) {   // tall enough to show the whole card
+    await p.setViewportSize({ width: w, height: h }); await p.emulateMedia({ colorScheme: scheme });
+    for (const [name, open, sel] of [['feedback', () => p.click('.foot [data-feedback]'), '#fbpop.show'], ['support', () => p.evaluate(() => window.openDonate()), '#dnpop.show']]) {
+      await p.goto(B + '/'); await p.evaluate(m => document.documentElement.setAttribute('data-theme', m), scheme); await open(); await p.waitForSelector(sel); await p.waitForFunction(s => getComputedStyle(document.querySelector(s + ' .fbcard')).transform === 'none', sel);   // the lift-in is over
+      const lw = await p.evaluate(lone), off = await p.evaluate(xoff);
+      ok(`${name} popup at ${w} px ${scheme}: no line ends on a lone word` + (lw.length ? ' → ' + JSON.stringify(lw) : ''), !lw.length);
+      ok(`${name} popup at ${w} px ${scheme}: the ✕ is drawn centred in its circle (off by ${off.toFixed ? off.toFixed(1) : off} px)`, off >= 0 && off <= 0.5);
+      await p.screenshot({ path: watch.shot(`popup-${name}-${w}-${scheme}.png`) });
+    }
+  }
   ok('no script errors', !errs.length);
   await b.close();
 })().catch(e => { console.error('ERR', e.message); process.exit(1); });

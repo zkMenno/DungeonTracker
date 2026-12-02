@@ -15,6 +15,8 @@
   const KINDS = [['bug', '🐞', '{{common.feedback.kindBug}}'], ['idea', '💡', '{{common.feedback.kindIdea}}'], ['other', '💬', '{{common.feedback.kindOther}}']];
   // the signed-in player's token and id, if any (PocketBase keeps them in localStorage under pocketbase_auth)
   const auth = () => { try { const a = JSON.parse(localStorage.getItem('pocketbase_auth') || 'null'); return a && a.token && a.record ? a : null; } catch (_) { return null; } };
+  // the close button's ✕, drawn rather than typed: a × glyph sits off-centre in its circle in most fonts (#578)
+  const X = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
   // feedback.css's content hash (?v=), filled in by tools/build.js (the same map as in web/sheet-boot.js)
   const ASSET_V = /*__ASSET_V__*/{}, V = ASSET_V['/feedback.css'] || '';
   // adds the dialog's stylesheet once, at its content-hash address
@@ -26,16 +28,16 @@
     const me = auth(), p = document.createElement('div');
     p.id = 'fbpop'; p.className = 'fbpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-labelledby', 'fbtitle');
     p.innerHTML = `<form class="fbcard" novalidate>
-      <button type="button" class="fbx" aria-label="{{attr:common.feedback.close}}">×</button>
-      <h2 id="fbtitle">{{common.feedback.feedback}}</h2>
-      <p class="fbsub">{{common.feedback.foundABugOr}}</p>
+      <button type="button" class="fbx" aria-label="{{attr:common.feedback.close}}">${X}</button>
+      <div class="fbhead"><h2 id="fbtitle">{{common.feedback.feedback}}</h2>
+      <p class="fbsub">{{common.feedback.foundABugOr}}</p></div>
       <p class="fbbeta"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.feedback}}</p>
       <div class="fbkinds" role="radiogroup" aria-label="{{attr:common.feedback.whatIsIt}}">${KINDS.map(([k, e, t]) => `<button type="button" role="radio" data-kind="${k}" aria-checked="${k === (kind || 'bug')}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('')}</div>
-      <label class="fblbl" for="fbtext">{{common.feedback.whatHappenedOrWhat}}</label>
-      <textarea id="fbtext" rows="5" maxlength="4000" placeholder="{{attr:common.feedback.forABugWhat}}"></textarea>
+      <div class="fbfield"><label class="fblbl" for="fbtext">{{common.feedback.whatHappenedOrWhat}}</label>
+      <textarea id="fbtext" rows="5" maxlength="4000" placeholder="{{attr:common.feedback.forABugWhat}}"></textarea></div>
       ${me ? `<div class="fbshots"><div class="fbshotrow"><button type="button" class="btn fbadd"><span aria-hidden="true">📎</span> {{common.feedback.addShots}}</button><input type="file" class="fbfile" accept="image/png,image/jpeg,image/webp" multiple hidden></div>
         <p class="fbshothint">{{common.feedback.shotsHint}}</p><ul class="fbthumbs" aria-label="{{attr:common.feedback.shotsList}}" hidden></ul></div>` : '<p class="fbshothint">{{common.feedback.shotsSignIn}}</p>'}
-      ${me ? '' : '<label class="fblbl" for="fbmail">{{common.feedback.yourEmail}} <span>{{common.feedback.optionalIfYouD}}</span></label><input id="fbmail" type="email" autocomplete="email" placeholder="you@example.com">'}
+      ${me ? '' : '<div class="fbfield"><label class="fblbl" for="fbmail">{{common.feedback.yourEmail}} <span>{{common.feedback.optionalIfYouD}}</span></label><input id="fbmail" type="email" autocomplete="email" placeholder="you@example.com"></div>'}
       <label class="fbtick"><input type="checkbox" id="fbdev" checked> {{common.feedback.includeThisPageAnd}}</label>
       <p class="fberr" role="alert" hidden></p>
       <div class="fbrow"><button type="button" class="btn fbcancel">{{common.feedback.cancel}}</button><button type="submit" class="btn primary fbsend">{{common.feedback.send}} <span aria-hidden="true">→</span></button></div>
@@ -134,7 +136,7 @@
   // tab: Buy Me a Coffee (card, Apple Pay, Google Pay: works for anyone), PayPal, Revolut. The addresses are texts
   // (common.support.*), so they can be changed in the text editor; an empty one drops its button. Same card and
   // backdrop as the feedback dialog (.fbpop/.fbcard), its own .dn* classes in /feedback.css.
-  const WAYS = [['{{attr:common.support.url}}', '☕', '{{common.donate.coffee}}', '{{common.donate.coffeeSub}}'],
+  const WAYS = [['{{attr:common.support.url}}', '☕', '{{common.donate.coffee}}', '{{common.donate.coffeeSub}}', '{{common.donate.coffeeSub2}}'],
     ['{{attr:common.support.paypal}}', '💳', '{{common.donate.paypal}}', '{{common.donate.paypalSub}}'],
     ['{{attr:common.support.revolut}}', '⚡', '{{common.donate.revolut}}', '{{common.donate.revolutSub}}']].filter(w => /^https:\/\//.test(w[0]));
   function openDonate() {
@@ -142,11 +144,11 @@
     const p = document.createElement('div');
     p.id = 'dnpop'; p.className = 'fbpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-labelledby', 'dntitle');
     p.innerHTML = `<div class="fbcard dncard">
-      <button type="button" class="fbx" aria-label="{{attr:common.donate.close}}">×</button>
+      <button type="button" class="fbx" aria-label="{{attr:common.donate.close}}">${X}</button>
       <h2 id="dntitle">{{common.donate.title}}</h2>
       <p class="fbsub">{{common.donate.text}}</p>
       <p class="fbsub">{{common.donate.pick}}</p>
-      <div class="dnlist">${WAYS.map(([href, e, t, sub]) => `<a class="dnway" href="${href}" target="_blank" rel="noopener"><span class="dnico" aria-hidden="true">${e}</span><span class="dntxt"><b>${t}</b><span>${sub}</span></span><span class="dngo" aria-hidden="true">→</span></a>`).join('')}</div>
+      <div class="dnlist">${WAYS.map(([href, e, t, sub, sub2]) => `<a class="dnway" href="${href}" target="_blank" rel="noopener"><span class="dnico" aria-hidden="true">${e}</span><span class="dntxt"><b>${t}</b><span>${sub}</span>${sub2 ? `<span>${sub2}</span>` : ''}</span><span class="dngo" aria-hidden="true">→</span></a>`).join('')}</div>
       <p class="dnthanks">{{common.donate.thanks}}</p></div>`;
     const close = window.popup(p);   // Tab stays inside, Escape closes, focus goes back on close
     // the backdrop and × close; choosing a way opens it in a new tab and closes the dialog
@@ -186,7 +188,7 @@
     const p = document.createElement('div');
     p.id = 'inpop'; p.className = 'fbpop'; p.dataset.kind = kind; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-labelledby', 'intitle');
     p.innerHTML = `<div class="fbcard incard">
-      <button type="button" class="fbx" aria-label="{{attr:common.install.close}}">×</button>
+      <button type="button" class="fbx" aria-label="{{attr:common.install.close}}">${X}</button>
       <div class="inhead"><span class="inlogo" aria-hidden="true"><svg viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"><polygon points="50,4 91,27 91,73 50,96 9,73 9,27"/><polygon points="50,25 74,66 26,66"/><path d="M50 4 50 25M9 27 50 25 91 27M9 27 26 66M91 27 74 66M9 73 26 66M91 73 74 66M50 96 26 66M50 96 74 66"/></g></svg></span><h2 id="intitle">{{common.install.title}}</h2></div>
       <p class="fbsub">{{common.install.text}}${ONLY_SHORTCUT.test(kind) ? '' : ' {{common.install.textApp}}'}</p>${note ? '<p class="fbsub innote">' + note + '</p>' : ''}
       <ol class="insteps">${steps}</ol>${kind === 'ios' ? '<p class="fbsub">{{common.install.iosBraveHint}}</p>' : ''}
