@@ -321,7 +321,7 @@ body.front{background:
 .auth,.onb{max-width:520px;margin:8px auto 0;width:100%;box-sizing:border-box}
 .auth h2,.onb h1{font-family:var(--f-display);font-size:1.5rem}
 .onb h1{margin:0 0 12px}   /* home with no characters: "Add your character" is the page's h1 (#105) */
-.oauth{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:20px 0 8px}   /* room above and below the social buttons */
+.oauth{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(220px,calc(50% - 6px)),1fr));gap:12px;margin:20px 0 8px}   /* at most two per row (2×2 for four), one per row on a phone; room above and below */
 .or{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.875rem;margin:20px 0}
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 .stepno{font-family:var(--f-num);font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--brass);margin:0 0 4px}
