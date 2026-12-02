@@ -17,10 +17,22 @@ const pb = new PocketBase(location.origin);
 const $ = s => document.querySelector(s);
 // HTML-escape a value
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-// tracker visibility values → their labels
-const VIS = { private: '{{home.list.onlyMe}}', party: '{{home.list.myPartyCanSee}}', public: '{{home.list.anyoneSignedIn}}' };
+// tracker visibility values → their labels (Private, Campaign only, Public: #548, Menno 1 Dec 2026)
+const VIS = { private: '{{home.list.visPrivate}}', party: '{{home.list.visParty}}', public: '{{home.list.visPublic}}' };
+// what each means: the choice's hover text on a computer, the line under it on a phone (Menno, 1 Dec: on the options
+// themselves, not in a section of its own)
+const VIS_TIP = { private: '{{plain:home.list.visPrivateTip}}', party: '{{plain:home.list.visPartyTip}}', public: '{{plain:home.list.visPublicTip}}' };
+const VIS_ICO = { private: '🔑', party: '🍻', public: '🔗' };
 // the same setting on someone else's sheet ("My party" would be the reader's, QA 27 Nov)
-const VIS_OTHER = { private: '{{home.list.onlyMe}}', party: '{{home.list.sharedWithParty}}', public: '{{home.list.anyoneSignedIn}}' };
+const VIS_OTHER = { private: '{{home.list.visPrivate}}', party: '{{home.list.sharedWithParty}}', public: '{{home.list.visPublic}}' };
+// A character's sharing menu (your own rows): a button with the choice, opening the three choices, each with what it
+// means (data-tip: web/hovertip.js shows it on a computer; .vistip is the line under it on a phone, CSS). Campaign
+// only waits for Verify (aria-disabled, so its reason still shows on hover). A house menu, not a <select>: a native
+// dropdown's options can't carry a description (#548).
+const visMenu = c => { const cur = VIS[c.visibility] ? c.visibility : 'private';
+  return `<details class="vismenu" data-vis="${esc(c.id)}"><summary class="btn small" aria-label="{{attr:home.list.whoCanSeeThe}}: ${VIS[cur]}"><span class="vissym" aria-hidden="true">${VIS_ICO[cur]}</span><span class="vislbl">${VIS[cur]}</span><span class="viscaret" aria-hidden="true">▾</span></summary>
+    <div class="visfold">${Object.keys(VIS).map(k => { const locked = k === 'party' && !c.verified && cur !== 'party', tip = locked ? '{{plain:home.list.visPartyLocked}}' : VIS_TIP[k];
+      return `<div class="visrow"><button type="button" data-v="${k}" aria-pressed="${cur === k}"${locked ? ' aria-disabled="true"' : ''} data-tip="${esc(tip)}" data-tip-side><span aria-hidden="true">${VIS_ICO[k]}</span> <span class="visname">${VIS[k]}</span></button><span class="vistip small muted">${esc(tip)}</span></div>`; }).join('')}</div></details>`; };
 const PENDING = 'pending-ddb';   // a character link pasted on the front page, added right after sign-in (this tab only)
 const isAuto = u => /^player-[a-z0-9]{5}$/.test(u || '');   // the name every new account starts with
 
@@ -405,15 +417,6 @@ function forgetLists() { loadLists.list = null; loadLists.tables = null; loadLis
 // ── Returning player: the home tabs ────────────────────────────────────────────────────────────────────────
 // A section heading with its icon (an emoji from src/icons.json: web/icons.js draws it as the app's own icon).
 const secH = (emoji, title) => `<h2 class="sech"><span class="emo" aria-hidden="true">${emoji}</span>${title}</h2>`;
-// Characters tab → Who can see your tracker?: one row per choice of the rows' dropdown (VIS), with what it means.
-const visCard = () => `<section class="card viscard">${secH('👁️', '{{home.list.whoCanSeeYour}}')}
-    <p class="small muted">{{home.list.chooseItForEach}}</p>
-    <ul class="visopts">
-      <li><span class="visico" aria-hidden="true">🔑</span><span class="vistxt"><b>${VIS.private}</b><span class="muted">{{home.list.justYou}}</span></span></li>
-      <li><span class="visico" aria-hidden="true">🍻</span><span class="vistxt"><b>${VIS.party}</b><span class="muted">{{home.list.otherVerifiedPlayersWhose}}</span></span></li>
-      <li><span class="visico" aria-hidden="true">🔗</span><span class="vistxt"><b>${VIS.public}</b><span class="muted">{{home.list.anyoneSignedInTo}}</span></span></li>
-    </ul>
-    <p class="vishint"><span class="vtick" aria-hidden="true">✓</span><span>{{home.list.verifyACharacterFirst}}</span></p></section>`;
 // ── Coffee card: a now-and-then thank-you nudge ─────────────────────────────────────────────────────────────
 // Free app, a tip jar: like Sublime Text's occasional "please buy", but rarer and never mid-game. The sheet counts
 // play days on this device (dt-coffee: {days, last, next, gave, backAt}, web/sheet-boot.js); the card shows on the
@@ -469,7 +472,7 @@ async function renderHome() {
     <section class="card addcard">${secH('➕', '{{home.list.addACharacter}}')}
       <form id="add" class="addrow"><input name="url" placeholder="{{attr:landing.quick.placeholder}}" required autocomplete="off" inputmode="url" aria-label="{{attr:home.list.dndBeyondCharacterLink}}"><button class="btn primary">{{home.list.add}}</button></form>
       <p class="small muted addnote">{{home.list.theCharacterMustBe}}</p></section>
-    ${auto ? nameCard(me) : ''}${coffeeCard()}${visCard()}
+    ${auto ? nameCard(me) : ''}${coffeeCard()}
     </div>
     <div class="htab" data-tab="party">${campHead()}<div id="shared" class="camps"><p class="muted">{{home.list.loading}}</p></div>` + joinCard() + inviteCard() + '</div>'
     + '<div class="htab" data-tab="account">' + (auto ? nameHint(me) : nameCard(me)) + unitsCard(me) + secCard(me) + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div>';
@@ -983,7 +986,7 @@ async function loadLists() {
   // first the list this device saw last (instantly, also on a weak signal), then the server's, drawn again
   if (document.querySelector('#mine .muted') && !loadLists.drawn) { try { const old = JSON.parse(localStorage.getItem('sheet-list')); if (Array.isArray(old) && old.length) drawLists(old, me); } catch (_) {} }
   // two small queries instead of every sheet the rules let you see: your own, then the ones your party shares
-  // (party-visible, or open to anyone signed in, in one of your campaigns). Other public sheets are link-only.
+  // (Campaign only, or Public, in one of your campaigns). Other public sheets are link-only.
   const F = 'id,collectionId,name,owner,handle,campaign,visibility,verified,ddb_id,updated,pinned,archived,sort,portrait,data.race.name,data.classes,data.campaign,data.avatar';
   // the tables you're at or run (GET /api/tables: who's at each, which you're the DM of), asked alongside, for the
   // Campaigns tab's cards; only in memory (it holds the tables' join codes), so offline the cards show without them
@@ -1036,7 +1039,7 @@ function drawLists(list, me) {
     return `<div class="ch${c.archived ? ' archived' : ''}${cont ? ' chlast' : ''}">${tools}<a class="open" href="${esc(sheetLink(c))}">${face}<b>${esc(c.name || '{{plain:home.list.character}}')}${own && c.verified ? '<span class="vtick" tabindex="0" aria-label="{{attr:home.list.verified}}" data-tip="{{attr:home.list.verifiedYouProvedThis}}">✓</span>' : ''}</b>
         <span class="small muted">${esc([d.race && d.race.name, cls].filter(Boolean).join(' ') || '{{plain:home.list.notSyncedYet}}')}${camp ? ', ' + esc(camp) : ''}${!own && c.handle ? ', by @' + esc(c.handle) : ''}</span></a>
       ${own ? `<div class="chctl">${c.verified ? '' : `<button class="btn small" data-claim="${esc(c.id)}">{{home.list.verify}}</button>`}
-        <select data-vis="${esc(c.id)}" aria-label="{{attr:home.list.whoCanSeeThe}}">${Object.entries(VIS).map(([k, t]) => `<option value="${k}"${c.visibility === k ? ' selected' : ''}${k === 'party' && !c.verified ? ' disabled' : ''}>${t}${k === 'party' && !c.verified && c.visibility !== 'party' ? ' {{home.list.verifyFirst}}' : ''}</option>`).join('')}</select></div>`
+        ${visMenu(c)}</div>`
         : `<span class="small muted">${esc(VIS_OTHER[c.visibility] || '')}</span>`}${more}${cont}</div>
       <div class="claim" id="claim-${esc(c.id)}" hidden></div>`;
   };
@@ -1052,14 +1055,23 @@ function drawLists(list, me) {
   // a portrait that can't load (offline, gone from D&D Beyond) leaves the initials circle (no inline onerror: CSP)
   document.querySelectorAll('.chpic img').forEach(img => { if (img.complete && !img.naturalWidth && img.src) img.remove(); else img.addEventListener('error', () => img.remove(), { once: true }); });
   document.querySelectorAll('[data-claim]').forEach(b => b.addEventListener('click', () => startClaim(b.dataset.claim, b.dataset.box)));
-  document.querySelectorAll('[data-vis]').forEach(s => s.addEventListener('change', async () => {
-    try { await pb.collection('characters').update(s.dataset.vis, { visibility: s.value }); msg('{{plain:home.list.saved who=' + VIS[s.value] + '}}'); }
-    catch (e) { msg('{{plain:home.list.couldnTChangeWho}}', true); }
+  document.querySelectorAll('details.vismenu').forEach(m => m.addEventListener('click', async e => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    if (b.getAttribute('aria-disabled') === 'true' || b.getAttribute('aria-pressed') === 'true') { m.open = false; return; }
+    const v = b.dataset.v, was = m.querySelector('[aria-pressed="true"]');
+    try { await pb.collection('characters').update(m.dataset.vis, { visibility: v }); }
+    catch (_) { msg('{{plain:home.list.couldnTChangeWho}}', true); return; }
+    if (was) was.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-pressed', 'true');
+    m.querySelector('summary .vissym').textContent = VIS_ICO[v]; m.querySelector('summary .vislbl').textContent = b.querySelector('.visname').textContent;
+    m.querySelector('summary').setAttribute('aria-label', '{{plain:home.list.whoCanSeeThe}}: ' + VIS[v]);
+    m.open = false; m.querySelector('summary').focus(); msg('{{plain:home.list.saved who=' + VIS[v] + '}}');
   }));
 }
 
-// a ⋯ menu closes when you tap anywhere outside it (or open another one)
-document.addEventListener('click', e => { document.querySelectorAll('details.chmore[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
+// a ⋯ menu or a sharing menu closes when you tap anywhere outside it (or open another one), and on Escape
+document.addEventListener('click', e => { document.querySelectorAll('details.chmore[open], details.vismenu[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return;
+  const d = document.querySelector('details.vismenu[open]'); if (d) { d.open = false; d.querySelector('summary').focus(); } });
 // Your list's tools: ⭐ playing now, move up/down, archive, remove (with a confirm that says what goes and what
 // stays). Each change saves the character record and redraws the lists.
 function bindListTools(active) {

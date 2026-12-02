@@ -21,7 +21,11 @@
     if (!tip) { tip = document.createElement('div'); tip.id = 'hovertip'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip); }
     if (el.hasAttribute('title')) { held = el.getAttribute('title'); el.removeAttribute('title'); }
     tip.textContent = t; tip.hidden = false; const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
-    const x = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)), y = r.top - h - 8 >= 8 ? r.top - h - 8 : r.bottom + 8;
+    // data-tip-side: beside the control, left of it (right when there's no room), for rows in a menu where a tip
+    // above would cover the next choice (the sharing menu, web/index.js, #548); else above it (below when no room)
+    const side = el.hasAttribute('data-tip-side'), x = side ? (r.left - w - 8 >= 8 ? r.left - w - 8 : Math.min(innerWidth - w - 8, r.right + 8))
+      : Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+    const y = side ? Math.max(8, Math.min(innerHeight - h - 8, r.top + r.height / 2 - h / 2)) : r.top - h - 8 >= 8 ? r.top - h - 8 : r.bottom + 8;
     tip.style.left = x + 'px'; tip.style.top = y + 'px'; };
   // the front page's dice-set swatches (.sw) have a bubble of their own (web/home-anim.js)
   document.addEventListener('mouseover', e => { const el = e.target.closest && e.target.closest('button,a[href],summary,[role="button"]');

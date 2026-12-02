@@ -4,8 +4,9 @@
 # liveNotes, web/dm-foes.js), which apitest.py and dmreadtest.py already pin.
 # Why: the ping replaces notes/* (every note checked against every open sheet, #109), so this pins that nobody who
 # couldn't read a note learns even that it changed: a private sheet's log, someone else's party log (a campaign
-# number is easy to guess), someone else's bestiary, a guest. A public sheet's log pings a signed-in viewer (its rule
-# asks for ?c=<character>, which the server fills in from the topic).
+# number is easy to guess), someone else's bestiary, a guest. A public sheet's log pings nobody outside its owner and
+# campaign either: its notes stay hidden from link visitors, signed in or not (#548, Menno 1 Dec 2026; until then a
+# signed-in viewer was pinged, through the rule's ?c=<character>, which the server fills in from the topic).
 # Invented accounts (lpa, lpb, lpo); A's Corwin (900000001) and B's Pip (900000002) are both in the invented campaign
 # Saltreach Crossing, O's Kestra (900000003) is in none (tools/test/fixtures/ddb).
 # Run: python3 tools/test/web/livepingtest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh server.
@@ -75,12 +76,12 @@ s,_ = req('DELETE','/api/collections/notes/records/'+nid,tok=ta)
 check('a deleted note pings the owner too (checked just before the row goes)', s==204 and [x[0] for x in a1.got()]==[own])
 check('…not the outsider', o1.got(0.5)==[])
 
-# ── The same log once the sheet is public: a signed-in viewer may list it (?c=<character>, filled in by the server) ──
+# ── The same log once the sheet is public: still the owner's and the campaign's only (#548) ──
 req('PATCH','/api/collections/characters/records/'+ca['id'],{'visibility':'public'},ta)
 s,_ = note(ta, ca['id'], 'own', 'now for everyone signed in')
-check('a public sheet\'s note pings a signed-in viewer on its topic', s==200 and [x[0] for x in o1.got()]==[own])
-check('…and still not a guest (public sheets are for signed-in players)', g1.got(0.5)==[])
-a1.got(0.3)
+check('a public sheet\'s note doesn\'t ping a signed-in outsider (#548: its notes stay hidden)', s==200 and o1.got(0.5)==[])
+check('…nor a guest', g1.got(0.5)==[])
+check('…while the owner still gets it', [x[0] for x in a1.got()]==[own])
 
 # ── The party log ────────────────────────────────────────────────────────────────────────────────────────
 s,_ = note(tb, cb['id'], 'party', 'B posts to the party log')

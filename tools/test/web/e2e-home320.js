@@ -86,12 +86,12 @@ const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbr
         await p.route(/\/api\/collections\/characters\/records(\?|$)/, async r => { const res = await r.fetch(), j = await res.json();
           for (const c of j.items || []) { c.visibility = 'party'; c.verified = false; c.name = '\u{1F409} E\u0301lodie Vale'; }
           await r.fulfill({ response: res, json: j }); });
-        await p.goto(B + '/'); await p.waitForSelector('#mine .ch select[data-vis]');
+        await p.goto(B + '/'); await p.waitForSelector('#mine .ch details.vismenu');
         const fit = await p.evaluate(() => { const ch = document.querySelector('#mine .ch'), r = ch.getBoundingClientRect(), out = [];
           for (const e of ch.querySelectorAll('.chctl > *')) { const b = e.getBoundingClientRect(); if (b.right > r.right + 0.5 || b.left < r.left - 0.5) out.push(e.tagName + ' ' + Math.round(b.left) + '–' + Math.round(b.right)); }
           const [a, c] = [...ch.querySelectorAll('.chctl > *')].map(e => e.getBoundingClientRect());
           return { card: Math.round(r.left) + '–' + Math.round(r.right), out, overlap: !!(a && c && a.right > c.left + 0.5 && a.bottom > c.top + 0.5 && c.bottom > a.top + 0.5) }; });
-        ok(`home 320 ${scheme}: Verify and “My party and DM can see” stay inside the card without overlapping`, !fit.out.length && !fit.overlap, fit);
+        ok(`home 320 ${scheme}: Verify and the sharing menu (“Campaign only”) stay inside the card without overlapping`, !fit.out.length && !fit.overlap, fit);
         const ini = await p.$eval('#mine .ch .chpic', e => e.dataset.i);
         ok(`home 320 ${scheme}: initials keep an emoji and an accented letter whole (break-it N1)`, ini === '\u{1F409}E\u0301', ini);
         ok(`home 320 ${scheme}: no sideways scroll with a party-shared character`, await noSideways(p), await p.evaluate(() => document.documentElement.scrollWidth));

@@ -40,8 +40,8 @@
     "verifiedEmails": "Verified emails",
     "newThisWeek": "New this week",
     "characters": "Characters",
-    "sharedWithParty": "Shared with party",
-    "sharedWithAll": "Shared with all",
+    "sharedWithParty": "Campaign only",
+    "sharedWithAll": "Public",
     "notes": "Notes",
     "bug": "🐞 Bug",
     "idea": "💡 Idea",
@@ -79,8 +79,8 @@
     "tipCharacters": "{day}: {n} added",
     "waysPassword": "Password",
     "sharePrivate": "Private",
-    "shareParty": "Party",
-    "sharePublic": "Everyone"
+    "shareParty": "Campaign only",
+    "sharePublic": "Public"
   },
   "players": {
     "players": "Players",
@@ -102,7 +102,7 @@
     "roleAdmin": "Admin",
     "roleModerator": "Moderator",
     "private": "private",
-    "party": "shared with the party",
+    "party": "campaign only",
     "everyone": "shared with everyone",
     "password": "a password",
     "emailedCodes": "emailed codes",
@@ -184,7 +184,7 @@
     "makePrivate": "Make private",
     "none": "No account has added this character.",
     "ask": "Make this copy private?",
-    "askText": "The party and everyone signed in stop seeing the sheet of {name}’s copy. Tables it already sits at still show its name and rolls, and copies saved on a device with Play a copy stay there.",
+    "askText": "The party and anyone with its link stop seeing the sheet of {name}’s copy. Tables it already sits at still show its name and rolls, and copies saved on a device with Play a copy stay there.",
     "done": "Made private. It’s in the admin log."
   },
   "log": {

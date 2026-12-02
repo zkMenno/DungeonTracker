@@ -26,6 +26,7 @@ func registerRecordHooks(app core.App) {
 // Opening a sheet itself (context "default") and live updates ("realtime", one record at a time) get it as the access
 // rules allow, but without the rules text from paid books when the requester isn't the owner or in the sheet's
 // D&D Beyond campaign (#32, server/rules_text.go). The superuser gets everything. The app itself never asks for an expand.
+// A visitor who isn't signed in (a Public sheet, #548) also gets no owner or campaign id.
 func enrichCharacter(e *core.RecordEnrichEvent) error {
 	info := e.RequestInfo
 	if info != nil && info.HasSuperuserAuth() {
@@ -34,6 +35,11 @@ func enrichCharacter(e *core.RecordEnrichEvent) error {
 	me := ""
 	if info != nil && info.Auth != nil {
 		me = info.Auth.Id
+	}
+	// a signed-out visitor of a Public sheet (#548): no account or campaign ids in the answer. Tidiness, not a lock: a
+	// filter on them still works, and anyone signed in sees both anyway (review of #548).
+	if me == "" {
+		e.Record.Hide("owner", "campaign")
 	}
 	if e.Record.GetString("owner") != me || me == "" {
 		if info != nil && info.Context == core.RequestInfoContextExpand {
