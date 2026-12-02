@@ -1,5 +1,5 @@
 // The Dungeon Tracker server: PocketBase v0.40 with JS hooks and JS migrations, plus routes for sheet links and short
-// addresses (/admin), our own page after a Google/Apple/Discord sign-in (instead of PocketBase's dashboard page),
+// addresses (/admin), our own page after a Google/Apple/Discord/Twitch sign-in (instead of PocketBase's dashboard page),
 // the security and caching headers and the sign-in code tries (Go middlewares, so no request holds a JS engine),
 // two hot record hooks (record_hooks.go), live pings per character instead of collection-wide (live_pings.go),
 // and database and JS-engine pool settings sized for a small container (see main).
@@ -234,7 +234,7 @@ func stagingSite(getenv func(string) string) bool {
 	return stagingURL.MatchString(u)
 }
 
-// ── After a Google / Apple / Discord sign-in ──────────────────────────────────────────────────────────────
+// ── After a Google / Apple / Discord / Twitch sign-in ──────────────────────────────────────────────────────────────
 
 // Social sign-in opens the provider in a pop-up (on phones: a new tab). The provider sends that tab back to
 // /api/oauth2-redirect, which hands the result to the waiting app tab and then redirects the pop-up to PocketBase's own

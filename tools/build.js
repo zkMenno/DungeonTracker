@@ -291,7 +291,7 @@ const TRY_DIALOG = (R('src/landing.html').match(/<dialog id="try"[\s\S]*?<\/dial
 // 404.html (src/404.html): what server/pocketbase-main.go answers, with status 404, for an address that doesn't exist.
 // The same frame as Privacy & terms (top bar, dice behind, footer); not indexed.
 framePage('404.html', { title: 'common.pages.notFound', back: '', src: 'src/404.html', tail: TRY_DIALOG });
-// ── Web app: after a Google / Apple / Discord sign-in ──────────────────────────────────────────────────────
+// ── Web app: after a Google / Apple / Discord / Twitch sign-in ──────────────────────────────────────────────────────
 // signed-in.html (src/signed-in.html + web/signed-in.js): where the sign-in pop-up (a new tab on phones) lands, instead of
 // PocketBase's dashboard page behind the password prompt (server/pocketbase-main.go). The 404 page's frame; not indexed.
 framePage('signed-in.html', { title: 'common.pages.signedIn', back: '', src: 'src/signed-in.html', tail: '', scripts: '<script src="/signed-in.js"></script>\n' });
