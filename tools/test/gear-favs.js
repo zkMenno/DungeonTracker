@@ -18,9 +18,10 @@ const sheet = (name, edit) => { const raw = JSON.parse(JSON.stringify(RAW)); edi
   const f = path.join(OUT, 'fixture-' + name + '.html'); fs.writeFileSync(f, src.replace(re, (m, a, b) => a + JSON.stringify(raw).replace(/<\//g, '<\\/') + b)); return f; };
 const F = sheet('gear-favs', d => { d.inventory.find(i => i.id === 880004).definition.isHomebrew = true; });
 const F0 = sheet('gear-favs-none', d => { d.customItems = []; });
-// (sel: the Custom items card, .gearcustom, first on the tab since 25 Nov; or Favourites, .gearpins)
+// (sel: the Custom items card, .gearcustom, right under New gear since 2 Dec, H11-3 (first from 25 Nov); or Favourites, .gearpins)
 const card = (p, sel = '.gearcustom') => p.evaluate(sel => { const c = document.querySelector('[data-panel="gear"] ' + sel);
-  return c && { first: c === document.querySelector('[data-panel="gear"] section.card'), title: c.querySelector('h2').textContent,
+  const prev = c && c.previousElementSibling;
+  return c && { first: c === document.querySelector('[data-panel="gear"] section.card'), afterAdd: !!prev && prev.matches('section.addcard'), title: c.querySelector('h2').textContent,
     names: [...c.querySelectorAll('.item .iname')].map(n => n.textContent), gift: [...c.querySelectorAll('.iname.gift')].map(n => n.textContent) }; }, sel);
 // open an item's tooltip from its row in its own card; tap its Pin button
 const tipOf = async (p, n) => { const t = p.locator('[data-panel="gear"] .card:not(.gearfavs) .term[data-term="' + n + '"]').first(); await t.scrollIntoViewIfNeeded(); await t.click(); await p.waitForSelector('.bubble .gpin');
@@ -39,7 +40,7 @@ withBrowser(async browser => {
     const p = await openSheet(browser, F, 390, theme); await gearTab(p);
     if (theme === 'light') {
       const c = await card(p);
-      check('the first card on the tab, "Custom items", lists the custom items and the homebrew item, nothing else', !!c && c.first && /Custom items/.test(c.title) && c.names.length === 3 && ['Lucky Sea Shell', 'Folded Reef Map', 'Staff of Healing'].every(n => c.names.includes(n)), c);
+      check('the card right under New gear, "Custom items", lists the custom items and the homebrew item, nothing else', !!c && c.afterAdd && !c.first && /Custom items/.test(c.title) && c.names.length === 3 && ['Lucky Sea Shell', 'Folded Reef Map', 'Staff of Healing'].every(n => c.names.includes(n)), c);
       check('the homebrew item carries a "homebrew" chip, the custom ones "custom"', await p.evaluate(() => { const chips = n => [...document.querySelectorAll('[data-panel="gear"] .gearcustom .item')].find(r => r.querySelector('.iname').textContent === n).querySelector('.chip.gift').textContent;
         return chips('Staff of Healing') === 'homebrew' && chips('Lucky Sea Shell') === 'custom'; }));
       check('no pins yet: no Favourites card', !(await card(p, '.gearpins')));
@@ -55,9 +56,9 @@ withBrowser(async browser => {
       check('a reload keeps the pin', !!c2 && c2.names[0] === 'Quarterstaff', c2);
       await pin(p, 'Quarterstaff');
       check('★ again unpins it: no Favourites card, Custom items stays', !(await card(p, '.gearpins')) && (await card(p)).names.includes('Staff of Healing'));
-      // a tab reordered before Custom items existed (a saved order without it): the card still comes first, not last
+      // a tab reordered before Custom items existed (a saved order without it): the card stays under New gear, not last
       await p.evaluate(() => { ui.secOrder = Object.assign({}, ui.secOrder, { gear: [...document.querySelectorAll('[data-panel="gear"] > section.card:not(.gearfavs) h2')].map(h => h.textContent.trim()).reverse() }); saveUi(); render(); showTab('gear'); });   // (render is synchronous)
-      check('with a saved card order that doesn\'t list it, Custom items still comes first', (await card(p)).first);
+      check('with a saved card order that doesn\'t list it, Custom items still sits right under New gear', (await card(p)).afterAdd);
       await p.evaluate(() => { delete ui.secOrder.gear; saveUi(); render(); showTab('gear'); });
       await pin(p, 'Quarterstaff');
     }
