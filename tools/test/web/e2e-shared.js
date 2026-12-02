@@ -41,10 +41,14 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   // taps that would change it are refused
   const before = await a.evaluate(() => JSON.stringify(S));
   await a.evaluate(() => document.querySelector('#res').scrollIntoView());
-  await a.evaluate(() => showTab('combat')); await a.waitForTimeout(300);
-  const pip = await a.$('#res .pip'); if (pip) await pip.click();
-  await a.waitForTimeout(300);
-  ok('tapping a tracker changes nothing and says why', await a.evaluate(b => JSON.stringify(S) === b && !document.querySelector('#viewnote').hidden, before));
+  // #587: the tracker's pip once the tab shows it (a fixed 300 ms under load found none, so nothing was tapped)
+  await a.evaluate(() => showTab('combat')); const pip = await a.waitForSelector('#res .pip', { timeout: 10000 }).catch(() => null);
+  // #587: watch for the note from before the tap: it hides itself after 2.2 s (src/engine/20-events.js viewNote), and
+  // under load a tap's own round trip took longer than that, so a look afterwards found it gone (or not made yet)
+  const noted = watch.until(a, () => { const n = document.querySelector('#viewnote'); return !!n && !n.hidden; }, null, 10000);
+  if (pip) await pip.click();
+  const tapped = { note: await noted, same: await a.evaluate(b => JSON.stringify(S) === b, before) };
+  ok('tapping a tracker changes nothing and says why', !!pip && tapped.same && tapped.note, { pip: !!pip, ...tapped });
   // #409 (Menno, 26 Nov): a viewer opens the HP, Core stats and Conditions drawers to read them; changes stay blocked
   { const r = {}, s0 = await a.evaluate(() => JSON.stringify(S));
     await a.evaluate(() => scrollTo(0, 0));
@@ -60,7 +64,10 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
         const h = await a.$('#hpedit [data-act="heal"], #hpedit [data-act="hpadj"]'); if (h) await h.click({ force: true });
       }
       if (k === 'cond') {   // its OK button closes it for a viewer too (batch p review: condclose was blocked)
-        const okb = await a.$('#hpedit [data-act="condclose"]'); if (okb) await okb.click({ timeout: 3000 }).catch(() => {});
+        // #587: tap OK once the drawer is open, with the page's usual patience: a 3 s limit with its error swallowed left
+        // the drawer open under load and read as "OK doesn't close it"
+        const okb = await a.waitForSelector('#hpedit:not([hidden]) [data-act="condclose"]').catch(() => null);
+        r.okTap = okb ? await okb.click().then(() => true, e => e.message.split('\n')[0]) : 'no OK button';
         // #431: the drawer folds shut (170 ms, then a timer: src/engine/04-dice.js foldShut), so under load a fixed 200 ms
         // wait read it still open. Wait for it to be shut instead.
         r.condOk = await a.waitForFunction(() => document.querySelector('#hpedit').hidden, null, { timeout: 5000 }).then(() => true, () => false);

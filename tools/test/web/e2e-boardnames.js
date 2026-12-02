@@ -103,8 +103,13 @@ const B = watch.B;
   await a.click('#bpop [data-act="rename"]'); await a.fill('#bpname', 'Hoot');
   { const f2 = watch.shot('boardnames-phone-390-rename-light.png'); await a.screenshot({ path: f2 }); console.log('screenshot: ' + f2); }
   await a.press('#bpname', 'Enter');
-  await h.waitForFunction(() => BOARD.state().tokens.some(t => t.name === 'Hoot'), null, { timeout: 3000 }).catch(() => {});
-  ok('Pip renames their own owl "Hoot" (Enter saves): Corwin\'s board says Hoot', (await tokNames(h)).includes('Hoot'), await tokNames(h));
+  // #553: first the save (the server has the name), then the live update on Corwin's board, each waited for on its
+  // own, so a slow save under load isn't read as a lost update (3 s for both had run out in a full suite)
+  const saved = await watch.poll(a, ([tid, id]) => fetch('/api/board/open', { method: 'POST', headers: { 'content-type': 'application/json',
+    Authorization: JSON.parse(localStorage.getItem('pocketbase_auth')).token }, body: JSON.stringify({ table: tid }) }).then(r => r.json())
+    .then(j => j.board.tokens.some(t => t.id === id && t.n === 'Hoot')), [tid, pipOwl]);   // stored as n (board.pb.js /api/board/name)
+  const shown = await watch.until(h, () => BOARD.state().tokens.some(t => t.name === 'Hoot'), null, 5000);
+  ok('Pip renames their own owl "Hoot" (Enter saves): Corwin\'s board says Hoot', saved && shown, { saved, shown, names: await tokNames(h) });
   await h.click('#btokens .btok[data-id="' + pipOwl + '"]'); await h.waitForSelector('#bpop:not([hidden])');
   ok('Corwin\'s pop on Pip\'s owl has no ✎', !(await h.$('#bpop [data-act="rename"]')));
   await h.click('#bpop [data-act="closepop"]');
