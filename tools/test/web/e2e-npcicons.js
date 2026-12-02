@@ -47,11 +47,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
   await d.click('#foenew'); await d.waitForSelector('#foename');
   ok('a new enemy\'s form has no species or age (only an NPC role has them)', await d.evaluate(() => !document.querySelector('#foesp') && !document.querySelector('#foeage')));
   await d.click('#foecancel');
-  const book = async q => { if (!await d.$('.foebook')) await d.click('#foebook'); await d.fill('#foebq', q);
+  const book = async q => { await d.fill('#foebq', q);
     await d.waitForFunction(q => [...document.querySelectorAll('#foebres .foetn b')].some(e => e.textContent.toLowerCase() === q), q, { timeout: 10000 }); };
   const row = q => d.evaluateHandle(q => [...document.querySelectorAll('#foebres .foetype')].find(e => e.querySelector('b').textContent.toLowerCase() === q), q);
   await book('innkeeper'); await (await row('innkeeper')).asElement().$('[data-foebsave]').then(e => e.click());
-  await d.click('#foebclose');
   await d.locator('#dmlib .foetype', { hasText: 'Innkeeper' }).locator('[data-foeedit]').click(); await d.waitForSelector('#foesp');
   ok('the Innkeeper\'s form offers Species (Human) and Age (Adult), and the token look says "Its own role icon"', await d.evaluate(() =>
     document.querySelector('#foesp').value === 'human' && document.querySelector('#foeage').value === 'adult' && /Its own role icon/.test(document.querySelector('#foelook').textContent)));
@@ -65,7 +64,6 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
   await d.locator('#dmlib .foetype', { hasText: 'Innkeeper' }).locator('[data-foeadd]').click();
   await book('blacksmith'); await (await row('blacksmith')).asElement().$('[data-foebadd]').then(e => e.click());
   await book('guard'); await (await row('guard')).asElement().$('[data-foebadd]').then(e => e.click());
-  await d.click('#foebclose');
   await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 3);
   await d.waitForFunction(() => [...document.querySelectorAll('.foerow .foeic.mon use:first-child')].filter(u => { try { return u.getBBox().width > 0; } catch (_) { return false; } }).length === 3, null, { timeout: 10000 }).catch(() => {});
   const rows = await d.evaluate(() => Object.fromEntries([...document.querySelectorAll('.foerow')].map(r => {

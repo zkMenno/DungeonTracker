@@ -9,18 +9,19 @@
 //   📖 My enemies: the DM's list of enemy types, saved on this device: name, AC, HP (a number, plus an optional dice
 //      formula to roll each copy's HP), initiative bonus, up to 6 attacks (name, to-hit, damage like 1d6+2) and a notes
 //      line. A form to make or change one; "Add to fight" puts 1–12 copies into the fight.
-//   📖 Monster book (inside My enemies): the SRD 5.2 (2024 rules) and 5.1 (2014 rules) monsters, searched by name and
-//      challenge rating; "Add to fight" puts copies straight into the fight, "Save to my list" keeps one in My enemies.
-//      The two lists are static files (data/monsters-<year>.json, built by tools/monsters.py, fetched when the book
-//      is opened and kept by the service worker); a monster brings its attacks, hit point dice and the rest of its
-//      stat block as text (the row's "Stat block" button).
+//   🐉 Monster book (always on the Combat tab, between the two, #537; Menno, 1 Dec: behind a button he didn't find it):
+//      the SRD 5.2 (2024 rules) and 5.1 (2014 rules) monsters with their painted tokens, searched by name and narrowed
+//      by creature type (chips), challenge rating and size; "Add to fight" puts copies straight into the fight, "Save
+//      to my list" keeps one in My enemies. The two lists are static files (data/monsters-<year>.json, built by
+//      tools/monsters.py, fetched when the Combat tab first draws and kept by the service worker); a monster brings
+//      its attacks, hit point dice and the rest of its stat block as text (the row's "Stat block" button).
 // The enemy tracker lives in five files (split along its sections, #64, 12 Nov 2026), joined into the one served
 // dm-foes.js by tools/build.js: the four parts go in at the /*__PARTS__*/ mark near the end of this file, inside its
 // function, so they share its names as before (one scope, one request, nothing added). The parts aren't scripts on
 // their own: eslint checks the joined file (dist/lint/dm-foes.js), as for the packs.
 //   dm-foes.js           this file: shared state, helpers, what's saved on the device and on the account, init
 //   dm-foes-fight.js     👹 the fight: rolls, changes, its card
-//   dm-foes-book.js      📖 the monster book
+//   dm-foes-book.js      🐉 the monster book
 //   dm-foes-bestiary.js  📖 My enemies: the list and the form
 //   dm-foes-taps.js      the taps for all of them
 // The dice: attacks, damage and initiative use the existing POST /api/roll
@@ -47,9 +48,9 @@
   let H = null;
   const S = { lib: [], fight: null, tid: '', form: null, open: '', amt: '', deploy: {}, mode: {}, last: {},
     fogged: new Set(),   // the copies standing under the board's fog of war (#338; the server's foe_fights.fogged): hidden from players like Hidden ones
-    hid: true, rollHp: false, each: false, busy: false, msg: '', info: '', ask: '', stat: '', bookOpen: false, cond: '',
+    hid: true, rollHp: false, each: false, busy: false, msg: '', info: '', ask: '', stat: '', cond: '',
     gs: { open: false, pick: {}, ab: 'dex', dc: '', res: {}, err: '' },   // the group save: who, which ability, the DC, results by copy id
-    book: { ed: '2024', q: '', cr: '', n: 1, shown: 40, data: {}, load: '', err: '', msg: '' } };
+    book: { ed: '2024', q: '', cr: '', ty: '', sz: '', n: 1, shown: 40, data: {}, load: '', err: '', msg: '' } };   // ty: a creature type (LOOKS), sz: a size
   // The players' conditions (engine §3 CONDS) and the six abilities
   const CONDS = [['Blinded', '🙈'], ['Charmed', '💞'], ['Deafened', '🙉'], ['Frightened', '😱'], ['Grappled', '🤼'], ['Incapacitated', '💫'], ['Invisible', '👻'],
     ['Paralyzed', '🧊'], ['Petrified', '🗿'], ['Poisoned', '🤢'], ['Prone', '🛌'], ['Restrained', '⛓️'], ['Stunned', '😵'], ['Unconscious', '💤']];
@@ -129,11 +130,35 @@
     const q = '?v=' + niIdx.v, mk = k => /^[a-z0-9-]{1,30}$/.test(k || '') ? '/npc-icons/marks.svg' + q + '#k-' + k : '';
     return { href: '/npc-icons/' + e[0] + '.svg' + q + '#m', acc: e[1], mark: mk(own(niIdx.species, ty.sp)), mark2: mk(own(niIdx.ages, ty.age)) };
   }
+  // A book monster's painted token (#537; the board's monsterArt in web/board.js, #562): web/art/tokens/enemies/<id>.webp,
+  // listed in its index.json, which loads once, on the first row that has an id. A picture that fails to load goes in
+  // artBad and its row draws the icon below instead (the taps' error listener).
+  let artIdx = null, artWait = null;
+  const artBad = new Set();
+  function foeArt(id){
+    if (!id || artBad.has(id)) return '';
+    if (!artIdx) {
+      if (!artWait) artWait = fetch('/art/tokens/enemies/index.json').then(r => r.ok ? r.json() : null).catch(() => null)
+        .then(j => { artIdx = j && Array.isArray(j.ids) ? { v: String(j.v || ''), ids: new Set(j.ids) } : { v: '', ids: new Set() }; if (H) artRedraw(); });
+      return '';
+    }
+    return artIdx.ids.has(id) ? '/art/tokens/enemies/' + id + '.webp?v=' + encodeURIComponent(artIdx.v) : '';
+  }
+  // a repaint that keeps the cursor in the book's search box: there, only the results are drawn again
+  let artTimer = 0;
+  function artRedraw(){
+    if (artTimer) return;
+    artTimer = requestAnimationFrame(() => { artTimer = 0; const res = document.querySelector('#foebres');
+      if (res && document.activeElement && document.activeElement.id === 'foebq') { if (S.book.data[S.book.ed]) res.innerHTML = bookRows(); } else H.repaint(); });
+  }
   const bookId = ty => { const m = /^20(?:14|24):([a-z0-9]+(?:-[a-z0-9]+){0,7})$/.exec(ty && typeof ty.src === 'string' ? ty.src : ''); return m && m[1].length <= 40 ? m[1] : ''; };
   // what an enemy's token shows on the board (server/pb_hooks/board_utils.js lookOf, npcOf, monsterOf), small, for the DM's rows:
-  // the DM's chosen look, else an NPC's role icon, else its own icon, else its creature type's; '' for "initial only" or nothing known
+  // the DM's chosen look, else an NPC's role icon, else its painted token (#537), else its own icon, else its creature type's;
+  // '' for "initial only" or nothing known
   function lookSvg(ty){
     if (!ty || ty.look === 'none') return '';
+    const id = ty.look || ty.role ? '' : bookId(ty), art = foeArt(id);
+    if (art) return '<img class="foeic foeart" alt="" loading="lazy" decoding="async" data-art="' + esc(id) + '" src="' + esc(art) + '">';
     const mic = ty.look ? null : npcIcon(ty) || monsterIcon(bookId(ty)), k = ty.look || lookFromKind(ty.kind);   // an NPC's role icon first (#332)
     if (!mic && !k) return '';
     const href = mic ? mic.href : withV('/token-icons.svg') + '#t-' + k;
@@ -441,7 +466,10 @@
 
   // Both cards. An open form's typed text is read from the page first: anything may redraw them mid-typing (a roll, a
   // change from the DM's other device), and the form draws from S.form (#64)
-  const card = () => { ensure(); if (S.form && H.root.querySelector('.foeform')) readForm(H.root); return '<div id="dmfoes">' + fightCard() + libCard() + '</div>'; };
+  // The book's list loads the first time the cards draw (after this paint; not again after a failure: its Try again does)
+  const card = () => { ensure(); if (S.form && H.root.querySelector('.foeform')) readForm(H.root);
+    const B = S.book; if (!B.data[B.ed] && !B.err && B.load !== B.ed) Promise.resolve().then(() => loadBook(B.ed));
+    return '<div id="dmfoes">' + fightCard() + bookCard() + libCard() + '</div>'; };
   // dm.js asks for each monster row of the turn order (key = its name, lower case): false when everything it stands for is down or gone
   const aliveRow = key => { ensure(); const ids = S.fight.init[key]; return !Array.isArray(ids) || ids.map(copyOf).filter(Boolean).some(alive); };
   // "Bloodied" for a turn-order row (phase 3; Menno, 11 Nov: a group row shows it as soon as any standing copy is at
