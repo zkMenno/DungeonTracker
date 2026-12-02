@@ -6,16 +6,13 @@
 # Runs its OWN PocketBase (port 8093, fresh database in /tmp/autoparty, pointed at the stand-in with DDB_URL), so it
 # leaves the server under test alone; the URL argument is accepted and ignored.
 # Run: python3 tools/test/web/autopartyracetest.py, or bash tools/verify.sh autopartyracetest
-import json, os, subprocess, sys, threading, time, urllib.error, urllib.request
+import json, os, subprocess, sys, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 PORT, SPORT, DDB = 8093, 8099, 900000001   # 900000001: a sheet in a campaign (Saltreach Crossing)
 B = 'http://127.0.0.1:%d' % PORT
 BASE = json.load(open(os.path.join(ROOT, 'tools/test/fixtures/ddb/%d.json' % DDB)))
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
-
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, check, all_ok, _su   # the shared test helpers (#534)
 # ── the stand-in D&D Beyond: the sheet with the verify code in its Notes, answered after `slow` seconds ──
 code, slow, asked = [''], [0.0], threading.Event()
 class StandIn(BaseHTTPRequestHandler):
@@ -36,17 +33,8 @@ env.pop('DDB_FIXTURES', None); env['DDB_URL'] = 'http://127.0.0.1:%d' % SPORT
 if up.returncode == 0: up = subprocess.run(['bash', os.path.join(ROOT, 'tools/devserver.sh')], env=env, capture_output=True, text=True)
 check('its own server starts (port %d, D&D Beyond answered by the stand-in)' % PORT, up.returncode == 0, up.stderr[-400:])
 
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None,
-                               headers={'content-type': 'application/json', **({'Authorization': tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r, timeout=60) as f: return f.status, json.loads(f.read() or b'null')
-    except urllib.error.HTTPError as e:
-        try: return e.code, json.loads(e.read() or b'null')
-        except ValueError: return e.code, None
-    except Exception as e: return 0, str(e)
 try:
-    SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+    SU = _su()
     acct = lambda n: (req('POST', '/api/collections/users/records', {'email': n + '@example.test', 'password': 'Passw0rd-' + n, 'passwordConfirm': 'Passw0rd-' + n}, SU)[1],
                       req('POST', '/api/collections/users/auth-with-password', {'identity': n + '@example.test', 'password': 'Passw0rd-' + n})[1]['token'])
     def sheet(n):   # an account (made by the superuser, REVIEW.md R11) with the campaign sheet, private, its code asked for
@@ -72,4 +60,4 @@ finally:
     try: os.kill(int(open('/tmp/autoparty.pid').read()), 15)
     except Exception: pass
     srv.shutdown()
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

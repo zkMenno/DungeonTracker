@@ -9,22 +9,9 @@
 # Invented accounts (lpa, lpb, lpo); A's Corwin (900000001) and B's Pip (900000002) are both in the invented campaign
 # Saltreach Crossing, O's Kestra (900000003) is in none (tools/test/fixtures/ddb).
 # Run: python3 tools/test/web/livepingtest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh server.
-import json, urllib.request, urllib.error, sys, threading, time, queue
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None,
-        headers={'content-type':'application/json', **({'Authorization':tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
+import os, json, urllib.request, urllib.error, sys, threading, time, queue
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, req, user, check, all_ok   # the shared test helpers (#534)
 SU = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})[1]['token']
-def user(n):   # accounts are made by the superuser: the API refuses sign-up requests since #45
-    req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, SU)
-    s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got)[:300]))
-
 # A realtime client: an SSE stream gives a clientId, a POST sets its topics (with the auth header, or none for a guest).
 class Client:
     def __init__(self, tok, topics):
@@ -97,4 +84,4 @@ s,_ = req('POST','/api/foes/types',{'del':['gob1']},ta)
 check('a deleted enemy type pings the DM too', s==200 and [x[0] for x in a3.got()]==[foes])
 check('…not the other account', o3.got(0.5)==[])
 
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

@@ -9,12 +9,8 @@
 # Run after a build: python3 tools/test/web/ownfontstest.py [server URL] (default http://127.0.0.1:8090), or via
 # bash tools/verify.sh ownfontstest.
 import glob, os, re, sys, urllib.request, urllib.error
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, check, all_ok   # the shared test helpers (#534)
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..', '..')
-ok = True
-def check(name, cond, got=None):
-    global ok
-    ok &= bool(cond); print(('PASS ' if cond else 'FAIL ') + name + ('' if cond or got is None else '  → ' + str(got)[:300]))
 def get(path):
     try:
         with urllib.request.urlopen(B + path, timeout=30) as f: return f.status, dict(f.headers), f.read()
@@ -41,4 +37,4 @@ for f in files:
 check('…every font file comes, as woff2, with Access-Control-Allow-Origin: * (the claude.ai sheets made before #397 load it from here)', not missing, missing[:5])
 s, h, body = get('/three.min.js')
 check('three.min.js is served (r128, the one the sheets were made for)', s == 200 and b'"128"' in body, s)
-print('ownfontstest ' + ('OK' if ok else 'FAILED')); sys.exit(0 if ok else 1)
+print('ownfontstest ' + ('OK' if all_ok() else 'FAILED')); sys.exit(0 if all_ok() else 1)
