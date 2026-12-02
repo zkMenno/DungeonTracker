@@ -105,13 +105,13 @@ for n, rar, dice in [('Potion of Greater Healing','Uncommon','4d4 + 4'),('Potion
 # the Spell Scroll Costs table, as the Magic Item Rarities and Values table says). Cantrip and Level 1 come from the API.
 for n, w, c, d in [
     ('Carriage', 600, '100 gp', 'A drawn vehicle for passengers, pulled by draft animals.'),
-    ('Cart', 200, '15 gp', 'A light two-wheeled drawn vehicle, pulled by a draft animal.'),
-    ('Chariot', 100, '250 gp', 'A light, fast two-wheeled drawn vehicle, pulled by draft animals.'),
+    ('Cart', 200, '15 gp', 'A light drawn vehicle, pulled by a draft animal.'),
+    ('Chariot', 100, '250 gp', 'A light, fast drawn vehicle, pulled by draft animals.'),
     ('Saddle, Exotic', 40, '60 gp', 'Comes with a bit, a bridle, reins and the rest needed to use it. An Exotic Saddle is required for riding an aquatic or a flying mount.'),
     ('Saddle, Military', 30, '20 gp', 'Comes with a bit, a bridle, reins and the rest needed to use it. You have Advantage on any ability check you make to remain mounted.'),
     ('Saddle, Riding', 25, '10 gp', 'Comes with a bit, a bridle, reins and the rest needed to use it.'),
     ('Sled', 300, '20 gp', 'A drawn vehicle on runners for snow and ice, pulled by draft animals.'),
-    ('Wagon', 400, '35 gp', 'A heavy four-wheeled drawn vehicle for goods, pulled by draft animals.'),
+    ('Wagon', 400, '35 gp', 'A heavy drawn vehicle for goods, pulled by draft animals.'),
 ]:
     out.append({'n': n, 'c': c, 'w': w, 'k': 'gear', 'd': d})
 for n, c, spd, crew, pas, cargo, ac, hp, dt, kind in [
