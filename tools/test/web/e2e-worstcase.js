@@ -135,7 +135,7 @@ const B = watch.B, MAIL = watch.MAIL;
   await fits('an open row with a rolled attack and 3-digit damage');
   await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length >= 2, null, { timeout: 15000 }).catch(() => {});
   await fits('the turn order with both long-named enemy groups');
-  await d.click('#foebook'); await d.waitForSelector('[data-foebadd]');
+  await d.waitForSelector('[data-foebadd]');
   await fits('the monster book');
   await d.locator('[data-foebadd]').first().click(); await d.waitForTimeout(300);
   await d.evaluate(() => [...document.querySelectorAll('.foerow .foehead')].pop().click());

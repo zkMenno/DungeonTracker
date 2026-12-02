@@ -49,8 +49,7 @@ a.dmoprow:active{transform:scale(.97)}
 .dmopbar.down>span{background:var(--hp,#c0392b)}
 .dmopc{grid-area:c;color:var(--muted);overflow-wrap:anywhere}
 @media (max-width:380px){
-.dmoprow{grid-template-columns:minmax(0,1fr);grid-template-areas:"n" "num" "bar" "c"}
-.dmopnum{text-align:left;white-space:normal}
+.dmoprow{grid-template-columns:minmax(0,1fr);grid-template-areas:"n" "num" "bar" "c"} .dmopnum{text-align:left;white-space:normal}
 }
 .dmseated p{overflow-wrap:anywhere}
 .dmturnl .dmtn{min-width:0;overflow-wrap:anywhere}
@@ -61,7 +60,7 @@ a.dmoprow:active{transform:scale(.97)}
   box-sizing:border-box;padding:8px 8px calc(8px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;background:var(--bg);border:1px solid var(--line);border-bottom:0;
   box-shadow:0 -12px 40px rgba(0,0,0,.35);display:grid;gap:8px;transition:transform var(--t-sheet) var(--ease-drawer),opacity var(--t-sheet) var(--ease-out)}
 .dmsheetbar{justify-content:flex-end}
-main.dmmain:has(.dmsheet){z-index:3}
+main.dmmain:has(.dmsheet){z-index:3}   /* over the site's top bar (z 2) while the tray is open */
 @media (prefers-reduced-motion:reduce){
 .dmsheet{transition:opacity 150ms ease}
 }
@@ -81,18 +80,15 @@ body.dmtabbed #dm{padding-bottom:80px}
 }
 @media (max-width:600px){
 .dmtabs{padding:4px;gap:4px;border-radius:16px}
-.dmtabs button{flex:1 1 0;flex-direction:column;gap:0;padding:4px 2px;font-size:.75rem;line-height:1.15;min-height:44px;border-radius:12px}
-/* (12 px: a pill this narrow turns into a circle the word spills out of) */
+.dmtabs button{flex:1 1 0;flex-direction:column;gap:0;padding:4px 2px;font-size:.75rem;line-height:1.15;min-height:44px;border-radius:12px}   /* (12 px: a pill this narrow turns into a circle the word spills out of) */
 .dmtabs .dmte{font-size:1.125rem}
 }
 @media (max-width:360px){
-.dmtabs{gap:2px;padding:4px 2px}
-.dmtabs button{padding:4px 0;font-size:.625rem;letter-spacing:-.01em}
+.dmtabs{gap:2px;padding:4px 2px} .dmtabs button{padding:4px 0;font-size:.625rem;letter-spacing:-.01em}
 }
 /* the enemy's own token picture (#278 job 2): a round preview on a checkerboard, so a see-through background reads as one */
 .foepic{margin-bottom:8px}
-#foepiclab{font-weight:600}
-/* reads like the form's other field names (they are labels) */
+#foepiclab{font-weight:600}   /* reads like the form's other field names (they are labels) */
 .foepicrow{align-items:center;gap:8px;flex-wrap:wrap}
 .foepicprev{width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid #B3261E;background:repeating-conic-gradient(var(--line) 0 25%,transparent 0 50%) 0 0/12px 12px}
 .foepicrow .btn:last-child{margin-left:auto}
@@ -140,8 +136,7 @@ details.dmbecome:not([open]){gap:0}
 .dmhid[aria-checked="true"]{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 10%,var(--raised))}
 @media (hover:hover) and (pointer:fine){
 .dmhid[aria-checked="true"]:hover{background:color-mix(in srgb,var(--brass) 18%,var(--raised))}
-}
-/* switched on, the border is brass already: the hover deepens the fill */
+}   /* switched on, the border is brass already: the hover deepens the fill */
 .dmhid[aria-checked="true"] .dmsw{background:var(--brass)}
 .dmhid[aria-checked="true"] .dmsw span{transform:translateX(18px);background:var(--bg)}
 .dmres{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
@@ -157,8 +152,7 @@ details.dmbecome:not([open]){gap:0}
 .dmfeed .srt,.dmolast .srt{grid-area:t;color:var(--muted);font-size:.8rem}
 .dmfeed .srwho,.dmolast .srwho{grid-area:who;font-weight:700}
 .dmfeed .srwhat,.dmolast .srwhat{grid-area:what;display:grid;grid-template-columns:minmax(0,1fr);min-width:0;font-size:.9rem;overflow-wrap:anywhere}
-.dmfeed .srline,.dmolast .srline{color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}
-/* a 3 × d100 line after a reload wraps instead of widening the page */
+.dmfeed .srline,.dmolast .srline{color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}   /* a 3 × d100 line after a reload wraps instead of widening the page */
 .dmfeed .srline s,.dmolast .srline s{opacity:.6}
 .dmfeed .srtot,.dmolast .srtot{grid-area:tot;font-size:1.4rem;font-weight:700;font-family:var(--f-num,inherit)}
 .dmfeed .rlrow.hid .srwhat,.dmolast .rlrow.hid .srwhat{color:var(--muted);font-style:italic}
@@ -167,15 +161,13 @@ details.dmbecome:not([open]){gap:0}
 .dmfeed .rlrow.nat1 .srtot,.dmolast .rlrow.nat1 .srtot{color:var(--hp,#c0392b)}
 .dmtag{font-size:.75rem;font-weight:600;color:var(--brass);white-space:nowrap}
 .dmkick{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-/* the DM screen's small buttons (Copy code, ✕ name, End this link…): 44 px tall (#368) */
 .dmkick .btn{max-width:100%;min-width:0;overflow-wrap:anywhere}
 .dmcode,.dmcode > *{min-width:0}
 /* DM screen: turn order (web/dm.js turnsCard) */
 .dmturnl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px}
 .dmturnl li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line);min-height:44px}
 .dmturnl li.npc .dmtn{font-style:italic}
-.dmturnl li.lair .dmtn{font-style:normal;color:var(--muted)}
-/* the Lair row (dm-foes.js): not a creature */
+.dmturnl li.lair .dmtn{font-style:normal;color:var(--muted)}   /* the Lair row (dm-foes.js): not a creature */
 .dmturnl li.on{border-color:var(--brass);box-shadow:0 0 0 2px color-mix(in srgb,var(--brass) 45%,transparent);font-weight:700}
 .dmturnl li.on .dmtn::before{content:"▶ ";color:var(--brass)}
 /* Party sheets (#39, dm.js partyCard): one link a sheet; the name wraps whole, the race and classes under it */
@@ -189,8 +181,7 @@ details.dmbecome:not([open]){gap:0}
 .dmpsub{grid-area:s;min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
 .dmpvis{grid-area:v;white-space:nowrap}
 @media (max-width:420px){
-.dmpartya{grid-template-columns:minmax(0,1fr);grid-template-areas:"n" "s" "v"}
-.dmpvis{white-space:normal}
+.dmpartya{grid-template-columns:minmax(0,1fr);grid-template-areas:"n" "s" "v"} .dmpvis{white-space:normal}
 }
 .dmtn{min-width:0;overflow-wrap:anywhere}
 .dmtt{font-family:var(--f-num);font-size:1.2rem;white-space:nowrap}
@@ -206,13 +197,13 @@ details.dmbecome:not([open]){gap:0}
 .foerow.down .foename{text-decoration:line-through;opacity:.7}
 /* the enemy's token look in its row (#289: its own monster icon, else #278's type icon), the size of two lines of text */
 .foeic{width:1.9em;height:1.9em;vertical-align:-.6em;margin-right:8px;color:var(--ink);--tb:var(--surface)}
-.foeic:not(.mon){width:1.4em;height:1.4em;vertical-align:-.3em}
+.foeic:not(.mon):not(.foeart){width:1.4em;height:1.4em;vertical-align:-.3em}
+.foeart{border-radius:50%;object-fit:cover}   /* a book monster's painted token (#537): round, like the board's */
 .foehead{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"n ac hp" "bar bar bar";gap:4px 12px;align-items:center;width:100%;min-height:44px;padding:8px 12px;text-align:left;font:inherit;color:var(--ink);background:transparent;border:0;cursor:pointer;transition:background .12s ease,transform var(--t-press) var(--ease-out)}
 @media (hover:hover) and (pointer:fine){
 .foehead:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)}
 }
-.foehead:active{transform:scale(.98)}
-/* a whole row: the cards' press (.trycard), with the app's press timing (DESIGN.md §4) */
+.foehead:active{transform:scale(.98)}   /* a whole row: the cards' press (.trycard), with the app's press timing (DESIGN.md §4) */
 .foename{grid-area:n;min-width:0;overflow-wrap:anywhere;font-weight:700}
 .foeac{grid-area:ac;color:var(--muted);font-size:.9rem;white-space:nowrap}
 .foehp{grid-area:hp;font-family:var(--f-num,inherit);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -240,14 +231,24 @@ details.dmbecome:not([open]){gap:0}
 .foetn b{overflow-wrap:anywhere}
 .foetctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .foetctl .frmod b{font-variant-numeric:tabular-nums}
-.foebook{display:grid;gap:10px;margin-top:8px;padding-top:10px;border-top:1px solid var(--line);grid-template-columns:minmax(0,1fr)}
+.foebook{display:grid;gap:10px;margin-top:8px;grid-template-columns:minmax(0,1fr)}
 .foebook input,.foebook select{min-width:0;min-height:44px}
 .foebook .dmfield{display:grid;gap:4px;min-width:0}
-.foebook .foerow3{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
-@media (max-width:400px){
+/* the search on its own line, the challenge and size filters side by side under it (#537) */
+.foebook .foerow3{grid-template-columns:repeat(2,minmax(0,1fr))}
+.foebook .foerow3>:first-child{grid-column:1/-1}
+@media (max-width:340px){
 .foebook .foerow3{grid-template-columns:minmax(0,1fr)}
-}
-/* no lone words in "Challenge rating" / "Any challenge" (#181) */
+}   /* no lone words in "Challenge rating" / "Any challenge" (#181) */
+/* the creature type chips: one row that scrolls sideways, so 16 chips don't push the list down on a phone */
+.foetys{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding-bottom:4px}
+.foetys .foecond{flex:none;white-space:nowrap;user-select:none}
+/* a book row: the token on the left, beside its name and its buttons */
+.foebk{grid-template-columns:52px minmax(0,1fr);column-gap:12px}
+.foebk .foetn,.foebk .foetctl{grid-column:2}
+.foetok{grid-row:1/span 2;align-self:center;width:52px;height:52px;display:grid;place-items:center}
+.foetok .foeic{width:52px;height:52px;margin:0;vertical-align:0}
+.foetok .foeic:not(.mon):not(.foeart){width:32px;height:32px}
 .foeeds,.foebn{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .foebn{justify-content:space-between}
 .foebook #foebres .foelist{max-height:60vh;overflow-y:auto;overscroll-behavior:contain}
@@ -256,8 +257,7 @@ details.dmbecome:not([open]){gap:0}
 .foeform .dmfield{display:grid;gap:4px;min-width:0}
 .foeform input{min-width:0;min-height:44px}
 .foerow3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.foerow2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-/* an NPC's species and age (#332) */
+.foerow2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}   /* an NPC's species and age (#332) */
 .foewhohelp{margin:-2px 0 4px}
 .foeatkrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.55fr);grid-template-areas:"n h" "d r";gap:8px;padding:10px;border-radius:12px;border:1px solid var(--line)}
 .foeatkrow .dmfield:nth-child(1){grid-area:n}
@@ -267,19 +267,16 @@ details.dmbecome:not([open]){gap:0}
 .foeatkh{margin:0}
 .dmfoes .dmhid{margin-top:8px}
 /* ── Phase 4 (11 Nov): conditions, legendary actions, recharge, group saves, ability scores. Nothing here moves. ── */
-.foehead.hastags{grid-template-areas:"n ac hp" "t t t" "bar bar bar"}
-/* a line of conditions, legendary actions left, the last save */
+.foehead.hastags{grid-template-areas:"n ac hp" "t t t" "bar bar bar"}   /* a line of conditions, legendary actions left, the last save */
 /* a phone: the name gets the whole first line, AC and HP the line under it (beside them it had about 70 px at 320 and
    broke mid-word; sweep #67 item 2, #107) */
 @media (max-width:420px){
-.foehead{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n n" "ac hp" "bar bar"}
-.foehead.hastags{grid-template-areas:"n n" "ac hp" "t t" "bar bar"}
+.foehead{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n n" "ac hp" "bar bar"} .foehead.hastags{grid-template-areas:"n n" "ac hp" "t t" "bar bar"}
 }
 .foetags{grid-area:t;min-width:0;overflow-wrap:anywhere;color:var(--muted);text-wrap:pretty}
 .foecondfx{margin:0;color:var(--brass);text-wrap:pretty}
 .foerc{font-weight:400;opacity:.8}
-.foeatks .btn.spent{border-style:dashed;opacity:.6}
-/* used up until it recharges: the word "spent" says it too */
+.foeatks .btn.spent{border-style:dashed;opacity:.6}   /* used up until it recharges: the word "spent" says it too */
 .foeleg{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"l l l" "n r u";gap:4px 8px;align-items:center}
 .foeleg>span{grid-area:l}
 .foeleg>b{grid-area:n;font-variant-numeric:tabular-nums}
@@ -293,8 +290,7 @@ details.dmbecome:not([open]){gap:0}
 .foecond.on{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))}
 @media (hover:hover) and (pointer:fine){
 .foecond.on:hover{background:color-mix(in srgb,var(--brass) 24%,var(--raised))}
-}
-/* on already has the brass border: a hover deepens it */
+}   /* on already has the brass border: a hover deepens it */
 .foegs{display:grid;gap:10px;margin-top:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);grid-template-columns:minmax(0,1fr)}
 .foegs .dmfield{display:grid;gap:4px;min-width:0}
 .foegs input,.foegs select{min-width:0;min-height:44px}
@@ -328,8 +324,7 @@ details.dmbecome:not([open]){gap:0}
 .dmcallout { margin-top: 12px; }
 .dmcalll { margin: 6px 0 0; display: grid; gap: 4px; }
 .dmcall { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px; border-radius: 12px; border: 1px dashed var(--line); }
-.dmcall .dmtn { flex: 1; }
-.dmcall .dminit { flex: none; box-sizing: border-box; padding: 12px 6px; }
+.dmcall .dmtn { flex: 1; } .dmcall .dminit { flex: none; box-sizing: border-box; padding: 12px 6px; }   /* the name takes the room, the 3-digit box keeps its size (#368) */
 /* the players' Join QR on the DM screen's Board card (#287) */
 .dmjoin{margin-top:10px}
 .dmjoin code{font-size:1.15rem;letter-spacing:.08em}
@@ -352,7 +347,6 @@ details.dmbecome:not([open]){gap:0}
 .dmhead > .dmban{grid-column:1/-1;margin-bottom:0;max-height:200px}
 @media (min-width:960px){
 .dmhead > .dmban{--cp:20px}
-}
-/* (the DM screen's cards have 20 px of padding there) */
+}   /* (the DM screen's cards have 20 px of padding there) */
 .dmcampprev{width:100%;margin:0;border-radius:12px;max-width:420px;border:1px solid var(--line)}
 .dmanother,.dmback{justify-content:center}

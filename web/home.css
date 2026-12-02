@@ -26,11 +26,9 @@
 html{-webkit-tap-highlight-color:transparent}
 a,button,summary,label,[role="button"],.btn{touch-action:manipulation}
 button,summary,[role="button"],.btn,.chip{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-:root{--ease:var(--ease-out);--t-move:var(--t-sheet);--t-fade:var(--t-menu);--read:1.125rem;--logo:#9A4F22;--logo-hi:#C2793F;--logo-lo:#6E3714;--logo-tmid:#9A4F22;--logo-tlo:#6E3714}
-/* --logo*: see the wordmark below */
+:root{--ease:var(--ease-out);--t-move:var(--t-sheet);--t-fade:var(--t-menu);--read:1.125rem;--logo:#9A4F22;--logo-hi:#C2793F;--logo-lo:#6E3714;--logo-tmid:#9A4F22;--logo-tlo:#6E3714}   /* --logo*: see the wordmark below */
 body{overflow-wrap:break-word;   /* a word too long for its row breaks rather than widening the page (DESIGN.md §2) */
-  background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:var(--read);margin:0;position:relative;min-height:100vh}
-/* head.html's shell says 14 px */
+  background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:var(--read);margin:0;position:relative;min-height:100vh}   /* head.html's shell says 14 px */
 /* line breaks: headings share their words out evenly over the lines, body text never ends on one lonely word */
 h1,h2,h3,.pagetitle,.tagline-text{text-wrap:balance}
 p,li,dd,summary{text-wrap:pretty}
@@ -40,8 +38,7 @@ a{color:var(--ink);text-decoration-color:var(--brass)}
 @media (hover:hover) and (pointer:fine){
 a:hover{color:var(--brass)}
 }
-.bubble,[role=tooltip],.small,.muted{text-wrap:balance}
-/* no lonely last words (Menno's rule): short notes balanced */
+.bubble,[role=tooltip],.small,.muted{text-wrap:balance}   /* no lonely last words (Menno's rule): short notes balanced */
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px;max-width:760px;margin:0 auto;position:relative;z-index:2}
 .top h1{font-family:var(--f-display,var(--f-body));font-size:1.875rem;margin:0}
 #who{font-size:.875rem;color:var(--muted);text-align:right;position:relative}
@@ -52,12 +49,10 @@ main{max-width:760px;margin:0 auto;padding:0 16px 64px;display:grid;gap:12px}
    uses that width too, and so does the home page since 2 Dec, with its tabs as a side menu from 1100 px (#566), so the
    cards stay about 1,040 px wide at most and the row buttons near their names (#105's worry). The front page, sign-in card and the reading pages
    (privacy, DM screen) keep their own widths. */
-body.signedin #main{max-width:1320px;box-sizing:border-box}
-/* as wide as the sheet (Menno, 2 Dec; was 960) */
+body.signedin #main{max-width:1320px;box-sizing:border-box}   /* as wide as the sheet (Menno, 2 Dec; was 960) */
 main.admmain{max-width:1320px;box-sizing:border-box}
 body.signedin .top,body:has(main.admmain) .top{max-width:1320px;box-sizing:border-box}
-main > *,#main > *,.htab > *{min-width:0}
-/* grid items may shrink: nothing pushes a 320 px screen sideways */
+main > *,#main > *,.htab > *{min-width:0}   /* grid items may shrink: nothing pushes a 320 px screen sideways */
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r,14px);padding:16px}
 .card h2{margin:0 0 12px;font-size:1.25rem}
 #main .card h2{font-size:1.5rem}
@@ -67,9 +62,7 @@ input,select{font:inherit;padding:12px 12px;border-radius:10px;border:1px solid 
 .btn{font:inherit;font-weight:700;padding:12px 16px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);text-decoration:none;
   cursor:pointer;transition:background var(--t-fade) var(--ease),border-color var(--t-fade) var(--ease),transform var(--t-press) var(--ease),box-shadow var(--t-fade) var(--ease)}
 .btn.primary{background:var(--sea);border-color:var(--sea);color:var(--sea-ink,#0b1a24)}
-.small{font-size:var(--read)}
-.muted{color:var(--muted)}
-/* .small = secondary (muted), not smaller: still reading text */
+.small{font-size:var(--read)} .muted{color:var(--muted)}   /* .small = secondary (muted), not smaller: still reading text */
 .msg{min-height:1.2em;max-width:520px;box-sizing:border-box;margin:4px auto 12px;padding:12px 16px;border-radius:12px;position:relative;
   line-height:1.5;font-size:var(--read);color:var(--ink);background:color-mix(in srgb,var(--brass) 10%,var(--surface));
   border:1px solid color-mix(in srgb,var(--brass) 40%,transparent)}
@@ -83,17 +76,14 @@ input,select{font:inherit;padding:12px 12px;border-radius:10px;border:1px solid 
 @media (hover:hover) and (pointer:fine){
 .ch .open:hover b{text-decoration:underline}
 }
-.ch .open:active,.campme1 > .open:active{opacity:.75}
-/* press state (DESIGN.md §2; #368) */
+.ch .open:active,.campme1 > .open:active{opacity:.75}   /* press state (DESIGN.md §2; #368) */
 .boot{max-width:560px;margin:64px auto;padding:0 16px;text-align:center;color:var(--muted)}
 .chctl{display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-.btn.small{padding:8px 12px;font-size:1rem}
-/* buttons are 16 px everywhere (the 14 px ones were bumped up page by page before) */
+.btn.small{padding:8px 12px;font-size:1rem}   /* buttons are 16 px everywhere (the 14 px ones were bumped up page by page before) */
 .claim{border:1px dashed var(--brass);border-radius:12px;padding:12px 12px;margin:-2px 0 4px}
 .claim ol{margin:4px 0;padding-left:24px;display:grid;gap:4px}
 /* the "public beta" badge: a small brass pill (next to the logo, in the footer; the feedback window has its own copy) */
-.betatag{display:inline-block;font-family:var(--f-body,inherit);font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:1;padding:4px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--brass) 70%,transparent);color:color-mix(in srgb,var(--brass) 75%,var(--ink));background:color-mix(in srgb,var(--brass) 10%,transparent);vertical-align:.15em}
-/* text a step toward ink: 4.5:1 on its tint over the hero's glow */
+.betatag{display:inline-block;font-family:var(--f-body,inherit);font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:1;padding:4px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--brass) 70%,transparent);color:color-mix(in srgb,var(--brass) 75%,var(--ink));background:color-mix(in srgb,var(--brass) 10%,transparent);vertical-align:.15em}   /* text a step toward ink: 4.5:1 on its tint over the hero's glow */
 .brand .betatag{margin-left:4px;font-size:.625rem}
 /* footer links are short: never split one over two lines ("Privacy / & Terms") */
 footer.foot a{white-space:nowrap}
@@ -101,33 +91,27 @@ footer.foot a{white-space:nowrap}
 .btnrow{justify-content:flex-end}
 /* the coffee card (web/index.js coffeeCard): a soft brass wash so it reads as a note, not a warning; Buy on the right */
 .coffeecard{background:color-mix(in srgb,var(--brass) 8%,var(--surface));border-color:color-mix(in srgb,var(--brass) 45%,var(--line))}
-.coffeecard h2{margin:0 0 8px;font-size:1.25rem}
-.coffeecard p{margin:0 0 16px;line-height:1.5}
+.coffeecard h2{margin:0 0 8px;font-size:1.25rem} .coffeecard p{margin:0 0 16px;line-height:1.5}
 .coffeecard .btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;box-sizing:border-box}
 .coffeecard .btn.quiet{background:transparent;border-color:transparent;color:var(--muted);font-weight:600;margin-right:auto;padding-left:4px}
 @media (hover:hover) and (pointer:fine){
 .coffeecard .btn.quiet:hover{color:var(--ink);text-decoration:underline}
-}
-.coffeecard .btn:active{transform:scale(.97)}
+} .coffeecard .btn:active{transform:scale(.97)}
 .coffeecard .coffeethanks{margin:0;font-weight:700}
 .code{font-family:var(--f-num);font-weight:700;background:var(--brass-soft);padding:2px 8px;border-radius:6px;user-select:all}
 @media (max-width:520px){
-.ch{flex-wrap:wrap}
-.ch .open{flex-basis:100%}
+.ch{flex-wrap:wrap} .ch .open{flex-basis:100%}
 }
 .ch .open span{text-wrap:pretty}
 /* phones: the portrait floats, so a long name and its class line run on under it across the card instead of
    down a narrow column beside it (#105: at 320 px a long name took 7 lines and the class line broke after each class) */
 @media (max-width:560px){
 .ch > .open{grid-row:1;flex-basis:auto;grid-column:2/4;display:block}
-.ch > .open > .chpic{float:left;margin:0 12px 4px 0}
-.ch > .open > :not(.chpic){display:block}
+.ch > .open > .chpic{float:left;margin:0 12px 4px 0} .ch > .open > :not(.chpic){display:block}
 }
 /* the narrowest phones keep the 40px portrait, so a long name still runs the card's width (#105; e2e-home320) */
 @media (max-width:360px){
-.ch .chpic,.campme1 .chpic{width:40px;height:40px;font-size:1rem}
-.ch > .open > .chpic{margin-right:8px}
-.campme1 > .open{gap:8px}
+.ch .chpic,.campme1 .chpic{width:40px;height:40px;font-size:1rem} .ch > .open > .chpic{margin-right:8px} .campme1 > .open{gap:8px}
 }
 @media (hover:hover) and (pointer:fine){
 .ch .contbtn.btn.primary:hover{filter:brightness(1.08);border-color:var(--brass)}
@@ -144,14 +128,11 @@ footer.foot a{white-space:nowrap}
 .chctl{width:100%;justify-content:flex-start}
 }
 .chctl .vismenu summary{max-width:210px}
-.chctl .btn{min-height:44px;box-sizing:border-box}
-/* 44 px to tap */
+.chctl .btn{min-height:44px;box-sizing:border-box}   /* 44 px to tap */
 @media (max-width:560px){
-.chctl .vismenu{flex:1 1 auto;min-width:0;position:static}
-.chctl .vismenu summary{max-width:none;width:100%;justify-content:space-between;gap:4px;padding-left:10px;padding-right:10px}
+.chctl .vismenu{flex:1 1 auto;min-width:0;position:static} .chctl .vismenu summary{max-width:none;width:100%;justify-content:space-between;gap:4px;padding-left:10px;padding-right:10px}
 .chctl .visfold{left:0;right:0;width:auto}
-}
-/* a phone: the menu under the whole card (.ch), its width */
+}   /* a phone: the menu under the whole card (.ch), its width */
 @media (max-width:420px){
 .vismenu .vissym{display:none}
 }
@@ -164,8 +145,7 @@ footer.foot a{white-space:nowrap}
 .pwbox[open] summary{margin-bottom:8px}
 .pwbox summary.btn{display:inline-flex;align-items:center;gap:8px;list-style:none;color:var(--ink);width:100%;box-sizing:border-box}
 .pwbox summary.btn::-webkit-details-marker{display:none}
-.pwbox[open] summary.btn{margin:0 -16px 12px;width:calc(100% + 32px);border:0;border-bottom:1px solid color-mix(in srgb,var(--brass) 35%,var(--line));border-radius:15px 15px 0 0;background:transparent;box-shadow:none}
-/* the open box: the summary is its header, one frame (no second frame inside) */
+.pwbox[open] summary.btn{margin:0 -16px 12px;width:calc(100% + 32px);border:0;border-bottom:1px solid color-mix(in srgb,var(--brass) 35%,var(--line));border-radius:15px 15px 0 0;background:transparent;box-shadow:none}   /* the open box: the summary is its header, one frame (no second frame inside) */
 .pwbox input{width:100%;box-sizing:border-box;font-size:1rem;padding:12px 16px}
 .pwbox[open]{border-color:color-mix(in srgb,var(--brass) 55%,var(--line));padding:0 16px 16px;background:color-mix(in srgb,var(--raised) 50%,transparent)}
 .pwbox[open] > :not(summary){animation:pwin .22s var(--ease-out)}
@@ -183,15 +163,10 @@ footer.foot a{white-space:nowrap}
 .foot{max-width:760px;margin:24px auto 0;padding:32px 16px 40px;text-align:center;color:var(--muted);font-size:var(--read);display:grid;gap:20px;justify-items:center;border-top:1px solid var(--line)}
 .legal details{border:1px solid var(--line);border-radius:12px;padding:0;margin:8px 0 0;background:var(--raised);scroll-margin-top:16px}
 .legal details:first-of-type{border-top:1px solid var(--line)}
-.legal h3{font-size:1.25rem;margin:12px 0 4px}
-.legal p,.legal li{line-height:1.5}
-.legal ul{padding-left:24px}
+.legal h3{font-size:1.25rem;margin:12px 0 4px} .legal p,.legal li{line-height:1.5} .legal ul{padding-left:24px}
 /* What is stored (#565): one block per thing kept, a title, then small Why and How long subheadings (no table) */
-.legalitem{padding:12px 0;border-top:1px solid var(--line)}
-summary + .legalitem{border-top:0}
-.legalitem h3{margin:0 0 4px}
-.legal h4{font-size:.875rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:12px 0 2px}
-.legal h4 + p{margin-top:0}
+.legalitem{padding:12px 0;border-top:1px solid var(--line)} summary + .legalitem{border-top:0} .legalitem h3{margin:0 0 4px}
+.legal h4{font-size:.875rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:12px 0 2px} .legal h4 + p{margin-top:0}
 .legal li + li{margin-top:4px}
 .btn.danger{border-color:var(--hp);color:var(--hp)}
 @media (hover:hover) and (pointer:fine){
@@ -210,9 +185,7 @@ summary + .legalitem{border-top:0}
 /* 320 px phones: a smaller name and no BETA pill (the footer still says it), so the header fits without sideways
    scrolling (it made the front page 339 px wide) */
 @media (max-width:360px){
-.top .brand{font-size:1.0625rem;gap:6px}
-.top .brand .betatag{display:none}
-#who .btn.toplogin{padding:8px 10px}
+.top .brand{font-size:1.0625rem;gap:6px} .top .brand .betatag{display:none} #who .btn.toplogin{padding:8px 10px}
 }
 #main .btn{font-size:1rem}
 #main{font-size:var(--read)}
@@ -250,8 +223,7 @@ summary + .legalitem{border-top:0}
 .wm-stack{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:.92}
 @media (hover:hover) and (pointer:fine){
 .btn:hover{border-color:var(--brass)}
-}
-.btn:active{transform:scale(.97)}
+} .btn:active{transform:scale(.97)}
 /* full-width buttons and rows on the signed-in pages (the ☰ menu's rows, "Use a password instead") press in by 1 px
    and shade, without the scale: on a wide row a scale moves its far ends several pixels, as it did in the sheet's
    menus, where it pulled the small buttons inside a row away from the finger. The character rows (.ch) have no
@@ -318,8 +290,7 @@ body.front{background:
 .steps p{margin:0}
 .steps > li > div{flex:1;min-width:0}
 /* How it works boxes: no gold stripe on the left after all (thinner than the .steps li border) */
-.steps > li{border:1.5px solid color-mix(in srgb,var(--brass) 32%,var(--line));transition:border-color var(--t-fade) var(--ease),box-shadow var(--t-fade) var(--ease)}
-/* faint accent frame, full accent on hover/focus (Accent frames, below) */
+.steps > li{border:1.5px solid color-mix(in srgb,var(--brass) 32%,var(--line));transition:border-color var(--t-fade) var(--ease),box-shadow var(--t-fade) var(--ease)}   /* faint accent frame, full accent on hover/focus (Accent frames, below) */
 @media (max-width:560px){
 .steps > li > div{display:contents}
 .steps > li > div > h3{grid-column:2;grid-row:1;margin:0}
@@ -346,8 +317,7 @@ body.front{background:
 .how h2,.dice-text h2{font-size:2.25rem}
 .quicklink label,.trust,.setname span{font-size:var(--read)}
 @media (max-width:520px){
-.how h2,.dice-text h2{font-size:1.875rem}
-.btn.login{justify-content:center}
+.how h2,.dice-text h2{font-size:1.875rem} .btn.login{justify-content:center}
 }
 .btn.login{display:inline-flex;align-items:center;gap:8px;font-size:1.125rem;padding:12px 24px;background:transparent;border:1.5px solid var(--line);color:var(--ink);text-decoration:none}
 /* ── Sign-in and onboarding cards ──────────────────────────────────────────────────────────────────────── */
@@ -355,30 +325,24 @@ body.front{background:
    blue), and the "add a character" box */
 .auth,.onb{max-width:520px;margin:8px auto 0;width:100%;box-sizing:border-box}
 .auth h2,.onb h1{font-family:var(--f-display);font-size:1.5rem}
-.onb h1{margin:0 0 12px}
-/* home with no characters: "Add your character" is the page's h1 (#105) */
-.oauth{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(220px,calc(50% - 6px)),1fr));gap:12px;margin:20px 0 8px}
-/* at most two per row (2×2 for four), one per row on a phone; room above and below */
+.onb h1{margin:0 0 12px}   /* home with no characters: "Add your character" is the page's h1 (#105) */
+.oauth{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(220px,calc(50% - 6px)),1fr));gap:12px;margin:20px 0 8px}   /* at most two per row (2×2 for four), one per row on a phone; room above and below */
 .or{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.875rem;margin:20px 0}
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 .stepno{font-family:var(--f-num);font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--brass);margin:0 0 4px}
 .onb label input{width:100%;box-sizing:border-box}
 .howto{margin-top:16px;padding:16px 16px;border-radius:12px;background:var(--raised);border:1px solid var(--line);min-width:0}
-.howto li{overflow-wrap:anywhere}
-/* "Manage → Character Settings → …" and the sample address break inside the box at 320 px */
-#main .howto h2{margin:0 0 4px;font-size:1.25rem}
-.howto ol{margin:0 0 8px;padding-left:24px;display:grid;gap:4px;line-height:1.45}
+.howto li{overflow-wrap:anywhere}   /* "Manage → Character Settings → …" and the sample address break inside the box at 320 px */
+#main .howto h2{margin:0 0 4px;font-size:1.25rem} .howto ol{margin:0 0 8px;padding-left:24px;display:grid;gap:4px;line-height:1.45}
 .promise{margin:0;font-size:var(--read)}
 .linkpreview code{font-family:var(--f-num);word-break:normal;overflow-wrap:anywhere;font-size:1rem}
 /* sample links in monospace (your sheet links look like …): 16 px, as wide-lettered mono looks as big as the 18 px
    text around it and more of the link fits on a phone line */
-code{font-size:1rem;overflow-wrap:anywhere}
-/* a long username in a link sample wraps instead of widening the page (break-ui, 10 Nov) */
+code{font-size:1rem;overflow-wrap:anywhere}   /* a long username in a link sample wraps instead of widening the page (break-ui, 10 Nov) */
 .formerr{margin:12px 0 4px;padding:12px 16px 12px 40px;border-radius:12px;position:relative;line-height:1.5;font-size:var(--read);color:var(--ink);
   background:color-mix(in srgb,var(--hp) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--hp) 45%,transparent)}
 .formerr::before{content:"⚠️";position:absolute;left:12px;top:12px}
-.addrow{display:flex;gap:8px;margin:12px 0 4px}
-.addrow input{flex:1;min-width:0;border:1px solid var(--line)}
+.addrow{display:flex;gap:8px;margin:12px 0 4px} .addrow input{flex:1;min-width:0;border:1px solid var(--line)}
 @media (hover:hover) and (pointer:fine){
 .ch:hover{border-color:var(--brass)}
 }
@@ -413,8 +377,7 @@ body.front #main:empty,body.front #msg:empty{display:none}
 @keyframes drift{from{transform:translate(0,0) rotate(0)}50%{transform:translate(14px,-22px) rotate(140deg)}to{transform:translate(-10px,10px) rotate(260deg)}}
 .btn.cta{position:relative;overflow:hidden}
 .btn.cta::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.38),transparent);transform:skewX(-18deg);animation:glint 6s ease-in-out 2s 2;pointer-events:none}
-@keyframes glint{0%,70%{transform:translateX(0) skewX(-18deg)}88%,100%{transform:translateX(475%) skewX(-18deg)}}
-/* transform, not left: no relayout (DESIGN.md §4) */
+@keyframes glint{0%,70%{transform:translateX(0) skewX(-18deg)}88%,100%{transform:translateX(475%) skewX(-18deg)}}   /* transform, not left: no relayout (DESIGN.md §4) */
 @media (hover:hover) and (pointer:fine){
 .btn.cta:hover .d20i{transform:rotate(-45deg)}
 }
@@ -444,8 +407,7 @@ body.front #main:empty,body.front #msg:empty{display:none}
 /* the 3D dice overlay, as in the sheet (src/app.css: .fx, .fxdice, .dice3d); web/home-dice.js draws into it */
 .fx{position:fixed;inset:0;z-index:70;display:grid;place-items:center;pointer-events:none;animation:fxin .12s ease-out}
 .fx.out{animation:fxout .13s var(--ease-out) forwards}
-@keyframes fxin{from{opacity:0}}
-@keyframes fxout{to{opacity:0;transform:scale(1.08)}}
+@keyframes fxin{from{opacity:0}} @keyframes fxout{to{opacity:0;transform:scale(1.08)}}
 .fxdice{background:radial-gradient(circle at 50% 50%,rgba(8,12,18,.7) 0,rgba(8,12,18,.45) 40%,rgba(8,12,18,.1) 75%)}
 .dice3d{position:fixed;inset:0;display:block;pointer-events:none}
 @media (prefers-reduced-motion:reduce){
@@ -453,9 +415,8 @@ body.front #main:empty,body.front #msg:empty{display:none}
 }
 /* the narrowest phones: four 56 px swatches don't fit in a row any more, so four rows of two */
 @media (max-width:340px){
-.top,.topnav{gap:6px}
-.top{padding:16px 10px}
-}
+.top,.topnav{gap:6px} .top{padding:16px 10px}
+}   /* the top bar fits a 320 px screen */
 /* ── Background dice: d4 … d20 outlines tumbling behind the page (src/bgdice.html, .bgdice) ────────────── */
 /* the page content sits above the dice; the layer is 100% wide, not 100vw (that includes the scrollbar and
    would make a sideways scroll) */
@@ -472,8 +433,7 @@ body.front #main:empty,body.front #msg:empty{display:none}
 body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1}
 /* ── Features 3 × 2 and the demo clips (web/media/, recorded from the app) ─────────────────────────────── */
 .clip{margin:0;display:flex;flex-direction:column;align-items:center;gap:16px;width:300px}
-.clip figcaption{text-align:left;line-height:1.5;font-size:var(--read);color:var(--muted)}
-.clip figcaption b{color:var(--ink)}
+.clip figcaption{text-align:left;line-height:1.5;font-size:var(--read);color:var(--muted)} .clip figcaption b{color:var(--ink)}
 @media (max-width:520px){
 .clip{width:min(300px,86vw)}
 }
@@ -491,16 +451,13 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 }
 .invite .row{flex-wrap:wrap}
 /* ── Character rows: ⭐ playing now, ⋯ menu (order, archive, remove), archived list ─────────────────────── */
-.chstar{appearance:none;background:none;border:0;padding:4px 8px;margin-right:4px;font-size:1.25rem;line-height:1;color:var(--muted);cursor:pointer;align-self:center;min-width:44px;min-height:44px;display:inline-grid;place-items:center;transition:transform .1s var(--ease-out)}
-/* 44 px to tap */
+.chstar{appearance:none;background:none;border:0;padding:4px 8px;margin-right:4px;font-size:1.25rem;line-height:1;color:var(--muted);cursor:pointer;align-self:center;min-width:44px;min-height:44px;display:inline-grid;place-items:center;transition:transform .1s var(--ease-out)}   /* 44 px to tap */
 .chstar.on{color:var(--brass)}
 @media (hover:hover) and (pointer:fine){
 .chstar:hover{color:var(--brass)}
 }
-.chstar:active{transform:scale(.85)}
-/* press state (DESIGN.md §4, #181) */
-.chmore{position:relative}
-.chmore summary{list-style:none;cursor:pointer;padding:4px 12px;border-radius:8px;border:1px solid var(--line);font-weight:700;line-height:1.2;min-height:44px;min-width:44px;display:grid;place-items:center;box-sizing:border-box}
+.chstar:active{transform:scale(.85)}   /* press state (DESIGN.md §4, #181) */
+.chmore{position:relative} .chmore summary{list-style:none;cursor:pointer;padding:4px 12px;border-radius:8px;border:1px solid var(--line);font-weight:700;line-height:1.2;min-height:44px;min-width:44px;display:grid;place-items:center;box-sizing:border-box}
 .chmore summary::-webkit-details-marker{display:none}
 .chmore[open] summary{border-color:var(--brass)}
 @media (hover:hover) and (pointer:fine){
@@ -519,13 +476,11 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
   background:var(--brass-soft);box-shadow:0 0 0 2px var(--brass);color:var(--ink);font-family:var(--f-display,var(--f-body));font-weight:700;font-size:1.125rem}
 .chpic::before{content:attr(data-i);grid-area:1/1}
 .chpic img{grid-area:1/1;width:100%;height:100%;object-fit:cover;display:block;position:relative}
-.chpic:has(img){border-radius:10px}
-/* a portrait: a rounded square, like D&D Beyond's (the initials stay round) */
+.chpic:has(img){border-radius:10px}   /* a portrait: a rounded square, like D&D Beyond's (the initials stay round) */
 .archlist{margin-top:8px}
 .archlist > summary{cursor:pointer;color:var(--muted);padding:8px 12px;border:1px dashed var(--line);border-radius:12px;list-style:none;display:flex;align-items:center;gap:8px;transition:border-color var(--t-fade) var(--ease),color var(--t-fade) var(--ease),background var(--t-fade) var(--ease)}
 .archlist > summary::-webkit-details-marker{display:none}
-.archlist > summary::before{content:"›";font-weight:700;font-size:1.25rem;line-height:1;transition:transform var(--t-move) var(--ease)}
-.archlist[open] > summary::before{transform:rotate(90deg)}
+.archlist > summary::before{content:"›";font-weight:700;font-size:1.25rem;line-height:1;transition:transform var(--t-move) var(--ease)} .archlist[open] > summary::before{transform:rotate(90deg)}
 @media (hover:hover) and (pointer:fine){
 .archlist > summary:hover{border-color:var(--brass);color:var(--ink);background:color-mix(in srgb,var(--brass) 8%,transparent)}
 }
@@ -546,8 +501,7 @@ footer.foot .foot-made a:not(.btn):not([class*="card"]){text-decoration:none;pad
 footer.foot .foot-made a:not(.btn):not([class*="card"]):hover{background-size:100% 2px}
 }
 .foot-support{display:flex;flex-direction:column;align-items:center;gap:12px;text-wrap:balance}
-.foot-why>span{display:block}
-/* phone: "Free, no ads." on its own line, the coffee line whole below it */
+.foot-why>span{display:block}   /* phone: "Free, no ads." on its own line, the coffee line whole below it */
 .foot .btn.coffee{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;box-sizing:border-box;padding:10px 20px;line-height:1.2;text-decoration:none;
   background:var(--brass);border-color:var(--brass);color:var(--sea-ink,#0c141c);white-space:nowrap;min-width:min(100%,260px);
   transition:transform var(--t-press) var(--ease-out),background-color .15s ease}
@@ -563,15 +517,13 @@ footer.foot .foot-made a:not(.btn):not([class*="card"]):hover{background-size:10
 }
 .foot-small{width:100%;display:grid;gap:12px;justify-items:center;padding-top:20px;border-top:1px solid var(--line);color:var(--muted)}
 .foot-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 20px;font-size:.875rem}
-.foot-links a{display:inline-block;padding:12px 4px;margin:-12px -4px}
-/* a 44 px tap target without moving the text */
+.foot-links a{display:inline-block;padding:12px 4px;margin:-12px -4px}   /* a 44 px tap target without moving the text */
 .foot-beta{font-size:.8125rem;line-height:1.5;text-wrap:pretty}
 .foot-beta .betatag{vertical-align:1px}
 /* #198 item 4: the footer is as wide as the page's content (no narrow centred block), the Wizards small print last and
    much smaller (still 4.5:1 in --muted; 12 px is the smallest text on the site) */
 body.front .foot{max-width:1080px}
-body.signedin .foot{max-width:1288px}
-/* (#main is 1320 with its padding inside) */
+body.signedin .foot{max-width:1288px}   /* (#main is 1320 with its padding inside) */
 body:has(main.admmain) .foot{max-width:1288px}
 .foot-wotc{font-size:.75rem;line-height:1.45;max-width:none;text-wrap:pretty}
 /* ── Dice-set names on hover: the app's tooltip bubble (src/app.css .bubble) ───────────────────────────── */
@@ -635,10 +587,9 @@ body:has(main.admmain) .foot{max-width:1288px}
 @media (hover:hover) and (pointer:fine){
 .pc:hover figcaption{opacity:1;transform:translate(-50%,0)}
 }
-.pc:focus-visible{z-index:5;transform:translateY(-8px);filter:brightness(1.08) drop-shadow(0 0 14px color-mix(in srgb,var(--brass) 35%,transparent));outline:3px solid var(--ink);outline-offset:4px;border-radius:18px;box-shadow:0 0 0 10px var(--bg)}
+.pc:focus-visible{z-index:5;transform:translateY(-8px);filter:brightness(1.08) drop-shadow(0 0 14px color-mix(in srgb,var(--brass) 35%,transparent));outline:3px solid var(--ink);outline-offset:4px;border-radius:18px;box-shadow:0 0 0 10px var(--bg)}   /* keyboard: a ring in the page's ink colour on a halo of the page colour, so it reads over the neighbouring characters too (contrast audit 8 Nov: the glow alone was 2.1:1 on light looks) */
 @media (prefers-reduced-motion:reduce){
-.pc,.pc figcaption{transition:none}
-.pc:focus-visible{transform:none}
+.pc,.pc figcaption{transition:none} .pc:focus-visible{transform:none}
 @media (hover:hover) and (pointer:fine){
 .pc:hover{transform:none}
 }
@@ -677,8 +628,7 @@ body.front .foot{padding-bottom:96px}
 .trydlg::backdrop{background:rgba(5,10,15,.6);backdrop-filter:blur(2px)}
 .trydlg h2{font-family:var(--f-display);margin:0 0 4px;font-size:1.5rem}
 .trydlg > p{margin:0 0 16px;line-height:1.5}
-.tryclose{position:absolute;top:10px;right:10px;margin:0}
-.tryclose .btn{width:38px;height:38px;padding:0;font-size:1.25rem;line-height:1;transition:transform var(--t-move) var(--ease),background var(--t-fade) var(--ease),border-color var(--t-fade) var(--ease)}
+.tryclose{position:absolute;top:10px;right:10px;margin:0} .tryclose .btn{width:38px;height:38px;padding:0;font-size:1.25rem;line-height:1;transition:transform var(--t-move) var(--ease),background var(--t-fade) var(--ease),border-color var(--t-fade) var(--ease)}
 .trypick{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .trycard{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;background:var(--raised);color:var(--ink);
   text-decoration:none;transition:transform var(--t-move) var(--ease),border-color var(--t-fade) var(--ease);border-left:1px solid var(--line);gap:4px;padding:16px 16px}
@@ -688,8 +638,7 @@ body.front .foot{padding-bottom:96px}
 }
 .trycard .tryico{font-size:1.875rem;margin:0;line-height:1}
 .trycard .bk{font-size:.75rem;text-transform:uppercase;letter-spacing:.09em;font-weight:700;color:var(--muted);margin-top:2px}
-.trycard b{font-family:var(--f-display);font-size:1.25rem}
-.trycard .trycls{font-weight:700;color:var(--brass);font-size:var(--read)}
+.trycard b{font-family:var(--f-display);font-size:1.25rem} .trycard .trycls{font-weight:700;color:var(--brass);font-size:var(--read)}
 .trycard .trytxt{color:var(--muted);line-height:1.45;font-size:var(--read);margin-top:2px}
 .tryhead{display:flex;align-items:center;gap:12px}
 .tryhead > span:last-child{display:grid;gap:0}
@@ -713,8 +662,7 @@ body.front .foot{padding-bottom:96px}
 /* each question a card with a chevron that turns on opening; the answer in the body font under it. The row is the
    card's full width, so its focus ring and the card share the same corners (16 px, no gap between them). */
 /* the FAQ opens with the tagline band's gold line (the rule above), so it reads as a section of its own */
-.faq{max-width:760px;margin:64px auto;padding-top:64px;position:relative}
-.faq::before{top:0}
+.faq{max-width:760px;margin:64px auto;padding-top:64px;position:relative} .faq::before{top:0}
 @media (max-width:860px){
 .faq{padding-top:48px}
 }
@@ -736,8 +684,7 @@ body.front .foot{padding-bottom:96px}
 .msg.bad::before{content:"⚠️";position:absolute;left:12px;top:10px}
 .msg:empty{display:none}
 @media (prefers-reduced-motion:no-preference){
-.msg:not(:empty){animation:msgin var(--t-fade) var(--ease)}
-@keyframes msgin{from{opacity:0;transform:translateY(-4px)}}
+.msg:not(:empty){animation:msgin var(--t-fade) var(--ease)} @keyframes msgin{from{opacity:0;transform:translateY(-4px)}}
 }
 /* #msg as a pop-up (msg() in web/index.js), like the sheet's roll bubbles: dark ink card, light text, small,
    near the bottom; fades in and away, tap to close */
@@ -762,8 +709,7 @@ body > #msg.bad::before{top:9px}
 .btn.danger.solid{background:var(--hp);border-color:var(--hp);color:#fff}
 @media (hover:hover) and (pointer:fine){
 .btn.danger.solid:hover{filter:brightness(1.1)}
-}
-/* (its own border is already red, so the .btn hover's border change can't show) */
+}   /* (its own border is already red, so the .btn hover's border change can't show) */
 /* primary (blue) buttons keep their own border on hover; the gold edge is for the outlined ones */
 @media (hover:hover) and (pointer:fine){
 .btn.primary:hover{filter:brightness(1.08);border-color:var(--sea)}
@@ -778,31 +724,25 @@ body > #msg.bad::before{top:9px}
 .authhint{margin:8px 0 0}
 .authsub{margin-top:12px;flex-wrap:wrap}
 .oauthbtn{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 16px}
-.oauthbtn .oico,.seclink .oico{display:inline-flex;width:20px;height:20px;flex:none}
-.oauthbtn .oico svg,.seclink .oico svg{width:100%;height:100%;display:block}
+.oauthbtn .oico,.seclink .oico{display:inline-flex;width:20px;height:20px;flex:none} .oauthbtn .oico svg,.seclink .oico svg{width:100%;height:100%;display:block}
 .oico{width:22px;text-align:center;font-weight:800}
 .authfoot{margin-top:24px;padding-top:24px;border-top:1px solid var(--line)}
 .authfoot .btn{text-decoration:none;display:inline-flex}
 /* even buttons */
 .auth .btn{font-size:1rem}
 @media (max-width:520px){
-.authrow{flex-direction:column}
-.authrow .btn{width:100%}
-.auth h2{font-size:1.875rem}
+.authrow{flex-direction:column} .authrow .btn{width:100%} .auth h2{font-size:1.875rem}
 }
 /* ── Account tab: Sign-in & security card, "Save a password" prompt ────────────────────────────────────── */
 /* rows: text left, buttons right; on phones they stack, with Change and Remove side by side */
 .sec .secrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .sec .secrow:first-of-type{border-top:0;padding-top:4px}
-.sec .secrow > div{display:grid;gap:2px;min-width:0}
-.sec .secrow > div span{overflow-wrap:anywhere}
+.sec .secrow > div{display:grid;gap:2px;min-width:0} .sec .secrow > div span{overflow-wrap:anywhere}
 /* Account → Sign-in & security: the social logins sit in their own raised panel, apart from email, password and sessions */
 .sec .secsocial{margin:8px 0 12px;padding:4px 16px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
 .sec .secsocial .seclink:first-of-type{border-top:1px solid var(--line);padding-top:12px}
 .sec .seclinkname{display:inline-flex;align-items:center;gap:10px}
-.sec .secsocial .secrow.seclink{flex-direction:row;align-items:center}
-.sec .secsocial .seclink .btn{align-self:center}
-/* name and Remove stay on one line, phones too */
+.sec .secsocial .secrow.seclink{flex-direction:row;align-items:center} .sec .secsocial .seclink .btn{align-self:center}   /* name and Remove stay on one line, phones too */
 .secbox{margin:0 0 12px;padding:16px;border-radius:12px;border:1px dashed var(--brass);background:color-mix(in srgb,var(--brass) 5%,transparent)}
 .secbox input{width:100%;box-sizing:border-box;padding:12px 12px;margin:0 0 8px}
 .secbox .authrow input{margin:0}
@@ -811,8 +751,7 @@ body > #msg.bad::before{top:9px}
 .sec .secrow{flex-direction:column;align-items:stretch}
 }
 .sec .secrow > .secbtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.sec .secrow > .secbtns > .btn{white-space:nowrap}
-/* "Change password" stays on one line; the buttons wrap instead (#105) */
+.sec .secrow > .secbtns > .btn{white-space:nowrap}   /* "Change password" stays on one line; the buttons wrap instead (#105) */
 /* Recent sign-ins (#63): one line each, time then method; wraps under the time on a narrow phone */
 .sec .secsins{list-style:none;margin:0 0 4px;padding:0;display:grid;gap:6px}
 .sec .secsins li{display:flex;flex-wrap:wrap;gap:4px 12px;min-width:0;font-size:var(--read);line-height:1.5}
@@ -821,22 +760,18 @@ body > #msg.bad::before{top:9px}
 /* on two lines, the main button stays on top (wrap-reverse) and Remove goes under it (#105) */
 .sec .secrow > .secbtns{display:flex;flex-direction:row-reverse;justify-content:flex-end;flex-wrap:wrap-reverse;align-self:stretch;width:auto}
 }
-.pwprompt{border-color:color-mix(in srgb,var(--brass) 60%,transparent)}
-.pwprompt h2{margin-top:0}
-.pwprompt .authrow input{padding:12px 12px}
+.pwprompt{border-color:color-mix(in srgb,var(--brass) 60%,transparent)} .pwprompt h2{margin-top:0} .pwprompt .authrow input{padding:12px 12px}
 @media (hover:hover) and (pointer:fine){
 .auth .btn.primary:hover,.onb .btn.primary:hover,.addrow .btn.primary:hover,.secbox .btn.primary:hover,.pwprompt .btn.primary:hover{border-color:var(--brass);filter:brightness(1.08)}
 }
 .sec .btn.primary,.secbox .btn.primary,.pwprompt .btn.primary{background:var(--brass);border-color:var(--brass);color:var(--sea-ink,#0c141c)}
 /* ── Privacy & terms: same frame as the account page (site header, dice behind, cards, folding rows) ───── */
 /* bordered folding rows instead of lines, gold links */
-.legalmain{max-width:1320px;box-sizing:border-box}
-/* as wide as the sheet (Menno, 2 Dec) */
+.legalmain{max-width:1320px;box-sizing:border-box}   /* as wide as the sheet (Menno, 2 Dec) */
 .legalmain .eyebrow{margin:8px 0 2px}
 .pagetitle{font-family:var(--f-display);font-size:2.25rem;margin:0 0 4px}
 .legal{padding:24px 24px}
-.legal > p:first-child,.legalshort li{font-size:var(--read);line-height:1.6}
-.legal > p:first-child{margin-top:0}
+.legal > p:first-child,.legalshort li{font-size:var(--read);line-height:1.6} .legal > p:first-child{margin-top:0}
 .legal summary{cursor:pointer;font-weight:700;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;
   padding:12px 16px;border-radius:12px;font-size:var(--read);transition:background var(--t-fade) var(--ease),color var(--t-fade) var(--ease)}
 .legal summary::-webkit-details-marker{display:none}
@@ -845,8 +780,7 @@ body > #msg.bad::before{top:9px}
 @media (hover:hover) and (pointer:fine){
 .legal summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent);color:var(--brass)}
 }
-.legal summary:active{background:color-mix(in srgb,var(--brass) 16%,transparent)}
-/* press state (DESIGN.md §4, #181) */
+.legal summary:active{background:color-mix(in srgb,var(--brass) 16%,transparent)}   /* press state (DESIGN.md §4, #181) */
 .legal details[open] summary{border-bottom:1px solid var(--line);border-radius:12px 12px 0 0}
 .legal details > :not(summary){margin-left:12px;margin-right:12px}
 .legal details > :last-child{margin-bottom:12px}
@@ -855,10 +789,7 @@ body > #msg.bad::before{top:9px}
    address (/help#sharing), phone screenshots beside the text on wide screens and under it on phones ──────── */
 .helpmain{max-width:1320px}
 .helplede{font-size:1.25rem;line-height:1.6;margin:4px 0 16px;color:var(--muted)}
-.helpfind{padding:12px 16px;margin-bottom:12px}
-.helpfind input{width:100%;box-sizing:border-box}
-.helpfind p{margin:6px 2px 0}
-.helpfind p:empty{display:none}
+.helpfind{padding:12px 16px;margin-bottom:12px} .helpfind input{width:100%;box-sizing:border-box} .helpfind p{margin:6px 2px 0} .helpfind p:empty{display:none}
 .helptoc{padding:16px 20px}
 .helptoc h2{font-size:1rem;margin:0 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .helptoc ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
@@ -882,9 +813,7 @@ body > #msg.bad::before{top:9px}
 .helpshot img{display:block;width:100%;height:auto;border-radius:16px;border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .helpshot figcaption{font-size:.875rem;color:var(--muted);margin-top:6px;line-height:1.4;text-align:center}
 @media (max-width:620px){
-.helpshot{float:none;width:min(300px,86%);margin:12px auto 16px}
-.helpsec{padding:18px 16px}
-.helpsec h2{font-size:1.5rem}
+.helpshot{float:none;width:min(300px,86%);margin:12px auto 16px} .helpsec{padding:18px 16px} .helpsec h2{font-size:1.5rem}
 }
 /* The sticky bar (#115, built by web/help.js; without the script there is none and the contents card does the job):
    a big search field with Open all / Close all beside it and, once you're reading, the section and subheading you're in
@@ -909,8 +838,7 @@ body > #msg.bad::before{top:9px}
 .helpside{display:none}
 @media (min-width:1100px){
 .helplayout,.legallayout{display:grid;grid-template-columns:220px minmax(0,1fr);column-gap:32px;align-items:start}
-.helplayout > :not(.helpside),.legallayout > :not(.helpside){grid-column:2}
-/* /legal borrows it (#565) */
+.helplayout > :not(.helpside),.legallayout > :not(.helpside){grid-column:2}   /* /legal borrows it (#565) */
 .helpside{display:flex;flex-direction:column;gap:2px;grid-column:1;grid-row:1 / span 3;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;padding:4px 0}
 .helpside a{display:flex;align-items:center;min-height:40px;padding:6px 12px;border-radius:10px;color:var(--muted);text-decoration:none;line-height:1.25;
     transition:background-color .15s,color .15s}
@@ -922,8 +850,7 @@ body > #msg.bad::before{top:9px}
 @media (min-width:1100px) and (hover:hover) and (pointer:fine){
 .helpside a:hover{color:var(--ink);background:var(--raised)}
 }
-.helpnow b{color:var(--ink)}
-.helpnow span:not(:empty)::before{content:" › "}
+.helpnow b{color:var(--ink)} .helpnow span:not(:empty)::before{content:" › "}
 /* #198 items 5 and 6 (Menno, 17 Nov): the top bar's logo lines up with Help's wider column, and the bar of search and
    topics is flush with the column on wide screens. Its background is always solid (Menno, 1 Dec: section text showed
    through it once it stuck before you were "reading"). */
@@ -948,8 +875,7 @@ body:has(main.legalmain) .foot{max-width:1288px}
 .helpsech:focus-visible{outline:2px solid var(--brass);outline-offset:4px}
 .helpsec.shut{padding-top:14px;padding-bottom:14px}
 .helpbody{padding-top:4px}
-.helpsec h3:focus{outline:none;box-shadow:0 2px 0 var(--brass)}
-/* focused only by a jump: a brass underline */
+.helpsec h3:focus{outline:none;box-shadow:0 2px 0 var(--brass)}   /* focused only by a jump: a brass underline */
 .helpsec,.helpsec h3{scroll-margin-top:var(--helpbar,150px)}
 ::highlight(helpfound){background-color:color-mix(in srgb,var(--brass) 38%,transparent);color:inherit}
 .helpup{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:30;min-height:48px;padding:0 18px;
@@ -970,8 +896,7 @@ body:has(main.legalmain) .foot{max-width:1288px}
 .helpup{transform:none;transition:opacity 150ms ease}
 .helpup.on:active{transform:none}
 }
-.helptop{display:inline-block;margin-top:4px;font-size:var(--read);color:var(--muted);text-decoration:none;padding:10px 2px;min-height:44px;box-sizing:border-box;border-radius:6px}
-/* 44 px to tap */
+.helptop{display:inline-block;margin-top:4px;font-size:var(--read);color:var(--muted);text-decoration:none;padding:10px 2px;min-height:44px;box-sizing:border-box;border-radius:6px}   /* 44 px to tap */
 @media (hover:hover) and (pointer:fine){
 .helptop:hover{color:var(--brass);text-decoration:underline}
 }
@@ -1002,10 +927,7 @@ body:has(main.legalmain) .foot{max-width:1288px}
 @keyframes lostroll{from{opacity:0;transform:translate(-64px,-32px) rotate(-320deg) scale(.6)}}
 }
 @media (max-width:520px){
-.lostcard{padding:32px 16px}
-.lost-title{font-size:2.25rem}
-.lostbtns{flex-direction:column;align-items:stretch}
-.lostbtns .btn{justify-content:center}
+.lostcard{padding:32px 16px} .lost-title{font-size:2.25rem} .lostbtns{flex-direction:column;align-items:stretch} .lostbtns .btn{justify-content:center}
 }
 /* ── After a Google / Apple / Discord / Twitch sign-in (/signed-in, src/signed-in.html) ─────────────────────────── */
 /* the 404 page's card (a d20 showing a 20 this time), with the text at the reading size */
@@ -1016,19 +938,17 @@ body:has(main.legalmain) .foot{max-width:1288px}
 body:not(.front) main{font-size:var(--read)}
 body:not(.front) main h2{font-size:1.25rem}
 .hometabs{display:flex;gap:8px;flex-wrap:wrap;padding:8px;border-radius:999px;border:1px solid var(--line);background:var(--surface);position:sticky;top:8px;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.25)}
-.hometabs.stuck::before{content:"";position:absolute;left:-1px;right:-1px;bottom:100%;height:9px;background:var(--bg);pointer-events:none}
-/* stuck at top:8px (.stuck: index.js, dm.js): page bg over the gap, so scrolled cards don't show above the bar; not at rest, where it would cover the page pattern */
+.hometabs.stuck::before{content:"";position:absolute;left:-1px;right:-1px;bottom:100%;height:9px;background:var(--bg);pointer-events:none}   /* stuck at top:8px (.stuck: index.js, dm.js): page bg over the gap, so scrolled cards don't show above the bar; not at rest, where it would cover the page pattern */
 .hometabs button{flex:1 1 auto;appearance:none;border:1px solid transparent;background:color-mix(in srgb,var(--brass) 10%,transparent);color:var(--muted);font:inherit;font-weight:700;font-size:1rem;padding:8px 16px;border-radius:999px;cursor:pointer;transition:background var(--t-fade) var(--ease),color var(--t-fade) var(--ease);white-space:nowrap;min-height:44px}
 @media (hover:hover) and (pointer:fine){
 .hometabs button:hover{color:var(--ink);border-color:var(--brass)}
 }
 .hometabs button:active{transform:scale(.97)}
 .hometabs button[aria-selected="true"]{background:var(--brass);color:var(--bg);border-color:var(--brass)}
-.htab{display:grid;gap:12px}
-.htab[hidden]{display:none}
+.htab{display:grid;gap:var(--space-section)} .htab[hidden]{display:none}   /* the room between cards: one token (#578) */
+.htab .card > .sech{margin-bottom:16px}   /* a section's title has room under it: the link box sat right below "Add a character" (#578) */
 @media (max-width:520px){
-.hometabs{border-radius:16px}
-.hometabs button{flex:1 1 40%;padding:8px 12px;font-size:.875rem}
+.hometabs{border-radius:16px} .hometabs button{flex:1 1 40%;padding:8px 12px;font-size:.875rem}
 }
 /* The side menu (Menno, 2 Dec, #566): from 1100 px the home page's four tabs are a list down the left, sticky, the open
    one lit, looking like Help's .helpside; the cards take the rest of the sheet-wide page. The DM screen's .dmtabs
@@ -1051,11 +971,9 @@ body:not(.front) main h2{font-size:1.25rem}
 .pwpeek{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:8px;background:none;cursor:pointer;font-size:1rem;opacity:.55;transition:opacity var(--t-fade) var(--ease),background var(--t-fade) var(--ease)}
 @media (hover:hover) and (pointer:fine){
 .pwpeek:hover{opacity:1;background:color-mix(in srgb,var(--ink) 8%,transparent)}
-}
-.pwpeek.on{opacity:1}
+} .pwpeek.on{opacity:1}
 .pwpeek:active{opacity:1;background:color-mix(in srgb,var(--ink) 14%,transparent)}
-.pwpeek::before{content:"";position:absolute;inset:-5px}
-/* a 44 px target round the 34 px eye (#368) */
+.pwpeek::before{content:"";position:absolute;inset:-5px}   /* a 44 px target round the 34 px eye (#368) */
 .secbox .pwwrap input{margin:0}
 .secbox .pwwrap{margin:0 0 8px}
 .pwpair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -1100,12 +1018,10 @@ body:not(.front) main h2{font-size:1.25rem}
 .vistip{display:none}
 }
 @media (prefers-reduced-motion:reduce){
-.visfold{transition:opacity 150ms ease}
-@starting-style{ .vismenu[open] .visfold{transform:none} }
+.visfold{transition:opacity 150ms ease} @starting-style{ .vismenu[open] .visfold{transform:none} }
 }
 /* ── Top bar ☰ menu on the signed-in pages (topMenu in index.js): the sheet's ☰ button and menu rows ─────── */
-body > header.top{z-index:3}
-/* the open menu lies over the page (main is z-index 1 too) */
+body > header.top{z-index:3}   /* the open menu lies over the page (main is z-index 1 too) */
 .tmbtn{display:inline-grid;place-items:center;padding:8px 12px;color:var(--ink)}
 .tmbtn[aria-expanded="true"]{border-color:var(--brass);color:var(--brass)}
 .tmbox{position:absolute;right:0;top:calc(100% + 8px);z-index:30;width:min(340px,calc(100vw - 28px));box-sizing:border-box;display:grid;gap:8px;padding:12px;
@@ -1205,8 +1121,7 @@ select option:disabled{color:var(--muted)}
 #main .authlbl,#main .secrow b{font-size:var(--read)}
 .pwnote{margin:12px 0 8px;line-height:1.5}
 @media (max-width:560px){
-.secrow{flex-direction:column;align-items:stretch;gap:8px}
-.secrow .btn,.secrow .secbtns{align-self:flex-start}
+.secrow{flex-direction:column;align-items:stretch;gap:8px} .secrow .btn,.secrow .secbtns{align-self:flex-start}
 }
 /* "Forgot your password?" next to Roll in */
 .pwgorow{align-items:center;gap:12px}
@@ -1215,8 +1130,7 @@ select option:disabled{color:var(--muted)}
 .linkbtn:hover{color:var(--brass)}
 }
 .linkbtn:active{color:var(--brass)}
-.linkbtn::before{content:"";position:absolute;inset:-7px -2px}
-/* press state and a 44 px tall target (#368) */
+.linkbtn::before{content:"";position:absolute;inset:-7px -2px}   /* press state and a 44 px tall target (#368) */
 /* yes/no box (askYes in index.js): the ✓ pop-up's card with two buttons */
 .askcard{gap:8px;max-width:min(420px,90vw);cursor:default}
 .askcard b{font-family:var(--f-display);font-size:1.25rem}
@@ -1285,8 +1199,7 @@ select option:disabled{color:var(--muted);background:transparent}
 /* text fields (sign-in, the link box, account forms); focused: a solid brass ring (a faint halo was under the 3:1 a focus
    ring needs) */
 input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea{border:1.5px solid color-mix(in srgb,var(--brass) 40%,var(--line));transition:border-color var(--t-fade) var(--ease),box-shadow var(--t-fade) var(--ease)}
-input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,textarea:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 2px var(--brass);transition:none}
-/* the ring shows at once: a key press never animates (DESIGN.md), and a fading-in ring read as none (focus-rings, 12 Nov) */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,textarea:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 2px var(--brass);transition:none}   /* the ring shows at once: a key press never animates (DESIGN.md), and a fading-in ring read as none (focus-rings, 12 Nov) */
 @media (hover:hover) and (pointer:fine){
 input:not([type=checkbox]):not([type=radio]):not([type=range]):hover:not(:focus),textarea:hover:not(:focus){border-color:color-mix(in srgb,var(--brass) 75%,var(--line))}
 }
@@ -1302,15 +1215,13 @@ a.tmlink{text-decoration:none;color:var(--ink)}
    sections", #527): 18 px on a phone, 24 px from 960 px, and more air inside each card. */
 .dmmain{--dmgap:18px;display:grid;gap:var(--dmgap)}
 @media (min-width:960px){
-.dmmain{--dmgap:24px}
-.dmmain .card{padding:20px}
+.dmmain{--dmgap:24px} .dmmain .card{padding:20px}
 }
 #dm{display:grid;gap:var(--dmgap);grid-template-columns:minmax(0,1fr)}
 .dmmain .card{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 .dmmain .sech{margin:0}
 .dmmain p{margin:0}
 .dmfield{display:grid;gap:4px}
-/* over the site's top bar (z 2) while the tray is open */
 @starting-style{ .dmsheet{transform:translateY(100%)} .dmsheetbg{opacity:0} }
 @media (prefers-reduced-motion:reduce){
 @starting-style{ .dmsheet{transform:none;opacity:0} }
@@ -1324,9 +1235,8 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 }
 .onbdm{max-width:520px;margin:12px auto 0;text-align:center}
 /* a long or unbroken character name wraps inside its ✕ button instead of pushing the page sideways on a phone (#368) */
-.dmmain .btn.small{min-height:44px}
-.tmbox .dst span.fit1{text-wrap:balance}
-/* reading size like the rest (it used to shrink to fit one line) */
+.dmmain .btn.small{min-height:44px}   /* the DM screen's small buttons (Copy code, ✕ name, End this link…): 44 px tall (#368) */
+.tmbox .dst span.fit1{text-wrap:balance}   /* reading size like the rest (it used to shrink to fit one line) */
 .unitseg{max-width:360px;margin:4px 0 8px}
 /* text for screen readers only (the page's h1 where the design has no visible one) */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -1346,7 +1256,6 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .onb label input:placeholder-shown,.htab:has(#mine .noch) .addrow input:placeholder-shown{animation:none}
 }
 /* ── Phase 4 (11 Nov): conditions, legendary actions, recharge, group saves, ability scores. Nothing here moves. ── */
-/* the name takes the room, the 3-digit box keeps its size (#368) */
 /* Joining a table (/map, web/map.js, #287): the code box and the character picker, one full-width button each */
 #join .dmfield input{font-size:1.1rem}
 #join #jcode{letter-spacing:.12em}
@@ -1357,11 +1266,12 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 /* ── Campaigns tab (#321; web/index.js drawCampaigns): a card per D&D Beyond campaign, Refresh, the join box ── */
 .campheadrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .campheadrow .sech{margin:0;min-width:0}
-.campheadrow .btn{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px}
+.campheadrow .btn{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;margin-block:-7px}
+/* -7px above and below: the 44 px Refresh button no longer makes the row taller than its title, so "Your campaigns"
+   starts at the same height as every other tab's first title (#578; e2e-accountux checks it) */
 .camps{display:grid;gap:inherit}
 .campcard .sech{overflow-wrap:anywhere;min-width:0}
-.campcard.camphi{border-color:var(--brass)}
-/* the card the join box pointed at (no motion: a colour that stays) */
+.campcard.camphi{border-color:var(--brass)}   /* the card the join box pointed at (no motion: a colour that stays) */
 /* a table's campaign picture (#536; web/index.js drawCampaigns, web/dm-campimg.js): a banner across the card's top,
    cropped to 3:1 (the stored picture keeps its own shape), never taller than 240 px; the DM screen's header 200 px */
 .campban{--cp:16px;width:calc(100% + 2 * var(--cp));box-sizing:border-box;margin:calc(-1 * var(--cp)) calc(-1 * var(--cp)) 12px;aspect-ratio:3/1;max-height:240px;overflow:hidden;border-radius:var(--r,14px) var(--r,14px) 0 0;background:var(--raised)}
@@ -1369,17 +1279,14 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .camplbl{margin:12px 0 4px}
 .campme{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .campme1{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--brass);
-  border-radius:12px;background:color-mix(in srgb,var(--brass) 10%,var(--raised));min-height:44px;box-sizing:border-box}
-/* yours stands out (#527) */
+  border-radius:12px;background:color-mix(in srgb,var(--brass) 10%,var(--raised));min-height:44px;box-sizing:border-box}   /* yours stands out (#527) */
 .campmet{display:grid;gap:2px;min-width:0}
 .campmeinfo{overflow-wrap:anywhere}
 .campmeacts{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin-left:auto}
 .campmeacts > .btn{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px}
 .campme1 > .open{color:inherit;text-decoration:none;min-width:0;overflow-wrap:anywhere;flex:1 1 12ch;min-height:44px;display:flex;align-items:center;gap:12px}
-.campme1 > .open > .chpic{flex:none}
-/* your character's face, as in the list (#408) */
-.campme1 .campmet > b{min-width:0;overflow-wrap:anywhere}
-/* the whole row height is the tap target (#368) */
+.campme1 > .open > .chpic{flex:none}   /* your character's face, as in the list (#408) */
+.campme1 .campmet > b{min-width:0;overflow-wrap:anywhere}   /* the whole row height is the tap target (#368) */
 @media (hover:hover) and (pointer:fine){
 .campme1 > .open:hover b{text-decoration:underline}
 }
@@ -1387,8 +1294,7 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .campme1 .joined{color:var(--muted);white-space:nowrap}
 .campwho{margin:12px 0 0;text-wrap:pretty;overflow-wrap:anywhere}
 .campdm{margin:4px 0 8px}
-.campacts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-/* Play as … then Run as DM (primary, on the right) */
+.campacts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}   /* Play as … then Run as DM (primary, on the right) */
 .campacts .btn{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;max-width:100%;overflow-wrap:anywhere}
 /* the DM screen's own entry above the home tabs (#322) */
 .dmentry{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:0 0 8px}
