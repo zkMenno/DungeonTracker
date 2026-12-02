@@ -32,10 +32,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     const box = await w.evaluate(() => { const s = document.querySelector('.legalside').getBoundingClientRect(), c = document.querySelector('.legal').getBoundingClientRect(), m = document.querySelector('.legalmain').getBoundingClientRect();
       return { side: s.width > 0 && s.right <= c.left, links: document.querySelectorAll('.legalside a').length, main: Math.round(m.width) }; });
     ok('#565 wide (1280 px): the side menu sits left of the text, one link per section, the page as wide as the sheet', box.side && box.links === (await w.$$eval('.legal details', d => d.length)) && box.main >= 1200, box);
-    await w.click('.legalside a[href="#rights"]'); await w.waitForTimeout(400);
+    await w.click('.legalside a[href="#rights"]'); await w.waitForFunction(() => document.getElementById('rights').open && (document.querySelector('.legalside a[aria-current]') || {}).hash === '#rights' && Math.abs(document.getElementById('rights').getBoundingClientRect().top) < 120).catch(() => {});
     const r = await w.evaluate(() => ({ open: document.getElementById('rights').open, top: Math.round(document.getElementById('rights').getBoundingClientRect().top), lit: (document.querySelector('.legalside a[aria-current]') || {}).hash, hash: location.hash }));
     ok('#565 a menu link opens its section, scrolls to it and lights it', r.open && r.top >= 0 && r.top < 120 && r.lit === '#rights' && r.hash === '#rights', r);
-    await w.goto(B + '/legal.html#credits'); await w.waitForTimeout(300);
+    await w.goto(B + '/legal.html#credits'); await w.waitForFunction(() => document.getElementById('credits').open).catch(() => {});
     ok('#565 an address ending in #credits opens Credits', await w.evaluate(() => document.getElementById('credits').open));
     await w.close(); }
   // visit statistics: named on the page, with a switch (Umami's own localStorage "umami.disabled")
