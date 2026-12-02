@@ -1082,7 +1082,9 @@ async function updateChar(id, data) {
     if (!e || e.status !== 429) throw e;
     msg('{{plain:home.list.manySavesWait}}');
     await new Promise(ok => setTimeout(ok, 60000));
-    return pb.collection('characters').update(id, data);
+    const r = await pb.collection('characters').update(id, data);
+    msg('');   // the wait line ends in "…", so it would stay up after the save landed (review of #147)
+    return r;
   }
 }
 function bindListTools(active) {

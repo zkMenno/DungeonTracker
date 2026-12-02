@@ -111,6 +111,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.click('[data-pin]');
   ok('home 429: the page says it will save again in a minute', await pass(async () => /in a minute/.test(await p.textContent('body')), 3000));
   ok('…and the pin reaches the server after that minute, no tap needed', await pass(pinned, 65000), await pinned());
+  ok('…and the wait line goes once it has', await pass(async () => !/in a minute/.test(await p.textContent('body')), 3000));
   await p.unroute(/\/api\/collections\/characters\/records\/[a-z0-9]+$/);
   await p.screenshot({ path: watch.shot('retry-done-390.png') });
   { const bad = p.errs.filter(e => !/Failed to fetch|NetworkError|ClientResponseError|net::|status of (400|429|500|502)/.test(e)); ok('no page errors or CSP blocks' + (bad.length ? ': ' + JSON.stringify(bad) : ''), !bad.length); }
