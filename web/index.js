@@ -1060,7 +1060,7 @@ function drawLists(list, me) {
     const b = e.target.closest('[data-v]'); if (!b) return;
     if (b.getAttribute('aria-disabled') === 'true' || b.getAttribute('aria-pressed') === 'true') { m.open = false; return; }
     const v = b.dataset.v, was = m.querySelector('[aria-pressed="true"]');
-    try { await pb.collection('characters').update(m.dataset.vis, { visibility: v }); }
+    try { await updateChar(m.dataset.vis, { visibility: v }); }
     catch (_) { msg('{{plain:home.list.couldnTChangeWho}}', true); return; }
     if (was) was.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-pressed', 'true');
     m.querySelector('summary .vissym').textContent = VIS_ICO[v]; m.querySelector('summary .vislbl').textContent = b.querySelector('.visname').textContent;
@@ -1075,9 +1075,22 @@ document.addEventListener('keydown', e => { if (e.key !== 'Escape') return;
   const d = document.querySelector('details.vismenu[open]'); if (d) { d.open = false; d.querySelector('summary').focus(); } });
 // Your list's tools: ⭐ playing now, move up/down, archive, remove (with a confirm that says what goes and what
 // stays). Each change saves the character record and redraws the lists.
+// updateChar: one character save from the home page (pin, archive, sharing, order). Over the account's 200 saves a
+// minute (a 429, server/pb_hooks/_limits.pb.js) it says so and tries once more after that minute (#147, #87 review).
+async function updateChar(id, data) {
+  try { return await pb.collection('characters').update(id, data); }
+  catch (e) {
+    if (!e || e.status !== 429) throw e;
+    msg('{{plain:home.list.manySavesWait}}');
+    await new Promise(ok => setTimeout(ok, 60000));
+    const r = await pb.collection('characters').update(id, data);
+    msg('');   // the wait line ends in "…", so it would stay up after the save landed (review of #147)
+    return r;
+  }
+}
 function bindListTools(active) {
   // update one character, then show `done` (if any) and reload the lists
-  const save = async (id, data, done) => { try { await pb.collection('characters').update(id, data); if (done) msg(done); loadLists(); } catch (e) { msg('{{plain:home.list.couldnTSaveThat}}', true); } };
+  const save = async (id, data, done) => { try { await updateChar(id, data); if (done) msg(done); loadLists(); } catch (e) { msg('{{plain:home.list.couldnTSaveThat}}', true); } };
   document.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => save(b.dataset.pin, { pinned: b.getAttribute('aria-pressed') !== 'true' }));
   document.querySelectorAll('[data-arch]').forEach(b => b.onclick = () => { const c = active.find(x => x.id === b.dataset.arch);
     save(b.dataset.arch, c ? { archived: true, pinned: false } : { archived: false }, c ? '{{home.list.archivedItSUnder}}' : '{{home.list.backInYourList}}'); });
@@ -1086,7 +1099,7 @@ function bindListTools(active) {
     const ids = active.map(c => c.id), i = ids.indexOf(b.dataset.move), j = i + +b.dataset.d;
     if (i < 0 || j < 0 || j >= ids.length) return;
     [ids[i], ids[j]] = [ids[j], ids[i]];
-    try { await Promise.all(ids.map((id, k) => (active.find(c => c.id === id).sort !== k + 1) ? pb.collection('characters').update(id, { sort: k + 1 }) : null)); loadLists(); }
+    try { await Promise.all(ids.map((id, k) => (active.find(c => c.id === id).sort !== k + 1) ? updateChar(id, { sort: k + 1 }) : null)); loadLists(); }
     catch (e) { msg('{{plain:home.list.couldnTSaveThe}}', true); }
   });
   document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
@@ -1259,7 +1272,7 @@ async function startClaim(id, boxId) {
           box.innerHTML = '<p role="status">{{home.list.verifiedShared}}</p><div class="row btnrow"><button class="btn" data-undo>{{home.list.undo}}</button><button class="btn primary" data-ok>{{home.list.close}}</button></div>';
           box.querySelector('[data-ok]').onclick = () => { box.hidden = true; loadLists(); };
           box.querySelector('[data-undo]').onclick = async () => {
-            try { await pb.collection('characters').update(id, { visibility: r.was }); msg('{{plain:home.list.undone}}'); } catch (_) { msg('{{plain:home.list.couldnTChangeWho}}', true); }
+            try { await updateChar(id, { visibility: r.was }); msg('{{plain:home.list.undone}}'); } catch (_) { msg('{{plain:home.list.couldnTChangeWho}}', true); }
             box.hidden = true; loadLists(); };
           return;   // the lists are drawn again on Close or Undo (a redraw now would take this box away)
         }
