@@ -241,14 +241,14 @@ func guardSubscribe(e *core.RealtimeSubscribeRequestEvent) error {
 		return e.Next() // the dashboard (/_/, behind the server's own password) may watch what it likes
 	}
 	if len(e.Subscriptions) > maxSubs {
-		return apis.NewApiError(http.StatusBadRequest, "Too many live topics.", nil)
+		return apis.NewApiError(http.StatusBadRequest, serverTexts["liveTooMany"], nil)
 	}
 	seen := map[string]bool{}
 	for _, t := range e.Subscriptions {
 		b := topicBase(t)
 		// "play/<id>?x=1", "?x=2"…: each spelling would cost its own rule check on every save (review, #216)
 		if !topicAllowed(t, true) || seen[b] {
-			return apis.NewApiError(http.StatusForbidden, "That live topic isn't available.", nil)
+			return apis.NewApiError(http.StatusForbidden, serverTexts["liveNotHere"], nil)
 		}
 		seen[b] = true
 	}
