@@ -103,8 +103,15 @@ const B = watch.B;
       const to = await d.evaluate(([tx, ty]) => { const p = BOARD.geom.sqToWorld(tx + 0.5, ty + 0.5); return BOARD.geom.toScreen(p.x, p.y); }, [tx, ty]);
       await d.mouse.move(drawn.got.x, drawn.got.y); await d.mouse.down(); await d.mouse.move((drawn.got.x + to.x) / 2, (drawn.got.y + to.y) / 2, { steps: 4 }); await d.mouse.move(to.x, to.y, { steps: 4 }); await d.mouse.up();
       const at = await watch.until(d, ([id, tx, ty]) => { const k = BOARD.state().tokens.find(x => x.id === id); return k && k.x === tx && k.y === ty; }, [a.cid, tx, ty], 5000);
-      const srv = (await call(d, '/api/board/open', { table: tid })).j.board.tokens.find(x => x.id === a.cid);
-      ok('turn ' + (r * 90) + '°: dragging Pip to square ' + tx + ',' + ty + ' on screen moves it there', at && srv.x === tx && srv.y === ty, srv);
+      // #544: the board shows the move at once and saves it after; read the server until it has the save, not once
+      // (a single read under load still held the previous turn's square)
+      let srv = null;
+      for (const end = Date.now() + 10000; ;) {
+        srv = (await call(d, '/api/board/open', { table: tid })).j.board.tokens.find(x => x.id === a.cid);
+        if (!at || (srv.x === tx && srv.y === ty) || Date.now() >= end) break;
+        await d.waitForTimeout(200);   // the next read, not a fixed wait: it stops as soon as the server has it
+      }
+      ok('turn ' + (r * 90) + '°: dragging Pip to square ' + tx + ',' + ty + ' on screen moves it there', at && srv.x === tx && srv.y === ty, { at, srv });
       await d.screenshot({ path: watch.shot('boardminis-turn' + (r * 90) + '-1280.png') });
     }
 

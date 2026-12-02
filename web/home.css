@@ -42,8 +42,8 @@ a{color:var(--ink);text-decoration-color:var(--brass)}
 main{max-width:760px;margin:0 auto;padding:0 16px 64px;display:grid;gap:12px}
 /* the top bar of the signed-in home page and the site admin page is as wide as the character sheet's (.wrap in
    src/app.css: 1320 px with 16 px sides), so moving between them the logo and ☰ don't jump. The admin page's content
-   uses that width too; the home page's stays one 960 px column (Menno, 12 Nov, #105: at 1320 its help lines ran about
-   1,200 px and the row buttons sat far from their names). The front page, sign-in card and the reading pages
+   uses that width too, and so does the home page since 2 Dec, with its tabs as a side menu from 1100 px (#566), so the
+   cards stay about 1,040 px wide at most and the row buttons near their names (#105's worry). The front page, sign-in card and the reading pages
    (privacy, DM screen) keep their own widths. */
 body.signedin #main{max-width:1320px;box-sizing:border-box}   /* as wide as the sheet (Menno, 2 Dec; was 960) */
 main.admmain{max-width:1320px;box-sizing:border-box}
@@ -1102,6 +1102,20 @@ body:not(.front) main h2{font-size:1.25rem}
 .hometabs button[aria-selected="true"]{background:var(--brass);color:var(--bg);border-color:var(--brass)}
 .htab{display:grid;gap:12px} .htab[hidden]{display:none}
 @media (max-width:520px){ .hometabs{border-radius:16px} .hometabs button{flex:1 1 40%;padding:8px 12px;font-size:.875rem} }
+/* The side menu (Menno, 2 Dec, #566): from 1100 px the home page's four tabs are a list down the left, sticky, the open
+   one lit, looking like Help's .helpside; the cards take the rest of the sheet-wide page. The DM screen's .dmtabs
+   aren't in a .homelayout and keep the bar. */
+@media (min-width:1100px){
+  .homelayout{display:grid;grid-template-columns:220px minmax(0,1fr);column-gap:32px;align-items:start}
+  .homelayout > .htab{grid-column:2;grid-row:1}
+  .homelayout > .hometabs{grid-column:1;grid-row:1;flex-direction:column;flex-wrap:nowrap;gap:2px;padding:4px 0;border:0;border-radius:0;background:none;box-shadow:none;top:16px}
+  .homelayout > .hometabs.stuck::before{content:none}
+  .homelayout > .hometabs button{flex:none;display:flex;align-items:center;gap:8px;justify-content:flex-start;text-align:left;background:none;border:0;border-radius:10px;padding:6px 12px;font-weight:400;min-height:44px;white-space:normal}
+  .homelayout > .hometabs button:active{transform:none;background:color-mix(in srgb,var(--brass) 18%,transparent)}
+  .homelayout > .hometabs button[aria-selected="true"]{color:var(--brass);font-weight:700;background:color-mix(in srgb,var(--brass) 12%,transparent)}
+  .homelayout > .hometabs button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+}
+@media (min-width:1100px) and (hover:hover) and (pointer:fine){ .homelayout > .hometabs button:hover{color:var(--ink);background:var(--raised)} }
 .pwwrap{position:relative;display:block;flex:1;min-width:0}
 .pwwrap input{width:100%;box-sizing:border-box;padding-right:48px}
 .pwpeek{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:8px;background:none;cursor:pointer;font-size:1rem;opacity:.55;transition:opacity var(--t-fade) var(--ease),background var(--t-fade) var(--ease)}
