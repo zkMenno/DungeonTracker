@@ -164,8 +164,13 @@ const B = watch.B;
   if (await d.getAttribute('#foeeach', 'aria-checked') !== 'true') await d.click('#foeeach');
   await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length >= 3, null, { timeout: 15000 });
   const stripB = () => a.evaluate(() => (TR.turns && TR.turns.list || []).filter(x => x.b).map(x => x.n));
-  await a.waitForFunction(() => (TR.turns && TR.turns.list || []).some(x => x.b), null, { timeout: 8000 }).catch(() => {});
-  ok('before: Pip\'s board shows the wolf and the boss bloodied, and the turn strip too', await pb.$eval(sel('btwolf'), e => e.classList.contains('bloodied')) && await pb.$eval(sel('btboss'), e => e.classList.contains('bloodied')) && (await stripB()).length === 2, await stripB());
+  // #528: wait for both marks on both screens (the turn order and the board arrive apart; the first bloodied row alone
+  // isn't the end state)
+  await a.waitForFunction(() => (TR.turns && TR.turns.list || []).filter(x => x.b).length === 2, null, { timeout: 8000 }).catch(() => {});
+  const bloodied = () => pb.evaluate(() => ['btwolf', 'btboss'].map(id => { const e = document.querySelector('.btok[data-id="' + id + '"]'); return !!e && e.classList.contains('bloodied'); }));
+  await watch.until(pb, () => ['btwolf', 'btboss'].every(id => { const e = document.querySelector('.btok[data-id="' + id + '"]'); return e && e.classList.contains('bloodied'); }), null, 8000);
+  const before = { board: await bloodied(), strip: await stripB() };
+  ok('before: Pip\'s board shows the wolf and the boss bloodied, and the turn strip too', before.board.every(Boolean) && before.strip.length === 2, before);
   ok('in a fight, a player\'s group move is refused (a turn moves one token)', (await call(a, '/api/board/move', { table: tid, many: [{ id: 'btwolf', x: 20, y: 20 }, { id: 'btboss', x: 22, y: 20 }] })).s === 400);
   let t0 = Date.now(); await d.click('#foehb');
   const hid = await pb.waitForFunction(() => ['btwolf', 'btboss'].every(id => { const e = document.querySelector('.btok[data-id="' + id + '"]'); return e && !e.classList.contains('bloodied'); }), null, { timeout: 4000 }).then(() => Date.now() - t0).catch(() => -1);
