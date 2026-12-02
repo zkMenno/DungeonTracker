@@ -3,9 +3,9 @@
 // here: Share → Add to Home Screen), with the d20 icon. Opened from the home screen already: no row.
 // Run: node tools/test/web/e2e-install.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', userAgent: iphone }); const p = await ctx.newPage(); p.setDefaultTimeout(30000);

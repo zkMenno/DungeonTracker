@@ -12,9 +12,9 @@
 // renaming) and laptop 1280 × 800, light and dark (boardnames-*.png in $OUT).
 // Run: node tools/test/web/e2e-boardnames.js [server URL], or through bash tools/verify.sh e2e-boardnames.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   // the earlier board tests of a long run on one server use up most of 127.0.0.1's 240 /api/board/ calls a minute, and
   // the renames here then got 429s (#337): saving the rate limits unchanged resets PocketBase's per-address counters
   // (as boardhosttest, jointest and feedbacktest do)
@@ -23,11 +23,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     await fetch(B + '/api/settings', { method: 'PATCH', headers: H, body: JSON.stringify({ rateLimits: cur.rateLimits }) }); }
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
-  const make = async (email, view, touch) => {
-    const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: view, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
-    const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx; p.errs = []; watch(p, p.errs);
-    await watch.signUp(p, B, email); return p;
-  };
+  const make = (email, view, touch) => watch.make(b, email, view, touch, { extraHTTPHeaders: watch.OWN });
   const player = async (email, link, view, touch) => {
     const p = await make(email, view, touch);
     await p.fill('#add input[name=url]', link); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
@@ -46,8 +42,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   }
   const tid = await a.evaluate(() => SR.table && SR.table.id);
   ok('both players are at the DM\'s table', !!tid && await h.evaluate(id => SR.table && SR.table.id === id, tid), tid);
-  const tok = p => p.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')).token);
-  const call = async (p, path, body) => p.evaluate(async ([path, body, tk]) => { const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined }); return { s: r.status, j: await r.json().catch(() => null) }; }, [path, body, await tok(p)]);
+  const { call } = watch;
 
   // ── The DM screen: one goblin, then two more ──
   await d.click('#foenew'); await d.waitForSelector('#foename');

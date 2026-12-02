@@ -17,27 +17,12 @@
 import os, sys
 import json, sys, threading, time, urllib.error, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import functools
+from _http import B, _su, user, check, all_ok   # the shared test helpers (#534)
+import _http
 import random
 ADDR = '10.250.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address (X-Forwarded-For, trusted by the local server): its board calls, uploads and code tries don't share 127.0.0.1's allowances with the other tests' (#361, as #351)
-
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None,
-                               headers={'content-type': 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
+req = functools.partial(_http.req, xff=ADDR)
 
 # a minimal PocketBase realtime client (server-sent events), as boardlinktest.py's
 class Live:
@@ -153,5 +138,5 @@ check('…and the DM can place it on the map again', s == 200 and any(t['id'] ==
 s, r = req('POST', '/api/tables/turns', {'table': T, 'turns': turns()}, td)
 check('…the DM screen\'s next order puts its row back on the strip', [x['n'] for x in table()['turns']['list']] == ['Pip', 'Goblin 1', 'Wolf', 'Boss', 'Bandit'], table().get('turns'))
 
-print('\nall foe visibility checks passed' if ok else '\nSOME FOE VISIBILITY CHECKS FAILED')
-sys.exit(0 if ok else 1)
+print('\nall foe visibility checks passed' if all_ok() else '\nSOME FOE VISIBILITY CHECKS FAILED')
+sys.exit(0 if all_ok() else 1)
