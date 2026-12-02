@@ -315,15 +315,11 @@
     if (cid) return (seat && seat.n) || memberName(cid) || '{{plain:board.who.someone}}';
     return '{{plain:board.who.someone}}';
   }
-  // ── Condition timers (#346; the rule: server/pb_hooks/board_utils.js tmLeft, the sheet's src/engine/12b-conditions.js)
-  // A timer ends N rounds after it was set, on the same row of the order; tmOf turns a tracker's ctm into
+  // ── Condition timers (#346): the arithmetic is server/pb_hooks/cond_timers.js, served as it is as /cond-timers.js
+  // (window.COND_TIMERS; #535: one source with the server and the sheet). tmOf turns a tracker's ctm into
   // {condition: rounds left} for the running order (only those still running).
-  const tmKey = row => !row ? '' : row.c ? 'c:' + row.c : 'n:' + String(row.n || '');
-  function tmLeft(u, T) {
-    if (!u || !T || !Array.isArray(T.list) || !T.since || +T.since !== +u.s) return null;
-    const cur = Math.floor(+T.cur) || 0, at = T.list.findIndex(x => tmKey(x) === u.k);
-    return +u.r - +T.round + (at >= 0 && cur < at ? 1 : 0);
-  }
+  const { tmLeft, tmNew } = window.COND_TIMERS;
+
   function tmOf(ctm) {
     const out = {}; if (!ctm || typeof ctm !== 'object') return out;
     for (const n of Object.keys(ctm)) { const l = tmLeft(ctm[n], st.turns); if (l !== null && l > 0 && COND_EMO[n]) out[n] = l; }
@@ -886,58 +882,15 @@
   // Same list as server/pb_hooks/board_utils.js LOOKS; the server sends a copy's key (ic), never its creature type.
   const LOOKS = ['swarm', 'beast', 'undead', 'dragon', 'humanoid', 'monstrosity', 'fiend', 'elemental', 'giant', 'construct', 'plant', 'fey', 'celestial', 'aberration', 'ooze'];
   const TOKEN_ICONS = '/token-icons.svg' + (ASSET_V['/token-icons.svg'] ? '?v=' + ASSET_V['/token-icons.svg'] : '');
-  // monster icons (#289, tools/art/icons.py): /monster-icons/index.json maps a book monster's id to [family, accent,
-  // mark]; each drawn family is its own small SVG, so a board fetches only its own monsters' drawings. The index loads
-  // once, the first time an enemy has an id (mi); until then, and for a family not drawn yet, the type icon shows.
-  // Same as web/dm-foes.js monsterIcon.
-  let miIdx = null, miWait = null;
-  function monsterIcon(id) {
-    if (!id) return null;
-    if (!miIdx) {
-      if (!miWait) miWait = fetch(ASSET_V['/monster-icons/index.json'] ? '/monster-icons/index.json?v=' + ASSET_V['/monster-icons/index.json'] : '/monster-icons/index.json')
-        .then(r => r.ok ? r.json() : null).catch(() => null)
-        .then(j => { miIdx = j && j.ids && Array.isArray(j.drawn) ? j : { v: '', ids: {}, drawn: [] }; if (st.board) drawTokens(); });
-      return null;
-    }
-    const e = Object.prototype.hasOwnProperty.call(miIdx.ids, id) ? miIdx.ids[id] : null;
-    if (!e || !miIdx.drawn.includes(e[0])) return null;
-    const q = '?v=' + miIdx.v;
-    return { href: '/monster-icons/' + e[0] + '.svg' + q + '#m', acc: e[1], mark: e[2] ? '/monster-icons/marks.svg' + q + '#k-' + e[2] : '' };
-  }
-  // monster art (#538 job 5, Menno 1 Dec): a painted 256 px token per book monster (web/art/tokens/enemies/, from the
-  // art/monster-tokens-webp branch; the 1024 px originals live in zkMenno/DungeonTracker-art), keyed like the icons
-  // above. The index loads once, the first time an enemy has an id; each picture loads when drawn and the browser's
-  // own cache keeps it (art/ is never in the service worker's files, #562). Pick order: the DM's own picture, this art, the drawn
-  // icon, the type icon (a picture that fails to load falls back to the icons: drawToken's dataset.bad).
-  let artIdx = null, artWait = null;
-  function monsterArt(id) {
-    if (typeof id !== 'string' || !/^[a-z0-9-]{1,40}$/.test(id)) return '';
-    if (!artIdx) {
-      if (!artWait) artWait = fetch('/art/tokens/enemies/index.json').then(r => r.ok ? r.json() : null).catch(() => null)
-        .then(j => { artIdx = j && Array.isArray(j.ids) ? { v: String(j.v || ''), ids: new Set(j.ids) } : { v: '', ids: new Set() }; if (st.board) drawTokens(); });
-      return '';
-    }
-    return artIdx.ids.has(id) ? '/art/tokens/enemies/' + id + '.webp?v=' + encodeURIComponent(artIdx.v) : '';
-  }
+  // the enemy pictures (monster icons #289, painted tokens #538 job 5, NPC role icons #332): web/foe-icons.js, shared with
+  // the DM screen (#535). Pick order: the DM's own picture, the painted token, the drawn icon, the type icon (a picture
+  // that fails to load falls back to the icons: drawToken's dataset.bad). An index that arrives redraws the tokens.
+  const FI = window.FOE_ICONS(() => { if (st.board) drawTokens(); });
+  const monsterIcon = FI.monsterIcon, monsterArt = FI.monsterArt, npcIcon = n => n ? FI.npcIcon(n.r, n.s, n.a) : null;
   // everyday NPC roles (#332, data/art/icons-npc/ as /npc-icons/): the board record's nr (role), ns (species), na (age),
   // the server's board_utils.js npcOf. /npc-icons/index.json maps a role to [family, accent] and a species or age to its
-  // mark; like the monster icons it loads once, the first time a token has a role, and each role is its own small SVG.
-  // Same as web/dm-foes.js npcIcon.
+  // mark (web/foe-icons.js npcIcon).
   const npcOf = f => typeof f.nr === 'string' && /^[a-z0-9-]{1,40}$/.test(f.nr) ? { r: f.nr, s: typeof f.ns === 'string' ? f.ns : '', a: typeof f.na === 'string' ? f.na : '' } : null;
-  let niIdx = null, niWait = null;
-  function npcIcon(n) {
-    if (!n) return null;
-    if (!niIdx) {
-      if (!niWait) niWait = fetch(ASSET_V['/npc-icons/index.json'] ? '/npc-icons/index.json?v=' + ASSET_V['/npc-icons/index.json'] : '/npc-icons/index.json')
-        .then(r => r.ok ? r.json() : null).catch(() => null)
-        .then(j => { niIdx = j && j.ids && Array.isArray(j.drawn) ? j : { v: '', ids: {}, drawn: [], species: {}, ages: {} }; if (st.board) drawTokens(); });
-      return null;
-    }
-    const own = (o, k) => o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : '';
-    const e = own(niIdx.ids, n.r); if (!e || !niIdx.drawn.includes(e[0])) return null;
-    const q = '?v=' + niIdx.v, mk = k => /^[a-z0-9-]{1,30}$/.test(k || '') ? '/npc-icons/marks.svg' + q + '#k-' + k : '';
-    return { href: '/npc-icons/' + e[0] + '.svg' + q + '#m', acc: e[1], mark: mk(own(niIdx.species, n.s)), mark2: mk(own(niIdx.ages, n.a)) };
-  }
   function paintToken(el, t) {
     const i = info(t), sq = G().sq, bx = tokBox(t), p = { x: bx.x, y: bx.y }, tiny = t.ti === true && t.sz === 1;
     // Tiny (#347): half a square, in the middle of its square (areas, reach and the ruler still use the whole square)
@@ -2134,8 +2087,8 @@
       const n = btn.dataset.n, l = Math.max(0, Math.min(100, ((info(t).tm || {})[n] || 0) + (+btn.dataset.d))), T = st.turns;
       if (!COND_EMO[n] || !turnsOn() || !Array.isArray(T.list) || !T.list.length) return;
       if (dmOn) { dmChange(t.id, { tm: { n, r: l } }); return; }
-      playChange(t.id, s => { s.ctm = Object.assign({}, s.ctm); const cur = Math.min(T.list.length - 1, Math.max(0, Math.floor(+T.cur) || 0));
-        if (l) s.ctm[n] = { s: +T.since, r: (+T.round || 1) + l, k: tmKey(T.list[cur]).slice(0, 80) }; else delete s.ctm[n]; return ['ctm.' + n]; });
+      playChange(t.id, s => { s.ctm = Object.assign({}, s.ctm); const u = l ? tmNew(T, l) : null;
+        if (u) s.ctm[n] = u; else delete s.ctm[n]; return ['ctm.' + n]; });
       return;
     }
     if (act === 'endconc') { if (dmOn) { dmChange(t.id, { conc: null }); return; } playChange(t.id, s => { s.conc = null; return ['conc']; }); return; }

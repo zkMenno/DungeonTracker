@@ -2,7 +2,7 @@
 // One listener per kind of event for both cards (they are redrawn, so nothing is bound to them). A tap acts and redraws,
 // then puts the focus back where the next tap or key press expects it.
   // ── Taps ───────────────────────────────────────────────────────────────────────────────
-  // Escape (dm.js asks, #107): closes the innermost thing open here (a question, then the Monster book, then the open
+  // Escape (dm.js asks, #107): closes the innermost thing open here (a question, then the open
   // row) and puts the focus back on the button that opened it; false when nothing here was open
   let escapeKey = () => false;
   function bind(box){
@@ -11,7 +11,6 @@
     escapeKey = () => {
       ensure();
       if (S.ask) { const a = S.ask; S.ask = ''; H.repaint(); focus(a === 'clear' ? '#foeclear' : a === 'del' ? '#foedel' : '[data-foeremove="' + a + '"]'); return true; }
-      if (S.bookOpen) { S.bookOpen = false; S.book.msg = ''; H.repaint(); focus('#foebook'); return true; }
       if (S.open) { const id = S.open; S.open = ''; S.amt = ''; H.repaint(); focus('[data-foe="' + id + '"]'); return true; }
       return false;
     };
@@ -28,7 +27,10 @@
     picIn.type = 'file'; picIn.id = 'foepicfile'; picIn.accept = 'image/png,image/jpeg,image/webp'; picIn.hidden = true; document.body.appendChild(picIn);
     picIn.addEventListener('change', () => { const f = picIn.files && picIn.files[0], id = pickFor || (S.form && S.form.id); picIn.value = ''; pickFor = '';
       if (f && id) choosePic(id, f); });
-    box.addEventListener('change', e => { if (e.target.id === 'foegsab') { S.gs.ab = ABS.includes(e.target.value) ? e.target.value : 'dex'; return; } if (e.target.id === 'foebcr') { S.book.cr = BANDS[e.target.value] ? e.target.value : ''; S.book.shown = 40; S.book.msg = ''; H.repaint(); focus('#foebcr'); } });
+    box.addEventListener('change', e => { if (e.target.id === 'foegsab') { S.gs.ab = ABS.includes(e.target.value) ? e.target.value : 'dex'; return; } if (e.target.id === 'foebcr') { S.book.cr = BANDS[e.target.value] ? e.target.value : ''; S.book.shown = 40; S.book.msg = ''; H.repaint(); focus('#foebcr'); }
+      if (e.target.id === 'foebsz') { S.book.sz = SIZES.includes(e.target.value) ? e.target.value : ''; S.book.shown = 40; S.book.msg = ''; H.repaint(); focus('#foebsz'); } });
+    // a painted token that didn't load (#537): its rows draw the icon instead (errors don't bubble: caught on the way down)
+    box.addEventListener('error', e => { const im = e.target; if (!im || !im.classList || !im.classList.contains('foeart')) return; im.hidden = true; artBad.add(im.dataset.art); artRedraw(); }, true);
     box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'foeamt') { e.preventDefault(); const c = copyOf(S.open); if (c && amt()) { setHp(c, -amt()); S.amt = ''; H.repaint(); } } });
     box.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b || b.disabled || !b.closest('#dmfoes')) return;
@@ -55,6 +57,7 @@
       if (d.foeadd) { deployTypes(d.foeadd); return H.repaint(); }
       if (d.foestat) { S.stat = S.stat === d.foestat ? '' : d.foestat; return H.repaint(); }
       if (d.foeed) { S.book.ed = d.foeed === '2014' ? '2014' : '2024'; S.book.shown = 40; S.book.msg = ''; H.repaint(); loadBook(S.book.ed); return focus('[data-foeed="' + S.book.ed + '"]'); }
+      if (d.foety !== undefined) { S.book.ty = LOOKS.includes(d.foety) ? d.foety : ''; S.book.shown = 40; S.book.msg = ''; H.repaint(); return focus('[data-foety="' + S.book.ty + '"]'); }
       if (d.foebn) { S.book.n = num(S.book.n + (+d.foebn > 0 ? 1 : -1), 1, MAX_DEPLOY, 1); S.book.msg = ''; H.repaint(); return focus('[data-foebn="' + d.foebn + '"]'); }
       if (d.foebadd || d.foebsave) { S.book.msg = ''; fromBook(d.foebadd || d.foebsave, !!d.foebadd); H.repaint(); if (d.foebadd) H.order(); return focus('[data-' + (d.foebadd ? 'foebadd' : 'foebsave') + '="' + (d.foebadd || d.foebsave) + '"]'); }
       switch (b.id) {
@@ -72,8 +75,6 @@
         case 'foeclear': if (S.busy) return; S.ask = 'clear'; H.repaint(); return focus('#foeaskno');
         case 'foeclearyes': S.fight = cleanFight(null); S.open = ''; S.ask = ''; S.last = {}; S.info = ''; S.gs = { open: false, pick: {}, ab: S.gs.ab, dc: S.gs.dc, res: {}, err: '' }; saveFight(); H.repaint(); return H.order();
         case 'foeaskno': S.ask = ''; return H.repaint();
-        case 'foebook': S.bookOpen = true; H.repaint(); loadBook(S.book.ed); return focus('#foebq');
-        case 'foebclose': S.bookOpen = false; S.book.msg = ''; H.repaint(); return focus('#foebook');
         case 'foebmore': S.book.shown += 40; return H.repaint();
         case 'foenew': S.form = blank(); H.repaint(); return focus('#foename');
         case 'foeaddatk': S.form.atk.push(noAtk()); H.repaint(); return focus('#foean' + (S.form.atk.length - 1));

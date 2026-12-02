@@ -77,7 +77,7 @@ async function visitPage(p, url, ready) {
       await visitPage(p, '/' + id, '#vitals .tile, #vitals > *');
     }
     await visitPage(p, '/dm.html', '#dmfoes, #dmlib, #dmmake');
-    if (await p.$('#foebook')) { await p.click('#foebook').catch(() => {}); await p.waitForTimeout(2500); await settle(p); }
+    if (await p.$('#foebq')) { await p.waitForSelector('[data-foebadd]').catch(() => {}); await settle(p); }   // the monster book loads with the Combat tab (#537)
     await visitPage(p, '/help.html', 'h1'); await visitPage(p, '/legal.html', 'h1');
     await visitPage(p, '/try.html?c=brute', '#vitals .tile, #vitals > *'); await visitPage(p, '/try.html?c=mage', '#vitals .tile, #vitals > *');
     await visitPage(p, '/', '#add'); await p.waitForTimeout(2000);

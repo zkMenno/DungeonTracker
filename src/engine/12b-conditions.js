@@ -196,15 +196,12 @@ function condPaint(){
 // While the DM runs a fight (the turn order, §23b), a condition that's on can be given a duration in rounds: the
 // drawer's ⏳ rows (− / +; 0 = until removed). It counts down as the order goes round, shows as "⏳ 2" on the chip and
 // on the board's token, ends by itself N rounds later on the same row of the order (the server ends it when the DM
-// moves the turn on: server/pb_hooks/board_utils.js timersUp, the same arithmetic as tmLeft here), and one round
+// moves the turn on: server/pb_hooks/board_utils.js timersUp, with cond_timers.js's tmLeft, as here), and one round
 // before, this phone says "Poisoned ends next round" (tmNudge, from §23b on each new turn). S.ctm {condition: {s: the
 // fight, r: the round it ends in, k: the row it was set on}}, merged entry by entry like S.cond.
-const tmKey = row => !row ? '' : row.c ? 'c:' + row.c : 'n:' + String(row.n || '');
-function tmLeft(u, T){
-  if (!u || !T || !Array.isArray(T.list) || +T.since !== +u.s) return null;
-  const at = T.list.findIndex(x => tmKey(x) === u.k);
-  return +u.r - +T.round + (at >= 0 && T.cur < at ? 1 : 0);
-}
+// The arithmetic is the server's own (server/pb_hooks/cond_timers.js, put into the engine by tools/build.js; #535:
+// this file's copy showed one round less when the order had no cur)
+const { tmLeft, tmNew } = COND_TIMERS;
 // rounds left on a condition's timer in the running order (at least 1), or 0 for none
 const tmLeftOf = n => { const T = typeof TR !== 'undefined' && TR.turns, l = S && S.ctm && condOn(n) ? tmLeft(S.ctm[n], T) : null; return l !== null && l > 0 ? l : 0; };
 // the drawer's ⏳ rows: only in a fight, for the conditions that are on
@@ -222,7 +219,7 @@ function condTm(name, d){
   const T = typeof TR !== 'undefined' && TR.turns; if (!T || !T.list.length || !condOn(name)) return;
   const n = Math.max(0, Math.min(100, tmLeftOf(name) + d)), k = ctlKey(document.activeElement);
   S.ctm = Object.assign({}, S.ctm);
-  if (n) S.ctm[name] = { s: T.since, r: T.round + n, k: tmKey(T.list[T.cur]).slice(0, 80) }; else delete S.ctm[name];
+  const u = n ? tmNew(T, n) : null; if (u) S.ctm[name] = u; else delete S.ctm[name];
   save(); condPaint(); refocus(k, $('#hpedit'));
   say(n ? '{{plain:board.extras.tmSet name='+name+' n='+n+'}}' : '{{plain:board.extras.tmOff name='+name+'}}');
 }

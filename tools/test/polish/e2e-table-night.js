@@ -80,9 +80,9 @@ async function evening(b, mode) {
     await p.evaluate(() => rollCheckMode('Initiative', D.initiative, 'norm')); await p.waitForFunction(() => checkRoll && !checkRoll.veil, null, { timeout: 15000 }).catch(() => {});
     await p.evaluate(() => closeRoll());
   }
-  await d.click('#foebook'); await d.waitForSelector('[data-foeed]'); await d.fill('#foebq', 'goblin warrior'); await d.click('[data-foeed="2024"]'); await d.waitForSelector('[data-foebadd]');
+  await d.waitForSelector('[data-foeed]'); await d.fill('#foebq', 'goblin warrior'); await d.click('[data-foeed="2024"]'); await d.waitForSelector('[data-foebadd]');
   for (let k = 0; k < 6 && +(await d.textContent('.foebn b')) !== 2; k++) await d.click('[data-foebn="1"]');
-  await d.click('[data-foebadd]'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 2); await d.click('#foebclose');
+  await d.click('[data-foebadd]'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 2);
   check('two Goblin Warriors come from the Monster book', await d.evaluate(() => [...document.querySelectorAll('.foerow .foename')].map(x => x.textContent).join() === 'Goblin Warrior 1,Goblin Warrior 2'));
   await d.click('#foeinit');
   const four = await watch.until(d, () => document.querySelectorAll('#dmturns .dmturnl li').length === 4, null, 15000);
