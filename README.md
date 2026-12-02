@@ -139,10 +139,10 @@ staging app gets the new wording. `tools/text.js` explains it all at the top; in
 ## Brand (Menno, 9 Nov 2026)
 
 The brand and all design work live in the **Figma file "Dungeon Tracker"** (Menno, 2 Dec 2026:
-https://www.figma.com/design/YW7SgtMdRKfDmxVHpqp2jM/Dungeon-Tracker). Page "Brand": logo set, colours, type,
+https://www.figma.com/design/YW7SgtMdRKfDmxVHpqp2jM/Dungeon-Tracker). Page "BRAND DESIGN": logo set, colours, type,
 components, in use and icons, built from real components (Logo/d20, Logo/Stacked, Logo/Horizontal, Button/*, 190
-`Icon/<name>`), colour variables (collection "Theme", modes Day and Night) and text styles. Page "Dungeon Tracker -
-Architecture": how the app and its server work. The old Claude Design canvases ("Dungeon Tracker brand", its backup
+`Icon/<name>`), colour variables (collection "Theme", modes Day and Night) and text styles. Page "APP ARCHITECTURE":
+how the app and its server work. The old Claude Design canvases ("Dungeon Tracker brand", its backup
 options, "How Dungeon Tracker works") are archives: never edit them, never treat them as current.
 
 - **Logo:** the d20 outline, always tilted −18°, all its lines at every size (a thicker stroke when small), with the
