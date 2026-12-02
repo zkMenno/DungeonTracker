@@ -35,7 +35,11 @@ function plain(s, n, keepLines) {
   const t = String(s == null ? "" : s).replace(keepLines ? /[\u0000-\u0009\u000b-\u001f\u007f]/g : /[\u0000-\u001f\u007f]/g, " ").replace(/</g, "‹");
   return Array.from(keepLines ? t.replace(/[ \t]+\n/g, "\n").trim() : t.replace(/\s+/g, " ").trim()).slice(0, n).join("");
 }
-const stickerKey = s => typeof s === "string" && ((s.slice(0, 2) === "b:" && BUILT_IN.indexOf(s.slice(2)) >= 0) || (s.slice(0, 2) === "u:" && ID15.test(s.slice(2))));
+// a sticker's key: "b:<name>" (the drawn set), "u:<board_stickers id>" (the DM's own picture) or "a:<set>/<id>" (the art
+// stickers, #562: only a key board_art.js lists, so a board never asks for a file outside /art/tokens/)
+const ART = () => require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_art.js");
+const stickerKey = s => typeof s === "string" && ((s.slice(0, 2) === "b:" && BUILT_IN.indexOf(s.slice(2)) >= 0) || (s.slice(0, 2) === "u:" && ID15.test(s.slice(2)))
+  || (s.slice(0, 2) === "a:" && ART().has(s.slice(2))));
 const stickerId = s => typeof s === "string" && /^k[a-z0-9]{7}$/.test(s);
 
 // One sticker as the DM's board sends it: {s, x, y, w?, r?, fl?}; id from the server for a new one

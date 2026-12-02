@@ -621,7 +621,7 @@ module.exports.dropFoes = function dropFoes(tableId, app) {
   app = app || $app;
   let hid = [], mf = {}, mr = {};
   try { const f = app.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tableId }), g = require(`${__hooks}/board_hooks.js`).fogOf(f);
-    hid = g.s.filter(k => String(k.s).slice(0, 2) === "b:"); mf = g.mf; mr = g.mr; app.delete(f); } catch (_) {}   // (the drawn set only: a "u:" picture stays the last DM's)
+    hid = g.s.filter(k => String(k.s).slice(0, 2) !== "u:"); mf = g.mf; mr = g.mr; app.delete(f); } catch (_) {}   // (the drawn set and the art, #562: a "u:" picture stays the last DM's)
   // what the server kept for the old fight's next saves (players' hits, the DM's own changes: #460 review): never laid
   // on the next one, whose version starts again at 0
   try { $app.store().remove("hurt:" + tableId); $app.store().remove("fchg:" + tableId); } catch (_) {}

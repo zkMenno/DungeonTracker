@@ -275,6 +275,9 @@ fs.writeFileSync(out+'/web/board-model.js', '// Built by tools/build.js from src
 // /board-grid.js: the grid types' maths (#480), the server's own server/pb_hooks/board_grid.js as it is (window.BOARD_GRID
 // there), so the board and the server's turn check count alike
 fs.writeFileSync(out+'/web/board-grid.js', R('server/pb_hooks/board_grid.js'));
+// /board-art.js: the art stickers (#562), the server's own server/pb_hooks/board_art.js as it is (window.BOARD_ART there),
+// so the Stickers panel offers exactly the keys the server takes; loaded when the DM opens the panel
+fs.writeFileSync(out+'/web/board-art.js', R('server/pb_hooks/board_art.js'));
 fs.writeFileSync(out+'/web/board.html', H(head(TITLE(TX('board.page.title')), { url: '/board' })+ '<meta name="robots" content="noindex"><link rel="stylesheet" href="/board.css"><link rel="stylesheet" href="/board-handouts.css"><link rel="stylesheet" href="/board-scenes.css"><link rel="stylesheet" href="/board-roles.css"><link rel="stylesheet" href="/board-minis.css">\n'
   + '</head><body class="boardbody">\n<div id="board" class="board"></div>\n'
   + '<script src="/pocketbase.umd.js"></script>\n<script src="/board-model.js"></script>\n<script src="/board-grid.js"></script>\n<script src="/board-handouts.js"></script>\n<script src="/board-scenes.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/board.js"></script>\n<script src="/board-anim.js"></script>\n<script src="/board-draw.js"></script>\n<script src="/board-minis.js"></script>\n<script src="/board-bar.js"></script>\n</body></html>', 'board.html (tools/build.js)'));
@@ -393,8 +396,9 @@ function minifyWeb(W) {
 //      browser and the service worker can't hand a page an older copy), an unchanged one keeps it from build to build.
 //   3. sw.js (from web/sw.template.js) gets FILES, [path, hash] for every file it may cache plus a third element for
 //      the app shell (SHELL: the group mask), and VERSION, a hash of that list. Not in FILES: sw.js itself, the videos
-//      (media/*.mp4: streamed with range requests, never cached) and cms-config.yml (the text editor's
-//      settings: always fresh from the server). Pages are listed at their addresses (#526): index.html as "/", dm.html as
+//      (media/*.mp4: streamed with range requests, never cached), cms-config.yml (the text editor's
+//      settings: always fresh from the server) and the board's art (art/: ~25 MB of tokens, tiles, props and effects,
+//      #562; the browser's own cache keeps what a board used). Pages are listed at their addresses (#526): index.html as "/", dm.html as
 //      "/dm" (the server serves x.html at /x).
 // Hash = the first 10 hex digits of the file's sha1; the service worker checks the same of what it saves.
 // Every step re-runs cleanly on its own output (the map and the tags are replaced, not added).
@@ -432,7 +436,7 @@ function stamp(W) {
     if (fs.statSync(path.join(W, rel)).isDirectory()) walk(rel); else files.push(rel); });
   walk(''); files.sort();
   // 1. the map of script-loaded files
-  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|npc-roles\.json|spell-areas\.json|(?:monster|npc|item)-icons\/index\.json|board-fx\.(?:js|css)|board-walls\.(?:js|css)|bg-remove\.(?:js|css)|token-icons\.svg|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
+  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|npc-roles\.json|spell-areas\.json|(?:monster|npc|item)-icons\/index\.json|board-fx\.(?:js|css)|board-art\.js|board-walls\.(?:js|css)|bg-remove\.(?:js|css)|token-icons\.svg|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
   const map = {}; files.filter(f => DYNAMIC.test(f)).forEach(f => { map['/' + f] = hashOf(f); });
   for (const f of ['sheet-boot.js', 'try-boot.js', 'feedback.js', 'icons.js', 'dm-foes.js', 'dm-3d.js', 'board.js']) { const src = fs.readFileSync(path.join(W, f), 'utf8');
     if (!MARK.test(src)) throw new Error(f + ': the ASSET_V marker is missing (tools/build.js fills in the map after it)');
@@ -446,7 +450,7 @@ function stamp(W) {
   for (const [, re] of SHELL) if (!files.some(f => re.test(f))) throw new Error('sw: no file matches ' + re + ' (SHELL in tools/build.js)');
   for (const [page, g] of [['index.html', HOME], ['sheet.html', SHEET]]) for (const m of fs.readFileSync(path.join(W, page), 'utf8').matchAll(TAG))
     if (!(shell(m[2]) & g)) throw new Error('sw: ' + page + ' loads /' + m[2] + ', which is not in its app shell groups (SHELL in tools/build.js)');
-  const list = files.filter(f => f !== 'sw.js' && f !== 'cms-config.yml' && !/^media\/.*\.(?:webm|mp4)$/.test(f) && !f.endsWith('.map') && !f.endsWith('.br'))
+  const list = files.filter(f => f !== 'sw.js' && f !== 'cms-config.yml' && !/^media\/.*\.(?:webm|mp4)$/.test(f) && !f.endsWith('.map') && !f.endsWith('.br') && !f.startsWith('art/'))
     .map(f => [f === 'index.html' ? '/' : '/' + f.replace(/^([a-z0-9-]+)\.html$/, '$1'), hashOf(f)].concat(shell(f) ? [shell(f)] : []));
   const version = createHash('sha1').update(JSON.stringify(list)).digest('hex').slice(0, 12);
   fs.writeFileSync(path.join(W, 'sw.js'), R('web/sw.template.js').replace('__VERSION__', version).replace('/*__FILES__*/[]', JSON.stringify(list)));
