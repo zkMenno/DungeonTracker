@@ -198,6 +198,11 @@ func sendShots(e *core.RequestEvent) error {
 			leave()
 		}
 	}()
+	done, err := bodyFirst(e, shotReadBy) // the whole body before a place in the line (#227)
+	defer done()
+	if err != nil {
+		return err
+	}
 	select {
 	case portraitLine <- struct{}{}:
 		defer func() {
