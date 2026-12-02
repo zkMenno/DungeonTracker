@@ -16,13 +16,18 @@ const B = watch.B;
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const ctx = await b.newContext({ viewport:{width:390, height:844} }); const p = await ctx.newPage(); p.setDefaultTimeout(30000);
   // each read of the play record (the start of a try: it reads first) noted in page time, as window.__tries
-  await p.addInitScript(() => { const f = window.fetch; window.__tries = []; window.fetch = function (u, o) {
+  // and how many of the page's requests are still waiting for their answer, as window.__open (#592)
+  await p.addInitScript(() => { const f = window.fetch; window.__tries = []; window.__open = 0; window.fetch = function (u, o) {
     try { if (/\/api\/collections\/play\/records/.test(String((u && u.url) || u)) && !/^(POST|PATCH|DELETE)$/i.test((o && o.method) || 'GET')) window.__tries.push(Date.now()); } catch (_) {}
-    return f.apply(this, arguments); }; });
+    window.__open++; const r = f.apply(this, arguments); const done = () => { window.__open--; }; r.then(done, done); return r; }; });
   await p.clock.install();
   // pass(fn, ms): moves the page's clock on 500 ms at a time (its timers fire at their own time) until fn() is true,
-  // at most ms of page time; true if it came true. A wait for a state, not a sleep.
-  const pass = async (fn, ms) => { for (let i = 0; i <= ms / 500; i++) { if (await fn()) return true; await p.clock.runFor(500); } return !!(await fn()); };
+  // at most ms of page time; true if it came true. A wait for a state, not a sleep. The clock moves only once the
+  // page has its answers (window.__open, in real time): a request answered by p.route() takes real time, and under
+  // --parallel load the clock ran on seconds meanwhile, so a retry's backoff started late in page time and the
+  // second one fell outside the window (#592: gaps [11]).
+  const settled = () => watch.poll(p, () => window.__open === 0, null, { timeout: 10000, every: 20 });
+  const pass = async (fn, ms) => { for (let i = 0; i <= ms / 500; i++) { if (await fn()) return true; await settled(); await p.clock.runFor(500); } return !!(await fn()); };
   const tries = () => p.evaluate(() => window.__tries.slice());
   p.errs = []; watch(p, p.errs);
   await p.goto(B+'/#signin'); await p.fill('input[name=email]', 'retry'+Date.now()+'@example.test'); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1'); await p.evaluate(watch.makeAccount); await p.click('#pwgo'); await p.waitForSelector('#add');
@@ -77,6 +82,9 @@ const B = watch.B;
     ok('…both arrive, in order', JSON.stringify(got) === JSON.stringify(['Slow order: first', 'Slow order: second']), got); }
 
   // 2. No answer, then 429: tried again after about 10 s and then 30 s more; stops once sent.
+  // The page's clock stands still here except in pass(): with it running, the real time a routed answer took under
+  // load (p.route() answers from this process) counted as page time too, and the gaps came out 13 s and 33 s (#592).
+  await p.clock.pauseAt(await p.evaluate(() => Date.now()));
   writes = []; await fault('abort'); const t2 = (await tries()).length;
   await p.evaluate(() => { S.hp = 11; save(); });
   await pass(async () => (await tries()).length >= t2 + 2, 15000);   // the first try and the one 10 s after it, both unanswered
@@ -87,6 +95,7 @@ const B = watch.B;
     gaps = plays.slice(1).map((t, i) => Math.round((t - plays[i]) / 1000));
   ok('…tried again after ~10 s, then ~30 s (backoff)', gaps.length === 2 && Math.abs(gaps[0] - 10) <= 2 && Math.abs(gaps[1] - 30) <= 2, gaps);
   ok('…still not on the server during the 429', (await hp()) === 9);
+  await p.clock.resume();
   await clear();   // the next try is 60 s after the last
   ok('429 cleared: the change arrives on the next try, no other change made', await pass(async () => (await hp()) === 11, 62000), await hp());
   ok('…the bar goes', await gone(), await bar());
