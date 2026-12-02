@@ -69,14 +69,9 @@ func logSignIn(e *core.RecordAuthRequestEvent) error {
 	if method == "oauth2" {
 		p := ""
 		if info, err := e.RequestInfo(); err == nil && info.Body != nil {
-			p = strings.ToLower(cast.ToString(info.Body["provider"]))
+			p = cast.ToString(info.Body["provider"])
 		}
-		switch p {
-		case "google", "apple", "discord":
-			method = p
-		default:
-			method = "other"
-		}
+		method = signInProvider(p)
 	}
 	col, err := e.App.FindCachedCollectionByNameOrId("signins")
 	if err == nil {
@@ -89,4 +84,14 @@ func logSignIn(e *core.RecordAuthRequestEvent) error {
 		e.App.Logger().Warn("signin log write failed", "error", err.Error())
 	}
 	return nil
+}
+
+// signInProvider names an outside sign-in for the log: the social logins we offer (Google, Apple, Discord, Twitch;
+// signins.method's choices) by name, any other provider as "other".
+func signInProvider(p string) string {
+	switch p = strings.ToLower(p); p {
+	case "google", "apple", "discord", "twitch":
+		return p
+	}
+	return "other"
 }

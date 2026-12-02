@@ -1,4 +1,4 @@
-// The page after a Google / Apple / Discord sign-in (/signed-in.html: src/signed-in.html + web/signed-in.js), where
+// The page after a Google / Apple / Discord / Twitch sign-in (/signed-in.html: src/signed-in.html + web/signed-in.js), where
 // server/pocketbase-main.go sends the sign-in tab instead of PocketBase's dashboard page (oauthtest.py checks that
 // redirect). Checks: the "almost there" card with its button home and the "didn't work" card with its button back to
 // the sign-in, at phone width, no lone word on a line, no page errors or CSP blocks; a tab that stays open goes home

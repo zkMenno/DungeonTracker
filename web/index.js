@@ -6,7 +6,7 @@
 //                 Account (username, sign-in & security, help) · Your data (download, delete the account), under a
 //                 top bar with a ☰ menu (@username, light/dark, feedback, sign out). Signed-in pages wear the front
 //                 page's look; each character's own look is picked on its sheet (☰ → Theme).
-// Sign-in: an emailed code (new emails get an account on the way), Google / Apple / Discord when set up in the
+// Sign-in: an emailed code (new emails get an account on the way), Google / Apple / Discord / Twitch when set up in the
 // dashboard (OAuth2; only providers that are filled in show), or email + password, folded away.
 // Uses: PocketBase (web/pocketbase.umd.js, loaded first), window.Skin (web/sw-register.js), the account routes in
 // server/pb_hooks/account.pb.js, the verify routes in ddb.pb.js. The 🐞 buttons are opened by web/feedback.js.
@@ -108,7 +108,7 @@ const netErr = e => e && e.status === 0 && !e.isAbort ? (navigator.onLine ? '{{p
 const srvErr = e => e && e.status >= 500 ? '{{plain:common.feedback.serverHiccup}}' : '';
 const OTP_LIFE = 600, OTP_RESEND = 60;   // a code works 10 minutes (users.otp.duration, migration 1761000000); a new one after a minute
 // Draws the sign-in card. mode: 'signin' or 'signup' (only the headings differ: both make an account from an
-// emailed code or Google/Apple/Discord, #45). Redraws itself after a code is sent, to show the code box. Binds every button on the card.
+// emailed code or Google/Apple/Discord/Twitch, #45). Redraws itself after a code is sent, to show the code box. Binds every button on the card.
 // The code box's two countdowns, once a second while it's on screen: how long the code still works ("9:41", then
 // "This code has run out" at 0), and "Send a new code (0:42)" held back for the first minute. Stops by itself when
 // the box goes (sign-in, another email, leaving the page).
@@ -136,7 +136,7 @@ async function renderLogin(mode) {
   if (providers === null) { try { const m = await pb.collection('users').listAuthMethods({ requestKey: null }); providers = ((m.oauth2 && m.oauth2.enabled && m.oauth2.providers) || []).slice().sort((a, b) => oauthRank(a.name) - oauthRank(b.name)); } catch (_) { noProv = true; } }
   const provs = providers || [];
   const pend = ss.get(PENDING);
-  // one card: sign-in providers on top when the server has any (Google, Apple, Discord, in OAUTH_ORDER),
+  // one card: sign-in providers on top when the server has any (Google, Apple, Discord, Twitch, in OAUTH_ORDER),
   // then email with a one-time code, then an optional password; every choice is a real button
   const oauthHtml = l => l.length ? `<div class="oauth">${l.map(p => `<button class="btn oauthbtn" type="button" data-oauth="${esc(p.name)}"><span class="oico" aria-hidden="true">${ICON[p.name] || '🔑'}</span>{{home.login.continueWith name=${esc(p.displayName || p.name)}}}</button>`).join('')}</div>
         <p class="or"><span>{{home.login.orWithYourEmail}}</span></p>` : '';
@@ -172,7 +172,7 @@ async function renderLogin(mode) {
       <div class="authfoot"><a class="btn" href="/" id="tofront">{{home.login.rollBackToHome}}</a></div>
     </form>`;
   const back = $('#otpback'); if (back) back.onclick = e => { e.preventDefault(); otpId = null; renderLogin(mode); };
-  // the password box only signs in: new accounts start with an emailed code or Google/Apple/Discord, and a password
+  // the password box only signs in: new accounts start with an emailed code or Google/Apple/Discord/Twitch, and a password
   // is added afterwards under Account (#45: a password sign-up would show whether an address already has an account)
   // Forgot your password? Sign in with an emailed code instead; the home page then asks for a new password
   // (the pw-reset flag in this tab makes pwPrompt say "Choose a new password")
@@ -645,9 +645,9 @@ function pwPrompt(me) {
 }
 // ── Account tab ────────────────────────────────────────────────────────────────────────────────────────────
 // How a sign-in happened (signins.method), and when: "11 Nov 2026, 16:20" in this device's time zone.
-const SIGNIN_WAY = { password: '{{plain:home.account.signinPassword}}', code: '{{plain:home.account.signinCode}}', google: 'Google', apple: 'Apple', discord: 'Discord', other: '{{plain:home.account.signinOther}}' };
+const SIGNIN_WAY = { password: '{{plain:home.account.signinPassword}}', code: '{{plain:home.account.signinCode}}', google: 'Google', apple: 'Apple', discord: 'Discord', twitch: 'Twitch', other: '{{plain:home.account.signinOther}}' };
 const signinWhen = iso => { const d = new Date(String(iso || '').replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
-// Account tab → Sign-in & security: change email · set, change or remove the password · the Google / Apple / Discord
+// Account tab → Sign-in & security: change email · set, change or remove the password · the Google / Apple / Discord / Twitch
 // logins linked to this account, each with Remove (security audit 1 Nov 2026: a login someone attached from a
 // borrowed phone could not be seen or removed before) · sign out on other devices
 const secCard = me => `<section class="card sec">${secH('🛡️', '{{home.account.signInSecurity}}')}

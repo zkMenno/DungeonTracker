@@ -11,7 +11,7 @@
 //	dt/notes/<id>, dt/party/<campaign>, dt/foes/<id>,
 //	dt/handouts/<table id>                                     the app's own pings (server/live_pings.go; handouts #339)
 //	dt/draw/<table id>                                         a board's pings and drawn lines (server/board_live.go, #343)
-//	PB_CONNECT, @oauth2                                        PocketBase's own (connect, Google/Apple/Discord sign-in)
+//	PB_CONNECT, @oauth2                                        PocketBase's own (connect, Google/Apple/Discord/Twitch sign-in)
 //
 // A board screen (a board_guests session: the central screen or a spectator, #292) narrower still: only what a board
 // page listens to, boards/<id>, roll_feeds/<id>, tables/<id>, dt/draw/<table> and dt/handouts/<table>. Never a sheet's

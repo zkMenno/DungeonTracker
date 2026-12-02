@@ -27,7 +27,7 @@ const SHOTS = [
   ['helpsearch', '/help.html', p => p.fill('#helpq', 'verify')],
   ['legal', '/legal.html'],
   ['404', '/no-such-page'],
-  ['signedin', '/signed-in.html'],              // after a Google / Apple / Discord sign-in (a tab that stays open)
+  ['signedin', '/signed-in.html'],              // after a Google / Apple / Discord / Twitch sign-in (a tab that stays open)
   ['signinfailed', '/signed-in.html?failed=1'],
   ['sheet', '/try.html?c=brute'],
   ['hp', '/try.html?c=brute', p => p.click('.hptile')],

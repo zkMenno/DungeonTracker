@@ -1,7 +1,7 @@
 # Sign-up never shows whether an email already has an account (#45, security audit finding 3).
 # Before #45, a password sign-up (POST /api/collections/users/records) answered "Value must be unique" on `email` for
 # an address that had an account, and made an account for one that didn't. Now every sign-up request is refused the
-# same way before the address is looked at; new accounts come from an emailed code or Google/Apple/Discord (the
+# same way before the address is looked at; new accounts come from an emailed code or Google/Apple/Discord/Twitch (the
 # OAuth2 path is checked in oauthtest.py), and the superuser can still make one.
 # Checks: the same status and the same answer for a used and an unused address (and no account made); no measurable
 # timing difference; a code sign-in still makes a new account; the superuser still can; an outside login can't pick
@@ -42,7 +42,7 @@ a, b = signup(used), signup(fresh)
 check('a sign-up with a used address is refused', a[0] >= 400, a)
 check('…with exactly the same status and answer as an unused one', a == b, {'used': a, 'unused': b})
 check('…and the answer names no field (no "Value must be unique" on email)', not (a[1] or {}).get('data'), a)
-check('the unused address got no account either (sign-up only by code or Google/Apple/Discord)', not exists(fresh))
+check('the unused address got no account either (sign-up only by code or Google/Apple/Discord/Twitch)', not exists(fresh))
 # the same with a username in the request, and with a bad password: still the one answer
 c = req('POST', '/api/collections/users/records', {'email': used, 'username': 'someone' + t, 'password': 'x', 'passwordConfirm': 'y'})
 check('…whatever else the request holds', c == b, c)
