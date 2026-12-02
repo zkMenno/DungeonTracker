@@ -19,6 +19,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
   const t = Date.now();
   const make = async (email, view, touch) => {
     const ctx = await b.newContext({ viewport: view, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
+    // the drawn icons a board falls back to with no painted token (#562: the monster art wins where it exists, e2e-boardart):
+    // the art index never answers here, so every book monster takes its drawing
+    await ctx.route('**/art/tokens/enemies/**', r => r.abort());
     const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs);
     await watch.signUp(p, B, email); return p;
   };

@@ -13,6 +13,17 @@ const throws = f => { try { f(); return false; } catch (_) { return true; } };
 // stickers
 ok('a drawn sticker is checked and rounded to tenths', JSON.stringify(S.checkSticker({ s: 'b:door', x: 1.26, y: -2, w: 1.5, r: 3 }, 'kabcdefg')) === JSON.stringify({ id: 'kabcdefg', s: 'b:door', x: 1.3, y: -2, w: 1.5, r: 3 }));
 ok('the DM\'s own picture: "u:" and a record id', !throws(() => S.checkSticker({ s: 'u:abcdefghij12345', x: 0, y: 0 }, 'kabcdefg')));
+// the art stickers (#562): a key board_art.js lists, nothing else (no paths out of /art/tokens/, no made-up names)
+ok('an art prop and an art effect are stickers', S.stickerKey('a:props/barrel') && S.stickerKey('a:effects/fx-fire-circle'));
+ok('an art key not in the list, or a path, is refused', ['a:props/nope', 'a:props/../../api/x', 'a:barrel', 'a:', 'a:props/', 'a:enemies/aboleth', 'a:props/barrel.webp']
+  .every(k => throws(() => S.checkSticker({ s: k, x: 0, y: 0 }, 'kabcdefg'))));
+ok('a stored list keeps art stickers', S.cleanStickers([{ id: 'kaaaaaaa', s: 'a:props/barrel', x: 0, y: 0 }, { id: 'kbbbbbbb', s: 'a:props/nope', x: 0, y: 0 }]).map(s => s.s).join() === 'a:props/barrel');
+{ // board_art.js is tools/art/board-art.js's output for the art on disk: every listed key has its picture, every picture is listed
+  const fs = require('fs'), path = require('path'), A = require('../../server/pb_hooks/board_art.js'), dir = path.join(__dirname, '../../web/art/tokens');
+  const files = ['props', 'effects'].flatMap(s => fs.readdirSync(path.join(dir, s)).filter(f => f.endsWith('.webp')).map(f => s + '/' + f.slice(0, -5)));
+  ok('board_art.js lists exactly the props and effects pictures (else: node tools/art/board-art.js)', files.length === A.LIST.length && files.every(k => A.has(k)), files.length + ' files, ' + A.LIST.length + ' listed');
+  ok('every art sticker has a name, a category and a size', A.LIST.every(a => a[1] && A.CATS[a[2]] && a[3] >= 1 && a[3] <= 8));
+}
 for (const [why, raw] of [['an unknown name', { s: 'b:dragon', x: 0, y: 0 }], ['markup', { s: '<img>', x: 0, y: 0 }], ['a short record id', { s: 'u:abc', x: 0, y: 0 }],
   ['off the board', { s: 'b:door', x: 501, y: 0 }], ['too small', { s: 'b:door', x: 0, y: 0, w: 0.2 }], ['too big', { s: 'b:door', x: 0, y: 0, w: 9 }],
   ['half a turn as 2.5', { s: 'b:door', x: 0, y: 0, r: 2.5 }], ['a number as text', { s: 'b:door', x: '', y: 0 }], ['not an object', 'b:door']])
