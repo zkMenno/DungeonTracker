@@ -140,8 +140,8 @@ window.busyRetry = async (fn, onWait, giveUp) => {
 //   get(id): the saved record (null if none) · drop(id, ddb): forget it and its addresses · prune(keep): keep the newest `keep`
 // Dropping a copy also drops that character's tracker copies kept by the engine (#86: they piled up until sign-out):
 // <pack>-play-<D&D Beyond id> with -base (a second full copy, up to 250 KB), -dirty, -part and -syncsec, -ui-,
-// -notes-cache-, -surge- and the sync card's dt-sync-…-<id> (#146: those stayed until sign-out); on Remove also its
-// notes still queued (note-queue-, note-failed-), the old local notes <pack>-notes-<id> and their -moved mark (kept together when pruning, so the move to
+// -notes-cache- and the sync card's dt-sync-…-<id> (#146: those stayed until sign-out); on Remove also its -surge-
+// table, its notes still queued (note-queue-, note-failed-), the old local notes <pack>-notes-<id> and their -moved mark (kept together when pruning, so the move to
 // the server isn't done twice). Pruned, a character with changes not sent yet keeps them (its -dirty mark is set);
 // Remove (drop with the character deleted on the server) takes everything. Shared sheets' and copies' keys (-view-, -copy-) aren't
 // touched. The old shared <pack>-ui stays: it seeds the device settings of a character opened for the first time.
@@ -156,7 +156,7 @@ window.sheetCache = (() => {
     // the prefix is a pack id (bare, henry, trial-brute…): never a "Play a copy" snapshot (copy-<handle>-<ddb>, whose
     // handle can hold "-ui" or "-play") nor the reload mark part-reload-… (independent review, 12 Nov)
     const re = new RegExp('^(?!copy-|part-reload-)[a-z0-9]+(?:-[a-z0-9]+)?-(play-' + ddb + '(-base|-dirty|-part|-syncsec)?|ui-' + ddb + '|notes-cache-' + ddb
-      + '|surge-' + ddb + (keepUnsent ? '' : '|notes-' + ddb + '(-moved|-retry)?') + ')$');   // old local notes and their moved / retry marks go only on Remove
+      + (keepUnsent ? '' : '|surge-' + ddb + '|notes-' + ddb + '(-moved|-retry)?') + ')$');   // on Remove only: the surge table (only a sync brings it back, review 2 Dec) and the old local notes with their marks
     // also the sync card's marks for it (dt-sync-<what>-<id>, §21) and, on Remove, its notes still queued or kept aside
     // as refused (note-queue-<record id>, note-failed-: a deleted character's writes can never land), as Sign out does (#146)
     const ks = keys().filter(k => re.test(k) || k.startsWith('dt-sync-') && k.endsWith('-' + ddb)

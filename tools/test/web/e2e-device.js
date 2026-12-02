@@ -89,9 +89,9 @@ const B = watch.B;
     mk('qnew', 4441, 3000); mk('qold', 4442, 2000); mk('qdirty', 4443, 1000, true);
     window.sheetCache.prune(1);
     const has = d => Object.keys(localStorage).filter(k => /^(bare-|dt-sync-)/.test(k) && k.endsWith('-' + d) || k.includes('-' + d + '-')).length;
-    return { new: has(4441), old: has(4442), dirty: has(4443), queues: ['qnew', 'qold', 'qdirty'].filter(i => localStorage.getItem('note-queue-' + i) !== null) };
+    return { new: has(4441), old: has(4442), oldSurge: !!localStorage.getItem('bare-surge-4442'), dirty: has(4443), queues: ['qnew', 'qold', 'qdirty'].filter(i => localStorage.getItem('note-queue-' + i) !== null) };
   });
-  ok('#146: pruning drops an old copy\'s -part, -syncsec, -surge- and dt-sync- keys too (none left), keeps the newest\'s', pr2.old === 0 && pr2.new === 5, pr2);
+  ok('#146: pruning drops an old copy\'s -part, -syncsec and dt-sync- keys too, keeps its -surge- table (only a sync brings it back) and the newest\'s keys', pr2.old === 1 && pr2.oldSurge && pr2.new === 5, pr2);
   ok('#146: …a character with unsent changes keeps them all, and pruning never drops a queued note', pr2.dirty === 6 && pr2.queues.length === 3, pr2);
 
   // ── Looks: only the 50 most recent characters ──
