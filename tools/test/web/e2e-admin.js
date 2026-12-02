@@ -114,9 +114,11 @@ const SPACING = ([sel, attr]) => new Promise(async done => {
   await p.selectOption(art+' [data-st]', 'planned'); await p.waitForFunction(sel => /Saved/.test(document.querySelector(sel+' [data-saved]').textContent), art);
   ok('…a new status saves at once', (await fbRec(fs2.id)).status === 'planned');
   await p.click(art+' .admfbn > summary'); await p.fill(art+' textarea[name=note]', 'Seen on iPhone SE too'); await p.fill(art+' input[name=issue]', '#188');
-  await p.click(art+' [data-note] button'); await p.waitForFunction(sel => document.querySelector(sel+' input[name=issue]').value === '188', art);
+  // #600: once under load this wait ran out (15 s); it now never throws, and the check's detail says what the card showed
+  await p.click(art+' [data-note] button'); const back = await watch.until(p, sel => document.querySelector(sel+' input[name=issue]').value === '188', art, 30000);
   const rn = await fbRec(fs2.id);
-  ok('…the staff note and the GitHub issue save (“#188” becomes 188)', rn.staff_note === 'Seen on iPhone SE too' && rn.issue === 188, { note: rn.staff_note, issue: rn.issue });
+  ok('…the staff note and the GitHub issue save (“#188” becomes 188)', back && rn.staff_note === 'Seen on iPhone SE too' && rn.issue === 188, { back, note: rn.staff_note, issue: rn.issue,
+    card: await p.evaluate(sel => { const c = document.querySelector(sel); return c ? { issue: c.querySelector('input[name=issue]').value, err: (c.querySelector('.admfberr') || {}).textContent, saved: (c.querySelector('[data-saved]') || {}).textContent, busy: c.querySelector('[data-note] button').disabled } : 'gone'; }, art) });
   await p.screenshot({ path: watch.shot('admin-feedback-390.png'), fullPage: true });
   await p.selectOption('#admfbkind', 'idea'); await p.waitForFunction(id => !document.querySelector('.admfbi[data-id="'+id+'"]'), fs2.id);
   ok('…the kind filter: Ideas hides the bug, shows the idea', !!await p.$('[data-del="'+fb.id+'"]'));

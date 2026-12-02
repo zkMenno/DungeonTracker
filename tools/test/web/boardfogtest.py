@@ -153,7 +153,10 @@ check('the DM moves it inside the fog', s == 200 and next((t for t in r['fogged'
 # then a move players do see (the guard): once its event is in, any save the hidden move made would have come before it
 req('POST', '/api/board/move', {'table': T, 'id': 'fgguard', 'x': 16, 'y': 4}, td)
 at, _ = live.first(lambda ev: any(t.get('id') == 'fgguard' and t.get('x') == 16 for t in (ev.get('record') or {}).get('tokens') or []), since=t1)
-check('…players get no board save for it (nothing to see, nothing to time): only the guard\'s', at is not None and board()['v'] == v0 + 1 and sum(1 for a, _ in live.events if a >= t1) == 1, [board()['v'], v0, len([1 for a, _ in live.events if a >= t1])])
+# (counted by the board's version, not by arrival time: #605, under --parallel load an earlier save's event arrived
+# after t1 and was counted as a second one)
+after = [(ev.get('record') or {}).get('v') for a, ev in live.events if ((ev.get('record') or {}).get('v') or 0) > v0]
+check('…players get no board save for it (nothing to see, nothing to time): only the guard\'s', at is not None and board()['v'] == v0 + 1 and after == [v0 + 1], [board()['v'], v0, after])
 s, r = req('POST', '/api/board/move', {'table': T, 'id': 'fgscout', 'x': 8, 'y': 4}, tb)
 b = board(); raw = json.dumps(b)
 check('a player moves the scout into the fog: it leaves every board in that save, its undo entry too', s == 200 and 'fgscout' not in raw and 'Scout' not in raw, b)

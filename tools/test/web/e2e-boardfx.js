@@ -201,6 +201,11 @@ const B = watch.B;
   await pip.waitForFunction(s => /17 of 24 HP/.test(document.querySelector(s).getAttribute('aria-label')), sph, { timeout: 3000 }).catch(() => {});
   ok('7 damage to the Sphinx on Pip\'s sheet shows on his board within a second: 17 of 24', /17 of 24 HP/.test(await pip.$eval(sph, e => e.getAttribute('aria-label'))));
   await pip.focus(sph); await pip.keyboard.press('Enter'); await pip.waitForSelector('#bpop:not([hidden]) #bpamt'); await pip.fill('#bpamt', '2'); await pip.click('#bpop [data-act="hp"][data-d="-1"]');
+  // the board's change is a play save that goes out after a moment (web/board.js summonHp → playChange): wait for the
+  // server to hold it before the reload (#593: under --parallel load the reload read the record before the save)
+  await watch.poll(sheet2, async () => { const id = SHEET.character.id, c = DATA.creatures[0];
+    const r = await (await fetch('/api/collections/play/records?filter=' + encodeURIComponent('character="' + id + '"'), { headers: { Authorization: SHEET.pb.authStore.token } })).json();
+    const pet = r.items && r.items[0] && r.items[0].state.pet; return !!pet && !!pet[c.id] && pet[c.id].hp === 15; }, null, { timeout: 15000 });
   await sheet2.reload(); await sheet2.waitForSelector('#vitals');
   ok('…and 2 more from the board land on his sheet\'s companion (15)', await sheet2.evaluate(() => petState(DATA.creatures[0]).hp) === 15);
   await sheet2.close(); await pip.click('#bpop [data-act="closepop"]');

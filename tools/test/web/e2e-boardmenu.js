@@ -52,7 +52,8 @@ const B = watch.B;
     && (await call(d, '/api/board/walls', { table: tid, map: mapId, walls: { add: [{ i: 'bmdr', a: [300, 600, 500, 600], k: 'd', s: 'c' }] } })).s === 200);
   await db.reload(); await db.waitForFunction(() => document.body.classList.contains('ready') && document.querySelector('.bstk') && document.querySelector('.bcover') && document.querySelector('.bdoor'), null, { timeout: 15000 });
   await watch.tool(db, '[data-act="fit"]');
-  const mid = (p, sel) => p.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);
+  // (waits for sel first: #588, under load a fresh page's board drew the goblin after the look, and mid() read null)
+  const mid = async (p, sel) => { await p.waitForSelector(sel, { state: 'attached', timeout: 15000 }); return p.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel); };
   const scr = (p, wx, wy) => p.evaluate(([x, y]) => window.BOARD.geom.toScreen(x, y), [wx, wy]);
   const menu = p => p.evaluate(() => { const m = document.querySelector('#bctx'); return m ? { title: m.querySelector('.bctxh').textContent, items: [...m.querySelectorAll('.bctxi')].map(b => b.textContent), sheet: m.classList.contains('sheet') } : null; });
   const right = async (p, at) => { await p.mouse.click(at.x, at.y, { button: 'right' }); await p.waitForSelector('#bctx', { timeout: 3000 }).catch(() => {}); return menu(p); };
