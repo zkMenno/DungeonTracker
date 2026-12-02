@@ -155,7 +155,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
     ok('…a touch phone gets none (an icon-only ✕ hovered on the Help page)', await q.evaluate(() => { const x = document.querySelector('#hovertip'); return !x || x.hidden; }) && !q.errs.length, q.errs);
     await ctx.close(); }
   { const tags = {}; for (const u of ['/', '/dm.html', '/admin.html', '/help.html', '/legal.html', '/no-such-page', '/signed-in.html', '/sheet.html', '/try.html']) tags[u] = /<script src="\/hovertip\.js/.test(await (await fetch(B + u)).text());
-    ok('…loaded on the site\'s pages (front page and home, DM screen, admin, help, privacy, 404, after sign-in), not on the sheets', Object.entries(tags).every(([u, v]) => v === !/sheet|try/.test(u)), tags); }
+    ok('…loaded on every page, the sheets too (#535: one source; the engine\'s own copy is gone)', Object.values(tags).every(v => v === true), tags); }
   const hidden = await dmRoll(true, 'Perception for the ogre');
   await d.screenshot({ path: watch.shot('dm-screen-1024.png'), fullPage: true });
   await h.waitForTimeout(2000);

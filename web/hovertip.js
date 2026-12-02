@@ -1,13 +1,12 @@
-// Mouse-hover descriptions on the site's own pages: the front page and home (index.html), the DM screen, Site admin,
+// Mouse-hover descriptions on every page (the sheets too, #535): the front page and home (index.html), the DM screen, Site admin,
 // Help, Privacy & terms, the 404 page and the after-sign-in page. With a mouse (Menno, 8 Nov: "none of the buttons have
 // a description"), any button, link or fold-out whose name isn't already its visible text (an icon-only ✕, ☰, 🐞, a
 // "−" / "+" stepper) gets a small description after a short pause: its aria-label (what a screen reader says), else
 // data-tip, else its title. The native title is held back while ours shows, so the two never stack. Only on devices
 // that hover with a fine pointer (a mouse or trackpad); touch screens never see it. Plain text only (textContent).
 // Goes on a scroll, a click, a key or the pointer leaving.
-// The same behaviour as the sheet's own (src/engine/19-ammo-coins-touch.js, "Hover descriptions"), which the sheet
-// pages keep: the engine also runs on its own in the claude.ai sheets, where this file isn't, so tools/build.js loads
-// this on every page except sheet.html and try.html (head(), opts.sheet). Its look: #hovertip in web/home.css.
+// The one source (#535): the sheet pages load it too (tools/build.js head()); the engine's own copy, kept for the retired
+// claude.ai sheets, is gone. Its look: #hovertip in web/home.css, and src/app.css on the sheets.
 (() => {
   if (!window.matchMedia || !matchMedia('(hover:hover) and (pointer:fine)').matches) return;
   let tip = null, on = null, timer = 0, held = null;

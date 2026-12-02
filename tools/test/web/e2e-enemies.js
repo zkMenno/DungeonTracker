@@ -173,6 +173,12 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.screenshot({ path: watch.shot('dm-monster-book-390.png'), fullPage: true });
   await d.reload(); await d.waitForSelector('.foerow');
   ok('after a reload the book monsters are still in the fight with their stat block', await d.evaluate(() => document.querySelectorAll('.foerow').length === 2));
+  // #535: a fight on this device holding one copy id twice (the account's cleaner keeps the first): the DM screen cleans
+  // it the same way, so the device and the account hold the same fight
+  await d.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('dm-foes-fight-')), f = JSON.parse(localStorage.getItem(k));
+    f.copies.push(Object.assign({}, f.copies[0], { name: 'Twin' })); localStorage.setItem(k, JSON.stringify(f)); });
+  await d.reload(); await d.waitForSelector('.foerow');
+  ok('#535: a copy id twice on this device: one row for it, as on the account', await d.evaluate(() => document.querySelectorAll('.foerow').length === 2 && ![...document.querySelectorAll('.foename')].some(e => /Twin/.test(e.textContent))));
   await d.click('.foehead'); ok('…the stat block button is still there', await d.evaluate(() => !!document.querySelector('[data-foestat]')));
   await d.fill('#foebq', 'zzzz');
   ok('a search with no match says so', await d.waitForFunction(() => /No monster matches/.test(document.querySelector('#foebres').textContent), null, { timeout: 10000 }).then(() => true, () => false));   // (waits: the book may still be loading; flaky before, 11 Nov)
