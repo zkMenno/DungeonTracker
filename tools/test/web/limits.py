@@ -99,5 +99,12 @@ check('…and so are code requests', 429 in codes)
 codes = [post('/api/board/live', {'table': 'x', 'k': 'ping', 'x': 0, 'y': 0}) for i in range(250)]
 check('250 marks a minute from one address are let through (#352)', 429 not in codes)
 check('…and the table\'s moves still get through after them', post('/api/board/move', {'table': 'x', 'id': 'x', 'x': 0, 'y': 0}) != 429)
+# Public sheets open without signing in (#548, server/public_read.go): signed-out reads of sheets, trackers and notes
+# have their own 30 a minute per address (an IPv6 /64 as one: server/public_read_test.go). A missing id counts too.
+codes = [get('/api/collections/characters/records/nosuchsheet%04d' % i)[0] for i in range(31)]
+check('30 signed-out sheet reads a minute from one address are answered, the 31st gets 429 (#548)', 429 not in codes[:30] and codes[30] == 429)
+cid = json.loads(urllib.request.urlopen(urllib.request.Request(B+'/api/collections/characters', headers={'Authorization': su})).read())['id']
+check('…also when the address names the collection by its id or in capitals (review of #548)', all(get(p)[0] == 429 for p in ('/api/collections/%s/records/x' % cid, '/api/collections/CHARACTERS/records/x')))
+check('…and a signed-in account isn\'t held by it', urllib.request.urlopen(urllib.request.Request(B+'/api/collections/characters/records?perPage=1', headers={'Authorization': su})).status == 200)
 print('ALL PASS' if ok else 'SOME FAILED')
 sys.exit(0 if ok else 1)

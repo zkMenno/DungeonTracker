@@ -17,7 +17,8 @@ if (!PTABS.some(t => t[0]==='combos') && !PACK.combos && autoCombos().length) PT
 // every character gets the 📈 Grow tab (§11b): right after Traits, else before Notes, else last (unless the pack places it)
 if (!PTABS.some(t => t[0]==='grow')) { const ti = PTABS.findIndex(t => t[0]==='traits'), ni = PTABS.findIndex(t => t[0]==='notes');
   PTABS.splice(ti >= 0 ? ti + 1 : ni >= 0 ? ni : PTABS.length, 0, ['grow','{{sheet.page.tabGrow}}','📈']); }
-const TABS = PTABS.map(([k,l]) => [k,l]);
+// a signed-out visitor of a Public sheet (#548, web/sheet-boot.js): no Notes tab, its notes stay the owner's
+const TABS = PTABS.filter(([k]) => !(window.SHEET.visitor && k === 'notes')).map(([k,l]) => [k,l]);
 const TAB_EMO = Object.fromEntries(PTABS.map(([k,,e]) => [k,e]));
 // the panel builder for each core tab
 const CORE_PANELS = { spells:spellsPanel, combat:combatPanel, combos:combosPanel, notes:notesPanel, stats:statsTab, gear:gearPanel, traits:traitsPanel, grow:growPanel };
@@ -47,8 +48,10 @@ function bindCrest(){
 // (§20) lets it through. The copy itself (COPY_OF, set by sheet-boot.js: {name, handle, copiedAt, original}) says
 // where it came from, with Open original · Recopy… · Delete copy (copyAgain / copyDelete below).
 const COPY_OF = window.SHEET.copy ? window.SHEET.copyOf : null;
-const viewBar = () => '<div class="viewbar"><span class="vic" aria-hidden="true">👀</span><span><b>'+esc(DATA.name)+'</b> {{sheet.page.sharedWithYouYou}}</span>'
-  + '<a class="btn small" href="?copy=1">'+(window.SHEET.hasCopy ? '{{sheet.page.playMyCopy}}' : '{{sheet.page.playACopy}}')+'</a></div>';
+// A signed-out visitor of a Public sheet (#548) reads that it shows the sheet as it was when opened, and "Make your own
+// copy" signs in first (web/sheet-boot.js sends ?copy=1 to sign-in), then makes the same copy.
+const viewBar = () => '<div class="viewbar"><span class="vic" aria-hidden="true">👀</span><span><b>'+esc(DATA.name)+'</b> '+(window.SHEET.visitor ? '{{sheet.page.publicVisitor}}' : '{{sheet.page.sharedWithYouYou}}')+'</span>'
+  + '<a class="btn small" href="?copy=1">'+(window.SHEET.visitor ? '{{sheet.page.makeACopy}}' : window.SHEET.hasCopy ? '{{sheet.page.playMyCopy}}' : '{{sheet.page.playACopy}}')+'</a></div>';
 const copyBar = () => '<div class="copybar"><span class="vic" aria-hidden="true">🎭</span><span>{{sheet.page.copyBanner name='+esc(COPY_OF.name || DATA.name)+' handle='+esc(COPY_OF.handle)
   + ' when='+new Date(COPY_OF.copiedAt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})+'}}</span>'
   + '<span class="copybtns"><a class="btn small" href="'+esc(COPY_OF.original)+'">{{sheet.page.openOriginal}}</a><button class="btn small" data-act="copyagain">{{sheet.page.recopy}}</button>'

@@ -45,13 +45,18 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
   // this device has a copy of is better shown now (with the "weak connection" pill) than after a minute of
   // "Opening your sheet…". requestKey null: the SDK's auto-cancel would replace our signal with its own.
   const quick = ms => ({ requestKey: null, signal: timeout(ms) });
-  if (!pb.authStore.isValid && navigator.onLine) { location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return; }
+  // A visitor who isn't signed in may look at a Public sheet by its link, /<username>/<id> (#548, Menno 1 Dec 2026):
+  // read-only, as the server's rules allow (anything else answers 404: notShared below). Your own /<id> and ?copy=1
+  // (a copy is made only once signed in) still go to sign in first, and so does a saved login that ran out: that is
+  // a player, maybe on their own sheet, not a visitor (review of #548).
+  const visitor = !pb.authStore.token && /^\/[a-z0-9_-]{3,20}\/\d{4,12}\/?$/.test(location.pathname) && new URLSearchParams(location.search).get('copy') !== '1';
+  if (!pb.authStore.isValid && navigator.onLine && !visitor) { location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return; }
   // The login check (authRefresh) and the character lookup (findSheet, below) go out together: one round trip less
   // before the sheet shows (speed review, 8 Nov 2026: ~0.3 s on a phone's connection). The lookup uses the saved
   // login, which isValid just found unexpired. The refresh's answer is still waited for before anything else
   // happens: only a login the server refuses (401/403/404) is dropped and sends the player to sign in; a 429 or a
   // restart keeps it (window.loginGone, sw-register.js).
-  const refreshed = loginCheck(pb, quick(4000)).then(() => null, e => e);
+  const refreshed = visitor ? Promise.resolve(null) : loginCheck(pb, quick(4000)).then(() => null, e => e);
   const signedOut = async () => { const e = await refreshed; if (!e || !window.loginGone(e)) return false;
     window.forcedOut(pb); location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return true; };
 
@@ -94,6 +99,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     // refusal): that isn't "offline". Keep asking with longer limits, saying so, and only then give up with Try again
     // (#456, break-it B: at ~100 kbit/s the first open said "You're offline" after 6 s and never tried again).
     if (!ch && navigator.onLine && e && !e.status && !busy(e)) { ch = await stillOpening(); if (!ch) return; keepCopy(ch); }
+    else if (!ch && visitor && e && e.status === 404) return notShared(app);
     else if (!ch) return fail(busy(e) ? '{{common.sheetLoad.tooBusy}}' : offline(e) ? '{{common.sheetLoad.youReOfflineAnd}}' : (e && e.status === 400 && safe(e.message)) || '{{common.sheetLoad.thatCharacterIsnT}}');
     else fromCopy = true;
   }
@@ -171,12 +177,14 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
   // token and checks the sheet's own access rule (server/portrait.go). One quick try; without it (offline, slow) the
   // crest shows the D&D Beyond portrait or the initials.
   let portrait = '';
-  if (ch.portrait && !fromCopy) try { portrait = await portraitUrl(pb, ch, quick(3000)); } catch (_) {}
+  // (a signed-out visitor: the D&D Beyond picture only, Menno 1 Dec, #548)
+  if (ch.portrait && !fromCopy && !visitor) try { portrait = await portraitUrl(pb, ch, quick(3000)); } catch (_) {}
 
   const artPics = new Map();   // art-library handout pictures as data: addresses, by "<pack>/<monster>" (handoutPic, #339)
   // What the engine reads to know it runs in the web app (see §03, §17, §21), and its db stand-in.
   window.SHEET = {
     pb, character: ch, mine,
+    visitor,   // signed out, on a Public sheet (#548): read-only (mine false), no Notes tab, "Make your own copy" (engine §13)
     // the own picture's address, or '' (engine §2 AVATAR, §18c); setPortrait / dropPortrait change it (owner only)
     portrait,
     setPortrait: mine ? file => sendPortrait(pb, ch.id, file) : null,
@@ -298,7 +306,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
 // "Verify to join <campaign>", with the code (POST /api/claim/<id>, the same one until it's used) and Copy. The player
 // most likely still has D&D Beyond open in another tab (they just copied the link), so: paste it in Notes there, come
 // back, and coming back to this tab checks by itself (POST /api/claim/<id>/check reads D&D Beyond; at most once per
-// 10 s, "Checking…" while it does). Verified: the server switches a private sheet to "My party and DM can see" (auto
+// 10 s, "Checking…" while it does). Verified: the server switches a private sheet to "Campaign only" (auto
 // Party, Menno 24 Nov) and the card says so once, with Undo. "Later" hides it for this sheet on this device. Hidden
 // while the sync card or a tip card shows (they all sit at the bottom: app.css).
 function verifyNudge(pb, ch) {
@@ -356,8 +364,8 @@ function verifyNudge(pb, ch) {
 // ── A Private sheet at a table (#369, Menno 26 Nov) ─────────────────────────────────────────────────────────
 // A Private character can sit at a table, but the map board then shows the others (the table, its screen, a stream,
 // the DM) only its name: no picture, HP or conditions (server/pb_hooks/board_hooks.js seatOf). Opening your own Private
-// sheet while it sits at a table: a small card at the bottom says so, with the two ways to share it ("My party and
-// DM can see", "Anyone signed in"), or "Later" (hidden for this sheet on this device). Never on a sheet at no table.
+// sheet while it sits at a table: a small card at the bottom says so, with the two ways to share it ("Campaign only",
+// "Public"), or "Later" (hidden for this sheet on this device). Never on a sheet at no table.
 function privateSeatNudge(pb, ch) {
   const LATER = 'private-seat-later';
   let later = []; try { later = JSON.parse(localStorage.getItem(LATER)) || []; } catch (_) {}
@@ -517,6 +525,14 @@ async function playCopy(pb, me, route, app, fail, offline, quick) {
     drop() { dropCopy(key, copy.of); location.href = original; },
   };
   await startEngine(app, fail, packName);
+}
+
+// ── Not a Public sheet (#548) ───────────────────────────────────────────────────────────────────────────
+// A signed-out visitor on a sheet link the server won't show them (Private, Campaign only, or no such sheet: one 404
+// for all, so a link can't tell which): say so, with a way to sign in that comes back here.
+function notShared(app) {
+  app.innerHTML = '<div class="boot"><p>{{common.sheetLoad.notPublic}}</p><p><a class="btn primary" href="">{{common.sheetLoad.signInToOpen}}</a></p></div>';
+  app.querySelector('.boot a').href = '/?next=' + encodeURIComponent(location.pathname);
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -725,7 +741,7 @@ function sheetDb(pb, ch, me, mine) {
   // tracker shows D&D Beyond's numbers and picks up the first tracker on the next open.
   let onRemote = null, watching = null, unwatch = null;
   const watch = id => {
-    if (!id || !onRemote || watching === id) return;
+    if (!id || !onRemote || watching === id || !me) return;   // a signed-out visitor gets the tracker as it was when opened (#548)
     if (unwatch) { unwatch(); unwatch = null; }
     watching = id;
     pb.collection('play').subscribe(id, ev => { if (onRemote) onRemote(ev); }, { query: Q() })
@@ -913,7 +929,9 @@ function sheetDb(pb, ch, me, mine) {
       };
       throw new Error('unknown doc ' + path);
     },
-    collection(name) { if (name === 'notes') return notes; if (name === 'partynotes') return party; throw new Error('unknown collection ' + name); },
+    // a signed-out visitor of a Public sheet reads no notes (#548: the server's rules give none, and no live topic)
+    collection(name) { if (!me) return { onSnapshot: cb => { cb({ docs: [] }); return () => {}; } };
+      if (name === 'notes') return notes; if (name === 'partynotes') return party; throw new Error('unknown collection ' + name); },
   };
   return SHEET_DB;
 }
