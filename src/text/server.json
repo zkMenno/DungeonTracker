@@ -17,7 +17,7 @@
     "codeGone": "That code was already used or has run out. Ask for a new one.",
     "tooManyPasswords": "Too many wrong passwords for this account. Wait 15 minutes, or sign in with an emailed code.",
     "signOutFirst": "Sign out first, then sign in with that account.",
-    "signUpWithCode": "New accounts start with an emailed code, or with Google, Apple or Discord. You can add a password afterwards under Account."
+    "signUpWithCode": "New accounts start with an emailed code, or with Google, Apple, Discord or Twitch. You can add a password afterwards under Account."
   },
   "admin": {
     "thatCodeIsnT": "That code isn’t right. Check it and type it again.",
