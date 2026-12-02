@@ -243,7 +243,8 @@ const framePage = (file, o) => fs.writeFileSync(out+'/web/'+file, H(head(TITLE(T
 // ({{site.operator}}…). Values still in [brackets] are placeholders: the build warns but carries on.
 { const site = JSON.parse(R('src/site.json'));
   for (const [k, v] of Object.entries(site)) if (/^\[.*\]$/.test(String(v))) console.warn('⚠️  src/site.json: "' + k + '" is still a placeholder (' + v + '): fill it in before inviting players');
-  framePage('legal.html', { title: 'common.pages.legal', head: { url: '/legal' }, index: true, src: 'src/legal.html' }); }
+  framePage('legal.html', { title: 'common.pages.legal', head: { url: '/legal' }, index: true, src: 'src/legal.html',
+    scripts: '<script src="/legal.js" defer></script>' }); }   // web/legal.js: the side menu (#565)
 // ── Web app: Help ──────────────────────────────────────────────────────────────────────────────────────────
 // /help: how every part of the app works, for players and DMs (src/help.html, texts in src/text/help.json, so the
 // text editor can change them). The same frame as Privacy & terms; web/help.js folds the sections, adds the sticky bar and
