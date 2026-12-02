@@ -1,5 +1,5 @@
 // The Dungeon Tracker server: PocketBase v0.40 with JS hooks and JS migrations, plus routes for sheet links and short
-// addresses (/admin), our own page after a Google/Apple/Discord sign-in (instead of PocketBase's dashboard page),
+// addresses (/admin), our own page after a Google/Apple/Discord/Twitch sign-in (instead of PocketBase's dashboard page),
 // the security and caching headers and the sign-in code tries (Go middlewares, so no request holds a JS engine),
 // two hot record hooks (record_hooks.go), live pings per character instead of collection-wide (live_pings.go),
 // and database and JS-engine pool settings sized for a small container (see main).
@@ -234,7 +234,7 @@ func stagingSite(getenv func(string) string) bool {
 	return stagingURL.MatchString(u)
 }
 
-// ── After a Google / Apple / Discord sign-in ──────────────────────────────────────────────────────────────
+// ── After a Google / Apple / Discord / Twitch sign-in ──────────────────────────────────────────────────────────────
 
 // Social sign-in opens the provider in a pop-up (on phones: a new tab). The provider sends that tab back to
 // /api/oauth2-redirect, which hands the result to the waiting app tab and then redirects the pop-up to PocketBase's own
@@ -353,6 +353,9 @@ var otpIdShape = regexp.MustCompile(`^[a-z0-9]{15}$`)
 var serverTexts = map[string]string{
 	"codeGone":          "That code has run out. Ask for a new one.",
 	"tooManyWrongCodes": "Too many wrong codes. Ask for a new one.",
+	// the realtime guard (server/realtime_guard.go, #230): pages never ask for these, so players shouldn't see them
+	"liveTooMany": "Too many live topics.",
+	"liveNotHere": "That live topic isn’t available.",
 	// own portraits (server/portrait.go)
 	"portraitTooBig":   "That picture is over 5 MB. Try a smaller one.",
 	"portraitNoFile":   "No picture came through. Try again.",
@@ -405,6 +408,31 @@ func loadServerTexts(hooksDir string) {
 	}
 }
 
+// otpIDFrom finds the code's id in a sign-in body under any spelling of "otpId": PocketBase's JSON reading ignores key
+// case, "_" and "-" (encoding/json/v2, MatchCaseInsensitiveNames), so "OtpId" or "otp_id" reached the code untouched by
+// our count (#216 pentest, #230; PocketBase's own limit still held). Not ok: two spellings at once, or an id that isn't
+// one string (a form field sent twice is a list, of which PocketBase uses the first), as we could count one id while
+// PocketBase tries another.
+func otpIDFrom(body map[string]any) (id string, ok bool) {
+	n := 0
+	for k, v := range body {
+		if !strings.EqualFold(strings.NewReplacer("_", "", "-", "").Replace(k), "otpid") {
+			continue
+		}
+		if n++; n > 1 {
+			return "", false
+		}
+		switch v := v.(type) {
+		case nil:
+		case string:
+			id = v
+		default:
+			return "", false
+		}
+	}
+	return id, true
+}
+
 // otpTries counts a sign-in code try and refuses the 4th; the 3rd wrong one deletes the code.
 func otpTries(e *core.RequestEvent) error {
 	if e.Request.Method != http.MethodPost || !otpPath.MatchString(e.Request.URL.Path) {
@@ -412,8 +440,9 @@ func otpTries(e *core.RequestEvent) error {
 	}
 	id := ""
 	if info, err := e.RequestInfo(); err == nil && info.Body != nil {
-		if v, ok := info.Body["otpId"]; ok && v != nil {
-			id = cast.ToString(v)
+		var ok bool
+		if id, ok = otpIDFrom(info.Body); !ok {
+			return e.BadRequestError(serverTexts["codeGone"], nil)
 		}
 	}
 	if id == "" {

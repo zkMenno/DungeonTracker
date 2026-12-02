@@ -6,7 +6,7 @@
 //                 Account (username, sign-in & security, help) · Your data (download, delete the account), under a
 //                 top bar with a ☰ menu (@username, light/dark, feedback, sign out). Signed-in pages wear the front
 //                 page's look; each character's own look is picked on its sheet (☰ → Theme).
-// Sign-in: an emailed code (new emails get an account on the way), Google / Apple / Discord when set up in the
+// Sign-in: an emailed code (new emails get an account on the way), Google / Apple / Discord / Twitch when set up in the
 // dashboard (OAuth2; only providers that are filled in show), or email + password, folded away.
 // Uses: PocketBase (web/pocketbase.umd.js, loaded first), window.Skin (web/sw-register.js), the account routes in
 // server/pb_hooks/account.pb.js, the verify routes in ddb.pb.js. The 🐞 buttons are opened by web/feedback.js.
@@ -108,7 +108,7 @@ const netErr = e => e && e.status === 0 && !e.isAbort ? (navigator.onLine ? '{{p
 const srvErr = e => e && e.status >= 500 ? '{{plain:common.feedback.serverHiccup}}' : '';
 const OTP_LIFE = 600, OTP_RESEND = 60;   // a code works 10 minutes (users.otp.duration, migration 1761000000); a new one after a minute
 // Draws the sign-in card. mode: 'signin' or 'signup' (only the headings differ: both make an account from an
-// emailed code or Google/Apple/Discord, #45). Redraws itself after a code is sent, to show the code box. Binds every button on the card.
+// emailed code or Google/Apple/Discord/Twitch, #45). Redraws itself after a code is sent, to show the code box. Binds every button on the card.
 // The code box's two countdowns, once a second while it's on screen: how long the code still works ("9:41", then
 // "This code has run out" at 0), and "Send a new code (0:42)" held back for the first minute. Stops by itself when
 // the box goes (sign-in, another email, leaving the page).
@@ -136,7 +136,7 @@ async function renderLogin(mode) {
   if (providers === null) { try { const m = await pb.collection('users').listAuthMethods({ requestKey: null }); providers = ((m.oauth2 && m.oauth2.enabled && m.oauth2.providers) || []).slice().sort((a, b) => oauthRank(a.name) - oauthRank(b.name)); } catch (_) { noProv = true; } }
   const provs = providers || [];
   const pend = ss.get(PENDING);
-  // one card: sign-in providers on top when the server has any (Google, Apple, Discord, in OAUTH_ORDER),
+  // one card: sign-in providers on top when the server has any (Google, Apple, Discord, Twitch, in OAUTH_ORDER),
   // then email with a one-time code, then an optional password; every choice is a real button
   const oauthHtml = l => l.length ? `<div class="oauth">${l.map(p => `<button class="btn oauthbtn" type="button" data-oauth="${esc(p.name)}"><span class="oico" aria-hidden="true">${ICON[p.name] || '🔑'}</span>{{home.login.continueWith name=${esc(p.displayName || p.name)}}}</button>`).join('')}</div>
         <p class="or"><span>{{home.login.orWithYourEmail}}</span></p>` : '';
@@ -172,7 +172,7 @@ async function renderLogin(mode) {
       <div class="authfoot"><a class="btn" href="/" id="tofront">{{home.login.rollBackToHome}}</a></div>
     </form>`;
   const back = $('#otpback'); if (back) back.onclick = e => { e.preventDefault(); otpId = null; renderLogin(mode); };
-  // the password box only signs in: new accounts start with an emailed code or Google/Apple/Discord, and a password
+  // the password box only signs in: new accounts start with an emailed code or Google/Apple/Discord/Twitch, and a password
   // is added afterwards under Account (#45: a password sign-up would show whether an address already has an account)
   // Forgot your password? Sign in with an emailed code instead; the home page then asks for a new password
   // (the pw-reset flag in this tab makes pwPrompt say "Choose a new password")
@@ -646,9 +646,9 @@ function pwPrompt(me) {
 }
 // ── Account tab ────────────────────────────────────────────────────────────────────────────────────────────
 // How a sign-in happened (signins.method), and when: "11 Nov 2026, 16:20" in this device's time zone.
-const SIGNIN_WAY = { password: '{{plain:home.account.signinPassword}}', code: '{{plain:home.account.signinCode}}', google: 'Google', apple: 'Apple', discord: 'Discord', other: '{{plain:home.account.signinOther}}' };
+const SIGNIN_WAY = { password: '{{plain:home.account.signinPassword}}', code: '{{plain:home.account.signinCode}}', google: 'Google', apple: 'Apple', discord: 'Discord', twitch: 'Twitch', other: '{{plain:home.account.signinOther}}' };
 const signinWhen = iso => { const d = new Date(String(iso || '').replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
-// Account tab → Sign-in & security: change email · set, change or remove the password · the Google / Apple / Discord
+// Account tab → Sign-in & security: change email · set, change or remove the password · the Google / Apple / Discord / Twitch
 // logins linked to this account, each with Remove (security audit 1 Nov 2026: a login someone attached from a
 // borrowed phone could not be seen or removed before) · sign out on other devices
 const secCard = me => `<section class="card sec">${secH('🛡️', '{{home.account.signInSecurity}}')}
@@ -1060,7 +1060,7 @@ function drawLists(list, me) {
     const b = e.target.closest('[data-v]'); if (!b) return;
     if (b.getAttribute('aria-disabled') === 'true' || b.getAttribute('aria-pressed') === 'true') { m.open = false; return; }
     const v = b.dataset.v, was = m.querySelector('[aria-pressed="true"]');
-    try { await pb.collection('characters').update(m.dataset.vis, { visibility: v }); }
+    try { await updateChar(m.dataset.vis, { visibility: v }); }
     catch (_) { msg('{{plain:home.list.couldnTChangeWho}}', true); return; }
     if (was) was.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-pressed', 'true');
     m.querySelector('summary .vissym').textContent = VIS_ICO[v]; m.querySelector('summary .vislbl').textContent = b.querySelector('.visname').textContent;
@@ -1075,9 +1075,22 @@ document.addEventListener('keydown', e => { if (e.key !== 'Escape') return;
   const d = document.querySelector('details.vismenu[open]'); if (d) { d.open = false; d.querySelector('summary').focus(); } });
 // Your list's tools: ⭐ playing now, move up/down, archive, remove (with a confirm that says what goes and what
 // stays). Each change saves the character record and redraws the lists.
+// updateChar: one character save from the home page (pin, archive, sharing, order). Over the account's 200 saves a
+// minute (a 429, server/pb_hooks/_limits.pb.js) it says so and tries once more after that minute (#147, #87 review).
+async function updateChar(id, data) {
+  try { return await pb.collection('characters').update(id, data); }
+  catch (e) {
+    if (!e || e.status !== 429) throw e;
+    msg('{{plain:home.list.manySavesWait}}');
+    await new Promise(ok => setTimeout(ok, 60000));
+    const r = await pb.collection('characters').update(id, data);
+    msg('');   // the wait line ends in "…", so it would stay up after the save landed (review of #147)
+    return r;
+  }
+}
 function bindListTools(active) {
   // update one character, then show `done` (if any) and reload the lists
-  const save = async (id, data, done) => { try { await pb.collection('characters').update(id, data); if (done) msg(done); loadLists(); } catch (e) { msg('{{plain:home.list.couldnTSaveThat}}', true); } };
+  const save = async (id, data, done) => { try { await updateChar(id, data); if (done) msg(done); loadLists(); } catch (e) { msg('{{plain:home.list.couldnTSaveThat}}', true); } };
   document.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => save(b.dataset.pin, { pinned: b.getAttribute('aria-pressed') !== 'true' }));
   document.querySelectorAll('[data-arch]').forEach(b => b.onclick = () => { const c = active.find(x => x.id === b.dataset.arch);
     save(b.dataset.arch, c ? { archived: true, pinned: false } : { archived: false }, c ? '{{home.list.archivedItSUnder}}' : '{{home.list.backInYourList}}'); });
@@ -1086,7 +1099,7 @@ function bindListTools(active) {
     const ids = active.map(c => c.id), i = ids.indexOf(b.dataset.move), j = i + +b.dataset.d;
     if (i < 0 || j < 0 || j >= ids.length) return;
     [ids[i], ids[j]] = [ids[j], ids[i]];
-    try { await Promise.all(ids.map((id, k) => (active.find(c => c.id === id).sort !== k + 1) ? pb.collection('characters').update(id, { sort: k + 1 }) : null)); loadLists(); }
+    try { await Promise.all(ids.map((id, k) => (active.find(c => c.id === id).sort !== k + 1) ? updateChar(id, { sort: k + 1 }) : null)); loadLists(); }
     catch (e) { msg('{{plain:home.list.couldnTSaveThe}}', true); }
   });
   document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
@@ -1259,7 +1272,7 @@ async function startClaim(id, boxId) {
           box.innerHTML = '<p role="status">{{home.list.verifiedShared}}</p><div class="row btnrow"><button class="btn" data-undo>{{home.list.undo}}</button><button class="btn primary" data-ok>{{home.list.close}}</button></div>';
           box.querySelector('[data-ok]').onclick = () => { box.hidden = true; loadLists(); };
           box.querySelector('[data-undo]').onclick = async () => {
-            try { await pb.collection('characters').update(id, { visibility: r.was }); msg('{{plain:home.list.undone}}'); } catch (_) { msg('{{plain:home.list.couldnTChangeWho}}', true); }
+            try { await updateChar(id, { visibility: r.was }); msg('{{plain:home.list.undone}}'); } catch (_) { msg('{{plain:home.list.couldnTChangeWho}}', true); }
             box.hidden = true; loadLists(); };
           return;   // the lists are drawn again on Close or Undo (a redraw now would take this box away)
         }
