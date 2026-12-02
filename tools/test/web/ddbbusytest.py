@@ -25,6 +25,7 @@ CHAR = open(os.path.join(ROOT, 'tools/test/fixtures/ddb/900000002.json'), 'rb').
 import functools
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import check, all_ok, _su   # the shared test helpers (#534)
 import _http
+_http.B = B   # its own server, not the one under test
 req = functools.partial(_http.req, timeout=120)
 # ── the stand-in D&D Beyond ──
 lock, now_, peak, seen = threading.Lock(), [0], [0], [0]

@@ -12,19 +12,30 @@
 # The 429 for many signed-out reads is in limits.py (it needs the limits on). No D&D Beyond fetch from a signed-out
 # sheet: e2e-publicsheet.js watches the browser. Accounts made by the test superuser (REVIEW.md R11).
 # Run against a fresh local server: python3 tools/test/web/publicsharetest.py [server URL], or bash tools/verify.sh publicsharetest
-import os, re, sys, uuid, urllib.error, urllib.parse, urllib.request
-import functools
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import _su, check, all_ok   # the shared test helpers (#534)
-import _http
-req = functools.partial(_http.req, hdrs=True)
+import json, os, re, sys, uuid, urllib.error, urllib.parse, urllib.request
+B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 RUN = uuid.uuid4().hex[:5]
 q = urllib.parse.quote
 DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'dist', 'web')
 
+def req(method, path, body=None, tok=None):
+    h = {'content-type': 'application/json', **({'Authorization': tok} if tok else {})}
+    r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None, headers=h)
+    try:
+        with urllib.request.urlopen(r, timeout=60) as f: s, b, hd = f.status, f.read(), f.headers
+    except urllib.error.HTTPError as e: s, b, hd = e.code, e.read(), e.headers
+    try: return s, json.loads(b or b'null'), hd
+    except ValueError: return s, b.decode('utf8', 'replace'), hd
+def _su(_c={}):
+    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+    return _c['tok']
 def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
     n = 'ps' + n + RUN
     req('POST', '/api/collections/users/records', {'email': n + '@example.test', 'password': 'Passw0rd-' + n, 'passwordConfirm': 'Passw0rd-' + n}, _su())
     s, d, _ = req('POST', '/api/collections/users/auth-with-password', {'identity': n + '@example.test', 'password': 'Passw0rd-' + n}); return d['token'], d['record']['id']
+ok = True
+def check(name, cond, got=None):
+    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ') + name + ('' if cond or got is None else '  → ' + json.dumps(got, default=str)[:300]))
 IN_C, IN_C2, NO_CAMP = 900000001, 900000002, 900000003   # saved D&D Beyond answers: the first two share one campaign
 
 def char(who, ddb, vis, verified=False):   # a character with its tracker and an own-scope note
@@ -101,4 +112,4 @@ served = ['/' + os.path.relpath(os.path.join(d, f), DIST).replace(os.sep, '/') f
 blocked = [p for p in served if not allowed(p)]
 check('…and no file the site serves (%d in dist/web)' % len(served), served and not blocked, blocked[:10])
 check('…nor the public pages', all(allowed(p) for p in ('/', '/help', '/legal', '/map', '/try')))
-print('publicsharetest ' + ('OK' if all_ok() else 'FAILED')); sys.exit(0 if all_ok() else 1)
+print('publicsharetest ' + ('OK' if ok else 'FAILED')); sys.exit(0 if ok else 1)

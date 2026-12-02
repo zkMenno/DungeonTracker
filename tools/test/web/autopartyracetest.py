@@ -13,6 +13,8 @@ PORT, SPORT, DDB = 8093, 8099, 900000001   # 900000001: a sheet in a campaign (S
 B = 'http://127.0.0.1:%d' % PORT
 BASE = json.load(open(os.path.join(ROOT, 'tools/test/fixtures/ddb/%d.json' % DDB)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, check, all_ok, _su   # the shared test helpers (#534)
+import _http
+_http.B = B   # its own server, not the one under test
 # ── the stand-in D&D Beyond: the sheet with the verify code in its Notes, answered after `slow` seconds ──
 code, slow, asked = [''], [0.0], threading.Event()
 class StandIn(BaseHTTPRequestHandler):
