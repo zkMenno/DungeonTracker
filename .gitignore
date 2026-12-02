@@ -1,6 +1,7 @@
 # Built output (tools/build.js makes it) and installed packages
 dist/
-node_modules/
+# no trailing slash: covers a symlink too, not only a folder (#570)
+node_modules
 
 # Server state, never in git: live database, local test data
 pb_data/
