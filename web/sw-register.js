@@ -381,22 +381,26 @@ window.popup = (el, onClose) => {
 
 // ── Follow one record live (#525: written five times in sheet-boot.js and dm.js) ──────────────────────────────
 // follow(pb, collection, id, o) → stop(). o.on(e): each realtime event; o.read(alive): reads the record now (its
-// promise resolves false when the read failed), at the start (not when o.have: it came with the page a moment ago),
+// promise resolves false when the read failed), at the start once the subscription is live (#528: read first and a
+// change landing between that read and the subscription was missed until the next reconnect, e.g. a roll to the DM
+// right after the sheet opened; not when o.have: it came with the page a moment ago),
 // after a first subscribe that needed retries, and after every reconnect, since PocketBase resubscribes by itself but
 // misses what happened meanwhile. Not on the first connect, unless the start read failed: the SDK calls PB_CONNECT
 // listeners then too, which read everything twice on open (a page opened offline still reads then).
 // alive() is false once stopped (an answer that comes back later is dropped). o.fields: only those fields in the
 // events. A first subscribe that fails (a flaky connection) is tried again after 1, 2, 4… s, six times (about a minute).
+// <follow>
 window.follow = (pb, coll, id, o) => {
   let live = true, tries = 0, un = null, first = !pb.realtime.isConnected;   // first: the coming connect is the start
   const alive = () => live, read = () => (live ? Promise.resolve(o.read(alive)) : Promise.resolve());
   const sub = () => pb.collection(coll).subscribe(id, e => { if (live) o.on(e); }, o.fields ? { fields: o.fields } : undefined)
     .then(f => { if (live) { un = f; if (tries) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
-  const start = o.have ? Promise.resolve() : read();   // the start read (its answer, false when it failed)
-  sub();
+  const subbed = sub();   // settles once subscribed, or once the first try failed (its retries go on by themselves)
+  const start = o.have ? Promise.resolve() : subbed.then(read);   // the start read (its answer, false when it failed)
   const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (!first) return read(); first = false; start.then(ok => { if (ok === false) read(); }); }).catch(() => null);
   return () => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); };
 };
+// </follow>
 
 // ── Add to home screen (an icon for the site, no app store) ──────────────────────────────────────────────────────
 // Chrome, Edge and Samsung Internet offer their own install box once the site qualifies (web/manifest.webmanifest,
