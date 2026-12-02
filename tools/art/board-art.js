@@ -3,7 +3,9 @@
 // squares from data/art/dm-library.json. One list for both sides: the server's sticker check (scenes_utils.js
 // stickerKey) and the board's Stickers panel (tools/build.js copies the file to /board-art.js), so a sticker the
 // panel offers is one the server takes, and nothing outside /art/tokens/ can be named.
-// Run after adding or renaming art: node tools/art/board-art.js (tools/test/board-scenes.js fails when it's stale).
+// Run after adding art: node tools/art/board-art.js (tools/test/board-scenes.js fails when it's stale).
+// Never rename or drop an id: a key the list no longer has is dropped from every board and scene at its next save
+// (scenes_utils.js cleanStickers). Add a new id instead and leave the old picture in place.
 const fs = require('fs'), path = require('path');
 const R = p => path.join(__dirname, '..', '..', p);
 const lib = JSON.parse(fs.readFileSync(R('data/art/dm-library.json'), 'utf8'));

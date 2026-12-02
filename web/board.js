@@ -906,8 +906,8 @@
   }
   // monster art (#538 job 5, Menno 1 Dec): a painted 256 px token per book monster (web/art/tokens/enemies/, from the
   // art/monster-tokens-webp branch; the 1024 px originals live in zkMenno/DungeonTracker-art), keyed like the icons
-  // above. The index loads once, the first time an enemy has an id; each picture loads when drawn and the service
-  // worker keeps it after its first use (never in the shell). Pick order: the DM's own picture, this art, the drawn
+  // above. The index loads once, the first time an enemy has an id; each picture loads when drawn and the browser's
+  // own cache keeps it (art/ is never in the service worker's files, #562). Pick order: the DM's own picture, this art, the drawn
   // icon, the type icon (a picture that fails to load falls back to the icons: drawToken's dataset.bad).
   let artIdx = null, artWait = null;
   function monsterArt(id) {
