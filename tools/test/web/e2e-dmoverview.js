@@ -89,6 +89,14 @@ const B = watch.B;
   const so = await call(stranger, '/api/board/open', { table: tid });
   ok('R5: an account not at the table: the same 404 as before', so.s === 404, so.s);
 
+  // #569: Corwin's player sets his sheet to Only me. The board's seat then holds only his name (#369), so the Overview
+  // says his sheet isn't shared instead of a made-up "0 of 1 HP" with an empty bar
+  await h.evaluate(async () => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token; await fetch('/api/collections/characters/records/' + window.SHEET.character.id, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: tk }, body: JSON.stringify({ visibility: 'private' }) }); });
+  await d.waitForFunction(() => { const r = [...document.querySelectorAll('#dmoparty .dmoprow')].find(x => /Corwin/.test(x.textContent)); return r && /isn.t shared/.test(r.textContent); }, null, { timeout: 8000 }).catch(() => {});
+  const rp = await rowOf('Corwin');
+  ok('#569: an Only me sheet\'s row says it isn\'t shared, with no HP numbers or bar', rp && /isn.t shared/.test(rp) && !/ of \d+ HP/.test(rp) && await d.evaluate(() => { const r = [...document.querySelectorAll('#dmoparty .dmoprow')].find(x => /Corwin/.test(x.textContent)); return !r.querySelector('.dmopbar'); }), rp);
+  await d.screenshot({ path: watch.shot('dmoverview-private-1280-dark.png') });
+
   for (const [n, p] of [['Pip', a], ['Corwin', h], ['DM', d], ['stranger', stranger]]) ok(n + ': no page errors or CSP blocks', !p.errs.length, p.errs);
   await b.close();
 })().catch(e => { console.error('ERR', e.message); process.exit(1); });
