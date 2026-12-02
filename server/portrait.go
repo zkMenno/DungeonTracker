@@ -354,12 +354,12 @@ func uploadPortrait(e *core.RequestEvent) error {
 		return e.Error(http.StatusTooManyRequests, serverTexts["portraitBusy"], nil)
 	}
 	defer leave()
-	// a place in the line, or "busy" at once
-	done, err := bodyFirst(e, 20 * time.Second) // the whole body before a place in the line (#227)
+	done, err := bodyFirst(e, 20*time.Second) // the whole body before a place in the line (#227)
 	defer done()
 	if err != nil {
 		return err
 	}
+	// a place in the line, or "busy" at once
 	select {
 	case portraitLine <- struct{}{}:
 		defer func() { <-portraitLine }()
@@ -575,9 +575,9 @@ func joinLine(user, ip string) (leave func(), ok bool) {
 
 // uploadBudget: upload bodies held in memory while they arrive, before their place in portraitLine, all together
 // (#227). joinLine lets an account and an address have one upload at a time and dtBodyLimit caps each at 10 MB, so
-// filling it takes ten senders on separate addresses at full size; past it an upload is "busy" at once. Kept apart
+// filling it takes seven senders on separate addresses at full size; past it an upload is "busy" at once. Kept apart
 // from the JS gate's bodyBudget, so slow uploads never make sheet saves busy. A variable only for the tests.
-var uploadBudget int64 = 96 << 20
+var uploadBudget int64 = 64 << 20
 
 // uploadBytes: the upload body bytes counted against uploadBudget right now.
 var uploadBytes atomic.Int64
