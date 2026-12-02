@@ -4,7 +4,10 @@
 // Down: rows logged as "twitch" become "other" again, then the choice goes.
 migrate((app) => {
   const col = app.findCollectionByNameOrId("signins"), f = col.fields.getByName("method");
-  if (!f.values.includes("twitch")) { f.values = ["password", "code", "google", "apple", "discord", "twitch", "other"]; app.save(col); }
+  if (f.values.includes("twitch")) return;
+  const i = f.values.indexOf("other");   // before "other", every other choice kept as it is
+  f.values = i < 0 ? [...f.values, "twitch"] : [...f.values.slice(0, i), "twitch", ...f.values.slice(i)];
+  app.save(col);
 }, (app) => {
   app.db().newQuery("UPDATE signins SET method = 'other' WHERE method = 'twitch'").execute();
   const col = app.findCollectionByNameOrId("signins"), f = col.fields.getByName("method");
