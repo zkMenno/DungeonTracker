@@ -1,11 +1,28 @@
 # robots.txt for DungeonTracker.com (Menno, 27 Nov 2026; QA report 26 Nov, #20: this answered with the 404 page).
 # Every crawler may read every page, search engines and AI crawlers alike (GPTBot, ClaudeBot, Bingbot, Bravebot…;
-# Menno, 27 Nov 2026, #433); the private ones (sheets in play, the DM screen, boards, tablets, admin) carry
-# their own <meta name="robots" content="noindex">, which a crawler can only see if it may fetch them, so they are not
-# blocked here. Only the API and the server dashboard are off limits. Staging never serves this file: the server answers
-# "Disallow: /" there (server/pocketbase-main.go, #433), and Caddy adds an X-Robots-Tag noindex header (AppInfra). The public pages are listed in /sitemap.xml.
+# Menno, 27 Nov 2026, #433); the private ones (the DM screen, boards, tablets, admin) carry their own
+# <meta name="robots" content="noindex">, which a crawler can only see if it may fetch them, so they are not blocked
+# here. Off limits: the API, the server dashboard and sheet links. Sheet links (/<username>/<D&D Beyond id>) are
+# disallowed since Public sheets open without signing in (#548, Menno 1 Dec 2026); they also send an X-Robots-Tag
+# noindex header and the meta tag. Search engines read * as "anything", so "/*/0" … "/*/9" is any second part that
+# starts with a digit; the only files like that are allowed again below.
+# shortcut: a new public folder holding files whose names start with a digit needs its own Allow line
+# (tools/test/web/publicsharetest.py lists any it finds).
+# Staging never serves this file: the server answers "Disallow: /" there (server/pocketbase-main.go, #433), and Caddy
+# adds an X-Robots-Tag noindex header (AppInfra). The public pages are listed in /sitemap.xml.
 User-agent: *
 Disallow: /api/
 Disallow: /_/
+Disallow: /*/0
+Disallow: /*/1
+Disallow: /*/2
+Disallow: /*/3
+Disallow: /*/4
+Disallow: /*/5
+Disallow: /*/6
+Disallow: /*/7
+Disallow: /*/8
+Disallow: /*/9
+Allow: /licences/
 
 Sitemap: https://dungeontracker.com/sitemap.xml
