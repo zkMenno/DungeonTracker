@@ -24,6 +24,20 @@ const B = watch.B;
   ok('the legal page has its sections, folding open', (await p.$$eval('.legal details', d => d.length)) >= 6 && /Hetzner/.test(await p.textContent('.legal')));
   ok('it names the EU hosting and the SRD 5.2 licence', /Falkenstein, Germany/.test(await p.textContent('.legal')) && /Creative\s+Commons Attribution 4\.0/.test(await p.textContent('.legal')));
   ok('every {{placeholder}} is filled in', !/\{\{/.test(await p.content()));
+  // #565: "What is stored" is one block per thing kept, each with Why and How long (no table); phones get no side menu
+  const blocks = await p.$$eval('#stored .legalitem', l => l.map(b => ({ h: b.querySelector('h3') && b.querySelector('h3').textContent, sub: [...b.querySelectorAll('h4')].map(h => h.textContent) })));
+  ok('#565 what is stored: 16 blocks, each titled with Why and How long, no table', blocks.length === 16 && blocks.every(b => b.h && b.sub.join() === 'Why,How long') && !(await p.$('.legal table')), blocks);
+  ok('#565 phone (390 px): no side menu', !(await p.isVisible('.legalside')));
+  { const w = await ctx.newPage(); await w.setViewportSize({ width: 1280, height: 900 }); await w.goto(B + '/legal.html');
+    const box = await w.evaluate(() => { const s = document.querySelector('.legalside').getBoundingClientRect(), c = document.querySelector('.legal').getBoundingClientRect(), m = document.querySelector('.legalmain').getBoundingClientRect();
+      return { side: s.width > 0 && s.right <= c.left, links: document.querySelectorAll('.legalside a').length, main: Math.round(m.width) }; });
+    ok('#565 wide (1280 px): the side menu sits left of the text, one link per section, the page as wide as the sheet', box.side && box.links === (await w.$$eval('.legal details', d => d.length)) && box.main >= 1200, box);
+    await w.click('.legalside a[href="#rights"]'); await w.waitForFunction(() => document.getElementById('rights').open && (document.querySelector('.legalside a[aria-current]') || {}).hash === '#rights' && Math.abs(document.getElementById('rights').getBoundingClientRect().top) < 120).catch(() => {});
+    const r = await w.evaluate(() => ({ open: document.getElementById('rights').open, top: Math.round(document.getElementById('rights').getBoundingClientRect().top), lit: (document.querySelector('.legalside a[aria-current]') || {}).hash, hash: location.hash }));
+    ok('#565 a menu link opens its section, scrolls to it and lights it', r.open && r.top >= 0 && r.top < 120 && r.lit === '#rights' && r.hash === '#rights', r);
+    await w.goto(B + '/legal.html#credits'); await w.waitForFunction(() => document.getElementById('credits').open).catch(() => {});
+    ok('#565 an address ending in #credits opens Credits', await w.evaluate(() => document.getElementById('credits').open));
+    await w.close(); }
   // visit statistics: named on the page, with a switch (Umami's own localStorage "umami.disabled")
   ok('the page names the visit statistics (Umami, own server, no cookies, 13 months)', /Umami/.test(await p.textContent('.legal')) && /13 months/.test(await p.textContent('.legal')));
   ok('visit statistics on the legal page: "/legal"', await p.evaluate(() => window.__sent && window.__sent.url === '/legal'));
