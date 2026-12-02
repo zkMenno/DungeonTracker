@@ -18,6 +18,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.click('[data-act="additem"]'); await p.waitForSelector('#itq'); await p.fill('#itq', 'crowbar'); await p.click('.irow[data-n="Crowbar"]'); await p.click('[data-i="add"]');
   await p.waitForTimeout(1500);
   ok('item list loads from items.json and Crowbar is added', await p.evaluate(() => ADDED.some(a => a.inv.name === 'Crowbar')));
+  { const names = await p.evaluate(async () => (await (await fetch('/items.json')).json()).items.map(i => i.n));
+    ok('…and the list has the SRD 5.2 tack, vehicles and Spell Scrolls of levels 2 to 9 (#506)', ['Saddle, Military', 'Wagon', 'Galley', 'Airship', 'Spell Scroll, Level 2', 'Spell Scroll, Level 9'].every(n => names.includes(n))); }
   const q = await dev();
   ok('another device shows the Crowbar', await q.evaluate(() => ADDED.some(a => a.inv.name === 'Crowbar') && DATA.inventory.some(i => i.name === 'Crowbar')));
   ok('the server copy of the character data stays as D&D Beyond has it', await q.evaluate(async () => { const c = await window.SHEET.pb.collection('characters').getOne(window.SHEET.character.id); return !c.data.inventory.some(i => i.added); }));

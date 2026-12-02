@@ -98,6 +98,39 @@ for x in M:
 out = [i for i in out if i['n'] != 'Potions of Healing']
 for n, rar, dice in [('Potion of Greater Healing','Uncommon','4d4 + 4'),('Potion of Superior Healing','Rare','8d4 + 8'),('Potion of Supreme Healing','Very Rare','10d4 + 20')]:
     out.append({'n': n, 'k': 'potion', 'magic': 1, 'rar': rar, 'w': 0.5, 'd': 'As a Bonus Action, drink it or give it to a creature within 5 feet: it regains '+dice+' Hit Points.'})
+# SRD 5.2.1 items the API leaves out (#506; tables checked against two independent SRD 5.2.1 text editions, 2 Dec 2026):
+# the "Tack, Harness, and Drawn Vehicles" and "Airborne and Waterborne Vehicles" tables (Equipment chapter; feed and
+# stabling are services, and barding is any armour at 4× the cost and 2× the weight, so neither is an item here), and
+# Spell Scrolls of levels 2–9 (Spell Scroll table: rarity, save DC, attack bonus; value = twice the scribing cost in
+# the Spell Scroll Costs table, as the Magic Item Rarities and Values table says). Cantrip and Level 1 come from the API.
+for n, w, c, d in [
+    ('Carriage', 600, '100 gp', 'A drawn vehicle with an enclosed seat for passengers, pulled by draft animals.'),
+    ('Cart', 200, '15 gp', 'A light two-wheeled drawn vehicle, pulled by a draft animal.'),
+    ('Chariot', 100, '250 gp', 'A light, fast drawn vehicle for a driver and a fighter, pulled by horses.'),
+    ('Saddle, Exotic', 40, '60 gp', 'Comes with a bit, a bridle, reins and the rest needed to use it. An Exotic Saddle is required for riding an aquatic or a flying mount.'),
+    ('Saddle, Military', 30, '20 gp', 'Comes with a bit, a bridle, reins and the rest needed to use it. You have Advantage on any ability check you make to remain mounted.'),
+    ('Saddle, Riding', 25, '10 gp', 'Comes with a bit, a bridle, reins and the rest needed to use it.'),
+    ('Sled', 300, '20 gp', 'A drawn vehicle on runners for snow and ice, pulled by draft animals.'),
+    ('Wagon', 400, '35 gp', 'A heavy four-wheeled drawn vehicle for goods, pulled by draft animals.'),
+]:
+    out.append({'n': n, 'c': c, 'w': w, 'k': 'gear', 'd': d})
+for n, c, spd, crew, pas, cargo, ac, hp, dt, kind in [
+    ('Airship', '40000 gp', '8', 10, 20, '1 ton', 13, 300, 0, 'Airborne'),
+    ('Galley', '30000 gp', '4', 80, 0, '150 tons', 15, 500, 20, 'Waterborne'),
+    ('Keelboat', '3000 gp', '1', 1, 6, 'half a ton', 15, 100, 10, 'Waterborne (lakes and rivers)'),
+    ('Longship', '10000 gp', '3', 40, 150, '10 tons', 15, 300, 15, 'Waterborne'),
+    ('Rowboat', '50 gp', '1.5', 1, 3, '', 11, 50, 0, 'Waterborne (lakes and rivers; can be carried, 100 pounds)'),
+    ('Sailing Ship', '10000 gp', '2', 20, 20, '100 tons', 15, 300, 15, 'Waterborne'),
+    ('Warship', '25000 gp', '2.5', 60, 60, '200 tons', 15, 500, 20, 'Waterborne'),
+]:
+    d = kind + ' vehicle. Speed ' + spd + ' miles an hour; crew ' + str(crew) + ('; passengers ' + str(pas) if pas else '') \
+        + ('; cargo ' + cargo if cargo else '') + '; AC ' + str(ac) + '; ' + str(hp) + ' Hit Points' + ('; Damage Threshold ' + str(dt) if dt else '') + '.' \
+        + (' Needs a crew of skilled hirelings.' if crew > 1 else '')
+    out.append({'n': n, 'c': c, 'k': 'gear', 'd': d} | ({'w': 100} if n == 'Rowboat' else {}))
+for lvl, rar, dc, atk, c in [(2,'Uncommon',13,5,'200 gp'),(3,'Uncommon',15,7,'300 gp'),(4,'Rare',15,7,'2000 gp'),(5,'Rare',17,9,'3000 gp'),
+                             (6,'Very Rare',17,9,'20000 gp'),(7,'Very Rare',18,10,'25000 gp'),(8,'Very Rare',18,10,'30000 gp'),(9,'Legendary',19,11,'100000 gp')]:
+    out.append({'n': 'Spell Scroll, Level %d' % lvl, 'c': c, 'w': 0, 'k': 'gear', 'magic': 1, 'rar': rar,
+                'd': "A *Spell Scroll* (Level %d) bears the words of a level %d spell, chosen by the scroll's creator. If the spell is on your spell list, you can read the scroll and cast it using its normal casting time and without Material components. If it's of a higher level than you can normally cast, make an ability check with your spellcasting ability (DC %d); on a failure the spell disappears from the scroll. If the spell requires a saving throw or an attack roll, the save DC is %d and the attack bonus is +%d. The scroll crumbles to dust once the spell is cast." % (lvl, lvl, 10 + lvl, dc, atk)})
 # ── Write ───────────────────────────────────────────────────────────────────────────────────────────────────
 out.sort(key=lambda i: i['n'].lower())
 json.dump({'v': 1, 'source': 'System Reference Document 5.2, Wizards of the Coast LLC, CC-BY-4.0 (via 5e-bits dnd5eapi.co)', 'items': out},
