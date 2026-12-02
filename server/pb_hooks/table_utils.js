@@ -780,7 +780,7 @@ module.exports.recheckAccess = function recheckAccess(opts) {
   const gone = err => { const m = String(err && (err.message || err)); return m.indexOf("{{plain:server.ddb.thisCharacterSheetIsn}}") >= 0 || m.indexOf("{{plain:server.ddb.dndBeyondCanT}}") >= 0; };
   // ends the DM that was checked, not one proven since (the reads before can take seconds)
   const endDm = t => $app.runInTransaction(tx => { const T = tx.findRecordById("tables", t.id); if (!self.sameDmProof(T, t)) return;
-    T.set("dm", ""); T.set("dm_ddb_user", 0); T.set("dm_how", ""); T.set("dm_checked", ""); T.set("turns", null); tx.save(T); self.clearDmFeed(id, tx); self.dropFoes(id, tx); });
+    T.set("dm", ""); T.set("dm_ddb_user", 0); T.set("dm_how", ""); T.set("dm_checked", ""); T.set("turns", null); tx.save(T); self.clearDmFeed(t.id, tx); self.dropFoes(t.id, tx); });
   const unreadable = [];
   let first = true;
   const step = () => { if (!first && pause) sleep(pause); first = false; return Date.now() - t0 < budget; };
