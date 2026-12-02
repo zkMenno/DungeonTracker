@@ -1103,7 +1103,8 @@ body:not(.front) main h2{font-size:1.25rem}
 @media (hover:hover) and (pointer:fine){ .hometabs button:hover{color:var(--ink);border-color:var(--brass)} }
 .hometabs button:active{transform:scale(.97)}
 .hometabs button[aria-selected="true"]{background:var(--brass);color:var(--bg);border-color:var(--brass)}
-.htab{display:grid;gap:12px} .htab[hidden]{display:none}
+.htab{display:grid;gap:var(--space-section)} .htab[hidden]{display:none}   /* the room between cards: one token (#578) */
+.htab .card > .sech{margin-bottom:16px}   /* a section's title has room under it: the link box sat right below "Add a character" (#578) */
 @media (max-width:520px){ .hometabs{border-radius:16px} .hometabs button{flex:1 1 40%;padding:8px 12px;font-size:.875rem} }
 /* The side menu (Menno, 2 Dec, #566): from 1100 px the home page's four tabs are a list down the left, sticky, the open
    one lit, looking like Help's .helpside; the cards take the rest of the sheet-wide page. The DM screen's .dmtabs
@@ -1689,7 +1690,9 @@ details.dmbecome:not([open]){gap:0}
 /* ── Campaigns tab (#321; web/index.js drawCampaigns): a card per D&D Beyond campaign, Refresh, the join box ── */
 .campheadrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .campheadrow .sech{margin:0;min-width:0}
-.campheadrow .btn{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px}
+.campheadrow .btn{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;margin-block:-7px}
+/* -7px above and below: the 44 px Refresh button no longer makes the row taller than its title, so "Your campaigns"
+   starts at the same height as every other tab's first title (#578; e2e-accountux checks it) */
 .camps{display:grid;gap:inherit}
 .campcard .sech{overflow-wrap:anywhere;min-width:0}
 .campcard.camphi{border-color:var(--brass)}   /* the card the join box pointed at (no motion: a colour that stays) */

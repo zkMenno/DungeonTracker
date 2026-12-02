@@ -76,3 +76,7 @@
    mirrors the curves in EASE (§4) for element.animate(). */
 html{--ease-out:cubic-bezier(.23,1,.32,1);--ease-in-out:cubic-bezier(.77,0,.175,1);--ease-drawer:cubic-bezier(.32,.72,0,1);
   --t-press:120ms;--t-small:160ms;--t-menu:200ms;--t-sheet:280ms}
+/* ── Spacing token (DESIGN.md §2; #578, Menno 2 Dec: "whitespace is important") ─────────────────────────────────
+   --space-section: the room between the cards of a page (the signed-in tabs, the staff dashboard). One value, so
+   every tab breathes the same. */
+html{--space-section:20px}
