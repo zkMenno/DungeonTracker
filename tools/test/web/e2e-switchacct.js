@@ -4,10 +4,10 @@
 // Two invented accounts made by the superuser: A runs a table, B has none.
 // Run: node tools/test/web/e2e-switchacct.js [server URL] (a fresh local server: tools/verify.sh e2e-switchacct).
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
   // Prints PASS/FAIL for one check (with the detail on a failure) and marks the run failed if it didn't pass.
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const api = async (method, path, body, tok) => { const r = await fetch(B + path, { method, headers: { 'content-type': 'application/json', ...(tok ? { Authorization: tok } : {}) }, body: body ? JSON.stringify(body) : undefined });
     return [r.status, await r.json().catch(() => null)]; };
   const su = (await api('POST', '/api/collections/_superusers/auth-with-password', { identity: 'admin@example.test', password: 'TestPass-12345' }))[1].token;

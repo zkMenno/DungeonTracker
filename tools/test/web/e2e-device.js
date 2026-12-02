@@ -8,9 +8,9 @@
 // Run: node tools/test/web/e2e-device.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh, with fixtures). Invented account device@example.test, deleted at the end.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d).slice(0, 400))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const su = (await (await fetch(B + '/api/collections/_superusers/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ identity: 'admin@example.test', password: 'TestPass-12345' }) })).json()).token;
   const api = async (method, path) => { const r = await fetch(B + path, { method, headers: { Authorization: su } }); try { return await r.json(); } catch (_) { return {}; } };

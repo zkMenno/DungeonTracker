@@ -9,27 +9,8 @@
 # (in the app only the DM claim route in table.pb.js sets it). Own accounts (dmr*): runs on the same fresh database
 # as the other server tests.
 # Run: python3 tools/test/web/dmreadtest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
-import json, urllib.request, urllib.error, urllib.parse, sys
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
-# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None,
-        headers={'content-type':'application/json', **({'Authorization':tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
-# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-# Signs up <n>@example.test and signs in: (token, user id).
-def user(n):
-    req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, _su())
-    s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-# Prints PASS/FAIL for one check and remembers a failure.
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got)[:300]))
+import os, urllib.request, urllib.error, urllib.parse, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, user, check, all_ok   # the shared test helpers (#534)
 SU = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})[1]['token']
 q = lambda f: '?perPage=500'+('&filter='+urllib.parse.quote(f) if f else '')
 mk = lambda tok, owner, ddb, vis: req('POST','/api/collections/characters/records',{'ddb_id':ddb,'owner':owner,'pack':'bare','data':{'id':ddb},'visibility':vis},tok)[1]
@@ -86,10 +67,11 @@ def stray(tok):
             if not shared(c): bad.append((coll, x['id']))
     return bad
 
-# What any signed-in stranger can read: only the Public sheet, its tracker and its log, each opened by its id (the link),
-# never found by a list. "Nothing new" below means exactly this.
+# What any signed-in stranger can read: only the Public sheet and its tracker, each opened by its id (the link), never
+# found by a list, and never its log (#548, Menno 1 Dec 2026: a Public sheet's notes stay hidden). "Nothing new" below
+# means exactly this.
 NONE = reads(to)
-check('a stranger reads only the Public sheet, by its link', NONE=={'list':set(),'view':{'P'},'play':{'P'},'playlist':set(),'own':{'P'},'party':set(),'notelist':set()}, {k:sorted(v) for k,v in NONE.items()})
+check('a stranger reads only the Public sheet, by its link', NONE=={'list':set(),'view':{'P'},'play':{'P'},'playlist':set(),'own':set(),'party':set(),'notelist':set()}, {k:sorted(v) for k,v in NONE.items()})
 
 # ── The DM of another campaign (the one-alias rule) ─────────────────────────────────────
 r = reads(td); check('the DM of campaign Y gets nothing new in C1, though C1 has a table and dmrd is a campaign DM', r==NONE, {k:sorted(v) for k,v in r.items()})
@@ -138,11 +120,12 @@ req('PATCH','/api/collections/characters/records/'+A['id'],{'visibility':'privat
 r = reads(td); check('set to Private, the sheet closes to the DM (tracker and log too)', 'A' not in r['view'] and 'A' not in r['play'] and 'A' not in r['own'] and A['id'] not in r['list'] and r['party']=={'A','X'}, {k:sorted(v) for k,v in r.items()})
 req('PATCH','/api/collections/characters/records/'+P['id'],{'verified':False},SU)
 r = reads(td); check('an unverified sheet is no longer listed to the DM (only its public link still opens it, as for anyone)', P['id'] not in r['list'] and play['P'] not in r['playlist'] and own['P'] not in r['notelist'], {k:sorted(v) for k,v in r.items()})
-s,_ = req('GET','/api/collections/characters/records/'+P['id']); check('signed out: nothing', s in (403,404))
+s,_ = req('GET','/api/collections/characters/records/'+P['id']); s2,_ = req('GET','/api/collections/characters/records/'+A['id'])
+check('signed out: only the Public sheet, by its link (#548); the Private one stays closed', s == 200 and s2 in (403,404), [s, s2])
 
 # ── Leave the shared campaign as found ─────────────────────────────────────────────
 # Saltreach Crossing (Pip's and Corwin's campaign) is shared with the other server tests on this database: rolltest
 # rolls "to the DM while the table has none" there, and found dmrd still in the seat when it ran after this test (#328).
 # So the seat is emptied again.
 check('cleanup: Saltreach Crossing\'s DM seat is empty again for the next test', setdm(T1, '')==200 and not req('GET','/api/collections/tables/records/'+T1,tok=SU)[1].get('dm'))
-sys.exit(0 if ok else 1)
+sys.exit(0 if all_ok() else 1)

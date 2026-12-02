@@ -9,12 +9,12 @@
 // Uses fresh email addresses each run. Modelled on e2e-shared.js: Corwin (900000001) shared with the party, the
 // viewer has Pip (900000002), both verified in Saltreach Crossing.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 // A JSON request to the server; returns the parsed answer.
 const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'content-type':'application/json', ...(opt.headers||{})}})).json();
 (async () => {
   // Prints PASS/FAIL for one check (with the detail on a failure) and marks the run failed if it didn't pass.
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const su = (await watch.su(B));
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
@@ -140,7 +140,14 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   ok('9. (a played copy with a tracker on the device again)', (await copyKeys(a)).length >= 2, await copyKeys(a));
   await a.goto(B+'/'); await a.waitForSelector('#tmbtn'); await a.click('#tmbtn'); await a.waitForSelector('#tmbox:not([hidden])');
   { const line = await a.textContent('#out .dst span');
-    ok('9. Sign out: "Your characters stay in your account. Offline copies and copies you played on this device are cleared."', line === 'Your characters stay in your account. Offline copies and copies you played on this device are cleared.', line); }
+    ok('9. Sign out: the line under it says the characters stay in the account', line === 'Characters stay in your account', line); }
+  // 9b. (Menno, 2 Dec) no wall of text: the line under each menu row's title wraps to two lines at most, like the others.
+  for (const w of [390, 1280]) {
+    await a.setViewportSize({ width: w, height: 844 }); await a.waitForTimeout(150);
+    if (await a.$('#tmbox[hidden]')) await a.click('#tmbtn');
+    const tall = await a.evaluate(() => [...document.querySelectorAll('#tmbox .dst > span')].filter(s => s.offsetParent).map(s => ({ t: s.textContent.slice(0, 40), lines: (() => { const r = document.createRange(); r.selectNodeContents(s); return new Set([...r.getClientRects()].map(c => Math.round(c.top))).size; })() })).filter(x => x.lines > 2));
+    ok('9b. at ' + w + ' px every account-menu row\'s line under the title is two lines at most (counted: ' + JSON.stringify(tall) + ')', !tall.length, tall); }
+  await a.setViewportSize({ width: 390, height: 844 });
   for (const [w, hh, scheme] of [[390, 844, 'dark'], [390, 844, 'light'], [1280, 800, 'dark'], [1280, 800, 'light']]) {
     await a.setViewportSize({ width: w, height: hh }); await a.emulateMedia({ colorScheme: scheme }); await a.waitForTimeout(250);
     if (await a.$('#tmbox[hidden]')) await a.click('#tmbtn');

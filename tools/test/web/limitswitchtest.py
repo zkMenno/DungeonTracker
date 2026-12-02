@@ -14,10 +14,7 @@ PORT = 8095
 B = 'http://127.0.0.1:%d' % PORT
 FIX = os.path.join(ROOT, 'tools/test/fixtures/ddb')
 LOG = '/tmp/limitswitch.log'
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
-
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import check, all_ok   # the shared test helpers (#534)
 def req(method, path, body=None, tok=None, hdr=None):
     r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None,
                                headers={'content-type': 'application/json', **({'Authorization': tok} if tok else {}), **(hdr or {})})
@@ -119,5 +116,5 @@ finally:
     try: os.kill(int(open('/tmp/limitswitch.pid').read()), 15)
     except Exception: pass
 
-print('\n' + ('ALL GREEN' if ok else 'SOMETHING FAILED'))
-sys.exit(0 if ok else 1)
+print('\n' + ('ALL GREEN' if all_ok() else 'SOMETHING FAILED'))
+sys.exit(0 if all_ok() else 1)

@@ -10,30 +10,12 @@
 #   • a live tablet of the table reads them (its own branch, unchanged); a tablet whose link ended doesn't
 #   • no @collection join is left in these rules
 # Run: python3 tools/test/web/seatrulestest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
-import json, os, sys, urllib.error, urllib.parse, urllib.request, uuid
+import os, sys, urllib.parse, uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+from _http import req, _su, user, check, all_ok   # the shared test helpers (#531)
 q = urllib.parse.quote
 PHOTO = open(os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'portrait-photo.jpg'), 'rb').read()
 
-def req(method, path, body=None, tok=None, raw=None, ctype=None, xff=None):
-    data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-    h = {'content-type': ctype or 'application/json', **({'Authorization': tok} if tok else {}), **({'X-Forwarded-For': xff} if xff else {})}
-    r = urllib.request.Request(B + path, method=method, data=data, headers=h)
-    try:
-        with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
 def char(tok, uid, ddb):
     s, c = req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': uid, 'data': {'id': ddb, 'name': 'Seat %d' % ddb}, 'visibility': 'private'}, tok)
     assert s == 200, (s, c); return c
@@ -62,7 +44,7 @@ def feed(a):   # the table's roll feed for that audience (made with the table, o
     return items[0]['id'] if items else req('POST', '/api/collections/roll_feeds/records', {'table': T, 'audience': a, 'rolls': []}, _su())[1].get('id')
 FEED = {a: feed(a) for a in ('table', 'dm')}
 s, l = req('POST', '/api/board/link', {'table': T}, td)
-s, j = screen_join(req, _su, {'code': (l or {}).get('code')}, xff='10.201.3.1'); G = (j or {}).get('token')
+s, j = screen_join(None, None, {'code': (l or {}).get('code')}, xff='10.201.3.1'); G = (j or {}).get('token')
 check('set-up: a table, a seat, a board with a map and a hidden map, both roll feeds, a live tablet', bool(MAP and HID and all(FEED.values()) and G), [MAP, HID, FEED, bool(G)])
 
 # what one reader can read of each record: view (200) and found in a list
@@ -101,4 +83,4 @@ for n in ('tables', 'memberships', 'roll_feeds', 'boards', 'board_maps'):
     for k in ('listRule', 'viewRule'):
         if '@collection.' in (c.get(k) or ''): left.append(n + '.' + k)
 check('tables, memberships, roll_feeds, boards and board_maps read rules have no @collection join', not left, left)
-print('seatrulestest ' + ('OK' if ok else 'FAILED')); sys.exit(0 if ok else 1)
+print('seatrulestest ' + ('OK' if all_ok() else 'FAILED')); sys.exit(0 if all_ok() else 1)

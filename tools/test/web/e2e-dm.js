@@ -9,11 +9,11 @@
 // a touch phone never gets one; the site's pages load the script and the sheet pages don't (they have the engine's).
 // Run: node tools/test/web/e2e-dm.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 const CAMP = 'https://www.dndbeyond.com/campaigns/900200001';
 const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'content-type':'application/json', ...(opt.headers||{})}})).json();
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const su = (await watch.su(B));
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
@@ -64,7 +64,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
     await d.click('#dmpartyre'); }
   await d.waitForFunction(() => { const c = document.querySelector('#dmparty'); return c && !/Reading/.test(c.textContent); }, null, { timeout: 10000 }).catch(() => {});
   ok('QA 27 Nov: Party sheets\' subtitle says what the card is (not the old home-page promo)', await d.evaluate(() => { const t = document.querySelector('#dmparty .small.muted').textContent; return /shared sheets/.test(t) && !/Running a campaign/.test(t); }));
-  ok('📚 Party sheets: both sheets private, the card says how to share one', await d.evaluate(() => !document.querySelector('#dmparty a') && /My party and DM can see/.test(document.querySelector('#dmparty').textContent)));
+  ok('📚 Party sheets: both sheets private, the card says how to share one', await d.evaluate(() => !document.querySelector('#dmparty a') && /Campaign only/.test(document.querySelector('#dmparty').textContent)));
   await api('/api/collections/characters/records/'+a.cid, {method:'PATCH', headers:{Authorization: su}, body: JSON.stringify({visibility:'party'})});
   await d.click('#dmpartyre'); await d.waitForSelector('#dmparty a', { timeout: 10000 }).catch(() => {});
   const pl = await d.evaluate(() => [...document.querySelectorAll('#dmparty a')].map(x => ({ t: x.textContent, href: x.getAttribute('href'), tab: x.target })));
@@ -89,7 +89,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await dmTab(d, 'party');
   await api('/api/collections/characters/records/'+h.cid, {method:'PATCH', headers:{Authorization: su}, body: JSON.stringify({visibility:'public'})});
   await d.click('#dmpartyre'); await d.waitForFunction(() => document.querySelectorAll('#dmparty a').length === 2, null, { timeout: 10000 }).catch(() => {});
-  ok('…Corwin set to Anyone signed in: listed too, by name, marked so', await d.evaluate(() => { const t = [...document.querySelectorAll('#dmparty a')].map(x => x.textContent); return t.length === 2 && /Corwin/.test(t[0]) && /Anyone signed in/.test(t[0]) && /Pip/.test(t[1]); }));
+  ok('…Corwin set to Public: listed too, by name, marked so', await d.evaluate(() => { const t = [...document.querySelectorAll('#dmparty a')].map(x => x.textContent); return t.length === 2 && /Corwin/.test(t[0]) && /Public/.test(t[0]) && /Pip/.test(t[1]); }));
   for (const p of [a, h]) await api('/api/collections/characters/records/'+p.cid, {method:'PATCH', headers:{Authorization: su}, body: JSON.stringify({visibility:'private'})});
 
   // the players reload: their table now has a DM, so "DM only" shows in Quick roll

@@ -9,7 +9,7 @@
 // Browser tests normally skip the "Pick a theme" window (navigator.webdriver); this one turns it on with
 // window.LOOK_ASK_TEST. Run: node tools/test/web/e2e-look.js [server URL], or via bash tools/test.sh web.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 // The invented characters' D&D Beyond portraits are made-up addresses on dndbeyond.com: on a real network they 404,
 // on a closed one they fail, and the crest drops the broken picture whenever that answer arrives (bindCrest), which
 // reflows the header mid-test. They get a real picture here (the app icon), served at once, so the header is the
@@ -71,10 +71,12 @@ const sent = () => p.waitForFunction(() => !window.unsentChanges().count, null, 
   ok('…dark by default (no device choice), not A\'s', await p.evaluate(() => document.documentElement.dataset.theme === 'dark' && !localStorage.getItem('dt-mode')));
   await p.click('[data-hometab=chars]');
   const heads = await p.$$eval('.htab[data-tab=chars] > section > h2', hs => hs.map(h => h.textContent.trim()));
-  // characters first (Menno, 8 Nov: returning players reach their sheet first), then Add a character, Who can see last
-  ok('Characters tab: My characters, then Add a character, then Who can see your tracker? (in that order)', heads[0] === 'My characters' && heads.indexOf('Add a character') === 1 && heads.indexOf('Who can see your tracker?') > 1, heads);
+  // characters first (Menno, 8 Nov: returning players reach their sheet first), then Add a character; the old "Who can
+  // see your tracker?" section went in #548 (Menno, 1 Dec: what each choice means sits on the choice itself)
+  ok('Characters tab: My characters, then Add a character, and no Who can see section (#548)', heads[0] === 'My characters' && heads.indexOf('Add a character') === 1 && !heads.includes('Who can see your tracker?'), heads);
   ok('…the add box is in the second section, with the public-on-D&D-Beyond note', await p.evaluate(() => { const s = document.querySelectorAll('.htab[data-tab=chars] > section')[1]; return !!s.querySelector('#add') && /Character Privacy → Public/.test(s.textContent); }));
-  ok('…who can see: one row per choice, then the verify hint', await p.evaluate(() => [...document.querySelectorAll('.visopts li b')].map(x => x.textContent).join('|') === 'Only me|My party and DM can see|Anyone signed in' && /Verify a character first/.test(document.querySelector('.vishint').textContent)));
+  ok('…each row\'s sharing menu: Private, Campaign only and Public, each with what it means', await p.evaluate(() => { const m = document.querySelector('#mine .vismenu'); if (!m) return false;
+    const rows = [...m.querySelectorAll('.visrow')]; return rows.map(r => r.querySelector('.visname').textContent).join('|') === 'Private|Campaign only|Public' && rows.every(r => r.querySelector('button').dataset.tip && r.querySelector('.vistip').textContent === r.querySelector('button').dataset.tip); }));
   ok('every section heading on every tab has an icon', await p.evaluate(() => [...document.querySelectorAll('.htab section > h2, .htab form.card > h2')].every(h => h.querySelector('.emo svg.ic'))));
   await p.click('[data-hometab=account]');
   ok('the Account tab has no theme picker any more', !(await p.$('.htab[data-tab=account] .skinopt')));

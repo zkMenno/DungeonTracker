@@ -11,12 +11,12 @@
 // Screens at 390 × 844 and 1280 × 800 (campaigns-*.png in $OUT). Uses the saved D&D Beyond answers plus one written here
 // (900000098, removed again at the end). Run: bash tools/verify.sh e2e-campaigns (a fresh local server).
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 const FIX = process.env.DDB_FIXTURES || path.join(__dirname, '..', 'fixtures', 'ddb'), WREN = 900000098, CAMP = '900200001';
 const wren = campaign => fs.writeFileSync(path.join(FIX, WREN + '.json'), JSON.stringify({ id: WREN, success: true, message: 'Character successfully received.',
   data: { id: WREN, name: 'Wren Ashdown', campaign: campaign ? { id: +campaign, name: 'Saltreach Crossing' } : null } }));
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM }), t = Date.now(), J = { 'content-type': 'application/json' };
   const su = await watch.su(B);
   const api = async (p, body, tok, method) => { const r = await fetch(B + p, { method: method || (body ? 'POST' : 'GET'), headers: Object.assign(tok ? { Authorization: tok } : {}, J), body: body ? JSON.stringify(body) : undefined });

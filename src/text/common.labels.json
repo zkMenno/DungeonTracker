@@ -133,7 +133,9 @@
       "Text: 🔑 You’re signed out, so this sheet isn’t saving…",
       "The bar at the top of a sheet when the login ended while the sheet was open (it expired, or the player signed out on another device), so the server refuses its saves. Nothing more is sent; tracker changes and notes wait on the device and are sent once the same account signs in again. Stays until the page goes. Plain words (sign-in text)."
     ],
-    "signInButton": "Button on that bar: signs out on this device (keeping the unsent changes) and opens sign-in, which comes back to the sheet"
+    "signInButton": "Button on that bar: signs out on this device (keeping the unsent changes) and opens sign-in, which comes back to the sheet",
+    "notPublic": "Text: a signed-out visitor opened a sheet link that isn’t Public, or no such sheet (#548)",
+    "signInToOpen": "Button under it: sign in, then back to that sheet link (#548)"
   },
   "copy": {
     "_": [
@@ -349,6 +351,7 @@
     "pick": "Line just above the ways to pay",
     "coffee": "Buy Me a Coffee: name",
     "coffeeSub": "Buy Me a Coffee: hint",
+    "coffeeSub2": "Buy Me a Coffee: second hint line",
     "paypal": "PayPal: name",
     "paypalSub": "PayPal: hint",
     "revolut": "Revolut: name",

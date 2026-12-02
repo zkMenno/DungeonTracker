@@ -7,7 +7,10 @@
 //        node tools/test/affected.js affected [base]   base: AFFECTED_BASE or origin/staging; the diff is
 //                                                       merge-base(base, HEAD)..HEAD plus uncommitted changes
 //        node tools/test/affected.js names              every test name tools/test.sh knows, with its group
-//        node tools/test/affected.js orphans            fails on a test file no level runs (#391; in bash tools/test.sh lint)
+//        node tools/test/affected.js orphans            fails on a test file no level runs (#391), node_modules, dist or
+//                                                       pb_data tracked in git (#570), or a file under tools/ no map.json
+//                                                       rule matches (#531: it would make every affected run ALL);
+//                                                       in bash tools/test.sh lint
 // Why each test was picked goes to stderr (file → tests), so the run's log shows it.
 'use strict';
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
@@ -83,11 +86,29 @@ function orphans(dir = path.join(root, 'tools', 'test')) {
   return out;
 }
 
+// Files under tools/ (tracked or new) that no map.json rule matches and that aren't a test by name: a change to one
+// makes every affected run fall back to ALL (#531: 33 had no rule). Returns their paths.
+function unmatched() {
+  let files;
+  try { files = git(['ls-files', '--cached', '--others', '--exclude-standard', 'tools']).split('\n').filter(Boolean); } catch { return []; }   // no git: nothing to check
+  return files.filter(f => {
+    const own = f.match(/^tools\/test\/(?:web\/)?([a-z0-9-]+)\.(?:js|py)$/);
+    return !(own && all.includes(own[1])) && !map.rules.some(r => r.files.some(g => rx(g).test(f)));
+  });
+}
+
 const level = process.argv[2];
 if (level === 'orphans') {
   const o = orphans(process.argv[3]);
+  // Installed and built folders never go in git (#570: PR #564 tracked node_modules as a symlink to itself, and every
+  // clone that merged staging lost its packages). .gitignore covers them; this catches a forced add.
+  let tracked = '';
+  try { tracked = execFileSync('git', ['ls-files', '--', 'node_modules', 'dist', 'pb_data'], { cwd: root, encoding: 'utf8' }).trim(); } catch { /* no git (a tarball): nothing to check */ }
+  if (tracked) { tracked.split('\n').slice(0, 5).forEach(f => console.log('FAIL ' + f + ' is tracked in git: git rm --cached ' + f + ' (installed or built, #570)')); process.exit(1); }
   if (o.length) { o.forEach(f => console.log('FAIL ' + f + ' is in no tools/test.sh level: add it to one (and a map.json rule), or to map.json "notTests" with why')); process.exit(1); }
-  console.log('PASS orphans: every file in tools/test/ is in a level or LINT_CHECKS, or listed in map.json "notTests"'); process.exit(0);
+  const u = unmatched();
+  if (u.length) { u.forEach(f => console.log('FAIL ' + f + ' matches no rule in tools/test/map.json, so every affected run would be ALL: give it a rule ("tests": [] when none apply)')); process.exit(1); }
+  console.log('PASS orphans: every file in tools/test/ is in a level or LINT_CHECKS, or listed in map.json "notTests"; every file under tools/ has a map.json rule'); process.exit(0);
 }
 if (level === 'names') { for (const g of ['sheets', 'server', 'web']) for (const n of groups[g]) console.log(`${g}\t${n}`); process.exit(0); }
 if (level !== 'smoke' && level !== 'affected') { console.error('usage: affected.js smoke|affected [base]|names'); process.exit(2); }

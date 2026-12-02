@@ -1,16 +1,16 @@
 // A sheet shared with the party opens read-only for the others: live numbers, a banner, nothing changes, nothing
 // is stored on the viewer's device, and the owner's server copy stays the owner's. A public sheet opened by its link
-// works the same for a signed-in player outside the party (sheet, live tracker, story notes).
+// works the same for a signed-in player outside the party (sheet and live tracker; never its story notes, #548).
 // Run: node tools/test/web/e2e-shared.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh). Prints PASS/FAIL per check and exits non-zero on a failure.
 // Uses fresh email addresses each run.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 // A JSON request to the server; returns the parsed answer.
 const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'content-type':'application/json', ...(opt.headers||{})}})).json();
 (async () => {
   // Prints PASS/FAIL for one check (with the detail on a failure) and marks the run failed if it didn't pass.
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const su = (await watch.su(B));
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
@@ -41,10 +41,14 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   // taps that would change it are refused
   const before = await a.evaluate(() => JSON.stringify(S));
   await a.evaluate(() => document.querySelector('#res').scrollIntoView());
-  await a.evaluate(() => showTab('combat')); await a.waitForTimeout(300);
-  const pip = await a.$('#res .pip'); if (pip) await pip.click();
-  await a.waitForTimeout(300);
-  ok('tapping a tracker changes nothing and says why', await a.evaluate(b => JSON.stringify(S) === b && !document.querySelector('#viewnote').hidden, before));
+  // #587: the tracker's pip once the tab shows it (a fixed 300 ms under load found none, so nothing was tapped)
+  await a.evaluate(() => showTab('combat')); const pip = await a.waitForSelector('#res .pip', { timeout: 10000 }).catch(() => null);
+  // #587: watch for the note from before the tap: it hides itself after 2.2 s (src/engine/20-events.js viewNote), and
+  // under load a tap's own round trip took longer than that, so a look afterwards found it gone (or not made yet)
+  const noted = watch.until(a, () => { const n = document.querySelector('#viewnote'); return !!n && !n.hidden; }, null, 10000);
+  if (pip) await pip.click();
+  const tapped = { note: await noted, same: await a.evaluate(b => JSON.stringify(S) === b, before) };
+  ok('tapping a tracker changes nothing and says why', !!pip && tapped.same && tapped.note, { pip: !!pip, ...tapped });
   // #409 (Menno, 26 Nov): a viewer opens the HP, Core stats and Conditions drawers to read them; changes stay blocked
   { const r = {}, s0 = await a.evaluate(() => JSON.stringify(S));
     await a.evaluate(() => scrollTo(0, 0));
@@ -60,7 +64,10 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
         const h = await a.$('#hpedit [data-act="heal"], #hpedit [data-act="hpadj"]'); if (h) await h.click({ force: true });
       }
       if (k === 'cond') {   // its OK button closes it for a viewer too (batch p review: condclose was blocked)
-        const okb = await a.$('#hpedit [data-act="condclose"]'); if (okb) await okb.click({ timeout: 3000 }).catch(() => {});
+        // #587: tap OK once the drawer is open, with the page's usual patience: a 3 s limit with its error swallowed left
+        // the drawer open under load and read as "OK doesn't close it"
+        const okb = await a.waitForSelector('#hpedit:not([hidden]) [data-act="condclose"]').catch(() => null);
+        r.okTap = okb ? await okb.click().then(() => true, e => e.message.split('\n')[0]) : 'no OK button';
         // #431: the drawer folds shut (170 ms, then a timer: src/engine/04-dice.js foldShut), so under load a fixed 200 ms
         // wait read it still open. Wait for it to be shut instead.
         r.condOk = await a.waitForFunction(() => document.querySelector('#hpedit').hidden, null, { timeout: 5000 }).then(() => true, () => false);
@@ -83,7 +90,8 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   // Public sheets are link-only: the server lets a stranger read the character only when the request names the link
   // (query h + d, findSheet in web/sheet-boot.js), and its tracker and notes only with the character's id (query c).
   // A signed-in player with no shared campaign (Kestra, in no campaign, not verified) opens Corwin's link and sees the
-  // sheet, the live tracker and the owner's story notes.
+  // sheet and the live tracker, but not the owner's story notes (#548, Menno 1 Dec 2026: a Public sheet's notes stay hidden;
+  // until then anyone signed in with the link read them).
   const z = await player('stranger'+t+'@example.test', 'https://www.dndbeyond.com/characters/900000003');   // Kestra
   await api('/api/collections/characters/records/'+h.cid, {method:'PATCH', headers:{Authorization: htok}, body: JSON.stringify({visibility:'public'})});
   await h.evaluate(() => DB.collection('notes').doc().set({ text: 'Link-only story note', kind: 'story', done: false, at: Date.now() }));
@@ -91,7 +99,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   ok('public link: a stranger opens the sheet read-only', await z.evaluate(n => VIEW && DATA.name === n, await h.evaluate(() => DATA.name)));
   ok('public link: the stranger sees the owner\'s tracker (12)', await z.evaluate(() => S.hp) === 12, await z.evaluate(() => S.hp));
   await z.evaluate(() => showTab('notes')); await z.waitForTimeout(800);
-  ok('public link: the stranger sees the owner\'s story notes', await z.evaluate(() => NOTES.some(n => n.text === 'Link-only story note')), await z.evaluate(() => NOTES.map(n => n.text)));
+  ok('public link: the stranger doesn\'t see the owner\'s story notes (#548)', await z.evaluate(() => notesReady && !NOTES.some(n => n.text === 'Link-only story note')), await z.evaluate(() => [notesReady, NOTES.map(n => n.text)]));
   await h.evaluate(() => { S.hp = 21; save(); }); await h.waitForTimeout(2500);
   ok('public link: the owner\'s change shows up live (21)', await z.evaluate(() => S.hp) === 21, await z.evaluate(() => S.hp));
   await z.screenshot({path: watch.shot('public-link-view.png')});

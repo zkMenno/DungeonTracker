@@ -15,28 +15,15 @@ import os, sys
 import io, json, time, urllib.error, urllib.request, uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 from PIL import Image
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import functools
+from _http import _su, check, b36, all_ok   # the shared test helpers (#534)
+import _http
 ADDR = '10.251.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address (X-Forwarded-For)
+req = functools.partial(_http.req, xff=ADDR, hdrs=True)
 
-def req(method, path, body=None, tok=None, raw=None, ctype=None, headers=None):
-    data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-    h = {'content-type': ctype or 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {}), **(headers or {})}
-    r = urllib.request.Request(B + path, method=method, data=data, headers=h)
-    try:
-        with urllib.request.urlopen(r) as f: s, b, hd = f.status, f.read(), f.headers
-    except urllib.error.HTTPError as e: s, b, hd = e.code, e.read(), e.headers
-    try: return s, json.loads(b or b'null'), hd
-    except ValueError: return s, b, hd
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
 def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
     req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
     s, d, _ = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
-
 # a 2000 × 1000 map, bright and busy (no pixel near black): its fog cells are 16 px (125 × 63), a square 100 px
 W, H, C = 2000, 1000, 16
 CW, CH = (W + C - 1) // C, (H + C - 1) // C
@@ -48,11 +35,6 @@ def upmap(table, tok, data):
     k = uuid.uuid4().hex
     body = ('--%s\r\nContent-Disposition: form-data; name="file"; filename="m.jpg"\r\nContent-Type: image/jpeg\r\n\r\n' % k).encode() + data + ('\r\n--%s--\r\n' % k).encode()
     return req('POST', '/api/board/map/' + table, tok=tok, raw=body, ctype='multipart/form-data; boundary=' + k)
-def b36(n):
-    s = ''
-    while True:
-        n, r = divmod(n, 36); s = '0123456789abcdefghijklmnopqrstuvwxyz'[r] + s
-        if n == 0: return s
 def enc(fogged):   # as board_fog.js encode()
     runs, on, k = [], 0, 0
     for cy in range(CH):
@@ -157,4 +139,4 @@ fogs({'fog': {M2: ''}}); pb = board()
 check('the fog lifted: the enemy is back for the player', 'bmlurk' in [t['id'] for t in pb.get('tokens') or []], pb.get('tokens'))
 s, b, _ = mapimg(ta, mid=M2); check('…and the player reads that map\'s picture', s == 200, s)
 
-print('\nall mask checks passed' if ok else '\nSOME MASK CHECKS FAILED'); sys.exit(0 if ok else 1)
+print('\nall mask checks passed' if all_ok() else '\nSOME MASK CHECKS FAILED'); sys.exit(0 if all_ok() else 1)
