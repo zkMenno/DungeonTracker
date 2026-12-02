@@ -8,13 +8,16 @@
 //   tray:    eight dice sets, one of every colour, as pictures of each set's 3D d20; tap one and three random dice of
 //            it appear resting on screen for the visitor to throw, as in the app ("Throw it yourself", with "Roll for
 //            me"); a result card with the numbers follows (window.HomeDice: src/home-dice-api.js + the sheet's 3D
-//            dice, built into home-dice.js by tools/build.js). three.js (600 KB) loads only when the tray comes near.
+//            dice, built into home-dice.js by tools/build.js). home-dice.js and three.js (600 KB) load only when the
+//            tray comes near.
 //   waiting: three dice of the chosen set lie in the tray, inviting a throw (a tap picks them up right where they lie,
 //            in the same pose); they tumble in the first time the tray is in view, and never take over the page
 // Everything is inside one closure: no globals.
 (() => {
   const $ = s => document.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // localStorage that never throws (blocked storage reads as null)
+  const ASSET_V = /*__ASSET_V__*/{};   // content hashes of three.min.js and home-dice.js, filled in by tools/build.js
+  const withV = p => ASSET_V[p] ? p + '?v=' + ASSET_V[p] : p;
   const store = { get: k => { try { return localStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
 
   // ── Reveal on scroll ─────────────────────────────────────────────────────────────────────────────────────
@@ -249,9 +252,12 @@
   // Data saver on, or a slow (2G/3G) connection: no autoplay either (the clips are most of the page's weight); the
   // poster shows with play controls, and the hero's phone keeps its poster
   const thrifty = (c => !!c && (c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType || '')))(navigator.connection);
-  if (still || thrifty || !('IntersectionObserver' in window)) clips.forEach(v => { if (!v.classList.contains('herovid')) { v.controls = true; v.preload = 'metadata'; } });
+  // a clip far down the page has its poster in data-poster (#533): it's set when the clip comes near, or at once
+  // when the clips won't play by themselves
+  const poster = v => { if (v.dataset.poster && !v.poster) v.poster = v.dataset.poster; };
+  if (still || thrifty || !('IntersectionObserver' in window)) clips.forEach(v => { poster(v); if (!v.classList.contains('herovid')) { v.controls = true; v.preload = 'metadata'; } });
   else {
-    const near = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.preload = 'auto'; near.unobserve(e.target); } }), { rootMargin: '600px 0px' });
+    const near = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { poster(e.target); e.target.preload = 'auto'; near.unobserve(e.target); } }), { rootMargin: '600px 0px' });
     const seen = new IntersectionObserver(es => es.forEach(e => {
       const v = e.target; if (e.isIntersecting) { const go = v.play(); if (go && go.catch) go.catch(() => { v.controls = true; }); } else v.pause();
     }), { threshold: 0.35 });
@@ -266,7 +272,15 @@
   // tap, Enter; "Roll for me" throws them automatically); once they land, the result card shows the numbers. With
   // reduced motion or without 3D the card shows straight away. The chosen set is remembered on this device
   // (dt-front-dice); it must still be one of this visit's eight. Pages without home-dice.js stop here.
-  const D = window.HomeDice; if (!D) return;
+  // home-dice.js (window.HomeDice, ~27 KB gz) isn't in the page's tags (#533): it loads once the dice section comes
+  // within ~1000 px, after the page itself has loaded, so it never holds up the first paint (no IntersectionObserver:
+  // at once). Pages without the tray stop here.
+  const box = $('#tray') && $('#tray').closest('section'); if (!box) return;
+  const loadDice = () => { const s = document.createElement('script'); s.src = withV('/home-dice.js'); s.onload = () => window.HomeDice && tray(window.HomeDice); document.head.appendChild(s); };
+  const soon = () => { if (!('IntersectionObserver' in window)) return loadDice();
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); loadDice(); } }, { rootMargin: '1000px 0px' }); io.observe(box); };
+  if (document.readyState === 'complete') soon(); else addEventListener('load', soon, { once: true });
+  function tray(D) {
   // the sets' names and descriptions are our own texts, escaped anyway so a set added later can't put markup in the page (#391)
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const keys = D.order.flatMap(g => g[1]), tray = $('#tray'), sw = $('#swatches'), mat = $('#mat');
@@ -292,7 +306,7 @@
   let three = null;
   const loadThree = () => three || (three = new Promise(res => {
     if (window.THREE) return res(true);
-    const s = document.createElement('script'); s.src = '/three.min.js'; s.async = true;
+    const s = document.createElement('script'); s.src = withV('/three.min.js'); s.async = true;
     s.onload = () => res(true); s.onerror = () => res(false); document.head.appendChild(s);
     setTimeout(() => res(!!window.THREE), 8000);   // slow line: give up on 3D, still show the numbers
   }));
@@ -477,4 +491,5 @@
     const near = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { near.disconnect(); thumbs(); } }), { rootMargin: '400px 0px' });
     near.observe(tray);
   } else thumbs();
+  }
 })();

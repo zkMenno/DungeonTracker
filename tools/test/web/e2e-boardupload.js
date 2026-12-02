@@ -59,6 +59,9 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
   let s = sent(db, /\/api\/board\/map\/[a-z0-9]+$/);
   await db.setInputFiles('#bfile', { name: 'crypt.png', mimeType: 'image/png', buffer: png });
   let got = await s; const in1 = await maps(1);
+  // #582: the new map can show (its live update) before the upload's own answer turns the toast into "Map added"
+  // (web/board.js addMap: after readMaps()); wait for the toast to change, then read it
+  await watch.until(db, () => !/Sending/.test((document.querySelector('#btoasts') || {}).textContent || ''), null, 15000);
   const toasts = await db.evaluate(() => [...document.querySelectorAll('#btoasts .btoast')].map(e => ({ t: e.textContent, bad: e.classList.contains('bad') })));
   ok('an 18 MB PNG goes in as a map: sent as WebP, at most 4096 px and 8 MP', in1 && fine(got), got);
   ok('…one toast, "Map added", with no "Sending the map" left and nothing red', toasts.length === 1 && /Map added/.test(toasts[0].t) && !toasts[0].bad, toasts);
