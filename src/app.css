@@ -2350,8 +2350,14 @@ button.chip.ic.term{text-decoration:none}
 
 /* ── Sync with D&D Beyond window (web app, §21 syncWindow) ─────────────────────────────────────────────── */
 /* two numbered parts, a table of what differs */
-.mbox:has(.syncwin){max-width:min(680px,calc(100vw - 32px));width:100%}
-.syncwin{max-height:min(62vh,620px);overflow:auto;overscroll-behavior:contain;margin:0 -4px 12px;padding:0 4px}
+/* every step of the flow (the Sync window, the pick window, "Replace N values?") is one size, the screen's height up to
+   760 px (Menno, 2 Dec, H11-1: a step with little in it shrank). A column: the list scrolls, title and buttons stay */
+.mbox:has(.syncwin){max-width:min(680px,calc(100vw - 32px));width:100%;height:min(760px,100%);box-sizing:border-box;display:flex;flex-direction:column}
+.mbox:has(.syncwin) > *{flex:none}
+.mbox:has(.syncwin) > .syncwin{flex:1 1 0;min-height:120px}
+.mbox:has(.syncwin) .mbtns{margin-top:auto}
+.syncwin{overflow:auto;overscroll-behavior:contain;margin:0 -4px 12px;padding:0 4px}
+.syncwin .chlist{max-height:none;overflow:visible}
 .syncwin p{margin:0 0 10px;line-height:1.5}
 /* the two parts stand apart (a divider and room above each, .syncpart below), the heading sits on its own line */
 .syncwin .synclast{margin:-2px 0 0;padding-bottom:14px;border-bottom:1px solid var(--line)}
@@ -2387,11 +2393,10 @@ button.chip.ic.term{text-decoration:none}
 .syncpart + .syncpart{border-top:1px solid var(--line);margin-top:10px}
 .syncpart .synch{margin:0 0 10px;font-size:1.1rem}
 .syncpart .synctab{margin-bottom:6px}
-/* the pick window (§21 syncPickBox): one tick box per difference, items first. The window is a column no taller than
-   the screen: the list scrolls inside it, the All / None buttons above it and Cancel / Bring in below stay in view */
-.mbox.pkbox{display:flex;flex-direction:column;max-height:calc(100dvh - 32px);box-sizing:border-box}
-.mbox.pkbox > *{flex:none}
-.pkbox .syncpick{flex:1 1 auto;min-height:120px;max-height:none;margin-bottom:6px}
+/* the pick window (§21 syncPickBox): one tick box per difference, items first. Sized like every sync step (above) */
+.pkbox .syncpick{margin-bottom:6px}
+/* a shut section's rows take no scroll room, so "scroll for more" shows only when there is more (H11-1) */
+.syncpick .fold.shut > .foldin{overflow:hidden}
 .mbox p.pkintro{margin:0 0 10px;color:var(--ink);line-height:1.45}
 .pklist{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .pklist li + li{border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
