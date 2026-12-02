@@ -441,6 +441,7 @@
     "notShared": "📴 Rolled on this device, not shared",
     "sharedWith": "🎲 Shared with {table}",
     "notSharedOff": "🎲 Not shared: sharing is off (☰ menu)",
+    "campaignPic": "The campaign picture of {table}",
     "rolledToDm": "rolled to the DM",
     "you": "(you)",
     "nat20": "Natural 20!",
