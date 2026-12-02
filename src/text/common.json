@@ -79,7 +79,9 @@
     "staleNotSaving": "This sheet is out of date and isn’t saving. Reload to keep saving.",
     "staleReload": "Reload",
     "signInToSave": "🔑 You’re signed out, so this sheet isn’t saving. Your changes stay on this device until you sign in again.",
-    "signInButton": "Sign in"
+    "signInButton": "Sign in",
+    "notPublic": "This sheet isn’t shared publicly. Is it yours? Sign in to open it.",
+    "signInToOpen": "Sign in"
   },
   "copy": {
     "neverSyncs": "This is your private copy: it never syncs. Recopy it from the original sheet.",
