@@ -74,7 +74,7 @@ for (const f of fs.readdirSync(path.join(__dirname,'..','data','art','icons'))) 
 // the sheet's Gear tab, #332), the same way: each file fetched only once something on screen uses it
 for (const [src, dst] of [['icons-npc', 'npc-icons'], ['icons-items', 'item-icons']]) { fs.mkdirSync(out+'/web/'+dst, { recursive: true });
   for (const f of fs.readdirSync(path.join(__dirname,'..','data','art',src))) fs.copyFileSync(path.join(__dirname,'..','data','art',src,f), out+'/web/'+dst+'/'+f); }
-fs.copyFileSync(path.join(__dirname,'..','src','spell-areas.json'), out+'/web/spell-areas.json');   // map mode's spell areas and summons (tools/spell-areas.js, #255), fetched when a board needs them
+fs.writeFileSync(out+'/web/spell-areas.json', JSON.stringify(JSON.parse(R('src/spell-areas.json'))));   // map mode's spell areas and summons (tools/spell-areas.js, #255), fetched when a board needs them; minified here (#533), the source stays readable
 fs.copyFileSync(path.join(__dirname,'..','data','art','base-prompts.json'), out+'/web/art-prompts.json');   // 🎨 the art library's base pack prompts (tools/art/prompts.py), fetched by the Site admin's Art tab only
 { const N = JSON.parse(fs.readFileSync(path.join(__dirname,'..','data','art','npcs.json'),'utf8'));   // 📖 the DM's monster book finds the everyday NPC roles (#293, tools/art/npcs.py): name and borrowed stat block per book only
   fs.writeFileSync(out+'/web/npc-roles.json', JSON.stringify({ r: N.roles.map(r => ({ i: r.i, n: r.n, s: r.stats })) })); }
@@ -85,6 +85,12 @@ fs.copyFileSync(path.join(__dirname,'..','data','art','base-prompts.json'), out+
   for (const n of WEB_PACKS) { if (!fs.existsSync(path.join(__dirname,'..','packs',n+'.js'))) { console.error('❌ the web app needs packs/'+n+'.js'); process.exit(1); }
     fs.copyFileSync(path.join(__dirname,'..','packs',n+'.js'), out+'/web/packs/'+n+'.js'); } }
 fs.cpSync(path.join(__dirname,'..','web'), out+'/web', { recursive: true, filter: f => !f.endsWith('sw.template.js') });   // incl. fonts/
+// Style blocks two pages share (#533): a stylesheet line /*@include src/<file>.css*/ becomes that file's text, so the
+// sheet and the front page (src/throw.css), the sheet and the board (src/turnalert.css) keep one source each.
+{ const inc = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => { const f = path.join(d, e.name);
+    if (e.isDirectory()) return inc(f); if (!e.name.endsWith('.css')) return;
+    const t = fs.readFileSync(f, 'utf8'); if (t.includes('/*@include ')) fs.writeFileSync(f, t.replace(/\/\*@include (src\/[\w-]+\.css)\*\//g, (_, s) => R(s))); });
+  inc(out+'/web'); }
 // web/*.js and the manifest with their texts filled in (the two vendored libraries have none)
 for (const f of fs.readdirSync(path.join(__dirname,'..','web'))) if (/\.js$|\.webmanifest$/.test(f) && !/^(?:pocketbase\.umd|three\.min|sw\.template)\.js$/.test(f))
   fs.writeFileSync(out+'/web/'+f, RJ('web/'+f));
@@ -186,6 +192,28 @@ const SITE_FOOT = '<footer class="foot"><div class="foot-band">'
 // The wordmark (Menno, 9 Nov; brand board "Dungeon Tracker brand"): the name's first word in Alegreya SC 700 (ink), the
 // rest in Alegreya SC 500 italic in the logo colour (web/home.css .wm*). Split here so the text editor still edits one
 // text, common.pages.brand. WORDMARK('wm-stack') stacks the two words, the second right-aligned under the first.
+// The second word is drawn in DT Wordmark, a font cut down to its letters (web/fonts/fonts.css says how to make it
+// again): the build reads the letters the font has (its cmap table) and stops if the brand needs one it lacks, so the
+// logo never falls back to another font mid-word (#533).
+function woff2Chars(file) {
+  const b = fs.readFileSync(file), u32 = o => b.readUInt32BE(o), n = b.readUInt16BE(12); let o = 48, at = 0, cmap = null;
+  const b128 = () => { let v = 0; for (;;) { const c = b[o++]; v = v * 128 + (c & 127); if (!(c & 128)) return v; } };
+  for (let i = 0; i < n; i++) {
+    const f = b[o++], tag = (f & 63) === 63 ? (o += 4, -1) : f & 63, ver = f >> 6, len = b128();
+    const tr = tag === 10 || tag === 11 ? ver !== 3 : ver !== 0, size = tr ? b128() : len;   // 10 glyf, 11 loca
+    if (tag === 0) cmap = at; at += size;
+  }
+  const d = require('zlib').brotliDecompressSync(b.subarray(o, o + u32(20))), r16 = x => d.readUInt16BE(x), chars = new Set();
+  for (let i = 0; i < r16(cmap + 2); i++) {
+    const t = cmap + d.readUInt32BE(cmap + 8 + i * 8), segs = r16(t + 6) / 2;
+    if (r16(t) !== 4) continue;   // format 4: segments of (start, end) code points
+    for (let k = 0; k < segs; k++) for (let c = r16(t + 14 + segs * 2 + 2 + k * 2); c <= r16(t + 14 + k * 2) && c < 0xFFFF; c++) chars.add(String.fromCodePoint(c));
+  }
+  return chars;
+}
+{ const has = woff2Chars(path.join(__dirname, '..', 'web/fonts/wordmark-italic-500.woff2'));
+  const miss = [...new Set(TX('common.pages.brand').split(' ').slice(1).join(''))].filter(c => !has.has(c));
+  if (miss.length) throw new Error('common.pages.brand: the wordmark font (web/fonts/wordmark-italic-500.woff2) has no ' + miss.join('') + ': make it again (web/fonts/fonts.css)'); }
 const WORDMARK = extra => { const [a, ...b] = TX('common.pages.brand').split(' ');
   return '<span class="wm' + (extra ? ' ' + extra : '') + '"><span class="wm-a">' + a + '</span> <span class="wm-b">' + b.join(' ') + '</span></span>'; };
 const TOPBAR = who => '<a class="skip" href="#content">{{common.pages.skip}}</a>\n' + R('src/bgdice.html')
@@ -207,11 +235,11 @@ function faqData() {
 // Home: the public front page (src/landing.html, signed out) and the app's own screens (#main, drawn by web/index.js),
 // with the questions as structured data (faqData).
 fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title: TX('common.pages.shareTitle'), url: '/' })
-  + '<link rel="stylesheet" href="/home.css">\n'
+  + '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/landing.css">\n'   // landing.css: the front page's own (#533)
   + TOPBAR('')
   + R('src/landing.html').replace('<!--WORDMARK-->', WORDMARK('wm-stack')) + '\n<p id="msg" class="msg" role="status"></p><main id="main"></main>\n'
   + SITE_FOOT + faqData()
-  + '<script src="/pocketbase.umd.js"></script>\n<script src="/index.js"></script>\n<script src="/home-dice.js" defer></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'index.html (src/landing.html, tools/build.js)'));
+  + '<script src="/pocketbase.umd.js"></script>\n<script src="/index.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'index.html (src/landing.html, tools/build.js)'));
 // ── Web app: front-page dice ───────────────────────────────────────────────────────────────────────────────
 // Front page dice (web/home-anim.js) and the DM screen's dice (web/dm-3d.js): the sheet's own 3D dice
 // (src/engine/06-3d-dice.js) with the theme's dice sets, each in one closure so its names don't meet the page's. three.js
@@ -255,7 +283,7 @@ framePage('help.html', { title: 'common.pages.help', head: { url: '/help' }, ind
 // ── Web app: the DM screen ─────────────────────────────────────────────────────────────────────────────────
 // /dm (src/dm.html + web/dm.js, shared rolling 1c): the same frame as Privacy & terms. Signed-in only (dm.js
 // sends anyone else to sign in); not indexed.
-framePage('dm.html', { title: 'home.dm.title', head: { url: '/dm' }, css: ['board-roles.css'], src: 'src/dm.html',
+framePage('dm.html', { title: 'home.dm.title', head: { url: '/dm' }, css: ['dm.css', 'board-roles.css'], src: 'src/dm.html',
   scripts: '<script src="/pocketbase.umd.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm-journal.js"></script>\n<script src="/dm-campimg.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n' });
 // ── Web app: joining a table by its Join QR or code (#287) ─────────────────────────────────────────────────
 // /map, /map?code=<code> and /map/<code> (server/pocketbase-main.go serves this page there): one box for the table
@@ -423,25 +451,28 @@ function stamp(W) {
     [ALL, /^sheet\.html$/],                                                // every sheet address
     [ALL, /^(?:sw-register|feedback|home-anim|icons|stats|error-report)\.js$|^icons\.(?:css|svg)$|^engine\/(?:theme|skins)\.css$|^fonts\/fonts\.css$/],   // every page's <head> (+ the icon sprite)
     [ALL, /^pocketbase\.umd\.js$|^sheet-boot\.js$|^sheet\.css$/],          // sheet.html's own scripts (pocketbase: the home page's too)
-    [HOME, /^index\.html$|^(?:index|home-dice|hovertip)\.js$|^home\.css$/],   // the home page
+    [HOME, /^index\.html$|^(?:index|hovertip)\.js$|^(?:home|landing)\.css$/],   // the home page (home-dice.js: saved when the tray first loads it, #533)
     [SHEET, /^engine\/(?:app\.css|themes\.js|classes\.js|main\.js)$|^packs\/bare\.js$/],   // a sheet: engine, the pack everyone gets
     // the engine's on-demand parts (3D dice, sounds, dice maker): saved the first time they're used, like the rest, but
     // as shell files a device that used them gets the new build's copy with the update, so they keep working offline
     [SHEET, /^engine\/(?:dice3d|sounds|dice-maker)\.js$/],
     // the default (pirate) look's fonts, latin only (latin-ext loads only for letters outside it): Pirata One,
-    // Alegreya SC 500/700 (+ italic 500, "Tracker"), Alegreya 400/500/700 (+ italic 400/500), IBM Plex Mono 500/700 (--f-* in src/theme.css)
-    [ALL, /^fonts\/(?:pirata-one-400|alegreya-sc-(?:500|700)|alegreya-sc-italic-500|alegreya-(?:400|500|700)|alegreya-italic-(?:400|500)|ibm-plex-mono-(?:500|700))-latin\.woff2$/],
+    // Alegreya SC 500/700 ("Tracker": DT Wordmark, its italic 500 cut to those letters), Alegreya 400/500/700 (+ italic 400/500), IBM Plex Mono 500/700 (--f-* in src/theme.css)
+    [ALL, /^fonts\/wordmark-italic-500\.woff2$|^fonts\/(?:pirata-one-400|alegreya-sc-(?:500|700)|alegreya-(?:400|500|700)|alegreya-italic-(?:400|500)|ibm-plex-mono-(?:500|700))-latin\.woff2$/],
   ];
   const hashOf = rel => createHash('sha1').update(fs.readFileSync(path.join(W, rel))).digest('hex').slice(0, 10);
   const files = [], walk = d => fs.readdirSync(path.join(W, d)).forEach(f => { const rel = d ? d + '/' + f : f;
     if (fs.statSync(path.join(W, rel)).isDirectory()) walk(rel); else files.push(rel); });
   walk(''); files.sort();
   // 1. the map of script-loaded files
-  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|npc-roles\.json|spell-areas\.json|(?:monster|npc|item)-icons\/index\.json|board-fx\.(?:js|css)|board-art\.js|board-walls\.(?:js|css)|bg-remove\.(?:js|css)|token-icons\.svg|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
+  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|npc-roles\.json|spell-areas\.json|(?:monster|npc|item)-icons\/index\.json|board-fx\.(?:js|css)|board-art\.js|board-walls\.(?:js|css)|bg-remove\.(?:js|css)|token-icons\.svg|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js|home-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
   const map = {}; files.filter(f => DYNAMIC.test(f)).forEach(f => { map['/' + f] = hashOf(f); });
   for (const f of ['sheet-boot.js', 'try-boot.js', 'feedback.js', 'icons.js', 'dm-foes.js', 'dm-3d.js', 'board.js']) { const src = fs.readFileSync(path.join(W, f), 'utf8');
     if (!MARK.test(src)) throw new Error(f + ': the ASSET_V marker is missing (tools/build.js fills in the map after it)');
     fs.writeFileSync(path.join(W, f), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify(map))); }
+  // home-anim.js runs on every page, so it gets only the two files it loads (the front page's dice tray, #533)
+  { const src = fs.readFileSync(path.join(W, 'home-anim.js'), 'utf8'); if (!MARK.test(src)) throw new Error('home-anim.js: the ASSET_V marker is missing');
+    fs.writeFileSync(path.join(W, 'home-anim.js'), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify({ '/three.min.js': map['/three.min.js'], '/home-dice.js': map['/home-dice.js'] }))); }
   // 2. the pages' tags (a file that isn't there stops the build)
   const TAG = /(<(?:script|link)\b[^>]*?\b(?:src|href)=")\/([^"?#]+\.(?:js|css))(?:\?v=[0-9a-f]*)?"/g;
   for (const page of ['index.html', 'sheet.html', 'legal.html', 'help.html', 'try.html', '404.html', 'signed-in.html', 'dm.html', 'admin.html', 'board.html', 'map.html', 'tablet.html']) { const f = path.join(W, page);
