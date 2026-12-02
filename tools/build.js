@@ -280,12 +280,15 @@ fs.writeFileSync(out+'/web/board-model.js', '// Built by tools/build.js from src
 // /board-grid.js: the grid types' maths (#480), the server's own server/pb_hooks/board_grid.js as it is (window.BOARD_GRID
 // there), so the board and the server's turn check count alike
 fs.writeFileSync(out+'/web/board-grid.js', R('server/pb_hooks/board_grid.js'));
+// /cond-timers.js: the condition timers' arithmetic (#535), the server's own server/pb_hooks/cond_timers.js as it is
+// (window.COND_TIMERS there), so the board's ⏳ counts as the server ends timers
+fs.writeFileSync(out+'/web/cond-timers.js', R('server/pb_hooks/cond_timers.js'));
 // /board-art.js: the art stickers (#562), the server's own server/pb_hooks/board_art.js as it is (window.BOARD_ART there),
 // so the Stickers panel offers exactly the keys the server takes; loaded when the DM opens the panel
 fs.writeFileSync(out+'/web/board-art.js', R('server/pb_hooks/board_art.js'));
 fs.writeFileSync(out+'/web/board.html', H(head(TITLE(TX('board.page.title')), { url: '/board' })+ '<meta name="robots" content="noindex"><link rel="stylesheet" href="/board.css"><link rel="stylesheet" href="/board-handouts.css"><link rel="stylesheet" href="/board-scenes.css"><link rel="stylesheet" href="/board-roles.css"><link rel="stylesheet" href="/board-minis.css">\n'
   + '</head><body class="boardbody">\n<div id="board" class="board"></div>\n'
-  + '<script src="/pocketbase.umd.js"></script>\n<script src="/foe-icons.js"></script>\n<script src="/board-model.js"></script>\n<script src="/board-grid.js"></script>\n<script src="/board-handouts.js"></script>\n<script src="/board-scenes.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/board.js"></script>\n<script src="/board-anim.js"></script>\n<script src="/board-draw.js"></script>\n<script src="/board-minis.js"></script>\n<script src="/board-bar.js"></script>\n</body></html>', 'board.html (tools/build.js)'));
+  + '<script src="/pocketbase.umd.js"></script>\n<script src="/foe-icons.js"></script>\n<script src="/board-model.js"></script>\n<script src="/board-grid.js"></script>\n<script src="/cond-timers.js"></script>\n<script src="/board-handouts.js"></script>\n<script src="/board-scenes.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/board.js"></script>\n<script src="/board-anim.js"></script>\n<script src="/board-draw.js"></script>\n<script src="/board-minis.js"></script>\n<script src="/board-bar.js"></script>\n</body></html>', 'board.html (tools/build.js)'));
 // ── Web app: Site admin ────────────────────────────────────────────────────────────────────────────────────
 // /admin (src/admin.html + web/admin.js): the same frame as the DM screen. For staff (admins and moderators): web/admin.js
 // shows its own staff sign-in to everyone; a player's login never opens it. Not indexed.

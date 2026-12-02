@@ -315,15 +315,11 @@
     if (cid) return (seat && seat.n) || memberName(cid) || '{{plain:board.who.someone}}';
     return '{{plain:board.who.someone}}';
   }
-  // ── Condition timers (#346; the rule: server/pb_hooks/board_utils.js tmLeft, the sheet's src/engine/12b-conditions.js)
-  // A timer ends N rounds after it was set, on the same row of the order; tmOf turns a tracker's ctm into
+  // ── Condition timers (#346): the arithmetic is server/pb_hooks/cond_timers.js, served as it is as /cond-timers.js
+  // (window.COND_TIMERS; #535: one source with the server and the sheet). tmOf turns a tracker's ctm into
   // {condition: rounds left} for the running order (only those still running).
-  const tmKey = row => !row ? '' : row.c ? 'c:' + row.c : 'n:' + String(row.n || '');
-  function tmLeft(u, T) {
-    if (!u || !T || !Array.isArray(T.list) || !T.since || +T.since !== +u.s) return null;
-    const cur = Math.floor(+T.cur) || 0, at = T.list.findIndex(x => tmKey(x) === u.k);
-    return +u.r - +T.round + (at >= 0 && cur < at ? 1 : 0);
-  }
+  const { tmLeft, tmNew } = window.COND_TIMERS;
+
   function tmOf(ctm) {
     const out = {}; if (!ctm || typeof ctm !== 'object') return out;
     for (const n of Object.keys(ctm)) { const l = tmLeft(ctm[n], st.turns); if (l !== null && l > 0 && COND_EMO[n]) out[n] = l; }
@@ -2091,8 +2087,8 @@
       const n = btn.dataset.n, l = Math.max(0, Math.min(100, ((info(t).tm || {})[n] || 0) + (+btn.dataset.d))), T = st.turns;
       if (!COND_EMO[n] || !turnsOn() || !Array.isArray(T.list) || !T.list.length) return;
       if (dmOn) { dmChange(t.id, { tm: { n, r: l } }); return; }
-      playChange(t.id, s => { s.ctm = Object.assign({}, s.ctm); const cur = Math.min(T.list.length - 1, Math.max(0, Math.floor(+T.cur) || 0));
-        if (l) s.ctm[n] = { s: +T.since, r: (+T.round || 1) + l, k: tmKey(T.list[cur]).slice(0, 80) }; else delete s.ctm[n]; return ['ctm.' + n]; });
+      playChange(t.id, s => { s.ctm = Object.assign({}, s.ctm); const u = l ? tmNew(T, l) : null;
+        if (u) s.ctm[n] = u; else delete s.ctm[n]; return ['ctm.' + n]; });
       return;
     }
     if (act === 'endconc') { if (dmOn) { dmChange(t.id, { conc: null }); return; } playChange(t.id, s => { s.conc = null; return ['conc']; }); return; }
