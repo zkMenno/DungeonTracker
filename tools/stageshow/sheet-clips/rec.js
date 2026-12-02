@@ -21,7 +21,7 @@ const dir = '/tmp/sheet-clips/rec-' + clip + '/'; fs.rmSync(dir, { recursive: tr
   const s = await c.newCDPSession(p), frames = []; let n = 0;
   s.on('Page.screencastFrame', async f => { const name = String(n++).padStart(5, '0') + '.jpg'; fs.writeFileSync(dir + name, Buffer.from(f.data, 'base64')); frames.push([name, f.metadata.timestamp]); try { await s.send('Page.screencastFrameAck', { sessionId: f.sessionId }); } catch (_) {} });
   await s.send('Page.startScreencast', { format: 'jpeg', quality: 95, everyNthFrame: 1, maxWidth: 544, maxHeight: 920 });
-  const marks = {}; const t0 = Date.now() / 1000, mark = k => { marks[k] = Date.now() / 1000; };
+  const marks = {}, mark = k => { marks[k] = Date.now() / 1000; };
   await wait(400); mark('start'); await wait(1300);
   if (clip === 'crit') {
     await p.evaluate(() => { window.__r = Math.random; Math.random = () => 0.999; });   // the d20 lands on 20
