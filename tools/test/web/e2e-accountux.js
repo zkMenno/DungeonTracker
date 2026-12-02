@@ -17,7 +17,7 @@
 //   crawler in, and the IndexNow key file is served.
 // Needs tools/mailsink.py (tools/test.sh starts it). Run: node tools/test/web/e2e-accountux.js [server URL].
 const fs = require('fs'), { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
+const B = watch.B, MAIL = watch.MAIL;
 (async () => {
   const ok = (n, c, info) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || info === undefined ? '' : ' ' + JSON.stringify(info))); };
   const su = await watch.su(B);

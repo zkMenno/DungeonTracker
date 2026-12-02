@@ -6,10 +6,10 @@
 // Staff are made by the superuser and signed in by impersonation (the two-step sign-in has its own tests).
 // Run: node tools/test/web/e2e-adminart.js [server URL], or via tools/verify.sh e2e-adminart.
 const { chromium } = require('playwright'), watch = require('./watch'), fs = require('fs'), { execFileSync } = require('child_process');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 let BR = null, LAST = null;   // the browser and the last page, for the failure screenshot
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d).slice(0, 300))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const su = await watch.su(B), H = { 'content-type': 'application/json', Authorization: su };
   const ids = [];
   const staff = async (n, role) => {

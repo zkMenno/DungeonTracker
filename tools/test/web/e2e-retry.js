@@ -8,10 +8,10 @@
 // waits pass by moving that clock on, half a second at a time, until what is waited for has happened (pass()); the
 // backoff gaps are measured in page time (Date.now() inside the page when each try starts), not on this machine's clock.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
   // Prints PASS/FAIL for one check (with the detail on a failure) and marks the run failed if it didn't pass.
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const ctx = await b.newContext({ viewport:{width:390, height:844} }); const p = await ctx.newPage(); p.setDefaultTimeout(30000);
   // each read of the play record (the start of a try: it reads first) noted in page time, as window.__tries

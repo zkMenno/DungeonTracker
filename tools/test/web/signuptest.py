@@ -9,20 +9,9 @@
 # Run: python3 tools/test/web/signuptest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web
 # (after the mail sink starts). Needs the test superuser from tools/devserver.sh and the mail sink ($MAILSINK).
 import json, math, os, re, statistics, sys, time, urllib.parse, urllib.request, urllib.error
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, req, check, all_ok, _su   # the shared test helpers (#534)
 SINK = os.environ.get('MAILSINK', '/tmp/mailsink.txt')
-# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None):
-    h = {'content-type': 'application/json', **({'Authorization': tok} if tok else {})}
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None, headers=h)
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
-ok = True
-# Prints PASS/FAIL for one check and remembers a failure.
-def check(name, cond, detail=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or detail is None else '  → '+json.dumps(detail)[:300]))
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+SU = _su()
 mp = int(os.environ.get('MAILSINK_PORT', '2525'))
 req('PATCH', '/api/settings', {'meta': {'senderName': 'Dungeon Tracker', 'senderAddress': 'sheets@example.test'}, 'smtp': {'enabled': True, 'host': '127.0.0.1', 'port': mp}}, SU)
 # Is there an account with this address? (asked as the superuser)
@@ -133,4 +122,4 @@ check('the home page script loads', bool(js))
 check('…and its sign-in card has no "new account" password mode or second password field',
       js and 'data-pwmode' not in js and 'password2' not in js and "collection('users').create" not in js)
 
-sys.exit(0 if ok else 1)
+sys.exit(0 if all_ok() else 1)

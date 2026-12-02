@@ -10,19 +10,16 @@
 # check, exits 1 if any failed. Also two feedback screenshots at 8 MB together (#396).
 import io, json, os, socket, sys, time, urllib.error, urllib.parse, urllib.request, uuid
 from PIL import Image
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, check, all_ok, _su   # the shared test helpers (#534)
 U = urllib.parse.urlsplit(B)
 RATE = 3_000_000 // 8   # bytes a second: 3 Mbit/s
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ') + name + ('' if cond or got is None else '  → ' + str(got)[:300]))
 def req(method, path, body=None, tok=None):
     r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None,
         headers={'content-type': 'application/json', **({'Authorization': tok} if tok else {})})
     try:
         with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or b'null')
     except urllib.error.HTTPError as e: return e.code, e.read()[:300]
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+SU = _su()
 R = uuid.uuid4().hex[:6]   # fresh accounts on every run
 def user(n):
     req('POST', '/api/collections/users/records', {'email': n + '@example.test', 'password': 'Passw0rd-' + n, 'passwordConfirm': 'Passw0rd-' + n}, SU)
@@ -101,4 +98,4 @@ req('DELETE', '/api/collections/art_packs/records/' + pack.get('id', 'x'), tok=S
 req('DELETE', '/api/collections/staff/records/' + sid, tok=SU)
 me = req('GET', '/api/collections/users/records?filter=' + urllib.parse.quote("email='slowup%s@example.test'" % R), tok=SU)[1].get('items', [])
 for u in me: req('DELETE', '/api/collections/users/records/' + u['id'], tok=SU)
-sys.exit(0 if ok else 1)
+sys.exit(0 if all_ok() else 1)

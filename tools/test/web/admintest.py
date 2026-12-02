@@ -2,20 +2,9 @@
 # then the authenticator app, an emailed code or a recovery code), invites, roles, the player actions and the log.
 # Run: python3 tools/test/web/admintest.py [server URL], or via bash tools/test.sh web (after the mail sink starts).
 # Reads codes from the mail sink file ($MAILSINK, default /tmp/mailsink.txt); needs the test superuser.
-import json, os, re, time, urllib.request, urllib.error, urllib.parse, sys
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import os, re, time, urllib.request, urllib.error, urllib.parse, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, _su, user, check, all_ok   # the shared test helpers (#534)
 SINK = os.environ.get('MAILSINK', '/tmp/mailsink.txt')
-# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None, hdr=None):
-    h = {'content-type':'application/json', **({'Authorization':tok} if tok else {}), **(hdr or {})}
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None, headers=h)
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
-ok = True
-# Prints PASS/FAIL for one check and remembers a failure.
-def check(name, cond):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name)
 SU = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})[1]['token']
 mp = int(os.environ.get('MAILSINK_PORT', '2525'))
 req('PATCH','/api/settings',{'meta':{'senderName':'Dungeon Tracker','senderAddress':'sheets@example.test'},'smtp':{'enabled':True,'host':'127.0.0.1','port':mp}},SU)
@@ -52,14 +41,6 @@ def emailSignin(email, pw):
     req('POST','/api/admin/login/email',{'ticket':t['ticket']}); c = acode(email)
     s,v = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'email','code':c}); return v.get('token'), v
 
-# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-# players: the owner's player account (same email as the staff account below), mallory and bobby
-def user(n):
-    req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, _su())
-    s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}); return d['token'], d['record']['id']
 (to,io),(tx,ix),(tb,ib) = user('owner'), user('mallory'), user('bobby')
 H = lambda tok: {'Authorization': tok}
 
@@ -78,7 +59,7 @@ s,e1 = req('POST','/api/admin/login',{'email':'nobody@example.test','password':'
 def _took(email):
     ts = []
     for _i in range(4):
-        t0 = time.time(); req('POST','/api/admin/login',{'email':email,'password':'wrong-guess'},hdr={'X-Forwarded-For':'10.77.0.1'}); ts.append(time.time()-t0)
+        t0 = time.time(); req('POST','/api/admin/login',{'email':email,'password':'wrong-guess'},headers={'X-Forwarded-For':'10.77.0.1'}); ts.append(time.time()-t0)
     return sorted(ts)[2]
 known, unknown = _took('owner@example.test'), _took('nobody-timing@example.test')
 check('unknown email takes about as long as a wrong password (%.0f ms vs %.0f ms)' % (unknown*1000, known*1000), unknown > known * 0.5)
@@ -131,11 +112,11 @@ for _i in range(10): req('POST','/api/admin/login',{'email':'owner@example.test'
 s,_ = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'}); check('ten wrong passwords lock the address for 15 minutes', s==429)
 # …only from that network: another one still gets in, and a right password clears that network's count
 X2 = {'X-Forwarded-For': '203.0.113.9'}
-s,t2 = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'},hdr=X2); check('…but from another network the right password still works', s==200 and t2.get('ticket'))
-for _i in range(9): req('POST','/api/admin/login',{'email':'owner@example.test','password':'wrong-guess'},hdr=X2)
-s,_ = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'},hdr=X2)
-for _i in range(9): req('POST','/api/admin/login',{'email':'owner@example.test','password':'wrong-guess'},hdr=X2)
-s2,_ = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'},hdr=X2)
+s,t2 = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'},headers=X2); check('…but from another network the right password still works', s==200 and t2.get('ticket'))
+for _i in range(9): req('POST','/api/admin/login',{'email':'owner@example.test','password':'wrong-guess'},headers=X2)
+s,_ = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'},headers=X2)
+for _i in range(9): req('POST','/api/admin/login',{'email':'owner@example.test','password':'wrong-guess'},headers=X2)
+s2,_ = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'},headers=X2)
 check('…and a right password there starts that network\'s count over (9 wrong, right, 9 wrong, right: both work)', s==200 and s2==200)
 
 # ── Staff management (admins) ──
@@ -344,4 +325,4 @@ finally:
     s,_ = req('PATCH','/api/collections/_superusers',{'otp':{'enabled':False},'mfa':{'enabled':False}},SU)
     s2,d = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})
     check('…and the test superuser signs in with the password alone again', s==200 and s2==200 and d.get('token'))
-sys.exit(0 if ok else 1)
+sys.exit(0 if all_ok() else 1)

@@ -9,9 +9,9 @@
 // Screenshot: fightsaves-screen.png in $OUT.
 // Run: node tools/test/web/e2e-fightsaves.js [server URL], or through bash tools/verify.sh e2e-fightsaves.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '/tmp';
+const B = watch.B, OUT = process.env.OUT || '/tmp';
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   try {
     const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: { width: 1280, height: 800 }, locale: 'en-GB' });

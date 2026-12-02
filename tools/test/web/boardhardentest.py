@@ -14,30 +14,14 @@
 # Run against a fresh local server only: python3 tools/test/web/boardhardentest.py [server URL], or
 #   bash tools/verify.sh boardhardentest
 import os, sys
-import json, sys, time, uuid, urllib.error, urllib.parse, urllib.request
+import sys, time, uuid, urllib.error, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 import concurrent.futures as cf
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+from _http import req, _su, check, all_ok   # the shared test helpers (#534)
+import _http
 RUN = uuid.uuid4().hex[:5]
 
-def req(method, path, body=None, tok=None, xff=None):
-    h = {'content-type': 'application/json', **({'Authorization': tok} if tok else {}), **({'X-Forwarded-For': xff} if xff else {})}
-    r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None, headers=h)
-    try:
-        with urllib.request.urlopen(r, timeout=60) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
-    n = 'bh' + n + RUN
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
+def user(n): return _http.user('bh' + n + RUN)   # the shared helper, with this test's own names
 q = urllib.parse.quote
 mk = lambda tok, owner, ddb: req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': owner, 'data': {'id': ddb}, 'visibility': 'party'}, tok)[1]
 def n_items(s_d): s, d = s_d; return len(d.get('items', [])) if s == 200 and isinstance(d, dict) else 0
@@ -135,4 +119,4 @@ check('80 wrong codes from 8 addresses at once: a player\'s request meanwhile is
 slow = sum(1 for s, t in res if s == 400 and t >= 1.5)
 check('…at most 4 wrong answers wait at a time; the rest get "too many tries" at once', slow <= 8 and sum(1 for s, _ in res if s == 429) >= 20,
       {'waited': slow, '429': sum(1 for s, _ in res if s == 429), '400': sum(1 for s, _ in res if s == 400)})
-print('boardhardentest ' + ('OK' if ok else 'FAILED')); sys.exit(0 if ok else 1)
+print('boardhardentest ' + ('OK' if all_ok() else 'FAILED')); sys.exit(0 if all_ok() else 1)

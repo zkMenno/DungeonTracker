@@ -11,22 +11,14 @@
 #   • the dashboard can't add unprocessed pictures; every change is in the staff log, without the prompt's text
 # Needs the server's data folder (PB_DATA, default /home/claude/pbtest/pb_data) for the file-on-disk check.
 # Run: python3 tools/test/web/arttest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh arttest.
-import io, json, os, struct, sys, time, urllib.error, urllib.request, uuid, zlib
+import io, os, struct, sys, time, urllib.error, urllib.request, uuid, zlib
 from PIL import Image
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import functools
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import check, all_ok, _su   # the shared test helpers (#534)
+import _http
+req = functools.partial(_http.req, hdrs=True)
 DATA = os.environ.get('PB_DATA') or os.path.join(os.environ.get('PB_WORK', '/home/claude/pbtest'), 'pb_data')
 
-# One request: (status, parsed JSON or raw bytes, headers). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None, raw=None, ctype=None):
-    data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-    h = {'content-type': ctype or 'application/json', **({'Authorization': tok} if tok else {})}
-    r = urllib.request.Request(B + path, method=method, data=data, headers=h)
-    try:
-        with urllib.request.urlopen(r) as f: s, b, hd = f.status, f.read(), f.headers
-    except urllib.error.HTTPError as e: s, b, hd = e.code, e.read(), e.headers
-    except (urllib.error.URLError, ConnectionError): return 0, 'cut off', {}
-    try: return s, json.loads(b or b'null'), hd
-    except ValueError: return s, b, hd
 def form(fields, files):
     k = uuid.uuid4().hex; out = b''
     for f, v in fields.items(): out += ('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (k, f, v)).encode()
@@ -35,13 +27,8 @@ def form(fields, files):
     return out + ('--%s--\r\n' % k).encode(), 'multipart/form-data; boundary=' + k
 def up(tok, pack, monster, data, t='image/png'):
     return req('POST', '/api/admin/art/candidate', None, tok, *form({'pack': pack, 'monster': monster}, [('file', data, t)]))
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ') + name + ('' if cond or got is None else '  → ' + str(got)[:300]))
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-def user(n):
-    req('POST', '/api/collections/users/records', {'email': n + '@example.test', 'password': 'Passw0rd-' + n, 'passwordConfirm': 'Passw0rd-' + n}, SU)
-    return req('POST', '/api/collections/users/auth-with-password', {'identity': n + '@example.test', 'password': 'Passw0rd-' + n})[1]['token']
+SU = _su()
+def user(n): return _http.user(n)[0]   # the shared helper, with this test's own names
 STAFF = []
 def staff(n, role, app=True):
     s, st, _ = req('POST', '/api/collections/staff/records', {'email': n + '@example.test', 'password': 'Staff-Pass-1234', 'passwordConfirm': 'Staff-Pass-1234',
@@ -145,5 +132,5 @@ check('…without the prompt’s text', not any('rusty' in (x.get('detail') or '
 req('POST', '/api/admin/art/packs/' + BP, {'status': 'draft'}, TA)
 req('POST', '/api/admin/art/variant/%s/goblin' % BP, {'prompt': ''}, TA)   # back to the generated prompt (e2e-adminart reads it)
 for i in STAFF: req('DELETE', '/api/collections/staff/records/' + i, tok=SU)   # (other tests count the staff accounts)
-print('\nall art checks passed' if ok else '\nFAILED')
-sys.exit(0 if ok else 1)
+print('\nall art checks passed' if all_ok() else '\nFAILED')
+sys.exit(0 if all_ok() else 1)

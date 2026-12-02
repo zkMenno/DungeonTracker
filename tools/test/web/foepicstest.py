@@ -16,30 +16,18 @@
 # Run: python3 tools/test/web/foepicstest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
 import urllib.parse, json, os, struct, sys, urllib.error, urllib.request, uuid, zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import functools
+from _http import B, _su, user, check, all_ok   # the shared test helpers (#534)
+import _http
 import random
 ADDR = '10.250.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address (X-Forwarded-For, trusted by the local server): its board calls, uploads and code tries don't share 127.0.0.1's allowances with the other tests' (#361, as #351)
+req = functools.partial(_http.req, xff=ADDR)
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None,
-                               headers={'content-type': 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
 def raw(path):
     try:
         with urllib.request.urlopen(B + path) as f: return f.status, f.read()
     except urllib.error.HTTPError as e: return e.code, b''
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
 # this server is shared with earlier tests, some of which leave a proof on Pip (900000002): clear it, since a copy of a
 # character another account has verified can't sit at a table (#287)
 for c in req('GET', '/api/collections/characters/records?perPage=50&filter=' + urllib.parse.quote('ddb_id=900000002 && verified=true'), tok=_su())[1].get('items', []):
@@ -48,9 +36,6 @@ for c in req('GET', '/api/collections/characters/records?perPage=50&filter=' + u
 # resets PocketBase's per-IP counters (as feedbacktest does), so they don't count against this test's joins
 req('PATCH', '/api/settings', {'rateLimits': req('GET', '/api/settings', tok=_su())[1]['rateLimits']}, _su())
 R = uuid.uuid4().hex[:6]   # fresh accounts on every run (a server already used keeps the last run's)
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
-
 # ── Pictures made here (no image library needed) ──────────────────────────────────────────
 def png(w, h, px):   # px(x, y) → (r, g, b, a); an RGBA PNG with a text chunk that must not survive
     rows = b''.join(b'\x00' + b''.join(bytes(px(x, y)) for x in range(w)) for y in range(h))
@@ -165,4 +150,4 @@ s, _ = req('POST', '/api/foes/types', {'del': ['gob1']}, td)
 s, L3 = mine(td); check('deleting the Goblin type deletes its picture', s == 200 and [x['eid'] for x in L3['items']] == ['ogre1'], L3)
 s, _ = req('DELETE', '/api/collections/users/records/' + idd, tok=_su()); check('(the DM\'s account is deleted: by the superuser, as a player\'s own delete needs an emailed code since #453)', s == 204, s)
 s, L4 = req('GET', '/api/collections/foe_pics/records', tok=_su()); check('…and their pictures go with it', s == 200 and not [x for x in L4['items'] if x['owner'] == idd], L4)
-sys.exit(0 if ok else 1)
+sys.exit(0 if all_ok() else 1)

@@ -9,23 +9,12 @@
 # Reads codes from the mail sink file ($MAILSINK, default /tmp/mailsink.txt), as admintest.py does; needs the test
 # superuser. otp_at can't be set through the API (the update hook keeps it server-set), so the window checks move it
 # back in the test server's own database file ($PB_WORK/pb_data/data.db, tools/devserver.sh): never a real server.
-import json, os, re, sqlite3, sys, time, urllib.request, urllib.error
+import os, re, sqlite3, sys, time
 from datetime import datetime, timedelta, timezone
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, _su, check, all_ok   # the shared test helpers (#534)
 SINK = os.environ.get('MAILSINK', '/tmp/mailsink.txt')
 DBF = os.path.join(os.environ.get('PB_WORK', '/home/claude/pbtest'), 'pb_data', 'data.db')
-# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None):
-    h = {'content-type': 'application/json', **({'Authorization': tok} if tok else {})}
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None, headers=h)
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
-ok = True
-# Prints PASS/FAIL for one check and remembers a failure.
-def check(name, cond, detail=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or detail is None else '  → '+json.dumps(detail)))
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+SU = _su()
 mp = int(os.environ.get('MAILSINK_PORT', '2525'))
 req('PATCH', '/api/settings', {'meta': {'senderName': 'Dungeon Tracker', 'senderAddress': 'sheets@example.test'}, 'smtp': {'enabled': True, 'host': '127.0.0.1', 'port': mp}}, SU)
 
@@ -62,10 +51,6 @@ def me(tok): return (req('POST', '/api/collections/users/auth-refresh', {}, tok)
 t = str(int(time.time()))
 # ── the first-password window ──
 A = 'firstpw' + t + '@example.test'
-# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
 req('POST', '/api/collections/users/records', {'email': A, 'password': 'Typed-by-someone-1', 'passwordConfirm': 'Typed-by-someone-1'}, _su())
 ta, c1 = code_signin(A)
 check('a code sign-in works (and proves the address)', bool(ta))
@@ -122,4 +107,4 @@ s, _ = req('POST', '/api/account/remove-password', {}, n2)
 check('…removing it again: refused (there\'s none)', s == 400, s)
 tc, _ = code_signin(A, c1)
 check('…and an emailed code still signs in', bool(tc))
-sys.exit(0 if ok else 1)
+sys.exit(0 if all_ok() else 1)

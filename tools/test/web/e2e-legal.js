@@ -4,10 +4,10 @@
 // http://127.0.0.1:8090 (tools/devserver.sh). Prints PASS/FAIL per check and exits non-zero on a failure.
 // Uses a fixed account (leaver@example.test) and deletes it at the end, so it can run again.
 const { chromium } = require('playwright'), fs = require('fs'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
   // Prints PASS/FAIL for one check and marks the run failed if it didn't pass.
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM }), errs = [], outside = new Set();
   const ctx = await b.newContext({ viewport: { width: 390, height: 900 }, acceptDownloads: true });
   // a stand-in for Umami (the real one never loads in tests): records what web/stats.js would send

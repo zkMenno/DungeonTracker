@@ -11,9 +11,9 @@
 // Screenshots: boardreveal-*.png in $OUT (the DM's Fog panel at 1280 and 390, light and dark; Pip's phone).
 // Run: node tools/test/web/e2e-boardreveal.js [server URL], or through bash tools/verify.sh e2e-boardreveal.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
   const make = async (email, view, touch, dark) => {
@@ -34,9 +34,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const tid = await a.evaluate(() => SR.table && SR.table.id), cid = await a.evaluate(() => SR.table && SR.table.character || (window.CH && CH.id) || '');
   ok('Pip\'s player is at the DM\'s table', !!tid, tid);
 
-  const call = async (p, path, body) => p.evaluate(async ([path, body]) => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
-    const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined });
-    let j = null; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; }, [path, body]);
+  const { call } = watch;
   const ty = { id: 'brty1', name: 'Raider', ac: 13, hp: 11, ib: 2, atk: [], u: 1000 };
   ok('the DM\'s fight: one goblin', (await call(d, '/api/foes/fight', { table: tid, fight: { types: { brty1: ty }, num: { brty1: 1 }, init: {}, lair: false,
     copies: [{ id: 'brgob1', t: 'brty1', name: 'Goblin 1', max: 7, hp: 7, cond: [], lu: 0, sp: [] }] } })).s === 200);

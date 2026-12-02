@@ -2,11 +2,8 @@
 # made from an upload, the admin log, and the tags the served pages carry: settings → page, page → default → built,
 # public sheets' own previews (private ones tell nothing), escaping, and "back to default".
 # Run: python3 tools/test/web/previewtest.py [server URL]; needs the test superuser (tools/devserver.sh).
-import io, json, re, struct, sys, time, uuid, zlib, urllib.request, urllib.error, html
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
-ok = True
-def check(name, cond):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ') + name)
+import os, io, json, re, struct, sys, time, uuid, zlib, urllib.request, urllib.error, html
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, check, all_ok, _su   # the shared test helpers (#534)
 def raw(method, path, data=None, hdr=None):
     r = urllib.request.Request(B + path, method=method, data=data, headers=hdr or {})
     try:
@@ -36,7 +33,7 @@ def tags(path):
     s, b, _ = raw('GET', path)
     return s, {m.group(1): html.unescape(m.group(2)) for m in re.finditer(r'<meta (?:property|name)="((?:og|twitter):[a-z:_]+|description)" content="([^"]*)">', b.decode())}, b.decode()
 
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+SU = _su()
 n = str(int(time.time() * 1000))[-8:]
 # staff (both roles, set up) and a player: tokens by impersonation (the two-step sign-in has its own test, admintest)
 MADE = []   # the staff accounts this test makes: removed at the end (admintest counts the staff list)
@@ -121,4 +118,4 @@ check('a removed picture’s address is 404', raw('GET', d['image'] if d.get('im
 # leave no accounts behind (the staff list and player counts of later tests)
 for i in MADE: req('DELETE', '/api/collections/staff/records/' + i, tok=SU)
 req('DELETE', '/api/collections/users/records/' + u['id'], tok=SU)
-print('ALL PASS' if ok else 'SOMETHING FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOMETHING FAILED'); sys.exit(0 if all_ok() else 1)

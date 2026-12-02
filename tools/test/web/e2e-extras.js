@@ -17,9 +17,9 @@
 // Screenshots: phone 390 × 844 and laptop 1280 × 800, light and dark, of the banner and the prompts.
 // Run: node tools/test/web/e2e-extras.js [server URL], or through bash tools/verify.sh e2e-extras.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
   const make = async (email, view, touch) => {

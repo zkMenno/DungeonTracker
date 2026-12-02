@@ -5,27 +5,8 @@
 # Run: python3 tools/test/web/apitest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
 # Talks to the API directly (no browser). Needs a fresh database (fixed accounts alice, bob, carol) and the test
 # superuser from tools/devserver.sh. Prints PASS/FAIL per check, exits 1 if any failed.
-import json, urllib.request, urllib.error, urllib.parse, sys, time, base64 as _b64
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
-# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None,
-        headers={'content-type':'application/json', **({'Authorization':tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
-# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-# Signs up <n>@example.test with a password and signs in: (token, user id).
-def user(n):
-    req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, _su())
-    s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-# Prints PASS/FAIL for one check and remembers a failure.
-def check(name, cond):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name)
+import json, os, urllib.request, urllib.error, urllib.parse, sys, time, base64 as _b64
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, req, user, check, all_ok   # the shared test helpers (#534)
 SU = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})[1]['token']
 # Marks a character record verified, as the superuser.
 verify = lambda rid: req('PATCH','/api/collections/characters/records/'+rid,{'verified':True},SU)
@@ -246,7 +227,7 @@ s,x = req('GET','/api/collections/characters/records/'+wa['id'],tok=ta); check('
 # ── #458: a D&D Beyond answer without the character in it is refused, never saved ─────────────────────────────
 # D&D Beyond answering 200 with no character (data missing, empty, or another character's) is written into the
 # saved-answers folder the server reads (DDB_FIXTURES), as tools/test/web/recheck.py does; the files go at the end.
-import os, copy
+import copy
 FX = os.environ.get('DDB_FIXTURES') or os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'ddb')
 good = json.load(open(os.path.join(FX, '900000002.json')))
 def answer(cid, a): json.dump(a, open(os.path.join(FX, '%d.json' % cid), 'w'))
@@ -271,5 +252,5 @@ try:
 finally:
     for n in range(5): os.path.exists(os.path.join(FX, '%d.json' % (900000051 + n))) and os.remove(os.path.join(FX, '%d.json' % (900000051 + n)))
 with urllib.request.urlopen(B+'/health') as f: check('/health answers (it asks the database)', f.status==200 and f.read()==b'ok')
-print('ALL PASS' if ok else 'SOME FAILED')
-sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED')
+sys.exit(0 if all_ok() else 1)

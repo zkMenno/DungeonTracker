@@ -123,7 +123,7 @@ module.exports.ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c 
 // opts goes into the context as well, e.g. { extraHTTPHeaders: watch.OWN } for a board test's own address.
 module.exports.make = async (b, email, view, touch, opts) => {
   const ctx = await b.newContext({ viewport: view, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch, ...opts });
-  const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; module.exports(p, p.errs);
+  const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx; p.errs = []; module.exports(p, p.errs);
   await module.exports.signUp(p, module.exports.B, email); return p;
 };
 // addChar(p, link): adds a D&D Beyond character by its link on the signed-in home, as a player does, and waits for its

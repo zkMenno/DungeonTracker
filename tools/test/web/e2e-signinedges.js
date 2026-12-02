@@ -12,14 +12,14 @@
 // http://127.0.0.1:8090 (tools/devserver.sh). Invented accounts (made by the test superuser), deleted at the end.
 // Prints PASS/FAIL per check and exits non-zero on a failure.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 // Its own time limit (#495): a crash used to leave the browser open, so node kept going until the suite's 1800 s step
 // limit. Now the browser closes on every path, and a run still going after 240 s (about 13 s normally) stops as failed.
 const LIMIT_S = 240;
 setTimeout(() => { console.log('FAIL e2e-signinedges: still running after ' + LIMIT_S + ' s, stopped (#495)'); process.exit(1); }, LIMIT_S * 1000).unref();
 let b = null;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d).slice(0, 400))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const su = (await (await fetch(B + '/api/collections/_superusers/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ identity: 'admin@example.test', password: 'TestPass-12345' }) })).json()).token;
   const api = async (method, path, body) => { const r = await fetch(B + path, { method, headers: { 'content-type': 'application/json', Authorization: su },

@@ -14,28 +14,15 @@
 # signintest.py backdates rows): the API allows 10 new characters per account in 10 minutes. They are removed at the end.
 # Run against a fresh local server only: python3 tools/test/web/serverracetest.py [server URL], or
 #   bash tools/verify.sh serverracetest
-import json, os, random, re, sqlite3, string, sys, time, uuid, urllib.error, urllib.request
+import json, os, random, re, sqlite3, string, sys, time, uuid
 import concurrent.futures as cf
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, check, all_ok, _su   # the shared test helpers (#534)
+import _http
 RUN = uuid.uuid4().hex[:5]
 DB = os.path.join(os.environ.get('PB_WORK', '/home/claude/pbtest'), 'pb_data', 'data.db')
 
-def req(method, path, body=None, tok=None):
-    h = {'content-type': 'application/json', **({'Authorization': tok} if tok else {})}
-    r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None, headers=h)
-    try:
-        with urllib.request.urlopen(r, timeout=60) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
-    n = 'sr' + n + RUN
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, SU)
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
+SU = _su()
+def user(n): return _http.user('sr' + n + RUN)   # the shared helper, with this test's own names
 mk = lambda tok, owner, ddb: req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': owner, 'data': {'id': ddb}, 'visibility': 'party'}, tok)[1]
 def wait(cond, secs=5):   # hooks run after the save: wait for the state, not a fixed time (REVIEW.md R13)
     end = time.time() + secs
@@ -126,4 +113,4 @@ idx = lambda col: ' '.join(req('GET', '/api/collections/' + col, tok=SU)[1].get(
 check('tables has an index on dm (the DM\'s own tables, every DM screen and nightly re-check)', re.search(r'\(`?dm`?\)', idx('tables')), idx('tables'))
 check('feedback has an index on author (a player\'s own notes)', re.search(r'\(`?author`?\)', idx('feedback')), idx('feedback'))
 
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

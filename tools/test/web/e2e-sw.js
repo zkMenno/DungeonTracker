@@ -19,7 +19,7 @@ const swOf = dir => { const s = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8')
   return { version: s.match(/const VERSION = '([0-9a-f]+)'/)[1], files: JSON.parse(s.match(/FILES = (\[.*?\]);/)[1]) }; };
 (async () => {
   // Prints PASS/FAIL for one check (with the detail on a failure) and marks the run failed if it didn't pass.
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   // Build A = dist/web as built; build B = A with one changed file, stamped again, and items.json gone.
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-')), A = path.join(tmp, 'a'), B = path.join(tmp, 'b');
   fs.cpSync(WEB, A, { recursive: true }); fs.cpSync(WEB, B, { recursive: true });

@@ -15,7 +15,7 @@
 // Uses the saved D&D Beyond answers plus one written here (900000097: Kestra's sheet, put in Saltreach Crossing, with
 // the verify code in its Notes when the test says so; removed at the end). Run: bash tools/verify.sh e2e-verifyparty.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 const FIX = process.env.DDB_FIXTURES || path.join(__dirname, '..', 'fixtures', 'ddb'), VID = 900000097, CAMP = '900200001';
 const base = JSON.parse(fs.readFileSync(path.join(FIX, '900000003.json'), 'utf8')), camp = JSON.parse(fs.readFileSync(path.join(FIX, '900000001.json'), 'utf8')).data.campaign;
 // the test character on "D&D Beyond": in Saltreach Crossing, with `note` in its Notes
@@ -23,7 +23,7 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
   j.data.campaign = camp;
   j.data.notes = Object.assign({}, j.data.notes, { otherNotes: note || '' }); fs.writeFileSync(path.join(FIX, VID + '.json'), JSON.stringify(j)); };
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM }), t = Date.now(), J = { 'content-type': 'application/json' };
   const su = await watch.su(B);
   const api = async (p, body, tok, method) => { const r = await fetch(B + p, { method: method || (body ? 'POST' : 'GET'), headers: Object.assign(tok ? { Authorization: tok } : {}, J), body: body ? JSON.stringify(body) : undefined });

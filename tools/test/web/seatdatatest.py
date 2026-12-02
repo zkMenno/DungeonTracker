@@ -14,30 +14,13 @@
 # Characters: the invented D&D Beyond sheets (tools/test/fixtures/ddb), Pip (900000002, in a campaign) made into stored
 # data by the sheet's own compact() (src/engine/01-model.js, through node).
 # Run: python3 tools/test/web/seatdatatest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
-import json, os, subprocess, sys, threading, time, urllib.error, urllib.request
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import json, os, subprocess, sys, threading, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, _su, check, all_ok   # the shared test helpers (#534)
+import _http
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')
 RUN = str(int(time.time() * 1000))[-9:]
 
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None,
-                               headers={'content-type': 'application/json', **({'Authorization': tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):   # made as the test superuser, never by sign-up (REVIEW.md R11)
-    n = n + RUN
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
-
+def user(n): return _http.user(n + RUN)   # the shared helper, with this test's own names
 COMPACT = r'''const fs=require('fs'),r=process.argv[1];const m=new Function('PACK','CLASS_MODULES','DATA_V',fs.readFileSync(r+'/src/engine/01-model.js','utf8')+'\nreturn {compact};')({},undefined,0);
 const j=JSON.parse(fs.readFileSync(r+'/tools/test/fixtures/ddb/'+process.argv[2]+'.json','utf8'));const c=m.compact(j.data||j);c.syncedAt=process.argv[3];process.stdout.write(JSON.stringify(c));'''
 STAMP = '2026-11-25T10:00:00.000Z'
@@ -85,4 +68,4 @@ seat = next((x for x in ((r.get('board') or {}).get('party') or []) if x['id'] =
 check('once its data arrives the seat shows with the real HP (34 of 45, as the reference)', seat and seat['max'] == 45 and seat['hp'] == 34, seat)
 check('…and the DM\'s open carries the same AC as the reference', (r.get('acs') or {}).get(ca['id']) == ac, r.get('acs'))
 
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

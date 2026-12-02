@@ -11,9 +11,9 @@
 // Expected numbers from the sheet's own model (dist/pb_hooks/sheet_model.js on compact() of the fixture).
 // Run: node tools/test/web/e2e-seatdata.js [server URL], or bash tools/verify.sh e2e-seatdata.
 const { chromium } = require('playwright'), watch = require('./watch'), fs = require('fs'), path = require('path');
-const B = process.argv[2] || 'http://127.0.0.1:8090', ROOT = path.join(__dirname, '..', '..', '..');
+const B = watch.B, ROOT = path.join(__dirname, '..', '..', '..');
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const M = new Function('PACK', 'CLASS_MODULES', 'DATA_V', fs.readFileSync(ROOT + '/src/engine/01-model.js', 'utf8') + '\nreturn {compact};')({}, undefined, 0);
   const j = JSON.parse(fs.readFileSync(ROOT + '/tools/test/fixtures/ddb/900000002.json', 'utf8'));
   const D = require(ROOT + '/dist/pb_hooks/sheet_model.js').derive(M.compact(j.data || j)), want = { max: +D.hpMax, hp: +D.hpCur, ac: +D.ac };

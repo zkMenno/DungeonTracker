@@ -14,29 +14,15 @@
 #     from before hexes) keeps the board's type; on hex the server snaps every place to a hex (a crafted move, a group
 #     move, the DM placing, a size change keeping the middle), so the turn count stays exact
 # Run: python3 tools/test/web/boardhextest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
-import random, os, sys, json, math, time, urllib.error, urllib.request
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import random, os, sys, math, time
+import functools
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import check, all_ok   # the shared test helpers (#534)
+import _http
 ADDR = '10.252.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))
+req = functools.partial(_http.req, xff=ADDR)
 S3 = math.sqrt(3)
 
-def req(method, path, body=None, tok=None):
-    data = json.dumps(body).encode() if body is not None else None
-    r = urllib.request.Request(B + path, method=method, data=data, headers={'content-type': 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
-    n = n + str(random.randint(1000, 9999))
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:400]))
+def user(n): return _http.user(n + str(random.randint(1000, 9999)))   # the shared helper, with this test's own names
 # pointy-top hex (q, r)'s middle in squares, as board_grid.js; a Medium token there has its top-left half a square up-left
 hp = lambda q, r: (q + r / 2 + 0.5, r * S3 / 2 + 0.5)
 def at_hex(q, r): x, y = hp(q, r); return round(x - 0.5, 2), round(y - 0.5, 2)
@@ -134,4 +120,4 @@ s, r = req('POST', '/api/board/size', {'table': T, 'id': ca['id'], 'sz': 1}, td)
 check('…and back to Medium, on that hex again', s == 200 and on_hex_middle(H1) and math.hypot(mid0(H1)[0] - before[0], mid0(H1)[1] - before[1]) < 0.02, [s, H1, before])
 lay({'grid': {'sq': 100, 'ox': 0, 'oy': 0, 'show': True, 't': 'n'}})
 s, r = move(ca['id'], 1.37, 2.81); check('with no grid a token still stands anywhere (no snapping)', s == 200 and tok_of(ca['id'])['x'] == 1.37, tok_of(ca['id']))
-print('ALL GREEN' if ok else 'SOMETHING FAILED'); sys.exit(0 if ok else 1)
+print('ALL GREEN' if all_ok() else 'SOMETHING FAILED'); sys.exit(0 if all_ok() else 1)

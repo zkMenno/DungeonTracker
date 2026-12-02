@@ -13,9 +13,9 @@
 // home card at 390 and 1280, with a worst-case table name.
 // Run: bash tools/verify.sh e2e-campimg (a fresh local server with the saved D&D Beyond answers).
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090', CAMP = '900200001';
+const B = watch.B, CAMP = '900200001';
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM }), t = Date.now(), J = { 'content-type': 'application/json' };
   const su = await watch.su(B);
   const api = async (p, body, tok, method) => { const r = await fetch(B + p, { method: method || (body ? 'POST' : 'GET'), headers: Object.assign({}, watch.OWN, tok ? { Authorization: tok } : {}, body instanceof FormData ? {} : J),

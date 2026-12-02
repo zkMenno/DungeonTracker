@@ -9,7 +9,7 @@
 // Screenshots: the dialog before and after on the phone, and at 1280 × 800 (bgremove-*.png in $OUT).
 // Run: node tools/test/web/e2e-bgremove.js [server URL], or through bash tools/verify.sh e2e-bgremove.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab'), zlib = require('zlib'), fs = require('fs');
-const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '/tmp/verify';
+const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
 function png(w, h, px) {   // an RGBA PNG made here
   const crcT = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
   const crc = b => { let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
@@ -19,7 +19,7 @@ function png(w, h, px) {   // an RGBA PNG made here
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', zlib.deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
 }
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   fs.mkdirSync(OUT, { recursive: true });
   const onWhite = OUT + '/bgremove-onwhite.png', noisy = OUT + '/bgremove-noisy.png';
   fs.writeFileSync(onWhite, png(240, 240, (x, y) => (x - 120) ** 2 + (y - 120) ** 2 < 90 ** 2 ? [70, 140, 60, 255] : [255, 255, 255, 255]));
@@ -27,11 +27,7 @@ function png(w, h, px) {   // an RGBA PNG made here
   fs.writeFileSync(noisy, png(120, 120, () => [rnd(), rnd(), rnd(), 255]));
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
-  const make = async (email, view, touch) => {
-    const ctx = await b.newContext({ viewport: view, colorScheme: 'dark', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
-    const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs);
-    await watch.signUp(p, B, email); return p;
-  };
+  const make = (email, view, touch) => watch.make(b, email, view, touch, { colorScheme: 'dark' });
   const d = await make('bgd' + t + '@example.test', { width: 390, height: 844 }, true);
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
   await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Cut-out night'); await d.click('#dmmakego');

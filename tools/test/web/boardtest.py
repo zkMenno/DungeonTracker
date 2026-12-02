@@ -13,30 +13,15 @@
 # Needs the server's data folder to look on disk: PB_DATA (default /home/claude/pbtest/pb_data, tools/devserver.sh).
 # Run: python3 tools/test/web/boardtest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
 import random
-import io, json, os, struct, sys, time, urllib.error, urllib.parse, urllib.request, uuid, zlib
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import json, os, struct, sys, time, urllib.error, urllib.parse, urllib.request, uuid, zlib
+import functools
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import _su, user, check, all_ok   # the shared test helpers (#534)
+import _http
 ADDR = '10.250.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address (X-Forwarded-For, trusted by the local server): its uploads and code tries don't share 127.0.0.1's allowances with the other board tests (#341, #351)
+req = functools.partial(_http.req, xff=ADDR)
 DATA = os.environ.get('PB_DATA') or os.path.join(os.environ.get('PB_WORK', '/home/claude/pbtest'), 'pb_data')
 PHOTO = open(os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'portrait-photo.jpg'), 'rb').read()   # carries GPS and camera tags
 
-def req(method, path, body=None, tok=None, raw=None, ctype=None):
-    data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-    h = {'content-type': ctype or 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})}
-    r = urllib.request.Request(B + path, method=method, data=data, headers=h)
-    try:
-        with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
 def form(data, fname='m.jpg', ftype='image/jpeg'):
     k = uuid.uuid4().hex
     out = ('--%s\r\nContent-Disposition: form-data; name="file"; filename="%s"\r\nContent-Type: %s\r\n\r\n' % (k, fname, ftype)).encode() + data + b'\r\n'
@@ -205,4 +190,4 @@ s, _ = req('POST', '/api/tables/delete', {'table': T}, td)
 s2, l = req('GET', '/api/collections/boards/records?filter=' + urllib.parse.quote('id="%s"' % BID), tok=_su())
 s3, l3 = req('GET', '/api/collections/board_maps/records', tok=_su())
 check('deleting the table deletes its board and maps', s == 200 and s2 == 200 and l['items'] == [] and all(m['board'] != BID for m in l3['items']), [s, l, l3])
-sys.exit(0 if ok else 1)
+sys.exit(0 if all_ok() else 1)
