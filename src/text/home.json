@@ -678,6 +678,7 @@
     "ovAc": "AC {n}",
     "ovConc": "Concentrating on {spell}",
     "ovFailed": "The party’s numbers didn’t load. Reload the page to try again.",
+    "ovPrivate": "Only me: their sheet isn’t shared with you, so their HP doesn’t show here.",
     "ovInitEmpty": "No fight yet. Start one in the Combat tab: the order shows here too.",
     "campimg": {
       "title": "Campaign picture",

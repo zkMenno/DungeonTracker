@@ -25,7 +25,9 @@
 //             Files in FILES: the saved copy if it has the content asked for (?v=<hash> on the address, else this
 //             build's hash), otherwise the network, saved for next time (three.js, the other packs and looks' fonts,
 //             items.json, icons, artwork and the rest of the engine are saved like this the first time they're used).
-//             Offline: any saved copy. Not cached here: the API (/api/), the dashboard (/_/), the videos and anything
+//             An engine file asked for at another build's content address (an old tab after an update) only as that
+//             very content, else an error (#144; other ?v= values, such as the monster icons' set version, aren't
+//             content hashes and go as before). Offline: any saved copy. Not cached here: the API (/api/), the dashboard (/_/), the videos and anything
 //             not in FILES.
 // Each saved copy carries its own content hash (header x-sw-hash, computed from what was saved, so it never lies).
 // sheet-boot.js keeps its own copy of the last character data (localStorage); that's separate.
@@ -150,9 +152,22 @@ self.addEventListener('fetch', e => {
   const key = u.pathname, mine = HASH.get(key);
   if (!mine || r.headers.has('range')) return;   // not ours to cache (videos, unknown addresses), or part of a file
   const v = u.searchParams.get('v'), want = v && TAGGED.test(v) ? v : mine;
+  if (want !== mine && key.startsWith('/engine/')) { e.respondWith(saved(key, want).then(hit => hit || exact(e, r, key, want))); return; }
   e.respondWith(saved(key, want).then(hit => hit || fetch(r).then(res => later(e, key, res))
     .catch(() => anyCopy(key).then(hit => hit || Response.error()))));
 });
+// An engine file (/engine/…, always asked for at its own content hash by withV) at another build's address: a tab
+// still running an older build after this worker took over (its cache went at activate), or a newer page before its own
+// worker does. The server holds only the current build, so the network's answer is passed on only when it is the very
+// content asked for; else an error, never another build's code (#144: an old tab's engine with the new build's lazy
+// dice or sounds code is a mix nobody tested). engineLoad (§6) takes the error as "not here": the old tab plays on
+// without it until it is opened again. The right content is saved as before (each copy carries its own hash, so
+// saved() never hands it out for another). Only /engine/: other ?v= values (the monster icons' set version) aren't a
+// file's own hash (an e2e-monstericons failure, 2 Dec).
+function exact(e, r, key, want) {
+  return fetch(r).then(async res => res.ok && await hashOf(await res.clone().arrayBuffer()) === want ? later(e, key, res)
+    : new Response('', { status: 409, statusText: 'another build' }), () => Response.error());
+}
 // A page: the network's answer if it comes within PAGE_WAIT and isn't a server error (5xx); otherwise the saved
 // copy, when there is one (else whatever the network brings, however late, or its error page). A fresh 200 is always
 // saved for next time, also when it arrives after the saved copy was shown (e.waitUntil keeps the worker alive).

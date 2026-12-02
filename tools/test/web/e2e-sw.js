@@ -143,6 +143,24 @@ const swOf = dir => { const s = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8')
     await q.evaluate(files => Promise.all(files.map(f => engineLoad(f))), lazy); await q.waitForTimeout(1500);
     { const c4 = (await cached(q))['sheets-' + swB.version] || []; ok('on-demand parts (3D dice, sounds, dice maker): saved once used', lazy.every(f => c4.includes(f)), lazy.filter(f => !c4.includes(f))); }
     { const m = lazy.map(f => (swB.files.find(x => x[0] === f) || [])[2]); ok('…and sheet shell files, so an update brings their new copies', m.every(x => x === 2), m); }
+
+    // #144: an old tab and a new build. Build C changes the sounds' code (/engine/sounds.js); a second tab opens it, so
+    // C's worker installs, takes over every tab (skipWaiting, clients.claim) and deletes B's cache. The sheet tab q
+    // still runs B's engine: when it asks for its sounds at B's address (?v=<B's hash>, as engineLoad does) it must not
+    // get C's code (B's engine with C's sounds is a mix nobody tested); it gets an error, which engineLoad already takes
+    // as "not here" (the sheet plays on silently, flat dice for the dice code) until the page is opened again.
+    const C = path.join(tmp, 'c'); fs.cpSync(B, C, { recursive: true }); fs.appendFileSync(path.join(C, 'engine', 'sounds.js'), '\n/* build C */\n');
+    execFileSync(process.execPath, [path.join(__dirname, '..', '..', 'build.js'), '--stamp', C]);
+    const swC = swOf(C), sndC = (swC.files.find(f => f[0] === '/engine/sounds.js') || [])[1], sndB = (swB.files.find(f => f[0] === '/engine/sounds.js') || [])[1];
+    ok('#144: build C changes the sounds\' code', !!sndC && sndC !== sndB, { sndB, sndC });
+    await ctx2.setOffline(false); root = C;
+    const r = await ctx2.newPage(); r.setDefaultTimeout(30000); await r.goto(base + '/');
+    let swapped = false; for (let i = 0; i < 150 && !swapped; i++) { const k = Object.keys(await cached(r)); swapped = k.length === 1 && k[0] === 'sheets-' + swC.version; if (!swapped) await r.waitForTimeout(100); }
+    ok('#144: build C\'s worker took over (only its cache is left)', swapped, Object.keys(await cached(r)));
+    const asked = await q.evaluate(async () => { const res = await fetch(window.withV('/engine/sounds.js')).catch(() => null); return res ? { s: res.status, c: /build C/.test(await res.text()) } : { s: 0, c: false }; });
+    ok('#144: the tab still on build B, asking for its sounds at B\'s address, gets no build C code (an error instead)', !asked.c && asked.s !== 200, asked);
+    const fresh = await r.evaluate(async v => { const res = await fetch('/engine/sounds.js?v=' + v); return { s: res.status, c: /build C/.test(await res.text()) }; }, sndC);
+    ok('#144: …while a build C page gets C\'s sounds', fresh.s === 200 && fresh.c, fresh);
     await ctx2.close();
   } finally {
     await b.close(); server.close(); fs.rmSync(tmp, { recursive: true, force: true });

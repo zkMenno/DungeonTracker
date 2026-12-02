@@ -254,6 +254,12 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
         artPics.set(h.art, u); return u; }
       return pb.files.getURL(h, big ? h.file : h.small, { token: await pb.files.getToken() });
     },
+    // a code table's campaign picture (#554): the phone-sized copy through a file token, or '' when it has none.
+    // table_pics' rule (#536) answers only to accounts seated at the table or running it
+    campaignPic: async tid => {
+      const r = await pb.collection('table_pics').getList(1, 1, { filter: pb.filter('table = {:t}', { t: tid }), fields: 'id,collectionId,collectionName,small', requestKey: null });
+      const x = r.items[0]; return x && x.small ? pb.files.getURL(x, x.small, { token: await pb.files.getToken() }) : '';
+    },
     // the Share switch: stored on the character, so every device follows it
     setShare: (on) => pb.collection('characters').update(ch.id, { hide_rolls: !on }).then(r => { ch.hide_rolls = r.hide_rolls; }),
     // the update nudge (engine §21): D&D Beyond's version, read quietly (no retries, no toast); its owner only
