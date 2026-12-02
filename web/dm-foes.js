@@ -364,10 +364,18 @@
       if (S.tid === me.tid) { S.away = true; S.open = ''; S.ask = ''; S.fight = cleanFight(getJ('dm-foes-fight-' + me.tid)); H.repaint(); claim(me.tid); }
     }
     // the lock is this tab's: it shows this device's copy of the fight and reads the account's (fightOpen)
-    const gotFor = me => () => new Promise(res => {
+    const gotFor = me => () => new Promise(async res => {
       me.rel = res; if (me !== ask) return res();
-      if (passOn(me.tid)) { ask = null; res(); claim(me.tid); return; }   // queued again, behind the tab that asked
-      own = me.tid; S.asked = false; if (bc && wanted && wanted.tid === me.tid) { wanted = null; bc.postMessage({ got: me.tid }); }
+      if (passOn(me.tid)) {   // queued again behind the tab that asked, while a tab still waits for it (no lone ping-pong)
+        let q = null; try { q = await navigator.locks.query(); } catch (_) {}
+        if (me !== ask) return res();
+        if (q && q.pending.some(l => l.name === lockName(me.tid))) { ask = null; res(); claim(me.tid); return; }
+      }
+      wanted = null; if (bc) bc.postMessage({ got: me.tid, by: SRC });
+      // the shared entry, not this tab's memory: a tab that held this table before kept its old unsent flag, and
+      // resending it under its old version counted the holder's hits since then twice (review, 2 Dec)
+      { const d = diskEntry(me.tid); if (d) st.f[me.tid] = d; }
+      own = me.tid; S.asked = false;
       if (S.tid === me.tid) { S.away = false; S.fight = cleanFight(getJ('dm-foes-fight-' + me.tid)); H.repaint(); fightOpen(me.tid); }
     });
     function claim(tid){
@@ -385,11 +393,12 @@
     function take(){
       const tid = S.tid; if (!LOCKS || !bc || !tid || own === tid) return;
       wanted = { tid, to: SRC, at: Date.now() }; bc.postMessage({ give: tid, to: SRC });
+      addEventListener('pagehide', () => { if (S.asked) bc.postMessage({ cancel: tid }); }, { once: true });   // the tab that asked closed
       S.asked = true; H.repaint();
     }
     if (bc) bc.onmessage = e => {
       const m = e.data || {};
-      if (m.got) { if (wanted && wanted.tid === m.got) wanted = null; return; }
+      if (m.got || m.cancel) { const t = m.got || m.cancel; if (wanted && wanted.tid === t) wanted = null; if (m.got && S.asked && S.tid === t) { S.asked = false; H.repaint(); } return; }
       if (!m.give) return;
       wanted = { tid: m.give, to: m.to, at: Date.now() };
       if (own !== m.give || !ask) return;
