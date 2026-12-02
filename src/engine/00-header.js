@@ -67,6 +67,7 @@
       07-boosts             inspiration and blessings        18-menu               ☰ menu, look picker, dice sets
                                                              18b-dice-maker        ☰ → Dice sets → Make your own
                                                              18c-drawers           drag, box sizing, scroll trap
+                                                             18c-portrait          ☰ → Customise → your own portrait
                                                              18d-quickroll         🎲 Quick roll, free roll
                                                              18e-rests             short and long rests
       08-roll-flow          hit → damage, riders, checks     19-ammo-coins-touch   arrows, coins, touch, keys

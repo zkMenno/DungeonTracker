@@ -614,12 +614,14 @@
     return '<section class="card dmseated" id="dmseated">' + secH('🪑', '{{home.dm.seatedTitle}}') + '<p class="small' + (names.length ? '' : ' muted') + '">' + (names.length ? esc(names.join(', ')) : '{{home.dm.nobody}}') + '</p></section>';
   }
   // Overview: the party at a glance, a row per seated character: HP bar (and the numbers), temp HP, AC, conditions and
-  // concentration. A row whose sheet the DM can open (in the Party tab's list: shared with the party) opens it in a new
+  // concentration (an Only me sheet: its name and that it isn't shared, #569). A row whose sheet the DM can open (in the Party tab's list: shared with the party) opens it in a new
   // tab (Menno's 4a); the others are plain rows.
   function ovPartyCard(){
     const O = st.ov, links = {};
     st.party.list.forEach(c => { if (c.id && c.handle && c.ddb_id) links[c.id] = '/' + encodeURIComponent(c.handle) + '/' + encodeURIComponent(c.ddb_id); });
     const rows = O.party.filter(x => x && x.id).map(x => {
+      // an Only me sheet (#369): its seat holds only the name, so no numbers or bar, just why (#569: was "0 of 1 HP")
+      if (x.priv) return '<li><div class="dmoprow"><span class="dmopn">' + esc(x.n || '?') + '</span><span class="small muted dmopc">{{home.dm.ovPrivate}}</span></div></li>';
       const max = Math.max(1, +x.max || 1), hp = Math.max(0, Math.min(max, +x.hp || 0)), temp = Math.max(0, +x.temp || 0), ac = +O.acs[x.id] || 0;
       const cond = (Array.isArray(x.cond) ? x.cond : []).map(String), lvl = hp === 0 ? ' down' : hp * 2 <= max ? ' low' : '';
       const inner = '<span class="dmopn">' + esc(x.n || '?') + (links[x.id] ? ' <span aria-hidden="true">↗</span>' : '') + '</span>'

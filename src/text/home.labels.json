@@ -774,6 +774,7 @@
     "ovAc": "DM screen, Overview: a character’s armour class ({n})",
     "ovConc": "DM screen, Overview: the spell a character concentrates on ({spell})",
     "ovFailed": "DM screen, Overview: the party summary couldn’t be read",
+    "ovPrivate": "DM screen, Overview: the line under a seated character whose sheet is set to Only me",
     "ovInitEmpty": "DM screen, Overview: the initiative card before a fight has any rolls",
     "campimg": {
       "_": [

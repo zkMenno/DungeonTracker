@@ -1105,6 +1105,9 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .srflag{font-size:.8rem;font-weight:700;color:var(--brass)}
 .srpick{display:flex;align-items:center;gap:8px;margin:0 0 10px} .srpick select{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);padding:4px 8px}
 .srwarn{margin:0 0 10px;color:var(--hp,#c0392b)}
+/* a code table's campaign picture (#554, §23 srPic): a small banner under the Rolls card's title, cropped to 3:1 like the
+   home page's campaign cards (web/home.css .campban), never taller than 160 px */
+.srpic{display:block;width:100%;aspect-ratio:3/1;max-height:160px;object-fit:cover;border-radius:12px;margin:0 0 10px;background:var(--raised)}
 /* ⚔️ Turn order strip (§23b): the DM's fight on a player's sheet, under the tiles. A button that opens the whole order;
    gold edge when it's this character's turn, a short pulse when it just became so (not with reduced motion). */
 /* contain: the strip's width comes from the page, never from a long name in it (that would widen the header) */
