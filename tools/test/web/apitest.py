@@ -53,6 +53,11 @@ s,_ = req('PATCH','/api/collections/users/records/'+ia,{'units':'furlongs'},ta);
 s,d = req('PATCH','/api/collections/users/records/'+ia,{'name':'Typed Name','units':'metric'},ta)
 s2,d2 = req('GET','/api/collections/users/records/'+ia,tok=SU)
 check('a player can’t keep a name in users.name (Privacy page: no name kept, #230); the rest of the change saves', s==200 and d.get('units')=='metric' and not d.get('name') and not (d2 or {}).get('name'))
+# #602: a name kept from before (set here by the superuser, as one typed through the API before #230 landed) goes at
+# the player's next change of their account: the Privacy page says no name is kept
+req('PATCH','/api/collections/users/records/'+ia,{'name':'Kept From Before'},SU)
+s,d = req('PATCH','/api/collections/users/records/'+ia,{'units':'metric'},ta); s2,d2 = req('GET','/api/collections/users/records/'+ia,tok=SU)
+check('…and a name kept from before is blanked at the player\'s next account change (#602)', s==200 and not (d2 or {}).get('name'), (d2 or {}).get('name'))
 s,_ = req('PATCH','/api/collections/users/records/'+ia,{'units':'metric'},tb); check('…and only on their own account', s>=400)
 s,d = req('PATCH','/api/collections/characters/records/'+wa['id'],{'units':'imperial'},ta); check('the owner sets units for one character', s==200 and d.get('units')=='imperial')
 s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'units':'metric'},tb); check('…nobody else can', s>=400)
