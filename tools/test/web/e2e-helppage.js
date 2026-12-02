@@ -54,7 +54,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     ok('sheet ☰ → Help opens Help in a new tab; the sheet stays in its own', /\/help$/.test(h.url()) && /\/try\b/.test(s.url()));
     await jump(h, 'rolling'); await calm(h); await jump(h, 'sync'); await calm(h);
     const closed = h.waitForEvent('close', { timeout: 3000 }).then(() => true).catch(() => false);
-    await h.click('#helpback');
+    // (the tab closing is the point: under load it can close before the click call returns, which Playwright throws on;
+    //  "closed" below still decides the check)
+    await h.click('#helpback', { noWaitAfter: true }).catch(() => {});
     ok('…and its Back closes that tab (after jumping around inside it), leaving the sheet', await closed && !s.isClosed() && /\/try\b/.test(s.url()));
     // the "?" links on the sheet
     await s.click('[data-act="menu"]'); await calm(s);   // (closes the menu)
