@@ -9,8 +9,8 @@
 // picture on both goblins with their badges, and the Ogre's picture is nowhere on it.
 // Screenshots: the enemy form (1280 × 800), Pip's board at 390 × 844 light and dark (foepic-*.png in $OUT).
 // Run: node tools/test/web/e2e-foepic.js [server URL], or through bash tools/verify.sh e2e-foepic.
-const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab'), zlib = require('zlib'), fs = require('fs');
-const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '/tmp/verify';
+const { chromium } = require('playwright'), watch = require('./watch'), zlib = require('zlib'), fs = require('fs');
+const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
 // an RGBA PNG made here: a red disc on a see-through background (a cut-out monster)
 function png(w, h, px) {
   const crcT = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
@@ -21,34 +21,17 @@ function png(w, h, px) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', zlib.deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
 }
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
   const disc = OUT + '/foepic-disc.png'; fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(disc, png(300, 300, (x, y) => (x - 150) ** 2 + (y - 150) ** 2 < 120 ** 2 ? [200, 30, 30, 255] : [0, 0, 0, 0]));
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
-  const make = async (email, view, touch) => {
-    const ctx = await b.newContext({ viewport: view, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
-    const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs);
-    await watch.signUp(p, B, email); return p;
-  };
+  const { ok, call } = watch, make = (email, view, touch) => watch.make(b, email, view, touch);   // the shared set-up (#531)
   const a = await make('fpa' + t + '@example.test', { width: 390, height: 844 }, true);   // Pip's player, phone
-  await a.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await a.click('#add button'); await watch.onboard(a);
-  await a.waitForURL(/\/[a-z0-9-]+\/\d+$/); await a.waitForSelector('#vitals');
-  a.cid = await a.evaluate(() => window.SHEET.character.id);
+  await watch.addChar(a, 'https://www.dndbeyond.com/characters/900000002');
   const d = await make('fpd' + t + '@example.test', { width: 1280, height: 800 });
-  await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
-  await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Picture night'); await d.click('#dmmakego');
-  await d.waitForSelector('#dmturns', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat');
-  const code = await d.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
-  await a.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await a.waitForSelector('#srcode'); await a.fill('#srcode', code); await a.press('#srcode', 'Enter');
-  await a.waitForFunction(() => SR.table && SR.table.kind === 'code', null, { timeout: 10000 }).catch(() => {});
-  await a.evaluate(() => goTab(TABS[0][0]));
-  const tid = await a.evaluate(() => SR.table && SR.table.id);
+  const tid = await watch.joinCode(a, await watch.codeTable(d, 'Picture night'));
   ok('Pip\'s player is at the DM\'s table', !!tid, tid);
 
-  const call = async (p, path, body) => p.evaluate(async ([path, body]) => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
-    const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined });
-    let j = null; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; }, [path, body]);
   const ty = (id, name, kind) => ({ id, name, ac: 12, hp: 10, kind, atk: [], u: Date.now() });
   const gob = ty('gob1', 'Goblin', 'Small humanoid (goblinoid)'), ogre = ty('ogre1', 'Ogre', 'Large giant');
   ok('the DM\'s account holds a Goblin and an Ogre', (await call(d, '/api/foes/types', { put: [gob, ogre] })).s === 200);

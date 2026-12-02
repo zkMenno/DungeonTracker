@@ -16,37 +16,19 @@
 // Then (#266) Pip's player shows the board on a tablet from the board's Tablet panel (code and QR); the DM's Board
 // card lists Pip's link and ends it.
 // Run: node tools/test/web/e2e-boardhp.js [server URL], or through bash tools/verify.sh e2e-boardhp.
-const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const { chromium } = require('playwright'), watch = require('./watch'), B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
-  const make = async (email, view, touch) => {
-    const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: view, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
-    const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs);
-    await watch.signUp(p, B, email); return p;
-  };
+  const { ok, call } = watch, make = (email, view, touch) => watch.make(b, email, view, touch, { extraHTTPHeaders: watch.OWN });   // the shared set-up (#531)
   const a = await make('bhp1' + t + '@example.test', { width: 390, height: 844 }, true);   // Pip's player, phone
-  await a.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await a.click('#add button'); await watch.onboard(a);
-  await a.waitForURL(/\/[a-z0-9-]+\/\d+$/); await a.waitForSelector('#vitals');
-  a.cid = await a.evaluate(() => window.SHEET.character.id);
+  await watch.addChar(a, 'https://www.dndbeyond.com/characters/900000002');
   await a.evaluate(async () => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token; await fetch('/api/collections/characters/records/' + window.SHEET.character.id, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: tk }, body: JSON.stringify({ visibility: 'party' }) }); });   // Party: a Private seat shows only its name and the DM can't change its HP (#369, Menno 26 Nov)
   const d = await make('bhpd' + t + '@example.test', { width: 1280, height: 800 });
-  await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
-  await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'HP night'); await d.click('#dmmakego');
-  await d.waitForSelector('#dmturns', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat');
-  const code = await d.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
-  await a.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await a.waitForSelector('#srcode'); await a.fill('#srcode', code); await a.press('#srcode', 'Enter');
-  await a.waitForFunction(() => SR.table && SR.table.kind === 'code', null, { timeout: 10000 }).catch(() => {});
-  await a.evaluate(() => goTab(TABS[0][0]));
-  const tid = await a.evaluate(() => SR.table && SR.table.id);
+  const code = await watch.codeTable(d, 'HP night'), tid = await watch.joinCode(a, code);
   ok('Pip\'s player is at the DM\'s table', !!tid, tid);
   await watch.saved(a);
 
-  const call = async (p, path, body) => p.evaluate(async ([path, body]) => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
-    const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined });
-    let j = null; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; }, [path, body]);
   // #292: a screen that typed the code waits for Allow; the DM taps it, through the route the Allow card uses
   const allowScreen = async (pg, tid) => { for (let i = 0; i < 100; i++) { const r = (await call(pg, '/api/board/link/status', { table: tid })).j || {};
     const w = [].concat(...(r.links || []).map(l => l.waiting || []), r.waiting || []); if (w.length) return call(pg, '/api/board/link/allow', { table: tid, screen: w[0].id, ok: true });

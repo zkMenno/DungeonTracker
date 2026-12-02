@@ -112,3 +112,43 @@ module.exports.tool = async (p, sel, opts) => {
 };
 module.exports.toolShown = (p, sel) => p.evaluate(s => { const b = document.querySelector(s); if (!b || b.hidden || getComputedStyle(b).display === 'none') return false;
   const g = b.closest('.brg'), bar = b.closest('.bbar'); return !(g && g.hidden) && !(bar && getComputedStyle(bar).display === 'none'); }, sel);
+
+// ── Shared test set-up (#531, Ponytail audit batch 2): the lines 60 to 100 e2e tests each carried a copy of ──
+// B: the server under test, the test's first argument (default: the local server).
+module.exports.B = process.argv[2] || 'http://127.0.0.1:8090';
+// ok(name, cond, got): prints PASS or FAIL (with what came back on a FAIL) and marks the run failed.
+module.exports.ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+// make(b, email, view, touch, opts) → a signed-in page for a new player: a fresh context of browser b (light, motion on,
+// en-GB, a phone when touch), errors collected in p.errs (watch above), signed up through the front page (signUp).
+// opts goes into the context as well, e.g. { extraHTTPHeaders: watch.OWN } for a board test's own address.
+module.exports.make = async (b, email, view, touch, opts) => {
+  const ctx = await b.newContext({ viewport: view, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch, ...opts });
+  const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; module.exports(p, p.errs);
+  await module.exports.signUp(p, module.exports.B, email); return p;
+};
+// addChar(p, link): adds a D&D Beyond character by its link on the signed-in home, as a player does, and waits for its
+// sheet; sets p.cid (the character record's id).
+module.exports.addChar = async (p, link) => {
+  await p.fill('#add input[name=url]', link); await p.click('#add button'); await module.exports.onboard(p);
+  await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
+  p.cid = await p.evaluate(() => window.SHEET.character.id);
+};
+// call(p, path, body) → { s, j }: an API request from page p with its player's token; POST with a body, else GET.
+module.exports.call = (p, path, body) => p.evaluate(async ([path, body]) => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
+  const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined });
+  let j = null; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; }, [path, body]);
+// codeTable(d, name) → its join code: the DM on page d makes a code table on the DM screen and opens its Combat tab.
+module.exports.codeTable = async (d, name) => {
+  await d.goto(module.exports.B + '/dm.html'); await d.waitForSelector('#dmmake');
+  await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', name); await d.click('#dmmakego');
+  await d.waitForSelector('#dmturns', { timeout: 15000, state: 'attached' }); await require('./dmtab')(d, 'combat');
+  return d.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
+};
+// joinCode(p, code) → the table's id, or a false value when the join didn't come through in 10 s: the player on sheet
+// page p types the code in Notes › Rolls, as at the table, then goes back to the first tab.
+module.exports.joinCode = async (p, code) => {
+  await p.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await p.waitForSelector('#srcode'); await p.fill('#srcode', code); await p.press('#srcode', 'Enter');
+  await p.waitForFunction(() => SR.table && SR.table.kind === 'code', null, { timeout: 10000 }).catch(() => {});
+  await p.evaluate(() => goTab(TABS[0][0]));
+  return p.evaluate(() => SR.table && SR.table.id);
+};
