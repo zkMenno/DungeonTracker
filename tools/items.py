@@ -104,9 +104,9 @@ for n, rar, dice in [('Potion of Greater Healing','Uncommon','4d4 + 4'),('Potion
 # Spell Scrolls of levels 2–9 (Spell Scroll table: rarity, save DC, attack bonus; value = twice the scribing cost in
 # the Spell Scroll Costs table, as the Magic Item Rarities and Values table says). Cantrip and Level 1 come from the API.
 for n, w, c, d in [
-    ('Carriage', 600, '100 gp', 'A drawn vehicle with an enclosed seat for passengers, pulled by draft animals.'),
+    ('Carriage', 600, '100 gp', 'A drawn vehicle for passengers, pulled by draft animals.'),
     ('Cart', 200, '15 gp', 'A light two-wheeled drawn vehicle, pulled by a draft animal.'),
-    ('Chariot', 100, '250 gp', 'A light, fast drawn vehicle for a driver and a fighter, pulled by horses.'),
+    ('Chariot', 100, '250 gp', 'A light, fast two-wheeled drawn vehicle, pulled by draft animals.'),
     ('Saddle, Exotic', 40, '60 gp', 'Comes with a bit, a bridle, reins and the rest needed to use it. An Exotic Saddle is required for riding an aquatic or a flying mount.'),
     ('Saddle, Military', 30, '20 gp', 'Comes with a bit, a bridle, reins and the rest needed to use it. You have Advantage on any ability check you make to remain mounted.'),
     ('Saddle, Riding', 25, '10 gp', 'Comes with a bit, a bridle, reins and the rest needed to use it.'),
@@ -117,15 +117,16 @@ for n, w, c, d in [
 for n, c, spd, crew, pas, cargo, ac, hp, dt, kind in [
     ('Airship', '40000 gp', '8', 10, 20, '1 ton', 13, 300, 0, 'Airborne'),
     ('Galley', '30000 gp', '4', 80, 0, '150 tons', 15, 500, 20, 'Waterborne'),
-    ('Keelboat', '3000 gp', '1', 1, 6, 'half a ton', 15, 100, 10, 'Waterborne (lakes and rivers)'),
+    ('Keelboat', '3000 gp', '1', 1, 6, 'half a ton', 15, 100, 10, 'Waterborne'),
     ('Longship', '10000 gp', '3', 40, 150, '10 tons', 15, 300, 15, 'Waterborne'),
-    ('Rowboat', '50 gp', '1.5', 1, 3, '', 11, 50, 0, 'Waterborne (lakes and rivers; can be carried, 100 pounds)'),
+    ('Rowboat', '50 gp', '1.5', 1, 3, '', 11, 50, 0, 'Waterborne'),
     ('Sailing Ship', '10000 gp', '2', 20, 20, '100 tons', 15, 300, 15, 'Waterborne'),
     ('Warship', '25000 gp', '2.5', 60, 60, '200 tons', 15, 500, 20, 'Waterborne'),
 ]:
-    d = kind + ' vehicle. Speed ' + spd + ' miles an hour; crew ' + str(crew) + ('; passengers ' + str(pas) if pas else '') \
+    d = kind + ' vehicle. Speed ' + spd + (' mile' if spd == '1' else ' miles') + ' an hour; crew ' + str(crew) + ('; passengers ' + str(pas) if pas else '') \
         + ('; cargo ' + cargo if cargo else '') + '; AC ' + str(ac) + '; ' + str(hp) + ' Hit Points' + ('; Damage Threshold ' + str(dt) if dt else '') + '.' \
-        + (' Needs a crew of skilled hirelings.' if crew > 1 else '')
+        + (' Needs a crew of skilled hirelings.' if crew > 1 else '') \
+        + (' Used on lakes and rivers.' if n in ('Keelboat', 'Rowboat') else '') + (' It can be carried and weighs 100 pounds.' if n == 'Rowboat' else '')
     out.append({'n': n, 'c': c, 'k': 'gear', 'd': d} | ({'w': 100} if n == 'Rowboat' else {}))
 for lvl, rar, dc, atk, c in [(2,'Uncommon',13,5,'200 gp'),(3,'Uncommon',15,7,'300 gp'),(4,'Rare',15,7,'2000 gp'),(5,'Rare',17,9,'3000 gp'),
                              (6,'Very Rare',17,9,'20000 gp'),(7,'Very Rare',18,10,'25000 gp'),(8,'Very Rare',18,10,'30000 gp'),(9,'Legendary',19,11,'100000 gp')]:
