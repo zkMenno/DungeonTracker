@@ -90,7 +90,7 @@
     "helpSub": "Every part of the app explained",
     "supportDungeonTracker": "Support Dungeon Tracker",
     "signOut": "Leave the table",
-    "signOutSub": "Your characters stay in your account. Offline copies and copies you played on this device are cleared.",
+    "signOutSub": "Characters stay in your account",
     "signOutWithUnsent": "Leave the table with unsent changes?",
     "signOutAnyway": "Leave anyway",
     "unsentOne": "{n} change on this device hasn’t reached the server yet. Open the sheet while online to send it, or sign out and lose it.",
