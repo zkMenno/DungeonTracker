@@ -761,6 +761,11 @@ module.exports.dmProofHolds = function dmProofHolds(t) {
   if (owns) return "account";
   return how === "account" ? false : "";
 };
+// sameDmProof: the table T, read again inside a transaction, still has the DM proof the re-check read as t: the same
+// DM, D&D Beyond account and last proof (dm_checked). Both of the re-check's writes need it: a DM who proved again
+// while D&D Beyond was being read keeps that fresh proof instead of being ended or overwritten (#87 review, #147).
+module.exports.sameDmProof = (T, t) => T.getString("dm") === t.getString("dm") && T.getInt("dm_ddb_user") === t.getInt("dm_ddb_user")
+  && T.getString("dm_checked") === t.getString("dm_checked");
 module.exports.recheckAccess = function recheckAccess(opts) {
   const u = require(`${__hooks}/ddb_utils.js`), t0 = Date.now(), o = opts || {};
   const max = o.max || 100, budget = o.budgetMs || 10 * 60000, pause = o.pauseMs === undefined ? 1000 : o.pauseMs;
@@ -774,8 +779,8 @@ module.exports.recheckAccess = function recheckAccess(opts) {
   // network's, and is just tried again another night (review of #43)
   const gone = err => { const m = String(err && (err.message || err)); return m.indexOf("{{plain:server.ddb.thisCharacterSheetIsn}}") >= 0 || m.indexOf("{{plain:server.ddb.dndBeyondCanT}}") >= 0; };
   // ends the DM that was checked, not one proven since (the reads before can take seconds)
-  const endDm = (id, dm) => $app.runInTransaction(tx => { const T = tx.findRecordById("tables", id); if (T.getString("dm") !== dm) return;
-    T.set("dm", ""); T.set("dm_ddb_user", 0); T.set("dm_how", ""); T.set("dm_checked", ""); T.set("turns", null); tx.save(T); self.clearDmFeed(id, tx); self.dropFoes(id, tx); });
+  const endDm = t => $app.runInTransaction(tx => { const T = tx.findRecordById("tables", t.id); if (!self.sameDmProof(T, t)) return;
+    T.set("dm", ""); T.set("dm_ddb_user", 0); T.set("dm_how", ""); T.set("dm_checked", ""); T.set("turns", null); tx.save(T); self.clearDmFeed(t.id, tx); self.dropFoes(t.id, tx); });
   const unreadable = [];
   let first = true;
   const step = () => { if (!first && pause) sleep(pause); first = false; return Date.now() - t0 < budget; };
@@ -843,12 +848,12 @@ module.exports.recheckAccess = function recheckAccess(opts) {
     if (holdDm) $app.logger().warn("access re-check: held", "tables", JSON.stringify(plan.filter(p => p.end).map(p => p.t.id)));
     for (const { t, how, end } of plan) {
       try {
-        if (end) { if (holdDm && self.recheckState(ms(t), Date.now()) !== "drop") { out.held++; continue; } endDm(t.id, t.getString("dm")); out.dm_ended++; }
+        if (end) { if (holdDm && self.recheckState(ms(t), Date.now()) !== "drop") { out.held++; continue; } endDm(t); out.dm_ended++; }
         else if (how !== undefined) {
           // proven again: stored only for the DM that was checked (the reads before can take seconds, and a new DM
           // proven meanwhile must not get the last one's dm_how; review of #87), as endDm does
           $app.runInTransaction(tx => { const T = tx.findRecordById("tables", t.id);
-            if (T.getString("dm") !== t.getString("dm") || T.getInt("dm_ddb_user") !== t.getInt("dm_ddb_user")) return;
+            if (!self.sameDmProof(T, t)) return;
             T.set("dm_checked", new DateTime()); T.set("dm_how", how); tx.save(T); }); out.dm_ok++; }
       } catch (err) { $app.logger().warn("access re-check: DM check failed", "table", t.id, "error", String(err)); }
     }

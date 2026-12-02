@@ -1,12 +1,12 @@
 // Sign-in edges (#396, #405 items 4-5): the small ways a sign-in went wrong around its edges.
 //   1. A late answer to a login check, arriving after another account signed in on the same tab, neither puts the
 //      old login back (a late 200) nor signs the new account out (a late 401): window.loginCheck, web/sw-register.js.
-//   2. The Google / Apple / Discord buttons: one failed fetch of the providers used to hide them until a reload; the
+//   2. The Google / Apple / Discord / Twitch buttons: one failed fetch of the providers used to hide them until a reload; the
 //      card now asks again after 3 s and puts them in without redrawing what was typed (web/index.js renderLogin).
 //   3. A board opened signed out comes back to its whole address after sign-in: ?t= (board.html?t=…) and #place=…
 //      (the sheet's Place on board) used to be dropped (web/board.js).
 //   4. Help with a broken %-escape in its address (#%E0) used to throw a URIError (web/help.js).
-//   5. The page Google / Apple / Discord send back to (/signed-in.html) used to stop looking for the sign-in after
+//   5. The page Google / Apple / Discord / Twitch send back to (/signed-in.html) used to stop looking for the sign-in after
 //      15 s, leaving only the storage event; it now looks again each time the tab is shown (web/signed-in.js).
 // Run: node tools/test/web/e2e-signinedges.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh). Invented accounts (made by the test superuser), deleted at the end.

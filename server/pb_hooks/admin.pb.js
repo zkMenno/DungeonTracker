@@ -296,7 +296,7 @@ routerAdd("GET", "/api/admin/overview", (e) => {
   const social = p => n("_externalAuths", "collectionRef = {:c} AND provider = {:p}", { c: $app.findCollectionByNameOrId("users").id, p });   // n() takes SQL: AND/OR, not && / ||
   const charts = {
     from: since.slice(0, 10), signups: perDay("users"), characters: perDay("characters"),
-    ways: { password: n("users", "pw_set = 1"), google: social("google"), apple: social("apple"), discord: social("discord") },
+    ways: { password: n("users", "pw_set = 1"), google: social("google"), apple: social("apple"), discord: social("discord"), twitch: social("twitch") },
     sharing: { private: n("characters", "visibility = 'private' OR visibility = ''"), party: counts.sharedParty, public: counts.sharedAll },
   };
   return e.json(200, { counts, charts });
@@ -381,13 +381,13 @@ routerAdd("DELETE", "/api/admin/feedback/{id}", (e) => {
 
 // GET /api/admin/users?q=&page=&show=&sort= → {items, page, more, show, sort} — 25 a page; q matches username or email.
 // show=all|week|unverified|password|social|chars|nochars narrows the list: new this week, email not yet confirmed,
-// has a password, signs in with Google/Apple/Discord, has characters, has none.
+// has a password, signs in with Google/Apple/Discord/Twitch, has characters, has none.
 // sort=joined|active|chars orders it (Menno, 8 Nov): newest account first (the default, as before), most recently
 // active first, most characters first (ties: newest account first).
 // Each item's "active" is when the player last did something the database dates, without a field of its own: the
 // latest of their last sign-in with an emailed code (users.otp_at), a change to one of their characters
 // (characters.updated: add, sync, sharing, ⭐), a save of a character's play state while playing (play.updated) and a
-// note they wrote (notes.created). Sign-ins with a password or Google/Apple/Discord leave no date (PocketBase's
+// note they wrote (notes.created). Sign-ins with a password or Google/Apple/Discord/Twitch leave no date (PocketBase's
 // sign-in alerts, which would, are off: schema migration), so it reads "last seen doing something", which almost
 // always follows a sign-in. users.updated is left out on purpose: staff actions (sign out everywhere, move to a new
 // email) change it too and would look like the player's own visit.

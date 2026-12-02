@@ -73,7 +73,8 @@
     "verifiedShared": "After verifying on the home page: the sheet was switched to Campaign only",
     "undo": "Button: back to Private after verifying",
     "undone": "After Undo",
-    "close": "Button: close the note after verifying"
+    "close": "Button: close the note after verifying",
+    "manySavesWait": "Home list: over the 200-saves-a-minute limit; the change is tried again after a minute"
   },
   "top": {
     "_": [
@@ -255,7 +256,7 @@
     "signinsCouldnt": "Recent sign-ins: when they can’t be loaded",
     "signinPassword": "Recent sign-ins: signed in with a password",
     "signinCode": "Recent sign-ins: signed in with an emailed code",
-    "signinOther": "Recent sign-ins: another outside login (not Google, Apple or Discord)",
+    "signinOther": "Recent sign-ins: another outside login (not Google, Apple, Discord or Twitch)",
     "lostAPhoneOr": "Text: Lost a phone, or signed in on someone else’s computer?…",
     "signOutEverywhereElse": "Button: Sign out everywhere else",
     "setYouCanAlso": "Text: Set. You can also sign in with an emailed code.",

@@ -305,7 +305,7 @@ onRecordRequestOTPRequest((e) => {
 onRecordAuthWithOTPRequest((e) => {
   // first proof of this address: anything set on the account before it (a password someone typed while signing up with
   // an email that wasn't theirs) is dropped, so only the person who reads the mail gets in from now on
-  // (and any Google/Apple/Discord sign-in linked to it before the proof goes too: someone who signed up with your
+  // (and any Google/Apple/Discord/Twitch sign-in linked to it before the proof goes too: someone who signed up with your
   // address could otherwise keep a way in through their own linked account; security review 29 Oct 2026)
   if (e.record && !e.record.verified()) {
     e.record.setRandomPassword(); e.record.set("pw_set", false); e.record.setVerified(true); $app.save(e.record);
@@ -316,11 +316,11 @@ onRecordAuthWithOTPRequest((e) => {
   if (e.record) { const r = $app.findRecordById("users", e.record.id); r.set("otp_at", new DateTime()); $app.saveNoValidate(r); }
 }, "users");
 
-// The same for sign-in with Google, Apple or Discord (OAuth2): the provider
+// The same for sign-in with Google, Apple, Discord or Twitch (OAuth2): the provider
 // proves the address, so a password set on an unverified account before that (by whoever typed this email) stops
 // working.
 onRecordAuthWithOAuth2Request((e) => {
-  // (and any Google/Apple/Discord sign-in linked to it before the proof goes too: someone who signed up with your
+  // (and any Google/Apple/Discord/Twitch sign-in linked to it before the proof goes too: someone who signed up with your
   // address could otherwise keep a way in through their own linked account; security review 29 Oct 2026)
   if (e.record && !e.record.verified()) {
     e.record.setRandomPassword(); e.record.set("pw_set", false); e.record.setVerified(true); $app.save(e.record);
@@ -341,7 +341,7 @@ onRecordCreate((e) => {
 // No password sign-up (#45, security audit finding 3): PocketBase would answer "Value must be unique" for an address
 // that already has an account, and the rest of the app never shows who has one. So a create request is refused
 // before anything about the address is looked at, with the same answer for every address. New accounts come from the
-// emailed code (onRecordRequestOTPRequest above saves them, not a request) or from Google/Apple/Discord (PocketBase's
+// emailed code (onRecordRequestOTPRequest above saves them, not a request) or from Google/Apple/Discord/Twitch (PocketBase's
 // internal create request, context "oauth2"); the superuser (dashboard, tests) can still create one.
 onRecordCreateRequest((e) => {
   const info = e.requestInfo();

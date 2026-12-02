@@ -38,7 +38,7 @@ const B = watch.B, MAIL = watch.MAIL;
   // linked outside logins (security audit 1 Nov): none at first; one attached (here by the superuser, as if from a
   // Google sign-in) shows with Remove, and Remove takes it off for good
   await p.waitForFunction(() => /None linked/.test((document.querySelector('#seclinktxt') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
-  ok('Account: no Google/Apple/Discord login linked yet, and it says so', /None linked/.test(await p.textContent('#seclinktxt')));
+  ok('Account: no Google/Apple/Discord/Twitch login linked yet, and it says so', /None linked/.test(await p.textContent('#seclinktxt')));
   { const su = { token: await watch.su(B) };
     const uid = await p.evaluate(() => pb.authStore.record.id), users = await (await fetch(B + '/api/collections/users', { headers: { Authorization: su.token } })).json();
     await fetch(B + '/api/collections/_externalAuths/records', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: su.token },

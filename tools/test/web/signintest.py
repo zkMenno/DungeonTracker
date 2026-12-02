@@ -76,6 +76,8 @@ s,_ = req('DELETE','/api/collections/signins/records/'+mine_a[0][0],tok=tb); che
 check('…so the log is unchanged', [r[2] for r in allof(ia)]==['code','password','password'])
 s,col = req('GET','/api/collections/signins',tok=SU)
 check('the collection has no create, update or delete rule', s==200 and col['createRule'] is None and col['updateRule'] is None and col['deleteRule'] is None, col)
+meth = next((f for f in (col.get('fields') or []) if f.get('name')=='method'), {})
+check('each social sign-in has its own method, Twitch included (#571), and the rest is "other"', meth.get('values')==['password','code','google','apple','discord','twitch','other'], meth.get('values'))
 
 # ── 90 days, then the nightly clean-up ──
 old, edge = mine_a[2][0], mine_a[1][0]
