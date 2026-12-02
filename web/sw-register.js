@@ -51,6 +51,11 @@
   // with a symbol of every look among the background dice; only light/dark follows this device's choice.
   // index.js still calls Skin.front(true/false) when it shows or leaves a screen.
   let front = !who;
+  // A device's first visit picks one of the looks at random as its default and keeps it (Menno, 2 Dec: not every new
+  // device in Pirate). Automated browsers (navigator.webdriver: the tests, help-shots) keep pirate, so pictures and
+  // checks stay the same run to run.
+  if (!get('dt-skin') && SKINS.length && !navigator.webdriver)
+    try { localStorage.setItem('dt-skin', SKINS[Math.floor(Math.random() * SKINS.length)][0]); } catch (_) {}
   let cur = own().skin || get('dt-skin');
   // Apply skin s and mode m ('light', 'dark', anything else = auto) to <html>. Public pages keep the pirate look.
   const apply = (s, m) => {
