@@ -7,26 +7,13 @@
 # update after the save already has both: the fog gone and the caster no longer concentrating.
 # Run against a fresh local server only: python3 tools/test/web/boardonesavetest.py [server URL], or
 #   bash tools/verify.sh boardonesavetest
-import json, queue, sys, threading, time, uuid, urllib.error, urllib.request
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import os, json, queue, sys, threading, uuid, urllib.error, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, req, check, all_ok, _su   # the shared test helpers (#534)
+import _http
 RUN = uuid.uuid4().hex[:5]
 
-def req(method, path, body=None, tok=None):
-    h = {'content-type': 'application/json', **({'Authorization': tok} if tok else {})}
-    r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None, headers=h)
-    try:
-        with urllib.request.urlopen(r, timeout=60) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
-    n = 'os' + n + RUN
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, SU)
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:400]))
+SU = _su()
+def user(n): return _http.user('os' + n + RUN)   # the shared helper, with this test's own names
 mk = lambda tok, owner, ddb: req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': owner, 'data': {'id': ddb}, 'visibility': 'party'}, tok)[1]
 
 # The board's live updates, as the DM's board gets them: every event lands in a queue
@@ -84,4 +71,4 @@ first = live.next()
 check('a tracker save that changes only HP: one update, the party summary only (the spell areas stay)',
       first is not None and seat(first).get('temp') == 9 and [f['sp'] for f in first.get('fx') or []] == ['Silence'] and live.next(1) is None, first)
 
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

@@ -4,10 +4,10 @@
 // lists it as "HP roll"; with Pip's Share switch off it stays private, as every other roll does.
 // Run: node tools/test/web/e2e-hproll.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'content-type':'application/json', ...(opt.headers||{})}})).json();
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const su = (await watch.su(B));
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();

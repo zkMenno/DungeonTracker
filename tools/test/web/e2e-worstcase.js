@@ -8,9 +8,9 @@
 // screen. The admin Players list pages 25 at a time, so this tests the layout with long names, not 1,000+ rows.
 // Run: node tools/test/web/e2e-worstcase.js [server URL], or as part of bash tools/test.sh web (needs the mail sink).
 const { chromium } = require('playwright'), fs = require('fs'), { createHmac } = require('crypto'), watch = require('./watch'), dmTab = require('./dmtab'), { auditFocus } = require('../focus-rings');
-const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
+const B = watch.B, MAIL = watch.MAIL;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const J = { 'content-type': 'application/json' }, t = Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms));
   const api = async (path, opt = {}) => (await fetch(B+path, { ...opt, headers: { ...J, ...(opt.headers || {}) } })).json();
   const su = (await watch.su(B));

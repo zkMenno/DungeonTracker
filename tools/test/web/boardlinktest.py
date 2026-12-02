@@ -18,28 +18,13 @@
 #   python3 tools/test/web/boardlinktest.py [server URL] (default http://127.0.0.1:8090), or bash tools/verify.sh boardlinktest
 import json, random, sys, threading, time, urllib.error, urllib.request, uuid, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import functools
+from _http import B, _su, user, check, all_ok   # the shared test helpers (#534)
+import _http
 ADDR = '10.250.%d.%d' % (random.randint(0, 254), random.randint(1, 254))   # this run's own address (above)
+req = functools.partial(_http.req, xff=ADDR)
 PHOTO = open(os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'portrait-photo.jpg'), 'rb').read()
 
-def req(method, path, body=None, tok=None, raw=None, ctype=None):
-    data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-    h = {'content-type': ctype or 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})}
-    r = urllib.request.Request(B + path, method=method, data=data, headers=h)
-    try:
-        with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
 def upmap(table, tok):
     k = uuid.uuid4().hex
     body = ('--%s\r\nContent-Disposition: form-data; name="file"; filename="m.jpg"\r\nContent-Type: image/jpeg\r\n\r\n' % k).encode() + PHOTO + ('\r\n--%s--\r\n' % k).encode()
@@ -212,4 +197,4 @@ check('wrong tries 3 to 5 are answered at once (the right joins above used up no
 check('wrong tries 6 to 10 are refused as wrong, each slower than the last', all(s == 400 for s, _ in times[3:]) and times[3][1] >= 1.9 and all(b[1] > a[1] for a, b in zip(times[3:], times[4:])), times)
 s, _ = req('POST', '/api/board/join', {'code': L4['code']}); check('after 10 wrong tries every try is refused, even with the right code (429)', s == 429, s)
 
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

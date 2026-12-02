@@ -8,10 +8,10 @@
 // Run: node tools/test/web/e2e-publicsheet.js [server URL] (default http://127.0.0.1:8090), or bash tools/verify.sh
 // e2e-publicsheet. Uses fresh email addresses each run; Corwin (900000001) from the saved D&D Beyond answers.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 const api = async (path, opt = {}) => (await fetch(B + path, { ...opt, headers: { 'content-type': 'application/json', ...(opt.headers || {}) } })).json();
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
   // the owner: signs up, adds Corwin, makes it Public, plays it to 17 HP and writes a note

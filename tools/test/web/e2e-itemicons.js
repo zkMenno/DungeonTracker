@@ -13,9 +13,9 @@
 // Prints: "TIME gear tab open … ms, sheet redraw … ms" (medians) for the Ready issue's before and after.
 // Run: node tools/test/web/e2e-itemicons.js [server URL], or through bash tools/verify.sh e2e-itemicons.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '/tmp/verify';
+const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
   const make = async (email, ddb) => {

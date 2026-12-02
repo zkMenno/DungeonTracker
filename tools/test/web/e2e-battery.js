@@ -11,9 +11,9 @@
 //   • the Remove background slider (web/bg-remove.js) re-cuts the picture once a frame at most, not once per input
 // Run: node tools/test/web/e2e-battery.js [server URL], or bash tools/verify.sh e2e-battery.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), errs = [];
   const open = async (init) => {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark', serviceWorkers: 'block' });

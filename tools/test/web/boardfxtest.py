@@ -13,25 +13,10 @@
 #     caster leaving the table; with their summons; Undo puts a removed effect back unless its concentration ended
 # Uses a code table and its own accounts (bfxd, bfxa, bfxb, bfxo).
 # Run: python3 tools/test/web/boardfxtest.py [server URL] (default http://127.0.0.1:8090), or bash tools/verify.sh boardfxtest.
-import json, sys, time, urllib.error, urllib.request
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import os, json, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, user, check, all_ok, _su   # the shared test helpers (#534)
 
-def req(method, path, body=None, tok=None):
-    data = json.dumps(body).encode() if body is not None else None
-    r = urllib.request.Request(B + path, method=method, data=data, headers={'content-type': 'application/json', **({'Authorization': tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-def user(n):
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, SU)
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:400]))
-
+SU = _su()
 mk = lambda tok, owner, ddb: req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': owner, 'data': {'id': ddb}, 'visibility': 'private'}, tok)[1]
 (td, idd), (ta, ia), (tb, ib), (to, io_) = user('bfxd'), user('bfxa'), user('bfxb'), user('bfxo')
 ca, cb, co = mk(ta, ia, 900000002), mk(tb, ib, 900000001), mk(to, io_, 900000003)
@@ -188,5 +173,5 @@ old = [x for x in fxs() if not x.get('i')] + [{'id': 'eaimold', 'sp': 'Fireball'
 s, r = req('PATCH', '/api/collections/boards/records/' + BID, {'fx': old}, SU)
 check('(an old aim written, the board flagged)', s == 200 and aiming() is True, [s, r])
 check('the minute\'s check ends an aim untouched for a minute, and the flag goes', wait(lambda: 'eaimold' not in ids() and aiming() is False, 75), [ids(), aiming()])
-print('\nall passed' if ok else '\nSOMETHING FAILED')
-sys.exit(0 if ok else 1)
+print('\nall passed' if all_ok() else '\nSOMETHING FAILED')
+sys.exit(0 if all_ok() else 1)

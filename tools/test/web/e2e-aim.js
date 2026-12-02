@@ -6,9 +6,9 @@
 // Screenshots: aim-hit-390.png, aim-damage-390.png, aim-feed-390.png, aim-dmfeed-1280.png in the shots folder.
 // Run: node tools/test/web/e2e-aim.js [server URL], or bash tools/verify.sh e2e-aim (fresh email addresses).
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const t = Date.now(), J = { 'content-type': 'application/json' };
   const api = async (path, body, tok, method) => { const r = await fetch(B + path, { method: method || (body ? 'POST' : 'GET'), headers: Object.assign({}, J, tok ? { Authorization: tok } : {}), body: body ? JSON.stringify(body) : undefined }); return r.json(); };
   // the DM: an account made by the superuser (R11), a code table they run, and a fight with one goblin boss (AC 1: any

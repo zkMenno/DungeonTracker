@@ -15,17 +15,18 @@
 # Runs its OWN PocketBase (port 8094, its own fresh database in /tmp/ddbbusy, pointed at the stand-in with DDB_URL), so
 # it leaves the server under test alone; the URL argument is accepted and ignored.
 # Run: python3 tools/test/web/ddbbusytest.py, or bash tools/verify.sh ddbbusytest
-import json, os, subprocess, sys, threading, time, urllib.error, urllib.request
+import json, os, subprocess, sys, threading, time
 import concurrent.futures as cf
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 PORT, SPORT = 8094, 8097
 B = 'http://127.0.0.1:%d' % PORT
 CHAR = open(os.path.join(ROOT, 'tools/test/fixtures/ddb/900000002.json'), 'rb').read()
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
-
+import functools
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import check, all_ok, _su   # the shared test helpers (#534)
+import _http
+_http.B = B   # its own server, not the one under test
+req = functools.partial(_http.req, timeout=120)
 # ── the stand-in D&D Beyond ──
 lock, now_, peak, seen = threading.Lock(), [0], [0], [0]
 BIG, REDIR, SAME = '900000666', '900000777', '900000888'
@@ -68,17 +69,8 @@ env.pop('DDB_FIXTURES', None); env['DDB_URL'] = 'http://127.0.0.1:%d' % SPORT
 if up.returncode == 0: up = subprocess.run(['bash', os.path.join(ROOT, 'tools/devserver.sh')], env=env, capture_output=True, text=True)
 check('its own server starts (port %d, D&D Beyond answered by the stand-in)' % PORT, up.returncode == 0, up.stderr[-400:])
 
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None,
-                               headers={'content-type': 'application/json', **({'Authorization': tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r, timeout=120) as f: return f.status, json.loads(f.read() or b'null')
-    except urllib.error.HTTPError as e:
-        try: return e.code, json.loads(e.read() or b'null')
-        except ValueError: return e.code, None
-    except Exception as e: return 0, str(e)
 try:
-    SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+    SU = _su()
     req('PATCH', '/api/settings', {'rateLimits': {'enabled': False}}, SU)   # one test address would hit the per-address limits at once
     toks, ids = [], []
     for i in range(13):   # 10 for the rush (10 characters each: an account may add 10 in 10 minutes), 3 for #400
@@ -122,4 +114,4 @@ finally:
     try: os.kill(int(open('/tmp/ddbbusy.pid').read()), 15)
     except Exception: pass
     srv.shutdown()
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

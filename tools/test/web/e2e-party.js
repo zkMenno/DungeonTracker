@@ -5,14 +5,14 @@
 // http://127.0.0.1:8090 (tools/devserver.sh). Prints PASS/FAIL per check and exits non-zero on a failure.
 // Uses fixed accounts (ann, hal): run it on a fresh database.
 const {chromium} = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 // A JSON request to the server; returns the parsed answer.
 const api = async (path, opt={}) => { const r = await fetch(B+path, {...opt, headers:{'content-type':'application/json', ...(opt.headers||{})}}); return r.json(); };
 (async () => {
   const su = (await watch.su(B));
   const b = await chromium.launch({executablePath: watch.CHROMIUM});
   // Prints PASS/FAIL for one check and marks the run failed if it didn't pass.
-  const ok = (n, c) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n); };
+  const { ok } = watch;   // the shared set-up (#534)
   // A player in their own browser context: signs up, adds the character at link and waits for its first save.
   // p.cid is the character record id, p.errs the page errors and CSP blocks.
   const player = async (email, link) => {
