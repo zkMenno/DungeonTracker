@@ -58,7 +58,11 @@ module.exports.layout = function layout(o) {
     + "</table></td></tr></table></body></html>").replace(/(^|[^:">\w.-])(support|privacy)@dungeontracker\.com/g,
       // a plain support@ or privacy@ address in the text becomes a link in the mail's own colours (mail apps otherwise
       // turn it into a bright blue link of their own)
-      (m, pre, box) => pre + '<a href="mailto:' + box + '@dungeontracker.com" style="color:' + C.muted + '">' + box + '@dungeontracker.com</a>');
+      (m, pre, box) => pre + '<a href="mailto:' + box + '@dungeontracker.com" style="color:' + C.muted + '">' + box + '@dungeontracker.com</a>')
+    // the same for a plain site address in the text (staging.dungeontracker.com in the dashboard code mail, Menno 2 Dec):
+    // a gold link of our own, not the mail app's blue one. Addresses already in a link, a URL or a mail address are left.
+    .replace(/(^|[^:">\w.\/@-])((?:staging\.)?dungeontracker\.com)(?![\w.\/@-]*<\/a>)/g,
+      (m, pre, host) => pre + '<a href="https://' + host + '" style="color:' + C.gold + '">' + host + '</a>');
 };
 
 // A ready-to-send code mail for the account and admin routes: { subject, html }. what completes "Your code to …".
