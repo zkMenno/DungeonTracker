@@ -2,7 +2,9 @@
 
 How we build interfaces here, for every page: the front page, sign-in and account, the character sheet, the DM screen,
 staff pages, help, legal and the emails. The brand (logo, colours, type) is in the README's Brand section; the voice is
-in `CLAUDE.md`. These rules come from Menno's own calls and from Emil Kowalski's design-engineering skills (ui-craft,
+in `CLAUDE.md`. **Visual designs, mockups and the brand board live in the Figma file "Dungeon Tracker"** (Menno, 2 Dec
+2026; link in the README's Brand section): new screens are designed there, from its components, colour variables and
+text styles, never in a Claude Design canvas (those are archived). These rules come from Menno's own calls and from Emil Kowalski's design-engineering skills (ui-craft,
 added 10 Nov 2026; aiforui.dev/skills). When a rule here and a habit in the code disagree, the rule wins and the code
 gets a fix.
 
@@ -22,6 +24,9 @@ gets a fix.
 
 - Primary button on the right. No lone word on a line (`text-wrap: balance` / `pretty`). No thick rounded left
   borders. Metric first. Hover and press states on everything clickable.
+- **Whitespace** (Menno, 2 Dec, #578): the cards of a page sit `--space-section` apart (src/theme.css, 20 px; the
+  signed-in tabs and the staff dashboard), every tab's first title starts at the same height, and a card's title has
+  16 px under it. One token, no hand-typed gaps between cards.
 - **No "A · B · C" lists** (Menno, 10 Nov: "very AI coded"). Write it as a sentence or a phrase: commas, a colon,
   brackets, "and", or separate lines. Not swapped for another symbol (|, /, •).
 - Every text lives in `src/text/*.json`; D&D voice for actions ("Roll in", "Inscribe"), plain words for Delete,
