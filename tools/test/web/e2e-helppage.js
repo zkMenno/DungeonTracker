@@ -3,7 +3,8 @@
 //   - Back's fallback when the tab can't close: one step back (to the sheet, never the account screen), or home when
 //     Help was opened on its own; jumps inside the page add no history, so Back stays one step
 //   - sections start closed; a heading button opens and closes one (aria-expanded), several stay open together;
-//     a chip opens its section and scrolls it in under the sticky bar, which then names it; an address with
+//     an in-page link ("see Sync") opens its section and scrolls it in under the sticky bar, which then names it; the bar
+//     has no section chips (Menno, 1 Dec) and a solid background, so no text shows through it; an address with
 //     #section or #subheading opens that section
 //   - search: live, on the text, D&D shorthand understood (hp, init, short rest), matches highlighted and counted,
 //     matching sections opened; "nothing found" opens the feedback form; "/" focuses it, Escape clears it and puts the
@@ -37,6 +38,12 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
       const f = () => { if (scrollY === y) n++; else { n = 0; y = scrollY; } if (n >= 3 || ++k > 300) r(); else requestAnimationFrame(f); };
       requestAnimationFrame(f); })).catch(() => {});
   };
+  // jump(p, id): click an in-page link to #id, as a "see Sync" link in the text does (the section chips went, 1 Dec)
+  const jump = (q, id) => q.evaluate(i => { const a = document.createElement('a'); a.href = '#' + i; a.textContent = i;
+    document.querySelector('.helpflow, main').append(a); a.click(); a.remove(); }, id);
+  // the bar's background is fully opaque, so no section text shows through it once it sticks (Menno, 1 Dec)
+  const solid = q => q.evaluate(() => { const c = getComputedStyle(document.querySelector('.helpbar')).backgroundColor;
+    const m = c.match(/[\d.]+/g) || []; return !/transparent/.test(c) && (m.length < 4 || Number(m[3]) === 1) ? true : c; });
 
   // ── from a sheet: a new tab, and Back closes it ──
   { const c = await newCtx(), s = await c.newPage(); watch(s, errs);
@@ -45,9 +52,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     const [h] = await Promise.all([c.waitForEvent('page'), s.click('#menubox a[href="/help"]')]);
     await h.waitForLoadState(); await h.waitForSelector('.helpbar'); watch(h, errs);
     ok('sheet ☰ → Help opens Help in a new tab; the sheet stays in its own', /\/help$/.test(h.url()) && /\/try\b/.test(s.url()));
-    await h.click('.helpchip[href="#rolling"]'); await calm(h); await h.click('.helpchip[href="#sync"]'); await calm(h);
+    await jump(h, 'rolling'); await calm(h); await jump(h, 'sync'); await calm(h);
     const closed = h.waitForEvent('close', { timeout: 3000 }).then(() => true).catch(() => false);
-    await h.click('#helpback');
+    // (the tab closing is the point: under load it can close before the click call returns, which Playwright throws on;
+    //  "closed" below still decides the check)
+    await h.click('#helpback', { noWaitAfter: true }).catch(() => {});
     ok('…and its Back closes that tab (after jumping around inside it), leaving the sheet', await closed && !s.isClosed() && /\/try\b/.test(s.url()));
     // the "?" links on the sheet
     await s.click('[data-act="menu"]'); await calm(s);   // (closes the menu)
@@ -76,7 +85,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   { const c = await newCtx(), p = await c.newPage(); watch(p, errs);
     await p.goto(B + '/try.html?c=brute'); await p.waitForSelector('#vitals');
     await p.evaluate(() => { location.href = '/help.html'; }); await p.waitForSelector('.helpbar');
-    await p.click('.helpchip[href="#dm"]'); await calm(p);
+    await jump(p, 'dm'); await calm(p);
     await p.click('#helpback'); await p.waitForURL(/\/try\b/, { timeout: 4000 }).catch(() => {});
     ok('fallback: Help in the same tab, Back goes back to the sheet (not the account screen), even after a jump inside Help', /\/try\b\?c=brute/.test(p.url()), p.url());
     const q = await c.newPage(); watch(q, errs); await q.goto(B + '/help.html'); await q.waitForSelector('.helpbar');
@@ -89,18 +98,19 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.goto(B + '/help.html'); await p.waitForSelector('.helpbar');
   const hist0 = await p.evaluate(() => history.length);
   let s = await st(p);
-  ok('every section starts closed, its text hidden; the contents card gives way to the chips', s.open.length === 0 && s.hiddenBodies >= 10 && await p.evaluate(() => document.getElementById('contents').hidden && document.querySelectorAll('.helpchip').length === document.querySelectorAll('.helpsec').length), s);
+  ok('every section starts closed, its text hidden; no contents card and no row of section chips', s.open.length === 0 && s.hiddenBodies >= 10 && await p.evaluate(() => document.getElementById('contents').hidden && !document.querySelector('.helpchip, .helpchips')), s);
   ok('…at the top: no "you\'re reading" line and no floating button', !s.reading && !s.up, s);
+  ok('…the bar\'s background is solid even before you\'re reading (it sticks then too)', (await solid(p)) === true, await solid(p));
   await p.click('#sheet .helpsech'); await p.click('#sync .helpsech'); await calm(p); s = await st(p);
   ok('a heading opens its section; several stay open together', s.open.join() === 'sheet,sync', s);
   await p.click('#sheet .helpsech'); await calm(p); s = await st(p);
   ok('…and tapping it again closes it', s.open.join() === 'sync', s);
-  await p.click('.helpchip[href="#rolling"]'); await calm(p); s = await st(p);
+  await jump(p, 'rolling'); await calm(p); s = await st(p);
   const pos = await p.evaluate(() => { const bar = document.querySelector('.helpbar').getBoundingClientRect(), r = document.getElementById('rolling').getBoundingClientRect(); return { barTop: Math.round(bar.top), barBot: Math.round(bar.bottom), top: Math.round(r.top) }; });
-  ok('a chip opens its section and brings it in just under the sticky bar', s.open.includes('rolling') && pos.barTop <= 1 && pos.top >= pos.barBot - 2 && pos.top < pos.barBot + 60, pos);
+  ok('an in-page link opens its section and brings it in just under the sticky bar', s.open.includes('rolling') && pos.barTop <= 1 && pos.top >= pos.barBot - 2 && pos.top < pos.barBot + 60, pos);
   await p.evaluate(() => scrollBy(0, 600)); await calm(p); s = await st(p);
-  ok('…reading on, the bar names the section and the subheading you\'re in; the chip is lit; "↑ Contents" shows', s.reading && /^You.re reading Rolling dice\S/.test(s.now) && await p.evaluate(() => document.querySelector('.helpnow b').textContent === 'Rolling dice' && !!document.querySelector('.helpnow b + span').textContent) && s.up
-    && await p.evaluate(() => document.querySelector('.helpchip[aria-current]').getAttribute('href') === '#rolling'), s);
+  ok('…reading on, the bar names the section and the subheading you\'re in; "↑ Contents" shows', s.reading && /^You.re reading Rolling dice\S/.test(s.now) && await p.evaluate(() => document.querySelector('.helpnow b').textContent === 'Rolling dice' && !!document.querySelector('.helpnow b + span').textContent) && s.up, s);
+  ok('…and while reading, still solid', (await solid(p)) === true, await solid(p));
   ok('…no history entry was added by the jumps', await p.evaluate(h => history.length === h, hist0));
   await p.click('.helpup'); await calm(p); s = await st(p);
   ok('"↑ Contents" takes you to the top, and goes away there', await p.evaluate(() => scrollY < 5) && !s.up, s);
@@ -156,8 +166,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     await r.close(); }
   { const r = await newCtx({ viewport: { width: 1280, height: 800 } }), q = await r.newPage(); watch(q, errs);
     await q.goto(B + '/help.html#sharing'); await calm(q);
-    const w = await q.evaluate(() => ({ wide: document.documentElement.scrollWidth > innerWidth, open: !document.getElementById('sharing-body').hidden, chipsOneScreen: [...document.querySelectorAll('.helpchip')].every(a => a.getBoundingClientRect().right <= innerWidth) }));
-    ok('1280 px: #sharing opens its section, every chip in view, no sideways scroll', w.open && w.chipsOneScreen && !w.wide, w);
+    const w = await q.evaluate(() => ({ wide: document.documentElement.scrollWidth > innerWidth, open: !document.getElementById('sharing-body').hidden }));
+    ok('1280 px: #sharing opens its section, no sideways scroll', w.open && !w.wide, w);
     await r.close(); }
 
   // ── offline at the table: the sheet's ☰ has fetched Help through the service worker ──
