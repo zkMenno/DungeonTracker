@@ -747,7 +747,7 @@
   "privSeat": {
     "label": "This character is Private",
     "title": "At your table, others see only this character’s name",
-    "why": "It’s Private, so the map shows the others, the DM included, no picture, HP or conditions. Share it with your campaign (Campaign only), or make it Public, to show them.",
+    "why": "It’s Private, so the map shows the others, the DM included, no picture, HP or conditions. Share it with your campaign, or make it Public, to show them.",
     "later": "Later",
     "public": "Public",
     "party": "Campaign only",
