@@ -353,6 +353,9 @@ var otpIdShape = regexp.MustCompile(`^[a-z0-9]{15}$`)
 var serverTexts = map[string]string{
 	"codeGone":          "That code has run out. Ask for a new one.",
 	"tooManyWrongCodes": "Too many wrong codes. Ask for a new one.",
+	// the realtime guard (server/realtime_guard.go, #230): pages never ask for these, so players shouldn't see them
+	"liveTooMany": "Too many live topics.",
+	"liveNotHere": "That live topic isn’t available.",
 	// own portraits (server/portrait.go)
 	"portraitTooBig":   "That picture is over 5 MB. Try a smaller one.",
 	"portraitNoFile":   "No picture came through. Try again.",
@@ -405,6 +408,24 @@ func loadServerTexts(hooksDir string) {
 	}
 }
 
+// otpIDFrom finds the code's id in a sign-in body under any spelling of "otpId": PocketBase's JSON reading ignores key
+// case, so "OtpId" reached the code untouched by our count (#216 pentest, #230; PocketBase's own limit still held).
+// Two spellings at once: not ok (we could count one id while PocketBase tries the other).
+func otpIDFrom(body map[string]any) (id string, ok bool) {
+	n := 0
+	for k, v := range body {
+		if strings.EqualFold(k, "otpId") {
+			if n++; n > 1 {
+				return "", false
+			}
+			if v != nil {
+				id = cast.ToString(v)
+			}
+		}
+	}
+	return id, true
+}
+
 // otpTries counts a sign-in code try and refuses the 4th; the 3rd wrong one deletes the code.
 func otpTries(e *core.RequestEvent) error {
 	if e.Request.Method != http.MethodPost || !otpPath.MatchString(e.Request.URL.Path) {
@@ -412,8 +433,9 @@ func otpTries(e *core.RequestEvent) error {
 	}
 	id := ""
 	if info, err := e.RequestInfo(); err == nil && info.Body != nil {
-		if v, ok := info.Body["otpId"]; ok && v != nil {
-			id = cast.ToString(v)
+		var ok bool
+		if id, ok = otpIDFrom(info.Body); !ok {
+			return e.BadRequestError(serverTexts["codeGone"], nil)
 		}
 	}
 	if id == "" {

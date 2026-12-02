@@ -6,6 +6,8 @@
 //   - logSignIn runs for every auth answer, including the token refresh on every sheet, home and DM page load. It was
 //     the onRecordAuthRequest hook in pb_hooks/signins.pb.js (#63).
 //
+//   - keepUserName (#230) keeps users.name as it was on a player's own account change.
+//
 // Same behaviour as the JS versions, pinned by tools/test/web/expandtest.py (enrich) and signintest.py (sign-in log).
 package main
 
@@ -19,6 +21,17 @@ import (
 func registerRecordHooks(app core.App) {
 	app.OnRecordEnrich("characters").BindFunc(enrichCharacter)
 	app.OnRecordAuthRequest("users").BindFunc(logSignIn)
+	app.OnRecordUpdateRequest("users").BindFunc(keepUserName)
+}
+
+// keepUserName: a player's own change to their account keeps users.name as it was (empty since #84), so the Privacy
+// page's "no name kept" also holds for a name typed through the API (#216 pentest, #230). Nothing shows the field;
+// PocketBase's dashboard (a superuser) may still edit it.
+func keepUserName(e *core.RecordRequestEvent) error {
+	if !e.HasSuperuserAuth() && e.Record.Collection().Fields.GetByName("name") != nil {
+		e.Record.Set("name", e.Record.Original().GetString("name"))
+	}
+	return e.Next()
 }
 
 // enrichCharacter: a character pulled into another answer by ?expand= (notes, play or memberships → character) never

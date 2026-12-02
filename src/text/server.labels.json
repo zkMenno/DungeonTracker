@@ -311,5 +311,13 @@
     "adding": "Join page: while the character is read from D&D Beyond",
     "pasteWrong": "Join page: the link box holds no character link",
     "addedElsewhere": "Join page: the character added isn't in the campaign table's campaign"
+  },
+  "live": {
+    "_": [
+      "Live update refusals",
+      "Answers the server gives a page that asks for more live updates than allowed, or for one it may not have. The app's own pages never ask for these, so players shouldn't see them."
+    ],
+    "tooMany": "Text: Too many live topics.",
+    "notHere": "Text: That live topic isn’t available."
   }
 }
