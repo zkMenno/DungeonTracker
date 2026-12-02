@@ -501,7 +501,8 @@
       // the shared entry first: the tab that held this table since took this change over and sent it, or saved a newer
       // copy: this tab's flag goes, nothing is sent
       const d0 = diskEntry(tid);
-      if (d0 && ((d0.dirty && d0.by !== SRC) || (!d0.dirty && +d0.v > +x.v))) { st.f[tid] = d0; return; }
+      // without Web Locks every tab edits and sends, as before #504: the server's merge counts each tab's hits (review, 2 Dec)
+      if (LOCKS && d0 && ((d0.dirty && d0.by !== SRC) || (!d0.dirty && +d0.v > +x.v))) { st.f[tid] = d0; return; }
       const gen = x.gen || 0, fight = cleanFight(getJ('dm-foes-fight-' + tid));
       for (const k of Object.keys(fight.types)) if (!fight.copies.some(c => c.t === k)) { delete fight.types[k]; delete fight.num[k]; }   // types no copy uses don't travel (keeps the fight small)
       busy.fight[tid] = true;
@@ -512,7 +513,7 @@
         wait.fight[tid] = 0; x.v = r.v; x.on = true; x.stuck = false; if ((x.gen || 0) === gen) x.dirty = false; listen(tid, r.id); takeFogged(tid, r.fogged);
         // another tab on this device changed this table while the save travelled (#504): its unsent flag and its newer
         // copy here stay, and it sends them itself
-        const d = diskEntry(tid), other = !!(d && d.dirty && d.by && d.by !== SRC);
+        const d = diskEntry(tid), other = LOCKS && !!(d && d.dirty && d.by && d.by !== SRC);
         // #356: the server reads the players' turn strip through the fight it has stored, and a fight save only takes
         // rows away. The order goes out at once, this save 400 ms later: an enemy just shown again (Hidden → shown) was
         // still Hidden when its order arrived. So once a save changed who players may see, the order goes out again.
@@ -520,13 +521,13 @@
         if (r.merged && (x.gen || 0) === gen && !other) takeFight(tid, r.fight, r.v);   // the server laid players' damage on it: show that
         // …and when the DM changed the fight while this save travelled, lay that damage on the newer copy here, or the
         // next save (whose base is now r.v) would put the HP back and the player's hit would be lost (review, 19 Nov)
-        else { if (!other && !(d && !d.dirty && +d.v > +x.v)) keepFight(tid); if (r.merged && r.fight) landMerged(tid, fight, r.fight); }
+        else { if (!other && !(LOCKS && d && !d.dirty && +d.v > +x.v)) keepFight(tid); if (r.merged && r.fight) landMerged(tid, fight, r.fight); }
       } catch (e) {
         // the server wasn't reached: tried again after the backoff (a change meanwhile used to restart it every 0.4 s)
         if (!gone(e)) { later('fight', tid, () => fightSend(tid)); busy.fight[tid] = false; return; }
         // refused (too big, or not your table any more): it stays unsent here, so no other device's save replaces it;
         // tried again on the next change
-        else { x.stuck = true; const d = diskEntry(tid); if (!(d && (d.dirty ? d.by !== SRC : +d.v > +x.v))) keepFight(tid); if (e.status === 400 && S.tid === tid) { S.info = '{{plain:home.dm.foes.syncFightBig}}'; H.repaint(); } busy.fight[tid] = false; return; }
+        else { x.stuck = true; const d = diskEntry(tid); if (!(LOCKS && d && (d.dirty ? d.by !== SRC : +d.v > +x.v))) keepFight(tid); if (e.status === 400 && S.tid === tid) { S.info = '{{plain:home.dm.foes.syncFightBig}}'; H.repaint(); } busy.fight[tid] = false; return; }
       }
       busy.fight[tid] = false;
       if (x.dirty) fightChanged(tid);

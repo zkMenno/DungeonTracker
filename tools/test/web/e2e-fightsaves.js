@@ -9,7 +9,8 @@
 //   • #504 (two tabs, one device; Menno, 2 Dec: one DM tab per table): a second tab on the same table waits ("open in
 //     another tab", Use here moves the fight); P1, it never sends the first tab's unsent hit (it was counted twice);
 //     P2, when the holding tab closes with an unsent hit a waiting tab takes over, the hit lands once and live HP
-//     shows; a failed save waits (backoff), not every 0.4 s; an old flag without an owner is sent by one tab.
+//     shows; a failed save waits (backoff), not every 0.4 s; an old flag without an owner is sent by one tab; a browser
+//     without Web Locks lets every tab edit as before and loses no hit.
 // Screenshots: fightsaves-screen.png, fightsaves-tab-holder.png, fightsaves-tab-away.png and fightsaves-tab-wait.png in $OUT.
 // Run: node tools/test/web/e2e-fightsaves.js [server URL], or through bash tools/verify.sh e2e-fightsaves.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
@@ -279,6 +280,23 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
     await clean(d2);
     for (const t of tabs) { await watch.still(t); d.errs.push(...t.errs); await t.close(); }
     ok('#504: an unsent flag from before #504 is sent by one tab, once', legacy.length === 1, legacy);
+    // ── 8. A browser without Web Locks (review of 8166517): every tab edits as before #504, and no hit is lost ──────
+    // Tab A's 4 damage gets a 503; Tab B (opened before it, so its screen lacks that hit) saves 3; A's retry must
+    // still count. With the lock-era "newer copy on disk" check it dropped A's flag: the goblin lost 3, not 7.
+    const nl = await b.newContext({ storageState: await ctx.storageState(), extraHTTPHeaders: watch.OWN, viewport: { width: 1280, height: 800 }, locale: 'en-GB' });
+    await nl.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'locks', { get: () => undefined, configurable: true }); });
+    const nlPage = async () => { const p = await nl.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs); await p.goto(B + '/dm.html?table=' + tid);
+      await p.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(p, 'combat'); await p.waitForFunction(() => document.querySelectorAll('.foerow').length === 3, null, { timeout: 15000 }); return p; };
+    const na = await nlPage(), nb = await nlPage(); await clean(na); const n8 = await hpOf('gobc1');
+    await na.route('**/api/foes/fight', r => r.request().method() === 'POST' ? r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }) : r.continue());
+    const n8Fail = na.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST');
+    await hit(na, 0, 4); ok('no locks: both tabs edit; Tab A\'s 4 damage gets a 503', (await n8Fail).status() === 503);
+    const n8b = nb.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST');
+    await hit(nb, 0, 3); ok('no locks: Tab B saves 3 damage', (await n8b).status() === 200);
+    const n8Ok = na.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST' && r.status() === 200, { timeout: 30000 }).catch(() => null);
+    await na.unroute('**/api/foes/fight'); await n8Ok; await clean(na);
+    ok('no locks: …and both hits count (' + (n8 - 7) + ')', await hpOf('gobc1') === n8 - 7, { n8, g1: await hpOf('gobc1'), g2: await hpOf('gobc2'), a: await rows(na), b: await rows(nb), sync: await na.evaluate(() => localStorage.getItem('dm-foes-sync')) });
+    d.errs.push(...na.errs, ...nb.errs); await nl.close();
     ok('no page errors', !d.errs.length && !db.errs.length && !d2.errs.length, d.errs.concat(db.errs, d2.errs));
     await call('/api/tables/delete', { table: tid });
     if (tid2) await call('/api/tables/delete', { table: tid2 });
