@@ -7,24 +7,8 @@
 # older one, and that players get a bare true/false and nothing more. Own accounts (foed, foea, foeo), a code table:
 # runs on the same fresh database as the other server tests.
 # Run: python3 tools/test/web/foestest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
-import json, urllib.request, urllib.error, urllib.parse, sys, time
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None,
-        headers={'content-type':'application/json', **({'Authorization':tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
-# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):
-    req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, _su())
-    s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got)[:300]))
+import os, json, urllib.request, urllib.error, urllib.parse, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, user, check, all_ok   # the shared test helpers (#534)
 mk = lambda tok, owner, ddb: req('POST','/api/collections/characters/records',{'ddb_id':ddb,'owner':owner,'data':{'id':ddb},'visibility':'private'},tok)[1]
 q = lambda f: '?filter='+urllib.parse.quote(f)
 
@@ -119,4 +103,4 @@ check('the DM deletes the table: the stored fight is gone with it', s==200 and s
 s,r = req('GET','/api/foes/fight?table='+T,tok=td); check('…and asking for it is a 404', s==404, r)
 s,r = req('GET','/api/foes/types',tok=td); check('…their bestiary stays with them', s==200 and len(r['types'])==58, len(r.get('types',[])))
 
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

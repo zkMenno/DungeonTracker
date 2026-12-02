@@ -11,30 +11,16 @@
 import os, sys
 import json, sys, urllib.error, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import functools
+from _http import _su, user, check, all_ok   # the shared test helpers (#534)
+import _http
 import random
 ADDR = '10.250.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address (X-Forwarded-For, trusted by the local server): its board calls, uploads and code tries don't share 127.0.0.1's allowances with the other tests' (#361, as #351)
+req = functools.partial(_http.req, xff=ADDR)
 
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None,
-                               headers={'content-type': 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
 # the suite's earlier board tests use up most of this address's 240 board calls a minute just before this one: saving
 # the rate limits unchanged resets PocketBase's per-IP counters (as jointest and feedbacktest do)
 req('PATCH', '/api/settings', {'rateLimits': req('GET', '/api/settings', tok=_su())[1]['rateLimits']}, _su())
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
 mk = lambda tok, owner, ddb: req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': owner, 'data': {'id': ddb}, 'visibility': 'private'}, tok)[1]
 
 (td, idd), (ta, ia), (tb, ib), (tc, ic), (te, ie), (to, io_) = [user('bh' + x) for x in ('d', 'a', 'b', 'c', 'e', 'o')]
@@ -100,4 +86,4 @@ check('the first player leaves the table: their tablet reads the board no more',
 s, _ = req('POST', '/api/board/open', {'table': T}, GA); check('…nor opens it through the route', s in (401, 403, 404), s)
 check('…and the link is gone from the DM\'s list', all(o['id'] != idA for o in link(td, '/status')[1].get('others', [])))
 s, _ = link(ta); check('…and they can\'t open a new one there (404)', s == 404, s)
-sys.exit(0 if ok else 1)
+sys.exit(0 if all_ok() else 1)

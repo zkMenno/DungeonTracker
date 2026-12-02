@@ -9,24 +9,9 @@
 # screen sends a fight change every 400 ms while the DM clicks, so a lower cap would refuse real play.
 # Own accounts (fun1). Uses a code table the account makes itself, so it needs no D&D Beyond answers.
 # Run: python3 tools/test/web/foesunchangedtest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
-import json, urllib.request, urllib.error, urllib.parse, sys, time
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
-# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None,
-        headers={'content-type':'application/json', **({'Authorization':tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
+import os, json, urllib.request, urllib.error, urllib.parse, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, user, check, all_ok   # the shared test helpers (#534)
 SU = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})[1]['token']
-# Makes <n>@example.test with a password (as the superuser: the API refuses sign-ups since #45) and signs in.
-def user(n):
-    req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, SU)
-    s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-# Prints PASS/FAIL for one check (with what came back when it fails) and remembers a failure.
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got)[:300]))
 q = lambda f: '?filter='+urllib.parse.quote(f)
 stored = lambda col, f: req('GET','/api/collections/'+col+'/records'+q(f),tok=SU)[1].get('items',[])   # as the superuser sees it
 
@@ -64,4 +49,4 @@ s,r = req('POST','/api/foes/fight',{'table':TID,'fight':hit},t)
 check('a changed fight is stored and v goes up', s==200 and r['v']==v1+1 and stored('foe_fights','table="%s"' % TID)[0]['data']['copies'][0]['hp']==2, r)
 req('POST','/api/tables/delete',{'table':TID},t)
 
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

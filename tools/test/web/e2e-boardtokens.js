@@ -10,16 +10,12 @@
 // Pip's player (phone 390 × 844, touch) joins and opens the board. Screenshots: boardtokens-*.png in $OUT.
 // Run: node tools/test/web/e2e-boardtokens.js [server URL], or through bash tools/verify.sh e2e-boardtokens.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
-  const make = async (email, view, touch) => {
-    const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: view, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
-    const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs);
-    await watch.signUp(p, B, email); return p;
-  };
+  const make = (email, view, touch) => watch.make(b, email, view, touch, { extraHTTPHeaders: watch.OWN });
   const a = await make('bt1' + t + '@example.test', { width: 390, height: 844 }, true);   // Pip's player, phone
   await a.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await a.click('#add button'); await watch.onboard(a);
   await a.waitForURL(/\/[a-z0-9-]+\/\d+$/); await a.waitForSelector('#vitals');
@@ -35,9 +31,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const tid = await a.evaluate(() => SR.table && SR.table.id);
   ok('Pip\'s player is at the DM\'s table', !!tid, tid);
 
-  const call = async (p, path, body) => p.evaluate(async ([path, body]) => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
-    const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined });
-    let j = null; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; }, [path, body]);
+  const { call } = watch;
   const pip = ((await call(a, '/api/collections/characters/records?perPage=5')).j.items || [])[0];
   ok('Pip\'s character record', !!pip, pip && pip.id);
   const ty = { id: 'btty1', name: 'Raider', ac: 13, hp: 11, ib: 1, atk: [{ n: 'Club', hit: 3, dmg: '1d6+1' }], u: 1000 };
@@ -170,8 +164,13 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   if (await d.getAttribute('#foeeach', 'aria-checked') !== 'true') await d.click('#foeeach');
   await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length >= 3, null, { timeout: 15000 });
   const stripB = () => a.evaluate(() => (TR.turns && TR.turns.list || []).filter(x => x.b).map(x => x.n));
-  await a.waitForFunction(() => (TR.turns && TR.turns.list || []).some(x => x.b), null, { timeout: 8000 }).catch(() => {});
-  ok('before: Pip\'s board shows the wolf and the boss bloodied, and the turn strip too', await pb.$eval(sel('btwolf'), e => e.classList.contains('bloodied')) && await pb.$eval(sel('btboss'), e => e.classList.contains('bloodied')) && (await stripB()).length === 2, await stripB());
+  // #528: wait for both marks on both screens (the turn order and the board arrive apart; the first bloodied row alone
+  // isn't the end state)
+  await a.waitForFunction(() => (TR.turns && TR.turns.list || []).filter(x => x.b).length === 2, null, { timeout: 8000 }).catch(() => {});
+  const bloodied = () => pb.evaluate(() => ['btwolf', 'btboss'].map(id => { const e = document.querySelector('.btok[data-id="' + id + '"]'); return !!e && e.classList.contains('bloodied'); }));
+  await watch.until(pb, () => ['btwolf', 'btboss'].every(id => { const e = document.querySelector('.btok[data-id="' + id + '"]'); return e && e.classList.contains('bloodied'); }), null, 8000);
+  const before = { board: await bloodied(), strip: await stripB() };
+  ok('before: Pip\'s board shows the wolf and the boss bloodied, and the turn strip too', before.board.every(Boolean) && before.strip.length === 2, before);
   ok('in a fight, a player\'s group move is refused (a turn moves one token)', (await call(a, '/api/board/move', { table: tid, many: [{ id: 'btwolf', x: 20, y: 20 }, { id: 'btboss', x: 22, y: 20 }] })).s === 400);
   let t0 = Date.now(); await d.click('#foehb');
   const hid = await pb.waitForFunction(() => ['btwolf', 'btboss'].every(id => { const e = document.querySelector('.btok[data-id="' + id + '"]'); return e && !e.classList.contains('bloodied'); }), null, { timeout: 4000 }).then(() => Date.now() - t0).catch(() => -1);

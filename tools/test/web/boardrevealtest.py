@@ -13,29 +13,10 @@
 #   • the DM paints fog back: it stays (a hero standing still lifts nothing); switched off, moves lift nothing
 #   • a removed map's setting goes
 # Run: python3 tools/test/web/boardrevealtest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
-import os, sys, io, json, subprocess, threading, time, urllib.error, urllib.request, uuid
+import os, sys, json, subprocess, threading, time, urllib.error, urllib.request, uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
-from PIL import Image
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+from _http import B, req, _su, user, check, jpeg, all_ok   # the shared test helpers (#534)
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
-
-def req(method, path, body=None, tok=None, raw=None, ctype=None):
-    data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-    r = urllib.request.Request(B + path, method=method, data=data, headers={'content-type': ctype or 'application/json', **({'Authorization': tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
 
 class Live:   # a minimal PocketBase realtime client (server-sent events), as boardfogtest.py's
     def __init__(self, tok, topic):
@@ -67,9 +48,6 @@ COMPACT = r'''const fs=require('fs'),r=process.argv[1];const m=new Function('PAC
 const j=JSON.parse(fs.readFileSync(r+'/tools/test/fixtures/ddb/'+process.argv[2]+'.json','utf8'));const c=m.compact(j.data||j);c.syncedAt='2026-11-25T10:00:00.000Z';process.stdout.write(JSON.stringify(c));'''
 data_of = lambda ddb: json.loads(subprocess.check_output(['node', '-e', COMPACT, ROOT, str(ddb)]))
 
-# a 3000 × 1500 map: 24 px cells (125 × 63), a square is 100 px at scale 1, 30 × 15 squares
-def jpeg(w, h):
-    b = io.BytesIO(); Image.new('RGB', (w, h), (120, 140, 90)).save(b, 'JPEG', quality=60); return b.getvalue()
 def upmap(table, tok, data):
     k = uuid.uuid4().hex
     body = ('--%s\r\nContent-Disposition: form-data; name="file"; filename="m.jpg"\r\nContent-Type: image/jpeg\r\n\r\n' % k).encode() + data + ('\r\n--%s--\r\n' % k).encode()
@@ -177,5 +155,5 @@ check('switched on with a radius only: darkvision counts by default', (board().g
 s, _ = req('DELETE', '/api/board/map/' + MID, tok=td)
 check('a removed map takes its setting with it', s in (200, 204) and not (board().get('reveal') or {}), board().get('reveal'))
 
-print('\nall reveal checks passed' if ok else '\nSOME REVEAL CHECKS FAILED')
-sys.exit(0 if ok else 1)
+print('\nall reveal checks passed' if all_ok() else '\nSOME REVEAL CHECKS FAILED')
+sys.exit(0 if all_ok() else 1)

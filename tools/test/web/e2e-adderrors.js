@@ -12,13 +12,13 @@
 // started with fixtures (tools/devserver.sh fixtures, or verify.sh) reading $DDB_FIXTURES
 // (default tools/test/fixtures/ddb). Prints PASS/FAIL per check and exits non-zero on a failure.
 const { chromium } = require('playwright'), watch = require('./watch'), path = require('path'), fs = require('fs');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 const ROOT = path.join(__dirname, '..', '..', '..'), T = f => require(path.join(ROOT, 'src', 'text', f));
 const SRV = T('server.json').ddb, HOME = T('home.json').onboarding;
 const FIX = process.env.DDB_FIXTURES || path.join(ROOT, 'tools', 'test', 'fixtures', 'ddb'), BIG_ID = 900000777, BIG = path.join(FIX, BIG_ID + '.json');
 (async () => {
   // Prints PASS/FAIL for one check (with the detail on a failure) and marks the run failed if it didn't pass.
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   try {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }), p = await ctx.newPage(); p.setDefaultTimeout(30000);

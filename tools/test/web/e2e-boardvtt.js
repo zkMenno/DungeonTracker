@@ -7,10 +7,10 @@
 // ordinary picture still goes in as a plain map. Screenshot: boardvtt-dm-1280.png in $OUT.
 // Run: node tools/test/web/e2e-boardvtt.js [server URL], or through bash tools/verify.sh e2e-boardvtt.
 const { chromium } = require('playwright'), watch = require('./watch'), path = require('path');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 const FIX = path.join(__dirname, '..', '..', '..', 'server', 'testdata', 'vtt');
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: { width: 1280, height: 800 }, locale: 'en-GB' });
   const d = await ctx.newPage(); d.setDefaultTimeout(30000); d.errs = []; watch(d, d.errs);

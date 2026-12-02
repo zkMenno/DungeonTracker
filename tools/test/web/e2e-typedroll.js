@@ -10,9 +10,9 @@
 // Screenshots: typed-dmorder-1280.png, typed-damage-390.png in the shots folder.
 // Run: node tools/test/web/e2e-typedroll.js [server URL], or bash tools/verify.sh e2e-typedroll (fresh email addresses).
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const t = Date.now(), J = { 'content-type': 'application/json' };
   const api = async (path, body, tok) => { const r = await fetch(B + path, { method: body ? 'POST' : 'GET', headers: Object.assign({}, J, tok ? { Authorization: tok } : {}), body: body ? JSON.stringify(body) : undefined }); return r.json(); };
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });

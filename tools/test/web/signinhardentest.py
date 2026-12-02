@@ -4,31 +4,13 @@
 # wrong passwords counted per IPv6 /64, and two admins can't demote or remove each other down to none.
 # Run: python3 tools/test/web/signinhardentest.py [server URL] (a fresh local server, the test superuser; tools/verify.sh).
 # Staff here are made by the superuser with the app already set up (their secret known to the test), so no mail is read.
-import base64, hashlib, hmac, json, struct, sys, time, urllib.request, urllib.error, urllib.parse
+import base64, os, hashlib, hmac, struct, sys, time, urllib.request, urllib.error, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
-# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None, hdr=None):
-    h = {'content-type': 'application/json', **({'Authorization': tok} if tok else {}), **(hdr or {})}
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None, headers=h)
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e:
-        try: return e.code, json.loads(e.read() or 'null')
-        except ValueError: return e.code, None
-ok = True
-# Prints PASS/FAIL for one check and remembers a failure.
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got)[:300]))
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, user, check, all_ok, _su   # the shared test helpers (#534)
+SU = _su()
 msg = lambda r: (r or {}).get('message', '')
-import os
 req('PATCH', '/api/settings', {'meta': {'senderName': 'Dungeon Tracker', 'senderAddress': 'sheets@example.test'}, 'smtp': {'enabled': True, 'host': '127.0.0.1', 'port': int(os.environ.get('MAILSINK_PORT', '2525'))}}, SU)
-# A player made by the superuser (sign-up by request is gone, #45): (token, id)
-def user(n):
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, SU)
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-signin = lambda ident, pw, hdr=None: req('POST', '/api/collections/users/auth-with-password', {'identity': ident, 'password': pw}, hdr=hdr)[0]
+signin = lambda ident, pw, headers=None: req('POST', '/api/collections/users/auth-with-password', {'identity': ident, 'password': pw}, headers=headers)[0]
 
 # ── A player's password: never through a plain account update ──
 tp, ip = user('h388p')
@@ -77,7 +59,7 @@ def staff(n, role='admin', app=True):
     return r['id'], sec
 # lets the test use a code again on purpose (the superuser clears the last used step), so a check needn't wait 30 s
 reuse = lambda sid: req('PATCH', '/api/collections/staff/records/'+sid, {'totp_last': 0}, SU)
-ticket = lambda n, hdr=None: req('POST', '/api/admin/login', {'email': n+'@example.test', 'password': 'Staff-Pass-'+n}, hdr=hdr)[1]['ticket']
+ticket = lambda n, headers=None: req('POST', '/api/admin/login', {'email': n+'@example.test', 'password': 'Staff-Pass-'+n}, headers=headers)[1]['ticket']
 verify = lambda t, method, code: req('POST', '/api/admin/login/verify', {'ticket': t, 'method': method, 'code': code})
 ia1, sa1 = staff('h388a1'); ia2, sa2 = staff('h388a2')
 
@@ -142,10 +124,10 @@ s, r = inv('y'*71); check('71 characters are fine', s == 200, [s, r])
 s, t = req('POST', '/api/admin/login', {'email': 'h388i@example.test', 'password': 'y'*71}); check('…and sign in', s == 200, [s, t])
 
 # wrong staff passwords: one IPv6 /64 is one network
-for i in range(10): req('POST', '/api/admin/login', {'email': 'h388a2@example.test', 'password': 'wrong'}, hdr={'X-Forwarded-For': '2001:db8:388:1::%x' % (i+1)})
-s, r = req('POST', '/api/admin/login', {'email': 'h388a2@example.test', 'password': 'Staff-Pass-h388a2'}, hdr={'X-Forwarded-For': '2001:db8:388:1:ffff::9'})
+for i in range(10): req('POST', '/api/admin/login', {'email': 'h388a2@example.test', 'password': 'wrong'}, headers={'X-Forwarded-For': '2001:db8:388:1::%x' % (i+1)})
+s, r = req('POST', '/api/admin/login', {'email': 'h388a2@example.test', 'password': 'Staff-Pass-h388a2'}, headers={'X-Forwarded-For': '2001:db8:388:1:ffff::9'})
 check('after 10 wrong passwords from one IPv6 /64, another address in it is locked too (429)', s == 429, [s, r])
-s, r = req('POST', '/api/admin/login', {'email': 'h388a2@example.test', 'password': 'Staff-Pass-h388a2'}, hdr={'X-Forwarded-For': '2001:db8:388:2::1'})
+s, r = req('POST', '/api/admin/login', {'email': 'h388a2@example.test', 'password': 'Staff-Pass-h388a2'}, headers={'X-Forwarded-For': '2001:db8:388:2::1'})
 check('…another /64 is not', s == 200, [s, r])
 
 # two admins demoting each other at once: an admin is always left
@@ -179,4 +161,4 @@ for x in others: req('PATCH', '/api/collections/staff/records/'+x, {'role': 'adm
 for n in ['h388a1', 'h388a2', 'h388h', 'h388i', 'h388m1', 'h388m2']:
     for x in req('GET', '/api/collections/staff/records?filter=' + urllib.parse.quote("email='%s@example.test'" % n), tok=SU)[1]['items']: req('DELETE', '/api/collections/staff/records/'+x['id'], tok=SU)
 
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)
