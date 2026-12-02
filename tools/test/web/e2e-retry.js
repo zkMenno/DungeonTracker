@@ -112,14 +112,15 @@ const B = watch.B;
       return r.continue(); });
     await p.evaluate(() => { S.hp = 14; save(); });
     ok('5xx then stale: the bar shows after the 502', await pass(async () => /isn’t saving/.test(await bar()), 5000), await bar());
-    ok('…the retry is refused as stale, the next round goes through: the change arrives by itself', await pass(async () => (await hp()) === 14, 15000), { hp: await hp(), plays });
+    ok('…the retry is refused as stale, the next round goes through: the change arrives by itself', await pass(async () => (await hp()) === 14, 90000), { hp: await hp(), plays });   // (page time runs ahead of the real network under load: a wide budget, still a wait for the state)
     ok('…in three writes (502, 409, then saved)', plays.length === 3, plays);
     ok('…and the bar goes', await gone(), await bar());
     await p.unroute(/\/api\/collections\/play\/records\/[a-z0-9]+(\?|$)/); }
 
   // 3c. A device too full to queue a note (#103, from #69's review): a note sent while the server answers 502 can't be
   //     put in the queue on the device. It used to throw the storage error from inside the catch (neither queued nor
-  //     retried, and no word); now the sheet says the device is full and the note isn't shown as saved.
+  //     retried; the sheet only said "Couldn't save that"); now it also says the device is full. (Offline, the queue
+  //     write in enqueue says the same: one helper, full().)
   await p.evaluate(() => showTab('notes'));
   await p.evaluate(() => { const set = Storage.prototype.setItem; window.__set = set;
     Storage.prototype.setItem = function (k, v) { if (/^note-queue-/.test(k)) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; });

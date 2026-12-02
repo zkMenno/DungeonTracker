@@ -809,7 +809,10 @@ function sheetDb(pb, ch, me, mine) {
   const queue = () => { try { return JSON.parse(localStorage.getItem(QKEY)) || []; } catch (_) { return []; } };
   const qid = op => { if (!op.qid) op.qid = id15(); return op; };
   // (a full device can't queue: thrown, so the engine puts the note back and says it couldn't be saved)
-  const enqueue = op => { localStorage.setItem(QKEY, JSON.stringify(queue().concat([qid(op)]))); };
+  // a device too full to queue a write (#103, #69's review): the sheet says the device is full (the engine's deviceFull,
+  // once a visit) and the storage error goes to the engine, which shows the note as not saved
+  const full = e => { if (typeof window.deviceFull === 'function') window.deviceFull(); throw e; };
+  const enqueue = op => { try { localStorage.setItem(QKEY, JSON.stringify(queue().concat([qid(op)]))); } catch (e) { full(e); } };
   const unqueue = id => localStorage.setItem(QKEY, JSON.stringify(queue().filter(x => x.qid !== id)));
   // One flush at a time across this device's tabs (navigator.locks; the lock is named after the queue). A browser
   // without it (Safari before 15.4) still loses nothing: the ids above; at worst a write goes twice, which settled() takes as done.
@@ -832,9 +835,8 @@ function sheetDb(pb, ch, me, mine) {
     try { await run(op); } catch (e) {
       const a = net(e) ? 'retry' : await authGone(e);
       if (!a) throw e;
-      // a device too full to queue it (#103, #69's review): the write isn't kept, so the engine gets the network error
-      // as for a refused write (the note isn't shown as saved), and the sheet says the device is full, as flushQueue does
-      try { localStorage.setItem(QKEY, JSON.stringify([qid(op)].concat(queue()))); } catch (_) { if (typeof window.deviceFull === 'function') window.deviceFull(); throw e; }
+      // too full to queue it (full, above): the engine gets the network error, as for a refused write
+      try { localStorage.setItem(QKEY, JSON.stringify([qid(op)].concat(queue()))); } catch (_) { full(e); }
       failed = a === 'retry'; out = a === 'held'; }
     finally { sending = false; if (failed) { if (navigator.onLine) retryLater(); } else if (!out && queue().length) flush(); }
   };
