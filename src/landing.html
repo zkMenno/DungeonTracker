@@ -22,12 +22,11 @@
       </ul>
       <!-- two ways in: the big gold button (sign-up), or paste a character link (which leads to the same sign-up). Log in
            lives in the header; "Try a sample character" sits under the features, above the dice. Above the button a
-           short, honest proof line; right under it the line that takes the worry away (free, no password, read-only).
-           Every big gold button on the page says the same (landing.cta.button), so the promise is one text. -->
+           short, honest proof line. The read-only promise lives once, in the paste box below (Menno, 2 Dec: it was said
+           twice here); the closing gold button keeps the free, no-password line. -->
       <p class="proof">{{landing.hero.proof}}</p>
       <div class="cta-row">
         <a class="btn cta" href="#signin" data-go="signup"><svg class="d20i" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg> {{landing.cta.button}}</a>
-        <p class="risk">{{landing.hero.risk}}</p>
         <!-- the no-commitment way in, right under the promise: a phone visitor otherwise meets it only below the six
              feature cards (UX review, 8 Nov) -->
         <p class="herotry"><a href="#try">{{landing.hero.tryLink}}</a></p>

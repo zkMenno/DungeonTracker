@@ -21,8 +21,8 @@
     "label": "Have your public character link ready? Paste it here.",
     "placeholder": "https://www.dndbeyond.com/characters/12345678",
     "start": "Start",
-    "readOnly": "Dungeon Tracker only reads your sheet and can’t change anything on D&D Beyond.",
-    "sync": "If you levelled up there with new stats and actions, sync the changes over with one tap."
+    "readOnly": "Read-only: nothing ever changes on D&D Beyond.",
+    "sync": "Levelled up there? Sync the changes in one tap."
   },
   "party": {
     "wizardAlt": "A human wizard with a glowing crystal staff",
