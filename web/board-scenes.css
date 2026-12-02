@@ -29,7 +29,11 @@
 .bskb .small{line-height:1.2;text-align:center;overflow-wrap:anywhere}
 .bskemo{font-size:1.75rem;line-height:1}
 .bskb img{width:40px;height:40px;object-fit:contain}
+.bskb img.fx{background:radial-gradient(circle,#d9d4c7 0,#9c968a 100%);border-radius:8px}   /* the effects are see-through: a light ground so the dark ones show (#562) */
 .bskown{display:grid;gap:4px}
+/* the library's category chips (#562): one swipeable row, so the list stays near the search box on a phone */
+.bskchips{display:flex;gap:6px;overflow-x:auto;padding:6px 0 8px;margin-bottom:4px;scrollbar-width:thin;overscroll-behavior-x:contain}
+.bskchips .chip{min-height:44px;white-space:nowrap;flex:none}
 .bsktools{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:grid;gap:6px}
 .bsktools p{margin:0}
 .bsktools .bskrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
