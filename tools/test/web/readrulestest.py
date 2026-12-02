@@ -12,30 +12,14 @@
 # address in X-Forwarded-For for the board code. Run against a fresh local server:
 #   python3 tools/test/web/readrulestest.py [server URL], or bash tools/verify.sh readrulestest
 import os, sys
-import json, sys, uuid, urllib.error, urllib.parse, urllib.request
+import sys, uuid, urllib.error, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+from _http import req, _su, check, all_ok   # the shared test helpers (#534)
+import _http
 RUN = uuid.uuid4().hex[:5]
 q = urllib.parse.quote
 
-def req(method, path, body=None, tok=None, xff=None):
-    h = {'content-type': 'application/json', **({'Authorization': tok} if tok else {}), **({'X-Forwarded-For': xff} if xff else {})}
-    r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None, headers=h)
-    try:
-        with urllib.request.urlopen(r, timeout=60) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
-    n = 'rr' + n + RUN
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
+def user(n): return _http.user('rr' + n + RUN)   # the shared helper, with this test's own names
 IN_C, IN_C2, NO_CAMP, NO_CAMP2 = 900000001, 900000002, 900000003, 900000040   # saved D&D Beyond answers: the first two are in one campaign
 def char(who, ddb, vis='party', verified=False):   # a character with its tracker; verified set as the server would
     tok, uid = who
@@ -117,4 +101,4 @@ for c in ('characters', 'play', 'notes'):
     for k in ('listRule', 'viewRule'):
         if '@collection.' in (d.get(k) or ''): left[c + '.' + k] = d[k][:120]
 check('characters, play and notes read rules have no @collection join', not left, left)
-print('readrulestest ' + ('OK' if ok else 'FAILED')); sys.exit(0 if ok else 1)
+print('readrulestest ' + ('OK' if all_ok() else 'FAILED')); sys.exit(0 if all_ok() else 1)

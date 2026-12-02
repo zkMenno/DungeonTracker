@@ -7,10 +7,10 @@
 // http://127.0.0.1:8090 (tools/devserver.sh). Prints PASS/FAIL per check and exits non-zero on a failure.
 // Uses a fresh email each run. Network errors while offline are expected and not counted as page errors.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
   // Prints PASS/FAIL for one check (with the detail on a failure) and marks the run failed if it didn't pass.
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   // Phone A: sign up, add Pip, open the sheet.
   const ctxA = await b.newContext({ viewport:{width:390, height:844} }); const a = await ctxA.newPage(); a.setDefaultTimeout(30000);

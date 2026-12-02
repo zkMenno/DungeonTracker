@@ -6,10 +6,10 @@
 // http://127.0.0.1:8090 (tools/devserver.sh). Prints PASS/FAIL per check and exits non-zero on a failure.
 // Uses fresh email addresses, so it can run more than once on the same server.
 const fs = require('fs'), { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
+const B = watch.B, MAIL = watch.MAIL;
 (async () => {
   // Prints PASS/FAIL for one check and marks the run failed if it didn't pass.
-  const ok = (n, c) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n); };
+  const { ok } = watch;   // the shared set-up (#534)
   // As the test superuser (made by tools/devserver.sh): point the server's mail at tools/mailsink.py.
   const su = { token: await watch.su(B) };
   await fetch(B+'/api/settings', { method:'PATCH', headers:{'content-type':'application/json', Authorization: su.token}, body: JSON.stringify({ meta:{ senderName:'Character sheets', senderAddress:'sheets@example.test' }, smtp:{ enabled:true, host:'127.0.0.1', port:watch.MAIL_PORT, tls:false } }) });

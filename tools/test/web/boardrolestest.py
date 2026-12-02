@@ -9,32 +9,14 @@
 # Uses a code table and its own accounts (brd, bra, brb, brc, bro). The page side (the Allow card, the spectator
 # layout): tools/test/web/e2e-boardroles.js.
 # Run against a fresh local server: python3 tools/test/web/boardrolestest.py [server URL], or bash tools/verify.sh boardrolestest
-import random
-import io, json, sys, threading, time, urllib.error, urllib.parse, urllib.request, uuid
-from PIL import Image
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import os, random
+import json, sys, threading, time, urllib.error, urllib.parse, urllib.request, uuid
+import functools
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, _su, user, check, jpeg, b36, all_ok   # the shared test helpers (#534)
+import _http
 ADDR = '10.250.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address (X-Forwarded-For, trusted by the local server): its uploads and code tries don't share 127.0.0.1's allowances with the other board tests (#341, #351)
+req = functools.partial(_http.req, xff=ADDR)
 
-def req(method, path, body=None, tok=None, raw=None, ctype=None):
-    data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-    h = {'content-type': ctype or 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})}
-    r = urllib.request.Request(B + path, method=method, data=data, headers=h)
-    try:
-        with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
-def jpeg(w, h):
-    b = io.BytesIO(); Image.new('RGB', (w, h), (120, 140, 90)).save(b, 'JPEG', quality=60); return b.getvalue()
 def upmap(table, tok):
     k = uuid.uuid4().hex
     body = ('--%s\r\nContent-Disposition: form-data; name="file"; filename="m.jpg"\r\nContent-Type: image/jpeg\r\n\r\n' % k).encode() + jpeg(1000, 600) + ('\r\n--%s--\r\n' % k).encode()
@@ -86,11 +68,6 @@ lay({'place': [{'k': 'f', 'id': 'rlgob', 'x': 7, 'y': 1, 'sz': 1, 'sp': 6}, {'k'
                {'k': 'c', 'id': ca['id'], 'x': 5, 'y': 3}, {'k': 'c', 'id': cb['id'], 'x': 6, 'y': 3}]})
 # fog over the left 300 px of the map, where the lurker stands (cells of 8 px: 125 × 75 on a 1000 × 600 map, board_fog.js)
 CW, CH, C = 125, 75, 8
-def b36(n):
-    s = ''
-    while True:
-        n, r = divmod(n, 36); s = '0123456789abcdefghijklmnopqrstuvwxyz'[r] + s
-        if n == 0: return s
 def enc(f):
     runs, on, k = [], 0, 0
     for cy in range(CH):
@@ -287,4 +264,4 @@ req('PATCH', '/api/collections/tables/records/' + T, {'dm': io_}, _su())
 check('the table gets a new DM: the old co-DM is no co-DM', not req('GET', '/api/collections/tables/records/' + T, tok=_su())[1].get('codm'))
 s, _ = req('POST', '/api/board/layout', {'table': T, 'locked': True}, tb); check('…and can\'t lock the board (404)', s == 404, s)
 
-print('\nALL PASS' if ok else '\nSOME FAILED'); sys.exit(0 if ok else 1)
+print('\nALL PASS' if all_ok() else '\nSOME FAILED'); sys.exit(0 if all_ok() else 1)

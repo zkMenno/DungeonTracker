@@ -5,9 +5,9 @@
 // can add them; signed in, a player picks one and pastes another, removes one, and sends: the note is stored with its
 // screenshot and the mail says how many came with it.
 const { chromium } = require('playwright'), watch = require('./watch'), fs = require('fs'), { execFileSync } = require('child_process');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n); };
+  const { ok } = watch;   // the shared set-up (#534)
   const su = { token: await watch.su(B) };
   // mail goes to the fake mail server (as in e2e-codes), which starts empty
   await fetch(B + '/api/settings', { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: su.token }, body: JSON.stringify({ meta: { senderName: 'Dungeon Tracker', senderAddress: 'noreply@example.test' }, smtp: { enabled: true, host: '127.0.0.1', port: watch.MAIL_PORT, tls: false } }) });

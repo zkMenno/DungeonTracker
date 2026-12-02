@@ -10,9 +10,9 @@
 // Screenshots: boardmenu-*.png in $OUT (the menu at 1280 and the sheet at 390, light and dark).
 // Run: node tools/test/web/e2e-boardmenu.js [server URL], or through bash tools/verify.sh e2e-boardmenu.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
   const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
@@ -30,9 +30,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await a.waitForFunction(() => SR.table && SR.table.kind === 'code' && SR.unsub, null, { timeout: 10000 }).catch(() => {});
   const tid = await a.evaluate(() => SR.table && SR.table.id);
   ok('Pip\'s player is at the DM\'s table', !!tid, tid);
-  const call = async (p, path, body) => p.evaluate(async ([path, body]) => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
-    const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined });
-    let j = null; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; }, [path, body]);
+  const { call } = watch;
   const pip = ((await call(a, '/api/collections/characters/records?perPage=5')).j.items || [])[0];
   const fight = { types: { bmty1: { id: 'bmty1', name: 'Raider', kind: 'Small humanoid (goblinoid)', ac: 13, hp: 11, ib: 1, atk: [], u: 1000 } }, num: { bmty1: 1 }, init: {}, lair: false,
     copies: [{ id: 'bmgob1', t: 'bmty1', name: 'Goblin 1', max: 7, hp: 7, cond: [], lu: 0, sp: [] }] };

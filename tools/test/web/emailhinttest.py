@@ -8,31 +8,14 @@
 # a mail send) was there before, and a local fake mail server is far faster than the real one, so a check would flake.
 # Invented accounts, made by the test superuser (REVIEW.md R11). Run: python3 tools/test/web/emailhinttest.py [URL]
 # (default http://127.0.0.1:8090, tools/devserver.sh), or via tools/verify.sh emailhinttest.
-import json, os, sys, time, uuid, urllib.request, urllib.error
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import os, sys, time, uuid, urllib.request, urllib.error
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, _su, check, all_ok   # the shared test helpers (#534)
 RUN = uuid.uuid4().hex[:6]
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None,
-        headers={'content-type': 'application/json', **({'Authorization': tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r, timeout=60) as f: return f.status, json.loads(f.read() or b'null')
-    except urllib.error.HTTPError as e:
-        b = e.read()
-        try: return e.code, json.loads(b or b'null')
-        except ValueError: return e.code, b
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
 def user(n):
     e = 'eh%s%s@example.test' % (n, RUN)
     req('POST', '/api/collections/users/records', {'email': e, 'password': 'Passw0rd-' + n, 'passwordConfirm': 'Passw0rd-' + n, 'verified': True}, _su())
     s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': e, 'password': 'Passw0rd-' + n})
     return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok
-    ok &= bool(cond); print(('PASS ' if cond else 'FAIL ') + name + ('' if cond or got is None else '  → ' + json.dumps(got)[:300]))
-
 # the fake mail server (tools/mailsink.py, started by verify.sh and test.sh), as accounttest.py does
 req('PATCH', '/api/settings', {'meta': {'senderName': 'Dungeon Tracker', 'senderAddress': 'sheets@example.test'}, 'smtp': {'enabled': True, 'host': '127.0.0.1', 'port': int(os.environ.get('MAILSINK_PORT', '2525'))}}, _su())
 owner_tok, owner_id = user('owner')
@@ -52,4 +35,4 @@ check('…with the same fields in each answer', [x[1] for x in taken] == [x[1] f
 for c, f in [("users", "email ~ \"%s\"" % RUN)]:
     for u in req('GET', '/api/collections/users/records?perPage=200&filter=' + urllib.request.quote(f), tok=_su())[1].get('items', []):
         req('DELETE', '/api/collections/users/records/' + u['id'], tok=_su())
-print('emailhinttest ' + ('OK' if ok else 'FAILED')); sys.exit(0 if ok else 1)
+print('emailhinttest ' + ('OK' if all_ok() else 'FAILED')); sys.exit(0 if all_ok() else 1)

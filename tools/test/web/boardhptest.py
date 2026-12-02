@@ -18,30 +18,15 @@
 # Characters: the invented D&D Beyond sheets (tools/test/fixtures/ddb), turned into stored data by the sheet's own
 # compact() (src/engine/01-model.js, through node), so max HP is the real one (Pip 45, Corwin 48).
 # Run: python3 tools/test/web/boardhptest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
-import json, os, subprocess, sys, time, urllib.error, urllib.request, uuid
+import json, os, subprocess, sys, urllib.error, urllib.request, uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import functools
+from _http import B, _su, user, check, all_ok   # the shared test helpers (#534)
+import _http
 import random
 ADDR = '10.250.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address (X-Forwarded-For, trusted by the local server): its board calls, uploads and code tries don't share 127.0.0.1's allowances with the other tests' (#361, as #351)
+req = functools.partial(_http.req, xff=ADDR)
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')
-
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None,
-                               headers={'content-type': 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
 
 # the sheet's stored data for an invented D&D Beyond character, made by the sheet's own compact()
 COMPACT = r'''const fs=require('fs'),r=process.argv[1];const m=new Function('PACK','CLASS_MODULES','DATA_V',fs.readFileSync(r+'/src/engine/01-model.js','utf8')+'\nreturn {compact};')({},undefined,0);
@@ -204,4 +189,4 @@ s, _ = getpic(ftok(td)); check('…its portrait through the board: 404 for the D
 s, img = getpic(ftok(ta)); check('…while its owner still gets it', s == 200 and img[:2] == b'\xff\xd8', s)
 s, _ = req('PATCH', '/api/collections/characters/records/' + ca['id'], {'visibility': 'party'}, ta)
 check('shared again: the seat has its HP back', s == 200 and +({x['id']: x for x in req('GET', '/api/collections/boards/records/' + BID, tok=td)[1].get('party', [])}.get(ca['id'], {}).get('max') or 0) > 0)
-sys.exit(0 if ok else 1)
+sys.exit(0 if all_ok() else 1)
