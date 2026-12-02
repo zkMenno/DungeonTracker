@@ -984,7 +984,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .roll .boostlist > .opt{padding:9px 0;min-height:44px;box-sizing:border-box}
 .roll .boostlist > .opt + .opt,.roll .boostlist > .bardrow + .opt{border-top:1px solid color-mix(in srgb,var(--bg) 20%,transparent)}
 .roll .boostlist > .bardopt{padding-bottom:6px}
-.roll .boostlist > .bardrow{margin:0;padding:0 0 10px}
+.roll .boostlist > .bardrow{margin:0;padding:0 0 10px 14px}   /* the die chips line up with the text after the bullet (.od, H11-9) */
 .roll .bardrow > .btn{flex:none;white-space:nowrap}   /* "Roll d8" never breaks in two on a 320 px phone: the die chips wrap instead */
 .roll .boostlist .od{position:relative;padding-left:14px}
 .roll .boostlist .od::before{content:'';position:absolute;left:2px;top:.55em;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.6}
@@ -1201,7 +1201,10 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 @media (min-width:700px){ .vitals{grid-template-columns:minmax(0,1.4fr) repeat(5,minmax(0,1fr));gap:8px} }
 /* the line under the name; header fit on narrow phones */
 @media (max-width:380px){ .vitals{grid-template-columns:minmax(0,1.15fr) repeat(5,minmax(0,1fr));gap:3px} .vt{padding:6px 2px} }
-.hpmenu .winx{display:none}
+/* the ✕ in the top right corner of every drawer the header opens, phones too (Menno, 2 Dec, H11-10): it floats beside the
+   title and stays in view while the drawer scrolls (desktop windows place it themselves, below) */
+.hpmenu .winx{display:inline-grid;float:right;position:sticky;top:0;z-index:4;margin:-2px -2px -36px 10px}   /* (no height of its own: what follows keeps its full width) */
+.hpmenu .dhead,.hpmenu .bk{padding-right:44px}
 /* drawer footer: Done and the buttons */
 .hpfoot{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .hpfoot .ba{order:2}

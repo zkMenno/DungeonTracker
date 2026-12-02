@@ -56,8 +56,14 @@ withBrowser(async browser => {
     const p = await openSheet(browser, 'henry.html', 390, theme);
     for (const [i, n] of [[0, 'Core stats'], [1, 'Armour'], [4, 'Roll']]) {
       const r = await tab(p, i);
+      // H11-10 (Menno, 2 Dec): a ✕ in the drawer's top right corner, on phones too, that closes it
+      const x = await p.evaluate(() => { const b = document.querySelector('#hpedit:not([hidden]),#rollbox:not([hidden])'), x = b && b.querySelector('.winx,.x,.x2'); if (!x) return null;
+        const xr = x.getBoundingClientRect(), br = b.getBoundingClientRect(); return { right: Math.round(br.right - xr.right), top: Math.round(xr.top - br.top), shown: getComputedStyle(x).display !== 'none' && xr.width > 0 }; });
+      check('390 px ' + theme + ', ' + n + ': a ✕ in the panel\'s top right corner', !!x && x.shown && x.right <= 24 && x.top <= 24, x);
       check('390 px ' + theme + ', ' + n + ': the panel has the tile\'s 2 px gold edge and joins it like a tab (no line under the tile)', r.w === '2px' && r.same && r.join && r.open, r);
       await p.keyboard.press('Escape'); await p.waitForTimeout(400); }
+    await p.evaluate(() => document.querySelectorAll('.vitals .vt.tile')[1].click()); await p.waitForTimeout(600); await p.click('#hpedit .winx'); await p.waitForTimeout(500);
+    check('390 px ' + theme + ': the ✕ closes the drawer', await p.evaluate(() => document.getElementById('hpedit').hidden));
     check('390 px ' + theme + ': no page errors', !p.errs.length, p.errs); await p.close2(); }
   { const p = await openSheet(browser, 'henry.html', 1280, 'dark'); const r = await tab(p, 0);
     check('laptop: the Core stats window has the gold 2 px edge, no tab join', r.w === '2px' && r.same && !r.join, r); await p.close2(); }
