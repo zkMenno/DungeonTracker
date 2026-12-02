@@ -672,6 +672,7 @@
     "notShared": "On a roll card: the roll couldn’t reach the server",
     "sharedWith": "On a roll card: shared ({table} = the table’s name)",
     "notSharedOff": "On a roll card: not shared because sharing is off",
+    "campaignPic": "Rolls card at a code table: the description of the campaign picture the DM hung ({table}: the table’s name)",
     "rolledToDm": "For a roll sent to the DM only",
     "you": "After your own name in the list",
     "nat20": "Live card: natural 20",

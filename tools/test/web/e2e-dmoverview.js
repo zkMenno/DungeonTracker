@@ -6,7 +6,8 @@
 // The DM (laptop) makes a code table and opens the DM screen before any board exists: the board is made then. Pip's
 // player (phone) and Corwin's player (laptop) join with the code. Pip's sheet takes 4 damage, 5 temp HP, Poisoned and
 // concentrates on Bless: the DM's Overview shows each within a few seconds, without a reload. Screens of the Overview
-// with the party at 390 and 1280 go to $OUT (dmoverview-*.png).
+// with the party at 390 and 1280 go to $OUT (dmoverview-*.png). Also: a code table's campaign picture on its players'
+// sheets (#554, tablepic-*.png) and an Only me sheet's Overview row (#569).
 // Run: node tools/test/web/e2e-dmoverview.js [server URL], or bash tools/verify.sh e2e-dmoverview.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = watch.B;
@@ -88,6 +89,33 @@ const B = watch.B;
   const stranger = await make('dovx' + t + '@example.test', { width: 800, height: 600 });
   const so = await call(stranger, '/api/board/open', { table: tid });
   ok('R5: an account not at the table: the same 404 as before', so.s === 404, so.s);
+
+  // #554: the DM hangs a campaign picture on this code table (POST /api/board/map/campimg, a canvas photo made on the DM's
+  // page). Pip's and Corwin's players have no campaign card at a code table, so their sheet's Rolls card shows it as a
+  // banner under the table's name (390 px dark on Pip's phone, 1280 px light on Corwin's laptop); the stranger, not at
+  // the table, can't read it; when the DM removes it, the sheet drops it the next time the page shows
+  const hang = await d.evaluate(async t => { const c = document.createElement('canvas'); c.width = 1200; c.height = 500; const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 1200, 500); gr.addColorStop(0, '#2b4a3a'); gr.addColorStop(1, '#c9a45a'); g.fillStyle = gr; g.fillRect(0, 0, 1200, 500);
+    const f = new FormData(); f.append('file', await new Promise(r => c.toBlob(r, 'image/jpeg', .9)), 'camp.jpg');
+    const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token; return (await fetch('/api/board/map/campimg/' + t, { method: 'POST', headers: { Authorization: tk }, body: f })).status; }, tid);
+  ok('#554: the DM hangs a campaign picture on the code table', hang === 200, hang);
+  const pic = p => p.evaluate(() => { goTab('notes'); setNoteScope('rolls'); dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange')); })
+    .then(() => p.waitForFunction(() => { const i = document.querySelector('#srpanel .srpic'); return !!i && i.complete && i.naturalWidth > 0; }, null, { timeout: 10000 })).then(() => true, () => false);
+  for (const p of [a, h]) if (await p.$('#verifynudge [data-vn=later]')) await p.click('#verifynudge [data-vn=later]');   // the Verify card would cover the shots
+  ok('#554: Pip\'s sheet (390 px) shows it under the table\'s name on the Rolls card', await pic(a));
+  await a.locator('#srpanel').screenshot({ path: watch.shot('tablepic-sheet-390-dark.png') });
+  await h.emulateMedia({ colorScheme: 'light' });
+  ok('#554: …and Corwin\'s (1280 px)', await pic(h));
+  ok('#554: …with a description naming the table', /campaign picture of Overview night/i.test(await h.getAttribute('#srpanel .srpic', 'alt') || ''));
+  ok('#554: …nothing runs sideways on the phone', await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await h.locator('#srpanel').screenshot({ path: watch.shot('tablepic-sheet-1280-light.png') });
+  await h.emulateMedia({ colorScheme: 'dark' }); await h.locator('#srpanel').screenshot({ path: watch.shot('tablepic-sheet-1280-dark.png') });
+  await a.emulateMedia({ colorScheme: 'light' }); await a.locator('#srpanel').screenshot({ path: watch.shot('tablepic-sheet-390-light.png') }); await a.emulateMedia({ colorScheme: 'dark' });
+  const sl = await call(stranger, '/api/collections/table_pics/records?filter=' + encodeURIComponent('table="' + tid + '"'));
+  ok('#554: the stranger (not at the table) can\'t read it', !((sl.j && sl.j.items) || []).length, sl);
+  const drop = await d.evaluate(async t => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token; return (await fetch('/api/board/map/campimg/' + t, { method: 'DELETE', headers: { Authorization: tk } })).status; }, tid);
+  await a.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  ok('#554: the DM removes it: gone from Pip\'s sheet when it shows again', drop === 200 && await a.waitForFunction(() => !document.querySelector('#srpanel .srpic'), null, { timeout: 8000 }).then(() => true, () => false), drop);
 
   // #569: Corwin's player sets his sheet to Only me. The board's seat then holds only his name (#369), so the Overview
   // says his sheet isn't shared instead of a made-up "0 of 1 HP" with an empty bar
