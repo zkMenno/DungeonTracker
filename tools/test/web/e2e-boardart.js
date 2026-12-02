@@ -93,6 +93,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
   ok('the Effects chip lists the 42 effects and nothing else', k.length === 42 && k.every(x => x.startsWith('a:effects/')), k.length);
   await watch.until(db, () => [...document.querySelectorAll('#bsklib img')].slice(0, 6).every(i => i.complete && i.naturalWidth > 0), null, 10000);
   await db.screenshot({ path: path.join(OUT, 'boardart-stickers-1280.png') });
+  await db.emulateMedia({ colorScheme: 'dark' }); await db.waitForTimeout(300); await db.screenshot({ path: path.join(OUT, 'boardart-stickers-1280-dark.png') });
+  await db.setViewportSize({ width: 390, height: 844 }); await db.emulateMedia({ colorScheme: 'light' }); await db.waitForTimeout(400);
+  await db.screenshot({ path: path.join(OUT, 'boardart-stickers-390.png') }); await db.setViewportSize({ width: 1280, height: 800 }); await db.waitForTimeout(300);
   await db.click('#bsklib [data-cat="all"]'); await db.fill('#bskq', 'barrel'); await db.click('#bsklib [data-key="a:props/barrel"]');
   const drawn = p => p.waitForFunction(() => { const i = document.querySelector('#bstickers .bstk[data-s="a:props/barrel"] img'); return i && i.complete && i.naturalWidth > 0 && i.getAttribute('src'); }, null, { timeout: 15000 })
     .then(h => h.jsonValue(), () => null);
