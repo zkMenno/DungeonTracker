@@ -851,7 +851,9 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .coinform .seg button{display:inline-flex;align-items:center;gap:4px}
 .coinform .seg .coinico{filter:none}
 .coinwarn{margin-top:10px;padding:8px 12px;border-radius:8px;border:1px solid var(--warn);display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:1rem}
-.coinlog{margin:8px 0 0;padding-left:18px;font-size:1rem;color:var(--muted)}
+/* the last five coin moves on one line, newest first, wrapping only when they don't fit (Menno, 2 Dec, H11-12) */
+.coinlog{display:flex;flex-wrap:wrap;gap:2px 16px;list-style:none;margin:8px 0 0;padding:0;font-size:1rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.coinlog li{white-space:nowrap}
 .coin .cn.term{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:color-mix(in srgb,var(--muted) 75%,var(--ink))}   /* a step toward ink: 4.5:1 on a selected coin's tint too */
 /* coin ± buttons and the amount box */
 .cstep{display:grid;grid-template-columns:1fr 1fr;gap:10px 5px;margin-top:4px;width:100%;max-width:96px}

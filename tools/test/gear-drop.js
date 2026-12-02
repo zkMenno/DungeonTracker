@@ -400,7 +400,7 @@ withBrowser(async browser => {
     const t = await openSheet(browser, F3, 390, scheme); await gearTab(t);
     const BOXN = 'Infernal Puzzle Box of Endless Snackage';
     const tip = async term => { await t.evaluate(n => { closeTip('now'); const b = [...document.querySelectorAll('.iname.term')].find(x => x.dataset.term === n); b.scrollIntoView({ block: 'center' }); }, term);
-      await t.click('.iname.term[data-term="' + term + '"]'); await t.waitForTimeout(300);
+      await t.click('[data-panel="gear"] .iname.term[data-term="' + term + '"]'); await t.waitForTimeout(300);
       return t.evaluate(() => { const b = document.querySelector('#bubble'); return b ? { k: b.querySelector('.bk').textContent, title: b.querySelector('.bt').textContent, x: b.querySelector('.bx').innerText, html: b.querySelector('.bx').innerHTML, foot: (b.querySelector('.bfoot') || {}).textContent || '' } : null; }); };
     const hb = await tip(BOXN);
     if (scheme === 'dark') {
@@ -420,7 +420,7 @@ withBrowser(async browser => {
     check('an item with charges: its own text, with its charges counter in the footer', !!wd && /Invented test text for the Wand/.test(wd.x) && /Uncommon/.test(wd.k) && !!(await t.$('#bubble .bfoot')), wd);
     // keyboard: Enter on a name opens it, focus goes into the bubble, Escape closes it and focus comes back
     await t.evaluate(() => closeTip('now'));
-    await t.focus('.iname.term[data-term="Shortsword"]'); await t.keyboard.press('Enter'); await t.waitForTimeout(300);
+    await t.focus('[data-panel="gear"] .iname.term[data-term="Shortsword"]'); await t.keyboard.press('Enter'); await t.waitForTimeout(300);
     const kb = await t.evaluate(() => ({ open: !!document.querySelector('#bubble'), inside: !!document.querySelector('#bubble') && document.querySelector('#bubble').contains(document.activeElement), title: (document.querySelector('#bubble .bt') || {}).textContent }));
     await t.keyboard.press('Escape'); await t.waitForTimeout(250);
     check('keyboard: Enter on an item\'s name opens its bubble with focus inside; Escape closes it and focus is back on the name',
@@ -441,7 +441,7 @@ withBrowser(async browser => {
   // a sheet saved before v5 (no descriptions yet): the facts it has, and a note that a sync brings the text
   {
     const o = await openSheet(browser, fixtureSheet('rogue-fighter', d => { d.v = 4; }, 'gear-tips-old'), 390, 'dark'); await gearTab(o);
-    await o.evaluate(() => document.querySelector('.iname.term[data-term="Dagger"]').scrollIntoView({ block: 'center' })); await o.click('.iname.term[data-term="Dagger"]'); await o.waitForTimeout(300);
+    await o.evaluate(() => document.querySelector('[data-panel="gear"] .iname.term[data-term="Dagger"]').scrollIntoView({ block: 'center' })); await o.click('[data-panel="gear"] .iname.term[data-term="Dagger"]'); await o.waitForTimeout(300);
     const x = await o.evaluate(() => ({ old: DATA_OLD, t: (document.querySelector('#bubble .bx') || {}).innerText || '' }));
     check('an older saved sheet: the bubble shows the facts and "sync to read its description", no description yet', x.old && /^1d4 piercing, 6\/18 m/.test(x.t) && /Sync with D&D Beyond to read this item’s own description here\./.test(x.t) && !/Proficiency with a Dagger/.test(x.t), x);
     check('older sheet: no page errors', !o.errs.length, o.errs); await o.close2();
@@ -493,8 +493,8 @@ withBrowser(async browser => {
     const r = await v.evaluate(() => ({ view: VIEW, lost: [...document.querySelectorAll('.lostcard .iname')].map(x => x.textContent), buttons: document.querySelectorAll('[data-act="geardrop"],[data-act="geareq"],[data-act="gearback"]').length,
       sword: D.weapons.find(w => w.name === 'Shortsword').equipped }));
     check('shared sheet: the owner\'s drop and unequip show, with no buttons', r.view && r.lost.includes('Leather') && !r.buttons && r.sword === false, r);
-    await v.evaluate(() => document.querySelector('.iname.term[data-term="Shortsword"]').scrollIntoView({ block: 'center' }));
-    await v.click('.iname.term[data-term="Shortsword"]'); await v.waitForTimeout(300);
+    await v.evaluate(() => document.querySelector('[data-panel="gear"] .iname.term[data-term="Shortsword"]').scrollIntoView({ block: 'center' }));
+    await v.click('[data-panel="gear"] .iname.term[data-term="Shortsword"]'); await v.waitForTimeout(300);
     check('shared sheet: an item\'s name still opens its tooltip; a sheet without descriptions yet shows its facts, never "sync" (only the owner can)',
       await v.evaluate(() => (document.querySelector('#bubble .bt') || {}).textContent === 'Shortsword' && /^1d6 piercing/.test(document.querySelector('#bubble .bx').innerText) && !/Sync/.test(document.querySelector('#bubble .bx').innerText)));
     check('shared sheet: no page errors', !v.errs.length, v.errs); await ctx.close();
