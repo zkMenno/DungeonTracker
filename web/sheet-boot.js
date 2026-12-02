@@ -832,7 +832,10 @@ function sheetDb(pb, ch, me, mine) {
     try { await run(op); } catch (e) {
       const a = net(e) ? 'retry' : await authGone(e);
       if (!a) throw e;
-      localStorage.setItem(QKEY, JSON.stringify([qid(op)].concat(queue()))); failed = a === 'retry'; out = a === 'held'; }
+      // a device too full to queue it (#103, #69's review): the write isn't kept, so the engine gets the network error
+      // as for a refused write (the note isn't shown as saved), and the sheet says the device is full, as flushQueue does
+      try { localStorage.setItem(QKEY, JSON.stringify([qid(op)].concat(queue()))); } catch (_) { if (typeof deviceFull === 'function') deviceFull(); throw e; }
+      failed = a === 'retry'; out = a === 'held'; }
     finally { sending = false; if (failed) { if (navigator.onLine) retryLater(); } else if (!out && queue().length) flush(); }
   };
   // Send the queued writes in order, stopping at the first network error (the rest wait for the next try).
