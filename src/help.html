@@ -1,7 +1,7 @@
 <!-- /help: how every part of the app works. tools/build.js wraps it in the web app's <head>, like Privacy & terms.
      Its texts are in src/text/help.json ({{help.…}}, edited in the text editor). One card per section, each with its own
      address (/help#sharing); the pictures are screenshots of the invented test characters (tools/help-shots.js).
-     help.js (#115) folds each section, adds the sticky bar (search, section chips, open/close all, where you are) and the
+     help.js (#115) folds each section, adds the sticky bar (search, open/close all, where you are), the side menu on wide screens and the
      floating "Contents" button, and makes Back close the tab; without it every section shows, with the contents card.
      The ids on some h3s are stable addresses the sheet's "?" buttons link to (#hp, #conditions, #rests, #attacks,
      #sharing-who), and the Map mode subheadings (#map-quickstart, #map-join…, #309): keep them. Keep it true to what the app does: change it when the app changes. -->
@@ -34,113 +34,156 @@
   <h2 id="getting-started-h">{{help.gettingStarted.title}}</h2>
   <p class="helpsum">{{help.gettingStarted.p01}}</p>
   <h3>{{help.gettingStarted.h02}}</h3>
-  <p>{{help.gettingStarted.p03}}</p>
-  <p>{{help.gettingStarted.p04}}</p>
-  <h3>{{help.gettingStarted.h05}}</h3>
-  <ol>
+  <ul>
+    <li>{{help.gettingStarted.li03}}</li>
+    <li>{{help.gettingStarted.li04}}</li>
+    <li>{{help.gettingStarted.li05}}</li>
     <li>{{help.gettingStarted.li06}}</li>
+  </ul>
+  <ul>
     <li>{{help.gettingStarted.li07}}</li>
     <li>{{help.gettingStarted.li08}}</li>
     <li>{{help.gettingStarted.li09}}</li>
-  </ol>
+  </ul>
   <h3>{{help.gettingStarted.h10}}</h3>
-  <p>{{help.gettingStarted.p11}}</p>
   <ul>
+    <li>{{help.gettingStarted.li11}}</li>
     <li>{{help.gettingStarted.li12}}</li>
     <li>{{help.gettingStarted.li13}}</li>
     <li>{{help.gettingStarted.li14}}</li>
   </ul>
   <h3>{{help.gettingStarted.h15}}</h3>
   <p>{{help.gettingStarted.p16}}</p>
-  <p>{{help.gettingStarted.p17}}</p>
-  <h3>{{help.gettingStarted.h18}}</h3>
-  <p>{{help.gettingStarted.p19}}</p>
-  <h3>{{help.gettingStarted.h20}}</h3>
-  <p>{{help.gettingStarted.p21}}</p>
   <ul>
+    <li>{{help.gettingStarted.li17}}</li>
+    <li>{{help.gettingStarted.li18}}</li>
+    <li>{{help.gettingStarted.li19}}</li>
+  </ul>
+  <h3>{{help.gettingStarted.h20}}</h3>
+  <ul>
+    <li>{{help.gettingStarted.li21}}</li>
     <li>{{help.gettingStarted.li22}}</li>
     <li>{{help.gettingStarted.li23}}</li>
-    <li>{{help.gettingStarted.li24}}</li>
+  </ul>
+  <h3>{{help.gettingStarted.h24}}</h3>
+  <ul>
     <li>{{help.gettingStarted.li25}}</li>
     <li>{{help.gettingStarted.li26}}</li>
+    <li>{{help.gettingStarted.li27}}</li>
   </ul>
-  <p>{{help.gettingStarted.p27}}</p>
+  <h3>{{help.gettingStarted.h28}}</h3>
+  <p>{{help.gettingStarted.p29}}</p>
   <figure class="helpshot"><img src="/media/help/home.webp" width="300" height="584" loading="lazy" decoding="async" alt="{{attr:help.gettingStarted.shotHomeAlt}}"><figcaption>{{help.gettingStarted.shotHomeCap}}</figcaption></figure>
+  <ul>
+    <li>{{help.gettingStarted.li30}}</li>
+    <li>{{help.gettingStarted.li31}}</li>
+    <li>{{help.gettingStarted.li32}}</li>
+    <li>{{help.gettingStarted.li33}}</li>
+    <li>{{help.gettingStarted.li34}}</li>
+  </ul>
+  <ul>
+    <li>{{help.gettingStarted.li35}}</li>
+    <li>{{help.gettingStarted.li36}}</li>
+  </ul>
   <a class="helptop" href="#contents">{{help.page.backToTop}}</a>
 </section>
 <section class="card helpsec" id="sheet" tabindex="-1" aria-labelledby="sheet-h">
   <h2 id="sheet-h">{{help.sheet.title}}</h2>
   <p class="helpsum">{{help.sheet.p01}}</p>
   <h3>{{help.sheet.h02}}</h3>
-  <p>{{help.sheet.p03}}</p>
-  <p>{{help.sheet.p04}}</p>
+  <figure class="helpshot"><img src="/media/help/sheet.webp" width="300" height="584" loading="lazy" decoding="async" alt="{{attr:help.sheet.shotSheetAlt}}"><figcaption>{{help.sheet.shotSheetCap}}</figcaption></figure>
   <ul>
-    <li>{{help.sheet.li05}}</li>
+    <li>{{help.sheet.li03}}</li>
+    <li>{{help.sheet.li04}}</li>
+  </ul>
+  <p>{{help.sheet.p05}}</p>
+  <ul>
     <li>{{help.sheet.li06}}</li>
     <li>{{help.sheet.li07}}</li>
+    <li>{{help.sheet.li08}}</li>
   </ul>
-  <figure class="helpshot"><img src="/media/help/sheet.webp" width="300" height="584" loading="lazy" decoding="async" alt="{{attr:help.sheet.shotSheetAlt}}"><figcaption>{{help.sheet.shotSheetCap}}</figcaption></figure>
-  <h3>{{help.sheet.h08}}</h3>
-  <p>{{help.sheet.p09}}</p>
+  <h3>{{help.sheet.h09}}</h3>
+  <p>{{help.sheet.p10}}</p>
   <ul>
-    <li>{{help.sheet.li10}}</li>
     <li>{{help.sheet.li11}}</li>
     <li>{{help.sheet.li12}}</li>
     <li>{{help.sheet.li13}}</li>
     <li>{{help.sheet.li14}}</li>
     <li>{{help.sheet.li15}}</li>
-    <li>{{help.sheet.li15b}}</li>
     <li>{{help.sheet.li16}}</li>
+    <li>{{help.sheet.li17}}</li>
+    <li>{{help.sheet.li18}}</li>
   </ul>
-  <h3>{{help.sheet.h17}}</h3>
-  <p>{{help.sheet.p18}}</p>
-  <figure class="helpshot"><img src="/media/help/rule.webp" width="300" height="584" loading="lazy" decoding="async" alt="{{attr:help.sheet.shotRuleAlt}}"><figcaption>{{help.sheet.shotRuleCap}}</figcaption></figure>
   <h3>{{help.sheet.h19}}</h3>
-  <p>{{help.sheet.p20}}</p>
-  <p>{{help.sheet.p21}}</p>
+  <figure class="helpshot"><img src="/media/help/rule.webp" width="300" height="584" loading="lazy" decoding="async" alt="{{attr:help.sheet.shotRuleAlt}}"><figcaption>{{help.sheet.shotRuleCap}}</figcaption></figure>
+  <ul>
+    <li>{{help.sheet.li20}}</li>
+    <li>{{help.sheet.li21}}</li>
+  </ul>
   <h3>{{help.sheet.h22}}</h3>
-  <p>{{help.sheet.p23}}</p>
+  <ul>
+    <li>{{help.sheet.li23}}</li>
+    <li>{{help.sheet.li24}}</li>
+    <li>{{help.sheet.li25}}</li>
+  </ul>
+  <h3>{{help.sheet.h26}}</h3>
+  <ul>
+    <li>{{help.sheet.li27}}</li>
+    <li>{{help.sheet.li28}}</li>
+    <li>{{help.sheet.li29}}</li>
+  </ul>
   <a class="helptop" href="#contents">{{help.page.backToTop}}</a>
 </section>
 <section class="card helpsec" id="rolling" tabindex="-1" aria-labelledby="rolling-h">
   <h2 id="rolling-h">{{help.rolling.title}}</h2>
   <p class="helpsum">{{help.rolling.p01}}</p>
   <h3 id="attacks">{{help.rolling.h02}}</h3>
-  <ol>
+  <figure class="helpshot"><img src="/media/help/attack.webp" width="300" height="584" loading="lazy" decoding="async" alt="{{attr:help.rolling.shotAttackAlt}}"><figcaption>{{help.rolling.shotAttackCap}}</figcaption></figure>
+  <ul>
     <li>{{help.rolling.li03}}</li>
     <li>{{help.rolling.li04}}</li>
     <li>{{help.rolling.li05}}</li>
     <li>{{help.rolling.li06}}</li>
     <li>{{help.rolling.li07}}</li>
-  </ol>
-  <p>{{help.rolling.p08}}</p>
-  <figure class="helpshot"><img src="/media/help/attack.webp" width="300" height="584" loading="lazy" decoding="async" alt="{{attr:help.rolling.shotAttackAlt}}"><figcaption>{{help.rolling.shotAttackCap}}</figcaption></figure>
-  <h3>{{help.rolling.h09}}</h3>
-  <p>{{help.rolling.p10}}</p>
-  <h3>{{help.rolling.h11}}</h3>
-  <p>{{help.rolling.p12}}</p>
+  </ul>
   <ul>
-    <li>{{help.rolling.li13}}</li>
+    <li>{{help.rolling.li08}}</li>
+    <li>{{help.rolling.li09}}</li>
+  </ul>
+  <h3>{{help.rolling.h10}}</h3>
+  <p>{{help.rolling.p11}}</p>
+  <h3>{{help.rolling.h12}}</h3>
+  <p>{{help.rolling.p13}}</p>
+  <ul>
     <li>{{help.rolling.li14}}</li>
     <li>{{help.rolling.li15}}</li>
+    <li>{{help.rolling.li16}}</li>
   </ul>
-  <h3>{{help.rolling.h16}}</h3>
-  <p>{{help.rolling.p17}}</p>
-  <h3>{{help.rolling.h18}}</h3>
-  <p>{{help.rolling.p19}}</p>
-  <p>{{help.rolling.p20}}</p>
+  <h3>{{help.rolling.h17}}</h3>
+  <p>{{help.rolling.p18}}</p>
+  <h3>{{help.rolling.h19}}</h3>
   <figure class="helpshot"><img src="/media/help/quickroll.webp" width="300" height="584" loading="lazy" decoding="async" alt="{{attr:help.rolling.shotQuickrollAlt}}"><figcaption>{{help.rolling.shotQuickrollCap}}</figcaption></figure>
-  <h3>{{help.rolling.h21}}</h3>
-  <p>{{help.rolling.p22}}</p>
   <ul>
-    <li>{{help.rolling.li23}}</li>
-    <li>{{help.rolling.li24}}</li>
+    <li>{{help.rolling.li20}}</li>
+    <li>{{help.rolling.li21}}</li>
   </ul>
-  <h3>{{help.rolling.h25}}</h3>
-  <p>{{help.rolling.p26}}</p>
-  <p>{{help.rolling.p27}}</p>
-  <h3>{{help.rolling.h28}}</h3>
-  <p>{{help.rolling.p29}}</p>
+  <h3>{{help.rolling.h22}}</h3>
+  <p>{{help.rolling.p23}}</p>
+  <ul>
+    <li>{{help.rolling.li24}}</li>
+    <li>{{help.rolling.li25}}</li>
+  </ul>
+  <h3>{{help.rolling.h26}}</h3>
+  <ul>
+    <li>{{help.rolling.li27}}</li>
+    <li>{{help.rolling.li28}}</li>
+    <li>{{help.rolling.li29}}</li>
+  </ul>
+  <h3>{{help.rolling.h30}}</h3>
+  <ul>
+    <li>{{help.rolling.li31}}</li>
+    <li>{{help.rolling.li32}}</li>
+  </ul>
   <a class="helptop" href="#contents">{{help.page.backToTop}}</a>
 </section>
 <section class="card helpsec" id="tracking" tabindex="-1" aria-labelledby="tracking-h">
@@ -148,65 +191,89 @@
   <p class="helpsum">{{help.tracking.p01}}</p>
   <h3 id="hp">{{help.tracking.h02}}</h3>
   <figure class="helpshot"><img src="/media/help/hp.webp" width="300" height="584" loading="lazy" decoding="async" alt="{{attr:help.tracking.shotHpAlt}}"><figcaption>{{help.tracking.shotHpCap}}</figcaption></figure>
-  <p>{{help.tracking.p03}}</p>
-  <h3>{{help.tracking.h04}}</h3>
-  <p>{{help.tracking.p05}}</p>
   <ul>
-    <li>{{help.tracking.li06}}</li>
-    <li>{{help.tracking.li07}}</li>
-    <li>{{help.tracking.li08}}</li>
+    <li>{{help.tracking.li03}}</li>
+    <li>{{help.tracking.li04}}</li>
+    <li>{{help.tracking.li05}}</li>
   </ul>
-  <h3 id="conditions">{{help.tracking.h09}}</h3>
-  <figure class="helpshot"><img src="/media/help/conditions.webp" width="300" height="584" loading="lazy" decoding="async" alt="{{attr:help.tracking.shotConditionsAlt}}"><figcaption>{{help.tracking.shotConditionsCap}}</figcaption></figure>
-  <p>{{help.tracking.p10}}</p>
+  <h3>{{help.tracking.h06}}</h3>
+  <p>{{help.tracking.p07}}</p>
   <ul>
-    <li>{{help.tracking.li11}}</li>
-    <li>{{help.tracking.li12}}</li>
+    <li>{{help.tracking.li08}}</li>
+    <li>{{help.tracking.li09}}</li>
+    <li>{{help.tracking.li10}}</li>
+  </ul>
+  <h3 id="conditions">{{help.tracking.h11}}</h3>
+  <figure class="helpshot"><img src="/media/help/conditions.webp" width="300" height="584" loading="lazy" decoding="async" alt="{{attr:help.tracking.shotConditionsAlt}}"><figcaption>{{help.tracking.shotConditionsCap}}</figcaption></figure>
+  <p>{{help.tracking.p12}}</p>
+  <ul>
     <li>{{help.tracking.li13}}</li>
     <li>{{help.tracking.li14}}</li>
+    <li>{{help.tracking.li15}}</li>
+    <li>{{help.tracking.li16}}</li>
   </ul>
-  <h3>{{help.tracking.h15}}</h3>
-  <p>{{help.tracking.p16}}</p>
+  <h3>{{help.tracking.h17}}</h3>
+  <p>{{help.tracking.p18}}</p>
   <ul>
-    <li>{{help.tracking.li17}}</li>
-    <li>{{help.tracking.li18}}</li>
     <li>{{help.tracking.li19}}</li>
+    <li>{{help.tracking.li20}}</li>
+    <li>{{help.tracking.li21}}</li>
+    <li>{{help.tracking.li22}}</li>
   </ul>
-  <p>{{help.tracking.p20}}</p>
-  <h3>{{help.tracking.h21}}</h3>
-  <p>{{help.tracking.p22}}</p>
-  <p>{{help.tracking.p23}}</p>
-  <p>{{help.tracking.p24}}</p>
-  <h3 id="rests">{{help.tracking.h25}}</h3>
-  <p>{{help.tracking.p26}}</p>
+  <h3>{{help.tracking.h23}}</h3>
+  <ul>
+    <li>{{help.tracking.li24}}</li>
+    <li>{{help.tracking.li25}}</li>
+    <li>{{help.tracking.li26}}</li>
+    <li>{{help.tracking.li27}}</li>
+  </ul>
+  <h3 id="rests">{{help.tracking.h28}}</h3>
   <figure class="helpshot"><img src="/media/help/rest.webp" width="300" height="584" loading="lazy" decoding="async" alt="{{attr:help.tracking.shotRestAlt}}"><figcaption>{{help.tracking.shotRestCap}}</figcaption></figure>
-  <p>{{help.tracking.p27}}</p>
-  <p>{{help.tracking.p28}}</p>
-  <h3>{{help.tracking.h29}}</h3>
-  <p>{{help.tracking.p30}}</p>
-  <p>{{help.tracking.p31}}</p>
-  <h3>{{help.tracking.h32}}</h3>
-  <p>{{help.tracking.p33}}</p>
-  <p>{{help.tracking.p34}}</p>
-  <h3>{{help.tracking.h35}}</h3>
-  <p>{{help.tracking.p36}}</p>
+  <p>{{help.tracking.p29}}</p>
+  <ul>
+    <li>{{help.tracking.li30}}</li>
+    <li>{{help.tracking.li31}}</li>
+    <li>{{help.tracking.li32}}</li>
+  </ul>
+  <h3>{{help.tracking.h33}}</h3>
+  <ul>
+    <li>{{help.tracking.li34}}</li>
+    <li>{{help.tracking.li35}}</li>
+    <li>{{help.tracking.li36}}</li>
+  </ul>
+  <h3>{{help.tracking.h37}}</h3>
+  <ul>
+    <li>{{help.tracking.li38}}</li>
+    <li>{{help.tracking.li39}}</li>
+    <li>{{help.tracking.li40}}</li>
+    <li>{{help.tracking.li41}}</li>
+  </ul>
+  <h3>{{help.tracking.h42}}</h3>
+  <p>{{help.tracking.p43}}</p>
   <a class="helptop" href="#contents">{{help.page.backToTop}}</a>
 </section>
 <section class="card helpsec" id="notes" tabindex="-1" aria-labelledby="notes-h">
   <h2 id="notes-h">{{help.notes.title}}</h2>
   <p class="helpsum">{{help.notes.p01}}</p>
   <h3>{{help.notes.h02}}</h3>
+  <figure class="helpshot"><img src="/media/help/notes.webp" width="300" height="584" loading="lazy" decoding="async" alt="{{attr:help.notes.shotNotesAlt}}"><figcaption>{{help.notes.shotNotesCap}}</figcaption></figure>
   <p>{{help.notes.p03}}</p>
   <ul>
     <li>{{help.notes.li04}}</li>
     <li>{{help.notes.li05}}</li>
+    <li>{{help.notes.li06}}</li>
   </ul>
-  <p>{{help.notes.p06}}</p>
-  <figure class="helpshot"><img src="/media/help/notes.webp" width="300" height="584" loading="lazy" decoding="async" alt="{{attr:help.notes.shotNotesAlt}}"><figcaption>{{help.notes.shotNotesCap}}</figcaption></figure>
   <h3>{{help.notes.h07}}</h3>
-  <p>{{help.notes.p08}}</p>
-  <h3>{{help.notes.h09}}</h3>
-  <p>{{help.notes.p10}}</p>
+  <ul>
+    <li>{{help.notes.li08}}</li>
+    <li>{{help.notes.li09}}</li>
+    <li>{{help.notes.li10}}</li>
+  </ul>
+  <h3>{{help.notes.h11}}</h3>
+  <ul>
+    <li>{{help.notes.li12}}</li>
+    <li>{{help.notes.li13}}</li>
+  </ul>
   <a class="helptop" href="#contents">{{help.page.backToTop}}</a>
 </section>
 <section class="card helpsec" id="sync" tabindex="-1" aria-labelledby="sync-h">
@@ -214,18 +281,26 @@
   <p class="helpsum">{{help.sync.p01}}</p>
   <h3>{{help.sync.h02}}</h3>
   <p>{{help.sync.p03}}</p>
-  <ol>
+  <ul>
     <li>{{help.sync.li04}}</li>
     <li>{{help.sync.li05}}</li>
-  </ol>
-  <p>{{help.sync.p06}}</p>
-  <h3>{{help.sync.h07}}</h3>
-  <p>{{help.sync.p08}}</p>
-  <h3>{{help.sync.h09}}</h3>
-  <p>{{help.sync.p10}}</p>
-  <p>{{help.sync.p11}}</p>
+    <li>{{help.sync.li06}}</li>
+    <li>{{help.sync.li07}}</li>
+  </ul>
+  <h3>{{help.sync.h08}}</h3>
+  <ul>
+    <li>{{help.sync.li09}}</li>
+    <li>{{help.sync.li10}}</li>
+    <li>{{help.sync.li11}}</li>
+  </ul>
   <h3>{{help.sync.h12}}</h3>
-  <p>{{help.sync.p13}}</p>
+  <ul>
+    <li>{{help.sync.li13}}</li>
+    <li>{{help.sync.li14}}</li>
+    <li>{{help.sync.li15}}</li>
+  </ul>
+  <h3>{{help.sync.h16}}</h3>
+  <p>{{help.sync.p17}}</p>
   <a class="helptop" href="#contents">{{help.page.backToTop}}</a>
 </section>
 <section class="card helpsec" id="sharing" tabindex="-1" aria-labelledby="sharing-h">
@@ -239,18 +314,32 @@
     <li>{{help.sharing.li06}}</li>
   </ul>
   <p>{{help.sharing.p07}}</p>
-  <h3>{{help.sharing.h08}}</h3>
-  <p>{{help.sharing.p09}}</p>
-  <ol>
+  <ul>
+    <li>{{help.sharing.li08}}</li>
+    <li>{{help.sharing.li09}}</li>
     <li>{{help.sharing.li10}}</li>
     <li>{{help.sharing.li11}}</li>
-    <li>{{help.sharing.li12}}</li>
-  </ol>
+  </ul>
+  <h3>{{help.sharing.h12}}</h3>
   <p>{{help.sharing.p13}}</p>
-  <h3>{{help.sharing.h14}}</h3>
-  <p>{{help.sharing.p15}}</p>
-  <p>{{help.sharing.p16}}</p>
-  <p>{{help.sharing.p17}}</p>
+  <ul>
+    <li>{{help.sharing.li14}}</li>
+    <li>{{help.sharing.li15}}</li>
+    <li>{{help.sharing.li16}}</li>
+    <li>{{help.sharing.li17}}</li>
+  </ul>
+  <h3>{{help.sharing.h18}}</h3>
+  <ul>
+    <li>{{help.sharing.li19}}</li>
+    <li>{{help.sharing.li20}}</li>
+    <li>{{help.sharing.li21}}</li>
+    <li>{{help.sharing.li22}}</li>
+  </ul>
+  <h3>{{help.sharing.h23}}</h3>
+  <ul>
+    <li>{{help.sharing.li24}}</li>
+    <li>{{help.sharing.li25}}</li>
+  </ul>
   <a class="helptop" href="#contents">{{help.page.backToTop}}</a>
 </section>
 <section class="card helpsec" id="table" tabindex="-1" aria-labelledby="table-h">
@@ -264,130 +353,291 @@
     <li>{{help.table.li06}}</li>
     <li>{{help.table.li07}}</li>
     <li>{{help.table.li08}}</li>
+    <li>{{help.table.li09}}</li>
+    <li>{{help.table.li10}}</li>
   </ul>
-  <p>{{help.table.p09}}</p>
-  <h3>{{help.table.h10}}</h3>
-  <p>{{help.table.p11}}</p>
+  <h3>{{help.table.h11}}</h3>
   <p>{{help.table.p12}}</p>
-  <h3>{{help.table.h13}}</h3>
-  <p>{{help.table.p14}}</p>
-  <p>{{help.table.p15}}</p>
+  <ul>
+    <li>{{help.table.li13}}</li>
+    <li>{{help.table.li14}}</li>
+    <li>{{help.table.li15}}</li>
+  </ul>
+  <ul>
+    <li>{{help.table.li16}}</li>
+    <li>{{help.table.li17}}</li>
+  </ul>
+  <h3>{{help.table.h18}}</h3>
+  <ul>
+    <li>{{help.table.li19}}</li>
+    <li>{{help.table.li20}}</li>
+  </ul>
   <a class="helptop" href="#contents">{{help.page.backToTop}}</a>
 </section>
 <section class="card helpsec" id="dm" tabindex="-1" aria-labelledby="dm-h">
   <h2 id="dm-h">{{help.dm.title}}</h2>
   <p class="helpsum">{{help.dm.p01}}</p>
-  <h3>{{help.dm.h02}}</h3>
-  <p>{{help.dm.p03}}</p>
-  <ol>
-    <li>{{help.dm.li04}}</li>
-    <li>{{help.dm.li05}}</li>
-    <li>{{help.dm.li06}}</li>
-  </ol>
-  <p>{{help.dm.p07}}</p>
-  <h3>{{help.dm.h08}}</h3>
-  <p>{{help.dm.p09}}</p>
-  <h3>{{help.dm.h10}}</h3>
-  <p>{{help.dm.p11}}</p>
-  <h3>{{help.dm.h12}}</h3>
-  <p>{{help.dm.p13}}</p>
-  <p>{{help.dm.p14}}</p>
-  <p>{{help.dm.p15}}</p>
-  <p>{{help.dm.p16}}</p>
-  <p>{{help.dm.p16b}}</p>
-  <p>{{help.dm.p17}}</p>
-  <p>{{help.dm.p18}}</p>
+  <ul>
+    <li>{{help.dm.li02}}</li>
+    <li>{{help.dm.li03}}</li>
+  </ul>
   <figure class="helpshot"><img src="/media/help/dm.webp" width="300" height="584" loading="lazy" decoding="async" alt="{{attr:help.dm.shotDmAlt}}"><figcaption>{{help.dm.shotDmCap}}</figcaption></figure>
+  <h3>{{help.dm.h04}}</h3>
+  <p>{{help.dm.p05}}</p>
+  <ul>
+    <li>{{help.dm.li06}}</li>
+    <li>{{help.dm.li07}}</li>
+    <li>{{help.dm.li08}}</li>
+    <li>{{help.dm.li09}}</li>
+  </ul>
+  <h3>{{help.dm.h10}}</h3>
+  <ul>
+    <li>{{help.dm.li11}}</li>
+    <li>{{help.dm.li12}}</li>
+    <li>{{help.dm.li13}}</li>
+  </ul>
+  <h3>{{help.dm.h14}}</h3>
+  <ul>
+    <li>{{help.dm.li15}}</li>
+    <li>{{help.dm.li16}}</li>
+    <li>{{help.dm.li17}}</li>
+    <li>{{help.dm.li18}}</li>
+  </ul>
+  <h3>{{help.dm.h19}}</h3>
+  <ul>
+    <li>{{help.dm.li20}}</li>
+    <li>{{help.dm.li21}}</li>
+    <li>{{help.dm.li22}}</li>
+  </ul>
+  <h3>{{help.dm.h23}}</h3>
+  <ul>
+    <li>{{help.dm.li24}}</li>
+    <li>{{help.dm.li25}}</li>
+    <li>{{help.dm.li26}}</li>
+    <li>{{help.dm.li27}}</li>
+    <li>{{help.dm.li28}}</li>
+  </ul>
+  <h3>{{help.dm.h29}}</h3>
+  <ul>
+    <li>{{help.dm.li30}}</li>
+    <li>{{help.dm.li31}}</li>
+    <li>{{help.dm.li32}}</li>
+    <li>{{help.dm.li33}}</li>
+    <li>{{help.dm.li34}}</li>
+  </ul>
+  <h3>{{help.dm.h35}}</h3>
+  <ul>
+    <li>{{help.dm.li36}}</li>
+    <li>{{help.dm.li37}}</li>
+  </ul>
+  <h3>{{help.dm.h38}}</h3>
+  <ul>
+    <li>{{help.dm.li39}}</li>
+    <li>{{help.dm.li40}}</li>
+    <li>{{help.dm.li41}}</li>
+  </ul>
   <a class="helptop" href="#contents">{{help.page.backToTop}}</a>
 </section>
 <section class="card helpsec" id="map" tabindex="-1" aria-labelledby="map-h">
   <h2 id="map-h">{{help.map.title}}</h2>
   <p class="helpsum">{{help.map.p01}}</p>
-  <h3 id="map-quickstart">{{help.map.h02}}</h3>
-  <ol>
+  <ul>
+    <li>{{help.map.li02}}</li>
     <li>{{help.map.li03}}</li>
     <li>{{help.map.li04}}</li>
     <li>{{help.map.li05}}</li>
-    <li>{{help.map.li06}}</li>
-    <li>{{help.map.li07}}</li>
-  </ol>
-  <h3 id="map-join">{{help.map.h08}}</h3>
-  <p>{{help.map.p09}}</p>
-  <p>{{help.map.p10}}</p>
-  <h3 id="map-tablet">{{help.map.h11}}</h3>
-  <p>{{help.map.p12}}</p>
-  <p>{{help.map.p13}}</p>
-  <h3 id="map-tokens">{{help.map.h14}}</h3>
-  <p>{{help.map.p15}}</p>
-  <p>{{help.map.p16}}</p>
-  <p>{{help.map.p17}}</p>
-  <h3 id="map-hp">{{help.map.h18}}</h3>
-  <p>{{help.map.p19}}</p>
-  <p>{{help.map.p20}}</p>
-  <h3 id="map-turns">{{help.map.h21}}</h3>
-  <p>{{help.map.p22}}</p>
-  <p>{{help.map.p23}}</p>
-  <h3 id="map-dice">{{help.map.h24}}</h3>
-  <p>{{help.map.p25}}</p>
-  <h3 id="map-spells">{{help.map.h26}}</h3>
-  <p>{{help.map.p27}}</p>
-  <p>{{help.map.p28}}</p>
-  <p>{{help.map.p29}}</p>
-  <h3 id="map-cover">{{help.map.h30}}</h3>
-  <p>{{help.map.p31}}</p>
-  <h3 id="map-fog">{{help.map.h32}}</h3>
-  <p>{{help.map.p33}}</p>
-  <h3 id="map-marks">{{help.map.h34}}</h3>
-  <p>{{help.map.p35}}</p>
-  <h3 id="map-handouts">{{help.map.h36}}</h3>
-  <p>{{help.map.p37}}</p>
-  <h3 id="map-scenes">{{help.map.h38}}</h3>
-  <p>{{help.map.p39}}</p>
-  <p>{{help.map.p40}}</p>
-  <h3 id="map-enemies">{{help.map.h41}}</h3>
-  <p>{{help.map.p42}}</p>
-  <h3 id="map-roles">{{help.map.h43}}</h3>
+  </ul>
+  <figure class="helpshot"><img src="/media/help/map.webp" width="300" height="584" loading="lazy" decoding="async" alt="{{attr:help.map.shotMapAlt}}"><figcaption>{{help.map.shotMapCap}}</figcaption></figure>
+  <h3 id="map-quickstart">{{help.map.h06}}</h3>
   <ul>
-    <li>{{help.map.li44}}</li>
+    <li>{{help.map.li07}}</li>
+    <li>{{help.map.li08}}</li>
+    <li>{{help.map.li09}}</li>
+    <li>{{help.map.li10}}</li>
+    <li>{{help.map.li11}}</li>
+  </ul>
+  <h3 id="map-edit">{{help.map.h12}}</h3>
+  <ul>
+    <li>{{help.map.li13}}</li>
+    <li>{{help.map.li14}}</li>
+    <li>{{help.map.li15}}</li>
+  </ul>
+  <h3 id="map-join">{{help.map.h16}}</h3>
+  <ul>
+    <li>{{help.map.li17}}</li>
+    <li>{{help.map.li18}}</li>
+    <li>{{help.map.li19}}</li>
+    <li>{{help.map.li20}}</li>
+  </ul>
+  <h3 id="map-tablet">{{help.map.h21}}</h3>
+  <ul>
+    <li>{{help.map.li22}}</li>
+    <li>{{help.map.li23}}</li>
+    <li>{{help.map.li24}}</li>
+    <li>{{help.map.li25}}</li>
+  </ul>
+  <h3 id="map-tokens">{{help.map.h26}}</h3>
+  <ul>
+    <li>{{help.map.li27}}</li>
+    <li>{{help.map.li28}}</li>
+    <li>{{help.map.li29}}</li>
+    <li>{{help.map.li30}}</li>
+    <li>{{help.map.li31}}</li>
+    <li>{{help.map.li32}}</li>
+    <li>{{help.map.li33}}</li>
+  </ul>
+  <h3 id="map-hp">{{help.map.h34}}</h3>
+  <ul>
+    <li>{{help.map.li35}}</li>
+    <li>{{help.map.li36}}</li>
+    <li>{{help.map.li37}}</li>
+    <li>{{help.map.li38}}</li>
+  </ul>
+  <h3 id="map-turns">{{help.map.h39}}</h3>
+  <ul>
+    <li>{{help.map.li40}}</li>
+    <li>{{help.map.li41}}</li>
+    <li>{{help.map.li42}}</li>
+    <li>{{help.map.li43}}</li>
+  </ul>
+  <h3 id="map-dice">{{help.map.h44}}</h3>
+  <ul>
     <li>{{help.map.li45}}</li>
     <li>{{help.map.li46}}</li>
     <li>{{help.map.li47}}</li>
     <li>{{help.map.li48}}</li>
   </ul>
-  <h3 id="map-online">{{help.map.h49}}</h3>
-  <p>{{help.map.p50}}</p>
-  <h3 id="map-storage">{{help.map.h51}}</h3>
-  <p>{{help.map.p52}}</p>
+  <h3 id="map-spells">{{help.map.h49}}</h3>
+  <ul>
+    <li>{{help.map.li50}}</li>
+    <li>{{help.map.li51}}</li>
+    <li>{{help.map.li52}}</li>
+    <li>{{help.map.li53}}</li>
+    <li>{{help.map.li54}}</li>
+  </ul>
+  <h3 id="map-walls">{{help.map.h55}}</h3>
+  <ul>
+    <li>{{help.map.li56}}</li>
+    <li>{{help.map.li57}}</li>
+    <li>{{help.map.li58}}</li>
+    <li>{{help.map.li59}}</li>
+    <li>{{help.map.li60}}</li>
+  </ul>
+  <h3 id="map-cover">{{help.map.h61}}</h3>
+  <ul>
+    <li>{{help.map.li62}}</li>
+    <li>{{help.map.li63}}</li>
+    <li>{{help.map.li64}}</li>
+  </ul>
+  <h3 id="map-fog">{{help.map.h65}}</h3>
+  <ul>
+    <li>{{help.map.li66}}</li>
+    <li>{{help.map.li67}}</li>
+    <li>{{help.map.li68}}</li>
+  </ul>
+  <h3 id="map-marks">{{help.map.h69}}</h3>
+  <ul>
+    <li>{{help.map.li70}}</li>
+    <li>{{help.map.li71}}</li>
+    <li>{{help.map.li72}}</li>
+    <li>{{help.map.li73}}</li>
+  </ul>
+  <h3 id="map-minis">{{help.map.h74}}</h3>
+  <ul>
+    <li>{{help.map.li75}}</li>
+    <li>{{help.map.li76}}</li>
+    <li>{{help.map.li77}}</li>
+  </ul>
+  <h3 id="map-handouts">{{help.map.h78}}</h3>
+  <ul>
+    <li>{{help.map.li79}}</li>
+    <li>{{help.map.li80}}</li>
+    <li>{{help.map.li81}}</li>
+  </ul>
+  <h3 id="map-scenes">{{help.map.h82}}</h3>
+  <ul>
+    <li>{{help.map.li83}}</li>
+    <li>{{help.map.li84}}</li>
+  </ul>
+  <h3 id="map-enemies">{{help.map.h85}}</h3>
+  <ul>
+    <li>{{help.map.li86}}</li>
+    <li>{{help.map.li87}}</li>
+    <li>{{help.map.li88}}</li>
+  </ul>
+  <h3 id="map-roles">{{help.map.h89}}</h3>
+  <ul>
+    <li>{{help.map.li90}}</li>
+    <li>{{help.map.li91}}</li>
+    <li>{{help.map.li92}}</li>
+    <li>{{help.map.li93}}</li>
+    <li>{{help.map.li94}}</li>
+  </ul>
+  <h3 id="map-online">{{help.map.h95}}</h3>
+  <ul>
+    <li>{{help.map.li96}}</li>
+    <li>{{help.map.li97}}</li>
+    <li>{{help.map.li98}}</li>
+  </ul>
+  <h3 id="map-storage">{{help.map.h99}}</h3>
+  <ul>
+    <li>{{help.map.li100}}</li>
+    <li>{{help.map.li101}}</li>
+    <li>{{help.map.li102}}</li>
+  </ul>
   <a class="helptop" href="#contents">{{help.page.backToTop}}</a>
 </section>
 <section class="card helpsec" id="customise" tabindex="-1" aria-labelledby="customise-h">
   <h2 id="customise-h">{{help.customise.title}}</h2>
   <p class="helpsum">{{help.customise.p01}}</p>
-  <figure class="helpshot"><img src="/media/help/menu.webp" width="300" height="584" loading="lazy" decoding="async" alt="{{attr:help.customise.shotMenuAlt}}"><figcaption>{{help.customise.shotMenuCap}}</figcaption></figure>
+  <figure class="helpshot"><img src="/media/help/theme.webp" width="300" height="584" loading="lazy" decoding="async" alt="{{attr:help.customise.shotThemeAlt}}"><figcaption>{{help.customise.shotThemeCap}}</figcaption></figure>
+  <h3>{{help.customise.h02}}</h3>
   <ul>
-    <li>{{help.customise.li02}}</li>
     <li>{{help.customise.li03}}</li>
     <li>{{help.customise.li04}}</li>
     <li>{{help.customise.li05}}</li>
   </ul>
   <h3>{{help.customise.h06}}</h3>
-  <p>{{help.customise.p07}}</p>
+  <ul>
+    <li>{{help.customise.li07}}</li>
+    <li>{{help.customise.li08}}</li>
+    <li>{{help.customise.li09}}</li>
+  </ul>
+  <h3>{{help.customise.h10}}</h3>
+  <ul>
+    <li>{{help.customise.li11}}</li>
+    <li>{{help.customise.li12}}</li>
+  </ul>
+  <h3>{{help.customise.h13}}</h3>
+  <ul>
+    <li>{{help.customise.li14}}</li>
+    <li>{{help.customise.li15}}</li>
+    <li>{{help.customise.li16}}</li>
+  </ul>
   <a class="helptop" href="#contents">{{help.page.backToTop}}</a>
 </section>
 <section class="card helpsec" id="offline" tabindex="-1" aria-labelledby="offline-h">
   <h2 id="offline-h">{{help.offline.title}}</h2>
   <p class="helpsum">{{help.offline.p01}}</p>
   <h3>{{help.offline.h02}}</h3>
-  <p>{{help.offline.p03}}</p>
-  <p>{{help.offline.p04}}</p>
-  <h3>{{help.offline.h05}}</h3>
-  <p>{{help.offline.p06}}</p>
+  <ul>
+    <li>{{help.offline.li03}}</li>
+    <li>{{help.offline.li04}}</li>
+    <li>{{help.offline.li05}}</li>
+  </ul>
+  <h3>{{help.offline.h06}}</h3>
   <ul>
     <li>{{help.offline.li07}}</li>
     <li>{{help.offline.li08}}</li>
   </ul>
   <h3>{{help.offline.h09}}</h3>
   <p>{{help.offline.p10}}</p>
+  <ul>
+    <li>{{help.offline.li11}}</li>
+    <li>{{help.offline.li12}}</li>
+  </ul>
+  <h3>{{help.offline.h13}}</h3>
+  <p>{{help.offline.p14}}</p>
   <a class="helptop" href="#contents">{{help.page.backToTop}}</a>
 </section>
 <section class="card helpsec" id="account" tabindex="-1" aria-labelledby="account-h">
@@ -395,19 +645,30 @@
   <p class="helpsum">{{help.account.p01}}</p>
   <figure class="helpshot"><img src="/media/help/account.webp" width="300" height="584" loading="lazy" decoding="async" alt="{{attr:help.account.shotAccountAlt}}"><figcaption>{{help.account.shotAccountCap}}</figcaption></figure>
   <h3>{{help.account.h02}}</h3>
-  <p>{{help.account.p03}}</p>
-  <h3>{{help.account.h04}}</h3>
-  <p>{{help.account.p05}}</p>
   <ul>
-    <li>{{help.account.li06}}</li>
+    <li>{{help.account.li03}}</li>
+    <li>{{help.account.li04}}</li>
+  </ul>
+  <h3>{{help.account.h05}}</h3>
+  <p>{{help.account.p06}}</p>
+  <ul>
     <li>{{help.account.li07}}</li>
     <li>{{help.account.li08}}</li>
     <li>{{help.account.li09}}</li>
+    <li>{{help.account.li10}}</li>
   </ul>
-  <h3>{{help.account.h10}}</h3>
-  <p>{{help.account.p11}}</p>
-  <h3>{{help.account.h12}}</h3>
-  <p>{{help.account.p13}}</p>
+  <h3>{{help.account.h11}}</h3>
+  <ul>
+    <li>{{help.account.li12}}</li>
+    <li>{{help.account.li13}}</li>
+    <li>{{help.account.li14}}</li>
+  </ul>
+  <h3>{{help.account.h15}}</h3>
+  <ul>
+    <li>{{help.account.li16}}</li>
+    <li>{{help.account.li17}}</li>
+    <li>{{help.account.li18}}</li>
+  </ul>
   <a class="helptop" href="#contents">{{help.page.backToTop}}</a>
 </section>
 <section class="card helpsec" id="troubleshooting" tabindex="-1" aria-labelledby="troubleshooting-h">
@@ -427,18 +688,27 @@
     <li>{{help.troubleshooting.li10}}</li>
   </ul>
   <h3>{{help.troubleshooting.h11}}</h3>
-  <p>{{help.troubleshooting.p12}}</p>
-  <h3>{{help.troubleshooting.h13}}</h3>
-  <p>{{help.troubleshooting.p14}}</p>
-  <h3>{{help.troubleshooting.h15}}</h3>
   <ul>
-    <li>{{help.troubleshooting.li16}}</li>
-    <li>{{help.troubleshooting.li17}}</li>
+    <li>{{help.troubleshooting.li12}}</li>
+    <li>{{help.troubleshooting.li13}}</li>
   </ul>
-  <h3>{{help.troubleshooting.h18}}</h3>
-  <p>{{help.troubleshooting.p19}}</p>
-  <p>{{help.troubleshooting.p20}}</p>
-  <p>{{help.troubleshooting.p21}}</p>
+  <h3>{{help.troubleshooting.h14}}</h3>
+  <ul>
+    <li>{{help.troubleshooting.li15}}</li>
+    <li>{{help.troubleshooting.li16}}</li>
+  </ul>
+  <h3>{{help.troubleshooting.h17}}</h3>
+  <ul>
+    <li>{{help.troubleshooting.li18}}</li>
+    <li>{{help.troubleshooting.li19}}</li>
+  </ul>
+  <h3>{{help.troubleshooting.h20}}</h3>
+  <ul>
+    <li>{{help.troubleshooting.li21}}</li>
+    <li>{{help.troubleshooting.li22}}</li>
+    <li>{{help.troubleshooting.li23}}</li>
+  </ul>
+  <p>{{help.troubleshooting.p24}}</p>
   <a class="helptop" href="#contents">{{help.page.backToTop}}</a>
 </section>
 </div>
