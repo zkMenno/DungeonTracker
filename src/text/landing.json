@@ -21,8 +21,8 @@
     "label": "Have your public character link ready? Paste it here.",
     "placeholder": "https://www.dndbeyond.com/characters/12345678",
     "start": "Start",
-    "readOnly": "Dungeon Tracker only reads your sheet and can’t change anything on D&D Beyond.",
-    "sync": "If you levelled up there with new stats and actions, sync the changes over with one tap."
+    "readOnly": "Read-only: nothing ever changes on D&D Beyond.",
+    "sync": "Levelled up there? Sync the changes in one tap."
   },
   "party": {
     "wizardAlt": "A human wizard with a glowing crystal staff",
@@ -138,7 +138,7 @@
     "offlineQ": "Does it work offline?",
     "offlineA": "Yes, once you’ve opened your sheet on that device while online. What you change offline is kept on the device and saved when you’re back. For a sheet someone shared with you, tap <b>🎭 Play a copy</b> to keep your own private copy on the device.",
     "partyQ": "Can my party see my sheet?",
-    "partyA": "Only if you want them to. Every character starts as <b>Only me</b>. Pick <b>My party and DM can see</b> to share it with verified players in the same D&D Beyond campaign and its DM, or <b>Anyone signed in</b> for everyone with the link. Others can look, but never change anything.",
+    "partyA": "Only if you want them to. Every character starts as <b>Private</b>. Pick <b>Campaign only</b> to share it with verified players in the same D&D Beyond campaign and its DM, or <b>Public</b> for anyone with the link, no sign-in needed. Others can look, but never change anything.",
     "dmQ": "I’m the DM. Is there anything for me?",
     "dmA": "Yes: the <b>DM screen</b>. See your players’ rolls live, including the ones they send only to you, roll your own dice in the open or behind the screen, and run the turn order: your players’ Initiative rolls line up by themselves and everyone sees whose turn it is. Bring the monsters too: build your own or pick them from the SRD monster book, then track their hit points, attacks and conditions as the fight goes. It works with a D&D Beyond campaign, or with a table code for any group. <a href=\"/help#dm\" target=\"_blank\" rel=\"noopener\">How the DM screen works</a>",
     "dataQ": "What happens to my data?",
