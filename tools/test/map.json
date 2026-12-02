@@ -52,6 +52,7 @@
     { "files": ["web/*.css", "web/home-anim.js", "web/feedback.js", "web/index.js", "web/dm.js", "web/board.js", "web/tablet*", "tools/build.js"], "tests": ["e2e-a11ypages"] },
     { "files": ["web/item-art/**"], "tests": ["tip-long"] },
     { "files": ["web/help.js"], "tests": ["e2e-help", "e2e-helppage", "e2e-signinedges"] },
+    { "files": ["web/legal.js"], "tests": ["e2e-legal"] },
     { "files": ["web/**"], "tests": ["@web"], "fallback": true },
 
     { "files": ["server/pb_hooks/board*", "server/board_*.go", "tools/test/board-reveal-cases.js", "server/pb_hooks/scenes*", "server/pb_hooks/handouts*", "server/pb_hooks/monster_drawn.js", "server/pb_hooks/npc_drawn.js"], "tests": ["board*test", "handoutstest", "foevistest", "foepicstest", "jointest", "seatrulestest", "e2e-board*", "e2e-join", "e2e-foevis", "e2e-handouts", "e2e-hiddenrolls", "e2e-privseat", "board-*", "codmscreentest", "e2e-codmscreen"] },
