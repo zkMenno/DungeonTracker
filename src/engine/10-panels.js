@@ -139,12 +139,12 @@ function throwHtml(str){
     return '<span class="throw"><span class="dice tdie">'+m[1]+'</span>'+(m[2]?'<span class="tbon">'+esc(m[2].replace(/\s/g,''))+'</span>':'')+(m[3]?'<span class="tbon">'+m[3]+'</span>':'')+'</span>';
   }).join('<span class="tplus">+</span>');
 }
-// one weapon on the Combat tab: star and name, 🎲 Attack, range, hit, damage, mastery (or an unpicked one, greyed)
+// one weapon on the Combat tab: star and name (tap it: the item's tooltip, as on the Gear tab; Menno, 2 Dec, H11-8), 🎲 Attack, range, hit, damage, mastery (or an unpicked one, greyed)
 // and properties, then the pack's weaponTip if it has one (folded to one line, foldTips)
 function weaponCard(w){
   const m = w.mastery ? '<span class="chip">'+esc(w.mastery)+'</span>' : (w.masteryOnItem ? '<span class="chip ghost" title="{{attr:sheet.combat.pickThisWeaponAs}}">'+esc(w.masteryOnItem)+': not picked</span>' : '');
   const row = (lbl, thr, meta) => '<span class="wl">'+lbl+'</span><span class="wt">'+thr+'</span><span class="wm">'+(meta||'')+'</span>';
-  return '<div class="atk '+(isFav(w.name)?'hero':'')+'"><div class="atkhead"><div class="t">'+favBtn(w.name)+esc(w.name)+(w.equipped?'':' <span class="small muted">{{sheet.combat.spare}}</span>')+'</div><span class="atkgo">'+'<button class="btn primary go atkbtn" data-hit="'+esc(w.name)+'">{{sheet.combat.attack}}</button></span></div>'
+  return '<div class="atk '+(isFav(w.name)?'hero':'')+'"><div class="atkhead"><div class="t">'+favBtn(w.name)+itemName(w.name)+(w.equipped?'':' <span class="small muted">{{sheet.combat.spare}}</span>')+'</div><span class="atkgo">'+'<button class="btn primary go atkbtn" data-hit="'+esc(w.name)+'">{{sheet.combat.attack}}</button></span></div>'
     + (w.range ? '<div class="small muted wrange">{{sheet.combat.range range='+esc(w.range)+'}}</div>' : '')
     + '<div class="wgrid">'
     + row('{{sheet.combat.toHit}}', throwHtml('d20'+sgn(w.hit)), '')

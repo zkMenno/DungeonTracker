@@ -303,7 +303,7 @@ withBrowser(async browser => {
       if (sw > 390 || l.length < 10 || off.length) bad.push({ lk, sw, off }); }
     check('390 px ' + scheme + ', all ' + LOOKS.length + ' looks: the buttons on the right edge (Drop first, Equip last), Attune under the name, 44 px tall, no sideways scroll', LOOKS.length === 8 && !bad.length, bad);
     for (const lk of ['pirate', 'space']) { await setLook(r, lk);
-      await r.evaluate(() => { const s = [...document.querySelectorAll('[data-panel="gear"] section.card')].find(c => /Weapons and armour/.test(c.textContent)); s.scrollIntoView({ block: 'start' }); window.scrollBy(0, -150); });
+      await r.evaluate(() => { const s = [...document.querySelectorAll('[data-panel="gear"] section.card')].find(c => /Weapons/.test(c.querySelector('h2').textContent)); s.scrollIntoView({ block: 'start' }); window.scrollBy(0, -150); });
       await r.waitForTimeout(150); await shot(r, 'gear-rows-390-' + scheme + '-' + lk); }
     await setLook(r, 'pirate');
     if (scheme === 'light') { await r.click('[data-act="geareq"][data-k="'+SWORD+'"]'); await r.waitForSelector('.modal.confirm'); await r.waitForTimeout(450); await shot(r, 'gear-confirm-unequip-390-light'); await r.keyboard.press('Escape'); }
@@ -312,11 +312,33 @@ withBrowser(async browser => {
   {
     const r = await openSheet(browser, F, 1100, 'dark'); await gearTab(r);
     const l = await layout(r), sw = l.find(x => x.name === 'Shortsword');
+    // Weapons and Armour are two cards, weapons first (Menno, 2 Dec, H11-5)
+    const wa = await r.evaluate(() => { const cs = [...document.querySelectorAll('[data-panel="gear"] section.card')], t = c => c.querySelector('h2').textContent.trim(), at = n => cs.findIndex(c => t(c).endsWith(n));
+      const f = c => c ? [...c.querySelectorAll('.iname')].map(n => (DATA.inventory.find(x => x.name === n.textContent.trim()) || {}).filter) : null;
+      return { w: at('Weapons'), a: at('Armour'), old: cs.some(c => /Weapons and armour/.test(t(c))), wf: f(cs[at('Weapons')]), af: f(cs[at('Armour')]) }; });
+    check('Weapons and Armour are their own cards, weapons first, each holding only its kind', !wa.old && wa.w >= 0 && wa.a > wa.w && wa.wf.length && wa.wf.every(x => x === 'Weapon') && wa.af.length && wa.af.every(x => x === 'Armor'), wa);
     check('wide screen: every row\'s buttons sit beside its name on the right edge, Drop first and Equip / Unequip last, Attune under the name', !!sw && l.length >= 10 && l.every(x => tidy(x) && x.beside), l.filter(x => !tidy(x) || !x.beside));
     check('wide screen: the cloak\'s End attunement is under its name, not in the group', l.some(x => x.name === 'Cloak of Protection' && x.at && !x.at.inGroup && x.at.under), l.find(x => x.name === 'Cloak of Protection'));
     check('wide screen: no sideways scroll, no page errors', await r.evaluate(() => document.documentElement.scrollWidth <= 1100) && !r.errs.length, r.errs);
-    await r.evaluate(() => { [...document.querySelectorAll('[data-panel="gear"] section.card')].find(c => /Weapons and armour/.test(c.textContent)).scrollIntoView({ block: 'start' }); window.scrollBy(0, -200); });
+    await r.evaluate(() => { [...document.querySelectorAll('[data-panel="gear"] section.card')].find(c => /Weapons/.test(c.querySelector('h2').textContent)).scrollIntoView({ block: 'start' }); window.scrollBy(0, -200); });
     await r.waitForTimeout(150); await shot(r, 'gear-rows-1100-dark'); await r.close2();
+  }
+
+  // ── H11-7 (Menno, 2 Dec): chips under the name; buttons that don't fit beside the name go under the description,
+  // Drop on the left and the main action on the right; weapons and armour fold their facts like the other items ──
+  for (const [w, theme] of [[320, 'light'], [390, 'dark']]) {
+    const r = await openSheet(browser, F, w, theme); await gearTab(r); await r.waitForTimeout(400);
+    const rows = await r.evaluate(() => [...document.querySelectorAll('[data-panel="gear"] .item.gr')].filter(x => x.querySelector(':scope > .gearctl')).map(x => {
+      const R = e => e.getBoundingClientRect(), n = x.querySelector(':scope > .n'), c = x.querySelector(':scope > .gearctl'), d = x.querySelector(':scope > details.use'), b = [...c.querySelectorAll('.btn')];
+      const chip = x.querySelector('.chipline'), nm = x.querySelector('.iname');
+      return { name: nm && nm.textContent, under: x.classList.contains('ctlunder'), beside: R(c).top < R(n).bottom - 2,
+        afterDesc: !d || R(c).top >= R(d).bottom - 1, dropLeft: b.length < 2 || !b[0].classList.contains('gdrop') || Math.abs(R(b[0]).left - R(x).left) < 2,
+        lastRight: Math.abs(R(b[b.length - 1]).right - R(x).right) < 2, chipUnder: !chip || R(chip).top >= R(nm).bottom - 2,
+        wa: !!x.closest('section.card') && /Weapons|Armour/.test(x.closest('section.card').querySelector('h2').textContent), desc: !!d }; }));
+    const bad = rows.filter(x => (x.under ? x.beside || !x.afterDesc || !x.dropLeft : !x.beside) || !x.lastRight || !x.chipUnder);
+    check(w + ' px ' + theme + ': every row\'s buttons beside its name, or under its description with Drop on the left; the main action on the right; chips under the name', rows.length >= 10 && !bad.length, bad);
+    check(w + ' px ' + theme + ': some rows do go under (the test means something), weapons and armour fold their text', rows.some(x => x.under) && rows.filter(x => x.wa).length >= 3 && rows.filter(x => x.wa).every(x => x.desc), rows.filter(x => x.wa));
+    check(w + ' px: no page errors', !r.errs.length, r.errs); await r.close2();
   }
 
   // ── item tooltips: D&D Beyond's own description, kept by compact() as plain text (v5) ──
@@ -378,7 +400,7 @@ withBrowser(async browser => {
     const t = await openSheet(browser, F3, 390, scheme); await gearTab(t);
     const BOXN = 'Infernal Puzzle Box of Endless Snackage';
     const tip = async term => { await t.evaluate(n => { closeTip('now'); const b = [...document.querySelectorAll('.iname.term')].find(x => x.dataset.term === n); b.scrollIntoView({ block: 'center' }); }, term);
-      await t.click('.iname.term[data-term="' + term + '"]'); await t.waitForTimeout(300);
+      await t.click('[data-panel="gear"] .iname.term[data-term="' + term + '"]'); await t.waitForTimeout(300);
       return t.evaluate(() => { const b = document.querySelector('#bubble'); return b ? { k: b.querySelector('.bk').textContent, title: b.querySelector('.bt').textContent, x: b.querySelector('.bx').innerText, html: b.querySelector('.bx').innerHTML, foot: (b.querySelector('.bfoot') || {}).textContent || '' } : null; }); };
     const hb = await tip(BOXN);
     if (scheme === 'dark') {
@@ -398,7 +420,7 @@ withBrowser(async browser => {
     check('an item with charges: its own text, with its charges counter in the footer', !!wd && /Invented test text for the Wand/.test(wd.x) && /Uncommon/.test(wd.k) && !!(await t.$('#bubble .bfoot')), wd);
     // keyboard: Enter on a name opens it, focus goes into the bubble, Escape closes it and focus comes back
     await t.evaluate(() => closeTip('now'));
-    await t.focus('.iname.term[data-term="Shortsword"]'); await t.keyboard.press('Enter'); await t.waitForTimeout(300);
+    await t.focus('[data-panel="gear"] .iname.term[data-term="Shortsword"]'); await t.keyboard.press('Enter'); await t.waitForTimeout(300);
     const kb = await t.evaluate(() => ({ open: !!document.querySelector('#bubble'), inside: !!document.querySelector('#bubble') && document.querySelector('#bubble').contains(document.activeElement), title: (document.querySelector('#bubble .bt') || {}).textContent }));
     await t.keyboard.press('Escape'); await t.waitForTimeout(250);
     check('keyboard: Enter on an item\'s name opens its bubble with focus inside; Escape closes it and focus is back on the name',
@@ -419,7 +441,7 @@ withBrowser(async browser => {
   // a sheet saved before v5 (no descriptions yet): the facts it has, and a note that a sync brings the text
   {
     const o = await openSheet(browser, fixtureSheet('rogue-fighter', d => { d.v = 4; }, 'gear-tips-old'), 390, 'dark'); await gearTab(o);
-    await o.evaluate(() => document.querySelector('.iname.term[data-term="Dagger"]').scrollIntoView({ block: 'center' })); await o.click('.iname.term[data-term="Dagger"]'); await o.waitForTimeout(300);
+    await o.evaluate(() => document.querySelector('[data-panel="gear"] .iname.term[data-term="Dagger"]').scrollIntoView({ block: 'center' })); await o.click('[data-panel="gear"] .iname.term[data-term="Dagger"]'); await o.waitForTimeout(300);
     const x = await o.evaluate(() => ({ old: DATA_OLD, t: (document.querySelector('#bubble .bx') || {}).innerText || '' }));
     check('an older saved sheet: the bubble shows the facts and "sync to read its description", no description yet', x.old && /^1d4 piercing, 6\/18 m/.test(x.t) && /Sync with D&D Beyond to read this item’s own description here\./.test(x.t) && !/Proficiency with a Dagger/.test(x.t), x);
     check('older sheet: no page errors', !o.errs.length, o.errs); await o.close2();
@@ -471,8 +493,8 @@ withBrowser(async browser => {
     const r = await v.evaluate(() => ({ view: VIEW, lost: [...document.querySelectorAll('.lostcard .iname')].map(x => x.textContent), buttons: document.querySelectorAll('[data-act="geardrop"],[data-act="geareq"],[data-act="gearback"]').length,
       sword: D.weapons.find(w => w.name === 'Shortsword').equipped }));
     check('shared sheet: the owner\'s drop and unequip show, with no buttons', r.view && r.lost.includes('Leather') && !r.buttons && r.sword === false, r);
-    await v.evaluate(() => document.querySelector('.iname.term[data-term="Shortsword"]').scrollIntoView({ block: 'center' }));
-    await v.click('.iname.term[data-term="Shortsword"]'); await v.waitForTimeout(300);
+    await v.evaluate(() => document.querySelector('[data-panel="gear"] .iname.term[data-term="Shortsword"]').scrollIntoView({ block: 'center' }));
+    await v.click('[data-panel="gear"] .iname.term[data-term="Shortsword"]'); await v.waitForTimeout(300);
     check('shared sheet: an item\'s name still opens its tooltip; a sheet without descriptions yet shows its facts, never "sync" (only the owner can)',
       await v.evaluate(() => (document.querySelector('#bubble .bt') || {}).textContent === 'Shortsword' && /^1d6 piercing/.test(document.querySelector('#bubble .bx').innerText) && !/Sync/.test(document.querySelector('#bubble .bx').innerText)));
     check('shared sheet: no page errors', !v.errs.length, v.errs); await ctx.close();
