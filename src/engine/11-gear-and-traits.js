@@ -2,7 +2,7 @@
    §11 GEAR AND TRAITS — what each piece of kit does (2024 rules, metric), inventory counters, ➕ Add item, and the
    Gear and Traits tabs.
    Defines: TOOL_ABIL / toolAbility, USES and CONSUMABLE (item texts and use buttons), potion helpers, itemLeft /
-   invQty / paintInv / useItem (counters), gearPanel, item icons (ITIC, itemIcHolder, itemIconOf, loadItemIcons, paintItemIcons: #332; itemArtOf, the tooltip's painted token: #506), item tooltips (itemName, itemTip, itemTips, ITEM_G, itemAbout:
+   invQty / paintInv / useItem (counters), gearPanel, item icons (ITIC, itemIcHolder, itemIconOf, loadItemIcons, paintItemIcons: #332; itemArtOf, the tooltip's painted token: #506; kindIcon, a custom or homebrew item's kind picture, and its own picture: itemPicKey, loadItemPics, itemPicMay, #637), item tooltips (itemName, itemTip, itemTips, ITEM_G, itemAbout:
    every item's name is a .term that opens its own description in the glossary bubble, §16, even when it shares a
    spell's name), dropping and unequipping gear (gearCtl, gearAsk with
    its confirm box, lostCard, gearDrop, gearBack, gearEq, refreshCharges), attunement (ATTUNE_MAX, gearAt, gearAtSwap,
@@ -288,8 +288,20 @@ function itemIconOf(n){
   if (!ITIC || !n) return null;
   const k = String(n).trim().toLowerCase(), m = ITIC.by;
   const al = Object.prototype.hasOwnProperty.call(USE_ALIAS, n) ? String(USE_ALIAS[n]).toLowerCase() : '';   // (own keys only: an item called "constructor")
-  const e = m.get(k) || (al && m.get(al)) || m.get(k + ' armor') || m.get(k.replace(/,? ?\+[1-3]$/, ''));
+  const e = m.get(k) || (al && m.get(al)) || m.get(k + ' armor') || m.get(k.replace(/,? ?\+[1-3]$/, '')) || kindIcon(n);
   return e && /^[a-z0-9-]{1,40}$/.test(e[0]) && ITIC.drawn.has(e[0]) ? e : null;
+}
+// A custom or homebrew item the list doesn't know (#637, Menno 3 Dec: "without one, a default picture for its kind with
+// the rarity ring"): its base item's entry when D&D Beyond names one (a homebrew Longsword's type), else its kind's
+// family (Heavy Armor → plate armour, Potion → potion…), a bag for anything else. Only those items: a book item with
+// no drawing keeps its empty holder, as before.
+const KIND_FAM = { potion: 'potion', ring: 'ring', rod: 'rod', scroll: 'scroll', staff: 'staff', wand: 'wand', 'wondrous item': 'amulet',
+  weapon: 'sword', ammunition: 'arrows', shield: 'shield', 'heavy armor': 'plate-armor', 'medium armor': 'breastplate', 'light armor': 'leather-armor', armor: 'mail' };
+function kindIcon(n){
+  const i = DATA.inventory.find(x => x.name === n && gearGift(x)); if (!i) return null;
+  const t = String(i.type || '').toLowerCase(), f = String(i.filter || '').toLowerCase();
+  const base = t && (ITIC.by.get(t) || ITIC.by.get(t + ' armor')); if (base) return base;
+  return [(Object.prototype.hasOwnProperty.call(KIND_FAM, t) && KIND_FAM[t]) || (Object.prototype.hasOwnProperty.call(KIND_FAM, f) && KIND_FAM[f]) || 'bag', '', '', '', ''];
 }
 // the index, once (paintItemIcons, and an item tooltip's painted token, itemArtOf)
 function loadItemIcons(){
@@ -310,7 +322,8 @@ function loadItemIcons(){
 // #506: the item's painted token for the top of its tooltip (§16 toggleTip): web/item-art/<id>.webp, 256 px, about
 // 11 KB, sharp at 64 px on a 3× screen, fetched only when its tooltip opens. Its own painting (index e[4], when a brief
 // covers it) or its family's, else none (the family not painted yet). ?v= is the paintings' hash (tools/art/icons.py).
-function itemArtOf(n){
+function itemArtOf(n, big){
+  const own = itemPicOf(n); if (own) return big ? own.big : own.small;   // (its own picture first, #637)
   const e = itemIconOf(n); if (!e || !ITIC.art) return '';
   const a = /^[a-z0-9-]{1,40}$/.test(e[4] || '') ? e[4] : ITIC.unpainted.has(e[0]) ? '' : e[0];
   return a ? '/item-art/' + a + '.webp?v=' + ITIC.art : '';
@@ -345,6 +358,7 @@ function paintItemIcons(root){
   if (typeof window.withV !== 'function') return;
   const holders = (root || document.querySelector('.panel.on') || document).querySelectorAll('.itic[data-itn]:empty'); if (!holders.length) return;
   if (!ITIC) { loadItemIcons(); return; }
+  if (!IPIC || Date.now() - IPIC.at > IPIC_AGE) loadItemPics();   // (the own pictures come after: the kind's shows meanwhile)
   const hex = c => /^#[0-9A-Fa-f]{6}$/.test(c || '') ? c : '';
   holders.forEach(h => {
     const n = h.dataset.itn, e = itemIconOf(n); h.removeAttribute('data-itn'); if (!e) return;
@@ -363,18 +377,88 @@ function paintItemIcons(root){
     h.innerHTML = '<svg viewBox="0 0 48 48"><use href="/item-icons/'+esc(e[0])+'.svg'+q+'#m"></use>'+(mark ? '<use href="/item-icons/marks.svg'+q+'#k-'+mark+'"></use>' : '')+'</svg>';
   });
 }
+// ── Own pictures for custom and homebrew items (#637, #621 part 3; server/item_image.go) ──────────────────────
+// A DM (or seated co-DM) of a table the character sits at hangs one for a homebrew item, shared by everyone there who
+// carries it; the player hangs one for their own custom item. key: the server's name for the item ("d<defId>",
+// "custom-<n>"). IPIC: what the server answered, {at, by: key → {small, big}, dm}, asked once the Gear tab paints
+// (paintItemIcons), and again when its file token is getting old (about 3 minutes; then the rows are drawn again).
+// Nothing for a sheet without such items, a signed-out visitor or the tests' bare engine (no SHEET.itemPics).
+const itemPicKey = i => !i ? '' : i.custom ? String(i.id) : i.hb && i.defId != null ? 'd' + i.defId : '';
+const IPIC_AGE = 120000;
+let IPIC = null, IPIC_WAIT = null;
+const itemPicItem = n => DATA.inventory.find(x => x.name === n && itemPicKey(x));
+const itemPicOf = n => { const i = IPIC && itemPicItem(n); return (i && IPIC.by.get(itemPicKey(i))) || null; };
+function loadItemPics(){
+  const sh = window.SHEET;
+  if (IPIC_WAIT || !sh || typeof sh.itemPics !== 'function' || !DATA.inventory.some(itemPicKey)) return IPIC_WAIT;
+  const had = IPIC && IPIC.by.size;
+  IPIC_WAIT = Promise.all([sh.itemPics().catch(() => null), sh.itemPicDm ? sh.itemPicDm() : false]).then(([l, dm]) => {
+    IPIC_WAIT = null; if (!l) { if (!IPIC) IPIC = { at: Date.now(), by: new Map(), dm }; return; }
+    const by = new Map(); for (const x of l) if (!by.has(x.item)) by.set(x.item, x);   // (newest first: a character at two tables shows the newer)
+    IPIC = { at: Date.now(), by, dm };
+    if (by.size || had) { const y = window.scrollY; render(); window.scrollTo(0, y); }
+  });
+  return IPIC_WAIT;
+}
+// may this account hang or take down this item's picture? (the server checks again; this only shows the buttons)
+function itemPicMay(i){
+  const sh = window.SHEET; if (!i || !IPIC || !sh || !sh.setItemPic || sh.copy || sh.trial) return false;
+  return i.custom ? !VIEW : !!IPIC.dm;
+}
+
 // The big picture (#621): an item's painting at its full size (256 px, all there is) in a window with its name; tap
 // anywhere, ✕ or Escape closes it, focus goes back to the row. A short fade, as every window (DESIGN.md §4).
+// A custom or homebrew item's window (#637) also has, for who may change it, Hang a picture (or Hang a new one) and
+// Take it down (asks first, in place), with a line on who sees it; taps on them don't close the window.
 function openItemArt(n){
-  const src = itemArtOf(n); if (!src || document.querySelector('.modal.artzoom')) return;
+  const src = itemArtOf(n, true); if (!src || document.querySelector('.modal.artzoom')) return;
   const wrap = document.createElement('div'); wrap.className = 'modal artzoom'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', n);
   const k = rarOf(n);
+  const it = itemPicItem(n), may = itemPicMay(it), key = itemPicKey(it);
   wrap.innerHTML = '<figure class="mbox zoombox"><button type="button" class="x2" data-i="close" aria-label="{{attr:gear.panel.closePicture}}">×</button>'
-    + '<img src="'+esc(src)+'" alt="" width="256" height="256"><figcaption'+(k ? ' class="rar-'+k+'"' : '')+'>'+esc(n)+'</figcaption></figure>';
+    + '<img src="'+esc(src)+'" alt="" width="256" height="256"><figcaption'+(k ? ' class="rar-'+k+'"' : '')+'>'+esc(n)+'</figcaption>'
+    + (may ? '<div class="zoomctl"></div>' : '') + '</figure>';
   if (k) wrap.querySelector('img').style.setProperty('--ir', 'var(--rr-' + k + ')');   // (its rarity ring)
   const close = () => { release(); wrap.remove(); };
   const release = modalKeys(wrap, close);
   wrap.addEventListener('click', close);
+  if (may) {
+    const ctl = wrap.querySelector('.zoomctl'), st = { ask: false, busy: false, msg: '', bad: false };
+    const paint = () => {
+      const has = IPIC.by.has(key), b = st.busy ? ' disabled aria-busy="true"' : '';
+      ctl.innerHTML = '<p class="small muted">'+(it.custom ? '{{gear.panel.picHelpOwn}}' : '{{gear.panel.picHelpHb}}')+'</p>'
+        + '<input type="file" accept="image/jpeg,image/png,image/webp" hidden aria-label="{{attr:gear.panel.picChoose name='+esc(n)+'}}">'
+        + (st.ask ? '<p class="small" id="zpicq">{{gear.panel.picRemoveSure}}</p><div class="mbtns" role="group" aria-labelledby="zpicq">'
+            + '<button type="button" class="btn" data-zp="no">{{gear.panel.picCancel}}</button><button type="button" class="btn danger solid" data-zp="yes"'+b+'>{{gear.panel.picRemove}}</button></div>'
+          : '<div class="mbtns">'+(has ? '<button type="button" class="btn" data-zp="del"'+b+'>{{gear.panel.picRemove}}</button>' : '')
+            + '<button type="button" class="btn primary" data-zp="up"'+b+'>'+(has ? '{{gear.panel.picReplace}}' : '{{gear.panel.picHang}}')+'</button></div>')
+        + (st.msg ? '<p class="small zpicmsg'+(st.bad ? ' bad' : '')+'" role="status">'+esc(st.msg)+'</p>' : '');
+    };
+    const focus = s => { const x = ctl.querySelector(s); if (x) x.focus({ preventScroll: true }); };
+    // after a change: the server's list again (new file token), this window's picture and the rows drawn again
+    const done = async msg => {
+      IPIC = null; await loadItemPics(); st.busy = false; st.msg = msg;
+      const img = wrap.querySelector('img'), now = itemArtOf(n, true); if (img && now) img.src = now;
+      paint(); focus('[data-zp="up"]');
+    };
+    const fail = e => { st.busy = false; st.bad = true; st.msg = (e && e.status && e.message) || '{{plain:gear.panel.picFailed}}'; paint(); focus('[data-zp="up"]'); };
+    // (stopped here: a tap that redraws the buttons would otherwise reach the window as a tap outside them, and close it)
+    ctl.addEventListener('click', e => {
+      e.stopPropagation(); const z = e.target.closest('[data-zp]'); if (!z || z.disabled) return;
+      st.msg = ''; st.bad = false;
+      if (z.dataset.zp === 'up') { const f = ctl.querySelector('input[type=file]'); f.value = ''; f.click(); return; }
+      if (z.dataset.zp === 'del') { st.ask = true; paint(); return focus('[data-zp="no"]'); }
+      if (z.dataset.zp === 'no') { st.ask = false; paint(); return focus('[data-zp="del"]'); }
+      st.ask = false; st.busy = true; paint();
+      window.SHEET.dropItemPic(key).then(() => done('{{plain:gear.panel.picGone}}'), fail);
+    });
+    ctl.addEventListener('change', e => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      st.busy = true; st.msg = '{{plain:gear.panel.picBusy}}'; paint();
+      window.SHEET.setItemPic(key, f).then(() => done('{{plain:gear.panel.picDone}}'), fail);
+    });
+    paint();
+  }
   document.body.appendChild(wrap); wrap.querySelector('[data-i="close"]').focus({ preventScroll: true });
 }
 if (typeof document !== 'undefined') document.addEventListener('click', e => { const z = e.target.closest && e.target.closest('button[data-zoom]'); if (z) openItemArt(z.dataset.zoom); });

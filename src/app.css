@@ -428,6 +428,13 @@ button.itic:focus-visible{outline:2px solid var(--brass);outline-offset:3px}
 .zoombox .x2{position:absolute;top:8px;right:8px}
 .zoombox img{display:block;width:min(256px,100%);height:auto;aspect-ratio:1;margin:18px auto 12px;border-radius:50%;box-shadow:0 0 0 3px var(--ir,transparent)}
 .zoombox figcaption{font-weight:700;font-size:1.1rem;overflow-wrap:anywhere;text-wrap:balance}
+/* an item's own picture (#637): any shape the server kept, cut to the circle; Hang a picture and Take it down under the
+   name, for who may change it (11-gear-and-traits.js openItemArt). Taps here don't close the window (no zoom-out). */
+.itic img,.zoombox img{object-fit:cover}
+.zoomctl{cursor:auto;margin-top:12px;text-align:left}
+.zoomctl > p{margin:0 0 10px}
+.zoomctl .mbtns{flex-wrap:wrap}
+.zpicmsg{margin:10px 0 0} .zpicmsg.bad{color:var(--hp,#c0392b)}
 .item .qty{font-family:var(--f-num);font-weight:700;color:var(--brass);font-size:.9rem;white-space:nowrap}
 .note{border:1px solid color-mix(in srgb,var(--hp) 55%,transparent);padding:8px 12px;background:var(--brass-soft);border-radius:8px;font-size:1rem}
 .feat{padding:8px 0;border-bottom:1px solid var(--line);border-bottom-style:dashed}

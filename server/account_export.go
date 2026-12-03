@@ -32,15 +32,16 @@ var exportFiles = map[string][]string{
 	"board_handouts": {"file"},
 	"board_maps":     {"file"},
 	"table_pics":     {"file"},
+	"item_pics":      {"file"},
 }
 
 // exportRowsMax: a ceiling on each list, far above what any account can make (5 maps a board, 40 stickers…)
 const exportRowsMax = 2000
 
 // ownsForExport: is rec the signed-in account's own? journal, scenes, stickers and handouts by their dm field (for a
-// handout, whoever put it up); a campaign picture by its uploader (by, #536); a map by its board's table's DM
+// handout, whoever put it up); a campaign or item picture by its uploader (by, #536, #637); a map by its board's table's DM
 func ownsForExport(app core.App, rec *core.Record, me string) bool {
-	if rec.Collection().Name == "table_pics" {
+	if n := rec.Collection().Name; n == "table_pics" || n == "item_pics" {
 		return rec.GetString("by") == me
 	}
 	if rec.Collection().Name != "board_maps" {
@@ -90,10 +91,11 @@ func accountDmData(e *core.RequestEvent) error {
 		{"stickers", "board_stickers", dbx.HashExp{"dm": me}},
 		{"handouts", "board_handouts", dbx.HashExp{"dm": me}},
 		{"campaignPics", "table_pics", dbx.HashExp{"by": me}}, // the campaign pictures this account put up (#536)
+		{"itemPics", "item_pics", dbx.HashExp{"by": me}},      // the item pictures it put up (#637)
 	} {
 		recs := []*core.Record{}
 		q := e.App.RecordQuery(c.col).AndWhere(c.where).Limit(exportRowsMax)
-		if c.col != "table_pics" { // one picture a table, and no created field (it has updated)
+		if c.col != "table_pics" && c.col != "item_pics" { // no created field (they have updated)
 			q = q.OrderBy("created ASC")
 		}
 		if err := q.All(&recs); err != nil {

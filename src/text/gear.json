@@ -81,7 +81,19 @@
     "overHolding": "<b>Over capacity!</b> A bag of holding stuffed past its limit splits open, and everything inside is lost to the Astral Plane. Take something out now.",
     "showPicture": "Show a bigger picture of {name}",
     "closePicture": "Close the picture",
-    "moveItem": "Move {name}: drag it, or press the up and down arrow keys"
+    "moveItem": "Move {name}: drag it, or press the up and down arrow keys",
+    "picHang": "Hang a picture",
+    "picReplace": "Hang a new one",
+    "picRemove": "Take it down",
+    "picRemoveSure": "Take this picture down? The item shows its usual picture again.",
+    "picHelpHb": "Everyone at your table who carries this item sees the picture you hang.",
+    "picHelpOwn": "Your picture for this item, on your sheet. Your table sees it too.",
+    "picBusy": "Hanging the picture…",
+    "picDone": "The picture is up.",
+    "picGone": "The picture is down.",
+    "picFailed": "That didn’t work. Try again in a moment.",
+    "picChoose": "Choose a picture for {name}",
+    "picCancel": "Cancel"
   },
   "drop": {
     "equip": "Equip",

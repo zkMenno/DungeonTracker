@@ -260,6 +260,22 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
       const r = await pb.collection('table_pics').getList(1, 1, { filter: pb.filter('table = {:t}', { t: tid }), fields: 'id,collectionId,collectionName,small', requestKey: null });
       const x = r.items[0]; return x && x.small ? pb.files.getURL(x, x.small, { token: await pb.files.getToken() }) : '';
     },
+    // custom and homebrew items' own pictures (#637, server/item_image.go, engine §11 loadItemPics): the ones this
+    // account may see (item_pics' rule: the table's or the character's people), newest first, each {item, small, big}
+    // through one file token; the DM check (may put up homebrew items' pictures); put one up (squared and made small
+    // here, as a portrait) or take it down. The server decides who may: these only say what it answered.
+    itemPics: visitor ? null : async () => {
+      const l = await pb.collection('item_pics').getFullList({ filter: pb.filter('character = {:c} || table.memberships_via_table.character ?= {:c}', { c: ch.id }), sort: '-updated', fields: 'id,collectionId,collectionName,item,file,small', requestKey: null });
+      if (!l.length) return [];
+      const tok = await pb.files.getToken({ requestKey: null });
+      return l.map(x => ({ item: x.item, small: pb.files.getURL(x, x.small, { token: tok }), big: pb.files.getURL(x, x.file, { token: tok }) }));
+    },
+    itemPicDm: visitor ? null : () => pb.send('/api/itempic/' + encodeURIComponent(ch.id), { requestKey: null }).then(r => !!(r && r.dm), () => false),
+    setItemPic: visitor ? null : async (item, file) => {
+      const blob = await shrinkPortrait(file), body = new FormData(); body.append('file', blob, 'item.jpg');
+      return pb.send('/api/board/map/itempic/' + encodeURIComponent(ch.id) + '/' + encodeURIComponent(item), { method: 'POST', body, requestKey: null });
+    },
+    dropItemPic: visitor ? null : item => pb.send('/api/board/map/itempic/' + encodeURIComponent(ch.id) + '/' + encodeURIComponent(item), { method: 'DELETE', requestKey: null }),
     // the Share switch: stored on the character, so every device follows it
     setShare: (on) => pb.collection('characters').update(ch.id, { hide_rolls: !on }).then(r => { ch.hide_rolls = r.hide_rolls; }),
     // the update nudge (engine §21): D&D Beyond's version, read quietly (no retries, no toast); its owner only
