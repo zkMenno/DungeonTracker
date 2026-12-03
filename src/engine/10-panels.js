@@ -144,7 +144,7 @@ function throwHtml(str){
 function weaponCard(w){
   const m = w.mastery ? '<span class="chip">'+esc(w.mastery)+'</span>' : (w.masteryOnItem ? '<span class="chip ghost" title="{{attr:sheet.combat.pickThisWeaponAs}}">'+esc(w.masteryOnItem)+': not picked</span>' : '');
   const row = (lbl, thr, meta) => '<span class="wl">'+lbl+'</span><span class="wt">'+thr+'</span><span class="wm">'+(meta||'')+'</span>';
-  return '<div class="atk '+(isFav(w.name)?'hero':'')+'"><div class="atkhead"><div class="t">'+favBtn(w.name)+itemName(w.name)+(w.equipped?'':' <span class="small muted">{{sheet.combat.spare}}</span>')+'</div><span class="atkgo">'+'<button class="btn primary go atkbtn" data-hit="'+esc(w.name)+'">{{sheet.combat.attack}}</button></span></div>'
+  return '<div class="atk '+(isFav(w.name)?'hero':'')+'"><div class="atkhead"><div class="t">'+favBtn(w.name)+itemIcHolder(w.name)+itemName(w.name)+(w.equipped?'':' <span class="small muted">{{sheet.combat.spare}}</span>')+'</div><span class="atkgo">'+'<button class="btn primary go atkbtn" data-hit="'+esc(w.name)+'">{{sheet.combat.attack}}</button></span></div>'
     + (w.range ? '<div class="small muted wrange">{{sheet.combat.range range='+esc(w.range)+'}}</div>' : '')
     + '<div class="wgrid">'
     + row('{{sheet.combat.toHit}}', throwHtml('d20'+sgn(w.hit)), '')
@@ -200,8 +200,8 @@ function atkItems(){
 }
 // repaint the Combat tab in place (then Action Resources, the saved card order and the drag handles)
 function paintCombat(){ const el = document.querySelector('[data-panel="combat"]'); if (!el) return; el.innerHTML = combatPanel(); markText(el); paintRes(); applySecOrder(el); bindListDrags(); }
-// drag to reorder: attack cards (Combat), favourite combos (Combos) and favourite
-// spells (Spells); each drop saves the new order and repaints that tab
+// drag to reorder: attack cards (Combat), favourite combos (Combos), favourite spells (Spells) and the Gear tab's
+// item lists; each drop saves the new order and repaints that tab
 function bindListDrags(){
   skDrag();
   bindDragList(document.querySelector('[data-panel="combat"]'), 'atk', '.atklist > .atkdrag', r => r.dataset.key, order => { ui.wOrder = order; saveUi(); paintCombat(); });
@@ -209,6 +209,9 @@ function bindListDrags(){
     ui.cbFav = order.concat(cbFavs().filter(n => !order.includes(n))); saveUi(); paintCombos(); });
   bindDragList(document.querySelector('[data-panel="spells"]'), 'spfav', '.spfavlist > .spell', r => r.querySelector('.spstar').dataset.k, order => {
     ui.spFav = order.concat((ui.spFav||[]).filter(n => !order.includes(n))); saveUi(); paintSpells(); });
+  // the Gear tab's item lists (#622, §11 gearReorder): from the grip at once, or a finger's hold on the row; the page
+  // scrolls along for a long Backpack
+  bindDragList(document.querySelector('[data-panel="gear"]'), 'gear', '[data-gl] > .item.gr', r => r.dataset.gk, gearReorder, { handle: '.ghandle', scroll: true });
 }
 // Move an attack one place up (d = -1) or down (d = 1) and save the order: the ▲ / ▼ in ↕ Sections → Reorder (§14).
 function moveAtk(k, d){

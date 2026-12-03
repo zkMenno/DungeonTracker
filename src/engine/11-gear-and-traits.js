@@ -149,6 +149,32 @@ const attuneCount = () => DATA.inventory.filter(i => i.attune && i.attuned).leng
 const gearKey = i => (i.added ? 'a' : 'd') + String(i.id);
 const gearIsFav = i => (ui.gearFav || []).includes(gearKey(i));
 const gearGift = i => !!(i.custom || i.hb);
+// ── Your own order (#622, Menno 2 Dec: "let me long press and drag the order of items in backpack and inventory",
+// "Click and drag on desktop", a grip on the left of each row, and "If I click favorite on an item … it should
+// automatically move up") ──
+// Each item list keeps the order it was dragged into (ui.gearOrd: {list: [item keys]}; lists w, a, k, c, p and p:<a
+// container's id>; this device only, like the card order ui.secOrder and the attacks' ui.wOrder; the Favourites card's
+// order is ui.gearFav itself). A pinned item sits at the top of every list it's in. Items the saved order doesn't know
+// yet (new from D&D Beyond) follow, in D&D Beyond's order. Drag: the grip (mouse or finger) or a finger's hold on the
+// row (bindDragList, §18c); keyboard: the grip's ↑ / ↓ move it one place, at once (DESIGN.md §3).
+const gearSort = (list, name) => { const o = (ui.gearOrd || {})[name] || [], at = i => { const x = o.indexOf(gearKey(i)); return x < 0 ? 1e6 : x; };
+  return list.map((i, n) => [i, n]).sort((a, b) => (gearIsFav(b[0]) - gearIsFav(a[0])) || (at(a[0]) - at(b[0])) || (a[1] - b[1])).map(x => x[0]); };
+const gearGrip = (i) => '<button type="button" class="ghandle" data-gmove="'+gearKey(i)+'" aria-label="{{attr:gear.panel.moveItem name='+esc(i.name)+'}}"><svg viewBox="0 0 12 18" width="12" height="18" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></g></svg></button>';
+// a list's new order (a drop, or a key on the grip): saved, then the tab drawn again where it was
+function gearReorder(order, list){
+  const n = list && list.dataset.gl; if (!n) return;
+  if (n === 'f') ui.gearFav = order.concat((ui.gearFav || []).filter(k => !order.includes(k)));
+  else ui.gearOrd = Object.assign({}, ui.gearOrd, {[n]: order});
+  saveUi(); const y = window.scrollY; render(); window.scrollTo(0, y);
+}
+document.addEventListener('keydown', e => {
+  const g = e.target.closest && e.target.closest('.ghandle'); if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  const list = g.closest('[data-gl]'), keys = list ? [...list.children].filter(r => r.matches('.item.gr')).map(r => r.dataset.gk) : [];
+  const k = g.dataset.gmove, i = keys.indexOf(k), j = i + (e.key === 'ArrowUp' ? -1 : 1); e.preventDefault();
+  if (i < 0 || j < 0 || j >= keys.length) return;
+  [keys[i], keys[j]] = [keys[j], keys[i]]; const n = list.dataset.gl; gearReorder(keys, list);
+  const back = document.querySelector('[data-panel="gear"] [data-gl="'+n+'"] [data-gmove="'+k+'"]'); if (back) back.focus({ preventScroll: true });
+});
 function toggleGearFav(k){ const f = (ui.gearFav || []).slice(), x = f.indexOf(k); if (x < 0) f.push(k); else f.splice(x, 1); ui.gearFav = f; saveUi();
   // (the tooltip closes: the item has moved into or out of the first card, which the repaint shows)
   closeTip('now'); const y = window.scrollY; render(); window.scrollTo(0, y); }
@@ -187,7 +213,7 @@ function gearPanel(){
     const blurb = u ? '' : gearBlurb(i);
     const acts = g.drop + (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
       + (live ? useBtn(un) : '') + g.eq;
-    return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'"><span class="n">'+itemIcHolder(i.name)+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+esc(i.qty)+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+esc(itemUsesLeft(i))+' max='+esc(i.uses.max)+'}}</span>':'')
+    return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'" data-gk="'+gearKey(i)+'"><span class="n">'+gearGrip(i)+itemIcHolder(i.name)+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+esc(i.qty)+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+esc(itemUsesLeft(i))+' max='+esc(i.uses.max)+'}}</span>':'')
     // the row's chips on their own line under the name (Menno, 2 Dec, H11-7: so the buttons fit beside the name)
     + (chips ? '<span class="chipline">' + chips + '</span>' : '')
     + (i.added ? '<span class="addline"><span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
@@ -210,28 +236,28 @@ function gearPanel(){
   // (each item is drawn once: done. A container more than 4 deep, or in a loop of containers inside each other (a
   // hand-edited sheet), and whatever it holds then show as top-level rows instead of vanishing; review L3, 8 Nov)
   const done = new Set();
-  const boxRow = (b, depth) => { done.add(b); const inner = contents(b).filter(i => !done.has(i) && (!i.isContainer || depth < 4));
+  const boxRow = (b, depth) => { done.add(b); const inner = gearSort(contents(b).filter(i => !done.has(i) && (!i.isContainer || depth < 4)), 'p:' + b.id);
     inner.forEach(i => { if (!i.isContainer) done.add(i); });
     return row(b) + contFold(b, inner.map(i => i.isContainer ? (done.has(i) ? '' : boxRow(i, depth + 1)) : row(i)).join('')); };
   const topBoxes = boxes.filter(b => !isBox(b.cont)), loose = pack.filter(i => !isBox(i.cont) && !i.isContainer);
-  let packHtml = topBoxes.map(b => boxRow(b, 1)).join('') + loose.map(row).join('');
+  let packHtml = gearSort(topBoxes.concat(loose), 'p').map(i => i.isContainer ? boxRow(i, 1) : row(i)).join('');
   for (let b; (b = boxes.find(x => !done.has(x))); ) packHtml += boxRow(b, 1);
   packHtml += pack.filter(i => !i.isContainer && !done.has(i) && !loose.includes(i)).map(row).join('');
   // carrying first by default, Custom items right under New gear (Menno, 2 Dec, H11-3; first since 25 Nov before that);
   // like every titled card they can be moved with ↕ Sections → Reorder
-  const giftCard = (gifts.length ? '<section class="card gearfavs gearcustom"><h2><span class="emo" aria-hidden="true">✨</span>{{gear.panel.customItems}}</h2><div class="items">'+gifts.map(row).join('')+'</div></section>' : '');
+  const giftCard = (gifts.length ? '<section class="card gearfavs gearcustom"><h2><span class="emo" aria-hidden="true">✨</span>{{gear.panel.customItems}}</h2><div class="items" data-gl="c">'+gearSort(gifts, 'c').map(row).join('')+'</div></section>' : '');
   return '<section class="card carrycard"><h2><span class="emo" aria-hidden="true">⚖️</span>{{gear.panel.carryingCapacity}}</h2>'+carryHTML()+'</section>'
     + '<section class="card" id="coinbox"></section>'
     + (CAN_ADD() ? '<section class="card addcard"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🛒</span>{{gear.panel.newGear}}</h2><span class="addbtns"><button class="btn" data-act="foundloot">{{gear.panel.foundSomething}}</button><button class="btn primary" data-act="additem">{{gear.panel.addItem}}</button></span></div>'
       + '<p class="small muted" style="margin:0">'+(ADDED.length ? (ADDED.length===1 ? '{{gear.panel.addedOne n='+ADDED.length+'}}' : '{{gear.panel.addedMany n='+ADDED.length+'}}')+' <span class="chip addtag">{{gear.panel.notInDndBeyond}}</span>{{gear.panel.addedThen}}' : '{{gear.panel.pickedSomethingUpAdd}}')+'</p></section>' : '')
     + giftCard
-    + (favs.length ? '<section class="card gearfavs gearpins"><h2><span class="emo" aria-hidden="true">⭐</span>{{gear.panel.favourites}}</h2><div class="items">'+favs.map(row).join('')+'</div></section>' : '')
+    + (favs.length ? '<section class="card gearfavs gearpins"><h2><span class="emo" aria-hidden="true">⭐</span>{{gear.panel.favourites}}</h2><div class="items" data-gl="f">'+favs.map(row).join('')+'</div></section>' : '')
     // Weapons and Armour each have a card (Menno, 2 Dec, H11-5); Armour only when there's some
-    + '<section class="card"><h2><span class="emo" aria-hidden="true">⚔️</span>{{gear.panel.weapons}}</h2><div class="items">'+weapons.map(row).join('')+'</div>'+eqNote(weapons)+'</section>'
-    + (armour.length ? '<section class="card"><h2><span class="emo" aria-hidden="true">🛡️</span>{{gear.panel.armour}}</h2><div class="items">'+armour.map(row).join('')+'</div>'+eqNote(armour)+'</section>' : '')
+    + '<section class="card"><h2><span class="emo" aria-hidden="true">⚔️</span>{{gear.panel.weapons}}</h2><div class="items" data-gl="w">'+gearSort(weapons, 'w').map(row).join('')+'</div>'+eqNote(weapons)+'</section>'
+    + (armour.length ? '<section class="card"><h2><span class="emo" aria-hidden="true">🛡️</span>{{gear.panel.armour}}</h2><div class="items" data-gl="a">'+gearSort(armour, 'a').map(row).join('')+'</div>'+eqNote(armour)+'</section>' : '')
     + (HAS_ARROWS ? '<section class="card" id="ammobox"></section>' : '')
-    + '<section class="card"><h2><span class="emo" aria-hidden="true">🎒</span>'+(boxes.length ? '{{gear.panel.bagsAndPacks}}' : '{{gear.panel.backpack}}')+'</h2><div class="items">'+packHtml+'</div>'+eqNote(pack.concat(boxes))+'</section>'
-    + '<section class="card"><h2><span class="emo" aria-hidden="true">🧰</span>{{gear.panel.kitsToolsAndClothes}}</h2><div class="items">'+other.filter(i=>!i.isContainer && !/Backpack|Quiver/.test(i.name)).map(row).join('')+'</div>'
+    + '<section class="card"><h2><span class="emo" aria-hidden="true">🎒</span>'+(boxes.length ? '{{gear.panel.bagsAndPacks}}' : '{{gear.panel.backpack}}')+'</h2><div class="items" data-gl="p">'+packHtml+'</div>'+eqNote(pack.concat(boxes))+'</section>'
+    + '<section class="card"><h2><span class="emo" aria-hidden="true">🧰</span>{{gear.panel.kitsToolsAndClothes}}</h2><div class="items" data-gl="k">'+gearSort(other.filter(i=>!i.isContainer && !/Backpack|Quiver/.test(i.name)), 'k').map(row).join('')+'</div>'
     + eqNote(other)
     + '<p class="small muted" style="margin:8px 0 0">{{gear.panel.beingProficientWithA pb='+D.pb+'}}</p>'
     // (also at 0 while anything could be attuned: Attune / End attunement change it, gearAskAt)
@@ -252,7 +278,12 @@ function gearPanel(){
 // D&D Beyond writes some names differently from the list: matched without case, "Lantern, Hooded" also as "Hooded
 // Lantern", and "Leather" as "Leather Armor".
 let ITIC = null, ITIC_WAIT = null;
-const itemIcHolder = n => typeof window.withV === 'function' ? '<span class="itic" data-itn="'+esc(n)+'" aria-hidden="true"></span>' : '';
+const itemIcHolder = (n, k = rarOf(n)) => typeof window.withV === 'function' ? '<span class="itic" data-itn="'+esc(n)+'"'+(k ? ' data-rar="'+k+'"' : '')+' aria-hidden="true"></span>' : '';
+// Rarity colours (#621, Menno 2 Dec: "dnd beyond has different colors for different power items, copy those colors"):
+// an item's D&D Beyond rarity ("Very Rare", "Uncommon (+1)") → its key, for the name's colour (.iname.rar-<key>) and
+// its picture's ring (app.css "rarity"). Common, mundane and "Rarity Varies" stay plain, as on D&D Beyond.
+const rarKey = r => { const m = /^(very rare|uncommon|rare|legendary|artifact)\b/i.exec(String(r || '').trim()); return m ? m[1].toLowerCase().replace(' ', '-') : ''; };
+const rarOf = n => { const i = DATA.inventory.find(x => x.name === n); return i ? rarKey(i.rarity) : ''; };
 function itemIconOf(n){
   if (!ITIC || !n) return null;
   const k = String(n).trim().toLowerCase(), m = ITIC.by;
@@ -272,7 +303,7 @@ function loadItemIcons(){
     }
     ITIC = { v: j && /^[0-9a-f]{1,16}$/.test(j.v) ? j.v : '', drawn: new Set(j && Array.isArray(j.drawn) ? j.drawn : []), by,
       art: j && /^[0-9a-f]{10}$/.test(j.art) ? j.art : '', unpainted: new Set(j && Array.isArray(j.unpainted) ? j.unpainted : []) };
-    if (ui.tab === 'gear') paintItemIcons();
+    paintItemIcons();
   });
   return ITIC_WAIT;
 }
@@ -306,20 +337,47 @@ function gearFit(){
     return c.getBoundingClientRect().top >= n.getBoundingClientRect().bottom - 2; });
   rows.forEach((r, k) => { if (under[k]) r.classList.add('ctlunder'); if (GEARFIT_RO) GEARFIT_RO.observe(r); });
 }
-function paintItemIcons(){
-  gearFit();
+// root: where to fill the empty holders (the open tab's panel by default; the ➕ Add item list passes its own).
+// An item with a painting (#621, Menno 2 Dec: "Add these images to all items … let me click the image to see the higher
+// resolution version") shows it in the row as a button that opens it big (openItemArt); without one, its drawing.
+function paintItemIcons(root){
+  if (!root && ui.tab === 'gear') gearFit();   // (the Gear rows' button layout: only while they show)
   if (typeof window.withV !== 'function') return;
-  const holders = document.querySelectorAll('[data-panel="gear"] .itic[data-itn]:empty'); if (!holders.length) return;
+  const holders = (root || document.querySelector('.panel.on') || document).querySelectorAll('.itic[data-itn]:empty'); if (!holders.length) return;
   if (!ITIC) { loadItemIcons(); return; }
   const hex = c => /^#[0-9A-Fa-f]{6}$/.test(c || '') ? c : '';
   holders.forEach(h => {
-    const e = itemIconOf(h.dataset.itn); h.removeAttribute('data-itn'); if (!e) return;
-    const q = '?v=' + ITIC.v, ring = hex(e[3]), mark = /^[a-z0-9-]{1,30}$/.test(e[2] || '') ? e[2] : '';
+    const n = h.dataset.itn, e = itemIconOf(n); h.removeAttribute('data-itn'); if (!e) return;
+    const k = h.dataset.rar || '', ring = !k && hex(e[3]), art = itemArtOf(n);   // (the ring: its own rarity first, else the list's)
+    if (k || ring) { h.style.setProperty('--ir', k ? 'var(--rr-' + k + ')' : ring); h.classList.add('ring'); }
+    if (art) {
+      h.classList.add('art'); h.innerHTML = '<img src="'+esc(art)+'" alt="" width="30" height="30" loading="lazy" decoding="async">';
+      if (root) return;   // (in a list that is itself a button: the picture only)
+      // a real button, so the keyboard and screen readers reach it (the holder was aria-hidden: only a drawing)
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = h.className; btn.style.cssText = h.style.cssText;
+      btn.dataset.zoom = n; btn.setAttribute('aria-label', '{{plain:gear.panel.showPicture name='+n+'}}'); btn.innerHTML = h.innerHTML; h.replaceWith(btn);
+      return;
+    }
+    const q = '?v=' + ITIC.v, mark = /^[a-z0-9-]{1,30}$/.test(e[2] || '') ? e[2] : '';
     if (hex(e[1])) h.style.setProperty('--ia', e[1]);
-    if (ring) { h.style.setProperty('--ir', ring); h.classList.add('ring'); }
     h.innerHTML = '<svg viewBox="0 0 48 48"><use href="/item-icons/'+esc(e[0])+'.svg'+q+'#m"></use>'+(mark ? '<use href="/item-icons/marks.svg'+q+'#k-'+mark+'"></use>' : '')+'</svg>';
   });
 }
+// The big picture (#621): an item's painting at its full size (256 px, all there is) in a window with its name; tap
+// anywhere, ✕ or Escape closes it, focus goes back to the row. A short fade, as every window (DESIGN.md §4).
+function openItemArt(n){
+  const src = itemArtOf(n); if (!src || document.querySelector('.modal.artzoom')) return;
+  const wrap = document.createElement('div'); wrap.className = 'modal artzoom'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', n);
+  const k = rarOf(n);
+  wrap.innerHTML = '<figure class="mbox zoombox"><button type="button" class="x2" data-i="close" aria-label="{{attr:gear.panel.closePicture}}">×</button>'
+    + '<img src="'+esc(src)+'" alt="" width="256" height="256"><figcaption'+(k ? ' class="rar-'+k+'"' : '')+'>'+esc(n)+'</figcaption></figure>';
+  if (k) wrap.querySelector('img').style.setProperty('--ir', 'var(--rr-' + k + ')');   // (its rarity ring)
+  const close = () => { release(); wrap.remove(); };
+  const release = modalKeys(wrap, close);
+  wrap.addEventListener('click', close);
+  document.body.appendChild(wrap); wrap.querySelector('[data-i="close"]').focus({ preventScroll: true });
+}
+if (typeof document !== 'undefined') document.addEventListener('click', e => { const z = e.target.closest && e.target.closest('button[data-zoom]'); if (z) openItemArt(z.dataset.zoom); });
 
 // ── Item tooltips ──────────────────────────────────────────────────────────────────────────────────────────
 // Every item on the Gear tab (Menno, 4 Nov: "Infernal Puzzle Box of Endless Snackage" too) opens a glossary bubble
@@ -332,8 +390,9 @@ function paintItemIcons(){
 // the item's name as a tappable term (plain bold text if the glossary has nothing for it). Only called while the
 // page renders, after §16 has built G.
 // data-item: open the item's own entry (ITEM_G), not what the glossary says about that name elsewhere (§16 toggleTip)
-const itemName = n => ITEM_G.has(n) ? '<button type="button" class="term iname" data-term="'+esc(n)+'" data-item="1">'+esc(n)+'</button>'
-  : G[n] ? '<button type="button" class="term iname" data-term="'+esc(n)+'">'+esc(n)+'</button>' : '<b class="iname">'+esc(n)+'</b>';
+const itemName = (n, k = rarOf(n)) => { const c = 'iname' + (k ? ' rar-' + k : '');   // (rar-: its rarity colour, #621)
+  return ITEM_G.has(n) ? '<button type="button" class="term '+c+'" data-term="'+esc(n)+'" data-item="1">'+esc(n)+'</button>'
+    : G[n] ? '<button type="button" class="term '+c+'" data-term="'+esc(n)+'">'+esc(n)+'</button>' : '<b class="'+c+'">'+esc(n)+'</b>'; };
 // an item's facts (damage, range, properties, AC, stealth, weight, cost, capacity): the tooltip's line (itemTip) and
 // the Gear row's folded line for a weapon or armour (gearBlurb, H11-7). ar: it's armour with an AC to show
 function itemFactList(i, ar){
@@ -683,7 +742,7 @@ function contFold(b, html){
   return warn + '<details class="gcont'+(pct > 1 ? ' over' : pct >= .9 ? ' near' : '')+'" data-cont="'+id+'"'+(CONT_SHUT.has(String(b.id)) ? '' : ' open')+'>'
     + '<summary><span class="contl">'+line+'</span><span class="chip ghost">'+(n === 1 ? '{{gear.panel.thingsOne}}' : '{{gear.panel.thingsMany n='+n+'}}')+'</span><span class="chev" aria-hidden="true"></span>'
     + (cap ? '<span class="carrybar contbar" role="meter" aria-label="{{attr:gear.panel.insideMeter name='+esc(b.name)+'}}" aria-valuemin="0" aria-valuemax="'+lbToKg(cap)+'" aria-valuenow="'+kg+'"><i style="width:'+Math.min(100, pct * 100).toFixed(1)+'%"></i></span>' : '')
-    + '</summary><div class="items contitems">'+(html || '<p class="small muted contnone">{{gear.panel.contEmpty}}</p>')+'</div></details>';
+    + '</summary><div class="items contitems" data-gl="p:'+id+'">'+(html || '<p class="small muted contnone">{{gear.panel.contEmpty}}</p>')+'</div></details>';
 }
 function carriedLb(){
   const unit = unitLb;
@@ -817,8 +876,9 @@ async function openItemPicker(){
   const matches = () => { const t = q.trim().toLowerCase();
     return list.filter(it => (cat==='all' || itCat(it)===cat) && (!t || (it.n+' '+(it.mk||'')+' '+(it.rar||'')+' '+(it.dt||'')).toLowerCase().includes(t))); };
   const paintList = () => { const m = matches(), l = box.querySelector('.ilist'); if (!l) return;
-    l.innerHTML = m.length ? m.map(it => '<button class="irow" data-i="pick" data-n="'+esc(it.n)+'"><span class="irn"><b>'+esc(it.n)+'</b><span class="small muted">'+esc(itemFacts(it))+'</span></span><span class="iplus" aria-hidden="true">＋</span></button>').join('')
-      : '<p class="small muted">{{gear.add.nothingCalledThatIn}}</p>'; };
+    l.innerHTML = m.length ? m.map(it => { const k = rarKey(it.rar); return '<button class="irow" data-i="pick" data-n="'+esc(it.n)+'">'+itemIcHolder(it.n, k)+'<span class="irn"><b'+(k ? ' class="rar-'+k+'"' : '')+'>'+esc(it.n)+'</b><span class="small muted">'+esc(itemFacts(it))+'</span></span><span class="iplus" aria-hidden="true">＋</span></button>'; }).join('')
+      : '<p class="small muted">{{gear.add.nothingCalledThatIn}}</p>';
+    Promise.resolve(loadItemIcons()).then(() => { if (l.isConnected) paintItemIcons(l); }); };   // (their pictures, #621)
   const paint = () => {
     if (!pick) {
       box.innerHTML = '<div class="itop"><div class="cardhead"><h3>{{gear.add.addItem}}</h3><button class="x2" data-i="close" aria-label="{{attr:gear.add.close2}}">×</button></div>'
