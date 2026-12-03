@@ -6,7 +6,7 @@
 #   • an active link raises the quota on both sides: the JS storage line (handout info) and a Go map upload past 200 MB
 #   • lapsed: back to 200 MB, nothing deleted (the map and the link stay), new uploads past it refused
 #   • the account going takes its link with it
-#   • with no Patreon client set (a dev or test server) the Patreon routes answer 404
+#   • with no Patreon client set (a dev or test server) the Patreon routes answer 404; with one, /me agrees with the quota
 #   • patron art packs (pb_migrations/1765120100_patron_art.js; one invented test pack): only an active patron lists
 #     them or opens a picture; a non-patron, a lapsed patron (even while another account's link is active) and a
 #     signed-out visitor get nothing; nobody but staff writes them
@@ -55,7 +55,8 @@ req('PATCH', '/api/collections/board_maps/records/' + MID, {'bytes': 300 * MB}, 
 s, r = upmap(T, td, jpeg(1200, 800)); M2 = r.get('id', '') if s == 200 else ''
 check('…and with 300 MB stored, another one fits (Go reads the link too)', bool(M2), [s, r])
 s, me = req('GET', '/api/patreon/me', tok=td)
-check('with no Patreon client set, the Patreon routes answer 404', s == 404, [s, me])
+if s == 404: check('with no Patreon client set, the Patreon routes answer 404', True)
+else: check('with a Patreon client set: /api/patreon/me says the same 700 MB', s == 200 and me.get('active') and me.get('quotaBytes') == 700 * MB, [s, me])
 
 # ── Lapsed: back to 200 MB, nothing deleted ─────────────────────────────────────────────────────────
 req('PATCH', '/api/collections/patreon_links/records/' + LID, {'active': False, 'plus_mb': 0, 'cap_mb': 0}, SU)

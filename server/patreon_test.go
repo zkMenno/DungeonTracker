@@ -408,8 +408,13 @@ func TestPatreonWebhook(t *testing.T) {
 	}
 	again := hookBody("5001", "active_patron", "111")
 	_ = send("members:pledge:create", again, sign(again, "test-hook"))
-	if c := send("members:pledge:delete", again, sign(again, "test-hook")); c != 204 || active() {
-		t.Fatalf("pledge deleted: %d, still active %v", c, active())
+	// a cancelled pledge: Patreon still says active_patron until the paid month ends, so the perks stay till then
+	if c := send("members:pledge:delete", again, sign(again, "test-hook")); c != 204 || !active() {
+		t.Fatalf("pledge cancelled, month still paid: %d, active %v (want kept)", c, active())
+	}
+	gone := hookBody("5001", "former_patron", "111")
+	if c := send("members:pledge:delete", gone, sign(gone, "test-hook")); c != 204 || active() {
+		t.Fatalf("pledge ended: %d, still active %v", c, active())
 	}
 	if n, _ := app.CountRecords(patreonColl); n != 1 {
 		t.Fatal("a lapsed patron's link must stay (perks end, nothing is deleted)")
@@ -442,6 +447,11 @@ func TestPatreonDailyCheck(t *testing.T) {
 		t.Fatal("Patreon down: the daily check must change nothing")
 	}
 	f.down = false
+	f.members = `{"data":[],"links":{}}`
+	patreonDaily(app)
+	if state(who["ana"].Id) != "true/500" || state(who["bo"].Id) != "true/1500" {
+		t.Fatal("Patreon listed no members while patrons are active: the daily check must change nothing (a glitch, not everyone leaving)")
+	}
 	// ana moved up a tier (missed webhook), bo left the campaign, cy came back
 	f.members = `{"data":[
 		{"id":"a","type":"member","attributes":{"patron_status":"active_patron"},"relationships":{"user":{"data":{"id":"5001","type":"user"}},"currently_entitled_tiers":{"data":[{"id":"222","type":"tier"}]}}},

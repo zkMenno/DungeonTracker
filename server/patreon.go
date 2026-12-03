@@ -379,10 +379,9 @@ func patreonWebhook(e *core.RequestEvent) error {
 	if c := doc.Data.Relationships.Campaign.Data; c != nil && c.ID != patreonGet("PATREON_CAMPAIGN_ID") {
 		return e.NoContent(http.StatusNoContent)
 	}
+	// every event, :delete included, is judged by its patron_status: a cancelled pledge stays active_patron until the
+	// paid month ends (Menno, 3 Dec: perks end when Patreon ends the membership), and the daily check catches the end
 	m := judge(&doc.Data, patreonTiers())
-	if strings.HasSuffix(e.Request.Header.Get("X-Patreon-Event"), ":delete") {
-		m = membership{}
-	}
 	r, err := e.App.FindFirstRecordByFilter(patreonColl, "patreon_id = {:p}", dbx.Params{"p": doc.Data.Relationships.User.Data.ID})
 	if err != nil {
 		return e.NoContent(http.StatusNoContent) // not linked (yet): the link reads the membership itself
@@ -427,6 +426,14 @@ func patreonDaily(app core.App) {
 	links, err := app.FindAllRecords(patreonColl)
 	if err != nil {
 		return
+	}
+	if len(members) == 0 {
+		for _, r := range links {
+			if r.GetBool("active") { // an empty list while patrons are active is more likely a glitch than everyone leaving at once
+				app.Logger().Warn("patreon daily check: Patreon listed no members, nothing changed")
+				return
+			}
+		}
 	}
 	tiers := patreonTiers()
 	for _, r := range links {
