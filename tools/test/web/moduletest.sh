@@ -57,8 +57,9 @@ grep -q 'modules: \[testmod\]' "$W/pb.log"; check "the server logs which modules
 [ "$(get /api/health)" = 200 ]; check "the core still answers" $?
 stop
 
+grep -qx '{"modules":\[\]}' dist/web/modules/index.json; check "tools/build.js ran the module step: this checkout's build lists no modules" $?
 mkdir -p "$W/pub" && cp -r dist/pb_hooks dist/web "$W/pub/"
-DT_MODULES= node -e 'process.env.DT_MODULES="";require("./tools/modules.js").build({ out: process.argv[1] })' "$W/pub" >"$W/pubbuild" 2>&1
+DT_MODULES= node -e 'require("./tools/modules.js").build({ out: process.argv[1] })' "$W/pub" >"$W/pubbuild" 2>&1
 [ ! -s "$W/pubbuild" ] && [ -z "$(ls "$W/pub/pb_hooks" | grep '^mod-')" ]; check "the public build has no module parts and prints nothing" $?
 DT_MODULES= node tools/modules.js overlay "$W/empty.json"; grep -q '"Replace": {}' "$W/empty.json"; check "the public overlay is empty" $?
 gobuild "$W/empty.json" "$W/pb-pub"; check "the public server builds" $?

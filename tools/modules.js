@@ -7,7 +7,7 @@
 //   pb_hooks/*.js the server's JS hooks, copied to dist/pb_hooks as mod-<name>-<file> (build, from tools/build.js)
 //   web/…         copied to dist/web/modules/<name>/, minified and stamped with the rest of the web app
 // dist/web/modules/index.json always lists the modules with a web/main.js (an empty list in the public build), for
-// web/modules.js. usage: node tools/modules.js list | overlay <file>; require('./modules.js').build({ out })
+// web/modules.js. usage: node tools/modules.js list | overlay <file> | gocopy <folder>; require('./modules.js').build({ out })
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const NAME = /^[a-z][a-z0-9-]{1,30}$/;
@@ -47,22 +47,37 @@ function build({ out }) {
   return mods;
 }
 
-// Writes Go's -overlay file: each module's server/*.go appears in server/ as mod_<name>_<file>. Prints nothing and
-// writes {"Replace":{}} when there are none, so `go build -overlay` works the same with or without modules.
+// Each module's Go files (no tests), keyed by the name they take in the server package: mod_<name>_<file>.
+function goFiles() {
+  const out = {};
+  for (const m of list()) for (const f of files(path.join(m.dir, 'server')).filter(f => !f.includes('/') && f.endsWith('.go') && !f.endsWith('_test.go')))
+    out['mod_' + m.name.replace(/-/g, '_') + '_' + f] = path.join(m.dir, 'server', f);
+  return out;
+}
+
+// Writes Go's -overlay file: each module's Go file appears in server/ under its mod_ name. Writes {"Replace":{}} when
+// there are none, so `go build -overlay` works the same with or without modules.
 function overlay(file) {
   const Replace = {};
-  for (const m of list()) for (const f of files(path.join(m.dir, 'server')).filter(f => !f.includes('/') && f.endsWith('.go') && !f.endsWith('_test.go')))
-    Replace[path.join(ROOT, 'server', 'mod_' + m.name.replace(/-/g, '_') + '_' + f)] = path.join(m.dir, 'server', f);
+  for (const [n, from] of Object.entries(goFiles())) Replace[path.join(ROOT, 'server', n)] = from;
   fs.writeFileSync(file, JSON.stringify({ Replace }, null, 1) + '\n');
   return Replace;
 }
 
-module.exports = { list, build, overlay };
+// Copies the module Go files into folder dir under their mod_ names (the Dockerfile's mods stage, which has no Go
+// overlay to hand). The folder is made even when empty.
+function gocopy(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  for (const [n, from] of Object.entries(goFiles())) fs.copyFileSync(from, path.join(dir, n));
+}
+
+module.exports = { list, build, overlay, gocopy };
 if (require.main === module) {
   const [cmd, arg] = process.argv.slice(2);
   try {
     if (cmd === 'list') list().forEach(m => console.log(m.name + '\t' + m.dir));
     else if (cmd === 'overlay' && arg) overlay(path.resolve(arg));
-    else { console.error('usage: node tools/modules.js list | overlay <file>'); process.exit(2); }
+    else if (cmd === 'gocopy' && arg) gocopy(path.resolve(arg));
+    else { console.error('usage: node tools/modules.js list | overlay <file> | gocopy <folder>'); process.exit(2); }
   } catch (e) { console.error('❌ ' + e.message); process.exit(1); }
 }

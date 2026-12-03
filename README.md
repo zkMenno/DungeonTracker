@@ -430,6 +430,25 @@ You are a builder chat: follow CLAUDE.md "How changes ship" (tier 1: the fast la
 - Floods: per-account caps on notes, rolls, tables and DM codes, and a site-wide note cap that only counts accounts
   younger than a week (`ddb.pb.js`, `table_utils.js`); a daily mail budget (`MAIL_DAY`, `MAIL_NEW` in `mail_utils.js`).
 
+## Open core (#651)
+The core is AGPL and runs complete on its own. Optional extras (first: the Patreon supporter code, #647) live in
+private repositories as **modules** and are built in only where a build has them; the public build and every test run
+without any.
+- **A module** is a folder with a `module.json` (`{"name": "supporters"}`), checked out into `modules/<name>/`
+  (git-ignored) or named in `DT_MODULES` (folders separated by `:`). It may hold `server/*.go` (package main, compiled
+  in through Go's `-overlay` flag; registers itself with `dtModule(name, setup)` from an `init()`, `server/modules.go`),
+  `pb_hooks/*.js` (copied to `dist/pb_hooks/mod-<name>-*`) and `web/` (copied to `dist/web/modules/<name>/`; a page
+  that opts in with `<script src="/modules.js" defer>` loads its `main.js`). Go migrations register in the module's
+  own `init()`. Details: `tools/modules.js`.
+- **Build:** `tools/build.js` copies the hooks and web files (`require('./modules.js').build`). For a local server with
+  modules: `node tools/modules.js overlay /tmp/ov.json && (cd server && go build -overlay /tmp/ov.json -o … .)`.
+  The Dockerfile's `mods` stage does the same for the image.
+- **CI and live:** `deploy.yml` checks `zkMenno/DungeonTracker-supporters` out into `modules/supporters` when the
+  repository secret `SUPPORTERS_DEPLOY_KEY` is set (a read-only deploy key of that repo; Menno sets both). Without it,
+  the public build ships.
+- **Test:** `tools/test/web/moduletest.sh` builds an invented module into a server and checks each part answers, and
+  that the public build has none.
+
 ## Licence
 The code is © Menno (github.com/zkMenno), licensed under the **GNU Affero General Public License v3.0 or later**
 (see `LICENSE`): you may use, change and share it, and if you run a changed version as a website, you publish your
