@@ -222,7 +222,8 @@ building).
   part is tier 2 as a whole.
 - **Merge lane (tier 2):** a merge chat, **at most 5 issues per batch**, tier 2 only. Tier 1 never rides in a merge
   batch; if the reviewer's scope across the issues is too wide (e.g. a migration plus a new upload path), split into two
-  batches.
+  batches. Sensitive work (stored data, sign-in and accounts, permissions, server hooks, migrations) gets a Claude
+  reviewer and a Gemini review before "merge" (REVIEW.md "Second model").
 - **Live** still needs Menno's "ship it" for both lanes (any chat may run it).
 - **At most 3 builder chats at a time** (merge chats and the two hubs don't count; the count lives in
   `claude/threads.md` "WIP"). No new builder while its files overlap an open chat's (test files and `tools/test.sh`
@@ -240,6 +241,9 @@ trigger to `deploy.yml` without telling Menno; it would make every PR push cost 
    Before any Ready issue or fast-lane PR (every lane): merges the latest `origin/staging` into the branch, re-runs
    `DDB_FIXTURES=$PWD/tools/test/fixtures/ddb bash tools/test.sh affected`, and writes the conflicts it resolved (or
    "none") in the Ready issue or PR, so the merge step is mechanical.
+   If a job fails `verify.sh` or review twice, it stops patching: a fresh branch from the latest `staging`, a different
+   approach, and one line on the Ready issue saying why (CLAUDE.md "Two failures, then restart"). Trial until the January
+   prune: on device-only UI jobs, runs the `break-ui` skill on the changed screen and notes what broke and what it fixed.
 3. Does not edit `claude/todo.md` or `_archive/shipped-log-*.md` (project docs every chat touches). The merge chat
    writes them once per batch (a fast-lane chat adds only its "Waiting for ship it" lines). Docs that belong to the change (README, `DESIGN.md`, its own spec) stay on its branch.
 4. Tier 2 (merge lane): files one issue `Ready: <topic>`, label `ready-to-merge`, with: branch; the `staging` commit it started from; tier
@@ -310,6 +314,9 @@ email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Do
    `Job: Flaky <test>` issue (never "passed on re-run" and forgotten). Real failures: fix in the batch or leave the
    issue out, at most three rounds, then report. The PR body carries the run's 15-slowest list and a **time split**
    (tests, conflicts, reviewer, flake reruns, waiting on Menno).
+   Reviewers re-run the tests themselves on the tested head and read only the diff and Ready issues (REVIEW.md "How the
+   reviewer works"). For a sensitive batch it also preps the Gemini prompt (combined diff plus REVIEW.md's checklist) as
+   one code block for Menno and puts Gemini's findings in the PR body before landing.
 5. On Menno's "merge": squash-merges pinned to the tested head
    (`gh api -X PUT repos/zkMenno/DungeonTracker/pulls/<n>/merge -f merge_method=squash -f sha=<head>`). That push to
    `staging` starts the one CI run. It waits for it to go green (`gh run list -R zkMenno/DungeonTracker --branch staging`),

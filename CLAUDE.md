@@ -46,7 +46,10 @@ fast-lane steps and the merge chat's steps: README, "Deploy › Shipping".
   on staging clean and looked at, and the batch touches no accounts, sign-in, permissions, data-writing hooks,
   migrations, email, privacy text or anything a reviewer flagged. Never 22:00–08:00 Paris time. Log each one in
   `claude/todo.md` ("Shipped by Claude: what, commit" + rollback). Stops when Menno says "stop self-shipping".
-- An independent reviewer checks every security or data change.
+- An independent reviewer checks every security or data change. It re-runs the tests itself on the tested head and
+  reads only the diff and the Ready issue (REVIEW.md "How the reviewer works"). Sensitive tier 2 work (stored data,
+  sign-in and accounts, permissions, server hooks, migrations) also gets a non-Claude review (Gemini) before "merge"
+  (REVIEW.md "Second model"; Menno, 3 Dec, from the AMS paper).
 
 ## Verification loop (Menno, 17 Nov 2026)
 Menno can't read every change, so evidence decides what reaches him. From the Claude Code team's verification
@@ -72,15 +75,24 @@ write-up (16 Nov), sized for this repo.
   `Job: Flaky <test>` issue, may be re-run once to tell the two apart, and is never fixed with sleeps or retries. While
   that issue is open the test sits in `tools/test/flaky.txt`, which gives it one retry, logged (retries=1) and named in
   the Ready issue; the line goes when the issue closes. If its cause can't be found, delete it and say why in the commit.
+- **Two failures, then restart (Menno, 3 Dec).** A job that fails `verify.sh` or review twice stops patching on top of
+  its fix: a fresh branch from the latest `staging`, a different approach, and one line on the Ready issue saying why.
 - **Three rounds, then stop.** After three rounds of fixes on one failure, stop and tell Menno what fails, what was
   tried and the best guess. Don't widen the change to make it pass.
 - **Stamp what was verified:** every commit ends with a `Verified:` trailer (tests run, screenshots looked at, or
   `none (why)`); the Ready issue carries the same line. `git log --grep 'Verified: none'` finds the unchecked ones.
 - **Misses become rules.** A bug Menno or a player finds after it landed gets a "Missed by" note in the feedback log:
   which check should have caught it. The fix ships with a test that fails without it, and when the same kind of miss
-  happens twice (or once at a table night), it also becomes a `REVIEW.md` item.
+  happens twice (or once at a table night), it also becomes a `REVIEW.md` item, only after checking that the item would
+  have caught each of those misses; the item names the rows it covers (Menno, 3 Dec).
+- **TRIAL until the January prune: an edge-case pass on device-only UI jobs.** Before its Ready issue or fast-lane PR,
+  the builder runs the `break-ui` skill on the changed screen and notes what broke and what it fixed. Kept if it catches
+  anything a "Missed by" row would otherwise have logged; dropped if not.
 - **Prune monthly** (the Planner, first session of the month): drop checklist items that never fired, slow or flaky
   tests nobody fixed, and rules here that no chat followed. The rule files only stay useful if they stay short.
+  Rules are checked against the evidence (Menno, 3 Dec): a new `REVIEW.md` item needs 2+ "Missed by" rows and a check
+  that it would have caught each; a `CLAUDE.md` or `REVIEW.md` rule that no logged miss supports and nobody used in two
+  months goes to `_archive/` with a one-line reason. Output: "Added: … (covers rows …) / Cut: … (why)".
   The same session lists the `shortcut:` comments (`git grep -nE '(//|#|/[*]) ?(shortcut|ponytail):' -- ':!*.md'`, skill
   `.claude/skills/ponytail`, plus any past-due rows in `CLEANUP.md`): a limit already reached, or one with no trigger,
   becomes a `Job:` issue.
