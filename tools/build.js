@@ -1,7 +1,7 @@
 // Builds everything in dist/ from src/, packs/, data/ and web/. Needs Node and the devDependency esbuild (npm ci):
 // the web app's JavaScript is minified with it (minifyWeb, below).
 //   dist/web/     the web app PocketBase serves: engine files, packs, items.json, and the built pages index.html,
-//                 sheet.html, try.html, legal.html, help.html, support.html, dm.html, admin.html, 404.html, signed-in.html, home-dice.js, dm-dice.js, sw.js and cms-config.yml (the rest is copied
+//                 sheet.html, try.html, legal.html, help.html, support.html, faq.html, agents.html, dm.html, admin.html, 404.html, signed-in.html, home-dice.js, dm-dice.js, sw.js and cms-config.yml (the rest is copied
 //                 from web/), and a brotli copy (<file>.br) of each text file of 1 KB or more (precompress, below)
 //   dist/pb_hooks/ the server hooks PocketBase runs (server/pb_hooks with their texts filled in), plus go-texts.json
 //                 (the texts server/pocketbase-main.go shows)
@@ -382,6 +382,7 @@ framePage('404.html', { title: 'common.pages.notFound', back: '', src: 'src/404.
   const page = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
     + '<title>' + html('page.title') + '</title><meta name="description" content="' + TX('agents.page.description') + '">'
     + '<link rel="canonical" href="' + SITE_URL + '/agents"><link rel="alternate" type="text/markdown" href="/agents.md"><link rel="icon" href="/favicon.png?v=7" type="image/png">'
+    + '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=6"><meta name="apple-mobile-web-app-title" content="' + TX('common.app.shortName') + '"><meta name="theme-color" content="#0C141C">'   // the same install tags as every page (install-ua)
     + '<style>body{max-width:44rem;margin:0 auto;padding:1.5rem 1rem 3rem;font:1.0625rem/1.55 system-ui,sans-serif;color:#1d1d1f;background:#fff}'
     + 'h1{font-size:1.6rem;line-height:1.25}h2{margin-top:2rem}h3{font-size:1.05rem;margin:1.25rem 0 .25rem}a{color:#0b57a4}footer{margin-top:2.5rem;font-size:.875rem;color:#555}'
     + '@media (prefers-color-scheme:dark){body{color:#e9e6e0;background:#111418}a{color:#8cc4ff}footer{color:#aaa}}</style>\n' + appLd() + '</head><body><main>\n'
@@ -554,7 +555,7 @@ function stamp(W) {
     fs.writeFileSync(path.join(W, 'home-anim.js'), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify({ '/three.min.js': map['/three.min.js'], '/home-dice.js': map['/home-dice.js'] }))); }
   // 2. the pages' tags (a file that isn't there stops the build)
   const TAG = /(<(?:script|link)\b[^>]*?\b(?:src|href)=")\/([^"?#]+\.(?:js|css))(?:\?v=[0-9a-f]*)?"/g;
-  for (const page of ['index.html', 'sheet.html', 'legal.html', 'help.html', 'support.html', 'try.html', '404.html', 'signed-in.html', 'dm.html', 'admin.html', 'board.html', 'map.html', 'tablet.html']) { const f = path.join(W, page);
+  for (const page of ['index.html', 'sheet.html', 'legal.html', 'help.html', 'support.html', 'faq.html', 'try.html', '404.html', 'signed-in.html', 'dm.html', 'admin.html', 'board.html', 'map.html', 'tablet.html']) { const f = path.join(W, page);
     fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(TAG, (m, a, rel) => a + '/' + rel + '?v=' + hashOf(rel) + '"')); }
   // 3. the service worker's file list, after checking the shell is complete: each page's tags are in its groups
   const shell = f => (SHELL.find(([, re]) => re.test(f)) || [0])[0];
