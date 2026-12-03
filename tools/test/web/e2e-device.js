@@ -103,9 +103,9 @@ const B = watch.B;
     mk('tabnew', 3000); mk('tabheld', 1000); mk('tabother', 2000);
   });
   const pruned = () => p.evaluate(() => { window.sheetCache.prune(1); return Object.keys(localStorage).filter(k => /^sheet-cache-tab/.test(k)).map(k => k.slice(12)).sort().join(); });
-  await mkTabs(); await p.waitForTimeout(100);   // (the other tab's "open" arrives over BroadcastChannel)
+  await mkTabs(); await watch.until(p, () => window.sheetCache.held('tabheld'), null, 10000);   // (the other tab's "open" arrives over BroadcastChannel)
   const withTab = await pruned();
-  await tab2.goto('about:blank'); await p.waitForTimeout(100); await tab2.close();   // pagehide: "closed"
+  await tab2.goto('about:blank'); await watch.until(p, () => !window.sheetCache.held('tabheld'), null, 10000); await tab2.close();   // pagehide: "closed"
   await mkTabs(); const afterTab = await pruned();
   ok('#624: pruning keeps the copy of a sheet open in another tab (and the newest), drops the rest', withTab === 'tabheld,tabnew', withTab);
   ok('#624: …once that tab is gone, its copy prunes as usual', afterTab === 'tabnew', afterTab);

@@ -138,7 +138,7 @@ window.busyRetry = async (fn, onWait, giveUp) => {
 // never kept (web/sheet-boot.js), Remove on the home page drops that character's copy, every sign-out drops all (wipeLocal, below).
 //   put(ch, addresses): save ch for those addresses, the oldest copies dropped to make room; false if it didn't fit
 //   get(id): the saved record (null if none) · drop(id, ddb): forget it and its addresses · prune(keep): keep the newest `keep`
-//   (and any held by an open tab) · hold(id): this tab shows that sheet
+//   (and any held by an open tab) · hold(id): this tab shows that sheet · held(id): an open tab (this one included) shows it
 // Dropping a copy also drops that character's tracker copies kept by the engine (#86: they piled up until sign-out):
 // <pack>-play-<D&D Beyond id> with -base (a second full copy, up to 250 KB), -dirty, -part and -syncsec, -ui-,
 // -notes-cache- and the sync card's dt-sync-…-<id> (#146: those stayed until sign-out); on Remove also its -surge-
@@ -207,7 +207,7 @@ window.sheetCache = (() => {
     return ok;
   }
   function get(id) { try { return JSON.parse(localStorage.getItem(P + id)); } catch (_) { return null; } }
-  return { put, get, drop, prune, hold, MAX };
+  return { put, get, drop, prune, hold, held, MAX };
 })();
 // ── Offline ────────────────────────────────────────────────────────────────────────────────────────────────
 // Register the service worker (dist/web/sw.js, built from web/sw.template.js). Failing is fine: the site just has no
