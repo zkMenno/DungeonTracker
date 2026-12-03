@@ -7,9 +7,12 @@
 #   • lapsed: back to 200 MB, nothing deleted (the map and the link stay), new uploads past it refused
 #   • the account going takes its link with it
 #   • with no Patreon client set (a dev or test server) the Patreon routes answer 404
+#   • patron art packs (pb_migrations/1765120100_patron_art.js; one invented test pack): only an active patron lists
+#     them or opens a picture; a non-patron, a lapsed patron (even while another account's link is active) and a
+#     signed-out visitor get nothing; nobody but staff writes them
 # Links are written by the test superuser here (the real ones come from the Patreon round trip, server/patreon_test.go).
 # Run: python3 tools/test/web/patreontest.py [server URL], or bash tools/verify.sh patreontest.
-import json, os, random, sys, urllib.parse, uuid
+import io, json, os, random, sys, urllib.parse, uuid
 import functools
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import _su, check, jpeg, all_ok
 import _http
@@ -62,6 +65,33 @@ check('…a new map past it is refused', s == 400 and 'fill your storage' in jso
 s1, _ = req('GET', '/api/collections/board_maps/records/' + MID, tok=SU); s2, _ = req('GET', '/api/collections/board_maps/records/' + M2, tok=SU)
 s3, _ = req('GET', '/api/collections/patreon_links/records/' + LID, tok=SU)
 check('…and nothing was deleted: both maps and the link stay', (s1, s2, s3) == (200, 200, 200), [s1, s2, s3])
+
+# ── Patron art packs ───────────────────────────────────────────────────────────────────────────────────────
+def webp():
+    from PIL import Image
+    b = io.BytesIO(); Image.new('RGB', (64, 64), (40, 90, 160)).save(b, 'WEBP'); return b.getvalue()
+body, ct = _http.form({'pack': 'test-pack-' + RUN, 'pack_name': 'Invented test pack', 'name': 'Blue square', 'kind': 'token',
+                       'credit': 'Invented for a test', 'sort': 1}, [('file', webp(), 'image/webp')])
+s, ART = req('POST', '/api/collections/patron_art/records', tok=SU, raw=body, ctype=ct)
+check('staff add a pack picture (the migration made patron_art)', s == 200 and ART.get('file'), [s, ART])
+AID, AFILE = ART.get('id', 'x'), ART.get('file', 'x')
+s, r = req('POST', '/api/collections/patron_art/records', tok=tx, raw=body, ctype=ct)
+check('a player can\'t add one', s != 200, [s, r])
+(tp, ipat) = user('patron')
+s, PL = req('POST', '/api/collections/patreon_links/records', {'user': ipat, 'patreon_id': str(random.randint(10**8, 10**9)), 'active': True, 'plus_mb': 500, 'cap_mb': 1024}, SU)
+def sees(tok):
+    s, l = req('GET', '/api/collections/patron_art/records?filter=' + urllib.parse.quote("pack='test-pack-%s'" % RUN), tok=tok)
+    ft = req('POST', '/api/files/token', tok=tok)[1].get('token', '') if tok else ''
+    fs, f = req('GET', '/api/files/patron_art/%s/%s?token=%s' % (AID, AFILE, ft))
+    return (l.get('totalItems', 0) if isinstance(l, dict) else 0), fs
+check('an active patron lists the pack and opens its picture', sees(tp) == (1, 200), sees(tp))
+check('a player who isn\'t a patron sees nothing (while another account\'s link is active)', sees(tx) == (0, 404), sees(tx))
+check('a lapsed patron sees nothing (the €1.99 DM above, link still there)', sees(td) == (0, 404), sees(td))
+check('signed out: nothing', sees(None) == (0, 404), sees(None))
+req('PATCH', '/api/collections/patreon_links/records/' + PL.get('id', 'x'), {'active': False}, SU)
+check('…and the patron, once lapsed, neither', sees(tp) == (0, 404), sees(tp))
+req('DELETE', '/api/collections/patron_art/records/' + AID, tok=SU)
+req('DELETE', '/api/collections/users/records/' + ipat, tok=SU)
 
 # ── The account goes, its link with it ─────────────────────────────────────────────────────────────
 for m in (MID, M2): req('DELETE', '/api/collections/board_maps/records/' + m, tok=SU)
