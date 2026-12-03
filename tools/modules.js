@@ -1,0 +1,68 @@
+// Optional private modules (#651, open core): finds them and puts their parts where the build and the server look.
+// The public core has none, and then every step here does nothing: the public build and every test run as before.
+// A module is a folder with a module.json ({"name": "supporters"}), from its own private repo, found through
+// DT_MODULES (folders separated by ":") or, by default, every modules/*/ of this checkout (git-ignored). Its parts:
+//   server/*.go   package main files, compiled in with Go's -overlay flag (`node tools/modules.js overlay <file>`
+//                 writes the list; server/modules.go runs each module's dtModule setup). Nothing is copied into server/.
+//   pb_hooks/*.js the server's JS hooks, copied to dist/pb_hooks as mod-<name>-<file> (build, from tools/build.js)
+//   web/…         copied to dist/web/modules/<name>/, minified and stamped with the rest of the web app
+// dist/web/modules/index.json always lists the modules with a web/main.js (an empty list in the public build), for
+// web/modules.js. usage: node tools/modules.js list | overlay <file>; require('./modules.js').build({ out })
+const fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..');
+const NAME = /^[a-z][a-z0-9-]{1,30}$/;
+
+// The modules of this build: [{ name, dir }], in a fixed order (by name). A bad module.json stops the build.
+function list() {
+  const env = process.env.DT_MODULES;
+  const dirs = env ? env.split(':').filter(Boolean).map(d => path.resolve(d))
+    : fs.existsSync(path.join(ROOT, 'modules')) ? fs.readdirSync(path.join(ROOT, 'modules')).map(n => path.join(ROOT, 'modules', n)) : [];
+  const mods = dirs.filter(d => fs.existsSync(path.join(d, 'module.json'))).map(dir => {
+    const m = JSON.parse(fs.readFileSync(path.join(dir, 'module.json'), 'utf8'));
+    if (!NAME.test(m.name || '')) throw new Error('module ' + dir + ': module.json needs a "name" of a-z, 0-9 and -');
+    return { name: m.name, dir };
+  }).sort((a, b) => a.name < b.name ? -1 : 1);
+  mods.forEach((m, i) => { if (i && mods[i - 1].name === m.name) throw new Error('two modules called ' + m.name); });
+  return mods;
+}
+
+const files = d => fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(path.join(d, e.name)).map(f => e.name + '/' + f) : [e.name]) : [];
+
+// Copies each module's hooks and web files into the build (out = dist). Called by tools/build.js before minifying.
+function build({ out }) {
+  const mods = list(), withMain = [];
+  for (const m of mods) {
+    for (const f of files(path.join(m.dir, 'pb_hooks')).filter(f => !f.includes('/') && f.endsWith('.js')))
+      fs.copyFileSync(path.join(m.dir, 'pb_hooks', f), path.join(out, 'pb_hooks', 'mod-' + m.name + '-' + f));
+    const web = files(path.join(m.dir, 'web'));
+    for (const f of web) {
+      const to = path.join(out, 'web', 'modules', m.name, f);
+      fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(path.join(m.dir, 'web', f), to);
+    }
+    if (web.includes('main.js')) withMain.push(m.name);
+  }
+  fs.mkdirSync(path.join(out, 'web', 'modules'), { recursive: true });
+  fs.writeFileSync(path.join(out, 'web', 'modules', 'index.json'), JSON.stringify({ modules: withMain }) + '\n');
+  if (mods.length) console.log('modules: ' + mods.map(m => m.name).join(', '));
+  return mods;
+}
+
+// Writes Go's -overlay file: each module's server/*.go appears in server/ as mod_<name>_<file>. Prints nothing and
+// writes {"Replace":{}} when there are none, so `go build -overlay` works the same with or without modules.
+function overlay(file) {
+  const Replace = {};
+  for (const m of list()) for (const f of files(path.join(m.dir, 'server')).filter(f => !f.includes('/') && f.endsWith('.go') && !f.endsWith('_test.go')))
+    Replace[path.join(ROOT, 'server', 'mod_' + m.name.replace(/-/g, '_') + '_' + f)] = path.join(m.dir, 'server', f);
+  fs.writeFileSync(file, JSON.stringify({ Replace }, null, 1) + '\n');
+  return Replace;
+}
+
+module.exports = { list, build, overlay };
+if (require.main === module) {
+  const [cmd, arg] = process.argv.slice(2);
+  try {
+    if (cmd === 'list') list().forEach(m => console.log(m.name + '\t' + m.dir));
+    else if (cmd === 'overlay' && arg) overlay(path.resolve(arg));
+    else { console.error('usage: node tools/modules.js list | overlay <file>'); process.exit(2); }
+  } catch (e) { console.error('❌ ' + e.message); process.exit(1); }
+}

@@ -615,6 +615,7 @@ func main() {
 		}
 		return se.Next()
 	})
+	startModules(app) // optional private modules (server/modules.go, #651): none in the public build
 	if err := app.Start(); err != nil {
 		log.Fatal(err)
 	}

@@ -24,3 +24,6 @@ tools/test/fixtures/ddb/90000009[56].json
 # tools/test.sh timings and resume record (#364), and the --parallel run's copies of it (test-timings.tsv.sheetfail, #523)
 test-timings.tsv*
 tools/test/fixtures/ddb/90000005[1-5].json
+
+# optional private modules, checked out at build (#651, tools/modules.js)
+modules/
