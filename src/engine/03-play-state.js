@@ -5,8 +5,11 @@
 // Each field carries its last change time (S.at), so trackers from two devices merge field by field (mergeState).
 // Defines: VIEW, SKEY, playNum, S, save, keepLocal, deviceFull, playToast, resClamp, coinsSettle, spentCap, PLAY_BYTES, playBytes, playFits, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
 //   stampChanges, pushPlay, PLAY_TRIES, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
-//   character), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, PLAN_MAX, keepPlan, planAb, planAbAdd, planRoom, planTake, PLAN0, freshState, normalizeState,
+//   character), PREF_MAX, PREF_UI, PREF_SPEC, keepPref, PREF_READY, prefPull, prefApply, prefDiceIn,
+//   prefRemote (the settings that follow the player, S.pref, #630), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, PLAN_MAX, keepPlan, planAb, planAbAdd, planRoom, planTake, PLAN0, freshState, normalizeState,
 //   hdTo, hdRest (spending and resting hit dice: the ledger S.hdl, spec below), addTake (an older sync's added items, §2 S.addm).
+// Uses (settings, at run time): Skin (web/sw-register.js), sndPrefs, SND_KEY, sndP (§6d), cdLoad, cdEntry, cdSave,
+//   CD_MAX (§6), rollSpeed (§5), render (§13), paintMenu, menuOpen (§18).
 // Uses: DATA, D, RES, DDB_INV, useKey (§11, at run time), ADDED, ADDM0, addSettle, addClean, addRows, addTime, addedMoved, GEAR, STORE_SFX, keepAdded, keepGear, gearFlat, gearEff, gearMoved, mergeAdded, ls (§2); paintChanges (§10), takeRemote (§17) and addedChanged (§11), called lazily
 //   from save() / pushPlay().
 // Web app: a sheet someone shared with you opens read-only (VIEW). It shows their live tracker, keeps nothing on
@@ -93,24 +96,75 @@ function keepPlan(p, at){
 }
 // may plan p take a new mark k with text v? No when it is full of marks with text (cleared ones make room)
 const planRoom = (p, k, v) => !v || !!(p && p[k]) || Object.keys(p || {}).filter(x => x !== k && p[x]).length < PLAN_MAX.n;
-// This page's tracker replaces an older sync's stored copy (bootStore §17): the plan is the one part that isn't reset
-// by a sync, so the stored copy's plan entries are merged in first, each the newer of the two by change time (an
-// entry only one side has: kept unless the other side cleared it later), so a plan edit made on another device since
-// this one last saw it isn't lost (review of 4 Nov). r: the stored tracker; changes S in place.
+// ── The player's settings: S.pref (#630) ──
+// Menno, 3 Dec: a player's settings follow them to every device. They live per character in this play record (one
+// entry per setting, merged like the plan: MAP_KEYS, the later change wins), and a D&D Beyond sync keeps them (PLAN0,
+// planTake). What syncs: ☰ settings, dice picks and order, every reorder and pin (the PREF_UI keys of ui, below; units
+// already follow the sheet on the server, §3b), the look and light/dark (web/sw-register.js Skin: skin, theme,
+// lookDice, asked), sounds on and volume (§6d: snd), and the player's own dice sets this character has picked (§6
+// THE SET FORMAT: myDice). What stays on the device: the rest of ui (the tab bar at the bottom and other screen-size
+// things, the open tab, filters and searches, open cards, the roll mode for the next roll, recent HP amounts), the
+// uploaded sounds (IndexedDB) and zoom.
+// The play record is shown to the party on a shared sheet, so nothing here is more than the player's own choices
+// (a dice set's name is the only text they typed: §6's 24 plain characters).
+// Each value is checked on the way in (keepPref): a known key, the right type, short text, short lists; anything else
+// is dropped (the device's own value or the default applies). PREF_MAX caps it all well under the server's limit.
+const PREF_MAX = { list: 300, text: 160, keys: 60, entry: 8000, all: 32000 };
+// the checks: a value → its clean form, or undefined to drop it
+const prefText = re => v => (typeof v === 'string' && re.test(v) ? v : undefined);
+const prefBool = v => (typeof v === 'boolean' ? v : undefined);
+// (no "<" anywhere: the server refuses a tracker with markup in it, ddb_utils.js assertNoMarkup, and a card title can
+// carry homebrew text from D&D Beyond)
+const prefList = v => (Array.isArray(v) ? v.slice(0, PREF_MAX.list).filter(x => typeof x === 'string' && x.length <= PREF_MAX.text && !x.includes('<')) : undefined);
+const prefKey = prefText(/^[a-z][a-z0-9-]{0,40}$/);   // a dice set or look key ('my-<id>' for the player's own sets)
+// a map of short keys to values checked by f (an empty or broken one is dropped)
+const prefMap = f => v => { if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined; const o = {};
+  Object.keys(v).slice(0, PREF_MAX.keys).forEach(k => { const x = k.length <= 60 && !/^__|</.test(k) ? f(v[k]) : undefined; if (x !== undefined) o[k] = x; });
+  return Object.keys(o).length ? o : undefined; };
+const prefWord = prefText(/^[a-z]{1,12}$/);
+const PREF_UI = { rolling: prefText(/^(auto|throw|own)$/), askAdv: prefBool, rollSpeed: prefWord, othersDice: prefBool,
+  growN: v => (Number.isInteger(v) && v >= 1 && v <= 10 ? v : undefined), qrSort: prefWord, skSort: prefWord,
+  dice: prefKey, diceAuto: prefBool, dicePrompted: prefBool, diceBySkin: prefMap(prefKey), diceOrder: prefList, diceGroupOrder: prefList,
+  secOrder: prefMap(prefList), wOrder: prefList, skOrder: prefList, spFav: prefList, cbFav: prefList, gearFav: prefList,
+  gearOrd: prefMap(prefList), qrFav: prefList, qrOrder: prefList, favs: prefList };
+const PREF_SPEC = Object.assign({}, PREF_UI, { skin: prefKey, theme: prefText(/^(light|dark|auto)$/), lookDice: prefMap(prefKey), asked: prefBool,
+  snd: v => (v && typeof v === 'object' ? { on: v.on === true, vol: Number.isFinite(+v.vol) && v.vol !== null && v.vol !== '' ? Math.max(0, Math.min(100, Math.round(+v.vol))) : 50 } : undefined),
+  // (only the shape here: §6 cdEntry checks each set in full when it's used, prefApply)
+  myDice: v => { if (!Array.isArray(v)) return undefined; const o = v.slice(0, 10).filter(e => e && typeof e === 'object' && typeof e.id === 'string' && /^[a-z0-9]{6}$/.test(e.id)
+    && JSON.stringify(e).length <= 600 && !JSON.stringify(e).includes('<')).map(e => JSON.parse(JSON.stringify(e))); return o; } });   // ([] too: a set deleted stays deleted)
+// A clean settings map from anything (storage, the db, another device). Over PREF_MAX.all, the biggest entries go first
+// (the same cut on every device, whatever order the keys came in).
+function keepPref(p){
+  const out = {}; if (!p || typeof p !== 'object' || Array.isArray(p)) return out;
+  const size = v => new TextEncoder().encode(JSON.stringify(v)).length;
+  Object.keys(PREF_SPEC).forEach(k => { if (!Object.prototype.hasOwnProperty.call(p, k)) return;
+    const v = PREF_SPEC[k](p[k]); if (v !== undefined && size(v) <= PREF_MAX.entry) out[k] = v; });
+  let all = size(out);
+  Object.keys(out).sort((a, b) => size(out[b]) - size(out[a]) || (a < b ? -1 : 1)).forEach(k => { if (all > PREF_MAX.all) { all -= size(out[k]); delete out[k]; } });
+  return out;
+}
+// This page's tracker replaces an older sync's stored copy (bootStore §17): the plan and the settings (S.pref, below)
+// are the parts that aren't reset by a sync, so the stored copy's entries are merged in first, each the newer of the
+// two by change time (an entry only one side has: kept unless the other side cleared it later), so an edit made on
+// another device since this one last saw it isn't lost (review of 4 Nov). r: the stored tracker; changes S in place.
 function planTake(r){
   if (!r || typeof r !== 'object') return;
   stampChanges();   // this device's unsaved changes get their times first
-  const ra = r.at && typeof r.at === 'object' ? r.at : {}, rp = keepPlan(r.plan, ra), sp = S.plan || {}, out = {};
-  const num = playNum;
-  new Set(Object.keys(rp).concat(Object.keys(sp))).forEach(k => {
-    const f = 'plan.' + k, tm = num(S.at[f]), tr = num(ra[f]), theirs = tr > tm || (tr === tm && !(k in sp));
-    // the newer side's value; when it has none, the entry was removed there later (unless it has no time at all)
-    const src = theirs ? rp : sp, other = theirs ? sp : rp;
-    if (k in src) out[k] = src[k]; else if (!(theirs ? tr : tm) && k in other) out[k] = other[k];
-    if (Math.max(tm, tr)) S.at[f] = Math.max(tm, tr);
-    if (theirs && tr) { seeTimes({ at: { [f]: tr } }); if (r.by && typeof r.by[f] === 'string') S.by[f] = r.by[f]; }
+  const ra = r.at && typeof r.at === 'object' ? r.at : {}, num = playNum;
+  [['plan', keepPlan], ['pref', keepPref]].forEach(([m, keep]) => {
+    const rp = keep(r[m], ra), sp = S[m] || {}, out = {};
+    new Set(Object.keys(rp).concat(Object.keys(sp))).forEach(k => {
+      const f = m + '.' + k, tm = num(S.at[f]), tr = num(ra[f]), theirs = tr > tm || (tr === tm && !(k in sp));
+      // the newer side's value; when it has none, the entry was removed there later (unless it has no time at all)
+      const src = theirs ? rp : sp, other = theirs ? sp : rp;
+      if (k in src) out[k] = src[k]; else if (!(theirs ? tr : tm) && k in other) out[k] = other[k];
+      if (Math.max(tm, tr)) S.at[f] = Math.max(tm, tr);
+      if (theirs && tr) { seeTimes({ at: { [f]: tr } }); if (r.by && typeof r.by[f] === 'string') S.by[f] = r.by[f]; }
+    });
+    S[m] = keep(out, S.at);
   });
-  S.plan = keepPlan(out, S.at); addTake(r); PREV = JSON.parse(JSON.stringify(S));
+  addTake(r); PREV = JSON.parse(JSON.stringify(S));
+  prefRemote();   // settings from the stored copy reach this device (below)
 }
 // The same for the added items (§2 S.addm), which a sync keeps too: the stored copy's entries (settled on their own
 // first: their times put back, an older page's change taken, what D&D Beyond now lists dropped) merged in entry by
@@ -127,13 +181,13 @@ function addTake(r){
     if (typeof c.by[f] === 'string') S.by[f] = c.by[f]; });
   S.addm = out; S.added = addRows(addClean(out), true); addSettle(S);
 }
-// this device's saved plan and its change times, read before the play state like the added items (none for a shared
-// sheet: the owner's comes with their tracker)
-const PLAN0 = (() => { if (VIEW) return { plan: {}, at: {} };
-  try { const s = JSON.parse(localStorage.getItem(SKEY)) || {}, plan = keepPlan(s.plan, s.at), at = {};
-    Object.keys(plan).forEach(k => { const t = s.at && +s.at['plan.' + k]; if (Number.isFinite(t) && t > 0) at['plan.' + k] = t; });
-    return { plan, at };
-  } catch (_) { return { plan: {}, at: {} }; } })();
+// this device's saved plan and settings (S.pref) and their change times, read before the play state like the added
+// items (none for a shared sheet: the owner's come with their tracker)
+const PLAN0 = (() => { if (VIEW) return { plan: {}, pref: {}, at: {} };
+  try { const s = JSON.parse(localStorage.getItem(SKEY)) || {}, plan = keepPlan(s.plan, s.at), pref = keepPref(s.pref), at = {};
+    [['plan', plan], ['pref', pref]].forEach(([m, o]) => Object.keys(o).forEach(k => { const t = s.at && +s.at[m + '.' + k]; if (Number.isFinite(t) && t > 0) at[m + '.' + k] = t; }));
+    return { plan, pref, at };
+  } catch (_) { return { plan: {}, pref: {}, at: {} }; } })();
 // Play state as D&D Beyond has it right now (the reset point).
 function freshState(){
   // dsS / dsF: death save successes and failures (0–3), only while HP is 0 (save() clears them once HP is back)
@@ -144,7 +198,7 @@ function freshState(){
     spent: {},
     hd: Object.fromEntries(D.hitDice.map(h => [h.cls, h.used])),
     hdl: Object.fromEntries(D.hitDice.map(h => [h.cls + '|@', { e: 0, n: h.used }])),   // the hit dice ledger (below)
-    coins: Object.fromEntries(COINS.map(([k]) => [k, (DATA.currency||{})[k]||0])), coinLog: [], added: addRows(ADDM0.addm, true), addm: JSON.parse(JSON.stringify(ADDM0.addm)), gear: gearFlat(GEAR), active: {}, pet: {}, plan: Object.assign({}, PLAN0.plan),
+    coins: Object.fromEntries(COINS.map(([k]) => [k, (DATA.currency||{})[k]||0])), coinLog: [], added: addRows(ADDM0.addm, true), addm: JSON.parse(JSON.stringify(ADDM0.addm)), gear: gearFlat(GEAR), active: {}, pet: {}, plan: Object.assign({}, PLAN0.plan), pref: JSON.parse(JSON.stringify(PLAN0.pref)),
     at: Object.assign({}, PLAN0.at, ADDM0.at) };   // (addm: this device's added items, with their change times: a sync keeps them, §2 ADDM0)
 }
 // this device's saved state, unless D&D Beyond was synced since (then start fresh). A shared sheet keeps nothing
@@ -278,6 +332,7 @@ function normalizeState(s){
   s.by = Object.fromEntries(Object.entries(s.by && typeof s.by === 'object' ? s.by : {}).filter(([k, v]) => typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v)));
   addSettle(s);   // the added items (§2): S.addm cleaned, an older page's change to S.added taken over, the mirror rebuilt
   s.plan = keepPlan(s.plan, s.at);   // the Grow tab's plan (above): clean, capped, plain text
+  s.pref = keepPref(s.pref);   // the player's settings (#630, above): known keys, clean values, small
   // (and no change times kept for marks of levels already reached: those are gone for good on every device)
   Object.keys(s.at).forEach(f => { const m = f.slice(0, 5) === 'plan.' && f.slice(5).match(PLAN_KEY); if (m && planReached(m)) delete s.at[f]; });
   s.gear = keepGear(s.gear);   // dropped / unequipped gear (§2): known D&D Beyond entries only, counts within 0..quantity
@@ -356,7 +411,7 @@ const dirtyAt = () => Math.max(+ls.get(DIRTY) || 0, DIRTY_MEM);
 // copies that crossed in the post settle on one result. Two phones changing the very same field: the later change wins.
 // The times come from tick(): the clock, but always later than any time seen from another device, so a change made
 // here after seeing another phone's beats it even when that phone's clock runs ahead.
-const MAP_KEYS = ['spent', 'hd', 'hdl', 'coins', 'active', 'cond', 'ctm', 'pet', 'gear', 'plan', 'addm'];   // addm: the added items, per item (§2); hdl: the hit dice ledger, per entry (above); plan: the Grow tab's plan, per entry (above); pet: companions' HP by creature id (§12c); gear: dropped / unequipped items by D&D Beyond id (§2)
+const MAP_KEYS = ['spent', 'hd', 'hdl', 'coins', 'active', 'cond', 'ctm', 'pet', 'gear', 'plan', 'pref', 'addm'];   // pref: the player's settings, per setting (#630, above); addm: the added items, per item (§2); hdl: the hit dice ledger, per entry (above); plan: the Grow tab's plan, per entry (above); pet: companions' HP by creature id (§12c); gear: dropped / unequipped items by D&D Beyond id (§2)
 // JSON with sorted keys, so two copies of the same state compare equal whichever order their keys came back in
 const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(j => [j, x[j]])) : x));
 const sameState = (a, b) => canon(a) === canon(b);
@@ -660,6 +715,7 @@ function syncedElsewhere(part, onSave){
 // settings, only the ones that belong to the device (UI_DEVICE: rolling style, roll mode, dice).
 const UI_KEY = PACK.id+'-ui-'+DATA.id;
 const UI_DEVICE = ['rolling', 'askAdv', 'rollSpeed', 'longRolls', 'tabBar', 'mode', 'bardDie', 'dice', 'diceAuto', 'dicePrompted', 'diceBySkin', 'diceOrder', 'diceGroupOrder'];
+const UI_NEW = !ls.get(UI_KEY);   // this character's first visit on this device (the seed, below)
 let ui = ls.get(UI_KEY) || (() => {
   const old = ls.get(PACK.id+'-ui'), o = { tab: PACK.tabs[0][0], mode: 'adv' };
   if (old && typeof old === 'object') Object.keys(old).forEach(k => { if (UI_DEVICE.includes(k)) o[k] = old[k]; });
@@ -667,6 +723,82 @@ let ui = ls.get(UI_KEY) || (() => {
 })();
 if (!ui || typeof ui !== 'object') ui = { tab: PACK.tabs[0][0], mode: 'adv' };
 ['trF', 'trS'].forEach(k => { if (k in ui && !Array.isArray(ui[k])) delete ui[k]; });   // filter lists from an odd saved copy
-// persist UI prefs on this device
-const saveUi = () => ls.set(UI_KEY, ui);
+// persist UI prefs on this device (and the ones that follow the player into S.pref: prefPull)
+const saveUi = () => { ls.set(UI_KEY, ui); prefPull(); };
+
+// ── Settings that follow the player (#630; S.pref, above): between S.pref and this device ──
+// prefApply puts S.pref onto the device (ui, the look, sounds, the player's own dice sets); prefPull takes what the
+// player changed here back into S.pref. PREF_READY: every section has loaded (§99): the look, sounds and dice sets
+// can only be read then. PREF_DEV: the device's values as last put there or taken (prefPull).
+let PREF_READY = false, PREF_APPLYING = false, PREF_DEV = null;
+const PREF_LAST = 'dt-pref-last';   // the settings of the character last played on this device: a new one starts from them
+// this device's current values for every setting that syncs (only those it has)
+function prefDevice(){
+  const o = {}; Object.keys(PREF_UI).forEach(k => { if (k in ui) o[k] = ui[k]; });
+  const K = window.Skin, own = K && K.who ? K.own() : null;
+  if (own) { if (own.skin) o.skin = own.skin; if (own.mode) o.theme = own.mode; if (own.dice) o.lookDice = own.dice; if (own.asked) o.asked = true; }
+  o.snd = sndPrefs();
+  const picks = [o.dice].concat(Object.values(o.diceBySkin || {}), Object.values(o.lookDice || {}));
+  o.myDice = cdLoad().filter(e => picks.includes('my-' + e.id));
+  return keepPref(o);
+}
+// After a settings change here: copy what the player changed on this device since the last apply or pull (PREF_DEV)
+// into S.pref and save (which stamps and sends it), plus any setting S.pref has no value for yet. Comparing with
+// PREF_DEV, not S.pref, keeps the engine's own choices out (a random first dice set while the page loads, a stand-in
+// for a dice set picked elsewhere but missing here): only the player's changes count.
+// fill (§99, once per load): only the settings S.pref has none for, untimed (PREV takes them too, so nothing is
+// stamped): this device's values fill gaps, but a choice made for this character on another device wins the merge.
+function prefPull(fill){
+  if (VIEW || !PREF_READY || PREF_APPLYING) return;
+  const dev = prefDevice(), was = PREF_DEV || dev, next = Object.assign({}, S.pref), ch = [];
+  Object.keys(dev).forEach(k => { if ((!(k in next) || (!fill && canon(dev[k]) !== canon(was[k]))) && canon(dev[k]) !== canon(next[k])) { next[k] = dev[k]; ch.push(k); } });
+  PREF_DEV = dev;
+  if (!ch.length) return;
+  S.pref = keepPref(next); ls.set(PREF_LAST, S.pref);
+  if (!fill) return save();
+  ch.forEach(k => { delete S.at['pref.' + k]; }); PREV.pref = JSON.parse(JSON.stringify(S.pref)); ls.set(SKEY, S);
+}
+// Puts S.pref onto this device. uiOnly: only ui (while this file loads, before the look, sounds and dice exist).
+// Returns true when ui changed (the page then redraws: prefRemote). Never on a shared sheet: the owner's settings
+// are theirs. A new look's words and dice come with the next load (§18 skinPick reloads for the same reason).
+function prefApply(uiOnly){
+  if (VIEW) return false;
+  const p = S.pref; let moved = false; PREF_APPLYING = true;
+  try {
+    // (a dice set this device doesn't have stays out of ui.dice: §6 rolls a stand-in, and the pick stays in S.pref)
+    Object.keys(PREF_UI).forEach(k => { if (k in p && canon(p[k]) !== canon(ui[k]) && !(k === 'dice' && !uiOnly && !DICE_SETS[p[k]])) { ui[k] = JSON.parse(JSON.stringify(p[k])); moved = true; } });
+    if (moved) ls.set(UI_KEY, ui);
+    if (uiOnly) return moved;
+    const K = window.Skin, own = K && K.who ? K.own() : null;
+    if (own) {
+      if ((p.skin && p.skin !== own.skin) || (p.theme && p.theme !== own.mode)) K.set(p.skin || K.skin(), p.theme || own.mode);
+      Object.keys(p.lookDice || {}).forEach(l => { if ((own.dice || {})[l] !== p.lookDice[l]) K.setDice(l, p.lookDice[l]); });
+      if (p.asked && !own.asked) K.asked();
+    }
+    if (p.snd && canon(p.snd) !== canon(sndPrefs())) { ls.set(SND_KEY, p.snd); sndP = null; }
+    prefDiceIn();
+  } finally { PREF_APPLYING = false; }
+  ls.set(PREF_LAST, p); PREF_DEV = prefDevice();
+  return moved;
+}
+// The player's own dice sets this character picked (S.pref.myDice), added to this device's list when there's room
+// (a set already here, by id, stays as the device has it; one that can't be added falls back the way any missing set
+// does). Also called by §6 just before it reads the list, so a set picked on another device is there at the first roll.
+function prefDiceIn(){
+  if (VIEW) return;
+  const have = cdLoad(), ids = new Set(have.map(e => e.id)), add = (S.pref.myDice || []).map(cdEntry).filter(e => e && !ids.has(e.id));
+  if (add.length && have.length < CD_MAX) { PREF_APPLYING = true; try { cdSave(have.concat(add).slice(0, CD_MAX)); } finally { PREF_APPLYING = false; } }
+}
+// Settings came in from another device or the stored copy: onto this device, and the page redrawn when ui changed
+function prefRemote(){
+  if (!PREF_READY || !prefApply()) return;
+  document.body.classList.toggle('longrolls', rollSpeed() === 'slow');
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+  if (typeof menuOpen !== 'undefined' && menuOpen) paintMenu();
+}
+// A character with no settings yet: a new one (its first visit here) starts from the last played character's,
+// untimed, so a choice already made for it on another device wins once the db's copy comes in. One opened here
+// before keeps this device's values (§99's prefPull(true), untimed too).
+if (!VIEW && UI_NEW && !Object.keys(S.pref).length) { S.pref = keepPref(ls.get(PREF_LAST)); PREV.pref = JSON.parse(JSON.stringify(S.pref)); }
+prefApply(true);
 

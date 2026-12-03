@@ -275,6 +275,7 @@ function takeRemote(r){
 }
 // repaint after the tracker came in from another device
 function paintRemote(){
+  prefRemote();   // the player's settings changed elsewhere: onto this device, the page redrawn (#630, §3)
   if (addedMoved() || gearMoved()) return addedChanged();   // items added, dropped or (un)equipped on another device
   paintRes(); paintCoins(); paintVitals(); try { paintChanges(); } catch(_){}
   growRemote();   // the Grow tab's plan may have changed (§11b)
