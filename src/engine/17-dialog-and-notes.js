@@ -243,7 +243,7 @@ async function bootStore(){
     // the stored copy is from an older sync than this page (another device still on the old data saved it, or it
     // was never replaced after a sync): this page's fresh tracker takes its place
     // (all but the Grow tab's plan, which outlives a sync: its newer entries are merged in first, §3 planTake)
-    if (!VIEW && typeof r.stamp === 'string' && typeof DATA.syncedAt === 'string' && r.stamp < DATA.syncedAt) { planTake(r); growRemote(); save(); if (addedMoved()) addedChanged(); return; }
+    if (!VIEW && typeof r.stamp === 'string' && typeof DATA.syncedAt === 'string' && r.stamp < DATA.syncedAt) { planTake(r); growRemote(); save(); if (addedMoved() || fxMoved()) addedChanged(); return; }
     // the stored copy is from a later full sync (another device synced the whole character since this page loaded,
     // #312): reload to the new version now, not at this page's next save, which would throw that change away.
     // Not on a page opened from the device's offline copy (window.SHEET.fromCopy): its reloads are capped by the boot
@@ -275,7 +275,7 @@ function takeRemote(r){
 }
 // repaint after the tracker came in from another device
 function paintRemote(){
-  if (addedMoved() || gearMoved()) return addedChanged();   // items added, dropped or (un)equipped on another device
+  if (addedMoved() || gearMoved() || fxMoved()) return addedChanged();   // items added, dropped or (un)equipped on another device, or their effects changed (#627)
   paintRes(); paintCoins(); paintVitals(); try { paintChanges(); } catch(_){}
   growRemote();   // the Grow tab's plan may have changed (§11b)
 }

@@ -1,0 +1,125 @@
+// Item effects you turn on yourself (#627, Menno 3 Dec: D&D Beyond applies nothing for his homebrew Harkon's Bite, so
+// "let a player add effects to an item themselves (AC, ability floors, other bonuses)", pick one of the item's options
+// (the five were-forms) and switch the form in the Conditions drawer). Engine §11 itemFxMods / fxFold / ifxSet, §1
+// derive (fxMods, set-min), §3 S.ifx (keepIfx, IFX0, mapTake), §12b the form switch, src/effects/items.json.
+// On the invented raw fixture tools/test/fixtures/raw/sage-trio.json (Odessa Brightscale, Strength 8) holding an
+// invented copy of Harkon's Bite (equipped, attuned, no modifiers), at 390 px:
+// - the data file is sound: every item has a name, options with ids, modifiers in the engine's shape;
+// - the Gear row has an Effects fold; nothing applies before a pick;
+// - picking Werewolf: Strength 15 (from 8: the floor), +1 to every save and to every skill check, AC unchanged;
+//   "Wolf form" in the Conditions drawer turns +1 AC on, with a chip under the stat tiles; off again from the drawer;
+// - unequipped (or not attuned), none of it counts; equipped again, it's back;
+// - your own effect on any item (Quarterstaff, from its tooltip's ✨ Effects): +2 AC, removed again with ×;
+// - a reload keeps it, and so does a D&D Beyond sync (the stored tracker of an older sync: freshState keeps S.ifx);
+// - junk in S.ifx is cleaned (keepIfx), and two devices' changes to two items both survive a merge (mergeState);
+// - when D&D Beyond itself has modifiers for the item, the listed effects stay off (nothing counts twice).
+// Screenshots: the effects fold and the Conditions drawer at 390 px, light and dark.
+// Run: node tools/test/item-effects.js (after node tools/build.js).
+const fs = require('fs'), path = require('path');
+const { check, withBrowser, openSheet, still, OUT, DIST } = require('./lib');
+
+// the data file on its own
+const FX = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'effects', 'items.json'), 'utf8'));
+const MOD = m => Array.isArray(m) && m.length === 3 && ['bonus', 'set-min'].includes(m[0]) && typeof m[1] === 'string' && Number.isInteger(m[2]) && Math.abs(m[2]) <= 30;
+check('src/effects/items.json: every item has a name, options with unique ids, modifiers as [type, subtype, number]', Array.isArray(FX.items) && FX.items.every(it =>
+  typeof it.match === 'string' && it.match && (it.always || []).every(MOD) && (!it.options || (it.options.length && new Set(it.options.map(o => o.id)).size === it.options.length
+    && it.options.every(o => /^[a-z0-9-]{1,30}$/.test(o.id) && o.name && (o.mods || []).every(MOD) && (o.form || []).every(MOD))))));
+
+const RAW = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'raw', 'sage-trio.json'), 'utf8'));
+const sheet = (name, ddbMods) => { const raw = JSON.parse(JSON.stringify(RAW)), d = raw.data, wand = d.inventory.find(i => i.id === 880005);
+  const it = JSON.parse(JSON.stringify(wand)); it.id = 880099; it.isAttuned = true; delete it.limitedUse;
+  it.definition = Object.assign({}, it.definition, { id: 9099, name: 'Harkon’s Bite', type: 'Wondrous item', filterType: 'Wondrous item', rarity: 'Rare', canAttune: true,
+    description: '<p>An invented copy for the tests.</p>', grantedModifiers: [] });
+  d.inventory.push(it); if (ddbMods) d.modifiers.item = ddbMods;   // (D&D Beyond sends an item's modifiers here, componentId: its definition)
+  const src = fs.readFileSync(path.join(DIST, 'trial-brute.html'), 'utf8'), re = /(<script id="trial-brute-data" type="application\/json">)[\s\S]*?(<\/script>)/;
+  const f = path.join(OUT, 'fixture-' + name + '.html'); fs.writeFileSync(f, src.replace(re, (m, a, b) => a + JSON.stringify(raw).replace(/<\//g, '<\\/') + b)); return f; };
+const F = sheet('item-effects');
+const F2 = sheet('item-effects-ddb', [{ type: 'bonus', subType: 'saving-throws', value: 1, fixedValue: 1, id: 'x1', entityId: null, componentId: 9099, componentTypeId: 1 }]);
+const nums = p => p.evaluate(() => ({ str: D.score.str, strMod: D.mod.str, ac: D.ac, saveDex: D.saves.find(s => s.a === 'dex').bonus, ath: D.skills.find(s => s.name === 'Athletics').bonus,
+  chip: !!document.querySelector('#condrow .fxchip, .fxchip') }));
+const gearTab = p => p.evaluate(() => { closeTip('now'); showTab('gear'); }).then(() => still(p));
+const fold = p => p.evaluate(() => { const f = document.querySelector('[data-panel="gear"] details.ifx[data-fx="9099"]'); if (f && !f.open) f.open = true; return !!f; });
+const act = (p, sel) => p.evaluate(sel => { const b = document.querySelector(sel); if (!b) return false; b.click(); return true; }, sel).then(async r => { await still(p); return r; });
+
+withBrowser(async browser => {
+  for (const theme of ['light', 'dark']) {
+    const p = await openSheet(browser, F, 390, theme); await gearTab(p);
+    if (theme === 'light') {
+      const n0 = await nums(p);
+      check('Harkon\'s Bite has an Effects fold; before a pick nothing applies (Strength 8)', await fold(p) && n0.str === 8, n0);
+      check('the fold offers the five were-forms', (await p.evaluate(() => [...document.querySelectorAll('details.ifx[data-fx="9099"] [data-act="ifxopt"][data-o]:not([data-o=""])')].map(b => b.textContent))).join() === 'Werebear,Wereboar,Wererat,Weretiger,Werewolf');
+      await act(p, 'details.ifx[data-fx="9099"] [data-act="ifxopt"][data-o="werewolf"]');
+      const n1 = await nums(p);
+      check('Werewolf: Strength 15 (the floor), +1 to every save, Athletics +3 from Strength and +1 for checks, AC unchanged', n1.str === 15 && n1.strMod === 2 && n1.saveDex === n0.saveDex + 1 && n1.ath === n0.ath + 4 && n1.ac === n0.ac, { n0, n1 });
+      check('the choice is in the synced play state (S.ifx), stamped for merging', await p.evaluate(() => S.ifx['9099'] && S.ifx['9099'].o === 'werewolf' && S.ifx['9099'].on === 1 && S.at['ifx.9099'] > 0));
+      await fold(p); await p.evaluate(() => document.querySelector('details.ifx[data-fx="9099"]').scrollIntoView({ block: 'center' })); await still(p);
+      await p.screenshot({ path: OUT + '/item-effects-fold-light.png' });
+      // the form, from the Conditions drawer
+      await p.evaluate(() => { window.scrollTo(0, 0); }); await act(p, '#condbtn, [data-act="condmenu"]');
+      const row = await p.evaluate(() => { const r = document.querySelector('.condm .fxformrow'); return r ? r.textContent : ''; });
+      check('the Conditions drawer has the Wolf form switch', /Wolf form/.test(row), row);
+      await act(p, '.condm .fxformrow [data-act="ifxform"]');
+      const n2 = await nums(p);
+      check('Wolf form on: +1 AC, a chip under the stat tiles', n2.ac === n0.ac + 1 && n2.chip, n2);
+      await p.screenshot({ path: OUT + '/item-effects-drawer-light.png' });
+      await act(p, '.condm .fxformrow [data-act="ifxform"]');
+      const n3 = await nums(p);
+      check('ended from the drawer: AC back, no chip', n3.ac === n0.ac && !n3.chip, n3);
+      await p.evaluate(() => closeDrawer()); await still(p);
+      // not in use: nothing counts
+      await p.evaluate(() => gearEq(880099)); await still(p);   // (as its Unequip button does)
+      const n4 = await nums(p);
+      check('unequipped: Strength 8 again, no +1', n4.str === 8 && n4.saveDex === n0.saveDex, n4);
+      await p.evaluate(() => gearEq(880099)); await still(p);
+      check('equipped again: back', (await nums(p)).str === 15);
+      // your own effect on another item, from its tooltip
+      await gearTab(p);
+      const qid = await p.evaluate(() => String(DATA.inventory.find(i => i.name === 'Quarterstaff').defId));
+      await p.evaluate(() => { const t = document.querySelector('[data-panel="gear"] .card:not(.gearfavs) .term[data-term="Quarterstaff"]'); t.scrollIntoView({ block: 'center' }); t.click(); });
+      await p.waitForSelector('.bubble [data-act="ifxshow"]');
+      await act(p, '.bubble [data-act="ifxshow"]');
+      const opened = await p.evaluate(k => { const f = document.querySelector('details.ifx[data-fx="' + k + '"]'); return !!f && f.open; }, qid);
+      check('✨ Effects in the Quarterstaff\'s tooltip opens its effects fold', opened);
+      await p.evaluate(k => { const b = document.querySelector('details.ifx[data-fx="' + k + '"] .fxadd'); b.querySelector('.fxt').value = 'ac'; b.querySelector('.fxn').value = '2'; }, qid);
+      await act(p, 'details.ifx[data-fx="' + qid + '"] [data-act="ifxadd"]');
+      check('your own +2 AC on the Quarterstaff counts', (await nums(p)).ac === n0.ac + 2);
+      // a reload with your own effect still on (review, 3 Dec: the page broke while loading)
+      await p.reload(); await p.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('#menubtn'), null, { timeout: 8000 }).catch(() => {});
+      check('a reload with your own effect on loads the sheet and keeps the +2 AC', await p.evaluate(() => typeof D !== 'undefined' && !!document.querySelector('#menubtn')) && (await nums(p)).ac === n0.ac + 2 && !p.errs.length, p.errs);
+      await gearTab(p); await p.evaluate(k => { const f = document.querySelector('details.ifx[data-fx="' + k + '"]'); if (f) f.open = true; }, qid); await still(p);
+      await act(p, 'details.ifx[data-fx="' + qid + '"] [data-act="ifxdel"]');
+      check('× removes it again', (await nums(p)).ac === n0.ac && await p.evaluate(k => !(k in S.ifx), qid));
+      // kept by a reload, and by a D&D Beyond sync (the stored tracker is from an older sync: a fresh state starts)
+      await p.reload(); await p.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('#menubtn'));
+      check('a reload keeps the pick', (await nums(p)).str === 15);
+      await p.evaluate(() => { const k = Object.keys(localStorage).find(x => { try { const v = JSON.parse(localStorage.getItem(x)); return v && v.ifx && v.stamp; } catch (_) { return false; } });
+        const v = JSON.parse(localStorage.getItem(k)); v.stamp = '2000-01-01T00:00:00Z'; v.hp = 1; localStorage.setItem(k, JSON.stringify(v)); });
+      await p.reload(); await p.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('#menubtn'));
+      const after = await p.evaluate(() => ({ stamp: S.stamp === DATA.syncedAt, hp: S.hp, ifx: S.ifx['9099'], str: D.score.str }));
+      check('a D&D Beyond sync starts the play state fresh (HP back) but keeps the item effects', after.stamp && after.hp !== 1 && after.ifx && after.ifx.o === 'werewolf' && after.str === 15, after);
+      // cleaning and merging
+      const clean = await p.evaluate(() => JSON.stringify(keepIfx({ '9099': { o: 'Were wolf<', f: 1, c: [['ac', 2], ['hp', 3], ['saves', 99], ['str', 0]] }, abc: { on: 1 }, '12': 'x', '13': { on: true, f: 1 } })));
+      check('junk in S.ifx is cleaned (keepIfx)', clean === '{"13":{"on":1},"9099":{"c":[["ac",2]]}}', clean);
+      const merged = await p.evaluate(() => { const a = JSON.parse(JSON.stringify(S)), b = JSON.parse(JSON.stringify(S));
+        a.ifx = Object.assign({}, a.ifx, { '111': { on: 1 } }); a.at['ifx.111'] = tick();
+        b.ifx = Object.assign({}, b.ifx, { '222': { c: [['ac', 1]] } }); b.at['ifx.222'] = tick();
+        const m = mergeState(a, b); return Object.keys(m.ifx).sort().join(); });
+      check('two devices\' changes to two items both survive a merge', merged === '111,222,9099', merged);
+    } else {
+      await fold(p); await act(p, 'details.ifx[data-fx="9099"] [data-act="ifxopt"][data-o="werebear"]'); await fold(p);
+      await p.evaluate(() => document.querySelector('details.ifx[data-fx="9099"]').scrollIntoView({ block: 'center' })); await still(p);
+      await p.screenshot({ path: OUT + '/item-effects-fold-dark.png' });
+      check('dark: Werebear sets Strength 19', (await nums(p)).str === 19);
+    }
+    check('no page errors (' + theme + ')', !p.errs.length, p.errs);
+    await p.close2();
+  }
+  // D&D Beyond already has modifiers for the item: the listed ones stay off
+  const q = await openSheet(browser, F2, 390, 'light'); await gearTab(q);
+  const b0 = await nums(q); await fold(q);
+  await act(q, 'details.ifx[data-fx="9099"] [data-act="ifxopt"][data-o="werewolf"]');
+  const b1 = await nums(q), note = await q.evaluate(() => !!document.querySelector('details.ifx[data-fx="9099"]') && /already applies/.test(document.querySelector('details.ifx[data-fx="9099"]').textContent));
+  check('with D&D Beyond\'s own modifiers on the item, the listed effects stay off and the fold says why', b1.str === b0.str && b1.saveDex === b0.saveDex && note, { b0, b1, note });
+  check('no page errors (D&D Beyond modifiers)', !q.errs.length, q.errs);
+  await q.close2();
+});

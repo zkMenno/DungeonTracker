@@ -97,7 +97,9 @@ function invBlock(term){
   // (☆ Pin / ★ Pinned: the item in Favourites and gifts, gearPanel; the first item of that name)
   const it = DATA.inventory.find(i => i.name === term || useKey(i.name) === n), fav = it && gearIsFav(it);
   const pin = it ? '<button type="button" class="btn small gpin'+(fav?' on':'')+'" data-act="gearfav" data-k="'+esc(gearKey(it))+'" aria-pressed="'+!!fav+'">'+(fav?'{{gear.panel.pinned}}':'{{gear.panel.pin}}')+'</button>' : '';
-  return '<div class="binv"><span>{{gear.items.youHave}} <span class="invq" data-invq="'+esc(n)+'">'+itemCountTxt(n)+'</span></span><span class="binvb">'+pin+useBtn(n,'primary rollbtn')+'</span></div>';
+  // (✨ Effects: its effects fold on the Gear tab, opened; §11 item effects, #627)
+  const fxb = it && it.defId != null && !VIEW ? '<button type="button" class="btn small" data-act="ifxshow" data-k="'+esc(String(it.defId))+'">{{gear.fx.effects}}</button>' : '';
+  return '<div class="binv"><span>{{gear.items.youHave}} <span class="invq" data-invq="'+esc(n)+'">'+itemCountTxt(n)+'</span></span><span class="binvb">'+fxb+pin+useBtn(n,'primary rollbtn')+'</span></div>';
 }
 // refresh every counter and use button on screen for one item, without a repaint
 function paintInv(n){
@@ -222,7 +224,8 @@ function gearPanel(){
     + (acts ? '<span class="gearctl">'+acts+'</span>' : '')
     + (i.added ? addedCtl(i) : '')
     // (its own line under the name and the buttons, so a short name keeps its buttons beside it; app.css "gear rows")
-    + (u ? useFold(un, u.text) : blurb ? useFold('i' + gearKey(i), blurb) : '')+'</div>';
+    + (u ? useFold(un, u.text) : blurb ? useFold('i' + gearKey(i), blurb) : '')
+    + (i.added ? '' : fxFold(i))+'</div>';   // (its effects, #627; not on items added in this app: no D&D Beyond id)
   };
   // an item in this card equipped or unequipped here: the short note that this is the tracker only (the drops have
   // theirs in the fold)
@@ -378,6 +381,103 @@ function openItemArt(n){
   document.body.appendChild(wrap); wrap.querySelector('[data-i="close"]').focus({ preventScroll: true });
 }
 if (typeof document !== 'undefined') document.addEventListener('click', e => { const z = e.target.closest && e.target.closest('button[data-zoom]'); if (z) openItemArt(z.dataset.zoom); });
+
+// ── Item effects you turn on yourself (#627) ─────────────────────────────────────────────────────────────────
+// Menno, 3 Dec: "let a player add effects to an item themselves (AC, ability floors, other bonuses), because D&D Beyond
+// doesn't apply them" (his homebrew Harkon's Bite has no modifiers). Two kinds, both kept in S.ifx (§3, synced, kept
+// by a sync): an item listed in src/effects/items.json (ITEM_FX, built in) brings its own (Harkon's Bite: +1 checks
+// and saves, a were-form's Strength floor, +1 AC while the form is on), switched on by picking; and any item can take
+// the player's own +N (AC, saves, checks or one ability score). They become modifiers in D&D Beyond's own shape
+// (DATA.fxMods, §2 mergeAdded) that derive() (§1) reads with the sheet's, so every roll, tile and the Stats tab follow,
+// and like any item's only while the item is equipped (and attuned when it needs it). When D&D Beyond already applies
+// modifiers for the item (the DM fixed it there), the list's effects stay off, so nothing counts twice; the player's
+// own still apply.
+// (function declarations, not consts: §2 mergeAdded calls itemFxMods while the page loads, before this file's consts exist)
+function fxKey(n){ return String(n || '').replace(/[’‘]/g, "'").trim().toLowerCase(); }
+function fxDef(n){ return typeof ITEM_FX === 'undefined' ? null : (ITEM_FX.items || []).find(x => fxKey(x.match) === fxKey(n)) || null; }
+// what a custom effect adds to, in D&D Beyond's words (a function: itemFxMods runs while the page loads; review, 3 Dec)
+function fxSub(t){ return { ac: 'armor-class', saves: 'saving-throws', checks: 'ability-checks', str: 'strength-score', dex: 'dexterity-score', con: 'constitution-score', int: 'intelligence-score', wis: 'wisdom-score', cha: 'charisma-score' }[t]; }
+function fxIfx(){ try { return (S && S.ifx) || {}; } catch (_) { return {}; } }   // (S doesn't exist yet while §2 first builds DATA)
+function fxDdb(i){ return (DATA.mods || []).some(m => m.src === 'item' && m.comp === i.defId); }
+function itemFxMods(){
+  const ifx = fxIfx(), out = [], seen = new Set();
+  (DATA.inventory || []).forEach(i => {
+    const k = i.defId != null ? String(i.defId) : '', e = k && !seen.has(k) && ifx[k]; if (!e) return; seen.add(k);   // (two of one item: once)
+    const add = (l, why) => (l || []).forEach(([type, sub, v]) => out.push({ type, sub, value: v, fixed: v, src: 'item', comp: i.defId, fx: why }));
+    const def = fxDef(i.name), o = def && e.o && (def.options || []).find(x => x.id === e.o);
+    if (def && (e.on || o) && !fxDdb(i)) { add(def.always, 'list'); if (o) { add(o.mods, 'list'); if (e.f) add(o.form, 'form'); } }
+    (e.c || []).forEach(([t, n]) => add([['bonus', fxSub(t), n]], 'own'));
+  });
+  return out;
+}
+// do the effects in S.ifx differ from the ones the sheet was worked out with? (a change on another device, §17 / §21)
+function fxMoved(){ return JSON.stringify(itemFxMods()) !== JSON.stringify(DATA.fxMods || []); }   // (a function: §3 asks while the page loads)
+// one modifier in plain words ("+1 to saving throws", "Strength at least 15")
+function fxWords([type, sub, v]){
+  const ab = ABIL.find(a => ABIL_SLUG[a] + '-score' === sub), name = ab ? ABIL_NAME[ab] : '';
+  if (type === 'set-min' && name) return '{{plain:gear.fx.atLeast ability='+name+' n='+v+'}}';
+  if (type !== 'bonus') return '';
+  if (sub === 'armor-class') return '{{plain:gear.fx.ac n='+sgn(v)+'}}';
+  if (sub === 'saving-throws') return '{{plain:gear.fx.saves n='+sgn(v)+'}}';
+  if (sub === 'ability-checks') return '{{plain:gear.fx.checks n='+sgn(v)+'}}';
+  return name ? '{{plain:gear.fx.score ability='+name+' n='+sgn(v)+'}}' : '';
+}
+// the item's chosen option with a beast form, if any: [item, def, option] (the Conditions drawer's switch, §12b)
+const fxForms = () => (DATA.inventory || []).filter((i, n, a) => i.defId != null && a.findIndex(x => x.defId === i.defId) === n).map(i => {
+  const e = fxIfx()[String(i.defId)], def = e && e.o && fxDef(i.name), o = def && (def.options || []).find(x => x.id === e.o);
+  return o && o.formName ? [i, def, o, !!e.f] : null; }).filter(Boolean);
+// The effects fold under a Gear row: for an item in the list, a picked one, or one the tooltip's ✨ Effects opened.
+// Open or shut is remembered for this visit (FX_OPEN, by definition id). Controls only on the owner's own sheet.
+const FX_OPEN = new Set();
+function fxFold(i){
+  const k = i.defId != null ? String(i.defId) : ''; if (!k) return '';
+  const e = fxIfx()[k] || {}, def = fxDef(i.name); if (!def && !e.c && !FX_OPEN.has(k)) return '';
+  const o = def && e.o && (def.options || []).find(x => x.id === e.o), on = !!(def && (e.on || o)), ddb = def && fxDdb(i);
+  const ctl = !VIEW, lines = [], notes = [];
+  if (def && on && !ddb) { (def.always || []).concat(o ? o.mods : []).forEach(m => lines.push(fxWords(m)));
+    if (o) (o.form || []).forEach(m => lines.push('{{plain:gear.fx.inForm form='+o.formName+' what='+fxWords(m)+'}}'));
+    if (o) notes.push(...(o.notes || [])); if (o && e.f) notes.push(...(def.formNotes || [])); }
+  (e.c || []).forEach(([t, n], x) => lines.push(fxWords(['bonus', fxSub(t), n]) + (ctl ? ' <button type="button" class="x2 fxdel" data-act="ifxdel" data-k="'+k+'" data-x="'+x+'" aria-label="{{attr:gear.fx.remove}}">×</button>' : '')));
+  const state = o ? o.name + (e.f ? ', ' + o.formName : '') : on ? '{{plain:gear.fx.on}}' : (e.c || []).length ? '{{plain:gear.fx.own}}' : '{{plain:gear.fx.off}}';
+  const pick = def && def.options ? '<div class="fxpick" role="group" aria-label="'+esc(def.pick || '')+'"><span class="eyebrow">'+esc(def.pick || '')+'</span>'
+      + def.options.map(x => '<button type="button" class="chip toggle'+(o === x ? ' on' : '')+'" data-act="ifxopt" data-k="'+k+'" data-o="'+esc(x.id)+'" aria-pressed="'+(o === x)+'"'+(ctl ? '' : ' disabled')+'>'+esc(x.name)+'</button>').join('')
+      + (o && ctl ? '<button type="button" class="chip toggle" data-act="ifxopt" data-k="'+k+'" data-o="">{{gear.fx.none}}</button>' : '') + '</div>'
+    : def && ctl ? '<p><button type="button" class="btn small" data-act="ifxon" data-k="'+k+'" aria-pressed="'+on+'">'+(on ? '{{gear.fx.turnOff}}' : '{{gear.fx.turnOn}}')+'</button></p>' : '';
+  const form = o && o.formName && ctl ? '<p class="fxform"><button type="button" class="btn small'+(e.f ? ' on' : '')+'" data-act="ifxform" data-k="'+k+'" aria-pressed="'+!!e.f+'">'+(e.f ? '{{gear.fx.formOff form='+esc(o.formName)+'}}' : '{{gear.fx.formOn form='+esc(o.formName)+'}}')+'</button> <span class="small muted">{{gear.fx.alsoInConditions}}</span></p>' : '';
+  const add = ctl && (e.c || []).length < IFX_MAX.c ? '<div class="fxadd"><select class="fxt" aria-label="{{attr:gear.fx.addTo}}">'+IFX_T.map(t => '<option value="'+t+'">'+FX_T_NAME[t]+'</option>').join('')+'</select>'
+    + '<select class="fxn" aria-label="{{attr:gear.fx.howMuch}}">'+[1, 2, 3, 4, 5, -1, -2, -3, -4, -5].map(n => '<option value="'+n+'">'+sgn(n)+'</option>').join('')+'</select>'
+    + '<button type="button" class="btn small primary" data-act="ifxadd" data-k="'+k+'">{{gear.fx.add}}</button></div>' : '';
+  const use = i.equipped && (!i.attune || i.attuned) ? '' : '<p class="small muted">{{gear.fx.onlyInUse}}</p>';
+  return '<details class="ifx" data-fx="'+k+'"'+(FX_OPEN.has(k) ? ' open' : '')+'><summary><span class="fxs">{{gear.fx.effects}}</span> <span class="small muted">'+esc(state)+'</span><span class="chev" aria-hidden="true"></span></summary>'
+    + pick + form + (ddb ? '<p class="small muted">{{gear.fx.ddbHasThem}}</p>' : '')
+    + (lines.length ? '<ul class="fxlist">'+lines.map(l => '<li>'+l.replace(/^([^<]*)/, m => esc(m))+'</li>').join('')+'</ul>' : '')
+    + (notes.length ? '<ul class="fxnotes small">'+notes.map(n => '<li>'+esc(n)+'</li>').join('')+'</ul>' : '')
+    + use + (ctl ? '<p class="eyebrow fxownh">{{gear.fx.yourOwn}}</p>' + add : '') + '</details>';
+}
+const FX_T_NAME = { ac: '{{plain:gear.fx.tAc}}', saves: '{{plain:gear.fx.tSaves}}', checks: '{{plain:gear.fx.tChecks}}', str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+if (typeof document !== 'undefined') document.addEventListener('toggle', e => { const t = e.target; if (t && t.classList && t.classList.contains('ifx')) { if (t.open) FX_OPEN.add(t.dataset.fx); else FX_OPEN.delete(t.dataset.fx); } }, true);
+// one item's effects changed (k: its definition id; fn changes a copy of its entry): saved, the numbers worked out again
+function ifxSet(k, fn){
+  if (VIEW || !/^\d{1,12}$/.test(k)) return;
+  const e = Object.assign({}, (S.ifx || {})[k]); fn(e);
+  const c = keepIfxEntry(e), m = Object.assign({}, S.ifx); if (c) m[k] = c; else delete m[k]; S.ifx = m;
+  const box = $('#hpedit'), cond = drawerKind === 'cond' && box && !box.hidden;
+  save(); FX_OPEN.add(k); addedChanged();
+  // the Conditions drawer it was switched from (the page was drawn again): open again, focus back on the switch
+  if (cond) { const b2 = $('#hpedit'); if (b2 && b2.hidden) openDrawer('cond'); else condPaint(); refocus('.condm [data-act="ifxform"][data-k="'+k+'"]', b2); }
+}
+// the buttons (§20): pick an option (again: none), effects on/off, a form on/off, add or remove your own
+function ifxAct(act, ds, el){
+  const k = ds.k;
+  if (act === 'ifxopt') return ifxSet(k, e => { if (!ds.o || e.o === ds.o) { delete e.o; delete e.f; delete e.on; } else { e.o = ds.o; e.on = 1; delete e.f; } });
+  if (act === 'ifxon') return ifxSet(k, e => { if (e.on) delete e.on; else e.on = 1; });
+  if (act === 'ifxform') return ifxSet(k, e => { if (e.f) delete e.f; else e.f = 1; });
+  if (act === 'ifxdel') return ifxSet(k, e => { e.c = (e.c || []).filter((x, n) => n !== +ds.x); });
+  if (act === 'ifxadd') { const box = el.closest('.fxadd'), t = box && box.querySelector('.fxt').value, n = box && +box.querySelector('.fxn').value;
+    return ifxSet(k, e => { e.c = (e.c || []).concat([[t, n]]); }); }
+  if (act === 'ifxshow') { FX_OPEN.add(k); closeTip('now'); render(); showTab('gear');
+    const f = document.querySelector('[data-panel="gear"] details.ifx[data-fx="'+k+'"]'); if (f) { f.scrollIntoView({ block: 'center' }); const s2 = f.querySelector('summary'); if (s2) s2.focus({ preventScroll: true }); } }
+}
 
 // ── Item tooltips ──────────────────────────────────────────────────────────────────────────────────────────
 // Every item on the Gear tab (Menno, 4 Nov: "Infernal Puzzle Box of Endless Snackage" too) opens a glossary bubble
