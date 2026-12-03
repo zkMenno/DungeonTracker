@@ -341,7 +341,7 @@ function gearFit(){
 // An item with a painting (#621, Menno 2 Dec: "Add these images to all items … let me click the image to see the higher
 // resolution version") shows it in the row as a button that opens it big (openItemArt); without one, its drawing.
 function paintItemIcons(root){
-  if (!root) gearFit();
+  if (!root && ui.tab === 'gear') gearFit();   // (the Gear rows' button layout: only while they show)
   if (typeof window.withV !== 'function') return;
   const holders = (root || document.querySelector('.panel.on') || document).querySelectorAll('.itic[data-itn]:empty'); if (!holders.length) return;
   if (!ITIC) { loadItemIcons(); return; }
@@ -351,7 +351,7 @@ function paintItemIcons(root){
     const k = h.dataset.rar || '', ring = !k && hex(e[3]), art = itemArtOf(n);   // (the ring: its own rarity first, else the list's)
     if (k || ring) { h.style.setProperty('--ir', k ? 'var(--rr-' + k + ')' : ring); h.classList.add('ring'); }
     if (art) {
-      h.classList.add('art'); h.innerHTML = '<img src="'+esc(art)+'" alt="" width="32" height="32" loading="lazy" decoding="async">';
+      h.classList.add('art'); h.innerHTML = '<img src="'+esc(art)+'" alt="" width="30" height="30" loading="lazy" decoding="async">';
       if (root) return;   // (in a list that is itself a button: the picture only)
       // a real button, so the keyboard and screen readers reach it (the holder was aria-hidden: only a drawing)
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = h.className; btn.style.cssText = h.style.cssText;

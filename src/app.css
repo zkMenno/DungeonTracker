@@ -390,11 +390,11 @@ details:is(.tip,.use)[open] > summary .foldln{position:absolute;width:1px;height
 .itic svg{width:26px;height:26px;display:block}
 /* its painting instead (#621): the token brings its own dark rim, so only the rarity ring around it; on the Gear and
    Combat tabs a button that opens it big (§11 openItemArt), 44 px to tap */
-.itic.art{width:32px;height:32px;background:none;box-shadow:none}
+.itic.art{background:none;box-shadow:none}   /* (the drawing's 30 px: a row doesn't grow when its painting comes in, which moved the page under an open tooltip) */
 .itic.art.ring{box-shadow:0 0 0 2px var(--ir)}
-.itic img{width:32px;height:32px;display:block;border-radius:50%}
+.itic img{width:30px;height:30px;display:block;border-radius:50%}
 button.itic{position:relative;border:0;padding:0;font:inherit;cursor:zoom-in;transition:transform var(--t-press) var(--ease-out);-webkit-touch-callout:none;user-select:none}
-button.itic::after{content:"";position:absolute;inset:-6px}
+button.itic::after{content:"";position:absolute;inset:-7px}
 button.itic:active{transform:scale(.94)}
 button.itic:focus-visible{outline:2px solid var(--brass);outline-offset:3px}
 @media (hover:hover) and (pointer:fine){ button.itic:hover{filter:brightness(1.08)} }
