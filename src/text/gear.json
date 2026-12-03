@@ -78,7 +78,10 @@
     "nearlyFull": "Nearly full: room for {kg} kg more.",
     "nearHolding": "Nearly full: room for {kg} kg more. A bag of holding filled past its limit bursts.",
     "overFull": "<b>Over capacity:</b> there’s more in it than it can hold. Take something out.",
-    "overHolding": "<b>Over capacity!</b> A bag of holding stuffed past its limit splits open, and everything inside is lost to the Astral Plane. Take something out now."
+    "overHolding": "<b>Over capacity!</b> A bag of holding stuffed past its limit splits open, and everything inside is lost to the Astral Plane. Take something out now.",
+    "showPicture": "Show a bigger picture of {name}",
+    "closePicture": "Close the picture",
+    "moveItem": "Move {name}: drag it, or press the up and down arrow keys"
   },
   "drop": {
     "equip": "Equip",
