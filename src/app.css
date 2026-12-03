@@ -138,12 +138,6 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
 .hbtns .btn[aria-expanded="true"]{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}
 /* the panel a tile or header button opens carries the same 2 px gold edge (Menno, 2 Dec, H11-2) */
 #hpedit,#rollbox,#restbox,#menubox{border:2px solid var(--brass)}
-/* phones: the open tile and its panel join like a folder tab (tabJoin, §18c): the tile takes the panel's colour, loses
-   its bottom edge, and its ::after bridges the gap and covers the panel's top edge under it (+3 px: the tile's 1 px bottom border, the panel's 2 px top) */
-.vitals.tabjoin .vt.tile[aria-expanded="true"]{position:relative;z-index:3;background:var(--surface);border-bottom-color:var(--surface);border-bottom-left-radius:0;border-bottom-right-radius:0;box-shadow:inset 1px 0 var(--brass),inset -1px 0 var(--brass),inset 0 1px var(--brass)}
-.vitals.tabjoin .vt.tile[aria-expanded="true"]::after{content:'';position:absolute;left:-1px;right:-1px;top:100%;height:calc(var(--tabgap,10px) + 3px);box-sizing:border-box;background:var(--surface);border:solid var(--brass);border-width:0 2px}
-#hpedit.tabl,#rollbox.tabl{border-top-left-radius:0}
-#hpedit.tabr,#rollbox.tabr{border-top-right-radius:0}
 .vt.tile .v .ico{color:var(--sea);opacity:.9}
 .iconbtn{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--raised);cursor:pointer;font-weight:700;font-size:1rem;line-height:1}
 /* the HP editor row */

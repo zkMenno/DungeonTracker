@@ -45,13 +45,13 @@ withBrowser(async browser => {
   { const p = await openSheet(browser, 'henry.html', 1280, 'light');
     const r = await p.evaluate(() => { toggleMenu(); const entry = !!document.querySelector('#menubox [data-act="fullscreen"]'); toggleMenu(); return { entry, btn: !!document.querySelector('#fsbtn').offsetParent, op: getComputedStyle(document.querySelector('#fsbtn')).opacity }; });
     check('laptop: the button in the header, no ☰ entry, and it stays visible', r.btn && !r.entry && r.op === '1', r); await p.close2(); }
-  // H11-2 (Menno, 2 Dec): a panel opened from a header tile has the open tile's 2 px gold edge; on a phone the two join
-  // like a folder tab (tabJoin, §18c): no line between them. Laptop: the panel is a window, gold edge, no tab.
+  // H11-2 (Menno, 2 Dec): a panel opened from a header tile has the open tile's 2 px gold edge. The two stay separate
+  // boxes, on phones too (Menno, 3 Dec, H12-1: "don't connect them like this"; the folder-tab join is gone).
   const tab = (p, i) => p.evaluate(i => { const t = document.querySelectorAll('.vitals .vt.tile')[i]; t.click(); return new Promise(r => setTimeout(r, 600)); }, i).then(() => p.evaluate(() => {
     const v = document.getElementById('vitals'), t = v.querySelector('.vt.tile[aria-expanded="true"]'), b = document.querySelector('#hpedit:not([hidden]),#rollbox:not([hidden])');
     const tr = t.getBoundingClientRect(), br = b.getBoundingClientRect(), cs = getComputedStyle(b), gold = getComputedStyle(t).borderTopColor;
     const hit = document.elementFromPoint(tr.left + tr.width / 2, br.top + 1);   // the panel's top edge under the tile
-    return { panel: b.id, w: cs.borderTopWidth, same: cs.borderTopColor === gold, join: v.classList.contains('tabjoin'), open: hit === t }; }));
+    return { panel: b.id, w: cs.borderTopWidth, same: cs.borderTopColor === gold, join: v.classList.contains('tabjoin') || getComputedStyle(t, '::after').content !== 'none', open: hit === t, gap: Math.round(br.top - tr.bottom) }; }));
   for (const theme of ['dark', 'light']) {
     const p = await openSheet(browser, 'henry.html', 390, theme);
     for (const [i, n] of [[0, 'Core stats'], [1, 'Armour'], [4, 'Roll']]) {
@@ -60,7 +60,7 @@ withBrowser(async browser => {
       const x = await p.evaluate(() => { const b = document.querySelector('#hpedit:not([hidden]),#rollbox:not([hidden])'), x = b && b.querySelector('.winx,.x,.x2'); if (!x) return null;
         const xr = x.getBoundingClientRect(), br = b.getBoundingClientRect(); return { right: Math.round(br.right - xr.right), top: Math.round(xr.top - br.top), shown: getComputedStyle(x).display !== 'none' && xr.width > 0 }; });
       check('390 px ' + theme + ', ' + n + ': a ✕ in the panel\'s top right corner', !!x && x.shown && x.right <= 24 && x.top <= 24, x);
-      check('390 px ' + theme + ', ' + n + ': the panel has the tile\'s 2 px gold edge and joins it like a tab (no line under the tile)', r.w === '2px' && r.same && r.join && r.open, r);
+      check('390 px ' + theme + ', ' + n + ': the panel has the tile\'s 2 px gold edge and its own top edge, not joined to the tile', r.w === '2px' && r.same && !r.join && !r.open && r.gap > 0, r);
       await p.keyboard.press('Escape'); await p.waitForTimeout(400); }
     await p.evaluate(() => document.querySelectorAll('.vitals .vt.tile')[1].click()); await p.waitForTimeout(600); await p.click('#hpedit .winx'); await p.waitForTimeout(500);
     check('390 px ' + theme + ': the ✕ closes the drawer', await p.evaluate(() => document.getElementById('hpedit').hidden));
