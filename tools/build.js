@@ -1,7 +1,7 @@
 // Builds everything in dist/ from src/, packs/, data/ and web/. Needs Node and the devDependency esbuild (npm ci):
 // the web app's JavaScript is minified with it (minifyWeb, below).
 //   dist/web/     the web app PocketBase serves: engine files, packs, items.json, and the built pages index.html,
-//                 sheet.html, try.html, legal.html, help.html, dm.html, admin.html, 404.html, signed-in.html, home-dice.js, dm-dice.js, sw.js and cms-config.yml (the rest is copied
+//                 sheet.html, try.html, legal.html, help.html, support.html, dm.html, admin.html, 404.html, signed-in.html, home-dice.js, dm-dice.js, sw.js and cms-config.yml (the rest is copied
 //                 from web/), and a brotli copy (<file>.br) of each text file of 1 KB or more (precompress, below)
 //   dist/pb_hooks/ the server hooks PocketBase runs (server/pb_hooks with their texts filled in), plus go-texts.json
 //                 (the texts server/pocketbase-main.go shows)
@@ -187,7 +187,7 @@ fs.writeFileSync(out+'/web/try.html', H(sheetFrame(TITLE(TX('common.pages.tryShe
 const SITE_FOOT = '<footer class="foot"><div class="foot-band">'
   + '<p class="foot-made"><a href="{{attr:common.footer.madeByUrl}}" target="_blank" rel="noopener">{{common.footer.madeBy}}</a></p>'
   + '<p class="foot-support"><span class="foot-why"><span>{{common.footer.supportFree}}</span> <span>{{common.footer.supportWhy}}</span></span> <a class="btn coffee" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a></p></div>'
-  + '<div class="foot-small"><p class="foot-links"><a href="#" role="button" data-feedback="bug">{{common.footer.report}}</a> <a href="/help" target="_blank" rel="noopener">{{common.footer.help}}</a> <a href="/legal">{{common.footer.legal}}</a></p>'
+  + '<div class="foot-small"><p class="foot-links"><a href="#" role="button" data-feedback="bug">{{common.footer.report}}</a> <a href="/help" target="_blank" rel="noopener">{{common.footer.help}}</a> <a href="/support">{{common.footer.support}}</a> <a href="/legal">{{common.footer.legal}}</a></p>'
   + '<p class="foot-beta"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.footer}}</p>'
   + '<p class="foot-wotc">{{common.footer.fcp}} {{common.footer.fan}}</p></div></footer>\n';
 // The top of the home page, Privacy & terms and the 404 page: a "Skip to content" link (the first thing Tab reaches,
@@ -331,6 +331,13 @@ const TRY_DIALOG = (R('src/landing.html').match(/<dialog id="try"[\s\S]*?<\/dial
 // 404.html (src/404.html): what server/pocketbase-main.go answers, with status 404, for an address that doesn't exist.
 // The same frame as Privacy & terms (top bar, dice behind, footer); not indexed.
 framePage('404.html', { title: 'common.pages.notFound', back: '', src: 'src/404.html', tail: TRY_DIALOG });
+// /support (src/support.html, #647 point 1, #650): the pledge, then the coffee button and Patreon on the right (primary).
+// While common.support.patreon is empty the Patreon button is a line saying its page opens soon.
+{ const pat = /^https:\/\//.test(TX('common.support.patreon')), patLabel = TX('common.supportPage.patreon');   // read either way, so the text counts as used
+  framePage('support.html', { title: 'common.pages.support', head: { url: '/support' }, index: true,
+    main: R('src/support.html').replace(/<!--[\s\S]*?-->\n?/, '').replace('<!--PATREON-->', (pat ? '' : '<p class="muted">{{common.supportPage.soon}}</p>\n    ')
+      + '<div class="lostbtns"><a class="btn" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a>'
+      + (pat ? ' <a class="btn primary" href="{{attr:common.support.patreon}}" target="_blank" rel="noopener">' + patLabel + '</a>' : '') + '</div>') }); }
 // ── Web app: after a Google / Apple / Discord / Twitch sign-in ──────────────────────────────────────────────────────
 // signed-in.html (src/signed-in.html + web/signed-in.js): where the sign-in pop-up (a new tab on phones) lands, instead of
 // PocketBase's dashboard page behind the password prompt (server/pocketbase-main.go). The 404 page's frame; not indexed.
@@ -483,7 +490,7 @@ function stamp(W) {
     fs.writeFileSync(path.join(W, 'home-anim.js'), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify({ '/three.min.js': map['/three.min.js'], '/home-dice.js': map['/home-dice.js'] }))); }
   // 2. the pages' tags (a file that isn't there stops the build)
   const TAG = /(<(?:script|link)\b[^>]*?\b(?:src|href)=")\/([^"?#]+\.(?:js|css))(?:\?v=[0-9a-f]*)?"/g;
-  for (const page of ['index.html', 'sheet.html', 'legal.html', 'help.html', 'try.html', '404.html', 'signed-in.html', 'dm.html', 'admin.html', 'board.html', 'map.html', 'tablet.html']) { const f = path.join(W, page);
+  for (const page of ['index.html', 'sheet.html', 'legal.html', 'help.html', 'support.html', 'try.html', '404.html', 'signed-in.html', 'dm.html', 'admin.html', 'board.html', 'map.html', 'tablet.html']) { const f = path.join(W, page);
     fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(TAG, (m, a, rel) => a + '/' + rel + '?v=' + hashOf(rel) + '"')); }
   // 3. the service worker's file list, after checking the shell is complete: each page's tags are in its groups
   const shell = f => (SHELL.find(([, re]) => re.test(f)) || [0])[0];

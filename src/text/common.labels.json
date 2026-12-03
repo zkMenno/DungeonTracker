@@ -222,7 +222,8 @@
     "signedIn": [
       "Browser tab title of the page after a Google, Apple, Discord or Twitch sign-in",
       "Followed by the page title pattern above."
-    ]
+    ],
+    "support": "Title of the Support page (/support)"
   },
   "footer": {
     "_": [
@@ -259,7 +260,8 @@
     "help": "Footer: link to the Help page",
     "legal": [
       "Footer: Privacy & terms link"
-    ]
+    ],
+    "support": "Footer: link to the Support page"
   },
   "app": {
     "_": [
@@ -332,13 +334,9 @@
       "Support page address",
       "The full https:// address of the Buy Me a Coffee page."
     ],
-    "paypal": [
-      "PayPal link",
-      "Full address, e.g. https://www.paypal.me/… Leave empty to hide the PayPal button."
-    ],
-    "revolut": [
-      "Revolut link",
-      "Full address, e.g. https://revolut.me/… Leave empty to hide the Revolut button."
+    "patreon": [
+      "Patreon page address",
+      "Full address, e.g. https://www.patreon.com/… Empty: the Support page says the Patreon page opens soon."
     ]
   },
   "donate": {
@@ -352,12 +350,10 @@
     "coffee": "Buy Me a Coffee: name",
     "coffeeSub": "Buy Me a Coffee: hint",
     "coffeeSub2": "Buy Me a Coffee: second hint line",
-    "paypal": "PayPal: name",
-    "paypalSub": "PayPal: hint",
-    "revolut": "Revolut: name",
-    "revolutSub": "Revolut: hint",
     "thanks": "Small line at the bottom",
-    "close": "Close button (for screen readers)"
+    "close": "Close button (for screen readers)",
+    "patreon": "Patreon: name",
+    "patreonSub": "Patreon: hint"
   },
   "install": {
     "_": [
@@ -393,5 +389,21 @@
     "desktop2": "Every computer: the last line (on a phone)",
     "ok": "Dialog button",
     "close": "× button (screen readers)"
+  },
+  "supportPage": {
+    "_": [
+      "Support page",
+      "The /support page: the free-forever pledge, the Patreon button and the coffee button."
+    ],
+    "eyebrow": "Small line above the title",
+    "title": "Heading",
+    "pledge": "The pledge (first paragraph)",
+    "why": "Why support (second paragraph)",
+    "perks": [
+      "What supporters get",
+      "Keep it true: comfort extras only, never a feature (the D&D Beyond email says so)."
+    ],
+    "patreon": "Patreon button",
+    "soon": "Shown instead of the Patreon button while the Patreon address is empty"
   }
 }

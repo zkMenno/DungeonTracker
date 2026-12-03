@@ -132,13 +132,14 @@
 
   // ── Support: one small dialog with every way to chip in ───────────────────────────────────────────────────
   // Any [data-donate] link (footer, home menu and coffee card, the sheet's ☰ menu) opens it; the link itself points at
-  // Buy Me a Coffee, so with scripts off (or a cmd/ctrl-click) it still works. Three big choices, each opening in a new
-  // tab: Buy Me a Coffee (card, Apple Pay, Google Pay: works for anyone), PayPal, Revolut. The addresses are texts
-  // (common.support.*), so they can be changed in the text editor; an empty one drops its button. Same card and
+  // Buy Me a Coffee, so with scripts off (or a cmd/ctrl-click) it still works. Big choices, each opening in a new tab:
+  // Patreon (monthly; hidden while common.support.patreon is empty) and Buy Me a Coffee (card, Apple Pay, Google Pay:
+  // works for anyone). PayPal and Revolut went for Patreon (#647, 3 Dec). The addresses are texts (common.support.*), so
+  // they can be changed in the text editor; an empty one drops its button, and "Pick whatever's easiest" shows only
+  // when there are two. Same card and
   // backdrop as the feedback dialog (.fbpop/.fbcard), its own .dn* classes in /feedback.css.
-  const WAYS = [['{{attr:common.support.url}}', '☕', '{{common.donate.coffee}}', '{{common.donate.coffeeSub}}', '{{common.donate.coffeeSub2}}'],
-    ['{{attr:common.support.paypal}}', '💳', '{{common.donate.paypal}}', '{{common.donate.paypalSub}}'],
-    ['{{attr:common.support.revolut}}', '⚡', '{{common.donate.revolut}}', '{{common.donate.revolutSub}}']].filter(w => /^https:\/\//.test(w[0]));
+  const WAYS = [['{{attr:common.support.patreon}}', '🛡️', '{{common.donate.patreon}}', '{{common.donate.patreonSub}}'],
+    ['{{attr:common.support.url}}', '☕', '{{common.donate.coffee}}', '{{common.donate.coffeeSub}}', '{{common.donate.coffeeSub2}}']].filter(w => /^https:\/\//.test(w[0]));
   function openDonate() {
     css(); if (document.getElementById('dnpop')) return;
     const p = document.createElement('div');
@@ -147,7 +148,7 @@
       <button type="button" class="fbx" aria-label="{{attr:common.donate.close}}">${X}</button>
       <h2 id="dntitle">{{common.donate.title}}</h2>
       <p class="fbsub">{{common.donate.text}}</p>
-      <p class="fbsub">{{common.donate.pick}}</p>
+      ${WAYS.length > 1 ? '<p class="fbsub">{{common.donate.pick}}</p>' : ''}
       <div class="dnlist">${WAYS.map(([href, e, t, sub, sub2]) => `<a class="dnway" href="${href}" target="_blank" rel="noopener"><span class="dnico" aria-hidden="true">${e}</span><span class="dntxt"><b>${t}</b><span>${sub}</span>${sub2 ? `<span>${sub2}</span>` : ''}</span><span class="dngo" aria-hidden="true">→</span></a>`).join('')}</div>
       <p class="dnthanks">{{common.donate.thanks}}</p></div>`;
     const close = window.popup(p);   // Tab stays inside, Escape closes, focus goes back on close

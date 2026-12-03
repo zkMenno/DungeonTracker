@@ -108,7 +108,8 @@
     "skip": "Skip to content",
     "navLabel": "Site",
     "notFound": "Page not found",
-    "signedIn": "Back from sign-in"
+    "signedIn": "Back from sign-in",
+    "support": "Support Dungeon Tracker"
   },
   "footer": {
     "madeBy": "Made with 🎲 by a fellow player",
@@ -120,7 +121,8 @@
     "fan": "Dungeon Tracker is not affiliated with Wizards of the Coast or D&D Beyond.",
     "report": "🐞 Report a bug or share an idea",
     "help": "Help",
-    "legal": "Privacy & Terms"
+    "legal": "Privacy & Terms",
+    "support": "Support"
   },
   "app": {
     "name": "Dungeon Tracker",
@@ -152,20 +154,17 @@
   },
   "support": {
     "url": "https://buymeacoffee.com/zkmenno",
-    "paypal": "https://www.paypal.me/mennovginkel",
-    "revolut": "https://revolut.me/mennovg"
+    "patreon": ""
   },
   "donate": {
     "title": "Support Dungeon Tracker",
     "text": "This app is free and open source, with no ads. Any amount helps keep the server running.",
     "pick": "Pick whatever’s easiest:",
+    "patreon": "Patreon",
+    "patreonSub": "Monthly, with a thank-you",
     "coffee": "Buy Me a Coffee",
     "coffeeSub": "Card, Apple Pay or Google Pay",
     "coffeeSub2": "No account needed",
-    "paypal": "PayPal",
-    "paypalSub": "With your PayPal account",
-    "revolut": "Revolut",
-    "revolutSub": "Instant if you have Revolut",
     "thanks": "Thank you, it really helps! 🎲",
     "close": "Close"
   },
@@ -199,5 +198,14 @@
     "desktop2": "On a phone it’s the browser’s Share or ⋮ menu → <b>Add to Home Screen</b>.",
     "ok": "Got it",
     "close": "Close"
+  },
+  "supportPage": {
+    "eyebrow": "Free, every feature",
+    "title": "Support Dungeon Tracker",
+    "pledge": "Dungeon Tracker is free, with every feature, for everyone. That won’t change.",
+    "why": "There are no ads and no paywall, and the code is open source. Supporters pay for the server.",
+    "perks": "As a thank-you, supporters get comfort extras such as more map storage and a supporter badge, never a feature.",
+    "patreon": "Support on Patreon",
+    "soon": "The Patreon page opens soon. Until then, a coffee helps just as much."
   }
 }
