@@ -6,7 +6,7 @@
 // Defines: VIEW, SKEY, playNum, S, save, keepLocal, deviceFull, playToast, resClamp, coinsSettle, spentCap, PLAY_BYTES, playBytes, playFits, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
 //   stampChanges, pushPlay, PLAY_TRIES, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
 //   character), PREF_MAX, PREF_UI, PREF_SPEC, keepPref, PREF_READY, prefPull, prefApply, prefDiceIn,
-//   prefRemote (the settings that follow the player, S.pref, #630), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, PLAN_MAX, keepPlan, planAb, planAbAdd, planRoom, planTake, PLAN0, freshState, normalizeState,
+//   prefYield, prefRemote (the settings that follow the player, S.pref, #630), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, PLAN_MAX, keepPlan, planAb, planAbAdd, planRoom, planTake, PLAN0, freshState, normalizeState,
 //   hdTo, hdRest (spending and resting hit dice: the ledger S.hdl, spec below), addTake (an older sync's added items, §2 S.addm).
 // Uses (settings, at run time): Skin (web/sw-register.js), sndPrefs, SND_KEY, sndP (§6d), cdLoad, cdEntry, cdSave,
 //   CD_MAX (§6), rollSpeed (§5), render (§13), paintMenu, menuOpen (§18).
@@ -154,7 +154,8 @@ function planTake(r){
   [['plan', keepPlan], ['pref', keepPref]].forEach(([m, keep]) => {
     const rp = keep(r[m], ra), sp = S[m] || {}, out = {};
     new Set(Object.keys(rp).concat(Object.keys(sp))).forEach(k => {
-      const f = m + '.' + k, tm = num(S.at[f]), tr = num(ra[f]), theirs = tr > tm || (tr === tm && !(k in sp));
+      // (a setting neither side ever changed, both untimed: the stored copy's, prefYield)
+      const f = m + '.' + k, tm = num(S.at[f]), tr = num(ra[f]), theirs = tr > tm || (tr === tm && (!(k in sp) || (m === 'pref' && !tm && k in rp)));
       // the newer side's value; when it has none, the entry was removed there later (unless it has no time at all)
       const src = theirs ? rp : sp, other = theirs ? sp : rp;
       if (k in src) out[k] = src[k]; else if (!(theirs ? tr : tm) && k in other) out[k] = other[k];
@@ -788,6 +789,19 @@ function prefDiceIn(){
   if (VIEW) return;
   const have = cdLoad(), ids = new Set(have.map(e => e.id)), add = (S.pref.myDice || []).map(cdEntry).filter(e => e && !ids.has(e.id));
   if (add.length && have.length < CD_MAX) { PREF_APPLYING = true; try { cdSave(have.concat(add).slice(0, CD_MAX)); } finally { PREF_APPLYING = false; } }
+}
+// Before a stored copy r is merged in (§17 takeRemote): a setting with no change time here (filled from this device or
+// from the last played character as the page loaded, never changed by the player) gives way to r's value. Two untimed
+// sides would otherwise tie, and the tie rule (mergeState: the larger value as text) would pick by the alphabet: the
+// second device to open an existing character would overwrite the first one's look everywhere (independent review,
+// 3 Dec). So the copy stored first stands until someone changes a setting. PREV takes it too: nothing is stamped.
+// Returns true when a setting moved (the caller puts it onto the device).
+function prefYield(r){
+  if (VIEW || !r || !r.pref || typeof r.pref !== 'object') return;
+  const rp = keepPref(r.pref); let moved = false;
+  Object.keys(rp).forEach(k => { if (!S.at['pref.' + k] && canon(rp[k]) !== canon(S.pref[k])) { S.pref[k] = rp[k]; moved = true; } });
+  if (moved) { S.pref = keepPref(S.pref); PREV.pref = JSON.parse(JSON.stringify(S.pref)); }
+  return moved;
 }
 // Settings came in from another device or the stored copy: onto this device, and the page redrawn when ui changed
 function prefRemote(){

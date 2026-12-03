@@ -1,6 +1,8 @@
 // Settings follow you (#630) through the real server: two phones signed in as one player on one sheet, then a third
 // that opens it for the first time. The settings live in the character's play record (S.pref, src/engine/03-play-state.js),
 // so this checks they really travel: saved by one phone, merged on the server, shown by the other.
+//   • settings neither phone ever changed (each filled from its own last played character): the first stored copy's
+//     stand on both, not whichever sorts later
 //   • phone A changes how dice roll and the card order, phone B "ask about advantage": after both saved, each has both
 //   • the same setting on both, B later: both end with B's
 //   • a dice set picked on A is the one B rolls
@@ -14,17 +16,26 @@ const B = watch.B, { ok } = watch;
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const view = { width: 390, height: 844 }, EMAIL = 'prefs' + Date.now() + '@example.test';
   const A = await watch.make(b, EMAIL, view);
+  // each phone's own "last played" settings, so the character's first open fills in different, untimed values
+  const LAST = 'dt-pref-last', seedA = { rolling: 'auto', qrSort: 'high' }, seedB = { rolling: 'throw', qrSort: 'low' };
+  await A.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [LAST, seedA]);
   await watch.addChar(A, 'https://www.dndbeyond.com/characters/900000002'); const SHEET = A.url();
   const nudge = pg => pg.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); });
   const ready = pg => pg.waitForFunction(() => typeof PREF_READY !== 'undefined' && PREF_READY && !!DB);
   // another device: a fresh browser context, signed in with the same account, on the same sheet
-  const device = async () => { const c = await b.newContext({ viewport: view, colorScheme: 'dark', reducedMotion: 'reduce' }), pg = await c.newPage();
+  const device = async seed => { const c = await b.newContext({ viewport: view, colorScheme: 'dark', reducedMotion: 'reduce' });
+    if (seed) await c.addInitScript(([k, v]) => { if (!localStorage.getItem('dt-seeded')) { localStorage.setItem(k, JSON.stringify(v)); localStorage.setItem('dt-seeded', '1'); } }, [LAST, seed]);
+    const pg = await c.newPage();
     pg.setDefaultTimeout(30000); pg.errs = []; watch(pg, pg.errs); pg.c = c;
     await pg.goto(B + '/#signin'); await pg.fill('input[name=email]', EMAIL); await pg.evaluate(() => { document.querySelector('.pwbox').open = true; });
     await pg.fill('input[name=password]', watch.PW); await pg.click('button[value=in]'); await pg.waitForSelector('#mine .ch');
     await pg.goto(SHEET); await pg.waitForSelector('#vitals'); await ready(pg); await nudge(pg); return pg; };
   await ready(A); await nudge(A); await watch.saved(A);
-  const P = await device();
+  const P = await device(seedB);
+  // ── neither phone ever changed these: the copy stored first (A's) stands on both, not the alphabet's pick ──
+  ok('settings nobody changed: the first stored copy\'s stand on the second phone (not "throw" and "low" by the alphabet)',
+    await watch.until(P, () => ui.rolling === 'auto' && ui.qrSort === 'high', null, 15000), await P.evaluate(() => ({ rolling: ui.rolling, qrSort: ui.qrSort, pref: S.pref })));
+  ok('…and on the first phone', await A.evaluate(() => ui.rolling === 'auto' && ui.qrSort === 'high'));
 
   // ── different settings on each phone ──
   await A.evaluate(() => { ui.rolling = 'throw'; saveUi(); ui.secOrder = Object.assign({}, ui.secOrder, { combat: ['Attacks'] }); saveUi(); ui.tabBar = 'bottom'; saveUi(); });

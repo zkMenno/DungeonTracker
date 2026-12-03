@@ -1,7 +1,8 @@
 // Settings follow you (#630): a player's settings live in the character's synced play record (S.pref, §3), merged
 // entry by entry like S.plan, kept by a D&D Beyond sync. Why: Menno, 3 Dec: the look, dice, sounds, ☰ settings and
 // every reorder and pin should be the same on every device; screen-size things stay on the device.
-//   • two devices change different settings: both survive (either way round); the same setting: the later change wins
+//   • two devices change different settings: both survive (either way round); the same setting: the later change wins;
+//     a setting neither side ever changed: the stored copy's stands (not the alphabet's pick)
 //   • a change made here is stamped and lands in S.pref; another device's change (takeRemote) reaches ui and the page
 //   • screen-size keys (the tab bar, the open tab) stay on the device and are dropped if they arrive from elsewhere
 //   • a D&D Beyond sync (a new syncedAt) keeps them, with their change times
@@ -39,6 +40,19 @@ withBrowser(async browser => {
   check('two devices change different settings: both survive, the same either way round',
     merged.m1.secOrder && merged.m1.secOrder.combat.join() === 'Attacks,Spells' && merged.m1.askAdv === true && merged.same, merged);
   check('two devices change the same setting: the later change wins', merged.m1.qrSort === 'low', merged);
+
+  // ── neither side ever changed a setting (both filled in as the pages loaded): the stored copy's stands, whichever way
+  //    the alphabet would go (independent review, 3 Dec: "throw" beat "auto" on every device) ──
+  const yieldTo = await p.evaluate(() => {
+    const out = {}, keep = JSON.parse(JSON.stringify(S));
+    for (const [mine, theirs] of [['throw', 'auto'], ['auto', 'throw']]) {
+      S = JSON.parse(JSON.stringify(keep)); S.pref.qrSort = mine; delete S.at['pref.qrSort']; PREV = JSON.parse(JSON.stringify(S));
+      const r = JSON.parse(JSON.stringify(S)); r.pref.qrSort = theirs; delete r.at['pref.qrSort'];
+      takeRemote(r); out[mine] = S.pref.qrSort + '/' + ui.qrSort;
+    }
+    S = keep; PREV = JSON.parse(JSON.stringify(S)); ui.qrSort = S.pref.qrSort; return out;
+  });
+  check('a setting nobody changed on either side: the stored copy\'s value stands, on the page too, either way round', yieldTo.throw === 'auto/auto' && yieldTo.auto === 'throw/throw', yieldTo);
 
   // ── another device's change arrives (takeRemote): ui follows, a device-only key from there is dropped ──
   const remote = await p.evaluate(() => {
