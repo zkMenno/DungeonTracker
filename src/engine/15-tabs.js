@@ -98,8 +98,9 @@ function goTab(k, dir){
 // The neighbouring tab key in direction dir (-1 / 1), wrapping round at the ends.
 const wrapTab = (dir) => { const v = visTabs(), i = v.indexOf(ui.tab); return v[(i + dir + v.length) % v.length]; };
 // Step one tab back or forward (‹ › buttons, arrow keys); bumps instead when there is nowhere to go (one tab only).
-// instant (the arrow keys): switch with no slide or bump, since key presses never animate (DESIGN.md §3).
-function stepTab(dir, instant){ const k = wrapTab(dir);
+// instant (the arrow keys, or ‹ › pressed with Enter or Space: keyNow, #151): switch with no slide or bump, since key
+// presses never animate (DESIGN.md §3).
+function stepTab(dir, instant){ const k = wrapTab(dir); instant = instant || keyNow;
   if (instant) { if (k && k !== ui.tab && !animating) { const onTab = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#tabs'));
     closeTip(); showTab(k); keepPanesInView();
     // focus follows the selected tab when it was on the tab bar, so the next arrow or Enter acts on it (#108, sweep #67 item 12)

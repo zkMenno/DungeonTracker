@@ -71,6 +71,7 @@
     { "files": ["server/account_export.go"], "tests": ["e2e-export", "go-portrait"] },
     { "files": ["server/campaign_image*.go", "web/dm-campimg.js", "web/index.js"], "tests": ["go-portrait", "e2e-campimg", "boardquotatest", "e2e-campaigns", "e2e-dmtabs"] },
     { "files": ["web/index.js"], "tests": ["e2e-verify", "e2e-look", "e2e-home320", "e2e-privseat", "e2e-verifyparty"] },
+    { "files": ["src/engine/15-tabs.js", "src/engine/05-action-animations.js", "src/engine/12-header.js", "src/app.css"], "tests": ["motion-review"], "_why": "the motion review's removals (#151)" },
     { "files": ["server/public_read*.go", "web/robots.txt", "tools/test/web/publicsharetest.py", "tools/test/web/e2e-publicsheet.js"], "tests": ["publicsharetest", "e2e-publicsheet", "go-portrait", "limits", "e2e-accountux", "e2e-shared"] },
     { "files": ["server/portrait*.go", "server/foe_pics.go"], "tests": ["go-portrait", "portraittest", "foepicstest", "boardquotatest", "e2e-portrait", "e2e-foepic"] },
     { "files": ["server/rules_text*.go", "server/pb_hooks/srd_names.json", "tools/srd-names.js"], "tests": ["go-portrait", "ownertexttest", "expandtest", "e2e-shared", "e2e-copy", "e2e-party"] },
