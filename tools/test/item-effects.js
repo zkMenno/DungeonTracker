@@ -83,6 +83,10 @@ withBrowser(async browser => {
       await p.evaluate(k => { const b = document.querySelector('details.ifx[data-fx="' + k + '"] .fxadd'); b.querySelector('.fxt').value = 'ac'; b.querySelector('.fxn').value = '2'; }, qid);
       await act(p, 'details.ifx[data-fx="' + qid + '"] [data-act="ifxadd"]');
       check('your own +2 AC on the Quarterstaff counts', (await nums(p)).ac === n0.ac + 2);
+      // a reload with your own effect still on (review, 3 Dec: the page broke while loading)
+      await p.reload(); await p.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('#menubtn'), null, { timeout: 8000 }).catch(() => {});
+      check('a reload with your own effect on loads the sheet and keeps the +2 AC', await p.evaluate(() => typeof D !== 'undefined' && !!document.querySelector('#menubtn')) && (await nums(p)).ac === n0.ac + 2 && !p.errs.length, p.errs);
+      await gearTab(p); await p.evaluate(k => { const f = document.querySelector('details.ifx[data-fx="' + k + '"]'); if (f) f.open = true; }, qid); await still(p);
       await act(p, 'details.ifx[data-fx="' + qid + '"] [data-act="ifxdel"]');
       check('× removes it again', (await nums(p)).ac === n0.ac && await p.evaluate(k => !(k in S.ifx), qid));
       // kept by a reload, and by a D&D Beyond sync (the stored tracker is from an older sync: a fresh state starts)

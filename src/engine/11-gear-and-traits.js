@@ -395,7 +395,8 @@ if (typeof document !== 'undefined') document.addEventListener('click', e => { c
 // (function declarations, not consts: §2 mergeAdded calls itemFxMods while the page loads, before this file's consts exist)
 function fxKey(n){ return String(n || '').replace(/[’‘]/g, "'").trim().toLowerCase(); }
 function fxDef(n){ return typeof ITEM_FX === 'undefined' ? null : (ITEM_FX.items || []).find(x => fxKey(x.match) === fxKey(n)) || null; }
-const FX_SUB = { ac: 'armor-class', saves: 'saving-throws', checks: 'ability-checks', str: 'strength-score', dex: 'dexterity-score', con: 'constitution-score', int: 'intelligence-score', wis: 'wisdom-score', cha: 'charisma-score' };
+// what a custom effect adds to, in D&D Beyond's words (a function: itemFxMods runs while the page loads; review, 3 Dec)
+function fxSub(t){ return { ac: 'armor-class', saves: 'saving-throws', checks: 'ability-checks', str: 'strength-score', dex: 'dexterity-score', con: 'constitution-score', int: 'intelligence-score', wis: 'wisdom-score', cha: 'charisma-score' }[t]; }
 function fxIfx(){ try { return (S && S.ifx) || {}; } catch (_) { return {}; } }   // (S doesn't exist yet while §2 first builds DATA)
 function fxDdb(i){ return (DATA.mods || []).some(m => m.src === 'item' && m.comp === i.defId); }
 function itemFxMods(){
@@ -405,7 +406,7 @@ function itemFxMods(){
     const add = (l, why) => (l || []).forEach(([type, sub, v]) => out.push({ type, sub, value: v, fixed: v, src: 'item', comp: i.defId, fx: why }));
     const def = fxDef(i.name), o = def && e.o && (def.options || []).find(x => x.id === e.o);
     if (def && (e.on || o) && !fxDdb(i)) { add(def.always, 'list'); if (o) { add(o.mods, 'list'); if (e.f) add(o.form, 'form'); } }
-    (e.c || []).forEach(([t, n]) => add([['bonus', FX_SUB[t], n]], 'own'));
+    (e.c || []).forEach(([t, n]) => add([['bonus', fxSub(t), n]], 'own'));
   });
   return out;
 }
@@ -436,7 +437,7 @@ function fxFold(i){
   if (def && on && !ddb) { (def.always || []).concat(o ? o.mods : []).forEach(m => lines.push(fxWords(m)));
     if (o) (o.form || []).forEach(m => lines.push('{{plain:gear.fx.inForm form='+o.formName+' what='+fxWords(m)+'}}'));
     if (o) notes.push(...(o.notes || [])); if (o && e.f) notes.push(...(def.formNotes || [])); }
-  (e.c || []).forEach(([t, n], x) => lines.push(fxWords(['bonus', FX_SUB[t], n]) + (ctl ? ' <button type="button" class="x2 fxdel" data-act="ifxdel" data-k="'+k+'" data-x="'+x+'" aria-label="{{attr:gear.fx.remove}}">×</button>' : '')));
+  (e.c || []).forEach(([t, n], x) => lines.push(fxWords(['bonus', fxSub(t), n]) + (ctl ? ' <button type="button" class="x2 fxdel" data-act="ifxdel" data-k="'+k+'" data-x="'+x+'" aria-label="{{attr:gear.fx.remove}}">×</button>' : '')));
   const state = o ? o.name + (e.f ? ', ' + o.formName : '') : on ? '{{plain:gear.fx.on}}' : (e.c || []).length ? '{{plain:gear.fx.own}}' : '{{plain:gear.fx.off}}';
   const pick = def && def.options ? '<div class="fxpick" role="group" aria-label="'+esc(def.pick || '')+'"><span class="eyebrow">'+esc(def.pick || '')+'</span>'
       + def.options.map(x => '<button type="button" class="chip toggle'+(o === x ? ' on' : '')+'" data-act="ifxopt" data-k="'+k+'" data-o="'+esc(x.id)+'" aria-pressed="'+(o === x)+'"'+(ctl ? '' : ' disabled')+'>'+esc(x.name)+'</button>').join('')
