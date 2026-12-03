@@ -93,6 +93,22 @@ const B = watch.B;
   });
   ok('#146: pruning drops an old copy\'s -part, -syncsec and dt-sync- keys too, keeps its -surge- table (only a sync brings it back) and the newest\'s keys', pr2.old === 1 && pr2.oldSurge && pr2.new === 5, pr2);
   ok('#146: …a character with unsent changes keeps them all, and pruning never drops a queued note', pr2.dirty === 6 && pr2.queues.length === 3, pr2);
+  // #624: a copy whose sheet is open in another tab is never pruned (that tab works from it); once that tab is gone,
+  // it prunes as usual
+  const tab2 = await p.context().newPage(); await tab2.goto(B + '/help'); await tab2.evaluate(() => window.sheetCache.hold('tabheld'));
+  const mkTabs = () => p.evaluate(() => {
+    const mk = (id, at) => { localStorage.setItem('sheet-cache-' + id, JSON.stringify({ id, ddb_id: 0, owner: 'x' }));
+      const l = JSON.parse(localStorage.getItem('sheet-cache-lru') || '{}'); l[id] = at; localStorage.setItem('sheet-cache-lru', JSON.stringify(l)); };
+    Object.keys(localStorage).filter(k => /^sheet-cache-/.test(k)).forEach(k => localStorage.removeItem(k));
+    mk('tabnew', 3000); mk('tabheld', 1000); mk('tabother', 2000);
+  });
+  const pruned = () => p.evaluate(() => { window.sheetCache.prune(1); return Object.keys(localStorage).filter(k => /^sheet-cache-tab/.test(k)).map(k => k.slice(12)).sort().join(); });
+  await mkTabs(); await watch.until(p, () => window.sheetCache.held('tabheld'), null, 10000);   // (the other tab's "open" arrives over BroadcastChannel)
+  const withTab = await pruned();
+  await tab2.goto('about:blank'); await watch.until(p, () => !window.sheetCache.held('tabheld'), null, 10000); await tab2.close();   // pagehide: "closed"
+  await mkTabs(); const afterTab = await pruned();
+  ok('#624: pruning keeps the copy of a sheet open in another tab (and the newest), drops the rest', withTab === 'tabheld,tabnew', withTab);
+  ok('#624: …once that tab is gone, its copy prunes as usual', afterTab === 'tabnew', afterTab);
 
   // ── Looks: only the 50 most recent characters ──
   await p.evaluate(() => { for (let i = 0; i < 60; i++) localStorage.setItem('dt-look-' + (5000 + i), JSON.stringify({ mode: 'dark', at: 1000 + i })); });
