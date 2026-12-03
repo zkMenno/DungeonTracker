@@ -187,7 +187,7 @@ fs.writeFileSync(out+'/web/try.html', H(sheetFrame(TITLE(TX('common.pages.tryShe
 const SITE_FOOT = '<footer class="foot"><div class="foot-band">'
   + '<p class="foot-made"><a href="{{attr:common.footer.madeByUrl}}" target="_blank" rel="noopener">{{common.footer.madeBy}}</a></p>'
   + '<p class="foot-support"><span class="foot-why"><span>{{common.footer.supportFree}}</span> <span>{{common.footer.supportWhy}}</span></span> <a class="btn coffee" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a></p></div>'
-  + '<div class="foot-small"><p class="foot-links"><a href="#" role="button" data-feedback="bug">{{common.footer.report}}</a> <a href="/help" target="_blank" rel="noopener">{{common.footer.help}}</a> <a href="/support">{{common.footer.support}}</a> <a href="/legal">{{common.footer.legal}}</a></p>'
+  + '<div class="foot-small"><p class="foot-links"><a href="#" role="button" data-feedback="bug">{{common.footer.report}}</a> <a href="/help" target="_blank" rel="noopener">{{common.footer.help}}</a> <a href="/support">{{common.footer.support}}</a> <a href="/legal">{{common.footer.legal}}</a> <a href="/agents">{{agents.page.plainLink}}</a></p>'
   + '<p class="foot-beta"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.footer}}</p>'
   + '<p class="foot-wotc">{{common.footer.fcp}} {{common.footer.fan}}</p></div></footer>\n';
 // The top of the home page, Privacy & terms and the 404 page: a "Skip to content" link (the first thing Tab reaches,
@@ -237,13 +237,26 @@ function faqData() {
     acceptedAnswer: { '@type': 'Answer', text: plain('landing.faq.' + q + 'A') } })) };
   return '<script type="application/ld+json">' + JSON.stringify(data).replace(/</g, '\\u003c') + '</script>\n';
 }
+// The site as schema.org data (SoftwareApplication and Organization) for the front page and /agents (#650): a data
+// block, never run, so the CSP doesn't apply; "<" written as \u003c so no text can close it. A function so the front
+// page, built above the plain-text pages, can use it.
+function appLd() {
+  const SITE_URL = 'https://dungeontracker.com', desc = TX('agents.page.description').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  return '<script type="application/ld+json">' + JSON.stringify({ '@context': 'https://schema.org', '@graph': [
+    { '@type': 'SoftwareApplication', name: 'Dungeon Tracker', url: SITE_URL + '/', applicationCategory: 'GameApplication', operatingSystem: 'Web browser',
+      description: desc, isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
+      license: 'https://www.gnu.org/licenses/agpl-3.0.html', publisher: { '@id': SITE_URL + '/#org' } },
+    { '@type': 'Organization', '@id': SITE_URL + '/#org', name: 'Dungeon Tracker', url: SITE_URL + '/', logo: SITE_URL + '/icon-512.png',
+      email: 'privacy@dungeontracker.com', sameAs: ['https://github.com/zkMenno/DungeonTracker'] }] }).replace(/</g, '\\u003c') + '</script>\n';
+}
 // Home: the public front page (src/landing.html, signed out) and the app's own screens (#main, drawn by web/index.js),
 // with the questions as structured data (faqData).
 fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title: TX('common.pages.shareTitle'), url: '/' })
+  + '<link rel="alternate" type="text/markdown" href="/index.md">'   // the plain-text version (#650)
   + '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/landing.css">\n'   // landing.css: the front page's own (#533)
   + TOPBAR('')
   + R('src/landing.html').replace('<!--WORDMARK-->', WORDMARK('wm-stack')) + '\n<p id="msg" class="msg" role="status"></p><main id="main"></main>\n'
-  + SITE_FOOT + faqData()
+  + SITE_FOOT + faqData() + appLd()
   + '<script src="/pocketbase.umd.js"></script>\n<script src="/index.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'index.html (src/landing.html, tools/build.js)'));
 // ── Web app: front-page dice ───────────────────────────────────────────────────────────────────────────────
 // Front page dice (web/home-anim.js) and the DM screen's dice (web/dm-3d.js): the sheet's own 3D dice
@@ -338,6 +351,57 @@ framePage('404.html', { title: 'common.pages.notFound', back: '', src: 'src/404.
     main: R('src/support.html').replace(/<!--[\s\S]*?-->\n?/, '').replace('<!--PATREON-->', (pat ? '' : '<p class="muted">{{common.supportPage.soon}}</p>\n    ')
       + '<div class="lostbtns"><a class="btn" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a>'
       + (pat ? ' <a class="btn primary" href="{{attr:common.support.patreon}}" target="_blank" rel="noopener">' + patLabel + '</a>' : '') + '</div>') }); }
+// ── Web app: the plain-text pages (#650, project doc claude/agent-landing-spec.md) ──────────────────────────
+// One source, src/text/agents.json (the text editor's "Plain-text pages"), makes: /agents (plain HTML, no scripts,
+// under 30 KB), /agents.md and /index.md (the same text as markdown), /faq (the questions and how-tos in the site's
+// own frame, with FAQPage data) and /llms.txt. A section's keys pick its shape: h the heading, p1… paragraphs, li1…
+// a list, *Q/*A question and answer, phoneH/dmH a how-to and its numbered steps. The build stops if /agents says
+// anything the source doesn't hold (the facts check below) or grows past 30 KB. Nothing here is addressed to an AI.
+(() => {
+  const t = TEXTS.agents.data, html = k => textErr(() => TEXT.fillOne(TEXTS, 'agents.' + k, 'html', {}, USED));
+  const plain = k => html(k).replace(/<[^>]*>/g, '').replace(/ |&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const link = s => s.replace(/https:\/\/[^\s<]+[^\s<.,)]|[\w.+-]+@dungeontracker\.com/g, u => '<a href="' + (u.includes('@') ? 'mailto:' : '') + u + '">' + u + '</a>');
+  const SITE_URL = 'https://dungeontracker.com', ORDER = ['what', 'who', 'notFit', 'today', 'start', 'compare', 'price', 'privacy', 'howto', 'faq', 'contact'];
+  const STEPS = new Set(['start']);   // numbered lists
+  const keys = (s, re) => Object.keys(t[s]).filter(k => re.test(k));
+  const faqs = keys('faq', /Q$/).map(q => q.slice(0, -1));
+  // each section as [kind, ...] blocks: ['h2', text], ['p', text], ['ul'|'ol', [texts]], ['h3', text]; text keys only
+  const blocks = s => { const b = [['h2', s + '.h']];
+    if (s === 'faq') faqs.forEach(q => b.push(['h3', s + '.' + q + 'Q'], ['p', s + '.' + q + 'A']));
+    else if (s === 'howto') ['phone', 'dm'].forEach(w => b.push(['h3', s + '.' + w + 'H'], ['ol', keys(s, new RegExp('^' + w + '\\d$')).map(k => s + '.' + k)]));
+    else { keys(s, /^p\d$/).forEach(k => b.push(['p', s + '.' + k])); const li = keys(s, /^li\d$/).map(k => s + '.' + k); if (li.length) b.push([STEPS.has(s) ? 'ol' : 'ul', li]); }
+    return b; };
+  const updated = t.page.updated;
+  const faqLd = { '@type': 'FAQPage', mainEntity: faqs.map(q => ({ '@type': 'Question', name: plain('faq.' + q + 'Q'), acceptedAnswer: { '@type': 'Answer', text: plain('faq.' + q + 'A') } })) };
+  // HTML of the given sections (h2/h3 levels shifted by lift: /faq drops the section heading)
+  const body = (secs, skipH2) => secs.flatMap(blocks).filter(([k]) => !(skipH2 && k === 'h2')).map(([k, v]) => k === 'ul' || k === 'ol'
+    ? '<' + k + '>' + v.map(x => '<li>' + link(html(x)) + '</li>').join('') + '</' + k + '>' : '<' + k + '>' + link(html(v)) + '</' + k + '>').join('\n');
+  const md = '# ' + plain('page.title') + '\n\n_' + plain('page.updatedLabel') + ': ' + updated + '_\n\n' + ORDER.flatMap(blocks).map(([k, v]) =>
+    k === 'h2' ? '## ' + plain(v) : k === 'h3' ? '### ' + plain(v) : k === 'p' ? plain(v)
+      : v.map((x, i) => (k === 'ol' ? (i + 1) + '. ' : '- ') + plain(x)).join('\n')).join('\n\n') + '\n\n---\n\n' + H('{{common.footer.fcp}} {{common.footer.fan}}', 'agents.md (tools/build.js)').replace(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g, '[$2]($1)').replace(/\u00a0|&nbsp;/g, ' ').replace(/&amp;/g, '&') + '\n';
+  const page = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<title>' + html('page.title') + '</title><meta name="description" content="' + TX('agents.page.description') + '">'
+    + '<link rel="canonical" href="' + SITE_URL + '/agents"><link rel="alternate" type="text/markdown" href="/agents.md"><link rel="icon" href="/favicon.png?v=7" type="image/png">'
+    + '<style>body{max-width:44rem;margin:0 auto;padding:1.5rem 1rem 3rem;font:1.0625rem/1.55 system-ui,sans-serif;color:#1d1d1f;background:#fff}'
+    + 'h1{font-size:1.6rem;line-height:1.25}h2{margin-top:2rem}h3{font-size:1.05rem;margin:1.25rem 0 .25rem}a{color:#0b57a4}footer{margin-top:2.5rem;font-size:.875rem;color:#555}'
+    + '@media (prefers-color-scheme:dark){body{color:#e9e6e0;background:#111418}a{color:#8cc4ff}footer{color:#aaa}}</style>\n' + appLd() + '</head><body><main>\n'
+    + '<h1>' + html('page.title') + '</h1>\n<p>' + html('page.updatedLabel') + ': <time datetime="' + updated + '">' + updated + '</time></p>\n' + body(ORDER)
+    + '\n</main><footer><p>' + H('{{common.footer.fcp}} {{common.footer.fan}}', 'agents.html (tools/build.js)') + '</p></footer></body></html>\n';
+  // the facts check: every piece of text on /agents is in the source (src/text/agents.json) or the footer notice
+  const corpus = Object.keys(t).filter(s => s !== '_about').flatMap(s => Object.keys(t[s]).map(k => plain(s + '.' + k))).join('\n')
+    + '\n' + plain('page.updatedLabel') + ': ' + updated + '\n' + H('{{common.footer.fcp}} {{common.footer.fan}}', 'agents check').replace(/<[^>]*>/g, '\n').replace(/\u00a0|&nbsp;/g, ' ').replace(/&amp;/g, '&');
+  const strays = page.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]*>/g, '\n').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/ |&nbsp;/g, ' ')
+    .split('\n').map(s => s.trim()).filter(s => s && !corpus.includes(s));
+  if (strays.length) throw new Error('/agents says what src/text/agents.json doesn\'t hold: ' + JSON.stringify(strays.slice(0, 5)));
+  if (Buffer.byteLength(page) > 30000) throw new Error('/agents is ' + Buffer.byteLength(page) + ' bytes: keep it under 30 KB');
+  fs.writeFileSync(out + '/web/agents.html', page);
+  fs.writeFileSync(out + '/web/agents.md', md); fs.writeFileSync(out + '/web/index.md', md);
+  fs.writeFileSync(out + '/web/llms.txt', '# Dungeon Tracker (dungeontracker.com)\n\n> ' + plain('page.description') + '\n\n- [Facts in plain text](' + SITE_URL + '/agents.md)\n- ['
+    + plain('page.faqTitle') + '](' + SITE_URL + '/faq)\n- [Help](' + SITE_URL + '/help)\n');
+  framePage('faq.html', { title: 'agents.page.faqTitle', head: { url: '/faq' }, index: true,
+    main: '<main class="legalmain"><h1 class="pagetitle">{{agents.page.faqTitle}}</h1>\n' + body(['faq'], true).replace(/h3>/g, 'h2>') + '\n<h2>{{agents.howto.h}}</h2>\n' + body(['howto'], true) + '\n</main>',
+    tail: '\n<script type="application/ld+json">' + JSON.stringify(Object.assign({ '@context': 'https://schema.org' }, faqLd)).replace(/</g, '\\u003c') + '</script>\n' });
+})();
 // ── Web app: after a Google / Apple / Discord / Twitch sign-in ──────────────────────────────────────────────────────
 // signed-in.html (src/signed-in.html + web/signed-in.js): where the sign-in pop-up (a new tab on phones) lands, instead of
 // PocketBase's dashboard page behind the password prompt (server/pocketbase-main.go). The 404 page's frame; not indexed.

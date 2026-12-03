@@ -94,7 +94,8 @@ func contentHash(fsys fs.FS, name string) string {
 // setting, about a fifth smaller than what the live site's Caddy makes on the fly). A browser that takes brotli gets
 // that copy, marked Content-Encoding: br; Caddy passes an answer that's already compressed through as it is. Anything
 // else (no .br, a browser without brotli, a Range request) is served as before. Speed review, 8 Nov 2026.
-var mimeExtra = map[string]string{".webmanifest": "application/manifest+json", ".json": "application/json", ".svg": "image/svg+xml"}
+var mimeExtra = map[string]string{".webmanifest": "application/manifest+json", ".json": "application/json", ".svg": "image/svg+xml",
+	".md": "text/markdown; charset=utf-8"} // .md: the plain-text pages /agents.md and /index.md (#650)
 
 // acceptsBrotli: the Accept-Encoding header lists br (without q=0).
 func acceptsBrotli(h string) bool {

@@ -81,6 +81,7 @@
     { "files": ["server/email_case*.go"], "tests": ["go-portrait", "emailcasetest", "@server", "@web"] },
     { "files": ["server/pb_hooks/account*", "server/pb_hooks/signins*", "server/pb_hooks/mail_utils.js", "server/pb_hooks/_limits.pb.js", "server/js_gate.go", "server/ddb_fetch*.go", "server/record_hooks.go", "server/pb_hooks/guard_utils.js", "server/pb_hooks/ddb*"], "tests": ["@server", "@web"] },
     { "files": ["web/error-report.js", "server/client_errors.go", "server/client_errors_test.go"], "tests": ["go-portrait", "errorreporttest", "e2e-sw", "e2e-legal", "privacytest"] },
+    { "files": ["src/text/agents.json", "src/text/agents.labels.json", "tools/test/web/e2e-agents.js"], "tests": ["e2e-agents", "e2e-accountux", "e2e-a11ypages"] },
     { "files": ["server/clean_urls_test.go", "tools/test/web/e2e-cleanurls.js"], "tests": ["go-portrait", "e2e-cleanurls", "e2e-sw", "limits", "oauthtest"] },
     { "files": ["web/art/**"], "tests": ["e2e-boardart", "board-scenes"] },
     { "files": ["server/**"], "tests": ["@server"], "fallback": true }
