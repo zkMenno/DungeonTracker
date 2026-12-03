@@ -8,6 +8,7 @@
 //   2. The 50-character cap: the create request answers the server's real 400 (a Playwright route; making 50 real
 //      characters needs 50 saved D&D Beyond answers). The box says so.
 //   3. A private character (the real server's 403 path, through a route for its message) still names D&D Beyond.
+//   4. The full link, the ddb.ac share link and the bare number all give the same id (#648 A1).
 // Run: node tools/test/web/e2e-adderrors.js [server URL], or as part of bash tools/test.sh web. Needs the server
 // started with fixtures (tools/devserver.sh fixtures, or verify.sh) reading $DDB_FIXTURES
 // (default tools/test/fixtures/ddb). Prints PASS/FAIL per check and exits non-zero on a failure.
@@ -59,6 +60,20 @@ const FIX = process.env.DDB_FIXTURES || path.join(ROOT, 'tools', 'test', 'fixtur
     ok('PocketBase\'s own "Failed to create record.": the hint about privacy, as before', other === HOME.couldnTAddIt, other);
     await p.unroute(CREATE);
     ok('…the reading overlay is gone', !(await p.$('#importfx')));
+
+    // 4. the three ways to give a character (#648 A1): the full link, the ddb.ac share link and the bare number all
+    // send the same D&D Beyond id; anything else is refused before it reaches the server
+    const sent = [];
+    await p.route(CREATE, r => { if (r.request().method() !== 'POST') return r.continue(); sent.push((r.request().postDataJSON() || {}).ddb_id);
+      return r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ status: 400, message: SRV.thisCharacterSheetIsn, data: {} }) }); });
+    for (const v of ['https://www.dndbeyond.com/characters/123456789', 'https://www.dndbeyond.com/profile/someone/characters/123456789',
+      'https://ddb.ac/characters/123456789/AbCdEf', 'ddb.ac/characters/123456789', '  123456789 ']) {
+      await p.evaluate(() => { document.querySelector('#adderr').textContent = ''; }); await p.fill('#add input[name=url]', v); await p.click('#add button');
+      await watch.until(p, () => !!(document.querySelector('#adderr') || {}).textContent, null, 20000); }
+    ok('the full link, a profile link, the ddb.ac share link (with and without https) and the bare number all send id 123456789', sent.length === 5 && sent.every(x => +x === 123456789), sent);
+    await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/campaigns/123456'); await p.click('#add button');
+    ok('…a campaign link is refused in the box, nothing sent', (await box()) === HOME.thatDoesnTLook && sent.length === 5, [await box(), sent.length]);
+    await p.unroute(CREATE);
     { const bad = p.errs.filter(e => !/ClientResponseError|status of 400/.test(e)); ok('no page errors or CSP blocks' + (bad.length ? ': ' + JSON.stringify(bad) : ''), !bad.length); }
   } finally { await b.close(); }
 })();
