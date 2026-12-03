@@ -37,7 +37,7 @@
     "unarchive": "Text: ↩︎ Unarchive",
     "archive": "Text: 🗄️ Archive",
     "remove": "Button: Remove…",
-    "character": "Text: Character",
+    "character": "A character with no name on D&D Beyond: what its row shows (the sheet says the same, sheet header.unnamed; #224)",
     "verified": "Screen-reader label: Verified",
     "verifiedYouProvedThis": "Text: Verified: you proved this is your D&D Beyond character,…",
     "notSyncedYet": "Text: Not synced yet",
@@ -195,6 +195,16 @@
     "isIn": "Step 2 heading after adding a character",
     "importedIsIn": "Import animation: the character is in",
     "yourCharacter": "Stands in for the name when D&D Beyond sent none"
+  },
+  "newPlayer": {
+    "_": [
+      "New to D&D?",
+      "A short three-step block for players with no character yet: on the first “Add your character” screen and the empty My characters list (#629)."
+    ],
+    "title": "Heading of the block",
+    "step1": "Step 1: make a character on D&D Beyond, with a link to D&D Beyond’s own guide (opens in a new tab)",
+    "step2": "Step 2: make the character public",
+    "step3": "Step 3: paste its link here"
   },
   "invite": {
     "_": [

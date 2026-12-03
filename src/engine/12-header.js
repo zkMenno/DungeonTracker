@@ -73,8 +73,9 @@ function hpRecentHtml(){
   return '<div id="hprecent" class="hprecent" role="group" aria-labelledby="hprecentl"><span id="hprecentl" class="small muted">{{sheet.header.recent}}</span>'
     + ns.map(n => '<button type="button" class="btn small" data-act="hpfill" data-n="'+n+'" aria-label="{{attr:sheet.header.recentFill n='+n+'}}">'+n+'</button>').join('') + '</div>';
 }
-// a recent amount's button: put it in the Amount box (nothing is applied yet); the box flashes so the tap shows
-function hpFill(n){ hpSum(''); const i = $('#hpamt'); if (!i || !(n > 0)) return; i.value = String(n); i.classList.remove('filled'); void i.offsetWidth; i.classList.add('filled'); }
+// a recent amount's button: put it in the Amount box (nothing is applied yet); the number appearing there is the
+// answer (its 600 ms box-shadow flash went in the motion review, #151)
+function hpFill(n){ hpSum(''); const i = $('#hpamt'); if (!i || !(n > 0)) return; i.value = String(n); }
 
 // ── Rolling the amount (Menno, 18 Nov) ─────────────────────────────────────────────────────────────────────
 // "🎲 Roll" by the Amount box shows Quick roll's free roll (§18d freeBox, freeHp) under the row, with "Roll to" above

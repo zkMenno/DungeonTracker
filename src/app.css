@@ -2263,13 +2263,12 @@ button.chip.ic.term{text-decoration:none}
 /* HP window: Damage / Heal / Temp HP confirmation (§12 hpFx): the button pops, the HP number flashes, the amount floats up */
 .hpbtn span{margin-right:2px}
 .hpbtn.dmgb span{color:var(--hp)} .hpbtn.healb span{color:var(--good)} .hpbtn.tempb span{color:var(--sea)}   /* each icon in its animation's colour */
-.hpbtn.hpdone,.hpq .btn.hpdone{animation:hpdone .5s ease-out}
+/* a press's answer, tens of times a session: cut to the bone (motion review #151; was .5s) */
+.hpbtn.hpdone,.hpq .btn.hpdone{animation:hpdone var(--t-small) var(--ease-out)}
 @keyframes hpdone{0%{transform:scale(1)}35%{transform:scale(1.12)}100%{transform:scale(1)}}
 /* HP window: the last amounts used under the Amount box (§12 hpRecentHtml): tap one to fill the box; 44 px targets */
 .hprecent{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .hprecent .btn{min-height:44px;min-width:56px;padding:6px 14px;font-family:var(--f-num);font-size:1rem}
-#hpamt.filled{animation:hpfilled .6s ease-out}
-@keyframes hpfilled{0%{box-shadow:0 0 0 3px var(--sea)}100%{box-shadow:0 0 0 0 transparent}}
 /* hit card: "Roll again with advantage / disadvantage" (§8 againRow): side by side when they fit, else one per line,
    each label on one line */
 .roll .bd.againrow{display:grid;gap:8px;border-top:1px solid rgba(0,0,0,.18);padding-top:10px;margin-top:8px}
