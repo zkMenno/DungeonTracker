@@ -110,6 +110,39 @@ const B = watch.B;
   await clear();
   // (offline: the existing wording still wins over this one, and `online` sends it: tools/test/web/e2e-offline.js)
 
+  // 3b. The two retry paths mixed (#103, from batch #101's review: the retry after a 5xx, #74, and the version check's
+  //     read-merge-send, #29, had no test together): the first write gets a 502, the retry after ~10 s is refused as
+  //     stale (409: another device saved first), the read-merge-send round after it goes through. The change arrives with
+  //     no other change made, the bar shows while it waits and goes once it's in.
+  { let n = 0; const plays = [];
+    await p.route(/\/api\/collections\/play\/records\/[a-z0-9]+(\?|$)/, r => { const m = r.request().method(); if (m !== 'PATCH') return r.continue();
+      plays.push(m); n++;
+      if (n === 1) return r.fulfill({ status: 502, contentType: 'text/html', body: '<html><body>502 Bad Gateway</body></html>' });
+      if (n === 2) return r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ status: 409, message: 'play_stale', data: {} }) });
+      return r.continue(); });
+    await p.evaluate(() => { S.hp = 14; save(); });
+    ok('5xx then stale: the bar shows after the 502', await pass(async () => /isn’t saving/.test(await bar()), 5000), await bar());
+    ok('…the retry is refused as stale, the next round goes through: the change arrives by itself', await pass(async () => (await hp()) === 14, 90000), { hp: await hp(), plays });   // (page time runs ahead of the real network under load: a wide budget, still a wait for the state)
+    ok('…in three writes (502, 409, then saved)', plays.length === 3, plays);
+    ok('…and the bar goes', await gone(), await bar());
+    await p.unroute(/\/api\/collections\/play\/records\/[a-z0-9]+(\?|$)/); }
+
+  // 3c. A device too full to queue a note (#103, from #69's review): a note sent while the server answers 502 can't be
+  //     put in the queue on the device. It used to throw the storage error from inside the catch (neither queued nor
+  //     retried; the sheet only said "Couldn't save that"); now it also says the device is full. (Offline, the queue
+  //     write in enqueue says the same: one helper, full().)
+  await p.evaluate(() => showTab('notes'));
+  await p.evaluate(() => { const set = Storage.prototype.setItem; window.__set = set;
+    Storage.prototype.setItem = function (k, v) { if (/^note-queue-/.test(k)) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; });
+  const errsBefore = p.errs.length;
+  await fault(502);
+  await p.fill('#note-text', 'Full device: the ferry is late'); await p.click('[data-act="addnote"]');
+  ok('full device: the sheet says the device is full', await pass(async () => /This device is full/.test(await p.textContent('body')), 5000));
+  ok('…the note isn\'t shown as saved', !/ferry is late/.test(await p.textContent('#notelist')), await p.textContent('#notelist'));
+  ok('…its text goes back into the box', (await p.inputValue('#note-text')) === 'Full device: the ferry is late', await p.inputValue('#note-text'));
+  ok('…and no storage error escapes to the page', !p.errs.slice(errsBefore).some(e => /QuotaExceeded|full/.test(e)), p.errs.slice(errsBefore));
+  await clear(); await p.evaluate(() => { Storage.prototype.setItem = window.__set; });
+
   // 4. A character save on the home page over the account's saves-a-minute limit (429, #147): it says so and goes again
   //    after the limit's minute, by itself (here: pinning the character, the first try answered 429).
   await p.goto(B + '/'); await p.waitForSelector('[data-pin]');
