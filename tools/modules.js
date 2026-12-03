@@ -1,10 +1,12 @@
 // Optional private modules (#651, open core): finds them and puts their parts where the build and the server look.
 // The public core has none, and then every step here does nothing: the public build and every test run as before.
 // A module is a folder with a module.json ({"name": "supporters"}), from its own private repo, found through
-// DT_MODULES (folders separated by ":") or, by default, every modules/*/ of this checkout (git-ignored). Its parts:
+// DT_MODULES (folders separated by ":"; set but empty means none) or, by default, every modules/*/ of this checkout
+// (git-ignored). Its parts:
 //   server/*.go   package main files, compiled in with Go's -overlay flag (`node tools/modules.js overlay <file>`
 //                 writes the list; server/modules.go runs each module's dtModule setup). Nothing is copied into server/.
-//   pb_hooks/*.js the server's JS hooks, copied to dist/pb_hooks as mod-<name>-<file> (build, from tools/build.js)
+//   pb_hooks/*.js the server's JS hooks, copied to dist/pb_hooks as mod-<name>-<file> (build, from tools/build.js);
+//                 a hook requires its own helpers by that name: require(`${__hooks}/mod-<name>-<file>`)
 //   web/…         copied to dist/web/modules/<name>/, minified and stamped with the rest of the web app
 // dist/web/modules/index.json always lists the modules with a web/main.js (an empty list in the public build), for
 // web/modules.js. usage: node tools/modules.js list | overlay <file> | gocopy <folder>; require('./modules.js').build({ out })
@@ -14,8 +16,8 @@ const NAME = /^[a-z][a-z0-9-]{1,30}$/;
 
 // The modules of this build: [{ name, dir }], in a fixed order (by name). A bad module.json stops the build.
 function list() {
-  const env = process.env.DT_MODULES;
-  const dirs = env ? env.split(':').filter(Boolean).map(d => path.resolve(d))
+  const env = process.env.DT_MODULES;   // set but empty: no modules (the public build), not the modules/ folder
+  const dirs = env !== undefined ? env.split(':').filter(Boolean).map(d => path.resolve(d))
     : fs.existsSync(path.join(ROOT, 'modules')) ? fs.readdirSync(path.join(ROOT, 'modules')).map(n => path.join(ROOT, 'modules', n)) : [];
   const mods = dirs.filter(d => fs.existsSync(path.join(d, 'module.json'))).map(dir => {
     const m = JSON.parse(fs.readFileSync(path.join(dir, 'module.json'), 'utf8'));

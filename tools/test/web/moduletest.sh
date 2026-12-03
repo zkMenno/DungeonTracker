@@ -42,7 +42,14 @@ start(){ # start <binary> <dist copy>: a fresh database, the dist copy's hooks a
   for _ in $(seq 60); do curl -s -o /dev/null "$B/api/health" && return 0; sleep 1; done; tail -5 "$W/pb.log"; return 1; }
 stop(){ kill $pid 2>/dev/null; wait $pid 2>/dev/null; pid=; }
 get(){ curl -s -o "$W/body" -w '%{http_code}' "$B$1"; }
+# Go fetches the toolchain server/go.mod asks for when it can. Where it can't (CI blocks downloads and its Go is
+# older than go.mod's, as go-portrait says) the server can't be built, so the test counts as skipped, as go-portrait
+# and secretscan do there; any other build error still fails.
 gobuild(){ (cd server && CGO_ENABLED=0 go build -overlay "$1" -o "$2" .) >"$W/go.log" 2>&1 || { tail -5 "$W/go.log"; return 1; }; }
+command -v go >/dev/null || { echo "skipped: no Go here"; exit 0; }
+if ! (cd server && go list . >"$W/golist" 2>&1); then
+  grep -qE 'requires go >=|toolchain|proxy\.golang|dial tcp|i/o timeout' "$W/golist" && { echo "skipped: Go $(go version | cut -d' ' -f3) can't get server/go.mod's toolchain here"; exit 0; }
+fi
 
 mkdir -p "$W/with" && cp -r dist/pb_hooks dist/web "$W/with/"
 DT_MODULES=$M node -e 'require("./tools/modules.js").build({ out: process.argv[1] })' "$W/with" >/dev/null; check "the build copies the module's parts" $?
@@ -63,9 +70,9 @@ DT_MODULES= node -e 'require("./tools/modules.js").build({ out: process.argv[1] 
 [ ! -s "$W/pubbuild" ] && [ -z "$(ls "$W/pub/pb_hooks" | grep '^mod-')" ]; check "the public build has no module parts and prints nothing" $?
 DT_MODULES= node tools/modules.js overlay "$W/empty.json"; grep -q '"Replace": {}' "$W/empty.json"; check "the public overlay is empty" $?
 gobuild "$W/empty.json" "$W/pb-pub"; check "the public server builds" $?
-start "$W/pb-pub" "$W/pub"; check "…and starts" $?
-[ "$(get /api/mod-test/go)" != 200 ]; check "no module route in the public build (Go)" $?
-[ "$(get /api/mod-test/js)" != 200 ]; check "no module route in the public build (JS)" $?
+start "$W/pb-pub" "$W/pub"; up=$?; check "…and starts" $up
+[ $up = 0 ] && [ "$(get /api/mod-test/go)" = 404 ]; check "no module route in the public build (Go)" $?
+[ $up = 0 ] && [ "$(get /api/mod-test/js)" = 404 ]; check "no module route in the public build (JS)" $?
 [ "$(get /modules/index.json)" = 200 ] && grep -q '"modules":\[\]' "$W/body"; check "the public module list is empty" $? "$(head -c 120 "$W/body")"
 ! grep -q 'modules:' "$W/pb.log"; check "the public server logs no modules" $?
 stop

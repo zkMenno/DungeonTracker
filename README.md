@@ -448,6 +448,9 @@ without any.
 - **Build:** `tools/build.js` copies the hooks and web files (`require('./modules.js').build`). For a local server with
   modules: `node tools/modules.js overlay /tmp/ov.json && (cd server && go build -overlay /tmp/ov.json -o … .)`.
   The Dockerfile's `mods` stage does the same for the image.
+  `tools/devserver.sh` and `tools/verify.sh` build the public core only: a module's Go code needs the overlay build above
+  (its hooks alone would run without it). A module hook requires its own helpers by their copied name,
+  `${__hooks}/mod-<name>-<file>`.
 - **CI and live:** `deploy.yml` checks `zkMenno/DungeonTracker-supporters` out into `modules/supporters` when the
   repository secret `SUPPORTERS_DEPLOY_KEY` is set (a read-only deploy key of that repo; Menno sets both). Without it,
   the public build ships.
