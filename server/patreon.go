@@ -404,7 +404,7 @@ func patreonDaily(app core.App) {
 	}
 	members := map[string]*jMember{}
 	next := patreonAPI + "/v2/campaigns/" + url.PathEscape(camp) + "/members?include=user,currently_entitled_tiers&fields%5Bmember%5D=patron_status&page%5Bcount%5D=500"
-	for pages := 0; next != "" && pages < 200; pages++ {
+	for pages := 0; next != "" && pages < 200; pages++ { // shortcut: 200 pages of 500 = 100,000 patrons; past it the check stops changing anything (logged), page in parts then
 		var page struct {
 			Data  []jMember `json:"data"`
 			Links struct {
