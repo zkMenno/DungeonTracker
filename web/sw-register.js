@@ -36,6 +36,19 @@
   const own = () => { if (!KEY) return {}; try { const o = JSON.parse(get(KEY) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (_) { return {}; } };
   // merges fields into this character's saved choices
   const keep = patch => { if (!KEY) return; try { localStorage.setItem(KEY, JSON.stringify(Object.assign(own(), patch, { at: Date.now() }))); } catch (_) {} };   // at: see LOOKS_MAX
+  // A character's first visit on this device starts from the settings of the character last played here (#630:
+  // dt-pref-last, kept by the engine, src/engine/03-play-state.js S.pref), so its first paint already wears that look
+  // (and doesn't ask "Pick a theme" again). Only known looks and plain values are taken.
+  if (KEY && !get(KEY)) try {
+    const l = JSON.parse(get('dt-pref-last') || 'null'), o = {};
+    if (l && typeof l === 'object') {
+      if (SKINS.some(x => x[0] === l.skin)) o.skin = l.skin;
+      if (['light', 'dark', 'auto'].includes(l.theme)) o.mode = l.theme;
+      if (l.lookDice && typeof l.lookDice === 'object') o.dice = Object.fromEntries(Object.entries(l.lookDice).filter(([k, v]) => /^[a-z][a-z0-9_-]{0,40}$/.test(k) && typeof v === 'string' && /^[a-z][a-z0-9_-]{0,40}$/.test(v)));
+      if (l.asked === true) o.asked = 1;
+      if (Object.keys(o).length) keep(o);
+    }
+  } catch (_) {}
   // Only the 50 most recently opened characters keep their choices on this device (#86: a dt-look- for every sheet ever
   // opened, others' too, used to stay forever): opening one stamps when (at), the oldest beyond 50 go (no stamp = oldest).
   const LOOKS_MAX = 50;
@@ -284,7 +297,7 @@ window.loginCheck = (pb, opts) => {
   // later" and "private seat later" notes and the home page's last tab, all of them about this account
   const isData = k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|pw-later-|dt-pw-emails$|dm-foes-(lib|sync|fight-))/.test(k)
     || /^copy-[a-z0-9_-]{3,20}-\d{4,12}$/.test(k) || /-(play|notes|surge|ui)-/.test(k) || /^dm-(table$|turns-)/.test(k)
-    || /^(camp-names|verify-later|private-seat-later|home-tab|dt-board-back)$/.test(k) || /^(dt-board-view-|dt-sync-)/.test(k);
+    || /^(camp-names|verify-later|private-seat-later|home-tab|dt-board-back|dt-pref-last)$/.test(k) || /^(dt-board-view-|dt-sync-)/.test(k);
   // this tab's sessionStorage (reload markers, a sheet summary kept over a sync, a toast waiting): all of it, except the
   // staff sign-in of Site admin (dt-staff, its own login with its own sign-out, web/admin.js)
   // and the reload mark of a tracker whose unsent changes stay (part-reload-<tracker>, 03-play-state.js PART_KEY), so its

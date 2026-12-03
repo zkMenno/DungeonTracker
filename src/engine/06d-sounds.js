@@ -27,7 +27,7 @@
 // roll at your table (§23 srTheirDice, only while "Show the others' dice" is on) plays their set's dice and natural 20 /
 // 1, quieter (their weapon isn't known here, so no action sound); your own roll silences it.
 // Never: before a tap (the AudioContext is made or woken on the first pointer or key press), in a hidden tab, or with
-// ☰ → Customise → Sounds switched off (off by default; Menno, 4 Nov: a sheet shouldn't make noise until asked). Settings: localStorage dt-sound {on, vol} for this device.
+// ☰ → Customise → Sounds switched off (off by default; Menno, 4 Nov: a sheet shouldn't make noise until asked). Settings: localStorage dt-sound {on, vol} on this device, following the player in S.pref (#630, §3).
 // Mixed quietly (a table is a shared space): every sound is under 1.5 s and goes through one gain and a compressor.
 // The synth (the audio graph, the voices and recipes, SND_A) is src/engine/lazy/06d-synth.js, loaded on demand as
 // /engine/sounds.js (sndLib, below); this file keeps the settings, the playing, the uploads and the menu.
@@ -47,7 +47,7 @@ let sndP = null;
 function sndPrefs(){ if (sndP) return sndP; const o = ls.get(SND_KEY) || {}; const v = +o.vol;
   return (sndP = { on: o.on === true, vol: isFinite(v) && o.vol !== null && o.vol !== '' ? Math.max(0, Math.min(100, Math.round(v))) : SND_VOL0 }); }
 window.addEventListener('storage', e => { if (e.key === SND_KEY || e.key === null) sndP = null; });
-function sndSave(p){ ls.set(SND_KEY, Object.assign({}, sndPrefs(), p)); sndP = null; if (p.on) sndStart();   // on: the synth and the uploads come
+function sndSave(p){ ls.set(SND_KEY, Object.assign({}, sndPrefs(), p)); sndP = null; prefPull(); if (p.on) sndStart();   // on: the synth and the uploads come
   if (SND.bus) SND.bus.master.gain.setTargetAtTime(document.hidden ? 0 : sndGain(), SND.ctx.currentTime, .03); }
 // the slider (0–100) as a gain: a gentle curve, so the low half is usable; the default is about a third
 const sndGain = v => .9 * Math.pow((v == null ? sndPrefs().vol : v) / 100, 1.6);
