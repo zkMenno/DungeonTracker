@@ -8,6 +8,10 @@ set -u
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd); fails=0
 check(){ if [ "$2" = 0 ]; then echo "PASS $1"; else echo "FAIL $1"; fails=$((fails+1)); fi; }
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+# gitleaks is built on first use; where nothing can be downloaded (CI blocks it) the scan can't run, so this counts as
+# skipped, as go-portrait does. The hook only guards pushes from a chat's or person's machine, never from CI.
+bash "$ROOT/.githooks/secret-scan.sh" --worktree >"$W/setup" 2>&1
+if [ $? = 2 ]; then echo "skipped: gitleaks can't be set up here ($(grep -m1 -oE 'build failed|no Go[^)]*' "$W/setup"))"; exit 0; fi
 git init -q --bare "$W/remote.git" && git init -q "$W/repo" && cd "$W/repo" || exit 1
 git config user.email t@example.test; git config user.name test; git config core.hooksPath .githooks
 mkdir -p .githooks tools/test/web src .github/workflows && cp "$ROOT"/.githooks/* .githooks/
