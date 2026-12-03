@@ -31,11 +31,13 @@ const api = async (path, opt = {}) => (await fetch(B + path, { ...opt, headers: 
   await q.fill('input[name=password]', watch.PW); await q.click('button[value=in]');
   await q.waitForSelector('#mine .ch'); await q.goto(SHEET); await q.waitForSelector('#vitals'); await watch.saved(q); await noNudge(q);
   const b0 = await q.evaluate(() => ({ at: DATA.syncedAt, max: D.hpMax }));
-  let loadsB = 0; q.on('load', () => { loadsB++; });
+  // (#614) a reload counts at domcontentloaded: 'load' waits for every picture and font, and under a full run B was
+  // already on the new sync, drawn and checked, before its 'load' came (loadsB 0)
+  let loadsB = 0; q.on('domcontentloaded', () => { loadsB++; });
   const toasts = []; await q.exposeFunction('__toast', t => toasts.push(t));
   const watchToasts = () => q.evaluate(() => { new MutationObserver(() => document.querySelectorAll('.toast, [role=status]').forEach(e => { if (e.textContent && !e.__seen) { e.__seen = 1; window.__toast(e.textContent); } }))
     .observe(document.body, { subtree: true, childList: true, characterData: true }); }).catch(() => {});
-  await watchToasts(); q.on('load', () => { watchToasts(); });
+  await watchToasts(); q.on('domcontentloaded', () => { watchToasts(); });
 
   // device A: a full sync (a later sync time), then A opens the new version and stores its fresh tracker
   const d = (await api('/api/collections/characters/records/' + cid, { headers: { Authorization: su } })).data;
