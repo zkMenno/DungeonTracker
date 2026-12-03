@@ -26,6 +26,7 @@
     { "files": ["tools/test/web/screenjoin.py"], "tests": ["board*test", "handoutstest", "foepicstest", "foevistest", "readpathstest", "readrulestest", "seatrulestest"] },
     { "files": ["tools/test/web/dmtab.js"], "tests": ["@web"] },
     {"files": ["tools/modules.js", "server/modules.go", "web/modules.js", "tools/test/web/moduletest.sh"], "tests": ["moduletest"], "_why": "the open-core module loader (#651)"},
+    {"files": [".githooks/**", "tools/test/web/secretscan.sh"], "tests": ["secretscan"], "_why": "the secret scan before a push (#644)"},
     { "files": ["tools/test.sh", "tools/verify.sh", "tools/devserver.sh", "tools/build.js", "tools/mailsink.py", "tools/test/lib.js", "tools/test/web/lib*", "tools/test/fixtures/**", "package.json", "package-lock.json", "Dockerfile", "eslint.config.mjs", "server/pb_migrations/**", "server/go.mod", "server/go.sum", "server/pocketbase-main.go", "src/site.json"], "tests": ["@all"] },
     { "files": ["tools/test/map.json", "tools/test/affected.js"], "tests": [] },
     { "files": ["tools/test/board-*.js"], "tests": [] },

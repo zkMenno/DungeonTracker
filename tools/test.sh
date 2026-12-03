@@ -234,6 +234,7 @@ elif [ -x "$PB_BIN" ]; then
     elif grep -q 'requires go >=' "$GL"; then echo "skipped: $(go version | cut -d' ' -f3) is older than server/go.mod's Go"
     else tail -20 "$GL"; return 1; fi; }
   command -v go >/dev/null && t moduletest "open core: an invented private module built in answers, the public build has none (#651)" bash tools/test/web/moduletest.sh
+  command -v go >/dev/null && t secretscan "secret scan before a push (a planted token stops it, known test values pass, #644)" bash tools/test/web/secretscan.sh
   command -v go >/dev/null && t go-portrait "own portraits: picture processing (go test, server/portrait_test.go)" go_portrait
   # The server starts only when this run still has a server or web test to run (smoke and affected may have none).
   if needs_server; then

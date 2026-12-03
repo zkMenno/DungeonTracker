@@ -429,6 +429,11 @@ You are a builder chat: follow CLAUDE.md "How changes ship" (tier 1: the fast la
   (`admin.pb.js`, `tools/test/web/admintest.py`).
 - Floods: per-account caps on notes, rolls, tables and DM codes, and a site-wide note cap that only counts accounts
   younger than a week (`ddb.pb.js`, `table_utils.js`); a daily mail budget (`MAIL_DAY`, `MAIL_NEW` in `mail_utils.js`).
+- Secrets (#644): the repo is public with its whole history, so a key that's pushed can only be rotated. Before every
+  push, `.githooks/pre-push` runs gitleaks over the commits being sent and stops the push if it finds one
+  (`.githooks/secret-scan.sh`; `.githooks/gitleaks.toml` lists the few known harmless hits). `tools/verify.sh` turns the
+  hook on (`git config core.hooksPath .githooks`) and scans the branch too; `tools/test/web/secretscan.sh` tests both.
+  Never push with `--no-verify` to get past it. The full-history scan of 3 Dec 2026 found nothing to rotate (#644).
 
 ## Open core (#651)
 The core is AGPL and runs complete on its own. Optional extras (first: the Patreon supporter code, #647) live in
