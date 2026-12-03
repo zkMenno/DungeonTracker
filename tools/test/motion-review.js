@@ -17,11 +17,10 @@ withBrowser(async browser => {
   const kb = { tab: await p.evaluate(() => ui.tab), anims: await panelAnims(p) };
   check('› pressed with Enter switches the tab', kb.tab !== t0, kb);
   check('…at once, with no slide (no animation on the panels)', kb.anims === 0, kb);
-  await p.waitForTimeout(400);
   const t1 = await p.evaluate(() => ui.tab);
   await p.locator('[data-act="tabnext"]:visible').first().click();
   const ms = { anims: await panelAnims(p) };
-  await p.waitForTimeout(500); ms.tab = await p.evaluate(() => ui.tab);   // the tab is set once the slide ends
+  await p.waitForFunction(t => ui.tab !== t, t1, { timeout: 3000 }).catch(() => {}); ms.tab = await p.evaluate(() => ui.tab);   // the tab is set once the slide ends
   check('a mouse click on › still slides', ms.tab !== t1 && ms.anims > 0, ms);
   // a heal: the HP tile isn't animated
   const heal = await p.evaluate(() => { S.hp = Math.max(1, D.hpMax - 10); paintVitals(); healMe(5);
