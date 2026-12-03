@@ -11,14 +11,9 @@
 .bstickers.edit .bstk.sel{outline:2px solid var(--brass);outline-offset:2px}
 .bstickers.edit .bstk.drag{cursor:grabbing;opacity:.85}
 
-.bscpanel{z-index:26;max-height:calc(100dvh - 160px);overflow-y:auto;overscroll-behavior:contain;padding:14px 16px}
-@media (max-width:640px){ .bscpanel{left:8px;right:8px;width:auto;max-height:60dvh;transform-origin:bottom center} }
-.bscpanel .bphead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .bskh2{font-size:1.125rem;margin-right:auto;min-width:0;overflow-wrap:anywhere}
 .bskh2 .emo{margin-right:.35em}
 .bskh{font-size:1rem;margin:14px 0 6px}
-.bscpanel .btn.small{min-height:44px;padding:6px 14px}
-.bscpanel .btn.danger{border-color:var(--hp);color:var(--hp)}
 .bskrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .bskrow.end{justify-content:flex-end}
 .bskset{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px}
@@ -29,7 +24,11 @@
 .bskb .small{line-height:1.2;text-align:center;overflow-wrap:anywhere}
 .bskemo{font-size:1.75rem;line-height:1}
 .bskb img{width:40px;height:40px;object-fit:contain}
+.bskb img.fx{background:radial-gradient(circle,#d9d4c7 0,#9c968a 100%);border-radius:8px}   /* the effects are see-through: a light ground so the dark ones show (#562) */
 .bskown{display:grid;gap:4px}
+/* the library's category chips (#562): one swipeable row, so the list stays near the search box on a phone */
+.bskchips{display:flex;gap:6px;overflow-x:auto;padding:6px 0 8px;margin-bottom:4px;scrollbar-width:thin;overscroll-behavior-x:contain}
+.bskchips .chip{min-height:44px;white-space:nowrap;flex:none}
 .bsktools{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:grid;gap:6px}
 .bsktools p{margin:0}
 .bsktools .bskrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -49,9 +48,6 @@
 .bscundo p{margin:0;flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
 .bscedit{display:grid;gap:6px}
 .bsclab{display:grid;gap:4px;margin-bottom:4px}
-.bsclab input,.bsclab textarea{font:inherit;font-size:1rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;box-sizing:border-box;width:100%}
-.bsclab textarea{resize:vertical;min-height:88px}
-.bsclab input:focus-visible,.bsclab textarea:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
 .bscadd{margin-top:4px}
 .bscadd p{margin:0 0 8px}
 @media (hover:hover) and (pointer:fine){ .bskb:not(:disabled):hover{border-color:var(--brass)} }

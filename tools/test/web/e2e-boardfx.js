@@ -18,16 +18,12 @@
 // (boardfx-*.png in $OUT), and a contact sheet of them.
 // Run: node tools/test/web/e2e-boardfx.js [server URL], or through bash tools/verify.sh e2e-boardfx.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
-  const make = async (email, view, touch) => {
-    const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: view, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
-    const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx; p.errs = []; watch(p, p.errs);
-    await watch.signUp(p, B, email); return p;
-  };
+  const make = (email, view, touch) => watch.make(b, email, view, touch, { extraHTTPHeaders: watch.OWN });
   const player = async (email, link, view, touch) => {
     const p = await make(email, view, touch);
     await p.fill('#add input[name=url]', link); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
@@ -205,6 +201,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await pip.waitForFunction(s => /17 of 24 HP/.test(document.querySelector(s).getAttribute('aria-label')), sph, { timeout: 3000 }).catch(() => {});
   ok('7 damage to the Sphinx on Pip\'s sheet shows on his board within a second: 17 of 24', /17 of 24 HP/.test(await pip.$eval(sph, e => e.getAttribute('aria-label'))));
   await pip.focus(sph); await pip.keyboard.press('Enter'); await pip.waitForSelector('#bpop:not([hidden]) #bpamt'); await pip.fill('#bpamt', '2'); await pip.click('#bpop [data-act="hp"][data-d="-1"]');
+  // the board's change is a play save that goes out after a moment (web/board.js summonHp → playChange): wait for the
+  // server to hold it before the reload (#593: under --parallel load the reload read the record before the save)
+  await watch.poll(sheet2, async () => { const id = SHEET.character.id, c = DATA.creatures[0];
+    const r = await (await fetch('/api/collections/play/records?filter=' + encodeURIComponent('character="' + id + '"'), { headers: { Authorization: SHEET.pb.authStore.token } })).json();
+    const pet = r.items && r.items[0] && r.items[0].state.pet; return !!pet && !!pet[c.id] && pet[c.id].hp === 15; }, null, { timeout: 15000 });
   await sheet2.reload(); await sheet2.waitForSelector('#vitals');
   ok('…and 2 more from the board land on his sheet\'s companion (15)', await sheet2.evaluate(() => petState(DATA.creatures[0]).hp) === 15);
   await sheet2.close(); await pip.click('#bpop [data-act="closepop"]');

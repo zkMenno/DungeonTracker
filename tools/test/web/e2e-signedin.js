@@ -1,4 +1,4 @@
-// The page after a Google / Apple / Discord sign-in (/signed-in.html: src/signed-in.html + web/signed-in.js), where
+// The page after a Google / Apple / Discord / Twitch sign-in (/signed-in.html: src/signed-in.html + web/signed-in.js), where
 // server/pocketbase-main.go sends the sign-in tab instead of PocketBase's dashboard page (oauthtest.py checks that
 // redirect). Checks: the "almost there" card with its button home and the "didn't work" card with its button back to
 // the sign-in, at phone width, no lone word on a line, no page errors or CSP blocks; a tab that stays open goes home
@@ -8,10 +8,10 @@
 // Screenshots at 390 px, light and dark: signedin-<light|dark>.png and signin-failed-<light|dark>.png in $OUT.
 // Run: node tools/test/web/e2e-signedin.js [server URL], or as part of bash tools/test.sh web. Needs no account.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
   // Prints PASS/FAIL for one check and marks the run failed if it didn't pass.
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM }), errs = [];
   // what a card shows: visible, its heading, its buttons, the text's font size, and whether any text block's last
   // line holds a single word, or the page scrolls sideways

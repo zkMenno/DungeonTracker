@@ -11,16 +11,12 @@
 // Screenshots: hiddenrolls-*.png in $OUT.
 // Run: node tools/test/web/e2e-hiddenrolls.js [server URL], or through bash tools/verify.sh e2e-hiddenrolls.
 const path = require('path'), { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '/tmp/verify';
+const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d).slice(0, 400))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
-  const make = async (email, view, touch) => {
-    const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: view, colorScheme: 'dark', reducedMotion: 'reduce', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
-    const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs);
-    await watch.signUp(p, B, email); return p;
-  };
+  const make = (email, view, touch) => watch.make(b, email, view, touch, { extraHTTPHeaders: watch.OWN, colorScheme: 'dark', reducedMotion: 'reduce' });
   const a = await make('hr1' + t + '@example.test', { width: 390, height: 844 }, true);   // Pip's player
   await a.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await a.click('#add button'); await watch.onboard(a);
   await a.waitForURL(/\/[a-z0-9-]+\/\d+$/); await a.waitForSelector('#vitals');
@@ -34,9 +30,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
   const tid = await a.evaluate(() => SR.table && SR.table.id);
   ok('Pip\'s player is at the DM\'s table', !!tid, tid);
 
-  const call = async (p, path, body) => p.evaluate(async ([path, body]) => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
-    const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined });
-    let j = null; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; }, [path, body]);
+  const { call } = watch;
   // #426: the DM's open page saves its own fight 400 ms after each change (web/dm-foes.js fightChanged). A fight this
   // test posts while one of those saves is still on its way is overwritten by it, and placing that fight's enemies on
   // the board then fails ("board: not at this table"). So before each post: the page has nothing unsent (dirty false
@@ -59,7 +53,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
   // ── Initiative, each copy its own roll ──
   await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 2, null, { timeout: 15000 }).catch(() => {});
   const order = await d.evaluate(() => [...document.querySelectorAll('#dmturns .dmturnl li')].map(e => e.textContent).join(' | '));
-  ok('the DM\'s turn order has both, the Hidden goblin too', /Goblin 1/.test(order) && /Wolf/.test(order), order);
+  // #579: once under --parallel load only "Goblin 1 15" was there; the detail now says whether the DM screen showed a
+  // failed roll (its message) and what the players' feed held, so the next miss names its cause
+  const why = async () => ({ order: await d.evaluate(() => [...document.querySelectorAll('#dmturns .dmturnl li')].map(e => e.textContent).join(' | ')),
+    msg: await d.evaluate(() => [...document.querySelectorAll('#dmfoes .dmmsg')].map(e => e.textContent).join(' ')), players: await a.evaluate(() => SR.feed.slice(-4).map(e => ({ l: e.l, h: !!e.h, at: e.at }))) });
+  ok('the DM\'s turn order has both, the Hidden goblin too', /Goblin 1/.test(order) && /Wolf/.test(order), /Goblin 1/.test(order) && /Wolf/.test(order) ? order : await why());
   await a.waitForFunction(() => (SR.feed || []).some(e => /Initiative Wolf/.test(e.l || '')), null, { timeout: 8000 }).catch(() => {});
   let f = await pfeed();
   ok('the players see the wolf\'s initiative', f.some(e => /Initiative Wolf/.test(e.l)), f);

@@ -6,13 +6,9 @@
 # answered once their 15 s are up; the bodies waiting in memory are counted only for the bytes that arrived.
 # Run: python3 tools/test/web/slowbodytest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
 # Needs the test superuser from tools/devserver.sh. Takes about 20 s. Prints PASS/FAIL per check, exits 1 if any failed.
-import json, socket, sys, time, urllib.request, urllib.error, urllib.parse
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import os, json, socket, sys, time, urllib.request, urllib.error, urllib.parse
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, check, all_ok   # the shared test helpers (#534)
 U = urllib.parse.urlsplit(B)
-ok = True
-# Prints PASS/FAIL for one check and remembers a failure.
-def check(name, cond):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name)
 # One JSON request: (status, parsed answer, seconds). HTTP errors are returned, not raised.
 def req(method, path, body=None, tok=None):
     r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None,
@@ -48,4 +44,4 @@ for c in slow:
     except OSError: pass
     c.close()
 check('the 40 slow posts are ended by the server (%d of 40)' % ended, ended == 40)
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

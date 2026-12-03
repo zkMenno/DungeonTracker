@@ -1,16 +1,17 @@
 // What a phone keeps, and what Sign out asks about (#86):
 //   • Remove takes the character's tracker copies off this device too (<pack>-play-<id> with -base and -dirty, -ui-,
 //     -notes-cache-, -notes-<id>-moved), and pruning old offline copies does the same, except for a character with
-//     changes not sent yet; only the 50 most recent characters keep their look choices (dt-look-)
+//     changes not sent yet; since #146 also -part, -syncsec, -surge-, the sync card's dt-sync-…-<id> marks and, on
+//     Remove, the character's queued and refused notes; only the 50 most recent characters keep their look choices (dt-look-)
 //   • Sign out counts unsent changes by the same rule the wipe keeps them by (window.unsentChanges, web/sw-register.js)
 //   • a login change in another tab sends only pages with player data home: Help stays, a sheet goes
 //   • a sheet whose pack can't be fetched (offline, never saved) says so instead of hanging on "Opening your sheet…"
 // Run: node tools/test/web/e2e-device.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh, with fixtures). Invented account device@example.test, deleted at the end.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d).slice(0, 400))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const su = (await (await fetch(B + '/api/collections/_superusers/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ identity: 'admin@example.test', password: 'TestPass-12345' }) })).json()).token;
   const api = async (method, path) => { const r = await fetch(B + path, { method, headers: { Authorization: su } }); try { return await r.json(); } catch (_) { return {}; } };
@@ -34,6 +35,15 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     ['copy-x-ui-' + d, 'copy-bob-play-' + d, 'copy-ann-notes-cache-' + d].forEach(k => localStorage.setItem(k, '{}')); }, ddb);   // copies of other players' sheets, handles with -ui/-play
   const mineRe = '^(?!copy-)[a-z0-9-]+-(play-' + ddb + '(-base|-dirty)?|ui-' + ddb + '|notes-cache-' + ddb + '|notes-' + ddb + '(-moved)?)$';
   ok('set-up: the sheet left its tracker copies on this device', (await engine(mineRe)).length >= 4, await engine(mineRe));
+  // #146: the keys that stayed until sign-out: the tracker's -part and -syncsec, the -surge- table, the sync card's
+  // dt-sync-…-<id> marks, and the character's queued and refused notes (note-queue-, note-failed-<record id>)
+  const cid = await p.evaluate(() => window.SHEET.character.id);
+  await p.evaluate(([d, c]) => { const pk = Object.keys(localStorage).find(k => k.endsWith('-play-' + d) && !k.startsWith('copy-')).slice(0, -('-play-' + d).length);
+    for (const k of [pk + '-play-' + d + '-part', pk + '-play-' + d + '-syncsec', pk + '-surge-' + d, 'dt-sync-checked-' + d, 'dt-sync-snoozed-' + d]) localStorage.setItem(k, '1');
+    localStorage.setItem('note-queue-' + c, JSON.stringify([{ op: 'create', data: { id: 'x' } }])); localStorage.setItem('note-failed-' + c, '[]');
+    localStorage.setItem('dt-sync-checked-1' + d, '1'); localStorage.setItem('note-queue-other', '[]'); }, [ddb, cid]);   // another character's, left alone
+  const moreRe = '^((?!copy-)[a-z0-9-]+-(play-' + ddb + '-(part|syncsec)|surge-' + ddb + ')|dt-sync-[a-z]+-' + ddb + '|note-(queue|failed)-' + cid + ')$';
+  ok('set-up (#146): its -part, -syncsec, -surge-, dt-sync- and note-queue keys', (await engine(moreRe)).length === 7, await engine(moreRe));
 
   // ── A sheet whose pack can't be fetched says so (a tab where /packs/ fails outright, as offline with it never saved) ──
   // (its own context: same sign-in and storage, no service worker, so the blocked request really fails)
@@ -51,6 +61,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('Remove takes the character’s tracker copies off this device', (await engine(mineRe)).length === 0, await engine(mineRe));
   ok('…but not a shared sheet’s keys with the same D&D Beyond id', (await engine('-play-' + ddb + '-view-someone$')).length === 1);
   ok('…nor “Play a copy” snapshots of other players’ sheets whose handle holds -ui or -play', (await engine('^copy-.*-' + ddb + '$')).length === 3, await engine('^copy-'));
+  ok('#146: …and the keys that used to stay until sign-out (-part, -syncsec, -surge-, dt-sync-, its queued and refused notes)', (await engine(moreRe)).length === 0, await engine(moreRe));
+  ok('#146: …but not another character\'s that only look alike', (await engine('^(dt-sync-checked-1' + ddb + '|note-queue-other)$')).length === 2, await engine('^(dt-sync-|note-queue-)'));
 
   // ── Pruning old offline copies: engine keys go, unless the character has unsent changes ──
   const pr = await p.evaluate(() => {
@@ -66,6 +78,21 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   });
   ok('pruning drops old offline copies and their tracker copies, but keeps old local notes with their moved mark', pr.copies.join() === 'sheet-cache-recnew' && pr.new === 5 && pr.old === 2 && pr.oldNotes === 2, pr);
   ok('…and a character with unsent changes keeps its tracker copy', pr.dirty === 6, pr);
+  // #146: pruning drops the same newer keys for an old copy with nothing unsent; one with unsent changes keeps them
+  const pr2 = await p.evaluate(() => {
+    const mk = (id, ddb, at, dirty) => { localStorage.setItem('sheet-cache-' + id, JSON.stringify({ id, ddb_id: ddb, owner: 'x' }));
+      const l = JSON.parse(localStorage.getItem('sheet-cache-lru') || '{}'); l[id] = at; localStorage.setItem('sheet-cache-lru', JSON.stringify(l));
+      for (const k of ['bare-play-' + ddb, 'bare-play-' + ddb + '-part', 'bare-play-' + ddb + '-syncsec', 'bare-surge-' + ddb, 'dt-sync-checked-' + ddb]) localStorage.setItem(k, '1');
+      localStorage.setItem('note-queue-' + id, JSON.stringify([{ op: 'create', data: { id: 'y' } }]));
+      if (dirty) localStorage.setItem('bare-play-' + ddb + '-dirty', String(Date.now())); };
+    Object.keys(localStorage).filter(k => /^sheet-cache-/.test(k)).forEach(k => localStorage.removeItem(k));
+    mk('qnew', 4441, 3000); mk('qold', 4442, 2000); mk('qdirty', 4443, 1000, true);
+    window.sheetCache.prune(1);
+    const has = d => Object.keys(localStorage).filter(k => /^(bare-|dt-sync-)/.test(k) && k.endsWith('-' + d) || k.includes('-' + d + '-')).length;
+    return { new: has(4441), old: has(4442), oldSurge: !!localStorage.getItem('bare-surge-4442'), dirty: has(4443), queues: ['qnew', 'qold', 'qdirty'].filter(i => localStorage.getItem('note-queue-' + i) !== null) };
+  });
+  ok('#146: pruning drops an old copy\'s -part, -syncsec and dt-sync- keys too, keeps its -surge- table (only a sync brings it back) and the newest\'s keys', pr2.old === 1 && pr2.oldSurge && pr2.new === 5, pr2);
+  ok('#146: …a character with unsent changes keeps them all, and pruning never drops a queued note', pr2.dirty === 6 && pr2.queues.length === 3, pr2);
 
   // ── Looks: only the 50 most recent characters ──
   await p.evaluate(() => { for (let i = 0; i < 60; i++) localStorage.setItem('dt-look-' + (5000 + i), JSON.stringify({ mode: 'dark', at: 1000 + i })); });

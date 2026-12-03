@@ -139,8 +139,9 @@ window.busyRetry = async (fn, onWait, giveUp) => {
 //   put(ch, addresses): save ch for those addresses, the oldest copies dropped to make room; false if it didn't fit
 //   get(id): the saved record (null if none) · drop(id, ddb): forget it and its addresses · prune(keep): keep the newest `keep`
 // Dropping a copy also drops that character's tracker copies kept by the engine (#86: they piled up until sign-out):
-// <pack>-play-<D&D Beyond id> with -base (a second full copy, up to 250 KB) and -dirty, -ui- and -notes-cache-; on
-// Remove also the old local notes <pack>-notes-<id> and their -moved mark (kept together when pruning, so the move to
+// <pack>-play-<D&D Beyond id> with -base (a second full copy, up to 250 KB), -dirty, -part and -syncsec, -ui-,
+// -notes-cache- and the sync card's dt-sync-…-<id> (#146: those stayed until sign-out); on Remove also its -surge-
+// table, its notes still queued (note-queue-, note-failed-), the old local notes <pack>-notes-<id> and their -moved mark (kept together when pruning, so the move to
 // the server isn't done twice). Pruned, a character with changes not sent yet keeps them (its -dirty mark is set);
 // Remove (drop with the character deleted on the server) takes everything. Shared sheets' and copies' keys (-view-, -copy-) aren't
 // touched. The old shared <pack>-ui stays: it seeds the device settings of a character opened for the first time.
@@ -150,20 +151,23 @@ window.sheetCache = (() => {
   const lru = () => { try { const o = JSON.parse(localStorage.getItem(LRU) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (_) { return {}; } };
   const ids = () => keys().filter(k => k.startsWith(P) && k !== LRU).map(k => k.slice(P.length));
   // the engine's keys for D&D Beyond id `ddb` (own sheet only); with keepUnsent, none if it has unsent changes
-  function forget(ddb, keepUnsent) {
+  function forget(ddb, keepUnsent, id) {
     if (!/^\d{1,12}$/.test(String(ddb || ''))) return;
     // the prefix is a pack id (bare, henry, trial-brute…): never a "Play a copy" snapshot (copy-<handle>-<ddb>, whose
     // handle can hold "-ui" or "-play") nor the reload mark part-reload-… (independent review, 12 Nov)
-    const re = new RegExp('^(?!copy-|part-reload-)[a-z0-9]+(?:-[a-z0-9]+)?-(play-' + ddb + '(-base|-dirty)?|ui-' + ddb + '|notes-cache-' + ddb
-      + (keepUnsent ? '' : '|notes-' + ddb + '(-moved|-retry)?') + ')$');   // old local notes and their moved / retry marks go only on Remove
-    const ks = keys().filter(k => re.test(k));
+    const re = new RegExp('^(?!copy-|part-reload-)[a-z0-9]+(?:-[a-z0-9]+)?-(play-' + ddb + '(-base|-dirty|-part|-syncsec)?|ui-' + ddb + '|notes-cache-' + ddb
+      + (keepUnsent ? '' : '|surge-' + ddb + '|notes-' + ddb + '(-moved|-retry)?') + ')$');   // on Remove only: the surge table (only a sync brings it back, review 2 Dec) and the old local notes with their marks
+    // also the sync card's marks for it (dt-sync-<what>-<id>, §21) and, on Remove, its notes still queued or kept aside
+    // as refused (note-queue-<record id>, note-failed-: a deleted character's writes can never land), as Sign out does (#146)
+    const ks = keys().filter(k => re.test(k) || k.startsWith('dt-sync-') && k.endsWith('-' + ddb)
+      || !keepUnsent && id && (k === 'note-queue-' + id || k === 'note-failed-' + id));
     if (keepUnsent && ks.some(k => /-dirty$/.test(k) && +localStorage.getItem(k))) return;
     ks.forEach(k => { try { localStorage.removeItem(k); } catch (_) {} });
   }
   // ddb: the character's D&D Beyond id when the caller knows it (else read from the saved copy, if there is one)
   function drop(id, ddb, keepUnsent) {
     try {
-      const c = get(id); forget(ddb || (c && c.ddb_id), keepUnsent);
+      const c = get(id); forget(ddb || (c && c.ddb_id), keepUnsent, id);
       localStorage.removeItem(P + id);
       keys().filter(k => k.startsWith(AT) && localStorage.getItem(k) === id).forEach(k => localStorage.removeItem(k));
       const l = lru(); if (id in l) { delete l[id]; localStorage.setItem(LRU, JSON.stringify(l)); }
@@ -386,22 +390,27 @@ window.popup = (el, onClose) => {
 
 // ── Follow one record live (#525: written five times in sheet-boot.js and dm.js) ──────────────────────────────
 // follow(pb, collection, id, o) → stop(). o.on(e): each realtime event; o.read(alive): reads the record now (its
-// promise resolves false when the read failed), at the start (not when o.have: it came with the page a moment ago),
+// promise resolves false when the read failed), at the start once the subscription is live (#528: read first and a
+// change landing between that read and the subscription was missed until the next reconnect, e.g. a roll to the DM
+// right after the sheet opened; at most 2 s after the start, so a stalled connection doesn't hold the first paint for the
+// SDK's 15 s, with a second read once the late subscription is live; not when o.have: it came with the page a moment ago),
 // after a first subscribe that needed retries, and after every reconnect, since PocketBase resubscribes by itself but
 // misses what happened meanwhile. Not on the first connect, unless the start read failed: the SDK calls PB_CONNECT
 // listeners then too, which read everything twice on open (a page opened offline still reads then).
 // alive() is false once stopped (an answer that comes back later is dropped). o.fields: only those fields in the
 // events. A first subscribe that fails (a flaky connection) is tried again after 1, 2, 4… s, six times (about a minute).
+// <follow>
 window.follow = (pb, coll, id, o) => {
-  let live = true, tries = 0, un = null, first = !pb.realtime.isConnected;   // first: the coming connect is the start
+  let live = true, tries = 0, un = null, early = false, first = !pb.realtime.isConnected;   // first: the coming connect is the start
   const alive = () => live, read = () => (live ? Promise.resolve(o.read(alive)) : Promise.resolve());
   const sub = () => pb.collection(coll).subscribe(id, e => { if (live) o.on(e); }, o.fields ? { fields: o.fields } : undefined)
-    .then(f => { if (live) { un = f; if (tries) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
-  const start = o.have ? Promise.resolve() : read();   // the start read (its answer, false when it failed)
-  sub();
+    .then(f => { if (live) { un = f; if (tries || early) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
+  const subbed = sub();   // settles once subscribed, or once the first try failed (its retries go on by themselves)
+  const start = o.have ? Promise.resolve() : Promise.race([subbed, new Promise(r => setTimeout(() => { early = true; r(); }, 2000))]).then(read);   // the start read (its answer, false when it failed)
   const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (!first) return read(); first = false; start.then(ok => { if (ok === false) read(); }); }).catch(() => null);
   return () => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); };
 };
+// </follow>
 
 // ── Add to home screen (an icon for the site, no app store) ──────────────────────────────────────────────────────
 // Chrome, Edge and Samsung Internet offer their own install box once the site qualifies (web/manifest.webmanifest,

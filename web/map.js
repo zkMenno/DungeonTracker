@@ -1,7 +1,7 @@
 // ── Joining a table: /map, /map?code=<code> (the Join QR) and /map/<code> (typed) ─────────────────────────────────
 // #287 (Menno, 19 Nov; decisions in comments on #266): a player scans the Join QR on the board or the DM screen, or
 // types the table code, and lands on that table's board (/board/<table>) with the right character, in seconds.
-//   1. Signed out: off to the app's own sign-in (/?next=, every option it offers: Google, Apple, Discord, the email
+//   1. Signed out: off to the app's own sign-in (/?next=, every option it offers: Google, Apple, Discord, Twitch, the email
 //      code, the password), which comes back here with the code. The code never signs anyone in by itself.
 //   2. POST /api/tables/join {code} finds the table (server/pb_hooks/table.pb.js): already at it (a character seated,
 //      or its DM) → straight to the board. Otherwise the characters that may sit there: a code table takes any of

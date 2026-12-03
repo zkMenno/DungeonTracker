@@ -20,9 +20,9 @@
 // Screenshots: boarddraw-*.png in $OUT (laptop 1280 × 800, phone 390 × 844 light and dark, with lines and the ruler).
 // Run: node tools/test/web/e2e-boarddraw.js [server URL], or through bash tools/verify.sh e2e-boarddraw.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   try {
     const t = Date.now();
@@ -33,9 +33,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
       return p;
     };
     const a = await make('bd1' + t + '@example.test', { width: 390, height: 844 }, true);   // Pip, phone
-    await a.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await a.click('#add button'); await watch.onboard(a);
-    await a.waitForURL(/\/[a-z0-9-]+\/\d+$/); await a.waitForSelector('#vitals');
-    a.cid = await a.evaluate(() => window.SHEET.character.id);
+    await watch.addChar(a, 'https://www.dndbeyond.com/characters/900000002');
     const d = await make('bdd' + t + '@example.test', { width: 1280, height: 800 });
     await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
     await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Marks night'); await d.click('#dmmakego');

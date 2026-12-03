@@ -2,6 +2,7 @@
 # carried their own copy of req(), _su(), user() and check(), in 34 slightly different versions; this is the one copy.
 # A test does: sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, req, _su, user, check, all_ok
 # and ends with sys.exit(0 if all_ok() else 1). The server is the test's first argument (B), as before.
+# A test that starts its own server sets _http.B to it after the import.
 # Not a test itself: map.json "notTests", with its own rule (a change here runs the server tests).
 import io, json, sys, urllib.error, urllib.request, uuid
 

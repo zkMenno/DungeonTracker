@@ -7,9 +7,9 @@
 // survives a reload. Phase 3: a device list moves onto the account, two browsers as one DM share the fight live, and
 // a seated player sees "Bloodied" and no numbers. Run: node tools/test/web/e2e-enemies.js [server URL], or as part of bash tools/test.sh web.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', reducedMotion: 'reduce', locale: 'en-US' });
@@ -136,17 +136,28 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('Delete asks, then removes it from the list', await d.evaluate(() => !/Goblin\b/.test(document.querySelector('#dmlib').textContent.replace(/Benachrichtigungs\S+/, ''))));
 
   // ── the monster book ──
-  await d.click('#foebook'); await d.waitForSelector('[data-foebadd]');
+  await d.waitForSelector('[data-foebadd]');   // #537: the book is always on the Combat tab, no button to open it
+  ok('#537: the monster book shows with no tap, every row with a token and a type filter', await d.evaluate(() => !document.querySelector('#foebook') && document.querySelectorAll('#foebres .foetype').length === 40
+    && [...document.querySelectorAll('#foebres .foetype')].every(r => r.querySelector('.foetok img.foeart, .foetok svg.foeic')) && document.querySelectorAll('[data-foety]').length > 10));
   ok('the book opens with the 2024 monsters, the license line and no page wider than the screen', await d.evaluate(() => document.querySelectorAll('[data-foebadd]').length === 40 && /CC-BY-4\.0/.test(document.querySelector('.foebook').textContent) && document.querySelector('[data-foeed="2024"]').getAttribute('aria-pressed') === 'true') && await overflow());
   await d.fill('#foebq', 'goblin');
   ok('searching by name narrows the list', await d.evaluate(() => { const n = document.querySelectorAll('[data-foebadd]').length; return n > 0 && n < 8 && [...document.querySelectorAll('#foebres .foetn b')].every(b => /goblin/i.test(b.textContent)); }));
   ok('typing keeps the cursor in the search box', await d.evaluate(() => document.activeElement && document.activeElement.id === 'foebq'));
+  ok('#537: a goblin row shows its painted token', await d.waitForFunction(() => !!document.querySelector('#foebres img.foeart[src*="/art/tokens/enemies/goblin-warrior.webp"]'), null, { timeout: 10000 }).then(() => true, () => false));
+  await d.fill('#foebq', ''); await d.click('[data-foety="dragon"]');
+  ok('#537: the Dragon chip keeps only dragons, pressed', await d.evaluate(() => { const l = [...document.querySelectorAll('#foebres .foetn .muted')].map(e => e.textContent);
+    return l.length > 10 && l.every(t => /dragon/i.test(t)) && document.querySelector('[data-foety="dragon"]').getAttribute('aria-pressed') === 'true'; }));
+  await d.selectOption('#foebsz', 'Gargantuan');
+  ok('#537: …and the size filter narrows it to Gargantuan dragons', await d.evaluate(() => { const l = [...document.querySelectorAll('#foebres .foetn .muted')].map(e => e.textContent);
+    return l.length > 0 && l.every(t => /Gargantuan dragon/i.test(t)); }));
+  await d.selectOption('#foebsz', ''); await d.click('[data-foety=""]');
   await d.fill('#foebq', ''); await d.selectOption('#foebcr', 'e');
   ok('the challenge filter keeps only 17 and up', await d.evaluate(() => { const l = [...document.querySelectorAll('#foebres .foetn .muted')].map(e => e.textContent); return l.length > 3 && l.every(t => { const m = /Challenge (\d+)/.exec(t); return m && +m[1] >= 17; }); }));
   await d.selectOption('#foebcr', ''); await d.fill('#foebq', 'goblin warrior');
   await d.click('[data-foebn="1"]'); await d.click('[data-foebadd]');
   await d.waitForSelector('.foerow');
   ok('Add to fight puts the chosen number of copies in, numbered, with a message', await d.evaluate(() => { const r = [...document.querySelectorAll('.foename')].map(e => e.textContent); return r.length === 2 && /Goblin Warrior 1/.test(r[0]) && /Goblin Warrior 2/.test(r[1]) && /2 Goblin Warrior added/.test(document.querySelector('.foebook').textContent); }));
+  ok('#537: the fight rows show the painted token', await d.evaluate(() => [...document.querySelectorAll('.foerow .foename')].every(e => e.querySelector('img.foeart[src*="goblin-warrior.webp"]'))));
   await d.click('.foehead'); await d.waitForSelector('[data-foeatk]');
   ok('a book monster brings its attacks with their bonus', await d.evaluate(() => /Scimitar \+4/.test(document.querySelector('.foeatks').textContent)));
   await d.click('[data-foestat]');
@@ -154,6 +165,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.click('[data-foestat]'); ok('…hidden again', await d.evaluate(() => !document.querySelector('.foestat')));
   await d.click('[data-foebsave]');
   ok('Save to my list keeps it in My enemies, once', await d.evaluate(() => /saved to your list/.test(document.querySelector('.foebook').textContent) && document.querySelectorAll('#dmlib > .foelist > .foetype, #dmlib > ul > li').length >= 1));
+  ok('#537: …with its token in My enemies', await d.evaluate(() => !!document.querySelector('#dmlib img.foeart[src*="goblin-warrior.webp"]')));
   await d.click('[data-foebsave]');
   ok('…a second time says it is already there', await d.evaluate(() => /already on your list/.test(document.querySelector('.foebook').textContent)));
   await d.fill('#foebq', ''); await d.click('[data-foeed="2014"]'); await d.waitForSelector('[data-foebadd]');
@@ -161,8 +173,14 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.screenshot({ path: watch.shot('dm-monster-book-390.png'), fullPage: true });
   await d.reload(); await d.waitForSelector('.foerow');
   ok('after a reload the book monsters are still in the fight with their stat block', await d.evaluate(() => document.querySelectorAll('.foerow').length === 2));
+  // #535: a fight on this device holding one copy id twice (the account's cleaner keeps the first): the DM screen cleans
+  // it the same way, so the device and the account hold the same fight
+  await d.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('dm-foes-fight-')), f = JSON.parse(localStorage.getItem(k));
+    f.copies.push(Object.assign({}, f.copies[0], { name: 'Twin' })); localStorage.setItem(k, JSON.stringify(f)); });
+  await d.reload(); await d.waitForSelector('.foerow');
+  ok('#535: a copy id twice on this device: one row for it, as on the account', await d.evaluate(() => document.querySelectorAll('.foerow').length === 2 && ![...document.querySelectorAll('.foename')].some(e => /Twin/.test(e.textContent))));
   await d.click('.foehead'); ok('…the stat block button is still there', await d.evaluate(() => !!document.querySelector('[data-foestat]')));
-  await d.click('#foebook'); await d.fill('#foebq', 'zzzz');
+  await d.fill('#foebq', 'zzzz');
   ok('a search with no match says so', await d.waitForFunction(() => /No monster matches/.test(document.querySelector('#foebres').textContent), null, { timeout: 10000 }).then(() => true, () => false));   // (waits: the book may still be loading; flaky before, 11 Nov)
   // the everyday NPC roles (#293): found by the search only, each with its borrowed stat block, added under its own name
   await d.fill('#foebq', 'innkeeper');
@@ -180,19 +198,21 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…and saving Commoner after the Innkeeper keeps both (a shared stat block is not the same enemy)', await d.evaluate(() => /saved to your list/.test(document.querySelector('.foebook').textContent)));
   await d.fill('#foebq', '');
   ok('…with no search the book lists no roles', await d.waitForFunction(() => document.querySelectorAll('[data-foebadd]').length === 40 && !/NPC with/.test(document.querySelector('#foebres').textContent)).then(() => true, () => false));
-  await d.click('#foebclose');
-  ok('Close puts the book away', await d.evaluate(() => !document.querySelector('.foebook') && !!document.querySelector('#foebook')));
+  // a painted token that doesn't load: the row falls back to the drawn icon (#537, like the board's)
+  await d.route('**/art/tokens/enemies/*.webp?*', r => r.abort()); await d.fill('#foebq', 'owlbear'); await d.locator('#foebres').scrollIntoViewIfNeeded();   // lazy pictures load (and fail) in view
+  ok('#537: a token picture that fails to load gives way to the drawn icon', await d.waitForFunction(() => { const r = document.querySelector('#foebres .foetype');
+    return r && !r.querySelector('img.foeart:not([hidden])') && !!r.querySelector('svg.foeic'); }, null, { timeout: 10000 }).then(() => true, () => false));
+  await d.unroute('**/art/tokens/enemies/*.webp?*'); await d.fill('#foebq', '');
 
   // ── phase 4: richer fights (conditions, legendary actions, recharge, the lair, group saves, the remembered switch) ──
   const rolls = []; d.on('request', r => { if (r.url().endsWith('/api/roll') && r.method() === 'POST') { try { rolls.push(JSON.parse(r.postData() || '{}')); } catch (_) {} } });
   const openRow = async name => { const i = (await names()).findIndex(n => n === name); if (!(await d.evaluate(i => document.querySelectorAll('.foerow')[i].classList.contains('open'), i))) await d.evaluate(i => document.querySelectorAll('.foerow .foehead')[i].click(), i); return i; };
   await d.click('#foeclear'); await d.click('#foeclearyes');
-  await d.click('#foebook'); await d.waitForSelector('[data-foeed]'); await d.fill('#foebq', 'goblin warrior'); await d.click('[data-foeed="2024"]'); await d.waitForSelector('[data-foebadd]'); const setN = async n => { for (let k = 0; k < 12; k++) { const v = +(await d.textContent('.foebn b')); if (v === n) return; await d.click('[data-foebn="' + (v < n ? 1 : -1) + '"]'); } };
+  await d.waitForSelector('[data-foeed]'); await d.fill('#foebq', 'goblin warrior'); await d.click('[data-foeed="2024"]'); await d.waitForSelector('[data-foebadd]'); const setN = async n => { for (let k = 0; k < 12; k++) { const v = +(await d.textContent('.foebn b')); if (v === n) return; await d.click('[data-foebn="' + (v < n ? 1 : -1) + '"]'); } };
   await setN(3);
   await d.click('[data-foebadd]'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 3);
   await d.fill('#foebq', 'adult red dragon'); await d.waitForFunction(() => document.querySelectorAll('[data-foebadd]').length === 1);
   await setN(1); await d.click('[data-foebadd]'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 4);
-  await d.click('#foebclose');
   await openRow('Adult Red Dragon');
   ok('a dragon from the book: 3 legendary actions, and Fire Breath recharging on 5–6 with no attack roll', await d.evaluate(() => { const r = document.querySelector('.foerow.open'); return /3 of 3 left/.test(r.querySelector('.foeleg').textContent) && [...r.querySelectorAll('[data-foeatk]')].some(b => /^Fire Breath \(recharge 5–6\)$/.test(b.textContent.trim())); }));
 
@@ -376,8 +396,6 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await q.keyboard.press('Escape'); const e1 = { a: await act(), ask: !!await q.$('#foeask'), open: !!await q.$('.foerow.open') };
   await q.keyboard.press('Escape'); const e2 = { a: await act(), open: !!await q.$('.foerow.open') };
   ok('#107: Escape closes the Remove question (focus back on Remove), then the open row (focus back on the row)', e1.a === 'remove' && !e1.ask && e1.open && e2.a === 'row:false' && !e2.open, { e1, e2 });
-  await q.click('#foebook'); await q.waitForSelector('.foebook'); await q.keyboard.press('Escape');
-  ok('#107: Escape closes the Monster book, focus back on its button', !await q.$('.foebook') && await act() === 'foebook');
   await q.click('#foeclear'); await q.waitForSelector('#foeclearyes'); await q.keyboard.press('Escape');
   ok('#107: Escape answers "Clear enemies?" with no, focus back on Clear enemies', !await q.$('#foeclearyes') && await act() === 'foeclear' && (await q.$$('.foerow')).length > 0);
   await q.click('#dmfight'); await q.waitForSelector('#dmfightyes'); await q.keyboard.press('Escape');

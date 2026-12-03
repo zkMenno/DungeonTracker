@@ -32,22 +32,22 @@ const NET = { offline: false, downloadThroughput: 1.6e6 / 8, uploadThroughput: 7
 // Measured then (median of 3): sheet cold ready 3.4 s / 496 KB, warm 1.8 s; try-out cold 4.4 s; DM screen cold 1.9 s;
 // a full render() with its layout ~0.8 s and a Coins tap ~160 ms at 4× slower CPU.
 const BUDGET = {
-  'home cold':  { kb: 600, lcp: 2500, tbt: 1500 },
+  // kb re-measured 2 Dec 2026 after #533 (front page and CSS weight), each with about 10 % room: home cold 475,
+  // try cold 382, sheet cold 431 KB (DM cold 219: its budget stays); first visit with the service worker: home 481,
+  // try 397, DM 227, sheet 543 KB. (The 11 Nov "home first" 770 still counted ~145 KB of fonts coming down twice,
+  // fixed since by #395, so a 140 KB regression would have passed.)
+  'home cold':  { kb: 520, lcp: 2500, tbt: 1500 },
   'home warm':  { kb: 60, lcp: 1200, tbt: 800 },
-  'try cold':   { kb: 560, ready: 6500, tbt: 2500 },
+  'try cold':   { kb: 420, ready: 6500, tbt: 2500 },
   'try warm':   { kb: 60, ready: 3200, tbt: 2200 },
-  'sheet cold': { kb: 600, ready: 5500, tbt: 2500 },
+  'sheet cold': { kb: 475, ready: 5500, tbt: 2500 },
   'sheet warm': { kb: 60, ready: 3200, tbt: 2200 },
-  'dm cold':    { kb: 220, ready: 3000, tbt: 600 },
+  'dm cold':    { kb: 220, ready: 3000, tbt: 600 },   // kept (219 now; it was 248, over budget, before #533)
   'dm warm':    { kb: 30, ready: 1800, tbt: 400 },
-  // first visit with the service worker on, set from the 11 Nov 2026 numbers after #24 (the worker saves what the page
-  // used instead of downloading the shell again): home 699, try 493, DM 311, sheet 663 KB (before: 808, 708, 448, 893).
-  // About 145 KB of the home page's is its fonts coming down twice: the server's Vary: Origin keeps the worker's fetch
-  // from matching the page's font request in the browser's cache.
-  'home first':  { kb: 770 },
-  'try first':   { kb: 545 },
-  'dm first':    { kb: 345 },
-  'sheet first': { kb: 730 },
+  'home first':  { kb: 530 },
+  'try first':   { kb: 440 },
+  'dm first':    { kb: 250 },
+  'sheet first': { kb: 600 },
   engine:       { derive: 80, render: 1500, tap: 400 },
 };
 

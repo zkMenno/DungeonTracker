@@ -136,6 +136,14 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
 .vt.tile[aria-expanded="true"]{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}
 /* the header buttons that open a drawer (Conditions, Rest, ☰) show they are open the same way as the tiles (Menno, 12 Nov) */
 .hbtns .btn[aria-expanded="true"]{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}
+/* the panel a tile or header button opens carries the same 2 px gold edge (Menno, 2 Dec, H11-2) */
+#hpedit,#rollbox,#restbox,#menubox{border:2px solid var(--brass)}
+/* phones: the open tile and its panel join like a folder tab (tabJoin, §18c): the tile takes the panel's colour, loses
+   its bottom edge, and its ::after bridges the gap and covers the panel's top edge under it (+3 px: the tile's 1 px bottom border, the panel's 2 px top) */
+.vitals.tabjoin .vt.tile[aria-expanded="true"]{position:relative;z-index:3;background:var(--surface);border-bottom-color:var(--surface);border-bottom-left-radius:0;border-bottom-right-radius:0;box-shadow:inset 1px 0 var(--brass),inset -1px 0 var(--brass),inset 0 1px var(--brass)}
+.vitals.tabjoin .vt.tile[aria-expanded="true"]::after{content:'';position:absolute;left:-1px;right:-1px;top:100%;height:calc(var(--tabgap,10px) + 3px);box-sizing:border-box;background:var(--surface);border:solid var(--brass);border-width:0 2px}
+#hpedit.tabl,#rollbox.tabl{border-top-left-radius:0}
+#hpedit.tabr,#rollbox.tabr{border-top-right-radius:0}
 .vt.tile .v .ico{color:var(--sea);opacity:.9}
 .iconbtn{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--raised);cursor:pointer;font-weight:700;font-size:1rem;line-height:1}
 /* the HP editor row */
@@ -555,7 +563,7 @@ details:is(.tip,.use)[open] > summary .foldln{position:absolute;width:1px;height
 /* parchment texture on the roll card */
 #dock .roll{border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-width:0;margin-bottom:0;
   padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .24 0 0 0 0 .1 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .1 0 0 0 .22 -.04'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E"),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.1),transparent 45%);
+  background-image:var(--grain-fine),var(--grain-stain),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.1),transparent 45%);
   background-size:180px 180px,420px 420px,100% 100%,100% 100%}
 /* the roll sheet sits on the bottom edge of the screen */
 .roll{pointer-events:auto;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.25);width:100%;max-width:440px;display:grid;gap:4px;
@@ -843,7 +851,9 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .coinform .seg button{display:inline-flex;align-items:center;gap:4px}
 .coinform .seg .coinico{filter:none}
 .coinwarn{margin-top:10px;padding:8px 12px;border-radius:8px;border:1px solid var(--warn);display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:1rem}
-.coinlog{margin:8px 0 0;padding-left:18px;font-size:1rem;color:var(--muted)}
+/* the last five coin moves on one line, newest first, wrapping only when they don't fit (Menno, 2 Dec, H11-12) */
+.coinlog{display:flex;flex-wrap:wrap;gap:2px 16px;list-style:none;margin:8px 0 0;padding:0;font-size:1rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.coinlog li{white-space:nowrap}
 .coin .cn.term{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:color-mix(in srgb,var(--muted) 75%,var(--ink))}   /* a step toward ink: 4.5:1 on a selected coin's tint too */
 /* coin ± buttons and the amount box */
 .cstep{display:grid;grid-template-columns:1fr 1fr;gap:10px 5px;margin-top:4px;width:100%;max-width:96px}
@@ -927,7 +937,6 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .roll .rn{font-size:1rem;opacity:.88;flex-basis:100%;padding-left:calc(5.5em + 6px)}
 /* roll lines: damage type, uses left */
 .roll .ln .dtype{font-size:.8rem;opacity:.9;margin-left:4px}
-.roll .rleft{opacity:.9;font-size:.88em;white-space:nowrap}
 /* roll breakdown lines that may wrap (weapon dice, extras): label column on the left, values on the right;
    a second line of dice (or a long label) stays indented, so it reads as part of the same line */
 .roll .ln.hang{display:grid;grid-template-columns:fit-content(46%) minmax(0,1fr);column-gap:8px;align-items:baseline}
@@ -977,7 +986,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .roll .boostlist > .opt{padding:9px 0;min-height:44px;box-sizing:border-box}
 .roll .boostlist > .opt + .opt,.roll .boostlist > .bardrow + .opt{border-top:1px solid color-mix(in srgb,var(--bg) 20%,transparent)}
 .roll .boostlist > .bardopt{padding-bottom:6px}
-.roll .boostlist > .bardrow{margin:0;padding:0 0 10px}
+.roll .boostlist > .bardrow{margin:0;padding:0 0 10px 14px}   /* the die chips line up with the text after the bullet (.od, H11-9) */
 .roll .bardrow > .btn{flex:none;white-space:nowrap}   /* "Roll d8" never breaks in two on a 320 px phone: the die chips wrap instead */
 .roll .boostlist .od{position:relative;padding-left:14px}
 .roll .boostlist .od::before{content:'';position:absolute;left:2px;top:.55em;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.6}
@@ -999,16 +1008,16 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 }
 /* roll sheet (parchment in the dark theme): long paper fibres, soft blotches, a coffee ring and a stain, edges browned like an old scroll */
 @media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]) #dock .roll{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .09' numOctaves='4' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .28 0 0 0 0 .1 0 0 0 .3 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='500'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='2' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .32 0 0 0 0 .1 0 0 0 1.1 -.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E"),radial-gradient(ellipse 90px 60px at 88% 82%,rgba(140,90,30,.16),rgba(140,90,30,.06) 60%,transparent 72%),radial-gradient(ellipse 140px 90px at 70% 12%,rgba(150,100,40,.10),transparent 70%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .24 0 0 0 0 .1 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .1 0 0 0 .22 -.04'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E"),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);background-size:600px 300px,700px 500px,100% 100%,100% 100%,180px 180px,420px 420px,100% 100%,100% 100%;
+  :root:not([data-theme="light"]) #dock .roll{background-image:var(--grain-fibre),var(--grain-blot),radial-gradient(ellipse 90px 60px at 88% 82%,rgba(140,90,30,.16),rgba(140,90,30,.06) 60%,transparent 72%),radial-gradient(ellipse 140px 90px at 70% 12%,rgba(150,100,40,.10),transparent 70%),var(--grain-fine),var(--grain-stain),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);background-size:600px 300px,700px 500px,100% 100%,100% 100%,180px 180px,420px 420px,100% 100%,100% 100%;
     box-shadow:0 18px 50px -12px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,248,230,.35),inset 0 0 28px rgba(120,70,20,.32),inset 0 0 90px rgba(110,64,18,.22)}
 }
-:root[data-theme="dark"] #dock .roll{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .09' numOctaves='4' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .28 0 0 0 0 .1 0 0 0 .3 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='500'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='2' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .32 0 0 0 0 .1 0 0 0 1.1 -.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E"),radial-gradient(ellipse 90px 60px at 88% 82%,rgba(140,90,30,.16),rgba(140,90,30,.06) 60%,transparent 72%),radial-gradient(ellipse 140px 90px at 70% 12%,rgba(150,100,40,.10),transparent 70%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .24 0 0 0 0 .1 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .1 0 0 0 .22 -.04'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E"),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);background-size:600px 300px,700px 500px,100% 100%,100% 100%,180px 180px,420px 420px,100% 100%,100% 100%;
+:root[data-theme="dark"] #dock .roll{background-image:var(--grain-fibre),var(--grain-blot),radial-gradient(ellipse 90px 60px at 88% 82%,rgba(140,90,30,.16),rgba(140,90,30,.06) 60%,transparent 72%),radial-gradient(ellipse 140px 90px at 70% 12%,rgba(150,100,40,.10),transparent 70%),var(--grain-fine),var(--grain-stain),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);background-size:600px 300px,700px 500px,100% 100%,100% 100%,180px 180px,420px 420px,100% 100%,100% 100%;
   box-shadow:0 18px 50px -12px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,248,230,.35),inset 0 0 28px rgba(120,70,20,.32),inset 0 0 90px rgba(110,64,18,.22)}
 /* tooltips get the same aged-parchment texture as the roll sheet (dark theme) */
 @media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]) .bubble{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .09' numOctaves='4' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .28 0 0 0 0 .1 0 0 0 .3 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='500'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='2' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .32 0 0 0 0 .1 0 0 0 1.1 -.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E"),radial-gradient(ellipse 90px 60px at 88% 82%,rgba(140,90,30,.16),rgba(140,90,30,.06) 60%,transparent 72%),radial-gradient(ellipse 140px 90px at 70% 12%,rgba(150,100,40,.10),transparent 70%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .24 0 0 0 0 .1 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .1 0 0 0 .22 -.04'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E"),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);background-size:600px 300px,700px 500px,100% 100%,100% 100%,180px 180px,420px 420px,100% 100%,100% 100%;box-shadow:0 12px 32px rgba(0,0,0,.45),inset 0 0 18px rgba(120,70,20,.28),inset 0 0 60px rgba(110,64,18,.16)}
+  :root:not([data-theme="light"]) .bubble{background-image:var(--grain-fibre),var(--grain-blot),radial-gradient(ellipse 90px 60px at 88% 82%,rgba(140,90,30,.16),rgba(140,90,30,.06) 60%,transparent 72%),radial-gradient(ellipse 140px 90px at 70% 12%,rgba(150,100,40,.10),transparent 70%),var(--grain-fine),var(--grain-stain),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);background-size:600px 300px,700px 500px,100% 100%,100% 100%,180px 180px,420px 420px,100% 100%,100% 100%;box-shadow:0 12px 32px rgba(0,0,0,.45),inset 0 0 18px rgba(120,70,20,.28),inset 0 0 60px rgba(110,64,18,.16)}
 }
-:root[data-theme="dark"] .bubble{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .09' numOctaves='4' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .28 0 0 0 0 .1 0 0 0 .3 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='500'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='2' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .32 0 0 0 0 .1 0 0 0 1.1 -.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E"),radial-gradient(ellipse 90px 60px at 88% 82%,rgba(140,90,30,.16),rgba(140,90,30,.06) 60%,transparent 72%),radial-gradient(ellipse 140px 90px at 70% 12%,rgba(150,100,40,.10),transparent 70%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .24 0 0 0 0 .1 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .1 0 0 0 .22 -.04'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E"),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);background-size:600px 300px,700px 500px,100% 100%,100% 100%,180px 180px,420px 420px,100% 100%,100% 100%;box-shadow:0 12px 32px rgba(0,0,0,.45),inset 0 0 18px rgba(120,70,20,.28),inset 0 0 60px rgba(110,64,18,.16)}
+:root[data-theme="dark"] .bubble{background-image:var(--grain-fibre),var(--grain-blot),radial-gradient(ellipse 90px 60px at 88% 82%,rgba(140,90,30,.16),rgba(140,90,30,.06) 60%,transparent 72%),radial-gradient(ellipse 140px 90px at 70% 12%,rgba(150,100,40,.10),transparent 70%),var(--grain-fine),var(--grain-stain),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);background-size:600px 300px,700px 500px,100% 100%,100% 100%,180px 180px,420px 420px,100% 100%,100% 100%;box-shadow:0 12px 32px rgba(0,0,0,.45),inset 0 0 18px rgba(120,70,20,.28),inset 0 0 60px rgba(110,64,18,.16)}
 /* Bardic Inspiration row, attack-mode and slot pickers; the die picker is four separate little buttons, not one
    segmented bar */
 .roll .bardrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:-2px}
@@ -1106,6 +1115,9 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .srflag{font-size:.8rem;font-weight:700;color:var(--brass)}
 .srpick{display:flex;align-items:center;gap:8px;margin:0 0 10px} .srpick select{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);padding:4px 8px}
 .srwarn{margin:0 0 10px;color:var(--hp,#c0392b)}
+/* a code table's campaign picture (#554, §23 srPic): a small banner under the Rolls card's title, cropped to 3:1 like the
+   home page's campaign cards (web/home.css .campban), never taller than 160 px */
+.srpic{display:block;width:100%;aspect-ratio:3/1;max-height:160px;object-fit:cover;border-radius:12px;margin:0 0 10px;background:var(--raised)}
 /* ⚔️ Turn order strip (§23b): the DM's fight on a player's sheet, under the tiles. A button that opens the whole order;
    gold edge when it's this character's turn, a short pulse when it just became so (not with reduced motion). */
 /* contain: the strip's width comes from the page, never from a long name in it (that would widen the header) */
@@ -1116,18 +1128,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 @keyframes turnpulse{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--brass) 75%,transparent)}to{box-shadow:0 0 0 14px transparent}}
 @media (prefers-reduced-motion:reduce){ .turnstrip.pulse{animation:none} }
 /* #346: the "Your turn!" / "You're next" banner (src/engine/23b-turns.js turnAlert): across the top, under the notch */
-.turnalert{position:fixed;z-index:60;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;
-  min-width:min(320px,calc(100vw - 24px));max-width:calc(100vw - 24px);padding:10px 8px 10px 14px;border-radius:14px;background:var(--raised);color:var(--ink);
-  border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity var(--t-menu) var(--ease-out),transform var(--t-menu) var(--ease-out);
-  -webkit-user-select:none;user-select:none}
-.turnalert.mine{border-color:var(--brass);box-shadow:0 0 0 2px color-mix(in srgb,var(--brass) 45%,transparent),0 8px 24px rgba(0,0,0,.25)}
-.turnalert.pre{opacity:0;transform:translateX(-50%) translateY(-8px)}
-.turnalert .emo{font-size:22px}
-.turnalert .tatxt{display:flex;flex-direction:column;flex:1;line-height:1.25}
-.turnalert .tatxt b{font-size:17px}
-.turnalert .x{min-width:44px;min-height:44px;border:0;background:none;color:inherit;font-size:22px;cursor:pointer;border-radius:10px}
-.turnalert .x:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
-@media (prefers-reduced-motion:reduce){ .turnalert,.turnalert.pre{transform:translateX(-50%)} }
+/*@include src/turnalert.css*/
 .turnbar{min-width:0;display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;margin:0;background:none;border:0;border-radius:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background .15s}
 @media (hover:hover) and (pointer:fine){ .turnbar:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
 .turnbar:active{background:color-mix(in srgb,var(--ink) 12%,transparent)}
@@ -1202,7 +1203,10 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 @media (min-width:700px){ .vitals{grid-template-columns:minmax(0,1.4fr) repeat(5,minmax(0,1fr));gap:8px} }
 /* the line under the name; header fit on narrow phones */
 @media (max-width:380px){ .vitals{grid-template-columns:minmax(0,1.15fr) repeat(5,minmax(0,1fr));gap:3px} .vt{padding:6px 2px} }
-.hpmenu .winx{display:none}
+/* the ✕ in the top right corner of every drawer the header opens, phones too (Menno, 2 Dec, H11-10): it floats beside the
+   title and stays in view while the drawer scrolls (desktop windows place it themselves, below) */
+.hpmenu .winx{display:inline-grid;float:right;position:sticky;top:0;z-index:4;margin:-2px -2px -36px 10px}   /* (no height of its own: what follows keeps its full width) */
+.hpmenu .dhead,.hpmenu .bk{padding-right:44px}
 /* drawer footer: Done and the buttons */
 .hpfoot{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .hpfoot .ba{order:2}
@@ -1236,8 +1240,6 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .modal{position:fixed;inset:0;z-index:100;background:rgba(4,8,12,.62);display:flex;align-items:center;justify-content:center;padding:16px;animation:mfade .14s ease-out;overscroll-behavior:contain}
 .mbox{background:var(--raised);color:var(--ink);border:1px solid var(--rope);border-radius:var(--r);padding:18px 18px 14px;max-width:360px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.45);animation:mpop .16s var(--ease-out)}
 .mbox h3{margin:0 0 6px}
-/* §22 moving code: a small mono box that scrolls, easy to press-and-hold or paste into */
-.mbox .movecode{width:100%;box-sizing:border-box;margin:4px 0 12px;font:12px/1.35 var(--f-num,ui-monospace,monospace);padding:8px;border-radius:8px;border:1px solid var(--line,#ccc);background:var(--raised);color:inherit;resize:vertical;word-break:break-all}
 .mbox .chlist{max-height:38vh;overflow:auto;overscroll-behavior:contain;margin:0 0 12px;padding-left:18px;font-size:1rem}
 .mbox .chlist .chw{display:block;color:var(--muted);font-size:1rem}
 .mbox p{margin:0 0 14px;color:var(--muted);font-size:1rem;overflow-wrap:anywhere}
@@ -1420,7 +1422,6 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .qrn .term{text-align:left;font-weight:700;font-size:1rem}
 .qrl{display:flex;align-items:center;gap:6px;min-width:0}
 .qrn > .small{padding-left:26px}
-.qrhint{margin:4px 0 8px}
 /* the Quick roll button on each row */
 .qrgo{flex:none;min-width:86px}
 .qrdraghint{font-family:var(--f-body,inherit);font-size:.7rem;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted);margin-left:8px}
@@ -1443,7 +1444,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 @keyframes modalin{from{opacity:0;transform:translate(-50%,-10px) scale(.97)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 @media (min-width:1040px) and (pointer:fine){
   #restbox:not([hidden]),#menubox:not([hidden]),#rollbox:not([hidden]),#hpedit:not([hidden]){position:fixed;left:50%;top:calc(var(--hdrB, 200px) + 14px);transform:translateX(-50%);width:min(780px,calc(100vw - 64px));
-    max-height:calc(100dvh - var(--hdrB, 200px) - 32px);margin:0;z-index:60;border:1px solid var(--brass);border-radius:16px;
+    max-height:calc(100dvh - var(--hdrB, 200px) - 32px);margin:0;z-index:60;border:2px solid var(--brass);border-radius:16px;
     box-shadow:0 0 0 100vmax rgba(4,7,12,.66),0 30px 80px -10px rgba(0,0,0,.75),inset 0 0 0 1px color-mix(in srgb,var(--brass) 25%,transparent);
     animation:modalin .24s var(--ease-out)}
   #restbox .boxh,#menubox .boxh,#rollbox .boxh{font-size:1.6rem}
@@ -1698,7 +1699,6 @@ div.dsgh{margin:14px 0 6px;padding:6px 8px;border-radius:10px;background:color-m
 .dsopt .dst span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsord .jarrows{margin-left:auto;display:flex;gap:6px}
 .mico{flex:none;width:34px;text-align:center;font-size:1.35rem;line-height:1}
-.syncopt:disabled{opacity:.5;cursor:default}
 .dst span{font-size:1rem;color:var(--muted)}
 /* after a new player's first throw: "fancy a different set?" (dicePromptMaybe, §18) */
 .diceask{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;justify-content:center;
@@ -1755,8 +1755,6 @@ div.dsgh{margin:14px 0 6px;padding:6px 8px;border-radius:10px;background:color-m
 .pstep p{margin:0}
 .or{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:.7rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--brass)}
 .or::before,.or::after{content:'';flex:1;height:1px;background:var(--line)}
-.pdesc .tl{gap:4px}
-.pdesc p{margin:0 0 4px}
 /* roll buttons: a size up from the rest */
 .btn[data-combo],.btn.rollbtn,.btn[data-act="rollinit"],.btn[data-tool]{font-size:1rem;min-height:44px;padding:8px 20px}
 /* emoji cues */
@@ -1994,7 +1992,6 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 button.chip.ic{cursor:help;font:inherit;line-height:1.2;border:1px solid transparent;min-width:38px}   /* 38 + the row's 6 px gap: side by side, their 44 px tap areas meet without overlapping */
 @media (hover:hover) and (pointer:fine){ button.chip.ic:hover{border-color:var(--sea)} }
 button.chip.ic.term{text-decoration:none}
-.spels{margin-top:6px;padding-top:8px;border-top:1px dashed color-mix(in srgb,var(--rope) 55%,transparent)}
 
 /* ── ☰ menu folding sections and the close ✕ turn ──────────────────────────────────────────────────────────
    After the hover block on purpose: an open menu row keeps its brass border under the mouse, and a pressed ✕ turns
@@ -2131,7 +2128,14 @@ button.chip.ic.term{text-decoration:none}
 .item.gr{align-items:center;gap:6px 12px}
 .item.gr .n{flex:1 1 auto}
 .item.gr:has(> .atline) .n{flex-basis:100%}
-.item.gr > details.use{flex:0 0 100%;min-width:0}   /* the folded "what it does" line (#276): its own line under the name and buttons */
+.item.gr > details.use{flex:0 0 100%;min-width:0}
+/* H11-7 (Menno, 2 Dec): the chips (equipped, spare, attuned, custom) on a line of their own under the name, so the
+   buttons fit beside it; buttons that still don't fit go under the description (.ctlunder, gearFit §11), Drop on the
+   left and the main action on the right, no gap left on the name's line */
+.item.gr .chipline{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px}
+.item.gr .chipline .chip{margin:0}
+.item.gr.ctlunder > .gearctl{order:3;flex:1 1 100%;justify-content:flex-end}
+.item.gr.ctlunder > .gearctl:has(> .btn + .btn) > .gdrop{margin-right:auto}   /* the folded "what it does" line (#276): its own line under the name and buttons */
 .item.gr > .atline{flex:none}
 .gearctl{display:flex;align-items:center;justify-content:flex-end;gap:8px;align-self:center;flex-wrap:wrap;flex:0 1 auto;max-width:100%;margin-left:auto}
 @container (min-width:400px){
@@ -2366,8 +2370,14 @@ button.chip.ic.term{text-decoration:none}
 
 /* ── Sync with D&D Beyond window (web app, §21 syncWindow) ─────────────────────────────────────────────── */
 /* two numbered parts, a table of what differs */
-.mbox:has(.syncwin){max-width:min(680px,calc(100vw - 32px));width:100%}
-.syncwin{max-height:min(62vh,620px);overflow:auto;overscroll-behavior:contain;margin:0 -4px 12px;padding:0 4px}
+/* every step of the flow (the Sync window, the pick window, "Replace N values?") is one size, the screen's height up to
+   760 px (Menno, 2 Dec, H11-1: a step with little in it shrank). A column: the list scrolls, title and buttons stay */
+.mbox:has(.syncwin){max-width:min(680px,calc(100vw - 32px));width:100%;height:min(760px,100%);box-sizing:border-box;display:flex;flex-direction:column}
+.mbox:has(.syncwin) > *{flex:none}
+.mbox:has(.syncwin) > .syncwin{flex:1 1 0;min-height:120px}
+.mbox:has(.syncwin) .mbtns{margin-top:auto}
+.syncwin{overflow:auto;overscroll-behavior:contain;margin:0 -4px 12px;padding:0 4px}
+.syncwin .chlist{max-height:none;overflow:visible}
 .syncwin p{margin:0 0 10px;line-height:1.5}
 /* the two parts stand apart (a divider and room above each, .syncpart below), the heading sits on its own line */
 .syncwin .synclast{margin:-2px 0 0;padding-bottom:14px;border-bottom:1px solid var(--line)}
@@ -2403,17 +2413,11 @@ button.chip.ic.term{text-decoration:none}
 .syncpart + .syncpart{border-top:1px solid var(--line);margin-top:10px}
 .syncpart .synch{margin:0 0 10px;font-size:1.1rem}
 .syncpart .synctab{margin-bottom:6px}
-/* the pick window (§21 syncPickBox): one tick box per difference, items first. The window is a column no taller than
-   the screen: the list scrolls inside it, the All / None buttons above it and Cancel / Bring in below stay in view */
-.mbox.pkbox{display:flex;flex-direction:column;max-height:calc(100dvh - 32px);box-sizing:border-box}
-.mbox.pkbox > *{flex:none}
-.pkbox .syncpick{flex:1 1 auto;min-height:120px;max-height:none;margin-bottom:6px}
+/* the pick window (§21 syncPickBox): one tick box per difference, items first. Sized like every sync step (above) */
+.pkbox .syncpick{margin-bottom:6px}
+/* a shut section's rows take no scroll room, so "scroll for more" shows only when there is more (H11-1) */
+.syncpick .fold.shut > .foldin{overflow:hidden}
 .mbox p.pkintro{margin:0 0 10px;color:var(--ink);line-height:1.45}
-.pkall{align-self:flex-start;margin:0 0 6px}
-.pkall button{min-height:44px;min-width:64px;padding:0 18px;font-size:1rem}
-@media (hover:hover) and (pointer:fine){ .pkall button:hover:not([aria-pressed="true"]){color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)} }
-.pkall button:active{transform:scale(.97)}
-.pkh{margin:12px 0 6px;font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .pklist{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .pklist li + li{border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 .pknew{background:color-mix(in srgb,var(--brass) 14%,transparent);border-radius:10px}   /* H4-12: a new item from D&D Beyond stands out */
@@ -2579,25 +2583,7 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
 /* ── Throw it yourself (src/engine/06b-throw-dice.js, FEATURES.throwDice; the whole web app since 23 Oct) ──────────────
    The dice overlay takes touches while the dice wait to be thrown; the hint sits at the bottom (what to do and the dice being rolled, the quick way below) with
    "Roll for me", and slides away once the dice are thrown. */
-.throwfx{pointer-events:auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;outline:none}
-.throwfx:active{cursor:grabbing}
-.throwfx.thrown{cursor:default}
-.throwhint{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:1;
-  display:flex;align-items:center;gap:12px;width:min(calc(100vw - 32px),480px);padding:10px 10px 10px 16px;border-radius:16px;
-  background:color-mix(in srgb,var(--surface) 92%,transparent);border:1px solid color-mix(in srgb,var(--brass) 45%,var(--line));
-  color:var(--ink);box-shadow:0 8px 24px rgba(0,0,0,.35);transition:opacity .2s,transform .2s;animation:throwhint 1.8s ease-in-out 2}
-.throwtxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.throwtop{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;row-gap:2px}
-.throwtop b{font-size:1rem}
-.throwtxt small{color:var(--muted,var(--ink));opacity:.8;font-size:.82rem}   /* the keyboard hint under "Drag and let go to roll": small on purpose */
-/* the dice being rolled, as the sheet writes them (throwHtml): brass "d20" with the small d20 icon, "+" between */
-.throwwhat{display:inline-flex;flex-wrap:wrap;align-items:baseline;row-gap:2px}
-.throwwhat .tpart{white-space:nowrap}
-.throwwhat .dice{font-size:1rem}
-.throwwhat .tplus{margin:0 .3em;font-size:.95rem}
-.throwhint .throwskip{flex:0 0 auto}
-.throwfx.thrown .throwhint{opacity:0;transform:translate(-50%,12px);pointer-events:none;animation:none}
-@keyframes throwhint{0%,100%{box-shadow:0 8px 24px rgba(0,0,0,.35)}50%{box-shadow:0 8px 24px rgba(0,0,0,.35),0 0 0 3px color-mix(in srgb,var(--brass) 35%,transparent)}}
+/*@include src/throw.css*/
 
 /* ── Drop-downs on the sheet (➕ Add item's base item): the open list in the look's colours where the browser can
    (customizable selects, Chrome / Edge / Brave 135+); elsewhere the browser's own list ─────────────────────────── */

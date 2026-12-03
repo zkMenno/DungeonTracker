@@ -7,9 +7,25 @@
 // Also (#391): no visit statistics on /admin.html. Also (#108): the feedback page “front page”, the code-email count’s format, named search landmarks and an axe run per tab.
 // Run: node tools/test/web/e2e-admin.js [server URL], or as part of bash tools/test.sh web (needs the mail sink).
 const { chromium } = require('playwright'), fs = require('fs'), { createHmac } = require('crypto'), watch = require('./watch'), { auditFocus } = require('../focus-rings');
-const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
+const B = watch.B, MAIL = watch.MAIL;
+// The whitespace pass (#578, Menno 2 Dec): every tab's first title starts at the same height, the cards of a tab are
+// --space-section apart (src/theme.css) and a card's title has at least 16 px under it. Returns what's off, per tab.
+const SPACING = ([sel, attr]) => new Promise(async done => {
+  const bad = [], tops = {}, tok = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--space-section'));
+  for (const b of document.querySelectorAll(sel)) {
+    b.click(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const tab = document.querySelector('.htab:not([hidden])'), t = tab.querySelector('.sech'), k = b.getAttribute(attr);
+    if (!t) continue;
+    tops[k] = Math.round(t.getBoundingClientRect().top - tab.getBoundingClientRect().top);
+    const cards = [...tab.children].filter(e => e.offsetParent && e.getBoundingClientRect().height).map(e => e.getBoundingClientRect());
+    cards.slice(1).forEach((c, i) => { const g = Math.round(c.top - cards[i].bottom); if (Math.abs(g - tok) > 1) bad.push(k + ': ' + g + ' px between cards'); });
+    tab.querySelectorAll('.card > .sech').forEach(s => { const n = s.nextElementSibling; if (n && n.offsetParent && n.getBoundingClientRect().top - s.getBoundingClientRect().bottom < 15.5) bad.push(k + ': ' + s.textContent.trim().slice(0, 20) + ' has ' + Math.round(n.getBoundingClientRect().top - s.getBoundingClientRect().bottom) + ' px under it'); });
+  }
+  if (new Set(Object.values(tops)).size > 1) bad.push('first titles at ' + JSON.stringify(tops));
+  done({ bad, tok, n: Object.keys(tops).length });
+});
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const J = { 'content-type': 'application/json' }, t = Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms));
   const su = { token: await watch.su(B) };
   const S = Object.assign({ Authorization: su.token }, J);
@@ -98,9 +114,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await p.selectOption(art+' [data-st]', 'planned'); await p.waitForFunction(sel => /Saved/.test(document.querySelector(sel+' [data-saved]').textContent), art);
   ok('…a new status saves at once', (await fbRec(fs2.id)).status === 'planned');
   await p.click(art+' .admfbn > summary'); await p.fill(art+' textarea[name=note]', 'Seen on iPhone SE too'); await p.fill(art+' input[name=issue]', '#188');
-  await p.click(art+' [data-note] button'); await p.waitForFunction(sel => document.querySelector(sel+' input[name=issue]').value === '188', art);
+  // #600: once under load this wait ran out (15 s); it now never throws, and the check's detail says what the card showed
+  await p.click(art+' [data-note] button'); const back = await watch.until(p, sel => document.querySelector(sel+' input[name=issue]').value === '188', art, 30000);
   const rn = await fbRec(fs2.id);
-  ok('…the staff note and the GitHub issue save (“#188” becomes 188)', rn.staff_note === 'Seen on iPhone SE too' && rn.issue === 188, { note: rn.staff_note, issue: rn.issue });
+  ok('…the staff note and the GitHub issue save (“#188” becomes 188)', back && rn.staff_note === 'Seen on iPhone SE too' && rn.issue === 188, { back, note: rn.staff_note, issue: rn.issue,
+    card: await p.evaluate(sel => { const c = document.querySelector(sel); return c ? { issue: c.querySelector('input[name=issue]').value, err: (c.querySelector('.admfberr') || {}).textContent, saved: (c.querySelector('[data-saved]') || {}).textContent, busy: c.querySelector('[data-note] button').disabled } : 'gone'; }, art) });
   await p.screenshot({ path: watch.shot('admin-feedback-390.png'), fullPage: true });
   await p.selectOption('#admfbkind', 'idea'); await p.waitForFunction(id => !document.querySelector('.admfbi[data-id="'+id+'"]'), fs2.id);
   ok('…the kind filter: Ideas hides the bug, shows the idea', !!await p.$('[data-del="'+fb.id+'"]'));
@@ -119,6 +137,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   ok('Players: no match says what to try and offers “Show everyone”', /part of a username or email/.test(await p.textContent('#admusers')));
   await p.click('[data-clear]'); await p.waitForSelector('#admusers .admu');
   ok('…which clears the search and shows the list, newest first', await p.inputValue('.admfind input') === '' && /Newest first/.test(await p.textContent('#admusers')));
+  const sp = await p.evaluate(SPACING, ['[data-admtab]', 'data-admtab']);
+  ok('#578 the staff dashboard\'s tabs: first titles at the same height, cards ' + sp.tok + ' px apart, room under each title (' + JSON.stringify(sp.bad) + ')', sp.n >= 5 && sp.tok >= 16 && !sp.bad.length, sp);
   await p.click('[data-admtab=overview]');
 
   // help a player

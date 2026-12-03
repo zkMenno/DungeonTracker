@@ -9,11 +9,11 @@
 // a touch phone never gets one; the site's pages load the script and the sheet pages don't (they have the engine's).
 // Run: node tools/test/web/e2e-dm.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 const CAMP = 'https://www.dndbeyond.com/campaigns/900200001';
 const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'content-type':'application/json', ...(opt.headers||{})}})).json();
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const su = (await watch.su(B));
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
@@ -155,7 +155,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
     ok('…a touch phone gets none (an icon-only ✕ hovered on the Help page)', await q.evaluate(() => { const x = document.querySelector('#hovertip'); return !x || x.hidden; }) && !q.errs.length, q.errs);
     await ctx.close(); }
   { const tags = {}; for (const u of ['/', '/dm.html', '/admin.html', '/help.html', '/legal.html', '/no-such-page', '/signed-in.html', '/sheet.html', '/try.html']) tags[u] = /<script src="\/hovertip\.js/.test(await (await fetch(B + u)).text());
-    ok('…loaded on the site\'s pages (front page and home, DM screen, admin, help, privacy, 404, after sign-in), not on the sheets', Object.entries(tags).every(([u, v]) => v === !/sheet|try/.test(u)), tags); }
+    ok('…loaded on every page, the sheets too (#535: one source; the engine\'s own copy is gone)', Object.values(tags).every(v => v === true), tags); }
   const hidden = await dmRoll(true, 'Perception for the ogre');
   await d.screenshot({ path: watch.shot('dm-screen-1024.png'), fullPage: true });
   await h.waitForTimeout(2000);
@@ -175,7 +175,9 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
       await q.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));   // the connect's listeners have run
       await q.close(); return n;
     };
-    const dm = await opened(d, B + '/dm.html', '#dmfeed .rlrow'), sheet = await opened(h, h.url(), '#vitals');
+    // on its Rolls tab: a hidden tab's card is drawn when it shows, and since #528 the feed's first read waits for the
+    // live subscription, so it lands after the first paint (it used to race it)
+    const dm = await opened(d, B + '/dm.html#rolls', '#dmfeed .rlrow'), sheet = await opened(h, h.url(), '#vitals');
     const feeds = o => Object.keys(o).filter(k => /^roll_feeds/.test(k));
     ok('#525: the DM screen reads each roll feed once when it opens (table and DM feed)', feeds(dm).length === 2 && feeds(dm).every(k => dm[k] === 1), dm);
     ok('#525: …and the table record once (the campaign id fetched once)', Object.keys(dm).filter(k => /^tables/.test(k)).every(k => dm[k] === 1), dm);

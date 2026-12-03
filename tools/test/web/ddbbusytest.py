@@ -7,7 +7,7 @@
 # Each player pulls a different character: two pulls of the same one at the same moment share one fetch (single-flight,
 # #400), so only different characters can fill the 48.
 # The fetch itself (#400, server/ddb_fetch.go), end to end through the hooks: ten pulls of one character at once make one
-# request; a 10 MB answer is refused as too big without D&D Beyond's whole answer being read; a redirect is refused,
+# request; a 64 MB answer is refused as too big without D&D Beyond's whole answer being read; a redirect is refused,
 # never followed.
 # Since #438 the route only reads a character the asking account has added, so each player first adds the characters
 # it pulls (the stand-in answers those adds at once, with an ordinary sheet carrying the asked-for id; the slow, big and
@@ -15,21 +15,22 @@
 # Runs its OWN PocketBase (port 8094, its own fresh database in /tmp/ddbbusy, pointed at the stand-in with DDB_URL), so
 # it leaves the server under test alone; the URL argument is accepted and ignored.
 # Run: python3 tools/test/web/ddbbusytest.py, or bash tools/verify.sh ddbbusytest
-import json, os, subprocess, sys, threading, time, urllib.error, urllib.request
+import json, os, subprocess, sys, threading, time
 import concurrent.futures as cf
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 PORT, SPORT = 8094, 8097
 B = 'http://127.0.0.1:%d' % PORT
 CHAR = open(os.path.join(ROOT, 'tools/test/fixtures/ddb/900000002.json'), 'rb').read()
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
-
+import functools
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import check, all_ok, _su   # the shared test helpers (#534)
+import _http
+_http.B = B   # its own server, not the one under test
+req = functools.partial(_http.req, timeout=120)
 # ── the stand-in D&D Beyond ──
 lock, now_, peak, seen = threading.Lock(), [0], [0], [0]
 BIG, REDIR, SAME = '900000666', '900000777', '900000888'
-hits, bigSent, setup = {}, [0], [True]
+hits, bigSent, bigDone, setup = {}, [0], [False], [True]
 idOf = lambda p: p.split('?')[0].rstrip('/').split('/')[-1]
 sheet = lambda cid: CHAR.replace(b'900000002', cid.encode()) if cid.isdigit() and len(cid) == 9 else CHAR   # the asked-for id in the answer
 class StandIn(BaseHTTPRequestHandler):
@@ -39,10 +40,14 @@ class StandIn(BaseHTTPRequestHandler):
             b = sheet(idOf(p)); self.send_response(200); self.send_header('content-type', 'application/json')
             self.send_header('content-length', str(len(b))); self.end_headers(); self.wfile.write(b); return
         with lock: hits[p.split('?')[0]] = hits.get(p.split('?')[0], 0) + 1
-        if BIG in p:   # 10 MB, chunked (no length up front): only a cap on the reading can stop it
+        # 64 MB, chunked (no length up front): only a cap on the reading can stop it. More than loopback can buffer
+        # (#551: receive buffers grow to 32 MB here, so a 10 MB answer could sit wholly in them after the server had
+        # stopped reading at 3 MB, and the stand-in counted it all as sent)
+        if BIG in p:
             self.send_response(200); self.send_header('content-type', 'application/json'); self.end_headers()
             try:
-                for _ in range(160): self.wfile.write(b' ' * 65536); self.wfile.flush(); bigSent[0] += 65536
+                for _ in range(1024): self.wfile.write(b' ' * 65536); self.wfile.flush(); bigSent[0] += 65536
+                bigDone[0] = True
             except Exception: pass
             return
         if REDIR in p:
@@ -68,17 +73,8 @@ env.pop('DDB_FIXTURES', None); env['DDB_URL'] = 'http://127.0.0.1:%d' % SPORT
 if up.returncode == 0: up = subprocess.run(['bash', os.path.join(ROOT, 'tools/devserver.sh')], env=env, capture_output=True, text=True)
 check('its own server starts (port %d, D&D Beyond answered by the stand-in)' % PORT, up.returncode == 0, up.stderr[-400:])
 
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None,
-                               headers={'content-type': 'application/json', **({'Authorization': tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r, timeout=120) as f: return f.status, json.loads(f.read() or b'null')
-    except urllib.error.HTTPError as e:
-        try: return e.code, json.loads(e.read() or b'null')
-        except ValueError: return e.code, None
-    except Exception as e: return 0, str(e)
 try:
-    SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+    SU = _su()
     req('PATCH', '/api/settings', {'rateLimits': {'enabled': False}}, SU)   # one test address would hit the per-address limits at once
     toks, ids = [], []
     for i in range(13):   # 10 for the rush (10 characters each: an account may add 10 in 10 minutes), 3 for #400
@@ -112,8 +108,8 @@ try:
     s, b = req('GET', '/api/ddb/' + BIG, tok=toks[10])
     last, end = -1, time.time() + 5
     while bigSent[0] != last and time.time() < end: last = bigSent[0]; time.sleep(0.1)   # until the stand-in stops sending
-    check('a 10 MB answer is refused as too big', s == 400 and 'too big' in json.dumps(b), [s, b])
-    check('…without reading all of it (D&D Beyond got to send %d KB of 10,240 before we stopped reading)' % (bigSent[0] // 1024), bigSent[0] < 10 * 1024 * 1024, bigSent[0])
+    check('a 64 MB answer is refused as too big', s == 400 and 'too big' in json.dumps(b), [s, b])
+    check('…without reading all of it (D&D Beyond got to send %d MB of 64 before the server hung up or stopped taking more)' % (bigSent[0] >> 20), not bigDone[0] and bigSent[0] < 64 << 20, bigSent[0])
     s, b = req('GET', '/api/ddb/' + REDIR, tok=toks[11])
     check('a redirect is refused, not followed', s == 400 and not hits.get('/elsewhere/character/v5/character/' + SAME), [s, b, hits.get('/elsewhere/character/v5/character/' + SAME)])
     s, _ = req('GET', '/api/health')
@@ -122,4 +118,4 @@ finally:
     try: os.kill(int(open('/tmp/ddbbusy.pid').read()), 15)
     except Exception: pass
     srv.shutdown()
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

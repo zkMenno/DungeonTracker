@@ -3,7 +3,7 @@
 #     (server/pb_hooks/mail_utils.js allowMail reads and writes its counter in two steps; held at 12, 20 and 40 at once
 #     on 12 Nov; 12 here, so limits.py's per-IP allowance later in the run isn't used up, so this pins it)
 #   • outside logins: the privacy page says we keep only the address, the service and its account number, so the
-#     users collection must map no display name and no picture from Google/Apple/Discord (src/text/legal.json
+#     users collection must map no display name and no picture from Google/Apple/Discord/Twitch (src/text/legal.json
 #     where.oauthText; pb_migrations/1763200000_drop_user_avatar.js cleared the picture only)
 #   • feedback: anyone may send it, nobody but the superuser reads it, and nobody sends it in someone else's name
 #   • notes refuse markup as strictly as every other stored text (an unclosed tag too; ddb.pb.js's notes check)
@@ -11,21 +11,8 @@
 # Lines marked KNOWN are known gaps, each with the Job issue that fixes it: they print but don't fail the run; when
 # the fix lands, the line passes and its KNOWN mark should be dropped.
 # Invented accounts (swa, swb). Run: python3 tools/test/web/sweeptest.py [server URL], or via bash tools/test.sh web.
-import json, urllib.request, urllib.error, urllib.parse, sys, threading
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None,
-        headers={'content-type':'application/json', **({'Authorization':tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
-# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):
-    req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, _su())
-    s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}); return d['token'], d['record']['id']
+import os, json, sys, threading
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, user   # the shared test helpers (#534)
 ok = True
 def check(name, cond, got=None, known=None):
     global ok

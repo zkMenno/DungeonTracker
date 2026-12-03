@@ -41,9 +41,11 @@ async function openHome(browser, base, width, scheme, o = {}){
   await p.addInitScript(noGL => {
     if (noGL) { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function(t, a){ return /webgl/.test(t) ? null : get.call(this, t, a); }; }
   }, !!o.noGL);
-  await p.goto(base + '/'); await p.waitForSelector('#tray:not([hidden]) .sw');
+  await p.goto(base + '/', { waitUntil: 'load' });
   p.ctx = ctx; p.close2 = () => ctx.close();
   if (o.stay) return p;
+  // the tray and its script (home-dice.js) load once the dice section comes near (#533), so go there first
+  await p.evaluate(() => document.querySelector('#tray').closest('section').scrollIntoView({ block: 'center' })); await p.waitForSelector('#tray:not([hidden]) .sw');
   await p.evaluate(() => document.querySelector('#tray').scrollIntoView({ block: 'center' }));
   if (!o.noGL) { await p.waitForFunction(() => !!window.THREE && document.querySelectorAll('.sw.d3').length === 8, null, { timeout: 15000 }).catch(() => {});
     if (o.reducedMotion !== 'reduce') await matReady(p); }
@@ -138,9 +140,15 @@ withBrowser(async browser => {
     // ── Scrolling down to the tray: dice wait in it, nothing is thrown, nothing covers the page ──────────────
     for (const [w, scheme] of [[390, 'light'], [1280, 'dark']]) {
       const v = await openHome(browser, base, w, scheme, { stay: true });
-      await v.evaluate(() => { const D = window.HomeDice; for (const k of ['throw', 'roll']) { const f = D[k]; D[k] = (dice, done) => { window.__how = k; return f(dice, done); }; } });
+      // home-dice.js isn't part of the first view (#533): on a phone at the top of the page it hasn't loaded yet
+      if (w === 390) { await v.waitForTimeout(800);
+        check(w + ': at the top, the dice tray\'s script (home-dice.js) hasn\'t loaded yet', await v.evaluate(() => !window.HomeDice && document.querySelector('#tray').hidden
+          && !performance.getEntriesByType('resource').some(r => /home-dice\.js/.test(r.name)))); }
+      // count how the dice get thrown, from the moment window.HomeDice exists (now, or when the tray comes near)
+      await v.evaluate(() => { const hook = D => { for (const k of ['throw', 'roll']) { const f = D[k]; D[k] = (dice, done) => { window.__how = k; return f(dice, done); }; } };
+        if (window.HomeDice) return hook(window.HomeDice); let d; Object.defineProperty(window, 'HomeDice', { configurable: true, get: () => d, set: v => { d = v; hook(v); } }); });
       for (let i = 0; i < 60; i++) { await v.mouse.move(w / 2, 300); await v.mouse.wheel(0, 140); await v.waitForTimeout(50);
-        if (await v.evaluate(() => document.querySelector('#tray').getBoundingClientRect().top < innerHeight * .25)) break; }
+        if (await v.evaluate(() => document.querySelector('#tray').closest('section').getBoundingClientRect().top < innerHeight * .25)) break; }   // (the section: the tray itself has no box until it loads)
       const ready = await matReady(v); await v.waitForTimeout(2500);
       check(w + ': scrolled to the tray, three dice wait in it (tumbled in)', ready && await v.evaluate(() => document.querySelector('#mat').classList.contains('in')));
       check(w + ': nothing is thrown by itself, nothing covers the page', await v.evaluate(() => !window.__how && !document.querySelector('.fx') && !document.querySelector('.diceresult')));

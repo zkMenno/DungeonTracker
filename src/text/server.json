@@ -267,5 +267,9 @@
     "adding": "Adding your character…",
     "pasteWrong": "That doesn’t look like a D&D Beyond character link. It looks like dndbeyond.com/characters/12345678.",
     "addedElsewhere": "Added, but that character isn’t in this table’s D&D Beyond campaign."
+  },
+  "live": {
+    "tooMany": "Too many live topics.",
+    "notHere": "That live topic isn’t available."
   }
 }

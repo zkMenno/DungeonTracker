@@ -17,7 +17,23 @@
 //   crawler in, and the IndexNow key file is served.
 // Needs tools/mailsink.py (tools/test.sh starts it). Run: node tools/test/web/e2e-accountux.js [server URL].
 const fs = require('fs'), { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
+const B = watch.B, MAIL = watch.MAIL;
+// The whitespace pass (#578, Menno 2 Dec): every tab's first title starts at the same height, the cards of a tab are
+// --space-section apart (src/theme.css) and a card's title has at least 16 px under it. Returns what's off, per tab.
+const SPACING = ([sel, attr]) => new Promise(async done => {
+  const bad = [], tops = {}, tok = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--space-section'));
+  for (const b of document.querySelectorAll(sel)) {
+    b.click(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const tab = document.querySelector('.htab:not([hidden])'), t = tab.querySelector('.sech'), k = b.getAttribute(attr);
+    if (!t) continue;
+    tops[k] = Math.round(t.getBoundingClientRect().top - tab.getBoundingClientRect().top);
+    const cards = [...tab.children].filter(e => e.offsetParent && e.getBoundingClientRect().height).map(e => e.getBoundingClientRect());
+    cards.slice(1).forEach((c, i) => { const g = Math.round(c.top - cards[i].bottom); if (Math.abs(g - tok) > 1) bad.push(k + ': ' + g + ' px between cards'); });
+    tab.querySelectorAll('.card > .sech').forEach(s => { const n = s.nextElementSibling; if (n && n.offsetParent && n.getBoundingClientRect().top - s.getBoundingClientRect().bottom < 15.5) bad.push(k + ': ' + s.textContent.trim().slice(0, 20) + ' has ' + Math.round(n.getBoundingClientRect().top - s.getBoundingClientRect().bottom) + ' px under it'); });
+  }
+  if (new Set(Object.values(tops)).size > 1) bad.push('first titles at ' + JSON.stringify(tops));
+  done({ bad, tok, n: Object.keys(tops).length });
+});
 (async () => {
   const ok = (n, c, info) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || info === undefined ? '' : ' ' + JSON.stringify(info))); };
   const su = await watch.su(B);
@@ -61,6 +77,14 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   ok('#14 Enter in "Save a password" saves it', await watch.until(p, () => !document.querySelector('.pwprompt')));
   await p.click('[data-hometab=account]');
   ok('#4 the Account tab says the password is set, with Remove, without a reload', await p.evaluate(() => !document.querySelector('#secpwrm').hidden && !/Not set/.test(document.querySelector('#secpwtxt').textContent)));
+  // #578: the whitespace pass, on a phone and on a laptop (the side menu, #566)
+  for (const w of [390, 1280]) {
+    await p.setViewportSize({ width: w, height: 844 });
+    const sp = await p.evaluate(SPACING, ['[data-hometab]', 'data-hometab']);
+    ok('#578 at ' + w + ' px the four tabs\' first titles start at the same height, cards ' + sp.tok + ' px apart, room under each title (' + JSON.stringify(sp.bad) + ')', sp.n === 4 && sp.tok >= 16 && !sp.bad.length, sp);
+  }
+  await p.setViewportSize({ width: 390, height: 844 }); await p.click('[data-hometab=account]');   // back where the checks below expect
+
 
   // #14: Change password: one-time-code box, Send a new code stays, Enter saves
   await shut();

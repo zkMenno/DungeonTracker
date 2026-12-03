@@ -102,7 +102,7 @@ def text(f, *ks):
     with open(os.path.join(TXT, f + '.json'), encoding='utf-8') as fh: v = json.load(fh)
     for k in ks: v = v[k]
     return v
-for f, ks in [('sheet', ('shared', 'toDm')), ('sheet', ('shared', 'toDmOnly')), ('sheet', ('turns', 'hiddenNum')), ('rolls', ('own', 'toDm')), ('legal', ('stored', 'rollsWhy'))]:
+for f, ks in [('sheet', ('shared', 'toDm')), ('sheet', ('shared', 'toDmOnly')), ('sheet', ('turns', 'hiddenNum')), ('rolls', ('own', 'toDm')), ('legal', ('stored', 'rollsWhyDmOnly'))]:
     try: t = text(f, *ks)
     except (KeyError, OSError) as e: t = 'missing: ' + str(e)
     check(f + '.' + '.'.join(ks) + ' says the co-DM sees rolls to the DM too', 'co-DM' in t, t)

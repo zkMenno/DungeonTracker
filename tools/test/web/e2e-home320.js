@@ -8,10 +8,10 @@
 // Run: node tools/test/web/e2e-home320.js [server URL] against bash tools/devserver.sh reset fixtures, or as part of
 // bash tools/test.sh web (fresh email addresses).
 const { chromium } = require('playwright'), fs = require('fs'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090', AXE = process.env.AXE, SHOTS = process.env.SHOTS;
+const B = watch.B, AXE = process.env.AXE, SHOTS = process.env.SHOTS;
 const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbroken Saltmarsh Vigil';
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM }), t = Date.now(), errs = [];
   const ctxAt = async (w, h = 800, scheme = 'dark') => { const ctx = await b.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, reducedMotion: 'reduce', bypassCSP: !!AXE });   // axe is injected inline
     await ctx.addInitScript(m => { try { localStorage.setItem('umami.disabled', '1'); localStorage.setItem('dt-tips', '123'); localStorage.setItem('dt-mode', m); } catch (_) {} }, scheme);

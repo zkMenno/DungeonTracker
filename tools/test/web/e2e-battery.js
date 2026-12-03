@@ -11,9 +11,9 @@
 //   • the Remove background slider (web/bg-remove.js) re-cuts the picture once a frame at most, not once per input
 // Run: node tools/test/web/e2e-battery.js [server URL], or bash tools/verify.sh e2e-battery.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), errs = [];
   const open = async (init) => {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark', serviceWorkers: 'block' });
@@ -47,8 +47,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     if (at) {
       const touch = (type, x, y) => p.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
       const y0 = await p.evaluate(() => scrollY);
-      await touch('touchStart', at.x, at.y); await p.waitForTimeout(400);
-      const held = await p.evaluate(() => document.documentElement.classList.contains('grabbing-die'));
+      // the pick-up itself (#576): a fixed 400 ms look missed it under --parallel load, where the 220 ms hold timer
+      // (web/home-anim.js) fired later than that; the touch stays put, so it is still a still hold
+      await touch('touchStart', at.x, at.y);
+      const held = await watch.until(p, () => document.documentElement.classList.contains('grabbing-die'), null, 5000);
       ok('a 220 ms still touch on a die picks it up', held);
       const during = (await p.winListeners(/^touchmove$/)).filter(block);
       ok('…and only now a touchmove listener can stop the scroll (home-anim.js)', during.length === 1 && during[0].file === 'home-anim.js', during);

@@ -254,6 +254,12 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
         artPics.set(h.art, u); return u; }
       return pb.files.getURL(h, big ? h.file : h.small, { token: await pb.files.getToken() });
     },
+    // a code table's campaign picture (#554): the phone-sized copy through a file token, or '' when it has none.
+    // table_pics' rule (#536) answers only to accounts seated at the table or running it
+    campaignPic: async tid => {
+      const r = await pb.collection('table_pics').getList(1, 1, { filter: pb.filter('table = {:t}', { t: tid }), fields: 'id,collectionId,collectionName,small', requestKey: null });
+      const x = r.items[0]; return x && x.small ? pb.files.getURL(x, x.small, { token: await pb.files.getToken() }) : '';
+    },
     // the Share switch: stored on the character, so every device follows it
     setShare: (on) => pb.collection('characters').update(ch.id, { hide_rolls: !on }).then(r => { ch.hide_rolls = r.hide_rolls; }),
     // the update nudge (engine §21): D&D Beyond's version, read quietly (no retries, no toast); its owner only
@@ -808,8 +814,10 @@ function sheetDb(pb, ch, me, mine) {
   // has none: it gets one before it is sent (flushQueue).
   const queue = () => { try { return JSON.parse(localStorage.getItem(QKEY)) || []; } catch (_) { return []; } };
   const qid = op => { if (!op.qid) op.qid = id15(); return op; };
-  // (a full device can't queue: thrown, so the engine puts the note back and says it couldn't be saved)
-  const enqueue = op => { localStorage.setItem(QKEY, JSON.stringify(queue().concat([qid(op)]))); };
+  // a device too full to queue a write (#103, #69's review): the sheet says the device is full (the engine's deviceFull,
+  // once a visit) and the storage error goes to the engine, which shows the note as not saved
+  const full = e => { if (typeof window.deviceFull === 'function') window.deviceFull(); throw e; };
+  const enqueue = op => { try { localStorage.setItem(QKEY, JSON.stringify(queue().concat([qid(op)]))); } catch (e) { full(e); } };
   const unqueue = id => localStorage.setItem(QKEY, JSON.stringify(queue().filter(x => x.qid !== id)));
   // One flush at a time across this device's tabs (navigator.locks; the lock is named after the queue). A browser
   // without it (Safari before 15.4) still loses nothing: the ids above; at worst a write goes twice, which settled() takes as done.
@@ -832,7 +840,9 @@ function sheetDb(pb, ch, me, mine) {
     try { await run(op); } catch (e) {
       const a = net(e) ? 'retry' : await authGone(e);
       if (!a) throw e;
-      localStorage.setItem(QKEY, JSON.stringify([qid(op)].concat(queue()))); failed = a === 'retry'; out = a === 'held'; }
+      // too full to queue it (full, above): the engine gets the network error, as for a refused write
+      try { localStorage.setItem(QKEY, JSON.stringify([qid(op)].concat(queue()))); } catch (_) { full(e); }
+      failed = a === 'retry'; out = a === 'held'; }
     finally { sending = false; if (failed) { if (navigator.onLine) retryLater(); } else if (!out && queue().length) flush(); }
   };
   // Send the queued writes in order, stopping at the first network error (the rest wait for the next try).

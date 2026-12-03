@@ -54,6 +54,7 @@ function coinSvg(k, size){
 function paintCoins(msg){
   if (typeof paintCarry === 'function') paintCarry();   // coins weigh something too (§11)
   const box = $('#coinbox'); if (!box) return;
+  const p0 = box.querySelector('.purse'), top0 = p0 && p0.offsetParent ? p0.getBoundingClientRect().top - vvTop() : null;   // (holdPurse, below)
   // which coins show: the ones this character's table uses (☰-free: the "Coins in use" row under the purse, kept per
   // character on this device in ui.coinUse; gold, silver and copper until chosen) plus any coin the character holds,
   // so money never hides (Menno, 8 Nov: Henry's table uses three coins, AppTester-03 all five)
@@ -83,6 +84,18 @@ function paintCoins(msg){
     + '<p class="small muted" id="coinmsg" style="margin:8px 0 0">'+(msg ? esc(msg) : '{{sheet.coins.tapACoinTo}}')+'</p>'
 
     + (S.coinLog && S.coinLog.length ? '<ul class="coinlog">'+S.coinLog.slice(-5).reverse().map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>' : '');
+  if (top0 !== null) holdPurse(top0);
+}
+// The coins stay where they were on the screen when the purse repaints (Menno, 2 Dec, H11-11: Spend / Gain with a typed
+// amount made the page jump): the new amount box isn't focused, so a phone's keyboard closes and the page moves under
+// it. The purse goes back to top0 now and once more as the keyboard finishes closing (visualViewport resize, 800 ms).
+// Measured on what's seen (vvTop): with the keyboard up, Android shows the page shifted inside the visual viewport, and
+// that shift goes when the keyboard closes.
+const vvTop = () => window.visualViewport ? window.visualViewport.offsetTop : 0;
+function holdPurse(top0){
+  const fix = () => { const p = document.querySelector('#coinbox .purse'); if (!p) return; const d = p.getBoundingClientRect().top - vvTop() - top0; if (Math.abs(d) > 1) window.scrollBy(0, d); };
+  fix(); const vv = window.visualViewport; if (!vv) return;
+  const on = () => requestAnimationFrame(fix); vv.addEventListener('resize', on); setTimeout(() => vv.removeEventListener('resize', on), 800);
 }
 // The coins this character's table uses (keys, in COINS order): ui.coinUse[character id] on this device, else gold,
 // silver and copper. toggleCoinUse flips one (a held coin stays shown anyway) and repaints the purse.
@@ -226,27 +239,4 @@ document.addEventListener('keydown', e => {
 // coin tiles are radio buttons: Enter or Space picks one (and keeps focus on it after the repaint)
 document.addEventListener('keydown', e => { const t = e.target; if ((e.key === 'Enter' || e.key === ' ') && t && t.dataset && t.dataset.pick) { e.preventDefault(); pickCoin(t.dataset.pick); const n = document.querySelector('[data-pick="'+t.dataset.pick+'"]'); if (n) n.focus(); } });
 
-// ── Hover descriptions ───────────────────────────────────────────────────────────────────────────────────────
-// With a mouse (Menno, 8 Nov: "the select button of a dice set has no description; none of the buttons do"), any
-// button, link or fold-out whose name isn't already its visible text gets a small description after a short pause:
-// its aria-label (what a screen reader says), else its title. The native title is held back while ours shows, so
-// the two never stack. Only on devices that hover (pointer:fine); touch screens never see it. Plain text only
-// (textContent). Goes on a scroll, a click, a key or the pointer leaving.
-(() => {
-  if (!matchMedia('(hover:hover) and (pointer:fine)').matches) return;
-  let tip = null, on = null, timer = 0, held = null;
-  const clean = t => String(t || '').replace(/\s+/g, ' ').trim();
-  const textOf = el => { const v = clean(el.getAttribute('aria-label') || el.dataset.tip || el.getAttribute('title')); if (!v) return '';
-    const shown = clean(el.textContent); return shown && (shown === v || shown.toLowerCase().includes(v.toLowerCase())) ? '' : v; };
-  const hide = () => { clearTimeout(timer); if (tip) tip.hidden = true; if (on && held != null) { on.setAttribute('title', held); } held = null; on = null; };
-  const show = el => { const t = textOf(el); if (!t) return;
-    if (!tip) { tip = document.createElement('div'); tip.id = 'hovertip'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip); }
-    if (el.hasAttribute('title')) { held = el.getAttribute('title'); el.removeAttribute('title'); }
-    tip.textContent = t; tip.hidden = false; const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
-    const x = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)), y = r.top - h - 8 >= 8 ? r.top - h - 8 : r.bottom + 8;
-    tip.style.left = x + 'px'; tip.style.top = y + 'px'; };
-  document.addEventListener('mouseover', e => { const el = e.target.closest && e.target.closest('button,a[href],summary,[role="button"],[data-act]');
-    if (el === on) return; hide(); if (!el || el.disabled && !el.title) return; on = el; timer = setTimeout(() => { if (on === el) show(el); }, 450); });
-  document.addEventListener('mouseout', e => { if (on && (!e.relatedTarget || !on.contains(e.relatedTarget))) hide(); });
-  ['scroll', 'pointerdown', 'keydown'].forEach(k => addEventListener(k, hide, { capture: true, passive: true }));
-})();
+// ── Hover descriptions: web/hovertip.js, loaded on every page (#535: the copy that lived here had drifted) ──────

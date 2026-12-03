@@ -16,7 +16,7 @@
 // volume) go to $SND_WAV (default the same folder).
 // Run: node tools/test/sounds.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
 const fs = require('fs'), path = require('path'), http = require('http');
-const { check, withBrowser, openSheet, wait, OUT } = require('./lib');
+const { check, withBrowser, openSheet, wait, still, OUT } = require('./lib');
 const SND_OUT = process.env.SND_OUT || path.join(OUT, 'sounds'), SND_WAV = process.env.SND_WAV || SND_OUT;
 fs.mkdirSync(SND_OUT, { recursive: true }); fs.mkdirSync(SND_WAV, { recursive: true });
 // A screenshot of the open Sounds section: the page made tall enough to show all of it, its row at the top
@@ -236,11 +236,17 @@ withBrowser(async browser => {
   u = await upload(p, 'fumble', { name: 'fake.wav', mimeType: 'audio/wav', buffer: Buffer.from('RIFF....WAVEjunk junk junk') });
   check('upload refused: a "WAV" that doesn\'t decode', !u.up && /Couldn.t play/.test(u.msg), u);
   check('the menu says plainly that uploaded sounds stay on this device', await p.evaluate(() => /stay on this device/.test(document.querySelector('#menubox .sndpick').innerText)));
-  check('each slot with a sound has ▶ and Remove, the upload button on the right; 44 px targets', await p.evaluate(() => {
-    const slots = [...document.querySelectorAll('#menubox .sndslot')], ok = slots.length === 3;
-    const crit = slots[0].querySelectorAll('.sndbtns button'), last = [...slots[0].querySelectorAll('.sndbtns button')].pop();
-    const small = [...document.querySelectorAll('#menubox .sndpick button, #menubox .sndpick input[type=range]')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 44);
-    return ok && crit.length === 3 && last.classList.contains('primary') && !small.length; }));
+  // #541: measured once the menu is calm: a press's scale(.97) still easing back (transform .1s, src/app.css .sndplay)
+  // read a 44 px button as 43.99 under load
+  await still(p);
+  const slotsSeen = await p.evaluate(() => {
+    const slots = [...document.querySelectorAll('#menubox .sndslot')];
+    const crit = slots[0] ? [...slots[0].querySelectorAll('.sndbtns button')] : [];
+    const small = [...document.querySelectorAll('#menubox .sndpick button, #menubox .sndpick input[type=range]')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 44)
+      .map(b => (b.dataset.do || b.type || b.tagName) + ' ' + (b.dataset.k || '') + ' ' + b.getBoundingClientRect().height.toFixed(1));
+    return { slots: slots.length, crit: crit.length, primary: !!crit.length && crit[crit.length - 1].classList.contains('primary'), small }; });
+  check('each slot with a sound has ▶ and Remove, the upload button on the right; 44 px targets',
+    slotsSeen.slots === 3 && slotsSeen.crit === 3 && slotsSeen.primary && !slotsSeen.small.length, slotsSeen);
   check('the ▶ list: Dice, Natural 20, Natural 1, Bow, Sword, Fire spell, Healing, Potion, Short rest', await p.evaluate(() =>
     [...document.querySelectorAll('#menubox .sndgrid .sndplay')].map(b => b.dataset.k).join(',') === 'dice,crit,fumble,bow,slash,fire,heal,potion,rest'
     && /Dice.*Natural 20.*Natural 1.*Bow.*Sword.*Fire spell.*Healing.*Potion.*Short rest/s.test(document.querySelector('#menubox .sndgrid').innerText)), await p.evaluate(() => document.querySelector('#menubox .sndgrid') && document.querySelector('#menubox .sndgrid').innerText));
