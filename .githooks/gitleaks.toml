@@ -1,0 +1,27 @@
+# gitleaks settings for this repo (.githooks/secret-scan.sh, #644): gitleaks' own rules, minus the hits the full-history
+# scan of 3 Dec 2026 showed to be harmless (report on #644). Each exception is as narrow as the hit: a real key with its
+# own rule (GitHub, AWS, Stripe, private keys…) is still caught anywhere, tests included.
+title = "Dungeon Tracker secret scan"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Invented accounts' passwords and saved D&D Beyond answers in tests (local test server only)"
+targetRules = ["generic-api-key"]
+paths = ['''^tools/test/''']
+
+[[allowlists]]
+description = "The IndexNow key: public by design, served as web/<key>.txt"
+targetRules = ["generic-api-key"]
+regexTarget = "line"
+regexes = ['''INDEXNOW_KEY:''']
+
+[[allowlists]]
+description = "Made-up tokens in Go tests (e.g. the error scrubber's JWT)"
+targetRules = ["jwt", "generic-api-key"]
+paths = ['''^server/.*_test\.go$''']
+
+[[allowlists]]
+description = "The PocketBase JavaScript client, copied in as is"
+paths = ['''^web/pocketbase\.umd\.js$''']
