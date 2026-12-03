@@ -38,7 +38,7 @@ fast-lane steps and the merge chat's steps: README, "Deploy › Shipping".
   for the one CI run, then "ship it" below. Fetch and merge first, never force (the text editor commits to `staging` too).
 - **Any chat may merge and ship when Menno asks** ("merge", "ship it"; Menno, 13 Nov), with the merge chat's steps.
   Builders don't land their tier 2 work unasked.
-- **At most 3 builder chats at a time** (merge chats and the two hubs don't count; the count lives in
+- **At most 6 builder chats at a time** (Menno, 3 Dec, #632; merge chats and the hubs don't count; the count lives in
   `claude/threads.md` "WIP"). Parallel chats never share files, test files and `tools/test.sh` lines included: a block
   whose files overlap an open chat's waits in threads "Queued".
 - Live only after Menno's "ship it" (fast-forward `main` to the tested staging commit), for both lanes, except low-risk batches

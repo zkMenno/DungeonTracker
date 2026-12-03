@@ -227,7 +227,7 @@ building).
   batches. Sensitive work (stored data, sign-in and accounts, permissions, server hooks, migrations) gets a Claude
   reviewer and a Gemini review before "merge" (REVIEW.md "Second model").
 - **Live** still needs Menno's "ship it" for both lanes (any chat may run it).
-- **At most 3 builder chats at a time** (merge chats and the two hubs don't count; the count lives in
+- **At most 6 builder chats at a time** (Menno, 3 Dec, #632; merge chats and the hubs don't count; the count lives in
   `claude/threads.md` "WIP"). No new builder while its files overlap an open chat's (test files and `tools/test.sh`
   lines included): it waits in threads "Queued".
  Never add a `pull_request`
