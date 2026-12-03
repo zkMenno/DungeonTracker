@@ -1425,7 +1425,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
   .idrow.noico .hbtns .condbtn,.idrow.noico .hbtns #restbtn{padding-left:8px;padding-right:8px}   /* (with the word kept at 360 px: 5 px short at 10) */
   .idrow.noico .condbtn{gap:4px}
 }
-#menubox{margin-top:8px}
+#menubox,#restbox,#hpedit.kcond{margin-top:8px}   /* Conditions, Rest and ☰ start at one height (H12-2) */
 /* a group heading in the ☰ menu (General, Customise, Help) */
 #menubox .mgroup{margin:16px 4px 0;font-family:inherit;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brass)}
 /* the ☰ menu's small print (#31): the Fan Content Policy notice, like the site footer's; centred, reading line height */
@@ -1495,8 +1495,9 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 /* opened from the keyboard (Enter or Space on its button): the window is there at once, no entrance (markKey, §4; DESIGN.md §3.3) */
 @media (min-width:1040px) and (pointer:fine){ :is(#restbox,#menubox,#rollbox,#hpedit).keyopen:not([hidden]){animation:none} }
 /* the ☰ menu has grown: its window starts under the name and class line and covers the header buttons, the tiles and
-   the tabs (Menno, 27 Nov, #425); --nameB from fitDock, the header's bottom when it isn't measured */
-@media (min-width:1040px) and (pointer:fine){ #menubox:not([hidden]){top:calc(var(--nameB, var(--hdrB, 200px)) + 10px);max-height:calc(100dvh - var(--nameB, var(--hdrB, 200px)) - 26px)} }
+   the tabs (Menno, 27 Nov, #425); --nameB from fitDock, the header's bottom when it isn't measured. Rest too (H12-2) */
+/* Conditions (H12-2, Menno 3 Dec): its window starts where the ☰ menu's does, like Rest's; the tile windows stay under the tiles */
+@media (min-width:1040px) and (pointer:fine){ #menubox:not([hidden]),#restbox:not([hidden]),#hpedit.kcond:not([hidden]){top:calc(var(--nameB, var(--hdrB, 200px)) + 10px);max-height:calc(100dvh - var(--nameB, var(--hdrB, 200px)) - 26px)} }
 @media (min-width:1040px) and (pointer:fine){
   /* the HP / Armour / Speed / Initiative / Inspiration drawers open in the same centred window */
   #hpedit:not([hidden]){overflow-y:auto;padding:22px 26px 20px;background:var(--surface)}

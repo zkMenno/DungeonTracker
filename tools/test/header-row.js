@@ -65,6 +65,24 @@ withBrowser(async browser => {
     await p.evaluate(() => document.querySelectorAll('.vitals .vt.tile')[1].click()); await p.waitForTimeout(600); await p.click('#hpedit .winx'); await p.waitForTimeout(500);
     check('390 px ' + theme + ': the ✕ closes the drawer', await p.evaluate(() => document.getElementById('hpedit').hidden));
     check('390 px ' + theme + ': no page errors', !p.errs.length, p.errs); await p.close2(); }
+  // H12-2 (Menno, 3 Dec): Conditions, Rest and ☰ open in the same place. Phones: directly under the header buttons'
+  // row, above the tiles (a tile drawer opened next still folds open under the tiles). Laptop: the three windows
+  // start at the same height, under the name line.
+  const where = (p, sel) => p.evaluate(s => { document.querySelector(s).click(); return new Promise(r => setTimeout(r, 650)); }, sel).then(() => p.evaluate(() => {
+    const b = [...document.querySelectorAll('#hpedit,#restbox,#menubox')].find(e => !e.hidden), r = b.getBoundingClientRect();
+    return { box: b.id, top: Math.round(r.top), row: Math.round(document.querySelector('.idrow').getBoundingClientRect().bottom), tiles: Math.round(document.getElementById('vitals').getBoundingClientRect().top) }; }));
+  const shut = async p => { await p.keyboard.press('Escape'); await p.waitForTimeout(450); };
+  for (const theme of ['dark', 'light']) {
+    const p = await openSheet(browser, 'henry.html', 390, theme), got = {};
+    for (const [sel, n] of [['#condbtn', 'Conditions'], ['#restbtn', 'Rest'], ['#menubtn', '☰']]) {
+      const r = got[n] = await where(p, sel); await shut(p);
+      check('390 px ' + theme + ', ' + n + ': opens directly under the header buttons, above the tiles', r.top - r.row >= 0 && r.top - r.row <= 20 && r.tiles > r.top, r); }
+    check('390 px ' + theme + ': Conditions, Rest and ☰ start at the same height', new Set(Object.values(got).map(r => r.top)).size === 1, got);
+    await where(p, '#condbtn'); const r = await tab(p, 0);
+    check('390 px ' + theme + ': a tile drawer opened after Conditions folds open under the tiles again', r.gap > 0, r); await p.close2(); }
+  { const p = await openSheet(browser, 'henry.html', 1280, 'dark'), tops = {};
+    for (const [sel, n] of [['#condbtn', 'Conditions'], ['#restbtn', 'Rest'], ['#menubtn', '☰']]) { tops[n] = (await where(p, sel)).top; await shut(p); }
+    check('laptop: the Conditions, Rest and ☰ windows start at the same height', new Set(Object.values(tops)).size === 1, tops); await p.close2(); }
   { const p = await openSheet(browser, 'henry.html', 1280, 'dark'); const r = await tab(p, 0);
     check('laptop: the Core stats window has the gold 2 px edge, no tab join', r.w === '2px' && r.same && !r.join, r); await p.close2(); }
 });
