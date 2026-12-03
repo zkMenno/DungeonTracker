@@ -17,6 +17,11 @@ document.body.classList.toggle('longrolls', rollSpeed() === 'slow');
 });
 // after a sync of some parts: the tracker takes D&D Beyond's values for what came in (§21), before the first paint
 syncPartApply();
+// settings that follow the player (#630, §3 S.pref): every section is in place now, so the look, sounds and dice
+// sets take this character's settings, and this device's values fill the ones it has none for (untimed). A look or
+// dice set picked from here on goes into the record too (web/sw-register.js Skin).
+PREF_READY = true; prefApply(); prefPull(true);
+if (window.Skin && window.Skin.who) ['set', 'setDice', 'asked'].forEach(k => { const f = window.Skin[k]; if (typeof f === 'function') window.Skin[k] = function(){ const r = f.apply(this, arguments); prefPull(); return r; }; });
 // draw the sheet, then connect the tracker and notes store (§17)
 render();
 unitWatch(); unitPass();   // feet and pounds, when chosen (§3b)

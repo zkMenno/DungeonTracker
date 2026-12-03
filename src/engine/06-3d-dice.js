@@ -259,7 +259,9 @@ function cdLoad(){
 // Saves this device's own sets (each checked again); true if storage took them
 function cdSave(list){
   const v = JSON.stringify({ v: 1, sets: (list || []).map(cdEntry).filter(Boolean).slice(0, CD_MAX) });
-  try { localStorage.setItem(CD_KEY, v); return localStorage.getItem(CD_KEY) === v; } catch (_) { return false; }
+  let ok = false; try { localStorage.setItem(CD_KEY, v); ok = localStorage.getItem(CD_KEY) === v; } catch (_) {}
+  if (ok && typeof prefPull === 'function') prefPull();   // a picked set's new look follows the player (#630, §3)
+  return ok;
 }
 // The engine set (as d3Die draws it) for a saved entry: the gradient, a body colour between light and dark (for the
 // contrast check and the flat dice), the numerals' rim the other way from the ink, the finish's material (d3Finish),
@@ -297,6 +299,7 @@ function d3Finish(S){
   }
 }
 // This device's own sets (sheets only: the front page's dice bundle has no saveUi and shows only the theme sets)
+if (typeof prefDiceIn === 'function') prefDiceIn();   // sets this character picked on another device (#630, §3)
 const DICE_CUSTOM = typeof saveUi === 'function' ? cdLoad() : [];
 // Engine sets for a list of saved entries, keyed 'my-<id>'. No d3Legible here: the player's numeral colour is used
 // as chosen (it used to be swapped for white or black when faint, which made picking one seem to do nothing).
