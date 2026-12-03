@@ -272,7 +272,7 @@ function takeRemote(r){
 }
 // repaint after the tracker came in from another device
 function paintRemote(){
-  if (addedMoved() || gearMoved()) return addedChanged();   // items added, dropped or (un)equipped on another device
+  if (addedMoved() || gearMoved() || fxMoved()) return addedChanged();   // items added, dropped or (un)equipped on another device, or their effects changed (#627)
   paintRes(); paintCoins(); paintVitals(); try { paintChanges(); } catch(_){}
   growRemote();   // the Grow tab's plan may have changed (§11b)
 }

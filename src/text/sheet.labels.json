@@ -457,10 +457,22 @@
     "sharedWithYouYou": "Title: · shared with you. You see their tracker live; only they…",
     "previousAndNextSection": "Screen-reader label: Previous and next section",
     "sections": "Button: ↕ Sections",
-    "explainTail": ["Screen-reader only: said after the visible words of a tile that explains itself (Armour, Speed, Initiative, the six abilities)", "Starts with a comma. The tile's own words come first, so a voice-control player can say what they see (#108)."],
-    "hpTail": ["Screen-reader only: said after the HP tile's visible words (Hit points 39/81)", "The tile's own words come first, so a voice-control player can say what they see (#108)."],
-    "reloadTail": ["Screen-reader only: said after the initials on the crest", "Starts with a comma."],
-    "jumpTail": ["Screen-reader only: said after ↕ Sections on the jump button", "Starts with a colon."],
+    "explainTail": [
+      "Screen-reader only: said after the visible words of a tile that explains itself (Armour, Speed, Initiative, the six abilities)",
+      "Starts with a comma. The tile's own words come first, so a voice-control player can say what they see (#108)."
+    ],
+    "hpTail": [
+      "Screen-reader only: said after the HP tile's visible words (Hit points 39/81)",
+      "The tile's own words come first, so a voice-control player can say what they see (#108)."
+    ],
+    "reloadTail": [
+      "Screen-reader only: said after the initials on the crest",
+      "Starts with a comma."
+    ],
+    "jumpTail": [
+      "Screen-reader only: said after ↕ Sections on the jump button",
+      "Starts with a colon."
+    ],
     "playACopy": [
       "Link: 🎭 Play a copy",
       "In the banner of a sheet shared with you: opens a private copy on this device that you can play."
@@ -783,7 +795,9 @@
     "disadvantageWhen": [
       "Roll card hint: a feature's disadvantage that only counts sometimes",
       "After the feature's name. {when} is D&D Beyond's own wording."
-    ]
+    ],
+    "formStart": "Button in the Conditions drawer: an item's beast form on (#627)",
+    "formEnd": "Button in the Conditions drawer: an item's beast form off (#627)"
   },
   "pets": {
     "_": [
@@ -1033,7 +1047,10 @@
     "undoFailed": "Undo failed"
   },
   "privSeat": {
-    "_": ["A Private character at a table", "The card on your own Private sheet while it sits at a table: the map shows the others only its name (#369)."],
+    "_": [
+      "A Private character at a table",
+      "The card on your own Private sheet while it sits at a table: the map shows the others only its name (#369)."
+    ],
     "label": "Label: sheet, card for a Private character at a table (screen readers, #369)",
     "title": "Text: card title: a Private character at a table",
     "why": "Text: card: why the map shows only its name",

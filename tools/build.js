@@ -43,7 +43,9 @@ const ENGINE_DIR = path.join(__dirname, '..', 'src', 'engine');
 const shared = (p, name) => 'const ' + name + ' = (() => { const module = { exports: {} };\n' + R(p).trim() + '\nreturn module.exports; })();';
 // The whole engine as one script (src/engine/*.js joined in name order), after the condition timers' arithmetic it
 // shares with the server (server/pb_hooks/cond_timers.js as COND_TIMERS; #535).
-const engine = () => [shared('server/pb_hooks/cond_timers.js', 'COND_TIMERS')].concat(fs.readdirSync(ENGINE_DIR).filter(f => f.endsWith('.js')).sort().map(f => RJ('src/engine/' + f))).join('\n');
+// (and the item effects players turn on themselves, src/effects/items.json as ITEM_FX; #627: data, so new items can ship
+// through the fast lane)
+const engine = () => [shared('server/pb_hooks/cond_timers.js', 'COND_TIMERS'), 'const ITEM_FX = ' + JSON.stringify(JSON.parse(R('src/effects/items.json'))) + ';'].concat(fs.readdirSync(ENGINE_DIR).filter(f => f.endsWith('.js')).sort().map(f => RJ('src/engine/' + f))).join('\n');
 // the visit-statistics block of src/head.html (Umami + web/stats.js): left out on staff pages (opts.noStats, below)
 const STATS = /<!-- visit statistics[\s\S]*?<script defer src="\/stats\.js"><\/script>\n/;
 // The looks, checked (throws with a list of what's missing): skins.css, the picker list, words and dice for the web app.

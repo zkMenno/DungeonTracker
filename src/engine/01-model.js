@@ -595,8 +595,9 @@ function derive(c){
   const inv = c.inventory || [], inUse = i => i.equipped && (!i.attune || i.attuned);
   // (c.goneDefs: items D&D Beyond holds but the player dropped here, §2: held, so their modifiers go too)
   const itemsHeld = new Set(inv.map(i => i.defId).concat(c.goneDefs || [])), itemsOn = new Set(inv.filter(inUse).map(i => i.defId));
-  // (m.nomc: a starting-class-only modifier of a class taken later, compact)
-  const mods = c.mods.filter(m => !m.nomc && !(nonStartCore.has(m.comp) && m.type==='proficiency' && /saving-throws$|^choose-|heavy-armor/.test(m.sub)))
+  // (m.nomc: a starting-class-only modifier of a class taken later, compact; c.fxMods: the item effects the player
+  // turned on, §11 itemFxMods, #627: item modifiers like D&D Beyond's, so the same in-use rule applies to them)
+  const mods = c.mods.concat(c.fxMods || []).filter(m => !m.nomc && !(nonStartCore.has(m.comp) && m.type==='proficiency' && /saving-throws$|^choose-|heavy-armor/.test(m.sub)))
     .filter(m => !(m.src === 'item' && m.comp != null && itemsHeld.has(m.comp) && !itemsOn.has(m.comp)));
   // is there a modifier of this type and subtype (e.g. 'proficiency', 'stealth')?
   const has = (type, sub) => mods.some(m => m.type===type && m.sub===sub);
@@ -607,6 +608,8 @@ function derive(c){
   ABIL.forEach((a,i) => {
     const ov = c.overrideStats[i];
     score[a] = ov ? +ov || 10 : (+c.stats[i]||10) + (+c.bonusStats[i]||0) + bonusSum(ABIL_SLUG[a]+'-score');
+    // a floor ("Strength at least 15", an item effect's set-min, #627) raises the score, never lowers it
+    score[a] = mods.filter(m => m.type === 'set-min' && m.sub === ABIL_SLUG[a]+'-score').reduce((t, m) => Math.max(t, +(m.fixed != null ? m.fixed : m.value) || 0), score[a]);
     mod[a] = Math.floor((score[a]-10)/2);
   });
   const statById = id => mod[ABIL[id-1]] || 0;   // D&D Beyond stat ids: 1 STR … 6 CHA

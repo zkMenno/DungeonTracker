@@ -40,6 +40,7 @@
     { "files": ["src/turnalert.css"], "tests": ["@sheets", "e2e-extras", "e2e-board*"] },
     { "files": ["web/home-anim.js", "src/engine/06-3d-dice.js", "src/engine/06d-sounds.js", "src/engine/lazy/06-3d-draw.js", "src/engine/lazy/06d-synth.js", "src/engine/18c-drawers.js", "web/bg-remove.js"], "tests": ["e2e-battery"] },
     { "files": ["src/engine/18c-portrait.js"], "tests": ["e2e-portrait", "portraittest"] },
+    { "files": ["src/effects/**"], "tests": ["item-effects", "engine-guards", "smoke"], "_why": "item effects data (#627), built into the engine as ITEM_FX" },
 
     { "files": ["src/text/**"], "tests": ["text-safety", "escape-text", "notes-dialogs", "e2e-legal", "e2e-help", "e2e-helppage", "privacytest", "e2e-ux"] },
     { "files": ["src/app.css", "src/theme.css", "src/looks/**"], "tests": ["@sheets", "e2e-look", "e2e-ux", "e2e-home320", "e2e-worstcase", "rarity-colours"] },
