@@ -326,10 +326,13 @@ document.addEventListener('click', e => {
     case 'notekind': noteKind = ds.k; document.querySelectorAll('#notekinds button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.k===noteKind))); return;
     case 'notefilter': noteFilter = ds.f; return paintNotes();
     case 'notedone': { const n = NOTES.find(x=>x.id===ds.id); if (n) notesStore.update(n.id, {done: !n.done}).catch(()=>noteMsg('{{plain:sheet.messages.couldnTUpdateThat}}')); return; }
-    case 'noteedit': editing = ds.id; paintNotes(); { const t = $('#note-edit'); if (t) t.focus(); } return;
-    case 'notecancel': editing = null; return paintNotes();
+    case 'noteedit': editing = ds.id; editDraft = null; paintNotes(); { const t = $('#note-edit'); if (t) t.focus(); } return;
+    case 'notecancel': editing = null; editDraft = null; return paintNotes();
     case 'notesave': { const t = $('#note-edit'); const text = t ? t.value.trim() : ''; if (!text) return; const sv = parseInt(($('#note-sess')||{}).value,10), st = $('#note-stitle'); const patch = {text, session: sv > 0 ? sv : 0}; if (st) patch.stitle = st.value.trim().slice(0, 80);
-      const was = NOTES.find(x => x.id === ds.id); editing = null; notesStore.update(ds.id, patch).catch(()=>noteMsg('{{plain:sheet.messages.couldnTSaveThat}}'));
+      const was = NOTES.find(x => x.id === ds.id), id = ds.id; editing = null; editDraft = null;
+      // refused (#611): the editor opens again with what was typed (its Save is the retry), unless another note is open by now
+      notesStore.update(id, patch).catch(() => { if (editing && editing !== id) return noteMsg('{{plain:sheet.messages.couldnTSaveThat}}');
+        editing = id; editDraft = Object.assign({id, stitle: was ? was.stitle : ''}, patch); paintNotes(); const t2 = $('#note-edit'); if (t2) t2.focus({preventScroll: true}); });
       // a changed title renames the whole session (Menno, 25 Nov: "Rename whole session"): every note of that numbered
       // session in this log that the player may edit gets it too, and the next note of the session starts with it
       if (st && was && patch.session && patch.stitle !== String(was.stitle || '')) {
