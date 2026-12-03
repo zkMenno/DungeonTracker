@@ -268,13 +268,16 @@ function takeRemote(r){
   if (VIEW) { if (!sameState(r, S)) { S = r; paintRemote(); } return false; }   // shown, never kept on this device (§3)
   stampChanges();   // anything changed here but not saved yet gets its time first
   seeTimes(r);
+  const yielded = prefYield(r);   // settings nobody changed here give way to the stored copy's (§3)
   const next = mergeState(S, r, BASE), changed = !sameState(next, S);
   setBase(r);   // the db holds r: the next merge counts from it
   if (changed) { S = next; PREV = JSON.parse(JSON.stringify(S)); ls.set(SKEY, S); paintRemote(); }
+  else if (yielded) { ls.set(SKEY, S); prefRemote(); }   // (only settings moved: onto this device)
   return !sameState(next, r);
 }
 // repaint after the tracker came in from another device
 function paintRemote(){
+  prefRemote();   // the player's settings changed elsewhere: onto this device, the page redrawn (#630, §3)
   if (addedMoved() || gearMoved()) return addedChanged();   // items added, dropped or (un)equipped on another device
   paintRes(); paintCoins(); paintVitals(); try { paintChanges(); } catch(_){}
   growRemote();   // the Grow tab's plan may have changed (§11b)
