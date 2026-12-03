@@ -41,6 +41,9 @@ withBrowser(async browser => {
     const r = await p.evaluate(async () => {
       // (the test page has no sheet-boot.js: its withV, plain addresses, as the try-out page)
       if (typeof window.withV !== 'function') window.withV = p => p;
+      // (the resize from setViewportSize lands first: it closes any open tooltip, §16. Since #621 the item index may
+      // already be in when this starts, so the loop no longer waits long enough for it by chance)
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
       showTab('gear'); loadItemIcons(); for (let i = 0; i < 50 && !ITIC; i++) await new Promise(r => setTimeout(r, 100));
       const out = [];
       for (const t of [...document.querySelectorAll('[data-panel="gear"] .term[data-item], [data-panel="gear"] .term.iname')].filter(e => e.offsetParent)) {
