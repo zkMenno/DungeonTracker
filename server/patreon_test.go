@@ -1,0 +1,471 @@
+// Patreon supporters (#647, server/patreon.go). Why: payments-adjacent stored data and a sign-in-like flow, so this
+// pins what Menno decided and what must never happen:
+//   - tier → storage comes from config (PATREON_TIERS), never constants; €1.99 +500 MB to 1 GB, €3.99 +1,500 MB to
+//     2 GB; staff-set storage never shrinks; an unlisted tier or a lapsed patron gets nothing extra;
+//   - only the browser that started a link can finish it, and only before it expires; one Patreon account links to
+//     one Dungeon Tracker account;
+//   - nobody reads another player's link (REVIEW.md R5), not through /api/patreon/me nor the records API;
+//   - webhooks count only with Patreon's signature; a lapsed or deleted pledge ends the perks, nothing is deleted;
+//   - the daily check changes nothing when Patreon can't be read (an outage never takes perks away);
+//   - the routes skip the JS gate (they may wait on Patreon) and answer 404 until the client is configured.
+package main
+
+import (
+	"crypto/hmac"
+	"crypto/md5"
+	"encoding/hex"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/pocketbase/pocketbase/apis"
+	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tests"
+)
+
+// invented values only: tier 111 is the €1.99 tier, 222 the €3.99 one, 333 a tier not in the config
+var patreonEnv = map[string]string{
+	"PATREON_CLIENT_ID": "test-client", "PATREON_CLIENT_SECRET": "test-secret", "PATREON_CREATOR_TOKEN": "test-creator",
+	"PATREON_WEBHOOK_SECRET": "test-hook", "PATREON_CAMPAIGN_ID": "900", "PATREON_TIERS": "111:500:1024, 222:1500:2048",
+	"ORIGIN": "https://staging.example.test",
+}
+
+func withPatreonEnv(t testing.TB, env map[string]string) {
+	old := patreonGet
+	patreonGet = func(k string) string { return env[k] }
+	t.Cleanup(func() { patreonGet = old })
+}
+
+func str(s string) *string { return &s }
+
+func member(status string, tiers ...string) *jMember {
+	m := &jMember{Type: "member"}
+	if status != "" {
+		m.Attributes.PatronStatus = str(status)
+	}
+	for _, id := range tiers {
+		m.Relationships.Tiers.Data = append(m.Relationships.Tiers.Data, jRef{ID: id, Type: "tier"})
+	}
+	return m
+}
+
+func TestPatreonTiersAreConfig(t *testing.T) {
+	withPatreonEnv(t, map[string]string{"PATREON_TIERS": "111:500:1024,bad,222:1500:2048,333:x:1,abc:1:1,444:1:999999"})
+	got := patreonTiers()
+	want := map[string]patreonTier{"111": {500, 1024}, "222": {1500, 2048}}
+	if len(got) != len(want) || got["111"] != want["111"] || got["222"] != want["222"] {
+		t.Fatalf("tiers %v, want %v (malformed entries skipped)", got, want)
+	}
+}
+
+func TestPatreonJudge(t *testing.T) {
+	withPatreonEnv(t, patreonEnv)
+	tiers := patreonTiers()
+	cases := []struct {
+		name string
+		m    *jMember
+		want membership
+	}{
+		{"not a member", nil, membership{}},
+		{"€1.99 active", member("active_patron", "111"), membership{"111", true, patreonTier{500, 1024}}},
+		{"€3.99 active", member("active_patron", "222"), membership{"222", true, patreonTier{1500, 2048}}},
+		{"both: the bigger", member("active_patron", "111", "222"), membership{"222", true, patreonTier{1500, 2048}}},
+		{"lapsed", member("former_patron", "111"), membership{"111", false, patreonTier{}}},
+		{"declined payment", member("declined_patron", "222"), membership{"222", false, patreonTier{}}},
+		{"follower, no status", member("", "222"), membership{"222", false, patreonTier{}}},
+		{"unlisted tier", member("active_patron", "333"), membership{}},
+	}
+	for _, c := range cases {
+		if got := judge(c.m, tiers); got != c.want {
+			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestPatreonStateOnlyThisBrowser(t *testing.T) {
+	withPatreonEnv(t, patreonEnv)
+	now := time.Now()
+	s, nonce := makeState("abcdefghijklmno", now)
+	if uid, ok := readState(s, nonce, now); !ok || uid != "abcdefghijklmno" {
+		t.Fatal("a fresh state from this browser must be accepted")
+	}
+	for name, try := range map[string]func() (string, bool){
+		"another browser (no cookie)": func() (string, bool) { return readState(s, "", now) },
+		"another browser's cookie":    func() (string, bool) { _, n2 := makeState("abcdefghijklmno", now); return readState(s, n2, now) },
+		"expired":                     func() (string, bool) { return readState(s, nonce, now.Add(patreonStateTTL+time.Minute)) },
+		"another account in it":       func() (string, bool) { return readState("zzzzzzzzzzzzzzz"+s[15:], nonce, now) },
+		"garbage":                     func() (string, bool) { return readState("x.y", nonce, now) },
+	} {
+		if _, ok := try(); ok {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+// patreonApp: a test app with the link collection as the migration makes it, storage_mb on users, the tables the
+// quota counts, and three accounts.
+func patreonApp(t testing.TB) (*tests.TestApp, map[string]*core.Record) {
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	users, _ := app.FindCollectionByNameOrId("users")
+	users.Fields.Add(&core.NumberField{Name: "storage_mb", OnlyInt: true, Hidden: true})
+	if err := app.Save(users); err != nil {
+		t.Fatal(err)
+	}
+	links := core.NewBaseCollection(patreonColl) // every rule nil: superusers only, as in the migration
+	links.Fields.Add(&core.RelationField{Name: "user", CollectionId: users.Id, MaxSelect: 1, CascadeDelete: true, Required: true},
+		&core.TextField{Name: "patreon_id", Required: true}, &core.TextField{Name: "tier"}, &core.BoolField{Name: "active"},
+		&core.NumberField{Name: "plus_mb"}, &core.NumberField{Name: "cap_mb"}, &core.DateField{Name: "checked"})
+	links.AddIndex("idx_patreon_links_user", true, "user", "")
+	links.AddIndex("idx_patreon_links_pid", true, "patreon_id", "")
+	if err := app.Save(links); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{"board_handouts (dm TEXT, bytes INT)", "board_scenes (dm TEXT, kind TEXT, updated TEXT, bytes INT)",
+		"board_stickers (dm TEXT, bytes INT)", "board_maps (by TEXT, bytes INT)", "foe_pics (owner TEXT, bytes INT)"} {
+		if _, err := app.DB().NewQuery("CREATE TABLE " + q).Execute(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	who := map[string]*core.Record{}
+	for _, n := range []string{"ana", "bo", "cy"} {
+		u := core.NewRecord(users)
+		u.Set("email", n+"@patreon.test")
+		u.SetPassword("Passw0rd-x1")
+		if err := app.Save(u); err != nil {
+			t.Fatal(err)
+		}
+		who[n] = u
+	}
+	return app, who
+}
+
+func setLink(t testing.TB, app core.App, uid, pid string, m membership) *core.Record {
+	col, _ := app.FindCollectionByNameOrId(patreonColl)
+	r := core.NewRecord(col)
+	r.Set("user", uid)
+	r.Set("patreon_id", pid)
+	keep(r, m)
+	if err := app.Save(r); err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func TestPatreonQuota(t *testing.T) {
+	withPatreonEnv(t, patreonEnv)
+	app, who := patreonApp(t)
+	defer app.Cleanup()
+	mb := func(uid string) int64 { return quotaFor(app, uid) >> 20 }
+	if q := mb(who["ana"].Id); q != 200 {
+		t.Fatalf("no link: %d MB, want the free 200", q)
+	}
+	tiers := patreonTiers()
+	r := setLink(t, app, who["ana"].Id, "1", judge(member("active_patron", "111"), tiers))
+	if q := mb(who["ana"].Id); q != 700 {
+		t.Fatalf("€1.99: %d MB, want 200 + 500", q)
+	}
+	keep(r, judge(member("active_patron", "222"), tiers))
+	_ = app.Save(r)
+	if q := mb(who["ana"].Id); q != 1700 {
+		t.Fatalf("€3.99: %d MB, want 200 + 1,500", q)
+	}
+	// referrals will raise the base later (up to 500 MB); the tier cap holds the total: 1 GB and 2 GB
+	who["ana"].Set("storage_mb", 900)
+	_ = app.Save(who["ana"])
+	if q := mb(who["ana"].Id); q != 2048 {
+		t.Fatalf("€3.99 on a 900 MB base: %d MB, want the 2 GB cap", q)
+	}
+	// a friend staff gave 5 GB keeps it
+	who["ana"].Set("storage_mb", 5000)
+	_ = app.Save(who["ana"])
+	if q := mb(who["ana"].Id); q != 5000 {
+		t.Fatalf("staff-set 5,000 MB with a tier: %d MB, nobody's space shrinks", q)
+	}
+	// lapsed: back to the base, the link (and every upload) stays
+	who["ana"].Set("storage_mb", 0)
+	_ = app.Save(who["ana"])
+	keep(r, judge(member("former_patron", "222"), tiers))
+	_ = app.Save(r)
+	if q := mb(who["ana"].Id); q != 200 {
+		t.Fatalf("lapsed: %d MB, want 200", q)
+	}
+}
+
+// fakePatreon: Patreon's token, identity and members endpoints with invented data
+type fakePatreon struct {
+	srv     *httptest.Server
+	who     string // the Patreon user the identity endpoint answers for
+	status  string
+	tier    string
+	members string // the members page's JSON
+	down    bool
+}
+
+func newFakePatreon(t testing.TB) *fakePatreon {
+	f := &fakePatreon{who: "5001", status: "active_patron", tier: "222"}
+	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if f.down {
+			http.Error(w, "down", 503)
+			return
+		}
+		switch {
+		case r.URL.Path == "/api/oauth2/token":
+			_ = r.ParseForm()
+			if r.Form.Get("code") != "good-code" || r.Form.Get("client_secret") != "test-secret" || r.Form.Get("redirect_uri") != "https://staging.example.test/api/patreon/callback" {
+				http.Error(w, `{"error":"invalid_grant"}`, 400)
+				return
+			}
+			fmt.Fprint(w, `{"access_token":"user-token","refresh_token":"never-kept"}`)
+		case r.URL.Path == "/api/oauth2/v2/identity" && r.Header.Get("Authorization") == "Bearer user-token":
+			fmt.Fprintf(w, `{"data":{"id":%q,"type":"user"},"included":[
+				{"id":"m-other","type":"member","attributes":{"patron_status":"active_patron"},"relationships":{"campaign":{"data":{"id":"777","type":"campaign"}},"currently_entitled_tiers":{"data":[{"id":"222","type":"tier"}]}}},
+				{"id":"m1","type":"member","attributes":{"patron_status":%q},"relationships":{"campaign":{"data":{"id":"900","type":"campaign"}},"currently_entitled_tiers":{"data":[{"id":%q,"type":"tier"}]}}}]}`, f.who, f.status, f.tier)
+		case strings.HasPrefix(r.URL.Path, "/api/oauth2/v2/campaigns/900/members") && r.Header.Get("Authorization") == "Bearer test-creator":
+			fmt.Fprint(w, f.members)
+		default:
+			http.Error(w, "no", 401)
+		}
+	}))
+	oldW, oldA := patreonWWW, patreonAPI
+	patreonWWW, patreonAPI = f.srv.URL, f.srv.URL+"/api/oauth2"
+	t.Cleanup(func() { f.srv.Close(); patreonWWW, patreonAPI = oldW, oldA })
+	return f
+}
+
+// call: one request against the app's router with the Patreon routes on; returns the recorder
+func call(t testing.TB, app *tests.TestApp, method, path, body string, hdr map[string]string) *httptest.ResponseRecorder {
+	t.Helper()
+	r, err := apisNewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	for k, v := range hdr {
+		req.Header.Set(k, v)
+	}
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	return rec
+}
+
+func tokOf(t testing.TB, u *core.Record) string {
+	s, err := u.NewAuthToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// link: the whole browser round trip for account u; returns where the callback sent the browser
+func link(t testing.TB, app *tests.TestApp, u *core.Record, code string) string {
+	t.Helper()
+	rec := call(t, app, "POST", "/api/patreon/start", "", map[string]string{"Authorization": tokOf(t, u)})
+	if rec.Code != 200 {
+		t.Fatalf("start: %d %s", rec.Code, rec.Body)
+	}
+	var cookie string
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == "dt_patreon" {
+			cookie = c.Value
+			if !c.HttpOnly || c.SameSite != http.SameSiteLaxMode || !c.Secure {
+				t.Fatalf("the link cookie must be HttpOnly, SameSite=Lax and Secure on https: %+v", c)
+			}
+		}
+	}
+	loc := rec.Body.String()
+	i := strings.Index(loc, "state=")
+	state, _ := url.QueryUnescape(strings.SplitN(strings.SplitN(loc[i+6:], "&", 2)[0], `"`, 2)[0])
+	back := call(t, app, "GET", "/api/patreon/callback?code="+code+"&state="+url.QueryEscape(state), "", map[string]string{"Cookie": "dt_patreon=" + cookie})
+	return back.Header().Get("Location")
+}
+
+func TestPatreonLinkFlowAndPrivacy(t *testing.T) {
+	withPatreonEnv(t, patreonEnv)
+	f := newFakePatreon(t)
+	app, who := patreonApp(t)
+	defer app.Cleanup()
+
+	if got := link(t, app, who["ana"], "good-code"); got != "/?patreon=linked#account" {
+		t.Fatalf("ana's link went to %q", got)
+	}
+	r, err := app.FindFirstRecordByFilter(patreonColl, "user = {:u}", map[string]any{"u": who["ana"].Id})
+	if err != nil || r.GetString("patreon_id") != "5001" || !r.GetBool("active") || r.GetInt("plus_mb") != 1500 || r.GetString("tier") != "222" {
+		t.Fatalf("ana's link: %v %v", r, err)
+	}
+	for _, f := range []string{"token", "refresh", "email", "name"} {
+		if r.Collection().Fields.GetByName(f) != nil {
+			t.Fatalf("the link must not keep %q", f)
+		}
+	}
+	// the same Patreon account can't land on a second Dungeon Tracker account
+	if got := link(t, app, who["bo"], "good-code"); got != "/?patreon=taken#account" {
+		t.Fatalf("bo linking ana's Patreon: %q", got)
+	}
+	// a bad code or a cancel stores nothing
+	f.who = "5002"
+	if got := link(t, app, who["bo"], "bad-code"); got != "/?patreon=failed#account" {
+		t.Fatalf("bad code: %q", got)
+	}
+	if n, _ := app.CountRecords(patreonColl); n != 1 {
+		t.Fatalf("%d links after the refused ones, want 1", n)
+	}
+	// a callback from a browser that didn't start it (no cookie) is refused
+	st, _ := makeState(who["cy"].Id, time.Now())
+	if loc := call(t, app, "GET", "/api/patreon/callback?code=good-code&state="+url.QueryEscape(st), "", nil).Header().Get("Location"); loc != "/?patreon=expired#account" {
+		t.Fatalf("callback without the cookie: %q", loc)
+	}
+
+	// R5: each player sees only their own link
+	me := func(u *core.Record) string {
+		return call(t, app, "GET", "/api/patreon/me", "", map[string]string{"Authorization": tokOf(t, u)}).Body.String()
+	}
+	if b := me(who["ana"]); !strings.Contains(b, `"active":true`) || !strings.Contains(b, `"quotaBytes":`+fmt.Sprint(int64(1700)<<20)) {
+		t.Fatalf("ana's own: %s", b)
+	}
+	if b := me(who["bo"]); !strings.Contains(b, `"linked":false`) || strings.Contains(b, "5001") {
+		t.Fatalf("bo sees: %s", b)
+	}
+	if rec := call(t, app, "GET", "/api/patreon/me", "", nil); rec.Code != 401 {
+		t.Fatalf("signed out: %d", rec.Code)
+	}
+	for _, p := range []string{"/api/collections/patreon_links/records", "/api/collections/patreon_links/records/" + r.Id} {
+		if b := call(t, app, "GET", p, "", map[string]string{"Authorization": tokOf(t, who["bo"])}).Body.String(); strings.Contains(b, "5001") {
+			t.Fatalf("records API %s gave another player's link: %s", p, b)
+		}
+		if b := call(t, app, "GET", p, "", map[string]string{"Authorization": tokOf(t, who["ana"])}).Body.String(); strings.Contains(b, "5001") {
+			t.Fatalf("records API %s: links are server-only, even your own: %s", p, b)
+		}
+	}
+
+	// unlink: the link goes, the account and uploads don't
+	if rec := call(t, app, "POST", "/api/patreon/unlink", "", map[string]string{"Authorization": tokOf(t, who["ana"])}); rec.Code != 200 {
+		t.Fatalf("unlink: %d", rec.Code)
+	}
+	if n, _ := app.CountRecords(patreonColl); n != 0 {
+		t.Fatal("the link is still there after unlink")
+	}
+	if quotaFor(app, who["ana"].Id)>>20 != 200 {
+		t.Fatal("unlinked: quota must be back to 200 MB")
+	}
+}
+
+func sign(body, secret string) string {
+	h := hmac.New(md5.New, []byte(secret))
+	h.Write([]byte(body))
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func hookBody(pid, status, tier string) string {
+	return fmt.Sprintf(`{"data":{"id":"m1","type":"member","attributes":{"patron_status":%q},"relationships":{"campaign":{"data":{"id":"900","type":"campaign"}},"user":{"data":{"id":%q,"type":"user"}},"currently_entitled_tiers":{"data":[{"id":%q,"type":"tier"}]}}}}`, status, pid, tier)
+}
+
+func TestPatreonWebhook(t *testing.T) {
+	withPatreonEnv(t, patreonEnv)
+	app, who := patreonApp(t)
+	defer app.Cleanup()
+	setLink(t, app, who["ana"].Id, "5001", judge(member("active_patron", "111"), patreonTiers()))
+	send := func(event, body, sig string) int {
+		return call(t, app, "POST", "/api/patreon/webhook", body, map[string]string{"X-Patreon-Event": event, "X-Patreon-Signature": sig}).Code
+	}
+	active := func() bool {
+		r, _ := app.FindFirstRecordByFilter(patreonColl, "user = {:u}", map[string]any{"u": who["ana"].Id})
+		return r != nil && r.GetBool("active")
+	}
+	b := hookBody("5001", "former_patron", "111")
+	if c := send("members:pledge:update", b, sign(b, "wrong")); c != 401 || !active() {
+		t.Fatalf("a forged webhook: %d, perks kept %v (want 401, kept)", c, active())
+	}
+	if c := send("members:pledge:update", b, ""); c != 401 || !active() {
+		t.Fatalf("an unsigned webhook: %d", c)
+	}
+	up := hookBody("5001", "active_patron", "222")
+	if c := send("members:pledge:update", up, sign(up, "test-hook")); c != 204 || quotaFor(app, who["ana"].Id)>>20 != 1700 {
+		t.Fatalf("upgrade to €3.99: %d, quota %d MB", c, quotaFor(app, who["ana"].Id)>>20)
+	}
+	if c := send("members:pledge:update", b, sign(b, "test-hook")); c != 204 || active() {
+		t.Fatalf("lapsed: %d, still active %v", c, active())
+	}
+	again := hookBody("5001", "active_patron", "111")
+	_ = send("members:pledge:create", again, sign(again, "test-hook"))
+	if c := send("members:pledge:delete", again, sign(again, "test-hook")); c != 204 || active() {
+		t.Fatalf("pledge deleted: %d, still active %v", c, active())
+	}
+	if n, _ := app.CountRecords(patreonColl); n != 1 {
+		t.Fatal("a lapsed patron's link must stay (perks end, nothing is deleted)")
+	}
+	stranger := hookBody("9999", "active_patron", "222")
+	if c := send("members:pledge:create", stranger, sign(stranger, "test-hook")); c != 204 {
+		t.Fatalf("an unlinked patron: %d, want 204 and nothing stored", c)
+	}
+	if n, _ := app.CountRecords(patreonColl); n != 1 {
+		t.Fatal("a webhook for an unlinked patron stored a link")
+	}
+}
+
+func TestPatreonDailyCheck(t *testing.T) {
+	withPatreonEnv(t, patreonEnv)
+	f := newFakePatreon(t)
+	app, who := patreonApp(t)
+	defer app.Cleanup()
+	tiers := patreonTiers()
+	setLink(t, app, who["ana"].Id, "5001", judge(member("active_patron", "111"), tiers))
+	setLink(t, app, who["bo"].Id, "5002", judge(member("active_patron", "222"), tiers))
+	setLink(t, app, who["cy"].Id, "5003", judge(member("former_patron", "111"), tiers))
+	state := func(uid string) string {
+		r, _ := app.FindFirstRecordByFilter(patreonColl, "user = {:u}", map[string]any{"u": uid})
+		return fmt.Sprintf("%v/%d", r.GetBool("active"), r.GetInt("plus_mb"))
+	}
+	f.down = true
+	patreonDaily(app)
+	if state(who["ana"].Id) != "true/500" || state(who["bo"].Id) != "true/1500" {
+		t.Fatal("Patreon down: the daily check must change nothing")
+	}
+	f.down = false
+	// ana moved up a tier (missed webhook), bo left the campaign, cy came back
+	f.members = `{"data":[
+		{"id":"a","type":"member","attributes":{"patron_status":"active_patron"},"relationships":{"user":{"data":{"id":"5001","type":"user"}},"currently_entitled_tiers":{"data":[{"id":"222","type":"tier"}]}}},
+		{"id":"c","type":"member","attributes":{"patron_status":"active_patron"},"relationships":{"user":{"data":{"id":"5003","type":"user"}},"currently_entitled_tiers":{"data":[{"id":"111","type":"tier"}]}}}],"links":{}}`
+	patreonDaily(app)
+	for n, want := range map[string]string{"ana": "true/1500", "bo": "false/0", "cy": "true/500"} {
+		if got := state(who[n].Id); got != want {
+			t.Errorf("%s after the daily check: %s, want %s", n, got, want)
+		}
+	}
+}
+
+func TestPatreonOffUntilConfigured(t *testing.T) {
+	withPatreonEnv(t, map[string]string{})
+	app, who := patreonApp(t)
+	defer app.Cleanup()
+	for _, c := range [][2]string{{"POST", "/api/patreon/start"}, {"GET", "/api/patreon/me"}, {"POST", "/api/patreon/webhook"}, {"GET", "/api/patreon/callback"}} {
+		if rec := call(t, app, c[0], c[1], "", map[string]string{"Authorization": tokOf(t, who["ana"])}); rec.Code != 404 {
+			t.Errorf("%s %s with no client set: %d, want 404", c[0], c[1], rec.Code)
+		}
+	}
+}
+
+// The routes may wait on Patreon for up to 10 s: they're Go and hold no JS engine, so no JS gate slot.
+func TestPatreonSkipsTheJSGate(t *testing.T) {
+	for _, p := range []string{"/api/patreon/start", "/api/patreon/callback", "/api/patreon/webhook", "/api/patreon/me"} {
+		if gateFor("POST", p) != nil || gateFor("GET", p) != nil {
+			t.Errorf("%s waits in the JS gate", p)
+		}
+	}
+}
+
+// apisNewRouter: PocketBase's own routes (the records API included) plus the Patreon ones, as one handler
+func apisNewRouter(app *tests.TestApp) (http.Handler, error) {
+	r, err := apis.NewRouter(app)
+	if err != nil {
+		return nil, err
+	}
+	patreonRoutes(r)
+	return r.BuildMux()
+}

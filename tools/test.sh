@@ -278,6 +278,7 @@ elif [ -x "$PB_BIN" ]; then
   t boardheighttest "the height tag (server: who may set it is who may move the token, 1.5 m steps, Undo and Redo, scenes; #479)" python3 tools/test/web/boardheighttest.py "$B"
   t boardhextest "hex and gridless maps (server: grid type, tokens snapped on a switch, the turn check in hexes and metres, scenes; #480)" python3 tools/test/web/boardhextest.py "$B"
   t boardquotatest "a DM's one storage allowance (server: maps, enemy pictures and scene copies count, 200 MB or what an admin set, #369)" python3 tools/test/web/boardquotatest.py "$B"
+  t patreontest "Patreon supporters (server: links are server-only, an active link raises the storage on both sides, lapsed keeps every upload, #647)" python3 tools/test/web/patreontest.py "$B"
   t boardfollowupstest "board follow-ups (server: a scene load ends the ask, ask.by never an account id, stickers under fog, Undo copies count toward the quota, Down rows; #355)" python3 tools/test/web/boardfollowupstest.py "$B"
   t boarddmchangetest "board DM handover (server: a DM change or leave keeps the stickers under fog; #355)" python3 tools/test/web/boarddmchangetest.py "$B"
   t autopartyracetest "auto Party during a slow D&D Beyond check (its own server on 8093 and a stand-in D&D Beyond: a sharing change made meanwhile stays; #355)" python3 tools/test/web/autopartyracetest.py

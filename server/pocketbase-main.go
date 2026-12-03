@@ -538,6 +538,7 @@ func main() {
 	registerLivePings(app)     // notes and bestiary changes ping only their own topic (server/live_pings.go, #110)
 	registerBoardLive(app)     // map board pings and drawings, live only (server/board_live.go, #343)
 	registerLinkPreviews(app)  // link preview settings and sheets: forget kept tags on a change (server/link_previews.go, #546)
+	registerPatreon(app)       // Patreon supporters: the daily membership check (server/patreon.go, #647)
 	registerRealtimeGuard(app) // live topics only for single records and the app's own pings (server/realtime_guard.go, #216)
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
@@ -593,6 +594,7 @@ func main() {
 		artRoutes(se.Router)           // art library pictures (server/art_library.go, #279)
 		boardLiveRoutes(se.Router)     // map board pings and drawings (server/board_live.go, #343)
 		linkPreviewRoutes(se.Router)   // link previews set by staff (server/link_previews.go, #546)
+		patreonRoutes(se.Router)       // Patreon supporters: link, webhook, your own storage (server/patreon.go, #647)
 		clientErrorRoutes(se.Router)   // script errors from players' devices into the log (server/client_errors.go, #459)
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtHeaders", Func: securityHeaders})
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtJsGate", Func: jsGate}) // a rush waits here (server/js_gate.go)
