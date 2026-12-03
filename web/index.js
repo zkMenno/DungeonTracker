@@ -349,6 +349,11 @@ document.addEventListener('click', e => { const box = $('#tmbox'), who = $('#who
 // ── New player: ① add your character ───────────────────────────────────────────────────────────────────────
 // Step 1 of 2: paste your D&D Beyond link, with how to make the character public. The page's only heading is its h1
 // ("Add your character"; the account page's h1 is hidden), the how-to box an h2 (#105: axe, heading order).
+// "New to D&D?" (#629): three steps for a player with no character yet, from making one on D&D Beyond (its own
+// guide, premade or Quick Build) to pasting the link. On the first "Add your character" screen and the empty
+// My characters list; gone once a character exists. Copy and a link only.
+const newPlayer = () => `<aside class="newdnd" aria-labelledby="newdnd-h"><h2 id="newdnd-h">{{home.newPlayer.title}}</h2>
+  <ol><li>{{home.newPlayer.step1}}</li><li>{{home.newPlayer.step2}}</li><li>{{home.newPlayer.step3}}</li></ol></aside>`;
 function renderOnboarding() {
   header();
   $('#main').innerHTML = `
@@ -364,6 +369,7 @@ function renderOnboarding() {
           <li>{{home.onboarding.copyTheAddressFrom}}</li></ol>
         <p class="promise">{{home.onboarding.readOnlyDungeonTracker}}</p>
       </div>
+      ${newPlayer()}
     </form>
     <p class="small muted onbdm">{{home.dm.onboard}} <a href="/dm">{{home.dm.open}}</a></p>`;
   $('#add').addEventListener('submit', addCharacter);
@@ -1049,7 +1055,7 @@ function drawLists(list, me) {
   const mine = list.filter(c => c.owner === me).sort(order);
   const active = mine.filter(c => !c.archived), arch = mine.filter(c => c.archived);
   // (.noch marks "no character here yet": the import box below then pulses, home.css)
-  $('#mine').innerHTML = (active.length ? active.map(card).join('') : '<p class="muted noch">' + (arch.length ? '{{home.list.allYourCharactersAre}}' : '{{home.list.noneYetPasteA}}') + '</p>')
+  $('#mine').innerHTML = (active.length ? active.map(card).join('') : '<p class="muted noch">' + (arch.length ? '{{home.list.allYourCharactersAre}}' : '{{home.list.noneYetPasteA}}') + '</p>' + (mine.length ? '' : newPlayer()))
     + (arch.length ? `<details class="archlist"><summary>{{home.list.archived2 n=${arch.length}}}</summary>${arch.map(card).join('')}</details>` : '');
   bindListTools(active);
   drawCampaigns(list.filter(c => !c.archived), me, card);

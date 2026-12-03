@@ -171,6 +171,12 @@
     "importedIsIn": "<b>{name}</b> is in!",
     "yourCharacter": "Your character"
   },
+  "newPlayer": {
+    "title": "New to D&D?",
+    "step1": "Make a character on D&D Beyond (the account is free). Their guide <a href=\"https://www.dndbeyond.com/posts/1059-how-to-create-your-first-dungeons-dragons\" target=\"_blank\" rel=\"noopener\">How to create your first character</a> walks you through it. A premade character or Quick Build gets you to the table fastest.",
+    "step2": "Set it to <b>Public</b>: <b>Manage</b> → <b>Character Settings</b> → <b>Character Privacy</b>.",
+    "step3": "Copy its address from your browser and paste it here."
+  },
   "invite": {
     "heyIFoundAn": "Hey! I found an awesome new way to track my D&D Beyond character, check it out!",
     "inviteYourParty": "Invite your party",
