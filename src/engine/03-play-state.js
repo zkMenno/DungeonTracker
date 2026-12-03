@@ -115,7 +115,8 @@ function keepIfxEntry(e){
 // a clean map: definition ids (digits) only, at most IFX_MAX.n items, the same cut on every device (by id)
 function keepIfx(m){
   const out = {}; if (!m || typeof m !== 'object' || Array.isArray(m)) return out;
-  Object.keys(m).filter(k => /^\d{1,12}$/.test(k)).sort().slice(0, IFX_MAX.n).forEach(k => { const e = keepIfxEntry(m[k]); if (e) out[k] = e; });
+  // (junk entries don't count towards the cap: the first IFX_MAX.n clean ones of at most 400 ids are kept; Gemini, 3 Dec)
+  Object.keys(m).filter(k => /^\d{1,12}$/.test(k)).sort().slice(0, 400).forEach(k => { if (Object.keys(out).length >= IFX_MAX.n) return; const e = keepIfxEntry(m[k]); if (e) out[k] = e; });
   return out;
 }
 // may plan p take a new mark k with text v? No when it is full of marks with text (cleared ones make room)
@@ -136,7 +137,9 @@ function planTake(r){
 // one kept map (key) of the stored tracker r (its clean copy rp, change times ra) merged into S's, entry by entry
 function mapTake(r, ra, key, rp){
   const sp = S[key] || {}, out = {}, num = playNum;
-  new Set(Object.keys(rp).concat(Object.keys(sp))).forEach(k => {
+  // (the item effects delete a removed entry, so its removal time is also a key: from either side's times; Gemini, 3 Dec)
+  const gone = key === 'ifx' ? Object.keys(ra).concat(Object.keys(S.at)).map(f => /^ifx\.(\d{1,12})$/.exec(f)).filter(Boolean).map(x => x[1]) : [];
+  new Set(Object.keys(rp).concat(Object.keys(sp), gone)).forEach(k => {
     const f = key + '.' + k, tm = num(S.at[f]), tr = num(ra[f]), theirs = tr > tm || (tr === tm && !(k in sp));
     // the newer side's value; when it has none, the entry was removed there later (unless it has no time at all)
     const src = theirs ? rp : sp, other = theirs ? sp : rp;
@@ -171,7 +174,8 @@ const PLAN0 = (() => { if (VIEW) return { plan: {}, at: {} };
 // the same for the item effects (#627)
 const IFX0 = (() => { if (VIEW) return { ifx: {}, at: {} };
   try { const s = JSON.parse(localStorage.getItem(SKEY)) || {}, ifx = keepIfx(s.ifx), at = {};
-    Object.keys(ifx).forEach(k => { const t = s.at && +s.at['ifx.' + k]; if (Number.isFinite(t) && t > 0) at['ifx.' + k] = t; });
+    // every item's change time, removed ones too (a removal must outlive a sync; Gemini, 3 Dec)
+    Object.keys(s.at && typeof s.at === 'object' ? s.at : {}).forEach(f => { const t = +s.at[f]; if (/^ifx\.\d{1,12}$/.test(f) && Number.isFinite(t) && t > 0) at[f] = t; });
     return { ifx, at };
   } catch (_) { return { ifx: {}, at: {} }; } })();
 // Play state as D&D Beyond has it right now (the reset point).

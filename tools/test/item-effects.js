@@ -105,6 +105,17 @@ withBrowser(async browser => {
         b.ifx = Object.assign({}, b.ifx, { '222': { c: [['ac', 1]] } }); b.at['ifx.222'] = tick();
         const m = mergeState(a, b); return Object.keys(m.ifx).sort().join(); });
       check('two devices\' changes to two items both survive a merge', merged === '111,222,9099', merged);
+      // a removal survives a D&D Beyond sync (Gemini, 3 Dec): its time is kept by the stored tracker (IFX0) and by the
+      // merge with an older sync's stored copy (mapTake), so that copy can't bring the item back
+      const T = await p.evaluate(() => { const t = tick() + 5000, k = Object.keys(localStorage).find(x => { try { const v = JSON.parse(localStorage.getItem(x)); return v && v.ifx && v.stamp; } catch (_) { return false; } });
+        const v = JSON.parse(localStorage.getItem(k)); delete v.ifx['9099']; v.at['ifx.9099'] = t; v.stamp = '2000-01-01T00:00:00Z'; localStorage.setItem(k, JSON.stringify(v)); return t; });
+      await p.reload(); await p.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('#menubtn'));
+      const tomb = await p.evaluate(T => { const kept = S.at['ifx.9099'] === T && !('9099' in S.ifx);
+        planTake({ ifx: { '9099': { on: 1, o: 'werewolf' } }, at: { 'ifx.9099': T - 1000 } }); const notBack = !('9099' in S.ifx);
+        planTake({ ifx: {}, at: { 'ifx.777': T + 1 } }); return { kept, notBack, only: S.at['ifx.777'] === T + 1 }; }, T);
+      check('a removed item effect stays removed through a D&D Beyond sync, and a removal only the stored copy knows is kept', tomb.kept && tomb.notBack && tomb.only, tomb);
+      const many = await p.evaluate(() => { const m = { '9099': { on: 1 } }; for (let i = 0; i < 30; i++) m[String(i)] = null; return Object.keys(keepIfx(m)).join(); });
+      check('keepIfx drops junk before it counts the 30 (Gemini, 3 Dec)', many === '9099', many);
     } else {
       await fold(p); await act(p, 'details.ifx[data-fx="9099"] [data-act="ifxopt"][data-o="werebear"]'); await fold(p);
       await p.evaluate(() => document.querySelector('details.ifx[data-fx="9099"]').scrollIntoView({ block: 'center' })); await still(p);

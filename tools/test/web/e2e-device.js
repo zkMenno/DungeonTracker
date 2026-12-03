@@ -109,6 +109,13 @@ const B = watch.B;
   await mkTabs(); const afterTab = await pruned();
   ok('#624: pruning keeps the copy of a sheet open in another tab (and the newest), drops the rest', withTab === 'tabheld,tabnew', withTab);
   ok('#624: …once that tab is gone, its copy prunes as usual', afterTab === 'tabnew', afterTab);
+  // back from the bfcache, a tab forgets the holders it heard before: a tab that closed meanwhile said "closed" while this
+  // one was frozen; the open ones answer the new ask (Gemini, 3 Dec)
+  await p.evaluate(() => new BroadcastChannel('sheet-open').postMessage({ open: 'ghost' }));
+  const heard = await watch.until(p, () => window.sheetCache.held('ghost'), null, 5000);
+  await p.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  const forgot = await watch.until(p, () => !window.sheetCache.held('ghost'), null, 3000);
+  ok('#624: back from the bfcache, a sheet whose tab closed meanwhile is no longer held', heard && forgot, { heard, forgot });
 
   // ── Looks: only the 50 most recent characters ──
   await p.evaluate(() => { for (let i = 0; i < 60; i++) localStorage.setItem('dt-look-' + (5000 + i), JSON.stringify({ mode: 'dark', at: 1000 + i })); });

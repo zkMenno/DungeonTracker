@@ -430,7 +430,7 @@ const fxForms = () => (DATA.inventory || []).filter((i, n, a) => i.defId != null
 // Open or shut is remembered for this visit (FX_OPEN, by definition id). Controls only on the owner's own sheet.
 const FX_OPEN = new Set();
 function fxFold(i){
-  const k = i.defId != null ? String(i.defId) : ''; if (!k) return '';
+  const k = i.defId != null ? String(i.defId) : ''; if (!/^\d{1,12}$/.test(k)) return '';   // (digits only, as keepIfx: R4)
   const e = fxIfx()[k] || {}, def = fxDef(i.name); if (!def && !e.c && !FX_OPEN.has(k)) return '';
   const o = def && e.o && (def.options || []).find(x => x.id === e.o), on = !!(def && (e.on || o)), ddb = def && fxDdb(i);
   const ctl = !VIEW, lines = [], notes = [];
@@ -475,7 +475,7 @@ function ifxAct(act, ds, el){
   if (act === 'ifxdel') return ifxSet(k, e => { e.c = (e.c || []).filter((x, n) => n !== +ds.x); });
   if (act === 'ifxadd') { const box = el.closest('.fxadd'), t = box && box.querySelector('.fxt').value, n = box && +box.querySelector('.fxn').value;
     return ifxSet(k, e => { e.c = (e.c || []).concat([[t, n]]); }); }
-  if (act === 'ifxshow') { FX_OPEN.add(k); closeTip('now'); render(); showTab('gear');
+  if (act === 'ifxshow') { if (!/^\d{1,12}$/.test(k || '')) return; FX_OPEN.add(k); closeTip('now'); render(); showTab('gear');
     const f = document.querySelector('[data-panel="gear"] details.ifx[data-fx="'+k+'"]'); if (f) { f.scrollIntoView({ block: 'center' }); const s2 = f.querySelector('summary'); if (s2) s2.focus({ preventScroll: true }); } }
 }
 

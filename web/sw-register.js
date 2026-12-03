@@ -162,7 +162,7 @@ window.sheetCache = (() => {
       if (d.ask && mine) say({ open: mine }); };
     say({ ask: 1 });
     addEventListener('pagehide', () => { if (mine) say({ closed: mine }); });
-    addEventListener('pageshow', e => { if (e.persisted) { say({ ask: 1 }); if (mine) say({ open: mine }); } });   // back from the bfcache
+    addEventListener('pageshow', e => { if (e.persisted) { open.clear(); say({ ask: 1 }); if (mine) say({ open: mine }); } });   // back from the bfcache: forget what was heard before (a tab may have closed while this one was frozen), ask again
   }
   const held = id => id === mine || open.has(id);
   function hold(id) { mine = String(id); say({ open: mine }); }
