@@ -128,7 +128,10 @@
     "overHolding": [
       "The same for a Bag of Holding (anything “… of Holding”)",
       "In our own words, not the rule book's."
-    ]
+    ],
+    "showPicture": "Button label (screen readers): opens an item’s painting big",
+    "closePicture": "Button label (screen readers): closes the big item painting",
+    "moveItem": "Button label (screen readers): the grip on the left of a Gear row, to drag the item to another place in its list"
   },
   "drop": {
     "_": [
