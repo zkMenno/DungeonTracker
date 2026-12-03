@@ -57,6 +57,7 @@ withBrowser(async browser => {
     const out = { skin: null };
     if (window.Skin && window.Skin.who) { window.Skin.set(window.Skin.skin(), 'light'); out.skin = S.pref.theme; out.at = S.at['pref.theme']; }
     sndSave({ on: true, vol: 30 }); out.snd = S.pref.snd;
+    out.under = keepPref({ dice: 'rv_stake', diceBySkin: { gothic: 'rv_stake' } });
     const e = { id: 'abc123', name: 'Bone white', cd: { col: ['#ffffff', '#ccccaa', '#222222'], finish: 'matte', font: 'carved', size: 1 } };
     cdSave(cdLoad().concat([e])); ui.dice = 'my-abc123'; saveUi(); out.my = (S.pref.myDice || []).map(x => x.id);
     return out;
@@ -64,6 +65,7 @@ withBrowser(async browser => {
   check('light/dark chosen for this character lands in the record', look.skin === 'light' && look.at > 0, look);
   check('sounds on and their volume land in the record', look.snd && look.snd.on === true && look.snd.vol === 30, look);
   check('a dice set the player made and picked travels with the pick', look.my.join() === 'abc123', look);
+  check('built-in dice set keys with an underscore are kept (rv_stake)', look.under.dice === 'rv_stake' && look.under.diceBySkin.gothic === 'rv_stake', look.under);
 
   // ── a D&D Beyond sync keeps them ──
   const before = await p.evaluate(() => ({ pref: JSON.parse(JSON.stringify(S.pref)), at: S.at['pref.rolling'] }));

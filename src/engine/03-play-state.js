@@ -116,7 +116,7 @@ const prefBool = v => (typeof v === 'boolean' ? v : undefined);
 // (no "<" anywhere: the server refuses a tracker with markup in it, ddb_utils.js assertNoMarkup, and a card title can
 // carry homebrew text from D&D Beyond)
 const prefList = v => (Array.isArray(v) ? v.slice(0, PREF_MAX.list).filter(x => typeof x === 'string' && x.length <= PREF_MAX.text && !x.includes('<')) : undefined);
-const prefKey = prefText(/^[a-z][a-z0-9-]{0,40}$/);   // a dice set or look key ('my-<id>' for the player's own sets)
+const prefKey = prefText(/^[a-z][a-z0-9_-]{0,40}$/);   // a dice set or look key ('rv_stake'; 'my-<id>' for the player's own sets)
 // a map of short keys to values checked by f (an empty or broken one is dropped)
 const prefMap = f => v => { if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined; const o = {};
   Object.keys(v).slice(0, PREF_MAX.keys).forEach(k => { const x = k.length <= 60 && !/^__|</.test(k) ? f(v[k]) : undefined; if (x !== undefined) o[k] = x; });

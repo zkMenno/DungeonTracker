@@ -3,6 +3,7 @@
 // so this checks they really travel: saved by one phone, merged on the server, shown by the other.
 //   • phone A changes how dice roll and the card order, phone B "ask about advantage": after both saved, each has both
 //   • the same setting on both, B later: both end with B's
+//   • a dice set picked on A is the one B rolls
 //   • light/dark picked on A is this character's look on B after a reload
 //   • a third device opening the sheet for the first time gets the character's settings, not its own defaults
 //   • the tab bar at the bottom stays on the phone that chose it
@@ -39,6 +40,11 @@ const B = watch.B, { ok } = watch;
   await P.evaluate(() => { ui.qrSort = 'low'; saveUi(); }); await watch.saved(P);
   ok('the same setting on both phones: the later change wins on both', await watch.until(A, () => ui.qrSort === 'low', null, 15000) && await P.evaluate(() => ui.qrSort === 'low'),
     { a: await A.evaluate(() => ui.qrSort), b: await P.evaluate(() => ui.qrSort) });
+
+  // ── a dice set picked on A (built-in set keys can hold "_": rv_stake) ──
+  const set = await A.evaluate(() => { const k = Object.keys(DICE_SETS).find(x => x !== ui.dice && /_/.test(x)) || Object.keys(DICE_SETS).find(x => x !== ui.dice); pickDiceSet(k); return k; });
+  await watch.saved(A);
+  ok('a dice set picked on one phone is the one the other rolls (' + set + ')', await watch.until(P, k => ui.dice === k, set, 15000), await P.evaluate(() => ui.dice));
 
   // ── light/dark ──
   await A.evaluate(() => window.Skin.set(window.Skin.skin(), 'light')); await watch.saved(A);
