@@ -383,11 +383,51 @@ details:is(.tip,.use)[open] > summary .foldln{position:absolute;width:1px;height
 .item .n > .chip{margin-left:4px;vertical-align:2px}
 /* an item's drawing before its name (#332, §11 paintItemIcons): a small round token in the item's colour, ringed in
    its rarity's colour on magic items; an empty one (not filled yet, or no drawing) takes no room */
-.item .itic{display:inline-grid;place-items:center;width:30px;height:30px;margin:-4px 8px -4px 0;vertical-align:middle;border-radius:50%;
+.itic{display:inline-grid;place-items:center;width:30px;height:30px;margin:-4px 8px -4px 0;vertical-align:middle;border-radius:50%;flex:none;
   background:var(--surface);color:var(--ink);--tb:var(--surface);box-shadow:0 0 0 1px var(--line)}
-.item .itic.ring{box-shadow:0 0 0 1px var(--line),0 0 0 3px var(--ir)}
-.item .itic:empty{display:none}
-.item .itic svg{width:26px;height:26px;display:block}
+.itic.ring{box-shadow:0 0 0 1px var(--line),0 0 0 3px var(--ir)}
+.itic:empty{display:none}
+.itic svg{width:26px;height:26px;display:block}
+/* its painting instead (#621): the token brings its own dark rim, so only the rarity ring around it; on the Gear and
+   Combat tabs a button that opens it big (§11 openItemArt), 44 px to tap */
+.itic.art{width:32px;height:32px;background:none;box-shadow:none}
+.itic.art.ring{box-shadow:0 0 0 2px var(--ir)}
+.itic img{width:32px;height:32px;display:block;border-radius:50%}
+button.itic{position:relative;border:0;padding:0;font:inherit;cursor:zoom-in;transition:transform var(--t-press) var(--ease-out);-webkit-touch-callout:none;user-select:none}
+button.itic::after{content:"";position:absolute;inset:-6px}
+button.itic:active{transform:scale(.94)}
+button.itic:focus-visible{outline:2px solid var(--brass);outline-offset:3px}
+@media (hover:hover) and (pointer:fine){ button.itic:hover{filter:brightness(1.08)} }
+/* the grip on the left of a Gear row (#622, §11 gearGrip): drag it to move the item in its list, or ↑ / ↓ on it;
+   44 px to tap; none when the list has one row */
+[data-gl] > .item.gr{position:relative;margin-left:30px}   /* (the grip in its own column left of the row, so the name, chips, Attune, text and buttons all line up after it) */
+[data-gl] > .item.gr:only-of-type{margin-left:0}
+.ghandle{position:absolute;left:-44px;top:2px;display:grid;place-items:center;width:44px;height:44px;padding:0;
+  border:0;border-radius:6px;background:none;color:var(--muted);cursor:grab;touch-action:none;-webkit-touch-callout:none;user-select:none;
+  transition:color .15s ease,transform var(--t-press) var(--ease-out)}
+.ghandle:active{transform:scale(.94)}
+.ghandle:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+@media (hover:hover) and (pointer:fine){ .ghandle:hover{color:var(--ink)} }
+[data-gl] > .item.gr:only-of-type .ghandle{display:none}
+.dragmode .item.gr.dragging{background:color-mix(in srgb,var(--sea) 10%,var(--surface))}
+.dragmode .item.gr.dragging .ghandle{color:var(--sea);cursor:grabbing}
+.irow .itic{margin:0}
+.irow .itic + .irn{flex:1}
+/* rarity (#621): D&D Beyond's colour per rarity (--rr-: a picture's ring) and, for a name, that colour mixed with the
+   ink until it reads at 4.5:1 on every page colour of every look, light and dark (tools/test/rarity-colours.js checks
+   the shares). The tokens sit in the :root rules with the roll card's (not theme.css: the looks' token check wants hex
+   values there); they follow each look through --ink. The name in its rarity's colour wins over the gift colour (the "Custom item" chip still says what it is), and the rarity word stays in the tooltip (DESIGN.md §7) */
+.rar-uncommon,.item .iname.rar-uncommon,.iname.rar-uncommon{color:var(--rar-uncommon)}
+.rar-rare,.item .iname.rar-rare,.iname.rar-rare{color:var(--rar-rare)}
+.rar-very-rare,.item .iname.rar-very-rare,.iname.rar-very-rare{color:var(--rar-very-rare)}
+.rar-legendary,.item .iname.rar-legendary,.iname.rar-legendary{color:var(--rar-legendary)}
+.rar-artifact,.item .iname.rar-artifact,.iname.rar-artifact{color:var(--rar-artifact)}
+/* the big picture (§11 openItemArt): the painting at its own 256 px, its name under it; a tap anywhere closes */
+.modal.artzoom{cursor:zoom-out}
+.zoombox{position:relative;margin:0;max-width:min(320px,100%);text-align:center}
+.zoombox .x2{position:absolute;top:8px;right:8px}
+.zoombox img{display:block;width:min(256px,100%);height:auto;aspect-ratio:1;margin:18px auto 12px;border-radius:50%;box-shadow:0 0 0 3px var(--ir,transparent)}
+.zoombox figcaption{font-weight:700;font-size:1.1rem;overflow-wrap:anywhere;text-wrap:balance}
 .item .qty{font-family:var(--f-num);font-weight:700;color:var(--brass);font-size:.9rem;white-space:nowrap}
 .note{border:1px solid color-mix(in srgb,var(--hp) 55%,transparent);padding:8px 12px;background:var(--brass-soft);border-radius:8px;font-size:1rem}
 .feat{padding:8px 0;border-bottom:1px solid var(--line);border-bottom-style:dashed}
@@ -948,11 +988,15 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
    deep enough on the parchment one, for 4.5:1: tools/contrast-audit.js) */
 /* healing rolls (hit dice, potions, Second Wind): results in green */
 /* Save buttons: their own green */
-:root{--roll-hit:#A6D5EA;--roll-on:#1B140C;--roll-accent:#F6A57E;--roll-accent-ink:#F8B595;--roll-heal:#7FD08F;--save:#2F7A63;--save-ink:#FFFFFF}
+/* (and the rarity colours, #621, see "rarity" above) */
+:root{--roll-hit:#A6D5EA;--roll-on:#1B140C;--roll-accent:#F6A57E;--roll-accent-ink:#F8B595;--roll-heal:#7FD08F;--save:#2F7A63;--save-ink:#FFFFFF;
+  --rr-uncommon:#1FC219;--rr-rare:#4990E2;--rr-very-rare:#9810E0;--rr-legendary:#FEA227;--rr-artifact:#BE8972;--rar-uncommon:color-mix(in srgb,var(--rr-uncommon) 50%,var(--ink));--rar-rare:color-mix(in srgb,var(--rr-rare) 60%,var(--ink));--rar-very-rare:color-mix(in srgb,var(--rr-very-rare) 100%,var(--ink));--rar-legendary:color-mix(in srgb,var(--rr-legendary) 40%,var(--ink));--rar-artifact:color-mix(in srgb,var(--rr-artifact) 55%,var(--ink))}
 @media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){--roll-hit:#184A64;--roll-on:#FFFFFF;--roll-accent:#8E2B1C;--roll-accent-ink:#842816;--roll-heal:#2E7A3C}
+  :root:not([data-theme="light"]){--roll-hit:#184A64;--roll-on:#FFFFFF;--roll-accent:#8E2B1C;--roll-accent-ink:#842816;--roll-heal:#2E7A3C;
+    --rar-uncommon:color-mix(in srgb,var(--rr-uncommon) 100%,var(--ink));--rar-rare:color-mix(in srgb,var(--rr-rare) 95%,var(--ink));--rar-very-rare:color-mix(in srgb,var(--rr-very-rare) 50%,var(--ink));--rar-legendary:color-mix(in srgb,var(--rr-legendary) 100%,var(--ink));--rar-artifact:color-mix(in srgb,var(--rr-artifact) 100%,var(--ink))}
 }
-:root[data-theme="dark"]{--roll-hit:#184A64;--roll-on:#FFFFFF;--roll-accent:#8E2B1C;--roll-accent-ink:#842816;--roll-heal:#2E7A3C}
+:root[data-theme="dark"]{--roll-hit:#184A64;--roll-on:#FFFFFF;--roll-accent:#8E2B1C;--roll-accent-ink:#842816;--roll-heal:#2E7A3C;
+  --rar-uncommon:color-mix(in srgb,var(--rr-uncommon) 100%,var(--ink));--rar-rare:color-mix(in srgb,var(--rr-rare) 95%,var(--ink));--rar-very-rare:color-mix(in srgb,var(--rr-very-rare) 50%,var(--ink));--rar-legendary:color-mix(in srgb,var(--rr-legendary) 100%,var(--ink));--rar-artifact:color-mix(in srgb,var(--rr-artifact) 100%,var(--ink))}
 /* step colours on buttons: hit step blue, damage step red */
 .roll:has(.stepnote.hitc) .opt .btn,.roll:has(.stepnote.hitc) .bardrow > .btn{background:var(--roll-hit);border-color:var(--roll-hit);color:var(--roll-on)}
 .roll:has(.stepnote.hitc) .bardseg button[aria-pressed="true"],.roll:has(.stepnote.hitc) .boosts .chev{background:var(--roll-hit);border-color:var(--roll-hit);color:var(--roll-on)}
