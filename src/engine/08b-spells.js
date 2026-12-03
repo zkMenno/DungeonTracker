@@ -285,8 +285,9 @@ function spellsPanel(){
         { id: 'spel', label: '{{spells.tab.gElement}}', act: 'spe', attr: 'data-e', sel: e, items: els.length > 1 ? els : [] }])
     + '<p class="small muted spnone" hidden>{{spells.tab.noSpellsMatchTry}}</p></section>';
   const favCard = favs.length ? '<section class="card spsec"><h2><span class="emo" aria-hidden="true">⭐</span>{{spells.tab.favourites}}'+(favs.length > 1 ? '<span class="qrdraghint">'+(deskFine() ? '{{spells.tab.dragToReorder}}' : '{{spells.tab.holdAndDragTo}}')+'</span>' : '')+'</h2><div class="splist spfavlist">'+favs.sort((a,b) => (ui.spFav||[]).indexOf(a.name) - (ui.spFav||[]).indexOf(b.name)).map(row).join('')+'</div></section>' : '';
+  // (in each level a pinned spell comes first, then A to Z: Menno, 2 Dec, #622 "it should automatically move up")
   return casting + slotCard + favCard + finder + levels.map(l => '<section class="card spsec"><h2><span class="emo" aria-hidden="true">'+(l ? '📜' : '✨')+'</span>'+(l ? '{{spells.tab.level2 l='+ORD(l)+'}}' : '{{spells.tab.cantrips}}')+'</h2><div class="splist">'
-    + sp.filter(x => x.level === l).sort((a,b) => a.name.localeCompare(b.name)).map(row).join('')+'</div></section>').join('');
+    + sp.filter(x => x.level === l).sort((a,b) => (spIsFav(b.name) - spIsFav(a.name)) || a.name.localeCompare(b.name)).map(row).join('')+'</div></section>').join('');
 }
 // repaint the Spells tab in place and re-apply the filters; keeps the search box focused (cursor at the end) if it was
 // Redraws the Spells tab. Hidden (another tab is showing), it's only marked dirty: paintRes() calls this after every
