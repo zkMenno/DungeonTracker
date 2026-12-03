@@ -5,10 +5,10 @@
 // Moves into the private supporters module once #651's loader lands: keep it self-contained (this file, its test,
 // pb_migrations/1765120000_patreon_links.js and the two quota lines that call patronQuota).
 //
-//	POST   /api/patreon/start     signed in: {url} to send the browser to Patreon, plus a short-lived cookie that ties
-//	                              the answer to this browser (a link started elsewhere can't land on this account)
-//	GET    /api/patreon/callback  Patreon sends the browser back here: the code is swapped for a token, the token reads
-//	                              the player's membership of our campaign once, then it's dropped (never stored)
+//	POST   /api/patreon/start     signed in: {url} to send the browser to Patreon (state made for this account, 15 min)
+//	GET    /api/patreon/callback  Patreon sends the browser back here; it passes code and state on to the Account card
+//	POST   /api/patreon/finish    signed in, {code, state}: the state must be this account's; the code is swapped for a
+//	                              token that reads the player's membership of our campaign once, then it's dropped
 //	GET    /api/patreon/me        signed in: your own link, storage and badge (nobody reads another player's, R5)
 //	POST   /api/patreon/unlink    signed in: your link goes (perks end; uploads stay)
 //	POST   /api/patreon/webhook   Patreon: a pledge started, changed or ended (signed with PATREON_WEBHOOK_SECRET)
@@ -178,72 +178,69 @@ func keep(r *core.Record, m membership) {
 
 const patreonStateTTL = 15 * time.Minute
 
-// state: "<uid>.<expiry unix>.<nonce>.<mac>"; the nonce also sits in the dt_patreon cookie, so only the browser that
-// started the link can finish it.
+// state: "<uid>.<expiry unix>.<nonce>.<mac>". The link finishes in the signed-in page (POST /api/patreon/finish with
+// the player's own sign-in), which must be the account the state was made for: a link someone else started can't
+// land on your account, and no cookie is needed (the privacy page says the app uses none).
 func patreonMAC(s string) string {
 	h := hmac.New(sha256.New, []byte("dt-patreon-state:"+patreonGet("PATREON_CLIENT_SECRET")))
 	h.Write([]byte(s))
 	return base64.RawURLEncoding.EncodeToString(h.Sum(nil))
 }
 
-func makeState(uid string, now time.Time) (state, nonce string) {
+func makeState(uid string, now time.Time) string {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
-	nonce = base64.RawURLEncoding.EncodeToString(b)
-	s := uid + "." + strconv.FormatInt(now.Add(patreonStateTTL).Unix(), 10) + "." + nonce
-	return s + "." + patreonMAC(s), nonce
+	s := uid + "." + strconv.FormatInt(now.Add(patreonStateTTL).Unix(), 10) + "." + base64.RawURLEncoding.EncodeToString(b)
+	return s + "." + patreonMAC(s)
 }
 
-// readState: the account a state was made for, if it's ours, unexpired and matches the browser's cookie nonce.
-func readState(state, cookie string, now time.Time) (string, bool) {
+// stateOK: the state is ours, unexpired, and was made for account uid.
+func stateOK(state, uid string, now time.Time) bool {
 	p := strings.Split(state, ".")
-	if len(p) != 4 || cookie == "" {
-		return "", false
+	if len(p) != 4 || uid == "" {
+		return false
 	}
-	s := strings.Join(p[:3], ".")
 	exp, err := strconv.ParseInt(p[1], 10, 64)
-	if err != nil || now.Unix() > exp || !hmac.Equal([]byte(p[3]), []byte(patreonMAC(s))) || !hmac.Equal([]byte(p[2]), []byte(cookie)) {
-		return "", false
-	}
-	return p[0], true
+	return err == nil && now.Unix() <= exp && hmac.Equal([]byte(p[3]), []byte(patreonMAC(strings.Join(p[:3], ".")))) &&
+		hmac.Equal([]byte(p[0]), []byte(uid))
 }
 
 func patreonStart(e *core.RequestEvent) error {
-	state, nonce := makeState(e.Auth.Id, time.Now())
-	e.SetCookie(&http.Cookie{Name: "dt_patreon", Value: nonce, Path: "/api/patreon/", MaxAge: int(patreonStateTTL.Seconds()),
-		HttpOnly: true, Secure: strings.HasPrefix(patreonRedirect(), "https://"), SameSite: http.SameSiteLaxMode})
 	q := url.Values{"response_type": {"code"}, "client_id": {patreonGet("PATREON_CLIENT_ID")}, "redirect_uri": {patreonRedirect()},
-		"scope": {"identity identity.memberships"}, "state": {state}}
+		"scope": {"identity identity.memberships"}, "state": {makeState(e.Auth.Id, time.Now())}}
 	return e.JSON(http.StatusOK, map[string]string{"url": patreonWWW + "/oauth2/authorize?" + q.Encode()})
 }
 
-// patreonBack: the browser goes back to the Account card with a result word the page shows (web part: Account card).
-func patreonBack(e *core.RequestEvent, result string) error {
-	e.SetCookie(&http.Cookie{Name: "dt_patreon", Value: "", Path: "/api/patreon/", MaxAge: -1})
-	return e.Redirect(http.StatusSeeOther, "/?patreon="+result+"#account")
-}
-
+// patreonCallback: Patreon sends the browser here; it only passes code and state on to the Account card, which
+// finishes the link with the player's sign-in (a cancel arrives as error=…).
 func patreonCallback(e *core.RequestEvent) error {
 	q := e.Request.URL.Query()
-	c, _ := e.Request.Cookie("dt_patreon")
-	nonce := ""
-	if c != nil {
-		nonce = c.Value
-	}
-	uid, ok := readState(q.Get("state"), nonce, time.Now())
-	if !ok {
-		return patreonBack(e, "expired")
-	}
+	back := url.Values{"patreon": {"back"}}
 	if q.Get("error") != "" || q.Get("code") == "" {
-		return patreonBack(e, "cancelled")
+		back = url.Values{"patreon": {"cancelled"}}
+	} else {
+		back.Set("code", q.Get("code"))
+		back.Set("state", q.Get("state"))
 	}
-	if _, err := e.App.FindRecordById("users", uid); err != nil {
-		return patreonBack(e, "expired")
+	return e.Redirect(http.StatusSeeOther, "/?"+back.Encode()+"#account")
+}
+
+// patreonFinish: POST {code, state}, signed in. → {result}: linked, taken (that Patreon account is linked to another
+// account), expired (an old or someone else's link), failed (Patreon refused or didn't answer).
+func patreonFinish(e *core.RequestEvent) error {
+	var in struct{ Code, State string }
+	if err := e.BindBody(&in); err != nil || in.Code == "" || len(in.Code) > 512 {
+		return e.BadRequestError("", nil)
 	}
-	pid, m, err := patreonIdentity(q.Get("code"))
+	res := func(r string) error { return e.JSON(http.StatusOK, map[string]string{"result": r}) }
+	uid := e.Auth.Id
+	if !stateOK(in.State, uid, time.Now()) {
+		return res("expired")
+	}
+	pid, m, err := patreonIdentity(in.Code)
 	if err != nil {
 		e.App.Logger().Warn("patreon link", "err", err.Error())
-		return patreonBack(e, "failed")
+		return res("failed")
 	}
 	err = e.App.RunInTransaction(func(tx core.App) error {
 		if other, err := tx.FindFirstRecordByFilter(patreonColl, "patreon_id = {:p}", dbx.Params{"p": pid}); err == nil && other.GetString("user") != uid {
@@ -264,12 +261,12 @@ func patreonCallback(e *core.RequestEvent) error {
 	})
 	switch {
 	case errors.Is(err, errTaken):
-		return patreonBack(e, "taken")
+		return res("taken")
 	case err != nil:
 		e.App.Logger().Error("patreon link save", "err", err.Error())
-		return patreonBack(e, "failed")
+		return res("failed")
 	}
-	return patreonBack(e, "linked")
+	return res("linked")
 }
 
 var errTaken = errors.New("patreon account linked to another account")
@@ -455,6 +452,7 @@ func patreonRoutes(r *router.Router[*core.RequestEvent]) {
 	}
 	r.POST("/api/patreon/start", on(patreonStart)).Bind(apis.RequireAuth("users"))
 	r.GET("/api/patreon/callback", on(patreonCallback))
+	r.POST("/api/patreon/finish", on(patreonFinish)).Bind(apis.RequireAuth("users"))
 	r.GET("/api/patreon/me", on(patreonMe)).Bind(apis.RequireAuth("users"))
 	r.POST("/api/patreon/unlink", on(patreonUnlink)).Bind(apis.RequireAuth("users"))
 	r.POST("/api/patreon/webhook", on(patreonWebhook))

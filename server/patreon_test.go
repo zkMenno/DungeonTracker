@@ -14,6 +14,7 @@ import (
 	"crypto/hmac"
 	"crypto/md5"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -86,21 +87,21 @@ func TestPatreonJudge(t *testing.T) {
 	}
 }
 
-func TestPatreonStateOnlyThisBrowser(t *testing.T) {
+func TestPatreonStateOnlyThisAccount(t *testing.T) {
 	withPatreonEnv(t, patreonEnv)
 	now := time.Now()
-	s, nonce := makeState("abcdefghijklmno", now)
-	if uid, ok := readState(s, nonce, now); !ok || uid != "abcdefghijklmno" {
-		t.Fatal("a fresh state from this browser must be accepted")
+	s := makeState("abcdefghijklmno", now)
+	if !stateOK(s, "abcdefghijklmno", now) {
+		t.Fatal("a fresh state for this account must be accepted")
 	}
-	for name, try := range map[string]func() (string, bool){
-		"another browser (no cookie)": func() (string, bool) { return readState(s, "", now) },
-		"another browser's cookie":    func() (string, bool) { _, n2 := makeState("abcdefghijklmno", now); return readState(s, n2, now) },
-		"expired":                     func() (string, bool) { return readState(s, nonce, now.Add(patreonStateTTL+time.Minute)) },
-		"another account in it":       func() (string, bool) { return readState("zzzzzzzzzzzzzzz"+s[15:], nonce, now) },
-		"garbage":                     func() (string, bool) { return readState("x.y", nonce, now) },
+	for name, ok := range map[string]bool{
+		"another account finishing it": stateOK(s, "zzzzzzzzzzzzzzz", now),
+		"signed out":                   stateOK(s, "", now),
+		"expired":                      stateOK(s, "abcdefghijklmno", now.Add(patreonStateTTL+time.Minute)),
+		"another account written in":   stateOK("zzzzzzzzzzzzzzz"+s[15:], "zzzzzzzzzzzzzzz", now),
+		"garbage":                      stateOK("x.y", "abcdefghijklmno", now),
 	} {
-		if _, ok := try(); ok {
+		if ok {
 			t.Errorf("%s: accepted", name)
 		}
 	}
@@ -263,27 +264,31 @@ func tokOf(t testing.TB, u *core.Record) string {
 	return s
 }
 
-// link: the whole browser round trip for account u; returns where the callback sent the browser
+// link: the whole round trip for account u (start, Patreon, the callback, the Account card's finish); returns the
+// finish's result word
 func link(t testing.TB, app *tests.TestApp, u *core.Record, code string) string {
 	t.Helper()
 	rec := call(t, app, "POST", "/api/patreon/start", "", map[string]string{"Authorization": tokOf(t, u)})
-	if rec.Code != 200 {
-		t.Fatalf("start: %d %s", rec.Code, rec.Body)
+	if rec.Code != 200 || len(rec.Result().Cookies()) != 0 {
+		t.Fatalf("start: %d %s (and no cookie: the privacy page says the app uses none)", rec.Code, rec.Body)
 	}
-	var cookie string
-	for _, c := range rec.Result().Cookies() {
-		if c.Name == "dt_patreon" {
-			cookie = c.Value
-			if !c.HttpOnly || c.SameSite != http.SameSiteLaxMode || !c.Secure {
-				t.Fatalf("the link cookie must be HttpOnly, SameSite=Lax and Secure on https: %+v", c)
-			}
-		}
+	var out struct{ URL string }
+	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	au, _ := url.Parse(out.URL)
+	back := call(t, app, "GET", "/api/patreon/callback?code="+code+"&state="+url.QueryEscape(au.Query().Get("state")), "", nil)
+	bu, _ := url.Parse(back.Header().Get("Location"))
+	if bu.Path != "/" || bu.Query().Get("patreon") != "back" || bu.Fragment != "account" {
+		t.Fatalf("callback sent the browser to %q", back.Header().Get("Location"))
 	}
-	loc := rec.Body.String()
-	i := strings.Index(loc, "state=")
-	state, _ := url.QueryUnescape(strings.SplitN(strings.SplitN(loc[i+6:], "&", 2)[0], `"`, 2)[0])
-	back := call(t, app, "GET", "/api/patreon/callback?code="+code+"&state="+url.QueryEscape(state), "", map[string]string{"Cookie": "dt_patreon=" + cookie})
-	return back.Header().Get("Location")
+	return finish(t, app, u, bu.Query().Get("code"), bu.Query().Get("state"))
+}
+
+func finish(t testing.TB, app *tests.TestApp, u *core.Record, code, state string) string {
+	b, _ := json.Marshal(map[string]string{"code": code, "state": state})
+	rec := call(t, app, "POST", "/api/patreon/finish", string(b), map[string]string{"Authorization": tokOf(t, u), "Content-Type": "application/json"})
+	var r struct{ Result string }
+	_ = json.Unmarshal(rec.Body.Bytes(), &r)
+	return r.Result
 }
 
 func TestPatreonLinkFlowAndPrivacy(t *testing.T) {
@@ -292,7 +297,7 @@ func TestPatreonLinkFlowAndPrivacy(t *testing.T) {
 	app, who := patreonApp(t)
 	defer app.Cleanup()
 
-	if got := link(t, app, who["ana"], "good-code"); got != "/?patreon=linked#account" {
+	if got := link(t, app, who["ana"], "good-code"); got != "linked" {
 		t.Fatalf("ana's link went to %q", got)
 	}
 	r, err := app.FindFirstRecordByFilter(patreonColl, "user = {:u}", map[string]any{"u": who["ana"].Id})
@@ -305,21 +310,30 @@ func TestPatreonLinkFlowAndPrivacy(t *testing.T) {
 		}
 	}
 	// the same Patreon account can't land on a second Dungeon Tracker account
-	if got := link(t, app, who["bo"], "good-code"); got != "/?patreon=taken#account" {
+	if got := link(t, app, who["bo"], "good-code"); got != "taken" {
 		t.Fatalf("bo linking ana's Patreon: %q", got)
 	}
 	// a bad code or a cancel stores nothing
 	f.who = "5002"
-	if got := link(t, app, who["bo"], "bad-code"); got != "/?patreon=failed#account" {
+	if got := link(t, app, who["bo"], "bad-code"); got != "failed" {
 		t.Fatalf("bad code: %q", got)
 	}
 	if n, _ := app.CountRecords(patreonColl); n != 1 {
 		t.Fatalf("%d links after the refused ones, want 1", n)
 	}
-	// a callback from a browser that didn't start it (no cookie) is refused
-	st, _ := makeState(who["cy"].Id, time.Now())
-	if loc := call(t, app, "GET", "/api/patreon/callback?code=good-code&state="+url.QueryEscape(st), "", nil).Header().Get("Location"); loc != "/?patreon=expired#account" {
-		t.Fatalf("callback without the cookie: %q", loc)
+	// a link cy started can't be finished by bo (someone else's link landing on your account)
+	if got := finish(t, app, who["bo"], "good-code", makeState(who["cy"].Id, time.Now())); got != "expired" {
+		t.Fatalf("bo finishing cy's link: %q", got)
+	}
+	// a cancel on Patreon goes back to the Account card with nothing stored
+	if loc := call(t, app, "GET", "/api/patreon/callback?error=access_denied&state=x", "", nil).Header().Get("Location"); loc != "/?patreon=cancelled#account" {
+		t.Fatalf("cancel: %q", loc)
+	}
+	if n, _ := app.CountRecords(patreonColl); n != 1 {
+		t.Fatalf("%d links, want 1", n)
+	}
+	if rec := call(t, app, "POST", "/api/patreon/finish", `{"code":"good-code","state":"x"}`, map[string]string{"Content-Type": "application/json"}); rec.Code != 401 {
+		t.Fatalf("finish signed out: %d", rec.Code)
 	}
 
 	// R5: each player sees only their own link
@@ -444,7 +458,7 @@ func TestPatreonOffUntilConfigured(t *testing.T) {
 	withPatreonEnv(t, map[string]string{})
 	app, who := patreonApp(t)
 	defer app.Cleanup()
-	for _, c := range [][2]string{{"POST", "/api/patreon/start"}, {"GET", "/api/patreon/me"}, {"POST", "/api/patreon/webhook"}, {"GET", "/api/patreon/callback"}} {
+	for _, c := range [][2]string{{"POST", "/api/patreon/start"}, {"GET", "/api/patreon/me"}, {"POST", "/api/patreon/webhook"}, {"GET", "/api/patreon/callback"}, {"POST", "/api/patreon/finish"}} {
 		if rec := call(t, app, c[0], c[1], "", map[string]string{"Authorization": tokOf(t, who["ana"])}); rec.Code != 404 {
 			t.Errorf("%s %s with no client set: %d, want 404", c[0], c[1], rec.Code)
 		}
@@ -453,7 +467,7 @@ func TestPatreonOffUntilConfigured(t *testing.T) {
 
 // The routes may wait on Patreon for up to 10 s: they're Go and hold no JS engine, so no JS gate slot.
 func TestPatreonSkipsTheJSGate(t *testing.T) {
-	for _, p := range []string{"/api/patreon/start", "/api/patreon/callback", "/api/patreon/webhook", "/api/patreon/me"} {
+	for _, p := range []string{"/api/patreon/start", "/api/patreon/callback", "/api/patreon/finish", "/api/patreon/webhook", "/api/patreon/me"} {
 		if gateFor("POST", p) != nil || gateFor("GET", p) != nil {
 			t.Errorf("%s waits in the JS gate", p)
 		}
