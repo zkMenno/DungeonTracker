@@ -131,10 +131,11 @@ for n, c, spd, crew, pas, cargo, ac, hp, dt, kind in [
 for lvl, rar, dc, atk, c in [(2,'Uncommon',13,5,'200 gp'),(3,'Uncommon',15,7,'300 gp'),(4,'Rare',15,7,'2000 gp'),(5,'Rare',17,9,'3000 gp'),
                              (6,'Very Rare',17,9,'20000 gp'),(7,'Very Rare',18,10,'25000 gp'),(8,'Very Rare',18,10,'30000 gp'),(9,'Legendary',19,11,'100000 gp')]:
     out.append({'n': 'Spell Scroll, Level %d' % lvl, 'c': c, 'w': 0, 'k': 'gear', 'magic': 1, 'rar': rar,
-                'd': "A *Spell Scroll* (Level %d) bears the words of a level %d spell, chosen by the scroll's creator. If the spell is on your spell list, you can read the scroll and cast it using its normal casting time and without Material components. If it's of a higher level than you can normally cast, make an ability check with your spellcasting ability (DC %d); on a failure the spell disappears from the scroll. If the spell requires a saving throw or an attack roll, the save DC is %d and the attack bonus is +%d. The scroll crumbles to dust once the spell is cast." % (lvl, lvl, 10 + lvl, dc, atk)})
+                # (the numbers first: adding an item keeps only its first 260 characters, ADD_MAX.text, #506 review)
+                'd': "Save DC %d, attack bonus +%d. Holds a level %d spell: if it's on your spell list, read it to cast it (normal casting time, no Material components). Above the level you can cast, make a DC %d spellcasting check or the spell is lost. Crumbles to dust once cast." % (dc, atk, lvl, 10 + lvl)})
 # ── Write ───────────────────────────────────────────────────────────────────────────────────────────────────
 out.sort(key=lambda i: i['n'].lower())
-json.dump({'v': 1, 'source': 'System Reference Document 5.2, Wizards of the Coast LLC, CC-BY-4.0 (via 5e-bits dnd5eapi.co)', 'items': out},
+json.dump({'v': 1, 'source': 'System Reference Document 5.2, Wizards of the Coast LLC, CC-BY-4.0 (via 5e-bits dnd5eapi.co; tack, vehicles and Spell Scrolls 2-9 from the SRD 5.2.1 text)', 'items': out},
           open('data/items.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 from collections import Counter
 print(len(out), 'items', Counter(i['k'] for i in out), round(len(open('data/items.json').read())/1024), 'KB')
