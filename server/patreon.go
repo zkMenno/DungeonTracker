@@ -342,6 +342,7 @@ func patreonMe(e *core.RequestEvent) error {
 	out := map[string]any{"linked": false, "active": false, "usedBytes": used, "quotaBytes": base}
 	if r, err := e.App.FindFirstRecordByFilter(patreonColl, "user = {:u}", dbx.Params{"u": e.Auth.Id}); err == nil {
 		out["linked"], out["active"] = true, r.GetBool("active")
+		out["patreonId"], out["tier"], out["checked"] = r.GetString("patreon_id"), r.GetString("tier"), r.GetString("checked") // your own, for Download my data
 		out["quotaBytes"] = patronQuota(e.App, e.Auth.Id, base)
 	}
 	return e.JSON(http.StatusOK, out)
