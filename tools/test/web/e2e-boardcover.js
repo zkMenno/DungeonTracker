@@ -32,6 +32,10 @@ const B = watch.B;
 
   const { call } = watch;
   const boardOf = async p => (await call(p, '/api/board/open', { table: tid })).j.board;
+  // (#615) the server's copy once ok(cover) holds, or the last one read after `ms`: a wait for the save itself. A 3 s
+  // wait on the dragging page's own state, then one read of the server, read a resize still on its way under load.
+  const savedCover = async (p, id, ok, ms = 15000) => { const end = Date.now() + ms; let c;
+    do { c = (await boardOf(p)).covers.find(v => v.id === id); if (c && ok(c)) return c; await new Promise(r => setTimeout(r, 200)); } while (Date.now() < end); return c; };
   const ready = p => p.waitForFunction(() => document.body.classList.contains('ready'));
 
   // ── Both open the board; the DM uploads a map (1200 × 800, its own squares of 100 px) ──
@@ -98,7 +102,7 @@ const B = watch.B;
   for (let i = 1; i <= 6; i++) await touch('touchMove', p0.x + i * sqPx / 2, p0.y);
   await touch('touchEnd');
   await d.waitForFunction(([id, x]) => { const c = BOARD.state().covers.find(v => v.id === id); return c && c.x === x; }, [c1.id, c1.x + 3], { timeout: 3000 }).catch(() => {});
-  let now = (await boardOf(d)).covers.find(c => c.id === c1.id);
+  let now = await savedCover(d, c1.id, c => c.x === c1.x + 3);
   ok('…drags it 3 squares aside, and the DM\'s board follows', now.x === c1.x + 3 && now.y === c1.y, [c1, now]);
 
   // ── The DM resizes the circle by its bottom-right handle ──
@@ -108,7 +112,8 @@ const B = watch.B;
   const dsq = await d.evaluate(() => BOARD.geom.sq * BOARD.view.get().z);
   await d.mouse.move(hb.x, hb.y); await d.mouse.down(); await d.mouse.move(hb.x + dsq, hb.y + dsq, { steps: 6 }); await d.mouse.up();
   await d.waitForFunction(([id, w]) => { const c = BOARD.state().covers.find(v => v.id === id); return c && c.w === w; }, [c2.id, c2.w + 1], { timeout: 3000 }).catch(() => {});
-  now = (await boardOf(a)).covers.find(c => c.id === c2.id);
+  now = await savedCover(a, c2.id, c => c.w === c2.w + 1);
+  if (now.w !== c2.w + 1) console.log('  (the DM\'s own board after the drag: ' + JSON.stringify(await d.evaluate(id => BOARD.state().covers.find(v => v.id === id), c2.id)) + ')');
   ok('the DM drags a corner: the circle grows a square each way and stays round', now.w === c2.w + 1 && now.h === now.w && now.x === c2.x, [c2, now]);
   await a.waitForFunction(([id, w]) => { const e = document.querySelector('#bcovers .bcover[data-id="' + id + '"]'); return e && Math.abs(parseFloat(e.style.width) - w * BOARD.geom.sq) < 1; }, [c2.id, c2.w + 1], { timeout: 3000 }).catch(() => {});
   ok('…on Pip\'s board too', await a.$eval('#bcovers .bcover[data-id="' + c2.id + '"]', (e, w) => Math.abs(parseFloat(e.style.width) - w) < 1, (c2.w + 1) * 100));
