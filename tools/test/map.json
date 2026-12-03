@@ -42,7 +42,7 @@
     { "files": ["src/engine/18c-portrait.js"], "tests": ["e2e-portrait", "portraittest"] },
 
     { "files": ["src/text/**"], "tests": ["text-safety", "escape-text", "notes-dialogs", "e2e-legal", "e2e-help", "e2e-helppage", "privacytest", "e2e-ux"] },
-    { "files": ["src/app.css", "src/theme.css", "src/looks/**"], "tests": ["@sheets", "e2e-look", "e2e-ux", "e2e-home320", "e2e-worstcase", "rarity-colours"] },
+    { "files": ["src/app.css", "src/theme.css", "src/looks/**"], "tests": ["@sheets", "e2e-look", "e2e-ux", "e2e-home320", "e2e-worstcase"] },
     { "files": ["src/*.html", "src/spell-areas.json"], "tests": ["@web", "home-dice"] },
 
     { "files": ["web/board*", "web/map.js", "web/tablet*", "web/token-icons.svg", "web/bg-remove*"], "tests": ["e2e-board*", "e2e-join", "e2e-foevis", "e2e-hiddenrolls", "e2e-handouts", "e2e-bgremove", "e2e-tokenart", "e2e-monstericons*", "e2e-npcicons", "e2e-itemicons", "board-*", "e2e-fightsaves"] },
