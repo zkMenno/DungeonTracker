@@ -146,6 +146,12 @@ const HB = "Harkon's Bite", ROD = 'Rod of the Pact Keeper', BREE = '900000061', 
       && (await file(out, stored[0], 'small')).s === 404 && (await api('/api/files/item_pics/' + hbRec.id + '/' + hbRec.file, null, null)).s === 404);
     const seen = ((await api('/api/collections/item_pics/records?perPage=200', null, pb.tok)).j.items || []);
     ok('4. a player at the table reads both (the table\'s and Pip\'s custom one), uploader and size hidden', seen.length === 2 && seen.every(x => x.by === undefined && x.bytes === undefined) && (await file(pb, stored[0], 'small')).s === 200, seen);
+    // a Private sheet (Menno, 3 Dec, review nit 1): its custom pictures go to its owner only; the table's stay the table's
+    await api('/api/collections/characters/records/' + pip.id, { visibility: 'private' }, su, 'PATCH');
+    const priv = ((await api('/api/collections/item_pics/records?perPage=200', null, pb.tok)).j.items || []);
+    ok('4. Pip\'s sheet set to Private: a tablemate no longer lists or downloads its custom picture, still the table\'s', priv.length === 1 && priv[0].id === hbRec.id && (await file(pb, stored[0], 'small')).s === 404, priv);
+    ok('4. …nor does the table\'s DM; the owner still does', !((await api('/api/collections/item_pics/records?perPage=200', null, dm.tok)).j.items || []).some(x => x.id === stored[0].id) && (await file(pa, stored[0], 'small')).s === 200);
+    await api('/api/collections/characters/records/' + pip.id, { visibility: 'party' }, su, 'PATCH');
     ok('4. nobody writes through the records API', (await api('/api/collections/item_pics/records/' + hbRec.id, { item: 'd1' }, dm.tok, 'PATCH')).s >= 400
       && (await api('/api/collections/item_pics/records', { table: tid, item: 'd1' }, dm.tok)).s >= 400 && (await api('/api/collections/item_pics/records/' + stored[0].id, null, pa.tok, 'DELETE')).s >= 400);
     const ex = await api('/api/board/map/itempic/' + pip.id + '/' + stored[0].item, form(withExif(await picture(600, 600))), pa.tok);
@@ -170,7 +176,11 @@ const HB = "Harkon's Bite", ROD = 'Rod of the Pact Keeper', BREE = '900000061', 
     const s1 = await sheet(pa, '/900000002', { width: 1280, height: 900 }, 'light'); await zoom(s1, ROD); await loaded(s1, '.zoombox img'); await shot(s1, 'own-1280-light');
     const fits = await s1.evaluate(() => document.querySelector('.zoombox').getBoundingClientRect().right <= innerWidth);
     ok('screens: the window fits the screen', fits);
-    const s2 = await sheet(pa, '/900000002', { width: 390, height: 844 }, 'dark'); await zoom(s2, ROD); await loaded(s2, '.zoombox img'); await shot(s2, 'own-390-dark');
+    // the file token gone stale (review nit 2: the Gear tab open over 3 minutes): the window asks for a new list first
+    const s2 = await sheet(pa, '/900000002', { width: 390, height: 844 }, 'dark'); await s2.evaluate(() => { IPIC.at = 0; });
+    await zoom(s2, ROD);
+    ok('screens: a stale picture link is renewed before the window opens, and the picture loads', await loaded(s2, '.zoombox img') && await s2.evaluate(() => Date.now() - IPIC.at < 15000));
+    await shot(s2, 'own-390-dark');
     ok('screens: at 390 px the buttons sit inside the window', await s2.evaluate(() => [...document.querySelectorAll('.zoomctl .btn')].every(x => x.getBoundingClientRect().right <= document.querySelector('.zoombox').getBoundingClientRect().right + .5)));
     for (const x of [p1, p2, d, c3, c5, s1, s2]) ok('no page errors (' + x.url().replace(B, '') + ')', !x.errs.length, x.errs);
     await api('/api/board/map/itempic/' + pip.id + '/' + stored[0].item, null, pa.tok, 'DELETE');

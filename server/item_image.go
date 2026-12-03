@@ -14,7 +14,7 @@
 //     the same item sees it (Menno: one upload by the DM).
 //   - "custom-<n>": the player's own custom item. Who: the character's owner. Stored for that character only.
 //
-// Anyone else, an item the sheet doesn't hold, or a key of another shape: the same 404 as a missing character, so the
+// Anyone else, an item the sheet doesn't hold (for an upload), or a key of another shape: the same 404 as a missing character, so the
 // route tells nobody which characters or items exist.
 // The path sits under the map uploads' /api/board/map/ on purpose, as the campaign picture's (campaign_image.go): the
 // same body limit (main's dtBodyLimit), no JS-gate slot (js_gate.go gateFor), the same Caddy upload rules (AppInfra's
@@ -89,13 +89,14 @@ func dmTableOf(app core.App, charId, uid string) string {
 }
 
 // itemPicKey: where the picture of item on character charId is kept, for uid: (table, character), or ok false when
-// uid may not change it (or the sheet doesn't hold the item)
-func itemPicKey(app core.App, charId, item, uid string) (table, char string, ok bool) {
+// uid may not change it, or (held) the sheet doesn't hold the item. Taking one down doesn't ask for the item (Menno,
+// 3 Dec, review nit 3): a custom item removed on D&D Beyond must not leave a picture nobody can remove.
+func itemPicKey(app core.App, charId, item, uid string, held bool) (table, char string, ok bool) {
 	if !itemKeyRe.MatchString(item) {
 		return "", "", false
 	}
 	c, err := app.FindRecordById("characters", charId)
-	if err != nil || !holdsItem(c, item) {
+	if err != nil || (held && !holdsItem(c, item)) {
 		return "", "", false
 	}
 	if strings.HasPrefix(item, "custom-") {
@@ -109,7 +110,7 @@ func itemPicKey(app core.App, charId, item, uid string) (table, char string, ok 
 // uploader's storage with the old picture's bytes taken off when it was theirs. PocketBase deletes replaced files.
 func setItemPic(e *core.RequestEvent, charId, item string, big, small []byte) error {
 	return e.App.RunInTransaction(func(tx core.App) error {
-		tbl, ch, ok := itemPicKey(tx, charId, item, e.Auth.Id)
+		tbl, ch, ok := itemPicKey(tx, charId, item, e.Auth.Id, big != nil)
 		if !ok {
 			return errNotYours
 		}
@@ -160,7 +161,7 @@ func setItemPic(e *core.RequestEvent, charId, item string, big, small []byte) er
 // uploadItemPic: POST /api/board/map/itempic/{char}/{item}
 func uploadItemPic(e *core.RequestEvent) error {
 	charId, item := e.Request.PathValue("char"), e.Request.PathValue("item")
-	if _, _, ok := itemPicKey(e.App, charId, item, e.Auth.Id); !ok {
+	if _, _, ok := itemPicKey(e.App, charId, item, e.Auth.Id, true); !ok {
 		return e.NotFoundError("", nil)
 	}
 	big, small, err := takePicture(e, makeItemImg)

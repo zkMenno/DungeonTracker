@@ -214,7 +214,18 @@ func TestItemImgWhoMayChangeIt(t *testing.T) {
 		itemStep{"an unseated co-DM's upload", "POST", "codm", "bree", "d777", pic, 404, 2},
 		itemStep{"an unseated co-DM's remove", "DELETE", "codm", "bree", "d777", nil, 404, 2},
 		itemStep{"another player's remove of Pip's custom picture", "DELETE", "pl2", "pip", "custom-36000194", nil, 404, 2},
-		itemStep{"the owner's remove", "DELETE", "owner", "pip", "custom-36000194", nil, 200, 1},
+	)
+	// the custom item removed on D&D Beyond (Pip's sheet no longer lists it): its picture can still be taken down, by its
+	// owner only (review nit 3); a new one can't go up
+	pip, _ := app.FindRecordById("characters", id["pip"])
+	pip.Set("data", map[string]any{"inventory": []any{map[string]any{"id": 501, "defId": 777, "hb": true, "name": "Harkon's Bite"}}})
+	if err := app.Save(pip); err != nil {
+		t.Fatal(err)
+	}
+	run(
+		itemStep{"an upload for the removed custom item", "POST", "owner", "pip", "custom-36000194", pic, 404, 2},
+		itemStep{"another player's remove of the removed item's picture", "DELETE", "pl2", "pip", "custom-36000194", nil, 404, 2},
+		itemStep{"the owner's remove of the removed item's picture", "DELETE", "owner", "pip", "custom-36000194", nil, 200, 1},
 		itemStep{"the DM's remove", "DELETE", "dm", "pip", "d777", nil, 200, 0},
 		itemStep{"removing again", "DELETE", "dm", "pip", "d777", nil, 200, 0},
 	)

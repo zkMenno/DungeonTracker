@@ -410,7 +410,10 @@ function itemPicMay(i){
 // anywhere, ✕ or Escape closes it, focus goes back to the row. A short fade, as every window (DESIGN.md §4).
 // A custom or homebrew item's window (#637) also has, for who may change it, Hang a picture (or Hang a new one) and
 // Take it down (asks first, in place), with a line on who sees it; taps on them don't close the window.
-function openItemArt(n){
+function openItemArt(n, fresh){
+  // (its own picture's file token older than IPIC_AGE: a new list first, or a big picture never loaded comes up blank;
+  // review nit 2. Once: a list that can't be had opens with what there is.)
+  if (!fresh && IPIC && Date.now() - IPIC.at > IPIC_AGE && itemPicOf(n)) { const w = loadItemPics(); if (w) return w.then(() => openItemArt(n, true)); }
   const src = itemArtOf(n, true); if (!src || document.querySelector('.modal.artzoom')) return;
   const wrap = document.createElement('div'); wrap.className = 'modal artzoom'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', n);
   const k = rarOf(n);

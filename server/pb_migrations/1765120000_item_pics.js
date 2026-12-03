@@ -14,16 +14,17 @@
 // Who reads it (records API and file token; PocketBase checks the view rule for a protected file too), signed-in
 // players only (never a board tablet or spectator link):
 //   - a table's: the table's DM and the accounts seated at it (as table_pics);
-//   - a character's: its owner, the DM of a table it sits at, and the accounts seated at such a table.
+//   - a character's: its owner; while the sheet isn't Private (Menno, 3 Dec, review nit 1), also the DM of a table it
+//     sits at and the accounts seated at such a table.
 // Nobody writes it through the records API (create, update, delete: null). Uploads: under "POST /api/board/map/"
 // (10 a minute per address, the map uploads' body limit and Caddy rules): nothing to change in AppInfra.
 // Down: deletes the stored files first (a dropped collection leaves its files on disk: the 3 Nov lesson), then the
 // collection.
 const USER = '@request.auth.collectionName = "users"';
 const TABLE = '(table != "" && (table.dm = @request.auth.id || @request.auth.memberships_via_user.table ?= table))';
-const CHAR = '(character != "" && (character.owner = @request.auth.id'
-  + ' || character.memberships_via_character.table.dm ?= @request.auth.id'
-  + ' || character.memberships_via_character.table.memberships_via_table.user ?= @request.auth.id))';
+const CHAR = '(character != "" && (character.owner = @request.auth.id || (character.visibility != "private"'
+  + ' && (character.memberships_via_character.table.dm ?= @request.auth.id'
+  + ' || character.memberships_via_character.table.memberships_via_table.user ?= @request.auth.id))))';
 const READ = `${USER} && (${TABLE} || ${CHAR})`;
 migrate((app) => {
   const tables = app.findCollectionByNameOrId("tables"), chars = app.findCollectionByNameOrId("characters"), users = app.findCollectionByNameOrId("users");
