@@ -250,7 +250,8 @@
     "tempShort": "temp",
     "recent": "Last used:",
     "recentFill": "Put {n} in the Amount box",
-    "hpRoll": "HP roll"
+    "hpRoll": "HP roll",
+    "unnamed": "Unnamed character"
   },
   "page": {
     "tabSpells": "Spells",

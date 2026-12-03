@@ -489,12 +489,15 @@ const SKIN_WORDS = /*__SKIN_WORDS__*/{};
 const WORD = Object.assign({ ok:'{{sheet.words.ok}}', log:'{{sheet.words.log}}', turn:'{{sheet.words.turn}}', clean:'{{sheet.words.clean}}',
   notesHint: n => '{{sheet.words.notesHint name='+n+'}}', critIcon:'✦' }, SKIN && SKIN_WORDS[SKIN] ? SKIN_WORDS[SKIN] : THEME.words);
 // the character's first name and initials (for hints and the avatar)
-if (typeof DATA.name !== 'string' || !DATA.name.trim()) DATA.name = '?';   // a D&D Beyond sheet with no name
-const FIRST_NAME = DATA.name.split(/\s+/)[0];
-// each a whole character as the eye sees it (an emoji, an accented letter), never half of one (#455, break-it N1)
-const INITIALS = (() => { let seg; try { seg = new Intl.Segmenter(); } catch (_) {}
-  const first = w => seg ? seg.segment(w)[Symbol.iterator]().next().value.segment : Array.from(w)[0];
-  return DATA.name.split(/\s+/).filter(Boolean).slice(0,2).map(w=>first(w).toUpperCase()).join(''); })();
+// a D&D Beyond sheet with no name is "Unnamed character", the same words as the home list (#224, break-it N1)
+const UNNAMED = typeof DATA.name !== 'string' || !DATA.name.trim();
+if (UNNAMED) DATA.name = '{{sheet.header.unnamed}}';
+const FIRST_NAME = UNNAMED ? DATA.name : DATA.name.split(/\s+/)[0];
+// each a whole character as the eye sees it (an emoji, an accented letter), never half of one (#455, break-it N1);
+// a word's first letter, digit or emoji, skipping symbols (#224: "ˋ<img…" gave "<S"); none, or no name: '' (the plain crest)
+const INITIALS = UNNAMED ? '' : (() => { let seg; try { seg = new Intl.Segmenter(); } catch (_) {}
+  const first = w => (seg ? [...seg.segment(w)].map(x => x.segment) : Array.from(w)).find(g => /^(?!\p{Lm})[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(g)) || '';
+  return DATA.name.split(/\s+/).map(first).filter(Boolean).slice(0,2).map(g=>g.toUpperCase()).join(''); })();
 // ── Keyboard and screen-reader helpers (accessibility check, 3 Nov 2026) ─────────────────────────────────────
 // A redraw replaces the control that had focus, and focus falls back to the page itself: a keyboard or screen-reader
 // player loses their place. ctlKey() names a control by what it is (id, or its data-act / data-term / data-d …), not

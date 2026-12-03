@@ -968,11 +968,18 @@ function ownPic(c) {
 // A character's face for a row: its picture (own upload first, then D&D Beyond's) over its initials; the list rows and
 // the Campaigns tab's "Your characters" (#408, Menno 26 Nov: his own row had no picture) both use it.
 // The first letters of a name's first two words, each a whole character as the eye sees it (an emoji, an accented
-// letter), not half of one: "🐉 Élodie" gives 🐉É, not "?" (#455, break-it N1)
+// letter), not half of one: "🐉 Élodie" gives 🐉É, not "?" (#455, break-it N1). A word's first letter, digit or emoji,
+// skipping symbols ("ˋ<img…" gave "<S", #224); none: '' and the plain crest. The sheet does the same (02-boot.js INITIALS).
 function initials(name) {
   let seg; try { seg = new Intl.Segmenter(); } catch (_) {}
-  const first = w => seg ? seg.segment(w)[Symbol.iterator]().next().value.segment : Array.from(w)[0];
-  return String(name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => first(w).toUpperCase()).join('');
+  const first = w => (seg ? [...seg.segment(w)].map(x => x.segment) : Array.from(w)).find(g => /^(?!\p{Lm})[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(g)) || '';
+  return String(name || '').split(/\s+/).map(first).filter(Boolean).slice(0, 2).map(g => g.toUpperCase()).join('');
+}
+// Race and classes under a character's name. "Not synced yet" only while D&D Beyond hasn't answered (no classes list
+// at all); a synced sheet with no race or class says nothing (#224, break-it N5). The list rows and the Campaigns tab.
+function charWhat(d) {
+  return [d.race && d.race.name, (d.classes || []).map(k => k.name + ' ' + k.level).join(' / ')].filter(Boolean).join(' ')
+    || (Array.isArray(d.classes) ? '' : '{{plain:home.list.notSyncedYet}}');
 }
 function charFace(c) {
   const pic = ownPic(c) || avatarSrc((c.data || {}).avatar), ini = initials(c.name);
@@ -1034,7 +1041,7 @@ function drawLists(list, me) {
   // one character row: ⭐, the link (portrait or initials, name, race · classes · campaign), Verify, visibility, the ⋯ menu, Continue
   const card = c => {
     const cont = c.id === lastId && !c.archived ? `<a class="btn primary small contbtn" href="${esc(sheetLink(c))}" title="{{attr:home.list.openAgain name=${esc(c.name || '{{plain:home.list.thisCharacter}}')}}}"><svg class="d20i" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg> {{home.list.continue}} <span aria-hidden="true">→</span></a>` : '';
-    const d = c.data || {}, cls = (d.classes || []).map(k => k.name + ' ' + k.level).join(' / ');
+    const d = c.data || {};
     const camp = d.campaign && d.campaign.name ? d.campaign.name : '';
     const own = c.owner === me;
     const tools = own ? `<button class="chstar${c.pinned ? ' on' : ''}" data-pin="${esc(c.id)}" aria-pressed="${!!c.pinned}" title="${c.pinned ? '{{home.list.playingNow}}' : '{{home.list.markAsPlayingNow}}'}" aria-label="${c.pinned ? '{{home.list.playingNowTapTo}}' : '{{home.list.markAsPlayingNow}}'}">${c.pinned ? '★' : '☆'}</button>` : '';
@@ -1044,7 +1051,7 @@ function drawLists(list, me) {
         <button class="btn small danger" data-rm="${esc(c.id)}" data-ddb="${esc(String(c.ddb_id || ''))}">{{home.list.remove}}</button></div></details>` : '';
     const face = charFace(c);
     return `<div class="ch${c.archived ? ' archived' : ''}${cont ? ' chlast' : ''}">${tools}<a class="open" href="${esc(sheetLink(c))}">${face}<b>${esc(c.name || '{{plain:home.list.character}}')}${own && c.verified ? '<span class="vtick" tabindex="0" aria-label="{{attr:home.list.verified}}" data-tip="{{attr:home.list.verifiedYouProvedThis}}">✓</span>' : ''}</b>
-        <span class="small muted">${esc([d.race && d.race.name, cls].filter(Boolean).join(' ') || '{{plain:home.list.notSyncedYet}}')}${camp ? ', ' + esc(camp) : ''}${!own && c.handle ? ', by @' + esc(c.handle) : ''}</span></a>
+        <span class="small muted">${esc([charWhat(d), camp, !own && c.handle ? 'by @' + c.handle : ''].filter(Boolean).join(', '))}</span></a>
       ${own ? `<div class="chctl">${c.verified ? '' : `<button class="btn small" data-claim="${esc(c.id)}">{{home.list.verify}}</button>`}
         ${visMenu(c)}</div>`
         : `<span class="small muted">${esc(VIS_OTHER[c.visibility] || '')}</span>`}${more}${cont}</div>
@@ -1169,10 +1176,10 @@ function drawCampaigns(list, me, row) {
       ? (others.length ? '{{home.camps.atTable names=' + esc(others.join(', ')) + '}}' : '{{home.camps.nobodyElse}}')
       : (k.mine.length ? '{{home.camps.notSeatedYet}}' : '');
     // your own character: highlighted, race and classes under the name (as the party's rows show them) and Open character (#527)
-    const me1 = c => { const d = c.data || {}, info = [d.race && d.race.name, (d.classes || []).map(k => k.name + ' ' + k.level).join(' / ')].filter(Boolean).join(' ');
+    const me1 = c => { const info = charWhat(c.data || {});
       const open = `<a class="btn small campopen${c.verified ? ' primary' : ''}" href="${esc(sheetLink(c))}"><span aria-hidden="true">📜</span> {{home.camps.openChar}}</a>`;
       return `<li class="campme1"><a class="open" href="${esc(sheetLink(c))}">${charFace(c)}<span class="campmet"><b>${esc(c.name || '{{plain:home.list.character}}')}</b>
-        <span class="small muted campmeinfo">${esc(info || '{{plain:home.list.notSyncedYet}}')}</span></span></a>
+        <span class="small muted campmeinfo">${esc(info)}</span></span></a>
         <div class="campmeacts">${c.verified ? '<span class="joined"><span aria-hidden="true">✓</span> {{home.camps.joined}}</span>' + open
           : open + `<button class="btn small primary" type="button" data-claim="${esc(c.id)}" data-box="cclaim-${esc(c.id)}">{{home.camps.verifyToJoin}}</button>`}</div>
         <div class="claim" id="cclaim-${esc(c.id)}" hidden></div></li>`; };
