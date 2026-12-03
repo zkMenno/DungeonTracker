@@ -54,5 +54,26 @@ withBrowser(async browser => {
   check('editing a title renames the session: both notes of session 7 show "The Drowned Bell"', rn.heads.filter(h => /^Session 7: The Drowned Bell, /.test(h)).length === 2, rn);
   check('…a note of another session keeps its title', rn.other === 'Old pier', rn);
   check('…and the next note of session 7 starts with the new title', rn.box === 'The Drowned Bell', rn);
+  // #611: an edit the db refuses keeps the typed text in the open editor, with a line saying so (Save is the retry);
+  // the second Save, now accepted, closes the editor with the new text
+  const fl = await p.evaluate(async () => {
+    const frame = () => new Promise(r => requestAnimationFrame(r)); let refuse = true; const DB0 = DB;
+    NOTES = [{ id: 'f1', text: 'old words', kind: 'story', done: false, at: Date.now(), session: 3 }]; notesLocal = false;
+    DB = { doc: () => ({ update: () => new Promise((ok, no) => setTimeout(() => refuse ? no(Object.assign(new Error('refused'), { status: 400 })) : ok(), 5)) }) };
+    paintNotes(); document.querySelector('[data-act="noteedit"][data-id="f1"]').click();
+    document.querySelector('#note-edit').value = 'new words, typed with care'; document.querySelector('#note-stitle').value = 'Ashfall';
+    document.querySelector('[data-act="notesave"]').click();
+    for (let i = 0; i < 60 && !(document.querySelector('#note-edit') && !pendingIds.size); i++) await frame();
+    for (let i = 0; i < 10; i++) await frame();
+    const ed = document.querySelector('#note-edit'), msg = document.querySelector('#notelist .editmsg');
+    const after = { open: !!ed, text: ed && ed.value, title: (document.querySelector('#note-stitle') || {}).value, msg: msg && msg.textContent, stored: NOTES[0].text };
+    refuse = false; const again = document.querySelector('[data-act="notesave"]'); if (again) again.click();
+    for (let i = 0; i < 60 && (pendingIds.size || document.querySelector('#note-edit')); i++) await frame();
+    const retry = { open: !!document.querySelector('#note-edit'), stored: NOTES[0].text, msg: !!document.querySelector('#notelist .editmsg') };
+    DB = DB0; notesLocal = true; return { after, retry };
+  });
+  check('#611 a refused edit keeps the editor open with the typed text and title', fl.after.open && fl.after.text === 'new words, typed with care' && fl.after.title === 'Ashfall', fl);
+  check('…the note itself keeps its old text and the editor says it wasn\'t saved', fl.after.stored === 'old words' && /Couldn.t save that edit/.test(fl.after.msg || ''), fl);
+  check('…Save again, now accepted, closes the editor with the new text', !fl.retry.open && !fl.retry.msg && fl.retry.stored === 'new words, typed with care', fl);
   check('no page errors', !p.errs.length, p.errs); await p.close2();
 });

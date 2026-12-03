@@ -37,6 +37,9 @@ const B = watch.B;
     const rest = (await p.winListeners(/^(touch|wheel|mousewheel)/)).filter(block);
     ok('at rest no listener of ours on the window can hold a touch scroll back', !rest.length, rest);
     // a die whose centre isn't under something you can use (home-anim.js picks up only there)
+    // (#625) the dice stand still and the fonts are in before the die is measured: under a full run the gap between
+    // measuring and the touch grew, and a tumbling die (or a late font reflow) left the finger beside it, so no hold
+    await p.evaluate(async () => { document.querySelectorAll('.bgdice .bd').forEach(d => { d.style.animationPlayState = 'paused'; }); await document.fonts.ready; });
     const at = await p.evaluate(() => { const busy = 'a,button,input,textarea,select,label,summary,video,.sw,#tray,.phone,.clip,.card,.features li,.steps > li,.dicebox,.quicklink,.pc,.msg,.faqlist details,.finalcta,.lostcard';
       // the biggest first: the dice drift as they tumble, and a big one is still under the finger 220 ms later
       const all = [...document.querySelectorAll('.bgdice .bd')].sort((a, c) => c.getBoundingClientRect().width - a.getBoundingClientRect().width);
@@ -51,6 +54,7 @@ const B = watch.B;
       // (web/home-anim.js) fired later than that; the touch stays put, so it is still a still hold
       await touch('touchStart', at.x, at.y);
       const held = await watch.until(p, () => document.documentElement.classList.contains('grabbing-die'), null, 5000);
+      if (!held) console.log('  (no pick-up: under the finger now ' + JSON.stringify(await p.evaluate(([x, y]) => { const t = document.elementFromPoint(x, y); return t && (t.className && String(t.className.baseVal ?? t.className) || t.tagName); }, [at.x, at.y])) + ')');
       ok('a 220 ms still touch on a die picks it up', held);
       const during = (await p.winListeners(/^touchmove$/)).filter(block);
       ok('…and only now a touchmove listener can stop the scroll (home-anim.js)', during.length === 1 && during[0].file === 'home-anim.js', during);
