@@ -125,14 +125,13 @@ function fx(kind, then, dice, after){
   if (spec) emojiFx(kind, hasDice, diceStep); else diceStep();
 }
 // ── Healing ────────────────────────────────────────────────────────────────────────────────────────────────
-// Heal yourself by v: HP up (never past the max), saved and repainted, the HP tile pulses, and a burst of hearts
-// shows the HP actually gained. Returns what was gained. Safe to call from inside another animation's callback:
+// Heal yourself by v: HP up (never past the max), saved and repainted, and a burst of hearts shows the HP actually
+// gained (the HP tile's 700 ms pulse went in the motion review, #151: a box-shadow over the hearts saying the same). Returns what was gained. Safe to call from inside another animation's callback:
 // the hearts start 30 ms later, once that animation has finished.
 function healMe(v){
   const before = S.hp; S.hp = Math.min(D.hpMax, S.hp + Math.max(0, v)); const gained = S.hp - before;
   save(); paintRes(); paintVitals();
   HEAL_WORD = gained ? '{{rolls.heal.gained n='+gained+'}}' : '{{rolls.heal.full}}';
-  const tile = $('.hptile'); if (tile && tile.animate && !reduceMotion()) tile.animate([{transform:'scale(1)'},{transform:'scale(1.08)', boxShadow:'0 0 0 4px color-mix(in srgb,var(--good) 55%,transparent)'},{transform:'scale(1)'}], {duration:700, easing:'ease-out'});
   setTimeout(() => fx('hearts'), 30);
   return gained;
 }

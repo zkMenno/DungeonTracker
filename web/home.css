@@ -335,6 +335,13 @@ body.front{background:
 .howto li{overflow-wrap:anywhere}   /* "Manage → Character Settings → …" and the sample address break inside the box at 320 px */
 #main .howto h2{margin:0 0 4px;font-size:1.25rem} .howto ol{margin:0 0 8px;padding-left:24px;display:grid;gap:4px;line-height:1.45}
 .promise{margin:0;font-size:var(--read)}
+/* "New to D&D?" (#629): the empty list and the first "Add your character" screen. A plain bordered box, no left bar */
+.newdnd{margin-top:16px;padding:16px;border-radius:12px;border:1px dashed var(--line);min-width:0}
+#main .newdnd h2{margin:0 0 4px;font-size:1.25rem}
+.newdnd ol{margin:0;padding-left:24px;display:grid;gap:4px;line-height:1.45;font-size:var(--read)}
+.newdnd li{overflow-wrap:anywhere;text-wrap:pretty}
+.newdnd a{color:var(--ink);text-decoration:underline}
+@media (hover:hover) and (pointer:fine){.newdnd a:hover{color:var(--brass)}}
 .linkpreview code{font-family:var(--f-num);word-break:normal;overflow-wrap:anywhere;font-size:1rem}
 /* sample links in monospace (your sheet links look like …): 16 px, as wide-lettered mono looks as big as the 18 px
    text around it and more of the link fits on a phone line */

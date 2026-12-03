@@ -2,7 +2,7 @@
    §19 AMMO, COINS, TOUCH AND KEYBOARD
    The quiver card (arrows, recovery) and the purse (coin buttons, the amount box, change-making), plus page-wide
    input polish: press feedback that survives a repaint, and on-screen keyboard handling on phones.
-   Defines: paintAmmo, coinKind/coinNeed, coinValue, fmtGp, METAL, coinSvg, paintCoins, coinUse, toggleCoinUse, pickCoin, spendCoins,
+   Defines: paintAmmo, coinKind/coinNeed, coinValue, fmtN, fmtGp, METAL, coinSvg, paintCoins, coinUse, toggleCoinUse, pickCoin, spendCoins,
    gainCoins, quickCoin, coinAmt, coinLog, makeChange, isField, blurField; at load it adds the touch and key listeners
    and the mouse-hover descriptions (#hovertip).
    Uses: S, save, normalizeState, COINS, ARROW_N, arrowsLeft (§03), D, DATA (§02), SIG_W (§09), paintRes (§10).
@@ -35,7 +35,9 @@ let coinKind = 'gp', coinNeed = null;
 // The total value of a purse in copper.
 const coinValue = c => COINS.reduce((t,[k,,v]) => t + (c[k]||0)*v, 0);
 // Copper → "12.5 gp" (up to two decimals, a trailing 0 dropped).
-const fmtGp = cp => { const g = cp/100; return (Number.isInteger(g) ? g : g.toFixed(2).replace(/0$/,'')) + ' gp'; };
+// amounts with thousands separators, like 999,999,999 (#224: a full purse read as one long digit string)
+const fmtN = n => (+n || 0).toLocaleString('en-GB', { maximumFractionDigits: 2 });
+const fmtGp = cp => fmtN(cp/100) + ' gp';
 // Gradient colours per denomination (highlight, body, edge) for the coin icons.
 const METAL = {pp:['#F4F6F8','#C9CED6','#6E7682'], gp:['#FFF1B8','#E2B04A','#7E5812'], ep:['#F6F0CC','#CFC48A','#6E6538'], sp:['#FFFFFF','#C3C9D1','#636B76'], cp:['#F8CDA8','#C2703D','#62300F']};
 // A small coin icon as SVG: a struck coin with a milled rim and an anchor, in the metal of k. The gradient id
@@ -75,7 +77,7 @@ function paintCoins(msg){
       + '<div class="chead">'+coinSvg(k, 22)+'<button type="button" class="cn term" data-term="'+n+'">'+n+'</button></div>'
       // the amount is the coin's own pick button (a tap anywhere on the card picks it too); not the card itself, which
       // holds buttons of its own (a control inside a control: accessibility audit 31 Oct)
-      + '<button type="button" class="cv num cpick" data-act="coinpick" data-c="'+k+'" aria-pressed="'+(coinKind===k)+'" aria-label="{{attr:sheet.coins.tapToPickFor n='+n+' coin='+(S.coins[k]||0)+'}}">'+(S.coins[k]||0)+'</button>'
+      + '<button type="button" class="cv num cpick" data-act="coinpick" data-c="'+k+'" aria-pressed="'+(coinKind===k)+'" aria-label="{{attr:sheet.coins.tapToPickFor n='+n+' coin='+(S.coins[k]||0)+'}}">'+fmtN(S.coins[k])+'</button>'
       + '<div class="cstep">'+step(k,n,-1)+step(k,n,1)+step(k,n,-5)+step(k,n,5)+'</div></div>').join('')+'</div>'
     + '<div class="coinform"><label for="coin-amt" class="amtlabel">'+coinSvg(coinKind, 18)+'<span>{{sheet.coins.amountOf}} <b>'+esc(kname)+'</b></span></label>'
     + '<div class="amtrow"><input id="coin-amt" type="number" inputmode="numeric" enterkeyhint="done" min="1" placeholder="0">'
