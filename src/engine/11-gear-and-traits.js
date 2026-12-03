@@ -434,7 +434,7 @@ function fxFold(i){
   const e = fxIfx()[k] || {}, def = fxDef(i.name); if (!def && !e.c && !FX_OPEN.has(k)) return '';
   const o = def && e.o && (def.options || []).find(x => x.id === e.o), on = !!(def && (e.on || o)), ddb = def && fxDdb(i);
   const ctl = !VIEW, lines = [], notes = [];
-  if (def && on && !ddb) { (def.always || []).concat(o ? o.mods : []).forEach(m => lines.push(fxWords(m)));
+  if (def && on && !ddb) { (def.always || []).concat(o ? o.mods || [] : []).forEach(m => lines.push(fxWords(m)));
     if (o) (o.form || []).forEach(m => lines.push('{{plain:gear.fx.inForm form='+o.formName+' what='+fxWords(m)+'}}'));
     if (o) notes.push(...(o.notes || [])); if (o && e.f) notes.push(...(def.formNotes || [])); }
   (e.c || []).forEach(([t, n], x) => lines.push(fxWords(['bonus', fxSub(t), n]) + (ctl ? ' <button type="button" class="x2 fxdel" data-act="ifxdel" data-k="'+k+'" data-x="'+x+'" aria-label="{{attr:gear.fx.remove}}">×</button>' : '')));
