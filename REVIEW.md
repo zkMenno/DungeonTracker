@@ -8,6 +8,19 @@ does every builder before filing its Ready issue.
 loosen the rules that judge it. A branch that edits this file, CLAUDE.md, `tools/verify.sh` or an existing test file
 says so in its Ready issue ("Changes checks: …"), and the merge chat looks at that part first.
 
+## How the reviewer works (Menno, 3 Dec 2026, from the AMS paper)
+- **Re-run, don't trust.** Check out the PR's (or branch's) tested head and run `bash tools/verify.sh <the area's tests>`
+  and `DDB_FIXTURES=$PWD/tools/test/fixtures/ddb bash tools/test.sh affected` yourself. Output pasted by the builder is
+  never evidence.
+- **Read the work, not the reasoning.** Read the diff and the Ready issue only, not the builder chat.
+- **Say what you ran.** Just above the verdict: `Re-ran: <commands> → <result>`, or `not re-run: <why>`.
+
+## Second model on sensitive work
+Stored data, sign-in and accounts, permissions, server hooks, migrations: a Claude reviewer **and** a non-Claude review
+(Gemini, as in the `claude/review-gemini-*.md` project docs) before "merge". The merge chat preps the Gemini prompt (the
+combined diff plus this file's checklist and "What the reviewer looks for") and gives it to Menno as one code block; the
+findings, tagged as below, go in the PR body before landing.
+
 ## What the reviewer looks for
 1. **What players notice:** lost or wrong saves, a sheet that won't open, wrong numbers, broken offline play, a
    table's rolls not arriving. These matter more than style.
@@ -28,7 +41,7 @@ Each finding gets a tag, so Menno only reads what needs him:
 - **Already there:** a problem that was in `staging` before this change. Its own `Job:` issue; not this change's fault.
 
 Write each finding in plain English for a non-coder, with file and line and four short parts: **what this is**, **what
-breaks** (the concrete case), **smallest fix**, and **if we skip it**. End with `Verdict: PASS` or `Verdict: FIX FIRST`
+breaks** (the concrete case), **smallest fix**, and **if we skip it**. End with the `Re-ran:` line, then `Verdict: PASS` or `Verdict: FIX FIRST`
 (never `Verdict: Ship`, which sounds like live `"ship it"`).
 
 ## Diff-triggered checklist
@@ -56,4 +69,6 @@ months.
 ## Checking the reviewer
 Once a month (the Planner's "prune" pass, CLAUDE.md), count: changes that needed a fix after landing (the feedback
 log's "Missed by" column) and what the reviewer said about each. A miss the reviewer could have seen from the diff
-becomes a checklist item; an item that only ever produced noise goes.
+becomes a checklist item once 2+ rows show it and a check confirms it would have caught each of them (the item names
+the rows it covers); an item that only ever produced noise, or that no logged miss supports and nobody used in two
+months, goes to `_archive/` with a one-line reason.
