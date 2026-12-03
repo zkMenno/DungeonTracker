@@ -44,6 +44,8 @@ function confirmBox(title, body, ok, danger, read, no){
 // NOTES: the notes on show; notesReady: loaded at least once; notesLocal: no db, kept on this device (NKEY);
 // noteKind / noteFilter: the composer's type and the list filter; editing: id of the note being edited.
 let NOTES = [], notesReady = false, notesLocal = false, noteKind = 'story', noteFilter = 'all', editing = null;
+// an edit the db refused (#611): {id, text, session, stitle}; the reopened editor shows it instead of the stored note
+let editDraft = null;
 // localStorage key for notes kept on this device (a private copy of a shared sheet keeps its notes here; STORE_SFX, §2)
 const NKEY = PACK.id+'-notes-' + DATA.id + STORE_SFX;
 // Session number: follows the highest session in the log unless you pick one with − / +; − below 1 means no number
@@ -97,8 +99,9 @@ function paintNotes(){
   if (!shown.length) { list.innerHTML = '<p class="muted" style="margin:0">'+(NOTES.length ? '{{sheet.notes.nothingHereYet}}' : '{{sheet.notes.theLogIsEmpty name='+esc(FIRST_NAME)+'}}')+'</p>'; return; }
   list.innerHTML = shown.map(n => {
     const date = noteHead(n);
+    const d = editDraft && editDraft.id === n.id ? editDraft : n;
     const body = editing === n.id
-      ? '<textarea id="note-edit" rows="4">'+esc(n.text)+'</textarea><div class="mode" style="margin-top:6px"><label class="small muted" for="note-sess">{{sheet.notes.session}}</label><input id="note-sess" class="sessin" type="number" inputmode="numeric" min="1" value="'+(+n.session||'')+'"><input id="note-stitle" class="sesstitle" type="text" maxlength="80" autocomplete="off" placeholder="{{attr:sheet.notes.sessionTitleHint}}" aria-label="{{attr:sheet.notes.sessionTitle}}" value="'+esc(n.stitle||'')+'"><span class="btnright"><button class="btn small" data-act="notecancel">{{sheet.notes.cancel}}</button><button class="btn small primary" data-act="notesave" data-id="'+esc(n.id)+'">{{sheet.notes.save}} <span class="okmk" aria-hidden="true">✓</span></button></span></div>'
+      ? '<textarea id="note-edit" rows="4">'+esc(d.text)+'</textarea>'+(d === editDraft ? '<p class="small editmsg" role="alert" style="margin:6px 0 0">{{sheet.messages.couldnTSaveThat}}</p>' : '')+'<div class="mode" style="margin-top:6px"><label class="small muted" for="note-sess">{{sheet.notes.session}}</label><input id="note-sess" class="sessin" type="number" inputmode="numeric" min="1" value="'+(+d.session||'')+'"><input id="note-stitle" class="sesstitle" type="text" maxlength="80" autocomplete="off" placeholder="{{attr:sheet.notes.sessionTitleHint}}" aria-label="{{attr:sheet.notes.sessionTitle}}" value="'+esc(d.stitle||'')+'"><span class="btnright"><button class="btn small" data-act="notecancel">{{sheet.notes.cancel}}</button><button class="btn small primary" data-act="notesave" data-id="'+esc(n.id)+'">{{sheet.notes.save}} <span class="okmk" aria-hidden="true">✓</span></button></span></div>'
       : '<div class="ntext">'+esc(n.text)+'</div>';
     return '<article class="nt '+(n.kind==='todo'?'todo':'')+(n.done?' done':'')+(pendingIds.has(n.id)?' saving':'')+'">'
       + (n.kind==='todo' && VIEW ? '<button class="check" disabled tabindex="-1" aria-pressed="'+!!n.done+'" aria-label="'+(n.done?'{{attr:sheet.notes.markNotDone}}':'{{attr:sheet.notes.markDone}}')+'">'+(n.done?'✓':'')+'</button>' : n.kind==='todo' ? '<button class="check" data-act="notedone" data-id="'+esc(n.id)+'" aria-pressed="'+!!n.done+'" aria-label="'+(n.done?'{{attr:sheet.notes.markNotDone}}':'{{attr:sheet.notes.markDone}}')+'">'+(n.done?'✓':'')+'</button>' : '<span class="storymark" aria-hidden="true"></span>')
@@ -121,7 +124,7 @@ const PARTY_LOG = () => !!(window.SHEET.partyLog);
 const NOTE_COL = () => noteScope === 'party' ? 'partynotes' : 'notes';
 // switches between My notes and Party log: redraws the panel and subscribes to the other collection
 function setNoteScope(sc){
-  if (sc === noteScope) return; noteScope = sc; NOTES = []; notesReady = false; editing = null;
+  if (sc === noteScope) return; noteScope = sc; NOTES = []; notesReady = false; editing = null; editDraft = null;
   const el = document.querySelector('[data-panel="notes"]'); if (el) { el.innerHTML = notesPanel(); markText(el); }
   if (sc === 'rolls') return;   // the Rolls list (§23) has its own feed
   paintNotes(); notesRetry = 0; notesOffline = false; if (DB) subscribeNotes(DB);
