@@ -287,7 +287,9 @@ const applyGear = () => DDB_INV.map(i => { const r = GEAR[String(i.id)]; if (!r)
 // Rebuilds DATA.inventory = D&D Beyond's items (with the gear layer) + the ones added in the app (copies, so edits
 // don't leak back). DATA.goneDefs (not saved: non-enumerable) lists the item definitions now fully gone, so derive()
 // drops their modifiers too (a lost Cloak of Protection stops protecting).
+// (and DATA.fxMods, not saved either: the modifiers of the item effects the player turned on, §11 itemFxMods, #627)
 const mergeAdded = () => { const inv = applyGear(); DATA.inventory = inv.concat(ADDED.map(a => Object.assign({}, a.inv)));
+  Object.defineProperty(DATA, 'fxMods', { value: itemFxMods(), enumerable: false, writable: true, configurable: true });
   Object.defineProperty(DATA, 'goneDefs', { value: DDB_INV.filter(i => !inv.some(x => x.id === i.id)).map(i => i.defId), enumerable: false, writable: true, configurable: true }); };
 mergeAdded();
 const D = derive(DATA);
@@ -295,7 +297,7 @@ const MODS = activeModules(DATA);
 // ── Resources ──────────────────────────────────────────────────────────────────────────────────────────────
 // Limited-use resources, from the modules (#classes). Keys live flat in S, so they must not clash with core keys.
 // RES grows below: automatic counters, spell slots, Pact Magic, free casts.
-const CORE_KEYS = ['stamp','part','hp','temp','insp','dsS','dsF','cond','exh','arrows','potions','spent','hd','hdl','coins','coinLog','fired','base','conc','active','added','addm','gear','at','pet','by'];
+const CORE_KEYS = ['stamp','part','hp','temp','insp','dsS','dsF','cond','exh','arrows','potions','spent','hd','hdl','coins','coinLog','fired','base','conc','active','added','addm','gear','at','pet','by','ifx'];
 const RES = MODS.flatMap(m => m.resources ? m.resources(D) : []).filter(Boolean).filter(r => {
   if (CORE_KEYS.includes(r.key)) { console.warn('resource key clashes with play state:', r.key); return false; } return true; });
 // Fill D&D Beyond {{template}} snippets in feature text, e.g. {{modifier:wis@min:1#unsigned}}, {{5*classlevel}},

@@ -429,7 +429,7 @@ function syncPartApply(){
   ls.del(key);
   if (typeof p !== 'object' || !p.at || p.at !== DATA.partAt) return;   // another sync, or this one didn't save
   syncReset(S, p, freshState());
-  if (gearMoved()) { GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }
+  if (gearMoved() || fxMoved()) { GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }   // (fxMoved: item effects, #627)
   save();
 }
 // The pick window (#95): rows from syncRows in three sections (SYNC_SECTIONS), each a header with a switch for the

@@ -26,12 +26,13 @@ func registerRecordHooks(app core.App) {
 	app.OnRecordUpdateRequest("users").BindFunc(keepUserName)
 }
 
-// keepUserName: a player's own change to their account keeps users.name as it was (empty since #84), so the Privacy
-// page's "no name kept" also holds for a name typed through the API (#216 pentest, #230). Nothing shows the field;
-// PocketBase's dashboard (a superuser) may still edit it.
+// keepUserName: a player's own change to their account leaves users.name empty (empty since #84), so the Privacy
+// page's "no name kept" also holds for a name typed through the API (#216 pentest, #230), and a name kept from before
+// #230 goes at the next change (#602: it used to keep the old value). Nothing shows the field; PocketBase's dashboard
+// (a superuser) may still edit it.
 func keepUserName(e *core.RecordRequestEvent) error {
 	if !e.HasSuperuserAuth() && e.Record.Collection().Fields.GetByName("name") != nil {
-		e.Record.Set("name", e.Record.Original().GetString("name"))
+		e.Record.Set("name", "")
 	}
 	return e.Next()
 }

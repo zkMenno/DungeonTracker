@@ -278,5 +278,33 @@
     "cancel": "Cancel",
     "stow": "Stow it",
     "stowed": "Stowed: {list}. It’s on the “To enter in D&D Beyond” list."
+  },
+  "fx": {
+    "effects": "✨ Effects",
+    "atLeast": "{ability} at least {n}",
+    "ac": "{n} AC",
+    "saves": "{n} to saving throws",
+    "checks": "{n} to ability checks",
+    "score": "{ability} {n}",
+    "inForm": "{what} in {form}",
+    "remove": "Remove this effect",
+    "on": "on",
+    "off": "off",
+    "own": "your own",
+    "none": "None",
+    "turnOn": "Use these effects",
+    "turnOff": "Stop using them",
+    "formOn": "Turn {form} on",
+    "formOff": "End {form}",
+    "alsoInConditions": "Also in the Conditions drawer.",
+    "addTo": "What the effect adds to",
+    "howMuch": "How much",
+    "add": "Add",
+    "onlyInUse": "These count only while the item is equipped (and attuned, if it needs it).",
+    "ddbHasThem": "D&D Beyond already applies this item’s modifiers, so the listed ones stay off. Your own still count.",
+    "yourOwn": "Your own effects",
+    "tAc": "AC",
+    "tSaves": "Saving throws",
+    "tChecks": "Ability checks"
   }
 }

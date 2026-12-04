@@ -20,7 +20,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms));
   // only when the test lets it (the POST /api/realtime round trip).
   let rec = { v: 1 }, subs = [], ack;
   const pb = {
-    realtime: { isConnected: true, subscribe: () => Promise.resolve(() => Promise.resolve()) },
+    realtime: { isConnected: true, conns: [], fire() { this.conns.forEach(f => f()); }, subscribe(t, fn) { if (t === 'PB_CONNECT') this.conns.push(fn); return Promise.resolve(() => Promise.resolve()); } },
     collection: () => ({ subscribe: (id, fn) => new Promise(res => { ack = () => { subs.push(fn); res(() => Promise.resolve()); }; }) }),
   };
   const change = v => { rec = { v }; subs.forEach(fn => fn({ record: rec })); };
@@ -53,5 +53,13 @@ const tick = ms => new Promise(r => setTimeout(r, ms));
   let hreads = 0; win.follow(pb, 'tables', 't1', { have: true, read: () => { hreads++; return Promise.resolve(); }, on: () => {} });
   await tick(2200); ack();
   check('with have, nothing is read at the start', hreads === 0, { hreads });
+  // A read whose answer comes back after a live event (review of #663: a reconnect's read, then a roll right after):
+  // the older answer must not replace what the event brought.
+  rec = { v: 20 }; subs = []; seen = null; let late;
+  win.follow(pb, 'roll_feeds', 'f4', { have: true, read: alive => new Promise(r => { const v = rec.v; late = () => { if (alive()) seen = v; r(); }; }), on: e => { seen = e.record.v; } });
+  ack(); await tick(10);
+  pb.realtime.fire(); await tick(10);
+  change(21); await tick(10); if (late) { late(); await tick(10); }
+  check('a read answered after a newer event is dropped', seen === 21, { seen });
   process.exit(fails ? 1 : 0);
 })();

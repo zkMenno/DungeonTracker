@@ -94,6 +94,34 @@ function keepPlan(p, at){
     .slice(0, PLAN_MAX.n).forEach(([k, v]) => { out[k] = v; });
   return out;
 }
+// ── Item effects the player turns on (§11 itemFxMods, #627): S.ifx ──
+// Menno, 3 Dec: D&D Beyond applies nothing for a homebrew item without modifiers (his Harkon's Bite), so the player
+// picks the item's effects here: per item (its D&D Beyond definition id) {on: 1 (the effects of src/effects/items.json
+// are on), o: the option picked ("werewolf"), f: 1 (its beast form is on), c: [[target, n], …] (their own +N effects)}.
+// It isn't play to reset: like the Grow plan a sync keeps it (Menno, 3 Dec 01:15: "a synced play-state field that
+// survives a D&D Beyond sync"), merged per item between devices (MAP_KEYS), the later change winning.
+// IFX_MAX caps it (the play record's server limit is 256 KB); IFX_T: what a custom effect can add to.
+const IFX_MAX = { n: 30, c: 6, v: 10 };
+const IFX_T = ['ac', 'saves', 'checks', 'str', 'dex', 'con', 'int', 'wis', 'cha'];
+// a clean entry from anything (storage, the db, another device); null when nothing is left in it
+function keepIfxEntry(e){
+  if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
+  const out = {};
+  if (e.on === 1 || e.on === true) out.on = 1;
+  if (typeof e.o === 'string' && /^[a-z0-9-]{1,30}$/.test(e.o)) out.o = e.o;
+  if ((e.f === 1 || e.f === true) && out.o) out.f = 1;
+  const c = (Array.isArray(e.c) ? e.c : []).filter(x => Array.isArray(x) && IFX_T.includes(x[0]) && Number.isInteger(x[1]) && x[1] && Math.abs(x[1]) <= IFX_MAX.v)
+    .slice(0, IFX_MAX.c).map(x => [x[0], x[1]]);
+  if (c.length) out.c = c;
+  return Object.keys(out).length ? out : null;
+}
+// a clean map: definition ids (digits) only, at most IFX_MAX.n items, the same cut on every device (by id)
+function keepIfx(m){
+  const out = {}; if (!m || typeof m !== 'object' || Array.isArray(m)) return out;
+  // (junk entries don't count towards the cap: the first IFX_MAX.n clean ones of at most 400 ids are kept; Gemini, 3 Dec)
+  Object.keys(m).filter(k => /^\d{1,12}$/.test(k)).sort().slice(0, 400).forEach(k => { if (Object.keys(out).length >= IFX_MAX.n) return; const e = keepIfxEntry(m[k]); if (e) out[k] = e; });
+  return out;
+}
 // may plan p take a new mark k with text v? No when it is full of marks with text (cleared ones make room)
 const planRoom = (p, k, v) => !v || !!(p && p[k]) || Object.keys(p || {}).filter(x => x !== k && p[x]).length < PLAN_MAX.n;
 // ── The player's settings: S.pref (#630) ──
@@ -143,29 +171,36 @@ function keepPref(p){
   Object.keys(out).sort((a, b) => size(out[b]) - size(out[a]) || (a < b ? -1 : 1)).forEach(k => { if (all > PREF_MAX.all) { all -= size(out[k]); delete out[k]; } });
   return out;
 }
-// This page's tracker replaces an older sync's stored copy (bootStore §17): the plan and the settings (S.pref, below)
-// are the parts that aren't reset by a sync, so the stored copy's entries are merged in first, each the newer of the
-// two by change time (an entry only one side has: kept unless the other side cleared it later), so an edit made on
-// another device since this one last saw it isn't lost (review of 4 Nov). r: the stored tracker; changes S in place.
+// This page's tracker replaces an older sync's stored copy (bootStore §17): the plan, the settings (S.pref, above) and
+// the item effects (S.ifx, #627) are the parts that aren't reset by a sync, so the stored copy's entries are merged in
+// first, each the newer of the two by change time (an entry only one side has: kept unless the other side cleared it
+// later), so an edit made on another device since this one last saw it isn't lost (review of 4 Nov). r: the stored
+// tracker; changes S in place.
 function planTake(r){
   if (!r || typeof r !== 'object') return;
   stampChanges();   // this device's unsaved changes get their times first
-  const ra = r.at && typeof r.at === 'object' ? r.at : {}, num = playNum;
-  [['plan', keepPlan], ['pref', keepPref]].forEach(([m, keep]) => {
-    const rp = keep(r[m], ra), sp = S[m] || {}, out = {};
-    new Set(Object.keys(rp).concat(Object.keys(sp))).forEach(k => {
-      // (a setting neither side ever changed, both untimed: the stored copy's, prefYield)
-      const f = m + '.' + k, tm = num(S.at[f]), tr = num(ra[f]), theirs = tr > tm || (tr === tm && (!(k in sp) || (m === 'pref' && !tm && k in rp)));
-      // the newer side's value; when it has none, the entry was removed there later (unless it has no time at all)
-      const src = theirs ? rp : sp, other = theirs ? sp : rp;
-      if (k in src) out[k] = src[k]; else if (!(theirs ? tr : tm) && k in other) out[k] = other[k];
-      if (Math.max(tm, tr)) S.at[f] = Math.max(tm, tr);
-      if (theirs && tr) { seeTimes({ at: { [f]: tr } }); if (r.by && typeof r.by[f] === 'string') S.by[f] = r.by[f]; }
-    });
-    S[m] = keep(out, S.at);
-  });
+  const ra = r.at && typeof r.at === 'object' ? r.at : {};
+  S.plan = keepPlan(mapTake(r, ra, 'plan', keepPlan(r.plan, ra)), S.at);
+  S.pref = keepPref(mapTake(r, ra, 'pref', keepPref(r.pref)));
+  S.ifx = keepIfx(mapTake(r, ra, 'ifx', keepIfx(r.ifx)));
   addTake(r); PREV = JSON.parse(JSON.stringify(S));
   prefRemote();   // settings from the stored copy reach this device (below)
+}
+// one kept map (key) of the stored tracker r (its clean copy rp, change times ra) merged into S's, entry by entry
+function mapTake(r, ra, key, rp){
+  const sp = S[key] || {}, out = {}, num = playNum;
+  // (the item effects delete a removed entry, so its removal time is also a key: from either side's times; Gemini, 3 Dec)
+  const gone = key === 'ifx' ? Object.keys(ra).concat(Object.keys(S.at)).map(f => /^ifx\.(\d{1,12})$/.exec(f)).filter(Boolean).map(x => x[1]) : [];
+  new Set(Object.keys(rp).concat(Object.keys(sp), gone)).forEach(k => {
+    // (a setting neither side ever changed, both untimed: the stored copy's, prefYield)
+    const f = key + '.' + k, tm = num(S.at[f]), tr = num(ra[f]), theirs = tr > tm || (tr === tm && (!(k in sp) || (key === 'pref' && !tm && k in rp)));
+    // the newer side's value; when it has none, the entry was removed there later (unless it has no time at all)
+    const src = theirs ? rp : sp, other = theirs ? sp : rp;
+    if (k in src) out[k] = src[k]; else if (!(theirs ? tr : tm) && k in other) out[k] = other[k];
+    if (Math.max(tm, tr)) S.at[f] = Math.max(tm, tr);
+    if (theirs && tr) { seeTimes({ at: { [f]: tr } }); if (r.by && typeof r.by[f] === 'string') S.by[f] = r.by[f]; }
+  });
+  return out;
 }
 // The same for the added items (§2 S.addm), which a sync keeps too: the stored copy's entries (settled on their own
 // first: their times put back, an older page's change taken, what D&D Beyond now lists dropped) merged in entry by
@@ -189,6 +224,13 @@ const PLAN0 = (() => { if (VIEW) return { plan: {}, pref: {}, at: {} };
     [['plan', plan], ['pref', pref]].forEach(([m, o]) => Object.keys(o).forEach(k => { const t = s.at && +s.at[m + '.' + k]; if (Number.isFinite(t) && t > 0) at[m + '.' + k] = t; }));
     return { plan, pref, at };
   } catch (_) { return { plan: {}, pref: {}, at: {} }; } })();
+// the same for the item effects (#627)
+const IFX0 = (() => { if (VIEW) return { ifx: {}, at: {} };
+  try { const s = JSON.parse(localStorage.getItem(SKEY)) || {}, ifx = keepIfx(s.ifx), at = {};
+    // every item's change time, removed ones too (a removal must outlive a sync; Gemini, 3 Dec)
+    Object.keys(s.at && typeof s.at === 'object' ? s.at : {}).forEach(f => { const t = +s.at[f]; if (/^ifx\.\d{1,12}$/.test(f) && Number.isFinite(t) && t > 0) at[f] = t; });
+    return { ifx, at };
+  } catch (_) { return { ifx: {}, at: {} }; } })();
 // Play state as D&D Beyond has it right now (the reset point).
 function freshState(){
   // dsS / dsF: death save successes and failures (0–3), only while HP is 0 (save() clears them once HP is back)
@@ -199,8 +241,8 @@ function freshState(){
     spent: {},
     hd: Object.fromEntries(D.hitDice.map(h => [h.cls, h.used])),
     hdl: Object.fromEntries(D.hitDice.map(h => [h.cls + '|@', { e: 0, n: h.used }])),   // the hit dice ledger (below)
-    coins: Object.fromEntries(COINS.map(([k]) => [k, (DATA.currency||{})[k]||0])), coinLog: [], added: addRows(ADDM0.addm, true), addm: JSON.parse(JSON.stringify(ADDM0.addm)), gear: gearFlat(GEAR), active: {}, pet: {}, plan: Object.assign({}, PLAN0.plan), pref: JSON.parse(JSON.stringify(PLAN0.pref)),
-    at: Object.assign({}, PLAN0.at, ADDM0.at) };   // (addm: this device's added items, with their change times: a sync keeps them, §2 ADDM0)
+    coins: Object.fromEntries(COINS.map(([k]) => [k, (DATA.currency||{})[k]||0])), coinLog: [], added: addRows(ADDM0.addm, true), addm: JSON.parse(JSON.stringify(ADDM0.addm)), gear: gearFlat(GEAR), active: {}, pet: {}, plan: Object.assign({}, PLAN0.plan), pref: JSON.parse(JSON.stringify(PLAN0.pref)), ifx: JSON.parse(JSON.stringify(IFX0.ifx)),
+    at: Object.assign({}, PLAN0.at, IFX0.at, ADDM0.at) };   // (ifx: the item effects, kept like the plan, #627; addm: this device's added items, with their change times: a sync keeps them, §2 ADDM0)
 }
 // this device's saved state, unless D&D Beyond was synced since (then start fresh). A shared sheet keeps nothing
 // here: it starts from D&D Beyond's numbers and shows the owner's tracker as soon as it arrives (§17); a copy an
@@ -337,6 +379,7 @@ function normalizeState(s){
   // (and no change times kept for marks of levels already reached: those are gone for good on every device)
   Object.keys(s.at).forEach(f => { const m = f.slice(0, 5) === 'plan.' && f.slice(5).match(PLAN_KEY); if (m && planReached(m)) delete s.at[f]; });
   s.gear = keepGear(s.gear);   // dropped / unequipped gear (§2): known D&D Beyond entries only, counts within 0..quantity
+  s.ifx = keepIfx(s.ifx);   // the item effects the player turned on (above, #627)
   // the change list's snapshot from the last Clear (§10 baseline): a plain object with clean maps, or none (independent
   // review, 3 Nov 2026: junk there broke the change list, and with it every repaint, until the next sync)
   if (s.base != null) { if (typeof s.base !== 'object' || Array.isArray(s.base)) delete s.base;
@@ -391,7 +434,7 @@ S.part = partCap(S.part);
 window.partSettle = () => { const held = PART_HOLD; partJudge(); if (held && !PART_HOLD) { S.part = partCap(S.part); save(); } };
 // the saved state's added items differ from §2's list: use these and derive again
 // (and the same for the dropped / unequipped gear)
-if (addedMoved() || gearMoved()) { ADDED = addRows(S.addm); GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }
+if (addedMoved() || gearMoved() || fxMoved()) { ADDED = addRows(S.addm); GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }   // (fxMoved: item effects, §11, #627)
 // DB: the page db, PocketBase through its stand-in (web/sheet-boot.js); null until bootStore() connects
 let remoteTimer = null, DB = null;
 const PLAY_DOC = 'play/' + PACK.id;   // shared play state in the page's db (collection 'play' is in the db access rules)
@@ -412,7 +455,7 @@ const dirtyAt = () => Math.max(+ls.get(DIRTY) || 0, DIRTY_MEM);
 // copies that crossed in the post settle on one result. Two phones changing the very same field: the later change wins.
 // The times come from tick(): the clock, but always later than any time seen from another device, so a change made
 // here after seeing another phone's beats it even when that phone's clock runs ahead.
-const MAP_KEYS = ['spent', 'hd', 'hdl', 'coins', 'active', 'cond', 'ctm', 'pet', 'gear', 'plan', 'pref', 'addm'];   // pref: the player's settings, per setting (#630, above); addm: the added items, per item (§2); hdl: the hit dice ledger, per entry (above); plan: the Grow tab's plan, per entry (above); pet: companions' HP by creature id (§12c); gear: dropped / unequipped items by D&D Beyond id (§2)
+const MAP_KEYS = ['spent', 'hd', 'hdl', 'coins', 'active', 'cond', 'ctm', 'pet', 'gear', 'plan', 'pref', 'addm', 'ifx'];   // ifx: the item effects, per item (#627); pref: the player's settings, per setting (#630, above); addm: the added items, per item (§2); hdl: the hit dice ledger, per entry (above); plan: the Grow tab's plan, per entry (above); pet: companions' HP by creature id (§12c); gear: dropped / unequipped items by D&D Beyond id (§2)
 // JSON with sorted keys, so two copies of the same state compare equal whichever order their keys came back in
 const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(j => [j, x[j]])) : x));
 const sameState = (a, b) => canon(a) === canon(b);
@@ -639,7 +682,7 @@ function pushPlay(){
       if (now && newerSync(now.stamp)) return syncedElsewhere('', true);
       if (now && now.stamp === DATA.syncedAt && newerPart(now.part)) return syncedElsewhere(now.part, true);   // a sync of some parts elsewhere
       if (now && now.stamp === DATA.syncedAt) takeRemote(now);
-      else if (now && typeof now.stamp === 'string' && typeof DATA.syncedAt === 'string' && now.stamp < DATA.syncedAt) { planTake(now); growRemote(); if (addedMoved()) addedChanged(); }   // an older sync's copy: keep its newer plan entries (planTake)
+      else if (now && typeof now.stamp === 'string' && typeof DATA.syncedAt === 'string' && now.stamp < DATA.syncedAt) { planTake(now); growRemote(); if (addedMoved() || fxMoved()) addedChanged(); }   // an older sync's copy: keep its newer plan entries (planTake)
       if (!playFits()) { left = 'big'; return; }   // too big for the server: nothing sent, the change stays marked unsent (playFits)
       const sent = JSON.parse(JSON.stringify(S));
       try { await doc.set(sent); }

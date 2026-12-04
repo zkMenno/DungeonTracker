@@ -123,12 +123,13 @@ function condBtn(){
 // The row under the stat tiles: the conditions that are on, as chips (exhaustion with its level); empty when none
 // (the header's Conditions button opens the drawer then). Any chip opens the drawer.
 function condRow(){
-  const on = CONDS.filter(c => condOn(c[0])), x = S.exh || 0;
-  if (!on.length && !x) return '';
+  const on = CONDS.filter(c => condOn(c[0])), x = S.exh || 0, forms = fxForms().filter(f => f[3]);
+  if (!on.length && !x && !forms.length) return '';
   return on.map(c => { const l = tmLeftOf(c[0]);
       return '<button type="button" class="chip condchip" data-act="condmenu">'+c[2]+' '+esc(c[0])+(l ? ' <span class="condtm" title="{{attr:board.extras.tmLeft n='+l+'}}">⏳'+l+'</span>' : '')+'</button>'; }).join('')
     + (x ? '<button type="button" class="chip condchip exh" data-act="condmenu">😫 {{sheet.cond.exhaustionN n='+x+'}}'+(x >= 6 ? ', {{sheet.cond.dead}}' : '')+'</button>' : '')
-    ;
+    // an item's beast form that is on (Harkon's Bite's Wolf form; §11 item effects, #627)
+    + forms.map(([i, , o]) => '<button type="button" class="chip condchip fxchip" data-act="condmenu">🌕 '+esc(o.formName)+'</button>').join('');
 }
 // The drawer: every condition as a row that opens its rules bubble (with Activate / Recover in it, condBlock), the
 // exhaustion level with − / +, and where the starting state came from. (Menno, 1 Nov: like skills, tap → bubble →
@@ -144,6 +145,10 @@ function condDrawer(){
     + '<div class="condexh"><span class="condexhl">😫 <button type="button" class="term" data-term="Exhaustion">Exhaustion</button></span>'
       + '<span class="condstep"><button type="button" class="btn small" data-act="condexh" data-d="-1"'+(x ? '' : ' disabled')+' aria-label="{{attr:sheet.cond.exhDown}}">−</button><b id="exhval">'+x+'</b>'
       + '<button type="button" class="btn small" data-act="condexh" data-d="1"'+(x < 6 ? '' : ' disabled')+' aria-label="{{attr:sheet.cond.exhUp}}">+</button></span></div>'
+    // an item's beast form (§11 item effects, #627): its switch here too, so it's one tap away at the table; a long
+    // rest doesn't end it
+    + fxForms().map(([i, , o, on]) => '<div class="condexh fxformrow"><span class="condexhl">🌕 '+esc(o.formName)+' <span class="small muted">'+esc(i.name)+'</span></span>'
+      + (VIEW ? '' : '<button type="button" class="btn small'+(on ? ' on' : '')+'" data-act="ifxform" data-k="'+esc(String(i.defId))+'" aria-pressed="'+on+'">'+(on ? '{{sheet.cond.formEnd}}' : '{{sheet.cond.formStart}}')+'</button>')+'</div>').join('')
     + '<p class="small muted condsrc">{{sheet.cond.fromDdb}}</p>'
     + '<div class="hpfoot"><span></span><button class="btn done" data-act="condclose">'+WORD.ok+'</button></div></div>';
 }

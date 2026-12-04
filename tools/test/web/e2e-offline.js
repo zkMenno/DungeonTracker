@@ -81,21 +81,24 @@ const B = watch.B;
       const C = window.sheetCache, keys = () => Object.keys(localStorage).filter(k => /^sheet-cache-(?!lru$)/.test(k));
       const fake = i => ({ id: 'fake' + String(i).padStart(11, '0'), handle: 'player-fake', ddb_id: 1000 + i, data: { pad: 'x'.repeat(2000) } });
       for (let i = 1; i <= 12; i++) { C.put(fake(i), ['/player-fake/' + (1000 + i)]); }
-      const after12 = keys().length, oldestGone = !localStorage.getItem('sheet-cache-' + fake(1).id) && !localStorage.getItem('sheet-at-/player-fake/1001'),
-        newestKept = !!C.get(fake(12).id) && localStorage.getItem('sheet-at-/player-fake/1012') === fake(12).id;
+      // (only the fakes count: this tab's own sheet is held open, so pruning keeps its copy, #624)
+      const after12 = keys().filter(k => /fake/.test(k)).length, oldestGone = !localStorage.getItem('sheet-cache-' + fake(1).id) && !localStorage.getItem('sheet-at-/player-fake/1001'),
+        newestKept = !!C.get(fake(12).id) && localStorage.getItem('sheet-at-/player-fake/1012') === fake(12).id,
+        ownKept = !!C.get(window.SHEET.character.id);
       C.drop(fake(12).id); const dropped = !C.get(fake(12).id) && !localStorage.getItem('sheet-at-/player-fake/1012');
       // a full device: refuse any write that would take localStorage past its current size + 30 KB, then save a
       // 40 KB copy: the oldest copies go until it fits
       const size = () => Object.keys(localStorage).reduce((n, k) => n + k.length + (localStorage.getItem(k) || '').length, 0), cap = size() + 30000;
       const set = Storage.prototype.setItem;
       Storage.prototype.setItem = function (k, v) { const old = this.getItem(k); if (size() - (old ? old.length : 0) + k.length + String(v).length > cap) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); };
-      let full; try { const big = fake(99); big.data.pad = 'y'.repeat(40000); full = C.put(big, ['/player-fake/1099']) && !!C.get(big.id) && keys().length < 9; } finally { Storage.prototype.setItem = set; }
+      let full; try { const big = fake(99); big.data.pad = 'y'.repeat(40000); full = C.put(big, ['/player-fake/1099']) && !!C.get(big.id) && keys().filter(k => /fake/.test(k)).length < 9; } finally { Storage.prototype.setItem = set; }
       keys().filter(k => /fake/.test(k)).forEach(k => C.drop(k.slice('sheet-cache-'.length)));
       C.put(window.SHEET.character, [location.pathname]);   // this sheet's own copy back
-      return { after12, oldestGone, newestKept, dropped, full };
+      return { after12, oldestGone, newestKept, ownKept, dropped, full };
     });
-    ok('sheet copies: 12 saved, the newest 10 kept', r.after12 === 10, r);
+    ok('sheet copies: 12 saved, the newest 10 kept (plus the one open in this tab, #624)', r.after12 === 10, r);
     ok('…the oldest dropped with its address, the newest kept with its', r.oldestGone && r.newestKept, r);
+    ok('…and this tab\'s own open sheet keeps its copy (#624)', r.ownKept, r);
     ok('…drop() forgets one and its address', r.dropped, r);
     ok('…a full device drops older copies to make room', r.full, r); }
 

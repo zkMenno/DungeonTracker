@@ -530,7 +530,9 @@
     "isOn": "(on)",
     "aFeature": "a feature",
     "advantageWhen": "advantage {when}",
-    "disadvantageWhen": "disadvantage {when}"
+    "disadvantageWhen": "disadvantage {when}",
+    "formStart": "Start",
+    "formEnd": "End"
   },
   "pets": {
     "title": "Companions",

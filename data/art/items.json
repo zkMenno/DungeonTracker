@@ -110,8 +110,8 @@
 }
 },
 "count": {
-"items": 440,
-"families": 111
+"items": 463,
+"families": 113
 },
 "families": {
 "alchemy-set": {
@@ -200,7 +200,7 @@
 },
 "boat": {
 "kind": "wondrous",
-"n": 1,
+"n": 8,
 "desc": "Boat, a small wooden boat",
 "tpl": "Boat, a small wooden boat{rarity}{mark}",
 "prompt": "Boat, a small wooden boat. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
@@ -274,6 +274,13 @@
 "desc": "Carpet, a rolled-out patterned carpet",
 "tpl": "Carpet, a rolled-out patterned carpet{rarity}{mark}",
 "prompt": "Carpet, a rolled-out patterned carpet. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
+"cart": {
+"kind": "gear",
+"n": 5,
+"desc": "Cart, a wooden cart with two spoked wheels",
+"tpl": "Cart, a wooden cart with two spoked wheels{rarity}{mark}",
+"prompt": "Cart, a wooden cart with two spoked wheels. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
 },
 "chest": {
 "kind": "gear",
@@ -730,6 +737,13 @@
 "tpl": "Rope, a coil of rope{rarity}{mark}",
 "prompt": "Rope, a coil of rope. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
 },
+"saddle": {
+"kind": "gear",
+"n": 3,
+"desc": "Saddle, a leather riding saddle with stirrups",
+"tpl": "Saddle, a leather riding saddle with stirrups{rarity}{mark}",
+"prompt": "Saddle, a leather riding saddle with stirrups. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
+},
 "scale-mail": {
 "kind": "armour",
 "n": 2,
@@ -746,7 +760,7 @@
 },
 "scroll": {
 "kind": "scroll",
-"n": 5,
+"n": 13,
 "desc": "Scroll, a rolled scroll tied with a ribbon",
 "tpl": "Scroll, a rolled scroll tied with a ribbon{rarity}{mark}",
 "prompt": "Scroll, a rolled scroll tied with a ribbon. painted fantasy item token, rich painterly brushwork, warm rim light, strong readable silhouette, three-quarter view from slightly above, the whole item centred and filling the circle, a dark round rim, plain flat light-grey background"
@@ -902,6 +916,11 @@
 "f": "plate-armor",
 "r": "uncommon",
 "a": "adamantine-plate"
+},
+"Airship": {
+"f": "boat",
+"r": "mundane",
+"a": "sky-ship"
 },
 "Alchemist's Fire": {
 "f": "flask",
@@ -1224,6 +1243,16 @@
 "r": "very-rare",
 "m": "wind"
 },
+"Carriage": {
+"f": "cart",
+"r": "mundane",
+"a": "coach"
+},
+"Cart": {
+"f": "cart",
+"r": "mundane",
+"a": "cart"
+},
 "Cartographer's Tools": {
 "f": "map",
 "r": "mundane",
@@ -1258,6 +1287,11 @@
 "f": "mail",
 "r": "mundane",
 "a": "chain-shirt"
+},
+"Chariot": {
+"f": "cart",
+"r": "mundane",
+"a": "war-chariot"
 },
 "Chest": {
 "f": "chest",
@@ -1587,6 +1621,11 @@
 "m": "frost",
 "a": "frost-blade"
 },
+"Galley": {
+"f": "boat",
+"r": "mundane",
+"a": "galley"
+},
 "Gauntlets of Ogre Power": {
 "f": "gloves",
 "r": "uncommon",
@@ -1824,6 +1863,11 @@
 "r": "mundane",
 "a": "jug"
 },
+"Keelboat": {
+"f": "boat",
+"r": "mundane",
+"a": "keelboat"
+},
 "Ladder": {
 "f": "pole",
 "r": "mundane",
@@ -1881,6 +1925,11 @@
 "f": "bow",
 "r": "mundane",
 "a": "longbow"
+},
+"Longship": {
+"f": "boat",
+"r": "mundane",
+"a": "oared-longship"
 },
 "Longsword": {
 "f": "sword",
@@ -2521,10 +2570,35 @@
 "f": "rope",
 "r": "rare"
 },
+"Rowboat": {
+"f": "boat",
+"r": "mundane",
+"a": "rowing-boat"
+},
 "Sack": {
 "f": "bag",
 "r": "mundane",
 "a": "sack"
+},
+"Saddle, Exotic": {
+"f": "saddle",
+"r": "mundane",
+"a": "saddle"
+},
+"Saddle, Military": {
+"f": "saddle",
+"r": "mundane",
+"a": "saddle"
+},
+"Saddle, Riding": {
+"f": "saddle",
+"r": "mundane",
+"a": "saddle"
+},
+"Sailing Ship": {
+"f": "boat",
+"r": "mundane",
+"a": "sailing-ship"
 },
 "Scale Mail": {
 "f": "scale-mail",
@@ -2604,6 +2678,11 @@
 "r": "rare",
 "a": "warrior-horns"
 },
+"Sled": {
+"f": "cart",
+"r": "mundane",
+"a": "cargo-sled"
+},
 "Sling": {
 "f": "sling",
 "r": "mundane"
@@ -2638,6 +2717,38 @@
 "Spell Scroll, Level 1": {
 "f": "scroll",
 "r": "mundane"
+},
+"Spell Scroll, Level 2": {
+"f": "scroll",
+"r": "uncommon"
+},
+"Spell Scroll, Level 3": {
+"f": "scroll",
+"r": "uncommon"
+},
+"Spell Scroll, Level 4": {
+"f": "scroll",
+"r": "rare"
+},
+"Spell Scroll, Level 5": {
+"f": "scroll",
+"r": "rare"
+},
+"Spell Scroll, Level 6": {
+"f": "scroll",
+"r": "very-rare"
+},
+"Spell Scroll, Level 7": {
+"f": "scroll",
+"r": "very-rare"
+},
+"Spell Scroll, Level 8": {
+"f": "scroll",
+"r": "very-rare"
+},
+"Spell Scroll, Level 9": {
+"f": "scroll",
+"r": "legendary"
 },
 "Spellbook": {
 "f": "book",
@@ -2873,6 +2984,11 @@
 "r": "legendary",
 "a": "vorpal-blade"
 },
+"Wagon": {
+"f": "cart",
+"r": "mundane",
+"a": "wagon"
+},
 "Wand": {
 "f": "wand",
 "r": "mundane"
@@ -2961,6 +3077,11 @@
 "f": "hammer",
 "r": "mundane",
 "a": "warhammer"
+},
+"Warship": {
+"f": "boat",
+"r": "mundane",
+"a": "warship"
 },
 "Waterskin": {
 "f": "waterskin",

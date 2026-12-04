@@ -301,12 +301,14 @@
       if (!id || !H.pb || tid !== S.tid || sub.id === id) return;
       if (sub.off) sub.off().catch(() => {});
       const me = sub = { tid, id, off: null };
-      H.pb.collection('foe_fights').subscribe(id, e => {
+      // (a refused subscribe isn't tried again: it goes live with the next connect, keepLive, #663)
+      const s = window.liveSub(H.pb, () => H.pb.collection('foe_fights').subscribe(id, e => {
         if (me !== sub || !e.record || e.action === 'delete') return;
         takeFogged(tid, e.record.fogged);   // the fog changes on the board without a new version of the fight
         const x = F(tid); if (x.dirty || busy.fight[tid] || +e.record.v <= x.v) return;
         takeFight(tid, e.record.data, +e.record.v);
-      }).then(f => { if (me === sub) me.off = f; else f().catch(() => {}); }, () => { if (me === sub) sub = { tid: '', id: '', off: null }; });
+      }));
+      me.off = () => { s.stop(); return Promise.resolve(); };
     }
     // the DM switched to a table with no fight on the account yet: the old table's subscription goes now
     function unlisten(){ if (sub.tid && sub.tid !== S.tid) { if (sub.off) sub.off().catch(() => {}); sub = { tid: '', id: '', off: null }; } }
@@ -369,7 +371,7 @@
       started = true;
       libSend(); libPull();
       // live: the server pings this account's own topic when its bestiary changes on another device (server/live_pings.go, #110)
-      if (H.pb && !subLib) { subLib = true; let t = 0; H.pb.realtime.subscribe('dt/foes/' + ((H.pb.authStore.record || {}).id || '-'), () => { clearTimeout(t); t = setTimeout(() => { if (!busy.lib && !Object.keys(st.pend).length) libPull(); }, 300); }).catch(() => { subLib = false; }); }
+      if (H.pb && !subLib) { subLib = true; let t = 0; window.liveSub(H.pb, () => H.pb.realtime.subscribe('dt/foes/' + ((H.pb.authStore.record || {}).id || '-'), () => { clearTimeout(t); t = setTimeout(() => { if (!busy.lib && !Object.keys(st.pend).length) libPull(); }, 300); })); }   // once: a refused one goes live later (keepLive, #663)
       if (S.tid) fightOpen(S.tid);
       addEventListener('online', () => { wait.lib = 0; libSend(); for (const tid of Object.keys(st.f)) if (st.f[tid].dirty) { wait.fight[tid] = 0; fightSend(tid); } });
     }
