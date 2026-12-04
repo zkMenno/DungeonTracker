@@ -317,6 +317,33 @@
     "unameAutoNow": "Account tab, while the username is still player-xxxxx: where to change it ({name}: that username)",
     "unameAutoGo": "Account tab, while the username is still player-xxxxx: button that opens the username card on the Characters tab"
   },
+  "patreon": {
+    "_": "Account tab: the Patreon supporter card (#647). Shown only when the server has a Patreon client set.",
+    "title": "Card title",
+    "what": "What supporters get (perks are storage and a badge only, never a feature)",
+    "storage": [
+      "Storage line",
+      "{used} and {quota} are filled in, e.g. \"120 MB\" and \"1 GB\"."
+    ],
+    "link": "Button: start linking a Patreon account",
+    "unlink": "Button: unlink the Patreon account",
+    "seePage": [
+      "Link to the support page",
+      "Shown before an account is linked."
+    ],
+    "badge": "The supporter badge's word",
+    "active": "Text for an active supporter",
+    "inactive": "Text for a linked account with no active membership",
+    "linked": "Message after linking",
+    "taken": "Message: that Patreon account is linked to another account",
+    "expired": "Message: the link expired or was started on another account",
+    "failed": "Message: Patreon didn't answer",
+    "cancelled": "Message: the player cancelled on Patreon",
+    "unlinked": "Message after unlinking",
+    "unlinkAsk": "Confirm window: title",
+    "unlinkText": "Confirm window: what unlinking does",
+    "working": "Message while Patreon opens"
+  },
   "help": {
     "_": [
       "Help and feedback",
