@@ -412,6 +412,28 @@ button.itic:focus-visible{outline:2px solid var(--brass);outline-offset:3px}
 .dragmode .item.gr.dragging{background:color-mix(in srgb,var(--sea) 10%,var(--surface))}
 .dragmode .item.gr.dragging .ghandle{color:var(--sea);cursor:grabbing}
 .irow .itic{margin:0}
+/* an item's effects fold (#627, §11 fxFold): its own line at the bottom of the Gear row, after the buttons */
+.item.gr > details.ifx{order:4;flex:0 0 100%;min-width:0;grid-column:1 / -1}
+details.ifx > summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;border-radius:6px;padding:0 4px;
+  transition:transform var(--t-press) var(--ease-out)}
+details.ifx > summary::-webkit-details-marker{display:none}
+details.ifx > summary:active{transform:scale(.98)}
+details.ifx > summary:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+details.ifx .fxs{font-weight:700;color:var(--ink)}
+details.ifx .chev{flex:none;width:8px;height:8px;margin:0 2px 4px auto;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform var(--t-small) var(--ease-out)}
+details.ifx[open] .chev{transform:translateY(4px) rotate(225deg)}
+@media (hover:hover) and (pointer:fine){ details.ifx > summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} }
+.fxpick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}
+.fxpick .eyebrow{flex:0 0 100%}
+.fxform{margin:4px 0 8px}
+.fxlist,.fxnotes{margin:6px 0;padding-left:20px}
+.fxlist li{min-height:28px;overflow-wrap:anywhere}
+.fxlist .fxdel{vertical-align:middle;margin-left:6px}
+.fxownh{margin:10px 0 4px}
+.fxadd{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fxadd select{font:inherit;font-size:16px;min-height:44px;padding:0 8px;border:1px solid var(--rope);border-radius:var(--r);background:var(--raised);color:var(--ink)}
+.fxadd select:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.fxadd .btn{margin-left:auto;min-height:44px}
 .irow .itic + .irn{flex:1}
 /* rarity (#621): D&D Beyond's colour per rarity (--rr-: a picture's ring) and, for a name, that colour mixed with the
    ink until it reads at 4.5:1 on every page colour of every look, light and dark (tools/test/rarity-colours.js checks

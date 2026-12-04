@@ -401,5 +401,37 @@
     "cancel": "Button: Cancel (keep it plain)",
     "stow": "Button: puts the loot on the sheet (D&D voice)",
     "stowed": "Text shown on the New gear card after stowing ({list}: what was stowed)"
+  },
+  "fx": {
+    "_": [
+      "Item effects",
+      "Effects a player turns on for an item themselves (#627): the fold under a Gear row and the Conditions drawer's form switch."
+    ],
+    "effects": "Button and fold title: an item's effects you turn on yourself (Gear tab, item tooltip)",
+    "atLeast": "Effect in words: an ability score floor",
+    "ac": "Effect in words: armour class bonus",
+    "saves": "Effect in words",
+    "checks": "Effect in words",
+    "score": "Effect in words: an ability score bonus",
+    "inForm": "Effect in words: only while a beast form is on, e.g. “+1 AC in Wolf form”",
+    "remove": "Button label (screen readers): removes one of your own effects",
+    "on": "Fold summary: the item's listed effects are on",
+    "off": "Fold summary: no effects on",
+    "own": "Fold summary: only your own effects",
+    "none": "Chip: turn the item's effects off (no option picked)",
+    "turnOn": "Button: turns an item's listed effects on",
+    "turnOff": "Button: turns an item's listed effects off",
+    "formOn": "Button: an item's beast form on",
+    "formOff": "Button: an item's beast form off",
+    "alsoInConditions": "Note beside the form button",
+    "addTo": "Select label (screen readers)",
+    "howMuch": "Select label (screen readers)",
+    "add": "Button: adds your own effect to the item",
+    "onlyInUse": "Note in the effects fold when the item isn't in use",
+    "ddbHasThem": "Note when D&D Beyond has modifiers for the item",
+    "yourOwn": "Small heading above the add-an-effect row",
+    "tAc": "Option: what an effect adds to",
+    "tSaves": "Option",
+    "tChecks": "Option"
   }
 }

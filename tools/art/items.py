@@ -132,6 +132,8 @@ OTHER = {
     'quiver': ('gear', 'a leather quiver'), 'scroll-case': ('gear', 'a leather scroll case'), 'clothes': ('gear', 'a folded set of clothes'),
     'shovel': ('gear', 'a shovel'), 'pole': ('gear', 'a ten-foot pole'), 'bucket': ('gear', 'a wooden bucket'), 'net': ('gear', 'a weighted net'),
     'mistletoe': ('gear', 'a sprig of mistletoe'), 'whistle': ('gear', 'a small signal whistle'),
+    # tack and drawn vehicles (#506): one saddle, one wooden cart for every wheeled or runner vehicle
+    'saddle': ('gear', 'a leather riding saddle with stirrups'), 'cart': ('gear', 'a wooden cart with two spoked wheels'),
 }
 
 # Look-alikes share one drawing, since a token is read at 40 px (the size differs, the silhouette doesn't): the old
@@ -231,6 +233,11 @@ PLACE = {
     'Mirror': 'mirror', 'Rations': 'rations', 'Waterskin': 'waterskin', 'Tent': 'tent', 'Rod': 'rod', 'Staff': 'staff', 'Wand': 'wand',
     'Yew Wand': 'wand', 'Signal Whistle': 'whistle', 'Sprig of Mistletoe': 'mistletoe', 'Spell Scroll, Cantrip': 'scroll',
     'Spell Scroll, Level 1': 'scroll',
+    # SRD tack, vehicles and higher scrolls (#506)
+    **{'Spell Scroll, Level %d' % n: 'scroll' for n in range(2, 10)},
+    'Saddle, Exotic': 'saddle', 'Saddle, Military': 'saddle', 'Saddle, Riding': 'saddle',
+    'Carriage': 'cart', 'Cart': 'cart', 'Chariot': 'cart', 'Sled': 'cart', 'Wagon': 'cart',
+    'Airship': 'boat', 'Galley': 'boat', 'Keelboat': 'boat', 'Longship': 'boat', 'Rowboat': 'boat', 'Sailing Ship': 'boat', 'Warship': 'boat',
 }
 # By the first word of a wondrous item's name, when PLACE doesn't name it.
 FIRST = {'amulet': 'amulet', 'necklace': 'necklace', 'belt': 'belt', 'boots': 'boots', 'bracers': 'bracers', 'gloves': 'gloves',
