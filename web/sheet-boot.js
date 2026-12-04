@@ -74,7 +74,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
   const ALIAS = 'sheet-at-' + location.pathname;   // offline: which saved sheet this address showed last time
   // keep ch on this device (your own sheets only: a shared sheet keeps nothing here, see §3), for this address and
   // its pretty one
-  const keepCopy = ch => { if (ch.owner === me) window.sheetCache.put(ch, [location.pathname, '/' + ch.handle + '/' + ch.ddb_id]); else window.sheetCache.drop(ch.id, null, true); };   // (keepUnsent: a sheet not mine never takes my unsent tracker, review 12 Nov)
+  const keepCopy = ch => { if (ch.owner === me) { window.sheetCache.hold(ch.id); window.sheetCache.put(ch, [location.pathname, '/' + ch.handle + '/' + ch.ddb_id]); } else window.sheetCache.drop(ch.id, null, true); };   // (keepUnsent: a sheet not mine never takes my unsent tracker, review 12 Nov)
   let ch, fromCopy = false;
   // The slow first open (#456): the boot card says the line is weak and keeps asking, 20 s then 45 s then without a
   // limit; a refusal (a status) ends it the usual way. Gives the character, or null after drawing the message.
@@ -101,7 +101,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     if (!ch && navigator.onLine && e && !e.status && !busy(e)) { ch = await stillOpening(); if (!ch) return; keepCopy(ch); }
     else if (!ch && visitor && e && e.status === 404) return notShared(app);
     else if (!ch) return fail(busy(e) ? '{{common.sheetLoad.tooBusy}}' : offline(e) ? '{{common.sheetLoad.youReOfflineAnd}}' : (e && e.status === 400 && safe(e.message)) || '{{common.sheetLoad.thatCharacterIsnT}}');
-    else fromCopy = true;
+    else { fromCopy = true; window.sheetCache.hold(ch.id); }   // its copy is in use here: no other tab prunes it (#624)
   }
   const mine = ch.owner === me;
   const pretty = '/' + ch.handle + '/' + ch.ddb_id;

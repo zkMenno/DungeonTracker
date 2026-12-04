@@ -151,6 +151,7 @@ window.busyRetry = async (fn, onWait, giveUp) => {
 // never kept (web/sheet-boot.js), Remove on the home page drops that character's copy, every sign-out drops all (wipeLocal, below).
 //   put(ch, addresses): save ch for those addresses, the oldest copies dropped to make room; false if it didn't fit
 //   get(id): the saved record (null if none) · drop(id, ddb): forget it and its addresses · prune(keep): keep the newest `keep`
+//   (and any held by an open tab) · hold(id): this tab shows that sheet · held(id): an open tab (this one included) shows it
 // Dropping a copy also drops that character's tracker copies kept by the engine (#86: they piled up until sign-out):
 // <pack>-play-<D&D Beyond id> with -base (a second full copy, up to 250 KB), -dirty, -part and -syncsec, -ui-,
 // -notes-cache- and the sync card's dt-sync-…-<id> (#146: those stayed until sign-out); on Remove also its -surge-
@@ -158,8 +159,26 @@ window.busyRetry = async (fn, onWait, giveUp) => {
 // the server isn't done twice). Pruned, a character with changes not sent yet keeps them (its -dirty mark is set);
 // Remove (drop with the character deleted on the server) takes everything. Shared sheets' and copies' keys (-view-, -copy-) aren't
 // touched. The old shared <pack>-ui stays: it seeds the device settings of a character opened for the first time.
+// A copy open in a tab is never pruned (#624: a full device dropped the copy of a sheet still open in another tab).
+// hold(id) marks this tab's sheet; tabs tell each other theirs over a BroadcastChannel (each page asks on load, a
+// sheet tab answers and says when it closes), kept in memory only: nothing written on a full device. A tab that dies
+// without saying so keeps its sheet's copy until this page reloads (the safe side). Remove (drop) is not affected.
 window.sheetCache = (() => {
   const MAX = 10, P = 'sheet-cache-', LRU = 'sheet-cache-lru', AT = 'sheet-at-';
+  const open = new Set(); let mine = null;   // sheets held by other tabs; this tab's sheet
+  const bc = (() => { try { return typeof BroadcastChannel === 'function' ? new BroadcastChannel('sheet-open') : null; } catch (_) { return null; } })();
+  const say = m => { try { if (bc) bc.postMessage(m); } catch (_) {} };
+  if (bc) {
+    bc.onmessage = e => { const d = e.data || {};
+      if (d.open) open.add(String(d.open));
+      if (d.closed) { open.delete(String(d.closed)); if (d.closed === mine) say({ open: mine }); }   // a second tab with the same sheet still holds it
+      if (d.ask && mine) say({ open: mine }); };
+    say({ ask: 1 });
+    addEventListener('pagehide', () => { if (mine) say({ closed: mine }); });
+    addEventListener('pageshow', e => { if (e.persisted) { open.clear(); say({ ask: 1 }); if (mine) say({ open: mine }); } });   // back from the bfcache: forget what was heard before (a tab may have closed while this one was frozen), ask again
+  }
+  const held = id => id === mine || open.has(id);
+  function hold(id) { mine = String(id); say({ open: mine }); }
   const keys = () => { try { return Object.keys(localStorage); } catch (_) { return []; } };
   const lru = () => { try { const o = JSON.parse(localStorage.getItem(LRU) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (_) { return {}; } };
   const ids = () => keys().filter(k => k.startsWith(P) && k !== LRU).map(k => k.slice(P.length));
@@ -186,7 +205,7 @@ window.sheetCache = (() => {
       const l = lru(); if (id in l) { delete l[id]; localStorage.setItem(LRU, JSON.stringify(l)); }
     } catch (_) {}
   }
-  function prune(keep) { const l = lru(); ids().sort((a, b) => (l[b] || 0) - (l[a] || 0)).slice(Math.max(0, keep)).forEach(id => drop(id, null, true)); }
+  function prune(keep) { const l = lru(); ids().sort((a, b) => (l[b] || 0) - (l[a] || 0)).slice(Math.max(0, keep)).filter(id => !held(id)).forEach(id => drop(id, null, true)); }
   function put(ch, addresses) {
     const v = JSON.stringify(ch);
     const write = () => { localStorage.setItem(P + ch.id, v); addresses.forEach(a => localStorage.setItem(AT + a, ch.id));
@@ -194,14 +213,14 @@ window.sheetCache = (() => {
     // a full device: the other copies are only a convenience, so they make room for this one (oldest first)
     let ok = false;
     try { write(); ok = true; } catch (_) {
-      const l = lru(), others = ids().filter(i => i !== ch.id).sort((a, b) => (l[a] || 0) - (l[b] || 0));
+      const l = lru(), others = ids().filter(i => i !== ch.id && !held(i)).sort((a, b) => (l[a] || 0) - (l[b] || 0));
       while (!ok && others.length) { drop(others.shift(), null, true); try { write(); ok = true; } catch (_) {} }
     }
     prune(MAX);
     return ok;
   }
   function get(id) { try { return JSON.parse(localStorage.getItem(P + id)); } catch (_) { return null; } }
-  return { put, get, drop, prune, MAX };
+  return { put, get, drop, prune, hold, held, MAX };
 })();
 // ── Offline ────────────────────────────────────────────────────────────────────────────────────────────────
 // Register the service worker (dist/web/sw.js, built from web/sw.template.js). Failing is fine: the site just has no
