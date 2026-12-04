@@ -8,7 +8,8 @@
 //   plus small helpers every page uses: pageTitle()/possessive(), busyRetry() (D&D Beyond rush hour), sheetCache
 //   (this device's offline copies of sheets: sheet-boot.js saves them, index.js drops them), trapFocus() (dialogs
 //   keep Tab inside), popup() (a page dialog: Tab, Escape, the fade), follow() (one record live: the sheet's feed and
-//   turn order, the DM screen's) and installEvt / isInstalled() (Add to home screen)
+//   turn order, the DM screen's), keepLive() / liveSub() / onReconnect() (live updates that survive the site's live cap,
+//   #663) and installEvt / isInstalled() (Add to home screen)
 // A file of its own because the Content-Security-Policy allows no inline scripts.
 
 // ── Theme ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -401,27 +402,88 @@ window.popup = (el, onClose) => {
   return close;
 };
 
-// ── Follow one record live (#525: written five times in sheet-boot.js and dm.js) ──────────────────────────────
+// ── Live updates that come back by themselves (#663, from the #217 stress run) ──────────────────────────────
+// PocketBase's SDK reconnects a dropped live connection by itself (every 2 s at most), but a FIRST connect it can't
+// make (the site's live cap full: server/realtime_guard.go answers "busy") it gives up on for good, rejects the
+// subscribe, and keeps the listener, which goes live with the next connect. Before #663 every page then subscribed
+// again (follow every 1…32 s six times, the board every 3 s forever): each try added a listener (every event handled
+// up to seven times), hammered a full server, and after a minute nothing tried any more.
+// keepLive(pb): once per client, every 2.5 s it looks; when the SDK has given up and listeners wait, it connects again
+// after 5, 10, 20, then every 30 s (each with jitter, so a full site isn't hit by every page in the same second),
+// sooner when the device comes online or the page is shown again. A dropped connection (which the SDK does retry)
+// is retried as before for the first seconds, then every 3, 5 and 8–15 s. It sends 'dt-live' on window: { on: false } once
+// live updates have been missing 15 s while online (the sheet's small "paused" line, web/sheet-boot.js offlineBadge),
+// { on: true } once they're back. A reconnect fires PB_CONNECT, which every live list hears to read again.
+// liveSub(pb, start) → { ready, stop }: start() is the subscribe call; it runs once, never again, and stop() removes
+// that one listener whether or not it ever went live (found in pb.realtime.subscriptions: the SDK adds it before its
+// first await). ready resolves true once live, false when refused (it goes live later through keepLive).
+// onReconnect(pb, fn, ready): the read again after a reconnect, for the live lists that aren't follow() (sheet-boot.js).
 // follow(pb, collection, id, o) → stop(). o.on(e): each realtime event; o.read(alive): reads the record now (its
 // promise resolves false when the read failed), at the start once the subscription is live (#528: read first and a
 // change landing between that read and the subscription was missed until the next reconnect, e.g. a roll to the DM
 // right after the sheet opened; at most 2 s after the start, so a stalled connection doesn't hold the first paint for the
 // SDK's 15 s, with a second read once the late subscription is live; not when o.have: it came with the page a moment ago),
-// after a first subscribe that needed retries, and after every reconnect, since PocketBase resubscribes by itself but
-// misses what happened meanwhile. Not on the first connect, unless the start read failed: the SDK calls PB_CONNECT
-// listeners then too, which read everything twice on open (a page opened offline still reads then).
-// alive() is false once stopped (an answer that comes back later is dropped). o.fields: only those fields in the
-// events. A first subscribe that fails (a flaky connection) is tried again after 1, 2, 4… s, six times (about a minute).
+// and after every connect but the first (PocketBase resubscribes by itself but misses what happened meanwhile; the SDK
+// calls PB_CONNECT listeners on the first connect too, which would read everything twice on open). A first connect
+// that was refused counts as missed: the connect keepLive makes later reads again.
+// alive() is false once stopped (an answer that comes back later is dropped). o.fields: only those fields in the events.
+// follow-race.js pins follow; e2e-loadedges.js the cap and the reconnect in a browser.
 // <follow>
+window.keepLive = pb => {
+  const rt = pb && pb.realtime;
+  if (!rt || rt.dtKeep || typeof rt.hasSubscriptionListeners !== 'function' || typeof setInterval !== 'function') return;
+  rt.dtKeep = true;
+  // a dropped connection the SDK retries itself: quickly at first, then less often and spread out (it kept every 2 s
+  // forever, which piles onto a server already too busy to hold the connection)
+  rt.predefinedReconnectIntervals = [200, 300, 500, 1000, 1200, 1500, 2000, 3000, 5000, Math.round(8000 + Math.random() * 7000)];
+  const on = typeof addEventListener === 'function';
+  let wait = 5000, next = 0, down = 0, live = true;
+  const say = v => { if (live === v) return; live = v; try { dispatchEvent(new CustomEvent('dt-live', { detail: { on: v } })); } catch (_) {} };
+  const gaveUp = () => !rt.eventSource && !rt.reconnectAttempts && !rt.pendingConnects.length;   // not trying by itself
+  const look = () => {
+    if (rt.isConnected || !rt.hasSubscriptionListeners()) { down = 0; wait = 5000; next = 0; say(true); return; }
+    const now = Date.now(), online = typeof navigator === 'undefined' || navigator.onLine !== false;
+    if (!down) down = now;
+    if (online && now - down > 15000) say(false);
+    if (!gaveUp() || !online || (typeof document !== 'undefined' && document.hidden)) return;
+    if (!next) { next = now + wait * (0.75 + Math.random() / 2); return; }
+    if (now < next) return;
+    next = 0; wait = Math.min(wait * 2, 30000);
+    rt.connect().catch(() => {});   // refused again: the SDK gives up again and the next look waits longer
+  };
+  const soon = () => { next = Date.now() + 500 + Math.random() * 1500; };
+  setInterval(look, 2500);
+  if (on) { addEventListener('online', soon); addEventListener('visibilitychange', () => { if (!document.hidden) soon(); }); }
+};
+window.liveSub = (pb, start) => {
+  window.keepLive(pb);
+  const rt = pb.realtime, all = () => Object.entries(rt.subscriptions || {});
+  const had = new Set(all().flatMap(([, l]) => l));
+  let p; try { p = Promise.resolve(start()); } catch (e) { p = Promise.reject(e); }
+  let key = null, fn = null, un = null, stopped = false;
+  for (const [k, l] of all()) for (const f of l) if (!had.has(f)) { key = k; fn = f; }
+  const ready = p.then(u => { un = u; if (stopped) u().catch(() => {}); return true; }, () => false);
+  const stop = () => { if (stopped) return; stopped = true;
+    if (un) un().catch(() => {}); else if (fn && rt.unsubscribeByTopicAndListener) rt.unsubscribeByTopicAndListener(key, fn).catch(() => {}); };
+  return { ready, stop };
+};
+// onReconnect(pb, fn, ready) → stop(): fn() on every connect but the first (the start, already read), and on the
+// first too when ready (a liveSub's) said the subscription was refused then.
+window.onReconnect = (pb, fn, ready) => {
+  let first = !pb.realtime.isConnected, missed = false;
+  if (ready) ready.then(ok => { if (!ok) missed = true; });
+  return window.liveSub(pb, () => pb.realtime.subscribe('PB_CONNECT', () => { const again = !first || missed; first = false; missed = false; if (again) fn(); })).stop;
+};
 window.follow = (pb, coll, id, o) => {
-  let live = true, tries = 0, un = null, early = false, first = !pb.realtime.isConnected;   // first: the coming connect is the start
+  let live = true, early = false, missed = false, first = !pb.realtime.isConnected;   // first: the coming connect is the start
   const alive = () => live, read = () => (live ? Promise.resolve(o.read(alive)) : Promise.resolve());
-  const sub = () => pb.collection(coll).subscribe(id, e => { if (live) o.on(e); }, o.fields ? { fields: o.fields } : undefined)
-    .then(f => { if (live) { un = f; if (tries || early) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
-  const subbed = sub();   // settles once subscribed, or once the first try failed (its retries go on by themselves)
+  const s = window.liveSub(pb, () => pb.collection(coll).subscribe(id, e => { if (live) o.on(e); }, o.fields ? { fields: o.fields } : undefined));
+  const subbed = s.ready.then(ok => { if (!ok) missed = true; else if (live && early) read(); });
   const start = o.have ? Promise.resolve() : Promise.race([subbed, new Promise(r => setTimeout(() => { early = true; r(); }, 2000))]).then(read);   // the start read (its answer, false when it failed)
-  const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (!first) return read(); first = false; start.then(ok => { if (ok === false) read(); }); }).catch(() => null);
-  return () => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); };
+  const conn = window.liveSub(pb, () => pb.realtime.subscribe('PB_CONNECT', () => {
+    if (!first || missed) { first = false; missed = false; return read(); }
+    first = false; start.then(ok => { if (ok === false) read(); }); }));
+  return () => { live = false; s.stop(); conn.stop(); };
 };
 // </follow>
 

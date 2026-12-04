@@ -1327,11 +1327,14 @@
   }
 
   // ── Live ────────────────────────────────────────────────────────────────────────────────────────────────
+  // One subscribe per key, never repeated (#663): a refused one (the site's live cap) keeps its listener, which goes
+  // live with the connect keepLive makes (web/sw-register.js); trying again every 3 s added a listener each time.
   const subs = {};
-  const sub = async (key, coll, id, cb, fields) => {   // fields: only those in the events (#525)
+  let missed = false;   // a subscribe was refused: the next connect reads everything again, even the first
+  const sub = (key, coll, id, cb, fields) => {   // fields: only those in the events (#525)
     if (subs[key]) return;
-    subs[key] = true;
-    try { subs[key] = await pb.collection(coll).subscribe(id, cb, fields ? { fields } : undefined); } catch (_) { subs[key] = null; setTimeout(() => sub(key, coll, id, cb, fields), 3000); }
+    subs[key] = window.liveSub(pb, () => pb.collection(coll).subscribe(id, cb, fields ? { fields } : undefined));
+    subs[key].ready.then(ok => { if (!ok) missed = true; });
   };
   function watchPlay(cid) {
     const c = st.chars[cid]; if (!c || !c.playId) return;
@@ -1374,8 +1377,8 @@
       const was = turnsOn(); st.turns = e.record.turns || null; st.name = e.record.name || st.name; drawAll(); turnAlertCheck(false);
       if (was !== turnsOn()) toast(turnsOn() ? '{{plain:board.msg.fightOn}}' : '{{plain:board.msg.fightOff}}');
     }, 'id,name,turns');   // a turn change carries the order, not the whole table record (#525)
-    let first = true;   // the first connect is the start, already read
-    pb.realtime.subscribe('PB_CONNECT', () => { setLive(true); if (first) { first = false; return; } readAll().catch(() => {}); fxEmit('connect', {}); }).catch(() => {});
+    let first = true;   // the first connect is the start, already read (unless it was refused: missed, #663)
+    window.liveSub(pb, () => pb.realtime.subscribe('PB_CONNECT', () => { setLive(true); if (first && !missed) { first = false; return; } first = false; missed = false; readAll().catch(() => {}); fxEmit('connect', {}); }));
     pb.realtime.onDisconnect = () => setLive(false);
     addEventListener('offline', () => setLive(false));
     addEventListener('online', () => { if (pb.realtime.isConnected) { setLive(true); readAll().catch(() => {}); } });

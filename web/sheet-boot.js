@@ -232,16 +232,16 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     // (server/live_pings.go: a show, Show again or remove; the ping carries nothing) and after a reconnect. The read rule
     // lets only the table's DM, its seated players and its tablet read them. Returns a function that stops it.
     handouts(id, cb) {
-      let live = true, un = null, timer = null, busy = false, again = false;
+      let live = true, timer = null, busy = false, again = false;
       const read = () => { if (busy) { again = true; return; } busy = true;
         pb.collection('board_handouts').getFullList({ filter: pb.filter('table = {:t}', { t: id }), sort: '-shown', requestKey: null })
           .then(list => { if (live) cb(list); }, () => {})
           .finally(() => { busy = false; if (again && live) { again = false; read(); } }); };
       const soon = () => { clearTimeout(timer); timer = setTimeout(read, 120); };
       read();
-      pb.realtime.subscribe('dt/handouts/' + id, soon).then(f => { if (live) un = f; else f(); }, () => {});
-      const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (live) soon(); }).catch(() => null);
-      return () => { live = false; clearTimeout(timer); if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); };
+      const sub = window.liveSub(pb, () => pb.realtime.subscribe('dt/handouts/' + id, soon));   // (refused: goes live later, #663)
+      const conn = window.liveSub(pb, () => pb.realtime.subscribe('PB_CONNECT', () => { if (live) soon(); }));
+      return () => { live = false; clearTimeout(timer); sub.stop(); conn.stop(); };
     },
     // a handout's picture as an address for <img>: an upload through a file token (the phone copy unless big), an art-library
     // picture fetched with the sign-in header (GET /api/art/… needs it) as a data: address (the CSP allows no blob:
@@ -639,7 +639,9 @@ function offlineBadge() {
   // signin: signed out while the sheet is open, with writes held ('dt-signin' from sheetDb, #390): a message and a
   // Sign in button, shown until the page goes. The button checks the login once more; still gone, it signs out here
   // (forcedOut keeps the unsent changes) and opens sign-in, which comes back to this sheet; that sends what waited.
-  let stale = false, signin = false;
+  // paused: live updates have been missing 15 s while online ('dt-live' from keepLive, web/sw-register.js; the site's
+  // live cap, #663): the lowest of the messages, gone by itself once they're back
+  let stale = false, signin = false, paused = false;
   const set = () => {
     if (signin && !stale) { if (!b.classList.contains('signin')) { b.classList.add('signin'); b.setAttribute('role', 'alert'); b.textContent = '';
       const t = document.createElement('span'), btn = document.createElement('button');
@@ -657,13 +659,15 @@ function offlineBadge() {
       btn.onclick = () => location.reload(); b.append(t, btn); }
       b.hidden = false; requestAnimationFrame(fit); return; }
     if (b.classList.contains('stale')) { b.classList.remove('stale'); b.setAttribute('role', 'status'); }
-    const failing = navigator.onLine && unsent.size;
-    b.textContent = failing ? '{{plain:common.sheetLoad.serverNotSaving}}' : navigator.onLine && weak ? '{{plain:common.sheetLoad.slowShowingSaved}}' : '{{plain:common.sheetLoad.offlineChangesAreKept}}';
-    b.hidden = navigator.onLine && !weak && !failing; requestAnimationFrame(fit); };
+    const failing = navigator.onLine && unsent.size, quiet = navigator.onLine && !weak && !failing;
+    b.textContent = failing ? '{{plain:common.sheetLoad.serverNotSaving}}' : navigator.onLine && weak ? '{{plain:common.sheetLoad.slowShowingSaved}}'
+      : navigator.onLine ? '{{plain:common.sheetLoad.livePaused}}' : '{{plain:common.sheetLoad.offlineChangesAreKept}}';
+    b.hidden = quiet && !paused; requestAnimationFrame(fit); };
   addEventListener('resize', () => requestAnimationFrame(fit));
   setTimeout(fit, 600);   // once the sheet (and its header) is drawn
   window.addEventListener('offline', set);
   window.addEventListener('dt-signin', () => { signin = true; set(); });
+  window.addEventListener('dt-live', e => { paused = !(e.detail && e.detail.on); set(); });
   window.addEventListener('dt-unsent', e => { const d = e.detail || {}, had = unsent.size; if (d.on) unsent.add(d.what); else unsent.delete(d.what); if (!had !== !unsent.size) set(); });
   window.addEventListener('online', () => { set(); try { if (typeof save === 'function') save(); } catch (_) {} });   // eslint-disable-line no-undef
   set(); document.body.appendChild(b);
@@ -745,14 +749,15 @@ function sheetDb(pb, ch, me, mine) {
   // once the first read finds it, or once the owner's first save creates it (the engine saves at once when there is
   // none, see bootStore in §17). Until then there is nothing to watch: a shared sheet whose owner never saved a
   // tracker shows D&D Beyond's numbers and picks up the first tracker on the next open.
-  let onRemote = null, watching = null, unwatch = null;
+  // A refused subscribe (the site's live cap, #663) isn't tried again here: the listener waits and goes live with the
+  // next connect (keepLive, web/sw-register.js), and that connect reads the record again (onSnapshot's PB_CONNECT).
+  let onRemote = null, watching = null, unwatch = null, refused = null;
   const watch = id => {
     if (!id || !onRemote || watching === id || !me) return;   // a signed-out visitor gets the tracker as it was when opened (#548)
     if (unwatch) { unwatch(); unwatch = null; }
     watching = id;
-    pb.collection('play').subscribe(id, ev => { if (onRemote) onRemote(ev); }, { query: Q() })
-      .then(u => { if (watching === id) unwatch = u; else u(); })
-      .catch(() => { if (watching === id) watching = null; });   // tried again the next time the id is seen
+    const s = window.liveSub(pb, () => pb.collection('play').subscribe(id, ev => { if (onRemote) onRemote(ev); }, { query: Q() }));
+    unwatch = s.stop; if (refused) refused(s.ready);
   };
   const play = {
     // save the tracker (creates the record the first time); does nothing on someone else's sheet
@@ -793,7 +798,13 @@ function sheetDb(pb, ch, me, mine) {
       };
       pb.collection('play').getFirstListItem(byChar, { query: Q() }).then(r => { playId = r.id; watch(playId); emit(r); })
         .catch(e => (e && e.status === 404 ? emit(null) : err && err(e)));
-      return () => { onRemote = null; watching = null; if (unwatch) { unwatch(); unwatch = null; } };
+      // a reconnect (#663): what another device saved while the live connection was down came as no event, so the record
+      // is read again and goes through onRemote like one (our own last save is still skipped as an echo). Not on the
+      // first connect, the start (the read above), unless the subscription was refused then.
+      const ready = new Promise(ok => { refused = ok; });   // watch() hands its subscription's answer on
+      const stop = me ? window.onReconnect(pb, () => { if (playId && onRemote) pb.collection('play').getOne(playId, { requestKey: null, query: Q() })
+        .then(r => { if (onRemote) onRemote({ action: 'update', record: r }); }, () => {}); }, ready) : null;
+      return () => { onRemote = null; watching = null; if (unwatch) { unwatch(); unwatch = null; } if (stop) stop(); };
     },
   };
 
@@ -890,7 +901,7 @@ function sheetDb(pb, ch, me, mine) {
   // log) becomes one reload at most every 300 ms; a ping during a load loads once more after it.
   // topic: '' for no live updates (a party log without a campaign). shape(record): what the engine sees.
   const liveNotes = (filter, topic, shape) => (cb, err) => {
-    let rows = null, loading = false, again = false, timer = null, unsub = null, gone = false;
+    let rows = null, loading = false, again = false, timer = null, gone = false;
     const send = () => { if (!gone && rows) cb({ docs: [...rows.values()].map(r => ({ id: r.id, data: () => shape(r) })) }); };
     const load = () => { if (held && rows) return; loading = true;   // signed out: a reload would read an empty list (as a guest)
       pb.collection('notes').getFullList({ filter, sort: 'at', requestKey: null, query: Q() })
@@ -899,8 +910,11 @@ function sheetDb(pb, ch, me, mine) {
         .finally(() => { loading = false; if (again && !gone) { again = false; load(); } }); };
     const soon = () => { if (gone || timer) return; timer = setTimeout(() => { timer = null; if (loading) again = true; else load(); }, 300); };
     load();
-    if (topic) pb.realtime.subscribe(topic, soon).then(u => { if (gone) u(); else unsub = u; }).catch(() => {});
-    return () => { gone = true; clearTimeout(timer); if (unsub) unsub(); };
+    // a reconnect loads the list again (#663: a note written while the live connection was down sent its ping to no
+    // one), not the first connect (the load above), unless the subscription was refused then
+    const sub = topic ? window.liveSub(pb, () => pb.realtime.subscribe(topic, soon)) : null;
+    const conn = sub ? window.onReconnect(pb, soon, sub.ready) : null;
+    return () => { gone = true; clearTimeout(timer); if (sub) sub.stop(); if (conn) conn(); };
   };
 
   // the character's own notes (Notes → My notes)
