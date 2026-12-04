@@ -89,8 +89,8 @@ const BUSY = JSON.stringify({ status: 429, message: 'Lots of players at the tabl
     await a.evaluate(id => SR.feed.filter(e => e.id === id).length, r3.srv && r3.srv.id));
   ok('…the party note posted meanwhile shows, once', await watch.until(a, s => NOTES.filter(n => n.text === s).length === 1 && document.querySelector('#notelist').textContent.split(s).length === 2, 'Missed while offline '+t, 10000),
     await a.evaluate(s => NOTES.filter(n => n.text === s).length, 'Missed while offline '+t));
-  const r4 = await check(h); await a.waitForTimeout(2000);
-  ok('…and live updates flow again, each once', await a.evaluate(id => SR.feed.filter(e => e.id === id).length === 1, r4.srv && r4.srv.id));
+  const r4 = await check(h);
+  ok('…and live updates flow again, each once', await watch.until(a, id => SR.feed.filter(e => e.id === id).length === 1, r4.srv && r4.srv.id, 10000));
   ok('…no topic listened to twice', (await doubles(a)).length === 0, await doubles(a));
   await a.screenshot({ path: watch.shot('loadedges-reconnected-390.png') });
   await ctx2.close();
@@ -146,8 +146,7 @@ const BUSY = JSON.stringify({ status: 429, message: 'Lots of players at the tabl
   const caught = await watch.until(d, cid => { const x = (window.BOARD.state().tokens || []).find(k => k.id === cid); return window.BOARD.state().live && x && x.x === 6; }, a.cid, 45000);
   ok('…once there is room the board is live again and shows the move', caught, { pip: await pip(), live: await d.evaluate(() => window.BOARD.state().live) });
   await require('./dmtab')(d2, 'rolls');
-  for (let i = 0; i < 90 && !d2.liveOk; i++) await d2.waitForTimeout(500);
-  await d2.waitForTimeout(1500);
+  for (let i = 0; i < 90 && !d2.liveOk; i++) await d2.waitForTimeout(500);   // (polls the test's own counter of live connects)
   const r7 = await check(a);
   ok('…the DM screen connects again by itself and the next roll arrives live', d2.liveOk > 0 && r7.srv && r7.srv.shared
     && await watch.until(d2, () => /Stealth/.test((document.querySelector('#dmp-rolls') || {}).textContent || ''), null, 10000), { liveOk: d2.liveOk, srv: r7.srv });

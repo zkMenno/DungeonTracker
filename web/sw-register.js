@@ -426,7 +426,7 @@ window.popup = (el, onClose) => {
 // and after every connect but the first (PocketBase resubscribes by itself but misses what happened meanwhile; the SDK
 // calls PB_CONNECT listeners on the first connect too, which would read everything twice on open). A first connect
 // that was refused counts as missed: the connect keepLive makes later reads again.
-// alive() is false once stopped (an answer that comes back later is dropped). o.fields: only those fields in the events.
+// alive() is false once stopped, or once an event came after this read was sent (its answer is older: dropped). o.fields: only those fields in the events.
 // follow-race.js pins follow; e2e-loadedges.js the cap and the reconnect in a browser.
 // <follow>
 window.keepLive = pb => {
@@ -470,14 +470,17 @@ window.liveSub = (pb, start) => {
 // onReconnect(pb, fn, ready) → stop(): fn() on every connect but the first (the start, already read), and on the
 // first too when ready (a liveSub's) said the subscription was refused then.
 window.onReconnect = (pb, fn, ready) => {
-  let first = !pb.realtime.isConnected, missed = false;
+  let first = !pb.realtime.isConnected && !pb.realtime.reconnectAttempts, missed = false;
   if (ready) ready.then(ok => { if (!ok) missed = true; });
   return window.liveSub(pb, () => pb.realtime.subscribe('PB_CONNECT', () => { const again = !first || missed; first = false; missed = false; if (again) fn(); })).stop;
 };
 window.follow = (pb, coll, id, o) => {
-  let live = true, early = false, missed = false, first = !pb.realtime.isConnected;   // first: the coming connect is the start
-  const alive = () => live, read = () => (live ? Promise.resolve(o.read(alive)) : Promise.resolve());
-  const s = window.liveSub(pb, () => pb.collection(coll).subscribe(id, e => { if (live) o.on(e); }, o.fields ? { fields: o.fields } : undefined));
+  // first: the coming connect is the start (not a connect the SDK is still retrying for a dropped connection)
+  let live = true, early = false, missed = false, ev = 0, first = !pb.realtime.isConnected && !pb.realtime.reconnectAttempts;
+  // a read's answer is dropped when an event came after the read was sent (review of #663: the read came back a few ms
+  // after the event of a roll made right after a reconnect and put the older list back); the event carries it all
+  const read = () => { const at = ev; return live ? Promise.resolve(o.read(() => live && ev === at)) : Promise.resolve(); };
+  const s = window.liveSub(pb, () => pb.collection(coll).subscribe(id, e => { if (live) { ev++; o.on(e); } }, o.fields ? { fields: o.fields } : undefined));
   const subbed = s.ready.then(ok => { if (!ok) missed = true; else if (live && early) read(); });
   const start = o.have ? Promise.resolve() : Promise.race([subbed, new Promise(r => setTimeout(() => { early = true; r(); }, 2000))]).then(read);   // the start read (its answer, false when it failed)
   const conn = window.liveSub(pb, () => pb.realtime.subscribe('PB_CONNECT', () => {
