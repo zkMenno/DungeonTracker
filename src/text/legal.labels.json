@@ -146,6 +146,7 @@
     "oauthTitle": "Where your data lives: sign-in with Google etc. (heading; only shown while one is switched on)",
     "oauthText": "Where your data lives: sign-in with Google etc. (after the service names)",
     "mailbox": "Where your data lives: email sent to @dungeontracker.com addresses (Proton)",
+    "patreon": "Where your data lives: a linked Patreon account (#647; legal text, Menno ok 3 Dec)",
     "ddb": "Where your data lives: D&D Beyond",
     "portraits": "Where your data lives: character portraits",
     "nothingElse": "Text: <b>Nothing else.</b> Fonts, scripts and al…",

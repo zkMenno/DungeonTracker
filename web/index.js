@@ -290,7 +290,8 @@ async function signedIn() {
   let count = 0;
   try { const me = pb.authStore.record.id; count = (JSON.parse(localStorage.getItem('sheet-list')) || []).filter(c => c.owner === me).length; } catch (_) {}
   if (!count) { count = 1; try { count = (await pb.collection('characters').getList(1, 1, { filter: pb.filter('owner = {:m}', { m: pb.authStore.record.id }), fields: 'id' })).totalItems; } catch (_) {} }
-  return count ? renderHome() : renderOnboarding();
+  // back from Patreon (#647): the Account tab finishes the link, also for an account with no character yet (a DM)
+  return count || new URLSearchParams(location.search).has('patreon') ? renderHome() : renderOnboarding();
 }
 
 // ── Signed-in top bar: the ☰ menu ──────────────────────────────────────────────────────────────────────────
@@ -482,7 +483,7 @@ async function renderHome() {
     ${auto ? nameCard(me) : ''}${coffeeCard()}
     </div>
     <div class="htab" data-tab="party">${campHead()}<div id="shared" class="camps"><p class="muted">{{home.list.loading}}</p></div>` + joinCard() + inviteCard() + '</div>'
-    + '<div class="htab" data-tab="account">' + (auto ? nameHint(me) : nameCard(me)) + unitsCard(me) + secCard(me) + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div></div>';
+    + '<div class="htab" data-tab="account">' + (auto ? nameHint(me) : nameCard(me)) + unitsCard(me) + secCard(me) + patreonCard() + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div></div>';
   // shows one tab and remembers it on this device
   // (a proper tab widget for screen readers: each tab names its panel, only the chosen tab is in the Tab order, and
   // ← / → (↑ / ↓ in the side menu) / Home / End move between tabs)
@@ -501,6 +502,7 @@ async function renderHome() {
   $('#add').addEventListener('submit', addCharacter); $('#uname').addEventListener('submit', saveName);
   { const u = $('#uname [name=u]'); u.addEventListener('input', () => { $('#unpv').textContent = u.value.trim().toLowerCase() || 'name'; }); }   // the example link follows what you type
   const ug = $('#unamego'); if (ug) ug.onclick = () => { showTab('chars'); const i = $('#uname [name=u]'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); i.select(); } };
+  paintPatreon(); patreonBack(showTab);
   bindSec(); bindUnits(me); $('#export').onclick = () => busy($('#export'), exportData); $('#delacct').onclick = askDelete; bindInvite(); bindCoffee(); bindCampaigns();
   await loadLists();
 }
@@ -810,6 +812,51 @@ function bindUnits(me){
 const helpCard = () => `<section class="card">${secH('💬', '{{home.help.helpFeedback}}')}
     <p class="muted">{{home.help.somethingBrokenConfusingOr}}</p>
     <div class="row"><button class="btn" type="button" data-feedback="bug">{{home.help.reportABug}}</button><button class="btn" type="button" data-feedback="idea">{{home.help.shareAnIdea}}</button></div></section>`;
+// ── Patreon supporter card (#647; server/patreon.go) ────────────────────────────────────────────────────────
+// Hidden until GET /api/patreon/me answers (404 while the server has no Patreon client). Perks are storage and a badge
+// only, never a feature (project doc claude/referral-spec.md "Never a reward"). Linking: Patreon sends the browser back
+// to /?patreon=back&code=…&state=…#account and this page finishes it with the player's own sign-in, so no cookie is
+// needed (the privacy page says the app uses none). Moves into the private supporters module with the server part (#651).
+const sizeText = b => b >= 1 << 30 ? (Math.round(b / (1 << 30) * 10) / 10) + ' GB' : Math.round(b / (1 << 20)) + ' MB';
+const patreonCard = () => '<section class="card" id="patreoncard" hidden></section>';
+async function paintPatreon() {
+  const c = $('#patreoncard'); if (!c) return;
+  let me; try { me = await pb.send('/api/patreon/me', { requestKey: null }); } catch (_) { c.hidden = true; return; }
+  c.innerHTML = `${secH('🎗️', '{{home.patreon.title}}')}${me.active ? '<p><span class="betatag">{{home.patreon.badge}}</span></p>' : ''}
+    <p class="small muted">${me.linked ? (me.active ? '{{home.patreon.active}}' : '{{home.patreon.inactive}}') : '{{home.patreon.what}} {{home.patreon.seePage}}'}</p>
+    <p class="small">{{home.patreon.storage used=${esc(sizeText(+me.usedBytes || 0))} quota=${esc(sizeText(+me.quotaBytes || 0))}}}</p>
+    <div class="row saverow">${me.linked ? `<button class="btn" type="button" id="patreonoff">{{home.patreon.unlink}}</button>`
+      : `<button class="btn primary" type="button" id="patreonon">{{home.patreon.link}}</button>`}</div>`;
+  c.hidden = false;
+  const on = $('#patreonon'), off = $('#patreonoff');
+  if (on) on.onclick = () => busy(on, async () => {
+    try { msg('{{plain:home.patreon.working}}'); const r = await pb.send('/api/patreon/start', { method: 'POST', requestKey: null }); location.href = r.url; }
+    catch (_) { msg('{{plain:home.patreon.failed}}', true); }
+  });
+  if (off) off.onclick = async () => {
+    if (!await askYes('{{plain:home.patreon.unlinkAsk}}', '{{plain:home.patreon.unlinkText}}', '{{plain:home.patreon.unlink}}')) return;
+    await busy(off, async () => {
+      try { await pb.send('/api/patreon/unlink', { method: 'POST', requestKey: null }); msg('{{plain:home.patreon.unlinked}}'); }
+      catch (_) { msg('{{plain:home.patreon.failed}}', true); }
+      paintPatreon();
+    });
+  };
+}
+// Back from Patreon (or a cancel there): finish the link, say how it went, show the Account tab, tidy the address.
+async function patreonBack(showTab) {
+  const q = new URLSearchParams(location.search), how = q.get('patreon'); if (!how) return;
+  history.replaceState(null, '', '/');   // the one-time code leaves the address bar and the history at once
+  showTab('account');
+  let res = how === 'cancelled' ? 'cancelled' : 'failed';
+  if (how === 'back') {
+    try { res = (await pb.send('/api/patreon/finish', { method: 'POST', body: { code: q.get('code') || '', state: q.get('state') || '' }, requestKey: null })).result || 'failed'; }
+    catch (_) { res = 'failed'; }
+  }
+  const say = { linked: '{{plain:home.patreon.linked}}', taken: '{{plain:home.patreon.taken}}', expired: '{{plain:home.patreon.expired}}',
+    cancelled: '{{plain:home.patreon.cancelled}}' }[res] || '{{plain:home.patreon.failed}}';
+  msg(say, res !== 'linked' && res !== 'cancelled');
+  paintPatreon();
+}
 // ── Your data tab (GDPR, see /legal) ──────────────────────────────────────────────────────────────────
 // Your data: download everything, and (in the danger zone) delete the account
 const dataCard = () => `<section class="card">${secH('🗄️', '{{home.data.yourData}}')}
@@ -833,7 +880,7 @@ async function exportData() {
   const me = pb.authStore.record, mine = { m: me.id }, own = { requestKey: null };
   msg('{{plain:home.data.collectingYourData}}');
   try {
-    const [account, characters, trackers, notes, signins, tableSeats, tables, enemyTypes, fights, linked, feedback, enemyPictures, dm] = await Promise.all([
+    const [account, characters, trackers, notes, signins, tableSeats, tables, enemyTypes, fights, linked, feedback, enemyPictures, dm, patreon] = await Promise.all([
       pb.collection('users').getOne(me.id, own),
       pb.collection('characters').getFullList({ filter: pb.filter('owner = {:m}', mine), requestKey: null }),
       pb.collection('play').getFullList({ filter: pb.filter('character.owner = {:m}', mine), requestKey: null }),
@@ -847,6 +894,7 @@ async function exportData() {
       pb.send('/api/account/feedback', own).then(r => r.items),   // players can't list feedback, so it has its own route
       pb.collection('foe_pics').getFullList({ filter: pb.filter('owner = {:m}', mine), requestKey: null }),   // the DM's enemy token pictures (#278)
       pb.send('/api/account/dm-data', own),   // the DM journal, scenes, stickers, handouts, board maps (#396) and campaign pictures (#536; server/account_export.go)
+      pb.send('/api/patreon/me', own).catch(() => null),   // the Patreon link, when there is one (#647; null while Patreon isn't set up)
     ]);
     // own pictures (#83) go in too, as data: addresses (portraitPicture), so the file holds everything we keep
     const withPics = characters.some(c => c.portrait) || enemyPictures.length ? await pb.files.getToken(own) : '';
@@ -899,7 +947,8 @@ async function exportData() {
     await filesOf('board_handouts', dm.handouts, 'file'); await filesOf('board_maps', dm.maps, 'file'); await filesOf('table_pics', dm.campaignPics || [], 'file');
     const data = { exported: new Date().toISOString(), account: { email: account.email, username: account.username, verified: account.verified, created: account.created, units: account.units || '' },
       linkedSignIns: linked, characters, trackers, notes, tableSeats, tables, enemyTypes, enemyPictures, fights, feedback, signins,
-      dmJournal: dm.journal, boardScenes: dm.scenes, boardStickers: dm.stickers, boardHandouts: dm.handouts, boardMaps: dm.maps, campaignPictures: dm.campaignPics || [] };
+      dmJournal: dm.journal, boardScenes: dm.scenes, boardStickers: dm.stickers, boardHandouts: dm.handouts, boardMaps: dm.maps, campaignPictures: dm.campaignPics || [],
+      patreon: patreon && patreon.linked ? { patreonUserId: patreon.patreonId, tier: patreon.tier, active: patreon.active, checked: patreon.checked } : null };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     a.download = 'dungeon-tracker-' + (account.username || 'data') + '.json'; document.body.appendChild(a); a.click(); a.remove();

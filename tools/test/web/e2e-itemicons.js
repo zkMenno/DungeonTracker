@@ -123,7 +123,9 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
   await p.waitForFunction(() => [...document.querySelectorAll('.gearfavs .itic svg use:first-child')].every(u => { try { return u.getBBox().width > 0; } catch (_) { return false; } }), null, { timeout: 10000 }).catch(() => {});
   await artIn(p);
   const q = await rows(p), fav = q.filter(x => x.fav), rod = fav.find(x => x.name === 'Rod of the Pact Keeper') || {}, bot = fav.find(x => x.name === 'Eversmoking Bottle') || {};
-  ok('Pip\'s custom Rod of the Pact Keeper is in Favourites and gifts with no icon and no broken one', !!rod.name && !rod.href && !rod.art && !rod.broken, rod);
+  // (#637, Menno 3 Dec: a custom item with no picture of its own shows the default one for its kind; D&D Beyond gives a
+  // custom item no kind, so a bag. Before #637 it had none.)
+  ok('Pip\'s custom Rod of the Pact Keeper is in Favourites and gifts with the default picture (a bag), none broken', !!rod.name && /\/item-art\/bag\.webp/.test(rod.art) && rod.zoom && !rod.broken, rod);
   ok('the pinned Eversmoking Bottle is there with its picture and D&D Beyond\'s uncommon ring', (/\/item-icons\/bottle\.svg/.test(bot.href) && bot.drawn || !!bot.art && !bot.broken) && bot.ring === 'VAR(--RR-UNCOMMON)', bot);
   const green = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--rr-uncommon').trim());
   ok('its name is in the uncommon colour (green, mixed for the page)', bot.rar === 'uncommon' && /^rgb|color/.test(bot.col) && bot.col !== q.find(x => x.name === 'Rod of the Pact Keeper').col && green.toUpperCase() === '#1FC219', { bot, green });

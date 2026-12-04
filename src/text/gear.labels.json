@@ -131,7 +131,19 @@
     ],
     "showPicture": "Button label (screen readers): opens an item’s painting big",
     "closePicture": "Button label (screen readers): closes the big item painting",
-    "moveItem": "Button label (screen readers): the grip on the left of a Gear row, to drag the item to another place in its list"
+    "moveItem": "Button label (screen readers): the grip on the left of a Gear row, to drag the item to another place in its list",
+    "picHang": "Button in an item’s big picture window: puts up its own picture (custom or homebrew items)",
+    "picReplace": "The same button when the item already has its own picture",
+    "picRemove": "Button: takes the item’s own picture down (asks first)",
+    "picRemoveSure": "Question before taking an item’s own picture down",
+    "picHelpHb": "Small line under a homebrew item’s big picture, for the DM: who sees it",
+    "picHelpOwn": "Small line under a custom item’s big picture, for its player: who sees it",
+    "picBusy": "Status while an item picture uploads",
+    "picDone": "Status after an item picture went up",
+    "picGone": "Status after an item picture was taken down",
+    "picFailed": "Status when an item picture upload or removal failed without a message from the server",
+    "picChoose": "Screen-reader label of the hidden file picker for an item picture",
+    "picCancel": "Button: keeps the item’s own picture (answers picRemoveSure)"
   },
   "drop": {
     "_": [

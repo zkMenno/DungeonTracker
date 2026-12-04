@@ -160,10 +160,15 @@ module.exports = { BUILT_IN, MAX_STICKERS, MAX_OWN, MAX_SCENES, NAME, NOTES, DAT
 const undoCut = () => new Date(Date.now() - UNDO_MS).toISOString().replace("T", " ");
 // quotaOf: how much account uid may store, all its uploads together: users.storage_mb when an admin set it (#369,
 // Menno 26 Nov: 200 MB for everyone, more for friends; POST /api/admin/users/{id}/storage), else QUOTA. Go reads the
-// same (server/board_handouts.go quotaFor).
+// same (server/board_handouts.go quotaFor). An active Patreon supporter gets more on top, the rule of
+// server/patreon.go patronQuota (#647): max(base, min(base + plus_mb, cap_mb)), so nobody's space shrinks.
 function quotaOf(app, uid) {
-  try { const mb = app.findRecordById("users", uid).getInt("storage_mb"); if (mb > 0) return mb * 1024 * 1024; } catch (_) {}
-  return QUOTA;
+  let base = QUOTA;
+  try { const mb = app.findRecordById("users", uid).getInt("storage_mb"); if (mb > 0) base = mb * 1024 * 1024; } catch (_) {}
+  try {
+    const p = app.findFirstRecordByFilter("patreon_links", "user = {:u} && active = true", { u: uid });
+    return Math.max(base, Math.min(base + p.getInt("plus_mb") * 1048576, p.getInt("cap_mb") * 1048576));
+  } catch (_) { return base; }
 }
 function storedBytes(app, dm) {
   let n = 0;
@@ -175,7 +180,8 @@ function storedBytes(app, dm) {
     // (an upload or a scene load: board_maps.by) and their enemy pictures; the built-in art never counts
     "SELECT COALESCE(SUM(bytes), 0) AS n FROM board_maps WHERE by = {:d}",
     "SELECT COALESCE(SUM(bytes), 0) AS n FROM foe_pics WHERE owner = {:d}",
-    "SELECT COALESCE(SUM(bytes), 0) AS n FROM table_pics WHERE by = {:d}"]) {   // campaign pictures (#536, server/campaign_image.go)
+    "SELECT COALESCE(SUM(bytes), 0) AS n FROM table_pics WHERE by = {:d}",   // campaign pictures (#536, server/campaign_image.go)
+    "SELECT COALESCE(SUM(bytes), 0) AS n FROM item_pics WHERE by = {:d}"]) {   // item pictures (#637, server/item_image.go)
     const row = new DynamicModel({ n: 0 });
     try { app.db().newQuery(q).bind({ d: dm, cut: undoCut() }).one(row); } catch (_) { return Number.MAX_SAFE_INTEGER; }   // can't count: as full (the Go side refuses too)
     n += +row.n || 0;

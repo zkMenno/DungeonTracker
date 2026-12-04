@@ -531,6 +531,7 @@ func main() {
 	registerPortrait(app)      // only server/portrait.go writes characters.portrait
 	registerBoardMaps(app)     // map-mode board maps: private cache header (server/board_maps.go)
 	registerCampImg(app)       // a table's campaign picture: private cache header (server/campaign_image.go, #536)
+	registerItemPic(app)       // custom and homebrew items' own pictures: the same (server/item_image.go, #637)
 	registerBoardHandouts(app) // handout pictures: the same private cache header (server/board_handouts.go, #339)
 	registerFeedback(app)      // only server/feedback_shots.go writes feedback screenshots (#188)
 	registerArt(app)           // only server/art_library.go adds art library pictures (#279)
@@ -538,6 +539,7 @@ func main() {
 	registerLivePings(app)     // notes and bestiary changes ping only their own topic (server/live_pings.go, #110)
 	registerBoardLive(app)     // map board pings and drawings, live only (server/board_live.go, #343)
 	registerLinkPreviews(app)  // link preview settings and sheets: forget kept tags on a change (server/link_previews.go, #546)
+	registerPatreon(app)       // Patreon supporters: the daily membership check (server/patreon.go, #647)
 	registerRealtimeGuard(app) // live topics only for single records and the app's own pings (server/realtime_guard.go, #216)
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
@@ -587,12 +589,14 @@ func main() {
 		boardHandoutRoutes(se.Router)  // handout pictures (server/board_handouts.go, #339)
 		boardStickerRoutes(se.Router)  // the DM's own sticker pictures (server/board_stickers.go, #344)
 		campImgRoutes(se.Router)       // a table's campaign picture (server/campaign_image.go, #536)
+		itemPicRoutes(se.Router)       // custom and homebrew items' own pictures (server/item_image.go, #637)
 		foePicRoutes(se.Router)        // enemy types' own token pictures (server/foe_pics.go)
 		feedbackRoutes(se.Router)      // feedback screenshots (server/feedback_shots.go)
 		accountExportRoutes(se.Router) // the DM's board data for Download my data (server/account_export.go, #396)
 		artRoutes(se.Router)           // art library pictures (server/art_library.go, #279)
 		boardLiveRoutes(se.Router)     // map board pings and drawings (server/board_live.go, #343)
 		linkPreviewRoutes(se.Router)   // link previews set by staff (server/link_previews.go, #546)
+		patreonRoutes(se.Router)       // Patreon supporters: link, webhook, your own storage (server/patreon.go, #647)
 		clientErrorRoutes(se.Router)   // script errors from players' devices into the log (server/client_errors.go, #459)
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtHeaders", Func: securityHeaders})
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtJsGate", Func: jsGate}) // a rush waits here (server/js_gate.go)

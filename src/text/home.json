@@ -280,6 +280,26 @@
     "unameAutoNow": "Your sheet links use {name}, a name made up for you. Pick your own on the Characters tab.",
     "unameAutoGo": "Choose my username"
   },
+  "patreon": {
+    "title": "Patreon supporter",
+    "what": "Supporters on Patreon get more upload storage for maps, handouts and pictures, and a supporter badge here. Every feature stays free for everyone.",
+    "storage": "Storage: {used} of {quota} used",
+    "link": "Link Patreon",
+    "unlink": "Unlink Patreon",
+    "seePage": "<a href=\"/support\">How to support Dungeon Tracker</a>",
+    "badge": "Supporter",
+    "active": "Thank you for supporting Dungeon Tracker. Your Patreon membership adds storage while it lasts.",
+    "inactive": "Your Patreon account is linked, but Patreon shows no active membership on a supporter tier. Everything you uploaded stays; new uploads stop once you’re over the free amount.",
+    "linked": "Patreon linked.",
+    "taken": "That Patreon account is already linked to another Dungeon Tracker account.",
+    "expired": "That link took too long or was started on another account. Try Link Patreon again.",
+    "failed": "Patreon didn’t answer. Try again in a minute.",
+    "cancelled": "Linking was cancelled. Nothing changed.",
+    "unlinked": "Patreon unlinked. Your uploads stay.",
+    "unlinkAsk": "Unlink Patreon?",
+    "unlinkText": "Your supporter storage and badge go. Nothing you uploaded is deleted, but new uploads stop once you’re over the free amount.",
+    "working": "Opening Patreon…"
+  },
   "help": {
     "helpFeedback": "Help & feedback",
     "somethingBrokenConfusingOr": "Something broken, confusing or missing? It goes straight to the person who builds Dungeon Tracker. Every message gets read.",
