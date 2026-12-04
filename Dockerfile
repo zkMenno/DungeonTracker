@@ -19,6 +19,14 @@ ARG REG=
 # (Raspberry Pi 4 and earlier): build with --build-arg GOARM64=v8.0. On x86 servers it's ignored.
 ARG GOARM64=v8.2
 
+# 0. optional private modules (#651, tools/modules.js): their Go files, named for the server package. CI checks a module
+#    out into modules/ (deploy.yml); the public build has none, and then /gomods is empty.
+FROM ${REG}node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS mods
+WORKDIR /app
+COPY tools/modules.js ./tools/
+COPY modules ./modules
+RUN node tools/modules.js gocopy /gomods
+
 # 1. PocketBase v0.40.x from source (same as the official binary, plus our flags). The Go version must match server/go.mod.
 #    The tag names the patch release (#228): Go 1.27.3 or newer carries the fix for the eMudhra certificate authority
 #    compromise, which our outgoing TLS (D&D Beyond, mail) relies on; the root certificates below come from this image.
@@ -28,6 +36,7 @@ WORKDIR /src
 COPY server/go.mod server/go.sum ./
 RUN go mod download
 COPY server/*.go ./
+COPY --from=mods /gomods/ ./
 RUN CGO_ENABLED=0 GOARM64=${GOARM64} go build -trimpath -ldflags "-s -w" -o /pocketbase .
 
 # 1b. just that binary, for CI's tests (deploy.yml: --target pb-bin, exported to a folder; #34). Not in the image.
@@ -47,7 +56,8 @@ COPY packs ./packs
 COPY data ./data
 COPY web ./web
 COPY server/pb_hooks ./server/pb_hooks
-COPY tools/build.js tools/looks.js tools/text.js tools/text-placeholders.json ./tools/
+COPY modules ./modules
+COPY tools/build.js tools/looks.js tools/text.js tools/text-placeholders.json tools/modules.js ./tools/
 RUN node tools/build.js
 
 # 3. runtime: Alpine 3.24, supported until 1 June 2028 (alpinelinux.org/releases; 3.20 ran out in April 2026, #91)
