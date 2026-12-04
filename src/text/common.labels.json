@@ -125,7 +125,7 @@
       "The bar at the top of a sheet while the device is online but the server keeps failing (down, overloaded or not answering), so a tracker change or a note hasn’t been saved yet. The sheet tries again by itself after 10 s, 30 s, 60 s and then every minute; the bar goes once everything is sent. Plain words."
     ],
     "livePaused": [
-      "Text: 📶 Lots of players right now, so live updates from the table are paused…",
+      "Text: 📶 Busy right now: live updates are paused…",
       "The bar at the top of a sheet when the site holds as many live connections as it can (or the live connection has been down 15 s) while the device is online. Rolls and saves still work; other players' changes just don't arrive live. The sheet tries again by itself and the bar goes once live updates are back."
     ],
     "staleNotSaving": [

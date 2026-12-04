@@ -76,7 +76,7 @@
     "offlineChangesAreKept": "📴 You’ve wandered off the map. Changes stay on this device until you’re back.",
     "slowShowingSaved": "📶 Weak connection: showing the copy saved on this device",
     "serverNotSaving": "📶 The server isn’t answering, so this sheet isn’t saving yet. Changes stay on this device and are sent once it’s back.",
-    "livePaused": "📶 Lots of players right now, so live updates from the table are paused. They come back by themselves; your sheet still saves.",
+    "livePaused": "📶 Busy right now: live updates are paused and come back by themselves.",
     "staleNotSaving": "This sheet is out of date and isn’t saving. Reload to keep saving.",
     "staleReload": "Reload",
     "signInToSave": "🔑 You’re signed out, so this sheet isn’t saving. Your changes stay on this device until you sign in again.",
