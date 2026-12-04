@@ -372,6 +372,7 @@ fs.writeFileSync(out+'/web/cms-config.yml', TEXT.cmsConfig(TEXTS, USED));
 // dist/text-used.json (not served): which keys the build used and as what markup, and the JavaScript files it filled,
 // for tools/test/text-check.js (a key no code uses fails there, so the editor never shows a text that does nothing).
 fs.writeFileSync(out+'/text-used.json', JSON.stringify({ used: Object.fromEntries([...USED].map(([k, v]) => [k, [...v].sort()])), js: [...FILLED].sort() }, null, 1) + '\n');
+require('./modules.js').build({ out });   // optional private modules (#651, tools/modules.js); none in the public build
 minifyWeb(out + '/web');
 stamp(out + '/web');
 precompress(out + '/web');
