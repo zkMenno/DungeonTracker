@@ -117,7 +117,8 @@ const BUSY = JSON.stringify({ status: 429, message: 'Lots of players at the tabl
   const back2 = await watch.until(h2, () => window.SHEET.pb.realtime.isConnected, null, 45000);
   ok('…once there is room, live updates come back by themselves', back2, { connects: h2.connects, secs: Math.round((Date.now() - opened) / 1000) });
   const r6 = await check(a);
-  ok('…the other player\'s next roll arrives live, once', await watch.until(h2, id => SR.feed.filter(e => e.id === id).length === 1, r6.srv && r6.srv.id, 10000));
+  ok('…the other player\'s next roll arrives live, once', r6.srv && r6.srv.shared && await watch.until(h2, id => SR.feed.filter(e => e.id === id).length === 1, r6.srv && r6.srv.id, 10000),
+    { srv: r6.srv, seen: await h2.evaluate(id => SR.feed.filter(e => e.id === id).length, r6.srv && r6.srv.id), live: await h2.evaluate(() => window.SHEET.pb.realtime.isConnected) });
   ok('…the paused line is gone', await watch.until(h2, () => { const e = document.querySelector('.offline'); return !e || e.hidden; }, null, 6000),
     { line: await line(), live: await h2.evaluate(() => window.SHEET.pb.realtime.isConnected) });
   ok('…no topic listened to twice', (await doubles(h2)).length === 0, await doubles(h2));
