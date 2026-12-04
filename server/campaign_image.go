@@ -110,27 +110,47 @@ func uploadCampImg(e *core.RequestEvent) error {
 	if _, err := mapTable(e, tableId); err != nil {
 		return err
 	}
-	if used, err := handoutBytes(e.App, e.Auth.Id); err == nil && used >= quotaFor(e.App, e.Auth.Id) {
+	big, small, err := takePicture(e, makeCampImg)
+	if err != nil {
+		return err
+	}
+	r, err := setCampImg(e, tableId, big, small)
+	switch {
+	case errors.Is(err, errNotYours):
+		return e.NotFoundError("", nil) // no longer the DM-like while it was being made
+	case errors.Is(err, errHandoutQuota):
 		return e.BadRequestError(serverTexts["handoutQuota"], nil)
+	case err != nil:
+		return e.InternalServerError("", err)
+	}
+	return e.JSON(http.StatusOK, map[string]any{"id": r.Id, "file": r.GetString("file"), "small": r.GetString("small")})
+}
+
+// takePicture: one picture upload, made into its two stored JPEGs by mk; a refusal is the error to return as it is.
+// The uploader's storage, the per-address rate and line, the whole body before a working slot (#227), a read deadline
+// for a slow line, then the single decoding slot. Shared by the campaign picture and the item pictures (item_image.go).
+func takePicture(e *core.RequestEvent, mk func([]byte) ([]byte, []byte, error)) (big, small []byte, _ error) {
+	if used, err := handoutBytes(e.App, e.Auth.Id); err == nil && used >= quotaFor(e.App, e.Auth.Id) {
+		return nil, nil, e.BadRequestError(serverTexts["handoutQuota"], nil)
 	}
 	if !rateOK("map:"+lineKeys(e.Auth.Id, e.RealIP())[1], time.Now()) {
-		return e.Error(http.StatusTooManyRequests, serverTexts["portraitBusy"], nil)
+		return nil, nil, e.Error(http.StatusTooManyRequests, serverTexts["portraitBusy"], nil)
 	}
 	leave, ok := joinLine(e.Auth.Id, e.RealIP())
 	if !ok {
-		return e.Error(http.StatusTooManyRequests, serverTexts["portraitBusy"], nil)
+		return nil, nil, e.Error(http.StatusTooManyRequests, serverTexts["portraitBusy"], nil)
 	}
 	defer leave()
 	done, err := bodyFirst(e, bigReadBy) // the whole body before a place in the line (#227)
 	defer done()
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	select {
 	case portraitLine <- struct{}{}:
 		defer func() { <-portraitLine }()
 	default:
-		return e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
+		return nil, nil, e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
 	}
 	rc := http.NewResponseController(e.Response)
 	_ = rc.SetReadDeadline(time.Now().Add(bigReadBy))
@@ -143,43 +163,33 @@ func uploadCampImg(e *core.RequestEvent) error {
 	case err != nil || len(src) == 0:
 		err = errNoUpload
 	}
-	var big, small []byte
 	if err == nil {
 		ctx, cancel := context.WithTimeout(e.Request.Context(), 20*time.Second)
 		defer cancel()
 		select {
 		case portraitSlot <- struct{}{}:
 		case <-ctx.Done():
-			return e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
+			return nil, nil, e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
 		}
 		big, small, err = func() ([]byte, []byte, error) {
 			defer func() { <-portraitSlot }()
-			return makeCampImg(src)
+			return mk(src)
 		}()
 		src = nil
 	}
 	switch {
 	case errors.Is(err, errUploadTooBig):
-		return e.Error(http.StatusRequestEntityTooLarge, serverTexts["foePicTooBig"], nil)
+		return nil, nil, e.Error(http.StatusRequestEntityTooLarge, serverTexts["foePicTooBig"], nil)
 	case errors.Is(err, errNoUpload):
-		return e.BadRequestError(serverTexts["portraitNoFile"], nil)
+		return nil, nil, e.BadRequestError(serverTexts["portraitNoFile"], nil)
 	case errors.Is(err, errPortraitType):
-		return e.BadRequestError(serverTexts["portraitType"], nil)
+		return nil, nil, e.BadRequestError(serverTexts["portraitType"], nil)
 	case errors.Is(err, errPortraitBig):
-		return e.BadRequestError(serverTexts["portraitPixels"], nil)
+		return nil, nil, e.BadRequestError(serverTexts["portraitPixels"], nil)
 	case err != nil:
-		return e.InternalServerError("", err)
+		return nil, nil, e.InternalServerError("", err)
 	}
-	r, err := setCampImg(e, tableId, big, small)
-	switch {
-	case errors.Is(err, errNotYours):
-		return e.NotFoundError("", nil) // no longer the DM-like while it was being made
-	case errors.Is(err, errHandoutQuota):
-		return e.BadRequestError(serverTexts["handoutQuota"], nil)
-	case err != nil:
-		return e.InternalServerError("", err)
-	}
-	return e.JSON(http.StatusOK, map[string]any{"id": r.Id, "file": r.GetString("file"), "small": r.GetString("small")})
+	return big, small, nil
 }
 
 // dropCampImg: DELETE /api/board/map/campimg/{table}. Anyone but the DM-like gets the same 404 as a missing table.

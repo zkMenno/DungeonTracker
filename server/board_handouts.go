@@ -110,6 +110,7 @@ func handoutBytes(app core.App, dm string) (int64, error) {
 		"SELECT COALESCE(SUM(bytes), 0) AS n FROM board_maps WHERE by = {:d}",
 		"SELECT COALESCE(SUM(bytes), 0) AS n FROM foe_pics WHERE owner = {:d}",
 		"SELECT COALESCE(SUM(bytes), 0) AS n FROM table_pics WHERE by = {:d}", // campaign pictures (#536)
+		"SELECT COALESCE(SUM(bytes), 0) AS n FROM item_pics WHERE by = {:d}",  // item pictures (#637)
 	} {
 		var row struct {
 			N int64 `db:"n"`

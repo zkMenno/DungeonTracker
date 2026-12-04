@@ -175,7 +175,8 @@ function storedBytes(app, dm) {
     // (an upload or a scene load: board_maps.by) and their enemy pictures; the built-in art never counts
     "SELECT COALESCE(SUM(bytes), 0) AS n FROM board_maps WHERE by = {:d}",
     "SELECT COALESCE(SUM(bytes), 0) AS n FROM foe_pics WHERE owner = {:d}",
-    "SELECT COALESCE(SUM(bytes), 0) AS n FROM table_pics WHERE by = {:d}"]) {   // campaign pictures (#536, server/campaign_image.go)
+    "SELECT COALESCE(SUM(bytes), 0) AS n FROM table_pics WHERE by = {:d}",   // campaign pictures (#536, server/campaign_image.go)
+    "SELECT COALESCE(SUM(bytes), 0) AS n FROM item_pics WHERE by = {:d}"]) {   // item pictures (#637, server/item_image.go)
     const row = new DynamicModel({ n: 0 });
     try { app.db().newQuery(q).bind({ d: dm, cut: undoCut() }).one(row); } catch (_) { return Number.MAX_SAFE_INTEGER; }   // can't count: as full (the Go side refuses too)
     n += +row.n || 0;
