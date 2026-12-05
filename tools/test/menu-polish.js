@@ -29,10 +29,10 @@ withBrowser(async browser => {
   const at = re => foot.search(re);
   // #323 (Menno, 20 Nov): two tiers, the personal band (made with, then the coffee) and the small print (the links,
   // the beta line, the Wizards notice last). Changed from #198's one column on purpose.
-  const order = [at(/class="foot-band"/), at(/github\.com\/zkMenno/), at(/class="btn coffee"/), at(/class="foot-small"/), at(/data-feedback="bug"/), at(/class="betatag"/), at(/class="foot-wotc"/)];
-  check('footer order: the band (made with, the coffee), then the small print (the links, public beta, the Wizards notice)', order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), order);
-  const band = (foot.match(/<div class="foot-band">[\s\S]*?<\/div>/) || [''])[0];
-  check('the band holds only the made with line and the coffee; the small print is outside it', /zkMenno/.test(band) && /btn coffee/.test(band) && !/foot-wotc|betatag|data-feedback/.test(band), band.length);
-  const made = ((foot.match(/<a [^>]*zkMenno[^>]*>([^<]*)<\/a>/) || [])[1] || '').replace(/\u00a0/g, ' ');   // (the build keeps the last two words together)
-  check('"Made with 🎲 by a fellow player" is one link', made === 'Made with 🎲 by a fellow player', made);
+  const order = [at(/class="foot-band"/), at(/class="foot-made"/), at(/x\.com\/zkMenno/), at(/linkedin\.com\/in\/mennovg/), at(/github\.com\/zkMenno/), at(/class="btn coffee"/), at(/class="foot-small"/), at(/data-feedback="bug"/), at(/class="betatag"/), at(/class="foot-wotc"/)];
+  check('footer order: the band (made with + social icons, the coffee), then the small print (the links, public beta, the Wizards notice)', order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), order);
+  const band = foot.split('<div class="foot-small">')[0] || '';
+  check('the band holds only the made with line, social icons and the coffee; the small print is outside it', /x\.com\/zkMenno/.test(band) && /linkedin\.com\/in\/mennovg/.test(band) && /github\.com\/zkMenno/.test(band) && /btn coffee/.test(band) && !/foot-wotc|betatag|data-feedback/.test(band), band.length);
+  const made = ((foot.match(/<p class="foot-made">([^<]*)<\/p>/) || [])[1] || '').replace(/\u00a0/g, ' ');   // (the build keeps the last two words together)
+  check('"Made with 🎲 by Menno" sits above the social icons', made === 'Made with 🎲 by Menno', made);
 });

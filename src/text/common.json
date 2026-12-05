@@ -113,8 +113,13 @@
     "support": "Support Dungeon Tracker"
   },
   "footer": {
-    "madeBy": "Made with 🎲 by a fellow player",
-    "madeByUrl": "https://github.com/zkMenno",
+    "madeBy": "Made with 🎲 by Menno",
+    "xUrl": "https://x.com/zkMenno",
+    "xLabel": "Menno on X",
+    "linkedinUrl": "https://www.linkedin.com/in/mennovg/",
+    "linkedinLabel": "Menno on LinkedIn",
+    "githubUrl": "https://github.com/zkMenno",
+    "githubLabel": "Menno on GitHub",
     "supportFree": "Free, no ads.",
     "supportWhy": "A coffee keeps the server running.",
     "coffee": "☕ Buy me a coffee",

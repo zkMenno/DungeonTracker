@@ -499,14 +499,17 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 .foot p{margin:0}
 .foot-band{width:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:16px;padding:20px 16px;
   background:var(--raised);border:1px solid var(--line);border-radius:var(--r,14px);color:var(--ink);min-width:0}
+.foot-who{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}
 .foot-made{text-wrap:balance;overflow-wrap:anywhere}
-/* one unbroken underline under the whole line: icons.js swaps the 🎲 for an inline-block icon, which a text underline
-   skips, so the line is drawn as a background instead (2 px on hover, like the other links) */
-footer.foot .foot-made a:not(.btn):not([class*="card"]){text-decoration:none;padding-bottom:2px;
-  background:linear-gradient(currentColor,currentColor) 0 100%/100% 1px no-repeat}
+.foot-social{display:flex;align-items:center;justify-content:center;gap:4px}
+footer.foot .foot-social a:not(.btn):not([class*="card"]){display:inline-flex;align-items:center;justify-content:center;
+  width:44px;height:44px;margin:-10px 0;border-radius:10px;color:var(--muted);text-decoration:none;
+  transition:color .15s ease,transform var(--t-press) var(--ease-out)}
 @media (hover:hover) and (pointer:fine){
-footer.foot .foot-made a:not(.btn):not([class*="card"]):hover{background-size:100% 2px}
+footer.foot .foot-social a:not(.btn):not([class*="card"]):hover{color:var(--ink)}
 }
+footer.foot .foot-social a:not(.btn):not([class*="card"]):active{transform:scale(.97);opacity:.7}
+.foot-social svg{display:block;width:20px;height:20px}
 .foot-support{display:flex;flex-direction:column;align-items:center;gap:12px;text-wrap:balance}
 .foot-why>span{display:block}   /* phone: "Free, no ads." on its own line, the coffee line whole below it */
 .foot .btn.coffee{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;box-sizing:border-box;padding:10px 20px;line-height:1.2;text-decoration:none;
@@ -518,6 +521,8 @@ footer.foot .foot-made a:not(.btn):not([class*="card"]):hover{background-size:10
 .foot .btn.coffee:active{transform:scale(.97)}
 @media (min-width:640px){
 .foot-band{flex-direction:row;justify-content:space-between;text-align:left;padding:20px 24px;gap:16px 24px}
+.foot-who{align-items:flex-start}
+.foot-social{justify-content:flex-start;margin-left:-12px}
 .foot-support{flex-direction:row;gap:12px 16px;text-align:right}
 .foot-why>span{display:inline}
 .foot .btn.coffee{min-width:0}
