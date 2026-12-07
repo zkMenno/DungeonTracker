@@ -19,9 +19,9 @@
 @media (max-width:520px) and (max-height:700px){
 .hero-text{display:flex;flex-direction:column} .hero-text > .perks{order:1} .hero-text > .quicklink{order:2}
 }
-.cta-row{display:grid;justify-items:start;gap:8px;margin-bottom:24px}
+.cta-row{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;margin-bottom:24px}
 @media (max-width:520px){
-.cta-row{justify-items:stretch;text-align:center}
+.cta-row{flex-direction:column;align-items:stretch;gap:8px;text-align:center}
 }
 /* the proof line above the gold button (facts only), and the promise under every gold button (.risk) */
 .proof{margin:0 0 16px;color:color-mix(in srgb,var(--muted) 80%,var(--ink));font-size:var(--read);line-height:1.5;max-width:680px;text-wrap:balance}
@@ -369,7 +369,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .faqmore{text-align:center;color:var(--muted);margin:20px 0 0}
 .faqmore a{color:var(--brass)}
 .herotry{margin:0;font-size:var(--read)}
-.herotry a{color:var(--ink);text-decoration-color:var(--brass);font-weight:700;display:inline-block;padding:10px 0;min-height:44px;box-sizing:border-box}
+.herotry a{color:var(--ink);text-decoration-color:var(--brass);font-weight:700;display:inline-flex;align-items:center;padding:10px 0;min-height:44px;box-sizing:border-box}
 /* ── Top bar ☰ menu on the signed-in pages (topMenu in index.js): the sheet's ☰ button and menu rows ─────── */
 .tmbox .mico{flex:none;width:34px;text-align:center;font-size:1.25rem;line-height:1;color:var(--brass)}
 /* ── Drop-downs: the open list in the look's colours ───────────────────────────────────────────────────────────

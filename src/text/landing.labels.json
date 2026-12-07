@@ -22,7 +22,7 @@
     ],
     "tryAsk": "Under the six features, above the dice: the line before the try-out button",
     "tryButton": "Under the six features, above the dice: the try-out button",
-    "tryLink": "Link under the big button: open the sample characters"
+    "tryLink": "Link beside the big button (below it on phones): open the sample characters"
   },
   "cta": {
     "_": [
