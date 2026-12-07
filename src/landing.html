@@ -7,10 +7,6 @@
 <section id="landing" class="landing" role="main" hidden>
   <div class="hero">
     <div class="hero-text">
-      <!-- the primary (stacked) logo, then the tagline in Alegreya italic (Menno, 9 Nov); the eyebrow under them. The big
-           logo wears the "doubloon foil" (Menno, 10 Nov: option A): a coin-like sheen on the d20 and "Tracker", from the
-           --logo-hi / --logo / --logo-lo colours in web/home.css (the top bar's logo, icons and email logo wear it too) -->
-      <p class="hero-logo"><svg class="hero-d20" aria-hidden="true" viewBox="0 0 100 100"><defs><linearGradient id="foil" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" class="f-hi"/><stop offset=".42" class="f-mid"/><stop offset=".55" class="f-lo"/><stop offset=".72" class="f-mid"/><stop offset="1" class="f-hi"/></linearGradient></defs><g fill="none" stroke="url(#foil)" stroke-width="3.2" stroke-linejoin="round"><polygon points="50,4 91,27 91,73 50,96 9,73 9,27"/><polygon points="50,25 74,66 26,66"/><path d="M50 4 50 25M9 27 50 25 91 27M9 27 26 66M91 27 74 66M9 73 26 66M91 73 74 66M50 96 26 66M50 96 74 66"/></g></svg><!--WORDMARK--></p>
       <h1 class="hero-title">{{landing.hero.title}}</h1>
       <p class="eyebrow">{{landing.hero.eyebrow}}</p>
       <p class="lede">{{landing.hero.lede}}</p>
@@ -41,18 +37,20 @@
     </div>
     <div class="hero-art" aria-hidden="true">
       <svg class="d20-big" viewBox="0 0 100 100"><use href="#d20"/></svg>
+      <img class="hero-pc hero-pc-l" src="/media/party/paladin.webp" alt="" decoding="async" draggable="false">
       <div class="phone"><video class="herovid" muted loop playsinline preload="none" width="544" height="910" poster="/media/crit-attack.webp">
         <source src="/media/crit-attack.mp4" type="video/mp4"></video></div>
+      <img class="hero-pc hero-pc-r" src="/media/party/artificer.webp" alt="" decoding="async" draggable="false">
     </div>
   </div>
 
-  <!-- the party: five example characters (Menno's Midjourney art, backgrounds cut out), standing shoulder to shoulder -->
+  <!-- the party: five example characters (Gemini painterly art, backgrounds cut out), standing shoulder to shoulder -->
   <div class="party">
-    <figure class="pc pc-wizard reveal" tabindex="0"><img src="/media/party/wizard.webp?v=3" alt="{{attr:landing.party.wizardAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.wizardSpecies}}</span><span class="bt">{{landing.party.wizardClass}}</span>{{landing.party.wizardSub}}</figcaption></figure>
-    <figure class="pc pc-bard reveal" tabindex="0"><img src="/media/party/bard.webp" alt="{{attr:landing.party.bardAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.bardSpecies}}</span><span class="bt">{{landing.party.bardClass}}</span>{{landing.party.bardSub}}</figcaption></figure>
-    <figure class="pc pc-barbarian reveal" tabindex="0"><img src="/media/party/barbarian.webp" alt="{{attr:landing.party.barbarianAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.barbarianSpecies}}</span><span class="bt">{{landing.party.barbarianClass}}</span>{{landing.party.barbarianSub}}</figcaption></figure>
-    <figure class="pc pc-pirate reveal" tabindex="0"><img src="/media/party/pirate.webp" alt="{{attr:landing.party.pirateAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.pirateSpecies}}</span><span class="bt">{{landing.party.pirateClass}}</span>{{landing.party.pirateSub}}</figcaption></figure>
-    <figure class="pc pc-ranger reveal" tabindex="0"><img src="/media/party/ranger.webp" alt="{{attr:landing.party.rangerAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.rangerSpecies}}</span><span class="bt">{{landing.party.rangerClass}}</span>{{landing.party.rangerSub}}</figcaption></figure>
+    <figure class="pc pc-wizard reveal" tabindex="0"><img src="/media/party/wizard.webp?v=4" alt="{{attr:landing.party.wizardAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.wizardSpecies}}</span><span class="bt">{{landing.party.wizardClass}}</span>{{landing.party.wizardSub}}</figcaption></figure>
+    <figure class="pc pc-bard reveal" tabindex="0"><img src="/media/party/bard.webp?v=4" alt="{{attr:landing.party.bardAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.bardSpecies}}</span><span class="bt">{{landing.party.bardClass}}</span>{{landing.party.bardSub}}</figcaption></figure>
+    <figure class="pc pc-barbarian reveal" tabindex="0"><img src="/media/party/barbarian.webp?v=4" alt="{{attr:landing.party.barbarianAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.barbarianSpecies}}</span><span class="bt">{{landing.party.barbarianClass}}</span>{{landing.party.barbarianSub}}</figcaption></figure>
+    <figure class="pc pc-pirate reveal" tabindex="0"><img src="/media/party/pirate.webp?v=4" alt="{{attr:landing.party.pirateAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.pirateSpecies}}</span><span class="bt">{{landing.party.pirateClass}}</span>{{landing.party.pirateSub}}</figcaption></figure>
+    <figure class="pc pc-ranger reveal" tabindex="0"><img src="/media/party/ranger.webp?v=4" alt="{{attr:landing.party.rangerAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.rangerSpecies}}</span><span class="bt">{{landing.party.rangerClass}}</span>{{landing.party.rangerSub}}</figcaption></figure>
   </div>
 
   <div class="rule" aria-hidden="true"><span></span></div>
@@ -79,7 +77,6 @@
 
   <section class="dicebox reveal" aria-labelledby="dice-h">
     <div class="dice-text">
-      <p class="eyebrow">{{landing.dice.eyebrow}}</p>
       <h2 id="dice-h">{{landing.dice.title}}</h2>
       <p>{{landing.dice.textBefore}} <span id="dice-count">190</span> {{landing.dice.textAfter}}</p>
       <p>{{landing.dice.tapHint}}</p>
@@ -127,7 +124,7 @@
     <ul class="features">
       <li class="reveal"><h3><span class="ficon">👹</span>{{landing.dmtools.enemiesTitle}}</h3><p>{{landing.dmtools.enemiesText}}</p></li>
       <li class="reveal"><h3><span class="ficon">📖</span>{{landing.dmtools.bookTitle}}</h3><p>{{landing.dmtools.bookText}}</p></li>
-      <li class="reveal"><h3><span class="ficon">🐉</span>{{landing.dmtools.bossTitle}}</h3><p>{{landing.dmtools.bossText}}</p></li>
+      <li class="reveal"><h3><span class="ficon">🔥</span>{{landing.dmtools.bossTitle}}</h3><p>{{landing.dmtools.bossText}}</p></li>
     </ul>
     <p class="faqmore">{{landing.dmtools.note}}</p>
   </section>
@@ -135,7 +132,6 @@
   <!-- Questions: plain <details> rows (open and close without scripts, keyboard and screen readers included). The same
        questions go into the page as FAQPage structured data for search engines (faqData in tools/build.js). -->
   <section class="faq" aria-labelledby="faq-h">
-    <p class="eyebrow reveal">{{landing.faq.eyebrow}}</p>
     <h2 id="faq-h" class="reveal">{{landing.faq.title}}</h2>
     <div class="faqlist">
       <details class="reveal"><summary><span>{{landing.faq.freeQ}}</span><span class="faqchev" aria-hidden="true"></span></summary><p>{{landing.faq.freeA}}</p></details>
