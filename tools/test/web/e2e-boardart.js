@@ -70,7 +70,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
 
   // ── Ground: Maps › a tile covers the grid as a map ──
   await watch.tool(db, '#bmapsbtn'); await db.waitForSelector('[data-act="ground"]');
-  ok('Maps lists 30 ground tiles', await db.$$eval('[data-act="ground"]', e => e.length) === 30);
+  ok('Maps lists 50 ground tiles', await db.$$eval('[data-act="ground"]', e => e.length) === 50);
   await db.screenshot({ path: path.join(OUT, 'boardart-ground-panel-1280.png') });
   await db.click('[data-act="ground"][data-id="tile-grass"]');
   const laid = await watch.until(db, () => { const i = document.querySelector('#bmaps img'); return i && i.complete && i.naturalWidth > 0; }, null, 30000);

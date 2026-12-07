@@ -15,7 +15,7 @@
   const own = (o, k) => o && typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : '';
   const ok = id => typeof id === 'string' && /^[a-z0-9-]{1,40}$/.test(id);
   window.FOE_ICONS = loaded => {
-    let mi = null, miWait = null, ni = null, niWait = null, art = null, artWait = null;
+    let mi = null, miWait = null, ni = null, niWait = null, art = null, artWait = null, nart = null, nartWait = null;
     const index = (path, empty, set) => fetch(withV(path)).then(r => r.ok ? r.json() : null).catch(() => null).then(j => { set(j, empty); loaded(); });
     function monsterIcon(id){
       if (!ok(id)) return null;
@@ -37,6 +37,12 @@
         .then(j => { art = j && Array.isArray(j.ids) ? { v: String(j.v || ''), ids: new Set(j.ids) } : { v: '', ids: new Set() }; loaded(); }); return ''; }
       return art.ids.has(id) ? '/art/tokens/enemies/' + id + '.webp?v=' + encodeURIComponent(art.v) : '';
     }
-    return { monsterIcon, npcIcon, monsterArt };
+    function npcArt(role){
+      if (!ok(role)) return '';
+      if (!nart) { if (!nartWait) nartWait = fetch('/art/tokens/npcs/index.json').then(r => r.ok ? r.json() : null).catch(() => null)
+        .then(j => { nart = j && Array.isArray(j.ids) ? { v: String(j.v || ''), ids: new Set(j.ids) } : { v: '', ids: new Set() }; loaded(); }); return ''; }
+      return nart.ids.has(role) ? '/art/tokens/npcs/' + role + '.webp?v=' + encodeURIComponent(nart.v) : '';
+    }
+    return { monsterIcon, npcIcon, monsterArt, npcArt };
   };
 })();
