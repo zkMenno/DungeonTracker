@@ -68,7 +68,6 @@
 .perks li{position:relative;padding-left:32px}
 .perks li::before{content:"";position:absolute;left:0;top:.2em;width:18px;height:18px;background:var(--brass);opacity:.9;
   clip-path:polygon(50% 3%,93% 27%,93% 73%,50% 97%,7% 73%,7% 27%)}
-.tryrow-usp{justify-content:center;margin:4px auto 32px}
 /* ── Front page motion: drifting dice, spinning hero d20, CTA glint, reveal on scroll (web/home-anim.js) ─── */
 .hero-text,.hero-art{position:relative;z-index:1}
 @media (prefers-reduced-motion:no-preference){
@@ -305,11 +304,15 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 @media (prefers-reduced-motion:reduce){
 .landing > .stickycta,.landing > .stickycta.on{transition:none}
 }
-/* ── Try a sample character: a quiet link under the hero buttons, and the picker dialog ────────────────── */
-/* cards: emoji beside name + class, race and level under it, no gold side stripe; the × spins like the app's */
-.tryrow{margin:12px 0 16px;color:var(--muted);font-size:var(--read);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+/* ── Try a sample character: standalone band under the features, above the tagline ───────────────────────── */
+.tryrow{margin:8px auto 64px;color:var(--ink);font-size:1.5rem;font-weight:600;line-height:1.3;display:flex;align-items:center;justify-content:center;gap:16px 22px;flex-wrap:wrap;text-align:center;text-wrap:balance}
+.tryrow .btn.trybtn{font-size:1.25rem;font-weight:700;padding:14px 28px;min-height:52px;border-color:var(--brass);background:color-mix(in srgb,var(--brass) 11%,var(--surface));box-shadow:0 6px 24px color-mix(in srgb,var(--brass) 18%,transparent)}
+@media (hover:hover) and (pointer:fine){
+.tryrow .btn.trybtn:hover{background:color-mix(in srgb,var(--brass) 20%,var(--surface));box-shadow:0 8px 28px color-mix(in srgb,var(--brass) 30%,transparent)}
+}
 @media (max-width:520px){
-.tryrow{justify-content:center;text-align:center}
+.tryrow{margin:4px auto 48px;font-size:1.3125rem;gap:14px;flex-direction:column}
+.tryrow .btn.trybtn{font-size:1.125rem;padding:14px 24px;width:100%;max-width:320px}
 }
 /* ── Big sentence: the page's promise on its own band (src/landing.html .tagline) ──────────────────────── */
 /* In the display font, centred, as wide as the hero's headline. web/home-anim.js wraps each word in .tw and each letter
