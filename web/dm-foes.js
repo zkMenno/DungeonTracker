@@ -99,6 +99,7 @@
   const monsterIcon = FI.monsterIcon, npcIcon = ty => ty && ty.role ? FI.npcIcon(ty.role, ty.sp, ty.age) : null;
   const artBad = new Set();
   const foeArt = id => !id || artBad.has(id) ? '' : FI.monsterArt(id);
+  const npcArt = r => !r || artBad.has('n:' + r) ? '' : FI.npcArt(r);
   // a repaint that keeps the cursor in the book's search box: there, only the results are drawn again
   let artTimer = 0;
   function artRedraw(){
@@ -108,10 +109,12 @@
   }
   const bookId = ty => { const m = /^20(?:14|24):([a-z0-9]+(?:-[a-z0-9]+){0,7})$/.exec(ty && typeof ty.src === 'string' ? ty.src : ''); return m && m[1].length <= 40 ? m[1] : ''; };
   // what an enemy's token shows on the board (server/pb_hooks/board_utils.js lookOf, npcOf, monsterOf), small, for the DM's rows:
-  // the DM's chosen look, else an NPC's role icon, else its painted token (#537), else its own icon, else its creature type's;
+  // the DM's chosen look, else a painted NPC or monster token (#537), else its own SVG icon, else its creature type's;
   // '' for "initial only" or nothing known
   function lookSvg(ty){
     if (!ty || ty.look === 'none') return '';
+    const nRole = !ty.look && ty.role ? ty.role : '', nArt = npcArt(nRole);
+    if (nArt) return '<img class="foeic foeart" alt="" loading="lazy" decoding="async" data-art="n:' + esc(nRole) + '" src="' + esc(nArt) + '">';
     const id = ty.look || ty.role ? '' : bookId(ty), art = foeArt(id);
     if (art) return '<img class="foeic foeart" alt="" loading="lazy" decoding="async" data-art="' + esc(id) + '" src="' + esc(art) + '">';
     const mic = ty.look ? null : npcIcon(ty) || monsterIcon(bookId(ty)), k = ty.look || lookFromKind(ty.kind);   // an NPC's role icon first (#332)
