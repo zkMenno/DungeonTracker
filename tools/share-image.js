@@ -22,13 +22,12 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><link rel="styles
     radial-gradient(ellipse 54% 72% at 75% 52%,rgba(226,176,74,.25),transparent 72%),
     radial-gradient(ellipse 52% 50% at 8% 6%,rgba(114,180,207,.16),transparent 70%),#0C141C}
   .big{position:absolute;width:480px;height:480px;left:-110px;bottom:-150px;color:#E2B04A;opacity:.07;transform:rotate(-14deg)}
-  .left{position:absolute;left:52px;top:0;bottom:24px;width:470px;display:flex;flex-direction:column;justify-content:center;gap:22px;z-index:4}
-  .brand{display:flex;align-items:center;gap:18px;font-family:"Alegreya SC",serif;font-size:56px}
-  .brand svg{width:98px;height:98px;color:#E2B04A;transform:rotate(-18deg);flex:none}
+  .left{position:absolute;left:50px;top:0;bottom:20px;width:450px;display:flex;flex-direction:column;justify-content:center;gap:26px;z-index:4}
+  .brand{display:flex;align-items:center;gap:18px;font-family:"Alegreya SC",serif;font-size:60px}
+  .brand svg{width:104px;height:104px;color:#E2B04A;transform:rotate(-18deg);flex:none}
   .wm{display:flex;flex-direction:column;align-items:flex-end;line-height:.92;white-space:nowrap}
   .wm b{font-weight:700;color:#EDE3CC} .wm i{font-weight:500;color:#E2B04A;background:linear-gradient(165deg,#F8DE98 0,#EFC96F 30%,#D9A643 52%,#EFC96F 74%,#F8DE98 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;padding-right:.08em}
-  h1{margin:6px 0 0;font-family:"Alegreya",serif;font-style:italic;font-weight:500;font-size:46px;line-height:1.12;color:#F5EBD6;text-wrap:balance}
-  .sub{margin:0;font-family:"Alegreya",serif;font-size:25px;line-height:1.34;color:#CFC0A2;max-width:390px}
+  h1{margin:0;font-family:"Alegreya",serif;font-style:italic;font-weight:500;font-size:47px;line-height:1.14;color:#F5EBD6;text-wrap:balance}
   .right{position:absolute;right:0;top:0;bottom:0;width:680px}
   .phone{position:absolute;right:186px;top:38px;width:278px;height:556px;border-radius:32px;padding:7px;box-sizing:border-box;z-index:3;
     background:#192431;border:2px solid rgba(226,176,74,.48);
@@ -43,7 +42,6 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><link rel="styles
   <div class="left">
     <div class="brand">${D20F}<span class="wm"><b>${esc(common.pages.brand.split(' ')[0])}</b><i>${esc(common.pages.brand.split(' ').slice(1).join(' '))}</i></span></div>
     <h1>Improved UX for your D&amp;D Beyond character.</h1>
-    <p class="sub">One-tap rolls, rules explained, and a table map. Free and open-source.</p>
   </div>
   <div class="right">
     <img class="pc pc-b" src="/media/party/barbarian.webp">
