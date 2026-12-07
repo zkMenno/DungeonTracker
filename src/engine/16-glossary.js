@@ -90,7 +90,21 @@ const G = Object.assign({}, ruleTips(), PACK_G, abilityTips(), skillTips(), PROF
 // the pack's own terms (an item's entry there, like Henry's Oil, stays that item's tooltip on the Gear tab, §11 itemTips)
 const G_PACK = new Set(Object.keys(PACK_G));
 // every spell on the sheet: "3rd-level Evocation · Sorcerer" and its spell text
-(DATA.spells||[]).forEach(sp => { if (!G[sp.name]) G[sp.name] = [(sp.level ? ORD(sp.level)+'-level ' : '')+(sp.school||'')+(sp.level ? '' : ' cantrip')+(sp.from && !/^(class|race|feat|item|background)$/.test(sp.from) ? ', from '+[sp.from].concat(sp.alsoFrom||[]).join(' / ') : ''), spellTip(sp)]; });
+const SPELL_TIPS = new Set();
+let SPART = null, SPART_W = null;
+function loadSpellArt(){
+  if (SPART || SPART_W || typeof fetch !== 'function') return SPART_W;
+  return SPART_W = fetch('/art/tokens/spells/index.json').then(r => r.ok ? r.json() : null).catch(() => null)
+    .then(j => { SPART = j && Array.isArray(j.ids) ? { v: String(j.v || ''), ids: new Set(j.ids) } : { v: '', ids: new Set() }; });
+}
+function spellArtOf(term){
+  const slug = typeof term === 'string' ? term.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : '';
+  if (!slug) return '';
+  if (!SPART) { loadSpellArt(); return ''; }
+  return SPART.ids.has(slug) ? '/art/tokens/spells/' + slug + '.webp?v=' + encodeURIComponent(SPART.v) : '';
+}
+(DATA.spells||[]).forEach(sp => { SPELL_TIPS.add(sp.name); if (!G[sp.name]) G[sp.name] = [(sp.level ? ORD(sp.level)+'-level ' : '')+(sp.school||'')+(sp.level ? '' : ' cantrip')+(sp.from && !/^(class|race|feat|item|background)$/.test(sp.from) ? ', from '+[sp.from].concat(sp.alsoFrom||[]).join(' / ') : ''), spellTip(sp)]; });
+if (SPELL_TIPS.size) loadSpellArt();
 // the header tiles (Armour, Speed, Initiative) open these in their drawers; a pack may write richer ones (coreTips(); force:
 // written again from the new D, glossRefresh below)
 function coreTips(force){
@@ -410,9 +424,8 @@ function toggleTip(el){
   // a tip written for one roll card (data-tip: the advantage dice, a rider row; CARD_G above) opens its own entry
   const item = el.dataset.item ? ITEM_G.get(el.dataset.term) : null, card = el.dataset.tip ? CARD_G.get(el.dataset.tip) : null, g = card || item || G[el.dataset.term]; if (!g) return;
   // a dialog (not a tooltip: it holds buttons), named by its term
-  // an item's painted token at the top (#506, §11 itemArtOf), once the item index is in (the Gear tab loads it; opened
-  // from elsewhere first, this tap starts the load and the next one shows it): never a box that grows after placing
-  const term = el.dataset.term, art = !card && (item || ITEM_TIPS.has(term)) ? (ITIC ? itemArtOf(term) : (loadItemIcons(), '')) : '';
+  // an item's or spell's painted token at the top (#506, §11 itemArtOf; /art/tokens/spells/), once its index is in: never a box that grows after placing
+  const term = el.dataset.term, art = !card && (item || ITEM_TIPS.has(term)) ? (ITIC ? itemArtOf(term) : (loadItemIcons(), '')) : (!card && !item && SPELL_TIPS.has(term) ? spellArtOf(term) : '');
   const b = document.createElement('div'); b.id = 'bubble'; b.className = 'bubble'; b.setAttribute('role','dialog'); b.setAttribute('aria-label', el.dataset.term);
   const kb = !!(el.matches && el.matches(':focus-visible'));
   b.innerHTML = '<button type="button" class="bclose" data-act="tipclose" aria-label="{{attr:glossary.bubble.close}}"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div class="bscroll">'+(art ? '<img class="btok" src="'+esc(art)+'" alt="" width="64" height="64" decoding="async">' : '')+'<div class="bk">'+esc((!item && !card && srcTag(el.dataset.term)) || g[0])+'</div><div class="bt'+(g[4]?' hassub':'')+'"><span>'+esc(el.dataset.term)+'</span>'+(g[4]?'<span class="bsub">'+esc(g[4])+'</span>':'')+'</div><div class="bx">'+fmtTip(g[1])+'</div></div>'
