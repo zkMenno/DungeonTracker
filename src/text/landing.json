@@ -51,15 +51,15 @@
     "rollTitle": "Every roll, one tap",
     "rollText": "Bonuses added up for every attack, save and spell. Roll 3D dice or use your own.",
     "rulesTitle": "Every rule explained",
-    "rulesText": "Tap any item, action, spell or ability for a clear explanation, right where you play.",
+    "rulesText": "Tap any item, action, spell or ability for a clear rules explanation.",
     "trackTitle": "Track as you play",
-    "trackText": "HP, spell slots, class uses and concentration. Rests reset what they should.",
+    "trackText": "HP, spell slots, class uses and concentration, all reset on a rest.",
     "notesTitle": "Notes and a party log",
     "notesText": "Your own session notes, plus a running log shared with your party.",
     "combosTitle": "Explore combos",
     "combosText": "See which of your (bonus) actions and spells work well together.",
-    "dmTitle": "Run the table, monsters included",
-    "dmText": "For the DM: live party rolls, automatic turn order, and enemies ready from the SRD monster book."
+    "dmTitle": "Run the table",
+    "dmText": "Live party rolls, automatic turn order and SRD monsters for the DM."
   },
   "dice": {
     "theme": "Theme:",
