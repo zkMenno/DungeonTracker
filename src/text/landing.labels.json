@@ -95,7 +95,6 @@
       "The dice section."
     ],
     "theme": "Dice set name line: the word before the theme (“… · Theme: Pirate · Gems”)",
-    "eyebrow": "Dice: small line above the heading",
     "title": "Dice: heading",
     "textBefore": "Dice: text before the number of sets",
     "textAfter": "Dice: text after the number of sets",
@@ -140,8 +139,8 @@
     "enemiesText": "DM tools: 👹 card text (the enemy tracker)",
     "bookTitle": "DM tools: 📖 card heading",
     "bookText": "DM tools: 📖 card text (the SRD monster book)",
-    "bossTitle": "DM tools: 🐉 card heading",
-    "bossText": "DM tools: 🐉 card text (conditions, legendary, recharge, lair, group saves)",
+    "bossTitle": "DM tools: 🔥 card heading",
+    "bossText": "DM tools: 🔥 card text (conditions, legendary, recharge, lair, group saves)",
     "note": "DM tools: the line under the cards, with the link to Help"
   },
   "how": {
@@ -180,7 +179,6 @@
       "Questions",
       "The questions and answers near the bottom. Search engines read them too: keep answers true to how the app works."
     ],
-    "eyebrow": "Questions: small line above the heading",
     "title": "Questions: heading",
     "freeQ": "Question 1",
     "freeA": "Answer 1",

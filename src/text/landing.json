@@ -59,11 +59,10 @@
     "combosTitle": "Explore combos",
     "combosText": "See which of your (bonus) actions and spells work well together.",
     "dmTitle": "Run the table, monsters included",
-    "dmText": "For the DM: the party’s rolls as they land, a turn order that lines up by itself, and enemies with hit points and attacks from the SRD monster book. Table codes bring in groups outside D&D Beyond."
+    "dmText": "For the DM: live party rolls, automatic turn order, and enemies ready from the SRD monster book."
   },
   "dice": {
     "theme": "Theme:",
-    "eyebrow": "Roll in style",
     "title": "Pick your dice",
     "textBefore": "Roll attacks and checks with real-looking 3D dice. Every theme has its own sets,",
     "textAfter": "in all, in metal, wood, stone, glass, gems and elemental styles. Here are eight to try, one in every colour.",
@@ -123,7 +122,6 @@
     "text": "Every bonus added up. Every rule one tap away. More time to get back at the DM."
   },
   "faq": {
-    "eyebrow": "Before you roll",
     "title": "Questions players ask",
     "freeQ": "Is it free?",
     "freeA": "Yes. No ads, no tracking cookies and no paid version. Dungeon Tracker is a free, open source hobby project: its code is on <a href=\"https://github.com/zkMenno/DungeonTracker\" target=\"_blank\" rel=\"noopener\">GitHub</a> under the AGPL licence, so anyone can check what it does. If you enjoy it, you can <a href=\"https://buymeacoffee.com/zkmenno\" target=\"_blank\" rel=\"noopener\">buy me a coffee</a>.",
