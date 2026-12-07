@@ -186,6 +186,18 @@
       "Front page description for search engines and link previews",
       "Not shown on the page itself."
     ],
+    "helpDescription": [
+      "Help page description for search engines and link previews",
+      "Not shown on the page itself."
+    ],
+    "legalDescription": [
+      "Privacy & terms description for search engines and link previews",
+      "Not shown on the page itself."
+    ],
+    "supportDescription": [
+      "Support page description for search engines and link previews",
+      "Not shown on the page itself."
+    ],
     "sheet": [
       "Browser tab title of a sheet before it has loaded",
       "Followed by the page title pattern above."
@@ -209,7 +221,7 @@
     ],
     "shareImageAlt": [
       "Link previews: the picture, for screen readers",
-      "Describes the preview picture (the party under the headline)."
+      "Describes the preview picture (the phone sheet flanked by characters beside the headline)."
     ],
     "skip": [
       "Keyboard: the “skip to content” link",
