@@ -11,7 +11,7 @@
 /* ── Front page: hero, features, how it works, trust line ──────────────────────────────────────────────── */
 /* Everything that moves is behind prefers-reduced-motion or html.anim (set by the script), so without either
    it's still. .phone gets its tilt (--rot) here. */
-.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center;padding:24px 0 40px;position:relative}
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center;padding:24px 0 40px;position:relative;overflow-x:clip}
 /* the tagline: Alegreya italic 500, upper and lower case (Menno, 9 Nov) */
 .hero-title{font-family:var(--f-body);font-style:italic;font-weight:500;font-size:clamp(1.625rem,3.4vw,2.25rem);line-height:1.2;margin:0 0 12px;max-width:680px;color:var(--muted)}
 /* short phones (320 × 640, #105): the gold button comes up right after the pitch, so it's on the first screen; the four
@@ -33,8 +33,16 @@
 /* the read-only note under the link box: a bigger book, centred beside both lines */
 .ql-note{margin:8px 0 0;color:var(--muted);font-size:var(--read);line-height:1.45;display:flex;align-items:center;gap:12px}
 .ql-note .qlico{font-size:1.5rem;line-height:1;flex:none}
-.hero-art{display:flex;justify-content:center;min-height:420px}
-.d20-big{position:absolute;width:340px;height:340px;top:4%;left:50%;transform:translateX(-50%) rotate(-12deg);color:var(--brass);opacity:.16}
+.hero-art{display:flex;justify-content:center;align-items:flex-end;min-height:540px;padding:8px 0}
+.hero-art .phone{z-index:2;transform:none;--rot:0deg;width:306px;padding:6px;border-radius:36px;background:#192431;border:2px solid color-mix(in srgb,var(--brass) 52%,transparent);
+  box-shadow:0 28px 65px rgba(0,0,0,.62),inset 0 1px 0 rgba(248,222,152,.3)}
+.hero-art .phone video{border-radius:30px}
+.hero-pc{position:absolute;bottom:-6px;height:276px;width:auto;max-width:none;pointer-events:none;z-index:1;
+  -webkit-mask-image:linear-gradient(#000 76%,transparent 100%);mask-image:linear-gradient(#000 76%,transparent 100%);
+  filter:drop-shadow(0 14px 28px rgba(0,0,0,.55))}
+.hero-pc-l{right:calc(50% + 92px)}
+.hero-pc-r{left:calc(50% + 88px)}
+.d20-big{position:absolute;width:360px;height:360px;top:4%;left:50%;transform:translateX(-50%) rotate(-12deg);color:var(--brass);opacity:.16}
 .ficon{font-size:1.875rem}
 .steps .substeps{margin:4px 0 8px;padding-left:1.2em;line-height:1.55}
 .steps .substeps li::marker{color:var(--brass)}
@@ -55,13 +63,21 @@
 .rule-trust{margin:32px auto 24px}
 @media (max-width:860px){
 .hero{grid-template-columns:1fr;gap:8px}
-.hero-art{min-height:0;order:-1;margin:0 auto 4px}
+.hero-art{min-height:0;width:100%;overflow:hidden;order:-1;margin:0 auto 4px;padding:12px 0 10px}
+.hero-art .phone{width:260px}
+.hero-pc{height:220px}
+.hero-pc-l{right:calc(50% + 82px)}
+.hero-pc-r{left:calc(50% + 78px)}
 .d20-big{width:240px;height:240px}
 }
 .features h3 .ficon{font-size:1.5rem;flex:none}
 @media (max-width:520px){
 .ql-row{flex-direction:column}
 .hero-art{order:0;margin:16px auto 0}
+.hero-art .phone{width:256px}
+.hero-pc{height:185px}
+.hero-pc-l{right:calc(50% + 80px)}
+.hero-pc-r{left:calc(50% + 76px)}
 }
 /* the perks list with d20 bullets, Get started "or" Log in */
 .perks{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:8px;max-width:34em;font-size:1.125rem;line-height:1.45}
