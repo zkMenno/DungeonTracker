@@ -30,14 +30,14 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const txt = await p.evaluate(() => document.body.textContent);
   ok('help: “Public” names the campaign’s DM too, and needs no sign-in (#548)', /Public: anyone with the sheet’s link can look, read-only, without signing in, and\sso\scan the DM of its D&D\sBeyond\scampaign/.test(txt));
   ok('help: Download my data says what the file holds', /Download my data saves everything this app keeps about you as one file: your account, characters, trackers, notes, tables, enemies, feedback\sand\ssign-ins/.test(txt));
-  // #309: the Map mode section, after The DM screen, with a stable address for each part (links into Help use them),
+  // #309: the Map mode section, after Dungeon Master Tools, with a stable address for each part (links into Help use them),
   // the numbers the board itself enforces, metric first, and the DM and Table sections pointing to it
   const mm = await p.evaluate(() => { const s = document.getElementById('map'); return s && { after: (s.previousElementSibling || {}).id, ids: [...s.querySelectorAll('h3[id]')].map(h => h.id), text: s.textContent,
     links: [...document.querySelectorAll('#dm a[href="#map"], #table a[href="#map"]')].length }; });
   const MMIDS = ['map-quickstart', 'map-edit', 'map-join', 'map-tablet', 'map-tokens', 'map-hp', 'map-turns', 'map-dice', 'map-spells', 'map-walls', 'map-cover', 'map-fog', 'map-marks', 'map-minis', 'map-handouts', 'map-scenes', 'map-enemies', 'map-roles', 'map-online', 'map-storage'];
-  ok('help: a Map mode section after The DM screen, with its 20 parts at their own addresses', !!mm && mm.after === 'dm' && JSON.stringify(mm.ids) === JSON.stringify(MMIDS), mm && { after: mm.after, ids: mm.ids });
+  ok('help: a Map mode section after Dungeon Master Tools, with its 20 parts at their own addresses', !!mm && mm.after === 'dm' && JSON.stringify(mm.ids) === JSON.stringify(MMIDS), mm && { after: mm.after, ids: mm.ids });
   ok('…its numbers match the board (5 maps, 1.5 m squares, 30 covers, 12 handouts, 200 MB) and name the co-DM and spectator', !!mm && [/Up\sto\s5\smaps/, /1\.5\sm\s\(5\sft\)/, /Up\sto\s30\sa\smap/, /Up\sto\s12\sa\stable/, /200\sMB\sa\sDM\saccount/, /Co-DM:/, /Spectator:/].every(r => r.test(mm.text)), mm && [/Up\sto\s5\smaps/, /1\.5\sm\s\(5\sft\)/, /Up\sto\s30\sa\smap/, /Up\sto\s12\sa\stable/, /200\sMB\sa\sDM\saccount/].map(r => r.test(mm.text)));
-  ok('…and The DM screen and Rolling with your table point to it', !!mm && mm.links === 2, mm && mm.links);
+  ok('…and Dungeon Master Tools and Rolling with your table point to it', !!mm && mm.links === 2, mm && mm.links);
   ok('every picture has a description, a size and a file in /media/help/', info.imgs.length >= 6 && info.imgs.every(i => i.alt.length > 10 && i.w > 0 && i.h > 0 && /^\/media\/help\/[a-z-]+\.webp$/.test(i.src)), info.imgs);
   const loaded = await p.evaluate(async () => { const imgs = [...document.querySelectorAll('.helpshot img')];
     imgs.forEach(i => { i.loading = 'eager'; });

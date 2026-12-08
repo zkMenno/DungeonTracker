@@ -87,7 +87,7 @@
     "combosTitle": "Features: 💥 heading",
     "combosText": "Features: 💥 text",
     "dmTitle": "Features: 🛡️ heading (for the DM)",
-    "dmText": "Features: 🛡️ text (the DM screen)"
+    "dmText": "Features: 🛡️ text (the DM Tools)"
   },
   "dice": {
     "_": [
@@ -197,7 +197,7 @@
     "partyQ": "Question 6",
     "partyA": "Answer 6",
     "dmQ": "Question: for the DM",
-    "dmA": "Answer: the DM screen",
+    "dmA": "Answer: the DM Tools",
     "dataQ": "Question 7",
     "dataA": "Answer 7",
     "more": "Questions: the line under the last question, linking to the Help page"
