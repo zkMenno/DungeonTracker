@@ -241,7 +241,7 @@ The core repository is AGPL and runs complete on its own (#651). Optional extras
 - **Accounts & OAuth:** email and password changes require emailed codes (`account.pb.js`). A Google/Apple/Discord login sent while already signed in is refused so it cannot link to another account (`tools/test/web/oauthtest.py`, which also confirms OAuth tabs land on `/signed-in`, never `/_/`).
 - **Staff (`/admin`):** separate accounts with password plus authenticator app or recovery code; locks after failed attempts (`admin.pb.js`, `tools/test/web/admintest.py`).
 - **Flood & mail caps:** per-account caps on notes, rolls, tables, and DM codes; a site-wide note cap counting only accounts younger than a week (`ddb.pb.js`, `table_utils.js`); daily mail budgets (`MAIL_DAY`, `MAIL_NEW` in `mail_utils.js`).
-- **Secrets (#644):** this repository is public with its full history, so a pushed key can only be rotated. Before every push, `.githooks/pre-push` runs `gitleaks` over outgoing commits (`.githooks/secret-scan.sh`; `.githooks/gitleaks.toml` lists known harmless hits). `tools/verify.sh` enables the hook (`git config core.hooksPath .githooks`) and scans the branch; `tools/test/web/secretscan.sh` tests both. **Never bypass it with `--no-verify`.** (Full-history scan on 3 Dec 2026 found nothing to rotate.)
+- **Secrets (#644; `PIPELINE.md` step 6):** this repository is public with its full history, so a pushed key can only be rotated. Before every push, `.githooks/pre-push` runs `gitleaks` over outgoing commits (`.githooks/secret-scan.sh`, a pinned, checksum-checked binary; `.githooks/gitleaks.toml` allows only whole fake values, never a folder); CI scans the whole tree on every staging push; GitHub's secret scanning and push protection (Settings › Code security, free for public repos) are the net on GitHub's side (Menno, 8 Dec 2026). `tools/verify.sh` enables the hook (`git config core.hooksPath .githooks`) and scans the branch; `tools/test/web/secretscan.sh` tests both. **Never bypass it with `--no-verify`.** (Full-history scan on 3 Dec 2026 found nothing to rotate.)
 
 ---
 
@@ -277,7 +277,7 @@ The live app runs at **dungeontracker.com** (`www.dungeontracker.com` and `dnd.m
 
 ### GitHub Actions minutes
 
-The free plan provides 2,000 minutes/month shared across all private `zkMenno` repos (GardenLayer included).
+Since this repo went public (29 Nov), its runs on GitHub's standard runners (the Arm ones included) are free; the free plan's 2,000 minutes/month are shared by the private `zkMenno` repos (GardenLayer, AppInfra). The rules below stay because they keep a push's wait short.
 
 - Run `bash tools/test.sh affected` locally before pushing (full suite weekly and before any sensitive live batch); never run CI "just to check".
 - Land work on `staging` in batches (~7 billed minutes per staging push: ~4.5 min server tests, rounded up per job).
@@ -290,23 +290,25 @@ The free plan provides 2,000 minutes/month shared across all private `zkMenno` r
 
 Because `deploy.yml` triggers only on pushes to `staging` or `main` (plus Sunday schedule and manual dispatch) and has **no `pull_request` trigger**, branch pushes and PRs cost zero Actions minutes. **Never add a `pull_request` trigger to `deploy.yml` without telling Menno.**
 
-Work ships through **two lanes** (Menno, 28 Nov: merging is the bottleneck, not building):
+Every piece of work follows the seven steps in [`PIPELINE.md`](PIPELINE.md) (idea, spec, spec attack, build, review, gates, release; Menno, 5 Dec 2026). It ships through **two lanes** (Menno, 28 Nov: merging is the bottleneck, not building):
 
 - **Fast lane (tier 1):** tests only, copy and docs, and device-only UI. The builder chat lands its own tier 1 work on `staging` in one push (no merge chat). **Never in the fast lane:** stored data, sign-in or accounts, permissions, server hooks or migrations, privacy or legal text. Any job with a tier 2 part is tier 2 as a whole.
-- **Merge lane (tier 2):** parked on a branch with a `Ready:` issue; landed by a merge chat in batches of **at most 5 tier 2 issues** (tier 1 never rides in a merge batch; split if reviewer scope is too wide, e.g., migration + new upload path). Sensitive work requires both a Claude reviewer and a Gemini review before `"merge"` (`REVIEW.md`, *"Second model"*).
-- **Live:** requires Menno's `"ship it"` for both lanes (any chat may run it; see `CLAUDE.md` for low-risk self-shipping rules).
-- **WIP limit:** **at most 6 builder chats at a time** (Menno, 3 Dec, #632; merge chats and the hubs don't count; tracked in `claude/threads.md` *"WIP"*). Parallel chats never touch overlapping files (including test files and `tools/test.sh` lines) — overlapping jobs wait in *"Queued"*.
+- **Merge lane (tier 2):** parked on a branch with a `Ready:` issue; landed by a merge chat or the scheduled merge run in batches of **at most 5 tier 2 issues** (tier 1 never rides in a merge batch; split if reviewer scope is too wide, e.g., migration + new upload path). Non-sensitive work lands once its builder's review is clean and the gates are green; sensitive work and legal or privacy text also need Menno's `merge-ok` label ("merge") and a Gemini review (`REVIEW.md`, *"Second model"*; Menno, 8 Dec).
+- **Live:** automatic when `bash tools/gates.sh release` finds nothing sensitive between live and the staging commit (merge chats and the scheduled merge run; `PIPELINE.md` step 7); otherwise Menno's `"ship it"` (any chat may run it). The brake: an open issue labelled `hold-live`.
+- **WIP limit:** **at most 6 builder chats at a time, 2 sub-agents each** (Menno, 3 Dec, #632; 8 Dec; merge chats and the hubs don't count; tracked in `claude/threads.md` *"WIP"*). Parallel chats never touch overlapping files (including test files and `tools/test.sh` lines) — overlapping jobs wait in *"Queued"*.
 
 > **What counts as *sensitive*:** anything touching accounts, sign-in, permissions, data-writing hooks, migrations, the data model, email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Dockerfile`), or anything a reviewer flagged. When unsure, treat it as sensitive.
 
 #### Builder chat
 
-1. Branch from the latest `origin/staging` as `<topic>-<date>` (e.g. `consumable-sync-2026-11-10`) and push it. Never rebase onto other builders' work. Tier 2 never pushes to `staging`/`main`, opens a PR, or merges.
-2. Verify locally: run `npm run check`, then `bash tools/verify.sh <tests>` for the touched area plus matching `REVIEW.md` items on a fresh local server, and inspect the screenshots (`CLAUDE.md` *"Verification loop"*). Before any `Ready:` issue or fast-lane PR, merge the latest `origin/staging` into the branch, re-run `DDB_FIXTURES=$PWD/tools/test/fixtures/ddb bash tools/test.sh affected`, and record resolved conflicts (or `"none"`).
+1. **Spec and attack first** (tier 2; `PIPELINE.md` steps 2 and 3): post the `## Spec` (acceptance checks, slices) on the Job issue with `dt-spec`, then a fresh `dt-attack` agent tries to break it (one Sonnet round; sensitive: up to two Opus rounds); fix the spec and add the `Attack:` line. Then ask Menno the decisions it raised. Tier 1 skips this.
+2. Branch from the latest `origin/staging` as `<topic>-<date>` (e.g. `consumable-sync-2026-11-10`) and push it. Tier 2 builds its slices with `dt-build` sub-agents, each in its own worktree and ports (`PIPELINE.md` step 4), then merges them into this branch. Never rebase onto other builders' work. Tier 2 never pushes to `staging`/`main`, opens a PR, or merges.
+3. Verify locally: run `npm run check`, then `bash tools/verify.sh <tests>` for the touched area plus matching `REVIEW.md` items on a fresh local server, and inspect the screenshots (`CLAUDE.md` *"Verification loop"*). Before any `Ready:` issue or fast-lane PR, merge the latest `origin/staging` into the branch, re-run `DDB_FIXTURES=$PWD/tools/test/fixtures/ddb bash tools/test.sh affected`, and record resolved conflicts (or `"none"`).
    - *Two failures, then restart:* if a job fails `verify.sh` or review twice, stop patching — start a fresh branch from `origin/staging` with a different approach and note why on the Ready issue.
    - *Trial (until January prune):* on device-only UI jobs, run the `break-ui` skill on the changed screen and note what broke and what was fixed.
-3. Do **not** edit `claude/todo.md` or `_archive/shipped-log-*.md` (merge chat writes them once per batch; fast-lane chats add only their *"Waiting for ship it"* lines). Docs belonging to the change (`README.md`, `DESIGN.md`, specs) stay on the branch.
-4. **Tier 2:** file one `Ready: <topic>` issue (label `ready-to-merge`), or reuse the `Job:` issue from the chat name:
+4. **Fresh review** (`PIPELINE.md` step 5): start a `dt-review` agent on the branch's diff and the spec (light for tier 1, adversarial for tier 2, security for sensitive; it re-runs the tests itself); fix every Important. Sensitive work: put the Gemini prompt (the diff plus `REVIEW.md`'s checklist) in the Ready issue as one code block for Menno. Then `bash tools/gates.sh secrets`.
+5. Do **not** edit `claude/todo.md` or `_archive/shipped-log-*.md` (merge chat writes them once per batch; fast-lane chats add only their *"Waiting for ship it"* lines). Docs belonging to the change (`README.md`, `DESIGN.md`, specs) stay on the branch.
+6. **Tier 2:** file one `Ready: <topic>` issue (label `ready-to-merge`), or reuse the `Job:` issue from the chat name:
    ```bash
    # New issue:
    gh api repos/zkMenno/DungeonTracker/issues -f title='Ready: <topic>' -f 'labels[]=ready-to-merge' -F body=@ready.md
@@ -324,7 +326,10 @@ Work ships through **two lanes** (Menno, 28 Nov: merging is the bottleneck, not 
    Not verified: <what, or "nothing">
    Docs touched: <README / DESIGN.md / spec, or "none">
    Phone checks (5 min): <only what needs a person>
-   Independent review: <result, for sensitive work; else "n/a">
+   Spec: <link to the ## Spec comment or claude/<name>-spec.md; "tier 1: none">
+   Attack: <n found, n fixed, verdict; "tier 1: skipped">
+   Review: <mode, n important fixed, n nits left with reasons; Re-ran: commands → result>
+   Gemini: <prompt below for Menno, then his findings; or "n/a (not sensitive)">
    Verified: <tools/verify.sh's line: tests run, screenshots looked at; or "none (why)">
    REVIEW.md items run: <R2, R8…, or "none matched">
    Changes checks: <existing tests, REVIEW.md, tools/verify.sh or CLAUDE.md edited, and why; or "no">
@@ -332,40 +337,41 @@ Work ships through **two lanes** (Menno, 28 Nov: merging is the bottleneck, not 
    Extras noted: <what the lean pass or the job left out on purpose, for the Coordinator; or "none">
    ```
    Then tell Menno the work is parked and give the issue number.
-5. **Tier 1:** land via the fast lane below (no Ready issue, no merge chat). Urgent security fixes land immediately and Menno is told.
-6. **Ponytail** (Menno, 30 Nov): write code with `.claude/skills/ponytail` (full mode; pass it to builder subagents too), including its lean pass on your diff before the Ready issue or fast-lane PR.
+7. **Tier 1:** land via the fast lane below (no Ready issue, no merge chat). Urgent security fixes land immediately and Menno is told.
+8. **Ponytail** (Menno, 30 Nov): write code with `.claude/skills/ponytail` (full mode; pass it to builder subagents too), including its lean pass on your diff before the Ready issue or fast-lane PR.
 
 #### Fast lane (tier 1)
 
 1. Collect the chat's fast-lane branches and land them together in **one** `staging` push (one CI run), at the end or at a natural break.
 2. Create `fastlane-<date>-<topic>` from the latest `origin/staging`, merge each job branch, and run `DDB_FIXTURES=$PWD/tools/test/fixtures/ddb bash tools/test.sh affected` plus `staging`'s old version of any edited test (any failing old test must be an intentional behaviour change named in the PR). **Docs only:** `npm run check`, no suite (costs zero Actions minutes).
-3. Open **one** PR into `staging` (via `gh api` REST) containing what's in it, tests run, timings line, `Extras noted:`, and `Verified:`, then squash-merge pinned to the tested head (`-f sha=<tested head>`). Never force-push; if `staging` moved, merge it in and re-run `affected`.
+3. Open **one** PR into `staging` (via `gh api` REST) containing what's in it, tests run, timings line, each job's `Review:` line (light review, step 4 of the builder), `Extras noted:`, and `Verified:`, then squash-merge pinned to the tested head (`-f sha=<tested head>`). Never force-push; if `staging` moved, merge it in and re-run `affected`.
 4. After staging CI goes green: run and inspect `tools/check-pages.js` on staging; close each job's issue with the staging commit; add one line per job to `claude/todo.md` *"Waiting for ship it"* (read fresh); record merged branches in `claude/branches-to-delete.md`.
-5. Live only on Menno's `"ship it"` (this or any chat).
+5. Live: the merge chat or scheduled merge run ships an eligible range by itself (`PIPELINE.md` step 7), or Menno's `"ship it"` (this or any chat).
 
 #### Merge chat (tier 2)
 
 Named `⚔️📱 Merge batch <date>-<x>` (tier 2 only, max 5 issues per batch):
 
 1. List open issues: `gh api "repos/zkMenno/DungeonTracker/issues?labels=ready-to-merge&state=open"`. Tell Menno how many are waiting and what each touches.
-2. Group into a batch (tier 2 only, max 5 issues; sensitive work alone with its review attached; non-overlapping files together; split if reviewer scope is too wide). Builders have already merged `staging` and re-run `affected`; note any remaining conflicts in the PR body.
+2. Group into a batch (tier 2 only, max 5 issues; sensitive work alone, and only with `merge-ok` and its Gemini findings; non-overlapping files together; split if reviewer scope is too wide). Skip any issue whose `Review:` line is missing or still has an open Important. Builders have already merged `staging` and re-run `affected`; note any remaining conflicts in the PR body.
 3. Fetch and create `batch-<date>` from the latest `staging`, merge each parked branch, and resolve conflicts there. Never force-push (rename the branch if needed). If `staging` moves (e.g. text-editor commit), merge `staging` in again and re-run step 4.
 4. Run `bash tools/test.sh affected` once (or `all` on Monday's batch and before any sensitive batch goes live; run in background, poll ~10 min, never rebuild `dist` during a run) and open **one** PR into `staging` (starts no CI).
    - For any Ready issue with `Changes checks`, run `staging`'s old version of each edited test (`git show origin/staging:<file> > /tmp/old-<name>`); drop the issue if an old test fails without an explicit intentional behaviour change.
    - Re-run a failing test at most once to separate flakes from real bugs; any test that passes on retry still gets a `Job: Flaky <test>` issue. Real failures: fix in batch or drop the issue (max 3 rounds, then report).
    - Include the 15-slowest list and a **time split** (tests, conflicts, reviewer, flake reruns, waiting on Menno) in the PR body.
-   - Reviewers re-run tests themselves on the tested head and read only the diff and Ready issues (`REVIEW.md`). For sensitive batches, prepare one Gemini review prompt code block (combined diff + `REVIEW.md` checklist) for Menno and record Gemini's findings in the PR body before landing.
-5. On Menno's `"merge"`, squash-merge pinned to the tested head:
+   - No second review here: each branch's builder ran it (`PIPELINE.md` step 5). Only lines that a conflict resolution changed get a fresh `dt-review` on just those lines. Copy each issue's `Review:` and `Gemini:` lines into the PR body.
+   - Gates: `bash tools/gates.sh secrets` on the batch branch; after an `all` run, `node tools/coverage.js check` is part of it (`PIPELINE.md` step 6).
+5. Squash-merge pinned to the tested head once the gates are green (a batch with sensitive work: only with Menno's `merge-ok` on each such issue):
    ```bash
    gh api -X PUT repos/zkMenno/DungeonTracker/pulls/<n>/merge -f merge_method=squash -f sha=<head>
    ```
    Wait for the staging CI run (`gh run list -R zkMenno/DungeonTracker --branch staging`), then run `tools/check-pages.js` on staging.
-6. Ship to live per `CLAUDE.md` (on Menno's `"ship it"`, or low-risk self-ship): fast-forward `main` to the tested staging commit:
+6. Ship to live per `PIPELINE.md` step 7: after the staging run and `tools/check-pages.js` on staging, run `bash tools/gates.sh release`. Eligible (nothing sensitive since live, staging green, no `hold-live`, daytime in Paris): ship it yourself and tell Menno in one line with the rollback. Not eligible: tell Menno the reasons and wait for his `"ship it"`. Either way, fast-forward `main` to the tested staging commit:
    ```bash
    git fetch origin staging main && git push origin <commit>:refs/heads/main
    ```
    Never `--force`, and never merge a PR into `main` for code (a new merge commit has no built image and costs ~7 min). Note: `gh api .../git/refs` write routes are blocked in Claude sessions.
-7. Once after merge: update `claude/todo.md` (hand checks into *"Menno: to do"*, *"Not verified"* lines, open work, and *"Shipped by Claude"* with rollback if self-shipped), move shipped entries to the shipped log, open one docs-only PR if repo docs changed, close each issue with a comment, and delete parked branches (`git push origin --delete <branch>`).
+7. Once after merge: after a green `all` run on staging, `node tools/coverage.js raise` (commit `tools/coverage-baseline.json` in the docs PR); update `claude/todo.md` (hand checks into *"Menno: to do"*, *"Not verified"* lines, open work, and *"Shipped by Claude"* with rollback if self-shipped), move shipped entries to the shipped log, open one docs-only PR if repo docs changed, close each issue with a comment, and delete parked branches (`git push origin --delete <branch>`).
 
 #### Post-batch review
 
@@ -384,8 +390,8 @@ A quick leanness, efficiency, and hardening pass after bigger work lands (Menno,
 
 Switched on since 10 Nov 2026 via two alternating scheduled tasks, four times daily (Paris time):
 
-- **Merge prep** (`07:53`, `11:53`, `15:53`, `18:53`): runs Merge chat steps 1–4 for open `ready-to-merge` issues (tier 2 only, max 5; sensitive work alone with independent review attached) and opens **one** PR titled `Scheduled batch <date time>: #n, #m` with the tested head in its body. Never merges.
-- **Merge run** (`08:38`, `12:38`, `16:38`, `19:38`): lands at most one `Scheduled batch` PR (if still mergeable, head matches tested head, and `staging` hasn't moved), waits for CI and `tools/check-pages.js` on staging, then stops at staging with *"waiting for Menno's ship it"*. Since 18 Nov, only issues also labelled `merge-ok` (Menno's `"merge"`) are eligible; legal and privacy text always requires his `"ship it"` in the merge chat.
+- **Merge prep** (`07:53`, `11:53`, `15:53`, `18:53`): runs Merge chat steps 1–4 for open `ready-to-merge` issues (tier 2 only, max 5; each with a clean `Review:` line; sensitive work alone, with `merge-ok` and its Gemini findings) and opens **one** PR titled `Scheduled batch <date time>: #n, #m` with the tested head in its body. Never merges.
+- **Merge run** (`08:38`, `12:38`, `16:38`, `19:38`): lands at most one `Scheduled batch` PR (if still mergeable, head matches tested head, and `staging` hasn't moved), waits for CI and `tools/check-pages.js` on staging, then runs `bash tools/gates.sh release`: eligible ranges go live (logged in `claude/todo.md` with the rollback), others stop at staging with *"waiting for Menno's ship it"* and the reasons. Since 8 Dec, non-sensitive issues with a clean `Review:` line are eligible without a label; sensitive ones and legal or privacy text still need `merge-ok` (Menno's `"merge"`).
 - With no batch PR, the run stops after one list call (shipping `staging` as-is uses a `handoff` issue + Menno's go in the merge chat). Both tasks run unattended: unresolvable conflicts or failing tests are skipped with a comment on the issue. Prompts live in the scheduled tasks themselves — keep them in sync with this section.
 
 #### Hub chats & start prompts
@@ -405,7 +411,7 @@ Relevant files: claude/todo.md (project doc), the open ready-to-merge issues, to
 Builder chat (named ⚔️📱 #<issue> <job>):
 Continue Dungeon Tracker from claude/todo.md. Job: #<issue> <the job>.
 Relevant files: <exact repo paths and project docs for this job>.
-You are a builder chat: follow CLAUDE.md "How changes ship" (tier 1: the fast lane, one staging push; tier 2: park a branch and file a Ready issue, never push to staging or main).
+You are a builder chat: follow PIPELINE.md (spec, attack, sub-agents per slice, your own fresh review) and CLAUDE.md "How changes ship" (tier 1: the fast lane, one staging push; tier 2: park a branch and file a Ready issue, never push to staging or main).
 ```
 
 ---
