@@ -299,7 +299,7 @@
     "sayD100": "Wild Magic Surge: {v} on the d100. Look it up on the surge table.",
     "biGiven": "given",
     "biRolled": "rolled on the {die}",
-    "biRule2024": "An ally who can see or hear you gains a <b>{die}</b>. Within the next hour, when they fail a D20 Test, they can roll it once and add it to the total.",
+    "biRule2024": "An ally who can see or hear you gains a <b>{die}</b>. Within the next hour, when they fail a <b>d20</b> roll, they can roll it once and add it to the total.",
     "biRule2014": "An ally who can hear you gains a <b>{die}</b>. Once within the next 10 minutes they can roll it and add it to one ability check, attack roll or saving throw, after seeing the d20 but before the DM says how it went.",
     "biLeftLabel": "Uses left",
     "biLeftOne": "{n} more to give",
