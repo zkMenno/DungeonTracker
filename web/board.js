@@ -98,6 +98,7 @@
     fight: null, fightV: 0, turns: null, live: false, started: false,
     view: { x: 0, y: 0, z: 1 }, follow: false, mode: '',    // mode: '' | 'grid' | 'corners' | 'maps'
     corners: [], pop: null, panel: '', mapSel: '', dragging: null, feed: '', ask: null,
+    lineup: '',   // the map the DM is lining up on the board grid (#690): half see-through, on top, with a size handle
     coverSel: '', coverCol: '',   // the DM's selected cover (Cover panel) and the colour the next one gets
     sel: new Set(), selBox: false,   // multi-select (#347): the picked tokens; selBox: the next drag on the map draws a box
     fogged: { t: [], f: [], s: [], mf: {}, mr: {} },     // the DM's board: the enemies under fog (#338), from the routes' answers and the fight record
@@ -457,6 +458,7 @@
     const w = $('#bworld'); if (!w) return;
     w.style.transform = 'translate(' + st.view.x + 'px,' + st.view.y + 'px)' + (st.view.r ? ' rotate(' + (st.view.r * 90) + 'deg)' : '') + ' scale(' + st.view.z + ')';
     if (st.coverSel) { const cv = $('#bcovers'); if (cv) cv.style.setProperty('--iz', String(1 / st.view.z)); }
+    if (st.lineup) { const bm = $('#bmaps'); if (bm) bm.style.setProperty('--iz', String(1 / st.view.z)); }
     // the view is kept for the next visit, once the gesture rests (#265: not a JSON write to storage on every frame)
     // (not in minis mode: leaving it puts back the view from before, web/board-minis.js)
     clearTimeout(viewSave); if (!st.zLock) viewSave = setTimeout(() => ls.set(VIEW_KEY, { x: st.view.x, y: st.view.y, z: st.view.z, follow: st.follow, w: innerWidth, h: innerHeight }), 250);
@@ -519,14 +521,22 @@
   function drawMaps() {
     const box = $('#bmaps'); if (!box) return;
     const want = visibleMaps().slice().sort((a, b) => a.order - b.order);
-    for (const el of [...box.children]) if (!want.some(m => m.id === el.dataset.id)) el.remove();
+    for (const el of [...box.children]) if (el.tagName === 'IMG' && !want.some(m => m.id === el.dataset.id)) el.remove();
     want.forEach((m, i) => {
-      let el = box.querySelector('[data-id="' + m.id + '"]');
+      let el = box.querySelector('img[data-id="' + m.id + '"]');
       if (!el) { el = document.createElement('img'); el.dataset.id = m.id; el.alt = ''; el.draggable = false; el.decoding = 'async'; el.className = 'bmap'; box.appendChild(el); }
       mapSrc(el, m);
       el.style.transform = 'translate(' + m.x + 'px,' + m.y + 'px)'; el.style.width = (m.w * m.scale) + 'px'; el.style.height = (m.h * m.scale) + 'px';
-      el.style.zIndex = String(i); el.classList.toggle('hid', !!m.hidden); el.classList.toggle('sel', st.mode === 'maps' && st.mapSel === m.id);
+      el.style.zIndex = String(st.lineup === m.id ? 99 : i); el.classList.toggle('hid', !!m.hidden); el.classList.toggle('sel', st.mode === 'maps' && st.mapSel === m.id);
+      el.classList.toggle('lineup', st.lineup === m.id);
     });
+    // Line up (#690): a round handle on the map's bottom-right corner scales it (its top-left corner stays put)
+    const lm = st.lineup && st.mode === 'maps' ? want.find(m => m.id === st.lineup) : null;
+    let h = box.querySelector('.bmhandle');
+    if (!lm) { if (h) h.remove(); return; }
+    if (!h) { h = document.createElement('div'); h.className = 'bmhandle'; h.setAttribute('aria-hidden', 'true'); box.appendChild(h); }
+    h.style.transform = 'translate(' + (lm.x + lm.w * lm.scale) + 'px,' + (lm.y + lm.h * lm.scale) + 'px)';
+    box.style.setProperty('--iz', String(1 / st.view.z));
   }
   // The map picture (#398): the DM and co-DM read the stored file; everyone else the server's masked copy, where every
   // pixel under fog or a cover is black (server/board_mapmask.go), so DevTools shows no secret room. The masked copy
@@ -596,7 +606,7 @@
     const x0 = Math.floor((r.x - pad - ox) / tw) * tw + ox, y0 = Math.floor((r.y - pad - oy) / th) * th + oy;
     const w = Math.ceil((r.w + 2 * pad) / tw + 1) * tw, h = Math.ceil((r.h + 2 * pad) / th + 1) * th;
     // no grid (#480): no lines, except while the DM sets it up
-    g.hidden = (!show || gType() === 'n') && st.mode !== 'grid' && st.mode !== 'corners';
+    g.hidden = (!show || gType() === 'n') && st.mode !== 'grid' && st.mode !== 'corners' && !st.lineup;
     g.style.transform = 'translate(' + x0 + 'px,' + y0 + 'px)'; g.style.width = w + 'px'; g.style.height = h + 'px';
     g.style.backgroundSize = g.style.maskSize = g.style.webkitMaskSize = tw + 'px ' + th + 'px';
     // the lines: one square's picture, tiled as a mask (#265: two gradients drawn per square made every pan and zoom
@@ -1610,6 +1620,10 @@
       pan = { kind: 'cover', id: cv.id, sx: e.clientX, sy: e.clientY, c: Object.assign({}, cv), moved: false };
       capture(stage(), e.pointerId); return;
     }
+    if (st.mode === 'maps' && st.lineup && e.target.closest('.bmhandle')) {   // Line up's size handle (#690)
+      const m = st.maps.find(x => x.id === st.lineup); if (!m) return;
+      pan = { kind: 'mapSize', id: m.id, sx: e.clientX, sy: e.clientY, s0: m.scale }; capture(stage(), e.pointerId); return;
+    }
     if (st.mode === 'maps' && mapEl) {
       const m = st.maps.find(x => x.id === mapEl.dataset.id); if (!m) return;
       st.mapSel = m.id; paintPanel(); drawMaps();
@@ -1676,6 +1690,8 @@
     }
     if (pan.kind === 'view') { if (!pan.moved && Math.hypot(dx, dy) > 3) { pan.moved = true; clearTimeout(pan.hold); if (st.follow) setFollow(false); if (pan.lock) lockHint(); } st.view.x = pan.vx + dx; st.view.y = pan.vy + dy; applyView(); }
     else if (pan.kind === 'map') { const m = st.maps.find(x => x.id === pan.id), o = wd(dx, dy); if (m) { m.x = Math.round(pan.mx + o.x); m.y = Math.round(pan.my + o.y); drawMaps(); drawGrid(); } }
+    else if (pan.kind === 'mapSize') { const m = st.maps.find(x => x.id === pan.id), o = wd(dx, dy);   // the corner follows the finger along the wider side
+      if (m) { const by = m.w >= m.h ? (m.w * pan.s0 + o.x) / m.w : (m.h * pan.s0 + o.y) / m.h; m.scale = Math.round(Math.min(20, Math.max(0.05, by)) * 10000) / 10000; drawMaps(); drawGrid(); } }
     else if (pan.kind === 'grid') {
       const g = st.gridDraft, sq = g.sq, md = (v) => ((Math.round(v) % sq) + sq) % sq;
       const o = wd(dx, dy); g.ox = md(pan.ox + o.x); g.oy = md(pan.oy + o.y); drawGrid(); drawTokens(); paintPanel();
@@ -1722,6 +1738,7 @@
       return;
     }
     if (was.kind === 'map') { const m = st.maps.find(x => x.id === was.id); if (m && (m.x !== was.mx || m.y !== was.my)) layout({ maps: [{ id: m.id, x: m.x, y: m.y }] }); return; }
+    if (was.kind === 'mapSize') { const m = st.maps.find(x => x.id === was.id); if (m && m.scale !== was.s0) layout({ maps: [{ id: m.id, scale: m.scale }] }).then(() => paintPanel()); return; }
     if (was.kind === 'grid') { paintPanel(); return; }   // the Grid panel's Save sends it
     if (was.held && was.kind === 'view') return;   // the hold pinged (#343): not a tap too
     if (!was.moved && e.type === 'pointerup') { if (st.ask) { closeAsk(false); return; } if (st.sel.size) { selClear(); return; } if (!st.pop && reachTap(e)) return; closePop();
@@ -1855,7 +1872,7 @@
       if (st.coverSel && coverBoss() && st.panel === 'cover') { e.preventDefault(); const id = st.coverSel; st.coverSel = ''; coverSend({ op: 'remove', id }).then(() => paintPanel()); return; }
     }
     if (e.key === 'Escape' && (st.sel.size || st.selBox) && !st.pop) { selClear(); return; }   // #347
-    if (e.key === 'Escape') { if (st.pop) { const id = st.pop.id; closePop(); const el = document.querySelector('.btok[data-id="' + id + '"]'); if (el) el.focus(); } else if (st.mode === 'corners') { st.mode = 'grid'; st.corners = []; paintPanel(); } else if (st.panel) closePanel(); return; }
+    if (e.key === 'Escape') { if (st.pop) { const id = st.pop.id; closePop(); const el = document.querySelector('.btok[data-id="' + id + '"]'); if (el) el.focus(); } else if (st.mode === 'corners') { st.mode = st.panel === 'maps' ? 'maps' : 'grid'; st.corners = []; paintPanel(); drawAll(); } else if (st.panel) closePanel(); return; }
     if (e.key === '+' || e.key === '=') { zoomAt(innerWidth / 2, innerHeight / 2, st.view.z * 1.25); drawGrid(); return; }
     if (e.key === '-' || e.key === '_') { zoomAt(innerWidth / 2, innerHeight / 2, st.view.z / 1.25); drawGrid(); return; }
     if (e.key === '0') { setFollow(false); fit(); drawGrid(); return; }
@@ -2141,13 +2158,20 @@
   // ── DM panels: Maps and Grid ────────────────────────────────────────────────────────────────────────────
   function openPanel(which) {
     if (st.panel === which) { closePanel(); return; }
+    st.lineup = '';
     st.panel = which; st.mode = which === 'grid' ? 'grid' : which === 'maps' ? 'maps' : which === 'cover' ? 'cover' : which === 'fog' ? 'fog' : ''; st.corners = [];
     if (which === 'tablet') linkStatus();
     st.gridDraft = which === 'grid' ? Object.assign({}, G()) : null;
     closePop(); paintPanel(); drawAll();
   }
   // closing without Save drops the grid draft: the board's own grid shows again
-  function closePanel() { st.panel = ''; st.mode = ''; st.corners = []; st.mapSel = ''; st.coverSel = ''; st.gridDraft = null; const p = $('#bpanel'); if (p) p.hidden = true; drawAll(); }
+  function closePanel() { st.panel = ''; st.mode = ''; st.corners = []; st.mapSel = ''; st.lineup = ''; st.coverSel = ''; st.gridDraft = null; const p = $('#bpanel'); if (p) p.hidden = true; drawAll(); }
+  // the selected map's Line up part of the Maps panel (#690)
+  function lineupRow(m) {
+    if (st.lineup !== m.id) return '<p class="small muted">{{board.maps.dragHow}}</p><div class="bprow"><button type="button" class="btn small" data-act="lineup" data-id="' + m.id + '">{{board.maps.lineup}}</button></div>';
+    if (st.mode === 'corners') return '<p class="small">{{board.maps.cornersHow}}</p><p class="small muted">{{board.grid.cornersN n=' + st.corners.length + '}}</p><div class="bprow"><button type="button" class="btn small" data-act="mapcornersoff">{{board.grid.cancel}}</button></div>';
+    return '<p class="small muted">{{board.maps.lineupHow}}</p><div class="bprow"><button type="button" class="btn small" data-act="mapcorners">{{board.maps.corners}}</button><button type="button" class="btn small primary" data-act="lineupdone">{{board.maps.lineupDone}}</button></div>';
+  }
   function paintPanel() {
     const p = $('#bpanel'); if (!p) return;
     if (!st.panel) { p.hidden = true; return; }
@@ -2186,7 +2210,7 @@
     }
     const rows = st.maps.slice().sort((a, b) => a.order - b.order).map((m, i) => '<li class="bmrow' + (st.mapSel === m.id ? ' sel' : '') + '"><button type="button" class="bmpick" data-act="mapsel" data-id="' + m.id + '">{{board.maps.mapN n=' + (i + 1) + '}}' + (m.hidden ? ' <span class="small muted">{{board.maps.hiddenNote}}</span>' : '') + '</button>'
       + '<span class="bprow"><button type="button" class="btn small" data-act="maphide" data-id="' + m.id + '">' + (m.hidden ? '{{board.maps.show}}' : '{{board.maps.hide}}') + '</button><button type="button" class="btn small" data-act="mapdel" data-id="' + m.id + '">{{board.maps.remove}}</button></span>'
-      + (st.mapSel === m.id ? '<label class="bslide"><span>{{board.maps.scale}} <b class="num">' + Math.round(m.scale * 100) + ' %</b></span><input type="range" data-scale="' + m.id + '" min="5" max="400" step="1" value="' + Math.round(m.scale * 100) + '"></label><p class="small muted">{{board.maps.dragHow}}</p>' : '') + '</li>').join('');
+      + (st.mapSel === m.id ? '<label class="bslide"><span>{{board.maps.scale}} <b class="num">' + Math.round(m.scale * 100) + ' %</b></span><input type="range" data-scale="' + m.id + '" min="5" max="400" step="1" value="' + Math.round(m.scale * 100) + '"></label>' + lineupRow(m) : '') + '</li>').join('');
     p.innerHTML = '<div class="bphead"><h2>{{board.maps.title}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
       + (rows ? '<ul class="bmlist">' + rows + '</ul>' : '<p class="muted">{{board.maps.none}}</p>')
       + '<div class="bprow"><span class="small muted">{{board.maps.limits}}</span><button type="button" class="btn primary" data-act="pickmap"' + (st.maps.length >= 5 ? ' disabled' : '') + '>{{board.maps.upload}}</button></div>'
@@ -2267,12 +2291,27 @@
   function cornerTap(e) {
     const w = toWorld(e.clientX, e.clientY); st.corners.push(w);
     if (st.corners.length < 2) { paintPanel(); return; }
-    const [a, b] = st.corners, sq = Math.round(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)));
+    const [a, b] = st.corners;
+    if (st.panel === 'maps') { lineupCorners(a, b); return; }
+    const sq = Math.round(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)));
     st.corners = []; st.mode = 'grid'; paintBar();
     if (sq < 20 || sq > 400) { toast('{{plain:board.grid.cornersBad}}', 'bad'); paintPanel(); return; }
     const md = v => ((Math.round(v) % sq) + sq) % sq;
     Object.assign(st.gridDraft, { sq, ox: md(Math.min(a.x, b.x)), oy: md(Math.min(a.y, b.y)) });
     paintPanel(); drawAll();
+  }
+  // Line up by corners (#690): two opposite corners of one of the map's own squares. The map is scaled about the first
+  // corner so that square is one board square, then moved so the corner sits on the nearest grid line. Only the map's
+  // x, y and scale change (the existing layout route): its fog, walls and lights are in its own pixels and follow it.
+  function lineupCorners(a, b) {
+    st.corners = []; st.mode = 'maps'; paintBar();
+    const m = st.maps.find(x => x.id === st.lineup), g = G(), s = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+    if (!m || s < 4) { toast('{{plain:board.maps.cornersBad}}', 'bad'); paintPanel(); drawAll(); return; }
+    const scale = Math.min(20, Math.max(0.05, m.scale * g.sq / s)), k = scale / m.scale;
+    const cx = Math.min(a.x, b.x), cy = Math.min(a.y, b.y), on = (v, o) => Math.round((v - o) / g.sq) * g.sq + o, r2 = v => Math.round(v * 100) / 100;
+    const place = { id: m.id, x: r2(on(cx, g.ox) + (m.x - cx) * k), y: r2(on(cy, g.oy) + (m.y - cy) * k), scale: Math.round(scale * 10000) / 10000 };
+    Object.assign(m, place); drawAll(); paintPanel();
+    layout({ maps: [place] }).then(ok => { if (ok) toast('{{plain:board.maps.linedUp}}'); });
   }
   async function upload(file) {
     if (!file) return;
@@ -2381,7 +2420,11 @@
       case 'corners': st.mode = 'corners'; st.corners = []; paintPanel(); paintBar(); break;
       case 'cornersoff': st.mode = 'grid'; st.corners = []; paintPanel(); paintBar(); break;
       case 'gridsave': { const g = G(); layout({ grid: { sq: g.sq, ox: g.ox, oy: g.oy, show: g.show, t: GR.type(g) } }).then(ok => { if (ok) { toast('{{plain:board.grid.saved}}'); closePanel(); } }); break; }
-      case 'mapsel': st.mapSel = b.dataset.id; paintPanel(); drawMaps(); break;
+      case 'mapsel': if (st.lineup !== b.dataset.id) { st.lineup = ''; if (st.mode === 'corners') st.mode = 'maps'; } st.mapSel = b.dataset.id; paintPanel(); drawAll(); break;
+      case 'lineup': st.lineup = st.mapSel = b.dataset.id; st.mode = 'maps'; paintPanel(); drawAll(); applyView(); break;
+      case 'lineupdone': st.lineup = ''; st.mode = 'maps'; st.corners = []; paintPanel(); paintBar(); drawAll(); break;
+      case 'mapcorners': st.mode = 'corners'; st.corners = []; paintPanel(); paintBar(); drawAll(); break;
+      case 'mapcornersoff': st.mode = 'maps'; st.corners = []; paintPanel(); paintBar(); drawAll(); break;
       case 'maphide': { const m = st.maps.find(x => x.id === b.dataset.id); if (m) layout({ maps: [{ id: m.id, hidden: !m.hidden }] }); break; }
       case 'mapdel': dropMap(b.dataset.id); break;
       case 'ground': ground(b.dataset.id); break;
