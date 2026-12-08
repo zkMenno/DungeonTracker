@@ -459,6 +459,7 @@
     w.style.transform = 'translate(' + st.view.x + 'px,' + st.view.y + 'px)' + (st.view.r ? ' rotate(' + (st.view.r * 90) + 'deg)' : '') + ' scale(' + st.view.z + ')';
     if (st.coverSel) { const cv = $('#bcovers'); if (cv) cv.style.setProperty('--iz', String(1 / st.view.z)); }
     if (st.lineup) { const bm = $('#bmaps'); if (bm) bm.style.setProperty('--iz', String(1 / st.view.z)); }
+    nearSoon();
     // the view is kept for the next visit, once the gesture rests (#265: not a JSON write to storage on every frame)
     // (not in minis mode: leaving it puts back the view from before, web/board-minis.js)
     clearTimeout(viewSave); if (!st.zLock) viewSave = setTimeout(() => ls.set(VIEW_KEY, { x: st.view.x, y: st.view.y, z: st.view.z, follow: st.follow, w: innerWidth, h: innerHeight }), 250);
@@ -595,11 +596,25 @@
   const freshMapToken = () => tokenP || (Date.now() - mapTokFailAt < 10000 ? Promise.resolve(false) : (tokenP = pb.files.getToken({ requestKey: null })
     .then(t => { st.fileToken = t; st.fileTokenAt = Date.now(); return true; }, () => { mapTokFailAt = Date.now(); return false; }).finally(() => { tokenP = null; })));
   const again = (el, m, ms) => setTimeout(() => { if (el.isConnected) mapSrc(el, st.maps.find(x => x.id === m.id) || m); }, ms);
+  // Far maps load light (#692): a map's picture is fetched only once the map is on or near the screen (within a third
+  // of the screen around it), and one under 300 px across on screen takes the 2048 px copy. A picture once loaded stays
+  // when the map goes off again, and a sharp copy is never swapped back for the small one (no fetch for nothing). Until
+  // the page is ready its view isn't settled (a phone's Follow me comes last): nothing is fetched before.
+  function mapNeed(m) {
+    if (!document.body.classList.contains('ready')) return '';
+    const c = [toScreen(m.x, m.y), toScreen(m.x + m.w * m.scale, m.y), toScreen(m.x, m.y + m.h * m.scale), toScreen(m.x + m.w * m.scale, m.y + m.h * m.scale)];
+    const xs = c.map(p => p.x), ys = c.map(p => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), nx = innerWidth / 3, ny = innerHeight / 3;
+    if (x1 < -nx || x0 > innerWidth + nx || y1 < -ny || y0 > innerHeight + ny) return '';
+    return m.small && (SMALL_MAPS || Math.max(x1 - x0, y1 - y0) < 300) ? 'small' : 'big';
+  }
+  let nearT = 0;   // after the view moves: the maps that came near load (at most every 120 ms while it pans)
+  const nearSoon = () => { if (!nearT) nearT = setTimeout(() => { nearT = 0; for (const el of document.querySelectorAll('#bmaps img')) { const m = st.maps.find(x => x.id === el.dataset.id); if (m) mapSrc(el, m); } }, 120); };
   function mapSrc(el, m) {
     if (!st.fileToken) return;
-    const file = SMALL_MAPS && m.small ? m.small : m.file;
+    const need = mapNeed(m); if (!need) return;
+    const big = need === 'big' || (el.dataset.big === '1' && m.file), file = big ? m.file : m.small;
     if (st.isDm) {
-      if (el.dataset.f !== file) { el.src = pb.files.getURL({ id: m.id, collectionId: m.collectionId, collectionName: 'board_maps' }, file, { token: st.fileToken }); el.dataset.f = file; }
+      if (el.dataset.f !== file) { el.src = pb.files.getURL({ id: m.id, collectionId: m.collectionId, collectionName: 'board_maps' }, file, { token: st.fileToken }); el.dataset.f = file; if (big) el.dataset.big = '1'; }
       return;
     }
     const want = file + ':' + mapKey(m);
@@ -607,8 +622,8 @@
     const wait = (+el.dataset.at || 0) + MASK_EVERY - Date.now();
     if (wait > 0) { if (!el.dataset.later) { el.dataset.later = '1'; setTimeout(() => { delete el.dataset.later; if (el.isConnected) mapSrc(el, st.maps.find(x => x.id === m.id) || m); }, wait); } return; }
     if (Date.now() - (st.fileTokenAt || 0) > TOKEN_AGE) { freshMapToken().then(ok => ok ? mapSrc(el, st.maps.find(x => x.id === m.id) || m) : again(el, m, 10000)); return; }
-    el.dataset.f = want; el.dataset.at = String(Date.now());
-    const url = '/api/board/mapimg/' + TID + '/' + m.id + '?' + (SMALL_MAPS && m.small ? 's=small&' : '') + 'k=' + want.split(':')[1] + '&token=' + encodeURIComponent(st.fileToken);
+    el.dataset.f = want; el.dataset.at = String(Date.now()); if (big) el.dataset.big = '1';
+    const url = '/api/board/mapimg/' + TID + '/' + m.id + '?' + (!big ? 's=small&' : '') + 'k=' + want.split(':')[1] + '&token=' + encodeURIComponent(st.fileToken);
     // loaded aside first: the picture on the board stays until the new one is there (never a broken one meanwhile).
     // A failure (the server busy: 503; a token that ran out) is asked again with a fresh token, 2, 4, 8… s apart, up to 6 times.
     const im = new Image();
@@ -2709,7 +2724,7 @@
     else fit();
     if (st.follow) followMe(false);
     motion(); drawAll();
-    document.body.classList.add('ready'); frameActive();
+    document.body.classList.add('ready'); frameActive(); drawMaps();   // (the maps' pictures: only now, for this view, #692)
     if (window.BoardMinis) window.BoardMinis.mount();   // minis mode's button, and back into it on a reload (#478, web/board-minis.js)
     keepAwake();
     if (!TABLET) linkStatus();   // a link of this player's still waiting for its screen: the Allow cards come back (#292)

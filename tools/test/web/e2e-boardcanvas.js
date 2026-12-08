@@ -5,8 +5,14 @@
 // #690 Line up: in Maps, a map's "Line up" shows it half see-through over the grid; two taps on the corners of one of
 //   its own squares scale and move it so its squares sit on the grid lines (within 1 px at zoom 1), saved through the
 //   existing layout route (x, y, scale), so after a reload it's still there; its fog and walls (in its own pixels) follow.
-// Code: web/board.js (lineupRow, lineupCorners, the size handle in drawMaps and onDown/onMove), web/board.css,
-// src/text/board.json (maps.lineup…).
+// #691 Move between maps: a new map lands to the right of the others; View › Go to fits each map; a phone's Follow me
+//   frames the map its token stands on and switches when it's moved onto another; the tablet in turn mode frames the
+//   active token's map.
+// #692 Far maps load light: a 5-map board opened on a phone framed on one map fetches only that map's picture (counted
+//   requests); panned to another, that one loads within a second.
+// Code: web/board.js (lineupRow, lineupCorners, the size handle in drawMaps and onDown/onMove; mapOf, followMe,
+// frameActive, goTo, newSpot; mapNeed, nearSoon, mapSrc), web/board-bar.js (View order), web/board.css,
+// src/text/board.json (maps.lineup…, bar.goTo).
 // The DM on a laptop (1280 × 800, mouse); a player on a phone (390 × 844, touch). Screenshots: boardcanvas-*.png in $OUT.
 // Run: node tools/test/web/e2e-boardcanvas.js [server URL], or through bash tools/verify.sh e2e-boardcanvas.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab'), path = require('path');
@@ -123,7 +129,8 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
   const mapC = await addMap('cave.png', await picture(1200, 900, 100, 0, '#c4b59a'));
   await watch.until(db, id => { const i = document.querySelector('#bmaps img[data-id="' + id + '"]'); return i && /translate\((?!0px, 0px)/.test(i.style.transform); }, mapC, 8000);
   const [GA, GB, GC] = [await geo(db, mapA), await geo(db, mapB), await geo(db, mapC)];
-  ok('a new map arrives to the right of the others, not on top of them', GC.x >= Math.max(GA.x + GA.w, GB.x + GB.w) && GC.y <= Math.min(GA.y, GB.y) + 1, { GA, GB, GC });
+  ok('a new map arrives to the right of the others, not on top of them', GC.x >= Math.max(GA.x + GA.w, GB.x + GB.w) && Math.abs(GC.y - Math.min(GA.y, GB.y)) <= g0.sq / 2,   // (its top on the nearest grid line)
+     { GA, GB, GC });
   ok('…and the DM\'s view goes to it', await db.evaluate(id => { const r = document.querySelector('#bmaps img[data-id="' + id + '"]').getBoundingClientRect(); return r.left >= -2 && r.right <= innerWidth + 2 && r.top >= -2 && r.bottom <= innerHeight + 2; }, mapC));
   // the share of a map on screen, and which maps show at all
   const onScr = (p, id) => p.evaluate(id => { const i = document.querySelector('#bmaps img[data-id="' + id + '"]'); if (!i) return null; const r = i.getBoundingClientRect();
@@ -173,6 +180,27 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
   ok('…and follows it onto map A', t2, await onScr(tab, mapA));
   await tab.screenshot({ path: path.join(OUT, 'boardcanvas-tablet-1024.png') });
   ok('no page errors on the phone and the tablet', !ap.errs.length && !tab.errs.length, [...ap.errs, ...tab.errs].slice(0, 3));
+
+  // ── #692 Far maps load light ──
+  const mapD = await addMap('mine.png', await picture(900, 900, 100, 0, '#a9b59a')), mapE = await addMap('tower.png', await picture(800, 1000, 100, 0, '#b5a9c4'));
+  ok('five maps on the board', !!mapD && !!mapE && (await ids()).length === 5);
+  // Pip's phone opens the board afresh, framed on map A (Follow me): one map picture is fetched, map A's
+  const asked = [], lp = await a.context().newPage(); lp.setDefaultTimeout(30000); lp.errs = []; watch(lp, lp.errs);
+  lp.on('request', r => { const m = r.url().match(/\/api\/board\/mapimg\/[a-z0-9]+\/([a-z0-9]+)/); if (m) asked.push({ id: m[1], at: Date.now() }); });
+  await open(lp); await watch.until(lp, () => document.querySelectorAll('#bmaps img').length === 5, null, 10000);
+  await lp.waitForTimeout(2500);
+  const first = asked.map(x => x.id);
+  ok('a 5-map board opened on a 390 px phone framed on one map fetches one map picture, that map\'s', first.length === 1 && first[0] === mapA, first);
+  // panned over to map C: its picture comes within a second
+  const t0 = Date.now(); await lp.evaluate(() => BOARD.view.follow(false));
+  const cg = await geo(db, mapC); await lp.evaluate(([x, y]) => BOARD.view.set({ cx: x, cy: y, sx: 195, sy: 420, z: 0.56 }), [cg.x + cg.w / 2, cg.y + cg.h / 2]);
+  const loaded = await watch.until(lp, id => { const i = document.querySelector('#bmaps img[data-id="' + id + '"]'); return !!i && !!i.getAttribute('src') && i.complete && i.naturalWidth > 0; }, mapC, 3000);
+  const cAt = (asked.find(x => x.id === mapC) || {}).at;
+  ok('…panning to map C loads it within a second', loaded && !!cAt && cAt - t0 < 1000, { ms: cAt ? cAt - t0 : null, asked: asked.map(x => x.id) });
+  ok('…and the maps still far away are not fetched', !asked.some(x => x.id === mapE), asked.map(x => x.id));
+  await lp.waitForTimeout(800);   // (the picture decodes just after it loads: for the screenshot)
+  await lp.screenshot({ path: path.join(OUT, 'boardcanvas-light-390.png') });
+  ok('no page errors on the phone (light)', !lp.errs.length, lp.errs.slice(0, 3));
 
   ok('no page errors', !db.errs.length && !d.errs.length && !a.errs.length, [...db.errs, ...d.errs, ...a.errs].slice(0, 3));
   await b.close();
