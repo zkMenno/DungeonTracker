@@ -32,7 +32,8 @@ const B = watch.B;
       build: [...document.querySelectorAll('#bfly-build > .bb')].map(b => b.id), view: [...document.querySelectorAll('#bfly-view > .bb')].map(b => b.id || b.dataset.act) }));
     ok('Undo, Redo, the save state and the movement mode are top right ("Free movement")', where.undo && where.redo && where.save && where.mode === 'Free movement', where);
     ok('Build the map holds Maps, Grid, Walls, Cover, Fog and Stickers, in that order', where.build.join() === 'bmapsbtn,bgridbtn,bwallbtn,bcoverbtn,bfogbtn,bskbtn', where.build);
-    ok('View holds Fit, Show all, Follow me and Minis mode; the lock reads "Lock tokens"', where.view.join() === 'fit,all,bfollow,bminibtn' && where.lock === 'Lock tokens', where);
+    // (Go to, #691: there, hidden until the board has 2 maps)
+    ok('View holds Fit, Show all, Go to, Follow me and Minis mode; the lock reads "Lock tokens"', where.view.join() === 'fit,all,bgoto,bfollow,bminibtn' && where.lock === 'Lock tokens', where);
 
     // every tool reachable at four widths, nothing scrolls sideways
     const reach = () => d.evaluate(async () => {
