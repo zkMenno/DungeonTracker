@@ -285,6 +285,7 @@ elif [ -x "$PB_BIN" ]; then
   t seatrulestest "seat read rules (server: who reads a table, its seats, roll feeds, board and maps, without @collection joins, #330)" python3 tools/test/web/seatrulestest.py "$B"
   t jointest "joining a table by its Join QR or code (server: finds only, never signs in, campaign filter, old codes, #287)" python3 tools/test/web/jointest.py "$B"
   t foepicstest "map board, the DM's own enemy token pictures (server: owner-only record, board readers only while the enemy is on the board, PNG with transparency, #278)" python3 tools/test/web/foepicstest.py "$B"
+  t npcstest "the DM's own NPCs (server: owner-only records and picture, PNG at most 512 px, counted in storage, in the data download, #693)" python3 tools/test/web/npcstest.py "$B"
   t recheck "access re-check (party and DM access follow D&D Beyond over time)" python3 tools/test/web/recheck.py "$B"
   t boardscenestest "saved scenes and stickers (server: the DM only, another DM gets nothing, 30 scenes, 40 stickers, the 100 MB quota, Undo of a load; #344)" python3 tools/test/web/boardscenestest.py "$B"
   t boardfliptest "the flip of a token or sticker (server: who may flip is who may size, stored, Undo and Redo; #411)" python3 tools/test/web/boardfliptest.py "$B"
