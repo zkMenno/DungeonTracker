@@ -741,7 +741,7 @@
   "turns": {
     "_": [
       "Turn order (during a fight)",
-      "The strip under the tiles while the DM runs a fight on the DM screen, and the order it opens."
+      "The strip under the tiles while the DM runs a fight in the DM Tools, and the order it opens."
     ],
     "title": "Strip: its name for screen readers",
     "round": [
