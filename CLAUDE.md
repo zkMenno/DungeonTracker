@@ -53,8 +53,9 @@ the fast-lane steps and the merge chat's steps: README, "Deploy › Shipping".
   Menno labels an issue `hold-live` or says "stop self-shipping".
 - **Every branch gets a fresh review, by its builder** (PIPELINE.md step 5): a `dt-review` agent that didn't build it,
   light for tier 1, adversarial for tier 2, security for sensitive. It re-runs the tests itself on the tested head and
-  reads only the diff and the spec (REVIEW.md "How the reviewer works"). Sensitive work also gets a non-Claude review
-  (Gemini), prepped by the builder in its Ready issue, before `merge-ok` (REVIEW.md "Second model"; Menno, 3 Dec). The
+  reads only the diff and the spec (REVIEW.md "How the reviewer works"). A non-Claude review (Gemini) runs only when
+  Menno asks for one (monthly or at a big release; Menno, 8 Dec, replacing 3 Dec's every-sensitive-job rule): no
+  builder or merge chat waits for it or preps it unasked (REVIEW.md "Second model"). The
   merge chat doesn't review again, except lines a conflict resolution changed.
 
 ## Verification loop (Menno, 17 Nov 2026)
