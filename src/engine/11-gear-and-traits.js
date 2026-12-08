@@ -253,8 +253,9 @@ function gearPanel(){
   const quiver = b => /\bquiver\b/i.test(b.name);
   const tops = gearSort(topBoxes, 'p'), cards = tops.filter(b => !quiver(b) || contents(b).length), spare = tops.filter(b => !cards.includes(b));
   let extra = gearSort(loose, 'p').map(row).join('') + spare.map(b => boxRow(b, 1)).join('');
-  const boxCard = (b, k) => { const html = boxRow(b, 1) + (k === 0 ? extra : '');
-    return '<section class="card packcard"><h2><span class="emo" aria-hidden="true">'+(quiver(b) ? '🏹' : '🎒')+'</span>'+esc(b.name)+'</h2><div class="items">'+html+'</div>'+eqNote([b].concat(contents(b)))+'</section>'; };
+  // (the loose ones keep their own list, "p", so they still drag into an order: gearSort / gearReorder)
+  const boxCard = (b, k) => '<section class="card packcard"><h2><span class="emo" aria-hidden="true">'+(quiver(b) ? '🏹' : '🎒')+'</span>'+esc(b.name)+'</h2><div class="items">'+boxRow(b, 1)+'</div>'
+    + (k === 0 && extra ? '<div class="items" data-gl="p">'+extra+'</div>' : '')+eqNote([b].concat(contents(b)))+'</section>';
   const bagCards = cards.map(boxCard).join('');
   let packHtml = cards.length ? '' : extra;
   for (let b; (b = boxes.find(x => !done.has(x))); ) packHtml += boxRow(b, 1);

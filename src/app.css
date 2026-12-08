@@ -349,13 +349,13 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .resrow .use{display:block;color:var(--muted);margin-top:2px;line-height:1.4}
 .item:has(details.use){min-width:0}   /* (a grid row: the one-line text must not widen the .items column past the card) */
 :is(.item,.resrow) details.use{margin-top:2px;display:flow-root}   /* (flow-root: its summary's margins stay inside it, so the open and folded text start at one spot, H13-7) */   /* folded "what it does" (#276): one line with a chevron, the whole line a 44 px tap target */
-:is(.item,.resrow) .use > summary{list-style:none;display:flex;align-items:flex-start;gap:10px;min-height:44px;margin:-6px -6px -9px;padding:0 6px;cursor:pointer;border-radius:6px;
+:is(.item,.resrow) .use > summary{list-style:none;display:flex;align-items:flex-start;gap:10px;min-height:44px;margin:-6px -6px -9px;padding:10px 6px 4px;box-sizing:border-box;cursor:pointer;border-radius:6px;
   transition:transform var(--t-press) var(--ease-out)}
 :is(.item,.resrow) .use > summary::-webkit-details-marker{display:none}
 :is(.item,.resrow) .use > summary:active{transform:scale(.98)}
-:is(.item,.resrow) .use .usetx{flex:1;min-width:0;padding:10px 0 4px}   /* (text from the top, so the open text starts at the same spot whatever its size: .foldbd's margin = 10 px − the summary's 6, H13-7) */
+:is(.item,.resrow) .use .usetx{flex:1;min-width:0}
 :is(.item,.resrow) .use:not([open]) .usetx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-:is(.item,.resrow) .use .chev{flex:none;align-self:flex-start;width:8px;height:8px;margin:13px 4px 0 0;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
+:is(.item,.resrow) .use .chev{flex:none;align-self:flex-start;width:8px;height:8px;margin:3px 4px 0 0;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
   transform:translateY(0) rotate(45deg);transition:transform var(--t-small) var(--ease-out)}
 :is(.item,.resrow) .use[open] .chev{transform:translateY(4px) rotate(225deg)}
 /* open folded texts (foldBox, §10; QA 26 Nov #3): the text sits under <summary>, which keeps only the chevron, at the
