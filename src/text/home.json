@@ -717,6 +717,9 @@
       "done": "The banner is up.",
       "removed": "The banner is down.",
       "tooBig": "That picture is over 10 MB. Try a smaller one."
+    },
+    "npcs": {
+      "gone": "Linked stat block gone"
     }
   },
   "units": {

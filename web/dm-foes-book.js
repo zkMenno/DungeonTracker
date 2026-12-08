@@ -4,14 +4,19 @@
 // challenge rating and size, each row with its painted token; a monster goes into the fight or into My enemies.
 // The everyday NPC roles (#293: Innkeeper, Blacksmith…; npc-roles.json from data/art/npcs.json) show up only when the
 // search matches one: each borrows its book's stat block (Innkeeper: Commoner) and goes in under the role's name.
+// A named NPC (#694) goes into the fight the same way (addNpc): one copy of its linked type under the NPC's own name.
   // ── The monster book ───────────────────────────────────────────────────────────────────
   const crNum = c => { const m = /^(\d+)\/(\d+)$/.exec(c); return m ? +m[1] / +m[2] : +c || 0; };
   const BANDS = { a: [0, 0.5], b: [1, 4], c: [5, 10], d: [11, 16], e: [17, 99] };
   const SIZES = ['Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan'];   // the books' own words ("Medium or small" counts as both)
   const kindOf = m => [m.s, m.t].filter(Boolean).join(' ');
-  async function loadBook(ed){
-    const B = S.book; if (B.data[ed] || B.load === ed) return;
+  // (a promise, so addNpc can wait for the list the card is already fetching)
+  function loadBook(ed){
+    const B = S.book; if (B.data[ed]) return Promise.resolve(); if (B.load === ed) return B.wait;
     B.load = ed; B.err = ''; H.repaint();
+    return (B.wait = loadNow(B, ed));
+  }
+  async function loadNow(B, ed){
     try {
       const r = await fetch(withV('/monsters-' + ed + '.json')); if (!r.ok) throw new Error('status');
       const j = await r.json();
@@ -63,6 +68,27 @@
     if (!tid) { if (Object.keys(f.types).length >= MAX_LIB) { B.msg = '{{plain:home.dm.foes.full}}'; return; } tid = ty.id; f.types[tid] = ty; }
     const n = deployType(tid, B.n);
     if (n) B.msg = '{{plain:home.dm.foes.bookAdded n=' + n + ' name=' + ty.name + '}}';
+  }
+  // A named NPC into this table's fight (#694; web/dm-npcs.js): npc = {name, role, sp, age, foe}, foe its linked type,
+  // an own My-enemies id or "book:<2014|2024>:<slug>". Only the fight changes, as fromBook(…, true): never My enemies.
+  // The fight's type for the NPC (same name and source) is reused, so a second add makes "Bram 1" and "Bram 2".
+  // Returns {n: copies added (0 or 1), msg: the line to show, '' with no table}.
+  async function addNpc(npc){
+    ensure(); if (!S.tid || !npc) return { n: 0, msg: '' };
+    const name = Array.from(txt(npc.name, 60) || '?').slice(0, 56).join(''), bk = /^book:(2014|2024):([a-z0-9-]{1,40})$/.exec(npc.foe || '');
+    const own = npc.role ? { name, role: npc.role, sp: npc.sp, age: npc.age } : { name };   // no role: the type's own stays
+    let base;
+    if (bk) {
+      await loadBook(bk[1]); ensure();
+      const D = S.book.data[bk[1]]; if (!D) return { n: 0, msg: '{{plain:home.dm.foes.bookFailed}}' };
+      const m = D.m.find(e => e.i === bk[2]); base = m && typeFromBook(m, bk[1]);
+    } else base = S.lib.find(t => t.id === npc.foe);
+    if (!base) return { n: 0, msg: '{{plain:home.dm.npcs.gone}}' };
+    const ty = cleanType(Object.assign({}, base, own, { id: newId() })), same = t => t.src === ty.src && t.name === ty.name;
+    const f = S.fight; let tid = Object.keys(f.types).find(t => same(f.types[t]));
+    if (!tid) { if (Object.keys(f.types).length >= MAX_LIB) return { n: 0, msg: '{{plain:home.dm.foes.full}}' }; tid = ty.id; f.types[tid] = ty; }
+    const n = deployType(tid, 1); H.repaint();
+    return { n, msg: n ? '{{plain:home.dm.foes.bookAdded n=' + n + ' name=' + ty.name + '}}' : '{{plain:home.dm.foes.full}}' };
   }
   const bookRows = () => {
     const B = S.book, all = found(), list = all.slice(0, B.shown), lic = B.data[B.ed] && B.data[B.ed].lic ? '<p class="small muted">' + esc(B.data[B.ed].lic) + '</p>' : '';
