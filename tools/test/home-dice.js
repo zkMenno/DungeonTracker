@@ -331,7 +331,7 @@ withBrowser(async browser => {
       check('the try link sits right under the hero button, the proof line below it, the read-only line only in the paste box', await h.evaluate(() => {
         const b = document.querySelector('.hero .btn.cta'), r = b.nextElementSibling, p = b.parentElement.nextElementSibling;
         return !!r && r.classList.contains('herotry') && !document.querySelector('.hero .risk') && !!p && p.classList.contains('proof')
-          && document.querySelector('.hero .ql-note .qltxt').children.length === 2; }));
+          && document.querySelector('#quicklink .ql-note .qltxt').children.length === 2; }));
       // questions: nine closed rows that open on a tap; the same nine in the FAQPage data (no CSP: it's not run)
       const faq = await h.evaluate(() => ({ rows: [...document.querySelectorAll('.faqlist details')].map(d => ({ q: d.querySelector('summary').textContent.replace(/\u00a0/g, ' ').trim(), open: d.open })),
         data: (() => { try { return JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent); } catch (e) { return null; } })() }));
