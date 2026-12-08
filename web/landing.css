@@ -378,14 +378,16 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .faqlist summary{padding:16px;font-size:1.125rem} .faqlist details > p{padding:0 16px 16px}
 }
 /* ── Final call: the last band before the promises, with the same gold button as the top ─────────────────── */
-.finalcta{box-sizing:border-box;margin:0 auto 64px;padding:72px 32px;display:grid;justify-items:center;gap:16px;text-align:center;overflow:hidden;
+.finalcta{box-sizing:border-box;margin:0 auto 64px;padding:56px 32px;display:grid;justify-items:center;gap:0;text-align:center;overflow:hidden;
   border:1px solid color-mix(in srgb,var(--brass) 45%,var(--line));border-radius:24px;box-shadow:var(--shadow);
   background:radial-gradient(ellipse 60% 90% at 50% 0%,color-mix(in srgb,var(--brass) 16%,transparent),transparent 70%),var(--surface)}
 .finald20{position:absolute;width:280px;height:280px;right:-64px;top:-64px;color:var(--brass);opacity:.1;transform:rotate(-12deg);pointer-events:none}
-.finalcta h2{font-family:var(--f-display);font-size:2.25rem;line-height:1.1;margin:0;max-width:680px}
-.finaltext{margin:0 0 12px;max-width:680px;font-size:1.25rem;line-height:1.5;opacity:.92}
+.finalcta h2{font-family:var(--f-display);font-size:2.25rem;line-height:1.1;margin:0 0 12px;max-width:680px}
+.finaltext{margin:0 0 32px;max-width:680px;font-size:1.25rem;line-height:1.5;opacity:.92}
+.finalcta .btn.cta{margin:0 0 12px}
+.finalcta .risk{font-size:.875rem}
 @media (max-width:520px){
-.finalcta{padding:56px 20px;justify-items:stretch} .finalcta h2{font-size:1.875rem} .finaltext{font-size:1.125rem}
+.finalcta{padding:44px 20px;justify-items:stretch} .finalcta h2{font-size:1.875rem} .finaltext{font-size:1.125rem;margin-bottom:24px}
 }
 /* ── Help (/help, src/help.html): the same frame; a contents card, then one card per section with its own
    address (/help#sharing), phone screenshots beside the text on wide screens and under it on phones ──────── */
