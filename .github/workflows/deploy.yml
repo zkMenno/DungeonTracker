@@ -2,8 +2,9 @@
 # On a push to staging (staging.dungeontracker.com) or main (live), on Sunday's schedule, or when run by hand (other
 # branches: tests only). Everything runs natively on GitHub's Arm runners, like the CAX31 server.
 #
-# Minutes (CI minutes diet, #34, 11 Nov 2026; private repo, one pool of 2,000 a month for the whole zkMenno account, used
-# up on 10 Nov). GitHub bills every job rounded UP to a whole minute, so fewer jobs matter as much as faster ones.
+# Minutes (CI minutes diet, #34, 11 Nov 2026). Since the repo went public (29 Nov) its runs on GitHub's standard runners,
+# the Arm ones included, are free and don't touch the account's pool of 2,000 a month that GardenLayer and AppInfra share
+# (GitHub's billing docs, checked 8 Dec 2026). The diet stays: it keeps a push's wait short and costs nothing to keep. GitHub bills every job rounded UP to a whole minute, so fewer jobs matter as much as faster ones.
 #   staging push: test (build + lint + `tools/test.sh server`, ~2.5 min) → build-deploy (image + deploy) ≈ 4 billed min.
 #   main push ("ship it" fast-forwards main to a tested staging commit): `prebuilt` finds that commit's image on GHCR
 #     and deploys it in the same job ≈ 1 billed min, but only if that commit's staging push run fully succeeded
@@ -192,6 +193,12 @@ jobs:
       - name: Architecture
         run: uname -m && node -p 'process.version + " " + process.arch'
       - run: npm ci --ignore-scripts   # no package's install script runs on the runner (#391)
+      # Secrets gate (PIPELINE.md step 6; Menno, 5 Dec 2026): gitleaks, pinned and checked against its sha256 by the
+      # script, on every file git tracks or would add (a few seconds, no extra job). The repo is public, so this is the
+      # backstop behind the pre-push hook and GitHub's push protection. Its cached binary also lets tools/test.sh's
+      # secretscan test run here instead of skipping.
+      - name: Secrets gate (gitleaks)
+        run: bash .githooks/secret-scan.sh --tree
       # PocketBase: the Dockerfile's `pb` stage, exported through `pb-bin` (just the binary), read from the image build's
       # layer cache (scope dnd) when server/ is unchanged; only read from, so it never evicts the image build's layers.
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
