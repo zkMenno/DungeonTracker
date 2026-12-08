@@ -293,7 +293,7 @@ Because `deploy.yml` triggers only on pushes to `staging` or `main` (plus Sunday
 Every piece of work follows the seven steps in [`PIPELINE.md`](PIPELINE.md) (idea, spec, spec attack, build, review, gates, release; Menno, 5 Dec 2026). It ships through **two lanes** (Menno, 28 Nov: merging is the bottleneck, not building):
 
 - **Fast lane (tier 1):** tests only, copy and docs, and device-only UI. The builder chat lands its own tier 1 work on `staging` in one push (no merge chat). **Never in the fast lane:** stored data, sign-in or accounts, permissions, server hooks or migrations, privacy or legal text. Any job with a tier 2 part is tier 2 as a whole.
-- **Merge lane (tier 2):** parked on a branch with a `Ready:` issue; landed by a merge chat or the scheduled merge run in batches of **at most 5 tier 2 issues** (tier 1 never rides in a merge batch; split if reviewer scope is too wide, e.g., migration + new upload path). Non-sensitive work lands once its builder's review is clean and the gates are green; sensitive work and legal or privacy text also need Menno's `merge-ok` label ("merge") and a Gemini review (`REVIEW.md`, *"Second model"*; Menno, 8 Dec).
+- **Merge lane (tier 2):** parked on a branch with a `Ready:` issue; landed by a merge chat or the scheduled merge run in batches of **at most 5 tier 2 issues** (tier 1 never rides in a merge batch; split if reviewer scope is too wide, e.g., migration + new upload path). Non-sensitive work lands once its builder's review is clean and the gates are green; sensitive work and legal or privacy text also need Menno's `merge-ok` label ("merge") (a Gemini review only when Menno asks: `REVIEW.md`, *"Second model"*; Menno, 8 Dec).
 - **Live:** automatic when `bash tools/gates.sh release` finds nothing sensitive between live and the staging commit (merge chats and the scheduled merge run; `PIPELINE.md` step 7); otherwise Menno's `"ship it"` (any chat may run it). The brake: an open issue labelled `hold-live`.
 - **WIP limit:** **at most 6 builder chats at a time, 2 sub-agents each** (Menno, 3 Dec, #632; 8 Dec; merge chats and the hubs don't count; tracked in `claude/threads.md` *"WIP"*). Parallel chats never touch overlapping files (including test files and `tools/test.sh` lines) — overlapping jobs wait in *"Queued"*.
 
@@ -306,7 +306,7 @@ Every piece of work follows the seven steps in [`PIPELINE.md`](PIPELINE.md) (ide
 3. Verify locally: run `npm run check`, then `bash tools/verify.sh <tests>` for the touched area plus matching `REVIEW.md` items on a fresh local server, and inspect the screenshots (`CLAUDE.md` *"Verification loop"*). Before any `Ready:` issue or fast-lane PR, merge the latest `origin/staging` into the branch, re-run `DDB_FIXTURES=$PWD/tools/test/fixtures/ddb bash tools/test.sh affected`, and record resolved conflicts (or `"none"`).
    - *Two failures, then restart:* if a job fails `verify.sh` or review twice, stop patching — start a fresh branch from `origin/staging` with a different approach and note why on the Ready issue.
    - *Trial (until January prune):* on device-only UI jobs, run the `break-ui` skill on the changed screen and note what broke and what was fixed.
-4. **Fresh review** (`PIPELINE.md` step 5): start a `dt-review` agent on the branch's diff and the spec (light for tier 1, adversarial for tier 2, security for sensitive; it re-runs the tests itself); fix every Important. Sensitive work: put the Gemini prompt (the diff plus `REVIEW.md`'s checklist) in the Ready issue as one code block for Menno. Then `bash tools/gates.sh secrets`.
+4. **Fresh review** (`PIPELINE.md` step 5): start a `dt-review` agent on the branch's diff and the spec (light for tier 1, adversarial for tier 2, security for sensitive; it re-runs the tests itself); fix every Important. Then `bash tools/gates.sh secrets`.
 5. Do **not** edit `claude/todo.md` or `_archive/shipped-log-*.md` (merge chat writes them once per batch; fast-lane chats add only their *"Waiting for ship it"* lines). Docs belonging to the change (`README.md`, `DESIGN.md`, specs) stay on the branch.
 6. **Tier 2:** file one `Ready: <topic>` issue (label `ready-to-merge`), or reuse the `Job:` issue from the chat name:
    ```bash
@@ -329,7 +329,6 @@ Every piece of work follows the seven steps in [`PIPELINE.md`](PIPELINE.md) (ide
    Spec: <link to the ## Spec comment or claude/<name>-spec.md; "tier 1: none">
    Attack: <n found, n fixed, verdict; "tier 1: skipped">
    Review: <mode, n important fixed, n nits left with reasons; Re-ran: commands → result>
-   Gemini: <prompt below for Menno, then his findings; or "n/a (not sensitive)">
    Verified: <tools/verify.sh's line: tests run, screenshots looked at; or "none (why)">
    REVIEW.md items run: <R2, R8…, or "none matched">
    Changes checks: <existing tests, REVIEW.md, tools/verify.sh or CLAUDE.md edited, and why; or "no">
@@ -353,13 +352,13 @@ Every piece of work follows the seven steps in [`PIPELINE.md`](PIPELINE.md) (ide
 Named `⚔️📱 Merge batch <date>-<x>` (tier 2 only, max 5 issues per batch):
 
 1. List open issues: `gh api "repos/zkMenno/DungeonTracker/issues?labels=ready-to-merge&state=open"`. Tell Menno how many are waiting and what each touches.
-2. Group into a batch (tier 2 only, max 5 issues; sensitive work alone, and only with `merge-ok` and its Gemini findings; non-overlapping files together; split if reviewer scope is too wide). Skip any issue whose `Review:` line is missing or still has an open Important. Builders have already merged `staging` and re-run `affected`; note any remaining conflicts in the PR body.
+2. Group into a batch (tier 2 only, max 5 issues; sensitive work alone, and only with `merge-ok`; non-overlapping files together; split if reviewer scope is too wide). Skip any issue whose `Review:` line is missing or still has an open Important. Builders have already merged `staging` and re-run `affected`; note any remaining conflicts in the PR body.
 3. Fetch and create `batch-<date>` from the latest `staging`, merge each parked branch, and resolve conflicts there. Never force-push (rename the branch if needed). If `staging` moves (e.g. text-editor commit), merge `staging` in again and re-run step 4.
 4. Run `bash tools/test.sh affected` once (or `all` on Monday's batch and before any sensitive batch goes live; run in background, poll ~10 min, never rebuild `dist` during a run) and open **one** PR into `staging` (starts no CI).
    - For any Ready issue with `Changes checks`, run `staging`'s old version of each edited test (`git show origin/staging:<file> > /tmp/old-<name>`); drop the issue if an old test fails without an explicit intentional behaviour change.
    - Re-run a failing test at most once to separate flakes from real bugs; any test that passes on retry still gets a `Job: Flaky <test>` issue. Real failures: fix in batch or drop the issue (max 3 rounds, then report).
    - Include the 15-slowest list and a **time split** (tests, conflicts, reviewer, flake reruns, waiting on Menno) in the PR body.
-   - No second review here: each branch's builder ran it (`PIPELINE.md` step 5). Only lines that a conflict resolution changed get a fresh `dt-review` on just those lines. Copy each issue's `Review:` and `Gemini:` lines into the PR body.
+   - No second review here: each branch's builder ran it (`PIPELINE.md` step 5). Only lines that a conflict resolution changed get a fresh `dt-review` on just those lines. Copy each issue's `Review:` line into the PR body.
    - Gates: `bash tools/gates.sh secrets` on the batch branch; after an `all` run, `node tools/coverage.js check` is part of it (`PIPELINE.md` step 6).
 5. Squash-merge pinned to the tested head once the gates are green (a batch with sensitive work: only with Menno's `merge-ok` on each such issue):
    ```bash
@@ -390,7 +389,7 @@ A quick leanness, efficiency, and hardening pass after bigger work lands (Menno,
 
 Switched on since 10 Nov 2026 via two alternating scheduled tasks, four times daily (Paris time):
 
-- **Merge prep** (`07:53`, `11:53`, `15:53`, `18:53`): runs Merge chat steps 1–4 for open `ready-to-merge` issues (tier 2 only, max 5; each with a clean `Review:` line; sensitive work alone, with `merge-ok` and its Gemini findings) and opens **one** PR titled `Scheduled batch <date time>: #n, #m` with the tested head in its body. Never merges.
+- **Merge prep** (`07:53`, `11:53`, `15:53`, `18:53`): runs Merge chat steps 1–4 for open `ready-to-merge` issues (tier 2 only, max 5; each with a clean `Review:` line; sensitive work alone, with `merge-ok`) and opens **one** PR titled `Scheduled batch <date time>: #n, #m` with the tested head in its body. Never merges.
 - **Merge run** (`08:38`, `12:38`, `16:38`, `19:38`): lands at most one `Scheduled batch` PR (if still mergeable, head matches tested head, and `staging` hasn't moved), waits for CI and `tools/check-pages.js` on staging, then runs `bash tools/gates.sh release`: eligible ranges go live (logged in `claude/todo.md` with the rollback), others stop at staging with *"waiting for Menno's ship it"* and the reasons. Since 8 Dec, non-sensitive issues with a clean `Review:` line are eligible without a label; sensitive ones and legal or privacy text still need `merge-ok` (Menno's `"merge"`).
 - With no batch PR, the run stops after one list call (shipping `staging` as-is uses a `handoff` issue + Menno's go in the merge chat). Both tasks run unattended: unresolvable conflicts or failing tests are skipped with a comment on the issue. Prompts live in the scheduled tasks themselves — keep them in sync with this section.
 

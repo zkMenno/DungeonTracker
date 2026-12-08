@@ -22,11 +22,12 @@ over what already landed, not a second gate.
 - **Read the work, not the reasoning.** Read the diff and the Ready issue only, not the builder chat.
 - **Say what you ran.** Just above the verdict: `Re-ran: <commands> → <result>`, or `not re-run: <why>`.
 
-## Second model on sensitive work
-Stored data, sign-in and accounts, permissions, server hooks, migrations: a Claude reviewer **and** a non-Claude review
-(Gemini, as in the `claude/review-gemini-*.md` project docs) before `merge-ok`. The builder preps the Gemini prompt (its
-diff plus this file's checklist and "What the reviewer looks for") in its Ready issue as one code block for Menno; his
-pasted findings, tagged as below, go in the Ready issue, and the merge chat copies them into the PR body.
+## Second model: when Menno asks
+Menno, 8 Dec (replacing 3 Dec's rule that every sensitive job waits for one): the non-Claude review (Gemini, as in the
+`claude/review-gemini-*.md` project docs) runs when **Menno** asks for it, about monthly or before a big release, over a
+range of landed work. No job waits for it and no chat preps a prompt unasked; sensitive work still gets the security-mode
+`dt-review` and Menno's `merge-ok`. When he asks, the chat he names writes one prompt (the range's diff plus this file's
+checklist and "What the reviewer looks for"); his pasted findings, tagged as below, become `Job:` issues.
 
 ## What the reviewer looks for
 1. **What players notice:** lost or wrong saves, a sheet that won't open, wrong numbers, broken offline play, a
