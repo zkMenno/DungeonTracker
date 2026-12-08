@@ -129,20 +129,29 @@ const TX = (key, vars) => textErr(() => TEXT.fillOne(TEXTS, key, 'attr', vars ||
 const TITLE = what => TX('common.titles.page', { what });
 // Link previews (chat apps, social media): share(opts) is the Open Graph + Twitter card tags every page gets, put inside
 // the real <head>, and some preview fetchers only read <head>. The
-// picture is web/media/share.png (1200 × 630, made by tools/share-image.js); previews need absolute addresses, so
-// they point at the live site (SITE) even on staging. opts.title: the preview title (default: the page's own
-// title); opts.url: the page's address on the site, for og:url and the search engines' description (only the public
-// pages with one fixed address have it).
+// picture is web/media/share.png (1200 × 630, made by tools/share-image.js), stamped with ?v=<hash> so chat apps pick
+// up updates; previews need absolute addresses, so they point at the live site (SITE) even on staging. opts.title: the
+// preview title (default: the page's own title); opts.desc: the page's description (default: common.pages.description);
+// opts.url: the page's address on the site, for og:url and the search engines' description (only the public pages with
+// one fixed address have it); opts.canonical: true for public indexed pages to emit <link rel="canonical">.
 const SITE = 'https://dungeontracker.com';
-const share = (title, opts) => [
-  opts.url ? '<meta name="description" content="' + TX('common.pages.description') + '">' : '',
-  '<meta property="og:type" content="website">', '<meta property="og:site_name" content="' + TX('common.pages.brand') + '">',
-  '<meta property="og:title" content="' + (opts.title || title) + '">', '<meta property="og:description" content="' + TX('common.pages.description') + '">',
-  opts.url ? '<meta property="og:url" content="' + SITE + opts.url + '">' : '',
-  '<meta property="og:image" content="' + SITE + '/media/share.png">', '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
-  '<meta property="og:image:alt" content="' + TX('common.pages.shareImageAlt') + '">',
-  '<meta name="twitter:card" content="summary_large_image">', '<meta name="twitter:image:alt" content="' + TX('common.pages.shareImageAlt') + '">',
-].filter(Boolean).join('');
+const SHARE_V = createHash('sha1').update(fs.readFileSync(path.join(__dirname, '..', 'web', 'media', 'share.png'))).digest('hex').slice(0, 10);
+const share = (title, opts) => {
+  const t = opts.title || title, d = opts.desc || TX('common.pages.description'), img = SITE + '/media/share.png?v=' + SHARE_V, alt = TX('common.pages.shareImageAlt');
+  return [
+    opts.canonical && opts.url ? '<link rel="canonical" href="' + SITE + opts.url + '">' : '',
+    opts.url ? '<meta name="description" content="' + d + '">' : '',
+    '<meta property="og:type" content="website">', '<meta property="og:site_name" content="' + TX('common.pages.brand') + '">',
+    '<meta property="og:title" content="' + t + '">', '<meta property="og:description" content="' + d + '">',
+    opts.url ? '<meta property="og:url" content="' + SITE + opts.url + '">' : '',
+    '<meta property="og:image" content="' + img + '">', '<meta property="og:image:type" content="image/png">',
+    '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
+    '<meta property="og:image:alt" content="' + alt + '">',
+    '<meta name="twitter:card" content="summary_large_image">', '<meta name="twitter:title" content="' + t + '">',
+    '<meta name="twitter:description" content="' + d + '">', '<meta name="twitter:image" content="' + img + '">',
+    '<meta name="twitter:image:alt" content="' + alt + '">',
+  ].filter(Boolean).join('');
+};
 // Everything below stays in <head>, and the page's own <body> tag ends it: a <body> any earlier pushed the title, the
 // manifest link, the icons and theme-color into <body>, where Chrome ignores a manifest: "This app cannot be
 // installed" and a generic letter icon (#98, 12 Nov; tools/test/install-ua.js checks every built page). The link
@@ -245,12 +254,14 @@ function faqData() {
     acceptedAnswer: { '@type': 'Answer', text: plain('landing.faq.' + q + 'A') } })) };
   return '<script type="application/ld+json">' + JSON.stringify(data).replace(/</g, '\\u003c') + '</script>\n';
 }
-// The site as schema.org data (SoftwareApplication and Organization) for the front page and /agents (#650): a data
-// block, never run, so the CSP doesn't apply; "<" written as \u003c so no text can close it. A function so the front
-// page, built above the plain-text pages, can use it.
-function appLd() {
+// The site as schema.org data (SoftwareApplication and Organization) for the front page and /agents (#650), plus
+// WebSite on the front page (#673): one app block, so search engines see one description. A data block, never run, so
+// the CSP doesn't apply; "<" written as \u003c so no text can close it. A function so the front page, built above the
+// plain-text pages, can use it.
+function appLd(site) {
   const SITE_URL = 'https://dungeontracker.com', desc = TX('agents.page.description').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
   return '<script type="application/ld+json">' + JSON.stringify({ '@context': 'https://schema.org', '@graph': [
+    ...(site ? [{ '@type': 'WebSite', name: 'Dungeon Tracker', url: SITE_URL + '/' }] : []),
     { '@type': 'SoftwareApplication', name: 'Dungeon Tracker', url: SITE_URL + '/', applicationCategory: 'GameApplication', operatingSystem: 'Web browser',
       description: desc, isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
       license: 'https://www.gnu.org/licenses/agpl-3.0.html', publisher: { '@id': SITE_URL + '/#org' } },
@@ -259,12 +270,12 @@ function appLd() {
 }
 // Home: the public front page (src/landing.html, signed out) and the app's own screens (#main, drawn by web/index.js),
 // with the questions as structured data (faqData).
-fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title: TX('common.pages.shareTitle'), url: '/' })
+fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title: TX('common.pages.shareTitle'), url: '/', canonical: true })
   + '<link rel="alternate" type="text/markdown" href="/index.md">'   // the plain-text version (#650)
   + '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/landing.css">\n'   // landing.css: the front page's own (#533)
   + TOPBAR('')
   + R('src/landing.html').replace('<!--WORDMARK-->', WORDMARK('wm-stack')) + '\n<p id="msg" class="msg" role="status"></p><main id="main"></main>\n'
-  + SITE_FOOT + faqData() + appLd()
+  + SITE_FOOT + faqData() + appLd(true)   // FAQPage first: tools/test/home-dice.js reads the first block
   + '<script src="/pocketbase.umd.js"></script>\n<script src="/index.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'index.html (src/landing.html, tools/build.js)'));
 // ── Web app: front-page dice ───────────────────────────────────────────────────────────────────────────────
 // Front page dice (web/home-anim.js) and the DM screen's dice (web/dm-3d.js): the sheet's own 3D dice
@@ -297,14 +308,14 @@ const framePage = (file, o) => fs.writeFileSync(out+'/web/'+file, H(head(TITLE(T
 // ({{site.operator}}…). Values still in [brackets] are placeholders: the build warns but carries on.
 { const site = JSON.parse(R('src/site.json'));
   for (const [k, v] of Object.entries(site)) if (/^\[.*\]$/.test(String(v))) console.warn('⚠️  src/site.json: "' + k + '" is still a placeholder (' + v + '): fill it in before inviting players');
-  framePage('legal.html', { title: 'common.pages.legal', head: { url: '/legal' }, index: true, src: 'src/legal.html',
+  framePage('legal.html', { title: 'common.pages.legal', head: { url: '/legal', desc: TX('common.pages.legalDescription'), canonical: true }, index: true, src: 'src/legal.html',
     scripts: '<script src="/legal.js" defer></script>' }); }   // web/legal.js: the side menu (#565)
 // ── Web app: Help ──────────────────────────────────────────────────────────────────────────────────────────
 // /help: how every part of the app works, for players and DMs (src/help.html, texts in src/text/help.json, so the
 // text editor can change them). The same frame as Privacy & terms; web/help.js folds the sections, adds the sticky bar and
 // makes Back (#helpback) close the tab Help was opened in (every link to Help opens a new tab, #115). The pictures are phone
 // screenshots in web/media/help/, taken from the invented test characters by tools/help-shots.js.
-framePage('help.html', { title: 'common.pages.help', head: { url: '/help' }, index: true, src: 'src/help.html',
+framePage('help.html', { title: 'common.pages.help', head: { url: '/help', desc: TX('common.pages.helpDescription'), canonical: true }, index: true, src: 'src/help.html',
   back: '<a class="btn login toplogin" id="helpback" href="/">{{common.pages.back}}</a>', scripts: '<script src="/help.js" defer></script>' });
 // ── Web app: the DM screen ─────────────────────────────────────────────────────────────────────────────────
 // /dm (src/dm.html + web/dm.js, shared rolling 1c): the same frame as Privacy & terms. Signed-in only (dm.js
@@ -355,7 +366,7 @@ framePage('404.html', { title: 'common.pages.notFound', back: '', src: 'src/404.
 // /support (src/support.html, #647 point 1, #650): the pledge, then the coffee button and Patreon on the right (primary).
 // While common.support.patreon is empty the Patreon button is a line saying its page opens soon.
 { const pat = /^https:\/\//.test(TX('common.support.patreon')), patLabel = TX('common.supportPage.patreon');   // read either way, so the text counts as used
-  framePage('support.html', { title: 'common.pages.support', head: { url: '/support' }, index: true,
+  framePage('support.html', { title: 'common.pages.support', head: { url: '/support', desc: TX('common.pages.supportDescription'), canonical: true }, index: true,
     main: R('src/support.html').replace(/<!--[\s\S]*?-->\n?/, '').replace('<!--PATREON-->', (pat ? '' : '<p class="muted">{{common.supportPage.soon}}</p>\n    ')
       + '<div class="lostbtns"><a class="btn" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a>'
       + (pat ? ' <a class="btn primary" href="{{attr:common.support.patreon}}" target="_blank" rel="noopener">' + patLabel + '</a>' : '') + '</div>') }); }
