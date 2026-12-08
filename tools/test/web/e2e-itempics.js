@@ -57,10 +57,16 @@ const HB = "Harkon's Bite", ROD = 'Rod of the Pact Keeper', BREE = '900000061', 
     const p = await page(acc, vp || { width: 390, height: 844 }, scheme); await p.goto(B + url); await watch.onboard(p).catch(() => {});
     await p.waitForSelector('#vitals'); await p.evaluate(() => document.querySelector('[data-tab="gear"]').click());
     await p.waitForFunction(() => !!ITIC && !IPIC_WAIT, null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(600); return p; };
-  // the row picture (button) of an item by name, and its src
-  const rowPic = (p, n) => p.evaluate(n => { const r = [...document.querySelectorAll('[data-panel="gear"] .item.gr')].find(x => x.querySelector('.iname') && x.querySelector('.iname').textContent.includes(n));
-    const i = r && r.querySelector('.itic img'); return i ? { src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0, ring: getComputedStyle(r.querySelector('.itic')).boxShadow !== 'none' } : null; }, n);
-  const zoom = async (p, n) => { await p.evaluate(n => { const r = [...document.querySelectorAll('[data-panel="gear"] .item.gr')].find(x => x.querySelector('.iname') && x.querySelector('.iname').textContent.includes(n)); r.scrollIntoView({ block: 'center' }); r.querySelector('button.itic').click(); }, n);
+  // an item's picture by name, and its src: in its tooltip's token since H13-1 (Menno 8 Dec: no token in the rows; the
+  // tooltip's token is the button that opens the big one)
+  const tipOpen = (p, n) => p.evaluate(n => { document.querySelectorAll('#bubble').forEach(b => b.remove());
+    const r = [...document.querySelectorAll('[data-panel="gear"] .item.gr')].find(x => x.querySelector('.iname') && x.querySelector('.iname').textContent.includes(n));
+    r.scrollIntoView({ block: 'center' }); r.querySelector('.iname').click(); }, n).then(() => p.waitForSelector('#bubble', { timeout: 5000 }).catch(() => {})).then(() => watch.still(p));
+  const rowPic = async (p, n) => { await tipOpen(p, n);
+    await p.waitForFunction(() => { const i = document.querySelector('#bubble .bzoom img'); return !i || (i.complete && i.naturalWidth > 0); }, null, { timeout: 8000 }).catch(() => {});
+    const out = await p.evaluate(() => { const i = document.querySelector('#bubble .bzoom img'); return i ? { src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0, ring: true, row: !!document.querySelector('[data-panel="gear"] .item.gr .itic') } : null; });
+    await p.evaluate(() => document.querySelectorAll('#bubble').forEach(b => b.remove())); return out; };
+  const zoom = async (p, n) => { await tipOpen(p, n); await p.click('#bubble .bzoom');
     await p.waitForSelector('.modal.artzoom img'); await watch.still(p); };
   const loaded = (p, sel) => p.waitForFunction(s => { const i = document.querySelector(s); return !!i && i.complete && i.naturalWidth > 0; }, sel, { timeout: 15000 }).then(() => true, () => false);
   const art = await b.newPage();
@@ -91,7 +97,7 @@ const HB = "Harkon's Bite", ROD = 'Rod of the Pact Keeper', BREE = '900000061', 
     // ── 1. Bree: the kind's picture for her homebrew Longsword, no Hang a picture for her ──
     const p1 = await sheet(pb, '/' + BREE);
     const k1 = await rowPic(p1, HB);
-    ok('1. Harkon\'s Bite shows a picture for its kind (a Longsword painting), in a ring', !!k1 && k1.ok && /\/item-art\//.test(k1.src) && k1.ring, k1);
+    ok('1. Harkon\'s Bite shows a picture for its kind (a Longsword painting) in its tooltip, none in its row', !!k1 && k1.ok && /\/item-art\//.test(k1.src) && !k1.row, k1);
     await zoom(p1, HB);
     ok('1. …its window opens, with no Hang a picture for the player (a homebrew item is the DM\'s)', !(await p1.$('.zoomctl')));
     await shot(p1, 'kind-390-dark'); await p1.keyboard.press('Escape');
@@ -108,7 +114,7 @@ const HB = "Harkon's Bite", ROD = 'Rod of the Pact Keeper', BREE = '900000061', 
     await shot(p2, 'own-up-390-light', '.zoombox');
     await p2.keyboard.press('Escape'); await p2.waitForTimeout(300);
     const r2 = await rowPic(p2, ROD);
-    ok('2. …and in the Gear row', !!r2 && r2.ok && /\/api\/files\//.test(r2.src), r2);
+    ok('2. …and in its tooltip', !!r2 && r2.ok && /\/api\/files\//.test(r2.src), r2);
     const stored = ((await api('/api/collections/item_pics/records?perPage=200', null, su)).j.items || []).filter(x => x.character === pip.id);
     ok('2. stored once, for Pip alone, the custom item\'s key', stored.length === 1 && stored[0].item.startsWith('custom-') && !stored[0].table, stored);
 

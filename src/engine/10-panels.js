@@ -144,7 +144,7 @@ function throwHtml(str){
 function weaponCard(w){
   const m = w.mastery ? '<span class="chip">'+esc(w.mastery)+'</span>' : (w.masteryOnItem ? '<span class="chip ghost" title="{{attr:sheet.combat.pickThisWeaponAs}}">'+esc(w.masteryOnItem)+': not picked</span>' : '');
   const row = (lbl, thr, meta) => '<span class="wl">'+lbl+'</span><span class="wt">'+thr+'</span><span class="wm">'+(meta||'')+'</span>';
-  return '<div class="atk '+(isFav(w.name)?'hero':'')+'"><div class="atkhead"><div class="t">'+favBtn(w.name)+itemIcHolder(w.name)+itemName(w.name)+(w.equipped?'':' <span class="small muted">{{sheet.combat.spare}}</span>')+'</div><span class="atkgo">'+'<button class="btn primary go atkbtn" data-hit="'+esc(w.name)+'">{{sheet.combat.attack}}</button></span></div>'
+  return '<div class="atk '+(isFav(w.name)?'hero':'')+'"><div class="atkhead"><div class="t">'+favBtn(w.name)+itemName(w.name)+(w.equipped?'':' <span class="small muted">{{sheet.combat.spare}}</span>')+'</div><span class="atkgo">'+'<button class="btn primary go atkbtn" data-hit="'+esc(w.name)+'">{{sheet.combat.attack}}</button></span></div>'
     + (w.range ? '<div class="small muted wrange">{{sheet.combat.range range='+esc(w.range)+'}}</div>' : '')
     + '<div class="wgrid">'
     + row('{{sheet.combat.toHit}}', throwHtml('d20'+sgn(w.hit)), '')
@@ -179,6 +179,27 @@ function foldTips(k, html){
 document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.classList || !(d.classList.contains('tip') || d.classList.contains('use')) || !d.dataset.tipk) return;
   const o = Object.assign({}, ui.tipOpen); if (d.open) o[d.dataset.tipk] = 1; else delete o[d.dataset.tipk];
   ui.tipOpen = o; saveUi(); }, true);
+// A folded line whose whole text fits needs no chevron and no tap (H13-7, Menno 8 Dec: "descriptions … that fit on
+// one line don't need the collapsible arrows"): .fits, measured after anything new is drawn, a resize or a tab
+// change (one pass a frame); a line that stops fitting gets its chevron back. Its summary leaves the tab order then.
+let foldFitQ = 0;
+function foldFit(){
+  foldFitQ = 0;
+  document.querySelectorAll('details.use:not([open]), details.tip:not([open])').forEach(d => {
+    const l = d.querySelector(':scope > summary .foldln'); if (!l || !l.offsetParent) return;
+    const fits = l.scrollWidth <= l.clientWidth + 1;
+    if (fits === d.classList.contains('fits')) return;
+    d.classList.toggle('fits', fits);
+    const sm = d.querySelector(':scope > summary'); if (fits) sm.setAttribute('tabindex', '-1'); else sm.removeAttribute('tabindex');
+  });
+}
+const foldFitSoon = () => { if (!foldFitQ) foldFitQ = requestAnimationFrame(foldFit); };
+if (typeof document !== 'undefined' && typeof MutationObserver === 'function') {
+  new MutationObserver(foldFitSoon).observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener('resize', foldFitSoon);
+  // (a line that fits opens nothing: there's nothing more to read)
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('details.fits > summary')) e.preventDefault(); }, true);
+}
 // Favourite attacks by name: outlined cards with a filled star (ui.favs, this device). Until you star or unstar
 // one, it's the signature weapon (SIG_W, §9).
 const favs = () => Array.isArray(ui.favs) ? ui.favs : (SIG_W ? [SIG_W.name] : []);

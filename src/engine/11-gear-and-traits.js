@@ -129,6 +129,8 @@ function useItem(n){
   }
   if (n === ARROW_N) S.fired = (S.fired||0) + 1;
   save(); paintRes(); paintInv(n);
+  if (n !== ARROW_N) gearToast('{{plain:gear.drop.usedOne name='+n+'}}', () => {
+    S.spent = Object.assign({}, S.spent, {[n]: Math.max(0, ((S.spent||{})[n]||0) - 1)}); save(); paintRes(); paintInv(n); });
   const k = {'Oil':'oil','Rations':'rations','Candle':'candle','Ball Bearings':'bearings'}[n];
   fx(k);
   // any other potion: the cork's pop and a gulp (§6d), no burst
@@ -215,7 +217,7 @@ function gearPanel(){
     const blurb = u ? '' : gearBlurb(i);
     const acts = g.drop + (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
       + (live ? useBtn(un) : '') + g.eq;
-    return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'" data-gk="'+gearKey(i)+'"><span class="n">'+gearGrip(i)+itemIcHolder(i.name)+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+esc(i.qty)+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+esc(itemUsesLeft(i))+' max='+esc(i.uses.max)+'}}</span>':'')
+    return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'" data-gk="'+gearKey(i)+'"><span class="n"><span class="gtl">'+gearGrip(i)+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+esc(i.qty)+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+esc(itemUsesLeft(i))+' max='+esc(i.uses.max)+'}}</span>':'')+'</span>'
     // the row's chips on their own line under the name (Menno, 2 Dec, H11-7: so the buttons fit beside the name)
     + (chips ? '<span class="chipline">' + chips + '</span>' : '')
     + (i.added ? '<span class="addline"><span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
@@ -243,7 +245,18 @@ function gearPanel(){
     inner.forEach(i => { if (!i.isContainer) done.add(i); });
     return row(b) + contFold(b, inner.map(i => i.isContainer ? (done.has(i) ? '' : boxRow(i, depth + 1)) : row(i)).join('')); };
   const topBoxes = boxes.filter(b => !isBox(b.cont)), loose = pack.filter(i => !isBox(i.cont) && !i.isContainer);
-  let packHtml = gearSort(topBoxes.concat(loose), 'p').map(i => i.isContainer ? boxRow(i, 1) : row(i)).join('');
+  // Each top-level bag or pack is a card of its own, titled with its name (H13-6, Menno 8 Dec: "Make it clearer what's
+  // in the backpack … just have the backpack be its own section"): its row, then what's inside, right after the arrows
+  // card. A quiver gets one only when D&D Beyond keeps something inside it (else it would repeat the arrows card's
+  // title): an empty one is a row in the last card. Loose packed items (a sheet saved before containers, or one whose
+  // container is gone) go under the first bag's contents, or in a Backpack card when there's no bag.
+  const quiver = b => /\bquiver\b/i.test(b.name);
+  const tops = gearSort(topBoxes, 'p'), cards = tops.filter(b => !quiver(b) || contents(b).length), spare = tops.filter(b => !cards.includes(b));
+  let extra = gearSort(loose, 'p').map(row).join('') + spare.map(b => boxRow(b, 1)).join('');
+  const boxCard = (b, k) => { const html = boxRow(b, 1) + (k === 0 ? extra : '');
+    return '<section class="card packcard"><h2><span class="emo" aria-hidden="true">'+(quiver(b) ? '🏹' : '🎒')+'</span>'+esc(b.name)+'</h2><div class="items">'+html+'</div>'+eqNote([b].concat(contents(b)))+'</section>'; };
+  const bagCards = cards.map(boxCard).join('');
+  let packHtml = cards.length ? '' : extra;
   for (let b; (b = boxes.find(x => !done.has(x))); ) packHtml += boxRow(b, 1);
   packHtml += pack.filter(i => !i.isContainer && !done.has(i) && !loose.includes(i)).map(row).join('');
   // carrying first by default, Custom items right under New gear (Menno, 2 Dec, H11-3; first since 25 Nov before that);
@@ -259,7 +272,8 @@ function gearPanel(){
     + '<section class="card"><h2><span class="emo" aria-hidden="true">⚔️</span>{{gear.panel.weapons}}</h2><div class="items" data-gl="w">'+gearSort(weapons, 'w').map(row).join('')+'</div>'+eqNote(weapons)+'</section>'
     + (armour.length ? '<section class="card"><h2><span class="emo" aria-hidden="true">🛡️</span>{{gear.panel.armour}}</h2><div class="items" data-gl="a">'+gearSort(armour, 'a').map(row).join('')+'</div>'+eqNote(armour)+'</section>' : '')
     + (HAS_ARROWS ? '<section class="card" id="ammobox"></section>' : '')
-    + '<section class="card"><h2><span class="emo" aria-hidden="true">🎒</span>'+(boxes.length ? '{{gear.panel.bagsAndPacks}}' : '{{gear.panel.backpack}}')+'</h2><div class="items" data-gl="p">'+packHtml+'</div>'+eqNote(pack.concat(boxes))+'</section>'
+    + bagCards
+    + (packHtml ? '<section class="card"><h2><span class="emo" aria-hidden="true">🎒</span>'+(tops.length ? '{{gear.panel.bagsAndPacks}}' : '{{gear.panel.backpack}}')+'</h2><div class="items" data-gl="p">'+packHtml+'</div>'+eqNote(loose)+'</section>' : '')
     + '<section class="card"><h2><span class="emo" aria-hidden="true">🧰</span>{{gear.panel.kitsToolsAndClothes}}</h2><div class="items" data-gl="k">'+gearSort(other.filter(i=>!i.isContainer && !/Backpack|Quiver/.test(i.name)), 'k').map(row).join('')+'</div>'
     + eqNote(other)
     + '<p class="small muted" style="margin:8px 0 0">{{gear.panel.beingProficientWithA pb='+D.pb+'}}</p>'
@@ -340,24 +354,10 @@ function gearBlurb(i){
   const facts = itemFactList(i, !!ARMOR_TXT[i.armorType] && (i.filter === 'Armor' || !!i.ac)).join(', ');
   return [facts, plain].filter(Boolean).join('. ').slice(0, 600);
 }
-// Narrow lists (H11-7, Menno 2 Dec: "If the buttons … don't fit on one row, move it under the description"): a row whose
-// buttons wrapped under its name gets .ctlunder, which puts them under its description, Drop on the left and the main
-// action on the right (app.css "gear rows"). Measured with the class off, again whenever a row's size changes (fonts
-// arriving, a count changing, the screen turning; the class it sets settles in one more pass: same result, no change).
-let gearFitQ = 0;
-const GEARFIT_RO = window.ResizeObserver ? new ResizeObserver(() => { if (!gearFitQ) gearFitQ = requestAnimationFrame(() => { gearFitQ = 0; gearFit(); }); }) : null;
-function gearFit(){
-  const rows = [...document.querySelectorAll('[data-panel="gear"] .item.gr')];
-  rows.forEach(r => r.classList.remove('ctlunder'));
-  const under = rows.map(r => { const n = r.querySelector(':scope > .n'), c = r.querySelector(':scope > .gearctl'); if (!n || !c || !r.offsetParent) return false;
-    return c.getBoundingClientRect().top >= n.getBoundingClientRect().bottom - 2; });
-  rows.forEach((r, k) => { if (under[k]) r.classList.add('ctlunder'); if (GEARFIT_RO) GEARFIT_RO.observe(r); });
-}
 // root: where to fill the empty holders (the open tab's panel by default; the ➕ Add item list passes its own).
 // An item with a painting (#621, Menno 2 Dec: "Add these images to all items … let me click the image to see the higher
 // resolution version") shows it in the row as a button that opens it big (openItemArt); without one, its drawing.
 function paintItemIcons(root){
-  if (!root && ui.tab === 'gear') gearFit();   // (the Gear rows' button layout: only while they show)
   if (typeof window.withV !== 'function') return;
   const holders = (root || document.querySelector('.panel.on') || document).querySelectorAll('.itic[data-itn]:empty'); if (!holders.length) return;
   if (!ITIC) { loadItemIcons(); return; }
@@ -671,21 +671,12 @@ function gearCtl(i){
     eq: canEquip(i) ? '<button type="button" class="btn small geq" data-act="geareq" data-k="'+id+'" aria-label="'+(i.equipped ? '{{attr:gear.drop.unequipName name='+nm+'}}' : '{{attr:gear.drop.equipName name='+nm+'}}')+'">'+(i.equipped ? '{{gear.drop.unequip}}' : '{{gear.drop.equip}}')+'</button>' : '',
     drop: '<button type="button" class="btn small gdrop" data-act="geardrop" data-k="'+id+'"'+(cons ? ' data-invdrop="'+esc(useKey(i.name))+'"' : '')+(canDrop(i) ? '' : ' disabled')+' aria-label="'+(i.qty > 1 ? '{{attr:gear.drop.dropOneName name='+nm+'}}' : '{{attr:gear.drop.dropItName name='+nm+'}}')+'">'+(i.qty > 1 ? '{{gear.drop.dropOne}}' : '{{gear.drop.dropIt}}')+'</button>' };
 }
-// Ask before a drop, an unequip or an equip (Menno, 4 Nov): the sheet's own confirm box (§17) with a plain line on
-// what it does, the action on the right. Cancel, Escape or a tap outside changes nothing; focus goes back to the
-// button. kind: 'drop' or 'eq'. Get it back asks nothing: it is the undo. (Code and tests call gearDrop / gearEq
-// directly; only the buttons ask.)
-async function gearAsk(kind, id){
+// Drop, Equip and Stow act at once and their toast carries Undo (H13-1, Menno 8 Dec: "add an undo button in the
+// confirmation toast … so that unintended actions can be easily undone"; until then each asked first, Menno 4 Nov).
+// kind: 'drop' or 'eq'. Get it back under Lost or left behind stays for anything dropped earlier.
+function gearAsk(kind, id){
   const i = DATA.inventory.find(x => !x.added && String(x.id) === String(id)); if (!i || VIEW) return;
-  const nm = esc(i.name);
-  if (kind === 'drop') {
-    if (!canDrop(i)) return;
-    const one = i.qty > 1;
-    if (await confirmBox(one ? '{{gear.drop.askDropOne name='+nm+'}}' : '{{gear.drop.askDropIt name='+nm+'}}', '{{gear.drop.askDropBody}}', one ? '{{gear.drop.dropOne}}' : '{{gear.drop.dropIt}}', false)) gearDrop(id);
-    return;
-  }
-  const on = !!i.equipped;
-  if (await confirmBox(on ? '{{gear.drop.askUnequip name='+nm+'}}' : '{{gear.drop.askEquip name='+nm+'}}', on ? '{{gear.drop.askUnequipBody}}' : '{{gear.drop.askEquipBody}}', on ? '{{gear.drop.unequip}}' : '{{gear.drop.equip}}', false)) gearEq(id);
+  return kind === 'drop' ? gearDrop(id) : gearEq(id);
 }
 // is the Lost or left behind card open (this visit only; a repaint keeps it as it was)
 let lostOpen = false;
@@ -731,12 +722,17 @@ function setGears(list){
 // Drop one of an entry (the last one moves it to Lost or left behind)
 function gearDrop(id){
   const cur = DATA.inventory.find(x => !x.added && String(x.id) === String(id)); if (!cur || !canDrop(cur)) return;
-  if (setGear(id, r => { r.lost = (r.lost || 0) + 1; })) gearToast(cur.qty > 1 ? '{{plain:gear.drop.droppedOne name='+cur.name+'}}' : '{{plain:gear.drop.droppedIt name='+cur.name+'}}');
+  if (setGear(id, r => { r.lost = (r.lost || 0) + 1; })) gearToast(cur.qty > 1 ? '{{plain:gear.drop.droppedOne name='+cur.name+'}}' : '{{plain:gear.drop.droppedIt name='+cur.name+'}}',
+    () => setGear(id, r => { r.lost = Math.max(0, (r.lost || 0) - 1); }));
 }
 // Get one back from Lost or left behind
 function gearBack(id){ const i = ddbItem(id); if (!i) return; if (setGear(id, r => { r.lost = Math.max(0, (r.lost || 0) - 1); })) gearToast('{{plain:gear.drop.gotBack name='+i.name+'}}'); }
 // Equip or unequip an entry (as D&D Beyond has it, unless changed here)
-function gearEq(id){ setGear(id, (r, i) => { r.eq = !('eq' in r ? r.eq : !!i.equipped); }); }
+// (its toast says which way it went and carries Undo, which flips it back without a toast of its own)
+function gearEq(id, quiet){
+  if (!setGear(id, (r, i) => { r.eq = !('eq' in r ? r.eq : !!i.equipped); }) || quiet) return;
+  const i = gearNow(id); if (i) gearToast(i.equipped ? '{{plain:gear.drop.equipped name='+i.name+'}}' : '{{plain:gear.drop.stowed name='+i.name+'}}', () => gearEq(id, true));
+}
 // ── Attunement (Menno, 8 Nov): Attune / End attunement on a magic item that needs it, a fact of the gear layer
 // (<id>:at, §2), so its bonuses, charges counter and spells (derive §1, refreshCharges, itemSpellOn §8b) follow at once
 // and "Attuned to n of 3" with them. At most 3 at a time (the rules): attuning a 4th asks which one to end first, in
@@ -748,12 +744,12 @@ const gearNow = id => DATA.inventory.find(x => !x.added && String(x.id) === Stri
 // attune (on) or end the attunement of one entry, and say so
 function gearAt(id, on){
   const i = gearNow(id); if (!i || !i.attune) return;
-  if (setGear(id, r => { r.at = on ? 1 : 0; })) gearToast(on ? '{{plain:gear.attune.attuned name='+i.name+' n='+attuneCount()+'}}' : '{{plain:gear.attune.ended name='+i.name+'}}');
+  if (setGear(id, r => { r.at = on ? 1 : 0; })) gearToast(on ? '{{plain:gear.attune.attuned name='+i.name+' n='+attuneCount()+'}}' : '{{plain:gear.attune.ended name='+i.name+'}}', () => setGear(id, r => { r.at = on ? 0 : 1; }));
 }
 // end one attunement (endId) and attune another (id) in one change
 function gearAtSwap(id, endId){
   const i = gearNow(id), x = gearNow(endId); if (!i || !x || !i.attune || !x.attuned || i.attuned) return;
-  if (setGears([[endId, r => { r.at = 0; }], [id, r => { r.at = 1; }]])) gearToast('{{plain:gear.attune.swapped name='+i.name+' old='+x.name+'}}');
+  if (setGears([[endId, r => { r.at = 0; }], [id, r => { r.at = 1; }]])) gearToast('{{plain:gear.attune.swapped name='+i.name+' old='+x.name+'}}', () => setGears([[id, r => { r.at = 0; }], [endId, r => { r.at = 1; }]]));
 }
 // Ask first (like Drop and Equip): End attunement; Attune while there's room; with 3 attuned already, a small picker
 // of those (radio buttons, none picked, so the action button waits for a pick) to end one first.
@@ -782,11 +778,20 @@ async function gearAskAt(id){
   if (ok) { ok.disabled = true; box.addEventListener('change', () => { ok.disabled = !box.querySelector('input[name="atend"]:checked'); }); }
   if (await ask && pick) gearAtSwap(id, pick);
 }
-// a short note at the bottom of the screen (and said to screen readers): where a dropped item went
-function gearToast(text){
+// a short note at the top of the screen (and said to screen readers) after a gear action. With undo (a function), it
+// carries an Undo button (H13-1, Menno 8 Dec) and stays 6 s instead of 3.5 s, so there's time to reach it; Undo runs
+// it once, and the note goes. A new note replaces the last one, and its Undo with it.
+function gearToast(text, undo){
   document.querySelectorAll('.toast.geartoast').forEach(t => t.remove());
-  const t = document.createElement('div'); t.className = 'toast geartoast'; t.setAttribute('role', 'status'); t.textContent = text;
-  document.body.appendChild(t); setTimeout(() => t.remove(), 3500);
+  const t = document.createElement('div'); t.className = 'toast geartoast'; t.setAttribute('role', 'status');
+  const s = document.createElement('span'); s.textContent = text; t.appendChild(s);
+  if (undo && !VIEW) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'gundo'; b.textContent = '{{plain:gear.drop.undo}}';
+    b.setAttribute('aria-label', '{{plain:gear.drop.undoName name='+text+'}}');
+    b.addEventListener('click', () => { t.remove(); undo(); }, { once: true });
+    t.classList.add('hasundo'); t.appendChild(b);
+  }
+  document.body.appendChild(t); setTimeout(() => t.remove(), undo ? 6000 : 3500);
 }
 // Item charges follow the inventory: a dropped wand loses its counter, getting it back brings it (and its count) back.
 // RES is built once at load (§2); this swaps its i_ counters for what itemCharges() makes of the inventory now.
