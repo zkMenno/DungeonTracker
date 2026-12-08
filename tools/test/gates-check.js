@@ -25,7 +25,8 @@ for (const f of ['server/pb_migrations/1733000000_add.js', 'server/pb_hooks/acco
   'src/engine/03-play-state.js', 'web/signed-in.js', 'src/text/legal.json', 'src/text/emails.labels.json', 'Dockerfile',
   '.github/workflows/deploy.yml', 'package-lock.json', '.githooks/gitleaks.toml', 'tools/release-eligible.js', 'tools/coverage-baseline.json',
   'REVIEW.md', '.claude/agents/dt-review.md', 'web/sheet-boot.js', 'web/admin.js', 'src/admin.html', 'src/site.json',
-  'web/stats.js', 'src/head.html', '.dockerignore', 'tools/deploy-wait.sh', 'tools/verify.sh', 'tools/test/web/secretscan.sh'])
+  'web/stats.js', 'src/head.html', 'web/feedback.js', 'web/error-report.js', 'web/pocketbase.umd.js', 'web/sw.template.js',
+  'web/sw-register.js', '.dockerignore', 'tools/deploy-wait.sh', 'tools/verify.sh', 'tools/test/web/secretscan.sh'])
   check(`release: ${f} stops an automatic release`, stops(f));
 for (const f of ['src/engine/08b-spells.js', 'web/board.js', 'src/app.css', 'src/text/sheet.json', 'tools/test/combat.js', 'tools/test.sh', 'tools/test/map.json',
   'server/js_gate_test.go', 'README.md', 'data/items.json'])
