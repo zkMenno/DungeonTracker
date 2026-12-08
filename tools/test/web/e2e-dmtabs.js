@@ -35,7 +35,7 @@ const B = watch.B;
   ok('cards sit in the plan\'s tabs', await d.evaluate(() => { const at = q => (document.querySelector(q).closest('[data-dmpanel]') || {}).dataset?.dmpanel;
     return at('#dmparty') === 'party' && at('#dmjournal') === 'party' && at('#dmturns') === 'combat' && at('#dmfoes') === 'combat' && at('#dmtray') === 'rolls' && at('#dmfeed') === 'rolls' && at('.dmtable') === 'settings' && at('#dmboard') === 'settings' && at('#dmanother') === 'settings'; }));
   const w = await d.evaluate(() => document.querySelector('main.dmmain').getBoundingClientRect().width);
-  ok('laptop: the page widens to about 1180 px', w >= 1100 && w <= 1180, w);
+  ok('laptop: the page widens to the unified site width (up to 1320 px)', w >= 1100 && w <= 1320, w);
 
   // keyboard path: Tab reaches the chosen tab, ← → (round the ends), Home, End; the address follows; focus moves
   await d.focus('[data-dmtab="overview"]');
