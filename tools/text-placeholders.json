@@ -12,6 +12,7 @@
   "by": "the name of the admin who did it",
   "cap": "a weight in kg",
   "castTime": "the casting time",
+  "ed": "a rules year, 2014 or 2024",
   "characters": "how many characters",
   "classes": "the classes and levels",
   "cls": "a class, like Fighter",
