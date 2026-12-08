@@ -2331,23 +2331,59 @@
     return mlib;
   }
   const libSrc = (id, thumb) => '/art/maps/' + (thumb ? 'thumbs/' : '') + id + '.webp?v=' + encodeURIComponent(mapLib().v);
+  // Filters (#662 C): the search, then chips in six groups (size, world, env, inout, vibe, light; tools/art/map_tags.py),
+  // AND across groups and OR inside one; inout "both" counts as indoor and as outdoor. A chip toggles in place (its
+  // row keeps its sideways scroll) and only the count and the list repaint. The chips are kept on this device
+  // (MAPLIB_KEY), the search isn't; values no map has get no chip; classic encounters first (the index's order).
+  const MAPLIB_KEY = 'dt-board-maplib', LIB_GROUPS = ['size', 'world', 'env', 'inout', 'vibe', 'light'];
+  const libF = () => { if (!st.libF) { const v = ls.get(MAPLIB_KEY); st.libF = {}; for (const g of LIB_GROUPS) st.libF[g] = v && Array.isArray(v[g]) ? v[g].filter(x => typeof x === 'string') : []; } return st.libF; };
+  const libOn = () => !!(st.libQ || '').trim() || LIB_GROUPS.some(g => libF()[g].length);
+  const libVals = (m, g) => g === 'vibe' ? (Array.isArray(m.vibe) ? m.vibe : []) : g === 'inout' && m.inout === 'both' ? ['indoor', 'outdoor', 'both'] : [m[g]];
+  function libHits() {
+    const L = mapLib(), q = (st.libQ || '').trim().toLowerCase(), F = libF();
+    return (L.maps || []).filter(m => (!q || [m.name, m.place, m.setting, m.id].join(' ').toLowerCase().includes(q))
+      && LIB_GROUPS.every(g => !F[g].length || libVals(m, g).some(v => F[g].includes(v))));
+  }
+  const libChip = v => v === 'generic' ? '{{plain:board.maps.fGeneric}}' : v.charAt(0).toUpperCase() + v.slice(1);
+  function libChips() {
+    const L = mapLib(), F = libF(); if (!L.maps) return '';
+    const names = { size: '{{plain:board.maps.fSize}}', world: '{{plain:board.maps.fWorld}}', env: '{{plain:board.maps.fEnv}}', inout: '{{plain:board.maps.fInout}}', vibe: '{{plain:board.maps.fVibe}}', light: '{{plain:board.maps.fLight}}' };
+    return LIB_GROUPS.map(g => { const seen = []; for (const m of L.maps) for (const v of libVals(m, g)) if (typeof v === 'string' && v !== 'both' && !seen.includes(v)) seen.push(v);
+      return '<div class="bskchips bmlrow" role="group" aria-label="' + esc(names[g]) + '"><span class="small muted bmlg">' + esc(names[g]) + '</span>'
+        + seen.map(v => '<button type="button" class="chip' + (F[g].includes(v) ? ' on' : '') + '" data-act="libf" data-g="' + g + '" data-v="' + esc(v) + '" aria-pressed="' + F[g].includes(v) + '">' + esc(libChip(v)) + '</button>').join('') + '</div>'; }).join('');
+  }
   function libList() {
-    const L = mapLib(), q = (st.libQ || '').trim().toLowerCase(), full = st.maps.length >= 5;
+    const L = mapLib(), full = st.maps.length >= 5;
     if (!L.maps) return '<p class="small muted" role="status">' + (L.bad ? '{{board.maps.libraryFailed}}' : '{{board.maps.libraryLoading}}') + '</p>';
-    const hit = L.maps.filter(m => !q || [m.name, m.place, m.setting, m.id].join(' ').toLowerCase().includes(q));
+    const hit = libHits();
     return (full ? '<p class="small muted">{{board.maps.libraryFull}}</p>' : '')
       + (hit.length ? '<ul class="bskset bmlib">' + hit.map(m => '<li><button type="button" class="bskb" data-act="libpick" data-id="' + esc(m.id) + '"' + (full || st.libBusy ? ' disabled' : '') + '>'
         + '<img src="' + libSrc(m.id, true) + '" alt="" loading="lazy" decoding="async"><span class="small">' + esc(m.name) + '</span>'
         + '<span class="small muted">' + esc('{{plain:board.maps.librarySize across=' + (+m.w) + ' down=' + (+m.h) + '}}') + '</span></button></li>').join('') + '</ul>'
         : '<p class="small muted">{{board.maps.libraryNoMatch}}</p>');
   }
-  function paintLib() { const l = $('#bmlib'); if (l) l.innerHTML = libList(); }
+  // the count and Clear sit right under the search box, so a phone sees them change while it taps the chips
+  function libCount() {
+    if (!mapLib().maps) return '';
+    const n = libHits().length;
+    return '<span class="small muted" role="status">' + (n === 1 ? '{{board.maps.libraryCountOne}}' : esc('{{plain:board.maps.libraryCount n=' + n + '}}')) + '</span>'
+      + (libOn() ? '<button type="button" class="btn small" data-act="libclear">{{board.maps.libraryClear}}</button>' : '');
+  }
+  function paintLib() {
+    const f = $('#bmlf'); if (f && !f.childElementCount) f.innerHTML = libChips();
+    const c = $('#bmlc'); if (c) c.innerHTML = libCount(); const l = $('#bmlib'); if (l) l.innerHTML = libList();
+  }
+  function libToggle(b) {
+    const F = libF(), g = b.dataset.g, v = b.dataset.v; if (!LIB_GROUPS.includes(g)) return;
+    const on = !F[g].includes(v); F[g] = on ? F[g].concat(v) : F[g].filter(x => x !== v); ls.set(MAPLIB_KEY, F);
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); paintLib();
+  }
   function libPanel(p) {
     const q = document.activeElement && document.activeElement.id === 'bmlq' ? document.activeElement : null, qs = q ? [q.selectionStart, q.selectionEnd] : null;
     p.innerHTML = '<div class="bphead"><button type="button" class="btn small" data-act="maplibback">{{board.maps.libraryBack}}</button><h2>{{board.maps.library}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
       + '<p class="small muted">{{board.maps.libraryHow}}</p>'
       + '<label class="bsclab"><span class="small muted">{{board.maps.librarySearch}}</span><input id="bmlq" type="search" autocomplete="off" enterkeyhint="search" placeholder="{{attr:board.maps.librarySearchHint}}" value="' + esc(st.libQ || '') + '"></label>'
-      + '<div id="bmlib">' + libList() + '</div>';
+      + '<div id="bmlc" class="bmlcount">' + libCount() + '</div><div id="bmlf">' + libChips() + '</div><div id="bmlib">' + libList() + '</div>';
     if (q) { const n = $('#bmlq'); if (n) { n.focus({ preventScroll: true }); n.setSelectionRange(qs[0], qs[1]); } }
   }
   async function libPick(id) {
@@ -2435,6 +2471,8 @@
       case 'maplib': st.mapLib = true; mapLib(); paintPanel(); { const n = $('#bmlq'); if (n && !matchMedia('(pointer: coarse)').matches) n.focus({ preventScroll: true }); } break;
       case 'maplibback': st.mapLib = false; paintPanel(); break;
       case 'libpick': libPick(b.dataset.id); break;
+      case 'libf': libToggle(b); break;
+      case 'libclear': st.libQ = ''; st.libF = null; ls.set(MAPLIB_KEY, null); paintPanel(); break;
       case 'back': e.preventDefault(); goBack(); break;
       case 'fullscreen': fsToggle(); break;
       default:
