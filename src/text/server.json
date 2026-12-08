@@ -187,7 +187,8 @@
     "doorLocked": "Locked. Only the DM can open this door.",
     "noDoor": "That door isn’t there any more.",
     "wallsFull": "A map holds at most 400 walls and 40 lights.",
-    "tlightNotYours": "You can light your own character’s token. Ask the DM for the others."
+    "tlightNotYours": "You can light your own character’s token. Ask the DM for the others.",
+    "focusHidden": "Show this map to players first, then bring the table to it."
   },
   "boardLink": {
     "wrongCode": "That code doesn’t open a map. Check the 8 letters on the screen that showed it.",
