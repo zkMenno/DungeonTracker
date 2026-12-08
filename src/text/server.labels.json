@@ -319,5 +319,14 @@
     ],
     "tooMany": "Text: Too many live topics.",
     "notHere": "Text: That live topic isn’t available."
+  },
+  "npc": {
+    "_": [
+      "NPC messages",
+      "Answers the server gives about the DM’s own NPCs (#693)."
+    ],
+    "full": "Text: saving a 101st NPC (a DM keeps at most 100)",
+    "changed": "Text: saving an NPC another device or tab changed since this one loaded it",
+    "gone": "Text: changing or deleting an NPC that was deleted (or isn’t yours)"
   }
 }
