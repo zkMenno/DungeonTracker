@@ -9,7 +9,7 @@ below is not covered by the AGPL. It has its own licence.
 This covers:
 - web/art/ (the map tokens: enemies, props, effects and terrain)
 - web/item-art/ (the item pictures)
-- data/art/maps/ (the battle maps)
+- web/art/maps/ (the battle maps)
 - the images on this repository's art branches (the branches named art/…)
 
 Copyright © 2026 Menno van Ginkel. Licensed under the Creative Commons Attribution-NonCommercial 4.0 International
@@ -29,10 +29,10 @@ isn't in it, and Dungeon Tracker is not affiliated with or endorsed by Wizards o
 
 2. Copies taken earlier stay under the AGPL
 
-Before this file was added on [DATE IT LANDS], these images were in this public repository without a licence of their
+Before this file was added on 8 December 2026, these images were in this public repository without a licence of their
 own, so the repository's AGPL v3 covered them: web/art/ and web/item-art/ from 1 December 2026, the art branches from
-29 November 2026, when the repository went public. Anyone who took a copy before [DATE IT LANDS] may keep using that
-copy under the AGPL v3; that can't be withdrawn. Copies taken from [DATE IT LANDS] on are under CC BY-NC 4.0 only.
+29 November 2026, when the repository went public. Anyone who took a copy before 8 December 2026 may keep using that
+copy under the AGPL v3; that can't be withdrawn. Copies taken from 8 December 2026 on are under CC BY-NC 4.0 only.
 
 
 3. Not in this repository: patron art packs
@@ -43,6 +43,6 @@ are never part of this repository, the AGPL or CC BY-NC 4.0.
 
 4. Other images and files with their own terms
 
-- web/media/ and the rest of data/art/: all rights reserved (README, "Licence").
+- web/media/ and data/art/: all rights reserved (README, "Licence").
 - web/token-icons.svg: icons by Lorc and Delapouite from game-icons.net, CC BY 3.0.
 - web/fonts/: see web/fonts/OFL.txt and web/fonts/APACHE-2.0.txt.
