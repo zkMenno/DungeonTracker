@@ -96,7 +96,7 @@
   "dmtools": {
     "title": "Dungeon Master Tools",
     "bookTitle": "Monster book",
-    "bookText": "Over 380 SRD monsters, each with its attacks and stat block. Filter by name or challenge rating, then send them straight into the fight.",
+    "bookText": "Over 380 SRD monsters, stat blocks included. Filter by name or challenge rating and send them into the fight.",
     "enemiesTitle": "Enemies, alone or grouped",
     "enemiesText": "Build a goblin pack in a few taps. Each one keeps its own hit points, and the pack rolls initiative together.",
     "mapTitle": "Map mode",

@@ -406,5 +406,8 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .quicklink:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--brass) 18%,transparent)}
 
 /* ── Dungeon Master Tools cards (H13-15, Menno 8 Dec): a title on one line, a text of three lines at most ────────── */
-.dmtools h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dmtools .steps p,.dmtools li > p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+.dmtools li,.dmtools ol,.dmtools ul{min-width:0}   /* (a one-line title may not widen the card past a 320 px screen) */
+@media (min-width:360px){   /* (a 320 px phone lets them wrap: cutting would hide words there) */
+  .dmtools h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dmtools .steps p,.dmtools li > p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+}
