@@ -62,13 +62,13 @@
     "pirateSpecies": "Party: pirate species",
     "pirateClass": "Party: pirate class and level",
     "pirateSub": "Party: pirate subclass",
-    "rangerSpecies": "Party: ranger species",
-    "rangerClass": "Party: ranger class and level",
-    "rangerSub": "Party: ranger subclass",
+    "paladinSpecies": "Party: paladin species",
+    "paladinClass": "Party: paladin class and level",
+    "paladinSub": "Party: paladin subclass",
     "bardAlt": "Party: the bard picture, for screen readers",
     "barbarianAlt": "Party: the barbarian picture, for screen readers",
     "pirateAlt": "Party: the pirate picture, for screen readers",
-    "rangerAlt": "Party: the ranger picture, for screen readers"
+    "paladinAlt": "Party: the paladin picture, for screen readers"
   },
   "features": {
     "_": [
