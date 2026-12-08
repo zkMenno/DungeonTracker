@@ -766,6 +766,8 @@
       "saved": "Inscribed.",
       "failed": "That didn’t go through. Try again.",
       "offline": "Couldn’t save: you seem to be offline. What you typed is still here.",
+      "offlineDel": "Couldn’t delete: you seem to be offline. Try again once you’re back.",
+      "offlinePic": "Couldn’t change the picture: you seem to be offline. Try again once you’re back.",
       "toFight": "Add to fight",
       "deleteAsk": "Delete this NPC?",
       "deleteSure": "Delete {name} for good?",

@@ -12,7 +12,9 @@
 //      "Linked stat block gone" and the fight is unchanged; Mara still saves.
 //   4. Search narrows the list; Delete asks first, Cancel keeps her, Delete deletes.
 //   6. Inscribe offline: the typed form stays and says so; a save from a second tab, then this tab's: the server's
-//      "changed on another device or tab" line.
+//      "changed on another device or tab" line; Close and open again: the newer record, and it saves. A picture
+//      upload, then Remove picture, each after another tab's save: the same line, nothing changed on the server;
+//      Remove picture offline says so in its own words.
 //   7. Notes over 4 KB: refused before anything is sent.
 //   8. <b>x</b> as name, public line and notes shows as text in the list, the profile and the fight's row (R4).
 //   5. A second DM with 100 NPCs: the 101st gets the server's "full" line.
@@ -111,8 +113,33 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
     const d2 = await d.context().newPage(); d2.setDefaultTimeout(30000); d2.errs = []; watch(d2, d2.errs);
     await d2.goto(B + '/dm.html#npcs'); await d2.waitForSelector('#dmnpcs .npcrow'); await openRow(d2, 'Bram');
     await d2.fill('#npcnotes', 'Paid the guild.'); await inscribe(d2, 'Inscribed'); await d2.close();
-    await inscribe(d, 'another device or tab');
+    const reread = () => d.waitForResponse(r => /\/api\/npcs$/.test(r.url()) && r.request().method() === 'GET');
+    let rr = reread(); await inscribe(d, 'another device or tab');
     ok('…a save after another tab\'s: the "changed in another tab" line, the typed line kept', /another device or tab/.test(await msg(d)) && await d.inputValue('#npcshown') === 'Pours a fine ale', await msg(d));
+    await rr; await d.click('#npcclose'); await openRow(d, 'Bram');
+    ok('…Close and open again: the newer record (the other tab\'s notes)', await d.inputValue('#npcnotes') === 'Paid the guild.', await d.inputValue('#npcnotes'));
+    await d.fill('#npcshown', 'Pours a fine ale'); await inscribe(d, 'Inscribed');
+    ok('…and Inscribe goes through without a reload', await msg(d) === 'Inscribed.', await msg(d));
+    const other = async notes => { const p = await d.context().newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs);
+      await p.goto(B + '/dm.html#npcs'); await p.waitForSelector('#dmnpcs .npcrow'); await openRow(p, 'Bram'); await p.fill('#npcnotes', notes); await inscribe(p, 'Inscribed'); await p.close(); };
+    const srv = async () => (await call(d, '/api/npcs')).j.npcs.find(n => n.name === 'Bram');
+    const changed = () => d.waitForFunction(() => /another device or tab/.test(document.querySelector('#npcprof .dmmsg').textContent));
+    await other('Upload race.'); let p0 = await srv();
+    const [ch1] = await Promise.all([d.waitForEvent('filechooser'), d.click('#npcpicup')]); await ch1.setFiles(wide);
+    await d.waitForSelector('dialog.bgdlg[open]'); await d.click('[data-bg=use]'); await d.waitForSelector('dialog.tfdlg[open]');
+    rr = reread(); await d.click('[data-tf=use]'); await changed();
+    let p1 = await srv();
+    ok('a picture upload after another tab\'s save: the changed line, its notes kept, nothing uploaded', p1.pic === p0.pic && p1.updated === p0.updated && p1.notes === 'Upload race.', [p0, p1]);
+    await rr; await d.click('#npcclose'); await openRow(d, 'Bram');
+    await other('Remove race.'); p0 = await srv();
+    rr = reread(); await d.click('#npcpicdel'); await changed();
+    p1 = await srv();
+    ok('…Remove picture after another tab\'s save: the changed line, its notes kept, the picture still there', p1.pic && p1.pic === p0.pic && p1.updated === p0.updated && p1.notes === 'Remove race.', [p0, p1]);
+    await rr; await d.click('#npcclose'); await openRow(d, 'Bram');
+    await d.context().setOffline(true); await d.click('#npcpicdel');
+    await d.waitForFunction(() => /change the picture/.test(document.querySelector('#npcprof .dmmsg').textContent));
+    ok('…Remove picture offline: "Couldn\'t change the picture", not "Couldn\'t save"', /offline/.test(await msg(d)) && !/save/.test(await msg(d)), await msg(d));
+    await d.context().setOffline(false);
 
     // ── 7. notes over 4 KB ──
     const n0 = posts.length;

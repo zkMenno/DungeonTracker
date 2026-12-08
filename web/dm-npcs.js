@@ -27,7 +27,13 @@
     const nice = id => { const s = String(id || '').replace(/-/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
     const roleName = r => { const x = S.roles.find(e => e.i === r); return x ? x.n : nice(r); };
     const paint = () => { readForm(); o.repaint(); };
-    const fail = e => e && e.status ? ((e.response && e.response.message) || e.message || '{{plain:home.dm.npcs.failed}}') : '{{plain:home.dm.npcs.offline}}';
+    // the server's reason, else the offline words fitting what was tried (off); a 409 ("changed in another tab or device")
+    // reloads the list, so the profile opened again shows the newer record (the open one keeps what was typed)
+    const fail = (e, off) => {
+      if (e && e.status === 409) api('/api/npcs', 'GET').then(j => { if (j && j.npcs) { S.list = j.npcs; paint(); } }).catch(() => {});
+      return e && e.status ? ((e.response && e.response.message) || e.message || '{{plain:home.dm.npcs.failed}}') : off || '{{plain:home.dm.npcs.offline}}';
+    };
+    const stamp = F => '?updated=' + encodeURIComponent(F.updated || '');   // a picture change carries the `updated` the profile read
     const api = (path, method, body) => o.pb.send(path, { method, body, requestKey: null });
 
     async function load(){
@@ -94,11 +100,12 @@
       const F = S.F; if (!F || S.busy) return;
       S.busy = true; paint();
       try { await api('/api/npcs/' + encodeURIComponent(F.id), 'DELETE'); S.list = S.list.filter(x => x.id !== F.id); S.F = null; S.msg = ''; }
-      catch (e) { if (e && e.status === 404) { S.list = S.list.filter(x => x.id !== F.id); S.F = null; } else { S.msg = fail(e); S.bad = true; } }
+      catch (e) { if (e && e.status === 404) { S.list = S.list.filter(x => x.id !== F.id); S.F = null; } else { S.msg = fail(e, '{{plain:home.dm.npcs.offlineDel}}'); S.bad = true; } }
       S.busy = false; S.ask = false; paint();
       if (!S.F) { const n = document.getElementById('npcnew'); if (n) n.focus(); }
     }
     // the picture: upload (Remove background, then framing), replacing the old one; its new `updated` is kept for the next save
+    // (written to the profile only if it still shows that NPC; the list row either way)
     let picIn = null;
     function pickFile(){
       if (!picIn) {
@@ -113,10 +120,11 @@
       S.busy = true; S.msg = '{{plain:home.dm.npcs.picSending}}'; S.bad = false; paint();
       try {
         const fd = new FormData(); fd.append('file', blob, 'token');
-        const r = await o.pb.send('/api/board/map/npcpic/' + encodeURIComponent(id), { method: 'POST', body: fd, requestKey: null });
-        S.F.pic = r.pic; S.F.updated = r.updated; S.list = S.list.map(x => x.id === id ? Object.assign({}, x, { pic: r.pic, updated: r.updated }) : x);
-        S.tokAt = 0; await token(); S.msg = '';
-      } catch (e) { S.msg = fail(e); S.bad = true; }
+        const r = await o.pb.send('/api/board/map/npcpic/' + encodeURIComponent(id) + stamp(S.F), { method: 'POST', body: fd, requestKey: null });
+        S.list = S.list.map(x => x.id === id ? Object.assign({}, x, { pic: r.pic, updated: r.updated }) : x);
+        if (S.F && S.F.id === id) { S.F.pic = r.pic; S.F.updated = r.updated; S.msg = ''; }
+        S.tokAt = 0; await token();
+      } catch (e) { if (S.F && S.F.id === id) { S.msg = fail(e, '{{plain:home.dm.npcs.offlinePic}}'); S.bad = true; } }
       S.busy = false; paint();
     }
     async function dropPic(){
@@ -124,8 +132,8 @@
       F.art = '';
       if (F.pic) {
         S.busy = true; paint();
-        try { const r = await api('/api/board/map/npcpic/' + encodeURIComponent(F.id), 'DELETE'); F.pic = ''; F.updated = r.updated; S.list = S.list.map(x => x.id === F.id ? Object.assign({}, x, { pic: '', updated: r.updated }) : x); }
-        catch (e) { S.msg = fail(e); S.bad = true; }
+        try { const r = await api('/api/board/map/npcpic/' + encodeURIComponent(F.id) + stamp(F), 'DELETE'); F.pic = ''; F.updated = r.updated; S.list = S.list.map(x => x.id === F.id ? Object.assign({}, x, { pic: '', updated: r.updated }) : x); }
+        catch (e) { S.msg = fail(e, '{{plain:home.dm.npcs.offlinePic}}'); S.bad = true; }
         S.busy = false;
       }
       paint();
