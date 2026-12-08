@@ -812,7 +812,7 @@ details.tip{padding:0}
   .fold.shut{transition:grid-template-rows 0s linear 150ms}
   .foldin,.fold.shut > .foldin{transition-duration:150ms}
 }
-@media (min-width:1040px) and (pointer:fine){ .fold{display:contents} }
+@media (min-width:1040px) and (pointer:fine){ header.top .fold,header.top .foldin{display:contents} }
 /* more below: the drawer's content fades out into its own background along the bottom edge, pinned there while it scrolls
    (no label: the fade says it; the pseudo-element's text alternative says it to screen readers; Menno's plan, 10 Nov).
    It is a fade drawn over the content in the surface colour rather than a mask-image on the box, because a mask on
