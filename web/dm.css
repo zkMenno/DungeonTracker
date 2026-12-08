@@ -7,11 +7,8 @@
    The cards reuse the sheet's free-roll and Rolls-list shapes (copied here: home.css doesn't load the engine's CSS). */
 .dmintro{margin:0}
 /* the DM screen's header, tabs and Your dice over the page (#357; spec: the project doc claude/dm-screen-spec.md).
-   body.dmtabbed: a table is showing (web/dm.js paint). Laptop: ~1180 px, two columns per tab from 960 px. Phone:
+   body.dmtabbed: a table is showing (web/dm.js paint). Uses the unified 1320 px page width, two columns per tab from 960 px. Phone:
    emoji over a short word in one row of five, and a round 🎲 (safe-area aware) with room under the last card. */
-body.dmtabbed main.dmmain{max-width:1180px;box-sizing:border-box}
-body.dmtabbed .top{max-width:1180px;box-sizing:border-box}
-body.dmtabbed .foot{max-width:1148px}
 .dmhead{grid-template-columns:minmax(0,1fr) auto !important;align-items:center}
 .dmheadt{min-width:0;display:grid;gap:2px}
 .dmname{margin:0;font-size:1.375rem;overflow-wrap:anywhere;text-wrap:balance}

@@ -39,19 +39,13 @@ a{color:var(--ink);text-decoration-color:var(--brass)}
 a:hover{color:var(--brass)}
 }
 .bubble,[role=tooltip],.small,.muted{text-wrap:balance}   /* no lonely last words (Menno's rule): short notes balanced */
-.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px;max-width:760px;margin:0 auto;position:relative;z-index:2}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px;max-width:1320px;box-sizing:border-box;margin:0 auto;position:relative;z-index:2}
 .top h1{font-family:var(--f-display,var(--f-body));font-size:1.875rem;margin:0}
 #who{font-size:.875rem;color:var(--muted);text-align:right;position:relative}
 #who a{color:var(--ink);font-weight:700}
-main{max-width:760px;margin:0 auto;padding:0 16px 64px;display:grid;gap:12px}
-/* the top bar of the signed-in home page and the site admin page is as wide as the character sheet's (.wrap in
-   src/app.css: 1320 px with 16 px sides), so moving between them the logo and ☰ don't jump. The admin page's content
-   uses that width too, and so does the home page since 2 Dec, with its tabs as a side menu from 1100 px (#566), so the
-   cards stay about 1,040 px wide at most and the row buttons near their names (#105's worry). The front page, sign-in card and the reading pages
-   (privacy, DM screen) keep their own widths. */
-body.signedin #main{max-width:1320px;box-sizing:border-box}   /* as wide as the sheet (Menno, 2 Dec; was 960) */
-main.admmain{max-width:1320px;box-sizing:border-box}
-body.signedin .top,body:has(main.admmain) .top{max-width:1320px;box-sizing:border-box}
+main{max-width:1320px;box-sizing:border-box;margin:0 auto;padding:0 16px 64px;display:grid;gap:12px}
+/* every page (.top, main, .landing, .foot) shares the sheet's width (.wrap in src/app.css: 1320 px outer / 1288 px
+   content with 16 px sides, Menno 8 Dec), so the logo and footer never jump between pages. Only Map mode is full screen. */
 main > *,#main > *,.htab > *{min-width:0}   /* grid items may shrink: nothing pushes a 320 px screen sideways */
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r,14px);padding:16px}
 .card h2{margin:0 0 12px;font-size:1.25rem}
@@ -160,7 +154,7 @@ footer.foot a{white-space:nowrap}
 .offline{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:300;background:#7a4b12;color:#fff;padding:8px 16px;border-radius:999px;font-size:var(--read);box-shadow:0 4px 14px rgba(0,0,0,.35);max-width:calc(100vw - 24px);text-align:center}
 /* footer and the legal page (/legal): sections fold open like the sheet's menus (the rest of the legal page is
    in "Privacy & terms") */
-.foot{max-width:760px;margin:24px auto 0;padding:32px 16px 40px;text-align:center;color:var(--muted);font-size:var(--read);display:grid;gap:20px;justify-items:center}   /* (no line above the band: H13-20, Menno 8 Dec) */
+.foot{max-width:1288px;margin:24px auto 0;padding:32px 16px 40px;text-align:center;color:var(--muted);font-size:var(--read);display:grid;gap:20px;justify-items:center}   /* (no line above the band: H13-20, Menno 8 Dec) */
 .legal details{border:1px solid var(--line);border-radius:12px;padding:0;margin:8px 0 0;background:var(--raised);scroll-margin-top:16px}
 .legal details:first-of-type{border-top:1px solid var(--line)}
 .legal h3{font-size:1.25rem;margin:12px 0 4px} .legal p,.legal li{line-height:1.5} .legal ul{padding-left:24px}
@@ -252,7 +246,7 @@ body.front,body.signedin,body:has(main.legalmain),body:has(main.supportmain),bod
     radial-gradient(ellipse 60% 40% at 10% 0%,color-mix(in srgb,var(--sea) 14%,transparent),transparent 70%),
     var(--bg);overflow-x:clip}
 /* The page inherited the sheet's compact 14 px base, which read like 12 px. The landing gets an 18 px base; cards and steps 17 px; headings follow. */
-.landing{max-width:1080px;margin:0 auto;padding:8px 16px 40px;font-size:1.125rem;position:relative;padding-bottom:12px}
+.landing{max-width:1288px;margin:0 auto;padding:8px 16px 40px;font-size:1.125rem;position:relative;padding-bottom:12px}
 .eyebrow{font-family:var(--f-num);letter-spacing:.14em;text-transform:uppercase;color:color-mix(in srgb,var(--brass) 75%,var(--ink));margin:0 0 8px;font-size:.875rem}
 /* hero copy: the lede, the perks list (further down), Get started "or" Log in, the paste-a-link box */
 .lede{color:var(--ink);opacity:.92;max-width:680px;font-size:1.25rem;line-height:1.55;margin:0 0 16px}
@@ -355,7 +349,6 @@ code{font-size:1rem;overflow-wrap:anywhere}   /* a long username in a link sampl
 @media (hover:hover) and (pointer:fine){
 .ch:hover{border-color:var(--brass)}
 }
-body.front .top{max-width:1080px;padding-left:16px;padding-right:16px}
 body.front #main:empty,body.front #msg:empty{display:none}
 .auth a,.onb a,.foot a{color:var(--ink)}
 @media (hover:hover) and (pointer:fine){
@@ -372,7 +365,7 @@ body.front #main:empty,body.front #msg:empty{display:none}
 @media (hover:hover) and (pointer:fine){
 .auth .btn:not(.primary):hover{border-color:var(--brass);color:var(--brass)}
 }
-.auth{margin:24px auto 0;padding:32px 32px 24px;max-width:none}
+.auth{margin:24px auto 0;padding:32px 32px 24px}
 .auth .eyebrow{margin:0 0 4px}
 @media (max-width:520px){
 .auth{padding:24px 16px 16px;margin-top:12px}
@@ -534,11 +527,8 @@ footer.foot .foot-social a:not(.btn):not([class*="card"]):active{transform:scale
 .foot-links a{display:inline-block;padding:12px 4px;margin:-12px -4px}   /* a 44 px tap target without moving the text */
 .foot-beta{font-size:.8125rem;line-height:1.5;text-wrap:pretty}
 .foot-beta .betatag{vertical-align:1px}
-/* #198 item 4: the footer is as wide as the page's content (no narrow centred block), the Wizards small print last and
+/* #198 item 4: the footer is as wide as the page's content (1288 px, base .foot above), the Wizards small print last and
    much smaller (still 4.5:1 in --muted; 12 px is the smallest text on the site) */
-body.front .foot{max-width:1080px}
-body.signedin .foot{max-width:1288px}   /* (#main is 1320 with its padding inside) */
-body:has(main.admmain) .foot{max-width:1288px}
 .foot-wotc{font-size:.75rem;line-height:1.45;max-width:none;text-wrap:pretty}
 /* ── Dice-set names on hover: the app's tooltip bubble (src/app.css .bubble) ───────────────────────────── */
 @media (prefers-color-scheme: dark){
@@ -780,7 +770,6 @@ body > #msg.bad::before{top:9px}
 .sec .btn.primary,.secbox .btn.primary,.pwprompt .btn.primary{background:var(--brass);border-color:var(--brass);color:var(--sea-ink,#0c141c)}
 /* ── Privacy & terms: same frame as the account page (site header, dice behind, cards, folding rows) ───── */
 /* bordered folding rows instead of lines, gold links */
-.legalmain{max-width:1320px;box-sizing:border-box}   /* as wide as the sheet (Menno, 2 Dec) */
 .legalmain .eyebrow{margin:8px 0 2px}
 .pagetitle{font-family:var(--f-display);font-size:2.25rem;margin:0 0 4px}
 .legal{padding:24px 24px}
@@ -810,7 +799,6 @@ body > #msg.bad::before{top:9px}
 .statsopt #statsnote:empty{display:none}
 /* ── Help (/help, src/help.html): the same frame; a contents card, then one card per section with its own
    address (/help#sharing), phone screenshots beside the text on wide screens and under it on phones ──────── */
-.helpmain{max-width:1320px}
 .helplede{font-size:1.25rem;line-height:1.6;margin:4px 0 16px;color:var(--muted)}
 .helpfind{padding:12px 16px;margin-bottom:12px} .helpfind input{width:100%;box-sizing:border-box} .helpfind p{margin:6px 2px 0} .helpfind p:empty{display:none}
 .helptoc{padding:16px 20px}
@@ -877,12 +865,8 @@ body > #msg.bad::before{top:9px}
 /* #198 items 5 and 6 (Menno, 17 Nov): the top bar's logo lines up with Help's wider column, and the bar of search and
    topics is flush with the column on wide screens. Its background is always solid (Menno, 1 Dec: section text showed
    through it once it stuck before you were "reading"). */
-/* Help, Privacy & terms and Support: the front page's width (1080 px), so the logo sits in the same spot on all four
-   (H13-10, Menno 8 Dec; they were 1320, 1320 and 760). Help's and Privacy & terms' side menu and sections sit in one
-   framed panel, like the account pages' cards. */
-body:has(main.legalmain) > .top,body:has(main.supportmain) > .top{max-width:1112px;box-sizing:border-box;padding-left:16px;padding-right:16px}   /* (1080 + its padding: the front page's .top is content-box) */
-main.legalmain,main.legalmain.helpmain{max-width:1112px}
-body:has(main.legalmain) .foot,body:has(main.supportmain) .foot{max-width:1080px}
+/* Help, Privacy & terms and Support share the unified 1320 px outer / 1288 px content width. Help's and Privacy & terms'
+   side menu and sections sit in one framed panel, like the account pages' cards. */
 .helplayout,.legallayout{padding:24px;border:1px solid color-mix(in srgb,var(--brass) 35%,var(--line));border-radius:24px;background:color-mix(in srgb,var(--surface) 88%,transparent)}
 @media (max-width:640px){ .helplayout,.legallayout{padding:0;border:0;background:none} .helpbar{background:var(--bg)} }   /* (phones: the cards inside already frame it; a second frame only costs width) */
 /* the text itself keeps a readable line (about 80 letters); pictures sit beside it */
