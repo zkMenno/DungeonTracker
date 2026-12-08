@@ -17,7 +17,7 @@
   const GROUPS = [['view', '👁️', '{{board.rail.view}}', '{{attr:board.rail.view}}'], ['mark'], ['build', '🧱', '{{board.rail.build}}', '{{attr:board.rail.buildLong}}'],
     ['table', '🎲', '{{board.rail.table}}', '{{attr:board.rail.table}}']];
   // each tool's group and place in it (by id, else by data-act); anything new lands at the end of Table
-  const ORDER = { view: ['fit', 'all', 'bfollow', 'bminibtn'], build: ['bmapsbtn', 'bgridbtn', 'bwallbtn', 'bcoverbtn', 'bfogbtn', 'bskbtn'],
+  const ORDER = { view: ['fit', 'all', 'bgoto', 'bfollow', 'bminibtn'], build: ['bmapsbtn', 'bgridbtn', 'bwallbtn', 'bcoverbtn', 'bfogbtn', 'bskbtn'],
     table: ['btabbtn', 'bjoinbtn', 'bhobtn', 'bscbtn', 'block', 'blightbtn'] };
   const key = b => b.id || b.dataset.act || '';
   const groupOf = b => Object.keys(ORDER).find(g => ORDER[g].includes(key(b))) || 'table';
