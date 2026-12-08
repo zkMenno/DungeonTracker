@@ -376,6 +376,8 @@ var serverTexts = map[string]string{
 	"noteTags": "Notes can’t contain angle brackets (the less-than and greater-than signs).",
 	// an enemy type's own token picture (server/foe_pics.go)
 	"foePicTooBig": "That picture is over 10 MB. Try a smaller one.",
+	// an NPC's picture (server/npc_pics.go, #693): another tab or device saved the NPC since it was read
+	"npcChanged": "This NPC was changed on another device or tab. Load it again, then make your change.",
 	// feedback screenshots (server/feedback_shots.go)
 	"shotTooBig":   "Those screenshots are too big: 5 MB each and 8 MB together at most.",
 	"shotMany":     "Three screenshots at most.",
