@@ -70,6 +70,21 @@
       "Rule bubbles with your numbers",
       "Rolling hit dice, Expertise, Proficient."
     ],
+    "actionResources": {
+      "_": [
+        "Action resources",
+        "The bubble behind the ? on the Action resources card (H13-9: where the counters are kept)."
+      ],
+      "label": "Grey label at the top",
+      "account": [
+        "Bubble text for a signed-in player",
+        "`**bold**`; `•` a bullet point. Says it is Dungeon Tracker's account, not D&D Beyond's."
+      ],
+      "device": [
+        "Bubble text without an account (this device only)",
+        "`**bold**`; `•` a bullet point."
+      ]
+    },
     "rollingHitDice": {
       "_": [
         "Rolling hit dice",

@@ -158,7 +158,6 @@ function markScroll(box){
 // the page scrolls (the header has a banner above it on some sheets until it sticks) or the screen resizes. Desktop
 // windows keep their CSS height (app.css).
 function fitBox(box){
-  tabJoin(box);
   if (!box || box.hidden || deskFine()) { if (box) box.style.maxHeight = ''; return; }
   // (without the opening animation's slide: its translateY would leave the box 8 px off once it lands)
   const tf = getComputedStyle(box).transform, m = /^matrix\(([^)]+)\)/.exec(tf), ty = m ? +m[1].split(',')[5] || 0 : 0;
@@ -168,19 +167,6 @@ function fitBox(box){
   // while a drawer is open; job #54, 11 Nov)
   const mh = Math.max(260, Math.floor(window.innerHeight - tabBarH() - top - 10)) + 'px';
   if (box.style.maxHeight !== mh) box.style.maxHeight = mh;
-}
-// Phones: the open header tile and the panel under it join like a folder tab (Menno, 2 Dec, H11-2). The bridge is
-// the tile's ::after (app.css "folder tab"), as tall as the gap; no join when something sits between them (a
-// condition row, the turn strip) or on desktop, where the panel is a window of its own.
-function tabJoin(box){
-  const v = $('#vitals'); if (!v || !box || (box.id !== 'hpedit' && box.id !== 'rollbox')) return;
-  const t = v.querySelector('.vt.tile[aria-expanded="true"]');
-  const gap = t && !box.hidden && !deskFine() ? Math.round(box.getBoundingClientRect().top - t.getBoundingClientRect().bottom) : -1;
-  const on = gap >= 0 && gap <= 14, tr = on && t.getBoundingClientRect(), br = on && box.getBoundingClientRect();
-  v.classList.toggle('tabjoin', on);
-  // a tile at the panel's edge (Roll at the right, on narrow screens): that top corner of the panel goes square
-  box.classList.toggle('tabl', on && tr.left - br.left < 6); box.classList.toggle('tabr', on && br.right - tr.right < 6);
-  if (on && v.style.getPropertyValue('--tabgap') !== gap + 'px') v.style.setProperty('--tabgap', gap + 'px');
 }
 // ── Scrolling stays in the box ───────────────────────────────────────────────────────────────────────────────
 // A swipe or mouse wheel on an open drawer (☰ menu, Quick roll, rests, the HP drawer, ↕ Sections) or a dialog never scrolls the
