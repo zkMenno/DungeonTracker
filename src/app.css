@@ -1543,6 +1543,8 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 @media (min-width:1040px) and (pointer:fine){
   /* the HP / Armour / Speed / Initiative / Inspiration drawers open in the same centred window */
   #hpedit:not([hidden]){overflow-y:auto;padding:22px 26px 20px;background:var(--surface)}
+  #hpedit.more::after{bottom:-20px;margin:0 -26px -20px}
+  #hpedit.moreup::before{top:-22px;margin:-22px -26px -12px}
   #hpedit .winx{display:inline-grid;position:absolute;top:14px;right:14px;z-index:2}
   #hpedit .dhead,#hpedit .bk{padding-right:44px}
 }
