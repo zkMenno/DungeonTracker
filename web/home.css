@@ -294,6 +294,7 @@ body.front,body.signedin,body:has(main.legalmain),body:has(main.supportmain),bod
 }
 .trust{list-style:none;padding:0;margin:0 auto 32px;display:flex;flex-wrap:wrap;justify-content:center;gap:16px 40px;color:var(--muted);text-align:center}
 .trust li{text-wrap:balance}
+.trust .ic{vertical-align:-.32em}
 @media (max-width:860px){
 .phone{width:200px;transform:rotate(2deg);--rot:2deg}
 .features{grid-template-columns:1fr 1fr}
