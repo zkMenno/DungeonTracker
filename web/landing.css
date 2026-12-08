@@ -15,7 +15,7 @@
 /* short phones (320 × 640, #105): the gold button comes up right after the pitch, so it's on the first screen; the four
    perks follow it */
 @media (max-width:520px) and (max-height:700px){
-.hero-text{display:flex;flex-direction:column} .hero-text > .perks{order:1} .hero-text > .quicklink{order:2}
+.hero-text{display:flex;flex-direction:column} .hero-text > .lede,.hero-text > .perks{order:1} .hero-text > .quicklink{order:2}
 }
 .cta-row{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;margin-bottom:10px}
 @media (max-width:520px){
