@@ -97,7 +97,7 @@ function skinsCss(looks){
   // Per look: light tokens + fonts, dark tokens (system dark mode unless the player chose light, or the player chose
   // dark), the grid background on every page but the front page and the site pages that share its plain background
   // (Help, Privacy & terms, Support: H13-10, Menno 8 Dec; NOGRID), and the header line.
-  const NOGRID = ':not(.front):not(:has(main.legalmain,main.supportmain))';
+  const NOGRID = ':not(.front):not(.signedin):not(:has(main.legalmain,main.supportmain,main.admmain))';   // (and your account pages and the staff dashboard, H13-20)
   for (const s of SK) {
     const sel = ':root[data-skin="' + s.key + '"]', f = s.fonts;
     const ft = ['--f-pirate:' + f.title, f.display ? '--f-display:' + f.display : '', f.body ? '--f-body:' + f.body : ''].filter(Boolean).join(';');

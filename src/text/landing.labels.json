@@ -134,16 +134,16 @@
   "dmtools": {
     "_": [
       "DM tools",
-      "The section after “How it works”: what the DM screen does with enemies. Only describe what is live."
+      "The section after “How it works”: what the Dungeon Master Tools do (Menno 8 Dec: monster book, enemies, map mode; titles one line, texts 3 lines at most). Only describe what is live."
     ],
     "title": "DM tools: the section heading",
     "enemiesTitle": "DM tools: 👹 card heading",
     "enemiesText": "DM tools: 👹 card text (the enemy tracker)",
     "bookTitle": "DM tools: 📖 card heading",
     "bookText": "DM tools: 📖 card text (the SRD monster book)",
-    "bossTitle": "DM tools: 🔥 card heading",
-    "bossText": "DM tools: 🔥 card text (conditions, legendary, recharge, lair, group saves)",
-    "note": "DM tools: the line under the cards, with the link to Help"
+    "mapTitle": "DM tools: 🧭 card heading (Map mode); one line",
+    "mapText": "DM tools: 🧭 card text (Map mode); 3 lines at most",
+    "note": "DM tools: the link to Help under the cards"
   },
   "how": {
     "_": [

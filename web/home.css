@@ -160,7 +160,7 @@ footer.foot a{white-space:nowrap}
 .offline{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:300;background:#7a4b12;color:#fff;padding:8px 16px;border-radius:999px;font-size:var(--read);box-shadow:0 4px 14px rgba(0,0,0,.35);max-width:calc(100vw - 24px);text-align:center}
 /* footer and the legal page (/legal): sections fold open like the sheet's menus (the rest of the legal page is
    in "Privacy & terms") */
-.foot{max-width:760px;margin:24px auto 0;padding:32px 16px 40px;text-align:center;color:var(--muted);font-size:var(--read);display:grid;gap:20px;justify-items:center;border-top:1px solid var(--line)}
+.foot{max-width:760px;margin:24px auto 0;padding:32px 16px 40px;text-align:center;color:var(--muted);font-size:var(--read);display:grid;gap:20px;justify-items:center}   /* (no line above the band: H13-20, Menno 8 Dec) */
 .legal details{border:1px solid var(--line);border-radius:12px;padding:0;margin:8px 0 0;background:var(--raised);scroll-margin-top:16px}
 .legal details:first-of-type{border-top:1px solid var(--line)}
 .legal h3{font-size:1.25rem;margin:12px 0 4px} .legal p,.legal li{line-height:1.5} .legal ul{padding-left:24px}
@@ -245,8 +245,9 @@ video:focus-visible{outline:2px solid #F2E2B8;outline-offset:2px}
 .btn.wide{width:100%}
 /* ── Front page: hero, features, how it works, trust line ──────────────────────────────────────────────── */
 /* the glow covers the whole window width, not just the text column */
-/* Help, Privacy & terms and Support share the front page's plain background: no sea-chart grid (H13-10, Menno 8 Dec) */
-body.front,body:has(main.legalmain),body:has(main.supportmain){background:
+/* Help, Privacy & terms, Support, your account pages and the staff dashboard share the front page's plain background:
+   no sea-chart grid (H13-10, H13-20, Menno 8 Dec) */
+body.front,body.signedin,body:has(main.legalmain),body:has(main.supportmain),body:has(main.admmain){background:
     radial-gradient(ellipse 70% 45% at 75% 8%,color-mix(in srgb,var(--brass) 16%,transparent),transparent 70%),
     radial-gradient(ellipse 60% 40% at 10% 0%,color-mix(in srgb,var(--sea) 14%,transparent),transparent 70%),
     var(--bg);overflow-x:clip}
@@ -280,7 +281,7 @@ body.front,body:has(main.legalmain),body:has(main.supportmain){background:
 /* How it works: as wide as the rest of the page; the video beside the steps (.howgrid, further down), the note on
    limits and Get started under them */
 .how{text-align:left;margin:0 auto 40px;max-width:none;margin-bottom:8px}
-.how h2{font-family:var(--f-display);text-align:center;margin:0 0 32px}
+.how h2{font-family:var(--f-display);text-align:left;margin:0 0 32px}   /* (left, on the cards' edge like Pick your dice: centred it sat oddly off to the side, H13-18, Menno 8 Dec) */
 .steps{list-style:none;padding:0;margin:0 0 28px;display:grid;gap:18px}
 .steps li{display:flex;gap:16px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 24px}
 .steps .num{font-family:var(--f-display);font-weight:700;font-size:1.25rem;color:var(--brass);min-width:2.2em;text-align:center}
@@ -1010,8 +1011,10 @@ body:not(.front) main h2{font-size:1.25rem}
   color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,transparent)}
 .dangerzone .sech .emo{color:var(--hp);--ia:var(--hp);background:color-mix(in srgb,var(--hp) 12%,transparent)}
 /* Add a character: the link box, then the note on making it public */
-.addcard .addrow{margin:0 0 8px}
+.addcard .addrow{margin:20px 0 16px}   /* (room under the title and above the note, H13-21, Menno 8 Dec) */
 .addnote{margin:0}
+.addcard .addnote{font-size:.875rem;line-height:1.55}   /* (smaller: it's a hint, H13-21) */
+.addcard .addsteps{margin:12px 0 0;font-size:.875rem}   /* (the help link on its own line, H13-21) */
 /* A character's sharing menu (web/index.js visMenu, #548): the row's button opens the three choices beside it, each
    with what it means: hover text on a computer (web/hovertip.js), the line under it on a phone */
 .vismenu{position:relative}
@@ -1322,3 +1325,6 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .campjoinmsg:empty{display:none}
 .campjoinmsg p{text-wrap:pretty;overflow-wrap:anywhere}
 .campjoinpick{display:flex;gap:8px;flex-wrap:wrap}
+
+/* the Wizards notice on wide screens: its three statements on three lines (H13-19, Menno 8 Dec); phones keep it flowing */
+@media (max-width:899px){ .foot-wotc br{display:none} }

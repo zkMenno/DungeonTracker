@@ -404,3 +404,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
    turns full accent on hover, while typing in it, or when pressed. Replaces the gold stripe on the left and the
    dashed outline. */
 .quicklink:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--brass) 18%,transparent)}
+
+/* ── Dungeon Master Tools cards (H13-15, Menno 8 Dec): a title on one line, a text of three lines at most ────────── */
+.dmtools h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dmtools .steps p,.dmtools li > p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}

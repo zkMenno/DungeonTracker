@@ -132,6 +132,16 @@ const B = watch.B;
   const count = async (col, f) => (await (await fetch(B + '/api/collections/' + col + '/records?filter=' + encodeURIComponent(f), { headers: { Authorization: su } })).json()).totalItems;
   ok('delete my account: account, characters, trackers and notes are gone', (await count('users', 'id="' + uid + '"')) === 0 && (await count('characters', 'owner="' + uid + '"')) === 0
     && (await count('notes', 'author="' + uid + '"')) === 0 && (await count('play', 'character.owner="' + uid + '"')) === 0);
+  // H13-10 (Menno, 8 Dec): Help, Privacy & terms and Support follow the front page: its logo spot (so its width), its
+  // plain background (no sea-chart grid), and Help's and Privacy & terms' content in one framed panel (wide screens)
+  for (const w of [1280, 390]) { const q = await ctx.newPage(); await q.setViewportSize({ width: w, height: 900 }); const look = {};
+    for (const path of ['/', '/help.html', '/legal.html', '/support.html']) { await q.goto(B + path); await q.waitForTimeout(300);
+      look[path] = await q.evaluate(() => { const L = document.querySelector('.top .brand'), f = document.querySelector('.helplayout, .legallayout');
+        return { logo: Math.round(L.getBoundingClientRect().left), grid: /repeating-linear-gradient/.test(getComputedStyle(document.body).backgroundImage), frame: f ? getComputedStyle(f).borderTopWidth : '' }; }); }
+    const front = look['/'];
+    ok(w + ' px: /help, /legal and /support put the logo where the front page does, with no grid behind (H13-10)', ['/help.html', '/legal.html', '/support.html'].every(k => look[k].logo === front.logo && !look[k].grid), look);
+    if (w === 1280) ok('1280 px: Help and Privacy & terms sit in one framed panel (H13-10)', look['/help.html'].frame === '1px' && look['/legal.html'].frame === '1px', look);
+    await q.close(); }
   { const bad = errs; ok('no page errors or CSP blocks' + (bad.length ? ': ' + JSON.stringify(bad) : ''), !bad.length); }
   await b.close();
 })();
