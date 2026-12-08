@@ -38,13 +38,13 @@
     "pirateSpecies": "Tiefling",
     "pirateClass": "Rogue 6 / Fighter 3",
     "pirateSub": "Swashbuckler and Battle Master",
-    "rangerSpecies": "Wood Elf",
-    "rangerClass": "Ranger 11",
-    "rangerSub": "Gloom Stalker",
+    "paladinSpecies": "Dwarf",
+    "paladinClass": "Paladin 8",
+    "paladinSub": "Oath of Devotion",
     "bardAlt": "A dragonborn bard playing a lute",
     "barbarianAlt": "A half-orc barbarian with a greataxe on his back",
     "pirateAlt": "A tiefling pirate captain with a flintlock pistol",
-    "rangerAlt": "A wood elf ranger drawing his bow"
+    "paladinAlt": "A dwarf paladin resting a warhammer on his shoulder"
   },
   "features": {
     "title": "What it does",
