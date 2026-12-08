@@ -76,6 +76,7 @@ const dmgTerm = t => { const k = String(t||'').trim(); return k ? k.charAt(0).to
 function ruleTips(){
   const pb = D.pb, L = D.totalLevel, next = [[5,3],[9,4],[13,5],[17,6]].find(([lv]) => lv > L);
   return {
+    'Action resources': ['{{plain:glossary.rules.actionResources.label}}', DB ? '{{plain:glossary.rules.actionResources.account}}' : '{{plain:glossary.rules.actionResources.device}}'],   // (the ? on that card, H13-9)
     'Rolling hit dice': ['{{plain:glossary.rules.rollingHitDice.label}}', '{{plain:glossary.rules.rollingHitDice.text con='+sgn(D.mod.con)+'}}'],
     'Expertise': ['{{plain:glossary.rules.expertise.label}}', '{{plain:glossary.rules.expertise.text pb='+(pb*2)+' pb2='+pb+'}}'
       + (D.skills.some(s => s.exp) ? '\n## 🎯 Yours\n'+D.skills.filter(s => s.exp).map(s => '• '+s.name+' '+sgn(s.bonus)).join('\n') : '')],

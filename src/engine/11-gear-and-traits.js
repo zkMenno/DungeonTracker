@@ -359,6 +359,9 @@ function gearBlurb(i){
 // resolution version") shows it in the row as a button that opens it big (openItemArt); without one, its drawing.
 function paintItemIcons(root){
   if (typeof window.withV !== 'function') return;
+  // (the rows have no holders since H13-1, but their tooltips' tokens need the index and the own pictures: fetched as
+  // soon as a tab with items shows, so the first tooltip already has its painting)
+  if (!root) { if (!ITIC) loadItemIcons(); if (!IPIC || Date.now() - IPIC.at > IPIC_AGE) loadItemPics(); }
   const holders = (root || document.querySelector('.panel.on') || document).querySelectorAll('.itic[data-itn]:empty'); if (!holders.length) return;
   if (!ITIC) { loadItemIcons(); return; }
   if (!IPIC || Date.now() - IPIC.at > IPIC_AGE) loadItemPics();   // (the own pictures come after: the kind's shows meanwhile)

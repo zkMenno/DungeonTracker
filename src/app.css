@@ -1910,6 +1910,8 @@ h3 .emo{font-size:.9em}
 .srfrow .btn{flex:none;white-space:nowrap;margin-left:auto}
 .nobr{white-space:nowrap}   /* a phrase that never splits over two lines (a spell's "from Warlock", §8b) */
 .srhead .qbtn.term{display:inline-grid!important;place-items:center;text-align:center;line-height:1;margin:0;padding:0!important;text-decoration:none!important;border-bottom-width:1px!important;font-size:.95rem!important;width:28px;height:28px}
+.cardhead > .qbtn.term{position:relative;display:inline-grid;place-items:center;line-height:1;margin:0 0 0 auto;text-decoration:none;border-bottom-width:1px}   /* (a card's ? in its top right, H13-9) */
+.cardhead > .qbtn.term::after{content:"";position:absolute;inset:-8px}   /* (44 px to tap) */
 .qbtn{flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--brass);background:transparent;color:var(--brass);font:700 .95rem var(--f-body);cursor:help;text-decoration:none!important;padding:0}
 .srrow{display:grid;gap:4px 12px;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"f r" "i b";column-gap:10px;row-gap:4px;padding:4px 0;
   align-items:center}
@@ -2213,7 +2215,7 @@ button.chip.ic.term{text-decoration:none}
 .item.gr > .n{grid-area:n;min-width:0}
 .item.gr .gtl{position:relative;display:flex;align-items:center;gap:0 .35em;min-height:44px;min-width:0;white-space:nowrap}
 .item.gr .gtl > *{flex:none}
-.item.gr .gtl > .iname{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* the name gives way first, its count stays */
+.item.gr .gtl > .iname{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:8px 0;margin:-8px 0}   /* (padding: its tap area stays 44 px tall though overflow:hidden clips anything outside it) */   /* the name gives way first, its count stays */
 .item.gr > .atline{grid-area:at;justify-self:start}
 .item.gr > .gearctl,.item.gr > .addctl{grid-area:ctl;margin-left:0;align-self:start;flex-wrap:nowrap}
 .item.gr > details.use,.item.gr > details.ifx{grid-column:1 / -1;min-width:0}

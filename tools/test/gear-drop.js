@@ -334,6 +334,21 @@ withBrowser(async browser => {
     check(w + ' px ' + theme + ': every row\'s buttons on its title\'s line, the main action on the right, chips under the name, the title never under the buttons, the drag grip level with the name (H13-5)', rows.length >= 10 && !bad.length, bad);
     check(w + ' px ' + theme + ': weapons and armour fold their text' + (w === 320 ? '; a long title is cut with "…"' : ''), rows.filter(x => x.wa).length >= 3 && rows.filter(x => x.wa).every(x => x.desc) && (w !== 320 || rows.some(x => x.cut)), rows.filter(x => x.wa || x.cut));
     if (w === 320) await shot(r, 'gear-rows-320-light-cut');
+    // H13-7 (Menno, 8 Dec): a text that fits its line has no chevron and opens nothing; one that doesn't opens without
+    // its text moving; H13-2: the chevron turns back when it shuts. H13-9: the Action resources card's ? (no "saved to
+    // your account" line)
+    const fold = await r.evaluate(async () => { const all = [...document.querySelectorAll('[data-panel="gear"] details.use')].filter(d => d.offsetParent);
+      const fit = all.filter(d => d.classList.contains('fits')), cut = all.find(d => !d.classList.contains('fits'));
+      const top = d => { const w = document.createTreeWalker(d.open ? d.querySelector('.foldbd') : d.querySelector('.foldln'), NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode()) && !n.textContent.trim()); const g = document.createRange(); g.selectNodeContents(n); return g.getClientRects()[0].top; };
+      const f0 = fit[0]; if (f0) f0.querySelector('summary').click();
+      const t0 = top(cut); cut.querySelector('summary').click(); await new Promise(f => setTimeout(f, 300)); const t1 = top(cut); cut.querySelector('summary').click(); await new Promise(f => setTimeout(f, 300));
+      return { fits: fit.length, fitShut: !f0 || !f0.open, chevHidden: fit.every(d => getComputedStyle(d.querySelector('.chev')).display === 'none'), cutOk: fit.every(d => { const l = d.querySelector('.foldln'); return l.scrollWidth <= l.clientWidth + 1; }),
+        jump: Math.round(t1 - t0), back: getComputedStyle(cut.querySelector('.chev')).transform }; });
+    check(w + ' px: a description that fits its line has no chevron and stays shut; a long one opens without moving its text, and its chevron turns back', (w === 320 || fold.fits >= 1) && fold.fitShut && fold.chevHidden && fold.cutOk && Math.abs(fold.jump) <= 1 && /^matrix\(0\.70/.test(fold.back), fold);
+    await r.evaluate(() => document.querySelector('[data-tab="combat"]').click()); await r.waitForTimeout(250);
+    check(w + ' px: Action resources has a ? in its top right instead of "saved to your account"', await r.evaluate(() => { const h = [...document.querySelectorAll('[data-panel="combat"] .cardhead')].find(c => /Action resources/.test(c.textContent));
+      const q = h && h.querySelector('.qbtn[data-term="Action resources"]'); return !!q && !/saved to your account|tracked on this device/i.test(h.textContent) && q.getBoundingClientRect().right > h.getBoundingClientRect().right - 2; }));
+    await r.evaluate(() => document.querySelector('[data-tab="gear"]').click()); await r.waitForTimeout(250);
     check(w + ' px: no page errors', !r.errs.length, r.errs); await r.close2();
   }
 
