@@ -110,6 +110,7 @@ func handoutBytes(app core.App, dm string) (int64, error) {
 		"SELECT COALESCE(SUM(bytes), 0) AS n FROM board_maps WHERE by = {:d}",
 		"SELECT COALESCE(SUM(bytes), 0) AS n FROM foe_pics WHERE owner = {:d}",
 		"SELECT COALESCE(SUM(bytes), 0) AS n FROM table_pics WHERE by = {:d}", // campaign pictures (#536)
+		"SELECT COALESCE(SUM(bytes), 0) AS n FROM item_pics WHERE by = {:d}",  // item pictures (#637)
 	} {
 		var row struct {
 			N int64 `db:"n"`
@@ -124,8 +125,14 @@ func handoutBytes(app core.App, dm string) (int64, error) {
 
 // quotaFor: how much account uid may store, all its uploads together (#369, Menno 26 Nov: 200 MB for everyone,
 // more for friends): users.storage_mb when an admin set it (POST /api/admin/users/{id}/storage), else handoutQuota.
-// pb_hooks/scenes_utils.js quotaOf reads the same.
+// An active Patreon supporter gets more on top (server/patreon.go patronQuota, #647). pb_hooks/scenes_utils.js quotaOf
+// reads the same.
 func quotaFor(app core.App, uid string) int64 {
+	return patronQuota(app, uid, baseQuota(app, uid))
+}
+
+// baseQuota: the quota before any supporter storage.
+func baseQuota(app core.App, uid string) int64 {
 	if u, err := app.FindRecordById("users", uid); err == nil {
 		if mb := u.GetInt("storage_mb"); mb > 0 {
 			return int64(mb) << 20

@@ -182,6 +182,7 @@ document.addEventListener('click', e => {
     case 'concopen': concOpen = !concOpen; return paintSpells();
     case 'spfav': return toggleSpFav(ds.k);
     case 'gearfav': return toggleGearFav(ds.k);
+    case 'ifxopt': case 'ifxon': case 'ifxform': case 'ifxadd': case 'ifxdel': case 'ifxshow': return ifxAct(ds.act, ds, el);   // item effects (§11, #627)
     case 'cbfav': return toggleCbFav(ds.k);
     case 'trf': case 'trs': case 'trclr': { const key = ds.act === 'trf' ? 'trF' : 'trS', cur = (ui[key]||[]).slice();
       if (ds.act === 'trclr') { ui.trF = []; ui.trS = []; fbOpen = ''; } else { const i = cur.indexOf(ds.f); if (i < 0) cur.push(ds.f); else cur.splice(i, 1); ui[key] = cur; }

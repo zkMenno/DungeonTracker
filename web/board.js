@@ -331,12 +331,13 @@
       const f = (st.board.foes || []).find(x => x.id === t.id) || { n: '?', b: false, d: false, cond: [] };
       const c = st.isDm && st.fight ? (st.fight.copies || []).find(x => x.id === t.id) : null;
       // the DM's own picture for this enemy type (#278 job 2): through the board's route, only while it stands here
-      const pic = (f.pv && /^[a-z0-9]{1,16}$/.test(f.pv) && st.fileToken ? '/api/board/foe/' + TID + '/' + t.id + '?v=' + f.pv + '&token=' + encodeURIComponent(st.fileToken) : '') || monsterArt(f.mi);   // else the book monster's painted token (#538 job 5)
+      const npc = npcOf(f);
+      const pic = (f.pv && /^[a-z0-9]{1,16}$/.test(f.pv) && st.fileToken ? '/api/board/foe/' + TID + '/' + t.id + '?v=' + f.pv + '&token=' + encodeURIComponent(st.fileToken) : '') || (npc ? npcArt(npc.r) : '') || monsterArt(f.mi);   // else the painted NPC or book monster token (#538 job 5)
       // the DM sees the copy as it is; players what the DM lets them (#263: the server's summary, an HP bar in tenths at most)
       const ty = c && st.fight.types ? st.fight.types[c.t] : null;   // its type's AC (#347): the DM's own fight record, never the players' board
-      if (c) return { ac: ty && Number.isFinite(+ty.ac) && +ty.ac > 0 ? +ty.ac : null, name: c.name || f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', npc: npcOf(f), foe: true, readable: true, hp: c.hp, max: c.max, temp: 0, cond: Array.isArray(c.cond) ? c.cond : [], conc: null,
+      if (c) return { ac: ty && Number.isFinite(+ty.ac) && +ty.ac > 0 ? +ty.ac : null, name: c.name || f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', npc, foe: true, readable: true, hp: c.hp, max: c.max, temp: 0, cond: Array.isArray(c.cond) ? c.cond : [], conc: null,
         bloodied: c.hp > 0 && c.hp * 2 < c.max, down: c.hp <= 0, ring: '#B3261E', mine: false, mayEdit: true, vis: visOf(c) };
-      return { name: f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', npc: npcOf(f), foe: true, readable: false, hp: null, max: null, temp: 0, bar: Number.isInteger(f.p) ? Math.max(0, Math.min(10, f.p)) / 10 : null,
+      return { name: f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', npc, foe: true, readable: false, hp: null, max: null, temp: 0, bar: Number.isInteger(f.p) ? Math.max(0, Math.min(10, f.p)) / 10 : null,
         cond: f.cond || [], conc: null, bloodied: !!f.b, down: !!f.d, ring: '#B3261E', mine: false, mayEdit: false };
     }
     if (t.k === 's') return summonInfo(t);
@@ -886,7 +887,7 @@
   // the DM screen (#535). Pick order: the DM's own picture, the painted token, the drawn icon, the type icon (a picture
   // that fails to load falls back to the icons: drawToken's dataset.bad). An index that arrives redraws the tokens.
   const FI = window.FOE_ICONS(() => { if (st.board) drawTokens(); });
-  const monsterIcon = FI.monsterIcon, monsterArt = FI.monsterArt, npcIcon = n => n ? FI.npcIcon(n.r, n.s, n.a) : null;
+  const monsterIcon = FI.monsterIcon, monsterArt = FI.monsterArt, npcArt = FI.npcArt, npcIcon = n => n ? FI.npcIcon(n.r, n.s, n.a) : null;
   // everyday NPC roles (#332, data/art/icons-npc/ as /npc-icons/): the board record's nr (role), ns (species), na (age),
   // the server's board_utils.js npcOf. /npc-icons/index.json maps a role to [family, accent] and a species or age to its
   // mark (web/foe-icons.js npcIcon).
@@ -1327,11 +1328,14 @@
   }
 
   // ── Live ────────────────────────────────────────────────────────────────────────────────────────────────
+  // One subscribe per key, never repeated (#663): a refused one (the site's live cap) keeps its listener, which goes
+  // live with the connect keepLive makes (web/sw-register.js); trying again every 3 s added a listener each time.
   const subs = {};
-  const sub = async (key, coll, id, cb, fields) => {   // fields: only those in the events (#525)
+  let missed = false;   // a subscribe was refused: the next connect reads everything again, even the first
+  const sub = (key, coll, id, cb, fields) => {   // fields: only those in the events (#525)
     if (subs[key]) return;
-    subs[key] = true;
-    try { subs[key] = await pb.collection(coll).subscribe(id, cb, fields ? { fields } : undefined); } catch (_) { subs[key] = null; setTimeout(() => sub(key, coll, id, cb, fields), 3000); }
+    subs[key] = window.liveSub(pb, () => pb.collection(coll).subscribe(id, cb, fields ? { fields } : undefined));
+    subs[key].ready.then(ok => { if (!ok) missed = true; });
   };
   function watchPlay(cid) {
     const c = st.chars[cid]; if (!c || !c.playId) return;
@@ -1374,8 +1378,8 @@
       const was = turnsOn(); st.turns = e.record.turns || null; st.name = e.record.name || st.name; drawAll(); turnAlertCheck(false);
       if (was !== turnsOn()) toast(turnsOn() ? '{{plain:board.msg.fightOn}}' : '{{plain:board.msg.fightOff}}');
     }, 'id,name,turns');   // a turn change carries the order, not the whole table record (#525)
-    let first = true;   // the first connect is the start, already read
-    pb.realtime.subscribe('PB_CONNECT', () => { setLive(true); if (first) { first = false; return; } readAll().catch(() => {}); fxEmit('connect', {}); }).catch(() => {});
+    let first = true;   // the first connect is the start, already read (unless it was refused: missed, #663)
+    window.liveSub(pb, () => pb.realtime.subscribe('PB_CONNECT', () => { setLive(true); if (first && !missed) { first = false; return; } first = false; missed = false; readAll().catch(() => {}); fxEmit('connect', {}); }));
     pb.realtime.onDisconnect = () => setLive(false);
     addEventListener('offline', () => setLive(false));
     addEventListener('online', () => { if (pb.realtime.isConnected) { setLive(true); readAll().catch(() => {}); } });

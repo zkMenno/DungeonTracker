@@ -137,5 +137,6 @@
   "lights": "a number of lights",
   "cm": "a size in centimetres, like 2.54",
   "deg": "an angle in degrees: 0, 90, 180 or 270",
-  "h": "a height in metres, like 4.5"
+  "h": "a height in metres, like 4.5",
+  "form": "the name of an item's beast form, e.g. “Wolf form” (item effects, #627)"
 }

@@ -99,6 +99,7 @@
   const monsterIcon = FI.monsterIcon, npcIcon = ty => ty && ty.role ? FI.npcIcon(ty.role, ty.sp, ty.age) : null;
   const artBad = new Set();
   const foeArt = id => !id || artBad.has(id) ? '' : FI.monsterArt(id);
+  const npcArt = r => !r || artBad.has('n:' + r) ? '' : FI.npcArt(r);
   // a repaint that keeps the cursor in the book's search box: there, only the results are drawn again
   let artTimer = 0;
   function artRedraw(){
@@ -108,10 +109,12 @@
   }
   const bookId = ty => { const m = /^20(?:14|24):([a-z0-9]+(?:-[a-z0-9]+){0,7})$/.exec(ty && typeof ty.src === 'string' ? ty.src : ''); return m && m[1].length <= 40 ? m[1] : ''; };
   // what an enemy's token shows on the board (server/pb_hooks/board_utils.js lookOf, npcOf, monsterOf), small, for the DM's rows:
-  // the DM's chosen look, else an NPC's role icon, else its painted token (#537), else its own icon, else its creature type's;
+  // the DM's chosen look, else a painted NPC or monster token (#537), else its own SVG icon, else its creature type's;
   // '' for "initial only" or nothing known
   function lookSvg(ty){
     if (!ty || ty.look === 'none') return '';
+    const nRole = !ty.look && ty.role ? ty.role : '', nArt = npcArt(nRole);
+    if (nArt) return '<img class="foeic foeart" alt="" loading="lazy" decoding="async" data-art="n:' + esc(nRole) + '" src="' + esc(nArt) + '">';
     const id = ty.look || ty.role ? '' : bookId(ty), art = foeArt(id);
     if (art) return '<img class="foeic foeart" alt="" loading="lazy" decoding="async" data-art="' + esc(id) + '" src="' + esc(art) + '">';
     const mic = ty.look ? null : npcIcon(ty) || monsterIcon(bookId(ty)), k = ty.look || lookFromKind(ty.kind);   // an NPC's role icon first (#332)
@@ -301,12 +304,14 @@
       if (!id || !H.pb || tid !== S.tid || sub.id === id) return;
       if (sub.off) sub.off().catch(() => {});
       const me = sub = { tid, id, off: null };
-      H.pb.collection('foe_fights').subscribe(id, e => {
+      // (a refused subscribe isn't tried again: it goes live with the next connect, keepLive, #663)
+      const s = window.liveSub(H.pb, () => H.pb.collection('foe_fights').subscribe(id, e => {
         if (me !== sub || !e.record || e.action === 'delete') return;
         takeFogged(tid, e.record.fogged);   // the fog changes on the board without a new version of the fight
         const x = F(tid); if (x.dirty || busy.fight[tid] || +e.record.v <= x.v) return;
         takeFight(tid, e.record.data, +e.record.v);
-      }).then(f => { if (me === sub) me.off = f; else f().catch(() => {}); }, () => { if (me === sub) sub = { tid: '', id: '', off: null }; });
+      }));
+      me.off = () => { s.stop(); return Promise.resolve(); };
     }
     // the DM switched to a table with no fight on the account yet: the old table's subscription goes now
     function unlisten(){ if (sub.tid && sub.tid !== S.tid) { if (sub.off) sub.off().catch(() => {}); sub = { tid: '', id: '', off: null }; } }
@@ -369,7 +374,7 @@
       started = true;
       libSend(); libPull();
       // live: the server pings this account's own topic when its bestiary changes on another device (server/live_pings.go, #110)
-      if (H.pb && !subLib) { subLib = true; let t = 0; H.pb.realtime.subscribe('dt/foes/' + ((H.pb.authStore.record || {}).id || '-'), () => { clearTimeout(t); t = setTimeout(() => { if (!busy.lib && !Object.keys(st.pend).length) libPull(); }, 300); }).catch(() => { subLib = false; }); }
+      if (H.pb && !subLib) { subLib = true; let t = 0; window.liveSub(H.pb, () => H.pb.realtime.subscribe('dt/foes/' + ((H.pb.authStore.record || {}).id || '-'), () => { clearTimeout(t); t = setTimeout(() => { if (!busy.lib && !Object.keys(st.pend).length) libPull(); }, 300); })); }   // once: a refused one goes live later (keepLive, #663)
       if (S.tid) fightOpen(S.tid);
       addEventListener('online', () => { wait.lib = 0; libSend(); for (const tid of Object.keys(st.f)) if (st.f[tid].dirty) { wait.fight[tid] = 0; fightSend(tid); } });
     }

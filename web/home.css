@@ -269,24 +269,24 @@ body.front{background:
 .phone{position:relative;width:272px;border-radius:34px;padding:12px;background:linear-gradient(160deg,#2b2620,#121010);
   box-shadow:0 30px 60px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06) inset;transform:rotate(3deg);--rot:3deg}
 .phone img{display:block;width:100%;height:auto;border-radius:22px;aspect-ratio:390/720;object-fit:cover;object-position:top}
-.rule{display:flex;align-items:center;gap:12px;margin:8px auto 32px;max-width:520px}
+.rule{display:flex;align-items:center;gap:12px;margin:64px auto 56px;max-width:520px}
 .rule::before,.rule::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--brass),transparent)}
 .rule span{width:10px;height:10px;transform:rotate(45deg);border:1px solid var(--brass)}
 /* features: 3 × 2 cards, an emoji and the title on one line */
-.features{list-style:none;padding:0;margin:0 0 48px;display:grid;gap:16px;grid-template-columns:repeat(3,1fr)}
-.features li{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:24px 16px;box-shadow:var(--shadow)}
+.features{list-style:none;padding:0;margin:0 0 56px;display:grid;gap:22px;grid-template-columns:repeat(3,1fr)}
+.features li{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:28px 24px;box-shadow:var(--shadow)}
 .features p{margin:0;color:var(--muted)}
 /* How it works: as wide as the rest of the page; the video beside the steps (.howgrid, further down), the note on
    limits and Get started under them */
 .how{text-align:left;margin:0 auto 40px;max-width:none;margin-bottom:8px}
-.how h2{font-family:var(--f-display);text-align:center;margin:0 0 24px}
-.steps{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:12px}
-.steps li{display:flex;gap:16px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 16px}
+.how h2{font-family:var(--f-display);text-align:center;margin:0 0 32px}
+.steps{list-style:none;padding:0;margin:0 0 28px;display:grid;gap:18px}
+.steps li{display:flex;gap:16px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 24px}
 .steps .num{font-family:var(--f-display);font-weight:700;font-size:1.25rem;color:var(--brass);min-width:2.2em;text-align:center}
 @media (max-width:560px){
 .steps > li > .num{min-width:0;text-align:left;grid-row:1}
 }
-.steps h3{margin:0 0 4px;font-size:1.25rem}
+.steps h3{margin:0 0 6px;font-size:1.25rem}
 .steps p{margin:0}
 .steps > li > div{flex:1;min-width:0}
 /* How it works boxes: no gold stripe on the left after all (thinner than the .steps li border) */
@@ -296,7 +296,7 @@ body.front{background:
 .steps > li > div > h3{grid-column:2;grid-row:1;margin:0}
 .steps > li > div > :not(h3){grid-column:1/-1}
 }
-.trust{list-style:none;padding:0;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:center;gap:16px 40px;color:var(--muted);text-align:center}
+.trust{list-style:none;padding:0;margin:0 auto 32px;display:flex;flex-wrap:wrap;justify-content:center;gap:16px 40px;color:var(--muted);text-align:center}
 .trust li{text-wrap:balance}
 @media (max-width:860px){
 .phone{width:200px;transform:rotate(2deg);--rot:2deg}
@@ -313,7 +313,7 @@ body.front{background:
 .phone video{display:block;width:100%;height:auto;border-radius:22px;aspect-ratio:544/910;background:#0f1720}
 /* bigger type for the landing (after the base sizes of the blocks above) */
 .features p,.steps p,.dice-text p:last-child{font-size:var(--read);line-height:1.55}
-.features h3{font-family:var(--f-display);display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:1.25rem}
+.features h3{font-family:var(--f-display);display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:1.25rem}
 .how h2,.dice-text h2{font-size:2.25rem}
 .quicklink label,.trust,.setname span{font-size:var(--read)}
 @media (max-width:520px){
@@ -499,14 +499,17 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 .foot p{margin:0}
 .foot-band{width:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:16px;padding:20px 16px;
   background:var(--raised);border:1px solid var(--line);border-radius:var(--r,14px);color:var(--ink);min-width:0}
+.foot-who{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}
 .foot-made{text-wrap:balance;overflow-wrap:anywhere}
-/* one unbroken underline under the whole line: icons.js swaps the 🎲 for an inline-block icon, which a text underline
-   skips, so the line is drawn as a background instead (2 px on hover, like the other links) */
-footer.foot .foot-made a:not(.btn):not([class*="card"]){text-decoration:none;padding-bottom:2px;
-  background:linear-gradient(currentColor,currentColor) 0 100%/100% 1px no-repeat}
+.foot-social{display:flex;align-items:center;justify-content:center;gap:4px}
+footer.foot .foot-social a:not(.btn):not([class*="card"]){display:inline-flex;align-items:center;justify-content:center;
+  width:44px;height:44px;margin:-10px 0;border-radius:10px;color:var(--muted);text-decoration:none;
+  transition:color .15s ease,transform var(--t-press) var(--ease-out)}
 @media (hover:hover) and (pointer:fine){
-footer.foot .foot-made a:not(.btn):not([class*="card"]):hover{background-size:100% 2px}
+footer.foot .foot-social a:not(.btn):not([class*="card"]):hover{color:var(--ink)}
 }
+footer.foot .foot-social a:not(.btn):not([class*="card"]):active{transform:scale(.97);opacity:.7}
+.foot-social svg{display:block;width:20px;height:20px}
 .foot-support{display:flex;flex-direction:column;align-items:center;gap:12px;text-wrap:balance}
 .foot-why>span{display:block}   /* phone: "Free, no ads." on its own line, the coffee line whole below it */
 .foot .btn.coffee{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;box-sizing:border-box;padding:10px 20px;line-height:1.2;text-decoration:none;
@@ -518,6 +521,8 @@ footer.foot .foot-made a:not(.btn):not([class*="card"]):hover{background-size:10
 .foot .btn.coffee:active{transform:scale(.97)}
 @media (min-width:640px){
 .foot-band{flex-direction:row;justify-content:space-between;text-align:left;padding:20px 24px;gap:16px 24px}
+.foot-who{align-items:flex-start}
+.foot-social{justify-content:flex-start;margin-left:-12px}
 .foot-support{flex-direction:row;gap:12px 16px;text-align:right}
 .foot-why>span{display:inline}
 .foot .btn.coffee{min-width:0}
@@ -578,7 +583,7 @@ body:has(main.admmain) .foot{max-width:1288px}
 /* Each fades out at the bottom into the page; hover or focus lifts one and shows its class in the app's
    tooltip style, on the pirate parchment of the roll card (.diceresult: fine grain in light mode, aged parchment in
    dark, under "Dice-set names on hover"). Phones show the middle three. */
-.party{display:flex;justify-content:center;align-items:flex-end;height:320px;margin:4px auto -8px;position:relative;overflow-x:clip}
+.party{display:flex;justify-content:center;align-items:flex-end;height:320px;margin:12px auto 0;position:relative;overflow-x:clip}
 .pc{position:relative;margin:0 -32px;flex:none;outline:none;transition:transform var(--t-move) var(--ease),filter var(--t-fade) var(--ease);pointer-events:none}
 .pc img{display:block;height:100%;width:auto;-webkit-mask-image:linear-gradient(#000 70%,transparent 100%);mask-image:linear-gradient(#000 70%,transparent 100%);user-select:none}
 .pc figcaption{position:absolute;left:50%;bottom:6%;transform:translate(-50%,6px);background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 12px 8px;
@@ -669,12 +674,11 @@ body.front .foot{padding-bottom:96px}
 /* each question a card with a chevron that turns on opening; the answer in the body font under it. The row is the
    card's full width, so its focus ring and the card share the same corners (16 px, no gap between them). */
 /* the FAQ opens with the tagline band's gold line (the rule above), so it reads as a section of its own */
-.faq{max-width:760px;margin:64px auto;padding-top:64px;position:relative} .faq::before{top:0}
+.faq{max-width:760px;margin:72px auto 88px;padding-top:72px;position:relative} .faq::before{top:0}
 @media (max-width:860px){
-.faq{padding-top:48px}
+.faq{margin:56px auto 64px;padding-top:56px}
 }
-.faq > .eyebrow{text-align:center}
-.faq h2{font-family:var(--f-display);text-align:center;font-size:2.25rem;margin:0 0 24px}
+.faq h2{font-family:var(--f-display);text-align:center;font-size:2.25rem;margin:0 0 32px}
 /* Text links everywhere on these pages (inline links in sentences, not buttons or link-cards): a visible hover and a
    pressed state, like every other clickable thing. Hover: the underline thickens and the colour warms; pressed: dims. */
 :is(p,li,dd,small,.small,.faqlist details,.trust,.foot) a:not(.btn):not([class*="card"]){text-underline-offset:.18em;text-decoration-thickness:1px;

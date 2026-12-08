@@ -68,6 +68,14 @@ if [ "$level" != all ]; then
   if [ "$picked" = ALL ]; then echo "(affected: the full suite, see the lines above)"; level=all
   else for n in $picked; do SEL[$n]=1; done; echo "($level: ${#SEL[@]} tests: $(echo $picked))"; fi
 fi
+# Coverage (PIPELINE.md step 6; Menno, 5 Dec 2026: full runs only): a full run (all, or affected that picked
+# everything) or a full sheets run measures the engine in the sheet tests (tools/test/lib.js) and the Go server
+# (go-portrait), and tools/coverage.js checks them against tools/coverage-baseline.json at the end. Not on --resume (a
+# run that skips tests would read low).
+cov=0
+if [ "$level" = all ] && [ $resume = 0 ] && { [ "$part" = all ] || [ "$part" = sheets ]; }; then
+  cov=1; COVERAGE_DIR=$(realpath -m "${OUT:-/tmp/sheet-tests}-coverage"); export COVERAGE_DIR; rm -rf "$COVERAGE_DIR"; mkdir -p "$COVERAGE_DIR"
+else unset COVERAGE_DIR; fi
 # map.json "needs": tests that only work after another in the same run (fixed accounts on the fresh database)
 while IFS=$'\t' read -r n d; do [ -n "$n" ] && NEEDS[$n]="$d"; done < <(node -e 'const m=require("./tools/test/map.json").needs;for(const k in m)console.log(k+"\t"+m[k].join(" "))')
 if [ $resume = 1 ]; then
@@ -145,9 +153,10 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   and sight, #481), board-reveal (the fog lifting around heroes, #358), board-names (Owl, Owl 1, Owl 2, #291)
 #   bg-remove       Remove background, the cut-out (#278 job 3)
 #   store-clean     the store clean-up drops every kind of counter (#313)
+#   gates-check     the pipeline's gates: the coverage ratchet's verdicts and the live-release eligibility rules (PIPELINE.md)
 #   text-check      the text files, their labels, the markup rule, the marker scanner and the text editor's settings
 #                   (the build above already stops on a missing text or changed placeholder)
-LINT_CHECKS="monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
+LINT_CHECKS="gates-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
 for n in $LINT_CHECKS; do node "tools/test/$n.js" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 record lint $((SECONDS - s0)) "$([ $fail = 0 ] && echo pass || echo fail)" 0
@@ -199,7 +208,7 @@ fi
 # (sounds: what each kind of roll sounds like, the dice sets' sounds and your own uploads, §6d)
 # (home-dice: the front page's dice tray, which shares the sheet's dice code; dice-custom: "Make your own" dice, also on a
 # try-out sheet; both serve dist/web themselves, no PocketBase)
-sheet_tests(){ for n in install-ua breakit-nits motion-review follow-race smoke notes-dialogs text-safety dice-memory dice-nowebgl header-row rests combat tips-star gear-fold class-extras rules-392 combos-build roll-card own-dice own-roll-once sr-audience items gear-drop gear-favs gear-order sync-new-items item-text partial-sync sync-live sync-sections spells filter-bar death-saves free-roll hp-roll qr-sort menu-scroll menu-polish folds focus-rings arrivals conditions edges item-checks units review-fixes edge-cases edge-screens phone-fit sheet-320 keyboard-android core-stats header-scroll breakit-sheet worst-case escape-text escape-panels sync-edge sync-gear-marks fuzz-sheet fuzz-play props engine-guards throw sounds dice-custom home-dice grow apptester03 apptester04 apptester05 apptester06 notch-gap sheet-a11y board-scenes board-dmlike qr-favs tip-tabbar res-fold tip-long giants-might combat-order hp-amount merge-removed scroll-hints session-notes spell-action-tags throw-errors render-watchers; do t "$n" "$n" node "tools/test/$n.js"; done; }
+sheet_tests(){ for n in install-ua breakit-nits motion-review follow-race smoke notes-dialogs text-safety dice-memory dice-nowebgl header-row rests combat tips-star gear-fold class-extras rules-392 combos-build roll-card own-dice own-roll-once sr-audience items gear-drop gear-favs gear-order item-effects sync-new-items item-text partial-sync sync-live sync-sections spells filter-bar death-saves free-roll hp-roll qr-sort menu-scroll menu-polish folds focus-rings arrivals conditions edges item-checks units review-fixes edge-cases edge-screens phone-fit sheet-320 keyboard-android core-stats header-scroll breakit-sheet worst-case escape-text escape-panels sync-edge sync-gear-marks fuzz-sheet fuzz-play props engine-guards throw sounds dice-custom home-dice grow settings-sync apptester03 apptester04 apptester05 apptester06 notch-gap sheet-a11y board-scenes board-dmlike qr-favs tip-tabbar res-fold tip-long giants-might combat-order hp-amount merge-removed scroll-hints session-notes spell-action-tags throw-errors render-watchers; do t "$n" "$n" node "tools/test/$n.js"; done; }
 # --parallel: the sheet tests (no PocketBase: lib.js's file server and their own static servers) run beside the web tests, so the
 # fixed waits of one overlap the other's work on 2 cores. Their output goes to a log, shown at the end of the run.
 sheet_pid=; SHEET_LOG="${OUT:-/tmp/sheet-tests}-sheets.log"; SHEET_FAIL="$TIMINGS.sheetfail"
@@ -226,13 +235,17 @@ elif [ "$part" = stress ] && [ -x "$PB_BIN" ]; then
   t stress "stress (concurrent saves, rolls, turn order, limits, D&D Beyond slow and broken)" python3 tools/test/web/stress.py "$B"
   [ -f "${PB_PID:-/tmp/pb.pid}" ] && kill "$(cat "${PB_PID:-/tmp/pb.pid}")" 2>/dev/null
 elif [ -x "$PB_BIN" ]; then
-  # (GOTOOLCHAIN=local: never download a newer Go. CI's runner Go is older than go.mod's and CI blocks downloads; there
-  # the image build compiles with go.mod's Go, and portraittest.py below checks the pictures through the server.)
+  # (GOTOOLCHAIN=local in CI only: never download a newer Go there. CI's runner Go is older than go.mod's and CI blocks
+  # downloads; the image build compiles with go.mod's Go, and portraittest.py below checks the pictures through the
+  # server. A Claude machine fetches go.mod's Go once, so go-portrait and the Go coverage part really run there.)
   # (go-portrait: a function so t() can time it; "skipped" counts as a pass)
   go_portrait(){ GL="${OUT:-/tmp/sheet-tests}-gotest.log"
-    if (cd server && GOTOOLCHAIN=local go test -count=1 . >"$GL" 2>&1); then echo ok
+    if (cd server && GOTOOLCHAIN=${GOTOOLCHAIN:-$([ -n "${CI:-}" ] && echo local || echo auto)} go test -count=1 ${COVERAGE_DIR:+-coverprofile="$COVERAGE_DIR/go.out"} . >"$GL" 2>&1); then echo ok
     elif grep -q 'requires go >=' "$GL"; then echo "skipped: $(go version | cut -d' ' -f3) is older than server/go.mod's Go"
+    elif grep -qE 'go: download(ing)? go[0-9.]+.*(error|not available|connection|timeout)|toolchain not available' "$GL"; then echo "skipped: go.mod's Go couldn't be downloaded here"
     else tail -20 "$GL"; return 1; fi; }
+  command -v go >/dev/null && t moduletest "open core: an invented private module built in answers, the public build has none (#651)" bash tools/test/web/moduletest.sh
+  t secretscan "secret scan (two planted keys stop a push, known test values pass, whole-tree mode, #644)" bash tools/test/web/secretscan.sh
   command -v go >/dev/null && t go-portrait "own portraits: picture processing (go test, server/portrait_test.go)" go_portrait
   # The server starts only when this run still has a server or web test to run (smoke and affected may have none).
   if needs_server; then
@@ -278,6 +291,7 @@ elif [ -x "$PB_BIN" ]; then
   t boardheighttest "the height tag (server: who may set it is who may move the token, 1.5 m steps, Undo and Redo, scenes; #479)" python3 tools/test/web/boardheighttest.py "$B"
   t boardhextest "hex and gridless maps (server: grid type, tokens snapped on a switch, the turn check in hexes and metres, scenes; #480)" python3 tools/test/web/boardhextest.py "$B"
   t boardquotatest "a DM's one storage allowance (server: maps, enemy pictures and scene copies count, 200 MB or what an admin set, #369)" python3 tools/test/web/boardquotatest.py "$B"
+  t patreontest "Patreon supporters (server: links are server-only, an active link raises the storage on both sides, lapsed keeps every upload, #647)" python3 tools/test/web/patreontest.py "$B"
   t boardfollowupstest "board follow-ups (server: a scene load ends the ask, ask.by never an account id, stickers under fog, Undo copies count toward the quota, Down rows; #355)" python3 tools/test/web/boardfollowupstest.py "$B"
   t boarddmchangetest "board DM handover (server: a DM change or leave keeps the stickers under fog; #355)" python3 tools/test/web/boarddmchangetest.py "$B"
   t autopartyracetest "auto Party during a slow D&D Beyond check (its own server on 8093 and a stand-in D&D Beyond: a sharing change made meanwhile stays; #355)" python3 tools/test/web/autopartyracetest.py
@@ -318,7 +332,7 @@ elif [ -x "$PB_BIN" ]; then
   t accountdeletetest "deleting an account needs a fresh emailed code (server: refused without, one delete per code, superuser as before; #453)" python3 tools/test/web/accountdeletetest.py "$B"
   t signuptest "sign-up shows no one's account (a used and an unused address answer alike; #45)" python3 tools/test/web/signuptest.py "$B"
   t oauthtest "outside logins (OAuth2 against a fake provider)" python3 tools/test/web/oauthtest.py "$B"
-  [ "$part" = server ] || for n in e2e e2e-items e2e-boardtab e2e-party e2e-codes e2e-shared e2e-copy e2e-publicsheet e2e-offline errorreporttest e2e-slowfirst e2e-signout e2e-signinedges e2e-signinpolish e2e-a11ypages e2e-agents e2e-switchacct e2e-merge e2e-look e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-hproll e2e-dm e2e-enemies e2e-foepic e2e-bgremove e2e-tokenart e2e-monstericons e2e-monstericons-2 e2e-npcicons e2e-itemicons e2e-tables e2e-turns e2e-typedroll e2e-dminit e2e-board e2e-join e2e-boardhp e2e-privseat e2e-boarddraw e2e-boardnames e2e-foevis e2e-boardfog e2e-boardwalls e2e-boardvtt e2e-hiddenrolls e2e-boardscenes e2e-extras e2e-campaigns e2e-campimg e2e-verifyparty e2e-sync e2e-sync-elsewhere e2e-retry e2e-notequeue e2e-signin-save e2e-addlimit e2e-adderrors e2e-pets e2e-install e2e-admin e2e-adminart e2e-worstcase e2e-theirdice e2e-legal e2e-export e2e-device e2e-help e2e-helppage e2e-signedin e2e-security e2e-ux e2e-portrait e2e-sweep e2e-home320 e2e-dmtabs e2e-dmoverview e2e-boardreveal e2e-unhideturns e2e-seatdata e2e-aim e2e-board-turns e2e-boardcover e2e-boardfx e2e-boardroles e2e-boardbar e2e-boardmenu e2e-boardupload e2e-boardart e2e-codmscreen e2e-boardtokens e2e-boardflip e2e-boardminis e2e-boardhex e2e-boardheight e2e-accountux e2e-boardfront e2e-fightsaves e2e-battery e2e-cleanurls e2e-subs e2e-newplayer e2e-homepolish; do t "$n" "web $n" node "tools/test/web/$n.js" "$B"; done
+  [ "$part" = server ] || for n in e2e e2e-items e2e-boardtab e2e-party e2e-codes e2e-shared e2e-copy e2e-publicsheet e2e-offline errorreporttest e2e-slowfirst e2e-signout e2e-signinedges e2e-signinpolish e2e-a11ypages e2e-agents e2e-switchacct e2e-merge e2e-settings e2e-look e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-loadedges e2e-hproll e2e-dm e2e-enemies e2e-foepic e2e-bgremove e2e-tokenart e2e-monstericons e2e-monstericons-2 e2e-npcicons e2e-itemicons e2e-tables e2e-turns e2e-typedroll e2e-dminit e2e-board e2e-join e2e-boardhp e2e-privseat e2e-boarddraw e2e-boardnames e2e-foevis e2e-boardfog e2e-boardwalls e2e-boardvtt e2e-hiddenrolls e2e-boardscenes e2e-extras e2e-campaigns e2e-campimg e2e-patreon e2e-itempics e2e-verifyparty e2e-sync e2e-sync-elsewhere e2e-retry e2e-notequeue e2e-signin-save e2e-addlimit e2e-adderrors e2e-pets e2e-install e2e-admin e2e-adminart e2e-worstcase e2e-theirdice e2e-legal e2e-export e2e-device e2e-help e2e-helppage e2e-signedin e2e-security e2e-ux e2e-portrait e2e-sweep e2e-home320 e2e-dmtabs e2e-dmoverview e2e-boardreveal e2e-unhideturns e2e-seatdata e2e-aim e2e-board-turns e2e-boardcover e2e-boardfx e2e-boardroles e2e-boardbar e2e-boardmenu e2e-boardupload e2e-boardart e2e-codmscreen e2e-boardtokens e2e-boardflip e2e-boardminis e2e-boardhex e2e-boardheight e2e-accountux e2e-boardfront e2e-fightsaves e2e-battery e2e-cleanurls e2e-subs e2e-newplayer e2e-homepolish; do t "$n" "web $n" node "tools/test/web/$n.js" "$B"; done
   [ "$part" = server ] || t e2e-handouts "web e2e-handouts (a handout reaches every seated screen within 1 s; the DM journal never does; #339)" node tools/test/web/e2e-handouts.js "$B"
   # after the browser tests: it uses up much of this address's 20 tries in 10 minutes at notes with screenshots
   t feedbacktest "feedback screenshots and the staff workbench (server: signed in only, no metadata, staff-only reads, statuses, 90 days; #188)" python3 tools/test/web/feedbacktest.py "$B"
@@ -331,6 +345,9 @@ else echo; echo "(web tests skipped: no PocketBase binary)"; fi
 
 if [ -n "$sheet_pid" ]; then wait "$sheet_pid"; step "the sheet tests (ran beside the web tests)"; grep -v '^$' "$SHEET_LOG"
   [ "$(cat "$SHEET_FAIL" 2>/dev/null)" = 0 ] || fail=1; fi
+# the coverage ratchet, after every test that feeds it (tools/coverage.js; a sheets run checks the engine part only)
+[ $cov = 1 ] && COVERAGE_REQUIRE="engine$([ "$part" = all ] && [ -x "$PB_BIN" ] && command -v go >/dev/null && echo ' go')" \
+  t coverage "coverage ratchet (engine in the sheet tests, Go server; PIPELINE.md step 6)" node tools/coverage.js check $([ "$part" = sheets ] && echo engine)
 summary
 echo; [ $fail = 0 ] && echo "ALL GREEN${level:+ ($level)}" || echo "SOMETHING FAILED"
 exit $fail

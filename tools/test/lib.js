@@ -109,11 +109,31 @@ function check(name, ok, detail) {
   console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok || detail === undefined ? '' : '  → ' + JSON.stringify(detail)));
   return ok;
 }
+// Engine coverage (the coverage gate, PIPELINE.md step 6; Menno, 5 Dec 2026): with COVERAGE_DIR set (tools/test.sh does
+// on full runs), each sheet page records which bytes of the engine (/engine/*.js: main.js and the lazy files) ran, and
+// writes them as covered byte ranges to COVERAGE_DIR when it closes; tools/coverage.js joins them into one number. Off
+// otherwise, so ordinary runs pay nothing. Pages a test opens without openSheet aren't measured (a number that only
+// counts what it can see, and only ever compares with itself).
+const COV = process.env.COVERAGE_DIR, COV_PAGES = new Set(); let covN = 0;
+async function covDump(page) {
+  if (!COV_PAGES.delete(page)) return;
+  let entries; try { entries = await page.coverage.stopJSCoverage(); } catch { return; }
+  const out = {};
+  for (const e of entries) {
+    const u = new URL(e.url, 'http://x'); if (!/^\/engine\/[^/]+\.js$/.test(u.pathname) || !e.source) continue;
+    // a byte counts as run when the innermost range around it ran: paint the widest ranges first, nested ones over them
+    const ran = new Uint8Array(e.source.length), rs = e.functions.flatMap(f => f.ranges).sort((a, b) => (b.endOffset - b.startOffset) - (a.endOffset - a.startOffset));
+    for (const r of rs) ran.fill(r.count > 0 ? 1 : 0, r.startOffset, r.endOffset);
+    const spans = []; for (let i = 0; i < ran.length; i++) if (ran[i]) { const a = i; while (i < ran.length && ran[i]) i++; spans.push([a, i]); }
+    const k = u.pathname; out[k] = out[k] || { bytes: e.source.length, spans: [] }; out[k].spans.push(...spans);
+  }
+  if (Object.keys(out).length) fs.writeFileSync(path.join(COV, `engine-${process.pid}-${++covN}.json`), JSON.stringify(out));
+}
 // Runs fn(browser) with a fresh Chromium. A crash counts as a failure; any failure sets a non-zero exit code.
 async function withBrowser(fn) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium' });
   try { await fn(browser); } catch (e) { failed++; console.log('FAIL crashed: ' + (e && e.stack || e)); }
-  finally { await browser.close(); }
+  finally { for (const p of [...COV_PAGES]) await covDump(p); await browser.close(); }
   if (failed) { console.log(failed + ' failed'); process.exitCode = 1; }
 }
 // What every test context gets: the visit statistics never load, the web app's first-time tips (src/engine/99-start.js)
@@ -133,6 +153,7 @@ async function openSheet(browser, sheet, width = 390, scheme = 'dark') {
   await offlineExternal(ctx);
   const page = await ctx.newPage(); page.errs = [];
   page.on('pageerror', e => page.errs.push(e.message)); page.setDefaultTimeout(8000);
+  if (COV) { fs.mkdirSync(COV, { recursive: true }); await page.coverage.startJSCoverage({ resetOnNavigation: false }); COV_PAGES.add(page); }
   const f = SHEETS[sheet] || sheet;
   await serverUp; await page.goto(url(path.isAbsolute(f) ? f : path.join(DIST, f)));
   // Ready = the sheet has drawn (ui, the ☰ button), its fonts are in and no animation still runs (looping and scroll-driven ones aside), then one more frame:
@@ -141,7 +162,7 @@ async function openSheet(browser, sheet, width = 390, scheme = 'dark') {
     && document.fonts.status === 'loaded' && !document.getAnimations().some(a => a.playState === 'running' && a.timeline === document.timeline && a.effect && a.effect.getTiming().iterations !== Infinity), null, { timeout: 5000 }).then(() => true, () => false);
   if (ready) await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   else await page.waitForTimeout(900);
-  page.close2 = () => ctx.close();
+  page.close2 = async () => { await covDump(page); return ctx.close(); };
   return page;
 }
 // still(page): waits until the page is calm, for a check or a screenshot right after a change (#290 item 5, instead of

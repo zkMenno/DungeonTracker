@@ -131,7 +131,19 @@
     ],
     "showPicture": "Button label (screen readers): opens an item’s painting big",
     "closePicture": "Button label (screen readers): closes the big item painting",
-    "moveItem": "Button label (screen readers): the grip on the left of a Gear row, to drag the item to another place in its list"
+    "moveItem": "Button label (screen readers): the grip on the left of a Gear row, to drag the item to another place in its list",
+    "picHang": "Button in an item’s big picture window: puts up its own picture (custom or homebrew items)",
+    "picReplace": "The same button when the item already has its own picture",
+    "picRemove": "Button: takes the item’s own picture down (asks first)",
+    "picRemoveSure": "Question before taking an item’s own picture down",
+    "picHelpHb": "Small line under a homebrew item’s big picture, for the DM: who sees it",
+    "picHelpOwn": "Small line under a custom item’s big picture, for its player: who sees it",
+    "picBusy": "Status while an item picture uploads",
+    "picDone": "Status after an item picture went up",
+    "picGone": "Status after an item picture was taken down",
+    "picFailed": "Status when an item picture upload or removal failed without a message from the server",
+    "picChoose": "Screen-reader label of the hidden file picker for an item picture",
+    "picCancel": "Button: keeps the item’s own picture (answers picRemoveSure)"
   },
   "drop": {
     "_": [
@@ -141,7 +153,7 @@
     "equip": "Button on a gear row: equip it",
     "unequip": "Button on a gear row: unequip it",
     "equipName": "Screen-reader label: Equip {name}",
-    "unequipName": "Screen-reader label: Unequip {name}",
+    "unequipName": "Screen-reader label: Stow {name} (starts with the button's visible words)",
     "dropOne": [
       "Button on a gear row: drop one of a stack",
       "Shown when there are several."
@@ -151,24 +163,19 @@
       "Shown when there is one."
     ],
     "dropOneName": "Screen-reader label: Drop one: {name} (starts with the button's visible words)",
-    "dropItName": "Screen-reader label: Drop it: {name} (starts with the button's visible words)",
+    "dropItName": "Screen-reader label: Drop {name} (starts with the button's visible words)",
     "droppedOne": "Short note after dropping one of a stack",
     "droppedIt": "Short note after dropping the last one",
+    "equipped": "Toast after Equip, with Undo",
+    "stowed": "Toast after Stow (unequip), with Undo",
+    "usedOne": "Toast after using one of a consumable (Eat, Light, Use, Spill), with Undo",
+    "undo": "The toast's button that takes the last gear action back",
+    "undoName": "Screen-reader label of that button: Undo plus what the toast says",
     "lostTitle": "Title of the folded card with dropped gear",
     "trackerOnly": [
       "Note: dropping and unequipping change this sheet only",
       "Shown in the Lost or left behind card, and under Weapons and armour when something is (un)equipped here."
     ],
-    "askDropIt": "Confirm box title: drop the item (the last one)",
-    "askDropOne": "Confirm box title: drop one of a stack",
-    "askDropBody": [
-      "Confirm box text under a drop question",
-      "Plain words: what dropping does and how to undo it."
-    ],
-    "askUnequip": "Confirm box title: unequip the item",
-    "askUnequipBody": "Confirm box text under the unequip question",
-    "askEquip": "Confirm box title: equip the item",
-    "askEquipBody": "Confirm box text under the equip question",
     "getItBack": "Button: get a dropped item back",
     "getOneBack": [
       "Button: get one of several dropped back",
@@ -401,5 +408,37 @@
     "cancel": "Button: Cancel (keep it plain)",
     "stow": "Button: puts the loot on the sheet (D&D voice)",
     "stowed": "Text shown on the New gear card after stowing ({list}: what was stowed)"
+  },
+  "fx": {
+    "_": [
+      "Item effects",
+      "Effects a player turns on for an item themselves (#627): the fold under a Gear row and the Conditions drawer's form switch."
+    ],
+    "effects": "Button and fold title: an item's effects you turn on yourself (Gear tab, item tooltip)",
+    "atLeast": "Effect in words: an ability score floor",
+    "ac": "Effect in words: armour class bonus",
+    "saves": "Effect in words",
+    "checks": "Effect in words",
+    "score": "Effect in words: an ability score bonus",
+    "inForm": "Effect in words: only while a beast form is on, e.g. “+1 AC in Wolf form”",
+    "remove": "Button label (screen readers): removes one of your own effects",
+    "on": "Fold summary: the item's listed effects are on",
+    "off": "Fold summary: no effects on",
+    "own": "Fold summary: only your own effects",
+    "none": "Chip: turn the item's effects off (no option picked)",
+    "turnOn": "Button: turns an item's listed effects on",
+    "turnOff": "Button: turns an item's listed effects off",
+    "formOn": "Button: an item's beast form on",
+    "formOff": "Button: an item's beast form off",
+    "alsoInConditions": "Note beside the form button",
+    "addTo": "Select label (screen readers)",
+    "howMuch": "Select label (screen readers)",
+    "add": "Button: adds your own effect to the item",
+    "onlyInUse": "Note in the effects fold when the item isn't in use",
+    "ddbHasThem": "Note when D&D Beyond has modifiers for the item",
+    "yourOwn": "Small heading above the add-an-effect row",
+    "tAc": "Option: what an effect adds to",
+    "tSaves": "Option",
+    "tChecks": "Option"
   }
 }

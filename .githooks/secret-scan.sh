@@ -1,0 +1,49 @@
+#!/bin/bash
+# Secret scan before anything leaves this machine (#644; the secrets gate, PIPELINE.md step 6). The repo is public with
+# its full history (since 29 Nov), so a key that gets pushed is out for good and only rotating it helps: this stops the
+# push instead. GitHub's own push protection (Settings › Code security; Menno switches it on, 8 Dec 2026) is the
+# second net, on GitHub's side.
+# Runs gitleaks (pinned below: the release binary checked against its sha256, cached; Go builds it only where the
+# download is refused) with .githooks/gitleaks.toml: gitleaks' own rules plus a narrow allowlist of whole fake values.
+# Never prints a secret's value (--redact).
+# usage: bash .githooks/secret-scan.sh <git log range…>   e.g. origin/staging..HEAD, or <sha> --not --remotes=origin
+#        bash .githooks/secret-scan.sh --worktree         staged and unstaged changes not yet committed
+#        bash .githooks/secret-scan.sh --tree             every file git tracks or would add (what CI checks)
+# Called by .githooks/pre-push (every push), tools/verify.sh and tools/gates.sh (local runs) and deploy.yml (CI).
+# Exit 1: a leak was found (the report names file, line, commit and rule); exit 2: gitleaks couldn't be set up.
+set -u
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+GL_VER=8.30.1
+declare -A GL_SHA=(   # from the release's gitleaks_8.30.1_checksums.txt
+  [x64]=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+  [arm64]=e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080 )
+GL=${GITLEAKS:-${XDG_CACHE_HOME:-$HOME/.cache}/dungeontracker/gitleaks-$GL_VER/gitleaks}
+if [ ! -x "$GL" ]; then
+  d=$(dirname "$GL"); mkdir -p "$d"
+  case "$(uname -m)" in x86_64) a=x64;; aarch64|arm64) a=arm64;; *) a=;; esac
+  if [ -n "$a" ] && curl -sSfL --max-time 60 -o "$d/gl.tgz" "https://github.com/gitleaks/gitleaks/releases/download/v$GL_VER/gitleaks_${GL_VER}_linux_$a.tar.gz" 2>/dev/null \
+     && echo "${GL_SHA[$a]}  $d/gl.tgz" | sha256sum -c --quiet - 2>/dev/null; then
+    tar -xzf "$d/gl.tgz" -C "$d" gitleaks; rm -f "$d/gl.tgz"
+  else
+    rm -f "$d/gl.tgz"
+    command -v go >/dev/null || { echo "secret scan: gitleaks $GL_VER can't be downloaded and there's no Go to build it (set GITLEAKS=<path>)"; exit 2; }
+    echo "secret scan: building gitleaks $GL_VER (once)"
+    GOBIN=$d GOFLAGS=-mod=mod go install "github.com/zricethezav/gitleaks/v8@v$GL_VER" >/tmp/gitleaks-build.log 2>&1 \
+      || { tail -5 /tmp/gitleaks-build.log; echo "secret scan: gitleaks build failed"; exit 2; }
+  fi
+fi
+run(){ "$GL" git --no-banner --redact -v --config .githooks/gitleaks.toml --exit-code 1 "$@" . ; }
+case "${1:-}" in
+  --worktree) run --staged && run --pre-commit ;;
+  --tree)
+    # only what git would commit (tracked plus new, not ignored): dist/ and node_modules hold copies and vendored code
+    t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+    git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do [ -f "$f" ] && printf '%s\0' "$f"; done \
+      | xargs -0 -r cp --parents -t "$t"
+    "$GL" dir "$t" --no-banner --redact -v --config .githooks/gitleaks.toml --exit-code 1 ;;
+  '') echo "usage: secret-scan.sh <git log range…> | --worktree | --tree"; exit 2 ;;
+  *) run --log-opts="$*" ;;
+esac
+r=$?
+[ $r = 1 ] && echo "secret scan: a secret is about to leave this machine. Take it out of the commit (amend or a new branch), and if it was ever pushed anywhere, rotate it. Never push with --no-verify to get past this."
+exit $r

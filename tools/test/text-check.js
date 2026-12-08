@@ -49,10 +49,12 @@ check('texts are strings in groups, without spaces at either end', Object.values
   : typeof v !== 'string' ? f.path + ': ' + k + ' is not a text (' + JSON.stringify(v) + ')'
   : /^\s|\s$/.test(v) ? f.path + ': ' + k + ' starts or ends with a space or line break' : '')));
 
-// The app's screens never name the person who runs it (CLAUDE.md "Never"); only Privacy & terms names the operator,
-// as the law asks (legal.json and site.json). Emails' sender name is the app's too.
-check('no text names Menno outside Privacy & terms', Object.values(texts).filter(f => !['legal', 'site'].includes(f.name))
-  .flatMap(f => TEXT.walk(f.data).filter(([k, v]) => typeof v === 'string' && !k.startsWith('_') && /\bMenno\b/i.test(v)).map(([k]) => f.path + ': ' + k)));
+// The app's screens never name the person who runs it (CLAUDE.md "Never"); only Privacy & terms (legal.json and
+// site.json) and the site footer's "Made with … by Menno" / social links (common.json footer.madeBy, *Label; Menno,
+// 4 Dec) name him. Emails' sender name is the app's too.
+const footerNameOk = (f, k) => f.name === 'common' && /^footer\.(madeBy|xLabel|linkedinLabel|githubLabel)$/.test(k);
+check('no text names Menno outside Privacy & terms and the footer', Object.values(texts).filter(f => !['legal', 'site'].includes(f.name))
+  .flatMap(f => TEXT.walk(f.data).filter(([k, v]) => typeof v === 'string' && !k.startsWith('_') && !footerNameOk(f, k) && /\bMenno\b/i.test(v)).map(([k]) => f.path + ': ' + k)));
 
 // Apostrophes are curly (’) in every text, as the app writes them (#92): a straight one inside a tag (an attribute) is fine.
 const plainText = v => String(v).replace(/<[^>]*>/g, '');

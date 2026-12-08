@@ -2,7 +2,7 @@
    §11 GEAR AND TRAITS — what each piece of kit does (2024 rules, metric), inventory counters, ➕ Add item, and the
    Gear and Traits tabs.
    Defines: TOOL_ABIL / toolAbility, USES and CONSUMABLE (item texts and use buttons), potion helpers, itemLeft /
-   invQty / paintInv / useItem (counters), gearPanel, item icons (ITIC, itemIcHolder, itemIconOf, loadItemIcons, paintItemIcons: #332; itemArtOf, the tooltip's painted token: #506), item tooltips (itemName, itemTip, itemTips, ITEM_G, itemAbout:
+   invQty / paintInv / useItem (counters), gearPanel, item icons (ITIC, itemIcHolder, itemIconOf, loadItemIcons, paintItemIcons: #332; itemArtOf, the tooltip's painted token: #506; kindIcon, a custom or homebrew item's kind picture, and its own picture: itemPicKey, loadItemPics, itemPicMay, #637), item tooltips (itemName, itemTip, itemTips, ITEM_G, itemAbout:
    every item's name is a .term that opens its own description in the glossary bubble, §16, even when it shares a
    spell's name), dropping and unequipping gear (gearCtl, gearAsk with
    its confirm box, lostCard, gearDrop, gearBack, gearEq, refreshCharges), attunement (ATTUNE_MAX, gearAt, gearAtSwap,
@@ -97,7 +97,9 @@ function invBlock(term){
   // (☆ Pin / ★ Pinned: the item in Favourites and gifts, gearPanel; the first item of that name)
   const it = DATA.inventory.find(i => i.name === term || useKey(i.name) === n), fav = it && gearIsFav(it);
   const pin = it ? '<button type="button" class="btn small gpin'+(fav?' on':'')+'" data-act="gearfav" data-k="'+esc(gearKey(it))+'" aria-pressed="'+!!fav+'">'+(fav?'{{gear.panel.pinned}}':'{{gear.panel.pin}}')+'</button>' : '';
-  return '<div class="binv"><span>{{gear.items.youHave}} <span class="invq" data-invq="'+esc(n)+'">'+itemCountTxt(n)+'</span></span><span class="binvb">'+pin+useBtn(n,'primary rollbtn')+'</span></div>';
+  // (✨ Effects: its effects fold on the Gear tab, opened; §11 item effects, #627)
+  const fxb = it && it.defId != null && !VIEW ? '<button type="button" class="btn small" data-act="ifxshow" data-k="'+esc(String(it.defId))+'">{{gear.fx.effects}}</button>' : '';
+  return '<div class="binv"><span>{{gear.items.youHave}} <span class="invq" data-invq="'+esc(n)+'">'+itemCountTxt(n)+'</span></span><span class="binvb">'+fxb+pin+useBtn(n,'primary rollbtn')+'</span></div>';
 }
 // refresh every counter and use button on screen for one item, without a repaint
 function paintInv(n){
@@ -127,6 +129,8 @@ function useItem(n){
   }
   if (n === ARROW_N) S.fired = (S.fired||0) + 1;
   save(); paintRes(); paintInv(n);
+  if (n !== ARROW_N) gearToast('{{plain:gear.drop.usedOne name='+n+'}}', () => {
+    S.spent = Object.assign({}, S.spent, {[n]: Math.max(0, ((S.spent||{})[n]||0) - 1)}); save(); paintRes(); paintInv(n); });
   const k = {'Oil':'oil','Rations':'rations','Candle':'candle','Ball Bearings':'bearings'}[n];
   fx(k);
   // any other potion: the cork's pop and a gulp (§6d), no burst
@@ -213,7 +217,7 @@ function gearPanel(){
     const blurb = u ? '' : gearBlurb(i);
     const acts = g.drop + (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
       + (live ? useBtn(un) : '') + g.eq;
-    return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'" data-gk="'+gearKey(i)+'"><span class="n">'+gearGrip(i)+itemIcHolder(i.name)+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+esc(i.qty)+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+esc(itemUsesLeft(i))+' max='+esc(i.uses.max)+'}}</span>':'')
+    return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'" data-gk="'+gearKey(i)+'"><span class="n"><span class="gtl">'+gearGrip(i)+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+esc(i.qty)+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+esc(itemUsesLeft(i))+' max='+esc(i.uses.max)+'}}</span>':'')+'</span>'
     // the row's chips on their own line under the name (Menno, 2 Dec, H11-7: so the buttons fit beside the name)
     + (chips ? '<span class="chipline">' + chips + '</span>' : '')
     + (i.added ? '<span class="addline"><span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
@@ -222,7 +226,8 @@ function gearPanel(){
     + (acts ? '<span class="gearctl">'+acts+'</span>' : '')
     + (i.added ? addedCtl(i) : '')
     // (its own line under the name and the buttons, so a short name keeps its buttons beside it; app.css "gear rows")
-    + (u ? useFold(un, u.text) : blurb ? useFold('i' + gearKey(i), blurb) : '')+'</div>';
+    + (u ? useFold(un, u.text) : blurb ? useFold('i' + gearKey(i), blurb) : '')
+    + (i.added ? '' : fxFold(i))+'</div>';   // (its effects, #627; not on items added in this app: no D&D Beyond id)
   };
   // an item in this card equipped or unequipped here: the short note that this is the tracker only (the drops have
   // theirs in the fold)
@@ -240,7 +245,19 @@ function gearPanel(){
     inner.forEach(i => { if (!i.isContainer) done.add(i); });
     return row(b) + contFold(b, inner.map(i => i.isContainer ? (done.has(i) ? '' : boxRow(i, depth + 1)) : row(i)).join('')); };
   const topBoxes = boxes.filter(b => !isBox(b.cont)), loose = pack.filter(i => !isBox(i.cont) && !i.isContainer);
-  let packHtml = gearSort(topBoxes.concat(loose), 'p').map(i => i.isContainer ? boxRow(i, 1) : row(i)).join('');
+  // Each top-level bag or pack is a card of its own, titled with its name (H13-6, Menno 8 Dec: "Make it clearer what's
+  // in the backpack … just have the backpack be its own section"): its row, then what's inside, right after the arrows
+  // card. A quiver gets one only when D&D Beyond keeps something inside it (else it would repeat the arrows card's
+  // title): an empty one is a row in the last card. Loose packed items (a sheet saved before containers, or one whose
+  // container is gone) go under the first bag's contents, or in a Backpack card when there's no bag.
+  const quiver = b => /\bquiver\b/i.test(b.name);
+  const tops = gearSort(topBoxes, 'p'), cards = tops.filter(b => !quiver(b) || contents(b).length), spare = tops.filter(b => !cards.includes(b));
+  let extra = gearSort(loose, 'p').map(row).join('') + spare.map(b => boxRow(b, 1)).join('');
+  // (the loose ones keep their own list, "p", so they still drag into an order: gearSort / gearReorder)
+  const boxCard = (b, k) => '<section class="card packcard"><h2><span class="emo" aria-hidden="true">'+(quiver(b) ? '🏹' : '🎒')+'</span>'+esc(b.name)+'</h2><div class="items">'+boxRow(b, 1)+'</div>'
+    + (k === 0 && extra ? '<div class="items" data-gl="p">'+extra+'</div>' : '')+eqNote([b].concat(contents(b)))+'</section>';
+  const bagCards = cards.map(boxCard).join('');
+  let packHtml = cards.length ? '' : extra;
   for (let b; (b = boxes.find(x => !done.has(x))); ) packHtml += boxRow(b, 1);
   packHtml += pack.filter(i => !i.isContainer && !done.has(i) && !loose.includes(i)).map(row).join('');
   // carrying first by default, Custom items right under New gear (Menno, 2 Dec, H11-3; first since 25 Nov before that);
@@ -256,7 +273,8 @@ function gearPanel(){
     + '<section class="card"><h2><span class="emo" aria-hidden="true">⚔️</span>{{gear.panel.weapons}}</h2><div class="items" data-gl="w">'+gearSort(weapons, 'w').map(row).join('')+'</div>'+eqNote(weapons)+'</section>'
     + (armour.length ? '<section class="card"><h2><span class="emo" aria-hidden="true">🛡️</span>{{gear.panel.armour}}</h2><div class="items" data-gl="a">'+gearSort(armour, 'a').map(row).join('')+'</div>'+eqNote(armour)+'</section>' : '')
     + (HAS_ARROWS ? '<section class="card" id="ammobox"></section>' : '')
-    + '<section class="card"><h2><span class="emo" aria-hidden="true">🎒</span>'+(boxes.length ? '{{gear.panel.bagsAndPacks}}' : '{{gear.panel.backpack}}')+'</h2><div class="items" data-gl="p">'+packHtml+'</div>'+eqNote(pack.concat(boxes))+'</section>'
+    + bagCards
+    + (packHtml ? '<section class="card"><h2><span class="emo" aria-hidden="true">🎒</span>'+(tops.length ? '{{gear.panel.bagsAndPacks}}' : '{{gear.panel.backpack}}')+'</h2><div class="items" data-gl="p">'+packHtml+'</div>'+eqNote(loose)+'</section>' : '')
     + '<section class="card"><h2><span class="emo" aria-hidden="true">🧰</span>{{gear.panel.kitsToolsAndClothes}}</h2><div class="items" data-gl="k">'+gearSort(other.filter(i=>!i.isContainer && !/Backpack|Quiver/.test(i.name)), 'k').map(row).join('')+'</div>'
     + eqNote(other)
     + '<p class="small muted" style="margin:8px 0 0">{{gear.panel.beingProficientWithA pb='+D.pb+'}}</p>'
@@ -288,8 +306,20 @@ function itemIconOf(n){
   if (!ITIC || !n) return null;
   const k = String(n).trim().toLowerCase(), m = ITIC.by;
   const al = Object.prototype.hasOwnProperty.call(USE_ALIAS, n) ? String(USE_ALIAS[n]).toLowerCase() : '';   // (own keys only: an item called "constructor")
-  const e = m.get(k) || (al && m.get(al)) || m.get(k + ' armor') || m.get(k.replace(/,? ?\+[1-3]$/, ''));
+  const e = m.get(k) || (al && m.get(al)) || m.get(k + ' armor') || m.get(k.replace(/,? ?\+[1-3]$/, '')) || kindIcon(n);
   return e && /^[a-z0-9-]{1,40}$/.test(e[0]) && ITIC.drawn.has(e[0]) ? e : null;
+}
+// A custom or homebrew item the list doesn't know (#637, Menno 3 Dec: "without one, a default picture for its kind with
+// the rarity ring"): its base item's entry when D&D Beyond names one (a homebrew Longsword's type), else its kind's
+// family (Heavy Armor → plate armour, Potion → potion…), a bag for anything else. Only those items: a book item with
+// no drawing keeps its empty holder, as before.
+const KIND_FAM = { potion: 'potion', ring: 'ring', rod: 'rod', scroll: 'scroll', staff: 'staff', wand: 'wand', 'wondrous item': 'amulet',
+  weapon: 'sword', ammunition: 'arrows', shield: 'shield', 'heavy armor': 'plate-armor', 'medium armor': 'breastplate', 'light armor': 'leather-armor', armor: 'mail' };
+function kindIcon(n){
+  const i = DATA.inventory.find(x => x.name === n && gearGift(x)); if (!i) return null;
+  const t = String(i.type || '').toLowerCase(), f = String(i.filter || '').toLowerCase();
+  const base = t && (ITIC.by.get(t) || ITIC.by.get(t + ' armor')); if (base) return base;
+  return [(Object.prototype.hasOwnProperty.call(KIND_FAM, t) && KIND_FAM[t]) || (Object.prototype.hasOwnProperty.call(KIND_FAM, f) && KIND_FAM[f]) || 'bag', '', '', '', ''];
 }
 // the index, once (paintItemIcons, and an item tooltip's painted token, itemArtOf)
 function loadItemIcons(){
@@ -310,7 +340,8 @@ function loadItemIcons(){
 // #506: the item's painted token for the top of its tooltip (§16 toggleTip): web/item-art/<id>.webp, 256 px, about
 // 11 KB, sharp at 64 px on a 3× screen, fetched only when its tooltip opens. Its own painting (index e[4], when a brief
 // covers it) or its family's, else none (the family not painted yet). ?v= is the paintings' hash (tools/art/icons.py).
-function itemArtOf(n){
+function itemArtOf(n, big){
+  const own = itemPicOf(n); if (own) return big ? own.big : own.small;   // (its own picture first, #637)
   const e = itemIconOf(n); if (!e || !ITIC.art) return '';
   const a = /^[a-z0-9-]{1,40}$/.test(e[4] || '') ? e[4] : ITIC.unpainted.has(e[0]) ? '' : e[0];
   return a ? '/item-art/' + a + '.webp?v=' + ITIC.art : '';
@@ -324,27 +355,17 @@ function gearBlurb(i){
   const facts = itemFactList(i, !!ARMOR_TXT[i.armorType] && (i.filter === 'Armor' || !!i.ac)).join(', ');
   return [facts, plain].filter(Boolean).join('. ').slice(0, 600);
 }
-// Narrow lists (H11-7, Menno 2 Dec: "If the buttons … don't fit on one row, move it under the description"): a row whose
-// buttons wrapped under its name gets .ctlunder, which puts them under its description, Drop on the left and the main
-// action on the right (app.css "gear rows"). Measured with the class off, again whenever a row's size changes (fonts
-// arriving, a count changing, the screen turning; the class it sets settles in one more pass: same result, no change).
-let gearFitQ = 0;
-const GEARFIT_RO = window.ResizeObserver ? new ResizeObserver(() => { if (!gearFitQ) gearFitQ = requestAnimationFrame(() => { gearFitQ = 0; gearFit(); }); }) : null;
-function gearFit(){
-  const rows = [...document.querySelectorAll('[data-panel="gear"] .item.gr')];
-  rows.forEach(r => r.classList.remove('ctlunder'));
-  const under = rows.map(r => { const n = r.querySelector(':scope > .n'), c = r.querySelector(':scope > .gearctl'); if (!n || !c || !r.offsetParent) return false;
-    return c.getBoundingClientRect().top >= n.getBoundingClientRect().bottom - 2; });
-  rows.forEach((r, k) => { if (under[k]) r.classList.add('ctlunder'); if (GEARFIT_RO) GEARFIT_RO.observe(r); });
-}
 // root: where to fill the empty holders (the open tab's panel by default; the ➕ Add item list passes its own).
 // An item with a painting (#621, Menno 2 Dec: "Add these images to all items … let me click the image to see the higher
 // resolution version") shows it in the row as a button that opens it big (openItemArt); without one, its drawing.
 function paintItemIcons(root){
-  if (!root && ui.tab === 'gear') gearFit();   // (the Gear rows' button layout: only while they show)
   if (typeof window.withV !== 'function') return;
+  // (the rows have no holders since H13-1, but their tooltips' tokens need the index and the own pictures: fetched as
+  // soon as a tab with items shows, so the first tooltip already has its painting)
+  if (!root) { if (!ITIC) loadItemIcons(); if (!IPIC || Date.now() - IPIC.at > IPIC_AGE) loadItemPics(); }
   const holders = (root || document.querySelector('.panel.on') || document).querySelectorAll('.itic[data-itn]:empty'); if (!holders.length) return;
   if (!ITIC) { loadItemIcons(); return; }
+  if (!IPIC || Date.now() - IPIC.at > IPIC_AGE) loadItemPics();   // (the own pictures come after: the kind's shows meanwhile)
   const hex = c => /^#[0-9A-Fa-f]{6}$/.test(c || '') ? c : '';
   holders.forEach(h => {
     const n = h.dataset.itn, e = itemIconOf(n); h.removeAttribute('data-itn'); if (!e) return;
@@ -363,21 +384,191 @@ function paintItemIcons(root){
     h.innerHTML = '<svg viewBox="0 0 48 48"><use href="/item-icons/'+esc(e[0])+'.svg'+q+'#m"></use>'+(mark ? '<use href="/item-icons/marks.svg'+q+'#k-'+mark+'"></use>' : '')+'</svg>';
   });
 }
+// ── Own pictures for custom and homebrew items (#637, #621 part 3; server/item_image.go) ──────────────────────
+// A DM (or seated co-DM) of a table the character sits at hangs one for a homebrew item, shared by everyone there who
+// carries it; the player hangs one for their own custom item. key: the server's name for the item ("d<defId>",
+// "custom-<n>"). IPIC: what the server answered, {at, by: key → {small, big}, dm}, asked once the Gear tab paints
+// (paintItemIcons), and again when its file token is getting old (about 3 minutes; then the rows are drawn again).
+// Nothing for a sheet without such items, a signed-out visitor or the tests' bare engine (no SHEET.itemPics).
+const itemPicKey = i => !i ? '' : i.custom ? String(i.id) : i.hb && i.defId != null ? 'd' + i.defId : '';
+const IPIC_AGE = 120000;
+let IPIC = null, IPIC_WAIT = null;
+const itemPicItem = n => DATA.inventory.find(x => x.name === n && itemPicKey(x));
+const itemPicOf = n => { const i = IPIC && itemPicItem(n); return (i && IPIC.by.get(itemPicKey(i))) || null; };
+function loadItemPics(){
+  const sh = window.SHEET;
+  if (IPIC_WAIT || !sh || typeof sh.itemPics !== 'function' || !DATA.inventory.some(itemPicKey)) return IPIC_WAIT;
+  const had = IPIC && IPIC.by.size;
+  IPIC_WAIT = Promise.all([sh.itemPics().catch(() => null), sh.itemPicDm ? sh.itemPicDm() : false]).then(([l, dm]) => {
+    IPIC_WAIT = null; if (!l) { if (!IPIC) IPIC = { at: Date.now(), by: new Map(), dm }; return; }
+    const by = new Map(); for (const x of l) if (!by.has(x.item)) by.set(x.item, x);   // (newest first: a character at two tables shows the newer)
+    IPIC = { at: Date.now(), by, dm };
+    if (by.size || had) { const y = window.scrollY; render(); window.scrollTo(0, y); }
+  });
+  return IPIC_WAIT;
+}
+// may this account hang or take down this item's picture? (the server checks again; this only shows the buttons)
+function itemPicMay(i){
+  const sh = window.SHEET; if (!i || !IPIC || !sh || !sh.setItemPic || sh.copy || sh.trial) return false;
+  return i.custom ? !VIEW : !!IPIC.dm;
+}
+
 // The big picture (#621): an item's painting at its full size (256 px, all there is) in a window with its name; tap
 // anywhere, ✕ or Escape closes it, focus goes back to the row. A short fade, as every window (DESIGN.md §4).
-function openItemArt(n){
-  const src = itemArtOf(n); if (!src || document.querySelector('.modal.artzoom')) return;
+// A custom or homebrew item's window (#637) also has, for who may change it, Hang a picture (or Hang a new one) and
+// Take it down (asks first, in place), with a line on who sees it; taps on them don't close the window.
+function openItemArt(n, fresh){
+  // (its own picture's file token older than IPIC_AGE: a new list first, or a big picture never loaded comes up blank;
+  // review nit 2. Once: a list that can't be had opens with what there is.)
+  if (!fresh && IPIC && Date.now() - IPIC.at > IPIC_AGE && itemPicOf(n)) { const w = loadItemPics(); if (w) return w.then(() => openItemArt(n, true)); }
+  const src = itemArtOf(n, true); if (!src || document.querySelector('.modal.artzoom')) return;
   const wrap = document.createElement('div'); wrap.className = 'modal artzoom'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', n);
   const k = rarOf(n);
+  const it = itemPicItem(n), may = itemPicMay(it), key = itemPicKey(it);
   wrap.innerHTML = '<figure class="mbox zoombox"><button type="button" class="x2" data-i="close" aria-label="{{attr:gear.panel.closePicture}}">×</button>'
-    + '<img src="'+esc(src)+'" alt="" width="256" height="256"><figcaption'+(k ? ' class="rar-'+k+'"' : '')+'>'+esc(n)+'</figcaption></figure>';
+    + '<img src="'+esc(src)+'" alt="" width="256" height="256"><figcaption'+(k ? ' class="rar-'+k+'"' : '')+'>'+esc(n)+'</figcaption>'
+    + (may ? '<div class="zoomctl"></div>' : '') + '</figure>';
   if (k) wrap.querySelector('img').style.setProperty('--ir', 'var(--rr-' + k + ')');   // (its rarity ring)
   const close = () => { release(); wrap.remove(); };
   const release = modalKeys(wrap, close);
   wrap.addEventListener('click', close);
+  if (may) {
+    const ctl = wrap.querySelector('.zoomctl'), st = { ask: false, busy: false, msg: '', bad: false };
+    const paint = () => {
+      const has = IPIC.by.has(key), b = st.busy ? ' disabled aria-busy="true"' : '';
+      ctl.innerHTML = '<p class="small muted">'+(it.custom ? '{{gear.panel.picHelpOwn}}' : '{{gear.panel.picHelpHb}}')+'</p>'
+        + '<input type="file" accept="image/jpeg,image/png,image/webp" hidden aria-label="{{attr:gear.panel.picChoose name='+esc(n)+'}}">'
+        + (st.ask ? '<p class="small" id="zpicq">{{gear.panel.picRemoveSure}}</p><div class="mbtns" role="group" aria-labelledby="zpicq">'
+            + '<button type="button" class="btn" data-zp="no">{{gear.panel.picCancel}}</button><button type="button" class="btn danger solid" data-zp="yes"'+b+'>{{gear.panel.picRemove}}</button></div>'
+          : '<div class="mbtns">'+(has ? '<button type="button" class="btn" data-zp="del"'+b+'>{{gear.panel.picRemove}}</button>' : '')
+            + '<button type="button" class="btn primary" data-zp="up"'+b+'>'+(has ? '{{gear.panel.picReplace}}' : '{{gear.panel.picHang}}')+'</button></div>')
+        + (st.msg ? '<p class="small zpicmsg'+(st.bad ? ' bad' : '')+'" role="status">'+esc(st.msg)+'</p>' : '');
+    };
+    const focus = s => { const x = ctl.querySelector(s); if (x) x.focus({ preventScroll: true }); };
+    // after a change: the server's list again (new file token), this window's picture and the rows drawn again
+    const done = async msg => {
+      IPIC = null; await loadItemPics(); st.busy = false; st.msg = msg;
+      const img = wrap.querySelector('img'), now = itemArtOf(n, true); if (img && now) img.src = now;
+      paint(); focus('[data-zp="up"]');
+    };
+    const fail = e => { st.busy = false; st.bad = true; st.msg = (e && e.status && e.message) || '{{plain:gear.panel.picFailed}}'; paint(); focus('[data-zp="up"]'); };
+    // (stopped here: a tap that redraws the buttons would otherwise reach the window as a tap outside them, and close it)
+    ctl.addEventListener('click', e => {
+      e.stopPropagation(); const z = e.target.closest('[data-zp]'); if (!z || z.disabled) return;
+      st.msg = ''; st.bad = false;
+      if (z.dataset.zp === 'up') { const f = ctl.querySelector('input[type=file]'); f.value = ''; f.click(); return; }
+      if (z.dataset.zp === 'del') { st.ask = true; paint(); return focus('[data-zp="no"]'); }
+      if (z.dataset.zp === 'no') { st.ask = false; paint(); return focus('[data-zp="del"]'); }
+      st.ask = false; st.busy = true; paint();
+      window.SHEET.dropItemPic(key).then(() => done('{{plain:gear.panel.picGone}}'), fail);
+    });
+    ctl.addEventListener('change', e => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      st.busy = true; st.msg = '{{plain:gear.panel.picBusy}}'; paint();
+      window.SHEET.setItemPic(key, f).then(() => done('{{plain:gear.panel.picDone}}'), fail);
+    });
+    paint();
+  }
   document.body.appendChild(wrap); wrap.querySelector('[data-i="close"]').focus({ preventScroll: true });
 }
 if (typeof document !== 'undefined') document.addEventListener('click', e => { const z = e.target.closest && e.target.closest('button[data-zoom]'); if (z) openItemArt(z.dataset.zoom); });
+
+// ── Item effects you turn on yourself (#627) ─────────────────────────────────────────────────────────────────
+// Menno, 3 Dec: "let a player add effects to an item themselves (AC, ability floors, other bonuses), because D&D Beyond
+// doesn't apply them" (his homebrew Harkon's Bite has no modifiers). Two kinds, both kept in S.ifx (§3, synced, kept
+// by a sync): an item listed in src/effects/items.json (ITEM_FX, built in) brings its own (Harkon's Bite: +1 checks
+// and saves, a were-form's Strength floor, +1 AC while the form is on), switched on by picking; and any item can take
+// the player's own +N (AC, saves, checks or one ability score). They become modifiers in D&D Beyond's own shape
+// (DATA.fxMods, §2 mergeAdded) that derive() (§1) reads with the sheet's, so every roll, tile and the Stats tab follow,
+// and like any item's only while the item is equipped (and attuned when it needs it). When D&D Beyond already applies
+// modifiers for the item (the DM fixed it there), the list's effects stay off, so nothing counts twice; the player's
+// own still apply.
+// (function declarations, not consts: §2 mergeAdded calls itemFxMods while the page loads, before this file's consts exist)
+function fxKey(n){ return String(n || '').replace(/[’‘]/g, "'").trim().toLowerCase(); }
+function fxDef(n){ return typeof ITEM_FX === 'undefined' ? null : (ITEM_FX.items || []).find(x => fxKey(x.match) === fxKey(n)) || null; }
+// what a custom effect adds to, in D&D Beyond's words (a function: itemFxMods runs while the page loads; review, 3 Dec)
+function fxSub(t){ return { ac: 'armor-class', saves: 'saving-throws', checks: 'ability-checks', str: 'strength-score', dex: 'dexterity-score', con: 'constitution-score', int: 'intelligence-score', wis: 'wisdom-score', cha: 'charisma-score' }[t]; }
+function fxIfx(){ try { return (S && S.ifx) || {}; } catch (_) { return {}; } }   // (S doesn't exist yet while §2 first builds DATA)
+function fxDdb(i){ return (DATA.mods || []).some(m => m.src === 'item' && m.comp === i.defId); }
+function itemFxMods(){
+  const ifx = fxIfx(), out = [], seen = new Set();
+  (DATA.inventory || []).forEach(i => {
+    const k = i.defId != null ? String(i.defId) : '', e = k && !seen.has(k) && ifx[k]; if (!e) return; seen.add(k);   // (two of one item: once)
+    const add = (l, why) => (l || []).forEach(([type, sub, v]) => out.push({ type, sub, value: v, fixed: v, src: 'item', comp: i.defId, fx: why }));
+    const def = fxDef(i.name), o = def && e.o && (def.options || []).find(x => x.id === e.o);
+    if (def && (e.on || o) && !fxDdb(i)) { add(def.always, 'list'); if (o) { add(o.mods, 'list'); if (e.f) add(o.form, 'form'); } }
+    (e.c || []).forEach(([t, n]) => add([['bonus', fxSub(t), n]], 'own'));
+  });
+  return out;
+}
+// do the effects in S.ifx differ from the ones the sheet was worked out with? (a change on another device, §17 / §21)
+function fxMoved(){ return JSON.stringify(itemFxMods()) !== JSON.stringify(DATA.fxMods || []); }   // (a function: §3 asks while the page loads)
+// one modifier in plain words ("+1 to saving throws", "Strength at least 15")
+function fxWords([type, sub, v]){
+  const ab = ABIL.find(a => ABIL_SLUG[a] + '-score' === sub), name = ab ? ABIL_NAME[ab] : '';
+  if (type === 'set-min' && name) return '{{plain:gear.fx.atLeast ability='+name+' n='+v+'}}';
+  if (type !== 'bonus') return '';
+  if (sub === 'armor-class') return '{{plain:gear.fx.ac n='+sgn(v)+'}}';
+  if (sub === 'saving-throws') return '{{plain:gear.fx.saves n='+sgn(v)+'}}';
+  if (sub === 'ability-checks') return '{{plain:gear.fx.checks n='+sgn(v)+'}}';
+  return name ? '{{plain:gear.fx.score ability='+name+' n='+sgn(v)+'}}' : '';
+}
+// the item's chosen option with a beast form, if any: [item, def, option] (the Conditions drawer's switch, §12b)
+const fxForms = () => (DATA.inventory || []).filter((i, n, a) => i.defId != null && a.findIndex(x => x.defId === i.defId) === n).map(i => {
+  const e = fxIfx()[String(i.defId)], def = e && e.o && fxDef(i.name), o = def && (def.options || []).find(x => x.id === e.o);
+  return o && o.formName ? [i, def, o, !!e.f] : null; }).filter(Boolean);
+// The effects fold under a Gear row: for an item in the list, a picked one, or one the tooltip's ✨ Effects opened.
+// Open or shut is remembered for this visit (FX_OPEN, by definition id). Controls only on the owner's own sheet.
+const FX_OPEN = new Set();
+function fxFold(i){
+  const k = i.defId != null ? String(i.defId) : ''; if (!/^\d{1,12}$/.test(k)) return '';   // (digits only, as keepIfx: R4)
+  const e = fxIfx()[k] || {}, def = fxDef(i.name); if (!def && !e.c && !FX_OPEN.has(k)) return '';
+  const o = def && e.o && (def.options || []).find(x => x.id === e.o), on = !!(def && (e.on || o)), ddb = def && fxDdb(i);
+  const ctl = !VIEW, lines = [], notes = [];
+  if (def && on && !ddb) { (def.always || []).concat(o ? o.mods || [] : []).forEach(m => lines.push(fxWords(m)));
+    if (o) (o.form || []).forEach(m => lines.push('{{plain:gear.fx.inForm form='+o.formName+' what='+fxWords(m)+'}}'));
+    if (o) notes.push(...(o.notes || [])); if (o && e.f) notes.push(...(def.formNotes || [])); }
+  (e.c || []).forEach(([t, n], x) => lines.push(fxWords(['bonus', fxSub(t), n]) + (ctl ? ' <button type="button" class="x2 fxdel" data-act="ifxdel" data-k="'+k+'" data-x="'+x+'" aria-label="{{attr:gear.fx.remove}}">×</button>' : '')));
+  const state = o ? o.name + (e.f ? ', ' + o.formName : '') : on ? '{{plain:gear.fx.on}}' : (e.c || []).length ? '{{plain:gear.fx.own}}' : '{{plain:gear.fx.off}}';
+  const pick = def && def.options ? '<div class="fxpick" role="group" aria-label="'+esc(def.pick || '')+'"><span class="eyebrow">'+esc(def.pick || '')+'</span>'
+      + def.options.map(x => '<button type="button" class="chip toggle'+(o === x ? ' on' : '')+'" data-act="ifxopt" data-k="'+k+'" data-o="'+esc(x.id)+'" aria-pressed="'+(o === x)+'"'+(ctl ? '' : ' disabled')+'>'+esc(x.name)+'</button>').join('')
+      + (o && ctl ? '<button type="button" class="chip toggle" data-act="ifxopt" data-k="'+k+'" data-o="">{{gear.fx.none}}</button>' : '') + '</div>'
+    : def && ctl ? '<p><button type="button" class="btn small" data-act="ifxon" data-k="'+k+'" aria-pressed="'+on+'">'+(on ? '{{gear.fx.turnOff}}' : '{{gear.fx.turnOn}}')+'</button></p>' : '';
+  const form = o && o.formName && ctl ? '<p class="fxform"><button type="button" class="btn small'+(e.f ? ' on' : '')+'" data-act="ifxform" data-k="'+k+'" aria-pressed="'+!!e.f+'">'+(e.f ? '{{gear.fx.formOff form='+esc(o.formName)+'}}' : '{{gear.fx.formOn form='+esc(o.formName)+'}}')+'</button> <span class="small muted">{{gear.fx.alsoInConditions}}</span></p>' : '';
+  const add = ctl && (e.c || []).length < IFX_MAX.c ? '<div class="fxadd"><select class="fxt" aria-label="{{attr:gear.fx.addTo}}">'+IFX_T.map(t => '<option value="'+t+'">'+FX_T_NAME[t]+'</option>').join('')+'</select>'
+    + '<select class="fxn" aria-label="{{attr:gear.fx.howMuch}}">'+[1, 2, 3, 4, 5, -1, -2, -3, -4, -5].map(n => '<option value="'+n+'">'+sgn(n)+'</option>').join('')+'</select>'
+    + '<button type="button" class="btn small primary" data-act="ifxadd" data-k="'+k+'">{{gear.fx.add}}</button></div>' : '';
+  const use = i.equipped && (!i.attune || i.attuned) ? '' : '<p class="small muted">{{gear.fx.onlyInUse}}</p>';
+  return '<details class="ifx" data-fx="'+k+'"'+(FX_OPEN.has(k) ? ' open' : '')+'><summary><span class="fxs">{{gear.fx.effects}}</span> <span class="small muted">'+esc(state)+'</span><span class="chev" aria-hidden="true"></span></summary>'
+    + pick + form + (ddb ? '<p class="small muted">{{gear.fx.ddbHasThem}}</p>' : '')
+    + (lines.length ? '<ul class="fxlist">'+lines.map(l => '<li>'+l.replace(/^([^<]*)/, m => esc(m))+'</li>').join('')+'</ul>' : '')
+    + (notes.length ? '<ul class="fxnotes small">'+notes.map(n => '<li>'+esc(n)+'</li>').join('')+'</ul>' : '')
+    + use + (ctl ? '<p class="eyebrow fxownh">{{gear.fx.yourOwn}}</p>' + add : '') + '</details>';
+}
+const FX_T_NAME = { ac: '{{plain:gear.fx.tAc}}', saves: '{{plain:gear.fx.tSaves}}', checks: '{{plain:gear.fx.tChecks}}', str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+if (typeof document !== 'undefined') document.addEventListener('toggle', e => { const t = e.target; if (t && t.classList && t.classList.contains('ifx')) { if (t.open) FX_OPEN.add(t.dataset.fx); else FX_OPEN.delete(t.dataset.fx); } }, true);
+// one item's effects changed (k: its definition id; fn changes a copy of its entry): saved, the numbers worked out again
+function ifxSet(k, fn){
+  if (VIEW || !/^\d{1,12}$/.test(k)) return;
+  const e = Object.assign({}, (S.ifx || {})[k]); fn(e);
+  const c = keepIfxEntry(e), m = Object.assign({}, S.ifx); if (c) m[k] = c; else delete m[k]; S.ifx = m;
+  const box = $('#hpedit'), cond = drawerKind === 'cond' && box && !box.hidden;
+  save(); FX_OPEN.add(k); addedChanged();
+  // the Conditions drawer it was switched from (the page was drawn again): open again, focus back on the switch
+  if (cond) { const b2 = $('#hpedit'); if (b2 && b2.hidden) openDrawer('cond'); else condPaint(); refocus('.condm [data-act="ifxform"][data-k="'+k+'"]', b2); }
+}
+// the buttons (§20): pick an option (again: none), effects on/off, a form on/off, add or remove your own
+function ifxAct(act, ds, el){
+  const k = ds.k;
+  if (act === 'ifxopt') return ifxSet(k, e => { if (!ds.o || e.o === ds.o) { delete e.o; delete e.f; delete e.on; } else { e.o = ds.o; e.on = 1; delete e.f; } });
+  if (act === 'ifxon') return ifxSet(k, e => { if (e.on) delete e.on; else e.on = 1; });
+  if (act === 'ifxform') return ifxSet(k, e => { if (e.f) delete e.f; else e.f = 1; });
+  if (act === 'ifxdel') return ifxSet(k, e => { e.c = (e.c || []).filter((x, n) => n !== +ds.x); });
+  if (act === 'ifxadd') { const box = el.closest('.fxadd'), t = box && box.querySelector('.fxt').value, n = box && +box.querySelector('.fxn').value;
+    return ifxSet(k, e => { e.c = (e.c || []).concat([[t, n]]); }); }
+  if (act === 'ifxshow') { if (!/^\d{1,12}$/.test(k || '')) return; FX_OPEN.add(k); closeTip('now'); render(); showTab('gear');
+    const f = document.querySelector('[data-panel="gear"] details.ifx[data-fx="'+k+'"]'); if (f) { f.scrollIntoView({ block: 'center' }); const s2 = f.querySelector('summary'); if (s2) s2.focus({ preventScroll: true }); } }
+}
 
 // ── Item tooltips ──────────────────────────────────────────────────────────────────────────────────────────
 // Every item on the Gear tab (Menno, 4 Nov: "Infernal Puzzle Box of Endless Snackage" too) opens a glossary bubble
@@ -484,21 +675,12 @@ function gearCtl(i){
     eq: canEquip(i) ? '<button type="button" class="btn small geq" data-act="geareq" data-k="'+id+'" aria-label="'+(i.equipped ? '{{attr:gear.drop.unequipName name='+nm+'}}' : '{{attr:gear.drop.equipName name='+nm+'}}')+'">'+(i.equipped ? '{{gear.drop.unequip}}' : '{{gear.drop.equip}}')+'</button>' : '',
     drop: '<button type="button" class="btn small gdrop" data-act="geardrop" data-k="'+id+'"'+(cons ? ' data-invdrop="'+esc(useKey(i.name))+'"' : '')+(canDrop(i) ? '' : ' disabled')+' aria-label="'+(i.qty > 1 ? '{{attr:gear.drop.dropOneName name='+nm+'}}' : '{{attr:gear.drop.dropItName name='+nm+'}}')+'">'+(i.qty > 1 ? '{{gear.drop.dropOne}}' : '{{gear.drop.dropIt}}')+'</button>' };
 }
-// Ask before a drop, an unequip or an equip (Menno, 4 Nov): the sheet's own confirm box (§17) with a plain line on
-// what it does, the action on the right. Cancel, Escape or a tap outside changes nothing; focus goes back to the
-// button. kind: 'drop' or 'eq'. Get it back asks nothing: it is the undo. (Code and tests call gearDrop / gearEq
-// directly; only the buttons ask.)
-async function gearAsk(kind, id){
+// Drop, Equip and Stow act at once and their toast carries Undo (H13-1, Menno 8 Dec: "add an undo button in the
+// confirmation toast … so that unintended actions can be easily undone"; until then each asked first, Menno 4 Nov).
+// kind: 'drop' or 'eq'. Get it back under Lost or left behind stays for anything dropped earlier.
+function gearAsk(kind, id){
   const i = DATA.inventory.find(x => !x.added && String(x.id) === String(id)); if (!i || VIEW) return;
-  const nm = esc(i.name);
-  if (kind === 'drop') {
-    if (!canDrop(i)) return;
-    const one = i.qty > 1;
-    if (await confirmBox(one ? '{{gear.drop.askDropOne name='+nm+'}}' : '{{gear.drop.askDropIt name='+nm+'}}', '{{gear.drop.askDropBody}}', one ? '{{gear.drop.dropOne}}' : '{{gear.drop.dropIt}}', false)) gearDrop(id);
-    return;
-  }
-  const on = !!i.equipped;
-  if (await confirmBox(on ? '{{gear.drop.askUnequip name='+nm+'}}' : '{{gear.drop.askEquip name='+nm+'}}', on ? '{{gear.drop.askUnequipBody}}' : '{{gear.drop.askEquipBody}}', on ? '{{gear.drop.unequip}}' : '{{gear.drop.equip}}', false)) gearEq(id);
+  return kind === 'drop' ? gearDrop(id) : gearEq(id);
 }
 // is the Lost or left behind card open (this visit only; a repaint keeps it as it was)
 let lostOpen = false;
@@ -544,12 +726,17 @@ function setGears(list){
 // Drop one of an entry (the last one moves it to Lost or left behind)
 function gearDrop(id){
   const cur = DATA.inventory.find(x => !x.added && String(x.id) === String(id)); if (!cur || !canDrop(cur)) return;
-  if (setGear(id, r => { r.lost = (r.lost || 0) + 1; })) gearToast(cur.qty > 1 ? '{{plain:gear.drop.droppedOne name='+cur.name+'}}' : '{{plain:gear.drop.droppedIt name='+cur.name+'}}');
+  if (setGear(id, r => { r.lost = (r.lost || 0) + 1; })) gearToast(cur.qty > 1 ? '{{plain:gear.drop.droppedOne name='+cur.name+'}}' : '{{plain:gear.drop.droppedIt name='+cur.name+'}}',
+    () => setGear(id, r => { r.lost = Math.max(0, (r.lost || 0) - 1); }));
 }
 // Get one back from Lost or left behind
 function gearBack(id){ const i = ddbItem(id); if (!i) return; if (setGear(id, r => { r.lost = Math.max(0, (r.lost || 0) - 1); })) gearToast('{{plain:gear.drop.gotBack name='+i.name+'}}'); }
 // Equip or unequip an entry (as D&D Beyond has it, unless changed here)
-function gearEq(id){ setGear(id, (r, i) => { r.eq = !('eq' in r ? r.eq : !!i.equipped); }); }
+// (its toast says which way it went and carries Undo, which flips it back without a toast of its own)
+function gearEq(id, quiet){
+  if (!setGear(id, (r, i) => { r.eq = !('eq' in r ? r.eq : !!i.equipped); }) || quiet) return;
+  const i = gearNow(id); if (i) gearToast(i.equipped ? '{{plain:gear.drop.equipped name='+i.name+'}}' : '{{plain:gear.drop.stowed name='+i.name+'}}', () => gearEq(id, true));
+}
 // ── Attunement (Menno, 8 Nov): Attune / End attunement on a magic item that needs it, a fact of the gear layer
 // (<id>:at, §2), so its bonuses, charges counter and spells (derive §1, refreshCharges, itemSpellOn §8b) follow at once
 // and "Attuned to n of 3" with them. At most 3 at a time (the rules): attuning a 4th asks which one to end first, in
@@ -561,12 +748,12 @@ const gearNow = id => DATA.inventory.find(x => !x.added && String(x.id) === Stri
 // attune (on) or end the attunement of one entry, and say so
 function gearAt(id, on){
   const i = gearNow(id); if (!i || !i.attune) return;
-  if (setGear(id, r => { r.at = on ? 1 : 0; })) gearToast(on ? '{{plain:gear.attune.attuned name='+i.name+' n='+attuneCount()+'}}' : '{{plain:gear.attune.ended name='+i.name+'}}');
+  if (setGear(id, r => { r.at = on ? 1 : 0; })) gearToast(on ? '{{plain:gear.attune.attuned name='+i.name+' n='+attuneCount()+'}}' : '{{plain:gear.attune.ended name='+i.name+'}}', () => setGear(id, r => { r.at = on ? 0 : 1; }));
 }
 // end one attunement (endId) and attune another (id) in one change
 function gearAtSwap(id, endId){
   const i = gearNow(id), x = gearNow(endId); if (!i || !x || !i.attune || !x.attuned || i.attuned) return;
-  if (setGears([[endId, r => { r.at = 0; }], [id, r => { r.at = 1; }]])) gearToast('{{plain:gear.attune.swapped name='+i.name+' old='+x.name+'}}');
+  if (setGears([[endId, r => { r.at = 0; }], [id, r => { r.at = 1; }]])) gearToast('{{plain:gear.attune.swapped name='+i.name+' old='+x.name+'}}', () => setGears([[id, r => { r.at = 0; }], [endId, r => { r.at = 1; }]]));
 }
 // Ask first (like Drop and Equip): End attunement; Attune while there's room; with 3 attuned already, a small picker
 // of those (radio buttons, none picked, so the action button waits for a pick) to end one first.
@@ -595,11 +782,20 @@ async function gearAskAt(id){
   if (ok) { ok.disabled = true; box.addEventListener('change', () => { ok.disabled = !box.querySelector('input[name="atend"]:checked'); }); }
   if (await ask && pick) gearAtSwap(id, pick);
 }
-// a short note at the bottom of the screen (and said to screen readers): where a dropped item went
-function gearToast(text){
+// a short note at the top of the screen (and said to screen readers) after a gear action. With undo (a function), it
+// carries an Undo button (H13-1, Menno 8 Dec) and stays 6 s instead of 3.5 s, so there's time to reach it; Undo runs
+// it once, and the note goes. A new note replaces the last one, and its Undo with it.
+function gearToast(text, undo){
   document.querySelectorAll('.toast.geartoast').forEach(t => t.remove());
-  const t = document.createElement('div'); t.className = 'toast geartoast'; t.setAttribute('role', 'status'); t.textContent = text;
-  document.body.appendChild(t); setTimeout(() => t.remove(), 3500);
+  const t = document.createElement('div'); t.className = 'toast geartoast'; t.setAttribute('role', 'status');
+  const s = document.createElement('span'); s.textContent = text; t.appendChild(s);
+  if (undo && !VIEW) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'gundo'; b.textContent = '{{plain:gear.drop.undo}}';
+    b.setAttribute('aria-label', '{{plain:gear.drop.undoName name='+text+'}}');
+    b.addEventListener('click', () => { t.remove(); undo(); }, { once: true });
+    t.classList.add('hasundo'); t.appendChild(b);
+  }
+  document.body.appendChild(t); setTimeout(() => t.remove(), undo ? 6000 : 3500);
 }
 // Item charges follow the inventory: a dropped wand loses its counter, getting it back brings it (and its count) back.
 // RES is built once at load (§2); this swaps its i_ counters for what itemCharges() makes of the inventory now.

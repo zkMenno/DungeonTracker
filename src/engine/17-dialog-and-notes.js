@@ -243,7 +243,7 @@ async function bootStore(){
     // the stored copy is from an older sync than this page (another device still on the old data saved it, or it
     // was never replaced after a sync): this page's fresh tracker takes its place
     // (all but the Grow tab's plan, which outlives a sync: its newer entries are merged in first, §3 planTake)
-    if (!VIEW && typeof r.stamp === 'string' && typeof DATA.syncedAt === 'string' && r.stamp < DATA.syncedAt) { planTake(r); growRemote(); save(); if (addedMoved()) addedChanged(); return; }
+    if (!VIEW && typeof r.stamp === 'string' && typeof DATA.syncedAt === 'string' && r.stamp < DATA.syncedAt) { planTake(r); growRemote(); save(); if (addedMoved() || fxMoved()) addedChanged(); return; }
     // the stored copy is from a later full sync (another device synced the whole character since this page loaded,
     // #312): reload to the new version now, not at this page's next save, which would throw that change away.
     // Not on a page opened from the device's offline copy (window.SHEET.fromCopy): its reloads are capped by the boot
@@ -268,14 +268,17 @@ function takeRemote(r){
   if (VIEW) { if (!sameState(r, S)) { S = r; paintRemote(); } return false; }   // shown, never kept on this device (§3)
   stampChanges();   // anything changed here but not saved yet gets its time first
   seeTimes(r);
+  const yielded = prefYield(r);   // settings nobody changed here give way to the stored copy's (§3)
   const next = mergeState(S, r, BASE), changed = !sameState(next, S);
   setBase(r);   // the db holds r: the next merge counts from it
   if (changed) { S = next; PREV = JSON.parse(JSON.stringify(S)); ls.set(SKEY, S); paintRemote(); }
+  else if (yielded) { ls.set(SKEY, S); prefRemote(); }   // (only settings moved: onto this device)
   return !sameState(next, r);
 }
 // repaint after the tracker came in from another device
 function paintRemote(){
-  if (addedMoved() || gearMoved()) return addedChanged();   // items added, dropped or (un)equipped on another device
+  prefRemote();   // the player's settings changed elsewhere: onto this device, the page redrawn (#630, §3)
+  if (addedMoved() || gearMoved() || fxMoved()) return addedChanged();   // items added, dropped or (un)equipped on another device, or their effects changed (#627)
   paintRes(); paintCoins(); paintVitals(); try { paintChanges(); } catch(_){}
   growRemote();   // the Grow tab's plan may have changed (§11b)
 }

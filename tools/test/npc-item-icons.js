@@ -2,7 +2,7 @@
 // Checks the sets tools/art/icons.py writes next to the monster icons: data/art/icons-npc/ (one drawing per everyday
 // NPC role in tools/art/families.json's "npcs" block, species and age as marks) and data/art/icons-items/ (one drawing
 // per item family in data/art/items.json, the magic as marks, rarity as a ring colour). For each: index.json matches
-// its source (every role, every one of the 440 items with its family, accent, mark and ring), each drawn family has
+// its source (every role, every item in data/items.json with its family, accent, mark and ring), each drawn family has
 // its file and nothing else is left in the folder, every SVG holds only plain drawing elements (no script, links,
 // event handlers or styles that load anything) and stays under the size budget, and every mark an entry names is
 // drawn. The most-used item kinds (weapons, armour, potions, rings, scrolls) must all be drawn.
@@ -82,7 +82,7 @@ const badItem = names.filter(n => {
   const it = items.items[n], e = I.idx.ids[n], ring = items.rarity[it.r] && items.rarity[it.r].col;
   return !e || e[0] !== it.f || !HEX.test(e[1]) || (it.c && e[1] !== it.c) || e[2] !== (it.m ? 'it-' + it.m : '') || e[3] !== (ring || '');
 });
-ok(names.length === 440 && !badItem.length && Object.keys(I.idx.ids).length === names.length,
+ok(names.length === JSON.parse(read('data/items.json')).items.length && !badItem.length && Object.keys(I.idx.ids).length === names.length,
   'items: index.json lists all ' + names.length + ' items with family, accent (a potion its own colour), mark and rarity ring' + (badItem.length ? ' (' + badItem.slice(0, 8).join(', ') + ')' : ''));
 const unknown = I.idx.drawn.filter(f => !items.families[f]);
 ok(!unknown.length, 'items: every drawn family is an items.json family' + (unknown.length ? ' (' + unknown.join(', ') + ')' : ''));

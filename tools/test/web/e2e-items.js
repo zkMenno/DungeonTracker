@@ -18,6 +18,11 @@ const B = watch.B;
   await p.click('[data-act="additem"]'); await p.waitForSelector('#itq'); await p.fill('#itq', 'crowbar'); await p.click('.irow[data-n="Crowbar"]'); await p.click('[data-i="add"]');
   await p.waitForTimeout(1500);
   ok('item list loads from items.json and Crowbar is added', await p.evaluate(() => ADDED.some(a => a.inv.name === 'Crowbar')));
+  { const names = await p.evaluate(async () => (await (await fetch('/items.json')).json()).items.map(i => i.n));
+    ok('…and the list has the SRD 5.2 tack, vehicles and Spell Scrolls of levels 2 to 9 (#506)', ['Saddle, Military', 'Wagon', 'Galley', 'Airship', 'Spell Scroll, Level 2', 'Spell Scroll, Level 9'].every(n => names.includes(n)));
+    // (#506 review: an added item keeps only its first 260 characters, so each scroll's numbers come first and fit)
+    const sc = await p.evaluate(async () => (await (await fetch('/items.json')).json()).items.filter(i => /^Spell Scroll, Level [2-9]$/.test(i.n)).map(i => i.d));
+    ok('…each of those scrolls leads with its save DC and attack bonus, all within 260 characters', sc.length === 8 && sc.every(d => /^Save DC \d+, attack bonus \+\d+\./.test(d) && d.length <= 260), sc.map(d => d.length)); }
   const q = await dev();
   ok('another device shows the Crowbar', await q.evaluate(() => ADDED.some(a => a.inv.name === 'Crowbar') && DATA.inventory.some(i => i.name === 'Crowbar')));
   ok('the server copy of the character data stays as D&D Beyond has it', await q.evaluate(async () => { const c = await window.SHEET.pb.collection('characters').getOne(window.SHEET.character.id); return !c.data.inventory.some(i => i.added); }));

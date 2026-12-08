@@ -2,8 +2,9 @@
 # On a push to staging (staging.dungeontracker.com) or main (live), on Sunday's schedule, or when run by hand (other
 # branches: tests only). Everything runs natively on GitHub's Arm runners, like the CAX31 server.
 #
-# Minutes (CI minutes diet, #34, 11 Nov 2026; private repo, one pool of 2,000 a month for the whole zkMenno account, used
-# up on 10 Nov). GitHub bills every job rounded UP to a whole minute, so fewer jobs matter as much as faster ones.
+# Minutes (CI minutes diet, #34, 11 Nov 2026). Since the repo went public (29 Nov) its runs on GitHub's standard runners,
+# the Arm ones included, are free and don't touch the account's pool of 2,000 a month that GardenLayer and AppInfra share
+# (GitHub's billing docs, checked 8 Dec 2026). The diet stays: it keeps a push's wait short and costs nothing to keep. GitHub bills every job rounded UP to a whole minute, so fewer jobs matter as much as faster ones.
 #   staging push: test (build + lint + `tools/test.sh server`, ~2.5 min) → build-deploy (image + deploy) ≈ 4 billed min.
 #   main push ("ship it" fast-forwards main to a tested staging commit): `prebuilt` finds that commit's image on GHCR
 #     and deploys it in the same job ≈ 1 billed min, but only if that commit's staging push run fully succeeded
@@ -174,17 +175,30 @@ jobs:
       !cancelled() && needs.prebuilt.result != 'failure' && needs.prebuilt.outputs.exists != 'true' &&
       needs.browser-due.outputs.due != 'false'
     runs-on: ubuntu-24.04-arm
+    env: { HAS_MODULES: "${{ secrets.SUPPORTERS_DEPLOY_KEY != '' }}" }   # private modules (#651): true once the key is set
     timeout-minutes: ${{ github.event_name == 'push' && 14 || 25 }}
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }   # no git token left on the runner for later steps (#391)
+      # Optional private modules (#651, open core; README "Open core"): checked out into modules/ when the read-only
+      # deploy key is set, so the tests and the image build them in. Without the secret this step is skipped.
+      - name: Private modules
+        if: env.HAS_MODULES == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { repository: zkMenno/DungeonTracker-supporters, ssh-key: "${{ secrets.SUPPORTERS_DEPLOY_KEY }}", path: modules/supporters, persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22, cache: npm }
       - name: Architecture
         run: uname -m && node -p 'process.version + " " + process.arch'
       - run: npm ci --ignore-scripts   # no package's install script runs on the runner (#391)
+      # Secrets gate (PIPELINE.md step 6; Menno, 5 Dec 2026): gitleaks, pinned and checked against its sha256 by the
+      # script, on every file git tracks or would add (a few seconds, no extra job). The repo is public, so this is the
+      # backstop behind the pre-push hook and GitHub's push protection. Its cached binary also lets tools/test.sh's
+      # secretscan test run here instead of skipping.
+      - name: Secrets gate (gitleaks)
+        run: bash .githooks/secret-scan.sh --tree
       # PocketBase: the Dockerfile's `pb` stage, exported through `pb-bin` (just the binary), read from the image build's
       # layer cache (scope dnd) when server/ is unchanged; only read from, so it never evicts the image build's layers.
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
@@ -236,12 +250,19 @@ jobs:
       !cancelled() && needs.test.result == 'success' && github.event_name != 'schedule' && !inputs.browser &&
       github.ref == 'refs/heads/staging'
     runs-on: ubuntu-24.04-arm             # native Arm build: matches the CAX31 server, no emulation
+    env: { HAS_MODULES: "${{ secrets.SUPPORTERS_DEPLOY_KEY != '' }}" }   # private modules (#651): true once the key is set
     timeout-minutes: 15
     environment: staging                # the staging-only deploy key (#318); prebuilt keeps production
     permissions: { contents: read, packages: write }   # the only job that can push to GHCR
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }   # no git token left on the runner for later steps (#391)
+      # Optional private modules (#651, open core; README "Open core"): checked out into modules/ when the read-only
+      # deploy key is set, so the tests and the image build them in. Without the secret this step is skipped.
+      - name: Private modules
+        if: env.HAS_MODULES == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { repository: zkMenno/DungeonTracker-supporters, ssh-key: "${{ secrets.SUPPORTERS_DEPLOY_KEY }}", path: modules/supporters, persist-credentials: false }
       - name: Image name (GHCR needs lower case)
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
