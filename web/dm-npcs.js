@@ -7,7 +7,11 @@
 // (4 KB, counted as typed). Inscribe saves through POST /api/npcs with the `updated` it read, so a save from another
 // tab or device since gets the server's "changed" line instead of overwriting it; Delete asks first. Add to fight puts
 // one copy of the linked stat block in this table's fight under the NPC's name (DMFoes.addNpc: the fight only, never
-// My enemies). Why: a DM's recurring innkeeper or villain keeps its face, notes and stats between sessions and devices.
+// My enemies). Show the table (#695; the DM's own table only, never the co-DM) sends its picture, name and public line
+// as a handout to every seated phone and the tablet: an uploaded picture through POST /api/board/handout-npc
+// (board_handouts.go), anything else through POST /api/board/handout op "npc" (handouts_utils.js); the server reads
+// the saved NPC, never its notes. Why: a DM's recurring innkeeper or villain keeps its face, notes and stats between
+// sessions and devices, and the table sees whom they meet.
 // What was typed stays in S.F (readForm takes it from the page before every redraw), so a failed save keeps it.
 // Loaded before dm.js: window.DMNpcs.init(o) → {card(), load()}, o: {pb, esc, secH, root, table() (the table showing),
 // repaint()}. Every value from the server or the DM goes through esc(). Texts: src/text/home.json "dm.npcs".
@@ -135,6 +139,20 @@
       const r = await window.DMFoes.addNpc({ name: F.name, role: F.role, sp: F.sp, age: F.age, foe: F.foe, sz: F.sz === 't' ? 1 : +F.sz || 0, ti: F.sz === 't' });
       S.msg = r.msg; S.bad = !r.n; paint();
     }
+    // Show the table: busy (429 or 503) is tried once more after a second, quietly; the server's own lines otherwise
+    const mineT = () => { const t = o.table(); return t && t.dm ? t : null; };
+    async function show(){
+      const F = S.F, T = mineT(); if (!F || !F.id || !T || S.busy) return;
+      S.busy = true; S.msg = ''; paint();
+      const go = () => F.pic ? api('/api/board/handout-npc', 'POST', { table: T.id, npc: F.id }) : api('/api/board/handout', 'POST', { table: T.id, op: 'npc', npc: F.id });
+      try {
+        try { await go(); } catch (e) { if (!e || (e.status !== 429 && e.status !== 503)) throw e; await new Promise(r => setTimeout(r, 1000)); await go(); }
+        S.msg = '{{plain:home.dm.npcs.showDone}}'; S.bad = false;
+      } catch (e) {   // a 404 without a line of ours (board_handouts.go: the table isn't the caller's own) gets this tab's
+        S.msg = e && e.status === 404 && !(e.response && e.response.message && e.response.message !== "The requested resource wasn't found.") ? '{{plain:home.dm.npcs.showGone}}' : fail(e); S.bad = true;
+      }
+      S.busy = false; paint();
+    }
     // the stat block picker: My enemies first, then the book's monsters of the edition the book card shows, 8 at most
     function foeHits(){
       const q = S.pq.trim().toLowerCase(); if (!q) return [];
@@ -191,7 +209,10 @@
         + '<label class="dmfield"><span class="small muted">{{home.dm.npcs.fNotes}}</span><textarea id="npcnotes" class="dmjtext" rows="4" aria-describedby="npcnotesn">' + E(F.notes) + '</textarea>'
           + '<span class="small muted' + (n > 4096 ? ' bad' : '') + '" id="npcnotesn">' + E('{{plain:home.dm.npcs.notesCount n=' + (Math.ceil(n / 102.4) / 10) + '}}') + '</span></label>'
         + '<p class="small dmmsg' + (S.bad ? ' bad' : '') + '" role="status">' + E(S.msg) + '</p>'
-        + (F.foe && o.table() ? '<div class="row saverow"><button type="button" class="btn" id="npcfight"' + b + '><span aria-hidden="true">⚔️</span> {{home.dm.npcs.toFight}}</button></div>' : '')
+        + (F.foe && o.table() || mineT() ? '<div class="row saverow">'
+          + (mineT() ? '<button type="button" class="btn" id="npcshow" aria-describedby="npcshowhint"' + (F.id ? b : ' disabled') + '><span aria-hidden="true">📜</span> {{home.dm.npcs.show}}</button>' : '')
+          + (F.foe && o.table() ? '<button type="button" class="btn" id="npcfight"' + b + '><span aria-hidden="true">⚔️</span> {{home.dm.npcs.toFight}}</button>' : '') + '</div>'
+          + (mineT() ? '<p class="small muted npcshowhint" id="npcshowhint">' + (F.id ? '{{home.dm.npcs.showHint}}' : '{{home.dm.npcs.showSaveFirst}}') + '</p>' : '') : '')
         + (S.ask ? '<div class="row saverow npcask" role="group" aria-label="{{attr:home.dm.npcs.deleteAsk}}"><span class="small">' + E('{{plain:home.dm.npcs.deleteSure name=' + F.name + '}}') + '</span>'
             + '<button type="button" class="btn" id="npcdelno">{{home.dm.npcs.cancel}}</button><button type="button" class="btn danger" id="npcdelyes"' + b + '>{{home.dm.npcs.delete}}</button></div>'
           : '<div class="row saverow">' + (F.id ? '<button type="button" class="btn quiet" id="npcdel"' + b + '>{{home.dm.npcs.delete}}</button>' : '')
@@ -214,6 +235,7 @@
         case 'npcdelno': S.ask = false; paint(); return;
         case 'npcdelyes': return del();
         case 'npcfight': return toFight();
+        case 'npcshow': return show();
         case 'npcfoe': return pickOpen();
         case 'npcpicup': return pickFile();
         case 'npcpicrole': F.art = 'tok:npcs/' + F.role; return paint();

@@ -377,5 +377,6 @@ details.dmbecome:not([open]){gap:0}
 .npcprof .dmmsg:empty{display:none}
 .npcask{align-items:center}
 .npcask>span{flex:1 1 100%;text-align:right;text-wrap:pretty}
+.npcshowhint{margin:-4px 0 0;text-align:right;text-wrap:pretty}
 @media (max-width:959px){ .dmcols-npcs.open>.dmcol:first-child{display:none} }
 @media (min-width:960px){ .dmcols-npcs{grid-template-columns:minmax(0,5fr) minmax(0,7fr)} }

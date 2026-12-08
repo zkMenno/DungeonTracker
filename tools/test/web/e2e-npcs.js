@@ -17,6 +17,10 @@
 //   8. <b>x</b> as name, public line and notes shows as text in the list, the profile and the fight's row (R4).
 //   5. A second DM with 100 NPCs: the 101st gets the server's "full" line.
 //   9. The co-DM: no NPCs tab, and /dm.html#npcs doesn't open it.
+//  11. Show the table (#695), with Pip seated (a phone, on his sheet) and the table's tablet: an uploaded picture opens
+//      with name and line on both within 2 s; an art-library NPC as art; an Innkeeper's drawing as a name-and-line
+//      card; a tag in the line shows as text (nothing runs); the stored handouts hold no notes; a new NPC's button
+//      waits for Inscribe; the co-DM has none. Screenshots: Pip's card at 390, light and dark (npcs-show-*.png).
 //  10. Screenshots (npcs-*.png in $OUT): the tab bar at 320 px (and nothing spills out of it), the list and the open
 //      profile at 390 and 1280, light and dark, and the framing step; the enemy picture upload shows the same step.
 // Run: node tools/test/web/e2e-npcs.js [server URL], or through bash tools/verify.sh e2e-npcs.
@@ -195,6 +199,100 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
       ok(w + ' px: no page errors', !p.errs.length, p.errs.slice(0, 3)); await ctx.close();
     }
 
+    // ── 11. Show the table (#695): a seated player's sheet (Pip, a phone) and the table's tablet (the board link) ──
+    {
+      const SECRET = 'SECRET-695-' + t, SU = await watch.su(B), J = { 'content-type': 'application/json' };
+      const a = await watch.make(b, 'nps' + t + '@example.test', { width: 390, height: 844 }, true, { extraHTTPHeaders: watch.OWN });
+      await watch.addChar(a, 'https://www.dndbeyond.com/characters/900000002');
+      const tid = await watch.joinCode(a, code);
+      ok('Pip is seated at the DM\'s table and his sheet listens to its handouts', !!tid && await watch.until(a, id => HO.table === id, tid), tid);
+      const link = await call(d, '/api/board/link', { table: tid });
+      const tctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: { width: 1024, height: 768 }, colorScheme: 'light', locale: 'en-GB', hasTouch: true, isMobile: true });
+      const tab = await tctx.newPage(); tab.setDefaultTimeout(30000); tab.errs = []; watch(tab, tab.errs);
+      await tab.goto(B + '/tablet#' + link.j.code);
+      for (let i = 0; i < 100; i++) {   // the DM allows the screen (#292), as the Allow card does
+        const r = (await call(d, '/api/board/link/status', { table: tid })).j || {}, w = [].concat(...(r.links || []).map(l => l.waiting || []), r.waiting || []);
+        if (w.length) { await call(d, '/api/board/link/allow', { table: tid, screen: w[0].id, ok: true }); break; } await d.waitForTimeout(100);
+      }
+      await tab.waitForURL(new RegExp('/board/' + tid + '$')); await tab.waitForFunction(() => document.body.classList.contains('ready') && !!document.querySelector('#bhobtn'), null, { timeout: 20000 });
+      // an approved picture in a live art-library pack (made by an admin, as e2e-handouts)
+      const st0 = await (await fetch(B + '/api/collections/staff/records', { method: 'POST', headers: Object.assign({ Authorization: SU }, J),
+        body: JSON.stringify({ email: 'npsart' + t + '@example.test', password: 'Staff-Pass-1234', passwordConfirm: 'Staff-Pass-1234', role: 'admin', name: 'npsart', totp_secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP' }) })).json();
+      const TA = (await (await fetch(B + '/api/collections/staff/impersonate/' + st0.id, { method: 'POST', headers: Object.assign({ Authorization: SU }, J), body: JSON.stringify({ duration: 3600 }) })).json()).token;
+      const slug = 'n' + t.toString(36), pk = (await (await fetch(B + '/api/admin/art/packs', { method: 'POST', headers: Object.assign({ Authorization: TA }, J), body: JSON.stringify({ name: 'NPC pack', slug }) })).json()).item;
+      const art = Buffer.from((await d.evaluate(() => { const c = document.createElement('canvas'); c.width = 256; c.height = 256; const x = c.getContext('2d');
+        x.fillStyle = '#3a7a2a'; x.beginPath(); x.arc(128, 128, 100, 0, 7); x.fill(); return c.toDataURL('image/png'); })).split(',')[1], 'base64');
+      const fd = new FormData(); fd.append('pack', pk.id); fd.append('monster', 'goblin'); fd.append('file', new Blob([art], { type: 'image/png' }), 'g.png');
+      const cand = await (await fetch(B + '/api/admin/art/candidate', { method: 'POST', headers: { Authorization: TA }, body: fd })).json();
+      await fetch(B + '/api/admin/art/variant/' + pk.id + '/goblin/approve', { method: 'POST', headers: Object.assign({ Authorization: TA }, J), body: JSON.stringify({ name: cand.name }) });
+      await fetch(B + '/api/admin/art/packs/' + pk.id, { method: 'POST', headers: Object.assign({ Authorization: TA }, J), body: JSON.stringify({ status: 'live' }) });
+      // four NPCs, each with the marker in its notes: Sela (an uploaded picture), Grik (the art library's goblin), Hob (an
+      // Innkeeper's drawing), Vex (a tag in her line; npcs.pb.js stores its "<" as "‹"); Sela's line has & and quotes
+      const LINE = 'Owes you 5 gold & says "trust me"', TAG = '<img src=x onerror="window.__npx=1">Smiles.';
+      const mk = async body => (await call(d, '/api/npcs', Object.assign({ notes: 'Secretly the duke. ' + SECRET }, body))).j.npc.id;
+      const sela = await mk({ name: 'Sela', shown: LINE }), grik = await mk({ name: 'Grik', shown: 'Sharp teeth.', art: 'lib:' + slug + '/goblin' });
+      const hob = await mk({ name: 'Hob', shown: 'Wipes a mug.', role: 'innkeeper' }), vex = await mk({ name: 'Vex', shown: TAG });
+      const up = await d.evaluate(async id => { const c = document.createElement('canvas'); c.width = 300; c.height = 300; const x = c.getContext('2d'); x.fillStyle = '#b03020'; x.fillRect(0, 0, 300, 300);
+        const fd = new FormData(); fd.append('file', await new Promise(r => c.toBlob(r, 'image/png')), 'token');
+        const r = await fetch('/api/board/map/npcpic/' + id, { method: 'POST', headers: { Authorization: JSON.parse(localStorage.getItem('pocketbase_auth')).token }, body: fd }); return r.status; }, sela);
+      ok('Sela has an uploaded picture', up === 200, up);
+      await d.reload(); await dmTab(d, 'npcs'); await d.waitForSelector('#dmnpcs .npcrow');
+      // not saved yet: the button is there but greyed out, with a line saying why
+      await d.click('#npcnew');
+      ok('a new NPC: Show the table greyed out until the first Inscribe', await d.evaluate(() => { const s = document.querySelector('#npcshow'); return !!s && s.disabled && /Inscribe/.test(document.querySelector('#npcshowhint').textContent); }));
+      await d.click('#npcclose');
+      const opened = (p, sel) => p.waitForFunction(sel => { const v = document.querySelector(sel); return !!v && !v.hidden && v.getClientRects().length > 0; }, sel, { timeout: 5000 }).then(() => true, () => false);
+      const view = (p, sel) => p.evaluate(sel => { const v = document.querySelector(sel), i = v && v.querySelector('img'); return v ? { text: v.textContent, img: !!(i && i.complete && i.naturalWidth > 0), imgs: v.querySelectorAll('img').length, x: !!window.__npx } : null; }, sel);
+      const shut = async () => { await a.click('.homodal [data-ho="close"]'); await tab.click('#bhoview [data-ho="shut"]'); };
+      const show = async name => {
+        await openRow(d, name); const has = !!(await d.$('#npcshow'));
+        ok(name + ': the profile has Show the table, with the "Show again" line under it', has && /Show again/.test(await d.textContent('#npcshowhint')));
+        if (!has) return null;
+        const t0 = Date.now(); await d.click('#npcshow');
+        return t0;
+      };
+
+      // (a) an uploaded picture: picture, name and line on Pip's sheet and the tablet within 2 s
+      let t0 = await show('Sela');
+      const picIn = p => p.waitForFunction(() => { const i = document.querySelector('#bhoview:not([hidden]) img, .homodal img'); return !!(i && i.complete && i.naturalWidth > 0); }, null, { timeout: 5000 }).then(() => Date.now() - t0, () => null);
+      const [pa, pt] = t0 ? await Promise.all([picIn(a), picIn(tab)]) : [null, null];
+      const [va, vt] = [await view(a, '.homodal'), await view(tab, '#bhoview')];
+      ok('(a) Sela: the picture opens on Pip\'s sheet and the tablet within 2 s', pa !== null && pt !== null && pa < 2000 && pt < 2000, { pip: pa, tablet: pt });
+      ok('…with her name and her line, as text (& and quotes kept as typed)', [va, vt].every(v => v && v.img && /Sela/.test(v.text) && v.text.includes(LINE)), [va, vt]);
+      ok('…the DM\'s profile says it went', /Shown to the table/.test(await msg(d)), await msg(d));
+      await watch.until(a, () => document.querySelector('.homodal').getAnimations({ subtree: true }).every(x => x.playState !== 'running'));
+      await a.screenshot({ path: OUT + '/npcs-show-390.png' });
+      await a.emulateMedia({ colorScheme: 'dark' }); await a.screenshot({ path: OUT + '/npcs-show-390-dark.png' }); await a.emulateMedia({ colorScheme: 'light' });
+      await tab.screenshot({ path: OUT + '/npcs-show-tablet-1024.png' });
+      await shut();
+
+      // (b) the art library's goblin shows as art; the Innkeeper's drawing as a name-and-line card
+      t0 = await show('Grik');
+      const [ga, gt] = t0 ? await Promise.all([picIn(a), picIn(tab)]) : [null, null];
+      ok('(b) Grik (art library): the goblin picture opens on Pip\'s sheet and the tablet, with his line', ga !== null && gt !== null && [await view(a, '.homodal'), await view(tab, '#bhoview')].every(v => v && /Grik/.test(v.text) && /Sharp teeth/.test(v.text)), { pip: ga, tablet: gt });
+      await shut();
+      t0 = await show('Hob');
+      const card = await Promise.all([opened(a, '.homodal'), opened(tab, '#bhoview')]).then(async r => r.every(Boolean) ? [await view(a, '.homodal'), await view(tab, '#bhoview')] : r);
+      ok('…Hob (an Innkeeper\'s drawing): a card with his name and line, no picture', card.every(v => v && v.imgs === 0 && /Hob/.test(v.text) && /Wipes a mug/.test(v.text)), card);
+      await shut();
+
+      // (c) a tag in the line shows as text in both viewers (R4): no picture element, nothing ran
+      const vexLine = (await call(d, '/api/npcs')).j.npcs.find(n => n.id === vex).shown;
+      await show('Vex');
+      const vx = await Promise.all([opened(a, '.homodal'), opened(tab, '#bhoview')]).then(async r => r.every(Boolean) ? [await view(a, '.homodal'), await view(tab, '#bhoview')] : r);
+      ok('(c) Vex: her line with a tag shows as text on Pip\'s sheet and the tablet, nothing runs', vx.every(v => v && v.imgs === 0 && !v.x && v.text.includes(vexLine) && /img src=x/.test(v.text)), [vexLine, vx]);
+      await shut();
+
+      // (d) the stored handouts hold no notes text
+      const rows = await (await fetch(B + '/api/collections/board_handouts/records?perPage=50&filter=' + encodeURIComponent("table='" + tid + "'"), { headers: { Authorization: SU } })).json();
+      ok('(d) the four stored handouts hold no word of the notes', rows.items.length === 4 && !JSON.stringify(rows).includes(SECRET) && !/duke/.test(JSON.stringify(rows)), rows.items.map(r => [r.kind, r.title, r.note]));
+      ok('…kinds: an image, the art and two notes', JSON.stringify(rows.items.map(r => r.kind).sort()) === '["art","image","note","note"]', rows.items.map(r => r.kind));
+      ok('Show the table: no page errors on Pip\'s sheet or the tablet', !a.errs.length && !tab.errs.length, [a.errs.slice(0, 3), tab.errs.slice(0, 3)]);
+      await d.click('#npcclose');
+      await fetch(B + '/api/collections/staff/records/' + st0.id, { method: 'DELETE', headers: { Authorization: SU } });   // admintest counts the staff list
+      await a.ctx.close(); await tctx.close();
+    }
+
     // ── 5. the 101st ──
     const e = await watch.make(b, 'npe' + t + '@example.test', { width: 1280, height: 800 });
     await watch.codeTable(e, 'Full house');
@@ -212,8 +310,9 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
     const tid = await watch.joinCode(c, code);
     ok('the DM names Corwin\'s player co-DM', !!tid && (await call(d, '/api/tables/codm', { table: tid, character: c.cid })).s === 200);
     await c.goto(B + '/dm.html#npcs'); await c.waitForSelector('.dmtabs', { timeout: 15000 });
-    const co = await c.evaluate(() => ({ tabs: [...document.querySelectorAll('[data-dmtab]')].map(x => x.dataset.dmtab), panel: !!document.querySelector('#dmp-npcs, #dmnpcs') }));
+    const co = await c.evaluate(() => ({ tabs: [...document.querySelectorAll('[data-dmtab]')].map(x => x.dataset.dmtab), panel: !!document.querySelector('#dmp-npcs, #dmnpcs'), show: !!document.querySelector('#npcshow') }));
     ok('co-DM: no NPCs tab, and #npcs opens none', !co.tabs.includes('npcs') && !co.panel && co.tabs.length === 4, co);
+    ok('(e) co-DM: no Show the table anywhere on the DM screen', !co.show, co);
 
     ok('no page errors', ![d, e, c].some(p => p.errs.length), [d, e, c].map(p => p.errs.slice(0, 3)));
   } finally { await b.close(); }
