@@ -35,4 +35,8 @@ withBrowser(async browser => {
   check('the band holds only the made with line, social icons and the coffee; the small print is outside it', /x\.com\/zkMenno/.test(band) && /linkedin\.com\/in\/mennovg/.test(band) && /github\.com\/zkMenno/.test(band) && /btn coffee/.test(band) && !/foot-wotc|betatag|data-feedback/.test(band), band.length);
   const made = ((foot.match(/<p class="foot-made">([^<]*)<\/p>/) || [])[1] || '').replace(/\u00a0/g, ' ');   // (the build keeps the last two words together)
   check('"Made with 🎲 by Menno" sits above the social icons', made === 'Made with 🎲 by Menno', made);
+  const wotc = ((foot.match(/<p class="foot-wotc">[\s\S]*?<\/p>/) || [''])[0]).replace(/\u00a0/g, ' ');
+  check('last line of the footer links to Wizards of the Coast and D&D Beyond in a new tab',
+    wotc.includes('<a href="https://company.wizards.com/" target="_blank" rel="noopener">Wizards of the Coast</a>')
+    && wotc.includes('<a href="https://www.dndbeyond.com/" target="_blank" rel="noopener">D&amp;D Beyond</a>'), wotc);
 });
