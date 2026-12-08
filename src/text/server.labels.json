@@ -327,6 +327,6 @@
     ],
     "full": "Text: saving a 101st NPC (a DM keeps at most 100)",
     "changed": "Text: saving an NPC another device or tab changed since this one loaded it",
-    "gone": "Text: changing or deleting an NPC that was deleted (or isn’t yours)"
+    "gone": "Text: changing, deleting or showing the table an NPC that was deleted (or isn’t yours)"
   }
 }

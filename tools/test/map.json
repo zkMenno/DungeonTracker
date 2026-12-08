@@ -65,7 +65,7 @@
     { "files": ["web/legal.js"], "tests": ["e2e-legal"] },
     { "files": ["web/**"], "tests": ["@web"], "fallback": true },
 
-    { "files": ["server/pb_hooks/board*", "server/board_*.go", "tools/test/board-reveal-cases.js", "server/pb_hooks/scenes*", "server/pb_hooks/handouts*", "server/pb_hooks/monster_drawn.js", "server/pb_hooks/npc_drawn.js"], "tests": ["board*test", "handoutstest", "patreontest", "foevistest", "foepicstest", "jointest", "seatrulestest", "e2e-board*", "e2e-join", "e2e-foevis", "e2e-handouts", "e2e-hiddenrolls", "e2e-privseat", "board-*", "codmscreentest", "e2e-codmscreen"] },
+    { "files": ["server/pb_hooks/board*", "server/board_*.go", "tools/test/board-reveal-cases.js", "server/pb_hooks/scenes*", "server/pb_hooks/handouts*", "server/pb_hooks/monster_drawn.js", "server/pb_hooks/npc_drawn.js"], "tests": ["board*test", "handoutstest", "npchandouttest", "patreontest", "foevistest", "foepicstest", "jointest", "seatrulestest", "e2e-board*", "e2e-join", "e2e-foevis", "e2e-handouts", "e2e-hiddenrolls", "e2e-privseat", "board-*", "codmscreentest", "e2e-codmscreen"] },
     { "files": ["server/pb_hooks/table*", "server/live_pings.go", "server/realtime_guard.go", "server/realtime_guard*.go"], "tests": ["rolltest", "recheck", "dmprooftest", "turntest", "livepingtest", "realtimeguardtest", "realtimeconntest", "seatrulestest", "jointest", "rollowntest", "e2e-tables", "e2e-turns", "e2e-rolls", "e2e-dminit", "e2e-handouts", "e2e-aim", "codmscreentest", "e2e-codmscreen", "foesstaletest"] },
     { "files": ["server/pb_hooks/foes*"], "tests": ["foestest", "foeshardtest", "foesunchangedtest", "foesstaletest", "foepicstest", "boardquotatest", "e2e-enemies", "e2e-foepic", "e2e-fightsaves"] },
     { "files": ["server/pb_hooks/mail_utils.js", "server/pb_hooks/ddb.pb.js", "src/text/emails*"], "tests": ["suotptest"] },
@@ -74,7 +74,8 @@
     { "files": ["server/pb_hooks/feedback*", "server/feedback_shots.go"], "tests": ["feedbacktest", "e2e-feedback", "privacytest", "slowuploadtest", "go-portrait"] },
     { "files": ["server/patreon*.go", "tools/test/web/patreontest.py", "tools/test/web/e2e-patreon.js"], "tests": ["go-portrait", "patreontest", "e2e-patreon", "boardquotatest", "handoutstest"] },
     { "files": ["server/account_export.go"], "tests": ["e2e-export", "go-portrait", "npcstest"] },
-    { "files": ["server/npc_pics.go", "server/pb_migrations/1765200000_npcs.js", "server/pb_hooks/npcs*", "tools/test/web/npcstest.py"], "tests": ["npcstest", "go-portrait", "boardquotatest", "slowuploadtest", "e2e-export"], "_why": "the DM's own NPCs and their pictures (#693)" },
+    { "files": ["server/npc_pics.go", "server/pb_migrations/1765200000_npcs.js", "server/pb_hooks/npcs*", "tools/test/web/npcstest.py"], "tests": ["npcstest", "npchandouttest", "go-portrait", "boardquotatest", "slowuploadtest", "e2e-export"], "_why": "the DM's own NPCs and their pictures (#693)" },
+    { "files": ["tools/test/web/npchandouttest.py", "server/board_handouts_npc_test.go"], "tests": ["npchandouttest", "go-portrait"], "_why": "Show the table for an NPC (#695)" },
     { "files": ["server/campaign_image*.go", "web/dm-campimg.js", "web/index.js"], "tests": ["go-portrait", "e2e-campimg", "e2e-itempics", "e2e-patreon", "boardquotatest", "e2e-campaigns", "e2e-dmtabs"] },
     { "files": ["server/item_image*.go", "server/pb_migrations/1765120000_item_pics.js", "src/engine/11-gear-and-traits.js", "web/sheet-boot.js", "tools/test/web/e2e-itempics.js"], "tests": ["go-portrait", "e2e-itempics", "boardquotatest", "slowuploadtest", "e2e-export"] },
     { "files": ["web/index.js"], "tests": ["e2e-verify", "e2e-look", "e2e-home320", "e2e-privseat", "e2e-verifyparty"] },

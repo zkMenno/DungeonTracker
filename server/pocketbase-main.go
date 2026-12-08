@@ -371,6 +371,9 @@ var serverTexts = map[string]string{
 	"handoutFull":  "This table has 12 handouts already. Remove one first.",
 	"handoutQuota": "Your uploads fill your storage. Remove a map, scene, handout or sticker first.",
 	"stickerFull":  "You have 40 stickers of your own already. Remove one first.",
+	// an NPC shown to the table (board_handouts.go showNpc, #695)
+	"npcGone":  "That NPC isn’t there any more. Reload to see your NPCs.",
+	"noteTags": "Notes can’t contain angle brackets (the less-than and greater-than signs).",
 	// an enemy type's own token picture (server/foe_pics.go)
 	"foePicTooBig": "That picture is over 10 MB. Try a smaller one.",
 	// feedback screenshots (server/feedback_shots.go)
