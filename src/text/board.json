@@ -726,7 +726,7 @@
     "mapSure": "Delete {name} for good?",
     "keep": "Keep it",
     "bringHere": "Bring the table here",
-    "brought": "The DM brought everyone to {name}."
+    "brought": "The table gathers at {name}."
   },
   "edit": {
     "chip": "Editing the map",

@@ -2,7 +2,7 @@
 // board, the DM moving the party to the next map had to tell every phone, the tablet and the stream to go there by
 // hand. Now the DM's map menu brings every open board to that map once; then anyone pans away.
 // Checks: the DM's "Bring the table here" (right-click on map 2) fits map 2 within 2 s on a 390 px phone whose token
-// stands on map 1, on the tablet and on a spectator board, the phone and tablet with a toast "The DM brought everyone
+// stands on map 1, on the tablet and on a spectator board, the phone and tablet with a toast "The table gathers at
 // to Map 2." (not the DM's own page; a spectator shows no toasts); the phone's Follow me switches off and one tap frames map 1 again; a page opened afterwards
 // fits once, and reopened after panning keeps its view; a map added and brought at once still fits; a phone offline
 // across a bring and back within 60 s fits, back after 60 s (its clock moved on) keeps its view.
@@ -107,14 +107,14 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
   ok('the tablet fits map 2 within 2 s', tf, await showing(tab));
   ok('the spectator board fits map 2 within 2 s', sf, await showing(sp));
   // (a spectator board shows no toasts at all: it goes out on a stream, web/board-roles.css)
-  const said = await Promise.all([ap, tab].map(p => toastSays(p, 'The DM brought everyone to Map 2\\.')));
-  ok('…the phone and the tablet with the toast "The DM brought everyone to Map 2."', said.every(Boolean), said);
+  const said = await Promise.all([ap, tab].map(p => toastSays(p, 'The table gathers at Map 2\\.')));
+  ok('…the phone and the tablet with the toast "The table gathers at Map 2."', said.every(Boolean), said);
   // (the phone fetches a far map's picture only once it's framed, #692: the shot waits for it)
   await watch.until(ap, id => { const i = document.querySelector('#bmaps img[data-id="' + id + '"]'); return !!i && i.complete && i.naturalWidth > 0; }, map2, 3000);
   await ap.screenshot({ path: path.join(OUT, 'boardfocus-toast-390.png') });
   await tab.screenshot({ path: path.join(OUT, 'boardfocus-toast-1280.png') });
   await sp.screenshot({ path: path.join(OUT, 'boardfocus-spectator-1280.png') });
-  ok('the DM\'s own page shows no such toast', !(await toastSays(db, 'brought everyone', 300)));
+  ok('the DM\'s own page shows no such toast', !(await toastSays(db, 'The table gathers', 300)));
   ok('Pip\'s Follow me is off', !(await following(ap)));
   await watch.tool(ap, '#bfollow');
   ok('…one tap on Follow me frames map 1 again', await only(ap, map1), await showing(ap));
