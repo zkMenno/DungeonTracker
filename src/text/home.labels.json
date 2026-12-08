@@ -828,6 +828,13 @@
       "done": "After a picture is put up",
       "removed": "After it is removed",
       "tooBig": "The picture is over 10 MB even after the page made it smaller"
+    },
+    "npcs": {
+      "_": [
+        "🧑 NPCs",
+        "The DM screen's named NPCs (#694): their profiles and Add to fight, which puts a copy of the NPC's linked enemy type in the fight."
+      ],
+      "gone": "Shown after Add to fight when the NPC's linked enemy from My enemies was deleted: nothing was added"
     }
   },
   "units": {
