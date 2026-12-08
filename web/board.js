@@ -518,16 +518,13 @@
   // my token: the first one of a character I own
   const myToken = () => (st.board ? st.board.tokens : []).find(t => t.k === 'c' && st.chars[t.id] && st.chars[t.id].rec.owner === st.me);
   // Follow me (#691): the phone frames the map its token stands on: the whole map when it fits with the token still big
-  // enough to tap (DESIGN.md §6: 44 px; 56 here), else the token, the view kept on that map as far as it reaches
+  // enough to tap (DESIGN.md §6: 44 px; 56 here), else the token in the middle of the screen, as before
   function followMe(slide) {
     const t = myToken(); if (!st.follow || !t) return;
     const m = mapOf(t), r = m && rectOf(m), sh = innerHeight - 24, tap = 56 / G().sq;
     if (r && Math.min(innerWidth / Math.max(r.w, 1), (sh - 40) / Math.max(r.h, 1)) * 0.92 >= tap) { fitRect(r, slide); return; }
-    const p = sqToWorld(t.x + t.sz / 2, t.y + t.sz / 2), z = clampZ(Math.max(st.view.z, tap)), hw = innerWidth / 2 / z, hh = sh / 2 / z;
-    const keep = (c, a, len, half) => len >= 2 * half ? Math.min(Math.max(c, a + half), a + len - half) : a + len / 2;
-    const cx = r ? keep(p.x, r.x, r.w, hw) : p.x, cy = r ? keep(p.y, r.y, r.h, hh) : p.y;
-    const glide = glideOn(slide);
-    placeAt(innerWidth / 2, sh / 2, cx, cy, z); applyView(glide);
+    const p = sqToWorld(t.x + t.sz / 2, t.y + t.sz / 2), glide = glideOn(slide);
+    placeAt(innerWidth / 2, sh / 2, p.x, p.y, clampZ(Math.max(st.view.z, tap))); applyView(glide);
   }
   // the tablet in turn mode (#691): the active token's map, once each time that map changes (then anyone may pan away)
   let framed = '';
