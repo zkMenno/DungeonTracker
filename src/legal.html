@@ -13,14 +13,16 @@
   <a href="#credits">{{legal.credits.title}}</a>
 </nav>
 <section class="card legal">
-  <p>{{legal.short.text}}</p>
-  <ul class="legalshort">
-    <li>{{legal.short.stores}}</li>
-    <li>{{legal.short.where}}</li>
-    <li>{{legal.short.noAds}}</li>
-    <li>{{legal.short.yours}}</li>
-  </ul>
-  <p class="small muted">{{legal.short.updated}} {{site.updated}}.</p>
+  <div class="legalintro">
+    <p>{{legal.short.text}}</p>
+    <ul class="legalshort">
+      <li>{{legal.short.stores}}</li>
+      <li>{{legal.short.where}}</li>
+      <li>{{legal.short.noAds}}</li>
+      <li>{{legal.short.yours}}</li>
+    </ul>
+    <p class="small muted">{{legal.short.updated}} {{site.updated}}.</p>
+  </div>
 
   <details open id="runs"><summary>{{legal.who.title}}</summary>
     <p>{{site.operator}}{{legal.who.text}}</p>

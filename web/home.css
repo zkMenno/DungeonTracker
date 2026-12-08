@@ -784,7 +784,13 @@ body > #msg.bad::before{top:9px}
 .legalmain .eyebrow{margin:8px 0 2px}
 .pagetitle{font-family:var(--f-display);font-size:2.25rem;margin:0 0 4px}
 .legal{padding:24px 24px}
-.legal > p:first-child,.legalshort li{font-size:var(--read);line-height:1.6} .legal > p:first-child{margin-top:0}
+.legalintro{padding:20px 22px 16px;margin:0 0 24px;border-radius:14px;border:1px solid color-mix(in srgb,var(--brass) 32%,var(--line));background:color-mix(in srgb,var(--brass) 6%,var(--raised))}
+.legalintro > p:first-child,.legalshort li{font-size:var(--read);line-height:1.6}
+.legalintro > p:first-child{margin:0 0 12px}
+.legalintro > p:first-child b{display:block;font-family:var(--f-display);font-size:1.35rem;line-height:1.2;color:var(--brass);margin:0 0 6px}
+.legalintro .legalshort{margin:0 0 14px;padding-left:22px}
+.legalintro .legalshort li{margin:6px 0}
+.legalintro > p:last-child{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line)}
 .legal summary{cursor:pointer;font-weight:700;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;
   padding:12px 16px;border-radius:12px;font-size:var(--read);transition:background var(--t-fade) var(--ease),color var(--t-fade) var(--ease)}
 .legal summary::-webkit-details-marker{display:none}
