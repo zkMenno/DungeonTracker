@@ -491,18 +491,24 @@ function fxSub(t){ return { ac: 'armor-class', saves: 'saving-throws', checks: '
 function fxIfx(){ try { return (S && S.ifx) || {}; } catch (_) { return {}; } }   // (S doesn't exist yet while §2 first builds DATA)
 function fxDdb(i){ return (DATA.mods || []).some(m => m.src === 'item' && m.comp === i.defId); }
 function itemFxMods(){
-  const ifx = fxIfx(), out = [], seen = new Set();
+  const ifx = fxIfx(), out = [], seen = new Set(), was = [];
   (DATA.inventory || []).forEach(i => {
     const k = i.defId != null ? String(i.defId) : '', e = k && !seen.has(k) && ifx[k]; if (!e) return; seen.add(k);   // (two of one item: once)
+    was.push([k, e.on ? 1 : 0, e.o || '', e.f ? 1 : 0, e.c || []]);
     const add = (l, why) => (l || []).forEach(([type, sub, v]) => out.push({ type, sub, value: v, fixed: v, src: 'item', comp: i.defId, fx: why }));
     const def = fxDef(i.name), o = def && e.o && (def.options || []).find(x => x.id === e.o);
     if (def && (e.on || o) && !fxDdb(i)) { add(def.always, 'list'); if (o) { add(o.mods, 'list'); if (e.f) add(o.form, 'form'); } }
     (e.c || []).forEach(([t, n]) => add([['bonus', fxSub(t), n]], 'own'));
   });
+  // what the switches were (#646): a form with no modifiers (Rat form), two options with the same floor or an item D&D
+  // Beyond already applies change no modifier, yet the Gear fold and the Conditions switch must follow. Kept on the
+  // array (DATA.fxMods, §2 mergeAdded) as a property JSON leaves out: memory only, never saved, never read by derive().
+  // (fixed fields in inventory order, not canon(): §3's consts don't exist yet when §2 first calls this)
+  out.ifx = JSON.stringify(was);
   return out;
 }
 // do the effects in S.ifx differ from the ones the sheet was worked out with? (a change on another device, §17 / §21)
-function fxMoved(){ return JSON.stringify(itemFxMods()) !== JSON.stringify(DATA.fxMods || []); }   // (a function: §3 asks while the page loads)
+function fxMoved(){ const m = itemFxMods(), d = DATA.fxMods || []; return JSON.stringify(m) !== JSON.stringify(d) || m.ifx !== d.ifx; }   // (a function: §3 asks while the page loads)
 // one modifier in plain words ("+1 to saving throws", "Strength at least 15")
 function fxWords([type, sub, v]){
   const ab = ABIL.find(a => ABIL_SLUG[a] + '-score' === sub), name = ab ? ABIL_NAME[ab] : '';

@@ -2,7 +2,7 @@
   "_about": "Bits several pages share: page titles, the test-site banner, the try-out sheets, the feedback box, opening a sheet, the footer, and the app’s name on a home screen. Words in {curly brackets} are filled in by the app: keep them exactly as they are. Saving here updates the test site (staging.dungeontracker.com) after the checks pass.",
   "titles": {
     "page": "{what} - Dungeon Tracker",
-    "home": "Dungeon Tracker: the easiest way to role-play your D&D Beyond character"
+    "home": "Dungeon Tracker: improved UX for your D&D Beyond character"
   },
   "staging": {
     "staging": "🧪 Staging",
@@ -97,20 +97,23 @@
   },
   "pages": {
     "brand": "Dungeon Tracker",
-    "description": "Dungeon Tracker turns your D&D Beyond character into a quick play sheet: every roll one tap away, HP, spell slots and uses tracked as you play. Map mode: a simple VTT for your in-person table. Read-only, free, hosted in the EU.",
+    "description": "Stop digging through tabs at the table. Turn your D&D Beyond character into a fast, one-tap play sheet with rules, combos, 3D dice, and a table map. Free.",
+    "helpDescription": "How Dungeon Tracker works, from linking your D&D Beyond character and rolling 3D dice to tracking HP, spell slots, and running a table.",
+    "legalDescription": "How Dungeon Tracker handles your data: free, open source, no ads or tracking cookies, hosted in the EU under GDPR.",
+    "supportDescription": "Dungeon Tracker is free, open source, and ad-free, with every feature open to everyone. Support the project to help keep the servers running.",
     "sheet": "Character Sheet",
     "trySheet": "Try a sample character",
     "legal": "Privacy & Terms",
     "help": "Help",
     "opening": "Unfolding your character scroll…",
     "back": "‹ Back",
-    "shareTitle": "Dungeon Tracker: your D&D Beyond character, ready at the table",
-    "shareImageAlt": "Dungeon Tracker: five fantasy adventurers under the words “Your character, ready at the table.”",
+    "shareTitle": "Dungeon Tracker: improved UX for your D&D Beyond character",
+    "shareImageAlt": "Dungeon Tracker: five fantasy adventurers under the words “Your D&D Beyond character, on a mobile-first sheet.”",
     "skip": "Skip to content",
     "navLabel": "Site",
     "notFound": "Page not found",
     "signedIn": "Back from sign-in",
-    "support": "Support Dungeon Tracker"
+    "support": "Support"
   },
   "footer": {
     "madeBy": "Made with 🎲 by Menno",

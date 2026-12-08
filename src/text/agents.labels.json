@@ -1,0 +1,180 @@
+{
+  "_about": "About this file",
+  "page": {
+    "_": [
+      "Page details",
+      "Titles, the date and the footer link."
+    ],
+    "title": "Title of /agents",
+    "description": "Search-engine description of /agents",
+    "faqTitle": "Title and heading of /faq",
+    "faqDescription": "Search-engine description of /faq",
+    "updatedLabel": "“Last updated” label",
+    "updated": [
+      "Last updated date",
+      "YYYY-MM-DD: change it when you change these facts."
+    ],
+    "plainLink": [
+      "Footer link to /agents",
+      "Kept small and low-key (Menno, 3 Dec)."
+    ]
+  },
+  "what": {
+    "_": [
+      "1. What it is",
+      "A section of /agents and the markdown version."
+    ],
+    "h": "Heading",
+    "p1": "Paragraph 1",
+    "p2": "Paragraph 2"
+  },
+  "who": {
+    "_": [
+      "2. Who it’s for",
+      "A section of /agents and the markdown version."
+    ],
+    "h": "Heading",
+    "li1": "Line 1",
+    "li2": "Line 2",
+    "li3": "Line 3"
+  },
+  "notFit": {
+    "_": [
+      "3. Not a fit",
+      "A section of /agents and the markdown version."
+    ],
+    "h": "Heading",
+    "li1": "Line 1",
+    "li2": "Line 2",
+    "li3": "Line 3",
+    "li4": "Line 4"
+  },
+  "today": {
+    "_": [
+      "4. What you can do today",
+      "A section of /agents and the markdown version."
+    ],
+    "h": "Heading",
+    "li1": "Line 1",
+    "li2": "Line 2",
+    "li3": "Line 3",
+    "li4": "Line 4",
+    "li5": "Line 5",
+    "li6": "Line 6",
+    "li7": "Line 7",
+    "li8": "Line 8",
+    "li9": "Line 9"
+  },
+  "start": {
+    "_": [
+      "5. How to start",
+      "A section of /agents and the markdown version."
+    ],
+    "h": "Heading",
+    "li1": "Line 1",
+    "li2": "Line 2",
+    "li3": "Line 3",
+    "li4": "Line 4",
+    "li5": "Line 5"
+  },
+  "compare": {
+    "_": [
+      "6. Compared with",
+      "A section of /agents and the markdown version."
+    ],
+    "h": "Heading",
+    "li1": "Line 1",
+    "li2": "Line 2",
+    "li3": "Line 3",
+    "li4": "Line 4"
+  },
+  "price": {
+    "_": [
+      "7. Price",
+      "A section of /agents and the markdown version."
+    ],
+    "h": "Heading",
+    "p1": "Paragraph 1"
+  },
+  "privacy": {
+    "_": [
+      "8. Privacy",
+      "A section of /agents and the markdown version."
+    ],
+    "h": "Heading",
+    "p1": "Paragraph 1"
+  },
+  "howto": {
+    "_": [
+      "How-tos (also on /faq)",
+      "A section of /agents and the markdown version."
+    ],
+    "h": "Heading",
+    "phoneH": "Phone how-to: heading",
+    "phone1": "Phone how-to: step 1",
+    "phone2": "Phone how-to: step 2",
+    "phone3": "Phone how-to: step 3",
+    "phone4": "Phone how-to: step 4",
+    "dmH": "DM how-to: heading",
+    "dm1": "DM how-to: step 1",
+    "dm2": "DM how-to: step 2",
+    "dm3": "DM how-to: step 3"
+  },
+  "faq": {
+    "_": [
+      "Common questions (also on /faq)",
+      "A section of /agents and the markdown version."
+    ],
+    "h": "Heading",
+    "partyHpQ": "Question: partyHp",
+    "partyHpA": "Answer: partyHp",
+    "freeQ": "Question: free",
+    "freeA": "Answer: free",
+    "ddbQ": "Question: ddb",
+    "ddbA": "Answer: ddb",
+    "changeQ": "Question: change",
+    "changeA": "Answer: change",
+    "privateQ": "Question: private",
+    "privateA": "Answer: private",
+    "linkQ": "Question: link",
+    "linkA": "Answer: link",
+    "rulesQ": "Question: rules",
+    "rulesA": "Answer: rules",
+    "homebrewQ": "Question: homebrew",
+    "homebrewA": "Answer: homebrew",
+    "offlineQ": "Question: offline",
+    "offlineA": "Answer: offline",
+    "installQ": "Question: install",
+    "installA": "Answer: install",
+    "diceQ": "Question: dice",
+    "diceA": "Answer: dice",
+    "rollsQ": "Question: rolls",
+    "rollsA": "Answer: rolls",
+    "sheetQ": "Question: sheet",
+    "sheetA": "Answer: sheet",
+    "onlineQ": "Question: online",
+    "onlineA": "Answer: online",
+    "mapQ": "Question: map",
+    "mapA": "Answer: map",
+    "levelQ": "Question: level",
+    "levelA": "Answer: level",
+    "systemQ": "Question: system",
+    "systemA": "Answer: system",
+    "officialQ": "Question: official",
+    "officialA": "Answer: official",
+    "dataQ": "Question: data",
+    "dataA": "Answer: data"
+  },
+  "contact": {
+    "_": [
+      "Contact and links",
+      "A section of /agents and the markdown version."
+    ],
+    "h": "Heading",
+    "li1": "Line 1",
+    "li2": "Line 2",
+    "li3": "Line 3",
+    "li4": "Line 4",
+    "li5": "Line 5"
+  }
+}

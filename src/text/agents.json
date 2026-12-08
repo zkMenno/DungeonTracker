@@ -1,0 +1,126 @@
+{
+  "_about": "The plain-text pages about Dungeon Tracker: /agents (a plain web page), /agents.md and /index.md (the same text as markdown), /faq (the questions in the site's own look) and /llms.txt. One source for all of them: change a line here and every page follows. Short facts, one per line, only what is live today. Always write \"Dungeon Tracker (dungeontracker.com)\" in full where the name first appears. Never say Dungeon Tracker \"syncs\" or \"integrates\" with D&D Beyond: it reads your public character. Saving here updates the test site (staging.dungeontracker.com) after the checks pass.",
+  "page": {
+    "title": "Dungeon Tracker (dungeontracker.com) in plain text",
+    "description": "Facts about Dungeon Tracker (dungeontracker.com): a free, open-source, unofficial web app that turns a public D&D Beyond character into a play sheet for your phone at an in-person D&D 5e table.",
+    "faqTitle": "Questions about Dungeon Tracker",
+    "faqDescription": "Answers to the questions players and DMs ask about Dungeon Tracker (dungeontracker.com): the DM’s view of the party’s HP, D&D Beyond characters on a phone, offline play, price and privacy.",
+    "updatedLabel": "Last updated",
+    "updated": "2026-12-08",
+    "plainLink": "Plain-text version"
+  },
+  "what": {
+    "h": "What it is",
+    "p1": "Dungeon Tracker (dungeontracker.com) is a free, open-source, unofficial web app that turns your D&D Beyond character into a play sheet for your phone at an in-person D&D 5e table.",
+    "p2": "It runs in the browser on a phone, tablet or laptop. There is no app to install and no browser extension. It is in public beta, made by an independent developer in France. English only."
+  },
+  "who": {
+    "h": "Who it’s for",
+    "li1": "Players at an in-person table who build their character on D&D Beyond, newer players above all.",
+    "li2": "DMs who want the party’s HP, AC and concentration at a glance, live, without asking around the table.",
+    "li3": "Groups that mix real dice and phones."
+  },
+  "notFit": {
+    "h": "Not a fit",
+    "li1": "Building or levelling up a character: do that on D&D Beyond, then pull the new version into Dungeon Tracker with one tap.",
+    "li2": "Editing your D&D Beyond sheet: Dungeon Tracker only reads it and never changes anything there.",
+    "li3": "Private D&D Beyond characters: the character must be set to Public on D&D Beyond.",
+    "li4": "Games other than D&D 5e (2014 and 2024 rules)."
+  },
+  "today": {
+    "h": "What you can do today",
+    "li1": "Tap to roll every attack, save, check and skill, with your bonuses added up, or roll real dice and read the totals.",
+    "li2": "Track HP, spell slots, class uses, hit dice and rests as you play.",
+    "li3": "Tap any rule, spell or feature to see what it does.",
+    "li4": "Roll 3D dice that the rest of your table sees on their own screens.",
+    "li5": "Share your rolls with your party and DM, or roll to the DM only.",
+    "li6": "Run the game from the DM screen: the party’s HP, AC and concentration live, the turn order, the players’ rolls, the official SRD monsters, and dice behind the screen.",
+    "li7": "Play on a battle map in map mode, made for a tablet in the middle of the table: tokens, a square or hex grid, fog, walls and light.",
+    "li8": "Keep playing offline on a sheet you have opened on that device before; changes are saved when you’re back online.",
+    "li9": "Use both rule sets, 2024 and 2014, even on a multiclass character that mixes them."
+  },
+  "start": {
+    "h": "How to start",
+    "li1": "On D&D Beyond, open your character and set it to Public: Manage → Character Settings → Character Privacy → Public.",
+    "li2": "On dungeontracker.com, sign in with an email code, Google, Apple, Discord or Twitch. There is no password to make.",
+    "li3": "Paste your character’s D&D Beyond link (the full link, the ddb.ac share link or just the character number) and play.",
+    "li4": "Levelled up on D&D Beyond? Open the sheet’s menu and pull the changes over with one tap.",
+    "li5": "Want to look around first? The sample characters on the front page open without an account."
+  },
+  "compare": {
+    "h": "Compared with",
+    "li1": "The official D&D Beyond app: it builds characters and holds your books; Dungeon Tracker is a quicker play sheet for the table, with a live party view for the DM.",
+    "li2": "Paper: no maths and nothing to rub out, and every rule is a tap away.",
+    "li3": "Roll20 and Foundry: built for playing online; Dungeon Tracker is built for the room, with a simple map mode for a tablet on the table.",
+    "li4": "Browser extensions such as Beyond20: they send D&D Beyond rolls to a virtual tabletop on a computer; Dungeon Tracker is the phone in your hand at the table, with nothing to install."
+  },
+  "price": {
+    "h": "Price",
+    "p1": "Free, with every feature, for everyone. No ads and no paywall. The code is open source under the AGPL-3.0. Supporters can chip in at dungeontracker.com/support and get thank-you extras such as more map storage, never a feature."
+  },
+  "privacy": {
+    "h": "Privacy",
+    "p1": "Hosted in the EU (Germany). Visit counts without cookies. You can download or delete all your data yourself. Questions: privacy@dungeontracker.com."
+  },
+  "howto": {
+    "h": "How-tos",
+    "phoneH": "Use your D&D Beyond character on your phone at the table",
+    "phone1": "On D&D Beyond, set the character to Public: Manage → Character Settings → Character Privacy → Public.",
+    "phone2": "On your phone, open dungeontracker.com and sign in with an email code, Google, Apple, Discord or Twitch.",
+    "phone3": "Paste the character’s link. Your sheet opens with every roll one tap away.",
+    "phone4": "Add it to your home screen from the menu (☰ → Add to home screen) so it opens like an app, also offline.",
+    "dmH": "See the party’s HP as the DM",
+    "dm1": "Each player adds their character to Dungeon Tracker, verifies it (a code pasted into the character’s notes on D&D Beyond) and shares it with the campaign: Campaign only or Public.",
+    "dm2": "You open the DM screen and paste your D&D Beyond campaign link to become its DM. No campaign? Make a code table and give your players the code.",
+    "dm3": "The DM screen’s Overview shows every shared character’s HP, temporary HP, AC and concentration, and it changes as your players track damage on their phones."
+  },
+  "faq": {
+    "h": "Common questions",
+    "partyHpQ": "Can the DM see everyone’s HP without asking around the table?",
+    "partyHpA": "Yes. When players share their character with the campaign, the DM screen’s Overview shows each one’s HP, temporary HP, AC and concentration, and it updates as they play. A player who keeps their sheet private shows as private, without numbers.",
+    "freeQ": "Is Dungeon Tracker free?",
+    "freeA": "Yes, with every feature, for everyone. There are no ads and no paywall, and the code is open source under the AGPL-3.0.",
+    "ddbQ": "Do I need a D&D Beyond account?",
+    "ddbA": "Yes. Dungeon Tracker reads your character from D&D Beyond, so you need one there, set to Public. A D&D Beyond account is free. The sample characters on the front page work without either account.",
+    "changeQ": "Does it change my D&D Beyond character?",
+    "changeA": "No. Dungeon Tracker only reads your public character and can’t change anything on D&D Beyond. What changes in play, such as HP and spell slots, stays in Dungeon Tracker.",
+    "privateQ": "It says my character isn’t public. What do I do?",
+    "privateA": "On D&D Beyond, open the character and go to Manage → Character Settings → Character Privacy (at the bottom) and pick Public. Then paste the link again.",
+    "linkQ": "Which link do I paste?",
+    "linkA": "Any of these: the character’s address from your browser, the ddb.ac link from D&D Beyond’s share button, or just the character number.",
+    "rulesQ": "Does it work with the 2024 rules?",
+    "rulesA": "Yes, with both the 2024 rules (often called 5.5e) and the 2014 rules (5e). It follows the rules each of your classes uses on D&D Beyond, even on a multiclass character that mixes the two.",
+    "homebrewQ": "Does homebrew work?",
+    "homebrewA": "Mostly. Homebrew items, spells, feats and actions on your public character come along with D&D Beyond’s text, and you roll and track them like any other. The rules explanations only know the official rules.",
+    "offlineQ": "Does it work offline?",
+    "offlineA": "Yes, for your own sheets that you have opened on that device while online. Changes are kept on the device and saved when you’re back. Shared rolls and the DM screen need a connection.",
+    "installQ": "Do I need to install an app or a browser extension?",
+    "installA": "No. Dungeon Tracker runs in the browser on a phone, tablet or laptop. You can add it to your home screen so it opens full screen like an app.",
+    "diceQ": "Can I roll my own dice?",
+    "diceA": "Yes. The sheet shows which dice to roll and what to add, so you can roll real dice and read the totals. Or tap to roll the built-in 3D dice.",
+    "rollsQ": "Can my party see my rolls?",
+    "rollsA": "If you sit at a table: your campaign’s, or a code table for a group without a D&D Beyond campaign. Each roll can go to the whole table, to the DM only, or to you alone.",
+    "sheetQ": "Can my party see my sheet?",
+    "sheetA": "Only if you want them to. Every character starts as Private; Campaign only shares it with verified players in your D&D Beyond campaign and its DM, and Public shares it with anyone who has the link. Others can look but never change anything.",
+    "onlineQ": "Is it for online play, like Roll20 or Foundry?",
+    "onlineA": "No, it’s built for playing in the same room. Rolls are shared live, so a group can use it over a voice call, but there is no video or chat.",
+    "mapQ": "Is there a battle map?",
+    "mapA": "Yes: map mode, a simple battle map for a tablet or laptop in the middle of the table, live on every player’s phone. The DM uploads a map picture, sets the grid and drops in tokens, fog, walls and light.",
+    "levelQ": "Can I level up in Dungeon Tracker?",
+    "levelA": "No: level up on D&D Beyond, then open your sheet’s menu in Dungeon Tracker and pull the changes over with one tap.",
+    "systemQ": "Does it work for Pathfinder or other games?",
+    "systemA": "No. Dungeon Tracker is for D&D 5e characters from D&D Beyond only.",
+    "officialQ": "Is Dungeon Tracker official?",
+    "officialA": "No. It is unofficial fan content, made by an independent developer, and not affiliated with Wizards of the Coast or D&D Beyond.",
+    "dataQ": "What happens to my data?",
+    "dataA": "Only what the app needs is stored: your email, a username, your characters, trackers and notes, on a server in Germany, plus visit counts without cookies. Nothing is sold or shared, and you can download or delete it all yourself."
+  },
+  "contact": {
+    "h": "Contact and links",
+    "li1": "Help for every part of the app: https://dungeontracker.com/help",
+    "li2": "Questions and answers: https://dungeontracker.com/faq",
+    "li3": "Privacy and terms: https://dungeontracker.com/legal",
+    "li4": "Source code: https://github.com/zkMenno/DungeonTracker",
+    "li5": "Privacy questions: privacy@dungeontracker.com"
+  }
+}

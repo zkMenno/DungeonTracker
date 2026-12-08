@@ -1,7 +1,7 @@
 // Builds everything in dist/ from src/, packs/, data/ and web/. Needs Node and the devDependency esbuild (npm ci):
 // the web app's JavaScript is minified with it (minifyWeb, below).
 //   dist/web/     the web app PocketBase serves: engine files, packs, items.json, and the built pages index.html,
-//                 sheet.html, try.html, legal.html, help.html, support.html, dm.html, admin.html, 404.html, signed-in.html, home-dice.js, dm-dice.js, sw.js and cms-config.yml (the rest is copied
+//                 sheet.html, try.html, legal.html, help.html, support.html, faq.html, agents.html, dm.html, admin.html, 404.html, signed-in.html, home-dice.js, dm-dice.js, sw.js and cms-config.yml (the rest is copied
 //                 from web/), and a brotli copy (<file>.br) of each text file of 1 KB or more (precompress, below)
 //   dist/pb_hooks/ the server hooks PocketBase runs (server/pb_hooks with their texts filled in), plus go-texts.json
 //                 (the texts server/pocketbase-main.go shows)
@@ -129,20 +129,29 @@ const TX = (key, vars) => textErr(() => TEXT.fillOne(TEXTS, key, 'attr', vars ||
 const TITLE = what => TX('common.titles.page', { what });
 // Link previews (chat apps, social media): share(opts) is the Open Graph + Twitter card tags every page gets, put inside
 // the real <head>, and some preview fetchers only read <head>. The
-// picture is web/media/share.png (1200 × 630, made by tools/share-image.js); previews need absolute addresses, so
-// they point at the live site (SITE) even on staging. opts.title: the preview title (default: the page's own
-// title); opts.url: the page's address on the site, for og:url and the search engines' description (only the public
-// pages with one fixed address have it).
+// picture is web/media/share.png (1200 × 630, made by tools/share-image.js), stamped with ?v=<hash> so chat apps pick
+// up updates; previews need absolute addresses, so they point at the live site (SITE) even on staging. opts.title: the
+// preview title (default: the page's own title); opts.desc: the page's description (default: common.pages.description);
+// opts.url: the page's address on the site, for og:url and the search engines' description (only the public pages with
+// one fixed address have it); opts.canonical: true for public indexed pages to emit <link rel="canonical">.
 const SITE = 'https://dungeontracker.com';
-const share = (title, opts) => [
-  opts.url ? '<meta name="description" content="' + TX('common.pages.description') + '">' : '',
-  '<meta property="og:type" content="website">', '<meta property="og:site_name" content="' + TX('common.pages.brand') + '">',
-  '<meta property="og:title" content="' + (opts.title || title) + '">', '<meta property="og:description" content="' + TX('common.pages.description') + '">',
-  opts.url ? '<meta property="og:url" content="' + SITE + opts.url + '">' : '',
-  '<meta property="og:image" content="' + SITE + '/media/share.png">', '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
-  '<meta property="og:image:alt" content="' + TX('common.pages.shareImageAlt') + '">',
-  '<meta name="twitter:card" content="summary_large_image">', '<meta name="twitter:image:alt" content="' + TX('common.pages.shareImageAlt') + '">',
-].filter(Boolean).join('');
+const SHARE_V = createHash('sha1').update(fs.readFileSync(path.join(__dirname, '..', 'web', 'media', 'share.png'))).digest('hex').slice(0, 10);
+const share = (title, opts) => {
+  const t = opts.title || title, d = opts.desc || TX('common.pages.description'), img = SITE + '/media/share.png?v=' + SHARE_V, alt = TX('common.pages.shareImageAlt');
+  return [
+    opts.canonical && opts.url ? '<link rel="canonical" href="' + SITE + opts.url + '">' : '',
+    opts.url ? '<meta name="description" content="' + d + '">' : '',
+    '<meta property="og:type" content="website">', '<meta property="og:site_name" content="' + TX('common.pages.brand') + '">',
+    '<meta property="og:title" content="' + t + '">', '<meta property="og:description" content="' + d + '">',
+    opts.url ? '<meta property="og:url" content="' + SITE + opts.url + '">' : '',
+    '<meta property="og:image" content="' + img + '">', '<meta property="og:image:type" content="image/png">',
+    '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
+    '<meta property="og:image:alt" content="' + alt + '">',
+    '<meta name="twitter:card" content="summary_large_image">', '<meta name="twitter:title" content="' + t + '">',
+    '<meta name="twitter:description" content="' + d + '">', '<meta name="twitter:image" content="' + img + '">',
+    '<meta name="twitter:image:alt" content="' + alt + '">',
+  ].filter(Boolean).join('');
+};
 // Everything below stays in <head>, and the page's own <body> tag ends it: a <body> any earlier pushed the title, the
 // manifest link, the icons and theme-color into <body>, where Chrome ignores a manifest: "This app cannot be
 // installed" and a generic letter icon (#98, 12 Nov; tools/test/install-ua.js checks every built page). The link
@@ -195,7 +204,7 @@ const FOOT_SOCIAL = [
 const SITE_FOOT = '<footer class="foot"><div class="foot-band">'
   + '<div class="foot-who"><p class="foot-made">{{common.footer.madeBy}}</p><p class="foot-social">' + FOOT_SOCIAL + '</p></div>'
   + '<p class="foot-support"><span class="foot-why"><span>{{common.footer.supportFree}}</span> <span>{{common.footer.supportWhy}}</span></span> <a class="btn coffee" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a></p></div>'
-  + '<div class="foot-small"><p class="foot-links"><a href="#" role="button" data-feedback="bug">{{common.footer.report}}</a> <a href="/help" target="_blank" rel="noopener">{{common.footer.help}}</a> <a href="/support">{{common.footer.support}}</a> <a href="/legal">{{common.footer.legal}}</a></p>'
+  + '<div class="foot-small"><p class="foot-links"><a href="#" role="button" data-feedback="bug">{{common.footer.report}}</a> <a href="/help" target="_blank" rel="noopener">{{common.footer.help}}</a> <a href="/support">{{common.footer.support}}</a> <a href="/legal">{{common.footer.legal}}</a> <a href="/agents">{{agents.page.plainLink}}</a></p>'
   + '<p class="foot-beta"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.footer}}</p>'
   + '<p class="foot-wotc">{{common.footer.fcp}}<br class="fcpbr"> {{common.footer.fan}}</p></div></footer>\n';
 // The top of the home page, Privacy & terms and the 404 page: a "Skip to content" link (the first thing Tab reaches,
@@ -245,13 +254,28 @@ function faqData() {
     acceptedAnswer: { '@type': 'Answer', text: plain('landing.faq.' + q + 'A') } })) };
   return '<script type="application/ld+json">' + JSON.stringify(data).replace(/</g, '\\u003c') + '</script>\n';
 }
+// The site as schema.org data (SoftwareApplication and Organization) for the front page and /agents (#650), plus
+// WebSite on the front page (#673): one app block, so search engines see one description. A data block, never run, so
+// the CSP doesn't apply; "<" written as \u003c so no text can close it. A function so the front page, built above the
+// plain-text pages, can use it.
+function appLd(site) {
+  const SITE_URL = 'https://dungeontracker.com', desc = TX('agents.page.description').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  return '<script type="application/ld+json">' + JSON.stringify({ '@context': 'https://schema.org', '@graph': [
+    ...(site ? [{ '@type': 'WebSite', name: 'Dungeon Tracker', url: SITE_URL + '/' }] : []),
+    { '@type': 'SoftwareApplication', name: 'Dungeon Tracker', url: SITE_URL + '/', applicationCategory: 'GameApplication', operatingSystem: 'Web browser',
+      description: desc, isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
+      license: 'https://www.gnu.org/licenses/agpl-3.0.html', publisher: { '@id': SITE_URL + '/#org' } },
+    { '@type': 'Organization', '@id': SITE_URL + '/#org', name: 'Dungeon Tracker', url: SITE_URL + '/', logo: SITE_URL + '/icon-512.png',
+      email: 'privacy@dungeontracker.com', sameAs: ['https://github.com/zkMenno/DungeonTracker'] }] }).replace(/</g, '\\u003c') + '</script>\n';
+}
 // Home: the public front page (src/landing.html, signed out) and the app's own screens (#main, drawn by web/index.js),
 // with the questions as structured data (faqData).
-fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title: TX('common.pages.shareTitle'), url: '/' })
+fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title: TX('common.pages.shareTitle'), url: '/', canonical: true })
+  + '<link rel="alternate" type="text/markdown" href="/index.md">'   // the plain-text version (#650)
   + '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/landing.css">\n'   // landing.css: the front page's own (#533)
   + TOPBAR('')
   + R('src/landing.html').replace('<!--WORDMARK-->', WORDMARK('wm-stack')) + '\n<p id="msg" class="msg" role="status"></p><main id="main"></main>\n'
-  + SITE_FOOT + faqData()
+  + SITE_FOOT + faqData() + appLd(true)   // FAQPage first: tools/test/home-dice.js reads the first block
   + '<script src="/pocketbase.umd.js"></script>\n<script src="/index.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'index.html (src/landing.html, tools/build.js)'));
 // ── Web app: front-page dice ───────────────────────────────────────────────────────────────────────────────
 // Front page dice (web/home-anim.js) and the DM screen's dice (web/dm-3d.js): the sheet's own 3D dice
@@ -284,14 +308,14 @@ const framePage = (file, o) => fs.writeFileSync(out+'/web/'+file, H(head(TITLE(T
 // ({{site.operator}}…). Values still in [brackets] are placeholders: the build warns but carries on.
 { const site = JSON.parse(R('src/site.json'));
   for (const [k, v] of Object.entries(site)) if (/^\[.*\]$/.test(String(v))) console.warn('⚠️  src/site.json: "' + k + '" is still a placeholder (' + v + '): fill it in before inviting players');
-  framePage('legal.html', { title: 'common.pages.legal', head: { url: '/legal' }, index: true, src: 'src/legal.html',
+  framePage('legal.html', { title: 'common.pages.legal', head: { url: '/legal', desc: TX('common.pages.legalDescription'), canonical: true }, index: true, src: 'src/legal.html',
     scripts: '<script src="/legal.js" defer></script>' }); }   // web/legal.js: the side menu (#565)
 // ── Web app: Help ──────────────────────────────────────────────────────────────────────────────────────────
 // /help: how every part of the app works, for players and DMs (src/help.html, texts in src/text/help.json, so the
 // text editor can change them). The same frame as Privacy & terms; web/help.js folds the sections, adds the sticky bar and
 // makes Back (#helpback) close the tab Help was opened in (every link to Help opens a new tab, #115). The pictures are phone
 // screenshots in web/media/help/, taken from the invented test characters by tools/help-shots.js.
-framePage('help.html', { title: 'common.pages.help', head: { url: '/help' }, index: true, src: 'src/help.html',
+framePage('help.html', { title: 'common.pages.help', head: { url: '/help', desc: TX('common.pages.helpDescription'), canonical: true }, index: true, src: 'src/help.html',
   back: '<a class="btn login toplogin" id="helpback" href="/">{{common.pages.back}}</a>', scripts: '<script src="/help.js" defer></script>' });
 // ── Web app: the DM screen ─────────────────────────────────────────────────────────────────────────────────
 // /dm (src/dm.html + web/dm.js, shared rolling 1c): the same frame as Privacy & terms. Signed-in only (dm.js
@@ -342,10 +366,63 @@ framePage('404.html', { title: 'common.pages.notFound', back: '', src: 'src/404.
 // /support (src/support.html, #647 point 1, #650): the pledge, then the coffee button and Patreon on the right (primary).
 // While common.support.patreon is empty the Patreon button is a line saying its page opens soon.
 { const pat = /^https:\/\//.test(TX('common.support.patreon')), patLabel = TX('common.supportPage.patreon');   // read either way, so the text counts as used
-  framePage('support.html', { title: 'common.pages.support', head: { url: '/support' }, index: true,
+  framePage('support.html', { title: 'common.pages.support', head: { url: '/support', desc: TX('common.pages.supportDescription'), canonical: true }, index: true,
     main: R('src/support.html').replace(/<!--[\s\S]*?-->\n?/, '').replace('<!--PATREON-->', (pat ? '' : '<p class="muted">{{common.supportPage.soon}}</p>\n    ')
       + '<div class="lostbtns"><a class="btn" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a>'
       + (pat ? ' <a class="btn primary" href="{{attr:common.support.patreon}}" target="_blank" rel="noopener">' + patLabel + '</a>' : '') + '</div>') }); }
+// ── Web app: the plain-text pages (#650, project doc claude/agent-landing-spec.md) ──────────────────────────
+// One source, src/text/agents.json (the text editor's "Plain-text pages"), makes: /agents (plain HTML, no scripts,
+// under 30 KB), /agents.md and /index.md (the same text as markdown), /faq (the questions and how-tos in the site's
+// own frame, with FAQPage data) and /llms.txt. A section's keys pick its shape: h the heading, p1… paragraphs, li1…
+// a list, *Q/*A question and answer, phoneH/dmH a how-to and its numbered steps. The build stops if /agents says
+// anything the source doesn't hold (the facts check below) or grows past 30 KB. Nothing here is addressed to an AI.
+(() => {
+  const t = TEXTS.agents.data, html = k => textErr(() => TEXT.fillOne(TEXTS, 'agents.' + k, 'html', {}, USED));
+  const plain = k => html(k).replace(/<[^>]*>/g, '').replace(/ |&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const link = s => s.replace(/https:\/\/[^\s<]+[^\s<.,)]|[\w.+-]+@dungeontracker\.com/g, u => '<a href="' + (u.includes('@') ? 'mailto:' : '') + u + '">' + u + '</a>');
+  const SITE_URL = 'https://dungeontracker.com', ORDER = ['what', 'who', 'notFit', 'today', 'start', 'compare', 'price', 'privacy', 'howto', 'faq', 'contact'];
+  const STEPS = new Set(['start']);   // numbered lists
+  const keys = (s, re) => Object.keys(t[s]).filter(k => re.test(k));
+  const faqs = keys('faq', /Q$/).map(q => q.slice(0, -1));
+  // each section as [kind, ...] blocks: ['h2', text], ['p', text], ['ul'|'ol', [texts]], ['h3', text]; text keys only
+  const blocks = s => { const b = [['h2', s + '.h']];
+    if (s === 'faq') faqs.forEach(q => b.push(['h3', s + '.' + q + 'Q'], ['p', s + '.' + q + 'A']));
+    else if (s === 'howto') ['phone', 'dm'].forEach(w => b.push(['h3', s + '.' + w + 'H'], ['ol', keys(s, new RegExp('^' + w + '\\d$')).map(k => s + '.' + k)]));
+    else { keys(s, /^p\d$/).forEach(k => b.push(['p', s + '.' + k])); const li = keys(s, /^li\d$/).map(k => s + '.' + k); if (li.length) b.push([STEPS.has(s) ? 'ol' : 'ul', li]); }
+    return b; };
+  const updated = t.page.updated;
+  const faqLd = { '@type': 'FAQPage', mainEntity: faqs.map(q => ({ '@type': 'Question', name: plain('faq.' + q + 'Q'), acceptedAnswer: { '@type': 'Answer', text: plain('faq.' + q + 'A') } })) };
+  // HTML of the given sections (h2/h3 levels shifted by lift: /faq drops the section heading)
+  const body = (secs, skipH2) => secs.flatMap(blocks).filter(([k]) => !(skipH2 && k === 'h2')).map(([k, v]) => k === 'ul' || k === 'ol'
+    ? '<' + k + '>' + v.map(x => '<li>' + link(html(x)) + '</li>').join('') + '</' + k + '>' : '<' + k + '>' + link(html(v)) + '</' + k + '>').join('\n');
+  const md = '# ' + plain('page.title') + '\n\n_' + plain('page.updatedLabel') + ': ' + updated + '_\n\n' + ORDER.flatMap(blocks).map(([k, v]) =>
+    k === 'h2' ? '## ' + plain(v) : k === 'h3' ? '### ' + plain(v) : k === 'p' ? plain(v)
+      : v.map((x, i) => (k === 'ol' ? (i + 1) + '. ' : '- ') + plain(x)).join('\n')).join('\n\n') + '\n\n---\n\n' + H('{{common.footer.fcp}} {{common.footer.fan}}', 'agents.md (tools/build.js)').replace(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g, '[$2]($1)').replace(/\u00a0|&nbsp;/g, ' ').replace(/&amp;/g, '&') + '\n';
+  const page = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<title>' + html('page.title') + '</title><meta name="description" content="' + TX('agents.page.description') + '">'
+    + '<link rel="canonical" href="' + SITE_URL + '/agents"><link rel="alternate" type="text/markdown" href="/agents.md"><link rel="icon" href="/favicon.png?v=7" type="image/png">'
+    + '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=6"><meta name="apple-mobile-web-app-title" content="' + TX('common.app.shortName') + '"><meta name="theme-color" content="#0C141C">'   // the same install tags as every page (install-ua)
+    + '<link rel="stylesheet" href="/fonts/fonts.css">'   // every page with the shared head links it (ownfontstest); no font is drawn, so none downloads
+    + '<style>body{max-width:44rem;margin:0 auto;padding:1.5rem 1rem 3rem;font:1.0625rem/1.55 system-ui,sans-serif;color:#1d1d1f;background:#fff}'
+    + 'h1{font-size:1.6rem;line-height:1.25}h2{margin-top:2rem}h3{font-size:1.05rem;margin:1.25rem 0 .25rem}a{color:#0b57a4}footer{margin-top:2.5rem;font-size:.875rem;color:#555}'
+    + '@media (prefers-color-scheme:dark){body{color:#e9e6e0;background:#111418}a{color:#8cc4ff}footer{color:#aaa}}</style>\n' + appLd() + '</head><body><main>\n'
+    + '<h1>' + html('page.title') + '</h1>\n<p>' + html('page.updatedLabel') + ': <time datetime="' + updated + '">' + updated + '</time></p>\n' + body(ORDER)
+    + '\n</main><footer><p>' + H('{{common.footer.fcp}} {{common.footer.fan}}', 'agents.html (tools/build.js)') + '</p></footer></body></html>\n';
+  // the facts check: every piece of text on /agents is in the source (src/text/agents.json) or the footer notice
+  const corpus = Object.keys(t).filter(s => s !== '_about').flatMap(s => Object.keys(t[s]).map(k => plain(s + '.' + k))).join('\n')
+    + '\n' + plain('page.updatedLabel') + ': ' + updated + '\n' + H('{{common.footer.fcp}} {{common.footer.fan}}', 'agents check').replace(/<[^>]*>/g, '\n').replace(/\u00a0|&nbsp;/g, ' ').replace(/&amp;/g, '&');
+  const strays = page.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]*>/g, '\n').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/ |&nbsp;/g, ' ')
+    .split('\n').map(s => s.trim()).filter(s => s && !corpus.includes(s));
+  if (strays.length) throw new Error('/agents says what src/text/agents.json doesn\'t hold: ' + JSON.stringify(strays.slice(0, 5)));
+  if (Buffer.byteLength(page) > 30000) throw new Error('/agents is ' + Buffer.byteLength(page) + ' bytes: keep it under 30 KB');
+  fs.writeFileSync(out + '/web/agents.html', page);
+  fs.writeFileSync(out + '/web/agents.md', md); fs.writeFileSync(out + '/web/index.md', md);
+  fs.writeFileSync(out + '/web/llms.txt', '# Dungeon Tracker (dungeontracker.com)\n\n> ' + plain('page.description') + '\n\n- [Facts in plain text](' + SITE_URL + '/agents.md)\n- ['
+    + plain('page.faqTitle') + '](' + SITE_URL + '/faq)\n- [Help](' + SITE_URL + '/help)\n');
+  framePage('faq.html', { title: 'agents.page.faqTitle', head: { url: '/faq' }, index: true,
+    main: '<main class="legalmain"><h1 class="pagetitle">{{agents.page.faqTitle}}</h1>\n' + body(['faq'], true).replace(/h3>/g, 'h2>') + '\n<h2>{{agents.howto.h}}</h2>\n' + body(['howto'], true) + '\n</main>',
+    tail: '\n<script type="application/ld+json">' + JSON.stringify(Object.assign({ '@context': 'https://schema.org' }, faqLd)).replace(/</g, '\\u003c') + '</script>\n' });
+})();
 // ── Web app: after a Google / Apple / Discord / Twitch sign-in ──────────────────────────────────────────────────────
 // signed-in.html (src/signed-in.html + web/signed-in.js): where the sign-in pop-up (a new tab on phones) lands, instead of
 // PocketBase's dashboard page behind the password prompt (server/pocketbase-main.go). The 404 page's frame; not indexed.
@@ -499,7 +576,7 @@ function stamp(W) {
     fs.writeFileSync(path.join(W, 'home-anim.js'), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify({ '/three.min.js': map['/three.min.js'], '/home-dice.js': map['/home-dice.js'] }))); }
   // 2. the pages' tags (a file that isn't there stops the build)
   const TAG = /(<(?:script|link)\b[^>]*?\b(?:src|href)=")\/([^"?#]+\.(?:js|css))(?:\?v=[0-9a-f]*)?"/g;
-  for (const page of ['index.html', 'sheet.html', 'legal.html', 'help.html', 'support.html', 'try.html', '404.html', 'signed-in.html', 'dm.html', 'admin.html', 'board.html', 'map.html', 'tablet.html']) { const f = path.join(W, page);
+  for (const page of ['index.html', 'sheet.html', 'legal.html', 'help.html', 'support.html', 'faq.html', 'try.html', '404.html', 'signed-in.html', 'dm.html', 'admin.html', 'board.html', 'map.html', 'tablet.html']) { const f = path.join(W, page);
     fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(TAG, (m, a, rel) => a + '/' + rel + '?v=' + hashOf(rel) + '"')); }
   // 3. the service worker's file list, after checking the shell is complete: each page's tags are in its groups
   const shell = f => (SHELL.find(([, re]) => re.test(f)) || [0])[0];

@@ -49,6 +49,7 @@ const FILES = [
   { collection: 'pages', name: 'landing', path: 'src/text/landing.json', label: 'Front page' },
   { collection: 'pages', name: 'help', path: 'src/text/help.json', label: 'Help page' },
   { collection: 'pages', name: 'legal', path: 'src/text/legal.json', label: 'Privacy & terms page' },
+  { collection: 'pages', name: 'agents', path: 'src/text/agents.json', label: 'Plain-text pages: /agents, /faq, the .md versions' },
   { collection: 'pages', name: 'site', path: 'src/site.json', label: 'Privacy & terms page details' },
   { collection: 'app', name: 'home', path: 'src/text/home.json', label: 'Home page (signed in) and account' },
   { collection: 'app', name: 'common', path: 'src/text/common.json', label: 'Shared: titles, footer, offline, feedback, try-out' },

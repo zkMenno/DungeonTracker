@@ -48,20 +48,22 @@ for p in ['default', 'home', 'help', 'sheet']: req('DELETE', '/api/admin/preview
 
 # ── who may use the routes ──
 s, d = req('GET', '/api/admin/previews', tok=MOD)
-check('a moderator lists the 8 pages with what the build wrote', s == 200 and [p['page'] for p in d['pages']] == ['default', 'home', 'help', 'dm', 'legal', 'try', 'map', 'sheet'] and d['pages'][1]['built']['title'])
+check('a moderator lists the 9 pages with what the build wrote', s == 200 and [p['page'] for p in d['pages']] == ['default', 'home', 'help', 'dm', 'legal', 'support', 'try', 'map', 'sheet'] and d['pages'][1]['built']['title'])
 for who, t in [('signed out', None), ('a player', PLAYER), ('staff without the app set up', NEW)]:
     check(who + ' gets 404 (list, save, reset)', req('GET', '/api/admin/previews', tok=t)[0] == 404 and form('/api/admin/previews/home', t, {'title': 'x'})[0] == 404 and req('DELETE', '/api/admin/previews/home', tok=t)[0] == 404)
 check('an unknown page is 404', form('/api/admin/previews/admin', ADM, {'title': 'x'})[0] == 404)
 
 # ── built tags before any setting ──
 s, t0, page0 = tags('/help.html')
-check('without settings help.html keeps its built tags', s == 200 and t0.get('og:title') and t0.get('og:image', '').endswith('/media/share.png'))
+check('without settings help.html keeps its built tags', s == 200 and t0.get('og:title') and re.search(r'/media/share\.png\?v=[0-9a-f]{10}$', t0.get('og:image', '')) and t0.get('twitter:title') == t0.get('og:title') and t0.get('twitter:image') == t0.get('og:image'))
+s, ts, _ = tags('/support')
+check('/support has its own built title and description', s == 200 and ts.get('og:title') == 'Support - Dungeon Tracker' and ts.get('description') != t0.get('description'))
 
 # ── saving ──
 s, d = form('/api/admin/previews/help', MOD, {'title': 'Help me, Dungeon Tracker', 'description': 'All the answers', 'alt': 'A map'})
 check('a moderator saves help’s title and description', s == 200 and d['title'] == 'Help me, Dungeon Tracker')
 s, t, _ = tags('/help.html')
-check('help.html carries them at once, the built picture kept', t.get('og:title') == 'Help me, Dungeon Tracker' and t.get('og:description') == 'All the answers' and t.get('description') == 'All the answers' and t.get('og:image', '').endswith('/media/share.png'))
+check('help.html carries them at once, the built picture kept', t.get('og:title') == 'Help me, Dungeon Tracker' and t.get('og:description') == 'All the answers' and t.get('description') == 'All the answers' and t.get('twitter:title') == 'Help me, Dungeon Tracker' and re.search(r'/media/share\.png\?v=[0-9a-f]{10}$', t.get('og:image', '')))
 check('addresses use the host asked for', t.get('og:url', '').startswith(B))
 s, d = form('/api/admin/previews/default', ADM, {'description': 'Default words'}, png(500, 900))
 check('the default with a tall picture', s == 200 and d['image'].startswith('/og-image/default-'))

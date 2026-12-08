@@ -26,6 +26,8 @@ const SHOTS = [
   ['help', '/help.html'],
   ['helpsearch', '/help.html', p => p.fill('#helpq', 'verify')],
   ['legal', '/legal.html'],
+  ['faq', '/faq.html'],
+  ['agents', '/agents.html'],                  // the plain-text pages (#650)
   ['404', '/no-such-page'],
   ['signedin', '/signed-in.html'],              // after a Google / Apple / Discord / Twitch sign-in (a tab that stays open)
   ['signinfailed', '/signed-in.html?failed=1'],

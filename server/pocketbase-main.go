@@ -96,6 +96,10 @@ func contentHash(fsys fs.FS, name string) string {
 // else (no .br, a browser without brotli, a Range request) is served as before. Speed review, 8 Nov 2026.
 var mimeExtra = map[string]string{".webmanifest": "application/manifest+json", ".json": "application/json", ".svg": "image/svg+xml"}
 
+// .md: the plain-text pages /agents.md and /index.md (#650). Registered with Go's own table, not mimeExtra, because
+// .md files get no brotli copy and so take the plain file path; Go knows no .md and the live image has no mime.types.
+func init() { _ = mime.AddExtensionType(".md", "text/markdown; charset=utf-8") }
+
 // acceptsBrotli: the Accept-Encoding header lists br (without q=0).
 func acceptsBrotli(h string) bool {
 	for _, part := range strings.Split(h, ",") {
