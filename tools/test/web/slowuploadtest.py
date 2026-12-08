@@ -70,7 +70,8 @@ req('PATCH', '/api/settings', {'rateLimits': req('GET', '/api/settings', tok=SU)
 td = user('slowup' + R)
 s, m = req('POST', '/api/tables', {'name': 'Slow upload test', 'dm': True}, td); T = m['table']['id']
 s, _ = req('POST', '/api/foes/types', {'put': [{'id': 'gob1', 'name': 'Goblin', 'ac': 15, 'hp': 7, 'ib': 2, 'atk': [], 'u': 1000}]}, td)
-NPC = (req('POST', '/api/npcs', {'name': 'Slow upload NPC'}, td)[1].get('npc') or {}).get('id', 'none')   # an NPC's picture (#693)
+NPCR = req('POST', '/api/npcs', {'name': 'Slow upload NPC'}, td)[1].get('npc') or {}   # an NPC's picture (#693), sent with the updated it read
+NPC = NPCR.get('id', 'none') + '?updated=' + urllib.parse.quote(NPCR.get('updated', ''))
 sid, ta = staff('slowupart' + R)
 sp, pack = req('POST', '/api/admin/art/packs', {'name': 'Slow upload ' + R, 'slug': 'slowup' + R}, ta)   # its own pack: arttest counts the base pack's
 pack = (pack.get('item') or pack) if isinstance(pack, dict) else {}
