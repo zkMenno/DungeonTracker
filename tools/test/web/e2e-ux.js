@@ -1,7 +1,7 @@
 // The UX review's fixes (8 Nov 2026), so they stay fixed: small phones (320 px) without sideways scrolling or a
 // squeezed character row, 44 px header buttons that never wrap, the ✓ of a theme's OK button never alone on a line,
 // the front page's try-out link in the hero, its question for DMs, the DM feature card and the "need a D&D Beyond
-// character" question, My characters first on the home page, no maker's name in the footer, and the DM
+// character" question, My characters first on the home page, Menno named in the footer and nowhere else (#686), and the DM
 // screen asking before it takes a player off, makes a new table code or clears a running fight's turn order.
 // Run: node tools/test/web/e2e-ux.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
@@ -32,7 +32,17 @@ const B = watch.B;
   ok('a question says you need a D&D Beyond character, with the sample characters as the way to look first', await f.evaluate(() => [...document.querySelectorAll('.faqlist details')].some(d => /need a D&D\sBeyond\scharacter/.test(d.querySelector('summary').textContent) && !!d.querySelector('a[href="#try"]'))));
   ok('…and the FAQ structured data has it too', await f.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].some(s => /need a D&D\sBeyond\scharacter/.test(s.textContent))));
   ok('How it works, step II says where the link comes from', /address from the browser/.test(await f.textContent('.how .steps')));
-  ok('the footer names no person', !/Menno/.test(await f.textContent('footer')));
+  // #686 (Menno, 8 Dec): the footer's "Made with 🎲 by Menno" and its links name him; no other place does.
+  const nameOutsideFooter = p => p.evaluate(() => { const c = document.body.cloneNode(true);
+    c.querySelectorAll('footer, script, style, noscript, template').forEach(x => x.remove());
+    return [c.textContent, document.title, ...[...document.querySelectorAll('body [aria-label], body [title], body img[alt]')]
+      .filter(x => !x.closest('footer')).map(x => [x.getAttribute('aria-label'), x.title, x.alt].join(' '))].join(' ').match(/.{0,40}Menno.{0,40}/g); });
+  ok('the footer says “Made with 🎲 by Menno”', /Made with 🎲 by Menno/.test(await f.textContent('footer')), await f.textContent('footer'));
+  for (const path of ['/', '/help', '/legal']) {
+    if (path !== '/') await f.goto(B + path, { waitUntil: 'networkidle' });
+    const hit = await nameOutsideFooter(f);
+    ok('no place but the footer names Menno (' + path + ')', !hit, hit);
+  }
 
   // ── Try-out sheet at 320 px: the HP drawer's OK keeps its ✓ on the same line ──
   await f.goto(B + '/try.html?c=brute', { waitUntil: 'networkidle' }); await f.waitForSelector('#vitals');
