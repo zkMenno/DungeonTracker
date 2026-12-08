@@ -79,7 +79,15 @@ body.dm .bcover.lift{opacity:.6}
 .bmap{display:block;max-width:none;max-height:none;-webkit-user-drag:none;user-select:none;pointer-events:none}
 body.mode-maps .bmap{pointer-events:auto;cursor:move}
 .bmap.hid{opacity:.45}
+.bmap:not([src]){background:rgba(127,127,127,.18)}   /* a far map whose picture isn't fetched yet (#692): its place shows */
 .bmap.sel{outline:3px solid var(--brass);outline-offset:-3px}
+/* Line up (#690): the map half see-through over the grid and the maps under it; a round handle on its corner scales it
+   (44 px on screen at any zoom: --iz, as the covers' handles) */
+.bmap.lineup{opacity:.5}
+.bmhandle{position:absolute;left:0;top:0;transform-origin:0 0;z-index:100;pointer-events:auto;touch-action:none;cursor:nwse-resize;width:calc(44px * var(--iz,1));height:calc(44px * var(--iz,1));margin:calc(-22px * var(--iz,1))}
+.bmhandle::after{content:"";position:absolute;inset:calc(12px * var(--iz,1));border-radius:50%;background:var(--surface);box-shadow:0 0 0 calc(2px * var(--iz,1)) var(--brass);transition:transform var(--t-press) var(--ease-out)}
+@media (hover:hover) and (pointer:fine){.bmhandle:hover::after{transform:scale(1.15)}}
+.bmhandle:active::after{transform:scale(.9)}
 body.mode-grid .bgrid{background-color:var(--brass)}
 
 /* ── Tokens: round portraits, a 3 px ring in the player's colour (enemies red), HP bar, conditions ────── */
@@ -265,6 +273,14 @@ button.chip::before,#bpop .btn.small::before{content:"";position:absolute;left:0
 .bmlist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .bmrow{border:1px solid var(--line);border-radius:12px;padding:8px}
 .bground .bskb img{width:100%;height:48px;object-fit:cover;border-radius:8px}   /* the Ground tiles (#538 job 5): a swatch, not an icon */
+.bmlib{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}   /* the battle map library (#662): a picture big enough to judge a map by */
+.bmlib .bskb{align-content:start}
+.bmlib .bskb img{width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;border-radius:8px;background:var(--line)}
+.bphead .btn.small{flex:none}
+.bmlrow{align-items:center;padding:2px 0 4px;margin:0}   /* one sideways row per filter group (#662 C), its name first */
+.bmlg{flex:none;min-width:4.5em}
+#bmlf{margin:6px 0 4px}
+.bmlcount{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin:2px 0 6px;font-variant-numeric:tabular-nums}
 .bmrow.sel{border-color:var(--brass)}
 .bmpick{font:inherit;font-weight:700;background:none;border:0;color:var(--ink);padding:8px 0;cursor:pointer;text-align:left;min-height:44px}
 .bfail{max-width:420px;margin:20vh auto 0;padding:20px;background:var(--surface);border-radius:16px;box-shadow:0 0 0 1px var(--line);text-align:center}

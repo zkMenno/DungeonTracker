@@ -139,5 +139,7 @@
   "cm": "a size in centimetres, like 2.54",
   "deg": "an angle in degrees: 0, 90, 180 or 270",
   "h": "a height in metres, like 4.5",
-  "form": "the name of an item's beast form, e.g. “Wolf form” (item effects, #627)"
+  "form": "the name of an item's beast form, e.g. “Wolf form” (item effects, #627)",
+  "across": "how many squares wide, like 20",
+  "down": "how many squares tall, like 20"
 }
