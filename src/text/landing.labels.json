@@ -94,10 +94,12 @@
       "Pick your dice",
       "The dice section."
     ],
-    "theme": "Dice set name line: the word before the theme (“… · Theme: Pirate · Gems”)",
+    "selected": "Dice set name line: before the chosen set's name (“Selected dice set: Infernal Gallows (theme: Avernus)”)",
+    "theme": "A dice set's tooltip: the word before the theme (“Theme: Pirate, Gems”)",
+    "themeIn": "Dice set name line: the word before the theme, in the brackets (“(theme: Avernus)”)",
     "title": "Dice: heading",
-    "textBefore": "Dice: text before the number of sets",
-    "textAfter": "Dice: text after the number of sets",
+    "textBefore": "Dice: text before the number of sets per theme",
+    "textAfter": "Dice: text after the number of sets per theme",
     "tapHint": "Dice: the line under it",
     "setsLabel": "Dice: the row of sets, for screen readers"
   },

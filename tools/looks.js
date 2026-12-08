@@ -95,7 +95,9 @@ function skinsCss(looks){
   const SK = looks.filter(l => !l.base);
   const css = ['/* ============================================================================\n   SKINS — the extra looks players pick in ☰ → Theme (web app only; web/sw-register.js sets <html data-skin="…">).\n   Each skin swaps the theme tokens (same names as src/theme.css) for light and dark, the title fonts, the line under\n   the header, the roll-card texture and which floating theme symbols show. Pirate is src/theme.css itself (no data-skin).\n   Built by tools/looks.js from src/looks/: edit the looks there.\n   ============================================================================ */'];
   // Per look: light tokens + fonts, dark tokens (system dark mode unless the player chose light, or the player chose
-  // dark), the grid background on every page but the front page, and the header line.
+  // dark), the grid background on every page but the front page and the site pages that share its plain background
+  // (Help, Privacy & terms, Support: H13-10, Menno 8 Dec; NOGRID), and the header line.
+  const NOGRID = ':not(.front):not(:has(main.legalmain,main.supportmain))';
   for (const s of SK) {
     const sel = ':root[data-skin="' + s.key + '"]', f = s.fonts;
     const ft = ['--f-pirate:' + f.title, f.display ? '--f-display:' + f.display : '', f.body ? '--f-body:' + f.body : ''].filter(Boolean).join(';');
@@ -103,11 +105,11 @@ function skinsCss(looks){
     css.push(sel + '{' + toks(s.light, false) + ';' + ft + '}');
     css.push('@media (prefers-color-scheme: dark){' + sel + ':not([data-theme="light"]){' + toks(s.dark, true) + '}}');
     css.push(sel + '[data-theme="dark"]{' + toks(s.dark, true) + '}');
-    css.push(sel + ' body:not(.front){background:' + GRID + '}');
+    css.push(sel + ' body' + NOGRID + '{background:' + GRID + '}');
     if (s.line) { const m = svg(s.line); css.push(sel + ' .top::after{-webkit-mask:' + m + ' repeat-x center/24px 8px;mask:' + m + ' repeat-x center/24px 8px}'); }
   }
   // pirate: the same quiet grid instead of the big compass rose
-  css.push(':root:not([data-skin]) body:not(.front){background:' + GRID + '}');
+  css.push(':root:not([data-skin]) body' + NOGRID + '{background:' + GRID + '}');
   // small theme symbols float with the background dice: only the current look's set shows (src/bgdice.html)
   css.push('.bdg{display:none}');
   css.push(':root:not([data-skin]) .bdg-pirate,' + looks.map(l => ':root[data-skin="' + l.key + '"] .bdg-' + l.key).join(',') + '{display:block}');

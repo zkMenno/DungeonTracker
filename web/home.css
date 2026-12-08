@@ -245,7 +245,8 @@ video:focus-visible{outline:2px solid #F2E2B8;outline-offset:2px}
 .btn.wide{width:100%}
 /* ── Front page: hero, features, how it works, trust line ──────────────────────────────────────────────── */
 /* the glow covers the whole window width, not just the text column */
-body.front{background:
+/* Help, Privacy & terms and Support share the front page's plain background: no sea-chart grid (H13-10, Menno 8 Dec) */
+body.front,body:has(main.legalmain),body:has(main.supportmain){background:
     radial-gradient(ellipse 70% 45% at 75% 8%,color-mix(in srgb,var(--brass) 16%,transparent),transparent 70%),
     radial-gradient(ellipse 60% 40% at 10% 0%,color-mix(in srgb,var(--sea) 14%,transparent),transparent 70%),
     var(--bg);overflow-x:clip}
@@ -865,7 +866,14 @@ body > #msg.bad::before{top:9px}
 /* #198 items 5 and 6 (Menno, 17 Nov): the top bar's logo lines up with Help's wider column, and the bar of search and
    topics is flush with the column on wide screens. Its background is always solid (Menno, 1 Dec: section text showed
    through it once it stuck before you were "reading"). */
-body:has(main.legalmain) > .top{max-width:1320px;box-sizing:border-box}
+/* Help, Privacy & terms and Support: the front page's width (1080 px), so the logo sits in the same spot on all four
+   (H13-10, Menno 8 Dec; they were 1320, 1320 and 760). Help's and Privacy & terms' side menu and sections sit in one
+   framed panel, like the account pages' cards. */
+body:has(main.legalmain) > .top,body:has(main.supportmain) > .top{max-width:1112px;box-sizing:border-box;padding-left:16px;padding-right:16px}   /* (1080 + its padding: the front page's .top is content-box) */
+main.legalmain,main.legalmain.helpmain{max-width:1112px}
+body:has(main.legalmain) .foot,body:has(main.supportmain) .foot{max-width:1080px}
+.helplayout,.legallayout{padding:24px;border:1px solid color-mix(in srgb,var(--brass) 35%,var(--line));border-radius:24px;background:color-mix(in srgb,var(--surface) 88%,transparent)}
+@media (max-width:640px){ .helplayout,.legallayout{padding:0;border:0;background:none} }   /* (phones: the cards inside already frame it; a second frame only costs width) */
 body:has(main.legalmain) .foot{max-width:1288px}
 /* the text itself keeps a readable line (about 80 letters); pictures sit beside it */
 .legalmain .card p,.legalmain .card li,.legalmain .card h3,.legalmain .card h4{max-width:80ch}

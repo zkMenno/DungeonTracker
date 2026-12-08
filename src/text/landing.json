@@ -62,10 +62,12 @@
     "dmText": "Live party rolls, automatic turn order and SRD monsters for the DM."
   },
   "dice": {
+    "selected": "Selected dice set:",
     "theme": "Theme:",
+    "themeIn": "theme:",
     "title": "Pick your dice",
-    "textBefore": "Roll attacks and checks with real-looking 3D dice. Every theme has its own sets,",
-    "textAfter": "in all, in metal, wood, stone, glass, gems and elemental styles. Here are eight to try, one in every colour.",
+    "textBefore": "Roll attacks and checks with real-looking 3D dice. Each of the eight themes brings",
+    "textAfter": "sets of its own, in metal, wood, stone, glass, gems and elemental styles.",
     "tapHint": "<b>Tap a set</b> or the waiting dice, then throw them yourself.",
     "setsLabel": "Dice sets"
   },

@@ -100,8 +100,9 @@
   grid-template-columns:1fr;gap:16px}
 .dice-text h2{font-family:var(--f-display);margin:0 0 12px}
 .dice-text p:last-child{margin:0;color:var(--muted)}
-.setname{min-height:1.5em;line-height:1.4;margin:16px 0 0}
-.setname b{font-family:var(--f-display);margin-right:4px;font-size:1.25rem}
+.setname{min-height:1.5em;line-height:1.4;margin:16px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* one line, cut with … (H13-12) */
+.dicebox,.tray{min-width:0}   /* (the one-line name may not widen the tray past the screen) */
+.setname b{font-family:var(--f-display);font-size:1.25rem}
 .setname span{color:var(--muted)}
 @media (max-width:860px){
 .dicebox{grid-template-columns:1fr;gap:16px;padding:28px 20px 24px;margin:0 0 64px}
@@ -113,7 +114,8 @@
 @media (max-width:340px){
 .srow{grid-template-columns:repeat(2,72px)}
 }
-.dice-text p{margin:0 0 4px}
+.dice-text p{margin:0 0 4px;max-width:62ch}   /* (a reading width: the lede no longer runs the box's full width, H13-13) */
+.dice-text p:last-child:not(:first-of-type){margin-top:20px}   /* (Tap a set … stands apart from the lede, H13-13) */
 .dice-text p b{color:var(--brass)}
 /* ── Background dice: d4 … d20 outlines tumbling behind the page (src/bgdice.html, .bgdice) ────────────── */
 html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.grabbing-die *{cursor:grabbing!important;user-select:none!important}
@@ -294,7 +296,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .howgrid .clip{width:min(300px,86vw);margin:0 auto}
 }
 .howgrid .steps{margin:0}
-.howcta{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:28px 4px 0}
+.howcta{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:48px 4px 0}   /* (more room above the button, H13-14, Menno 8 Dec; was 28 px) */
 @media (max-width:520px){
 .howcta{flex-direction:column;align-items:stretch;text-align:center}
 }
@@ -337,6 +339,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 /* one sentence per line (web/home-anim.js splits them into .tl), a little air between them */
 .tagline-text .tl{display:block}
 .tagline-text .tl + .tl{margin-top:.15em}
+.tagline-text .tl:last-child:not(:first-child){margin-top:.6em}   /* the punchline stands apart from the two lines before it (H13-11, Menno 8 Dec) */
 .tagline-text .tw{white-space:nowrap}
 .typing .tagline-text .tc{opacity:0} .typing .tagline-text .tc.on{opacity:1}
 .typing .tagline-text .tc.cur{position:relative}
