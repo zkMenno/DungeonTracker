@@ -79,6 +79,7 @@ body.dm .bcover.lift{opacity:.6}
 .bmap{display:block;max-width:none;max-height:none;-webkit-user-drag:none;user-select:none;pointer-events:none}
 body.mode-maps .bmap{pointer-events:auto;cursor:move}
 .bmap.hid{opacity:.45}
+.bmap:not([src]){background:rgba(127,127,127,.18)}   /* a far map whose picture isn't fetched yet (#692): its place shows */
 .bmap.sel{outline:3px solid var(--brass);outline-offset:-3px}
 /* Line up (#690): the map half see-through over the grid and the maps under it; a round handle on its corner scales it
    (44 px on screen at any zoom: --iz, as the covers' handles) */
