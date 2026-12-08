@@ -73,9 +73,10 @@ const B = watch.B;
   const handout = await form('board_handouts', { table: table.id, dm: uid, kind: 'image', title: 'Export handout', w: 10, h: 10 }, [['file', jpgBuf, 'image/jpeg', 'h.jpg']]);
   const bmap = await form('board_maps', { board: board.id, w: 100, h: 100, x: 0, y: 0, scale: 1, order: 0 }, [['file', jpgBuf, 'image/jpeg', 'b.jpg']]);
   const cpic = await form('table_pics', { table: table.id, by: uid, bytes: 100 }, [['file', jpgBuf, 'image/jpeg', 'c.jpg']]);   // the campaign picture (#536)
+  const npc = await form('npcs', { owner: uid, name: 'Export NPC', notes: 'Export NPC notes', bytes: 100 }, [['pic', png, 'image/png', 'n.png']]);   // an NPC with its picture (#693)
   const otherJournal = await api('POST', '/api/collections/dm_journal/records', { table: table.id, dm: other.id, text: 'Someone else’s journal' });
-  ok('set-up: the DM\'s journal, scene, undo copy, sticker, handout and board map', [board, journal, scene, undo, sticker, handout, bmap, cpic, otherJournal].every(x => x._status === 200),
-    [board, journal, scene, undo, sticker, handout, bmap, cpic, otherJournal].map(x => x._status + ' ' + (x.message || '')));
+  ok('set-up: the DM\'s journal, scene, undo copy, sticker, handout and board map', [board, journal, scene, undo, sticker, handout, bmap, cpic, npc, otherJournal].every(x => x._status === 200),
+    [board, journal, scene, undo, sticker, handout, bmap, cpic, npc, otherJournal].map(x => x._status + ' ' + (x.message || '')));
   // Download my data.
   await p.goto(B + '/'); await p.click('[data-hometab=data]'); await p.waitForSelector('#export');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#export')]);
@@ -99,6 +100,8 @@ const B = watch.B;
     (data.boardMaps || []).map(x => [x.id, (x.pictures || []).map(y => String(y).length)]));
   ok('…the campaign picture it put up, as a JPEG (#536)', (data.campaignPictures || []).some(x => x.id === cpic.id && (x.pictures || []).length === 1 && /^data:image\/jpeg;base64,.{100}/.test(x.pictures[0])),
     (data.campaignPictures || []).map(x => [x.id, (x.pictures || []).map(y => String(y).slice(0, 30))]));
+  ok('…the NPC with its notes and its picture, as a PNG (#693)', (data.npcs || []).some(x => x.id === npc.id && x.notes === 'Export NPC notes' && (x.pictures || []).length === 1 && /^data:image\/png;base64,/.test(x.pictures[0]) && !('bytes' in x)),
+    (data.npcs || []).map(x => [x.id, x.notes, (x.pictures || []).map(y => String(y).slice(0, 30))]));
   ok('…and not another account\'s journal', !js.includes('Someone else’s journal'));
   // the file route serves only the account's own files: the other account gets a 404 for the DM's map
   const otherTok = (await (await fetch(B + '/api/collections/users/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identity: 'exporter-other@example.test', password: 'Passw0rd-other' }) })).json()).token;

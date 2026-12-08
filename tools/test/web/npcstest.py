@@ -23,6 +23,8 @@ from _http import B, _su, user, check, all_ok   # the shared test helpers (#534)
 import _http
 ADDR = '10.252.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address for the per-address limits
 req = functools.partial(_http.req, xff=ADDR)
+STORE = os.path.join(os.environ.get('PB_WORK', '/home/claude/pbtest'), 'pb_data', 'storage')   # the test server's files (tools/devserver.sh)
+on_disk = lambda cid, rid, name: bool(name) and os.path.exists(os.path.join(STORE, cid, rid, name))
 SU = _su()
 R = uuid.uuid4().hex[:6]
 MB = 1024 * 1024
@@ -93,7 +95,7 @@ check('1 a save on an older updated (another tab saved since): 409, nothing writ
 s, r = save(td, dict(N2, notes='No updated', updated=None)); check('1 a change without updated: 400', s == 400, [s, r])
 s, r = save(td, {'name': 'Short-lived'}); s2, _ = req('DELETE', '/api/npcs/' + r.get('npc', {}).get('id', 'x'), tok=td)
 check('1 the DM deletes an NPC', s == 200 and s2 == 200 and len(listed(td)[1]['npcs']) == 2, [s, s2])
-NID = N.get('id', 'x')
+NID = N.get('id', 'x'); CID = N.get('collectionId', 'x')
 
 # ── 5 Uploads ─────────────────────────────────────────────────────────────────────────────────────────
 s, r = up(NID, DISC, td); P = r.get('pic', '') if s == 200 else ''
@@ -160,11 +162,12 @@ check('2 after all that, the NPC is unchanged and still has its picture', cur().
 
 # ── 6 Storage ─────────────────────────────────────────────────────────────────────────────────────────
 used = lambda: req('POST', '/api/board/handout', {'table': T, 'op': 'info'}, td)[1].get('used')
+check('6 the picture is on the server\'s disk (so the checks below can see it go)', on_disk(CID, NID, P), [STORE, CID, NID, P])
 u1 = used(); check('6 the stored picture counts toward the DM\'s storage', u1 == len(img), [u1, len(img)])
 s, r = req('DELETE', '/api/board/map/npcpic/' + NID, tok=td)
 check('6 removing the picture: {ok, updated}, the pic gone', s == 200 and r.get('ok') and r.get('updated') and cur().get('pic') == '', [s, r])
 check('6 …and the storage drops back', used() == 0, used())
-s, _ = raw('/api/files/npcs/%s/%s?token=%s' % (NID, P, ftok(td))); check('6 …the old file is gone', s == 404, s)
+P0 = P; s, _ = raw('/api/files/npcs/%s/%s?token=%s' % (NID, P, ftok(td))); check('6 …the old file is gone, from the disk too', s == 404 and bool(P0) and on_disk(CID, NID, P0) is False, [s, on_disk(CID, NID, P0)])
 s, r = req('DELETE', '/api/board/map/npcpic/' + NID, tok=td); check('6 removing it again: fine', s == 200, s)
 s, F = req('POST', '/api/collections/npcs/records', {'owner': idd, 'name': 'Heavy', 'bytes': 200 * MB - 1000}, SU)
 s, r = up(NID, DISC, td); check('6 an NPC picture that would pass the 200 MB (other NPCs\' pictures count): 400 with the quota text', s == 400 and 'storage' in json.dumps(r), [s, r])
@@ -186,7 +189,7 @@ s, d = req('GET', '/api/account/dm-data', tok=t2); check('7 another DM\'s dm-dat
 # ── 8 The account's delete ────────────────────────────────────────────────────────────────────────────
 s, _ = req('DELETE', '/api/collections/users/records/' + idd, tok=SU); check('(the DM\'s account is deleted, by the superuser)', s == 204, s)
 s, r = req('GET', '/api/collections/npcs/records?filter=' + q("owner='%s'" % idd), tok=SU); check('8 the DM\'s NPCs are gone', s == 200 and r.get('items') == [], [s, r])
-s, _ = raw('/api/files/npcs/%s/%s?token=%s' % (NID, P, ftok(SU))); check('8 …and the picture file 404', s == 404, s)
+s, _ = raw('/api/files/npcs/%s/%s?token=%s' % (NID, P, ftok(SU))); check('8 …and the picture file 404, gone from the disk too', s == 404 and bool(P) and on_disk(CID, NID, P) is False, [s, on_disk(CID, NID, P)])
 for i in (ip, ic, i2):
     req('DELETE', '/api/collections/users/records/' + i, tok=SU)
 sys.exit(0 if all_ok() else 1)
