@@ -418,5 +418,9 @@
   // a new fight: the enemies stay, but none has rolled initiative yet (dm.js calls this when New fight starts)
   const newFight = () => { ensure(); S.fight.init = Object.create(null); saveFight(); H.repaint(); };
   /*__PARTS__*/   // tools/build.js puts the parts here (fight, book, bestiary, taps), inside this same function
-  window.DMFoes = { addNpc, init: hooks => { H = hooks; SY = makeSync(); bind(H.root); SY.start(); return { card, alive: aliveRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, seek: () => SY.seek(), escape: () => escapeKey() }; } };
+  // for the NPC profile (web/dm-npcs.js, #694): the fight add, the picture's upload steps, a role's drawing, and the
+  // stat blocks it may link (My enemies by id; the book's monsters of the edition the book card shows)
+  const types = () => (ensure(), S.lib.map(t => ({ id: t.id, name: t.name })));
+  const book = async () => { ensure(); const ed = S.book.ed; await loadBook(ed); const D = S.book.data[ed]; return { ed, list: D ? D.m.map(m => ({ i: m.i, n: m.n })) : null }; };
+  window.DMFoes = { addNpc, framedPic, look: lookSvg, types, book, init: hooks => { H = hooks; SY = makeSync(); bind(H.root); SY.start(); return { card, alive: aliveRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, seek: () => SY.seek(), escape: () => escapeKey() }; } };
 })();

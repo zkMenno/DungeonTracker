@@ -69,7 +69,7 @@
     const n = deployType(tid, B.n);
     if (n) B.msg = '{{plain:home.dm.foes.bookAdded n=' + n + ' name=' + ty.name + '}}';
   }
-  // A named NPC into this table's fight (#694; web/dm-npcs.js): npc = {name, role, sp, age, foe}, foe its linked type,
+  // A named NPC into this table's fight (#694; web/dm-npcs.js): npc = {name, role, sp, age, foe, sz, ti}, foe its linked type,
   // an own My-enemies id or "book:<2014|2024>:<slug>". Only the fight changes, as fromBook(…, true): never My enemies.
   // The fight's type for the NPC (same name and source) is reused, so a second add makes "Bram 1" and "Bram 2".
   // Returns {n: copies added (0 or 1), msg: the line to show, '' with no table}.
@@ -84,7 +84,11 @@
       const m = D.m.find(e => e.i === bk[2]); base = m && typeFromBook(m, bk[1]);
     } else base = S.lib.find(t => t.id === npc.foe);
     if (!base) return { n: 0, msg: '{{plain:home.dm.npcs.gone}}' };
-    const ty = cleanType(Object.assign({}, base, own, { id: newId() })), same = t => t.src === ty.src && t.name === ty.name;
+    // its token size (sz 1–4, ti: Tiny; #693): the board reads a copy's size from the size word that starts its kind
+    // (web/board.js place()), so that word is swapped and the rest of the kind kept; 0 keeps the stat block's own
+    const W = [0, npc.ti ? 'Tiny' : 'Medium', 'Large', 'Huge', 'Gargantuan'][+npc.sz || 0];
+    if (W) own.kind = (W + ' ' + String(base.kind || '').replace(/^\s*(tiny|small|medium|large|huge|gargantuan)\b/i, '')).replace(/\s+/g, ' ').trim();
+    const ty = cleanType(Object.assign({}, base, own, { id: newId() })), same = t => t.src === ty.src && t.name === ty.name && t.kind === ty.kind;
     const f = S.fight; let tid = Object.keys(f.types).find(t => same(f.types[t]));
     if (!tid) { if (Object.keys(f.types).length >= MAX_LIB) return { n: 0, msg: '{{plain:home.dm.foes.full}}' }; tid = ty.id; f.types[tid] = ty; }
     const n = deployType(tid, 1); H.repaint();

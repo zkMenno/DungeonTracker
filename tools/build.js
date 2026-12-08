@@ -296,7 +296,7 @@ framePage('help.html', { title: 'common.pages.help', head: { url: '/help' }, ind
 // /dm (src/dm.html + web/dm.js, shared rolling 1c): the same frame as Privacy & terms. Signed-in only (dm.js
 // sends anyone else to sign in); not indexed.
 framePage('dm.html', { title: 'home.dm.title', head: { url: '/dm' }, css: ['dm.css', 'board-roles.css'], src: 'src/dm.html',
-  scripts: '<script src="/pocketbase.umd.js"></script>\n<script src="/foe-icons.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm-journal.js"></script>\n<script src="/dm-campimg.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n' });
+  scripts: '<script src="/pocketbase.umd.js"></script>\n<script src="/foe-icons.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm-journal.js"></script>\n<script src="/dm-campimg.js"></script>\n<script src="/dm-npcs.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n' });
 // ── Web app: joining a table by its Join QR or code (#287) ─────────────────────────────────────────────────
 // /map, /map?code=<code> and /map/<code> (server/pocketbase-main.go serves this page there): one box for the table
 // code, then the character picker (web/map.js; texts: src/text/server.json → join.*). Signed out it goes through the
@@ -488,7 +488,7 @@ function stamp(W) {
     if (fs.statSync(path.join(W, rel)).isDirectory()) walk(rel); else files.push(rel); });
   walk(''); files.sort();
   // 1. the map of script-loaded files
-  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|npc-roles\.json|spell-areas\.json|(?:monster|npc|item)-icons\/index\.json|board-fx\.(?:js|css)|board-art\.js|board-walls\.(?:js|css)|bg-remove\.(?:js|css)|token-icons\.svg|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js|home-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
+  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|npc-roles\.json|spell-areas\.json|(?:monster|npc|item)-icons\/index\.json|board-fx\.(?:js|css)|board-art\.js|board-walls\.(?:js|css)|bg-remove\.(?:js|css)|token-frame\.js|token-icons\.svg|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js|home-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
   const map = {}; files.filter(f => DYNAMIC.test(f)).forEach(f => { map['/' + f] = hashOf(f); });
   for (const f of ['sheet-boot.js', 'try-boot.js', 'feedback.js', 'icons.js', 'dm-foes.js', 'dm-3d.js', 'board.js', 'foe-icons.js']) { const src = fs.readFileSync(path.join(W, f), 'utf8');
     if (!MARK.test(src)) throw new Error(f + ': the ASSET_V marker is missing (tools/build.js fills in the map after it)');
