@@ -423,6 +423,9 @@ The code is © Menno ([github.com/zkMenno](https://github.com/zkMenno)), license
 Forks must run under their own name: the licence covers the code, not the name "Dungeon Tracker". Not taking pull requests for now.
 
 **Not covered by the AGPL (third-party parts and other rights):**
-- **Brand & artwork:** the name and logo "Dungeon Tracker", and the artwork in `web/media/` and `data/art/` (all rights reserved; token icons from `game-icons.net` are CC BY 3.0, credited on the legal page).
+- the map tokens and item pictures in `web/art/` and `web/item-art/`, the battle maps in `data/art/maps/`, and the images on the `art/…` branches: CC BY-NC 4.0 (reuse allowed, not for money; credit line and details in `ASSETS-LICENSE`). Copies taken before [DATE IT LANDS] stay under the AGPL v3, as `ASSETS-LICENSE` explains;
+- the name and logo "Dungeon Tracker", and the artwork in `web/media/` and the rest of `data/art/` (all rights reserved; the token icons from game-icons.net are CC BY 3.0, credited on the legal page);
 - **Rules text:** `data/items.json`, `data/monsters-*.json` (credited on the legal page), and the Grow tab's class data (`GROW_SRD`, `GROW_SPELLS` in `src/engine/11b-grow.js`: other classes' level 1 summarised, hit dice, multiclass prerequisites and proficiencies, and 2024 cantrip and prepared-spell counts) come from the **System Reference Document 5.1 and 5.2** by Wizards of the Coast LLC, used under **CC-BY-4.0**. Dungeon Tracker is an unofficial fan project, not affiliated with Wizards of the Coast or D&D Beyond.
 - **Fonts:** `web/fonts/` (27 families from Google Fonts, used on sheets, in looks, and as the dice maker's 26 numeral fonts) are licensed under the **SIL Open Font License 1.1** (Permanent Marker: **Apache License 2.0**, `web/fonts/APACHE-2.0.txt`), with copyright notices in `web/fonts/OFL.txt`.
+
+The core is AGPL; the supporter extras aren't. What Patreon supporters get (the patron art packs, and the supporter code once it moves out, #651) is not in this repository: it's all rights reserved and kept in private storage or a private repository. Everything a player uses for free stays here, under the AGPL.
