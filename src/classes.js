@@ -78,7 +78,7 @@ const sorcSpell = sp => !!sp && (sp.from === 'Sorcerer' || (sp.alsoFrom || []).i
 // The Bard's tracker buttons (D&D Beyond's counter or the module's own): 🎵 Inspire spends a use and opens the give
 // flow (§8c giveBI: shows the die, can roll it for the ally at the table); Cutting Words for College of Lore.
 const bardButtons = D => [{ label:'🎵 Inspire', n:1, title:'Bardic Inspiration', flow:'giveBI', die:D.biDie },
-  D.lore && { label:'✂️ Cutting Words', n:1, title:'Cutting Words', note:'Reaction: when a creature within 18 m makes a damage roll or succeeds on an ability check or attack roll, roll a <b>'+D.biDie+'</b> and subtract it from that roll.' }].filter(Boolean);
+  D.lore && { label:'✂️ Cutting Words', n:1, title:'Cutting Words', note:'Reaction: when a creature within 18 m makes a damage roll or succeeds on an ability check or attack roll:<ul><li>roll a <b>'+D.biDie+'</b></li><li>subtract it from that roll</li></ul>'   /* (a list: the die no longer breaks the sentence in three, H13-24) */ }].filter(Boolean);
 // Giant's Might (Rune Knight) switched on: its automatic counter (§2, autos in the Fighter module) is active
 const giantOn = () => typeof RES !== 'undefined' && RES.some(r => r.toggle && /^Giant[’']s Might$/.test(r.name) && S.active && S.active[r.key]);
 const CLASS_MODULES = {
@@ -473,10 +473,10 @@ const CLASS_MODULES = {
     resources: D => [D.tides && { key:'tides', name:'Tides of Chaos', emoji:'🌊', max:D.tides.max, used:D.tides.used, short:0, unit:['use','uses'],
       terms:['Tides of Chaos', D.tides.name, 'Wild Magic Surge'], ddb:'Actions → '+D.tides.name,
       desc: D.sorcEd === 2014 ? 'Advantage on one attack roll, ability check or saving throw. Back on a long rest, or when you surge.'
-        : 'Advantage on one D20 Test. Back on a long rest, or when you surge. While it’s spent, your next Sorcerer spell with a slot surges by itself.',
+        : 'Advantage on one <b>d20</b> roll. Back on a long rest, or when you surge. While it’s spent, your next Sorcerer spell with a slot surges by itself.',
       buttons:[{ label:'🌊 Use', n:1, title:'Tides of Chaos', note: D.sorcEd === 2014
         ? 'Roll your next attack roll, ability check or saving throw with <b>Advantage</b>. Until you get it back, the DM can have you surge right after you cast a Sorcerer spell with a slot (that gives it back).'
-        : 'Roll your next D20 Test with <b>Advantage</b>. The next Sorcerer spell you cast with a slot before a long rest surges by itself, and that gives Tides of Chaos back.' },
+        : 'Roll your next <b>d20</b> roll with <b>Advantage</b>. The next Sorcerer spell you cast with a slot before a long rest surges by itself, and that gives Tides of Chaos back.' },
         // a surge check any time (§8c), not only from a spell card: the DM may call for one, or the player forgot to tap
         { label:'🌀 Surge check', n:0, title:'Wild Magic Surge', flow:'surge' }] }],
     // Wild Magic Surge: after a Sorcerer spell cast with a spell slot, the card offers the surge check (§8c surgeFlow)

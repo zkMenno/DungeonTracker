@@ -44,6 +44,7 @@
     "savedNote": "<b>Saved</b> {what}",
     "pickATheme": "Pick a theme",
     "pickATheme2": "🎨 Pick a theme",
+    "current": "Current theme",
     "notNow": "Not now",
     "howSheetLooksOn": "How {name} sheet looks on this device: colours, fonts, dice and a few words. Each character keeps its own. Change it any time in ☰ → Theme.",
     "thisCharacterS": "this character’s",

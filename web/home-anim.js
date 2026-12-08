@@ -285,19 +285,22 @@
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const keys = D.order.flatMap(g => g[1]), tray = $('#tray'), sw = $('#swatches'), mat = $('#mat');
   let cur = keys.includes(store.get('dt-front-dice')) ? store.get('dt-front-dice') : D.def, rolling = false;
-  $('#dice-count').textContent = D.total || keys.length;
+  // the sets per theme (H13-13, Menno 8 Dec: "Each of the eight themes has 24 unique sets"): the total over the eight looks
+  $('#dice-count').textContent = Math.round((D.total || keys.length) / 8);
   sw.innerHTML = D.order.map(([label, ks]) => '<div class="sgroup" role="group" aria-label="' + label + '"><div class="srow">'
     + ks.map(k => { const s = D.sets[k]; return '<button type="button" class="sw" role="radio" data-k="' + k + '" data-c="' + (s.colour || '') + '" aria-label="' + esc(s.name) + ': ' + esc(s.desc) + '"><span>20</span></button>'; }).join('')
     + '</div></div>').join('');
   sw.querySelectorAll('.sw').forEach(b => { const c = D.sets[b.dataset.k].css;
     b.style.setProperty('--a', c[0]); b.style.setProperty('--b', c[1]); b.style.setProperty('--ink', c[2]); });
-  // where a set comes from, for its name line: "Theme: Underdark · Gems" (just "Theme: Pirate" for the pirate look's own)
+  // where a set comes from, for its tooltip: "Theme: Underdark, Gems" (just "Theme: Pirate" for the pirate look's own)
   const origin = s => [...new Set([s.look, s.style].filter(Boolean))].map((x, i) => i === 0 && x === s.look ? '{{plain:landing.dice.theme}} ' + x : x).join(', ');
   // choose set k: use it for the next throw, remember it, mark its swatch and show its name
   const pick = k => {
     cur = k; D.use(k); store.set('dt-front-dice', k);
     sw.querySelectorAll('.sw').forEach(b => { const on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
-    const s = D.sets[k]; $('#setname').innerHTML = '<b>' + esc(s.name) + ':</b> <span>' + esc(s.desc) + (origin(s) ? ' (' + origin(s) + ')' : '') + '</span>';
+    // its name line (H13-12, Menno 8 Dec): "Selected dice set: Infernal Gallows (theme: Avernus)", one line, cut with "…";
+    // the look and feel ("Blackened wood, ember numerals") stays in the swatch's screen-reader label
+    const s = D.sets[k]; $('#setname').innerHTML = '<span>{{plain:landing.dice.selected}}</span> <b>' + esc(s.name) + '</b>' + (s.look ? ' <span>({{plain:landing.dice.themeIn}} ' + esc(s.look) + ')</span>' : '');
   };
   pick(cur); tray.hidden = false;
 
