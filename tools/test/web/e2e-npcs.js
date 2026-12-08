@@ -275,6 +275,11 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
       const st = () => d.evaluate(() => ({ off: document.querySelector('#npcshow').disabled, hint: document.querySelector('#npcshowhint').textContent }));
       const s1 = await st(); await d.fill('#npcshown', LINE); const s2 = await st();
       ok('a typed change not inscribed: Show the table greyed out, saying to Inscribe first; undone: back', s1.off && /Inscribe/.test(s1.hint) && !s2.off && /Show again/.test(s2.hint), [s1, s2]);
+      // the server stores text trimmed and with "<" replaced: a line inscribed with a phone keyboard's trailing space (or a
+      // "<") is no change afterwards, so Show the table is back at once (#695 review, round 2)
+      await d.fill('#npcshown', LINE + ' '); await inscribe(d, 'Inscribed'); const s3 = await st();
+      ok('…a line inscribed with a trailing space: Show the table ready at once', !s3.off && /Show again/.test(s3.hint), s3);
+      await d.fill('#npcshown', LINE); await inscribe(d, 'Inscribed');
       await d.click('#npcclose');
       const opened = (p, sel) => p.waitForFunction(sel => { const v = document.querySelector(sel); return !!v && !v.hidden && v.getClientRects().length > 0; }, sel, { timeout: 5000 }).then(() => true, () => false);
       const view = (p, sel) => p.evaluate(sel => { const v = document.querySelector(sel), i = v && v.querySelector('img'); return v ? { text: v.textContent, img: !!(i && i.complete && i.naturalWidth > 0), imgs: v.querySelectorAll('img').length, x: !!window.__npx } : null; }, sel);

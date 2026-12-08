@@ -151,7 +151,9 @@
     const mineT = () => { const t = o.table(); return t && t.dm ? t : null; };
     // the form differs from the NPC as last inscribed: Show the table would send the saved card, not the one on screen
     const KEYS = ['name', 'art', 'role', 'sp', 'age', 'notes', 'shown', 'foe', 'sz'];
-    const val = (o2, k) => (k === 'sp' || k === 'age') && !o2.role ? '' : String(o2[k] == null ? '' : o2[k]);
+    // each value as the server stores it (npcs_utils.js text: "<" replaced, outer spaces trimmed), so "Grik " just inscribed
+    // as "Grik" isn't a change (a phone keyboard's trailing space)
+    const val = (o2, k) => (k === 'sp' || k === 'age') && !o2.role ? '' : String(o2[k] == null ? '' : o2[k]).replace(/</g, '‹').trim();
     function unsaved(){
       const F = S.F, n = F && S.list.find(x => x.id === F.id); if (!n) return true;
       const s = Object.assign({}, F0, n, { sz: szOf(n) }); return KEYS.some(k => val(F, k) !== val(s, k));
