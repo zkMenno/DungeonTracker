@@ -2141,13 +2141,13 @@
   // ── DM panels: Maps and Grid ────────────────────────────────────────────────────────────────────────────
   function openPanel(which) {
     if (st.panel === which) { closePanel(); return; }
-    st.panel = which; st.mode = which === 'grid' ? 'grid' : which === 'maps' ? 'maps' : which === 'cover' ? 'cover' : which === 'fog' ? 'fog' : ''; st.corners = [];
+    st.panel = which; st.mapLib = false; st.mode = which === 'grid' ? 'grid' : which === 'maps' ? 'maps' : which === 'cover' ? 'cover' : which === 'fog' ? 'fog' : ''; st.corners = [];
     if (which === 'tablet') linkStatus();
     st.gridDraft = which === 'grid' ? Object.assign({}, G()) : null;
     closePop(); paintPanel(); drawAll();
   }
   // closing without Save drops the grid draft: the board's own grid shows again
-  function closePanel() { st.panel = ''; st.mode = ''; st.corners = []; st.mapSel = ''; st.coverSel = ''; st.gridDraft = null; const p = $('#bpanel'); if (p) p.hidden = true; drawAll(); }
+  function closePanel() { st.panel = ''; st.mode = ''; st.mapLib = false; st.corners = []; st.mapSel = ''; st.coverSel = ''; st.gridDraft = null; const p = $('#bpanel'); if (p) p.hidden = true; drawAll(); }
   function paintPanel() {
     const p = $('#bpanel'); if (!p) return;
     if (!st.panel) { p.hidden = true; return; }
@@ -2187,9 +2187,11 @@
     const rows = st.maps.slice().sort((a, b) => a.order - b.order).map((m, i) => '<li class="bmrow' + (st.mapSel === m.id ? ' sel' : '') + '"><button type="button" class="bmpick" data-act="mapsel" data-id="' + m.id + '">{{board.maps.mapN n=' + (i + 1) + '}}' + (m.hidden ? ' <span class="small muted">{{board.maps.hiddenNote}}</span>' : '') + '</button>'
       + '<span class="bprow"><button type="button" class="btn small" data-act="maphide" data-id="' + m.id + '">' + (m.hidden ? '{{board.maps.show}}' : '{{board.maps.hide}}') + '</button><button type="button" class="btn small" data-act="mapdel" data-id="' + m.id + '">{{board.maps.remove}}</button></span>'
       + (st.mapSel === m.id ? '<label class="bslide"><span>{{board.maps.scale}} <b class="num">' + Math.round(m.scale * 100) + ' %</b></span><input type="range" data-scale="' + m.id + '" min="5" max="400" step="1" value="' + Math.round(m.scale * 100) + '"></label><p class="small muted">{{board.maps.dragHow}}</p>' : '') + '</li>').join('');
+    if (st.mapLib) { libPanel(p); return; }
     p.innerHTML = '<div class="bphead"><h2>{{board.maps.title}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
       + (rows ? '<ul class="bmlist">' + rows + '</ul>' : '<p class="muted">{{board.maps.none}}</p>')
       + '<div class="bprow"><span class="small muted">{{board.maps.limits}}</span><button type="button" class="btn primary" data-act="pickmap"' + (st.maps.length >= 5 ? ' disabled' : '') + '>{{board.maps.upload}}</button></div>'
+      + '<h3 class="bskh">{{board.maps.library}}</h3><div class="bprow"><button type="button" class="btn" data-act="maplib">{{board.maps.libraryOpen n=' + (mlib && mlib.maps ? mlib.maps.length : 216) + '}}</button></div>'
       + '<h3 class="bskh">{{board.maps.ground}}</h3><p class="small muted">{{board.maps.groundHow}}</p><ul class="bskset bground">'
       + terrain().ids.map(id => '<li><button type="button" class="bskb" data-act="ground" data-id="' + esc(id) + '"' + (st.maps.length >= 5 ? ' disabled' : '') + '><img src="' + tileSrc(id) + '" alt="" loading="lazy" decoding="async"><span class="small">' + esc(tileName(id)) + '</span></button></li>').join('') + '</ul>';
   }
@@ -2316,6 +2318,51 @@
     await layout({ maps: [{ id: mid, x: G().ox, y: G().oy, scale: Math.min(20, Math.max(0.05, G().sq / SQ)) }] }, true);
     await readMaps(); fit();
   }
+  // ── The battle map library (#662, Menno 3 Dec): 216 painted maps, web/art/maps/<id>.webp (2048 px on the long side,
+  // no grid in the picture), 320 px thumbs in thumbs/, the list in index.json (tools/art/map_library.py; never in the
+  // service worker's files). Like Ground, a picked map is sent as an ordinary map through upload() and laid on the
+  // grid's corner at its size in squares (w × h from the index): nothing new is stored, and the DM moves, hides or
+  // deletes it like any map. The index loads the first time the library opens; a full picture only when it's picked.
+  let mlib = null;
+  function mapLib() {
+    if (!mlib) { mlib = { maps: null, v: '', bad: false }; fetch('/art/maps/index.json').then(r => r.ok ? r.json() : null).catch(() => null)
+      .then(j => { if (j && Array.isArray(j.maps)) mlib = { v: String(j.v || ''), maps: j.maps.filter(m => m && /^[a-z0-9][a-z0-9-]{0,59}$/.test(m.id) && +m.w > 0 && +m.h > 0) };
+        else mlib = { maps: null, bad: true }; if (st.panel === 'maps' && st.mapLib) paintLib(); }); }
+    return mlib;
+  }
+  const libSrc = (id, thumb) => '/art/maps/' + (thumb ? 'thumbs/' : '') + id + '.webp?v=' + encodeURIComponent(mapLib().v);
+  function libList() {
+    const L = mapLib(), q = (st.libQ || '').trim().toLowerCase(), full = st.maps.length >= 5;
+    if (!L.maps) return '<p class="small muted" role="status">' + (L.bad ? '{{board.maps.libraryFailed}}' : '{{board.maps.libraryLoading}}') + '</p>';
+    const hit = L.maps.filter(m => !q || [m.name, m.place, m.setting, m.id].join(' ').toLowerCase().includes(q));
+    return (full ? '<p class="small muted">{{board.maps.libraryFull}}</p>' : '')
+      + (hit.length ? '<ul class="bskset bmlib">' + hit.map(m => '<li><button type="button" class="bskb" data-act="libpick" data-id="' + esc(m.id) + '"' + (full || st.libBusy ? ' disabled' : '') + '>'
+        + '<img src="' + libSrc(m.id, true) + '" alt="" loading="lazy" decoding="async"><span class="small">' + esc(m.name) + '</span>'
+        + '<span class="small muted">' + esc('{{plain:board.maps.librarySize across=' + (+m.w) + ' down=' + (+m.h) + '}}') + '</span></button></li>').join('') + '</ul>'
+        : '<p class="small muted">{{board.maps.libraryNoMatch}}</p>');
+  }
+  function paintLib() { const l = $('#bmlib'); if (l) l.innerHTML = libList(); }
+  function libPanel(p) {
+    const q = document.activeElement && document.activeElement.id === 'bmlq' ? document.activeElement : null, qs = q ? [q.selectionStart, q.selectionEnd] : null;
+    p.innerHTML = '<div class="bphead"><button type="button" class="btn small" data-act="maplibback">{{board.maps.libraryBack}}</button><h2>{{board.maps.library}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
+      + '<p class="small muted">{{board.maps.libraryHow}}</p>'
+      + '<label class="bsclab"><span class="small muted">{{board.maps.librarySearch}}</span><input id="bmlq" type="search" autocomplete="off" enterkeyhint="search" placeholder="{{attr:board.maps.librarySearchHint}}" value="' + esc(st.libQ || '') + '"></label>'
+      + '<div id="bmlib">' + libList() + '</div>';
+    if (q) { const n = $('#bmlq'); if (n) { n.focus({ preventScroll: true }); n.setSelectionRange(qs[0], qs[1]); } }
+  }
+  async function libPick(id) {
+    const e = (mapLib().maps || []).find(m => m.id === id);
+    if (!e || st.maps.length >= 5 || st.libBusy) return;
+    st.libBusy = true; paintLib();
+    try {
+      const r = await fetch(libSrc(id)).catch(() => null), b = r && r.ok ? await r.blob() : null;
+      if (!b) { toast('{{plain:board.msg.notSent}}', 'bad'); return; }
+      const mid = await upload(new File([b], id + '.webp', { type: 'image/webp' }));
+      const m = mid && st.maps.find(x => x.id === mid); if (!m) return;
+      await layout({ maps: [{ id: mid, x: G().ox, y: G().oy, scale: Math.min(20, Math.max(0.05, e.w * G().sq / m.w)) }] }, true);
+      await readMaps(); fit(); st.mapLib = false;
+    } finally { st.libBusy = false; if (st.panel === 'maps') paintPanel(); }
+  }
   async function dropMap(id) {
     try { await pb.send('/api/board/map/' + id, { method: 'DELETE', requestKey: null }); await layout({}, true); await readMaps(); }
     catch (e) { toast(errText(e), 'bad'); }
@@ -2385,6 +2432,9 @@
       case 'maphide': { const m = st.maps.find(x => x.id === b.dataset.id); if (m) layout({ maps: [{ id: m.id, hidden: !m.hidden }] }); break; }
       case 'mapdel': dropMap(b.dataset.id); break;
       case 'ground': ground(b.dataset.id); break;
+      case 'maplib': st.mapLib = true; mapLib(); paintPanel(); { const n = $('#bmlq'); if (n && !matchMedia('(pointer: coarse)').matches) n.focus({ preventScroll: true }); } break;
+      case 'maplibback': st.mapLib = false; paintPanel(); break;
+      case 'libpick': libPick(b.dataset.id); break;
       case 'back': e.preventDefault(); goBack(); break;
       case 'fullscreen': fsToggle(); break;
       default:
@@ -2520,6 +2570,7 @@
       else if (e.target.dataset.scale) { const m = st.maps.find(x => x.id === e.target.dataset.scale); if (m) { m.scale = Math.max(0.05, +e.target.value / 100); drawMaps(); drawGrid(); const lab = e.target.parentElement.querySelector('.num'); if (lab) lab.textContent = Math.round(m.scale * 100) + ' %'; } }
       else if (e.target.id === 'bpamt' && st.pop) st.pop.amt = e.target.value;
       else if (e.target.id === 'bpname' && st.pop) st.pop.nm = e.target.value;
+      else if (e.target.id === 'bmlq') { st.libQ = e.target.value; paintLib(); }
     });
     document.addEventListener('change', e => { if (e.target.id === 'brcodm') { setCodm(e.target.value); return; }
       const rvd = e.target.dataset || {};   // Reveal around heroes (#358): on or off, and whether darkvision counts
