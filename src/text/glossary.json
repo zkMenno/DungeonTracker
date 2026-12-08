@@ -48,6 +48,11 @@
     "check": "🎲 Check {mod}"
   },
   "rules": {
+    "actionResources": {
+      "label": "How it works",
+      "account": "**Your uses and counters, kept by Dungeon Tracker.**\n• Tap a pip to spend a use; a rest gives them back\n• Kept in your Dungeon Tracker account, so your other devices show the same\n• D&D Beyond doesn’t see them: its own sheet keeps its own count",
+      "device": "**Your uses and counters, kept by Dungeon Tracker.**\n• Tap a pip to spend a use; a rest gives them back\n• Kept on this device only: sign in to have them on your other devices too\n• D&D Beyond doesn’t see them: its own sheet keeps its own count"
+    },
     "rollingHitDice": {
       "label": "Short rest",
       "text": "**Each hit die heals the die + CON ({con}).**\n## 🎲 In the app\n• Tap 🎲 Roll: it rolls, heals you and ticks the die off\n## ✋ Real dice\n• Tap a ✓ for each die you roll\n• Add the healing with the ❤️ Hit points tile"

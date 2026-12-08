@@ -96,11 +96,11 @@ withBrowser(async browser => {
       const w3 = up1(w2), mover = await p.evaluate(n => 'd' + DATA.inventory.find(i => i.name === n).id, w2[w2.length - 1]);
       check('↑ on a focused grip moves the item up one place at once, focus stays on its grip', (await names(p, PACK)).join() === w3.join() && kb.f === mover && !kb.moving, kb);
 
-      // the top level: Backpack above the Bag of Holding; each keeps what's inside it
-      const top0 = await names(p, '[data-panel="gear"] [data-gl="p"]');
-      await p.focus('[data-panel="gear"] [data-gl="p"] > .item.gr:last-of-type .ghandle'); await p.keyboard.press('ArrowUp');
-      const top1 = await names(p, '[data-panel="gear"] [data-gl="p"]'), inBag = await names(p, '[data-panel="gear"] [data-gl="p:880001"]');
-      check('moving a container keeps its contents inside it', top1.join() === top0.slice().reverse().join() && inBag.includes('Potion of Healing') && (await names(p, PACK)).length === L, { top0, top1, inBag });
+      // the top level (H13-6, Menno 8 Dec): each bag is a card of its own, holding its own contents; the cards move
+      // with ↕ Sections like the others, so there is no top-level drag list any more
+      const cards = await p.evaluate(() => [...document.querySelectorAll('[data-panel="gear"] section.packcard')].map(c => ({ t: c.querySelector('h2').textContent.trim(), lists: [...c.querySelectorAll('[data-gl^="p:"]')].map(l => l.dataset.gl) })));
+      const inBag = await names(p, '[data-panel="gear"] [data-gl="p:880001"]');
+      check('each bag is its own card with its contents inside it (no top-level list)', cards.length >= 2 && cards.every(c => c.lists.length >= 1) && inBag.includes('Potion of Healing') && !(await p.$('[data-panel="gear"] [data-gl="p"] > .item.gr .gcont')) && (await names(p, PACK)).length === L, { cards, inBag });
 
       // a pinned item is first in its list
       await p.evaluate(() => { ui.gearFav = ['d' + DATA.inventory.find(i => i.name === 'Waterskin').id]; saveUi(); render(); showTab('gear'); }); await still(p);

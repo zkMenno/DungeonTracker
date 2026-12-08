@@ -256,7 +256,8 @@ withBrowser(async browser => {
         && await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem(UI_KEY)).hpRecent[DATA.id]) === '[9,2,7]'), await rc());
       await p.screenshot({ path: path.join(OUT, 'phone-fit-hp-recent-390.png') });
       // a tap outside the drawer closes it (the tap lands on the tab's content); the tiles still switch and toggle it
-      const outside = async () => { const r = await p.evaluate(() => { const b = document.querySelector('#hpedit').getBoundingClientRect(); return { x: 195, y: Math.min(innerHeight - 30, b.bottom + 60) }; }); await p.mouse.click(r.x, r.y); await p.waitForTimeout(400); };
+      // (below the drawer and the tiles: Conditions folds open above the tiles since H12-2)
+      const outside = async () => { const r = await p.evaluate(() => { const b = document.querySelector('#hpedit').getBoundingClientRect(), v = document.querySelector('#vitals'), lo = Math.max(b.bottom, v ? v.getBoundingClientRect().bottom : 0); return { x: 195, y: Math.min(innerHeight - 30, lo + 60) }; }); await p.mouse.click(r.x, r.y); await p.waitForTimeout(400); };
       const open = () => p.evaluate(() => !document.querySelector('#hpedit').hidden && drawerKind);
       await outside();
       check('a tap outside the open HP drawer closes it', !(await open()), await open());

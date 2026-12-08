@@ -116,7 +116,8 @@ withBrowser(async browser => {
     kits: [...document.querySelectorAll('[data-panel="gear"] .card')].filter(s => /Kits/.test(s.textContent)).map(s => s.textContent.replace(/\s+/g, ' '))[0] || '',
     warn: [...document.querySelectorAll('.contwarn')].map(x => x.textContent), lb: Math.round(carriedLb() * 10) / 10 }));
   const bag = g.folds.find(x => x.id === '880001') || {}, pack = g.folds.find(x => x.id === '880002') || {};
-  check('Gear: the containers card is called Bags and packs', g.head.some(h => /Bags and packs/.test(h)), g.head);
+  // (H13-6, Menno 8 Dec: each bag is a card of its own, titled with its name, after Weapons and Armour)
+  check('Gear: each top-level container is its own card, titled with its name (Bag of Holding, Backpack), before Kits', ['Bag of Holding', 'Backpack'].every(n => g.head.includes(n)) && g.head.indexOf('Backpack') < g.head.indexOf('Kits, tools and clothes') && g.head.indexOf('Bag of Holding') > g.head.indexOf('Weapons'), g.head);
   check('Gear: the Bag of Holding folds out with its contents and "Inside: 2 of 225 kg"', /Inside: 2 of 225 kg/.test(bag.sum || '') && /2 things/.test(bag.sum || '')
     && JSON.stringify(bag.items) === '["Potion of Healing","Staff of Healing"]', bag);
   check('Gear: every container\'s list is open to begin with (Menno, 8 Nov)', g.folds.length >= 2 && g.folds.every(x => x.open), g.folds.map(x => x.id + ' ' + x.open));

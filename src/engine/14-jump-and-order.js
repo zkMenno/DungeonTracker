@@ -136,6 +136,7 @@ function showTab(k){
   document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab===k)));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.dataset.panel===k));
   tabIntoView(); tabEdges(); paintPager(); paintJump();
+  foldFitSoon();   // (the folds that fit their line, now that this tab shows: §10 foldFit, H13-7)
   if (k === 'gear' || k === 'combat') paintItemIcons();   // the item pictures, only once a tab with items shows (§11, #332; the weapons too, #621)
   // the first change of tab brings the "Arrange it" tips (§99, #82), once the new tab has settled
   if (was && was !== k && typeof tipsMeet === 'function') setTimeout(() => tipsMeet(2), 500);

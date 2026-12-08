@@ -4,10 +4,10 @@
 // a shield and a magic item (AC from the items, the cloak's bonus), attunement, carried weight, item charges, the change
 // list, a reload, a sync where D&D Beyond changed the item (its numbers win, the local change goes), junk in a saved
 // tracker, and a shared (read-only) sheet that shows the result without buttons.
-// Menno's phone feedback of 4 Nov: every Drop and Equip / Unequip asks first in the sheet's confirm box (Cancel,
-// Escape and the keyboard included; Get it back doesn't ask); a row's buttons sit in a group on the right (Menno,
-// 8 Nov): Drop first, Equip / Unequip (or Roll, Eat one) last, every group on the row's right edge, beside a short
-// name or under a long one (390 px, all eight looks, light and dark; 1100 px), Attune under the name on the left; and
+// H13-1 (Menno, 8 Dec): Drop and Equip / Stow act at once and their toast carries Undo (until then they asked first in
+// the confirm box, 4 Nov); a row's buttons sit in a group on the right, on the title's line (Menno, 8 Nov and 8 Dec):
+// Drop first, Equip / Stow (or Roll, Eat) last, every group on the row's right edge, a long title cut with "…" (320
+// and 390 px, all eight looks, light and dark; 1100 px), no item token in the rows, Attune under the name; and
 // every item's name opens its tooltip: D&D Beyond's own description kept by compact() as plain text (v5, cut at
 // the per-item cap), a homebrew item, an item added here, and a sheet saved before v5 (its facts and a sync note);
 // an item named like a spell (Shield, Light) opens its own bubble on the Gear tab and in Lost or left behind, while
@@ -48,10 +48,9 @@ withBrowser(async browser => {
     wand: RES.some(r => r.key === 'i_wand-of-magic-missiles'), lost: [...document.querySelectorAll('.lostcard .item .iname')].map(x => x.textContent),
     ch: changes().map(c => c.t), gear: JSON.parse(JSON.stringify(GEAR)) }));   // GEAR: S.gear as records { id: {q, e, lost?, eq?} }
   const gearTab = p => p.evaluate(() => document.querySelector('[data-tab="gear"]').click()).then(() => p.waitForTimeout(250));
-  // a gear button; Drop and Equip / Unequip ask first (gearAsk, §11), so the confirm box's action button says yes
-  const tap = async (p, act, k) => { await p.click('[data-act="'+act+'"][data-k="'+k+'"]');
-    if (act !== 'gearback') { await p.waitForSelector('.modal.confirm [data-m="1"]'); await p.click('.modal.confirm [data-m="1"]'); }
-    await p.waitForTimeout(250); };
+  // a gear button; Drop and Equip / Stow act at once, with Undo in their toast (H13-1, Menno 8 Dec; they asked first
+  // until then)
+  const tap = async (p, act, k) => { await p.click('[data-act="'+act+'"][data-k="'+k+'"]'); await p.waitForTimeout(250); };
   // where each gear row's buttons sit: acts (their data-act / class, left to right), gap (row's right edge − the last
   // button's right edge), below (the group starts under the name), beside (right of the name and its text), h (smallest height), at (the Attune button: under
   // the name, at its left edge (the item picture's, on a row that has one), and not in the group)
@@ -70,41 +69,37 @@ withBrowser(async browser => {
   const a = await look(p);
   check('start: daggers ×2 equipped, in the attacks; shield, cloak and wand counted', a.dagger === 2 && a.attacks.some(t => /^Dagger/.test(t)) && a.attuned === 1 && a.wand, a);
   check('every D&D Beyond row has a Drop button with the item in its label', await p.evaluate(() => {
-    const b = document.querySelector('[data-act="geardrop"][data-k="900100004"]'); return !!b && b.getAttribute('aria-label') === 'Drop one: Dagger' && b.textContent === 'Drop one'; }));
+    const b = document.querySelector('[data-act="geardrop"][data-k="900100004"]'); return !!b && b.getAttribute('aria-label') === 'Drop one Dagger' && b.textContent === 'Drop'; }));
   check('buttons are at least 44 px tall at 390 px', await p.evaluate(() => [...document.querySelectorAll('.gearctl .btn')].every(b => b.getBoundingClientRect().height >= 44)));
   check('no sideways scroll at 390 px', await p.evaluate(() => document.documentElement.scrollWidth <= 390));
   {
     const l = await layout(p);
     check('390 px: every row\'s buttons are a group on its right edge, Drop first and Equip / Unequip last', l.length >= 10 && l.every(tidy), l.filter(r => !tidy(r)));
-    // (#276, Menno 19 Nov: a row's "what it does" text folds to one line under the row, so Rope's buttons now sit beside
-    // its name too; a long name still puts them under it)
-    check('390 px: short rows (the Shield, Rope) keep their buttons beside the name, a long name has them under it', l.some(r => r.name === 'Shield' && !r.below) && l.some(r => r.name === 'Rope' && !r.below) && l.some(r => r.name === 'Wand of Magic Missiles' && r.below), l);
+    // (H13-1, Menno 8 Dec: "the drop / unequip buttons should just be right next to the item title. Item title can get
+    // cut off": every row, a long name too, keeps its buttons on the title's line)
+    check('390 px: every row\'s buttons sit on its title\'s line, a long name (Wand of Magic Missiles) too', l.every(r => !r.below) && l.some(r => r.name === 'Wand of Magic Missiles'), l.filter(r => r.below));
+    check('390 px: no item token in the rows (the painting is in the tooltip only, H13-1)', await p.evaluate(() => !document.querySelector('[data-panel="gear"] .item.gr .itic, [data-panel="combat"] .atk .itic')));
   }
 
-  // ── each Drop and Equip / Unequip asks first, in the sheet's own confirm box ──
-  await p.click('[data-act="geardrop"][data-k="'+DAGGER+'"]'); await p.waitForSelector('.modal.confirm');
-  const cf = await p.evaluate(() => { const m = document.querySelector('.modal.confirm'), b = [...m.querySelectorAll('.mbtns .btn')];
-    return { title: m.querySelector('h3').textContent, body: m.querySelector('p').textContent, btns: b.map(x => x.textContent), role: m.getAttribute('role'),
-      right: b[1].classList.contains('primary') && b[1].getBoundingClientRect().left > b[0].getBoundingClientRect().left, focus: document.activeElement === b[0] }; });
-  check('Drop one asks first: "Drop one Dagger?", a plain line, Cancel on the left, Drop one on the right (primary), focus on Cancel',
-    cf.title === 'Drop one Dagger?' && /Only in Dungeon Tracker: your next sync sets it back to what D&D Beyond has/.test(cf.body) && /Lost or left behind/.test(cf.body) && cf.btns[1] === 'Drop one' && cf.right && cf.focus && cf.role === 'alertdialog', cf);
-  await p.waitForTimeout(450); await shot(p, 'gear-confirm-drop-390-dark');   // (after the box's fade-in)
-  await p.click('.modal.confirm [data-m="0"]'); await p.waitForTimeout(200);
-  check('Cancel changes nothing, and focus is back on that Drop button', (await look(p)).dagger === 2 && !(await look(p)).ch.length && !(await p.$('.modal.confirm'))
-    && await p.evaluate(() => document.activeElement && document.activeElement.dataset.act === 'geardrop' && document.activeElement.dataset.k === '900100004'));
-  await p.click('[data-act="geareq"][data-k="'+SWORD+'"]'); await p.waitForSelector('.modal.confirm');
-  const ce = await p.evaluate(() => ({ title: document.querySelector('.modal.confirm h3').textContent, body: document.querySelector('.modal.confirm p').textContent, ok: document.querySelector('.modal.confirm [data-m="1"]').textContent }));
-  check('Unequip asks too: "Unequip the Shortsword?", Unequip on the right', ce.title === 'Unequip the Shortsword?' && ce.ok === 'Unequip' && /stays in your gear/.test(ce.body), ce);
-  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
-  { const x = await look(p); check('Escape cancels: the shortsword stays equipped, nothing on the change list', !(await p.$('.modal.confirm')) && x.attacks.some(t => /^Shortsword/.test(t)) && !x.ch.length, x); }
-  // keyboard only: focus the rope's Drop it, Enter, Tab to the action, Enter
-  await p.focus('[data-act="geardrop"][data-k="'+ROPE+'"]'); await p.keyboard.press('Enter'); await p.waitForSelector('.modal.confirm');
-  check('a single item asks "Drop the Rope?" with Drop it', await p.evaluate(() => document.querySelector('.modal.confirm h3').textContent === 'Drop the Rope?' && document.querySelector('.modal.confirm [data-m="1"]').textContent === 'Drop it'));
-  await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
-  check('keyboard: Tab to Drop it and Enter drops the rope', (await look(p)).lost.includes('Rope'));
+  // ── Drop and Stow act at once; their toast has Undo (H13-1, Menno 8 Dec) ──
+  await p.click('[data-act="geardrop"][data-k="'+DAGGER+'"]'); await p.waitForTimeout(250);
+  const ut = await p.evaluate(() => { const t = document.querySelector('.toast.geartoast'), u = t && t.querySelector('.gundo');
+    return { box: !!document.querySelector('.modal.confirm'), text: t && t.querySelector('span').textContent, undo: u && u.textContent, label: u && u.getAttribute('aria-label'), h: u && u.getBoundingClientRect().height,
+      right: !!u && u.getBoundingClientRect().left > t.querySelector('span').getBoundingClientRect().right - 1 }; });
+  check('Drop on a dagger of two: no confirm box, one gone at once, a toast "One Dagger dropped." with Undo on its right (44 px)', !ut.box && (await look(p)).dagger === 1 && ut.text === 'One Dagger dropped.' && ut.undo === 'Undo' && ut.label === 'Undo: One Dagger dropped.' && ut.h >= 44 && ut.right, ut);
+  await p.waitForTimeout(200); await shot(p, 'gear-undo-toast-390-dark');
+  await p.click('.toast.geartoast .gundo'); await p.waitForTimeout(250);
+  { const x = await look(p); check('Undo: both daggers back, nothing lost, nothing on the change list, the toast gone', x.dagger === 2 && !x.lost.length && !x.ch.length && !Object.keys(x.gear).length && !(await p.$('.toast.geartoast')), x); }
+  await p.click('[data-act="geareq"][data-k="'+SWORD+'"]'); await p.waitForTimeout(250);
+  check('Stow the shortsword: out of the attacks at once, toast "Shortsword stowed." with Undo', !(await look(p)).attacks.some(t => /^Shortsword/.test(t)) && await p.evaluate(() => document.querySelector('.toast.geartoast span').textContent === 'Shortsword stowed.' && !!document.querySelector('.toast.geartoast .gundo')));
+  await p.click('.toast.geartoast .gundo'); await p.waitForTimeout(250);
+  { const x = await look(p); check('Undo: the shortsword equipped again, no toast of its own, nothing on the change list', x.attacks.some(t => /^Shortsword/.test(t)) && !x.ch.length && !(await p.$('.toast.geartoast')), x); }
+  // keyboard only: focus the rope's Drop, Enter
+  await p.focus('[data-act="geardrop"][data-k="'+ROPE+'"]'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+  check('keyboard: Enter on the Rope\'s Drop drops it, no box', (await look(p)).lost.includes('Rope') && !(await p.$('.modal.confirm')));
   await p.evaluate(() => { document.querySelector('.lostcard').open = true; }); await p.waitForTimeout(100);
   await p.click('[data-act="gearback"][data-k="'+ROPE+'"]'); await p.waitForTimeout(250);
-  check('Get it back asks nothing (it is the undo): the rope is back at once', !(await p.$('.modal.confirm')) && !(await look(p)).lost.length && !(await look(p)).ch.length);
+  check('Get it back (for anything dropped earlier): the rope is back at once', !(await p.$('.modal.confirm')) && !(await look(p)).lost.length && !(await look(p)).ch.length);
   await p.evaluate(() => { document.querySelectorAll('.toast.geartoast').forEach(t => t.remove()); lostOpen = false; });   // (the fold starts closed again below)
 
   // ── drop one of two daggers, then the last ──
@@ -114,7 +109,7 @@ withBrowser(async browser => {
   check('…weight down by the dagger (1 lb)', Math.abs(a.lb - b.lb - 1) < 0.01, [a.lb, b.lb]);
   check('…on the change list as "Dagger 2 → 1"', b.ch.includes('Dagger 2 → 1'), b.ch);
   check('…and in Lost or left behind (×1)', b.lost.includes('Dagger') && await p.evaluate(() => document.querySelector('.lostcard .qty').textContent === '×1'), b.lost);
-  check('a short note says where it went', await p.evaluate(() => /Dagger dropped|One Dagger dropped/.test((document.querySelector('.toast.geartoast') || {}).textContent || '')));
+  check('a short note says what happened', await p.evaluate(() => /Dagger dropped|One Dagger dropped/.test((document.querySelector('.toast.geartoast') || {}).textContent || '')));
   await p.evaluate(() => document.querySelector('[data-act="geardrop"][data-k="900100004"]').scrollIntoView({ block: 'center' }));
   await shot(p, 'gear-actions-390-dark');
   await tap(p, 'geardrop', DAGGER);
@@ -306,7 +301,7 @@ withBrowser(async browser => {
       await r.evaluate(() => { const s = [...document.querySelectorAll('[data-panel="gear"] section.card')].find(c => /Weapons/.test(c.querySelector('h2').textContent)); s.scrollIntoView({ block: 'start' }); window.scrollBy(0, -150); });
       await r.waitForTimeout(150); await shot(r, 'gear-rows-390-' + scheme + '-' + lk); }
     await setLook(r, 'pirate');
-    if (scheme === 'light') { await r.click('[data-act="geareq"][data-k="'+SWORD+'"]'); await r.waitForSelector('.modal.confirm'); await r.waitForTimeout(450); await shot(r, 'gear-confirm-unequip-390-light'); await r.keyboard.press('Escape'); }
+    if (scheme === 'light') { await r.click('[data-act="geareq"][data-k="'+SWORD+'"]'); await r.waitForTimeout(300); await shot(r, 'gear-undo-stow-390-light'); await r.click('.toast.geartoast .gundo'); }
     check('looks ' + scheme + ': no page errors', !r.errs.length, r.errs); await r.close2();
   }
   {
@@ -324,20 +319,36 @@ withBrowser(async browser => {
     await r.waitForTimeout(150); await shot(r, 'gear-rows-1100-dark'); await r.close2();
   }
 
-  // ── H11-7 (Menno, 2 Dec): chips under the name; buttons that don't fit beside the name go under the description,
-  // Drop on the left and the main action on the right; weapons and armour fold their facts like the other items ──
+  // ── H13-1 (Menno, 8 Dec): the buttons on the title's line at every width, a long title cut with "…", the chips
+  // under the name, the main action on the right; weapons and armour fold their facts like the other items ──
   for (const [w, theme] of [[320, 'light'], [390, 'dark']]) {
     const r = await openSheet(browser, F, w, theme); await gearTab(r); await r.waitForTimeout(400);
     const rows = await r.evaluate(() => [...document.querySelectorAll('[data-panel="gear"] .item.gr')].filter(x => x.querySelector(':scope > .gearctl')).map(x => {
-      const R = e => e.getBoundingClientRect(), n = x.querySelector(':scope > .n'), c = x.querySelector(':scope > .gearctl'), d = x.querySelector(':scope > details.use'), b = [...c.querySelectorAll('.btn')];
-      const chip = x.querySelector('.chipline'), nm = x.querySelector('.iname');
-      return { name: nm && nm.textContent, under: x.classList.contains('ctlunder'), beside: R(c).top < R(n).bottom - 2,
-        afterDesc: !d || R(c).top >= R(d).bottom - 1, dropLeft: b.length < 2 || !b[0].classList.contains('gdrop') || Math.abs(R(b[0]).left - R(x).left) < 2,
-        lastRight: Math.abs(R(b[b.length - 1]).right - R(x).right) < 2, chipUnder: !chip || R(chip).top >= R(nm).bottom - 2,
+      const R = e => e.getBoundingClientRect(), t = x.querySelector('.gtl'), c = x.querySelector(':scope > .gearctl'), d = x.querySelector(':scope > details.use'), b = [...c.querySelectorAll('.btn')];
+      const chip = x.querySelector('.chipline'), nm = x.querySelector('.iname'), mid = e => (R(e).top + R(e).bottom) / 2;
+      return { name: nm && nm.textContent, onTitle: Math.abs(mid(b[0]) - mid(t)) <= 3, cut: nm.scrollWidth > nm.clientWidth + 1, ell: getComputedStyle(nm).textOverflow === 'ellipsis' && R(t).right <= R(x.querySelector(':scope > .n')).right + 1,
+        lastRight: Math.abs(R(b[b.length - 1]).right - R(x).right) < 2, chipUnder: !chip || R(chip).top >= R(t).bottom - 2, inRow: R(t).right <= R(c).left + 1,
+        grip: (g => !g || !g.offsetParent || Math.abs(mid(g) - mid(t)) <= 1)(x.querySelector('.ghandle')),
         wa: !!x.closest('section.card') && /Weapons|Armour/.test(x.closest('section.card').querySelector('h2').textContent), desc: !!d }; }));
-    const bad = rows.filter(x => (x.under ? x.beside || !x.afterDesc || !x.dropLeft : !x.beside) || !x.lastRight || !x.chipUnder);
-    check(w + ' px ' + theme + ': every row\'s buttons beside its name, or under its description with Drop on the left; the main action on the right; chips under the name', rows.length >= 10 && !bad.length, bad);
-    check(w + ' px ' + theme + ': some rows do go under (the test means something), weapons and armour fold their text', rows.some(x => x.under) && rows.filter(x => x.wa).length >= 3 && rows.filter(x => x.wa).every(x => x.desc), rows.filter(x => x.wa));
+    const bad = rows.filter(x => !x.onTitle || !x.lastRight || !x.chipUnder || !x.inRow || !x.ell || !x.grip);
+    check(w + ' px ' + theme + ': every row\'s buttons on its title\'s line, the main action on the right, chips under the name, the title never under the buttons, the drag grip level with the name (H13-5)', rows.length >= 10 && !bad.length, bad);
+    check(w + ' px ' + theme + ': weapons and armour fold their text' + (w === 320 ? '; a long title is cut with "…"' : ''), rows.filter(x => x.wa).length >= 3 && rows.filter(x => x.wa).every(x => x.desc) && (w !== 320 || rows.some(x => x.cut)), rows.filter(x => x.wa || x.cut));
+    if (w === 320) await shot(r, 'gear-rows-320-light-cut');
+    // H13-7 (Menno, 8 Dec): a text that fits its line has no chevron and opens nothing; one that doesn't opens without
+    // its text moving; H13-2: the chevron turns back when it shuts. H13-9: the Action resources card's ? (no "saved to
+    // your account" line)
+    const fold = await r.evaluate(async () => { const all = [...document.querySelectorAll('[data-panel="gear"] details.use')].filter(d => d.offsetParent);
+      const fit = all.filter(d => d.classList.contains('fits')), cut = all.find(d => !d.classList.contains('fits'));
+      const top = d => { const w = document.createTreeWalker(d.open ? d.querySelector('.foldbd') : d.querySelector('.foldln'), NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode()) && !n.textContent.trim()); const g = document.createRange(); g.selectNodeContents(n); return g.getClientRects()[0].top; };
+      const f0 = fit[0]; if (f0) f0.querySelector('summary').click();
+      const t0 = top(cut); cut.querySelector('summary').click(); await new Promise(f => setTimeout(f, 300)); const t1 = top(cut); cut.querySelector('summary').click(); await new Promise(f => setTimeout(f, 300));
+      return { fits: fit.length, fitShut: !f0 || !f0.open, chevHidden: fit.every(d => getComputedStyle(d.querySelector('.chev')).display === 'none'), cutOk: fit.every(d => { const l = d.querySelector('.foldln'); return l.scrollWidth <= l.clientWidth + 1; }),
+        jump: Math.round(t1 - t0), back: getComputedStyle(cut.querySelector('.chev')).transform }; });
+    check(w + ' px: a description that fits its line has no chevron and stays shut; a long one opens without moving its text, and its chevron turns back', (w === 320 || fold.fits >= 1) && fold.fitShut && fold.chevHidden && fold.cutOk && Math.abs(fold.jump) <= 1 && /^matrix\(0\.70/.test(fold.back), fold);
+    await r.evaluate(() => document.querySelector('[data-tab="combat"]').click()); await r.waitForTimeout(250);
+    check(w + ' px: Action resources has a ? in its top right instead of "saved to your account"', await r.evaluate(() => { const h = [...document.querySelectorAll('[data-panel="combat"] .cardhead')].find(c => /Action resources/.test(c.textContent));
+      const q = h && h.querySelector('.qbtn[data-term="Action resources"]'); return !!q && !/saved to your account|tracked on this device/i.test(h.textContent) && q.getBoundingClientRect().right > h.getBoundingClientRect().right - 2; }));
+    await r.evaluate(() => document.querySelector('[data-tab="gear"]').click()); await r.waitForTimeout(250);
     check(w + ' px: no page errors', !r.errs.length, r.errs); await r.close2();
   }
 

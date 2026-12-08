@@ -1,6 +1,6 @@
 /* ============================================================================
    §12 HEADER — vitals tiles and their drawers (HP, AC, speed, initiative, Roll)
-   Defines: hpColour(), ICON, hpTile(), hpMenu(), statsTile() / statsDrawer() (the Core stats drawer), hpRecent() / hpRemember() / hpFill() (the HP drawer's recent amounts), drawerKind, termDrawer(), openDrawer() / closeDrawer()
+   Defines: hpColour(), ICON, hpTile(), hpMenu(), placeDrawer() (where Conditions folds open, H12-2), statsTile() / statsDrawer() (the Core stats drawer), hpRecent() / hpRemember() / hpFill() (the HP drawer's recent amounts), drawerKind, termDrawer(), openDrawer() / closeDrawer()
    (one drawer, #hpedit: under the tiles on phones, a window on desktop; a tap outside closes it), hurt(), vitalsHtml() / paintVitals() / putHtml(), fitTiles() / watchTiles() / FONTS_DONE (tile values that always fit),
    fsOk() / fsBtn() / toggleFullscreen() (the header's full-screen button), boardTable() / boardBtn() / paintBoardBtn() (the 🗺️ Board button, #238), restLabel(), fitHdr() (how much of the button row's labels fit), fitScrollHdr() / crestStep() / hdrUpNow() (#78: the name scrolls away, the avatar shrinks and stays).
    Relies on: D, WORD, esc, $, srcTag (§2), S (§3), reduceMotion / deskFine (§4), useBlock (§10), invBlock (§11).
@@ -229,6 +229,7 @@ function openDrawer(kind){
   if (!wasOpen) drawerFrom = ctlKey(a);
   box.getAnimations && box.getAnimations().forEach(a => a.cancel());
   const toTop = drawerKind !== kind;   // a new drawer starts at its top, not where the last was scrolled to (18 Nov; set once shown)
+  placeDrawer(box, kind);
   freeHp = false; drawerKind = kind; box.innerHTML = WINX + html; box.hidden = false; if (toTop) box.scrollTop = 0; if (!wasOpen) markKey(box); box.querySelectorAll('.tdr .bx,.tdr .bw > span').forEach(r => { linkify(r); decorate(r); }); paintVitals();
   box.setAttribute('role', 'region'); box.setAttribute('aria-label', kind === 'hp' ? '{{attr:sheet.header.hitPoints}}' : kind === 'cond' ? '{{attr:sheet.cond.title}}' : kind === 'stats' ? '{{attr:sheet.header.coreStats}}' : kind.slice(5));
   // phones: the drawer sits in the sticky header, so the page can't scroll it into view; it ends 10 px above the
@@ -243,6 +244,14 @@ function openDrawer(kind){
   // Desktop: the window brings itself in with its CSS animation.
   if (wasOpen) { softIn(deskFine() ? box.lastElementChild : box.firstElementChild); foldOpen(box, false); return; }
   foldOpen(box, true);
+}
+// Conditions opens where Rest and ☰ do (Menno, 3 Dec, H12-2): phones, its fold moves up under the header buttons'
+// row, above the tiles; the tile drawers (HP, Core stats, Armour…) fold back under the tiles. Desktop: .kcond starts
+// its window under the name line like the ☰ menu (app.css).
+function placeDrawer(box, kind){
+  const cond = kind === 'cond', fold = box.closest('.fold'); box.classList.toggle('kcond', cond);
+  const at = cond ? $('#syncmsg') : $('#turnstrip'); if (!fold || !at) return;
+  if (cond ? fold.nextElementSibling !== at : fold.previousElementSibling !== at) at.parentNode.insertBefore(fold, cond ? at : at.nextSibling);
 }
 // close the open header drawer (animated shut on phones, winOut on desktop), then repaint the tiles
 function closeDrawer(){

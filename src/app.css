@@ -138,12 +138,6 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
 .hbtns .btn[aria-expanded="true"]{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}
 /* the panel a tile or header button opens carries the same 2 px gold edge (Menno, 2 Dec, H11-2) */
 #hpedit,#rollbox,#restbox,#menubox{border:2px solid var(--brass)}
-/* phones: the open tile and its panel join like a folder tab (tabJoin, §18c): the tile takes the panel's colour, loses
-   its bottom edge, and its ::after bridges the gap and covers the panel's top edge under it (+3 px: the tile's 1 px bottom border, the panel's 2 px top) */
-.vitals.tabjoin .vt.tile[aria-expanded="true"]{position:relative;z-index:3;background:var(--surface);border-bottom-color:var(--surface);border-bottom-left-radius:0;border-bottom-right-radius:0;box-shadow:inset 1px 0 var(--brass),inset -1px 0 var(--brass),inset 0 1px var(--brass)}
-.vitals.tabjoin .vt.tile[aria-expanded="true"]::after{content:'';position:absolute;left:-1px;right:-1px;top:100%;height:calc(var(--tabgap,10px) + 3px);box-sizing:border-box;background:var(--surface);border:solid var(--brass);border-width:0 2px}
-#hpedit.tabl,#rollbox.tabl{border-top-left-radius:0}
-#hpedit.tabr,#rollbox.tabr{border-top-right-radius:0}
 .vt.tile .v .ico{color:var(--sea);opacity:.9}
 .iconbtn{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--raised);cursor:pointer;font-weight:700;font-size:1rem;line-height:1}
 /* the HP editor row */
@@ -354,24 +348,30 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .item .use{display:block;color:var(--muted);font-size:1rem;margin-top:2px;line-height:1.4}
 .resrow .use{display:block;color:var(--muted);margin-top:2px;line-height:1.4}
 .item:has(details.use){min-width:0}   /* (a grid row: the one-line text must not widen the .items column past the card) */
-:is(.item,.resrow) details.use{margin-top:2px}   /* folded "what it does" (#276): one line with a chevron, the whole line a 44 px tap target */
-:is(.item,.resrow) .use > summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:44px;margin:-6px -6px -9px;padding:0 6px;cursor:pointer;border-radius:6px;
+:is(.item,.resrow) details.use{margin-top:2px;display:flow-root}   /* (flow-root: its summary's margins stay inside it, so the open and folded text start at one spot, H13-7) */   /* folded "what it does" (#276): one line with a chevron, the whole line a 44 px tap target */
+:is(.item,.resrow) .use > summary{list-style:none;display:flex;align-items:flex-start;gap:10px;min-height:44px;margin:-6px -6px -9px;padding:10px 6px 4px;box-sizing:border-box;cursor:pointer;border-radius:6px;
   transition:transform var(--t-press) var(--ease-out)}
 :is(.item,.resrow) .use > summary::-webkit-details-marker{display:none}
 :is(.item,.resrow) .use > summary:active{transform:scale(.98)}
-:is(.item,.resrow) .use .usetx{flex:1;min-width:0;padding:4px 0}
+:is(.item,.resrow) .use .usetx{flex:1;min-width:0}
 :is(.item,.resrow) .use:not([open]) .usetx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-:is(.item,.resrow) .use .chev{flex:none;align-self:flex-start;width:8px;height:8px;margin:13px 4px 0 0;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
-  transform:rotate(45deg);transition:transform var(--t-small) var(--ease-out)}
+:is(.item,.resrow) .use .chev{flex:none;align-self:flex-start;width:8px;height:8px;margin:3px 4px 0 0;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
+  transform:translateY(0) rotate(45deg);transition:transform var(--t-small) var(--ease-out)}
 :is(.item,.resrow) .use[open] .chev{transform:translateY(4px) rotate(225deg)}
 /* open folded texts (foldBox, §10; QA 26 Nov #3): the text sits under <summary>, which keeps only the chevron, at the
    same top-right spot as when folded; the preview line stays for screen readers only */
 details:is(.tip,.use){position:relative}
+details.fits > summary{cursor:default}
+details.fits > summary:active{transform:none}
+details.fits .chev{display:none}   /* (the whole text fits its line: nothing to open, H13-7) */
+@media (hover:hover) and (pointer:fine){ details.fits > summary:hover{background:none} }
 details:is(.tip,.use)[open] > summary .foldln{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 :is(.item,.resrow) .use[open] > summary{position:absolute;top:-6px;right:-6px;margin:0;min-width:44px;justify-content:flex-end;z-index:1}
-:is(.item,.resrow) .use .foldbd{padding:0 22px 4px 0;margin-top:-2px}
+:is(.item,.resrow) .use .foldbd{padding:4px 22px 4px 0}   /* (its first line where the folded line was: no jump on opening, H13-7) */
+.resrow:has(details.use){align-items:start}   /* (a row with a fold stays put at its top when the fold opens, H13-7) */
 @media (hover:hover) and (pointer:fine){ :is(.item,.resrow) .use > summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} :is(.item,.resrow) .use > summary:hover .chev{border-color:var(--ink)} }
-.resrow .use > summary{margin-top:0;margin-bottom:-4px}   /* a resource's fold: no reach up into its name above, so its tap line stays 44 px (sheet-a11y) */
+.resrow .use > summary{margin-top:0;margin-bottom:-4px}
+.resrow .use .foldbd{padding-top:10px}   /* (no reach up here, so the open text starts 10 px down like the folded line, H13-7) */   /* a resource's fold: no reach up into its name above, so its tap line stays 44 px (sheet-a11y) */
 .item .btn{align-self:center}
 .item [data-act="useitem"]{align-self:center;white-space:nowrap}
 /* gear rows */
@@ -402,7 +402,8 @@ button.itic:focus-visible{outline:2px solid var(--brass);outline-offset:3px}
    44 px to tap; none when the list has one row */
 [data-gl] > .item.gr{position:relative;margin-left:30px}   /* (the grip in its own column left of the row, so the name, chips, Attune, text and buttons all line up after it) */
 [data-gl] > .item.gr:only-of-type{margin-left:0}
-.ghandle{position:absolute;left:-44px;top:2px;display:grid;place-items:center;width:44px;height:44px;padding:0;
+.ghandle{position:absolute;left:-44px;top:0;   /* (inside the title line, H13-1: centred on the name whatever the row's padding) */
+  display:grid;place-items:center;width:44px;height:44px;padding:0;
   border:0;border-radius:6px;background:none;color:var(--muted);cursor:grab;touch-action:none;-webkit-touch-callout:none;user-select:none;
   transition:color .15s ease,transform var(--t-press) var(--ease-out)}
 .ghandle:active{transform:scale(.94)}
@@ -420,7 +421,7 @@ details.ifx > summary::-webkit-details-marker{display:none}
 details.ifx > summary:active{transform:scale(.98)}
 details.ifx > summary:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 details.ifx .fxs{font-weight:700;color:var(--ink)}
-details.ifx .chev{flex:none;width:8px;height:8px;margin:0 2px 4px auto;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform var(--t-small) var(--ease-out)}
+details.ifx .chev{flex:none;width:8px;height:8px;margin:0 2px 4px auto;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(0) rotate(45deg);transition:transform var(--t-small) var(--ease-out)}
 details.ifx[open] .chev{transform:translateY(4px) rotate(225deg)}
 @media (hover:hover) and (pointer:fine){ details.ifx > summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} }
 .fxpick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}
@@ -588,7 +589,12 @@ details.ifx[open] .chev{transform:translateY(4px) rotate(225deg)}
 .bubble.up::after{bottom:-5px}
 .bubble .bk{font-size:.66rem;text-transform:uppercase;letter-spacing:.09em;font-weight:700;opacity:.85}
 .bubble .bt{margin:1px 0 3px;font-family:var(--f-pirate);font-weight:400;font-size:1.3rem}
-.bubble .btok{float:right;width:64px;height:64px;margin:0 0 4px 10px;border-radius:50%}   /* an item's painted token (#506, §16 toggleTip): round with its own dark rim, beside the kind and the name */
+.bubble .btok{float:right;width:64px;height:64px;margin:0 0 4px 10px;border-radius:50%}
+.bubble .bzoom{float:right;margin:0 0 4px 10px;padding:0;border:0;border-radius:50%;background:none;cursor:zoom-in;transition:transform var(--t-press) var(--ease-out);-webkit-touch-callout:none;user-select:none}
+.bubble .bzoom .btok{float:none;display:block;margin:0}   /* (H13-3: an item's token is a button that opens the big painting) */
+.bubble .bzoom:active{transform:scale(.96)}
+.bubble .bzoom:focus-visible{outline:2px solid var(--brass);outline-offset:3px}
+@media (hover:hover) and (pointer:fine){ .bubble .bzoom:hover{filter:brightness(1.08)} }   /* an item's painted token (#506, §16 toggleTip): round with its own dark rim, beside the kind and the name */
 /* phones: every tooltip uses the full width, short ones included */
 @media (max-width:700px){ .bubble{width:calc(100vw - 24px);max-width:calc(100vw - 24px)} }
 /* coin tooltips: ratio sits on the title line */
@@ -740,7 +746,7 @@ details.tip{padding:0}
 .tip .tiptx{flex:1;min-width:0}
 .tip:not([open]) .tiptx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tip .chev{flex:none;width:8px;height:8px;margin:6px 2px 0 0;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
-  transform:rotate(45deg);transition:transform var(--t-small) var(--ease-out)}
+  transform:translateY(0) rotate(45deg);transition:transform var(--t-small) var(--ease-out)}
 .tip[open] .chev{transform:translateY(4px) rotate(225deg)}
 .tip[open] > summary{position:absolute;top:0;right:0;min-width:44px;min-height:44px;justify-content:flex-end;z-index:1}
 .tip .foldbd{padding:10px 30px 10px 10px}
@@ -1460,7 +1466,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
   .idrow.noico .hbtns .condbtn,.idrow.noico .hbtns #restbtn{padding-left:8px;padding-right:8px}   /* (with the word kept at 360 px: 5 px short at 10) */
   .idrow.noico .condbtn{gap:4px}
 }
-#menubox{margin-top:8px}
+#menubox,#restbox,#hpedit.kcond{margin-top:8px}   /* Conditions, Rest and ☰ start at one height (H12-2) */
 /* a group heading in the ☰ menu (General, Customise, Help) */
 #menubox .mgroup{margin:16px 4px 0;font-family:inherit;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brass)}
 /* the ☰ menu's small print (#31): the Fan Content Policy notice, like the site footer's; centred, reading line height */
@@ -1530,8 +1536,9 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 /* opened from the keyboard (Enter or Space on its button): the window is there at once, no entrance (markKey, §4; DESIGN.md §3.3) */
 @media (min-width:1040px) and (pointer:fine){ :is(#restbox,#menubox,#rollbox,#hpedit).keyopen:not([hidden]){animation:none} }
 /* the ☰ menu has grown: its window starts under the name and class line and covers the header buttons, the tiles and
-   the tabs (Menno, 27 Nov, #425); --nameB from fitDock, the header's bottom when it isn't measured */
-@media (min-width:1040px) and (pointer:fine){ #menubox:not([hidden]){top:calc(var(--nameB, var(--hdrB, 200px)) + 10px);max-height:calc(100dvh - var(--nameB, var(--hdrB, 200px)) - 26px)} }
+   the tabs (Menno, 27 Nov, #425); --nameB from fitDock, the header's bottom when it isn't measured. Rest too (H12-2) */
+/* Conditions (H12-2, Menno 3 Dec): its window starts where the ☰ menu's does, like Rest's; the tile windows stay under the tiles */
+@media (min-width:1040px) and (pointer:fine){ #menubox:not([hidden]),#restbox:not([hidden]),#hpedit.kcond:not([hidden]){top:calc(var(--nameB, var(--hdrB, 200px)) + 10px);max-height:calc(100dvh - var(--nameB, var(--hdrB, 200px)) - 26px)} }
 @media (min-width:1040px) and (pointer:fine){
   /* the HP / Armour / Speed / Initiative / Inspiration drawers open in the same centred window */
   #hpedit:not([hidden]){overflow-y:auto;padding:22px 26px 20px;background:var(--surface)}
@@ -1782,6 +1789,12 @@ div.dsgh{margin:14px 0 6px;padding:6px 8px;border-radius:10px;background:color-m
 /* a short note at the top, such as "Synced on another device. Reloading…" (syncedElsewhere, §03); same pill as above */
 .toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:400;width:max-content;max-width:calc(100vw - 24px);
   box-sizing:border-box;padding:10px 16px;border-radius:999px;background:var(--ink);color:var(--bg);box-shadow:0 12px 34px rgba(0,0,0,.35);font-size:1rem;line-height:1.4;text-align:center}
+/* a gear toast with Undo (H13-1): the note and its button on one line, the button on the right, 44 px to tap */
+.toast.hasundo{display:flex;align-items:center;gap:12px;padding:0 6px 0 18px;text-align:left}
+.toast .gundo{flex:none;min-height:44px;margin:0 -2px 0 0;padding:0 16px;border:1px solid color-mix(in srgb,var(--bg) 45%,transparent);border-radius:999px;background:transparent;color:var(--bg);font:inherit;font-weight:700;cursor:pointer;transition:background-color .15s}
+.toast .gundo:active{background:color-mix(in srgb,var(--bg) 18%,transparent)}
+.toast .gundo:focus-visible{outline:2px solid var(--bg);outline-offset:-2px}
+@media (hover:hover) and (pointer:fine){ .toast .gundo:hover{background:color-mix(in srgb,var(--bg) 12%,transparent)} }
 @media (prefers-reduced-motion:no-preference){
   .diceask{animation:diceaskin .25s ease-out}
   @keyframes diceaskin{from{opacity:0;transform:translate(-50%,-8px)}}
@@ -1897,6 +1910,8 @@ h3 .emo{font-size:.9em}
 .srfrow .btn{flex:none;white-space:nowrap;margin-left:auto}
 .nobr{white-space:nowrap}   /* a phrase that never splits over two lines (a spell's "from Warlock", §8b) */
 .srhead .qbtn.term{display:inline-grid!important;place-items:center;text-align:center;line-height:1;margin:0;padding:0!important;text-decoration:none!important;border-bottom-width:1px!important;font-size:.95rem!important;width:28px;height:28px}
+.cardhead > .qbtn.term{position:relative;display:inline-grid;place-items:center;width:44px;height:44px;margin:-8px -8px -8px auto;border:0;line-height:1;text-decoration:none}   /* (a card's ? in its top right, H13-9: 44 px to tap, its 28 px ring drawn inside) */
+.cardhead > .qbtn.term::before{content:"";position:absolute;inset:8px;border:1px solid currentColor;border-radius:50%}
 .qbtn{flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--brass);background:transparent;color:var(--brass);font:700 .95rem var(--f-body);cursor:help;text-decoration:none!important;padding:0}
 .srrow{display:grid;gap:4px 12px;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"f r" "i b";column-gap:10px;row-gap:4px;padding:4px 0;
   align-items:center}
@@ -2190,38 +2205,26 @@ button.chip.ic.term{text-decoration:none}
 .chip.eqbtn{cursor:pointer;font:inherit;font-size:.8rem}
 @media (hover:hover) and (pointer:fine){ .chip.eqbtn:hover{border-color:var(--brass)} }
 .item .addctl{align-self:center;flex-wrap:nowrap;margin-left:auto}
-/* A gear row (§11 gearPanel; Menno, 8 Nov: "move it to the right, like other buttons"): the name, badges and text on
-   the left, the buttons in a group on the right (Drop first, the main action last), so every row's group shares the
-   card's right edge. Attune / End attunement (.atline) sits on its own line under the name, on the left. All 44 px.
-   The layout follows the list's own width (a container query: the Gear cards are narrow columns even on a laptop):
-   - a list 400 px or wider: two columns, the buttons beside the name and its text, centred on the row;
-   - narrower (phones): the buttons stay beside a short name when they fit, else go on the line under it, still on the
-     right; on an attunement row Attune takes the left of that line and the buttons the right. */
+/* A gear row (§11 gearPanel; H13-1, Menno 8 Dec: "the drop / unequip buttons should just be right next to the item
+   title … Item title can get cut off"): two columns at every width. Left: the title line (name, count, charges) on one
+   line, cut with "…" when it's long, and under it the chips, Attune / End attunement, the folded text. Right: the
+   buttons, on the title's line (Drop first, the main action last), every row's group on the card's right edge. 44 px. */
 [data-panel="gear"] .items{container-type:inline-size}
-.item.gr{align-items:center;gap:6px 12px}
-.item.gr .n{flex:1 1 auto}
-.item.gr:has(> .atline) .n{flex-basis:100%}
-.item.gr > details.use{flex:0 0 100%;min-width:0}
-/* H11-7 (Menno, 2 Dec): the chips (equipped, spare, attuned, custom) on a line of their own under the name, so the
-   buttons fit beside it; buttons that still don't fit go under the description (.ctlunder, gearFit §11), Drop on the
-   left and the main action on the right, no gap left on the name's line */
+.item.gr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n ctl";column-gap:12px;row-gap:6px;align-items:start}
+.item.gr:has(> .atline){grid-template-areas:"n ctl" "at at"}
+.item.gr > .n{grid-area:n;min-width:0}
+.item.gr .gtl{position:relative;display:flex;align-items:center;gap:0 .35em;min-height:44px;min-width:0;white-space:nowrap}
+.item.gr .gtl > *{flex:none}
+.item.gr .gtl > .iname{flex:0 1 auto;min-width:44px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:8px 0;margin:-8px 0}   /* (padding: its tap area stays 44 px tall though overflow:hidden clips anything outside it) */   /* the name gives way first, its count stays */
+.item.gr > .atline{grid-area:at;justify-self:start}
+.item.gr > .gearctl,.item.gr > .addctl{grid-area:ctl;margin-left:0;align-self:start;flex-wrap:nowrap}
+.item.gr > details.use,.item.gr > details.ifx{grid-column:1 / -1;min-width:0}
 .item.gr .chipline{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px}
 .item.gr .chipline .chip{margin:0}
-.item.gr.ctlunder > .gearctl{order:3;flex:1 1 100%;justify-content:flex-end}
-.item.gr.ctlunder > .gearctl:has(> .btn + .btn) > .gdrop{margin-right:auto}   /* the folded "what it does" line (#276): its own line under the name and buttons */
-.item.gr > .atline{flex:none}
-.gearctl{display:flex;align-items:center;justify-content:flex-end;gap:8px;align-self:center;flex-wrap:wrap;flex:0 1 auto;max-width:100%;margin-left:auto}
-@container (min-width:400px){
-  .item.gr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n ctl";column-gap:16px}
-  .item.gr:has(> .atline){grid-template-areas:"n ctl" "at ctl"}
-  .item.gr > .n{grid-area:n}
-  .item.gr > .atline{grid-area:at;justify-self:start}
-  .item.gr > .gearctl,.item.gr > .addctl{grid-area:ctl;margin-left:0}
-  .item.gr > details.use{grid-column:1 / -1}
-}
+.gearctl{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .item .atline .btn{min-height:44px;padding:6px 14px;font-size:.86rem;white-space:nowrap;transition:border-color .15s,background-color .15s,box-shadow .15s}
 .item .atline .btn:active{box-shadow:inset 0 0 0 999px rgba(0,0,0,.16)}
-.gearctl .btn,.lostcard .gback{min-height:44px;padding:6px 14px;font-size:.9rem;white-space:nowrap;transition:border-color .15s,background-color .15s,box-shadow .15s}
+.gearctl .btn,.lostcard .gback{min-height:44px;padding:6px 12px;font-size:.9rem;white-space:nowrap;transition:border-color .15s,background-color .15s,box-shadow .15s}
 .gearctl .gdrop{border-color:color-mix(in srgb,var(--hp) 45%,var(--line))}
 .gearctl .btn:not(:disabled):active,.lostcard .gback:active{box-shadow:inset 0 0 0 999px rgba(0,0,0,.16)}
 .gearnote{margin:8px 0 0}
