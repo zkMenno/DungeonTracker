@@ -30,14 +30,13 @@
 .ql-note{margin:8px 0 0;color:var(--muted);font-size:var(--read);line-height:1.45;display:flex;align-items:center;gap:12px}
 .ql-note .qlico{font-size:1.5rem;line-height:1;flex:none}
 .hero-art{display:flex;justify-content:center;align-items:flex-end;min-height:540px;padding:8px 0}
-.hero-art .phone{z-index:2;transform:none;--rot:0deg;width:306px;padding:6px;border-radius:36px;background:#192431;border:2px solid color-mix(in srgb,var(--brass) 52%,transparent);
+.hero-art .phone{z-index:2;transform:none;--rot:0deg;width:306px;margin-right:92px;padding:6px;border-radius:36px;background:#192431;border:2px solid color-mix(in srgb,var(--brass) 52%,transparent);
   box-shadow:0 28px 65px rgba(0,0,0,.62),inset 0 1px 0 rgba(248,222,152,.3)}
 .hero-art .phone video{border-radius:30px}
-.hero-pc{position:absolute;bottom:-6px;height:276px;width:auto;max-width:none;pointer-events:none;z-index:1;
+.hero-pc{position:absolute;bottom:-6px;height:290px;width:auto;max-width:none;pointer-events:none;z-index:1;
   -webkit-mask-image:linear-gradient(#000 76%,transparent 100%);mask-image:linear-gradient(#000 76%,transparent 100%);
   filter:drop-shadow(0 14px 28px rgba(0,0,0,.55))}
-.hero-pc-l{right:calc(50% + 92px)}
-.hero-pc-r{left:calc(50% + 88px)}
+.hero-pc-r{left:calc(50% + 36px)}
 .d20-big{position:absolute;width:360px;height:360px;top:4%;left:50%;transform:translateX(-50%) rotate(-12deg);color:var(--brass);opacity:.16}
 .ficon{font-size:1.875rem}
 .steps .substeps{margin:4px 0 8px;padding-left:1.2em;line-height:1.55}
@@ -61,20 +60,18 @@
 @media (max-width:860px){
 .hero{grid-template-columns:1fr;gap:8px}
 .hero-art{min-height:0;width:100%;overflow:hidden;order:-1;margin:0 auto 4px;padding:12px 0 10px}
-.hero-art .phone{width:260px}
-.hero-pc{height:220px}
-.hero-pc-l{right:calc(50% + 82px)}
-.hero-pc-r{left:calc(50% + 78px)}
+.hero-art .phone{width:260px;margin-right:64px}
+.hero-pc{height:224px}
+.hero-pc-r{left:calc(50% + 36px)}
 .d20-big{width:240px;height:240px}
 }
 .features h3 .ficon{font-size:1.5rem;flex:none}
 @media (max-width:520px){
 .ql-row{flex-direction:column}
 .hero-art{order:0;margin:16px auto 0}
-.hero-art .phone{width:256px}
+.hero-art .phone{width:min(230px,64vw);margin-right:52px}
 .hero-pc{height:185px}
-.hero-pc-l{right:calc(50% + 80px)}
-.hero-pc-r{left:calc(50% + 76px)}
+.hero-pc-r{left:calc(50% + 26px)}
 }
 /* the perks list with d20 bullets, Get started "or" Log in */
 .perks{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:8px;max-width:34em;font-size:1.125rem;line-height:1.45}
@@ -120,7 +117,10 @@
 /* ── Background dice: d4 … d20 outlines tumbling behind the page (src/bgdice.html, .bgdice) ────────────── */
 html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.grabbing-die *{cursor:grabbing!important;user-select:none!important}
 /* ── Features 3 × 2 and the demo clips (web/media/, recorded from the app) ─────────────────────────────── */
-.clipphone{width:100%;border-radius:34px;padding:12px;box-sizing:border-box;background:linear-gradient(160deg,#2b2620,#121010);
+.clip-pc{display:block;height:185px;width:auto;max-width:100%;margin:0 auto -22px;position:relative;z-index:1;pointer-events:none;
+  -webkit-mask-image:linear-gradient(#000 78%,transparent 100%);mask-image:linear-gradient(#000 78%,transparent 100%);
+  filter:drop-shadow(0 12px 24px rgba(0,0,0,.5))}
+.clipphone{position:relative;z-index:2;width:100%;border-radius:34px;padding:12px;box-sizing:border-box;background:linear-gradient(160deg,#2b2620,#121010);
   box-shadow:0 26px 54px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06) inset}
 .clipphone video{display:block;width:100%;height:auto;border-radius:22px;background:#0f1720;aspect-ratio:544/916}
 /* ── Dice-set names on hover: the app's tooltip bubble (src/app.css .bubble) ───────────────────────────── */
@@ -251,26 +251,26 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 :root[data-theme="dark"] .diceresult{--dr-accent:#A8361F;background-image:var(--grain-fibre),var(--grain-blot),radial-gradient(ellipse 90px 60px at 88% 82%,rgba(140,90,30,.16),rgba(140,90,30,.06) 60%,transparent 72%),radial-gradient(ellipse 140px 90px at 70% 12%,rgba(150,100,40,.10),transparent 70%),var(--grain-fine),var(--grain-stain),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);background-size:600px 300px,700px 500px,100% 100%,100% 100%,180px 180px,420px 420px,100% 100%,100% 100%;
   box-shadow:0 18px 50px -12px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,248,230,.35),inset 0 0 28px rgba(120,70,20,.32),inset 0 0 90px rgba(110,64,18,.22)}
 /* ── The party: five characters in a row under the hero ────────────────────────────────────────────────── */
-.pc-barbarian{height:320px;z-index:3} .pc-pirate,.pc-bard{height:290px;z-index:2} .pc-wizard,.pc-ranger{z-index:1}
-.pc-ranger{height:275px}
+.pc-barbarian{height:320px;z-index:3} .pc-pirate,.pc-bard{height:290px;z-index:2} .pc-wizard,.pc-paladin{z-index:1}
+.pc-paladin{height:275px}
 .pc figcaption .bt{display:block;font-family:var(--f-display);font-weight:700;font-size:1rem;margin:0 0 2px}
 .pc-wizard{height:300px}
 @media (max-width:1100px){
 .pc-barbarian{height:250px}
 .pc-pirate,.pc-bard{height:225px}
-.pc-wizard,.pc-ranger{height:200px}
+.pc-wizard,.pc-paladin{height:200px}
 }
 @media (max-width:520px){
-.pc-wizard,.pc-ranger{display:none}
+.pc-wizard,.pc-paladin{display:none}
 .pc-barbarian{height:190px}
 .pc-pirate,.pc-bard{height:170px}
 }
 /* the outer characters' bubbles open inwards, so they never run off the screen */
 .pc-wizard figcaption{left:22%;transform:translate(0,6px)} .pc-wizard figcaption::after{left:28px}
-.pc-ranger figcaption{left:auto;right:24%;transform:translate(0,6px)} .pc-ranger figcaption::after{left:auto;right:22px;transform:rotate(45deg)}
-.pc-wizard:focus-visible figcaption,.pc-ranger:focus-visible figcaption{transform:none}
+.pc-paladin figcaption{left:auto;right:24%;transform:translate(0,6px)} .pc-paladin figcaption::after{left:auto;right:22px;transform:rotate(45deg)}
+.pc-wizard:focus-visible figcaption,.pc-paladin:focus-visible figcaption{transform:none}
 @media (hover:hover) and (pointer:fine){
-.pc-wizard:hover figcaption,.pc-ranger:hover figcaption{transform:none}
+.pc-wizard:hover figcaption,.pc-paladin:hover figcaption{transform:none}
 }
 @media (max-width:520px){
 .pc-bard figcaption{left:22%;transform:translate(0,6px)}
@@ -291,9 +291,10 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 @media (min-width:861px){
 .howgrid{grid-template-columns:320px 1fr;gap:48px}
 }
-.howgrid .clip{width:100%}
+.howgrid .clip{width:100%;gap:0}
 @media (max-width:860px){
 .howgrid .clip{width:min(300px,86vw);margin:0 auto}
+.clip-pc{height:155px;margin-bottom:-18px}
 }
 .howgrid .steps{margin:0}
 .howcta{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:48px 4px 0}   /* (more room above the button, H13-14, Menno 8 Dec; was 28 px) */
