@@ -44,6 +44,8 @@
     "fit": "Button: fit the map on screen",
     "follow": "Button: keep your own token in the middle",
     "showAll": "Button: fit every token and map",
+    "goTo": "Button (View): list of the maps to jump to",
+    "goToTitle": "Go to: the list's title",
     "freeMode": "Top right: tokens move freely (no turns)",
     "turnMode": "Top right: tokens move in turn order",
     "undo": "Button: undo the last move",
