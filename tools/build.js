@@ -369,7 +369,7 @@ fs.writeFileSync(out+'/pb_hooks/sheet_model.js', '// Built by tools/build.js fro
     ...Object.fromEntries(['tooBig', 'many', 'rate', 'onlyHere'].map(k => ['shot' + k[0].toUpperCase() + k.slice(1), plain('server.shots.' + k)])),
     ...Object.fromEntries(['tooBig', 'full', 'onlyHere'].map(k => ['art' + k[0].toUpperCase() + k.slice(1), plain('server.art.' + k)])),
     mapTooBig: plain('server.board.mapTooBig'), mapFull: plain('server.board.mapFull'), vttBad: plain('server.board.vttBad'), vttBig: plain('server.board.vttBig'), foePicTooBig: plain('server.board.foePicTooBig'),
-    handoutFull: plain('server.board.handoutFull'), handoutQuota: plain('server.board.handoutQuota'), stickerFull: plain('server.board.stickerFull') }, null, 1) + '\n'); }
+    handoutFull: plain('server.board.handoutFull'), handoutQuota: plain('server.board.handoutQuota'), stickerFull: plain('server.board.stickerFull'), npcChanged: plain('server.npc.changed') }, null, 1) + '\n'); }
 // ── The text editor's settings ─────────────────────────────────────────────────────────────────────────────
 // dist/web/cms-config.yml: what the text editor (edit.dungeontracker.com) shows, from the text files and their labels
 // (tools/text.js). Written after every source is filled, so USED knows which markup each text takes. A static file of

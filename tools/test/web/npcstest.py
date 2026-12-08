@@ -49,10 +49,13 @@ def png_info(b):   # → (w, h, colour type, chunk names, first row's first pixe
     return w, h, ct, names, data[4] if ct == 6 else None   # row 0's first pixel: every PNG filter leaves it as stored
 DISC = png(900, 600, lambda x, y: (200, 30, 30, 255) if (x-450)**2 + (y-300)**2 < 250**2 else (0, 0, 0, 0))
 BOMB = png(4, 4, lambda x, y: (0, 0, 0, 0), ihdr=(20000, 20000))
-def up(nid, data, tok, ctype='image/png', name='npc.png'):
+# a picture change carries the updated its sender last read (?updated=, #694 review); by default the stored one
+stamp = lambda nid: req('GET', '/api/collections/npcs/records/' + nid, tok=SU)[1].get('updated', '')
+def up(nid, data, tok, ctype='image/png', name='npc.png', upd=None):
     k = uuid.uuid4().hex
     body = ('--%s\r\nContent-Disposition: form-data; name="file"; filename="%s"\r\nContent-Type: %s\r\n\r\n' % (k, name, ctype)).encode() + data + ('\r\n--%s--\r\n' % k).encode()
-    return req('POST', '/api/board/map/npcpic/' + nid, tok=tok, raw=body, ctype='multipart/form-data; boundary=' + k)
+    return req('POST', '/api/board/map/npcpic/%s?updated=%s' % (nid, q(stamp(nid) if upd is None else upd)), tok=tok, raw=body, ctype='multipart/form-data; boundary=' + k)
+drop = lambda nid, tok, upd=None: req('DELETE', '/api/board/map/npcpic/%s?updated=%s' % (nid, q(stamp(nid) if upd is None else upd)), tok=tok)
 ftok = lambda tok: req('POST', '/api/files/token', tok=tok)[1]['token']
 save = lambda tok, body: req('POST', '/api/npcs', body, tok)
 listed = lambda tok: req('GET', '/api/npcs', tok=tok)
@@ -98,6 +101,8 @@ check('1 the DM deletes an NPC', s == 200 and s2 == 200 and len(listed(td)[1]['n
 NID = N.get('id', 'x'); CID = N.get('collectionId', 'x')
 
 # ── 5 Uploads ─────────────────────────────────────────────────────────────────────────────────────────
+old = stamp(NID); s0, _ = save(td, dict(cur(), updated=old))   # another tab saves, changing nothing
+s, r = up(NID, DISC, td, upd=old); check('1 a picture sent with an old updated (another tab saved since): 409, nothing stored', s0 == 200 and s == 409 and cur().get('pic') == '', [s0, s, r, cur().get('pic')])
 s, r = up(NID, DISC, td); P = r.get('pic', '') if s == 200 else ''
 check('5 the DM uploads the NPC\'s picture: {id, pic, updated}', s == 200 and r.get('id') == NID and P and r.get('updated'), [s, r])
 s, img = raw('/api/files/npcs/%s/%s?token=%s' % (NID, P, ftok(td)))
@@ -145,7 +150,7 @@ for who, tok in others + [('the tablet', GT), ('the spectator board', SP)]:
     s, _ = req('GET', '/api/collections/npcs/records/' + NID, tok=tok); check('2 %s: viewing it: %s' % (who, 403 if board else 404), s == (403 if board else 404), s)
     s, _ = raw('/api/files/npcs/%s/%s?token=%s' % (NID, P, ftok(tok))); check('2 %s: the picture with their own file token: 404' % who, s == 404, s)
     s, _ = up(NID, DISC, tok); check('2 %s: uploading its picture: %s' % (who, 403 if board else 404), s == (403 if board else 404), s)
-    s, _ = req('DELETE', '/api/board/map/npcpic/' + NID, tok=tok); check('2 %s: removing its picture: %s' % (who, 403 if board else 404), s == (403 if board else 404), s)
+    s, _ = drop(NID, tok); check('2 %s: removing its picture: %s' % (who, 403 if board else 404), s == (403 if board else 404), s)
     s, _ = save(tok, dict(cur(), name='Taken')); check('2 %s: saving over it: %s' % (who, 403 if board else 404), s == (403 if board else 404), s)
     s, _ = req('DELETE', '/api/npcs/' + NID, tok=tok); check('2 %s: deleting it: %s' % (who, 403 if board else 404), s == (403 if board else 404), s)
 s, r = req('GET', '/api/collections/npcs/records?perPage=500', tok=t2)
@@ -157,18 +162,19 @@ s, _ = raw('/api/files/npcs/%s/%s' % (NID, P)); check('3 signed out: the picture
 s, _ = save(None, {'name': 'Ghost'}); check('3 signed out: saving 401', s == 401, s)
 s, _ = req('DELETE', '/api/npcs/' + NID); check('3 signed out: deleting 401 or 404', s in (401, 404), s)
 s, _ = up(NID, DISC, None); check('3 signed out: uploading 401', s == 401, s)
-s, _ = req('DELETE', '/api/board/map/npcpic/' + NID); check('3 signed out: removing the picture 401', s == 401, s)
+s, _ = drop(NID, None); check('3 signed out: removing the picture 401', s == 401, s)
 check('2 after all that, the NPC is unchanged and still has its picture', cur().get('name') == 'Mara the innkeeper' and cur().get('pic') == P, cur())
 
 # ── 6 Storage ─────────────────────────────────────────────────────────────────────────────────────────
 used = lambda: req('POST', '/api/board/handout', {'table': T, 'op': 'info'}, td)[1].get('used')
 check('6 the picture is on the server\'s disk (so the checks below can see it go)', on_disk(CID, NID, P), [STORE, CID, NID, P])
 u1 = used(); check('6 the stored picture counts toward the DM\'s storage', u1 == len(img), [u1, len(img)])
-s, r = req('DELETE', '/api/board/map/npcpic/' + NID, tok=td)
+s, r = drop(NID, td, upd='2000-01-01 00:00:00.000Z'); check('6 removing it with an old updated: 409, the picture stays', s == 409 and cur().get('pic') == P, [s, r])
+s, r = drop(NID, td)
 check('6 removing the picture: {ok, updated}, the pic gone', s == 200 and r.get('ok') and r.get('updated') and cur().get('pic') == '', [s, r])
 check('6 …and the storage drops back', used() == 0, used())
 P0 = P; s, _ = raw('/api/files/npcs/%s/%s?token=%s' % (NID, P, ftok(td))); check('6 …the old file is gone, from the disk too', s == 404 and bool(P0) and on_disk(CID, NID, P0) is False, [s, on_disk(CID, NID, P0)])
-s, r = req('DELETE', '/api/board/map/npcpic/' + NID, tok=td); check('6 removing it again: fine', s == 200, s)
+s, r = drop(NID, td); check('6 removing it again: fine', s == 200, s)
 s, F = req('POST', '/api/collections/npcs/records', {'owner': idd, 'name': 'Heavy', 'bytes': 200 * MB - 1000}, SU)
 s, r = up(NID, DISC, td); check('6 an NPC picture that would pass the 200 MB (other NPCs\' pictures count): 400 with the quota text', s == 400 and 'storage' in json.dumps(r), [s, r])
 req('DELETE', '/api/collections/npcs/records/' + F.get('id', 'x'), tok=SU)
