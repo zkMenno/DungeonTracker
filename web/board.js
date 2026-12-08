@@ -462,7 +462,7 @@
     nearSoon();
     // the view is kept for the next visit, once the gesture rests (#265: not a JSON write to storage on every frame)
     // (not in minis mode: leaving it puts back the view from before, web/board-minis.js)
-    clearTimeout(viewSave); if (!st.zLock) viewSave = setTimeout(() => ls.set(VIEW_KEY, { x: st.view.x, y: st.view.y, z: st.view.z, follow: st.follow, w: innerWidth, h: innerHeight }), 250);
+    clearTimeout(viewSave); if (!st.zLock) viewSave = setTimeout(() => ls.set(VIEW_KEY, { x: st.view.x, y: st.view.y, z: st.view.z, follow: st.follow, w: innerWidth, h: innerHeight, fa: focusSeen }), 250);
     const v = { x: st.view.x, y: st.view.y, z: st.view.z, r: st.view.r || 0, glide: !!glide };
     for (const fn of viewSubs) { try { fn(Object.assign({}, v)); } catch (e) { console.error(e); } }
   }
@@ -548,6 +548,32 @@
     return { x: Math.ceil((x1 + 2 * g.sq - g.ox) / g.sq) * g.sq + g.ox, y: Math.round((y0 - g.oy) / g.sq) * g.sq + g.oy };
   }
   const setFollow = on => { st.follow = !!on; paintBar(); if (on) followMe(true); else applyView(); };
+  // "Bring the table here" (#696, Menno 8 Dec): a new boards.focus.at fits that map once on every board, then anyone
+  // pans away. Live, or (a reconnect, a page back online) within FOCUS_MS of the bring; a page that missed it by longer
+  // keeps its own view. Follow me switches off (one tap frames its token's map again); minis mode only hears of it.
+  // focusSeen: the last focus.at this page took (kept with the view as fa, so a reopened page doesn't fit again).
+  const FOCUS_MS = 60000;
+  let focusSeen = 0, bringing = false;
+  function takeFocus(f, live) {
+    if (!f.at || f.at === focusSeen) return;
+    focusSeen = f.at;
+    if (live || Date.now() - f.at < FOCUS_MS) showFocus(f);
+  }
+  async function showFocus(f) {
+    let m = visibleMaps().find(x => x.id === f.map);
+    if (!m) { await readMaps(); m = visibleMaps().find(x => x.id === f.map); }   // a map added just before the bring
+    if (!m || f.at !== focusSeen) return;
+    if (!bringing) toast('{{plain:board.menu.brought name=' + mapName(m) + '}}');   // (the page that sent it: none)
+    if (st.zLock) return;
+    if (st.follow) setFollow(false);
+    fitRect(rectOf(m), true); drawGrid();
+  }
+  async function bringHere(m) {
+    bringing = true;
+    try { const r = await api('/api/board/focus', { table: TID, map: m.id }); takeBoard(r.board, { quiet: true, noSlide: true, own: true, fogged: r.fogged }); }
+    catch (e) { toast(errText(e), 'bad'); }
+    finally { bringing = false; }
+  }
 
   // ── Drawing ─────────────────────────────────────────────────────────────────────────────────────────────
   function drawAll() { drawMaps(); drawGrid(); drawCovers(); drawFog(); drawTokens(); paintReach(); paintTop(); paintBar(); paintEmpty(); paintTray(); if (st.pop) paintPop(); paintAsk(); }
@@ -1108,7 +1134,7 @@
         cond: i.cond.slice(), conc: i.conc || null, active: activeChar() === t.id }; }) : [];
     return JSON.parse(JSON.stringify({ tokens, grid: Object.assign({ sq: g.sq, ox: g.ox, oy: g.oy, show: g.show !== false }, GR.type(g) !== 's' ? { t: GR.type(g) } : {}),
       turn: { on: turnsOn(), active: activeChar(), round: turnsOn() ? +st.turns.round || 0 : 0, used: (b && b.turn && b.turn.used) || {} },
-      foes: b ? b.foes : [], fx: b ? b.fx : [], covers: b ? b.covers : [], mineChars: Object.keys(st.chars).filter(id => st.chars[id].rec && st.chars[id].rec.owner === st.me),
+      foes: b ? b.foes : [], fx: b ? b.fx : [], covers: b ? b.covers : [], focus: b ? b.focus : {}, mineChars: Object.keys(st.chars).filter(id => st.chars[id].rec && st.chars[id].rec.owner === st.me),
       seated: st.members.map(m => m.character), locked: !!(b && b.locked), live: st.live, isDm: st.isDm, me: st.me, table: TID, phone: phone() }));
   }
 
@@ -1178,6 +1204,7 @@
     party: Array.isArray(r.party) ? r.party : [], fog: r.fog && typeof r.fog === 'object' && !Array.isArray(r.fog) ? r.fog : {}, reveal: r.reveal && typeof r.reveal === 'object' && !Array.isArray(r.reveal) ? r.reveal : {},
     stickers: Array.isArray(r.stickers) ? r.stickers : [],   // the DM's stickers (#344, drawn by web/board-scenes.js)
     tlights: r.tlights && typeof r.tlights === 'object' && !Array.isArray(r.tlights) ? r.tlights : {}, wv: +r.wv || 0,   // token lights and the walls' version (#481, web/board-walls.js)
+    focus: r.focus && typeof r.focus === 'object' && typeof r.focus.map === 'string' ? { map: r.focus.map, at: +r.focus.at || 0 } : {},   // #696: "Bring the table here"
     ask: r.ask && typeof r.ask === 'object' && !Array.isArray(r.ask) && typeof r.ask.id === 'string' ? r.ask : null });   // #346: the open area save   // the seats' HP and conditions (#252); the fog of war (#338)
   const entryKey = e => e ? [e.id, e.x, e.y, e.tx, e.ty, e.by, e.k, e.v || '', e.v ? JSON.stringify(e.to || e.rm || '') : '', Array.isArray(e.g) ? JSON.stringify(e.g) : '', e.fl ? 'fl' : '', e.ht != null ? e.hf + '>' + e.ht : ''].join(':') : '';   // a flip (#411) and a height (#479) carry no squares: their own fields tell two apart
   // a history entry that moved token id: a plain move of it, or a group move (#347) it was in
@@ -1226,11 +1253,13 @@
     // enemies on it off the players' board in that same save): the maps are read again then too (rare, one call)
     const left = !st.isDm && ob ? ob.tokens.filter(t => t.k === 'f' && !nb.tokens.some(x => x.id === t.id)).length +
       nb.tokens.filter(t => t.k === 'f' && !ob.tokens.some(x => x.id === t.id)).length : 0;   // (and back, when it shows)
-    const mapsChanged = ob && !moved.length && (left || same(ob.tokens, nb.tokens) && sameLast(ob.undo, nb.undo) && same(ob.foes, nb.foes) && ob.locked === nb.locked && same(ob.grid, nb.grid) && same(ob.fx, nb.fx) && same(ob.party, nb.party) && same(ob.covers, nb.covers) && same(ob.fog, nb.fog) && same(ob.stickers, nb.stickers));
+    const mapsChanged = ob && !moved.length && (left || same(ob.tokens, nb.tokens) && sameLast(ob.undo, nb.undo) && same(ob.foes, nb.foes) && ob.locked === nb.locked && same(ob.grid, nb.grid) && same(ob.fx, nb.fx) && same(ob.party, nb.party) && same(ob.covers, nb.covers) && same(ob.fog, nb.fog) && same(ob.stickers, nb.stickers)
+      && !(nb.focus.at && nb.focus.at !== ob.focus.at));   // a bring alone isn't a layout save (#696; a cleared focus is: its map was hidden)
     st.board = nb;
     if (moved.length && !(opts && opts.noSlide)) slideTokens(moved);
     drawAll();
     if (moved.length && myToken() && moved.includes(myToken().id)) followMe(true);
+    if (st.started) takeFocus(nb.focus, !opts);   // live: no opts (the start is below, once the maps are read)
     // a layout save with nothing else changed (a map added, removed, hidden or moved), or the walls changed (wv: a wall,
     // door or light edit; #525, read here once for web/board-walls.js too)
     if (mapsChanged || (ob && nb.wv !== ob.wv)) readMaps();
@@ -1839,12 +1868,12 @@
   }
   function mapItems(m) {
     const name = mapName(m);
-    return [{ t: m.hidden ? '{{plain:board.menu.mapShow}}' : '{{plain:board.menu.mapHide}}', run: () => layout({ maps: [{ id: m.id, hidden: !m.hidden }] }) },
+    return (m.hidden ? [] : [{ t: '{{plain:board.menu.bringHere}}', run: () => bringHere(m) }]).concat([{ t: m.hidden ? '{{plain:board.menu.mapShow}}' : '{{plain:board.menu.mapHide}}', run: () => layout({ maps: [{ id: m.id, hidden: !m.hidden }] }) },
       { t: '{{plain:board.menu.mapScale}}', run: () => { openPanel('maps'); st.mapSel = m.id; paintPanel(); drawMaps(); } },
       { t: '{{plain:board.menu.editGrid}}', run: () => openPanel('grid') },
       // deleting a map takes its file: one more step, in the same menu (Undo can't bring it back)
       { t: '{{plain:board.menu.mapRemove}}', run: () => window.BoardMenu.open({ x: menuLast.x, y: menuLast.y, sheet: menuLast.sheet, title: '{{plain:board.menu.mapSure name=' + name + '}}',
-        items: [{ t: '{{plain:board.menu.mapRemove}}', run: () => dropMap(m.id) }, { t: '{{plain:board.menu.keep}}' }] }) }];
+        items: [{ t: '{{plain:board.menu.mapRemove}}', run: () => dropMap(m.id) }, { t: '{{plain:board.menu.keep}}' }] }) }]);
   }
   function menuFor(sx, sy, el) {
     const w = toWorld(sx, sy), g = G(), hit = { sx, sy, w, q: { x: (w.x - g.ox) / g.sq, y: (w.y - g.oy) / g.sq }, el };
@@ -2796,6 +2825,9 @@
       fail('{{board.fail.offline}}'); return;
     }
     st.live = navigator.onLine; st.started = true;
+    // a bring this page hasn't seen (fa) and under a minute old fits once the maps are read, below (#696)
+    const f0 = st.board.focus, bring0 = !!f0.at && f0.at > ((v && +v.fa) || 0) && Date.now() - f0.at < FOCUS_MS;
+    focusSeen = f0.at || 0;
     st.follow = v && typeof v.follow === 'boolean' ? v.follow : phone();
     listen();
     const fileToken = () => (Date.now() - st.fileTokenAt < TOKEN_MS ? st.fileToken : '');   // the board's own while fresh (handouts, scenes)
@@ -2809,6 +2841,7 @@
     if (v && Number.isFinite(v.z) && v.z > 0) { st.view = { x: v.x + (innerWidth - (v.w || innerWidth)) / 2, y: v.y + (innerHeight - (v.h || innerHeight)) / 2, z: clampZ(v.z), r: st.view.r || 0 }; applyView(); }
     else fit();
     if (st.follow) followMe(false);
+    if (bring0) showFocus(f0);
     motion(); drawAll();
     document.body.classList.add('ready'); frameActive(); drawMaps();   // (the maps' pictures: only now, for this view, #692)
     if (window.BoardMinis) window.BoardMinis.mount();   // minis mode's button, and back into it on a reload (#478, web/board-minis.js)

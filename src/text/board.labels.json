@@ -870,7 +870,9 @@
     "removed": "Toast after Remove; {what} is the thing's name",
     "putBack": "Toast after Undo put a removed token or sticker back; {what} is its name",
     "mapSure": "The menu's second step before a map is deleted (its file goes; Undo can't bring it back); {name} is the map's name",
-    "keep": "Second step: don't delete"
+    "keep": "Second step: don't delete",
+    "bringHere": "Map menu (the DM and co-DM, a shown map): every open board (phones, the tablet, a spectator) jumps to this map once (#696)",
+    "brought": "Toast on everyone else's board when the DM brings the table to a map; {name} is the map's name (\"Map 2\") (#696)"
   },
   "edit": {
     "_": [
