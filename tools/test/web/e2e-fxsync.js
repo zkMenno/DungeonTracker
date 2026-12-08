@@ -72,7 +72,10 @@ const ID = '900000074', K1 = '990074', K2 = '990075';
     await act(p, 'ifxopt', K2, 'werewolf');
     ok('c: a pick for the item D&D Beyond applies shows on A, numbers unchanged', await shows(a, on(K2, '[data-act="ifxopt"][data-o="werewolf"]')) && JSON.stringify(await nums(a)) === JSON.stringify(c0), [c0, await nums(a)]);
     // f. an offline phone coming back: Tiger form switched on B while offline reaches A once B is online again
-    await ctxB.setOffline(true); await act(p, 'ifxform', K1); await ctxB.setOffline(false);
+    // (B stays offline until its save has failed and the change is marked unsent, so the way back is the resend: review nit)
+    await ctxB.setOffline(true); await act(p, 'ifxform', K1);
+    ok('f0: offline, B keeps the change as unsent', await watch.until(p, () => !remoteTimer && !pushing && dirtyAt() > 0, null, 20000));
+    await ctxB.setOffline(false);   // (the browser's 'online' event sends it, §3)
     ok('f: Tiger form switched on B while offline shows on A once B is back', await shows(a, on(K1, '[data-act="ifxform"]'), 30000));
     await watch.still(a); await a.screenshot({ path: watch.shot('fxsync-a-gear.png') });
     ok('no page errors', !a.errs.length && !p.errs.filter(e => !/network|fetch|Failed to load/i.test(String(e))).length, [a.errs, p.errs]);
