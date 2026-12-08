@@ -1,8 +1,7 @@
 {
   "_about": "The public front page (dungeontracker.com): headline, party pictures, features, dice, “How it works” and the try-out window. Words in {curly brackets} are filled in by the app: keep them exactly as they are. Saving here updates the test site (staging.dungeontracker.com) after the checks pass.",
   "hero": {
-    "eyebrow": "For D&D Beyond players",
-    "title": "Improved UX for your D&D Beyond character.",
+    "title": "Your D&D Beyond character, on a mobile-first sheet.",
     "lede": "No setup, no password, no extension: paste your D&D Beyond link and play.",
     "perk1": "Tap any rule, spell or feature for a quick explanation.",
     "perk2": "See which dice to roll at the table, or roll the built-in 3D dice.",
