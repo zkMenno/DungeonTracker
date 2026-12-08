@@ -27,13 +27,6 @@
         <p class="herotry"><a href="#try">{{landing.hero.tryLink}}</a></p>
       </div>
       <p class="proof">{{landing.hero.proof}}</p>
-      <form id="quicklink" class="quicklink">
-        <label for="ql-url">{{landing.quick.label}}</label>
-        <div class="ql-row"><input id="ql-url" name="url" placeholder="{{attr:landing.quick.placeholder}}" autocomplete="off" inputmode="url">
-          <button class="btn">{{landing.quick.start}} <span aria-hidden="true">→</span></button></div>
-        <p class="ql-msg small" aria-live="polite"></p>
-        <p class="ql-note"><span class="qlico" aria-hidden="true">📖</span><span class="qltxt"><span>{{landing.quick.readOnly}}</span><span>{{landing.quick.sync}}</span></span></p>
-      </form>
     </div>
     <div class="hero-art" aria-hidden="true">
       <svg class="d20-big" viewBox="0 0 100 100"><use href="#d20"/></svg>
@@ -51,6 +44,14 @@
     <figure class="pc pc-pirate reveal" tabindex="0"><img src="/media/party/pirate.webp?v=4" alt="{{attr:landing.party.pirateAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.pirateSpecies}}</span><span class="bt">{{landing.party.pirateClass}}</span>{{landing.party.pirateSub}}</figcaption></figure>
     <figure class="pc pc-paladin reveal" tabindex="0"><img src="/media/party/paladin.webp?v=4" alt="{{attr:landing.party.paladinAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.paladinSpecies}}</span><span class="bt">{{landing.party.paladinClass}}</span>{{landing.party.paladinSub}}</figcaption></figure>
   </div>
+
+  <form id="quicklink" class="quicklink">
+    <label for="ql-url">{{landing.quick.label}}</label>
+    <div class="ql-row"><input id="ql-url" name="url" placeholder="{{attr:landing.quick.placeholder}}" autocomplete="off" inputmode="url">
+      <button class="btn">{{landing.quick.start}} <span aria-hidden="true">→</span></button></div>
+    <p class="ql-msg small" aria-live="polite"></p>
+    <p class="ql-note"><span class="qlico" aria-hidden="true">📖</span><span class="qltxt"><span>{{landing.quick.readOnly}}</span><span>{{landing.quick.sync}}</span></span></p>
+  </form>
 
   <div class="rule" aria-hidden="true"><span></span></div>
 
