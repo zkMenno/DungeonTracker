@@ -119,7 +119,61 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
   ok('Done: the map is solid again and its handle goes', done.op === 1 && !(await db.$('#bmaps .bmhandle')), done);
   await db.keyboard.press('Escape');
 
+  // ── #691 Move between maps ──
+  const mapC = await addMap('cave.png', await picture(1200, 900, 100, 0, '#c4b59a'));
+  await watch.until(db, id => { const i = document.querySelector('#bmaps img[data-id="' + id + '"]'); return i && /translate\((?!0px, 0px)/.test(i.style.transform); }, mapC, 8000);
+  const [GA, GB, GC] = [await geo(db, mapA), await geo(db, mapB), await geo(db, mapC)];
+  ok('a new map arrives to the right of the others, not on top of them', GC.x >= Math.max(GA.x + GA.w, GB.x + GB.w) && GC.y <= Math.min(GA.y, GB.y) + 1, { GA, GB, GC });
+  ok('…and the DM\'s view goes to it', await db.evaluate(id => { const r = document.querySelector('#bmaps img[data-id="' + id + '"]').getBoundingClientRect(); return r.left >= -2 && r.right <= innerWidth + 2 && r.top >= -2 && r.bottom <= innerHeight + 2; }, mapC));
+  // the share of a map on screen, and which maps show at all
+  const onScr = (p, id) => p.evaluate(id => { const i = document.querySelector('#bmaps img[data-id="' + id + '"]'); if (!i) return null; const r = i.getBoundingClientRect();
+    return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight }; }, id);
+  const fitted = r => !!r && r.l >= -2 && r.t >= -2 && r.r <= r.vw + 2 && r.b <= r.vh + 2 && (r.w >= 0.6 * r.vw || r.h >= 0.6 * r.vh);
+  const showing = p => p.evaluate(() => [...document.querySelectorAll('#bmaps img')].filter(i => { const r = i.getBoundingClientRect(); return r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; }).map(i => i.dataset.id));
+  const goTo = async (p, n) => { await watch.tool(p, '#bgoto'); await p.waitForSelector('#bctx .bctxi'); await p.click('#bctx .bctxi >> text="Map ' + n + '"'); await p.waitForTimeout(350); };
+  const goneTo = [];
+  for (const [n, id] of [[1, mapA], [2, mapB], [3, mapC]]) { await goTo(db, n); goneTo.push(fitted(await onScr(db, id))); }
+  ok('View › Go to lists the 3 maps and fits each one', goneTo.every(Boolean), goneTo);
+  await db.screenshot({ path: path.join(OUT, 'boardcanvas-goto-1280.png') });
+
+  // Pip on map A; his phone with Follow me shows only map A, then map C once he's moved onto it
+  const g2 = await db.evaluate(() => BOARD.state().grid), sqIn = (M, fx, fy) => ({ x: Math.floor((M.x + M.w * fx - g2.ox) / g2.sq), y: Math.floor((M.y + M.h * fy - g2.oy) / g2.sq) });
+  const onA = sqIn(GA, 0.3, 0.4), onC = sqIn(GC, 0.6, 0.5);
+  ok('the DM places Pip on map A', (await call(d, '/api/board/layout', { table: tid, place: [{ k: 'c', id: pip.id, x: onA.x, y: onA.y, sz: 1, sp: 6 }] })).s === 200);
+  const ap = await a.context().newPage(); ap.setDefaultTimeout(30000); ap.errs = []; watch(ap, ap.errs); await open(ap);
+  await watch.until(ap, id => BOARD.state().tokens.some(t => t.id === id), pip.id, 10000);
+  await watch.until(ap, () => document.querySelectorAll('#bmaps img').length === 3, null, 10000);
+  // (a phone starts with Follow me on; switched on here if not)
+  if (await ap.evaluate(() => document.querySelector('#bfollow').getAttribute('aria-pressed') !== 'true')) await watch.tool(ap, '#bfollow');
+  await ap.waitForTimeout(400);
+  const s1 = await showing(ap);
+  ok('Pip\'s phone (390 px), Follow me: only map A shows', s1.length === 1 && s1[0] === mapA, s1);
+  await ap.screenshot({ path: path.join(OUT, 'boardcanvas-follow-390.png') });
+  ok('the DM moves Pip onto map C', (await call(d, '/api/board/layout', { table: tid, place: [{ k: 'c', id: pip.id, x: onC.x, y: onC.y, sz: 1, sp: 6 }] })).s === 200);
+  const s2ok = await watch.until(ap, id => { const v = [...document.querySelectorAll('#bmaps img')].filter(i => { const r = i.getBoundingClientRect(); return r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; }); return v.length === 1 && v[0].dataset.id === id; }, mapC, 8000);
+  ok('…and switches to map C when Pip is moved onto it', s2ok, await showing(ap));
+  await ap.emulateMedia({ colorScheme: 'dark' }); await ap.waitForTimeout(150);
+  await ap.screenshot({ path: path.join(OUT, 'boardcanvas-follow-390-dark.png') });
+
+  // the tablet in turn mode frames the active token's map: Pip's turn on map C, then Pip back on map A
+  const link = await call(d, '/api/board/link', { table: tid });
+  const tctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: { width: 1024, height: 768 }, colorScheme: 'light', reducedMotion: 'reduce', locale: 'en-GB', hasTouch: true, isMobile: true });
+  const tab = await tctx.newPage(); tab.setDefaultTimeout(30000); tab.errs = []; watch(tab, tab.errs);
+  await tab.goto(B + '/tablet#' + (link.j && link.j.code));
+  for (let i = 0; i < 100; i++) { const r = (await call(d, '/api/board/link/status', { table: tid })).j || {}; const w = [].concat(...(r.links || []).map(l => l.waiting || []), r.waiting || []);
+    if (w.length) { await call(d, '/api/board/link/allow', { table: tid, screen: w[0].id, ok: true }); break; } await d.waitForTimeout(100); }
+  await tab.waitForURL(new RegExp('/board/' + tid + '$')); await tab.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 15000 });
+  await watch.until(tab, () => document.querySelectorAll('#bmaps img').length === 3, null, 10000);
+  await goTo(tab, 2);   // somewhere else first
+  ok('the DM starts the turn order on Pip', (await call(d, '/api/tables/turns', { table: tid, turns: { since: Date.now() - 1000, round: 1, cur: 0, list: [{ n: 'Pip', t: 18, c: pip.id }, { n: 'Goblin 1', t: 9 }] } })).s === 200);
+  const t1 = await watch.until(tab, id => { const r = document.querySelector('#bmaps img[data-id="' + id + '"]').getBoundingClientRect(); return r.left >= -2 && r.right <= innerWidth + 2 && r.top >= -2 && r.bottom <= innerHeight + 2 && (r.width >= 0.6 * innerWidth || r.height >= 0.6 * innerHeight); }, mapC, 8000);
+  ok('the tablet frames the active token\'s map (Pip\'s turn: map C)', t1, await onScr(tab, mapC));
+  ok('the DM moves Pip back onto map A', (await call(d, '/api/board/layout', { table: tid, place: [{ k: 'c', id: pip.id, x: onA.x, y: onA.y, sz: 1, sp: 6 }] })).s === 200);
+  const t2 = await watch.until(tab, id => { const r = document.querySelector('#bmaps img[data-id="' + id + '"]').getBoundingClientRect(); return r.left >= -2 && r.right <= innerWidth + 2 && r.top >= -2 && r.bottom <= innerHeight + 2 && (r.width >= 0.6 * innerWidth || r.height >= 0.6 * innerHeight); }, mapA, 8000);
+  ok('…and follows it onto map A', t2, await onScr(tab, mapA));
+  await tab.screenshot({ path: path.join(OUT, 'boardcanvas-tablet-1024.png') });
+  ok('no page errors on the phone and the tablet', !ap.errs.length && !tab.errs.length, [...ap.errs, ...tab.errs].slice(0, 3));
+
   ok('no page errors', !db.errs.length && !d.errs.length && !a.errs.length, [...db.errs, ...d.errs, ...a.errs].slice(0, 3));
   await b.close();
-  void pip;
 })().catch(e => { console.error(e); process.exit(1); });

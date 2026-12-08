@@ -25,6 +25,8 @@
     "fit": "Fit",
     "follow": "Follow me",
     "showAll": "Show all",
+    "goTo": "Go to",
+    "goToTitle": "Go to a map",
     "freeMode": "Free movement",
     "turnMode": "In turns",
     "undo": "Undo",

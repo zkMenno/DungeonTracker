@@ -470,7 +470,7 @@
     placeAt(sx, sy, w.x, w.y, z); applyView();
   }
   // fit a world rectangle on screen, with room for the top and bottom bars
-  function fitRect(r) {
+  function fitRect(r, glide) {
     if (!r) return;
     // clear of the top bar, and of the left rail (#538) when it shows: a fitted map never starts under the tools
     // (no box when hidden: minis mode, a spectator). Not on a phone: there the rail's 60 px would shrink every token by
@@ -478,9 +478,19 @@
     const rail = $('#bbar'), rr = rail && innerWidth >= 600 ? rail.getBoundingClientRect() : null, left = rr && rr.width ? rr.right + 8 : 0;
     const top = 64, bottom = 24, W = Math.max(120, innerWidth - left), H = Math.max(120, innerHeight - top - bottom);
     const z = clampZ(Math.min(W / Math.max(r.w, 1), H / Math.max(r.h, 1)) * 0.92);
-    placeAt(left + W / 2, top + H / 2, r.x + r.w / 2, r.y + r.h / 2, z); applyView();
+    glide = glideOn(glide);
+    placeAt(left + W / 2, top + H / 2, r.x + r.w / 2, r.y + r.h / 2, z); applyView(glide);
   }
+  // a short slide to the new view (not with reduced motion); the class goes once it's there
+  function glideOn(want) { const w = $('#bworld'); if (!want || !w || REDUCE.matches) return false;
+    w.classList.add('glide'); setTimeout(() => w.classList.remove('glide'), 260); return true; }
   const visibleMaps = () => st.maps.filter(m => st.isDm || !m.hidden);
+  const rectOf = m => ({ x: m.x, y: m.y, w: m.w * m.scale, h: m.h * m.scale });
+  // the map a token stands on (#691): the topmost shown map under its middle
+  function mapOf(t) {
+    if (!t) return null; const p = sqToWorld(t.x + t.sz / 2, t.y + t.sz / 2);
+    return visibleMaps().slice().sort((a, b) => b.order - a.order).find(m => p.x >= m.x && p.x <= m.x + m.w * m.scale && p.y >= m.y && p.y <= m.y + m.h * m.scale) || null;
+  }
   function mapsRect() {
     const ms = visibleMaps(); if (!ms.length) return null;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -506,13 +516,38 @@
     const x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y); fitRect({ x: x0, y: y0, w: Math.max(a.x + a.w, b.x + b.w) - x0, h: Math.max(a.y + a.h, b.y + b.h) - y0 }); };
   // my token: the first one of a character I own
   const myToken = () => (st.board ? st.board.tokens : []).find(t => t.k === 'c' && st.chars[t.id] && st.chars[t.id].rec.owner === st.me);
+  // Follow me (#691): the phone frames the map its token stands on: the whole map when it fits with the token still big
+  // enough to tap (DESIGN.md §6: 44 px; 56 here), else the token, the view kept on that map as far as it reaches
   function followMe(slide) {
     const t = myToken(); if (!st.follow || !t) return;
-    const p = sqToWorld(t.x + t.sz / 2, t.y + t.sz / 2), z = Math.max(st.view.z, 56 / G().sq);   // a token big enough to tap (DESIGN.md §6: 44 px)
-    const w = $('#bworld');
-    const glide = !!(slide && w && !REDUCE.matches);
-    if (glide) { w.classList.add('glide'); setTimeout(() => w.classList.remove('glide'), 260); }
-    placeAt(innerWidth / 2, (innerHeight - 24) / 2, p.x, p.y, clampZ(z)); applyView(glide);
+    const m = mapOf(t), r = m && rectOf(m), sh = innerHeight - 24, tap = 56 / G().sq;
+    if (r && Math.min(innerWidth / Math.max(r.w, 1), (sh - 40) / Math.max(r.h, 1)) * 0.92 >= tap) { fitRect(r, slide); return; }
+    const p = sqToWorld(t.x + t.sz / 2, t.y + t.sz / 2), z = clampZ(Math.max(st.view.z, tap)), hw = innerWidth / 2 / z, hh = sh / 2 / z;
+    const keep = (c, a, len, half) => len >= 2 * half ? Math.min(Math.max(c, a + half), a + len - half) : a + len / 2;
+    const cx = r ? keep(p.x, r.x, r.w, hw) : p.x, cy = r ? keep(p.y, r.y, r.h, hh) : p.y;
+    const glide = glideOn(slide);
+    placeAt(innerWidth / 2, sh / 2, cx, cy, z); applyView(glide);
+  }
+  // the tablet in turn mode (#691): the active token's map, once each time that map changes (then anyone may pan away)
+  let framed = '';
+  function frameActive() {
+    if (!isTablet() || !turnsOn() || st.zLock || !document.body.classList.contains('ready')) return;   // (after the view the page opens with)
+    const t = st.board && (st.board.tokens || []).find(x => x.id === activeChar()), m = mapOf(t);
+    if (!m || m.id === framed) return;
+    framed = m.id; fitRect(rectOf(m), true);
+  }
+  // Go to (#691): the View group's list of the shown maps; a pick fits that map
+  function goTo(btn) {
+    const ms = visibleMaps().slice().sort((a, b) => a.order - b.order); if (!window.BoardMenu || ms.length < 2) return;
+    const r = btn.getBoundingClientRect();
+    window.BoardMenu.open({ x: r.right, y: r.top, title: '{{plain:board.bar.goToTitle}}', sheet: innerWidth < 600,
+      items: ms.map(m => ({ t: mapName(m), run: () => { setFollow(false); fitRect(rectOf(m), true); drawGrid(); } })) });
+  }
+  // where a new map goes when there are others (#691): to the right of them all, two squares apart, on a grid line
+  function newSpot() {
+    if (!st.maps.length) return null; const g = G();
+    const x1 = Math.max(...st.maps.map(m => m.x + m.w * m.scale)), y0 = Math.min(...st.maps.map(m => m.y));
+    return { x: Math.ceil((x1 + 2 * g.sq - g.ox) / g.sq) * g.sq + g.ox, y: Math.round((y0 - g.oy) / g.sq) * g.sq + g.oy };
   }
   const setFollow = on => { st.follow = !!on; paintBar(); if (on) followMe(true); else applyView(); };
 
@@ -1049,6 +1084,7 @@
     const a = activeChar();
     if (seenTurn !== null && a !== seenTurn) fxEmit('turn', { id: a, prev: seenTurn, round: turnsOn() ? +st.turns.round || 0 : 0 });
     seenTurn = a;
+    frameActive();   // (the active token's map: a new turn, or the token walked onto another map)
   }
   // a read-only copy of what the board shows (BOARD.state())
   function stateCopy() {
@@ -1076,6 +1112,7 @@
   function paintBar() {
     const b = st.board, set = (id, on, dis) => { const el = $(id); if (!el) return; if (on !== undefined) el.setAttribute('aria-pressed', String(!!on)); if (dis !== undefined) el.disabled = !!dis; };
     set('#bfollow', st.follow, !myToken());
+    { const gt = $('#bgoto'); if (gt) { const h = visibleMaps().length < 2; if (gt.hidden !== h) gt.hidden = h; } }
     set('#bundo', undefined, !(b && mayHistory() && (putBack || ((b.undo || []).length && turnHistory()))));
     set('#bredo', undefined, !(b && (b.redo || []).length && mayHistory() && turnHistory()));
     const mode = $('#bmode'); if (mode) { mode.textContent = turnsOn() ? '{{plain:board.bar.turnMode}}' : '{{plain:board.bar.freeMode}}'; mode.classList.toggle('turn', turnsOn()); }
@@ -2313,9 +2350,9 @@
     Object.assign(m, place); drawAll(); paintPanel();
     layout({ maps: [place] }).then(ok => { if (ok) toast('{{plain:board.maps.linedUp}}'); });
   }
-  async function upload(file) {
+  async function upload(file, spot) {
     if (!file) return;
-    const t = toast('{{plain:board.maps.uploading}}');
+    const t = toast('{{plain:board.maps.uploading}}'), at = spot || newSpot();
     const pic = await shrinkPic(file);
     if (!pic || pic.size > PIC_ROOM) { toast('{{plain:board.maps.tooBig}}', 'bad', t); return; }
     const fd = new FormData(); fd.append('file', pic);
@@ -2324,8 +2361,10 @@
       const j = await res.json().catch(() => ({}));
       // the upload limit (429) and too big (413) in our own words, not the server's English (#457)
       if (!res.ok) { toast(res.status === 429 ? '{{plain:board.msg.tooManyUploads}}' : res.status === 413 ? '{{plain:board.maps.tooBig}}' : j.message || '{{plain:board.msg.notSent}}', 'bad', t); return; }
-      await layout({}, true);   // touches the board, so every open board reads the maps again
+      // touches the board, so every open board reads the maps again; beside the others, not on top of them (#691)
+      await layout(at ? { maps: [Object.assign({ id: j.id }, at)] } : {}, true);
       await readMaps(); if (!st.maps.some(m => m.id !== j.id)) fit();
+      else { const m = st.maps.find(x => x.id === j.id); if (m) { setFollow(false); fitRect(rectOf(m), true); drawGrid(); } }   // the new map, where it landed
       toast('{{plain:board.maps.added}}', '', t);
       return j.id;
     } catch (_) { toast('{{plain:board.msg.notSent}}', 'bad', t); }
@@ -2350,9 +2389,9 @@
     for (let ty = 0; ty < c.height; ty += 4 * SQ) for (let tx = 0; tx < c.width; tx += 4 * SQ) x.drawImage(img, tx, ty, 4 * SQ, 4 * SQ);
     const b = await new Promise(res => c.toBlob(res, 'image/webp', 0.85)); c.width = c.height = 0;
     if (!b) { toast('{{plain:board.msg.notSent}}', 'bad'); return; }
-    const mid = await upload(new File([b], id + '.webp', { type: b.type }));
+    const at = newSpot() || { x: G().ox, y: G().oy }, mid = await upload(new File([b], id + '.webp', { type: b.type }), at);
     if (!mid) return;
-    await layout({ maps: [{ id: mid, x: G().ox, y: G().oy, scale: Math.min(20, Math.max(0.05, G().sq / SQ)) }] }, true);
+    await layout({ maps: [Object.assign({ id: mid, scale: Math.min(20, Math.max(0.05, G().sq / SQ)) }, at)] }, true);
     await readMaps(); fit();
   }
   async function dropMap(id) {
@@ -2383,6 +2422,7 @@
     switch (act) {
       case 'fit': setFollow(false); fit(); drawGrid(); break;
       case 'all': setFollow(false); showAll(); drawGrid(); break;
+      case 'goto': goTo(b); break;
       case 'follow': setFollow(!st.follow); break;
       case 'askyes': closeAsk(true); break;
       case 'askno': closeAsk(false); break;
@@ -2535,6 +2575,7 @@
       + '<button type="button" class="bb" data-act="fit"><span aria-hidden="true">⤢</span><span class="blab">{{board.bar.fit}}</span></button>'
       + '<button type="button" class="bb" id="bfollow" data-act="follow" aria-pressed="false"><span aria-hidden="true">◎</span><span class="blab">{{board.bar.follow}}</span></button>'
       + '<button type="button" class="bb" data-act="all"><span aria-hidden="true">▣</span><span class="blab">{{board.bar.showAll}}</span></button>'
+      + '<button type="button" class="bb" id="bgoto" data-act="goto" hidden><span aria-hidden="true">➜</span><span class="blab">{{board.bar.goTo}}</span></button>'
       + '<button type="button" class="bb" id="btabbtn" data-act="tablet" aria-pressed="false"><span aria-hidden="true">📺</span><span class="blab">{{server.boardLink.button}}</span></button>'
       + '<button type="button" class="bb" id="bjoinbtn" data-act="join" aria-pressed="false" hidden><span aria-hidden="true">📲</span><span class="blab">{{server.join.barJoin}}</span></button>'
       + '<span class="bdm"><button type="button" class="bb" id="bmapsbtn" data-act="maps" aria-pressed="false"><span aria-hidden="true">🗺️</span><span class="blab">{{board.bar.maps}}</span></button>'
@@ -2668,7 +2709,7 @@
     else fit();
     if (st.follow) followMe(false);
     motion(); drawAll();
-    document.body.classList.add('ready');
+    document.body.classList.add('ready'); frameActive();
     if (window.BoardMinis) window.BoardMinis.mount();   // minis mode's button, and back into it on a reload (#478, web/board-minis.js)
     keepAwake();
     if (!TABLET) linkStatus();   // a link of this player's still waiting for its screen: the Allow cards come back (#292)
