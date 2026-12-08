@@ -21,6 +21,7 @@
     "dndBeyondCharacterLink": "Screen-reader label: D&D Beyond character link",
     "add": "Button: Add",
     "theCharacterMustBe": "Text: The character must be public on D&D Beyond (Character…",
+    "stepByStep": "The link to Help on its own line under the add-a-character note (H13-21)",
     "myCharacters": "Text: My characters",
     "loading": "Text: Loading…",
     "couldnTLoadYour": "Text: Couldn’t load your characters.",

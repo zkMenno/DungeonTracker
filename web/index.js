@@ -479,7 +479,7 @@ async function renderHome() {
     <section class="card mycard">${secH('🎲', '{{home.list.myCharacters}}')}<div id="mine" class="list"><p class="muted">{{home.list.loading}}</p></div></section>
     <section class="card addcard">${secH('➕', '{{home.list.addACharacter}}')}
       <form id="add" class="addrow"><input name="url" placeholder="{{attr:landing.quick.placeholder}}" required autocomplete="off" inputmode="url" aria-label="{{attr:home.list.dndBeyondCharacterLink}}"><button class="btn primary">{{home.list.add}}</button></form>
-      <p class="small muted addnote">{{home.list.theCharacterMustBe}}</p></section>
+      <p class="small muted addnote">{{home.list.theCharacterMustBe}}</p><p class="small addsteps">{{home.list.stepByStep}}</p></section>
     ${auto ? nameCard(me) : ''}${coffeeCard()}
     </div>
     <div class="htab" data-tab="party">${campHead()}<div id="shared" class="camps"><p class="muted">{{home.list.loading}}</p></div>` + joinCard() + inviteCard() + '</div>'

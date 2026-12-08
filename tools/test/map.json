@@ -49,7 +49,7 @@
     { "files": ["src/app.css", "src/theme.css", "src/looks/**"], "tests": ["@sheets", "e2e-look", "e2e-ux", "e2e-home320", "e2e-worstcase"] },
     { "files": ["src/*.html", "src/spell-areas.json"], "tests": ["@web", "home-dice"] },
 
-    { "files": ["web/board*", "web/map.js", "web/tablet*", "web/token-icons.svg", "web/bg-remove*"], "tests": ["e2e-board*", "e2e-join", "e2e-foevis", "e2e-hiddenrolls", "e2e-handouts", "e2e-bgremove", "e2e-tokenart", "e2e-monstericons*", "e2e-npcicons", "e2e-itemicons", "board-*", "e2e-fightsaves"] },
+    { "files": ["web/board*", "web/map.js", "web/tablet*", "web/token-icons.svg", "web/bg-remove*"], "tests": ["e2e-board*", "e2e-join", "e2e-foevis", "e2e-hiddenrolls", "e2e-handouts", "e2e-bgremove", "e2e-tokenart", "e2e-monstericons*", "e2e-npcicons", "e2e-itemicons", "board-*", "e2e-fightsaves", "e2e-maplib"] },
     { "files": ["web/foe-icons.js"], "tests": ["e2e-enemies", "e2e-npcicons", "e2e-monstericons*", "e2e-boardart"] },
     { "files": ["server/pb_hooks/cond_timers.js"], "tests": ["e2e-extras"] },
     { "files": ["web/hovertip.js"], "tests": ["e2e-dm", "e2e-ux"] },
@@ -90,6 +90,8 @@
     { "files": ["src/text/agents.json", "src/text/agents.labels.json", "tools/test/web/e2e-agents.js"], "tests": ["e2e-agents", "e2e-accountux", "e2e-a11ypages"] },
     { "files": ["server/clean_urls_test.go", "tools/test/web/e2e-cleanurls.js"], "tests": ["go-portrait", "e2e-cleanurls", "e2e-sw", "limits", "oauthtest"] },
     { "files": ["web/art/**"], "tests": ["e2e-boardart", "board-scenes"] },
+    { "files": ["web/art/maps/**", "tools/test/web/e2e-maplib.js"], "tests": ["e2e-maplib", "map-library"] },
+    { "files": ["data/art/base-maps.json", "tools/art/map_*.py"], "tests": ["map-library"] },
     { "files": ["server/**"], "tests": ["@server"], "fallback": true }
   ]
 }
