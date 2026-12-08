@@ -591,6 +591,7 @@ func main() {
 		campImgRoutes(se.Router)       // a table's campaign picture (server/campaign_image.go, #536)
 		itemPicRoutes(se.Router)       // custom and homebrew items' own pictures (server/item_image.go, #637)
 		foePicRoutes(se.Router)        // enemy types' own token pictures (server/foe_pics.go)
+		npcPicRoutes(se.Router)        // the DM's own NPCs' pictures (server/npc_pics.go, #693)
 		feedbackRoutes(se.Router)      // feedback screenshots (server/feedback_shots.go)
 		accountExportRoutes(se.Router) // the DM's board data for Download my data (server/account_export.go, #396)
 		artRoutes(se.Router)           // art library pictures (server/art_library.go, #279)
