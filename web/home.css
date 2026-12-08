@@ -879,7 +879,6 @@ main.legalmain,main.legalmain.helpmain{max-width:1112px}
 body:has(main.legalmain) .foot,body:has(main.supportmain) .foot{max-width:1080px}
 .helplayout,.legallayout{padding:24px;border:1px solid color-mix(in srgb,var(--brass) 35%,var(--line));border-radius:24px;background:color-mix(in srgb,var(--surface) 88%,transparent)}
 @media (max-width:640px){ .helplayout,.legallayout{padding:0;border:0;background:none} .helpbar{background:var(--bg)} }   /* (phones: the cards inside already frame it; a second frame only costs width) */
-body:has(main.legalmain) .foot{max-width:1288px}
 /* the text itself keeps a readable line (about 80 letters); pictures sit beside it */
 .legalmain .card p,.legalmain .card li,.legalmain .card h3,.legalmain .card h4{max-width:80ch}
 @media (min-width:900px){
