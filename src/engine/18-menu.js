@@ -103,7 +103,7 @@ function paintMenu(){
     + (!diceEdit ? tipsRow(menuView === 'tips', chev) : '')   // play a part of the first-time tips again (§99)
     + (window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{menu.menu.goesStraightToThe}}</span></span></button>' : '')
     // the small print, as in the site footer (#31): Wizards' Fan Content Policy notice word for word, then "not affiliated"
-    + (!diceEdit ? '<p class="small muted mfine">{{common.footer.fcp}} {{common.footer.fan}}</p>' : '');
+    + (!diceEdit ? '<p class="small muted mfine">{{common.footer.fcp}}</p><p class="small muted mfine mfan">{{common.footer.fan}}</p>' : '');
   // (no Aye at the bottom since 4 Nov, Menno: every row saves the moment it changes; ×, ☰ again or Escape close it)
   // where the "more above" strip sits: just under the sticky header
   const hd = box.querySelector('.cardhead');
@@ -206,7 +206,7 @@ function lookAskMaybe(){
     wrap.innerHTML = '<div class="mbox lookbox"><div class="cardhead"><h3>{{menu.theme.pickATheme2}}</h3><button class="x2" data-i="close" aria-label="{{attr:menu.theme.notNow}}">×</button></div>'
       + '<p class="small muted">{{menu.theme.howSheetLooksOn name='+esc(DATA.name && window.possessive ? window.possessive(DATA.name) : '{{menu.theme.thisCharacterS}}')+'}}</p>'
       + '<div class="skingrid">'+K.list.map(([k, n, e, dk, ac, lt, sea, hp]) => '<button class="skinopt'+(k===cur?' on':'')+'" data-i="look" data-k="'+k+'" aria-pressed="'+(k===cur)+'">'
-        + '<span class="skinsw" style="--sd:'+dk+';--sa:'+ac+';--sl:'+lt+';--ss:'+(sea||ac)+';--sh:'+(hp||ac)+'"><span class="skini" aria-hidden="true">'+e+'</span><i></i><i></i></span><span class="skinn">'+esc(n)+'</span></button>').join('')+'</div>'
+        + '<span class="skinsw" style="--sd:'+dk+';--sa:'+ac+';--sl:'+lt+';--ss:'+(sea||ac)+';--sh:'+(hp||ac)+'"><span class="skini" aria-hidden="true">'+e+'</span><i></i><i></i></span><span class="skinn">'+esc(n)+(k===cur?'<span class="skincur">{{menu.theme.current}}</span>':'')+'</span></button>').join('')+'</div>'
       + '<div class="skinmode" role="group" aria-label="{{attr:menu.theme.lightOrDark}}">'+['auto','light','dark'].map(m => '<button data-i="mode" data-m="'+m+'" aria-pressed="'+(m===mode)+'">'+(m==='auto'?'🖥️ ':m==='light'?'☀️ ':'🌙 ')+ML[m]+'</button>').join('')+'</div>'
       + '<div class="mbtns"><button class="btn" data-i="close">{{menu.theme.notNow2}}</button></div></div>';
   };
@@ -220,7 +220,8 @@ function lookAskMaybe(){
     if (b.dataset.i === 'look') { const was = K.skin(); K.set(b.dataset.k, K.mode()); if (b.dataset.k !== was) location.reload(); else close(); }
   });
   paint(); document.body.appendChild(wrap);
-  try { wrap.querySelector('.skinopt.on, .skinopt').focus({preventScroll:true}); } catch(_){}
+  // focus on the current theme (H13-22: '.skinopt.on, .skinopt' took the first tile in the grid: a second highlight)
+  try { (wrap.querySelector('.skinopt.on') || wrap.querySelector('.skinopt')).focus({preventScroll:true}); } catch(_){}
 }
 setTimeout(lookAskMaybe, 1200);
 // light / dark / auto: no reload needed (CSS only)

@@ -62,10 +62,12 @@
     "dmText": "Live party rolls, automatic turn order and SRD monsters for the DM."
   },
   "dice": {
+    "selected": "Selected dice set:",
     "theme": "Theme:",
+    "themeIn": "theme:",
     "title": "Pick your dice",
-    "textBefore": "Roll attacks and checks with real-looking 3D dice. Every theme has its own sets,",
-    "textAfter": "in all, in metal, wood, stone, glass, gems and elemental styles. Here are eight to try, one in every colour.",
+    "textBefore": "Roll attacks and checks with real-looking 3D dice. Each of the eight themes brings",
+    "textAfter": "sets of its own, in metal, wood, stone, glass, gems and elemental styles.",
     "tapHint": "<b>Tap a set</b> or the waiting dice, then throw them yourself.",
     "setsLabel": "Dice sets"
   },
@@ -92,15 +94,16 @@
     "eightToTry": "Eight to try"
   },
   "dmtools": {
-    "title": "Behind the DM screen",
-    "enemiesTitle": "Your enemies, ready to fight",
-    "enemiesText": "Build a goblin pack in a few taps. Each copy keeps its own hit points; the pack rolls initiative together, and anyone who goes down leaves the turn order.",
-    "bookTitle": "A monster book on the shelf",
-    "bookText": "The SRD monsters for the 2024 and 2014 rules, with their attacks and stat blocks. Search by name or challenge rating and send them straight into the fight.",
-    "bossTitle": "When the dragon wakes",
-    "bossText": "Conditions that change the rolls, legendary actions that count down, recharge dice, lair actions on initiative 20, and one group save for a whole pack.",
-    "note": "Enemy rolls stay behind the screen until you show them. Your enemy list is saved on the device you run the table from. <a href=\"/help#dm\" target=\"_blank\" rel=\"noopener\">How the DM screen works</a>"
+    "title": "Dungeon Master Tools",
+    "bookTitle": "Monster book",
+    "bookText": "Over 380 SRD monsters, stat blocks included. Filter by name or challenge rating and send them into the fight.",
+    "enemiesTitle": "Enemies, alone or grouped",
+    "enemiesText": "Build a goblin pack in a few taps. Each one keeps its own hit points, and the pack rolls initiative together.",
+    "mapTitle": "Map mode",
+    "mapText": "One battle map for the whole table, live on every phone and the tablet in the middle. Tokens, fog and turns included.",
+    "note": "<a href=\"/help#dm\" target=\"_blank\" rel=\"noopener\">Learn more about the DM Tools</a>"
   },
+
   "how": {
     "title": "How it works",
     "videoLabel": "A halfling warlock takes 5 damage, then rolls initiative: a 3D d20 lands and the total shows",

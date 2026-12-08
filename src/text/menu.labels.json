@@ -52,6 +52,7 @@
     "savedNote": "Title: Saved {what}",
     "pickATheme": "Text: Pick a theme",
     "pickATheme2": "Heading: 🎨 Pick a theme",
+    "current": "First-visit theme window: under the chosen theme's name (H13-22)",
     "notNow": "Screen-reader label: Not now",
     "howSheetLooksOn": "Text: How {name} sheet looks on this device: colours, fonts,…",
     "thisCharacterS": "Text: this character’s",

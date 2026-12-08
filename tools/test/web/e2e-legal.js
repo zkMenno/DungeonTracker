@@ -31,7 +31,7 @@ const B = watch.B;
   { const w = await ctx.newPage(); await w.setViewportSize({ width: 1280, height: 900 }); await w.goto(B + '/legal.html');
     const box = await w.evaluate(() => { const s = document.querySelector('.legalside').getBoundingClientRect(), c = document.querySelector('.legal').getBoundingClientRect(), m = document.querySelector('.legalmain').getBoundingClientRect();
       return { side: s.width > 0 && s.right <= c.left, links: document.querySelectorAll('.legalside a').length, main: Math.round(m.width) }; });
-    ok('#565 wide (1280 px): the side menu sits left of the text, one link per section, the page as wide as the sheet', box.side && box.links === (await w.$$eval('.legal details', d => d.length)) && box.main >= 1200, box);
+    ok('#565 wide (1280 px): the side menu sits left of the text, one link per section, the page as wide as the front page (1112 px, H13-10; was the sheet\'s 1320)', box.side && box.links === (await w.$$eval('.legal details', d => d.length)) && box.main === 1112, box);
     await w.click('.legalside a[href="#rights"]'); await w.waitForFunction(() => document.getElementById('rights').open && (document.querySelector('.legalside a[aria-current]') || {}).hash === '#rights' && Math.abs(document.getElementById('rights').getBoundingClientRect().top) < 120).catch(() => {});
     const r = await w.evaluate(() => ({ open: document.getElementById('rights').open, top: Math.round(document.getElementById('rights').getBoundingClientRect().top), lit: (document.querySelector('.legalside a[aria-current]') || {}).hash, hash: location.hash }));
     ok('#565 a menu link opens its section, scrolls to it and lights it', r.open && r.top >= 0 && r.top < 120 && r.lit === '#rights' && r.hash === '#rights', r);
@@ -132,6 +132,16 @@ const B = watch.B;
   const count = async (col, f) => (await (await fetch(B + '/api/collections/' + col + '/records?filter=' + encodeURIComponent(f), { headers: { Authorization: su } })).json()).totalItems;
   ok('delete my account: account, characters, trackers and notes are gone', (await count('users', 'id="' + uid + '"')) === 0 && (await count('characters', 'owner="' + uid + '"')) === 0
     && (await count('notes', 'author="' + uid + '"')) === 0 && (await count('play', 'character.owner="' + uid + '"')) === 0);
+  // H13-10 (Menno, 8 Dec): Help, Privacy & terms and Support follow the front page: its logo spot (so its width), its
+  // plain background (no sea-chart grid), and Help's and Privacy & terms' content in one framed panel (wide screens)
+  for (const w of [1280, 390]) { const q = await ctx.newPage(); await q.setViewportSize({ width: w, height: 900 }); const look = {};
+    for (const path of ['/', '/help.html', '/legal.html', '/support.html']) { await q.goto(B + path); await q.waitForTimeout(300);
+      look[path] = await q.evaluate(() => { const L = document.querySelector('.top .brand'), f = document.querySelector('.helplayout, .legallayout');
+        return { logo: Math.round(L.getBoundingClientRect().left), grid: /repeating-linear-gradient/.test(getComputedStyle(document.body).backgroundImage), frame: f ? getComputedStyle(f).borderTopWidth : '' }; }); }
+    const front = look['/'];
+    ok(w + ' px: /help, /legal and /support put the logo where the front page does, with no grid behind (H13-10)', ['/help.html', '/legal.html', '/support.html'].every(k => look[k].logo === front.logo && !look[k].grid), look);
+    if (w === 1280) ok('1280 px: Help and Privacy & terms sit in one framed panel (H13-10)', look['/help.html'].frame === '1px' && look['/legal.html'].frame === '1px', look);
+    await q.close(); }
   { const bad = errs; ok('no page errors or CSP blocks' + (bad.length ? ': ' + JSON.stringify(bad) : ''), !bad.length); }
   await b.close();
 })();
