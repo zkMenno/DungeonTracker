@@ -121,6 +121,12 @@ withBrowser(async browser => {
       await p.evaluate(() => document.querySelector('details.ifx[data-fx="9099"]').scrollIntoView({ block: 'center' })); await still(p);
       await p.screenshot({ path: OUT + '/item-effects-fold-dark.png' });
       check('dark: Werebear sets Strength 19', (await nums(p)).str === 19);
+      // a change that moves no modifier still counts as moved (#646): Rat form has none, so a page must repaint on it
+      await act(p, 'details.ifx[data-fx="9099"] [data-act="ifxopt"][data-o="wererat"]');
+      const mv = await p.evaluate(() => { const r = { after: fxMoved() }, m0 = JSON.stringify(itemFxMods());
+        S.ifx['9099'] = Object.assign({}, S.ifx['9099'], { f: 1 }); r.same = JSON.stringify(itemFxMods()) === m0; r.form = fxMoved();
+        mergeAdded(); r.merged = fxMoved(); r.saved = !/ifx/.test(JSON.stringify(DATA.fxMods)); return r; });
+      check('Rat form on with no modifier change: fxMoved() says so, and not again once merged in; the snapshot is never in what JSON writes', !mv.after && mv.same && mv.form && !mv.merged && mv.saved, mv);
     }
     check('no page errors (' + theme + ')', !p.errs.length, p.errs);
     await p.close2();
@@ -131,6 +137,8 @@ withBrowser(async browser => {
   await act(q, 'details.ifx[data-fx="9099"] [data-act="ifxopt"][data-o="werewolf"]');
   const b1 = await nums(q), note = await q.evaluate(() => !!document.querySelector('details.ifx[data-fx="9099"]') && /already applies/.test(document.querySelector('details.ifx[data-fx="9099"]').textContent));
   check('with D&D Beyond\'s own modifiers on the item, the listed effects stay off and the fold says why', b1.str === b0.str && b1.saveDex === b0.saveDex && note, { b0, b1, note });
+  const dm = await q.evaluate(() => { const r = { after: fxMoved() }; S.ifx['9099'] = Object.assign({}, S.ifx['9099'], { o: 'wereboar' }); r.boar = fxMoved(); mergeAdded(); r.merged = fxMoved(); return r; });
+  check('an item D&D Beyond already applies: a new pick moves no modifier, yet fxMoved() says so (#646)', !dm.after && dm.boar && !dm.merged, dm);
   check('no page errors (D&D Beyond modifiers)', !q.errs.length, q.errs);
   await q.close2();
 });
