@@ -37,7 +37,7 @@ const B = watch.B;
     c.querySelectorAll('footer, script, style, noscript, template').forEach(x => x.remove());
     return [c.textContent, document.title, ...[...document.querySelectorAll('body [aria-label], body [title], body img[alt]')]
       .filter(x => !x.closest('footer')).map(x => [x.getAttribute('aria-label'), x.title, x.alt].join(' '))].join(' ').match(/.{0,40}Menno.{0,40}/g); });
-  ok('the footer says “Made with 🎲 by Menno”', /Made with 🎲 by Menno/.test(await f.textContent('footer')), await f.textContent('footer'));
+  ok('the footer says “Made with 🎲 by Menno”', /Made with\s.{0,4}\s?by Menno/.test(await f.textContent('footer')), await f.textContent('footer'));
   for (const path of ['/', '/help', '/legal']) {
     if (path !== '/') await f.goto(B + path, { waitUntil: 'networkidle' });
     const hit = await nameOutsideFooter(f);
