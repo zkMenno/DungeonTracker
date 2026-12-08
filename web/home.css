@@ -798,6 +798,10 @@ body > #msg.bad::before{top:9px}
 .legal details > :not(summary){margin-left:12px;margin-right:12px}
 .legal details > :last-child{margin-bottom:12px}
 .legal details > summary + *{margin-top:12px}
+.statsopt{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:16px;padding:4px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--brass) 32%,var(--line));background:var(--raised)}
+.statsopt label{display:inline-flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;color:var(--ink);line-height:1.4;user-select:none}
+.statsopt input[type=checkbox]{width:20px;height:20px;margin:0;padding:0;flex:none;accent-color:var(--brass);cursor:pointer}
+.statsopt #statsnote:empty{display:none}
 /* ── Help (/help, src/help.html): the same frame; a contents card, then one card per section with its own
    address (/help#sharing), phone screenshots beside the text on wide screens and under it on phones ──────── */
 .helpmain{max-width:1320px}
