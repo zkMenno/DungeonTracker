@@ -24,12 +24,18 @@ const SENSITIVE = [
   [/^server\/pb_hooks\//, 'a server hook (permissions, accounts, stored data)'],
   [/^server\/(?!.*_test\.go$)/, 'the Go server (uploads, limits, sign-in gate)'],
   [/^src\/engine\/(03-play-state|21-sync)\.js$/, 'how sheets save and sync (stored data)'],
-  [/^web\/(signed-in|index)\.js$/, 'sign-in and the account card'],
-  [/^src\/(signed-in|legal)\.html$/, 'sign-in or legal page'],
+  [/^web\/(signed-in|index|sheet-boot|admin)\.js$/, 'sign-in, saves, the account card or staff sign-in'],
+  [/^src\/(signed-in|legal|admin)\.html$/, 'sign-in, staff or legal page'],
+  [/^src\/site\.json$/, 'the operator and privacy contact on /legal'],
+  [/^(web\/stats\.js|src\/head\.html)$/, 'what visit data leaves the site (privacy)'],
   [/^src\/text\/(legal|emails)(\.labels)?\.json$/, 'legal, privacy or email text'],
   [/^(Dockerfile|\.github\/)/, 'deploy files'],
   [/^package(-lock)?\.json$/, 'dependencies'],
-  [/^(\.githooks\/|tools\/(release-eligible|coverage|gates)\.|tools\/coverage-baseline\.json$|tools\/test\.sh$|REVIEW\.md$|CLAUDE\.md$|PIPELINE\.md$|\.claude\/agents\/)/, 'the gates and rules themselves'],
+  [/^(Dockerfile|\.dockerignore|tools\/deploy-wait\.sh)$/, 'deploy files'],
+  // the gates and the rules that judge a change. Left out on purpose: tools/test.sh, tools/test/map.json, flaky.txt and
+  // lib.js, which nearly every test job edits (they never reach players, and an edited test or a flaky.txt line already
+  // goes through "Changes checks" and the review, CLAUDE.md "Verification loop"; review of 8 Dec, nit 4)
+  [/^(\.githooks\/|tools\/(release-eligible|coverage|gates)\.|tools\/coverage-baseline\.json$|tools\/verify\.sh$|tools\/test\/(gates-check\.js|web\/secretscan\.sh)$|REVIEW\.md$|CLAUDE\.md$|PIPELINE\.md$|\.claude\/agents\/)/, 'the gates and rules themselves'],
 ];
 
 /** The reasons a list of changed files can't go live alone; empty means tier 1-2 only. */

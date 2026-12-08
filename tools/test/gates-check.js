@@ -14,16 +14,20 @@ check('coverage: equal numbers pass', v({ engine: { pct: 60 }, go: { pct: 40 } }
 check('coverage: a wobble inside the slack passes', v({ engine: { pct: 60 - SLACK + 0.01 }, go: { pct: 40 } }).engine === 'ok');
 check('coverage: a drop past the slack fails', v({ engine: { pct: 60 - SLACK - 0.01 }, go: { pct: 40 } }).engine === 'low');
 check('coverage: the Go part fails on its own', v({ engine: { pct: 61 }, go: { pct: 39 } }).go === 'low');
-check('coverage: a part not measured this run never fails', v({ engine: null, go: { pct: 40 } }).engine === 'none');
+check('coverage: a part this run didn\'t have to measure doesn\'t fail', v({ engine: null, go: { pct: 40 } }).engine === 'none');
+check('coverage: a part this run had to measure fails when its data is missing',
+  judge({ engine: { pct: 60 }, go: null }, base, null, ['engine', 'go']).find(r => r.part === 'go').verdict === 'missing');
+check('coverage: …but not while its baseline is still unset (0)', judge({ go: null }, { go: { pct: 0 } }, null, ['go'])[0].verdict === 'none');
 check('coverage: "check engine" looks at the engine only', JSON.stringify(Object.keys(v({ engine: { pct: 60 }, go: { pct: 1 } }, 'engine'))) === '["engine"]');
 
 const stops = f => sensitive([f]).length > 0;
 for (const f of ['server/pb_migrations/1733000000_add.js', 'server/pb_hooks/account.pb.js', 'server/js_gate.go', 'src/engine/21-sync.js',
   'src/engine/03-play-state.js', 'web/signed-in.js', 'src/text/legal.json', 'src/text/emails.labels.json', 'Dockerfile',
   '.github/workflows/deploy.yml', 'package-lock.json', '.githooks/gitleaks.toml', 'tools/release-eligible.js', 'tools/coverage-baseline.json',
-  'REVIEW.md', '.claude/agents/dt-review.md'])
+  'REVIEW.md', '.claude/agents/dt-review.md', 'web/sheet-boot.js', 'web/admin.js', 'src/admin.html', 'src/site.json',
+  'web/stats.js', 'src/head.html', '.dockerignore', 'tools/deploy-wait.sh', 'tools/verify.sh', 'tools/test/web/secretscan.sh'])
   check(`release: ${f} stops an automatic release`, stops(f));
-for (const f of ['src/engine/08b-spells.js', 'web/board.js', 'src/app.css', 'src/text/sheet.json', 'tools/test/combat.js',
+for (const f of ['src/engine/08b-spells.js', 'web/board.js', 'src/app.css', 'src/text/sheet.json', 'tools/test/combat.js', 'tools/test.sh', 'tools/test/map.json',
   'server/js_gate_test.go', 'README.md', 'data/items.json'])
   check(`release: ${f} may go alone`, !stops(f));
 check('release: one sensitive file among many is enough', sensitive(['src/app.css', 'README.md', 'server/pb_hooks/ddb.pb.js']).length === 1);
