@@ -1,0 +1,2167 @@
+{
+ "about": "Base battle maps for Dungeon Tracker. setting/place are app labels (D&D world names under the Fan Content Policy); desc is the image brief and names no setting, place or franchise. Beyond-fantasy maps are original genre settings, not any film or book.",
+ "style": "top-down battle map seen straight down from directly above (orthographic, no perspective, no horizon, no walls seen from the side), painted fantasy style matching the token set but calmer and lower in contrast so tokens stand out, clear walkable floor versus walls and obstacles, scale 1 square = 1.5 m (a door is 1 square wide), no grid lines, no text, labels, people, creatures, tokens, compass or border; the canvas stays rectangular at the brief's size, but the playable area follows the natural shape of the place (irregular cave walls, ragged forest edges, winding shorelines, bending streets), and outside it is filled with what would really be there (solid dark rock, dense canopy, deep water, rooftops), never a straight frame; indoor rooms may stay rectangular",
+ "count": 216,
+ "maps": [
+  {
+   "id": "yawning-portal-taproom",
+   "group": "faerun",
+   "name": "Taproom around the great well",
+   "setting": "Waterdeep",
+   "place": "Yawning Portal",
+   "w": 20,
+   "h": 20,
+   "desc": "busy stone taproom built around a wide open well shaft in the centre with a rope and winch, bar along one wall, tables, balcony stairs"
+  },
+  {
+   "id": "waterdeep-dock-ward",
+   "group": "faerun",
+   "name": "Dock ward street",
+   "setting": "Waterdeep",
+   "place": "Dock Ward",
+   "w": 20,
+   "h": 20,
+   "desc": "narrow cobbled harbour street between tall timber warehouses, crates, nets, a canal edge with moored boats"
+  },
+  {
+   "id": "waterdeep-sea-ward-villa",
+   "group": "faerun",
+   "name": "Noble villa garden",
+   "setting": "Waterdeep",
+   "place": "Sea Ward",
+   "w": 20,
+   "h": 20,
+   "desc": "walled garden of a rich townhouse, hedges, fountain, marble terrace and glass doors"
+  },
+  {
+   "id": "waterdeep-castle-ward",
+   "group": "faerun",
+   "name": "City guard barracks yard",
+   "setting": "Waterdeep",
+   "place": "Castle Ward",
+   "w": 20,
+   "h": 20,
+   "desc": "cobbled barracks courtyard, training dummies, weapon racks, stable and gatehouse"
+  },
+  {
+   "id": "waterdeep-sewers",
+   "group": "faerun",
+   "name": "City sewers junction",
+   "setting": "Waterdeep",
+   "place": "Sewers",
+   "w": 20,
+   "h": 20,
+   "desc": "brick sewer tunnels meeting at a round chamber, channel of murky water, walkways and grates"
+  },
+  {
+   "id": "waterdeep-city-of-dead",
+   "group": "faerun",
+   "name": "Walled cemetery",
+   "setting": "Waterdeep",
+   "place": "City of the Dead",
+   "w": 20,
+   "h": 20,
+   "desc": "grand walled cemetery with mausoleums, statues, gravel paths and old trees"
+  },
+  {
+   "id": "waterdeep-market",
+   "group": "faerun",
+   "name": "Great market square",
+   "setting": "Waterdeep",
+   "place": "Field Ward market",
+   "w": 30,
+   "h": 20,
+   "desc": "crowded open market square with striped stalls, carts, a fountain and cobbles"
+  },
+  {
+   "id": "waterdeep-trollskull-manor",
+   "group": "faerun",
+   "name": "Old manor tavern",
+   "setting": "Waterdeep",
+   "place": "Trollskull Alley",
+   "w": 20,
+   "h": 20,
+   "desc": "two-storey old manor converted to a tavern, dusty bar, hearth, a narrow alley outside"
+  },
+  {
+   "id": "undermountain-entry",
+   "group": "faerun",
+   "name": "Dungeon below the well",
+   "setting": "Undermountain",
+   "place": "Level 1",
+   "w": 20,
+   "h": 20,
+   "desc": "ancient dungeon hall at the bottom of a well shaft, broken pillars, many dark corridors leading off"
+  },
+  {
+   "id": "undermountain-crossroads",
+   "group": "faerun",
+   "name": "Dungeon crossroads",
+   "setting": "Undermountain",
+   "place": "Halls",
+   "w": 20,
+   "h": 20,
+   "desc": "cross-shaped stone junction with four arched passages, statues and an old trap pit"
+  },
+  {
+   "id": "skullport-docks",
+   "group": "faerun",
+   "name": "Underground pirate port",
+   "setting": "Skullport",
+   "place": "Docks",
+   "w": 30,
+   "h": 20,
+   "desc": "dim underground harbour in a vast cavern, rickety piers, lanterns, black water and stalactites"
+  },
+  {
+   "id": "neverwinter-river-district",
+   "group": "faerun",
+   "name": "Bridge over a warm river",
+   "setting": "Neverwinter",
+   "place": "River District",
+   "w": 20,
+   "h": 20,
+   "desc": "stone bridge over a steaming river through a rebuilt city, ruined houses on one bank"
+  },
+  {
+   "id": "neverwinter-wood-clearing",
+   "group": "faerun",
+   "name": "Haunted forest clearing",
+   "setting": "Neverwinter Wood",
+   "place": "Clearing",
+   "w": 20,
+   "h": 20,
+   "desc": "dense old forest clearing, mossy standing stone, mist and twisted roots"
+  },
+  {
+   "id": "neverwinter-blacklake",
+   "group": "faerun",
+   "name": "Lakeside district",
+   "setting": "Neverwinter",
+   "place": "Blacklake",
+   "w": 20,
+   "h": 20,
+   "desc": "dark lake shore with fine stone houses, a jetty and willows"
+  },
+  {
+   "id": "baldurs-gate-lower-city",
+   "group": "faerun",
+   "name": "Lower city alley",
+   "setting": "Baldur's Gate",
+   "place": "Lower City",
+   "w": 20,
+   "h": 20,
+   "desc": "crowded steep alley of leaning houses, stairs, laundry lines, a small courtyard"
+  },
+  {
+   "id": "baldurs-gate-elfsong",
+   "group": "faerun",
+   "name": "Harbour tavern",
+   "setting": "Baldur's Gate",
+   "place": "Elfsong Tavern",
+   "w": 20,
+   "h": 20,
+   "desc": "cosy dockside tavern with a long bar, booths, a stage and a cellar trapdoor"
+  },
+  {
+   "id": "baldurs-gate-docks",
+   "group": "faerun",
+   "name": "Grey harbour",
+   "setting": "Baldur's Gate",
+   "place": "Gray Harbor",
+   "w": 30,
+   "h": 20,
+   "desc": "busy harbour quay, ships moored, cranes, stacked cargo and customs house"
+  },
+  {
+   "id": "baldurs-gate-upper-city",
+   "group": "faerun",
+   "name": "Upper city plaza",
+   "setting": "Baldur's Gate",
+   "place": "Upper City",
+   "w": 20,
+   "h": 20,
+   "desc": "clean marble plaza with a statue, manicured trees and grand house fronts"
+  },
+  {
+   "id": "baldurs-gate-outer-city",
+   "group": "faerun",
+   "name": "Shanty district",
+   "setting": "Baldur's Gate",
+   "place": "Outer City",
+   "w": 20,
+   "h": 20,
+   "desc": "muddy lanes of shacks and tents, livestock pens and a busy road"
+  },
+  {
+   "id": "baldurs-gate-undercellar",
+   "group": "faerun",
+   "name": "Smugglers' tunnels",
+   "setting": "Baldur's Gate",
+   "place": "Undercity",
+   "w": 20,
+   "h": 20,
+   "desc": "brick tunnels with smuggled crates, a hidden dock and a collapsed passage"
+  },
+  {
+   "id": "candlekeep-library",
+   "group": "faerun",
+   "name": "Fortress library hall",
+   "setting": "Candlekeep",
+   "place": "Library",
+   "w": 20,
+   "h": 20,
+   "desc": "vast quiet library hall of tall bookshelves, reading desks, candles and a spiral stair"
+  },
+  {
+   "id": "candlekeep-courtyard",
+   "group": "faerun",
+   "name": "Library fortress gate",
+   "setting": "Candlekeep",
+   "place": "Courtyard",
+   "w": 20,
+   "h": 20,
+   "desc": "walled courtyard at a cliff-top fortress, gatehouse, gardens and a tower base"
+  },
+  {
+   "id": "phandalin-inn",
+   "group": "faerun",
+   "name": "Frontier town inn",
+   "setting": "Phandalin",
+   "place": "Stonehill Inn",
+   "w": 20,
+   "h": 20,
+   "desc": "modest timber inn with a common room, hearth, bar and a few guest rooms"
+  },
+  {
+   "id": "phandalin-town",
+   "group": "faerun",
+   "name": "Frontier town square",
+   "setting": "Phandalin",
+   "place": "Town",
+   "w": 30,
+   "h": 20,
+   "desc": "small rebuilt frontier town around a dirt square, shrine, trading post and old ruins"
+  },
+  {
+   "id": "phandalin-manor-cellar",
+   "group": "faerun",
+   "name": "Ruined manor cellars",
+   "setting": "Phandalin",
+   "place": "Tresendar Manor",
+   "w": 20,
+   "h": 20,
+   "desc": "cellar dungeon under a burned manor, crypts, a cistern and bandit hideout bunks"
+  },
+  {
+   "id": "cragmaw-hideout",
+   "group": "faerun",
+   "name": "Goblin cave hideout",
+   "setting": "Triboar Trail",
+   "place": "Cragmaw Hideout",
+   "w": 20,
+   "h": 20,
+   "desc": "goblin cave with a stream entrance, wolf kennel, rope bridge and a twin waterfall"
+  },
+  {
+   "id": "wave-echo-cave",
+   "group": "faerun",
+   "name": "Ancient mine cavern",
+   "setting": "Sword Coast",
+   "place": "Wave Echo Cave",
+   "w": 30,
+   "h": 20,
+   "desc": "vast mine cavern with a great forge, mine tracks, a dark lake and old dwarven pillars"
+  },
+  {
+   "id": "thundertree-ruins",
+   "group": "faerun",
+   "name": "Ruined village in the woods",
+   "setting": "Neverwinter Wood",
+   "place": "Thundertree",
+   "w": 30,
+   "h": 20,
+   "desc": "overgrown abandoned village, collapsed cottages, an old tower and twig-blight bushes"
+  },
+  {
+   "id": "triboar-crossroads",
+   "group": "faerun",
+   "name": "Crossroads town",
+   "setting": "Triboar",
+   "place": "Crossroads",
+   "w": 20,
+   "h": 20,
+   "desc": "busy crossroads of two trade roads with an inn, stables and caravans"
+  },
+  {
+   "id": "daggerford-castle",
+   "group": "faerun",
+   "name": "River castle town",
+   "setting": "Daggerford",
+   "place": "Castle",
+   "w": 20,
+   "h": 20,
+   "desc": "small walled castle by a river ford, keep, stables and a moat"
+  },
+  {
+   "id": "high-road-ambush",
+   "group": "faerun",
+   "name": "Coastal trade road",
+   "setting": "Sword Coast",
+   "place": "High Road",
+   "w": 30,
+   "h": 20,
+   "desc": "dirt road along a cliff above the sea, scrub, rocks and a broken wagon"
+  },
+  {
+   "id": "trade-way-camp",
+   "group": "faerun",
+   "name": "Caravan camp",
+   "setting": "Sword Coast",
+   "place": "Trade Way",
+   "w": 20,
+   "h": 20,
+   "desc": "caravan of wagons circled for the night around a campfire on grassland"
+  },
+  {
+   "id": "dragonspear-castle",
+   "group": "faerun",
+   "name": "Ruined hill castle",
+   "setting": "Sword Coast",
+   "place": "Dragonspear Castle",
+   "w": 30,
+   "h": 30,
+   "desc": "crumbling hilltop castle, broken walls, a cracked keep and siege debris"
+  },
+  {
+   "id": "luskan-docks",
+   "group": "faerun",
+   "name": "Pirate city wharf",
+   "setting": "Luskan",
+   "place": "Docks",
+   "w": 30,
+   "h": 20,
+   "desc": "grim pirate wharf, rotting piers, ships with dark sails and tall ruined spires behind"
+  },
+  {
+   "id": "luskan-host-tower",
+   "group": "faerun",
+   "name": "Fallen wizard tower",
+   "setting": "Luskan",
+   "place": "Host Tower ruins",
+   "w": 20,
+   "h": 20,
+   "desc": "ruins of a huge tree-shaped tower, broken branches of stone and glowing debris"
+  },
+  {
+   "id": "icewind-ten-towns",
+   "group": "faerun",
+   "name": "Frozen lake town",
+   "setting": "Icewind Dale",
+   "place": "Ten-Towns",
+   "w": 30,
+   "h": 20,
+   "desc": "wooden fishing town on a frozen lake shore, palisade, ice holes and fish racks"
+  },
+  {
+   "id": "icewind-bryn-shander",
+   "group": "faerun",
+   "name": "Walled frozen town",
+   "setting": "Icewind Dale",
+   "place": "Bryn Shander",
+   "w": 20,
+   "h": 20,
+   "desc": "walled hill town in snow, a market of wooden stalls, braziers and a gate"
+  },
+  {
+   "id": "icewind-tundra",
+   "group": "faerun",
+   "name": "Frozen tundra",
+   "setting": "Icewind Dale",
+   "place": "Tundra",
+   "w": 30,
+   "h": 20,
+   "desc": "endless snowy tundra, wind-carved ice, a few rocks and animal tracks"
+  },
+  {
+   "id": "icewind-glacier-cave",
+   "group": "faerun",
+   "name": "Glacier cave",
+   "setting": "Icewind Dale",
+   "place": "Reghed Glacier",
+   "w": 20,
+   "h": 20,
+   "desc": "blue ice cave with frozen pillars, a crevasse and something frozen in the wall"
+  },
+  {
+   "id": "icewind-frozen-ship",
+   "group": "faerun",
+   "name": "Ship frozen in ice",
+   "setting": "Icewind Dale",
+   "place": "Sea of Moving Ice",
+   "w": 20,
+   "h": 20,
+   "desc": "old sailing ship trapped in pack ice, snow on the deck, ice floes"
+  },
+  {
+   "id": "gauntlgrym-forge",
+   "group": "faerun",
+   "name": "Great dwarven forge",
+   "setting": "Sword Coast",
+   "place": "Gauntlgrym",
+   "w": 30,
+   "h": 30,
+   "desc": "enormous dwarven forge hall around a fiery pit, statues of dwarves, chains and anvils"
+  },
+  {
+   "id": "mithral-hall",
+   "group": "faerun",
+   "name": "Dwarven great hall",
+   "setting": "Silver Marches",
+   "place": "Mithral Hall",
+   "w": 30,
+   "h": 20,
+   "desc": "huge carved stone hall with pillars of dwarven kings, long tables and a throne"
+  },
+  {
+   "id": "menzoberranzan-street",
+   "group": "faerun",
+   "name": "Dark elf city street",
+   "setting": "Underdark",
+   "place": "Menzoberranzan",
+   "w": 20,
+   "h": 20,
+   "desc": "street of carved stalagmite houses lit by violet faerie light, spider web decorations"
+  },
+  {
+   "id": "menzoberranzan-temple",
+   "group": "faerun",
+   "name": "Spider temple",
+   "setting": "Underdark",
+   "place": "Menzoberranzan",
+   "w": 20,
+   "h": 20,
+   "desc": "dark temple with a spider-shaped altar, purple flames, web-carved pillars"
+  },
+  {
+   "id": "blingdenstone",
+   "group": "faerun",
+   "name": "Deep gnome city",
+   "setting": "Underdark",
+   "place": "Blingdenstone",
+   "w": 20,
+   "h": 20,
+   "desc": "cosy cavern town of round stone homes, mushroom gardens and gem lamps"
+  },
+  {
+   "id": "underdark-tunnels",
+   "group": "faerun",
+   "name": "Underdark crossroads",
+   "setting": "Underdark",
+   "place": "Tunnels",
+   "w": 20,
+   "h": 20,
+   "desc": "winding cavern tunnels meeting at a glowing fungus grove and a dark pool"
+  },
+  {
+   "id": "underdark-lake",
+   "group": "faerun",
+   "name": "Underground sea shore",
+   "setting": "Underdark",
+   "place": "Darklake",
+   "w": 30,
+   "h": 20,
+   "desc": "shore of a vast dark underground lake, bioluminescent shallows, a boat landing"
+  },
+  {
+   "id": "silverymoon-bridge",
+   "group": "faerun",
+   "name": "Moonlit bridge city",
+   "setting": "Silverymoon",
+   "place": "Moonbridge",
+   "w": 20,
+   "h": 20,
+   "desc": "elegant city of white towers and trees, a glowing arched bridge over a river"
+  },
+  {
+   "id": "everlund-walls",
+   "group": "faerun",
+   "name": "Walled city gate",
+   "setting": "Everlund",
+   "place": "Gate",
+   "w": 20,
+   "h": 20,
+   "desc": "strong city gatehouse with a road, guards' post and merchants waiting"
+  },
+  {
+   "id": "high-forest-glade",
+   "group": "faerun",
+   "name": "Ancient forest glade",
+   "setting": "High Forest",
+   "place": "Glade",
+   "w": 20,
+   "h": 20,
+   "desc": "huge old trees, sunbeams, ferns and a mossy elven ruin"
+  },
+  {
+   "id": "kryptgarden-forest",
+   "group": "faerun",
+   "name": "Dragon's forest",
+   "setting": "Sword Coast",
+   "place": "Kryptgarden",
+   "w": 20,
+   "h": 20,
+   "desc": "dark tangled forest with a green-mist hollow and bones in the leaves"
+  },
+  {
+   "id": "red-larch-village",
+   "group": "faerun",
+   "name": "Quiet farming village",
+   "setting": "Dessarin Valley",
+   "place": "Red Larch",
+   "w": 30,
+   "h": 20,
+   "desc": "farming village with a mill, chapel, inn and fields"
+  },
+  {
+   "id": "dessarin-river-barge",
+   "group": "faerun",
+   "name": "River barge fight",
+   "setting": "Dessarin Valley",
+   "place": "River",
+   "w": 20,
+   "h": 20,
+   "desc": "wide river with two barges side by side, reeds and a muddy bank"
+  },
+  {
+   "id": "longsaddle-ranch",
+   "group": "faerun",
+   "name": "Wizard family ranch",
+   "setting": "Longsaddle",
+   "place": "Ranch",
+   "w": 20,
+   "h": 20,
+   "desc": "ranch with paddocks, a quirky manor with odd towers and a barn"
+  },
+  {
+   "id": "hellgate-keep-ruins",
+   "group": "faerun",
+   "name": "Ruined demon fortress",
+   "setting": "High Forest",
+   "place": "Hellgate Keep",
+   "w": 30,
+   "h": 30,
+   "desc": "blasted fortress ruins, charred stone, a red fissure and twisted trees"
+  },
+  {
+   "id": "myth-drannor-ruins",
+   "group": "faerun",
+   "name": "Fallen elven city",
+   "setting": "Cormanthor",
+   "place": "Myth Drannor",
+   "w": 30,
+   "h": 20,
+   "desc": "beautiful ruined elven city overgrown by forest, broken arches and statues"
+  },
+  {
+   "id": "shadowdale-tower",
+   "group": "faerun",
+   "name": "Village by a wizard tower",
+   "setting": "Dalelands",
+   "place": "Shadowdale",
+   "w": 20,
+   "h": 20,
+   "desc": "green village with a twisted old tower, an inn and a bridge"
+  },
+  {
+   "id": "cormyr-suzail-harbour",
+   "group": "faerun",
+   "name": "Royal harbour",
+   "setting": "Cormyr",
+   "place": "Suzail",
+   "w": 30,
+   "h": 20,
+   "desc": "clean royal harbour, purple banners, warships and a stone quay"
+  },
+  {
+   "id": "cormyr-king-forest",
+   "group": "faerun",
+   "name": "Royal hunting forest",
+   "setting": "Cormyr",
+   "place": "King's Forest",
+   "w": 20,
+   "h": 20,
+   "desc": "managed oak forest, hunting lodge, deer trail and a stream"
+  },
+  {
+   "id": "mulmaster-docks",
+   "group": "faerun",
+   "name": "Cliff harbour",
+   "setting": "Moonsea",
+   "place": "Mulmaster",
+   "w": 20,
+   "h": 20,
+   "desc": "steep stone harbour town with walls, docks and tall towers"
+  },
+  {
+   "id": "zhentil-keep-ruins",
+   "group": "faerun",
+   "name": "Black fortress ruins",
+   "setting": "Moonsea",
+   "place": "Zhentil Keep",
+   "w": 30,
+   "h": 20,
+   "desc": "dark stone fortress ruins with spiked walls and a black citadel stump"
+  },
+  {
+   "id": "elturel-cathedral",
+   "group": "faerun",
+   "name": "Holy city cathedral",
+   "setting": "Elturgard",
+   "place": "Elturel",
+   "w": 20,
+   "h": 20,
+   "desc": "bright cathedral nave with pews, a golden altar and stained light"
+  },
+  {
+   "id": "avernus-wasteland",
+   "group": "faerun",
+   "name": "Hellish wasteland",
+   "setting": "Avernus",
+   "place": "Wastes",
+   "w": 30,
+   "h": 20,
+   "desc": "red rocky hellscape, rivers of fire, bones and broken war machines"
+  },
+  {
+   "id": "avernus-war-camp",
+   "group": "faerun",
+   "name": "Infernal war camp",
+   "setting": "Avernus",
+   "place": "Camp",
+   "w": 20,
+   "h": 20,
+   "desc": "camp of spiked iron tents, chains and fire pits on red earth"
+  },
+  {
+   "id": "chult-port-nyanzaru",
+   "group": "faerun",
+   "name": "Jungle port city",
+   "setting": "Chult",
+   "place": "Port Nyanzaru",
+   "w": 30,
+   "h": 20,
+   "desc": "colourful jungle port, stepped houses, dinosaur pens, a busy market by the bay"
+  },
+  {
+   "id": "chult-jungle-river",
+   "group": "faerun",
+   "name": "Jungle river",
+   "setting": "Chult",
+   "place": "Jungle",
+   "w": 30,
+   "h": 20,
+   "desc": "steamy jungle river with a canoe, giant leaves, vines and a crocodile bank"
+  },
+  {
+   "id": "chult-ruined-temple",
+   "group": "faerun",
+   "name": "Lost jungle temple",
+   "setting": "Chult",
+   "place": "Omu",
+   "w": 20,
+   "h": 20,
+   "desc": "crumbling stepped temple in a sinkhole, vine-covered shrines and statues"
+  },
+  {
+   "id": "chult-camp-vengeance",
+   "group": "faerun",
+   "name": "Jungle fort",
+   "setting": "Chult",
+   "place": "Fort",
+   "w": 20,
+   "h": 20,
+   "desc": "wooden palisade fort in a jungle clearing, muddy yard, watchtowers"
+  },
+  {
+   "id": "calimport-bazaar",
+   "group": "faerun",
+   "name": "Desert city bazaar",
+   "setting": "Calimshan",
+   "place": "Calimport",
+   "w": 30,
+   "h": 20,
+   "desc": "crowded sandstone bazaar, carpets, spice stalls, domes and awnings"
+  },
+  {
+   "id": "calimport-palace-garden",
+   "group": "faerun",
+   "name": "Pasha's palace garden",
+   "setting": "Calimshan",
+   "place": "Calimport",
+   "w": 20,
+   "h": 20,
+   "desc": "palace garden with tiled pools, palms, arches and silk pavilions"
+  },
+  {
+   "id": "anauroch-desert-ruin",
+   "group": "faerun",
+   "name": "Sand-buried ruin",
+   "setting": "Anauroch",
+   "place": "Netheril ruins",
+   "w": 30,
+   "h": 20,
+   "desc": "ancient city ruins half-buried in desert sand, toppled floating-rock fragments"
+  },
+  {
+   "id": "athkatla-street",
+   "group": "faerun",
+   "name": "Merchant city street",
+   "setting": "Amn",
+   "place": "Athkatla",
+   "w": 20,
+   "h": 20,
+   "desc": "rich trading city street with banks, guild halls and a temple square"
+  },
+  {
+   "id": "tethyr-vineyard",
+   "group": "faerun",
+   "name": "Hill vineyard",
+   "setting": "Tethyr",
+   "place": "Vineyard",
+   "w": 20,
+   "h": 20,
+   "desc": "terraced vineyard on a hill, stone farmhouse and a wine cellar door"
+  },
+  {
+   "id": "thay-zulkir-tower",
+   "group": "faerun",
+   "name": "Red wizard tower",
+   "setting": "Thay",
+   "place": "Tower",
+   "w": 20,
+   "h": 20,
+   "desc": "dark red stone tower base on a volcanic plain, banners and undead guards' posts"
+  },
+  {
+   "id": "rashemen-forest",
+   "group": "faerun",
+   "name": "Witch forest",
+   "setting": "Rashemen",
+   "place": "Ashenwood",
+   "w": 20,
+   "h": 20,
+   "desc": "cold birch forest with carved spirit posts and a frozen stream"
+  },
+  {
+   "id": "vaasa-castle",
+   "group": "faerun",
+   "name": "Frozen fortress",
+   "setting": "Vaasa",
+   "place": "Castle Perilous",
+   "w": 30,
+   "h": 20,
+   "desc": "black fortress on a frozen bog, crooked towers and ice mist"
+  },
+  {
+   "id": "westgate-night-market",
+   "group": "faerun",
+   "name": "Night market",
+   "setting": "Westgate",
+   "place": "Market",
+   "w": 20,
+   "h": 20,
+   "desc": "dimly lit night market, lanterns, masked traders, alleyways"
+  },
+  {
+   "id": "sword-coast-lighthouse",
+   "group": "faerun",
+   "name": "Coastal lighthouse",
+   "setting": "Sword Coast",
+   "place": "Lighthouse",
+   "w": 20,
+   "h": 20,
+   "desc": "rocky headland with a lighthouse, keeper's cottage and crashing waves"
+  },
+  {
+   "id": "sword-coast-smugglers-cove",
+   "group": "faerun",
+   "name": "Smugglers' cove",
+   "setting": "Sword Coast",
+   "place": "Cove",
+   "w": 20,
+   "h": 20,
+   "desc": "hidden sea cave with a beach, rowboats, crates and a tunnel up"
+  },
+  {
+   "id": "mere-of-dead-men",
+   "group": "faerun",
+   "name": "Haunted swamp",
+   "setting": "Sword Coast",
+   "place": "Mere of Dead Men",
+   "w": 30,
+   "h": 20,
+   "desc": "foggy swamp with dead trees, a sunken ruin and a rotting boardwalk"
+  },
+  {
+   "id": "misty-forest",
+   "group": "faerun",
+   "name": "Misty forest",
+   "setting": "Sword Coast",
+   "place": "Misty Forest",
+   "w": 20,
+   "h": 20,
+   "desc": "fog-filled forest of tall pines, a ruined shrine and deer tracks"
+  },
+  {
+   "id": "greycloak-hills",
+   "group": "faerun",
+   "name": "Rocky hills",
+   "setting": "Sword Coast",
+   "place": "Graycloak Hills",
+   "w": 30,
+   "h": 20,
+   "desc": "grey rocky hills, a narrow pass and an old watch cairn"
+  },
+  {
+   "id": "evermoors",
+   "group": "faerun",
+   "name": "Windswept moor",
+   "setting": "Silver Marches",
+   "place": "Evermoors",
+   "w": 30,
+   "h": 20,
+   "desc": "bleak moor with heather, standing stones and troll tracks"
+  },
+  {
+   "id": "sea-of-swords-wreck",
+   "group": "faerun",
+   "name": "Reef shipwreck",
+   "setting": "Sea of Swords",
+   "place": "Reef",
+   "w": 20,
+   "h": 20,
+   "desc": "shipwreck on a reef at low tide, rock pools and scattered cargo"
+  },
+  {
+   "id": "moonshae-stone-circle",
+   "group": "faerun",
+   "name": "Island stone circle",
+   "setting": "Moonshae Isles",
+   "place": "Moonwell",
+   "w": 20,
+   "h": 20,
+   "desc": "grassy island hill with a stone circle around a glowing pool"
+  },
+  {
+   "id": "dales-farmstead",
+   "group": "faerun",
+   "name": "Dales farmstead",
+   "setting": "Dalelands",
+   "place": "Farm",
+   "w": 20,
+   "h": 20,
+   "desc": "farmhouse with barn, pigsty and an orchard"
+  },
+  {
+   "id": "spine-of-the-world-pass",
+   "group": "faerun",
+   "name": "Mountain pass",
+   "setting": "Spine of the World",
+   "place": "Pass",
+   "w": 30,
+   "h": 20,
+   "desc": "snowy mountain pass with a narrow trail, cliffs and a rope bridge"
+  },
+  {
+   "id": "hillsfar-arena",
+   "group": "faerun",
+   "name": "Gladiator arena",
+   "setting": "Moonsea",
+   "place": "Hillsfar",
+   "w": 20,
+   "h": 20,
+   "desc": "sand arena floor ringed by high walls, iron gates and a lord's box"
+  },
+  {
+   "id": "sembia-merchant-house",
+   "group": "faerun",
+   "name": "Merchant house",
+   "setting": "Sembia",
+   "place": "Selgaunt",
+   "w": 20,
+   "h": 20,
+   "desc": "rich merchant hall with a counting room, vault door and garden"
+  },
+  {
+   "id": "waterdeep-temple-district",
+   "group": "faerun",
+   "name": "Temple street",
+   "setting": "Waterdeep",
+   "place": "Temples",
+   "w": 20,
+   "h": 20,
+   "desc": "street of grand temples with steps, statues and pilgrims' stalls"
+  },
+  {
+   "id": "waterdeep-wizard-tower",
+   "group": "faerun",
+   "name": "Wizard's tower interior",
+   "setting": "Waterdeep",
+   "place": "Tower",
+   "w": 20,
+   "h": 20,
+   "desc": "round tower floor with magic circles, bookshelves, a telescope and a balcony"
+  },
+  {
+   "id": "yawning-portal-cellar",
+   "group": "faerun",
+   "name": "Tavern cellar",
+   "setting": "Waterdeep",
+   "place": "Cellar",
+   "w": 20,
+   "h": 20,
+   "desc": "vaulted cellar with ale barrels, crates, a hidden door and a rat hole"
+  },
+  {
+   "id": "dwarven-mine-sword-mountains",
+   "group": "faerun",
+   "name": "Dwarven mine",
+   "setting": "Sword Mountains",
+   "place": "Mine",
+   "w": 20,
+   "h": 20,
+   "desc": "mine tunnels with cart rails, supports, ore veins and a lift shaft"
+  },
+  {
+   "id": "lizardfolk-lair",
+   "group": "faerun",
+   "name": "Lizardfolk lair",
+   "setting": "Mere of Dead Men",
+   "place": "Lair",
+   "w": 20,
+   "h": 20,
+   "desc": "swamp island with mud huts, a totem and bone fences"
+  },
+  {
+   "id": "orc-war-camp",
+   "group": "faerun",
+   "name": "Orc war camp",
+   "setting": "Silver Marches",
+   "place": "Camp",
+   "w": 30,
+   "h": 20,
+   "desc": "large war camp of hide tents, a drum stage, war totems and fire pits"
+  },
+  {
+   "id": "gnoll-den",
+   "group": "faerun",
+   "name": "Hyena-folk den",
+   "setting": "Sword Coast",
+   "place": "Den",
+   "w": 20,
+   "h": 20,
+   "desc": "rocky ravine den with bone heaps, crude hide tents and a fire"
+  },
+  {
+   "id": "eberron-sharn-bridge",
+   "group": "other-dnd-worlds",
+   "name": "Skybridge city",
+   "setting": "Eberron",
+   "place": "Sharn",
+   "w": 20,
+   "h": 20,
+   "desc": "narrow bridge high between towering spires, wind, lanterns, a fall into clouds below"
+  },
+  {
+   "id": "eberron-lightning-rail",
+   "group": "other-dnd-worlds",
+   "name": "Lightning train",
+   "setting": "Eberron",
+   "place": "Lightning Rail",
+   "w": 30,
+   "h": 10,
+   "desc": "long magical train on a rail of glowing stones, three carriages, open countryside"
+  },
+  {
+   "id": "eberron-airship-deck",
+   "group": "other-dnd-worlds",
+   "name": "Airship deck",
+   "setting": "Eberron",
+   "place": "Airship",
+   "w": 20,
+   "h": 20,
+   "desc": "wooden airship deck ringed by a fiery elemental ring, crew stations and rigging"
+  },
+  {
+   "id": "eberron-mournland",
+   "group": "other-dnd-worlds",
+   "name": "Grey wasteland",
+   "setting": "Eberron",
+   "place": "Mournland",
+   "w": 30,
+   "h": 20,
+   "desc": "dead grey land under mist, fused bodies of stone soldiers, glass craters"
+  },
+  {
+   "id": "eberron-construct-forge",
+   "group": "other-dnd-worlds",
+   "name": "Construct forge",
+   "setting": "Eberron",
+   "place": "Forge",
+   "w": 20,
+   "h": 20,
+   "desc": "workshop where clockwork soldiers are built, tables, cradles and molten channels"
+  },
+  {
+   "id": "ravenloft-village",
+   "group": "other-dnd-worlds",
+   "name": "Gloomy village",
+   "setting": "Ravenloft",
+   "place": "Village",
+   "w": 30,
+   "h": 20,
+   "desc": "grim misty village, boarded windows, crooked church and muddy street"
+  },
+  {
+   "id": "ravenloft-castle-hall",
+   "group": "other-dnd-worlds",
+   "name": "Vampire castle hall",
+   "setting": "Ravenloft",
+   "place": "Castle",
+   "w": 20,
+   "h": 20,
+   "desc": "grand gothic hall with an organ, red curtains, candelabras and cobwebs"
+  },
+  {
+   "id": "ravenloft-crypt",
+   "group": "other-dnd-worlds",
+   "name": "Gothic crypt",
+   "setting": "Ravenloft",
+   "place": "Crypt",
+   "w": 20,
+   "h": 20,
+   "desc": "crypt under a castle with coffins, stone saints and mist"
+  },
+  {
+   "id": "ravenloft-misty-road",
+   "group": "other-dnd-worlds",
+   "name": "Road in the mists",
+   "setting": "Ravenloft",
+   "place": "Svalich Road",
+   "w": 30,
+   "h": 20,
+   "desc": "road through dark forest with thick fog, a gallows and wolves' eyes"
+  },
+  {
+   "id": "ravenloft-windmill",
+   "group": "other-dnd-worlds",
+   "name": "Old windmill",
+   "setting": "Ravenloft",
+   "place": "Windmill",
+   "w": 20,
+   "h": 20,
+   "desc": "creaky windmill interior with sacks, a millstone and a sinister oven"
+  },
+  {
+   "id": "spelljammer-ship-deck",
+   "group": "other-dnd-worlds",
+   "name": "Space ship deck",
+   "setting": "Spelljammer",
+   "place": "Ship",
+   "w": 20,
+   "h": 20,
+   "desc": "sailing ship deck floating in starry space, wings for sails, crew and stars all around"
+  },
+  {
+   "id": "spelljammer-asteroid-port",
+   "group": "other-dnd-worlds",
+   "name": "Asteroid port",
+   "setting": "Spelljammer",
+   "place": "Rock of Bral",
+   "w": 30,
+   "h": 20,
+   "desc": "port town on an asteroid in space, docks with flying ships, stars and a nebula"
+  },
+  {
+   "id": "spelljammer-astral-sea",
+   "group": "other-dnd-worlds",
+   "name": "Astral sea",
+   "setting": "Spelljammer",
+   "place": "Astral",
+   "w": 30,
+   "h": 20,
+   "desc": "silver mist void with floating rocks and a dead god's stone hand"
+  },
+  {
+   "id": "planescape-sigil-street",
+   "group": "other-dnd-worlds",
+   "name": "Planar city street",
+   "setting": "Planescape",
+   "place": "Sigil",
+   "w": 20,
+   "h": 20,
+   "desc": "cramped street of strange architecture, blades everywhere, doorways that glow as portals"
+  },
+  {
+   "id": "planescape-hive",
+   "group": "other-dnd-worlds",
+   "name": "Slum ward",
+   "setting": "Planescape",
+   "place": "The Hive",
+   "w": 20,
+   "h": 20,
+   "desc": "grimy slum of leaning shacks and smoke"
+  },
+  {
+   "id": "dark-sun-arena",
+   "group": "other-dnd-worlds",
+   "name": "Desert arena",
+   "setting": "Dark Sun",
+   "place": "Tyr",
+   "w": 20,
+   "h": 20,
+   "desc": "sun-baked arena of red sand, bone barricades and a crumbling stone ring"
+  },
+  {
+   "id": "dark-sun-desert",
+   "group": "other-dnd-worlds",
+   "name": "Burned desert",
+   "setting": "Dark Sun",
+   "place": "Athas",
+   "w": 30,
+   "h": 20,
+   "desc": "harsh orange desert with obsidian rocks, bones and a dry riverbed"
+  },
+  {
+   "id": "dark-sun-oasis",
+   "group": "other-dnd-worlds",
+   "name": "Desert oasis",
+   "setting": "Dark Sun",
+   "place": "Oasis",
+   "w": 20,
+   "h": 20,
+   "desc": "tiny oasis pool under a few palms, a merchant camp and dunes"
+  },
+  {
+   "id": "dragonlance-citadel",
+   "group": "other-dnd-worlds",
+   "name": "Flying citadel",
+   "setting": "Dragonlance",
+   "place": "Citadel",
+   "w": 20,
+   "h": 20,
+   "desc": "fortress on a floating rock in the sky, clouds below"
+  },
+  {
+   "id": "dragonlance-tree-town",
+   "group": "other-dnd-worlds",
+   "name": "Treetop town",
+   "setting": "Dragonlance",
+   "place": "Solace",
+   "w": 20,
+   "h": 20,
+   "desc": "town built in giant tree branches, rope bridges and an inn in a trunk"
+  },
+  {
+   "id": "greyhawk-castle-ruins",
+   "group": "other-dnd-worlds",
+   "name": "Mad wizard's castle",
+   "setting": "Greyhawk",
+   "place": "Castle",
+   "w": 30,
+   "h": 20,
+   "desc": "ruined castle on a hill with a broken tower and dungeon entrances"
+  },
+  {
+   "id": "greyhawk-city-market",
+   "group": "other-dnd-worlds",
+   "name": "Free city market",
+   "setting": "Greyhawk",
+   "place": "City",
+   "w": 20,
+   "h": 20,
+   "desc": "busy old market square, guild halls and a thieves' alley"
+  },
+  {
+   "id": "feywild-glade",
+   "group": "other-dnd-worlds",
+   "name": "Fey glade",
+   "setting": "Feywild",
+   "place": "Glade",
+   "w": 20,
+   "h": 20,
+   "desc": "impossibly vivid glade, giant flowers, glowing mushrooms and floating motes"
+  },
+  {
+   "id": "feywild-court",
+   "group": "other-dnd-worlds",
+   "name": "Fey court",
+   "setting": "Feywild",
+   "place": "Court",
+   "w": 20,
+   "h": 20,
+   "desc": "throne of woven branches, petal carpets and lantern trees"
+  },
+  {
+   "id": "shadowfell-ruin",
+   "group": "other-dnd-worlds",
+   "name": "Shadow realm ruin",
+   "setting": "Shadowfell",
+   "place": "Ruin",
+   "w": 20,
+   "h": 20,
+   "desc": "colourless ruined town, grey fog, wilted trees and black water"
+  },
+  {
+   "id": "nine-hells-throne",
+   "group": "other-dnd-worlds",
+   "name": "Infernal throne room",
+   "setting": "Nine Hells",
+   "place": "Throne",
+   "w": 20,
+   "h": 20,
+   "desc": "throne room of black iron, rivers of lava in channels, chains"
+  },
+  {
+   "id": "abyss-pit",
+   "group": "other-dnd-worlds",
+   "name": "Demon pit",
+   "setting": "Abyss",
+   "place": "Pit",
+   "w": 20,
+   "h": 20,
+   "desc": "chaotic pit of jagged rock, tentacles and pools of ichor"
+  },
+  {
+   "id": "elemental-fire-plane",
+   "group": "other-dnd-worlds",
+   "name": "Plane of fire",
+   "setting": "Elemental Planes",
+   "place": "Fire",
+   "w": 20,
+   "h": 20,
+   "desc": "islands of basalt in a sea of flame, brass bridges"
+  },
+  {
+   "id": "elemental-water-plane",
+   "group": "other-dnd-worlds",
+   "name": "Plane of water",
+   "setting": "Elemental Planes",
+   "place": "Water",
+   "w": 20,
+   "h": 20,
+   "desc": "underwater coral city with air bubbles and kelp"
+  },
+  {
+   "id": "elemental-air-plane",
+   "group": "other-dnd-worlds",
+   "name": "Plane of air",
+   "setting": "Elemental Planes",
+   "place": "Air",
+   "w": 20,
+   "h": 20,
+   "desc": "floating rocks and clouds in open sky, wind streaks"
+  },
+  {
+   "id": "elemental-earth-plane",
+   "group": "other-dnd-worlds",
+   "name": "Plane of earth",
+   "setting": "Elemental Planes",
+   "place": "Earth",
+   "w": 20,
+   "h": 20,
+   "desc": "tunnels in solid crystal-studded rock"
+  },
+  {
+   "id": "celestial-mount",
+   "group": "other-dnd-worlds",
+   "name": "Celestial mountain",
+   "setting": "Upper Planes",
+   "place": "Mount",
+   "w": 20,
+   "h": 20,
+   "desc": "golden terraced mountain with white temples and light"
+  },
+  {
+   "id": "tavern-generic",
+   "group": "classic-encounters",
+   "name": "Village tavern",
+   "setting": "Classic",
+   "place": "Tavern",
+   "w": 20,
+   "h": 20,
+   "desc": "cosy village tavern: bar, six round tables, fireplace, door south"
+  },
+  {
+   "id": "tavern-two-floor",
+   "group": "classic-encounters",
+   "name": "Inn with rooms",
+   "setting": "Classic",
+   "place": "Inn",
+   "w": 20,
+   "h": 20,
+   "desc": "inn with a common room and a corridor of guest rooms"
+  },
+  {
+   "id": "cave-generic",
+   "group": "classic-encounters",
+   "name": "Damp cave",
+   "setting": "Classic",
+   "place": "Cave",
+   "w": 20,
+   "h": 20,
+   "desc": "damp cave with a stream, rock pillars and narrow exits"
+  },
+  {
+   "id": "forest-road",
+   "group": "classic-encounters",
+   "name": "Forest road",
+   "setting": "Classic",
+   "place": "Road",
+   "w": 20,
+   "h": 20,
+   "desc": "dirt road through dense woods with a fallen log"
+  },
+  {
+   "id": "dungeon-room",
+   "group": "classic-encounters",
+   "name": "Dungeon room",
+   "setting": "Classic",
+   "place": "Dungeon",
+   "w": 20,
+   "h": 20,
+   "desc": "stone dungeon room with four pillars, two doors and rubble"
+  },
+  {
+   "id": "ship-deck-generic",
+   "group": "classic-encounters",
+   "name": "Ship deck",
+   "setting": "Classic",
+   "place": "Ship",
+   "w": 20,
+   "h": 20,
+   "desc": "sailing ship main deck, two masts, hatches and rails"
+  },
+  {
+   "id": "crypt-generic",
+   "group": "classic-encounters",
+   "name": "Crypt",
+   "setting": "Classic",
+   "place": "Crypt",
+   "w": 20,
+   "h": 20,
+   "desc": "burial crypt with sarcophagi, niches and a central altar"
+  },
+  {
+   "id": "temple-ruins",
+   "group": "classic-encounters",
+   "name": "Temple ruins",
+   "setting": "Classic",
+   "place": "Temple",
+   "w": 20,
+   "h": 20,
+   "desc": "ruined temple open to the sky, broken pillars, an altar"
+  },
+  {
+   "id": "bandit-camp",
+   "group": "classic-encounters",
+   "name": "Bandit camp",
+   "setting": "Classic",
+   "place": "Camp",
+   "w": 20,
+   "h": 20,
+   "desc": "camp in the woods with tents, a fire, loot crates and a lookout"
+  },
+  {
+   "id": "goblin-warren",
+   "group": "classic-encounters",
+   "name": "Goblin warren",
+   "setting": "Classic",
+   "place": "Warren",
+   "w": 20,
+   "h": 20,
+   "desc": "tight cave warren with crude huts, a wolf pen and a boss chair"
+  },
+  {
+   "id": "dragon-lair",
+   "group": "classic-encounters",
+   "name": "Dragon lair",
+   "setting": "Classic",
+   "place": "Lair",
+   "w": 30,
+   "h": 30,
+   "desc": "huge cavern with a hoard of gold, bones and a lava crack"
+  },
+  {
+   "id": "wizard-tower",
+   "group": "classic-encounters",
+   "name": "Wizard tower floor",
+   "setting": "Classic",
+   "place": "Tower",
+   "w": 20,
+   "h": 20,
+   "desc": "round tower floor with arcane circle and bookshelves"
+  },
+  {
+   "id": "castle-courtyard",
+   "group": "classic-encounters",
+   "name": "Castle courtyard",
+   "setting": "Classic",
+   "place": "Castle",
+   "w": 20,
+   "h": 20,
+   "desc": "castle courtyard with a well, stables and gatehouse"
+  },
+  {
+   "id": "throne-room",
+   "group": "classic-encounters",
+   "name": "Throne room",
+   "setting": "Classic",
+   "place": "Castle",
+   "w": 20,
+   "h": 20,
+   "desc": "throne room with banners, pillars and a red carpet"
+  },
+  {
+   "id": "prison-cells",
+   "group": "classic-encounters",
+   "name": "Prison block",
+   "setting": "Classic",
+   "place": "Prison",
+   "w": 20,
+   "h": 20,
+   "desc": "corridor of cells, guard room and torture chamber"
+  },
+  {
+   "id": "sewer",
+   "group": "classic-encounters",
+   "name": "Sewers",
+   "setting": "Classic",
+   "place": "Sewer",
+   "w": 20,
+   "h": 20,
+   "desc": "sewer tunnels with water channels and walkways"
+  },
+  {
+   "id": "mine",
+   "group": "classic-encounters",
+   "name": "Abandoned mine",
+   "setting": "Classic",
+   "place": "Mine",
+   "w": 20,
+   "h": 20,
+   "desc": "mine shafts with rails, carts and supports"
+  },
+  {
+   "id": "graveyard",
+   "group": "classic-encounters",
+   "name": "Graveyard",
+   "setting": "Classic",
+   "place": "Cemetery",
+   "w": 20,
+   "h": 20,
+   "desc": "foggy graveyard with headstones, a chapel and open graves"
+  },
+  {
+   "id": "farm",
+   "group": "classic-encounters",
+   "name": "Farm",
+   "setting": "Classic",
+   "place": "Farm",
+   "w": 20,
+   "h": 20,
+   "desc": "farmhouse, barn, fields and fences"
+  },
+  {
+   "id": "village-square",
+   "group": "classic-encounters",
+   "name": "Village square",
+   "setting": "Classic",
+   "place": "Village",
+   "w": 20,
+   "h": 20,
+   "desc": "village square with a well, shops and a notice board"
+  },
+  {
+   "id": "city-street",
+   "group": "classic-encounters",
+   "name": "City street",
+   "setting": "Classic",
+   "place": "City",
+   "w": 20,
+   "h": 20,
+   "desc": "cobbled street with shops and an alley"
+  },
+  {
+   "id": "docks",
+   "group": "classic-encounters",
+   "name": "Docks",
+   "setting": "Classic",
+   "place": "Harbour",
+   "w": 20,
+   "h": 20,
+   "desc": "wooden docks with a ship moored, crates and cranes"
+  },
+  {
+   "id": "bridge-ravine",
+   "group": "classic-encounters",
+   "name": "Bridge over a ravine",
+   "setting": "Classic",
+   "place": "Bridge",
+   "w": 20,
+   "h": 20,
+   "desc": "rope bridge over a deep ravine with cliffs"
+  },
+  {
+   "id": "river-crossing",
+   "group": "classic-encounters",
+   "name": "River ford",
+   "setting": "Classic",
+   "place": "River",
+   "w": 20,
+   "h": 20,
+   "desc": "shallow ford across a river with stones and trees"
+  },
+  {
+   "id": "mountain-pass",
+   "group": "classic-encounters",
+   "name": "Mountain pass",
+   "setting": "Classic",
+   "place": "Mountains",
+   "w": 20,
+   "h": 20,
+   "desc": "rocky mountain pass with boulders and a cliff"
+  },
+  {
+   "id": "desert-ruins",
+   "group": "classic-encounters",
+   "name": "Desert ruins",
+   "setting": "Classic",
+   "place": "Desert",
+   "w": 20,
+   "h": 20,
+   "desc": "sandstone ruins half-buried in dunes"
+  },
+  {
+   "id": "swamp",
+   "group": "classic-encounters",
+   "name": "Swamp",
+   "setting": "Classic",
+   "place": "Swamp",
+   "w": 20,
+   "h": 20,
+   "desc": "murky swamp with a boardwalk and dead trees"
+  },
+  {
+   "id": "snowy-forest",
+   "group": "classic-encounters",
+   "name": "Snowy forest",
+   "setting": "Classic",
+   "place": "Forest",
+   "w": 20,
+   "h": 20,
+   "desc": "snowy pine forest with a frozen pond"
+  },
+  {
+   "id": "beach",
+   "group": "classic-encounters",
+   "name": "Beach",
+   "setting": "Classic",
+   "place": "Coast",
+   "w": 20,
+   "h": 20,
+   "desc": "sandy beach with rocks, palms and a rowboat"
+  },
+  {
+   "id": "jungle-clearing",
+   "group": "classic-encounters",
+   "name": "Jungle clearing",
+   "setting": "Classic",
+   "place": "Jungle",
+   "w": 20,
+   "h": 20,
+   "desc": "jungle clearing with ruins and vines"
+  },
+  {
+   "id": "volcano-rim",
+   "group": "classic-encounters",
+   "name": "Volcano",
+   "setting": "Classic",
+   "place": "Volcano",
+   "w": 20,
+   "h": 20,
+   "desc": "volcanic rock with lava rivers and a smoking vent"
+  },
+  {
+   "id": "library",
+   "group": "classic-encounters",
+   "name": "Library",
+   "setting": "Classic",
+   "place": "Library",
+   "w": 20,
+   "h": 20,
+   "desc": "grand library with shelves, reading tables and a gallery"
+  },
+  {
+   "id": "manor-house",
+   "group": "classic-encounters",
+   "name": "Haunted manor",
+   "setting": "Classic",
+   "place": "Manor",
+   "w": 20,
+   "h": 20,
+   "desc": "haunted manor ground floor, dusty furniture and a grand staircase"
+  },
+  {
+   "id": "alchemist-shop",
+   "group": "classic-encounters",
+   "name": "Alchemist's shop",
+   "setting": "Classic",
+   "place": "Shop",
+   "w": 20,
+   "h": 20,
+   "desc": "shop with shelves of potions, a counter and a back lab"
+  },
+  {
+   "id": "blacksmith",
+   "group": "classic-encounters",
+   "name": "Blacksmith",
+   "setting": "Classic",
+   "place": "Forge",
+   "w": 20,
+   "h": 20,
+   "desc": "smithy with forge, anvil and weapon racks"
+  },
+  {
+   "id": "market",
+   "group": "classic-encounters",
+   "name": "Market",
+   "setting": "Classic",
+   "place": "Market",
+   "w": 20,
+   "h": 20,
+   "desc": "open market with stalls and carts"
+  },
+  {
+   "id": "arena",
+   "group": "classic-encounters",
+   "name": "Arena",
+   "setting": "Classic",
+   "place": "Arena",
+   "w": 20,
+   "h": 20,
+   "desc": "round sand arena with gates and tiered stone stands"
+  },
+  {
+   "id": "stone-circle-hill",
+   "group": "classic-encounters",
+   "name": "Standing stones",
+   "setting": "Classic",
+   "place": "Hill",
+   "w": 20,
+   "h": 20,
+   "desc": "hilltop circle of standing stones at dusk"
+  },
+  {
+   "id": "watchtower",
+   "group": "classic-encounters",
+   "name": "Watchtower",
+   "setting": "Classic",
+   "place": "Tower",
+   "w": 20,
+   "h": 20,
+   "desc": "ruined watchtower on a hill with a palisade"
+  },
+  {
+   "id": "elven-ruins",
+   "group": "classic-encounters",
+   "name": "Elven ruins",
+   "setting": "Classic",
+   "place": "Ruins",
+   "w": 20,
+   "h": 20,
+   "desc": "graceful elven ruins overgrown with silver trees"
+  },
+  {
+   "id": "scifi-cantina",
+   "group": "beyond-fantasy",
+   "name": "Spaceport cantina",
+   "setting": "Sci-fi",
+   "place": "Spaceport",
+   "w": 20,
+   "h": 20,
+   "desc": "dim desert-planet bar, round booths, a long bar, holographic lights and low tables"
+  },
+  {
+   "id": "scifi-desert-spaceport",
+   "group": "beyond-fantasy",
+   "name": "Desert spaceport",
+   "setting": "Sci-fi",
+   "place": "Spaceport",
+   "w": 30,
+   "h": 20,
+   "desc": "sandy domed buildings, a landing bay with a small freighter, water tanks and solar collectors"
+  },
+  {
+   "id": "scifi-starship-bridge",
+   "group": "beyond-fantasy",
+   "name": "Starship bridge",
+   "setting": "Sci-fi",
+   "place": "Starship",
+   "w": 20,
+   "h": 20,
+   "desc": "curved command deck with consoles, captain's chair and a big viewscreen"
+  },
+  {
+   "id": "scifi-starship-corridor",
+   "group": "beyond-fantasy",
+   "name": "Starship corridors",
+   "setting": "Sci-fi",
+   "place": "Starship",
+   "w": 20,
+   "h": 20,
+   "desc": "white and grey corridors, blast doors, a reactor room and an airlock"
+  },
+  {
+   "id": "scifi-hangar",
+   "group": "beyond-fantasy",
+   "name": "Hangar bay",
+   "setting": "Sci-fi",
+   "place": "Station",
+   "w": 30,
+   "h": 20,
+   "desc": "huge hangar with parked fighters, cargo lifts and a force-field opening to space"
+  },
+  {
+   "id": "scifi-asteroid-mine",
+   "group": "beyond-fantasy",
+   "name": "Asteroid mining station",
+   "setting": "Sci-fi",
+   "place": "Belt",
+   "w": 20,
+   "h": 20,
+   "desc": "cramped hard sci-fi station inside a rock, low gravity handholds, pipes, ore processing"
+  },
+  {
+   "id": "scifi-ice-planet-base",
+   "group": "beyond-fantasy",
+   "name": "Ice planet base",
+   "setting": "Sci-fi",
+   "place": "Outpost",
+   "w": 30,
+   "h": 20,
+   "desc": "snowy research outpost of prefab domes, a radar mast, snow trenches and vehicle tracks"
+  },
+  {
+   "id": "scifi-jungle-temple",
+   "group": "beyond-fantasy",
+   "name": "Jungle moon temple",
+   "setting": "Sci-fi",
+   "place": "Moon",
+   "w": 20,
+   "h": 20,
+   "desc": "stepped stone temple in a jungle with a landing pad"
+  },
+  {
+   "id": "scifi-city-rooftops",
+   "group": "beyond-fantasy",
+   "name": "Neon city rooftops",
+   "setting": "Sci-fi",
+   "place": "Megacity",
+   "w": 20,
+   "h": 20,
+   "desc": "rain-soaked rooftops with neon signs without text, vents and a hover-car pad"
+  },
+  {
+   "id": "scifi-derelict",
+   "group": "beyond-fantasy",
+   "name": "Derelict ship",
+   "setting": "Sci-fi",
+   "place": "Derelict",
+   "w": 20,
+   "h": 20,
+   "desc": "dark abandoned ship, flickering lights, broken bulkheads and slime"
+  },
+  {
+   "id": "scifi-mars-colony",
+   "group": "beyond-fantasy",
+   "name": "Mars colony",
+   "setting": "Sci-fi",
+   "place": "Colony",
+   "w": 30,
+   "h": 20,
+   "desc": "red dusty colony domes, rovers, solar arrays and greenhouses"
+  },
+  {
+   "id": "scifi-solarpunk-city",
+   "group": "beyond-fantasy",
+   "name": "Solarpunk city plaza",
+   "setting": "Sci-fi",
+   "place": "Eco city",
+   "w": 20,
+   "h": 20,
+   "desc": "green city plaza with vertical gardens, solar canopies, trams and water channels"
+  },
+  {
+   "id": "scifi-cyberpunk-alley",
+   "group": "beyond-fantasy",
+   "name": "Cyber alley",
+   "setting": "Sci-fi",
+   "place": "Megacity",
+   "w": 20,
+   "h": 20,
+   "desc": "narrow rainy alley with cables, vending machines and steam"
+  },
+  {
+   "id": "scifi-space-station-ring",
+   "group": "beyond-fantasy",
+   "name": "Station ring",
+   "setting": "Sci-fi",
+   "place": "Station",
+   "w": 30,
+   "h": 20,
+   "desc": "curved station ring section with shops, windows to stars and walkways"
+  },
+  {
+   "id": "scifi-alien-hive",
+   "group": "beyond-fantasy",
+   "name": "Alien hive",
+   "setting": "Sci-fi",
+   "place": "Hive",
+   "w": 20,
+   "h": 20,
+   "desc": "organic resin tunnels with eggs and pulsing walls"
+  },
+  {
+   "id": "epic-elven-city",
+   "group": "beyond-fantasy",
+   "name": "Elven lake city",
+   "setting": "High fantasy",
+   "place": "Elven city",
+   "w": 20,
+   "h": 20,
+   "desc": "graceful terraced garden city on a forested lakeshore, pale stone arches and flowering trees"
+  },
+  {
+   "id": "epic-dwarven-halls",
+   "group": "beyond-fantasy",
+   "name": "Dwarven mine halls",
+   "setting": "High fantasy",
+   "place": "Dwarf kingdom",
+   "w": 30,
+   "h": 20,
+   "desc": "colossal dwarven hall with carved pillars, glowing forge channels and a mine lift"
+  },
+  {
+   "id": "epic-halfling-village",
+   "group": "beyond-fantasy",
+   "name": "Halfling village",
+   "setting": "High fantasy",
+   "place": "Village",
+   "w": 20,
+   "h": 20,
+   "desc": "village of small thatched cottages with vegetable gardens, a duck pond and a market lane"
+  },
+  {
+   "id": "epic-fortress-city",
+   "group": "beyond-fantasy",
+   "name": "Fortress city gate",
+   "setting": "High fantasy",
+   "place": "Citadel",
+   "w": 20,
+   "h": 20,
+   "desc": "tiered stone fortress city level with a great gate, ramparts and a garden courtyard"
+  },
+  {
+   "id": "epic-obsidian-fortress",
+   "group": "beyond-fantasy",
+   "name": "Obsidian fortress",
+   "setting": "High fantasy",
+   "place": "Dark land",
+   "w": 30,
+   "h": 20,
+   "desc": "volcanic plain before a ruined obsidian fortress gate, an army camp of black tents"
+  },
+  {
+   "id": "epic-ancient-forest",
+   "group": "beyond-fantasy",
+   "name": "Ancient forest",
+   "setting": "High fantasy",
+   "place": "Forest",
+   "w": 20,
+   "h": 20,
+   "desc": "ancient overgrown forest of huge mossy trees and giant root bridges"
+  },
+  {
+   "id": "grim-border-wall",
+   "group": "beyond-fantasy",
+   "name": "Border wall in snow",
+   "setting": "Grim medieval",
+   "place": "Border",
+   "w": 30,
+   "h": 10,
+   "desc": "top of a long stone border wall in snow, wooden hoardings, braziers and a stair tower"
+  },
+  {
+   "id": "grim-castle-feast",
+   "group": "beyond-fantasy",
+   "name": "Northern feast hall",
+   "setting": "Grim medieval",
+   "place": "Hall",
+   "w": 20,
+   "h": 20,
+   "desc": "stone hall of a northern castle, long tables, banners and a hearth"
+  },
+  {
+   "id": "grim-throne-hall",
+   "group": "beyond-fantasy",
+   "name": "Cold throne hall",
+   "setting": "Grim medieval",
+   "place": "Capital",
+   "w": 20,
+   "h": 20,
+   "desc": "cold stone throne room with a heavy dark stone throne, pillars and tall windows"
+  },
+  {
+   "id": "grim-dragon-island",
+   "group": "beyond-fantasy",
+   "name": "Dragon island fortress",
+   "setting": "Grim medieval",
+   "place": "Island",
+   "w": 30,
+   "h": 20,
+   "desc": "volcanic island castle of black stone on sea cliffs"
+  },
+  {
+   "id": "grim-raider-camp",
+   "group": "beyond-fantasy",
+   "name": "Northern raider camp",
+   "setting": "Grim medieval",
+   "place": "Far north",
+   "w": 20,
+   "h": 20,
+   "desc": "camp of hide tents in snow, mammoth bones and fires"
+  },
+  {
+   "id": "grim-river-ambush",
+   "group": "beyond-fantasy",
+   "name": "River ambush",
+   "setting": "Grim medieval",
+   "place": "Riverlands",
+   "w": 20,
+   "h": 20,
+   "desc": "muddy river ford with a burned mill and a broken bridge"
+  },
+  {
+   "id": "pirate-tropical-port",
+   "group": "beyond-fantasy",
+   "name": "Tropical pirate port",
+   "setting": "Pirate",
+   "place": "Port",
+   "w": 30,
+   "h": 20,
+   "desc": "tropical port town, stilt houses, palms, a fort on a hill and pirate ships"
+  },
+  {
+   "id": "pirate-island-treasure",
+   "group": "beyond-fantasy",
+   "name": "Treasure island",
+   "setting": "Pirate",
+   "place": "Island",
+   "w": 30,
+   "h": 20,
+   "desc": "small island with a beach, palm trees, a skull rock and a dig site"
+  },
+  {
+   "id": "pirate-ghost-ship",
+   "group": "beyond-fantasy",
+   "name": "Ghost ship deck",
+   "setting": "Pirate",
+   "place": "Ship",
+   "w": 20,
+   "h": 20,
+   "desc": "ruined ship deck with seaweed, green ghostly light and barnacles"
+  },
+  {
+   "id": "pirate-sea-battle",
+   "group": "beyond-fantasy",
+   "name": "Ship to ship",
+   "setting": "Pirate",
+   "place": "Sea",
+   "w": 30,
+   "h": 20,
+   "desc": "two sailing ships side by side with boarding ropes and planks"
+  },
+  {
+   "id": "pirate-cave-treasure",
+   "group": "beyond-fantasy",
+   "name": "Treasure cave",
+   "setting": "Pirate",
+   "place": "Cave",
+   "w": 20,
+   "h": 20,
+   "desc": "sea cave with a hoard of chests and gold, skeletons and tide water"
+  },
+  {
+   "id": "pirate-tavern",
+   "group": "beyond-fantasy",
+   "name": "Pirate tavern",
+   "setting": "Pirate",
+   "place": "Tavern",
+   "w": 20,
+   "h": 20,
+   "desc": "rowdy harbour tavern with nets, rum barrels and broken chairs"
+  },
+  {
+   "id": "steampunk-airdock",
+   "group": "beyond-fantasy",
+   "name": "Airship dock",
+   "setting": "Steampunk",
+   "place": "City",
+   "w": 20,
+   "h": 20,
+   "desc": "brass and brick airship dock with mooring masts and cargo"
+  },
+  {
+   "id": "steampunk-factory",
+   "group": "beyond-fantasy",
+   "name": "Clockwork factory",
+   "setting": "Steampunk",
+   "place": "Factory",
+   "w": 20,
+   "h": 20,
+   "desc": "factory floor with gears, conveyor belts and furnaces"
+  },
+  {
+   "id": "steampunk-train",
+   "group": "beyond-fantasy",
+   "name": "Steam train",
+   "setting": "Steampunk",
+   "place": "Train",
+   "w": 30,
+   "h": 10,
+   "desc": "steam train carriages with luggage and a coal tender"
+  },
+  {
+   "id": "wild-west-town",
+   "group": "beyond-fantasy",
+   "name": "Frontier main street",
+   "setting": "Weird west",
+   "place": "Town",
+   "w": 30,
+   "h": 20,
+   "desc": "dusty main street with saloon, sheriff's office and hitching posts"
+  },
+  {
+   "id": "wild-west-saloon",
+   "group": "beyond-fantasy",
+   "name": "Saloon",
+   "setting": "Weird west",
+   "place": "Saloon",
+   "w": 20,
+   "h": 20,
+   "desc": "saloon with bar, piano, card tables and swinging doors"
+  },
+  {
+   "id": "gothic-victorian-street",
+   "group": "beyond-fantasy",
+   "name": "Gaslit street",
+   "setting": "Gothic",
+   "place": "City",
+   "w": 20,
+   "h": 20,
+   "desc": "foggy cobbled street with gas lamps and a carriage"
+  },
+  {
+   "id": "gothic-asylum",
+   "group": "beyond-fantasy",
+   "name": "Old asylum",
+   "setting": "Gothic",
+   "place": "Asylum",
+   "w": 20,
+   "h": 20,
+   "desc": "crumbling asylum corridor with iron beds and broken doors"
+  },
+  {
+   "id": "modern-subway",
+   "group": "beyond-fantasy",
+   "name": "Abandoned subway",
+   "setting": "Modern",
+   "place": "Underground",
+   "w": 20,
+   "h": 20,
+   "desc": "dark subway station, tracks, pillars and tiles"
+  },
+  {
+   "id": "modern-forest-cabin",
+   "group": "beyond-fantasy",
+   "name": "Cabin in the woods",
+   "setting": "Modern",
+   "place": "Cabin",
+   "w": 20,
+   "h": 20,
+   "desc": "wooden cabin in a forest with a porch and a lake"
+  },
+  {
+   "id": "eastern-temple",
+   "group": "beyond-fantasy",
+   "name": "Mountain monastery",
+   "setting": "Eastern",
+   "place": "Monastery",
+   "w": 20,
+   "h": 20,
+   "desc": "cliff-side monastery with curved roofs, courtyards and cherry trees"
+  },
+  {
+   "id": "eastern-castle",
+   "group": "beyond-fantasy",
+   "name": "Castle keep",
+   "setting": "Eastern",
+   "place": "Castle",
+   "w": 20,
+   "h": 20,
+   "desc": "stone and wood castle keep with walls and gardens"
+  },
+  {
+   "id": "eastern-village",
+   "group": "beyond-fantasy",
+   "name": "Rice terrace village",
+   "setting": "Eastern",
+   "place": "Village",
+   "w": 20,
+   "h": 20,
+   "desc": "village on rice terraces with wooden houses"
+  },
+  {
+   "id": "nordic-longhall",
+   "group": "beyond-fantasy",
+   "name": "Longhall",
+   "setting": "Norse",
+   "place": "Hall",
+   "w": 20,
+   "h": 20,
+   "desc": "timber longhall with a central fire and shields on the walls"
+  },
+  {
+   "id": "nordic-fjord",
+   "group": "beyond-fantasy",
+   "name": "Fjord landing",
+   "setting": "Norse",
+   "place": "Fjord",
+   "w": 30,
+   "h": 20,
+   "desc": "longships beached in a fjord, cliffs and a village"
+  },
+  {
+   "id": "desert-pyramid",
+   "group": "beyond-fantasy",
+   "name": "Pyramid interior",
+   "setting": "Ancient",
+   "place": "Pyramid",
+   "w": 20,
+   "h": 20,
+   "desc": "pyramid chambers with sarcophagus, hieroglyph-like carvings and traps"
+  }
+ ]
+}
