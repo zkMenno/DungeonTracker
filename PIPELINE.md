@@ -18,7 +18,7 @@ sensitive). A job with one tier 2 part is tier 2; one sensitive part makes it se
 | 2 | Spec | builder chat, `dt-spec` | `## Spec` on the Job issue: acceptance checks and slices | every check is a test or a screenshot | skip | in the issue | issue + `claude/<name>-spec.md` |
 | 3 | Spec attack | fresh `dt-attack` | `Attack:` line on the issue, spec fixed | verdict "Spec holds" | skip | 1 round, Sonnet | up to 2 rounds, Opus |
 | 4 | Build | builder chat, `dt-build` per slice, own worktree | one job branch from `origin/staging` | slices' checks pass in `tools/verify.sh` | inline | sub-agents | sub-agents |
-| 5 | Review | fresh `dt-review`, run by the builder | `Review:` line in the Ready issue or fast-lane PR | no open Important | light | adversarial | security + Gemini |
+| 5 | Review | fresh `dt-review`, run by the builder | `Review:` line in the Ready issue or fast-lane PR | no open Important | light | adversarial | security |
 | 6 | Gates | the landing chat | tests, secrets, coverage, review, all green | `tools/gates.sh` and `tools/test.sh` green | yes | yes | yes, plus `all` |
 | 7 | Release | fast lane, merge chat, scheduled merge run | staging, then live | staging green; live = that commit | auto | auto | Menno's "ship it" |
 
@@ -89,9 +89,8 @@ What it does: a reader who didn't build it tries to break it, once per piece of 
 - Modes: **light** for tier 1 (Sonnet, the diff only: does what the issue says, breaks no caller, nothing left over);
   **adversarial** for tier 2 (break cases, callers outside the diff, missing or toothless tests, what to cut, the
   diff-triggered items); **security** for sensitive (adversarial plus who may read or change what, old records, the
-  migration's `down()`, offline saves). Sensitive work also gets the non-Claude review: the builder puts the Gemini
-  prompt (the diff plus REVIEW.md's checklist) in the Ready issue as one code block for Menno, and his pasted findings
-  go in the issue before merge-ok (REVIEW.md "Second model").
+  migration's `down()`, offline saves). A Gemini review runs only when Menno asks (monthly or at a big release; Menno,
+  8 Dec): nothing waits for it (REVIEW.md "Second model").
 - Findings use REVIEW.md's tags: Important, Nit, Already there. The builder fixes every Important; a second round only
   after an Important; two failed rounds: a fresh branch and a different approach (CLAUDE.md "Two failures, then
   restart"). Nits get fixed or a one-line reason.
@@ -116,7 +115,7 @@ What it does: machine checks nobody can argue with. All green or it doesn't land
   the baseline, after a green full run on staging (`node tools/coverage.js raise`, in its docs commit), so parallel
   branches never fight over it. The PocketBase hooks can't be measured (they run in Go's JS engine): the server tests
   prove them.
-- **Review:** no open Important from step 5, and for sensitive work Gemini's findings recorded.
+- **Review:** no open Important from step 5.
 - CI on the staging push repeats build, lint, the server tests and the secrets gate on GitHub's Arm runner.
 
 ## 7. Release
@@ -144,7 +143,8 @@ Menno, 5 Dec 2026, for GardenLayer and 8 Dec for here: "for now, no users". Revi
    can't ask Menno; they return open questions and the lead asks (CLAUDE.md standing rule 2).
 2. Each step's agent gets that step's input only: the attacker the spec and named files, the builder its slice, the
    reviewer the diff and the spec. Never another agent's chat or reasoning.
-3. Same-model agents share blind spots: for sensitive work Gemini's review adds findings; it never replaces `dt-review`.
+3. Same-model agents share blind spots: Menno's periodic Gemini review over landed work adds findings; it never replaces
+   `dt-review` and no job waits for it (Menno, 8 Dec).
 4. One round of attack and of review; a second only after an Important finding; then stop and report.
 5. Hard-to-undo choices (URLs, what is stored, accounts and sign-in, permissions, payments, deleting) are options;
    Menno picks, with no 30-minute default (CLAUDE.md standing rule 2).
@@ -174,7 +174,7 @@ Kowalski's design engineering skills** (MIT), the source of `DESIGN.md`'s motion
 ## Decisions (Menno, 5 and 8 Dec 2026)
 - Spec and attack: tier 1 skips; tier 2 one Sonnet round with the spec in the issue; sensitive up to two Opus rounds.
 - Build: one chat per spec, sub-agents per slice in worktrees; 6 builder chats at most, 2 sub-agents each.
-- Review: the builder runs the fresh review on every branch, and preps Gemini for sensitive work; no second review in
+- Review: the builder runs the fresh review on every branch; Gemini only when Menno asks (8 Dec); no second review in
   the merge chat.
 - Landing: only sensitive work (and legal or privacy text) waits for `merge-ok`.
 - Coverage: a ratchet on what can be measured (engine, Go server), baseline from the first green full run, full runs
