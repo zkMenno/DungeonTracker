@@ -33,22 +33,27 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
   const db = await d.context().newPage(); db.setDefaultTimeout(30000); db.errs = []; watch(db, db.errs);
   const art = []; db.on('request', r => { if (/\/art\/maps\//.test(r.url())) art.push(r.url().replace(/^https?:\/\/[^/]+/, '').replace(/\?.*$/, '')); });
   await db.goto(B + '/board/' + tid); await db.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 15000 });
-  await db.waitForTimeout(800);
+  await db.evaluate(() => new Promise(r => requestIdleCallback(r, { timeout: 3000 })));   // the board has settled
   ok('the board loads no map art until the library opens', !art.length, art);
 
-  // ── Maps › Battle map library ──
+  // ── Maps › Battle map library: a list that fails (offline) is asked for again when the library reopens ──
+  await db.route('**/art/maps/index.json*', r => r.fulfill({ status: 404, body: '' }));
   await watch.tool(db, '#bmapsbtn'); await db.click('[data-act="maplib"]');
+  await db.waitForSelector('#bmlib [role="status"]:has-text("connection")');
+  ok('a failed list says so', !(await db.$('#bmlib [data-act="libpick"]')));
+  await db.unroute('**/art/maps/index.json*'); art.length = 0;
+  await db.click('[data-act="maplibback"]'); await db.click('[data-act="maplib"]');
   await db.waitForSelector('#bmlib [data-act="libpick"]');
   ok('the library lists all 216 maps', await db.$$eval('#bmlib [data-act="libpick"]', e => e.length) === 216);
   ok('…classic encounters first', await db.$eval('#bmlib [data-act="libpick"]', e => e.dataset.id) === 'mine');
-  await db.waitForTimeout(600);
+  await db.waitForFunction(() => [...document.querySelectorAll('#bmlib img')].filter(i => i.complete && i.naturalWidth > 0).length >= 4, null, { timeout: 15000 });
   ok('…and only the list and thumbnails load, no full picture', art.length > 1 && art.every(u => u === '/art/maps/index.json' || /^\/art\/maps\/thumbs\/[a-z0-9-]+\.webp$/.test(u)), art.slice(0, 5));
   await db.screenshot({ path: path.join(OUT, 'maplib-open-1280.png') });
   await db.fill('#bmlq', 'village tavern');
   const ids = await db.$$eval('#bmlib [data-act="libpick"]', e => e.map(x => x.dataset.id));
   ok('the search finds "Village tavern"', ids.includes('tavern-generic') && ids.length < 5, ids);
   ok('…and keeps its focus while typing', await db.evaluate(() => document.activeElement && document.activeElement.id === 'bmlq'));
-  ok('…showing its size: 20 × 20 squares', /20 × 20 squares/.test(await db.$eval('[data-act="libpick"][data-id="tavern-generic"]', e => e.textContent)));
+  ok('…showing its size: 30 × 30 m, 20 × 20 squares', /30 × 30 m \(20 × 20 squares\)/.test(await db.$eval('[data-act="libpick"][data-id="tavern-generic"]', e => e.textContent)));
 
   // ── Pick it: an ordinary map, on the grid's corner, 20 × 20 squares ──
   const up = db.waitForRequest(r => r.method() === 'POST' && /\/api\/board\/map\/[a-z0-9]+$/.test(r.url()), { timeout: 30000 }).then(() => true, () => false);
@@ -66,7 +71,8 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
   const sqW = rec.m ? rec.m.w * rec.m.scale / rec.sq : 0, sqH = rec.m ? rec.m.h * rec.m.scale / rec.sq : 0;
   ok('…stored as one ordinary map, 20 by 20 squares at the grid\'s size', rec.n === 1 && Math.abs(sqW - 20) < 0.2 && Math.abs(sqH - 20) < 0.2, { rec, sqW, sqH });
   ok('…laid on the grid\'s corner', rec.m && Math.round(rec.m.x) === Math.round(rec.ox) && Math.round(rec.m.y) === Math.round(rec.oy), rec);
-  await db.waitForTimeout(1200);
+  // the view's fit has settled: the map's box is the same two frames apart
+  await db.waitForFunction(() => new Promise(r => { const g = () => { const b = document.querySelector('#bmaps img').getBoundingClientRect(); return [b.left, b.top, b.width].map(Math.round).join(); }; const a = g(); requestAnimationFrame(() => requestAnimationFrame(() => r(g() === a))); }), null, { timeout: 10000 });
   const box = await db.evaluate(() => { const r = document.querySelector('#bmaps img').getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), vw: innerWidth, vh: innerHeight }; });
   ok('…and fills the view: the whole map in sight, at least half the screen tall', box.x >= -2 && box.y >= -2 && box.x + box.w <= box.vw + 2 && box.y + box.h <= box.vh + 2 && box.h > box.vh / 2, box);
   await db.waitForSelector('[data-act="maplib"]');

@@ -198,7 +198,7 @@
     "fVibe": "Library filters: the vibe group's label",
     "fLight": "Library filters: the light group's label",
     "fGeneric": "Library filters: the chip for the 40 generic maps (world: generic)",
-    "librarySize": "Library: a map's size under its name",
+    "librarySize": "Library: a map's size under its name, metres first, then squares (1 square = 1.5 m)",
     "libraryFull": "Library: the board already has 5 maps",
     "upload": "Button: upload",
     "uploading": "While sending",

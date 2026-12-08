@@ -2359,7 +2359,7 @@
     return (full ? '<p class="small muted">{{board.maps.libraryFull}}</p>' : '')
       + (hit.length ? '<ul class="bskset bmlib">' + hit.map(m => '<li><button type="button" class="bskb" data-act="libpick" data-id="' + esc(m.id) + '"' + (full || st.libBusy ? ' disabled' : '') + '>'
         + '<img src="' + libSrc(m.id, true) + '" alt="" loading="lazy" decoding="async"><span class="small">' + esc(m.name) + '</span>'
-        + '<span class="small muted">' + esc('{{plain:board.maps.librarySize across=' + (+m.w) + ' down=' + (+m.h) + '}}') + '</span></button></li>').join('') + '</ul>'
+        + '<span class="small muted">' + esc('{{plain:board.maps.librarySize across=' + (+m.w) + ' down=' + (+m.h) + ' mw=' + metres(m.w * 1.5) + ' mh=' + metres(m.h * 1.5) + '}}') + '</span></button></li>').join('') + '</ul>'
         : '<p class="small muted">{{board.maps.libraryNoMatch}}</p>');
   }
   // the count and Clear sit right under the search box, so a phone sees them change while it taps the chips
@@ -2468,7 +2468,8 @@
       case 'maphide': { const m = st.maps.find(x => x.id === b.dataset.id); if (m) layout({ maps: [{ id: m.id, hidden: !m.hidden }] }); break; }
       case 'mapdel': dropMap(b.dataset.id); break;
       case 'ground': ground(b.dataset.id); break;
-      case 'maplib': st.mapLib = true; mapLib(); paintPanel(); { const n = $('#bmlq'); if (n && !matchMedia('(pointer: coarse)').matches) n.focus({ preventScroll: true }); } break;
+      case 'maplib': st.mapLib = true; if (mlib && mlib.bad) mlib = null; mapLib();   // a list that failed (offline) is asked for again on each open
+        paintPanel(); { const n = $('#bmlq'); if (n && !matchMedia('(pointer: coarse)').matches) n.focus({ preventScroll: true }); } break;
       case 'maplibback': st.mapLib = false; paintPanel(); break;
       case 'libpick': libPick(b.dataset.id); break;
       case 'libf': libToggle(b); break;
