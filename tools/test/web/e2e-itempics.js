@@ -59,13 +59,14 @@ const HB = "Harkon's Bite", ROD = 'Rod of the Pact Keeper', BREE = '900000061', 
     await p.waitForFunction(() => !!ITIC && !IPIC_WAIT, null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(600); return p; };
   // an item's picture by name, and its src: in its tooltip's token since H13-1 (Menno 8 Dec: no token in the rows; the
   // tooltip's token is the button that opens the big one)
-  const tipOpen = (p, n) => p.evaluate(n => { document.querySelectorAll('#bubble').forEach(b => b.remove());
+  const tipShut = p => p.evaluate(() => { const x = document.querySelector('#bubble .bclose'); if (x) x.click(); }).then(() => p.waitForTimeout(250));
+  const tipOpen = (p, n) => tipShut(p).then(() => p.evaluate(n => {
     const r = [...document.querySelectorAll('[data-panel="gear"] .item.gr')].find(x => x.querySelector('.iname') && x.querySelector('.iname').textContent.includes(n));
-    r.scrollIntoView({ block: 'center' }); r.querySelector('.iname').click(); }, n).then(() => p.waitForSelector('#bubble', { timeout: 5000 }).catch(() => {})).then(() => watch.still(p));
+    r.scrollIntoView({ block: 'center' }); r.querySelector('.iname').click(); }, n)).then(() => p.waitForSelector('#bubble', { timeout: 5000 }).catch(() => {})).then(() => watch.still(p));
   const rowPic = async (p, n) => { await tipOpen(p, n);
     await p.waitForFunction(() => { const i = document.querySelector('#bubble .bzoom img'); return !i || (i.complete && i.naturalWidth > 0); }, null, { timeout: 8000 }).catch(() => {});
     const out = await p.evaluate(() => { const i = document.querySelector('#bubble .bzoom img'); return i ? { src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0, ring: true, row: !!document.querySelector('[data-panel="gear"] .item.gr .itic') } : null; });
-    await p.evaluate(() => document.querySelectorAll('#bubble').forEach(b => b.remove())); return out; };
+    await tipShut(p); return out; };
   const zoom = async (p, n) => { await tipOpen(p, n); await p.click('#bubble .bzoom');
     await p.waitForSelector('.modal.artzoom img'); await watch.still(p); };
   const loaded = (p, sel) => p.waitForFunction(s => { const i = document.querySelector(s); return !!i && i.complete && i.naturalWidth > 0; }, sel, { timeout: 15000 }).then(() => true, () => false);

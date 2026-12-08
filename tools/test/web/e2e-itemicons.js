@@ -44,7 +44,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     return { name: n ? n.textContent : '', fav: !!r.closest('.gearfavs'), icon: !!r.querySelector('.itic'), col: n ? getComputedStyle(n).color : '', rar: n ? (/rar-([a-z-]+)/.exec(n.className) || [, ''])[1] : '' };
   }));
   // an item's tooltip token (by name, from its Gear row): its src, loaded or broken, and whether it's the zoom button
-  const tipArt = (p, n) => p.evaluate(async n => { document.querySelectorAll('#bubble').forEach(b => b.remove());
+  const tipArt = (p, n) => p.evaluate(async n => { const x0 = document.querySelector('#bubble .bclose'); if (x0) { x0.click(); await new Promise(f => setTimeout(f, 250)); }
     const r = [...document.querySelectorAll('[data-panel="gear"] .item')].find(x => x.querySelector('.iname') && x.querySelector('.iname').textContent === n); if (!r) return null;
     r.scrollIntoView({ block: 'center' }); r.querySelector('.iname').click();
     for (let k = 0; k < 40 && !document.querySelector('#bubble'); k++) await new Promise(f => setTimeout(f, 100));
@@ -68,7 +68,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
   const tips = {};
   for (const n of ['Dagger', 'Spear', 'Shortbow', 'Shortsword', 'Rope', 'Crowbar', 'Potion of Healing', 'Backpack', 'Leather', 'Hooded Lantern'])
     if (by(n).name) tips[n] = await tipArt(a, n);
-  await a.evaluate(() => document.querySelectorAll('#bubble').forEach(b => b.remove()));
+  await a.evaluate(() => (document.querySelector('#bubble .bclose') || { click() {} }).click());
   const painted = Object.entries(tips).filter(([, x]) => x && x.art && !x.broken);
   ok('most of Corwin\'s item tooltips show their painting (#506), each a button that opens it big (H13-3)', painted.length >= 6 && painted.every(([, x]) => x.zoom && /^\/item-art\/[a-z0-9-]+\.webp\?v=[0-9a-f]{10}$/.test(x.art)), tips);
   ok('no tooltip shows a broken picture', !Object.values(tips).some(x => x && x.broken), tips);
@@ -88,7 +88,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
   await a.screenshot({ path: OUT + '/itemicons-zoom.png' });
   await a.keyboard.press('Escape');
   ok('Escape closes it', await a.evaluate(() => !document.querySelector('.modal.artzoom')));
-  await a.evaluate(() => document.querySelectorAll('#bubble').forEach(b => b.remove()));
+  await a.evaluate(() => (document.querySelector('#bubble .bclose') || { click() {} }).click());
   // the Combat tab's weapons: no token either
   await a.evaluate(() => showTab('combat')); await a.waitForTimeout(300);
   ok('no weapon on the Combat tab shows an item token (H13-1)', await a.evaluate(() => document.querySelectorAll('[data-panel="combat"] .atk').length > 0 && !document.querySelector('[data-panel="combat"] .atk .itic')));
@@ -112,7 +112,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
   const p = await make('iip' + t + '@example.test', '900000002');
   await p.evaluate(() => { ui.gearFav = [gearKey(DATA.inventory.find(i => i.name === 'Eversmoking Bottle'))]; saveUi(); render(); showTab('gear'); });
   const q = await rows(p), fav = q.filter(x => x.fav), bot = fav.find(x => x.name === 'Eversmoking Bottle') || {};
-  const rod = await tipArt(p, 'Rod of the Pact Keeper') || {}; await p.evaluate(() => document.querySelectorAll('#bubble').forEach(b => b.remove()));
+  const rod = await tipArt(p, 'Rod of the Pact Keeper') || {}; await p.evaluate(() => (document.querySelector('#bubble .bclose') || { click() {} }).click());
   // (#637, Menno 3 Dec: a custom item with no picture of its own shows the default one for its kind; D&D Beyond gives a
   // custom item no kind, so a bag. Before #637 it had none.)
   ok('Pip\'s custom Rod of the Pact Keeper: its tooltip shows the default picture (a bag) as the zoom button', /\/item-art\/bag\.webp/.test(rod.art || '') && rod.zoom && !rod.broken, rod);
