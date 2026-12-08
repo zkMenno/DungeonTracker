@@ -13,11 +13,11 @@ import (
 )
 
 // the tags as tools/build.js share() writes them for a page with an address
-const builtPage = `<html><head><style>x</style><meta name="description" content="Built desc"><meta property="og:type" content="website">` +
+const builtPage = `<html><head><style>x</style><link rel="canonical" href="https://dungeontracker.com/help"><meta name="description" content="Built desc"><meta property="og:type" content="website">` +
 	`<meta property="og:site_name" content="Dungeon Tracker"><meta property="og:title" content="Built title"><meta property="og:description" content="Built desc">` +
-	`<meta property="og:url" content="https://dungeontracker.com/help.html"><meta property="og:image" content="https://dungeontracker.com/media/share.png">` +
-	`<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Built alt">` +
-	`<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image:alt" content="Built alt">` +
+	`<meta property="og:url" content="https://dungeontracker.com/help"><meta property="og:image" content="https://dungeontracker.com/media/share.png?v=0123456789">` +
+	`<meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Built alt">` +
+	`<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Built title"><meta name="twitter:description" content="Built desc"><meta name="twitter:image" content="https://dungeontracker.com/media/share.png?v=0123456789"><meta name="twitter:image:alt" content="Built alt">` +
 	"\n<title>T</title></head><body></body></html>"
 
 func tags(t *testing.T, b []byte) map[string]string {
@@ -29,9 +29,15 @@ func tags(t *testing.T, b []byte) map[string]string {
 }
 
 func TestPreviewNoSettingsKeepsBuilt(t *testing.T) {
-	got := tags(t, renderPreview([]byte(builtPage), "", "/help.html", nil, nil, nil))
-	for k, v := range map[string]string{"og:title": "Built title", "og:image": "https://dungeontracker.com/media/share.png",
-		"og:url": "https://dungeontracker.com/help.html", "description": "Built desc", "twitter:card": "summary_large_image"} {
+	out := renderPreview([]byte(builtPage), "", "/help", nil, nil, nil)
+	if !strings.Contains(string(out), `<link rel="canonical" href="https://dungeontracker.com/help">`) {
+		t.Fatalf("canonical lost: %s", out)
+	}
+	got := tags(t, out)
+	for k, v := range map[string]string{"og:title": "Built title", "og:image": "https://dungeontracker.com/media/share.png?v=0123456789",
+		"og:image:type": "image/png", "og:url": "https://dungeontracker.com/help", "description": "Built desc",
+		"twitter:card": "summary_large_image", "twitter:title": "Built title", "twitter:description": "Built desc",
+		"twitter:image": "https://dungeontracker.com/media/share.png?v=0123456789"} {
 		if got[k] != v {
 			t.Errorf("%s = %q, want %q", k, got[k], v)
 		}
@@ -41,10 +47,12 @@ func TestPreviewNoSettingsKeepsBuilt(t *testing.T) {
 func TestPreviewPageThenDefaultThenBuilt(t *testing.T) {
 	page := &previewRow{Page: "help", Title: "Help title"}
 	def := &previewRow{Page: "default", Title: "Default title", Desc: "Default desc", Image: "x.jpg", Updated: 42}
-	got := tags(t, renderPreview([]byte(builtPage), "https://staging.dungeontracker.com", "/help.html", page, def, nil))
+	got := tags(t, renderPreview([]byte(builtPage), "https://staging.dungeontracker.com", "/help", page, def, nil))
 	want := map[string]string{"og:title": "Help title", "og:description": "Default desc", "description": "Default desc",
 		"og:image:alt": "Built alt", "og:image": "https://staging.dungeontracker.com/og-image/default-42.jpg",
-		"og:url": "https://staging.dungeontracker.com/help.html", "og:image:width": "1200"}
+		"og:image:type": "image/jpeg", "og:url": "https://staging.dungeontracker.com/help", "og:image:width": "1200",
+		"twitter:title": "Help title", "twitter:description": "Default desc",
+		"twitter:image": "https://staging.dungeontracker.com/og-image/default-42.jpg"}
 	for k, v := range want {
 		if got[k] != v {
 			t.Errorf("%s = %q, want %q", k, got[k], v)
@@ -64,19 +72,20 @@ func TestPreviewPublicSheet(t *testing.T) {
 	c := &charPreview{Name: "Brindle", Species: "Halfling", Classes: "Rogue 3", Avatar: "https://www.dndbeyond.com/avatars/1.png"}
 	got := tags(t, renderPreview([]byte(builtPage), "https://dungeontracker.com", "/sam/12345", &previewRow{Title: "Sheet"}, nil, c))
 	want := map[string]string{"og:title": "Brindle", "og:description": "Halfling Rogue 3", "og:image": c.Avatar,
-		"twitter:card": "summary", "og:url": "https://dungeontracker.com/sam/12345", "og:image:alt": "Brindle"}
+		"twitter:card": "summary", "twitter:title": "Brindle", "twitter:description": "Halfling Rogue 3", "twitter:image": c.Avatar,
+		"og:url": "https://dungeontracker.com/sam/12345", "og:image:alt": "Brindle"}
 	for k, v := range want {
 		if got[k] != v {
 			t.Errorf("%s = %q, want %q", k, got[k], v)
 		}
 	}
-	if got["og:image:width"] != "" {
-		t.Error("a portrait is no 1200 × 630 picture")
+	if got["og:image:width"] != "" || got["og:image:type"] != "" {
+		t.Error("a portrait is no 1200 × 630 built picture")
 	}
 	// no portrait: the page's picture, the big card
 	c.Avatar = ""
 	got = tags(t, renderPreview([]byte(builtPage), "", "/sam/12345", nil, nil, c))
-	if got["og:image"] != "https://dungeontracker.com/media/share.png" || got["twitter:card"] != "summary_large_image" {
+	if got["og:image"] != "https://dungeontracker.com/media/share.png?v=0123456789" || got["twitter:card"] != "summary_large_image" {
 		t.Errorf("no portrait: %v", got)
 	}
 }

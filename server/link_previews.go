@@ -79,9 +79,9 @@ const (
 )
 
 // previewPages: the pages with settings, in the admin tab's order; previewFile: the built file of each
-var previewPages = []string{"default", "home", "help", "dm", "legal", "try", "map", "sheet"}
+var previewPages = []string{"default", "home", "help", "dm", "legal", "support", "try", "map", "sheet"}
 var previewFile = map[string]string{"home": "index.html", "help": "help.html", "dm": "dm.html", "legal": "legal.html",
-	"try": "try.html", "map": "map.html", "sheet": "sheet.html"}
+	"support": "support.html", "try": "try.html", "map": "map.html", "sheet": "sheet.html"}
 
 // previewTag: one tag the build's share() writes (property= for og:…, name= for twitter:… and the description)
 var previewTag = regexp.MustCompile(`<meta (?:property|name)="(og:[a-z:_]+|twitter:[a-z:_]+|description)" content="([^"]*)">`)
@@ -291,10 +291,11 @@ func renderPreview(src []byte, base, urlPath string, page, def *previewRow, c *c
 	title := pick(func(r *previewRow) string { return r.Title }, "og:title")
 	desc := pick(func(r *previewRow) string { return r.Desc }, "og:description")
 	alt := pick(func(r *previewRow) string { return r.Alt }, "og:image:alt")
-	img, big := site(built["og:image"]), true
+	img, imgType, big := site(built["og:image"]), built["og:image:type"], true
 	for _, r := range []*previewRow{page, def} {
 		if r != nil && r.Image != "" {
 			img = previewOrigin(base) + "/og-image/" + r.Page + "-" + strconv.FormatInt(r.Updated, 10) + ".jpg"
+			imgType = "image/jpeg"
 			break
 		}
 	}
@@ -311,7 +312,7 @@ func renderPreview(src []byte, base, urlPath string, page, def *previewRow, c *c
 			desc = d
 		}
 		if c.Avatar != "" { // a portrait: the small square card
-			img, big, ourSize, alt = c.Avatar, false, false, c.Name
+			img, imgType, big, ourSize, alt = c.Avatar, "", false, false, c.Name
 		}
 	}
 	a := html.EscapeString
@@ -328,6 +329,9 @@ func renderPreview(src []byte, base, urlPath string, page, def *previewRow, c *c
 	}
 	if img != "" {
 		b.WriteString(`<meta property="og:image" content="` + a(img) + `">`)
+		if imgType != "" {
+			b.WriteString(`<meta property="og:image:type" content="` + a(imgType) + `">`)
+		}
 		if ourSize {
 			b.WriteString(`<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">`)
 		}
@@ -338,7 +342,10 @@ func renderPreview(src []byte, base, urlPath string, page, def *previewRow, c *c
 		card = "summary"
 	}
 	b.WriteString(`<meta name="twitter:card" content="` + card + `">`)
+	b.WriteString(`<meta name="twitter:title" content="` + a(title) + `">`)
+	b.WriteString(`<meta name="twitter:description" content="` + a(desc) + `">`)
 	if img != "" {
+		b.WriteString(`<meta name="twitter:image" content="` + a(img) + `">`)
 		b.WriteString(`<meta name="twitter:image:alt" content="` + a(alt) + `">`)
 	}
 	// the new block where the first built tag was; every built tag goes
