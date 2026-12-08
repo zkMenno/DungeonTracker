@@ -390,6 +390,7 @@ framePage('404.html', { title: 'common.pages.notFound', back: '', src: 'src/404.
     + '<title>' + html('page.title') + '</title><meta name="description" content="' + TX('agents.page.description') + '">'
     + '<link rel="canonical" href="' + SITE_URL + '/agents"><link rel="alternate" type="text/markdown" href="/agents.md"><link rel="icon" href="/favicon.png?v=7" type="image/png">'
     + '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=6"><meta name="apple-mobile-web-app-title" content="' + TX('common.app.shortName') + '"><meta name="theme-color" content="#0C141C">'   // the same install tags as every page (install-ua)
+    + '<link rel="stylesheet" href="/fonts/fonts.css">'   // every page with the shared head links it (ownfontstest); no font is drawn, so none downloads
     + '<style>body{max-width:44rem;margin:0 auto;padding:1.5rem 1rem 3rem;font:1.0625rem/1.55 system-ui,sans-serif;color:#1d1d1f;background:#fff}'
     + 'h1{font-size:1.6rem;line-height:1.25}h2{margin-top:2rem}h3{font-size:1.05rem;margin:1.25rem 0 .25rem}a{color:#0b57a4}footer{margin-top:2.5rem;font-size:.875rem;color:#555}'
     + '@media (prefers-color-scheme:dark){body{color:#e9e6e0;background:#111418}a{color:#8cc4ff}footer{color:#aaa}}</style>\n' + appLd() + '</head><body><main>\n'
