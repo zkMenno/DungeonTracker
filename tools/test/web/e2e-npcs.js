@@ -257,16 +257,24 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
       // Innkeeper's drawing), Vex (a tag in her line; npcs.pb.js stores its "<" as "‹"); Sela's line has & and quotes
       const LINE = 'Owes you 5 gold & says "trust me"', TAG = '<img src=x onerror="window.__npx=1">Smiles.';
       const mk = async body => (await call(d, '/api/npcs', Object.assign({ notes: 'Secretly the duke. ' + SECRET }, body))).j.npc.id;
-      const sela = await mk({ name: 'Sela', shown: LINE }), grik = await mk({ name: 'Grik', shown: 'Sharp teeth.', art: 'lib:' + slug + '/goblin' });
-      const hob = await mk({ name: 'Hob', shown: 'Wipes a mug.', role: 'innkeeper' }), vex = await mk({ name: 'Vex', shown: TAG });
+      const sela = await mk({ name: 'Sela', shown: LINE }); await mk({ name: 'Grik', shown: 'Sharp teeth.', art: 'lib:' + slug + '/goblin' });
+      await mk({ name: 'Hob', shown: 'Wipes a mug.', role: 'innkeeper' }); const vex = await mk({ name: 'Vex', shown: TAG });
       const up = await d.evaluate(async id => { const c = document.createElement('canvas'); c.width = 300; c.height = 300; const x = c.getContext('2d'); x.fillStyle = '#b03020'; x.fillRect(0, 0, 300, 300);
         const fd = new FormData(); fd.append('file', await new Promise(r => c.toBlob(r, 'image/png')), 'token');
-        const r = await fetch('/api/board/map/npcpic/' + id, { method: 'POST', headers: { Authorization: JSON.parse(localStorage.getItem('pocketbase_auth')).token }, body: fd }); return r.status; }, sela);
+        const A = { Authorization: JSON.parse(localStorage.getItem('pocketbase_auth')).token };
+        const seen = (await (await fetch('/api/npcs', { headers: A })).json()).npcs.find(n => n.id === id).updated;   // the updated it read (#693)
+        const r = await fetch('/api/board/map/npcpic/' + id + '?updated=' + encodeURIComponent(seen), { method: 'POST', headers: A, body: fd }); return r.status; }, sela);
       ok('Sela has an uploaded picture', up === 200, up);
       await d.reload(); await dmTab(d, 'npcs'); await d.waitForSelector('#dmnpcs .npcrow');
       // not saved yet: the button is there but greyed out, with a line saying why
       await d.click('#npcnew');
       ok('a new NPC: Show the table greyed out until the first Inscribe', await d.evaluate(() => { const s = document.querySelector('#npcshow'); return !!s && s.disabled && /Inscribe/.test(document.querySelector('#npcshowhint').textContent); }));
+      await d.click('#npcclose');
+      // a change not inscribed yet: greyed out with the Inscribe line (the table would get the saved card), back when undone (#695 review)
+      await openRow(d, 'Sela'); await d.fill('#npcshown', 'A line not inscribed');
+      const st = () => d.evaluate(() => ({ off: document.querySelector('#npcshow').disabled, hint: document.querySelector('#npcshowhint').textContent }));
+      const s1 = await st(); await d.fill('#npcshown', LINE); const s2 = await st();
+      ok('a typed change not inscribed: Show the table greyed out, saying to Inscribe first; undone: back', s1.off && /Inscribe/.test(s1.hint) && !s2.off && /Show again/.test(s2.hint), [s1, s2]);
       await d.click('#npcclose');
       const opened = (p, sel) => p.waitForFunction(sel => { const v = document.querySelector(sel); return !!v && !v.hidden && v.getClientRects().length > 0; }, sel, { timeout: 5000 }).then(() => true, () => false);
       const view = (p, sel) => p.evaluate(sel => { const v = document.querySelector(sel), i = v && v.querySelector('img'); return v ? { text: v.textContent, img: !!(i && i.complete && i.naturalWidth > 0), imgs: v.querySelectorAll('img').length, x: !!window.__npx } : null; }, sel);

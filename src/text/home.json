@@ -771,7 +771,7 @@
       "toFight": "Add to fight",
       "show": "Show the table",
       "showHint": "Each showing takes one of the table’s 12 handouts. To show it again, use Show again in the board’s 📜 Handouts.",
-      "showSaveFirst": "Inscribe the NPC once to show it to the table.",
+      "showSaveFirst": "Inscribe your changes first: the table sees the NPC as last inscribed.",
       "showDone": "Shown to the table: their phones and the tablet open it now.",
       "showGone": "That table isn’t yours to show to any more. Reload the DM screen.",
       "deleteAsk": "Delete this NPC?",

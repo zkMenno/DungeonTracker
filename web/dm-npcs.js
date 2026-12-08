@@ -149,8 +149,20 @@
     }
     // Show the table: busy (429 or 503) is tried once more after a second, quietly; the server's own lines otherwise
     const mineT = () => { const t = o.table(); return t && t.dm ? t : null; };
+    // the form differs from the NPC as last inscribed: Show the table would send the saved card, not the one on screen
+    const KEYS = ['name', 'art', 'role', 'sp', 'age', 'notes', 'shown', 'foe', 'sz'];
+    const val = (o2, k) => (k === 'sp' || k === 'age') && !o2.role ? '' : String(o2[k] == null ? '' : o2[k]);
+    function unsaved(){
+      const F = S.F, n = F && S.list.find(x => x.id === F.id); if (!n) return true;
+      const s = Object.assign({}, F0, n, { sz: szOf(n) }); return KEYS.some(k => val(F, k) !== val(s, k));
+    }
+    function showState(){   // typing doesn't repaint: the button and its line follow the form as it changes
+      const sb = document.getElementById('npcshow'), h = document.getElementById('npcshowhint'); if (!sb) return;
+      const off = S.busy || unsaved(); sb.disabled = off;
+      if (h) h.textContent = off && !S.busy ? '{{plain:home.dm.npcs.showSaveFirst}}' : '{{plain:home.dm.npcs.showHint}}';
+    }
     async function show(){
-      const F = S.F, T = mineT(); if (!F || !F.id || !T || S.busy) return;
+      const F = S.F, T = mineT(); if (!F || !F.id || !T || S.busy || unsaved()) return;
       S.busy = true; S.msg = ''; paint();
       const go = () => F.pic ? api('/api/board/handout-npc', 'POST', { table: T.id, npc: F.id }) : api('/api/board/handout', 'POST', { table: T.id, op: 'npc', npc: F.id });
       try {
@@ -218,9 +230,9 @@
           + '<span class="small muted' + (n > 4096 ? ' bad' : '') + '" id="npcnotesn">' + E('{{plain:home.dm.npcs.notesCount n=' + (Math.ceil(n / 102.4) / 10) + '}}') + '</span></label>'
         + '<p class="small dmmsg' + (S.bad ? ' bad' : '') + '" role="status">' + E(S.msg) + '</p>'
         + (F.foe && o.table() || mineT() ? '<div class="row saverow">'
-          + (mineT() ? '<button type="button" class="btn" id="npcshow" aria-describedby="npcshowhint"' + (F.id ? b : ' disabled') + '><span aria-hidden="true">📜</span> {{home.dm.npcs.show}}</button>' : '')
+          + (mineT() ? '<button type="button" class="btn" id="npcshow" aria-describedby="npcshowhint"' + (F.id && !unsaved() ? b : ' disabled') + '><span aria-hidden="true">📜</span> {{home.dm.npcs.show}}</button>' : '')
           + (F.foe && o.table() ? '<button type="button" class="btn" id="npcfight"' + b + '><span aria-hidden="true">⚔️</span> {{home.dm.npcs.toFight}}</button>' : '') + '</div>'
-          + (mineT() ? '<p class="small muted npcshowhint" id="npcshowhint">' + (F.id ? '{{home.dm.npcs.showHint}}' : '{{home.dm.npcs.showSaveFirst}}') + '</p>' : '') : '')
+          + (mineT() ? '<p class="small muted npcshowhint" id="npcshowhint">' + (F.id && !unsaved() ? '{{home.dm.npcs.showHint}}' : '{{home.dm.npcs.showSaveFirst}}') + '</p>' : '') : '')
         + (S.ask ? '<div class="row saverow npcask" role="group" aria-label="{{attr:home.dm.npcs.deleteAsk}}"><span class="small">' + E('{{plain:home.dm.npcs.deleteSure name=' + F.name + '}}') + '</span>'
             + '<button type="button" class="btn" id="npcdelno">{{home.dm.npcs.cancel}}</button><button type="button" class="btn danger" id="npcdelyes"' + b + '>{{home.dm.npcs.delete}}</button></div>'
           : '<div class="row saverow">' + (F.id ? '<button type="button" class="btn quiet" id="npcdel"' + b + '>{{home.dm.npcs.delete}}</button>' : '')
@@ -254,11 +266,13 @@
     o.root.addEventListener('input', e => {
       const t = e.target;
       if (t.id === 'npcq') { S.q = t.value; return paint(); }
+      if (/^npc(name|shown|notes)$/.test(t.id)) { readForm(); showState(); }
       if (t.id === 'npcfq') { S.pq = t.value; return paint(); }
       if (t.id === 'npcnotes') { const n = bytes(t.value), c = document.getElementById('npcnotesn'); if (c) { c.textContent = '{{plain:home.dm.npcs.notesCount n=' + (Math.ceil(n / 102.4) / 10) + '}}'; c.classList.toggle('bad', n > 4096); } }
     });
     o.root.addEventListener('change', e => {
       const t = e.target; if (!S.F) return;
+      if (/^npc(sz|sp|age)$/.test(t.id)) { readForm(); showState(); }
       if (t.id === 'npcart') { S.F.art = t.value; return paint(); }
       if (t.id === 'npcrole') return paint();   // species and age show with a role
     });

@@ -28,7 +28,8 @@ def pic(w, h):   # an RGBA PNG, its left half see-through
     im = Image.new('RGBA', (w, h), (0, 0, 0, 0)); im.paste((200, 30, 30, 255), (w // 2, 0, w, h)); b = io.BytesIO(); im.save(b, 'PNG'); return b.getvalue()
 def up(nid, tok):
     body, ct = form({}, [('file', pic(300, 200), 'image/png')])
-    return req('POST', '/api/board/map/npcpic/' + nid, tok=tok, raw=body, ctype=ct)
+    seen = req('GET', '/api/collections/npcs/records/' + nid, tok=SU)[1].get('updated', '')   # the updated it read (#693)
+    return req('POST', '/api/board/map/npcpic/%s?updated=%s' % (nid, q(seen)), tok=tok, raw=body, ctype=ct)
 def raw(path):
     try:
         with urllib.request.urlopen(urllib.request.Request(B + path, headers={'X-Forwarded-For': ADDR})) as f: return f.status, f.read()
