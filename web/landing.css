@@ -15,22 +15,22 @@
 /* short phones (320 × 640, #105): the gold button comes up right after the pitch, so it's on the first screen; the four
    perks follow it */
 @media (max-width:520px) and (max-height:700px){
-.hero-text{display:flex;flex-direction:column} .hero-text > .lede,.hero-text > .perks{order:1} .hero-text > .quicklink{order:2}
+.hero-text{display:flex;flex-direction:column} .hero-text > .lede,.hero-text > .perks{order:1}
 }
 .cta-row{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;margin-bottom:10px}
 @media (max-width:520px){
 .cta-row{flex-direction:column;align-items:stretch;gap:8px;text-align:center}
 }
 /* the proof line under the gold button (facts only), and the promise under every gold button (.risk) */
-.proof{margin:0 0 24px;color:color-mix(in srgb,var(--muted) 80%,var(--ink));font-size:.875rem;line-height:1.45;max-width:680px;text-wrap:balance}
+.proof{margin:0;color:color-mix(in srgb,var(--muted) 80%,var(--ink));font-size:.875rem;line-height:1.45;max-width:680px;text-wrap:balance}
 .risk{margin:0;color:color-mix(in srgb,var(--muted) 80%,var(--ink));font-size:var(--read);line-height:1.4}
-.quicklink{max-width:34em;padding:20px 22px;border:1.5px solid color-mix(in srgb,var(--brass) 32%,var(--line));transition:border-color var(--t-fade) var(--ease),box-shadow var(--t-fade) var(--ease);border-radius:14px;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.quicklink{max-width:36em;margin:28px auto 0;padding:20px 22px;border:1.5px solid color-mix(in srgb,var(--brass) 32%,var(--line));transition:border-color var(--t-fade) var(--ease),box-shadow var(--t-fade) var(--ease);border-radius:14px;background:color-mix(in srgb,var(--surface) 70%,transparent)}
 .quicklink label{font-weight:600;margin:0 0 8px;display:block}
 .ql-row{display:flex;gap:8px} .ql-row input{flex:1;min-width:0}
 .ql-msg{margin:4px 0 0;color:var(--hp)} .ql-msg:empty{display:none}
-/* the read-only note under the link box: a bigger book, centred beside both lines */
-.ql-note{margin:8px 0 0;color:var(--muted);font-size:var(--read);line-height:1.45;display:flex;align-items:center;gap:12px}
-.ql-note .qlico{font-size:1.5rem;line-height:1;flex:none}
+/* the read-only note under the link box: a bigger book, centred beside both lines, matching the hero's smaller note size */
+.ql-note{margin:10px 0 0;color:var(--muted);font-size:.875rem;line-height:1.45;display:flex;align-items:center;gap:12px}
+.ql-note .qlico{font-size:1.35rem;line-height:1;flex:none}
 .hero-art{display:flex;justify-content:center;align-items:flex-end;min-height:540px;padding:8px 0}
 .hero-art .phone{z-index:2;transform:none;--rot:0deg;width:306px;margin-left:92px;padding:6px;border-radius:36px;background:#192431;border:2px solid color-mix(in srgb,var(--brass) 52%,transparent);
   box-shadow:0 28px 65px rgba(0,0,0,.62),inset 0 1px 0 rgba(248,222,152,.3)}
@@ -57,7 +57,7 @@
 }
 /* bottom of the front page: a divider above the read-only / free / EU line; the EU flag is drawn (Windows shows
    the 🇪🇺 emoji as the letters "EU") */
-.party + .rule{margin:24px auto 48px}
+#quicklink + .rule{margin:36px auto 48px}
 .rule-trust{margin:64px auto 32px}
 @media (max-width:860px){
 .hero{grid-template-columns:1fr;gap:8px}
@@ -76,7 +76,7 @@
 .hero-pc-l{right:calc(50% + 26px)}
 }
 /* the perks list with d20 bullets, Get started "or" Log in */
-.perks{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:8px;max-width:34em;font-size:1.125rem;line-height:1.45}
+.perks{list-style:none;padding:0;margin:0 0 36px;display:grid;gap:8px;max-width:34em;font-size:1.125rem;line-height:1.45}
 .perks li{position:relative;padding-left:32px}
 .perks li::before{content:"";position:absolute;left:0;top:.2em;width:18px;height:18px;background:var(--brass);opacity:.9;
   clip-path:polygon(50% 3%,93% 27%,93% 73%,50% 97%,7% 73%,7% 27%)}
