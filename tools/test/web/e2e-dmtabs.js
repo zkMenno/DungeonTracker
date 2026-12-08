@@ -1,5 +1,5 @@
 // The DM screen's tabs (#357; spec: the project doc claude/dm-screen-spec.md, Menno's decisions 25 Nov): a header with
-// the table's name and kind, five tabs (Overview, Party, Combat, Rolls, Settings) that switch at once, ← → Home End on
+// the table's name and kind, six tabs (Overview, Party, Combat, NPCs (#694), Rolls, Settings) that switch at once, ← → Home End on
 // the tab bar, the tab in the address (a reload keeps it), Overview first and Combat while a fight is on, the
 // Overview's initiative with Next turn and its last 3 rolls, and Your dice from any tab (phone: a round 🎲 that opens
 // them over the page; laptop: the header's button). Why: the DM screen was one long column where the turn order, the
@@ -28,7 +28,7 @@ const B = watch.B;
   const head = await d.evaluate(() => ({ name: document.querySelector('.dmname').textContent, kind: document.querySelector('.dmhead p').textContent, board: !!document.querySelector('.dmhead a[href^="/board/"]'), dice: !!document.querySelector('#dmdicebtn').offsetParent,
     tabs: [...document.querySelectorAll('[data-dmtab] .dmtl')].map(b => b.textContent.trim()) }));
   ok('header: the table\'s name, "Table with a code", Open board and (laptop) Your dice', head.name.replace(/\s+/g, ' ').trim().startsWith('Benachrichtigungseinstellungen of Saltreach') && /Table with a code/.test(head.kind) && head.board && head.dice, head);
-  ok('five tabs: Overview, Party, Combat, Rolls, Settings', JSON.stringify(head.tabs) === JSON.stringify(['Overview', 'Party', 'Combat', 'Rolls', 'Settings']), head.tabs);
+  ok('six tabs: Overview, Party, Combat, NPCs, Rolls, Settings', JSON.stringify(head.tabs) === JSON.stringify(['Overview', 'Party', 'Combat', 'NPCs', 'Rolls', 'Settings']), head.tabs);
   let s = await sel();
   ok('no fight: it opens on the Overview, the only panel showing', s.tab === 'overview' && s.shown.join() === 'overview', s);
   ok('every card of the old screen is still on the page (in its tab)', await d.evaluate(() => ['#dmseated', '#dmparty', '#dmjournal', '#dmturns', '#dmfoes', '#dmtray', '#dmfeed', '.dmtable', '#dmboard', '#dmanother'].every(q => document.querySelector(q))));
@@ -45,7 +45,7 @@ const B = watch.B;
   await d.keyboard.press('ArrowRight'); s = await sel(); ok('→ from Settings goes round to Overview', s.tab === 'overview', s);
   await d.keyboard.press('ArrowLeft'); s = await sel(); ok('← from Overview goes round to Settings', s.tab === 'settings', s);
   await d.keyboard.press('Home'); s = await sel(); ok('Home: Overview', s.tab === 'overview', s);
-  ok('only the chosen tab is in the Tab order', await d.evaluate(() => [...document.querySelectorAll('[data-dmtab]')].map(b => b.tabIndex).join() === '0,-1,-1,-1,-1'));
+  ok('only the chosen tab is in the Tab order', await d.evaluate(() => [...document.querySelectorAll('[data-dmtab]')].map(b => b.tabIndex).join() === '0,-1,-1,-1,-1,-1'));
   await dmTab(d, 'settings'); await d.reload(); await d.waitForSelector('.dmtabs'); s = await sel();
   ok('a reload keeps the tab in the address (Settings)', s.tab === 'settings' && s.shown.join() === 'settings', s);
 
@@ -88,11 +88,11 @@ const B = watch.B;
       for (const k of ['overview', 'combat']) { await dmTab(d, k); await d.evaluate(() => scrollTo(0, 0)); await d.screenshot({ path: watch.shot('dmtabs-' + k + '-' + wd + '-' + cs + '.png'), fullPage: wd !== 1280 }); } } };
   await shots(1280, 900);
 
-  // phone: one row of five tabs, the round 🎲 instead of the header button; it opens the tray over the page
+  // phone: one row of six tabs, the round 🎲 instead of the header button; it opens the tray over the page
   await d.setViewportSize({ width: 390, height: 844 }); await d.emulateMedia({ colorScheme: 'dark' }); await d.evaluate(() => localStorage.setItem('dt-mode', 'dark')); await d.reload(); await d.waitForSelector('.dmtabs'); await dmTab(d, 'overview');
   const ph = await d.evaluate(() => { const tops = [...document.querySelectorAll('[data-dmtab]')].map(b => Math.round(b.getBoundingClientRect().top)), hs = [...document.querySelectorAll('[data-dmtab]')].map(b => b.getBoundingClientRect().height);
     return { row: new Set(tops).size === 1, tall: hs.every(x => x >= 44), fab: document.querySelector('#dmfab').getClientRects().length > 0, head: document.querySelector('#dmdicebtn').getClientRects().length > 0, wide: document.documentElement.scrollWidth <= innerWidth }; });
-  ok('390 px: the five tabs in one row, each 44 px tall or more; the round 🎲 shows, the header button doesn\'t; nothing sideways', ph.row && ph.tall && ph.fab && !ph.head && ph.wide, ph);
+  ok('390 px: the six tabs in one row, each 44 px tall or more; the round 🎲 shows, the header button doesn\'t; nothing sideways', ph.row && ph.tall && ph.fab && !ph.head && ph.wide, ph);
   await d.click('#dmfab');
   await d.waitForFunction(() => { const s = document.querySelector('#dmsheet'); return s && getComputedStyle(s).opacity === '1'; });   // (its fade done)
   await d.screenshot({ path: watch.shot('dmtabs-dice-390-dark.png') });

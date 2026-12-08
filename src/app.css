@@ -86,7 +86,7 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
 .wholine{margin:2px 4px 10px;color:color-mix(in srgb,var(--muted) 80%,var(--ink));font-size:1rem;text-wrap:balance}
 .who{display:contents}
 .who h1{grid-area:name;align-self:end;line-height:1.05;font-size:clamp(1.35rem,6.4vw,1.9rem);overflow-wrap:break-word}
-.idrow > .tbtns{grid-area:tbtns;align-self:end;justify-content:flex-end}
+.idrow > .tbtns{grid-area:tbtns;align-self:end;justify-content:flex-end;margin-left:-6px}   /* (6 px from Rest like every other gap in the row, not the grid's 12: H13-25, Menno 8 Dec) */
 .idrow > .sync{grid-area:btns;align-self:end}
 .sync{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 .btn{border:1px solid var(--line);background:var(--raised);border-radius:999px;padding:7px 14px;cursor:pointer;font-weight:700;font-size:.9rem;
@@ -1468,8 +1468,9 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 }
 #menubox,#restbox,#hpedit.kcond{margin-top:8px}   /* Conditions, Rest and ☰ start at one height (H12-2) */
 /* a group heading in the ☰ menu (General, Customise, Help) */
-#menubox .mgroup{margin:16px 4px 0;font-family:inherit;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brass)}
+#menubox .mgroup{margin:28px 4px 10px;font-family:inherit;font-size:.9rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brass)}
 /* the ☰ menu's small print (#31): the Fan Content Policy notice, like the site footer's; centred, reading line height */
+#menubox .mfine.mfan{margin-top:12px}   /* ("not affiliated" on its own line, a little apart, like the site footer: H13-27) */
 #menubox .mfine{margin:24px 4px 8px;font-size:.72rem;line-height:1.45;text-align:center;text-wrap:pretty;color:var(--muted)}   /* small print (#425); the wording is Wizards' own */
 #menubox .mfine a{color:var(--ink);text-decoration:underline;text-underline-offset:3px;white-space:nowrap;display:inline-block;padding:13px 0;margin:-13px 0}   /* a 44 px tap target round small text */
 @media (hover:hover) and (pointer:fine){ #menubox .mfine a:hover{color:var(--brass)} }
@@ -2681,7 +2682,9 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
 :root:not([data-skin])[data-theme="dark"] #dock .roll .btn:not(.primary):not(.done):not(.small){background:rgba(255,250,235,.55);color:var(--bg);border:1.5px solid color-mix(in srgb,var(--sea) 60%,transparent)}
 @media (hover:hover) and (pointer:fine){ :root:not([data-skin])[data-theme="dark"] #dock .roll .btn:not(.primary):not(.done):not(.small):hover{background:color-mix(in srgb,var(--sea) 14%,transparent)} }
 /* the first-visit "Pick a theme" window (lookAskMaybe, §18): the menu's theme tiles and light/dark row, wider box */
-.mbox.lookbox{max-width:560px;display:grid;gap:12px}
+.mbox.lookbox{max-width:760px;width:min(760px,calc(100vw - 32px));display:grid;gap:12px}   /* (wide enough for every theme's name on one line, H13-22, Menno 8 Dec; was 560) */
+.lookbox .skinn{white-space:nowrap;display:grid;line-height:1.2}
+.lookbox .skincur{font-size:.72rem;font-weight:600;color:var(--brass);letter-spacing:.02em}   /* "Current theme" under the chosen one's name (H13-22) */
 .lookbox .cardhead{display:flex;justify-content:space-between;align-items:center}
 .lookbox .cardhead h3{margin:0}
 .lookbox p{margin:0}
@@ -2983,3 +2986,4 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .verifynudge .vnstate{color:var(--muted)}
 body:has(#syncnudge) #privnudge,body:has(#verifynudge) #privnudge,body:has(.tipcard) #privnudge,body.askopen #privnudge,body.dockopen #privnudge,body:has(#hpedit:not([hidden])) #privnudge{display:none}   /* #369: one card at a time, the verify card first */
 body:has(#syncnudge) #verifynudge,body:has(.tipcard) #verifynudge,body.askopen #verifynudge,body.dockopen #verifynudge{display:none}   /* and the ask cards (#346: concentration check, area save) and the roll card (04-dice.js paneSync), which sit there too; the class is set in src/engine/08b-spells.js */
+

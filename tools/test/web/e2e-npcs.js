@@ -1,0 +1,220 @@
+// The DM screen's 🎭 NPCs tab, end to end (#694; web/dm-npcs.js, the framing step web/token-frame.js, Add to fight
+// through DMFoes.addNpc; server: #693's /api/npcs and /api/board/map/npcpic). Why: the DM's named NPCs keep their
+// face, notes, size and stat block between sessions and devices, and go into the fight under their own name.
+// The DM (laptop) runs a code table:
+//   1. New NPC Bram, an Innkeeper, with notes; a wide picture uploaded through Remove background and the framing step,
+//      dragged off-centre (and the arrow keys tried): the stored picture is square and its middle is the chosen point.
+//      Linked to the book's Commoner, size Large, Inscribe, Add to fight: "Bram" with the Commoner's AC 10 and HP 4,
+//      whose fight type's kind starts "Large" (the board sizes a token from that word: web/board.js place()); after a
+//      reload the NPC, its picture, link and size are kept; My enemies unchanged.
+//   2. Add to fight again: "Bram 1" and "Bram 2".
+//   3. Mara linked to the Commoner saved in My enemies; that type deleted: "No stat block", Add to fight says
+//      "Linked stat block gone" and the fight is unchanged; Mara still saves.
+//   4. Search narrows the list; Delete asks first, Cancel keeps her, Delete deletes.
+//   6. Inscribe offline: the typed form stays and says so; a save from a second tab, then this tab's: the server's
+//      "changed on another device or tab" line.
+//   7. Notes over 4 KB: refused before anything is sent.
+//   8. <b>x</b> as name, public line and notes shows as text in the list, the profile and the fight's row (R4).
+//   5. A second DM with 100 NPCs: the 101st gets the server's "full" line.
+//   9. The co-DM: no NPCs tab, and /dm.html#npcs doesn't open it.
+//  10. Screenshots (npcs-*.png in $OUT): the tab bar at 320 px (and nothing spills out of it), the list and the open
+//      profile at 390 and 1280, light and dark, and the framing step; the enemy picture upload shows the same step.
+// Run: node tools/test/web/e2e-npcs.js [server URL], or through bash tools/verify.sh e2e-npcs.
+const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab'), zlib = require('zlib'), fs = require('fs');
+const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
+function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
+  const crcT = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
+  const crc = b => { let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([l, td, c]); };
+  const rows = Buffer.alloc(h * (w * 4 + 1)); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) Buffer.from(px(x, y)).copy(rows, y * (w * 4 + 1) + 1 + x * 4);
+  const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 6;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', zlib.deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+}
+(async () => {
+  const { ok, call } = watch;
+  fs.mkdirSync(OUT, { recursive: true });
+  // 800 × 200: green, with a red block around x = 600 (the point the DM frames on)
+  const wide = OUT + '/npcs-wide.png'; fs.writeFileSync(wide, png(800, 200, x => x >= 560 && x < 640 ? [220, 20, 20, 255] : [40, 160, 60, 255]));
+  const b = await chromium.launch({ executablePath: watch.CHROMIUM });
+  try {
+    const t = Date.now();
+    const d = await watch.make(b, 'npd' + t + '@example.test', { width: 1280, height: 800 });
+    const code = await watch.codeTable(d, 'Tavern night');
+    const posts = []; d.on('request', r => { if (r.method() === 'POST' && /\/api\/npcs$/.test(r.url())) posts.push(r.url()); });
+    const fight = p => p.evaluate(() => { const k = Object.keys(localStorage).find(k => k.startsWith('dm-foes-fight-')); return k ? JSON.parse(localStorage.getItem(k)) : null; });
+    const lib = () => d.evaluate(() => localStorage.getItem('dm-foes-lib') || '[]');
+    const msg = p => p.evaluate(() => (document.querySelector('#npcprof .dmmsg') || {}).textContent || '');
+    const names = p => p.evaluate(() => [...document.querySelectorAll('#dmnpcs .npcrn')].map(e => e.textContent));
+    const inscribe = async (p, want) => { await p.click('#npcsave'); await p.waitForFunction(w => { const m = document.querySelector('#npcprof .dmmsg'); return m && (w ? m.textContent.includes(w) : m.textContent.length > 0) && !document.querySelector('#npcsave[disabled]'); }, want); };
+    const openRow = async (p, name) => { await p.locator('#dmnpcs .npcrow').filter({ has: p.locator('.npcrn', { hasText: name }) }).first().click(); await p.waitForSelector('#npcprof'); };
+    const link = async (p, q, key) => { await p.click('#npcfoe'); await p.fill('#npcfq', q); await p.click('[data-npcfoe="' + key + '"]'); };
+    const lib0 = await lib();
+
+    // ── 1. Bram ──
+    await dmTab(d, 'npcs');
+    ok('the DM has an NPCs tab between Combat and Rolls', JSON.stringify(await d.evaluate(() => [...document.querySelectorAll('[data-dmtab]')].map(x => x.dataset.dmtab))) === '["overview","party","combat","npcs","rolls","settings"]');
+    await d.screenshot({ path: OUT + '/npcs-empty-1280.png' });
+    await d.click('#npcnew'); await d.fill('#npcname', 'Bram');
+    await d.waitForFunction(() => document.querySelectorAll('#npcrole option').length > 5);
+    await d.selectOption('#npcrole', 'innkeeper'); await d.waitForSelector('#npcsp');
+    await d.fill('#npcnotes', 'Owes the thieves’ guild 40 gold.');
+    ok('no picture upload before the first Inscribe', !(await d.$('#npcpicup')));
+    await inscribe(d, 'Inscribed');
+    ok('Inscribe saves Bram', JSON.stringify(await names(d)) === '["Bram"]', await names(d));
+    const [chooser] = await Promise.all([d.waitForEvent('filechooser'), d.click('#npcpicup')]);
+    await chooser.setFiles(wide);
+    await d.waitForSelector('dialog.bgdlg[open]'); await d.click('[data-bg=use]');
+    await d.waitForSelector('dialog.tfdlg[open]');
+    ok('Use this in Remove background leads to the framing step', true);
+    const v = await d.locator('.tfview').boundingBox();
+    // the picture opens filling the circle (200 of its 800 px across, its middle at x = 400): drag it left by its
+    // shown width, so x = 600 (the red block) comes to the middle
+    await d.mouse.move(v.x + v.width / 2, v.y + v.height / 2); await d.mouse.down();
+    await d.mouse.move(v.x + v.width / 2 - v.width, v.y + v.height / 2, { steps: 8 }); await d.mouse.up();
+    await d.keyboard.press('ArrowRight'); await d.keyboard.press('ArrowLeft');   // keys move it, and back
+    const mid = await d.evaluate(() => { const c = document.querySelector('.tfview canvas'); return [...c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data]; });
+    ok('…dragging moves the picture: the red block is in the circle\'s middle', mid[0] > 180 && mid[1] < 60, mid);
+    await d.screenshot({ path: OUT + '/npcs-frame-1280.png' });
+    await d.click('[data-tf=use]');
+    await d.waitForSelector('.npcpicrow img.npcface', { timeout: 15000 });
+    const pic = await d.evaluate(async () => { const i = document.querySelector('.npcpicrow img.npcface'); const bmp = await createImageBitmap(await (await fetch(i.src)).blob());
+      const c = new OffscreenCanvas(bmp.width, bmp.height), g = c.getContext('2d'); g.drawImage(bmp, 0, 0); return { w: bmp.width, h: bmp.height, mid: [...g.getImageData(bmp.width >> 1, bmp.height >> 1, 1, 1).data] }; });
+    ok('the stored picture is square, at most 512 px, and its middle is the chosen point (red)', pic.w === pic.h && pic.w <= 512 && pic.mid[0] > 180 && pic.mid[1] < 60, pic);
+    await link(d, 'commoner', 'book:2024:commoner');
+    ok('the stat block picker links the book\'s Commoner', /Commoner/.test(await d.textContent('.npcfoen')), await d.textContent('.npcfoen'));
+    await d.selectOption('#npcsz', '2');
+    await inscribe(d, 'Inscribed');
+    await d.click('#npcfight'); await d.waitForFunction(() => /added to the fight/.test(document.querySelector('#npcprof .dmmsg').textContent));
+    let f = await fight(d);
+    const bram = f.copies.filter(c => /^Bram/.test(c.name)), bty = bram[0] && f.types[bram[0].t] || {};
+    ok('Add to fight: one "Bram" with the Commoner\'s AC 10 and HP 4, role kept', bram.length === 1 && bram[0].name === 'Bram' && bty.ac === 10 && bty.hp === 4 && bty.role === 'innkeeper', [bram, bty]);
+    ok('…its fight type is Large (the word the board sizes the token from, 2 squares)', /^Large\b/.test(bty.kind || ''), bty.kind);
+    ok('…My enemies unchanged', await lib() === lib0, await lib());
+
+    // ── 2. twice ──
+    await d.click('#npcfight'); await d.waitForFunction(() => /added to the fight/.test(document.querySelector('#npcprof .dmmsg').textContent));
+    f = await fight(d);
+    ok('Add to fight twice: "Bram 1" and "Bram 2"', JSON.stringify(f.copies.filter(c => /^Bram/.test(c.name)).map(c => c.name).sort()) === '["Bram 1","Bram 2"]', f.copies.map(c => c.name));
+
+    await d.reload(); await d.waitForSelector('#dmnpcs .npcrow'); await openRow(d, 'Bram');
+    const kept = await d.evaluate(() => ({ name: document.querySelector('#npcname').value, role: document.querySelector('#npcrole').value, notes: document.querySelector('#npcnotes').value,
+      pic: !!document.querySelector('.npcpicrow img.npcface'), foe: document.querySelector('.npcfoen').textContent, sz: document.querySelector('#npcsz').value }));
+    ok('after a reload: name, role, notes, picture, link and size kept', kept.name === 'Bram' && kept.role === 'innkeeper' && /guild/.test(kept.notes) && kept.pic && /Commoner/.test(kept.foe) && kept.sz === '2', kept);
+    await d.screenshot({ path: OUT + '/npcs-profile-1280.png' });
+    await d.emulateMedia({ colorScheme: 'dark' }); await d.screenshot({ path: OUT + '/npcs-profile-1280-dark.png' }); await d.emulateMedia({ colorScheme: 'light' });
+
+    // ── 6. offline, then a stale tab ──
+    await d.fill('#npcshown', 'Pours a fine ale'); await d.context().setOffline(true);
+    await inscribe(d, 'offline');
+    ok('Inscribe offline: says so, and the typed line stays', /offline/.test(await msg(d)) && await d.inputValue('#npcshown') === 'Pours a fine ale', [await msg(d), await d.inputValue('#npcshown')]);
+    await d.context().setOffline(false);
+    const d2 = await d.context().newPage(); d2.setDefaultTimeout(30000); d2.errs = []; watch(d2, d2.errs);
+    await d2.goto(B + '/dm.html#npcs'); await d2.waitForSelector('#dmnpcs .npcrow'); await openRow(d2, 'Bram');
+    await d2.fill('#npcnotes', 'Paid the guild.'); await inscribe(d2, 'Inscribed'); await d2.close();
+    await inscribe(d, 'another device or tab');
+    ok('…a save after another tab\'s: the "changed in another tab" line, the typed line kept', /another device or tab/.test(await msg(d)) && await d.inputValue('#npcshown') === 'Pours a fine ale', await msg(d));
+
+    // ── 7. notes over 4 KB ──
+    const n0 = posts.length;
+    await d.fill('#npcnotes', 'é'.repeat(2100));   // 2,100 letters, 4,200 bytes
+    ok('…the counter says it is over', await d.evaluate(() => document.querySelector('#npcnotesn').classList.contains('bad')));
+    await inscribe(d, '4 KB');
+    ok('notes over 4 KB refused before sending', /over 4 KB/.test(await msg(d)) && posts.length === n0, [await msg(d), posts.length - n0]);
+    await d.click('#npcclose');
+
+    // ── 3. a linked My-enemies type deleted ──
+    await dmTab(d, 'combat'); await d.fill('#foebq', 'commoner');
+    await d.locator('#foebres .foetype').filter({ has: d.locator('.foetn b', { hasText: /^Commoner$/ }) }).locator('[data-foebsave]').click();
+    const eid = await d.evaluate(() => JSON.parse(localStorage.getItem('dm-foes-lib'))[0].id);
+    ok('the Commoner reaches My enemies on the account', await watch.poll(d, id => fetch('/api/collections/foe_types/records?filter=' + encodeURIComponent('eid="' + id + '"'), { headers: { Authorization: JSON.parse(localStorage.getItem('pocketbase_auth')).token } }).then(r => r.json()).then(j => j.items.length === 1), eid));
+    await dmTab(d, 'npcs'); await d.click('#npcnew'); await d.fill('#npcname', 'Mara');
+    await link(d, 'commoner', eid); await inscribe(d, 'Inscribed');
+    await dmTab(d, 'combat'); await d.click('[data-foeedit="' + eid + '"]'); await d.click('#foedel'); await d.click('#foedelyes');
+    ok('…the Commoner deleted from the account', await watch.poll(d, id => fetch('/api/collections/foe_types/records?filter=' + encodeURIComponent('eid="' + id + '"'), { headers: { Authorization: JSON.parse(localStorage.getItem('pocketbase_auth')).token } }).then(r => r.json()).then(j => j.items.length === 0), eid));
+    await dmTab(d, 'npcs'); await openRow(d, 'Mara');
+    ok('Mara shows "No stat block"', /No stat block/.test(await d.textContent('.npcfoen')), await d.textContent('.npcfoen'));
+    const before = JSON.stringify(await fight(d));
+    await d.click('#npcfight'); await d.waitForFunction(() => /gone/.test(document.querySelector('#npcprof .dmmsg').textContent));
+    ok('…Add to fight: "Linked stat block gone", the fight unchanged', await msg(d) === 'Linked stat block gone' && JSON.stringify(await fight(d)) === before, await msg(d));
+    await inscribe(d, 'Inscribed');
+    ok('…and Mara still saves', await msg(d) === 'Inscribed.', await msg(d));
+
+    // ── 8. text stays text (R4) ──
+    await d.click('#npcclose'); await d.click('#npcnew');
+    await d.fill('#npcname', '<b>x</b>'); await d.fill('#npcshown', '<b>x</b>'); await d.fill('#npcnotes', '<b>x</b>');
+    await link(d, 'commoner', 'book:2024:commoner'); await inscribe(d, 'Inscribed');
+    await d.click('#npcfight'); await d.waitForFunction(() => /added to the fight/.test(document.querySelector('#npcprof .dmmsg').textContent));
+    const r4 = await d.evaluate(() => ({ list: [...document.querySelectorAll('#dmnpcs .npcrn')].map(e => e.textContent), tags: document.querySelectorAll('#dmnpcs .npcrn b, #dmnpcs .npcrt b b, #npcprof b').length,
+      name: document.querySelector('#npcname').value, shown: document.querySelector('#npcshown').value, notes: document.querySelector('#npcnotes').value }));
+    ok('<b>x</b> shows as text in the list and the profile (R4)', r4.tags === 0 && r4.list.some(n => /b>x/.test(n)) && /b>x/.test(r4.name) && /b>x/.test(r4.shown) && /b>x/.test(r4.notes), r4);
+    await dmTab(d, 'combat');
+    const fr = await d.evaluate(() => { const e = [...document.querySelectorAll('.foerow .foename')].find(x => /b>x/.test(x.textContent)); return e ? { t: e.textContent, tags: e.querySelectorAll('b').length } : null; });
+    ok('…and in the fight\'s row', !!fr && fr.tags === 0, fr);
+
+    // ── enemy picture: the same framing step ──
+    await d.click('#foenew'); await d.fill('#foename', 'Bandit'); await d.fill('#foehp', '11'); await d.click('#foesave');
+    const bid = await d.evaluate(() => JSON.parse(localStorage.getItem('dm-foes-lib')).find(t => t.name === 'Bandit').id);
+    await d.click('[data-foeedit="' + bid + '"]');
+    const [ch2] = await Promise.all([d.waitForEvent('filechooser'), d.click('#foepicup')]); await ch2.setFiles(wide);
+    await d.waitForSelector('dialog.bgdlg[open]'); await d.click('[data-bg=use]');
+    ok('the enemy picture upload shows the framing step too', await d.waitForSelector('dialog.tfdlg[open]', { timeout: 10000 }).then(() => true, () => false));
+    await d.click('[data-tf=cancel]'); await d.waitForSelector('dialog.tfdlg', { state: 'detached' });
+
+    // ── 4. search and Delete ──
+    await dmTab(d, 'npcs'); await d.click('#npcclose').catch(() => {});
+    await d.fill('#npcq', 'mar'); await d.waitForFunction(() => document.querySelectorAll('#dmnpcs .npcrow').length === 1);
+    ok('search narrows the list to Mara', JSON.stringify(await names(d)) === '["Mara"]', await names(d));
+    await openRow(d, 'Mara'); await d.click('#npcdel');
+    ok('Delete asks first (Mara still listed)', !!(await d.$('#npcdelyes')) && (await names(d)).includes('Mara'));
+    await d.click('#npcdelno'); await d.click('#npcdel'); await d.click('#npcdelyes');
+    await d.waitForFunction(() => !document.querySelector('#npcprof'));
+    const left = await call(d, '/api/npcs');
+    ok('…Delete deletes her (here and on the server)', !left.j.npcs.some(n => n.name === 'Mara'), left.j.npcs.map(n => n.name));
+    await d.fill('#npcq', '');
+
+    // ── 10. phone and laptop, light and dark ──
+    await d.waitForFunction(() => document.querySelectorAll('#dmnpcs .npcrow').length === 2);
+    await d.screenshot({ path: OUT + '/npcs-list-1280.png' });
+    await d.emulateMedia({ colorScheme: 'dark' }); await d.screenshot({ path: OUT + '/npcs-list-1280-dark.png' }); await d.emulateMedia({ colorScheme: 'light' });
+    const state = await d.context().storageState();
+    for (const w of [390, 320]) {
+      const ctx = await b.newContext({ storageState: state, viewport: { width: w, height: 844 }, colorScheme: 'light', locale: 'en-GB', hasTouch: true, isMobile: true });
+      const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs);
+      await p.goto(B + '/dm.html#npcs'); await p.waitForSelector('#dmnpcs .npcrow');
+      const bar = await p.evaluate(() => { const n = document.querySelector('.dmtabs'); return { fits: n.scrollWidth <= n.clientWidth + 1, clipped: [...n.querySelectorAll('.dmtl')].filter(l => l.scrollWidth > l.clientWidth + 1).map(l => l.textContent) }; });
+      ok(w + ' px: the six tabs fit the bar, no label cut', bar.fits && !bar.clipped.length, bar);
+      if (w === 320) { await p.locator('.dmtabs').screenshot({ path: OUT + '/npcs-tabs-320.png' }); await p.screenshot({ path: OUT + '/npcs-list-320.png' }); }
+      else {
+        await p.screenshot({ path: OUT + '/npcs-list-390.png' }); await p.emulateMedia({ colorScheme: 'dark' }); await p.screenshot({ path: OUT + '/npcs-list-390-dark.png' });
+        await openRow(p, 'Bram');
+        ok('390 px: an open profile takes the tab (the list hidden)', await p.evaluate(() => !document.querySelector('.npclist').offsetParent));
+        await p.screenshot({ path: OUT + '/npcs-profile-390-dark.png', fullPage: true }); await p.emulateMedia({ colorScheme: 'light' }); await p.screenshot({ path: OUT + '/npcs-profile-390.png', fullPage: true });
+        const spill = await p.evaluate(() => [...document.querySelectorAll('#npcprof *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > innerWidth + 1); }).map(e => e.id || e.className).slice(0, 5));
+        ok('390 px: nothing in the profile spills sideways', !spill.length, spill);
+      }
+      ok(w + ' px: no page errors', !p.errs.length, p.errs.slice(0, 3)); await ctx.close();
+    }
+
+    // ── 5. the 101st ──
+    const e = await watch.make(b, 'npe' + t + '@example.test', { width: 1280, height: 800 });
+    await watch.codeTable(e, 'Full house');
+    const made = await e.evaluate(async () => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token; let n = 0;
+      for (let i = 0; i < 100; i++) { const r = await fetch('/api/npcs', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: tk }, body: JSON.stringify({ name: 'Villager ' + i }) }); if (r.ok) n++; }
+      return n; });
+    ok('a second DM has 100 NPCs', made === 100, made);
+    await e.reload(); await dmTab(e, 'npcs'); await e.waitForSelector('#dmnpcs .npcrow');
+    await e.click('#npcnew'); await e.fill('#npcname', 'One too many'); await inscribe(e, '100 NPCs');
+    ok('…the 101st: the server\'s "full" line', /You have 100 NPCs/.test(await msg(e)), await msg(e));
+
+    // ── 9. the co-DM ──
+    const c = await watch.make(b, 'npc' + t + '@example.test', { width: 390, height: 844 }, true);
+    await watch.addChar(c, 'https://www.dndbeyond.com/characters/900000003');
+    const tid = await watch.joinCode(c, code);
+    ok('the DM names Corwin\'s player co-DM', !!tid && (await call(d, '/api/tables/codm', { table: tid, character: c.cid })).s === 200);
+    await c.goto(B + '/dm.html#npcs'); await c.waitForSelector('.dmtabs', { timeout: 15000 });
+    const co = await c.evaluate(() => ({ tabs: [...document.querySelectorAll('[data-dmtab]')].map(x => x.dataset.dmtab), panel: !!document.querySelector('#dmp-npcs, #dmnpcs') }));
+    ok('co-DM: no NPCs tab, and #npcs opens none', !co.tabs.includes('npcs') && !co.panel && co.tabs.length === 4, co);
+
+    ok('no page errors', ![d, e, c].some(p => p.errs.length), [d, e, c].map(p => p.errs.slice(0, 3)));
+  } finally { await b.close(); }
+})().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exit(1); });

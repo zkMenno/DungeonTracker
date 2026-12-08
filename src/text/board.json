@@ -232,6 +232,14 @@
     "notFlat": "This picture has no plain background to remove. Use it as it is, or pick another.",
     "done": "Background removed. Move the slider if it took too much or too little."
   },
+  "frame": {
+    "title": "Frame the token",
+    "label": "The picture inside the round token",
+    "hint": "Drag the picture to move it, pinch or use the slider to zoom. Arrow keys move it, + and - zoom.",
+    "zoom": "Zoom",
+    "cancel": "Cancel",
+    "use": "Use this"
+  },
   "cover": {
     "title": "Cover the map",
     "add": "Add a cover. It lands in the middle of the screen.",
