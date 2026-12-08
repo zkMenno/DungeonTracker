@@ -406,7 +406,7 @@
   },
   "dm": {
     "_": [
-      "DM screen",
+      "Dungeon Master Tools",
       "The page for the DM (/dm): becoming the DM of a campaign, the table, their own dice and the players’ rolls."
     ],
     "title": "Page title and heading",
@@ -451,7 +451,7 @@
     "feedTitle": "Card heading: the table’s rolls",
     "empty": "Rolls card with nothing yet",
     "partyTitle": "Party sheets card: title",
-    "partyText": "DM screen, Party tab: under the Party sheets heading",
+    "partyText": "DM Tools, Party tab: under the Party sheets heading",
     "partyEmpty": "Party sheets card with no shared sheets yet",
     "partyCode": "Party sheets card on a table without a campaign",
     "partyLoading": "Party sheets card while it reads",
@@ -465,7 +465,7 @@
     "offline": "Message: offline",
     "actionFailed": "Table card: Delete, Stop being the DM, ✕ or New code failed",
     "rollFailed": "Message: a roll or a check failed",
-    "open": "Button / link to the DM screen",
+    "open": "Button / link to the DM Tools",
     "onboard": "First step for a new account: a line for DMs, before the link",
     "codeShare": "Code table: above its code",
     "newCode": "Code table: button for a new code",
@@ -504,12 +504,12 @@
     "newFightSure": "Asking before New fight, when a fight with rolls is on",
     "foes": {
       "_": [
-        "Enemies on the DM screen",
+        "Enemies in the DM Tools",
         "The enemy tracker: a fight list and the DM's own list of enemies (web/dm-foes.js)."
       ],
       "fightTitle": [
         "Text: Enemies in the fight",
-        "Heading of the card listing the enemies in the fight (DM screen)."
+        "Heading of the card listing the enemies in the fight (DM Tools)."
       ],
       "fightEmpty": "Text: No enemies yet. Add some from My enemies below.",
       "libTitle": "Text: My enemies",
@@ -730,9 +730,9 @@
       "lairTitle": "Text: Lair actions",
       "lairHelp": "Text: Adds a Lair turn at initiative 20, after anyone el…",
       "lairRow": "Text: Lair",
-      "hbTitle": "DM screen, the fight card: switch that hides every enemy’s Bloodied mark from the players (#347)",
-      "hbHelp": "DM screen: the line under that switch",
-      "hbCopy": "DM screen, an enemy’s open row: button that hides only this enemy’s Bloodied mark from the players (#347)",
+      "hbTitle": "DM Tools, the fight card: switch that hides every enemy’s Bloodied mark from the players (#347)",
+      "hbHelp": "DM Tools: the line under that switch",
+      "hbCopy": "DM Tools, an enemy’s open row: button that hides only this enemy’s Bloodied mark from the players (#347)",
       "gsTitle": "Text: Group save",
       "gsWho": "Text: Who makes the save? Tap to leave one out.",
       "gsAb": "Text: Ability",
@@ -746,7 +746,7 @@
       "gsAutoFail": "Text: {ab} save fails",
       "gsPass": "Text: pass",
       "gsFail": "Text: fail",
-      "visTitle": "DM screen and the DM's map, an enemy: heading over the four choices of what the players see of it (#263)",
+      "visTitle": "DM Tools and the DM's map, an enemy: heading over the four choices of what the players see of it (#263)",
       "visH": "Choice: the enemy is not on the players' map, turn strip or target list at all",
       "visN": "Choice: players see the enemy's name, nothing about its health or conditions",
       "visB": "Choice (the default): players see 'bloodied' below half HP and 'down' at 0, plus conditions",
@@ -759,7 +759,7 @@
     "journal": {
       "_": [
         "📓 DM journal",
-        "The DM screen's journal card: the DM's own notes for a table (never sent to players) and, on a campaign table, the party log the DM can pin or correct (#339)."
+        "The DM Tools' journal card: the DM's own notes for a table (never sent to players) and, on a campaign table, the party log the DM can pin or correct (#339)."
       ],
       "title": "Card heading",
       "private": "Under the heading",
@@ -784,40 +784,40 @@
       "correctLabel": "Screen readers: the correction box",
       "edited": "After the date of an entry the DM corrected"
     },
-    "entryText": "Home page, above the tabs: before the DM screen button",
-    "entry": "Home page, above the tabs: the button to the DM screen",
-    "runAnother": "DM screen, under your table: opens the page for becoming the DM of another campaign or making a table",
-    "backToTable": "DM screen, adding another campaign: back to the table you run",
-    "addTitle": "DM screen, adding another campaign: heading",
-    "kindCampaign": "DM screen header: under the table’s name, for a table run from a D&D Beyond campaign",
-    "kindCode": "DM screen header: under the table’s name, for a table players join with a code",
-    "kindCodm": "DM screen header, under the table’s name, when you’re the co-DM of the table (#419)",
-    "tabTable": "DM screen tab for the co-DM: the table picker (short)",
-    "codmText": "Co-DM’s Table tab on the DM screen: what the co-DM shares with the DM and what stays the DM’s (#419)",
-    "tabs": "DM screen: the tab bar’s name for screen readers",
-    "tabOverview": "DM screen tab: party, initiative and last rolls at a glance (short: five tabs share a phone’s width)",
-    "tabParty": "DM screen tab: the party’s sheets, who’s seated and the journal (short)",
-    "tabCombat": "DM screen tab: turn order and enemies (short)",
-    "tabRolls": "DM screen tab: your dice and every roll (short)",
-    "tabSettings": "DM screen tab: join code, seats, map link, the table picker and leaving (short)",
-    "yourDice": "DM screen: the header button (laptop) and the round 🎲 button (phone) that open your dice from any tab",
-    "closeDice": "DM screen: closes your dice when they opened over another tab",
-    "ovInit": "DM screen, Overview: heading of the initiative card (round, whose turn, Next turn)",
-    "ovRolls": "DM screen, Overview: heading of the three newest rolls",
-    "allRolls": "DM screen, Overview: opens the Rolls tab with the whole feed",
-    "seatedTitle": "DM screen, Party tab: heading of who’s seated",
-    "ovParty": "DM screen, Overview: heading of the party at a glance (HP, temp HP, AC, conditions, concentration per seated character)",
-    "ovHp": "DM screen, Overview: a character’s hit points ({hp} now, {max} most)",
-    "ovTemp": "DM screen, Overview: a character’s temporary hit points ({n})",
-    "ovAc": "DM screen, Overview: a character’s armour class ({n})",
-    "ovConc": "DM screen, Overview: the spell a character concentrates on ({spell})",
-    "ovFailed": "DM screen, Overview: the party summary couldn’t be read",
-    "ovPrivate": "DM screen, Overview: the line under a seated character whose sheet is set to Only me",
-    "ovInitEmpty": "DM screen, Overview: the initiative card before a fight has any rolls",
+    "entryText": "Home page, above the tabs: before the DM Tools button",
+    "entry": "Home page, above the tabs: the button to the DM Tools",
+    "runAnother": "DM Tools, under your table: opens the page for becoming the DM of another campaign or making a table",
+    "backToTable": "DM Tools, adding another campaign: back to the table you run",
+    "addTitle": "DM Tools, adding another campaign: heading",
+    "kindCampaign": "DM Tools header: under the table’s name, for a table run from a D&D Beyond campaign",
+    "kindCode": "DM Tools header: under the table’s name, for a table players join with a code",
+    "kindCodm": "DM Tools header, under the table’s name, when you’re the co-DM of the table (#419)",
+    "tabTable": "DM Tools tab for the co-DM: the table picker (short)",
+    "codmText": "Co-DM’s Table tab in the DM Tools: what the co-DM shares with the DM and what stays the DM’s (#419)",
+    "tabs": "DM Tools: the tab bar’s name for screen readers",
+    "tabOverview": "DM Tools tab: party, initiative and last rolls at a glance (short: five tabs share a phone’s width)",
+    "tabParty": "DM Tools tab: the party’s sheets, who’s seated and the journal (short)",
+    "tabCombat": "DM Tools tab: turn order and enemies (short)",
+    "tabRolls": "DM Tools tab: your dice and every roll (short)",
+    "tabSettings": "DM Tools tab: join code, seats, map link, the table picker and leaving (short)",
+    "yourDice": "DM Tools: the header button (laptop) and the round 🎲 button (phone) that open your dice from any tab",
+    "closeDice": "DM Tools: closes your dice when they opened over another tab",
+    "ovInit": "DM Tools, Overview: heading of the initiative card (round, whose turn, Next turn)",
+    "ovRolls": "DM Tools, Overview: heading of the three newest rolls",
+    "allRolls": "DM Tools, Overview: opens the Rolls tab with the whole feed",
+    "seatedTitle": "DM Tools, Party tab: heading of who’s seated",
+    "ovParty": "DM Tools, Overview: heading of the party at a glance (HP, temp HP, AC, conditions, concentration per seated character)",
+    "ovHp": "DM Tools, Overview: a character’s hit points ({hp} now, {max} most)",
+    "ovTemp": "DM Tools, Overview: a character’s temporary hit points ({n})",
+    "ovAc": "DM Tools, Overview: a character’s armour class ({n})",
+    "ovConc": "DM Tools, Overview: the spell a character concentrates on ({spell})",
+    "ovFailed": "DM Tools, Overview: the party summary couldn’t be read",
+    "ovPrivate": "DM Tools, Overview: the line under a seated character whose sheet is set to Only me",
+    "ovInitEmpty": "DM Tools, Overview: the initiative card before a fight has any rolls",
     "campimg": {
       "_": [
         "🖼️ Campaign picture",
-        "The DM screen's Settings card (co-DM: Table tab) where the DM or co-DM puts up, replaces or removes the table's banner picture (#536). The banner shows over the DM screen's header and on the home page's campaign cards."
+        "The DM Tools' Settings card (co-DM: Table tab) where the DM or co-DM puts up, replaces or removes the table's banner picture (#536). The banner shows over the DM Tools' header and on the home page's campaign cards."
       ],
       "title": "Card heading",
       "text": "Under the heading",
@@ -881,7 +881,7 @@
     "joinWhat": "Join: something else was pasted",
     "joinFailed": "Join: the server refused or couldn’t be reached",
     "slowDown": "Message after Refresh when D&D Beyond (or the account’s limit of reads) says to wait",
-    "runDm": "Campaign card you run: button to the DM screen for this campaign",
+    "runDm": "Campaign card you run: button to the DM Tools for this campaign",
     "playAs": "Campaign card: button opening your character’s sheet ({name})"
   }
 }

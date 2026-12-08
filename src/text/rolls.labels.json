@@ -506,7 +506,7 @@
     "aimAt": "Label before the enemies’ names on the attack card",
     "hit": "Shown after the enemy’s name when the attack hits (card and feeds)",
     "miss": "Shown after the enemy’s name when the attack misses (card and feeds)",
-    "realDice": "Tag in the Rolls feeds and the DM screen: the numbers were typed from real dice",
+    "realDice": "Tag in the Rolls feeds and the DM Tools: the numbers were typed from real dice",
     "landed": "On the damage card after a hit ({n} = damage, {name} = the enemy)",
     "failed": "On the attack card when aiming didn’t reach the server",
     "landFailed": "On the damage card when the damage didn’t reach the DM’s fight"
