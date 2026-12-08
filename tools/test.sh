@@ -68,6 +68,14 @@ if [ "$level" != all ]; then
   if [ "$picked" = ALL ]; then echo "(affected: the full suite, see the lines above)"; level=all
   else for n in $picked; do SEL[$n]=1; done; echo "($level: ${#SEL[@]} tests: $(echo $picked))"; fi
 fi
+# Coverage (PIPELINE.md step 6; Menno, 5 Dec 2026: full runs only): a full run (all, or affected that picked
+# everything) or a full sheets run measures the engine in the sheet tests (tools/test/lib.js) and the Go server
+# (go-portrait), and tools/coverage.js checks them against tools/coverage-baseline.json at the end. Not on --resume (a
+# run that skips tests would read low).
+cov=0
+if [ "$level" = all ] && [ $resume = 0 ] && { [ "$part" = all ] || [ "$part" = sheets ]; }; then
+  cov=1; COVERAGE_DIR=$(realpath -m "${OUT:-/tmp/sheet-tests}-coverage"); export COVERAGE_DIR; rm -rf "$COVERAGE_DIR"; mkdir -p "$COVERAGE_DIR"
+else unset COVERAGE_DIR; fi
 # map.json "needs": tests that only work after another in the same run (fixed accounts on the fresh database)
 while IFS=$'\t' read -r n d; do [ -n "$n" ] && NEEDS[$n]="$d"; done < <(node -e 'const m=require("./tools/test/map.json").needs;for(const k in m)console.log(k+"\t"+m[k].join(" "))')
 if [ $resume = 1 ]; then
@@ -145,9 +153,10 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   and sight, #481), board-reveal (the fog lifting around heroes, #358), board-names (Owl, Owl 1, Owl 2, #291)
 #   bg-remove       Remove background, the cut-out (#278 job 3)
 #   store-clean     the store clean-up drops every kind of counter (#313)
+#   gates-check     the pipeline's gates: the coverage ratchet's verdicts and the live-release eligibility rules (PIPELINE.md)
 #   text-check      the text files, their labels, the markup rule, the marker scanner and the text editor's settings
 #                   (the build above already stops on a missing text or changed placeholder)
-LINT_CHECKS="monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
+LINT_CHECKS="gates-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
 for n in $LINT_CHECKS; do node "tools/test/$n.js" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 record lint $((SECONDS - s0)) "$([ $fail = 0 ] && echo pass || echo fail)" 0
@@ -226,15 +235,17 @@ elif [ "$part" = stress ] && [ -x "$PB_BIN" ]; then
   t stress "stress (concurrent saves, rolls, turn order, limits, D&D Beyond slow and broken)" python3 tools/test/web/stress.py "$B"
   [ -f "${PB_PID:-/tmp/pb.pid}" ] && kill "$(cat "${PB_PID:-/tmp/pb.pid}")" 2>/dev/null
 elif [ -x "$PB_BIN" ]; then
-  # (GOTOOLCHAIN=local: never download a newer Go. CI's runner Go is older than go.mod's and CI blocks downloads; there
-  # the image build compiles with go.mod's Go, and portraittest.py below checks the pictures through the server.)
+  # (GOTOOLCHAIN=local in CI only: never download a newer Go there. CI's runner Go is older than go.mod's and CI blocks
+  # downloads; the image build compiles with go.mod's Go, and portraittest.py below checks the pictures through the
+  # server. A Claude machine fetches go.mod's Go once, so go-portrait and the Go coverage part really run there.)
   # (go-portrait: a function so t() can time it; "skipped" counts as a pass)
   go_portrait(){ GL="${OUT:-/tmp/sheet-tests}-gotest.log"
-    if (cd server && GOTOOLCHAIN=local go test -count=1 . >"$GL" 2>&1); then echo ok
+    if (cd server && GOTOOLCHAIN=${GOTOOLCHAIN:-$([ -n "${CI:-}" ] && echo local || echo auto)} go test -count=1 ${COVERAGE_DIR:+-coverprofile="$COVERAGE_DIR/go.out"} . >"$GL" 2>&1); then echo ok
     elif grep -q 'requires go >=' "$GL"; then echo "skipped: $(go version | cut -d' ' -f3) is older than server/go.mod's Go"
+    elif grep -qE 'go: download(ing)? go[0-9.]+.*(error|not available|connection|timeout)|toolchain not available' "$GL"; then echo "skipped: go.mod's Go couldn't be downloaded here"
     else tail -20 "$GL"; return 1; fi; }
   command -v go >/dev/null && t moduletest "open core: an invented private module built in answers, the public build has none (#651)" bash tools/test/web/moduletest.sh
-  command -v go >/dev/null && t secretscan "secret scan before a push (a planted token stops it, known test values pass, #644)" bash tools/test/web/secretscan.sh
+  t secretscan "secret scan (two planted keys stop a push, known test values pass, whole-tree mode, #644)" bash tools/test/web/secretscan.sh
   command -v go >/dev/null && t go-portrait "own portraits: picture processing (go test, server/portrait_test.go)" go_portrait
   # The server starts only when this run still has a server or web test to run (smoke and affected may have none).
   if needs_server; then
@@ -334,6 +345,9 @@ else echo; echo "(web tests skipped: no PocketBase binary)"; fi
 
 if [ -n "$sheet_pid" ]; then wait "$sheet_pid"; step "the sheet tests (ran beside the web tests)"; grep -v '^$' "$SHEET_LOG"
   [ "$(cat "$SHEET_FAIL" 2>/dev/null)" = 0 ] || fail=1; fi
+# the coverage ratchet, after every test that feeds it (tools/coverage.js; a sheets run checks the engine part only)
+[ $cov = 1 ] && COVERAGE_REQUIRE="engine$([ "$part" = all ] && [ -x "$PB_BIN" ] && command -v go >/dev/null && echo ' go')" \
+  t coverage "coverage ratchet (engine in the sheet tests, Go server; PIPELINE.md step 6)" node tools/coverage.js check $([ "$part" = sheets ] && echo engine)
 summary
 echo; [ $fail = 0 ] && echo "ALL GREEN${level:+ ($level)}" || echo "SOMETHING FAILED"
 exit $fail

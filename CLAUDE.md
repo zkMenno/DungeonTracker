@@ -17,9 +17,11 @@ deploy: `README.md`. Every code file opens with a header saying what it does and
   changes ship"). The merge chat reads `claude/todo.md` fresh right before writing it and changes only what the batch touched.
 
 ## How changes ship
-Two lanes (Menno, 28 Nov: merging is the bottleneck, not building). GitHub minutes are one pool for the whole account,
-and only a push to `staging` or `main` starts CI here, never a branch push or a PR. Full flow, issue template, the
-fast-lane steps and the merge chat's steps: README, "Deploy › Shipping".
+**Every piece of work follows `PIPELINE.md`** (Menno, 5 Dec 2026): idea, spec, spec attack, build (sub-agents per
+slice), review (fresh, by the builder), gates (tests, secrets, coverage), release. Two lanes carry it (Menno, 28 Nov:
+merging is the bottleneck, not building). Only a push to `staging` or `main` starts CI here, never a branch push or a
+PR; since the repo went public its runs are free, but one push per batch keeps waits short. Full flow, issue template,
+the fast-lane steps and the merge chat's steps: README, "Deploy › Shipping".
 - **Every builder** works on a branch `<topic>-<date>` from the latest `staging` and pushes it. It doesn't rebase onto
   other builders' work. It runs `npm run check` and `tools/verify.sh` with only the tests for its area ("Verification
   loop"), not the full suite.
@@ -30,26 +32,30 @@ fast-lane steps and the merge chat's steps: README, "Deploy › Shipping".
   2 as a whole.
 - **Merge lane (tier 2):** the builder parks its branch and files one issue `Ready: <topic>` (label `ready-to-merge`)
   with branch, start commit, tier, what changed, what was tested and how, what is not verified, 5-minute phone checks,
-  and for sensitive work the reviewer's result, then tells Menno it is parked. It does NOT push to `staging` or `main`,
-  open a PR or merge. A merge chat (`⚔️📱 Merge batch <date>-<x>`) lands **tier 2 only, at most 5 issues per batch**:
+  and its review result (PIPELINE.md step 5), then tells Menno it is parked. It does NOT push to `staging` or `main`,
+  open a PR or merge. A merge chat (`⚔️📱 Merge batch <date>-<x>`) or the scheduled merge run lands **tier 2 only, at
+  most 5 issues per batch**, non-sensitive work as soon as its review is clean and the gates are green, sensitive work
+  and legal or privacy text only with Menno's `merge-ok` ("merge"; Menno, 8 Dec):
   tier 1 never rides in a merge batch, and a batch whose reviewer scope is too wide (e.g. a migration plus a new upload
   path) is split in two. It builds one branch from the latest `staging`, runs `bash tools/test.sh affected` once
-  ("Verification loop"), opens ONE PR into `staging`, squash-merges on Menno's "merge" pinned to the tested head, waits
-  for the one CI run, then "ship it" below. Fetch and merge first, never force (the text editor commits to `staging` too).
+  ("Verification loop"), opens ONE PR into `staging`, squash-merges pinned to the tested head, waits for the one CI
+  run, then the release step below. Fetch and merge first, never force (the text editor commits to `staging` too).
 - **Any chat may merge and ship when Menno asks** ("merge", "ship it"; Menno, 13 Nov), with the merge chat's steps.
   Builders don't land their tier 2 work unasked.
-- **At most 6 builder chats at a time** (Menno, 3 Dec, #632; merge chats and the hubs don't count; the count lives in
-  `claude/threads.md` "WIP"). Parallel chats never share files, test files and `tools/test.sh` lines included: a block
+- **At most 6 builder chats at a time, each with at most 2 sub-agents** (Menno, 3 Dec, #632; 8 Dec; merge chats and the
+  hubs don't count; the count lives in `claude/threads.md` "WIP"). Parallel chats never share files, test files and `tools/test.sh` lines included: a block
   whose files overlap an open chat's waits in threads "Queued".
-- Live only after Menno's "ship it" (fast-forward `main` to the tested staging commit), for both lanes, except low-risk batches
-  Claude may ship itself (Menno, 3 Nov): the merge's tests green locally, GitHub run on staging green, `tools/check-pages.js`
-  on staging clean and looked at, and the batch touches no accounts, sign-in, permissions, data-writing hooks,
-  migrations, email, privacy text or anything a reviewer flagged. Never 22:00–08:00 Paris time. Log each one in
-  `claude/todo.md` ("Shipped by Claude: what, commit" + rollback). Stops when Menno says "stop self-shipping".
-- An independent reviewer checks every security or data change. It re-runs the tests itself on the tested head and
-  reads only the diff and the Ready issue (REVIEW.md "How the reviewer works"). Sensitive tier 2 work (stored data,
-  sign-in and accounts, permissions, server hooks, migrations) also gets a non-Claude review (Gemini) before "merge"
-  (REVIEW.md "Second model"; Menno, 3 Dec, from the AMS paper).
+- **Live** (fast-forward `main` to the tested staging commit; PIPELINE.md step 7; Menno, 8 Dec, "for now, no users"):
+  a merge chat or the scheduled merge run ships by itself when `bash tools/gates.sh release` says the whole range from
+  live to that commit holds nothing sensitive, the staging run passed and no issue is labelled `hold-live`, after
+  `tools/check-pages.js` on staging is clean and looked at. Never 22:00–08:00 Paris time. Log each one in
+  `claude/todo.md` ("Shipped by Claude: what, commit" + rollback). Anything else waits for Menno's "ship it". Stops when
+  Menno labels an issue `hold-live` or says "stop self-shipping".
+- **Every branch gets a fresh review, by its builder** (PIPELINE.md step 5): a `dt-review` agent that didn't build it,
+  light for tier 1, adversarial for tier 2, security for sensitive. It re-runs the tests itself on the tested head and
+  reads only the diff and the spec (REVIEW.md "How the reviewer works"). Sensitive work also gets a non-Claude review
+  (Gemini), prepped by the builder in its Ready issue, before `merge-ok` (REVIEW.md "Second model"; Menno, 3 Dec). The
+  merge chat doesn't review again, except lines a conflict resolution changed.
 
 ## Verification loop (Menno, 17 Nov 2026)
 Menno can't read every change, so evidence decides what reaches him. From the Claude Code team's verification
@@ -99,9 +105,10 @@ write-up (16 Nov), sized for this repo.
 
 ## Standing rules (Menno, 3 Nov 2026)
 1. **Merging without asking:** a PR that only changes docs or comments, has green CI and restarts nothing may be merged
-   without asking, with a one-line report to Menno after. Everything else waits for his "merge": anything that
-   restarts an app, touches sign-in, permissions, data or the data model, money, DNS or keys, or is hard to undo.
-   Urgent security fixes: merge and tell him, as before.
+   without asking, with a one-line report to Menno after. Code reaches `staging` and live as PIPELINE.md steps 6 and 7
+   say (non-sensitive work once reviewed and green). Waits for his "merge": anything sensitive (sign-in, permissions,
+   data or the data model, money, DNS or keys, deploy files), legal or privacy text, AppInfra, or anything hard to
+   undo. Urgent security fixes: merge and tell him, as before.
 2. **Decisions that wait:** for a reversible choice with a written recommendation, if Menno hasn't answered in 3 days
    (or **30 minutes** in a builder chat — ask as a plain message with the recommended option first, a one-line
    consequence per option, and a 30-minute reminder; #113), go with the recommendation and tell him what was chosen.
@@ -163,10 +170,10 @@ Every new chat pays a fixed startup cost (rules, docs, the repo), and every turn
 - **Screenshots to Menno only for big visual changes:** one combined contact sheet at 1× scale, not one image per
   screen. Your own look at `tools/verify.sh`'s contact sheet happens on every UI change.
 - **Mechanical edits by script**, checked by the diff and the tests, not by reading every changed line back.
-- **Subagents only where they pay:** the independent review of security or data changes (required), or truly
+- **Subagents only where they pay:** the pipeline's spec attack, slice builders and fresh review (PIPELINE.md), or truly
   parallel, separate work. Not for searches or small tasks.
-- **GitHub minutes:** one push to `staging` per batch and one fast-forward of `main`; docs-only (`*.md`) pushes cost
-  nothing.
+- **GitHub minutes:** this repo's runs are free since it went public (GardenLayer and AppInfra still share the 2,000);
+  still one push to `staging` per batch and one fast-forward of `main`, and docs-only (`*.md`) pushes start nothing.
 
 ## Voice and design (Menno)
 - D&D voice: "Roll in", "Leave the table", "Inscribe"; keep plain: Delete, Cancel, Close, legal and privacy text,

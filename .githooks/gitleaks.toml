@@ -1,27 +1,29 @@
-# gitleaks settings for this repo (.githooks/secret-scan.sh, #644): gitleaks' own rules, minus the hits the full-history
-# scan of 3 Dec 2026 showed to be harmless (report on #644). Each exception is as narrow as the hit: a real key with its
-# own rule (GitHub, AWS, Stripe, private keys…) is still caught anywhere, tests included.
+# gitleaks settings for this repo (.githooks/secret-scan.sh, #644; the secrets gate, PIPELINE.md step 6): gitleaks' own
+# rules plus a narrow allowlist.
+#
+# Why narrow (Menno, 5 Dec 2026): allowing whole folders (the old `^tools/test/` rule) would let a real key pasted into a
+# test slip through, and this repo is public. So every exception below is anchored to the WHOLE secret value gitleaks
+# found (regexTarget "secret", ^…$), never a folder or a line. A new hit that is truly fake: make the fixture look like
+# the patterns below (Passw0rd-<word>, <Word>-pass-<3 digits>) rather than growing this list. A real key: rotate it
+# first (the history is public), then remove it. tools/test/web/secretscan.sh proves the list still catches keys.
 title = "Dungeon Tracker secret scan"
 
 [extend]
 useDefault = true
 
-[[allowlists]]
-description = "Invented accounts' passwords and saved D&D Beyond answers in tests (local test server only)"
-targetRules = ["generic-api-key"]
-paths = ['''^tools/test/''']
-
-[[allowlists]]
-description = "The IndexNow key: public by design, served as web/<key>.txt"
-targetRules = ["generic-api-key"]
-regexTarget = "line"
-regexes = ['''INDEXNOW_KEY:''']
-
-[[allowlists]]
-description = "Made-up tokens in Go tests (e.g. the error scrubber's JWT)"
-targetRules = ["jwt", "generic-api-key"]
-paths = ['''^server/.*_test\.go$''']
-
-[[allowlists]]
-description = "The PocketBase JavaScript client, copied in as is"
-paths = ['''^web/pocketbase\.umd\.js$''']
+[allowlist]
+description = "Invented values in tests and public-by-design ids, each matched as the whole secret"
+regexTarget = "secret"
+regexes = [
+  # the invented accounts' passwords on the local test server: Passw0rd-other, Passw0rd-h388p, Wrong-pass-123,
+  # Second-pass-456… A real key has no "Passw0rd-" or "-pass-" and is longer, so it never matches.
+  '''^(Passw0rd-[a-z0-9]{1,12}|[A-Z][a-z]{2,8}-pass-[0-9]{3})$''',
+  # the IndexNow key: public by design, served as web/<key>.txt (deploy.yml, secretscan.sh)
+  '''^0d8b512f764c42ccf528c90b34c16cc3$''',
+  # the made-up JWT in server/client_errors_test.go (its signature part reads "this-is-not-a-real-sig")
+  '''^eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJpZCI6Ijk5OXF3ZXJ0eSIsInR5cGUiOiJhdXRoIn0\.dGhpcy1pcy1ub3QtYS1yZWFsLXNpZw$''',
+  # a saved D&D Beyond answer's portrait decoration id (tools/test/fixtures/ddb/900000001.json), a public catalogue id
+  '''^1149feda-bb83-4437-8320-fb8da1f8a1d6$''',
+  # minified code in the PocketBase client (web/pocketbase.umd.js) that the generic rule reads as "key = value"
+  '''^this\.collections=new$''',
+]

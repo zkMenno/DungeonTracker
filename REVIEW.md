@@ -8,6 +8,13 @@ does every builder before filing its Ready issue.
 loosen the rules that judge it. A branch that edits this file, CLAUDE.md, `tools/verify.sh` or an existing test file
 says so in its Ready issue ("Changes checks: …"), and the merge chat looks at that part first.
 
+## Who reviews, and when (PIPELINE.md step 5; Menno, 8 Dec 2026)
+Every branch gets one fresh review, started by its builder before the Ready issue or fast-lane PR: a `dt-review` agent
+(`.claude/agents/dt-review.md`) that didn't build it, in the mode the tier calls for (light for tier 1, adversarial for
+tier 2, security for sensitive). Its result goes in the Ready issue or PR as the `Review:` line. The merge chat doesn't
+review again, except lines a conflict resolution changed. The post-batch review (README) is a separate leanness pass
+over what already landed, not a second gate.
+
 ## How the reviewer works (Menno, 3 Dec 2026, from the AMS paper)
 - **Re-run, don't trust.** Check out the PR's (or branch's) tested head and run `bash tools/verify.sh <the area's tests>`
   and `DDB_FIXTURES=$PWD/tools/test/fixtures/ddb bash tools/test.sh affected` yourself. Output pasted by the builder is
@@ -17,9 +24,9 @@ says so in its Ready issue ("Changes checks: …"), and the merge chat looks at 
 
 ## Second model on sensitive work
 Stored data, sign-in and accounts, permissions, server hooks, migrations: a Claude reviewer **and** a non-Claude review
-(Gemini, as in the `claude/review-gemini-*.md` project docs) before "merge". The merge chat preps the Gemini prompt (the
-combined diff plus this file's checklist and "What the reviewer looks for") and gives it to Menno as one code block; the
-findings, tagged as below, go in the PR body before landing.
+(Gemini, as in the `claude/review-gemini-*.md` project docs) before `merge-ok`. The builder preps the Gemini prompt (its
+diff plus this file's checklist and "What the reviewer looks for") in its Ready issue as one code block for Menno; his
+pasted findings, tagged as below, go in the Ready issue, and the merge chat copies them into the PR body.
 
 ## What the reviewer looks for
 1. **What players notice:** lost or wrong saves, a sheet that won't open, wrong numbers, broken offline play, a
