@@ -88,7 +88,8 @@
     { "files": ["web/error-report.js", "server/client_errors.go", "server/client_errors_test.go"], "tests": ["go-portrait", "errorreporttest", "e2e-sw", "e2e-legal", "privacytest"] },
     { "files": ["server/clean_urls_test.go", "tools/test/web/e2e-cleanurls.js"], "tests": ["go-portrait", "e2e-cleanurls", "e2e-sw", "limits", "oauthtest"] },
     { "files": ["web/art/**"], "tests": ["e2e-boardart", "board-scenes"] },
-    { "files": ["web/art/maps/**", "tools/test/web/e2e-maplib.js"], "tests": ["e2e-maplib"] },
+    { "files": ["web/art/maps/**", "tools/test/web/e2e-maplib.js"], "tests": ["e2e-maplib", "map-library"] },
+    { "files": ["data/art/base-maps.json", "tools/art/map_*.py"], "tests": ["map-library"] },
     { "files": ["server/**"], "tests": ["@server"], "fallback": true }
   ]
 }

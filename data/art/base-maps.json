@@ -11,7 +11,15 @@
    "place": "Yawning Portal",
    "w": 20,
    "h": 20,
-   "desc": "busy stone taproom built around a wide open well shaft in the centre with a rope and winch, bar along one wall, tables, balcony stairs"
+   "desc": "busy stone taproom built around a wide open well shaft in the centre with a rope and winch, bar along one wall, tables, balcony stairs",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "tavern & inn",
+   "inout": "indoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "dim"
   },
   {
    "id": "waterdeep-dock-ward",
@@ -21,7 +29,15 @@
    "place": "Dock Ward",
    "w": 20,
    "h": 20,
-   "desc": "narrow cobbled harbour street between tall timber warehouses, crates, nets, a canal edge with moored boats"
+   "desc": "narrow cobbled harbour street between tall timber warehouses, crates, nets, a canal edge with moored boats",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "coast",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "waterdeep-sea-ward-villa",
@@ -31,7 +47,15 @@
    "place": "Sea Ward",
    "w": 20,
    "h": 20,
-   "desc": "walled garden of a rich townhouse, hedges, fountain, marble terrace and glass doors"
+   "desc": "walled garden of a rich townhouse, hedges, fountain, marble terrace and glass doors",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "waterdeep-castle-ward",
@@ -41,7 +65,15 @@
    "place": "Castle Ward",
    "w": 20,
    "h": 20,
-   "desc": "cobbled barracks courtyard, training dummies, weapon racks, stable and gatehouse"
+   "desc": "cobbled barracks courtyard, training dummies, weapon racks, stable and gatehouse",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "waterdeep-sewers",
@@ -51,7 +83,16 @@
    "place": "Sewers",
    "w": 20,
    "h": 20,
-   "desc": "brick sewer tunnels meeting at a round chamber, channel of murky water, walkways and grates"
+   "desc": "brick sewer tunnels meeting at a round chamber, channel of murky water, walkways and grates",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "dungeon & crypt",
+   "inout": "indoor",
+   "vibe": [
+    "tense",
+    "eerie"
+   ],
+   "light": "dark"
   },
   {
    "id": "waterdeep-city-of-dead",
@@ -61,7 +102,16 @@
    "place": "City of the Dead",
    "w": 20,
    "h": 20,
-   "desc": "grand walled cemetery with mausoleums, statues, gravel paths and old trees"
+   "desc": "grand walled cemetery with mausoleums, statues, gravel paths and old trees",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "dungeon & crypt",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie",
+    "grand"
+   ],
+   "light": "dim"
   },
   {
    "id": "waterdeep-market",
@@ -71,7 +121,15 @@
    "place": "Field Ward market",
    "w": 30,
    "h": 20,
-   "desc": "crowded open market square with striped stalls, carts, a fountain and cobbles"
+   "desc": "crowded open market square with striped stalls, carts, a fountain and cobbles",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "waterdeep-trollskull-manor",
@@ -81,7 +139,15 @@
    "place": "Trollskull Alley",
    "w": 20,
    "h": 20,
-   "desc": "two-storey old manor converted to a tavern, dusty bar, hearth, a narrow alley outside"
+   "desc": "two-storey old manor converted to a tavern, dusty bar, hearth, a narrow alley outside",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "tavern & inn",
+   "inout": "both",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "dim"
   },
   {
    "id": "undermountain-entry",
@@ -91,7 +157,16 @@
    "place": "Level 1",
    "w": 20,
    "h": 20,
-   "desc": "ancient dungeon hall at the bottom of a well shaft, broken pillars, many dark corridors leading off"
+   "desc": "ancient dungeon hall at the bottom of a well shaft, broken pillars, many dark corridors leading off",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "dungeon & crypt",
+   "inout": "indoor",
+   "vibe": [
+    "tense",
+    "eerie"
+   ],
+   "light": "dark"
   },
   {
    "id": "undermountain-crossroads",
@@ -101,7 +176,15 @@
    "place": "Halls",
    "w": 20,
    "h": 20,
-   "desc": "cross-shaped stone junction with four arched passages, statues and an old trap pit"
+   "desc": "cross-shaped stone junction with four arched passages, statues and an old trap pit",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "dungeon & crypt",
+   "inout": "indoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "dark"
   },
   {
    "id": "skullport-docks",
@@ -111,7 +194,16 @@
    "place": "Docks",
    "w": 30,
    "h": 20,
-   "desc": "dim underground harbour in a vast cavern, rickety piers, lanterns, black water and stalactites"
+   "desc": "dim underground harbour in a vast cavern, rickety piers, lanterns, black water and stalactites",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "cave & underground",
+   "inout": "indoor",
+   "vibe": [
+    "tense",
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "neverwinter-river-district",
@@ -121,7 +213,15 @@
    "place": "River District",
    "w": 20,
    "h": 20,
-   "desc": "stone bridge over a steaming river through a rebuilt city, ruined houses on one bank"
+   "desc": "stone bridge over a steaming river through a rebuilt city, ruined houses on one bank",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "ruined"
+   ],
+   "light": "bright"
   },
   {
    "id": "neverwinter-wood-clearing",
@@ -131,7 +231,15 @@
    "place": "Clearing",
    "w": 20,
    "h": 20,
-   "desc": "dense old forest clearing, mossy standing stone, mist and twisted roots"
+   "desc": "dense old forest clearing, mossy standing stone, mist and twisted roots",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "neverwinter-blacklake",
@@ -141,7 +249,15 @@
    "place": "Blacklake",
    "w": 20,
    "h": 20,
-   "desc": "dark lake shore with fine stone houses, a jetty and willows"
+   "desc": "dark lake shore with fine stone houses, a jetty and willows",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "coast",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "baldurs-gate-lower-city",
@@ -151,7 +267,15 @@
    "place": "Lower City",
    "w": 20,
    "h": 20,
-   "desc": "crowded steep alley of leaning houses, stairs, laundry lines, a small courtyard"
+   "desc": "crowded steep alley of leaning houses, stairs, laundry lines, a small courtyard",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "dim"
   },
   {
    "id": "baldurs-gate-elfsong",
@@ -161,7 +285,15 @@
    "place": "Elfsong Tavern",
    "w": 20,
    "h": 20,
-   "desc": "cosy dockside tavern with a long bar, booths, a stage and a cellar trapdoor"
+   "desc": "cosy dockside tavern with a long bar, booths, a stage and a cellar trapdoor",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "tavern & inn",
+   "inout": "indoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "dim"
   },
   {
    "id": "baldurs-gate-docks",
@@ -171,7 +303,15 @@
    "place": "Gray Harbor",
    "w": 30,
    "h": 20,
-   "desc": "busy harbour quay, ships moored, cranes, stacked cargo and customs house"
+   "desc": "busy harbour quay, ships moored, cranes, stacked cargo and customs house",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "coast",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "baldurs-gate-upper-city",
@@ -181,7 +321,15 @@
    "place": "Upper City",
    "w": 20,
    "h": 20,
-   "desc": "clean marble plaza with a statue, manicured trees and grand house fronts"
+   "desc": "clean marble plaza with a statue, manicured trees and grand house fronts",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "baldurs-gate-outer-city",
@@ -191,7 +339,15 @@
    "place": "Outer City",
    "w": 20,
    "h": 20,
-   "desc": "muddy lanes of shacks and tents, livestock pens and a busy road"
+   "desc": "muddy lanes of shacks and tents, livestock pens and a busy road",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "baldurs-gate-undercellar",
@@ -201,7 +357,15 @@
    "place": "Undercity",
    "w": 20,
    "h": 20,
-   "desc": "brick tunnels with smuggled crates, a hidden dock and a collapsed passage"
+   "desc": "brick tunnels with smuggled crates, a hidden dock and a collapsed passage",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "dungeon & crypt",
+   "inout": "indoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "dark"
   },
   {
    "id": "candlekeep-library",
@@ -211,7 +375,15 @@
    "place": "Library",
    "w": 20,
    "h": 20,
-   "desc": "vast quiet library hall of tall bookshelves, reading desks, candles and a spiral stair"
+   "desc": "vast quiet library hall of tall bookshelves, reading desks, candles and a spiral stair",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "temple & castle",
+   "inout": "indoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "dim"
   },
   {
    "id": "candlekeep-courtyard",
@@ -221,7 +393,15 @@
    "place": "Courtyard",
    "w": 20,
    "h": 20,
-   "desc": "walled courtyard at a cliff-top fortress, gatehouse, gardens and a tower base"
+   "desc": "walled courtyard at a cliff-top fortress, gatehouse, gardens and a tower base",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "phandalin-inn",
@@ -231,7 +411,15 @@
    "place": "Stonehill Inn",
    "w": 20,
    "h": 20,
-   "desc": "modest timber inn with a common room, hearth, bar and a few guest rooms"
+   "desc": "modest timber inn with a common room, hearth, bar and a few guest rooms",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "tavern & inn",
+   "inout": "indoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "dim"
   },
   {
    "id": "phandalin-town",
@@ -241,7 +429,15 @@
    "place": "Town",
    "w": 30,
    "h": 20,
-   "desc": "small rebuilt frontier town around a dirt square, shrine, trading post and old ruins"
+   "desc": "small rebuilt frontier town around a dirt square, shrine, trading post and old ruins",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "phandalin-manor-cellar",
@@ -251,7 +447,16 @@
    "place": "Tresendar Manor",
    "w": 20,
    "h": 20,
-   "desc": "cellar dungeon under a burned manor, crypts, a cistern and bandit hideout bunks"
+   "desc": "cellar dungeon under a burned manor, crypts, a cistern and bandit hideout bunks",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "dungeon & crypt",
+   "inout": "indoor",
+   "vibe": [
+    "tense",
+    "eerie"
+   ],
+   "light": "dark"
   },
   {
    "id": "cragmaw-hideout",
@@ -261,7 +466,15 @@
    "place": "Cragmaw Hideout",
    "w": 20,
    "h": 20,
-   "desc": "goblin cave with a stream entrance, wolf kennel, rope bridge and a twin waterfall"
+   "desc": "goblin cave with a stream entrance, wolf kennel, rope bridge and a twin waterfall",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "cave & underground",
+   "inout": "indoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "dark"
   },
   {
    "id": "wave-echo-cave",
@@ -271,7 +484,16 @@
    "place": "Wave Echo Cave",
    "w": 30,
    "h": 20,
-   "desc": "vast mine cavern with a great forge, mine tracks, a dark lake and old dwarven pillars"
+   "desc": "vast mine cavern with a great forge, mine tracks, a dark lake and old dwarven pillars",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "cave & underground",
+   "inout": "indoor",
+   "vibe": [
+    "grand",
+    "eerie"
+   ],
+   "light": "dark"
   },
   {
    "id": "thundertree-ruins",
@@ -281,7 +503,16 @@
    "place": "Thundertree",
    "w": 30,
    "h": 20,
-   "desc": "overgrown abandoned village, collapsed cottages, an old tower and twig-blight bushes"
+   "desc": "overgrown abandoned village, collapsed cottages, an old tower and twig-blight bushes",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "ruined",
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "triboar-crossroads",
@@ -291,7 +522,15 @@
    "place": "Crossroads",
    "w": 20,
    "h": 20,
-   "desc": "busy crossroads of two trade roads with an inn, stables and caravans"
+   "desc": "busy crossroads of two trade roads with an inn, stables and caravans",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "daggerford-castle",
@@ -301,7 +540,15 @@
    "place": "Castle",
    "w": 20,
    "h": 20,
-   "desc": "small walled castle by a river ford, keep, stables and a moat"
+   "desc": "small walled castle by a river ford, keep, stables and a moat",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "high-road-ambush",
@@ -311,7 +558,15 @@
    "place": "High Road",
    "w": 30,
    "h": 20,
-   "desc": "dirt road along a cliff above the sea, scrub, rocks and a broken wagon"
+   "desc": "dirt road along a cliff above the sea, scrub, rocks and a broken wagon",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "coast",
+   "inout": "outdoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "bright"
   },
   {
    "id": "trade-way-camp",
@@ -321,7 +576,15 @@
    "place": "Trade Way",
    "w": 20,
    "h": 20,
-   "desc": "caravan of wagons circled for the night around a campfire on grassland"
+   "desc": "caravan of wagons circled for the night around a campfire on grassland",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "dim"
   },
   {
    "id": "dragonspear-castle",
@@ -331,7 +594,16 @@
    "place": "Dragonspear Castle",
    "w": 30,
    "h": 30,
-   "desc": "crumbling hilltop castle, broken walls, a cracked keep and siege debris"
+   "desc": "crumbling hilltop castle, broken walls, a cracked keep and siege debris",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "ruined",
+    "tense"
+   ],
+   "light": "bright"
   },
   {
    "id": "luskan-docks",
@@ -341,7 +613,15 @@
    "place": "Docks",
    "w": 30,
    "h": 20,
-   "desc": "grim pirate wharf, rotting piers, ships with dark sails and tall ruined spires behind"
+   "desc": "grim pirate wharf, rotting piers, ships with dark sails and tall ruined spires behind",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "coast",
+   "inout": "outdoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "dim"
   },
   {
    "id": "luskan-host-tower",
@@ -351,7 +631,16 @@
    "place": "Host Tower ruins",
    "w": 20,
    "h": 20,
-   "desc": "ruins of a huge tree-shaped tower, broken branches of stone and glowing debris"
+   "desc": "ruins of a huge tree-shaped tower, broken branches of stone and glowing debris",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "ruined",
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "icewind-ten-towns",
@@ -361,7 +650,15 @@
    "place": "Ten-Towns",
    "w": 30,
    "h": 20,
-   "desc": "wooden fishing town on a frozen lake shore, palisade, ice holes and fish racks"
+   "desc": "wooden fishing town on a frozen lake shore, palisade, ice holes and fish racks",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "icewind-bryn-shander",
@@ -371,7 +668,15 @@
    "place": "Bryn Shander",
    "w": 20,
    "h": 20,
-   "desc": "walled hill town in snow, a market of wooden stalls, braziers and a gate"
+   "desc": "walled hill town in snow, a market of wooden stalls, braziers and a gate",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "icewind-tundra",
@@ -381,7 +686,15 @@
    "place": "Tundra",
    "w": 30,
    "h": 20,
-   "desc": "endless snowy tundra, wind-carved ice, a few rocks and animal tracks"
+   "desc": "endless snowy tundra, wind-carved ice, a few rocks and animal tracks",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "icewind-glacier-cave",
@@ -391,7 +704,15 @@
    "place": "Reghed Glacier",
    "w": 20,
    "h": 20,
-   "desc": "blue ice cave with frozen pillars, a crevasse and something frozen in the wall"
+   "desc": "blue ice cave with frozen pillars, a crevasse and something frozen in the wall",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "cave & underground",
+   "inout": "indoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "icewind-frozen-ship",
@@ -401,7 +722,16 @@
    "place": "Sea of Moving Ice",
    "w": 20,
    "h": 20,
-   "desc": "old sailing ship trapped in pack ice, snow on the deck, ice floes"
+   "desc": "old sailing ship trapped in pack ice, snow on the deck, ice floes",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "ship & water",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie",
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "gauntlgrym-forge",
@@ -411,7 +741,15 @@
    "place": "Gauntlgrym",
    "w": 30,
    "h": 30,
-   "desc": "enormous dwarven forge hall around a fiery pit, statues of dwarves, chains and anvils"
+   "desc": "enormous dwarven forge hall around a fiery pit, statues of dwarves, chains and anvils",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "temple & castle",
+   "inout": "indoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "dim"
   },
   {
    "id": "mithral-hall",
@@ -421,7 +759,15 @@
    "place": "Mithral Hall",
    "w": 30,
    "h": 20,
-   "desc": "huge carved stone hall with pillars of dwarven kings, long tables and a throne"
+   "desc": "huge carved stone hall with pillars of dwarven kings, long tables and a throne",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "temple & castle",
+   "inout": "indoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "dim"
   },
   {
    "id": "menzoberranzan-street",
@@ -431,7 +777,15 @@
    "place": "Menzoberranzan",
    "w": 20,
    "h": 20,
-   "desc": "street of carved stalagmite houses lit by violet faerie light, spider web decorations"
+   "desc": "street of carved stalagmite houses lit by violet faerie light, spider web decorations",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "cave & underground",
+   "inout": "indoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "menzoberranzan-temple",
@@ -441,7 +795,15 @@
    "place": "Menzoberranzan",
    "w": 20,
    "h": 20,
-   "desc": "dark temple with a spider-shaped altar, purple flames, web-carved pillars"
+   "desc": "dark temple with a spider-shaped altar, purple flames, web-carved pillars",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "temple & castle",
+   "inout": "indoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dark"
   },
   {
    "id": "blingdenstone",
@@ -451,7 +813,15 @@
    "place": "Blingdenstone",
    "w": 20,
    "h": 20,
-   "desc": "cosy cavern town of round stone homes, mushroom gardens and gem lamps"
+   "desc": "cosy cavern town of round stone homes, mushroom gardens and gem lamps",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "cave & underground",
+   "inout": "indoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "dim"
   },
   {
    "id": "underdark-tunnels",
@@ -461,7 +831,15 @@
    "place": "Tunnels",
    "w": 20,
    "h": 20,
-   "desc": "winding cavern tunnels meeting at a glowing fungus grove and a dark pool"
+   "desc": "winding cavern tunnels meeting at a glowing fungus grove and a dark pool",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "cave & underground",
+   "inout": "indoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "underdark-lake",
@@ -471,7 +849,15 @@
    "place": "Darklake",
    "w": 30,
    "h": 20,
-   "desc": "shore of a vast dark underground lake, bioluminescent shallows, a boat landing"
+   "desc": "shore of a vast dark underground lake, bioluminescent shallows, a boat landing",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "cave & underground",
+   "inout": "indoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "silverymoon-bridge",
@@ -481,7 +867,15 @@
    "place": "Moonbridge",
    "w": 20,
    "h": 20,
-   "desc": "elegant city of white towers and trees, a glowing arched bridge over a river"
+   "desc": "elegant city of white towers and trees, a glowing arched bridge over a river",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "everlund-walls",
@@ -491,7 +885,15 @@
    "place": "Gate",
    "w": 20,
    "h": 20,
-   "desc": "strong city gatehouse with a road, guards' post and merchants waiting"
+   "desc": "strong city gatehouse with a road, guards' post and merchants waiting",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "high-forest-glade",
@@ -501,7 +903,16 @@
    "place": "Glade",
    "w": 20,
    "h": 20,
-   "desc": "huge old trees, sunbeams, ferns and a mossy elven ruin"
+   "desc": "huge old trees, sunbeams, ferns and a mossy elven ruin",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "wild",
+    "ruined"
+   ],
+   "light": "bright"
   },
   {
    "id": "kryptgarden-forest",
@@ -511,7 +922,15 @@
    "place": "Kryptgarden",
    "w": 20,
    "h": 20,
-   "desc": "dark tangled forest with a green-mist hollow and bones in the leaves"
+   "desc": "dark tangled forest with a green-mist hollow and bones in the leaves",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "red-larch-village",
@@ -521,7 +940,15 @@
    "place": "Red Larch",
    "w": 30,
    "h": 20,
-   "desc": "farming village with a mill, chapel, inn and fields"
+   "desc": "farming village with a mill, chapel, inn and fields",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "dessarin-river-barge",
@@ -531,7 +958,15 @@
    "place": "River",
    "w": 20,
    "h": 20,
-   "desc": "wide river with two barges side by side, reeds and a muddy bank"
+   "desc": "wide river with two barges side by side, reeds and a muddy bank",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "ship & water",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "longsaddle-ranch",
@@ -541,7 +976,15 @@
    "place": "Ranch",
    "w": 20,
    "h": 20,
-   "desc": "ranch with paddocks, a quirky manor with odd towers and a barn"
+   "desc": "ranch with paddocks, a quirky manor with odd towers and a barn",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "hellgate-keep-ruins",
@@ -551,7 +994,16 @@
    "place": "Hellgate Keep",
    "w": 30,
    "h": 30,
-   "desc": "blasted fortress ruins, charred stone, a red fissure and twisted trees"
+   "desc": "blasted fortress ruins, charred stone, a red fissure and twisted trees",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "ruined",
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "myth-drannor-ruins",
@@ -561,7 +1013,16 @@
    "place": "Myth Drannor",
    "w": 30,
    "h": 20,
-   "desc": "beautiful ruined elven city overgrown by forest, broken arches and statues"
+   "desc": "beautiful ruined elven city overgrown by forest, broken arches and statues",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "ruined",
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "shadowdale-tower",
@@ -571,7 +1032,15 @@
    "place": "Shadowdale",
    "w": 20,
    "h": 20,
-   "desc": "green village with a twisted old tower, an inn and a bridge"
+   "desc": "green village with a twisted old tower, an inn and a bridge",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "cormyr-suzail-harbour",
@@ -581,7 +1050,15 @@
    "place": "Suzail",
    "w": 30,
    "h": 20,
-   "desc": "clean royal harbour, purple banners, warships and a stone quay"
+   "desc": "clean royal harbour, purple banners, warships and a stone quay",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "coast",
+   "inout": "outdoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "cormyr-king-forest",
@@ -591,7 +1068,15 @@
    "place": "King's Forest",
    "w": 20,
    "h": 20,
-   "desc": "managed oak forest, hunting lodge, deer trail and a stream"
+   "desc": "managed oak forest, hunting lodge, deer trail and a stream",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "mulmaster-docks",
@@ -601,7 +1086,15 @@
    "place": "Mulmaster",
    "w": 20,
    "h": 20,
-   "desc": "steep stone harbour town with walls, docks and tall towers"
+   "desc": "steep stone harbour town with walls, docks and tall towers",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "coast",
+   "inout": "outdoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "bright"
   },
   {
    "id": "zhentil-keep-ruins",
@@ -611,7 +1104,16 @@
    "place": "Zhentil Keep",
    "w": 30,
    "h": 20,
-   "desc": "dark stone fortress ruins with spiked walls and a black citadel stump"
+   "desc": "dark stone fortress ruins with spiked walls and a black citadel stump",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "ruined",
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "elturel-cathedral",
@@ -621,7 +1123,15 @@
    "place": "Elturel",
    "w": 20,
    "h": 20,
-   "desc": "bright cathedral nave with pews, a golden altar and stained light"
+   "desc": "bright cathedral nave with pews, a golden altar and stained light",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "temple & castle",
+   "inout": "indoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "avernus-wasteland",
@@ -631,7 +1141,16 @@
    "place": "Wastes",
    "w": 30,
    "h": 20,
-   "desc": "red rocky hellscape, rivers of fire, bones and broken war machines"
+   "desc": "red rocky hellscape, rivers of fire, bones and broken war machines",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "planar & strange",
+   "inout": "outdoor",
+   "vibe": [
+    "wild",
+    "ruined"
+   ],
+   "light": "dim"
   },
   {
    "id": "avernus-war-camp",
@@ -641,7 +1160,15 @@
    "place": "Camp",
    "w": 20,
    "h": 20,
-   "desc": "camp of spiked iron tents, chains and fire pits on red earth"
+   "desc": "camp of spiked iron tents, chains and fire pits on red earth",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "planar & strange",
+   "inout": "outdoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "dim"
   },
   {
    "id": "chult-port-nyanzaru",
@@ -651,7 +1178,15 @@
    "place": "Port Nyanzaru",
    "w": 30,
    "h": 20,
-   "desc": "colourful jungle port, stepped houses, dinosaur pens, a busy market by the bay"
+   "desc": "colourful jungle port, stepped houses, dinosaur pens, a busy market by the bay",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "coast",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "chult-jungle-river",
@@ -661,7 +1196,15 @@
    "place": "Jungle",
    "w": 30,
    "h": 20,
-   "desc": "steamy jungle river with a canoe, giant leaves, vines and a crocodile bank"
+   "desc": "steamy jungle river with a canoe, giant leaves, vines and a crocodile bank",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "chult-ruined-temple",
@@ -671,7 +1214,16 @@
    "place": "Omu",
    "w": 20,
    "h": 20,
-   "desc": "crumbling stepped temple in a sinkhole, vine-covered shrines and statues"
+   "desc": "crumbling stepped temple in a sinkhole, vine-covered shrines and statues",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "ruined",
+    "eerie"
+   ],
+   "light": "bright"
   },
   {
    "id": "chult-camp-vengeance",
@@ -681,7 +1233,15 @@
    "place": "Fort",
    "w": 20,
    "h": 20,
-   "desc": "wooden palisade fort in a jungle clearing, muddy yard, watchtowers"
+   "desc": "wooden palisade fort in a jungle clearing, muddy yard, watchtowers",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "bright"
   },
   {
    "id": "calimport-bazaar",
@@ -691,7 +1251,15 @@
    "place": "Calimport",
    "w": 30,
    "h": 20,
-   "desc": "crowded sandstone bazaar, carpets, spice stalls, domes and awnings"
+   "desc": "crowded sandstone bazaar, carpets, spice stalls, domes and awnings",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "calimport-palace-garden",
@@ -701,7 +1269,15 @@
    "place": "Calimport",
    "w": 20,
    "h": 20,
-   "desc": "palace garden with tiled pools, palms, arches and silk pavilions"
+   "desc": "palace garden with tiled pools, palms, arches and silk pavilions",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "anauroch-desert-ruin",
@@ -711,7 +1287,15 @@
    "place": "Netheril ruins",
    "w": 30,
    "h": 20,
-   "desc": "ancient city ruins half-buried in desert sand, toppled floating-rock fragments"
+   "desc": "ancient city ruins half-buried in desert sand, toppled floating-rock fragments",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "ruined"
+   ],
+   "light": "bright"
   },
   {
    "id": "athkatla-street",
@@ -721,7 +1305,15 @@
    "place": "Athkatla",
    "w": 20,
    "h": 20,
-   "desc": "rich trading city street with banks, guild halls and a temple square"
+   "desc": "rich trading city street with banks, guild halls and a temple square",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "tethyr-vineyard",
@@ -731,7 +1323,15 @@
    "place": "Vineyard",
    "w": 20,
    "h": 20,
-   "desc": "terraced vineyard on a hill, stone farmhouse and a wine cellar door"
+   "desc": "terraced vineyard on a hill, stone farmhouse and a wine cellar door",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "thay-zulkir-tower",
@@ -741,7 +1341,16 @@
    "place": "Tower",
    "w": 20,
    "h": 20,
-   "desc": "dark red stone tower base on a volcanic plain, banners and undead guards' posts"
+   "desc": "dark red stone tower base on a volcanic plain, banners and undead guards' posts",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie",
+    "tense"
+   ],
+   "light": "dim"
   },
   {
    "id": "rashemen-forest",
@@ -751,7 +1360,15 @@
    "place": "Ashenwood",
    "w": 20,
    "h": 20,
-   "desc": "cold birch forest with carved spirit posts and a frozen stream"
+   "desc": "cold birch forest with carved spirit posts and a frozen stream",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "vaasa-castle",
@@ -761,7 +1378,15 @@
    "place": "Castle Perilous",
    "w": 30,
    "h": 20,
-   "desc": "black fortress on a frozen bog, crooked towers and ice mist"
+   "desc": "black fortress on a frozen bog, crooked towers and ice mist",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "westgate-night-market",
@@ -771,7 +1396,16 @@
    "place": "Market",
    "w": 20,
    "h": 20,
-   "desc": "dimly lit night market, lanterns, masked traders, alleyways"
+   "desc": "dimly lit night market, lanterns, masked traders, alleyways",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "tense",
+    "cozy/social"
+   ],
+   "light": "dim"
   },
   {
    "id": "sword-coast-lighthouse",
@@ -781,7 +1415,15 @@
    "place": "Lighthouse",
    "w": 20,
    "h": 20,
-   "desc": "rocky headland with a lighthouse, keeper's cottage and crashing waves"
+   "desc": "rocky headland with a lighthouse, keeper's cottage and crashing waves",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "coast",
+   "inout": "outdoor",
+   "vibe": [
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "sword-coast-smugglers-cove",
@@ -791,7 +1433,15 @@
    "place": "Cove",
    "w": 20,
    "h": 20,
-   "desc": "hidden sea cave with a beach, rowboats, crates and a tunnel up"
+   "desc": "hidden sea cave with a beach, rowboats, crates and a tunnel up",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "coast",
+   "inout": "both",
+   "vibe": [
+    "tense"
+   ],
+   "light": "dim"
   },
   {
    "id": "mere-of-dead-men",
@@ -801,7 +1451,15 @@
    "place": "Mere of Dead Men",
    "w": 30,
    "h": 20,
-   "desc": "foggy swamp with dead trees, a sunken ruin and a rotting boardwalk"
+   "desc": "foggy swamp with dead trees, a sunken ruin and a rotting boardwalk",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "misty-forest",
@@ -811,7 +1469,15 @@
    "place": "Misty Forest",
    "w": 20,
    "h": 20,
-   "desc": "fog-filled forest of tall pines, a ruined shrine and deer tracks"
+   "desc": "fog-filled forest of tall pines, a ruined shrine and deer tracks",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "greycloak-hills",
@@ -821,7 +1487,15 @@
    "place": "Graycloak Hills",
    "w": 30,
    "h": 20,
-   "desc": "grey rocky hills, a narrow pass and an old watch cairn"
+   "desc": "grey rocky hills, a narrow pass and an old watch cairn",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "evermoors",
@@ -831,7 +1505,16 @@
    "place": "Evermoors",
    "w": 30,
    "h": 20,
-   "desc": "bleak moor with heather, standing stones and troll tracks"
+   "desc": "bleak moor with heather, standing stones and troll tracks",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "wild",
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "sea-of-swords-wreck",
@@ -841,7 +1524,15 @@
    "place": "Reef",
    "w": 20,
    "h": 20,
-   "desc": "shipwreck on a reef at low tide, rock pools and scattered cargo"
+   "desc": "shipwreck on a reef at low tide, rock pools and scattered cargo",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "coast",
+   "inout": "outdoor",
+   "vibe": [
+    "ruined"
+   ],
+   "light": "bright"
   },
   {
    "id": "moonshae-stone-circle",
@@ -851,7 +1542,15 @@
    "place": "Moonwell",
    "w": 20,
    "h": 20,
-   "desc": "grassy island hill with a stone circle around a glowing pool"
+   "desc": "grassy island hill with a stone circle around a glowing pool",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "bright"
   },
   {
    "id": "dales-farmstead",
@@ -861,7 +1560,15 @@
    "place": "Farm",
    "w": 20,
    "h": 20,
-   "desc": "farmhouse with barn, pigsty and an orchard"
+   "desc": "farmhouse with barn, pigsty and an orchard",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "spine-of-the-world-pass",
@@ -871,7 +1578,15 @@
    "place": "Pass",
    "w": 30,
    "h": 20,
-   "desc": "snowy mountain pass with a narrow trail, cliffs and a rope bridge"
+   "desc": "snowy mountain pass with a narrow trail, cliffs and a rope bridge",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "hillsfar-arena",
@@ -881,7 +1596,16 @@
    "place": "Hillsfar",
    "w": 20,
    "h": 20,
-   "desc": "sand arena floor ringed by high walls, iron gates and a lord's box"
+   "desc": "sand arena floor ringed by high walls, iron gates and a lord's box",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "tense",
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "sembia-merchant-house",
@@ -891,7 +1615,15 @@
    "place": "Selgaunt",
    "w": 20,
    "h": 20,
-   "desc": "rich merchant hall with a counting room, vault door and garden"
+   "desc": "rich merchant hall with a counting room, vault door and garden",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "town & street",
+   "inout": "indoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "waterdeep-temple-district",
@@ -901,7 +1633,15 @@
    "place": "Temples",
    "w": 20,
    "h": 20,
-   "desc": "street of grand temples with steps, statues and pilgrims' stalls"
+   "desc": "street of grand temples with steps, statues and pilgrims' stalls",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "waterdeep-wizard-tower",
@@ -911,7 +1651,15 @@
    "place": "Tower",
    "w": 20,
    "h": 20,
-   "desc": "round tower floor with magic circles, bookshelves, a telescope and a balcony"
+   "desc": "round tower floor with magic circles, bookshelves, a telescope and a balcony",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "temple & castle",
+   "inout": "indoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "dim"
   },
   {
    "id": "yawning-portal-cellar",
@@ -921,7 +1669,15 @@
    "place": "Cellar",
    "w": 20,
    "h": 20,
-   "desc": "vaulted cellar with ale barrels, crates, a hidden door and a rat hole"
+   "desc": "vaulted cellar with ale barrels, crates, a hidden door and a rat hole",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "tavern & inn",
+   "inout": "indoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "dim"
   },
   {
    "id": "dwarven-mine-sword-mountains",
@@ -931,7 +1687,15 @@
    "place": "Mine",
    "w": 20,
    "h": 20,
-   "desc": "mine tunnels with cart rails, supports, ore veins and a lift shaft"
+   "desc": "mine tunnels with cart rails, supports, ore veins and a lift shaft",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "cave & underground",
+   "inout": "indoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "dark"
   },
   {
    "id": "lizardfolk-lair",
@@ -941,7 +1705,16 @@
    "place": "Lair",
    "w": 20,
    "h": 20,
-   "desc": "swamp island with mud huts, a totem and bone fences"
+   "desc": "swamp island with mud huts, a totem and bone fences",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "wild",
+    "tense"
+   ],
+   "light": "dim"
   },
   {
    "id": "orc-war-camp",
@@ -951,7 +1724,15 @@
    "place": "Camp",
    "w": 30,
    "h": 20,
-   "desc": "large war camp of hide tents, a drum stage, war totems and fire pits"
+   "desc": "large war camp of hide tents, a drum stage, war totems and fire pits",
+   "size": "large",
+   "world": "Faerûn",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "bright"
   },
   {
    "id": "gnoll-den",
@@ -961,7 +1742,16 @@
    "place": "Den",
    "w": 20,
    "h": 20,
-   "desc": "rocky ravine den with bone heaps, crude hide tents and a fire"
+   "desc": "rocky ravine den with bone heaps, crude hide tents and a fire",
+   "size": "standard",
+   "world": "Faerûn",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "wild",
+    "tense"
+   ],
+   "light": "dim"
   },
   {
    "id": "eberron-sharn-bridge",
@@ -971,7 +1761,16 @@
    "place": "Sharn",
    "w": 20,
    "h": 20,
-   "desc": "narrow bridge high between towering spires, wind, lanterns, a fall into clouds below"
+   "desc": "narrow bridge high between towering spires, wind, lanterns, a fall into clouds below",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "tense",
+    "grand"
+   ],
+   "light": "dim"
   },
   {
    "id": "eberron-lightning-rail",
@@ -981,7 +1780,15 @@
    "place": "Lightning Rail",
    "w": 30,
    "h": 10,
-   "desc": "long magical train on a rail of glowing stones, three carriages, open countryside"
+   "desc": "long magical train on a rail of glowing stones, three carriages, open countryside",
+   "size": "large",
+   "world": "other D&D worlds",
+   "env": "ship & water",
+   "inout": "outdoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "bright"
   },
   {
    "id": "eberron-airship-deck",
@@ -991,7 +1798,16 @@
    "place": "Airship",
    "w": 20,
    "h": 20,
-   "desc": "wooden airship deck ringed by a fiery elemental ring, crew stations and rigging"
+   "desc": "wooden airship deck ringed by a fiery elemental ring, crew stations and rigging",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "ship & water",
+   "inout": "outdoor",
+   "vibe": [
+    "tense",
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "eberron-mournland",
@@ -1001,7 +1817,16 @@
    "place": "Mournland",
    "w": 30,
    "h": 20,
-   "desc": "dead grey land under mist, fused bodies of stone soldiers, glass craters"
+   "desc": "dead grey land under mist, fused bodies of stone soldiers, glass craters",
+   "size": "large",
+   "world": "other D&D worlds",
+   "env": "planar & strange",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie",
+    "ruined"
+   ],
+   "light": "dim"
   },
   {
    "id": "eberron-construct-forge",
@@ -1011,7 +1836,15 @@
    "place": "Forge",
    "w": 20,
    "h": 20,
-   "desc": "workshop where clockwork soldiers are built, tables, cradles and molten channels"
+   "desc": "workshop where clockwork soldiers are built, tables, cradles and molten channels",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "town & street",
+   "inout": "indoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "dim"
   },
   {
    "id": "ravenloft-village",
@@ -1021,7 +1854,15 @@
    "place": "Village",
    "w": 30,
    "h": 20,
-   "desc": "grim misty village, boarded windows, crooked church and muddy street"
+   "desc": "grim misty village, boarded windows, crooked church and muddy street",
+   "size": "large",
+   "world": "other D&D worlds",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "ravenloft-castle-hall",
@@ -1031,7 +1872,16 @@
    "place": "Castle",
    "w": 20,
    "h": 20,
-   "desc": "grand gothic hall with an organ, red curtains, candelabras and cobwebs"
+   "desc": "grand gothic hall with an organ, red curtains, candelabras and cobwebs",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "temple & castle",
+   "inout": "indoor",
+   "vibe": [
+    "eerie",
+    "grand"
+   ],
+   "light": "dim"
   },
   {
    "id": "ravenloft-crypt",
@@ -1041,7 +1891,15 @@
    "place": "Crypt",
    "w": 20,
    "h": 20,
-   "desc": "crypt under a castle with coffins, stone saints and mist"
+   "desc": "crypt under a castle with coffins, stone saints and mist",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "dungeon & crypt",
+   "inout": "indoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dark"
   },
   {
    "id": "ravenloft-misty-road",
@@ -1051,7 +1909,16 @@
    "place": "Svalich Road",
    "w": 30,
    "h": 20,
-   "desc": "road through dark forest with thick fog, a gallows and wolves' eyes"
+   "desc": "road through dark forest with thick fog, a gallows and wolves' eyes",
+   "size": "large",
+   "world": "other D&D worlds",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie",
+    "tense"
+   ],
+   "light": "dim"
   },
   {
    "id": "ravenloft-windmill",
@@ -1061,7 +1928,15 @@
    "place": "Windmill",
    "w": 20,
    "h": 20,
-   "desc": "creaky windmill interior with sacks, a millstone and a sinister oven"
+   "desc": "creaky windmill interior with sacks, a millstone and a sinister oven",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "town & street",
+   "inout": "indoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "spelljammer-ship-deck",
@@ -1071,7 +1946,16 @@
    "place": "Ship",
    "w": 20,
    "h": 20,
-   "desc": "sailing ship deck floating in starry space, wings for sails, crew and stars all around"
+   "desc": "sailing ship deck floating in starry space, wings for sails, crew and stars all around",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "ship & water",
+   "inout": "outdoor",
+   "vibe": [
+    "grand",
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "spelljammer-asteroid-port",
@@ -1081,7 +1965,15 @@
    "place": "Rock of Bral",
    "w": 30,
    "h": 20,
-   "desc": "port town on an asteroid in space, docks with flying ships, stars and a nebula"
+   "desc": "port town on an asteroid in space, docks with flying ships, stars and a nebula",
+   "size": "large",
+   "world": "other D&D worlds",
+   "env": "planar & strange",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "dim"
   },
   {
    "id": "spelljammer-astral-sea",
@@ -1091,7 +1983,16 @@
    "place": "Astral",
    "w": 30,
    "h": 20,
-   "desc": "silver mist void with floating rocks and a dead god's stone hand"
+   "desc": "silver mist void with floating rocks and a dead god's stone hand",
+   "size": "large",
+   "world": "other D&D worlds",
+   "env": "planar & strange",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie",
+    "grand"
+   ],
+   "light": "dim"
   },
   {
    "id": "planescape-sigil-street",
@@ -1101,7 +2002,15 @@
    "place": "Sigil",
    "w": 20,
    "h": 20,
-   "desc": "cramped street of strange architecture, blades everywhere, doorways that glow as portals"
+   "desc": "cramped street of strange architecture, blades everywhere, doorways that glow as portals",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "planar & strange",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "planescape-hive",
@@ -1111,7 +2020,16 @@
    "place": "The Hive",
    "w": 20,
    "h": 20,
-   "desc": "grimy slum of leaning shacks and smoke"
+   "desc": "grimy slum of leaning shacks and smoke",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "planar & strange",
+   "inout": "outdoor",
+   "vibe": [
+    "ruined",
+    "tense"
+   ],
+   "light": "dim"
   },
   {
    "id": "dark-sun-arena",
@@ -1121,7 +2039,15 @@
    "place": "Tyr",
    "w": 20,
    "h": 20,
-   "desc": "sun-baked arena of red sand, bone barricades and a crumbling stone ring"
+   "desc": "sun-baked arena of red sand, bone barricades and a crumbling stone ring",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "bright"
   },
   {
    "id": "dark-sun-desert",
@@ -1131,7 +2057,15 @@
    "place": "Athas",
    "w": 30,
    "h": 20,
-   "desc": "harsh orange desert with obsidian rocks, bones and a dry riverbed"
+   "desc": "harsh orange desert with obsidian rocks, bones and a dry riverbed",
+   "size": "large",
+   "world": "other D&D worlds",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "dark-sun-oasis",
@@ -1141,7 +2075,15 @@
    "place": "Oasis",
    "w": 20,
    "h": 20,
-   "desc": "tiny oasis pool under a few palms, a merchant camp and dunes"
+   "desc": "tiny oasis pool under a few palms, a merchant camp and dunes",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "dragonlance-citadel",
@@ -1151,7 +2093,15 @@
    "place": "Citadel",
    "w": 20,
    "h": 20,
-   "desc": "fortress on a floating rock in the sky, clouds below"
+   "desc": "fortress on a floating rock in the sky, clouds below",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "dragonlance-tree-town",
@@ -1161,7 +2111,15 @@
    "place": "Solace",
    "w": 20,
    "h": 20,
-   "desc": "town built in giant tree branches, rope bridges and an inn in a trunk"
+   "desc": "town built in giant tree branches, rope bridges and an inn in a trunk",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "greyhawk-castle-ruins",
@@ -1171,7 +2129,15 @@
    "place": "Castle",
    "w": 30,
    "h": 20,
-   "desc": "ruined castle on a hill with a broken tower and dungeon entrances"
+   "desc": "ruined castle on a hill with a broken tower and dungeon entrances",
+   "size": "large",
+   "world": "other D&D worlds",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "ruined"
+   ],
+   "light": "bright"
   },
   {
    "id": "greyhawk-city-market",
@@ -1181,7 +2147,15 @@
    "place": "City",
    "w": 20,
    "h": 20,
-   "desc": "busy old market square, guild halls and a thieves' alley"
+   "desc": "busy old market square, guild halls and a thieves' alley",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "feywild-glade",
@@ -1191,7 +2165,15 @@
    "place": "Glade",
    "w": 20,
    "h": 20,
-   "desc": "impossibly vivid glade, giant flowers, glowing mushrooms and floating motes"
+   "desc": "impossibly vivid glade, giant flowers, glowing mushrooms and floating motes",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "planar & strange",
+   "inout": "outdoor",
+   "vibe": [
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "feywild-court",
@@ -1201,7 +2183,15 @@
    "place": "Court",
    "w": 20,
    "h": 20,
-   "desc": "throne of woven branches, petal carpets and lantern trees"
+   "desc": "throne of woven branches, petal carpets and lantern trees",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "planar & strange",
+   "inout": "outdoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "shadowfell-ruin",
@@ -1211,7 +2201,16 @@
    "place": "Ruin",
    "w": 20,
    "h": 20,
-   "desc": "colourless ruined town, grey fog, wilted trees and black water"
+   "desc": "colourless ruined town, grey fog, wilted trees and black water",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "planar & strange",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie",
+    "ruined"
+   ],
+   "light": "dim"
   },
   {
    "id": "nine-hells-throne",
@@ -1221,7 +2220,16 @@
    "place": "Throne",
    "w": 20,
    "h": 20,
-   "desc": "throne room of black iron, rivers of lava in channels, chains"
+   "desc": "throne room of black iron, rivers of lava in channels, chains",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "planar & strange",
+   "inout": "indoor",
+   "vibe": [
+    "grand",
+    "tense"
+   ],
+   "light": "dim"
   },
   {
    "id": "abyss-pit",
@@ -1231,7 +2239,16 @@
    "place": "Pit",
    "w": 20,
    "h": 20,
-   "desc": "chaotic pit of jagged rock, tentacles and pools of ichor"
+   "desc": "chaotic pit of jagged rock, tentacles and pools of ichor",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "planar & strange",
+   "inout": "outdoor",
+   "vibe": [
+    "wild",
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "elemental-fire-plane",
@@ -1241,7 +2258,15 @@
    "place": "Fire",
    "w": 20,
    "h": 20,
-   "desc": "islands of basalt in a sea of flame, brass bridges"
+   "desc": "islands of basalt in a sea of flame, brass bridges",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "planar & strange",
+   "inout": "outdoor",
+   "vibe": [
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "elemental-water-plane",
@@ -1251,7 +2276,15 @@
    "place": "Water",
    "w": 20,
    "h": 20,
-   "desc": "underwater coral city with air bubbles and kelp"
+   "desc": "underwater coral city with air bubbles and kelp",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "planar & strange",
+   "inout": "outdoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "dim"
   },
   {
    "id": "elemental-air-plane",
@@ -1261,7 +2294,15 @@
    "place": "Air",
    "w": 20,
    "h": 20,
-   "desc": "floating rocks and clouds in open sky, wind streaks"
+   "desc": "floating rocks and clouds in open sky, wind streaks",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "planar & strange",
+   "inout": "outdoor",
+   "vibe": [
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "elemental-earth-plane",
@@ -1271,7 +2312,15 @@
    "place": "Earth",
    "w": 20,
    "h": 20,
-   "desc": "tunnels in solid crystal-studded rock"
+   "desc": "tunnels in solid crystal-studded rock",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "planar & strange",
+   "inout": "indoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "celestial-mount",
@@ -1281,7 +2330,15 @@
    "place": "Mount",
    "w": 20,
    "h": 20,
-   "desc": "golden terraced mountain with white temples and light"
+   "desc": "golden terraced mountain with white temples and light",
+   "size": "standard",
+   "world": "other D&D worlds",
+   "env": "planar & strange",
+   "inout": "outdoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "tavern-generic",
@@ -1291,7 +2348,15 @@
    "place": "Tavern",
    "w": 20,
    "h": 20,
-   "desc": "cosy village tavern: bar, six round tables, fireplace, door south"
+   "desc": "cosy village tavern: bar, six round tables, fireplace, door south",
+   "size": "standard",
+   "world": "generic",
+   "env": "tavern & inn",
+   "inout": "indoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "dim"
   },
   {
    "id": "tavern-two-floor",
@@ -1301,7 +2366,15 @@
    "place": "Inn",
    "w": 20,
    "h": 20,
-   "desc": "inn with a common room and a corridor of guest rooms"
+   "desc": "inn with a common room and a corridor of guest rooms",
+   "size": "standard",
+   "world": "generic",
+   "env": "tavern & inn",
+   "inout": "indoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "dim"
   },
   {
    "id": "cave-generic",
@@ -1311,7 +2384,15 @@
    "place": "Cave",
    "w": 20,
    "h": 20,
-   "desc": "damp cave with a stream, rock pillars and narrow exits"
+   "desc": "damp cave with a stream, rock pillars and narrow exits",
+   "size": "standard",
+   "world": "generic",
+   "env": "cave & underground",
+   "inout": "indoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dark"
   },
   {
    "id": "forest-road",
@@ -1321,7 +2402,15 @@
    "place": "Road",
    "w": 20,
    "h": 20,
-   "desc": "dirt road through dense woods with a fallen log"
+   "desc": "dirt road through dense woods with a fallen log",
+   "size": "standard",
+   "world": "generic",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "bright"
   },
   {
    "id": "dungeon-room",
@@ -1331,7 +2420,15 @@
    "place": "Dungeon",
    "w": 20,
    "h": 20,
-   "desc": "stone dungeon room with four pillars, two doors and rubble"
+   "desc": "stone dungeon room with four pillars, two doors and rubble",
+   "size": "standard",
+   "world": "generic",
+   "env": "dungeon & crypt",
+   "inout": "indoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "dark"
   },
   {
    "id": "ship-deck-generic",
@@ -1341,7 +2438,15 @@
    "place": "Ship",
    "w": 20,
    "h": 20,
-   "desc": "sailing ship main deck, two masts, hatches and rails"
+   "desc": "sailing ship main deck, two masts, hatches and rails",
+   "size": "standard",
+   "world": "generic",
+   "env": "ship & water",
+   "inout": "outdoor",
+   "vibe": [
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "crypt-generic",
@@ -1351,7 +2456,15 @@
    "place": "Crypt",
    "w": 20,
    "h": 20,
-   "desc": "burial crypt with sarcophagi, niches and a central altar"
+   "desc": "burial crypt with sarcophagi, niches and a central altar",
+   "size": "standard",
+   "world": "generic",
+   "env": "dungeon & crypt",
+   "inout": "indoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dark"
   },
   {
    "id": "temple-ruins",
@@ -1361,7 +2474,15 @@
    "place": "Temple",
    "w": 20,
    "h": 20,
-   "desc": "ruined temple open to the sky, broken pillars, an altar"
+   "desc": "ruined temple open to the sky, broken pillars, an altar",
+   "size": "standard",
+   "world": "generic",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "ruined"
+   ],
+   "light": "bright"
   },
   {
    "id": "bandit-camp",
@@ -1371,7 +2492,15 @@
    "place": "Camp",
    "w": 20,
    "h": 20,
-   "desc": "camp in the woods with tents, a fire, loot crates and a lookout"
+   "desc": "camp in the woods with tents, a fire, loot crates and a lookout",
+   "size": "standard",
+   "world": "generic",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "bright"
   },
   {
    "id": "goblin-warren",
@@ -1381,7 +2510,15 @@
    "place": "Warren",
    "w": 20,
    "h": 20,
-   "desc": "tight cave warren with crude huts, a wolf pen and a boss chair"
+   "desc": "tight cave warren with crude huts, a wolf pen and a boss chair",
+   "size": "standard",
+   "world": "generic",
+   "env": "cave & underground",
+   "inout": "indoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "dark"
   },
   {
    "id": "dragon-lair",
@@ -1391,7 +2528,16 @@
    "place": "Lair",
    "w": 30,
    "h": 30,
-   "desc": "huge cavern with a hoard of gold, bones and a lava crack"
+   "desc": "huge cavern with a hoard of gold, bones and a lava crack",
+   "size": "large",
+   "world": "generic",
+   "env": "cave & underground",
+   "inout": "indoor",
+   "vibe": [
+    "grand",
+    "tense"
+   ],
+   "light": "dim"
   },
   {
    "id": "wizard-tower",
@@ -1401,7 +2547,15 @@
    "place": "Tower",
    "w": 20,
    "h": 20,
-   "desc": "round tower floor with arcane circle and bookshelves"
+   "desc": "round tower floor with arcane circle and bookshelves",
+   "size": "standard",
+   "world": "generic",
+   "env": "temple & castle",
+   "inout": "indoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "dim"
   },
   {
    "id": "castle-courtyard",
@@ -1411,7 +2565,15 @@
    "place": "Castle",
    "w": 20,
    "h": 20,
-   "desc": "castle courtyard with a well, stables and gatehouse"
+   "desc": "castle courtyard with a well, stables and gatehouse",
+   "size": "standard",
+   "world": "generic",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "throne-room",
@@ -1421,7 +2583,15 @@
    "place": "Castle",
    "w": 20,
    "h": 20,
-   "desc": "throne room with banners, pillars and a red carpet"
+   "desc": "throne room with banners, pillars and a red carpet",
+   "size": "standard",
+   "world": "generic",
+   "env": "temple & castle",
+   "inout": "indoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "prison-cells",
@@ -1431,7 +2601,15 @@
    "place": "Prison",
    "w": 20,
    "h": 20,
-   "desc": "corridor of cells, guard room and torture chamber"
+   "desc": "corridor of cells, guard room and torture chamber",
+   "size": "standard",
+   "world": "generic",
+   "env": "dungeon & crypt",
+   "inout": "indoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "dark"
   },
   {
    "id": "sewer",
@@ -1441,7 +2619,16 @@
    "place": "Sewer",
    "w": 20,
    "h": 20,
-   "desc": "sewer tunnels with water channels and walkways"
+   "desc": "sewer tunnels with water channels and walkways",
+   "size": "standard",
+   "world": "generic",
+   "env": "dungeon & crypt",
+   "inout": "indoor",
+   "vibe": [
+    "tense",
+    "eerie"
+   ],
+   "light": "dark"
   },
   {
    "id": "mine",
@@ -1451,7 +2638,15 @@
    "place": "Mine",
    "w": 20,
    "h": 20,
-   "desc": "mine shafts with rails, carts and supports"
+   "desc": "mine shafts with rails, carts and supports",
+   "size": "standard",
+   "world": "generic",
+   "env": "cave & underground",
+   "inout": "indoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "dark"
   },
   {
    "id": "graveyard",
@@ -1461,7 +2656,15 @@
    "place": "Cemetery",
    "w": 20,
    "h": 20,
-   "desc": "foggy graveyard with headstones, a chapel and open graves"
+   "desc": "foggy graveyard with headstones, a chapel and open graves",
+   "size": "standard",
+   "world": "generic",
+   "env": "dungeon & crypt",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "farm",
@@ -1471,7 +2674,15 @@
    "place": "Farm",
    "w": 20,
    "h": 20,
-   "desc": "farmhouse, barn, fields and fences"
+   "desc": "farmhouse, barn, fields and fences",
+   "size": "standard",
+   "world": "generic",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "village-square",
@@ -1481,7 +2692,15 @@
    "place": "Village",
    "w": 20,
    "h": 20,
-   "desc": "village square with a well, shops and a notice board"
+   "desc": "village square with a well, shops and a notice board",
+   "size": "standard",
+   "world": "generic",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "city-street",
@@ -1491,7 +2710,15 @@
    "place": "City",
    "w": 20,
    "h": 20,
-   "desc": "cobbled street with shops and an alley"
+   "desc": "cobbled street with shops and an alley",
+   "size": "standard",
+   "world": "generic",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "docks",
@@ -1501,7 +2728,15 @@
    "place": "Harbour",
    "w": 20,
    "h": 20,
-   "desc": "wooden docks with a ship moored, crates and cranes"
+   "desc": "wooden docks with a ship moored, crates and cranes",
+   "size": "standard",
+   "world": "generic",
+   "env": "coast",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "bridge-ravine",
@@ -1511,7 +2746,16 @@
    "place": "Bridge",
    "w": 20,
    "h": 20,
-   "desc": "rope bridge over a deep ravine with cliffs"
+   "desc": "rope bridge over a deep ravine with cliffs",
+   "size": "standard",
+   "world": "generic",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "tense",
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "river-crossing",
@@ -1521,7 +2765,15 @@
    "place": "River",
    "w": 20,
    "h": 20,
-   "desc": "shallow ford across a river with stones and trees"
+   "desc": "shallow ford across a river with stones and trees",
+   "size": "standard",
+   "world": "generic",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "mountain-pass",
@@ -1531,7 +2783,15 @@
    "place": "Mountains",
    "w": 20,
    "h": 20,
-   "desc": "rocky mountain pass with boulders and a cliff"
+   "desc": "rocky mountain pass with boulders and a cliff",
+   "size": "standard",
+   "world": "generic",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "desert-ruins",
@@ -1541,7 +2801,15 @@
    "place": "Desert",
    "w": 20,
    "h": 20,
-   "desc": "sandstone ruins half-buried in dunes"
+   "desc": "sandstone ruins half-buried in dunes",
+   "size": "standard",
+   "world": "generic",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "ruined"
+   ],
+   "light": "bright"
   },
   {
    "id": "swamp",
@@ -1551,7 +2819,15 @@
    "place": "Swamp",
    "w": 20,
    "h": 20,
-   "desc": "murky swamp with a boardwalk and dead trees"
+   "desc": "murky swamp with a boardwalk and dead trees",
+   "size": "standard",
+   "world": "generic",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "snowy-forest",
@@ -1561,7 +2837,15 @@
    "place": "Forest",
    "w": 20,
    "h": 20,
-   "desc": "snowy pine forest with a frozen pond"
+   "desc": "snowy pine forest with a frozen pond",
+   "size": "standard",
+   "world": "generic",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "beach",
@@ -1571,7 +2855,15 @@
    "place": "Coast",
    "w": 20,
    "h": 20,
-   "desc": "sandy beach with rocks, palms and a rowboat"
+   "desc": "sandy beach with rocks, palms and a rowboat",
+   "size": "standard",
+   "world": "generic",
+   "env": "coast",
+   "inout": "outdoor",
+   "vibe": [
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "jungle-clearing",
@@ -1581,7 +2873,16 @@
    "place": "Jungle",
    "w": 20,
    "h": 20,
-   "desc": "jungle clearing with ruins and vines"
+   "desc": "jungle clearing with ruins and vines",
+   "size": "standard",
+   "world": "generic",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "wild",
+    "ruined"
+   ],
+   "light": "bright"
   },
   {
    "id": "volcano-rim",
@@ -1591,7 +2892,16 @@
    "place": "Volcano",
    "w": 20,
    "h": 20,
-   "desc": "volcanic rock with lava rivers and a smoking vent"
+   "desc": "volcanic rock with lava rivers and a smoking vent",
+   "size": "standard",
+   "world": "generic",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "wild",
+    "tense"
+   ],
+   "light": "dim"
   },
   {
    "id": "library",
@@ -1601,7 +2911,15 @@
    "place": "Library",
    "w": 20,
    "h": 20,
-   "desc": "grand library with shelves, reading tables and a gallery"
+   "desc": "grand library with shelves, reading tables and a gallery",
+   "size": "standard",
+   "world": "generic",
+   "env": "temple & castle",
+   "inout": "indoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "dim"
   },
   {
    "id": "manor-house",
@@ -1611,7 +2929,15 @@
    "place": "Manor",
    "w": 20,
    "h": 20,
-   "desc": "haunted manor ground floor, dusty furniture and a grand staircase"
+   "desc": "haunted manor ground floor, dusty furniture and a grand staircase",
+   "size": "standard",
+   "world": "generic",
+   "env": "town & street",
+   "inout": "indoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "alchemist-shop",
@@ -1621,7 +2947,15 @@
    "place": "Shop",
    "w": 20,
    "h": 20,
-   "desc": "shop with shelves of potions, a counter and a back lab"
+   "desc": "shop with shelves of potions, a counter and a back lab",
+   "size": "standard",
+   "world": "generic",
+   "env": "town & street",
+   "inout": "indoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "dim"
   },
   {
    "id": "blacksmith",
@@ -1631,7 +2965,15 @@
    "place": "Forge",
    "w": 20,
    "h": 20,
-   "desc": "smithy with forge, anvil and weapon racks"
+   "desc": "smithy with forge, anvil and weapon racks",
+   "size": "standard",
+   "world": "generic",
+   "env": "town & street",
+   "inout": "indoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "dim"
   },
   {
    "id": "market",
@@ -1641,7 +2983,15 @@
    "place": "Market",
    "w": 20,
    "h": 20,
-   "desc": "open market with stalls and carts"
+   "desc": "open market with stalls and carts",
+   "size": "standard",
+   "world": "generic",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "arena",
@@ -1651,7 +3001,15 @@
    "place": "Arena",
    "w": 20,
    "h": 20,
-   "desc": "round sand arena with gates and tiered stone stands"
+   "desc": "round sand arena with gates and tiered stone stands",
+   "size": "standard",
+   "world": "generic",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "bright"
   },
   {
    "id": "stone-circle-hill",
@@ -1661,7 +3019,15 @@
    "place": "Hill",
    "w": 20,
    "h": 20,
-   "desc": "hilltop circle of standing stones at dusk"
+   "desc": "hilltop circle of standing stones at dusk",
+   "size": "standard",
+   "world": "generic",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "watchtower",
@@ -1671,7 +3037,16 @@
    "place": "Tower",
    "w": 20,
    "h": 20,
-   "desc": "ruined watchtower on a hill with a palisade"
+   "desc": "ruined watchtower on a hill with a palisade",
+   "size": "standard",
+   "world": "generic",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "ruined",
+    "tense"
+   ],
+   "light": "bright"
   },
   {
    "id": "elven-ruins",
@@ -1681,7 +3056,16 @@
    "place": "Ruins",
    "w": 20,
    "h": 20,
-   "desc": "graceful elven ruins overgrown with silver trees"
+   "desc": "graceful elven ruins overgrown with silver trees",
+   "size": "standard",
+   "world": "generic",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "ruined",
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "scifi-cantina",
@@ -1691,7 +3075,15 @@
    "place": "Spaceport",
    "w": 20,
    "h": 20,
-   "desc": "dim desert-planet bar, round booths, a long bar, holographic lights and low tables"
+   "desc": "dim desert-planet bar, round booths, a long bar, holographic lights and low tables",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "tavern & inn",
+   "inout": "indoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "dim"
   },
   {
    "id": "scifi-desert-spaceport",
@@ -1701,7 +3093,15 @@
    "place": "Spaceport",
    "w": 30,
    "h": 20,
-   "desc": "sandy domed buildings, a landing bay with a small freighter, water tanks and solar collectors"
+   "desc": "sandy domed buildings, a landing bay with a small freighter, water tanks and solar collectors",
+   "size": "large",
+   "world": "beyond fantasy",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "scifi-starship-bridge",
@@ -1711,7 +3111,15 @@
    "place": "Starship",
    "w": 20,
    "h": 20,
-   "desc": "curved command deck with consoles, captain's chair and a big viewscreen"
+   "desc": "curved command deck with consoles, captain's chair and a big viewscreen",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "ship & water",
+   "inout": "indoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "scifi-starship-corridor",
@@ -1721,7 +3129,15 @@
    "place": "Starship",
    "w": 20,
    "h": 20,
-   "desc": "white and grey corridors, blast doors, a reactor room and an airlock"
+   "desc": "white and grey corridors, blast doors, a reactor room and an airlock",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "ship & water",
+   "inout": "indoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "dim"
   },
   {
    "id": "scifi-hangar",
@@ -1731,7 +3147,15 @@
    "place": "Station",
    "w": 30,
    "h": 20,
-   "desc": "huge hangar with parked fighters, cargo lifts and a force-field opening to space"
+   "desc": "huge hangar with parked fighters, cargo lifts and a force-field opening to space",
+   "size": "large",
+   "world": "beyond fantasy",
+   "env": "ship & water",
+   "inout": "indoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "scifi-asteroid-mine",
@@ -1741,7 +3165,15 @@
    "place": "Belt",
    "w": 20,
    "h": 20,
-   "desc": "cramped hard sci-fi station inside a rock, low gravity handholds, pipes, ore processing"
+   "desc": "cramped hard sci-fi station inside a rock, low gravity handholds, pipes, ore processing",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "cave & underground",
+   "inout": "indoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "dim"
   },
   {
    "id": "scifi-ice-planet-base",
@@ -1751,7 +3183,15 @@
    "place": "Outpost",
    "w": 30,
    "h": 20,
-   "desc": "snowy research outpost of prefab domes, a radar mast, snow trenches and vehicle tracks"
+   "desc": "snowy research outpost of prefab domes, a radar mast, snow trenches and vehicle tracks",
+   "size": "large",
+   "world": "beyond fantasy",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "scifi-jungle-temple",
@@ -1761,7 +3201,15 @@
    "place": "Moon",
    "w": 20,
    "h": 20,
-   "desc": "stepped stone temple in a jungle with a landing pad"
+   "desc": "stepped stone temple in a jungle with a landing pad",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "scifi-city-rooftops",
@@ -1771,7 +3219,15 @@
    "place": "Megacity",
    "w": 20,
    "h": 20,
-   "desc": "rain-soaked rooftops with neon signs without text, vents and a hover-car pad"
+   "desc": "rain-soaked rooftops with neon signs without text, vents and a hover-car pad",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "dark"
   },
   {
    "id": "scifi-derelict",
@@ -1781,7 +3237,16 @@
    "place": "Derelict",
    "w": 20,
    "h": 20,
-   "desc": "dark abandoned ship, flickering lights, broken bulkheads and slime"
+   "desc": "dark abandoned ship, flickering lights, broken bulkheads and slime",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "ship & water",
+   "inout": "indoor",
+   "vibe": [
+    "eerie",
+    "ruined"
+   ],
+   "light": "dark"
   },
   {
    "id": "scifi-mars-colony",
@@ -1791,7 +3256,15 @@
    "place": "Colony",
    "w": 30,
    "h": 20,
-   "desc": "red dusty colony domes, rovers, solar arrays and greenhouses"
+   "desc": "red dusty colony domes, rovers, solar arrays and greenhouses",
+   "size": "large",
+   "world": "beyond fantasy",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "scifi-solarpunk-city",
@@ -1801,7 +3274,15 @@
    "place": "Eco city",
    "w": 20,
    "h": 20,
-   "desc": "green city plaza with vertical gardens, solar canopies, trams and water channels"
+   "desc": "green city plaza with vertical gardens, solar canopies, trams and water channels",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "scifi-cyberpunk-alley",
@@ -1811,7 +3292,15 @@
    "place": "Megacity",
    "w": 20,
    "h": 20,
-   "desc": "narrow rainy alley with cables, vending machines and steam"
+   "desc": "narrow rainy alley with cables, vending machines and steam",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "dark"
   },
   {
    "id": "scifi-space-station-ring",
@@ -1821,7 +3310,15 @@
    "place": "Station",
    "w": 30,
    "h": 20,
-   "desc": "curved station ring section with shops, windows to stars and walkways"
+   "desc": "curved station ring section with shops, windows to stars and walkways",
+   "size": "large",
+   "world": "beyond fantasy",
+   "env": "town & street",
+   "inout": "indoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "scifi-alien-hive",
@@ -1831,7 +3328,15 @@
    "place": "Hive",
    "w": 20,
    "h": 20,
-   "desc": "organic resin tunnels with eggs and pulsing walls"
+   "desc": "organic resin tunnels with eggs and pulsing walls",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "cave & underground",
+   "inout": "indoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dark"
   },
   {
    "id": "epic-elven-city",
@@ -1841,7 +3346,15 @@
    "place": "Elven city",
    "w": 20,
    "h": 20,
-   "desc": "graceful terraced garden city on a forested lakeshore, pale stone arches and flowering trees"
+   "desc": "graceful terraced garden city on a forested lakeshore, pale stone arches and flowering trees",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "epic-dwarven-halls",
@@ -1851,7 +3364,15 @@
    "place": "Dwarf kingdom",
    "w": 30,
    "h": 20,
-   "desc": "colossal dwarven hall with carved pillars, glowing forge channels and a mine lift"
+   "desc": "colossal dwarven hall with carved pillars, glowing forge channels and a mine lift",
+   "size": "large",
+   "world": "beyond fantasy",
+   "env": "temple & castle",
+   "inout": "indoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "dim"
   },
   {
    "id": "epic-halfling-village",
@@ -1861,7 +3382,15 @@
    "place": "Village",
    "w": 20,
    "h": 20,
-   "desc": "village of small thatched cottages with vegetable gardens, a duck pond and a market lane"
+   "desc": "village of small thatched cottages with vegetable gardens, a duck pond and a market lane",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "epic-fortress-city",
@@ -1871,7 +3400,15 @@
    "place": "Citadel",
    "w": 20,
    "h": 20,
-   "desc": "tiered stone fortress city level with a great gate, ramparts and a garden courtyard"
+   "desc": "tiered stone fortress city level with a great gate, ramparts and a garden courtyard",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "epic-obsidian-fortress",
@@ -1881,7 +3418,16 @@
    "place": "Dark land",
    "w": 30,
    "h": 20,
-   "desc": "volcanic plain before a ruined obsidian fortress gate, an army camp of black tents"
+   "desc": "volcanic plain before a ruined obsidian fortress gate, an army camp of black tents",
+   "size": "large",
+   "world": "beyond fantasy",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "tense",
+    "ruined"
+   ],
+   "light": "dim"
   },
   {
    "id": "epic-ancient-forest",
@@ -1891,7 +3437,16 @@
    "place": "Forest",
    "w": 20,
    "h": 20,
-   "desc": "ancient overgrown forest of huge mossy trees and giant root bridges"
+   "desc": "ancient overgrown forest of huge mossy trees and giant root bridges",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "grand",
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "grim-border-wall",
@@ -1901,7 +3456,15 @@
    "place": "Border",
    "w": 30,
    "h": 10,
-   "desc": "top of a long stone border wall in snow, wooden hoardings, braziers and a stair tower"
+   "desc": "top of a long stone border wall in snow, wooden hoardings, braziers and a stair tower",
+   "size": "large",
+   "world": "beyond fantasy",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "dim"
   },
   {
    "id": "grim-castle-feast",
@@ -1911,7 +3474,15 @@
    "place": "Hall",
    "w": 20,
    "h": 20,
-   "desc": "stone hall of a northern castle, long tables, banners and a hearth"
+   "desc": "stone hall of a northern castle, long tables, banners and a hearth",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "temple & castle",
+   "inout": "indoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "dim"
   },
   {
    "id": "grim-throne-hall",
@@ -1921,7 +3492,15 @@
    "place": "Capital",
    "w": 20,
    "h": 20,
-   "desc": "cold stone throne room with a heavy dark stone throne, pillars and tall windows"
+   "desc": "cold stone throne room with a heavy dark stone throne, pillars and tall windows",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "temple & castle",
+   "inout": "indoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "dim"
   },
   {
    "id": "grim-dragon-island",
@@ -1931,7 +3510,16 @@
    "place": "Island",
    "w": 30,
    "h": 20,
-   "desc": "volcanic island castle of black stone on sea cliffs"
+   "desc": "volcanic island castle of black stone on sea cliffs",
+   "size": "large",
+   "world": "beyond fantasy",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "grand",
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "grim-raider-camp",
@@ -1941,7 +3529,15 @@
    "place": "Far north",
    "w": 20,
    "h": 20,
-   "desc": "camp of hide tents in snow, mammoth bones and fires"
+   "desc": "camp of hide tents in snow, mammoth bones and fires",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "bright"
   },
   {
    "id": "grim-river-ambush",
@@ -1951,7 +3547,16 @@
    "place": "Riverlands",
    "w": 20,
    "h": 20,
-   "desc": "muddy river ford with a burned mill and a broken bridge"
+   "desc": "muddy river ford with a burned mill and a broken bridge",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "forest & wilds",
+   "inout": "outdoor",
+   "vibe": [
+    "tense",
+    "ruined"
+   ],
+   "light": "bright"
   },
   {
    "id": "pirate-tropical-port",
@@ -1961,7 +3566,15 @@
    "place": "Port",
    "w": 30,
    "h": 20,
-   "desc": "tropical port town, stilt houses, palms, a fort on a hill and pirate ships"
+   "desc": "tropical port town, stilt houses, palms, a fort on a hill and pirate ships",
+   "size": "large",
+   "world": "beyond fantasy",
+   "env": "coast",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "pirate-island-treasure",
@@ -1971,7 +3584,15 @@
    "place": "Island",
    "w": 30,
    "h": 20,
-   "desc": "small island with a beach, palm trees, a skull rock and a dig site"
+   "desc": "small island with a beach, palm trees, a skull rock and a dig site",
+   "size": "large",
+   "world": "beyond fantasy",
+   "env": "coast",
+   "inout": "outdoor",
+   "vibe": [
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "pirate-ghost-ship",
@@ -1981,7 +3602,15 @@
    "place": "Ship",
    "w": 20,
    "h": 20,
-   "desc": "ruined ship deck with seaweed, green ghostly light and barnacles"
+   "desc": "ruined ship deck with seaweed, green ghostly light and barnacles",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "ship & water",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dark"
   },
   {
    "id": "pirate-sea-battle",
@@ -1991,7 +3620,15 @@
    "place": "Sea",
    "w": 30,
    "h": 20,
-   "desc": "two sailing ships side by side with boarding ropes and planks"
+   "desc": "two sailing ships side by side with boarding ropes and planks",
+   "size": "large",
+   "world": "beyond fantasy",
+   "env": "ship & water",
+   "inout": "outdoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "bright"
   },
   {
    "id": "pirate-cave-treasure",
@@ -2001,7 +3638,15 @@
    "place": "Cave",
    "w": 20,
    "h": 20,
-   "desc": "sea cave with a hoard of chests and gold, skeletons and tide water"
+   "desc": "sea cave with a hoard of chests and gold, skeletons and tide water",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "cave & underground",
+   "inout": "indoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "pirate-tavern",
@@ -2011,7 +3656,15 @@
    "place": "Tavern",
    "w": 20,
    "h": 20,
-   "desc": "rowdy harbour tavern with nets, rum barrels and broken chairs"
+   "desc": "rowdy harbour tavern with nets, rum barrels and broken chairs",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "tavern & inn",
+   "inout": "indoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "dim"
   },
   {
    "id": "steampunk-airdock",
@@ -2021,7 +3674,15 @@
    "place": "City",
    "w": 20,
    "h": 20,
-   "desc": "brass and brick airship dock with mooring masts and cargo"
+   "desc": "brass and brick airship dock with mooring masts and cargo",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "steampunk-factory",
@@ -2031,7 +3692,15 @@
    "place": "Factory",
    "w": 20,
    "h": 20,
-   "desc": "factory floor with gears, conveyor belts and furnaces"
+   "desc": "factory floor with gears, conveyor belts and furnaces",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "town & street",
+   "inout": "indoor",
+   "vibe": [
+    "tense"
+   ],
+   "light": "dim"
   },
   {
    "id": "steampunk-train",
@@ -2041,7 +3710,15 @@
    "place": "Train",
    "w": 30,
    "h": 10,
-   "desc": "steam train carriages with luggage and a coal tender"
+   "desc": "steam train carriages with luggage and a coal tender",
+   "size": "large",
+   "world": "beyond fantasy",
+   "env": "ship & water",
+   "inout": "both",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "wild-west-town",
@@ -2051,7 +3728,15 @@
    "place": "Town",
    "w": 30,
    "h": 20,
-   "desc": "dusty main street with saloon, sheriff's office and hitching posts"
+   "desc": "dusty main street with saloon, sheriff's office and hitching posts",
+   "size": "large",
+   "world": "beyond fantasy",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "wild-west-saloon",
@@ -2061,7 +3746,15 @@
    "place": "Saloon",
    "w": 20,
    "h": 20,
-   "desc": "saloon with bar, piano, card tables and swinging doors"
+   "desc": "saloon with bar, piano, card tables and swinging doors",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "tavern & inn",
+   "inout": "indoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "dim"
   },
   {
    "id": "gothic-victorian-street",
@@ -2071,7 +3764,15 @@
    "place": "City",
    "w": 20,
    "h": 20,
-   "desc": "foggy cobbled street with gas lamps and a carriage"
+   "desc": "foggy cobbled street with gas lamps and a carriage",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dim"
   },
   {
    "id": "gothic-asylum",
@@ -2081,7 +3782,15 @@
    "place": "Asylum",
    "w": 20,
    "h": 20,
-   "desc": "crumbling asylum corridor with iron beds and broken doors"
+   "desc": "crumbling asylum corridor with iron beds and broken doors",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "dungeon & crypt",
+   "inout": "indoor",
+   "vibe": [
+    "eerie"
+   ],
+   "light": "dark"
   },
   {
    "id": "modern-subway",
@@ -2091,7 +3800,16 @@
    "place": "Underground",
    "w": 20,
    "h": 20,
-   "desc": "dark subway station, tracks, pillars and tiles"
+   "desc": "dark subway station, tracks, pillars and tiles",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "cave & underground",
+   "inout": "indoor",
+   "vibe": [
+    "tense",
+    "eerie"
+   ],
+   "light": "dark"
   },
   {
    "id": "modern-forest-cabin",
@@ -2101,7 +3819,15 @@
    "place": "Cabin",
    "w": 20,
    "h": 20,
-   "desc": "wooden cabin in a forest with a porch and a lake"
+   "desc": "wooden cabin in a forest with a porch and a lake",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "forest & wilds",
+   "inout": "both",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "eastern-temple",
@@ -2111,7 +3837,15 @@
    "place": "Monastery",
    "w": 20,
    "h": 20,
-   "desc": "cliff-side monastery with curved roofs, courtyards and cherry trees"
+   "desc": "cliff-side monastery with curved roofs, courtyards and cherry trees",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "eastern-castle",
@@ -2121,7 +3855,15 @@
    "place": "Castle",
    "w": 20,
    "h": 20,
-   "desc": "stone and wood castle keep with walls and gardens"
+   "desc": "stone and wood castle keep with walls and gardens",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "temple & castle",
+   "inout": "outdoor",
+   "vibe": [
+    "grand"
+   ],
+   "light": "bright"
   },
   {
    "id": "eastern-village",
@@ -2131,7 +3873,15 @@
    "place": "Village",
    "w": 20,
    "h": 20,
-   "desc": "village on rice terraces with wooden houses"
+   "desc": "village on rice terraces with wooden houses",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "town & street",
+   "inout": "outdoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "bright"
   },
   {
    "id": "nordic-longhall",
@@ -2141,7 +3891,15 @@
    "place": "Hall",
    "w": 20,
    "h": 20,
-   "desc": "timber longhall with a central fire and shields on the walls"
+   "desc": "timber longhall with a central fire and shields on the walls",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "tavern & inn",
+   "inout": "indoor",
+   "vibe": [
+    "cozy/social"
+   ],
+   "light": "dim"
   },
   {
    "id": "nordic-fjord",
@@ -2151,7 +3909,15 @@
    "place": "Fjord",
    "w": 30,
    "h": 20,
-   "desc": "longships beached in a fjord, cliffs and a village"
+   "desc": "longships beached in a fjord, cliffs and a village",
+   "size": "large",
+   "world": "beyond fantasy",
+   "env": "coast",
+   "inout": "outdoor",
+   "vibe": [
+    "wild"
+   ],
+   "light": "bright"
   },
   {
    "id": "desert-pyramid",
@@ -2161,7 +3927,16 @@
    "place": "Pyramid",
    "w": 20,
    "h": 20,
-   "desc": "pyramid chambers with sarcophagus, hieroglyph-like carvings and traps"
+   "desc": "pyramid chambers with sarcophagus, hieroglyph-like carvings and traps",
+   "size": "standard",
+   "world": "beyond fantasy",
+   "env": "dungeon & crypt",
+   "inout": "indoor",
+   "vibe": [
+    "tense",
+    "eerie"
+   ],
+   "light": "dark"
   }
  ]
 }
