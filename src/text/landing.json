@@ -1,12 +1,13 @@
 {
   "_about": "The public front page (dungeontracker.com): headline, party pictures, features, dice, “How it works” and the try-out window. Words in {curly brackets} are filled in by the app: keep them exactly as they are. Saving here updates the test site (staging.dungeontracker.com) after the checks pass.",
   "hero": {
+    "eyebrow": "Free & Open-Source",
     "title": "Your D&D Beyond character, on a mobile-first sheet.",
-    "lede": "No setup, no password, no extension: paste your D&D Beyond link and play.",
-    "perk1": "Tap any rule, spell or feature for a quick explanation.",
-    "perk2": "See which dice to roll at the table, or roll the built-in 3D dice.",
-    "perk3": "Find strong combos between your abilities.",
-    "perk4": "Track HP, spell slots and class uses as you play.",
+    "lede": "Everything you need at the table:",
+    "perk1": "Track HP, spell slots and class uses as you play.",
+    "perk2": "Tap any action, spell, item or feat for a quick explanation.",
+    "perk3": "Built-in 3D dice with live party sharing.",
+    "perk4": "DM Tools and Map Mode (VTT) included.",
     "proof": "Works with any public D&D Beyond character (both 2024 and 2014 rules)",
     "risk": "Free, no password needed. Nothing changes on D&D Beyond.",
     "tryAsk": "Want to look around first?",

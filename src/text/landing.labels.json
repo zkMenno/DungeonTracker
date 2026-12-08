@@ -5,14 +5,15 @@
       "Top of the page",
       "The headline, the list and the buttons at the top."
     ],
+    "eyebrow": "Top: small line under the headline",
     "title": "Top: the big headline",
-    "lede": "Top: the line under the headline",
+    "lede": "Top: the line above the list",
     "perk1": "Top: list, first point",
     "perk2": "Top: list, second point",
     "perk3": "Top: list, third point",
     "perk4": "Top: list, fourth point",
     "proof": [
-      "Top: the short line above the big gold button",
+      "Top: the short line under the big gold button",
       "Keep it true: no numbers or quotes we can’t back up."
     ],
     "risk": [
