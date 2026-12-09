@@ -188,7 +188,12 @@
     "noDoor": "That door isn’t there any more.",
     "wallsFull": "A map holds at most 400 walls and 40 lights.",
     "tlightNotYours": "You can light your own character’s token. Ask the DM for the others.",
-    "focusHidden": "Show this map to players first, then bring the table to it."
+    "focusHidden": "Show this map to players first, then bring the table to it.",
+    "cardGone": "That card isn’t on the map any more. Reload the map.",
+    "cardFull": "This map has 40 cards already. Remove one first.",
+    "cardLong": "A card note fits 2,000 characters. Shorten it a little.",
+    "cardEmpty": "Write something on the note first.",
+    "cardBad": "That card can’t go there. Reload the map and try again."
   },
   "boardLink": {
     "wrongCode": "That code doesn’t open a map. Check the 8 letters on the screen that showed it.",
