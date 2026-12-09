@@ -2075,6 +2075,8 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 .splist .spell.fav + .spell.fav,.splist .spell.fav + .spell{margin-top:6px}
 .spfavlist{gap:6px}
 .combo.fav{border-color:var(--brass);background:linear-gradient(90deg,var(--brass-soft),var(--surface) 70%)}
+/* the Gear tab's first card (Custom items, Key items to come, #803) stands out like the favourites (Menno, 9 Dec) */
+.card.gearcustom{border-color:var(--brass);background:linear-gradient(160deg,var(--brass-soft),var(--surface) 55%)}
 .cbfavlist > .combo{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .dragmode .combo.dragging{border-color:var(--sea);background:linear-gradient(90deg,var(--brass-soft),var(--surface) 70%),var(--surface)}
 .combo h3 .spstar{vertical-align:1px;margin-right:2px}
