@@ -238,5 +238,5 @@
     o.pb.realtime.subscribe('PB_CONNECT', soon).catch(() => {});
     load();
   }
-  window.BoardHandouts = Object.freeze({ mount });
+  window.BoardHandouts = Object.freeze({ mount, open: id => { if (o) openView(id); } });   // open: a handout card on the map (#697, web/board-cards.js)
 })();
