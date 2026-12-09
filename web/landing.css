@@ -32,7 +32,8 @@
 .ql-note{margin:10px 0 0;color:var(--muted);font-size:.875rem;line-height:1.45;display:flex;align-items:center;gap:12px}
 .ql-note .qlico{font-size:1.35rem;line-height:1;flex:none}
 .hero-art{display:flex;justify-content:center;align-items:flex-end;min-height:540px;padding:8px 0}
-.hero-art .phone{z-index:2;transform:none;--rot:0deg;width:306px;margin-left:92px;padding:6px;border-radius:36px;background:#192431;border:2px solid color-mix(in srgb,var(--brass) 52%,transparent);
+/* the clip is a full iPhone screen (9:19.5, 9 Dec): on a short laptop screen the phone narrows so it stays in view */
+.hero-art .phone{z-index:2;transform:none;--rot:0deg;width:min(306px,34vh);margin-left:92px;padding:6px;border-radius:36px;background:#192431;border:2px solid color-mix(in srgb,var(--brass) 52%,transparent);
   box-shadow:0 28px 65px rgba(0,0,0,.62),inset 0 1px 0 rgba(248,222,152,.3)}
 .hero-art .phone video{border-radius:30px}
 .hero-pc{position:absolute;bottom:-6px;height:290px;width:auto;max-width:none;pointer-events:none;z-index:1;
@@ -124,7 +125,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
   filter:drop-shadow(0 12px 24px rgba(0,0,0,.5))}
 .clipphone{position:relative;z-index:2;width:100%;border-radius:34px;padding:12px;box-sizing:border-box;background:linear-gradient(160deg,#2b2620,#121010);
   box-shadow:0 26px 54px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06) inset}
-.clipphone video{display:block;width:100%;height:auto;border-radius:22px;background:#0f1720;aspect-ratio:544/916}
+.clipphone video{display:block;width:100%;height:auto;border-radius:22px;background:#0f1720;aspect-ratio:604/1312}
 /* ── Dice-set names on hover: the app's tooltip bubble (src/app.css .bubble) ───────────────────────────── */
 /* same colours, arrow, pop and parchment (the parchment texture in dark mode; the party's tooltips share it) */
 .dtip{position:fixed;z-index:60;width:max-content;max-width:min(300px,calc(100vw - 24px));background:var(--ink);color:var(--bg);border-radius:12px;

@@ -1,14 +1,16 @@
 // Shared set-up for the landing's sheet clips (#567; tools/stageshow/sheet-clips/README.md): one invented player on the
 // local server with Corwin (900000001) and Pip (900000002), saved as a Playwright storage state; a phone at the clips'
-// 544 px (390 css px, device scale 1.395 forced on the browser, so the screencast frames are device pixels).
+// full iPhone screen, 9:19.5 (402 × 874 css px, the iPhone 17's, at device scale 1.5 forced on the browser: the screencast frames
+// are 603 × 1311 device pixels, half the phone's own resolution; Menno, 9 Dec).
 const { chromium } = require('/home/claude/dungeontracker/node_modules/playwright');
 const watch = require('/home/claude/dungeontracker/tools/test/web/watch.js');
 const fs = require('fs');
 const S = 'http://127.0.0.1:8090', ST = '/tmp/sheet-clips/state.json';
 exports.S = S;
-exports.browser = () => chromium.launch({ executablePath: watch.CHROMIUM, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--force-device-scale-factor=1.395'] });
-exports.ctx = async (b, h = 652) => {
-  const o = { viewport: { width: 390, height: h }, deviceScaleFactor: 1.395, colorScheme: 'dark', hasTouch: true, isMobile: true };
+exports.browser = () => chromium.launch({ executablePath: watch.CHROMIUM, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--force-device-scale-factor=1.5'] });
+exports.W = 402; exports.H = 874; exports.DSF = 1.5;
+exports.ctx = async b => {
+  const o = { viewport: { width: exports.W, height: exports.H }, deviceScaleFactor: exports.DSF, colorScheme: 'dark', hasTouch: true, isMobile: true };
   if (fs.existsSync(ST)) o.storageState = ST;
   const c = await b.newContext(o);
   await c.addInitScript(() => { try { localStorage.setItem('umami.disabled', '1'); localStorage.setItem('dt-tips', '123'); } catch (_) {} });
