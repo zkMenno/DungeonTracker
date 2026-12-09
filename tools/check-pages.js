@@ -23,20 +23,20 @@ fs.mkdirSync(OUT, { recursive: true });
 const SHOTS = [
   ['front', '/'],
   ['signin', '/#signin'],
-  ['help', '/help.html'],
-  ['helpsearch', '/help.html', p => p.fill('#helpq', 'verify')],
-  ['legal', '/legal.html'],
-  ['faq', '/faq.html'],
-  ['agents', '/agents.html'],                  // the plain-text pages (#650)
+  ['help', '/help'],
+  ['helpsearch', '/help', p => p.fill('#helpq', 'verify')],
+  ['legal', '/legal'],
+  ['faq', '/faq'],
+  ['agents', '/agents'],                  // the plain-text pages (#650)
   ['404', '/no-such-page'],
-  ['signedin', '/signed-in.html'],              // after a Google / Apple / Discord / Twitch sign-in (a tab that stays open)
-  ['signinfailed', '/signed-in.html?failed=1'],
-  ['sheet', '/try.html?c=brute'],
-  ['hp', '/try.html?c=brute', p => p.click('.hptile')],
-  ['conditions', '/try.html?c=mage', p => p.click('#condbtn')],
-  ['menu', '/try.html?c=mage', p => p.click('[data-act="menu"]')],
-  ['quickroll', '/try.html?c=mage', p => p.evaluate(() => openRollBox())],
-  ['tips', '/try.html?c=brute', null, { tips: true }],
+  ['signedin', '/signed-in'],              // after a Google / Apple / Discord / Twitch sign-in (a tab that stays open)
+  ['signinfailed', '/signed-in?failed=1'],
+  ['sheet', '/try?c=brute'],
+  ['hp', '/try?c=brute', p => p.click('.hptile')],
+  ['conditions', '/try?c=mage', p => p.click('#condbtn')],
+  ['menu', '/try?c=mage', p => p.click('[data-act="menu"]')],
+  ['quickroll', '/try?c=mage', p => p.evaluate(() => openRollBox())],
+  ['tips', '/try?c=brute', null, { tips: true }],
   // signed in (local server only): SHEET is the invented player's sheet, made at the start
   ['home', '/', null, { signed: true }],
   ['homemenu', '/', p => p.click('#tmbtn'), { signed: true }],
@@ -57,7 +57,7 @@ const SHOTS = [
     await p.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, r => r.abort()); await p.goto('about:blank');
     await p.setContent(t.body.split('{OTP}').join('48210793'), { waitUntil: 'load' }); }, { signed: true }],
   // (the DM screen listens live, so "network idle" never comes either: wait for it to draw past "Loading…"; #193)
-  ['dm', '/dm.html', null, { signed: true, ready: '#dm .dmintro' }],
+  ['dm', '/dm', null, { signed: true, ready: '#dm .dmintro' }],
 ];
 const VIEWS = [['phone', 390, 844], ['desk', 1280, 860]];
 
