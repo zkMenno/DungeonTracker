@@ -2277,6 +2277,7 @@ button.chip.ic.term{text-decoration:none}
 @media (hover:hover) and (pointer:fine){ .item .atlink:hover{color:var(--ink)} }
 /* chips in front of the folded line (homebrew, equipped…) instead of a line of their own */
 :is(.item,.resrow) .use > summary > .chip{flex:none;margin:0 -4px 0 0;align-self:center}
+details.use[open] > summary > .chip{display:none}   /* (open: the summary is just the chevron in the corner, the text runs under it) */
 .gearctl{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .item .atline .btn{min-height:44px;padding:6px 14px;font-size:.86rem;white-space:nowrap;transition:border-color .15s,background-color .15s,box-shadow .15s}
 .item .atline .btn:active{box-shadow:inset 0 0 0 999px rgba(0,0,0,.16)}
@@ -2316,7 +2317,7 @@ button.chip.ic.term{text-decoration:none}
 @media (hover:hover) and (pointer:fine){ .gcont > summary:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
 /* Attunement (§11 gearAskAt, 8 Nov): Attune / End attunement in brass under a gear row's name, and the confirm box's picker of
    the attuned items to end one first: a row per item, 44 px to tap, the picked one ringed in brass */
-.atline .gat{border-color:color-mix(in srgb,var(--brass) 55%,var(--line))}
+.atline .btn.gat{border-color:color-mix(in srgb,var(--brass) 55%,var(--line))}
 .atpick{display:flex;flex-direction:column;gap:6px;margin:0 0 12px}
 .atopt{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;color:var(--ink);transition:border-color .15s,background-color .15s}
 .atopt input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--brass)}
@@ -2324,7 +2325,7 @@ button.chip.ic.term{text-decoration:none}
 .atopt:active{background:color-mix(in srgb,var(--ink) 10%,transparent)}
 .atopt:has(input:focus-visible){outline:2px solid var(--brass);outline-offset:2px}
 .wsfit{margin:6px 0 2px;color:var(--ink)}
-@media (hover:hover) and (pointer:fine){ .atopt:hover{border-color:var(--brass)} .atline .gat:hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 10%,var(--raised))} }
+@media (hover:hover) and (pointer:fine){ .atopt:hover{border-color:var(--brass)} .atline .btn.gat:hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 10%,var(--raised))} }
 /* an action card on the Combat tab (Breath Weapon, a custom action: §10 featActsCard): its text under the numbers */
 .featact .featxt{margin:8px 0 0;color:var(--muted);line-height:1.45}
 
