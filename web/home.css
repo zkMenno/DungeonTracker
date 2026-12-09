@@ -211,7 +211,7 @@ footer.foot a{white-space:nowrap}
 #foil .f-mid,#foil-h .f-mid{stop-color:var(--logo)}
 #foil .f-lo,#foil-h .f-lo{stop-color:var(--logo-lo)}
 @supports ((-webkit-background-clip:text) or (background-clip:text)){
-.hero-logo .wm-b,.brand .wm-b{background:linear-gradient(165deg,var(--logo-hi) 0,var(--logo-tmid) 30%,var(--logo-tlo) 52%,var(--logo-tmid) 74%,var(--logo-hi) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand .wm-b{background:linear-gradient(165deg,var(--logo-hi) 0,var(--logo-tmid) 30%,var(--logo-tlo) 52%,var(--logo-tmid) 74%,var(--logo-hi) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 }
 .wm{font-family:"Alegreya SC",Georgia,"Times New Roman",serif;letter-spacing:normal;white-space:nowrap}
 .wm .wm-a{font-weight:700;color:var(--ink)}
