@@ -44,11 +44,16 @@
       if (!r.ok) throw { status: r.status, after: parseInt(r.headers.get('Retry-After') || '', 10) };
       return obj(await r.json());
     };
+    // on(p) when the values differ from those the page last had (from the account, or from another tab of this device:
+    // its change lands in the shared copy first, so comparing with the copy alone would miss it)
+    let had = '';
+    const told = p => { had = JSON.stringify(p); return p; };
+    const fire = p => { if (JSON.stringify(p) !== had && o.on) o.on(told(p)); };
     // the account's answer laid over the device copy: every key it holds wins, except one changed here and not confirmed
     const take = (c, r) => {
-      const ap = obj(r.p), aat = obj(r.at); let changed = false;
-      for (const k of Object.keys(ap)) { if (c.pend[k]) continue; if (!same(c.p[k], ap[k])) changed = true; c.p[k] = ap[k]; if (aat[k]) c.at[k] = aat[k]; }
-      save(c); if (changed && o.on) o.on(c.p);
+      const ap = obj(r.p), aat = obj(r.at);
+      for (const k of Object.keys(ap)) { if (c.pend[k]) continue; c.p[k] = ap[k]; if (aat[k]) c.at[k] = aat[k]; }
+      save(c); fire(c.p);
     };
     const soon = ms => { if (!started) return; clearTimeout(T); T = setTimeout(send, Math.max(ms == null ? 1500 : ms, until - Date.now())); };
     async function send(){
@@ -77,7 +82,7 @@
     // reads the account's record; dropped when a send finished meanwhile (its answer is newer)
     async function pull(){ const id = me(), n = sends; if (!id) return; try { const r = await call(); if (n === sends && !busy && me() === id) take(read(id), r); } catch (_) {} }
     return {
-      get: () => read(me()).p,
+      get: () => told(read(me()).p),
       // vals: {key: value}; only keys whose value changed are stamped and sent
       set: vals => {
         const c = read(me()); let seen = Math.max(0, ...Object.values(c.at).map(Number).filter(isFinite)), any = false;
@@ -85,7 +90,7 @@
           if (!PU.KEYS.includes(k) || (k in c.p && same(c.p[k], vals[k]))) continue;
           c.at[k] = seen = PU.stamp(seen); c.p[k] = vals[k]; c.pend[k] = 1; any = true;
         }
-        if (any) { save(c); soon(); }
+        if (any) { save(c); told(c.p); soon(); }
       },
       // after the page's own start: on the DM screen claimLocal (web/dm.js "Start") runs right after this, so the first
       // send waits a tick and sees the flag it may leave
@@ -96,6 +101,7 @@
         const sub = window.liveSub(pb, () => pb.realtime.subscribe('dt/prefs/' + id, () => { clearTimeout(t); t = setTimeout(pull, 300); }));
         window.onReconnect(pb, again, sub.ready);
         addEventListener('online', again);
+        addEventListener('storage', e => { if (e.key === KEY) fire(read(id).p); });   // another tab's change, shown here at once
       }
     };
   };

@@ -9,6 +9,7 @@
 //   • two tabs on one device each flip a switch while offline: both reach the account
 //   • a shared laptop: account X flips a switch and signs out, account Y signs in THROUGH THE HOME PAGE and opens the DM
 //     screen: Y's record isn't seeded with X's switches, even with X's cache left behind (claimLocal's "no cache seed")
+//   • a forced sign-out of the same account keeps the waiting settings (counted by Sign out); another account drops them (D6)
 // Accounts are made by the test superuser (sign-up is gone, #45). Screenshot: dmprefs-b.png in $OUT.
 // Run: node tools/test/web/e2e-dmprefs.js [server URL], or through bash tools/verify.sh e2e-dmprefs.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
@@ -94,6 +95,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
     const A2 = await tab(A.context()); await dm(A2);
     await A.context().setOffline(true);
     await A.click('#foehid'); await A2.click('#foeeach');
+    ok('each tab shows the other\'s flip at once', await shows(A, 'foeeach', 'true') && await shows(A2, 'foehid', 'false'), [await sw(A, 'foeeach'), await sw(A2, 'foehid')]);
     await A.waitForTimeout(2000);
     ok('offline: both waiting in the one device copy', (c => c.pend.foeHid && c.pend.foeEach)(await copy(A)), await copy(A));
     await A.context().setOffline(false);
@@ -123,6 +125,14 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
     ok('Y opens the DM screen: the flag is used up', await watch.until(L, () => !localStorage.getItem('dt-prefs-noseed'), null, 10000));
     const yp = await prefs(Y);
     ok('…and Y\'s record holds none of X\'s switches', !('foeEach' in (yp.p || {})) && !('foeHid' in (yp.p || {})) && !('foeRollHp' in (yp.p || {})), yp);
+    // ── 7. A forced sign-out of the same account keeps the waiting settings and counts them; another account drops them ──
+    await A.context().setOffline(true); await A.click('#foeeach'); await A.waitForTimeout(2000);
+    const kept = await A.evaluate(() => { window.wipeLocal(true); const c = JSON.parse(localStorage.getItem('dt-prefs') || 'null'), u = window.unsentChanges();
+      return { pend: c && c.pend, count: u.count, prefs: u.prefs, other: window.claimPending('someoneelse1') }; });
+    ok('forced sign-out (wipeLocal(true)): Roll each still waits and Sign out counts it', !!(kept.pend && kept.pend.foeEach) && kept.count >= 1 && kept.prefs === 1, kept);
+    ok('…another account signing in isn\'t asked about it (D6)', kept.other === kept.count - 1, kept);
+    ok('…and claimLocal for that account drops it', await A.evaluate(() => { window.claimLocal('someoneelse1'); return !localStorage.getItem('dt-prefs'); }));
+    await A.context().setOffline(false);
     ok('no page errors', [A, Bp, L].every(p => !p.errs.length), [A, Bp, L].map(p => p.errs));
   } finally { await b.close(); }
 })().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exitCode = 1; });
