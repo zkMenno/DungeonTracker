@@ -61,7 +61,10 @@ const B = watch.B;
     ok('…Pip now stands on a hex\'s middle', onHex(m0), p0);
     // the DM drags Pip a little off the middle of the hex 2 along: it snaps to that hex
     const a = await toScr(db, m0.x, m0.y), b2 = await toScr(db, m0.x + 2.15, m0.y + 0.1);
+    // (the page shows the move before the server has it: wait for the server's answer before asking it, #755)
+    const moved = db.waitForResponse(r => r.url().endsWith('/api/board/move'), { timeout: 10000 }).catch(() => null);
     await db.mouse.move(a.x, a.y); await db.mouse.down(); await db.mouse.move((a.x + b2.x) / 2, (a.y + b2.y) / 2, { steps: 4 }); await db.mouse.move(b2.x, b2.y, { steps: 4 }); await db.mouse.up();
+    await moved;
     ok('a drag a little off a hex lands on that hex\'s middle (server)', await until(db, ([id, x]) => Math.abs(BOARD.state().tokens.find(t => t.id === id).x - x) < 0.02, [pip.id, p0.x + 2]), await tokAt(db, pip.id));
     const srv = (await call(d, '/api/board/open', { table: tid })).j.board.tokens.find(x => x.id === pip.id);
     ok('…stored on the server two along, between whole squares', srv && Math.abs(srv.x - (p0.x + 2)) < 0.011 && !(Number.isInteger(srv.x) && Number.isInteger(srv.y)), srv);
