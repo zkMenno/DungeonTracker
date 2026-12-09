@@ -174,7 +174,7 @@
     "sceneFull": "You have 30 scenes already. Delete one first.",
     "sceneQuota": "That scene doesn’t fit in your storage. Delete an older scene, a map or some handouts first.",
     "sceneUndoQuota": "Loading it keeps this map for Undo, and that copy doesn’t fit in your storage. Delete an older scene, a map or some handouts first.",
-    "sceneBig": "This map holds too much to save as one scene. Take a few enemies off and try again.",
+    "sceneBig": "This map holds too much to save as one scene. Take a few enemies, cards or maps off and try again.",
     "sceneNoUndo": "There is no load to undo here any more.",
     "stickerGone": "That sticker isn’t there any more.",
     "stickerFull": "You have 40 stickers of your own already. Remove one first.",

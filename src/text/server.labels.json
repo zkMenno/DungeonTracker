@@ -212,7 +212,7 @@
     "sceneFull": "Scenes: a DM saves a 31st scene",
     "sceneQuota": "Scenes: saving it would go over the DM's storage",
     "sceneUndoQuota": "Scenes: loading one would go over the DM's storage (the Undo copy of the map counts)",
-    "sceneBig": "Scenes: the map's data (mostly enemies) is too big for one scene",
+    "sceneBig": "Scenes: the map's data (enemies, cards, walls or map files) is too big for one scene",
     "sceneNoUndo": "Scenes: Undo after the day it's kept, or done already",
     "stickerGone": "Stickers: the sticker was removed (or the DM's own picture deleted)",
     "stickerFull": "Stickers: a DM uploads a 41st sticker picture, or places a 61st sticker",
