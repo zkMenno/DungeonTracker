@@ -282,7 +282,7 @@ document.addEventListener('click', e => {
     case 'jump': return openJump();
     case 'jumpto': return jumpTo(+ds.i);
     case 'jumpedit': jumpEdit = !jumpEdit; return openJump(true);
-    case 'gripsw': ui.grips = !ui.grips; saveUi(); document.documentElement.classList.toggle('grips', ui.grips); return openJump(true);   // (#681)
+    case 'gripsw': { const on = !gripsOn(); try { localStorage.setItem('dt-grips', on ? '1' : '0'); } catch (_) {} document.documentElement.classList.toggle('grips', on); return openJump(true); }   // (#681)
     case 'secmove': return moveSec(+ds.i, +ds.d);
     case 'wmove': moveAtk(ds.k, +ds.d); if (jumpEdit) openJump(true); return;
     case 'diceset': return pickDiceSet(ds.k);

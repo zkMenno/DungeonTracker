@@ -23,7 +23,7 @@ const F = sheet('gear-order');
 const PACK = '[data-panel="gear"] [data-gl="p:880002"]';
 const names = (p, sel) => p.evaluate(sel => [...document.querySelectorAll(sel + ' > .item.gr .iname')].map(n => n.textContent), sel);
 // (the grips shown: ↕ Sections → Reorder's switch, off by default since #681; drag-lists.js checks the default)
-const gearTab = p => p.evaluate(() => { closeTip(); if (!ui.grips) { ui.grips = true; saveUi(); render(); } showTab('gear'); }).then(() => still(p));
+const gearTab = p => p.evaluate(() => { closeTip(); if (localStorage.getItem('dt-grips') !== '1') { localStorage.setItem('dt-grips', '1'); render(); } showTab('gear'); }).then(() => still(p));
 // (the list scrolled to the middle of the screen first, so the pointer can reach it)
 const toPack = p => p.evaluate(sel => { const r = document.querySelector(sel); window.scrollTo(0, r.getBoundingClientRect().top + scrollY - 260); }, PACK).then(() => still(p));
 const centre = (p, sel) => p.evaluate(sel => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);

@@ -231,7 +231,7 @@ function bindListDrags(){
   bindDragList(document.querySelector('[data-panel="combat"]'), 'act', '[data-gl="act"] > .actdrag', r => r.dataset.gk, gearReorder, { handle: '.ghandle', scroll: true });
   bindDragList(document.querySelector('[data-panel="spells"]'), 'splv', '[data-gl^="sp:"] > .spell', r => r.dataset.gk, gearReorder, { handle: '.ghandle', scroll: true });
   bindDragList(document.querySelector('[data-panel="traits"]'), 'tr', '[data-gl^="tr:"] > .trdrag', r => r.dataset.gk, gearReorder, { handle: '.ghandle', scroll: true, summary: true });
-  document.documentElement.classList.toggle('grips', !!ui.grips);   // the grips show only when ↕ Sections → Reorder says so (§14, Menno 9 Dec)
+  document.documentElement.classList.toggle('grips', gripsOn());   // the grips show only when ↕ Sections → Reorder says so (§14, Menno 9 Dec)
   bindDragList(document.querySelector('[data-panel="combos"]'), 'cbfav', '.cbfavlist > .combo', r => r.dataset.cb, order => {
     ui.cbFav = order.concat(cbFavs().filter(n => !order.includes(n))); saveUi(); paintCombos(); });
   bindDragList(document.querySelector('[data-panel="spells"]'), 'spfav', '.spfavlist > .spell', r => r.querySelector('.spstar').dataset.k, order => {

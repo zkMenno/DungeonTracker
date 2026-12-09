@@ -169,12 +169,17 @@ const gearGift = i => !!(i.custom || i.hb);
 const listSort = (list, name, key, pin) => { const o = (ui.gearOrd || {})[name] || [], at = i => { const x = o.indexOf(key(i)); return x < 0 ? 1e6 : x; };
   return list.map((i, n) => [i, n]).sort((a, b) => ((pin ? pin(b[0]) : 0) - (pin ? pin(a[0]) : 0)) || (at(a[0]) - at(b[0])) || (a[1] - b[1])).map(x => x[0]); };
 const gearSort = (list, name) => listSort(list, name, gearKey, gearIsFav);
+// are the grips shown on this device (↕ Sections → Reorder's switch, §14; one setting for every character, #681)
+const gripsOn = () => { try { return localStorage.getItem('dt-grips') === '1'; } catch (_) { return false; } };
 // the grip for row key k (attribute-safe) and its name (HTML-safe)
 const dragGrip = (k, name) => '<button type="button" class="ghandle" data-gmove="'+k+'" aria-label="{{attr:gear.panel.moveItem name='+name+'}}"><svg viewBox="0 0 12 18" width="12" height="18" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></g></svg></button>';
 const gearGrip = (i) => dragGrip(gearKey(i), esc(i.name));
 // a list's new order (a drop, or a key on the grip): saved, then the tab drawn again where it was
 function gearReorder(order, list){
   const n = list && list.dataset.gl; if (!n) return;
+  // (rows a search or filter hides keep their places: the new order fills the visible rows' slots, review of #681)
+  const all = [...list.children].filter(r => r.dataset && r.dataset.gk != null).map(r => r.dataset.gk);
+  if (all.length > order.length) { const vis = new Set(order); let i = 0; order = all.map(k => vis.has(k) ? order[i++] : k); }
   if (n === 'f') ui.gearFav = order.concat((ui.gearFav || []).filter(k => !order.includes(k)));
   else if (n === 'atk') ui.wOrder = order;   // (the attacks keep their own order, also set in ↕ Sections → Reorder)
   else ui.gearOrd = Object.assign({}, ui.gearOrd, {[n]: order});

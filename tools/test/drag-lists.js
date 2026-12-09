@@ -7,7 +7,8 @@
 // (sorc-warlock-bard) and a Traits card (Odessa); the last three are more lists in ui.gearOrd ('act', 'sp:<level>',
 // 'tr:<card>'). Each: no grips by default; a mouse drag on the last row's name moves it to the top and saves the order
 // (a Traits row's summary doesn't open); a reload keeps it; ↕ Sections → ↕ Reorder → Show drag handles shows a 44 px
-// grip on every row, and ↓ on the first row's grip moves it one place at once, focus kept. Then, grips on: at 390 px
+// grip on every row, and ↓ on the first row's grip moves it one place at once, focus kept; a hidden (filtered) row
+// keeps its place when the visible ones are reordered. Then, grips on: at 390 px
 // they push no one-line name onto two; at 320 px no name runs under its button or past the screen. No page errors.
 // Screenshots: $OUT/drag-lists-*.png.
 // Run: node tools/test/drag-lists.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
@@ -70,6 +71,11 @@ withBrowser(async browser => {
     const w2 = [want[1], want[0]].concat(want.slice(2));
     check(what + ': ↓ on the first row\'s grip moves it one place at once, focus stays on its grip', (await keysOf(p, a.gl)).join('|') === w2.join('|') && kb.f === want[0], { kb, now: await keysOf(p, a.gl), w2 });
     await p.screenshot({ path: path.join(OUT, 'drag-lists-' + tab + '-' + what.replace(/\W+/g, '-') + '-390.png') });
+    // a row a search or filter hides keeps its place when the visible ones are reordered (review of #681)
+    const hid = await p.evaluate(gl => { const l = document.querySelector('[data-gl="' + CSS.escape(gl) + '"]'), rows = [...l.children].filter(r => r.matches('.dgr'));
+      rows[0].hidden = true; const keys = rows.map(r => r.dataset.gk); gearReorder(keys.slice(1).reverse(), l); return keys; }, a.gl);
+    const want3 = [hid[0]].concat(hid.slice(1).reverse());
+    check(what + ': reordering the visible rows keeps a hidden row where it was', (await keysOf(p, a.gl)).join('|') === want3.join('|'), { now: await keysOf(p, a.gl), want3 });
     check(what + ': no page errors', !p.errs.length, p.errs);
     await p.context().close();
   }
@@ -78,7 +84,7 @@ withBrowser(async browser => {
   // past the screen. Light and dark.
   for (const [width, theme, sheet] of [[390, 'light', F], [390, 'dark', 'sorc-warlock-bard'], [390, 'light', 'rogue-fighter'], [320, 'light', F], [320, 'dark', 'sorc-warlock-bard'], [320, 'dark', 'rogue-fighter']]) {
     const q = await openSheet(browser, sheet, width, theme), at = width + ' px ' + theme + ' ' + path.basename(sheet, '.html') + ', grips on';
-    await q.evaluate(() => { ui.grips = true; saveUi(); render(); });
+    await q.evaluate(() => { localStorage.setItem('dt-grips', '1'); render(); });
     for (const tab of ['combat', 'spells', 'traits']) {
       const lines = await q.evaluate(tab => { closeTip('now'); showTab(tab);
         const rows = [...document.querySelectorAll('[data-panel="' + tab + '"] [data-gl] > .dgr')].filter(r => r.getClientRects().length);
