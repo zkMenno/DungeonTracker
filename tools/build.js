@@ -419,7 +419,7 @@ framePage('404.html', { title: 'common.pages.notFound', back: '', src: 'src/404.
   fs.writeFileSync(out + '/web/agents.md', md); fs.writeFileSync(out + '/web/index.md', md);
   fs.writeFileSync(out + '/web/llms.txt', '# Dungeon Tracker (dungeontracker.com)\n\n> ' + plain('page.description') + '\n\n- [Facts in plain text](' + SITE_URL + '/agents.md)\n- ['
     + plain('page.faqTitle') + '](' + SITE_URL + '/faq)\n- [Help](' + SITE_URL + '/help)\n');
-  framePage('faq.html', { title: 'agents.page.faqTitle', head: { url: '/faq' }, index: true,
+  framePage('faq.html', { title: 'agents.page.faqTitle', head: { url: '/faq', desc: TX('agents.page.faqDescription'), canonical: true }, index: true,
     main: '<main class="legalmain"><h1 class="pagetitle">{{agents.page.faqTitle}}</h1>\n' + body(['faq'], true).replace(/h3>/g, 'h2>') + '\n<h2>{{agents.howto.h}}</h2>\n' + body(['howto'], true) + '\n</main>',
     tail: '\n<script type="application/ld+json">' + JSON.stringify(Object.assign({ '@context': 'https://schema.org' }, faqLd)).replace(/</g, '\\u003c') + '</script>\n' });
 })();
