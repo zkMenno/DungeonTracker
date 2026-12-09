@@ -1,4 +1,4 @@
-// Records the stageshow demo at 544 × 916 (the front page's clip size): run with the stageshow playground serving on
+// Records the stageshow demo at 544 × 916 (the front page's old clip size; no page shows it since #742): run with the stageshow playground serving on
 // :5173 (see tools/stageshow/dm-foes/REHEARSAL.md); writes demo-raw.webm and marks.json (the beats' times) to cut one loop.
 // Output paths are this machine's; change them when re-recording.
 const { chromium } = require('/home/claude/dungeontracker/node_modules/playwright');

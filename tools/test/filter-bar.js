@@ -3,7 +3,7 @@
 // most), that a group chip opens its popover inside the screen and only one at a time, OR within a group and AND
 // across groups, the count on the group chip, All clearing everything, Escape closing and giving focus back, a tap
 // outside closing, keyboard focus staying on a ticked option, and that a saved "healing" element pick (before Healing
-// became a Role) is dropped. Plus the class lines (#198 item 10): short at the top, long with subclasses on Traits.
+// became a Role) is dropped. Plus the short class line at the top (#198 item 10) and Traits' "Your character" card (#682).
 // Run: node tools/test/filter-bar.js (after the build), or via bash tools/test.sh sheets.
 const { check, withBrowser, openSheet } = require('./lib');
 
@@ -52,12 +52,12 @@ withBrowser(async browser => {
     check(at+'spells: All clears every group', (await shown(p)).length === all && await p.evaluate(() => !ui.spF.length && !ui.spE.length && document.querySelector('[data-act="spall"]').classList.contains('on')));
     check(at+'spells: no sideways scroll, no page errors', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && !p.errs.length, p.errs);
     await p.close2();
-    // ── Traits and the class lines (a rogue-fighter) ──
+    // ── The class line at the top and Traits' "Your character" card (a rogue-fighter) ──
     const t = await openSheet(browser, 'rogue-fighter', width, 'light');
     const lines = await t.evaluate(() => ({ top: (document.querySelector(innerWidth >= 1040 ? '.whodesk' : '.col-stats .wholine, [data-panel="stats"] .wholine') || {}).textContent, cls: DATA.classes.map(k => k.name + ' ' + k.level) }));
     check(at+'class line at the top: short, levels without subclasses ("Level 6 Halfling, Rogue 3 and Fighter 3")', /^Level \d+ .+, .+ and .+$/.test(lines.top || '') && lines.cls.every(c => lines.top.includes(c)) && !/\(|proficiency/.test(lines.top), lines);
     await t.evaluate(() => { ui.trF = []; ui.trS = []; ui.tab = 'traits'; render(); });
-    check(at+'Traits: the long class line with subclasses and the proficiency bonus on top', await t.evaluate(() => /proficiency bonus/.test((document.querySelector('[data-panel="traits"] .trwho') || {}).textContent || '')));
+    check(at+'Traits: the "Your character" card shows the proficiency bonus (#682)', await t.evaluate(() => /proficiency bonus/.test((document.querySelector('[data-panel="traits"] .trwho') || {}).textContent || '')));
     const tb = await bar(t);
     check(at+'traits: one bar, All plus Timing and From, on 1 line', tb.lines === 1 && tb.groups.join() === 'trkind,trsrc', tb);
     const vis = () => t.evaluate(() => [...document.querySelectorAll('[data-panel="traits"] .tr')].filter(x => !x.hidden && !x.closest('.trsec[hidden]')).map(x => x.dataset.k + '|' + x.closest('.trsec').dataset.src));

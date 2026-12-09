@@ -76,10 +76,10 @@ async function visitPage(p, url, ready) {
       await p.evaluate(([id, look]) => { try { localStorage.setItem('dt-look-' + id, JSON.stringify({ skin: look, mode: 'dark' })); } catch (_) {} }, [id, look]);
       await visitPage(p, '/' + id, '#vitals .tile, #vitals > *');
     }
-    await visitPage(p, '/dm.html', '#dmfoes, #dmlib, #dmmake');
+    await visitPage(p, '/dm', '#dmfoes, #dmlib, #dmmake');
     if (await p.$('#foebq')) { await p.waitForSelector('[data-foebadd]').catch(() => {}); await settle(p); }   // the monster book loads with the Combat tab (#537)
-    await visitPage(p, '/help.html', 'h1'); await visitPage(p, '/legal.html', 'h1');
-    await visitPage(p, '/try.html?c=brute', '#vitals .tile, #vitals > *'); await visitPage(p, '/try.html?c=mage', '#vitals .tile, #vitals > *');
+    await visitPage(p, '/help', 'h1'); await visitPage(p, '/legal', 'h1');
+    await visitPage(p, '/try?c=brute', '#vitals .tile, #vitals > *'); await visitPage(p, '/try?c=mage', '#vitals .tile, #vitals > *');
     await visitPage(p, '/', '#add'); await p.waitForTimeout(2000);
     const m = await measure(p); rows.push(Object.assign({ day }, m));
     console.log(`  day ${day}: ${m.entries} saved files, ${m.mb} MB; estimate ${m.estimateMB} MB; localStorage ${m.lsKB} KB in ${m.lsKeys} keys; caches ${m.caches.join(', ')}`);

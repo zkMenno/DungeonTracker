@@ -94,10 +94,10 @@ async function tap(p, sel) {
   const R = {}, errs = [];
   const pages = [
     ['Home signed in', '/', auth, '#add'],
-    ['DM screen with a fight', '/dm.html', auth, '.foerow'],
-    ['Help', '/help.html', null, 'main, h1'],
-    ['Privacy & terms', '/legal.html', null, 'main, h1'],
-    ['Site admin sign-in', '/admin.html', null, 'input, form'],
+    ['DM screen with a fight', '/dm', auth, '.foerow'],
+    ['Help', '/help', null, 'main, h1'],
+    ['Privacy & terms', '/legal', null, 'main, h1'],
+    ['Site admin sign-in', '/admin', null, 'input, form'],
     ['404', '/no-such-page-' + Date.now(), null, 'h1, main'],
   ];
   for (const [name, path, a, ready] of pages) {
