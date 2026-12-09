@@ -172,8 +172,8 @@ s, r = lay(td, {'maps': [{'id': MID, 'hidden': True, 'x': 100, 'scale': 2}]}); c
 s, _ = req('GET', '/api/collections/board_maps/records/' + MID, tok=ta); check('…a hidden map isn\'t readable by players', s == 404)
 s, _ = req('GET', '/api/files/board_maps/%s/%s?token=%s' % (MID, mrec.get('file', ''), req('POST', '/api/files/token', tok=ta)[1]['token'])); check('…nor its file', s in (403, 404))
 s, _ = req('POST', '/api/collections/board_maps/records', {'board': BID}, td); check('nobody makes a map through the records API', s >= 400)
-for _ in range(3): upmap(T, td)
-s, d = upmap(T, td); check('at most 5 maps a board (400)', s == 400, d)
+ups = [upmap(T, td)[0] for _ in range(10)]; check('the 12th map is accepted', ups == [200] * 10, ups)
+s, d = upmap(T, td); check('at most 12 maps a board (400, mapFull)', s == 400 and 'has 12 maps already' in json.dumps(d), d)
 s, _ = req('DELETE', '/api/board/map/' + MID, tok=ta); check('a player can\'t remove a map (404)', s == 404)
 path = os.path.join(DATA, 'storage', mrec.get('collectionId', ''), MID)
 jpgs = lambda: [f for f in os.listdir(path) if f.endswith('.jpg')] if os.path.isdir(path) else []

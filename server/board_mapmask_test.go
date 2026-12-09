@@ -209,7 +209,7 @@ func TestMaskCacheOnce(t *testing.T) {
 	if reads != 1 {
 		t.Fatalf("built %d times, want 1", reads)
 	}
-	for i := 0; i < 40; i++ {
+	for i := 0; i < maskCacheBytes>>20+16; i++ { // past the cache's size, whatever it is
 		maskPut("filler"+strconv.Itoa(i), make([]byte, 1<<20))
 	}
 	maskCache.Lock()
@@ -218,6 +218,16 @@ func TestMaskCacheOnce(t *testing.T) {
 	if over || maskGet(p.key()) != nil {
 		t.Fatal("the LRU kept more than its size, or never let the oldest go")
 	}
+	maskCacheEmpty() // the fillers would count in TestMaskMemory4096's heap
+}
+
+// maskCacheEmpty: drops every cached copy (a test's own, so the next test's heap and cache start clean)
+func maskCacheEmpty() {
+	maskCache.Lock()
+	maskCache.ll.Init()
+	clear(maskCache.byKey)
+	maskCache.bytes = 0
+	maskCache.Unlock()
 }
 
 // A player's "anything new?" with the current ETag gets 304 without a build, even when the cache has dropped that copy
@@ -323,4 +333,67 @@ func TestMaskBuildBudget(t *testing.T) {
 	if n != maskBuildsPerMin || !maskMayBuild("budgetboard0002", now) || !maskMayBuild("budgetboard0001", now.Add(3*time.Second)) {
 		t.Fatalf("budget: %d builds", n)
 	}
+}
+
+// a busy map picture like a painted battlemap (texture over the gradient), w × h: its JPEG is about a stored map's size
+func busyMap(w, h int) []byte {
+	im := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			n := int(uint32(x*73856093^y*19349663) % 41) // texture: ±20 per pixel
+			im.Set(x, y, color.NRGBA{uint8(150 + (x*7)%80 + n), uint8(140 + (y*5)%80 + n), uint8(160 + ((x+y)*3)%70 + n), 255})
+		}
+	}
+	var b bytes.Buffer
+	_ = jpeg.Encode(&b, im, &jpeg.Options{Quality: mapQuality})
+	return b.Bytes()
+}
+
+// #698: a board holds 12 maps, each in two sizes (the 4096 px copy and the phone's 2048 px one). A reader loading all
+// 12 twice must find every copy in the cache the second time (maskCacheBytes), so the second load builds nothing.
+func TestMapMask12Maps(t *testing.T) {
+	if testing.Short() {
+		t.Skip("slow")
+	}
+	big, small := busyMap(mapBig, mapBig*2/3), busyMap(mapSmall, mapSmall*2/3)
+	var plans []*maskPlan
+	for i := 0; i < mapMax; i++ {
+		for _, s := range []struct {
+			file string
+			w, h int
+		}{{"big.jpg", mapBig, mapBig * 2 / 3}, {"small.jpg", mapSmall, mapSmall * 2 / 3}} {
+			m := &maskMap{ID: "map12maps" + strconv.Itoa(100000+i), W: mapBig, H: mapBig * 2 / 3, X: float64(i * mapBig), Scale: 1, File: s.file}
+			m.g = fogCells(m.W, m.H)
+			m.bits = make([]byte, m.g.w*m.g.h)
+			for c := range m.bits {
+				m.bits[c] = byte(c / m.g.w % 2) // every other row of cells fogged
+			}
+			m.fog = fogEncode(m.bits)
+			plans = append(plans, &maskPlan{target: m, fogged: []*maskMap{m}, grid: maskGrid{Sq: 100}, file: s.file})
+		}
+	}
+	builds := 0
+	load := func() int {
+		n, total := builds, 0
+		for _, p := range plans {
+			src := big
+			if p.file == "small.jpg" {
+				src = small
+			}
+			b, _, err := maskedFor(context.Background(), p, "", func() ([]byte, error) { builds++; return src, nil })
+			if err != nil {
+				t.Fatal(err)
+			}
+			total += len(b)
+		}
+		t.Logf("%d maps × 2 sizes: %d MB of copies (pictures %d KB and %d KB), cache %d MB", mapMax, total>>20, len(big)>>10, len(small)>>10, maskCacheBytes>>20)
+		return builds - n
+	}
+	if n := load(); n != 2*mapMax {
+		t.Fatalf("first load built %d copies, want %d", n, 2*mapMax)
+	}
+	if n := load(); n != 0 {
+		t.Fatalf("second load built %d copies, want 0: 12 maps × 2 sizes don't fit maskCacheBytes", n)
+	}
+	maskCacheEmpty()
 }

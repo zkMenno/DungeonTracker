@@ -54,7 +54,7 @@ const (
 	mapBig      = 4096     // "file": long side, px
 	mapSmall    = 2048     // "small": long side, px (phones)
 	mapQuality  = 82
-	mapMax      = 5 // maps a board (Menno's proposal of 18 Nov, decided with the spec)
+	mapMax      = 12 // maps a board (Menno's proposal of 18 Nov, decided with the spec; 5 → 12 for a whole session on one map, #698, Menno 8 Dec)
 )
 
 var errMapFull = errors.New("full")

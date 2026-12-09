@@ -22,7 +22,7 @@
 // Why on the board record: every board at the table must draw it live, and it hides nothing players can't already
 // see (they see black there). What it hides, the enemies under it, never goes on the board (board_hooks.syncFoes).
 
-const MAX_CELLS = 128, MAX_RLE = 6000, MAX_MAPS = 5;
+const MAX_CELLS = 128, MAX_RLE = 6000, MAX_MAPS = 12;
 const mapId = s => typeof s === "string" && /^[a-z0-9]{15}$/.test(s);
 const bad = m => { throw new Error("board fog: " + m); };
 
@@ -87,12 +87,12 @@ function keepFor(fog, maps) {
   return out;
 }
 
-// The DM's change to the board's fog: body {map id: "…" | "*" | ""}, at most 5 maps, each one of the board's own
+// The DM's change to the board's fog: body {map id: "…" | "*" | ""}, at most 12 maps (#698), each one of the board's own
 // (maps: as board_hooks.maps lists them). → the new boards.fog. Throws on anything else.
 function applyFog(had, body, maps) {
   if (!body || typeof body !== "object" || Array.isArray(body)) bad("send {map: fog}");
   const ids = Object.keys(body);
-  if (!ids.length || ids.length > MAX_MAPS) bad("one to five maps");
+  if (!ids.length || ids.length > MAX_MAPS) bad("{{plain:server.board.fogMaps}}");
   const out = keepFor(had, maps);
   for (const id of ids) {
     const m = (maps || []).find(x => x && x.id === id);
@@ -187,7 +187,7 @@ function keepReveal(rv, maps) {
 function applyReveal(had, body, maps) {
   if (!body || typeof body !== "object" || Array.isArray(body)) bad("send {map: setting}");
   const ids = Object.keys(body);
-  if (!ids.length || ids.length > MAX_MAPS) bad("one to five maps");
+  if (!ids.length || ids.length > MAX_MAPS) bad("{{plain:server.board.fogMaps}}");
   const out = keepReveal(had, maps), on = [];
   for (const id of ids) {
     if (!mapId(id) || !(maps || []).some(x => x && x.id === id)) bad("not a map of this board");
