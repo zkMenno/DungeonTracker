@@ -157,9 +157,10 @@ const tipIsOpen = k => !!(ui.tipOpen && ui.tipOpen[k]);
 // folded the box (axe nested-interactive, 20 on the test sheets; QA report 26 Nov, #3). Open, the preview line is kept
 // for screen readers only and the chevron stays at the top right (app.css). cls: the <details> classes, tx: the text's
 // class (tiptx, usetx), on both. html is HTML already escaped by its maker; the preview drops its tags.
-function foldBox(cls, key, html, tx){
+// pre: optional markup (chips) in front of the folded line, kept out of the open text (gear rows, Menno 9 Dec)
+function foldBox(cls, key, html, tx, pre){
   const line = String(html || '').replace(/<(br|\/p|\/div|\/li)\b[^>]*>/gi, ' ').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
-  return '<details class="'+cls+'" data-tipk="'+esc(key)+'"'+(tipIsOpen(key) ? ' open' : '')+'><summary><span class="'+tx+' foldln">'+line+'</span><span class="chev" aria-hidden="true"></span></summary>'   // esc-ok: html and line are escaped HTML (see above)
+  return '<details class="'+cls+'" data-tipk="'+esc(key)+'"'+(tipIsOpen(key) ? ' open' : '')+'><summary>'+(pre || '')+'<span class="'+tx+' foldln">'+line+'</span><span class="chev" aria-hidden="true"></span></summary>'   // esc-ok: html and line are escaped HTML (see above)
     + '<div class="'+tx+' foldbd">'+html+'</div></details>';   // esc-ok: as above
 }
 function foldTips(k, html){
