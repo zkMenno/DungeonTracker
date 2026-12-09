@@ -2184,10 +2184,12 @@ button.chip.ic.term{text-decoration:none}
 .iplus{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid var(--brass);color:var(--brass);font-weight:700}
 .ilist > .carry{margin:6px 8px 10px}
 .ilist p.isrc{margin:8px 0 4px;padding:10px 8px 4px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+/* a category with nothing that matches the search hides (Menno, 9 Dec) */
+.ibox .spfilters .chip[hidden]{display:none}
 /* phones: the six category chips on one line, icons only; the chosen one also shows its name (Menno, 9 Dec) */
 @media (max-width:599px){
 .ibox .spfilters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px}
-.ibox .spfilters .chip{flex:1 1 0;min-width:38px;min-height:40px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font-size:1rem}
+.ibox .spfilters .chip{flex:0 1 44px;min-width:38px;min-height:40px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font-size:1rem}
 .ibox .spfilters .chip.on{flex:0 0 auto;padding:0 10px}
 .ibox .spfilters .chip:not(.on) .cn{display:none}
 }
