@@ -123,7 +123,7 @@ withBrowser(async browser => {
   check('Gear: every container\'s list is open to begin with (Menno, 8 Nov)', g.folds.length >= 2 && g.folds.every(x => x.open), g.folds.map(x => x.id + ' ' + x.open));
   check('Gear: the backpack folds out with the rope and the custom map', /Inside: 9\.2 of 13\.5 kg/.test(pack.sum || '') && JSON.stringify(pack.items) === '["Rope","Folded Reef Map"]', pack);
   check('Gear: no warning while there\'s room', !g.warn.length, g.warn);
-  check('Gear: the custom item is listed with its chip', /Lucky Sea Shell ×2\s*custom/.test(g.kits), g.kits.slice(0, 300));
+  check('Gear: the custom item is listed with its chip (in front of its folded text since 9 Dec)', /Lucky Sea Shell ×2(Drop)?\s*custom/.test(g.kits), g.kits.slice(0, 300));
   check('carrying: the bag\'s contents weigh nothing, the backpack\'s count (coins too)', g.lb === 38.1, g.lb);   // bag 5 (contents × 0), backpack 5 + 20.5, wand 1, staff 4, shells 2, coins 0.6
   await p.evaluate(() => document.querySelector('details.gcont[data-cont="880001"] > summary').click()); await p.waitForTimeout(200);
   check('Gear: a fold-out the player shuts stays shut through a repaint (the others stay open)', await p.evaluate(() => { render(); return !document.querySelector('details.gcont[data-cont="880001"]').open && document.querySelector('details.gcont[data-cont="880002"]').open; }));
