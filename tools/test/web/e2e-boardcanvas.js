@@ -1,5 +1,5 @@
 // The map board as one canvas of several maps (#690, #691, #692; spec: project doc claude/canvas-npc-spec.md,
-// decisions 1-4, Chat A). Why each check: a board holds up to 5 maps in one world, but a second map drawn at another
+// decisions 1-4, Chat A). Why each check: a board holds up to 12 maps in one world, but a second map drawn at another
 // scale never sat on the board grid (only the first map set the grid), a new map landed on top of the others, phones
 // framed their token and not the map it stands on, and a phone fetched every map picture at once.
 // #690 Line up: in Maps, a map's "Line up" shows it half see-through over the grid; two taps on the corners of one of
@@ -10,6 +10,8 @@
 //   active token's map.
 // #692 Far maps load light: a 5-map board opened on a phone framed on one map fetches only that map's picture (counted
 //   requests); panned to another, that one loads within a second.
+// #698 Twelve maps: Maps offers Upload until the board holds 12 (was 5), and its 12 rows fit a 320 px phone (REVIEW
+//   R9): no sideways scroll, every row's buttons inside the panel. Screenshots boardcanvas-maps12-{1280,390,320}.png.
 // Code: web/board.js (lineupRow, lineupCorners, the size handle in drawMaps and onDown/onMove; mapOf, followMe,
 // frameActive, goTo, newSpot; mapNeed, nearSoon, mapSrc), web/board-bar.js (View order), web/board.css,
 // src/text/board.json (maps.lineup…, bar.goTo).
@@ -201,6 +203,28 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
   await lp.waitForTimeout(800);   // (the picture decodes just after it loads: for the screenshot)
   await lp.screenshot({ path: path.join(OUT, 'boardcanvas-light-390.png') });
   ok('no page errors on the phone (light)', !lp.errs.length, lp.errs.slice(0, 3));
+
+  // ── #698 Twelve maps a board ──
+  for (let i = 6; i <= 11; i++) await addMap('room' + i + '.png', await picture(300, 300, 100, 0, '#c4b5a9'));
+  if (!(await db.$('#bpanel:not([hidden]) [data-act="pickmap"]'))) await watch.tool(db, '#bmapsbtn');
+  await db.waitForSelector('#bpanel:not([hidden]) [data-act="pickmap"]');
+  const upOn = () => db.evaluate(() => !document.querySelector('#bpanel [data-act="pickmap"]').disabled);
+  ok('11 maps: Maps still offers Upload a map', (await ids()).length === 11 && await upOn());
+  const map12 = await addMap('room12.png', await picture(300, 300, 100, 0, '#a9c4b5'));
+  await watch.until(db, () => document.querySelectorAll('#bpanel .bmrow').length === 12, null, 5000);
+  const frames = () => db.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));   // the new width laid out and painted
+  ok('12 maps: twelve rows in Maps and Upload a map is off', !!map12 && (await ids()).length === 12 && !(await upOn()));
+  for (const w of [1280, 390, 320]) {
+    await db.setViewportSize({ width: w, height: w === 1280 ? 800 : 844 }); await frames();
+    const fit = await db.evaluate(() => { const p = document.querySelector('#bpanel'), pr = p.getBoundingClientRect();
+      const out = [...p.querySelectorAll('.bmrow, .bmrow button')].filter(e => { const r = e.getBoundingClientRect(); return r.left < pr.left - 0.5 || r.right > pr.right + 0.5; }).length;
+      return { side: p.scrollWidth - p.clientWidth, page: document.documentElement.scrollWidth - innerWidth, out, inView: pr.left >= 0 && pr.right <= innerWidth }; });
+    ok('…at ' + w + ' px the Maps panel fits: no sideways scroll, every row and button inside it', fit.side <= 0 && fit.page <= 0 && !fit.out && fit.inView, fit);
+    await db.screenshot({ path: path.join(OUT, 'boardcanvas-maps12-' + w + '.png') });
+  }
+  await db.evaluate(() => document.querySelector('#bpanel [data-act="pickmap"]').scrollIntoView({ block: 'center' })); await frames();
+  await db.screenshot({ path: path.join(OUT, 'boardcanvas-maps12-320-end.png') });
+  await db.setViewportSize({ width: 1280, height: 800 });
 
   ok('no page errors', !db.errs.length && !d.errs.length && !a.errs.length, [...db.errs, ...d.errs, ...a.errs].slice(0, 3));
   await b.close();

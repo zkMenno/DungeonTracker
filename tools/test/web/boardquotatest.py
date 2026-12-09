@@ -7,6 +7,7 @@
 #   • an enemy picture counts too
 #   • a map that doesn't fit is refused and nothing is stored; the allowance covers every table of the DM
 #   • an admin's allowance for the account (users.storage_mb) lets the same map in; 0 goes back to 200 MB
+#   • at quota, the 12th map of a board is refused (#698)
 #   • a scene load's map copies count toward the DM who loaded it; a co-DM's upload toward the co-DM
 #   • near the limit, a scene's Undo that only swaps the maps back fits (the Undo copy isn't counted with them)
 # Accounts made by the test superuser (REVIEW.md R11). Run: python3 tools/test/web/boardquotatest.py [server URL], or
@@ -90,5 +91,15 @@ s, _ = req('POST', '/api/tables/codm', {'table': T1, 'character': c['id']}, td)
 s, r = upmap(T1, tp, jpeg(1000, 700)); CM = r.get('id', '') if s == 200 else ''
 s, raw = req('GET', '/api/collections/board_maps/records/' + CM, tok=SU)
 check('a co-DM\'s map counts toward the co-DM, not the DM', CM and raw.get('by') == ip and used().get('used') == total(), [raw.get('by'), ip, used().get('used'), total()])
+
+# ── At quota, the 12th map is refused (#698: 12 maps a board, the storage still the limit) ─────────────────────
+T3 = mk()['table']['id']
+ups = [upmap(T3, td, jpeg(320, 200))[0] for _ in range(11)]
+on3 = lambda: req('GET', '/api/collections/board_maps/records?perPage=50&filter=' + urllib.parse.quote("board.table='%s'" % T3), tok=SU)[1].get('totalItems')
+check('set-up: 11 maps on one board', ups == [200] * 11 and on3() == 11, [ups, on3()])
+s, fp = req('POST', '/api/collections/foe_pics/records', {'owner': idm, 'eid': 'full' + RUN[:4], 'bytes': 200 * MB - used(T3).get('used', 0) - 1000}, SU)
+s, r = upmap(T3, td, jpeg(320, 200))
+check('a DM at quota can\'t add the 12th map, nothing stored', s == 400 and 'fill your storage' in json.dumps(r) and on3() == 11, [s, r, on3()])
+req('DELETE', '/api/collections/foe_pics/records/' + fp.get('id', 'x'), tok=SU)
 
 print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

@@ -369,7 +369,7 @@ var serverTexts = map[string]string{
 	"portraitOnlyHere": "A character’s own picture can only be changed from its sheet.",
 	// map-mode board maps (server/board_maps.go)
 	"mapTooBig":    "That map is over 10 MB. Try a smaller one.",
-	"mapFull":      "This board has 5 maps already. Remove one first.",
+	"mapFull":      "This board has 12 maps already. Remove one first.",
 	"vttBad":       "That map file can’t be read. Export it again as Universal VTT (.dd2vtt, .uvtt or .df2vtt).",
 	"vttBig":       "That map file has too much in it to read: over 50,000 wall points, or over 2 MB besides its picture. Simplify its walls and lights and export it again.",
 	"handoutFull":  "This table has 12 handouts already. Remove one first.",

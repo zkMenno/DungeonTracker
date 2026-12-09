@@ -450,6 +450,7 @@ body.drawing .bstage{cursor:crosshair}
 /* ── Context menu (#538 job 2, web/board-bar.js BoardMenu): a right-click's menu at the pointer; a long press's as a
    sheet from the bottom. Occasional: the menu's own short fade and scale (DESIGN.md §4), a plain fade with reduced motion. */
 .bctx{position:fixed;z-index:35;display:flex;flex-direction:column;gap:2px;padding:6px;min-width:200px;max-width:min(320px,calc(100vw - 16px));box-sizing:border-box;
+  max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;   /* a long list (#697: Add an NPC here) scrolls */
   background:var(--surface);color:var(--ink);border-radius:14px;box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28);transform-origin:left top;
   user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:opacity var(--t-menu) var(--ease-out),transform var(--t-menu) var(--ease-out)}
 @starting-style{.bctx{opacity:0;transform:scale(.95)}}
@@ -464,6 +465,7 @@ body.drawing .bstage{cursor:crosshair}
 @starting-style{.bctx.sheet{opacity:0;transform:translateY(24px)}}
 .bctx.sheet .bctxi{min-height:48px;font-size:1rem}
 .bctxc{align-self:flex-end;margin-top:4px}
+.bctxsub{display:block;font-size:.8125rem;color:var(--muted);margin-top:2px}   /* an item's help line */
 @media (prefers-reduced-motion:reduce){ @starting-style{.bctx,.bctx.sheet{transform:none}} }
 /* Edit map (#538 job 3): the quiet chip and Done top right while a Build tool is open (phones: Done only) */
 .bedit{font-size:.8125rem;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap;flex:none;color:var(--brass);background:var(--surface);
@@ -471,3 +473,25 @@ body.drawing .bstage{cursor:crosshair}
 .bedit[hidden],.bdone[hidden]{display:none}
 .bcl .bdone{box-shadow:0 0 0 1px var(--brass)}
 @media (max-width:640px){ .bedit,body.editmap .btitle{display:none} }   /* no room on a phone: Done alone, the name back after it */
+/* ── Cards on the map (#697, web/board-cards.js): notes, NPC portraits and handouts, over the fog and under the tokens.
+   Sizes are world pixels (they zoom with the map); --fs comes from the card's width. The DM sees a hidden card dimmed,
+   dashed and labelled (colour never alone). Press: the scale property, since transform holds the card's place. ── */
+.bcards{position:absolute;left:0;top:0;width:0;height:0;overflow:visible}
+.bcard{position:absolute;left:0;top:0;transform-origin:0 0;display:flex;flex-direction:column;gap:.4em;padding:.7em;box-sizing:border-box;min-width:0;
+  max-height:calc(var(--fs) * 24);overflow:hidden;border:0;border-radius:calc(var(--fs) * .6);background:var(--surface);color:var(--ink);font:inherit;font-size:var(--fs);line-height:1.4;
+  text-align:left;cursor:pointer;box-shadow:0 0 0 calc(1px * var(--iz,1)) var(--line),0 6px 18px rgba(0,0,0,.3);
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:scale var(--t-press) var(--ease-out),box-shadow var(--t-small) ease}
+.bcard:active{scale:.97}
+.bcard:focus-visible{outline:calc(3px * var(--iz,1)) solid var(--brass);outline-offset:calc(2px * var(--iz,1))}
+@media (hover:hover) and (pointer:fine){ .bcard:hover{box-shadow:0 0 0 calc(2px * var(--iz,1)) var(--brass),0 6px 18px rgba(0,0,0,.3)} }
+.bcard.hid{opacity:.78;outline:calc(2px * var(--iz,1)) dashed var(--muted);outline-offset:calc(-1px * var(--iz,1))}
+.bcard.lift{opacity:.85;z-index:5}
+.bchid{align-self:flex-start;font-size:.7em;font-weight:700;padding:.1em .6em;border-radius:999px;background:color-mix(in srgb,var(--muted) 22%,transparent);color:var(--muted)}
+.bct{font-weight:700;overflow-wrap:anywhere;text-wrap:balance;min-width:0}
+.bcx{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:10;overflow:hidden}
+.bcard.npc .bcx{color:var(--muted);-webkit-line-clamp:3}
+.bcpic{display:grid;place-items:center;aspect-ratio:1;width:100%;border-radius:calc(var(--fs) * .4);overflow:hidden;font-size:3em;font-weight:700;color:var(--muted);
+  background:color-mix(in srgb,var(--brass) 14%,var(--surface))}
+.bcpic img{width:100%;height:100%;object-fit:cover}
+.bcpic.big{width:min(320px,60vw,calc(100dvh - 260px));font-size:4rem;border-radius:12px}
+.bcbtns{gap:8px}

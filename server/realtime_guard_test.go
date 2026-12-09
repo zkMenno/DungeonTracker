@@ -29,6 +29,8 @@ func TestRealtimeTopics(t *testing.T) {
 		"dt/party/x": {false, false}, "dt/notes/*": {false, false}, "play/*?options={}": {false, false}, "": {false, false},
 		// handouts (#339): a table's ping topic, never the collections themselves
 		"dt/handouts/" + id: {false, true}, "dt/handouts/*": {false, false}, "board_handouts/*": {false, false}, "dm_journal/*": {false, false},
+		// cards (#697): a board's ping topic, never the collection itself
+		"dt/cards/" + id: {false, true}, "dt/cards/*": {false, false}, "board_cards/*": {false, false},
 	} {
 		if got := [2]bool{topicAllowed(topic, false), topicAllowed(topic, true)}; got != want {
 			t.Errorf("%q: allowed (signed out, signed in) = %v, want %v", topic, got, want)
@@ -47,7 +49,7 @@ func TestRealtimeHasTopic(t *testing.T) {
 func TestRealtimeGuestTopics(t *testing.T) {
 	id := "abcdefghij12345"
 	for topic, want := range map[string]bool{
-		"boards/" + id: true, "roll_feeds/" + id: true, "tables/" + id: true, "dt/draw/" + id: true, "dt/handouts/" + id: true,
+		"boards/" + id: true, "roll_feeds/" + id: true, "tables/" + id: true, "dt/draw/" + id: true, "dt/handouts/" + id: true, "dt/cards/" + id: true,
 		"play/" + id: false, "foe_fights/" + id: false, "dt/notes/" + id: false, "dt/foes/" + id: false, "dt/party/900200001": false, "boards/*": false,
 	} {
 		if got := guestTopic.MatchString(topic); got != want {

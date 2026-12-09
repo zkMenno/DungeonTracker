@@ -129,7 +129,7 @@ routerAdd("POST", "/api/board/layout", (e) => {
   let grid = null, places = [];
   try {
     if (b.grid != null) grid = bu.checkGrid(b.grid);
-    places = (Array.isArray(b.maps) ? b.maps : []).slice(0, 5).map(bu.checkMapPlace);
+    places = (Array.isArray(b.maps) ? b.maps : []).slice(0, 12).map(bu.checkMapPlace);
   } catch (err) { throw new BadRequestError(String(err.message || err)); }
   // a refused part throws, so nothing of the change is saved (a plain return would commit the rest: review, 18 Nov)
   const ROLLBACK = new Error("board: rolled back");

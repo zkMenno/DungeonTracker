@@ -60,6 +60,7 @@
 // enemy's HP with no numbers shown; a spectator (st.role "spectator") gets a board with no controls at all. The 📺
 // panel opens a link per screen and shows the Allow cards; the server holds every rule.
 // Handouts (#339): web/board-handouts.js, mounted once the table is read (its own button, panel and viewer).
+// Cards on the map (#697): web/board-cards.js, mounted the same way; its layer #bcards sits over the fog, under the tokens.
 // Scenes and stickers (#344): web/board-scenes.js, mounted the same way; it draws the stickers in its own layer under the tokens.
 // Globals: window.BOARD (frozen; geom, view, fx, state(), motion, tokenEl, send, toast). Uses PocketBase (pocketbase.umd.js) and BOARD_MODEL
 // (board-model.js).
@@ -134,6 +135,9 @@
     el.tm = setTimeout(() => { el.classList.add('out'); el.tm = setTimeout(() => el.remove(), 200); }, 4000);
     return el;
   }
+
+  // A board's maps: 12 (#698, Menno 8 Dec; was 5), as the server's mapMax in server/board_maps.go.
+  const MAPS_MAX = 12;
 
   // ── Big pictures shrink here first (#538 job 4, Menno 1 Dec: "a 20 MB map should just go in") ─────────────────────
   // Maps, handouts, own stickers and VTT maps: a picture over 10 MB or 8 megapixels (the server's caps: mapMaxBytes and
@@ -1884,11 +1888,12 @@
     if (t) return tokenMenu(t);
     const cvEl = el && el.closest && el.closest('.bcover'), cv = cvEl && (st.board.covers || []).find(c => c.id === cvEl.dataset.id);
     if (cv && coverBoss() && st.live) return withEdit(coverMenu(cv));
-    for (const f of menuParts) { let r = null; try { r = f(hit); } catch (_) { /* one part's menu fails alone */ } if (r && r.items && r.items.length) return withEdit(r); }
+    const also = [];   // a part's items for the map itself (web/board-cards.js: Add a note here), after the map's own
+    for (const f of menuParts) { let r = null; try { r = f(hit); } catch (_) { /* one part's menu fails alone */ } if (r && r.also) also.push(...r.also); else if (r && r.items && r.items.length) return withEdit(r); }
     const ping = st.isDm && st.live && tool && tool.hold ? [{ t: '{{plain:board.menu.ping}}', run: () => tool.hold(sx, sy) }] : [];
     const m = st.isDm && st.live && visibleMaps().slice().sort((a, b) => b.order - a.order).find(x => w.x >= x.x && w.y >= x.y && w.x <= x.x + x.w * x.scale && w.y <= x.y + x.h * x.scale);
-    if (m) { const r = withEdit({ title: mapName(m), items: mapItems(m), edit: () => { openTool('bmapsbtn'); st.mapSel = m.id; paintPanel(); drawMaps(); } }); r.items = ping.concat(r.items); return r; }
-    return { title: '{{plain:board.menu.theMap}}', items: ping.concat(st.isDm && st.live ? [{ t: '{{plain:board.menu.editGrid}}', run: () => openPanel('grid') }] : []) };
+    if (m) { const r = withEdit({ title: mapName(m), items: mapItems(m), edit: () => { openTool('bmapsbtn'); st.mapSel = m.id; paintPanel(); drawMaps(); } }); r.items = ping.concat(r.items, also); return r; }
+    return { title: '{{plain:board.menu.theMap}}', items: ping.concat(st.isDm && st.live ? [{ t: '{{plain:board.menu.editGrid}}', run: () => openPanel('grid') }] : [], also) };
   }
   let menuLast = { x: 0, y: 0, sheet: false };
   // Edit map (#538 job 3; web/board-bar.js keeps it: a Build tool open): the menu on a build thing outside it starts
@@ -2295,10 +2300,10 @@
     if (st.mapLib) { libPanel(p); return; }
     p.innerHTML = '<div class="bphead"><h2>{{board.maps.title}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
       + (rows ? '<ul class="bmlist">' + rows + '</ul>' : '<p class="muted">{{board.maps.none}}</p>')
-      + '<div class="bprow"><span class="small muted">{{board.maps.limits}}</span><button type="button" class="btn primary" data-act="pickmap"' + (st.maps.length >= 5 ? ' disabled' : '') + '>{{board.maps.upload}}</button></div>'
+      + '<div class="bprow"><span class="small muted">{{board.maps.limits}}</span><button type="button" class="btn primary" data-act="pickmap"' + (st.maps.length >= MAPS_MAX ? ' disabled' : '') + '>{{board.maps.upload}}</button></div>'
       + '<h3 class="bskh">{{board.maps.library}}</h3><div class="bprow"><button type="button" class="btn" data-act="maplib">{{board.maps.libraryOpen n=' + (mlib && mlib.maps ? mlib.maps.length : 216) + '}}</button></div>'
       + '<h3 class="bskh">{{board.maps.ground}}</h3><p class="small muted">{{board.maps.groundHow}}</p><ul class="bskset bground">'
-      + terrain().ids.map(id => '<li><button type="button" class="bskb" data-act="ground" data-id="' + esc(id) + '"' + (st.maps.length >= 5 ? ' disabled' : '') + '><img src="' + tileSrc(id) + '" alt="" loading="lazy" decoding="async"><span class="small">' + esc(tileName(id)) + '</span></button></li>').join('') + '</ul>';
+      + terrain().ids.map(id => '<li><button type="button" class="bskb" data-act="ground" data-id="' + esc(id) + '"' + (st.maps.length >= MAPS_MAX ? ' disabled' : '') + '><img src="' + tileSrc(id) + '" alt="" loading="lazy" decoding="async"><span class="small">' + esc(tileName(id)) + '</span></button></li>').join('') + '</ul>';
   }
   // ── Show the board on a tablet (#266, Menno 19 Nov: any seated player may host the board link, not only the DM) ──
   // The same link as the DM screen's Board card (#240): an 8-letter code ("ABCD EFGH", #320) and a QR for /tablet#CODE, 12 hours, ended by
@@ -2428,7 +2433,7 @@
   const tileSrc = id => '/art/tokens/terrain/' + id + '.webp?v=' + encodeURIComponent(terrain().v);
   const tileName = id => id.replace(/^tile-/, '').replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
   async function ground(id) {
-    if (st.maps.length >= 5 || !terrain().ids.includes(id)) return;
+    if (st.maps.length >= MAPS_MAX || !terrain().ids.includes(id)) return;
     const SQ = 128, img = new Image(); img.src = tileSrc(id);
     try { await img.decode(); } catch (_) { toast('{{plain:board.msg.notSent}}', 'bad'); return; }
     const c = document.createElement('canvas'); c.width = 24 * SQ; c.height = 16 * SQ; const x = c.getContext('2d');
@@ -2475,7 +2480,7 @@
         + seen.map(v => '<button type="button" class="chip' + (F[g].includes(v) ? ' on' : '') + '" data-act="libf" data-g="' + g + '" data-v="' + esc(v) + '" aria-pressed="' + F[g].includes(v) + '">' + esc(libChip(v)) + '</button>').join('') + '</div>'; }).join('');
   }
   function libList() {
-    const L = mapLib(), full = st.maps.length >= 5;
+    const L = mapLib(), full = st.maps.length >= MAPS_MAX;
     if (!L.maps) return '<p class="small muted" role="status">' + (L.bad ? '{{board.maps.libraryFailed}}' : '{{board.maps.libraryLoading}}') + '</p>';
     const hit = libHits();
     return (full ? '<p class="small muted">{{board.maps.libraryFull}}</p>' : '')
@@ -2510,7 +2515,7 @@
   }
   async function libPick(id) {
     const e = (mapLib().maps || []).find(m => m.id === id);
-    if (!e || st.maps.length >= 5 || st.libBusy) return;
+    if (!e || st.maps.length >= MAPS_MAX || st.libBusy) return;
     st.libBusy = true; paintLib();
     try {
       const r = await fetch(libSrc(id)).catch(() => null), b = r && r.ok ? await r.blob() : null;
@@ -2689,7 +2694,7 @@
   // ── Start ───────────────────────────────────────────────────────────────────────────────────────────────
   function shell() {
     const app = $('#board');
-    app.innerHTML = '<div id="bstage" class="bstage" role="region" aria-label="{{attr:board.stage}}"><div id="bworld" class="bworld"><div id="bpaper" class="bpaper"></div><div id="bmaps"></div><div id="bgrid" class="bgrid"></div><div id="bcovers" class="bcovers"></div><div id="bfog" class="bfog" aria-hidden="true"></div><div id="bfx" class="bfx" aria-hidden="true"></div><div id="btokens"></div><div id="bfxtop" class="bfx" aria-hidden="true"></div></div></div>'
+    app.innerHTML = '<div id="bstage" class="bstage" role="region" aria-label="{{attr:board.stage}}"><div id="bworld" class="bworld"><div id="bpaper" class="bpaper"></div><div id="bmaps"></div><div id="bgrid" class="bgrid"></div><div id="bcovers" class="bcovers"></div><div id="bfog" class="bfog" aria-hidden="true"></div><div id="bcards" class="bcards"></div><div id="bfx" class="bfx" aria-hidden="true"></div><div id="btokens"></div><div id="bfxtop" class="bfx" aria-hidden="true"></div></div></div>'
       + '<header class="btop"><a class="btn bback" href="/" data-act="back">← {{board.top.sheet}}</a><div class="btitle"><h1 id="bname"></h1><p id="bround" class="small" hidden></p><p id="bmove" class="small bmove" hidden></p></div>'
       + '<span id="bconn" class="bconn" role="status" hidden>{{board.top.reconnecting}}</span>'
       // top right, apart from the rail (#538): the movement mode, the save state, Undo and Redo, then full screen
@@ -2797,7 +2802,7 @@
     ring: id => id === 'dm' ? '#B3261E' : ringOf(String(id || '')),
     pointer: h => { tool = h && typeof h.down === 'function' ? h : null; toolPid = null; },
     // the right-click and long-press menu (#538 job 2): add(fn) — fn({sx, sy, w: world point, q: in squares, el}) returns
-    // {title, items: [{t, run}]} for its thing under the pointer, or null; at(sx, sy, el, touch) opens it there (a
+    // {title, items: [{t, run, h}]} for its thing under the pointer, {also: [items]} for the map's own menu, or null; at(sx, sy, el, touch) opens it there (a
     // part's own long press); removed(what, run) keeps a removal's way back for the next Undo
     menu: Object.freeze({ add: fn => { if (typeof fn === 'function') menuParts.push(fn); }, at: (sx, sy, el, touch) => menuAt(+sx || 0, +sy || 0, el || null, !!touch),
       removed: (what, run) => { if (typeof run === 'function') removed(String(what || ''), run); } }),
@@ -2836,6 +2841,7 @@
     const fileToken = () => (Date.now() - st.fileTokenAt < TOKEN_MS ? st.fileToken : '');   // the board's own while fresh (handouts, scenes)
     if (window.BoardHandouts) window.BoardHandouts.mount({ tid: TID, pb, toast, shrink: shrinkPic, isDm: () => st.isDm && !st.coDm, tablet: isTablet(), fileToken,
       busy: () => !!(st.dragging || pan || pinch || toolPid !== null) });   // (the co-DM: not the handouts set-up, #292)   // handouts (#339, web/board-handouts.js)
+    if (window.BoardCards) window.BoardCards.mount({ tid: TID, pb, board: () => st.board && st.board.id, isDm: () => st.isDm, ownDm: () => st.isDm && !st.coDm, fileToken, editing });   // cards on the map (#697, web/board-cards.js)
     if (window.BoardScenes) window.BoardScenes.mount({ tid: TID, pb, toast, shrink: shrinkPic, asset: p => (ASSET_V[p] ? p + '?v=' + ASSET_V[p] : p), isDm: () => st.isDm && !st.coDm, tablet: isTablet(), stickers: () => (st.board && st.board.stickers) || [],   // scenes and stickers (#344, web/board-scenes.js)
       fileToken, take: (b, fogged) => takeBoard(b, { quiet: true, own: true, fogged }), readMaps, readFight });
     { const av = p => (ASSET_V[p] ? p + '?v=' + ASSET_V[p] : p), l = document.createElement('link'), sc = document.createElement('script'); l.rel = 'stylesheet'; l.href = av('/board-walls.css'); document.head.appendChild(l); sc.src = av('/board-walls.js'); sc.onload = () => { if (window.BoardWalls) window.BoardWalls.mount({ pb, tid: TID, toast, shrink: shrinkPic, readMaps, take: (b, fogged) => takeBoard(b, { quiet: true, own: true, fogged }) }); }; document.head.appendChild(sc); }   // walls, doors and light (#481, web/board-walls.js)

@@ -56,7 +56,7 @@ import (
 )
 
 const (
-	maskCacheBytes = 24 << 20 // masked JPEGs kept in memory (about 10 big copies or 40 small ones)
+	maskCacheBytes = 64 << 20 // masked JPEGs kept in memory: 12 maps × both sizes (#698; was 24 MB, about 10 big copies)
 	fogMaxCells    = 128      // as pb_hooks/board_fog.js MAX_CELLS
 	fogMaxRLE      = 6000     // and MAX_RLE
 	maskWait       = 20 * time.Second
@@ -158,9 +158,9 @@ func jsonNum(v any, def float64) float64 {
 	return def
 }
 
-// readMaskPlan: the board's maps (as board_hooks.mapsIn: by order, at most 5), its fog, covers and grid
+// readMaskPlan: the board's maps (as board_hooks.mapsIn: by order, at most 12), its fog, covers and grid
 func readMaskPlan(app core.App, board *core.Record, target string, small bool) (*maskPlan, error) {
-	recs, err := app.FindRecordsByFilter("board_maps", "board = {:b}", "order", 5, 0, dbx.Params{"b": board.Id})
+	recs, err := app.FindRecordsByFilter("board_maps", "board = {:b}", "order", mapMax, 0, dbx.Params{"b": board.Id})
 	if err != nil {
 		return nil, err
 	}
@@ -402,7 +402,7 @@ var errMaskBusy = errors.New("busy")
 
 // Builds per board: at most maskBuildsPerMin a minute (a bucket refilled evenly), so a player moving covers back and
 // forth can't keep the one picture slot busy for everyone (review of #398). Past it: 503 with Retry-After, never an
-// older copy. 30 a minute covers 5 maps × 2 sizes changing every 20 s, and a reveal every 2 s on one map.
+// older copy. 30 a minute covers 5 of the 12 maps × 2 sizes changing every 20 s, and a reveal every 2 s on one map.
 const maskBuildsPerMin = 30
 
 var maskBudget = struct {

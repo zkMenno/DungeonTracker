@@ -150,7 +150,7 @@ const B = watch.B;
     return { ids, fx: fx && getComputedStyle(fx).pointerEvents, top: top && getComputedStyle(top).pointerEvents, frozen: Object.isFrozen(window.BOARD) && Object.isFrozen(window.BOARD.fx),
       api: !!window.BOARD && ['sqToWorld', 'toWorld', 'snap'].every(k => typeof BOARD.geom[k] === 'function') && BOARD.geom.sq > 0 && typeof BOARD.state === 'function' };
   });
-  ok('#bfx sits between the grid (and the covers, #291, the stickers, #344, and the fog, #338) and the tokens, #bfxtop over the tokens', layers.ids.join(',') === 'bpaper,bmaps,bgrid,bcovers,bstickers,bfog,bfx,btokens,bfxtop', layers.ids);
+  ok('#bfx sits between the grid (and the covers, #291, the stickers, #344, the fog, #338, and the cards, #697) and the tokens, #bfxtop over the tokens', layers.ids.join(',') === 'bpaper,bmaps,bgrid,bcovers,bstickers,bfog,bcards,bfx,btokens,bfxtop', layers.ids);
   ok('…both take no taps (pointer-events: none)', layers.fx === 'none' && layers.top === 'none', layers);
   ok('window.BOARD is frozen and has geom, view, fx and state()', layers.frozen && layers.api, layers);
   { const s0 = await d.evaluate(() => BOARD.state()); const g = s0.tokens.find(x => x.id === 'gobc1');

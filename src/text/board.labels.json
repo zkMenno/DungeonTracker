@@ -30,7 +30,7 @@
     "reconnecting": "Pill while the connection is down",
     "fullScreen": "Hover text and screen-reader label of the top bar's full-screen button (right side; not on iPhones or installed apps)",
     "leaveFullScreen": "The same button while the map is full screen",
-    "dmScreen": "Map top bar: the back button's name when it leads to the DM screen (← DM screen)",
+    "dmScreen": "Map top bar: the back button's name when it leads to the DM Tools (← DM Tools)",
     "home": "Map top bar: the back button's name when it leads to the home page (← Home)",
     "saved": "Top right, after a change: everything is saved",
     "saving": "Top right, while a change is on its way to the server"
@@ -208,7 +208,7 @@
     "fLight": "Library filters: the light group's label",
     "fGeneric": "Library filters: the chip for the 40 generic maps (world: generic)",
     "librarySize": "Library: a map's size under its name",
-    "libraryFull": "Library: the board already has 5 maps",
+    "libraryFull": "Library: the board already has 12 maps",
     "upload": "Button: upload",
     "uploading": "While sending",
     "added": "After a map is added",
@@ -893,5 +893,36 @@
     "doneLong": "Done's hover text and screen-reader name",
     "editMap": "First item of the right-click / long-press menu on a sticker, cover, wall, door or map outside Edit map: opens its Build tool with it picked",
     "locked": "Toast the first time the DM drags a cover or sticker in Play (once per device)"
+  },
+  "cards": {
+    "_": [
+      "Cards on the map",
+      "Notes, NPC portraits and handouts the DM puts on the map (#697), hidden until the DM shows them. Players tap one to read it full screen."
+    ],
+    "note": "A note card's name (menu title, the viewer's hidden title)",
+    "card": "A card with no name (fallback)",
+    "handout": "A handout card whose handout has no title",
+    "hidden": "Small label on a card the players can't see yet (the DM's board only)",
+    "close": "The card viewer's close button",
+    "show": "Card menu: show the card to every player",
+    "showHelp": "Small line under \"Show to the table\": cards sit above the fog",
+    "hide": "Card menu: take a shown card off the players' boards",
+    "size": "Card menu: opens the size choices (also their menu's title)",
+    "small": "Card size choice",
+    "medium": "Card size choice",
+    "large": "Card size choice",
+    "remove": "Card menu: remove the card (Undo puts it back)",
+    "addNote": "Map menu in Edit map: put a note card where the menu opened",
+    "addNpc": "Map menu in Edit map (the DM only): pick one of your NPCs to put there; also the NPC list's title",
+    "addHandout": "Map menu in Edit map: pick one of the table's handouts to put there; also the list's title",
+    "newNote": "Title of the new-note window",
+    "noteLabel": "Label over the new note's text box",
+    "cancel": "New-note window: closes without placing",
+    "place": "New-note window: the primary button, places the card (hidden)",
+    "writeFirst": "New-note window: Place pressed with an empty box",
+    "placed": "Toast after a card is placed",
+    "noNpcs": "Toast: Add an NPC here, but the DM has no NPCs",
+    "noHandouts": "Toast: Add a handout here, but the table has none",
+    "npcGone": "Toast: Undo of a removed NPC card whose NPC belongs to someone else now"
   }
 }

@@ -29,12 +29,15 @@ ok('"*" fogs the whole map', F.checkFog('*', big) === '0.' + n.toString(36));
 ok('"" and an all-clear fog leave no entry', F.checkFog('', big) === null && F.checkFog(n.toString(36), big) === null);
 ok('a fog is stored in its shortest form (empty runs dropped)', F.checkFog('0.0.0.' + n.toString(36), big) === '0.' + n.toString(36), F.checkFog('0.0.0.' + n.toString(36), big));
 
-// applyFog: only the board's own maps, at most 5
+// applyFog: only the board's own maps, at most 12 (#698; was 5)
 const other = { id: 'bbbbbbbbbbbbbbb', w: 1000, h: 1000, x: 4096, y: 0, scale: 1, order: 1 };
 let fog = F.applyFog({}, { [big.id]: '*' }, [big, other]);
 ok('the DM fogs one map', Object.keys(fog).length === 1 && fog[big.id] === '0.' + n.toString(36), fog);
 ok('a map that isn\'t this board\'s is refused', throws(() => F.applyFog(fog, { ccccccccccccccc: '*' }, [big, other])));
-ok('six maps at once are refused', throws(() => F.applyFog({}, Object.fromEntries('abcdef'.split('').map(c => [c.repeat(15), '*'])), [big])));
+// 13 of the board's own maps (a board can't hold that many, but the check mustn't lean on that): refused for the count alone
+const own13 = 'abcdefghijklm'.split('').map((c, i) => Object.assign({}, big, { id: c.repeat(15), x: i * 4096, order: i })), all13 = o => Object.fromEntries(o.map(m => [m.id, '*']));
+ok('12 maps at once are taken (#698)', Object.keys(F.applyFog({}, all13(own13.slice(0, 12)), own13)).length === 12);
+ok('13 maps at once are refused', throws(() => F.applyFog({}, all13(own13), own13)));
 ok('a bad id or body is refused', throws(() => F.applyFog({}, { 'x<y': '*' }, [big])) && throws(() => F.applyFog({}, [], [big])) && throws(() => F.applyFog({}, {}, [big])));
 ok('clearing a map takes its entry away', Object.keys(F.applyFog(fog, { [big.id]: '' }, [big, other])).length === 0);
 ok('a removed map\'s fog goes', Object.keys(F.keepFor(fog, [other])).length === 0 && Object.keys(F.keepFor(fog, [big])).length === 1);

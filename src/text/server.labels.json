@@ -178,7 +178,8 @@
     "mapTooBig": "Map: the DM’s map upload is over 10 MB",
     "vttBad": "Map file (Universal VTT): the DM’s file isn’t one the board can read",
     "vttBig": "Map file (Universal VTT): too many wall points, or over 2 MB of data besides the picture",
-    "mapFull": "Map: the DM uploads a 6th map to one map",
+    "mapFull": "Map: the DM uploads a 13th map to one map",
+    "fogMaps": "Map: a fog or reveal change names no map or over 12 (only a broken or old page sends that)",
     "foePicTooBig": "Enemy form: the DM’s token picture upload is over 10 MB",
     "fxFull": "Map: a 13th spell area is placed on one map",
     "fxCaster": "Map: one character places a 5th spell area",
@@ -211,7 +212,7 @@
     "sceneFull": "Scenes: a DM saves a 31st scene",
     "sceneQuota": "Scenes: saving it would go over the DM's storage",
     "sceneUndoQuota": "Scenes: loading one would go over the DM's storage (the Undo copy of the map counts)",
-    "sceneBig": "Scenes: the map's data (mostly enemies) is too big for one scene",
+    "sceneBig": "Scenes: the map's data (enemies, cards, walls or map files) is too big for one scene",
     "sceneNoUndo": "Scenes: Undo after the day it's kept, or done already",
     "stickerGone": "Stickers: the sticker was removed (or the DM's own picture deleted)",
     "stickerFull": "Stickers: a DM uploads a 41st sticker picture, or places a 61st sticker",
@@ -226,7 +227,12 @@
     "noDoor": "Text: That door isn’t there any more.",
     "wallsFull": "Text: A map holds at most 400 walls and 40 lig…",
     "tlightNotYours": "Text: You can light your own character’s token…",
-    "focusHidden": "Map: the DM taps \"Bring the table here\" on a map hidden from players (#696)"
+    "focusHidden": "Map: the DM taps \"Bring the table here\" on a map hidden from players (#696)",
+    "cardGone": "Cards on the map: the card was removed meanwhile (another device, the co-DM)",
+    "cardFull": "Cards on the map: the DM adds a 41st card to one map",
+    "cardLong": "Cards on the map: a note card over 2,000 characters",
+    "cardEmpty": "Cards on the map: an empty note card",
+    "cardBad": "Cards on the map: a position, width or action the server doesn't take (a page out of date)"
   },
   "boardLink": {
     "_": "Map link: a shared tablet opens the table's map with the DM's 8-letter code (shown \"ABCD EFGH\") (no account)",
