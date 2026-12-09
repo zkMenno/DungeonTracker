@@ -11,7 +11,7 @@
 //   #11 a second tap on "Delete my account" folds it shut;
 //   #13 logo → front page → Back: the home page again;
 //   #7 the DM screen, signed out, sends no foe requests before it leaves for the sign-in page;
-//   #17 a DM's board says ← DM screen and leads there; #16 the tablet page links home;
+//   #17 a DM's board says ← DM Tools and leads there; #16 the tablet page links home;
 //   #12 ← / → don't switch the sheet's tab behind an open Rest window;
 //   #20 /robots.txt and /sitemap.xml exist, and the sitemap's pages load and may be indexed; #433 robots lets every
 //   crawler in, and the IndexNow key file is served.
@@ -127,7 +127,7 @@ const SPACING = ([sel, attr]) => new Promise(async done => {
   const tid = t.id || (t.table && t.table.id);
   if (tid) {
     await p.goto(B + '/board/' + tid);
-    ok('#17 a DM\'s board: ← DM screen, leading to /dm for this table (#419)', await watch.until(p, (id) => { const a = document.querySelector('.bback'); return !!a && /DM screen/.test(a.textContent) && a.getAttribute('href') === '/dm?table=' + encodeURIComponent(id); }, tid),
+    ok('#17 a DM\'s board: ← DM Tools, leading to /dm for this table (#419)', await watch.until(p, (id) => { const a = document.querySelector('.bback'); return !!a && /DM Tools/.test(a.textContent) && a.getAttribute('href') === '/dm?table=' + encodeURIComponent(id); }, tid),
       await p.evaluate(() => { const a = document.querySelector('.bback'); return a && [a.textContent, a.getAttribute('href')]; }));
     ok('#5 the board\'s stage is a named region', await p.evaluate(() => document.querySelector('#bstage').getAttribute('role') === 'region'));
   } else ok('#17 made a table for the board check', false, t);
