@@ -2176,13 +2176,21 @@ button.chip.ic.term{text-decoration:none}
 .itop .spfilters{margin-top:8px}
 .ilist{flex:1;overflow:auto;padding:6px 10px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--brass) 70%,transparent) transparent}
 .irow{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;padding:9px 8px;border-radius:10px;cursor:pointer}
-.irow:last-child{border-bottom:0}
+.irow:last-of-type{border-bottom:0}
 @media (hover:hover) and (pointer:fine){ .irow:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
 .irow:active{background:color-mix(in srgb,var(--brass) 16%,transparent)}
 .irn{display:grid;gap:1px;min-width:0}
 .irn .small{overflow-wrap:anywhere}
 .iplus{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid var(--brass);color:var(--brass);font-weight:700}
-.mbox p.isrc{margin:0;padding:8px 16px 12px;font-size:1rem;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.ilist > .carry{margin:6px 8px 10px}
+.ilist p.isrc{margin:8px 0 4px;padding:10px 8px 4px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+/* phones: the six category chips on one line, icons only; the chosen one also shows its name (Menno, 9 Dec) */
+@media (max-width:599px){
+.ibox .spfilters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px}
+.ibox .spfilters .chip{flex:1 1 0;min-width:38px;min-height:40px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font-size:1rem}
+.ibox .spfilters .chip.on{flex:0 0 auto;padding:0 10px}
+.ibox .spfilters .chip:not(.on) .cn{display:none}
+}
 .idet{flex:1;overflow:auto;overscroll-behavior:contain;padding:4px 16px 12px}
 .idet h3{margin:6px 0 2px}
 .idet > p{margin:0 0 10px}

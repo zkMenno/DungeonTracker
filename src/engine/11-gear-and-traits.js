@@ -1097,15 +1097,17 @@ async function openItemPicker(){
   const matches = () => { const t = q.trim().toLowerCase();
     return list.filter(it => (cat==='all' || itCat(it)===cat) && (!t || (it.n+' '+(it.mk||'')+' '+(it.rar||'')+' '+(it.dt||'')).toLowerCase().includes(t))); };
   const paintList = () => { const m = matches(), l = box.querySelector('.ilist'); if (!l) return;
-    l.innerHTML = m.length ? m.map(it => { const k = rarKey(it.rar); return '<button class="irow" data-i="pick" data-n="'+esc(it.n)+'">'+itemIcHolder(it.n, k)+'<span class="irn"><b'+(k ? ' class="rar-'+k+'"' : '')+'>'+esc(it.n)+'</b><span class="small muted">'+esc(itemFacts(it))+'</span></span><span class="iplus" aria-hidden="true">＋</span></button>'; }).join('')
-      : '<p class="small muted">{{gear.add.nothingCalledThatIn}}</p>';
+    // Carrying and the items' source scroll with the list, so the rows get the window's height on a phone (Menno, 9 Dec)
+    l.innerHTML = carryHTML() + (m.length ? m.map(it => { const k = rarKey(it.rar); return '<button class="irow" data-i="pick" data-n="'+esc(it.n)+'">'+itemIcHolder(it.n, k)+'<span class="irn"><b'+(k ? ' class="rar-'+k+'"' : '')+'>'+esc(it.n)+'</b><span class="small muted">'+esc(itemFacts(it))+'</span></span><span class="iplus" aria-hidden="true">＋</span></button>'; }).join('')
+      : '<p class="small muted">{{gear.add.nothingCalledThatIn}}</p>') + '<p class="small muted isrc">{{gear.add.itemsFromTheDnd}}</p>';
     Promise.resolve(loadItemIcons()).then(() => { if (l.isConnected) paintItemIcons(l); }); };   // (their pictures, #621)
   const paint = () => {
     if (!pick) {
       box.innerHTML = '<div class="itop"><div class="cardhead"><h3>{{gear.add.addItem}}</h3><button class="x2" data-i="close" aria-label="{{attr:gear.add.close2}}">×</button></div>'
         + '<input id="itq" class="qrsearch" type="search" enterkeyhint="search" placeholder="{{attr:gear.add.searchRopeLongswordHealing}}" autocomplete="off" value="'+esc(q)+'">'
-        + '<div class="spfilters">'+IT_CATS.map(([k,t]) => '<button class="chip toggle'+(cat===k?' on':'')+'" data-i="cat" data-k="'+k+'" aria-pressed="'+(cat===k)+'">'+t+'</button>').join('')+'</div>'+carryHTML()+'</div>'
-        + '<div class="ilist"></div><p class="small muted isrc">{{gear.add.itemsFromTheDnd}}</p>';
+        + '<div class="spfilters">'+IT_CATS.map(([k,t]) => { const i = t.indexOf(' '), name = t.slice(i + 1);   // "⚔️ Weapons": the icon, then the name (hidden on phones unless chosen)
+          return '<button class="chip toggle'+(cat===k?' on':'')+'" data-i="cat" data-k="'+k+'" aria-pressed="'+(cat===k)+'" aria-label="'+name+'" title="'+name+'">'+t.slice(0, i)+'<span class="cn"> '+name+'</span></button>'; }).join('')+'</div></div>'
+        + '<div class="ilist"></div>';
       paintList(); box.querySelector('.ilist').scrollTop = scroll;
       const inp = box.querySelector('#itq'); inp.addEventListener('input', () => { q = inp.value; paintList(); });
       if (deskFine()) inp.focus({preventScroll:true});
@@ -1115,7 +1117,8 @@ async function openItemPicker(){
     const bl = nb ? (it.gen === 'armor' || it.mk === 'Armor' ? bases.armor : bases.weapon) : [];
     const wa = (base || it).k === 'weapon' || (base || it).k === 'armor';
     const inv = invFrom(it, base, qty, eq), have = ddbQty(inv.name);
-    box.innerHTML = '<div class="itop"><div class="cardhead"><button class="btn small" data-i="back">{{gear.add.back}}</button><button class="x2" data-i="close" aria-label="{{attr:gear.add.close2}}">×</button></div></div>'
+    // × in an item's details goes back to the list, like Escape, not out of Add item (Menno, 9 Dec)
+    box.innerHTML = '<div class="itop"><div class="cardhead"><button class="btn small" data-i="back">{{gear.add.back}}</button><button class="x2" data-i="back" aria-label="{{attr:gear.add.back}}">×</button></div></div>'
       + '<div class="idet"><h3>'+esc(inv.name)+'</h3><p class="small muted">'+esc(itemFacts(it, base))+'</p>'
       + (it.has ? '<p class="small">{{gear.add.contains}} '+esc(it.has.map(([n, x]) => (n>1?n+'× ':'')+x).join(', '))+'</p>' : '')
       + itemExplain(it, base)
