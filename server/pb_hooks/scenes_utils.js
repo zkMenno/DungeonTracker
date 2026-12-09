@@ -188,9 +188,10 @@ function storedBytes(app, dm) {
     "SELECT COALESCE(SUM(bytes), 0) AS n FROM board_maps WHERE by = {:d}",
     "SELECT COALESCE(SUM(bytes), 0) AS n FROM foe_pics WHERE owner = {:d}",
     // campaign pictures (#536, server/campaign_image.go) and item pictures (#637, server/item_image.go), only on tables
-    // where they're still DM-like (#771, as server/board_handouts.go handoutBytes)
+    // where they're still DM-like (#771, as server/board_handouts.go handoutBytes); a player's own custom-item picture
+    // (no table) always counts
     "SELECT COALESCE(SUM(p.bytes), 0) AS n FROM table_pics p JOIN tables t ON t.id = [[p.table]] WHERE p.by = {:d} AND (t.dm = {:d} OR t.codm = {:d})",
-    "SELECT COALESCE(SUM(p.bytes), 0) AS n FROM item_pics p JOIN tables t ON t.id = [[p.table]] WHERE p.by = {:d} AND (t.dm = {:d} OR t.codm = {:d})",
+    "SELECT COALESCE(SUM(p.bytes), 0) AS n FROM item_pics p LEFT JOIN tables t ON t.id = [[p.table]] WHERE p.by = {:d} AND ([[p.table]] = '' OR t.dm = {:d} OR t.codm = {:d})",
     "SELECT COALESCE(SUM(bytes), 0) AS n FROM npcs WHERE owner = {:d}"]) {   // NPC pictures (#693, server/npc_pics.go)
     const row = new DynamicModel({ n: 0 });
     try { app.db().newQuery(q).bind({ d: dm, cut: undoCut() }).one(row); } catch (_) { return Number.MAX_SAFE_INTEGER; }   // can't count: as full (the Go side refuses too)

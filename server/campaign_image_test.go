@@ -261,6 +261,10 @@ func TestCampImgCountsOnlyWhileDmLike(t *testing.T) {
 	if _, err := app.DB().NewQuery("INSERT INTO item_pics (by, bytes, [[table]]) VALUES ({:d}, 300, {:t})").Bind(dbx.Params{"d": who["dm"].Id, "t": tid}).Execute(); err != nil {
 		t.Fatal(err)
 	}
+	// and a custom item's picture of their own character (no table): theirs to remove, so it always counts (review of #771)
+	if _, err := app.DB().NewQuery("INSERT INTO item_pics (by, bytes, [[table]]) VALUES ({:d}, 40, '')").Bind(dbx.Params{"d": who["dm"].Id}).Execute(); err != nil {
+		t.Fatal(err)
+	}
 	used := func(u string) int64 {
 		n, err := handoutBytes(app, u)
 		if err != nil {
@@ -275,12 +279,12 @@ func TestCampImgCountsOnlyWhileDmLike(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if used(who["dm"].Id) != 1300 || used(who["codm"].Id) != 500 {
-		t.Fatalf("while DM and co-DM: %d, %d; want 1300, 500", used(who["dm"].Id), used(who["codm"].Id))
+	if used(who["dm"].Id) != 1340 || used(who["codm"].Id) != 500 {
+		t.Fatalf("while DM and co-DM: %d, %d; want 1340, 500", used(who["dm"].Id), used(who["codm"].Id))
 	}
 	set("dm", who["player"].Id) // the DM steps down or is taken over
-	if n := used(who["dm"].Id); n != 0 {
-		t.Fatalf("a DM who stepped down still pays %d bytes", n)
+	if n := used(who["dm"].Id); n != 40 {
+		t.Fatalf("a DM who stepped down pays %d bytes; want 40 (only their own custom item's picture)", n)
 	}
 	set("codm", "") // the co-DM unset
 	if n := used(who["codm"].Id); n != 0 {
