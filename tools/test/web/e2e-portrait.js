@@ -86,7 +86,8 @@ const PHOTO = path.join(__dirname, '..', 'fixtures', 'portrait-photo.jpg');
     const b = await new Promise(r => c.toBlob(r, 'image/png')); return [...new Uint8Array(await b.arrayBuffer())]; })) };
   sent = 0;
   await p.setInputFiles('#menubox input[data-picfile]', wide); await p.waitForSelector('dialog.tfdlg[open]');
-  await p.click('[data-tf=cancel]'); await p.waitForSelector('dialog.tfdlg', { state: 'detached' }); await p.waitForTimeout(300);
+  await p.click('[data-tf=cancel]'); await p.waitForSelector('dialog.tfdlg', { state: 'detached' });
+  await p.waitForFunction(() => document.activeElement && document.activeElement.dataset.do === 'pick');   // (Cancel done: the focus is back)
   const C = await p.evaluate(() => ({ menu: !!document.querySelector('#menubox .picpick'), focus: document.activeElement && document.activeElement.dataset.do, msg: (document.querySelector('#menubox .picslot .sndmsg') || {}).textContent || '' }));
   ok('…Cancel sends nothing: no upload, the menu stays with the focus back on Replace', sent === 0 && C.menu && C.focus === 'pick' && !/Sending/.test(C.msg), { sent, C });
   await p.setInputFiles('#menubox input[data-picfile]', wide); await p.waitForSelector('dialog.tfdlg[open]');

@@ -10,7 +10,7 @@
 //   picAct (§20 data-act "pic").
 // Uses: AVATAR, ddbImg, DATA, esc, VIEW (§2); paintMenu (§18); confirmBox (§17); DB, remoteTimer, pushing,
 //   pushPlay (§3); loadScript, withV (web/sheet-boot.js). Styles: "Own portrait" in src/app.css.
-const PIC = { busy: false, msg: '' };
+const PIC = { busy: false, framing: false, msg: '' };
 // The row: closed it says which picture is in use; open, a preview and the buttons (primary on the right).
 function portraitRow(open, chev){
   const S = window.SHEET; if (!S.setPortrait || VIEW) return '';
@@ -49,8 +49,9 @@ function picFramed(file){
 }
 // Sends a picked file (framed first); a refusal (too big, not a picture, offline) is said under the buttons.
 async function picUpload(file){
-  if (PIC.busy || !window.SHEET.setPortrait) return;
-  file = await picFramed(file);
+  if (PIC.busy || PIC.framing || !window.SHEET.setPortrait) return;
+  PIC.framing = true;   // (a second pick while the framing script is still loading opens no second framing window)
+  try { file = await picFramed(file); } finally { PIC.framing = false; }
   if (!file || PIC.busy) { const b = document.querySelector('#menubox [data-act="pic"][data-do="pick"]'); if (b) b.focus(); return; }   // Cancel: nothing sent, the focus back on the button
   PIC.busy = true; PIC.msg = '{{plain:menu.portrait.sending}}'; paintMenu();
   try { await window.SHEET.setPortrait(file); PIC.msg = '{{plain:menu.portrait.saved}}'; paintMenu(); picReload(); }
