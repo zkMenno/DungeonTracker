@@ -162,6 +162,26 @@ ok('a hidden map is never revealed', F.reveal({ [M.id]: allFog }, withWalls(wall
   const b = F.decode(out, CN), fogAt = (x, y) => b[Math.floor(y / cg.c) * cg.w + Math.floor(x / cg.c)] === 1;
   ok('a Large hero in a room corner sees the room, not past its walls', !fogAt(450, 450) && fogAt(450, 560) && fogAt(560, 450) && fogAt(560, 560), [fogAt(450, 560), fogAt(560, 450), fogAt(560, 560)]);
 }
+// The doors players may see (#770): boards.doors, from doorsSeen with the fog's point check (board_fog.js underAt)
+{
+  const g = F.cells(M), N = g.w * g.h, bits = new Array(N).fill(0);
+  for (let i = 0; i < N; i++) if ((i % g.w) * g.c >= 1000) bits[i] = 1;   // the right half of the map under fog
+  const segs = [{ i: 'd001', a: [400, 100, 500, 100], k: 'd', s: 'l' }, { i: 'd002', a: [1400, 100, 1500, 100], k: 'd' }, { i: 'w001', a: [0, 0, 900, 0], k: 'w' }, { i: 'n001', a: [10, 10, 90, 10], k: 'n' }];
+  const maps = [Object.assign({}, M, { walls: segs })], fog = { [M.id]: F.encode(bits) };
+  const seen = (ms, fg) => { const idx = F.index(fg, ms); return W.doorsSeen(ms, (x, y) => F.underAt(idx, x, y)); };
+  ok('players see the door outside fog, locked state kept, no plain wall, no window', JSON.stringify(seen(maps, fog)) === JSON.stringify({ [M.id]: [{ i: 'd001', a: [400, 100, 500, 100], s: 'l' }] }), seen(maps, fog));
+  ok('…and the fogged door once the fog lifts', (seen(maps, {})[M.id] || []).length === 2, seen(maps, {}));
+  ok('a hidden map\'s doors: none', JSON.stringify(seen([Object.assign({}, maps[0], { hidden: true })], {})) === '{}');
+  const top = { id: 'bbbbbbbbbbbbbbb', w: 2000, h: 1000, x: 0, y: 0, scale: 1, walls: [] }, tg = F.cells(top);
+  ok('a door under another map\'s fog stays hidden (#398\'s rule)', !seen([Object.assign({}, maps[0]), top], { [top.id]: F.encode(new Array(tg.w * tg.h).fill(1)) })[M.id]);
+  const moved = [Object.assign({}, maps[0], { x: 1000 })];
+  ok('a moved map\'s doors follow it onto the fog of the map below', !(seen(moved.concat([top]), { [top.id]: F.encode(bits) })[M.id] || []).some(d => d.i === 'd001'));
+  const many = Array.from({ length: 12 }, (_, k) => ({ id: 'm' + String(k).padStart(14, '0'), w: 4000, h: 4000, x: 0, y: 0, scale: 1,
+    walls: Array.from({ length: 400 }, (_, j) => ({ i: 'd' + String(j).padStart(3, '0'), a: [j * 10, 5, j * 10 + 5, 5], k: 'd' })) }));
+  const all = seen(many, {}), n = Object.values(all).reduce((t, l) => t + l.length, 0);
+  ok('12 maps × 400 doors: at most 600, an equal share each, under 40,000 bytes', n <= W.MAX_DOORS && Object.values(all).every(l => l.length === 50) && JSON.stringify(all).length < 40000, [n, JSON.stringify(all).length]);
+  ok('seenDoor: only a door in the stored list', W.seenDoor(seen(maps, fog), M.id, 'd001') && !W.seenDoor(seen(maps, fog), M.id, 'd002') && !W.seenDoor(null, M.id, 'd001'));
+}
 // the speed cases (server/board_reveal_speed_test.go times them on goja): each still reveals something in node
 for (const c of require('./board-reveal-cases.js')(F, W)) ok('speed case reveals: ' + c.name, c.run().changed);
 

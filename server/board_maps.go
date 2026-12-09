@@ -427,6 +427,17 @@ func mapCache(e *core.FileDownloadRequestEvent) error {
 func registerBoardMaps(app core.App) {
 	app.OnFileDownloadRequest("board_maps").BindFunc(boardMapsFileGate) // the DM-like only; players get the masked copy (#398, board_mapmask.go)
 	app.OnFileDownloadRequest("board_maps").BindFunc(mapCache)
+	app.OnRecordEnrich("boards").BindFunc(enrichBoard)
+}
+
+// enrichBoard (#770): a spectator board link (a stream) sees no door marks, so boards.doors leaves every record answer
+// and live update it reads (PocketBase runs this per subscriber, with that subscriber's session). Its only route, POST
+// /api/board/open, drops the field itself (pb_hooks/board.pb.js). Everyone else who may read the board reads it.
+func enrichBoard(e *core.RecordEnrichEvent) error {
+	if a := e.RequestInfo; a != nil && a.Auth != nil && a.Auth.Collection().Name == "board_guests" && a.Auth.GetString("kind") == "spectator" {
+		e.Record.Hide("doors")
+	}
+	return e.Next()
 }
 
 // tabletGate (#240, the board link): a tablet session (collection board_guests, made by POST /api/board/join) reaches

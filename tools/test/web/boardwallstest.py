@@ -5,7 +5,11 @@
 # the board every seated player (and the table's screen) changes on a map. Each check fails without its rule:
 #   • only the DM (and co-DM) draws walls and lights: players, someone not at the table, the tablet and the records API
 #     are refused; the caps (400 walls, 40 lights) and bad shapes are refused with nothing stored
-#   • everyone at the table reads a shown map's walls; a hidden map's walls only the DM
+#   • #770 (Menno's rule of 28 Nov, enforced by the server): only the DM-like read walls and lights (POST
+#     /api/board/walls {table}); the records API, a filter on them and live updates carry them to nobody; players and the
+#     tablet read only boards.doors, the doors outside fog on shown maps; a spectator reads no doors (records, live,
+#     open); a door under fog can't be tapped or probed, nor its tap undone by a player; a wall edit's history entry
+#     keeps no segments
 #   • a seated player and the tablet open and close a door, on a locked map too (Menno, 28 Nov); a locked door only by
 #     the DM ("Locked"); nobody but the DM locks one; someone not at the table can't touch one
 #   • a token's light: the DM any, a player their own character only, the tablet never
@@ -78,9 +82,13 @@ upmap(T, td, jpeg(W, H))
 mapsOf = lambda tok=td: req('GET', '/api/collections/board_maps/records?filter=' + urllib.request.quote('board="%s"' % BID), tok=tok)[1].get('items', [])
 MID = (mapsOf() or [{}])[0].get('id', '')
 s, L = req('POST', '/api/board/link', {'table': T}, td); G = screen_join(req, _su, {'code': L['code']})[1].get('token')
+s, L2 = req('POST', '/api/board/link', {'table': T, 'kind': 'spectator'}, td); SP = screen_join(req, _su, {'code': L2.get('code')})[1].get('token')
 board = lambda tok=tb: req('GET', '/api/collections/boards/records/' + BID, tok=tok)[1]
-wallsOf = lambda tok=ta: ((mapsOf(tok) or [{}])[0].get('walls') or [])
-check('set-up: a board with a 3000 × 1500 map, two seated players, someone not at the table, a tablet', BID and MID and G)
+# the walls as the DM reads them (#770: hidden fields; the DM-like through the walls route)
+wallsOf = lambda tok=td: ((req('POST', '/api/board/walls', {'table': T}, tok)[1].get('maps') or {}).get(MID) or {}).get('walls') or []
+doorsOf = lambda tok=tb: (board(tok).get('doors') or {}).get(MID) or []   # the door marks a player or the tablet reads
+raw = lambda tok: [k for m in mapsOf(tok) for k in ('walls', 'lights') if k in m]   # walls or lights in a records API answer
+check('set-up: a board with a 3000 × 1500 map, two seated players, someone not at the table, a tablet, a spectator', BID and MID and G and SP)
 
 # A wall down x = 500 with a door in it (y 400–600) and a window high up; the far room is east of it
 WALL = [{'i': 'w001', 'a': [500, 0, 500, 400], 'k': 'w'}, {'i': 'd001', 'a': [500, 400, 500, 600], 'k': 'd'},
@@ -109,7 +117,15 @@ wv0 = board().get('wv', 0)
 s, r = walls({'walls': {'add': WALL}})
 check('the DM draws the wall, the door and the window', s == 200 and [w['i'] for w in r['walls']] == ['w001', 'd001', 'w002', 'n001'] and r['walls'][1]['s'] == 'c', [s, r.get('walls') if isinstance(r, dict) else r])
 check('…every board hears of it (wv raised)', board().get('wv', 0) > wv0, board().get('wv'))
-check('…both players and the tablet read the walls', [w['i'] for w in wallsOf(ta)] == ['w001', 'd001', 'w002', 'n001'] and len(wallsOf(tb)) == 4 and len(wallsOf(G)) == 4)
+check('…no player, tablet or spectator reads walls or lights through the records API (#770)', raw(ta) == [] and raw(tb) == [] and raw(G) == [] and raw(SP) == [] and len(mapsOf(ta)) == 1, [raw(ta), raw(G), raw(SP)])
+s1, r1 = req('GET', '/api/collections/board_maps/records?filter=' + urllib.request.quote('walls ~ "d001"'), tok=ta)
+check('…nor learns of them through a filter (refused or nothing)', s1 == 400 or (r1.get('items') or []) == [], [s1, str(r1)[:160]])
+check('…the view of one map neither', all(k not in req('GET', '/api/collections/board_maps/records/' + MID, tok=t)[1] for t in (ta, G, SP) for k in ('walls', 'lights')))
+check('…players and the tablet read the door, no wall or window; a spectator nothing', [d['i'] for d in doorsOf(ta)] == ['d001'] and [d['i'] for d in doorsOf(G)] == ['d001'] and 'doors' not in board(SP), [doorsOf(ta), board(SP).get('doors')])
+s1, o1 = req('POST', '/api/board/open', {'table': T}, SP); check('…nor in the spectator\'s open', s1 == 200 and 'doors' not in (o1.get('board') or {}), [s1, str(o1)[:200]])
+h = board(ta).get('hist') or {}; check('…and the history players read keeps no wall lines', (h.get('lu') or {}).get('id') == 'w*' and 'wa' not in (h.get('lu') or {}) and 'wr' not in (h.get('lu') or {}), h.get('lu'))
+for who, t in [('a player', ta), ('the tablet', G), ('a spectator', SP), ('someone not at the table', tx)]:
+    s1, r1 = req('POST', '/api/board/walls', {'table': T}, t); check('%s can\'t read the walls through the DM\'s route' % who, s1 in (403, 404) and 'maps' not in r1, [s1, str(r1)[:120]])
 check('…someone not at the table reads nothing', mapsOf(tx) == [], mapsOf(tx))
 s, r = req('POST', '/api/board/undo', {'table': T}, ta); check('a player can\'t undo the DM\'s wall edit', s == 400 and len(wallsOf(td)) == 4, [s, r])
 s, r = req('POST', '/api/board/undo', {'table': T}, td); check('the DM can: the wall is gone', s == 200 and wallsOf(td) == [], [s, r])
@@ -130,6 +146,19 @@ foes = lambda: {t['id'] for t in board()['tokens'] if t['k'] == 'f'}
 check('Reveal on (9 m): the fog clears around Corwin on his side of the door', s == 200 and not fogged_px(b['fog'], 350, 450) and not fogged_px(b['fog'], 450, 450), b.get('fog'))
 check('…but not behind the closed door, 4.5 m away: the goblin stays hidden', fogged_px(b['fog'], 650, 450) and foes() == set(), [b.get('fog'), b['tokens']])
 
+# ── Doors under fog (#770) ────────────────────────────────────────────────────────────────────────────
+walls({'walls': {'add': [{'i': 'd002', 'a': [2000, 400, 2000, 600], 'k': 'd', 's': 'l'}]}})   # a locked door deep in the fogged room
+liveSp = Live(SP, 'boards/' + BID); liveA = Live(ta, 'boards/' + BID); t0 = time.time()
+walls({'lights': {'set': [{'i': 'l001', 'x': 2500, 'y': 500, 'b': 3, 'd': 4.5}]}})   # a save every board hears
+check('the door under fog: players and the tablet don\'t read it', 'd002' not in [d['i'] for d in doorsOf(ta)] and 'd002' not in [d['i'] for d in doorsOf(G)] and 'd001' in [d['i'] for d in doorsOf(ta)], [doorsOf(ta), doorsOf(G)])
+at, ev = liveA.first(lambda ev: True, since=t0); check('…nor through a live update', ev is not None and 'd002' not in json.dumps(ev['record'].get('doors')) and 'walls' not in json.dumps(ev), ev and ev['record'].get('doors'))
+at, ev = liveSp.first(lambda ev: True, since=t0); check('…and a spectator\'s live update has no doors at all', ev is not None and 'doors' not in ev['record'], ev and list(ev['record'].keys()))
+for who, t in [('a player', ta), ('the tablet', G)]:
+    s1, r1 = door('d002', 'o', t); s2, r2 = door('d002', 'l', t)
+    check('%s can\'t tap the fogged door, nor tell it is there or locked' % who, s1 == 400 and s2 == 400 and 'Locked' not in json.dumps([r1, r2]) and r1 == r2 and wallsOf(td)[-1]['s'] == 'l', [s1, r1, s2, r2])
+s1, r1 = door('zzzz', 'o', ta); check('…the same answer as a door that doesn\'t exist', s1 == 400 and r1 == door('d002', 'o', ta)[1], r1)
+walls({'walls': {'rm': ['d002']}})
+
 # ── Doors ─────────────────────────────────────────────────────────────────────────────────────────────
 s, r = door('d001', 'o', tx); check('someone not at the table can\'t open the door (404)', s == 404, [s, r])
 s, r = door('w001', 'o', ta); check('a wall isn\'t a door', s == 400, [s, r])
@@ -139,7 +168,8 @@ t0 = time.time(); s, r = door('d001', 'o', ta)
 at, ev = live.first(lambda ev: 'wlgob' in json.dumps(ev), since=t0)
 check('Corwin\'s player opens the door: the goblin behind it is back on the other player\'s board within 1 s', s == 200 and at is not None and at - t0 < 1.0, [s, str(r)[:200], at and at - t0])
 check('…in that same save, the fog behind the door cleared', ev is not None and not fogged_px(ev['record']['fog'], 650, 450), ev and ev['record'].get('fog'))
-check('…and the door reads open for everyone', wallsOf(tb)[1]['s'] == 'o' and wallsOf(G)[1]['s'] == 'o')
+check('…and the door reads open for everyone', doorsOf(tb)[0]['s'] == 'o' and doorsOf(G)[0]['s'] == 'o' and wallsOf(td)[1]['s'] == 'o', [doorsOf(tb), doorsOf(G)])
+check('…a player\'s door answer carries no walls (#770)', 'walls' not in r, list(r.keys()) if isinstance(r, dict) else r)
 s, r = req('POST', '/api/board/undo', {'table': T}, ta); check('he undoes his tap: the door is closed again (explored fog stays clear)', s == 200 and wallsOf(td)[1]['s'] == 'c' and not fogged_px(board()['fog'], 650, 450), [s, r])
 s, r = req('POST', '/api/board/redo', {'table': T}, ta); check('…and redoes it: open', s == 200 and wallsOf(td)[1]['s'] == 'o', [s, r])
 lay({'locked': True})
@@ -154,9 +184,19 @@ s, r = door('d001', 'o', td); check('the DM opens a locked door', s == 200 and w
 
 # ── Hidden maps ───────────────────────────────────────────────────────────────────────────────────────
 lay({'maps': [{'id': MID, 'hidden': True}]})
-check('the DM hides the map: players and the tablet no longer read its walls', mapsOf(ta) == [] and mapsOf(G) == [], mapsOf(ta))
+check('the DM hides the map: players and the tablet no longer read it, nor its doors (#770)', mapsOf(ta) == [] and mapsOf(G) == [] and doorsOf(ta) == [] and doorsOf(G) == [], [mapsOf(ta), board(ta).get('doors')])
 s, r = door('d001', 'c', ta); check('…and a player can\'t tap its door', s == 400, [s, r])
 lay({'maps': [{'id': MID, 'hidden': False}]})
+check('…shown again: its door is back for them', [d['i'] for d in doorsOf(ta)] == ['d001'], board(ta).get('doors'))
+lay({'maps': [{'id': MID, 'x': 3000}]}); d = doorsOf(ta)
+check('the DM moves the map: its door goes with it (in the map\'s own pixels)', [x['i'] for x in d] == ['d001'] and d[0]['a'] == [500, 400, 500, 600], d)
+lay({'maps': [{'id': MID, 'x': 0}]})
+# a player's Undo of a door tap whose door is now under fog: refused, and the entry stays for the DM (#770)
+door('d001', 'c', ta); req('POST', '/api/board/fog', {'table': T, 'fog': {MID: '*'}}, td)
+s1, r1 = req('POST', '/api/board/undo', {'table': T}, ta); h = board(td).get('hist') or {}
+check('a player can\'t undo a tap of a door now under fog, and the step stays for the DM', s1 == 400 and doorsOf(ta) == [] and (h.get('lu') or {}).get('d') == 'd001', [s1, r1, h.get('lu')])
+s1, r1 = req('POST', '/api/board/undo', {'table': T}, td); check('…the DM can', s1 == 200 and wallsOf(td)[1]['s'] == 'o', [s1, r1])
+req('POST', '/api/board/fog', {'table': T, 'fog': {MID: ''}}, td)
 
 # ── Token lights ─────────────────────────────────────────────────────────────────────────────────────
 s, r = tlight(ka['id'], {'b': 6, 'd': 12}, ta); check('a player lights their own character\'s torch', s == 200 and (r['board'].get('tlights') or {}).get(ka['id']) == {'b': 6, 'd': 12}, [s, r if s != 200 else r['board'].get('tlights')])
@@ -173,8 +213,9 @@ check('the DM saves the board as a scene', s == 200 and SC, [s, r])
 walls({'walls': {'rm': ['w001', 'd001', 'w002', 'n001']}, 'lights': {'rm': ['l001']}}); tlight(ka['id'], None, td)
 s, r = req('POST', '/api/board/scene', {'table': T, 'op': 'load', 'id': SC}, td)
 MID = (mapsOf() or [{}])[0].get('id', '')
-mm = (mapsOf() or [{}])[0]
+mm = (req('POST', '/api/board/walls', {'table': T}, td)[1].get('maps') or {}).get(MID) or {}
 check('…loads it again: the walls, the open door and the lantern are back', s == 200 and [w['i'] for w in mm.get('walls') or []] == ['w001', 'd001', 'w002', 'n001'] and mm['walls'][1]['s'] == 'o' and len(mm.get('lights') or []) == 1, [s, mm.get('walls'), mm.get('lights')])
+check('…and players read the open door again, on the new map', [(x['i'], x['s']) for x in doorsOf(ta)] == [('d001', 'o')], board(ta).get('doors'))
 check('…and the torch Corwin carried', (board().get('tlights') or {}).get(ka['id']) == {'b': 6, 'd': 12}, board().get('tlights'))
 
 print('\nall walls checks passed' if all_ok() else '\nSOME WALLS CHECKS FAILED')

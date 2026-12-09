@@ -14,7 +14,8 @@
 //   board_maps.lights: at most 40 map lights {i, x, y (map pixels), b bright radius, d dim radius, in metres}.
 //   boards.tlights: {token id: {b, d}}, a light a token carries (a torch 6/12 m, the Light cantrip 6/12 m, custom).
 //   boards.wv: a counter the routes raise on every change above, so every board reads the maps' walls again.
-// Read by everyone who reads the map or the board (a hidden map: the DM-like only, its walls do nothing); written only
+// Read by the server and the DM-like only (#770: hidden fields; the DM-like through POST /api/board/walls {table});
+// players and the table's screen get boards.doors (doorsSeen below), a spectator nothing. Written only
 // through the routes.
 // History: wall edits and door taps go in the board's one shared Undo (board_hooks.js history hands these entries
 // here): a door tap {w: map, id: "w" + segment, d: segment, o: state before, t: after, by, x: stamp}; a wall edit
@@ -95,6 +96,29 @@ function tapDoor(list, id, s, may) {
   const next = list.slice(); next[i] = Object.assign({}, list[i], { s });
   return { list: next, from, to: s };
 }
+
+// The doors players and the table's screen may see (#770, Menno 28 Nov: door marks only, never under fog; never on a
+// hidden map; a spectator none: server/board_maps.go enrichBoard): boards.doors {map id: [{i, a, s}]}. maps: as mapsIn
+// lists them (with walls); hidden(px, py): whether a board point lies under fog (board_fog.js underAt). A door counts by
+// its middle. At most MAX_DOORS in all, an equal share per shown map (so a far map's many doors never crowd out the one
+// the heroes stand on), so the field always fits its 40,000 bytes. Windows and plain walls never.
+const MAX_DOORS = 600;
+function doorsSeen(maps, hidden) {
+  const shown = (maps || []).filter(m => m && !m.hidden), out = {}, share = Math.floor(MAX_DOORS / Math.max(1, shown.length));
+  for (const m of shown) {
+    const s = Number(m.scale) || 1, mx = Number(m.x) || 0, my = Number(m.y) || 0, list = [];
+    for (const w of wallsOf(m.walls, m)) {
+      if (w.k !== "d" || list.length >= share) continue;
+      if (hidden && hidden(mx + (w.a[0] + w.a[2]) / 2 * s, my + (w.a[1] + w.a[3]) / 2 * s)) continue;
+      list.push({ i: w.i, a: w.a, s: w.s || "c" });
+    }
+    if (list.length) out[m.id] = list;
+  }
+  return out;
+}
+// Whether door id on map is one a non-DM may see now (stored boards.doors): checked before anything else on a tap or a
+// step of a door, so a fogged door's id tells nothing ("Locked", "same") (#770)
+const seenDoor = (doors, map, id) => !!(doors && Array.isArray(doors[map]) && doors[map].some(d => d && d.i === id));
 
 // Whether a wall or light edit may let heroes see more (so the fog is revealed again; 29 Nov review: skip it when it
 // can't): a light added or changed, or a segment that stopped sight taken out (removed, or changed: a wall made a
@@ -203,4 +227,4 @@ function wallIndex(walls, size) {
   } };
 }
 
-module.exports = { PLAYER_R, MAX_WALLS, MAX_LIGHTS, MAX_EDIT, ENTRY_BYTES, checkSeg, checkLight, checkRadius, wallsOf, lightsOf, applyEdit, showsMore, tapDoor, doorEntry, editEntry, dmOnly, stepEntry, setTLight, sightOf, cuts, blocked, near, wallIndex };
+module.exports = { MAX_DOORS, doorsSeen, seenDoor, PLAYER_R, MAX_WALLS, MAX_LIGHTS, MAX_EDIT, ENTRY_BYTES, checkSeg, checkLight, checkRadius, wallsOf, lightsOf, applyEdit, showsMore, tapDoor, doorEntry, editEntry, dmOnly, stepEntry, setTLight, sightOf, cuts, blocked, near, wallIndex };
