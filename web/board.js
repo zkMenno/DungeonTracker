@@ -135,6 +135,9 @@
     return el;
   }
 
+  // A board's maps: 12 (#698, Menno 8 Dec; was 5), as the server's mapMax in server/board_maps.go.
+  const MAPS_MAX = 12;
+
   // ── Big pictures shrink here first (#538 job 4, Menno 1 Dec: "a 20 MB map should just go in") ─────────────────────
   // Maps, handouts, own stickers and VTT maps: a picture over 10 MB or 8 megapixels (the server's caps: mapMaxBytes and
   // decodeUpload's memory limit, server/board_maps.go and portrait.go) is redrawn here at most 4096 px a side and 8 MP,
@@ -2295,10 +2298,10 @@
     if (st.mapLib) { libPanel(p); return; }
     p.innerHTML = '<div class="bphead"><h2>{{board.maps.title}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
       + (rows ? '<ul class="bmlist">' + rows + '</ul>' : '<p class="muted">{{board.maps.none}}</p>')
-      + '<div class="bprow"><span class="small muted">{{board.maps.limits}}</span><button type="button" class="btn primary" data-act="pickmap"' + (st.maps.length >= 5 ? ' disabled' : '') + '>{{board.maps.upload}}</button></div>'
+      + '<div class="bprow"><span class="small muted">{{board.maps.limits}}</span><button type="button" class="btn primary" data-act="pickmap"' + (st.maps.length >= MAPS_MAX ? ' disabled' : '') + '>{{board.maps.upload}}</button></div>'
       + '<h3 class="bskh">{{board.maps.library}}</h3><div class="bprow"><button type="button" class="btn" data-act="maplib">{{board.maps.libraryOpen n=' + (mlib && mlib.maps ? mlib.maps.length : 216) + '}}</button></div>'
       + '<h3 class="bskh">{{board.maps.ground}}</h3><p class="small muted">{{board.maps.groundHow}}</p><ul class="bskset bground">'
-      + terrain().ids.map(id => '<li><button type="button" class="bskb" data-act="ground" data-id="' + esc(id) + '"' + (st.maps.length >= 5 ? ' disabled' : '') + '><img src="' + tileSrc(id) + '" alt="" loading="lazy" decoding="async"><span class="small">' + esc(tileName(id)) + '</span></button></li>').join('') + '</ul>';
+      + terrain().ids.map(id => '<li><button type="button" class="bskb" data-act="ground" data-id="' + esc(id) + '"' + (st.maps.length >= MAPS_MAX ? ' disabled' : '') + '><img src="' + tileSrc(id) + '" alt="" loading="lazy" decoding="async"><span class="small">' + esc(tileName(id)) + '</span></button></li>').join('') + '</ul>';
   }
   // ── Show the board on a tablet (#266, Menno 19 Nov: any seated player may host the board link, not only the DM) ──
   // The same link as the DM screen's Board card (#240): an 8-letter code ("ABCD EFGH", #320) and a QR for /tablet#CODE, 12 hours, ended by
@@ -2428,7 +2431,7 @@
   const tileSrc = id => '/art/tokens/terrain/' + id + '.webp?v=' + encodeURIComponent(terrain().v);
   const tileName = id => id.replace(/^tile-/, '').replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
   async function ground(id) {
-    if (st.maps.length >= 5 || !terrain().ids.includes(id)) return;
+    if (st.maps.length >= MAPS_MAX || !terrain().ids.includes(id)) return;
     const SQ = 128, img = new Image(); img.src = tileSrc(id);
     try { await img.decode(); } catch (_) { toast('{{plain:board.msg.notSent}}', 'bad'); return; }
     const c = document.createElement('canvas'); c.width = 24 * SQ; c.height = 16 * SQ; const x = c.getContext('2d');
@@ -2475,7 +2478,7 @@
         + seen.map(v => '<button type="button" class="chip' + (F[g].includes(v) ? ' on' : '') + '" data-act="libf" data-g="' + g + '" data-v="' + esc(v) + '" aria-pressed="' + F[g].includes(v) + '">' + esc(libChip(v)) + '</button>').join('') + '</div>'; }).join('');
   }
   function libList() {
-    const L = mapLib(), full = st.maps.length >= 5;
+    const L = mapLib(), full = st.maps.length >= MAPS_MAX;
     if (!L.maps) return '<p class="small muted" role="status">' + (L.bad ? '{{board.maps.libraryFailed}}' : '{{board.maps.libraryLoading}}') + '</p>';
     const hit = libHits();
     return (full ? '<p class="small muted">{{board.maps.libraryFull}}</p>' : '')
@@ -2510,7 +2513,7 @@
   }
   async function libPick(id) {
     const e = (mapLib().maps || []).find(m => m.id === id);
-    if (!e || st.maps.length >= 5 || st.libBusy) return;
+    if (!e || st.maps.length >= MAPS_MAX || st.libBusy) return;
     st.libBusy = true; paintLib();
     try {
       const r = await fetch(libSrc(id)).catch(() => null), b = r && r.ok ? await r.blob() : null;

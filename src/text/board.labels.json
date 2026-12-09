@@ -30,7 +30,7 @@
     "reconnecting": "Pill while the connection is down",
     "fullScreen": "Hover text and screen-reader label of the top bar's full-screen button (right side; not on iPhones or installed apps)",
     "leaveFullScreen": "The same button while the map is full screen",
-    "dmScreen": "Map top bar: the back button's name when it leads to the DM screen (← DM screen)",
+    "dmScreen": "Map top bar: the back button's name when it leads to the DM Tools (← DM Tools)",
     "home": "Map top bar: the back button's name when it leads to the home page (← Home)",
     "saved": "Top right, after a change: everything is saved",
     "saving": "Top right, while a change is on its way to the server"
@@ -208,7 +208,7 @@
     "fLight": "Library filters: the light group's label",
     "fGeneric": "Library filters: the chip for the 40 generic maps (world: generic)",
     "librarySize": "Library: a map's size under its name",
-    "libraryFull": "Library: the board already has 5 maps",
+    "libraryFull": "Library: the board already has 12 maps",
     "upload": "Button: upload",
     "uploading": "While sending",
     "added": "After a map is added",
