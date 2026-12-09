@@ -131,8 +131,6 @@
     "tapAnyProficiencyFor": "Text: Tap any proficiency for what it lets you do.",
     "abilities": "Text: Abilities",
     "tapForDetails": "Text: tap for details",
-    "who": "Top of the Stats tab: species and class (one class), proficiency bonus",
-    "whoMulti": "Top of the Stats tab, more than one class: species, classes (comma-separated) and the last one, total level, proficiency bonus",
     "whoShort": [
       "Short class line, one class (top of the sheet)",
       "Nov 2026: \"Level 5 Halfling Rogue\""
@@ -910,6 +908,15 @@
     "done": "Button on the last tip of a part: close",
     "skip": "Link: close this part of the tips for good",
     "of": "Between the tip number and the count (“1 of 3”)"
+  },
+  "character": {
+    "_": [
+      "Your character card",
+      "Top of the Traits tab (and the class rows on the Grow tab): total level, proficiency bonus, one row per class."
+    ],
+    "title": "Traits tab: the card's heading",
+    "sum": "Traits tab: total level and proficiency bonus",
+    "level": "A class's level, right of its name (Traits and Grow)"
   },
   "grow": {
     "_": [

@@ -5,7 +5,8 @@
 // Text where an <svg> can't go is left alone: form fields, <option>, <title>, scripts, and anything inside
 // [data-noicons]. The page's own strings keep their emoji, so screen readers, copy/paste and the claude.ai sheets
 // (which don't load this) are unchanged; the icon gets the emoji as its accessible label only where the emoji
-// carried meaning on its own. No inline scripts (CSP).
+// carried meaning on its own. An element with data-ic="<name>" gets that icon for its emoji instead of the map's
+// (the class icons, #682: the class emoji ⚔️, 🛡️, 🔥 mean other things elsewhere). No inline scripts (CSP).
 (function () {
   const MAP = /*__ICON_MAP__*/{};
   const ASSET_V = /*__ASSET_V__*/{}, V = ASSET_V['/icons.svg'] || '';   // the sprite's content hash (tools/build.js)
@@ -36,9 +37,9 @@
   function swap(node) {
     const t = node.nodeValue; RX.lastIndex = 0; if (!RX.test(t) || !ok(node)) return;
     RX.lastIndex = 0; const frag = document.createDocumentFragment(); let at = 0, m;
-    const alone = t.replace(RX, '').trim() === '';
+    const alone = t.replace(RX, '').trim() === '', own = node.parentElement.getAttribute('data-ic');
     while ((m = RX.exec(t))) {
-      const name = nameOf(m[1]); if (!name) continue;
+      const name = own || nameOf(m[1]); if (!name) continue;
       if (m.index > at) frag.appendChild(document.createTextNode(t.slice(at, m.index)));
       frag.appendChild(icon(name, m[1], alone)); at = m.index + m[0].length;
     }

@@ -197,6 +197,24 @@ I['c-stunned'] = (ca(12,14,6.5)+cs(12,14,6.5)+s('M9 12.5l2 2M11 12.5l-2 2M13 12.
   + s('M6 3.5l.6 1.3 1.3.6-1.3.6L6 7.3l-.6-1.3-1.3-.6 1.3-.6zM18 3.5l.6 1.3 1.3.6-1.3.6-.6 1.3-.6-1.3-1.3-.6 1.3-.6z'))   # crossed eyes, stars
 I['c-exhaustion'] = a('M3 8h3v8H3z')+s('M3 8h14.5v8H3zM17.5 10.5H20v3h-2.5')         # a battery with one bar left
 I['hexstats'] = s('M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z')+a('M12 6.5l5 3.2-1.2 5.6-3.8 2.3-4.6-3 .8-5z')+s('M12 6.5l5 3.2-1.2 5.6-3.8 2.3-4.6-3 .8-5z')   # the Core stats tile: a six-ability chart (#198 item 13, Menno picked it; the arm read badly at tile size)
+# ── The classes (#682, Menno 9 Dec: "custom icons for all the classes"; the Traits tab's "Your character" card and the
+# Grow tab's class headings). Not in MAP: the engine names them (data-ic="cls-<class>" on the class emoji's span, see
+# web/icons.js), because the class emoji (⚔️, 🛡️, 🔥…) mean other things elsewhere. Our own drawings, one per class.
+SHIELD = 'M12 3l7.5 2.8v5.4c0 4.8-3.2 8-7.5 9.8-4.3-1.8-7.5-5-7.5-9.8V5.8z'
+I['cls-barbarian'] = a('M6 16a6 6 0 0112 0v3.5H6z')+s('M6 16a6 6 0 0112 0v3.5H6zM6.6 13.2C3.8 12.4 2.6 9.4 3.4 6.4c1 2.2 2.6 3.4 4.8 3.8M17.4 13.2c2.8-.8 4-3.8 3.2-6.8-1 2.2-2.6 3.4-4.8 3.8M12 15v4.5M8.4 16.6h1.8M13.8 16.6h1.8')   # a horned helmet with a nose guard
+I['cls-bard'] = a('M8 8h8l-.6 7H8.6z')+s('M7.5 4C5 7 5.4 11.6 8.6 15h6.8C18.6 11.6 19 7 16.5 4M6.4 8h11.2M8.6 15v3.5h6.8V15M10.2 8v7M12 8v7M13.8 8v7')+cf(7.5,4,1)+cf(16.5,4,1)   # a lyre: two curved arms, the crossbar, three strings
+I['cls-cleric'] = a('M12 9.5a5.5 5.5 0 110 11 5.5 5.5 0 010-11z')+s('M7.5 2.5L12 9.5l4.5-7')+cs(12,15,5.5)+s('M12 12v6M9 15h6')   # a holy symbol on its chain
+I['cls-druid'] = s('M6.5 21.5L15 5.5c.8-1.6 2.6-2.2 3.8-1.4 1.2.8 1.2 2.6-.2 3.4')+a('M11.2 12.6C8.4 12.6 6.2 10.8 5.6 8c2.8-.4 5 1.4 5.6 4.6zM12.6 10c1.4-2.4 4-3.4 6.6-2.6-1 2.6-3.6 3.8-6.6 2.6z')+s('M11.2 12.6C8.4 12.6 6.2 10.8 5.6 8c2.8-.4 5 1.4 5.6 4.6zM12.6 10c1.4-2.4 4-3.4 6.6-2.6-1 2.6-3.6 3.8-6.6 2.6z')   # a curled staff that sprouts two leaves
+I['cls-fighter'] = s('M8.1 9.1L3.5 4.5M15.9 9.1l4.6-4.6M8.1 16.9l-3 3M15.9 16.9l3 3M5.6 16.2l2.2 2.2M18.4 16.2l-2.2 2.2')+cf(4.6,20.4,1.1)+cf(19.4,20.4,1.1)+ca(12,13,5.5)+cs(12,13,5.5)+cf(12,13,1.3)   # a round shield over two crossed swords (blades up, guards and pommels below)
+import math
+I['cls-monk'] = ''.join(cf(round(12+6*math.sin(t*math.pi/5),2), round(9.5-6*math.cos(t*math.pi/5),2), 1.25) for t in range(10) if t != 5)+ca(12,15.5,1.8)+cs(12,15.5,1.8)+s('M12 17.3v2M10.4 21.5l1.6-2.2 1.6 2.2')   # prayer beads with a tassel
+I['cls-paladin'] = a(SHIELD)+s(SHIELD+'M12 8.4v1.2M12 14.4v1.2M8.4 12h1.2M14.4 12h1.2')+cs(12,12,1.9)   # a shield bearing a small sun
+I['cls-ranger'] = a('M7.5 9.5l7.5-2.2 3.4 11.4-7.5 2.2z')+s('M7.5 9.5l7.5-2.2 3.4 11.4-7.5 2.2zM9.6 8.9L7.4 2.8M12.4 8.1L11.9 2.3M15 7.3l2.3-5M5.9 4l1.5-1.2.8 1.7M10.4 3.4l1.5-1.1 1.2 1.4M16 1.9l1.3.4.2 1.8')   # a quiver of arrows
+I['cls-rogue'] = a('M2.5 10.2c2.6-1.6 6-1.8 9.5-.2 3.5-1.6 6.9-1.4 9.5.2 0 3.4-1.8 6-4.8 6-2 0-3.2-1.6-4.7-1.6S9.3 16.2 7.3 16.2c-3 0-4.8-2.6-4.8-6z')+s('M2.5 10.2c2.6-1.6 6-1.8 9.5-.2 3.5-1.6 6.9-1.4 9.5.2 0 3.4-1.8 6-4.8 6-2 0-3.2-1.6-4.7-1.6S9.3 16.2 7.3 16.2c-3 0-4.8-2.6-4.8-6zM5.4 12c.8-.9 2.4-1 3.6-.2M15 11.8c1.2-.8 2.8-.7 3.6.2')   # a domino mask
+I['cls-sorcerer'] = a('M3 15.5h4l3 1.2h4.4a1.5 1.5 0 010 3H10')+s('M3 15.5h4l3 1.2h4.4a1.5 1.5 0 010 3H10M3 21h9.6l6.4-4.2a1.5 1.5 0 00-1.7-2.5l-3 1.9')+f('M12 2.5l1.1 3.1 3.1 1.1-3.1 1.1L12 10.9l-1.1-3.1-3.1-1.1 3.1-1.1z')+s('M17.5 9.5v2M16.5 10.5h2M6.5 8v1.6M5.7 8.8h1.6')   # magic that rises from the open hand
+I['cls-warlock'] = a('M5 3.5h12.5a1.5 1.5 0 011.5 1.5v15.5H6.5A1.5 1.5 0 015 19z')+s('M5 19V5a1.5 1.5 0 011.5-1.5H19v17H6.5A1.5 1.5 0 015 19zM5 19a1.5 1.5 0 011.5-1.5H19M8.2 10.5s1.8-3 4.3-3 4.3 3 4.3 3-1.8 3-4.3 3-4.3-3-4.3-3z')+cf(12.5,10.5,1.2)   # the pact tome, an eye on its cover
+I['cls-wizard'] = s('M5 21.5l9.6-12.6')+ca(16.6,6.4,3)+cs(16.6,6.4,3)+s('M8.2 4.6l.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5zM20.6 12.2v2.2M19.5 13.3h2.2')   # a staff topped with an orb
+I['cls-artificer'] = ca(7.5,12.5,3.6)+ca(16.5,12.5,3.6)+cs(7.5,12.5,3.6)+cs(16.5,12.5,3.6)+s('M11.1 12.5h1.8M3.9 12.5H2M20.1 12.5H22M6 11.2l1.3-1.2M15 11.2l1.3-1.2M4.6 9.6C6.6 7.2 17.4 7.2 19.4 9.6')   # tinker's goggles
 # the emoji each icon replaces (several emoji can share one)
 MAP = {
  'hexstats':'⬡',

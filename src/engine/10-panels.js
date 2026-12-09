@@ -85,18 +85,9 @@ function profsHtml(){
     + '</dl>'
     + '<p class="small muted" style="margin:8px 0 0">{{sheet.stats.tapAnyProficiencyFor}}</p>';
 }
-// Who the character is, in a sentence, at the top of the Stats tab (it used to sit under the name in the header:
-// Menno, 10 Nov, "just to clean it up"): "Halfling Rogue 3 (Swashbuckler), proficiency bonus +2"; with more than one
-// class "Fighter 2 and Wizard 3" plus the total level. On desktop it sits under the name instead (cls 'whodesk',
-// §13; Menno 10 Nov), and the Stats copy hides there.
-function whoLine(cls){
-  const cl = D.line.split(' / ');
-  return '<p class="'+(cls || 'wholine')+'">'+(cl.length > 1 ? '{{sheet.stats.whoMulti species='+esc(DATA.race.name)+' classes='+esc(cl.slice(0, -1).join(', '))+' last='+esc(cl[cl.length - 1])+' level='+esc(D.totalLevel)+' pb='+sgn(D.pb)+'}}'
-    : '{{sheet.stats.who species='+esc(DATA.race.name)+' classes='+esc(cl[0])+' pb='+sgn(D.pb)+'}}')+'</p>';
-}
 // The short line at the top of the sheet (Stats tab, and under the name on desktop; #198 item 10, Menno picked it):
 // "Level 6 Halfling, Rogue 3 and Fighter 3", class levels without subclasses; one class: "Level 5 Halfling Rogue".
-// The long line with subclasses and the proficiency bonus (whoLine) sits on the Traits tab, and Grow has its own.
+// Subclasses and the proficiency bonus are on the Traits tab's "Your character" card (#682), and Grow has its own.
 function whoShort(cls){
   const cl = DATA.classes.map(k => k.name+' '+k.level), sp = esc(DATA.race.name);
   return '<p class="'+(cls || 'wholine')+'">'+(cl.length > 1 ? '{{sheet.stats.whoShortMulti level='+esc(D.totalLevel)+' species='+sp+' classes='+esc(cl.slice(0, -1).join(', '))+' last='+esc(cl[cl.length - 1])+'}}'

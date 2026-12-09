@@ -8,10 +8,10 @@
    its confirm box, lostCard, gearDrop, gearBack, gearEq, refreshCharges), attunement (ATTUNE_MAX, gearAt, gearAtSwap,
    gearAskAt with its 3-item picker), USE_ALIAS / useKey (older item names), the ➕ Add item picker (CAN_ADD, ITEMS,
    openItemPicker, addedChanged, addSet (every change to the added items), addFull, bumps, stowItem, itemUses: an item's charges from the list), 💰 Found something? (openLoot:
-   quick loot at the table, list items and names of your own, coins into the purse), traitBody (also the picker's item details), traitsPanel / filterTraits / bindTraits.
+   quick loot at the table, list items and names of your own, coins into the purse), traitBody (also the picker's item details), classIc / classRows / whoCard (the class icons and rows, also on Grow), traitsPanel / filterTraits / bindTraits.
    Relies on: DATA, D, RES, ADDED, GEAR, DDB_INV, keepGear, gearView, gearEff, itemCharges, USE_RES, ctlKey / refocus, mergeAdded, ddbQty,
    ADD_MAX, ADD_ID, addClean, addRows (§2 S.addm), fillTpl, esc, $ (§2), S, ui, save, saveUi, VIEW, ARROW_N, healPotion, tick
-   (§3), derive (§1), §4–§5 dice and fx, deskFine, HAS_ARROWS / paintRes / classEmo (§10). At run time: render (§13),
+   (§3), derive (§1), §4–§5 dice and fx, deskFine, HAS_ARROWS / paintRes / CLASS_EMOJI / classEmo (§10). At run time: render (§13),
    G / G_OWN / G_PACK / PROF_KEYS / profKey (§16, which calls itemTips() once G is built), confirmBox (§17), coinUse / coinLog (§19).
    USES and CONSUMABLE are built as this file loads (oilDCnow reads D when asked); addPotionUses() runs again when added items change.
    ============================================================================ */
@@ -1330,6 +1330,16 @@ const trSrcs = () => [['species', '{{gear.traits.species2}}']].concat(DATA.class
 const trBar = (srcs, f, so) => filterBar('trclr', [
   { id: 'trkind', label: '{{gear.traits.gUse}}', act: 'trf', attr: 'data-f', sel: f, items: [['A','{{gear.traits.action2}}'],['B','{{gear.traits.bonus2}}'],['R','{{gear.traits.reaction2}}'],['P','{{gear.traits.passive2}}']] },
   { id: 'trsrc', label: '{{gear.traits.gFrom}}', act: 'trs', attr: 'data-f', sel: so, items: srcs }]);
+// The class icons (#682, Menno 9 Dec): a class's emoji in a span that names its own drawing (web/icons.js swaps it for
+// the sprite's cls-<class>; without icons.js the emoji stays). Classes without a drawing keep classEmo's emoji.
+const classIc = name => '<span class="clsic"'+(CLASS_EMOJI[name] ? ' data-ic="cls-'+name.toLowerCase()+'"' : '')+' aria-hidden="true">'+classEmo(name)+'</span>';
+// one row per class: icon, class with its subclass under it (text only), its level on the right (Traits and Grow)
+const classRows = () => '<ul class="clsrows">'+DATA.classes.map(k => '<li>'+classIc(k.name)+'<span class="clsn"><b>'+esc(k.name)+'</b>'
+  +(k.sub ? '<span class="clssub">'+esc(k.sub.replace(/\s*\(.*\)/, ''))+'</span>' : '')+'</span><span class="clslv">{{sheet.character.level level='+esc(k.level)+'}}</span></li>').join('')+'</ul>';
+// "Your character", top of the Traits tab (#682; it replaced the long class line, #198 item 10): total level and
+// proficiency bonus, then the class rows
+const whoCard = () => '<section class="card trwho"><h2><span class="emo" aria-hidden="true">👤</span>{{sheet.character.title}}</h2>'
+  +'<p class="whosum">{{sheet.character.sum level='+esc(D.totalLevel)+' pb='+sgn(D.pb)+'}}</p>'+classRows()+'</section>';
 function traitsPanel(){
   // (each row in a .dgr box with its grip, outside the summary so a tap on it doesn't fold; key: the name as a slug, #681)
   // (a name twice in one card, like Weapon Mastery from a class and a feat, gets "~2")
@@ -1348,7 +1358,7 @@ function traitsPanel(){
     + '<input id="trq" class="qrsearch" type="search" enterkeyhint="search" placeholder="{{attr:gear.traits.searchFlightRestAdvantage}}" autocomplete="off" value="'+esc(ui.trQ||'')+'">'
     + trBar(srcs, f, so)
     + '<p class="small muted trnone" hidden>{{gear.traits.noTraitMatchesClear}}</p></section>';
-  return whoLine('wholine trwho') + supportNote() + finder   // the long class line with subclasses (#198 item 10)
+  return whoCard() + supportNote() + finder
     + sec('🍀', '{{gear.traits.species3 name='+esc(DATA.race.name)+'}}', 'species', DATA.race.traits.map(t => traitRow(t.name, t.text, 'species')))
     + cls
     + sec('🏅', esc('{{plain:gear.traits.featsMasteries}}'), 'feats', D.realFeats.map(x => traitRow(x.name, withOpts(x), 'feats', x.opts ? optNames(x).replace(/^: /, '') : undefined))
