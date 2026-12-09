@@ -51,8 +51,21 @@ env:
   # which part of tools/test.sh: the browser tests ("web") on the schedule or when asked, else the fast "server" part
   WEB_PART: ${{ (github.event_name == 'schedule' || inputs.browser) && 'web' || 'server' }}
   PUBLIC_URL: ${{ github.ref_name == 'staging' && 'https://staging.dungeontracker.com' || 'https://dungeontracker.com' }}
-# the scheduled browser runs get their own group, so a deploy never waits behind one
-concurrency: { group: "${{ github.event_name == 'schedule' && 'browser' || 'deploy' }}", cancel-in-progress: false }
+# One queue per kind of run (#739). GitHub keeps only ONE waiting run per group, so with one shared `deploy` group each
+# staging push cancelled the waiting live run. Now: browser runs (schedule, or by hand with "browser") in `browser`;
+# staging (push or by hand: both deploy) in `deploy-staging`; main pushes (live) in `deploy-main`; any other run by hand
+# (tests only) in `test-<branch>`. A newer staging push still replaces a WAITING older one; a running one always finishes
+# (cancel-in-progress false: no half-done deploy). Live and staging runs now overlap, but their two deploying jobs
+# (prebuilt, build-deploy) share the job group `server-deploy`, so the server never gets two `deploy` calls at once (it
+# may rewrite one shared .env). That group can't cancel a waiting job either: each run group lets only one of its runs
+# go at a time, so at most one live and one staging job ever want it (#739 spec).
+concurrency:
+  group: >-
+    ${{ (github.event_name == 'schedule' || inputs.browser) && 'browser' ||
+    github.ref_name == 'staging' && 'deploy-staging' ||
+    (github.event_name == 'push' && github.ref_name == 'main') && 'deploy-main' ||
+    format('test-{0}', github.ref_name) }}
+  cancel-in-progress: false
 permissions: {}                            # per job below
 jobs:
   # main push: was this exact commit already tested and built on staging? Then deploy that image right here.
@@ -61,6 +74,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     environment: production
+    concurrency: { group: server-deploy, cancel-in-progress: false }   # one deploy on the server at a time (#739)
     permissions: { packages: read, actions: read, contents: read }   # actions: the staging-run check; contents: git history
     outputs:
       exists: ${{ steps.look.outputs.exists }}
@@ -253,6 +267,7 @@ jobs:
     env: { HAS_MODULES: "${{ secrets.SUPPORTERS_DEPLOY_KEY != '' }}" }   # private modules (#651): true once the key is set
     timeout-minutes: 15
     environment: staging                # the staging-only deploy key (#318); prebuilt keeps production
+    concurrency: { group: server-deploy, cancel-in-progress: false }   # one deploy on the server at a time (#739)
     permissions: { contents: read, packages: write }   # the only job that can push to GHCR
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

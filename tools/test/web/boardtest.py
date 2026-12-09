@@ -176,7 +176,10 @@ ups = [upmap(T, td)[0] for _ in range(10)]; check('the 12th map is accepted', up
 s, d = upmap(T, td); check('at most 12 maps a board (400, mapFull)', s == 400 and 'has 12 maps already' in json.dumps(d), d)
 s, _ = req('DELETE', '/api/board/map/' + MID, tok=ta); check('a player can\'t remove a map (404)', s == 404)
 path = os.path.join(DATA, 'storage', mrec.get('collectionId', ''), MID)
-jpgs = lambda: [f for f in os.listdir(path) if f.endswith('.jpg')] if os.path.isdir(path) else []
+def jpgs():
+    # PocketBase deletes the folder in the background, so it can vanish between looking and listing (#749): no files
+    try: return [f for f in os.listdir(path) if f.endswith('.jpg')]
+    except FileNotFoundError: return []
 had = len(jpgs()) == 2
 s, _ = req('DELETE', '/api/board/map/' + MID, tok=td)
 # PocketBase removes a deleted record's files in the background (core/base.go, routine.FireAndForget), so the answer can
