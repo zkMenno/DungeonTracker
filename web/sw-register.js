@@ -462,6 +462,9 @@ window.keepLive = pb => {
   const look = () => {
     if (rt.isConnected || !rt.hasSubscriptionListeners()) { down = 0; wait = 5000; next = 0; say(true); return; }
     const now = Date.now(), online = typeof navigator === 'undefined' || navigator.onLine !== false;
+    // time with the page hidden (a locked phone) isn't "missing": the 15 s start when it's shown again, so unlocking
+    // doesn't flash the paused line while the connection comes back (Menno, 9 Dec)
+    if (typeof document !== 'undefined' && document.hidden) { down = 0; return; }
     if (!down) down = now;
     if (online && now - down > 15000) say(false);
     if (!gaveUp() || !online || (typeof document !== 'undefined' && document.hidden)) return;
@@ -472,7 +475,7 @@ window.keepLive = pb => {
   };
   const soon = () => { next = Date.now() + 500 + Math.random() * 1500; };
   setInterval(look, 2500);
-  if (on) { addEventListener('online', soon); addEventListener('visibilitychange', () => { if (!document.hidden) soon(); }); }
+  if (on) { addEventListener('online', soon); addEventListener('visibilitychange', () => { down = 0; if (!document.hidden) soon(); }); }
 };
 window.liveSub = (pb, start) => {
   window.keepLive(pb);
