@@ -291,7 +291,7 @@ async function reset(q){
   });
   await wait(q, 250);
 }
-const PUB_SCREENS = [['front', '/'], ['help', '/help.html'], ['privacy', '/legal.html'], ['404', '/no-such-page']];
+const PUB_SCREENS = [['front', '/'], ['help', '/help'], ['privacy', '/legal'], ['404', '/no-such-page']];
 
 // ── Measuring one screen ─────────────────────────────────────────────────────────────────────────────────────
 // the ratio an item needs (WCAG AA)
@@ -383,7 +383,7 @@ async function runLook(b, look, mode){
     // every kind of "where the roll went" line (§23 srMark), added under a landed result for the "shared lines" screens
     await ctx.addInitScript(() => { window.srMarkAll = sel => { const b = document.querySelector(sel); if (b) b.insertAdjacentHTML('beforeend',
       [{ shared: true, table: 'The Bluff' }, { to: 'dm', shared: true }, { to: 'self' }, { own: true, table: 'The Bluff' }, { own: true }, { local: true }, { many: true }, {}].map(srMark).join('')); }; });
-    await q.goto(B + '/try.html?c=' + c); await q.waitForSelector('#vitals');
+    await q.goto(B + '/try?c=' + c); await q.waitForSelector('#vitals');
     await q.evaluate(([l, m]) => { window.Skin.set(l, m); ui.dicePrompted = true; ui.rolling = 'auto'; saveUi(); }, [look, mode]);
     await q.reload(); await q.waitForSelector('#vitals'); await wait(q, 600);
     for (const [name, root, setup] of SHEET_SCREENS) {
