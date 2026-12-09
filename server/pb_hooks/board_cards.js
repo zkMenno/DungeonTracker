@@ -4,6 +4,7 @@
 //   cards(e): POST /api/board/cards {table, op, …}, the DM-like's writes, one transaction each
 //   cardPic(e): GET /api/board/card/{table}/{card}?token=, an NPC card's picture, read from the NPC itself
 //   drop(app, kind, ref): the cards of an NPC or a handout that is being deleted (the clean-up hooks)
+//   restore(tx, T, bd, c, dm): one card of a saved scene back on a board (#698, scenes_utils.js lay)
 // Why a copy (decision D1, Menno 8 Dec): players read cards through the records API, and npcs is the DM's own
 // (notes and all), so an NPC card stores only its name, shown line and art key, copied at add and at every Show. The
 // notes, role, stat block and picture file are never read here.
@@ -104,4 +105,32 @@ function drop(app, kind, ref) {
   for (const c of app.findRecordsByFilter("board_cards", "kind = {:k} && ref = {:r}", "", 0, 0, { k: kind, r: ref })) app.delete(c);
 }
 
-module.exports = { cards, cardPic, drop, MAX };
+// One card of a saved scene, back on board bd of table T (#698, scenes_utils.js lay; never trusting the stored scene):
+// the add route's checks and limits. A note's text is checked again; an NPC card is copied again from the NPC, only one
+// dm owns; a handout card's title again from the handout, only one of this table. Anything else: no card (null), or
+// a throw the caller catches. Shown as saved.
+function restore(tx, T, bd, c, dm) {
+  if (!c || typeof c !== "object") return null;
+  const { plain } = require(H + "/handouts_utils.js"), noTags = require(H + "/ddb_utils.js").assertPlainNote;
+  const kind = String(c.kind || ""), ref = String(c.ref || ""), r = new Record(tx.findCollectionByNameOrId("board_cards"));
+  r.set("board", bd.id); r.set("kind", kind); r.set("shown", c.shown === true);
+  r.set("x", num(c.x, -XY, XY)); r.set("y", num(c.y, -XY, XY)); r.set("w", num(c.w, 60, 2000, true));
+  if (kind === "note") {
+    const text = plain(c.text, true);
+    if (!text || text.length > TEXT) return null;
+    noTags(text); r.set("text", text);
+  } else if (kind === "npc") {
+    let n = null; if (ID.test(ref) && dm) try { n = tx.findFirstRecordByFilter("npcs", "id = {:id} && owner = {:o}", { id: ref, o: dm }); } catch (_) {}
+    if (!n) return null;
+    r.set("ref", n.id); copyNpc(r, n);
+  } else if (kind === "handout") {
+    let h = null; if (ID.test(ref)) try { h = tx.findFirstRecordByFilter("board_handouts", "id = {:id} && table = {:t}", { id: ref, t: T.id }); } catch (_) {}
+    if (!h) return null;
+    const title = cut(plain(h.getString("title")), TITLE);
+    noTags(title); r.set("ref", h.id); r.set("title", title);
+  } else return null;
+  tx.save(r);
+  return r;
+}
+
+module.exports = { cards, cardPic, drop, restore, MAX };

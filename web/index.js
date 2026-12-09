@@ -948,7 +948,7 @@ async function exportData() {
     await filesOf('npcs', dm.npcs || [], 'pic');   // the DM's NPCs with their pictures (#693)
     const data = { exported: new Date().toISOString(), account: { email: account.email, username: account.username, verified: account.verified, created: account.created, units: account.units || '' },
       linkedSignIns: linked, characters, trackers, notes, tableSeats, tables, enemyTypes, enemyPictures, fights, feedback, signins,
-      dmJournal: dm.journal, boardScenes: dm.scenes, boardStickers: dm.stickers, boardHandouts: dm.handouts, boardMaps: dm.maps, campaignPictures: dm.campaignPics || [], npcs: dm.npcs || [],
+      dmJournal: dm.journal, boardScenes: dm.scenes, boardStickers: dm.stickers, boardHandouts: dm.handouts, boardMaps: dm.maps, campaignPictures: dm.campaignPics || [], npcs: dm.npcs || [], cards: dm.cards || [],
       patreon: patreon && patreon.linked ? { patreonUserId: patreon.patreonId, tier: patreon.tier, active: patreon.active, checked: patreon.checked } : null };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));

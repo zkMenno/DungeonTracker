@@ -499,4 +499,4 @@ function byShown(o, maps) {
   return { pub, hid };
 }
 
-module.exports = { byShown, checkReveal, keepReveal, applyReveal, reveal, REVEAL_DEFAULT, M_PER_SQ, MAX_CELLS, MAX_RLE, cells, decode, encode, checkFog, keepFor, applyFog, index, under, split, fogHidden };
+module.exports = { byShown, checkReveal, keepReveal, applyReveal, reveal, REVEAL_DEFAULT, M_PER_SQ, MAX_CELLS, MAX_RLE, MAX_MAPS, cells, decode, encode, checkFog, keepFor, applyFog, index, under, split, fogHidden };

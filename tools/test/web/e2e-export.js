@@ -1,7 +1,7 @@
 // "Download my data" holds everything the account has (#84: the Privacy page and the Your data tab say "everything"):
 // the account with its units, characters, trackers, notes, table seats and tables, DM enemies and fights, feedback,
 // linked outside sign-ins and recent sign-ins, and nothing of another account. Feedback screenshots too (#381), and the
-// DM's journal, scenes, stickers, handouts and board maps with their pictures (#396), and campaign pictures (#536). Pattern: e2e-legal.js.
+// DM's journal, scenes, stickers, handouts and board maps with their pictures (#396), and campaign pictures (#536), and the board cards, never in a seated player's or the co-DM's file (#698). Pattern: e2e-legal.js.
 // Run: node tools/test/web/e2e-export.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh, with fixtures). Prints PASS/FAIL per check, exits non-zero on a failure.
 // Invented accounts (exporter@example.test, and a second one made straight on the server); both deleted at the end.
@@ -75,8 +75,12 @@ const B = watch.B;
   const cpic = await form('table_pics', { table: table.id, by: uid, bytes: 100 }, [['file', jpgBuf, 'image/jpeg', 'c.jpg']]);   // the campaign picture (#536)
   const npc = await form('npcs', { owner: uid, name: 'Export NPC', notes: 'Export NPC notes', bytes: 100 }, [['pic', png, 'image/png', 'n.png']]);   // an NPC with its picture (#693)
   const otherJournal = await api('POST', '/api/collections/dm_journal/records', { table: table.id, dm: other.id, text: 'Someone else’s journal' });
-  ok('set-up: the DM\'s journal, scene, undo copy, sticker, handout and board map', [board, journal, scene, undo, sticker, handout, bmap, cpic, npc, otherJournal].every(x => x._status === 200),
-    [board, journal, scene, undo, sticker, handout, bmap, cpic, npc, otherJournal].map(x => x._status + ' ' + (x.message || '')));
+  const bcard = await api('POST', '/api/collections/board_cards/records', { board: board.id, kind: 'note', text: 'Export card: the door is a mimic', x: 10, y: 20, w: 200 });   // a card on the board (#698)
+  // the other account sits at this table as a player (and below as its co-DM): the DM's board cards are not theirs to export
+  const otherChar = await api('POST', '/api/collections/characters/records', { ddb_id: 900000003, owner: other.id, data: { id: 900000003 }, visibility: 'private' });
+  const otherSeat = await api('POST', '/api/collections/memberships/records', { table: table.id, character: otherChar.id, user: other.id, name: 'Other' });
+  ok('set-up: the DM\'s journal, scene, undo copy, sticker, handout, board map and card; the other account seated', [board, journal, scene, undo, sticker, handout, bmap, cpic, npc, otherJournal, bcard, otherChar, otherSeat].every(x => x._status === 200),
+    [board, journal, scene, undo, sticker, handout, bmap, cpic, npc, otherJournal, bcard, otherChar, otherSeat].map(x => x._status + ' ' + (x.message || '')));
   // Download my data.
   await p.goto(B + '/'); await p.click('[data-hometab=data]'); await p.waitForSelector('#export');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#export')]);
@@ -102,6 +106,7 @@ const B = watch.B;
     (data.campaignPictures || []).map(x => [x.id, (x.pictures || []).map(y => String(y).slice(0, 30))]));
   ok('…the NPC with its notes and its picture, as a PNG (#693)', (data.npcs || []).some(x => x.id === npc.id && x.notes === 'Export NPC notes' && (x.pictures || []).length === 1 && /^data:image\/png;base64,/.test(x.pictures[0]) && !('bytes' in x)),
     (data.npcs || []).map(x => [x.id, x.notes, (x.pictures || []).map(y => String(y).slice(0, 30))]));
+  ok('…the board\'s card (#698)', (data.cards || []).some(x => x.id === bcard.id && x.text === 'Export card: the door is a mimic' && x.board === board.id && x.w === 200), data.cards);
   ok('…and not another account\'s journal', !js.includes('Someone else’s journal'));
   // the file route serves only the account's own files: the other account gets a 404 for the DM's map
   const otherTok = (await (await fetch(B + '/api/collections/users/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identity: 'exporter-other@example.test', password: 'Passw0rd-other' }) })).json()).token;
@@ -111,6 +116,10 @@ const B = watch.B;
   const otherData = await (await fetch(B + '/api/account/dm-data', { headers: { Authorization: otherTok } })).json();
   ok('the account\'s own file route: the DM gets the map (200), another account 404, and its own list holds only its own journal', mine === 200 && theirs === 404
     && (otherData.journal || []).length === 1 && !(otherData.maps || []).length && !(otherData.scenes || []).length, { mine, theirs, otherData: JSON.stringify(otherData).slice(0, 300) });
+  ok('…a player seated at the table exports none of the DM\'s board cards (#698)', Array.isArray(otherData.cards) && !otherData.cards.length && !JSON.stringify(otherData).includes('mimic'), otherData.cards);
+  const codm = await api('PATCH', '/api/collections/tables/records/' + table.id, { codm: other.id });
+  const codmData = await (await fetch(B + '/api/account/dm-data', { headers: { Authorization: otherTok } })).json();
+  ok('…nor does the table\'s co-DM', codm._status === 200 && codm.codm === other.id && Array.isArray(codmData.cards) && !codmData.cards.length && !JSON.stringify(codmData).includes('mimic'), [codm._status, codmData.cards]);
   // …and the same for a scene's picture and a sticker, the two kinds that check ownership by their own dm field
   const st = async (u, tok) => (await fetch(B + u, { headers: { Authorization: tok } })).status;
   const sceneU = '/api/account/files/board_scenes/' + scene.id + '/' + [].concat(scene.maps || [])[0], stickU = '/api/account/files/board_stickers/' + sticker.id + '/' + (sticker.file || '');
