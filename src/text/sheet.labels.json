@@ -518,7 +518,8 @@
     "reorderAttacks": "Text: Reorder attacks",
     "jumpTo": "Text: Jump to",
     "reorder": "Button: ↕ Reorder",
-    "topOfThePage": "Text: Top of the page"
+    "topOfThePage": "Text: Top of the page",
+    "grips": "Switch label in ↕ Reorder: show the drag grips on the left of list rows (attacks, spells, items, traits)"
   },
   "ammo": {
     "_": [
@@ -898,7 +899,7 @@
     "s1title": "Part 2, tip 3: title",
     "s1": "Part 2, tip 3: text (sorting skills and Quick roll)",
     "a3title": "Part 2, tip 4: title",
-    "a3": "Part 2, tip 4: text (hold and drag attack cards)",
+    "a3": "Part 2, tip 4: text (hold, or click, and drag rows; the drag-handles switch)",
     "b1title": "Part 3, tip 1: title",
     "b1": "Part 3, tip 1: text (rolls go to the table)",
     "b2title": "Part 3, tip 2: title",

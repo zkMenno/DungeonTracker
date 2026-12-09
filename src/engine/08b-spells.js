@@ -252,13 +252,14 @@ function spellsPanel(){
       : /^1 action\b/.test(ct) ? ['act', 'Action', '{{spells.tab.action}}'] : null;
     return k ? '<button type="button" class="chip ctag '+k[0]+' term hovertip" data-term="'+k[1]+'">'+k[2]+'</button>' : ''; };
   // one spell: star, name (a glossary term), tags, meta line, roll line, free-cast pips and 🪄 Cast
-  const row = x => { const free = RES.find(r => r.freeOf === x.name);
+  // (grip: in a level's list, the drag grip and its key, #681; the Favourites card drags by its own order, ui.spFav)
+  const row = (x, grip) => { const free = RES.find(r => r.freeOf === x.name);
     // tag icons are glossary terms: tap (or hover on desktop) to see what they mean
     const ic = (term, e) => '<button type="button" class="chip ic term hovertip" data-term="'+term+'" aria-label="'+term+'">'+e+'</button>';
     const tags = (x.conc ? ic('{{spells.tab.concentration2}}', '🧠') : '') + (x.ritual ? ic('{{spells.tab.ritual}}', '📖') : '') + (bookRitual(x) ? '<span class="chip">{{spells.tab.bookRitual}}</span>' : '')
       + castTag(x) + (/^(race|feat|item|background)$/.test(x.from||'') ? '<span class="chip">'+esc(x.from)+'</span>' : '');
     const fav = spIsFav(x.name);
-    return '<div class="spell'+(S.conc===x.name?' concon':'')+(fav?' fav':'')+'" data-sk="'+esc(spellSearchText(x))+'" data-f="'+esc(spellFlags(x))+'"><div class="spn"><button class="spstar'+(fav?' on':'')+'" data-act="spfav" data-k="'+esc(x.name)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(x.name)+'">'+esc(x.name)+'</button> '+tags+'</div>'
+    return '<div class="spell'+(S.conc===x.name?' concon':'')+(fav?' fav':'')+(grip?' dgr" data-gk="'+esc(x.name):'')+'" data-sk="'+esc(spellSearchText(x))+'" data-f="'+esc(spellFlags(x))+'"><div class="spn">'+(grip ? dragGrip(esc(x.name), esc(x.name)) : '')+'<span class="spnm"><button class="spstar'+(fav?' on':'')+'" data-act="spfav" data-k="'+esc(x.name)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(x.name)+'">'+esc(x.name)+'</button></span> '+tags+'</div>'
       + '<div class="spm small muted">'+esc(spellMeta(x))+(x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? ', <span class="nobr">from '+esc([x.from].concat(x.alsoFrom||[]).join(' / '))+'</span>' : '')+'</div>'   // ("from Warlock" never splits, #181; #198 item 17: this </div> sat inside the comment, so the details swallowed the Cast button)
       + (spellRollLine(x) ? '<div class="spr">'+spellRollLine(x)+'</div>' : '')
       + (free ? '<div class="spfree" data-free="'+esc(free.key)+'">'+freePips(free)+'</div>' : '')
@@ -284,10 +285,11 @@ function spellsPanel(){
         { id: 'spcast', label: '{{spells.tab.gCasting}}', act: 'spf', attr: 'data-f', sel: f.filter(k => SP_GROUP_OF[k] === 'casting'), items: opts('casting') },
         { id: 'spel', label: '{{spells.tab.gElement}}', act: 'spe', attr: 'data-e', sel: e, items: els.length > 1 ? els : [] }])
     + '<p class="small muted spnone" hidden>{{spells.tab.noSpellsMatchTry}}</p></section>';
-  const favCard = favs.length ? '<section class="card spsec"><h2><span class="emo" aria-hidden="true">⭐</span>{{spells.tab.favourites}}'+(favs.length > 1 ? '<span class="qrdraghint">'+(deskFine() ? '{{spells.tab.dragToReorder}}' : '{{spells.tab.holdAndDragTo}}')+'</span>' : '')+'</h2><div class="splist spfavlist">'+favs.sort((a,b) => (ui.spFav||[]).indexOf(a.name) - (ui.spFav||[]).indexOf(b.name)).map(row).join('')+'</div></section>' : '';
-  // (in each level a pinned spell comes first, then A to Z: Menno, 2 Dec, #622 "it should automatically move up")
-  return casting + slotCard + favCard + finder + levels.map(l => '<section class="card spsec"><h2><span class="emo" aria-hidden="true">'+(l ? '📜' : '✨')+'</span>'+(l ? '{{spells.tab.level2 l='+ORD(l)+'}}' : '{{spells.tab.cantrips}}')+'</h2><div class="splist">'
-    + sp.filter(x => x.level === l).sort((a,b) => (spIsFav(b.name) - spIsFav(a.name)) || a.name.localeCompare(b.name)).map(row).join('')+'</div></section>').join('');
+  const favCard = favs.length ? '<section class="card spsec"><h2><span class="emo" aria-hidden="true">⭐</span>{{spells.tab.favourites}}'+(favs.length > 1 ? '<span class="qrdraghint">'+(deskFine() ? '{{spells.tab.dragToReorder}}' : '{{spells.tab.holdAndDragTo}}')+'</span>' : '')+'</h2><div class="splist spfavlist">'+favs.sort((a,b) => (ui.spFav||[]).indexOf(a.name) - (ui.spFav||[]).indexOf(b.name)).map(x => row(x)).join('')+'</div></section>' : '';
+  // (in each level a pinned spell comes first, then your own order (#681), then A to Z: Menno, 2 Dec, #622 "it should
+  // automatically move up")
+  return casting + slotCard + favCard + finder + levels.map(l => '<section class="card spsec"><h2><span class="emo" aria-hidden="true">'+(l ? '📜' : '✨')+'</span>'+(l ? '{{spells.tab.level2 l='+ORD(l)+'}}' : '{{spells.tab.cantrips}}')+'</h2><div class="splist" data-gl="sp:'+l+'">'
+    + listSort(sp.filter(x => x.level === l).sort((a,b) => a.name.localeCompare(b.name)), 'sp:'+l, x => x.name, x => spIsFav(x.name)).map(x => row(x, true)).join('')+'</div></section>').join('');
 }
 // repaint the Spells tab in place and re-apply the filters; keeps the search box focused (cursor at the end) if it was
 // Redraws the Spells tab. Hidden (another tab is showing), it's only marked dirty: paintRes() calls this after every
@@ -297,7 +299,7 @@ var spellsDirty = false;
 // picker), on/off features like Rage (no concentrating while raging), favourites, filters. When only counts changed (a slot or a free cast spent or back, which is every cast), just the slot card and
 // the free-cast pips are redrawn: rebuilding a long spell list on every tap was the slowest repaint on old phones.
 let spellsShape = '';
-const spellsShapeNow = () => JSON.stringify([S.conc || '', concOpen, S.active || null, ui.spFav || null, ui.spF || null, ui.spE || null, (DATA.spells || []).length]);
+const spellsShapeNow = () => JSON.stringify([S.conc || '', concOpen, S.active || null, ui.spFav || null, ui.spF || null, ui.spE || null, Object.keys(ui.gearOrd || {}).filter(k => /^sp:/.test(k)).map(k => ui.gearOrd[k]), (DATA.spells || []).length]);
 function paintSpells(force){ const el = document.querySelector('.panel[data-panel="spells"]'); if (!el) return;
   // (a class check, not offsetParent: that would force the browser to lay out the page on every tap)
   if (!force && !el.classList.contains('on') && !el.classList.contains('peek') && el.innerHTML) { spellsDirty = true; return; }

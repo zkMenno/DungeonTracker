@@ -161,23 +161,32 @@ const gearGift = i => !!(i.custom || i.hb);
 // order is ui.gearFav itself). A pinned item sits at the top of every list it's in. Items the saved order doesn't know
 // yet (new from D&D Beyond) follow, in D&D Beyond's order. Drag: the grip (mouse or finger) or a finger's hold on the
 // row (bindDragList, §18c); keyboard: the grip's ↑ / ↓ move it one place, at once (DESIGN.md §3).
-const gearSort = (list, name) => { const o = (ui.gearOrd || {})[name] || [], at = i => { const x = o.indexOf(gearKey(i)); return x < 0 ? 1e6 : x; };
-  return list.map((i, n) => [i, n]).sort((a, b) => (gearIsFav(b[0]) - gearIsFav(a[0])) || (at(a[0]) - at(b[0])) || (a[1] - b[1])).map(x => x[0]); };
-const gearGrip = (i) => '<button type="button" class="ghandle" data-gmove="'+gearKey(i)+'" aria-label="{{attr:gear.panel.moveItem name='+esc(i.name)+'}}"><svg viewBox="0 0 12 18" width="12" height="18" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></g></svg></button>';
+// The same grip, order and keys on the Combat tab's attacks (ui.wOrder) and other actions, each spell level and each
+// Traits card (#681, Menno 8 Dec: "Like items, add the move / drag and reorder icon on the left to weapons and spells,
+// etc"): their orders are more lists in ui.gearOrd ('act', 'sp:<level>', 'tr:<card>'), so they follow the player like
+// the gear's (S.pref, §3). A list is a [data-gl] box of rows carrying data-gk (gear: .item.gr; the others: .dgr).
+// listSort: items in list name's saved order (key: an item's key, pin: is it pinned), pinned first, unknown ones after
+const listSort = (list, name, key, pin) => { const o = (ui.gearOrd || {})[name] || [], at = i => { const x = o.indexOf(key(i)); return x < 0 ? 1e6 : x; };
+  return list.map((i, n) => [i, n]).sort((a, b) => ((pin ? pin(b[0]) : 0) - (pin ? pin(a[0]) : 0)) || (at(a[0]) - at(b[0])) || (a[1] - b[1])).map(x => x[0]); };
+const gearSort = (list, name) => listSort(list, name, gearKey, gearIsFav);
+// the grip for row key k (attribute-safe) and its name (HTML-safe)
+const dragGrip = (k, name) => '<button type="button" class="ghandle" data-gmove="'+k+'" aria-label="{{attr:gear.panel.moveItem name='+name+'}}"><svg viewBox="0 0 12 18" width="12" height="18" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></g></svg></button>';
+const gearGrip = (i) => dragGrip(gearKey(i), esc(i.name));
 // a list's new order (a drop, or a key on the grip): saved, then the tab drawn again where it was
 function gearReorder(order, list){
   const n = list && list.dataset.gl; if (!n) return;
   if (n === 'f') ui.gearFav = order.concat((ui.gearFav || []).filter(k => !order.includes(k)));
+  else if (n === 'atk') ui.wOrder = order;   // (the attacks keep their own order, also set in ↕ Sections → Reorder)
   else ui.gearOrd = Object.assign({}, ui.gearOrd, {[n]: order});
   saveUi(); const y = window.scrollY; render(); window.scrollTo(0, y);
 }
 document.addEventListener('keydown', e => {
   const g = e.target.closest && e.target.closest('.ghandle'); if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
-  const list = g.closest('[data-gl]'), keys = list ? [...list.children].filter(r => r.matches('.item.gr')).map(r => r.dataset.gk) : [];
+  const list = g.closest('[data-gl]'), keys = list ? [...list.children].filter(r => r.matches('.item.gr, .dgr') && !r.hidden).map(r => r.dataset.gk) : [];
   const k = g.dataset.gmove, i = keys.indexOf(k), j = i + (e.key === 'ArrowUp' ? -1 : 1); e.preventDefault();
   if (i < 0 || j < 0 || j >= keys.length) return;
   [keys[i], keys[j]] = [keys[j], keys[i]]; const n = list.dataset.gl; gearReorder(keys, list);
-  const back = document.querySelector('[data-panel="gear"] [data-gl="'+n+'"] [data-gmove="'+k+'"]'); if (back) back.focus({ preventScroll: true });
+  const back = [...document.querySelectorAll('[data-gl="'+CSS.escape(n)+'"] [data-gmove]')].find(b => b.dataset.gmove === k); if (back) back.focus({ preventScroll: true });
 });
 function toggleGearFav(k){ const f = (ui.gearFav || []).slice(), x = f.indexOf(k); if (x < 0) f.push(k); else f.splice(x, 1); ui.gearFav = f; saveUi();
   // (the tooltip closes: the item has moved into or out of the first card, which the repaint shows)
@@ -1317,7 +1326,12 @@ const trBar = (srcs, f, so) => filterBar('trclr', [
   { id: 'trkind', label: '{{gear.traits.gUse}}', act: 'trf', attr: 'data-f', sel: f, items: [['A','{{gear.traits.action2}}'],['B','{{gear.traits.bonus2}}'],['R','{{gear.traits.reaction2}}'],['P','{{gear.traits.passive2}}']] },
   { id: 'trsrc', label: '{{gear.traits.gFrom}}', act: 'trs', attr: 'data-f', sel: so, items: srcs }]);
 function traitsPanel(){
-  const sec = (emo, title, src, rows) => rows.length ? '<section class="card trsec" data-src="'+esc(src)+'"><h2><span class="emo" aria-hidden="true">'+emo+'</span>'+title+'</h2><div class="trlist">'+rows.join('')+'</div></section>' : '';
+  // (each row in a .dgr box with its grip, outside the summary so a tap on it doesn't fold; key: the name as a slug, #681)
+  // (a name twice in one card, like Weapon Mastery from a class and a feat, gets "~2")
+  const trName = h => (/<span class="trn">([^<]*)<\/span>/.exec(h) || ['', ''])[1];
+  const trKeys = rows => { const seen = {}; return rows.map(h => { const k = trName(h).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 56); seen[k] = (seen[k] || 0) + 1; return { h, k: seen[k] > 1 ? k + '~' + seen[k] : k }; }); };
+  const sec = (emo, title, src, rows) => rows.length ? '<section class="card trsec" data-src="'+esc(src)+'"><h2><span class="emo" aria-hidden="true">'+emo+'</span>'+title+'</h2><div class="trlist" data-gl="tr:'+esc(src)+'">'
+    + listSort(trKeys(rows), 'tr:'+src, r => r.k).map(r => '<div class="trdrag dgr" data-gk="'+r.k+'">'+dragGrip(r.k, trName(r.h))+r.h+'</div>').join('')+'</div></section>' : '';
   const srcs = trSrcs();
   const cls = DATA.classes.map(k => sec(classEmo(k.name), '{{gear.traits.class name='+esc(k.name)+'}} '+esc(k.level)+(k.sub?' ('+esc(k.sub.replace(/\s*\(.*\)/,''))+')':''), k.name,
       k.features.map(f => traitRow(f.name, fillTpl(withOpts(f), k.level), k.name, '{{gear.traits.level level='+esc(f.level)+'}}'+optNames(f)))
@@ -1350,7 +1364,7 @@ function filterTraits(){
     let n = 0;
     secEl.querySelectorAll('.tr').forEach(t => {
       const on = srcOk && (!f.length || f.some(k => t.dataset.k.includes(k))) && (!q || q.split(/\s+/).every(w => t.dataset.q.includes(w)));
-      t.hidden = !on; if (on) n++;
+      t.hidden = !on; if (t.parentElement.classList.contains('trdrag')) t.parentElement.hidden = !on; if (on) n++;
       if (q.length >= 3 && on) t.open = true;
     });
     const plain = !secEl.querySelector('.tr');   // background card: no rows, shows only with no type filter and no search

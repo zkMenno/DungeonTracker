@@ -8,7 +8,7 @@
 // ── Read-only guard ────────────────────────────────────────────────────────────────────────────────────────
 // Read-only (a shared sheet): what a viewer may still do: look things up, move around, change their own view prefs.
 const VIEW_OK = new Set(['close','coinuse','rollview','tipclose','tabprev','tabnext','tabl','tabr','reload','spfav','cbfav','gearfav','fav','qrfav','trf','trs','trall','spf','spe','spall','trclr','fbopen',
-  'restclose','rollboxclose','hpclose','menu','menuview','diceset','dsprev','diceedit','dsmove','dsgmove','dsmake','dsmine','dsdel','jump','jumpto','jumpedit','secmove','wmove',
+  'restclose','rollboxclose','hpclose','menu','menuview','diceset','dsprev','diceedit','dsmove','dsgmove','dsmake','dsmine','dsdel','jump','jumpto','jumpedit','secmove','wmove','gripsw',
   'notescope','notefilter','copychanges','concopen','diceask','diceaskno','skinpick','skinmode','tabbar','rollstyle','snd','feedback','install','fullscreen']);
 VIEW_OK.add('grown'); VIEW_OK.add('rollspeed');
 // a viewer opens the header's drawers to read them: HP, Core stats, Conditions (#409, Menno 26 Nov: "so that other players can
@@ -282,6 +282,7 @@ document.addEventListener('click', e => {
     case 'jump': return openJump();
     case 'jumpto': return jumpTo(+ds.i);
     case 'jumpedit': jumpEdit = !jumpEdit; return openJump(true);
+    case 'gripsw': ui.grips = !ui.grips; saveUi(); document.documentElement.classList.toggle('grips', ui.grips); return openJump(true);   // (#681)
     case 'secmove': return moveSec(+ds.i, +ds.d);
     case 'wmove': moveAtk(ds.k, +ds.d); if (jumpEdit) openJump(true); return;
     case 'diceset': return pickDiceSet(ds.k);
