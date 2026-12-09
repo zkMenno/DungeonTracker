@@ -11,6 +11,7 @@
 //   • POST /api/board/fx     {table, op, …}             → {board}: spell areas and summons (phase 2, below)
 //   • POST /api/board/cover  {table, op, …}             → {board}: cover shapes, a simple fog (#291, at the end)
 //   • POST /api/board/fog    {table, fog: {map: …}}      → {board, fogged}: the DM's fog of war (#338, below)
+//   • POST /api/board/focus  {table, map}                → {board, fogged}: "Bring the table here" (#696, below)
 //   • POST /api/board/name   {table, id, n}             → {board}: renames a character's or a summon's token (#291, at the end)
 //   • POST /api/board/size   {table, id, sz, ti?}       → {board}: a token's size, the DM or its owner (#347)
 //   • POST /api/board/flip   {table, id}                 → {board}: a token's picture mirrored, or back; who may size it (#411)
@@ -193,6 +194,8 @@ routerAdd("POST", "/api/board/layout", (e) => {
       for (const k of ["x", "y", "scale", "order", "hidden"]) if (p[k] != null) { m.set(k, p[k]); if (o) o[k] = p[k]; }
       tx.save(m);
     }
+    // a brought map now hidden (#696): no board is sent to it any more (the v below lets every page hear it)
+    { const fc = B.J(rec, "focus"); if (fc && fc.map && places.some(p => p.id === fc.map && p.hidden === true)) rec.set("focus", {}); }
     // enemies on a square the fog covers now (placed, the grid or a map moved) leave the players' boards in this save
     rec.set("v", rec.getInt("v") + 1);
     B.revealStep(tx, rec, before, ms);   // a hero the DM placed or moved lifts the fog around it (#358)
@@ -504,6 +507,42 @@ const fogMaps = (e) => {
 };
 onRecordAfterCreateSuccess(fogMaps, "board_maps");
 onRecordAfterDeleteSuccess(fogMaps, "board_maps");
+// a deleted map that the table was brought to (#696; a removal, or a scene load swapping the board's maps): the focus
+// goes back to {}, with a v so every page hears it. Its own transaction after the fog's, never failing the delete.
+onRecordAfterDeleteSuccess((e) => {
+  e.next();
+  try { const B = require(`${__hooks}/board_hooks.js`); e.app.runInTransaction(tx => {
+    let rec; try { rec = tx.findRecordById("boards", e.record.getString("board")); } catch (_) { return; }
+    const fc = B.J(rec, "focus"); if (!fc || fc.map !== e.record.id) return;
+    rec.set("focus", {}); rec.set("v", rec.getInt("v") + 1); tx.save(rec);
+  }); } catch (err) { e.app.logger().warn("board focus gone", "error", String(err)); }
+}, "board_maps");
+
+// POST /api/board/focus {table, map} → {board, fogged}: "Bring the table here" (#696, from #679 decision 3; Menno 8 Dec:
+// the DM and the co-DM). Sets boards.focus {map, at: now}; every open board fits that map once (web/board.js
+// takeFocus), then anyone pans away. The map must be one of this board's and shown (a hidden map would tell players
+// it exists). Players get the 404 every DM-only route gives (access, dmOnly); a central screen or a spectator never gets
+// past server/board_maps.go tabletGate (403: the route isn't on a board link's list). v goes
+// up as with every board save, so no page drops it as an older answer.
+routerAdd("POST", "/api/board/focus", (e) => {
+  const B = require(`${__hooks}/board_hooks.js`);
+  const at = B.access(e, true), b = e.requestInfo().body || {};
+  if (typeof b.map !== "string" || !b.map) throw new BadRequestError("board: bad map");
+  let rec = null, bad = "", gone = false, fr = null;
+  $app.runInTransaction(tx => {
+    const T = tx.findRecordById("tables", at.t.id);
+    if (!B.dmLike(T, at.me, tx)) { gone = true; return; }
+    rec = B.boardOf(tx, T.id, false);
+    let m = null; try { m = rec && tx.findRecordById("board_maps", b.map); } catch (_) {}
+    if (!m || m.getString("board") !== rec.id) { bad = "board: bad map"; return; }
+    if (m.getBool("hidden")) { bad = B.TEXT.focusHidden; return; }
+    rec.set("focus", { map: m.id, at: Date.now() }); rec.set("v", rec.getInt("v") + 1); tx.save(rec);
+    fr = B.fightRec(tx, T.id);
+  });
+  if (gone) throw new NotFoundError("{{plain:server.table.notThere}}");
+  if (bad) throw new BadRequestError(bad);
+  return e.json(200, B.fogOut(rec, fr, true));
+}, $apis.requireAuth("users"));
 
 // POST /api/board/name {table, id, n} → {board}: a token's name on the board (#291 job 2; roles: the project doc
 // claude/map-mode-parity.md "Roles", Menno 19 Nov: the DM renames any token, a player their own character and their own
