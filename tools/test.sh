@@ -290,6 +290,7 @@ elif [ -x "$PB_BIN" ]; then
   t recheck "access re-check (party and DM access follow D&D Beyond over time)" python3 tools/test/web/recheck.py "$B"
   t boardscenestest "saved scenes and stickers (server: the DM only, another DM gets nothing, 30 scenes, 40 stickers, the 100 MB quota, Undo of a load; #344)" python3 tools/test/web/boardscenestest.py "$B"
   t boardfocustest "bring the table here (server: the DM and co-DM only, a shown map of this board, cleared when its map is hidden, deleted or swapped by a scene; #696)" python3 tools/test/web/boardfocustest.py "$B"
+  t boardcardstest "cards on the map (server: players, the screen and a spectator read only shown cards, never the NPC's notes; the DM-like writes, the DM adds NPC cards; the picture route; Hide pings who saw it; 40 a board; clean-up; #697)" python3 tools/test/web/boardcardstest.py "$B"
   t boardfliptest "the flip of a token or sticker (server: who may flip is who may size, stored, Undo and Redo; #411)" python3 tools/test/web/boardfliptest.py "$B"
   t boardheighttest "the height tag (server: who may set it is who may move the token, 1.5 m steps, Undo and Redo, scenes; #479)" python3 tools/test/web/boardheighttest.py "$B"
   t boardhextest "hex and gridless maps (server: grid type, tokens snapped on a switch, the turn check in hexes and metres, scenes; #480)" python3 tools/test/web/boardhextest.py "$B"

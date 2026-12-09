@@ -1,0 +1,107 @@
+// Helpers of board_cards.pb.js (#697, cards on the map; data model: pb_migrations/1765220000_board_cards.js; the project
+// doc claude/canvas-cards-spec.md). Not a hook file (no .pb.js): each handler require()s it, because handlers run in
+// their own JS VMs.
+//   cards(e): POST /api/board/cards {table, op, …}, the DM-like's writes, one transaction each
+//   cardPic(e): GET /api/board/card/{table}/{card}?token=, an NPC card's picture, read from the NPC itself
+//   drop(app, kind, ref): the cards of an NPC or a handout that is being deleted (the clean-up hooks)
+// Why a copy (decision D1, Menno 8 Dec): players read cards through the records API, and npcs is the DM's own
+// (notes and all), so an NPC card stores only its name, shown line and art key, copied at add and at every Show. The
+// notes, role, stat block and picture file are never read here.
+const H = typeof __hooks === "undefined" ? "." : __hooks;
+const MAX = 40, TEXT = 2000, TITLE = 60, XY = 100000;   // cards a board, characters a note (Menno 8 Dec); |x|, |y| as maps (board_utils.js)
+const ID = /^[a-z0-9]{15}$/, ART = /^(tok|lib):[a-z0-9][a-z0-9/-]*$/;
+const nope = () => new NotFoundError("{{plain:server.table.notThere}}");
+const gone = () => new NotFoundError("{{plain:server.board.cardGone}}");
+const cut = (s, n) => Array.from(s).slice(0, n).join("");
+const view = r => ({ id: r.id, board: r.getString("board"), kind: r.getString("kind"), ref: r.getString("ref"), title: r.getString("title"),
+  text: r.getString("text"), art: r.getString("art"), x: r.getFloat("x"), y: r.getFloat("y"), w: r.getInt("w"), shown: r.getBool("shown") });
+
+// what players may see of an NPC: its name, its shown line, its art key. Never notes, role, foe or pic.
+function copyNpc(r, n) {
+  const { plain } = require(H + "/handouts_utils.js"), noTags = require(H + "/ddb_utils.js").assertPlainNote;
+  const title = cut(plain(n.getString("name")), TITLE), text = plain(n.getString("shown"), true), art = n.getString("art");
+  noTags(title); noTags(text);
+  r.set("title", title); r.set("text", text); r.set("art", art.length <= 100 && ART.test(art) ? art : "");
+}
+const num = (v, lo, hi, whole) => {
+  if (typeof v !== "number" || !isFinite(v) || v < lo || v > hi || (whole && !Number.isInteger(v))) throw new BadRequestError("{{plain:server.board.cardBad}}");
+  return v;
+};
+
+// POST /api/board/cards {table, op, …} → {card} (null after remove). The DM or the seated co-DM (decision D3); a player,
+// a screen, a spectator, anyone else: the board's 404 (board_hooks.js access; screens meet tabletGate's 403 first).
+//   add {kind, ref?, text?, x, y, w}: note (text, 1–2,000), npc (ref: one of the table DM's own NPCs, the DM only: the
+//     co-DM's own NPCs aren't the table's, and the DM's are theirs to place), handout (ref: a handout of this table);
+//     hidden; the 41st card on a board is a 400
+//   move {id, x, y}, size {id, w}, show {id}, hide {id}, remove {id}
+//   show re-copies an NPC card from its NPC while the NPC is the table DM's (else, after /api/dm/leave, the copy stays)
+function cards(e) {
+  const B = require(H + "/board_hooks.js"), at = B.access(e, true);
+  const b = e.requestInfo().body || {}, op = String(b.op || "");
+  let out = null;
+  $app.runInTransaction(tx => {
+    const T = tx.findRecordById("tables", at.t.id), dm = T.getString("dm");
+    if (!B.dmLike(T, at.me, tx)) throw nope();   // again inside: a DM change in between
+    const bd = B.boardOf(tx, T.id, false); if (!bd) throw nope();
+    const npcOf = (id, owner) => { try { return tx.findFirstRecordByFilter("npcs", "id = {:id} && owner = {:o}", { id, o: owner }); } catch (_) { return null; } };
+    if (op === "add") {
+      const kind = String(b.kind || ""), ref = String(b.ref || "");
+      const r = new Record(tx.findCollectionByNameOrId("board_cards"));
+      r.set("board", bd.id); r.set("kind", kind); r.set("shown", false);
+      r.set("x", num(b.x, -XY, XY)); r.set("y", num(b.y, -XY, XY)); r.set("w", num(b.w, 60, 2000, true));
+      if (kind === "note") {
+        const { plain } = require(H + "/handouts_utils.js"), text = plain(b.text, true);
+        if (!text) throw new BadRequestError("{{plain:server.board.cardEmpty}}");
+        if (text.length > TEXT) throw new BadRequestError("{{plain:server.board.cardLong}}");
+        require(H + "/ddb_utils.js").assertPlainNote(text);
+        r.set("text", text);
+      } else if (kind === "npc") {
+        const n = ID.test(ref) && dm === at.me ? npcOf(ref, at.me) : null;
+        if (!n) throw new NotFoundError("{{plain:server.npc.gone}}");
+        r.set("ref", n.id); copyNpc(r, n);
+      } else if (kind === "handout") {
+        let h = null; if (ID.test(ref)) try { h = tx.findFirstRecordByFilter("board_handouts", "id = {:id} && table = {:t}", { id: ref, t: T.id }); } catch (_) {}
+        if (!h) throw new NotFoundError("{{plain:server.board.handoutGone}}");
+        const title = cut(require(H + "/handouts_utils.js").plain(h.getString("title")), TITLE);
+        require(H + "/ddb_utils.js").assertPlainNote(title);
+        r.set("ref", h.id); r.set("title", title);
+      } else throw new BadRequestError("{{plain:server.board.cardBad}}");
+      // counted in the transaction, so two adds at once can't make 41
+      if (tx.countRecords("board_cards", $dbx.hashExp({ board: bd.id })) >= MAX) throw new BadRequestError("{{plain:server.board.cardFull}}");
+      tx.save(r); out = r; return;
+    }
+    const id = String(b.id || "");
+    let r = null; if (ID.test(id)) try { r = tx.findRecordById("board_cards", id); } catch (_) {}
+    if (!r || r.getString("board") !== bd.id) throw gone();
+    if (op === "move") { r.set("x", num(b.x, -XY, XY)); r.set("y", num(b.y, -XY, XY)); }
+    else if (op === "size") r.set("w", num(b.w, 60, 2000, true));
+    else if (op === "show") {
+      if (r.getString("kind") === "npc") { const n = dm ? npcOf(r.getString("ref"), dm) : null; if (n) copyNpc(r, n); }
+      r.set("shown", true);
+    } else if (op === "hide") r.set("shown", false);
+    else if (op === "remove") { tx.delete(r); return; }
+    else throw new BadRequestError("{{plain:server.board.cardBad}}");
+    tx.save(r); out = r;
+  });
+  return e.json(200, { card: out ? view(out) : null });
+}
+
+// GET /api/board/card/{table}/{card}?token=<file token>: an NPC card's picture, the NPC's own (a new upload shows at
+// once), for whoever reads the board (board_hooks.js picReader). Only an NPC card of that table's board, shown (or the
+// reader is the DM or the seated co-DM, never a screen), whose NPC is the table DM's. Anything else: 404.
+function cardPic(e) {
+  const B = require(H + "/board_hooks.js"), { who, tid, id, T, guest } = B.picReader(e, "card", ID), no = () => new NotFoundError();
+  let c, bd; try { c = $app.findRecordById("board_cards", id); bd = $app.findRecordById("boards", c.getString("board")); } catch (_) { throw no(); }
+  if (bd.getString("table") !== tid || c.getString("kind") !== "npc") throw no();
+  if (!c.getBool("shown") && (guest || !B.dmLike(T, who.id))) throw no();
+  const dm = T.getString("dm"); if (!dm) throw no();
+  let n; try { n = $app.findFirstRecordByFilter("npcs", "id = {:id} && owner = {:o}", { id: c.getString("ref"), o: dm }); } catch (_) { throw no(); }
+  return B.servePic(e, n.baseFilesPath(), n.getString("pic"));
+}
+
+// the cards of an NPC or a handout being deleted (app: the delete's transaction)
+function drop(app, kind, ref) {
+  for (const c of app.findRecordsByFilter("board_cards", "kind = {:k} && ref = {:r}", "", 0, 0, { k: kind, r: ref })) app.delete(c);
+}
+
+module.exports = { cards, cardPic, drop, MAX };
