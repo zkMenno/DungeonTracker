@@ -307,7 +307,7 @@ body.front,body.signedin,body:has(main.legalmain),body:has(main.supportmain),bod
 .phone{width:210px}
 }
 /* the recording in the hero phone (the crit attack) */
-.phone video{display:block;width:100%;height:auto;border-radius:22px;aspect-ratio:604/1312;background:#0f1720}
+.phone video{display:block;width:100%;height:auto;border-radius:22px;aspect-ratio:540/1174;background:#0f1720}
 /* bigger type for the landing (after the base sizes of the blocks above) */
 .features p,.steps p,.dice-text p:last-child{font-size:var(--read);line-height:1.55}
 .features h3{font-family:var(--f-display);display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:1.25rem}

@@ -125,7 +125,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
   filter:drop-shadow(0 12px 24px rgba(0,0,0,.5))}
 .clipphone{position:relative;z-index:2;width:100%;border-radius:34px;padding:12px;box-sizing:border-box;background:linear-gradient(160deg,#2b2620,#121010);
   box-shadow:0 26px 54px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06) inset}
-.clipphone video{display:block;width:100%;height:auto;border-radius:22px;background:#0f1720;aspect-ratio:604/1312}
+.clipphone video{display:block;width:100%;height:auto;border-radius:22px;background:#0f1720;aspect-ratio:540/1174}
 /* ── Dice-set names on hover: the app's tooltip bubble (src/app.css .bubble) ───────────────────────────── */
 /* same colours, arrow, pop and parchment (the parchment texture in dark mode; the party's tooltips share it) */
 .dtip{position:fixed;z-index:60;width:max-content;max-width:min(300px,calc(100vw - 24px));background:var(--ink);color:var(--bg);border-radius:12px;
