@@ -1221,6 +1221,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea{border:1
 input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,textarea:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 2px var(--brass);transition:none}   /* the ring shows at once: a key press never animates (DESIGN.md), and a fading-in ring read as none (focus-rings, 12 Nov) */
 @media (hover:hover) and (pointer:fine){
 input:not([type=checkbox]):not([type=radio]):not([type=range]):hover:not(:focus),textarea:hover:not(:focus){border-color:color-mix(in srgb,var(--brass) 75%,var(--line))}
+.quicklink:hover #ql-url:not(:focus){border-color:color-mix(in srgb,var(--brass) 75%,var(--line))}   /* (the link box lights its field from anywhere inside it: the gap under the label dropped it, H14-4, Menno 9 Dec) */
 }
 /* the password box's last row: Forgot your password? on the left, Roll in / Create account on the right */
 .pwpanel .pwgorow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}

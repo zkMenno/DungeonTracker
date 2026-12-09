@@ -2,7 +2,7 @@
   "_about": "The public front page (dungeontracker.com): headline, party pictures, features, dice, “How it works” and the try-out window. Words in {curly brackets} are filled in by the app: keep them exactly as they are. Saving here updates the test site (staging.dungeontracker.com) after the checks pass.",
   "hero": {
     "eyebrow": "Free & Open-Source",
-    "title": "Your D&D Beyond character, on a mobile-first sheet.",
+    "title": "Your D&D Beyond character,<br> on a mobile-first sheet.",
     "lede": "Everything you need at the table:",
     "perk1": "Track HP, spell slots and class uses as you play.",
     "perk2": "Tap any action, spell, item or feat for a quick explanation.",
