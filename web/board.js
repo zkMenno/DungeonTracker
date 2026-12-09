@@ -1597,6 +1597,7 @@
   let pendingStep = '';   // this page's Undo or Redo on its way (see takeBoard)
   async function step(dir) {
     if (!mayHistory()) return;
+    if (dir === 'undo' && removing) await removing;
     if (dir === 'undo' && putBack) { const p = putBack; putBack = null; paintBar(); await p.run(); return; }   // Remove's way back first (#538 job 2)
     if (!turnHistory()) { toast('{{plain:server.board.turnUndo}}', 'bad'); return; }   // (Ctrl+Z: the buttons are greyed out)
     try {
@@ -1838,12 +1839,14 @@
   // one removed here and the next Undo (↶ or Ctrl+Z) puts it back first, until this person changes something else.
   const menuParts = [];
   let putBack = null;   // {what, run}: the last removal's way back
+  let removing = null;   // a removal still waiting for the server: Ctrl+Z waits for it, since the live update can hide the token first
   function removed(what, run) { putBack = { what, run }; toast('{{plain:board.menu.removed what=' + what + '}}'); paintBar(); }
   const mapName = m => m.name || '{{plain:board.maps.mapN n=' + (st.maps.slice().sort((a, b) => a.order - b.order).indexOf(m) + 1) + '}}';
   async function removeTokens(list) {
     const copies = list.map(t => Object.assign({}, t)), what = list.length === 1 ? info(list[0]).name : String(list.length);
     closePop(); for (const t of list) st.sel.delete(t.id); selBar();
-    if (await layout({ remove: list.map(t => t.id) })) removed(what, () => layout({ place: copies }).then(ok => ok && toast('{{plain:board.menu.putBack what=' + what + '}}')));
+    const run = layout({ remove: list.map(t => t.id) }).then(ok => { if (ok) removed(what, () => layout({ place: copies }).then(ok => ok && toast('{{plain:board.menu.putBack what=' + what + '}}'))); });
+    removing = run; await run; if (removing === run) removing = null;
   }
   function tokenMenu(t) {
     const i = info(t), items = [];

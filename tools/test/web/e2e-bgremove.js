@@ -84,6 +84,7 @@ function png(w, h, px) {   // an RGBA PNG made here
   await d.click('[data-bg=undo]');
   ok('Undo brings the background back', await alphaAt(0.02, 0.02) === 255);
   await d.click('[data-bg=cut]'); await d.click('[data-bg=use]');
+  await d.waitForSelector('dialog.tfdlg[open]'); await d.click('[data-tf=use]');   // the framing step (#694): a square picture opens whole
   await d.waitForSelector('.foepicprev', { timeout: 15000 }).catch(() => {});
   const rec = await call('/api/collections/foe_pics/records');
   ok('Use this uploads it', rec.s === 200 && rec.j.items.length === 1, rec.j);

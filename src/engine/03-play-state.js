@@ -7,7 +7,8 @@
 //   stampChanges, pushPlay, PLAY_TRIES, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
 //   character), PREF_MAX, PREF_UI, PREF_SPEC, keepPref, PREF_READY, prefPull, prefApply, prefDiceIn,
 //   prefYield, prefRemote (the settings that follow the player, S.pref, #630), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, PLAN_MAX, keepPlan, planAb, planAbAdd, planRoom, planTake, PLAN0, freshState, normalizeState,
-//   hdTo, hdRest (spending and resting hit dice: the ledger S.hdl, spec below), addTake (an older sync's added items, §2 S.addm).
+//   hdTo, hdRest (spending and resting hit dice: the ledger S.hdl, spec below), addTake (an older sync's added items, §2 S.addm),
+//   IFX_MAX, IFX0, keepIfx, keepIfxEntry (the item effects the player turned on, S.ifx, #627), mapTake (one kept map merged entry by entry).
 // Uses (settings, at run time): Skin (web/sw-register.js), sndPrefs, SND_KEY, sndP (§6d), cdLoad, cdEntry, cdSave,
 //   CD_MAX (§6), rollSpeed (§5), render (§13), paintMenu, menuOpen (§18).
 // Uses: DATA, D, RES, DDB_INV, useKey (§11, at run time), ADDED, ADDM0, addSettle, addClean, addRows, addTime, addedMoved, GEAR, STORE_SFX, keepAdded, keepGear, gearFlat, gearEff, gearMoved, mergeAdded, ls (§2); paintChanges (§10), takeRemote (§17) and addedChanged (§11), called lazily

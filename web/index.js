@@ -474,7 +474,7 @@ async function renderHome() {
   const TABS = [['chars', '🎲', '{{home.list.characters}}'], ['party', '🏰', '{{home.camps.tab}}'], ['account', '⚙️', '{{home.list.account2}}'], ['data', '🗄️', '{{home.list.yourData}}']];
   // on a laptop the tabs are a side menu on the left (home.css .homelayout; Menno, 2 Dec, #566); phones keep the bar
   $('#main').innerHTML = '<h1 class="sr-only">{{home.top.yourAccountPage}}</h1>' + dmEntry()
-    + '<div class="homelayout"><nav class="hometabs" role="tablist" aria-label="{{attr:home.list.sections}}">' + TABS.map(([k, e, t]) => `<button type="button" role="tab" data-hometab="${k}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('') + '</nav>'
+    + '<div class="homelayout"><nav class="hometabs" role="tablist" aria-label="{{attr:home.list.sections}}" data-title="{{attr:home.list.menu}}">' + TABS.map(([k, e, t]) => `<button type="button" role="tab" data-hometab="${k}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('') + '</nav>'
     + `<div class="htab" data-tab="chars">
     <section class="card mycard">${secH('🎲', '{{home.list.myCharacters}}')}<div id="mine" class="list"><p class="muted">{{home.list.loading}}</p></div></section>
     <section class="card addcard">${secH('➕', '{{home.list.addACharacter}}')}
@@ -906,7 +906,7 @@ async function exportData() {
     let missing = 0, done = 0;
     const total = characters.filter(c => c.portrait).length + enemyPictures.filter(p => p.file).length
       + feedback.reduce((n, f) => n + (Array.isArray(f.shots) ? f.shots.length : 0), 0)
-      + [[dm.scenes, 'maps'], [dm.stickers, 'file'], [dm.handouts, 'file'], [dm.maps, 'file'], [dm.campaignPics || [], 'file']].reduce((n, [rows, k]) => n + rows.reduce((m, r) => m + (Array.isArray(r[k]) ? r[k].length : r[k] ? 1 : 0), 0), 0);
+      + [[dm.scenes, 'maps'], [dm.stickers, 'file'], [dm.handouts, 'file'], [dm.maps, 'file'], [dm.campaignPics || [], 'file'], [dm.npcs || [], 'pic']].reduce((n, [rows, k]) => n + rows.reduce((m, r) => m + (Array.isArray(r[k]) ? r[k].length : r[k] ? 1 : 0), 0), 0);
     const wait = ms => new Promise(ok => setTimeout(ok, ms));
     const asData = async (rec, file, own) => {
       try {
@@ -945,9 +945,10 @@ async function exportData() {
     } };
     await filesOf('board_scenes', dm.scenes, 'maps'); await filesOf('board_stickers', dm.stickers, 'file');
     await filesOf('board_handouts', dm.handouts, 'file'); await filesOf('board_maps', dm.maps, 'file'); await filesOf('table_pics', dm.campaignPics || [], 'file');
+    await filesOf('npcs', dm.npcs || [], 'pic');   // the DM's NPCs with their pictures (#693)
     const data = { exported: new Date().toISOString(), account: { email: account.email, username: account.username, verified: account.verified, created: account.created, units: account.units || '' },
       linkedSignIns: linked, characters, trackers, notes, tableSeats, tables, enemyTypes, enemyPictures, fights, feedback, signins,
-      dmJournal: dm.journal, boardScenes: dm.scenes, boardStickers: dm.stickers, boardHandouts: dm.handouts, boardMaps: dm.maps, campaignPictures: dm.campaignPics || [],
+      dmJournal: dm.journal, boardScenes: dm.scenes, boardStickers: dm.stickers, boardHandouts: dm.handouts, boardMaps: dm.maps, campaignPictures: dm.campaignPics || [], npcs: dm.npcs || [],
       patreon: patreon && patreon.linked ? { patreonUserId: patreon.patreonId, tier: patreon.tier, active: patreon.active, checked: patreon.checked } : null };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));

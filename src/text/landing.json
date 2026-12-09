@@ -2,7 +2,7 @@
   "_about": "The public front page (dungeontracker.com): headline, party pictures, features, dice, “How it works” and the try-out window. Words in {curly brackets} are filled in by the app: keep them exactly as they are. Saving here updates the test site (staging.dungeontracker.com) after the checks pass.",
   "hero": {
     "eyebrow": "Free & Open-Source",
-    "title": "Your D&D Beyond character, on a mobile-first sheet.",
+    "title": "Your D&D Beyond character,<br> on a mobile-first sheet.",
     "lede": "Everything you need at the table:",
     "perk1": "Track HP, spell slots and class uses as you play.",
     "perk2": "Tap any action, spell, item or feat for a quick explanation.",
@@ -101,12 +101,12 @@
     "enemiesText": "Build a goblin pack in a few taps. Each one keeps its own hit points, and the pack rolls initiative together.",
     "mapTitle": "Map mode",
     "mapText": "One battle map for the whole table, live on every phone and the tablet in the middle. Tokens, fog and turns included.",
-    "note": "<a href=\"/help#dm\" target=\"_blank\" rel=\"noopener\">Learn more about the DM Tools</a>"
+    "note": "<a href=\"/help#dm\" target=\"_blank\" rel=\"noopener\">Learn more about the DM Tools →</a>"
   },
 
   "how": {
     "title": "How it works",
-    "videoLabel": "A halfling warlock takes 5 damage, then rolls initiative: a 3D d20 lands and the total shows",
+    "videoLabel": "A halfling warlock takes 5 damage, then casts Eldritch Blast: a 3D d20 hits and the force damage shows",
     "step1Title": "Make your character public",
     "step1a": "Open your character on D&D Beyond",
     "step1b": "Go to <b>Manage</b> → <b>Character Settings</b> → <b>Character Privacy</b>",

@@ -399,9 +399,12 @@ button.itic:active{transform:scale(.94)}
 button.itic:focus-visible{outline:2px solid var(--brass);outline-offset:3px}
 @media (hover:hover) and (pointer:fine){ button.itic:hover{filter:brightness(1.08)} }
 /* the grip on the left of a Gear row (#622, §11 gearGrip): drag it to move the item in its list, or ↑ / ↓ on it;
-   44 px to tap; none when the list has one row */
-[data-gl] > .item.gr{position:relative;margin-left:30px}   /* (the grip in its own column left of the row, so the name, chips, Attune, text and buttons all line up after it) */
-[data-gl] > .item.gr:only-of-type{margin-left:0}
+   44 px to tap; none when the list has one row. Hidden unless ↕ Sections → Reorder's "Show drag handles" is on
+   (html.grips, #681, Menno 9 Dec: "the grip icons eat up too much space"): rows drag with the mouse or a finger's hold */
+[data-gl] > .item.gr{position:relative}
+.grips [data-gl] > .item.gr{margin-left:30px}   /* (the grip in its own column left of the row, so the name, chips, Attune, text and buttons all line up after it) */
+.grips [data-gl] > .item.gr:only-of-type{margin-left:0}
+html:not(.grips) .ghandle{display:none}
 .ghandle{position:absolute;left:-44px;top:0;   /* (inside the title line, H13-1: centred on the name whatever the row's padding) */
   display:grid;place-items:center;width:44px;height:44px;padding:0;
   border:0;border-radius:6px;background:none;color:var(--muted);cursor:grab;touch-action:none;-webkit-touch-callout:none;user-select:none;
@@ -412,6 +415,25 @@ button.itic:focus-visible{outline:2px solid var(--brass);outline-offset:3px}
 [data-gl] > .item.gr:only-of-type .ghandle{display:none}
 .dragmode .item.gr.dragging{background:color-mix(in srgb,var(--sea) 10%,var(--surface))}
 .dragmode .item.gr.dragging .ghandle{color:var(--sea);cursor:grabbing}
+/* the same grip (when shown) on the Combat tab's attacks and other actions, each spell level and each Traits card
+   (#681, §11 dragGrip); centred on the row's title line */
+[data-gl] > .dgr{position:relative}
+.grips [data-gl] > .dgr{margin-left:30px}
+.grips [data-gl] > .dgr:only-child{margin-left:0}
+[data-gl] > .dgr:only-child .ghandle{display:none}
+.atkdrag > .ghandle,.actdrag > .ghandle{top:2px}
+.spell.dgr .spn{position:relative}
+.dragmode .dgr.dragging{background:color-mix(in srgb,var(--sea) 10%,var(--surface))}
+.dragmode .dgr.dragging .ghandle{color:var(--sea);cursor:grabbing}
+.trdrag{border-bottom:1px solid var(--line)}
+.trdrag:last-child{border-bottom:0}
+.trdrag > .tr{border-bottom:0}
+.trdrag > .tr > summary{position:relative;padding-right:30px}   /* (the chevron stays on the name's line, also when a narrow row has less room) */
+.trdrag > .tr > summary > .chev{position:absolute;right:12px;top:18px;margin:0}
+/* (star and name stay together: on a narrow phone, with the grips shown, a long name wraps beside its star rather
+   than dropping under it; the tags go to the next line first) */
+.spn > .spnm{display:flex;align-items:center;gap:6px;min-width:0}
+.spnm > .term{min-width:0;text-align:left}
 .irow .itic{margin:0}
 /* an item's effects fold (#627, §11 fxFold): its own line at the bottom of the Gear row, after the buttons */
 .item.gr > details.ifx{order:4;flex:0 0 100%;min-width:0;grid-column:1 / -1}
@@ -490,6 +512,19 @@ details.ifx[open] .chev{transform:translateY(4px) rotate(225deg)}
 .feat p{margin:2px 0 0;color:var(--muted);font-size:1rem}
 /* the "no tracking yet" note on the Traits tab */
 .supnote{border-color:color-mix(in srgb,var(--brass) 60%,var(--line));padding-top:10px;padding-bottom:10px}
+/* "Your character" (top of Traits, #682) and its class rows (also under Grow's "The road ahead"): one row per class,
+   the class icon in a brass disc, class and subclass, the level on the right */
+.whosum{margin:0 0 10px;font-size:1.05rem}
+.whosum b{font-variant-numeric:tabular-nums}
+.clsrows{list-style:none;margin:0 0 8px;padding:0}
+.clsrows:last-child{margin-bottom:0}
+.clsrows li{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line);min-width:0}
+.clsic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--brass-soft);color:var(--ink);font-size:1.35rem;line-height:1}
+.clsic .ic{vertical-align:0}
+.clsn{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere;text-wrap:pretty}
+.clssub{color:var(--muted);font-size:.95rem}
+.clslv{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted)}
+h2 .emo .clsic{display:inline;width:auto;height:auto;background:none;font-size:inherit}
 /* ── Grow tab (§11b): the levels ahead, pathways, dips and the player's plan ── (the level list itself is .plan / .pstep) */
 .growcard > p{margin:0 0 8px}
 .growcard > p:last-child{margin-bottom:0}
@@ -1234,10 +1269,10 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .srline s{opacity:.55} .srtot{font-family:var(--f-num);font-weight:800;font-size:1.25rem}
 .rlrow.nat20 .srtot{color:var(--brass)} .rlrow.nat1 .srtot{color:var(--hp,#c0392b)} .rlrow.hid .srwhat{color:var(--muted);grid-column:3 / -1}
 .srmenu{display:flex;align-items:center;gap:12px} .srmenu.static{cursor:default}
-.srmenu .sw,.pksec .sw{flex:none;width:50px;height:30px;border-radius:999px;border:1px solid var(--line);background:var(--raised);position:relative;cursor:pointer;transition:background .15s,border-color .15s}
-.srmenu .sw span,.pksec .sw span{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
-.srmenu .sw[aria-checked="true"],.pksec .sw[aria-checked="true"]{background:color-mix(in srgb,var(--brass) 70%,var(--raised));border-color:var(--brass)}
-.srmenu .sw[aria-checked="true"] span,.pksec .sw[aria-checked="true"] span{transform:translateX(20px);background:var(--bg,#fff)}
+.srmenu .sw,.pksec .sw,.jumpgrip .sw{flex:none;width:50px;height:30px;border-radius:999px;border:1px solid var(--line);background:var(--raised);position:relative;cursor:pointer;transition:background .15s,border-color .15s}
+.srmenu .sw span,.pksec .sw span,.jumpgrip .sw span{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
+.srmenu .sw[aria-checked="true"],.pksec .sw[aria-checked="true"],.jumpgrip .sw[aria-checked="true"]{background:color-mix(in srgb,var(--brass) 70%,var(--raised));border-color:var(--brass)}
+.srmenu .sw[aria-checked="true"] span,.pksec .sw[aria-checked="true"] span,.jumpgrip .sw[aria-checked="true"] span{transform:translateX(20px);background:var(--bg,#fff)}
 .srmenu .sw:active span{width:26px}
 /* free roll at the top of Quick roll (§18 freeBox): a row of die buttons with counts, the formula with − / + for the
    modifier, Clear and Roll (Roll on the right) */
@@ -1506,7 +1541,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .qrgo{flex:none;min-width:86px}
 .qrdraghint{font-family:var(--f-body,inherit);font-size:.7rem;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted);margin-left:8px}
 /* draggable rows (Quick roll and the Stats tab's skills in Custom order, favourite spells, attacks): a long press drags instead of selecting */
-.qrdrag .qrrow,.skdrag > .skrow,.spfavlist > .spell,.atklist > .atkdrag{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.qrdrag .qrrow,.skdrag > .skrow,.spfavlist > .spell,.atklist > .atkdrag,[data-gl] > .dgr{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 /* while a drag is on, nothing on the page gets selected */
 .dragmode,.dragmode *{user-select:none!important;-webkit-user-select:none!important}
 .qrrow.dragging,.skrow.dragging{position:relative;z-index:5;background:color-mix(in srgb,var(--sea) 12%,var(--surface))!important;border-radius:12px;box-shadow:0 10px 26px -8px rgba(0,0,0,.55),0 0 0 1px var(--sea);transition:none!important;cursor:grabbing}
@@ -1597,6 +1632,7 @@ body.jumpaway .jumpbtn{opacity:0;transform:translateY(12px);pointer-events:none}
 .jumpord{cursor:default}
 .jumpord .jt{flex:1;min-width:0}
 .jarrows{display:flex;gap:6px}
+.jumpgrip{display:flex;align-items:center;gap:12px;justify-content:space-between}   /* the "Show drag handles" switch (#681) */
 .jarrows .btn{min-width:38px;min-height:36px;padding:0}
 .jarrows .btn:disabled{opacity:.3}
 .jumpi .je{width:1.4em;text-align:center}
@@ -2958,6 +2994,8 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .mbox.hobox p.hotext{margin:0;color:var(--ink);white-space:pre-wrap;font-size:1.0625rem;line-height:1.5;max-height:60dvh;overflow-y:auto;overscroll-behavior:contain}
 .hopic{display:grid;place-items:center;min-height:0}
 .hopic img{max-width:100%;max-height:calc(100dvh - 200px);object-fit:contain;border-radius:8px}
+.mbox.hobox p.holine{margin:0;color:var(--muted);text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty;line-height:1.45}   /* a picture's line (#695) */
+.hopic:has(+ .holine) img{max-height:calc(100dvh - 260px)}
 .mbox.hobox .mbtns{display:flex;justify-content:flex-end;gap:8px}
 .chip.npin{font-size:.75rem}
 .ndmedit{font-style:italic}

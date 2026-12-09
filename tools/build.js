@@ -129,22 +129,22 @@ const TX = (key, vars) => textErr(() => TEXT.fillOne(TEXTS, key, 'attr', vars ||
 const TITLE = what => TX('common.titles.page', { what });
 // Link previews (chat apps, social media): share(opts) is the Open Graph + Twitter card tags every page gets, put inside
 // the real <head>, and some preview fetchers only read <head>. The
-// picture is web/media/share.png (1200 × 630, made by tools/share-image.js), stamped with ?v=<hash> so chat apps pick
+// picture is web/media/og-image.jpg (1200 × 630 baseline JPEG), stamped with ?v=<hash> so chat apps pick
 // up updates; previews need absolute addresses, so they point at the live site (SITE) even on staging. opts.title: the
 // preview title (default: the page's own title); opts.desc: the page's description (default: common.pages.description);
 // opts.url: the page's address on the site, for og:url and the search engines' description (only the public pages with
 // one fixed address have it); opts.canonical: true for public indexed pages to emit <link rel="canonical">.
 const SITE = 'https://dungeontracker.com';
-const SHARE_V = createHash('sha1').update(fs.readFileSync(path.join(__dirname, '..', 'web', 'media', 'share.png'))).digest('hex').slice(0, 10);
+const SHARE_V = createHash('sha1').update(fs.readFileSync(path.join(__dirname, '..', 'web', 'media', 'og-image.jpg'))).digest('hex').slice(0, 10);
 const share = (title, opts) => {
-  const t = opts.title || title, d = opts.desc || TX('common.pages.description'), img = SITE + '/media/share.png?v=' + SHARE_V, alt = TX('common.pages.shareImageAlt');
+  const t = opts.title || title, d = opts.desc || TX('common.pages.description'), img = SITE + '/media/og-image.jpg?v=' + SHARE_V, alt = TX('common.pages.shareImageAlt');
   return [
     opts.canonical && opts.url ? '<link rel="canonical" href="' + SITE + opts.url + '">' : '',
     opts.url ? '<meta name="description" content="' + d + '">' : '',
     '<meta property="og:type" content="website">', '<meta property="og:site_name" content="' + TX('common.pages.brand') + '">',
     '<meta property="og:title" content="' + t + '">', '<meta property="og:description" content="' + d + '">',
     opts.url ? '<meta property="og:url" content="' + SITE + opts.url + '">' : '',
-    '<meta property="og:image" content="' + img + '">', '<meta property="og:image:type" content="image/png">',
+    '<meta property="og:image" content="' + img + '">', '<meta property="og:image:type" content="image/jpeg">',
     '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
     '<meta property="og:image:alt" content="' + alt + '">',
     '<meta name="twitter:card" content="summary_large_image">', '<meta name="twitter:title" content="' + t + '">',
@@ -321,7 +321,7 @@ framePage('help.html', { title: 'common.pages.help', head: { url: '/help', desc:
 // /dm (src/dm.html + web/dm.js, shared rolling 1c): the same frame as Privacy & terms. Signed-in only (dm.js
 // sends anyone else to sign in); not indexed.
 framePage('dm.html', { title: 'home.dm.title', head: { url: '/dm' }, css: ['dm.css', 'board-roles.css'], src: 'src/dm.html',
-  scripts: '<script src="/pocketbase.umd.js"></script>\n<script src="/foe-icons.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm-journal.js"></script>\n<script src="/dm-campimg.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n' });
+  scripts: '<script src="/pocketbase.umd.js"></script>\n<script src="/foe-icons.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm-journal.js"></script>\n<script src="/dm-campimg.js"></script>\n<script src="/dm-npcs.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n' });
 // ── Web app: joining a table by its Join QR or code (#287) ─────────────────────────────────────────────────
 // /map, /map?code=<code> and /map/<code> (server/pocketbase-main.go serves this page there): one box for the table
 // code, then the character picker (web/map.js; texts: src/text/server.json → join.*). Signed out it goes through the
@@ -419,7 +419,7 @@ framePage('404.html', { title: 'common.pages.notFound', back: '', src: 'src/404.
   fs.writeFileSync(out + '/web/agents.md', md); fs.writeFileSync(out + '/web/index.md', md);
   fs.writeFileSync(out + '/web/llms.txt', '# Dungeon Tracker (dungeontracker.com)\n\n> ' + plain('page.description') + '\n\n- [Facts in plain text](' + SITE_URL + '/agents.md)\n- ['
     + plain('page.faqTitle') + '](' + SITE_URL + '/faq)\n- [Help](' + SITE_URL + '/help)\n');
-  framePage('faq.html', { title: 'agents.page.faqTitle', head: { url: '/faq' }, index: true,
+  framePage('faq.html', { title: 'agents.page.faqTitle', head: { url: '/faq', desc: TX('agents.page.faqDescription'), canonical: true }, index: true,
     main: '<main class="legalmain"><h1 class="pagetitle">{{agents.page.faqTitle}}</h1>\n' + body(['faq'], true).replace(/h3>/g, 'h2>') + '\n<h2>{{agents.howto.h}}</h2>\n' + body(['howto'], true) + '\n</main>',
     tail: '\n<script type="application/ld+json">' + JSON.stringify(Object.assign({ '@context': 'https://schema.org' }, faqLd)).replace(/</g, '\\u003c') + '</script>\n' });
 })();
@@ -446,7 +446,7 @@ fs.writeFileSync(out+'/pb_hooks/sheet_model.js', '// Built by tools/build.js fro
     ...Object.fromEntries(['tooBig', 'many', 'rate', 'onlyHere'].map(k => ['shot' + k[0].toUpperCase() + k.slice(1), plain('server.shots.' + k)])),
     ...Object.fromEntries(['tooBig', 'full', 'onlyHere'].map(k => ['art' + k[0].toUpperCase() + k.slice(1), plain('server.art.' + k)])),
     mapTooBig: plain('server.board.mapTooBig'), mapFull: plain('server.board.mapFull'), vttBad: plain('server.board.vttBad'), vttBig: plain('server.board.vttBig'), foePicTooBig: plain('server.board.foePicTooBig'),
-    handoutFull: plain('server.board.handoutFull'), handoutQuota: plain('server.board.handoutQuota'), stickerFull: plain('server.board.stickerFull') }, null, 1) + '\n'); }
+    handoutFull: plain('server.board.handoutFull'), handoutQuota: plain('server.board.handoutQuota'), stickerFull: plain('server.board.stickerFull'), npcGone: plain('server.npc.gone'), noteTags: plain('server.ddb.notesCanTContain'), npcChanged: plain('server.npc.changed') }, null, 1) + '\n'); }
 // ── The text editor's settings ─────────────────────────────────────────────────────────────────────────────
 // dist/web/cms-config.yml: what the text editor (edit.dungeontracker.com) shows, from the text files and their labels
 // (tools/text.js). Written after every source is filled, so USED knows which markup each text takes. A static file of
@@ -566,7 +566,7 @@ function stamp(W) {
     if (fs.statSync(path.join(W, rel)).isDirectory()) walk(rel); else files.push(rel); });
   walk(''); files.sort();
   // 1. the map of script-loaded files
-  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|npc-roles\.json|spell-areas\.json|(?:monster|npc|item)-icons\/index\.json|board-fx\.(?:js|css)|board-art\.js|board-walls\.(?:js|css)|bg-remove\.(?:js|css)|token-icons\.svg|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js|home-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
+  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|npc-roles\.json|spell-areas\.json|(?:monster|npc|item)-icons\/index\.json|board-fx\.(?:js|css)|board-art\.js|board-walls\.(?:js|css)|bg-remove\.(?:js|css)|token-frame\.js|token-icons\.svg|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js|home-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
   const map = {}; files.filter(f => DYNAMIC.test(f)).forEach(f => { map['/' + f] = hashOf(f); });
   for (const f of ['sheet-boot.js', 'try-boot.js', 'feedback.js', 'icons.js', 'dm-foes.js', 'dm-3d.js', 'board.js', 'foe-icons.js']) { const src = fs.readFileSync(path.join(W, f), 'utf8');
     if (!MARK.test(src)) throw new Error(f + ': the ASSET_V marker is missing (tools/build.js fills in the map after it)');
