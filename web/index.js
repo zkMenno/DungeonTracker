@@ -906,7 +906,7 @@ async function exportData() {
     let missing = 0, done = 0;
     const total = characters.filter(c => c.portrait).length + enemyPictures.filter(p => p.file).length
       + feedback.reduce((n, f) => n + (Array.isArray(f.shots) ? f.shots.length : 0), 0)
-      + [[dm.scenes, 'maps'], [dm.stickers, 'file'], [dm.handouts, 'file'], [dm.maps, 'file'], [dm.campaignPics || [], 'file'], [dm.npcs || [], 'pic']].reduce((n, [rows, k]) => n + rows.reduce((m, r) => m + (Array.isArray(r[k]) ? r[k].length : r[k] ? 1 : 0), 0), 0);
+      + [[dm.scenes, 'maps'], [dm.stickers, 'file'], [dm.handouts, 'file'], [dm.maps, 'file'], [dm.campaignPics || [], 'file'], [dm.itemPics || [], 'file'], [dm.npcs || [], 'pic']].reduce((n, [rows, k]) => n + rows.reduce((m, r) => m + (Array.isArray(r[k]) ? r[k].length : r[k] ? 1 : 0), 0), 0);
     const wait = ms => new Promise(ok => setTimeout(ok, ms));
     const asData = async (rec, file, own) => {
       try {
@@ -946,9 +946,10 @@ async function exportData() {
     await filesOf('board_scenes', dm.scenes, 'maps'); await filesOf('board_stickers', dm.stickers, 'file');
     await filesOf('board_handouts', dm.handouts, 'file'); await filesOf('board_maps', dm.maps, 'file'); await filesOf('table_pics', dm.campaignPics || [], 'file');
     await filesOf('npcs', dm.npcs || [], 'pic');   // the DM's NPCs with their pictures (#693)
+    await filesOf('item_pics', dm.itemPics || [], 'file');   // the item pictures this account put up (#637, #714); their file names go
     const data = { exported: new Date().toISOString(), account: { email: account.email, username: account.username, verified: account.verified, created: account.created, units: account.units || '' },
       linkedSignIns: linked, characters, trackers, notes, tableSeats, tables, enemyTypes, enemyPictures, fights, feedback, signins,
-      dmJournal: dm.journal, boardScenes: dm.scenes, boardStickers: dm.stickers, boardHandouts: dm.handouts, boardMaps: dm.maps, campaignPictures: dm.campaignPics || [], npcs: dm.npcs || [],
+      dmJournal: dm.journal, boardScenes: dm.scenes, boardStickers: dm.stickers, boardHandouts: dm.handouts, boardMaps: dm.maps, campaignPictures: dm.campaignPics || [], itemPictures: dm.itemPics || [], npcs: dm.npcs || [],
       patreon: patreon && patreon.linked ? { patreonUserId: patreon.patreonId, tier: patreon.tier, active: patreon.active, checked: patreon.checked } : null };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
