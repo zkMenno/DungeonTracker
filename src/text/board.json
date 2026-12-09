@@ -15,7 +15,7 @@
     "reconnecting": "Reconnecting…",
     "fullScreen": "Full screen",
     "leaveFullScreen": "Leave full screen",
-    "dmScreen": "DM screen",
+    "dmScreen": "DM Tools",
     "home": "Home",
     "saved": "Saved",
     "saving": "Saving…"
@@ -174,7 +174,7 @@
   },
   "fail": {
     "home": "Back to your characters",
-    "noTable": "That isn’t a map address. Open the map from your sheet or the DM screen.",
+    "noTable": "That isn’t a map address. Open the map from your sheet or the DM Tools.",
     "notYours": "This map isn’t yours to see: you’re not seated at this table, or it’s gone.",
     "offline": "The map can’t be reached right now. Check your connection and try again."
   },
@@ -583,7 +583,7 @@
     "until": "until {time}",
     "endOne": "End",
     "codmTitle": "Co-DM",
-    "codmText": "A player who runs the map with you: everything you can do here, except naming a co-DM or stepping in as DM. Not your DM screen, journal or scenes.",
+    "codmText": "A player who runs the map with you: everything you can do here, except naming a co-DM or stepping in as DM. Not your DM Tools, journal or scenes.",
     "codmLabel": "Co-DM at this table",
     "codmNone": "Nobody",
     "codmNow": "{who} is your co-DM.",
@@ -742,5 +742,32 @@
     "doneLong": "Done editing the map",
     "editMap": "Edit map",
     "locked": "The map is locked. Right-click or long-press › Edit map to change it."
+  },
+  "cards": {
+    "note": "Note",
+    "card": "Card",
+    "handout": "Handout",
+    "hidden": "Hidden",
+    "close": "Close",
+    "show": "Show to the table",
+    "showHelp": "Players see it even in fog.",
+    "hide": "Hide from players",
+    "size": "Size",
+    "small": "Small",
+    "medium": "Medium",
+    "large": "Large",
+    "remove": "Remove",
+    "addNote": "Add a note here",
+    "addNpc": "Add an NPC here",
+    "addHandout": "Add a handout here",
+    "newNote": "New note",
+    "noteLabel": "What the note says (players see it once you show it)",
+    "cancel": "Cancel",
+    "place": "Place the note",
+    "writeFirst": "Write the note first.",
+    "placed": "Placed, hidden. Right-click or long-press it › Show to the table.",
+    "noNpcs": "You have no NPCs yet. Make one in the DM Tools, under NPCs.",
+    "noHandouts": "This table has no handouts yet. Show one from 📜 Handouts first.",
+    "npcGone": "That NPC isn’t yours any more, so its card can’t come back."
   }
 }
