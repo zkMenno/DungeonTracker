@@ -45,9 +45,7 @@ const shared = (p, name) => 'const ' + name + ' = (() => { const module = { expo
 // shares with the server (server/pb_hooks/cond_timers.js as COND_TIMERS; #535).
 // (and the item effects players turn on themselves, src/effects/items.json as ITEM_FX; #627: data, so new items can ship
 // through the fast lane)
-// (#699: also the account settings' rules, server/pb_hooks/prefs_utils.js as PU, and their device copy web/acct-prefs.js,
-// without its lint note that PU comes from outside, defined here; slice B wires the sheet to them)
-const engine = () => [shared('server/pb_hooks/cond_timers.js', 'COND_TIMERS'), shared('server/pb_hooks/prefs_utils.js', 'PU'), RJ('web/acct-prefs.js').replace('/* global PU */\n', ''), 'const ITEM_FX = ' + JSON.stringify(JSON.parse(R('src/effects/items.json'))) + ';'].concat(fs.readdirSync(ENGINE_DIR).filter(f => f.endsWith('.js')).sort().map(f => RJ('src/engine/' + f))).join('\n');
+const engine = () => [shared('server/pb_hooks/cond_timers.js', 'COND_TIMERS'), 'const ITEM_FX = ' + JSON.stringify(JSON.parse(R('src/effects/items.json'))) + ';'].concat(fs.readdirSync(ENGINE_DIR).filter(f => f.endsWith('.js')).sort().map(f => RJ('src/engine/' + f))).join('\n');
 // the visit-statistics block of src/head.html (Umami + web/stats.js): left out on staff pages (opts.noStats, below)
 const STATS = /<!-- visit statistics[\s\S]*?<script defer src="\/stats\.js"><\/script>\n/;
 // The looks, checked (throws with a list of what's missing): skins.css, the picker list, words and dice for the web app.
