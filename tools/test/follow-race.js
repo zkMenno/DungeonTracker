@@ -61,5 +61,20 @@ const tick = ms => new Promise(r => setTimeout(r, ms));
   pb.realtime.fire(); await tick(10);
   change(21); await tick(10); if (late) { late(); await tick(10); }
   check('a read answered after a newer event is dropped', seen === 21, { seen });
+
+  // keepLive's "paused" line (Menno, 9 Dec): time with the page hidden (a locked phone) doesn't count toward the 15 s,
+  // so unlocking after minutes doesn't show it while the connection comes back. Fake clock, timers and page.
+  { let now = 1e6, look = null; const said = [], ls = {}, doc = { hidden: false }, w2 = {};
+    new Function('window', 'setInterval', 'addEventListener', 'dispatchEvent', 'document', 'navigator', 'Date', 'CustomEvent', m[1])(
+      w2, f => { look = f; }, (t, f) => { ls[t] = f; }, e => said.push(e.detail.on), doc, { onLine: true }, { now: () => now }, function (t, o) { this.detail = o.detail; });
+    const rt = { isConnected: true, hasSubscriptionListeners: () => true, eventSource: {}, reconnectAttempts: 1, pendingConnects: [], connect: () => Promise.resolve() };
+    w2.keepLive({ realtime: rt });
+    rt.isConnected = false; look();                        // the connection drops as the phone locks
+    doc.hidden = true; ls.visibilitychange();
+    for (let i = 0; i < 4; i++) { now += 60000; look(); }  // four minutes locked (a browser that still runs timers)
+    doc.hidden = false; ls.visibilitychange(); now += 2500; look();
+    check('unlocking after minutes: no paused line in the first seconds', !said.includes(false), said);
+    now += 16000; look();
+    check('…but still missing 15 s after unlocking: the paused line shows', said.includes(false), said); }
   process.exit(fails ? 1 : 0);
 })();
