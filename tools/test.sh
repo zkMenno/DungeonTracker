@@ -303,6 +303,7 @@ elif [ -x "$PB_BIN" ]; then
   t foestest "DM's enemies on the account (server: only the owner, only the table's DM; players get bloodied yes/no)" python3 tools/test/web/foestest.py "$B"
   t dmreadtest "the campaign DM reads shared sheets (server: Party and Public only, read-only, follows the DM seat)" python3 tools/test/web/dmreadtest.py "$B"
   t deletetest "account delete (server: a DM and table maker leaves nothing behind; the other player's table still works)" python3 tools/test/web/deletetest.py "$B"
+  t picsleavetest "campaign pictures of a DM who stepped down (server: kept for the table, no longer counted; gone with the account; #771)" python3 tools/test/web/picsleavetest.py "$B"
   t ownfontstest "own fonts and three.js (nothing from Google Fonts or cdnjs, #381)" python3 tools/test/web/ownfontstest.py "$B"
   t sweeptest "sweep #70 gaps (server: parallel code requests, outside-login fields, feedback rules, markup in notes)" python3 tools/test/web/sweeptest.py "$B"
   t privacytest "privacy page promises (server: feedback 12 months, staff log forgets a deleted account, no social names)" python3 tools/test/web/privacytest.py "$B"

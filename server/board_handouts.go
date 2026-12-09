@@ -114,9 +114,11 @@ func handoutBytes(app core.App, dm string) (int64, error) {
 		"SELECT COALESCE(SUM(bytes), 0) AS n FROM board_stickers WHERE dm = {:d}",
 		"SELECT COALESCE(SUM(bytes), 0) AS n FROM board_maps WHERE by = {:d}",
 		"SELECT COALESCE(SUM(bytes), 0) AS n FROM foe_pics WHERE owner = {:d}",
-		"SELECT COALESCE(SUM(bytes), 0) AS n FROM table_pics WHERE by = {:d}", // campaign pictures (#536)
-		"SELECT COALESCE(SUM(bytes), 0) AS n FROM item_pics WHERE by = {:d}",  // item pictures (#637)
-		"SELECT COALESCE(SUM(bytes), 0) AS n FROM npcs WHERE owner = {:d}",    // NPC pictures (#693)
+		// campaign pictures (#536) and item pictures (#637), only on tables where they're still DM-like: one who stepped
+		// down or stopped being co-DM can't remove them, so they stop counting (#771, Menno 9 Dec: kept, not deleted)
+		"SELECT COALESCE(SUM(p.bytes), 0) AS n FROM table_pics p JOIN tables t ON t.id = [[p.table]] WHERE p.by = {:d} AND (t.dm = {:d} OR t.codm = {:d})",
+		"SELECT COALESCE(SUM(p.bytes), 0) AS n FROM item_pics p JOIN tables t ON t.id = [[p.table]] WHERE p.by = {:d} AND (t.dm = {:d} OR t.codm = {:d})",
+		"SELECT COALESCE(SUM(bytes), 0) AS n FROM npcs WHERE owner = {:d}", // NPC pictures (#693)
 	} {
 		var row struct {
 			N int64 `db:"n"`
