@@ -131,8 +131,6 @@
     "tapAnyProficiencyFor": "Text: Tap any proficiency for what it lets you do.",
     "abilities": "Text: Abilities",
     "tapForDetails": "Text: tap for details",
-    "who": "Top of the Stats tab: species and class (one class), proficiency bonus",
-    "whoMulti": "Top of the Stats tab, more than one class: species, classes (comma-separated) and the last one, total level, proficiency bonus",
     "whoShort": [
       "Short class line, one class (top of the sheet)",
       "Nov 2026: \"Level 5 Halfling Rogue\""

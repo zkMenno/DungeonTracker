@@ -51,8 +51,6 @@
     "tapAnyProficiencyFor": "Tap any proficiency for what it lets you do.",
     "abilities": "Abilities",
     "tapForDetails": "tap for details",
-    "who": "{species} {classes}, proficiency bonus {pb}",
-    "whoMulti": "{species} {classes} and {last}, level {level} in all, proficiency bonus {pb}",
     "whoShort": "Level {level} {species} {cls}",
     "whoShortMulti": "Level {level} {species}, {classes} and {last}",
     "savingThrows": "Saving throws",
