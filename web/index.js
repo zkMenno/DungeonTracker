@@ -474,7 +474,7 @@ async function renderHome() {
   const TABS = [['chars', '🎲', '{{home.list.characters}}'], ['party', '🏰', '{{home.camps.tab}}'], ['account', '⚙️', '{{home.list.account2}}'], ['data', '🗄️', '{{home.list.yourData}}']];
   // on a laptop the tabs are a side menu on the left (home.css .homelayout; Menno, 2 Dec, #566); phones keep the bar
   $('#main').innerHTML = '<h1 class="sr-only">{{home.top.yourAccountPage}}</h1>' + dmEntry()
-    + '<div class="homelayout"><nav class="hometabs" role="tablist" aria-label="{{attr:home.list.sections}}">' + TABS.map(([k, e, t]) => `<button type="button" role="tab" data-hometab="${k}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('') + '</nav>'
+    + '<div class="homelayout"><nav class="hometabs" role="tablist" aria-label="{{attr:home.list.sections}}" data-title="{{attr:home.list.menu}}">' + TABS.map(([k, e, t]) => `<button type="button" role="tab" data-hometab="${k}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('') + '</nav>'
     + `<div class="htab" data-tab="chars">
     <section class="card mycard">${secH('🎲', '{{home.list.myCharacters}}')}<div id="mine" class="list"><p class="muted">{{home.list.loading}}</p></div></section>
     <section class="card addcard">${secH('➕', '{{home.list.addACharacter}}')}
