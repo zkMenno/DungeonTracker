@@ -14,7 +14,7 @@
 // "min". Text outside the viewport is scrolled into view (the page or its scroll box); text covered by something else
 // (a sticky bar, a dialog's backdrop) is skipped where it is covered.
 //
-// Screens: the try-out sheets (try.html?c=mage and ?c=brute) on every tab, the ☰ menu and each of its sections (Theme,
+// Screens: the try-out sheets (/try?c=mage and ?c=brute) on every tab, the ☰ menu and each of its sections (Theme,
 // Dice sets, Rolling, Sounds, Units), the Sync window, Quick roll, the rest window (choose, short, long), a check's roll
 // sheet (setup, result, Inspiration & Blessings open), an attack (setup, hit, damage), a damage and a check result with
 // every kind of "where the roll went" line drawn in (shared with the table, DM only, just you, own dice, not shared), a glossary bubble, the purse
@@ -291,7 +291,7 @@ async function reset(q){
   });
   await wait(q, 250);
 }
-const PUB_SCREENS = [['front', '/'], ['help', '/help.html'], ['privacy', '/legal.html'], ['404', '/no-such-page']];
+const PUB_SCREENS = [['front', '/'], ['help', '/help'], ['privacy', '/legal'], ['404', '/no-such-page']];
 
 // ── Measuring one screen ─────────────────────────────────────────────────────────────────────────────────────
 // the ratio an item needs (WCAG AA)
@@ -383,7 +383,7 @@ async function runLook(b, look, mode){
     // every kind of "where the roll went" line (§23 srMark), added under a landed result for the "shared lines" screens
     await ctx.addInitScript(() => { window.srMarkAll = sel => { const b = document.querySelector(sel); if (b) b.insertAdjacentHTML('beforeend',
       [{ shared: true, table: 'The Bluff' }, { to: 'dm', shared: true }, { to: 'self' }, { own: true, table: 'The Bluff' }, { own: true }, { local: true }, { many: true }, {}].map(srMark).join('')); }; });
-    await q.goto(B + '/try.html?c=' + c); await q.waitForSelector('#vitals');
+    await q.goto(B + '/try?c=' + c); await q.waitForSelector('#vitals');
     await q.evaluate(([l, m]) => { window.Skin.set(l, m); ui.dicePrompted = true; ui.rolling = 'auto'; saveUi(); }, [look, mode]);
     await q.reload(); await q.waitForSelector('#vitals'); await wait(q, 600);
     for (const [name, root, setup] of SHEET_SCREENS) {

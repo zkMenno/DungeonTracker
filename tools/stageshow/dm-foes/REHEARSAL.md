@@ -1,6 +1,6 @@
 # Front-page demo: the DM enemy tracker (#41)
 
-Source of `web/media/dm-foes.mp4` and its still image `web/media/dm-foes.webp`, both 544 × 916 like the other front-page clips. It was made with benjitaylor's "stageshow" skill (MIT, github.com/benjitaylor/skills), and the kit isn't vendored here. The video loops in 16.5 s: Add to fight puts three goblins in the fight, Roll initiative gives "Goblin ×3" 16 in the turn order between the two players, Goblin 2 takes 7 damage and goes Down, the result holds, then Clear enemies (asking first) takes them out again.
+Source of `web/media/dm-foes.mp4` and its still image `web/media/dm-foes.webp`, both 544 × 916 (the front page's clip size until 9 Dec; since #742 the front page shows the sheet clips in `tools/stageshow/sheet-clips/` instead, and no page shows this one). It was made with benjitaylor's "stageshow" skill (MIT, github.com/benjitaylor/skills), and the kit isn't vendored here. The video loops in 16.5 s: Add to fight puts three goblins in the fight, Roll initiative gives "Goblin ×3" 16 in the turn order between the two players, Goblin 2 takes 7 damage and goes Down, the result holds, then Clear enemies (asking first) takes them out again.
 
 ## Re-making it after the DM screen changes
 1. `git clone --depth 1 https://github.com/benjitaylor/skills /tmp/stageshow`, then run `npm install` in `/tmp/stageshow/stageshow`.

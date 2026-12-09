@@ -30,15 +30,16 @@ def csp_parts(v):
         d = d.strip().split()
         if d: out[d[0]] = d[1:]
     return out
-PAGES = ['/', '/index.html', '/sheet.html', '/dm.html', '/help.html', '/legal.html', '/signed-in.html', '/try.html',
-         '/admin.html', '/admin', '/404.html', '/nope-%s' % 'x', '/someone/12345678']
+PAGES = ['/', '/sheet', '/dm', '/help', '/legal', '/faq', '/signed-in', '/try', '/admin', '/404', '/nope-%s' % 'x',
+         '/someone/12345678']
+OLD = {'/index.html': '/', '/help.html': '/help', '/dm.html?table=x': '/dm?table=x'}   # old links: 301 to the clean address
 OTHER = ['/sw.js', '/sw-register.js', '/manifest.webmanifest', '/api/health', '/api/collections/characters/records', '/api/nope', '/_/']
 rows = []
 for p in PAGES + OTHER:
     s, h, body = get(p)
     csp = csp_parts(h.get('content-security-policy'))
     rows.append((p, s, h))
-    is_page = p in PAGES and s != 302
+    is_page = p in PAGES and s not in (301, 302)
     if is_page:
         sc = csp.get('script-src', [])
         check('%s (%s): a CSP is sent' % (p, s), bool(csp), h.get('content-security-policy'))
@@ -55,6 +56,9 @@ for p in PAGES + OTHER:
     check('%s: no server version banner' % p, not any(k in h for k in ('x-powered-by',)) and not any(ch.isdigit() for ch in h.get('server', '')), h.get('server'))
     if p.startswith('/api/') and s != 404 or p == '/api/nope':
         check('%s: the API answers JSON' % p, h.get('content-type', '').startswith('application/json'), h.get('content-type'))
+for p, to in OLD.items():
+    s, h, _ = get(p)
+    check('%s answers 301 to %s (%s → %s)' % (p, to, s, h.get('location')), s == 301 and h.get('location') == to)
 # The referrer and opener policies, and the permissions policy, on the front page
 s, h, _ = get('/')
 check('the front page sends a referrer policy that keeps paths private (strict-origin-when-cross-origin or stricter)', h.get('referrer-policy') in ('strict-origin-when-cross-origin', 'same-origin', 'no-referrer', 'strict-origin'))

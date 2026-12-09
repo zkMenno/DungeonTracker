@@ -463,7 +463,7 @@ document.addEventListener('webkitfullscreenchange', FS_CHANGE);
 //     shorten first: Rest drops its icon (.noico), then ⚠ its word (.nolab, Rest's icon back if that leaves room); only
 //     if the row still doesn't fit does the full-screen button go (.nofs; ☰ has it on phones anyway, §18);
 //   - the ⚠ Conditions button shows its word next to the icon where the word shows whole (the species-and-class
-//     line that shared that row moved to the Stats tab, Menno 10 Nov: whoLine, §10).
+//     line that shared that row moved to the Stats tab, Menno 10 Nov: whoShort, §10).
 //     Otherwise just the icon, with the count of active conditions, which always shows (a short "Cond." read worse
 //     than the icon alone, and the word is never cut mid-way).
 // Measured after render (§4 batchLayout), when the header changes width (watchTiles), when the count changes

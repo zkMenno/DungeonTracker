@@ -92,6 +92,12 @@ const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbr
           const [a, c] = [...ch.querySelectorAll('.chctl > *')].map(e => e.getBoundingClientRect());
           return { card: Math.round(r.left) + '–' + Math.round(r.right), out, overlap: !!(a && c && a.right > c.left + 0.5 && a.bottom > c.top + 0.5 && c.bottom > a.top + 0.5) }; });
         ok(`home 320 ${scheme}: Verify and the sharing menu (“Campaign only”) stay inside the card without overlapping`, !fit.out.length && !fit.overlap, fit);
+        // the ☆ shares that second line on phones (#763): inside the card, clear of Verify and the sharing menu
+        const star = await p.evaluate(() => { const ch = document.querySelector('#mine .ch'), s = ch.querySelector('.chstar'); if (!s) return { none: true };
+          const r = ch.getBoundingClientRect(), b = s.getBoundingClientRect(), hit = [...ch.querySelectorAll('.chctl > *')].map(e => e.getBoundingClientRect())
+            .filter(c => b.right > c.left + 0.5 && c.right > b.left + 0.5 && b.bottom > c.top + 0.5 && c.bottom > b.top + 0.5).length;
+          return { inside: b.left >= r.left - 0.5 && b.right <= r.right + 0.5, hit, star: Math.round(b.left) + '–' + Math.round(b.right) }; });
+        ok(`home 320 ${scheme}: the ☆ stays inside the card, clear of Verify and the sharing menu (#763)`, !star.none && star.inside && !star.hit, star);
         const ini = await p.$eval('#mine .ch .chpic', e => e.dataset.i);
         ok(`home 320 ${scheme}: initials keep an emoji and an accented letter whole (break-it N1)`, ini === '\u{1F409}E\u0301', ini);
         ok(`home 320 ${scheme}: no sideways scroll with a party-shared character`, await noSideways(p), await p.evaluate(() => document.documentElement.scrollWidth));

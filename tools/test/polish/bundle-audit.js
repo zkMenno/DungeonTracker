@@ -47,10 +47,10 @@ const click = (p, sel) => p.evaluate(s => { const e = [...document.querySelector
       for (const t of ['stats', 'gear', 'combat', 'spells', 'notes', 'stats']) { await click(p, '[role=tab][data-tab="' + t + '"]'); await p.waitForTimeout(600); }
       for (const s of ['#vitals [data-act="hpmenu"]', '[data-act="menu"]', '#vitals [data-act="rollflow"]', '[data-act="rest"]', '.rollpill[data-skill]']) {
         if (await click(p, s)) { await p.waitForTimeout(800); await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(300); } } }],
-    ['dm', '/dm.html', auth, '.foerow', async p => { if (await click(p, '#foeinit')) await p.waitForTimeout(1200); if (await click(p, '.foerow .foehead')) await p.waitForTimeout(600); }],
-    ['help', '/help.html', null, 'h1', null],
-    ['legal', '/legal.html', null, 'h1', null],
-    ['try', '/try.html?c=brute', null, '#vitals .tile, #vitals > *', null],
+    ['dm', '/dm', auth, '.foerow', async p => { if (await click(p, '#foeinit')) await p.waitForTimeout(1200); if (await click(p, '.foerow .foehead')) await p.waitForTimeout(600); }],
+    ['help', '/help', null, 'h1', null],
+    ['legal', '/legal', null, 'h1', null],
+    ['try', '/try?c=brute', null, '#vitals .tile, #vitals > *', null],
   ];
   const perPage = []; let engine = null;
   for (const [name, url, a, ready, act] of pages) {

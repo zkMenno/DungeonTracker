@@ -1,4 +1,4 @@
-// Takes the screenshots for the Help page (/help.html) from a local server with the invented test characters, so no
+// Takes the screenshots for the Help page (/help) from a local server with the invented test characters, so no
 // real player's data is ever in them. Each picture is a phone screen (390 px wide, dark, the default pirate look),
 // saved as web/media/help/<name>.webp (600 px wide: sharp at the page's 300 px on a phone's double-density screen).
 // Run (after the build, on a fresh local server with the saved D&D Beyond answers, never the real site):
@@ -112,7 +112,7 @@ const settle = (p, ms) => p.waitForTimeout(ms || 600);
   await p.goto(B + '/board/' + T); await p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 20000 });
   await settle(p, 2000); await shot(p, 'map');
   // ── The DM screen, running that table: its tabs, the dice tray and the feed ──
-  await p.goto(B + '/dm.html'); await settle(p, 2000); await shot(p, 'dm');
+  await p.goto(B + '/dm'); await settle(p, 2000); await shot(p, 'dm');
   await b.close();
   fs.rmSync(TMP, { recursive: true, force: true });
 })().catch(e => { console.error(e); process.exit(1); });

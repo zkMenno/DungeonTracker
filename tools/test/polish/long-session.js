@@ -69,7 +69,7 @@ const click = (p, sel) => p.evaluate(s => { const e = [...document.querySelector
   const S = await setup();
   const browser = await chromium.launch({ executablePath: CHROMIUM });
   const sheet = await page(browser, S.A, '/900000003', '#vitals .tile, #vitals > *');
-  const dm = await page(browser, S.D, '/dm.html', '.foerow');
+  const dm = await page(browser, S.D, '/dm', '.foerow');
   const rows = [], hp = {}, t0 = Date.now(), rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   const push = async m => { const s = await sample(sheet), d = await sample(dm); rows.push({ m, sheet: s, dm: d }); console.log(`  ${m} min: sheet ${JSON.stringify(s)}  dm ${JSON.stringify(d)}`); };
   await push(0);

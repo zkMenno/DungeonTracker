@@ -23,15 +23,15 @@ const WIDTHS = [[320, 700], [390, 844], [1280, 860]];
 const tabsOf = p => p.evaluate(() => TABS.map(t => t[0]));
 // [name, address, what to do first (optional), options]; "TABS" expands to one screen per sheet tab
 const SCREENS = [
-  ['front', '/'], ['signin', '/#signin'], ['help', '/help.html'], ['legal', '/legal.html'], ['404', '/no-such-page'],
-  ['signedin', '/signed-in.html'], ['signinfailed', '/signed-in.html?failed=1'], ['admin', '/admin.html'],
-  ['try', '/try.html?c=brute', 'TABS'],
-  ['try-hp', '/try.html?c=brute', p => p.click('.hptile')],
-  ['try-conditions', '/try.html?c=mage', p => p.click('#condbtn')],
-  ['try-menu', '/try.html?c=mage', p => p.evaluate(() => toggleMenu())],
-  ['try-quickroll', '/try.html?c=mage', p => p.evaluate(() => openRollBox())],
-  ['try-rest', '/try.html?c=brute', p => p.evaluate(() => openRest('short'))],
-  ['try-tips', '/try.html?c=brute', null, { tips: true }],
+  ['front', '/'], ['signin', '/#signin'], ['help', '/help'], ['legal', '/legal'], ['404', '/no-such-page'],
+  ['signedin', '/signed-in'], ['signinfailed', '/signed-in?failed=1'], ['admin', '/admin'],
+  ['try', '/try?c=brute', 'TABS'],
+  ['try-hp', '/try?c=brute', p => p.click('.hptile')],
+  ['try-conditions', '/try?c=mage', p => p.click('#condbtn')],
+  ['try-menu', '/try?c=mage', p => p.evaluate(() => toggleMenu())],
+  ['try-quickroll', '/try?c=mage', p => p.evaluate(() => openRollBox())],
+  ['try-rest', '/try?c=brute', p => p.evaluate(() => openRest('short'))],
+  ['try-tips', '/try?c=brute', null, { tips: true }],
   ['home', '/', null, { signed: true }],
   ['home-menu', '/', p => p.click('#tmbtn'), { signed: true }],
   ['home-account', '/', p => p.evaluate(() => { const t = [...document.querySelectorAll('[role=tab]')].find(x => /Account/.test(x.textContent)); if (t) t.click(); }), { signed: true }],
@@ -39,7 +39,7 @@ const SCREENS = [
   ['sheet-sync', 'SHEET', p => { p.evaluate(() => { syncWindow(); }); return p.waitForTimeout(1500); }, { signed: true }],
   ['sheet-rollchoice', 'SHEET', async p => { await p.evaluate(() => showTab('combat')); await p.waitForTimeout(400); await p.click('[data-panel="combat"] [data-hit]'); }, { signed: true }],
   ['sheet-offline', 'SHEET', async p => { await p.context().setOffline(true); await p.waitForTimeout(1500); }, { signed: true, after: p => p.context().setOffline(false) }],
-  ['dm', '/dm.html', null, { signed: true }],
+  ['dm', '/dm', null, { signed: true }],
 ];
 (async () => {
   const b = await chromium.launch({ executablePath: watch.CHROMIUM }), errs = [], index = [];
@@ -61,7 +61,7 @@ const SCREENS = [
       if (!o.signed) await p.addInitScript(() => { try { sessionStorage.setItem('signed-out', '1'); localStorage.removeItem('pocketbase_auth'); } catch (_) {} });
       const take = async n => { const f = `${n}-${w}-${scheme}.png`; await p.screenshot({ path: path.join(OUT, f) }); index.push({ screen: n, width: w, scheme, file: f }); };
       try {
-        const sheet = url === 'SHEET' || /try\.html/.test(url), live = sheet || url === '/dm.html';   // (a live connection: never network-idle)
+        const sheet = url === 'SHEET' || /\/try(\?|$)/.test(url), live = sheet || url === '/dm';   // (a live connection: never network-idle)
         await p.goto(SITE + (url === 'SHEET' ? SHEET : url), { waitUntil: live ? 'load' : 'networkidle', timeout: 30000 });
         if (sheet) await p.waitForSelector('#vitals', { timeout: 30000 }); else if (live) await p.waitForTimeout(1500);
         await p.waitForTimeout(o.tips ? 2200 : 1000);

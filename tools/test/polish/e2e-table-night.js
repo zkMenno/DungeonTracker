@@ -33,7 +33,7 @@ async function evening(b, mode) {
 
   // ── 18:30 the DM makes a code table ──
   const d = await page(); await watch.signUp(d, B, 'tnd' + mode + t + '@example.test');
-  await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
+  await d.goto(B + '/dm'); await d.waitForSelector('#dmmake');
   await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Table night'); await d.click('#dmmakego');
   await d.waitForSelector('.dmtable .dmcode code', { timeout: 15000 });
   const code = await d.textContent('.dmtable .dmcode code');

@@ -82,7 +82,7 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
   .col-stats .wholine{display:none}
 }
 .idrow > .crest{grid-area:crest}
-/* the species-and-class line, top of the Stats tab (§10 whoLine; it left the header 10 Nov) */
+/* the species-and-class line, top of the Stats tab (§10 whoShort; it left the header 10 Nov) */
 .wholine{margin:2px 4px 10px;color:color-mix(in srgb,var(--muted) 80%,var(--ink));font-size:1rem;text-wrap:balance}
 .who{display:contents}
 .who h1{grid-area:name;align-self:end;line-height:1.05;font-size:clamp(1.35rem,6.4vw,1.9rem);overflow-wrap:break-word}
