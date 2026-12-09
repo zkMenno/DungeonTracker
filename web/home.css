@@ -1157,7 +1157,7 @@ select option:disabled{color:var(--muted)}
 .askcard b{font-family:var(--f-display);font-size:1.25rem}
 .askcard span{color:var(--muted);line-height:1.5}
 .askcard .row{gap:8px;margin-top:8px;justify-content:center}
-/* ── Phones: a character row in two lines, How it works steps ──────────────────────────────────────────── */
+/* ── Phones: a character row in two or three lines, How it works steps ──────────────────────────────────────────── */
 /* name … ⋯, then Verify, who can see it and ☆, then Continue → on the right (see the grid further up) */
 @media (max-width:560px){
 .ch > .contbtn{grid-row:3;padding:8px 12px;grid-column:1/-1;justify-self:end}
