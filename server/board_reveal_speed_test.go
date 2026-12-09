@@ -86,7 +86,19 @@ func TestRevealSpeed(t *testing.T) {
 				best, out = d, r
 			}
 		}
+		// Whether it reveals anything: when all three timed calls ran out of their 150 ms clock (a busy machine) they
+		// reveal nothing, which says nothing about the reveal (#764), so ask once more with the clock lifted and the work
+		// budget kept. The time limits below still check the speed.
 		changed := out.ToObject(vm).Get("changed").ToBoolean()
+		if !changed {
+			noClock := vm.NewObject()
+			noClock.Set("ms", 1e9)
+			r, err := run(goja.Undefined(), noClock)
+			if err != nil {
+				t.Fatalf("%s: %v", c["name"], err)
+			}
+			changed = r.ToObject(vm).Get("changed").ToBoolean()
+		}
 		if !changed {
 			t.Errorf("%s: nothing revealed", c["name"])
 		}
