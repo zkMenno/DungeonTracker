@@ -271,5 +271,10 @@
   "live": {
     "tooMany": "Too many live topics.",
     "notHere": "That live topic isn’t available."
+  },
+  "npc": {
+    "full": "You have 100 NPCs, the most a DM can keep. Delete one to add another.",
+    "changed": "This NPC was changed on another device or tab. Load it again, then make your change.",
+    "gone": "That NPC isn’t there any more. Reload to see your NPCs."
   }
 }

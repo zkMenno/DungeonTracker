@@ -31,33 +31,46 @@ function handout(e) {
     try { const r = $app.findRecordById("board_handouts", id); if (r.getString("table") === t.id) return r; } catch (_) {}
     throw new BadRequestError("{{plain:server.board.handoutGone}}"); };
   let out = null;
-  if (op === "note" || op === "art") {
-    const title = plain(b.title).slice(0, TITLE);
+  // an approved picture of a live art-library pack, as "pack/monster"
+  const libArt = (pack, monster) => {
+    if (!/^[a-z0-9][a-z0-9-]{0,29}$/.test(pack) || !/^[a-z0-9][a-z0-9-]{0,59}$/.test(monster)) throw new BadRequestError("{{plain:server.board.handoutNoArt}}");
+    let ok = false;
+    try {
+      const p = $app.findFirstRecordByFilter("art_packs", "slug = {:s} && status = 'live'", { s: pack });
+      const v = $app.findFirstRecordByFilter("art_variants", "pack = {:p} && monster = {:m}", { p: p.id, m: monster });
+      ok = !!v.getString("approved") && v.getStringSlice("candidates").indexOf(v.getString("approved")) >= 0;
+    } catch (_) {}
+    if (!ok) throw new BadRequestError("{{plain:server.board.handoutNoArt}}");
+    return pack + "/" + monster;
+  };
+  if (op === "note" || op === "art" || op === "npc") {
+    let title, kind = op, note = "", art = "";
+    if (op === "npc") {
+      // #695 "Show the table": a copy of the DM's own NPC: its name, its shown line and its art-library picture if it has
+      // one, else a name-and-line card (Menno 8 Dec: token and role art in v1). Never its notes. An NPC with an uploaded
+      // picture goes through Go's POST /api/board/handout-npc (board_handouts.go); here its picture is left out.
+      let n = null;
+      if (ID.test(String(b.npc || ""))) try { n = $app.findFirstRecordByFilter("npcs", "id = {:id} && owner = {:o}", { id: b.npc, o: at.me }); } catch (_) {}
+      if (!n) throw new NotFoundError("{{plain:server.npc.gone}}");
+      title = plain(n.getString("name")).slice(0, TITLE);
+      note = plain(n.getString("shown"), true);   // at most 200 (npcs)
+      noTags(note);
+      const lib = /^lib:([^/]+)\/(.+)$/.exec(n.getString("art"));
+      if (lib) { kind = "art"; art = libArt(lib[1], lib[2]); } else kind = "note";
+    } else title = plain(b.title).slice(0, TITLE);
     noTags(title);
-    let note = "", art = "";
     if (op === "note") {
       note = plain(b.note, true);
       if (!note) throw new BadRequestError("{{plain:server.board.handoutEmpty}}");
       if (note.length > NOTE) throw new BadRequestError("{{plain:server.board.handoutLong}}");
       noTags(note);
-    } else {
-      const pack = String(b.pack || ""), monster = String(b.monster || "");
-      if (!/^[a-z0-9][a-z0-9-]{0,29}$/.test(pack) || !/^[a-z0-9][a-z0-9-]{0,59}$/.test(monster)) throw new BadRequestError("{{plain:server.board.handoutNoArt}}");
-      let ok = false;
-      try {
-        const p = $app.findFirstRecordByFilter("art_packs", "slug = {:s} && status = 'live'", { s: pack });
-        const v = $app.findFirstRecordByFilter("art_variants", "pack = {:p} && monster = {:m}", { p: p.id, m: monster });
-        ok = !!v.getString("approved") && v.getStringSlice("candidates").indexOf(v.getString("approved")) >= 0;
-      } catch (_) {}
-      if (!ok) throw new BadRequestError("{{plain:server.board.handoutNoArt}}");
-      art = pack + "/" + monster;
-    }
+    } else if (op === "art") art = libArt(String(b.pack || ""), String(b.monster || ""));
     $app.runInTransaction(tx => {
       const T = tx.findRecordById("tables", t.id);
       if (T.getString("dm") !== at.me) throw new NotFoundError("{{plain:server.table.notThere}}");
       if (countOf(tx, t.id) >= MAX) throw new BadRequestError("{{plain:server.board.handoutFull}}");
       const r = new Record(tx.findCollectionByNameOrId("board_handouts"));
-      r.set("table", t.id); r.set("kind", op); r.set("title", title); r.set("note", note); r.set("art", art);
+      r.set("table", t.id); r.set("kind", kind); r.set("title", title); r.set("note", note); r.set("art", art);
       r.set("w", 0); r.set("h", 0); r.set("shown", Date.now()); r.set("bytes", 0); r.set("dm", at.me);
       tx.save(r); out = item(r);
     });
@@ -126,4 +139,4 @@ function partyNote(e) {
   return e.json(200, { note: { id: n.id, text: n.getString("text"), pinned: n.getBool("pinned"), dm_edit: n.getBool("dm_edit") } });
 }
 
-module.exports = { handout, journal, partyNote, MAX, QUOTA };
+module.exports = { handout, journal, partyNote, plain, MAX, QUOTA };   // plain: for board_handouts_test.go's check of Go's copy

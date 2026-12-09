@@ -375,8 +375,13 @@ var serverTexts = map[string]string{
 	"handoutFull":  "This table has 12 handouts already. Remove one first.",
 	"handoutQuota": "Your uploads fill your storage. Remove a map, scene, handout or sticker first.",
 	"stickerFull":  "You have 40 stickers of your own already. Remove one first.",
+	// an NPC shown to the table (board_handouts.go showNpc, #695)
+	"npcGone":  "That NPC isn’t there any more. Reload to see your NPCs.",
+	"noteTags": "Notes can’t contain angle brackets (the less-than and greater-than signs).",
 	// an enemy type's own token picture (server/foe_pics.go)
 	"foePicTooBig": "That picture is over 10 MB. Try a smaller one.",
+	// an NPC's picture (server/npc_pics.go, #693): another tab or device saved the NPC since it was read
+	"npcChanged": "This NPC was changed on another device or tab. Load it again, then make your change.",
 	// feedback screenshots (server/feedback_shots.go)
 	"shotTooBig":   "Those screenshots are too big: 5 MB each and 8 MB together at most.",
 	"shotMany":     "Three screenshots at most.",
@@ -595,6 +600,7 @@ func main() {
 		campImgRoutes(se.Router)       // a table's campaign picture (server/campaign_image.go, #536)
 		itemPicRoutes(se.Router)       // custom and homebrew items' own pictures (server/item_image.go, #637)
 		foePicRoutes(se.Router)        // enemy types' own token pictures (server/foe_pics.go)
+		npcPicRoutes(se.Router)        // the DM's own NPCs' pictures (server/npc_pics.go, #693)
 		feedbackRoutes(se.Router)      // feedback screenshots (server/feedback_shots.go)
 		accountExportRoutes(se.Router) // the DM's board data for Download my data (server/account_export.go, #396)
 		artRoutes(se.Router)           // art library pictures (server/art_library.go, #279)
