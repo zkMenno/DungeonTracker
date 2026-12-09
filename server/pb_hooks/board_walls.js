@@ -107,8 +107,9 @@ function doorsSeen(maps, hidden) {
   const shown = (maps || []).filter(m => m && !m.hidden), out = {}, share = Math.floor(MAX_DOORS / Math.max(1, shown.length));
   for (const m of shown) {
     const s = Number(m.scale) || 1, mx = Number(m.x) || 0, my = Number(m.y) || 0, list = [];
-    for (const w of wallsOf(m.walls, m)) {
-      if (w.k !== "d" || list.length >= share) continue;
+    for (const raw of Array.isArray(m.walls) ? m.walls : []) {   // (only the doors are checked: most segments are walls)
+      if (!raw || raw.k !== "d" || list.length >= share) continue;
+      let w; try { w = checkSeg(raw, m); } catch (_) { continue; }
       if (hidden && hidden(mx + (w.a[0] + w.a[2]) / 2 * s, my + (w.a[1] + w.a[3]) / 2 * s)) continue;
       list.push({ i: w.i, a: w.a, s: w.s || "c" });
     }
