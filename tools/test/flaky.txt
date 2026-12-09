@@ -5,3 +5,4 @@ e2e-hiddenrolls #579
 e2e-admin #600
 e2e-retry #610
 e2e-boardnames #617
+e2e-boardfx #634

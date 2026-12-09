@@ -131,8 +131,6 @@
     "tapAnyProficiencyFor": "Text: Tap any proficiency for what it lets you do.",
     "abilities": "Text: Abilities",
     "tapForDetails": "Text: tap for details",
-    "who": "Top of the Stats tab: species and class (one class), proficiency bonus",
-    "whoMulti": "Top of the Stats tab, more than one class: species, classes (comma-separated) and the last one, total level, proficiency bonus",
     "whoShort": [
       "Short class line, one class (top of the sheet)",
       "Nov 2026: \"Level 5 Halfling Rogue\""
@@ -518,7 +516,8 @@
     "reorderAttacks": "Text: Reorder attacks",
     "jumpTo": "Text: Jump to",
     "reorder": "Button: ↕ Reorder",
-    "topOfThePage": "Text: Top of the page"
+    "topOfThePage": "Text: Top of the page",
+    "grips": "Switch label in ↕ Reorder: show the drag grips on the left of list rows (attacks, spells, items, traits)"
   },
   "ammo": {
     "_": [
@@ -898,7 +897,7 @@
     "s1title": "Part 2, tip 3: title",
     "s1": "Part 2, tip 3: text (sorting skills and Quick roll)",
     "a3title": "Part 2, tip 4: title",
-    "a3": "Part 2, tip 4: text (hold and drag attack cards)",
+    "a3": "Part 2, tip 4: text (hold, or click, and drag rows; the drag-handles switch)",
     "b1title": "Part 3, tip 1: title",
     "b1": "Part 3, tip 1: text (rolls go to the table)",
     "b2title": "Part 3, tip 2: title",
@@ -909,6 +908,15 @@
     "done": "Button on the last tip of a part: close",
     "skip": "Link: close this part of the tips for good",
     "of": "Between the tip number and the count (“1 of 3”)"
+  },
+  "character": {
+    "_": [
+      "Your character card",
+      "Top of the Traits tab (and the class rows on the Grow tab): total level, proficiency bonus, one row per class."
+    ],
+    "title": "Traits tab: the card's heading",
+    "sum": "Traits tab: total level and proficiency bonus",
+    "level": "A class's level, right of its name (Traits and Grow)"
   },
   "grow": {
     "_": [

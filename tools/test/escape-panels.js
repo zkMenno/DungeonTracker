@@ -56,12 +56,12 @@ withBrowser(async b => {
   await p.evaluate(() => showTab('gear'));
   const uses = await p.evaluate(() => { const r = [...document.querySelectorAll('.panel.on .item')].find(e => /Pwn rope/.test(e.textContent)); const u = r && [...r.querySelectorAll('.small.muted')].find(x => /3 Q/.test(x.textContent)); return u ? u.textContent : ''; });
   check('gear: the item\'s use count shows as text', /data-pwn/.test(uses) && uses.includes(SHOWN), uses.slice(0, 200));
-  // Combat: the hit dice (diePips) and the level lines (whoShort on Stats, whoLine on Traits)
+  // Combat: the hit dice (diePips) and the level lines (whoShort on Stats, the Your character card on Traits, #682)
   await p.evaluate(() => showTab('combat'));
   const hd = await p.evaluate(() => [...document.querySelectorAll('.panel.on .hdgrp, .panel.on .piplbl')].map(e => e.textContent).find(x => x.includes('data-pwn')) || '');
   check('combat: a class\'s hit die shows as text', hd.includes(SHOWN), hd.slice(0, 160));
   for (const t of ['stats', 'traits']) { await p.evaluate(k => showTab(k), t);
-    const wl = await p.evaluate(() => [...document.querySelectorAll('.panel.on .wholine')].map(e => e.textContent).find(x => x.includes('data-pwn')) || '');
+    const wl = await p.evaluate(() => [...document.querySelectorAll('.panel.on .wholine, .panel.on .trwho')].map(e => e.textContent).find(x => x.includes('data-pwn')) || '');
     check(t + ': the level line shows a class\'s level as text', wl.includes(SHOWN), wl.slice(0, 160)); }
   // the custom action's roll card (10-panels featRoll): its save line
   await p.evaluate(() => showTab('combat'));

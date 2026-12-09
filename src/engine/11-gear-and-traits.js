@@ -8,10 +8,10 @@
    its confirm box, lostCard, gearDrop, gearBack, gearEq, refreshCharges), attunement (ATTUNE_MAX, gearAt, gearAtSwap,
    gearAskAt with its 3-item picker), USE_ALIAS / useKey (older item names), the ➕ Add item picker (CAN_ADD, ITEMS,
    openItemPicker, addedChanged, addSet (every change to the added items), addFull, bumps, stowItem, itemUses: an item's charges from the list), 💰 Found something? (openLoot:
-   quick loot at the table, list items and names of your own, coins into the purse), traitBody (also the picker's item details), traitsPanel / filterTraits / bindTraits.
+   quick loot at the table, list items and names of your own, coins into the purse), traitBody (also the picker's item details), classIc / classRows / whoCard (the class icons and rows, also on Grow), traitsPanel / filterTraits / bindTraits.
    Relies on: DATA, D, RES, ADDED, GEAR, DDB_INV, keepGear, gearView, gearEff, itemCharges, USE_RES, ctlKey / refocus, mergeAdded, ddbQty,
    ADD_MAX, ADD_ID, addClean, addRows (§2 S.addm), fillTpl, esc, $ (§2), S, ui, save, saveUi, VIEW, ARROW_N, healPotion, tick
-   (§3), derive (§1), §4–§5 dice and fx, deskFine, HAS_ARROWS / paintRes / classEmo (§10). At run time: render (§13),
+   (§3), derive (§1), §4–§5 dice and fx, deskFine, HAS_ARROWS / paintRes / CLASS_EMOJI / classEmo (§10). At run time: render (§13),
    G / G_OWN / G_PACK / PROF_KEYS / profKey (§16, which calls itemTips() once G is built), confirmBox (§17), coinUse / coinLog (§19).
    USES and CONSUMABLE are built as this file loads (oilDCnow reads D when asked); addPotionUses() runs again when added items change.
    ============================================================================ */
@@ -161,23 +161,37 @@ const gearGift = i => !!(i.custom || i.hb);
 // order is ui.gearFav itself). A pinned item sits at the top of every list it's in. Items the saved order doesn't know
 // yet (new from D&D Beyond) follow, in D&D Beyond's order. Drag: the grip (mouse or finger) or a finger's hold on the
 // row (bindDragList, §18c); keyboard: the grip's ↑ / ↓ move it one place, at once (DESIGN.md §3).
-const gearSort = (list, name) => { const o = (ui.gearOrd || {})[name] || [], at = i => { const x = o.indexOf(gearKey(i)); return x < 0 ? 1e6 : x; };
-  return list.map((i, n) => [i, n]).sort((a, b) => (gearIsFav(b[0]) - gearIsFav(a[0])) || (at(a[0]) - at(b[0])) || (a[1] - b[1])).map(x => x[0]); };
-const gearGrip = (i) => '<button type="button" class="ghandle" data-gmove="'+gearKey(i)+'" aria-label="{{attr:gear.panel.moveItem name='+esc(i.name)+'}}"><svg viewBox="0 0 12 18" width="12" height="18" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></g></svg></button>';
+// The same grip, order and keys on the Combat tab's attacks (ui.wOrder) and other actions, each spell level and each
+// Traits card (#681, Menno 8 Dec: "Like items, add the move / drag and reorder icon on the left to weapons and spells,
+// etc"): their orders are more lists in ui.gearOrd ('act', 'sp:<level>', 'tr:<card>'), so they follow the player like
+// the gear's (S.pref, §3). A list is a [data-gl] box of rows carrying data-gk (gear: .item.gr; the others: .dgr).
+// listSort: items in list name's saved order (key: an item's key, pin: is it pinned), pinned first, unknown ones after
+const listSort = (list, name, key, pin) => { const o = (ui.gearOrd || {})[name] || [], at = i => { const x = o.indexOf(key(i)); return x < 0 ? 1e6 : x; };
+  return list.map((i, n) => [i, n]).sort((a, b) => ((pin ? pin(b[0]) : 0) - (pin ? pin(a[0]) : 0)) || (at(a[0]) - at(b[0])) || (a[1] - b[1])).map(x => x[0]); };
+const gearSort = (list, name) => listSort(list, name, gearKey, gearIsFav);
+// are the grips shown on this device (↕ Sections → Reorder's switch, §14; one setting for every character, #681)
+const gripsOn = () => { try { return localStorage.getItem('dt-grips') === '1'; } catch (_) { return false; } };
+// the grip for row key k (attribute-safe) and its name (HTML-safe)
+const dragGrip = (k, name) => '<button type="button" class="ghandle" data-gmove="'+k+'" aria-label="{{attr:gear.panel.moveItem name='+name+'}}"><svg viewBox="0 0 12 18" width="12" height="18" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></g></svg></button>';
+const gearGrip = (i) => dragGrip(gearKey(i), esc(i.name));
 // a list's new order (a drop, or a key on the grip): saved, then the tab drawn again where it was
 function gearReorder(order, list){
   const n = list && list.dataset.gl; if (!n) return;
+  // (rows a search or filter hides keep their places: the new order fills the visible rows' slots, review of #681)
+  const all = [...list.children].filter(r => r.dataset && r.dataset.gk != null).map(r => r.dataset.gk);
+  if (all.length > order.length) { const vis = new Set(order); let i = 0; order = all.map(k => vis.has(k) ? order[i++] : k); }
   if (n === 'f') ui.gearFav = order.concat((ui.gearFav || []).filter(k => !order.includes(k)));
+  else if (n === 'atk') ui.wOrder = order;   // (the attacks keep their own order, also set in ↕ Sections → Reorder)
   else ui.gearOrd = Object.assign({}, ui.gearOrd, {[n]: order});
   saveUi(); const y = window.scrollY; render(); window.scrollTo(0, y);
 }
 document.addEventListener('keydown', e => {
   const g = e.target.closest && e.target.closest('.ghandle'); if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
-  const list = g.closest('[data-gl]'), keys = list ? [...list.children].filter(r => r.matches('.item.gr')).map(r => r.dataset.gk) : [];
+  const list = g.closest('[data-gl]'), keys = list ? [...list.children].filter(r => r.matches('.item.gr, .dgr') && !r.hidden).map(r => r.dataset.gk) : [];
   const k = g.dataset.gmove, i = keys.indexOf(k), j = i + (e.key === 'ArrowUp' ? -1 : 1); e.preventDefault();
   if (i < 0 || j < 0 || j >= keys.length) return;
   [keys[i], keys[j]] = [keys[j], keys[i]]; const n = list.dataset.gl; gearReorder(keys, list);
-  const back = document.querySelector('[data-panel="gear"] [data-gl="'+n+'"] [data-gmove="'+k+'"]'); if (back) back.focus({ preventScroll: true });
+  const back = [...document.querySelectorAll('[data-gl="'+CSS.escape(n)+'"] [data-gmove]')].find(b => b.dataset.gmove === k); if (back) back.focus({ preventScroll: true });
 });
 function toggleGearFav(k){ const f = (ui.gearFav || []).slice(), x = f.indexOf(k); if (x < 0) f.push(k); else f.splice(x, 1); ui.gearFav = f; saveUi();
   // (the tooltip closes: the item has moved into or out of the first card, which the repaint shows)
@@ -1316,8 +1330,23 @@ const trSrcs = () => [['species', '{{gear.traits.species2}}']].concat(DATA.class
 const trBar = (srcs, f, so) => filterBar('trclr', [
   { id: 'trkind', label: '{{gear.traits.gUse}}', act: 'trf', attr: 'data-f', sel: f, items: [['A','{{gear.traits.action2}}'],['B','{{gear.traits.bonus2}}'],['R','{{gear.traits.reaction2}}'],['P','{{gear.traits.passive2}}']] },
   { id: 'trsrc', label: '{{gear.traits.gFrom}}', act: 'trs', attr: 'data-f', sel: so, items: srcs }]);
+// The class icons (#682, Menno 9 Dec): a class's emoji in a span that names its own drawing (web/icons.js swaps it for
+// the sprite's cls-<class>; without icons.js the emoji stays). Classes without a drawing keep classEmo's emoji.
+const classIc = name => '<span class="clsic"'+(CLASS_EMOJI[name] ? ' data-ic="cls-'+name.toLowerCase()+'"' : '')+' aria-hidden="true">'+classEmo(name)+'</span>';
+// one row per class: icon, class with its subclass under it (text only), its level on the right (Traits and Grow)
+const classRows = () => '<ul class="clsrows">'+DATA.classes.map(k => '<li>'+classIc(k.name)+'<span class="clsn"><b>'+esc(k.name)+'</b>'
+  +(k.sub ? '<span class="clssub">'+esc(k.sub.replace(/\s*\(.*\)/, ''))+'</span>' : '')+'</span><span class="clslv">{{sheet.character.level level='+esc(k.level)+'}}</span></li>').join('')+'</ul>';
+// "Your character", top of the Traits tab (#682; it replaced the long class line, #198 item 10): total level and
+// proficiency bonus, then the class rows
+const whoCard = () => '<section class="card trwho"><h2><span class="emo" aria-hidden="true">👤</span>{{sheet.character.title}}</h2>'
+  +'<p class="whosum">{{sheet.character.sum level='+esc(D.totalLevel)+' pb='+sgn(D.pb)+'}}</p>'+classRows()+'</section>';
 function traitsPanel(){
-  const sec = (emo, title, src, rows) => rows.length ? '<section class="card trsec" data-src="'+esc(src)+'"><h2><span class="emo" aria-hidden="true">'+emo+'</span>'+title+'</h2><div class="trlist">'+rows.join('')+'</div></section>' : '';
+  // (each row in a .dgr box with its grip, outside the summary so a tap on it doesn't fold; key: the name as a slug, #681)
+  // (a name twice in one card, like Weapon Mastery from a class and a feat, gets "~2")
+  const trName = h => (/<span class="trn">([^<]*)<\/span>/.exec(h) || ['', ''])[1];
+  const trKeys = rows => { const seen = {}; return rows.map(h => { const k = trName(h).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 56); seen[k] = (seen[k] || 0) + 1; return { h, k: seen[k] > 1 ? k + '~' + seen[k] : k }; }); };
+  const sec = (emo, title, src, rows) => rows.length ? '<section class="card trsec" data-src="'+esc(src)+'"><h2><span class="emo" aria-hidden="true">'+emo+'</span>'+title+'</h2><div class="trlist" data-gl="tr:'+esc(src)+'">'
+    + listSort(trKeys(rows), 'tr:'+src, r => r.k).map(r => '<div class="trdrag dgr" data-gk="'+r.k+'">'+dragGrip(r.k, trName(r.h))+r.h+'</div>').join('')+'</div></section>' : '';
   const srcs = trSrcs();
   const cls = DATA.classes.map(k => sec(classEmo(k.name), '{{gear.traits.class name='+esc(k.name)+'}} '+esc(k.level)+(k.sub?' ('+esc(k.sub.replace(/\s*\(.*\)/,''))+')':''), k.name,
       k.features.map(f => traitRow(f.name, fillTpl(withOpts(f), k.level), k.name, '{{gear.traits.level level='+esc(f.level)+'}}'+optNames(f)))
@@ -1329,7 +1358,7 @@ function traitsPanel(){
     + '<input id="trq" class="qrsearch" type="search" enterkeyhint="search" placeholder="{{attr:gear.traits.searchFlightRestAdvantage}}" autocomplete="off" value="'+esc(ui.trQ||'')+'">'
     + trBar(srcs, f, so)
     + '<p class="small muted trnone" hidden>{{gear.traits.noTraitMatchesClear}}</p></section>';
-  return whoLine('wholine trwho') + supportNote() + finder   // the long class line with subclasses (#198 item 10)
+  return whoCard() + supportNote() + finder
     + sec('🍀', '{{gear.traits.species3 name='+esc(DATA.race.name)+'}}', 'species', DATA.race.traits.map(t => traitRow(t.name, t.text, 'species')))
     + cls
     + sec('🏅', esc('{{plain:gear.traits.featsMasteries}}'), 'feats', D.realFeats.map(x => traitRow(x.name, withOpts(x), 'feats', x.opts ? optNames(x).replace(/^: /, '') : undefined))
@@ -1350,7 +1379,7 @@ function filterTraits(){
     let n = 0;
     secEl.querySelectorAll('.tr').forEach(t => {
       const on = srcOk && (!f.length || f.some(k => t.dataset.k.includes(k))) && (!q || q.split(/\s+/).every(w => t.dataset.q.includes(w)));
-      t.hidden = !on; if (on) n++;
+      t.hidden = !on; if (t.parentElement.classList.contains('trdrag')) t.parentElement.hidden = !on; if (on) n++;
       if (q.length >= 3 && on) t.open = true;
     });
     const plain = !secEl.querySelector('.tr');   // background card: no rows, shows only with no type filter and no search

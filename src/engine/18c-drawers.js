@@ -67,9 +67,9 @@ function bindDragList(root, name, rowSel, keyOf, done, opts){
   };
   root.addEventListener('pointerdown', e => {
     const row = e.target.closest(rowSel); if (!row || !root.contains(row) || e.button > 0) return;
-    if (e.target.closest('input,textarea,select,summary')) return;
+    if (e.target.closest('input,textarea,select') || (!o.summary && e.target.closest('summary'))) return;   // (o.summary: rows that are a <details>' summary, the Traits tab, #681)
+    // (o.handle: a grip starts the drag at once; anywhere else the mouse drags after a few pixels and a finger after a hold)
     const grip = !!(o.handle && e.target.closest(o.handle)), touch = e.pointerType !== 'mouse';
-    if (o.handle && !grip && !touch) return;
     if (rowsNow(row).length < 2) return;
     d = {row, y0:e.clientY, x0:e.clientX, y:e.clientY, pid:e.pointerId, touch, armed:false};
     if (grip) { e.preventDefault(); begin(); }   // (the grip: at once, no hold)

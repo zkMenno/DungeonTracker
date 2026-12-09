@@ -3,7 +3,7 @@
 // wand's charges back at dawn by its dice (1d6 + 1) on a long rest, charges on items added here, and 💰 Found something?.
 // And the added items stored one by one (§2 S.addm, 10 Nov): the mirror S.added without descriptions, two Ropes added
 // separately and one entered in D&D Beyond (only one goes), and the cap of 50 (Add item and Found something? say to
-// enter some in D&D Beyond; counters and coins still work), with the tracker's size at the cap.
+// enter some in D&D Beyond; counters and coins still work), with the tracker's size at the cap, also with a full S.pref and S.ifx (#667).
 // Run: node tools/test/items.js (after node tools/build.js), or as part of bash tools/test.sh sheets. Uses the built
 // test sheets (the web app's sheet) through lib.js; prints PASS/FAIL per check and exits non-zero on a failure.
 const fs = require('fs'), path = require('path');
@@ -320,6 +320,25 @@ withBrowser(async browser => {
     const cap60 = await fill(ADD_MAX_LIVE), cap = await fill(50);
     console.log('   tracker size, worst case (bytes): 50 added weapons ' + cap.bytes + ' (addm ' + cap.addm + ', mirror ' + cap.mirror + ', change times ' + cap.at + '); 60 after a merge ' + cap60.bytes + '; the server keeps up to 256 KB');
     check('cap: 50 added magic weapons (60 after a merge), the most tombstones and a busy tracker stay under 150 KB (UTF-8 bytes; the server keeps 256 KB)', cap.live === 50 && cap.full && cap60.live === 60 && cap.bytes <= 150000 && cap60.bytes <= 150000, { cap, cap60 });
+    // …and on top of that the two synced maps that came later (#667, review of the #630 + #627 merge): a full S.pref
+    // (PREF_MAX.all, the biggest lists it keeps) and the most S.ifx (IFX_MAX.n items with every effect, their change
+    // times, and as many removal times), with 60 added items: still under playFits' limit (PLAY_BYTES, 250 KB).
+    await q.evaluate(() => { const now = Date.now(), list = n => Array.from({ length: 48 }, (_, i) => ('Card “' + n + '” ’ — ' + i + ' ').padEnd(150, 'x'));
+      window.__keep667 = JSON.parse(JSON.stringify({ pref: S.pref, ifx: S.ifx, at: S.at }));
+      S.pref = keepPref({ wOrder: list('w'), skOrder: list('sk'), spFav: list('sp'), cbFav: list('cb'), gearFav: list('g'), qrFav: list('qr'), diceOrder: list('d').slice(0, 3), rolling: 'throw', askAdv: true });
+      Object.keys(S.pref).forEach(k => { S.at['pref.' + k] = now; });
+      S.ifx = {}; for (let i = 0; i < IFX_MAX.n; i++) { const id = String(1000000000 + i);
+        S.ifx[id] = { on: 1, o: 'werewolf-hybrid-form-' + String(i).padStart(9, '0'), f: 1, c: IFX_T.slice(0, IFX_MAX.c).map(t => [t, -IFX_MAX.v]) };
+        S.at['ifx.' + id] = now; S.at['ifx.' + (2000000000 + i)] = now - i; }
+      S.ifx = keepIfx(S.ifx); save(); });
+    await fill(ADD_MAX_LIVE);
+    const worst = await q.evaluate(() => { const B = s => new TextEncoder().encode(JSON.stringify(s)).length;
+      return { bytes: playBytes(S), limit: PLAY_BYTES, prefAll: PREF_MAX.all, ifxMax: IFX_MAX.n, pref: B(S.pref), ifx: Object.keys(S.ifx).length, ifxBytes: B(S.ifx), at: B(S.at), live: ADDED.length }; });
+    console.log('   tracker size, worst case with a full S.pref and S.ifx (bytes): ' + worst.bytes + ' (pref ' + worst.pref + ', ifx ' + worst.ifxBytes + ', change times ' + worst.at + '); playFits allows ' + worst.limit);
+    check('cap: a full S.pref (PREF_MAX.all) and the most S.ifx with their change and removal times, on top of 60 added weapons, stay under playFits\' limit (PLAY_BYTES)',
+      worst.pref > worst.prefAll - 2000 && worst.ifx === worst.ifxMax && worst.live === 60 && worst.bytes <= worst.limit, worst);
+    await q.evaluate(() => { const k = window.__keep667; S.pref = k.pref; S.ifx = k.ifx; S.at = k.at; delete window.__keep667; save(); });
+    await fill(50);
     await q.click('[data-act="additem"]'); await q.waitForSelector('.addfull');
     const pick = await q.evaluate(() => ({ t: document.querySelector('.addfull').textContent, list: !!document.querySelector('#itq') }));
     await shot(q, 'addm-cap-additem-390');
