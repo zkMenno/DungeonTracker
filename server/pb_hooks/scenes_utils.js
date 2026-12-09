@@ -9,8 +9,10 @@
 // around heroes"} (#393), stickers, maps: [{w, h, x, y,
 // scale, order, hidden, f, s}] (f and s: the names of its two files in the scene's own maps field), chars: the
 // characters' tokens, foes: {types, copies, tok, hb}: the enemies on the board, their fight entries and squares, and
-// whether the fight hid Bloodied from players (#347; kept since #393, with Tiny tokens: ti, and flipped ones: fl, #444)}. Loading
-// one replaces the board: its maps (new copies of the scene's files), grid, covers, fog, stickers and tokens. The
+// whether the fight hid Bloodied from players (#347; kept since #393, with Tiny tokens: ti, and flipped ones: fl, #444),
+// cards: the board's cards [{kind, ref, title, text, art, x, y, w, shown}] and focus: the index in maps of the map the
+// table was brought to (#698; a scene from before has neither: it loads with no cards and no focus)}. Loading
+// one replaces the board: its maps (new copies of the scene's files), grid, covers, fog, stickers, tokens and cards. The
 // characters go back on their squares only where they sit at this table; the enemies join this table's fight as new
 // copies (the ones already in it stay there, off the board). Spell areas, an open "Ask for saves", summons, the shared
 // undo history and this turn's squares end. Just before, the board as it was is kept as the table's one Undo (kind "undo"), for a day.
@@ -19,6 +21,11 @@
 const BUILT_IN = ["door", "chest", "trap", "light", "campfire", "barrel", "crate", "table", "ladder", "statue", "tree",
   "rock", "bones", "coffin", "treasure", "potion", "web", "altar", "fountain", "lever"];
 const MAX_STICKERS = 60, MAX_OWN = 40, MAX_SCENES = 30, NAME = 60, NOTES = 4000, DATA_MAX = 190000;
+// a scene's map files together (#698: 12 maps, 24 files, each read into the hook's memory on save and load; the DM's
+// storage counts them too). Over it: sceneBig, as for DATA_MAX (Menno 8 Dec: no new allowance, a dense scene is refused)
+// shortcut: a load reads the board (for Undo) and the scene, up to 2 x FILES_MAX at once; fine for one DM loading at a time.
+// If two worst-case loads at once ever show in the server memory graph, lower FILES_MAX or stream the copy.
+const FILES_MAX = 120 * 1024 * 1024;
 const QUOTA = 200 * 1024 * 1024;   // everything a DM uploads, all tables (handouts_utils.js QUOTA, board_handouts.go; Menno 26 Nov, #369)
 const UNDO_MS = 24 * 3600 * 1000;
 const ID15 = /^[a-z0-9]{15}$/, FOE = /^[a-z0-9]{4,12}$/;
@@ -202,13 +209,16 @@ function fileBytes(app, rec, name) {
 // The board of table T as a scene's data and files: {data, files: [file objects], bytes}. fr: the fight record.
 function snapshot(tx, T, rec, fr) {
   const B = require(`${__hooks}/board_hooks.js`), FG = require(`${__hooks}/board_fog.js`);
-  const ms = tx.findRecordsByFilter("board_maps", "board = {:b}", "order", 5, 0, { b: rec.id });
-  const files = [], maps = [], fog = {}, reveal = {}, had = B.fogAll(rec, fr);   // the hidden maps' fog too (#398: in the fight record)
+  const ms = tx.findRecordsByFilter("board_maps", "board = {:b}", "order", FG.MAX_MAPS, 0, { b: rec.id });
+  const files = [], maps = [], fog = {}, reveal = {}, had = B.fogAll(rec, fr), fc = B.J(rec, "focus") || {};   // the hidden maps' fog too (#398: in the fight record)
+  let focus = -1;   // the index of the map the table was brought to (#698)
   const rv = B.revealOfAll(rec, fr);   // and their "Reveal around heroes" (#393; a hidden map's is in the fight record too, #398)
   let bytes = 0;
   ms.forEach((m, i) => {
     const big = fileBytes(tx, m, m.getString("file")), small = fileBytes(tx, m, m.getString("small"));
     bytes += big.length + small.length;
+    if (bytes > FILES_MAX) throw new BadRequestError("{{plain:server.board.sceneBig}}");   // (#698; rolls the save or load back)
+    if (fc.map === m.id) focus = i;
     files.push($filesystem.fileFromBytes(big, "map.jpg"), $filesystem.fileFromBytes(small, "map-small.jpg"));
     const dims = { w: m.getInt("w"), h: m.getInt("h") }, Wl = require(`${__hooks}/board_walls.js`);   // its walls, doors and lights too (#481)
     maps.push({ w: dims.w, h: dims.h, x: m.getFloat("x"), y: m.getFloat("y"), scale: m.getFloat("scale"), order: m.getInt("order"), hidden: m.getBool("hidden"),
@@ -222,7 +232,11 @@ function snapshot(tx, T, rec, fr) {
     chars: tokens.filter(t => t && t.k === "c").map(t => Object.assign({ id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp }, typeof t.n === "string" ? { n: t.n } : {}, t.ti === true ? { ti: true } : {}, t.fl === true ? { fl: true } : {}, t.h ? { h: t.h } : {})),   // flipped too (#444), height (#479)
     foes: enemiesOf(fr ? B.J(fr, "data") : null, tokens),
     tl: tlOf(B.J(rec, "tlights"), tokens.filter(t => t && t.k === "c").map(t => t.id)),   // the lights the heroes carry (#481)
+    // the cards (#698): as stored; lay checks each again (board_cards.js restore)
+    cards: tx.findRecordsByFilter("board_cards", "board = {:b}", "created", require(`${__hooks}/board_cards.js`).MAX, 0, { b: rec.id }).map(c => ({ kind: c.getString("kind"),
+      ref: c.getString("ref"), title: c.getString("title"), text: c.getString("text"), art: c.getString("art"), x: c.getFloat("x"), y: c.getFloat("y"), w: c.getInt("w"), shown: c.getBool("shown") })),
   };
+  if (focus >= 0) data.focus = focus;
   return { data, files, bytes };
 }
 
@@ -248,7 +262,7 @@ function keep(tx, r, snap) {
 }
 
 // Lay scene record sc onto table T's board rec: the maps (new records from the scene's files), grid, covers, fog,
-// stickers, tokens, the enemies into the fight. me: the DM. reuse: the Undo (its enemies are still in the fight).
+// stickers, tokens, cards and focus (#698), the enemies into the fight. me: the DM. reuse: the Undo (its enemies are still in the fight).
 // → {fr, added: the copy ids that joined the fight, dropped: enemies that didn't fit, hid: {copy id: its vis before}:
 // the enemies under the old board's fog, now Hidden}
 // over: the refusal text when the DM's uploads no longer fit after the board's maps were swapped (null: the caller
@@ -260,7 +274,8 @@ function lay(tx, T, rec, sc, me, reuse, over) {
   // the maps: the board's own go (PocketBase deletes their files after the save), the scene's are copied in
   for (const m of tx.findRecordsByFilter("board_maps", "board = {:b}", "", 0, 0, { b: rec.id })) tx.delete(m);
   const col = tx.findCollectionByNameOrId("board_maps"), fog = {}, reveal = {}, names = sc.getStringSlice("maps");
-  (Array.isArray(data.maps) ? data.maps : []).slice(0, 5).forEach((m, i) => {
+  let focus = {};
+  (Array.isArray(data.maps) ? data.maps : []).slice(0, FG.MAX_MAPS).forEach((m, i) => {
     if (!m || names.indexOf(m.f) < 0 || names.indexOf(m.s) < 0) return;
     const n = new Record(col);
     n.set("board", rec.id);
@@ -274,6 +289,7 @@ function lay(tx, T, rec, sc, me, reuse, over) {
     // load that only swaps maps of the same size fits whenever the scene itself did
     n.set("bytes", big.length + small.length); n.set("by", me);
     tx.save(n);
+    if (data.focus === i && m.hidden !== true) focus = { map: n.id, at: Date.now() };   // brought here again (#698); never a hidden map (as /api/board/focus)
     const fg = data.fog && data.fog[String(i)];
     if (typeof fg === "string" && FG.decode(fg, FG.cells(m).w * FG.cells(m).h)) fog[n.id] = fg;
     const rv = data.reveal && data.reveal[String(i)];   // (#393; fogStep below moves a hidden map's to the fight record)
@@ -323,6 +339,11 @@ function lay(tx, T, rec, sc, me, reuse, over) {
   rec.set("tokens", laid);
   rec.set("tlights", tlOf(data.tl, (laid || []).filter(t => t && t.k === "c").map(t => t.id))); rec.set("wv", rec.getInt("wv") + 1);   // the heroes' lights (#481)
   rec.set("fx", []); rec.set("undo", []); rec.set("redo", []); rec.set("turn", {});
+  rec.set("focus", focus);   // {} when the scene has none (its old map is gone anyway)
+  // the cards (#698, Menno 8 Dec): the board's go, the scene's come back, each checked again; one that fails stays out
+  const C = require(`${__hooks}/board_cards.js`);
+  for (const c of tx.findRecordsByFilter("board_cards", "board = {:b}", "", 0, 0, { b: rec.id })) tx.delete(c);
+  for (const c of (Array.isArray(data.cards) ? data.cards : []).slice(0, C.MAX)) { try { C.restore(tx, T, rec, c, T.getString("dm")); } catch (_) {} }
   B.endAsk(tx, rec);   // an open "Ask for saves" ends with its spell areas: the prompts leave the players' sheets (#352)
   rec.set("v", rec.getInt("v") + 1);
   // the players' summary of the enemies, and those under the scene's fog off their boards, in this same save

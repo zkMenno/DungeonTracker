@@ -164,7 +164,7 @@ function splitStickers(pub, hid, idx, grid) {
 }
 // a board's maps as the fog checks need them, read through app (inside a transaction: tx)
 // (walls and lights: #481, for the sight of "Reveal around heroes"; board_walls.js)
-const mapsIn = (app, boardId) => app.findRecordsByFilter("board_maps", "board = {:b}", "order", 5, 0, { b: boardId }).map(m => ({
+const mapsIn = (app, boardId) => app.findRecordsByFilter("board_maps", "board = {:b}", "order", 12, 0, { b: boardId }).map(m => ({
   id: m.id, w: m.getInt("w"), h: m.getInt("h"), x: m.getFloat("x"), y: m.getFloat("y"), scale: m.getFloat("scale"), order: m.getInt("order"), hidden: m.getBool("hidden"),
   walls: J(m, "walls") || [], lights: J(m, "lights") || [],
 }));
@@ -588,7 +588,7 @@ const out = rec => rec && {
   foes: J(rec, "foes") || [], fx: J(rec, "fx") || [], covers: J(rec, "covers") || [], fog: J(rec, "fog") || {}, reveal: J(rec, "reveal") || {}, stickers: J(rec, "stickers") || [], party: J(rec, "party") || [], turn: J(rec, "turn") || {}, tlights: J(rec, "tlights") || {}, wv: rec.getInt("wv"), canUndo: (J(rec, "undo") || []).length > 0, canRedo: (J(rec, "redo") || []).length > 0, hist: J(rec, "hist"), v: rec.getInt("v"),
 };
 
-const maps = boardId => $app.findRecordsByFilter("board_maps", "board = {:b}", "order", 5, 0, { b: boardId }).map(m => ({
+const maps = boardId => $app.findRecordsByFilter("board_maps", "board = {:b}", "order", 12, 0, { b: boardId }).map(m => ({
   id: m.id, w: m.getInt("w"), h: m.getInt("h"), x: m.getFloat("x"), y: m.getFloat("y"), scale: m.getFloat("scale"), order: m.getInt("order"), hidden: m.getBool("hidden"),
 }));
 

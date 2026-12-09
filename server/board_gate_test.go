@@ -24,6 +24,9 @@ func TestBoardGateLiveDrawing(t *testing.T) {
 		{"POST /api/board/walls", false, false}, // the DM's walls and lights
 		{"POST /api/board/tlight", false, false},
 		{"POST /api/board/doorx", false, false},
+		{"GET /api/board/card/" + tbl + "/" + tbl, true, true}, // #697: a shown NPC card's picture
+		{"GET /api/collections/board_cards/records", true, true},
+		{"POST /api/board/cards", false, false}, // the DM-like's own
 	}
 	for _, c := range cases {
 		if got := tabletOK.MatchString(c.req); got != c.tablet {

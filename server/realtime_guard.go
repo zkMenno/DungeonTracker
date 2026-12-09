@@ -9,12 +9,12 @@
 //	play/<id>, roll_feeds/<id>, tables/<id>, foe_fights/<id>   one record (web/sheet-boot.js, web/dm.js, web/dm-foes.js)
 //	boards/<id>                                                one record: a table's map board (map mode, #243)
 //	dt/notes/<id>, dt/party/<campaign>, dt/foes/<id>,
-//	dt/handouts/<table id>                                     the app's own pings (server/live_pings.go; handouts #339)
+//	dt/handouts/<table id>, dt/cards/<board id>                the app's own pings (server/live_pings.go; handouts #339, cards #697)
 //	dt/draw/<table id>                                         a board's pings and drawn lines (server/board_live.go, #343)
 //	PB_CONNECT, @oauth2                                        PocketBase's own (connect, Google/Apple/Discord/Twitch sign-in)
 //
 // A board screen (a board_guests session: the central screen or a spectator, #292) narrower still: only what a board
-// page listens to, boards/<id>, roll_feeds/<id>, tables/<id>, dt/draw/<table> and dt/handouts/<table>. Never a sheet's
+// page listens to, boards/<id>, roll_feeds/<id>, tables/<id>, dt/draw/<table>, dt/handouts/<table> and dt/cards/<board>. Never a sheet's
 // tracker (play: since #381 a screen reads every seat from the board's party summary and opens no sheet, so #410
 // took play/ off its list), the DM's fight, notes, the party log or a bestiary, whatever those records' rules would say.
 //
@@ -212,9 +212,9 @@ func guardConnect(e *core.RealtimeConnectRequestEvent) error {
 }
 
 var (
-	recordTopic = regexp.MustCompile(`^(?:play|roll_feeds|tables|foe_fights|boards)/[a-z0-9]{15}$|^dt/(?:notes|foes|handouts|draw)/[a-z0-9]{15}$|^dt/party/[0-9]{1,20}$`)
+	recordTopic = regexp.MustCompile(`^(?:play|roll_feeds|tables|foe_fights|boards)/[a-z0-9]{15}$|^dt/(?:notes|foes|handouts|draw|cards)/[a-z0-9]{15}$|^dt/party/[0-9]{1,20}$`)
 	openTopics  = map[string]bool{"PB_CONNECT": true, "@oauth2": true}
-	guestTopic  = regexp.MustCompile(`^(?:boards|roll_feeds|tables)/[a-z0-9]{15}$|^dt/(?:handouts|draw)/[a-z0-9]{15}$`)
+	guestTopic  = regexp.MustCompile(`^(?:boards|roll_feeds|tables)/[a-z0-9]{15}$|^dt/(?:handouts|draw|cards)/[a-z0-9]{15}$`)
 )
 
 // topicBase: a topic without PocketBase's "?options=…".

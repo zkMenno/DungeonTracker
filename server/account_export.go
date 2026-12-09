@@ -7,6 +7,7 @@
 //	GET /api/account/dm-data                       → {journal, scenes, stickers, handouts, maps, …, npcs}: the signed-in account's
 //	                                                  own records (journal, scenes and stickers: dm = them; handouts: put up
 //	                                                  by them; maps: on boards of tables they run), each with its file names
+//	                                                  (and cards, #698: on the boards of tables they run, as maps)
 //	GET /api/account/files/{col}/{id}/{name}       → one of those files, for the page to put into the file as a picture
 //
 // Only the account's own records; another account's, or none, is the same 404, so the answer doesn't say which exist.
@@ -36,7 +37,7 @@ var exportFiles = map[string][]string{
 	"npcs":           {"pic"},
 }
 
-// exportRowsMax: a ceiling on each list, far above what any account can make (5 maps a board, 40 stickers…)
+// exportRowsMax: a ceiling on each list, far above what any account can make (12 maps a board, 40 stickers…)
 const exportRowsMax = 2000
 
 // ownsForExport: is rec the signed-in account's own? journal, scenes, stickers and handouts by their dm field (for a
@@ -119,6 +120,16 @@ func accountDmData(e *core.RequestEvent) error {
 		return e.InternalServerError("", err)
 	}
 	data["maps"] = rowsOf(maps)
+	// cards (#698): on the same boards, joined like the maps; a player's or a co-DM's export holds none of them
+	cards := []*core.Record{}
+	err = e.App.RecordQuery("board_cards").
+		InnerJoin("boards", dbx.NewExp("[[boards.id]] = [[board_cards.board]]")).
+		InnerJoin("tables", dbx.NewExp("[[tables.id]] = [[boards.table]]")).
+		AndWhere(dbx.HashExp{"tables.dm": me}).Limit(exportRowsMax).All(&cards)
+	if err != nil {
+		return e.InternalServerError("", err)
+	}
+	data["cards"] = rowsOf(cards)
 	e.Response.Header().Set("Cache-Control", "private, no-store")
 	return e.JSON(http.StatusOK, data)
 }
