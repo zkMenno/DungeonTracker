@@ -81,6 +81,7 @@ s, b1, h1 = raw('GET', '/help.html'); tag = h1.get('ETag') or ''
 s2, b2, h2 = raw('GET', '/help.html', hdr={'If-None-Match': tag})
 s3, _, h3 = raw('GET', '/help.html', hdr={'If-None-Match': 'W/"x", ' + tag, 'Accept-Encoding': 'gzip'})
 check('a preview page sends an ETag; the same tag back is a 304 with no body (gzip too, in a list)', s == 200 and tag.startswith('W/"') and s2 == 304 and b2 == b'' and h2.get('ETag') == tag and s3 == 304, (s, tag, s2, s3))
+check('HEAD with the tag is a 304 too, without it a 200 with no body', raw('HEAD', '/help.html', hdr={'If-None-Match': tag})[0] == 304 and raw('HEAD', '/help.html')[:2] == (200, b''))
 form('/api/admin/previews/help', MOD, {'title': 'Help me, Dungeon Tracker', 'description': 'All the answers, now more'})
 s4, b4, h4 = raw('GET', '/help.html', hdr={'If-None-Match': tag})
 check('a saved change: the old tag gets the new page and a new tag', s4 == 200 and b'now more' in b4 and h4.get('ETag') not in (None, tag), (s4, h4.get('ETag')))
