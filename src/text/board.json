@@ -732,7 +732,9 @@
     "removed": "{what} removed. Undo puts it back.",
     "putBack": "{what} put back.",
     "mapSure": "Delete {name} for good?",
-    "keep": "Keep it"
+    "keep": "Keep it",
+    "bringHere": "Bring the table here",
+    "brought": "The table gathers at {name}."
   },
   "edit": {
     "chip": "Editing the map",

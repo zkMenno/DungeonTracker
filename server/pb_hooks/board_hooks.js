@@ -51,6 +51,7 @@ const TEXT = {
   coverDm: "{{plain:server.board.coverDm}}", coverFull: "{{plain:server.board.coverFull}}", coverGone: "{{plain:server.board.coverGone}}",
   // walls, doors and light (#481)
   wallDm: "{{plain:server.board.wallDm}}", doorLocked: "{{plain:server.board.doorLocked}}", noDoor: "{{plain:server.board.noDoor}}", wallsFull: "{{plain:server.board.wallsFull}}", tlightNotYours: "{{plain:server.board.tlightNotYours}}",
+  focusHidden: "{{plain:server.board.focusHidden}}",   // "Bring the table here" on a hidden map (#696)
   fxGone: "{{plain:server.board.fxGone}}", fxNotYours: "{{plain:server.board.fxNotYours}}", fxEnded: "{{plain:server.board.fxEnded}}", fxHpSheet: "{{plain:server.board.fxHpSheet}}",
 };
 
@@ -582,6 +583,7 @@ function endFx(app, boardId, drop) {
 
 const out = rec => rec && {
   ask: J(rec, "ask") || null,   // #346: the open "Ask for saves"
+  focus: J(rec, "focus") || {},   // #696: {map, at} the DM last brought everyone to ({} on a board from before)
   id: rec.id, table: rec.getString("table"), grid: J(rec, "grid"), locked: rec.getBool("locked"), tokens: J(rec, "tokens") || [],
   foes: J(rec, "foes") || [], fx: J(rec, "fx") || [], covers: J(rec, "covers") || [], fog: J(rec, "fog") || {}, reveal: J(rec, "reveal") || {}, stickers: J(rec, "stickers") || [], party: J(rec, "party") || [], turn: J(rec, "turn") || {}, tlights: J(rec, "tlights") || {}, wv: rec.getInt("wv"), canUndo: (J(rec, "undo") || []).length > 0, canRedo: (J(rec, "redo") || []).length > 0, hist: J(rec, "hist"), v: rec.getInt("v"),
 };
