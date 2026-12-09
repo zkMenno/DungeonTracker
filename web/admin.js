@@ -224,7 +224,7 @@
           + '</div></section>'; };
       box.innerHTML = columns('signups', '{{admin.panel.chartSignups}}', (d, v) => '{{plain:admin.panel.tipSignups day=' + d + ' n=' + v + '}}', c.signups)
         + columns('characters', '{{admin.panel.chartCharacters}}', (d, v) => '{{plain:admin.panel.tipCharacters day=' + d + ' n=' + v + '}}', c.characters)
-        + hbars('ways', '{{admin.panel.chartWays}}', [['{{admin.panel.waysPassword}}', c.ways.password], ['Google', c.ways.google], ['Apple', c.ways.apple], ['Discord', c.ways.discord], ['Twitch', c.ways.twitch]])
+        + hbars('ways', '{{admin.panel.chartWays}}', [['{{admin.panel.waysPassword}}', c.ways.password]].concat(Object.entries(window.SIGNIN_NAMES || {}).map(([k, name]) => [name, c.ways[k] || 0])))
         + hbars('sharing', '{{admin.panel.chartSharing}}', [['{{admin.panel.sharePrivate}}', c.sharing.private], ['{{admin.panel.shareParty}}', c.sharing.party], ['{{admin.panel.sharePublic}}', c.sharing.public]]);
       // hover or tap a day: its count, above the column
       box.querySelectorAll('.admchart svg').forEach(svg => { const tipEl = svg.parentElement.querySelector('.admtip');
@@ -423,7 +423,7 @@
       try { [u, sins] = await Promise.all([api('/api/admin/users/' + encodeURIComponent(id)),
         api('/api/admin/users/' + encodeURIComponent(id) + '/signins').catch(() => null)]); }
       catch (e) { uerr((e && e.message) || '{{admin.players.couldnTLoad}}'); return; }
-      const WAY = { password: '{{plain:admin.players.signinPassword}}', code: '{{plain:admin.players.signinCode}}', google: 'Google', apple: 'Apple', discord: 'Discord', twitch: 'Twitch', other: '{{plain:admin.players.signinOther}}' };
+      const WAY = { password: '{{plain:admin.players.signinPassword}}', code: '{{plain:admin.players.signinCode}}', ...window.SIGNIN_NAMES, other: '{{plain:admin.players.signinOther}}' };
       const signins = !sins ? '<span class="muted">{{admin.players.signinsCouldnt}}</span>' : !sins.items.length ? '<span class="muted">{{admin.players.signinsNone}}</span>'
         : '<ul class="admsins">' + sins.items.map(x => '<li><span class="when">' + esc(when(x.created)) + '</span> <span class="muted">(' + esc(WAY[x.method] || WAY.other) + ')</span></li>').join('') + '</ul>';
       const ways = [u.pw ? '{{admin.players.password}}' : '', '{{admin.players.emailedCodes}}'].concat(u.social.map(esc)).filter(Boolean).join(', ');

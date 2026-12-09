@@ -99,7 +99,7 @@ document.querySelectorAll('form.quicklink').forEach(f => f.addEventListener('sub
 // The services' own marks, on the sign-in buttons and the linked logins under Account (Menno chose this over the app's
 // no-logos rule: Google's and Apple's sign-in guidelines ask for them). Inline SVG, nothing loaded from them; Apple's follows the text colour.
 const ICON = { twitch: '<svg viewBox="0 0 24 24"><path fill="#9146FF" d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z"/></svg>', google: '<svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>', apple: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>', discord: '<svg viewBox="0 0 24 24"><path fill="#5865F2" d="M20.317 4.37a19.79 19.79 0 00-4.885-1.515.074.074 0 00-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 00-5.487 0 12.64 12.64 0 00-.618-1.25.077.077 0 00-.079-.037A19.74 19.74 0 003.677 4.37a.07.07 0 00-.032.028C.533 9.046-.319 13.58.099 18.058a.082.082 0 00.031.056 19.9 19.9 0 005.993 3.03.078.078 0 00.084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 00-.042-.106 13.1 13.1 0 01-1.872-.892.077.077 0 01-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 01.078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 01.079.009c.12.099.246.198.373.292a.077.077 0 01-.007.128 12.3 12.3 0 01-1.873.891.077.077 0 00-.041.107c.36.698.772 1.363 1.225 1.993a.076.076 0 00.084.029 19.84 19.84 0 006.002-3.03.077.077 0 00.032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 00-.031-.029zM8.02 15.331c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.332-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.332-.946 2.418-2.157 2.418z"/></svg>' };
-const OAUTH_ORDER = ['google', 'apple', 'discord', 'twitch'], oauthRank = n => { const i = OAUTH_ORDER.indexOf(n); return i < 0 ? 99 : i; };
+const SIGNIN_NAMES = window.SIGNIN_NAMES || {}, OAUTH_ORDER = Object.keys(SIGNIN_NAMES), oauthRank = n => { const i = OAUTH_ORDER.indexOf(n); return i < 0 ? 99 : i; };
 let otpId = null, otpEmail = '', providers = null, otpAt = 0;   // otpAt: when the last code was sent (for the countdowns)
 // A request that never reached the server (offline, or the network dropped) comes back from the PocketBase SDK as
 // status 0 with "Something went wrong."; say what happened instead (27 Oct review: no raw network errors on screen).
@@ -654,7 +654,7 @@ function pwPrompt(me) {
 }
 // ── Account tab ────────────────────────────────────────────────────────────────────────────────────────────
 // How a sign-in happened (signins.method), and when: "11 Nov 2026, 16:20" in this device's time zone.
-const SIGNIN_WAY = { password: '{{plain:home.account.signinPassword}}', code: '{{plain:home.account.signinCode}}', google: 'Google', apple: 'Apple', discord: 'Discord', twitch: 'Twitch', other: '{{plain:home.account.signinOther}}' };
+const SIGNIN_WAY = { password: '{{plain:home.account.signinPassword}}', code: '{{plain:home.account.signinCode}}', ...SIGNIN_NAMES, other: '{{plain:home.account.signinOther}}' };
 const signinWhen = iso => { const d = new Date(String(iso || '').replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 // Account tab → Sign-in & security: change email · set, change or remove the password · the Google / Apple / Discord / Twitch
 // logins linked to this account, each with Remove (security audit 1 Nov 2026: a login someone attached from a
@@ -739,7 +739,7 @@ function bindSec() {
   // the outside logins linked to this account (Google, Apple, Discord, Twitch), each with its mark and Remove, in their own panel. PocketBase's own
   // _externalAuths rules let a player list and delete only their own. Emailed codes always still work, so removing
   // the last one never locks anyone out.
-  const NAMES = { google: 'Google', apple: 'Apple', discord: 'Discord', twitch: 'Twitch' };
+  const NAMES = SIGNIN_NAMES;
   const paintLinks = async () => {
     const box = $('#seclinks'), txt = $('#seclinktxt'); if (!box || !txt) return;
     let list = [];
@@ -749,7 +749,7 @@ function bindSec() {
     box.innerHTML = list.map(l => `<div class="secrow seclink"><div><b class="seclinkname"><span class="oico" aria-hidden="true">${ICON[l.provider] || '🔑'}</span>${esc(NAMES[l.provider] || l.provider)}</b></div><button class="btn danger small" type="button" data-unlink="${esc(l.id)}" data-name="${esc(NAMES[l.provider] || l.provider)}">{{home.account.disconnect}}</button></div>`).join('');
     box.querySelectorAll('[data-unlink]').forEach(b => b.onclick = async () => {
       // an account on Apple's hidden address (Hide my email) gets its codes only through Apple's relay: say so (review 1 Nov)
-      const relay = /@privaterelay\.appleid\.com$/i.test((pb.authStore.record && pb.authStore.record.email) || '') && b.dataset.name === 'Apple';
+      const relay = /@privaterelay\.appleid\.com$/i.test((pb.authStore.record && pb.authStore.record.email) || '') && b.dataset.name === SIGNIN_NAMES.apple;
       if (!await askYes('{{plain:home.account.unlinkTitle name=' + b.dataset.name + '}}', relay ? '{{plain:home.account.unlinkRelay}}' : '{{plain:home.account.unlinkText name=' + b.dataset.name + '}}', '{{plain:home.account.unlinkYes}}')) return;
       try { await pb.collection('_externalAuths').delete(b.dataset.unlink); paintLinks(); done('{{plain:home.account.unlinked name=' + b.dataset.name + '}}', '{{plain:home.account.unlinkedText}}'); }
       catch (e) { msg(apiErr(e), true); }
@@ -1125,7 +1125,7 @@ function drawLists(list, me) {
     if (b.getAttribute('aria-disabled') === 'true' || b.getAttribute('aria-pressed') === 'true') { m.open = false; return; }
     const v = b.dataset.v, was = m.querySelector('[aria-pressed="true"]');
     try { await updateChar(m.dataset.vis, { visibility: v }); }
-    catch (_) { msg('{{plain:home.list.couldnTChangeWho}}', true); return; }
+    catch (e) { if (!(e && e.shown)) msg('{{plain:home.list.couldnTChangeWho}}', true); m.open = false; return; }
     if (was) was.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-pressed', 'true');
     m.querySelector('summary .vissym').textContent = VIS_ICO[v]; m.querySelector('summary .vislbl').textContent = b.querySelector('.visname').textContent;
     m.querySelector('summary').setAttribute('aria-label', '{{plain:home.list.whoCanSeeThe}}: ' + VIS[v]);
@@ -1139,14 +1139,24 @@ document.addEventListener('keydown', e => { if (e.key !== 'Escape') return;
   const d = document.querySelector('details.vismenu[open]'); if (d) { d.open = false; d.querySelector('summary').focus(); } });
 // Your list's tools: ⭐ playing now, move up/down, archive, remove (with a confirm that says what goes and what
 // stays). Each change saves the character record and redraws the lists.
-// updateChar: one character save from the home page (pin, archive, sharing, order). Over the account's 200 saves a
-// minute (a 429, server/pb_hooks/_limits.pb.js) it says so and tries once more after that minute (#147, #87 review).
+// updateChar: one character save from the home page (pin, archive, sharing, order). Over the saves-a-minute limit (a
+// 429: 200 an account or 60 a network, so a table on one Wi-Fi can reach it; server/pb_hooks/_limits.pb.js and the
+// rate limits migration) it says so and tries once more after that minute (#147, #87 review), and leaving the page
+// meanwhile asks first (beforeunload; phones may not ask, so the wait line says to keep the page open).
+// Sharing is never tried again (#781, Menno 9 Dec): a late one could land over a newer choice made since (here, in
+// another tab or on another device) and widen who sees the sheet. It fails at once with its own line (.shown), the old
+// choice stays, and the player picks again.
+let waiting = 0;
+addEventListener('beforeunload', e => { if (waiting) { e.preventDefault(); e.returnValue = ''; } });
 async function updateChar(id, data) {
   try { return await pb.collection('characters').update(id, data); }
   catch (e) {
     if (!e || e.status !== 429) throw e;
+    if ('visibility' in data) { msg('{{plain:home.list.manySharingNot}}', true); e.shown = true; throw e; }
     msg('{{plain:home.list.manySavesWait}}');
-    await new Promise(ok => setTimeout(ok, 60000));
+    waiting++;
+    try { await new Promise(ok => setTimeout(ok, 60000)); }
+    finally { waiting--; }
     const r = await pb.collection('characters').update(id, data);
     msg('');   // the wait line ends in "…", so it would stay up after the save landed (review of #147)
     return r;
@@ -1336,7 +1346,7 @@ async function startClaim(id, boxId) {
           box.innerHTML = '<p role="status">{{home.list.verifiedShared}}</p><div class="row btnrow"><button class="btn" data-undo>{{home.list.undo}}</button><button class="btn primary" data-ok>{{home.list.close}}</button></div>';
           box.querySelector('[data-ok]').onclick = () => { box.hidden = true; loadLists(); };
           box.querySelector('[data-undo]').onclick = async () => {
-            try { await updateChar(id, { visibility: r.was }); msg('{{plain:home.list.undone}}'); } catch (_) { msg('{{plain:home.list.couldnTChangeWho}}', true); }
+            try { await updateChar(id, { visibility: r.was }); msg('{{plain:home.list.undone}}'); } catch (e) { if (!(e && e.shown)) msg('{{plain:home.list.couldnTChangeWho}}', true); }
             box.hidden = true; loadLists(); };
           return;   // the lists are drawn again on Close or Undo (a redraw now would take this box away)
         }

@@ -122,6 +122,11 @@
 //   pageTitle("Sign In") → "Sign In - Dungeon Tracker"; pageTitle() → the front page's title.
 // Also used for possessives: possessive("Henry Gibbs") → "Henry Gibbs's".
 window.possessive = n => String(n || '') + "'s";
+// The outside sign-ins we offer, in Menno's button order, with the names every page shows for them (#783: one list for
+// the sign-in buttons, linked logins and recent sign-ins in web/index.js, and the staff panel in web/admin.js).
+// server/record_hooks.go signInProvider (what the sign-in log stores) and server/pb_hooks/admin.pb.js (the counts)
+// can't read it: e2e-signinedges checks they name the same providers, and that no other page lists them again.
+window.SIGNIN_NAMES = { google: 'Google', apple: 'Apple', discord: 'Discord', twitch: 'Twitch' };
 window.pageTitle = what => { document.title = what ? '{{plain:common.titles.page what='+what + '}}' : '{{plain:common.titles.home}}'; };
 // ── Busy server: try again on our own ──────────────────────────────────────────────────────────────────────
 // When lots of players sync from D&D Beyond in the same moment, the server answers some of them 429 ("busy") with a
@@ -185,14 +190,16 @@ window.sheetCache = (() => {
   const ids = () => keys().filter(k => k.startsWith(P) && k !== LRU).map(k => k.slice(P.length));
   // the engine's keys for D&D Beyond id `ddb` (own sheet only); with keepUnsent, none if it has unsent changes
   function forget(ddb, keepUnsent, id) {
-    if (!/^\d{1,12}$/.test(String(ddb || ''))) return;
+    // no usable D&D Beyond id (one over 12 digits; none can be made today, ddb_id is required): only the record-id keys
+    // below can be named, and Remove still takes those (#780)
+    if (!/^\d{1,12}$/.test(String(ddb || ''))) ddb = null;
     // the prefix is a pack id (bare, henry, trial-brute…): never a "Play a copy" snapshot (copy-<handle>-<ddb>, whose
     // handle can hold "-ui" or "-play") nor the reload mark part-reload-… (independent review, 12 Nov)
-    const re = new RegExp('^(?!copy-|part-reload-)[a-z0-9]+(?:-[a-z0-9]+)?-(play-' + ddb + '(-base|-dirty|-part|-syncsec)?|ui-' + ddb + '|notes-cache-' + ddb
+    const re = ddb && new RegExp('^(?!copy-|part-reload-)[a-z0-9]+(?:-[a-z0-9]+)?-(play-' + ddb + '(-base|-dirty|-part|-syncsec)?|ui-' + ddb + '|notes-cache-' + ddb
       + (keepUnsent ? '' : '|surge-' + ddb + '|notes-' + ddb + '(-moved|-retry)?') + ')$');   // on Remove only: the surge table (only a sync brings it back, review 2 Dec) and the old local notes with their marks
     // also the sync card's marks for it (dt-sync-<what>-<id>, §21) and, on Remove, its notes still queued or kept aside
     // as refused (note-queue-<record id>, note-failed-: a deleted character's writes can never land), as Sign out does (#146)
-    const ks = keys().filter(k => re.test(k) || k.startsWith('dt-sync-') && k.endsWith('-' + ddb)
+    const ks = keys().filter(k => re && (re.test(k) || k.startsWith('dt-sync-') && k.endsWith('-' + ddb))
       || !keepUnsent && id && (k === 'note-queue-' + id || k === 'note-failed-' + id));
     if (keepUnsent && ks.some(k => /-dirty$/.test(k) && +localStorage.getItem(k))) return;
     ks.forEach(k => { try { localStorage.removeItem(k); } catch (_) {} });
