@@ -81,6 +81,8 @@ const SPACING = ([sel, attr]) => new Promise(async done => {
   for (const w of [390, 1280]) {
     await p.setViewportSize({ width: w, height: 844 });
     const sp = await p.evaluate(SPACING, ['[data-hometab]', 'data-hometab']);
+    if (w === 1280) ok('H14-2 at 1280 px the side menu is a framed panel titled Menu with a divider under the title', await p.evaluate(() => { const n = document.querySelector('.homelayout > .hometabs'), c = getComputedStyle(n), b = getComputedStyle(n, '::before');
+      return c.borderTopWidth === '1px' && c.backgroundColor !== 'rgba(0, 0, 0, 0)' && /Menu/.test(b.content) && b.borderBottomWidth === '1px'; }));
     ok('#578 at ' + w + ' px the four tabs\' first titles start at the same height, cards ' + sp.tok + ' px apart, room under each title (' + JSON.stringify(sp.bad) + ')', sp.n === 4 && sp.tok >= 16 && !sp.bad.length, sp);
   }
   await p.setViewportSize({ width: 390, height: 844 }); await p.click('[data-hometab=account]');   // back where the checks below expect

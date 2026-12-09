@@ -17,6 +17,7 @@
     "account2": "Text: Account",
     "yourData": "Text: Your data",
     "sections": "Screen-reader label: Sections",
+    "menu": "Desktop side menu on your account pages: its title above the divider (H14-2)",
     "addACharacter": "Text: Add a character",
     "dndBeyondCharacterLink": "Screen-reader label: D&D Beyond character link",
     "add": "Button: Add",
