@@ -331,7 +331,7 @@
     "shotMapCap": "The map, its tools down the left.",
     "h06": "Your first map in 2 minutes (DMs)",
     "li07": "In the DM Tools, tap <b>🗺️ Open map</b> at the top.",
-    "li08": "Drop a map picture in, or tap <b>Upload a map</b> under <b>Build the map → Maps</b>. Up to 5 maps (JPEG, PNG or WebP); a big picture is shrunk on your device before it’s sent. No map to hand? <b>Maps → Ground</b> has painted floors that cover the grid.",
+    "li08": "Drop a map picture in, or tap <b>Upload a map</b> under <b>Build the map → Maps</b>. Up to 12 maps (JPEG, PNG or WebP); a big picture is shrunk on your device before it’s sent. No map to hand? <b>Maps → Ground</b> has painted floors that cover the grid.",
     "li09": "In <b>Build the map</b> tap <b>#&nbsp;Grid</b>, then <b>Tap two corners</b> of one square on the map, and save. Every square is 1.5 m (5 ft).",
     "li10": "Tap <b>Show join QR</b> in the DM Tools: your players scan it and sit down. Their tokens wait in your tray at the bottom: drag each onto the map.",
     "li11": "Add enemies to the fight in the DM Tools as usual: they appear on the map too, as their monster’s painted token where it has one. Press <b>New fight</b> and roll initiative, and the map switches to turns.",
@@ -423,7 +423,7 @@
     "li97": "Mix a tablet at the table with players joining online, and a spectator view for the stream.",
     "li98": "If the connection drops the map says <b>Reconnecting…</b>, keeps the last picture and waits; nothing is lost.",
     "h99": "Storage and uploads",
-    "li100": "A table holds up to 5 maps.",
+    "li100": "A table holds up to 12 maps.",
     "li101": "Everything you upload as a DM (maps, handout pictures, scenes, your own stickers and enemy pictures) shares 200 MB a DM account, over all your tables. The built-in art doesn’t count; each panel shows how much you’ve used.",
     "li102": "Uploads are JPEG, PNG or WebP. Big pictures are shrunk on your device before they’re sent."
   },

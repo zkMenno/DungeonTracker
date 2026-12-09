@@ -118,7 +118,7 @@
     place();
   }
   // ── The right-click and long-press menu (#538 job 2) ─────────────────────────────────────────────────────
-  // window.BoardMenu.open({x, y, title, items: [{t, run}], sheet}): a menu at the pointer (mouse), or a sheet from the
+  // window.BoardMenu.open({x, y, title, items: [{t, run, h}], sheet}): a menu at the pointer (mouse), or a sheet from the
   // bottom (touch: sheet true). web/board.js works out what's under the pointer and which items go in; this file only
   // shows them. One at a time; Escape, a tap outside or picking an item closes it. Arrow keys move between items.
   // Looks: web/board.css "Context menu".
@@ -134,7 +134,9 @@
     const m = document.createElement('div'); m.id = 'bctx'; m.className = 'bctx' + (o.sheet ? ' sheet' : '');
     m.setAttribute('role', 'menu'); m.setAttribute('aria-label', '{{plain:board.menu.label what=' + String(o.title || '') + '}}');
     const h = document.createElement('p'); h.className = 'bctxh'; h.textContent = String(o.title || ''); m.appendChild(h);
-    o.items.forEach((it, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'bctxi'; b.setAttribute('role', 'menuitem'); b.dataset.i = i; b.textContent = it.t; m.appendChild(b); });
+    o.items.forEach((it, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'bctxi'; b.setAttribute('role', 'menuitem'); b.dataset.i = i; b.textContent = it.t;
+      if (it.h) { const s = document.createElement('span'); s.className = 'bctxsub'; s.textContent = it.h; b.appendChild(s); }   // an item's help line (#697: Show's "Players see it even in fog.")
+      m.appendChild(b); });
     if (o.sheet) { const c = document.createElement('button'); c.type = 'button'; c.className = 'btn small bctxc'; c.dataset.i = 'x'; c.textContent = '{{board.menu.close}}'; m.appendChild(c); }
     m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const it = o.items[+b.dataset.i]; menuClose(); if (it && typeof it.run === 'function') it.run(); });
     m.addEventListener('contextmenu', e => e.preventDefault());

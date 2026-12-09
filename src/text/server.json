@@ -140,7 +140,8 @@
     "mapTooBig": "That map is over 10 MB. Try a smaller one.",
     "vttBad": "That map file can’t be read. Export it again as Universal VTT (.dd2vtt, .uvtt or .df2vtt).",
     "vttBig": "That map file has too much in it to read: over 50,000 wall points, or over 2 MB besides its picture. Simplify its walls and lights and export it again.",
-    "mapFull": "This table has 5 maps already. Remove one first.",
+    "mapFull": "This table has 12 maps already. Remove one first.",
+    "fogMaps": "Change the fog of one to 12 maps at a time.",
     "foePicTooBig": "That picture is over 10 MB. Try a smaller one.",
     "fxFull": "This map has 12 spell areas already. End one first.",
     "fxCaster": "You have 4 spell areas on the map already. End one of yours first.",
@@ -173,7 +174,7 @@
     "sceneFull": "You have 30 scenes already. Delete one first.",
     "sceneQuota": "That scene doesn’t fit in your storage. Delete an older scene, a map or some handouts first.",
     "sceneUndoQuota": "Loading it keeps this map for Undo, and that copy doesn’t fit in your storage. Delete an older scene, a map or some handouts first.",
-    "sceneBig": "This map holds too much to save as one scene. Take a few enemies off and try again.",
+    "sceneBig": "This map holds too much to save as one scene. Take a few enemies, cards or maps off and try again.",
     "sceneNoUndo": "There is no load to undo here any more.",
     "stickerGone": "That sticker isn’t there any more.",
     "stickerFull": "You have 40 stickers of your own already. Remove one first.",
@@ -188,7 +189,12 @@
     "noDoor": "That door isn’t there any more.",
     "wallsFull": "A map holds at most 400 walls and 40 lights.",
     "tlightNotYours": "You can light your own character’s token. Ask the DM for the others.",
-    "focusHidden": "Show this map to players first, then bring the table to it."
+    "focusHidden": "Show this map to players first, then bring the table to it.",
+    "cardGone": "That card isn’t on the map any more. Reload the map.",
+    "cardFull": "This map has 40 cards already. Remove one first.",
+    "cardLong": "A card note fits 2,000 characters. Shorten it a little.",
+    "cardEmpty": "Write something on the note first.",
+    "cardBad": "That card can’t go there. Reload the map and try again."
   },
   "boardLink": {
     "wrongCode": "That code doesn’t open a map. Check the 8 letters on the screen that showed it.",
