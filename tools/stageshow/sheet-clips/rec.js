@@ -44,15 +44,15 @@ const dir = '/tmp/sheet-clips/rec-' + clip + '/'; fs.rmSync(dir, { recursive: tr
   s.on('Page.screencastFrame', async f => { const name = String(n++).padStart(5, '0') + '.jpg'; fs.writeFileSync(dir + name, Buffer.from(f.data, 'base64')); frames.push([name, f.metadata.timestamp]); try { await s.send('Page.screencastFrameAck', { sessionId: f.sessionId }); } catch (_) {} });
   await s.send('Page.startScreencast', { format: 'jpeg', quality: 95, everyNthFrame: 1, maxWidth: Math.round(L.W * L.DSF), maxHeight: Math.round(L.H * L.DSF) });
   const marks = {}, mark = k => { marks[k] = Date.now() / 1000; };
-  await wait(400); mark('start'); await wait(900);
+  await wait(400); mark('start'); await wait(700);
   await finger(L.W * .7, L.H * .82, .85); await wait(250);
   if (clip === 'crit') {
     await pin(0.999);   // the d20 lands on 20
-    await tap(p.getByRole('button', { name: /Attack/ }).first()); await wait(1500);   // the Shortbow
+    await tap(p.getByRole('button', { name: /Attack/ }).first()); await wait(1300);   // the Shortbow
     await tap(p.getByRole('button', { name: 'Roll for me' })); await wait(3900); await unpin();
     await tap(p.getByRole('button', { name: /Roll damage/ })); await wait(1300);
     await tap(p.getByRole('button', { name: 'Roll for me' })); await wait(4000);
-    await tap(p.getByRole('button', { name: /Aye/ }).last()); await wait(900);
+    await tap(p.getByRole('button', { name: /Aye/ }).last()); await wait(700);
   } else {
     await tap(p.locator('.hptile')); await wait(900);
     await tap(p.locator('[data-act=hpadj][data-n="-5"]')); await wait(800);
