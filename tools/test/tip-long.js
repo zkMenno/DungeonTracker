@@ -3,7 +3,8 @@
 // tooltip on a word in the middle of a phone screen scrolls the page up, at most until the word sits under the sticky
 // header, and then fills most of the screen below it, still under its word; a short tooltip in the same place opens
 // without scrolling. Phone 390 × 800, on the invented trial-brute sheet.
-// Also: every item tooltip on the Gear tab opens with its painted token (#506, below).
+// Also: every item tooltip on the Gear tab opens with its painted token (#506, below), and every tack and vehicle
+// painting is some item's token, its small icon drawn or not (#667).
 // Run: node tools/test/tip-long.js (after the build), or via tools/test.sh sheets.
 const path = require('path');
 const { check, withBrowser, openSheet, OUT } = require('./lib');
@@ -69,4 +70,21 @@ withBrowser(async browser => {
     await p.screenshot({ path: path.join(OUT, 'tip-item-art-' + look + '.png') });
     check(look + ': no page errors', !p.errs.length, p.errs); await p.close2();
   }
+  // #667: the 17 tack and vehicle paintings (data/art/dm-library.json, tier "tack") each show for an item that names
+  // them (data/art/icons-items/index.json e[4]), the cart and saddle ones too though those small icons aren't drawn,
+  // and each file is there
+  { const fs = require('fs'), R = path.join(__dirname, '..', '..');
+    const tack = JSON.parse(fs.readFileSync(path.join(R, 'data', 'art', 'dm-library.json'), 'utf8')).items.filter(b => b.tier === 'tack').map(b => b.id);
+    const idx = JSON.parse(fs.readFileSync(path.join(R, 'data', 'art', 'icons-items', 'index.json'), 'utf8')).ids;
+    const names = Object.keys(idx).filter(n => tack.includes(idx[n][4]));
+    const p = await openSheet(browser, 'trial-brute', 390, 'dark');
+    const got = await p.evaluate(async names => {
+      if (typeof window.withV !== 'function') window.withV = p => p;
+      loadItemIcons(); for (let i = 0; i < 50 && !ITIC; i++) await new Promise(r => setTimeout(r, 100));
+      return Promise.all(names.map(async n => { const u = itemArtOf(n, true); return { n, u, st: u ? (await fetch(u)).status : 0 }; }));
+    }, names);
+    const shown = new Set(got.filter(x => x.st === 200).map(x => (/\/item-art\/([a-z0-9-]+)\.webp/.exec(x.u) || [])[1]));
+    const missing = tack.filter(t => !shown.has(t));
+    check('#667: every tack and vehicle painting shows for its items (' + tack.length + ' paintings, ' + names.length + ' items)', tack.length === 17 && !missing.length, { missing, got: got.filter(x => x.st !== 200) });
+    await p.close2(); }
 });

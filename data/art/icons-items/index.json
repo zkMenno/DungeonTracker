@@ -1,4 +1,4 @@
-{"v":"e4e79d2b40","drawn":["alchemy-set","amulet","arrows","artisan-tools","axe","backpack","bag","barrel","bedroll","bell","belt","blowgun","boat","book","boots","bottle","bow","bracers","breastplate","broom","caltrops","candle","carpet","chest","circlet","climbing-gear","cloak","club","cookware","crab-apparatus","crossbow","crowbar","crystal-ball","cube","dagger","dart","deck","drum","dust","elemental-vessel","fan","feather","figurine","flail","flask","gaming-set","gem","gloves","goggles","greataxe","greatsword","hammer","hat","helm","hide-armor","holy-symbol","horn","horseshoes","jar","kit","lance","lantern","leather-armor","lockpicks","mace","mail","map","maul","mirror","morningstar","musket","paints","pipes","pistol","plate-armor","pole","polearm","portable-hole","potion","quarterstaff","quill","quiver","rapier","rations","ring","robe","rod","rope","scale-mail","scimitar","scroll","shackles","shield","shot","sickle","sling","spear","spyglass","staff","string-instrument","sword","tent","torch","trap","trident","wand","war-pick","waterskin","whip","wind-instrument","wings"],
+{"v":"d68758c955","drawn":["alchemy-set","amulet","arrows","artisan-tools","axe","backpack","bag","barrel","bedroll","bell","belt","blowgun","boat","book","boots","bottle","bow","bracers","breastplate","broom","caltrops","candle","carpet","chest","circlet","climbing-gear","cloak","club","cookware","crab-apparatus","crossbow","crowbar","crystal-ball","cube","dagger","dart","deck","drum","dust","elemental-vessel","fan","feather","figurine","flail","flask","gaming-set","gem","gloves","goggles","greataxe","greatsword","hammer","hat","helm","hide-armor","holy-symbol","horn","horseshoes","jar","kit","lance","lantern","leather-armor","lockpicks","mace","mail","map","maul","mirror","morningstar","musket","paints","pipes","pistol","plate-armor","pole","polearm","portable-hole","potion","quarterstaff","quill","quiver","rapier","rations","ring","robe","rod","rope","scale-mail","scimitar","scroll","shackles","shield","shot","sickle","sling","spear","spyglass","staff","string-instrument","sword","tent","torch","trap","trident","wand","war-pick","waterskin","whip","wind-instrument","wings"],
 "ids":{
 "Acid":["flask","#5FA8B8","","","acid-vial"],
 "Adamantine Armor":["plate-armor","#8FA3B8","","#4FA34A","adamantine-plate"],
@@ -462,4 +462,8 @@
 "Winged Boots":["boots","#8A6A4A","","#4FA34A","winged-boots"],
 "Wings of Flying":["wings","#C9B48A","it-wind","#3F7FD0"],
 "Woodcarver's Tools":["artisan-tools","#8FA3B8","","","woodcarvers-tools"],
-"Yew Wand":["wand","#C9B48A","","","yew-wand"]},"art":"7602e71bb8","unpainted":[]}
+"Yew Wand":["wand","#C9B48A","","","yew-wand"],
+"Barding":["plate-armor","#8FA3B8","","","barding"],
+"Bit and Bridle":["saddle","#8A6A4A","","","bit-and-bridle"],
+"Saddlebags":["saddle","#8A6A4A","","","saddlebags"],
+"Feed (per day)":["bag","#8A6A4A","","","feed"]},"art":"7602e71bb8","unpainted":[]}

@@ -6,10 +6,11 @@
 // and sends it; dropPortrait) and server/portrait.go (crops it square, 512 × 512 px, a fresh JPEG with no metadata).
 // After a change the sheet reloads like the crest's own reload (§20 "reload": the tracker is saved first), so the
 // crest, the lists and the menu all show the new picture.
-// Defines: PIC (busy flag and the last message), portraitRow (the ☰ row, §18), picAct (§20 data-act "pic").
+// Defines: PIC (busy flag and the last message), portraitRow (the ☰ row, §18), picFramed (the framing step, #704),
+//   picAct (§20 data-act "pic").
 // Uses: AVATAR, ddbImg, DATA, esc, VIEW (§2); paintMenu (§18); confirmBox (§17); DB, remoteTimer, pushing,
-//   pushPlay (§3). Styles: "Own portrait" in src/app.css.
-const PIC = { busy: false, msg: '' };
+//   pushPlay (§3); loadScript, withV (web/sheet-boot.js). Styles: "Own portrait" in src/app.css.
+const PIC = { busy: false, framing: false, msg: '' };
 // The row: closed it says which picture is in use; open, a preview and the buttons (primary on the right).
 function portraitRow(open, chev){
   const S = window.SHEET; if (!S.setPortrait || VIEW) return '';
@@ -33,9 +34,25 @@ function picReload(){
   const go = () => { try { sessionStorage.setItem('dt-saved', '{{plain:menu.portrait.savedToast}}'); } catch (_) {} menuAfterReload(); try { location.reload(); } catch(_) { paintMenu(); } };
   if (DB && (remoteTimer || pushing)) pushPlay().then(go, go); else go();
 }
-// Sends a picked file; a refusal (too big, not a picture, offline) is said under the buttons.
+// The framing step (#704, Menno: "also players' own tokens"): the picked picture opens in web/token-frame.js (#694,
+// as the DM's enemy and NPC pictures do): drag and zoom it inside the round token, then only the framed square goes
+// up, through the same route as before (nothing new stored). It's the board token and the crest, so the face lands in
+// both. The script and its styles (web/bg-remove.css .tf*) are fetched on first use; if they can't load (offline,
+// blocked) the file goes up as it is. Cancel → null: nothing sent.
+let picFrameLoad = null;
+function picFramed(file){
+  if (!window.TokenFrame && !picFrameLoad) picFrameLoad = typeof window.loadScript !== 'function' ? Promise.resolve() : (() => {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = window.withV('/bg-remove.css'); document.head.appendChild(l);
+    return window.loadScript(window.withV('/token-frame.js')).catch(() => { picFrameLoad = null; l.remove(); });
+  })();
+  return Promise.resolve(picFrameLoad).then(() => window.TokenFrame ? window.TokenFrame.frame(file) : file);
+}
+// Sends a picked file (framed first); a refusal (too big, not a picture, offline) is said under the buttons.
 async function picUpload(file){
-  if (PIC.busy || !window.SHEET.setPortrait) return;
+  if (PIC.busy || PIC.framing || !window.SHEET.setPortrait) return;
+  PIC.framing = true;   // (a second pick while the framing script is still loading opens no second framing window)
+  try { file = await picFramed(file); } finally { PIC.framing = false; }
+  if (!file || PIC.busy) { const b = document.querySelector('#menubox [data-act="pic"][data-do="pick"]'); if (b) b.focus(); return; }   // Cancel: nothing sent, the focus back on the button
   PIC.busy = true; PIC.msg = '{{plain:menu.portrait.sending}}'; paintMenu();
   try { await window.SHEET.setPortrait(file); PIC.msg = '{{plain:menu.portrait.saved}}'; paintMenu(); picReload(); }
   catch(e) { PIC.busy = false; PIC.msg = (e && e.message) || '{{plain:menu.portrait.failed}}'; paintMenu(); }

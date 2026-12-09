@@ -2,7 +2,7 @@
    §11 GEAR AND TRAITS — what each piece of kit does (2024 rules, metric), inventory counters, ➕ Add item, and the
    Gear and Traits tabs.
    Defines: TOOL_ABIL / toolAbility, USES and CONSUMABLE (item texts and use buttons), potion helpers, itemLeft /
-   invQty / paintInv / useItem (counters), gearPanel, item icons (ITIC, itemIcHolder, itemIconOf, loadItemIcons, paintItemIcons: #332; itemArtOf, the tooltip's painted token: #506; kindIcon, a custom or homebrew item's kind picture, and its own picture: itemPicKey, loadItemPics, itemPicMay, #637), item tooltips (itemName, itemTip, itemTips, ITEM_G, itemAbout:
+   invQty / paintInv / useItem (counters), gearPanel, item icons (ITIC, itemIcHolder, itemIconOf, itemEntryOf (#667), loadItemIcons, paintItemIcons: #332; itemArtOf, the tooltip's painted token: #506; kindIcon, a custom or homebrew item's kind picture, and its own picture: itemPicKey, loadItemPics, itemPicMay, #637), item tooltips (itemName, itemTip, itemTips, ITEM_G, itemAbout:
    every item's name is a .term that opens its own description in the glossary bubble, §16, even when it shares a
    spell's name), dropping and unequipping gear (gearCtl, gearAsk with
    its confirm box, lostCard, gearDrop, gearBack, gearEq, refreshCharges), attunement (ATTUNE_MAX, gearAt, gearAtSwap,
@@ -317,11 +317,16 @@ const itemIcHolder = (n, k = rarOf(n)) => typeof window.withV === 'function' ? '
 const rarKey = r => { const m = /^(very rare|uncommon|rare|legendary|artifact)\b/i.exec(String(r || '').trim()); return m ? m[1].toLowerCase().replace(' ', '-') : ''; };
 const rarOf = n => { const i = DATA.inventory.find(x => x.name === n); return i ? rarKey(i.rarity) : ''; };
 function itemIconOf(n){
+  const e = itemEntryOf(n);
+  return e && /^[a-z0-9-]{1,40}$/.test(e[0]) && ITIC.drawn.has(e[0]) ? e : null;
+}
+// the item's index entry, its small icon drawn or not (the painted token doesn't need the icon: #667, a cart's or a
+// saddle's painting showed nowhere while the cart and saddle icons weren't drawn)
+function itemEntryOf(n){
   if (!ITIC || !n) return null;
   const k = String(n).trim().toLowerCase(), m = ITIC.by;
   const al = Object.prototype.hasOwnProperty.call(USE_ALIAS, n) ? String(USE_ALIAS[n]).toLowerCase() : '';   // (own keys only: an item called "constructor")
-  const e = m.get(k) || (al && m.get(al)) || m.get(k + ' armor') || m.get(k.replace(/,? ?\+[1-3]$/, '')) || kindIcon(n);
-  return e && /^[a-z0-9-]{1,40}$/.test(e[0]) && ITIC.drawn.has(e[0]) ? e : null;
+  return m.get(k) || (al && m.get(al)) || m.get(k + ' armor') || m.get(k.replace(/,? ?\+[1-3]$/, '')) || kindIcon(n);
 }
 // A custom or homebrew item the list doesn't know (#637, Menno 3 Dec: "without one, a default picture for its kind with
 // the rarity ring"): its base item's entry when D&D Beyond names one (a homebrew Longsword's type), else its kind's
@@ -356,8 +361,8 @@ function loadItemIcons(){
 // covers it) or its family's, else none (the family not painted yet). ?v= is the paintings' hash (tools/art/icons.py).
 function itemArtOf(n, big){
   const own = itemPicOf(n); if (own) return big ? own.big : own.small;   // (its own picture first, #637)
-  const e = itemIconOf(n); if (!e || !ITIC.art) return '';
-  const a = /^[a-z0-9-]{1,40}$/.test(e[4] || '') ? e[4] : ITIC.unpainted.has(e[0]) ? '' : e[0];
+  const e = itemEntryOf(n); if (!e || !ITIC.art) return '';
+  const a = /^[a-z0-9-]{1,40}$/.test(e[4] || '') ? e[4] : /^[a-z0-9-]{1,40}$/.test(e[0]) && !ITIC.unpainted.has(e[0]) ? e[0] : '';
   return a ? '/item-art/' + a + '.webp?v=' + ITIC.art : '';
 }
 // An item's D&D Beyond description as one plain line for its folded row text (H11-7): marks and headings dropped

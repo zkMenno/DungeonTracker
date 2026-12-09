@@ -2,8 +2,10 @@
 // tools/test/web/portraittest.py). A player uploads a photo from ☰ → Customise → Portrait: the browser shrinks it
 // before sending (under 1024 × 1024 px), the sheet reloads with it in the crest, the home page list shows it, someone
 // the sheet is shared with sees it (without the row), a file that isn't a picture is refused with the server's
-// message, and "Use D&D Beyond's" (after a yes) deletes it and brings the D&D Beyond portrait back.
-// Screenshots (one contact sheet): $OUT/portrait-menu-390.png.
+// message, and "Use D&D Beyond's" (after a yes) deletes it and brings the D&D Beyond portrait back. Before it goes up
+// the picture opens in the framing step (#704, web/token-frame.js): Cancel sends nothing, a drag and a zoom decide
+// what's kept, and the stored picture is that framed crop (its middle is the point dragged to the middle).
+// Screenshots (one contact sheet): $OUT/portrait-menu-390.png, $OUT/portrait-frame-390.png.
 // Run: node tools/test/web/e2e-portrait.js [server URL], or as part of bash tools/test.sh web.
 const { chromium } = require('playwright'), watch = require('./watch'), path = require('path'), fs = require('fs');
 const B = watch.B, OUT = process.env.OUT || '/tmp';
@@ -40,7 +42,15 @@ const PHOTO = path.join(__dirname, '..', 'fixtures', 'portrait-photo.jpg');
   // upload the photo (1600 × 1200, 290 KB, with a rotate tag): what goes over the wire is the shrunk one
   let sent = 0;
   p.on('request', r => { if (r.url().includes('/api/portrait/') && r.method() === 'POST') sent = (r.postDataBuffer() || Buffer.alloc(0)).length; });
-  await Promise.all([p.waitForEvent('load', { timeout: 30000 }), p.setInputFiles('#menubox input[data-picfile]', PHOTO)]);
+  await p.setInputFiles('#menubox input[data-picfile]', PHOTO);
+  await p.waitForSelector('dialog.tfdlg[open]');   // the framing step first (#704)
+  await p.waitForFunction(() => !document.querySelector('dialog.tfdlg').getAnimations().length);   // (its fade-in done: the screenshot shows it settled)
+  await p.screenshot({ path: path.join(OUT, 'portrait-frame-390.png') });
+  const F0 = await p.evaluate(() => { const d = document.querySelector('dialog.tfdlg'), r = d.getBoundingClientRect(), v = d.querySelector('.tfview').getBoundingClientRect();
+    return { fits: r.left >= 0 && r.right <= innerWidth, view: Math.round(v.width), focus: document.activeElement === d.querySelector('.tfview'),
+      btns: [...d.querySelectorAll('[data-tf]')].map(b => b.dataset.tf) }; });
+  ok('picking a picture opens the framing step: a round token preview with the focus on it, Cancel and Use this (primary, right), inside a 390 px screen', F0.fits && F0.view >= 160 && F0.focus && F0.btns.join() === 'cancel,use' && sent === 0, F0);
+  await Promise.all([p.waitForEvent('load', { timeout: 30000 }), p.click('[data-tf=use]')]);
   await p.waitForSelector('#vitals');
   await p.waitForFunction(() => { const i = document.querySelector('.top .crestpic'); return i && i.complete; }).catch(() => {});
   const after = await crest();
@@ -70,6 +80,33 @@ const PHOTO = path.join(__dirname, '..', 'fixtures', 'portrait-photo.jpg');
   ok('a player it’s shared with sees the picture, and has no Portrait row', V.src && /^data:image\/jpeg/.test(V.src) && V.w === 512 && !V.row, { w: V.w, row: V.row });
   // back to D&D Beyond's: asks first (Cancel keeps it), then deletes and reloads
   await p.goto(sheet); await p.waitForSelector('#vitals'); await menu();
+  // the framing step (#704; after the 512 px checks above: a framed crop of a small picture isn't blown up): a wide picture (800 × 200, green with a red band at x 560-640, made in the page)
+  const wide = { name: 'wide.png', mimeType: 'image/png', buffer: Buffer.from(await p.evaluate(async () => { const c = document.createElement('canvas'); c.width = 800; c.height = 200;
+    const g = c.getContext('2d'); g.fillStyle = '#28a03c'; g.fillRect(0, 0, 800, 200); g.fillStyle = '#dc1414'; g.fillRect(560, 0, 80, 200);
+    const b = await new Promise(r => c.toBlob(r, 'image/png')); return [...new Uint8Array(await b.arrayBuffer())]; })) };
+  sent = 0;
+  await p.setInputFiles('#menubox input[data-picfile]', wide); await p.waitForSelector('dialog.tfdlg[open]');
+  await p.click('[data-tf=cancel]'); await p.waitForSelector('dialog.tfdlg', { state: 'detached' });
+  await p.waitForFunction(() => document.activeElement && document.activeElement.dataset.do === 'pick');   // (Cancel done: the focus is back)
+  const C = await p.evaluate(() => ({ menu: !!document.querySelector('#menubox .picpick'), focus: document.activeElement && document.activeElement.dataset.do, msg: (document.querySelector('#menubox .picslot .sndmsg') || {}).textContent || '' }));
+  ok('…Cancel sends nothing: no upload, the menu stays with the focus back on Replace', sent === 0 && C.menu && C.focus === 'pick' && !/Sending/.test(C.msg), { sent, C });
+  await p.setInputFiles('#menubox input[data-picfile]', wide); await p.waitForSelector('dialog.tfdlg[open]');
+  // it opens filling the circle (200 of the 800 px across, the middle at x 400): drag left by almost the preview's
+  // width, so about x 590 (the red band) comes to the middle; then + twice zooms in on it
+  const v = await p.locator('.tfview').boundingBox();
+  await p.mouse.move(v.x + v.width - 4, v.y + v.height / 2); await p.mouse.down();
+  await p.mouse.move(v.x + 6, v.y + v.height / 2, { steps: 8 }); await p.mouse.up();
+  await p.keyboard.press('+'); await p.keyboard.press('+');
+  await Promise.all([p.waitForEvent('load', { timeout: 30000 }), p.click('[data-tf=use]')]);
+  await p.waitForSelector('#vitals');
+  const P = await p.evaluate(async () => { const id = window.SHEET.character.id, rec = await window.SHEET.pb.collection('characters').getOne(id);
+    const tok = await window.SHEET.pb.files.getToken(), bmp = await createImageBitmap(await (await fetch(window.SHEET.pb.files.getURL(rec, rec.portrait, { token: tok }))).blob());
+    const c = new OffscreenCanvas(bmp.width, bmp.height), g = c.getContext('2d'); g.drawImage(bmp, 0, 0);
+    const at = (x, y) => [...g.getImageData(x, y, 1, 1).data];
+    return { w: bmp.width, h: bmp.height, mid: at(bmp.width >> 1, bmp.height >> 1), left: at(4, bmp.height >> 1), right: at(bmp.width - 5, bmp.height >> 1) }; });
+  const red = x => x[0] > 170 && x[1] < 70, green = x => x[1] > 120 && x[0] < 90;
+  ok('…the stored picture is the framed crop: square, its middle the red band dragged there, green either side of it (zoomed in, not the whole 800 px)', sent > 0 && P.w === P.h && red(P.mid) && green(P.left) && green(P.right), { sent, P });
+  await menu();
   await p.click('#menubox [data-act=pic][data-do=ddb]'); await p.waitForSelector('.modal.confirm');
   const ask = await p.textContent('.modal.confirm');
   await p.click('.modal.confirm [data-m="0"]'); await p.waitForTimeout(200);
