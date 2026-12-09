@@ -28,12 +28,14 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"image"
 	"image/draw"
 	"image/jpeg"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -427,6 +429,57 @@ func mapCache(e *core.FileDownloadRequestEvent) error {
 func registerBoardMaps(app core.App) {
 	app.OnFileDownloadRequest("board_maps").BindFunc(boardMapsFileGate) // the DM-like only; players get the masked copy (#398, board_mapmask.go)
 	app.OnFileDownloadRequest("board_maps").BindFunc(mapCache)
+	app.OnRecordEnrich("boards").BindFunc(enrichBoard)
+}
+
+// asksDoors (#770): whether a spectator's request or live subscription names boards.doors anywhere in its query (a
+// filter, sort, fields or expand; for a live subscription the JSON of its "?options=…", decoded, so no escape hides
+// it). enrichBoard keeps the field out of every answer, but a filter on it would still tell, one question at a time,
+// where the doors are and which are open (both reviews of #770). One check for both ways in: tabletGate refuses such a
+// request, realtime_guard.go drops such a subscription.
+func asksDoors(q url.Values) bool {
+	var walk func(v any) bool
+	walk = func(v any) bool {
+		switch x := v.(type) {
+		case string:
+			return strings.Contains(strings.ToLower(x), "doors")
+		case map[string]any:
+			for k, y := range x {
+				if walk(k) || walk(y) {
+					return true
+				}
+			}
+		case []any:
+			for _, y := range x {
+				if walk(y) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	for k, vs := range q {
+		for _, v := range vs {
+			if walk(k) || walk(v) {
+				return true
+			}
+			var o any
+			if k == "options" && json.Unmarshal([]byte(v), &o) == nil && walk(o) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// enrichBoard (#770): a spectator board link (a stream) sees no door marks, so boards.doors leaves every record answer
+// and live update it reads (PocketBase runs this per subscriber, with that subscriber's session). Its only route, POST
+// /api/board/open, drops the field itself (pb_hooks/board.pb.js). Everyone else who may read the board reads it.
+func enrichBoard(e *core.RecordEnrichEvent) error {
+	if a := e.RequestInfo; a != nil && a.Auth != nil && a.Auth.Collection().Name == "board_guests" && a.Auth.GetString("kind") == "spectator" {
+		e.Record.Hide("doors")
+	}
+	return e.Next()
 }
 
 // tabletGate (#240, the board link): a tablet session (collection board_guests, made by POST /api/board/join) reaches
@@ -450,6 +503,9 @@ func tabletGate(e *core.RequestEvent) error {
 	ok := tabletOK
 	if e.Auth.GetString("kind") == "spectator" {
 		ok = spectatorOK
+		if asksDoors(e.Request.URL.Query()) { // (#770: see asksDoors)
+			return e.ForbiddenError("A board link only opens the board.", nil)
+		}
 	}
 	if ok.MatchString(e.Request.Method + " " + e.Request.URL.Path) {
 		return e.Next()

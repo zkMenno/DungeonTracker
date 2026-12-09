@@ -4,7 +4,10 @@
 // Run: cd server && go test -run BoardGate .
 package main
 
-import "testing"
+import (
+	"net/url"
+	"testing"
+)
 
 func TestBoardGateLiveDrawing(t *testing.T) {
 	const tbl = "abcdefghij12345"
@@ -35,5 +38,26 @@ func TestBoardGateLiveDrawing(t *testing.T) {
 		if got := spectatorOK.MatchString(c.req); got != c.specs {
 			t.Errorf("spectator, %s: allowed %v, want %v", c.req, got, c.specs)
 		}
+	}
+}
+
+// asksDoors (#770, both reviews): a spectator's request or live subscription that names boards.doors, however written
+func TestSpectatorAsksDoors(t *testing.T) {
+	for _, c := range []struct {
+		q    string
+		want bool
+	}{
+		{"", false}, {"filter=" + url.QueryEscape(`board = "x"`), false}, {"sort=-updated&fields=id,tokens", false},
+		{"filter=" + url.QueryEscape(`doors ~ "d001"`), true}, {"sort=DOORS", true}, {"fields=id,doors", true},
+		{"options=" + url.QueryEscape(`{"query":{"filter":"doors ~ \"d001\""}}`), true},
+		{"options=" + url.QueryEscape(`{"query":{"filter":"tokens ~ \"x\""}}`), false},
+	} {
+		q, _ := url.ParseQuery(c.q)
+		if got := asksDoors(q); got != c.want {
+			t.Errorf("asksDoors(%q) = %v, want %v", c.q, got, c.want)
+		}
+	}
+	if !topicAsksDoors("boards/abc?options="+url.QueryEscape(`{"query":{"filter":"doors ~ \"1\""}}`)) || topicAsksDoors("boards/abc") {
+		t.Error("topicAsksDoors: the escaped filter must be caught, a plain topic let through")
 	}
 }
