@@ -23,6 +23,8 @@ const BUILT_IN = ["door", "chest", "trap", "light", "campfire", "barrel", "crate
 const MAX_STICKERS = 60, MAX_OWN = 40, MAX_SCENES = 30, NAME = 60, NOTES = 4000, DATA_MAX = 190000;
 // a scene's map files together (#698: 12 maps, 24 files, each read into the hook's memory on save and load; the DM's
 // storage counts them too). Over it: sceneBig, as for DATA_MAX (Menno 8 Dec: no new allowance, a dense scene is refused)
+// shortcut: a load reads the board (for Undo) and the scene, up to 2 x FILES_MAX at once; fine for one DM loading at a time.
+// If two worst-case loads at once ever show in the server memory graph, lower FILES_MAX or stream the copy.
 const FILES_MAX = 120 * 1024 * 1024;
 const QUOTA = 200 * 1024 * 1024;   // everything a DM uploads, all tables (handouts_utils.js QUOTA, board_handouts.go; Menno 26 Nov, #369)
 const UNDO_MS = 24 * 3600 * 1000;
