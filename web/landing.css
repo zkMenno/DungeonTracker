@@ -28,7 +28,7 @@
 .quicklink label{font-weight:600;margin:0 0 8px;display:block}
 .ql-row{display:flex;gap:8px} .ql-row input{flex:1;min-width:0}
 .ql-msg{margin:4px 0 0;color:var(--hp)} .ql-msg:empty{display:none}
-/* the read-only note under the link box: a bigger book, centred beside both lines, matching the hero's smaller note size */
+/* the read-only note under the link box: book icon centred beside the inline note, matching the hero's smaller note size */
 .ql-note{margin:10px 0 0;color:var(--muted);font-size:.875rem;line-height:1.45;display:flex;align-items:center;gap:12px}
 .ql-note .qlico{font-size:1.35rem;line-height:1;flex:none}
 .hero-art{display:flex;justify-content:center;align-items:flex-end;min-height:540px;padding:8px 0}
@@ -402,9 +402,6 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
    Browsers that support customizable selects (Chrome / Edge / Brave 135+) draw the open list from these rules:
    the look's surface, accent for the hovered and chosen option, and our own chevron (the built-in picker icon is
    hidden). Other browsers keep their own list, coloured by `select option` above. */
-/* the front page's read-only note: two sentences, each on its own line (one line each on wide screens) */
-.ql-note .qltxt{display:grid;gap:4px}
-.ql-note .qltxt > span{text-wrap:balance}
 @media (max-width:380px){
 .ql-note{gap:8px} .ql-note .qlico{font-size:1.25rem}
 }
