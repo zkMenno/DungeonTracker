@@ -221,6 +221,17 @@ mine = next((t for t in req('GET', '/api/tables', tok=tc)[1]['tables'] if t['id'
 check('…the co-DM\'s table list says so', mine.get('codm') is True, mine)
 check('…and everyone sees who it is (the seat marked co)', any(m.get('co') and m['character'] == cc['id'] for m in next(t for t in req('GET', '/api/tables', tok=ta)[1]['tables'] if t['id'] == T)['members']))
 s, r = req('POST', '/api/board/open', {'table': T}, tc); check('co-DM: opens the board as the DM does (role codm, the fogged enemies too)', s == 200 and r.get('role') == 'codm' and 'rllurk' in json.dumps(r.get('fogged')), [s, r.get('role')])
+# a stale party summary (#777, #545's nit): only the DM's or co-DM's open puts it right, and an open with nothing stale writes nothing
+def brec(): return req('GET', '/api/collections/boards/records/' + BID, tok=_su())[1]
+def spoil(): req('PATCH', '/api/collections/boards/records/' + BID, {'party': [{'id': ca['id'], 'n': 'Stale', 'hp': 999, 'max': 999}]}, _su())
+spoil()
+for who, tok in [('a player', ta), ('the screen', SCR), ('the spectator', SP)]:
+    req('POST', '/api/board/open', {'table': T}, tok); check('%s\'s open leaves a stale party as it is (only reads)' % who, brec()['party'][0].get('hp') == 999)
+s, r = req('POST', '/api/board/open', {'table': T}, tc); b1 = brec()
+check('the co-DM\'s open puts a stale party right (the answer too)', s == 200 and all(x.get('hp') != 999 for x in b1['party']) and len(b1['party']) >= 2 and all(x.get('hp') != 999 for x in r['board']['party']), b1['party'])
+time.sleep(1.1); req('POST', '/api/board/open', {'table': T}, td)
+check('…the DM\'s open after it, nothing stale: no write', brec()['updated'] == b1['updated'])
+spoil(); req('POST', '/api/board/open', {'table': T}, td); check('the DM\'s open puts it right too', all(x.get('hp') != 999 for x in brec()['party']))
 s, r = req('GET', '/api/foes/fight?table=' + T, tok=tc); check('co-DM: reads the fight, numbers and all', s == 200 and any(c['id'] == 'rlogre' and c['hp'] == 59 for c in r['fight']['copies']), [s, r])
 s, r = req('GET', '/api/collections/foe_fights/records/' + FID, tok=tc); check('co-DM: …through the records API too (its live updates)', s == 200, s)
 s, r = req('GET', '/api/collections/board_maps/records?filter=' + urllib.parse.quote('board="%s"' % BID), tok=tc); check('co-DM: sees the hidden map', s == 200 and HIDDEN_MAP in [x['id'] for x in r['items']], r)

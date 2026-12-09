@@ -51,6 +51,14 @@ const B = watch.B;
   }
   const tid = await a.evaluate(() => SR.table && SR.table.id);
   ok('both players are at the DM\'s table', !!tid && await h.evaluate(id => SR.table && SR.table.id === id, tid), tid);
+  // #777: a seated player's sheet opens with one read of the handouts and one of its tables (each was read twice: the
+  // handouts again on the first connect, the tables again by the Private-sheet card)
+  { const url = a.url(), seen = []; const log = r => { const u = r.url(); if (/board_handouts\/records\?|\/api\/tables\?character=/.test(u)) seen.push(u.includes('board_handouts') ? 'ho' : 'tables'); };
+    await a.goto('about:blank'); a.on('request', log); await a.goto(url); await a.waitForSelector('#vitals'); await a.waitForTimeout(4000); a.off('request', log);
+    const n = k => seen.filter(x => x === k).length;
+    ok('a seated player\'s sheet open reads the handouts once and its tables once', n('ho') === 1 && n('tables') === 1, seen);
+    const pv = await a.evaluate(() => window.SHEET.character.visibility || 'private');
+    ok('…on a Private sheet, so the Private-at-a-table card asked too', pv === 'private' && await a.locator('#privnudge').count() === 1, pv); }
   const { call } = watch;
   // #292: a screen that typed the code waits for Allow; the DM taps it, through the route the Allow card uses
   const allowScreen = async (pg, tid) => { for (let i = 0; i < 100; i++) { const r = (await call(pg, '/api/board/link/status', { table: tid })).j || {};

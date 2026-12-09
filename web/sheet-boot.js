@@ -182,6 +182,11 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
 
   const artPics = new Map();   // art-library handout pictures as data: addresses, by "<pack>/<monster>" (handoutPic, #339)
   // What the engine reads to know it runs in the web app (see §03, §17, §21), and its db stand-in.
+  // GET /api/tables for this character, one at a time (#777): a call made while one is on its way gets that answer
+  // (the engine's table panel and the Private-sheet card both ask on open); once it's answered or failed, the next call
+  // asks again, so a join or a leave is never answered from before it
+  let tablesNow = null;
+  const tables = () => tablesNow || (tablesNow = pb.send('/api/tables?character=' + encodeURIComponent(ch.id), { requestKey: null }).finally(() => { tablesNow = null; }));
   window.SHEET = {
     pb, character: ch, mine,
     visitor,   // signed out, on a Public sheet (#548): read-only (mine false), no Notes tab, "Make your own copy" (engine §13)
@@ -209,7 +214,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
       ? pb.send('/api/roll/targets?table=' + encodeURIComponent(table) + '&character=' + encodeURIComponent(ch.id), { requestKey: null })
       : pb.send('/api/roll/' + encodeURIComponent(id) + '/' + what, { method: 'POST', body: Object.assign({ table, character: ch.id }, body), requestKey: null }) : null,
     // the tables this character is at: {tables: [{id, name, feed, members, last, …}]}
-    tables: () => pb.send('/api/tables?character=' + encodeURIComponent(ch.id), { requestKey: null }),
+    tables,
     // code tables (phase 2b): make one, join, leave, remove a character, a new code, delete. what: '' (make), 'join',
     // 'leave', 'kick', 'code', 'delete'; this character goes along where a route takes one
     tableDo: mine ? (what, body) => pb.send('/api/tables' + (what ? '/' + what : ''), { method: 'POST', body: Object.assign({ character: ch.id }, body), requestKey: null }) : null,
@@ -240,8 +245,9 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
       const soon = () => { clearTimeout(timer); timer = setTimeout(read, 120); };
       read();
       const sub = window.liveSub(pb, () => pb.realtime.subscribe('dt/handouts/' + id, soon));   // (refused: goes live later, #663)
-      const conn = window.liveSub(pb, () => pb.realtime.subscribe('PB_CONNECT', () => { if (live) soon(); }));
-      return () => { live = false; clearTimeout(timer); sub.stop(); conn.stop(); };
+      // read again on every connect but the first (the read above is the start; #777: the raw PB_CONNECT read it twice)
+      const conn = window.onReconnect(pb, () => { if (live) soon(); }, sub.ready);
+      return () => { live = false; clearTimeout(timer); sub.stop(); conn(); };
     },
     // a handout's picture as an address for <img>: an upload through a file token (the phone copy unless big), an art-library
     // picture fetched with the sign-in header (GET /api/art/… needs it) as a data: address (the CSP allows no blob:
@@ -311,7 +317,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
   // your own character in a D&D Beyond campaign, not verified yet: the small "Verify to join" card (#322)
   if (mine && !fromCopy && ch.campaign && !ch.verified) verifyNudge(pb, ch);
   // your own Private character seated at a table: the board shows others only its name, so say so once (#369)
-  if (mine && !fromCopy && (ch.visibility || 'private') === 'private') privateSeatNudge(pb, ch);
+  if (mine && !fromCopy && (ch.visibility || 'private') === 'private') privateSeatNudge(pb, ch, tables);
   // first open: save the compact copy (window.SHEET.saved settles when it's stored; tests wait on it), then keep the
   // device copy again with that data: the one kept at line ~70 had none yet, so the sheet wouldn't open offline until
   // a second visit online (#163)
@@ -388,11 +394,11 @@ function verifyNudge(pb, ch) {
 // the DM) only its name: no picture, HP or conditions (server/pb_hooks/board_hooks.js seatOf). Opening your own Private
 // sheet while it sits at a table: a small card at the bottom says so, with the two ways to share it ("Campaign only",
 // "Public"), or "Later" (hidden for this sheet on this device). Never on a sheet at no table.
-function privateSeatNudge(pb, ch) {
+function privateSeatNudge(pb, ch, tables) {
   const LATER = 'private-seat-later';
   let later = []; try { later = JSON.parse(localStorage.getItem(LATER)) || []; } catch (_) {}
   if (!Array.isArray(later) || later.includes(ch.id) || !navigator.onLine) return;
-  pb.send('/api/tables?character=' + encodeURIComponent(ch.id), { requestKey: null }).then(r => {
+  tables().then(r => {
     if (!r || !Array.isArray(r.tables) || !r.tables.length || (ch.visibility || 'private') !== 'private') return;
     const el = document.createElement('section'); el.id = 'privnudge'; el.className = 'syncnudge verifynudge'; el.setAttribute('aria-label', '{{attr:sheet.privSeat.label}}');
     el.innerHTML = '<div class="snbody"><p><b>{{sheet.privSeat.title}}</b></p><p class="small">{{sheet.privSeat.why}}</p></div>'
