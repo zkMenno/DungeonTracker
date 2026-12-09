@@ -100,7 +100,7 @@ footer.foot a{white-space:nowrap}
 /* phones: the portrait floats, so a long name and its class line run on under it across the card instead of
    down a narrow column beside it (#105: at 320 px a long name took 7 lines and the class line broke after each class) */
 @media (max-width:560px){
-.ch > .open{grid-row:1;flex-basis:auto;grid-column:2/4;display:block}
+.ch > .open{grid-row:1;flex-basis:auto;grid-column:1;display:block}
 .ch > .open > .chpic{float:left;margin:0 12px 4px 0} .ch > .open > :not(.chpic){display:block}
 }
 /* the narrowest phones keep the 40px portrait, so a long name still runs the card's width (#105; e2e-home320) */
@@ -112,10 +112,12 @@ footer.foot a{white-space:nowrap}
 }
 @media (max-width:560px){
 .ch > .contbtn .d20i{display:none}
-.ch{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;column-gap:8px;row-gap:8px}
-.ch > .chstar{grid-column:1;grid-row:1}
-.ch > .chmore{grid-row:1;grid-column:4;justify-self:end}
-.ch > .chctl{grid-row:2;width:auto;justify-content:flex-start;flex-wrap:nowrap;min-width:0;grid-column:1/3}
+/* name … ⋯ on top; who can see it with ☆ to its right under ⋯; Continue → on its own line, on the right. The ☆ used
+   to sit left of the name and squeezed it, so class lines broke onto extra lines (Menno, 9 Dec 2026) */
+.ch{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:8px}
+.ch > .chstar{grid-column:2;grid-row:2;justify-self:center;margin-right:0}
+.ch > .chmore{grid-row:1;grid-column:2;justify-self:end}
+.ch > .chctl{grid-row:2;width:auto;justify-content:flex-start;flex-wrap:nowrap;min-width:0;grid-column:1}
 .ch > .chctl:empty{display:none}
 }
 @media (max-width:520px){
@@ -1156,24 +1158,21 @@ select option:disabled{color:var(--muted)}
 .askcard span{color:var(--muted);line-height:1.5}
 .askcard .row{gap:8px;margin-top:8px;justify-content:center}
 /* ── Phones: a character row in two lines, How it works steps ──────────────────────────────────────────── */
-/* ☆ name … ⋯, then Verify, who can see it and Continue →, instead of four lines. Continue → spans columns
-   3–4 so the narrow ⋯ alone sizes column 4 and the name's column keeps its width (Verify and who-can-see
-   then share columns 1–2) */
+/* name … ⋯, then Verify, who can see it and ☆, then Continue → on the right (see the grid further up) */
 @media (max-width:560px){
-.ch > .contbtn{grid-row:2;padding:8px 12px;grid-column:3/5;justify-self:end}
+.ch > .contbtn{grid-row:3;padding:8px 12px;grid-column:1/-1;justify-self:end}
 .ch > .small.muted{grid-column:1/-1}
 .secrow .secbtns > .btn{align-self:auto}
 }
-/* 320 px phones: the name takes the whole first line, with ☆ and ⋯ over its top-right corner (an empty float keeps
-   the first lines clear of them, so a long name runs the card's whole width under them; #105); Verify and who-can-see
-   get the whole second line, so "My party and DM can see" fits beside Verify or drops under it, never past the card
+/* 320 px phones: the name takes the whole first line, with ⋯ over its top-right corner (an empty float keeps
+   the first lines clear of it, so a long name runs the card's whole width under it; #105); Verify, who-can-see and ☆
+   get the second line, so "My party and DM can see" fits beside Verify or drops under it, never past the card
    (#455); Continue → takes a line of its own */
 @media (max-width:380px){
 .ch > .open{grid-row:1;grid-column:1/-1}
-.ch > .open::before{content:"";float:right;width:100px;height:44px}
-.ch > .chmore{align-self:start;z-index:1}
-.ch > .chstar{grid-row:1;grid-column:3;align-self:start;z-index:1}
-.ch > .chctl{grid-row:2;grid-column:1/-1;flex-wrap:wrap}
+.ch > .open::before{content:"";float:right;width:56px;height:44px}
+.ch > .chmore{grid-column:2;align-self:start;z-index:1}
+.ch > .chctl{grid-row:2;grid-column:1;flex-wrap:wrap}
 .ch > .chctl .vismenu{flex:1 1 auto;min-width:0}
 .ch > .chctl .btn{padding-left:10px;padding-right:10px}
 .ch > .contbtn{grid-row:3;grid-column:1/-1;justify-self:stretch;justify-content:center}
