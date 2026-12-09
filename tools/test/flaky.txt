@@ -6,3 +6,5 @@ e2e-admin #600
 e2e-retry #610
 e2e-boardnames #617
 e2e-boardfx #634
+e2e-boardmenu #755
+e2e-boardhex #755
