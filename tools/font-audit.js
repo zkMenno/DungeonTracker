@@ -76,18 +76,18 @@ function scan([ref, keep]) {
       await p.click('.trybtn'); await p.waitForTimeout(600); await audit('try picker');
     }],
     ['signin', '/#signin', false, async p => { await p.evaluate(() => { const d = document.querySelector('.pwbox'); if (d) d.open = true; }); }],
-    ['help', '/help.html', false],
-    ['legal', '/legal.html', false, async (p, audit) => { await p.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true; })); await audit('all open'); }],
+    ['help', '/help', false],
+    ['legal', '/legal', false, async (p, audit) => { await p.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true; })); await audit('all open'); }],
     ['404', '/no-such-page', false],
-    ['admin', '/admin.html', false],
+    ['admin', '/admin', false],
     ['feedback', '/', false, async p => { await p.click('.foot [data-feedback]'); await p.waitForSelector('#fbpop.show'); }],
-    ['try-brute', '/try.html?c=brute', false, async (p, audit) => {
+    ['try-brute', '/try?c=brute', false, async (p, audit) => {
       await sheetTabs(p, audit);
       await p.click('.hptile'); await p.waitForTimeout(600); await audit('hp drawer'); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
       await p.evaluate(() => showTab(TABS[0][0])); await p.click('[data-hit]'); await p.waitForTimeout(2500); await audit('roll card'); await p.evaluate(() => typeof closeRoll === 'function' && closeRoll());
       await p.evaluate(() => { const t = document.querySelector('button.term'); t.scrollIntoView(); toggleTip(t); }); await p.waitForTimeout(500); await audit('rules bubble'); await p.evaluate(() => closeTip());
     }],
-    ['try-mage', '/try.html?c=mage', false, async (p, audit) => {
+    ['try-mage', '/try?c=mage', false, async (p, audit) => {
       await sheetTabs(p, audit);
       await p.click('#condbtn'); await p.waitForTimeout(600); await audit('conditions'); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
       await p.evaluate(() => toggleMenu()); await p.waitForTimeout(600); await audit('menu'); await p.evaluate(() => toggleMenu()); await p.waitForTimeout(400);
@@ -97,7 +97,7 @@ function scan([ref, keep]) {
       await p.evaluate(() => openDiceMaker()); await p.waitForTimeout(800); await audit('dice maker'); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
       await p.evaluate(() => { confirmBox('Leave the table?', 'Your changes on this device stay here until you come back.', 'Leave'); }); await p.waitForTimeout(500); await audit('confirm box'); await p.keyboard.press('Escape');
     }],
-    ['tips', '/try.html?c=brute', false, null, { tips: true }],
+    ['tips', '/try?c=brute', false, null, { tips: true }],
     ['home', '/', true, async (p, audit) => {
       await p.click('#tmbtn'); await p.waitForTimeout(500); await audit('☰ menu'); await p.click('#tmbtn'); await p.waitForTimeout(300);
       await p.click('[data-hometab=party]'); await p.waitForTimeout(500); await audit('campaigns tab (invite, DM)');   // (the Party tab is Campaigns since #321)
@@ -109,7 +109,7 @@ function scan([ref, keep]) {
       await tabNamed('data')(p); await p.waitForTimeout(400); await p.click('#delacct'); await p.waitForTimeout(400); await audit('delete account step 1');
       await p.evaluate(() => { const u = pb.authStore.record.username; document.querySelector('#delname').value = u; }); await p.click('#delgo'); await p.waitForTimeout(400); await audit('delete account step 2');
     }],
-    ['dm', '/dm.html', true, async (p, audit) => {
+    ['dm', '/dm', true, async (p, audit) => {
       // a new DM makes a table (the phone run); the laptop run finds it already made. Its code is on ⚙️ Settings
       // (the DM screen's tabs since batch m)
       await p.waitForSelector('#dmmake, #dmt-settings');
@@ -128,7 +128,7 @@ function scan([ref, keep]) {
       if (DMCODE) try {
         await p.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await p.waitForSelector('#srcode'); await p.waitForTimeout(400); await audit('notes · rolls');
         await p.fill('#srcode', DMCODE); await p.press('#srcode', 'Enter'); await p.waitForFunction(() => SR.table && SR.unsub, null, { timeout: 10000 }).catch(() => {});
-        const d = await p.context().newPage(); await d.goto(SITE + '/dm.html', { waitUntil: 'load' }); await d.waitForSelector('#dmfight'); await d.waitForTimeout(800); await d.click('#dmfight');
+        const d = await p.context().newPage(); await d.goto(SITE + '/dm', { waitUntil: 'load' }); await d.waitForSelector('#dmfight'); await d.waitForTimeout(800); await d.click('#dmfight');
         await p.waitForSelector('#turnstrip .turnbar', { timeout: 10000 }); await p.evaluate(() => goTab(TABS[0][0])); await p.waitForTimeout(500); await audit('turn order strip');
         await p.evaluate(() => trToggle()); await p.waitForTimeout(500); await audit('turn order open'); await p.evaluate(() => trToggle());
         await d.waitForTimeout(800); report[`dm · in a fight · ${p.viewportSize().width < 600 ? 'phone' : 'laptop'}`] = await d.evaluate(scan, [REF, KEEP]); await d.close();
