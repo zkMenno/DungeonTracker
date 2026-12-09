@@ -9,7 +9,7 @@
 /* Everything that moves is behind prefers-reduced-motion or html.anim (set by the script), so without either
    it's still. .phone gets its tilt (--rot) here. */
 .hero{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center;padding:32px 0 56px;position:relative;overflow-x:clip}
-.hero-title{font-family:var(--f-display);font-weight:700;font-size:clamp(1.85rem,3.1vw,2.2rem);line-height:1.1;margin:0 0 10px;max-width:680px;color:var(--ink);text-wrap:balance}
+.hero-title{font-family:var(--f-display);font-weight:700;font-size:clamp(2.125rem,4vw,2.875rem);line-height:1.08;margin:0 0 12px;max-width:680px;color:var(--ink);text-wrap:balance}
 .hero-text .eyebrow{margin:0 0 24px}
 .hero-text .lede{margin:0 0 12px}
 /* short phones (320 × 640, #105): the gold button comes up right after the pitch, so it's on the first screen; the four
@@ -28,11 +28,12 @@
 .quicklink label{font-weight:600;margin:0 0 8px;display:block}
 .ql-row{display:flex;gap:8px} .ql-row input{flex:1;min-width:0}
 .ql-msg{margin:4px 0 0;color:var(--hp)} .ql-msg:empty{display:none}
-/* the read-only note under the link box: a bigger book, centred beside both lines, matching the hero's smaller note size */
+/* the read-only note under the link box: book icon centred beside the inline note, matching the hero's smaller note size */
 .ql-note{margin:10px 0 0;color:var(--muted);font-size:.875rem;line-height:1.45;display:flex;align-items:center;gap:12px}
 .ql-note .qlico{font-size:1.35rem;line-height:1;flex:none}
 .hero-art{display:flex;justify-content:center;align-items:flex-end;min-height:540px;padding:8px 0}
-.hero-art .phone{z-index:2;transform:none;--rot:0deg;width:306px;margin-left:92px;padding:6px;border-radius:36px;background:#192431;border:2px solid color-mix(in srgb,var(--brass) 52%,transparent);
+/* the clip is a full iPhone screen (9:19.5, 9 Dec): on a short laptop screen the phone narrows so it stays in view */
+.hero-art .phone{z-index:2;transform:rotate(3deg);--rot:3deg;width:min(306px,34vh);margin-left:92px;padding:6px;border-radius:36px;background:#192431;border:2px solid color-mix(in srgb,var(--brass) 52%,transparent);
   box-shadow:0 28px 65px rgba(0,0,0,.62),inset 0 1px 0 rgba(248,222,152,.3)}
 .hero-art .phone video{border-radius:30px}
 .hero-pc{position:absolute;bottom:-6px;height:290px;width:auto;max-width:none;pointer-events:none;z-index:1;
@@ -62,7 +63,7 @@
 @media (max-width:860px){
 .hero{grid-template-columns:1fr;gap:8px}
 .hero-art{min-height:0;width:100%;overflow:hidden;order:-1;margin:0 auto 4px;padding:12px 0 10px}
-.hero-art .phone{width:260px;margin-left:64px}
+.hero-art .phone{width:min(260px,34vh);margin-left:64px}
 .hero-pc{height:224px}
 .hero-pc-l{right:calc(50% + 36px)}
 .d20-big{width:240px;height:240px}
@@ -71,7 +72,7 @@
 @media (max-width:520px){
 .ql-row{flex-direction:column}
 .hero-art{order:0;margin:16px auto 0}
-.hero-art .phone{width:min(230px,64vw);margin-left:52px}
+.hero-art .phone{width:min(230px,64vw,34vh);margin-left:52px}
 .hero-pc{height:185px}
 .hero-pc-l{right:calc(50% + 26px)}
 }
@@ -119,12 +120,12 @@
 /* ── Background dice: d4 … d20 outlines tumbling behind the page (src/bgdice.html, .bgdice) ────────────── */
 html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.grabbing-die *{cursor:grabbing!important;user-select:none!important}
 /* ── Features 3 × 2 and the demo clips (web/media/, recorded from the app) ─────────────────────────────── */
-.clip-pc{display:block;height:185px;width:auto;max-width:100%;margin:0 auto -22px;position:relative;z-index:1;pointer-events:none;
+.clip-pc{display:block;height:185px;width:auto;max-width:100%;margin:0 auto -22px;position:relative;z-index:1;pointer-events:none;transform:scaleX(-1);
   -webkit-mask-image:linear-gradient(#000 78%,transparent 100%);mask-image:linear-gradient(#000 78%,transparent 100%);
   filter:drop-shadow(0 12px 24px rgba(0,0,0,.5))}
 .clipphone{position:relative;z-index:2;width:100%;border-radius:34px;padding:12px;box-sizing:border-box;background:linear-gradient(160deg,#2b2620,#121010);
   box-shadow:0 26px 54px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06) inset}
-.clipphone video{display:block;width:100%;height:auto;border-radius:22px;background:#0f1720;aspect-ratio:544/916}
+.clipphone video{display:block;width:100%;height:auto;border-radius:22px;background:#0f1720;aspect-ratio:540/1174}
 /* ── Dice-set names on hover: the app's tooltip bubble (src/app.css .bubble) ───────────────────────────── */
 /* same colours, arrow, pop and parchment (the parchment texture in dark mode; the party's tooltips share it) */
 .dtip{position:fixed;z-index:60;width:max-content;max-width:min(300px,calc(100vw - 24px));background:var(--ink);color:var(--bg);border-radius:12px;
@@ -401,9 +402,6 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
    Browsers that support customizable selects (Chrome / Edge / Brave 135+) draw the open list from these rules:
    the look's surface, accent for the hovered and chosen option, and our own chevron (the built-in picker icon is
    hidden). Other browsers keep their own list, coloured by `select option` above. */
-/* the front page's read-only note: two sentences, each on its own line (one line each on wide screens) */
-.ql-note .qltxt{display:grid;gap:4px}
-.ql-note .qltxt > span{text-wrap:balance}
 @media (max-width:380px){
 .ql-note{gap:8px} .ql-note .qlico{font-size:1.25rem}
 }

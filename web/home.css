@@ -307,7 +307,7 @@ body.front,body.signedin,body:has(main.legalmain),body:has(main.supportmain),bod
 .phone{width:210px}
 }
 /* the recording in the hero phone (the crit attack) */
-.phone video{display:block;width:100%;height:auto;border-radius:22px;aspect-ratio:544/910;background:#0f1720}
+.phone video{display:block;width:100%;height:auto;border-radius:22px;aspect-ratio:540/1174;background:#0f1720}
 /* bigger type for the landing (after the base sizes of the blocks above) */
 .features p,.steps p,.dice-text p:last-child{font-size:var(--read);line-height:1.55}
 .features h3{font-family:var(--f-display);display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:1.25rem}
@@ -970,7 +970,10 @@ body:not(.front) main h2{font-size:1.25rem}
 @media (min-width:1100px){
 .homelayout{display:grid;grid-template-columns:220px minmax(0,1fr);column-gap:32px;align-items:start}
 .homelayout > .htab{grid-column:2;grid-row:1}
-.homelayout > .hometabs{grid-column:1;grid-row:1;flex-direction:column;flex-wrap:nowrap;gap:2px;padding:4px 0;border:0;border-radius:0;background:none;box-shadow:none;top:16px}
+.homelayout > .hometabs{grid-column:1;grid-row:1;flex-direction:column;flex-wrap:nowrap;gap:2px;padding:16px 10px 10px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.18);top:16px}
+/* its title and a divider (H14-2, Menno 9 Dec: "give it a Menu title + divider, some kind of a background"); the title
+   comes from data-title (home.list.menu), so the tablist holds only its tabs */
+.homelayout > .hometabs::before{content:attr(data-title);display:block;margin:0 6px 10px;padding:0 0 10px;border-bottom:1px solid var(--line);font-family:var(--f-display);font-size:1.15rem;color:var(--ink);letter-spacing:.01em}
 .homelayout > .hometabs.stuck::before{content:none}
 .homelayout > .hometabs button{flex:none;display:flex;align-items:center;gap:8px;justify-content:flex-start;text-align:left;background:none;border:0;border-radius:10px;padding:6px 12px;font-weight:400;min-height:44px;white-space:normal}
 .homelayout > .hometabs button:active{transform:none;background:color-mix(in srgb,var(--brass) 18%,transparent)}
