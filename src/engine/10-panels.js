@@ -221,16 +221,23 @@ function atkItems(){
 }
 // repaint the Combat tab in place (then Action Resources, the saved card order and the drag handles)
 function paintCombat(){ const el = document.querySelector('[data-panel="combat"]'); if (!el) return; el.innerHTML = combatPanel(); markText(el); paintRes(); applySecOrder(el); bindListDrags(); }
-// drag to reorder: attack cards (Combat), favourite combos (Combos), favourite spells (Spells) and the Gear tab's
-// item lists; each drop saves the new order and repaints that tab
+// drag to reorder: attack cards and other actions (Combat), favourite combos (Combos), favourite spells and each spell
+// level (Spells), the Gear tab's item lists and the Traits cards; each drop saves the new order and repaints that tab
 function bindListDrags(){
   skDrag();
-  bindDragList(document.querySelector('[data-panel="combat"]'), 'atk', '.atklist > .atkdrag', r => r.dataset.key, order => { ui.wOrder = order; saveUi(); paintCombat(); });
+  // the attacks, other actions, spell levels and Traits cards (#681): like the Gear tab's, the mouse or a finger's hold
+  // anywhere on the row, or the grip at once when ↕ Sections → Reorder shows them
+  bindDragList(document.querySelector('[data-panel="combat"]'), 'atk', '.atklist > .atkdrag', r => r.dataset.key, order => { ui.wOrder = order; saveUi(); paintCombat(); }, { handle: '.ghandle', scroll: true });
+  bindDragList(document.querySelector('[data-panel="combat"]'), 'act', '[data-gl="act"] > .actdrag', r => r.dataset.gk, gearReorder, { handle: '.ghandle', scroll: true });
+  bindDragList(document.querySelector('[data-panel="spells"]'), 'splv', '[data-gl^="sp:"] > .spell', r => r.dataset.gk, gearReorder, { handle: '.ghandle', scroll: true });
+  bindDragList(document.querySelector('[data-panel="traits"]'), 'tr', '[data-gl^="tr:"] > .trdrag', r => r.dataset.gk, gearReorder, { handle: '.ghandle', scroll: true, summary: true });
+  document.documentElement.classList.toggle('grips', gripsOn());   // the grips show only when ↕ Sections → Reorder says so (§14, Menno 9 Dec)
   bindDragList(document.querySelector('[data-panel="combos"]'), 'cbfav', '.cbfavlist > .combo', r => r.dataset.cb, order => {
     ui.cbFav = order.concat(cbFavs().filter(n => !order.includes(n))); saveUi(); paintCombos(); });
   bindDragList(document.querySelector('[data-panel="spells"]'), 'spfav', '.spfavlist > .spell', r => r.querySelector('.spstar').dataset.k, order => {
     ui.spFav = order.concat((ui.spFav||[]).filter(n => !order.includes(n))); saveUi(); paintSpells(); });
-  // the Gear tab's item lists (#622, §11 gearReorder): from the grip at once, or a finger's hold on the row; the page
+  // the Gear tab's item lists (#622, §11 gearReorder): the mouse or a finger's hold on the row, or the grip at once
+  // (shown by ↕ Sections → Reorder, #681); the page
   // scrolls along for a long Backpack
   bindDragList(document.querySelector('[data-panel="gear"]'), 'gear', '[data-gl] > .item.gr', r => r.dataset.gk, gearReorder, { handle: '.ghandle', scroll: true });
 }
@@ -267,8 +274,8 @@ function autoEconomy(){
 // Resources, then the turn-at-a-glance card (Menno, 18 Nov: resources before the turn card by default; Reorder still wins)
 function combatPanel(){
   const econ = PACK.turnEconomy ? PACK.turnEconomy() : autoEconomy();   // [tag, glossary term, [options…]] rows for the turn card
-  return activeBar()+'<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎯</span>{{sheet.combat.attacks}}</h2><span class="atktools">'+helpQ('attacks')+'<button type="button" class="term modeinfo" data-term="Advantage">{{sheet.combat.iGettingAdvantage}}</button></span></div><div class="atklist">'
-    + atkItems().map(([k, html]) => '<div class="atkdrag" data-key="'+esc(k)+'">'+html+'</div>').join('')
+  return activeBar()+'<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎯</span>{{sheet.combat.attacks}}</h2><span class="atktools">'+helpQ('attacks')+'<button type="button" class="term modeinfo" data-term="Advantage">{{sheet.combat.iGettingAdvantage}}</button></span></div><div class="atklist" data-gl="atk">'
+    + atkItems().map(([k, html]) => '<div class="atkdrag dgr" data-key="'+esc(k)+'" data-gk="'+esc(k)+'">'+dragGrip(esc(k), esc(k))+html+'</div>').join('')
     + '</div>'+(PACK.attackNote ? '<p class="small muted" style="margin:10px 0 0">'+PACK.attackNote()+'</p>' : '')+'</section>'
     + featActsCard()     // Breath Weapon and the player's custom actions, '' without any
     + companionsCard()   // 🐾 familiars, beast companions… (§12c), '' without any
@@ -293,9 +300,9 @@ const featText = fa => ftText(fillTpl(fa.text || '', D.totalLevel))
 function featActsCard(){
   const list = D.featActs || []; if (!list.length) return '';
   const row = (lbl, thr, meta) => '<span class="wl">'+lbl+'</span><span class="wt">'+thr+'</span><span class="wm">'+(meta||'')+'</span>';
-  return '<section class="card featcard"><h2><span class="emo" aria-hidden="true">✨</span>{{sheet.combat.otherActions}}</h2><div class="atklist">'
-    + list.map(fa => { const r = featRes(fa), left = r ? r.max - S[r.key] : null, roll = fa.hit != null || !!fa.dice, t = featText(fa);
-      return '<div class="atk featact" data-feat="'+esc(fa.key)+'"><div class="atkhead"><div class="t">'+esc(fa.name)
+  return '<section class="card featcard"><h2><span class="emo" aria-hidden="true">✨</span>{{sheet.combat.otherActions}}</h2><div class="atklist" data-gl="act">'
+    + listSort(list, 'act', fa => fa.key).map(fa => { const r = featRes(fa), left = r ? r.max - S[r.key] : null, roll = fa.hit != null || !!fa.dice, t = featText(fa);
+      return '<div class="actdrag dgr" data-gk="'+esc(fa.key)+'">'+dragGrip(esc(fa.key), esc(fa.name))+'<div class="atk featact" data-feat="'+esc(fa.key)+'"><div class="atkhead"><div class="t">'+esc(fa.name)
         + (fa.custom ? ' <span class="chip ghost">{{sheet.combat.customAction}}</span>' : '')+'</div>'
         + (roll ? '<button class="btn primary go atkbtn" data-act="featroll" data-k="'+esc(fa.key)+'"'+(left === 0 ? ' disabled' : '')+'>'+(fa.hit != null ? '{{sheet.combat.attack}}' : '{{sheet.combat.featRoll}}')+'</button>' : '')+'</div>'
         // (when it's used, Action / Bonus action / Reaction, opens its glossary bubble; then the range and the uses left)
@@ -307,7 +314,7 @@ function featActsCard(){
           + (fa.dice ? row('{{sheet.combat.damage}}', throwHtml(fa.dice+(fa.dmgMod ? sgn(fa.dmgMod) : '')), dmgTag(fa.type)) : '')
           + '</div>' : '')
         + (t ? '<p class="small featxt">'+esc(t.length > 260 ? t.slice(0, 257).replace(/\s\S*$/, '')+'…' : t)+'</p>' : '')
-        + '</div>'; }).join('')
+        + '</div></div>'; }).join('')
     + '</div></section>';
 }
 // 🎲 on one of them: spend its counter (if it has one), then the attack flow or the damage card
