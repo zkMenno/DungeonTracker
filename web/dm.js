@@ -31,6 +31,7 @@
 //      campaign table its party log, where the DM pins or corrects an entry.
 //   9. 🖼️ Campaign picture (#536, web/dm-campimg.js): the table's banner over the header, put up, replaced or removed
 //      by the DM or co-DM on the Settings (co-DM: Table) tab.
+//  10. 🎭 NPCs (#694, web/dm-npcs.js): the DM's named NPCs, their profiles and Add to fight, in a tab of their own.
 // Layout (#357, spec: the project doc claude/dm-screen-spec.md): a header with the table's name, then five tabs:
 //   🏰 Overview (the party from the board's summary with AC, the initiative now with Next turn, the last 3 rolls), 🍻 Party (who's seated, 6 and 8), ⚔️ Combat (the
 //   turn order and 5), 🎲 Rolls (3 and 4) and ⚙️ Settings (2's table controls, 7, Run another campaign: it leads to
@@ -105,7 +106,7 @@
     st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry);
     if (t) { store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); listenTurns(t.id); }
     // the co-DM (#419): no party sheets (the proven DM's read), no board link card and no journal (the DM's own)
-    paint(); if (!co()) { loadParty(); loadLink(); journal.load(); } loadOverview(); campimg.load();
+    paint(); if (!co()) { loadParty(); loadLink(); journal.load(); npcs.load(); } loadOverview(); campimg.load();
   }
   // One feed: read now, then every change, and again after a reconnect (follow(), web/sw-register.js).
   function listen(which, id){
@@ -229,6 +230,8 @@
   // ── The DM journal and the party log (web/dm-journal.js, loaded before this file; #339)
   const journal = window.DMJournal.init({ api, pb, esc, failText, secH: (e, t) => secH(e, t), root: box, table: () => st.cur, campaignOf: t => campaignOf(t),
     repaint: () => keepFocus(() => swap('dmjournal', () => journal.card())) });
+  // ── 🎭 The DM's NPCs (web/dm-npcs.js, loaded before this file; #694): the NPCs tab, the DM's only
+  const npcs = window.DMNpcs.init({ pb, esc, secH: (e, t) => secH(e, t), root: box, table: () => st.cur, repaint: () => keepFocus(() => swap('dmnpcs', () => npcs.card())) });
   // ── The table's campaign picture (web/dm-campimg.js, loaded before this file; #536): the header's banner, Settings' card
   const campimg = window.DMCampImg.init({ pb, esc, failText, secH: (e, t) => secH(e, t), root: box, table: () => st.cur,
     repaint: () => { if (st.cur && !st.adding) keepFocus(() => { swap('dmhead', headerCard); swap('dmcampimg', () => campimg.card()); }); } });
@@ -590,10 +593,10 @@
   // switches at once (no slide: tens of times a session, DESIGN.md §3), ← → Home End move along the bar, and the tab
   // sits in the address (/dm#combat) so a reload keeps it. Opening: the address's tab, else Combat while a fight
   // is on, else Overview (Menno's 3a). A live update to a hidden tab is skipped and drawn when the tab shows (swap).
-  const ALL_TABS = [['overview', '🏰', '{{home.dm.tabOverview}}'], ['party', '🍻', '{{home.dm.tabParty}}'], ['combat', '⚔️', '{{home.dm.tabCombat}}'], ['rolls', '🎲', '{{home.dm.tabRolls}}'], ['settings', '⚙️', '{{home.dm.tabSettings}}']];
+  const ALL_TABS = [['overview', '🏰', '{{home.dm.tabOverview}}'], ['party', '🍻', '{{home.dm.tabParty}}'], ['combat', '⚔️', '{{home.dm.tabCombat}}'], ['npcs', '🎭', '{{home.dm.tabNpcs}}'], ['rolls', '🎲', '{{home.dm.tabRolls}}'], ['settings', '⚙️', '{{home.dm.tabSettings}}']];
   // the co-DM (#419, Menno 27 Nov): Overview, Combat and Rolls, and a Table tab with the picker only; Party (its journal
-  // and the proven DM's sheets) and the table's settings stay the DM's. The server refuses those too.
-  const CO_TABS = ALL_TABS.filter(x => x[0] !== 'party').map(x => x[0] === 'settings' ? ['settings', '🔑', '{{home.dm.tabTable}}'] : x);
+  // and the proven DM's sheets), the NPCs (the DM's own, #694) and the table's settings stay the DM's. The server refuses those too.
+  const CO_TABS = ALL_TABS.filter(x => x[0] !== 'party' && x[0] !== 'npcs').map(x => x[0] === 'settings' ? ['settings', '🔑', '{{home.dm.tabTable}}'] : x);
   const tabsNow = () => co() ? CO_TABS : ALL_TABS;
   const tabOk = k => tabsNow().some(x => x[0] === k);
   const hashTab = () => { const h = location.hash.slice(1); return tabOk(h) ? h : ''; };
@@ -657,6 +660,7 @@
       case 'overview': return ovPartyCard() + '<div class="dmcols dmcols-ov">' + ovTurnsCard() + ovRollsCard() + '</div>';
       case 'party': return '<div class="dmcols dmcols-party"><div class="dmcol">' + seatedCard() + partyCard() + '</div><div class="dmcol">' + journal.card() + '</div></div>';
       case 'combat': return '<div class="dmcols dmcols-combat"><div class="dmcol">' + turnsCard() + '</div><div class="dmcol">' + foes.card() + '</div></div>';
+      case 'npcs': return npcs.card();
       case 'rolls': return '<div class="dmcols dmcols-rolls"><div class="dmcol">' + (diceOver() ? '' : trayCard()) + '</div><div class="dmcol">' + feedCard() + '</div></div>';
       case 'settings': return co() ? '<div class="dmcols dmcols-set"><div class="dmcol">' + coCard() + campimg.card() + anotherRow() + '</div></div>'
         : '<div class="dmcols dmcols-set"><div class="dmcol">' + tableCard() + campimg.card() + anotherRow() + '</div><div class="dmcol">' + boardCard() + '</div></div>';

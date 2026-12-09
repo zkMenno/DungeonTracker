@@ -347,3 +347,33 @@ details.dmbecome:not([open]){gap:0}
 }   /* (the DM screen's cards have 20 px of padding there) */
 .dmcampprev{width:100%;margin:0;border-radius:12px;max-width:420px;border:1px solid var(--line)}
 .dmanother,.dmback{justify-content:center}
+/* ── 🎭 NPCs (#694, web/dm-npcs.js): the list (a row per NPC: its round face, name and role) and the open profile.
+   Laptop: the list left, the profile right. Phone: an open profile takes the tab, Close goes back to the list. */
+.npcl,.npcfres{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.npcrow{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 8px;border:1px solid transparent;border-radius:12px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform var(--t-press) var(--ease-out)}
+.npcrow:active{transform:scale(.97)}
+.npcrow[aria-current="true"]{background:color-mix(in srgb,var(--brass) 12%,transparent);border-color:color-mix(in srgb,var(--brass) 50%,transparent)}
+.npcrow:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+@media (hover:hover) and (pointer:fine){ .npcrow:hover{border-color:var(--brass)} }
+.npcrt{display:grid;min-width:0}
+.npcrn{overflow-wrap:anywhere}
+.npcface{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;object-fit:cover;overflow:hidden;background:var(--raised);border:1px solid var(--line)}
+.npcface .foeic{width:34px;height:34px;margin:0;vertical-align:0}
+.npcinit{font-family:var(--f-display);font-weight:700;color:var(--muted)}
+.npcprof{display:grid;gap:12px}
+.npcpicrow{gap:12px;align-items:center;flex-wrap:nowrap}
+.npcpicrow>.npcface{width:72px;height:72px;background:repeating-conic-gradient(var(--line) 0 25%,transparent 0 50%) 0 0/12px 12px}
+.npcpicrow>.npcface .foeic{width:60px;height:60px}
+.npcpicbtns{flex-wrap:wrap;gap:8px;min-width:0}
+.npcfoerow{align-items:center;gap:8px;justify-content:space-between}
+.npcfoen{min-width:0;overflow-wrap:anywhere}
+.npcfres{grid-template-columns:minmax(0,1fr)}
+.npcfres .btn{width:100%;justify-content:flex-start;text-align:left;min-height:44px;overflow-wrap:anywhere}
+#npcnotesn.bad{color:var(--hp,#c0392b)}
+.npcprof .dmmsg:empty{display:none}
+.npcask{align-items:center}
+.npcask>span{flex:1 1 100%;text-align:right;text-wrap:pretty}
+.npcshowhint{margin:-4px 0 0;text-align:right;text-wrap:pretty}
+@media (max-width:959px){ .dmcols-npcs.open>.dmcol:first-child{display:none} }
+@media (min-width:960px){ .dmcols-npcs{grid-template-columns:minmax(0,5fr) minmax(0,7fr)} }

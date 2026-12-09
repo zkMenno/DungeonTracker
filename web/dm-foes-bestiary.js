@@ -93,24 +93,27 @@
     }
     S.picBusy = false; H.repaint();
   }
-  // a picked file → the Remove background dialog (#278 job 3, web/bg-remove.js + .css, fetched on first use) → the
-  // upload. Cancel in the dialog uploads nothing. If the dialog can't load (offline, blocked), the file goes up as it is.
+  // a picked file → the Remove background dialog (#278 job 3, web/bg-remove.js + .css) → the framing step (#694,
+  // web/token-frame.js: move and zoom inside the round token) → the upload; both scripts fetched on first use. Cancel
+  // in either uploads nothing. If they can't load (offline, blocked), the file goes up as it is. Shared with the NPC
+  // profile (web/dm-npcs.js) as DMFoes.framedPic.
   let bgLoad = null;
+  const script = src => new Promise(done => { const s = document.createElement('script'); s.src = withV(src); s.onload = () => done(true); s.onerror = () => { s.remove(); done(false); }; document.head.appendChild(s); });
   function loadBg(){
-    if (window.BGRemove) return Promise.resolve(window.BGRemove);
+    if (window.BGRemove && window.TokenFrame) return Promise.resolve(true);
     if (bgLoad) return bgLoad;
-    bgLoad = new Promise(done => {
-      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = withV('/bg-remove.css'); document.head.appendChild(l);
-      const s = document.createElement('script'); s.src = withV('/bg-remove.js');
-      s.onload = () => done(window.BGRemove || null); s.onerror = () => { bgLoad = null; s.remove(); done(null); };
-      document.head.appendChild(s);
-    });
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = withV('/bg-remove.css'); document.head.appendChild(l);
+    bgLoad = Promise.all([script('/bg-remove.js'), script('/token-frame.js')]).then(r => { if (r.every(Boolean)) return true; bgLoad = null; l.remove(); return false; });
     return bgLoad;
+  }
+  async function framedPic(file){
+    if (!await loadBg()) return file;
+    const cut = await window.BGRemove.dialog(file);
+    return cut && window.TokenFrame.frame(cut);
   }
   async function choosePic(id, file){
     if (S.picBusy) return;
-    const bg = await loadBg();
-    const blob = bg ? await bg.dialog(file) : file;
+    const blob = await framedPic(file);
     if (blob) sendPic(id, blob); else H.repaint();   // Cancel: nothing sent
     const up = H.root.querySelector('#foepicup'); if (up) up.focus();   // the focus goes back where the choice started
   }

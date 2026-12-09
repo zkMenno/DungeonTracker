@@ -62,7 +62,8 @@ async function hoOpen(id){
   const w = hoShell(); delete w.dataset.list; w.dataset.id = id;
   w.setAttribute('aria-label', h.title || '{{plain:sheet.handouts.handout}}');
   w.innerHTML = '<div class="mbox hobox hoview">' + (h.title ? '<h3 class="hotitle">'+esc(h.title)+'</h3>' : '')
-    + (h.kind === 'note' ? '<p class="hotext">'+esc(h.note)+'</p>' : '<div class="hopic"><img id="hoimg" alt="'+esc(h.title || '{{plain:sheet.handouts.picture}}')+'"></div>')
+    + (h.kind === 'note' ? '<p class="hotext">'+esc(h.note)+'</p>' : '<div class="hopic"><img id="hoimg" alt="'+esc(h.title || '{{plain:sheet.handouts.picture}}')+'"></div>'
+      + (h.note ? '<p class="holine">'+esc(h.note)+'</p>' : ''))   // a picture's line (#695: an NPC's public line)
     + '<div class="mbtns">' + (HO.items.length > 1 ? '<button class="btn" data-ho="back">{{sheet.handouts.all}}</button>' : '') + '<button class="btn primary" data-ho="close">{{sheet.handouts.close}}</button></div></div>';
   w.querySelector('[data-ho="close"]').focus({ preventScroll: true });
   if (h.kind === 'note') return;

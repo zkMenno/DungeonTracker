@@ -130,7 +130,8 @@
     st.view = id;
     const title = h.title ? '<h2 id="bhovt" class="bhovt">' + esc(h.title) + '</h2>' : '<h2 id="bhovt" class="bhovt sr">{{board.handouts.viewer}}</h2>';
     v.innerHTML = '<div class="bhobox">' + title
-      + (h.kind === 'note' ? '<p class="bhotext">' + esc(h.note) + '</p>' : '<div class="bhopic"><img alt="' + esc(h.title || '{{plain:board.handouts.picture}}') + '" id="bhoimg"></div>')
+      + (h.kind === 'note' ? '<p class="bhotext">' + esc(h.note) + '</p>' : '<div class="bhopic"><img alt="' + esc(h.title || '{{plain:board.handouts.picture}}') + '" id="bhoimg"></div>'
+        + (h.note ? '<p class="bholine">' + esc(h.note) + '</p>' : ''))   // a picture's line (#695: an NPC's public line)
       + '<div class="bhovbtns"><button type="button" class="btn primary" data-ho="shut">{{board.handouts.close}}</button></div></div>';
     v.hidden = false; v.setAttribute('aria-labelledby', 'bhovt');
     v.querySelector('[data-ho="shut"]').focus({ preventScroll: true });

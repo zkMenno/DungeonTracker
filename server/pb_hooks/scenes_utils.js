@@ -181,7 +181,8 @@ function storedBytes(app, dm) {
     "SELECT COALESCE(SUM(bytes), 0) AS n FROM board_maps WHERE by = {:d}",
     "SELECT COALESCE(SUM(bytes), 0) AS n FROM foe_pics WHERE owner = {:d}",
     "SELECT COALESCE(SUM(bytes), 0) AS n FROM table_pics WHERE by = {:d}",   // campaign pictures (#536, server/campaign_image.go)
-    "SELECT COALESCE(SUM(bytes), 0) AS n FROM item_pics WHERE by = {:d}"]) {   // item pictures (#637, server/item_image.go)
+    "SELECT COALESCE(SUM(bytes), 0) AS n FROM item_pics WHERE by = {:d}",   // item pictures (#637, server/item_image.go)
+    "SELECT COALESCE(SUM(bytes), 0) AS n FROM npcs WHERE owner = {:d}"]) {   // NPC pictures (#693, server/npc_pics.go)
     const row = new DynamicModel({ n: 0 });
     try { app.db().newQuery(q).bind({ d: dm, cut: undoCut() }).one(row); } catch (_) { return Number.MAX_SAFE_INTEGER; }   // can't count: as full (the Go side refuses too)
     n += +row.n || 0;

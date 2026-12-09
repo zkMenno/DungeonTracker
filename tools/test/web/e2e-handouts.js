@@ -9,6 +9,8 @@
 //     Show again or Remove.
 //   • The DM uploads a picture with a long, unbreakable title: the tablet opens it with the picture loaded, the title
 //     wrapping inside the window. Show again opens the note again everywhere.
+//   • An art handout with a line (#695: the superuser writes one with a tag in it), shown again: Pip's sheet and the
+//     tablet's board show the line under the picture, as text.
 //   • The DM removes the note: it's gone from Pip's list and Corwin's panel, and Pip's open copy closes.
 //   • The DM journal on the DM screen: Inscribe, Pin, Edit, Delete. Pip's and Corwin's pages never receive its text
 //     (no answer to them carries it, and their pages never show it), and a player's own call to the journal gets 404.
@@ -150,6 +152,19 @@ const B = watch.B;
     await d.click('#bhopanel [data-ho="art"][data-pack="' + slug + '"]');
     const [aa, at] = await Promise.all([picOn(a), picOn(tab)]);
     ok('the DM shows it: it opens with the picture on Pip\'s sheet and the tablet', aa !== null && at !== null && /reeds/.test(await a.textContent('.homodal')), { pip: aa, tablet: at, ms: Date.now() - t2 });
+    await a.click('.homodal [data-ho="close"]'); await tab.click('#bhoview [data-ho="shut"]');
+    // #695: a picture's line (an NPC's public line; no route sets one yet, so the superuser writes it), shown again:
+    // both viewers show it under the picture, as text (R4: the tag stays letters, nothing runs)
+    const L = '<img src=x onerror="window.__hox=1">The goblin grins.';
+    const artH = ((await (await fetch(B + '/api/collections/board_handouts/records?filter=' + encodeURIComponent("table='" + tid + "' && kind='art'"), { headers: { Authorization: SU0 } })).json()).items || [])[0] || {};
+    await fetch(B + '/api/collections/board_handouts/records/' + artH.id, { method: 'PATCH', headers: Object.assign({ Authorization: SU0 }, J), body: JSON.stringify({ note: L }) });
+    await d.click('#bhopanel [data-ho="show"][data-id="' + artH.id + '"]');
+    const line = (p, sel) => watch.until(p, ([sel, L]) => { const e = document.querySelector(sel); return !!e && e.textContent === L && !e.querySelector('img') && !window.__hox; }, [sel, L], 5000);
+    ok('#695: the art\'s line shows under the picture as text on Pip\'s sheet and the tablet\'s board', await line(a, '.homodal .hopic + .holine') && await line(tab, '#bhoview .bhopic + .bholine'),
+      await Promise.all([a.evaluate(() => (document.querySelector('.homodal') || {}).innerHTML), tab.evaluate(() => (document.querySelector('#bhoview') || {}).innerHTML)]));
+    await picOn(a); await a.waitForFunction(() => document.querySelector('.homodal').getAnimations({ subtree: true }).every(x => x.playState !== 'running'));   // (the window's fade in: a screenshot moment)
+    await a.screenshot({ path: watch.shot('ho-sheet-line-390.png') });
+    await a.emulateMedia({ colorScheme: 'dark' }); await a.screenshot({ path: watch.shot('ho-sheet-line-390-dark.png') }); await a.emulateMedia({ colorScheme: 'light' });
     await a.click('.homodal [data-ho="close"]'); await tab.click('#bhoview [data-ho="shut"]');
     await fetch(B + '/api/collections/staff/records/' + st0.id, { method: 'DELETE', headers: { Authorization: SU0 } });   // admintest counts the staff list
   }

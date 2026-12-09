@@ -129,7 +129,7 @@ func patreonApp(t testing.TB) (*tests.TestApp, map[string]*core.Record) {
 		t.Fatal(err)
 	}
 	for _, q := range []string{"board_handouts (dm TEXT, bytes INT)", "board_scenes (dm TEXT, kind TEXT, updated TEXT, bytes INT)",
-		"board_stickers (dm TEXT, bytes INT)", "board_maps (by TEXT, bytes INT)", "foe_pics (owner TEXT, bytes INT)"} {
+		"board_stickers (dm TEXT, bytes INT)", "board_maps (by TEXT, bytes INT)", "foe_pics (owner TEXT, bytes INT)", "npcs (owner TEXT, bytes INT)"} {
 		if _, err := app.DB().NewQuery("CREATE TABLE " + q).Execute(); err != nil {
 			t.Fatal(err)
 		}

@@ -87,7 +87,7 @@ func itemApp(t testing.TB) (*tests.TestApp, map[string]*core.Record, map[string]
 		&core.NumberField{Name: "bytes"}, &core.TextField{Name: "by"})
 	save(pics)
 	for _, q := range []string{"board_handouts (dm TEXT, bytes INT)", "board_scenes (dm TEXT, kind TEXT, updated TEXT, bytes INT)",
-		"board_stickers (dm TEXT, bytes INT)", "board_maps (by TEXT, bytes INT)", "foe_pics (owner TEXT, bytes INT)", "table_pics (by TEXT, bytes INT)"} {
+		"board_stickers (dm TEXT, bytes INT)", "board_maps (by TEXT, bytes INT)", "foe_pics (owner TEXT, bytes INT)", "table_pics (by TEXT, bytes INT)", "npcs (owner TEXT, bytes INT)"} {
 		if _, err := app.DB().NewQuery("CREATE TABLE " + q).Execute(); err != nil {
 			t.Fatal(err)
 		}

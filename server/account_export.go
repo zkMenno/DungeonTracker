@@ -4,7 +4,7 @@
 // missing from it, because a player can't list them through the records API: the DM journal, saved scenes, stickers
 // (superuser-only rules), and the table's handouts and board maps (readable, but only per table). Two routes:
 //
-//	GET /api/account/dm-data                       → {journal, scenes, stickers, handouts, maps}: the signed-in account's
+//	GET /api/account/dm-data                       → {journal, scenes, stickers, handouts, maps, …, npcs}: the signed-in account's
 //	                                                  own records (journal, scenes and stickers: dm = them; handouts: put up
 //	                                                  by them; maps: on boards of tables they run), each with its file names
 //	GET /api/account/files/{col}/{id}/{name}       → one of those files, for the page to put into the file as a picture
@@ -33,14 +33,19 @@ var exportFiles = map[string][]string{
 	"board_maps":     {"file"},
 	"table_pics":     {"file"},
 	"item_pics":      {"file"},
+	"npcs":           {"pic"},
 }
 
 // exportRowsMax: a ceiling on each list, far above what any account can make (5 maps a board, 40 stickers…)
 const exportRowsMax = 2000
 
 // ownsForExport: is rec the signed-in account's own? journal, scenes, stickers and handouts by their dm field (for a
-// handout, whoever put it up); a campaign or item picture by its uploader (by, #536, #637); a map by its board's table's DM
+// handout, whoever put it up); a campaign or item picture by its uploader (by, #536, #637); an NPC by its owner (#693);
+// a map by its board's table's DM
 func ownsForExport(app core.App, rec *core.Record, me string) bool {
+	if rec.Collection().Name == "npcs" {
+		return rec.GetString("owner") == me
+	}
 	if n := rec.Collection().Name; n == "table_pics" || n == "item_pics" {
 		return rec.GetString("by") == me
 	}
@@ -92,6 +97,7 @@ func accountDmData(e *core.RequestEvent) error {
 		{"handouts", "board_handouts", dbx.HashExp{"dm": me}},
 		{"campaignPics", "table_pics", dbx.HashExp{"by": me}}, // the campaign pictures this account put up (#536)
 		{"itemPics", "item_pics", dbx.HashExp{"by": me}},      // the item pictures it put up (#637)
+		{"npcs", "npcs", dbx.HashExp{"owner": me}},            // its NPCs, notes included (#693)
 	} {
 		recs := []*core.Record{}
 		q := e.App.RecordQuery(c.col).AndWhere(c.where).Limit(exportRowsMax)

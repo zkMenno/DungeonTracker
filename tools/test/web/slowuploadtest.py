@@ -1,5 +1,5 @@
-# Big uploads on a slow phone line arrive whole (#311, review 20 Nov 2026). A board map, an enemy picture and an art
-# library candidate are each a ~10 MB file sent at 3 Mbit/s (a weak phone line: about 27 s each). Before the fix they
+# Big uploads on a slow phone line arrive whole (#311, review 20 Nov 2026). A board map, an enemy picture, an NPC's
+# picture (#693) and an art library candidate are each a ~10 MB file sent at 3 Mbit/s (a weak phone line: about 27 s each). Before the fix they
 # went through the JS gate, which gives a body 15 s (server/js_gate.go jsReadBy), and their own routes gave it 20 s,
 # so each one failed with a 400 part way through. Now the gate lets them past and the routes give a 10 MB file 45 s
 # (server/board_maps.go bigReadBy).
@@ -70,12 +70,15 @@ req('PATCH', '/api/settings', {'rateLimits': req('GET', '/api/settings', tok=SU)
 td = user('slowup' + R)
 s, m = req('POST', '/api/tables', {'name': 'Slow upload test', 'dm': True}, td); T = m['table']['id']
 s, _ = req('POST', '/api/foes/types', {'put': [{'id': 'gob1', 'name': 'Goblin', 'ac': 15, 'hp': 7, 'ib': 2, 'atk': [], 'u': 1000}]}, td)
+NPCR = req('POST', '/api/npcs', {'name': 'Slow upload NPC'}, td)[1].get('npc') or {}   # an NPC's picture (#693), sent with the updated it read
+NPC = NPCR.get('id', 'none') + '?updated=' + urllib.parse.quote(NPCR.get('updated', ''))
 sid, ta = staff('slowupart' + R)
 sp, pack = req('POST', '/api/admin/art/packs', {'name': 'Slow upload ' + R, 'slug': 'slowup' + R}, ta)   # its own pack: arttest counts the base pack's
 pack = (pack.get('item') or pack) if isinstance(pack, dict) else {}
 check('(set-up: a table, an enemy type and an art pack)', T and s == 200 and pack.get('id'), (s, sp, pack))
 
 for name, path, fields in [('a board map', '/api/board/map/' + T, {}), ('an enemy picture', '/api/foe-pic/gob1', {}),
+                           ('an NPC picture', '/api/board/map/npcpic/' + NPC, {}),
                            ('an art candidate', '/api/admin/art/candidate', {'pack': pack.get('id', ''), 'monster': 'goblin'})]:
     tok = ta if 'art' in path else td
     s, d, took = slow_post(path, tok, fields, BIG)

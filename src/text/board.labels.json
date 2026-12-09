@@ -350,6 +350,15 @@
     "notFlat": "Remove background dialog: the picture's edges aren't one colour (a photo), so nothing is removed",
     "done": "Remove background dialog: after the background was removed"
   },
+  "frame": {
+    "_": "The framing step (#694, web/token-frame.js), after Remove background: the DM moves and zooms the picture inside the round token before it uploads",
+    "title": "Framing step: its heading",
+    "label": "Framing step: screen-reader name of the round preview the DM drags",
+    "hint": "Framing step: the line under the preview, saying how to move and zoom (touch, mouse and keys)",
+    "zoom": "Framing step: label of the zoom slider",
+    "cancel": "Framing step: button that closes it without uploading",
+    "use": "Framing step: primary button, uploads the framed square"
+  },
   "cover": {
     "_": [
       "Cover panel",
