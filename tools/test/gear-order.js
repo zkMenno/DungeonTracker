@@ -4,7 +4,7 @@
 // On the invented raw fixture tools/test/fixtures/raw/sage-trio.json (Odessa Brightscale) with four more things in her
 // Backpack, at 390 px: every row of a list with two or more rows has a grip (none in a one-row list); dragging the
 // last Backpack item's grip with the mouse to the top moves it there, the order is kept on this device (ui.gearOrd)
-// and survives a reload; a mouse drag on the row's name doesn't move anything; a finger's hold on a row, then a drag,
+// and survives a reload; a mouse drag on the row's name moves it too (#681); a finger's hold on a row, then a drag,
 // does; past the top the row slows (rubber band, at most 40 px further); ↑ on a focused grip moves the item one place
 // at once with focus kept on the grip; reordering the top level keeps each container's contents inside it; a pinned
 // item is first in its list; a pinned spell is first in its level on the Spells tab. Screenshots: the Backpack mid-drag
@@ -22,7 +22,8 @@ const sheet = name => { const raw = JSON.parse(JSON.stringify(RAW)), d = raw.dat
 const F = sheet('gear-order');
 const PACK = '[data-panel="gear"] [data-gl="p:880002"]';
 const names = (p, sel) => p.evaluate(sel => [...document.querySelectorAll(sel + ' > .item.gr .iname')].map(n => n.textContent), sel);
-const gearTab = p => p.evaluate(() => { closeTip(); showTab('gear'); }).then(() => still(p));
+// (the grips shown: ↕ Sections → Reorder's switch, off by default since #681; drag-lists.js checks the default)
+const gearTab = p => p.evaluate(() => { closeTip(); if (localStorage.getItem('dt-grips') !== '1') { localStorage.setItem('dt-grips', '1'); render(); } showTab('gear'); }).then(() => still(p));
 // (the list scrolled to the middle of the screen first, so the pointer can reach it)
 const toPack = p => p.evaluate(sel => { const r = document.querySelector(sel); window.scrollTo(0, r.getBoundingClientRect().top + scrollY - 260); }, PACK).then(() => still(p));
 const centre = (p, sel) => p.evaluate(sel => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);
@@ -66,7 +67,7 @@ withBrowser(async browser => {
       check('dragging lifts the row; past the top it slows and stops within 40 px (rubber band)', mid.drag && mid.mode && band.over > 0 && band.over <= 40, { mid, band });
       if (theme === 'light') await p.screenshot({ path: OUT + '/gear-order-drag-light.png' });
       await p.mouse.up(); await still(p);
-      const after = await names(p, PACK), saved = await p.evaluate(() => (ui.gearOrd || {})['p:880002']);
+      let after = await names(p, PACK); const saved = await p.evaluate(() => (ui.gearOrd || {})['p:880002']);
       check('a mouse drag on the grip moves the last item to the top and saves the order on this device', after.join() === want.join() && Array.isArray(saved) && saved.length === L, { after, saved });
       await p.reload(); await p.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('#menubtn')); await gearTab(p);
       check('a reload keeps the order', (await names(p, PACK)).join() === after.join(), await names(p, PACK));
@@ -76,7 +77,10 @@ withBrowser(async browser => {
       const n = await centre(p, PACK + ' > .item.gr:last-of-type .iname');
       await p.mouse.move(n.x, n.y); await p.mouse.down(); for (let k = 1; k <= 8; k++) await p.mouse.move(n.x, n.y - 30 * k); await p.mouse.up(); await still(p);
       await p.evaluate(() => { closeTip('now'); }); await still(p);
-      check('a mouse drag on the name doesn\'t move the item', (await names(p, PACK)).join() === after.join(), await names(p, PACK));
+      // (since #681 the row itself drags with the mouse too, Menno 9 Dec: "click + drag … everywhere")
+      const moved = await names(p, PACK);
+      check('a mouse drag on the name moves the item too', moved.join() !== after.join() && moved[moved.length - 1] !== after[after.length - 1], { after, moved });
+      after = moved;
 
       // a finger: hold on the row, then drag Waterskin up one place
       const rh = await p.evaluate(sel => document.querySelector(sel + ' > .item.gr:last-of-type').getBoundingClientRect().height, PACK);
