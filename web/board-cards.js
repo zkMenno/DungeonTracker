@@ -34,6 +34,7 @@
     loading = true;
     try {
       st.items = (await o.pb.collection('board_cards').getList(1, MAX, { filter: o.pb.filter('board = {:b}', { b: bid }), sort: 'created', requestKey: null })).items;
+      st.nopic.clear();   // a portrait uploaded since the last read shows at the next ping, no reload (#697 review)
       if (st.view && !st.items.some(c => c.id === st.view)) closeView();   // hidden or removed while open
       paint();
     } catch (_) { /* offline or refused: the cards stay as they were; the next ping or reconnect reads again */ }
