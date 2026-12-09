@@ -910,6 +910,15 @@
     "skip": "Link: close this part of the tips for good",
     "of": "Between the tip number and the count (“1 of 3”)"
   },
+  "character": {
+    "_": [
+      "Your character card",
+      "Top of the Traits tab (and the class rows on the Grow tab): total level, proficiency bonus, one row per class."
+    ],
+    "title": "Traits tab: the card's heading",
+    "sum": "Traits tab: total level and proficiency bonus",
+    "level": "A class's level, right of its name (Traits and Grow)"
+  },
   "grow": {
     "_": [
       "Grow tab",

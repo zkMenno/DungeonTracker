@@ -490,6 +490,19 @@ details.ifx[open] .chev{transform:translateY(4px) rotate(225deg)}
 .feat p{margin:2px 0 0;color:var(--muted);font-size:1rem}
 /* the "no tracking yet" note on the Traits tab */
 .supnote{border-color:color-mix(in srgb,var(--brass) 60%,var(--line));padding-top:10px;padding-bottom:10px}
+/* "Your character" (top of Traits, #682) and its class rows (also under Grow's "The road ahead"): one row per class,
+   the class icon in a brass disc, class and subclass, the level on the right */
+.whosum{margin:0 0 10px;font-size:1.05rem}
+.whosum b{font-variant-numeric:tabular-nums}
+.clsrows{list-style:none;margin:0 0 8px;padding:0}
+.clsrows:last-child{margin-bottom:0}
+.clsrows li{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line);min-width:0}
+.clsic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--brass-soft);color:var(--ink);font-size:1.35rem;line-height:1}
+.clsic .ic{vertical-align:0}
+.clsn{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere;text-wrap:pretty}
+.clssub{color:var(--muted);font-size:.95rem}
+.clslv{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted)}
+h2 .emo .clsic{display:inline;width:auto;height:auto;background:none;font-size:inherit}
 /* ── Grow tab (§11b): the levels ahead, pathways, dips and the player's plan ── (the level list itself is .plan / .pstep) */
 .growcard > p{margin:0 0 8px}
 .growcard > p:last-child{margin-bottom:0}

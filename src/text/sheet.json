@@ -626,9 +626,14 @@
     "skip": "Skip tips",
     "of": "of"
   },
+  "character": {
+    "title": "Your character",
+    "sum": "<b>Level {level}</b>, proficiency bonus <b>{pb}</b>",
+    "level": "Level {level}"
+  },
   "grow": {
     "title": "The road ahead",
-    "now": "Level {level} now: {classes}.",
+    "now": "Level {level} now.",
     "intro": "What your next levels bring, class by class. Tap a feature to read it; ★ a pathway to make it your plan.",
     "introView": "What the next levels bring, class by class. Tap a feature to read it.",
     "lookAhead": "Look ahead",
