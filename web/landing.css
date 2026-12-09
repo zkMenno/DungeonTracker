@@ -33,7 +33,7 @@
 .ql-note .qlico{font-size:1.35rem;line-height:1;flex:none}
 .hero-art{display:flex;justify-content:center;align-items:flex-end;min-height:540px;padding:8px 0}
 /* the clip is a full iPhone screen (9:19.5, 9 Dec): on a short laptop screen the phone narrows so it stays in view */
-.hero-art .phone{z-index:2;transform:none;--rot:0deg;width:min(306px,34vh);margin-left:92px;padding:6px;border-radius:36px;background:#192431;border:2px solid color-mix(in srgb,var(--brass) 52%,transparent);
+.hero-art .phone{z-index:2;transform:rotate(3deg);--rot:3deg;width:min(306px,34vh);margin-left:92px;padding:6px;border-radius:36px;background:#192431;border:2px solid color-mix(in srgb,var(--brass) 52%,transparent);
   box-shadow:0 28px 65px rgba(0,0,0,.62),inset 0 1px 0 rgba(248,222,152,.3)}
 .hero-art .phone video{border-radius:30px}
 .hero-pc{position:absolute;bottom:-6px;height:290px;width:auto;max-width:none;pointer-events:none;z-index:1;
@@ -120,7 +120,7 @@
 /* ── Background dice: d4 … d20 outlines tumbling behind the page (src/bgdice.html, .bgdice) ────────────── */
 html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.grabbing-die *{cursor:grabbing!important;user-select:none!important}
 /* ── Features 3 × 2 and the demo clips (web/media/, recorded from the app) ─────────────────────────────── */
-.clip-pc{display:block;height:185px;width:auto;max-width:100%;margin:0 auto -22px;position:relative;z-index:1;pointer-events:none;
+.clip-pc{display:block;height:185px;width:auto;max-width:100%;margin:0 auto -22px;position:relative;z-index:1;pointer-events:none;transform:scaleX(-1);
   -webkit-mask-image:linear-gradient(#000 78%,transparent 100%);mask-image:linear-gradient(#000 78%,transparent 100%);
   filter:drop-shadow(0 12px 24px rgba(0,0,0,.5))}
 .clipphone{position:relative;z-index:2;width:100%;border-radius:34px;padding:12px;box-sizing:border-box;background:linear-gradient(160deg,#2b2620,#121010);
