@@ -216,7 +216,7 @@ function gearPanel(){
   // "What it does" under an item (#276, feedback H4-8): folded to one line with a chevron, a tap opens it. Same
   // <details> as the tip boxes (#209, §10 foldTips), so the keyboard and screen readers get it for free; open or shut
   // is remembered per item on this device in ui.tipOpen ("g:<item>"), shut by default.
-  const useFold = (k, t) => foldBox('use', 'g:' + k, esc(t), 'usetx');   // (§10 foldBox: no glossary button inside <summary>)
+  const useFold = (k, t, pre) => foldBox('use', 'g:' + k, esc(t), 'usetx', pre);   // (§10 foldBox: no glossary button inside <summary>)
   const row = i => {
     const un = useKey(i.name), u = USES[un] && !shown.has(un) ? USES[un]() : null; if (u) shown.add(un);
     const live = u && (un in CONSUMABLE), wa = i.filter==='Weapon' || i.filter==='Armor';
@@ -229,18 +229,21 @@ function gearPanel(){
       + (i.attune ? (i.attuned ? '<span class="chip">{{gear.panel.attunedChip}}</span>' : '<span class="chip ghost">{{gear.panel.notAttunedChip}}</span>') : '');
     // an item without our own "what it does" text folds D&D Beyond's description instead (H11-7: weapons and armour had none)
     const blurb = u ? '' : gearBlurb(i);
+    // (Menno, 9 Dec: the chips don't take a line of their own) Attune / End attunement is a small link right after the
+    // chips; without it, the chips sit in front of the folded "what it does" line when there is one
+    const at = g.at ? g.at.replace('class="btn small gat"', 'class="gat atlink"') : '', fold = !!(u || blurb), chipsIn = fold && !at && chips;
     const acts = g.drop + (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
       + (live ? useBtn(un) : '') + g.eq;
     return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'" data-gk="'+gearKey(i)+'"><span class="n"><span class="gtl">'+gearGrip(i)+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+esc(i.qty)+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+esc(itemUsesLeft(i))+' max='+esc(i.uses.max)+'}}</span>':'')+'</span>'
     // the row's chips on their own line under the name (Menno, 2 Dec, H11-7: so the buttons fit beside the name)
-    + (chips ? '<span class="chipline">' + chips + '</span>' : '')
+    + (chips && !chipsIn && !at ? '<span class="chipline">' + chips + '</span>' : '')
     + (i.added ? '<span class="addline"><span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
     + '</span>'
-    + (g.at ? '<span class="atline">'+g.at+'</span>' : '')
+    + (at ? '<span class="atline chipline">'+chips+at+'</span>' : '')   // (the full row's width, so the link fits beside its chip)
     + (acts ? '<span class="gearctl">'+acts+'</span>' : '')
     + (i.added ? addedCtl(i) : '')
     // (its own line under the name and the buttons, so a short name keeps its buttons beside it; app.css "gear rows")
-    + (u ? useFold(un, u.text) : blurb ? useFold('i' + gearKey(i), blurb) : '')
+    + (u ? useFold(un, u.text, chipsIn ? chips : '') : blurb ? useFold('i' + gearKey(i), blurb, chipsIn ? chips : '') : '')
     + (i.added ? '' : fxFold(i))+'</div>';   // (its effects, #627; not on items added in this app: no D&D Beyond id)
   };
   // an item in this card equipped or unequipped here: the short note that this is the tracker only (the drops have
@@ -1094,18 +1097,24 @@ async function openItemPicker(){
   catch (e) { wrap.querySelector('.ibox').innerHTML = '<p>{{gear.add.couldnTLoadThe}}</p><div class="mbtns"><button class="btn" data-i="close">{{gear.add.close}}</button></div>'; wrap.addEventListener('click', ev => { if (ev.target.closest('[data-i="close"]') || ev.target === wrap) close(); }); return; }
   const bases = { weapon: list.filter(i => i.k==='weapon'), armor: list.filter(i => i.k==='armor' && i.arm !== 4) };
   const box = wrap.querySelector('.ibox');
+  const hit = (it, t) => !t || (it.n+' '+(it.mk||'')+' '+(it.rar||'')+' '+(it.dt||'')).toLowerCase().includes(t);
   const matches = () => { const t = q.trim().toLowerCase();
-    return list.filter(it => (cat==='all' || itCat(it)===cat) && (!t || (it.n+' '+(it.mk||'')+' '+(it.rar||'')+' '+(it.dt||'')).toLowerCase().includes(t))); };
-  const paintList = () => { const m = matches(), l = box.querySelector('.ilist'); if (!l) return;
-    l.innerHTML = m.length ? m.map(it => { const k = rarKey(it.rar); return '<button class="irow" data-i="pick" data-n="'+esc(it.n)+'">'+itemIcHolder(it.n, k)+'<span class="irn"><b'+(k ? ' class="rar-'+k+'"' : '')+'>'+esc(it.n)+'</b><span class="small muted">'+esc(itemFacts(it))+'</span></span><span class="iplus" aria-hidden="true">＋</span></button>'; }).join('')
-      : '<p class="small muted">{{gear.add.nothingCalledThatIn}}</p>';
+    return list.filter(it => (cat==='all' || itCat(it)===cat) && hit(it, t)); };
+  // the filters follow the search: a category with nothing that matches it hides (the chosen one stays; Menno, 9 Dec)
+  const fitChips = () => { const t = q.trim().toLowerCase(), has = new Set(list.filter(it => hit(it, t)).map(itCat));
+    box.querySelectorAll('[data-i="cat"]').forEach(c => { c.hidden = c.dataset.k !== cat && !has.has(c.dataset.k); }); };
+  const paintList = () => { const m = matches(), l = box.querySelector('.ilist'); if (!l) return; fitChips();
+    // Carrying and the items' source scroll with the list, so the rows get the window's height on a phone (Menno, 9 Dec)
+    l.innerHTML = carryHTML() + (m.length ? m.map(it => { const k = rarKey(it.rar); return '<button class="irow" data-i="pick" data-n="'+esc(it.n)+'">'+itemIcHolder(it.n, k)+'<span class="irn"><b'+(k ? ' class="rar-'+k+'"' : '')+'>'+esc(it.n)+'</b><span class="small muted">'+esc(itemFacts(it))+'</span></span><span class="iplus" aria-hidden="true">＋</span></button>'; }).join('')
+      : '<p class="small muted">{{gear.add.nothingCalledThatIn}}</p>') + '<p class="small muted isrc">{{gear.add.itemsFromTheDnd}}</p>';
     Promise.resolve(loadItemIcons()).then(() => { if (l.isConnected) paintItemIcons(l); }); };   // (their pictures, #621)
   const paint = () => {
     if (!pick) {
       box.innerHTML = '<div class="itop"><div class="cardhead"><h3>{{gear.add.addItem}}</h3><button class="x2" data-i="close" aria-label="{{attr:gear.add.close2}}">×</button></div>'
         + '<input id="itq" class="qrsearch" type="search" enterkeyhint="search" placeholder="{{attr:gear.add.searchRopeLongswordHealing}}" autocomplete="off" value="'+esc(q)+'">'
-        + '<div class="spfilters">'+IT_CATS.map(([k,t]) => '<button class="chip toggle'+(cat===k?' on':'')+'" data-i="cat" data-k="'+k+'" aria-pressed="'+(cat===k)+'">'+t+'</button>').join('')+'</div>'+carryHTML()+'</div>'
-        + '<div class="ilist"></div><p class="small muted isrc">{{gear.add.itemsFromTheDnd}}</p>';
+        + '<div class="spfilters">'+IT_CATS.map(([k,t]) => { const i = t.indexOf(' '), name = esc(i > 0 ? t.slice(i + 1) : t);   // "⚔️ Weapons": the icon, then the name (hidden on phones unless chosen)
+          return '<button class="chip toggle'+(cat===k?' on':'')+'" data-i="cat" data-k="'+k+'" aria-pressed="'+(cat===k)+'" aria-label="'+name+'" title="'+name+'">'+(i > 0 ? t.slice(0, i) : '')+'<span class="cn">'+(i > 0 ? ' ' : '')+name+'</span></button>'; }).join('')+'</div></div>'
+        + '<div class="ilist"></div>';
       paintList(); box.querySelector('.ilist').scrollTop = scroll;
       const inp = box.querySelector('#itq'); inp.addEventListener('input', () => { q = inp.value; paintList(); });
       if (deskFine()) inp.focus({preventScroll:true});
@@ -1115,7 +1124,8 @@ async function openItemPicker(){
     const bl = nb ? (it.gen === 'armor' || it.mk === 'Armor' ? bases.armor : bases.weapon) : [];
     const wa = (base || it).k === 'weapon' || (base || it).k === 'armor';
     const inv = invFrom(it, base, qty, eq), have = ddbQty(inv.name);
-    box.innerHTML = '<div class="itop"><div class="cardhead"><button class="btn small" data-i="back">{{gear.add.back}}</button><button class="x2" data-i="close" aria-label="{{attr:gear.add.close2}}">×</button></div></div>'
+    // × in an item's details goes back to the list, like Escape, not out of Add item (Menno, 9 Dec)
+    box.innerHTML = '<div class="itop"><div class="cardhead"><button class="btn small" data-i="back">{{gear.add.back}}</button><button class="x2" data-i="back" aria-label="{{attr:gear.add.back}}">×</button></div></div>'
       + '<div class="idet"><h3>'+esc(inv.name)+'</h3><p class="small muted">'+esc(itemFacts(it, base))+'</p>'
       + (it.has ? '<p class="small">{{gear.add.contains}} '+esc(it.has.map(([n, x]) => (n>1?n+'× ':'')+x).join(', '))+'</p>' : '')
       + itemExplain(it, base)

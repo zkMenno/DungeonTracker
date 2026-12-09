@@ -1546,7 +1546,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .dragmode,.dragmode *{user-select:none!important;-webkit-user-select:none!important}
 .qrrow.dragging,.skrow.dragging{position:relative;z-index:5;background:color-mix(in srgb,var(--sea) 12%,var(--surface))!important;border-radius:12px;box-shadow:0 10px 26px -8px rgba(0,0,0,.55),0 0 0 1px var(--sea);transition:none!important;cursor:grabbing}
 .dragmode{cursor:grabbing}
-.dragmode .dragging{cursor:grabbing;border-radius:10px;position:relative;z-index:6;box-shadow:0 12px 28px -8px rgba(0,0,0,.6),0 0 0 1px var(--sea)!important;transition:none!important}
+.dragmode .dragging{cursor:grabbing;border-radius:10px;position:relative;z-index:6;box-shadow:0 0 0 10px color-mix(in srgb,var(--sea) 10%,var(--surface)),0 0 0 11px var(--sea),0 16px 32px -8px rgba(0,0,0,.6)!important;transition:none!important}
 /* with a mouse, a row in Custom order shows it can be dragged */
 @media (hover:hover) and (pointer:fine){ .qrdrag .qrrow,.skdrag > .skrow{cursor:grab} .qrdrag .qrrow button,.skdrag > .skrow button{cursor:pointer} }
 /* a starred Quick roll row: on top of its section, a brass wash (Menno, 12 Nov, #80: favourites stay yellow in the one list) */
@@ -2075,6 +2075,8 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 .splist .spell.fav + .spell.fav,.splist .spell.fav + .spell{margin-top:6px}
 .spfavlist{gap:6px}
 .combo.fav{border-color:var(--brass);background:linear-gradient(90deg,var(--brass-soft),var(--surface) 70%)}
+/* the Gear tab's first card (Custom items, Key items to come, #803) stands out like the favourites (Menno, 9 Dec) */
+.card.gearcustom{border-color:var(--brass);background:linear-gradient(160deg,var(--brass-soft),var(--surface) 55%)}
 .cbfavlist > .combo{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .dragmode .combo.dragging{border-color:var(--sea);background:linear-gradient(90deg,var(--brass-soft),var(--surface) 70%),var(--surface)}
 .combo h3 .spstar{vertical-align:1px;margin-right:2px}
@@ -2176,13 +2178,23 @@ button.chip.ic.term{text-decoration:none}
 .itop .spfilters{margin-top:8px}
 .ilist{flex:1;overflow:auto;padding:6px 10px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--brass) 70%,transparent) transparent}
 .irow{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;padding:9px 8px;border-radius:10px;cursor:pointer}
-.irow:last-child{border-bottom:0}
+.irow:last-of-type{border-bottom:0}
 @media (hover:hover) and (pointer:fine){ .irow:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
 .irow:active{background:color-mix(in srgb,var(--brass) 16%,transparent)}
 .irn{display:grid;gap:1px;min-width:0}
 .irn .small{overflow-wrap:anywhere}
 .iplus{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid var(--brass);color:var(--brass);font-weight:700}
-.mbox p.isrc{margin:0;padding:8px 16px 12px;font-size:1rem;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.ilist > .carry{margin:6px 8px 10px}
+.ilist p.isrc{margin:8px 0 4px;padding:10px 8px 4px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+/* a category with nothing that matches the search hides (Menno, 9 Dec) */
+.ibox .spfilters .chip[hidden]{display:none}
+/* phones: the six category chips on one line, icons only; the chosen one also shows its name (Menno, 9 Dec) */
+@media (max-width:599px){
+.ibox .spfilters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px}
+.ibox .spfilters .chip{flex:0 1 44px;min-width:38px;min-height:40px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font-size:1rem}
+.ibox .spfilters .chip.on{flex:0 0 auto;padding:0 10px}
+.ibox .spfilters .chip:not(.on) .cn{display:none}
+}
 .idet{flex:1;overflow:auto;overscroll-behavior:contain;padding:4px 16px 12px}
 .idet h3{margin:6px 0 2px}
 .idet > p{margin:0 0 10px}
@@ -2258,8 +2270,16 @@ button.chip.ic.term{text-decoration:none}
 .item.gr > .atline{grid-area:at;justify-self:start}
 .item.gr > .gearctl,.item.gr > .addctl{grid-area:ctl;margin-left:0;align-self:start;flex-wrap:nowrap}
 .item.gr > details.use,.item.gr > details.ifx{grid-column:1 / -1;min-width:0}
-.item.gr .chipline{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px}
+.item.gr .chipline{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:4px}
 .item.gr .chipline .chip{margin:0}
+/* Attune / End attunement: a small link after the chips (Menno, 9 Dec: the button was too big); 44 px to tap */
+.item .atlink{appearance:none;background:none;border:0;font:inherit;font-size:.9rem;color:var(--brass);text-decoration:underline;text-underline-offset:3px;
+  min-height:44px;padding:0 6px;cursor:pointer;transition:color .15s}
+.item .atlink:active{transform:scale(.97)}
+@media (hover:hover) and (pointer:fine){ .item .atlink:hover{color:var(--ink)} }
+/* chips in front of the folded line (homebrew, equipped…) instead of a line of their own */
+:is(.item,.resrow) .use > summary > .chip{flex:none;margin:0 -4px 0 0;align-self:center}
+details.use[open] > summary > .chip{display:none}   /* (open: the summary is just the chevron in the corner, the text runs under it) */
 .gearctl{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .item .atline .btn{min-height:44px;padding:6px 14px;font-size:.86rem;white-space:nowrap;transition:border-color .15s,background-color .15s,box-shadow .15s}
 .item .atline .btn:active{box-shadow:inset 0 0 0 999px rgba(0,0,0,.16)}
@@ -2299,7 +2319,7 @@ button.chip.ic.term{text-decoration:none}
 @media (hover:hover) and (pointer:fine){ .gcont > summary:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
 /* Attunement (§11 gearAskAt, 8 Nov): Attune / End attunement in brass under a gear row's name, and the confirm box's picker of
    the attuned items to end one first: a row per item, 44 px to tap, the picked one ringed in brass */
-.atline .gat{border-color:color-mix(in srgb,var(--brass) 55%,var(--line))}
+.atline .btn.gat{border-color:color-mix(in srgb,var(--brass) 55%,var(--line))}
 .atpick{display:flex;flex-direction:column;gap:6px;margin:0 0 12px}
 .atopt{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;color:var(--ink);transition:border-color .15s,background-color .15s}
 .atopt input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--brass)}
@@ -2307,7 +2327,7 @@ button.chip.ic.term{text-decoration:none}
 .atopt:active{background:color-mix(in srgb,var(--ink) 10%,transparent)}
 .atopt:has(input:focus-visible){outline:2px solid var(--brass);outline-offset:2px}
 .wsfit{margin:6px 0 2px;color:var(--ink)}
-@media (hover:hover) and (pointer:fine){ .atopt:hover{border-color:var(--brass)} .atline .gat:hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 10%,var(--raised))} }
+@media (hover:hover) and (pointer:fine){ .atopt:hover{border-color:var(--brass)} .atline .btn.gat:hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 10%,var(--raised))} }
 /* an action card on the Combat tab (Breath Weapon, a custom action: §10 featActsCard): its text under the numbers */
 .featact .featxt{margin:8px 0 0;color:var(--muted);line-height:1.45}
 

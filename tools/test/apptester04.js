@@ -241,11 +241,13 @@ withBrowser(async browser => {
   let a0 = await look(p);
   check('Gear: End attunement on the three attuned, Attune on the brooch, "Attuned to 3 of 3"', a0.btn[CLOAK] === 'End attunement' && a0.btn[RING] === 'End attunement' && a0.btn[STAFF] === 'End attunement'
     && a0.btn[BROOCH] === 'Attune' && !a0.btn[LEATHER] && /Attuned to 3 of 3/.test(a0.line), a0);
-  check('Gear: the attunement buttons are 44 px tall, on their own line under the name (Menno, 8 Nov), not in the row\'s buttons on the right', await p.evaluate(() => { const at = [...document.querySelectorAll('[data-panel="gear"] .atline .gat')];
+  check('Gear: the attunement links are 44 px to tap, under the name right after the attuned chip (Menno, 8 Nov; 9 Dec), not in the row\'s buttons on the right', await p.evaluate(() => { const at = [...document.querySelectorAll('[data-panel="gear"] .chipline .gat')];
     return at.length === 4 && !document.querySelector('.gearctl .gat') && at.every(b => { const r = b.getBoundingClientRect(), it = b.closest('.item'), n = it.querySelector('.iname').getBoundingClientRect();
-      // at the name's left edge, or the item picture's on a row that has one (the web app's item icons)
-      const ic = [...it.querySelectorAll('.itic')].find(x => x.offsetParent && x.getBoundingClientRect().width), left = ic ? ic.getBoundingClientRect().left : n.left;
-      return r.height >= 44 && r.top >= n.bottom - 2 && Math.abs(r.left - left) <= 1; }); }));
+      // on the chip line, right after its "attuned" / "not attuned" chip
+      const c = b.previousElementSibling, cr = c && c.getBoundingClientRect();
+      return r.height >= 44 && r.top >= n.bottom - 2 && !!c && c.classList.contains('chip') && r.left >= cr.right; }); }),
+    await p.evaluate(() => [...document.querySelectorAll('[data-panel="gear"] .chipline .gat')].map(b => { const r = b.getBoundingClientRect(), n = b.closest('.item').querySelector('.iname').getBoundingClientRect(), c = b.previousElementSibling;
+      return { h: r.height, top: r.top, nb: n.bottom, prev: c && c.className, l: r.left, cr: c && c.getBoundingClientRect().right }; })));
   await p.evaluate(() => document.querySelector('[data-act="gearat"][data-k="900402"]').scrollIntoView({ block: 'center' }));
   await shot(p, 'gear-attune-390-dark');
   // End attunement: asks first
