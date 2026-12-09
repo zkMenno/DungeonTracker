@@ -41,23 +41,36 @@ func TestBoardGateLiveDrawing(t *testing.T) {
 	}
 }
 
-// asksDoors (#770, both reviews): a spectator's request or live subscription that names boards.doors, however written
-func TestSpectatorAsksDoors(t *testing.T) {
+// The spectator allow-list (#770, three review rounds): only the board page's own queries and live options get through
+func TestSpectatorAllowList(t *testing.T) {
 	for _, c := range []struct {
 		q    string
 		want bool
 	}{
-		{"", false}, {"filter=" + url.QueryEscape(`board = "x"`), false}, {"sort=-updated&fields=id,tokens", false},
-		{"filter=" + url.QueryEscape(`doors ~ "d001"`), true}, {"sort=DOORS", true}, {"fields=id,doors", true},
-		{"options=" + url.QueryEscape(`{"query":{"filter":"doors ~ \"d001\""}}`), true},
-		{"options=" + url.QueryEscape(`{"query":{"filter":"tokens ~ \"x\""}}`), false},
+		{"", true}, {"filter=" + url.QueryEscape(`board = 'abcdefghijklmno'`) + "&sort=order&skipTotal=1&perPage=500", true},
+		{"filter=" + url.QueryEscape(`table = 'abcdefghijklmno' && audience = "table"`) + "&fields=id&perPage=1", true},
+		{"fields=character,user", true},
+		{"filter=" + url.QueryEscape(`doors ~ "d001"`), false}, {"filter=" + url.QueryEscape(`board.doors ~ "d001"`), false},
+		{"filter=" + url.QueryEscape(`board = 'abcdefghijklmno' || @collection.boards.doors ~ "d"`), false},
+		{"sort=doors", false}, {"sort=-DOORS", false}, {"fields=id,doors", false}, {"expand=board", false},
 	} {
 		q, _ := url.ParseQuery(c.q)
-		if got := asksDoors(q); got != c.want {
-			t.Errorf("asksDoors(%q) = %v, want %v", c.q, got, c.want)
+		if got := spectatorQueryOK(q); got != c.want {
+			t.Errorf("spectatorQueryOK(%q) = %v, want %v", c.q, got, c.want)
 		}
 	}
-	if !topicAsksDoors("boards/abc?options="+url.QueryEscape(`{"query":{"filter":"doors ~ \"1\""}}`)) || topicAsksDoors("boards/abc") {
-		t.Error("topicAsksDoors: the escaped filter must be caught, a plain topic let through")
+	opt := func(j string) string { return "boards/abcdefghijklmno?options=" + url.QueryEscape(j) }
+	for _, c := range []struct {
+		t    string
+		want bool
+	}{
+		{"boards/abcdefghijklmno", true}, {opt(`{"query":{"fields":"id,tokens"}}`), true}, {opt(`{"query":{},"headers":{}}`), true},
+		{opt(`{"query":{"filter":"doors ~ \"d001\""}}`), false}, {opt(`{"query":{"filter":"do\u006frs ~ \"1\""}}`), false},
+		{opt(`{"query":{"filter":"doors ~ \"d001\""}}`) + "#x", false}, {opt(`{"query":{"sort":"doors"}}`), false},
+		{opt(`{"query":{"expand":"board"}}`), false}, {opt(`{"query":{"fields":"doors"}}`), false}, {opt(`{"other":1}`), false}, {opt(`not json`), false},
+	} {
+		if got := spectatorTopicOK(c.t); got != c.want {
+			t.Errorf("spectatorTopicOK(%q) = %v, want %v", c.t, got, c.want)
+		}
 	}
 }

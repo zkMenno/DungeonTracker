@@ -432,44 +432,68 @@ func registerBoardMaps(app core.App) {
 	app.OnRecordEnrich("boards").BindFunc(enrichBoard)
 }
 
-// asksDoors (#770): whether a spectator's request or live subscription names boards.doors anywhere in its query (a
-// filter, sort, fields or expand; for a live subscription the JSON of its "?options=…", decoded, so no escape hides
-// it). enrichBoard keeps the field out of every answer, but a filter on it would still tell, one question at a time,
-// where the doors are and which are open (both reviews of #770). One check for both ways in: tabletGate refuses such a
-// request, realtime_guard.go drops such a subscription.
-func asksDoors(q url.Values) bool {
-	var walk func(v any) bool
-	walk = func(v any) bool {
-		switch x := v.(type) {
-		case string:
-			return strings.Contains(strings.ToLower(x), "doors")
-		case map[string]any:
-			for k, y := range x {
-				if walk(k) || walk(y) {
-					return true
-				}
-			}
-		case []any:
-			for _, y := range x {
-				if walk(y) {
-					return true
-				}
-			}
-		}
-		return false
-	}
+// spectatorQueryOK (#770): a spectator's record reads may carry only the queries the board page itself sends (an
+// allow-list, Menno 9 Dec): a filter on the board or the table by id, a plain sort, plain fields, paging. enrichBoard
+// keeps boards.doors out of every answer, but any filter or sort naming it (directly, through a relation or
+// @collection) would still tell, one question at a time, where the doors are and which are open: three reviews found
+// three spellings of that, so nothing but these shapes gets through. No expand.
+var (
+	specFilter = regexp.MustCompile(`^(board|table|character) ?= ?("[a-z0-9]{15}"|'[a-z0-9]{15}')( && audience = "table")?$`)
+	specPlain  = regexp.MustCompile(`^[a-zA-Z_,-]*$`)
+)
+
+func spectatorQueryOK(q url.Values) bool {
 	for k, vs := range q {
 		for _, v := range vs {
-			if walk(k) || walk(v) {
-				return true
-			}
-			var o any
-			if k == "options" && json.Unmarshal([]byte(v), &o) == nil && walk(o) {
-				return true
+			switch k {
+			case "page", "perPage", "skipTotal":
+			case "filter":
+				if !specFilter.MatchString(v) {
+					return false
+				}
+			case "sort", "fields":
+				if !specPlain.MatchString(v) || strings.Contains(strings.ToLower(v), "doors") {
+					return false
+				}
+			default:
+				return false
 			}
 		}
 	}
-	return false
+	return true
+}
+
+// spectatorTopicOK (#770): a spectator's live subscription may carry options with nothing but plain fields (and
+// headers, which no rule here reads). The topic is read exactly as PocketBase reads it (url.Parse, as
+// tools/subscriptions/client.go), so a "#…" tail or an escape can't make the two disagree (review round 3).
+func spectatorTopicOK(t string) bool {
+	if !strings.Contains(t, "?") {
+		return true
+	}
+	u, err := url.Parse(t)
+	if err != nil {
+		return false
+	}
+	raw := u.Query().Get("options")
+	if raw == "" {
+		return true
+	}
+	var o struct {
+		Query   map[string]any `json:"query"`
+		Headers map[string]any `json:"headers"`
+	}
+	d := json.NewDecoder(strings.NewReader(raw))
+	d.DisallowUnknownFields()
+	if d.Decode(&o) != nil {
+		return false
+	}
+	for k, v := range o.Query {
+		f, ok := v.(string)
+		if k != "fields" || !ok || !specPlain.MatchString(f) || strings.Contains(strings.ToLower(f), "doors") {
+			return false
+		}
+	}
+	return true
 }
 
 // enrichBoard (#770): a spectator board link (a stream) sees no door marks, so boards.doors leaves every record answer
@@ -503,7 +527,7 @@ func tabletGate(e *core.RequestEvent) error {
 	ok := tabletOK
 	if e.Auth.GetString("kind") == "spectator" {
 		ok = spectatorOK
-		if asksDoors(e.Request.URL.Query()) { // (#770: see asksDoors)
+		if strings.HasPrefix(e.Request.URL.Path, "/api/collections/") && !spectatorQueryOK(e.Request.URL.Query()) { // (#770)
 			return e.ForbiddenError("A board link only opens the board.", nil)
 		}
 	}

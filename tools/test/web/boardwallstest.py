@@ -154,13 +154,13 @@ walls({'walls': {'add': [{'i': 'd002', 'a': [2000, 400, 2000, 600], 'k': 'd', 's
 liveSp = Live(SP, 'boards/' + BID); liveA = Live(ta, 'boards/' + BID)
 # a spectator's live search by the doors (round 2 of #770's review): plainly, and hidden behind a JSON escape
 opt = lambda f: 'boards/' + BID + '?options=' + urllib.request.quote(f)
-liveQ = Live(SP, opt('{"query":{"filter":"doors ~ \\"d001\\""}}')); liveQ2 = Live(SP, opt('{"query":{"filter":"do\\u006frs ~ \\"d001\\""}}'))
+liveQ = Live(SP, opt('{"query":{"filter":"doors ~ \\"d001\\""}}')); liveQ2 = Live(SP, opt('{"query":{"filter":"do\\u006frs ~ \\"d001\\""}}')); liveQ3 = Live(SP, opt('{"query":{"filter":"doors ~ \\"d001\\""}}') + '#x')
 t0 = time.time()
 walls({'lights': {'set': [{'i': 'l001', 'x': 2500, 'y': 500, 'b': 3, 'd': 4.5}]}})   # a save every board hears
 check('the door under fog: players and the tablet don\'t read it', 'd002' not in [d['i'] for d in doorsOf(ta)] and 'd002' not in [d['i'] for d in doorsOf(G)] and 'd001' in [d['i'] for d in doorsOf(ta)], [doorsOf(ta), doorsOf(G)])
 at, ev = liveA.first(lambda ev: True, since=t0); check('…nor through a live update', ev is not None and 'd002' not in json.dumps(ev['record'].get('doors')) and 'walls' not in json.dumps(ev), ev and ev['record'].get('doors'))
 at, ev = liveSp.first(lambda ev: True, since=t0); check('…and a spectator\'s live update has no doors at all', ev is not None and 'doors' not in ev['record'], ev and list(ev['record'].keys()))
-check('…nor does a spectator\'s live search by the doors get anything, escaped or not', liveQ.first(lambda ev: True, secs=1, since=t0)[1] is None and liveQ2.first(lambda ev: True, secs=0.2, since=t0)[1] is None)
+check('…nor does a spectator\'s live search by the doors get anything, escaped, with a #tail or not (an allow-list since review round 3)', liveQ.first(lambda ev: True, secs=1, since=t0)[1] is None and liveQ2.first(lambda ev: True, secs=0.2, since=t0)[1] is None and liveQ3.first(lambda ev: True, secs=0.2, since=t0)[1] is None)
 for who, t in [('a player', ta), ('the tablet', G)]:
     s1, r1 = door('d002', 'o', t); s2, r2 = door('d002', 'l', t)
     check('%s can\'t tap the fogged door, nor tell it is there or locked' % who, s1 == 400 and s2 == 400 and 'Locked' not in json.dumps([r1, r2]) and r1 == r2 and wallsOf(td)[-1]['s'] == 'l', [s1, r1, s2, r2])

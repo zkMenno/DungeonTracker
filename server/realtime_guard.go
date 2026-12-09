@@ -44,7 +44,6 @@ package main
 import (
 	"net"
 	"net/http"
-	"net/url"
 	"regexp"
 	"strings"
 	"sync"
@@ -226,16 +225,6 @@ func topicBase(t string) string {
 	return t
 }
 
-// topicAsksDoors: whether topic t's "?options=…" names boards.doors (board_maps.go asksDoors)
-func topicAsksDoors(t string) bool {
-	i := strings.IndexByte(t, '?')
-	if i < 0 {
-		return false
-	}
-	q, err := url.ParseQuery(t[i+1:])
-	return err != nil || asksDoors(q) // (one it can't read: dropped too)
-}
-
 // topicAllowed: whether a client signed in (or not) may subscribe to topic t.
 func topicAllowed(t string, signedIn bool) bool {
 	b := topicBase(t)
@@ -283,8 +272,8 @@ func guardSubscribe(e *core.RealtimeSubscribeRequestEvent) error {
 		if guest && !openTopics[b] && !guestTopic.MatchString(b) {
 			continue // a board screen: only the board's own topics (#292); dropped, not refused, as an out-of-reach topic
 		}
-		if guest && e.Auth.GetString("kind") == "spectator" && topicAsksDoors(t) {
-			continue // a spectator searching by the doors (#770, board_maps.go asksDoors): dropped the same way
+		if guest && e.Auth.GetString("kind") == "spectator" && !spectatorTopicOK(t) {
+			continue // a spectator's subscription with more than plain fields (#770, board_maps.go): dropped the same way
 		}
 		if !openTopics[b] {
 			n := 0
