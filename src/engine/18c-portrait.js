@@ -41,9 +41,9 @@ function picReload(){
 // blocked) the file goes up as it is. Cancel → null: nothing sent.
 let picFrameLoad = null;
 function picFramed(file){
-  if (!window.TokenFrame && !picFrameLoad) picFrameLoad = typeof loadScript !== 'function' ? Promise.resolve() : (() => {
+  if (!window.TokenFrame && !picFrameLoad) picFrameLoad = typeof window.loadScript !== 'function' ? Promise.resolve() : (() => {
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = window.withV('/bg-remove.css'); document.head.appendChild(l);
-    return loadScript(window.withV('/token-frame.js')).catch(() => { picFrameLoad = null; l.remove(); });
+    return window.loadScript(window.withV('/token-frame.js')).catch(() => { picFrameLoad = null; l.remove(); });
   })();
   return Promise.resolve(picFrameLoad).then(() => window.TokenFrame ? window.TokenFrame.frame(file) : file);
 }
