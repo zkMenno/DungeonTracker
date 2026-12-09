@@ -265,11 +265,16 @@
         + '<div class="admfbnrow"><label>{{admin.fb.issue}} <input name="issue" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="188" value="' + (f.issue ? Number(f.issue) : '') + '"></label>'
         + '<span class="small muted" data-saved role="status"></span><button class="btn small primary">{{admin.fb.save}}</button></div></form></details>'
         + '<p class="small admfberr" role="alert" hidden></p>' + (f.closed ? fbGone(f.closed) : '') + '</article>';
+    // Only the newest load paints: two filters changed quickly send two loads, and the older answer arriving last
+    // showed the wrong notes (#600)
+    let fbSeq = 0;
     async function loadFeedback(more){
       const box = el.querySelector('#admfb'); if (!box) return;
-      fbq.page = more ? fbq.page + 1 : 1;
-      let d; try { d = await api('/api/admin/feedback?status=' + fbq.status + '&kind=' + fbq.kind + '&page=' + fbq.page); }
-      catch (e) { box.innerHTML = '<p>{{admin.panel.couldnTLoad error=' + esc(e && e.message) + '}}</p>'; return; }
+      const seq = ++fbSeq, page = more ? fbq.page + 1 : 1;
+      let d; try { d = await api('/api/admin/feedback?status=' + fbq.status + '&kind=' + fbq.kind + '&page=' + page); }
+      catch (e) { if (seq === fbSeq) box.innerHTML = '<p>{{admin.panel.couldnTLoad error=' + esc(e && e.message) + '}}</p>'; return; }
+      if (seq !== fbSeq) return;
+      fbq.page = page;
       const op = el.querySelector('#admfbst option[value=open]'); if (op) op.textContent = '{{plain:admin.fb.open}} (' + (d.open || 0) + ')';
       const list = box.querySelector('.admfblist') || (box.innerHTML = '<div class="admfblist"></div><div class="row admfbmore"></div>', box.querySelector('.admfblist'));
       if (!more) list.innerHTML = '';

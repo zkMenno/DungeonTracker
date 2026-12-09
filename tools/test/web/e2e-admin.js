@@ -122,8 +122,15 @@ const SPACING = ([sel, attr]) => new Promise(async done => {
   await p.screenshot({ path: watch.shot('admin-feedback-390.png'), fullPage: true });
   await p.selectOption('#admfbkind', 'idea'); await p.waitForFunction(id => !document.querySelector('.admfbi[data-id="'+id+'"]'), fs2.id);
   ok('…the kind filter: Ideas hides the bug, shows the idea', !!await p.$('[data-del="'+fb.id+'"]'));
-  await p.selectOption('#admfbkind', 'all'); await p.selectOption('#admfbst', 'planned'); await p.waitForFunction(id => !document.querySelector('.admfbi[data-id="'+id+'"]'), fb.id);
-  ok('…the status filter: Planned shows only the planned note', !!await p.$(art));
+  // #600: two filters changed back to back send two loads; the older one's answer is held here until the newer one has
+  // come back (the order a busy server gave once), and the list must still show the newer filter's notes
+  const fbRoute = /\/api\/admin\/feedback\?/, newer = p.waitForEvent('requestfinished', q => fbRoute.test(q.url()) && /status=planned/.test(q.url()));
+  await p.route(fbRoute, async r => { if (/status=planned/.test(r.request().url())) return r.continue(); const res = await r.fetch(); await newer; await r.fulfill({ response: res }); });
+  const heldDone = p.waitForEvent('requestfinished', q => fbRoute.test(q.url()) && /status=open/.test(q.url()));
+  await p.selectOption('#admfbkind', 'all'); await p.selectOption('#admfbst', 'planned');
+  await newer; await heldDone; const held = await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))));   // the older answer is in and handled
+  ok('…the status filter: Planned shows only the planned note, even when the older filter answers last', held && !await p.$('[data-del="'+fb.id+'"]') && !!await p.$(art));
+  await p.unroute(fbRoute);
   await p.selectOption(art+' [data-st]', 'done'); await p.waitForSelector(art+' .admfbgone');
   ok('…Done keeps the note and says when it goes (90 days)', /deleted with its screenshots on/.test(await p.textContent(art+' .admfbgone')) && (await fbRec(fs2.id)).status === 'done');
   await p.selectOption('#admfbst', 'open'); await p.waitForSelector('[data-del="'+fb.id+'"]');
