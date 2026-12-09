@@ -60,6 +60,7 @@
     { "files": ["web/signed-in.js", "web/index.js"], "tests": ["e2e-signinedges", "e2e-signout", "e2e-export"] },
     { "files": ["web/*.css", "web/home-anim.js", "web/feedback.js", "web/index.js", "web/dm.js", "web/board.js", "web/tablet*", "tools/build.js"], "tests": ["e2e-a11ypages"] },
     { "files": ["web/dm.js", "web/dm-foes.js", "web/sheet-boot.js"], "tests": ["e2e-subs", "e2e-loadedges"], "_why": "#143: subscriptions closed on a table switch" },
+    { "files": ["web/acct-prefs.js", "web/dm-foes.js"], "tests": ["e2e-dmprefs", "e2e-signout", "e2e-sw", "e2e-fightsaves"], "_why": "#699: the account's settings, its device copy and the DM's switches" },
     { "files": ["web/item-art/**"], "tests": ["tip-long"] },
     { "files": ["web/help.js"], "tests": ["e2e-help", "e2e-helppage", "e2e-signinedges"] },
     { "files": ["web/legal.js"], "tests": ["e2e-legal"] },

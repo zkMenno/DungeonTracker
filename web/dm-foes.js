@@ -35,9 +35,12 @@
 //   dm-foes-fight-<id>   the fight at table <id>: types (copied when deployed, so editing the list mid-fight changes
 //                        nothing), copies (40 at most; each with its conditions, legendary actions used and spent
 //                        actions), numbering, which copies each initiative row stands for, and the lair switch
-//   dm-foes-prefs        {hid, each, rollHp}: the three switches
+//   dm-foes-prefs        {hid, each, rollHp}: the three switches, as last shown here (still written, so a rollback
+//                        leaves each device its last values; read when the account has none yet)
 // On the account too (phase 3): the list and each table's fight are sent to the server and follow the DM between
-// devices (see "On the account" below; dm-foes-sync keeps what is still to send).
+// devices (see "On the account" below; dm-foes-sync keeps what is still to send). The three switches are the account's
+// settings foeHid, foeEach and foeRollHp since #699 (web/acct-prefs.js, its device copy dt-prefs): flipped on one
+// device, they show on the DM's others without a reload.
 // dm.js hands over what this needs in init({api, pb, err, esc, store, secH, table, repaint, order}); every value that is
 // drawn goes through esc(). No inline script, no outside source.
 (() => {
@@ -152,13 +155,29 @@
     S.gs = { open: false, pick: {}, ab: S.gs.ab, dc: S.gs.dc, res: {}, err: '' }; S.cond = ''; S.info = '';
     if (!S.libRead) {
       S.libRead = true; const l = getJ('dm-foes-lib'); S.lib = (Array.isArray(l) ? l : []).slice(0, MAX_LIB * 2).map(cleanType).filter(Boolean);   // up to 120: types that didn't fit on a full account list stay here
-      const p = getJ('dm-foes-prefs') || {};   // the switches, as the DM left them (Behind the screen on unless switched off)
-      S.hid = p.hid !== false; S.each = p.each === true; S.rollHp = p.rollHp === true;
+      prefsIn();
     }
     S.fight = cleanFight(tid ? getJ(fightKey()) : null);
     SY.unlisten(); if (tid) SY.fightOpen(tid);
   }
-  const savePrefs = () => H.store.set('dm-foes-prefs', JSON.stringify({ hid: S.hid, each: S.each, rollHp: S.rollHp }));
+  // ── The three switches (#699: on the account) ──
+  // account key → this screen's name; S.pf: the values last taken in, so a tap sends only the switch it changed
+  const PK = { foeHid: 'hid', foeEach: 'each', foeRollHp: 'rollHp' };
+  let AP = null;   // made in init (window.AcctPrefs, web/acct-prefs.js)
+  const keepPrefs = () => H.store.set('dm-foes-prefs', JSON.stringify({ hid: S.hid, each: S.each, rollHp: S.rollHp }));
+  // the account's values (its device copy), else this device's own cache (Behind the screen on unless switched off).
+  // Not written back here: a cache holding only the defaults would be offered to the account as if the DM chose them
+  function prefsIn(){
+    const a = AP.get(), c = getJ('dm-foes-prefs') || {}, v = k => typeof a[k] === 'boolean' ? a[k] : c[PK[k]];
+    S.hid = v('foeHid') !== false; S.each = v('foeEach') === true; S.rollHp = v('foeRollHp') === true;
+    S.pf = { foeHid: S.hid, foeEach: S.each, foeRollHp: S.rollHp };
+  }
+  const savePrefs = () => {
+    const ch = {}; for (const k of Object.keys(PK)) if (S[PK[k]] !== S.pf[k]) ch[k] = S.pf[k] = S[PK[k]];
+    keepPrefs(); AP.set(ch);
+  };
+  // this device's cache, offered to the account once (untimed: only fills switches the account doesn't have yet)
+  const prefsSeed = () => { const c = getJ('dm-foes-prefs'), o = {}; if (c) for (const k of Object.keys(PK)) if (typeof c[PK[k]] === 'boolean') o[k] = c[PK[k]]; return o; };
   const saveLib = () => { SY.stamp(); H.store.set('dm-foes-lib', JSON.stringify(S.lib)); SY.libSoon(); };
   const saveFight = () => { if (!S.tid) return; H.store.set(fightKey(), JSON.stringify(S.fight)); SY.fightChanged(S.tid); };
 
@@ -422,5 +441,5 @@
   // stat blocks it may link (My enemies by id; the book's monsters of the edition the book card shows)
   const types = () => (ensure(), S.lib.map(t => ({ id: t.id, name: t.name })));
   const book = async () => { ensure(); const ed = S.book.ed; await loadBook(ed); const D = S.book.data[ed]; return { ed, list: D ? D.m.map(m => ({ i: m.i, n: m.n })) : null }; };
-  window.DMFoes = { addNpc, framedPic, look: lookSvg, types, book, init: hooks => { H = hooks; SY = makeSync(); bind(H.root); SY.start(); return { card, alive: aliveRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, seek: () => SY.seek(), escape: () => escapeKey() }; } };
+  window.DMFoes = { addNpc, framedPic, look: lookSvg, types, book, init: hooks => { H = hooks; AP = window.AcctPrefs({ pb: H.pb, seed: prefsSeed, on: () => { if (S.libRead) { prefsIn(); keepPrefs(); H.repaint(); } } }); SY = makeSync(); bind(H.root); SY.start(); AP.start(); return { card, alive: aliveRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, seek: () => SY.seek(), escape: () => escapeKey() }; } };
 })();
