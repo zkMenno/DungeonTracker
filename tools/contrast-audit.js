@@ -14,7 +14,7 @@
 // "min". Text outside the viewport is scrolled into view (the page or its scroll box); text covered by something else
 // (a sticky bar, a dialog's backdrop) is skipped where it is covered.
 //
-// Screens: the try-out sheets (try.html?c=mage and ?c=brute) on every tab, the ☰ menu and each of its sections (Theme,
+// Screens: the try-out sheets (/try?c=mage and ?c=brute) on every tab, the ☰ menu and each of its sections (Theme,
 // Dice sets, Rolling, Sounds, Units), the Sync window, Quick roll, the rest window (choose, short, long), a check's roll
 // sheet (setup, result, Inspiration & Blessings open), an attack (setup, hit, damage), a damage and a check result with
 // every kind of "where the roll went" line drawn in (shared with the table, DM only, just you, own dice, not shared), a glossary bubble, the purse
