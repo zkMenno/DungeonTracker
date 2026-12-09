@@ -1,7 +1,8 @@
 // "Download my data" holds everything the account has (#84: the Privacy page and the Your data tab say "everything"):
 // the account with its units, characters, trackers, notes, table seats and tables, DM enemies and fights, feedback,
 // linked outside sign-ins and recent sign-ins, and nothing of another account. Feedback screenshots too (#381), and the
-// DM's journal, scenes, stickers, handouts and board maps with their pictures (#396), and campaign pictures (#536), and the board cards, never in a seated player's or the co-DM's file (#698). Pattern: e2e-legal.js.
+// DM's journal, scenes, stickers, handouts and board maps with their pictures (#396), campaign pictures (#536), item
+// pictures (#714) and the board cards, never in a seated player's or the co-DM's file (#698). Pattern: e2e-legal.js.
 // Run: node tools/test/web/e2e-export.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh, with fixtures). Prints PASS/FAIL per check, exits non-zero on a failure.
 // Invented accounts (exporter@example.test, and a second one made straight on the server); both deleted at the end.
@@ -79,8 +80,12 @@ const B = watch.B;
   // the other account sits at this table as a player (and below as its co-DM): the DM's board cards are not theirs to export
   const otherChar = await api('POST', '/api/collections/characters/records', { ddb_id: 900000003, owner: other.id, data: { id: 900000003 }, visibility: 'private' });
   const otherSeat = await api('POST', '/api/collections/memberships/records', { table: table.id, character: otherChar.id, user: other.id, name: 'Other' });
-  ok('set-up: the DM\'s journal, scene, undo copy, sticker, handout, board map and card; the other account seated', [board, journal, scene, undo, sticker, handout, bmap, cpic, npc, otherJournal, bcard, otherChar, otherSeat].every(x => x._status === 200),
-    [board, journal, scene, undo, sticker, handout, bmap, cpic, npc, otherJournal, bcard, otherChar, otherSeat].map(x => x._status + ' ' + (x.message || '')));
+  // item pictures (#714): one this account put up (with its small copy, the photo's first 100 KB: under small's 256 KB), and a co-DM's on this account's table, which
+  // goes in the co-DM's file, not this one
+  const ipic = await form('item_pics', { table: table.id, item: 'd714001', by: uid, bytes: 100 }, [['file', jpgBuf, 'image/jpeg', 'i.jpg'], ['small', jpgBuf.subarray(0, 100000), 'image/jpeg', 'is.jpg']]);
+  const otherIpic = await form('item_pics', { table: table.id, item: 'd714002', by: other.id, bytes: 100 }, [['file', jpgBuf, 'image/jpeg', 'o.jpg']]);
+  ok('set-up: the DM\'s journal, scene, undo copy, sticker, handout, board map and card; the other account seated', [board, journal, scene, undo, sticker, handout, bmap, cpic, npc, otherJournal, ipic, otherIpic, bcard, otherChar, otherSeat].every(x => x._status === 200),
+    [board, journal, scene, undo, sticker, handout, bmap, cpic, npc, otherJournal, ipic, otherIpic, bcard, otherChar, otherSeat].map(x => x._status + ' ' + (x.message || '')));
   // Download my data.
   await p.goto(B + '/'); await p.click('[data-hometab=data]'); await p.waitForSelector('#export');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#export')]);
@@ -107,6 +112,14 @@ const B = watch.B;
   ok('…the NPC with its notes and its picture, as a PNG (#693)', (data.npcs || []).some(x => x.id === npc.id && x.notes === 'Export NPC notes' && (x.pictures || []).length === 1 && /^data:image\/png;base64,/.test(x.pictures[0]) && !('bytes' in x)),
     (data.npcs || []).map(x => [x.id, x.notes, (x.pictures || []).map(y => String(y).slice(0, 30))]));
   ok('…the board\'s card (#698)', (data.cards || []).some(x => x.id === bcard.id && x.text === 'Export card: the door is a mimic' && x.board === board.id && x.w === 200), data.cards);
+  {   // item pictures (#714): its own, as a JPEG, without its file names; not the co-DM's
+    const ip = (data.itemPictures || []).find(x => x.id === ipic.id) || {}, ijs = JSON.stringify(data.itemPictures || []);
+    ok('…the item picture it put up, as a JPEG (#714)', (ip.pictures || []).length === 1 && /^data:image\/jpeg;base64,.{100}/.test(ip.pictures[0]),
+      (data.itemPictures || []).map(x => [x.id, (x.pictures || []).map(y => String(y).slice(0, 30))]));
+    ok('…without its file names (neither file nor small, as a key or a value)', !('file' in ip) && !('small' in ip) && ipic.file && ipic.small && !ijs.includes(ipic.file) && !ijs.includes(ipic.small), Object.keys(ip));
+    ok('…and every picture came: no “couldn’t be fetched” after a clean export', !/couldn’t be fetched/.test(await p.evaluate(() => document.querySelector('#msg').textContent)));
+    ok('…and not a co-DM\'s item picture on its table', !(data.itemPictures || []).some(x => x.id === otherIpic.id) && !js.includes(otherIpic.id || 'none'));
+  }
   ok('…and not another account\'s journal', !js.includes('Someone else’s journal'));
   // the file route serves only the account's own files: the other account gets a 404 for the DM's map
   const otherTok = (await (await fetch(B + '/api/collections/users/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identity: 'exporter-other@example.test', password: 'Passw0rd-other' }) })).json()).token;
