@@ -182,11 +182,12 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
 
   const artPics = new Map();   // art-library handout pictures as data: addresses, by "<pack>/<monster>" (handoutPic, #339)
   // What the engine reads to know it runs in the web app (see §03, §17, §21), and its db stand-in.
-  // GET /api/tables for this character, one at a time (#777): a call made while one is on its way gets that answer
-  // (the engine's table panel and the Private-sheet card both ask on open); once it's answered or failed, the next call
-  // asks again, so a join or a leave is never answered from before it
-  let tablesNow = null;
-  const tables = () => tablesNow || (tablesNow = pb.send('/api/tables?character=' + encodeURIComponent(ch.id), { requestKey: null }).finally(() => { tablesNow = null; }));
+  // GET /api/tables for this character (#777): the open's two asks (the engine's first table read and the Private-sheet
+  // card) share one request; every later read (after a join, a leave, a refresh) asks again
+  const askTables = () => pb.send('/api/tables?character=' + encodeURIComponent(ch.id), { requestKey: null });
+  let openTables = null, engineAsked = false;
+  const tablesOnOpen = () => openTables || (openTables = askTables());
+  const tables = () => { if (engineAsked) return askTables(); engineAsked = true; return tablesOnOpen(); };
   window.SHEET = {
     pb, character: ch, mine,
     visitor,   // signed out, on a Public sheet (#548): read-only (mine false), no Notes tab, "Make your own copy" (engine §13)
@@ -317,7 +318,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
   // your own character in a D&D Beyond campaign, not verified yet: the small "Verify to join" card (#322)
   if (mine && !fromCopy && ch.campaign && !ch.verified) verifyNudge(pb, ch);
   // your own Private character seated at a table: the board shows others only its name, so say so once (#369)
-  if (mine && !fromCopy && (ch.visibility || 'private') === 'private') privateSeatNudge(pb, ch, tables);
+  if (mine && !fromCopy && (ch.visibility || 'private') === 'private') privateSeatNudge(pb, ch, tablesOnOpen);
   // first open: save the compact copy (window.SHEET.saved settles when it's stored; tests wait on it), then keep the
   // device copy again with that data: the one kept at line ~70 had none yet, so the sheet wouldn't open offline until
   // a second visit online (#163)

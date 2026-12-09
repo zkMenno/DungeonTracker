@@ -1032,9 +1032,11 @@ function partyOf(app, tableId, rec, onlyChar) {
 // what a seat shows) is put right. Worked out outside any write first, only to decide: the write is partyToBoard's,
 // which reads everything again inside its transaction (#313). Players, tablets and spectators only read.
 function partyRepair(app, tableId, rec) {
-  if (bu.sameJson(J(rec, "party") || [], partyOf(app, tableId, rec))) return rec;
-  partyToBoard(app, tableId);
-  return boardOf(app, tableId, false) || rec;
+  try {
+    if (bu.sameJson(J(rec, "party") || [], partyOf(app, tableId, rec))) return rec;
+    partyToBoard(app, tableId);
+    return boardOf(app, tableId, false) || rec;
+  } catch (err) { app.logger().warn("board party repair", "table", tableId, "error", String(err)); return rec; }   // the board still opens (review)
 }
 // conc (a tracker save, #302): the spell its sheet now concentrates on (null: none), so the caster's concentration
 // spell areas that ended go in the same board save as their seat (partyToBoard's drop).
