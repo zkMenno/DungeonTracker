@@ -86,27 +86,34 @@ func TestRevealSpeed(t *testing.T) {
 				best, out = d, r
 			}
 		}
-		// Whether it reveals anything: when all three timed calls ran out of their 150 ms clock (a busy machine) they
-		// reveal nothing, which says nothing about the reveal (#764), so ask once more with the clock lifted and the work
-		// budget kept. The time limits below still check the speed.
-		changed := out.ToObject(vm).Get("changed").ToBoolean()
-		if !changed {
-			noClock := vm.NewObject()
-			noClock.Set("ms", 1e9)
-			r, err := run(goja.Undefined(), noClock)
-			if err != nil {
-				t.Fatalf("%s: %v", c["name"], err)
-			}
-			changed = r.ToObject(vm).Get("changed").ToBoolean()
-		}
-		if !changed {
-			t.Errorf("%s: nothing revealed", c["name"])
-		}
 		limit := time.Duration(0)
 		if c["typical"] != nil && c["typical"].ToBoolean() {
 			limit = 600 * time.Millisecond
 		} else if c["limits"] != nil && c["limits"].ToBoolean() {
 			limit = 1500 * time.Millisecond
+		}
+		// Whether it reveals anything: when all three timed calls ran out of their 150 ms clock (a busy machine) they
+		// reveal nothing, which says nothing about the reveal (#764), so ask once more with the clock lifted and the work
+		// budget kept. That call is timed against the same limit: a reveal too slow to clear anything within its clock
+		// still fails (review of #764), and the 3× margin is what allows for the busy machine. Typical cases only: the
+		// limits cases are meant to be cut by the clock (the light bomb takes many seconds without it).
+		typical := c["typical"] != nil && c["typical"].ToBoolean()
+		changed := out.ToObject(vm).Get("changed").ToBoolean()
+		if !changed && typical {
+			noClock := vm.NewObject()
+			noClock.Set("ms", 1e9)
+			t0 := time.Now()
+			r, err := run(goja.Undefined(), noClock)
+			if err != nil {
+				t.Fatalf("%s: %v", c["name"], err)
+			}
+			if d := time.Since(t0); d > limit {
+				t.Errorf("%s: revealed nothing within its clock, and %v without it, over %v", c["name"], d, limit)
+			}
+			changed = r.ToObject(vm).Get("changed").ToBoolean()
+		}
+		if !changed {
+			t.Errorf("%s: nothing revealed", c["name"])
 		}
 		if limit > 0 && best > limit {
 			t.Errorf("%s: %v, over %v", c["name"], best, limit)
