@@ -180,6 +180,9 @@ ok('a hidden map is never revealed', F.reveal({ [M.id]: allFog }, withWalls(wall
     walls: Array.from({ length: 400 }, (_, j) => ({ i: 'd' + String(j).padStart(3, '0'), a: [j * 10, 5, j * 10 + 5, 5], k: 'd' })) }));
   const all = seen(many, {}), n = Object.values(all).reduce((t, l) => t + l.length, 0);
   ok('12 maps × 400 doors: at most 600, an equal share each, under 40,000 bytes', n <= W.MAX_DOORS && Object.values(all).every(l => l.length === 50) && JSON.stringify(all).length < 40000, [n, JSON.stringify(all).length]);
+  const few = many.map((m, k) => Object.assign({}, m, { walls: k ? m.walls.slice(0, 5) : m.walls.slice(0, 60) })), fi = {}, fs = W.doorsSeen(few, null, fi);
+  ok('…a share a map doesn\'t use goes to the others: 11 maps × 5 doors and one with 60, all 115 seen', Object.values(fs).reduce((t, l) => t + l.length, 0) === 115 && fi.cut === 0, fi);
+  const ai = {}; W.doorsSeen(many, null, ai); ok('…and what the cap leaves out is counted (logged)', ai.cut === 4800 - 600, ai);
   ok('seenDoor: only a door in the stored list', W.seenDoor(seen(maps, fog), M.id, 'd001') && !W.seenDoor(seen(maps, fog), M.id, 'd002') && !W.seenDoor(null, M.id, 'd001'));
 }
 // the speed cases (server/board_reveal_speed_test.go times them on goja): each still reveals something in node

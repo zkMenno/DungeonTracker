@@ -123,6 +123,9 @@ check('…nor learns of them through a filter (refused or nothing)', s1 == 400 o
 check('…the view of one map neither', all(k not in req('GET', '/api/collections/board_maps/records/' + MID, tok=t)[1] for t in (ta, G, SP) for k in ('walls', 'lights')))
 check('…players and the tablet read the door, no wall or window; a spectator nothing', [d['i'] for d in doorsOf(ta)] == ['d001'] and [d['i'] for d in doorsOf(G)] == ['d001'] and 'doors' not in board(SP), [doorsOf(ta), board(SP).get('doors')])
 s1, o1 = req('POST', '/api/board/open', {'table': T}, SP); check('…nor in the spectator\'s open', s1 == 200 and 'doors' not in (o1.get('board') or {}), [s1, str(o1)[:200]])
+sp = lambda qs: req('GET', '/api/collections/boards/records?' + qs, tok=SP)
+s1, r1 = sp('filter=' + urllib.request.quote('doors ~ "d001"')); s2, r2 = sp('sort=doors')
+check('…nor can a spectator search or sort the boards by their doors (one question at a time would tell)', s1 == 403 and s2 == 403 and sp('')[0] == 200, [s1, s2, str(r1)[:120]])
 h = board(ta).get('hist') or {}; check('…and the history players read keeps no wall lines', (h.get('lu') or {}).get('id') == 'w*' and 'wa' not in (h.get('lu') or {}) and 'wr' not in (h.get('lu') or {}), h.get('lu'))
 for who, t in [('a player', ta), ('the tablet', G), ('a spectator', SP), ('someone not at the table', tx)]:
     s1, r1 = req('POST', '/api/board/walls', {'table': T}, t); check('%s can\'t read the walls through the DM\'s route' % who, s1 in (403, 404) and 'maps' not in r1, [s1, str(r1)[:120]])
@@ -211,12 +214,34 @@ s, r = tlight(cb['id'], None, td); check('…and puts it out', s == 200 and cb['
 s, r = req('POST', '/api/board/scene', {'table': T, 'op': 'save', 'name': 'Door room'}, td); SC = (r.get('item') or {}).get('id', '') if isinstance(r, dict) else ''
 check('the DM saves the board as a scene', s == 200 and SC, [s, r])
 walls({'walls': {'rm': ['w001', 'd001', 'w002', 'n001']}, 'lights': {'rm': ['l001']}}); tlight(ka['id'], None, td)
+v0 = board(td).get('v', 0)
 s, r = req('POST', '/api/board/scene', {'table': T, 'op': 'load', 'id': SC}, td)
+check('…a scene load is one or two board saves, the doors with them (#770)', board(td).get('v', 0) - v0 <= 2, [v0, board(td).get('v')])
 MID = (mapsOf() or [{}])[0].get('id', '')
 mm = (req('POST', '/api/board/walls', {'table': T}, td)[1].get('maps') or {}).get(MID) or {}
 check('…loads it again: the walls, the open door and the lantern are back', s == 200 and [w['i'] for w in mm.get('walls') or []] == ['w001', 'd001', 'w002', 'n001'] and mm['walls'][1]['s'] == 'o' and len(mm.get('lights') or []) == 1, [s, mm.get('walls'), mm.get('lights')])
 check('…and players read the open door again, on the new map', [(x['i'], x['s']) for x in doorsOf(ta)] == [('d001', 'o')], board(ta).get('doors'))
 check('…and the torch Corwin carried', (board().get('tlights') or {}).get(ka['id']) == {'b': 6, 'd': 12}, board().get('tlights'))
+
+# ── The doors players see follow every map change (#770) ──────────────────────────────────────────────
+upmap(T, td, jpeg(W, H)); M2 = [m['id'] for m in mapsOf() if m['id'] != MID][0]
+req('POST', '/api/board/fog', {'table': T, 'fog': {M2: '*'}}, td)
+check('a new map with fog lands on top: the door under it leaves the players\' list', doorsOf(ta) == [] and doorsOf(G) == [], board(ta).get('doors'))
+s1, _ = lay({'maps': [{'id': M2, 'x': 4000}]}, G); check('…the tablet can\'t move maps while there is fog (as before)', s1 == 400 and doorsOf(ta) == [], [s1, board(ta).get('doors')])
+s1, _ = lay({'maps': [{'id': M2, 'x': 4000}]}); check('…the DM moves that map away: the door is back', s1 == 200 and [d['i'] for d in doorsOf(ta)] == ['d001'], [s1, board(ta).get('doors')])
+s1, _ = lay({'maps': [{'id': M2, 'x': 0}]}); check('…and back over it: gone again', s1 == 200 and doorsOf(ta) == [], [s1, board(ta).get('doors')])
+s1, _ = req('DELETE', '/api/board/map/' + M2, tok=td); check('the DM removes that map: the door is back', s1 in (200, 204) and [d['i'] for d in doorsOf(ta)] == ['d001'], [s1, board(ta).get('doors')])
+# a board from before #770 (no doors yet): its first open fills them, and keeps what was on it
+tk = [t for t in board(td)['tokens'] if t['k'] == 'c']
+req('PATCH', '/api/collections/boards/records/' + BID, {'doors': None}, _su())
+s1, o1 = req('POST', '/api/board/open', {'table': T}, ta)
+check('a board with no doors yet: the first open fills them, the tokens as they were', s1 == 200 and [d['i'] for d in (o1['board'].get('doors') or {}).get(MID, [])] == ['d001'] and [t for t in board(td)['tokens'] if t['k'] == 'c'] == tk, [s1, (o1.get('board') or {}).get('doors')])
+# the cap on a real server: 400 doors on the map, a move still saves, at most 600 doors on the board
+big = [{'i': 'b%03d' % j, 'a': [j * 7, 1450, j * 7 + 5, 1450], 'k': 'd'} for j in range(400)]
+req('PATCH', '/api/collections/board_maps/records/' + MID, {'walls': big}, _su())
+s1, _ = lay({'place': [{'k': 'c', 'id': ka['id'], 'x': 4, 'y': 4, 'sz': 1, 'sp': 6}]})
+nd = sum(len(l) for l in (board(ta).get('doors') or {}).values())
+check('400 doors on a map (a staff edit): a move still saves, the players read them all, under 40,000 bytes', s1 == 200 and nd == 400 and len(json.dumps(board(ta).get('doors'))) < 40000, [s1, nd])
 
 print('\nall walls checks passed' if all_ok() else '\nSOME WALLS CHECKS FAILED')
 sys.exit(0 if all_ok() else 1)

@@ -461,6 +461,15 @@ func tabletGate(e *core.RequestEvent) error {
 	ok := tabletOK
 	if e.Auth.GetString("kind") == "spectator" {
 		ok = spectatorOK
+		// a spectator sees no door marks (#770): boards.doors leaves its answers (enrichBoard), and a filter or sort
+		// on it would still tell, one question at a time, where the doors are (review of #770)
+		for _, vs := range e.Request.URL.Query() {
+			for _, v := range vs {
+				if strings.Contains(strings.ToLower(v), "doors") {
+					return e.ForbiddenError("A board link only opens the board.", nil)
+				}
+			}
+		}
 	}
 	if ok.MatchString(e.Request.Method + " " + e.Request.URL.Path) {
 		return e.Next()

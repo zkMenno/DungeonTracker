@@ -174,7 +174,8 @@ const mapsIn = (app, boardId) => app.findRecordsByFilter("board_maps", "board = 
 function doorsFill(app, rec, maps) {
   const W = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js"), FG = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fog.js");
   const ms = maps || mapsIn(app, rec.id), idx = FG.index(J(rec, "fog"), ms);
-  const next = W.doorsSeen(ms, (x, y) => FG.underAt(idx, x, y));
+  const info = {}, next = W.doorsSeen(ms, (x, y) => FG.underAt(idx, x, y), info);
+  if (info.cut) try { app.logger().warn("board doors over the cap", "board", rec.id, "left out", info.cut); } catch (_) {}
   if (JSON.stringify(next) === rec.getString("doors")) return false;
   rec.set("doors", next); return true;
 }
@@ -366,8 +367,9 @@ function history(e, dir) {
         fromAll = fromAll.slice(0, wi + 1);   // everything above it was skipped: the wall entry is next
       }
       const e = fromAll[fromAll.length - 1];
-      if (!isDm && e.d && !Wl.seenDoor(J(rec, "doors"), e.w, e.d)) { why = "wallDm"; return; }   // a door they can't see (#770): refused, the entry stays
       let m = null; try { m = tx.findRecordById("board_maps", e.w); } catch (_) {}
+      // a door they can't see (#770): refused, the entry stays for the DM (a map gone or hidden: skipped below, as before)
+      if (!isDm && e.d && m && m.getString("board") === rec.id && !m.getBool("hidden") && !Wl.seenDoor(J(rec, "doors"), e.w, e.d)) { why = "wallDm"; return; }
       const st = m && m.getString("board") === rec.id && !m.getBool("hidden") ? Wl.stepEntry(dir, e, Wl.wallsOf(J(m, "walls"), { w: m.getInt("w"), h: m.getInt("h") }), isDm) : { skip: true };
       if (st.err) { why = st.err; return; }
       fromAll = fromAll.slice(0, -1);

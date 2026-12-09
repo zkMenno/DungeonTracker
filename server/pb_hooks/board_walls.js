@@ -100,21 +100,29 @@ function tapDoor(list, id, s, may) {
 // The doors players and the table's screen may see (#770, Menno 28 Nov: door marks only, never under fog; never on a
 // hidden map; a spectator none: server/board_maps.go enrichBoard): boards.doors {map id: [{i, a, s}]}. maps: as mapsIn
 // lists them (with walls); hidden(px, py): whether a board point lies under fog (board_fog.js underAt). A door counts by
-// its middle. At most MAX_DOORS in all, an equal share per shown map (so a far map's many doors never crowd out the one
-// the heroes stand on), so the field always fits its 40,000 bytes. Windows and plain walls never.
+// its middle. At most MAX_DOORS in all, shared equally between the shown maps (a share a map doesn't use goes to the
+// others; a far map's many doors never crowd out the ones the heroes stand by), so the field fits its 40,000 bytes. Windows and plain walls never.
 const MAX_DOORS = 600;
-function doorsSeen(maps, hidden) {
-  const shown = (maps || []).filter(m => m && !m.hidden), out = {}, share = Math.floor(MAX_DOORS / Math.max(1, shown.length));
-  for (const m of shown) {
+// info (optional): gets cut, how many seen doors the cap left out (board_hooks.js doorsFill logs it)
+function doorsSeen(maps, hidden, info) {
+  const per = [];
+  for (const m of (maps || []).filter(m => m && !m.hidden)) {
     const s = Number(m.scale) || 1, mx = Number(m.x) || 0, my = Number(m.y) || 0, list = [];
     for (const raw of Array.isArray(m.walls) ? m.walls : []) {   // (only the doors are checked: most segments are walls)
-      if (!raw || raw.k !== "d" || list.length >= share) continue;
+      if (!raw || raw.k !== "d") continue;
       let w; try { w = checkSeg(raw, m); } catch (_) { continue; }
       if (hidden && hidden(mx + (w.a[0] + w.a[2]) / 2 * s, my + (w.a[1] + w.a[3]) / 2 * s)) continue;
       list.push({ i: w.i, a: w.a, s: w.s || "c" });
     }
-    if (list.length) out[m.id] = list;
+    if (list.length) per.push([m.id, list]);
   }
+  // the share: equal per map, what a map doesn't use going to the others (review of #770: 12 maps, one with 60 doors)
+  let left = MAX_DOORS, open = per.slice().sort((a, b) => a[1].length - b[1].length), cut = 0;
+  const keep = {};
+  open.forEach(([id, l], k) => { const n = Math.min(l.length, Math.floor(left / (open.length - k))); keep[id] = n; left -= n; cut += l.length - n; });
+  const out = {};
+  for (const [id, l] of per) out[id] = l.slice(0, keep[id]);
+  if (info) info.cut = cut;
   return out;
 }
 // Whether door id on map is one a non-DM may see now (stored boards.doors): checked before anything else on a tap or a
