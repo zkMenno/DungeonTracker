@@ -549,8 +549,11 @@ module.exports.forgetDm = function forgetDm(userId, app) {
   for (const T of app.findRecordsByFilter("tables", "dm = {:u}", "", 0, 0, { u: userId })) {
     T.set("dm", ""); T.set("dm_ddb_user", 0); T.set("dm_how", ""); T.set("dm_checked", ""); T.set("turns", null); app.save(T);
     module.exports.clearDmFeed(T.id, app); module.exports.dropFoes(T.id, app);
-    for (const b of app.findRecordsByFilter("boards", "table = {:t}", "", 0, 0, { t: T.id }))
+    for (const b of app.findRecordsByFilter("boards", "table = {:t}", "", 0, 0, { t: T.id })) {
       for (const m of app.findRecordsByFilter("board_maps", "board = {:b}", "", 0, 0, { b: b.id })) app.delete(m);
+      // and its cards (#697): hidden ones are the DM's prep, and an NPC card's copy came from their own NPC
+      for (const c of app.findRecordsByFilter("board_cards", "board = {:b}", "", 0, 0, { b: b.id })) app.delete(c);
+    }
     // and the table's campaign picture (#536): it shows to everyone still at the table, and only a DM-like could remove it
     for (const p of app.findRecordsByFilter("table_pics", "table = {:t}", "", 0, 0, { t: T.id })) app.delete(p);
     // and its homebrew items' pictures (#637), for the same reason

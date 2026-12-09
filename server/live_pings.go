@@ -10,6 +10,7 @@
 //	dt/party/<campaign>       the campaign's party log (notes with scope "party")
 //	dt/foes/<account id>      a DM's bestiary (foe_types)
 //	dt/handouts/<table id>    a table's handouts (board_handouts, #339): the boards, the tablet and the seated sheets
+//	dt/cards/<board id>       a board's cards (board_cards, #697): the board pages
 //
 // The ping carries no content: {"ping":"<topic>"}. The page then reloads its list through the normal list rule
 // (web/sheet-boot.js liveNotes, web/dm-foes.js), so who can read which note is decided exactly where it was. A client
@@ -17,6 +18,11 @@
 // PocketBase's own realtime does (CanAccessRecord), so a topic name alone (a campaign number is easy to guess)
 // tells an outsider nothing, not even when something changed. A delete is checked just before the row goes, against
 // the database outside the delete's transaction, the way PocketBase checks its own delete events.
+//
+// A card's update (#697) also reaches who could read it before: a Hide makes the stored row unreadable to the players
+// who saw it, so checking only the new row would tell them nothing and the card would stay on their screens. Its
+// targets are worked out before the save (the stored row is still the old one), kept as a delete's are, and the ping
+// goes once to the old and the new readers after the save.
 //
 // Pinned by tools/test/web/livepingtest.py (who gets a ping, who doesn't) and tools/test/load-notes.py (CPU per note).
 package main
@@ -49,17 +55,36 @@ func subscribedAs(c subscriptions.Client, topic string) []string {
 	return out
 }
 
-// pendingDeletes: the targets worked out before a delete, sent once it succeeded (key: collection/record id).
+// pendingDeletes: the targets worked out before a delete, sent once it succeeded (key: collection/record id), and
+// before a card's update (#697; key: u/collection/record id).
 var pendingDeletes sync.Map
 
 func registerLivePings(app core.App) {
-	cols := []string{"notes", "foe_types", "board_handouts"}
+	cols := []string{"notes", "foe_types", "board_handouts", "board_cards"}
 	send := func(e *core.RecordEvent) error {
 		sendPings(pingTargets(e.App, e.Record))
 		return e.Next()
 	}
 	app.OnRecordAfterCreateSuccess(cols...).BindFunc(send)
-	app.OnRecordAfterUpdateSuccess(cols...).BindFunc(send)
+	app.OnRecordAfterUpdateSuccess(cols...).BindFunc(func(e *core.RecordEvent) error {
+		t := pingTargets(e.App, e.Record)
+		if old, ok := pendingDeletes.LoadAndDelete("u/" + e.Record.Collection().Name + "/" + e.Record.Id); ok {
+			t = joinTargets(old.([]pingTarget), t)
+		}
+		sendPings(t)
+		return e.Next()
+	})
+	// a card's readers before the update (#697, see the header): the row still holds the old values here
+	app.OnRecordUpdate("board_cards").BindFunc(func(e *core.RecordEvent) error {
+		if t := pingTargets(app, e.Record); len(t) > 0 {
+			pendingDeletes.Store("u/"+e.Record.Collection().Name+"/"+e.Record.Id, t)
+		}
+		return e.Next()
+	})
+	app.OnRecordAfterUpdateError("board_cards").BindFunc(func(e *core.RecordErrorEvent) error {
+		pendingDeletes.Delete("u/" + e.Record.Collection().Name + "/" + e.Record.Id)
+		return e.Next()
+	})
 	app.OnRecordDelete(cols...).BindFunc(func(e *core.RecordEvent) error {
 		// the row still exists here; checked with the app outside the transaction (read only), as PocketBase does
 		if t := pingTargets(app, e.Record); len(t) > 0 {
@@ -99,6 +124,10 @@ func pingTopic(r *core.Record) string {
 	case "board_handouts":
 		if t := r.GetString("table"); t != "" {
 			return "dt/handouts/" + t
+		}
+	case "board_cards":
+		if b := r.GetString("board"); b != "" {
+			return "dt/cards/" + b
 		}
 	}
 	return ""
@@ -148,6 +177,24 @@ func pingTargets(app core.App, r *core.Record) []pingTarget {
 		ok, _ := app.CanAccessRecord(r, info, rule)
 		return ok
 	})
+}
+
+// joinTargets: a and the targets of b not in it (the same client under the same subscription name gets one ping)
+func joinTargets(a, b []pingTarget) []pingTarget {
+	type key struct {
+		c subscriptions.Client
+		n string
+	}
+	seen := map[key]bool{}
+	for _, t := range a {
+		seen[key{t.client, t.name}] = true
+	}
+	for _, t := range b {
+		if !seen[key{t.client, t.name}] {
+			a = append(a, t)
+		}
+	}
+	return a
 }
 
 func sendPings(targets []pingTarget) {
