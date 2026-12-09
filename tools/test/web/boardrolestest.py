@@ -229,7 +229,7 @@ for who, tok in [('a player', ta), ('the screen', SCR), ('the spectator', SP)]:
     req('POST', '/api/board/open', {'table': T}, tok); check('%s\'s open leaves a stale party as it is (only reads)' % who, brec()['party'][0].get('hp') == 999)
 s, r = req('POST', '/api/board/open', {'table': T}, tc); b1 = brec()
 check('the co-DM\'s open puts a stale party right (the answer too)', s == 200 and all(x.get('hp') != 999 for x in b1['party']) and len(b1['party']) >= 2 and all(x.get('hp') != 999 for x in r['board']['party']), b1['party'])
-time.sleep(1.1); req('POST', '/api/board/open', {'table': T}, td)
+req('POST', '/api/board/open', {'table': T}, td)   # updated has milliseconds: any write shows
 check('…the DM\'s open after it, nothing stale: no write', brec()['updated'] == b1['updated'])
 spoil(); req('POST', '/api/board/open', {'table': T}, td); check('the DM\'s open puts it right too', all(x.get('hp') != 999 for x in brec()['party']))
 s, r = req('GET', '/api/foes/fight?table=' + T, tok=tc); check('co-DM: reads the fight, numbers and all', s == 200 and any(c['id'] == 'rlogre' and c['hp'] == 59 for c in r['fight']['copies']), [s, r])
