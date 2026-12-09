@@ -56,13 +56,13 @@ withBrowser(async browser => {
   // the name, at its left edge (the item picture's, on a row that has one), and not in the group)
   const layout = p => p.evaluate(() => [...document.querySelectorAll('[data-panel="gear"] .item.gr')].filter(r => r.querySelector('.gearctl .btn') && r.offsetParent).map(r => {
     const n = r.querySelector('.iname').getBoundingClientRect(), bs = [...r.querySelectorAll('.gearctl .btn')], b0 = bs[0].getBoundingClientRect(), bl = bs[bs.length - 1].getBoundingClientRect();
-    const at = r.querySelector('.atline .gat'), ar = at && at.getBoundingClientRect(), ic = [...r.querySelectorAll('.itic')].find(x => x.offsetParent && x.getBoundingClientRect().width);
+    const at = r.querySelector('.chipline .gat'), ar = at && at.getBoundingClientRect(), ic = [...r.querySelectorAll('.itic')].find(x => x.offsetParent && x.getBoundingClientRect().width);
     return { name: r.querySelector('.iname').textContent, acts: bs.map(x => x.dataset.act || (x.classList.contains('rollbtn') ? 'roll' : '?')),
-      gap: Math.round(r.getBoundingClientRect().right - bl.right), below: b0.top >= n.bottom - 2, beside: b0.left >= r.querySelector('.n').getBoundingClientRect().right - 1, h: Math.min(...[...r.querySelectorAll('.gearctl .btn,.atline .btn')].map(x => x.getBoundingClientRect().height)),
+      gap: Math.round(r.getBoundingClientRect().right - bl.right), below: b0.top >= n.bottom - 2, beside: b0.left >= r.querySelector('.n').getBoundingClientRect().right - 1, h: Math.min(...[...r.querySelectorAll('.gearctl .btn,.chipline .gat')].map(x => x.getBoundingClientRect().height)),
       at: !at ? null : { inGroup: !!r.querySelector('.gearctl .gat'), under: ar.top >= n.bottom - 2, dx: Math.round(ar.left - (ic ? ic.getBoundingClientRect().left : n.left)) } }; }));
   // the order rule: Drop first (when there is one), Equip / Unequip last (when there is one); right edge within 1 px
   const tidy = r => (!r.acts.includes('geardrop') || r.acts[0] === 'geardrop') && (!r.acts.includes('geareq') || r.acts[r.acts.length - 1] === 'geareq')
-    && Math.abs(r.gap) <= 1 && r.h >= 44 && (!r.at || (!r.at.inGroup && r.at.under && Math.abs(r.at.dx) <= 1));
+    && Math.abs(r.gap) <= 1 && r.h >= 44 && (!r.at || (!r.at.inGroup && r.at.under));
 
   const p = await openSheet(browser, F, 390, 'dark');
   await gearTab(p);

@@ -163,9 +163,8 @@ const PACK = (() => {
   const attackNote = () => 'Shortbow includes +'+D.archery+' from Archery. Tap 🎲 Attack: it rolls to hit, then offers damage. Halfling Luck'+(D.savage?' and Savage Attacker are buttons on the result when they apply':' is a button on the result when it applies')+'. A bow hit roll spends one arrow from the tracker.';
   const weaponTip = w => (w.versatile ? '<p class="tip">Tip: with your bow in the other hand it’s '+esc(w.dice+sgn(w.dmgMod))+'. Both hands on the '+esc(w.name.toLowerCase())+' in melee makes it '+esc(w.versatile+sgn(w.dmgMod))+'. Drop the bow (free) or stow it as part of the attack. Thrown is always '+esc(w.dice+sgn(w.dmgMod))+'.</p>' : '');
 
-  /* ---- Gear tab: tricks with what's in the pack, and spares worth selling ---- */
+  /* ---- Gear tab: tricks with what's in the pack ---- */
   function gearExtras(inv){
-    const dupes = ['Shortbow','Spear','Quiver','Dagger'].filter(n => inv.filter(i=>i.name===n).length>1);
     const have = n => inv.some(i=>i.name===n);
     const tricks = [
       have('Oil') && have('Tinderbox') ? ['Fire wall', 'Pour a flask of oil across a doorway or corridor (your action), then light it with the tinderbox (bonus action). It burns for 2 rounds and anything walking through takes 5 fire damage. Buys time to shoot. Check the action timing with your DM.'] : null,
@@ -174,8 +173,8 @@ const PACK = (() => {
       have('Hooded Lantern') ? ['Dark approach', 'Lower the lantern hood (bonus action) to dim light 1.5 m. You can still see your feet without lighting yourself up for archers.'] : null,
       have('Crowbar') && have("Thieves' Tools") ? ['Two ways through a door', 'Quiet: thieves’ tools, DC 15, '+sgn(toolBonus('dex','Thieves'))+'. Loud: crowbar for advantage on the Strength check.'] : null
     ].filter(Boolean);
-    return (tricks.length ? '<section class="card"><h2><span class="emo" aria-hidden="true">🏴‍☠️</span>Tricks from the sea chest</h2>'+tricks.map(([t,x])=>'<div class="feat"><b>'+esc(t)+'</b><p>'+esc(x)+'</p></div>').join('')+'</section>' : '')
-      + (dupes.length ? '<p class="note">You’re carrying spares: '+esc(dupes.join(', '))+'. Selling the spare shortbow alone covers most of a herbalism kit and your first batch of healing potions.</p>' : '');
+    // (the "spares worth selling" note is gone: Menno, 9 Dec)
+    return tricks.length ? '<section class="card"><h2><span class="emo" aria-hidden="true">🏴‍☠️</span>Tricks from the sea chest</h2>'+tricks.map(([t,x])=>'<div class="feat"><b>'+esc(t)+'</b><p>'+esc(x)+'</p></div>').join('')+'</section>' : '';
   }
 
   /* ---- Glossary: rules explained for Henry's build ---- */
