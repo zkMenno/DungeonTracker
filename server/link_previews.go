@@ -11,7 +11,7 @@
 //	page      what it covers
 //	default   any page below whose own field is empty
 //	home      / (index.html)          help  help.html      dm   dm.html     legal  legal.html
-//	try       try.html                map   /map (map.html)
+//	try       try.html                map   /map (map.html)   support  support.html
 //	sheet     sheet links (sheet.html): private sheets, and public ones for the fields a character doesn't fill in
 //
 // Public sheets (/<username>/<D&D Beyond id>, visibility "public": Menno, 1 Dec) get the character's own preview: its
