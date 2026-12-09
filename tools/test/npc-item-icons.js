@@ -82,7 +82,10 @@ const badItem = names.filter(n => {
   const it = items.items[n], e = I.idx.ids[n], ring = items.rarity[it.r] && items.rarity[it.r].col;
   return !e || e[0] !== it.f || !HEX.test(e[1]) || (it.c && e[1] !== it.c) || e[2] !== (it.m ? 'it-' + it.m : '') || e[3] !== (ring || '');
 });
-ok(names.length === JSON.parse(read('data/items.json')).items.length && !badItem.length && Object.keys(I.idx.ids).length === names.length,
+// (plus the four older D&D Beyond tack names that only carry a painting, tools/art/icons.py OLD_TACK, #667)
+const OLD_TACK = ['Barding', 'Bit and Bridle', 'Saddlebags', 'Feed (per day)'];
+ok(names.length === JSON.parse(read('data/items.json')).items.length && !badItem.length && Object.keys(I.idx.ids).length === names.length + OLD_TACK.length
+  && OLD_TACK.every(n => I.idx.ids[n] && I.idx.ids[n][4] && !items.items[n]),
   'items: index.json lists all ' + names.length + ' items with family, accent (a potion its own colour), mark and rarity ring' + (badItem.length ? ' (' + badItem.slice(0, 8).join(', ') + ')' : ''));
 const unknown = I.idx.drawn.filter(f => !items.families[f]);
 ok(!unknown.length, 'items: every drawn family is an items.json family' + (unknown.length ? ' (' + unknown.join(', ') + ')' : ''));
