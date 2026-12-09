@@ -1546,7 +1546,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .dragmode,.dragmode *{user-select:none!important;-webkit-user-select:none!important}
 .qrrow.dragging,.skrow.dragging{position:relative;z-index:5;background:color-mix(in srgb,var(--sea) 12%,var(--surface))!important;border-radius:12px;box-shadow:0 10px 26px -8px rgba(0,0,0,.55),0 0 0 1px var(--sea);transition:none!important;cursor:grabbing}
 .dragmode{cursor:grabbing}
-.dragmode .dragging{cursor:grabbing;border-radius:10px;position:relative;z-index:6;box-shadow:0 12px 28px -8px rgba(0,0,0,.6),0 0 0 1px var(--sea)!important;transition:none!important}
+.dragmode .dragging{cursor:grabbing;border-radius:10px;position:relative;z-index:6;box-shadow:0 0 0 10px color-mix(in srgb,var(--sea) 10%,var(--surface)),0 0 0 11px var(--sea),0 16px 32px -8px rgba(0,0,0,.6)!important;transition:none!important}
 /* with a mouse, a row in Custom order shows it can be dragged */
 @media (hover:hover) and (pointer:fine){ .qrdrag .qrrow,.skdrag > .skrow{cursor:grab} .qrdrag .qrrow button,.skdrag > .skrow button{cursor:pointer} }
 /* a starred Quick roll row: on top of its section, a brass wash (Menno, 12 Nov, #80: favourites stay yellow in the one list) */
@@ -2268,8 +2268,15 @@ button.chip.ic.term{text-decoration:none}
 .item.gr > .atline{grid-area:at;justify-self:start}
 .item.gr > .gearctl,.item.gr > .addctl{grid-area:ctl;margin-left:0;align-self:start;flex-wrap:nowrap}
 .item.gr > details.use,.item.gr > details.ifx{grid-column:1 / -1;min-width:0}
-.item.gr .chipline{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px}
+.item.gr .chipline{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:4px}
 .item.gr .chipline .chip{margin:0}
+/* Attune / End attunement: a small link after the chips (Menno, 9 Dec: the button was too big); 44 px to tap */
+.item .atlink{appearance:none;background:none;border:0;font:inherit;font-size:.9rem;color:var(--brass);text-decoration:underline;text-underline-offset:3px;
+  min-height:44px;padding:0 6px;cursor:pointer;transition:color .15s}
+.item .atlink:active{transform:scale(.97)}
+@media (hover:hover) and (pointer:fine){ .item .atlink:hover{color:var(--ink)} }
+/* chips in front of the folded line (homebrew, equipped…) instead of a line of their own */
+:is(.item,.resrow) .use > summary > .chip{flex:none;margin:0 -4px 0 0;align-self:center}
 .gearctl{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .item .atline .btn{min-height:44px;padding:6px 14px;font-size:.86rem;white-space:nowrap;transition:border-color .15s,background-color .15s,box-shadow .15s}
 .item .atline .btn:active{box-shadow:inset 0 0 0 999px rgba(0,0,0,.16)}

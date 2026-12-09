@@ -216,7 +216,7 @@ function gearPanel(){
   // "What it does" under an item (#276, feedback H4-8): folded to one line with a chevron, a tap opens it. Same
   // <details> as the tip boxes (#209, §10 foldTips), so the keyboard and screen readers get it for free; open or shut
   // is remembered per item on this device in ui.tipOpen ("g:<item>"), shut by default.
-  const useFold = (k, t) => foldBox('use', 'g:' + k, esc(t), 'usetx');   // (§10 foldBox: no glossary button inside <summary>)
+  const useFold = (k, t, pre) => foldBox('use', 'g:' + k, esc(t), 'usetx', pre);   // (§10 foldBox: no glossary button inside <summary>)
   const row = i => {
     const un = useKey(i.name), u = USES[un] && !shown.has(un) ? USES[un]() : null; if (u) shown.add(un);
     const live = u && (un in CONSUMABLE), wa = i.filter==='Weapon' || i.filter==='Armor';
@@ -229,18 +229,21 @@ function gearPanel(){
       + (i.attune ? (i.attuned ? '<span class="chip">{{gear.panel.attunedChip}}</span>' : '<span class="chip ghost">{{gear.panel.notAttunedChip}}</span>') : '');
     // an item without our own "what it does" text folds D&D Beyond's description instead (H11-7: weapons and armour had none)
     const blurb = u ? '' : gearBlurb(i);
+    // (Menno, 9 Dec: the chips don't take a line of their own) Attune / End attunement is a small link right after the
+    // chips; without it, the chips sit in front of the folded "what it does" line when there is one
+    const at = g.at ? g.at.replace('class="btn small gat"', 'class="gat atlink"') : '', fold = !!(u || blurb), chipsIn = fold && !at && chips;
     const acts = g.drop + (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
       + (live ? useBtn(un) : '') + g.eq;
     return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'" data-gk="'+gearKey(i)+'"><span class="n"><span class="gtl">'+gearGrip(i)+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+esc(i.qty)+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+esc(itemUsesLeft(i))+' max='+esc(i.uses.max)+'}}</span>':'')+'</span>'
     // the row's chips on their own line under the name (Menno, 2 Dec, H11-7: so the buttons fit beside the name)
-    + (chips ? '<span class="chipline">' + chips + '</span>' : '')
+    + (chips && !chipsIn && !at ? '<span class="chipline">' + chips + '</span>' : '')
     + (i.added ? '<span class="addline"><span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
     + '</span>'
-    + (g.at ? '<span class="atline">'+g.at+'</span>' : '')
+    + (at ? '<span class="atline chipline">'+chips+at+'</span>' : '')   // (the full row's width, so the link fits beside its chip)
     + (acts ? '<span class="gearctl">'+acts+'</span>' : '')
     + (i.added ? addedCtl(i) : '')
     // (its own line under the name and the buttons, so a short name keeps its buttons beside it; app.css "gear rows")
-    + (u ? useFold(un, u.text) : blurb ? useFold('i' + gearKey(i), blurb) : '')
+    + (u ? useFold(un, u.text, chipsIn ? chips : '') : blurb ? useFold('i' + gearKey(i), blurb, chipsIn ? chips : '') : '')
     + (i.added ? '' : fxFold(i))+'</div>';   // (its effects, #627; not on items added in this app: no D&D Beyond id)
   };
   // an item in this card equipped or unequipped here: the short note that this is the tracker only (the drops have
