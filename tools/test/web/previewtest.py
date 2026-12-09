@@ -55,7 +55,7 @@ check('an unknown page is 404', form('/api/admin/previews/admin', ADM, {'title':
 
 # ── built tags before any setting ──
 s, t0, page0 = tags('/help.html')
-check('without settings help.html keeps its built tags', s == 200 and t0.get('og:title') and re.search(r'/media/share\.png\?v=[0-9a-f]{10}$', t0.get('og:image', '')) and t0.get('twitter:title') == t0.get('og:title') and t0.get('twitter:image') == t0.get('og:image'))
+check('without settings help.html keeps its built tags', s == 200 and t0.get('og:title') and re.search(r'/media/og-image\.jpg\?v=[0-9a-f]{10}$', t0.get('og:image', '')) and t0.get('twitter:title') == t0.get('og:title') and t0.get('twitter:image') == t0.get('og:image'))
 s, ts, _ = tags('/support')
 check('/support has its own built title and description', s == 200 and ts.get('og:title') == 'Support - Dungeon Tracker' and ts.get('description') != t0.get('description'))
 
@@ -63,7 +63,7 @@ check('/support has its own built title and description', s == 200 and ts.get('o
 s, d = form('/api/admin/previews/help', MOD, {'title': 'Help me, Dungeon Tracker', 'description': 'All the answers', 'alt': 'A map'})
 check('a moderator saves help’s title and description', s == 200 and d['title'] == 'Help me, Dungeon Tracker')
 s, t, _ = tags('/help.html')
-check('help.html carries them at once, the built picture kept', t.get('og:title') == 'Help me, Dungeon Tracker' and t.get('og:description') == 'All the answers' and t.get('description') == 'All the answers' and t.get('twitter:title') == 'Help me, Dungeon Tracker' and re.search(r'/media/share\.png\?v=[0-9a-f]{10}$', t.get('og:image', '')))
+check('help.html carries them at once, the built picture kept', t.get('og:title') == 'Help me, Dungeon Tracker' and t.get('og:description') == 'All the answers' and t.get('description') == 'All the answers' and t.get('twitter:title') == 'Help me, Dungeon Tracker' and re.search(r'/media/og-image\.jpg\?v=[0-9a-f]{10}$', t.get('og:image', '')))
 check('addresses use the host asked for', t.get('og:url', '').startswith(B))
 s, d = form('/api/admin/previews/default', ADM, {'description': 'Default words'}, png(500, 900))
 check('the default with a tall picture', s == 200 and d['image'].startswith('/og-image/default-'))

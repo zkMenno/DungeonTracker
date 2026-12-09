@@ -129,22 +129,22 @@ const TX = (key, vars) => textErr(() => TEXT.fillOne(TEXTS, key, 'attr', vars ||
 const TITLE = what => TX('common.titles.page', { what });
 // Link previews (chat apps, social media): share(opts) is the Open Graph + Twitter card tags every page gets, put inside
 // the real <head>, and some preview fetchers only read <head>. The
-// picture is web/media/share.png (1200 × 630, made by tools/share-image.js), stamped with ?v=<hash> so chat apps pick
+// picture is web/media/og-image.jpg (1200 × 630 baseline JPEG), stamped with ?v=<hash> so chat apps pick
 // up updates; previews need absolute addresses, so they point at the live site (SITE) even on staging. opts.title: the
 // preview title (default: the page's own title); opts.desc: the page's description (default: common.pages.description);
 // opts.url: the page's address on the site, for og:url and the search engines' description (only the public pages with
 // one fixed address have it); opts.canonical: true for public indexed pages to emit <link rel="canonical">.
 const SITE = 'https://dungeontracker.com';
-const SHARE_V = createHash('sha1').update(fs.readFileSync(path.join(__dirname, '..', 'web', 'media', 'share.png'))).digest('hex').slice(0, 10);
+const SHARE_V = createHash('sha1').update(fs.readFileSync(path.join(__dirname, '..', 'web', 'media', 'og-image.jpg'))).digest('hex').slice(0, 10);
 const share = (title, opts) => {
-  const t = opts.title || title, d = opts.desc || TX('common.pages.description'), img = SITE + '/media/share.png?v=' + SHARE_V, alt = TX('common.pages.shareImageAlt');
+  const t = opts.title || title, d = opts.desc || TX('common.pages.description'), img = SITE + '/media/og-image.jpg?v=' + SHARE_V, alt = TX('common.pages.shareImageAlt');
   return [
     opts.canonical && opts.url ? '<link rel="canonical" href="' + SITE + opts.url + '">' : '',
     opts.url ? '<meta name="description" content="' + d + '">' : '',
     '<meta property="og:type" content="website">', '<meta property="og:site_name" content="' + TX('common.pages.brand') + '">',
     '<meta property="og:title" content="' + t + '">', '<meta property="og:description" content="' + d + '">',
     opts.url ? '<meta property="og:url" content="' + SITE + opts.url + '">' : '',
-    '<meta property="og:image" content="' + img + '">', '<meta property="og:image:type" content="image/png">',
+    '<meta property="og:image" content="' + img + '">', '<meta property="og:image:type" content="image/jpeg">',
     '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
     '<meta property="og:image:alt" content="' + alt + '">',
     '<meta name="twitter:card" content="summary_large_image">', '<meta name="twitter:title" content="' + t + '">',

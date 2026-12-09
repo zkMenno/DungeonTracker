@@ -1,6 +1,6 @@
 # Dungeon Tracker
 
-![Dungeon Tracker — Your character, ready at the table.](web/media/share.png)
+![Dungeon Tracker — Your character, ready at the table.](web/media/og-image.jpg)
 
 **Your character, ready at the table.**
 
