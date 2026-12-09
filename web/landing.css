@@ -63,7 +63,7 @@
 @media (max-width:860px){
 .hero{grid-template-columns:1fr;gap:8px}
 .hero-art{min-height:0;width:100%;overflow:hidden;order:-1;margin:0 auto 4px;padding:12px 0 10px}
-.hero-art .phone{width:260px;margin-left:64px}
+.hero-art .phone{width:min(260px,34vh);margin-left:64px}
 .hero-pc{height:224px}
 .hero-pc-l{right:calc(50% + 36px)}
 .d20-big{width:240px;height:240px}
@@ -72,7 +72,7 @@
 @media (max-width:520px){
 .ql-row{flex-direction:column}
 .hero-art{order:0;margin:16px auto 0}
-.hero-art .phone{width:min(230px,64vw);margin-left:52px}
+.hero-art .phone{width:min(230px,64vw,34vh);margin-left:52px}
 .hero-pc{height:185px}
 .hero-pc-l{right:calc(50% + 26px)}
 }
