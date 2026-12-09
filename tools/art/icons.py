@@ -30,6 +30,8 @@ FAM = FAMS['families']
 OUT_NPC = os.path.join(ROOT, 'data', 'art', 'icons-npc')
 OUT_ITEM = os.path.join(ROOT, 'data', 'art', 'icons-items')
 ITEMS = json.load(open(os.path.join(ROOT, 'data', 'art', 'items.json')))
+OLD_TACK = {'Barding': ('plate-armor', 'barding'), 'Bit and Bridle': ('saddle', 'bit-and-bridle'), 'Saddlebags': ('saddle', 'saddlebags'),
+            'Feed (per day)': ('bag', 'feed')}   # (#667, item_set)
 NPCS = json.load(open(os.path.join(ROOT, 'data', 'art', 'npcs.json')))
 
 def write_set(out, draw, marks, body):
@@ -82,6 +84,11 @@ def item_set():
         m = it.get('m', '')
         ids[n] = [it['f'], it.get('c') or icon_art_items.ACC.get(it['f'], '#A8865A'), ('it-' + m) if m else '', ITEMS['rarity'][it['r']]['col'] or '']
         if it.get('a') in painted: ids[n].append(it['a'])
+    # #667: four tack paintings cover items the 2024 rules dropped (tools/items.py: barding is any armour, feed a
+    # service; bit and bridle come with a saddle), so data/items.json hasn't them. Older D&D Beyond characters still
+    # carry them, under these names: the index lists them so their tooltips show the painting.
+    for n, (f, a) in OLD_TACK.items():
+        if a in painted and n not in ids: ids[n] = [f, icon_art_items.ACC.get(f, '#A8865A'), '', ITEMS['rarity']['mundane']['col'] or '', a]
     write_set(OUT_ITEM, icon_art_items.DRAW, icon_art_items.MARKS, {'ids': ids, 'art': ah.hexdigest()[:10], 'unpainted': sorted(set(ITEMS['families']) - painted)})
     return ids
 

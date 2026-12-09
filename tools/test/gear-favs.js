@@ -41,8 +41,8 @@ withBrowser(async browser => {
     if (theme === 'light') {
       const c = await card(p);
       check('the card right under New gear, "Custom items", lists the custom items and the homebrew item, nothing else', !!c && c.afterAdd && !c.first && /Custom items/.test(c.title) && c.names.length === 3 && ['Lucky Sea Shell', 'Folded Reef Map', 'Staff of Healing'].every(n => c.names.includes(n)), c);
-      check('the homebrew item carries a "homebrew" chip, the custom ones "custom"', await p.evaluate(() => { const chips = n => [...document.querySelectorAll('[data-panel="gear"] .gearcustom .item')].find(r => r.querySelector('.iname').textContent === n).querySelector('.chip.gift').textContent;
-        return chips('Staff of Healing') === 'homebrew' && chips('Lucky Sea Shell') === 'custom'; }));
+      check('the homebrew item carries a "homebrew" chip with the gift icon (🎁, Menno 9 Dec), the custom ones "custom"', await p.evaluate(() => { const chip = n => [...document.querySelectorAll('[data-panel="gear"] .gearcustom .item')].find(r => r.querySelector('.iname').textContent === n).querySelector('.chip.gift'), chips = n => chip(n).textContent.trim();
+        return chips('Staff of Healing') === 'homebrew' && !!chip('Staff of Healing').querySelector('svg.ic-gift') && chips('Lucky Sea Shell') === 'custom' && !chip('Lucky Sea Shell').querySelector('svg'); }));
       check('no pins yet: no Favourites card', !(await card(p, '.gearpins')));
       check('their names are in the gift colour, everywhere on the tab; a book item\'s isn\'t', !!c && c.gift.length === 3 && await p.evaluate(() => {
         const all = [...document.querySelectorAll('[data-panel="gear"] .iname')], g = all.filter(n => n.classList.contains('gift')).map(n => n.textContent);
