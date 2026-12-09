@@ -88,7 +88,7 @@
       "Chip on a custom item (one the player made on D&D Beyond)",
       "Keep it short: it sits next to the item's name."
     ],
-    "homebrewItem": "Chip on a homebrew item (made on D&D Beyond, often a DM's changed copy of a book item). Keep it short",
+    "homebrewItem": "Chip on a homebrew item (made on D&D Beyond, often a DM's changed copy of a book item), with the 🎁 gift icon (Menno, 9 Dec). Keep it short",
     "attunedChip": "Chip on a magic item you're attuned to",
     "notAttunedChip": [
       "Chip on a magic item that needs attunement and isn't attuned",
