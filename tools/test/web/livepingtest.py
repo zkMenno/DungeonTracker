@@ -1,5 +1,6 @@
 # Server test of the live pings per character (#110, server/live_pings.go): a note or bestiary change pings only the
-# clients on its own topic (dt/notes/<character>, dt/party/<campaign>, dt/foes/<account>) that may list the changed
+# clients on its own topic (dt/notes/<character>, dt/party/<campaign>, dt/foes/<account>, dt/prefs/<account> since
+# #699) that may list the changed
 # record, and the ping carries no content. The page then reloads through the normal list rule (web/sheet-boot.js
 # liveNotes, web/dm-foes.js), which apitest.py and dmreadtest.py already pin.
 # Why: the ping replaces notes/* (every note checked against every open sheet, #109), so this pins that nobody who
@@ -12,6 +13,7 @@
 # Run: python3 tools/test/web/livepingtest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh server.
 import os, json, urllib.request, urllib.error, sys, threading, time, queue
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, req, user, check, all_ok   # the shared test helpers (#534)
+from screenjoin import screen_join
 SU = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})[1]['token']
 # A realtime client: an SSE stream gives a clientId, a POST sets its topics (with the auth header, or none for a guest).
 class Client:
@@ -84,5 +86,28 @@ check('…not another account that subscribed to it', o3.got(0.5)==[])
 s,_ = req('POST','/api/foes/types',{'del':['gob1']},ta)
 check('a deleted enemy type pings the DM too', s==200 and [x[0] for x in a3.got()]==[foes])
 check('…not the other account', o3.got(0.5)==[])
+
+# ── A player's settings on the account (#699): only that account's own pages ─────────────────────────────────
+# A runs a table with B as co-DM and a board screen for it; O is a player with no part in it
+prefs = 'dt/prefs/'+ia
+s,m = req('POST','/api/tables',{'name':'Ping night','dm':True},ta); T, CODE = m['table']['id'], m['code']
+req('POST','/api/tables/join',{'code':CODE,'character':cb['id']},tb)
+s,_ = req('POST','/api/tables/codm',{'table':T,'character':cb['id']},ta); check('setup: B is co-DM at A\'s table', s==200, _)
+req('POST','/api/board/open',{'table':T},ta); L = req('POST','/api/board/link',{'table':T},ta)[1] or {}
+s,J = screen_join(req, lambda: SU, {'code': L.get('code','')}); G = (J or {}).get('token')
+check('setup: a board screen for that table', s==200 and G, J)
+p1, p2, pb, po = Client(ta,[prefs]), Client(ta,[prefs]), Client(tb,[prefs]), Client(to,[prefs])
+pg = Client(G,[prefs])
+check('setup: A\'s two pages, the co-DM and the outsider subscribed to dt/prefs/<A>', all(c.ok for c in (p1,p2,pb,po)))
+for c in (p1,p2,pb,po,pg,a3): c.got(0.3)
+s,_ = req('POST','/api/prefs',{'p':{'foeHid':True},'at':{'foeHid':int(time.time()*1000)}},ta)
+g = p1.got()
+check('a settings change pings both of the owner\'s pages on dt/prefs/<account>, no content', s==200 and g==[(prefs,{'ping':prefs})] and [x[0] for x in p2.got(0.3)]==[prefs], g)
+check('…not the co-DM of the owner\'s table', pb.got(0.5)==[])
+check('…not another player who subscribed to it', po.got(0.5)==[])
+check('…nor a board screen (the server drops the topic from its list, realtime_guard.go guestTopic)', pg.got(0.5)==[])
+check('…nor the bestiary topic', a3.got(0.3)==[])
+s,_ = req('POST','/api/prefs',{'p':{'foeHid':True},'at':{'foeHid':1}},ta)
+check('a save that changes nothing pings nobody', s==200 and p1.got(0.5)==[])
 
 print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

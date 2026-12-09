@@ -148,6 +148,7 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   npc-item-icons  NPC role and item icons: every role and drawn item family clean and small, every item listed (#331)
 #   esc-lint        sheet text joined into the engine's HTML without esc() (job #62)
 #   table-utils     shared rolling's dice, input checks and feed trim (server/pb_hooks/table_utils.js), without a server
+#   prefs-utils     a player's settings on the account: keys, checks, caps, merge and change times (prefs_utils.js, #699)
 #   board-utils, board-grid (hex and gridless maths, #480), board-minis (true scale, #478), board-fx (spell areas and
 #   summons, #256), board-cover (cover shapes and their Undo, #291), board-fog (#338), board-walls (walls, doors, light
 #   and sight, #481), board-reveal (the fog lifting around heroes, #358), board-names (Owl, Owl 1, Owl 2, #291)
@@ -156,7 +157,7 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   gates-check     the pipeline's gates: the coverage ratchet's verdicts and the live-release eligibility rules (PIPELINE.md)
 #   text-check      the text files, their labels, the markup rule, the marker scanner and the text editor's settings
 #                   (the build above already stops on a missing text or changed placeholder)
-LINT_CHECKS="gates-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
+LINT_CHECKS="gates-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils prefs-utils board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
 for n in $LINT_CHECKS; do node "tools/test/$n.js" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 record lint $((SECONDS - s0)) "$([ $fail = 0 ] && echo pass || echo fail)" 0
@@ -310,7 +311,8 @@ elif [ -x "$PB_BIN" ]; then
   t foesunchangedtest "DM's enemy saves that change nothing write nothing (#171)" python3 tools/test/web/foesunchangedtest.py "$B"
   t foesstaletest "DM's fight saves on an older version keep the board's changes (server: two DM copies, a resend never lays itself twice; #460)" python3 tools/test/web/foesstaletest.py "$B"
   t opscanarytest "restore canary (server: ops_canary superuser-only, one record restorecanary01, safe to run twice, down removes it; #461)" python3 tools/test/web/opscanarytest.py "$B"
-  t livepingtest "live pings per character (server: only the topic's clients that may read the note or enemy type, no content; #110)" python3 tools/test/web/livepingtest.py "$B"
+  t livepingtest "live pings per character (server: only the topic's clients that may read the note, enemy type or settings, no content; #110, #699)" python3 tools/test/web/livepingtest.py "$B"
+  t prefstest "a player's settings on the account (server: owner only, never the records API, newer time wins, one record for two seeds, bad and full keys alone, 60 a minute; #699)" python3 tools/test/web/prefstest.py "$B"
   t slowbodytest "slow senders hold no JS gate slot (server: 40 unfinished posts, saves still answer; pentest #216)" python3 tools/test/web/slowbodytest.py "$B"
   t slowuploadtest "big uploads on a slow line arrive whole (server: 10 MB map, enemy picture, art candidate at 3 Mbit/s; #311)" python3 tools/test/web/slowuploadtest.py "$B"
   t realtimeguardtest "live topics: single records and the app's pings only, 8 per account and topic (server; pentest #216)" python3 tools/test/web/realtimeguardtest.py "$B"

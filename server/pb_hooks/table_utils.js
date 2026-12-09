@@ -613,6 +613,9 @@ const SAVES = { play: 150, characters: 200, notes: 120, users: 30, "play-new": 6
 module.exports.allowSave = (collection, userId) => recent("save-rl:" + collection + ":" + userId, SAVES[collection] || 120, 60000);
 // The DM's enemies on the account (foes.pb.js): 120 saves a minute per account (a busy fight saves on every tap)
 module.exports.allowFoes = userId => recent("foes-rl:" + userId, 120, 60000);
+// A player's settings on the account (prefs.pb.js, #699): 60 saves a minute per account (pages batch changes with a
+// 1.5 s pause, so a player stays far below)
+module.exports.allowPrefs = userId => recent("prefs-rl:" + userId, 60, 60000);
 // Deletes the stored fight at a table (DM tools phase 3): a new DM, or none, never gets the last one's enemies.
 // The stickers under the board's fog (#352: kept in the fight record, foe_fights.fogged.s) are the board's, not the
 // fight's: they move to a new, empty fight record of the table's DM by then (call this after saving the new DM), so
@@ -880,7 +883,7 @@ const swStaff = ms => swJson(o => Math.min(o.exp || Infinity, o.at ? o.at + ms :
 const swAts = (ms, of) => swJson(o => { const l = of(o); return Array.isArray(l) ? Math.max(0, ...l.map(e => (e && Number(e.at)) || 0)) + ms : 0; });
 module.exports.STORE_SWEEP = [
   // rate limits counting up to an hour (table, board, sheet and account routes): an hour after their newest time
-  ...["roll-rl", "roll-tbl", "dm-rl", "join-rl", "turns-rl", "foes-rl", "save-rl", "land-rl", "board-rl", "board-pic",
+  ...["roll-rl", "roll-tbl", "dm-rl", "join-rl", "turns-rl", "foes-rl", "prefs-rl", "save-rl", "land-rl", "board-rl", "board-pic",
     "board-link-make"].map(p => [p + ":", swList(SW_H)]),
   ["make-rl:", swList(24 * SW_H)], ["note-day:", swList(24 * SW_H)], ["su-mail:", swList(24 * SW_H)], ["mail-newday", swList(24 * SW_H)],
   ...["blink", "blink-wait", "board-ask", "codm-rl", "journal-rl"].map(p => [p + ":", swList(15 * SW_M)]),   // the board's 10-minute ones
