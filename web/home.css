@@ -369,14 +369,18 @@ body.front #main:empty,body.front #msg:empty{display:none}
 .auth .btn:not(.primary):hover{border-color:var(--brass);color:var(--brass)}
 }
 .auth{margin:24px auto 0;padding:32px 32px 24px}
-/* sign-in: the painted gate (web/media/signin/gate.webp, 4:5) left of the card, joined into one panel, from 1100 px; phones
-   and narrow windows keep the card alone and never load the picture (a background only fetches where it shows) */
+/* sign-in: the painted d20 gate (web/media/signin/signin-gate.webp, 4:5) left of the card, joined into one panel across the
+   shared .wrap width (1288 px of content) from 1100 px, its right edge fading into the card (Figma 246:3395, 10 Dec, #841).
+   Decorative (the div is aria-hidden and comes after the card in reading order); phones and narrow windows keep the card
+   alone and never load the picture (a background only fetches where it shows) */
 .authart{display:none}
 @media (min-width:1100px){
-.authpage{display:grid;grid-template-columns:440px 520px;justify-content:center;margin-top:24px}
-.authpage .auth{margin:0;border-radius:0 var(--r,14px) var(--r,14px) 0}
-.authart{display:block;order:-1;border:1px solid var(--line);border-right:0;border-radius:var(--r,14px) 0 0 var(--r,14px);
-  background:#121b26 url(/media/signin/gate.webp) center/cover no-repeat}
+.authpage{display:grid;grid-template-columns:1fr 1fr;margin-top:24px;border-radius:var(--r,14px);box-shadow:0 24px 60px -20px rgba(0,0,0,.55)}
+.authpage .auth{margin:0;max-width:none;padding:56px;border-radius:0 var(--r,14px) var(--r,14px) 0;border-left:0}
+.authart{display:block;order:-1;position:relative;min-height:600px;border:1px solid var(--line);border-right:0;border-radius:var(--r,14px) 0 0 var(--r,14px);
+  background:#121b26 url(/media/signin/signin-gate.webp) center/cover no-repeat}
+.authart::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,transparent 62%,var(--surface))}
+.authpage .auth > *{max-width:524px}
 }
 .auth .eyebrow{margin:0 0 4px}
 @media (max-width:520px){
@@ -520,10 +524,11 @@ footer.foot .foot-social a:not(.btn):not([class*="card"]):active{transform:scale
 .foot-support{display:flex;flex-direction:column;align-items:center;gap:12px;text-wrap:balance}
 .foot-why>span{display:block}   /* phone: "Free, no ads." on its own line, the coffee line whole below it */
 .foot .btn.coffee{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;box-sizing:border-box;padding:10px 20px;line-height:1.2;text-decoration:none;
-  background:var(--brass);border-color:var(--brass);color:var(--sea-ink,#0c141c);white-space:nowrap;min-width:min(100%,260px);
-  transition:transform var(--t-press) var(--ease-out),background-color .15s ease}
+  background:transparent;border:1.5px solid var(--brass);color:var(--ink);font-weight:700;white-space:nowrap;min-width:min(100%,260px);
+  box-shadow:0 0 14px color-mix(in srgb,var(--brass) 25%,transparent);
+  transition:transform var(--t-press) var(--ease-out),background-color .15s ease}   /* the gold outline button (Figma, 10 Dec, #841) */
 @media (hover:hover) and (pointer:fine){
-.foot .btn.coffee:hover{background:color-mix(in srgb,var(--brass) 88%,#fff);color:var(--sea-ink,#0c141c)}
+.foot .btn.coffee:hover{background:color-mix(in srgb,var(--brass) 14%,transparent);color:var(--ink)}
 }
 .foot .btn.coffee:active{transform:scale(.97)}
 @media (min-width:640px){
@@ -544,9 +549,9 @@ footer.foot .foot-social a:not(.btn):not([class*="card"]):active{transform:scale
 .foot-wotc{font-size:.75rem;line-height:1.45;max-width:none;text-wrap:pretty}
 /* ── Dice-set names on hover: the app's tooltip bubble (src/app.css .bubble) ───────────────────────────── */
 @media (prefers-color-scheme: dark){
-:root:not([data-theme="light"]) .dtip,:root:not([data-theme="light"]) .pc figcaption{background-image:var(--grain-fibre),var(--grain-blot),radial-gradient(ellipse 90px 60px at 88% 82%,rgba(140,90,30,.16),rgba(140,90,30,.06) 60%,transparent 72%),radial-gradient(ellipse 140px 90px at 70% 12%,rgba(150,100,40,.10),transparent 70%),var(--grain-fine),var(--grain-stain),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);background-size:600px 300px,700px 500px,100% 100%,100% 100%,180px 180px,420px 420px,100% 100%,100% 100%;box-shadow:0 12px 32px rgba(0,0,0,.45),inset 0 0 18px rgba(120,70,20,.28),inset 0 0 60px rgba(110,64,18,.16)}
+:root:not([data-theme="light"]) .dtip{background-image:var(--grain-fibre),var(--grain-blot),radial-gradient(ellipse 90px 60px at 88% 82%,rgba(140,90,30,.16),rgba(140,90,30,.06) 60%,transparent 72%),radial-gradient(ellipse 140px 90px at 70% 12%,rgba(150,100,40,.10),transparent 70%),var(--grain-fine),var(--grain-stain),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);background-size:600px 300px,700px 500px,100% 100%,100% 100%,180px 180px,420px 420px,100% 100%,100% 100%;box-shadow:0 12px 32px rgba(0,0,0,.45),inset 0 0 18px rgba(120,70,20,.28),inset 0 0 60px rgba(110,64,18,.16)}
 }
-:root[data-theme="dark"] .dtip,:root[data-theme="dark"] .pc figcaption{background-image:var(--grain-fibre),var(--grain-blot),radial-gradient(ellipse 90px 60px at 88% 82%,rgba(140,90,30,.16),rgba(140,90,30,.06) 60%,transparent 72%),radial-gradient(ellipse 140px 90px at 70% 12%,rgba(150,100,40,.10),transparent 70%),var(--grain-fine),var(--grain-stain),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);background-size:600px 300px,700px 500px,100% 100%,100% 100%,180px 180px,420px 420px,100% 100%,100% 100%;box-shadow:0 12px 32px rgba(0,0,0,.45),inset 0 0 18px rgba(120,70,20,.28),inset 0 0 60px rgba(110,64,18,.16)}
+:root[data-theme="dark"] .dtip{background-image:var(--grain-fibre),var(--grain-blot),radial-gradient(ellipse 90px 60px at 88% 82%,rgba(140,90,30,.16),rgba(140,90,30,.06) 60%,transparent 72%),radial-gradient(ellipse 140px 90px at 70% 12%,rgba(150,100,40,.10),transparent 70%),var(--grain-fine),var(--grain-stain),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);background-size:600px 300px,700px 500px,100% 100%,100% 100%,180px 180px,420px 420px,100% 100%,100% 100%;box-shadow:0 12px 32px rgba(0,0,0,.45),inset 0 0 18px rgba(120,70,20,.28),inset 0 0 60px rgba(110,64,18,.16)}
 /* ── Hover descriptions (web/hovertip.js): with a mouse, an icon-only button's name in a small dark box ─────── */
 /* the sheet's #hovertip (src/app.css), at reading size; above the pop-ups (1000) */
 #hovertip{position:fixed;z-index:1100;max-width:min(300px,calc(100vw - 16px));padding:6px 10px;border-radius:8px;font-size:var(--read);line-height:1.35;pointer-events:none;
@@ -583,43 +588,6 @@ footer.foot .foot-social a:not(.btn):not([class*="card"]):active{transform:scale
 .tray{position:relative}
 .mat{position:absolute;right:0;bottom:0;width:400px;max-width:55%;box-sizing:border-box;margin:0}
 }
-/* ── The party: five characters in a row under the hero ────────────────────────────────────────────────── */
-/* Each fades out at the bottom into the page; hover or focus lifts one and shows its class in the app's
-   tooltip style, on the pirate parchment of the roll card (.diceresult: fine grain in light mode, aged parchment in
-   dark, under "Dice-set names on hover"). Phones show the middle three. */
-.party{display:flex;justify-content:center;align-items:flex-end;height:320px;margin:12px auto 0;position:relative}
-.pc{position:relative;margin:0 -38px;flex:none;outline:none;transition:transform var(--t-move) var(--ease),filter var(--t-fade) var(--ease);pointer-events:none}
-.pc img{display:block;height:100%;width:auto;-webkit-mask-image:linear-gradient(#000 70%,transparent 100%);mask-image:linear-gradient(#000 70%,transparent 100%);user-select:none}
-.pc figcaption{position:absolute;left:50%;bottom:6%;transform:translate(-50%,6px);background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 12px 8px;
-  font-size:var(--read);line-height:1.35;white-space:nowrap;text-align:left;box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity var(--t-fade) var(--ease),transform var(--t-move) var(--ease);z-index:6;
-  background-image:var(--grain-fine),var(--grain-stain),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);
-  background-size:180px 180px,420px 420px,100% 100%,100% 100%}
-.pc figcaption::after{content:"";position:absolute;left:50%;top:-5px;width:12px;height:12px;background:var(--ink);transform:translateX(-50%) rotate(45deg);border-radius:2px}
-.pc figcaption .bk{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.09em;font-weight:700;opacity:.85}
-@media (hover:hover) and (pointer:fine){
-.pc:hover{z-index:5;transform:translateY(-8px);filter:brightness(1.08) drop-shadow(0 0 14px color-mix(in srgb,var(--brass) 35%,transparent))}
-}
-.pc:focus-visible figcaption{opacity:1;transform:translate(-50%,0)}
-@media (hover:hover) and (pointer:fine){
-.pc:hover figcaption{opacity:1;transform:translate(-50%,0)}
-}
-.pc:focus-visible{z-index:5;transform:translateY(-8px);filter:brightness(1.08) drop-shadow(0 0 14px color-mix(in srgb,var(--brass) 35%,transparent));outline:3px solid var(--ink);outline-offset:4px;border-radius:18px;box-shadow:0 0 0 10px var(--bg)}   /* keyboard: a ring in the page's ink colour on a halo of the page colour, so it reads over the neighbouring characters too (contrast audit 8 Nov: the glow alone was 2.1:1 on light looks) */
-@media (prefers-reduced-motion:reduce){
-.pc,.pc figcaption{transition:none} .pc:focus-visible{transform:none}
-@media (hover:hover) and (pointer:fine){
-.pc:hover{transform:none}
-}
-}
-@media (max-width:1100px){
-.party{height:250px}
-.pc{margin:0 -28px}
-}
-@media (max-width:520px){
-.party{height:190px;margin-top:12px;overflow-x:clip}
-.pc{margin:0 -16px}
-}
-/* hover only counts on a character's middle, not on the see-through edges of the picture next to it */
-.pc::before{content:"";position:absolute;inset:6% 24% 0;pointer-events:auto;z-index:1}
 /* ── How it works: the video beside the steps, step I as a checklist, hover lift ───────────────────────── */
 /* the step boxes lift on hover like the feature cards */
 @media (prefers-reduced-motion:no-preference){
@@ -672,8 +640,7 @@ body.front .foot{padding-bottom:96px}
 }
 /* ── Big sentence: the page's promise on its own band (src/landing.html .tagline) ──────────────────────── */
 /* a gold line above and below the band (the FAQ opens with the same line) */
-.tagline::before,.tagline::after,.faq::before{content:"";position:absolute;left:50%;width:min(520px,80%);height:1px;transform:translateX(-50%);
-  background:linear-gradient(90deg,transparent,var(--brass),transparent);opacity:.7}
+
 /* ── Questions: folding rows near the bottom of the front page (src/landing.html .faq) ───────────────────── */
 /* each question a card with a chevron that turns on opening; the answer in the body font under it. The row is the
    card's full width, so its focus ring and the card share the same corners (16 px, no gap between them). */
