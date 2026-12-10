@@ -19,8 +19,13 @@
 // again: this device keeps showing its own value until the account's arrives.
 // Live: the server pings dt/prefs/<account id> (no content) when the record changes; the page then reads it (GET).
 // Signed out: device only, no request.
-// AcctPrefs({pb, seed, on}) → {get, set, start}: seed() gives this page's older device caches as {key: value}; on(p)
+// AcctPrefs({pb, seed, timed, on}) → {get, set, start}: seed() gives this page's older device caches as {key: value};
+// timed() (the sheet, #699 slice B) gives {p, at}: settings an older version kept with their change times (a character's
+// play record), sent once with the seed and with their times, so the newer time wins on the account (PU.merge); not
+// skipped by the "no cache seed" flag (they come from this account's own record, not from the device's caches); on(p)
 // runs when the account's values changed what get() returns.
+// Built in twice (tools/build.js): /acct-prefs.js for the DM screen, and inside the sheet engine (engine/main.js), each
+// with PU.
 /* global PU */
 (() => {
   const KEY = 'dt-prefs', NOSEED = 'dt-prefs-noseed';
@@ -60,7 +65,10 @@
       const id = me(); if (busy || !id) return;
       let c = read(id); const flag = get(NOSEED) === id, p = {}, at = {};
       for (const k of Object.keys(c.pend)) if (k in c.p) { p[k] = c.p[k]; at[k] = c.at[k]; }
-      // the once-per-account offer of this device's older caches, untimed (the account's own values stay)
+      // the once-per-account offer of an older version's timed settings, then of this device's older caches, untimed
+      // (the account's own values stay)
+      if (!c.seeded) { const t = obj(o.timed && o.timed()), tp = obj(t.p), ta = obj(t.at);
+        for (const k of Object.keys(tp)) if (!(k in p) && PU.KEYS.includes(k)) { p[k] = tp[k]; if (ta[k] > 0) at[k] = ta[k]; } }
       if (!c.seeded && !flag) { const s = obj(o.seed && o.seed()); for (const k of Object.keys(s)) if (!(k in p) && PU.KEYS.includes(k)) p[k] = s[k]; }
       const done = () => { c.seeded = true; if (flag) put(NOSEED, null); };
       if (!Object.keys(p).length) { if (!c.seeded) { done(); save(c); } return; }
