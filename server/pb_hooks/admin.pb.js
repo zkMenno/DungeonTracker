@@ -297,7 +297,8 @@ routerAdd("GET", "/api/admin/overview", (e) => {
   const charts = {
     from: since.slice(0, 10), signups: perDay("users"), characters: perDay("characters"),
     ways: { password: n("users", "pw_set = 1"), google: social("google"), apple: social("apple"), discord: social("discord"), twitch: social("twitch") },
-    sharing: { private: n("characters", "visibility = 'private' OR visibility = ''"), party: counts.sharedParty, public: counts.sharedAll },
+    // fail-closed (#806): everything not shared and not Hidden counts as Private, so a new level never reads as shared
+    sharing: { private: n("characters", "visibility NOT IN ('party', 'public', 'hidden')"), party: counts.sharedParty, public: counts.sharedAll, hidden: n("characters", "visibility = 'hidden'") },
   };
   return e.json(200, { counts, charts });
 }, $apis.requireAuth("staff"));
@@ -516,7 +517,9 @@ routerAdd("GET", "/api/admin/characters", (e) => {
 routerAdd("POST", "/api/admin/characters/{id}/unshare", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), me = u.requireStaff(e);
   const c = $app.findRecordById("characters", e.request.pathValue("id")), was = c.getString("visibility") || "private";
-  if (was !== "private") require(`${__hooks}/ddb_utils.js`).charSet(c.id, { visibility: "private" });   // only the sharing, on the record as stored now (#362)
+  // only the sharing, on the record as stored now (#362); vis_set: a chosen Private, so a later campaign change doesn't
+  // share it again (#806, auto Campaign only in ddb.pb.js)
+  if (was !== "private") require(`${__hooks}/ddb_utils.js`).charSet(c.id, { visibility: "private", vis_set: true });
   let owner = ""; try { owner = $app.findRecordById("users", c.getString("owner")).getString("username"); } catch (_) {}
   u.log(u.who(me), "unshare", owner, c.getString("name") + " (D&D Beyond " + c.getInt("ddb_id") + "), was " + was, c.getString("owner"));
   return e.json(200, { ok: true });

@@ -24,6 +24,8 @@
 //   dmHp(e): POST /api/board/hp, the DM changes a seated character's HP, temporary HP, a condition or concentration (#252).
 //   partyToBoard(app, tableId, charId?, drop?): writes the party summary (#252 part 1) onto the table's board: every seated
 //     character's name, picture, HP, max HP, temporary HP, conditions and concentration (one seat, or all of them).
+//     A Hidden seat (#806) gets none and its token goes (offBoard(rec, tokens, off): tokens off a board, with what rides
+//     on them); hiddenSeats(app, tableId): the Hidden seats' ids and names, for the DM side's board open only.
 //   partyFor(app, charId, conc?): partyToBoard for every table the character sits at (play, characters, memberships
 //     hooks); with conc (a tracker save) the caster's ended concentration spell areas go in the same save (#302).
 //   pic(e): GET /api/board/pic/{table}/{character}, a seated character's uploaded portrait for the board.
@@ -959,11 +961,15 @@ function sheetFacts(app, cid) {
     st.set(key, JSON.stringify(f));
   }
   f.name = String(row.name || ""); f.pic = !!String(row.portrait || "");
-  f.priv = !String(row.visibility || "") || String(row.visibility) === "private";   // read every time, as the name
+  // read every time, as the name. Fail-closed (#806): anything but Campaign only or Public counts as Private here, so a
+  // sharing level added later shows nothing either; Hidden (hid) also keeps the seat off the board (partyToBoard)
+  const vis = String(row.visibility || "");
+  f.priv = vis !== "party" && vis !== "public"; f.hid = vis === "hidden";
   return f;
 }
 // One seat as the board shows it, from the character's sheet and tracker: the tracker counts only while it's from the
 // sheet's last sync (as the sheet and web/board.js info() do); else the sheet's own numbers.
+// A Hidden sheet (#806, decision D9 A) has no seat at all: partyToBoard leaves it out and takes its token off.
 // A record that holds no sheet yet (`data: {}`: just added, its first save not in yet) has no seat on the board: the
 // model can't read it, and it showed as "1 of 1 HP" with no AC until the sheet was saved again (#362). The seat
 // appears with its real numbers on that save (the character's update runs partySafe). A seat the board already
@@ -1010,19 +1016,43 @@ function partyToBoard(app, tableId, onlyChar, drop) {
     if (!rec) return;
     const byId = {};
     for (const x of J(rec, "party") || []) if (x && x.id) byId[x.id] = x;
-    const party = [];
+    const party = [], hid = [];
     for (const cid of seatsAt(tx, tableId)) {
-      const seat = onlyChar && cid !== onlyChar && byId[cid] ? byId[cid] : seatOf(tx, cid, byId[cid]);
+      const kept = onlyChar && cid !== onlyChar && byId[cid];
+      if (!kept && (sheetFacts(tx, cid) || {}).hid) { hid.push(cid); continue; }   // Hidden (#806): no seat
+      const seat = kept ? byId[cid] : seatOf(tx, cid, byId[cid]);
       if (seat) party.push(seat);
     }
     while (party.length && stored(party) > 15000) party.pop();
     const r = drop ? drop(J(rec, "fx") || [], J(rec, "tokens") || []) : null;
-    if (!r && bu.sameJson(J(rec, "party") || [], party)) return;   // nothing the board shows changed: no write, no live event
+    const tokens = r ? r.tokens : J(rec, "tokens") || [], off = tokens.filter(t => t && t.k === "c" && hid.indexOf(t.id) >= 0).map(t => t.id);
+    if (!r && !off.length && bu.sameJson(J(rec, "party") || [], party)) return;   // nothing the board shows changed: no write, no live event
     rec.set("party", party);
-    if (r) { rec.set("fx", r.fx); rec.set("tokens", r.tokens); rec.set("v", rec.getInt("v") + 1); }
+    if (r) rec.set("fx", r.fx);
+    // a Hidden seat's token leaves every board in this same save, so no fog lifts around it (#806, D9 A)
+    if (r || off.length) { offBoard(rec, tokens, off); rec.set("v", rec.getInt("v") + 1); }
     tx.save(rec);
   });
 }
+// Tokens taken off a board (the DM's layout; a seat gone Hidden, #806): rec gets tokens without off, and a spell area
+// riding on one taken off (an aura, Find Familiar's emanation) ends with it, as when an enemy is hidden (foesToBoard):
+// it would otherwise float where the token was (#313, DTS-DATA-002). Their undo and redo entries and squares moved this
+// turn go too: placed again later, an Undo would otherwise jump it back to a square from before it was taken off
+// (review of #313; group moves' members too, #347). rec is changed in memory; the caller saves it.
+function offBoard(rec, tokens, off) {
+  if (off.length) {
+    tokens = tokens.filter(t => !t || off.indexOf(t.id) < 0);
+    const r = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js").onGone(J(rec, "fx") || [], tokens, off);
+    if (r) { rec.set("fx", r.fx); tokens = r.tokens; }
+    for (const f of ["undo", "redo"]) { const h = J(rec, f); if (Array.isArray(h)) rec.set(f, bu.histDrop(h, off)); }
+    const turn = J(rec, "turn"); if (turn && turn.used && typeof turn.used === "object") { off.forEach(id => delete turn.used[id]); rec.set("turn", turn); }
+  }
+  rec.set("tokens", tokens);
+}
+// The Hidden seats (#806, D9 A) for the DM's and co-DM's /api/board/open answer only: id and name, nothing of the sheet
+// (the co-DM doesn't read it, D12 A; a code table's DM neither, D11). The DM screen is where they're acted on.
+const hiddenSeats = (app, tableId) => seatsAt(app, tableId).map(cid => [cid, sheetFacts(app, cid)]).filter(x => x[1] && x[1].hid)
+  .map(([id, f]) => ({ id, n: bu.name(f.name || f.n) }));
 // conc (a tracker save, #302): the spell its sheet now concentrates on (null: none), so the caster's concentration
 // spell areas that ended go in the same board save as their seat (partyToBoard's drop).
 function partyFor(app, cid, conc) {
@@ -1081,8 +1111,9 @@ function pic(e) {
   const { who, tid, id: cid } = picReader(e, "character", /^[a-z0-9]{15}$/), nope = () => new NotFoundError();
   try { $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: tid, c: cid }); } catch (_) { throw nope(); }
   const ch = require(`${__hooks}/table_utils.js`).charRow($app, cid); if (!ch) throw nope();   // the small columns, not the sheet (#524)
-  // a Private sheet's picture stays its owner's (#369; the board shows only its name): the same 404 for everyone else
-  if ((ch.getString("visibility") || "private") === "private" && ch.getString("owner") !== who.id) throw nope();
+  // a Private sheet's picture stays its owner's (#369; the board shows only its name), a Hidden one's too (#806): the
+  // same 404 for everyone else. Fail-closed: only Campaign only and Public are shared
+  if (["party", "public"].indexOf(ch.getString("visibility")) < 0 && ch.getString("owner") !== who.id) throw nope();
   return servePic(e, $app.findCollectionByNameOrId("characters").id + "/" + cid, ch.getString("portrait"));   // (a record's baseFilesPath)
 }
 
@@ -1115,4 +1146,4 @@ function foePic(e) {
   return servePic(e, r.baseFilesPath(), r.getString("file"));
 }
 
-module.exports = { picReader, servePic, walls, door, tlight, fogAll, revealOfAll, endAsk, seatAcs, size, flip, codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps, revealStep, revealAll };
+module.exports = { picReader, servePic, walls, door, tlight, fogAll, revealOfAll, endAsk, seatAcs, size, flip, codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, offBoard, hiddenSeats, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps, revealStep, revealAll };
