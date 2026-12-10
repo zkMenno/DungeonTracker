@@ -13,7 +13,7 @@
 // the saved NPC, never its notes. Why: a DM's recurring innkeeper or villain keeps its face, notes and stats between
 // sessions and devices, and the table sees whom they meet.
 // What was typed stays in S.F (readForm takes it from the page before every redraw), so a failed save keeps it.
-// Loaded before dm.js: window.DMNpcs.init(o) → {card(), load()}, o: {pb, esc, secH, root, table() (the table showing),
+// Loaded by dm.js at the NPCs tab's first open (lazy(), #787): window.DMNpcs.init(o) → {card(), load()}, o: {pb, esc, secH, root, table() (the table showing),
 // repaint()}. Every value from the server or the DM goes through esc(). Texts: src/text/home.json "dm.npcs".
 (() => {
   window.DMNpcs = { init(o) {
