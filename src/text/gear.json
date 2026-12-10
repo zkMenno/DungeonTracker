@@ -39,7 +39,7 @@
   "panel": {
     "uses": "({used}/{max} uses)",
     "addedInThisApp": "Added in this app. It’s on the change list for D&D Beyond.",
-    "customItems": "Custom items",
+    "keyItems": "Key items",
     "favourites": "Favourites",
     "pin": "☆ Pin",
     "pinned": "★ Pinned",
@@ -316,5 +316,17 @@
     "tAc": "AC",
     "tSaves": "Saving throws",
     "tChecks": "Ability checks"
+  },
+  "menu": {
+    "edit": "Edit",
+    "editName": "Edit {name}",
+    "keyAdd": "Add to Key items",
+    "keyRemove": "Remove from Key items",
+    "keyIn": "{name} is a Key item.",
+    "keyOut": "{name} left Key items.",
+    "pin": "Pin to Favourites",
+    "unpin": "Unpin",
+    "moveUp": "Move up",
+    "moveDown": "Move down"
   }
 }

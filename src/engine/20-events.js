@@ -357,6 +357,10 @@ document.addEventListener('click', e => {
     case 'geareq': return gearAsk('eq', ds.k);
     // Attune / End attunement (asks first; with 3 attuned, which one to end: §11 gearAskAt). Not for viewers (VIEW_OK).
     case 'gearat': return gearAskAt(ds.k);
+    // the Edit menu on a gear row (#800, §11): open or close it; Key items; Move up / Move down in the row's list
+    case 'gearmenu': return gearMenuOpen(el);
+    case 'gearkey': return toggleGearKey(ds.k);
+    case 'gearmove': { const row = el.closest('.item.gr'), gl = (row && row.closest('[data-gl]') || {}).dataset?.gl; if (gearMove(row, +ds.dir)) gearRepaint(ds.k, gl); return; }
     // (added items change only through addSet, §11: one entry each, merged item by item across devices)
     case 'itemeq': { const x = ADDED.find(a => a.inv.id === ds.id); if (!x) return;
       addSet({ [x.inv.id]: Object.assign({}, x, {inv: Object.assign({}, x.inv, {equipped: !x.inv.equipped})}) }); save(); addedChanged(); return; }

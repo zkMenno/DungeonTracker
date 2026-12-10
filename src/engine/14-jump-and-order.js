@@ -30,8 +30,8 @@ function secBlocks(panel){
 }
 // ── Card order ─────────────────────────────────────────────────────────────────────────────────────────────
 // Apply this device's saved card order to one panel. A block not in the saved list (a card added since, or one that
-// only shows sometimes, like Custom items) stays right after the block it follows on the page, or first if nothing
-// listed comes before it; it used to go to the very end, which hid the Gear tab's Custom items below everything for
+// only shows sometimes, like Key items) stays right after the block it follows on the page, or first if nothing
+// listed comes before it; it used to go to the very end, which hid the Gear tab's Key items (then Custom items) below everything for
 // anyone who had ever reordered that tab (Menno, 25 Nov). Everything is re-inserted before the pager so it stays last.
 function applySecOrder(panel){
   const ord = (ui.secOrder || {})[panel.dataset.panel]; if (!ord || !ord.length) return;

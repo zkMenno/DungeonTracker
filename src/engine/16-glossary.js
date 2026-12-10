@@ -401,6 +401,7 @@ function closeTip(dir){
   // focus inside the bubble (a keyboard player pressed its button or ✕, or Escape): back to the word that opened it
   if (b && tipFor && tipFor.isConnected && b.contains(document.activeElement)) tipFor.focus({ preventScroll: true });
   if (tipFor) tipFor.setAttribute('aria-expanded','false'); tipFor = null; document.body.classList.remove('tipopen');
+  { const sp = document.getElementById('tipspace'); if (sp) sp.remove(); }   // (the end-of-page room made for a long tip)
   if (!b) return;
   b.id = ''; // a new bubble can open while this one leaves
   if (dir === 'now' || keyNow) { b.remove(); return; }   // (Escape or a key: gone at once, DESIGN.md §3.3)
@@ -446,7 +447,12 @@ function toggleTip(el){
     if (sc && !el.closest('.top, #dock, .restbox, #hpedit, .modal')) {
       const r = el.getBoundingClientRect(), top = $('.top'), hb = top ? top.getBoundingClientRect().bottom : 0;
       const need = b.offsetHeight - (window.innerHeight - r.bottom - 24), up = Math.min(need, r.top - hb - 8);
-      if (need > 0 && up > 0) window.scrollBy({ top: up, behavior: 'instant' });
+      // near the end of the page there's nothing left to scroll: a spacer under the page makes the room, so a tip at the
+      // bottom gets the same big bubble as one in the middle (Menno, 9 Dec); it goes when the tip closes
+      if (need > 0 && up > 0) { const left = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
+        if (left < up) { const sp = document.getElementById('tipspace') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'tipspace', ariaHidden: 'true' }));
+          sp.style.height = (up - left + (parseFloat(sp.style.height) || 0)) + 'px'; }
+        window.scrollBy({ top: up, behavior: 'instant' }); }
     } }
   // long tooltips: shrink the scrolling part so the whole bubble fits in the bigger gap above or below its word
   { const r0 = el.getBoundingClientRect(), top0 = el.closest('.top') ? 0 : (($('.top') || {getBoundingClientRect:()=>({bottom:0})}).getBoundingClientRect().bottom);

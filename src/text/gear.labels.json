@@ -53,7 +53,7 @@
     ],
     "uses": "Text: ({used}/{max} uses)",
     "addedInThisApp": "Hover text: Added in this app. It’s on the change list for D&D Beyond.",
-    "customItems": "Gear tab: title of the first card, with the custom items and homebrew items (a DM's gift)",
+    "keyItems": "Gear tab: title of the first card (#803): custom and homebrew items, items with uses, and any item the player adds through Edit",
     "favourites": "Gear tab: title of the card with the pinned (⭐) items",
     "pin": "Item tooltip, next to You have: pins the item to Favourites near the top of the Gear tab",
     "pinned": "Item tooltip: the same button once the item is pinned (tap to unpin)",
@@ -440,5 +440,21 @@
     "tAc": "Option: what an effect adds to",
     "tSaves": "Option",
     "tChecks": "Option"
+  },
+  "menu": {
+    "_": [
+      "Item menu",
+      "The Edit button on each Gear row and what its menu holds (#800)."
+    ],
+    "edit": "Gear tab: the button on each item row that opens its menu (#800)",
+    "editName": "Gear tab: the Edit button read out to screen readers",
+    "keyAdd": "Edit menu: put this item in the Key items card",
+    "keyRemove": "Edit menu: take this item out of the Key items card",
+    "keyIn": "Toast after Add to Key items",
+    "keyOut": "Toast after Remove from Key items",
+    "pin": "Edit menu: pin this item to the Favourites card",
+    "unpin": "Edit menu: unpin it",
+    "moveUp": "Edit menu: move this item one place up in its card",
+    "moveDown": "Edit menu: move it one place down"
   }
 }
