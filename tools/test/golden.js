@@ -1,4 +1,4 @@
-// Golden values (#120 task 2): the numbers each test character's sheet shows, pinned in tools/test/polish/golden/
+// Golden values (#120 task 2): the numbers each test character's sheet shows, pinned in tools/test/golden/
 // sheets.json, so a change that moves any of them fails here until someone looks at the difference and approves it.
 // Why: the class modules, multiclass rules and D&D Beyond's data all feed the same few numbers (AC, to-hit, damage,
 // save DCs, spell slots, resources, carrying capacity); a fix in one place can quietly move a number on another
@@ -6,13 +6,13 @@
 // Characters: AppTester-02 (data/tester2.json), AppTester-03's and -04's shapes (invented: fixtures/raw/sage-trio.json,
 // thistledown.json, compacted by the engine as on a first open), Wick, Henry, the two try-out characters and the 11
 // invented fixture sheets (fixtures/sheets). AppTester-01 has no sheet in the repo. Never a real player's D&D Beyond data.
-// Approving a change: GOLDEN_UPDATE=1 node tools/test/polish/golden.js rewrites the file; review its git diff (every
+// Approving a change: GOLDEN_UPDATE=1 node tools/test/golden.js rewrites the file; review its git diff (every
 // moved number shows as one changed line) and commit it with the change that moved it.
-// Run: node tools/test/polish/golden.js (after node tools/build.js), or bash tools/test/polish.sh.
+// Run: node tools/test/golden.js (after node tools/build.js); in bash tools/test.sh sheets (#792).
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, OUT, DIST } = require('../lib');
+const { check, withBrowser, openSheet, OUT, DIST } = require('./lib');
 const GOLD = path.join(__dirname, 'golden', 'sheets.json');
-const RAWDIR = path.join(__dirname, '..', 'fixtures', 'raw');
+const RAWDIR = path.join(__dirname, 'fixtures', 'raw');
 // a copy of the built trial-brute.html with a raw D&D Beyond answer as its data (the engine compacts it, §2)
 function rawSheet(name) {
   const raw = fs.readFileSync(path.join(RAWDIR, name + '.json'), 'utf8');
@@ -68,5 +68,5 @@ withBrowser(async browser => {
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) diff.push(k + ': ' + JSON.stringify(a[k]) + ' → ' + JSON.stringify(b[k]));
     check(name + ': every number as approved (' + Object.keys(a).length + ' numbers)', !diff.length, diff.slice(0, 12));
   }
-  if (process.exitCode) console.log('   A number moved. If the change is right: GOLDEN_UPDATE=1 node tools/test/polish/golden.js, then review and commit the diff.');
+  if (process.exitCode) console.log('   A number moved. If the change is right: GOLDEN_UPDATE=1 node tools/test/golden.js, then review and commit the diff.');
 });

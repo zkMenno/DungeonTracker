@@ -146,6 +146,7 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   art-prompts     the art library's base pack prompts: one per monster, lengths, no banned words (#279)
 #   monster-icons   every SRD monster resolves to its icon or its type icon, drawings clean and small (#289)
 #   npc-item-icons  NPC role and item icons: every role and drawn item family clean and small, every item listed (#331)
+#   map-check       the test map's guard: affected.js orphans fails on a file no map.json rule matches (#785)
 #   esc-lint        sheet text joined into the engine's HTML without esc() (job #62)
 #   table-utils     shared rolling's dice, input checks and feed trim (server/pb_hooks/table_utils.js), without a server
 #   board-utils, board-grid (hex and gridless maths, #480), board-minis (true scale, #478), board-fx (spell areas and
@@ -156,7 +157,7 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   gates-check     the pipeline's gates: the coverage ratchet's verdicts and the live-release eligibility rules (PIPELINE.md)
 #   text-check      the text files, their labels, the markup rule, the marker scanner and the text editor's settings
 #                   (the build above already stops on a missing text or changed placeholder)
-LINT_CHECKS="gates-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
+LINT_CHECKS="map-check gates-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
 for n in $LINT_CHECKS; do node "tools/test/$n.js" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 record lint $((SECONDS - s0)) "$([ $fail = 0 ] && echo pass || echo fail)" 0
@@ -208,7 +209,13 @@ fi
 # (sounds: what each kind of roll sounds like, the dice sets' sounds and your own uploads, §6d)
 # (home-dice: the front page's dice tray, which shares the sheet's dice code; dice-custom: "Make your own" dice, also on a
 # try-out sheet; both serve dist/web themselves, no PocketBase)
-sheet_tests(){ for n in install-ua breakit-nits motion-review follow-race smoke notes-dialogs text-safety dice-memory dice-nowebgl header-row rests combat tips-star gear-fold class-extras rules-392 combos-build roll-card own-dice own-roll-once sr-audience items gear-drop gear-favs gear-order item-effects sync-new-items item-text partial-sync sync-live sync-sections spells filter-bar death-saves free-roll hp-roll qr-sort menu-scroll menu-polish folds focus-rings arrivals conditions edges item-checks units review-fixes edge-cases edge-screens phone-fit sheet-320 keyboard-android core-stats header-scroll breakit-sheet worst-case escape-text escape-panels sync-edge sync-gear-marks fuzz-sheet fuzz-play props engine-guards throw sounds dice-custom home-dice grow character-card settings-sync apptester03 apptester04 apptester05 apptester06 notch-gap sheet-a11y board-scenes map-library board-dmlike qr-favs tip-tabbar res-fold tip-long giants-might combat-order hp-amount merge-removed scroll-hints session-notes spell-action-tags throw-errors render-watchers drag-lists; do t "$n" "$n" node "tools/test/$n.js"; done; }
+# The polish phase's data checks (#120, #127; moved here from tools/test/polish/, #792):
+# (golden: the numbers every test character's sheet shows, pinned in tools/test/golden/sheets.json; GOLDEN_UPDATE=1 to approve)
+# (monster-audit: every SRD monster's parsed attacks against its stat-block text; reviewed mismatches in golden/)
+# (units-roundtrip: every distance and weight, metric → imperial → metric, on every sheet and tab)
+# (import-fuzz: the D&D Beyond import walked field by field, missing, null, wrong type, huge, odd unicode; about 3 minutes)
+# (roll-close: a roll closed before its dice are in never lands on the next)
+sheet_tests(){ for n in install-ua breakit-nits motion-review follow-race smoke notes-dialogs text-safety dice-memory dice-nowebgl header-row rests combat tips-star gear-fold class-extras rules-392 combos-build roll-card own-dice own-roll-once sr-audience items gear-drop gear-favs gear-order item-effects sync-new-items item-text partial-sync sync-live sync-sections spells filter-bar death-saves free-roll hp-roll qr-sort menu-scroll menu-polish folds focus-rings arrivals conditions edges item-checks units review-fixes edge-cases edge-screens phone-fit sheet-320 keyboard-android core-stats header-scroll breakit-sheet worst-case escape-text escape-panels sync-edge sync-gear-marks fuzz-sheet fuzz-play props engine-guards throw sounds dice-custom home-dice grow character-card settings-sync apptester03 apptester04 apptester05 apptester06 notch-gap sheet-a11y board-scenes map-library board-dmlike qr-favs tip-tabbar res-fold tip-long giants-might combat-order hp-amount merge-removed scroll-hints session-notes spell-action-tags throw-errors render-watchers drag-lists golden monster-audit units-roundtrip import-fuzz roll-close; do t "$n" "$n" node "tools/test/$n.js"; done; }
 # --parallel: the sheet tests (no PocketBase: lib.js's file server and their own static servers) run beside the web tests, so the
 # fixed waits of one overlap the other's work on 2 cores. Their output goes to a log, shown at the end of the run.
 sheet_pid=; SHEET_LOG="${OUT:-/tmp/sheet-tests}-sheets.log"; SHEET_FAIL="$TIMINGS.sheetfail"
