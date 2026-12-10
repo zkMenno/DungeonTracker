@@ -448,7 +448,9 @@
       try { await send('layout', {}); } catch (_) { /* touches the board, so every board reads the maps again */ }
       await readMaps();
       const msg = '{{plain:board.walls.vttDone walls=' + Math.max(0, (+v.walls || 0) - (+v.doors || 0)) + ' doors=' + (+v.doors || 0) + ' lights=' + (+v.lights || 0) + '}}';
-      st.ctx.toast(+v.of > +v.walls ? msg + ' ' + '{{plain:board.walls.vttKept n=' + (+v.walls || 0) + ' of=' + (+v.of || 0) + '}}' : msg, '', t);
+      const kept = (+v.of > +v.walls ? ' {{plain:board.walls.vttKept n=' + (+v.walls || 0) + ' of=' + (+v.of || 0) + '}}' : '')
+        + (+v.lightsOf > +v.lights ? ' {{plain:board.walls.vttLightsKept n=' + (+v.lights || 0) + ' of=' + (+v.lightsOf || 0) + '}}' : '');   // lights past 40 or off the picture (#776)
+      st.ctx.toast(msg + kept, '', t);
     } catch (_) { st.ctx.toast('{{plain:board.msg.notSent}}', 'bad', t); }
     finally { st.busy = false; }
   }

@@ -183,6 +183,7 @@
     "corners": "Line up: button to start tapping a square's two corners",
     "cornersHow": "Line up: how to tap the corners",
     "cornersBad": "Message: the two corner taps were too close",
+    "cornersRange": "Message: the corners would make the map too small or too big",
     "linedUp": "Message: the map was lined up by its corners",
     "lineupDone": "Line up: button to finish",
     "limits": "The upload limits",
@@ -807,6 +808,7 @@
     "vttTooMuch": "Text: That map file has too much in it besides i…",
     "vttDone": "Text: Map in with its walls ({walls}), doors (…",
     "vttKept": "Text: The file had {of} walls and doors; the {…",
+    "vttLightsKept": "Text: The file had {of} lights; {n} are kept…",
     "vttDevice": "Text: This device can’t open the map file’s pi…",
     "vttBusy": "Text: Still bringing in the last map file."
   },

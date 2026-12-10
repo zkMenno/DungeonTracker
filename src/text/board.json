@@ -128,6 +128,7 @@
     "corners": "Tap a square’s corners",
     "cornersHow": "Tap two opposite corners of one square drawn on this map. It will grow or shrink so that square fits the grid.",
     "cornersBad": "Those two taps were too close together. Tap opposite corners of one square.",
+    "cornersRange": "That would make the map smaller than 5 % or bigger than 2,000 % of its own size. Tap opposite corners of one square drawn on the map.",
     "linedUp": "Map lined up on the grid",
     "lineupDone": "Done",
     "limits": "Up to 12 maps (JPEG, PNG or WebP). Big pictures are shrunk before they’re sent.",
@@ -668,6 +669,7 @@
     "vttTooMuch": "That map file has too much in it besides its picture (2 MB at most). Simplify its walls and lights and export it again.",
     "vttDone": "Map in with its walls ({walls}), doors ({doors}) and lights ({lights}).",
     "vttKept": "The file had {of} walls and doors; the {n} longest are kept, doors first.",
+    "vttLightsKept": "The file had {of} lights; {n} are kept (at most 40, and only those on the picture).",
     "vttDevice": "This device can’t open the map file’s picture (it may be too big for a phone). Try it on a computer.",
     "vttBusy": "Still bringing in the last map file."
   },

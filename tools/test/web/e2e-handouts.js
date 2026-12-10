@@ -71,6 +71,13 @@ const B = watch.B;
   // ── The boards: the DM, Corwin, and the tablet ──
   await d.goto(B + '/board/' + tid); await ready(d);
   await h.goto(B + '/board/' + tid); await ready(h);
+  // #788: a player's board opens with one read of the handout list (the first connect used to read it again)
+  { const seen = []; const log = r => { if (/board_handouts\/records\?/.test(r.url())) seen.push(1); };
+    await h.goto('about:blank'); h.on('request', log);
+    const live = h.waitForResponse(r => /\/api\/realtime$/.test(r.url()) && r.request().method() === 'POST', { timeout: 15000 });   // subscribed: connected
+    await h.goto(B + '/board/' + tid); await ready(h); await live;
+    await h.waitForTimeout(600); h.off('request', log);   // live, then past the 120 ms re-read a first connect used to start
+    ok('a player\'s board open reads the handout list once', seen.length === 1, seen.length); }
   const link = await call(d, '/api/board/link', { table: tid });
   const tctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: { width: 1024, height: 768 }, colorScheme: 'light', locale: 'en-GB', hasTouch: true, isMobile: true });
   const tab = await tctx.newPage(); tab.setDefaultTimeout(30000); tab.errs = []; watch(tab, tab.errs);
