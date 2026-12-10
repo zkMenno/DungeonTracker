@@ -1207,7 +1207,8 @@
     foes: Array.isArray(r.foes) ? r.foes : [], fx: Array.isArray(r.fx) ? r.fx : [], covers: Array.isArray(r.covers) ? r.covers : [], undo: hl(r, 'undo'), redo: hl(r, 'redo'), turn: r.turn || {}, v: +r.v || 0,
     party: Array.isArray(r.party) ? r.party : [], fog: r.fog && typeof r.fog === 'object' && !Array.isArray(r.fog) ? r.fog : {}, reveal: r.reveal && typeof r.reveal === 'object' && !Array.isArray(r.reveal) ? r.reveal : {},
     stickers: Array.isArray(r.stickers) ? r.stickers : [],   // the DM's stickers (#344, drawn by web/board-scenes.js)
-    tlights: r.tlights && typeof r.tlights === 'object' && !Array.isArray(r.tlights) ? r.tlights : {}, wv: +r.wv || 0,   // token lights and the walls' version (#481, web/board-walls.js)
+    tlights: r.tlights && typeof r.tlights === 'object' && !Array.isArray(r.tlights) ? r.tlights : {}, wv: +r.wv || 0,
+    doors: r.doors && typeof r.doors === 'object' && !Array.isArray(r.doors) ? r.doors : {},   // the door marks players and the screen see (#770, the server's pick)   // token lights and the walls' version (#481, web/board-walls.js)
     focus: r.focus && typeof r.focus === 'object' && typeof r.focus.map === 'string' ? { map: r.focus.map, at: +r.focus.at || 0 } : {},   // #696: "Bring the table here"
     ask: r.ask && typeof r.ask === 'object' && !Array.isArray(r.ask) && typeof r.ask.id === 'string' ? r.ask : null });   // #346: the open area save   // the seats' HP and conditions (#252); the fog of war (#338)
   const entryKey = e => e ? [e.id, e.x, e.y, e.tx, e.ty, e.by, e.k, e.v || '', e.v ? JSON.stringify(e.to || e.rm || '') : '', Array.isArray(e.g) ? JSON.stringify(e.g) : '', e.fl ? 'fl' : '', e.ht != null ? e.hf + '>' + e.ht : ''].join(':') : '';   // a flip (#411) and a height (#479) carry no squares: their own fields tell two apart
@@ -1266,7 +1267,7 @@
     if (st.started) takeFocus(nb.focus, !opts);   // live: no opts (the start is below, once the maps are read)
     // a layout save with nothing else changed (a map added, removed, hidden or moved), or the walls changed (wv: a wall,
     // door or light edit; #525, read here once for web/board-walls.js too)
-    if (mapsChanged || (ob && nb.wv !== ob.wv)) readMaps();
+    if (mapsChanged || (ob && nb.wv !== ob.wv && st.isDm)) readMaps();   // (players: the walls aren't theirs to read, #770; their doors come on the board)
     fxEmit('board', {});
     sheetsForSummons();
     if (st.isDm && ob && !same(ob.foes, nb.foes)) readFight();
@@ -1284,13 +1285,14 @@
   async function readMaps() {
     if (!st.board) return;
     try {
-      const [list, token] = await Promise.all([
+      const [list, token, wl] = await Promise.all([
         pb.collection('board_maps').getFullList({ filter: pb.filter('board = {:b}', { b: st.board.id }), sort: 'order', requestKey: null }),
         pb.files.getToken({ requestKey: null }),
+        st.isDm ? api('/api/board/walls', { table: TID }).then(r => (r && r.maps) || {}, () => ({})) : {},   // walls and lights: the DM-like only (#770)
       ]);
       st.fileToken = token; st.fileTokenAt = Date.now();
       st.maps = list.map(m => ({ id: m.id, collectionId: m.collectionId, file: m.file, small: m.small, w: +m.w || 1, h: +m.h || 1, x: +m.x || 0, y: +m.y || 0, scale: +m.scale || 1, order: +m.order || 0, hidden: !!m.hidden,
-        walls: m.walls, lights: m.lights }));   // (web/board-walls.js draws them)
+        walls: (wl[m.id] || {}).walls || [], lights: (wl[m.id] || {}).lights || [] }));   // (web/board-walls.js draws them)
     } catch (_) { /* kept as they were; the next reconnect reads them again */ }
     drawAll(); if (st.panel === 'maps') paintPanel();
     fxEmit('maps', {});
@@ -2786,7 +2788,7 @@
       on: fn => { if (typeof fn !== 'function') return () => {}; viewSubs.add(fn); return () => viewSubs.delete(fn); } }),
     fx: Object.freeze({ on: fxOn, emit: (type, d) => { if (typeof type === 'string' && /^[a-z][a-z0-9:-]{0,31}$/.test(type)) fxEmit(type, d); } }),
     state: stateCopy,
-    walls: () => ({ tl: st.board ? st.board.tlights : {}, fog: st.board ? st.board.fog : {}, maps: st.maps }),   // web/board-walls.js (#525)
+    walls: () => ({ tl: st.board ? st.board.tlights : {}, doors: st.board ? st.board.doors : {}, maps: st.maps }),   // web/board-walls.js (#525)
     // {speed: 'quick' | 'normal' | 'slow', reduce}: the Roll animations choice and reduced motion (#239)
     motion,
     // a token's button, for flourishes that move the token itself (a shake, a tilt): animate only the individual
