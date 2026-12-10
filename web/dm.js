@@ -22,6 +22,9 @@
 //      each opening the normal read-only sheet in a new tab. The server's rules let the proven DM read them (#38,
 //      server/pb_migrations/1763700000_dm_read.js); this only lists them: the table's campaign from its own record,
 //      then the characters. Read when the table opens and on Refresh. A code table has none (its DM isn't proven).
+//      Hidden sheets (#806) are listed for the DM too, marked Hidden. The seats card (the DM's Party tab, the co-DM's
+//      Table tab) gives every other seat of a campaign table a Hide or Unhide (POST /api/tables/hide), and a Hidden
+//      seat's row never goes out in the players' turn order.
 //   7. 🗺️ Board (map mode job 4, #240): "Open board" (/board/<table>, the board page) and "Show board on a tablet":
 //      POST /api/board/link makes an 8-letter code (shown "ABCD EFGH", #320) and this shows it with a QR (/tablet#CODE; web/qrcode.js, loaded
 //      the first time it's needed), how long it lasts and on how many screens it's open, and "End board link". The
@@ -66,6 +69,7 @@
     sent: '', sending: false, unsent: false, retry: 0,   // the turn order last sent (as JSON), and whether one is waiting
     wait: 0, refused: '',                  // the next retry's pause (ms), and an order the server refused (not retried)
     party: { tid: '', list: [], err: false, busy: false },   // Party sheets: for which table, the sheets, a failed read
+    seats: { tid: '', list: null, msg: '', busy: '' },   // a campaign table's seats with their Hidden mark (#806), a Hide's answer, the seat being changed
     link: { tid: '', on: false, code: '', until: '', screens: 0, msg: '', busy: false },   // 🗺️ the board link of the table showing
     tab: '',                               // the tab showing (#357): overview, party, combat, rolls or settings; also in the address
     dice: false,                           // Your dice open over another tab (the 🎲 button, #357)
@@ -106,7 +110,7 @@
     st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry);
     if (t) { store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); listenTurns(t.id); }
     // the co-DM (#419): no party sheets (the proven DM's read), no board link card and no journal (the DM's own)
-    paint(); if (!co()) { loadParty(); loadLink(); journal.load(); npcs.load(); } loadOverview(); campimg.load();
+    paint(); if (!co()) { loadParty(); loadLink(); journal.load(); npcs.load(); } loadSeats(); loadOverview(); campimg.load();
   }
   // One feed: read now, then every change, and again after a reconnect (follow(), web/sw-register.js).
   function listen(which, id){
@@ -179,11 +183,33 @@
       const camp = await campaignOf(t);
       const me = pb.authStore.record && pb.authStore.record.id;
       const list = camp ? await pb.collection('characters').getFullList({ sort: 'name', fields: PF, requestKey: null,
-        filter: pb.filter('campaign = {:c} && verified = true && (visibility = "party" || visibility = "public") && owner != {:m}', { c: camp, m: me || '' }) }) : [];
+        filter: pb.filter('campaign = {:c} && verified = true && (visibility = "party" || visibility = "public" || visibility = "hidden") && owner != {:m}', { c: camp, m: me || '' }) }) : [];
       if (P.tid === t.id) P.list = list.slice(0, 50);
     } catch (e) { if (P.tid === t.id) P.err = true; }
     if (P.tid === t.id) { P.busy = false; paintParty(); }
   }
+
+  // ── Seats and Hide (#806, spec: the project doc claude/ddb-campaign-join-spec.md D5, D6 A, D12 A) ─────────────
+  // A campaign table's seats, read from memberships (the DM and the seated co-DM may read every seat, Hidden ones too),
+  // so the seats card can mark the Hidden ones and the players' turn order can leave them out. Hide and Unhide go
+  // through POST /api/tables/hide; a refusal (a Private sheet, a hide its player made) shows the server's reason.
+  async function loadSeats(){
+    const t = st.cur, S = st.seats;
+    if (S.tid !== (t && t.id)) Object.assign(S, { tid: t ? t.id : '', list: null, msg: '', busy: '' });
+    if (!t || t.kind !== 'campaign') return;
+    try { const l = await pb.collection('memberships').getFullList({ filter: pb.filter('table = {:t}', { t: t.id }), fields: 'character,name,hidden,user', requestKey: null });
+      if (S.tid === t.id) { S.list = l.slice(0, 50); paintSeats(); turnsSend(); } }   // (a seat hidden meanwhile leaves the players' order)
+    catch (_) {}   // the card keeps the table's names, without the buttons
+  }
+  async function hideSeat(cid, hidden){
+    const t = st.cur, S = st.seats; if (!t || S.busy) return;
+    S.busy = cid; S.msg = ''; paintSeats();
+    try { await api('/api/tables/hide', { table: t.id, character: cid, hidden }); } catch (e) { S.msg = failText(e); }
+    S.busy = ''; await loadSeats(); paintSeats(); if (!co()) loadParty();
+    const n = box.querySelector('[data-hide="' + CSS.escape(cid) + '"]'); if (n) n.focus();
+  }
+  // the characters a Hidden seat holds (the players' turn order leaves them out, seen() below)
+  const hiddenSeats = () => new Set((st.seats.list || []).filter(m => m.hidden).map(m => m.character));
 
   // ── Become the DM ──────────────────────────────────────────────────────────────────────────────────────────
   async function check(){
@@ -515,8 +541,10 @@
     // an enemy row the DM hides from the players (#263, every copy it stands for Hidden) leaves their strip; on its own
     // turn it reads "A hidden figure" with no number, so "whose turn" stays right. The server does the same again
     // (board_utils turnsSeen), and its bloodied only counts copies shown at Bloodied or HP bar (dm-foes.js bloodRow).
+    // a Hidden seat (#806) the same way: the players never learn it's in the fight (the server drops it too, table.pb.js)
+    const hidSeats = hiddenSeats();
     list.forEach((x, i) => {
-      const hidden = !x.pc && !x.lair && foes.hidden(x.name.toLowerCase());
+      const hidden = x.pc ? hidSeats.has(x.c) : !x.lair && foes.hidden(x.name.toLowerCase());
       if (i === at) cur = out.length;
       if (hidden) { if (i === at) out.push({ n: '{{plain:home.dm.hiddenRow}}', t: null }); return; }
       out.push(Object.assign({ n: x.hid && !x.pc ? '{{plain:home.dm.hiddenRow}}' : cut60(x.name), t: x.hid ? null : Math.max(-50, Math.min(99, x.t)) }, x.c ? { c: x.c } : {},
@@ -599,7 +627,7 @@
     const rows = P.list.map(c => { const d = c.data || {}, race = d.race && d.race.name ? d.race.name : '', cls = (Array.isArray(d.classes) ? d.classes : []).map(k => (k && k.name ? k.name + ' ' + (+k.level || '') : '').trim()).filter(Boolean).join(' / ');
       const sub = [race, cls].filter(Boolean).join(', ');
       return '<li><a class="dmpartya" href="/' + encodeURIComponent(c.handle || '') + '/' + encodeURIComponent(c.ddb_id || '') + '" target="_blank" rel="noopener"><span class="dmpn">' + esc(c.name || '?') + '</span>'
-        + (sub ? '<span class="small muted dmpsub">' + esc(sub) + '</span>' : '') + '<span class="small muted dmpvis">' + (c.visibility === 'public' ? '{{home.dm.partyPublic}}' : '{{home.dm.partyParty}}') + ' <span aria-hidden="true">↗</span></span></a></li>'; }).join('');
+        + (sub ? '<span class="small muted dmpsub">' + esc(sub) + '</span>' : '') + '<span class="small muted dmpvis">' + (c.visibility === 'public' ? '{{home.dm.partyPublic}}' : c.visibility === 'hidden' ? '<span aria-hidden="true">🙈</span> {{home.dm.partyHidden}}' : '{{home.dm.partyParty}}') + ' <span aria-hidden="true">↗</span></span></a></li>'; }).join('');
     return '<section class="card dmparty" id="dmparty">' + secH('📚', '{{home.dm.partyTitle}}') + '<p class="small muted">{{home.dm.partyText}}</p>'
       + (P.busy && !rows ? '<p class="muted" role="status">{{home.dm.partyLoading}}</p>' : P.err ? '<p class="small dmmsg bad" role="status">{{home.dm.partyFailed}}</p>' : rows ? '<ul class="dmpartyl">' + rows + '</ul>' : '<p class="muted">{{home.dm.partyEmpty}}</p>')
       + '<div class="row saverow"><button type="button" class="btn small" id="dmpartyre"' + (P.busy ? ' disabled' : '') + '>{{home.dm.partyRefresh}}</button></div></section>';
@@ -633,8 +661,18 @@
   addEventListener('scroll', () => { const n = document.querySelector('.hometabs'); if (n) n.classList.toggle('stuck', n.getBoundingClientRect().top <= 8.5); }, { passive: true });
   const tabBar = () => '<nav class="hometabs dmtabs" role="tablist" aria-label="{{attr:home.dm.tabs}}">' + tabsNow().map(([k, e, l]) =>
     '<button type="button" role="tab" id="dmt-' + k + '" data-dmtab="' + k + '" aria-controls="dmp-' + k + '" aria-selected="' + (st.tab === k) + '" tabindex="' + (st.tab === k ? 0 : -1) + '"><span class="dmte" aria-hidden="true">' + e + '</span><span class="dmtl">' + l + '</span></button>').join('') + '</nav>';
-  // who's seated (from the table card, which moved to Settings)
+  // who's seated (from the table card, which moved to Settings). At a campaign table, once its seats are read: a row per
+  // seat with a quiet Hide or Unhide (#806; not on your own seat, and not at a code table: D11)
   function seatedCard(){
+    const S = st.seats, me = pb.authStore.record && pb.authStore.record.id;
+    if (st.cur.kind === 'campaign' && S.tid === st.cur.id && S.list && S.list.length) {
+      const rows = S.list.map(m => '<li class="dmseat"><span class="dmsn">' + esc(m.name || '?') + '</span>'
+        + (m.hidden ? '<span class="small muted dmshid"><span aria-hidden="true">🙈</span> {{home.dm.seatHidden}}</span>' : '')
+        + (m.user === me ? '' : '<button type="button" class="btn small" data-hide="' + esc(m.character) + '" data-h="' + (m.hidden ? 0 : 1) + '" aria-label="' + (m.hidden ? '{{attr:home.dm.unhide}}' : '{{attr:home.dm.hide}}') + ' ' + esc(m.name || '') + '"' + (S.busy ? ' disabled' : '') + '>'
+          + (m.hidden ? '{{home.dm.unhide}}' : '{{home.dm.hide}}') + '</button>') + '</li>').join('');
+      return '<section class="card dmseated" id="dmseated">' + secH('🪑', '{{home.dm.seatedTitle}}') + '<p class="small muted">{{home.dm.hideText}}</p><ul class="dmseatl">' + rows + '</ul>'
+        + (S.msg ? '<p class="small dmmsg bad" role="status">' + esc(S.msg) + '</p>' : '') + '</section>';
+    }
     const names = [...new Set((st.cur.members || []).map(m => m.name).filter(Boolean))];   // one name once, even with two accounts on it
     return '<section class="card dmseated" id="dmseated">' + secH('🪑', '{{home.dm.seatedTitle}}') + '<p class="small' + (names.length ? '' : ' muted') + '">' + (names.length ? esc(names.join(', ')) : '{{home.dm.nobody}}') + '</p></section>';
   }
@@ -684,7 +722,7 @@
       case 'combat': return '<div class="dmcols dmcols-combat"><div class="dmcol">' + turnsCard() + '</div><div class="dmcol">' + foes.card() + '</div></div>';
       case 'npcs': return npcs.card();
       case 'rolls': return '<div class="dmcols dmcols-rolls"><div class="dmcol">' + (diceOver() ? '' : trayCard()) + '</div><div class="dmcol">' + feedCard() + '</div></div>';
-      case 'settings': return co() ? '<div class="dmcols dmcols-set"><div class="dmcol">' + coCard() + campimg.card() + anotherRow() + '</div></div>'
+      case 'settings': return co() ? '<div class="dmcols dmcols-set"><div class="dmcol">' + coCard() + (st.cur.kind === 'campaign' ? seatedCard() : '') + campimg.card() + anotherRow() + '</div></div>'
         : '<div class="dmcols dmcols-set"><div class="dmcol">' + tableCard() + campimg.card() + anotherRow() + '</div><div class="dmcol">' + boardCard() + '</div></div>';
     }
     return '';
@@ -755,6 +793,7 @@
   // change handler skip it, and keepFocus puts the focus and caret back in the same box after a live update)
   const paintTurns = () => { st.painting = true; try { keepFocus(() => { swap('dmturns', turnsCard); swap('dmoturns', ovTurnsCard); }); } finally { st.painting = false; } };
   const paintParty = () => { if (st.cur) { swap('dmparty', partyCard); swap('dmoparty', ovPartyCard); } };   // (the Overview's links come from the list)
+  const paintSeats = () => { if (st.cur) keepFocus(() => swap('dmseated', seatedCard)); };
   const paintOv = () => { if (st.cur && !st.adding) keepFocus(() => swap('dmoparty', ovPartyCard)); };
   const paintFeed = () => { swap('dmfeed', feedCard); swap('dmolast', ovRollsCard); paintTurns(); };
 
@@ -776,6 +815,7 @@
     const t = st.tray;
     if (b.dataset.die) { const s = +b.dataset.die; if ((+t.d[s] || 0) < 20 && count() < 40) t.d[s] = (+t.d[s] || 0) + 1; if (!single20()) t.mode = ''; return paintTray(); }
     if (b.dataset.initedit) { st.initEdit = b.dataset.initedit; st.initBad = false; paintTurns(); const n = document.getElementById('dmi-' + b.dataset.initedit); if (n) { n.focus(); n.select(); } return; }
+    if (b.dataset.hide) return hideSeat(b.dataset.hide, b.dataset.h === '1');
     if (b.dataset.kick) { st.ask = { k: 'kick', character: b.dataset.kick, name: b.dataset.name }; st.tableMsg = ''; paint(); const n = $('#dmaskno'); if (n) n.focus(); return; }
     if (b.dataset.endlink) {   // another host's board link (#266)
       const L = st.link; if (L.busy || !st.cur) return; L.busy = true; L.msg = ''; paint();

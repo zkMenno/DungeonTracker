@@ -16,6 +16,7 @@
 #   • the scene counts toward the DM's 100 MB (the handouts' storage line grows), a 31st scene is refused
 #   • the DM's own sticker picture: uploaded into their list, placed, served to a seated player while it lies on the
 #     board and not after; another DM can't place it
+#   • #806: a Hidden character's token never comes back with a scene load
 #   • #698: a scene keeps the board's cards and focus; a load replaces the cards (each checked again: a handout of another
 #     table, another DM's NPC, markup or a bad size stays out), Undo brings them back; a scene from before cards loads as
 #     before; 12 maps (24 files) save, a scene too dense is refused and leaves the board as it was
@@ -221,6 +222,14 @@ s, r = scene({'op': 'undo'}, td, T1)
 f1 = req('GET', '/api/foes/fight?table=' + T1, tok=td)[1]
 old = next((c for c in f1['fight']['copies'] if c['id'] == 'sclurk'), {})
 check('Undo: the old lurker is back under the fog (not Hidden), still on no player\'s board', s == 200 and 'vis' not in old and [t['id'] for t in f1.get('fogged', {}).get('t', [])] == ['sclurk'] and 'Lurker' not in json.dumps(board(B1, ta)), [old, f1.get('fogged')])
+
+# ── A Hidden character stays off the board when a scene is loaded (#806, D9 A; security review 10 Dec) ──
+s, r = req('PATCH', '/api/collections/characters/records/' + ca['id'], {'visibility': 'hidden'}, ta)
+check('#806: the player hides their character', s == 200 and r.get('visibility') == 'hidden', [s, r])
+s, r = scene({'op': 'load', 'id': SC}, td, T2)
+check('…a scene saved with it on a square loads without its token (no fog lifts around it)', s == 200 and ca['id'] not in [t['id'] for t in (r.get('board') or {}).get('tokens', [])], [s, (r.get('board') or {}).get('tokens')])
+check('…and the seated player\'s board has no token of it either', ca['id'] not in [t['id'] for t in board(B2, ta).get('tokens', [])])
+req('PATCH', '/api/collections/characters/records/' + ca['id'], {'visibility': 'private'}, ta); scene({'op': 'undo'}, td, T2)
 
 # ── Limits ───────────────────────────────────────────────────────────────────────────────────────────
 n0 = scene({'op': 'list'})[1]['n']

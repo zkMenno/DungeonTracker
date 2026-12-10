@@ -90,6 +90,7 @@
     "tipCharacters": "Chart tooltip for one day of new characters",
     "waysPassword": "Sign-in chart: players with a password",
     "sharePrivate": "Sharing chart",
+    "shareHidden": "Sharing chart: Hidden (only the owner and the campaign's DM read it)",
     "shareParty": "Sharing chart",
     "sharePublic": "Sharing chart: shared with everyone signed in"
   },
@@ -117,6 +118,7 @@
     "roleAdmin": "Text: Admin",
     "roleModerator": "Text: Moderator",
     "private": "Text: private",
+    "hidden": "Text: Hidden (only the owner and the campaign's DM read it)",
     "party": "Text: shared with the party",
     "everyone": "Text: shared with everyone",
     "password": "Text: a password",

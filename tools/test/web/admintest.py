@@ -175,6 +175,16 @@ s,_ = req('POST','/api/admin/characters/'+mcid+'/unshare',tok=TM); check('copies
 s,_ = req('GET','/api/collections/characters/records/'+mcid,tok=to); check('copies: …others no longer see it', s==404)
 s,c = req('GET','/api/collections/characters/records/'+mcid,tok=tx); check('copies: …it is kept for the account that added it, now private', s==200 and c.get('visibility')=='private' and str(c.get('data',{}).get('id'))=='900000003')
 s,_ = req('POST','/api/admin/characters/'+mcid+'/unshare',tok=TM); check('copies: making it private twice is harmless', s==200)
+# Hidden (#806 slice 3): staff's make-Private counts as a sharing choice (vis_set, so a later campaign change doesn't share
+# it again), and a Hidden copy shows as Hidden, counted apart in the sharing chart
+s,c = req('GET','/api/collections/characters/records/'+mcid,tok=SU); check('copies: staff\'s make-Private marks the sharing as chosen (vis_set)', c.get('vis_set') is True, c.get('vis_set'))
+req('PATCH','/api/collections/characters/records/'+mcid,{'visibility':'hidden'},tx)
+s,d = req('GET','/api/admin/characters?ddb=900000003',tok=TM); it = [x for x in d.get('items',[]) if x['id']==mcid]
+check('copies: a Hidden copy is listed as hidden', it and it[0]['visibility']=='hidden', it)
+s,o = req('GET','/api/admin/overview',tok=TO); sh = (o.get('charts') or {}).get('sharing') or {}
+check('the sharing chart counts Hidden apart, not as shared', s==200 and sh.get('hidden',0)>=1 and set(sh)=={'private','party','public','hidden'}, sh)
+s,_ = req('POST','/api/admin/characters/'+mcid+'/unshare',tok=TM); s2,c = req('GET','/api/collections/characters/records/'+mcid,tok=SU)
+check('copies: staff make a Hidden copy private too', s==200 and c.get('visibility')=='private', c.get('visibility'))
 s,ls = req('GET','/api/admin/staff',tok=TO); mid = next(x['id'] for x in ls['items'] if x['email']=='mod@example.test'); oid = next(x['id'] for x in ls['items'] if x['self'])
 check('the staff list: both, with app state', s==200 and len(ls['items'])==2 and all(x['app'] for x in ls['items']))
 s,_ = req('POST','/api/admin/staff/'+oid+'/role',{'role':'moderator','code':fresh()},TO); check('nobody changes their own role', s==400)

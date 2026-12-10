@@ -88,6 +88,8 @@
     "couldnTPickA": "Text: Couldn't pick a username. Try again.",
     "badCharacterId": "Text: Bad character id.",
     "lotsOfPlayersAre": "Text: Lots of players are syncing right now.",
+    "dmHidThis": "A player tries to share a character their DM hid, while the table has a DM (#806)",
+    "hiddenNoPartyLog": "A Hidden character tries to post to the party log (#806)",
     "rulesOwnerOnly": "Shown on a shared sheet, to anyone but its owner, in place of each rules text from a paid D&D Beyond book (features, spells, items, traits). Plain text, one short sentence.",
     "dndBeyondDidnT": "Text: D&D Beyond didn’t answer just now. Try again in a minute.",
     "thisCharacterSheetIsn": "Text: This character sheet isn’t public yet. On D&D Beyond,…",
@@ -132,6 +134,8 @@
     "deleteInstead": "The maker of a code table trying to step down as its DM",
     "tooManyClaims": "DM Tools: asking for a DM code with 5 codes already waiting (one account, last 24 hours)",
     "codmBad": "Co-DM pick: the character isn't seated at the table, or is the DM's own",
+    "hidePrivate": "The DM or co-DM tries to hide a Private character (#806)",
+    "ownerHid": "The DM or co-DM tries to unhide a character its player hid themselves (#806)",
     "journalDmOnly": "Refusal when the co-DM asks for the DM journal or the party log's pins (#419)"
   },
   "portrait": {

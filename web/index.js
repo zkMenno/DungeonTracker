@@ -17,15 +17,16 @@ const pb = new PocketBase(location.origin);
 const $ = s => document.querySelector(s);
 // HTML-escape a value
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-// tracker visibility values → their labels (Private, Campaign only, Public: #548, Menno 1 Dec 2026)
-const VIS = { private: '{{home.list.visPrivate}}', party: '{{home.list.visParty}}', public: '{{home.list.visPublic}}' };
+// tracker visibility values → their labels (Private, Campaign only, Public: #548, Menno 1 Dec 2026; Hidden: #806, only
+// you and your campaign's DM, from the least shared to the most)
+const VIS = { private: '{{home.list.visPrivate}}', hidden: '{{home.list.visHidden}}', party: '{{home.list.visParty}}', public: '{{home.list.visPublic}}' };
 // what each means: the choice's hover text on a computer, the line under it on a phone (Menno, 1 Dec: on the options
 // themselves, not in a section of its own)
-const VIS_TIP = { private: '{{plain:home.list.visPrivateTip}}', party: '{{plain:home.list.visPartyTip}}', public: '{{plain:home.list.visPublicTip}}' };
-const VIS_ICO = { private: '🔑', party: '🍻', public: '🔗' };
+const VIS_TIP = { private: '{{plain:home.list.visPrivateTip}}', hidden: '{{plain:home.list.visHiddenTip}}', party: '{{plain:home.list.visPartyTip}}', public: '{{plain:home.list.visPublicTip}}' };
+const VIS_ICO = { private: '🔑', hidden: '🙈', party: '🍻', public: '🔗' };
 // the same setting on someone else's sheet ("My party" would be the reader's, QA 27 Nov)
 const VIS_OTHER = { private: '{{home.list.visPrivate}}', party: '{{home.list.sharedWithParty}}', public: '{{home.list.visPublic}}' };
-// A character's sharing menu (your own rows): a button with the choice, opening the three choices, each with what it
+// A character's sharing menu (your own rows): a button with the choice, opening the four choices, each with what it
 // means (data-tip: web/hovertip.js shows it on a computer; .vistip is the line under it on a phone, CSS). Campaign
 // only waits for Verify (aria-disabled, so its reason still shows on hover). A house menu, not a <select>: a native
 // dropdown's options can't carry a description (#548).
@@ -1051,7 +1052,8 @@ async function loadLists() {
   // first the list this device saw last (instantly, also on a weak signal), then the server's, drawn again
   if (document.querySelector('#mine .muted') && !loadLists.drawn) { try { const old = JSON.parse(localStorage.getItem('sheet-list')); if (Array.isArray(old) && old.length) drawLists(old, me); } catch (_) {} }
   // two small queries instead of every sheet the rules let you see: your own, then the ones your party shares
-  // (Campaign only, or Public, in one of your campaigns). Other public sheets are link-only.
+  // (Campaign only, or Public, in one of your campaigns). Other public sheets are link-only. Named by their values, never
+  // "not private": a Hidden sheet your DM role lets you read is neither shared with you nor yours to keep here (#806).
   const F = 'id,collectionId,name,owner,handle,campaign,visibility,verified,ddb_id,updated,pinned,archived,sort,portrait,data.race.name,data.classes,data.campaign,data.avatar';
   // the tables you're at or run (GET /api/tables: who's at each, which you're the DM of), asked alongside, for the
   // Campaigns tab's cards; only in memory (it holds the tables' join codes), so offline the cards show without them
@@ -1064,7 +1066,7 @@ async function loadLists() {
     const camps = [...new Set(own.map(c => c.campaign).filter(Boolean))].slice(0, 20), p = { m: me };
     camps.forEach((c, i) => { p['c' + i] = c; });
     const inMine = camps.map((c, i) => 'campaign = {:c' + i + '}').join(' || ');
-    const others = inMine ? await col.getFullList({ sort: 'name', fields: F, filter: pb.filter('owner != {:m} && visibility != "private" && (' + inMine + ')', p) }) : [];
+    const others = inMine ? await col.getFullList({ sort: 'name', fields: F, filter: pb.filter('owner != {:m} && (visibility = "party" || visibility = "public") && (' + inMine + ')', p) }) : [];
     list = own.concat(others);
     // own pictures (#83) need a file token (a few minutes; one for the whole list): without one, D&D Beyond's portrait
     try { ftok = list.some(c => c.portrait) ? await pb.files.getToken() : ''; } catch (_) { ftok = ''; }
@@ -1124,8 +1126,9 @@ function drawLists(list, me) {
     const b = e.target.closest('[data-v]'); if (!b) return;
     if (b.getAttribute('aria-disabled') === 'true' || b.getAttribute('aria-pressed') === 'true') { m.open = false; return; }
     const v = b.dataset.v, was = m.querySelector('[aria-pressed="true"]');
+    // a refusal says the server's reason (#806: a sheet your DM hid can't be shared again by you)
     try { await updateChar(m.dataset.vis, { visibility: v }); }
-    catch (e) { if (!(e && e.shown)) msg('{{plain:home.list.couldnTChangeWho}}', true); m.open = false; return; }
+    catch (e) { if (!(e && e.shown)) msg((e && e.status === 400 && e.response && e.response.message) || '{{plain:home.list.couldnTChangeWho}}', true); m.open = false; return; }
     if (was) was.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-pressed', 'true');
     m.querySelector('summary .vissym').textContent = VIS_ICO[v]; m.querySelector('summary .vislbl').textContent = b.querySelector('.visname').textContent;
     m.querySelector('summary').setAttribute('aria-label', '{{plain:home.list.whoCanSeeThe}}: ' + VIS[v]);

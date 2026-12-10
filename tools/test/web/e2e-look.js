@@ -76,8 +76,8 @@ const sent = () => p.waitForFunction(() => !window.unsentChanges().count, null, 
   // see your tracker?" section went in #548 (Menno, 1 Dec: what each choice means sits on the choice itself)
   ok('Characters tab: My characters, then Add a character, and no Who can see section (#548)', heads[0] === 'My characters' && heads.indexOf('Add a character') === 1 && !heads.includes('Who can see your tracker?'), heads);
   ok('…the add box is in the second section, with the public-on-D&D-Beyond note', await p.evaluate(() => { const s = document.querySelectorAll('.htab[data-tab=chars] > section')[1]; return !!s.querySelector('#add') && /Character Privacy → Public/.test(s.textContent); }));
-  ok('…each row\'s sharing menu: Private, Campaign only and Public, each with what it means', await p.evaluate(() => { const m = document.querySelector('#mine .vismenu'); if (!m) return false;
-    const rows = [...m.querySelectorAll('.visrow')]; return rows.map(r => r.querySelector('.visname').textContent).join('|') === 'Private|Campaign only|Public' && rows.every(r => r.querySelector('button').dataset.tip && r.querySelector('.vistip').textContent === r.querySelector('button').dataset.tip); }));
+  ok('…each row\'s sharing menu: Private, Hidden (#806), Campaign only and Public, each with what it means', await p.evaluate(() => { const m = document.querySelector('#mine .vismenu'); if (!m) return false;
+    const rows = [...m.querySelectorAll('.visrow')]; return rows.map(r => r.querySelector('.visname').textContent).join('|') === 'Private|Hidden|Campaign only|Public' && rows.every(r => r.querySelector('button').dataset.tip && r.querySelector('.vistip').textContent === r.querySelector('button').dataset.tip); }));
   ok('every section heading on every tab has an icon', await p.evaluate(() => [...document.querySelectorAll('.htab section > h2, .htab form.card > h2')].every(h => h.querySelector('.emo svg.ic'))));
   await p.click('[data-hometab=account]');
   ok('the Account tab has no theme picker any more', !(await p.$('.htab[data-tab=account] .skinopt')));

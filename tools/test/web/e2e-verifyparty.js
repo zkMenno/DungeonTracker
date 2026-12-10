@@ -12,6 +12,7 @@
 //   6. the DM screen of a running table has no "become the DM of a campaign" card; "Run another campaign" opens it,
 //      "Back to your table" closes it
 //   7. that DM's own sheet never shows a roll a player sent to the DM only (its table feed carries a stub)
+//   8. a Hidden sheet in that campaign (#806) stays out of the DM's home list, though the DM may read it
 // Uses the saved D&D Beyond answers plus one written here (900000097: Kestra's sheet, put in Saltreach Crossing, with
 // the verify code in its Notes when the test says so; removed at the end). Run: bash tools/verify.sh e2e-verifyparty.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), watch = require('./watch'), dmTab = require('./dmtab');
@@ -103,7 +104,7 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
     await h.click('.campcard .claim [data-undo]'); await h.waitForFunction(() => !document.querySelector('.campcard .claim [data-undo]'));
     ok('2. …Undo there: back to Private', (await rec(hom.chars[0])).visibility === 'private');
     { const g = await page(); pages.push(g); await g.goto(B + '/legal.html'); await g.waitForLoadState('load');
-      ok('2. the privacy page says verifying shares the sheet with the campaign', /Verifying a character in a D&D Beyond campaign shares it/.test(await g.textContent('body'))); }
+      ok('2. the privacy page says a verified character in a campaign joins its table and is shared', /joins that campaign.s table here and is shared this way/.test(await g.textContent('body'))); }
 
     // ── 4. the DM screen's entry above the tabs ──
     ok('4. the DM screen button is above the tabs, on the Characters tab too', await h.evaluate(() => { document.querySelector('[data-hometab=chars]').click(); const a = document.querySelector('.dmentry a[href="/dm"]');
@@ -148,6 +149,15 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
     ok('7. …and nothing of the label on the sheet', !/harbourmaster/.test(await s.textContent('body')));
     await a.bringToFront(); await dmTab(a, 'rolls'); await a.waitForFunction(() => /harbourmaster/.test(document.body.textContent), null, { timeout: 15000 }).catch(() => {});
     ok('7. the DM screen does get it in full', /harbourmaster/.test(await a.textContent('body')));
+
+    // ── 8. #806: Hal sets Corwin Hidden. Ann, the DM, may read it, but her home list (other players' sheets) never
+    // carries it: a Hidden sheet is neither shared nor another account's data on her device (spec attack 6)
+    await api('/api/collections/characters/records/' + hal.chars[0].id, { visibility: 'hidden' }, hal.tok, 'PATCH');
+    ok('8. (the DM can read the Hidden sheet)', (await api('/api/collections/characters/records/' + hal.chars[0].id, null, ann.tok)).s === 200);
+    { const hp = await signedIn(ann.email); pages.push(hp);
+      await hp.waitForFunction(() => document.querySelector('#shared[data-ready]'));
+      const ids = await hp.evaluate(() => JSON.parse(localStorage.getItem('sheet-list') || '[]').map(c => c.id));
+      ok('8. the DM\'s home list leaves the Hidden sheet out', ids.includes(ann.chars[0].id) && !ids.includes(hal.chars[0].id), ids); }
 
     // ── the wide screen ──
     const w = await signedIn(ann.email, { width: 1280, height: 800 }); pages.push(w);

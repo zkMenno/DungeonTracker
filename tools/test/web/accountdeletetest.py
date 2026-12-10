@@ -2,7 +2,8 @@
 # player's own delete needed only a token: anyone holding a signed-in phone could delete everything for good.
 # Checks, on the server alone: the delete without a code is refused; a "delete" code mails the account's address and
 # a wrong one is refused; the right one allows exactly one delete, within 10 minutes, of this account only; a code
-# for another purpose doesn't; the superuser still deletes without one; and the account is then really gone.
+# for another purpose doesn't; the superuser still deletes without one; and the account is then really gone. And (#806)
+# a deleted DM's hides become the owner's to undo.
 # Run: python3 tools/test/web/accountdeletetest.py [server URL], or via bash tools/test.sh server (after the mail sink
 # starts). Reads codes from the mail sink file ($MAILSINK, default /tmp/mailsink.txt); needs the test superuser.
 import os, re, sys, time
@@ -73,4 +74,20 @@ check('"No, keep my account": answered', s == 200, [s, d])
 check('…and the delete is refused again', delete(io, to) == 400 and exists(io))
 check('…"keep" needs a signed-in player', req('POST', '/api/account/keep', {})[0] == 401)
 check('the superuser still deletes without a code', delete(io, SU) == 204 and not exists(io))
+
+# A DM who deletes their account leaves the table without a DM (table_utils.js forgetDm), so their hides become the
+# owner's to undo (#806 D6 A; the superuser stands in for the hide route, slice 2)
+import urllib.parse
+from _http import user
+(tp, ip), (tdm, idm) = user('delhid' + t), user('deldm' + t)
+c = req('POST', '/api/collections/characters/records', {'ddb_id': 900000001, 'owner': ip, 'data': {}, 'visibility': 'party'}, tp)[1]
+req('PATCH', '/api/collections/characters/records/' + c['id'], {'verified': True}, SU)
+T = req('GET', '/api/collections/tables/records?filter=' + urllib.parse.quote("kind='campaign' && campaign='%s'" % c.get('campaign')), tok=SU)[1]['items'][0]['id']
+req('PATCH', '/api/collections/tables/records/' + T, {'dm': idm}, SU)
+req('PATCH', '/api/collections/characters/records/' + c['id'], {'visibility': 'hidden', 'hidden_by': 'dm'}, SU)
+s, _ = req('PATCH', '/api/collections/characters/records/' + c['id'], {'visibility': 'party'}, tp)
+check('(set-up) the DM hid a character: its owner can\'t share it again', s == 400, s)
+check('the DM\'s account is deleted', delete(idm, SU) == 204 and not exists(idm))
+s, v = req('PATCH', '/api/collections/characters/records/' + c['id'], {'visibility': 'party'}, tp)
+check('…now the owner may share it again (no DM at the table)', s == 200 and v.get('visibility') == 'party' and v.get('hidden_by') == '', [s, v])
 sys.exit(0 if all_ok() else 1)

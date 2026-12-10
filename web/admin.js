@@ -225,7 +225,7 @@
       box.innerHTML = columns('signups', '{{admin.panel.chartSignups}}', (d, v) => '{{plain:admin.panel.tipSignups day=' + d + ' n=' + v + '}}', c.signups)
         + columns('characters', '{{admin.panel.chartCharacters}}', (d, v) => '{{plain:admin.panel.tipCharacters day=' + d + ' n=' + v + '}}', c.characters)
         + hbars('ways', '{{admin.panel.chartWays}}', [['{{admin.panel.waysPassword}}', c.ways.password]].concat(Object.entries(window.SIGNIN_NAMES || {}).map(([k, name]) => [name, c.ways[k] || 0])))
-        + hbars('sharing', '{{admin.panel.chartSharing}}', [['{{admin.panel.sharePrivate}}', c.sharing.private], ['{{admin.panel.shareParty}}', c.sharing.party], ['{{admin.panel.sharePublic}}', c.sharing.public]]);
+        + hbars('sharing', '{{admin.panel.chartSharing}}', [['{{admin.panel.sharePrivate}}', c.sharing.private], ['{{admin.panel.shareHidden}}', c.sharing.hidden || 0], ['{{admin.panel.shareParty}}', c.sharing.party], ['{{admin.panel.sharePublic}}', c.sharing.public]]);
       // hover or tap a day: its count, above the column
       box.querySelectorAll('.admchart svg').forEach(svg => { const tipEl = svg.parentElement.querySelector('.admtip');
         const show = ev => { const r = ev.target.closest && ev.target.closest('.admhit'); if (!r) { tipEl.hidden = true; return; }
@@ -419,7 +419,7 @@
     // last active: "today" / "yesterday" (by this computer's calendar), else the day as above
     const ago = iso => { const d = new Date(String(iso).replace(' ', 'T')), t = new Date(); t.setHours(0, 0, 0, 0);
       return d >= t ? '{{plain:admin.players.today}}' : d >= t - 864e5 ? '{{plain:admin.players.yesterday}}' : day(iso); };
-    const SHARE = { private: '{{admin.players.private}}', party: '{{admin.players.party}}', public: '{{admin.players.everyone}}' };
+    const SHARE = { private: '{{admin.players.private}}', hidden: '{{admin.players.hidden}}', party: '{{admin.players.party}}', public: '{{admin.players.everyone}}' };
     // one player: facts, characters and what can be done for them
     async function detail(id){
       uerr(''); const box = el.querySelector('#admusers'); if (!box) return;
@@ -442,7 +442,7 @@
           + fact('{{admin.players.joined}}', esc(day(u.created))) + fact('{{admin.players.signsInWith}}', ways) + fact('{{admin.players.recentSignins}}', signins)
           + fact('{{admin.players.storageUsed}}', esc('{{plain:admin.players.storageOf used=' + mbOf(st.used) + ' quota=' + mbOf(st.quota) + '}}')) + '</dl>')
         + sec('🎲', u.characters.length === 1 ? '{{admin.players.oneCharacter}}' : '{{admin.players.characters n=' + u.characters.length + '}}',
-          u.characters.length ? '<ul class="admchars">' + u.characters.map(c => '<li><b>' + esc(c.name || '–') + '</b><span class="small muted">' + SHARE[c.visibility || 'private']
+          u.characters.length ? '<ul class="admchars">' + u.characters.map(c => '<li><b>' + esc(c.name || '–') + '</b><span class="small muted">' + (SHARE[c.visibility] || SHARE.private)
             + (c.verified ? ', {{admin.players.verifiedOwner}}' : '') + ', ' + esc(day(c.updated)) + '</span></li>').join('') + '</ul>' : '<p class="small muted">{{admin.players.noCharacters}}</p>')
         + sec('🛟', '{{admin.players.secAssist}}', '<p class="small muted">{{admin.players.helpTip}}</p>'
           + act('limits', '{{admin.players.letANewCode}}', '{{admin.players.letANewCodeWhy}}')
@@ -502,7 +502,7 @@
       if (!ddb) { box.innerHTML = ''; err('{{plain:server.admin.badDdb}}'); return; }
       let d; try { d = await api('/api/admin/characters?ddb=' + encodeURIComponent(ddb)); } catch (e) { err((e && e.message) || '{{admin.players.couldnTLoad}}'); return; }
       box.innerHTML = d.items.length ? '<ul class="admchars admcopies">' + d.items.map(c => '<li class="admact"><div><b>' + esc(c.name || '–') + '</b><span class="small muted">'
-          + '{{admin.copies.addedBy name=' + esc(c.owner || '–') + '}}, ' + SHARE[c.visibility] + (c.verified ? ', {{admin.players.verifiedOwner}}' : '') + ', ' + esc(day(c.updated)) + '</span></div>'
+          + '{{admin.copies.addedBy name=' + esc(c.owner || '–') + '}}, ' + (SHARE[c.visibility] || SHARE.private) + (c.verified ? ', {{admin.players.verifiedOwner}}' : '') + ', ' + esc(day(c.updated)) + '</span></div>'
           + (c.visibility !== 'private' && !c.verified ? '<div class="row"><button class="btn" type="button" data-unshare="' + esc(c.id) + '" data-nm="' + esc(c.owner || '') + '">{{admin.copies.makePrivate}}</button></div>' : '') + '</li>').join('') + '</ul>'
         : '<p class="muted">{{admin.copies.none}}</p>';
       box.querySelectorAll('[data-unshare]').forEach(b => b.onclick = async () => {
