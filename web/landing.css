@@ -28,6 +28,8 @@
 .cta-row{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;margin-bottom:10px}
 @media (max-width:520px){
 .cta-row{flex-direction:column;align-items:stretch;gap:8px;text-align:center}
+/* the try link lines up left with the proof line under it (Menno, 10 Dec: centred it looked adrift) */
+.cta-row .herotry{text-align:left}
 }
 /* the proof line under the gold button (facts only), and the promise under every gold button (.risk) */
 .proof{margin:0;color:color-mix(in srgb,var(--muted) 80%,var(--ink));font-size:.875rem;line-height:1.45;max-width:680px;text-wrap:balance}
@@ -296,11 +298,12 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 }
 }
 /* ── How it works: the video beside the steps, step I as a checklist, hover lift ───────────────────────── */
-/* the video + Artificer bottom-align with the CTA button on desktop while keeping the heading 24 px above the steps; mobile stacks heading → video → steps */
+/* the video + Artificer bottom-align with the CTA button on desktop while keeping the heading 24 px above the steps; mobile stacks video → heading → steps, the heading just above the steps (Menno, 10 Dec) */
 .howgrid{display:grid;grid-template-columns:300px 1fr;gap:0 40px;margin:0 0 24px;align-items:center}
 @media (max-width:860px){
 .howgrid{grid-template-columns:1fr;gap:24px}
-.howgrid > h2{margin:0}
+.howgrid > h2{margin:0;order:1}
+.howgrid > .howside{order:2}
 }
 @media (min-width:861px){
 .howgrid{grid-template-columns:320px 1fr;grid-template-rows:1fr auto;gap:0 48px;align-items:end}
