@@ -55,8 +55,14 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
   // a map as drawn: its world place and size (the DM's img: translate(x, y), width = w × scale)
   const geo = (p, id) => p.evaluate(id => { const i = document.querySelector('#bmaps img[data-id="' + id + '"]'); if (!i) return null;
     const m = (i.style.transform || '').match(/translate\(([-\d.e]+)px,\s*([-\d.e]+)px\)/); return m ? { x: +m[1], y: +m[2], w: parseFloat(i.style.width), h: parseFloat(i.style.height), op: +getComputedStyle(i).opacity, cls: i.className } : null; }, id);
-  const addMap = async (name, buf) => { const before = await ids(); await db.setInputFiles('#bfile', { name, mimeType: 'image/png', buffer: buf });
+  // #816: wait for the add itself to finish (its toast turns to "Map added" after the view moves to the new map, web/board.js
+  // upload), not only for the img: under load the realtime re-read painted the img first and checks ran before the move
+  const addMap = async (name, buf) => { const before = await ids();
+    await db.evaluate(() => document.querySelectorAll('#btoasts .btoast').forEach(e => { e.dataset.seen = '1'; }));
+    await db.setInputFiles('#bfile', { name, mimeType: 'image/png', buffer: buf });
     await watch.until(db, n => document.querySelectorAll('#bmaps img').length > n, before.length, 30000);
+    if (!(await watch.until(db, () => [...document.querySelectorAll('#btoasts .btoast:not([data-seen])')].some(e => /Map added/.test(e.textContent)), null, 30000)))
+      console.log('  (' + name + ': no "Map added" within 30 s; toasts ' + JSON.stringify(await db.evaluate(() => [...document.querySelectorAll('#btoasts .btoast')].map(e => e.textContent))) + ')');
     return (await ids()).find(id => !before.includes(id)); };
 
   // ── #690 Line up a map ──

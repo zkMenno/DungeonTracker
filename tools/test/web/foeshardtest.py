@@ -36,7 +36,9 @@ req('POST','/api/tables/delete',{'table':RT},tr)
 
 # ── 2 and 3. A DM seat changing hands on a campaign table ──────────────────────
 CAMP = 'https://www.dndbeyond.com/campaigns/900200001'
-camp = lambda: req('GET','/api/collections/tables/records'+q("campaign='900200001'"),tok=SU)[1].get('items',[])
+# #814: the campaign table itself (kind 'campaign', as /api/dm/* picks it: table_utils dmTable). Code tables can carry the
+# campaign too; when one came first, the code went onto a claim for the wrong table and A never became the DM.
+camp = lambda: req('GET','/api/collections/tables/records'+q("kind='campaign' && campaign='900200001'"),tok=SU)[1].get('items',[])
 if not camp():   # run on its own: seat a verified Pip (900000002, in the campaign) so the campaign table exists
     (tp,ip) = user('fhp')
     pip = req('POST','/api/collections/characters/records',{'ddb_id':900000002,'owner':ip,'data':{'id':900000002},'visibility':'private'},tp)[1]
