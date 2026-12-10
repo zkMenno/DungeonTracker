@@ -51,6 +51,9 @@ try:
     # nothing due yet: a run reads nobody
     run(); time.sleep(4); s,x = req('GET','/api/collections/characters/records/'+mara['id'],tok=SU); check('a fresh character is left alone by the run', s==200 and x['campaign']==str(CAMP))
     req('PATCH','/api/collections/tables/records/'+T.get('id',''),{'dm':i3,'dm_ddb_user':DMU,'dm_checked':ago(15)},SU)
+    # #806 D10: the DM hides Mara (POST /api/tables/hide); losing the campaign ends that hide
+    s,_ = req('POST','/api/tables/hide',{'table':T.get('id',''),'character':mara['id'],'hidden':True},t3)
+    x = req('GET','/api/collections/characters/records/'+mara['id'],tok=SU)[1]; check('(#806) the DM hides Mara', s==200 and x.get('visibility')=='hidden' and x.get('hidden_by')=='dm', [s, x.get('visibility')])
     # 15 days on: Mara left the campaign on D&D Beyond, Tobin didn't, Wisp's sheet went private (no answer)
     for c in (mara,tobin): req('PATCH','/api/collections/characters/records/'+c['id'],{'checked':ago(15)},SU)
     req('PATCH','/api/collections/characters/records/'+wisp['id'],{'checked':ago(20)},SU)
@@ -59,6 +62,7 @@ try:
     until(lambda: req('GET','/api/collections/tables/records/'+T.get('id',''),tok=SU)[1].get('dm_checked','')[:10]==ago(0)[:10], 60)   # the DMs come last
     s,x = req('GET','/api/collections/characters/records/'+mara['id'],tok=SU); check('Mara\'s campaign now follows D&D Beyond (none)', x.get('campaign')=='', x.get('campaign'))
     s,x = req('GET','/api/collections/characters/records/'+tobin['id'],tok=t1); check('…so Mara can\'t read Tobin\'s party sheet any more', s==404)
+    s,x = req('GET','/api/collections/characters/records/'+mara['id'],tok=SU); check('(#806 D10) …and the DM\'s hide ended with the campaign: Private, nobody\'s hide', x.get('visibility')=='private' and x.get('hidden_by')=='', [x.get('visibility'), x.get('hidden_by')])
     s,l = req('GET','/api/collections/notes/records?filter='+urllib.parse.quote("scope='party' && campaign='%d'" % CAMP),tok=t1); check('…nor the party log', s==200 and l['items']==[])
     s,x = req('GET','/api/tables?character='+mara['id'],tok=t1); check('…and she is at no campaign table', s==200 and not any(t['id']==T.get('id') for t in x.get('tables',[])), x)
     s,x = req('GET','/api/collections/characters/records/'+tobin['id'],tok=SU); check('Tobin, unchanged, is read again (clock restarted)', x.get('campaign')==str(CAMP) and x.get('checked','')[:10]==ago(0)[:10], x.get('checked'))

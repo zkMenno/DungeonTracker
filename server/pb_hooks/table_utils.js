@@ -536,6 +536,7 @@ module.exports.seat = function seat(t, ch, app) {
   if (app.countRecords("memberships", $dbx.hashExp({ table: t.id })) >= module.exports.TABLE_MAX) return false;
   const m = new Record(app.findCollectionByNameOrId("memberships"));
   m.set("table", t.id); m.set("character", ch.id); m.set("user", ch.getString("owner")); m.set("name", ch.getString("name"));
+  m.set("hidden", ch.getString("visibility") === "hidden");   // a Hidden character's seat is hidden from the other players (#806)
   try { app.save(m); return true; }
   catch (_) { try { app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: t.id, c: ch.id }); return true; } catch (_) { return false; } }   // seated by a save at the same moment, or not at all
 };
@@ -889,7 +890,7 @@ module.exports.STORE_SWEEP = [
   ...["roll-rl", "roll-tbl", "dm-rl", "join-rl", "turns-rl", "foes-rl", "save-rl", "land-rl", "board-rl", "board-pic",
     "board-link-make"].map(p => [p + ":", swList(SW_H)]),
   ["make-rl:", swList(24 * SW_H)], ["note-day:", swList(24 * SW_H)], ["su-mail:", swList(24 * SW_H)], ["mail-newday", swList(24 * SW_H)],
-  ...["blink", "blink-wait", "board-ask", "codm-rl", "journal-rl"].map(p => [p + ":", swList(15 * SW_M)]),   // the board's 10-minute ones
+  ...["blink", "blink-wait", "board-ask", "codm-rl", "journal-rl", "hide-rl"].map(p => [p + ":", swList(15 * SW_M)]),   // the board's 10-minute ones
   ["char-new:", swList(10 * SW_M)], ["ddb-rl:", swList(10 * SW_M)], ["note-rl:", swList(SW_M)], ["note-site", swList(SW_H)],
   ["mail-to:", swList(SW_H)], ["mail-new", swList(SW_H)],                    // mail_utils.js allowMail
   ["otp-try:", swPart(1, 15 * SW_M)], ["pw-try:", swPart(1, 15 * SW_M)],     // a code lives 10 minutes; password tries 15

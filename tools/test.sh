@@ -305,6 +305,8 @@ elif [ -x "$PB_BIN" ]; then
   # #806 slice 1: Hidden sharing and auto-join with auto Campaign only
   t hiddentest "Hidden sharing (server: owner and campaign DM only, not the party, co-DM, tablet or a stranger; DM hides stick; #806)" python3 tools/test/web/hiddentest.py "$B"
   t autojointest "auto-join (server: a verified character whose campaign changes is seated and shared Campaign only unless its owner chose; unverified gets nothing; #806)" python3 tools/test/web/autojointest.py "$B"
+  # #806 slice 2: the DM's Hide and Hidden seats at the table
+  t tablehidetest "the DM's Hide (server: DM or seated co-DM of that campaign only, not Private, sticks against the owner's saves, Hidden seats out of the other players' table lists; #806)" python3 tools/test/web/tablehidetest.py "$B"
   t deletetest "account delete (server: a DM and table maker leaves nothing behind; the other player's table still works)" python3 tools/test/web/deletetest.py "$B"
   t ownfontstest "own fonts and three.js (nothing from Google Fonts or cdnjs, #381)" python3 tools/test/web/ownfontstest.py "$B"
   t sweeptest "sweep #70 gaps (server: parallel code requests, outside-login fields, feedback rules, markup in notes)" python3 tools/test/web/sweeptest.py "$B"
