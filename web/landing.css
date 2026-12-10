@@ -39,17 +39,20 @@
 .quicklink label{font-weight:600;margin:0 0 8px;display:block}
 .ql-row{display:flex;gap:8px} .ql-row input{flex:1;min-width:0}
 .ql-msg{margin:4px 0 0;color:var(--hp)} .ql-msg:empty{display:none}
-/* the read-only note under the link box: book icon centred beside the inline note, matching the hero's smaller note size */
+/* the read-only note under the link box, in the hero's smaller note size */
 .ql-note{margin:10px 0 0;color:var(--muted);font-size:.875rem;line-height:1.45}
-.hero-art{display:flex;justify-content:center;align-items:flex-end;min-height:540px;padding:32px 0 0}
+.hero-art{--pw:min(306px,34vh);--pm:92px;--pg:-.09;display:flex;justify-content:center;align-items:flex-end;min-height:540px;padding:32px 0 0}
 /* the clip is a full iPhone screen (9:19.5, 9 Dec): on a short laptop screen the phone narrows so it stays in view */
-.hero-art .phone{z-index:2;transform:rotate(3deg);--rot:3deg;width:min(306px,34vh);margin-left:92px;padding:6px;border-radius:36px;background:#192431;border:2px solid color-mix(in srgb,var(--brass) 52%,transparent);
+.hero-art .phone{z-index:2;transform:rotate(3deg);--rot:3deg;width:var(--pw);margin-left:var(--pm);padding:6px;border-radius:36px;background:#192431;border:2px solid color-mix(in srgb,var(--brass) 52%,transparent);
   box-shadow:0 28px 65px rgba(0,0,0,.62),inset 0 1px 0 rgba(248,222,152,.3)}
 .hero-art .phone video{border-radius:30px}
-.hero-pc{position:absolute;bottom:-6px;height:clamp(270px,28vw,360px);width:auto;max-width:none;pointer-events:none;z-index:1;
+.hero-pc{position:absolute;bottom:-6px;height:calc(var(--pw) * 1.25);width:auto;max-width:none;pointer-events:none;z-index:1;
   -webkit-mask-image:linear-gradient(#000 76%,transparent 100%);mask-image:linear-gradient(#000 76%,transparent 100%);
   filter:drop-shadow(0 14px 28px rgba(0,0,0,.55))}
-.hero-pc-l{right:calc(50% + 36px)}
+/* the ranger is sized and placed from the phone's width (--pw) and left margin (--pm), so he keeps the Figma spot at every
+   size (Menno, 10 Dec 21:39): on wide screens a small gap left of the phone (--pg -0.09 × the phone's width), on phones
+   just touching it (+0.044) and running off the left edge (that cut is fine, Menno). The phone box is --pw + 16 px. */
+.hero-pc-l{right:calc(50% - var(--pm) / 2 + (var(--pw) + 16px) / 2 - var(--pg) * var(--pw))}
 .d20-big{position:absolute;width:360px;height:360px;top:4%;left:50%;transform:translateX(-50%) rotate(-12deg);color:var(--brass);opacity:.16}
 .steps .substeps{margin:4px 0 8px;padding-left:1.2em;line-height:1.55}
 .steps .substeps li::marker{color:var(--brass)}
@@ -61,20 +64,15 @@
 .rule-trust{margin:64px auto 32px}
 @media (max-width:860px){
 .hero{grid-template-columns:1fr;gap:8px}
-.hero-art{min-height:0;width:100%;overflow:hidden;order:-1;margin:0 auto 4px;padding:12px 0 10px}
-.hero-art .phone{width:min(260px,34vh);margin-left:64px}
-.hero-pc{height:224px}
-.hero-pc-l{right:calc(50% + 36px)}
+.hero-art{--pw:min(260px,34vh);--pm:64px;--pg:.044;min-height:0;width:100%;overflow:hidden;order:-1;margin:0 auto 4px;padding:12px 0 10px}
 .d20-big{width:240px;height:240px}
 }
 @media (max-width:520px){
 .ql-row{flex-direction:column}
 .hero-text .eyebrow{margin-bottom:24px}
 .hero-text .perks{margin-bottom:32px}
-.hero-art{order:0;margin:16px auto 0}
-.hero-art .phone{width:min(230px,64vw,34vh);margin-left:52px}
-.hero-pc{height:215px}
-.hero-pc-l{right:calc(50% + 26px)}
+.hero-art{--pw:min(230px,64vw,34vh);--pm:0px;order:0;margin:16px auto 0;justify-content:flex-end}
+.hero-pc-l{right:calc(var(--pw) + 16px - var(--pg) * var(--pw))}   /* (phones: the phone sits on the right edge, as drawn) */
 }
 /* the perks list with d20 bullets, Get started "or" Log in */
 .perks{list-style:none;padding:0;margin:0 0 48px;display:grid;gap:8px;max-width:34em;font-size:1.125rem;line-height:1.45}

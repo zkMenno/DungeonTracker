@@ -638,9 +638,6 @@ body.front .foot{padding-bottom:96px}
 .trycard:hover{transform:none}
 }
 }
-/* ── Big sentence: the page's promise on its own band (src/landing.html .tagline) ──────────────────────── */
-/* a gold line above and below the band (the FAQ opens with the same line) */
-
 /* ── Questions: folding rows near the bottom of the front page (src/landing.html .faq) ───────────────────── */
 /* each question a card with a chevron that turns on opening; the answer in the body font under it. The row is the
    card's full width, so its focus ring and the card share the same corners (16 px, no gap between them). */
