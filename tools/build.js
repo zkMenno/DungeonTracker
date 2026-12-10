@@ -113,6 +113,9 @@ for (const f of fs.readdirSync(path.join(__dirname,'..','web'))) if (/\.js$|\.we
   fs.mkdirSync(out+'/lint', { recursive: true }); fs.writeFileSync(out+'/lint/dm-foes.js', joined);
   const left = fs.readdirSync(path.join(__dirname,'..','web')).filter(f => /^dm-foes-.*\.js$/.test(f) && !PARTS.includes(f));
   if (left.length) throw new Error('web/' + left.join(', ') + ': a dm-foes part tools/build.js doesn\'t join (add it to PARTS)'); }
+// /acct-prefs.js (the account's settings, #699; the DM screen loads it): with the server's own rules (prefs_utils.js as
+// PU) inside its own function, so PU stays out of the page's scope
+fs.writeFileSync(out+'/web/acct-prefs.js', '(() => {\n' + shared('server/pb_hooks/prefs_utils.js', 'PU') + '\n' + fs.readFileSync(out+'/web/acct-prefs.js', 'utf8') + '\n})();\n');
 // Icons (tools/gen-icons.py): the sprite next to the pages, and the emoji → icon map stamped into icons.js
 fs.copyFileSync(path.join(__dirname,'..','src','icons.svg'), out+'/web/icons.svg');
 fs.writeFileSync(out+'/web/icons.js', fs.readFileSync(out+'/web/icons.js','utf8').replace('/*__ICON_MAP__*/{}', fs.readFileSync(path.join(__dirname,'..','src','icons.json'),'utf8').trim()));
@@ -321,7 +324,7 @@ framePage('help.html', { title: 'common.pages.help', head: { url: '/help', desc:
 // /dm (src/dm.html + web/dm.js, shared rolling 1c): the same frame as Privacy & terms. Signed-in only (dm.js
 // sends anyone else to sign in); not indexed.
 framePage('dm.html', { title: 'home.dm.title', head: { url: '/dm' }, css: ['dm.css', 'board-roles.css'], src: 'src/dm.html',
-  scripts: '<script src="/pocketbase.umd.js"></script>\n<script src="/foe-icons.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm-campimg.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n' });
+  scripts: '<script src="/pocketbase.umd.js"></script>\n<script src="/foe-icons.js"></script>\n<script src="/acct-prefs.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm-campimg.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n' });
 // ── Web app: joining a table by its Join QR or code (#287) ─────────────────────────────────────────────────
 // /map, /map?code=<code> and /map/<code> (server/pocketbase-main.go serves this page there): one box for the table
 // code, then the character picker (web/map.js; texts: src/text/server.json → join.*). Signed out it goes through the

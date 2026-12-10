@@ -31,6 +31,8 @@ func TestRealtimeTopics(t *testing.T) {
 		"dt/handouts/" + id: {false, true}, "dt/handouts/*": {false, false}, "board_handouts/*": {false, false}, "dm_journal/*": {false, false},
 		// cards (#697): a board's ping topic, never the collection itself
 		"dt/cards/" + id: {false, true}, "dt/cards/*": {false, false}, "board_cards/*": {false, false},
+		// a player's settings (#699): the account's own ping topic (the list rule then lets only the owner in), never the collection
+		"dt/prefs/" + id: {false, true}, "dt/prefs/*": {false, false}, "dt/prefs/x": {false, false}, "user_prefs/*": {false, false}, "user_prefs/" + id: {false, false},
 	} {
 		if got := [2]bool{topicAllowed(topic, false), topicAllowed(topic, true)}; got != want {
 			t.Errorf("%q: allowed (signed out, signed in) = %v, want %v", topic, got, want)
@@ -50,7 +52,7 @@ func TestRealtimeGuestTopics(t *testing.T) {
 	id := "abcdefghij12345"
 	for topic, want := range map[string]bool{
 		"boards/" + id: true, "roll_feeds/" + id: true, "tables/" + id: true, "dt/draw/" + id: true, "dt/handouts/" + id: true, "dt/cards/" + id: true,
-		"play/" + id: false, "foe_fights/" + id: false, "dt/notes/" + id: false, "dt/foes/" + id: false, "dt/party/900200001": false, "boards/*": false,
+		"play/" + id: false, "foe_fights/" + id: false, "dt/notes/" + id: false, "dt/foes/" + id: false, "dt/prefs/" + id: false, "dt/party/900200001": false, "boards/*": false,
 	} {
 		if got := guestTopic.MatchString(topic); got != want {
 			t.Errorf("%q: a board screen may listen = %v, want %v", topic, got, want)
