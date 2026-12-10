@@ -873,8 +873,8 @@ const dataCard = () => `<section class="card">${secH('🗄️', '{{home.data.you
 // characters (with their own pictures, if any), their trackers, the notes you wrote (own and party log), your seats
 // at tables and the tables you run or made, your DM enemies and fights, the feedback you sent (with its screenshots,
 // #381), the DM's journal, saved scenes, stickers, handouts and board maps with their pictures at full size (#396), the
-// outside sign-ins linked to the account (service and its account number),
-// and your recent sign-ins (time and method, the last 90 days). The Privacy page and the Your data tab promise
+// outside sign-ins linked to the account (service and its account number), your settings (#699: look, dice, sounds,
+// card order, DM Tools switches; the user_prefs record, with when each was changed) and your recent sign-ins (time and method, the last 90 days). The Privacy page and the Your data tab promise
 // "everything" (#84): tools/test/web/e2e-export.js holds this list to it.
 async function exportData() {
   // own: every request of the export stands on its own (requestKey null). The SDK otherwise cancels a request when
@@ -883,7 +883,7 @@ async function exportData() {
   const me = pb.authStore.record, mine = { m: me.id }, own = { requestKey: null };
   msg('{{plain:home.data.collectingYourData}}');
   try {
-    const [account, characters, trackers, notes, signins, tableSeats, tables, enemyTypes, fights, linked, feedback, enemyPictures, dm, patreon] = await Promise.all([
+    const [account, characters, trackers, notes, signins, tableSeats, tables, enemyTypes, fights, linked, feedback, enemyPictures, dm, patreon, prefs] = await Promise.all([
       pb.collection('users').getOne(me.id, own),
       pb.collection('characters').getFullList({ filter: pb.filter('owner = {:m}', mine), requestKey: null }),
       pb.collection('play').getFullList({ filter: pb.filter('character.owner = {:m}', mine), requestKey: null }),
@@ -898,6 +898,7 @@ async function exportData() {
       pb.collection('foe_pics').getFullList({ filter: pb.filter('owner = {:m}', mine), requestKey: null }),   // the DM's enemy token pictures (#278)
       pb.send('/api/account/dm-data', own),   // the DM journal, scenes, stickers, handouts, board maps (#396) and campaign pictures (#536; server/account_export.go)
       pb.send('/api/patreon/me', own).catch(() => null),   // the Patreon link, when there is one (#647; null while Patreon isn't set up)
+      pb.collection('user_prefs').getFullList({ filter: pb.filter('owner = {:m}', mine), requestKey: null }),   // the account's settings (#699; owner-only rules)
     ]);
     // own pictures (#83) go in too, as data: addresses (portraitPicture), so the file holds everything we keep
     const withPics = characters.some(c => c.portrait) || enemyPictures.length ? await pb.files.getToken(own) : '';
@@ -953,6 +954,7 @@ async function exportData() {
     const data = { exported: new Date().toISOString(), account: { email: account.email, username: account.username, verified: account.verified, created: account.created, units: account.units || '' },
       linkedSignIns: linked, characters, trackers, notes, tableSeats, tables, enemyTypes, enemyPictures, fights, feedback, signins,
       dmJournal: dm.journal, boardScenes: dm.scenes, boardStickers: dm.stickers, boardHandouts: dm.handouts, boardMaps: dm.maps, campaignPictures: dm.campaignPics || [], itemPictures: dm.itemPics || [], npcs: dm.npcs || [], cards: dm.cards || [],
+      settings: prefs[0] ? { values: (prefs[0].data || {}).p || {}, changed: (prefs[0].data || {}).at || {}, updated: prefs[0].updated } : null,
       patreon: patreon && patreon.linked ? { patreonUserId: patreon.patreonId, tier: patreon.tier, active: patreon.active, checked: patreon.checked } : null };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
