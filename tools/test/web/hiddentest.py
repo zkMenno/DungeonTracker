@@ -94,7 +94,7 @@ try:
     for c in ('characters', 'play', 'notes', 'item_pics'):
         d = req('GET', '/api/collections/' + c, tok=SU)[1]
         for k in ('listRule', 'viewRule'):
-            if '!= "private"' in (d.get(k) or '') or 'visibility = "party" || ' not in (d.get(k) or ''): left[c + '.' + k] = d[k][:160]
+            if '!= "private"' in (d.get(k) or '') or 'visibility = "public" || ' not in (d.get(k) or ''): left[c + '.' + k] = d[k][:160]
     check('characters, play, notes and item_pics: the party clause names Campaign only and Public, never "not private"', not left, left)
 
     # ── writes ────────────────────────────────────────────────────────────────

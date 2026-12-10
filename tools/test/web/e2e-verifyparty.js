@@ -104,7 +104,7 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
     await h.click('.campcard .claim [data-undo]'); await h.waitForFunction(() => !document.querySelector('.campcard .claim [data-undo]'));
     ok('2. …Undo there: back to Private', (await rec(hom.chars[0])).visibility === 'private');
     { const g = await page(); pages.push(g); await g.goto(B + '/legal.html'); await g.waitForLoadState('load');
-      ok('2. the privacy page says verifying shares the sheet with the campaign', /Verifying a character in a D&D Beyond campaign shares it/.test(await g.textContent('body'))); }
+      ok('2. the privacy page says a verified character in a campaign joins its table and is shared', /joins that campaign.s table here and is shared this way/.test(await g.textContent('body'))); }
 
     // ── 4. the DM screen's entry above the tabs ──
     ok('4. the DM screen button is above the tabs, on the Characters tab too', await h.evaluate(() => { document.querySelector('[data-hometab=chars]').click(); const a = document.querySelector('.dmentry a[href="/dm"]');

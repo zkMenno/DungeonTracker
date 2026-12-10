@@ -704,7 +704,7 @@
     "ovRolls": "Last rolls",
     "allRolls": "All rolls",
     "seatedTitle": "At the table",
-    "hideText": "Hide keeps a seated character out of the other players’ sight: their lists, the board and the turn order. Its player and the DM still see it.",
+    "hideText": "Hide keeps a seated character out of the other players’ sight: their lists, the board and, from the next turn, the turn order. Its player and the DM still see it.",
     "hide": "Hide",
     "unhide": "Unhide",
     "seatHidden": "Hidden",
