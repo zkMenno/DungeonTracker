@@ -430,7 +430,8 @@
   // closes it, and tapping a set or Roll again replaces it with a new throw.
   let card = null;
   const wide = matchMedia('(min-width: 1000px)');   // the same width as the .tray > .diceresult rules in web/home.css
-  // the result card for dice ([{s, v}]): built, shown and focused (without scrolling) so Enter rolls again
+  // the result card for dice ([{s, v}]): built, shown and focused (without scrolling); from the keyboard Roll again
+  // takes focus, so Enter rolls again
   const openCard = dice => {
     closeCard(true); away(true);
     const s = D.sets[cur], total = dice.reduce((a, d) => a + d.v, 0), d20 = dice.find(d => d.s === 20);
@@ -447,8 +448,13 @@
       + '<p class="rnote">{{landing.tray.likeTheDiceEvery}}</p>'
       + '<div class="rbtns"><button type="button" class="btn small again">{{landing.tray.rollAgain}}</button></div>';
     (wide.matches ? tray : document.body).appendChild(card);
-    try { card.querySelector('.again').focus({ preventScroll: true }); } catch (_) {}
+    // after a tap or click the card itself takes focus (a screen reader still lands in it), not Roll again: some
+    // browsers drew its focus ring, which looked like a stray second border (Menno, 10 Dec)
+    try { (byPointer ? card : card.querySelector('.again')).focus({ preventScroll: true }); } catch (_) {}
   };
+  let byPointer = false;   // was the last input a tap or click (not a key)?
+  document.addEventListener('pointerdown', () => { byPointer = true; }, true);
+  document.addEventListener('keydown', () => { byPointer = false; }, true);
   // Removes the result card, if any; focus inside it goes back to the chosen set. Unless keep (a new throw is
   // starting), three fresh dice lie waiting in the tray again.
   const closeCard = keep => {
