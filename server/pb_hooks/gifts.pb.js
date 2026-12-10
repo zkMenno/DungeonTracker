@@ -125,8 +125,9 @@ routerAdd("POST", "/api/gifts/take", (e) => {
 }, $apis.requireAuth("users"));
 
 // accept: a gift by its receiver, a take request (Give) by the item's owner. Both sides are checked again; a pending
-// row whose sides left the campaign goes (404). A gift the giver used up meanwhile goes (400); a Give of an item that a
-// sync removed goes (400). Accepting counts toward the receiver's 50 added items.
+// row whose sides left the campaign goes (404). A gift the giver used up meanwhile goes (400), one partly used up is
+// accepted with what is left (its qty stored lower); a Give of an item that a sync removed goes (400), of fewer than
+// asked hands over what is left. Accepting counts toward the receiver's 50 added items.
 routerAdd("POST", "/api/gifts/{id}/accept", (e) => {
   const G = require(`${__hooks}/gifts_utils.js`), me = e.auth.id, id = e.request.pathValue("id");
   if (!require(`${__hooks}/table_utils.js`).allowSave("gifts", me)) throw new TooManyRequestsError("{{plain:server.gift.slowDown}}");
@@ -141,10 +142,20 @@ routerAdd("POST", "/api/gifts/{id}/accept", (e) => {
     const rows = tx.findRecordsByFilter("item_gifts", "from = {:f} && src = {:s}", "", 0, 0, { f: r.getString("from"), s: r.getString("src") }).map(G.plainRow);
     if (ask) {
       // Give: the owner's consent; what is left is checked now (a pending ask took nothing off)
+      // none left: the request goes; fewer than asked: Give hands over what is left
       const left = it ? G.giftsLeft(rows, it.qty).left - it.lost : 0;
-      if (left < r.getInt("qty")) { if (left <= 0) tx.delete(r); no = "youNoLonger"; return; }   // none left: the request goes
+      if (left <= 0) { tx.delete(r); no = "youNoLonger"; return; }
+      if (left < r.getInt("qty")) r.set("qty", left);
       r.set("fromBase", it.qty);
     } else if (!it || !(G.giftsLeft(rows, it.qty).rows[r.id] > 0)) { name = r.getString("fromName"); tx.delete(r); no = "noLonger"; return; }
+    else {
+      // partly used up since it was given: only what is left goes (the other rows' fromBase follow, gifts_utils shrinkTo)
+      const sh2 = G.shrinkTo(rows, r.id, it.qty);
+      if (sh2) {
+        r.set("qty", sh2.qty);
+        for (const k in sh2.bases) { if (k === r.id) { r.set("fromBase", sh2.bases[k]); continue; } const o = tx.findRecordById("item_gifts", k); o.set("fromBase", sh2.bases[k]); tx.save(o); }
+      }
+    }
     let st = {}; try { st = JSON.parse(tx.findFirstRecordByFilter("play", "character = {:c}", { c: r.getString("to") }).getString("state") || "{}") || {}; } catch (_) {}
     const addm = st.addm && typeof st.addm === "object" && !Array.isArray(st.addm) ? st.addm : {};
     if (Object.keys(addm).filter(k => addm[k] && typeof addm[k] === "object" && !("gone" in addm[k])).length >= G.MAX.added) { no = "added"; return; }
