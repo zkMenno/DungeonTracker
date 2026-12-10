@@ -34,7 +34,7 @@
 //      campaign table its party log, where the DM pins or corrects an entry.
 //   9. 🖼️ Campaign picture (#536, web/dm-campimg.js): the table's banner over the header, put up, replaced or removed
 //      by the DM or co-DM on the Settings (co-DM: Table) tab.
-//  10. 🎭 NPCs (#694, web/dm-npcs.js): the DM's named NPCs, their profiles and Add to fight, in a tab of their own.
+//  10. 🎭 NPCs (#694, web/dm-npcs.js): the DM's named NPCs, their profiles and Add to fight, in a tab of their own. Its script loads at the tab's first open (#787), like the journal's.
 // Layout (#357, spec: the project doc claude/dm-screen-spec.md): a header with the table's name, then five tabs:
 //   🏰 Overview (the party from the board's summary with AC, the initiative now with Next turn, the last 3 rolls), 🍻 Party (who's seated, 6 and 8), ⚔️ Combat (the
 //   turn order and 5), 🎲 Rolls (3 and 4) and ⚙️ Settings (2's table controls, 7, Run another campaign: it leads to
@@ -253,11 +253,33 @@
   // ── Enemies (web/dm-foes.js, loaded before this file): the fight list and My enemies; a downed enemy leaves the turn order
   const foes = window.DMFoes.init({ api, pb, err: errText, esc, store, secH: (e, t) => secH(e, t), root: box, table: () => st.cur && st.cur.id,
     repaint: () => keepFocus(() => swap('dmfoes', () => foes.card())), order: again => { if (again) st.again = true; paintTurns(); return turnsSend(); } });   // again: send even if unchanged (#356, dm-foes.js fightSend)
-  // ── The DM journal and the party log (web/dm-journal.js, loaded before this file; #339)
-  const journal = window.DMJournal.init({ api, pb, esc, failText, secH: (e, t) => secH(e, t), root: box, table: () => st.cur, campaignOf: t => campaignOf(t),
-    repaint: () => keepFocus(() => swap('dmjournal', () => journal.card())) });
-  // ── 🎭 The DM's NPCs (web/dm-npcs.js, loaded before this file; #694): the NPCs tab, the DM's only
-  const npcs = window.DMNpcs.init({ pb, esc, secH: (e, t) => secH(e, t), root: box, table: () => st.cur, repaint: () => keepFocus(() => swap('dmnpcs', () => npcs.card())) });
+  // ── Tabs' cards loaded at the tab's first open (#787: the DM screen's first visit was over its weight budget).
+  // lazy(o): the script /<o.file> (window[o.name].init(hooks) → {card(), load()}) and the requests its load() makes wait
+  // until tab o.tab is shown; until then card() is a stand-in with the same id (o.id), so the swap after loading finds
+  // it. load() (a table picked) reaches the card only once loaded; loading it does what pick() does: load() unless co-DM.
+  // A failed load says so (o.bad); showing the tab again retries.
+  const LAZY_V = /*__ASSET_V__*/{};   // content hashes of the files below, filled in by tools/build.js
+  function lazy(o){
+    let mod = null, get = null, bad = false;
+    const repaint = () => keepFocus(() => swap(o.id, () => me.card()));
+    const open = () => get || (get = new Promise((ok, no) => { const s = document.createElement('script'), f = '/' + o.file;
+      s.src = f + (LAZY_V[f] ? '?v=' + LAZY_V[f] : ''); s.onload = ok; s.onerror = () => { s.remove(); no(); }; document.head.appendChild(s); })
+      .then(() => { bad = false; mod = window[o.name].init(Object.assign({ pb, esc, secH: (e, t) => secH(e, t), root: box, table: () => st.cur, repaint }, o.hooks)); repaint(); if (!co()) mod.load(); },
+        () => { get = null; bad = true; repaint(); }));
+    const me = {
+      load: () => { if (mod) mod.load(); },
+      card: () => { if (mod) return mod.card(); if (st.tab === o.tab && !bad) open(); return o.stand(bad); },
+      open: () => { if (!mod) open(); },
+    };
+    return me;
+  }
+  const standIn = (cls, id, emo, title, text) => '<section class="card ' + cls + '" id="' + id + '">' + secH(emo, title) + '<p class="muted" role="status">' + text + '</p></section>';
+  // ── The DM journal and the party log (web/dm-journal.js; #339): the Party tab
+  const journal = lazy({ file: 'dm-journal.js', name: 'DMJournal', tab: 'party', id: 'dmjournal', hooks: { api, failText, campaignOf: t => campaignOf(t) },
+    stand: bad => st.cur ? standIn('dmjournal', 'dmjournal', '📓', '{{home.dm.journal.title}}', bad ? '{{home.dm.journal.loadFailed}}' : '{{home.dm.journal.loading}}') : '' });
+  // ── 🎭 The DM's NPCs (web/dm-npcs.js; #694): the NPCs tab, the DM's only
+  const npcs = lazy({ file: 'dm-npcs.js', name: 'DMNpcs', tab: 'npcs', id: 'dmnpcs',
+    stand: bad => '<div class="dmcols dmcols-npcs" id="dmnpcs"><div class="dmcol">' + standIn('npclist', 'dmnpcsl', '🎭', '{{home.dm.npcs.title}}', bad ? '{{home.dm.npcs.loadFailed}}' : '{{home.dm.npcs.loading}}') + '</div></div>' });
   // ── The table's campaign picture (web/dm-campimg.js, loaded before this file; #536): the header's banner, Settings' card
   const campimg = window.DMCampImg.init({ pb, esc, failText, secH: (e, t) => secH(e, t), root: box, table: () => st.cur,
     repaint: () => { if (st.cur && !st.adding) keepFocus(() => { swap('dmhead', headerCard); swap('dmcampimg', () => campimg.card()); }); } });
@@ -724,6 +746,7 @@
   function showTab(k, focus){
     if (!tabOk(k) || !st.cur || st.adding) return;
     const was = st.tab; st.tab = k;
+    if (k === 'npcs') npcs.open(); else if (k === 'party') journal.open();
     if (k === 'rolls' && st.dice) st.dice = false;   // the tray is in the tab itself now
     if (location.hash.slice(1) !== k) try { history.replaceState(null, '', location.pathname + location.search + '#' + k); } catch (_) {}
     if (was === k && !st.dirty.has(k)) { if (focus) { const b = $('#dmt-' + k); if (b) b.focus(); } return; }
