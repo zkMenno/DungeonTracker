@@ -8,7 +8,7 @@
 # Crossing. A superuser stands in for "the D&D Beyond proof worked": it marks characters verified and sets tables.dm
 # (in the app only the DM claim route in table.pb.js sets it). Own accounts (dmr*): runs on the same fresh database
 # as the other server tests.
-# Hidden (#806, pb_migrations/1765240000_hidden_sharing.js): the campaign's DM also reads a Hidden sheet, its tracker and
+# Hidden (#806, pb_migrations/1765260000_hidden_sharing.js): the campaign's DM also reads a Hidden sheet, its tracker and
 # its character log (the party doesn't: tools/test/web/hiddentest.py), and loses them with the seat like the rest.
 # Run: python3 tools/test/web/dmreadtest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
 import os, urllib.request, urllib.error, urllib.parse, sys

@@ -1,6 +1,6 @@
 // Hidden sharing on the screens (#806 slice 4; web/index.js visMenu and loadLists, web/dm.js seatedCard, loadSeats and
 // seen; server: POST /api/tables/hide in server/pb_hooks/table.pb.js, the read rules in
-// server/pb_migrations/1765240000_hidden_sharing.js). Spec: the project doc claude/ddb-campaign-join-spec.md (§7, D5,
+// server/pb_migrations/1765260000_hidden_sharing.js). Spec: the project doc claude/ddb-campaign-join-spec.md (§7, D5,
 // D6 A, D12 A). Why: Hidden keeps a character out of the party's sight, so every screen that lists a party has to
 // leave it out, and the DM side needs a way to hide and unhide. Checks:
 //   1. the owner's sharing menu offers Hidden with a line on what it means, and picking it saves Hidden (not Private)

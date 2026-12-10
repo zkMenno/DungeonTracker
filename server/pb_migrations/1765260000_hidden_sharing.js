@@ -1,6 +1,8 @@
 /// <reference path="../pb_data/types.d.ts" />
 // 10 Dec 2026 (#806 slice 1, spec claude/ddb-campaign-join-spec.md §4-§5; Menno's decisions D1-D13, all as
 // recommended): Hidden, a fourth sharing level, and what auto-join needs stored.
+// Numbered after 1765250000_walls_hidden.js (merge batch 2026-12-10-b): staging and live ran that one first, so a fresh
+// database now runs them in the same order and `migrate down 1` reverts this one everywhere (the two commute).
 //   • characters.visibility gains "hidden": the owner and the proven DM of the character's campaign table read it
 //     (sheet, tracker, own notes, the character's item pictures); the party, Public links, board tablets, spectators
 //     and the co-DM don't (D12 A: the co-DM can hide but not read).
@@ -47,7 +49,7 @@ migrate((app) => {
   for (const [name, [old, now], add] of PARTS) {
     const c = app.findCollectionByNameOrId(name);
     for (const k of RULES) {
-      if (c[k].indexOf(old) < 0) throw new Error("1765240000: the party clause isn't in " + name + "." + k + " as expected");
+      if (c[k].indexOf(old) < 0) throw new Error("1765260000: the party clause isn't in " + name + "." + k + " as expected");
       c[k] = c[k].split(old).join(now) + add;
     }
     app.save(c);

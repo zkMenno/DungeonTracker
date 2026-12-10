@@ -1,4 +1,4 @@
-# Server test of Hidden, the fourth sharing level (#806 slice 1; pb_migrations/1765240000_hidden_sharing.js and the
+# Server test of Hidden, the fourth sharing level (#806 slice 1; pb_migrations/1765260000_hidden_sharing.js and the
 # sharing rules hook in server/pb_hooks/ddb.pb.js; spec: the project doc claude/ddb-campaign-join-spec.md §4, §7).
 # Why: Hidden narrows who reads a sheet inside a campaign, and the old party clause (`visibility != "private"`) would
 # have opened it to the whole party. This pins who reads a Hidden sheet, its tracker, its character log, its item

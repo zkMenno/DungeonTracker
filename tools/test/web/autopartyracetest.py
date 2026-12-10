@@ -6,7 +6,7 @@
 # Since #806 (slice 1) auto Party is decided inside the save (the sharing rules hook in ddb.pb.js), on the stored
 # sharing: a Hidden picked, or a DM's hide made, while D&D Beyond answers stays; a share and a DM's hide at the same
 # moment end Hidden. And, because this test has a server of its own to roll back, the migration
-# 1765240000_hidden_sharing.js: down() turns Hidden into Private and puts the old rules back (REVIEW.md R1), up() again
+# 1765260000_hidden_sharing.js: down() turns Hidden into Private and puts the old rules back (REVIEW.md R1), up() again
 # marks an old verified Private character in a campaign as chosen (vis_set, D13 B), so it stays Private when its
 # campaign changes later, and old records still open.
 # Runs its OWN PocketBase (port 8093, fresh database in /tmp/autoparty, pointed at the stand-in with DDB_URL), so it
@@ -105,7 +105,7 @@ try:
     pid = int(open('/tmp/autoparty.pid').read())
     exe = os.readlink('/proc/%d/exe' % pid); os.kill(pid, 15); time.sleep(1.5)
     down = subprocess.run([exe, 'migrate', 'down', '1', '--dir=./pb_data', '--migrationsDir=./pb_migrations'], cwd='/tmp/autoparty', input='y\n', capture_output=True, text=True)
-    check('…down() reverts 1765240000_hidden_sharing.js', down.returncode == 0 and '1765240000_hidden_sharing' in down.stdout + down.stderr, (down.stdout + down.stderr)[-400:])
+    check('…down() reverts 1765260000_hidden_sharing.js', down.returncode == 0 and '1765260000_hidden_sharing' in down.stdout + down.stderr, (down.stdout + down.stderr)[-400:])
     db = sqlite3.connect('/tmp/autoparty/pb_data/data.db')
     cols = lambda t: [r[1] for r in db.execute('PRAGMA table_info(%s)' % t)]
     check('…the three fields are gone', not {'hidden_by', 'vis_set'} & set(cols('characters')) and 'hidden' not in cols('memberships'), [cols('characters'), cols('memberships')])

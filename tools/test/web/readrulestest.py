@@ -8,7 +8,7 @@
 #   • the campaign's DM is the DM of that campaign's table (DMing a code table that happens to carry the campaign id
 #     and also another campaign's table isn't enough: one table must be both)
 # and that no @collection join comes back into these rules.
-# Hidden (#806, pb_migrations/1765240000_hidden_sharing.js) adds one read, the campaign DM's, with the same one-table trap.
+# Hidden (#806, pb_migrations/1765260000_hidden_sharing.js) adds one read, the campaign DM's, with the same one-table trap.
 # Uses its own accounts (made by the test superuser, REVIEW.md R11), a code table for the tablet, and an invented
 # address in X-Forwarded-For for the board code. Run against a fresh local server:
 #   python3 tools/test/web/readrulestest.py [server URL], or bash tools/verify.sh readrulestest
