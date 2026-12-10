@@ -146,6 +146,9 @@ async function offlineExternal(ctx) {
   if (!process.env.TEST_OFFLINE_EXTERNAL) return;
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => r.abort());
 }
+// Measures a page the test opened itself (not through openSheet), e.g. a signed-in owner's sheet (#699 slice B)
+// (call page.covDone() before closing its context: a closed page can't hand its numbers over)
+async function covPage(page) { page.covDone = () => covDump(page); if (COV) { fs.mkdirSync(COV, { recursive: true }); await page.coverage.startJSCoverage({ resetOnNavigation: false }); COV_PAGES.add(page); } }
 // Opens a sheet (a SHEETS name, a file name in DIST, or an absolute path in $OUT) in a fresh context: empty
 // localStorage, the given width and colour scheme. page.errs collects uncaught page errors; page.close2() closes it.
 async function openSheet(browser, sheet, width = 390, scheme = 'dark') {
@@ -153,7 +156,7 @@ async function openSheet(browser, sheet, width = 390, scheme = 'dark') {
   await offlineExternal(ctx);
   const page = await ctx.newPage(); page.errs = [];
   page.on('pageerror', e => page.errs.push(e.message)); page.setDefaultTimeout(8000);
-  if (COV) { fs.mkdirSync(COV, { recursive: true }); await page.coverage.startJSCoverage({ resetOnNavigation: false }); COV_PAGES.add(page); }
+  await covPage(page);
   const f = SHEETS[sheet] || sheet;
   await serverUp; await page.goto(url(path.isAbsolute(f) ? f : path.join(DIST, f)));
   // Ready = the sheet has drawn (ui, the ☰ button), its fonts are in and no animation still runs (looping and scroll-driven ones aside), then one more frame:
@@ -213,4 +216,4 @@ async function viaMenu(p, sel){
   await p.evaluate(s => { const b = document.querySelector(s), m = b && b.closest('.gmenu'); if (m && m.hidden) document.querySelector('[aria-controls="'+m.id+'"]').click(); }, sel);
   await p.click(sel);
 }
-module.exports = { viaMenu, check, withBrowser, openSheet, offlineExternal, wait, settled, still, shot, fixtureSheet, sheetHtml, serve, url, serverUp, SHEETS, OUT, DIST, WEB };
+module.exports = { viaMenu, check, withBrowser, openSheet, covPage, offlineExternal, wait, settled, still, shot, fixtureSheet, sheetHtml, serve, url, serverUp, SHEETS, OUT, DIST, WEB };

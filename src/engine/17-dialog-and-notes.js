@@ -4,9 +4,11 @@
 // bootStore() connects that db at startup (called from §99): notes, plus the shared play state S (§3).
 // Defines: confirmBox, NOTES and the notes UI state, notesPanel, paintNotes, notesStore, addNote, setNoteScope,
 //   subscribeNotes, bootStore, takeRemote, paintRemote, PARTY_LOG, pendingIds.
-// Uses: STORE_SFX (§2); S, PREV, save, DB, PLAY_DOC, normalizeState, mergeState, sameState, seeTimes, stampChanges (§3); changesHtml,
+// Uses: STORE_SFX (§2); S, PREV, save, DB, PLAY_DOC, normalizeState, mergeState, sameState, seeTimes, stampChanges, ACCT, prefOld (§3); changesHtml,
 //   paintRes, paintCoins, paintVitals, paintChanges, addedChanged, linkify, decorate (other sections, called later).
 //   Without a db, notes stay on this device.
+// #699 slice B: bootStore starts the account's settings (§3 ACCT) once the stored record was read, and takeRemote keeps
+//   an older version's account settings from it (§3 prefOld) before they're dropped, for the account's one timed seed.
 // ── Confirm dialog ─────────────────────────────────────────────────────────────────────────────────────────
 // modalKeys(wrap, onEscape) → release(): a sheet window's keyboard (aria-modal; #525: copied by hand into two windows
 // and missing from five). Escape calls onEscape (the window decides: close, or a step back); Tab and Shift+Tab go round
@@ -229,10 +231,13 @@ async function bootStore(){
   // show the cached copy straight away so the log never flashes empty
   const cached = ls.get(NCACHE); if (cached && cached.length && !NOTES.length) { NOTES = cached; notesReady = true; paintNotes(); }
   let db = null; try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch(_){}
-  if (!db) { notesLocal = true; NOTES = ls.get(NKEY) || []; if (!NOTES.length && cached) NOTES = cached; notesReady = true; paintNotes(); return; }
+  if (!db) { if (ACCT) ACCT.start(); notesLocal = true; NOTES = ls.get(NKEY) || []; if (!NOTES.length && cached) NOTES = cached; notesReady = true; paintNotes(); return; }
   DB = db;
   subscribeNotes(db);
+  // the account's settings (#699, §3 ACCT) start once the stored record was read or couldn't be (offline): its older
+  // version's settings are in PREF_OLD by then, for the account's one timed seed
   db.doc(PLAY_DOC).onSnapshot(snap => {
+    if (ACCT) ACCT.start();
     if (!snap.exists) { if (!VIEW) save(); return; }   // nothing stored yet: this device's tracker becomes the stored one
     if (snap.metadata.hasPendingWrites) return;
     const r = snap.data();
@@ -257,13 +262,14 @@ async function bootStore(){
     // merge it in; when this device has something the db's copy lacks (changes made offline, or a write that
     // crossed another device's), send the merged tracker back
     if (takeRemote(r)) save();
-  }, () => {});
+  }, () => { if (ACCT) ACCT.start(); });
   paintRes();
 }
 // Takes in the db's tracker r (same sync as this page): merged with S field by field (mergeState, §3), so changes
 // made here and not yet stored stay, and repaints what changed. A shared sheet just shows r.
 // Returns true when the merged tracker differs from r, i.e. the db should get it back.
 function takeRemote(r){
+  if (!VIEW && r && typeof r === 'object') prefOld(r.pref, r.at);   // an older version's account settings, before they're dropped (#699, §3)
   r = normalizeState(JSON.parse(JSON.stringify(r)));
   if (VIEW) { if (!sameState(r, S)) { S = r; paintRemote(); } return false; }   // shown, never kept on this device (§3)
   stampChanges();   // anything changed here but not saved yet gets its time first

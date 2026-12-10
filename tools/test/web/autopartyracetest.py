@@ -104,7 +104,10 @@ try:
           rec(PV)['visibility'] == 'private' and rec(PV).get('vis_set') is False and rec(PV)['campaign'] and rec(HD)['visibility'] == 'hidden', [rec(PV), rec(HD).get('visibility')])
     pid = int(open('/tmp/autoparty.pid').read())
     exe = os.readlink('/proc/%d/exe' % pid); os.kill(pid, 15); time.sleep(1.5)
-    down = subprocess.run([exe, 'migrate', 'down', '1', '--dir=./pb_data', '--migrationsDir=./pb_migrations'], cwd='/tmp/autoparty', input='y\n', capture_output=True, text=True)
+    # revert down to and including this migration, in PocketBase's own order (core/migrations_runner.go: applied, newest first, then file): later ones
+    # (e.g. 1765300000_prefs_strip.js, #831) sit on top of it
+    applied = [f for (f,) in sqlite3.connect('/tmp/autoparty/pb_data/data.db').execute("SELECT file FROM _migrations ORDER BY substr(applied||'0000000000000000', 0, 17) DESC, file DESC")]
+    down = subprocess.run([exe, 'migrate', 'down', str(applied.index('1765260000_hidden_sharing.js') + 1), '--dir=./pb_data', '--migrationsDir=./pb_migrations'], cwd='/tmp/autoparty', input='y\n', capture_output=True, text=True)
     check('…down() reverts 1765260000_hidden_sharing.js', down.returncode == 0 and '1765260000_hidden_sharing' in down.stdout + down.stderr, (down.stdout + down.stderr)[-400:])
     db = sqlite3.connect('/tmp/autoparty/pb_data/data.db')
     cols = lambda t: [r[1] for r in db.execute('PRAGMA table_info(%s)' % t)]

@@ -327,6 +327,7 @@ elif [ -x "$PB_BIN" ]; then
   t opscanarytest "restore canary (server: ops_canary superuser-only, one record restorecanary01, safe to run twice, down removes it; #461)" python3 tools/test/web/opscanarytest.py "$B"
   t livepingtest "live pings per character (server: only the topic's clients that may read the note, enemy type or settings, no content; #110, #699)" python3 tools/test/web/livepingtest.py "$B"
   t prefstest "a player's settings on the account (server: owner only, never the records API, newer time wins, one record for two seeds, bad and full keys alone, 60 a minute; #699)" python3 tools/test/web/prefstest.py "$B"
+  t prefsstriptest "account keys leave the play records (server: newest timed look per account copied, untimed only fills, bad never stored, gearOrd stays, rev up, twice changes nothing; #699 D2)" python3 tools/test/web/prefsstriptest.py "$B"
   t slowbodytest "slow senders hold no JS gate slot (server: 40 unfinished posts, saves still answer; pentest #216)" python3 tools/test/web/slowbodytest.py "$B"
   t slowuploadtest "big uploads on a slow line arrive whole (server: 10 MB map, enemy picture, art candidate at 3 Mbit/s; #311)" python3 tools/test/web/slowuploadtest.py "$B"
   t realtimeguardtest "live topics: single records and the app's pings only, 8 per account and topic (server; pentest #216)" python3 tools/test/web/realtimeguardtest.py "$B"

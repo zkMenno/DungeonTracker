@@ -5,13 +5,15 @@
 // The rules every page and the server share come from server/pb_hooks/prefs_utils.js, built in as PU (tools/build.js):
 // the keys (PU.KEYS) and the change time of a new value (PU.stamp: never before a time already seen, so a phone whose clock
 // is behind still wins with a later change).
-// Saved on this device as dt-prefs = {acct, p, at, pend, seeded}:
+// Saved on this device as dt-prefs = {acct, p, at, pend, seeded, seededT}:
 //   acct    the account these are (another account signed in: wiped, its unsent changes dropped, Menno 8 Dec, D6)
 //   p, at   key → value, key → its change time (ms): the account's as last heard, with this device's changes over it
 //   pend    keys changed here and not yet confirmed by the account (kept over a forced sign-out: web/sw-register.js unsent)
 //   seeded  this device has offered its own older settings to this account once (untimed: they only fill keys the
 //           account doesn't have yet), skipped when web/sw-register.js claimLocal left the "no cache seed for <id>" flag
 //           (dt-prefs-noseed = <id>: the device held another account's data, so its caches aren't this account's)
+//   seededT the sheet has sent an older version's timed settings once (timed() below; its own mark, so the DM screen
+//           setting `seeded` first doesn't skip them)
 // Every write reads dt-prefs again first, so two tabs never overwrite each other's waiting changes. Changes go after a
 // 1.5 s pause (one request for a burst of taps; the server takes 60 a minute); a failed or refused-for-now send is tried
 // again after 5, 10, 20… s, at most 60 s (the server's Retry-After when it gives one), and as soon as the device is
@@ -19,8 +21,13 @@
 // again: this device keeps showing its own value until the account's arrives.
 // Live: the server pings dt/prefs/<account id> (no content) when the record changes; the page then reads it (GET).
 // Signed out: device only, no request.
-// AcctPrefs({pb, seed, on}) → {get, set, start}: seed() gives this page's older device caches as {key: value}; on(p)
+// AcctPrefs({pb, seed, timed, on}) → {get, set, start}: seed() gives this page's older device caches as {key: value};
+// timed() (the sheet, #699 slice B) gives {p, at}: settings an older version kept with their change times (a character's
+// play record), sent once per account per device (its own mark, seededT) with their times, so the newer time wins on the account (PU.merge); not
+// skipped by the "no cache seed" flag (they come from this account's own record, not from the device's caches); on(p)
 // runs when the account's values changed what get() returns.
+// Built in twice (tools/build.js): /acct-prefs.js for the DM screen, and inside the sheet engine (engine/main.js), each
+// with PU.
 /* global PU */
 (() => {
   const KEY = 'dt-prefs', NOSEED = 'dt-prefs-noseed';
@@ -31,7 +38,7 @@
   const parse = () => { try { return obj(JSON.parse(get(KEY) || 'null')); } catch (_) { return {}; } };
   // the device copy for account `me` ('' signed out): another account's is never read (wiped on the next save)
   const read = me => { const c = parse(); const o = (c.acct || '') === me ? c : {};
-    return { acct: me, p: obj(o.p), at: obj(o.at), pend: obj(o.pend), seeded: o.seeded === true }; };
+    return { acct: me, p: obj(o.p), at: obj(o.at), pend: obj(o.pend), seeded: o.seeded === true, seededT: o.seededT === true }; };
   // signed out, a copy still holding an account's settings (kept unsent changes) is left alone
   const save = c => { if (!c.acct && parse().acct) return; put(KEY, JSON.stringify(c)); };
 
@@ -60,10 +67,14 @@
       const id = me(); if (busy || !id) return;
       let c = read(id); const flag = get(NOSEED) === id, p = {}, at = {};
       for (const k of Object.keys(c.pend)) if (k in c.p) { p[k] = c.p[k]; at[k] = c.at[k]; }
-      // the once-per-account offer of this device's older caches, untimed (the account's own values stay)
+      // the once-per-account offer of an older version's timed settings, then of this device's older caches, untimed
+      // (the account's own values stay)
+      // (timed: its own mark, seededT, so a device whose DM screen set `seeded` first still sends them once; review of B)
+      if (!c.seededT && o.timed) { const t = obj(o.timed()), tp = obj(t.p), ta = obj(t.at);
+        for (const k of Object.keys(tp)) if (!(k in p) && PU.KEYS.includes(k)) { p[k] = tp[k]; if (ta[k] > 0) at[k] = ta[k]; } }
       if (!c.seeded && !flag) { const s = obj(o.seed && o.seed()); for (const k of Object.keys(s)) if (!(k in p) && PU.KEYS.includes(k)) p[k] = s[k]; }
-      const done = () => { c.seeded = true; if (flag) put(NOSEED, null); };
-      if (!Object.keys(p).length) { if (!c.seeded) { done(); save(c); } return; }
+      const done = () => { c.seeded = true; if (o.timed) c.seededT = true; if (flag) put(NOSEED, null); };
+      if (!Object.keys(p).length) { if (!c.seeded || (o.timed && !c.seededT)) { done(); save(c); } return; }
       busy = true; let r;
       try { r = await call({ p, at }); }
       catch (e) {

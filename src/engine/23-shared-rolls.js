@@ -12,6 +12,7 @@
        server's numbers (or the local ones).
    Without a table (try-out sheets, shared or copied sheets, not verified yet) both run exactly as
    before, synchronously, so nothing about those sheets changes.
+   #699 slice B: the table rolls go to (ui.rollTable) is this character's own value, following it through S.pref (§3).
    A spec: { dice: [{n, s, min?}], mode: ''|'adv'|'dis', mod, label, kind, of?, again?, target? }. A result: { vals:
    [[faces per group]], d20: {dice, pick} | null, srv: {id, shared, local, table, hit?, tn?} | {own, table, id?, shared?} | null }.
    My own dice (§6c): both calls ask the player for the numbers first when that's on. At a table the typed numbers then
@@ -215,7 +216,7 @@ function srToBox(){
 }
 
 // ── The table: which one, its feed ─────────────────────────────────────────────────────────────────────────
-// Asks the server which tables this character is at, picks the one to roll to (the last one picked on this device,
+// Asks the server which tables this character is at, picks the one to roll to (the last one picked for it, #699,
 // else the one rolled to last, else the first) and listens to its feed. Runs once the sheet is up (§13 render).
 async function srBoot(pick){
   if ((SR.booted && pick === undefined) || !srPossible()) return; SR.booted = true;   // pick (a table id, or ''): read again (§23 code tables)
@@ -223,9 +224,9 @@ async function srBoot(pick){
   let list = [];
   try { list = (await window.SHEET.tables()).tables || []; } catch (_) { return; }
   SR.tables = list;
-  if (pick) { ui.rollTable = Object.assign({}, ui.rollTable, { [DATA.id]: pick }); saveUi(); }
+  if (pick) { ui.rollTable = pick; saveUi(); }
   const was = SR.table && SR.table.id;
-  const want = (ui.rollTable || {})[DATA.id];
+  const want = ui.rollTable;
   SR.table = list.find(t => t.id === want) || list.slice().sort((a, b) => String(b.last).localeCompare(String(a.last)))[0] || null;
   if (pick !== undefined && SR.table && SR.table.id === was) {   // read again, same table: keep listening, fresh names
     srRepaint(); return; }
@@ -234,10 +235,11 @@ async function srBoot(pick){
   // the first sheet at a table brings the "At the table" tips (§99, #82)
   if (srActive() && typeof tipsMeet === 'function') setTimeout(() => tipsMeet(3), 1200);
 }
-// Switches the table rolls go to (the "Rolling to" picker), remembered on this device
+// Switches the table rolls go to (the "Rolling to" picker), remembered for this character (ui.rollTable, which follows it
+// to every device through S.pref since #699 slice B, §3)
 function srSetTable(id){
   const t = SR.tables.find(x => x.id === id); if (!t || t === SR.table) return;
-  SR.table = t; SR.to = 'table'; SR.toUsed = false; ui.rollTable = Object.assign({}, ui.rollTable, { [DATA.id]: id }); saveUi(); SR.feed = []; srListen(); srRepaint();
+  SR.table = t; SR.to = 'table'; SR.toUsed = false; ui.rollTable = id; saveUi(); SR.feed = []; srListen(); srRepaint();
 }
 // The campaign picture the DM hung on a code table (#554, Menno 1 Dec): its players have no campaign card on the home
 // page, so it shows as a banner on the Rolls card, under the table's name (a D&D Beyond campaign's players see theirs on

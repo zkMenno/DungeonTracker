@@ -24,8 +24,9 @@
           Beyond changes that item too.
           S.plan = the player's plan on the Grow tab (§11b, §3 keepPlan): the ★ pathway and per-level picks, plain
           text, merged entry by entry across devices and kept through a sync (like S.addm).
-          S.pref = the player's settings that follow them to every device (#630, §3 keepPref): ☰ settings, look, dice,
-          sounds, every reorder and pin; merged per setting, the later change wins, kept through a sync.
+          S.pref = the character's settings that follow it to every device (#630, §3 keepPref): every reorder and pin,
+          the coins in use, the table rolls go to; merged per setting, the later change wins, kept through a sync.
+          (#699 slice B: the look, dice, sounds and the roll and sort choices are the account's, §3 ACCT.)
      ui = this device's view prefs (tab, roll mode, dice set, card and section order); the ones that sync are copied
           to and from S.pref (§3 prefPull / prefApply), the rest (tab bar, filters, open tab) stay on the device.
      The Notes tab lists every difference between S and the synced numbers, to type into D&D Beyond.

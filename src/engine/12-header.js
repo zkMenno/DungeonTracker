@@ -60,7 +60,7 @@ function hpMenu(){
 // The last 3 amounts used with Damage, Heal or Temp HP (Menno, 8 Nov: the same 7 from the same goblin, again and again),
 // newest first, as buttons under the Amount box. A tap only fills the box (hpfill, §20): Damage, Heal or Temp HP still
 // decide what it does, so a tap can't hurt or heal by mistake. Kept per character on this device (ui.hpRecent[character
-// id], like ui.coinUse), not synced: they're a typing shortcut, not the character's state.
+// id]), not synced: they're a typing shortcut, not the character's state.
 const hpRecent = () => { const v = ui.hpRecent && ui.hpRecent[DATA.id]; return Array.isArray(v) ? v.filter(n => Number.isInteger(n) && n > 0).slice(0, 3) : []; };
 // remember n as the newest amount (a repeat moves to the front) and redraw the buttons in the open drawer
 function hpRemember(n){

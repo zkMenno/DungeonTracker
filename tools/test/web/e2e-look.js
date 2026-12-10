@@ -1,8 +1,9 @@
 // Looks per character, and the signed-in pages' frame:
 //   • first visit "Pick a theme" window (lookAskMaybe, src/engine/18-menu.js): shows once per character
 //     on a player's own sheet, "Not now" closes it for good, light/dark applies at once
-//   • ☰ → Theme and ☰ → Dice Sets are saved for the open character only (web/sw-register.js Skin, dt-look-<id>):
-//     a new character B starts from A's (the last played one's, #630), B's own change stays B's, and A keeps its own
+//   • ☰ → Theme and ☰ → Dice Sets on your own signed-in sheet are saved on the account (#699 slice B, Menno 8 Dec: one
+//     look for all your characters; dt-look-<id> is still written as this device's copy): B wears A's look, a change
+//     on B is A's too. Try-out sheets keep a look of their own (try-<key>, device only)
 //   • the account pages wear the front page's look (no data-skin, html.pub), dark unless this device chose light; the
 //     Characters tab's sections in order; no theme picker on the Account tab; the top bar's ☰ menu (who is signed
 //     in, light/dark, feedback, Escape, Sign out)
@@ -57,7 +58,7 @@ const sent = () => p.waitForFunction(() => !window.unsentChanges().count, null, 
 
   // ── ☰ → Theme and ☰ → Dice Sets on A ──
   await p.click('#menubtn'); await still('[data-act=menuview][data-v=skin]'); await p.click('[data-act=menuview][data-v=skin]');
-  ok('☰ → Theme says it is saved for this character', /Saved for .+ on this device/.test(await p.textContent('#menubox .skinpick')));
+  ok('☰ → Theme says it is saved on the account (#699 slice B)', /Saved on your account/.test(await p.textContent('#menubox .skinpick')));
   await Promise.all([p.waitForNavigation(), p.click('[data-act=skinpick][data-k=gothic]')]); await p.waitForSelector('#vitals');
   ok('picking a look applies it to A', await p.evaluate(() => document.documentElement.dataset.skin === 'gothic' && document.documentElement.dataset.theme === 'dark'));
   const diceA = await p.evaluate(() => { const k = Object.keys(DICE_SETS).find(x => x !== ui.dice); pickDiceSet(k); return k; });
@@ -96,7 +97,7 @@ const sent = () => p.waitForFunction(() => !window.unsentChanges().count, null, 
   await p.keyboard.press('Escape'); await p.waitForSelector('#fbpop', { state: 'detached' });
   ok('no owner\'s name in the menu or the feedback box', !/Menno/.test(await p.textContent('#who')));
 
-  // ── character B keeps its own look ──
+  // ── character B wears the account's look (#699 slice B) ──
   await p.click('[data-hometab=chars]');
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000003'); await p.click('#add button');
   await p.waitForURL(/\/900000003$/); await p.waitForSelector('#vitals', { timeout: 30000 });
@@ -107,9 +108,9 @@ const sent = () => p.waitForFunction(() => !window.unsentChanges().count, null, 
     !(await p.$('.lookask')) && await p.evaluate(() => document.documentElement.dataset.skin === 'gothic' && document.documentElement.dataset.theme === 'dark' && DICE_LOOK === 'gothic'));
   ok('…and A\'s dice set', await p.evaluate(k => ui.dice === k, diceA));
   await p.evaluate(() => window.Skin.set(window.Skin.skin(), 'light'));
-  ok('light picked on B is B\'s own', await p.evaluate(() => document.documentElement.dataset.theme === 'light' && JSON.parse(localStorage.getItem('dt-look-900000003')).mode === 'light'));
+  ok('light picked on B goes to the account', await p.evaluate(() => document.documentElement.dataset.theme === 'light' && JSON.parse(localStorage.getItem('dt-prefs')).p.theme === 'light'));
   await sent(); await p.goto(B + sheetA); await p.waitForSelector('#vitals');
-  ok('back on A: its gothic dark look and its dice set', await p.evaluate(k => document.documentElement.dataset.skin === 'gothic' && document.documentElement.dataset.theme === 'dark' && ui.dice === k, diceA));
+  ok('back on A: the account\'s look (gothic, now light) and the dice set', await p.evaluate(k => document.documentElement.dataset.skin === 'gothic' && document.documentElement.dataset.theme === 'light' && ui.dice === k, diceA));
 
   // ── Sign out from the ☰ menu ──
   await sent(); await p.goto(B + '/'); await p.waitForSelector('#tmbtn'); await p.click('#tmbtn'); await still('#out'); await p.click('#out');
