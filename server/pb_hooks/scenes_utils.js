@@ -335,7 +335,8 @@ function lay(tx, T, rec, sc, me, reuse, over) {
   const own = new Set(tx.findRecordsByFilter("board_stickers", "dm = {:d}", "", 0, 0, { d: me }).map(s => s.id));
   rec.set("grid", grid); rec.set("covers", covers); rec.set("fog", fog); rec.set("reveal", reveal);
   rec.set("stickers", cleanStickers(data.stickers).filter(s => s.s.slice(0, 2) !== "u:" || own.has(s.s.slice(2))));
-  const laid = tokensFor(data, seated, ids, t => bu.checkToken(t, !!grid.t));   // off whole squares on hex or no grid (#480)
+  const GR = require(`${__hooks}/board_grid.js`);   // on hex each lands on its hex, as a move would put it (#776)
+  const laid = tokensFor(data, seated, ids, t => bu.checkToken(t, !!grid.t)).map(t => GR.hex(grid) ? Object.assign({}, t, GR.snap(t, grid)) : t);   // off whole squares on hex or no grid (#480)
   rec.set("tokens", laid);
   rec.set("tlights", tlOf(data.tl, (laid || []).filter(t => t && t.k === "c").map(t => t.id))); rec.set("wv", rec.getInt("wv") + 1);   // the heroes' lights (#481)
   rec.set("fx", []); rec.set("undo", []); rec.set("redo", []); rec.set("turn", {});

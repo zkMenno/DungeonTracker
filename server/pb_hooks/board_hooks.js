@@ -387,6 +387,12 @@ function history(e, dir) {
     if (r.err && !r.undo) { why = r.err; return; }
     if (r.err) { why = r.err; rec.set("undo", r.undo); rec.set("redo", r.redo); tx.save(rec); return; }   // the ended spell's (or the full board's cover) entry dropped
     done = r.done;
+    // on hex, a token sized since the step was made lands on a hex again, not where its old size's corner was (#776)
+    const G = J(rec, "grid") || bu.DEFAULT_GRID, GR = require(`${__hooks}/board_grid.js`);
+    if (GR.hex(G) && done && (done.tx != null || Array.isArray(done.g))) {   // moves only (not a flip, a height, a cover or an effect)
+      const ids = Array.isArray(done.g) ? done.g.map(m => m && m.id) : [done.id];
+      r.tokens = (r.tokens || []).map(t => t && ids.indexOf(t.id) >= 0 ? Object.assign({}, t, GR.snap(t, G)) : t);
+    }
     const before = J(rec, "tokens") || [];
     rec.set("tokens", r.tokens); rec.set("fx", r.fx || fx); rec.set("covers", r.covers || covers); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1);
     revealStep(tx, rec, before);   // a hero stepped back or forward reveals around where it lands (#358; explored fog stays clear)
@@ -554,7 +560,11 @@ function editToken(e, b, set, hist) {
       const hid = fogOf(fr), j = hid.t.findIndex(x => x.id === b.id);
       if (j < 0) { why = "noToken"; return; }
       hid.t[j] = set(hid.t[j], J(rec, "grid") || bu.DEFAULT_GRID);
-      fr.set("fogged", hid); tx.save(fr); return;
+      fr.set("fogged", hid); tx.save(fr);
+      // bigger, it may now reach a square the fog left open: back on the board now, not at its next move (#776)
+      const v0 = rec.getInt("v"), st = fogStep(tx, T, rec, null, fr); fr = st.fr || fr;
+      if (st.board) { if (rec.getInt("v") === v0) rec.set("v", v0 + 1); tx.save(rec); }
+      return;
     }
     if (i < 0) { why = "noToken"; return; }
     const t = tokens[i];
