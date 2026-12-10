@@ -149,3 +149,17 @@ func TestMakePreviewImage(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// #779: the tag follows the page, and If-None-Match matches it weakly, in a list or as "*", never when empty or other.
+func TestPreviewTag(t *testing.T) {
+	a, b := pageETag([]byte("<p>one</p>")), pageETag([]byte("<p>two</p>"))
+	if !strings.HasPrefix(a, `W/"`) || a == b || a != pageETag([]byte("<p>one</p>")) {
+		t.Fatalf("tags: %s %s", a, b)
+	}
+	bare := strings.TrimPrefix(a, "W/")
+	for inm, want := range map[string]bool{a: true, bare: true, `W/"x", ` + a: true, "*": true, "": false, b: false, `"x"`: false} {
+		if tagMatches(inm, a) != want {
+			t.Errorf("tagMatches(%q) = %v", inm, !want)
+		}
+	}
+}
