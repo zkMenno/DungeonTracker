@@ -2,7 +2,8 @@
 // the account with its units, characters, trackers, notes, table seats and tables, DM enemies and fights, feedback,
 // linked outside sign-ins and recent sign-ins, and nothing of another account. Feedback screenshots too (#381), and the
 // DM's journal, scenes, stickers, handouts and board maps with their pictures (#396), campaign pictures (#536), item
-// pictures (#714) and the board cards, never in a seated player's or the co-DM's file (#698). Pattern: e2e-legal.js.
+// pictures (#714) and the board cards, never in a seated player's or the co-DM's file (#698), and the account's
+// settings record (user_prefs, #699), never another account's. Pattern: e2e-legal.js.
 // Run: node tools/test/web/e2e-export.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh, with fixtures). Prints PASS/FAIL per check, exits non-zero on a failure.
 // Invented accounts (exporter@example.test, and a second one made straight on the server); both deleted at the end.
@@ -45,8 +46,12 @@ const B = watch.B;
   const link = await api('POST', '/api/collections/_externalAuths/records', { collectionRef: users.id, recordRef: uid, provider: 'google', providerId: 'export-test-1234' });
   const other = await api('POST', '/api/collections/users/records', { email: 'exporter-other@example.test', password: 'Passw0rd-other', passwordConfirm: 'Passw0rd-other', username: 'exporterother' });
   const otherFoe = await api('POST', '/api/collections/foe_types/records', { owner: other.id, eid: 'otherfoe', data: { name: 'Someone else’s ogre' } });
-  ok('set-up: table, seat, enemy, fight, linked sign-in and a second account made', [table, seat, foe, fight, link, other, otherFoe].every(x => x._status === 200),
-    [table, seat, foe, fight, link, other, otherFoe].map(x => x._status));
+  // the account's settings (#699, user_prefs: one record per account, written only through /api/prefs, so made here as
+  // the superuser), and the other account's, which must stay out
+  const prefs = await api('POST', '/api/collections/user_prefs/records', { owner: uid, data: { p: { skin: 'expskin', foeHid: true }, at: { skin: 1765300000000 } } });
+  const otherPrefs = await api('POST', '/api/collections/user_prefs/records', { owner: other.id, data: { p: { skin: 'otherskin' }, at: {} } });
+  ok('set-up: table, seat, enemy, fight, linked sign-in and a second account made', [table, seat, foe, fight, link, other, otherFoe, prefs, otherPrefs].every(x => x._status === 200),
+    [table, seat, foe, fight, link, other, otherFoe, prefs, otherPrefs].map(x => x._status));
 
   // the DM's own token picture for the enemy type (#278 job 2), uploaded by the account itself
   const jpg = fs.readFileSync(require('path').join(__dirname, '..', 'fixtures', 'portrait-photo.jpg')).toString('base64');
@@ -123,6 +128,9 @@ const B = watch.B;
     ok('…and not a co-DM\'s item picture on its table', !(data.itemPictures || []).some(x => x.id === otherIpic.id) && !js.includes(otherIpic.id || 'none'));
   }
   ok('…and not another account\'s journal', !js.includes('Someone else’s journal'));
+  ok('…the account\'s settings, with when each was changed (#699)', data.settings && data.settings.values.skin === 'expskin' && data.settings.values.foeHid === true
+    && data.settings.changed.skin === 1765300000000 && !!data.settings.updated, data.settings);
+  ok('…and not another account\'s settings', !js.includes('otherskin') && !js.includes(otherPrefs.id || 'none'));
   // the file route serves only the account's own files: the other account gets a 404 for the DM's map
   const otherTok = (await (await fetch(B + '/api/collections/users/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identity: 'exporter-other@example.test', password: 'Passw0rd-other' }) })).json()).token;
   const fname = (bmap.file || '');
