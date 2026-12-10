@@ -115,14 +115,14 @@ const listKeys = (p, gl) => p.evaluate(gl => [...document.querySelectorAll('[dat
   check('#799: Attune / End attunement is still the small link after the attuned chip on the Staff of Healing', await p.evaluate(() => !!document.querySelector('.item.gr[data-gk="d880004"] .chipline .gat.atlink')));
   // ── the menu ──
   await p.focus('[data-gl="w"] .gedit[data-gk="' + QS + '"]'); await p.keyboard.press('Enter'); let m = await menu(p);
-  check('Edit on the Quarterstaff (alone in Weapons) opens its menu from the keyboard: Equip / Unequip, Key items, Pin, Drop, in that order (no Move in a one-row list); focus on the first entry',
-    !!m && m.role === 'menu' && m.acts.join() === 'geareq,gearkey,gearfav,geardrop' && m.focus, m);
+  check('Edit on the Quarterstaff (alone in Weapons) opens its menu from the keyboard: Equip / Unequip, Key items, Pin, Pick emoji, Drop, in that order (no Move in a one-row list); focus on the first entry',
+    !!m && m.role === 'menu' && m.acts.join() === 'geareq,gearkey,gearfav,gearemo,geardrop' && m.focus, m);
   await p.keyboard.press('ArrowDown');
   check('ArrowDown moves to the next entry', await p.evaluate(() => document.activeElement.dataset.act === 'gearkey'));
   await p.keyboard.press('Escape');
   check('Escape closes it and gives focus back to Edit', await p.evaluate(() => !document.querySelector('.gedit[aria-expanded="true"]') && document.activeElement.classList.contains('gedit') && document.activeElement.dataset.gk === 'd880006'));
   await open(p, STAFF, 'c'); m = await menu(p);
-  check('the Staff of Healing in Key items: Equip, Attune / End attunement, Key items, Pin, Move up, Move down, Drop', !!m && m.acts.join() === 'geareq,gearat,gearkey,gearfav,gearmove-1,gearmove1,geardrop', m);
+  check('the Staff of Healing in Key items: Equip, Attune / End attunement, Key items, Pin, Pick emoji, Move up, Move down, Drop', !!m && m.acts.join() === 'geareq,gearat,gearkey,gearfav,gearemo,gearmove-1,gearmove1,geardrop', m);
   check('a tap leaves focus on Edit (no focus ring in the menu on a phone)', await p.evaluate(() => document.activeElement.classList.contains('gedit')));
   // (the Wand's Edit sits under the Staff's open menu here: opened by script, as a keyboard would)
   await p.evaluate(() => document.querySelector('[data-gl="c"] .gedit[data-gk="d880005"]').click());
@@ -178,6 +178,44 @@ const listKeys = (p, gl) => p.evaluate(gl => [...document.querySelectorAll('[dat
     check(w + ' px ' + scheme + ': no page errors', !q.errs.length, q.errs); await q.close2();
   }
 
+  // ── Pick emoji (#802 slice 2, tier 2: ui.gearEmo through S.pref, only emoji from GEAR_EMO) ──
+  {
+    const q = await openSheet(browser, F, 390, 'light'); await gearTab(q);
+    const emoOf = k => q.evaluate(k => { const e = document.querySelector('.item.gr[data-gk="' + k + '"] .gtl > .iemo'), v = e && e.querySelector('svg'); return v ? v.getAttribute('aria-label') : e ? e.textContent : ''; }, k);
+    const pickBox = async (k, v) => { await viaMenu(q, '[data-act="gearemo"][data-k="' + k + '"]'); await q.waitForSelector('.emopick');
+      const r = await q.evaluate(() => ({ auto: document.querySelector('.emopick input[value=""]').checked, n: document.querySelectorAll('.emopick input').length,
+        svg: [...document.querySelectorAll('.emopick .emopt:not(:first-child) span')].every(x => x.querySelector('svg')) }));
+      if (v != null) { await q.click('.emopick input[value="' + v + '"]', { force: true }); await q.click('.mbtns [data-m="1"]'); await q.waitForTimeout(300); } return r; };
+    const b0 = await pickBox(WAND);
+    check('Pick emoji opens a box: Automatic ticked, 40 emoji, each drawn with the page’s own icons', b0.auto && b0.n === 41 && b0.svg, b0);
+    for (const scheme of ['light', 'dark']) { await q.emulateMedia({ colorScheme: scheme }); await q.setViewportSize({ width: 320, height: 700 }); await q.waitForTimeout(150);
+      await q.screenshot({ path: path.join(OUT, 'gear-emoji-box-320-' + scheme + '.png') });
+      check('320 px ' + scheme + ': the box fits, no sideways scroll', await q.evaluate(() => { const r = document.querySelector('.modal .emopick').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth; })); }
+    await q.setViewportSize({ width: 390, height: 900 });
+    await q.click('.emopick input[value="🔮"]', { force: true }); await q.click('.mbtns [data-m="1"]'); await q.waitForTimeout(300);
+    check('picking 🔮 changes the wand’s row and is kept per character (S.pref.gearEmo)', await emoOf(WAND) === '🔮' && await q.evaluate(() => JSON.stringify(S.pref.gearEmo) === JSON.stringify({ d880005: '🔮' })));
+    await q.reload(); await q.waitForTimeout(900); await gearTab(q);
+    check('a reload keeps it, and the box then ticks it', await emoOf(WAND) === '🔮' && !(await pickBox(WAND)).auto && await q.evaluate(() => document.querySelector('.emopick input[value="🔮"]').checked));
+    await q.click('.emopick input[value=""]', { force: true }); await q.click('.mbtns [data-m="1"]'); await q.waitForTimeout(300);
+    check('Automatic clears it: the kind’s emoji is back and the stored map is empty (so the clearing syncs)', await emoOf(WAND) === '🪄' && await q.evaluate(() => JSON.stringify(S.pref.gearEmo) === '{}' && JSON.stringify(ui.gearEmo) === '{}'));
+    check('a forged or old saved value is dropped: only emoji from the list, item keys up to 60 characters, no __ keys', await q.evaluate(() => JSON.stringify(keepPref({ gearEmo: { d1: '<img src=x>', d2: '🐉', d3: '🔮', d4: 'constructor', ['d'.repeat(61)]: '🔮', __proto__x: '🔮', d5: '🔮'.repeat(40) } }).gearEmo) === JSON.stringify({ d3: '🔮' })));
+    // the 60 cap: 59 live picks plus one for an item no longer on the sheet; a new pick saves (the dead key pruned first);
+    // at 60 a new item says no, a re-pick still saves
+    await q.evaluate(() => { const o = {}; for (let n = 0; n < 59; n++) o['d9' + n] = '🔥'; o.d880006 = '⚔️'; ui.gearEmo = o; saveUi(); });
+    await pickBox(POT, '🧭');
+    check('at the cap, a pick for an item without one still saves once the dead keys go (they are pruned)', await emoOf(POT) === '🧭' && await q.evaluate(() => JSON.stringify(ui.gearEmo) === JSON.stringify({ d880006: '⚔️', d880003: '🧭' })));
+    // (59 more items on the sheet, each with its own pick, plus the Quarterstaff's: 60)
+    await q.evaluate(() => { const o = { d880006: '⚔️' }; for (let n = 0; n < 59; n++) { DATA.inventory.push({ id: 770000 + n, name: 'Pebble ' + n, qty: 1, filter: 'Other Gear' }); o['d' + (770000 + n)] = '🔥'; }
+      ui.gearEmo = o; saveUi(); });
+    const full = await q.evaluate(() => Object.keys(ui.gearEmo).filter(x => DATA.inventory.some(i => 'd' + i.id === x)).length);
+    await q.evaluate(() => { gearPickEmo('d880005'); });
+    await q.waitForSelector('.emopick'); await q.click('.emopick input[value="🔮"]', { force: true }); await q.click('.mbtns [data-m="1"]'); await q.waitForTimeout(300);
+    check('with 60 items picked, a 61st saves nothing and says why', full === 60 && await q.evaluate(() => !ui.gearEmo.d880005 && /60 items/.test((document.querySelector('.toast.geartoast') || {}).textContent || '')), full);
+    await q.evaluate(() => { gearPickEmo('d880006'); });
+    await q.waitForSelector('.emopick'); await q.click('.emopick input[value="🪓"]', { force: true }); await q.click('.mbtns [data-m="1"]'); await q.waitForTimeout(300);
+    check('…but a re-pick of an item that has one saves', await q.evaluate(() => ui.gearEmo.d880006 === '🪓'));
+    check('emoji picks: no page errors', !q.errs.length, q.errs); await q.close2();
+  }
   // ── an item added in this app: Edit with Key items, Pin and Move, no Drop or Equip ──
   {
     const q = await openSheet(browser, F, 390, 'light'); await gearTab(q);
@@ -195,6 +233,10 @@ const listKeys = (p, gl) => p.evaluate(gl => [...document.querySelectorAll('[dat
     await v.goto(url(F)); await v.waitForTimeout(900); await v.evaluate(() => document.querySelector('[data-tab="gear"]').click()); await v.waitForTimeout(300);
     const r = await v.evaluate(() => ({ view: VIEW, edit: document.querySelectorAll('.gedit, .gmenu').length, key: [...document.querySelectorAll('.gearcustom .iname')].map(n => n.textContent) }));
     check('shared sheet: no Edit and no menu; Key items shows the defaults', r.view && r.edit === 0 && r.key.includes('Wand of Magic Missiles'), r);
+    // (this device's own picks never paint the owner's sheet: a viewer's ui isn't the owner's)
+    check('shared sheet: an emoji picked on this device doesn\'t show, the kind\'s one does', await v.evaluate(async () => { ui.gearEmo = { d880005: '🔮' }; render(); showTab('gear'); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const e = document.querySelector('.item.gr[data-gk="d880005"] .iemo'), g = e && e.querySelector('svg'); return (g ? g.getAttribute('aria-label') : e && e.textContent) === '🪄'; }),
+      await v.evaluate(() => (document.querySelector('.item.gr[data-gk="d880005"] .iemo') || {}).outerHTML));
     check('shared sheet: no page errors', !v.errs.length, v.errs); await ctx.close();
   }
 });
