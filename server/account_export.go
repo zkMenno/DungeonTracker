@@ -42,24 +42,16 @@ var exportFiles = map[string][]string{
 const exportRowsMax = 2000
 
 // ownsForExport: is rec the signed-in account's own? journal, scenes, stickers and handouts by their dm field (for a
-// handout, whoever put it up); a campaign or item picture by its uploader (by, #536, #637); an NPC by its owner (#693);
-// a map by its board's table's DM
+// handout, whoever put it up); a campaign or item picture, or a map, by its uploader (by: #536, #637; maps since #771,
+// as the list below, so a co-DM's map is in the co-DM's download, not the DM's); an NPC by its owner (#693)
 func ownsForExport(app core.App, rec *core.Record, me string) bool {
-	if rec.Collection().Name == "npcs" {
+	switch rec.Collection().Name {
+	case "npcs":
 		return rec.GetString("owner") == me
-	}
-	if n := rec.Collection().Name; n == "table_pics" || n == "item_pics" {
+	case "table_pics", "item_pics", "board_maps":
 		return rec.GetString("by") == me
 	}
-	if rec.Collection().Name != "board_maps" {
-		return rec.GetString("dm") == me
-	}
-	b, err := app.FindRecordById("boards", rec.GetString("board"))
-	if err != nil {
-		return false
-	}
-	t, err := app.FindRecordById("tables", b.GetString("table"))
-	return err == nil && t.GetString("dm") == me
+	return rec.GetString("dm") == me
 }
 
 // exportRow: a record as the file holds it: every field except the ones that are only the server's (bytes, ids of
@@ -111,12 +103,10 @@ func accountDmData(e *core.RequestEvent) error {
 		}
 		data[c.key] = rowsOf(recs)
 	}
-	// maps: on the boards of the tables this account runs as DM
+	// maps: the ones this account put on a board (its uploads and scene loads: board_maps.by, #771; a co-DM's map is
+	// theirs, as with the pictures above)
 	maps := []*core.Record{}
-	err := e.App.RecordQuery("board_maps").
-		InnerJoin("boards", dbx.NewExp("[[boards.id]] = [[board_maps.board]]")).
-		InnerJoin("tables", dbx.NewExp("[[tables.id]] = [[boards.table]]")).
-		AndWhere(dbx.HashExp{"tables.dm": me}).Limit(exportRowsMax).All(&maps)
+	err := e.App.RecordQuery("board_maps").AndWhere(dbx.HashExp{"by": me}).Limit(exportRowsMax).All(&maps)
 	if err != nil {
 		return e.InternalServerError("", err)
 	}

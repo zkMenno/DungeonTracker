@@ -365,6 +365,7 @@ document.addEventListener('click', e => {
     case 'gearkey': return toggleGearKey(ds.k);
     // gifts (#801, §11): Give… / Ask for it… from the Edit menu, and the cards' Accept, Give, Refuse and Take back
     case 'gift': return giftAct(ds.g, ds.id);
+    case 'gearemo': return gearPickEmo(ds.k);   // (#802: a box with the emoji to pick from)
     case 'gearmove': { const row = el.closest('.item.gr'), gl = (row && row.closest('[data-gl]') || {}).dataset?.gl; if (gearMove(row, +ds.dir)) gearRepaint(ds.k, gl); return; }
     // (added items change only through addSet, §11: one entry each, merged item by item across devices)
     case 'itemeq': { const x = ADDED.find(a => a.inv.id === ds.id); if (!x) return;

@@ -327,7 +327,15 @@
     "pin": "Pin to Favourites",
     "unpin": "Unpin",
     "moveUp": "Move up",
-    "moveDown": "Move down"
+    "moveDown": "Move down",
+    "pickEmoji": "Pick emoji",
+    "pickTitle": "Emoji for {name}",
+    "pickLabel": "Emoji",
+    "auto": "Automatic",
+    "pick": "Pick",
+    "emoSet": "{name} now shows {emo}.",
+    "emoAuto": "{name} is back to its automatic emoji.",
+    "emoFull": "Emoji kept for 60 items: set one back to Automatic first."
   },
   "gift": {
     "title": "Gifts and asks",
