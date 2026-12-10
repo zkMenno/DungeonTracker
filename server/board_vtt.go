@@ -154,6 +154,41 @@ func parseVtt(src []byte, w, h int) (*vttOut, error) {
 		}
 		return math.Round(math.Min(float64(w), math.Max(0, (x-ox)*kx))), math.Round(math.Min(float64(h), math.Max(0, (y-oy)*ky))), true
 	}
+	// a wall or door partly off the picture is cut at its edge, keeping its direction (#776: each end used to be pulled
+	// to the edge on its own, which bent it); one wholly off the picture is dropped
+	raw := func(p vttXY) (float64, float64, bool) {
+		x, a := finite(p.X)
+		y, b := finite(p.Y)
+		x, y = (x-ox)*kx, (y-oy)*ky
+		return x, y, a && b && math.Abs(x) < 1e9 && math.Abs(y) < 1e9 // a point a billion pixels out is a broken file, not a wall
+	}
+	clip := func(p, q vttXY) (x1, y1, x2, y2 float64, ok, in bool) {
+		ax, ay, a := raw(p)
+		bx, by, b := raw(q)
+		if !a || !b {
+			return 0, 0, 0, 0, false, false
+		}
+		t0, t1, dx, dy := 0.0, 1.0, bx-ax, by-ay
+		for _, c := range [4][2]float64{{-dx, ax}, {dx, float64(w) - ax}, {-dy, ay}, {dy, float64(h) - ay}} { // Liang–Barsky
+			if c[0] == 0 {
+				if c[1] < 0 {
+					return 0, 0, 0, 0, true, false
+				}
+				continue
+			}
+			r := c[1] / c[0]
+			if c[0] < 0 {
+				t0 = math.Max(t0, r)
+			} else {
+				t1 = math.Min(t1, r)
+			}
+		}
+		if t0 > t1 {
+			return 0, 0, 0, 0, true, false
+		}
+		cl := func(v, m float64) float64 { return math.Round(math.Min(m, math.Max(0, v))) }
+		return cl(ax+t0*dx, float64(w)), cl(ay+t0*dy, float64(h)), cl(ax+t1*dx, float64(w)), cl(ay+t1*dy, float64(h)), true, true
+	}
 	onPic := func(p vttXY) bool { // whether a point lies on the picture (half a pixel of rounding either side)
 		x, _ := finite(p.X)
 		y, _ := finite(p.Y)
@@ -175,12 +210,11 @@ func parseVtt(src []byte, w, h int) (*vttOut, error) {
 				return nil, errVttBig
 			}
 			for i := 1; i < len(line); i++ {
-				x1, y1, a := px(line[i-1])
-				x2, y2, b := px(line[i])
-				if !a || !b {
+				x1, y1, x2, y2, ok, in := clip(line[i-1], line[i])
+				if !ok {
 					return nil, errVttBad
 				}
-				if x1 == x2 && y1 == y2 {
+				if !in || x1 == x2 && y1 == y2 {
 					continue
 				}
 				walls = append(walls, seg{a: [4]float64{x1, y1, x2, y2}, length2: (x2-x1)*(x2-x1) + (y2-y1)*(y2-y1)})
@@ -194,12 +228,11 @@ func parseVtt(src []byte, w, h int) (*vttOut, error) {
 		if len(p.Bounds) != 2 {
 			continue
 		}
-		x1, y1, a := px(p.Bounds[0])
-		x2, y2, b := px(p.Bounds[1])
-		if !a || !b {
+		x1, y1, x2, y2, ok, in := clip(p.Bounds[0], p.Bounds[1])
+		if !ok {
 			return nil, errVttBad
 		}
-		if x1 == x2 && y1 == y2 {
+		if !in || x1 == x2 && y1 == y2 {
 			continue
 		}
 		doors = append(doors, seg{a: [4]float64{x1, y1, x2, y2}, door: true, open: p.Closed != nil && !*p.Closed})
