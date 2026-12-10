@@ -335,5 +335,12 @@
     "full": "Text: saving a 101st NPC (a DM keeps at most 100)",
     "changed": "Text: saving an NPC another device or tab changed since this one loaded it",
     "gone": "Text: changing, deleting or showing the table an NPC that was deleted (or isn’t yours)"
+  },
+  "prefs": {
+    "_": [
+      "Settings messages",
+      "Answers the server gives about a player’s settings on the account (#699)."
+    ],
+    "tooMany": "Text: more than 60 settings saves in a minute from one account"
   }
 }

@@ -296,7 +296,7 @@ window.loginCheck = (pb, opts) => {
 // the next person on a shared phone or laptop can't read the last player's data, signed out or signed in as someone
 // else. Wiped: the offline copies of sheets (sheet-cache-, sheet-at-), the list, the last sheet, trackers and notes
 // kept here (…-play-…, …-notes-…, also those of shared and try-out sheets), unsent and failed notes, the DM's saved
-// foes, and the "Play a copy" copies of other players' sheets (copy-<handle>-<id>), the campaign names, board views,
+// foes and switches, the account's settings (dt-prefs, #699), and the "Play a copy" copies of other players' sheets (copy-<handle>-<id>), the campaign names, board views,
 // the sync card's reminders and the "later" notes, and this tab's sessionStorage (#396). Kept: the device's settings
 // (looks, light or dark, dice sets, custom sounds: Menno 27 Nov, "settings all stay") and the app files. Nothing on
 // the server changes.
@@ -317,12 +317,14 @@ window.loginCheck = (pb, opts) => {
 //   A tab still open when the account changes in another tab (signed out, or someone else signed in) goes to the home
 //   page, so it stops showing and saving the last player's sheet.
 (function () {
-  const MARK = 'dt-account';
+  const MARK = 'dt-account', PREFS = 'dt-prefs';
   const keys = () => { try { return Object.keys(localStorage); } catch (_) { return []; } };
   const getJ = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } };
   // #396: also the campaign names, each board's view, which sheet opened a board, the sync card's reminders, the "verify
   // later" and "private seat later" notes and the home page's last tab, all of them about this account
-  const isData = k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|pw-later-|dt-pw-emails$|dm-foes-(lib|sync|fight-))/.test(k)
+  // #699: the account's settings (dt-prefs, web/acct-prefs.js) and the DM's switches cached here (dm-foes-prefs) too:
+  // they are the account's now, not the device's (D6; the looks and dice above stay until slice B moves them)
+  const isData = k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|pw-later-|dt-pw-emails$|dm-foes-(lib|sync|fight-|prefs$)|dt-prefs$)/.test(k)
     || /^copy-[a-z0-9_-]{3,20}-\d{4,12}$/.test(k) || /-(play|notes|surge|ui)-/.test(k) || /^dm-(table$|turns-)/.test(k)
     || /^(camp-names|verify-later|private-seat-later|home-tab|dt-board-back|dt-pref-last)$/.test(k) || /^(dt-board-view-|dt-sync-)/.test(k);
   // this tab's sessionStorage (reload markers, a sheet summary kept over a sync, a toast waiting): all of it, except the
@@ -334,9 +336,10 @@ window.loginCheck = (pb, opts) => {
   // the try-out sheets' D&D Beyond ids (data/trial-*.json): their trackers live on this device only, so "-dirty" never clears
   const TRY = /-play-(900000011|900000004)(-|$)/;
   // Changes not sent yet, in one pass and one rule for both uses (#86): `keys` are what wipeLocal(true) keeps, `count`
-  // is what Sign out says before asking (web/index.js): each note waiting, each tracker marked -dirty, each DM foe to send.
+  // is what Sign out says before asking (web/index.js): each note waiting, each tracker marked -dirty, each DM foe to send,
+  // each account setting to send (`prefs` of them: claimPending leaves those out, D6).
   function unsent() {
-    const out = new Set(); let count = 0;
+    const out = new Set(); let count = 0, prefs = 0;
     keys().forEach(k => {
       if (/^note-queue-/.test(k)) { const q = getJ(k); if (Array.isArray(q) && q.length) { out.add(k); count += q.length; } }
       else if (/-play-.*-dirty$/.test(k) && !TRY.test(k) && !/-copy-/.test(k) && +localStorage.getItem(k)) {
@@ -346,8 +349,11 @@ window.loginCheck = (pb, opts) => {
       else if (k === 'dm-foes-sync') { const y = getJ(k) || {};
         const n = Object.keys(y.pend || {}).length + (y.del || []).length + Object.values(y.f || {}).filter(x => x && x.dirty).length;
         if (n) { out.add(k); count += n; } }
+      // the account's settings changed here and not yet sent (#699, web/acct-prefs.js): counted apart too, since
+      // another account signing in drops them without asking (D6, claimLocal)
+      else if (k === PREFS) { const n = Object.keys((getJ(k) || {}).pend || {}).length; if (n) { out.add(k); count += n; prefs += n; } }
     });
-    return { keys: out, count };
+    return { keys: out, count, prefs };
   }
   window.unsentChanges = unsent;
   window.wipeLocal = keepUnsent => {
@@ -383,13 +389,16 @@ window.loginCheck = (pb, opts) => {
   };
   // claimPending(me) → how many unsent changes of another account this device holds (0: none, claimLocal just goes ahead).
   // The home page asks before they go (#405 item 7, Menno 27 Nov: "Ask first").
-  window.claimPending = me => (me && otherAccount(me) ? unsent().count : 0);
+  window.claimPending = me => { if (!me || !otherAccount(me)) return 0; const u = unsent(); return u.count - u.prefs; };
   // claimLocal(me, force) → false while another account's unsent changes wait for that answer: everything else of the
   // other account is wiped, the changes and the mark stay (so a "Sign out" keeps them for their own account), and the
   // caller sends the player to the home page, which asks. force (the player said Delete): wiped whole, then marked.
   window.claimLocal = (me, force) => {
     if (!me) return true;
     if (otherAccount(me)) {
+      // #699: the last account's unsent settings go (D6), and this account's settings aren't seeded from this device's
+      // caches (the "no cache seed for <id>" flag, read and cleared by web/acct-prefs.js)
+      try { localStorage.removeItem(PREFS); localStorage.setItem('dt-prefs-noseed', me); } catch (_) {}
       if (!force && unsent().count) { window.wipeLocal(true); return false; }
       window.wipeLocal(false);
     }

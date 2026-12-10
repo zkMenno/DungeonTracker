@@ -4,6 +4,7 @@
 # (src/text/legal.json), and the other players at that table must keep a working table list. This pins that after
 # DELETE users/<id> no characters, trackers, notes, feedback, enemy types or fights of the account are left, the
 # table's DM seat is empty, and the other player's own character, tracker and table list are untouched.
+# Since #699: her settings on the account (user_prefs) go too.
 # Since #381 (DTF-PRIV-001, Menno 26 Nov): her board's map pictures go too, files included, and the table forgets
 # her D&D Beyond account (dm_ddb_user); since #536 the table's campaign picture too. The file check looks in the local
 # server's storage (PB_WORK, tools/devserver.sh).
@@ -59,7 +60,8 @@ pics = req('GET','/api/collections/table_pics/records'+q('table="%s"' % T),tok=S
 PICDIR = [os.path.join(os.environ.get('PB_WORK', '/home/claude/pbtest'), 'pb_data', 'storage', x['collectionId'], x['id']) for x in pics]
 check('setup: …it is stored', len(pics) == 1, pics)
 s,_ = req('PATCH','/api/collections/tables/records/'+T,{'dm_ddb_user':4242},SU); check('setup: the table holds her D&D Beyond account', s==200, _)
-before = {c: count(c, f) for c, f in [('characters','owner="%s"' % idd), ('notes','author="%s"' % idd), ('feedback','author="%s"' % idd),
+s,_ = req('POST','/api/prefs',{'p':{'theme':'dark','foeHid':True},'at':{}},td); check('setup: Dora keeps settings on her account (#699)', s==200, _)
+before = {c: count(c, f) for c, f in [('characters','owner="%s"' % idd), ('user_prefs','owner="%s"' % idd), ('notes','author="%s"' % idd), ('feedback','author="%s"' % idd),
           ('foe_types','owner="%s"' % idd), ('foe_fights','table="%s"' % T)]}
 check('setup: the superuser sees each of them before the delete', all(v >= 1 for v in before.values()), before)
 
@@ -71,7 +73,7 @@ s,d = req('DELETE','/api/collections/users/records/'+idd,tok=SU); check('her acc
 s,_ = req('GET','/api/collections/users/records/'+idd,tok=SU); check('…the account is gone', s==404)
 for c, f in [('characters','owner="%s"' % idd), ('play','character="%s"' % cd['id']), ('notes','author="%s"' % idd),
              ('feedback','author="%s"' % idd), ('foe_types','owner="%s"' % idd), ('memberships','character="%s"' % cd['id']),
-             ('dm_claims','user="%s"' % idd)]:
+             ('dm_claims','user="%s"' % idd), ('user_prefs','owner="%s"' % idd)]:
     n = count(c, f); check('…no %s of hers left' % c, n == 0, {c: n})
 s,t = req('GET','/api/collections/tables/records/'+T,tok=SU)
 if s == 200:
