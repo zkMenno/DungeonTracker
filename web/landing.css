@@ -52,7 +52,7 @@
 /* the ranger is sized and placed from the phone's width (--pw) and left margin (--pm), so he keeps the Figma spot at every
    size (Menno, 10 Dec 21:39): on wide screens a small gap left of the phone (--pg -0.09 × the phone's width), on phones
    just touching it (+0.044) and running off the left edge (that cut is fine, Menno). The phone box is --pw + 16 px. */
-.hero-pc-l{right:calc(50% - var(--pm) / 2 + (var(--pw) + 16px) / 2 - var(--pg) * var(--pw))}
+.hero-pc-l{right:calc(50% - var(--pm) / 2 + (var(--pw) + 16px) / 2 - var(--pg) * var(--pw));transform:scaleX(-1)}   /* the drawn ranger, mirrored: he aims left, away from the phone (Menno, 23:41) */
 .d20-big{position:absolute;width:360px;height:360px;top:4%;left:50%;transform:translateX(-50%) rotate(-12deg);color:var(--brass);opacity:.16}
 .steps .substeps{margin:4px 0 8px;padding-left:1.2em;line-height:1.55}
 .steps .substeps li::marker{color:var(--brass)}
@@ -229,8 +229,10 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .diceresult .btn{font-size:1rem;min-height:44px;padding:8px 16px}
 }
 @media (min-width:1000px){
-.setname{max-width:calc(100% - 430px)}
-.tray > .diceresult{position:absolute;right:0;bottom:0;z-index:2;width:400px;max-width:55%;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;
+.setname{max-width:calc(50% - 40px)}
+.matdice img{width:112px;height:112px}
+.dice-text{max-width:calc(50% - 24px)}
+.tray > .diceresult{position:absolute;left:calc(50% + 24px);right:36px;top:0;bottom:0;height:fit-content;margin:auto 0;z-index:2;width:auto;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;
     padding-bottom:12px;border-bottom-width:2px;border-radius:6px;box-shadow:0 14px 40px -10px rgba(0,0,0,.5)}
 .tray > .diceresult > *{grid-column:1 / -1}
 .tray > .diceresult .rnote{grid-column:1;align-self:center}
@@ -401,8 +403,8 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .bring::before{content:"";position:absolute;left:50%;top:190px;width:min(1150px,100%);height:360px;transform:translateX(-50%);z-index:-1;pointer-events:none;
   background:radial-gradient(closest-side,color-mix(in srgb,var(--brass) 18%,transparent),transparent)}
 .bringsub{margin:0 auto 44px;max-width:44em;color:var(--muted);font-size:1.125rem;line-height:1.45;text-wrap:balance}
-.party{container-type:inline-size;position:relative;overflow-x:clip;width:min(790px,100%);aspect-ratio:790/366;margin:0 auto 32px}
-.pc{position:absolute;margin:0}
+.party{container-type:inline-size;position:relative;overflow-x:clip;width:min(910px,100%);aspect-ratio:790/366;margin:0 auto 32px}
+.pc{position:absolute;margin:0;outline:none;transition:transform var(--t-move) var(--ease),filter var(--t-fade) var(--ease)}
 .pc img{display:block;width:100%;height:auto;-webkit-mask-image:linear-gradient(#000 82%,transparent 100%);mask-image:linear-gradient(#000 82%,transparent 100%);
   filter:drop-shadow(0 12px 20px rgba(0,0,0,.45));user-select:none;pointer-events:none}
 .pc-wizard{left:2.127%;top:2.404%;width:26.079%}
@@ -410,8 +412,26 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .pc-barbarian{left:34.937%;top:0;width:29.873%}
 .pc-pirate{left:53.038%;top:9.29%;width:28.608%}
 .pc-paladin{left:70.380%;top:10.383%;width:24.937%}
+/* hover, tap or keyboard focus (Menno, 23:41: "like the older version"): the hero lifts with a gold glow and comes to the
+   front, and its plate rises with it; pointing at a plate does the same for its hero. Only a hero's middle counts, not
+   the see-through edges that overlap the next one (::before). */
+.pc::before{content:"";position:absolute;inset:6% 22% 18%;z-index:1}
+@media (hover:hover) and (pointer:fine){
+.pc:hover,.party:has(.plates li:nth-child(1):hover) .pc-wizard,.party:has(.plates li:nth-child(2):hover) .pc-bard,
+.party:has(.plates li:nth-child(3):hover) .pc-barbarian,.party:has(.plates li:nth-child(4):hover) .pc-pirate,
+.party:has(.plates li:nth-child(5):hover) .pc-paladin{z-index:5;transform:translateY(-8px);filter:brightness(1.08) drop-shadow(0 0 14px color-mix(in srgb,var(--brass) 45%,transparent))}
+.plates li:hover,.party:has(.pc-wizard:hover) .plates li:nth-child(1),.party:has(.pc-bard:hover) .plates li:nth-child(2),
+.party:has(.pc-barbarian:hover) .plates li:nth-child(3),.party:has(.pc-pirate:hover) .plates li:nth-child(4),
+.party:has(.pc-paladin:hover) .plates li:nth-child(5){transform:translateY(-6px);box-shadow:0 0 0 2px var(--brass),0 10px 24px rgba(0,0,0,.5)}
+}
+/* a tap (phones) or the keyboard gives the same, kept on the focused hero; the plate's gold ring is the focus mark */
+.pc:focus{z-index:5;transform:translateY(-8px);filter:brightness(1.08) drop-shadow(0 0 14px color-mix(in srgb,var(--brass) 45%,transparent))}
+.party:has(.pc-wizard:focus) .plates li:nth-child(1),.party:has(.pc-bard:focus) .plates li:nth-child(2),
+.party:has(.pc-barbarian:focus) .plates li:nth-child(3),.party:has(.pc-pirate:focus) .plates li:nth-child(4),
+.party:has(.pc-paladin:focus) .plates li:nth-child(5){transform:translateY(-6px);box-shadow:0 0 0 2px var(--brass),0 10px 24px rgba(0,0,0,.5)}
+@media (prefers-reduced-motion:reduce){ .pc,.plates li{transition:none} }
 .plates{list-style:none;margin:0;padding:0;position:absolute;left:50%;top:79.235%;transform:translateX(-50%);display:flex;gap:calc(14 * 100cqw / 790);width:max-content}
-.plates li{display:flex;flex-direction:column;gap:1px;padding:calc(8 * 100cqw / 790) calc(12 * 100cqw / 790) calc(9 * 100cqw / 790);flex:none;max-width:calc(230 * 100cqw / 790);overflow-wrap:anywhere;text-align:left;
+.plates li{transition:transform var(--t-move) var(--ease),box-shadow var(--t-fade) var(--ease);display:flex;flex-direction:column;gap:1px;padding:calc(8 * 100cqw / 790) calc(12 * 100cqw / 790) calc(9 * 100cqw / 790);flex:none;max-width:calc(230 * 100cqw / 790);overflow-wrap:anywhere;text-align:left;
   border:1px solid #a88a55;border-radius:calc(6 * 100cqw / 790);background:linear-gradient(#ecdcb8,#cfb98d);filter:drop-shadow(0 6px 7px rgba(0,0,0,.5));
   color:#4a3a22;font-size:calc(14 * 100cqw / 790);line-height:1.25}
 .plates .bk{font-family:var(--f-display);font-weight:500;color:#6b5233;font-size:calc(11 * 100cqw / 790);letter-spacing:.08em}
@@ -461,8 +481,8 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .mapban{position:relative;display:flex;align-items:flex-end;min-height:460px;margin:28px 0;padding:48px 56px;box-sizing:border-box;overflow:hidden;
   border:1px solid var(--line);border-radius:18px;background:#0c141c}
 .mapban > img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.mapban::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(12,20,28,.95),rgba(12,20,28,.75) 38%,rgba(12,20,28,0) 62%)}
-.mapbantext{position:relative;min-width:0;max-width:470px;color:#ede3cc;overflow-wrap:anywhere}
+.mapban::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(12,20,28,.95),rgba(12,20,28,.75) 38%,rgba(12,20,28,0) 62%)}
+.mapbantext{position:relative;z-index:2;min-width:0;max-width:470px;color:#ede3cc;overflow-wrap:anywhere}
 .mapbantext h3{font-family:var(--f-display);font-size:2.25rem;line-height:1.15;margin:0 0 12px}
 .mapbantext p{margin:0;font-size:1.1875rem;line-height:1.5}
 .dmcards{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:32px}
