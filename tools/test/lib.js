@@ -208,4 +208,9 @@ const settled = (page, sel, ms = 5000) => page.evaluate(([sel, ms]) => new Promi
 }), [sel, ms]).catch(() => false);
 // Saves a screenshot as $OUT/<name>.png.
 const shot = (page, name) => page.screenshot({ path: path.join(OUT, name + '.png') });
-module.exports = { check, withBrowser, openSheet, offlineExternal, wait, settled, still, shot, fixtureSheet, sheetHtml, serve, url, serverUp, SHEETS, OUT, DIST, WEB };
+// a gear row's action that lives in its Edit menu (#800): open the menu first when it's shut, then click the action
+async function viaMenu(p, sel){
+  await p.evaluate(s => { const b = document.querySelector(s), m = b && b.closest('.gmenu'); if (m && m.hidden) document.querySelector('[aria-controls="'+m.id+'"]').click(); }, sel);
+  await p.click(sel);
+}
+module.exports = { viaMenu, check, withBrowser, openSheet, offlineExternal, wait, settled, still, shot, fixtureSheet, sheetHtml, serve, url, serverUp, SHEETS, OUT, DIST, WEB };

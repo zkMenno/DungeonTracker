@@ -6,7 +6,7 @@
 // tracker, and a shared (read-only) sheet that shows the result without buttons.
 // H13-1 (Menno, 8 Dec): Drop and Equip / Stow act at once and their toast carries Undo (until then they asked first in
 // the confirm box, 4 Nov); a row's buttons sit in a group on the right, on the title's line (Menno, 8 Nov and 8 Dec):
-// Drop first, Equip / Stow (or Roll, Eat) last, every group on the row's right edge, a long title cut with "…" (320
+// (since #800, 10 Dec: the one-tap action and Edit; Drop and Equip / Stow in Edit's menu), every group on the row's right edge, a long title cut with "…" (320
 // and 390 px, all eight looks, light and dark; 1100 px), no item token in the rows, Attune under the name; and
 // every item's name opens its tooltip: D&D Beyond's own description kept by compact() as plain text (v5, cut at
 // the per-item cap), a homebrew item, an item added here, and a sheet saved before v5 (its facts and a sync note);
@@ -18,7 +18,7 @@
 // Run: node tools/test/gear-drop.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
 // Screenshots (390 px, dark and light): $GEAR_SHOTS, else $OUT.
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, fixtureSheet, OUT, url, WEB } = require('./lib');
+const { viaMenu, check, withBrowser, openSheet, fixtureSheet, OUT, url, WEB } = require('./lib');
 // the web app's looks (☰ → Theme): the page has them, setLook adds the style sheet again (harmless) and picks one
 const SKINS = path.join(WEB, 'engine', 'skins.css');
 const LOOKS = [...new Set((fs.readFileSync(SKINS, 'utf8').match(/data-skin=([a-z-]+)/g) || []).map(x => x.slice(10)))];
@@ -50,7 +50,7 @@ withBrowser(async browser => {
   const gearTab = p => p.evaluate(() => document.querySelector('[data-tab="gear"]').click()).then(() => p.waitForTimeout(250));
   // a gear button; Drop and Equip / Stow act at once, with Undo in their toast (H13-1, Menno 8 Dec; they asked first
   // until then)
-  const tap = async (p, act, k) => { await p.click('[data-act="'+act+'"][data-k="'+k+'"]'); await p.waitForTimeout(250); };
+  const tap = async (p, act, k) => { await viaMenu(p, '[data-act="'+act+'"][data-k="'+k+'"]'); await p.waitForTimeout(250); };
   // where each gear row's buttons sit: acts (their data-act / class, left to right), gap (row's right edge − the last
   // button's right edge), below (the group starts under the name), beside (right of the name and its text), h (smallest height), at (the Attune button: under
   // the name, at its left edge (the item picture's, on a row that has one), and not in the group)
@@ -82,7 +82,7 @@ withBrowser(async browser => {
   }
 
   // ── Drop and Stow act at once; their toast has Undo (H13-1, Menno 8 Dec) ──
-  await p.click('[data-act="geardrop"][data-k="'+DAGGER+'"]'); await p.waitForTimeout(250);
+  await viaMenu(p, '[data-act="geardrop"][data-k="'+DAGGER+'"]'); await p.waitForTimeout(250);
   const ut = await p.evaluate(() => { const t = document.querySelector('.toast.geartoast'), u = t && t.querySelector('.gundo');
     return { box: !!document.querySelector('.modal.confirm'), text: t && t.querySelector('span').textContent, undo: u && u.textContent, label: u && u.getAttribute('aria-label'), h: u && u.getBoundingClientRect().height,
       right: !!u && u.getBoundingClientRect().left > t.querySelector('span').getBoundingClientRect().right - 1 }; });
@@ -90,11 +90,12 @@ withBrowser(async browser => {
   await p.waitForTimeout(200); await shot(p, 'gear-undo-toast-390-dark');
   await p.click('.toast.geartoast .gundo'); await p.waitForTimeout(250);
   { const x = await look(p); check('Undo: both daggers back, nothing lost, nothing on the change list, the toast gone', x.dagger === 2 && !x.lost.length && !x.ch.length && !Object.keys(x.gear).length && !(await p.$('.toast.geartoast')), x); }
-  await p.click('[data-act="geareq"][data-k="'+SWORD+'"]'); await p.waitForTimeout(250);
+  await viaMenu(p, '[data-act="geareq"][data-k="'+SWORD+'"]'); await p.waitForTimeout(250);
   check('Stow the shortsword: out of the attacks at once, toast "Shortsword stowed." with Undo', !(await look(p)).attacks.some(t => /^Shortsword/.test(t)) && await p.evaluate(() => document.querySelector('.toast.geartoast span').textContent === 'Shortsword stowed.' && !!document.querySelector('.toast.geartoast .gundo')));
   await p.click('.toast.geartoast .gundo'); await p.waitForTimeout(250);
   { const x = await look(p); check('Undo: the shortsword equipped again, no toast of its own, nothing on the change list', x.attacks.some(t => /^Shortsword/.test(t)) && !x.ch.length && !(await p.$('.toast.geartoast')), x); }
   // keyboard only: focus the rope's Drop, Enter
+  await p.focus('.gedit[data-gk="d'+ROPE+'"]'); await p.keyboard.press('Enter'); await p.waitForTimeout(100);
   await p.focus('[data-act="geardrop"][data-k="'+ROPE+'"]'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
   check('keyboard: Enter on the Rope\'s Drop drops it, no box', (await look(p)).lost.includes('Rope') && !(await p.$('.modal.confirm')));
   await p.evaluate(() => { document.querySelector('.lostcard').open = true; }); await p.waitForTimeout(100);
@@ -301,7 +302,7 @@ withBrowser(async browser => {
       await r.evaluate(() => { const s = [...document.querySelectorAll('[data-panel="gear"] section.card')].find(c => /Weapons/.test(c.querySelector('h2').textContent)); s.scrollIntoView({ block: 'start' }); window.scrollBy(0, -150); });
       await r.waitForTimeout(150); await shot(r, 'gear-rows-390-' + scheme + '-' + lk); }
     await setLook(r, 'pirate');
-    if (scheme === 'light') { await r.click('[data-act="geareq"][data-k="'+SWORD+'"]'); await r.waitForTimeout(300); await shot(r, 'gear-undo-stow-390-light'); await r.click('.toast.geartoast .gundo'); }
+    if (scheme === 'light') { await viaMenu(r, '[data-act="geareq"][data-k="'+SWORD+'"]'); await r.waitForTimeout(300); await shot(r, 'gear-undo-stow-390-light'); await r.click('.toast.geartoast .gundo'); }
     check('looks ' + scheme + ': no page errors', !r.errs.length, r.errs); await r.close2();
   }
   {

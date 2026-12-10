@@ -151,11 +151,13 @@ const prefMap = f => v => { if (!v || typeof v !== 'object' || Array.isArray(v))
   Object.keys(v).slice(0, PREF_MAX.keys).forEach(k => { const x = k.length <= 60 && !/^__|</.test(k) ? f(v[k]) : undefined; if (x !== undefined) o[k] = x; });
   return Object.keys(o).length ? o : undefined; };
 const prefWord = prefText(/^[a-z]{1,12}$/);
+// prefMap, but an emptied map stays {} (so taking the last entry out reaches S.pref; prefPull only copies what's there)
+const prefMapE = f => v => (v && typeof v === 'object' && !Array.isArray(v) ? prefMap(f)(v) || {} : undefined);
 const PREF_UI = { rolling: prefText(/^(auto|throw|own)$/), askAdv: prefBool, rollSpeed: prefWord, othersDice: prefBool,
   growN: v => (Number.isInteger(v) && v >= 1 && v <= 10 ? v : undefined), qrSort: prefWord, skSort: prefWord,
   dice: prefKey, diceAuto: prefBool, dicePrompted: prefBool, diceBySkin: prefMap(prefKey), diceOrder: prefList, diceGroupOrder: prefList,
   secOrder: prefMap(prefList), wOrder: prefList, skOrder: prefList, spFav: prefList, cbFav: prefList, gearFav: prefList,
-  gearOrd: prefMap(prefList), qrFav: prefList, qrOrder: prefList, favs: prefList };
+  gearOrd: prefMapE(prefList), qrFav: prefList, qrOrder: prefList, favs: prefList };
 const PREF_SPEC = Object.assign({}, PREF_UI, { skin: prefKey, theme: prefText(/^(light|dark|auto)$/), lookDice: prefMap(prefKey), asked: prefBool,
   snd: v => (v && typeof v === 'object' ? { on: v.on === true, vol: Number.isFinite(+v.vol) && v.vol !== null && v.vol !== '' ? Math.max(0, Math.min(100, Math.round(+v.vol))) : 50 } : undefined),
   // (only the shape here: §6 cdEntry checks each set in full when it's used, prefApply)
