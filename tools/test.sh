@@ -149,6 +149,7 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   map-check       the test map's guard: affected.js orphans fails on a file no map.json rule matches (#785)
 #   esc-lint        sheet text joined into the engine's HTML without esc() (job #62)
 #   table-utils     shared rolling's dice, input checks and feed trim (server/pb_hooks/table_utils.js), without a server
+#   gifts-left      the one count of given items and the gift checks (server/pb_hooks/gifts_utils.js, #801), without a server
 #   board-utils, board-grid (hex and gridless maths, #480), board-minis (true scale, #478), board-fx (spell areas and
 #   summons, #256), board-cover (cover shapes and their Undo, #291), board-fog (#338), board-walls (walls, doors, light
 #   and sight, #481), board-reveal (the fog lifting around heroes, #358), board-names (Owl, Owl 1, Owl 2, #291)
@@ -157,7 +158,7 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   gates-check     the pipeline's gates: the coverage ratchet's verdicts and the live-release eligibility rules (PIPELINE.md)
 #   text-check      the text files, their labels, the markup rule, the marker scanner and the text editor's settings
 #                   (the build above already stops on a missing text or changed placeholder)
-LINT_CHECKS="map-check gates-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
+LINT_CHECKS="map-check gates-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils gifts-left board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
 for n in $LINT_CHECKS; do node "tools/test/$n.js" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 record lint $((SECONDS - s0)) "$([ $fail = 0 ] && echo pass || echo fail)" 0
@@ -294,6 +295,7 @@ elif [ -x "$PB_BIN" ]; then
   t foepicstest "map board, the DM's own enemy token pictures (server: owner-only record, board readers only while the enemy is on the board, PNG with transparency, #278)" python3 tools/test/web/foepicstest.py "$B"
   t npcstest "the DM's own NPCs (server: owner-only records and picture, PNG at most 512 px, counted in storage, in the data download, #693)" python3 tools/test/web/npcstest.py "$B"
   t npchandouttest "an NPC shown to the table (server: picture, name and line reach the table, never the notes; only the DM's own NPC at their own table; 12 a table, storage; #695)" python3 tools/test/web/npchandouttest.py "$B"
+  t giftstest "giving and taking items (server: same D&D Beyond campaign from the server's own record, who gives, asks, accepts and reads, private sheets, the one count, caps, #801)" python3 tools/test/web/giftstest.py "$B"
   t recheck "access re-check (party and DM access follow D&D Beyond over time)" python3 tools/test/web/recheck.py "$B"
   t boardscenestest "saved scenes and stickers (server: the DM only, another DM gets nothing, 30 scenes, 40 stickers, the 100 MB quota, Undo of a load; #344)" python3 tools/test/web/boardscenestest.py "$B"
   t boardfocustest "bring the table here (server: the DM and co-DM only, a shown map of this board, cleared when its map is hidden, deleted or swapped by a scene; #696)" python3 tools/test/web/boardfocustest.py "$B"
