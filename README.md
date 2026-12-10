@@ -71,7 +71,7 @@ Start with [`CLAUDE.md`](CLAUDE.md) (or [`AGENTS.md`](AGENTS.md) for non-Claude 
 | `data/` | Synced D&D Beyond data for test sheets (Henry, Wick, AppTester-02) and try-out characters; `items.json` (SRD 5.2 items for *➕ Add item*, built by `tools/items.py`); `monsters-2024.json` and `monsters-2014.json` (DM monster book: SRD 5.2 and 5.1, built by `tools/monsters.py` from the 5e-bits database, checked by `tools/test/monsters-check.js`). |
 | `web/` | Web app pages, DM screen, Map mode (VTT), service worker, artwork, and self-hosted assets (details below). |
 | `server/` | PocketBase Go binary source, migrations, JS hooks, and Go tests (details below). |
-| `tools/` | Build scripts (`build.js`, `looks.js`, `text.js`, `modules.js`), asset generators (`make-icons.js`; `share-image.js` made the old `share.png`, unused since #745), data refresh (`refresh.js`), dev server (`devserver.sh`), test runner (`test.sh`, `verify.sh`), and tests in `tools/test/` (sheet tests) and `tools/test/web/` (server and web app). |
+| `tools/` | Build scripts (`build.js`, `looks.js`, `text.js`, `modules.js`), asset generators (`make-icons.js`), data refresh (`refresh.js`), dev server (`devserver.sh`), test runner (`test.sh`, `verify.sh`), and tests in `tools/test/` (sheet tests) and `tools/test/web/` (server and web app). |
 | `Dockerfile` | Multi-stage app container image (see [Deploy](#deploy)). |
 
 ### Web app (`web/`)
@@ -255,7 +255,7 @@ All brand and design work lives in the **Figma file ["Dungeon Tracker"](https://
 Key rules (Menno, 9–10 Nov 2026):
 - **Logo:** d20 outline tilted −18° with all internal lines at every size (thicker stroke when small), paired with the wordmark — *"Dungeon"* in Alegreya SC 700 (ink) and *"Tracker"* in Alegreya SC 500 *italic* (logo colour). **Stacked** (*"Tracker"* right-aligned under *"Dungeon"*) is primary (hero, link preview); **horizontal** is secondary (top bar, emails). Built from `common.pages.brand` (`WORDMARK` in `tools/build.js`, `.wm*` in `web/home.css`).
 - **Logo colour:** lantern gold `#E2B04A`, switching to copper `#9A4F22` whenever gold falls below 3:1 contrast (light pages); `--logo` in `web/home.css`.
-- **Doubloon foil:** every logo wears a coin-like sheen on the d20 and *"Tracker"* (top bar, hero, link preview, favicon/app icons, email logo; `--logo-hi` / `--logo` / `--logo-lo`, `#foil` / `#foil-h` in `web/home.css`; `tools/make-icons.js`, `tools/share-image.js`).
+- **Doubloon foil:** every logo wears a coin-like sheen on the d20 and *"Tracker"* (top bar, hero, link preview, favicon/app icons, email logo; `--logo-hi` / `--logo` / `--logo-lo`, `#foil` / `#foil-h` in `web/home.css`; `tools/make-icons.js`).
 - **Dark first:** front page, account, and public pages default to dark unless the device chose Light or Auto (`modeNow` in `web/sw-register.js`); character sheets follow the device or the character's own choice.
 - **Typography:** headings Alegreya SC 700; tagline *"Your character, ready at the table."* in Alegreya italic 500 (sentence case); body Alegreya serif (`--f-body`); numbers IBM Plex Mono; Pirata One for the pirate look's titles.
 - **Icons & preview image:** regenerate with `node tools/make-icons.js` (favicon, app icons, `web/mail-logo.png`) then bump their `?v=` query strings. The link-preview picture is `web/media/og-image.jpg` (1200 × 630 baseline JPEG, made outside the repo since #745); `tools/build.js` stamps it with a content hash, so replacing the file is enough.

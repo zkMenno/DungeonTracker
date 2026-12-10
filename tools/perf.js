@@ -42,7 +42,7 @@ const BUDGET = {
   'try warm':   { kb: 60, ready: 3200, tbt: 2200 },
   'sheet cold': { kb: 475, ready: 5500, tbt: 2500 },
   'sheet warm': { kb: 60, ready: 3200, tbt: 2200 },
-  'dm cold':    { kb: 220, ready: 3000, tbt: 600 },   // kept (219 now; it was 248, over budget, before #533)
+  'dm cold':    { kb: 230, ready: 3000, tbt: 600 },   // 230 (Menno, 10 Dec, #787): 223 after the journal and NPCs moved to their tab's first open (was 235); the rest is needed at first paint (fonts, enemies, header), and the account's settings (#699) add ~2.5 KB
   'dm warm':    { kb: 30, ready: 1800, tbt: 400 },
   'home first':  { kb: 530 },
   'try first':   { kb: 440 },

@@ -22,6 +22,9 @@ const B = watch.B;
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
   await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', NAME); await d.click('#dmmakego');
   await d.waitForSelector('.dmtabs');
+  // #787: the journal's and the NPCs' scripts (and their requests) wait for their tab's first open
+  const got = f => d.evaluate(f => performance.getEntriesByType('resource').some(e => new URL(e.name).pathname === f), f);
+  ok('first visit: dm-journal.js and dm-npcs.js not loaded yet (#787)', !(await got('/dm-journal.js')) && !(await got('/dm-npcs.js')));
   const sel = () => d.evaluate(() => ({ tab: (document.querySelector('[data-dmtab][aria-selected="true"]') || {}).dataset?.dmtab, shown: [...document.querySelectorAll('[data-dmpanel]')].filter(p => !p.hidden).map(p => p.dataset.dmpanel), hash: location.hash, focus: document.activeElement && document.activeElement.dataset && document.activeElement.dataset.dmtab }));
 
   // header and tabs
@@ -41,6 +44,8 @@ const B = watch.B;
   await d.focus('[data-dmtab="overview"]');
   await d.keyboard.press('ArrowRight'); s = await sel();
   ok('→ from Overview: Party, at once, in the address, focus on it', s.tab === 'party' && s.shown.join() === 'party' && s.hash === '#party' && s.focus === 'party', s);
+  await d.waitForSelector('#dmjnew');   // the journal's own card replaced its stand-in
+  ok('Party opened: the journal loaded and drawn (#787)', await got('/dm-journal.js') && !(await got('/dm-npcs.js')));
   await d.keyboard.press('End'); s = await sel(); ok('End: Settings', s.tab === 'settings' && s.focus === 'settings', s);
   await d.keyboard.press('ArrowRight'); s = await sel(); ok('→ from Settings goes round to Overview', s.tab === 'overview', s);
   await d.keyboard.press('ArrowLeft'); s = await sel(); ok('← from Overview goes round to Settings', s.tab === 'settings', s);

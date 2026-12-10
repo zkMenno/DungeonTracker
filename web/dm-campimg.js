@@ -5,7 +5,7 @@
 // card (card()) has Hang a picture / Hang a new one and Remove (which asks first, in place). A big photo is made small
 // here before it's sent (at most 1600 px on its long side, as the server keeps it): a 12 MP phone photo would be over
 // the server's 8 MP limit otherwise. The server makes it again from scratch with no metadata.
-// Loaded before dm.js (like dm-journal.js): window.DMCampImg.init(o) → {banner(), card(), load()}, o: {pb, esc, secH,
+// Loaded before dm.js (like dm-foes.js): window.DMCampImg.init(o) → {banner(), card(), load()}, o: {pb, esc, secH,
 // failText, table() (the table showing), root, repaint()}. Texts: src/text/home.json "dm.campimg".
 (() => {
   window.DMCampImg = { init(o) {

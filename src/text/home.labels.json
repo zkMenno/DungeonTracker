@@ -771,6 +771,7 @@
       "added": "After a note is saved",
       "empty": "The journal is empty",
       "loading": "While the journal loads",
+      "loadFailed": "When the journal couldn't be opened (offline or the server unreachable; opening the Party tab again retries)",
       "pin": "Button: pin an entry to the top",
       "unpin": "Button: take the pin off",
       "edit": "Button: edit a journal entry",

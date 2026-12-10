@@ -324,7 +324,7 @@ framePage('help.html', { title: 'common.pages.help', head: { url: '/help', desc:
 // /dm (src/dm.html + web/dm.js, shared rolling 1c): the same frame as Privacy & terms. Signed-in only (dm.js
 // sends anyone else to sign in); not indexed.
 framePage('dm.html', { title: 'home.dm.title', head: { url: '/dm' }, css: ['dm.css', 'board-roles.css'], src: 'src/dm.html',
-  scripts: '<script src="/pocketbase.umd.js"></script>\n<script src="/foe-icons.js"></script>\n<script src="/acct-prefs.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm-journal.js"></script>\n<script src="/dm-campimg.js"></script>\n<script src="/dm-npcs.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n' });
+  scripts: '<script src="/pocketbase.umd.js"></script>\n<script src="/foe-icons.js"></script>\n<script src="/acct-prefs.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm-campimg.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n' });
 // ── Web app: joining a table by its Join QR or code (#287) ─────────────────────────────────────────────────
 // /map, /map?code=<code> and /map/<code> (server/pocketbase-main.go serves this page there): one box for the table
 // code, then the character picker (web/map.js; texts: src/text/server.json → join.*). Signed out it goes through the
@@ -499,7 +499,7 @@ function precompress(W) {
 // minifyWeb(W): every JavaScript and CSS file of the built web app, minified in place with esbuild (whitespace, comments,
 // local names), so a phone downloads about a third of it. The sources stay as they are (readable, commented); the
 // Left alone: the two vendored
-// libraries that come minified (pocketbase.umd, three.min) and sw.js (written later by stamp). qrcode.js is minified
+// libraries that come minified (pocketbase.umd, three.min) and sw.js (written later by stamp, which minifies it). qrcode.js is minified
 // here; legalComments 'inline' keeps its /*! MIT notice (its licence asks for it), and nothing else of ours has one. No source maps: the code is in the repository.
 // Top-level names are kept (esbuild doesn't rename them in a plain script): the engine's files share one global scope
 // (themes → classes → pack → main), and the tests read globals such as S and DATA by name.
@@ -574,6 +574,9 @@ function stamp(W) {
   for (const f of ['sheet-boot.js', 'try-boot.js', 'feedback.js', 'icons.js', 'dm-foes.js', 'dm-3d.js', 'board.js', 'foe-icons.js']) { const src = fs.readFileSync(path.join(W, f), 'utf8');
     if (!MARK.test(src)) throw new Error(f + ': the ASSET_V marker is missing (tools/build.js fills in the map after it)');
     fs.writeFileSync(path.join(W, f), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify(map))); }
+  // dm.js gets only the two tab scripts it loads at the tab's first open (#787)
+  { const src = fs.readFileSync(path.join(W, 'dm.js'), 'utf8'); if (!MARK.test(src)) throw new Error('dm.js: the ASSET_V marker is missing');
+    fs.writeFileSync(path.join(W, 'dm.js'), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify({ '/dm-journal.js': hashOf('dm-journal.js'), '/dm-npcs.js': hashOf('dm-npcs.js') }))); }
   // home-anim.js runs on every page, so it gets only the two files it loads (the front page's dice tray, #533)
   { const src = fs.readFileSync(path.join(W, 'home-anim.js'), 'utf8'); if (!MARK.test(src)) throw new Error('home-anim.js: the ASSET_V marker is missing');
     fs.writeFileSync(path.join(W, 'home-anim.js'), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify({ '/three.min.js': map['/three.min.js'], '/home-dice.js': map['/home-dice.js'] }))); }
@@ -589,5 +592,11 @@ function stamp(W) {
   const list = files.filter(f => f !== 'sw.js' && f !== 'cms-config.yml' && !/^media\/.*\.(?:webm|mp4)$/.test(f) && !f.endsWith('.map') && !f.endsWith('.br') && !f.startsWith('art/'))
     .map(f => [f === 'index.html' ? '/' : '/' + f.replace(/^([a-z0-9-]+)\.html$/, '$1'), hashOf(f)].concat(shell(f) ? [shell(f)] : []));
   const version = createHash('sha1').update(JSON.stringify(list)).digest('hex').slice(0, 12);
-  fs.writeFileSync(path.join(W, 'sw.js'), R('web/sw.template.js').replace('__VERSION__', version).replace('/*__FILES__*/[]', JSON.stringify(list)));
+  // sw.js changes on every deploy, so every returning visitor downloads it again: minified like the rest (#786, about
+  // -3 KB brotli). Its VERSION / FILES line stays exactly as written (e2e-sw.js and polish/sw-week.js read it by regex);
+  // the comments above it go, the code below it is minified.
+  const tpl = R('web/sw.template.js'), LINE = "const VERSION = '__VERSION__', FILES = /*__FILES__*/[];\n", at = tpl.indexOf(LINE);
+  if (at < 0) throw new Error('web/sw.template.js: the VERSION / FILES line changed; update stamp() in tools/build.js');
+  const body = require('esbuild').transformSync(tpl.slice(at + LINE.length), { loader: 'js', minify: true, legalComments: 'none', charset: 'utf8' }).code;   // (not textErr: --stamp runs before it's defined)
+  fs.writeFileSync(path.join(W, 'sw.js'), LINE.replace('__VERSION__', version).replace('/*__FILES__*/[]', JSON.stringify(list)) + body);
 }
