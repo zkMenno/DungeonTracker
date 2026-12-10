@@ -51,6 +51,16 @@ const B = watch.B;
   }
   const tid = await a.evaluate(() => SR.table && SR.table.id);
   ok('both players are at the DM\'s table', !!tid && await h.evaluate(id => SR.table && SR.table.id === id, tid), tid);
+  // #777: a seated player's sheet opens with one read of the handouts and one of its tables (each was read twice: the
+  // handouts again on the first connect, the tables again by the Private-sheet card)
+  { const url = a.url(), seen = []; const log = r => { const u = r.url(); if (/board_handouts\/records\?|\/api\/tables\?character=/.test(u)) seen.push(u.includes('board_handouts') ? 'ho' : 'tables'); };
+    await a.goto('about:blank'); a.on('request', log); await a.goto(url); await a.waitForSelector('#vitals');
+    await a.waitForFunction(() => window.SHEET.pb.realtime.isConnected, null, { timeout: 15000 });
+    await a.waitForTimeout(600); a.off('request', log);   // live, then past the 120 ms re-read a first connect used to start
+    const n = k => seen.filter(x => x === k).length;
+    ok('a seated player\'s sheet open reads the handouts once and its tables once', n('ho') === 1 && n('tables') === 1, seen);
+    const pv = await a.evaluate(() => window.SHEET.character.visibility || 'private');
+    ok('…on a Private sheet, so the Private-at-a-table card asked too', pv === 'private' && await a.locator('#privnudge').count() === 1, pv); }
   const { call } = watch;
   // #292: a screen that typed the code waits for Allow; the DM taps it, through the route the Allow card uses
   const allowScreen = async (pg, tid) => { for (let i = 0; i < 100; i++) { const r = (await call(pg, '/api/board/link/status', { table: tid })).j || {};
@@ -181,6 +191,13 @@ const B = watch.B;
   await a.evaluate(() => toggleMenu()); await a.waitForSelector('#menubox [data-ho="list"]');
   ok('…and Pip\'s ☰ says Handouts (2)', /Handouts \(2\)/.test(await a.textContent('#menubox [data-ho="list"]')));
   await a.evaluate(() => toggleMenu());
+
+  // a note shown while Pip's sheet is offline reaches it once it's back (#777: the sheet reads again on every reconnect)
+  await a.evaluate(() => window.SHEET.pb.realtime.disconnect());
+  await d.fill('#bhotitle', 'While you were away'); await d.fill('#bhonote', 'The mill burned.'); await d.click('[data-ho="note"]');
+  ok('(set-up) Corwin gets it live while Pip\'s sheet is offline and hasn\'t', !!(await seen(h, '#bhoview', 'mill burned')) && await a.evaluate(() => !HO.items.some(x => /While you were away/.test(x.title || ''))));
+  await h.keyboard.press('Escape'); await a.evaluate(() => window.SHEET.pb.realtime.connect());
+  ok('…back online, Pip\'s sheet has it (read again on the reconnect)', await watch.until(a, () => HO.items.some(x => /While you were away/.test(x.title || '')), null, 15000));
 
   // ── Pip's board on the phone: the panel and the viewer ──
   await a.goto(B + '/board/' + tid); await ready(a);
