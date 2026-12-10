@@ -9,6 +9,7 @@
 //     on Bree's card, "From …"; an item D&D Beyond lists at 0 stays; the reads ask for this campaign only;
 //   • no switch for an outsider, a spectator or a board tablet (no character of theirs in the campaign: canGive false,
 //     as empty) or a signed-out visitor (no gifts at all);
+//   • the campaign's list carries no one else's sheet (as the server, #44): each is opened by itself;
 //   • offline: Party says it needs a connection; Character still works.
 // Invented characters only (the rogue-fighter fixture, Pip Marrowby, plus Corwin and Bree made up here).
 // Run: node tools/test/party-inv.js (after node tools/build.js), or bash tools/verify.sh party-inv.
@@ -46,7 +47,9 @@ const stub = P => {
   const net = () => { if (JSON.parse(localStorage.getItem('party-test')).offline) { const e = new Error('Failed to fetch'); e.status = 0; throw e; } };
   window.partyCalls = [];
   const pb = { authStore: { record: null }, filter: (f, v) => f.replace(/\{:(\w+)\}/g, (_, k) => JSON.stringify(v[k])),
-    collection: n => ({ async getFullList(o) { net(); window.partyCalls.push([n, o.filter, o.fields]); return n === 'characters' ? P.chars : P.plays; } }),
+    // (as the server: a list of more than one character carries no one else's sheet, server/pb_hooks/ddb.pb.js #44)
+    collection: n => ({ async getFullList(o) { net(); window.partyCalls.push([n, o.filter, o.fields]); return n === 'characters' ? P.chars.map(c => ({ id: c.id, name: c.name })) : P.plays; },
+      async getOne(id) { net(); window.partyCalls.push(['getOne', id]); const c = P.chars.find(x => x.id === id); if (!c) { const e = new Error('404'); e.status = 404; throw e; } return c; } }),
     async send(p) { net(); window.partyCalls.push(['send', p]); const id = decodeURIComponent(p.split('/').pop()); return { in: [], out: P.outs[id] || [], asks: [] }; } };
   window.SHEET = { trial: true, mine: who.mine, partyLog: false, character: { id: who.char, campaign: who.none ? '' : '777' }, pb, async pull() { throw new Error('test sheet: no sync'); },
     gifts: who.none ? null : { list: P.mine, people: {}, as: who.as || [], canGive: !!who.canGive,
@@ -81,8 +84,8 @@ withBrowser(async browser => {
     check('…and Corwin\'s given Rope too (his gift rows from the server)', count(cs, /Rope, Hempen/) === 1 && cs[1].rows.some(r => /Rope, Hempen/.test(r)), cs);
     check('Corwin dropped 1 of 3 Daggers: ×2; his Potion D&D Beyond lists at 0 stays', cs[2].rows.some(r => /Dagger ×2/.test(r)) && cs[2].rows.some(r => /Potion of Healing ×0/.test(r)), cs[2]);
     check('read-only: no buttons on the cards', await p.evaluate(() => !document.querySelector('.partycard button')));
-    check('the reads ask for campaign 777 and verified characters only, and each member\'s gift rows', calls.filter(c => c[0] !== 'send').every(c => /campaign = "777"/.test(c[1]) && /verified = true/.test(c[1]))
-      && calls.filter(c => c[0] === 'send').length === 2, calls);
+    check('the reads ask for campaign 777 and verified characters only, then each member\'s sheet by itself and their gift rows', calls.filter(c => c[0] === 'characters' || c[0] === 'play').every(c => /campaign = "777"/.test(c[1]) && /verified = true/.test(c[1]))
+      && calls.filter(c => c[0] === 'getOne').length === 2 && calls.filter(c => c[0] === 'send').length === 2, calls);
     check('focus stays on Party', await p.evaluate(() => document.activeElement && document.activeElement.dataset.id === 'party'));
     await shots(p, 'member-390');
     await p.click('.gearside [data-id="char"]'); await still(p);
