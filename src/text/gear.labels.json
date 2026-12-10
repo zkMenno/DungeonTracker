@@ -455,6 +455,14 @@
     "pin": "Edit menu: pin this item to the Favourites card",
     "unpin": "Edit menu: unpin it",
     "moveUp": "Edit menu: move this item one place up in its card",
-    "moveDown": "Edit menu: move it one place down"
+    "moveDown": "Edit menu: move it one place down",
+    "pickEmoji": "Edit menu: choose this item's emoji (#802)",
+    "pickTitle": "Title of the emoji box",
+    "pickLabel": "The emoji grid, read out to screen readers",
+    "auto": "First choice in the emoji box: the emoji from the item's kind",
+    "pick": "The emoji box's main button",
+    "emoSet": "Toast after picking an emoji",
+    "emoAuto": "Toast after choosing Automatic",
+    "emoFull": "Toast when 60 items already have their own emoji"
   }
 }

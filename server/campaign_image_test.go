@@ -16,6 +16,7 @@ import (
 	"mime/multipart"
 	"testing"
 
+	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tests"
 )
@@ -102,7 +103,7 @@ func campApp(t testing.TB) (*tests.TestApp, map[string]*core.Record, string) {
 	}
 	for _, q := range []string{"board_handouts (dm TEXT, bytes INT)", "board_scenes (dm TEXT, kind TEXT, updated TEXT, bytes INT)",
 		"board_stickers (dm TEXT, bytes INT)", "board_maps (by TEXT, bytes INT)", "foe_pics (owner TEXT, bytes INT)",
-		"item_pics (by TEXT, bytes INT)", "npcs (owner TEXT, bytes INT)"} {
+		"item_pics (by TEXT, bytes INT, [[table]] TEXT)", "npcs (owner TEXT, bytes INT)"} {
 		if _, err := app.DB().NewQuery("CREATE TABLE " + q).Execute(); err != nil {
 			t.Fatal(err)
 		}
@@ -235,5 +236,65 @@ func TestCampImgUploadIsAMapUpload(t *testing.T) {
 	p := "/api/board/map/campimg/abcdefghijklmno"
 	if !boardMapPath("POST", p) || gateFor("POST", p) != nil {
 		t.Fatal("POST " + p + " must get the map body limit (boardMapPath) and no JS gate slot (gateFor)")
+	}
+}
+
+// #771 (Menno, 9 Dec: kept, not deleted): a campaign or item picture counts against its uploader only while they're
+// still DM-like at its table. Stepping down, a takeover, the nightly re-check or a co-DM unset all leave tables.dm or
+// codm without them, so the sum reads the table as it is now; a co-DM who becomes the DM counts it again.
+func TestCampImgCountsOnlyWhileDmLike(t *testing.T) {
+	app, who, tid := campApp(t)
+	defer app.Cleanup()
+	pics, _ := app.FindCollectionByNameOrId("table_pics")
+	for _, p := range []struct {
+		by string
+		n  int
+	}{{who["dm"].Id, 1000}, {who["codm"].Id, 500}} {
+		r := core.NewRecord(pics)
+		r.Set("table", tid)
+		r.Set("by", p.by)
+		r.Set("bytes", p.n)
+		if err := app.Save(r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := app.DB().NewQuery("INSERT INTO item_pics (by, bytes, [[table]]) VALUES ({:d}, 300, {:t})").Bind(dbx.Params{"d": who["dm"].Id, "t": tid}).Execute(); err != nil {
+		t.Fatal(err)
+	}
+	// and a custom item's picture of their own character (no table): theirs to remove, so it always counts (review of #771)
+	if _, err := app.DB().NewQuery("INSERT INTO item_pics (by, bytes, [[table]]) VALUES ({:d}, 40, '')").Bind(dbx.Params{"d": who["dm"].Id}).Execute(); err != nil {
+		t.Fatal(err)
+	}
+	used := func(u string) int64 {
+		n, err := handoutBytes(app, u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	set := func(k, v string) {
+		T, _ := app.FindRecordById("tables", tid)
+		T.Set(k, v)
+		if err := app.Save(T); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if used(who["dm"].Id) != 1340 || used(who["codm"].Id) != 500 {
+		t.Fatalf("while DM and co-DM: %d, %d; want 1340, 500", used(who["dm"].Id), used(who["codm"].Id))
+	}
+	set("dm", who["player"].Id) // the DM steps down or is taken over
+	if n := used(who["dm"].Id); n != 40 {
+		t.Fatalf("a DM who stepped down pays %d bytes; want 40 (only their own custom item's picture)", n)
+	}
+	set("codm", "") // the co-DM unset
+	if n := used(who["codm"].Id); n != 0 {
+		t.Fatalf("an unset co-DM still pays %d bytes", n)
+	}
+	set("dm", who["codm"].Id) // the old co-DM becomes the DM
+	if n := used(who["codm"].Id); n != 500 {
+		t.Fatalf("the new DM's own picture: %d bytes counted, want 500", n)
+	}
+	if n, _ := app.CountRecords("table_pics"); n != 2 {
+		t.Fatalf("pictures kept: %d, want 2", n)
 	}
 }

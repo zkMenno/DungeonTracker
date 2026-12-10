@@ -5,6 +5,7 @@
 //   - the copy: the picture re-made as the two handout JPEGs with its see-through parts on the parchment, the name as
 //     the title, the shown line as the note, and never the NPC's notes;
 //   - Go's copies of handouts_utils.js plain and guard_utils.js NOTE_TAG give what the JS gives on the same text.
+//
 // Who may show what (other DMs, co-DM, players, the tablet): tools/test/web/npchandouttest.py against a real server.
 // Run: cd server && go test -run NpcShow .
 package main
@@ -62,7 +63,7 @@ func npcShowApp(t *testing.T) (*tests.TestApp, string, string, string) {
 		}
 	}
 	for _, q := range []string{"board_scenes (dm TEXT, kind TEXT, updated TEXT, bytes INT)", "board_stickers (dm TEXT, bytes INT)",
-		"board_maps (by TEXT, bytes INT)", "foe_pics (owner TEXT, bytes INT)", "table_pics (by TEXT, bytes INT)", "item_pics (by TEXT, bytes INT)"} {
+		"board_maps (by TEXT, bytes INT)", "foe_pics (owner TEXT, bytes INT)", "table_pics (by TEXT, bytes INT, [[table]] TEXT)", "item_pics (by TEXT, bytes INT, [[table]] TEXT)"} {
 		if _, err := app.DB().NewQuery("CREATE TABLE " + q).Execute(); err != nil {
 			t.Fatal(err)
 		}

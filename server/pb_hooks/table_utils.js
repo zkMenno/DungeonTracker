@@ -564,6 +564,9 @@ module.exports.forgetDm = function forgetDm(userId, app) {
     for (const p of app.findRecordsByFilter("item_pics", "table = {:t}", "", 0, 0, { t: T.id })) app.delete(p);
     module.exports.dropIfEmpty(T, app);
   }
+  // and the campaign and item pictures they uploaded on any other table (one they stepped down from, or co-DM'd): a
+  // deleted account's files go (#771)
+  for (const c of ["table_pics", "item_pics"]) for (const p of app.findRecordsByFilter(c, "by = {:u}", "", 0, 0, { u: userId })) app.delete(p);
 };
 // A code table nobody can reach any more (no character at it, no DM) is deleted with its feeds
 // (app: the transaction, so a join at the same moment either comes first and keeps it, or finds it gone)

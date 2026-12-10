@@ -183,7 +183,12 @@ const ITEM_EMO = [[/^(potion|elixir|philter)\b|\bpotion\b/i, '🧪'], [/\bring\b
   [/\b(dice set|playing card|dragonchess|three-dragon|gaming set)/i, '🎲'], [/\b(torch|candle|lamp|lantern)\b/i, '🕯️'],
   [/\b(book|tome|manual|spellbook|journal)\b/i, '📖'], [/\b(gem|diamond|ruby|pearl|jewel|emerald|sapphire)\b/i, '🔷'],
   [/\bchains?\b/i, '⛓️'], [/\brope\b/i, '🪢'], [/\b(tools|kit|supplies|utensils)\b/i, '🧰']];
+// the player's own pick first (ui.gearEmo, per character through S.pref; not on a shared sheet: its ui isn't the owner's)
 function itemEmo(i){
+  const own = VIEW ? '' : (ui.gearEmo || {})[gearKey(i)]; if (own && GEAR_EMO.includes(own)) return own;
+  return itemEmoAuto(i);
+}
+function itemEmoAuto(i){
   const n = String(i.name || ''), t = (i.filter || '') + ' ' + (i.type || '');
   if (/Potion/.test(t)) return '🧪'; if (/\bRing\b/.test(t)) return '💍'; if (/\b(Wand|Rod|Staff)\b/.test(t)) return '🪄'; if (/Scroll/.test(t)) return '📜';
   if (i.isContainer) return /\bquiver\b/i.test(n) ? '🏹' : '🎒';
@@ -234,6 +239,24 @@ document.addEventListener('keydown', e => {
 function toggleGearFav(k){ const f = (ui.gearFav || []).slice(), x = f.indexOf(k); if (x < 0) f.push(k); else f.splice(x, 1); ui.gearFav = f; saveUi();
   // (the tooltip closes: the item has moved into or out of the first card, which the repaint shows)
   closeTip('now'); const y = window.scrollY; render(); window.scrollTo(0, y); }
+// Pick emoji (#802, Menno 10 Dec: "Automatic, plus pick your own"): a box with Automatic and the GEAR_EMO grid (§3),
+// the current one ticked. Kept in ui.gearEmo {item key: emoji}, pruned to items on the sheet; at most 60 (prefMap's
+// cap): a 61st pick saves nothing and says so.
+async function gearPickEmo(k){
+  const i = DATA.inventory.find(x => gearKey(x) === k); if (!i || VIEW) return;
+  const cur = (ui.gearEmo || {})[k] || '', auto = itemEmoAuto(i); let pick = cur;
+  const opt = (v, t, lab) => '<label class="emopt"><input type="radio" name="gemo" value="'+v+'"'+(v === cur ? ' checked' : '')+'><span'+(lab ? ' aria-label="'+lab+'"' : '')+'>'+t+'</span></label>';
+  const body = '<div class="emopick" role="radiogroup" aria-label="{{attr:gear.menu.pickLabel}}">' + opt('', '{{gear.menu.auto}} '+auto) + GEAR_EMO.map(e => opt(e, e, e)).join('') + '</div>';
+  if (!await confirmBox('{{gear.menu.pickTitle name='+esc(i.name)+'}}', body, '{{gear.menu.pick}}', false, w => { const r = w.querySelector('input[name="gemo"]:checked'); pick = r ? r.value : cur; })) return;
+  if (pick === cur) return;
+  // (live: on the sheet, or dropped here and still D&D Beyond's, so Get it back brings its pick back too)
+  const live = new Set(DATA.inventory.map(gearKey).concat(DDB_INV.map(x => 'd' + x.id))), next = {};
+  Object.keys(ui.gearEmo || {}).forEach(x => { if (x !== k && live.has(x)) next[x] = ui.gearEmo[x]; });
+  if (pick) { if (Object.keys(next).length >= 60) return gearToast('{{plain:gear.menu.emoFull}}'); next[k] = pick; }
+  ui.gearEmo = next; saveUi();   // (an empty map stays {}: prefMapE, §3, so clearing the last pick syncs too)
+  gearToast(pick ? '{{plain:gear.menu.emoSet name='+i.name+' emo='+pick+'}}' : '{{plain:gear.menu.emoAuto name='+i.name+'}}');
+  gearRepaint(k);
+}
 // ── One Edit button per item (#800, Menno 9 Dec: "instead of all the items having all the buttons. Let's just make an
 // edit button to drop, attune, unattune, unequip, etc" … "Also reorder in this menu") ──
 // The row keeps its kind's one-tap action (🎲 Roll, Eat one…) and Edit, last on the right. Edit opens a small menu
@@ -249,6 +272,7 @@ function gearMenu(i, g){
   return '<div class="gmenu" id="gm'+gmSeq+'" role="menu" hidden>' + fix(g.eq) + fix(g.at)
     + mi('gearkey', gearIsKey(i) ? '{{gear.menu.keyRemove}}' : '{{gear.menu.keyAdd}}', ' data-k="'+k+'"')
     + mi('gearfav', gearIsFav(i) ? '{{gear.menu.unpin}}' : '{{gear.menu.pin}}', ' data-k="'+k+'"')
+    + mi('gearemo', '{{gear.menu.pickEmoji}}', ' data-k="'+k+'"')
     + mi('gearmove', '{{gear.menu.moveUp}}', ' data-k="'+k+'" data-dir="-1"') + mi('gearmove', '{{gear.menu.moveDown}}', ' data-k="'+k+'" data-dir="1"')
     + fix(g.drop) + '</div>';
 }
