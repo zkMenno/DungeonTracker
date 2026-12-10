@@ -370,7 +370,9 @@ window.loginCheck = (pb, opts) => {
     if (was) return true;
     let other = keys().some(k => { if (!/^sheet-cache-/.test(k) || k === 'sheet-cache-lru') return false; const c = getJ(k); return !!c && !!c.owner && c.owner !== me; });
     const l = getJ('sheet-list');
-    if (Array.isArray(l) && l.length && (!l.some(c => c && c.owner === me) || l.some(c => c && c.owner !== me && c.visibility === 'private'))) other = true;
+    // (someone else's sheet that isn't shared, Campaign only or Public, can only be another account's: named by those two
+    // values, so a Hidden one or one without a value counts too, #806)
+    if (Array.isArray(l) && l.length && (!l.some(c => c && c.owner === me) || l.some(c => c && c.owner !== me && c.visibility !== 'party' && c.visibility !== 'public'))) other = true;
     if (!other) try { localStorage.removeItem('sheet-list'); } catch (_) {}
     return other;
   };
