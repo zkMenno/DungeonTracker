@@ -61,7 +61,8 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
     await db.evaluate(() => document.querySelectorAll('#btoasts .btoast').forEach(e => { e.dataset.seen = '1'; }));
     await db.setInputFiles('#bfile', { name, mimeType: 'image/png', buffer: buf });
     await watch.until(db, n => document.querySelectorAll('#bmaps img').length > n, before.length, 30000);
-    await watch.until(db, () => [...document.querySelectorAll('#btoasts .btoast:not([data-seen])')].some(e => /Map added/.test(e.textContent)), null, 30000);
+    if (!(await watch.until(db, () => [...document.querySelectorAll('#btoasts .btoast:not([data-seen])')].some(e => /Map added/.test(e.textContent)), null, 30000)))
+      console.log('  (' + name + ': no "Map added" within 30 s; toasts ' + JSON.stringify(await db.evaluate(() => [...document.querySelectorAll('#btoasts .btoast')].map(e => e.textContent))) + ')');
     return (await ids()).find(id => !before.includes(id)); };
 
   // ── #690 Line up a map ──
