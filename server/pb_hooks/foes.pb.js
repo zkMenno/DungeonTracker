@@ -114,10 +114,14 @@ routerAdd("POST", "/api/foes/fight", (e) => {
     let under = [];   // the copies under the board's fog (#338): hidden from players like a Hidden one
     try { under = require(`${__hooks}/board_hooks.js`).foesToBoard(tx, tid, fight, r) || []; } catch (err) { console.log("board foes: " + err); }
     try { out.fogged = require(`${__hooks}/board_hooks.js`).fogOf(r); } catch (_) {}
-    // an enemy the DM just hid (#263) leaves the players' turn strip now, not at the DM screen's next send
+    // an enemy the DM just hid (#263) leaves the players' turn strip now, not at the DM screen's next send. Rebuilt from
+    // the DM's whole order (turns_dm, kept by POST /api/tables/turns) when it is this fight's, so what the strip lost
+    // to an older fight comes back (#711: a hurt sends the order and the fight; when the order landed first, the stored
+    // fight still said unhurt and "bloodied" went, and the strip alone can only lose it); else from the strip itself
     try {
       const had = u.turnsOf(T);
-      if (had) { const bu = require(`${__hooks}/board_utils.js`), seen = bu.turnsSeen(had, require(`${__hooks}/board_fog.js`).fogHidden(fight, under), "{{plain:home.dm.hiddenRow}}");
+      let full = null; try { const o = JSON.parse(r.getString("turns_dm") || "null"); if (had && o && Array.isArray(o.list) && o.since === had.since) full = o; } catch (_) {}
+      if (had) { const bu = require(`${__hooks}/board_utils.js`), seen = bu.turnsSeen(full || had, require(`${__hooks}/board_fog.js`).fogHidden(fight, under), "{{plain:home.dm.hiddenRow}}");
         if (!bu.sameJson(seen, had)) { T.set("turns", seen); tx.save(T); } }   // key order aside (stored JSON comes back sorted: #329)
     } catch (err) { console.log("turns seen: " + err); }
   });
