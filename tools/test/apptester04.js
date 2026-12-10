@@ -242,7 +242,8 @@ withBrowser(async browser => {
   check('Gear: End attunement on the three attuned, Attune on the brooch, "Attuned to 3 of 3"', a0.btn[CLOAK] === 'End attunement' && a0.btn[RING] === 'End attunement' && a0.btn[STAFF] === 'End attunement'
     && a0.btn[BROOCH] === 'Attune' && !a0.btn[LEATHER] && /Attuned to 3 of 3/.test(a0.line), a0);
   check('Gear: the attunement links are 44 px to tap, under the name right after the attuned chip (Menno, 8 Nov; 9 Dec), not in the row\'s buttons on the right', await p.evaluate(() => { const at = [...document.querySelectorAll('[data-panel="gear"] .chipline .gat')];
-    return at.length === 4 && !document.querySelector('.gearctl .gat') && at.every(b => { const r = b.getBoundingClientRect(), it = b.closest('.item'), n = it.querySelector('.iname').getBoundingClientRect();
+    // (four items; an item with charges also shows in Key items, #803, so its link can show twice)
+    return new Set(at.map(b => b.dataset.k)).size === 4 && !document.querySelector('.gearctl .gat') && at.every(b => { const r = b.getBoundingClientRect(), it = b.closest('.item'), n = it.querySelector('.iname').getBoundingClientRect();
       // on the chip line, right after its "attuned" / "not attuned" chip
       const c = b.previousElementSibling, cr = c && c.getBoundingClientRect();
       return r.height >= 44 && r.top >= n.bottom - 2 && !!c && c.classList.contains('chip') && r.left >= cr.right; }); }),

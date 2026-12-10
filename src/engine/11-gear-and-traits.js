@@ -148,7 +148,7 @@ const attuneCount = () => DATA.inventory.filter(i => i.attune && i.attuned).leng
 // Or uses often") ──
 // "☆ Pin" in an item's tooltip pins it (ui.gearFav: item keys, this device, like the spells' and combos' favourites;
 // in the tooltip, not on the row, so the rows keep their buttons beside short names, gear-drop.js). The first
-// item card, Custom items (25 Nov), lists the player's custom items and homebrew items (a DM's gift, hb §1); Favourites
+// item card, Key items (Custom items 25 Nov to 10 Dec, #803), lists custom, homebrew and charged items; Favourites
 // lists the pinned ones; each still in its own card too. Custom and homebrew names show in the gift colour (.iname.gift).
 const gearKey = i => (i.added ? 'a' : 'd') + String(i.id);
 const gearIsFav = i => (ui.gearFav || []).includes(gearKey(i));
@@ -310,8 +310,9 @@ function gearRepaint(k, gl){
 // action is done; a confirm box keeps its own focus)
 document.addEventListener('click', e => { const x = e.target.closest && e.target.closest('.gmenu .gmi'); if (!x) return;
   const row = x.closest('.item.gr'), k = row && row.dataset.gk, gl = ((row && row.closest('[data-gl]')) || {dataset: {}}).dataset.gl;
-  setTimeout(() => { const a = document.activeElement; if (document.querySelector('.modal') || (a && a !== document.body && a.offsetParent !== null)) return;
-    const b = [...document.querySelectorAll('.gedit')].filter(y => y.dataset.gk === k); const t = b.find(y => (y.closest('[data-gl]') || {dataset: {}}).dataset.gl === gl) || b[0]; if (t) t.focus({ preventScroll: true }); }, 0); }, true);
+  // (after a confirm box (Attune, End attunement): once it has closed)
+  const back = (n = 0) => { if (document.querySelector('.modal')) return n < 300 && setTimeout(() => back(n + 1), 200); const a = document.activeElement; if (a && a !== document.body && a.offsetParent !== null) return;
+    const b = [...document.querySelectorAll('.gedit')].filter(y => y.dataset.gk === k); const t = b.find(y => (y.closest('[data-gl]') || {dataset: {}}).dataset.gl === gl) || b[0]; if (t) t.focus({ preventScroll: true }); }; setTimeout(back, 0); }, true);
 document.addEventListener('pointerdown', e => { if (gmBtn() && !(e.target.closest && e.target.closest('.gmenu:not([hidden]), .gedit[aria-expanded="true"]'))) gearMenuClose(); }, true);
 document.addEventListener('keydown', e => {
   const b = gmBtn(); if (!b) return; const m = document.getElementById(b.getAttribute('aria-controls'));
@@ -404,7 +405,7 @@ function gearPanel(){
   let packHtml = cards.length ? '' : extra;
   for (let b; (b = boxes.find(x => !done.has(x))); ) packHtml += boxRow(b, 1);
   packHtml += pack.filter(i => !i.isContainer && !done.has(i) && !loose.includes(i)).map(row).join('');
-  // carrying first by default, Custom items right under New gear (Menno, 2 Dec, H11-3; first since 25 Nov before that);
+  // carrying first by default, Key items right under New gear (Menno, 2 Dec, H11-3; first since 25 Nov before that);
   // like every titled card they can be moved with ↕ Sections → Reorder
   const giftCard = (gifts.length ? '<section class="card gearfavs gearcustom"><h2><span class="emo" aria-hidden="true">🔑</span>{{gear.panel.keyItems}}</h2><div class="items" data-gl="c">'+gearSort(gifts, 'c').map(row).join('')+'</div></section>' : '');
   return '<section class="card carrycard"><h2><span class="emo" aria-hidden="true">⚖️</span>{{gear.panel.carryingCapacity}}</h2>'+carryHTML()+'</section>'

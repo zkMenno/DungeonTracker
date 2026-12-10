@@ -6,7 +6,7 @@
 // tracker, and a shared (read-only) sheet that shows the result without buttons.
 // H13-1 (Menno, 8 Dec): Drop and Equip / Stow act at once and their toast carries Undo (until then they asked first in
 // the confirm box, 4 Nov); a row's buttons sit in a group on the right, on the title's line (Menno, 8 Nov and 8 Dec):
-// Drop first, Equip / Stow (or Roll, Eat) last, every group on the row's right edge, a long title cut with "…" (320
+// (since #800, 10 Dec: the one-tap action and Edit; Drop and Equip / Stow in Edit's menu), every group on the row's right edge, a long title cut with "…" (320
 // and 390 px, all eight looks, light and dark; 1100 px), no item token in the rows, Attune under the name; and
 // every item's name opens its tooltip: D&D Beyond's own description kept by compact() as plain text (v5, cut at
 // the per-item cap), a homebrew item, an item added here, and a sheet saved before v5 (its facts and a sync note);
