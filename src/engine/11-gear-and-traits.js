@@ -304,6 +304,9 @@ document.addEventListener('keydown', e => {
 }, true);
 function gearPanel(){
   gmSeq = 0;
+  // Character / Party at the top for a member of this sheet's campaign (#801 D1b, partyPanel below)
+  const side = partyMay() ? partySeg() : '';
+  if (side && gearSide === 'party') return side + partyPanel();
   const inv = DATA.inventory;
   const weaponsArmor = inv.filter(i => !i.inPack && (i.filter==='Weapon' || i.filter==='Armor'));
   const weapons = weaponsArmor.filter(i => i.filter==='Weapon'), armour = weaponsArmor.filter(i => i.filter==='Armor');
@@ -387,7 +390,7 @@ function gearPanel(){
   // carrying first by default, Key items right under New gear (Menno, 2 Dec, H11-3; first since 25 Nov before that);
   // like every titled card they can be moved with ↕ Sections → Reorder
   const giftCard = (gifts.length ? '<section class="card gearfavs gearcustom"><h2><span class="emo" aria-hidden="true">🔑</span>{{gear.panel.keyItems}}</h2><div class="items" data-gl="c">'+gearSort(gifts, 'c').map(row).join('')+'</div></section>' : '');
-  return giftCards() + '<section class="card carrycard"><h2><span class="emo" aria-hidden="true">⚖️</span>{{gear.panel.carryingCapacity}}</h2>'+carryHTML()+'</section>'
+  return side + giftCards() + '<section class="card carrycard"><h2><span class="emo" aria-hidden="true">⚖️</span>{{gear.panel.carryingCapacity}}</h2>'+carryHTML()+'</section>'
     + '<section class="card" id="coinbox"></section>'
     + (CAN_ADD() ? '<section class="card addcard"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🛒</span>{{gear.panel.newGear}}</h2><span class="addbtns"><button class="btn" data-act="foundloot">{{gear.panel.foundSomething}}</button><button class="btn primary" data-act="additem">{{gear.panel.addItem}}</button></span></div>'
       + '<p class="small muted" style="margin:0">'+(ADDED.length ? (ADDED.length===1 ? '{{gear.panel.addedOne n='+ADDED.length+'}}' : '{{gear.panel.addedMany n='+ADDED.length+'}}')+' <span class="chip addtag">{{gear.panel.notInDndBeyond}}</span>{{gear.panel.addedThen}}' : '{{gear.panel.pickedSomethingUpAdd}}')+'</p></section>' : '')
@@ -947,6 +950,7 @@ async function giftAsk(kind, id){
 // a card's or a given item's button: accept (a gift, or Give on a take request), decline (Refuse) or cancel (Take back)
 let giftBusy = false;
 async function giftAct(g, id){
+  if (g === 'side') return partySide(id);
   if (g === 'give' || g === 'ask') { gearMenuClose(); return giftAsk(g, id); }
   const api = giftApi(), r = GIFTS.in.concat(GIFTS.out, GIFTS.asks).find(x => x.id === id);
   if (!api || !r || VIEW || giftBusy || !giftNet()) return;
@@ -963,6 +967,62 @@ async function giftAct(g, id){
   return giftsLoad();
 }
 if (giftApi()) setTimeout(giftsLoad, 0);   // (after the first render: the device copy drew the counts, the server's follow)
+// ── The Party view (#801 D1b; spec: project doc claude/give-items-spec.md, "Party view") ──────────────────────────
+// Menno, 10 Dec: "make it able to see the party inventory. Maybe a subtab at the top of the gear tab where we can
+// switch from character and party inventory." Character / Party at the top of Gear, for a viewer with a verified
+// character in this sheet's campaign (window.SHEET.gifts: canGive on their own sheet, as on a party member's; both come
+// from the server's own lists, so an outsider, another campaign's player, a public-sheet visitor, a spectator or a
+// board tablet never gets it). Party shows, read-only and grouped by character, the gear of every verified character of
+// the campaign that the server lets this account read: the characters and play read rules' party part (verified, same
+// campaign, not Private; nothing new on the server). Each as its own sheet counts it (§1 partyGear: drops, gifts given
+// and items added in the app), so a given item shows once, on the receiver's side (D16a); this sheet's own from DATA.
+// Fetched each time Party opens; it needs a connection (no device copy of other players' sheets).
+let gearSide = 'char', PARTY_INV = null;   // PARTY_INV: null (not asked), 'busy', 'off' (failed), else [{id, name, items}]
+const partyMay = () => { const a = giftApi(), c = window.SHEET.character || {};
+  return !!(a && (a.canGive || (a.as || []).length) && c.campaign && window.SHEET.pb); };
+const partySeg = () => '<div class="seg gearside" role="group" aria-label="{{attr:gear.party.whose}}">'
+  + '<button type="button" aria-pressed="'+(gearSide === 'char')+'" data-act="gift" data-g="side" data-id="char">{{gear.party.character}}</button>'
+  + '<button type="button" aria-pressed="'+(gearSide === 'party')+'" data-act="gift" data-g="side" data-id="party">{{gear.party.party}}</button></div>';
+// one character's card: their items by name, with the count and "From Corwin" on a gift; no buttons
+const partyCard = p => '<section class="card partycard"><h2><span class="emo" aria-hidden="true">🎒</span><span class="pcname">'+esc(p.name || '{{plain:gear.gift.someone}}')+'</span></h2>'
+  + (p.items.length ? '<div class="items">' + p.items.slice().sort((a, b) => a.name.localeCompare(b.name)).map(i => '<div class="item partyrow"><span class="n"><span class="iemo" aria-hidden="true">'+itemEmo(i)+'</span>'
+      + '<span class="pci">'+esc(i.name)+(i.qty !== 1 ? ' <span class="muted num">×'+i.qty+'</span>' : '')+'</span>'
+      + (i.from ? ' <span class="chip gfrom">{{gear.gift.from name='+esc(i.from)+'}}</span>' : '') + '</span></div>').join('') + '</div>'
+    : '<p class="small muted">{{gear.party.nothing}}</p>') + '</section>';
+function partyPanel(){
+  const p = PARTY_INV;
+  if (p === null || p === 'busy') return '<p class="small muted partynote" role="status">{{gear.party.loading}}</p>';
+  if (p === 'off') return '<p class="small muted partynote" role="status">{{gear.party.offline}}</p>';
+  return '<p class="small muted partynote">{{gear.party.intro}}</p>' + p.map(partyCard).join('');
+}
+// Character / Party pressed: draws the side (Party asks the server again), focus stays on the pressed button
+function partySide(k){
+  if (k !== 'char' && k !== 'party') return;
+  gearSide = k; if (k === 'party') partyLoad(); else partyPaint();
+}
+function partyPaint(){
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+  const b = document.querySelector('.gearside [data-id="'+gearSide+'"]'); if (b) b.focus({ preventScroll: true });
+}
+let partyBusy = null;
+function partyLoad(){
+  if (partyBusy) return partyBusy;
+  const pb = window.SHEET.pb, c = String(window.SHEET.character.campaign || ''), q = (f, v) => ({ filter: pb.filter(f, v), requestKey: null });
+  PARTY_INV = 'busy'; partyPaint();
+  const mine = { id: CHAR_ID, name: DATA.name, items: DATA.inventory.map(i => ({ id: String(i.id), name: String(i.name || ''), qty: +i.qty || 0, filter: i.filter, type: i.type, isContainer: i.isContainer, from: i.from || '' })) };
+  return partyBusy = Promise.all([
+    pb.collection('characters').getFullList(Object.assign({ fields: 'id,name,data' }, q('campaign = {:c} && verified = true && id != {:id}', { c, id: CHAR_ID }))),
+    pb.collection('play').getFullList(Object.assign({ fields: 'character,state' }, q('character.campaign = {:c} && character.verified = true && character != {:id}', { c, id: CHAR_ID })))])
+  .then(async ([chars, plays]) => {
+    const st = Object.fromEntries(plays.map(r => [r.character, r.state]));
+    // each one's gift rows (the route's party part: D16a); refused or gone: none
+    const outs = await Promise.all(chars.map(ch => pb.send('/api/gifts/char/' + encodeURIComponent(ch.id), { requestKey: null }).then(l => giftsClean(l).out, () => [])));
+    const others = chars.map((ch, k) => ({ id: ch.id, name: String(ch.name || ''), items: partyGear((ch.data || {}).inventory, st[ch.id], outs[k]) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    PARTY_INV = [mine].concat(others);
+  }, () => { PARTY_INV = 'off'; })
+  .finally(() => { partyBusy = null; if (gearSide === 'party') partyPaint(); });
+}
 // Change one entry's record (fn(record, D&D Beyond's item)), save, and rebuild the sheet. The record keeps D&D
 // Beyond's quantity, equipped and attuned flags as they are now, so a later sync can tell whether D&D Beyond changed it.
 // Focus goes back to the same button (or the card) after the repaint, for keyboard and screen-reader players.

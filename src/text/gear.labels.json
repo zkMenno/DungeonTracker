@@ -497,5 +497,18 @@
     "givenTo": "Lost or left behind: under an item given to a party member",
     "waiting": "Lost or left behind: under a gift not accepted yet",
     "from": "Gear row: chip on an item a party member gave you"
+  },
+  "party": {
+    "_": [
+      "Party view",
+      "The Party side of the Gear tab (#801): every verified, non-private character in the same D&D Beyond campaign, read-only."
+    ],
+    "whose": "Gear tab: screen-reader name of the Character / Party switch at the top",
+    "character": "Gear tab switch: this character's own gear",
+    "party": "Gear tab switch: the whole party's gear",
+    "intro": "Party view: one line above the party members' cards",
+    "loading": "Party view: while the party's gear loads",
+    "offline": "Party view: the party's gear could not be loaded (offline or refused)",
+    "nothing": "Party view: a party member's card with no items"
   }
 }

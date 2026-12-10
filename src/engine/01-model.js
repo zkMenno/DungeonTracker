@@ -3,8 +3,9 @@
    Defines: ABIL, ABIL_NAME, ABIL_SLUG, SKILLS, MASTERY_WORDS, MA_DIE, CAMPAIGN_FEATS, slug(), richText(), cutText(), itemText(), ITEM_DESC, flatText(), DATA_FIT / fitData() (the size cap),
    DDB_DMG (damage type ids), crOfId / crText (challenge ratings), DDB_WILD_GROUP (Wild Shape forms), SURGE_FEATURES,
    SURGE_DIE, SURGE_MAX, surgeRows(), surgeTablesOf(), surgeClean(), surgeNoTable(), surgeRowFor(), clean(),
-   GROW_KEEP, growNext() (the next levels' features, for the Grow tab §11b), ddbShape() and noMarkup() (odd answers in, no markup out), numOr / inRange / abId, itemBack() (an item's charges back at dawn), compact() (used by Sync, §21; each class gets its rules edition, ed), activeModules() and derive() (re-run whenever the inventory changes).
-   Relies on: PACK (the pack script), CLASS_MODULES (src/classes.js, optional), DATA_V (§2, read when compact() runs).
+   GROW_KEEP, growNext() (the next levels' features, for the Grow tab §11b), ddbShape() and noMarkup() (odd answers in, no markup out), numOr / inRange / abId, itemBack() (an item's charges back at dawn), partyGear() (a party member's items, the Party view), compact() (used by Sync, §21; each class gets its rules edition, ed), activeModules() and derive() (re-run whenever the inventory changes).
+   Relies on: PACK (the pack script), CLASS_MODULES (src/classes.js, optional), DATA_V (§2, read when compact() runs), GIFTS_U
+   (server/pb_hooks/gifts_utils.js, put in by tools/build.js; read when partyGear() runs).
    Both transforms are pure: no DOM, no S. This file runs before DATA and D exist (§2 builds them).
    ============================================================================ */
 // ── Rules constants ────────────────────────────────────────────────────────────────────────────────────────
@@ -286,6 +287,25 @@ function itemBack(lu, desc){
     return m && (/^all$/i.test(m[1]) ? 'all' : m[1].replace(/\s+/g, '').replace('−', '-')); };
   const b = one(lu && lu.resetTypeDescription) || one(desc);
   return b && b !== 'all' && !/^0$/.test(b) ? b : undefined;
+}
+// A party member's items as their own sheet counts them, for the Gear tab's Party view (#801 D1b, §11 partyPanel):
+// inv: D&D Beyond's (their characters.data.inventory), less what their tracker marks dropped (state.gear "<id>:lost",
+// only while "<id>:q" still matches, as §2 keepGear and the server's itemOn) and less what they gave away (out: their
+// gift rows, counted by GIFTS_U.giftsLeft as the server and §2 giftLeft do); then their items added in the app
+// (state.addm's live entries), which hold the gifts they accepted. So a given item shows once, on the receiver's side
+// (D16a). An entry with all of it dropped or given is out; one D&D Beyond itself lists at 0 stays. → [{id, name, qty,
+// filter, type, added, from}]
+function partyGear(inv, state, out){
+  const st = state && typeof state === 'object' ? state : {}, g = st.gear && typeof st.gear === 'object' ? st.gear : {};
+  const rows = Array.isArray(out) ? out : [], m = st.addm && typeof st.addm === 'object' && !Array.isArray(st.addm) ? st.addm : {};
+  const left = (id, q) => { const r = rows.filter(x => x && x.src === id); return r.length ? GIFTS_U.giftsLeft(r, q).left : q; };
+  const item = (i, id, q, gone) => ({ id, name: String(i.name || ''), qty: q, filter: String(i.filter || ''), type: String(i.type || ''), added: !!i.added || /^add-/.test(id), from: typeof i.from === 'string' ? i.from : '', gone });
+  const ddb = (Array.isArray(inv) ? inv : []).filter(i => i && typeof i.name === 'string' && i.name.trim()).map(i => {
+    const id = String(i.id), q = Math.max(0, Math.floor(+i.qty || 0)), lost = +g[id + ':q'] === q ? Math.min(q, Math.max(0, Math.floor(+g[id + ':lost'] || 0))) : 0;
+    return item(i, id, left(id, q) - lost, lost > 0 || rows.some(x => x && x.src === id)); });
+  const added = Object.keys(m).map(id => [id, m[id]]).filter(([id, v]) => /^add-/.test(id) && v && !('gone' in v) && v.inv && typeof v.inv.name === 'string' && v.inv.name.trim())
+    .sort((a, b) => (+a[1].at || 0) - (+b[1].at || 0)).map(([id, v]) => { const q = Math.max(1, Math.floor(+v.inv.qty) || 1); return item(v.inv, id, left(id, q), rows.some(x => x && x.src === id)); });
+  return ddb.concat(added).filter(i => !(i.gone && i.qty <= 0)).map(i => { delete i.gone; return i; });
 }
 // D&D Beyond character JSON (with or without its {data:…} wrapper) → the small DATA object stored in the page:
 // only what the sheet uses, long texts trimmed. Stamps DATA_V and syncedAt (a new syncedAt resets the play state).

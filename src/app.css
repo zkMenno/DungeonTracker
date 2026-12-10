@@ -2161,9 +2161,13 @@ button.chip.ic.term{text-decoration:none}
 #restbox.more::after{display:none}
 .restbox.noscroll,.hpmenu.noscroll,.restbox.settling,.hpmenu.settling{overflow:hidden!important}   /* settling: still opening, no scroll bar yet (markScroll, §18, #51) */
 
-/* ── Notes sub-tabs (web app): My notes / Party log ────────────────────────────────────────────────────── */
-.seg.notescope{display:flex;width:100%;margin-bottom:12px}
-.seg.notescope button{flex:1;padding:10px 12px;font-size:.95rem}
+/* ── Notes sub-tabs (web app): My notes / Party log; the Gear tab's Character / Party (#801) ────────────────────────────────────────────────────── */
+.seg.notescope,.seg.gearside{display:flex;width:100%;margin-bottom:12px}
+.seg.notescope button,.seg.gearside button{flex:1;padding:10px 12px;font-size:.95rem}
+.seg.gearside button{min-height:44px}
+/* the Gear tab's Party view (#801 D1b, engine §11 partyPanel): long names wrap, never push the count off */
+.partycard .pcname,.partyrow .pci{min-width:0;overflow-wrap:anywhere}
+.partynote{margin:0 0 12px;text-wrap:pretty}
 .nby{font-weight:700;color:var(--brass);margin-left:6px}
 
 /* ── ➕ Add item window (Gear tab, §11) ─────────────────────────────────────────────────────────────────── */
