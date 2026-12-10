@@ -2,7 +2,7 @@
 // A tracker change and a note then wait on the device, the "isn't saving" bar shows, and both reach the server by
 // themselves once it's back (tried again after 10 s, 30 s, 60 s, then every 60 s), with no other change needed. A
 // refusal (400) isn't tried again. A home page character save answered 429 says so and goes again after a minute
-// (#147). The faults are Playwright routes on /api.
+// (#147); a sharing change isn't tried again (#781). The faults are Playwright routes on /api.
 // Run: node tools/test/web/e2e-retry.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh). Prints PASS/FAIL per check and exits non-zero on a failure. ~30 s.
 // Page time (#374): the page runs on Playwright's clock (page.clock, installed before it opens), so the 10, 30 and 60 s
@@ -153,8 +153,27 @@ const B = watch.B;
   const pinned = async () => { const r = await fetch(B + '/api/collections/characters/records/' + cid, { headers: { Authorization: tok } }); return !!(await r.json()).pinned; };
   await p.click('[data-pin]');
   ok('home 429: the page says it will save again in a minute', await pass(async () => /in a minute/.test(await p.textContent('body')), 3000));
+  const leaveAsks = () => p.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e); return e.defaultPrevented; });
+  ok('#781: …and leaving the page meanwhile asks first', await leaveAsks());
   ok('…and the pin reaches the server after that minute, no tap needed', await pass(pinned, 65000), await pinned());
   ok('…and the wait line goes once it has', await pass(async () => !/in a minute/.test(await p.textContent('body')), 3000));
+  ok('#781: …and leaving no longer asks', !(await leaveAsks()));
+  await p.unroute(/\/api\/collections\/characters\/records\/[a-z0-9]+$/);
+
+  // 4b. Sharing over the limit is never tried again (#781, Menno 9 Dec): a late one could land over a newer choice and
+  //     widen who sees the sheet. It says so at once, the menu keeps the old choice, and nothing is sent after the minute.
+  const vis = async () => (await (await fetch(B + '/api/collections/characters/records/' + cid, { headers: { Authorization: tok } })).json()).visibility || 'private';
+  const visBefore = await vis(); let visTries = 0;
+  await p.route(/\/api\/collections\/characters\/records\/[a-z0-9]+$/, r => {
+    if (r.request().method() === 'PATCH') { visTries++; return r.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ status: 429, message: 'Too many saves.', data: {} }) }); }
+    return r.continue(); });
+  await p.evaluate(() => { document.querySelector('details.vismenu').open = true; });
+  await p.click('details.vismenu [data-v="public"]');
+  ok('#781: sharing answered 429 says it stays as it was', await pass(async () => /stays as it was/.test(await p.textContent('body')), 3000), await p.textContent('#msg').catch(() => ''));
+  ok('#781: …the menu keeps the old choice', (await p.getAttribute('details.vismenu [data-v="' + visBefore + '"]', 'aria-pressed')) === 'true');
+  ok('#781: …leaving doesn\'t ask (nothing waits)', !(await leaveAsks()));
+  await pass(async () => false, 65000);   // the minute goes by (page clock)
+  ok('#781: …and nothing is sent after the minute', visTries === 1 && (await vis()) === visBefore, { visTries, vis: await vis() });
   await p.unroute(/\/api\/collections\/characters\/records\/[a-z0-9]+$/);
   await p.screenshot({ path: watch.shot('retry-done-390.png') });
   { const bad = p.errs.filter(e => !/Failed to fetch|NetworkError|ClientResponseError|net::|status of (400|429|500|502)/.test(e)); ok('no page errors or CSP blocks' + (bad.length ? ': ' + JSON.stringify(bad) : ''), !bad.length); }

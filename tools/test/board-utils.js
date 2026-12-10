@@ -126,6 +126,8 @@ check('Name only: no mi, no pv; HP bar and Bloodied/down: both', fw.length === 3
 // ── #329: "nothing changed" whatever the key order (stored JSON comes back with its keys sorted), and the history summary
 check('sameJson: the same seats with their keys in another order are the same', b.sameJson([{ n: 'Pip', hp: 3, cond: ['Prone'] }], [{ cond: ['Prone'], hp: 3, n: 'Pip' }]));
 check('…a changed number, an extra key or another order of seats is not', !b.sameJson([{ hp: 3 }], [{ hp: 4 }]) && !b.sameJson({ a: 1 }, { a: 1, b: 2 }) && !b.sameJson([1, 2], [2, 1]));
+check('…a key that is null on one side and missing or undefined on the other is the same (#778: stored JSON drops undefined)', b.sameJson({ a: null }, {}) && b.sameJson({ a: undefined }, { a: null }) && b.sameJson({ p: { a: null, b: 1 } }, { p: { b: 1 } }));
+check('…but 0, "" and false are values, and a null in a list still counts', !b.sameJson({ a: 0 }, {}) && !b.sameJson({ a: '' }, {}) && !b.sameJson({ a: false }, {}) && !b.sameJson([null], []));
 check('…JSON.stringify alone would have called them different (the bug)', JSON.stringify({ n: 'Pip', hp: 3 }) !== JSON.stringify({ hp: 3, n: 'Pip' }));
 const hs = b.histOf([{ id: 'a', by: 'u1' }, { id: 'b', by: 'u2' }], [{ id: 'c', by: 'u3' }]);
 check('histOf: the lengths and the last entry of each list', hs.u === 2 && hs.r === 1 && hs.lu.id === 'b' && hs.lu.by === 'u2' && hs.lr.id === 'c', hs);
