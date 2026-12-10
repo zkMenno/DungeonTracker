@@ -52,9 +52,13 @@ const B = watch.B;
       const y0 = await p.evaluate(() => scrollY);
       // the pick-up itself (#576): a fixed 400 ms look missed it under --parallel load, where the 220 ms hold timer
       // (web/home-anim.js) fired later than that; the touch stays put, so it is still a still hold
+      // #811 (failed once under a full run, not reproduced in 20 loaded runs): what the press landed on and anything that
+      // ends a hold (pointercancel, pointermove, blur: web/home-anim.js drop), printed with a failure to name the cause
+      await p.evaluate(() => { window.__hold = []; const nm = t => t && (t.className && String(t.className.baseVal ?? t.className) || t.tagName);
+        for (const k of ['pointerdown', 'pointermove', 'pointercancel', 'pointerup', 'blur']) addEventListener(k, e => __hold.push(k + ' ' + (e.pointerType || '') + ' ' + nm(e.target) + ' ' + Math.round(performance.now())), true); });
       await touch('touchStart', at.x, at.y);
       const held = await watch.until(p, () => document.documentElement.classList.contains('grabbing-die'), null, 5000);
-      if (!held) console.log('  (no pick-up: under the finger now ' + JSON.stringify(await p.evaluate(([x, y]) => { const t = document.elementFromPoint(x, y); return t && (t.className && String(t.className.baseVal ?? t.className) || t.tagName); }, [at.x, at.y])) + ')');
+      if (!held) console.log('  (no pick-up: under the finger now ' + JSON.stringify(await p.evaluate(([x, y]) => { const t = document.elementFromPoint(x, y); return t && (t.className && String(t.className.baseVal ?? t.className) || t.tagName); }, [at.x, at.y])) + '; events ' + JSON.stringify(await p.evaluate(() => __hold)) + ')');
       ok('a 220 ms still touch on a die picks it up', held);
       const during = (await p.winListeners(/^touchmove$/)).filter(block);
       ok('…and only now a touchmove listener can stop the scroll (home-anim.js)', during.length === 1 && during[0].file === 'home-anim.js', during);
