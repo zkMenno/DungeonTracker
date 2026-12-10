@@ -31,6 +31,22 @@ withBrowser(async browser => {
   await p.screenshot({ path: path.join(OUT, 'tip-long-390.png') });
   const S = await open('short');
   check('a short tooltip (' + S.term + ') opens without scrolling', S.scrolled === 0, S);
+  // #805 (Menno, 9 Dec, Spells tab near the bottom: "At the end of the page, tooltips get smaller.. open them above it
+  // so they can be bigger"): the same long tooltip on a word at the very end of the page gets the same big bubble
+  // (a spacer under the page makes the room to scroll), and the spacer goes when it closes
+  const E = await p.evaluate(async term => {
+    closeTip('now'); showTab('combat'); const panel = document.querySelector('.panel.on');
+    const w = document.createElement('button'); w.type = 'button'; w.className = 'term'; w.dataset.term = term; w.textContent = term; w.id = 'endword'; panel.appendChild(w);
+    window.scrollTo(0, document.documentElement.scrollHeight); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const h0 = document.documentElement.scrollHeight; toggleTip(w);
+    const bb = document.querySelector('.bubble'); await Promise.all(bb.getAnimations().map(a => a.finished.catch(() => {}))); await new Promise(r => requestAnimationFrame(r));
+    const br = bb.getBoundingClientRect(), wr = w.getBoundingClientRect(), hb = document.querySelector('.top').getBoundingClientRect().bottom;
+    const out = { h: Math.round(br.height), below: br.top >= wr.bottom - 2, bottom: Math.round(br.bottom), wordTo: Math.round(wr.top), hdr: Math.round(hb), spacer: !!document.getElementById('tipspace') };
+    closeTip('now'); await new Promise(r => requestAnimationFrame(r));
+    out.gone = !document.getElementById('tipspace') && document.documentElement.scrollHeight === h0; w.remove(); return out;
+  }, L.term);
+  check('#805: the long tooltip on a word at the very end of the page gets the same big bubble under its word', E.below && E.h >= 380 && E.bottom <= 800 && E.wordTo >= E.hdr - 2, E);
+  check('#805: the room made for it goes when the tooltip closes (page height as before)', E.spacer && E.gone, E);
   check('no page errors', !p.errs.length, p.errs); await p.close2();
 
   // #506: an item's tooltip shows its painted token (src/engine/11-gear-and-traits.js itemArtOf, 16-glossary.js
