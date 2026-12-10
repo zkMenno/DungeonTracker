@@ -92,6 +92,35 @@ rows = v.get('turns',{}).get('list',[]) if s==200 else []
 check('a player reads the turn order: the enemy row has exactly a name, no number and the yes/no', s==200 and rows[1]=={'n':'Goblins','t':None,'b':True}, rows)
 check('…and nothing on the table record carries HP or AC', s==200 and all(k not in json.dumps(v) for k in ['"hp"','"ac"','"max"','Scimitar']), v)
 s,r = turns(False); check('not bloodied: the row has no b at all', s==200 and r['turns']['list'][1]=={'n':'Goblins','t':None}, r)
+# #711: a hurt sends both the turn order and the fight. When the order lands first, the stored fight still says unhurt
+# and "bloodied" goes; the fight landing a moment later must bring it back (from the DM's whole order, turns_dm)
+cur = req('GET','/api/foes/fight?table='+T,tok=td)[1]['fight']
+unhurt = json.loads(json.dumps(cur)); [c.update(hp=c['max']) for c in unhurt['copies'] if c['id'] in cur['init']['goblins']]
+check('setup: the goblins back to full HP', req('POST','/api/foes/fight',{'table':T,'fight':unhurt},td)[0]==200)
+s,r = turns(True); check('#711: the order (bloodied) lands before the fight that hurts: "bloodied" goes for now', s==200 and r['turns']['list'][1]=={'n':'Goblins','t':None}, r)
+s,r = req('POST','/api/foes/fight',{'table':T,'fight':cur},td)
+s2,v = req('GET','/api/collections/tables/records/'+T,tok=ta)
+check('…and the fight landing next brings it back on the players\' turn order', s==200 and s2==200 and v['turns']['list'][1]=={'n':'Goblins','t':None,'b':True}, [s, v.get('turns')])
+# …but an enemy that left the strip (Hidden) and that the DM then deletes never comes back from the DM's order
+# (the security review of #711: its copies gone, nothing marks it Hidden any more)
+hid = json.loads(json.dumps(cur)); og = [c for c in hid['copies'] if c['id'] not in cur['init']['goblins']][-1]   # (40 copies: the most there may be)
+og.update(vis='h'); hid['init']['ogre'] = [og['id']]
+req('POST','/api/foes/fight',{'table':T,'fight':hid},td)
+s,r = req('POST','/api/tables/turns',{'table':T,'turns':{'since':now-1000,'round':1,'cur':0,'list':[{'n':'Pip','t':15,'c':ca['id']},{'n':'Goblins','t':None,'b':True},{'n':'Ogre','t':12}]}},td)
+check('setup: the Hidden ogre is not on the players\' turn order', s==200 and [x['n'] for x in r['turns']['list']]==['Pip','Goblins'], r)
+gone = json.loads(json.dumps(hid)); gone['copies'] = [c for c in gone['copies'] if c['id'] != og['id']]; del gone['init']['ogre']
+s,r = req('POST','/api/foes/fight',{'table':T,'fight':gone},td)
+s2,v = req('GET','/api/collections/tables/records/'+T,tok=ta)
+check('…and once the DM deletes it, its name and initiative still never reach the players', s==200 and s2==200 and 'Ogre' not in json.dumps(v.get('turns')) and [x['n'] for x in v['turns']['list']]==['Pip','Goblins'], [s, v.get('turns')])
+# …nor a Hidden impostor named like a seated character, deleted by the DM (round 2 of the review)
+dop = json.loads(json.dumps(gone)); dg = [c for c in dop['copies'] if c['id'] not in cur['init']['goblins']][-1]; dg.update(vis='h'); dop['init']['pip'] = [dg['id']]
+req('POST','/api/foes/fight',{'table':T,'fight':dop},td)
+s,r = req('POST','/api/tables/turns',{'table':T,'turns':{'since':now-1000,'round':1,'cur':1,'list':[{'n':'Pip','t':18,'b':True},{'n':'Pip','t':15,'c':ca['id']},{'n':'Goblins','t':None,'b':True}]}},td)
+check('setup: the Hidden impostor "Pip" is not on the players\' turn order', s==200 and r['turns']['list']==[{'n':'Pip','t':15,'c':ca['id']},{'n':'Goblins','t':None,'b':True}], r)
+nod = json.loads(json.dumps(dop)); nod['copies'] = [c for c in nod['copies'] if c['id'] != dg['id']]; del nod['init']['pip']
+s,r = req('POST','/api/foes/fight',{'table':T,'fight':nod},td)
+s2,v = req('GET','/api/collections/tables/records/'+T,tok=ta)
+check('…and once the DM deletes it, it still never reaches the players (no row at 18)', s==200 and s2==200 and '18' not in json.dumps([x.get('t') for x in v['turns']['list']]) and v['turns']['list'][-2:]==[{'n':'Pip','t':15,'c':ca['id']},{'n':'Goblins','t':None,'b':True}], [s, v.get('turns')])
 
 # ── The fight goes with the table ─────────────────────────────────────────
 # (A DM seat changing hands deletes it too: table.pb.js /api/dm/check and /api/dm/leave call dropFoes, and the read

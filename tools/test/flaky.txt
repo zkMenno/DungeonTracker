@@ -6,7 +6,6 @@ e2e-retry #610
 e2e-boardnames #617
 e2e-boardfx #634
 e2e-boardmenu #755
-e2e-enemies #711
 e2e-shared #707
 e2e-boardart #661
 combat #652

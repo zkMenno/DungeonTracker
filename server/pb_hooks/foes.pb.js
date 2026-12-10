@@ -114,10 +114,21 @@ routerAdd("POST", "/api/foes/fight", (e) => {
     let under = [];   // the copies under the board's fog (#338): hidden from players like a Hidden one
     try { under = require(`${__hooks}/board_hooks.js`).foesToBoard(tx, tid, fight, r) || []; } catch (err) { console.log("board foes: " + err); }
     try { out.fogged = require(`${__hooks}/board_hooks.js`).fogOf(r); } catch (_) {}
-    // an enemy the DM just hid (#263) leaves the players' turn strip now, not at the DM screen's next send
+    // an enemy the DM just hid (#263) leaves the players' turn strip now, not at the DM screen's next send. And "bloodied"
+    // the strip lost to an older fight comes back (#711: a hurt sends the order and the fight; when the order landed
+    // first, the stored fight still said unhurt): a row already on the strip whose twin (same name and initiative) in the
+    // DM's whole order of this fight (turns_dm, kept by POST /api/tables/turns) has it gets it again, and turnsSeen
+    // below keeps it only where this fight says so. Never a row added (nor the hidden row's place marked): what the strip
+    // doesn't show stays out (round 1 of this fix rebuilt the strip from turns_dm and leaked deleted Hidden enemies).
     try {
       const had = u.turnsOf(T);
-      if (had) { const bu = require(`${__hooks}/board_utils.js`), seen = bu.turnsSeen(had, require(`${__hooks}/board_fog.js`).fogHidden(fight, under), "{{plain:home.dm.hiddenRow}}");
+      let base = had;
+      try { const o = JSON.parse(r.getString("turns_dm") || "null");
+        if (had && Array.isArray(had.list) && o && Array.isArray(o.list) && o.since === had.since) {
+          const b = new Set(o.list.filter(x => x && !x.c && x.b === true).map(x => x.n + "|" + x.t));
+          base = Object.assign({}, had, { list: had.list.map(x => !x.c && !x.b && x.n !== "{{plain:home.dm.hiddenRow}}" && b.has(x.n + "|" + x.t) ? Object.assign({}, x, { b: true }) : x) }); }
+      } catch (_) {}
+      if (had) { const bu = require(`${__hooks}/board_utils.js`), seen = bu.turnsSeen(base, require(`${__hooks}/board_fog.js`).fogHidden(fight, under), "{{plain:home.dm.hiddenRow}}");
         if (!bu.sameJson(seen, had)) { T.set("turns", seen); tx.save(T); } }   // key order aside (stored JSON comes back sorted: #329)
     } catch (err) { console.log("turns seen: " + err); }
   });
