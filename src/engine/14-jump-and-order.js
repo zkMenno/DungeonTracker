@@ -141,7 +141,8 @@ function showTab(k){
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.dataset.panel===k));
   tabIntoView(); tabEdges(); paintPager(); paintJump();
   foldFitSoon();   // (the folds that fit their line, now that this tab shows: §10 foldFit, H13-7)
-  if (k === 'gear' || k === 'combat') paintItemIcons();   // the item pictures, only once a tab with items shows (§11, #332; the weapons too, #621)
+  if (k === 'gear' || k === 'combat') paintItemIcons();
+  if (k === 'gear' && was !== k) giftsLoad();   // a gift or a take request that came in since (§11, #801)   // the item pictures, only once a tab with items shows (§11, #332; the weapons too, #621)
   // the first change of tab brings the "Arrange it" tips (§99, #82), once the new tab has settled
   if (was && was !== k && typeof tipsMeet === 'function') setTimeout(() => tipsMeet(2), 500);
 }

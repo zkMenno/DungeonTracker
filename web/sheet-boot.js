@@ -10,7 +10,7 @@
 // ?copy=1 on someone's sheet: your private copy of it, kept on this device only and never synced (playCopy below).
 // Globals: ASSET_V, withV (also window.withV, for the engine), portraitUrl, shrinkPortrait, sendPortrait (#83), findSheet, offlineBadge, timeout, loadScript, sheetDb,
 //   loadPack, putData, startEngine, playCopy and the copy helpers (COPY_MAX, copyKey, readCopy, copies, saveCopy,
-//   dropCopy, askDropOldest, escHtml), busyToast, withExtras (a subclass's always-prepared spells), COPY_RE, SHEET_DB.
+//   dropCopy, askDropOldest, escHtml), busyToast, giftsApi (#801), withExtras (a subclass's always-prepared spells), COPY_RE, SHEET_DB.
 
 // ── Build tags ─────────────────────────────────────────────────────────────────────────────────────────────
 // ASSET_V: path → content hash (first 10 hex of its sha1) of each file loaded by script (engine, packs, item list),
@@ -193,6 +193,9 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     visitor,   // signed out, on a Public sheet (#548): read-only (mine false), no Notes tab, "Make your own copy" (engine §13)
     // the own picture's address, or '' (engine §2 AVATAR, §18c); setPortrait / dropPortrait change it (owner only)
     portrait,
+    // gifts between party members (#801, engine §2 GIFTS, §11 giftsLoad): none for a signed-out visitor, or someone
+    // else's sheet outside a campaign
+    gifts: !visitor && me && (mine || ch.campaign) ? giftsApi(pb, me, ch, mine) : null,
     setPortrait: mine ? file => sendPortrait(pb, ch.id, file) : null,
     dropPortrait: mine ? () => pb.send('/api/portrait/' + encodeURIComponent(ch.id), { method: 'DELETE', requestKey: null }) : null,
     // opened from this device's offline copy (the server didn't answer in time): the character may be older than the
@@ -331,6 +334,39 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
 })();
 
 // ── Verify to join (#322) ─────────────────────────────────────────────────────────────────────────────────
+// ── Gifts between party members (#801; spec: project doc claude/give-items-spec.md; routes: server/pb_hooks/gifts.pb.js) ──
+// giftsApi(pb, me, ch, mine) → window.SHEET.gifts, what the engine's Gear tab reads and writes through (engine §11):
+//   list: this character's gift rows ({in, out, asks}) as last fetched; people: {character id: name} of the campaign's
+//     other characters this account may read (the party read rule: verified, same campaign, not private), for "Given
+//     to Pip" and the Give box; as: the viewer's own characters in that campaign, who may ask for an item here;
+//     canGive: your own verified character in a campaign. All three kept on this device under the account and the
+//     character (dt-gifts-<account>-<character>; wiped with the account's other data, sw-register.js), so the
+//     giver's counts and the cards hold offline.
+//   load() → the fresh rows (a 404: nobody here may read them, none), the names, stored again; refused or offline: throws.
+//   give / take / accept / decline / cancel: the routes. The server decides who may (same campaign from its own record).
+function giftsApi(pb, me, ch, mine){
+  const KEY = 'dt-gifts-' + me + '-' + ch.id, camp = ch.verified && ch.campaign ? ch.campaign : '';
+  let kept = {}; try { kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) {}
+  const send = (path, method, body) => pb.send('/api/gifts' + path, { method, body, requestKey: null });
+  const api = { list: kept.list || null, people: kept.people || {}, as: kept.as || [], canGive: !!(mine && camp),
+    async load(){
+      const [list, chars] = await Promise.all([
+        pb.send('/api/gifts/char/' + encodeURIComponent(ch.id), { requestKey: null }).catch(e => { if (e && e.status === 404) return { in: [], out: [], asks: [] }; throw e; }),
+        camp ? pb.collection('characters').getFullList({ filter: pb.filter('campaign = {:c} && verified = true && id != {:id}', { c: camp, id: ch.id }), fields: 'id,name,owner', requestKey: null }).catch(() => null) : []]);
+      api.list = list;
+      if (chars) { api.people = Object.fromEntries(chars.map(c => [c.id, String(c.name || '')])); api.as = mine ? [] : chars.filter(c => c.owner === me).map(c => ({ id: c.id, name: String(c.name || '') })); }
+      try { localStorage.setItem(KEY, JSON.stringify({ list: api.list, people: api.people, as: api.as })); } catch (_) {}
+      return list;
+    },
+    give: (to, src, qty) => send('', 'POST', { from: ch.id, src, qty, to }),
+    take: (by, src, qty) => send('/take', 'POST', { by, from: ch.id, src, qty }),
+    accept: id => send('/' + encodeURIComponent(id) + '/accept', 'POST'),
+    decline: id => send('/' + encodeURIComponent(id) + '/decline', 'POST'),
+    cancel: id => send('/' + encodeURIComponent(id), 'DELETE'),
+  };
+  return api;
+}
+
 // Opening your own sheet of a character that's in a D&D Beyond campaign but not verified: a small card at the bottom,
 // "Verify to join <campaign>", with the code (POST /api/claim/<id>, the same one until it's used) and Copy. The player
 // most likely still has D&D Beyond open in another tab (they just copied the link), so: paste it in Notes there, come

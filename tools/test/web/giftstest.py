@@ -1,0 +1,219 @@
+# Server test of giving and taking items (#801: pb_migrations/1765320000_item_gifts.js, pb_hooks/gifts.pb.js and
+# gifts_utils.js; spec: project doc claude/give-items-spec.md, "Acceptance checks").
+# Why: a gift moves an item between two players' sheets, so this pins who may give, ask, accept and read, that the
+# campaign is the server's own (characters.campaign, never a request's or a sheet's), the one count (nothing given
+# twice, also two gives at once) and the caps. Each check fails on a server without #801 (no route, no collection).
+#   1 gifts: give, accept, decline, cancel pending only; an added item; a container holding items 400; more than is left
+#     400, also two at once; a potion used up on D&D Beyond: accept 400 and the row goes
+#   2 campaign: another campaign or none 404, your own without one 400, unverified 404, a campaign id in the body, the
+#     play record or the stored sheet ignored
+#   3 take requests: ask, Give, Refuse, cancel; who gets 404; an item not there or on a private sheet 404; the item
+#     removed before Give 400 and the row goes; the 6th open ask 400
+#   4 caps: the 21st open gift of a sender and to a receiver 400, rows at 0 not counted
+#   5 reads: members, a private sheet's rows (D17a), outsiders, another campaign, signed out, the DM, the board links
+#     403, the records API nothing
+#   6 Pip leaves the campaign on D&D Beyond (the access re-check): his pending gift's accept 404 and gone, a GET deletes
+#     his other stale rows, his accepted gift stays and still subtracts, the old campaign no longer sees his rows
+# Stands in for D&D Beyond with saved answers written into DDB_FIXTURES (characters 900000801-807, the invented
+# campaigns Gift Hollow and Far Shore), removed at the end (.gitignore keeps them out of git if a run is cut short).
+# Accounts made by the test superuser (REVIEW.md R11). Run: python3 tools/test/web/giftstest.py [server URL], or
+# bash tools/verify.sh giftstest. Needs a server started with DDB_FIXTURES set (tools/devserver.sh). Run it once per
+# server start: the server remembers D&D Beyond's answers for 5 minutes, so a second run soon after finds Pip out of
+# the campaign (the set-up check then fails).
+import copy, json, os, sys, threading, time, urllib.parse
+from datetime import datetime, timezone, timedelta
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join
+from _http import req, _su, user, check, all_ok   # the shared test helpers (#534)
+D = os.environ.get('DDB_FIXTURES') or os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'ddb')
+SU = _su(); q = urllib.parse.quote
+ago = lambda days: (datetime.now(timezone.utc) - timedelta(days=days)).strftime('%Y-%m-%d %H:%M:%S.000Z')
+HOLLOW, FAR, DMU = 900200801, 900200802, 900100801
+base = json.load(open(os.path.join(D, '900000001.json')))
+def answer(cid, name, camp):   # one saved D&D Beyond answer: a character in a campaign (or none)
+    a = copy.deepcopy(base); d = a['data']; d['id'] = cid; d['name'] = name; d['userId'] = 900100000 + cid % 1000
+    d['campaign'] = dict(d['campaign'], id=camp, name='Gift Hollow' if camp == HOLLOW else 'Far Shore', dmUserId=DMU, description='', characters=[]) if camp else None
+    json.dump(a, open(os.path.join(D, '%d.json' % cid), 'w'))
+IDS = range(900000801, 900000808)
+gone_files = lambda: [os.remove(os.path.join(D, '%d.json' % c)) for c in IDS if os.path.exists(os.path.join(D, '%d.json' % c))]
+
+ARROWS = {'id': 501, 'name': 'Arrows', 'qty': 60, 'filter': 'Weapon', 'type': 'Ammunition', 'weight': 0.05}
+POTION = {'id': 502, 'name': 'Potion of Healing', 'qty': 1, 'filter': 'Potion', 'desc': 'You regain 2d4 + 2 Hit Points.'}
+PACK = [{'id': 503, 'name': 'Backpack', 'qty': 1, 'isContainer': True}, {'id': 504, 'name': 'Rope', 'qty': 1, 'cont': 503}, {'id': 505, 'name': 'Pouch', 'qty': 1, 'isContainer': True},
+        {'id': 506, 'name': 'Ring of Protection', 'qty': 1, 'attune': True, 'attuned': True, 'equipped': True, 'magic': True}]
+ROPE = 'add-mabc1234wxyz'
+def sheet(ddb, *items, **extra): return dict({'id': ddb, 'inventory': list(items)}, **extra)
+
+def mk(tok, owner, ddb, data, vis='party'):
+    s, c = req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': owner, 'data': data, 'visibility': vis}, tok)
+    return c if s == 200 else {'id': 'x' * 15, 'err': c}
+setdata = lambda tok, c, data: req('PATCH', '/api/collections/characters/records/' + c['id'], {'data': data}, tok)[0]
+give = lambda tok, frm, to, src, qty, **kw: req('POST', '/api/gifts', dict({'from': frm['id'], 'to': to['id'], 'src': str(src), 'qty': qty}, **kw), tok)
+take = lambda tok, by, frm, src, qty: req('POST', '/api/gifts/take', {'by': by['id'], 'from': frm['id'], 'src': str(src), 'qty': qty}, tok)
+act = lambda tok, gid, what: req('POST', '/api/gifts/%s/%s' % (gid, what), {}, tok)
+cancel = lambda tok, gid: req('DELETE', '/api/gifts/' + gid, tok=tok)
+listed = lambda tok, c: req('GET', '/api/gifts/char/' + c['id'], tok=tok)
+row = lambda gid: req('GET', '/api/collections/item_gifts/records/' + gid, tok=SU)
+gid = lambda r: (r[1].get('gift') or {}).get('id', 'none') if r[0] == 200 and isinstance(r[1], dict) else 'none'
+def ids(tok, c, part=None):
+    s, r = listed(tok, c)
+    if s != 200: return None
+    return [x['id'] for k in ([part] if part else ['in', 'out', 'asks']) for x in r.get(k, [])]
+def wipe():
+    for x in req('GET', '/api/collections/item_gifts/records?perPage=500', tok=SU)[1].get('items', []): req('DELETE', '/api/collections/item_gifts/records/' + x['id'], tok=SU)
+
+try:
+    for cid, n, camp in ((900000801, 'Corwin', HOLLOW), (900000802, 'Pip', HOLLOW), (900000803, 'Bree', HOLLOW), (900000804, 'Bob', HOLLOW),
+                         (900000805, 'Oz', FAR), (900000806, 'Nim', None), (900000807, 'Una', HOLLOW)): answer(cid, n, camp)
+    R = str(int(time.time()))[-6:]
+    (tc, ic), (tp, ip), (tb, ib), (tbo, ibo), (to, io), (tu, iu), (td, idd), (tx, ix) = [user('gift' + x + R) for x in ('corwin', 'pip', 'bree', 'bob', 'oz', 'una', 'dm', 'out')]
+    corwin = mk(tc, ic, 900000801, sheet(900000801, ARROWS, POTION, *PACK, campaign='Far Shore'))
+    pip = mk(tp, ip, 900000802, sheet(900000802))
+    bree = mk(tb, ib, 900000803, sheet(900000803, dict(ARROWS, id=601, qty=30)))
+    bob = mk(tbo, ibo, 900000804, sheet(900000804, dict(POTION, id=701, qty=5)), vis='private')
+    oz = mk(to, io, 900000805, sheet(900000805))
+    nim = mk(tp, ip, 900000806, sheet(900000806, dict(ARROWS, id=801)))   # Pip's player's second character, in no campaign
+    una = mk(tu, iu, 900000807, sheet(900000807, dict(ARROWS, id=901)))   # never verified
+    for c in (corwin, pip, bree, bob, oz, nim): req('PATCH', '/api/collections/characters/records/' + c['id'], {'verified': True}, SU)
+    # Corwin's tracker: a rope added in the app, and a campaign id that must not count
+    s1, _ = req('POST', '/api/collections/play/records', {'character': corwin['id'], 'state': {'campaign': str(FAR), 'addm': {ROPE: {'inv': {'name': 'Rope, hempen', 'qty': 3, 'added': True}, 'had': 0, 'at': 1, 't': 1}}}}, tc)
+    s2, tb_ = req('GET', '/api/collections/tables/records?filter=' + q("kind='campaign' && campaign='%d'" % HOLLOW), tok=SU)
+    T = ((tb_.get('items') or [{}])[0]).get('id', '')
+    req('PATCH', '/api/collections/tables/records/' + T, {'dm': idd, 'dm_ddb_user': DMU, 'dm_checked': ago(0)}, SU)
+    check('(set-up: six characters from D&D Beyond in their campaigns, Corwin\'s tracker, the campaign table with its DM)',
+          all(not c.get('err') for c in (corwin, pip, bree, bob, oz, nim, una)) and corwin.get('campaign') == pip.get('campaign') == str(HOLLOW) and oz.get('campaign') == str(FAR) and nim.get('campaign') == '' and s1 == 200 and T,
+          [corwin.get('campaign'), pip.get('campaign'), oz.get('campaign'), nim.get('campaign'), s1, T, corwin.get('err')])
+
+    # ── 1 Gifts ──
+    r = give(tc, corwin, pip, 501, 2); G1 = gid(r)
+    check('1 Corwin gives Pip 2 arrows: pending', r[0] == 200 and r[1]['gift']['state'] == 'pending', r)
+    s, l = listed(tp, pip); g = next((x for x in l.get('in', []) if x['id'] == G1), {}) if s == 200 else {}
+    check('1 …Pip sees it, with the item copied (no description) and 2 left', g.get('qty') == 2 and g.get('left') == 2 and g.get('item', {}).get('name') == 'Arrows' and 'desc' not in g.get('item', {}) and g.get('fromName') == 'Corwin' and 'by' not in g, g or [s, l])
+    x = row(G1)[1]; check('1 …stored with the server\'s campaign (not the one in Corwin\'s sheet or tracker), fromBase 60, by Corwin\'s account', x.get('campaign') == str(HOLLOW) and x.get('fromBase') == 60 and x.get('by') == ic, x)
+    r = act(tp, G1, 'accept'); check('1 Pip accepts', r[0] == 200 and r[1]['gift']['state'] == 'accepted', r)
+    check('1 …an accepted gift can\'t be withdrawn (404)', cancel(tc, G1)[0] == 404)
+    G2 = gid(give(tc, corwin, pip, 501, 1)); s = act(tp, G2, 'decline')[0]
+    check('1 Pip refuses another: gone', s == 200 and row(G2)[0] == 404, s)
+    G3 = gid(give(tc, corwin, pip, 501, 1))
+    check('1 …Pip can\'t withdraw Corwin\'s gift (404); Corwin can', cancel(tp, G3)[0] == 404 and cancel(tc, G3)[0] == 200 and row(G3)[0] == 404)
+    r = give(tc, corwin, pip, ROPE, 2); GR = gid(r)
+    check('1 an item added in the app (a rope) can be given', r[0] == 200 and row(GR)[1].get('fromBase') == 3, r)
+    check('1 …but not more than the 3 there are', give(tc, corwin, bree, ROPE, 2)[0] == 400)
+    r = give(tc, corwin, pip, 506, 1); it = row(gid(r))[1].get('item') or {}
+    check('1 an attuned, worn ring arrives unattuned and unequipped, still needing attunement (D10)', r[0] == 200 and it.get('attune') is True and 'attuned' not in it and it.get('equipped') is False, [r, it])
+    cancel(tc, gid(r))
+    r = give(tc, corwin, pip, 503, 1); check('1 a container holding items: 400', r[0] == 400, r)
+    r = give(tc, corwin, pip, 505, 1); check('1 an empty pouch: fine', r[0] == 200, r); cancel(tc, gid(r))
+    r = give(tc, corwin, pip, 501, 59); check('1 59 arrows of 60 with 2 given: 400', r[0] == 400 and 'that many' in json.dumps(r[1]), r)
+    out = []
+    th = [threading.Thread(target=lambda: out.append(give(tc, corwin, pip, 501, 30))) for _ in range(2)]
+    [t.start() for t in th]; [t.join() for t in th]
+    check('1 two gives of 30 of the 58 left at the same moment: one goes through, the other 400', sorted(o[0] for o in out) == [200, 400], [o[0] for o in out])
+    for o in out: o[0] == 200 and cancel(tc, gid(o))
+    GP = gid(give(tc, corwin, pip, 502, 1))
+    setdata(tc, corwin, sheet(900000801, ARROWS, *PACK))   # Corwin drinks the potion on D&D Beyond and syncs
+    r = act(tp, GP, 'accept'); check('1 Corwin used up the potion on D&D Beyond: Pip\'s accept 400 with Corwin\'s name, and the row goes', r[0] == 400 and 'Corwin no longer has it' in json.dumps(r[1]) and row(GP)[0] == 404, r)
+
+    setdata(tc, corwin, sheet(900000801, ARROWS, dict(POTION, qty=2), *PACK)); GQ = gid(give(tc, corwin, pip, 502, 2))
+    setdata(tc, corwin, sheet(900000801, ARROWS, dict(POTION, qty=1), *PACK))   # Corwin drinks one of the two on D&D Beyond
+    r = act(tp, GQ, 'accept'); x = row(GQ)[1]
+    check('1 2 potions given, 1 drunk on D&D Beyond: Pip\'s accept gets 1 (the row stored with qty 1)', r[0] == 200 and r[1]['gift']['qty'] == 1 and x.get('qty') == 1 and x.get('state') == 'accepted', [r, x])
+    check('1 …and Corwin has none left to give', give(tc, corwin, bree, 502, 1)[0] == 400)
+
+    # an added item's uses at the table, taken into its count at a sync (play.state addm entry spent, engine §2
+    # addSpend), are play, not a removal: the gift counts from before them, as the sheet does
+    ROPE5 = 'add-mrope5uses01'
+    def setaddm(entry):
+        pr = req('GET', '/api/collections/play/records?filter=' + q("character='%s'" % corwin['id']), tok=SU)[1]['items'][0]
+        st = pr['state']; st.setdefault('addm', {})[ROPE5] = entry
+        return req('PATCH', '/api/collections/play/records/' + pr['id'], {'state': st}, SU)[0]
+    s5 = setaddm({'inv': {'name': 'Silk rope', 'qty': 5, 'added': True}, 'had': 0, 'at': 2, 't': 2})
+    r = give(tc, corwin, pip, ROPE5, 2); G5 = gid(r)
+    check('1 5 added silk rope, 2 given (fromBase 5)', s5 == 200 and r[0] == 200 and row(G5)[1].get('fromBase') == 5, r)
+    setaddm({'inv': {'name': 'Silk rope', 'qty': 3, 'added': True}, 'had': 0, 'at': 2, 't': 3, 'spent': 2})   # 2 used, taken in at a sync
+    r = give(tc, corwin, bree, ROPE5, 1); G6 = gid(r)
+    check('1 …2 used at the table and taken in at a sync: a further give of 1 is allowed', r[0] == 200, r)
+    check('1 …but not one more (5 − 2 given − 2 used − 1 given)', give(tc, corwin, bree, ROPE5, 1)[0] == 400)
+    r = act(tp, G5, 'accept')
+    check('1 …and Pip\'s accept of the 2 isn\'t refused (still 2)', r[0] == 200 and r[1]['gift']['qty'] == 2, r)
+    cancel(tc, G6)
+
+    # ── 2 Campaign ──
+    check('2 a receiver in another campaign: 404', give(tc, corwin, oz, 501, 1)[0] == 404)
+    check('2 …also with that campaign sent in the body: 404', give(tc, corwin, oz, 501, 1, campaign=str(FAR))[0] == 404)
+    check('2 a receiver in no campaign: 404', give(tc, corwin, nim, 501, 1)[0] == 404)
+    r = give(tp, nim, pip, 801, 1); check('2 your own character in no campaign: 400 "Join a D&D Beyond campaign"', r[0] == 400 and 'Join a D&D Beyond campaign' in json.dumps(r[1]), r)
+    check('2 an unverified character giving, or receiving: 404', give(tu, una, pip, 901, 1)[0] == 404 and give(tc, corwin, una, 501, 1)[0] == 404)
+    check('2 giving from someone else\'s character: 404', give(tp, corwin, pip, 501, 1)[0] == 404)
+    check('2 Pip opening Oz\'s gifts (another campaign): 404', listed(tp, oz)[0] == 404)
+
+    # ── 3 Take requests ──
+    r = take(tp, pip, corwin, 501, 2); A1 = gid(r)
+    check('3 Pip asks Corwin for 2 arrows: a pending request', r[0] == 200 and r[1]['gift'].get('ask') is True, r)
+    s, l = listed(tc, corwin); check('3 …Corwin sees it among his requests', s == 200 and A1 in [x['id'] for x in l.get('asks', [])], l)
+    check('3 …Pip\'s own accept on it 404, Bree\'s 404, Corwin\'s cancel 404', act(tp, A1, 'accept')[0] == 404 and act(tb, A1, 'accept')[0] == 404 and cancel(tc, A1)[0] == 404)
+    r = act(tc, A1, 'accept'); check('3 Corwin gives: accepted, and it now counts as given', r[0] == 200 and A1 in (ids(tp, pip, 'in') or []), r)
+    AB = gid(take(tp, pip, bree, 601, 40)); r = act(tb, AB, 'accept')
+    check('3 Pip asks Bree for 40 of her 30 arrows: Give hands over 30 (stored qty 30)', r[0] == 200 and r[1]['gift']['qty'] == 30 and row(AB)[1].get('qty') == 30, r)
+    cancel(tp, AB); req('DELETE', '/api/collections/item_gifts/records/' + AB, tok=SU)
+    A2 = gid(take(tp, pip, corwin, 501, 1)); check('3 Corwin refuses one: gone', act(tc, A2, 'decline')[0] == 200 and row(A2)[0] == 404)
+    A3 = gid(take(tp, pip, corwin, 501, 1)); check('3 Pip cancels his own: gone', cancel(tp, A3)[0] == 200 and row(A3)[0] == 404)
+    check('3 asking for an item not on Corwin\'s sheet: 404', take(tp, pip, corwin, 999, 1)[0] == 404)
+    check('3 asking Bob (a private sheet) for his potion: 404', take(tp, pip, bob, 701, 1)[0] == 404)
+    check('3 asking with someone else\'s character: 404', take(tp, bree, corwin, 501, 1)[0] == 404)
+    asks = [take(tp, pip, corwin, 501, 1) for _ in range(5)]; r = take(tp, pip, corwin, 501, 1)
+    check('3 five open requests are fine, the 6th: 400', all(a[0] == 200 for a in asks) and r[0] == 400, [a[0] for a in asks] + [r])
+    for a in asks[1:]: cancel(tp, gid(a))
+    setdata(tc, corwin, sheet(900000801, *PACK))   # Corwin loses his arrows on D&D Beyond and syncs
+    r = act(tc, gid(asks[0]), 'accept'); check('3 the arrows removed on D&D Beyond before Give: 400 "You no longer have it", the request goes', r[0] == 400 and 'no longer have it' in json.dumps(r[1]) and row(gid(asks[0]))[0] == 404, r)
+    setdata(tc, corwin, sheet(900000801, ARROWS, *PACK))
+
+    # ── 4 Caps ──
+    wipe()
+    sent = [give(tc, corwin, bree if i % 2 else bob, 501, 1)[0] for i in range(20)]; r = give(tc, corwin, pip, 501, 1)
+    check('4 twenty open gifts from one account are fine, the 21st: 400', sent == [200] * 20 and r[0] == 400 and '20 gifts' in json.dumps(r[1]), [sent, r])
+    setdata(tc, corwin, sheet(900000801, dict(ARROWS, qty=42), *PACK))   # 18 arrows gone on D&D Beyond: the 18 oldest gifts are at 0
+    r = give(tc, corwin, pip, 501, 1); check('4 …once 18 of them are at 0 (hidden), giving works again', r[0] == 200, r)
+    wipe(); setdata(tc, corwin, sheet(900000801, ARROWS, *PACK))
+    s1 = [give(tc, corwin, pip, 501, 1)[0] for _ in range(15)] + [give(tb, bree, pip, 601, 1)[0] for _ in range(5)]
+    r = give(tb, bree, pip, 601, 1)
+    check('4 twenty open gifts to one account are fine, the 21st: 400', s1 == [200] * 20 and r[0] == 400 and 'That player has 20' in json.dumps(r[1]), [s1, r])
+    wipe()
+
+    # ── 5 Reads ──
+    GA = gid(give(tc, corwin, pip, 501, 2)); GB = gid(give(tbo, bob, corwin, 701, 1)); GC = gid(give(tb, bree, pip, 601, 1))
+    check('5 Bree (same campaign) sees Corwin\'s gift to Pip', GA in (ids(tb, corwin, 'out') or []))
+    check('5 Bob (private sheet) gives to Corwin: Pip\'s view of Corwin doesn\'t show it', GB not in (ids(tp, corwin) or [GB]) and GA in (ids(tp, corwin) or []))
+    check('5 …Corwin\'s own view and the DM\'s do', GB in (ids(tc, corwin, 'in') or []) and GB in (ids(td, corwin, 'in') or []))
+    check('5 the DM sees every row on each sheet', set(ids(td, pip) or []) == {GA, GC} and set(ids(td, corwin) or []) == {GA, GB})
+    check('5 an outsider and a player of another campaign: 404', listed(tx, corwin)[0] == 404 and listed(to, corwin)[0] == 404)
+    req('PATCH', '/api/collections/characters/records/' + corwin['id'], {'visibility': 'public'}, tc)
+    check('5 Corwin\'s sheet public: a signed-in outsider still 404, signed out 401', listed(tx, corwin)[0] == 404 and listed(None, corwin)[0] == 401)
+    req('PATCH', '/api/collections/characters/records/' + corwin['id'], {'visibility': 'party'}, tc)
+    s, m = req('POST', '/api/tables', {'name': 'Gift board', 'dm': True}, td); BT = (m.get('table') or {}).get('id', '')
+    s, L = req('POST', '/api/board/link', {'table': BT}, td); GT = screen_join(req, _su, {'code': L.get('code')})[1].get('token')
+    s, L = req('POST', '/api/board/link', {'table': BT, 'kind': 'spectator'}, td); SP = screen_join(req, _su, {'code': L.get('code')})[1].get('token')
+    for who, tok in (('a tablet', GT), ('a spectator', SP)):
+        got = [listed(tok, corwin)[0], give(tok, corwin, pip, 501, 1)[0], take(tok, pip, corwin, 501, 1)[0], act(tok, GA, 'accept')[0], act(tok, GA, 'decline')[0], cancel(tok, GA)[0]]
+        check('5 %s board link: 403 on every route' % who, tok and got == [403] * 6, [bool(tok), got])
+    s, l = req('GET', '/api/collections/item_gifts/records', tok=tp); s2, _ = req('GET', '/api/collections/item_gifts/records/' + GA, tok=tp)
+    s3, _ = req('POST', '/api/collections/item_gifts/records', {'campaign': str(HOLLOW), 'from': corwin['id'], 'to': pip['id'], 'src': '501', 'qty': 1, 'state': 'accepted'}, tp)
+    s4, _ = req('PATCH', '/api/collections/item_gifts/records/' + GA, {'state': 'accepted'}, tc)
+    check('5 the records API gives nothing: list, view, create, change', s in (200, 403) and GA not in json.dumps(l) and s2 in (403, 404) and s3 in (400, 403) and s4 in (403, 404), [s, s2, s3, s4])
+
+    # ── 6 Pip leaves the campaign (the access re-check reads D&D Beyond again) ──
+    check('6 (before: an accepted gift to Pip)', act(tp, GA, 'accept')[0] == 200)
+    GD = gid(give(tc, corwin, pip, 501, 1)); GE = gid(give(tb, bree, pip, 601, 1))
+    answer(900000802, 'Pip', None)
+    req('PATCH', '/api/collections/characters/records/' + pip['id'], {'checked': ago(15)}, SU)
+    req('POST', '/api/crons/access-recheck', {}, SU)
+    end = time.time() + 60
+    while time.time() < end and req('GET', '/api/collections/characters/records/' + pip['id'], tok=SU)[1].get('campaign') != '': time.sleep(0.5)
+    check('6 (the re-check moves Pip out of Gift Hollow)', req('GET', '/api/collections/characters/records/' + pip['id'], tok=SU)[1].get('campaign') == '')
+    check('6 Pip\'s accept of a gift from before: 404, and the row goes', act(tp, GD, 'accept')[0] == 404 and row(GD)[0] == 404)
+    check('6 …a GET on Pip deletes his other stale pending rows', ids(tp, pip) is not None and row(GE)[0] == 404)
+    s, l = listed(tc, corwin); g = next((x for x in l.get('out', []) if x['id'] == GA), {}) if s == 200 else {}
+    check('6 his accepted gift stays and still takes 2 arrows off Corwin', g.get('state') == 'accepted' and g.get('left') == 2 and row(GA)[0] == 200, g or l)
+    check('6 the DM and Bree no longer see Pip\'s rows (404); Pip\'s owner still does', listed(td, pip)[0] == 404 and listed(tb, pip)[0] == 404 and GA in (ids(tp, pip) or []))
+finally:
+    wipe(); gone_files()
+sys.exit(0 if all_ok() else 1)
