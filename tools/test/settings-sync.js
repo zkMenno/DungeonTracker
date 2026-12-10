@@ -21,7 +21,7 @@
 //     live ping) reaches the page; a dice set deleted stays deleted
 // Run: node tools/test/settings-sync.js (after node tools/build.js), or via bash tools/test.sh.
 const fs = require('fs');
-const { check, withBrowser, openSheet, fixtureSheet, url } = require('./lib');
+const { check, withBrowser, openSheet, covPage, fixtureSheet, url } = require('./lib');
 
 withBrowser(async browser => {
   const F = fixtureSheet('rogue-fighter', d => { d.syncedAt = '2026-12-03T09:00:00.000Z'; }, 'settings-a');
@@ -171,6 +171,7 @@ withBrowser(async browser => {
   }, [skey, old]);
   fail = 1;   // the first send fails: the stored record's old keys arrive meanwhile (below), then it's sent again
   const O = await C.newPage(); O.errs = []; O.on('pageerror', e => O.errs.push(e.message)); O.setDefaultTimeout(8000);
+  await covPage(O);   // (the owner's sheet runs the account code: counted in the engine coverage)
   await O.goto(url(F)); await O.waitForFunction(() => typeof PREF_READY !== 'undefined' && PREF_READY);
   const T2 = T1 + 120e3;
   // (the posts are seen here, outside the page: polled, at most 5 s)
@@ -224,6 +225,6 @@ withBrowser(async browser => {
   check('a dice set the player deleted stays deleted (not brought back from the account)', !gone.includes('zyx987') && !(acct.p.myDice || []).some(e => e.id === 'zyx987'), { gone, my: acct.p.myDice });
 
   check('no page errors', !p.errs.length && !q.errs.length && !O.errs.length, p.errs.concat(q.errs, O.errs));
-  await C.close();
+  await O.covDone(); await C.close();
   await p.close2();
 });
