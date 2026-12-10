@@ -8,9 +8,9 @@
 // text that have no entry at all.
 // Output: one line per mismatch (monster, attack, what the text says, what the parser made); MA_JSON=<file> writes
 // them as JSON too. Known, reviewed mismatches live in golden/monster-mismatches.json: the test fails only on new
-// ones (MA_UPDATE=1 rewrites that list after review). Run: node tools/test/polish/monster-audit.js, or polish.sh.
+// ones (MA_UPDATE=1 rewrites that list after review). Run: node tools/test/monster-audit.js; in bash tools/test.sh sheets (#792).
 const fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..', '..', '..'), KNOWN = path.join(__dirname, 'golden', 'monster-mismatches.json');
+const ROOT = path.join(__dirname, '..', '..'), KNOWN = path.join(__dirname, 'golden', 'monster-mismatches.json');
 const CONDITION = /\b(if|when|while|against|unless|instead|per|each time|on a (?:failed|successful)|must|DC)\b/i;
 const avg = f => { let t = 0; for (const m of f.replace(/\s+/g, '').matchAll(/([+-]?)(\d*)d(\d+)|([+-]?)(\d+)/g)) {
   if (m[3]) t += (m[1] === '-' ? -1 : 1) * (+(m[2] || 1)) * (+m[3] + 1) / 2; else t += (m[4] === '-' ? -1 : 1) * +m[5]; } return t; };
