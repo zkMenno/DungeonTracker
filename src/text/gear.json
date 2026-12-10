@@ -365,5 +365,14 @@
     "givenTo": "Given to {name}",
     "waiting": "Offered to {name}, waiting for them to accept",
     "from": "From {name}"
+  },
+  "party": {
+    "whose": "Whose gear",
+    "character": "Character",
+    "party": "Party",
+    "intro": "What the party carries, as each sheet shows it. Gifts show with whoever has them now, and Private sheets stay out of sight.",
+    "loading": "Gathering the party’s packs…",
+    "offline": "The party’s gear needs a connection. Press Party again once you’re online.",
+    "nothing": "Carries nothing yet."
   }
 }
