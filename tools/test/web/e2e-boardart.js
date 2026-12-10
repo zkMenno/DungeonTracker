@@ -72,9 +72,14 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
   await watch.tool(db, '#bmapsbtn'); await db.waitForSelector('[data-act="ground"]');
   ok('Maps lists 50 ground tiles', await db.$$eval('[data-act="ground"]', e => e.length) === 50);
   await db.screenshot({ path: path.join(OUT, 'boardart-ground-panel-1280.png') });
+  // ground() sends the map twice: upload() lays it at its own size (1 px a pixel, ~31 squares), then a layout call scales
+  // it to the grid. Under load the picture loaded between the two and the check measured the first (#661 #829: mw/tw
+  // 30.7 = 3072 px over 100 px squares), so it waits for that second answer.
+  const scaled = db.waitForResponse(r => r.request().method() === 'POST' && /\/api\/board\/layout$/.test(r.url()) && /"scale"/.test(r.request().postData() || ''), { timeout: 30000 }).then(() => true, () => false);
   await db.click('[data-act="ground"][data-id="tile-grass"]');
   const laid = await watch.until(db, () => { const i = document.querySelector('#bmaps img'); return i && i.complete && i.naturalWidth > 0; }, null, 30000);
   ok('a grass ground goes in as a map on every board', laid && await watch.until(pb, () => { const i = document.querySelector('#bmaps img'); return i && i.complete && i.naturalWidth > 0; }, null, 15000));
+  await scaled; await watch.until(db, () => { const i = document.querySelector('#bmaps img'); return i && Math.abs(parseFloat(i.style.width) - 2400) < 1; }, null, 5000);   // (24 squares of 100)
   const rect = await db.evaluate(() => { const i = document.querySelector('#bmaps img'), t = document.querySelector('#btokens [data-id="bag1"]'); const a = i.getBoundingClientRect(), b = t.getBoundingClientRect(); return { mw: a.width, tw: b.width, dx: b.left - a.left, dy: b.top - a.top }; });
   ok('…laid on the grid\'s corner, 24 squares wide at the grid\'s size', Math.abs(rect.mw / rect.tw - 24) < 0.6 && Math.abs(rect.dx / rect.tw - 2) < 0.3 && Math.abs(rect.dy / rect.tw - 2) < 0.3, rect);
   await db.keyboard.press('Escape');

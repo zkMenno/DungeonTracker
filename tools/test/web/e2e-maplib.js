@@ -52,11 +52,14 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
 
   // ── Pick it: an ordinary map, on the grid's corner, 20 × 20 squares ──
   const up = db.waitForRequest(r => r.method() === 'POST' && /\/api\/board\/map\/[a-z0-9]+$/.test(r.url()), { timeout: 30000 }).then(() => true, () => false);
+  // a pick goes out twice: upload() lays the map at its own size (scale 1), then a layout call scales it to the grid; wait
+  // for that second answer before reading the store (round 14: under a full parallel run the read saw scale 1)
+  const scaled = db.waitForResponse(r => r.request().method() === 'POST' && /\/api\/board\/layout$/.test(r.url()) && /"scale"/.test(r.request().postData() || ''), { timeout: 30000 }).then(() => true, () => false);
   await db.click('[data-act="libpick"][data-id="tavern-generic"]');
   ok('picking sends it through the ordinary map upload', await up);
   ok('…the full picture loads only now', art.includes('/art/maps/tavern-generic.webp'));
   const laid = await watch.until(db, () => { const i = document.querySelector('#bmaps img'); return i && i.complete && i.naturalWidth > 0; }, null, 30000);
-  ok('the map shows on the board', laid);
+  ok('the map shows on the board', laid && await scaled);
   const rec = await db.evaluate(async tid => {
     const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token, get = async u => (await fetch(u, { headers: { Authorization: tk } })).json();
     const bd = (await get('/api/collections/boards/records?filter=' + encodeURIComponent('table="' + tid + '"'))).items[0];
