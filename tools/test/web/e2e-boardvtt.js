@@ -36,7 +36,10 @@ const FIX = path.join(__dirname, '..', '..', '..', 'server', 'testdata', 'vtt');
   // the room
   await db.setInputFiles('#bfile', path.join(FIX, 'room.dd2vtt'));
   ok('room.dd2vtt: "Map in with its walls (10), doors (1) and lights (2)"', await toasted(/walls \(10\), doors \(1\) and lights \(2\)/), await db.$$eval('.btoast', e => e.map(x => x.textContent)));
-  const maps = (await call(d, '/api/collections/board_maps/records?filter=' + encodeURIComponent('board.table="' + tid + '"'))).j.items || [];
+  // the maps with their walls and lights as the DM reads them (#770: hidden fields, the DM's walls route)
+  const withWalls = async () => { const wl = (await call(d, '/api/board/walls', { table: tid })).j.maps || {};
+    return ((await call(d, '/api/collections/board_maps/records?filter=' + encodeURIComponent('board.table="' + tid + '"'))).j.items || []).map(x => Object.assign({}, x, wl[x.id])); };
+  const maps = await withWalls();
   const m = maps[0] || {};
   ok('…one map, 500 × 400, with 11 segments (one a closed door) and 2 lights', maps.length === 1 && m.w === 500 && m.h === 400 && (m.walls || []).length === 11 &&
     (m.walls || []).filter(w => w.k === 'd' && w.s === 'c').length === 1 && (m.lights || []).length === 2, [m.w, m.h, (m.walls || []).length, (m.lights || []).length]);
@@ -49,7 +52,7 @@ const FIX = path.join(__dirname, '..', '..', '..', 'server', 'testdata', 'vtt');
   const png = Buffer.from((await db.evaluate(() => { const c = document.createElement('canvas'); c.width = 300; c.height = 200; c.getContext('2d').fillRect(0, 0, 300, 200); return c.toDataURL('image/png'); })).split(',')[1], 'base64');
   await db.setInputFiles('#bfile', { name: 'plain.png', mimeType: 'image/png', buffer: png });
   await db.waitForFunction(() => document.querySelectorAll('#bmaps img').length === 2, null, { timeout: 15000 }).catch(() => {});
-  const maps2 = (await call(d, '/api/collections/board_maps/records?filter=' + encodeURIComponent('board.table="' + tid + '"'))).j.items || [];
+  const maps2 = await withWalls();
   ok('a plain picture still goes in as a plain map (no walls)', maps2.length === 2 && maps2.some(x => x.w === 300 && !(x.walls || []).length), maps2.map(x => [x.w, (x.walls || []).length]));
 
   await watch.tool(db, '[data-act="fit"]');
