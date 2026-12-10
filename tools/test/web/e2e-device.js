@@ -2,7 +2,7 @@
 //   • Remove takes the character's tracker copies off this device too (<pack>-play-<id> with -base and -dirty, -ui-,
 //     -notes-cache-, -notes-<id>-moved), and pruning old offline copies does the same, except for a character with
 //     changes not sent yet; since #146 also -part, -syncsec, -surge-, the sync card's dt-sync-…-<id> marks and, on
-//     Remove, the character's queued and refused notes; only the 50 most recent characters keep their look choices (dt-look-)
+//     Remove, the character's queued and refused notes (#780: also when it has no D&D Beyond id); only the 50 most recent characters keep their look choices (dt-look-)
 //   • Sign out counts unsent changes by the same rule the wipe keeps them by (window.unsentChanges, web/sw-register.js)
 //   • a login change in another tab sends only pages with player data home: Help stays, a sheet goes
 //   • a sheet whose pack can't be fetched (offline, never saved) says so instead of hanging on "Opening your sheet…"
@@ -63,6 +63,12 @@ const B = watch.B;
   ok('…nor “Play a copy” snapshots of other players’ sheets whose handle holds -ui or -play', (await engine('^copy-.*-' + ddb + '$')).length === 3, await engine('^copy-'));
   ok('#146: …and the keys that used to stay until sign-out (-part, -syncsec, -surge-, dt-sync-, its queued and refused notes)', (await engine(moreRe)).length === 0, await engine(moreRe));
   ok('#146: …but not another character\'s that only look alike', (await engine('^(dt-sync-checked-1' + ddb + '|note-queue-other)$')).length === 2, await engine('^(dt-sync-|note-queue-)'));
+  // #780: a character with no D&D Beyond id (and no saved copy to read one from): Remove still takes its queued and
+  // refused notes; pruning (keepUnsent) never does
+  await p.evaluate(() => { for (const c of ['noddb1', 'noddb2']) { localStorage.setItem('note-queue-' + c, '[{}]'); localStorage.setItem('note-failed-' + c, '[]'); }
+    window.sheetCache.drop('noddb1', ''); window.sheetCache.drop('noddb2', null, true); });
+  ok('#780: Remove of a character with no D&D Beyond id takes its queued and refused notes', (await engine('^note-(queue|failed)-noddb1$')).length === 0, await engine('^note-(queue|failed)-noddb1$'));
+  ok('#780: …pruning keeps them', (await engine('^note-(queue|failed)-noddb2$')).length === 2, await engine('^note-(queue|failed)-noddb2$'));
 
   // ── Pruning old offline copies: engine keys go, unless the character has unsent changes ──
   const pr = await p.evaluate(() => {

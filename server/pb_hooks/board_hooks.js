@@ -1006,24 +1006,12 @@ function partyToBoard(app, tableId, onlyChar, drop) {
   // sheetFacts keeps them in the server's store next to the character's "updated" time (#329), so the read inside the
   // transaction finds them there and runs no model while it holds the lock (unless the sheet was saved in between).
   if (!onlyChar) { if (!boardOf(app, tableId, false)) return; for (const cid of seatsAt(app, tableId)) sheetFacts(app, cid); }
-  // under the field's 16000 bytes whatever the names: measured as stored (& < > become 6 bytes each; 4 for any other
-  // character beyond plain ASCII, the most UTF-8 takes), review 19 Nov
-  const stored = x => JSON.stringify(x).replace(/[&<>]/g, "&amp;&").replace(/[^\x00-\x7f]/g, "xxxx").length;
   // Only the party field (and, with drop, fx and tokens) changes: a save writes the whole record, so the copy read
   // above must never be saved (it could put back tokens someone moved meanwhile: review, 19 Nov).
   app.runInTransaction(tx => {
     const rec = boardOf(tx, tableId, false);
     if (!rec) return;
-    const byId = {};
-    for (const x of J(rec, "party") || []) if (x && x.id) byId[x.id] = x;
-    const party = [], hid = [];
-    for (const cid of seatsAt(tx, tableId)) {
-      const kept = onlyChar && cid !== onlyChar && byId[cid];
-      if (!kept && (sheetFacts(tx, cid) || {}).hid) { hid.push(cid); continue; }   // Hidden (#806): no seat
-      const seat = kept ? byId[cid] : seatOf(tx, cid, byId[cid]);
-      if (seat) party.push(seat);
-    }
-    while (party.length && stored(party) > 15000) party.pop();
+    const hid = [], party = partyOf(tx, tableId, rec, onlyChar, hid);
     const r = drop ? drop(J(rec, "fx") || [], J(rec, "tokens") || []) : null;
     const tokens = r ? r.tokens : J(rec, "tokens") || [], off = tokens.filter(t => t && t.k === "c" && hid.indexOf(t.id) >= 0).map(t => t.id);
     if (!r && !off.length && bu.sameJson(J(rec, "party") || [], party)) return;   // nothing the board shows changed: no write, no live event
@@ -1053,6 +1041,34 @@ function offBoard(rec, tokens, off) {
 // (the co-DM doesn't read it, D12 A; a code table's DM neither, D11). The DM screen is where they're acted on.
 const hiddenSeats = (app, tableId) => seatsAt(app, tableId).map(cid => [cid, sheetFacts(app, cid)]).filter(x => x[1] && x[1].hid)
   .map(([id, f]) => ({ id, n: bu.name(f.name || f.n) }));
+// The party summary as the seats make it now, from the board record rec (its stored party: seats onlyChar leaves alone,
+// and a seat's old numbers while its sheet holds none). Under the field's 16000 bytes whatever the names: measured as
+// stored (& < > become 6 bytes each; 4 for any other character beyond plain ASCII, the most UTF-8 takes), review 19 Nov.
+// A Hidden seat (#806, D9 A) gets no seat: its id goes in hid (when given), so partyToBoard takes its token off.
+function partyOf(app, tableId, rec, onlyChar, hid) {
+  const stored = x => JSON.stringify(x).replace(/[&<>]/g, "&amp;&").replace(/[^\x00-\x7f]/g, "xxxx").length;
+  const byId = {};
+  for (const x of J(rec, "party") || []) if (x && x.id) byId[x.id] = x;
+  const party = [];
+  for (const cid of seatsAt(app, tableId)) {
+    const kept = onlyChar && cid !== onlyChar && byId[cid];
+    if (!kept && (sheetFacts(app, cid) || {}).hid) { if (hid) hid.push(cid); continue; }
+    const seat = kept ? byId[cid] : seatOf(app, cid, byId[cid]);
+    if (seat) party.push(seat);
+  }
+  while (party.length && stored(party) > 15000) party.pop();
+  return party;
+}
+// The DM's or co-DM's board open (#777, #545's nit): a summary gone stale (a hook that failed, a deploy that changed
+// what a seat shows) is put right. Worked out outside any write first, only to decide: the write is partyToBoard's,
+// which reads everything again inside its transaction (#313). Players, tablets and spectators only read.
+function partyRepair(app, tableId, rec) {
+  try {
+    if (bu.sameJson(J(rec, "party") || [], partyOf(app, tableId, rec))) return rec;
+    partyToBoard(app, tableId);
+    return boardOf(app, tableId, false) || rec;
+  } catch (err) { app.logger().warn("board party repair", "table", tableId, "error", String(err)); return rec; }   // the board still opens (review)
+}
 // conc (a tracker save, #302): the spell its sheet now concentrates on (null: none), so the caster's concentration
 // spell areas that ended go in the same board save as their seat (partyToBoard's drop).
 function partyFor(app, cid, conc) {
@@ -1146,4 +1162,4 @@ function foePic(e) {
   return servePic(e, r.baseFilesPath(), r.getString("file"));
 }
 
-module.exports = { picReader, servePic, walls, door, tlight, fogAll, revealOfAll, endAsk, seatAcs, size, flip, codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, offBoard, hiddenSeats, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps, revealStep, revealAll };
+module.exports = { picReader, servePic, walls, door, tlight, fogAll, revealOfAll, endAsk, seatAcs, size, flip, codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyRepair, partyFor, offBoard, hiddenSeats, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps, revealStep, revealAll };
