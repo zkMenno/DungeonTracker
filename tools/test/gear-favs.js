@@ -8,9 +8,10 @@
 // item's tooltip pins it (it joins the card first, the button says "★ Pinned"), a reload keeps the pin, tapping it
 // again unpins it; a sheet with no gifts and no
 // pins has no such card. Screenshots: the Gear tab at 390 px, light and dark.
+// Then the Edit menu, Key items and emoji checks (menuChecks, below).
 // Run: node tools/test/gear-favs.js (after node tools/build.js).
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, still, OUT, DIST } = require('./lib');
+const { viaMenu, url, check, withBrowser, openSheet, still, OUT, DIST } = require('./lib');
 
 const RAW = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'raw', 'sage-trio.json'), 'utf8'));
 const sheet = (name, edit) => { const raw = JSON.parse(JSON.stringify(RAW)); edit(raw.data);
@@ -69,4 +70,132 @@ withBrowser(async browser => {
   const q = await openSheet(browser, F0, 390, 'light'); await gearTab(q);
   check('no custom items and no pins: Key items holds only the staff and the wand (charges), no Favourites card', JSON.stringify((((await card(q)) || {}).names || []).sort()) === '["Staff of Healing","Wand of Magic Missiles"]' && !(await card(q, '.gearpins')));
   check('no page errors (no gifts)', !q.errs.length, q.errs); await q.close2();
+}).then(menuChecks);
+
+// ── The Edit menu, Key items and emoji (#800 #799 #803 #802, 10 Dec; in this file to share its fixture and level) ──
+// One Edit button per item on the Gear tab (#800, Menno 9 Dec: "instead of all the items having all the buttons. Let's
+// just make an edit button to drop, attune, unattune, unequip, etc" … "Also reorder in this menu"), Key items (#803:
+// custom and homebrew items plus every item with charges by default, the player adds or removes any item), the small
+// Attune / End attunement link after the attuned chip (#799) and an emoji per item from its kind (#802).
+// Engine §11 gearEdit / gearMenu / gearMenuOpen / gearMove / toggleGearKey / itemEmo, §20 the actions.
+// On the invented raw fixture tools/test/fixtures/raw/sage-trio.json (Odessa Brightscale): rows carry their one-tap
+// action and Edit only (no Drop or Equip on the row); the menu's entries in order; one menu open at a time; Escape
+// closes it and gives focus back to Edit, a tap outside and any repaint close it; ArrowDown walks the entries; Equip
+// and Drop work from the menu; Move up / Move down change the list the row is in, survive a reload and are off at
+// the ends; Key items add and remove (kept per character in S.pref.gearOrd 'key+' / 'key-'), its defaults (no
+// potions), an item in Key items and its own card moves in the list it was tapped in; an item added in this app gets
+// Edit; a shared sheet has none; every row has an emoji. Screenshots: the open menu at 320, 390 and 1280 px, light
+// and dark, inside the screen.
+async function menuChecks(){
+const RAW = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'raw', 'sage-trio.json'), 'utf8'));
+const src = fs.readFileSync(path.join(DIST, 'trial-brute.html'), 'utf8'), re = /(<script id="trial-brute-data" type="application\/json">)[\s\S]*?(<\/script>)/;
+const raw = JSON.parse(JSON.stringify(RAW));
+const F = path.join(OUT, 'fixture-gear-menu.html'); fs.writeFileSync(F, src.replace(re, (m, a, b) => a + JSON.stringify(raw).replace(/<\//g, '<\\/') + b));
+const QS = 'd880006', WAND = 'd880005', STAFF = 'd880004', POT = 'd880003';
+const gearTab = p => p.evaluate(() => { closeTip(); showTab('gear'); }).then(() => still(p));
+// (a real tap: the page sees pointerdown, so focus stays on Edit as on a phone)
+const open = async (p, k, gl) => { await p.evaluate(([k, gl]) => { document.querySelectorAll('[data-probe]').forEach(x => x.removeAttribute('data-probe'));
+  const b = [...document.querySelectorAll('.gedit')].find(x => x.dataset.gk === k && (!gl || x.closest('[data-gl]').dataset.gl === gl)); b.scrollIntoView({ block: 'center' }); b.dataset.probe = '1'; }, [k, gl]);
+  await p.click('[data-probe]'); await p.waitForTimeout(120); };
+const menu = p => p.evaluate(() => { const b = document.querySelector('.gedit[aria-expanded="true"]'), m = b && document.getElementById(b.getAttribute('aria-controls'));
+  return m && { acts: [...m.querySelectorAll('.gmi')].filter(x => !x.hidden).map(x => x.dataset.act + (x.dataset.dir ? x.dataset.dir : '')), texts: [...m.querySelectorAll('.gmi')].filter(x => !x.hidden).map(x => x.textContent),
+    focus: document.activeElement && document.activeElement.closest('.gmenu') === m, role: m.getAttribute('role'), disabled: [...m.querySelectorAll('.gmi:disabled')].map(x => x.dataset.act + (x.dataset.dir || '')) }; });
+const keyNames = p => p.evaluate(() => [...document.querySelectorAll('[data-panel="gear"] .gearcustom .item .iname')].map(n => n.textContent));
+const listKeys = (p, gl) => p.evaluate(gl => [...document.querySelectorAll('[data-panel="gear"] [data-gl="' + gl + '"] > .item.gr')].map(r => r.dataset.gk), gl);
+
+  await withBrowser(async browser => {
+  const p = await openSheet(browser, F, 390, 'light'); await gearTab(p);
+  // ── the rows ──
+  const rows = await p.evaluate(() => [...document.querySelectorAll('[data-panel="gear"] .item.gr')].filter(r => r.offsetParent).map(r => ({ k: r.dataset.gk,
+    acts: [...r.querySelectorAll('.gearctl > button')].map(b => b.dataset.act || b.className), emo: (e => e ? (e.querySelector('svg') ? e.querySelector('svg').getAttribute('aria-label') : e.textContent) : '')(r.querySelector('.gtl > .iemo')) })));
+  check('no Drop, Equip or Attune button on any row: each row ends with Edit, its one-tap action (if any) before it',
+    rows.length > 5 && rows.every(r => !r.acts.some(a => /^gear(drop|eq|at)$/.test(a)) && r.acts[r.acts.length - 1] === 'gearmenu'), rows);
+  // (the page draws known emoji with its own icon set, an svg carrying the emoji as its label)
+  check('every row has an emoji in front of its name (#802): potion 🧪, wand 🪄, weapon ⚔️', rows.every(r => r.emo) && rows.find(r => r.k === POT).emo === '🧪' && rows.find(r => r.k === WAND).emo === '🪄' && rows.find(r => r.k === QS).emo === '⚔️', rows.map(r => r.k + r.emo));
+  check('#799: Attune / End attunement is still the small link after the attuned chip on the Staff of Healing', await p.evaluate(() => !!document.querySelector('.item.gr[data-gk="d880004"] .chipline .gat.atlink')));
+  // ── the menu ──
+  await p.focus('[data-gl="w"] .gedit[data-gk="' + QS + '"]'); await p.keyboard.press('Enter'); let m = await menu(p);
+  check('Edit on the Quarterstaff (alone in Weapons) opens its menu from the keyboard: Equip / Unequip, Key items, Pin, Drop, in that order (no Move in a one-row list); focus on the first entry',
+    !!m && m.role === 'menu' && m.acts.join() === 'geareq,gearkey,gearfav,geardrop' && m.focus, m);
+  await p.keyboard.press('ArrowDown');
+  check('ArrowDown moves to the next entry', await p.evaluate(() => document.activeElement.dataset.act === 'gearkey'));
+  await p.keyboard.press('Escape');
+  check('Escape closes it and gives focus back to Edit', await p.evaluate(() => !document.querySelector('.gedit[aria-expanded="true"]') && document.activeElement.classList.contains('gedit') && document.activeElement.dataset.gk === 'd880006'));
+  await open(p, STAFF, 'c'); m = await menu(p);
+  check('the Staff of Healing in Key items: Equip, Attune / End attunement, Key items, Pin, Move up, Move down, Drop', !!m && m.acts.join() === 'geareq,gearat,gearkey,gearfav,gearmove-1,gearmove1,geardrop', m);
+  check('a tap leaves focus on Edit (no focus ring in the menu on a phone)', await p.evaluate(() => document.activeElement.classList.contains('gedit')));
+  // (the Wand's Edit sits under the Staff's open menu here: opened by script, as a keyboard would)
+  await p.evaluate(() => document.querySelector('[data-gl="c"] .gedit[data-gk="d880005"]').click());
+  check('one menu open at a time', await p.evaluate(() => document.querySelectorAll('.gedit[aria-expanded="true"]').length === 1 && document.querySelectorAll('.gmenu:not([hidden])').length === 1));
+  await p.mouse.click(5, 300); await p.waitForTimeout(100);
+  check('a tap outside closes it', !(await menu(p)));
+  await open(p, WAND, 'c'); await p.evaluate(() => render());
+  check('a repaint (a sync, a use) closes it', !(await menu(p)) && await p.evaluate(() => !document.querySelector('.gmenu:not([hidden])')));
+  // ── actions from the menu ──
+  await viaMenu(p, '[data-act="geareq"][data-k="880006"]'); await p.waitForTimeout(300);
+  check('Equip / Unequip from the menu works and focus lands on that row\'s Edit', await p.evaluate(() => /stowed|equipped/i.test((document.querySelector('.toast.geartoast') || {}).textContent || '')
+    && document.activeElement.classList.contains('gedit') && document.activeElement.dataset.gk === 'd880006'));
+  // ── Key items ──
+  const k0 = await keyNames(p);
+  check('Key items by default: the staff and the wand (charges), not the Potion of Healing', k0.includes('Staff of Healing') && k0.includes('Wand of Magic Missiles') && !k0.includes('Potion of Healing') && !k0.includes('Quarterstaff'), k0);
+  await open(p, QS, 'w'); m = await menu(p);
+  check('a weapon says "Add to Key items"', m.texts.includes('Add to Key items'), m.texts);
+  await viaMenu(p, '[data-act="gearkey"][data-k="' + QS + '"]'); await p.waitForTimeout(300);
+  await open(p, WAND, 'c'); m = await menu(p);
+  check('an item in by default says "Remove from Key items"', m.texts.includes('Remove from Key items'), m.texts);
+  await viaMenu(p, '[data-act="gearkey"][data-k="' + WAND + '"]'); await p.waitForTimeout(300);
+  const k1 = await keyNames(p), pref = await p.evaluate(() => JSON.stringify({ add: (ui.gearOrd || {})['key+'], out: (ui.gearOrd || {})['key-'], first: Object.keys(ui.gearOrd || {}).slice(0, 2), sp: ((S.pref || {}).gearOrd || {})['key+'] }));
+  check('Add puts the Quarterstaff in Key items, Remove takes the wand out', k1.includes('Quarterstaff') && !k1.includes('Wand of Magic Missiles'), k1);
+  check('kept per character (S.pref.gearOrd key+ / key-), written first in the map', pref === JSON.stringify({ add: [QS], out: [WAND], first: ['key+', 'key-'], sp: [QS] }), pref);
+  await p.reload(); await p.waitForTimeout(900); await gearTab(p);
+  const k2 = await keyNames(p);
+  check('a reload keeps both', k2.includes('Quarterstaff') && !k2.includes('Wand of Magic Missiles'), k2);
+  await viaMenu(p, '[data-act="gearkey"][data-k="' + WAND + '"]'); await p.waitForTimeout(300);
+  check('adding the wand back clears it from key- (each item in at most one list)', await p.evaluate(() => !(ui.gearOrd || {})['key-'] && ((ui.gearOrd || {})['key+'] || []).join() === 'd880006'));
+  // ── Move up / Move down ──
+  const c0 = await listKeys(p, 'c');
+  await open(p, c0[0], 'c'); m = await menu(p);
+  check('Move up is off on the first row of the list', m.disabled.includes('gearmove-1') && !m.disabled.includes('gearmove1'), m);
+  await p.keyboard.press('Escape');
+  const w0 = await listKeys(p, 'w');
+  await p.evaluate(k => document.querySelector('[data-gl="c"] > [data-gk="' + k + '"] .gedit').click(), c0[0]);
+  await p.click('[data-gl="c"] > [data-gk="' + c0[0] + '"] > .gmenu [data-act="gearmove"][data-dir="1"]');
+  await p.waitForTimeout(300);
+  const c1 = await listKeys(p, 'c'), w1 = await listKeys(p, 'w');
+  check('Move down moves it one place in Key items, and only there (its own card keeps its order)', c1[1] === c0[0] && c1[0] === c0[1] && w1.join() === w0.join(), { c0, c1, w0, w1 });
+  check('focus lands on the moved row\'s Edit in Key items', await p.evaluate(k => document.activeElement.classList.contains('gedit') && document.activeElement.dataset.gk === k && document.activeElement.closest('[data-gl]').dataset.gl === 'c', c0[0]));
+  await p.reload(); await p.waitForTimeout(900); await gearTab(p);
+  check('a reload keeps the order', (await listKeys(p, 'c')).join() === c1.join());
+  check('no page errors', !p.errs.length, p.errs); await p.close2();
+
+  // ── screenshots: the open menu at 320, 390 and 1280 px, light and dark, inside the screen ──
+  for (const w of [320, 390, 1280]) for (const scheme of ['light', 'dark']) {
+    const q = await openSheet(browser, F, w, scheme); await gearTab(q);
+    await open(q, WAND, 'c'); await q.waitForTimeout(250);
+    const box = await q.evaluate(() => { const m = document.querySelector('.gmenu:not([hidden])').getBoundingClientRect(); return { l: m.left, r: m.right, t: m.top, b: m.bottom, vw: innerWidth, vh: innerHeight, sx: document.documentElement.scrollWidth }; });
+    check(w + ' px ' + scheme + ': the menu is inside the screen, no sideways scroll', box.l >= 0 && box.r <= box.vw && box.t >= 0 && box.b <= box.vh && box.sx <= box.vw, box);
+    await q.screenshot({ path: path.join(OUT, 'gear-menu-' + w + '-' + scheme + '.png') });
+    check(w + ' px ' + scheme + ': no page errors', !q.errs.length, q.errs); await q.close2();
+  }
+
+  // ── an item added in this app: Edit with Key items, Pin and Move, no Drop or Equip ──
+  {
+    const q = await openSheet(browser, F, 390, 'light'); await gearTab(q);
+    await q.click('[data-act="additem"]'); await q.waitForSelector('#itq'); await q.fill('#itq', 'Rope'); await q.click('.irow[data-n="Rope"]'); await q.click('[data-i="add"]'); await q.waitForTimeout(400);
+    const k = await q.evaluate(() => { const r = [...document.querySelectorAll('.item.gr.added')][0]; return r && r.dataset.gk; });
+    await open(q, k); const mm = await menu(q);
+    check('an item added here gets Edit: Key items, Pin, Move, no Drop or Equip (its own × stays)', !!mm && mm.acts.includes('gearkey') && !mm.acts.some(a => /gear(drop|eq)$/.test(a)) && await q.evaluate(k => !!document.querySelector('.item.gr[data-gk="' + k + '"] .itemdel'), k), mm);
+    await q.close2();
+  }
+  // ── a shared, read-only sheet: no Edit, no menu ──
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 900 } });
+    await ctx.addInitScript(() => { window.SHEET = { mine: false, character: { id: 'viewtest' } }; });
+    const v = await ctx.newPage(); v.errs = []; v.on('pageerror', e => v.errs.push(e.message));
+    await v.goto(url(F)); await v.waitForTimeout(900); await v.evaluate(() => document.querySelector('[data-tab="gear"]').click()); await v.waitForTimeout(300);
+    const r = await v.evaluate(() => ({ view: VIEW, edit: document.querySelectorAll('.gedit, .gmenu').length, key: [...document.querySelectorAll('.gearcustom .iname')].map(n => n.textContent) }));
+    check('shared sheet: no Edit and no menu; Key items shows the defaults', r.view && r.edit === 0 && r.key.includes('Wand of Magic Missiles'), r);
+    check('shared sheet: no page errors', !v.errs.length, v.errs); await ctx.close();
+  }
 });
+}
