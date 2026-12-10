@@ -70,6 +70,8 @@
     "couldnTPickA": "Couldn’t pick a username. Try again.",
     "badCharacterId": "That character link doesn’t look right. It looks like dndbeyond.com/characters/12345678.",
     "lotsOfPlayersAre": "Lots of players are syncing right now.",
+    "dmHidThis": "Your DM hid this character. Only the DM or co-DM can share it again; you can still set it to Private.",
+    "hiddenNoPartyLog": "Hidden characters can’t post to the party log.",
     "rulesOwnerOnly": "Rules text shows only to the sheet’s owner.",
     "dndBeyondDidnT": "D&D Beyond didn’t answer just now. Try again in a minute.",
     "thisCharacterSheetIsn": "This character sheet isn’t public yet. On D&D Beyond, open your character and go to Manage → Character Settings → Character Privacy (scroll all the way down) and pick Public. Then try again.",
@@ -107,6 +109,8 @@
     "deleteInstead": "You made this table: delete it instead (in the DM Tools or under Notes → 🎲 Rolls → Manage).",
     "tooManyClaims": "You have DM codes waiting for 5 campaigns already. Use one of them, or wait a day.",
     "codmBad": "Pick a player seated at this table. The DM can’t be their own co-DM.",
+    "hidePrivate": "A Private sheet can’t be hidden: only its player sees it now. Ask them to share it first.",
+    "ownerHid": "Its player hid this character. Only they can share it again.",
     "journalDmOnly": "The DM journal is the DM’s own. As co-DM you run the fight, the turn order and the dice."
   },
   "portrait": {
@@ -139,7 +143,7 @@
     "tooMany": "That’s a lot of moves at once. Wait a few seconds.",
     "mapTooBig": "That map is over 10 MB. Try a smaller one.",
     "vttBad": "That map file can’t be read. Export it again as Universal VTT (.dd2vtt, .uvtt or .df2vtt).",
-    "vttBig": "That map file has too much in it to read: over 50,000 wall points, or over 2 MB besides its picture. Simplify its walls and lights and export it again.",
+    "vttBig": "That map file has too much in it to read: over 50,000 wall points or doors, or over 2 MB besides its picture. Simplify its walls and lights and export it again.",
     "mapFull": "This table has 12 maps already. Remove one first.",
     "fogMaps": "Change the fog of one to 12 maps at a time.",
     "foePicTooBig": "That picture is over 10 MB. Try a smaller one.",

@@ -325,7 +325,8 @@ function lay(tx, T, rec, sc, me, reuse, over) {
     let clean = fd; try { clean = f.checkFight(fd); } catch (_) {}
     fr.set("data", clean); fr.set("fogged", { t: [], f: [], s: [] }); fr.set("v", fr.getInt("v") + 1); tx.save(fr);   // every enemy on the board now; fogStep sorts them again
   }
-  const seated = tx.findRecordsByFilter("memberships", "table = {:t}", "", 0, 0, { t: T.id }).map(m => m.getString("character"));
+  // a Hidden character's token never comes back with a scene (#806, D9 A; as the layout route, board.pb.js)
+  const seated = tx.findRecordsByFilter("memberships", "table = {:t} && character.visibility != 'hidden'", "", 0, 0, { t: T.id }).map(m => m.getString("character"));
   const now = Date.now(), covers = [];
   for (const c of (Array.isArray(data.covers) ? data.covers : []).slice(0, CV.MAX_COVERS)) {
     try { covers.push(CV.checkCover(c, CV.coverId(c.id) ? c.id : "v" + $security.randomStringWithAlphabet(8, "abcdefghijklmnopqrstuvwxyz0123456789"), me, now)); } catch (_) {}

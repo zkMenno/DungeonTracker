@@ -9,6 +9,7 @@
 #     can't either
 #   • a sheet link sends X-Robots-Tag noindex and the noindex meta; robots.txt disallows sheet links and no file the
 #     site serves (dist/web)
+#   • a Public sheet its owner hides (#806 slice 3) answers 404 by its link, and its preview no longer names it
 # The 429 for many signed-out reads is in limits.py (it needs the limits on). No D&D Beyond fetch from a signed-out
 # sheet: e2e-publicsheet.js watches the browser. Accounts made by the test superuser (REVIEW.md R11).
 # Run against a fresh local server: python3 tools/test/web/publicsharetest.py [server URL], or bash tools/verify.sh publicsharetest
@@ -112,4 +113,13 @@ served = ['/' + os.path.relpath(os.path.join(d, f), DIST).replace(os.sep, '/') f
 blocked = [p for p in served if not allowed(p)]
 check('…and no file the site serves (%d in dist/web)' % len(served), served and not blocked, blocked[:10])
 check('…nor the public pages', all(allowed(p) for p in ('/', '/help', '/legal', '/map', '/try')))
+# ── Hidden (#806 slice 3): a Public sheet its owner hides leaves its Public link at once ──────────────────────────
+s0, page0, _ = req('GET', '/%s/%d' % (U['handle'], U['ddb_id']))
+check('(set-up) the Public sheet\'s link preview names it', s0 == 200 and U['name'] and U['name'] in page0, U['name'])
+check('(set-up) the owner hides it', req('PATCH', '/api/collections/characters/records/' + U['id'], {'visibility': 'hidden'}, owner[0])[0] == 200)
+s1 = req('GET', '/api/collections/characters/records/' + U['id'])[0]; s2 = req('GET', '/api/collections/play/records/' + UP)[0]
+check('signed out: the Hidden sheet and its tracker answer 404, by id and by its link', s1 == 404 and s2 == 404 and opens('', U) == {'sheet': False, 'tracker': False}, [s1, s2, opens('', U)])
+check('…for a signed-in stranger too', req('GET', '/api/collections/characters/records/' + U['id'], tok=stranger[0])[0] == 404 and opens(stranger[0], U) == {'sheet': False, 'tracker': False})
+s, page, _ = req('GET', '/%s/%d' % (U['handle'], U['ddb_id']))
+check('…and its link preview no longer names it', U['name'] not in page)
 print('publicsharetest ' + ('OK' if ok else 'FAILED')); sys.exit(0 if ok else 1)

@@ -5,6 +5,7 @@
 //   • GET /api/ddb/{id}: D&D Beyond proxy (browsers can't fetch it: CORS); GET /api/ddb/spells/{classId}/{level}: a
 //     subclass's always-prepared spells, which the character answer leaves out
 //   • characters: name, campaign, pack and handle come from the server; stored data and trackers may not hold markup
+//   • characters' sharing: Hidden, auto "Campaign only" on a campaign change, a DM's hide that sticks (#806)
 //   • lists of characters, and characters expanded into other answers, never carry other players' full sheets
 //   • verify-by-code (optional, unlocks party features)
 //   • trackers (play): a version number only the server sets; a save on an old version is refused (409, #29)
@@ -99,6 +100,8 @@ onRecordCreateRequest((e) => {
   e.record.set("checked", new DateTime());   // when the campaign was last read from D&D Beyond (the re-check, #43)
   e.record.set("handle", u.ownerHandle(e.record));
   if (!e.record.getString("visibility")) e.record.set("visibility", "private");
+  // who hid it and whether the owner chose a sharing level are the server's (#806); a new one starts unset
+  if (!e.hasSuperuserAuth()) { e.record.set("vis_set", false); e.record.set("hidden_by", e.record.getString("visibility") === "hidden" ? "owner" : ""); }
   u.assertNoMarkup(e.record.getString("data"), "{{plain:server.ddb.whatCharacterData}}");
   e.next();
 }, "characters");
@@ -107,8 +110,13 @@ onRecordUpdateRequest((e) => {
   const u = require(`${__hooks}/ddb_utils.js`), o = e.record.original(), id = e.record.getInt("ddb_id");
   if (id !== o.getInt("ddb_id")) throw new BadRequestError("{{plain:server.ddb.aSheetCanT}}");
   e.record.set("pack", u.packFor(id)); e.record.set("handle", u.ownerHandle(e.record));
-  // only the three known choices: an empty or odd value means private (the party rule treats "not private" as shared)
-  if (["private", "party", "public"].indexOf(e.record.getString("visibility")) < 0) e.record.set("visibility", "private");
+  // only the four known choices: an empty or odd value means private (Hidden, #806: else it silently became Private)
+  if (["private", "party", "public", "hidden"].indexOf(e.record.getString("visibility")) < 0) e.record.set("visibility", "private");
+  // the owner chose a sharing level: auto "Campaign only" leaves it alone from now on (#806 D3 A, the sharing rules
+  // hook below). A superuser's edit (the dashboard, tests standing in for a proof) chooses nothing and starts no auto
+  // default.
+  if (e.hasSuperuserAuth()) e.record.set("su_edit", true);   // not a field: never stored, read by the sharing rules hook
+  else if (e.record.getString("visibility") !== o.getString("visibility")) e.record.set("vis_set", true);
   // name and campaign are the server's, never the browser's: the campaign decides who counts as your party, so a
   // player must not be able to write someone else's campaign id into their own (verified) character
   e.record.set("name", o.getString("name")); e.record.set("campaign", o.getString("campaign"));
@@ -123,6 +131,42 @@ onRecordUpdateRequest((e) => {
     // save doesn't change is kept as stored at the write: server/char_keep.go, #362.)
     if (!e.hasSuperuserAuth()) { const now = require(`${__hooks}/table_utils.js`).charRow($app, e.record.id); if (now) e.record.set("verified", now.getBool("verified")); }   // the small columns, not the sheet again (#524)
   }
+  e.next();
+}, "characters");
+
+// Sharing rules decided inside the write (#806, spec claude/ddb-campaign-join-spec.md §4), on every character save
+// (requests, the verify and Refresh routes, the nightly re-check, ddb_utils.js charSet). It runs at the write itself
+// (onRecordUpdateExecute), after server/char_keep.go has put back, inside its transaction, every field this save didn't
+// mean to change as stored now: e.record holds the stored visibility, hidden_by and vis_set unless this save sets them,
+// so a Hidden, Private or DM hide saved meanwhile wins. (A plain onRecordUpdate here would run before char_keep.go: the
+// JS hooks are bound first.)
+//   • D10: the campaign changes → a DM's hide ends (hidden_by cleared; a Hidden sheet goes back to the default below).
+//   • auto "Campaign only" (#322, now on any campaign change, not only at verify): verified, in a campaign, Private, and
+//     the owner never chose (vis_set false) → "party". Not on a superuser's edit.
+//   • a DM's hide (hidden_by "dm") can't be shared again (Campaign only or Public) while the campaign table has a DM;
+//     with none, the owner may (D6 A). Private stays possible.
+//   • hidden_by "owner" follows the owner's own Hidden and is cleared when they leave it.
+// "Changed" is against the stored row (read in the same transaction), not the record the save loaded.
+onRecordUpdateExecute((e) => {
+  const r = e.record, o = r.original(), su = !!r.get("su_edit");
+  const vis = () => r.getString("visibility"), by = () => r.getString("hidden_by");
+  if (r.getString("campaign") !== o.getString("campaign") || r.getBool("verified") !== o.getBool("verified")) {
+    const cur = require(`${__hooks}/table_utils.js`).charRow(e.app, r.id);
+    const camp = r.getString("campaign"), moved = !!cur && camp !== cur.getString("campaign");
+    if (moved && by() === "dm") {
+      r.set("hidden_by", "");
+      if (vis() === "hidden") r.set("visibility", r.getBool("verified") && camp ? "party" : "private");
+    }
+    if (!su && cur && r.getBool("verified") && camp && (moved || !cur.getBool("verified")) && vis() === "private" && !r.getBool("vis_set")) r.set("visibility", "party");
+  }
+  if ((vis() === "party" || vis() === "public") && by() === "dm") {
+    let dm = false;
+    try { dm = !!e.app.findFirstRecordByFilter("tables", "kind = 'campaign' && campaign = {:c} && dm != ''", { c: r.getString("campaign") }); } catch (_) {}
+    if (dm) throw new BadRequestError("{{plain:server.ddb.dmHidThis}}");
+    r.set("hidden_by", "");
+  }
+  if (vis() === "hidden" && !by()) r.set("hidden_by", "owner");
+  if (vis() !== "hidden" && by() === "owner") r.set("hidden_by", "");
   e.next();
 }, "characters");
 
@@ -185,11 +229,9 @@ routerAdd("POST", "/api/claim/{id}/check", (e) => {
   const saved = u.charSet(rec.id, r => {
     r.set("name", f.name); r.set("campaign", f.campaign); r.set("checked", new DateTime());
     r.set("verified", true); r.set("claim_code", ""); r.set("ddb_user", Number(((json || {}).data || {}).userId) || 0);
-    // auto Party (#322; Menno, 24 Nov): a private character in a campaign is shared with that campaign's verified players
-    // and its DM the moment it's verified (one step less). The answer says what it was, so the browser can offer Undo
-    // (a plain sharing change, back to "private"). "Anyone signed in" already includes the party and stays as it is.
+    // auto Party (#322) happens in the save itself (the sharing rules hook under Characters, #806); the answer says
+    // what it was, so the browser can offer Undo (a plain sharing change, back to "private")
     was = r.getString("visibility") || "private";
-    if (f.campaign && was === "private") r.set("visibility", "party");
   });
   return e.json(200, { verified: true, visibility: saved.getString("visibility"), was });
 }, $apis.requireAuth());
@@ -246,6 +288,8 @@ onRecordCreateRequest((e) => {
     const young = !e.auth || Date.now() - new Date(String(e.auth.get("created")).replace(" ", "T")).getTime() < 7 * 86400000;
     if (young && !room("note-site", 3600000, 3000)) throw new TooManyRequestsError("{{plain:server.ddb.notesBusy}}");
   }
+  // a Hidden character posts nothing new to the party log: the post would carry its name (#806 D8 A; older posts stay)
+  if (party && ch.getString("visibility") === "hidden") throw new BadRequestError("{{plain:server.ddb.hiddenNoPartyLog}}");
   e.record.set("by", party ? ch.getString("name") : "");
   e.record.set("campaign", party ? ch.getString("campaign") : "");
   // pins and "edited by the DM" are the campaign DM's (POST /api/journal/party, handouts_utils.js, #339)

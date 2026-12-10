@@ -76,9 +76,10 @@
       "Block “Sheets you share”: its title",
       "Also the first words of this block: the bullets under it say who sees a shared sheet."
     ],
-    "dmWhatCampaign": "Block “what the campaign’s DM sees”: what (part 1 of 3)",
-    "dmWhatPublic": "Block “what the campaign’s DM sees”: what (part 2 of 3)",
-    "dmWhatParty": "Block “what the campaign’s DM sees”: what (part 3 of 3)",
+    "dmWhatCampaign": "Block “what the campaign’s DM sees”: what (part 1 of 4)",
+    "dmWhatPublic": "Block “what the campaign’s DM sees”: what (part 2 of 4)",
+    "dmWhatHidden": "Block “what the campaign’s DM sees”: what (part 3 of 4, Hidden)",
+    "dmWhatParty": "Block “what the campaign’s DM sees”: what (part 4 of 4)",
     "dmWhy": "Block “what the campaign’s DM sees”: why (part 1 of 4)",
     "dmWhyPrivate": "Block “what the campaign’s DM sees”: why (part 2 of 4)",
     "dmWhyMap": "Block “what the campaign’s DM sees”: why (part 3 of 4)",
