@@ -328,9 +328,10 @@ withBrowser(async browser => {
       const ctas = await h.evaluate(() => [...document.querySelectorAll('#landing .btn.cta')].map(b => b.textContent.trim()));
       check('every big gold button says the same (hero, How it works, the end, the phone bar)', ctas.length === 4 && new Set(ctas).size === 1 && ctas[0].length > 0, ctas);
       // the read-only promise is said once, in the paste box, not again under the hero button (Menno, 2 Dec)
-      check('the try link sits right under the hero button, the proof line below it, the read-only line only in the paste box', await h.evaluate(() => {
+      // the "works with any public character" line is the fifth perk since 10 Dec (H15-1), not a line under the buttons
+      check('the try link sits right under the hero button, nothing below the buttons, the read-only line only in the paste box', await h.evaluate(() => {
         const b = document.querySelector('.hero .btn.cta'), r = b.nextElementSibling, p = b.parentElement.nextElementSibling;
-        return !!r && r.classList.contains('herotry') && !document.querySelector('.hero .risk') && !!p && p.classList.contains('proof')
+        return !!r && r.classList.contains('herotry') && !document.querySelector('.hero .risk') && !p && document.querySelectorAll('.hero .perks li').length === 5
           && document.querySelector('#quicklink .ql-note .qltxt').children.length === 2; }));
       // questions: five closed rows that open on a tap (the other four moved to the Help page, 10 Dec); the same five in the FAQPage data (no CSP: it's not run)
       const faq = await h.evaluate(() => ({ rows: [...document.querySelectorAll('.faqlist details')].map(d => ({ q: d.querySelector('summary').textContent.replace(/\u00a0/g, ' ').trim(), open: d.open })),
