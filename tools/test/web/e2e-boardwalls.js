@@ -55,7 +55,7 @@ const B = watch.B;
   // a world point on a page's screen; a tap there with the mouse (the DM) or the finger (Pip)
   const scr = (p, wx, wy) => p.evaluate(([wx, wy]) => { const v = BOARD.view.get(); return { x: wx * v.z + v.x, y: wy * v.z + v.y }; }, [wx, wy]);
   const click = async (p, wx, wy) => { const s = await scr(p, wx, wy); await p.mouse.click(s.x, s.y); };
-  const walls = async () => ((await call(d, '/api/collections/board_maps/records?filter=' + encodeURIComponent('board.table="' + tid + '"'))).j.items[0] || {}).walls || [];
+  const walls = async () => Object.values((await call(d, '/api/board/walls', { table: tid })).j.maps || {}).map(m => m.walls)[0] || [];   // the DM's read (#770: hidden fields)
 
   // ── The DM draws: a wall in two stretches (600,0 → 600,300 → 600,500 is the door; 600,500 → 600,700) ──
   await watch.tool(db, '#bwallbtn'); await db.waitForSelector('#bwtools [data-wact="tool"][data-v="wall"][aria-pressed="true"]');
