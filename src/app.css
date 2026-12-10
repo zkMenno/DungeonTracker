@@ -2283,10 +2283,33 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .gearctl{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .item .atline .btn{min-height:44px;padding:6px 14px;font-size:.86rem;white-space:nowrap;transition:border-color .15s,background-color .15s,box-shadow .15s}
 .item .atline .btn:active{box-shadow:inset 0 0 0 999px rgba(0,0,0,.16)}
-.gearctl .btn,.lostcard .gback{min-height:44px;padding:6px 12px;font-size:.9rem;white-space:nowrap;transition:border-color .15s,background-color .15s,box-shadow .15s}
+.gearctl .btn,.addctl .gedit,.lostcard .gback{min-height:44px;padding:6px 12px;font-size:.9rem;white-space:nowrap;transition:border-color .15s,background-color .15s,box-shadow .15s}
 .gearctl .gdrop{border-color:color-mix(in srgb,var(--hp) 45%,var(--line))}
 .gearctl .btn:not(:disabled):active,.lostcard .gback:active{box-shadow:inset 0 0 0 999px rgba(0,0,0,.16)}
 .gearnote{margin:8px 0 0}
+/* One Edit button per item and its menu (#800): the popover under Edit, right-aligned, inside the screen (.up: above it
+   when there's no room under); the card holding an open menu sits over the cards after it (.items is a container, so
+   the menu's z-index stays inside its card) */
+:is(.gearctl,.addctl) .gedit{min-width:64px}
+.item.gr:has(> .gmenu){position:relative}
+.gmenu{position:absolute;right:0;top:50px;z-index:30;display:grid;min-width:200px;max-width:min(300px,calc(100vw - 48px));padding:6px;
+  background:var(--surface);border:1px solid color-mix(in srgb,var(--rope) 70%,var(--line));border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);
+  transform-origin:top right;transition:opacity var(--t-small) var(--ease-out),transform var(--t-small) var(--ease-out)}
+.gmenu.up{top:auto;bottom:calc(100% - 6px);transform-origin:bottom right}
+.gmenu[hidden],.gmenu .gmi[hidden]{display:none}
+@starting-style{ .gmenu{opacity:0;transform:scale(.95)} }
+@media (prefers-reduced-motion:reduce){ .gmenu{transition:opacity 150ms ease} @starting-style{ .gmenu{transform:none} } }
+.card:has(.gmenu:not([hidden])){z-index:5}
+.gmi{appearance:none;background:none;border:0;border-radius:8px;font:inherit;font-size:.95rem;color:var(--ink);text-align:left;min-height:44px;padding:8px 12px;
+  cursor:pointer;user-select:none;-webkit-user-select:none;overflow-wrap:anywhere;transition:background-color .15s}
+.gmi:active:not(:disabled){background:color-mix(in srgb,var(--ink) 12%,transparent)}
+.gmi:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
+.gmi:disabled{color:var(--muted);cursor:default}
+.gmi.gdrop{color:var(--hp);border-top:1px solid var(--line);border-radius:0 0 8px 8px;margin-top:4px}
+.gmi.gdrop:disabled{color:var(--muted)}
+@media (hover:hover) and (pointer:fine){ .gmi:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 7%,transparent)} }
+/* the item's emoji in front of its name (#802) */
+.item.gr .gtl > .iemo{font-size:1.05em;line-height:1;width:1.3em;text-align:center}
 /* the folded Lost or left behind card: the heading is the button */
 .lostcard > summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:44px;margin:-6px -8px;padding:6px 8px;border-radius:10px;cursor:pointer;transition:background-color .15s}
 .lostcard > summary::-webkit-details-marker{display:none}

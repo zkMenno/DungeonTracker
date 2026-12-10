@@ -40,7 +40,8 @@ withBrowser(async browser => {
     const p = await openSheet(browser, F, 390, theme); await gearTab(p);
     if (theme === 'light') {
       const c = await card(p);
-      check('the card right under New gear, "Custom items", lists the custom items and the homebrew item, nothing else', !!c && c.afterAdd && !c.first && /Custom items/.test(c.title) && c.names.length === 3 && ['Lucky Sea Shell', 'Folded Reef Map', 'Staff of Healing'].every(n => c.names.includes(n)), c);
+      // (#803, 10 Dec: Custom items became Key items, which also holds every item with charges, the wand; not potions)
+      check('the card right under New gear, "Key items", lists the custom items, the homebrew item and the wand with charges, nothing else (no potions)', !!c && c.afterAdd && !c.first && /Key items/.test(c.title) && c.names.length === 4 && ['Lucky Sea Shell', 'Folded Reef Map', 'Staff of Healing', 'Wand of Magic Missiles'].every(n => c.names.includes(n)), c);
       check('the homebrew item carries a "homebrew" chip with the gift icon (🎁, Menno 9 Dec), the custom ones "custom"', await p.evaluate(() => { const chip = n => [...document.querySelectorAll('[data-panel="gear"] .gearcustom .item')].find(r => r.querySelector('.iname').textContent === n).querySelector('.chip.gift'), chips = n => chip(n).textContent.trim();
         return chips('Staff of Healing') === 'homebrew' && !!chip('Staff of Healing').querySelector('svg.ic-gift') && chips('Lucky Sea Shell') === 'custom' && !chip('Lucky Sea Shell').querySelector('svg'); }));
       check('no pins yet: no Favourites card', !(await card(p, '.gearpins')));
@@ -55,10 +56,10 @@ withBrowser(async browser => {
       c2 = await card(p, '.gearpins');
       check('a reload keeps the pin', !!c2 && c2.names[0] === 'Quarterstaff', c2);
       await pin(p, 'Quarterstaff');
-      check('★ again unpins it: no Favourites card, Custom items stays', !(await card(p, '.gearpins')) && (await card(p)).names.includes('Staff of Healing'));
+      check('★ again unpins it: no Favourites card, Key items stays', !(await card(p, '.gearpins')) && (await card(p)).names.includes('Staff of Healing'));
       // a tab reordered before Custom items existed (a saved order without it): the card stays under New gear, not last
       await p.evaluate(() => { ui.secOrder = Object.assign({}, ui.secOrder, { gear: [...document.querySelectorAll('[data-panel="gear"] > section.card:not(.gearfavs) h2')].map(h => h.textContent.trim()).reverse() }); saveUi(); render(); showTab('gear'); });   // (render is synchronous)
-      check('with a saved card order that doesn\'t list it, Custom items still sits right under New gear', (await card(p)).afterAdd);
+      check('with a saved card order that doesn\'t list it, Key items still sits right under New gear', (await card(p)).afterAdd);
       await p.evaluate(() => { delete ui.secOrder.gear; saveUi(); render(); showTab('gear'); });
       await pin(p, 'Quarterstaff');
     }
@@ -66,6 +67,6 @@ withBrowser(async browser => {
     check(theme + ': no page errors', !p.errs.length, p.errs); await p.close2();
   }
   const q = await openSheet(browser, F0, 390, 'light'); await gearTab(q);
-  check('no gifts and no pins: no Custom items card and no Favourites card', !(await card(q)) && !(await card(q, '.gearpins')));
+  check('no custom items and no pins: Key items holds only the staff and the wand (charges), no Favourites card', JSON.stringify((((await card(q)) || {}).names || []).sort()) === '["Staff of Healing","Wand of Magic Missiles"]' && !(await card(q, '.gearpins')));
   check('no page errors (no gifts)', !q.errs.length, q.errs); await q.close2();
 });
