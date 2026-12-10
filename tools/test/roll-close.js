@@ -5,8 +5,8 @@
 // On the web app that moment is the server round trip, hundreds of ms on a slow phone; on a built sheet it is the
 // sheet's slide-in delay. This test closes every weapon attack and every spell at once (no pause), and starts a second
 // attack right after a first, on the built sheets with weapons and spells (Wick, Trial Brute, Trial Mage).
-// Run: node tools/test/polish/roll-close.js (after node tools/build.js), or bash tools/test/polish.sh.
-const { check, withBrowser, openSheet } = require('../lib');
+// Run: node tools/test/roll-close.js (after node tools/build.js); in bash tools/test.sh sheets (#792).
+const { check, withBrowser, openSheet } = require('./lib');
 const LIST = ['wick.html', 'trial-brute.html', 'trial-mage.html'];
 
 withBrowser(async browser => {

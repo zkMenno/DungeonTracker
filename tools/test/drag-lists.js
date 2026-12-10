@@ -85,6 +85,7 @@ withBrowser(async browser => {
   for (const [width, theme, sheet] of [[390, 'light', F], [390, 'dark', 'sorc-warlock-bard'], [390, 'light', 'rogue-fighter'], [320, 'light', F], [320, 'dark', 'sorc-warlock-bard'], [320, 'dark', 'rogue-fighter']]) {
     const q = await openSheet(browser, sheet, width, theme), at = width + ' px ' + theme + ' ' + path.basename(sheet, '.html') + ', grips on';
     await q.evaluate(() => { localStorage.setItem('dt-grips', '1'); render(); });
+    await still(q);   // the header fits its name a frame after render(): measured before that, it was up to 390 px wide (#796 run)
     for (const tab of ['combat', 'spells', 'traits']) {
       const lines = await q.evaluate(tab => { closeTip('now'); showTab(tab);
         const rows = [...document.querySelectorAll('[data-panel="' + tab + '"] [data-gl] > .dgr')].filter(r => r.getClientRects().length);
