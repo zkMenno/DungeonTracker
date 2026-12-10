@@ -8,8 +8,8 @@
 //                                                       merge-base(base, HEAD)..HEAD plus uncommitted changes
 //        node tools/test/affected.js names              every test name tools/test.sh knows, with its group
 //        node tools/test/affected.js orphans            fails on a test file no level runs (#391), node_modules, dist or
-//                                                       pb_data tracked in git (#570), or a file under tools/ no map.json
-//                                                       rule matches (#531: it would make every affected run ALL);
+//                                                       pb_data tracked in git (#570), or any file in the repo no map.json
+//                                                       rule matches (#531, #785: it would make every affected run ALL);
 //                                                       in bash tools/test.sh lint
 // Why each test was picked goes to stderr (file → tests), so the run's log shows it.
 'use strict';
@@ -86,11 +86,12 @@ function orphans(dir = path.join(root, 'tools', 'test')) {
   return out;
 }
 
-// Files under tools/ (tracked or new) that no map.json rule matches and that aren't a test by name: a change to one
-// makes every affected run fall back to ALL (#531: 33 had no rule). Returns their paths.
+// Files anywhere in the repo (tracked or new) that no map.json rule matches and that aren't a test by name: a change to
+// one makes every affected run fall back to ALL (#531: 33 under tools/ had no rule; #785: .dockerignore and
+// src/site.labels.json slipped by outside tools/). Returns their paths.
 function unmatched() {
   let files;
-  try { files = git(['ls-files', '--cached', '--others', '--exclude-standard', 'tools']).split('\n').filter(Boolean); } catch { return []; }   // no git: nothing to check
+  try { files = git(['ls-files', '--cached', '--others', '--exclude-standard']).split('\n').filter(Boolean); } catch { return []; }   // no git: nothing to check
   return files.filter(f => {
     const own = f.match(/^tools\/test\/(?:web\/)?([a-z0-9-]+)\.(?:js|py)$/);
     return !(own && all.includes(own[1])) && !map.rules.some(r => r.files.some(g => rx(g).test(f)));
@@ -108,7 +109,7 @@ if (level === 'orphans') {
   if (o.length) { o.forEach(f => console.log('FAIL ' + f + ' is in no tools/test.sh level: add it to one (and a map.json rule), or to map.json "notTests" with why')); process.exit(1); }
   const u = unmatched();
   if (u.length) { u.forEach(f => console.log('FAIL ' + f + ' matches no rule in tools/test/map.json, so every affected run would be ALL: give it a rule ("tests": [] when none apply)')); process.exit(1); }
-  console.log('PASS orphans: every file in tools/test/ is in a level or LINT_CHECKS, or listed in map.json "notTests"; every file under tools/ has a map.json rule'); process.exit(0);
+  console.log('PASS orphans: every file in tools/test/ is in a level or LINT_CHECKS, or listed in map.json "notTests"; every file in the repo has a map.json rule'); process.exit(0);
 }
 if (level === 'names') { for (const g of ['sheets', 'server', 'web']) for (const n of groups[g]) console.log(`${g}\t${n}`); process.exit(0); }
 if (level !== 'smoke' && level !== 'affected') { console.error('usage: affected.js smoke|affected [base]|names'); process.exit(2); }

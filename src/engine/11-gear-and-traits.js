@@ -475,9 +475,10 @@ function itemArtOf(n, big){
 }
 // An item's D&D Beyond description as one plain line for its folded row text (H11-7): marks and headings dropped
 // (a weapon or armour starts with its facts, as its tooltip does; D&D Beyond's "Proficiency with a Dagger allows you…"
-// boilerplate is left out: it says nothing about the item)
+// boilerplate is left out: it says nothing about the item); feet and pounds become metres and kilograms, as in its
+// tooltip (ftText §8b; #792: "a 20-foot radius" stayed in feet on a metric sheet)
 function gearBlurb(i){
-  const t = flatText(String(i.text || i.desc || '').replace(/<[^>]*>/g, ' ').replace(/\*\*|^#+\s*|\n#+\s*/g, ' ')), plain = /^Proficiency with an? /.test(t) ? '' : t;
+  const t = flatText(ftText(String(i.text || i.desc || '')).replace(/<[^>]*>/g, ' ').replace(/\*\*|^#+\s*|\n#+\s*/g, ' ')), plain = /^Proficiency with an? /.test(t) ? '' : t;
   if (i.filter !== 'Weapon' && i.filter !== 'Armor') return plain.slice(0, 600);
   const facts = itemFactList(i, !!ARMOR_TXT[i.armorType] && (i.filter === 'Armor' || !!i.ac)).join(', ');
   return [facts, plain].filter(Boolean).join('. ').slice(0, 600);
