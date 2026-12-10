@@ -109,6 +109,8 @@
     "deleteInstead": "You made this table: delete it instead (in the DM Tools or under Notes → 🎲 Rolls → Manage).",
     "tooManyClaims": "You have DM codes waiting for 5 campaigns already. Use one of them, or wait a day.",
     "codmBad": "Pick a player seated at this table. The DM can’t be their own co-DM.",
+    "hidePrivate": "A Private sheet can’t be hidden: only its player sees it now. Ask them to share it first.",
+    "ownerHid": "Its player hid this character. Only they can share it again.",
     "journalDmOnly": "The DM journal is the DM’s own. As co-DM you run the fight, the turn order and the dice."
   },
   "portrait": {
