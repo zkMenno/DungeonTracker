@@ -11,11 +11,14 @@ const VIEW_OK = new Set(['close','coinuse','rollview','tipclose','tabprev','tabn
   'restclose','rollboxclose','hpclose','menu','menuview','diceset','dsprev','diceedit','dsmove','dsgmove','dsmake','dsmine','dsdel','jump','jumpto','jumpedit','secmove','wmove','gripsw',
   'notescope','notefilter','copychanges','concopen','diceask','diceaskno','skinpick','skinmode','tabbar','rollstyle','snd','feedback','install','fullscreen']);
 VIEW_OK.add('grown'); VIEW_OK.add('rollspeed');
+// a party member's item: Edit → Ask for it… (#801, §11 giftAct; the cards' own buttons are the owner's only, giftAct checks)
+VIEW_OK.add('gearmenu'); VIEW_OK.add('gift');
 // a viewer opens the header's drawers to read them: HP, Core stats, Conditions (#409, Menno 26 Nov: "so that other players can
 // get to know their party members a bit better without changing anything"); inside, every change and roll stays blocked
 ['hpmenu', 'statsmenu', 'condmenu', 'condclose'].forEach(a => VIEW_OK.add(a));   // the Grow tab's look-ahead and roll speed are view prefs (the plan itself, gstar / gmark, isn't)
 // May a viewer press this button? Terms, tabs, VIEW_OK actions, and plain buttons inside a tooltip bubble.
-const viewAllowed = el => !!(el.dataset.term || el.dataset.tab || VIEW_OK.has(el.dataset.act) || el.closest('.bubble') && !el.dataset.act && !el.dataset.pip);
+// (and the Ask for it… box's own buttons, #801)
+const viewAllowed = el => !!(el.dataset.term || el.dataset.tab || VIEW_OK.has(el.dataset.act) || el.closest('.bubble') && !el.dataset.act && !el.dataset.pip || el.closest('.giftbox'));
 let viewNoteT = null;
 // A short note at the bottom when a viewer taps something that would change the tracker (hides after 2.2 s).
 function viewNote(){
@@ -360,6 +363,8 @@ document.addEventListener('click', e => {
     // the Edit menu on a gear row (#800, §11): open or close it; Key items; Move up / Move down in the row's list
     case 'gearmenu': return gearMenuOpen(el);
     case 'gearkey': return toggleGearKey(ds.k);
+    // gifts (#801, §11): Give… / Ask for it… from the Edit menu, and the cards' Accept, Give, Refuse and Take back
+    case 'gift': return giftAct(ds.g, ds.id);
     case 'gearemo': return gearPickEmo(ds.k);   // (#802: a box with the emoji to pick from)
     case 'gearmove': { const row = el.closest('.item.gr'), gl = (row && row.closest('[data-gl]') || {}).dataset?.gl; if (gearMove(row, +ds.dir)) gearRepaint(ds.k, gl); return; }
     // (added items change only through addSet, §11: one entry each, merged item by item across devices)

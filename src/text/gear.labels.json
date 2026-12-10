@@ -464,5 +464,59 @@
     "emoSet": "Toast after picking an emoji",
     "emoAuto": "Toast after choosing Automatic",
     "emoFull": "Toast when 60 items already have their own emoji"
+  },
+  "gift": {
+    "_": [
+      "Gifts",
+      "Giving items to party members and asking for theirs (#801): the card at the top of Gear, the Give and Ask boxes, Lost or left behind."
+    ],
+    "title": "Gear tab: title of the card at the top that holds gifts offered to you and take requests (#801)",
+    "someone": "Gifts: stands in for a character's name the sheet can't read (a private sheet)",
+    "offer": "Gifts card: a gift waiting for you to accept or refuse. {item} is the item with its count, e.g. Arrows ×2",
+    "asks": "Gifts card: a party member asks for one of your items (a take request)",
+    "asked": "Gifts card: your own take request, waiting for its owner",
+    "accept": "Gifts card: take the gift",
+    "acceptName": "Gifts card: the Accept button read out to screen readers",
+    "refuse": "Gifts card: say no to a gift or a take request (it goes)",
+    "refuseName": "Gifts card: the Refuse button read out to screen readers",
+    "giveIt": "Gifts card: hand over what a party member asked for",
+    "giveName": "Gifts card: the Give button read out to screen readers",
+    "withdraw": "Gifts card and Lost or left behind: withdraw a gift or a take request that is still waiting",
+    "withdrawName": "The Take back button read out to screen readers",
+    "give": "Edit menu: give this item to a party member",
+    "ask": "Edit menu on a party member's sheet: ask them for this item",
+    "giveTitle": "Give box: its title",
+    "giveBody": "Give box: the line above the party members to pick from",
+    "giveOk": "Give box: the button that sends the gift",
+    "whoLabel": "Give box: the list of party members, read out to screen readers",
+    "askTitle": "Ask box: its title. {name} is the item's owner",
+    "askBody": "Ask box: the line under the title",
+    "askOk": "Ask box: the button that sends the take request",
+    "askAs": "Ask box: which of your characters asks, when you have more than one in the campaign",
+    "noOne": "Toast: Give… or Ask for it… with no party member to pick",
+    "offered": "Toast after Give",
+    "askedToast": "Toast after Ask for it…",
+    "accepted": "Toast after accepting a gift",
+    "gave": "Toast after giving what was asked for",
+    "refused": "Toast after Refuse",
+    "withdrawn": "Toast after Take back",
+    "offline": "Toast: Give, Ask, Accept or Refuse while offline",
+    "failed": "Toast: a gift request failed without a reason from the server",
+    "givenTo": "Lost or left behind: under an item given to a party member",
+    "waiting": "Lost or left behind: under a gift not accepted yet",
+    "from": "Gear row: chip on an item a party member gave you"
+  },
+  "party": {
+    "_": [
+      "Party view",
+      "The Party side of the Gear tab (#801): every verified, non-private character in the same D&D Beyond campaign, read-only."
+    ],
+    "whose": "Gear tab: screen-reader name of the Character / Party switch at the top",
+    "character": "Gear tab switch: this character's own gear",
+    "party": "Gear tab switch: the whole party's gear",
+    "intro": "Party view: one line above the party members' cards",
+    "loading": "Party view: while the party's gear loads",
+    "offline": "Party view: the party's gear could not be loaded (offline or refused)",
+    "nothing": "Party view: a party member's card with no items"
   }
 }
