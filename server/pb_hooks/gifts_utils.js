@@ -134,4 +134,16 @@ function overCap(app, filter, params, cap) {
   return recs.filter(r => r.getBool("ask") || left[r.id] > 0).length >= cap;
 }
 
-module.exports = { MAX, checkGive, checkTake, itemOn, giftItem, giftsLeft, side, sameCampaign, sheetOf, plainRow, leftOf, overCap };
+// Accepting a gift that is partly used up (giftsLeft gives it less than its qty, more than 0): the row keeps only what
+// is left, so the receiver never gets items the giver no longer has. The removal that cut it is then used up: each row
+// that saw it gets a fromBase that much lower (never below nowQty), so no other gift loses it again.
+// → {qty, bases: {row id: new fromBase}} for the caller to store; null when nothing changes.
+function shrinkTo(rows, id, nowQty) {
+  const now = Math.max(0, Math.floor(+nowQty) || 0), r = (rows || []).find(x => x && x.id === id), left = giftsLeft(rows, now).rows[id];
+  if (!r || !(left > 0) || left >= r.qty) return null;
+  const cut = r.qty - left, bases = {};
+  rows.forEach(x => { if (x && x.fromBase > now) bases[x.id] = Math.max(now, x.fromBase - cut); });
+  return { qty: left, bases };
+}
+
+module.exports = { MAX, checkGive, checkTake, itemOn, giftItem, giftsLeft, shrinkTo, side, sameCampaign, sheetOf, plainRow, leftOf, overCap };

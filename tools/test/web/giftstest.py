@@ -38,7 +38,8 @@ gone_files = lambda: [os.remove(os.path.join(D, '%d.json' % c)) for c in IDS if 
 
 ARROWS = {'id': 501, 'name': 'Arrows', 'qty': 60, 'filter': 'Weapon', 'type': 'Ammunition', 'weight': 0.05}
 POTION = {'id': 502, 'name': 'Potion of Healing', 'qty': 1, 'filter': 'Potion', 'desc': 'You regain 2d4 + 2 Hit Points.'}
-PACK = [{'id': 503, 'name': 'Backpack', 'qty': 1, 'isContainer': True}, {'id': 504, 'name': 'Rope', 'qty': 1, 'cont': 503}, {'id': 505, 'name': 'Pouch', 'qty': 1, 'isContainer': True}]
+PACK = [{'id': 503, 'name': 'Backpack', 'qty': 1, 'isContainer': True}, {'id': 504, 'name': 'Rope', 'qty': 1, 'cont': 503}, {'id': 505, 'name': 'Pouch', 'qty': 1, 'isContainer': True},
+        {'id': 506, 'name': 'Ring of Protection', 'qty': 1, 'attune': True, 'attuned': True, 'equipped': True, 'magic': True}]
 ROPE = 'add-mabc1234wxyz'
 def sheet(ddb, *items, **extra): return dict({'id': ddb, 'inventory': list(items)}, **extra)
 
@@ -97,6 +98,9 @@ try:
     r = give(tc, corwin, pip, ROPE, 2); GR = gid(r)
     check('1 an item added in the app (a rope) can be given', r[0] == 200 and row(GR)[1].get('fromBase') == 3, r)
     check('1 …but not more than the 3 there are', give(tc, corwin, bree, ROPE, 2)[0] == 400)
+    r = give(tc, corwin, pip, 506, 1); it = row(gid(r))[1].get('item') or {}
+    check('1 an attuned, worn ring arrives unattuned and unequipped, still needing attunement (D10)', r[0] == 200 and it.get('attune') is True and 'attuned' not in it and it.get('equipped') is False, [r, it])
+    cancel(tc, gid(r))
     r = give(tc, corwin, pip, 503, 1); check('1 a container holding items: 400', r[0] == 400, r)
     r = give(tc, corwin, pip, 505, 1); check('1 an empty pouch: fine', r[0] == 200, r); cancel(tc, gid(r))
     r = give(tc, corwin, pip, 501, 59); check('1 59 arrows of 60 with 2 given: 400', r[0] == 400 and 'that many' in json.dumps(r[1]), r)
@@ -108,6 +112,12 @@ try:
     GP = gid(give(tc, corwin, pip, 502, 1))
     setdata(tc, corwin, sheet(900000801, ARROWS, *PACK))   # Corwin drinks the potion on D&D Beyond and syncs
     r = act(tp, GP, 'accept'); check('1 Corwin used up the potion on D&D Beyond: Pip\'s accept 400 with Corwin\'s name, and the row goes', r[0] == 400 and 'Corwin no longer has it' in json.dumps(r[1]) and row(GP)[0] == 404, r)
+
+    setdata(tc, corwin, sheet(900000801, ARROWS, dict(POTION, qty=2), *PACK)); GQ = gid(give(tc, corwin, pip, 502, 2))
+    setdata(tc, corwin, sheet(900000801, ARROWS, dict(POTION, qty=1), *PACK))   # Corwin drinks one of the two on D&D Beyond
+    r = act(tp, GQ, 'accept'); x = row(GQ)[1]
+    check('1 2 potions given, 1 drunk on D&D Beyond: Pip\'s accept gets 1 (the row stored with qty 1)', r[0] == 200 and r[1]['gift']['qty'] == 1 and x.get('qty') == 1 and x.get('state') == 'accepted', [r, x])
+    check('1 …and Corwin has none left to give', give(tc, corwin, bree, 502, 1)[0] == 400)
 
     # ── 2 Campaign ──
     check('2 a receiver in another campaign: 404', give(tc, corwin, oz, 501, 1)[0] == 404)
@@ -124,6 +134,9 @@ try:
     s, l = listed(tc, corwin); check('3 …Corwin sees it among his requests', s == 200 and A1 in [x['id'] for x in l.get('asks', [])], l)
     check('3 …Pip\'s own accept on it 404, Bree\'s 404, Corwin\'s cancel 404', act(tp, A1, 'accept')[0] == 404 and act(tb, A1, 'accept')[0] == 404 and cancel(tc, A1)[0] == 404)
     r = act(tc, A1, 'accept'); check('3 Corwin gives: accepted, and it now counts as given', r[0] == 200 and A1 in (ids(tp, pip, 'in') or []), r)
+    AB = gid(take(tp, pip, bree, 601, 40)); r = act(tb, AB, 'accept')
+    check('3 Pip asks Bree for 40 of her 30 arrows: Give hands over 30 (stored qty 30)', r[0] == 200 and r[1]['gift']['qty'] == 30 and row(AB)[1].get('qty') == 30, r)
+    cancel(tp, AB); req('DELETE', '/api/collections/item_gifts/records/' + AB, tok=SU)
     A2 = gid(take(tp, pip, corwin, 501, 1)); check('3 Corwin refuses one: gone', act(tc, A2, 'decline')[0] == 200 and row(A2)[0] == 404)
     A3 = gid(take(tp, pip, corwin, 501, 1)); check('3 Pip cancels his own: gone', cancel(tp, A3)[0] == 200 and row(A3)[0] == 404)
     check('3 asking for an item not on Corwin\'s sheet: 404', take(tp, pip, corwin, 999, 1)[0] == 404)

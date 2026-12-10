@@ -30,6 +30,17 @@ r = G.giftsLeft([g1], 0);
 check('the item gone from the sheet: the gift shows 0, nothing left', r.left === 0 && r.rows.g1 === 0, r);
 check('no rows, odd counts: what the sheet has, never below 0', G.giftsLeft([], 4).left === 4 && G.giftsLeft(null, -2).left === 0 && G.giftsLeft(undefined, 'x').left === 0);
 
+// ── a partly used-up gift accepted (shrinkTo) ──
+const p1 = { id: 'p1', qty: 2, fromBase: 2, state: 'pending', created: 'a' };
+let sk = G.shrinkTo([p1], 'p1', 1);
+check('2 potions given, 1 drunk on D&D Beyond: accepted as 1, its fromBase follows (nothing left to give)', sk && sk.qty === 1 && sk.bases.p1 === 1
+  && G.giftsLeft([Object.assign({}, p1, { qty: 1, fromBase: 1 })], 1).left === 0 && G.giftsLeft([Object.assign({}, p1, { qty: 1, fromBase: 1 })], 1).rows.p1 === 1, sk);
+const q1 = { id: 'q1', qty: 2, fromBase: 6, state: 'accepted', created: 'a' }, q2 = { id: 'q2', qty: 3, fromBase: 6, state: 'pending', created: 'b' };
+sk = G.shrinkTo([q1, q2], 'q2', 2);   // 4 removed: q1 at 0, q2 keeps 1
+const after = G.giftsLeft([Object.assign({}, q1, { fromBase: sk.bases.q1 }), Object.assign({}, q2, { qty: sk.qty, fromBase: sk.bases.q2 })], 2);
+check('…with an older gift already at 0: the counts stay the same after shrinking (0 and 1, 1 left)', sk.qty === 1 && after.rows.q1 === 0 && after.rows.q2 === 1 && after.left === 1, [sk, after]);
+check('…a whole or an empty gift isn\'t shrunk', G.shrinkTo([p1], 'p1', 2) === null && G.shrinkTo([p1], 'p1', 0) === null);
+
 // ── the engine's copy (tools/build.js shared(): the file inside a function with its own module object) ──
 const src = fs.readFileSync(path.join(__dirname, '../../server/pb_hooks/gifts_utils.js'), 'utf8');
 const E = new Function('const module = { exports: {} };\n' + src.trim() + '\nreturn module.exports;')();
