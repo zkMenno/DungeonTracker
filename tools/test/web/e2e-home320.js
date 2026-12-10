@@ -64,25 +64,26 @@ const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbr
     await shot(f, `front-${w}-${scheme}`); await f.context().close();
   }
 
-  // H15-2 (Menno, 10 Dec): after a tap on a dice set (or on Roll again), the result card's Roll again is focused so
-  // Enter rolls again, but shows no focus ring; a key press brings the ring back. Headless Chromium doesn't show the
-  // ring after a click on its own (his browser did), so the test forces :focus-visible on the button (CDP) and reads
-  // the outline the page's styles then give it.
+  // H15-2 (Menno, 10 Dec): after a tap on a dice set (or on Roll again) no focus ring shows in the result card: the
+  // card takes focus, not Roll again. From the keyboard Roll again takes it (Enter rolls again) with its ring. Headless
+  // Chromium doesn't draw the ring after a click by itself (his browser did), so the test forces :focus-visible on
+  // the focused element (CDP) and reads the outline the page's styles then give it.
   { const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark', reducedMotion: 'reduce' });
     await ctx.route(/^https:\/\/www\.dndbeyond\.com\//, r => r.abort()); const f = await ctx.newPage(); watch(f, errs);
     const cdp = await ctx.newCDPSession(f); await cdp.send('DOM.enable'); await cdp.send('CSS.enable');
-    const ring = async () => { const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
-      const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '.diceresult .again' });
-      if (!nodeId) return null; await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['focus', 'focus-visible'] });
-      return f.evaluate(() => { const a = document.querySelector('.diceresult .again'); return { focused: document.activeElement === a, outline: getComputedStyle(a).outlineStyle }; }); };
+    const ring = async () => { await f.waitForSelector('.diceresult .again'); await f.waitForTimeout(300);
+      const { root } = await cdp.send('DOM.getDocument', { depth: -1 });
+      const sel = await f.evaluate(() => { const a = document.activeElement; return a.matches('.diceresult') ? '.diceresult' : a.matches('.diceresult .again') ? '.diceresult .again' : null; });
+      if (!sel) return { focused: 'elsewhere' };
+      const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: sel });
+      await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['focus', 'focus-visible'] });
+      return { focused: sel, outline: await f.evaluate(s => getComputedStyle(document.querySelector(s)).outlineStyle, sel) }; };
     await f.goto(B + '/', { waitUntil: 'networkidle' }); await f.evaluate(() => document.getElementById('tray').closest('section').scrollIntoView());
     await f.waitForSelector('.sw', { timeout: 20000 }); await f.locator('.sw').nth(1).click();
-    const got = await f.waitForSelector('.diceresult .again', { timeout: 20000 }).then(() => true, () => false);
-    const tap = got && await ring();
-    if (got) { await f.click('.diceresult .again'); await f.waitForTimeout(600); await f.waitForSelector('.diceresult .again'); }
-    const again = got && await ring(); if (got) await f.keyboard.press('Shift'); const key = got && await ring();
-    ok('front page dice: after a tap, Roll again is focused without a ring (also after Roll again); a key press shows it',
-      got && tap.focused && tap.outline === 'none' && again.focused && again.outline === 'none' && key.outline !== 'none', { got, tap, again, key });
+    const tap = await ring(); await f.click('.diceresult .again'); const again = await ring();
+    await f.keyboard.press('Escape'); await f.locator('.sw').nth(2).focus(); await f.keyboard.press('Enter'); const key = await ring();
+    ok('front page dice: after a tap (and after Roll again) the card has focus and no ring; from the keyboard Roll again has focus with its ring',
+      tap.focused === '.diceresult' && tap.outline === 'none' && again.focused === '.diceresult' && again.outline === 'none' && key.focused === '.diceresult .again' && key.outline !== 'none', { tap, again, key });
     await ctx.close(); }
 
   // ── Home with no characters (step 1 of 2), both widths and looks ──

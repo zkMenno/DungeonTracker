@@ -195,7 +195,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .matauto{justify-self:start} .matdice img{width:72px;height:72px}
 }
 /* the result card; --dr-accent is the app's --roll-accent-ink (the Natural 20 / Natural 1 flag) */
-.diceresult{--dr-accent:#F4A07A;position:fixed;z-index:65;bottom:0;right:max(16px,calc((100vw - 1080px) / 2));width:min(400px,calc(100vw - 32px));box-sizing:border-box;
+.diceresult{outline:none;--dr-accent:#F4A07A;position:fixed;z-index:65;bottom:0;right:max(16px,calc((100vw - 1080px) / 2));width:min(400px,calc(100vw - 32px));box-sizing:border-box;
   display:grid;gap:4px;padding:12px 16px calc(16px + env(safe-area-inset-bottom,0));background:var(--ink);color:var(--bg);text-align:left;
   border:2px solid var(--brass);border-bottom-width:0;border-radius:6px 6px 0 0;box-shadow:0 8px 30px rgba(0,0,0,.25);outline:none;
   background-image:var(--grain-fine),var(--grain-stain),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);
@@ -233,7 +233,6 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
   box-shadow:inset 0 1px 0 rgba(255,244,205,.8),inset 0 -1px 0 rgba(140,95,20,.3),0 6px 18px rgba(226,176,74,.45)}
 }
 .diceresult .btn:active{transform:translateY(1px) scale(.98);filter:brightness(.97)}
-.diceresult .again.quiet:focus-visible{outline:none}   /* focused for Enter after a tap: no ring until a key is pressed (home-anim.js) */
 /* phones: across the width, with bigger type (it is read at arm's length, often mid-game) */
 @media (max-width:640px){
 .diceresult{left:0;right:0;width:auto;border-radius:14px 14px 0 0;gap:8px;padding-left:16px;padding-right:16px}
