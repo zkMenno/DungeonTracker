@@ -308,7 +308,12 @@ withBrowser(async browser => {
       if (scheme === 'light') {
         // the drawer slides open: click Torgan's card once it stands still (a click on the moving card timed out on a
         // busy machine, #174), with room to spare
-        await h.click('.trybtn'); await h.waitForSelector('#try[open]'); await settled(h, '.trycard[href*="brute"]', 8000);
+        await h.evaluate(() => document.querySelector('.tryrow-usp').scrollIntoView({ block: 'center' })); await h.waitForTimeout(300);
+        await h.click('.trybtn'); await h.waitForSelector('#try[open]');
+        // opened from the middle of the page, the dialog shows on the screen, not at the top of the page (11 Dec: a
+        // front-page rule made it position:relative, so it opened 2000 px up)
+        const dr = await h.evaluate(() => { const r = document.querySelector('#try').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight, y: scrollY }; });
+        check('the try-out dialog opens on screen where you are', dr.y > 500 && dr.top >= 0 && dr.bottom <= dr.vh, dr); await settled(h, '.trycard[href*="brute"]', 8000);
         const [tab] = await Promise.all([h.ctx.waitForEvent('page'), h.click('.trycard[href*="brute"]', { timeout: 20000 })]);
         await tab.waitForLoadState('domcontentloaded'); await h.waitForTimeout(200);
         check('Torgan opens in a new tab, the dialog closes behind it', /\/try\?c=brute/.test(tab.url()) && !/\/try\b/.test(h.url()) && await h.evaluate(() => !document.querySelector('#try').open), tab.url());
@@ -321,7 +326,7 @@ withBrowser(async browser => {
         const box = document.querySelector('.party').getBoundingClientRect(), pl = [...document.querySelectorAll('.plates li')];
         const r = pl.map(li => li.getBoundingClientRect()), imgs = [...document.querySelectorAll('.party img')];
         return { n: pl.length, heroes: imgs.length, shown: pl.every(li => getComputedStyle(li).opacity === '1' && li.offsetHeight > 0),
-          oneRow: r.every(x => Math.abs(x.top - r[0].top) < 1), inside: r.every(x => x.left >= box.left - 1 && x.right <= box.right + 1),
+          oneRow: pl.every(li => li.offsetTop === pl[0].offsetTop) /* layout rows: a hovered plate lifts 6 px */, inside: r.every(x => x.left >= box.left - 1 && x.right <= box.right + 1),
           parchment: /gradient/.test(getComputedStyle(pl[0]).backgroundImage), sized: imgs.every(i => i.getAttribute('width') && i.getAttribute('height') && i.loading === 'lazy') };
       });
       check(scheme + ': the party: five heroes, five parchment plates shown on one row inside its box, pictures lazy and sized',

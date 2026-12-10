@@ -438,7 +438,7 @@ body.front #main:empty,body.front #msg:empty{display:none}
 /* ── Background dice: d4 … d20 outlines tumbling behind the page (src/bgdice.html, .bgdice) ────────────── */
 /* the page content sits above the dice; the layer is 100% wide, not 100vw (that includes the scrollbar and
    would make a sideways scroll) */
-.landing > :not(.bgdice){position:relative;z-index:1}
+.landing > :not(.bgdice):not(dialog){position:relative;z-index:1}   /* (not the try-out dialog: an open dialog must keep its fixed place on the screen, or it opens at the top of the page; 11 Dec) */
 .bgdice{position:absolute;top:0;bottom:0;overflow:hidden;pointer-events:none;z-index:0;left:0;width:100%}
 .bd{transition:opacity var(--t-fade) var(--ease),filter var(--t-fade) var(--ease);position:absolute;height:auto;color:var(--brass);opacity:calc(var(--o,.1) * 1.5)}
 /* .hot / .held: a die being hovered or dragged (web/home-anim.js): bright gold, barely any glow; the cursor
@@ -584,9 +584,11 @@ footer.foot .foot-social a:not(.btn):not([class*="card"]):active{transform:scale
 @media (max-width:360px){
 .mat{grid-template-columns:1fr;grid-template-areas:"dice" "hint" "btn"}
 }
+/* wide screens: the waiting dice fill the card's right half, centred top to bottom against the whole card (Menno, 10 Dec
+   23:45: pinned to the bottom corner the box looked lopsided); the result card takes the same place (web/landing.css) */
 @media (min-width:1000px){
-.tray{position:relative}
-.mat{position:absolute;right:0;bottom:0;width:400px;max-width:55%;box-sizing:border-box;margin:0}
+.dicebox{position:relative}
+.mat{position:absolute;left:calc(50% + 24px);right:36px;top:0;bottom:0;height:fit-content;margin:auto 0;box-sizing:border-box}
 }
 /* ── How it works: the video beside the steps, step I as a checklist, hover lift ───────────────────────── */
 /* the step boxes lift on hover like the feature cards */
