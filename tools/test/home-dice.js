@@ -321,7 +321,7 @@ withBrowser(async browser => {
         const box = document.querySelector('.party').getBoundingClientRect(), pl = [...document.querySelectorAll('.plates li')];
         const r = pl.map(li => li.getBoundingClientRect()), imgs = [...document.querySelectorAll('.party img')];
         return { n: pl.length, heroes: imgs.length, shown: pl.every(li => getComputedStyle(li).opacity === '1' && li.offsetHeight > 0),
-          oneRow: r.every(x => Math.abs(x.top - r[0].top) < 1), inside: r.every(x => x.left >= box.left - 1 && x.right <= box.right + 1),
+          oneRow: pl.every(li => li.offsetTop === pl[0].offsetTop) /* layout rows: a hovered plate lifts 6 px */, inside: r.every(x => x.left >= box.left - 1 && x.right <= box.right + 1),
           parchment: /gradient/.test(getComputedStyle(pl[0]).backgroundImage), sized: imgs.every(i => i.getAttribute('width') && i.getAttribute('height') && i.loading === 'lazy') };
       });
       check(scheme + ': the party: five heroes, five parchment plates shown on one row inside its box, pictures lazy and sized',
