@@ -234,8 +234,9 @@ const listKeys = (p, gl) => p.evaluate(gl => [...document.querySelectorAll('[dat
     const r = await v.evaluate(() => ({ view: VIEW, edit: document.querySelectorAll('.gedit, .gmenu').length, key: [...document.querySelectorAll('.gearcustom .iname')].map(n => n.textContent) }));
     check('shared sheet: no Edit and no menu; Key items shows the defaults', r.view && r.edit === 0 && r.key.includes('Wand of Magic Missiles'), r);
     // (this device's own picks never paint the owner's sheet: a viewer's ui isn't the owner's)
-    check('shared sheet: an emoji picked on this device doesn\'t show, the kind\'s one does', await v.evaluate(() => { ui.gearEmo = { d880005: '🔮' }; render(); showTab('gear');
-      const e = document.querySelector('.item.gr[data-gk="d880005"] .iemo svg'); return !!e && e.getAttribute('aria-label') === '🪄'; }));
+    check('shared sheet: an emoji picked on this device doesn\'t show, the kind\'s one does', await v.evaluate(async () => { ui.gearEmo = { d880005: '🔮' }; render(); showTab('gear'); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const e = document.querySelector('.item.gr[data-gk="d880005"] .iemo'), g = e && e.querySelector('svg'); return (g ? g.getAttribute('aria-label') : e && e.textContent) === '🪄'; }),
+      await v.evaluate(() => (document.querySelector('.item.gr[data-gk="d880005"] .iemo') || {}).outerHTML));
     check('shared sheet: no page errors', !v.errs.length, v.errs); await ctx.close();
   }
 });
