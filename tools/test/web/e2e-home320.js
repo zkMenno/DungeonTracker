@@ -86,6 +86,21 @@ const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbr
       tap.focused === '.diceresult' && tap.outline === 'none' && again.focused === '.diceresult' && again.outline === 'none' && key.focused === '.diceresult .again' && key.outline !== 'none', { tap, again, key });
     await ctx.close(); }
 
+  // H15-3 (Menno, 10 Dec): the sign-in page shows the gate picture left of the card on wide screens (same height, the
+  // card first in reading order); phones keep the card alone and never download the picture
+  for (const w of [320, 1280]) {
+    const f = await ctxAt(w, 900, 'dark'), got = []; f.on('request', r => { if (/signin\/gate\.webp/.test(r.url())) got.push(r.url()); });
+    await f.goto(B + '/#signin'); await f.waitForSelector('#login'); await f.waitForLoadState('networkidle');
+    const a = await f.evaluate(() => { const c = document.querySelector('#login'), art = document.querySelector('.authart');
+      if (!art) return { art: false }; const rc = c.getBoundingClientRect(), ra = art.getBoundingClientRect(), s = getComputedStyle(art);
+      return { art: true, shown: s.display !== 'none' && ra.width > 0, left: ra.right <= rc.left + 1, sameH: Math.abs(ra.height - rc.height) <= 2,
+        bg: /gate\.webp/.test(s.backgroundImage), cardFirst: !!(c.compareDocumentPosition(art) & Node.DOCUMENT_POSITION_FOLLOWING), hidden: art.getAttribute('aria-hidden') === 'true' }; });
+    if (w === 1280) ok('sign-in 1280: the gate picture sits left of the card, the same height, decorative, after the card in reading order',
+      a.art && a.shown && a.left && a.sameH && a.bg && a.cardFirst && a.hidden, a);
+    else ok('sign-in 320: no picture and no download of it, no sideways scroll', (!a.art || !a.shown) && !got.length && await noSideways(f), { a, got });
+    await shot(f, `signin-${w}-dark`); await f.context().close();
+  }
+
   // ── Home with no characters (step 1 of 2), both widths and looks ──
   for (const scheme of ['light', 'dark']) for (const w of [320, 1280]) {
     const p = await signUp(`h320${scheme}${w}${t}@example.test`, w, 800, scheme);
