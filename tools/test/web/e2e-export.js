@@ -47,8 +47,12 @@ const B = watch.B;
   const other = await api('POST', '/api/collections/users/records', { email: 'exporter-other@example.test', password: 'Passw0rd-other', passwordConfirm: 'Passw0rd-other', username: 'exporterother' });
   const otherFoe = await api('POST', '/api/collections/foe_types/records', { owner: other.id, eid: 'otherfoe', data: { name: 'Someone else’s ogre' } });
   // the account's settings (#699, user_prefs: one record per account, written only through /api/prefs, so made here as
-  // the superuser), and the other account's, which must stay out
-  const prefs = await api('POST', '/api/collections/user_prefs/records', { owner: uid, data: { p: { skin: 'expskin', foeHid: true }, at: { skin: 1765300000000 } } });
+  // the superuser), and the other account's, which must stay out. Since slice B (#831) the app may already have made
+  // the account's one record (its dice and sounds), so the set-up writes into that record when there is one.
+  const prefsData = { data: { p: { skin: 'expskin', foeHid: true }, at: { skin: 1765300000000 } } };
+  const ownPrefs = await first('user_prefs', `owner='${uid}'`);
+  const prefs = ownPrefs ? await api('PATCH', '/api/collections/user_prefs/records/' + ownPrefs.id, prefsData)
+    : await api('POST', '/api/collections/user_prefs/records', Object.assign({ owner: uid }, prefsData));
   const otherPrefs = await api('POST', '/api/collections/user_prefs/records', { owner: other.id, data: { p: { skin: 'otherskin' }, at: {} } });
   ok('set-up: table, seat, enemy, fight, linked sign-in and a second account made', [table, seat, foe, fight, link, other, otherFoe, prefs, otherPrefs].every(x => x._status === 200),
     [table, seat, foe, fight, link, other, otherFoe, prefs, otherPrefs].map(x => x._status));
