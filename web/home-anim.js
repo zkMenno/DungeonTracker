@@ -98,7 +98,7 @@
   {
     const layer = document.querySelector('.bgdice'), dice = layer ? [...layer.querySelectorAll('.bd')] : [];
     // presses on these never pick up a die (things you can use or read)
-    const busy = 'a,button,input,textarea,select,label,summary,video,.sw,#tray,.phone,.clip,.card,.features li,.steps > li,.dicebox,.quicklink,.pc,.msg,.faqlist details,.finalcta,.lostcard';
+    const busy = 'a,button,input,textarea,select,label,summary,video,.sw,#tray,.phone,.clip,.card,.features li,.steps > li,.dicebox,.quicklink,.pc,.msg,.faqlist details,.finalcta,.mapban,.dmcards li,.faqpic,.lostcard';
     // The die under point (x, y), topmost first, with at least a 44 px target; null if the press target t is busy.
     const hit = (x, y, t) => { if (!t || (t.closest && t.closest(busy))) return null;
       for (let i = dice.length - 1; i >= 0; i--) { const r = dice[i].getBoundingClientRect(), pad = Math.max(0, 22 - r.width / 2); if (!r.width) continue;   // another theme's symbol (hidden)

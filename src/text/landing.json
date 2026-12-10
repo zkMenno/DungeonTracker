@@ -8,7 +8,7 @@
     "perk2": "Tap any action, spell, item or feat for a quick explanation.",
     "perk3": "Built-in 3D dice with live party sharing.",
     "perk4": "DM Tools and Map Mode (VTT) included.",
-    "perk5": "Works with any public D&D Beyond character.",
+    "perk5": "Works with any public D&D Beyond character (both 2024 and 2014 rules).",
     "risk": "Free, no password needed. Nothing changes on D&D Beyond.",
     "tryAsk": "Want to look around first?",
     "tryButton": "🎲 Try a sample character",
@@ -25,6 +25,8 @@
     "sync": "Levelled up there? Sync the changes in one tap."
   },
   "party": {
+    "title": "Bring any character",
+    "subline": "From a level 15 wizard to a rogue-fighter multiclass: paste the link and your sheet is ready.",
     "wizardAlt": "A human wizard with a glowing crystal staff",
     "wizardSpecies": "Human",
     "wizardClass": "Wizard 15",
@@ -47,7 +49,7 @@
     "paladinAlt": "A dwarf paladin resting a warhammer on his shoulder"
   },
   "features": {
-    "title": "What it does",
+    "title": "Built for the table",
     "rollTitle": "Every roll, one tap",
     "rollText": "Bonuses added up for every attack, save and spell. Roll 3D dice or use your own.",
     "rulesTitle": "Every rule explained",
@@ -59,7 +61,19 @@
     "combosTitle": "Explore combos",
     "combosText": "See which of your (bonus) actions and spells work well together.",
     "dmTitle": "Run the table",
-    "dmText": "Live party rolls, automatic turn order and SRD monsters for the DM."
+    "dmText": "Live party rolls, automatic turn order and SRD monsters for the DM.",
+    "rollShort": "Bonuses added up for every attack, save and spell.",
+    "rollAlt": "A young adventurer at a tavern table checks a phone beside a candle, dice and a scroll",
+    "rulesShort": "Tap anything for a clear rules explanation.",
+    "rulesAlt": "A robed mage reads a glowing book in a vast library",
+    "trackShort": "HP, spell slots, class uses and concentration.",
+    "trackAlt": "A leather satchel, rope, a red potion and a lit lantern on a stone floor",
+    "notesShort": "Your notes, plus a log shared with the party.",
+    "notesAlt": "Adventurers’ hands on an open journal and a sea chart, on a ship’s table",
+    "combosShort": "Which actions and spells work well together.",
+    "combosAlt": "A dwarf fighter swings his hammer as golden magic bursts from a shield",
+    "dmShort": "Party rolls, turn order and SRD monsters.",
+    "dmAlt": "A hooded dungeon master behind a screen, players gathered round a tavern table"
   },
   "dice": {
     "selected": "Selected dice set:",
@@ -101,9 +115,11 @@
     "enemiesText": "Build a goblin pack in a few taps. Each one keeps its own hit points, and the pack rolls initiative together.",
     "mapTitle": "Map mode",
     "mapText": "One battle map for the whole table, live on every phone and the tablet in the middle. Tokens, fog and turns included.",
-    "note": "<a href=\"/help#dm\" target=\"_blank\" rel=\"noopener\">Learn more about the DM Tools →</a>"
+    "note": "<a href=\"/help#dm\" target=\"_blank\" rel=\"noopener\">Learn more about the DM Tools →</a>",
+    "mapAlt": "A painted battle map with a ruined castle and miniatures on a table, the same map on a tablet and a phone",
+    "bookAlt": "An open monster book with drawings of an owlbear and a giant spider",
+    "enemiesAlt": "A pack of goblins with spears charging through a dark forest"
   },
-
   "how": {
     "title": "How it works",
     "videoLabel": "A halfling warlock takes 5 damage, then casts Eldritch Blast: a 3D d20 hits and the force damage shows",
@@ -135,7 +151,8 @@
     "dmA": "Yes: the <b>DM Tools</b>. See your players’ rolls live, including the ones they send only to you, roll your own dice in the open or behind the screen, and run the turn order: your players’ Initiative rolls line up by themselves and everyone sees whose turn it is. Bring the monsters too: build your own or pick them from the SRD monster book, then track their hit points, attacks and conditions as the fight goes. It works with a D&D Beyond campaign, or with a table code for any group. <a href=\"/help#dm\" target=\"_blank\" rel=\"noopener\">How the DM Tools work</a>",
     "dataQ": "What happens to my data?",
     "dataA": "Only what the app needs is stored: your email, a username, your characters, trackers and notes, on a server in Germany, plus anonymous visit counts (no cookies). Nothing is sold or shared, and you can download or delete it all yourself. The details are in <a href=\"/legal\">Privacy & terms</a>.",
-    "more": "More questions? The <a href=\"/help\" target=\"_blank\" rel=\"noopener\">Help page</a> explains every part of the app."
+    "more": "More questions? The <a href=\"/help\" target=\"_blank\" rel=\"noopener\">Help page</a> explains every part of the app.",
+    "pictureAlt": "An adventurer pins a notice to a guildhall’s quest board, a fire burning behind him"
   },
   "final": {
     "title": "Bring your character to the table",
