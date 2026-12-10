@@ -175,13 +175,14 @@ function toggleGearKey(k){
   gearToast(on ? '{{plain:gear.menu.keyOut name='+i.name+'}}' : '{{plain:gear.menu.keyIn name='+i.name+'}}');
   gearRepaint(k);
 }
-// ── An emoji per item (#802, Menno 9 Dec: "add an emoji to items so you can find them more easily"): from its kind ──
+// ── An emoji per item (#802, Menno 9 Dec: "add an emoji to items so you can find them more easily"): from its kind;
+// mostly ones the page draws with its own icons (src/icons.json), so the rows look alike ──
 const ITEM_EMO = [[/^(potion|elixir|philter)\b|\bpotion\b/i, '🧪'], [/\bring\b/i, '💍'], [/\b(wand|rod|staff)\b/i, '🪄'],
   [/\bscroll\b/i, '📜'], [/\b(arrows?|bolts?|bullets?|needles?)\b/i, '🏹'], [/\b(rations?|bread|cheese|meat|food)\b/i, '🍞'],
-  [/\bwaterskin|flask|bottle|vial|jug\b/i, '🫙'], [/\b(lute|flute|drum|horn|lyre|bagpipes|viol|shawm|dulcimer|instrument)\b/i, '🎵'],
+  [/\bwaterskin|flask|bottle|vial|jug\b/i, '🫗'], [/\b(lute|flute|drum|horn|lyre|bagpipes|viol|shawm|dulcimer|instrument)\b/i, '🎵'],
   [/\b(dice set|playing card|dragonchess|three-dragon|gaming set)/i, '🎲'], [/\b(torch|candle|lamp|lantern)\b/i, '🕯️'],
-  [/\b(book|tome|manual|spellbook|journal)\b/i, '📖'], [/\b(gem|diamond|ruby|pearl|jewel|emerald|sapphire)\b/i, '💎'],
-  [/\b(rope|chain)\b/i, '🪢'], [/\b(tools|kit|supplies|utensils)\b/i, '🧰']];
+  [/\b(book|tome|manual|spellbook|journal)\b/i, '📖'], [/\b(gem|diamond|ruby|pearl|jewel|emerald|sapphire)\b/i, '🔷'],
+  [/\bchains?\b/i, '⛓️'], [/\brope\b/i, '🪢'], [/\b(tools|kit|supplies|utensils)\b/i, '🧰']];
 function itemEmo(i){
   const n = String(i.name || ''), t = (i.filter || '') + ' ' + (i.type || '');
   if (/Potion/.test(t)) return '🧪'; if (/\bRing\b/.test(t)) return '💍'; if (/\b(Wand|Rod|Staff)\b/.test(t)) return '🪄'; if (/Scroll/.test(t)) return '📜';
