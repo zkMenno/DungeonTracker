@@ -2286,6 +2286,15 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .gearctl .btn,.addctl .gedit,.lostcard .gback{min-height:44px;padding:6px 12px;font-size:.9rem;white-space:nowrap;transition:border-color .15s,background-color .15s,box-shadow .15s}
 .gearctl .gdrop{border-color:color-mix(in srgb,var(--hp) 45%,var(--line))}
 .gearctl .btn:not(:disabled):active,.lostcard .gback:active{box-shadow:inset 0 0 0 999px rgba(0,0,0,.16)}
+/* Gifts (#801, engine §11 giftCards): a card at the top of Gear, one row per gift or take request, its words on the
+   left and Refuse / Accept (the primary one last, on the right) beside them, or under them when there's no room */
+.giftrow{align-items:center}
+.giftrow .n{flex:1 1 12em;text-wrap:pretty;overflow-wrap:anywhere}
+.gbtns{display:flex;gap:8px;margin-left:auto;flex-wrap:nowrap}
+.gbtns .btn{min-height:44px;padding:6px 14px;font-size:.9rem;white-space:nowrap;transition:border-color .15s,background-color .15s,box-shadow .15s}
+.gbtns .btn:active{box-shadow:inset 0 0 0 999px rgba(0,0,0,.16)}
+.chip.gfrom{font-size:.72rem;color:var(--sea);border-color:var(--sea);background:transparent}
+.lostcard .gifted .use{font-size:.9rem}
 .gearnote{margin:8px 0 0}
 /* One Edit button per item and its menu (#800): the popover under Edit, right-aligned, inside the screen (.up: above it
    when there's no room under); the card holding an open menu sits over the cards after it (.items is a container, so

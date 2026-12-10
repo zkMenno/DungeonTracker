@@ -321,10 +321,10 @@ window.loginCheck = (pb, opts) => {
   const keys = () => { try { return Object.keys(localStorage); } catch (_) { return []; } };
   const getJ = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } };
   // #396: also the campaign names, each board's view, which sheet opened a board, the sync card's reminders, the "verify
-  // later" and "private seat later" notes and the home page's last tab, all of them about this account
+  // later" and "private seat later" notes and the home page's last tab, and the gift rows kept for a sheet (#801), all of them about this account
   const isData = k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|pw-later-|dt-pw-emails$|dm-foes-(lib|sync|fight-))/.test(k)
     || /^copy-[a-z0-9_-]{3,20}-\d{4,12}$/.test(k) || /-(play|notes|surge|ui)-/.test(k) || /^dm-(table$|turns-)/.test(k)
-    || /^(camp-names|verify-later|private-seat-later|home-tab|dt-board-back|dt-pref-last)$/.test(k) || /^(dt-board-view-|dt-sync-)/.test(k);
+    || /^(camp-names|verify-later|private-seat-later|home-tab|dt-board-back|dt-pref-last)$/.test(k) || /^(dt-board-view-|dt-sync-|dt-gifts-)/.test(k);
   // this tab's sessionStorage (reload markers, a sheet summary kept over a sync, a toast waiting): all of it, except the
   // staff sign-in of Site admin (dt-staff, its own login with its own sign-out, web/admin.js)
   // and the reload mark of a tracker whose unsent changes stay (part-reload-<tracker>, 03-play-state.js PART_KEY), so its

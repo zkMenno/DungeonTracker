@@ -141,5 +141,6 @@
   "h": "a height in metres, like 4.5",
   "form": "the name of an item's beast form, e.g. “Wolf form” (item effects, #627)",
   "across": "how many squares wide, like 20",
-  "down": "how many squares tall, like 20"
+  "down": "how many squares tall, like 20",
+  "item": "an item with its count, like Arrows ×2"
 }
