@@ -71,6 +71,8 @@
       "The sheet",
       "Section of the Help page; its address is `/help#sheet`."
     ],
+    "shotGearAlt": "Screenshot “gear”: description for screen readers",
+    "shotGearCap": "Screenshot “gear”: caption",
     "title": "Section heading",
     "p01": "Summary under the heading: What’s on your sheet and how to get around it…",
     "h02": "Subheading: The header",
@@ -232,6 +234,8 @@
       "Syncing with D&D Beyond",
       "Section of the Help page; its address is `/help#sync`."
     ],
+    "shotSyncAlt": "Screenshot “sync”: description for screen readers",
+    "shotSyncCap": "Screenshot “sync”: caption",
     "title": "Section heading",
     "p01": "Summary under the heading: Build and level up on D&D Beyond, then bring…",
     "h02": "Subheading: What Sync does",
@@ -256,6 +260,8 @@
       "Sharing and your party",
       "Section of the Help page; its address is `/help#sharing`."
     ],
+    "shotSharingAlt": "Screenshot “sharing”: description for screen readers",
+    "shotSharingCap": "Screenshot “sharing”: caption",
     "title": "Section heading",
     "p01": "Summary under the heading: Choose who sees your tracker, and look at you…",
     "h02": "Subheading: Who can see your tracker",
@@ -289,6 +295,8 @@
       "Rolling with your table",
       "Section of the Help page; its address is `/help#table`."
     ],
+    "shotTableAlt": "Screenshot “table”: description for screen readers",
+    "shotTableCap": "Screenshot “table”: caption",
     "title": "Section heading",
     "p01": "Summary under the heading: Share your rolls with your party and your DM…",
     "h02": "Subheading: Campaign tables",
@@ -502,6 +510,8 @@
       "Offline and your home screen",
       "Section of the Help page; its address is `/help#offline`."
     ],
+    "shotOfflineAlt": "Screenshot “offline”: description for screen readers",
+    "shotOfflineCap": "Screenshot “offline”: caption",
     "title": "Section heading",
     "p01": "Summary under the heading: Keep playing when the signal drops.",
     "h02": "Subheading: What works offline",

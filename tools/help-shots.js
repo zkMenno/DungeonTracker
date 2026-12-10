@@ -27,6 +27,8 @@ async function shot(p, name, y) {
   console.log('saved ' + name + '.webp');
 }
 const settle = (p, ms) => p.waitForTimeout(ms || 600);
+// the page position just above an element (for a picture that starts there rather than at the top of the screen)
+const yOf = (p, sel, pad) => p.evaluate(([s, d]) => { const e = document.querySelector(s); return e ? Math.max(0, Math.round(e.getBoundingClientRect().top + scrollY - d)) : 0; }, [sel, pad == null ? 12 : pad]);
 
 (async () => {
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
@@ -47,6 +49,7 @@ const settle = (p, ms) => p.waitForTimeout(ms || 600);
     await p.goto(B + '/'); await p.waitForSelector('#add'); await p.fill('#add input[name=url]', link); await p.click('#add button');
     await watch.onboard(p); await p.waitForSelector('#vitals', { timeout: 30000 }); await settle(p, 1200);
   }
+  const pipUrl = p.url();   // (Pip was added last; the Table picture opens its sheet again)
   // the sheet: Pip, at full health, rolling the automatic way (the same picture as "Throw it yourself" after the throw)
   await p.evaluate(() => { ui.rolling = 'auto'; saveUi(); S.hp = D.hpMax; save(); render(); }); await settle(p, 900);
   await shot(p, 'sheet');
@@ -73,7 +76,21 @@ const settle = (p, ms) => p.waitForTimeout(ms || 600);
   // Notes: after taking 7 damage and spending coins, the list of what changed
   await p.evaluate(() => { S.hp = D.hpMax - 7; save(); paintVitals(); showTab('notes'); }); await settle(p, 900);
   await shot(p, 'notes');
+  // Sync (#854): ☰ → Sync with D&D Beyond while the HP differs, so the window lists a difference
+  await p.evaluate(() => showTab('combat')); await settle(p, 300);
+  await p.click('[data-act="menu"]'); await settle(p); await p.click('[data-act="syncwin"]'); await settle(p, 1500);
+  await shot(p, 'sync'); await p.keyboard.press('Escape'); await settle(p, 300);
+  await p.evaluate(() => { try { closeDrawer(); } catch (_) {} try { if (document.querySelector('#menubox:not([hidden])')) toggleMenu(); } catch (_) {} }); await settle(p, 300);
   await p.evaluate(() => { S.hp = D.hpMax; save(); paintVitals(); });
+  // Gear (#854): the 🎒 tab with one item's Edit menu open (Equip, Key items, Pin, Move, Drop)
+  await p.evaluate(() => { showTab('gear'); scrollTo(0, 0); }); await settle(p, 700);
+  await p.evaluate(() => { const b = document.querySelector('.panel.on [data-act="gearmenu"]'); if (b) { b.scrollIntoView({ block: 'center' }); b.click(); } }); await settle(p);
+  await shot(p, 'gear', await yOf(p, '.panel.on .gmenu:not([hidden])', 300));
+  await p.keyboard.press('Escape'); await p.evaluate(() => { showTab('combat'); scrollTo(0, 0); }); await settle(p, 300);
+  // Offline (#854): the sheet with the "wandered off the map" bar
+  await ctx.setOffline(true); await p.evaluate(() => dispatchEvent(new Event('offline'))); await settle(p, 900);
+  await shot(p, 'offline');
+  await ctx.setOffline(false); await p.evaluate(() => dispatchEvent(new Event('online'))); await settle(p, 900);
   await settle(p, 2500);   // (the save reaches the server before the page changes: the DM screen shows Pip's HP)
 
   // ── Home page: the characters list, the account tab ──
@@ -85,6 +102,10 @@ const settle = (p, ms) => p.waitForTimeout(ms || 600);
   await site();
   const y = await p.evaluate(() => { const c = document.querySelector('.mycard') || document.querySelector('#add'); return Math.max(0, Math.round(c.getBoundingClientRect().top + scrollY - 12)); });
   await shot(p, 'home', y);
+  // Sharing (#854): the first character's "who can see" menu, open (Private, Hidden, Campaign only, Public)
+  await p.evaluate(() => { const d = document.querySelector('.vismenu'); if (d) d.open = true; }); await settle(p);
+  await shot(p, 'sharing', await yOf(p, '.vismenu', 160));
+  await p.evaluate(() => { const d = document.querySelector('.vismenu'); if (d) d.open = false; }); await settle(p, 300);
   const tab = async name => { await p.evaluate(n => { const t = [...document.querySelectorAll('[role=tab]')].find(x => x.textContent.trim().startsWith(n)); if (t) t.click(); }, name); await settle(p, 700); };
   await tab('Account'); await site(); await p.evaluate(() => window.scrollTo(0, 0)); await settle(p, 300); await shot(p, 'account');
 
@@ -101,6 +122,13 @@ const settle = (p, ms) => p.waitForTimeout(ms || 600);
   // shared with the table, so the DM screen's party card has Pip's numbers (an "Only me" sheet shows none there)
   await p.evaluate(async id => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
     await fetch('/api/collections/characters/records/' + id, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: tk }, body: JSON.stringify({ visibility: 'public' }) }); }, pip.id);
+  // Table (#854): Pip's 📜 Notes → 🎲 Rolls, down to 🍻 Tables with the code table it sits at
+  await p.goto(pipUrl); await p.waitForSelector('#vitals', { timeout: 30000 }).catch(() => {}); await settle(p, 1200);
+  await p.evaluate(() => showTab('notes')); await settle(p);
+  await p.click('[data-act="notescope"][data-k="rolls"]').catch(() => {}); await settle(p, 1200);
+  // (the floating ↕ Sections button would sit on the table's Manage button here)
+  await p.addStyleTag({ content: '#jumpbtn{display:none!important}' });
+  await shot(p, 'table', await p.evaluate(() => Math.max(0, document.documentElement.scrollHeight - 760)));   // (the card ends the page: the picture ends there too)
   const gob = { id: 'hsgob', name: 'Goblin', ac: 15, hp: 7, ib: 2, atk: [{ n: 'Scimitar', hit: 4, dmg: '1d6+2' }] };
   await call('/api/foes/fight', { table: T, fight: { types: { hsgob: gob }, num: { hsgob: 3 }, init: {}, copies: [1, 2, 3].map(i => ({ id: 'hsg' + i + 'aa', t: 'hsgob', name: 'Goblin ' + i, max: 7, hp: i === 1 ? 3 : 7, cond: [], sp: [] })) } });
   await call('/api/board/open', { table: T });
