@@ -4,7 +4,10 @@
 // Run: cd server && go test -run BoardGate .
 package main
 
-import "testing"
+import (
+	"net/url"
+	"testing"
+)
 
 func TestBoardGateLiveDrawing(t *testing.T) {
 	const tbl = "abcdefghij12345"
@@ -34,6 +37,40 @@ func TestBoardGateLiveDrawing(t *testing.T) {
 		}
 		if got := spectatorOK.MatchString(c.req); got != c.specs {
 			t.Errorf("spectator, %s: allowed %v, want %v", c.req, got, c.specs)
+		}
+	}
+}
+
+// The spectator allow-list (#770, three review rounds): only the board page's own queries and live options get through
+func TestSpectatorAllowList(t *testing.T) {
+	for _, c := range []struct {
+		q    string
+		want bool
+	}{
+		{"", true}, {"filter=" + url.QueryEscape(`board = 'abcdefghijklmno'`) + "&sort=order&skipTotal=1&perPage=500", true},
+		{"filter=" + url.QueryEscape(`table = 'abcdefghijklmno' && audience = "table"`) + "&fields=id&perPage=1", true},
+		{"fields=character,user", true},
+		{"filter=" + url.QueryEscape(`doors ~ "d001"`), false}, {"filter=" + url.QueryEscape(`board.doors ~ "d001"`), false},
+		{"filter=" + url.QueryEscape(`board = 'abcdefghijklmno' || @collection.boards.doors ~ "d"`), false},
+		{"sort=doors", false}, {"sort=-DOORS", false}, {"fields=id,doors", false}, {"expand=board", false},
+	} {
+		q, _ := url.ParseQuery(c.q)
+		if got := spectatorQueryOK(q); got != c.want {
+			t.Errorf("spectatorQueryOK(%q) = %v, want %v", c.q, got, c.want)
+		}
+	}
+	opt := func(j string) string { return "boards/abcdefghijklmno?options=" + url.QueryEscape(j) }
+	for _, c := range []struct {
+		t    string
+		want bool
+	}{
+		{"boards/abcdefghijklmno", true}, {opt(`{"query":{"fields":"id,tokens"}}`), true}, {opt(`{"query":{},"headers":{}}`), true},
+		{opt(`{"query":{"filter":"doors ~ \"d001\""}}`), false}, {opt(`{"query":{"filter":"do\u006frs ~ \"1\""}}`), false},
+		{opt(`{"query":{"filter":"doors ~ \"d001\""}}`) + "#x", false}, {opt(`{"query":{"sort":"doors"}}`), false},
+		{opt(`{"query":{"expand":"board"}}`), false}, {opt(`{"query":{"fields":"doors"}}`), false}, {opt(`{"other":1}`), false}, {opt(`not json`), false},
+	} {
+		if got := spectatorTopicOK(c.t); got != c.want {
+			t.Errorf("spectatorTopicOK(%q) = %v, want %v", c.t, got, c.want)
 		}
 	}
 }

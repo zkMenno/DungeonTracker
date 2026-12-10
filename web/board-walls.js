@@ -10,14 +10,16 @@
 //   • Doors: a small door mark at every door for everyone at the table (the DM sees the wall lines too; players and the
 //     table's screen see only the door marks: Menno, 28 Nov). A tap opens or closes it, on a locked map too; a locked
 //     door says "Locked" unless you're the DM. A door under fog doesn't show to players. A spectator sees no marks.
+//     Since #770 the server enforces it: players and the screen get only boards.doors (the doors they may see), never
+//     the walls or lights; the DM's walls come from POST /api/board/walls {table} (web/board.js readMaps).
 //   • Map files (#482): a Universal VTT export (.dd2vtt, .uvtt, .df2vtt) dropped on the board or picked in Maps comes in
 //     with its walls, doors, lights and grid (importVtt below; the server: server/board_vtt.go).
 //   • 🔥 Light (a seated player whose character is on the map): the light their own token carries (Menno, 28 Nov).
 // Nothing here moves a token: walls never block moves (flexible rules). Reveal around heroes reads the walls on the
 // server. Wall edits and door taps are in the shared Undo (the board's ↶); stepText words its toast.
 // Data: board.js's own board and maps (BOARD.walls(), its fx events 'board' and 'maps'; #525: this file read the board
-// and the maps a second time on every open, reconnect and map change): board_maps.walls and .lights, boards.tlights
-// and .fog. board.js reads the maps again when boards.wv changes (a wall, door or light edit).
+// and the maps a second time on every open, reconnect and map change): board_maps.walls and .lights (the DM-like),
+// boards.doors (everyone else, #770), boards.tlights. board.js reads the maps again when boards.wv changes (a wall, door or light edit).
 // Speed (#265's frame-rate bar): one SVG and one layer of buttons in world space inside #bworld, so panning and zooming
 // never redraws them; only the door marks' size follows the zoom (a CSS variable). Nothing animates.
 // Globals: window.BoardWalls {mount(ctx), stepText(dir, entry, who)}. Needs window.BOARD (web/board.js).
@@ -26,7 +28,7 @@
   const B = window.BOARD; if (!B) return;
   const $ = s => document.querySelector(s);
   const SVGNS = 'http://www.w3.org/2000/svg';
-  const st = { ctx: null, maps: [], tl: {}, fog: {}, open: false, tool: '', chain: null, sel: null, drag: null, mine: false, panel: '', lastTap: null, busy: false };
+  const st = { ctx: null, maps: [], tl: {}, open: false, tool: '', chain: null, sel: null, drag: null, mine: false, panel: '', lastTap: null, busy: false };
   const S = () => B.state();
   const isDm = () => !!S().isDm;
   const guest = () => !!(B.draw && B.draw.guest());
@@ -40,10 +42,14 @@
   const shown = () => st.maps.filter(m => isDm() || !m.hidden);
   // board.js's board (token lights, fog) and maps (walls, lights), copied: this file edits its maps in place until the
   // next read brings the server's
-  function takeBoard() { const w = B.walls(); st.tl = w.tl || {}; st.fog = w.fog || {}; draw(); paint(); }
+  // Players and the table's screen get no walls or lights at all (#770): only the doors the server lets them see
+  // (boards.doors: outside fog, on shown maps), which stand in for each map's walls here, so taps and the menu work as before
+  function takeBoard() { const w = B.walls(); st.tl = w.tl || {}; if (!isDm()) takeMaps(); else { draw(); paint(); } }
   function takeMaps() {
+    const doors = B.walls().doors || {};
     st.maps = B.walls().maps.map(m => ({ id: m.id, w: +m.w || 1, h: +m.h || 1, x: +m.x || 0, y: +m.y || 0, scale: +m.scale || 1, hidden: !!m.hidden,
-      walls: Array.isArray(m.walls) ? m.walls.slice() : [], lights: Array.isArray(m.lights) ? m.lights.slice() : [] }));
+      walls: isDm() ? (Array.isArray(m.walls) ? m.walls.slice() : []) : (Array.isArray(doors[m.id]) ? doors[m.id] : []).map(d => ({ i: d.i, a: d.a, k: 'd', s: d.s })),
+      lights: isDm() && Array.isArray(m.lights) ? m.lights.slice() : [] }));
     if (st.sel && !findSel()) st.sel = null;
     draw(); paint();
   }
@@ -60,14 +66,6 @@
   }
   const toMap = (m, wx, wy) => [Math.round((wx - m.x) / m.scale), Math.round((wy - m.y) / m.scale)];
   const toWorld = (m, px, py) => [m.x + px * m.scale, m.y + py * m.scale];
-  // whether map point (px, py) of m lies under fog (players don't see door marks there)
-  function fogged(m, px, py) {
-    const s = st.fog[m.id]; if (typeof s !== 'string' || !s) return false;
-    const c = Math.max(1, Math.ceil(Math.max(m.w, m.h) / 128)), cw = Math.ceil(m.w / c), want = Math.min(Math.ceil(m.h / c) - 1, Math.floor(py / c)) * cw + Math.min(cw - 1, Math.floor(px / c));
-    let at = 0, on = 0;
-    for (const part of s.split('.')) { const k = parseInt(part, 36); if (want < at + k) return on === 1; at += k; on = 1 - on; }
-    return false;
-  }
 
   // ── Drawing ──────────────────────────────────────────────────────────────────────────────────────────
   function layers() {
@@ -148,7 +146,6 @@
     for (const m of shown()) for (const w of m.walls) {
       if (w.k !== 'd') continue;
       const mx = (w.a[0] + w.a[2]) / 2, my = (w.a[1] + w.a[3]) / 2;
-      if (!dm && fogged(m, mx, my)) continue;
       if (st.open && dm && st.sel && st.sel.map === m.id && st.sel.i === w.i) continue;   // picked: its handles take the place
       const [x, y] = toWorld(m, mx, my), s = w.s || 'c', b = document.createElement('button');
       b.type = 'button'; b.className = 'bdoor s' + s + (m.hidden ? ' hid' : ''); b.dataset.map = m.id; b.dataset.id = w.i;
@@ -254,7 +251,7 @@
     const at = nearest(h.w.x, h.w.y), m = at && st.maps.find(x => x.id === at.map); if (!m || !S().live) return null;
     const it = at.i ? m.walls.find(x => x.i === at.i) : m.lights.find(x => x.i === at.l); if (!it) return null;
     const dm = isDm(), door = at.i && it.k === 'd', s = it.s || 'c', items = [];
-    if (!dm && (!door || s === 'l' || fogged(m, (it.a[0] + it.a[2]) / 2, (it.a[1] + it.a[3]) / 2))) return null;   // (players: no door under fog, none locked)
+    if (!dm && (!door || s === 'l')) return null;   // (players: no locked door; the server sends them no door under fog, #770)
     if (door) for (const [v, t] of [['o', '{{plain:board.menu.open}}'], ['c', '{{plain:board.menu.close2}}'], ['l', '{{plain:board.menu.lock}}']]) if (v !== s && (dm || v !== 'l')) items.push({ t, run: () => doorTo(m, it, v) });
     const title = at.l ? '{{plain:board.walls.light}}' : it.k === 'd' ? '{{plain:board.walls.door}}' : it.k === 'n' ? '{{plain:board.walls.window}}' : '{{plain:board.walls.wall}}';
     if (dm) items.push({ t: '{{plain:board.menu.remove}}', run: () => { if (st.sel && st.sel.map === m.id && (st.sel.i === at.i || st.sel.l === at.l)) st.sel = null;
