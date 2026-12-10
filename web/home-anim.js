@@ -447,8 +447,14 @@
       + '<p class="rnote">{{landing.tray.likeTheDiceEvery}}</p>'
       + '<div class="rbtns"><button type="button" class="btn small again">{{landing.tray.rollAgain}}</button></div>';
     (wide.matches ? tray : document.body).appendChild(card);
-    try { card.querySelector('.again').focus({ preventScroll: true }); } catch (_) {}
+    // after a tap or click, no focus ring on it (Menno, 10 Dec: it looked like a stray second border); a key press
+    // brings the ring back, so keyboard players still see where they are
+    const again = card.querySelector('.again'); if (byPointer) again.classList.add('quiet');
+    try { again.focus({ preventScroll: true }); } catch (_) {}
   };
+  let byPointer = false;   // was the last input a tap or click (not a key)?
+  document.addEventListener('pointerdown', () => { byPointer = true; }, true);
+  document.addEventListener('keydown', () => { byPointer = false; if (card) { const a = card.querySelector('.again.quiet'); if (a) a.classList.remove('quiet'); } }, true);
   // Removes the result card, if any; focus inside it goes back to the chosen set. Unless keep (a new throw is
   // starting), three fresh dice lie waiting in the tray again.
   const closeCard = keep => {

@@ -52,9 +52,38 @@ const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbr
         return { hero: vis(document.querySelector('.hero .cta-row .btn.cta')), top: Math.round(document.querySelector('.hero .cta-row .btn.cta').getBoundingClientRect().bottom) }; });
       ok(`front page 320 × 640 ${scheme}: the main button is on the first screen`, cta.hero, cta);
     }
+    // H15-1 (Menno, 10 Dec): the gold button's glow isn't cut off on its left (the hero clips sideways), and the "works
+    // with any public character" line is the perks' fifth bullet, not a line under the buttons
+    const hero = await f.evaluate(() => { const h = document.querySelector('.hero'), b = h.querySelector('.cta-row .btn.cta'), li = [...h.querySelectorAll('.perks li')];
+      return { room: Math.round(b.getBoundingClientRect().left - h.getBoundingClientRect().left), clip: getComputedStyle(h).overflowX,
+        under: !!h.querySelector('.cta-row ~ .proof'), fifth: (li[4] || {}).textContent || '', n: li.length }; });
+    ok(`front page ${w} ${scheme}: the gold button's glow has room on its left`, hero.clip === 'visible' || hero.room >= 24, hero);
+    ok(`front page ${w} ${scheme}: "Works with any public D&D Beyond character" is the fifth perk, nothing under the buttons`,
+      !hero.under && hero.n === 5 && hero.fifth.replace(/\s+/g, ' ').trim() === 'Works with any public D&D Beyond character.', hero);
     if (scheme === 'light' && w === 320) { const h = await headings(f); ok('front page: headings don’t skip a level', h.skip < 0, h); await axe(f, 'front page'); }
     await shot(f, `front-${w}-${scheme}`); await f.context().close();
   }
+
+  // H15-2 (Menno, 10 Dec): after a tap on a dice set (or on Roll again), the result card's Roll again is focused so
+  // Enter rolls again, but shows no focus ring; a key press brings the ring back. Headless Chromium doesn't show the
+  // ring after a click on its own (his browser did), so the test forces :focus-visible on the button (CDP) and reads
+  // the outline the page's styles then give it.
+  { const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark', reducedMotion: 'reduce' });
+    await ctx.route(/^https:\/\/www\.dndbeyond\.com\//, r => r.abort()); const f = await ctx.newPage(); watch(f, errs);
+    const cdp = await ctx.newCDPSession(f); await cdp.send('DOM.enable'); await cdp.send('CSS.enable');
+    const ring = async () => { const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
+      const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '.diceresult .again' });
+      if (!nodeId) return null; await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['focus', 'focus-visible'] });
+      return f.evaluate(() => { const a = document.querySelector('.diceresult .again'); return { focused: document.activeElement === a, outline: getComputedStyle(a).outlineStyle }; }); };
+    await f.goto(B + '/', { waitUntil: 'networkidle' }); await f.evaluate(() => document.getElementById('tray').closest('section').scrollIntoView());
+    await f.waitForSelector('.sw', { timeout: 20000 }); await f.locator('.sw').nth(1).click();
+    const got = await f.waitForSelector('.diceresult .again', { timeout: 20000 }).then(() => true, () => false);
+    const tap = got && await ring();
+    if (got) { await f.click('.diceresult .again'); await f.waitForTimeout(600); await f.waitForSelector('.diceresult .again'); }
+    const again = got && await ring(); if (got) await f.keyboard.press('Shift'); const key = got && await ring();
+    ok('front page dice: after a tap, Roll again is focused without a ring (also after Roll again); a key press shows it',
+      got && tap.focused && tap.outline === 'none' && again.focused && again.outline === 'none' && key.outline !== 'none', { got, tap, again, key });
+    await ctx.close(); }
 
   // ── Home with no characters (step 1 of 2), both widths and looks ──
   for (const scheme of ['light', 'dark']) for (const w of [320, 1280]) {
