@@ -342,5 +342,23 @@
       "Answers the server gives about a player’s settings on the account (#699)."
     ],
     "tooMany": "Text: more than 60 settings saves in a minute from one account"
+  },
+  "gift": {
+    "_": [
+      "Gift messages",
+      "Answers the server gives about giving items and take requests (#801)."
+    ],
+    "notThere": "Text: giving to, asking from or opening the gifts of a character or item that isn’t there or not in the same D&D Beyond campaign (404)",
+    "gone": "Text: accepting, refusing or cancelling a gift or take request that was answered, withdrawn or isn’t yours",
+    "noCampaign": "Text: giving or asking from a character that is in no D&D Beyond campaign",
+    "fullContainer": "Text: giving or asking for a container that still holds items",
+    "notThatMany": "Text: giving more of an item than is left after earlier gifts",
+    "capGive": "Text: a 21st open gift from one account",
+    "capTake": "Text: a 21st open gift to one account",
+    "capAsk": "Text: a 6th open take request from one account",
+    "youNoLonger": "Text: Give on a take request for an item that a sync removed or that has too few left",
+    "noLonger": "Text: accepting a gift the giver used up or removed on D&D Beyond meanwhile; {name} is the giver",
+    "addedFull": "Text: accepting a gift with 50 added items already",
+    "slowDown": "Text: more than 120 gift writes a minute from one account"
   }
 }

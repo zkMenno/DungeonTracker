@@ -5,7 +5,8 @@
    invQty / paintInv / useItem (counters), gearPanel, item icons (ITIC, itemIcHolder, itemIconOf, itemEntryOf (#667), loadItemIcons, paintItemIcons: #332; itemArtOf, the tooltip's painted token: #506; kindIcon, a custom or homebrew item's kind picture, and its own picture: itemPicKey, loadItemPics, itemPicMay, #637), item tooltips (itemName, itemTip, itemTips, ITEM_G, itemAbout:
    every item's name is a .term that opens its own description in the glossary bubble, §16, even when it shares a
    spell's name), dropping and unequipping gear (gearCtl, gearAsk with
-   its confirm box, lostCard, gearDrop, gearBack, gearEq, refreshCharges), attunement (ATTUNE_MAX, gearAt, gearAtSwap,
+   its confirm box, lostCard, gearDrop, gearBack, gearEq, refreshCharges), gifts between party members (#801: giftCards,
+   giftsSettle, giftsLoad, giftAsk, giftAct, giftMax, giftAskMenu), attunement (ATTUNE_MAX, gearAt, gearAtSwap,
    gearAskAt with its 3-item picker), USE_ALIAS / useKey (older item names), the ➕ Add item picker (CAN_ADD, ITEMS,
    openItemPicker, addedChanged, addSet (every change to the added items), addFull, bumps, stowItem, itemUses: an item's charges from the list), 💰 Found something? (openLoot:
    quick loot at the table, list items and names of your own, coins into the purse), traitBody (also the picker's item details), classIc / classRows / whoCard (the class icons and rows, also on Grow), traitsPanel / filterTraits / bindTraits.
@@ -250,6 +251,7 @@ function gearMenu(i, g){
     + mi('gearkey', gearIsKey(i) ? '{{gear.menu.keyRemove}}' : '{{gear.menu.keyAdd}}', ' data-k="'+k+'"')
     + mi('gearfav', gearIsFav(i) ? '{{gear.menu.unpin}}' : '{{gear.menu.pin}}', ' data-k="'+k+'"')
     + mi('gearmove', '{{gear.menu.moveUp}}', ' data-k="'+k+'" data-dir="-1"') + mi('gearmove', '{{gear.menu.moveDown}}', ' data-k="'+k+'" data-dir="1"')
+    + (giftCanGive(i) ? mi('gift', '{{gear.gift.give}}', ' data-g="give" data-id="'+esc(String(i.id))+'"') : '')
     + fix(g.drop) + '</div>';
 }
 // the open menu's Edit button, or null
@@ -302,6 +304,9 @@ document.addEventListener('keydown', e => {
 }, true);
 function gearPanel(){
   gmSeq = 0;
+  // Character / Party at the top for a member of this sheet's campaign (#801 D1b, partyPanel below)
+  const side = partyMay() ? partySeg() : '';
+  if (side && gearSide === 'party') return side + partyPanel();
   const inv = DATA.inventory;
   const weaponsArmor = inv.filter(i => !i.inPack && (i.filter==='Weapon' || i.filter==='Armor'));
   const weapons = weaponsArmor.filter(i => i.filter==='Weapon'), armour = weaponsArmor.filter(i => i.filter==='Armor');
@@ -338,15 +343,15 @@ function gearPanel(){
     // chips; without it, the chips sit in front of the folded "what it does" line when there is one
     const at = g.at ? g.at.replace('class="btn small gat"', 'class="gat atlink"') : '', fold = !!(u || blurb), chipsIn = fold && !at && chips;
     const acts = (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
-      + (live ? useBtn(un) : '') + (VIEW || i.added ? '' : gearEdit(i));
+      + (live ? useBtn(un) : '') + (i.added ? '' : VIEW ? (giftCanAsk(i) ? gearEdit(i) : '') : gearEdit(i));
     return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'" data-gk="'+gearKey(i)+'"><span class="n"><span class="gtl">'+gearGrip(i)+'<span class="iemo" aria-hidden="true">'+itemEmo(i)+'</span>'+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+esc(i.qty)+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+esc(itemUsesLeft(i))+' max='+esc(i.uses.max)+'}}</span>':'')+'</span>'
     // the row's chips on their own line under the name (Menno, 2 Dec, H11-7: so the buttons fit beside the name)
     + (chips && !chipsIn && !at ? '<span class="chipline">' + chips + '</span>' : '')
-    + (i.added ? '<span class="addline"><span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
+    + (i.added ? '<span class="addline">'+(i.from ? '<span class="chip gfrom">{{gear.gift.from name='+esc(i.from)+'}}</span> ' : '')+'<span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
     + '</span>'
     + (at ? '<span class="atline chipline">'+chips+at+'</span>' : '')   // (the full row's width, so the link fits beside its chip)
     + (acts ? '<span class="gearctl">'+acts+'</span>' : '')
-    + (i.added ? addedCtl(i, VIEW ? '' : gearEdit(i)) : '') + (VIEW ? '' : gearMenu(i, g))
+    + (i.added ? addedCtl(i, VIEW ? (giftCanAsk(i) ? gearEdit(i) : '') : gearEdit(i)) : '') + (VIEW ? (giftCanAsk(i) ? giftAskMenu(i) : '') : gearMenu(i, g))
     // (its own line under the name and the buttons, so a short name keeps its buttons beside it; app.css "gear rows")
     + (u ? useFold(un, u.text, chipsIn ? chips : '') : blurb ? useFold('i' + gearKey(i), blurb, chipsIn ? chips : '') : '')
     + (i.added ? '' : fxFold(i))+'</div>';   // (its effects, #627; not on items added in this app: no D&D Beyond id)
@@ -385,7 +390,7 @@ function gearPanel(){
   // carrying first by default, Key items right under New gear (Menno, 2 Dec, H11-3; first since 25 Nov before that);
   // like every titled card they can be moved with ↕ Sections → Reorder
   const giftCard = (gifts.length ? '<section class="card gearfavs gearcustom"><h2><span class="emo" aria-hidden="true">🔑</span>{{gear.panel.keyItems}}</h2><div class="items" data-gl="c">'+gearSort(gifts, 'c').map(row).join('')+'</div></section>' : '');
-  return '<section class="card carrycard"><h2><span class="emo" aria-hidden="true">⚖️</span>{{gear.panel.carryingCapacity}}</h2>'+carryHTML()+'</section>'
+  return side + giftCards() + '<section class="card carrycard"><h2><span class="emo" aria-hidden="true">⚖️</span>{{gear.panel.carryingCapacity}}</h2>'+carryHTML()+'</section>'
     + '<section class="card" id="coinbox"></section>'
     + (CAN_ADD() ? '<section class="card addcard"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🛒</span>{{gear.panel.newGear}}</h2><span class="addbtns"><button class="btn" data-act="foundloot">{{gear.panel.foundSomething}}</button><button class="btn primary" data-act="additem">{{gear.panel.addItem}}</button></span></div>'
       + '<p class="small muted" style="margin:0">'+(ADDED.length ? (ADDED.length===1 ? '{{gear.panel.addedOne n='+ADDED.length+'}}' : '{{gear.panel.addedMany n='+ADDED.length+'}}')+' <span class="chip addtag">{{gear.panel.notInDndBeyond}}</span>{{gear.panel.addedThen}}' : '{{gear.panel.pickedSomethingUpAdd}}')+'</p></section>' : '')
@@ -820,18 +825,208 @@ function gearAsk(kind, id){
 let lostOpen = false;
 document.addEventListener('toggle', e => { if (e.target && e.target.classList && e.target.classList.contains('lostcard')) lostOpen = e.target.open; }, true);
 // The folded "Lost or left behind" card: every D&D Beyond entry with some dropped, how many, and Get it back (one at a
-// time). '' when nothing is gone. A shared sheet shows the list without buttons.
+// time), then what was given to party members ("Given to Pip", #801: giftGiven). '' when nothing is gone. A shared
+// sheet shows the list without buttons.
 function lostCard(){
-  const gone = DDB_INV.filter(i => (GEAR[String(i.id)] || {}).lost);
-  if (!gone.length) return '';
-  const n = gone.reduce((a, i) => a + GEAR[String(i.id)].lost, 0);
+  const gone = DDB_INV.filter(i => (GEAR[String(i.id)] || {}).lost), given = giftGiven();
+  if (!gone.length && !given.length) return '';
+  const n = gone.reduce((a, i) => a + GEAR[String(i.id)].lost, 0) + given.reduce((a, r) => a + r.left, 0);
   // (the title is a span styled like the cards' headings: a heading inside the summary button isn't announced as one)
   return '<details class="card lostcard"'+(lostOpen ? ' open' : '')+'><summary><span class="lostt"><span class="emo" aria-hidden="true">🕳️</span>{{gear.drop.lostTitle}}</span><span class="chip brass">'+n+'</span><span class="chev" aria-hidden="true"></span></summary>'
-    + '<p class="small muted gearnote">{{gear.drop.trackerOnly}}</p><div class="items">'
+    + (gone.length ? '<p class="small muted gearnote">{{gear.drop.trackerOnly}}</p>' : '') + '<div class="items">'
     + gone.map(i => { const k = GEAR[String(i.id)].lost, nm = esc(i.name);
       return '<div class="item"><span class="n">'+itemName(i.name)+' <span class="qty">×'+k+'</span></span>'
         + (VIEW ? '' : '<button type="button" class="btn primary gback" data-act="gearback" data-k="'+esc(String(i.id))+'" aria-label="{{attr:gear.drop.getBackName name='+nm+'}}">'+(k > 1 ? '{{gear.drop.getOneBack}}' : '{{gear.drop.getItBack}}')+'</button>')+'</div>'; }).join('')
+    + given.map(r => { const who = esc(giftWho(r.to)), wait = r.state === 'pending';
+      return '<div class="item gifted"><span class="n"><b class="iname">'+esc(r.item.name)+'</b> <span class="qty">×'+r.left+'</span><span class="use">'+(wait ? '{{gear.gift.waiting name='+who+'}}' : '{{gear.gift.givenTo name='+who+'}}')+'</span></span>'
+        + (wait && !VIEW ? '<button type="button" class="btn gback" data-act="gift" data-g="cancel" data-id="'+esc(r.id)+'" aria-label="{{attr:gear.gift.withdrawName item='+esc(r.item.name)+' name='+who+'}}">{{gear.gift.withdraw}}</button>' : '')+'</div>'; }).join('')
     + '</div></details>';
+}
+// ── Gifts between party members (#801; spec: project doc claude/give-items-spec.md) ─────────────────────────────
+// Menno, 9 Dec: "give items to party members … steal items and give them to my party members". The server keeps the
+// gift rows (server/pb_hooks/gifts.pb.js); web/sheet-boot.js fetches this character's (window.SHEET.gifts: load, give,
+// take, accept, decline, cancel, the device copy and the campaign's names) on load and when Gear opens (giftsLoad).
+//   • Giver: Edit → Give… picks a party member and how many; the item's count drops at once (GIFTS.out, §2 giftLeft),
+//     and it shows under Lost or left behind as "Given to Pip" (pending ones with Take back) until D&D Beyond is updated.
+//   • Receiver: pending gifts are cards at the top of Gear, Refuse and Accept. Accepted, a gift is an ordinary added
+//     item (S.addm add-g<gift id>, had: D&D Beyond's count of it then, inv.from: the giver's name, "From Corwin"), so
+//     uses, a sync and two phones work as for any added item. Accepted on another device, or a take request given:
+//     added on the next load (giftsSettle).
+//   • Taking (D3b): on a party member's sheet, Edit → Ask for it… sends a take request; the owner sees it at the top of
+//     Gear with Refuse and Give, the asker sees "You asked …" with Take back.
+//   • Giving, asking, accepting and refusing need a connection (D12, giftNet); accepted gifts work offline.
+// The DM and party members who may read the sheet see the cards and the given items without buttons (VIEW).
+const giftApi = () => window.SHEET.gifts || null;
+const CHAR_ID = String((window.SHEET.character || {}).id || '');
+// a character's name from the campaign's list (window.SHEET.gifts.people), else "a party member"
+const giftWho = id => { const p = (giftApi() || {}).people || {}; return typeof p[id] === 'string' && p[id] ? p[id] : '{{plain:gear.gift.someone}}'; };
+// an item with its count, as the cards say it: "Arrows ×2"
+const giftItemTxt = (r, n) => String((r.item || {}).name || '') + (n > 1 ? ' ×' + n : '');
+// the gifts given from this sheet that still count (left > 0): "Given to Pip" under Lost or left behind
+const giftGiven = () => GIFTS.out.filter(r => r.item && typeof r.item.name === 'string').map(r => Object.assign({}, r, { left: Math.max(0, +r.left || 0) })).filter(r => r.left > 0);
+// the ids an inventory entry can have on the server (gifts_utils.js SRC): D&D Beyond's, custom-<id> and add-<id>
+const GIFT_SRC = /^([0-9]{1,20}|custom-[0-9]{1,15}|add-[a-z0-9]{1,24})$/;
+// how many of an entry can be given now (0: none, or a container holding items, D8): its count, at most what a
+// consumable has left at the table (S.spent), at most 99
+const giftMax = i => { if (!i || !GIFT_SRC.test(String(i.id)) || !((i.qty || 0) > 0)) return 0;
+  if (i.isContainer && DATA.inventory.some(x => x !== i && String(x.cont) === String(i.id))) return 0;
+  const n = useKey(i.name); return Math.max(0, Math.min(i.qty, 99, n in CONSUMABLE || healPotion(i.name) ? itemLeft(n) : 99)); };
+// Give… on your own sheet in a campaign; Ask for it… on a party member's, when you have a character there
+const giftCanGive = i => !VIEW && !!giftApi() && !!giftApi().canGive && giftMax(i) > 0;
+const giftCanAsk = i => VIEW && !!giftApi() && (giftApi().as || []).length > 0 && giftMax(i) > 0;
+// the Edit menu of a party member's item: only Ask for it… (opened by the same Edit button, gearEdit)
+const giftAskMenu = i => '<div class="gmenu" id="gm'+gmSeq+'" role="menu" hidden><button type="button" role="menuitem" class="gmi" data-act="gift" data-g="ask" data-id="'+esc(String(i.id))+'">{{gear.gift.ask}}</button></div>';
+// The cards at the top of Gear: gifts offered to this character (Refuse, Accept), take requests to its owner (Refuse,
+// Give) and the ones it made (Take back). Buttons for the owner only. '' when there are none.
+function giftCards(){
+  const me = !VIEW, b = (g, r, txt, lbl, main) => me ? '<button type="button" class="btn'+(main ? ' primary' : '')+'" data-act="gift" data-g="'+g+'" data-id="'+esc(r.id)+'" aria-label="'+lbl+'">'+txt+'</button>' : '';
+  const row = (r, txt, btns) => '<div class="item giftrow"><span class="n">'+txt+'</span>'+(btns ? '<span class="gbtns">'+btns+'</span>' : '')+'</div>';
+  const offers = GIFTS.in.filter(r => !r.ask && r.state === 'pending' && r.item && (+r.left || 0) > 0).map(r => { const it = giftItemTxt(r, +r.left), who = String(r.fromName || '');
+    return row(r, '{{gear.gift.offer name='+esc(who)+' item='+esc(it)+'}}', b('decline', r, '{{gear.gift.refuse}}', '{{attr:gear.gift.refuseName item='+esc(it)+' name='+esc(who)+'}}') + b('accept', r, '{{gear.gift.accept}}', '{{attr:gear.gift.acceptName item='+esc(it)+' name='+esc(who)+'}}', true)); });
+  const asks = GIFTS.asks.filter(r => r.item && r.from === CHAR_ID).map(r => { const it = giftItemTxt(r, +r.qty), who = giftWho(r.to);
+    return row(r, '{{gear.gift.asks name='+esc(who)+' item='+esc(it)+'}}', b('decline', r, '{{gear.gift.refuse}}', '{{attr:gear.gift.refuseName item='+esc(it)+' name='+esc(who)+'}}') + b('accept', r, '{{gear.gift.giveIt}}', '{{attr:gear.gift.giveName item='+esc(it)+' name='+esc(who)+'}}', true)); });
+  const mine = GIFTS.asks.filter(r => r.item && r.to === CHAR_ID).map(r => { const it = giftItemTxt(r, +r.qty), who = String(r.fromName || '');
+    return row(r, '{{gear.gift.asked name='+esc(who)+' item='+esc(it)+'}}', b('cancel', r, '{{gear.gift.withdraw}}', '{{attr:gear.gift.withdrawName item='+esc(it)+' name='+esc(who)+'}}')); });
+  const all = offers.concat(asks, mine);
+  return all.length ? '<section class="card giftcard"><h2><span class="emo" aria-hidden="true">🎁</span>{{gear.gift.title}}</h2><div class="items">'+all.join('')+'</div></section>' : '';
+}
+// Accepted gifts not on this sheet yet (accepted on another device, or a take request its owner gave) become added
+// items. Only rows of the last 25 days: a removed one's tombstone (×) lasts 30 (ADD_KEEP), so it can't come back.
+// → how many were added (the caller saves and rebuilds).
+const GIFT_NEW = 25 * 864e5;
+function giftsSettle(){
+  if (VIEW || STORE_SFX) return 0;
+  const ch = {}, m = S.addm || {};
+  GIFTS.in.forEach(r => { const id = 'add-g' + r.id, it = r.item;
+    if (r.state !== 'accepted' || !ADD_ID.test(id) || m[id] || !it || typeof it.name !== 'string' || !it.name.trim()) return;
+    if (!(Date.parse(String(r.created || '').replace(' ', 'T')) > Date.now() - GIFT_NEW)) return;
+    ch[id] = { inv: Object.assign({}, it, { id, qty: Math.max(1, Math.floor(+r.qty) || 1), from: String(r.fromName || '').slice(0, 80), equipped: false, attuned: false, added: true }), had: ddbQty(it.name), at: Date.now() }; });
+  const n = Object.keys(ch).length; if (n) addSet(ch); return n;
+}
+// Fetch the rows again (on load, when Gear opens, after each change) and redraw when they changed. Offline or refused:
+// the device copy stays. One at a time; resolves when done.
+let giftsBusy = null;
+function giftsLoad(){
+  const api = giftApi(); if (!api) return Promise.resolve();
+  return giftsBusy || (giftsBusy = api.load().then(l => giftsTake(l), () => giftsTake(null)).finally(() => { giftsBusy = null; }));
+}
+function giftsTake(l){
+  const next = l ? giftsClean(l) : GIFTS, moved = JSON.stringify(next) !== JSON.stringify(GIFTS); GIFTS = next;
+  const n = giftsSettle(); if (n) save(); if (moved || n) addedChanged();
+}
+// a request's failure in words: offline (no answer at all) or the server's own message
+const giftErr = e => !e || !e.status ? '{{plain:gear.gift.offline}}' : String(e.message || '') || '{{plain:gear.gift.failed}}';
+// D12: these need a connection; says so and gives false when there is none
+const giftNet = () => navigator.onLine || (gearToast('{{plain:gear.gift.offline}}'), false);
+// Give… and Ask for it…: who (a party member to give to; the asker's own character when there are two) and how many,
+// in the confirm box; then the request. kind: 'give' or 'ask'; id: the inventory entry's id.
+async function giftAsk(kind, id){
+  const api = giftApi(), i = DATA.inventory.find(x => String(x.id) === String(id)), max = giftMax(i);
+  if (!api || !max || !giftNet()) return;
+  const people = kind === 'give' ? Object.keys(api.people || {}).filter(p => p !== CHAR_ID).map(p => [p, api.people[p]]) : (api.as || []).map(c => [c.id, c.name]);
+  if (!people.length) return gearToast('{{plain:gear.gift.noOne}}');
+  let to = people.length === 1 ? people[0][0] : null, qty = 1;
+  const nm = esc(i.name), owner = esc(DATA.name);
+  const pick = people.length > 1 || kind === 'give' ? '<div class="atpick" role="radiogroup" aria-label="'+(kind === 'give' ? '{{attr:gear.gift.whoLabel}}' : '{{attr:gear.gift.askAs}}')+'">'
+    + people.map(([p, n]) => '<label class="atopt"><input type="radio" name="gto" value="'+esc(p)+'"'+(p === to ? ' checked' : '')+'><span>'+esc(n)+'</span></label>').join('') + '</div>' : '';
+  const step = max > 1 ? '<div class="irow2 lootrow"><span class="eyebrow" id="gqtyl">{{gear.add.howMany2}}</span><span class="istep" role="group" aria-labelledby="gqtyl"><button type="button" class="iconbtn" data-gq="-1" aria-label="{{attr:gear.add.oneFewer}}">−</button><output class="num" id="gqty">1</output><button type="button" class="iconbtn" data-gq="1" aria-label="{{attr:gear.add.oneMore}}">+</button></span></div>' : '';
+  const body = '<p>'+(kind === 'give' ? '{{gear.gift.giveBody}}' : '{{gear.gift.askBody name='+owner+'}}')+'</p>' + pick + step;
+  const ask = confirmBox(kind === 'give' ? '{{gear.gift.giveTitle item='+nm+'}}' : '{{gear.gift.askTitle name='+owner+' item='+nm+'}}', body, kind === 'give' ? '{{gear.gift.giveOk}}' : '{{gear.gift.askOk}}', false,
+    w => { const r = w.querySelector('input[name="gto"]:checked'); to = r ? r.value : to; });
+  const box = [...document.querySelectorAll('.modal.confirm')].pop(), ok = box && box.querySelector('[data-m="1"]');
+  if (box) { box.classList.add('giftbox'); if (ok) ok.disabled = !to;
+    box.addEventListener('change', () => { if (ok) ok.disabled = !box.querySelector('input[name="gto"]:checked'); });
+    box.addEventListener('click', e => { const s = e.target.closest('[data-gq]'); if (!s) return; qty = Math.max(1, Math.min(max, qty + +s.dataset.gq)); box.querySelector('#gqty').textContent = qty;
+      box.querySelectorAll('[data-gq]').forEach(x => { x.disabled = +x.dataset.gq < 0 ? qty <= 1 : qty >= max; }); });
+    const less = box.querySelector('[data-gq="-1"]'); if (less) less.disabled = true; }
+  if (!await ask || !to) return;
+  const who = (people.find(p => p[0] === to) || [])[1] || '', it = i.name + (qty > 1 ? ' ×' + qty : '');
+  try {
+    if (kind === 'give') { await api.give(to, String(i.id), qty); gearToast('{{plain:gear.gift.offered item='+it+' name='+who+'}}'); }
+    else { await api.take(to, String(i.id), qty); gearToast('{{plain:gear.gift.askedToast item='+it+' name='+DATA.name+'}}'); }
+  } catch (e) { gearToast(giftErr(e)); }
+  return giftsLoad();
+}
+// a card's or a given item's button: accept (a gift, or Give on a take request), decline (Refuse) or cancel (Take back)
+let giftBusy = false;
+async function giftAct(g, id){
+  if (g === 'side') return partySide(id);
+  if (g === 'give' || g === 'ask') { gearMenuClose(); return giftAsk(g, id); }
+  const api = giftApi(), r = GIFTS.in.concat(GIFTS.out, GIFTS.asks).find(x => x.id === id);
+  if (!api || !r || VIEW || giftBusy || !giftNet()) return;
+  giftBusy = true;
+  try {
+    if (g === 'accept') { const a = await api.accept(id);
+      if (!r.ask) { r.state = 'accepted'; r.qty = Math.max(1, +((a || {}).gift || {}).qty || +r.qty); if (giftsSettle()) { save(); addedChanged(); }
+        gearToast('{{plain:gear.gift.accepted item='+giftItemTxt(r, r.qty)+' name='+r.fromName+'}}'); }
+      else gearToast('{{plain:gear.gift.gave item='+giftItemTxt(r, r.qty)+' name='+giftWho(r.to)+'}}'); }
+    else if (g === 'decline') { await api.decline(id); gearToast('{{plain:gear.gift.refused}}'); }
+    else if (g === 'cancel') { await api.cancel(id); gearToast('{{plain:gear.gift.withdrawn}}'); }
+  } catch (e) { gearToast(giftErr(e)); }
+  finally { giftBusy = false; }
+  return giftsLoad();
+}
+if (giftApi()) setTimeout(giftsLoad, 0);   // (after the first render: the device copy drew the counts, the server's follow)
+// ── The Party view (#801 D1b; spec: project doc claude/give-items-spec.md, "Party view") ──────────────────────────
+// Menno, 10 Dec: "make it able to see the party inventory. Maybe a subtab at the top of the gear tab where we can
+// switch from character and party inventory." Character / Party at the top of Gear, for a viewer with a verified
+// character in this sheet's campaign (window.SHEET.gifts: canGive on their own sheet, as on a party member's; both come
+// from the server's own lists, so an outsider, another campaign's player, a public-sheet visitor, a spectator or a
+// board tablet never gets it). Party shows, read-only and grouped by character, the gear of every verified character of
+// the campaign that the server lets this account read: the characters and play read rules' party part (verified, same
+// campaign, not Private; nothing new on the server). Each as its own sheet counts it (§1 partyGear: drops, gifts given
+// and items added in the app), so a given item shows once, on the receiver's side (D16a); this sheet's own from DATA.
+// Fetched each time Party opens: the campaign's list (ids and names), then each sheet by itself; it needs a
+// connection (no device copy of other players' sheets).
+let gearSide = 'char', PARTY_INV = null;   // PARTY_INV: null (not asked), 'busy', 'off' (failed), else [{id, name, items}]
+const partyMay = () => { const a = giftApi(), c = window.SHEET.character || {};
+  return !!(a && (a.canGive || (a.as || []).length) && c.campaign && window.SHEET.pb); };
+const partySeg = () => '<div class="seg gearside" role="group" aria-label="{{attr:gear.party.whose}}">'
+  + '<button type="button" aria-pressed="'+(gearSide === 'char')+'" data-act="gift" data-g="side" data-id="char">{{gear.party.character}}</button>'
+  + '<button type="button" aria-pressed="'+(gearSide === 'party')+'" data-act="gift" data-g="side" data-id="party">{{gear.party.party}}</button></div>';
+// one character's card: their items by name, with the count and "From Corwin" on a gift; no buttons
+const partyCard = p => '<section class="card partycard" data-ch="'+esc(p.id)+'"><h2><span class="emo" aria-hidden="true">🎒</span><span class="pcname">'+esc(p.name || '{{plain:gear.gift.someone}}')+'</span></h2>'
+  + (p.items.length ? '<div class="items">' + p.items.slice().sort((a, b) => a.name.localeCompare(b.name)).map(i => '<div class="item partyrow"><span class="n"><span class="iemo" aria-hidden="true">'+itemEmo(i)+'</span>'
+      + '<span class="pci">'+esc(i.name)+(i.qty !== 1 ? ' <span class="muted num">×'+i.qty+'</span>' : '')+'</span>'
+      + (i.from ? ' <span class="chip gfrom">{{gear.gift.from name='+esc(i.from)+'}}</span>' : '') + '</span></div>').join('') + '</div>'
+    : '<p class="small muted">{{gear.party.nothing}}</p>') + '</section>';
+function partyPanel(){
+  const p = PARTY_INV;
+  if (p === null || p === 'busy') return '<p class="small muted partynote" role="status">{{gear.party.loading}}</p>';
+  if (p === 'off') return '<p class="small muted partynote" role="status">{{gear.party.offline}}</p>';
+  return '<p class="small muted partynote">{{gear.party.intro}}</p>' + p.map(partyCard).join('');
+}
+// Character / Party pressed: draws the side (Party asks the server again), focus stays on the pressed button
+function partySide(k){
+  if (k !== 'char' && k !== 'party') return;
+  gearSide = k; if (k === 'party') partyLoad(); else partyPaint();
+}
+function partyPaint(){
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+  const b = document.querySelector('.gearside [data-id="'+gearSide+'"]'); if (b) b.focus({ preventScroll: true });
+}
+let partyBusy = null;
+function partyLoad(){
+  if (partyBusy) return partyBusy;
+  const pb = window.SHEET.pb, c = String(window.SHEET.character.campaign || ''), q = (f, v) => ({ filter: pb.filter(f, v), requestKey: null });
+  PARTY_INV = 'busy'; partyPaint();
+  const mine = { id: CHAR_ID, name: DATA.name, items: DATA.inventory.map(i => ({ id: String(i.id), name: String(i.name || ''), qty: +i.qty || 0, filter: i.filter, type: i.type, isContainer: i.isContainer, from: i.from || '' })) };
+  return partyBusy = Promise.all([
+    pb.collection('characters').getFullList(Object.assign({ fields: 'id,name' }, q('campaign = {:c} && verified = true && id != {:id}', { c, id: CHAR_ID }))),
+    pb.collection('play').getFullList(Object.assign({ fields: 'character,state' }, q('character.campaign = {:c} && character.verified = true && character != {:id}', { c, id: CHAR_ID })))])
+  .then(async ([chars, plays]) => {
+    const st = Object.fromEntries(plays.map(r => [r.character, r.state]));
+    // each sheet opened on its own, one at a time: a list of more than one character carries no one else's sheet
+    // (server/pb_hooks/ddb.pb.js, #44), so the list above gives only ids and names; the same read rule decides here
+    // (one the server no longer shows, gone Private meanwhile: 404, is left out; offline: the whole view says so)
+    for (const ch of chars) ch.data = await pb.collection('characters').getOne(ch.id, { fields: 'id,data', requestKey: null }).then(r => r.data || {}, e => { if (e && e.status === 404) return null; throw e; });
+    // each one's gift rows (the route's party part: D16a); refused or gone: none
+    const outs = await Promise.all(chars.map(ch => pb.send('/api/gifts/char/' + encodeURIComponent(ch.id), { requestKey: null }).then(l => giftsClean(l).out, () => [])));
+    const others = chars.map((ch, k) => ch.data && ({ id: ch.id, name: String(ch.name || ''), items: partyGear((ch.data || {}).inventory, st[ch.id], outs[k]) }))
+      .filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+    PARTY_INV = [mine].concat(others);
+  }).catch(() => { PARTY_INV = 'off'; })
+  .finally(() => { partyBusy = null; if (gearSide === 'party') partyPaint(); });
 }
 // Change one entry's record (fn(record, D&D Beyond's item)), save, and rebuild the sheet. The record keeps D&D
 // Beyond's quantity, equipped and attuned flags as they are now, so a later sync can tell whether D&D Beyond changed it.

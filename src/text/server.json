@@ -286,5 +286,19 @@
   },
   "prefs": {
     "tooMany": "That’s a lot of settings changes at once. Wait a minute: your changes stay on this device."
+  },
+  "gift": {
+    "notThere": "That character or item isn’t there, or isn’t in your campaign.",
+    "gone": "That gift or request isn’t there any more. Reload to see what’s left.",
+    "noCampaign": "Join a D&D Beyond campaign to trade items.",
+    "fullContainer": "Empty the container before you give it away.",
+    "notThatMany": "You don’t have that many left to give.",
+    "capGive": "You have 20 gifts waiting to be accepted. Wait for some answers, or withdraw one, before you give more.",
+    "capTake": "That player has 20 gifts waiting already. Give it again once they’ve answered some.",
+    "capAsk": "You have 5 requests waiting. Wait for an answer, or cancel one, before you ask again.",
+    "youNoLonger": "You no longer have it, or not that many.",
+    "noLonger": "{name} no longer has it.",
+    "addedFull": "You have 50 added items, the most a sheet keeps. Enter some in D&D Beyond and sync, then accept.",
+    "slowDown": "Too many changes at once. Wait a minute, then try again."
   }
 }
