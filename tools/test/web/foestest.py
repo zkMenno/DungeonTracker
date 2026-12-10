@@ -92,6 +92,15 @@ rows = v.get('turns',{}).get('list',[]) if s==200 else []
 check('a player reads the turn order: the enemy row has exactly a name, no number and the yes/no', s==200 and rows[1]=={'n':'Goblins','t':None,'b':True}, rows)
 check('…and nothing on the table record carries HP or AC', s==200 and all(k not in json.dumps(v) for k in ['"hp"','"ac"','"max"','Scimitar']), v)
 s,r = turns(False); check('not bloodied: the row has no b at all', s==200 and r['turns']['list'][1]=={'n':'Goblins','t':None}, r)
+# #711: a hurt sends both the turn order and the fight. When the order lands first, the stored fight still says unhurt
+# and "bloodied" goes; the fight landing a moment later must bring it back (from the DM's whole order, turns_dm)
+cur = req('GET','/api/foes/fight?table='+T,tok=td)[1]['fight']
+unhurt = json.loads(json.dumps(cur)); [c.update(hp=c['max']) for c in unhurt['copies'] if c['id'] in cur['init']['goblins']]
+check('setup: the goblins back to full HP', req('POST','/api/foes/fight',{'table':T,'fight':unhurt},td)[0]==200)
+s,r = turns(True); check('#711: the order (bloodied) lands before the fight that hurts: "bloodied" goes for now', s==200 and r['turns']['list'][1]=={'n':'Goblins','t':None}, r)
+s,r = req('POST','/api/foes/fight',{'table':T,'fight':cur},td)
+s2,v = req('GET','/api/collections/tables/records/'+T,tok=ta)
+check('…and the fight landing next brings it back on the players\' turn order', s==200 and s2==200 and v['turns']['list'][1]=={'n':'Goblins','t':None,'b':True}, [s, v.get('turns')])
 
 # ── The fight goes with the table ─────────────────────────────────────────
 # (A DM seat changing hands deletes it too: table.pb.js /api/dm/check and /api/dm/leave call dropFoes, and the read
