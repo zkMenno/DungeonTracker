@@ -12,7 +12,11 @@ const src = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'sw-register
 const m = src.match(/\/\/ <follow>\n([\s\S]*?)\/\/ <\/follow>/);
 check('follow() sits between its markers in web/sw-register.js', !!m);
 if (!m) process.exit(1);
-const win = {}; new Function('window', m[1])(win);
+// a fake clock for follow()'s 2 s wait (#782: the test used to sleep through it); tick lets promises settle
+let now = 0; const timers = [];
+const clock = { setTimeout: (f, ms) => { timers.push({ at: now + (ms || 0), f }); return timers.length; },
+  advance(ms) { now += ms; for (const t of timers.splice(0).sort((a, b) => a.at - b.at)) if (t.at <= now) t.f(); else timers.push(t); } };
+const win = {}; new Function('window', 'setTimeout', m[1])(win, clock.setTimeout);
 const tick = ms => new Promise(r => setTimeout(r, ms));
 
 (async () => {
@@ -37,9 +41,9 @@ const tick = ms => new Promise(r => setTimeout(r, ms));
   // subscription is live a second read picks up what changed meanwhile.
   rec = { v: 10 }; subs = []; seen = null;
   win.follow(pb, 'roll_feeds', 'f2', { read: alive => Promise.resolve().then(() => { if (alive()) seen = rec.v; }), on: e => { seen = e.record.v; } });
-  await tick(1500);
+  clock.advance(1500); await tick(10);
   check('a stalled subscription: no read before 2 s yet', seen === null, { seen });
-  await tick(800);
+  clock.advance(500); await tick(10);
   check('…the first read by 2 s', seen === 10, { seen });
   change(11); ack(); await tick(10);
   check('…and a change before the late subscription went live still arrives', seen === 11, { seen });
@@ -51,7 +55,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms));
   check('a subscription that fails still gets its read', reads === 1, { reads });
   // have: the record came with the page: no start read.
   let hreads = 0; win.follow(pb, 'tables', 't1', { have: true, read: () => { hreads++; return Promise.resolve(); }, on: () => {} });
-  await tick(2200); ack();
+  clock.advance(2200); await tick(10); ack();
   check('with have, nothing is read at the start', hreads === 0, { hreads });
   // A read whose answer comes back after a live event (review of #663: a reconnect's read, then a roll right after):
   // the older answer must not replace what the event brought.
@@ -61,6 +65,25 @@ const tick = ms => new Promise(r => setTimeout(r, ms));
   pb.realtime.fire(); await tick(10);
   change(21); await tick(10); if (late) { late(); await tick(10); }
   check('a read answered after a newer event is dropped', seen === 21, { seen });
+  // Two reads that cross on a slow line (#782): the newer one's answer is shown first, then the older one's comes back
+  // and must not put the older record back
+  { rec = { v: 30 }; subs = []; seen = null; const answers = [];
+    win.follow(pb, 'roll_feeds', 'f5', { have: true, read: alive => new Promise(r => { const v = rec.v; answers.push(() => { if (alive()) seen = v; r(); }); }), on: e => { seen = e.record.v; } });
+    ack(); await tick(10);
+    pb.realtime.fire(); await tick(10);      // a reconnect: read 1, sent while the record is 30
+    rec = { v: 31 };                          // a change the subscription missed while the line was down
+    pb.realtime.fire(); await tick(10);      // a second reconnect: read 2, sent while it is 31
+    answers[1](); await tick(10); answers[0](); await tick(10);
+    check('two crossed reads: the older answer arriving last is dropped', seen === 31 && answers.length === 2, { seen, reads: answers.length }); }
+  // …the other way round both apply, in order; and a newer read that fails leaves the older answer standing
+  { rec = { v: 40 }; subs = []; seen = null; const got = [], answers = [];
+    win.follow(pb, 'roll_feeds', 'f6', { have: true, read: alive => new Promise(r => { const v = rec.v; answers.push(ok => { if (ok && alive()) got.push(v); r(); }); }), on: () => {} });
+    ack(); await tick(10);
+    pb.realtime.fire(); await tick(10); rec = { v: 41 }; pb.realtime.fire(); await tick(10); rec = { v: 42 }; pb.realtime.fire(); await tick(10);
+    answers[0](true); await tick(10); answers[1](true); await tick(10);
+    check('two reads answered in order: both apply, older then newer', got.join() === '40,41', got);
+    answers[2](false); await tick(10);
+    check('…a later read that fails takes nothing away', got.join() === '40,41', got); }
 
   // keepLive's "paused" line (Menno, 9 Dec): time with the page hidden (a locked phone) doesn't count toward the 15 s,
   // so unlocking after minutes doesn't show it while the connection comes back. Fake clock, timers and page.

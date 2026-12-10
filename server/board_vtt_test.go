@@ -239,3 +239,41 @@ func TestVttLightsOffPicture(t *testing.T) {
 		t.Errorf("lights at 2,2, off the picture three times and on its far corner: kept %v of %d, want the first and the corner", o.Lights, o.LOf)
 	}
 }
+
+// A wall partly off the picture is cut at its edge and keeps its direction; one wholly off it is dropped (#776: each
+// end used to be pulled to the edge on its own, which bent a slanted wall and stacked an outside one on the edge)
+func TestVttWallsOffPicture(t *testing.T) {
+	var m map[string]any
+	if err := json.Unmarshal(vttData(t, "room.dd2vtt"), &m); err != nil {
+		t.Fatal(err)
+	}
+	pt := func(x, y float64) map[string]any { return map[string]any{"x": x, "y": y} }
+	m["line_of_sight"] = []any{[]any{pt(8, 2), pt(12, 6)}, []any{pt(11, 1), pt(13, 3)}} // 50 px a square, 500 × 400
+	m["objects_line_of_sight"] = []any{}
+	m["portals"] = []any{map[string]any{"bounds": []any{pt(-1, 4), pt(1, 4)}, "closed": true}}
+	b, _ := json.Marshal(m)
+	o, err := parseVtt(b, 500, 400)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, d := segs(o, "w"), segs(o, "d")
+	if len(w) != 1 || !has(w, []int{400, 100, 500, 200}) {
+		t.Errorf("the slanted wall from (8,2) out to (12,6): want it cut at the right edge, (400,100)–(500,200), and the one wholly outside dropped; got %v", w)
+	}
+	if len(d) != 1 || !has(d, []int{0, 200, 50, 200}) {
+		t.Errorf("the door from (-1,4) to (1,4): want it cut at the left edge, (0,200)–(50,200); got %v", d)
+	}
+}
+
+// a wall point far beyond any picture (1e308) is a broken file, not a wall to clip (#776 attack: the sums overflowed)
+func TestVttWallHuge(t *testing.T) {
+	var m map[string]any
+	if err := json.Unmarshal(vttData(t, "room.dd2vtt"), &m); err != nil {
+		t.Fatal(err)
+	}
+	m["line_of_sight"] = []any{[]any{map[string]any{"x": 1, "y": 1}, map[string]any{"x": 1e308, "y": 1}}}
+	b, _ := json.Marshal(m)
+	if _, err := parseVtt(b, 500, 400); err != errVttBad {
+		t.Errorf("a wall to x = 1e308: want errVttBad, got %v", err)
+	}
+}
