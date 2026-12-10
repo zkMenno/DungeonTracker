@@ -71,7 +71,7 @@ const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbr
   { const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark', reducedMotion: 'reduce' });
     await ctx.route(/^https:\/\/www\.dndbeyond\.com\//, r => r.abort()); const f = await ctx.newPage(); watch(f, errs);
     const cdp = await ctx.newCDPSession(f); await cdp.send('DOM.enable'); await cdp.send('CSS.enable');
-    const ring = async () => { await f.waitForSelector('.diceresult .again'); await f.waitForTimeout(300);
+    const ring = async () => { await f.waitForSelector('.diceresult .again'); await f.waitForFunction(() => document.activeElement && document.activeElement.closest('.diceresult'), null, { timeout: 5000 }).catch(() => {});
       const { root } = await cdp.send('DOM.getDocument', { depth: -1 });
       const sel = await f.evaluate(() => { const a = document.activeElement; return a.matches('.diceresult') ? '.diceresult' : a.matches('.diceresult .again') ? '.diceresult .again' : null; });
       if (!sel) return { focused: 'elsewhere' };
