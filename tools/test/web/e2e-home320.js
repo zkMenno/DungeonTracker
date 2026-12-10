@@ -90,7 +90,7 @@ const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbr
   // card first in reading order); phones keep the card alone and never download the picture
   for (const w of [320, 1280]) {
     const f = await ctxAt(w, 900, 'dark'), got = []; f.on('request', r => { if (/signin\/gate\.webp/.test(r.url())) got.push(r.url()); });
-    await f.goto(B + '/#signin'); await f.waitForSelector('#login'); await f.waitForTimeout(400);
+    await f.goto(B + '/#signin'); await f.waitForSelector('#login'); await f.waitForLoadState('networkidle');
     const a = await f.evaluate(() => { const c = document.querySelector('#login'), art = document.querySelector('.authart');
       if (!art) return { art: false }; const rc = c.getBoundingClientRect(), ra = art.getBoundingClientRect(), s = getComputedStyle(art);
       return { art: true, shown: s.display !== 'none' && ra.width > 0, left: ra.right <= rc.left + 1, sameH: Math.abs(ra.height - rc.height) <= 2,
