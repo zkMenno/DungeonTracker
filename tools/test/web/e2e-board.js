@@ -126,6 +126,9 @@ const B = watch.B;
   // the sheet's header with the 🗺️ button, at 390 and 320 px: nothing pushed off the row
   for (const w of [390, 320]) {
     await a.setViewportSize({ width: w, height: 844 }); await a.waitForFunction(() => document.querySelector('#boardbtn').getBoundingClientRect().width > 0);
+    // #640: the header fits its buttons to the new width in a ResizeObserver callback (src/engine/12-header.js fitHdr),
+    // after the resize: under load the check ran before it. Wait until it has fitted this width.
+    await a.waitForFunction(() => { const r = document.querySelector('.idrow'); return !!(fitHdr.last && fitHdr.last.row === r && fitHdr.last.key.startsWith(r.offsetWidth + '|')); });
     ok('the header row still fits at ' + w + ' px with the 🗺️ button', await a.evaluate(() => { const r = document.querySelector('.idrow').getBoundingClientRect(); return [...document.querySelectorAll('.idrow .hbtns > *')].filter(e => e.offsetParent).every(e => { const b = e.getBoundingClientRect(); return b.right <= r.right + 1 && b.left >= r.left - 1; }) && document.documentElement.scrollWidth <= innerWidth; }));
     await a.screenshot({ path: watch.shot('board-sheet-header-' + w + '.png'), clip: { x: 0, y: 0, width: w, height: 220 } });
   }
