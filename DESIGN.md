@@ -138,8 +138,14 @@ The front page has to work for one visitor, on a phone, mid-scroll, who has neve
   own further down. Choices between options are toggles or tabs, not rows of buttons.
 - **No small labels above or under headings** (no eyebrows, no all-caps kickers) and no decorative chips or badges.
   A section starts with its heading. Numbering only for real steps (How it works keeps I, II, III).
-- **No cards in a grid for features:** open items (a picture, a heading, a sentence), separated by space. No emoji
-  as icons, no cards inside cards, no hover lift on things you can't click.
+- **Feature cards carry a picture** (Menno's Figma design, 10 Dec, #841; replaces "no cards in a grid"): a painted 4:3
+  picture fading into the card, a heading and one line; phones two per row with a shorter line. No emoji as icons, no
+  cards inside cards.
+- **One content width for every page:** `.wrap` (src/app.css): 1320 px at most with 16 px padding each side, so 1288 px
+  of content. The front page's sections, the sign-in panel (picture + card from 1100 px), the footer and the sheet all
+  line up on it; designs are drawn on that 1288 px column.
+- **Equal space around every divider** on the front page: 48 px above and below each `.rule`, section titles centred
+  except How it works.
 - **Type:** on the front page the Alegreya family does the work (Alegreya SC for headings, Alegreya for text). IBM
   Plex Mono only where it reads as data (dice notation, numbers); Pirata One only for its flourish. Body text keeps
   one size for every paragraph and list; nothing under 13 px on the first screen.

@@ -7,8 +7,8 @@
 // still shows the numbers). Scrolling to the tray: three dice lie waiting inside it (nothing is thrown, nothing covers
 // the page, scrolling goes on); dragging, clicking or pressing Enter on them throws them, "Roll for me" too; picked up,
 // the 3D dice appear right where the pictures lay, showing the same faces (phone, 1000 and 1200 px). The card:
-// gold Roll again with a hover state, × turns on hover, bigger type on phones. Also on the page: the party tooltips'
-// parchment and the try-out characters opening in a new tab. Screenshots of the tray, the waiting dice and the card
+// gold Roll again with a hover state, × turns on hover, bigger type on phones. Also on the page: the party's parchment
+// plates (#841) and the try-out characters opening in a new tab. Screenshots of the tray, the waiting dice and the card
 // at 390 and 1200 px, light and dark.
 // Needs no PocketBase: it serves dist/web itself (the page's own account calls just fail, which the front page allows).
 // Run: node tools/test/home-dice.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
@@ -300,7 +300,7 @@ withBrowser(async browser => {
       check(w + ': no page errors', !q.errs.length, q.errs); await q.close2();
     }
 
-    // ── The rest of the front page: try-out characters in a new tab, the party tooltips on parchment ────────
+    // ── The rest of the front page: try-out characters in a new tab, the party's parchment plates ────────────
     for (const scheme of ['light', 'dark']) {
       const h = await openHome(browser, base, 1200, scheme, { stay: true });
       const links = await h.evaluate(() => [...document.querySelectorAll('#landing a[href^="/try?"]')].map(a => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel })));
@@ -314,11 +314,19 @@ withBrowser(async browser => {
         check('Torgan opens in a new tab, the dialog closes behind it', /\/try\?c=brute/.test(tab.url()) && !/\/try\b/.test(h.url()) && await h.evaluate(() => !document.querySelector('#try').open), tab.url());
         await tab.close();
       }
+      // the party (#841, Figma 10 Dec): five heroes, each with a parchment plate always shown under them (no tooltips),
+      // the plates on one row inside the party's box, every picture lazy with its size set
       await h.evaluate(() => document.querySelector('.party').scrollIntoView({ block: 'center' })); await h.waitForTimeout(900);
-      await h.focus('.pc-barbarian'); await h.waitForTimeout(400);
-      const bg = await h.evaluate(() => getComputedStyle(document.querySelector('.pc-barbarian figcaption')).backgroundImage);
-      check(scheme + ': the party tooltip has the parchment texture', (bg.match(/url\(/g) || []).length >= 2, bg.slice(0, 80));
-      await h.locator('.party').screenshot({ path: path.join(OUT, 'home-party-tooltip-' + scheme + '.png') }).catch(() => {});
+      const party = await h.evaluate(() => {
+        const box = document.querySelector('.party').getBoundingClientRect(), pl = [...document.querySelectorAll('.plates li')];
+        const r = pl.map(li => li.getBoundingClientRect()), imgs = [...document.querySelectorAll('.party img')];
+        return { n: pl.length, heroes: imgs.length, shown: pl.every(li => getComputedStyle(li).opacity === '1' && li.offsetHeight > 0),
+          oneRow: r.every(x => Math.abs(x.top - r[0].top) < 1), inside: r.every(x => x.left >= box.left - 1 && x.right <= box.right + 1),
+          parchment: /gradient/.test(getComputedStyle(pl[0]).backgroundImage), sized: imgs.every(i => i.getAttribute('width') && i.getAttribute('height') && i.loading === 'lazy') };
+      });
+      check(scheme + ': the party: five heroes, five parchment plates shown on one row inside its box, pictures lazy and sized',
+        party.n === 5 && party.heroes === 5 && party.shown && party.oneRow && party.inside && party.parchment && party.sized, party);
+      await h.locator('.party').screenshot({ path: path.join(OUT, 'home-party-' + scheme + '.png') }).catch(() => {});
       check(scheme + ': front page, no page errors', !h.errs.length, h.errs); await h.close2();
     }
 
@@ -328,10 +336,12 @@ withBrowser(async browser => {
       const ctas = await h.evaluate(() => [...document.querySelectorAll('#landing .btn.cta')].map(b => b.textContent.trim()));
       check('every big gold button says the same (hero, How it works, the end, the phone bar)', ctas.length === 4 && new Set(ctas).size === 1 && ctas[0].length > 0, ctas);
       // the read-only promise is said once, in the paste box, not again under the hero button (Menno, 2 Dec)
-      // the "works with any public character" line is the fifth perk since 10 Dec (H15-1), not a line under the buttons
+      // the "works with any public character" line sits small right under the four perks (Figma 10 Dec, #841; was the
+      // fifth perk, H15-1), not a line under the buttons
       check('the try link sits right under the hero button, nothing below the buttons, the read-only line only in the paste box', await h.evaluate(() => {
         const b = document.querySelector('.hero .btn.cta'), r = b.nextElementSibling, p = b.parentElement.nextElementSibling;
-        return !!r && r.classList.contains('herotry') && !document.querySelector('.hero .risk') && !p && document.querySelectorAll('.hero .perks li').length === 5
+        return !!r && r.classList.contains('herotry') && !document.querySelector('.hero .risk') && !p && document.querySelectorAll('.hero .perks li').length === 4
+          && !!document.querySelector('.hero .perks + .works')
           && document.querySelector('#quicklink .ql-note .qltxt').children.length === 2; }));
       // questions: five closed rows that open on a tap (the other four moved to the Help page, 10 Dec); the same five in the FAQPage data (no CSP: it's not run)
       const faq = await h.evaluate(() => ({ rows: [...document.querySelectorAll('.faqlist details')].map(d => ({ q: d.querySelector('summary').textContent.replace(/\u00a0/g, ' ').trim(), open: d.open })),
