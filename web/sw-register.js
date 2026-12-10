@@ -19,6 +19,9 @@
 // (/<username>/<id> or /<id>) or try-<key> on a try-out sheet (/try?c=<key>). dt-skin / dt-mode are this device's
 // defaults: what a character without a choice of its own wears (and how earlier versions stored the one look), and
 // dt-mode is also the light/dark of every other page.
+// #699 slice B: on the owner's own signed-in sheet the look is the account's (dt-prefs, web/acct-prefs.js): every load
+// takes it into dt-look-<who> before the first paint (acctLook, below); try-out sheets, copies and others' sheets keep
+// the device's.
 (function () {
   // get: localStorage read that returns null when storage is blocked
   const d = document.documentElement, get = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
@@ -40,8 +43,17 @@
   // A character's first visit on this device starts from the settings of the character last played here (#630:
   // dt-pref-last, kept by the engine, src/engine/03-play-state.js S.pref), so its first paint already wears that look
   // (and doesn't ask "Pick a theme" again). Only known looks and plain values are taken.
-  if (KEY && !get(KEY)) try {
-    const l = JSON.parse(get('dt-pref-last') || 'null'), o = {};
+  // #699 slice B: on the owner's own sheet the look is the account's (web/acct-prefs.js keeps it in dt-prefs for the
+  // signed-in account), so every load's first paint wears it, whichever character it was picked on. The owner's sheet:
+  // /<id>, or /<username>/<id> with the signed-in account's username, never ?copy=1 (a copy is the device's).
+  const acctLook = (() => { try {
+    const a = JSON.parse(get('pocketbase_auth') || 'null'), r = a && a.token && a.record, c = JSON.parse(get('dt-prefs') || 'null');
+    const m = location.pathname.match(/^\/(?:([a-z0-9_-]{3,20})\/)?\d{4,12}\/?$/);
+    if (!r || !m || !c || !c.p || c.acct !== r.id || (m[1] && m[1] !== r.username) || new URLSearchParams(location.search).get('copy') === '1') return null;
+    return c.p;
+  } catch (_) { return null; } })();
+  if (KEY && (acctLook || !get(KEY))) try {
+    const l = acctLook || JSON.parse(get('dt-pref-last') || 'null'), o = {};
     if (l && typeof l === 'object') {
       if (SKINS.some(x => x[0] === l.skin)) o.skin = l.skin;
       if (['light', 'dark', 'auto'].includes(l.theme)) o.mode = l.theme;
@@ -323,7 +335,8 @@ window.loginCheck = (pb, opts) => {
   // #396: also the campaign names, each board's view, which sheet opened a board, the sync card's reminders, the "verify
   // later" and "private seat later" notes and the home page's last tab, and the gift rows kept for a sheet (#801), all of them about this account
   // #699: the account's settings (dt-prefs, web/acct-prefs.js) and the DM's switches cached here (dm-foes-prefs) too:
-  // they are the account's now, not the device's (D6; the looks and dice above stay until slice B moves them)
+  // they are the account's now, not the device's (D6; the device's looks and dice above stay: since slice B the
+  // account's own values cover them on its sheets, and claimLocal's flag keeps them out of another account's seed)
   const isData = k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|pw-later-|dt-pw-emails$|dm-foes-(lib|sync|fight-|prefs$)|dt-prefs$)/.test(k)
     || /^copy-[a-z0-9_-]{3,20}-\d{4,12}$/.test(k) || /-(play|notes|surge|ui)-/.test(k) || /^dm-(table$|turns-)/.test(k)
     || /^(camp-names|verify-later|private-seat-later|home-tab|dt-board-back|dt-pref-last)$/.test(k) || /^(dt-board-view-|dt-sync-|dt-gifts-)/.test(k);

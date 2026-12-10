@@ -15,7 +15,7 @@
 // Run: node tools/test/gift-merge.js (after node tools/build.js), or bash tools/verify.sh gift-merge.
 // Screenshots: $OUT/gift-merge-*.png (390 and 320 px, dark and light).
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, fixtureSheet, offlineExternal, serverUp, url, OUT, viaMenu, still, covStart } = require('./lib');
+const { check, withBrowser, fixtureSheet, offlineExternal, serverUp, url, OUT, viaMenu, still, covPage } = require('./lib');
 fs.mkdirSync(OUT, { recursive: true });
 const ARROWS = '900100006', CLOAK = '900100021', TOOLS = '900100008', ME = 'pipcharacter001', CORWIN = 'corwincharact01', BREE = 'breecharacter01';
 const base = { defId: null, attune: false, attuned: false, type: null, sub: null, inPack: false, isContainer: false, magic: false, rarity: null, bundle: 1, damage: null, dmgType: null, props: [],
@@ -64,7 +64,7 @@ withBrowser(async browser => {
     const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme }); await offlineExternal(ctx);
     await ctx.addInitScript(g => { if (!localStorage.getItem('gift-test')) localStorage.setItem('gift-test', JSON.stringify(g)); }, g);
     await ctx.addInitScript(stub);
-    const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.setDefaultTimeout(8000); await covStart(p);
+    const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.setDefaultTimeout(8000); await covPage(p);
     await go(p, f); return p;
   };
   const go = async (p, f) => { await p.goto(url(f)); await p.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('#menubtn') && typeof GIFTS !== 'undefined');
@@ -116,7 +116,7 @@ withBrowser(async browser => {
     check('offline: Give says it needs a connection, no box, nothing sent', await p.evaluate(() => /need a connection/.test(document.querySelector('.toast.geartoast').textContent) && !document.querySelector('.giftbox')) && (await look(p)).calls.length === n0);
     await p.context().setOffline(false);
     check('no page errors (giver)', !p.errs.length, p.errs);
-    await p.close();
+    await p.covDone(); await p.close();
   }
 
   // ── Added rope: a partial give, then a decline ──
@@ -142,7 +142,7 @@ withBrowser(async browser => {
     await go(p, SYNCED([], 3));
     const s3 = await silk();
     check('5 added Silk Rope, 2 given: 3; one used in the app: 2, also after a sync; the gift row stays at 2', s1.left === 3 && s2.left === 2 && s3.left === 2 && s1.row === 2 && s3.row === 2, { s1, s2, s3 });
-    await p.close();
+    await p.covDone(); await p.close();
   }
 
   // ── The receiver (Corwin gives Pip potions and arrows) ──
@@ -210,7 +210,7 @@ withBrowser(async browser => {
     check('offline: Accept says it needs a connection, nothing sent, the card stays', await p.evaluate(() => /need a connection/.test(document.querySelector('.toast.geartoast').textContent) && !!document.querySelector('[data-id="goffline0000001"]')) && (await look(p)).calls.length === n0);
     await p.context().setOffline(false);
     check('no page errors (receiver)', !p.errs.length, p.errs);
-    await p.close();
+    await p.covDone(); await p.close();
   }
 
   // ── Two phones: each accepted a gift; their trackers merge to both ──
@@ -233,6 +233,6 @@ withBrowser(async browser => {
     check('320 px: no sideways scroll with a long unbreakable name; the buttons stay inside the card', await p.evaluate(() => { const c = document.querySelector('.giftcard').getBoundingClientRect();
       return document.documentElement.scrollWidth <= 320 && [...document.querySelectorAll('.giftrow .btn')].every(b => { const r = b.getBoundingClientRect(); return r.right <= c.right + 0.5 && r.height >= 44; }); }));
     await shots(p, 'cards-320');
-    await p.close();
+    await p.covDone(); await p.close();
   }
 });

@@ -142,8 +142,10 @@ async function renderLogin(mode) {
   const oauthHtml = l => l.length ? `<div class="oauth">${l.map(p => `<button class="btn oauthbtn" type="button" data-oauth="${esc(p.name)}"><span class="oico" aria-hidden="true">${ICON[p.name] || '🔑'}</span>{{home.login.continueWith name=${esc(p.displayName || p.name)}}}</button>`).join('')}</div>
         <p class="or"><span>{{home.login.orWithYourEmail}}</span></p>` : '';
   // the page's one h1 for screen readers (the card's own title is an h2 under its eyebrow; audit 31 Oct)
+  // on wide screens a painted gate stands left of the card (.authart, home.css; decorative, after the card in reading
+  // order, its picture only loaded where it shows; Menno, 10 Dec)
   $('#main').innerHTML = `<h1 class="sr-only">{{home.login.signIn}}</h1>
-    <form id="login" class="card auth">
+    <div class="authpage"><form id="login" class="card auth">
       <p class="eyebrow">${mode === 'signin' ? '{{home.login.signIn2}}' : '{{home.login.createYourAccount}}'}</p>
       <h2>${mode === 'signin' ? '{{home.login.welcomeBack}}' : '{{home.login.startYourAdventure}}'}</h2>
       <p class="muted authlede">${pend ? '{{home.login.signInAndWe}} ' : ''}{{home.login.newHereSigningIn}}</p>
@@ -171,7 +173,7 @@ async function renderLogin(mode) {
         </div>
       </details></div>
       <div class="authfoot"><a class="btn" href="/" id="tofront">{{home.login.rollBackToHome}}</a></div>
-    </form>`;
+    </form><div class="authart" aria-hidden="true"></div></div>`;
   const back = $('#otpback'); if (back) back.onclick = e => { e.preventDefault(); otpId = null; renderLogin(mode); };
   // the password box only signs in: new accounts start with an emailed code or Google/Apple/Discord/Twitch, and a password
   // is added afterwards under Account (#45: a password sign-up would show whether an address already has an account)

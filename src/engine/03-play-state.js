@@ -6,7 +6,8 @@
 // Defines: VIEW, SKEY, playNum, S, save, keepLocal, deviceFull, playToast, resClamp, coinsSettle, spentCap, PLAY_BYTES, playBytes, playFits, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
 //   stampChanges, pushPlay, PLAY_TRIES, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
 //   character), PREF_MAX, PREF_UI, PREF_SPEC, keepPref, PREF_READY, prefPull, prefApply, prefDiceIn,
-//   prefYield, prefRemote (the settings that follow the player, S.pref, #630), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, PLAN_MAX, keepPlan, planAb, planAbAdd, planRoom, planTake, PLAN0, freshState, normalizeState,
+//   prefYield, prefRemote (the settings that follow the player, S.pref, #630), PREF_ACCT, PREF_CH, keepAcct, PREF_OLD, prefOld,
+//   ACCT, prefNow, prefLast (#699 slice B: the account's settings, below), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, PLAN_MAX, keepPlan, planAb, planAbAdd, planRoom, planTake, PLAN0, freshState, normalizeState,
 //   hdTo, hdRest (spending and resting hit dice: the ledger S.hdl, spec below), addTake (an older sync's added items, §2 S.addm),
 //   IFX_MAX, IFX0, keepIfx, keepIfxEntry (the item effects the player turned on, S.ifx, #627), mapTake (one kept map merged entry by entry).
 // Uses (settings, at run time): Skin (web/sw-register.js), sndPrefs, SND_KEY, sndP (§6d), cdLoad, cdEntry, cdSave,
@@ -134,6 +135,8 @@ const planRoom = (p, k, v) => !v || !!(p && p[k]) || Object.keys(p || {}).filter
 // THE SET FORMAT: myDice). What stays on the device: the rest of ui (the tab bar at the bottom and other screen-size
 // things, the open tab, filters and searches, open cards, the roll mode for the next roll, recent HP amounts), the
 // uploaded sounds (IndexedDB) and zoom.
+// #699 slice B (Menno, 8 Dec): the look, light/dark, sounds, dice and the roll and sort choices moved to the account
+// (PREF_ACCT, below); S.pref keeps the orders, pins and favourites, and gained the coins in use and the table rolls go to.
 // The play record is shown to the party on a shared sheet, so nothing here is more than the player's own choices
 // (a dice set's name is the only text they typed: §6's 24 plain characters).
 // Each value is checked on the way in (keepPref): a known key, the right type, short text, short lists; anything else
@@ -166,12 +169,32 @@ const PREF_SPEC = Object.assign({}, PREF_UI, { skin: prefKey, theme: prefText(/^
   // (only the shape here: §6 cdEntry checks each set in full when it's used, prefApply)
   myDice: v => { if (!Array.isArray(v)) return undefined; const o = v.slice(0, 10).filter(e => e && typeof e === 'object' && typeof e.id === 'string' && /^[a-z0-9]{6}$/.test(e.id)
     && JSON.stringify(e).length <= 600 && !JSON.stringify(e).includes('<')).map(e => JSON.parse(JSON.stringify(e))); return o; } });   // ([] too: a set deleted stays deleted)
+// #699 slice B (Account prefs, Menno 8 Dec, D3 a): the look, light/dark, sounds, dice and how you roll and sort are the
+// account's now (PREF_ACCT: server/pb_hooks/prefs_utils.js PU.KEYS, built into the engine, minus the DM screen's three
+// switches), one set for all the player's characters: on the owner's signed-in sheet they go to and come from the account
+// (ACCT, below), elsewhere they stay on the device. S.pref keeps only what follows each character (orders, pins,
+// favourites), plus the coins in use (§19) and the table rolls go to (§23), which were per device until now.
+const PREF_ACCT = PU.KEYS.filter(k => k in PREF_SPEC);
+const PREF_CH = { coinUse: prefList, rollTable: prefText(/^[a-z0-9]{1,30}$/) };
+Object.assign(PREF_UI, PREF_CH); Object.assign(PREF_SPEC, PREF_CH);
+// the account keys of any map, cleaned by the server's own checks (PU.check: one source, #535)
+const keepAcct = o => PU.check(Object.fromEntries(PREF_ACCT.filter(k => o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k)).map(k => [k, o[k]]))).p;
+// The account keys an older version kept in this character's S.pref, with their change times, read raw (from this
+// device's copy, PLAN0, and from the stored record, planTake / takeRemote) before keepPref drops them: the account gets
+// them once per device (ACCT's timed seed), and the newer time wins there (PU.merge), so a look changed offline on the
+// old version still counts. pref, at: a raw S.pref and S.at.
+const PREF_OLD = { p: {}, at: {} };
+function prefOld(pref, at){
+  const p = keepAcct(pref), t = at && typeof at === 'object' ? at : {};
+  Object.keys(p).forEach(k => { const n = +t['pref.' + k] > 0 ? +t['pref.' + k] : 0;
+    if (!(k in PREF_OLD.p) || n > (PREF_OLD.at[k] || 0)) { PREF_OLD.p[k] = p[k]; if (n) PREF_OLD.at[k] = n; else delete PREF_OLD.at[k]; } });
+}
 // A clean settings map from anything (storage, the db, another device). Over PREF_MAX.all, the biggest entries go first
 // (the same cut on every device, whatever order the keys came in).
 function keepPref(p){
   const out = {}; if (!p || typeof p !== 'object' || Array.isArray(p)) return out;
   const size = v => new TextEncoder().encode(JSON.stringify(v)).length;
-  Object.keys(PREF_SPEC).forEach(k => { if (!Object.prototype.hasOwnProperty.call(p, k)) return;
+  Object.keys(PREF_SPEC).forEach(k => { if (!Object.prototype.hasOwnProperty.call(p, k) || PREF_ACCT.includes(k)) return;   // (the account's: #699)
     const v = PREF_SPEC[k](p[k]); if (v !== undefined && size(v) <= PREF_MAX.entry) out[k] = v; });
   let all = size(out);
   Object.keys(out).sort((a, b) => size(out[b]) - size(out[a]) || (a < b ? -1 : 1)).forEach(k => { if (all > PREF_MAX.all) { all -= size(out[k]); delete out[k]; } });
@@ -187,6 +210,7 @@ function planTake(r){
   stampChanges();   // this device's unsaved changes get their times first
   const ra = r.at && typeof r.at === 'object' ? r.at : {};
   S.plan = keepPlan(mapTake(r, ra, 'plan', keepPlan(r.plan, ra)), S.at);
+  prefOld(r.pref, ra);   // (#699: an older version's account keys, before they're dropped)
   S.pref = keepPref(mapTake(r, ra, 'pref', keepPref(r.pref)));
   S.ifx = keepIfx(mapTake(r, ra, 'ifx', keepIfx(r.ifx)));
   addTake(r); PREV = JSON.parse(JSON.stringify(S));
@@ -227,6 +251,7 @@ function addTake(r){
 // items (none for a shared sheet: the owner's come with their tracker)
 const PLAN0 = (() => { if (VIEW) return { plan: {}, pref: {}, at: {} };
   try { const s = JSON.parse(localStorage.getItem(SKEY)) || {}, plan = keepPlan(s.plan, s.at), pref = keepPref(s.pref), at = {};
+    prefOld(s.pref, s.at);   // (#699, above)
     [['plan', plan], ['pref', pref]].forEach(([m, o]) => Object.keys(o).forEach(k => { const t = s.at && +s.at[m + '.' + k]; if (Number.isFinite(t) && t > 0) at[m + '.' + k] = t; }));
     return { plan, pref, at };
   } catch (_) { return { plan: {}, pref: {}, at: {} }; } })();
@@ -382,6 +407,7 @@ function normalizeState(s){
   addSettle(s);   // the added items (§2): S.addm cleaned, an older page's change to S.added taken over, the mirror rebuilt
   s.plan = keepPlan(s.plan, s.at);   // the Grow tab's plan (above): clean, capped, plain text
   s.pref = keepPref(s.pref);   // the player's settings (#630, above): known keys, clean values, small
+  PREF_ACCT.forEach(k => { delete s.at['pref.' + k]; });   // (an older version's times for the account's keys, #699)
   // (and no change times kept for marks of levels already reached: those are gone for good on every device)
   Object.keys(s.at).forEach(f => { const m = f.slice(0, 5) === 'plan.' && f.slice(5).match(PLAN_KEY); if (m && planReached(m)) delete s.at[f]; });
   s.gear = keepGear(s.gear);   // dropped / unequipped gear (§2): known D&D Beyond entries only, counts within 0..quantity
@@ -773,6 +799,9 @@ let ui = ls.get(UI_KEY) || (() => {
 })();
 if (!ui || typeof ui !== 'object') ui = { tab: PACK.tabs[0][0], mode: 'adv' };
 ['trF', 'trS'].forEach(k => { if (k in ui && !Array.isArray(ui[k])) delete ui[k]; });   // filter lists from an odd saved copy
+// the coins in use (§19) and the table rolls go to (§23) were kept as {character id: …} (#699 slice B: now this
+// character's own value, which follows it through S.pref): an older copy's own entry is unwrapped, untimed
+['coinUse', 'rollTable'].forEach(k => { const v = ui[k]; if (v && typeof v === 'object' && !Array.isArray(v)) { if (Object.prototype.hasOwnProperty.call(v, DATA.id)) ui[k] = v[DATA.id]; else delete ui[k]; } });
 // persist UI prefs on this device (and the ones that follow the player into S.pref: prefPull)
 const saveUi = () => { ls.set(UI_KEY, ui); prefPull(); };
 
@@ -782,6 +811,17 @@ const saveUi = () => { ls.set(UI_KEY, ui); prefPull(); };
 // can only be read then. PREF_DEV: the device's values as last put there or taken (prefPull).
 let PREF_READY = false, PREF_APPLYING = false, PREF_DEV = null;
 const PREF_LAST = 'dt-pref-last';   // the settings of the character last played on this device: a new one starts from them
+// (its S.pref keys, below; the look in it is still read by web/sw-register.js Skin for a first visit's first paint)
+const prefLast = dev => ls.set(PREF_LAST, Object.assign({}, dev, S.pref));
+// #699 slice B: the account's settings on the owner's signed-in sheet (web/acct-prefs.js, built into the engine), not
+// on a shared sheet, a try-out sheet or a private copy (no account: those keep the device's). seed: this device's caches
+// (untimed, only filling what the account lacks; not on a laptop another account used, claimLocal); timed: an older
+// version's S.pref (PREF_OLD); on: the account's values changed (another device, another tab). Started by §17 bootStore
+// once the stored record has been read (its old keys are in PREF_OLD by then).
+const ACCT = !VIEW && !window.SHEET.trial && window.SHEET.pb && window.AcctPrefs
+  ? window.AcctPrefs({ pb: window.SHEET.pb, seed: () => keepAcct(prefDevice()), timed: () => PREF_OLD, on: () => prefRemote() }) : null;
+// what applies on this device: this character's S.pref with the account's settings (on an owner's sheet)
+const prefNow = () => Object.assign({}, S.pref, ACCT ? keepAcct(ACCT.get()) : {});
 // this device's current values for every setting that syncs (only those it has)
 function prefDevice(){
   const o = {}; Object.keys(PREF_UI).forEach(k => { if (k in ui) o[k] = ui[k]; });
@@ -790,7 +830,7 @@ function prefDevice(){
   o.snd = sndPrefs();
   const picks = [o.dice].concat(Object.values(o.diceBySkin || {}), Object.values(o.lookDice || {}));
   o.myDice = cdLoad().filter(e => picks.includes('my-' + e.id));
-  return keepPref(o);
+  return Object.assign(keepPref(o), keepAcct(o));
 }
 // After a settings change here: copy what the player changed on this device since the last apply or pull (PREF_DEV)
 // into S.pref and save (which stamps and sends it), plus any setting S.pref has no value for yet. Comparing with
@@ -798,22 +838,27 @@ function prefDevice(){
 // for a dice set picked elsewhere but missing here): only the player's changes count.
 // fill (§99, once per load): only the settings S.pref has none for, untimed (PREV takes them too, so nothing is
 // stamped): this device's values fill gaps, but a choice made for this character on another device wins the merge.
+// The account's keys (#699) changed here go to the account (ACCT.set, timed); elsewhere they stay on the device. They
+// never fill: the account's own seed does that, untimed.
 function prefPull(fill){
   if (VIEW || !PREF_READY || PREF_APPLYING) return;
-  const dev = prefDevice(), was = PREF_DEV || dev, next = Object.assign({}, S.pref), ch = [];
-  Object.keys(dev).forEach(k => { if ((!(k in next) || (!fill && canon(dev[k]) !== canon(was[k]))) && canon(dev[k]) !== canon(next[k])) { next[k] = dev[k]; ch.push(k); } });
+  const dev = prefDevice(), was = PREF_DEV || dev, next = Object.assign({}, S.pref), ch = [], acct = {};
+  Object.keys(dev).forEach(k => { if (PREF_ACCT.includes(k)) { if (!fill && canon(dev[k]) !== canon(was[k])) acct[k] = dev[k]; return; }
+    if ((!(k in next) || (!fill && canon(dev[k]) !== canon(was[k]))) && canon(dev[k]) !== canon(next[k])) { next[k] = dev[k]; ch.push(k); } });
   PREF_DEV = dev;
+  if (ch.length) S.pref = keepPref(next);
+  if (ch.length || Object.keys(acct).length) prefLast(dev);
+  if (ACCT && Object.keys(acct).length) ACCT.set(acct);
   if (!ch.length) return;
-  S.pref = keepPref(next); ls.set(PREF_LAST, S.pref);
   if (!fill) return save();
   ch.forEach(k => { delete S.at['pref.' + k]; }); PREV.pref = JSON.parse(JSON.stringify(S.pref)); ls.set(SKEY, S);
 }
-// Puts S.pref onto this device. uiOnly: only ui (while this file loads, before the look, sounds and dice exist).
+// Puts S.pref (and the account's settings, prefNow) onto this device. uiOnly: only ui (while this file loads, before the look, sounds and dice exist).
 // Returns true when ui changed (the page then redraws: prefRemote). Never on a shared sheet: the owner's settings
 // are theirs. A new look's words and dice come with the next load (§18 skinPick reloads for the same reason).
 function prefApply(uiOnly){
   if (VIEW) return false;
-  const p = S.pref; let moved = false; PREF_APPLYING = true;
+  const p = prefNow(); let moved = false; PREF_APPLYING = true;
   try {
     // (a dice set this device doesn't have stays out of ui.dice: §6 rolls a stand-in, and the pick stays in S.pref)
     Object.keys(PREF_UI).forEach(k => { if (k in p && canon(p[k]) !== canon(ui[k]) && !(k === 'dice' && !uiOnly && !DICE_SETS[p[k]])) { ui[k] = JSON.parse(JSON.stringify(p[k])); moved = true; } });
@@ -828,15 +873,15 @@ function prefApply(uiOnly){
     if (p.snd && canon(p.snd) !== canon(sndPrefs())) { ls.set(SND_KEY, p.snd); sndP = null; }
     prefDiceIn();
   } finally { PREF_APPLYING = false; }
-  ls.set(PREF_LAST, p); PREF_DEV = prefDevice();
+  PREF_DEV = prefDevice(); prefLast(PREF_DEV);
   return moved;
 }
-// The player's own dice sets this character picked (S.pref.myDice), added to this device's list when there's room
+// The player's own dice sets picked (myDice: the account's on an owner's sheet, #699), added to this device's list when there's room
 // (a set already here, by id, stays as the device has it; one that can't be added falls back the way any missing set
 // does). Also called by §6 just before it reads the list, so a set picked on another device is there at the first roll.
 function prefDiceIn(){
   if (VIEW) return;
-  const have = cdLoad(), ids = new Set(have.map(e => e.id)), add = (S.pref.myDice || []).map(cdEntry).filter(e => e && !ids.has(e.id));
+  const have = cdLoad(), ids = new Set(have.map(e => e.id)), add = (prefNow().myDice || []).map(cdEntry).filter(e => e && !ids.has(e.id));
   if (add.length && have.length < CD_MAX) { PREF_APPLYING = true; try { cdSave(have.concat(add).slice(0, CD_MAX)); } finally { PREF_APPLYING = false; } }
 }
 // Before a stored copy r is merged in (§17 takeRemote): a setting with no change time here (filled from this device or

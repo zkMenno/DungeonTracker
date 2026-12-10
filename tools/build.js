@@ -10,6 +10,8 @@
 //   dist/lint/engine.js  themes + class modules + the web engine before minifying, for the lint step of tools/test.sh
 //                        (not served)
 // dist/web is emptied first, so a file removed from web/ (or no longer built) can't linger in the service worker's list.
+// #699 slice B: the sheet engine (engine/main.js) now carries the account's settings client (web/acct-prefs.js) and its
+// rules (server/pb_hooks/prefs_utils.js as PU), as the DM screen's /acct-prefs.js does (engine(), below).
 // usage: node tools/build.js   (also run by tools/test.sh, the Dockerfile and tools/refresh.js)
 //        node tools/build.js --stamp <dir>   only the last step (stamp(), below) on an already built web app in <dir>:
 //                                            tools/test/web/e2e-sw.js uses it to make "the next build" with one change
@@ -47,7 +49,9 @@ const shared = (p, name) => 'const ' + name + ' = (() => { const module = { expo
 // server subtract a gift the same way (its server-only parts never run here; __hooks is PocketBase's, so the lint is told).
 // (and the item effects players turn on themselves, src/effects/items.json as ITEM_FX; #627: data, so new items can ship
 // through the fast lane)
-const engine = () => [shared('server/pb_hooks/cond_timers.js', 'COND_TIMERS'), '/* global __hooks */', shared('server/pb_hooks/gifts_utils.js', 'GIFTS_U'), 'const ITEM_FX = ' + JSON.stringify(JSON.parse(R('src/effects/items.json'))) + ';'].concat(fs.readdirSync(ENGINE_DIR).filter(f => f.endsWith('.js')).sort().map(f => RJ('src/engine/' + f))).join('\n');
+// (#699 slice B: and the account's settings, web/acct-prefs.js with its rules, prefs_utils.js as PU, as the DM screen gets
+// them; its lint note for PU goes, since PU is defined right above it here)
+const engine = () => [shared('server/pb_hooks/cond_timers.js', 'COND_TIMERS'), shared('server/pb_hooks/prefs_utils.js', 'PU'), '/* global __hooks */', shared('server/pb_hooks/gifts_utils.js', 'GIFTS_U'), R('web/acct-prefs.js').replace('/* global PU */\n', ''), 'const ITEM_FX = ' + JSON.stringify(JSON.parse(R('src/effects/items.json'))) + ';'].concat(fs.readdirSync(ENGINE_DIR).filter(f => f.endsWith('.js')).sort().map(f => RJ('src/engine/' + f))).join('\n');
 // the visit-statistics block of src/head.html (Umami + web/stats.js): left out on staff pages (opts.noStats, below)
 const STATS = /<!-- visit statistics[\s\S]*?<script defer src="\/stats\.js"><\/script>\n/;
 // The looks, checked (throws with a list of what's missing): skins.css, the picker list, words and dice for the web app.
