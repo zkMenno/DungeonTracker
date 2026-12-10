@@ -464,11 +464,14 @@ module.exports.campaignTable = campaignTable;
 // gets one here and loses it when its campaign changes; anything else is a member of none. (A verified character that
 // loses its proof to another account's newer one loses its seat in table.pb.js, before this runs.)
 // Called after every character save (table.pb.js), and by GET /api/tables as a repair. Code tables (phase 2b) are
-// left alone. Never throws: a failure here must not undo the save that triggered it.
+// left alone, except that every seat mirrors Hidden (memberships.hidden, #806). Never throws: a failure here must not undo the save that triggered it.
 module.exports.syncMembership = function syncMembership(ch) {
   try {
     const ver = ch.getBool("verified"), want = ver && ch.getString("campaign") ? ch.getString("campaign") : "";
     const mine = $app.findRecordsByFilter("memberships", "character = {:c} && table.kind = 'campaign'", "", 0, 0, { c: ch.id });
+    // every seat of a Hidden character is hidden too (#806): its row reads only for its player, the DM and the seated co-DM
+    const hid = ch.getString("visibility") === "hidden";
+    for (const s of $app.findRecordsByFilter("memberships", "character = {:c} && hidden != {:h}", "", 0, 0, { c: ch.id, h: hid })) { s.set("hidden", hid); $app.save(s); }
     let t = null;
     if (!ver && ch.getString("campaign") && mine.length) {
       // unverified: only a seat it already has at its own campaign's table stays
@@ -494,7 +497,7 @@ module.exports.syncMembership = function syncMembership(ch) {
     }
     if (!ver) return null;
     const m = new Record($app.findCollectionByNameOrId("memberships"));
-    m.set("table", t.id); m.set("character", ch.id); m.set("user", ch.getString("owner")); m.set("name", ch.getString("name"));
+    m.set("table", t.id); m.set("character", ch.id); m.set("user", ch.getString("owner")); m.set("name", ch.getString("name")); m.set("hidden", hid);
     try { $app.save(m); } catch (_) { /* added by a save running at the same moment */ }
     return m;
   } catch (err) { $app.logger().warn("membership sync failed", "character", ch.id, "error", String(err)); return null; }

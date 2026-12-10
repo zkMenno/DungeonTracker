@@ -88,6 +88,8 @@
     "couldnTPickA": "Text: Couldn't pick a username. Try again.",
     "badCharacterId": "Text: Bad character id.",
     "lotsOfPlayersAre": "Text: Lots of players are syncing right now.",
+    "dmHidThis": "A player tries to share a character their DM hid, while the table has a DM (#806)",
+    "hiddenNoPartyLog": "A Hidden character tries to post to the party log (#806)",
     "rulesOwnerOnly": "Shown on a shared sheet, to anyone but its owner, in place of each rules text from a paid D&D Beyond book (features, spells, items, traits). Plain text, one short sentence.",
     "dndBeyondDidnT": "Text: D&D Beyond didn’t answer just now. Try again in a minute.",
     "thisCharacterSheetIsn": "Text: This character sheet isn’t public yet. On D&D Beyond,…",
