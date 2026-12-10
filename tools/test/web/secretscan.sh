@@ -32,9 +32,11 @@ push; r=$?; [ $r != 0 ]; check "a commit with a GitHub token is stopped before i
 grep -q 'github-pat' "$W/out"; check "…and the report names the rule and the file" $?
 ! grep -qF "$tok" "$W/out"; check "…and never prints the token" $?
 [ "$(git --git-dir="$W/remote.git" rev-parse main)" != "$(git rev-parse HEAD)" ]; check "…so the remote doesn't have it" $?
-rnd(){ head -c 600 /dev/urandom | tr -dc "$1" | head -c "$2"; }
 git reset -q --hard HEAD~1   # the token commit off again (it never left)
-key=$(rnd 'a-z0-9' 6)$(rnd 'A-Za-z0-9' 30)
+# #821: a fixed made-up key, not a random one: gitleaks' generic rule skips a value that contains one of its stopwords
+# (about 1 in 150 random keys did, e.g. "…litEN"), so a random key sometimes went through. Vowel-free, so no stopword;
+# built from pieces so no key-shaped string sits in this file.
+key=$(printf '%s' q7x9k2Zr Tq4Wm6Xv2 Kp9Bn3Jh5 Fz7Lc1Dg8 Qs4)
 printf 'API_KEY = "%s"\n' "$key" > tools/test/web/t2.py; commit "planted generic key in a test"
 push; r=$?; [ $r != 0 ]; check "a generic API key inside tools/test/ is stopped too (the folder is no longer allowed wholesale)" $?
 ! grep -qF "$key" "$W/out"; check "…and never printed" $?

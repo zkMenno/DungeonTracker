@@ -2287,8 +2287,8 @@
       p.innerHTML = '<div class="bphead"><h2>{{board.grid.title}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
         + (st.mode === 'corners'
           ? '<p>{{board.grid.cornersHow}}</p><p class="small muted">{{board.grid.cornersN n=' + st.corners.length + '}}</p><div class="bprow"><button type="button" class="btn" data-act="cornersoff">{{board.grid.cancel}}</button></div>'
-          : '<label class="bgtype"><span>{{board.grid.type}}</span><select id="bgt">' + [['s', '{{board.grid.typeSq}}'], ['hf', '{{board.grid.typeHf}}'], ['hp', '{{board.grid.typeHp}}'], ['n', '{{board.grid.typeNone}}']]
-              .map(([v, l]) => '<option value="' + v + '"' + (GR.type(g) === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>'
+          : (SCREEN() ? '' : '<label class="bgtype"><span>{{board.grid.type}}</span><select id="bgt">' + [['s', '{{board.grid.typeSq}}'], ['hf', '{{board.grid.typeHf}}'], ['hp', '{{board.grid.typeHp}}'], ['n', '{{board.grid.typeNone}}']]
+              .map(([v, l]) => '<option value="' + v + '"' + (GR.type(g) === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>')   // the type is the DM's to switch (the server refuses a screen's, #776)
             + (GR.type(g) !== GR.type((st.board && st.board.grid) || {}) && (st.board.tokens || []).length ? '<p class="small muted">{{board.grid.typeMoves}}</p>' : '')
             + '<label class="bslide"><span>{{board.grid.size}} <b class="num" id="bsqv">' + g.sq + '</b></span><input id="bsq" type="range" min="20" max="400" step="1" value="' + g.sq + '"></label>'
             + '<p class="small muted">{{board.grid.dragHow}}</p>'
@@ -2397,7 +2397,8 @@
     st.corners = []; st.mode = 'maps'; paintBar();
     const m = st.maps.find(x => x.id === st.lineup), g = G(), s = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
     if (!m || s < 4) { toast('{{plain:board.maps.cornersBad}}', 'bad'); paintPanel(); drawAll(); return; }
-    const scale = Math.min(20, Math.max(0.05, m.scale * g.sq / s)), k = scale / m.scale;
+    const scale = m.scale * g.sq / s, k = scale / m.scale;
+    if (scale < 0.05 || scale > 20) { toast('{{plain:board.maps.cornersRange}}', 'bad'); paintPanel(); drawAll(); return; }   // a map from 5 % to 2,000 % (the size handle's limits); clamped, its squares would miss the grid (#776)
     const cx = Math.min(a.x, b.x), cy = Math.min(a.y, b.y), on = (v, o) => Math.round((v - o) / g.sq) * g.sq + o, r2 = v => Math.round(v * 100) / 100;
     const place = { id: m.id, x: r2(on(cx, g.ox) + (m.x - cx) * k), y: r2(on(cy, g.oy) + (m.y - cy) * k), scale: Math.round(scale * 10000) / 10000 };
     Object.assign(m, place); drawAll(); paintPanel();

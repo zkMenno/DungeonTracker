@@ -1101,11 +1101,11 @@ function drawLists(list, me) {
         <button class="btn small" data-arch="${esc(c.id)}">${c.archived ? '{{home.list.unarchive}}' : '{{home.list.archive}}'}</button>
         <button class="btn small danger" data-rm="${esc(c.id)}" data-ddb="${esc(String(c.ddb_id || ''))}">{{home.list.remove}}</button></div></details>` : '';
     const face = charFace(c);
-    return `<div class="ch${c.archived ? ' archived' : ''}${cont ? ' chlast' : ''}">${tools}<a class="open" href="${esc(sheetLink(c))}">${face}<b>${esc(c.name || '{{plain:home.list.character}}')}${own && c.verified ? '<span class="vtick" tabindex="0" aria-label="{{attr:home.list.verified}}" data-tip="{{attr:home.list.verifiedYouProvedThis}}">✓</span>' : ''}</b>
+    return `<div class="ch${c.archived ? ' archived' : ''}${cont ? ' chlast' : ''}"><a class="open" href="${esc(sheetLink(c))}">${face}<b>${esc(c.name || '{{plain:home.list.character}}')}${own && c.verified ? '<span class="vtick" tabindex="0" aria-label="{{attr:home.list.verified}}" data-tip="{{attr:home.list.verifiedYouProvedThis}}">✓</span>' : ''}</b>
         <span class="small muted">${esc([charWhat(d), camp, !own && c.handle ? 'by @' + c.handle : ''].filter(Boolean).join(', '))}</span></a>
       ${own ? `<div class="chctl">${c.verified ? '' : `<button class="btn small" data-claim="${esc(c.id)}">{{home.list.verify}}</button>`}
         ${visMenu(c)}</div>`
-        : `<span class="small muted">${esc(VIS_OTHER[c.visibility] || '')}</span>`}${more}${cont}</div>
+        : `<span class="small muted">${esc(VIS_OTHER[c.visibility] || '')}</span>`}${tools}${more}${cont}</div>
       <div class="claim" id="claim-${esc(c.id)}" hidden></div>`;
   };
   // your list: ⭐ playing now first, then your own order (sort), then by name; archived ones folded away below
