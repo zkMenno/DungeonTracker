@@ -298,10 +298,13 @@ elif [ -x "$PB_BIN" ]; then
   t patreontest "Patreon supporters (server: links are server-only, an active link raises the storage on both sides, lapsed keeps every upload, #647)" python3 tools/test/web/patreontest.py "$B"
   t boardfollowupstest "board follow-ups (server: a scene load ends the ask, ask.by never an account id, stickers under fog, Undo copies count toward the quota, Down rows; #355)" python3 tools/test/web/boardfollowupstest.py "$B"
   t boarddmchangetest "board DM handover (server: a DM change or leave keeps the stickers under fog; #355)" python3 tools/test/web/boarddmchangetest.py "$B"
-  t autopartyracetest "auto Party during a slow D&D Beyond check (its own server on 8093 and a stand-in D&D Beyond: a sharing change made meanwhile stays; #355)" python3 tools/test/web/autopartyracetest.py
+  t autopartyracetest "auto Party during a slow D&D Beyond check (its own server on 8093 and a stand-in D&D Beyond: a sharing change, Hidden or a DM's hide made meanwhile stays; the Hidden migration's down and backfill; #355 #806)" python3 tools/test/web/autopartyracetest.py
   t dmprooftest "DM proof, save limits, table list (server: a DM's seat follows the proof, saves per account, #87)" python3 tools/test/web/dmprooftest.py "$B"
   t foestest "DM's enemies on the account (server: only the owner, only the table's DM; players get bloodied yes/no)" python3 tools/test/web/foestest.py "$B"
-  t dmreadtest "the campaign DM reads shared sheets (server: Party and Public only, read-only, follows the DM seat)" python3 tools/test/web/dmreadtest.py "$B"
+  t dmreadtest "the campaign DM reads shared sheets (server: Party, Public and Hidden only, read-only, follows the DM seat)" python3 tools/test/web/dmreadtest.py "$B"
+  # #806 slice 1: Hidden sharing and auto-join with auto Campaign only
+  t hiddentest "Hidden sharing (server: owner and campaign DM only, not the party, co-DM, tablet or a stranger; DM hides stick; #806)" python3 tools/test/web/hiddentest.py "$B"
+  t autojointest "auto-join (server: a verified character whose campaign changes is seated and shared Campaign only unless its owner chose; unverified gets nothing; #806)" python3 tools/test/web/autojointest.py "$B"
   t deletetest "account delete (server: a DM and table maker leaves nothing behind; the other player's table still works)" python3 tools/test/web/deletetest.py "$B"
   t ownfontstest "own fonts and three.js (nothing from Google Fonts or cdnjs, #381)" python3 tools/test/web/ownfontstest.py "$B"
   t sweeptest "sweep #70 gaps (server: parallel code requests, outside-login fields, feedback rules, markup in notes)" python3 tools/test/web/sweeptest.py "$B"
