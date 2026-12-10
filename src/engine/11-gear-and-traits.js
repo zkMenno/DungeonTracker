@@ -249,7 +249,8 @@ async function gearPickEmo(k){
   const body = '<div class="emopick" role="radiogroup" aria-label="{{attr:gear.menu.pickLabel}}">' + opt('', '{{gear.menu.auto}} '+auto) + GEAR_EMO.map(e => opt(e, e, e)).join('') + '</div>';
   if (!await confirmBox('{{gear.menu.pickTitle name='+esc(i.name)+'}}', body, '{{gear.menu.pick}}', false, w => { const r = w.querySelector('input[name="gemo"]:checked'); pick = r ? r.value : cur; })) return;
   if (pick === cur) return;
-  const live = new Set(DATA.inventory.map(gearKey)), next = {};
+  // (live: on the sheet, or dropped here and still D&D Beyond's, so Get it back brings its pick back too)
+  const live = new Set(DATA.inventory.map(gearKey).concat(DDB_INV.map(x => 'd' + x.id))), next = {};
   Object.keys(ui.gearEmo || {}).forEach(x => { if (x !== k && live.has(x)) next[x] = ui.gearEmo[x]; });
   if (pick) { if (Object.keys(next).length >= 60) return gearToast('{{plain:gear.menu.emoFull}}'); next[k] = pick; }
   ui.gearEmo = next; saveUi();   // (an empty map stays {}: prefMapE, §3, so clearing the last pick syncs too)
