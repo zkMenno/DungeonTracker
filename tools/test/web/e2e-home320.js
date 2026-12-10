@@ -98,6 +98,11 @@ const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbr
             .filter(c => b.right > c.left + 0.5 && c.right > b.left + 0.5 && b.bottom > c.top + 0.5 && c.bottom > b.top + 0.5).length;
           return { inside: b.left >= r.left - 0.5 && b.right <= r.right + 0.5, hit, star: Math.round(b.left) + '–' + Math.round(b.right) }; });
         ok(`home 320 ${scheme}: the ☆ stays inside the card, clear of Verify and the sharing menu (#763)`, !star.none && star.inside && !star.hit, star);
+        // keyboard order matches what's seen (#774): from the name, Tab reaches Verify and the sharing menu before the ☆
+        await p.focus('#mine .ch .open'); const tabs = [];
+        for (let i = 0; i < 4; i++) { await p.keyboard.press('Tab'); tabs.push(await p.evaluate(() => { const a = document.activeElement;
+          return a.closest('.chstar') ? 'star' : a.dataset.claim ? 'verify' : a.closest('.vismenu') ? 'vis' : a.closest('.chmore') ? 'more' : a.className || a.tagName; })); }
+        ok(`home 320 ${scheme}: Tab goes name, Verify, the sharing menu, then ☆ and ⋯ (#774)`, tabs.join() === 'verify,vis,star,more', tabs);
         const ini = await p.$eval('#mine .ch .chpic', e => e.dataset.i);
         ok(`home 320 ${scheme}: initials keep an emoji and an accented letter whole (break-it N1)`, ini === '\u{1F409}E\u0301', ini);
         ok(`home 320 ${scheme}: no sideways scroll with a party-shared character`, await noSideways(p), await p.evaluate(() => document.documentElement.scrollWidth));

@@ -55,6 +55,10 @@ const FIX = path.join(__dirname, '..', '..', '..', 'server', 'testdata', 'vtt');
   const maps2 = await withWalls();
   ok('a plain picture still goes in as a plain map (no walls)', maps2.length === 2 && maps2.some(x => x.w === 300 && !(x.walls || []).length), maps2.map(x => [x.w, (x.walls || []).length]));
 
+  // a light off the picture is dropped, and the message says how many were kept (#776)
+  { const j = JSON.parse(require('fs').readFileSync(path.join(FIX, 'room.dd2vtt'), 'utf8')); j.lights.push({ position: { x: 40, y: 40 }, range: 4 });
+    await db.setInputFiles('#bfile', { name: 'room-far-light.dd2vtt', mimeType: 'application/octet-stream', buffer: Buffer.from(JSON.stringify(j)) });
+    ok('a light off the picture: "The file had 3 lights; 2 are kept"', await toasted(/The file had 3 lights; 2 are kept/), await db.$$eval('.btoast', e => e.map(x => x.textContent))); }
   await watch.tool(db, '[data-act="fit"]');
   const f = watch.shot('boardvtt-dm-1280.png'); await db.screenshot({ path: f }); console.log('screenshots: ' + f);
   for (const [n, p] of [['DM screen', d], ['DM board', db]]) ok('no script errors or CSP blocks (' + n + ')', !p.errs.length, p.errs);
