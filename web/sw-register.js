@@ -461,7 +461,7 @@ window.popup = (el, onClose) => {
 // and after every connect but the first (PocketBase resubscribes by itself but misses what happened meanwhile; the SDK
 // calls PB_CONNECT listeners on the first connect too, which would read everything twice on open). A first connect
 // that was refused counts as missed: the connect keepLive makes later reads again.
-// alive() is false once stopped, or once an event came after this read was sent (its answer is older: dropped). o.fields: only those fields in the events.
+// alive() is false once stopped, or once an event came after this read was sent or once a later read's answer is already shown (its answer is older: dropped; #782). o.fields: only those fields in the events.
 // follow-race.js pins follow; e2e-loadedges.js the cap and the reconnect in a browser.
 // <follow>
 window.keepLive = pb => {
