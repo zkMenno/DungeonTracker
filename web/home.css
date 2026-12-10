@@ -438,7 +438,7 @@ body.front #main:empty,body.front #msg:empty{display:none}
 /* ── Background dice: d4 … d20 outlines tumbling behind the page (src/bgdice.html, .bgdice) ────────────── */
 /* the page content sits above the dice; the layer is 100% wide, not 100vw (that includes the scrollbar and
    would make a sideways scroll) */
-.landing > :not(.bgdice){position:relative;z-index:1}
+.landing > :not(.bgdice):not(dialog){position:relative;z-index:1}   /* (not the try-out dialog: an open dialog must keep its fixed place on the screen, or it opens at the top of the page; 11 Dec) */
 .bgdice{position:absolute;top:0;bottom:0;overflow:hidden;pointer-events:none;z-index:0;left:0;width:100%}
 .bd{transition:opacity var(--t-fade) var(--ease),filter var(--t-fade) var(--ease);position:absolute;height:auto;color:var(--brass);opacity:calc(var(--o,.1) * 1.5)}
 /* .hot / .held: a die being hovered or dragged (web/home-anim.js): bright gold, barely any glow; the cursor
