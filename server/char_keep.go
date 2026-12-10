@@ -13,8 +13,9 @@ import "github.com/pocketbase/pocketbase/core"
 
 // the fields other saves write while one is under way: the sheet itself, and what the server's own routes set
 // (the proof and its code, the proven D&D Beyond account, sharing and "Share my rolls", name, campaign and the
-// re-check's clock). The picture has keepPortrait.
-var keptFields = []string{"data", "claim_code", "verified", "ddb_user", "visibility", "hide_rolls", "name", "campaign", "checked"}
+// re-check's clock), and who hid it and whether the owner chose a sharing level (#806: a DM's hide landing during a
+// sync stays). The picture has keepPortrait.
+var keptFields = []string{"data", "claim_code", "verified", "ddb_user", "visibility", "hide_rolls", "name", "campaign", "checked", "hidden_by", "vis_set"}
 
 func keepStored(e *core.RecordEvent) error {
 	o := e.Record.Original()
