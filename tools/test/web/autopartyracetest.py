@@ -104,7 +104,9 @@ try:
           rec(PV)['visibility'] == 'private' and rec(PV).get('vis_set') is False and rec(PV)['campaign'] and rec(HD)['visibility'] == 'hidden', [rec(PV), rec(HD).get('visibility')])
     pid = int(open('/tmp/autoparty.pid').read())
     exe = os.readlink('/proc/%d/exe' % pid); os.kill(pid, 15); time.sleep(1.5)
-    down = subprocess.run([exe, 'migrate', 'down', '1', '--dir=./pb_data', '--migrationsDir=./pb_migrations'], cwd='/tmp/autoparty', input='y\n', capture_output=True, text=True)
+    # down to and including 1765260000: later migrations (e.g. 1765320000_item_gifts.js, #801) are reverted first
+    n = 1 + sum(1 for f in os.listdir('/tmp/autoparty/pb_migrations') if f.endswith('.js') and f.split('_')[0].isdigit() and int(f.split('_')[0]) > 1765260000)
+    down = subprocess.run([exe, 'migrate', 'down', str(n), '--dir=./pb_data', '--migrationsDir=./pb_migrations'], cwd='/tmp/autoparty', input='y\n', capture_output=True, text=True)
     check('…down() reverts 1765260000_hidden_sharing.js', down.returncode == 0 and '1765260000_hidden_sharing' in down.stdout + down.stderr, (down.stdout + down.stderr)[-400:])
     db = sqlite3.connect('/tmp/autoparty/pb_data/data.db')
     cols = lambda t: [r[1] for r in db.execute('PRAGMA table_info(%s)' % t)]
