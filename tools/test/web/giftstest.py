@@ -119,6 +119,24 @@ try:
     check('1 2 potions given, 1 drunk on D&D Beyond: Pip\'s accept gets 1 (the row stored with qty 1)', r[0] == 200 and r[1]['gift']['qty'] == 1 and x.get('qty') == 1 and x.get('state') == 'accepted', [r, x])
     check('1 …and Corwin has none left to give', give(tc, corwin, bree, 502, 1)[0] == 400)
 
+    # an added item's uses at the table, taken into its count at a sync (play.state addm entry spent, engine §2
+    # addSpend), are play, not a removal: the gift counts from before them, as the sheet does
+    ROPE5 = 'add-mrope5uses01'
+    def setaddm(entry):
+        pr = req('GET', '/api/collections/play/records?filter=' + q("character='%s'" % corwin['id']), tok=SU)[1]['items'][0]
+        st = pr['state']; st.setdefault('addm', {})[ROPE5] = entry
+        return req('PATCH', '/api/collections/play/records/' + pr['id'], {'state': st}, SU)[0]
+    s5 = setaddm({'inv': {'name': 'Silk rope', 'qty': 5, 'added': True}, 'had': 0, 'at': 2, 't': 2})
+    r = give(tc, corwin, pip, ROPE5, 2); G5 = gid(r)
+    check('1 5 added silk rope, 2 given (fromBase 5)', s5 == 200 and r[0] == 200 and row(G5)[1].get('fromBase') == 5, r)
+    setaddm({'inv': {'name': 'Silk rope', 'qty': 3, 'added': True}, 'had': 0, 'at': 2, 't': 3, 'spent': 2})   # 2 used, taken in at a sync
+    r = give(tc, corwin, bree, ROPE5, 1); G6 = gid(r)
+    check('1 …2 used at the table and taken in at a sync: a further give of 1 is allowed', r[0] == 200, r)
+    check('1 …but not one more (5 − 2 given − 2 used − 1 given)', give(tc, corwin, bree, ROPE5, 1)[0] == 400)
+    r = act(tp, G5, 'accept')
+    check('1 …and Pip\'s accept of the 2 isn\'t refused (still 2)', r[0] == 200 and r[1]['gift']['qty'] == 2, r)
+    cancel(tc, G6)
+
     # ── 2 Campaign ──
     check('2 a receiver in another campaign: 404', give(tc, corwin, oz, 501, 1)[0] == 404)
     check('2 …also with that campaign sent in the body: 404', give(tc, corwin, oz, 501, 1, campaign=str(FAR))[0] == 404)
