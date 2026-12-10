@@ -76,7 +76,8 @@
     "undo": "Button: back to Private after verifying",
     "undone": "After Undo",
     "close": "Button: close the note after verifying",
-    "manySavesWait": "Home list: over the 200-saves-a-minute limit; the change is tried again after a minute"
+    "manySavesWait": "Home list: over the saves-a-minute limit (200 an account or 60 a network); the change is tried again after a minute, if the page stays open",
+    "manySharingNot": "Home list: a sharing change over the saves-a-minute limit is not tried again (a late one could widen sharing, #781); the old choice stays"
   },
   "top": {
     "_": [

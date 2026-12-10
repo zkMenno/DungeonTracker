@@ -72,7 +72,8 @@
     "undo": "Undo",
     "undone": "Back to Private.",
     "close": "Close",
-    "manySavesWait": "That’s a lot of changes in one minute. Saving again in a minute…"
+    "manySavesWait": "That’s a lot of changes in one minute. Saving again in a minute: keep this page open…",
+    "manySharingNot": "That’s a lot of changes in one minute, so who can see it stays as it was. Try again in a minute."
   },
   "top": {
     "yourCharacters": "Your characters",
