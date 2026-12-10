@@ -496,7 +496,7 @@ function precompress(W) {
 // minifyWeb(W): every JavaScript and CSS file of the built web app, minified in place with esbuild (whitespace, comments,
 // local names), so a phone downloads about a third of it. The sources stay as they are (readable, commented); the
 // Left alone: the two vendored
-// libraries that come minified (pocketbase.umd, three.min) and sw.js (written later by stamp). qrcode.js is minified
+// libraries that come minified (pocketbase.umd, three.min) and sw.js (written later by stamp, which minifies it). qrcode.js is minified
 // here; legalComments 'inline' keeps its /*! MIT notice (its licence asks for it), and nothing else of ours has one. No source maps: the code is in the repository.
 // Top-level names are kept (esbuild doesn't rename them in a plain script): the engine's files share one global scope
 // (themes → classes → pack → main), and the tests read globals such as S and DATA by name.
@@ -586,5 +586,11 @@ function stamp(W) {
   const list = files.filter(f => f !== 'sw.js' && f !== 'cms-config.yml' && !/^media\/.*\.(?:webm|mp4)$/.test(f) && !f.endsWith('.map') && !f.endsWith('.br') && !f.startsWith('art/'))
     .map(f => [f === 'index.html' ? '/' : '/' + f.replace(/^([a-z0-9-]+)\.html$/, '$1'), hashOf(f)].concat(shell(f) ? [shell(f)] : []));
   const version = createHash('sha1').update(JSON.stringify(list)).digest('hex').slice(0, 12);
-  fs.writeFileSync(path.join(W, 'sw.js'), R('web/sw.template.js').replace('__VERSION__', version).replace('/*__FILES__*/[]', JSON.stringify(list)));
+  // sw.js changes on every deploy, so every returning visitor downloads it again: minified like the rest (#786, about
+  // -3 KB brotli). Its VERSION / FILES line stays exactly as written (e2e-sw.js and polish/sw-week.js read it by regex);
+  // the comments above it go, the code below it is minified.
+  const tpl = R('web/sw.template.js'), LINE = "const VERSION = '__VERSION__', FILES = /*__FILES__*/[];\n", at = tpl.indexOf(LINE);
+  if (at < 0) throw new Error('web/sw.template.js: the VERSION / FILES line changed; update stamp() in tools/build.js');
+  const body = require('esbuild').transformSync(tpl.slice(at + LINE.length), { loader: 'js', minify: true, legalComments: 'none', charset: 'utf8' }).code;   // (not textErr: --stamp runs before it's defined)
+  fs.writeFileSync(path.join(W, 'sw.js'), LINE.replace('__VERSION__', version).replace('/*__FILES__*/[]', JSON.stringify(list)) + body);
 }
