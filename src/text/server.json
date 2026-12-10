@@ -139,7 +139,7 @@
     "tooMany": "That’s a lot of moves at once. Wait a few seconds.",
     "mapTooBig": "That map is over 10 MB. Try a smaller one.",
     "vttBad": "That map file can’t be read. Export it again as Universal VTT (.dd2vtt, .uvtt or .df2vtt).",
-    "vttBig": "That map file has too much in it to read: over 50,000 wall points, or over 2 MB besides its picture. Simplify its walls and lights and export it again.",
+    "vttBig": "That map file has too much in it to read: over 50,000 wall points or doors, or over 2 MB besides its picture. Simplify its walls and lights and export it again.",
     "mapFull": "This table has 12 maps already. Remove one first.",
     "fogMaps": "Change the fog of one to 12 maps at a time.",
     "foePicTooBig": "That picture is over 10 MB. Try a smaller one.",
