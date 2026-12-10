@@ -15,7 +15,8 @@
 //   two each with advantage or disadvantage, at most 20 dice a roll as the server takes) and each copy's bonus added
 //   here; pass or fail per row.
 //   Ability scores (ab) and saves (sv) are optional on a type; a save without its own bonus uses the score's modifier.
-//   The switches Behind the screen, Roll each and Roll their hit points are remembered on this device (dm-foes-prefs).
+//   The switches Behind the screen, Roll each and Roll their hit points are saved on the account (#699; dm-foes.js "The three
+//   switches", web/acct-prefs.js), with this device's copy in dm-foes-prefs.
 
   // ── Rolling ────────────────────────────────────────────────────────────────────────────
   // one roll through the server; returns {vals, d20, total} (or throws). Labels are cut like the DM tray's.

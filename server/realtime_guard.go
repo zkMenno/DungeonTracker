@@ -212,7 +212,7 @@ func guardConnect(e *core.RealtimeConnectRequestEvent) error {
 }
 
 var (
-	recordTopic = regexp.MustCompile(`^(?:play|roll_feeds|tables|foe_fights|boards)/[a-z0-9]{15}$|^dt/(?:notes|foes|handouts|draw|cards)/[a-z0-9]{15}$|^dt/party/[0-9]{1,20}$`)
+	recordTopic = regexp.MustCompile(`^(?:play|roll_feeds|tables|foe_fights|boards)/[a-z0-9]{15}$|^dt/(?:notes|foes|prefs|handouts|draw|cards)/[a-z0-9]{15}$|^dt/party/[0-9]{1,20}$`)
 	openTopics  = map[string]bool{"PB_CONNECT": true, "@oauth2": true}
 	guestTopic  = regexp.MustCompile(`^(?:boards|roll_feeds|tables)/[a-z0-9]{15}$|^dt/(?:handouts|draw|cards)/[a-z0-9]{15}$`)
 )

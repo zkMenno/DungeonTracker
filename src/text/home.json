@@ -463,7 +463,7 @@
       "rollInit": "Roll initiative",
       "initHelp": "Press New fight first, so your players see the order. Each kind of enemy rolls once, unless Roll each is on.",
       "hidTitle": "Behind the screen",
-      "hidHelp": "Attacks, damage, saves and recharge rolls are for you alone. Your players see only that the DM rolled. Remembered on this device.",
+      "hidHelp": "Attacks, damage, saves and recharge rolls are for you alone. Your players see only that the DM rolled. Remembered on your account.",
       "eachTitle": "Roll each",
       "eachHelp": "Initiative: one roll for every enemy, not one for each kind.",
       "rollHpTitle": "Roll their hit points",
