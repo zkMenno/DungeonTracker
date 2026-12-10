@@ -332,11 +332,11 @@ withBrowser(async browser => {
         const b = document.querySelector('.hero .btn.cta'), r = b.nextElementSibling, p = b.parentElement.nextElementSibling;
         return !!r && r.classList.contains('herotry') && !document.querySelector('.hero .risk') && !!p && p.classList.contains('proof')
           && document.querySelector('#quicklink .ql-note .qltxt').children.length === 2; }));
-      // questions: nine closed rows that open on a tap; the same nine in the FAQPage data (no CSP: it's not run)
+      // questions: five closed rows that open on a tap (the other four moved to the Help page, 10 Dec); the same five in the FAQPage data (no CSP: it's not run)
       const faq = await h.evaluate(() => ({ rows: [...document.querySelectorAll('.faqlist details')].map(d => ({ q: d.querySelector('summary').textContent.replace(/\u00a0/g, ' ').trim(), open: d.open })),
         data: (() => { try { return JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent); } catch (e) { return null; } })() }));
-      check('nine questions (the DM one and “Do I need a D&D Beyond character?” added 8 Nov), all closed at first', faq.rows.length === 9 && faq.rows.every(r => !r.open), faq.rows);
-      check('the FAQPage data has the same nine questions, answers without tags', !!faq.data && faq.data['@type'] === 'FAQPage' && faq.data.mainEntity.length === 9
+      check('five questions (the rest live on the Help page since 10 Dec), all closed at first', faq.rows.length === 5 && faq.rows.every(r => !r.open), faq.rows);
+      check('the FAQPage data has the same five questions, answers without tags', !!faq.data && faq.data['@type'] === 'FAQPage' && faq.data.mainEntity.length === 5
         && faq.data.mainEntity.every((e, i) => e.name === faq.rows[i].q && e.acceptedAnswer.text.length > 20 && !/[<>]/.test(e.acceptedAnswer.text)), faq.data && faq.data.mainEntity[0]);
       await h.evaluate(() => document.querySelector('.faq').scrollIntoView({ block: 'center' })); await h.waitForTimeout(800);
       await h.click('.faqlist details:first-child summary'); await h.waitForTimeout(600);

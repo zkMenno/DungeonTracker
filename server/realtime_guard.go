@@ -272,6 +272,9 @@ func guardSubscribe(e *core.RealtimeSubscribeRequestEvent) error {
 		if guest && !openTopics[b] && !guestTopic.MatchString(b) {
 			continue // a board screen: only the board's own topics (#292); dropped, not refused, as an out-of-reach topic
 		}
+		if guest && e.Auth.GetString("kind") == "spectator" && !spectatorTopicOK(t) {
+			continue // a spectator's subscription with more than plain fields (#770, board_maps.go): dropped the same way
+		}
 		if !openTopics[b] {
 			n := 0
 			for _, c := range mine {
