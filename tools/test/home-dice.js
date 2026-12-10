@@ -308,7 +308,12 @@ withBrowser(async browser => {
       if (scheme === 'light') {
         // the drawer slides open: click Torgan's card once it stands still (a click on the moving card timed out on a
         // busy machine, #174), with room to spare
-        await h.click('.trybtn'); await h.waitForSelector('#try[open]'); await settled(h, '.trycard[href*="brute"]', 8000);
+        await h.evaluate(() => document.querySelector('.tryrow-usp').scrollIntoView({ block: 'center' })); await h.waitForTimeout(300);
+        await h.click('.trybtn'); await h.waitForSelector('#try[open]');
+        // opened from the middle of the page, the dialog shows on the screen, not at the top of the page (11 Dec: a
+        // front-page rule made it position:relative, so it opened 2000 px up)
+        const dr = await h.evaluate(() => { const r = document.querySelector('#try').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight, y: scrollY }; });
+        check('the try-out dialog opens on screen where you are', dr.y > 500 && dr.top >= 0 && dr.bottom <= dr.vh, dr); await settled(h, '.trycard[href*="brute"]', 8000);
         const [tab] = await Promise.all([h.ctx.waitForEvent('page'), h.click('.trycard[href*="brute"]', { timeout: 20000 })]);
         await tab.waitForLoadState('domcontentloaded'); await h.waitForTimeout(200);
         check('Torgan opens in a new tab, the dialog closes behind it', /\/try\?c=brute/.test(tab.url()) && !/\/try\b/.test(h.url()) && await h.evaluate(() => !document.querySelector('#try').open), tab.url());
