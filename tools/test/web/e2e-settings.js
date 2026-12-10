@@ -112,7 +112,15 @@ const B = watch.B, { ok } = watch, OUT = process.env.OUT || '/tmp';
   await N.evaluate(() => { ui.rolling = ui.rolling === 'throw' ? 'auto' : 'throw'; saveUi(); });
   const kept = await N.evaluate(() => { window.wipeLocal(true); const c = JSON.parse(localStorage.getItem('dt-prefs') || 'null'), u = window.unsentChanges(); return { pend: c && c.pend, prefs: u.prefs, count: u.count }; });
   ok('forced sign-out of the same account: the waiting setting change stays and counts as unsent', !!(kept.pend && kept.pend.rolling) && kept.prefs >= 1 && kept.count >= 1, kept);
+  // …and goes to the account once that account signs back in (review of slice B: signed out for real, then in again)
+  const want = await N.evaluate(() => JSON.parse(localStorage.getItem('dt-prefs')).p.rolling);
+  await N.evaluate(() => { localStorage.removeItem('pocketbase_auth'); });
   await N.c.setOffline(false);
+  await N.goto(B + '/#signin'); await N.fill('input[name=email]', EMAIL); await N.evaluate(() => { document.querySelector('.pwbox').open = true; });
+  await N.fill('input[name=password]', watch.PW); await N.click('button[value=in]'); await N.waitForSelector('#mine .ch, #add');
+  await open(N, X);
+  ok('…and is sent to the account after signing back in', await watch.until(N, () => { const c = JSON.parse(localStorage.getItem('dt-prefs') || 'null'); return !!c && !Object.keys(c.pend || {}).length; }, null, 15000)
+    && (await acct(N)).p && (await acct(N)).p.rolling === want, { want, acct: (await acct(N)).p });
 
   // ── a shared-sheet viewer doesn't get the owner's look ──
   await A.evaluate(async id => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;

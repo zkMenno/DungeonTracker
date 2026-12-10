@@ -205,6 +205,14 @@ withBrowser(async browser => {
   await until(() => posts.length > n1);
   const again = posts.slice(n1);
   check('once per account per device: after a reload only the change goes, no seed', again.length === 1 && Object.keys(again[0].p).join() === 'skSort', again);
+  // a device whose DM screen set `seeded` first (no seededT): the sheet's timed settings still go once (review of slice B)
+  const TD = Date.now() + 5000;
+  await O.evaluate(([t]) => { const c = JSON.parse(localStorage.getItem('dt-prefs')); delete c.seededT; localStorage.setItem('dt-prefs', JSON.stringify(c));
+    const s = JSON.parse(localStorage.getItem(SKEY)); s.pref = Object.assign({}, s.pref, { growN: 3 }); s.at = Object.assign({}, s.at, { 'pref.growN': t }); localStorage.setItem(SKEY, JSON.stringify(s)); }, [TD]);
+  const n2 = posts.length; await O.reload(); await O.waitForFunction(() => typeof PREF_READY !== 'undefined' && PREF_READY);
+  await until(() => posts.slice(n2).some(x => x.p && 'growN' in x.p));
+  const dmFirst = posts.slice(n2).find(x => x.p && 'growN' in x.p) || {};
+  check('DM screen seeded first: the sheet still sends its timed settings once, with their times', dmFirst.p && dmFirst.p.growN === 3 && dmFirst.at.growN === TD && !('snd' in dmFirst.p), dmFirst);
   // a dice set the player made, picked, then deleted: the account's copy follows, and it doesn't come back
   await O.evaluate(() => { const e = { id: 'zyx987', name: 'Ash', cd: { col: ['#111111', '#333333', '#eeeeee'], finish: 'matte', font: 'carved', size: 1 } };
     cdSave(cdLoad().concat([e])); ui.dice = 'my-zyx987'; saveUi(); });

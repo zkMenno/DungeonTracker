@@ -12,7 +12,8 @@
 //      a key the account lacks. The record is made if the account has none (one per owner, unique index).
 //   2. Strip: those keys leave S.pref, and their "pref.<key>" entries leave S.at and S.by, in every record of that
 //      account. Per-character keys (gearOrd, secOrder, coinUse, …) and the rest of the tracker stay as they are.
-//      A key merge() couldn't take (full: the account's 32 KB would overflow) is not stripped, so nothing is lost.
+//      A key merge() couldn't take (full: the account's 32 KB would overflow) is not stripped here and its account is
+//      logged; the sheet's next save drops it anyway (keepPref keeps per-character keys only), so it can still be lost.
 // rev: each stripped record's rev goes up by one (as any save does, pb_migrations/1763800000_play_rev.js). A page still
 //   open from before holds the old rev, so its next save is refused (409 play_stale) and it re-reads and merges
 //   (web/sheet-boot.js) instead of writing its whole older tracker over the stripped one unseen.
@@ -64,6 +65,7 @@ migrate((app) => {
       }
     }
     // 2. strip every account key (but one that didn't fit) from every record of this account
+    if (full.length) console.log("prefs_strip: account " + owner + " over the 32 KB cap, not copied: " + full.join(" "));
     const gone = KEYS.filter(k => !full.includes(k));
     plays.forEach(r => {
       const S = state(r); if (!S) return;
