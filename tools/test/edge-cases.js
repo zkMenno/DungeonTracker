@@ -115,16 +115,16 @@ withBrowser(async browser => {
     const c2 = await p.evaluate(() => { S.coins = { pp: 0, gp: 0, ep: 3, sp: 0, cp: 0 }; save(); quickCoin('gp', -1); return { coins: S.coins, value: coinValue(S.coins) }; });
     check('coins: −1 gp with only 3 electrum pays from the purse (5 sp change), not "no coins left"', c2.value === 50 && c2.coins.ep === 0, c2);
     // coins in use (Menno, 8 Nov): gold/silver/copper by default; platinum switched on shows it; a held coin can't be
-    // switched off; the choice survives a reload (this device, per character)
-    const cu = await p.evaluate(() => { S.coins = { pp: 0, gp: 5, ep: 0, sp: 0, cp: 0 }; save(); delete (ui.coinUse || {})[DATA.id]; saveUi(); paintCoins();
+    // switched off; the choice survives a reload (per character: ui.coinUse, #699 slice B)
+    const cu = await p.evaluate(() => { S.coins = { pp: 0, gp: 5, ep: 0, sp: 0, cp: 0 }; save(); delete ui.coinUse; saveUi(); paintCoins();
       const shown = () => [...document.querySelectorAll('#coinbox .coin')].map(c => c.dataset.pick).join();
       const d0 = shown(); toggleCoinUse('pp'); const d1 = shown(); toggleCoinUse('cp'); const d2 = shown();
       const gpBtn = document.querySelector('#coinbox [data-act="coinuse"][data-c="gp"]');
-      return { d0, d1, d2, gpLocked: gpBtn && gpBtn.disabled && gpBtn.getAttribute('aria-pressed') === 'true', saved: JSON.stringify(ui.coinUse[DATA.id]) }; });
+      return { d0, d1, d2, gpLocked: gpBtn && gpBtn.disabled && gpBtn.getAttribute('aria-pressed') === 'true', saved: JSON.stringify(ui.coinUse) }; });
     check('coins in use: gp,sp,cp by default; + platinum; − copper; a held coin stays on', cu.d0 === 'gp,sp,cp' && cu.d1 === 'pp,gp,sp,cp' && cu.d2 === 'pp,gp,sp' && cu.gpLocked && cu.saved === '["pp","gp","sp"]', cu);
     const cu2 = await p.evaluate(() => { S.coins = { pp: 0, gp: 5, ep: 0, sp: 0, cp: 7 }; save(); paintCoins(); return [...document.querySelectorAll('#coinbox .coin')].map(c => c.dataset.pick).join(); });
     check('coins in use: copper switched off still shows while the character holds some', cu2 === 'pp,gp,sp,cp', cu2);
-    await p.evaluate(() => { delete ui.coinUse[DATA.id]; saveUi(); S.coins = { pp: 0, gp: 5, ep: 3, sp: 0, cp: 0 }; save(); paintCoins(); });
+    await p.evaluate(() => { delete ui.coinUse; saveUi(); S.coins = { pp: 0, gp: 5, ep: 3, sp: 0, cp: 0 }; save(); paintCoins(); });
     // HP amount "1e3" and a damage total that would be negative
     await p.evaluate(() => { S.hp = D.hpMax; S.temp = 0; save(); paintVitals(); });
     await p.click('.hptile'); await p.waitForTimeout(250); await p.fill('#hpamt', '1e3'); await p.click('[data-act="dmg"]'); await p.waitForTimeout(300);
