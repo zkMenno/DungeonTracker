@@ -126,7 +126,11 @@ function onMap(m, px, py) {
 function under(idx, grid, t) {
   if (!idx || !idx.length || !t) return false;
   const sq = Number(grid && grid.sq) || 100, ox = Number(grid && grid.ox) || 0, oy = Number(grid && grid.oy) || 0, sz = Number(t.sz) || 1;
-  const px = ox + (Number(t.x) + sz / 2) * sq, py = oy + (Number(t.y) + sz / 2) * sq;
+  return underAt(idx, ox + (Number(t.x) + sz / 2) * sq, oy + (Number(t.y) + sz / 2) * sq);
+}
+// The same for a board point (px, py): a token's middle, or a door's (#770, board_walls.js doorsSeen)
+function underAt(idx, px, py) {
+  if (!idx || !idx.length) return false;
   for (const e of idx) {
     const s = Number(e.m.scale) || 1, lx = (px - (Number(e.m.x) || 0)) / s, ly = (py - (Number(e.m.y) || 0)) / s;
     if (lx < 0 || ly < 0 || lx >= Number(e.m.w) || ly >= Number(e.m.h)) continue;
@@ -499,4 +503,4 @@ function byShown(o, maps) {
   return { pub, hid };
 }
 
-module.exports = { byShown, checkReveal, keepReveal, applyReveal, reveal, REVEAL_DEFAULT, M_PER_SQ, MAX_CELLS, MAX_RLE, MAX_MAPS, cells, decode, encode, checkFog, keepFor, applyFog, index, under, split, fogHidden };
+module.exports = { underAt, byShown, checkReveal, keepReveal, applyReveal, reveal, REVEAL_DEFAULT, M_PER_SQ, MAX_CELLS, MAX_RLE, MAX_MAPS, cells, decode, encode, checkFog, keepFor, applyFog, index, under, split, fogHidden };
