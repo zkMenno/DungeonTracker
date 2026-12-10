@@ -295,7 +295,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 }
 }
 /* ── How it works: the video beside the steps, step I as a checklist, hover lift ───────────────────────── */
-/* the video + Artificer bottom-align with the CTA button on desktop while keeping the heading 24 px above the steps; mobile stacks heading → video → steps */
+/* the video + Artificer bottom-align with the CTA button on desktop while keeping the heading 24 px above the steps; below 860 px the small video sits beside step I (further down) */
 .howgrid{display:grid;grid-template-columns:300px 1fr;gap:0 40px;margin:0 0 24px;align-items:center}
 @media (min-width:861px){
 .howgrid{grid-template-columns:320px 1fr;grid-template-rows:1fr auto;gap:0 48px;align-items:end}
