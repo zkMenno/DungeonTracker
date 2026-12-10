@@ -53,13 +53,14 @@ const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbr
       ok(`front page 320 × 640 ${scheme}: the main button is on the first screen`, cta.hero, cta);
     }
     // H15-1 (Menno, 10 Dec): the gold button's glow isn't cut off on its left (the hero clips sideways), and the "works
-    // with any public character" line is the perks' fifth bullet, not a line under the buttons
+    // with any public character" line sits small right under the four perks (Figma 10 Dec, #841; it was the fifth
+    // bullet), not a line under the buttons
     const hero = await f.evaluate(() => { const h = document.querySelector('.hero'), b = h.querySelector('.cta-row .btn.cta'), li = [...h.querySelectorAll('.perks li')];
       return { room: Math.round(b.getBoundingClientRect().left - h.getBoundingClientRect().left), clip: getComputedStyle(h).overflowX,
-        under: !!h.querySelector('.cta-row ~ .proof'), fifth: (li[4] || {}).textContent || '', n: li.length }; });
+        under: !!h.querySelector('.cta-row ~ .proof'), works: (h.querySelector('.perks + .works') || {}).textContent || '', n: li.length }; });
     ok(`front page ${w} ${scheme}: the gold button's glow has room on its left`, hero.clip === 'visible' || hero.room >= 24, hero);
-    ok(`front page ${w} ${scheme}: "Works with any public D&D Beyond character" is the fifth perk, nothing under the buttons`,
-      !hero.under && hero.n === 5 && hero.fifth.replace(/\s+/g, ' ').trim() === 'Works with any public D&D Beyond character.', hero);
+    ok(`front page ${w} ${scheme}: "Works with any public D&D Beyond character" sits right under the four perks, nothing under the buttons`,
+      !hero.under && hero.n === 4 && hero.works.replace(/\s+/g, ' ').trim().startsWith('Works with any public D&D Beyond character'), hero);
     if (scheme === 'light' && w === 320) { const h = await headings(f); ok('front page: headings don’t skip a level', h.skip < 0, h); await axe(f, 'front page'); }
     await shot(f, `front-${w}-${scheme}`); await f.context().close();
   }
@@ -89,12 +90,12 @@ const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbr
   // H15-3 (Menno, 10 Dec): the sign-in page shows the gate picture left of the card on wide screens (same height, the
   // card first in reading order); phones keep the card alone and never download the picture
   for (const w of [320, 1280]) {
-    const f = await ctxAt(w, 900, 'dark'), got = []; f.on('request', r => { if (/signin\/gate\.webp/.test(r.url())) got.push(r.url()); });
+    const f = await ctxAt(w, 900, 'dark'), got = []; f.on('request', r => { if (/signin\/signin-gate\.webp/.test(r.url())) got.push(r.url()); });
     await f.goto(B + '/#signin'); await f.waitForSelector('#login'); await f.waitForLoadState('networkidle');
     const a = await f.evaluate(() => { const c = document.querySelector('#login'), art = document.querySelector('.authart');
       if (!art) return { art: false }; const rc = c.getBoundingClientRect(), ra = art.getBoundingClientRect(), s = getComputedStyle(art);
       return { art: true, shown: s.display !== 'none' && ra.width > 0, left: ra.right <= rc.left + 1, sameH: Math.abs(ra.height - rc.height) <= 2,
-        bg: /gate\.webp/.test(s.backgroundImage), cardFirst: !!(c.compareDocumentPosition(art) & Node.DOCUMENT_POSITION_FOLLOWING), hidden: art.getAttribute('aria-hidden') === 'true' }; });
+        bg: /signin-gate\.webp/.test(s.backgroundImage), cardFirst: !!(c.compareDocumentPosition(art) & Node.DOCUMENT_POSITION_FOLLOWING), hidden: art.getAttribute('aria-hidden') === 'true' }; });
     if (w === 1280) ok('sign-in 1280: the gate picture sits left of the card, the same height, decorative, after the card in reading order',
       a.art && a.shown && a.left && a.sameH && a.bg && a.cardFirst && a.hidden, a);
     else ok('sign-in 320: no picture and no download of it, no sideways scroll', (!a.art || !a.shown) && !got.length && await noSideways(f), { a, got });

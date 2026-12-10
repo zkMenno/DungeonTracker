@@ -13,7 +13,7 @@
     "perk3": "Top: list, third point",
     "perk4": "Top: list, fourth point",
     "perk5": [
-      "Top: list, fifth point (which characters work)",
+      "Top: small line under the list (which characters work)",
       "Keep it true: no numbers or quotes we can’t back up."
     ],
     "risk": [
@@ -49,6 +49,8 @@
       "Party pictures",
       "The five example characters."
     ],
+    "title": "Party: the heading above the five characters",
+    "subline": "Party: the line under the heading",
     "wizardAlt": "Party: the wizard picture, for screen readers",
     "wizardSpecies": "Party: wizard species",
     "wizardClass": "Party: wizard class and level",
@@ -75,7 +77,7 @@
       "Features",
       "The six features under the party."
     ],
-    "title": "Features: hidden heading (read out by screen readers above the six cards)",
+    "title": "Features: the heading above the six cards (shown on the page)",
     "rollTitle": "Features: 🎲 heading",
     "rollText": "Features: 🎲 text",
     "rulesTitle": "Features: 💡 heading",
@@ -87,7 +89,19 @@
     "combosTitle": "Features: 💥 heading",
     "combosText": "Features: 💥 text",
     "dmTitle": "Features: 🛡️ heading (for the DM)",
-    "dmText": "Features: 🛡️ text (the DM Tools)"
+    "dmText": "Features: 🛡️ text (the DM Tools)",
+    "rollShort": "Features: first card, the shorter line phones show (two cards per row)",
+    "rollAlt": "Features: first card, what its picture shows (for screen readers)",
+    "rulesShort": "Features: second card, the shorter line phones show (two cards per row)",
+    "rulesAlt": "Features: second card, what its picture shows (for screen readers)",
+    "trackShort": "Features: third card, the shorter line phones show (two cards per row)",
+    "trackAlt": "Features: third card, what its picture shows (for screen readers)",
+    "notesShort": "Features: fourth card, the shorter line phones show (two cards per row)",
+    "notesAlt": "Features: fourth card, what its picture shows (for screen readers)",
+    "combosShort": "Features: fifth card, the shorter line phones show (two cards per row)",
+    "combosAlt": "Features: fifth card, what its picture shows (for screen readers)",
+    "dmShort": "Features: sixth card, the shorter line phones show (two cards per row)",
+    "dmAlt": "Features: sixth card, what its picture shows (for screen readers)"
   },
   "dice": {
     "_": [
@@ -143,7 +157,10 @@
     "bookText": "DM tools: 📖 card text (the SRD monster book)",
     "mapTitle": "DM tools: 🧭 card heading (Map mode); one line",
     "mapText": "DM tools: 🧭 card text (Map mode); 3 lines at most",
-    "note": "DM tools: the link to Help under the cards"
+    "note": "DM tools: the link to Help under the cards",
+    "mapAlt": "DM Tools: what the picture in the Map mode banner shows (for screen readers)",
+    "bookAlt": "DM Tools: what the picture in the monster book card shows (for screen readers)",
+    "enemiesAlt": "DM Tools: what the picture in the enemies card shows (for screen readers)"
   },
   "how": {
     "_": [
@@ -191,7 +208,8 @@
     "dmA": "Answer: the DM Tools",
     "dataQ": "Question 3",
     "dataA": "Answer 3",
-    "more": "Questions: the line under the last question, linking to the Help page"
+    "more": "Questions: the line under the last question, linking to the Help page",
+    "pictureAlt": "Questions: what the picture beside the questions shows (for screen readers)"
   },
   "final": {
     "_": [
