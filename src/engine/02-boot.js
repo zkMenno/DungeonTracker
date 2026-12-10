@@ -99,6 +99,7 @@ function addBody(v, id){
   const b = { inv, had: n(v.had), at: n(v.at) };
   ['find', 'pick'].forEach(k => { if (typeof v[k] === 'string') b[k] = addPlain(v[k], 1); });
   if (v.entered === true) b.entered = true;
+  if (n(v.spent)) b.spent = n(v.spent);   // uses taken into its count at a sync (addSpend): a gift counts from before them (§2 mergeAdded)
   if (n(v.t)) b.t = n(v.t);
   return JSON.stringify(b).length <= 1500 ? b : null;
 }
@@ -210,7 +211,7 @@ function addSpend(m, spent, at){
       return; }
     rows.forEach(b => { if (left < 1) return;
       const id = b.inv.id, q = Math.max(1, Math.floor(+b.inv.qty) || 1), take = Math.min(q, left); left -= take;
-      m[id] = q > take ? Object.assign({}, m[id], { inv: Object.assign({}, m[id].inv, { qty: q - take }), t: now }) : { gone: now };
+      m[id] = q > take ? Object.assign({}, m[id], { inv: Object.assign({}, m[id].inv, { qty: q - take }), spent: (+m[id].spent || 0) + take, t: now }) : { gone: now };
       at['addm.' + id] = now; }); });
 }
 const ADDM0 = (() => { const none = { addm: {}, at: {} }; if (window.SHEET.mine === false) return none;
@@ -304,7 +305,9 @@ const applyGear = () => DDB_INV.map(i => { const id = String(i.id), r = GEAR[id]
 // don't leak back; one given away in full is out, a part given counts less). DATA.goneDefs (not saved: non-enumerable) lists the item definitions now fully gone, so derive()
 // drops their modifiers too (a lost or given Cloak of Protection stops protecting).
 // (and DATA.fxMods, not saved either: the modifiers of the item effects the player turned on, §11 itemFxMods, #627)
-const mergeAdded = () => { const inv = applyGear(); DATA.inventory = inv.concat(ADDED.map(a => Object.assign({}, a.inv, gifted(a.inv.id) ? { qty: giftLeft(a.inv.id, a.inv.qty) } : {})).filter(i => i.qty > 0 || !gifted(i.id)));
+// (an added item given away counts from its own count before the uses a sync took into it, a.spent: a use at the
+// table is play, not a removal, so it never lowers the gift itself; the uses then come off what is left)
+const mergeAdded = () => { const inv = applyGear(); DATA.inventory = inv.concat(ADDED.map(a => Object.assign({}, a.inv, gifted(a.inv.id) ? { qty: giftLeft(a.inv.id, a.inv.qty + (+a.spent || 0)) - (+a.spent || 0) } : {})).filter(i => i.qty > 0 || !gifted(i.id)));
   Object.defineProperty(DATA, 'fxMods', { value: itemFxMods(), enumerable: false, writable: true, configurable: true });
   Object.defineProperty(DATA, 'goneDefs', { value: DDB_INV.filter(i => !inv.some(x => x.id === i.id)).map(i => i.defId), enumerable: false, writable: true, configurable: true }); };
 mergeAdded();

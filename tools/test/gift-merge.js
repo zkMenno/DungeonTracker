@@ -131,6 +131,17 @@ withBrowser(async browser => {
     // Corwin declines: the row goes on the server; the next load gives them back
     await setG(p, () => { const g = JSON.parse(localStorage.getItem('gift-test')); g.list.out = []; localStorage.setItem('gift-test', JSON.stringify(g)); return giftsLoad(); });
     check('declined: the ropes are back', (await look(p)).rope === 4);
+    // a use in the app is play, not a removal: 5 added Silk Rope, 2 given (accepted) → 3; one used → 2, before and
+    // after a sync (addSpend takes the use into the entry), and the gift row stays at 2
+    await p.evaluate(() => { addSet({ 'add-silkrope0001': { inv: { id: 'add-silkrope0001', name: 'Silk Rope', filter: 'Other Gear', inPack: true, qty: 5, props: [], added: true }, had: 0, at: Date.now() } }); save(); addedChanged(); });
+    await setG(p, () => { const g = JSON.parse(localStorage.getItem('gift-test')); g.list.out = [{ id: 'gsilk000000001', campaign: '777', from: g.char, to: 'corwincharact01', fromName: 'Pip', ask: false, state: 'accepted', src: 'add-silkrope0001', qty: 2, left: 2, fromBase: 5, created: '2026-12-09 10:00:00.000Z', item: { name: 'Silk Rope' } }]; localStorage.setItem('gift-test', JSON.stringify(g)); return giftsLoad(); });
+    const silk = () => p.evaluate(() => ({ left: itemLeft('Silk Rope'), row: GIFTS_U.giftsLeft(GIFTS.out, ADDED.find(a => a.inv.id === 'add-silkrope0001').inv.qty + (+ADDED.find(a => a.inv.id === 'add-silkrope0001').spent || 0)).rows.gsilk000000001 }));
+    const s1 = await silk();
+    await p.evaluate(() => { S.spent = Object.assign({}, S.spent, { 'Silk Rope': 1 }); save(); });
+    const s2 = await silk();
+    await go(p, SYNCED([], 3));
+    const s3 = await silk();
+    check('5 added Silk Rope, 2 given: 3; one used in the app: 2, also after a sync; the gift row stays at 2', s1.left === 3 && s2.left === 2 && s3.left === 2 && s1.row === 2 && s3.row === 2, { s1, s2, s3 });
     await p.close();
   }
 
