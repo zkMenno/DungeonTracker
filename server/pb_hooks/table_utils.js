@@ -464,11 +464,14 @@ module.exports.campaignTable = campaignTable;
 // gets one here and loses it when its campaign changes; anything else is a member of none. (A verified character that
 // loses its proof to another account's newer one loses its seat in table.pb.js, before this runs.)
 // Called after every character save (table.pb.js), and by GET /api/tables as a repair. Code tables (phase 2b) are
-// left alone. Never throws: a failure here must not undo the save that triggered it.
+// left alone, except that every seat mirrors Hidden (memberships.hidden, #806). Never throws: a failure here must not undo the save that triggered it.
 module.exports.syncMembership = function syncMembership(ch) {
   try {
     const ver = ch.getBool("verified"), want = ver && ch.getString("campaign") ? ch.getString("campaign") : "";
     const mine = $app.findRecordsByFilter("memberships", "character = {:c} && table.kind = 'campaign'", "", 0, 0, { c: ch.id });
+    // every seat of a Hidden character is hidden too (#806): its row reads only for its player, the DM and the seated co-DM
+    const hid = ch.getString("visibility") === "hidden";
+    for (const s of $app.findRecordsByFilter("memberships", "character = {:c} && hidden != {:h}", "", 0, 0, { c: ch.id, h: hid })) { s.set("hidden", hid); $app.save(s); }
     let t = null;
     if (!ver && ch.getString("campaign") && mine.length) {
       // unverified: only a seat it already has at its own campaign's table stays
@@ -494,7 +497,7 @@ module.exports.syncMembership = function syncMembership(ch) {
     }
     if (!ver) return null;
     const m = new Record($app.findCollectionByNameOrId("memberships"));
-    m.set("table", t.id); m.set("character", ch.id); m.set("user", ch.getString("owner")); m.set("name", ch.getString("name"));
+    m.set("table", t.id); m.set("character", ch.id); m.set("user", ch.getString("owner")); m.set("name", ch.getString("name")); m.set("hidden", hid);
     try { $app.save(m); } catch (_) { /* added by a save running at the same moment */ }
     return m;
   } catch (err) { $app.logger().warn("membership sync failed", "character", ch.id, "error", String(err)); return null; }
@@ -533,6 +536,7 @@ module.exports.seat = function seat(t, ch, app) {
   if (app.countRecords("memberships", $dbx.hashExp({ table: t.id })) >= module.exports.TABLE_MAX) return false;
   const m = new Record(app.findCollectionByNameOrId("memberships"));
   m.set("table", t.id); m.set("character", ch.id); m.set("user", ch.getString("owner")); m.set("name", ch.getString("name"));
+  m.set("hidden", ch.getString("visibility") === "hidden");   // a Hidden character's seat is hidden from the other players (#806)
   try { app.save(m); return true; }
   catch (_) { try { app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: t.id, c: ch.id }); return true; } catch (_) { return false; } }   // seated by a save at the same moment, or not at all
 };
@@ -889,7 +893,7 @@ module.exports.STORE_SWEEP = [
   ...["roll-rl", "roll-tbl", "dm-rl", "join-rl", "turns-rl", "foes-rl", "prefs-rl", "save-rl", "land-rl", "board-rl", "board-pic",
     "board-link-make"].map(p => [p + ":", swList(SW_H)]),
   ["make-rl:", swList(24 * SW_H)], ["note-day:", swList(24 * SW_H)], ["su-mail:", swList(24 * SW_H)], ["mail-newday", swList(24 * SW_H)],
-  ...["blink", "blink-wait", "board-ask", "codm-rl", "journal-rl"].map(p => [p + ":", swList(15 * SW_M)]),   // the board's 10-minute ones
+  ...["blink", "blink-wait", "board-ask", "codm-rl", "journal-rl", "hide-rl"].map(p => [p + ":", swList(15 * SW_M)]),   // the board's 10-minute ones
   ["char-new:", swList(10 * SW_M)], ["ddb-rl:", swList(10 * SW_M)], ["note-rl:", swList(SW_M)], ["note-site", swList(SW_H)],
   ["mail-to:", swList(SW_H)], ["mail-new", swList(SW_H)],                    // mail_utils.js allowMail
   ["otp-try:", swPart(1, 15 * SW_M)], ["pw-try:", swPart(1, 15 * SW_M)],     // a code lives 10 minutes; password tries 15

@@ -19,13 +19,17 @@ __pycache__/
 
 # Saved D&D Beyond answers tools/test/web/recheck.py writes and removes while it runs
 tools/test/fixtures/ddb/90000009[1-3].json
+tools/test/fixtures/ddb/90000008[1-8].json
+tools/test/fixtures/ddb/90000004[6-9].json
 tools/test/fixtures/ddb/90000009[56].json
-tools/test/fixtures/ddb/900000086.json
+tools/test/fixtures/ddb/900000870.json
 
 # tools/test.sh timings and resume record (#364), and the --parallel run's copies of it (test-timings.tsv.sheetfail, #523)
 test-timings.tsv*
 tools/test/fixtures/ddb/90000005[1-5].json
 tools/test/fixtures/ddb/90000080[1-7].json
+# tools/test/web/e2e-hidden.js (#806 slice 4)
+tools/test/fixtures/ddb/90000005[6-8].json
 
 # optional private modules, checked out at build (#651, tools/modules.js)
 modules/*

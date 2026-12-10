@@ -70,7 +70,7 @@
     "phone3": "Paste the character’s link. Your sheet opens with every roll one tap away.",
     "phone4": "Add it to your home screen from the menu (☰ → Add to home screen) so it opens like an app, also offline.",
     "dmH": "See the party’s HP as the DM",
-    "dm1": "Each player adds their character to Dungeon Tracker, verifies it (a code pasted into the character’s notes on D&D Beyond) and shares it with the campaign: Campaign only or Public.",
+    "dm1": "Each player adds their character to Dungeon Tracker and verifies it (a code pasted into the character’s notes on D&D Beyond); it is then shared with the campaign (Campaign only) unless the player chose Private, and Public works too.",
     "dm2": "You open the DM screen and paste your D&D Beyond campaign link to become its DM. No campaign? Make a code table and give your players the code.",
     "dm3": "The DM screen’s Overview shows every shared character’s HP, temporary HP, AC and concentration, and it changes as your players track damage on their phones."
   },
@@ -101,7 +101,7 @@
     "rollsQ": "Can my party see my rolls?",
     "rollsA": "If you sit at a table: your campaign’s, or a code table for a group without a D&D Beyond campaign. Each roll can go to the whole table, to the DM only, or to you alone.",
     "sheetQ": "Can my party see my sheet?",
-    "sheetA": "Only if you want them to. Every character starts as Private; Campaign only shares it with verified players in your D&D Beyond campaign and its DM, and Public shares it with anyone who has the link. Others can look but never change anything.",
+    "sheetA": "Every character starts as Private. A verified character in a D&D Beyond campaign is shared Campaign only, with verified players in that campaign and its DM, unless you chose Private yourself. Public shares it with anyone who has the link, and Hidden only with you and the campaign’s DM. Others can look but never change anything.",
     "onlineQ": "Is it for online play, like Roll20 or Foundry?",
     "onlineA": "No, it’s built for playing in the same room. Rolls are shared live, so a group can use it over a voice call, but there is no video or chat.",
     "mapQ": "Is there a battle map?",

@@ -79,6 +79,7 @@
     "tipCharacters": "{day}: {n} added",
     "waysPassword": "Password",
     "sharePrivate": "Private",
+    "shareHidden": "Hidden",
     "shareParty": "Campaign only",
     "sharePublic": "Public"
   },
@@ -102,6 +103,7 @@
     "roleAdmin": "Admin",
     "roleModerator": "Moderator",
     "private": "private",
+    "hidden": "hidden",
     "party": "campaign only",
     "everyone": "shared with everyone",
     "password": "a password",

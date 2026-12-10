@@ -27,7 +27,7 @@ Object.assign(global, {
   cronAdd: (id, _when, fn) => { crons[id] = fn; }, arrayOf: () => [], DynamicModel: function () {},
   BadRequestError: Error, NotFoundError: Error, ForbiddenError: Error, TooManyRequestsError: Error, UnauthorizedError: Error, ApiError: Error,
 });
-for (const ev of ['onRecordAfterCreateSuccess', 'onRecordAfterUpdateSuccess', 'onRecordAfterDeleteSuccess', 'onRecordCreate', 'onRecordUpdate',
+for (const ev of ['onRecordAfterCreateSuccess', 'onRecordAfterUpdateSuccess', 'onRecordAfterDeleteSuccess', 'onRecordCreate', 'onRecordUpdate', 'onRecordUpdateExecute',
   'onRecordDelete', 'onRecordCreateRequest', 'onRecordUpdateRequest', 'onRecordDeleteRequest', 'onRecordAuthRequest', 'onRecordAuthWithPasswordRequest',
   'onRecordAuthWithOTPRequest', 'onRecordRequestOTPRequest', 'onRecordsListRequest', 'onRecordViewRequest', 'onRecordEnrich', 'onBootstrap',
   'onServe', 'onTerminate', 'onRealtimeSubscribeRequest', 'onRealtimeMessageSend', 'onMailerSend', 'onRecordValidate', 'onRecordAuthWithOAuth2Request',

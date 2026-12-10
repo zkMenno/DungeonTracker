@@ -3,6 +3,7 @@
 // pb_migrations/1764100000_board.js; checks: board_utils.js; map pictures: server/board_maps.go).
 //   • POST /api/board/open   {table}                    → {board}: the table's board (made the first time it's asked
 //       for), so a page can then read it and listen to boards/<id> live through the records API's own rules
+//       (the DM and co-DM also get acs and hidden: the Hidden seats' ids and names, #806, never on the board itself)
 //   • POST /api/board/move   {table, id, x, y, dash?, over?}   → {board}: one token moved (decision 3, Menno 18 Nov 23:13:
 //       anyone at the table moves any token; in a fight only the active token, within its speed, twice that with
 //       Dash, the DM anything anywhere; the DM's lock stops everyone else). A move clears the redo list.
@@ -53,9 +54,9 @@ routerAdd("POST", "/api/board/open", (e) => {
   // saved meanwhile is kept (this route's read above is outside one)
   if (rec && !B.J(rec, "doors")) $app.runInTransaction(tx => { const r = B.boardOf(tx, at.t.id, false); if (r && !B.J(r, "doors")) { B.doorsFill(tx, r); r.set("v", r.getInt("v") + 1); tx.save(r); } rec = r || rec; });
   const isDm = at.isDm;   // the DM or the co-DM (#292)
-  const out = Object.assign(B.fogOut(rec, isDm ? B.fightRec($app, at.t.id) : null, isDm), { role: at.role }, isDm ? { acs: B.seatAcs($app, at.t.id) } : {});
+  const out = Object.assign(B.fogOut(rec, isDm ? B.fightRec($app, at.t.id) : null, isDm), { role: at.role }, isDm ? { acs: B.seatAcs($app, at.t.id), hidden: B.hiddenSeats($app, at.t.id) } : {});
   if (at.spec && out.board) delete out.board.doors;   // a spectator sees no door marks (#770; its record reads: server/board_maps.go enrichBoard)
-  return e.json(200, out);   // the DM: and the enemies under fog (#338); role: #292; the seats' AC (#347)
+  return e.json(200, out);   // the DM: and the enemies under fog (#338); role: #292; the seats' AC (#347); Hidden seats, id and name (#806)
 }, $apis.requireAuth("users", "board_guests"));
 
 routerAdd("POST", "/api/board/move", (e) => {
@@ -170,7 +171,8 @@ routerAdd("POST", "/api/board/layout", (e) => {
     if (grid) rec.set("grid", grid);
     if (b.locked != null) rec.set("locked", b.locked === true);
     if (b.place != null || b.remove != null) {
-      const seated = tx.findRecordsByFilter("memberships", "table = {:t}", "", 0, 0, { t: T.id }).map(m => m.getString("character"));
+      // a Hidden character is never placed (#806, D9 A: no token, so no fog lifts around it); fail-closed on its sheet
+      const seated = tx.findRecordsByFilter("memberships", "table = {:t} && character.visibility != 'hidden'", "", 0, 0, { t: T.id }).map(m => m.getString("character"));
       let copies = [];
       try { const f = tx.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: T.id, me: T.getString("dm") }); copies = ((B.J(f, "data") || {}).copies || []).filter(c => c && c.vis !== "h").map(c => c.id); } catch (_) {}   // a Hidden copy (#263) can't go on the board
       // the enemies under fog (#338) are on the DM's board too: the DM may take one off or place over it, and the 60
@@ -178,18 +180,8 @@ routerAdd("POST", "/api/board/layout", (e) => {
       const hid = B.fogOf(fr).t, had = (B.J(rec, "tokens") || []).concat(hid.filter(x => !(B.J(rec, "tokens") || []).some(t => t.id === x.id)));
       if (fr && hid.length) fr.set("fogged", Object.assign(B.fogOf(fr), { t: [] }));   // all of them are in had now; fogStep sorts them again
       let tokens; try { tokens = bu.applyLayout(had, b, seated, copies, grid || oldGrid); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
-      // a spell area riding on a token taken off (an aura, Find Familiar's emanation) ends with its summons, as when an
-      // enemy is hidden (foesToBoard): it would otherwise float where the token was (#313, DTS-DATA-002)
-      const off = had.map(t => t.id).filter(id => !tokens.some(t => t.id === id));
-      const r = off.length ? require(`${__hooks}/board_fx.js`).onGone(B.J(rec, "fx") || [], tokens, off) : null;
-      if (r) { rec.set("fx", r.fx); tokens = r.tokens; }
-      // and its undo and redo entries and squares moved this turn go too (as in foesToBoard): placed again later, an
-      // Undo would otherwise jump it back to a square from before it was taken off (review of #313)
-      if (off.length) {
-        for (const f of ["undo", "redo"]) { const h = B.J(rec, f); if (Array.isArray(h)) rec.set(f, bu.histDrop(h, off)); }   // (group moves' members too, #347)
-        const turn = B.J(rec, "turn"); if (turn && turn.used && typeof turn.used === "object") { off.forEach(id => delete turn.used[id]); rec.set("turn", turn); }
-      }
-      rec.set("tokens", tokens);
+      // the tokens taken off, with the spell areas riding on them and their history (board_hooks.js offBoard)
+      B.offBoard(rec, tokens, had.map(t => t.id).filter(id => !tokens.some(t => t.id === id)));
     }
     // the maps as they'll be after this change: moving, scaling or hiding one moves its fog with it (#338)
     const ms = B.mapsIn(tx, rec.id);

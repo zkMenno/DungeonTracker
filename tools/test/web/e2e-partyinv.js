@@ -2,7 +2,7 @@
 // D16a, D17 and the e2e-partyinv acceptance check; engine §1 partyGear, §11 partyPanel / partyLoad). Real server, real
 // read rules: the Party view adds no route, it reads characters, play and /api/gifts/char/<id> as the account may.
 // Three players in Saltreach Crossing (the invented D&D Beyond fixtures Corwin Tidewell and Pip Mossbottom, and Odessa
-// Brightscale, written into the campaign here as D&D Beyond character 900000086), verified by the test superuser; Corwin's sheet Public, so outsiders can open it.
+// Brightscale, written into the campaign here as D&D Beyond character 900000870), verified by the test superuser; Corwin's sheet Public, so outsiders can open it.
 // Cards are told apart by character id: other tests on the same database (e2e-gifts) leave their own Corwin and Pip
 // verified in the campaign, and they show too.
 //   • A campaign member sees Character / Party: Pip on his own sheet and on Corwin's; Party lists all three, read-only,
@@ -18,7 +18,7 @@ const { chromium } = require('playwright'), { createHash } = require('crypto'), 
 const B = watch.B, { ok } = watch, R = String(Date.now()).slice(-6), CAMP = '900200001';
 const api = async (path, opt = {}) => { const r = await fetch(B + path, { ...opt, headers: { 'content-type': 'application/json', ...(opt.headers || {}) } });
   return { s: r.status, j: await r.json().catch(() => ({})) }; };
-const DAGGER = '1081762489', OID = 900000086;
+const DAGGER = '1081762489', OID = 900000870;
 // Odessa on "D&D Beyond": the 900000040 answer put in Saltreach Crossing (the campaign comes from D&D Beyond on every
 // check, so it is written here; removed at the end)
 const FIX = process.env.DDB_FIXTURES || path.join(__dirname, '..', 'fixtures', 'ddb'), OFILE = path.join(FIX, OID + '.json');
