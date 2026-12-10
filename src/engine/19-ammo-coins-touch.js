@@ -7,6 +7,7 @@
    and the mouse-hover descriptions (#hovertip).
    Uses: S, save, normalizeState, COINS, ARROW_N, arrowsLeft (§03), D, DATA (§02), SIG_W (§09), paintRes (§10).
    Coin amounts live in S.coins ({pp, gp, ep, sp, cp}); COINS rows are [key, name, value in copper].
+   #699 slice B: the coins in use (ui.coinUse) are this character's own list, following it through S.pref (§3).
    ============================================================================ */
 
 // ── Quiver ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -99,13 +100,14 @@ function holdPurse(top0){
   fix(); const vv = window.visualViewport; if (!vv) return;
   const on = () => requestAnimationFrame(fix); vv.addEventListener('resize', on); setTimeout(() => vv.removeEventListener('resize', on), 800);
 }
-// The coins this character's table uses (keys, in COINS order): ui.coinUse[character id] on this device, else gold,
+// The coins this character's table uses (keys, in COINS order): ui.coinUse (this character's ui; #699 slice B: it
+// follows the character to every device through S.pref, §3; it was a {character id: …} map on one device), else gold,
 // silver and copper. toggleCoinUse flips one (a held coin stays shown anyway) and repaints the purse.
-function coinUse(){ const v = ui.coinUse && ui.coinUse[DATA.id]; const ks = COINS.map(c => c[0]);
+function coinUse(){ const v = ui.coinUse; const ks = COINS.map(c => c[0]);
   return Array.isArray(v) ? v.filter(k => ks.includes(k)) : ['gp','sp','cp']; }
 function toggleCoinUse(k){
   if (!COINS.some(c => c[0] === k)) return; const now = coinUse(), next = now.includes(k) ? now.filter(x => x !== k) : now.concat(k);
-  ui.coinUse = Object.assign({}, ui.coinUse, { [DATA.id]: COINS.map(c => c[0]).filter(x => next.includes(x)) }); saveUi();
+  ui.coinUse = COINS.map(c => c[0]).filter(x => next.includes(x)); saveUi();
   const open = !!document.querySelector('#coinbox .coinuse[open]'); paintCoins(); if (open) { const d = document.querySelector('#coinbox .coinuse'); if (d) d.open = true; }
   const b = document.querySelector('#coinbox [data-act="coinuse"][data-c="'+k+'"]'); if (b) b.focus();
 }
