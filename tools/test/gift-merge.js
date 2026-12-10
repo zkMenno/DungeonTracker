@@ -15,7 +15,7 @@
 // Run: node tools/test/gift-merge.js (after node tools/build.js), or bash tools/verify.sh gift-merge.
 // Screenshots: $OUT/gift-merge-*.png (390 and 320 px, dark and light).
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, fixtureSheet, offlineExternal, serverUp, url, OUT, viaMenu, still } = require('./lib');
+const { check, withBrowser, fixtureSheet, offlineExternal, serverUp, url, OUT, viaMenu, still, covStart } = require('./lib');
 fs.mkdirSync(OUT, { recursive: true });
 const ARROWS = '900100006', CLOAK = '900100021', TOOLS = '900100008', ME = 'pipcharacter001', CORWIN = 'corwincharact01', BREE = 'breecharacter01';
 const base = { defId: null, attune: false, attuned: false, type: null, sub: null, inPack: false, isContainer: false, magic: false, rarity: null, bundle: 1, damage: null, dmgType: null, props: [],
@@ -64,7 +64,7 @@ withBrowser(async browser => {
     const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme }); await offlineExternal(ctx);
     await ctx.addInitScript(g => { if (!localStorage.getItem('gift-test')) localStorage.setItem('gift-test', JSON.stringify(g)); }, g);
     await ctx.addInitScript(stub);
-    const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.setDefaultTimeout(8000);
+    const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.setDefaultTimeout(8000); await covStart(p);
     await go(p, f); return p;
   };
   const go = async (p, f) => { await p.goto(url(f)); await p.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('#menubtn') && typeof GIFTS !== 'undefined');

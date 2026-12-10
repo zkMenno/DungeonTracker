@@ -15,7 +15,7 @@
 // Run: node tools/test/party-inv.js (after node tools/build.js), or bash tools/verify.sh party-inv.
 // Screenshots: $OUT/party-inv-*.png (320, 390 and 1280 px, dark and light).
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, fixtureSheet, offlineExternal, serverUp, url, OUT, still } = require('./lib');
+const { check, withBrowser, fixtureSheet, offlineExternal, serverUp, url, OUT, still, covStart } = require('./lib');
 fs.mkdirSync(OUT, { recursive: true });
 const CLOAK = '900100021', ME = 'pipcharacter001', CORWIN = 'corwincharact01', BREE = 'breecharacter01';
 const F = fixtureSheet('rogue-fighter', d => {
@@ -62,7 +62,7 @@ withBrowser(async browser => {
     const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme }); await offlineExternal(ctx);
     await ctx.addInitScript(w => { if (!localStorage.getItem('party-test')) localStorage.setItem('party-test', JSON.stringify(Object.assign({ char: 'pipcharacter001' }, w))); }, who);
     await ctx.addInitScript(stub, PARTY);
-    const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.setDefaultTimeout(8000);
+    const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.setDefaultTimeout(8000); await covStart(p);
     await p.goto(url(F)); await p.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('#menubtn') && typeof GIFTS !== 'undefined');
     await p.evaluate(() => giftsLoad()); await p.evaluate(() => showTab('gear')); await still(p); return p;
   };
@@ -97,7 +97,7 @@ withBrowser(async browser => {
     await p.click('.gearside [data-id="party"]'); await p.waitForFunction(() => /needs a connection/.test((document.querySelector('.partynote') || {}).textContent || ''));
     check('offline: Party says it needs a connection', !(await p.$('.partycard')));
     check('no page errors', !p.errs.length, p.errs);
-    await p.context().close();
+    { const c = p.context(); await p.close(); await c.close(); }
   }
   // ── A member on a party member's sheet (read-only) ──
   {
@@ -105,12 +105,12 @@ withBrowser(async browser => {
     check('a member on a party member\'s sheet: the switch shows too', await seg(p));
     await party(p); const cs = await cards(p);
     check('…and Party lists the campaign\'s gear', cs.length === 3, cs.map(c => c.name));
-    await p.context().close();
+    { const c = p.context(); await p.close(); await c.close(); }
   }
   // ── No switch for anyone else ──
   for (const [who, w] of [['an outsider, a spectator or a board tablet (no character of theirs in the campaign)', { mine: false, as: [] }], ['a signed-out visitor of a public sheet', { mine: false, none: true }]]) {
     const p = await phone(w);
     check('no Character / Party switch for ' + who, !(await seg(p)) && !(await p.$('.partycard')) && !(await p.evaluate(() => window.partyCalls.length)));
-    await p.context().close();
+    { const c = p.context(); await p.close(); await c.close(); }
   }
 });
