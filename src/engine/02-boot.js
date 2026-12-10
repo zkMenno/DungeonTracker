@@ -4,9 +4,9 @@
 // Defines: DATA, DATA_V, DATA_OLD, STORE_SFX, D, MODS, RES (every tracked resource: module ones, automatic counters, spell
 //   slots, free casts), SPELL, THEME, SKIN, WORD, FIRST_NAME, INITIALS, AVATAR, and helpers used everywhere: esc, sgn, $, ls,
 //   itemKey, ddbQty, itemCharges, slotsFor, keepAdded, ADD_MAX, ADD_ID, addPlain, addBody, addTime, addIdTime, addList, addClean, addRows,
-//   addSettle, addSpend, ADDM0, addedMoved, GEAR_FACTS, gearBit, keepGear, gearView, gearFlat, gearEff, GEAR, gearMoved, applyGear, mergeAdded, ddbImg, fillTpl, autoKey, spellBy,
+//   addSettle, addSpend, ADDM0, addedMoved, GEAR_FACTS, gearBit, keepGear, gearView, gearFlat, gearEff, GEAR, gearMoved, GIFTS, giftsClean, gifted, giftLeft, applyGear, mergeAdded, ddbImg, fillTpl, autoKey, spellBy,
 //   spellItem, itemSpellOn, spellReady, canRitual, bookRitual, spellStats, resBy, resFind, resWord, srcTag.
-// Uses: PACK (#pack), THEMES (#themes), compact(), derive(), activeModules(), ABIL, slug (§1),
+// Uses: PACK (#pack), THEMES (#themes), GIFTS_U (server/pb_hooks/gifts_utils.js, tools/build.js), compact(), derive(), activeModules(), ABIL, slug (§1),
 //   ftText() (§8b, a function declaration, so hoisted).
 // Order-sensitive: RES is filled here before §3 builds the play state from it; esc is defined near the end, so code
 //   above it that runs at load (the automatic counters) has its own escaper. ADDED is reassigned in §3 and §11.
@@ -99,6 +99,7 @@ function addBody(v, id){
   const b = { inv, had: n(v.had), at: n(v.at) };
   ['find', 'pick'].forEach(k => { if (typeof v[k] === 'string') b[k] = addPlain(v[k], 1); });
   if (v.entered === true) b.entered = true;
+  if (n(v.spent)) b.spent = n(v.spent);   // uses taken into its count at a sync (addSpend): a gift counts from before them (§2 mergeAdded)
   if (n(v.t)) b.t = n(v.t);
   return JSON.stringify(b).length <= 1500 ? b : null;
 }
@@ -130,6 +131,9 @@ function addClean(src){
     const b = addBody(v, id); if (b) live.push(b); });
   const ord = (a, b) => a.at - b.at || (a.inv.id < b.inv.id ? -1 : a.inv.id > b.inv.id ? 1 : 0);
   const out = {}; keepAdded(live.sort(ord).slice(0, ADD_MAX.live)).forEach(b => { out[b.inv.id] = b; });
+  // a gift received (add-g<gift id>, §11 giftsSettle) that is dropped (D&D Beyond lists it now) leaves a tombstone, so
+  // the next load of the gift rows doesn't add it again; its time is one after the entry's own, the same on every device
+  live.forEach(b => { const g = (b.t || b.at) + 1; if (/^add-g/.test(b.inv.id) && !out[b.inv.id] && g > cut) gone.push([b.inv.id, { gone: g }]); });
   gone.sort((a, b) => b[1].gone - a[1].gone || (a[0] < b[0] ? -1 : 1)).slice(0, ADD_MAX.gone).forEach(([id, v]) => { if (!out[id]) out[id] = v; });
   return out;
 }
@@ -207,7 +211,7 @@ function addSpend(m, spent, at){
       return; }
     rows.forEach(b => { if (left < 1) return;
       const id = b.inv.id, q = Math.max(1, Math.floor(+b.inv.qty) || 1), take = Math.min(q, left); left -= take;
-      m[id] = q > take ? Object.assign({}, m[id], { inv: Object.assign({}, m[id].inv, { qty: q - take }), t: now }) : { gone: now };
+      m[id] = q > take ? Object.assign({}, m[id], { inv: Object.assign({}, m[id].inv, { qty: q - take }), spent: (+m[id].spent || 0) + take, t: now }) : { gone: now };
       at['addm.' + id] = now; }); });
 }
 const ADDM0 = (() => { const none = { addm: {}, at: {} }; if (window.SHEET.mine === false) return none;
@@ -279,16 +283,31 @@ let GEAR = gearEff((() => { if (window.SHEET.mine === false) return null;
 const gearMoved = () => JSON.stringify(gearEff(S.gear)) !== JSON.stringify(GEAR);
 // do the play state's added items (S.addm) differ from ADDED, the list the inventory was built with?
 const addedMoved = () => JSON.stringify(addRows(S.addm)) !== JSON.stringify(ADDED);
-// D&D Beyond's items with the layer applied: fewer of a stack, equipped or not, attuned or not; an entry with all of it dropped is out
-// (it shows under Lost or left behind). Copies, so DDB_INV stays as D&D Beyond has it. (An entry D&D Beyond itself
-// lists with none, only unequipped here, stays.)
-const applyGear = () => DDB_INV.map(i => { const r = GEAR[String(i.id)]; if (!r) return i;
-  return Object.assign({}, i, { qty: (i.qty||0) - (r.lost||0), equipped: 'eq' in r ? r.eq : i.equipped, attuned: 'at' in r && i.attune ? !!r.at : i.attuned }); }).filter(i => !((GEAR[String(i.id)] || {}).lost && i.qty <= 0));
+// ── Gifts between party members (#801; spec: project doc claude/give-items-spec.md; server: gifts.pb.js) ──────
+// GIFTS: this character's gift rows as the server last gave them, {in, out, asks} (window.SHEET.gifts.list, which
+// web/sheet-boot.js fetches and keeps on the device; none for a public visitor, a private copy or a test sheet). The
+// giver's sheet takes what is left of each gift off the item it came from (giftLeft), counted by the server's own
+// giftsLeft (server/pb_hooks/gifts_utils.js, put in the engine as GIFTS_U by tools/build.js), so both agree. The
+// receiver's accepted gifts are ordinary added items (S.addm, add-g<gift id>; §11 giftsSettle). Replaced in §11.
+const giftsClean = l => { const ok = a => (Array.isArray(a) ? a : []).filter(r => r && typeof r === 'object' && typeof r.id === 'string' && typeof r.src === 'string');
+  l = l && typeof l === 'object' ? l : {}; return { in: ok(l.in), out: ok(l.out), asks: ok(l.asks) }; };
+let GIFTS = giftsClean(window.SHEET.gifts && window.SHEET.gifts.list);
+// was any of item src (an inventory id) given from here? giftLeft: what is left of it with nowQty of it, given or not
+const gifted = src => GIFTS.out.some(r => r.src === src);
+const giftLeft = (src, nowQty) => GIFTS_U.giftsLeft(GIFTS.out.filter(r => r.src === src), nowQty).left;
+// D&D Beyond's items with the layer applied: fewer of a stack (dropped, or given to a party member), equipped or not,
+// attuned or not; an entry with all of it dropped or given is out (it shows under Lost or left behind). Copies, so
+// DDB_INV stays as D&D Beyond has it. (An entry D&D Beyond itself lists with none, only unequipped here, stays.)
+const applyGear = () => DDB_INV.map(i => { const id = String(i.id), r = GEAR[id], g = gifted(id); if (!r && !g) return i;
+  return Object.assign({}, i, { qty: (g ? giftLeft(id, i.qty) : i.qty||0) - ((r && r.lost)||0), equipped: r && 'eq' in r ? r.eq : i.equipped, attuned: r && 'at' in r && i.attune ? !!r.at : i.attuned }); })
+  .filter(i => !(((GEAR[String(i.id)] || {}).lost || gifted(String(i.id))) && i.qty <= 0));
 // Rebuilds DATA.inventory = D&D Beyond's items (with the gear layer) + the ones added in the app (copies, so edits
-// don't leak back). DATA.goneDefs (not saved: non-enumerable) lists the item definitions now fully gone, so derive()
-// drops their modifiers too (a lost Cloak of Protection stops protecting).
+// don't leak back; one given away in full is out, a part given counts less). DATA.goneDefs (not saved: non-enumerable) lists the item definitions now fully gone, so derive()
+// drops their modifiers too (a lost or given Cloak of Protection stops protecting).
 // (and DATA.fxMods, not saved either: the modifiers of the item effects the player turned on, §11 itemFxMods, #627)
-const mergeAdded = () => { const inv = applyGear(); DATA.inventory = inv.concat(ADDED.map(a => Object.assign({}, a.inv)));
+// (an added item given away counts from its own count before the uses a sync took into it, a.spent: a use at the
+// table is play, not a removal, so it never lowers the gift itself; the uses then come off what is left)
+const mergeAdded = () => { const inv = applyGear(); DATA.inventory = inv.concat(ADDED.map(a => Object.assign({}, a.inv, gifted(a.inv.id) ? { qty: giftLeft(a.inv.id, a.inv.qty + (+a.spent || 0)) - (+a.spent || 0) } : {})).filter(i => i.qty > 0 || !gifted(i.id)));
   Object.defineProperty(DATA, 'fxMods', { value: itemFxMods(), enumerable: false, writable: true, configurable: true });
   Object.defineProperty(DATA, 'goneDefs', { value: DDB_INV.filter(i => !inv.some(x => x.id === i.id)).map(i => i.defId), enumerable: false, writable: true, configurable: true }); };
 mergeAdded();
