@@ -156,11 +156,14 @@ const prefMap = f => v => { if (!v || typeof v !== 'object' || Array.isArray(v))
 const prefWord = prefText(/^[a-z]{1,12}$/);
 // prefMap, but an emptied map stays {} (so taking the last entry out reaches S.pref; prefPull only copies what's there)
 const prefMapE = f => v => (v && typeof v === 'object' && !Array.isArray(v) ? prefMap(f)(v) || {} : undefined);
+// the emoji a player may pick for an item (#802, Gear tab Edit menu → Pick emoji): only these are kept (no free text)
+const GEAR_EMO = ['⚔️','🗡️','🪓','🏹','🛡️','🪄','🔮','📜','📖','🧪','⚗️','🫗','🍞','🍻','🎒','👝','💰','🪙','🔑','🗝️','🧰','🛠️','🔨','🕯️','🏮',
+  '🧭','🎵','🎻','🎲','💀','✨','🔥','❄️','⚡','🍄','🌿','🪶','👢','⛓️','🎁'];
 const PREF_UI = { rolling: prefText(/^(auto|throw|own)$/), askAdv: prefBool, rollSpeed: prefWord, othersDice: prefBool,
   growN: v => (Number.isInteger(v) && v >= 1 && v <= 10 ? v : undefined), qrSort: prefWord, skSort: prefWord,
   dice: prefKey, diceAuto: prefBool, dicePrompted: prefBool, diceBySkin: prefMap(prefKey), diceOrder: prefList, diceGroupOrder: prefList,
   secOrder: prefMap(prefList), wOrder: prefList, skOrder: prefList, spFav: prefList, cbFav: prefList, gearFav: prefList,
-  gearOrd: prefMapE(prefList), qrFav: prefList, qrOrder: prefList, favs: prefList };
+  gearOrd: prefMapE(prefList), gearEmo: prefMapE(v => (GEAR_EMO.includes(v) ? v : undefined)), qrFav: prefList, qrOrder: prefList, favs: prefList };
 const PREF_SPEC = Object.assign({}, PREF_UI, { skin: prefKey, theme: prefText(/^(light|dark|auto)$/), lookDice: prefMap(prefKey), asked: prefBool,
   snd: v => (v && typeof v === 'object' ? { on: v.on === true, vol: Number.isFinite(+v.vol) && v.vol !== null && v.vol !== '' ? Math.max(0, Math.min(100, Math.round(+v.vol))) : 50 } : undefined),
   // (only the shape here: §6 cdEntry checks each set in full when it's used, prefApply)
