@@ -7,7 +7,8 @@
 //	GET /api/account/dm-data                       → {journal, scenes, stickers, handouts, maps, …, npcs}: the signed-in account's
 //	                                                  own records (journal, scenes and stickers: dm = them; handouts: put up
 //	                                                  by them; maps: on boards of tables they run), each with its file names
-//	                                                  (and cards, #698: on the boards of tables they run, as maps)
+//	                                                  (and cards, #698: on the boards of tables they run, as maps;
+//	                                                  itemGifts, #801: given, received and asked-for items of its characters)
 //	GET /api/account/files/{col}/{id}/{name}       → one of those files, for the page to put into the file as a picture
 //
 // Only the account's own records; another account's, or none, is the same 404, so the answer doesn't say which exist.
@@ -130,6 +131,20 @@ func accountDmData(e *core.RequestEvent) error {
 		return e.InternalServerError("", err)
 	}
 	data["cards"] = rowsOf(cards)
+	// item gifts (#801): every row given to, given by or asked of one of this account's characters (in, out and asks),
+	// without by (the account that made the row: another player's, for a gift received). A deleted character takes its
+	// rows along (to and from cascade); what a receiver accepted lives on in their own play record.
+	gifts := []*core.Record{}
+	err = e.App.RecordQuery("item_gifts").
+		AndWhere(dbx.NewExp("[[to]] IN (SELECT [[id]] FROM {{characters}} WHERE [[owner]] = {:me}) OR [[from]] IN (SELECT [[id]] FROM {{characters}} WHERE [[owner]] = {:me})", dbx.Params{"me": me})).
+		OrderBy("created ASC").Limit(exportRowsMax).All(&gifts)
+	if err != nil {
+		return e.InternalServerError("", err)
+	}
+	data["itemGifts"] = rowsOf(gifts)
+	for _, g := range data["itemGifts"].([]map[string]any) {
+		delete(g, "by")
+	}
 	e.Response.Header().Set("Cache-Control", "private, no-store")
 	return e.JSON(http.StatusOK, data)
 }
