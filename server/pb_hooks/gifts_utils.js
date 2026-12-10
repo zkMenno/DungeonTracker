@@ -49,15 +49,19 @@ function checkTake(b) {
 }
 
 // The item src on a character: data (characters.data), state (play.state). → {inv, qty, lost, full} or null.
-//   qty: D&D Beyond's count (or an added item's own), what giftsLeft counts from and a gift's fromBase;
+//   qty: D&D Beyond's count (or an added item's own, before the uses a sync took into it), what giftsLeft counts from
+//   and a gift's fromBase;
 //   lost: dropped on the Gear tab since the last sync (S.gear "<id>:lost", kept only while its q still matches, as the
-//   engine's keepGear), not given to anyone but not there to give either; full: a container holding items (D8: not given).
+//   engine's keepGear), or an added item's uses taken in at a sync, not given to anyone but not there to give either; full: a container holding items (D8: not given).
 function itemOn(data, state, src) {
   data = data && typeof data === "object" ? data : {}; state = state && typeof state === "object" ? state : {};
   if (src.slice(0, 4) === "add-") {
     const m = state.addm && typeof state.addm === "object" && !Array.isArray(state.addm) ? state.addm[src] : null;
     if (!m || typeof m !== "object" || "gone" in m || !m.inv || typeof m.inv !== "object" || typeof m.inv.name !== "string" || !m.inv.name.trim()) return null;
-    return { inv: m.inv, qty: Math.max(1, Math.floor(+m.inv.qty) || 1), lost: 0, full: false };
+    // (uses at the table that a sync took into its count, m.spent, engine §2 addSpend: play, not a removal, so the count
+    // giftsLeft starts from is the one before them, as the sheet's mergeAdded does, and the uses are "lost": not there to give)
+    const spent = Math.min(999, Math.max(0, Math.floor(+m.spent) || 0));
+    return { inv: m.inv, qty: Math.max(1, Math.floor(+m.inv.qty) || 1) + spent, lost: spent, full: false };
   }
   const inv = Array.isArray(data.inventory) ? data.inventory : [];
   const i = inv.find(x => x && String(x.id) === src);
@@ -134,4 +138,16 @@ function overCap(app, filter, params, cap) {
   return recs.filter(r => r.getBool("ask") || left[r.id] > 0).length >= cap;
 }
 
-module.exports = { MAX, checkGive, checkTake, itemOn, giftItem, giftsLeft, side, sameCampaign, sheetOf, plainRow, leftOf, overCap };
+// Accepting a gift that is partly used up (giftsLeft gives it less than its qty, more than 0): the row keeps only what
+// is left, so the receiver never gets items the giver no longer has. The removal that cut it is then used up: each row
+// that saw it gets a fromBase that much lower (never below nowQty), so no other gift loses it again.
+// → {qty, bases: {row id: new fromBase}} for the caller to store; null when nothing changes.
+function shrinkTo(rows, id, nowQty) {
+  const now = Math.max(0, Math.floor(+nowQty) || 0), r = (rows || []).find(x => x && x.id === id), left = giftsLeft(rows, now).rows[id];
+  if (!r || !(left > 0) || left >= r.qty) return null;
+  const cut = r.qty - left, bases = {};
+  rows.forEach(x => { if (x && x.fromBase > now) bases[x.id] = Math.max(now, x.fromBase - cut); });
+  return { qty: left, bases };
+}
+
+module.exports = { MAX, checkGive, checkTake, itemOn, giftItem, giftsLeft, shrinkTo, side, sameCampaign, sheetOf, plainRow, leftOf, overCap };
