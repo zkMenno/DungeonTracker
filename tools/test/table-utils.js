@@ -146,8 +146,13 @@ check('the DM-only stub has who and kind, no label, no numbers', s.h === true &&
   check('…and every key still in use stays (an unknown prefix and the self-trimming mail-day too)', Object.keys(fresh).every(k => mem.has(k)), Object.keys(fresh).filter(k => !mem.has(k)));
   // every rate limit a hook counts with recent() or room() has a row, so a new limit can't be left out again
   const fs = require('fs'), dir = __dirname + '/../../server/pb_hooks/', used = new Set();
-  for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.js'))) for (const m of fs.readFileSync(dir + f, 'utf8').matchAll(/\b(?:recent|room)\((["`])([a-z-]+):/g)) used.add(m[2]);
-  const missed = [...used].filter(p => !u.STORE_SWEEP.some(r => r[0] === p + ':'));
+  // a key straight in the call (recent("prefix:…", room("note-site", …), or one built into a name first in the same file
+  // (const ip = "blink:" + …, all = "blink:all"; recent(ip, …): #778)
+  for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.js'))) { const src = fs.readFileSync(dir + f, 'utf8'), named = {};
+    for (const m of src.matchAll(/\b(\w+)\s*=\s*(["`])([a-z][a-z-]*)[:"`]/g)) named[m[1]] = m[3];
+    for (const m of src.matchAll(/\b(?:recent|room)\((?:(["`])([a-z][a-z-]*)[:"`]|(\w+)\s*,)/g)) { const p = m[2] || named[m[3]]; if (p) used.add(p); } }
+  check('…the guard sees keys built into a name first and keys with no colon (blink, note-site: #778)', used.has('blink') && used.has('note-site'), [...used]);
+  const missed = [...used].filter(p => !u.STORE_SWEEP.some(r => r[0] === p + ':' || r[0] === p));   // a key with no colon (note-site) has its row as is
   check('every limiter prefix in the hooks (' + used.size + ') has a clean-up row', used.size > 20 && !missed.length, missed); }
 
 // ── the DM's enemies on the account (foes_utils.js; DM tools phase 3) ──

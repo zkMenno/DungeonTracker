@@ -6,6 +6,8 @@
 //   3. A board opened signed out comes back to its whole address after sign-in: ?t= (board.html?t=…) and #place=…
 //      (the sheet's Place on board) used to be dropped (web/board.js).
 //   4. Help with a broken %-escape in its address (#%E0) used to throw a URIError (web/help.js).
+//   0. One list of sign-in providers (#783): web/sw-register.js SIGNIN_NAMES; no other page script names them as a
+//      string, and the server's log (record_hooks.go signInProvider) and staff counts (admin.pb.js) name the same ones.
 //   5. The page Google / Apple / Discord / Twitch send back to (/signed-in.html) used to stop looking for the sign-in after
 //      15 s, leaving only the storage event; it now looks again each time the tab is shown (web/signed-in.js).
 // Run: node tools/test/web/e2e-signinedges.js [server URL], or as part of bash tools/test.sh web. Default server:
@@ -20,6 +22,20 @@ setTimeout(() => { console.log('FAIL e2e-signinedges: still running after ' + LI
 let b = null;
 (async () => {
   const { ok } = watch;   // the shared set-up (#534)
+  { // 0. #783: one list (read from the source files; no server needed)
+    const fs = require('fs'), path = require('path'), R = f => fs.readFileSync(path.join(__dirname, '../../..', f), 'utf8');
+    const m = R('web/sw-register.js').match(/window\.SIGNIN_NAMES = \{([^}]*)\}/), list = m ? [...m[1].matchAll(/(\w+): '([^']+)'/g)].map(x => [x[1], x[2]]) : [];
+    ok('#783: web/sw-register.js holds the sign-in list', list.length >= 4, list);
+    const quoted = new RegExp("['\"](" + list.map(x => x[1]).join('|') + ")['\"]");
+    const again = fs.readdirSync(path.join(__dirname, '../../../web')).filter(f => /\.js$/.test(f) && f !== 'sw-register.js' && !/\.min\.js$|umd/.test(f))
+      .flatMap(f => R('web/' + f).split('\n').map((l, i) => [f + ':' + (i + 1), l.replace(/\/\/.*$/, '')]).filter(([, l]) => list.length && quoted.test(l)).map(([w]) => w));
+    ok('#783: …and no other page script lists a provider\'s name again', !again.length, again);
+    const goCase = (R('server/record_hooks.go').match(/func signInProvider[\s\S]*?case ([^:]+):/) || [])[1] || '';
+    const goKeys = [...goCase.matchAll(/"(\w+)"/g)].map(x => x[1]).sort(), counted = [...R('server/pb_hooks/admin.pb.js').matchAll(/social\("(\w+)"\)/g)].map(x => x[1]).sort();
+    const keys = list.map(x => x[0]).sort();
+    ok('#783: …the sign-in log (record_hooks.go) names the same providers', JSON.stringify(goKeys) === JSON.stringify(keys), { goKeys, keys });
+    ok('#783: …and so do the staff counts (admin.pb.js)', JSON.stringify(counted) === JSON.stringify(keys), { counted, keys });
+  }
   const su = (await (await fetch(B + '/api/collections/_superusers/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ identity: 'admin@example.test', password: 'TestPass-12345' }) })).json()).token;
   const api = async (method, path, body) => { const r = await fetch(B + path, { method, headers: { 'content-type': 'application/json', Authorization: su },

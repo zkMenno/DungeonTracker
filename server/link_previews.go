@@ -22,6 +22,8 @@
 // sheets get the "sheet" row, exactly as before for a visitor: nothing about them is told.
 //
 // Addresses in the tags are absolute and use the address the page was asked for (staging previews point at staging).
+// Each filled-in page carries a weak ETag of what it shows, so a repeat fetch of an unchanged page is a 304 with no body
+// (#779: chat apps and returning visitors fetch these pages often; Cache-Control stays no-cache).
 //
 //	GET    /api/admin/previews          staff: every page's settings, plus what the build wrote (the fallbacks)
 //	POST   /api/admin/previews/{page}   staff, multipart: title, description, alt, and either a file "image" (JPEG or
@@ -41,6 +43,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"html"
 	"image"
 	"image/color"
@@ -449,6 +452,12 @@ func servePreviewPage(e *core.RequestEvent, public fs.FS, name string) bool {
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-cache")
 	h.Add("Vary", "Accept-Encoding")
+	tag := pageETag(raw)
+	h.Set("ETag", tag)
+	if tagMatches(e.Request.Header.Get("If-None-Match"), tag) { // unchanged since this visitor's copy (#779): no body
+		e.Response.WriteHeader(http.StatusNotModified)
+		return true
+	}
 	body := raw
 	if acceptsGzip(e.Request.Header.Get("Accept-Encoding")) {
 		h.Set("Content-Encoding", "gzip")
@@ -460,6 +469,28 @@ func servePreviewPage(e *core.RequestEvent, public fs.FS, name string) bool {
 		_, _ = e.Response.Write(body)
 	}
 	return true
+}
+
+// pageETag: a weak ETag of the page as rendered (#779), the same for its gzip and plain copies (hence weak). It
+// changes with anything the page shows: a setting saved or reset, a public sheet's own fields, a new build.
+func pageETag(raw []byte) string {
+	f := fnv.New64a()
+	_, _ = f.Write(raw)
+	return fmt.Sprintf(`W/"%x"`, f.Sum64())
+}
+
+// tagMatches: If-None-Match (a list, "*", tags with or without W/) holds tag, compared weakly as RFC 9110 says.
+func tagMatches(inm, tag string) bool {
+	if inm == "" {
+		return false
+	}
+	bare := strings.TrimPrefix(tag, "W/")
+	for _, t := range strings.Split(inm, ",") {
+		if t = strings.TrimSpace(t); t == "*" || strings.TrimPrefix(t, "W/") == bare {
+			return true
+		}
+	}
+	return false
 }
 
 // acceptsGzip: the Accept-Encoding header takes gzip (not "gzip;q=0"), as acceptsBrotli in pocketbase-main.go
