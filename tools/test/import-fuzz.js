@@ -6,13 +6,13 @@
 // Fixtures: the invented answers in tools/test/fixtures/ddb (900000001–3) and fixtures/raw (sage-trio = AppTester-03's
 // shape, thistledown = AppTester-04's). Paths in lists are tried on their first entry ("inventory.0.definition.weight").
 // Every case is named "fixture path variant" and can be replayed alone:
-//   IF_FIX=<fixture> IF_PATH=<path> IF_VAR=<variant> node tools/test/polish/import-fuzz.js
+//   IF_FIX=<fixture> IF_PATH=<path> IF_VAR=<variant> node tools/test/import-fuzz.js
 // IF_MAX=<n> paths per fixture (default 600, picked evenly, always the same); IF_RENDER=<n> sheets drawn (default 24).
 // Then the cases that changed the most numbers are drawn as sheets: every tab, no page errors, no "NaN", no "undefined".
-// Run: node tools/test/polish/import-fuzz.js (after node tools/build.js), or bash tools/test/polish.sh.
+// Run: node tools/test/import-fuzz.js (after node tools/build.js); in bash tools/test.sh sheets (#792).
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, OUT, DIST, url } = require('../lib');
-const FIXDIR = path.join(__dirname, '..', 'fixtures');
+const { check, withBrowser, openSheet, OUT, DIST, url } = require('./lib');
+const FIXDIR = path.join(__dirname, 'fixtures');
 const FIXES = { '900000001': 'ddb/900000001.json', '900000002': 'ddb/900000002.json', '900000003': 'ddb/900000003.json',
   'sage-trio': 'raw/sage-trio.json', 'thistledown': 'raw/thistledown.json' };
 const VARIANTS = ['missing', 'null', 'text', 'number', 'object', 'emptyList', 'hugeList', 'unicode'];
@@ -100,7 +100,8 @@ withBrowser(async browser => {
   for (const c of pickN) {
     const f = sheetFile(mutate(raw[c.fix], c.path, c.v), label(c));
     const ctx = await browser.newContext({ viewport: { width: 390, height: 900 } });
-    await ctx.route(/^https?:\/\//, r => /three\.min\.js$/.test(r.request().url()) ? r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(__dirname, '..', '..', '..', 'web', 'three.min.js')) }) : r.abort());
+    // offline but for three.js, and never our own file server (blocking it too failed the first drawn sheet, #792)
+    await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => /three\.min\.js$/.test(r.request().url()) ? r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'three.min.js')) }) : r.abort());
     const pg = await ctx.newPage(), errs = [];
     pg.on('pageerror', e => errs.push(e.message));
     await pg.goto(url(f)); await pg.waitForTimeout(600);

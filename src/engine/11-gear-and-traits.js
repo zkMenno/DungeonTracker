@@ -148,11 +148,51 @@ const attuneCount = () => DATA.inventory.filter(i => i.attune && i.attuned).leng
 // Or uses often") ──
 // "☆ Pin" in an item's tooltip pins it (ui.gearFav: item keys, this device, like the spells' and combos' favourites;
 // in the tooltip, not on the row, so the rows keep their buttons beside short names, gear-drop.js). The first
-// item card, Custom items (25 Nov), lists the player's custom items and homebrew items (a DM's gift, hb §1); Favourites
+// item card, Key items (Custom items 25 Nov to 10 Dec, #803), lists custom, homebrew and charged items; Favourites
 // lists the pinned ones; each still in its own card too. Custom and homebrew names show in the gift colour (.iname.gift).
 const gearKey = i => (i.added ? 'a' : 'd') + String(i.id);
 const gearIsFav = i => (ui.gearFav || []).includes(gearKey(i));
 const gearGift = i => !!(i.custom || i.hb);
+// ── Key items (#803, Menno 9 Dec: "items with usages … should also come up to the top … custom items section can be
+// renamed Key items … you can add or remove as the user wants, but by default these types of items should be there") ──
+// In by default: custom and homebrew items and every item with uses (itemHasUses). The player's own changes are two
+// lists in ui.gearOrd ('key+' added, 'key-' taken out; per character through S.pref, §3, last write wins like the
+// orders), written first in the map (inside prefMap's 60-key cap) and pruned to items still on the sheet. A shared
+// sheet shows the defaults only (its ui isn't the owner's).
+// (uses: charges, like a ring's or a wand's; not a stack of potions or scrolls, which are counted, not charged)
+const itemHasUses = i => !/^(Potion|Scroll)$/.test(i.filter || '') && !/^(Potion|Scroll|Spell Scroll)\b/.test(i.name || '')
+  && (!!(i.uses && +i.uses.max >= 1) || RES.some(r => r.key === 'i_' + slug(i.name)));
+const keyDef = i => gearGift(i) || itemHasUses(i);
+const keyList = n => (VIEW ? [] : ((ui.gearOrd || {})[n] || []));
+const gearIsKey = i => { const k = gearKey(i); return !keyList('key-').includes(k) && (keyList('key+').includes(k) || keyDef(i)); };
+function toggleGearKey(k){
+  const i = DATA.inventory.find(x => gearKey(x) === k); if (!i || VIEW) return;
+  const live = new Set(DATA.inventory.map(gearKey)), on = gearIsKey(i);
+  const add = keyList('key+').filter(x => x !== k && live.has(x)), out = keyList('key-').filter(x => x !== k && live.has(x));
+  if (on && keyDef(i)) out.push(k); else if (!on && !keyDef(i)) add.push(k);
+  const o = Object.assign({}, ui.gearOrd); delete o['key+']; delete o['key-'];
+  ui.gearOrd = Object.assign(add.length ? {'key+': add} : {}, out.length ? {'key-': out} : {}, o); saveUi();
+  gearToast(on ? '{{plain:gear.menu.keyOut name='+i.name+'}}' : '{{plain:gear.menu.keyIn name='+i.name+'}}');
+  gearRepaint(k);
+}
+// ── An emoji per item (#802, Menno 9 Dec: "add an emoji to items so you can find them more easily"): from its kind;
+// mostly ones the page draws with its own icons (src/icons.json), so the rows look alike ──
+const ITEM_EMO = [[/^(potion|elixir|philter)\b|\bpotion\b/i, '🧪'], [/\bring\b/i, '💍'], [/\b(wand|rod|staff)\b/i, '🪄'],
+  [/\bscroll\b/i, '📜'], [/\b(arrows?|bolts?|bullets?|needles?)\b/i, '🏹'], [/\b(rations?|bread|cheese|meat|food)\b/i, '🍞'],
+  [/\bwaterskin|flask|bottle|vial|jug\b/i, '🫗'], [/\b(lute|flute|drum|horn|lyre|bagpipes|viol|shawm|dulcimer|instrument)\b/i, '🎵'],
+  [/\b(dice set|playing card|dragonchess|three-dragon|gaming set)/i, '🎲'], [/\b(torch|candle|lamp|lantern)\b/i, '🕯️'],
+  [/\b(book|tome|manual|spellbook|journal)\b/i, '📖'], [/\b(gem|diamond|ruby|pearl|jewel|emerald|sapphire)\b/i, '🔷'],
+  [/\bchains?\b/i, '⛓️'], [/\brope\b/i, '🪢'], [/\b(tools|kit|supplies|utensils)\b/i, '🧰']];
+function itemEmo(i){
+  const n = String(i.name || ''), t = (i.filter || '') + ' ' + (i.type || '');
+  if (/Potion/.test(t)) return '🧪'; if (/\bRing\b/.test(t)) return '💍'; if (/\b(Wand|Rod|Staff)\b/.test(t)) return '🪄'; if (/Scroll/.test(t)) return '📜';
+  if (i.isContainer) return /\bquiver\b/i.test(n) ? '🏹' : '🎒';
+  if (i.filter === 'Weapon') return /\b(bow|crossbow|sling|dart|blowgun)\b/i.test(n) ? '🏹' : '⚔️';
+  if (i.filter === 'Armor') return '🛡️';
+  const m = ITEM_EMO.find(([re]) => re.test(n)); if (m) return m[1];
+  if (/\b(clothes|robes?|boots|gloves|hat|vestments|costume)\b/i.test(n) && !i.magic) return '👕';
+  return i.magic || /Wondrous/i.test(t) ? '✨' : '📦';
+}
 // ── Your own order (#622, Menno 2 Dec: "let me long press and drag the order of items in backpack and inventory",
 // "Click and drag on desktop", a grip on the left of each row, and "If I click favorite on an item … it should
 // automatically move up") ──
@@ -187,16 +227,81 @@ function gearReorder(order, list){
 }
 document.addEventListener('keydown', e => {
   const g = e.target.closest && e.target.closest('.ghandle'); if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
-  const list = g.closest('[data-gl]'), keys = list ? [...list.children].filter(r => r.matches('.item.gr, .dgr') && !r.hidden).map(r => r.dataset.gk) : [];
-  const k = g.dataset.gmove, i = keys.indexOf(k), j = i + (e.key === 'ArrowUp' ? -1 : 1); e.preventDefault();
-  if (i < 0 || j < 0 || j >= keys.length) return;
-  [keys[i], keys[j]] = [keys[j], keys[i]]; const n = list.dataset.gl; gearReorder(keys, list);
+  const list = g.closest('[data-gl]'), k = g.dataset.gmove; e.preventDefault();
+  const n = list && list.dataset.gl; if (!gearMove(g.closest('[data-gk]'), e.key === 'ArrowUp' ? -1 : 1)) return;
   const back = [...document.querySelectorAll('[data-gl="'+CSS.escape(n)+'"] [data-gmove]')].find(b => b.dataset.gmove === k); if (back) back.focus({ preventScroll: true });
 });
 function toggleGearFav(k){ const f = (ui.gearFav || []).slice(), x = f.indexOf(k); if (x < 0) f.push(k); else f.splice(x, 1); ui.gearFav = f; saveUi();
   // (the tooltip closes: the item has moved into or out of the first card, which the repaint shows)
   closeTip('now'); const y = window.scrollY; render(); window.scrollTo(0, y); }
+// ── One Edit button per item (#800, Menno 9 Dec: "instead of all the items having all the buttons. Let's just make an
+// edit button to drop, attune, unattune, unequip, etc" … "Also reorder in this menu") ──
+// The row keeps its kind's one-tap action (🎲 Roll, Eat one…) and Edit, last on the right. Edit opens a small menu
+// (role menu, in the row, hidden until opened; one open at a time; any repaint closes it): Equip / Unequip, Attune /
+// End attunement (also the small link after the attuned chip, #799), Key items, Pin, Move up / Move down (the list the
+// row is in, like the grip's arrow keys, #681), Drop last. Not on a shared sheet.
+let gmSeq = 0;
+const gearEdit = i => { const id = 'gm' + (++gmSeq);
+  return '<button type="button" class="btn small gedit" data-act="gearmenu" data-gk="'+esc(gearKey(i))+'" aria-haspopup="menu" aria-expanded="false" aria-controls="'+id+'" aria-label="{{attr:gear.menu.editName name='+esc(i.name)+'}}">{{gear.menu.edit}}</button>'; };
+function gearMenu(i, g){
+  const k = esc(gearKey(i)), mi = (act, txt, more) => '<button type="button" role="menuitem" class="gmi" data-act="'+act+'"'+(more || '')+'>'+txt+'</button>';
+  const fix = h => h ? h.replace(/class="btn small (gat|geq|gdrop)"/, 'role="menuitem" class="gmi $1"') : '';
+  return '<div class="gmenu" id="gm'+gmSeq+'" role="menu" hidden>' + fix(g.eq) + fix(g.at)
+    + mi('gearkey', gearIsKey(i) ? '{{gear.menu.keyRemove}}' : '{{gear.menu.keyAdd}}', ' data-k="'+k+'"')
+    + mi('gearfav', gearIsFav(i) ? '{{gear.menu.unpin}}' : '{{gear.menu.pin}}', ' data-k="'+k+'"')
+    + mi('gearmove', '{{gear.menu.moveUp}}', ' data-k="'+k+'" data-dir="-1"') + mi('gearmove', '{{gear.menu.moveDown}}', ' data-k="'+k+'" data-dir="1"')
+    + fix(g.drop) + '</div>';
+}
+// the open menu's Edit button, or null
+const gmBtn = () => document.querySelector('.gedit[aria-expanded="true"]');
+function gearMenuClose(back){ const b = gmBtn(); if (!b) return; b.setAttribute('aria-expanded', 'false'); const m = document.getElementById(b.getAttribute('aria-controls')); if (m) m.hidden = true; if (back) b.focus({ preventScroll: true }); }
+function gearMenuOpen(b){
+  const was = gmBtn() === b; gearMenuClose(); if (was) return;
+  const m = document.getElementById(b.getAttribute('aria-controls')); if (!m) return;
+  // Move up / Move down: off at the ends of the list the row is in (and in a list without an order)
+  const row = b.closest('.item.gr'), list = row && row.closest('[data-gl]'), rows = list ? [...list.children].filter(r => r.matches('.item.gr') && !r.hidden) : [], at = rows.indexOf(row);
+  m.querySelectorAll('[data-act="gearmove"]').forEach(x => { x.hidden = !list || rows.length < 2; x.disabled = at < 0 || (x.dataset.dir === '-1' ? at === 0 : at === rows.length - 1); });
+  b.setAttribute('aria-expanded', 'true'); m.hidden = false;
+  // (inside the screen: opens upward when there's no room under it)
+  m.classList.toggle('up', b.getBoundingClientRect().bottom + m.offsetHeight + 12 > window.innerHeight && b.getBoundingClientRect().top > m.offsetHeight + 12);
+  // (from the keyboard, focus goes to the first entry; a tap leaves it on Edit, so no focus ring shows on a phone)
+  const f = m.querySelector('.gmi:not(:disabled):not([hidden])'); if (f && !gmTap) f.focus({ preventScroll: true });
+}
+let gmTap = false;
+document.addEventListener('pointerdown', e => { gmTap = !!(e.target.closest && e.target.closest('.gedit')); }, true);
+document.addEventListener('keydown', () => { gmTap = false; }, true);
+// move a row one place in its list (the menu and the grip's arrow keys)
+function gearMove(row, dir){
+  const list = row && row.closest('[data-gl]'); if (!list) return;
+  const keys = [...list.children].filter(r => r.matches('.item.gr, .dgr') && !r.hidden).map(r => r.dataset.gk), k = row.dataset.gk, i = keys.indexOf(k), j = i + dir;
+  if (i < 0 || j < 0 || j >= keys.length) return false;
+  [keys[i], keys[j]] = [keys[j], keys[i]]; gearReorder(keys, list); return true;
+}
+// after a menu action: the tab drawn again where it was, focus on the same row's Edit (in list gl when given)
+function gearRepaint(k, gl){
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+  const pick = [...document.querySelectorAll('.gedit')].filter(b => b.dataset.gk === k), b = pick.find(x => (x.closest('[data-gl]') || {}).dataset?.gl === gl) || pick[0];
+  if (b) b.focus({ preventScroll: true });
+}
+// (a menu entry repaints the tab, so its button is gone: focus goes to the same row's Edit, in the same list, once the
+// action is done; a confirm box keeps its own focus)
+document.addEventListener('click', e => { const x = e.target.closest && e.target.closest('.gmenu .gmi'); if (!x) return;
+  const row = x.closest('.item.gr'), k = row && row.dataset.gk, gl = ((row && row.closest('[data-gl]')) || {dataset: {}}).dataset.gl;
+  // (after a confirm box (Attune, End attunement): once it has closed)
+  const back = (n = 0) => { if (document.querySelector('.modal')) return n < 300 && setTimeout(() => back(n + 1), 200); const a = document.activeElement; if (a && a !== document.body && a.offsetParent !== null) return;
+    const b = [...document.querySelectorAll('.gedit')].filter(y => y.dataset.gk === k); const t = b.find(y => (y.closest('[data-gl]') || {dataset: {}}).dataset.gl === gl) || b[0]; if (t) t.focus({ preventScroll: true }); }; setTimeout(back, 0); }, true);
+document.addEventListener('pointerdown', e => { if (gmBtn() && !(e.target.closest && e.target.closest('.gmenu:not([hidden]), .gedit[aria-expanded="true"]'))) gearMenuClose(); }, true);
+document.addEventListener('keydown', e => {
+  const b = gmBtn(); if (!b) return; const m = document.getElementById(b.getAttribute('aria-controls'));
+  if (e.key === 'Escape') { gearMenuClose(true); e.preventDefault(); e.stopPropagation(); return; }
+  if (e.key === 'Tab') return gearMenuClose();
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && m && (m.contains(document.activeElement) || document.activeElement === b)) {
+    const its = [...m.querySelectorAll('.gmi')].filter(x => !x.disabled && !x.hidden), n = its.indexOf(document.activeElement);
+    its[(n + (e.key === 'ArrowDown' ? 1 : its.length - 1)) % its.length].focus(); e.preventDefault();
+  }
+}, true);
 function gearPanel(){
+  gmSeq = 0;
   const inv = DATA.inventory;
   const weaponsArmor = inv.filter(i => !i.inPack && (i.filter==='Weapon' || i.filter==='Armor'));
   const weapons = weaponsArmor.filter(i => i.filter==='Weapon'), armour = weaponsArmor.filter(i => i.filter==='Armor');
@@ -204,9 +309,9 @@ function gearPanel(){
   const pack = inv.filter(i => i.inPack);
   const other = inv.filter(i => !i.inPack && !weaponsArmor.includes(i) && !ammo.includes(i));
   const shown = new Set();
-  // the first card, Custom items: the custom and homebrew items (Menno, 25 Nov: "they should also be in a special
-  // Custom Item section"); then Favourites: the pinned items, in pinning order (a pinned gift shows in both)
-  const favKeys = ui.gearFav || [], gifts = inv.filter(gearGift), favs = inv.filter(gearIsFav).sort((a, b) => favKeys.indexOf(gearKey(a)) - favKeys.indexOf(gearKey(b)));
+  // the first card, Key items (#803; Custom items until 10 Dec): the custom and homebrew items, items with uses and
+  // the player's own picks (gearIsKey); then Favourites: the pinned items, in pinning order (a pinned gift shows in both)
+  const favKeys = ui.gearFav || [], gifts = inv.filter(gearIsKey), favs = inv.filter(gearIsFav).sort((a, b) => favKeys.indexOf(gearKey(a)) - favKeys.indexOf(gearKey(b)));
   // One gear row (Menno, 8 Nov: "feels off and messy with all the buttons directly after the item names"): on the
   // left the name (tap it for the item's description) with its count and badges, its "what it does" text, and on a
   // magic item that needs it Attune / End attunement on its own line under the name; on the right the row's buttons,
@@ -232,16 +337,16 @@ function gearPanel(){
     // (Menno, 9 Dec: the chips don't take a line of their own) Attune / End attunement is a small link right after the
     // chips; without it, the chips sit in front of the folded "what it does" line when there is one
     const at = g.at ? g.at.replace('class="btn small gat"', 'class="gat atlink"') : '', fold = !!(u || blurb), chipsIn = fold && !at && chips;
-    const acts = g.drop + (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
-      + (live ? useBtn(un) : '') + g.eq;
-    return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'" data-gk="'+gearKey(i)+'"><span class="n"><span class="gtl">'+gearGrip(i)+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+esc(i.qty)+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+esc(itemUsesLeft(i))+' max='+esc(i.uses.max)+'}}</span>':'')+'</span>'
+    const acts = (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
+      + (live ? useBtn(un) : '') + (VIEW || i.added ? '' : gearEdit(i));
+    return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'" data-gk="'+gearKey(i)+'"><span class="n"><span class="gtl">'+gearGrip(i)+'<span class="iemo" aria-hidden="true">'+itemEmo(i)+'</span>'+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+esc(i.qty)+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+esc(itemUsesLeft(i))+' max='+esc(i.uses.max)+'}}</span>':'')+'</span>'
     // the row's chips on their own line under the name (Menno, 2 Dec, H11-7: so the buttons fit beside the name)
     + (chips && !chipsIn && !at ? '<span class="chipline">' + chips + '</span>' : '')
     + (i.added ? '<span class="addline"><span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
     + '</span>'
     + (at ? '<span class="atline chipline">'+chips+at+'</span>' : '')   // (the full row's width, so the link fits beside its chip)
     + (acts ? '<span class="gearctl">'+acts+'</span>' : '')
-    + (i.added ? addedCtl(i) : '')
+    + (i.added ? addedCtl(i, VIEW ? '' : gearEdit(i)) : '') + (VIEW ? '' : gearMenu(i, g))
     // (its own line under the name and the buttons, so a short name keeps its buttons beside it; app.css "gear rows")
     + (u ? useFold(un, u.text, chipsIn ? chips : '') : blurb ? useFold('i' + gearKey(i), blurb, chipsIn ? chips : '') : '')
     + (i.added ? '' : fxFold(i))+'</div>';   // (its effects, #627; not on items added in this app: no D&D Beyond id)
@@ -277,9 +382,9 @@ function gearPanel(){
   let packHtml = cards.length ? '' : extra;
   for (let b; (b = boxes.find(x => !done.has(x))); ) packHtml += boxRow(b, 1);
   packHtml += pack.filter(i => !i.isContainer && !done.has(i) && !loose.includes(i)).map(row).join('');
-  // carrying first by default, Custom items right under New gear (Menno, 2 Dec, H11-3; first since 25 Nov before that);
+  // carrying first by default, Key items right under New gear (Menno, 2 Dec, H11-3; first since 25 Nov before that);
   // like every titled card they can be moved with ↕ Sections → Reorder
-  const giftCard = (gifts.length ? '<section class="card gearfavs gearcustom"><h2><span class="emo" aria-hidden="true">✨</span>{{gear.panel.customItems}}</h2><div class="items" data-gl="c">'+gearSort(gifts, 'c').map(row).join('')+'</div></section>' : '');
+  const giftCard = (gifts.length ? '<section class="card gearfavs gearcustom"><h2><span class="emo" aria-hidden="true">🔑</span>{{gear.panel.keyItems}}</h2><div class="items" data-gl="c">'+gearSort(gifts, 'c').map(row).join('')+'</div></section>' : '');
   return '<section class="card carrycard"><h2><span class="emo" aria-hidden="true">⚖️</span>{{gear.panel.carryingCapacity}}</h2>'+carryHTML()+'</section>'
     + '<section class="card" id="coinbox"></section>'
     + (CAN_ADD() ? '<section class="card addcard"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🛒</span>{{gear.panel.newGear}}</h2><span class="addbtns"><button class="btn" data-act="foundloot">{{gear.panel.foundSomething}}</button><button class="btn primary" data-act="additem">{{gear.panel.addItem}}</button></span></div>'
@@ -370,9 +475,10 @@ function itemArtOf(n, big){
 }
 // An item's D&D Beyond description as one plain line for its folded row text (H11-7): marks and headings dropped
 // (a weapon or armour starts with its facts, as its tooltip does; D&D Beyond's "Proficiency with a Dagger allows you…"
-// boilerplate is left out: it says nothing about the item)
+// boilerplate is left out: it says nothing about the item); feet and pounds become metres and kilograms, as in its
+// tooltip (ftText §8b; #792: "a 20-foot radius" stayed in feet on a metric sheet)
 function gearBlurb(i){
-  const t = flatText(String(i.text || i.desc || '').replace(/<[^>]*>/g, ' ').replace(/\*\*|^#+\s*|\n#+\s*/g, ' ')), plain = /^Proficiency with an? /.test(t) ? '' : t;
+  const t = flatText(ftText(String(i.text || i.desc || '')).replace(/<[^>]*>/g, ' ').replace(/\*\*|^#+\s*|\n#+\s*/g, ' ')), plain = /^Proficiency with an? /.test(t) ? '' : t;
   if (i.filter !== 'Weapon' && i.filter !== 'Armor') return plain.slice(0, 600);
   const facts = itemFactList(i, !!ARMOR_TXT[i.armorType] && (i.filter === 'Armor' || !!i.ac)).join(', ');
   return [facts, plain].filter(Boolean).join('. ').slice(0, 600);
@@ -1024,11 +1130,12 @@ function itemUses(it){
   return Object.assign({ max, used: 0 }, typeof it.chb === 'string' && /^\d{1,2}(d\d{1,2}([+-]\d{1,2})?)?$/.test(it.chb) ? { back: it.chb } : {});
 }
 // equip toggle and remove button on an added item's gear row
-function addedCtl(i){
+// (edit: the row's Edit button, last, #800: the same grid cell as the gear rows' buttons)
+function addedCtl(i, edit = ''){
   const wa = i.filter==='Weapon' || i.filter==='Armor';
   return '<span class="addctl">'
     + (wa ? '<button class="chip eqbtn'+(i.equipped?'':' ghost')+'" data-act="itemeq" data-id="'+esc(i.id)+'" aria-pressed="'+i.equipped+'" title="{{attr:gear.add.tapToSwitch}}">'+(i.equipped?'equipped':'spare')+'</button>' : '')
-    + '<button class="x2 small itemdel" data-act="itemdel" data-id="'+esc(i.id)+'" aria-label="{{attr:gear.add.remove name='+esc(i.name)+'}}">×</button></span>';
+    + '<button class="x2 small itemdel" data-act="itemdel" data-id="'+esc(i.id)+'" aria-label="{{attr:gear.add.remove name='+esc(i.name)+'}}">×</button>'+edit+'</span>';
 }
 // the added list or the dropped / unequipped gear changed (here or on another device): rebuild the inventory, D and
 // the item charge counters, then render the whole page again at the same scroll position

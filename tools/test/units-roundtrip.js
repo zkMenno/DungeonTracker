@@ -9,10 +9,10 @@
 //   2. the hand-written texts (src/text/*.json, as built into the sheet): every metric amount becomes imperial, none
 //      is left over, and amounts that aren't on the 1.5 m grid are listed (they can't come back as whole 5 ft steps);
 //   3. every sheet, every tab, in imperial: no metric amount left on the page; back in metric: no feet or pounds left.
-// Run: node tools/test/polish/units-roundtrip.js (after node tools/build.js), or bash tools/test/polish.sh.
+// Run: node tools/test/units-roundtrip.js (after node tools/build.js); in bash tools/test.sh sheets (#792).
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet } = require('../lib');
-const ROOT = path.join(__dirname, '..', '..', '..'), FIX = path.join(__dirname, '..', 'fixtures');
+const { check, withBrowser, openSheet } = require('./lib');
+const ROOT = path.join(__dirname, '..', '..'), FIX = path.join(__dirname, 'fixtures');
 
 // ── the values D&D Beyond sends, from every raw fixture and the item list ──
 const feet = new Map(), pounds = new Map();   // value → where it was seen (first place)
