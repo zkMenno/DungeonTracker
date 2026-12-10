@@ -12,6 +12,8 @@
 #     (9,999 damage after a 2d6 is refused, however many rolls are typed; table_utils.js atkFollow)
 #   • Turn mode (Menno, 26 Nov): only the DM and the player whose turn it is Undo or Redo (403 for anyone else;
 #     board_hooks.js history)
+#   • a Hidden seat (#806 slice 3, D9 A): no seat, token, fog opening, picture, AC or HP on the board for a player,
+#     the central screen or a spectator; the DM's open answer lists it apart, name only (board_hooks.js partyToBoard)
 # The memory sweeps are tools/test/store-clean.js (plain node). Uses a code table and its own accounts (bpd, bpa, bpb, bpc).
 # Run against a fresh local server: python3 tools/test/web/boardpermstest.py [server URL], or bash tools/verify.sh boardpermstest
 import os, random, json, sys, time, urllib.error, urllib.parse, urllib.request, uuid
@@ -156,6 +158,50 @@ s, r = hist(tb, 'redo'); check('…Corwin\'s player can\'t Redo it (403)', s == 
 s, r = hist(td, 'redo'); check('…the DM can', s == 200, [s, r])
 req('POST', '/api/tables/turns', {'table': T, 'turns': None}, td)
 s, r = hist(tb, 'undo'); check('the fight over (free mode): anyone at the table Undoes again', s == 200, [s, r])
+
+# ── A Hidden seat (#806 slice 3, decision D9 A): no seat, token, fog opening, picture, AC or HP for anyone at the board;
+# the DM's own answer lists it (name only, D11: a code table's DM doesn't read the sheet) ───────────────────────────
+def screen(kind):
+    s, L = req('POST', '/api/board/link', dict({'table': T}, **({'kind': kind} if kind else {})), td)
+    s, J = req('POST', '/api/board/join', {'code': L.get('code', '')})
+    r = req('POST', '/api/board/link/status', {'table': T}, td)[1] or {}
+    w = [x['id'] for l in r.get('links', []) for x in l.get('waiting', [])] + [x['id'] for x in r.get('waiting', [])]
+    if w: req('POST', '/api/board/link/allow', {'table': T, 'screen': w[0], 'ok': True}, td)
+    return (req('POST', '/api/board/join/wait', {'wait': J.get('wait', '')})[1] or {}).get('token')
+SPC = screen('spectator')
+P = ca['id']
+req('PATCH', '/api/collections/characters/records/' + P, {'visibility': 'party'}, ta)
+k = uuid.uuid4().hex; PHOTO = open(os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'portrait-photo.jpg'), 'rb').read()
+up = req('POST', '/api/portrait/' + P, tok=ta, raw=('--%s\r\nContent-Disposition: form-data; name="file"; filename="p.jpg"\r\nContent-Type: image/jpeg\r\n\r\n' % k).encode() + PHOTO + ('\r\n--%s--\r\n' % k).encode(), ctype='multipart/form-data; boundary=' + k)[0]
+ftok = lambda tok: req('POST', '/api/files/token', tok=tok)[1]['token']
+def getpic(tok):
+    try:
+        with urllib.request.urlopen(_http.B + '/api/board/pic/%s/%s?token=%s' % (T, P, tok)) as f: return f.status
+    except urllib.error.HTTPError as e: return e.code
+opened = lambda tok: req('POST', '/api/board/open', {'table': T}, tok)[1] or {}
+lay({'place': [{'k': 'c', 'id': P, 'x': 2, 'y': 2}]})
+req('POST', '/api/board/fog', {'table': T, 'fog': {MID: '*'}, 'reveal': {MID: {'m': 9, 'dv': True}}}, td)
+o = opened(tb)
+check('set-up: Pip is shared Campaign only, with a portrait, a token and a seat everyone at the board sees',
+      up == 200 and getpic(ftok(tb)) == 200 and any(x['id'] == P for x in o['board']['tokens']) and any(x['id'] == P for x in o['board']['party']), [up, o.get('board', {}).get('party')])
+check('(set-up) Pip\'s player hides Pip', req('PATCH', '/api/collections/characters/records/' + P, {'visibility': 'hidden'}, ta)[0] == 200)
+for who, tok in (('a player', tb), ('the central screen', S), ('a spectator', SPC)):
+    o = opened(tok)
+    check('Hidden: %s\'s board open holds no trace of Pip (no seat, token, HP or AC)' % who, o.get('board') and P not in json.dumps(o), [x for x in o.get('board', {}).get('party', []) if x.get('id') == P])
+rec = req('GET', '/api/collections/boards/records/' + BID, tok=tb)[1] or {}
+check('Hidden: …nor the board record a player\'s page hears live', rec.get('id') == BID and P not in json.dumps(rec), [t for t in rec.get('tokens', []) if t.get('id') == P])
+check('Hidden: Pip\'s portrait is 404 for the other player, the screen and the DM; its owner still gets it',
+      [getpic(ftok(tb)), getpic(ftok(S)), getpic(ftok(td)), getpic(ftok(ta))] == [404, 404, 404, 200], [getpic(ftok(tb)), getpic(ftok(S)), getpic(ftok(td)), getpic(ftok(ta))])
+o = opened(td)
+check('Hidden: the DM\'s board open lists Pip apart, by name only, off the board, with no AC', [x.get('id') for x in o.get('hidden', [])] == [P]
+      and set(o['hidden'][0]) == {'id', 'n'} and P not in json.dumps(o.get('board')) and P not in (o.get('acs') or {}), o.get('hidden'))
+fog0 = (opened(td).get('board') or {}).get('fog')
+s, r = lay({'place': [{'k': 'c', 'id': P, 'x': 2, 'y': 2}]})
+check('Hidden: the DM can\'t put Pip back on the board (400), so no fog lifts around it', s == 400 and (opened(td).get('board') or {}).get('fog') == fog0, [s, r])
+s, r = lay({'place': [{'k': 'c', 'id': P, 'x': 2, 'y': 2}]}, S)
+check('Hidden: …nor the central screen', s in (400, 404) and P not in json.dumps(opened(td).get('board')), [s, r])
+req('PATCH', '/api/collections/characters/records/' + P, {'visibility': 'party'}, ta)
+check('shared again: Pip\'s seat is back for the other player (the DM places the token again)', any(x['id'] == P for x in opened(tb)['board']['party']) and not opened(td).get('hidden'))
 
 print('ALL PASS' if all_ok() else 'SOME FAILED')
 sys.exit(0 if all_ok() else 1)
