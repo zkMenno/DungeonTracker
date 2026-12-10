@@ -48,6 +48,7 @@ routerAdd("POST", "/api/board/open", (e) => {
   // no seat yet): every other open is a plain read, no write transaction (#524, Ponytail)
   let rec = B.boardOf($app, at.t.id, false);
   if (!rec || !(B.J(rec, "party") || []).length) $app.runInTransaction(tx => { B.boardOf(tx, at.t.id, true); B.partyToBoard(tx, at.t.id); rec = B.boardOf(tx, at.t.id, false); });
+  else if (at.isDm) rec = B.partyRepair($app, at.t.id, rec);   // the DM's open puts a stale party right (#777); no write if it isn't
   // boards.doors (#770) on a board from before it: filled once, the board read again inside the transaction so a move
   // saved meanwhile is kept (this route's read above is outside one)
   if (rec && !B.J(rec, "doors")) $app.runInTransaction(tx => { const r = B.boardOf(tx, at.t.id, false); if (r && !B.J(r, "doors")) { B.doorsFill(tx, r); r.set("v", r.getInt("v") + 1); tx.save(r); } rec = r || rec; });

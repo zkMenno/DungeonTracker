@@ -533,10 +533,11 @@ function applyHp(s, hpMax, b, now, turns) {
 // Two JSON values alike whatever the order of their keys. PocketBase hands a stored JSON field back with its object keys
 // sorted, so JSON.stringify(stored) never equals JSON.stringify(fresh) when the fresh one was built in another order:
 // every "nothing changed: no write" check compared that way wrote anyway (#329: each board open wrote the board and
-// sent it to every screen at the table).
+// sent it to every screen at the table). An object key that is null on one side and missing on the other is no change
+// either (#778): the stored copy drops undefined keys, and no reader tells null from missing. Null in a list still counts.
 function canon(v) {
   if (Array.isArray(v)) return "[" + v.map(canon).join(",") + "]";
-  if (v && typeof v === "object") return "{" + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}";
+  if (v && typeof v === "object") return "{" + Object.keys(v).filter(k => v[k] != null).sort().map(k => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}";
   return v === undefined ? "null" : JSON.stringify(v);
 }
 const sameJson = (a, b) => canon(a) === canon(b);
