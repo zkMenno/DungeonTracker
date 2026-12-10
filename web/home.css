@@ -917,13 +917,13 @@ body > #msg.bad::before{top:9px}
 .helptop:hover{color:var(--brass);text-decoration:underline}
 }
 .helptop:active{opacity:.7}
-/* links inside running text (questions, Privacy & terms, the hero's try-out link): a thicker underline on hover and
+/* links inside running text (questions, Privacy & terms, the hero's try-out link, step II's link to the box at the top): a thicker underline on hover and
    a dimmer one while pressed, so they answer the pointer like every button does (no colour change: that's the theme's) */
-.faqlist details a,.faqmore a,.legal a,.herotry a{text-decoration-line:underline;text-underline-offset:3px;text-decoration-thickness:1px;transition:text-decoration-thickness var(--t-fade,.15s),opacity var(--t-fade,.15s)}
+.faqlist details a,.faqmore a,.legal a,.herotry a,.steps p a{text-decoration-line:underline;text-underline-offset:3px;text-decoration-thickness:1px;transition:text-decoration-thickness var(--t-fade,.15s),opacity var(--t-fade,.15s)}
 @media (hover:hover) and (pointer:fine){
-.faqlist details a:hover,.faqmore a:hover,.legal a:hover,.herotry a:hover{text-decoration-thickness:2px}
+.faqlist details a:hover,.faqmore a:hover,.legal a:hover,.herotry a:hover,.steps p a:hover{text-decoration-thickness:2px}
 }
-.faqlist details a:active,.faqmore a:active,.legal a:active,.herotry a:active{opacity:.7}
+.faqlist details a:active,.faqmore a:active,.legal a:active,.herotry a:active,.steps p a:active{opacity:.7}
 .legal a{color:var(--brass)}
 .legalmain .pagetitle{margin-top:12px}
 /* ── Page not found (/404, src/404.html) ──────────────────────────────────────────────────────────────── */
