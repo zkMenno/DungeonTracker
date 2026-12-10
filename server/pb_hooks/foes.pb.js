@@ -121,6 +121,15 @@ routerAdd("POST", "/api/foes/fight", (e) => {
     try {
       const had = u.turnsOf(T);
       let full = null; try { const o = JSON.parse(r.getString("turns_dm") || "null"); if (had && o && Array.isArray(o.list) && o.since === had.since) full = o; } catch (_) {}
+      // only rows the strip has, or enemies still in this fight: an enemy that left the strip (Hidden, fogged) and that
+      // the DM then deleted has no copies left for turnsSeen to hide it by, so it never comes back (review of #711)
+      if (full) { const init = fight.init && typeof fight.init === "object" ? fight.init : {}, ids = new Set((fight.copies || []).map(c => c && c.id));
+        const names = new Set(had.list.map(x => String(x.n))), list = []; let cur = 0;
+        full.list.forEach((x, i) => { const k = String(x.n).toLowerCase(), cs = Object.prototype.hasOwnProperty.call(init, k) && Array.isArray(init[k]) ? init[k] : [];
+          const keep = x.c || names.has(String(x.n)) || cs.some(id => ids.has(id));
+          if (i === full.cur) cur = list.length;
+          if (keep) list.push(x); else if (i === full.cur) list.push({ n: "{{plain:home.dm.hiddenRow}}", t: null }); });
+        full = Object.assign({}, full, { list, cur }); }
       if (had) { const bu = require(`${__hooks}/board_utils.js`), seen = bu.turnsSeen(full || had, require(`${__hooks}/board_fog.js`).fogHidden(fight, under), "{{plain:home.dm.hiddenRow}}");
         if (!bu.sameJson(seen, had)) { T.set("turns", seen); tx.save(T); } }   // key order aside (stored JSON comes back sorted: #329)
     } catch (err) { console.log("turns seen: " + err); }

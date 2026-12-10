@@ -101,6 +101,17 @@ s,r = turns(True); check('#711: the order (bloodied) lands before the fight that
 s,r = req('POST','/api/foes/fight',{'table':T,'fight':cur},td)
 s2,v = req('GET','/api/collections/tables/records/'+T,tok=ta)
 check('…and the fight landing next brings it back on the players\' turn order', s==200 and s2==200 and v['turns']['list'][1]=={'n':'Goblins','t':None,'b':True}, [s, v.get('turns')])
+# …but an enemy that left the strip (Hidden) and that the DM then deletes never comes back from the DM's order
+# (the security review of #711: its copies gone, nothing marks it Hidden any more)
+hid = json.loads(json.dumps(cur)); og = [c for c in hid['copies'] if c['id'] not in cur['init']['goblins']][-1]   # (40 copies: the most there may be)
+og.update(vis='h'); hid['init']['ogre'] = [og['id']]
+req('POST','/api/foes/fight',{'table':T,'fight':hid},td)
+s,r = req('POST','/api/tables/turns',{'table':T,'turns':{'since':now-1000,'round':1,'cur':0,'list':[{'n':'Pip','t':15,'c':ca['id']},{'n':'Goblins','t':None,'b':True},{'n':'Ogre','t':12}]}},td)
+check('setup: the Hidden ogre is not on the players\' turn order', s==200 and [x['n'] for x in r['turns']['list']]==['Pip','Goblins'], r)
+gone = json.loads(json.dumps(hid)); gone['copies'] = [c for c in gone['copies'] if c['id'] != og['id']]; del gone['init']['ogre']
+s,r = req('POST','/api/foes/fight',{'table':T,'fight':gone},td)
+s2,v = req('GET','/api/collections/tables/records/'+T,tok=ta)
+check('…and once the DM deletes it, its name and initiative still never reach the players', s==200 and s2==200 and 'Ogre' not in json.dumps(v.get('turns')) and [x['n'] for x in v['turns']['list']]==['Pip','Goblins'], [s, v.get('turns')])
 
 # ── The fight goes with the table ─────────────────────────────────────────
 # (A DM seat changing hands deletes it too: table.pb.js /api/dm/check and /api/dm/leave call dropFoes, and the read
