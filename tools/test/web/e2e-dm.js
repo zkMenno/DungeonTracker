@@ -51,7 +51,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await d.click('#dmcheck'); await d.waitForSelector('#dmtray', { timeout: 15000, state: 'attached' });
   ok('#357: no fight yet, so the DM screen opens on the Overview tab', await d.evaluate(() => document.querySelector('[data-dmtab=overview]').getAttribute('aria-selected') === 'true' && !document.querySelector('#dmp-overview').hidden && document.querySelector('#dmp-combat').hidden));
   await dmTab(d, 'party');
-  const tbl = await d.evaluate(() => ({ name: document.querySelector('.dmname').textContent, at: document.querySelector('#dmseated p').textContent }));
+  const tbl = await d.evaluate(() => ({ name: document.querySelector('.dmname').textContent, at: (document.querySelector('#dmseated ul') || document.querySelector('#dmseated p')).textContent }));
   ok('code found: the DM screen shows the table (header) and who\'s at it (Party tab)', /Saltreach/.test(tbl.name) && /Pip/.test(tbl.at) && /Corwin/.test(tbl.at), tbl);
   await d.waitForTimeout(800);   // the feeds are live
 
