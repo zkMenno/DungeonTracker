@@ -77,7 +77,7 @@ const B = watch.B;
   const undo = await api('POST', '/api/collections/board_scenes/records', { dm: uid, kind: 'undo', table: table.id, name: 'Export undo copy', data: { v: 1 } });
   const sticker = await form('board_stickers', { dm: uid, name: 'Export sticker' }, [['file', png, 'image/png', 's.png']]);
   const handout = await form('board_handouts', { table: table.id, dm: uid, kind: 'image', title: 'Export handout', w: 10, h: 10 }, [['file', jpgBuf, 'image/jpeg', 'h.jpg']]);
-  const bmap = await form('board_maps', { board: board.id, w: 100, h: 100, x: 0, y: 0, scale: 1, order: 0 }, [['file', jpgBuf, 'image/jpeg', 'b.jpg']]);
+  const bmap = await form('board_maps', { board: board.id, w: 100, h: 100, x: 0, y: 0, scale: 1, order: 0, by: uid }, [['file', jpgBuf, 'image/jpeg', 'b.jpg']]);   // by: its uploader, as every upload sets it (#771 picks maps by it)
   const cpic = await form('table_pics', { table: table.id, by: uid, bytes: 100 }, [['file', jpgBuf, 'image/jpeg', 'c.jpg']]);   // the campaign picture (#536)
   const npc = await form('npcs', { owner: uid, name: 'Export NPC', notes: 'Export NPC notes', bytes: 100 }, [['pic', png, 'image/png', 'n.png']]);   // an NPC with its picture (#693)
   const otherJournal = await api('POST', '/api/collections/dm_journal/records', { table: table.id, dm: other.id, text: 'Someone else’s journal' });
@@ -89,8 +89,10 @@ const B = watch.B;
   // goes in the co-DM's file, not this one
   const ipic = await form('item_pics', { table: table.id, item: 'd714001', by: uid, bytes: 100 }, [['file', jpgBuf, 'image/jpeg', 'i.jpg'], ['small', jpgBuf.subarray(0, 100000), 'image/jpeg', 'is.jpg']]);
   const otherIpic = await form('item_pics', { table: table.id, item: 'd714002', by: other.id, bytes: 100 }, [['file', jpgBuf, 'image/jpeg', 'o.jpg']]);
-  ok('set-up: the DM\'s journal, scene, undo copy, sticker, handout, board map and card; the other account seated', [board, journal, scene, undo, sticker, handout, bmap, cpic, npc, otherJournal, ipic, otherIpic, bcard, otherChar, otherSeat].every(x => x._status === 200),
-    [board, journal, scene, undo, sticker, handout, bmap, cpic, npc, otherJournal, ipic, otherIpic, bcard, otherChar, otherSeat].map(x => x._status + ' ' + (x.message || '')));
+  // and a map the co-DM put on this account's board (#771): it goes in the co-DM's file, not this one
+  const otherMap = await form('board_maps', { board: board.id, w: 100, h: 100, x: 0, y: 0, scale: 1, order: 1, by: other.id }, [['file', jpgBuf, 'image/jpeg', 'om.jpg']]);
+  ok('set-up: the DM\'s journal, scene, undo copy, sticker, handout, board map and card; the other account seated', [board, journal, scene, undo, sticker, handout, bmap, otherMap, cpic, npc, otherJournal, ipic, otherIpic, bcard, otherChar, otherSeat].every(x => x._status === 200),
+    [board, journal, scene, undo, sticker, handout, bmap, otherMap, cpic, npc, otherJournal, ipic, otherIpic, bcard, otherChar, otherSeat].map(x => x._status + ' ' + (x.message || '')));
   // Download my data.
   await p.goto(B + '/'); await p.click('[data-hometab=data]'); await p.waitForSelector('#export');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#export')]);
@@ -136,7 +138,12 @@ const B = watch.B;
   const theirs = (await fetch(B + '/api/account/files/board_maps/' + bmap.id + '/' + fname, { headers: { Authorization: otherTok } })).status;
   const otherData = await (await fetch(B + '/api/account/dm-data', { headers: { Authorization: otherTok } })).json();
   ok('the account\'s own file route: the DM gets the map (200), another account 404, and its own list holds only its own journal', mine === 200 && theirs === 404
-    && (otherData.journal || []).length === 1 && !(otherData.maps || []).length && !(otherData.scenes || []).length, { mine, theirs, otherData: JSON.stringify(otherData).slice(0, 300) });
+    && (otherData.journal || []).length === 1 && (otherData.maps || []).map(m => m.id).join() === otherMap.id && !(otherData.scenes || []).length, { mine, theirs, otherData: JSON.stringify(otherData).slice(0, 300) });
+  // a map the co-DM uploaded (#771): in their list and their file route, not in the DM's
+  const omU = '/api/account/files/board_maps/' + otherMap.id + '/' + (otherMap.file || '');
+  const omDm = await p.evaluate(async u => (await fetch(u, { headers: { Authorization: pb.authStore.token } })).status, omU);
+  const omThem = (await fetch(B + omU, { headers: { Authorization: otherTok } })).status;
+  ok('a co-DM\'s map is in the co-DM\'s download (list and file), not the DM\'s (#771)', omThem === 200 && omDm === 404 && !(data.boardMaps || []).some(m => m.id === otherMap.id) && (data.boardMaps || []).some(m => m.id === bmap.id), { omThem, omDm, dm: (data.boardMaps || []).map(m => m.id) });
   ok('…a player seated at the table exports none of the DM\'s board cards (#698)', Array.isArray(otherData.cards) && !otherData.cards.length && !JSON.stringify(otherData).includes('mimic'), otherData.cards);
   const codm = await api('PATCH', '/api/collections/tables/records/' + table.id, { codm: other.id });
   const codmData = await (await fetch(B + '/api/account/dm-data', { headers: { Authorization: otherTok } })).json();
