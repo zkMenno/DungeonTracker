@@ -10,7 +10,7 @@
    it's still. .phone gets its tilt (--rot) here. */
 /* the sideways clip starts 32 px left of the text (margin and padding), so the gold button's glow isn't cut off at its
    left edge (Menno, 10 Dec) */
-.hero{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center;padding:32px 0 56px 32px;margin-left:-32px;position:relative;overflow-x:clip}
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center;padding:32px 0 16px 32px;margin-left:-32px;position:relative;overflow-x:clip}
 .hero-title{font-family:var(--f-display);font-weight:700;font-size:clamp(2.125rem,4.4vw,3.25rem);line-height:1.06;margin:0 0 12px;max-width:680px;color:var(--ink);text-wrap:balance}
 /* two lines on a laptop, split at the comma (H14-3, Menno 9 Dec: "make this fit on 2 lines, split at the comma, extend
    the container"): the text column takes 1.3 of the hero, each line stays whole, and the size follows the screen so the
@@ -40,8 +40,7 @@
 .ql-row{display:flex;gap:8px} .ql-row input{flex:1;min-width:0}
 .ql-msg{margin:4px 0 0;color:var(--hp)} .ql-msg:empty{display:none}
 /* the read-only note under the link box: book icon centred beside the inline note, matching the hero's smaller note size */
-.ql-note{margin:10px 0 0;color:var(--muted);font-size:.875rem;line-height:1.45;display:flex;align-items:center;gap:12px}
-.ql-note .qlico{font-size:1.35rem;line-height:1;flex:none}
+.ql-note{margin:10px 0 0;color:var(--muted);font-size:.875rem;line-height:1.45}
 .hero-art{display:flex;justify-content:center;align-items:flex-end;min-height:540px;padding:32px 0 0}
 /* the clip is a full iPhone screen (9:19.5, 9 Dec): on a short laptop screen the phone narrows so it stays in view */
 .hero-art .phone{z-index:2;transform:rotate(3deg);--rot:3deg;width:min(306px,34vh);margin-left:92px;padding:6px;border-radius:36px;background:#192431;border:2px solid color-mix(in srgb,var(--brass) 52%,transparent);
@@ -52,7 +51,6 @@
   filter:drop-shadow(0 14px 28px rgba(0,0,0,.55))}
 .hero-pc-l{right:calc(50% + 36px)}
 .d20-big{position:absolute;width:360px;height:360px;top:4%;left:50%;transform:translateX(-50%) rotate(-12deg);color:var(--brass);opacity:.16}
-.ficon{font-size:1.875rem}
 .steps .substeps{margin:4px 0 8px;padding-left:1.2em;line-height:1.55}
 .steps .substeps li::marker{color:var(--brass)}
 @media (max-width:560px){
@@ -60,7 +58,6 @@
 }
 /* bottom of the front page: a divider above the read-only / free / EU line; the EU flag is drawn (Windows shows
    the 🇪🇺 emoji as the letters "EU") */
-#quicklink + .rule{margin:36px auto 48px}
 .rule-trust{margin:64px auto 32px}
 @media (max-width:860px){
 .hero{grid-template-columns:1fr;gap:8px}
@@ -69,15 +66,6 @@
 .hero-pc{height:224px}
 .hero-pc-l{right:calc(50% + 36px)}
 .d20-big{width:240px;height:240px}
-}
-.features h3 .ficon{font-size:1.5rem;flex:none}
-/* phones: the six feature cards two to a row (10 Dec trim, Menno): emoji above the title, tighter padding. Phones
-   under 370 px keep one card per row: two would be too narrow to read. */
-@media (min-width:370px) and (max-width:520px){
-#landing > .features{grid-template-columns:1fr 1fr;gap:8px}
-#landing > .features li{padding:16px 10px;min-width:0}
-#landing > .features h3{flex-direction:column;align-items:flex-start;gap:4px;font-size:1.0625rem;line-height:1.2;overflow-wrap:anywhere}
-#landing > .features p{font-size:.9375rem;line-height:1.5}   /* (the build glues the last words together, e.g. "clear rules explanation.": at 15 px they fit a half-width card) */
 }
 @media (max-width:520px){
 .ql-row{flex-direction:column}
@@ -132,9 +120,6 @@
 /* ── Background dice: d4 … d20 outlines tumbling behind the page (src/bgdice.html, .bgdice) ────────────── */
 html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.grabbing-die *{cursor:grabbing!important;user-select:none!important}
 /* ── Features 3 × 2 and the demo clips (web/media/, recorded from the app) ─────────────────────────────── */
-.clip-pc{display:block;height:185px;width:auto;max-width:100%;margin:0 auto -22px;position:relative;z-index:1;pointer-events:none;transform:scaleX(-1);
-  -webkit-mask-image:linear-gradient(#000 78%,transparent 100%);mask-image:linear-gradient(#000 78%,transparent 100%);
-  filter:drop-shadow(0 12px 24px rgba(0,0,0,.5))}
 .clipphone{position:relative;z-index:2;width:100%;border-radius:34px;padding:12px;box-sizing:border-box;background:linear-gradient(160deg,#2b2620,#121010);
   box-shadow:0 26px 54px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06) inset}
 .clipphone video{display:block;width:100%;height:auto;border-radius:22px;background:#0f1720;aspect-ratio:540/1174}
@@ -265,45 +250,13 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 }
 :root[data-theme="dark"] .diceresult{--dr-accent:#A8361F;background-image:var(--grain-fibre),var(--grain-blot),radial-gradient(ellipse 90px 60px at 88% 82%,rgba(140,90,30,.16),rgba(140,90,30,.06) 60%,transparent 72%),radial-gradient(ellipse 140px 90px at 70% 12%,rgba(150,100,40,.10),transparent 70%),var(--grain-fine),var(--grain-stain),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);background-size:600px 300px,700px 500px,100% 100%,100% 100%,180px 180px,420px 420px,100% 100%,100% 100%;
   box-shadow:0 18px 50px -12px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,248,230,.35),inset 0 0 28px rgba(120,70,20,.32),inset 0 0 90px rgba(110,64,18,.22)}
-/* ── The party: five characters in a row under the hero ────────────────────────────────────────────────── */
-.pc-barbarian{height:320px;z-index:3} .pc-pirate,.pc-bard{height:290px;z-index:2} .pc-wizard,.pc-paladin{z-index:1}
-.pc-paladin{height:275px}
-.pc figcaption .bt{display:block;font-family:var(--f-display);font-weight:700;font-size:1rem;margin:0 0 2px}
-.pc-wizard{height:300px}
-@media (max-width:1100px){
-.pc-barbarian{height:250px}
-.pc-pirate,.pc-bard{height:225px}
-.pc-wizard,.pc-paladin{height:200px}
-}
-@media (max-width:520px){
-.pc-wizard,.pc-paladin{display:none}
-.pc-barbarian{height:190px}
-.pc-pirate,.pc-bard{height:170px}
-}
-/* the outer characters' bubbles open inwards, so they never run off the screen */
-.pc-wizard figcaption{left:22%;transform:translate(0,6px)} .pc-wizard figcaption::after{left:28px}
-.pc-paladin figcaption{left:auto;right:24%;transform:translate(0,6px)} .pc-paladin figcaption::after{left:auto;right:22px;transform:rotate(45deg)}
-.pc-wizard:focus-visible figcaption,.pc-paladin:focus-visible figcaption{transform:none}
-@media (hover:hover) and (pointer:fine){
-.pc-wizard:hover figcaption,.pc-paladin:hover figcaption{transform:none}
-}
-@media (max-width:520px){
-.pc-bard figcaption{left:22%;transform:translate(0,6px)}
-.pc-bard figcaption::after{left:28px}
-.pc-pirate figcaption{left:auto;right:12%;transform:translate(0,6px)}
-.pc-pirate figcaption::after{left:auto;right:22px;transform:rotate(45deg)}
-.pc-pirate:focus-visible figcaption,.pc-bard:focus-visible figcaption{transform:none}
-@media (hover:hover) and (pointer:fine){
-.pc-pirate:hover figcaption,.pc-bard:hover figcaption{transform:none}
-}
-}
 /* ── How it works: the video beside the steps, step I as a checklist, hover lift ───────────────────────── */
 /* the video + Artificer bottom-align with the CTA button on desktop while keeping the heading 24 px above the steps; below 860 px the heading sits just above the steps (Menno, 10 Dec) and the small video beside step I (further down) */
 .howgrid{display:grid;grid-template-columns:300px 1fr;gap:0 40px;margin:0 0 24px;align-items:center}
 @media (min-width:861px){
 .howgrid{grid-template-columns:320px 1fr;grid-template-rows:1fr auto;gap:0 48px;align-items:end}
 .howgrid > h2{grid-column:2;grid-row:1;margin:0 0 24px}
-.howgrid > .clip{grid-column:1;grid-row:1 / 3}
+.howgrid > .clip{grid-column:1;grid-row:1 / 3;padding-left:12px;box-sizing:border-box}   /* (padding: room for the phone's tilted corner) */
 .howgrid > .howside{grid-column:2;grid-row:2}
 }
 .howgrid .clip{width:100%;gap:0}
@@ -315,8 +268,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .howgrid > h2{grid-column:1 / -1;margin:0}
 .howgrid > .clip{grid-column:1;grid-row:2;align-self:start;position:relative;z-index:1}
 .howgrid > .howside{grid-column:1 / -1;grid-row:2}
-.howgrid .clip-pc{display:none}
-.howgrid .clipphone{border-radius:22px;padding:7px}
+.howgrid .clipphone{border-radius:22px;padding:7px;transform:none}
 .howgrid .clipphone video{border-radius:15px}
 .howgrid .steps > li:first-child{margin-left:calc(var(--clipw) + 12px);min-height:calc((var(--clipw) - 14px) * 1174 / 540 + 14px);box-sizing:border-box}
 }
@@ -367,8 +319,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 /* In the display font, centred, as wide as the hero's headline. web/home-anim.js wraps each word in .tw and each letter
    in .tc and turns on html.typing: letters stay hidden (but keep their place) until typed (.on); a gold cursor blinks
    after the last typed one (.cur). */
-.tagline{margin:16px auto 80px;padding:72px 16px;text-align:center;position:relative}
-.tagline::before{top:0} .tagline::after{bottom:0}
+.tagline{margin:16px auto 80px;padding:0 16px;text-align:center;position:relative}
 .tagline-text{font-family:var(--f-display);font-weight:700;font-size:3rem;line-height:1.1;letter-spacing:-.005em;max-width:920px;margin:0 auto;color:var(--ink)}
 /* one sentence per line (web/home-anim.js splits them into .tl), a little air between them */
 .tagline-text .tl{display:block}
@@ -380,7 +331,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .typing .tagline-text .tc.cur::after{content:"";position:absolute;left:100%;top:.08em;bottom:.04em;width:.08em;margin-left:.04em;background:var(--brass);animation:caret 1s steps(1) infinite}
 @keyframes caret{50%{opacity:0}}
 @media (max-width:860px){
-.tagline{padding:56px 0;margin-bottom:64px}
+.tagline{padding:0;margin-bottom:64px}
 }
 @media (max-width:520px){
 .tagline-text{font-size:2.25rem}
@@ -405,17 +356,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .faqlist summary{padding:16px;font-size:1.125rem} .faqlist details > p{padding:0 16px 16px}
 }
 /* ── Final call: the last band before the promises, with the same gold button as the top ─────────────────── */
-.finalcta{box-sizing:border-box;margin:0 auto 64px;padding:56px 32px;display:grid;justify-items:center;gap:0;text-align:center;overflow:hidden;
-  border:1px solid color-mix(in srgb,var(--brass) 45%,var(--line));border-radius:24px;box-shadow:var(--shadow);
-  background:radial-gradient(ellipse 60% 90% at 50% 0%,color-mix(in srgb,var(--brass) 16%,transparent),transparent 70%),var(--surface)}
-.finald20{position:absolute;width:280px;height:280px;right:-64px;top:-64px;color:var(--brass);opacity:.1;transform:rotate(-12deg);pointer-events:none}
-.finalcta h2{font-family:var(--f-display);font-size:2.25rem;line-height:1.1;margin:0 0 12px;max-width:680px}
-.finaltext{margin:0 0 32px;max-width:680px;font-size:1.25rem;line-height:1.5;opacity:.92}
 .finalcta .btn.cta{margin:0 0 12px}
-.finalcta .risk{font-size:.875rem}
-@media (max-width:520px){
-.finalcta{padding:44px 20px;justify-items:stretch} .finalcta h2{font-size:1.875rem} .finaltext{font-size:1.125rem;margin-bottom:24px}
-}
 /* ── Help (/help, src/help.html): the same frame; a contents card, then one card per section with its own
    address (/help#sharing), phone screenshots beside the text on wide screens and under it on phones ──────── */
 .faqmore{text-align:center;color:var(--muted);margin:28px 0 0}
@@ -428,9 +369,6 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
    Browsers that support customizable selects (Chrome / Edge / Brave 135+) draw the open list from these rules:
    the look's surface, accent for the hovered and chosen option, and our own chevron (the built-in picker icon is
    hidden). Other browsers keep their own list, coloured by `select option` above. */
-@media (max-width:380px){
-.ql-note{gap:8px} .ql-note .qlico{font-size:1.25rem}
-}
 /* ── Accent frames on the public pages ────────────────────────────────────────────────────────────────────────
    How it works boxes, the hero's paste-your-link box and every text field: a faint accent border at rest that
    turns full accent on hover, while typing in it, or when pressed. Replaces the gold stripe on the left and the
@@ -443,3 +381,139 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
   .dmtools h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .dmtools .steps p,.dmtools li > p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
 }
+
+/* ── Front page with art (Figma "1 · Current focus", 10 Dec, #841) ─────────────────────────────────────────────────
+   Built to the boards 212:3228 (1440) and 215:3304 (390). Every section sits inside .landing (the shared .wrap width:
+   1288 px of content), section titles centred except How it works, and the same 48 px of space on both sides of every
+   divider (.rule). Pictures below the hero load lazily and carry their width and height, so nothing jumps. */
+#landing > .rule{margin:48px auto}
+#landing > .rule + *{margin-top:0}
+#landing > :has(+ .rule){margin-bottom:0}
+.faq{max-width:none;padding-top:0}
+.landing h2{text-wrap:balance}
+.bring > h2,.table > h2,.dmtools > h2,.faq > h2{font-family:var(--f-display);font-size:2.125rem;line-height:1.2;text-align:center;margin:0 0 12px}
+@media (max-width:520px){ .bring > h2,.table > h2,.dmtools > h2,.faq > h2{font-size:1.625rem} }
+.hero-text .works{margin:-28px 0 32px;color:var(--muted);font-size:.9375rem;line-height:1.35}
+@media (max-width:520px){ .hero-text .works{margin:-16px 0 24px} }
+
+/* Bring any character: the party is one canvas (790 × 366, the five heroes' box on the board) whose parts are placed in
+   percent and whose plate text is sized in container units, so it scales as a whole. A soft glow hides the pictures'
+   edges; each hero fades out at the feet. */
+.bring{position:relative;text-align:center}
+.bring::before{content:"";position:absolute;left:50%;top:190px;width:min(1150px,100%);height:360px;transform:translateX(-50%);z-index:-1;pointer-events:none;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--brass) 18%,transparent),transparent)}
+.bringsub{margin:0 auto 44px;max-width:44em;color:var(--muted);font-size:1.125rem;line-height:1.45;text-wrap:balance}
+.party{container-type:inline-size;position:relative;overflow-x:clip;width:min(790px,100%);aspect-ratio:790/366;margin:0 auto 32px}
+.pc{position:absolute;margin:0}
+.pc img{display:block;width:100%;height:auto;-webkit-mask-image:linear-gradient(#000 82%,transparent 100%);mask-image:linear-gradient(#000 82%,transparent 100%);
+  filter:drop-shadow(0 12px 20px rgba(0,0,0,.45));user-select:none;pointer-events:none}
+.pc-wizard{left:2.127%;top:2.404%;width:26.079%}
+.pc-bard{left:19.241%;top:10.383%;width:26.962%}
+.pc-barbarian{left:34.937%;top:0;width:29.873%}
+.pc-pirate{left:53.038%;top:9.29%;width:28.608%}
+.pc-paladin{left:70.380%;top:10.383%;width:24.937%}
+.plates{list-style:none;margin:0;padding:0;position:absolute;left:50%;top:79.235%;transform:translateX(-50%);display:flex;gap:calc(14 * 100cqw / 790);width:max-content}
+.plates li{display:flex;flex-direction:column;gap:1px;padding:calc(8 * 100cqw / 790) calc(12 * 100cqw / 790) calc(9 * 100cqw / 790);flex:none;max-width:calc(230 * 100cqw / 790);overflow-wrap:anywhere;text-align:left;
+  border:1px solid #a88a55;border-radius:calc(6 * 100cqw / 790);background:linear-gradient(#ecdcb8,#cfb98d);filter:drop-shadow(0 6px 7px rgba(0,0,0,.5));
+  color:#4a3a22;font-size:calc(14 * 100cqw / 790);line-height:1.25}
+.plates .bk{font-family:var(--f-display);font-weight:500;color:#6b5233;font-size:calc(11 * 100cqw / 790);letter-spacing:.08em}
+.plates .bt{font-family:var(--f-display);font-weight:700;color:#2a1a04;font-size:calc(15 * 100cqw / 790)}
+.bring .quicklink{max-width:694px;margin:0 auto;text-align:left;padding:20px 24px;border:1px solid var(--line);background:var(--surface);
+  box-shadow:0 18px 40px -12px rgba(0,0,0,.5)}
+.bring .quicklink label{font-weight:700;font-size:1.0625rem;margin-bottom:14px}
+.bring .ql-note{font-size:.8125rem;margin-top:14px}
+@media (max-width:520px){
+.bring .quicklink{padding:16px 18px}
+.bring .ql-row .btn{width:auto;align-self:flex-start}
+}
+
+/* Built for the table: picture on top fading into the card (4:3 on wide screens; phones crop it shorter), title and
+   one line; phones two cards per row with the shorter line */
+.table .features{margin:28px 0 0}
+.table .features li{padding:0;overflow:hidden;display:flex;flex-direction:column;border-radius:14px;min-width:0}
+.fart{position:relative;aspect-ratio:4/3;overflow:hidden}
+.fart img{display:block;width:100%;height:100%;object-fit:cover}
+.fart::after{content:"";position:absolute;left:0;right:0;bottom:0;height:31%;background:linear-gradient(transparent,var(--surface))}
+.table .features h3{margin:4px 24px 8px;font-size:1.375rem;line-height:1.2}
+.table .features p{margin:0 24px 26px;font-size:1.0625rem;line-height:1.45}
+.table .features .short{display:none}
+@media (max-width:520px){
+.table .features{grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.table .features li{border-radius:12px}
+.fart{aspect-ratio:165/124}
+.fart::after{height:35%}
+.table .features h3{margin:2px 12px 6px;font-size:.9375rem;line-height:1.15;overflow-wrap:anywhere}
+.table .features p{margin:0 12px 14px;font-size:.8125rem;line-height:1.4}
+.table .features .long{display:none} .table .features .short{display:inline}
+}
+@media (max-width:369px){ .table .features{grid-template-columns:1fr} }
+
+/* How it works: the phone tilts left; Pip (the artificer) stands behind step I, his lantern above its top edge */
+.howgrid .clipphone{transform:rotate(-4deg)}
+.howpip{display:none}
+@media (min-width:861px){
+.howgrid > .howpip{display:block;grid-column:2;grid-row:1;justify-self:end;align-self:end;width:150px;height:auto;margin:0 48px -94px 0;position:relative;z-index:0;pointer-events:none;
+  filter:drop-shadow(0 12px 20px rgba(0,0,0,.45))}
+.howgrid > .howside,.howgrid > h2{position:relative;z-index:1}
+}
+
+/* Dungeon Master Tools: Map mode banner (text over the dark left of the picture; phones portrait with the text at the
+   bottom), then the monster book and the goblin pack side by side (phones stacked, picture on top) */
+.dmtools{margin:0}
+.mapban{position:relative;display:flex;align-items:flex-end;min-height:460px;margin:28px 0;padding:48px 56px;box-sizing:border-box;overflow:hidden;
+  border:1px solid var(--line);border-radius:18px;background:#0c141c}
+.mapban > img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mapban::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(12,20,28,.95),rgba(12,20,28,.75) 38%,rgba(12,20,28,0) 62%)}
+.mapbantext{position:relative;min-width:0;max-width:470px;color:#ede3cc;overflow-wrap:anywhere}
+.mapbantext h3{font-family:var(--f-display);font-size:2.25rem;line-height:1.15;margin:0 0 12px}
+.mapbantext p{margin:0;font-size:1.1875rem;line-height:1.5}
+.dmcards{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:32px}
+.dmcards li{display:flex;align-items:center;min-width:0;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:16px}
+.dmcards img{flex:none;width:260px;height:212px;object-fit:cover}
+.dmcards li > div{min-width:0;padding:0 26px}
+.dmcards h3{font-family:var(--f-display);font-size:1.375rem;line-height:1.2;margin:0 0 8px;overflow-wrap:anywhere}
+.dmcards p{margin:0;color:var(--muted);font-size:1.0625rem;line-height:1.45}
+@media (max-width:1100px){ .dmcards img{width:200px} }
+@media (max-width:860px){
+.dmcards{grid-template-columns:1fr;gap:14px}
+.dmcards li{flex-direction:column;align-items:stretch}
+.dmcards img{width:100%;height:auto;aspect-ratio:340/190}
+.dmcards li > div{padding:14px 18px 18px}
+.dmcards h3{font-size:1.125rem;margin-bottom:6px}
+.mapban{min-height:420px;padding:22px 22px 24px;margin:14px 0}
+.mapban::before{background:linear-gradient(rgba(12,20,28,0) 30%,rgba(12,20,28,.94) 64%)}
+.mapbantext h3{font-size:1.625rem;margin-bottom:8px}
+.mapbantext p{font-size:1rem;line-height:1.45}
+}
+
+/* Questions: the guildhall picture beside the questions (phones: above them) */
+.faqgrid{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:48px;align-items:center;margin-top:28px}
+.faqpic{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border:1px solid var(--line);border-radius:16px}
+@media (max-width:860px){
+.faqgrid{grid-template-columns:1fr;gap:12px;margin-top:10px}
+.faqpic{aspect-ratio:342/256}
+}
+
+/* Closing card: the campfire behind the text (21:9), darkened in the middle where the text sits; phones show the 16:9
+   picture on top of the card instead, fading into it */
+.finalcta{box-sizing:border-box;margin:0 auto 64px;display:grid;justify-items:center;text-align:center;overflow:hidden;box-shadow:var(--shadow);position:relative;isolation:isolate;padding:96px 32px 104px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
+.finalart img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.finalcta::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse 52% 40% at 50% 56%,rgba(12,20,28,.6),rgba(12,20,28,.35) 55%,rgba(12,20,28,.1))}
+.finalcta h2{font-family:var(--f-display);line-height:1.1;max-width:680px;font-size:2.125rem;color:#ede3cc;margin:0 0 14px}
+.finaltext{max-width:680px;line-height:1.5;color:#ede3cc;font-size:1.125rem;margin:0 0 20px}
+.finalcta .risk{color:#cfc0a2;font-size:.8125rem}
+@media (max-width:640px){
+.finalcta{padding:0 0 26px}
+.finalcta::before{display:none}
+.finalart{display:block;position:relative;aspect-ratio:340/192;overflow:hidden;margin-bottom:10px}
+.finalart img{position:static;display:block;height:100%}
+.finalart::after{content:"";position:absolute;left:0;right:0;bottom:0;height:37%;background:linear-gradient(transparent,var(--surface))}
+.finalcta h2,.finaltext,.finalcta .risk{padding:0 20px}
+.finalcta h2{font-size:1.625rem;color:var(--ink)}
+.finaltext{font-size:.9375rem;color:var(--ink)}
+.finalcta .risk{color:var(--muted)}
+.finalcta .btn.cta{width:auto;justify-self:center}
+}
+.tryrow-usp{margin-top:44px}
+@media (min-width:861px){ .faqgrid .faqmore{text-align:left;margin-top:24px} }
