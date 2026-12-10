@@ -19,7 +19,9 @@
 const CHAR_CLAUSE = (p) => `${p}visibility = "hidden" && ${p}verified = true && ${p}campaign != "" && @request.auth.collectionName = "users"`
   + ` && @request.auth.tables_via_dm.kind ?= "campaign" && @request.auth.tables_via_dm.campaign ?= ${p}campaign`;
 const DM_HIDDEN = `(${CHAR_CLAUSE("")})`, C_DM_HIDDEN = `(${CHAR_CLAUSE("character.")})`;
-const PARTY = (p, next) => [`(${p}visibility != "private" && ${next}`, `((${p}visibility = "party" || ${p}visibility = "public") && ${next}`];
+// The new text names "public" first on purpose: 1763700000's DM read already says party || public, so down() can turn
+// back only what up() wrote (security review, 10 Dec).
+const PARTY = (p, next) => [`(${p}visibility != "private" && ${next}`, `((${p}visibility = "public" || ${p}visibility = "party") && ${next}`];
 // [collection, the party clause's old and new text, the Hidden read added at the end]
 const PARTS = [
   ["characters", PARTY("", "verified = true"), " || " + DM_HIDDEN],
