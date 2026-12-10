@@ -976,7 +976,8 @@ if (giftApi()) setTimeout(giftsLoad, 0);   // (after the first render: the devic
 // the campaign that the server lets this account read: the characters and play read rules' party part (verified, same
 // campaign, not Private; nothing new on the server). Each as its own sheet counts it (§1 partyGear: drops, gifts given
 // and items added in the app), so a given item shows once, on the receiver's side (D16a); this sheet's own from DATA.
-// Fetched each time Party opens; it needs a connection (no device copy of other players' sheets).
+// Fetched each time Party opens: the campaign's list (ids and names), then each sheet by itself; it needs a
+// connection (no device copy of other players' sheets).
 let gearSide = 'char', PARTY_INV = null;   // PARTY_INV: null (not asked), 'busy', 'off' (failed), else [{id, name, items}]
 const partyMay = () => { const a = giftApi(), c = window.SHEET.character || {};
   return !!(a && (a.canGive || (a.as || []).length) && c.campaign && window.SHEET.pb); };
@@ -984,7 +985,7 @@ const partySeg = () => '<div class="seg gearside" role="group" aria-label="{{att
   + '<button type="button" aria-pressed="'+(gearSide === 'char')+'" data-act="gift" data-g="side" data-id="char">{{gear.party.character}}</button>'
   + '<button type="button" aria-pressed="'+(gearSide === 'party')+'" data-act="gift" data-g="side" data-id="party">{{gear.party.party}}</button></div>';
 // one character's card: their items by name, with the count and "From Corwin" on a gift; no buttons
-const partyCard = p => '<section class="card partycard"><h2><span class="emo" aria-hidden="true">🎒</span><span class="pcname">'+esc(p.name || '{{plain:gear.gift.someone}}')+'</span></h2>'
+const partyCard = p => '<section class="card partycard" data-ch="'+esc(p.id)+'"><h2><span class="emo" aria-hidden="true">🎒</span><span class="pcname">'+esc(p.name || '{{plain:gear.gift.someone}}')+'</span></h2>'
   + (p.items.length ? '<div class="items">' + p.items.slice().sort((a, b) => a.name.localeCompare(b.name)).map(i => '<div class="item partyrow"><span class="n"><span class="iemo" aria-hidden="true">'+itemEmo(i)+'</span>'
       + '<span class="pci">'+esc(i.name)+(i.qty !== 1 ? ' <span class="muted num">×'+i.qty+'</span>' : '')+'</span>'
       + (i.from ? ' <span class="chip gfrom">{{gear.gift.from name='+esc(i.from)+'}}</span>' : '') + '</span></div>').join('') + '</div>'
@@ -1011,16 +1012,20 @@ function partyLoad(){
   PARTY_INV = 'busy'; partyPaint();
   const mine = { id: CHAR_ID, name: DATA.name, items: DATA.inventory.map(i => ({ id: String(i.id), name: String(i.name || ''), qty: +i.qty || 0, filter: i.filter, type: i.type, isContainer: i.isContainer, from: i.from || '' })) };
   return partyBusy = Promise.all([
-    pb.collection('characters').getFullList(Object.assign({ fields: 'id,name,data' }, q('campaign = {:c} && verified = true && id != {:id}', { c, id: CHAR_ID }))),
+    pb.collection('characters').getFullList(Object.assign({ fields: 'id,name' }, q('campaign = {:c} && verified = true && id != {:id}', { c, id: CHAR_ID }))),
     pb.collection('play').getFullList(Object.assign({ fields: 'character,state' }, q('character.campaign = {:c} && character.verified = true && character != {:id}', { c, id: CHAR_ID })))])
   .then(async ([chars, plays]) => {
     const st = Object.fromEntries(plays.map(r => [r.character, r.state]));
+    // each sheet opened on its own, one at a time: a list of more than one character carries no one else's sheet
+    // (server/pb_hooks/ddb.pb.js, #44), so the list above gives only ids and names; the same read rule decides here
+    // (one the server no longer shows, gone Private meanwhile: 404, is left out; offline: the whole view says so)
+    for (const ch of chars) ch.data = await pb.collection('characters').getOne(ch.id, { fields: 'id,data', requestKey: null }).then(r => r.data || {}, e => { if (e && e.status === 404) return null; throw e; });
     // each one's gift rows (the route's party part: D16a); refused or gone: none
     const outs = await Promise.all(chars.map(ch => pb.send('/api/gifts/char/' + encodeURIComponent(ch.id), { requestKey: null }).then(l => giftsClean(l).out, () => [])));
-    const others = chars.map((ch, k) => ({ id: ch.id, name: String(ch.name || ''), items: partyGear((ch.data || {}).inventory, st[ch.id], outs[k]) }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const others = chars.map((ch, k) => ch.data && ({ id: ch.id, name: String(ch.name || ''), items: partyGear((ch.data || {}).inventory, st[ch.id], outs[k]) }))
+      .filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
     PARTY_INV = [mine].concat(others);
-  }, () => { PARTY_INV = 'off'; })
+  }).catch(() => { PARTY_INV = 'off'; })
   .finally(() => { partyBusy = null; if (gearSide === 'party') partyPaint(); });
 }
 // Change one entry's record (fn(record, D&D Beyond's item)), save, and rebuild the sheet. The record keeps D&D

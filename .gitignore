@@ -20,6 +20,7 @@ __pycache__/
 # Saved D&D Beyond answers tools/test/web/recheck.py writes and removes while it runs
 tools/test/fixtures/ddb/90000009[1-3].json
 tools/test/fixtures/ddb/90000009[56].json
+tools/test/fixtures/ddb/900000086.json
 
 # tools/test.sh timings and resume record (#364), and the --parallel run's copies of it (test-timings.tsv.sheetfail, #523)
 test-timings.tsv*
