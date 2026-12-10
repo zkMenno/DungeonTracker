@@ -115,7 +115,7 @@ footer.foot a{white-space:nowrap}
 /* name … ⋯ on top; who can see it with ☆ to its right under ⋯; Continue → on its own line, on the right. The ☆ used
    to sit left of the name and squeezed it, so class lines broke onto extra lines (Menno, 9 Dec 2026) */
 .ch{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:8px}
-.ch > .chstar{grid-column:2;grid-row:2;justify-self:center;margin-right:0}
+.ch > .chstar{grid-column:2;grid-row:2;justify-self:center}
 .ch > .chmore{grid-row:1;grid-column:2;justify-self:end}
 .ch > .chctl{grid-row:2;width:auto;justify-content:flex-start;flex-wrap:nowrap;min-width:0;grid-column:1}
 .ch > .chctl:empty{display:none}
@@ -456,7 +456,7 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 }
 .invite .row{flex-wrap:wrap}
 /* ── Character rows: ⭐ playing now, ⋯ menu (order, archive, remove), archived list ─────────────────────── */
-.chstar{appearance:none;background:none;border:0;padding:4px 8px;margin-right:4px;font-size:1.25rem;line-height:1;color:var(--muted);cursor:pointer;align-self:center;min-width:44px;min-height:44px;display:inline-grid;place-items:center;transition:transform .1s var(--ease-out)}   /* 44 px to tap */
+.chstar{appearance:none;background:none;border:0;padding:4px 8px;font-size:1.25rem;line-height:1;color:var(--muted);cursor:pointer;align-self:center;min-width:44px;min-height:44px;display:inline-grid;place-items:center;transition:transform .1s var(--ease-out)}   /* 44 px to tap */
 .chstar.on{color:var(--brass)}
 @media (hover:hover) and (pointer:fine){
 .chstar:hover{color:var(--brass)}
