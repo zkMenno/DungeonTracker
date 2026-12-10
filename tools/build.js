@@ -321,7 +321,7 @@ framePage('help.html', { title: 'common.pages.help', head: { url: '/help', desc:
 // /dm (src/dm.html + web/dm.js, shared rolling 1c): the same frame as Privacy & terms. Signed-in only (dm.js
 // sends anyone else to sign in); not indexed.
 framePage('dm.html', { title: 'home.dm.title', head: { url: '/dm' }, css: ['dm.css', 'board-roles.css'], src: 'src/dm.html',
-  scripts: '<script src="/pocketbase.umd.js"></script>\n<script src="/foe-icons.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm-journal.js"></script>\n<script src="/dm-campimg.js"></script>\n<script src="/dm-npcs.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n' });
+  scripts: '<script src="/pocketbase.umd.js"></script>\n<script src="/foe-icons.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm-campimg.js"></script>\n<script src="/board-roles.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n' });
 // ── Web app: joining a table by its Join QR or code (#287) ─────────────────────────────────────────────────
 // /map, /map?code=<code> and /map/<code> (server/pocketbase-main.go serves this page there): one box for the table
 // code, then the character picker (web/map.js; texts: src/text/server.json → join.*). Signed out it goes through the
@@ -571,6 +571,9 @@ function stamp(W) {
   for (const f of ['sheet-boot.js', 'try-boot.js', 'feedback.js', 'icons.js', 'dm-foes.js', 'dm-3d.js', 'board.js', 'foe-icons.js']) { const src = fs.readFileSync(path.join(W, f), 'utf8');
     if (!MARK.test(src)) throw new Error(f + ': the ASSET_V marker is missing (tools/build.js fills in the map after it)');
     fs.writeFileSync(path.join(W, f), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify(map))); }
+  // dm.js gets only the two tab scripts it loads at the tab's first open (#787)
+  { const src = fs.readFileSync(path.join(W, 'dm.js'), 'utf8'); if (!MARK.test(src)) throw new Error('dm.js: the ASSET_V marker is missing');
+    fs.writeFileSync(path.join(W, 'dm.js'), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify({ '/dm-journal.js': hashOf('dm-journal.js'), '/dm-npcs.js': hashOf('dm-npcs.js') }))); }
   // home-anim.js runs on every page, so it gets only the two files it loads (the front page's dice tray, #533)
   { const src = fs.readFileSync(path.join(W, 'home-anim.js'), 'utf8'); if (!MARK.test(src)) throw new Error('home-anim.js: the ASSET_V marker is missing');
     fs.writeFileSync(path.join(W, 'home-anim.js'), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify({ '/three.min.js': map['/three.min.js'], '/home-dice.js': map['/home-dice.js'] }))); }

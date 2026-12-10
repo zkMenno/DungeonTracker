@@ -233,7 +233,7 @@
       if (!st.moved) for (const t of S.lib) st.pend[t.id] = 1;   // the first time: the whole device list goes (merged, never overwriting)
       const put = S.lib.filter(t => st.pend[t.id]).slice(0, MAX_LIB), del = st.del.slice(0, 200);
       if (!put.length && !del.length && st.moved) return;
-      busy.lib = true; const sent = new Map(put.map(t => [t.id, t.u]));
+      busy.lib = true; const sent = new Map(put.map(t => [t.id, t.u])); let got = false;
       try {
         const r = await H.api('/api/foes/types', { put, del });
         wait.lib = 0; st.moved = true;
@@ -245,10 +245,11 @@
         for (const id of refused) delete st.pend[id];   // too big for the account (12 KB): stays on this device until changed
         if (full.length) S.info = '{{plain:home.dm.foes.syncFull n=' + full.length + '}}';
         else if (refused.length) S.info = '{{plain:home.dm.foes.syncBig n=' + refused.length + '}}';
-        sends++; takeLib(r.types || []);
+        sends++; takeLib(r.types || []); got = true;
       } catch (e) { if (!gone(e)) later('lib', '', libSend); }
       busy.lib = false;
       if (Object.keys(st.pend).some(id => S.lib.some(t => t.id === id && t.u !== sent.get(id))) || st.del.length) libSoon();
+      return got;   // the answer carried the account's list (start() then skips its own fetch, #787)
     }
     function libSoon(){ if (!started) return; clearTimeout(T.lib); T.lib = setTimeout(libSend, 600); }
     let sends = 0;   // counts finished sends: a list fetched before one finished is older than what it answered
@@ -372,7 +373,7 @@
       if (!H.pb || !H.pb.authStore || !H.pb.authStore.isValid) return;
       ensure();   // this device's list is read first: an answer from the server is laid over it, never in its place
       started = true;
-      libSend(); libPull();
+      libSend().then(got => { if (!got) libPull(); });   // the first send answers with the list: no second fetch (#787)
       // live: the server pings this account's own topic when its bestiary changes on another device (server/live_pings.go, #110)
       if (H.pb && !subLib) { subLib = true; let t = 0; window.liveSub(H.pb, () => H.pb.realtime.subscribe('dt/foes/' + ((H.pb.authStore.record || {}).id || '-'), () => { clearTimeout(t); t = setTimeout(() => { if (!busy.lib && !Object.keys(st.pend).length) libPull(); }, 300); })); }   // once: a refused one goes live later (keepLive, #663)
       if (S.tid) fightOpen(S.tid);

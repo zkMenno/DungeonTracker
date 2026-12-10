@@ -663,6 +663,7 @@
       "added": "Inscribed.",
       "empty": "No notes for this table yet.",
       "loading": "Opening the journal…",
+      "loadFailed": "Your journal wouldn’t open. Check your connection and open the tab again.",
       "pin": "Pin",
       "unpin": "Unpin",
       "edit": "Edit",
