@@ -50,8 +50,13 @@ routerAdd("POST", "/api/board/open", (e) => {
   let rec = B.boardOf($app, at.t.id, false);
   if (!rec || !(B.J(rec, "party") || []).length) $app.runInTransaction(tx => { B.boardOf(tx, at.t.id, true); B.partyToBoard(tx, at.t.id); rec = B.boardOf(tx, at.t.id, false); });
   else if (at.isDm) rec = B.partyRepair($app, at.t.id, rec);   // the DM's open puts a stale party right (#777); no write if it isn't
+  // boards.doors (#770) on a board from before it: filled once, the board read again inside the transaction so a move
+  // saved meanwhile is kept (this route's read above is outside one)
+  if (rec && !B.J(rec, "doors")) $app.runInTransaction(tx => { const r = B.boardOf(tx, at.t.id, false); if (r && !B.J(r, "doors")) { B.doorsFill(tx, r); r.set("v", r.getInt("v") + 1); tx.save(r); } rec = r || rec; });
   const isDm = at.isDm;   // the DM or the co-DM (#292)
-  return e.json(200, Object.assign(B.fogOut(rec, isDm ? B.fightRec($app, at.t.id) : null, isDm), { role: at.role }, isDm ? { acs: B.seatAcs($app, at.t.id), hidden: B.hiddenSeats($app, at.t.id) } : {}));   // the DM: and the enemies under fog (#338); role: #292; the seats' AC (#347)
+  const out = Object.assign(B.fogOut(rec, isDm ? B.fightRec($app, at.t.id) : null, isDm), { role: at.role }, isDm ? { acs: B.seatAcs($app, at.t.id), hidden: B.hiddenSeats($app, at.t.id) } : {});
+  if (at.spec && out.board) delete out.board.doors;   // a spectator sees no door marks (#770; its record reads: server/board_maps.go enrichBoard)
+  return e.json(200, out);   // the DM: and the enemies under fog (#338); role: #292; the seats' AC (#347); Hidden seats, id and name (#806)
 }, $apis.requireAuth("users", "board_guests"));
 
 routerAdd("POST", "/api/board/move", (e) => {
@@ -193,6 +198,7 @@ routerAdd("POST", "/api/board/layout", (e) => {
     rec.set("v", rec.getInt("v") + 1);
     B.revealStep(tx, rec, before, ms);   // a hero the DM placed or moved lifts the fog around it (#358)
     fr = B.fogStep(tx, T, rec, ms, fr).fr;
+    if (places.length) B.doorsFill(tx, rec, ms);   // a map moved, scaled or hidden: its doors with it (#770)
     tx.save(rec);
   }); } catch (err) { if (!bad && !gone) throw err; }
   if (gone) throw new NotFoundError("{{plain:server.table.notThere}}");
@@ -229,6 +235,10 @@ onRecordCreate((e) => {
 }, "boards");
 onRecordUpdate((e) => {
   const was = e.record.original();
+  // boards.doors (#770): the doors players see follow the fog and the walls in the same save, whichever route made it
+  if (e.record.getString("fog") !== was.getString("fog") || e.record.getInt("wv") !== was.getInt("wv")) {
+    try { require(`${__hooks}/board_hooks.js`).doorsFill(e.app, e.record); } catch (err) { e.app.logger().warn("board doors", "error", String(err)); }
+  }
   if (e.record.getString("undo") !== was.getString("undo") || e.record.getString("redo") !== was.getString("redo") || !e.record.getString("hist") || e.record.getString("hist") === "null") {
     try { const bu = require(`${__hooks}/board_utils.js`), L = f => { try { return JSON.parse(e.record.getString(f) || "null"); } catch (_) { return null; } };
       e.record.set("hist", bu.histOf(L("undo"), L("redo"))); } catch (err) { e.app.logger().warn("board hist", "error", String(err)); }
@@ -495,10 +505,21 @@ const fogMaps = (e) => {
   try { const B = require(`${__hooks}/board_hooks.js`); e.app.runInTransaction(tx => {
     let rec; try { rec = tx.findRecordById("boards", e.record.getString("board")); } catch (_) { return; }
     const T = tx.findRecordById("tables", rec.getString("table")), r = B.fogStep(tx, T, rec);
-    if (r.board) tx.save(rec);
+    if (B.doorsFill(tx, rec) || r.board) tx.save(rec);   // and the doors players see (#770): a new map's, or a removed one's gone
   }); } catch (err) { e.app.logger().warn("board fog maps", "error", String(err)); }
 };
 onRecordAfterCreateSuccess(fogMaps, "board_maps");
+// a map's walls or hidden changed outside the board's routes (the staff dashboard, a superuser): the doors players see
+// again (#770). The routes' own saves already did it, so this finds nothing to change and saves nothing.
+onRecordAfterUpdateSuccess((e) => {
+  e.next();
+  const was = e.record.original();
+  if (e.record.getString("walls") === was.getString("walls") && e.record.getBool("hidden") === was.getBool("hidden")) return;
+  try { const B = require(`${__hooks}/board_hooks.js`); e.app.runInTransaction(tx => {
+    let rec; try { rec = tx.findRecordById("boards", e.record.getString("board")); } catch (_) { return; }
+    if (B.doorsFill(tx, rec)) tx.save(rec);
+  }); } catch (err) { e.app.logger().warn("board doors map", "error", String(err)); }
+}, "board_maps");
 onRecordAfterDeleteSuccess(fogMaps, "board_maps");
 // a deleted map that the table was brought to (#696; a removal, or a scene load swapping the board's maps): the focus
 // goes back to {}, with a v so every page hears it. Its own transaction after the fog's, never failing the delete.

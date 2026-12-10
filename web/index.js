@@ -86,7 +86,7 @@ document.addEventListener('click', e => { const a = e.target.closest('[data-go]'
   if (pb.authStore.isValid) { history.replaceState(null, '', '/'); renderHome(); window.scrollTo(0, 0); return; }   // signed in: Get started = your characters
   renderLogin(a.dataset.go); });
 // "Have your character link ready?": keep it (this tab only) for after sign-in, or add it now when signed in.
-// (the same box is in the hero and in How it works, step II)
+// (one box, under the party; How it works, step II links to it)
 document.querySelectorAll('form.quicklink').forEach(f => f.addEventListener('submit', e => {
   e.preventDefault();
   const id = ddbId(e.target.url.value), m = e.target.querySelector('.ql-msg');

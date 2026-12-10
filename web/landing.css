@@ -28,6 +28,8 @@
 .cta-row{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;margin-bottom:10px}
 @media (max-width:520px){
 .cta-row{flex-direction:column;align-items:stretch;gap:8px;text-align:center}
+/* the try link lines up left with the proof line under it (Menno, 10 Dec: centred it looked adrift) */
+.cta-row .herotry{text-align:left}
 }
 /* the proof line under the gold button (facts only), and the promise under every gold button (.risk) */
 .proof{margin:0;color:color-mix(in srgb,var(--muted) 80%,var(--ink));font-size:.875rem;line-height:1.45;max-width:680px;text-wrap:balance}
@@ -55,15 +57,6 @@
 @media (max-width:560px){
 .steps .substeps{padding-left:1.1em;margin:4px 0 8px}
 }
-/* inside a step card the form needs no frame of its own: only the card and the input box are outlined */
-.steps .ql-step{margin:8px 0 8px;max-width:none;padding:0;border:0;background:none;box-shadow:none}
-.steps .ql-step:focus-within{border:0;box-shadow:none}
-@media (hover:hover) and (pointer:fine){
-.steps .ql-step:hover{border:0;box-shadow:none}
-}
-@media (max-width:560px){
-.steps .ql-step{margin:8px 0}
-}
 /* bottom of the front page: a divider above the read-only / free / EU line; the EU flag is drawn (Windows shows
    the 🇪🇺 emoji as the letters "EU") */
 #quicklink + .rule{margin:36px auto 48px}
@@ -77,6 +70,14 @@
 .d20-big{width:240px;height:240px}
 }
 .features h3 .ficon{font-size:1.5rem;flex:none}
+/* phones: the six feature cards two to a row (10 Dec trim, Menno): emoji above the title, tighter padding. Phones
+   under 370 px keep one card per row: two would be too narrow to read. */
+@media (min-width:370px) and (max-width:520px){
+#landing > .features{grid-template-columns:1fr 1fr;gap:8px}
+#landing > .features li{padding:16px 10px;min-width:0}
+#landing > .features h3{flex-direction:column;align-items:flex-start;gap:4px;font-size:1.0625rem;line-height:1.2;overflow-wrap:anywhere}
+#landing > .features p{font-size:.9375rem;line-height:1.5}   /* (the build glues the last words together, e.g. "clear rules explanation.": at 15 px they fit a half-width card) */
+}
 @media (max-width:520px){
 .ql-row{flex-direction:column}
 .hero-text .eyebrow{margin-bottom:24px}
@@ -296,12 +297,8 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 }
 }
 /* ── How it works: the video beside the steps, step I as a checklist, hover lift ───────────────────────── */
-/* the video + Artificer bottom-align with the CTA button on desktop while keeping the heading 24 px above the steps; mobile stacks heading → video → steps */
+/* the video + Artificer bottom-align with the CTA button on desktop while keeping the heading 24 px above the steps; below 860 px the heading sits just above the steps (Menno, 10 Dec) and the small video beside step I (further down) */
 .howgrid{display:grid;grid-template-columns:300px 1fr;gap:0 40px;margin:0 0 24px;align-items:center}
-@media (max-width:860px){
-.howgrid{grid-template-columns:1fr;gap:24px}
-.howgrid > h2{margin:0}
-}
 @media (min-width:861px){
 .howgrid{grid-template-columns:320px 1fr;grid-template-rows:1fr auto;gap:0 48px;align-items:end}
 .howgrid > h2{grid-column:2;grid-row:1;margin:0 0 24px}
@@ -309,16 +306,34 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .howgrid > .howside{grid-column:2;grid-row:2}
 }
 .howgrid .clip{width:100%;gap:0}
+/* phones and tablets: the clip stands small beside step I instead of a screen-tall block above the steps (10 Dec trim,
+   Menno). Clip and steps share one grid cell; step I keeps a left margin and the clip's height, so step II starts
+   under both. The Artificer sits out here. */
 @media (max-width:860px){
-.howgrid .clip{width:min(300px,86vw);margin:0 auto}
-.clip-pc{height:155px;margin-bottom:-18px}
+.howgrid{--clipw:124px;grid-template-columns:var(--clipw) 1fr;gap:24px 0}
+.howgrid > h2{grid-column:1 / -1;margin:0}
+.howgrid > .clip{grid-column:1;grid-row:2;align-self:start;position:relative;z-index:1}
+.howgrid > .howside{grid-column:1 / -1;grid-row:2}
+.howgrid .clip-pc{display:none}
+.howgrid .clipphone{border-radius:22px;padding:7px}
+.howgrid .clipphone video{border-radius:15px}
+.howgrid .steps > li:first-child{margin-left:calc(var(--clipw) + 12px);min-height:calc((var(--clipw) - 14px) * 1174 / 540 + 14px);box-sizing:border-box}
+}
+@media (max-width:520px){
+.howgrid{--clipw:112px}
+}
+@media (max-width:359px){   /* (a 320 px phone: too narrow for step I beside the clip, so the small clip stands above the heading, which stays just above the steps) */
+.howgrid > .clip{grid-column:1 / -1;grid-row:1;justify-self:center;width:var(--clipw)}
+.howgrid > h2{grid-row:2}
+.howgrid > .howside{grid-row:3}
+.howgrid .steps > li:first-child{margin-left:0;min-height:0}
 }
 .howgrid .steps{margin:0}
 .howcta{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:48px 4px 0}   /* (more room above the button, H13-14, Menno 8 Dec; was 28 px) */
 @media (max-width:520px){
 .howcta{flex-direction:column;align-items:stretch;text-align:center}
 }
-/* step I as a short checklist, step II with the same link box as the hero */
+/* step I as a short checklist */
 .steps .substeps li{margin:2px 0;display:list-item;background:none;border:0;border-radius:0;padding:0}
 .howside .limits{margin:16px 4px 0;color:var(--muted);font-size:var(--read);line-height:1.5}
 .howcta span{color:var(--muted);font-size:var(--read)}

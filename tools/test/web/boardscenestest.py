@@ -383,9 +383,10 @@ pw = [req('PATCH', '/api/collections/board_maps/records/' + m['id'], {'walls': s
 n8 = scene({'op': 'list'}, td, T8)[1]['n']
 s, r = scene({'op': 'save', 'name': 'Too dense'}, td, T8)
 check('a dense 12-map scene (400 walls a map) is refused: sceneBig, nothing saved', pw == [200] * 12 and s == 400 and 'too much' in json.dumps(r) and scene({'op': 'list'}, td, T8)[1]['n'] == n8, [pw, s, r])
-before8 = [(m['id'], len(m.get('walls') or [])) for m in byOrder(B8)]
+wallsSU = lambda bid: [(m['id'], len(m.get('walls') or [])) for m in sorted(maps(bid, SU), key=lambda m: m['order'])]   # walls are hidden fields since #770: read as the superuser
+before8 = wallsSU(B8)
 s, r = scene({'op': 'load', 'id': SC7}, td, T8)
-check('…and a load over that board (its Undo too big) is refused the same way, the board untouched', s == 400 and 'too much' in json.dumps(r) and [(m['id'], len(m.get('walls') or [])) for m in byOrder(B8)] == before8
+check('…and a load over that board (its Undo too big) is refused the same way, the board untouched', s == 400 and 'too much' in json.dumps(r) and wallsSU(B8) == before8 and sum(n for _, n in before8) == 12 * 400
       and scene({'op': 'list'}, td, T8)[1]['undo'] is False, [s, r])
 
 print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

@@ -170,6 +170,17 @@ const mapsIn = (app, boardId) => app.findRecordsByFilter("board_maps", "board = 
   id: m.id, w: m.getInt("w"), h: m.getInt("h"), x: m.getFloat("x"), y: m.getFloat("y"), scale: m.getFloat("scale"), order: m.getInt("order"), hidden: m.getBool("hidden"),
   walls: J(m, "walls") || [], lights: J(m, "lights") || [],
 }));
+// boards.doors (#770): the doors players and the screen may see, written IN MEMORY on rec from its maps and fog (the
+// caller saves; board.pb.js's boards hook does it on every save that changes fog or wv). maps: mapsIn's, when the caller
+// has them. → true when it changed.
+function doorsFill(app, rec, maps) {
+  const W = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js"), FG = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fog.js");
+  const ms = maps || mapsIn(app, rec.id), idx = FG.index(J(rec, "fog"), ms);
+  const info = {}, next = W.doorsSeen(ms, (x, y) => FG.underAt(idx, x, y), info);
+  if (info.cut) try { app.logger().warn("board doors over the cap", "board", rec.id, "left out", info.cut); } catch (_) {}
+  if (JSON.stringify(next) === rec.getString("doors")) return false;
+  rec.set("doors", next); return true;
+}
 
 // What players may know of the DM's fight, written onto the board record rec IN MEMORY (the caller saves): the summary
 // of the copies they may see (decision 1, levels per copy since #263), and the enemy tokens, minus those under fog
@@ -359,6 +370,8 @@ function history(e, dir) {
       }
       const e = fromAll[fromAll.length - 1];
       let m = null; try { m = tx.findRecordById("board_maps", e.w); } catch (_) {}
+      // a door they can't see (#770): refused, the entry stays for the DM (a map gone or hidden: skipped below, as before)
+      if (!isDm && e.d && m && m.getString("board") === rec.id && !m.getBool("hidden") && !Wl.seenDoor(J(rec, "doors"), e.w, e.d)) { why = "wallDm"; return; }
       const st = m && m.getString("board") === rec.id && !m.getBool("hidden") ? Wl.stepEntry(dir, e, Wl.wallsOf(J(m, "walls"), { w: m.getInt("w"), h: m.getInt("h") }), isDm) : { skip: true };
       if (st.err) { why = st.err; return; }
       fromAll = fromAll.slice(0, -1);
@@ -408,7 +421,11 @@ function walls(e) {
   const at = access(e, true), b = e.requestInfo().body || {};
   const ROLLBACK = new Error("board: rolled back");
   let rec = null, m = null, bad = "", gone = false, fr = null;
-  if (b.walls == null && b.lights == null) throw new BadRequestError("board walls: send walls or lights");
+  if (b.walls == null && b.lights == null) {   // a read (#770): walls and lights are hidden fields, the DM-like read them here
+    const rec0 = boardOf($app, at.t.id, false), out = {};
+    if (rec0) for (const m of mapsIn($app, rec0.id)) out[m.id] = { walls: W.wallsOf(m.walls, m), lights: W.lightsOf(m.lights, m) };
+    return e.json(200, { maps: out });
+  }
   try { $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", at.t.id);
     if (!dmLike(T, at.me, tx)) { gone = true; return; }
@@ -453,6 +470,7 @@ function door(e) {
     rec = boardOf(tx, T.id, false);
     m = rec && wallMap(tx, rec, b.map);
     if (!m || (!isDm && m.getBool("hidden"))) { why = "noDoor"; return; }   // a hidden map: as if it weren't there
+    if (!isDm && !W.seenDoor(J(rec, "doors"), m.id, b.id)) { why = "noDoor"; return; }   // a door under fog (#770): as if it weren't there, before "Locked" or "same" could tell
     const r = W.tapDoor(W.wallsOf(J(m, "walls"), { w: m.getInt("w"), h: m.getInt("h") }), b.id, b.s, isDm ? "dm" : "table");
     if (r.err === "same") return;   // two taps at once: the second finds it done
     if (r.err) { why = r.err; return; }
@@ -465,7 +483,7 @@ function door(e) {
   });
   if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
   if (why) throw new BadRequestError(TEXT[why]);
-  return e.json(200, Object.assign(fogOut(rec, fr, isDm), { walls: J(m, "walls") || [] }));
+  return e.json(200, Object.assign(fogOut(rec, fr, isDm), isDm ? { walls: J(m, "walls") || [] } : {}));   // the walls: the DM-like only (#770)
 }
 // POST /api/board/tlight {table, id, l: {b, d} | null} → {board}: the light a token carries (a torch, the Light cantrip,
 // custom). The DM-like for any token; a player for their own character's token (Menno, 28 Nov); a screen never. Not in
@@ -587,7 +605,7 @@ const out = rec => rec && {
   ask: J(rec, "ask") || null,   // #346: the open "Ask for saves"
   focus: J(rec, "focus") || {},   // #696: {map, at} the DM last brought everyone to ({} on a board from before)
   id: rec.id, table: rec.getString("table"), grid: J(rec, "grid"), locked: rec.getBool("locked"), tokens: J(rec, "tokens") || [],
-  foes: J(rec, "foes") || [], fx: J(rec, "fx") || [], covers: J(rec, "covers") || [], fog: J(rec, "fog") || {}, reveal: J(rec, "reveal") || {}, stickers: J(rec, "stickers") || [], party: J(rec, "party") || [], turn: J(rec, "turn") || {}, tlights: J(rec, "tlights") || {}, wv: rec.getInt("wv"), canUndo: (J(rec, "undo") || []).length > 0, canRedo: (J(rec, "redo") || []).length > 0, hist: J(rec, "hist"), v: rec.getInt("v"),
+  foes: J(rec, "foes") || [], fx: J(rec, "fx") || [], covers: J(rec, "covers") || [], fog: J(rec, "fog") || {}, reveal: J(rec, "reveal") || {}, stickers: J(rec, "stickers") || [], party: J(rec, "party") || [], turn: J(rec, "turn") || {}, tlights: J(rec, "tlights") || {}, doors: J(rec, "doors") || {}, wv: rec.getInt("wv"), canUndo: (J(rec, "undo") || []).length > 0, canRedo: (J(rec, "redo") || []).length > 0, hist: J(rec, "hist"), v: rec.getInt("v"),
 };
 
 const maps = boardId => $app.findRecordsByFilter("board_maps", "board = {:b}", "order", 12, 0, { b: boardId }).map(m => ({
@@ -1162,4 +1180,4 @@ function foePic(e) {
   return servePic(e, r.baseFilesPath(), r.getString("file"));
 }
 
-module.exports = { picReader, servePic, walls, door, tlight, fogAll, revealOfAll, endAsk, seatAcs, size, flip, codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyRepair, partyFor, offBoard, hiddenSeats, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps, revealStep, revealAll };
+module.exports = { doorsFill, picReader, servePic, walls, door, tlight, fogAll, revealOfAll, endAsk, seatAcs, size, flip, codmOnLeave, dmLike, isSpectator, SPECTATOR, saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyRepair, partyFor, offBoard, hiddenSeats, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, joinWait, allowScreen, access, boardOf, foesToBoard, history, out, maps, revealStep, revealAll };
