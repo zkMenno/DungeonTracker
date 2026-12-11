@@ -290,6 +290,7 @@ elif [ -x "$PB_BIN" ]; then
   t boardonesavetest "map board, one save for concentration and party (server: the fog's end and the caster's concentration reach a board together, #302)" python3 tools/test/web/boardonesavetest.py "$B"
   t boardjointest "board codes (server: 8-letter codes, no site-wide lock-out by 20 addresses, only wrong codes count per address, #320 #290)" python3 tools/test/web/boardjointest.py "$B"
   t boardsavetest "map board savings (server: an open that changes nothing writes nothing, the undo history stays on the server, HP from kept sheet facts, #329)" python3 tools/test/web/boardsavetest.py "$B"
+  t rulespintest "collection rules pinned (server: every collection's list, view, create, update, delete, auth and manage rules as tools/test/rules-pinned.json says; security audit 2026-12)" python3 tools/test/web/rulespintest.py "$B"
   t readrulestest "read rules (server: who reads a sheet, its tracker and notes, without @collection joins, #325)" python3 tools/test/web/readrulestest.py "$B"
   t publicsharetest "Public sheets without sign-in (server: link-only reads, notes hidden, owner-only writes, noindex, robots.txt; #548)" python3 tools/test/web/publicsharetest.py "$B"
   t readpathstest "one-at-a-time sheet reads (server: opening, a one-record list, live updates, each by the rule, #149)" python3 tools/test/web/readpathstest.py "$B"
