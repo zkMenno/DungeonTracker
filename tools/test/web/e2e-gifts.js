@@ -27,20 +27,22 @@ const DAGGER = '1081762489', BOW = '1081762491', SWORD = '1081762490';
   const gear = async (p, path) => { if (path) await p.goto(B + path); else await p.reload(); await p.waitForSelector('#vitals');
     await p.evaluate(() => showTab('gear')); await p.evaluate(() => giftsLoad()); await watch.still(p); };
   const menu = async (p, sel) => { await p.evaluate(s => { const m = document.querySelector(s).closest('.gmenu'); if (m.hidden) document.querySelector('[aria-controls="' + m.id + '"]').click(); }, sel); await p.click(sel); };
-  const box = async (p, pick) => { await p.waitForSelector('.giftbox'); if (pick) await p.click('.giftbox .atopt >> text=' + pick); await p.click('.giftbox [data-m="1"]'); };
+  // pick: the receiver's character id (#859: by name it took the first "Pip Mossbottom", often another test's on the same
+  // server, so the gift went to someone else and never showed on this Pip's sheet)
+  const box = async (p, pick) => { await p.waitForSelector('.giftbox'); if (pick) await p.click('.giftbox .atopt:has(input[name="gto"][value="' + pick + '"])'); await p.click('.giftbox [data-m="1"]'); };
   const has = (p, name) => p.evaluate(n => DATA.inventory.filter(i => i.name === n).reduce((a, i) => a + i.qty, 0), name);
   const toast = p => p.waitForSelector('.toast.geartoast').then(t => t.textContent());
 
   const c = await player('corwin', 'https://www.dndbeyond.com/characters/900000001');
   const pp = await player('pip', 'https://www.dndbeyond.com/characters/900000002');
   for (const p of [c, pp]) await api('/api/collections/characters/records/' + await p.evaluate(() => window.SHEET.character.id), { method: 'PATCH', headers: { Authorization: su }, body: JSON.stringify({ verified: true, visibility: 'party' }) });
-  const cPath = await c.evaluate(() => location.pathname), pPath = await pp.evaluate(() => location.pathname);
+  const cPath = await c.evaluate(() => location.pathname), pPath = await pp.evaluate(() => location.pathname), pId = await pp.evaluate(() => window.SHEET.character.id);
   await gear(c); await gear(pp);
   const d0 = await has(c, 'Dagger');
   ok('(set-up: both verified in Saltreach Crossing; Give… on Corwin\'s Dagger)', await c.evaluate(id => !!document.querySelector('.gmenu [data-g="give"][data-id="' + id + '"]'), DAGGER));
 
   // ── Give and accept ──
-  await menu(c, '.gmenu [data-g="give"][data-id="' + DAGGER + '"]'); await box(c, 'Pip Mossbottom');
+  await menu(c, '.gmenu [data-g="give"][data-id="' + DAGGER + '"]'); await box(c, pId);
   ok('Corwin gives Pip a Dagger: "Offered…"', /Offered Dagger to Pip Mossbottom/.test(await toast(c)));
   ok('…one Dagger fewer on his sheet', await until(c, n => DATA.inventory.filter(i => i.name === 'Dagger').reduce((a, i) => a + i.qty, 0) === n, d0 - 1));
   await c.evaluate(() => { document.querySelector('.lostcard').open = true; });
@@ -106,7 +108,7 @@ const DAGGER = '1081762489', BOW = '1081762491', SWORD = '1081762490';
   const lid = await c.evaluate(() => (DATA.inventory.find(i => i.added && i.name === 'Lantern, Hooded') || {}).id);
   // (the tracker must reach the server first: the route finds an added item in the play record)
   ok('(Corwin\'s added lantern reached his play record)', await watch.poll(c, async id => { const r = await window.SHEET.pb.collection('play').getFirstListItem('character = "' + window.SHEET.character.id + '"'); return !!(r.state.addm || {})[id]; }, lid));
-  await menu(c, '.gmenu [data-g="give"][data-id="' + lid + '"]'); await box(c, 'Pip Mossbottom'); await toast(c);
+  await menu(c, '.gmenu [data-g="give"][data-id="' + lid + '"]'); await box(c, pId); await toast(c);
   ok('Add item, then give: the lantern leaves Corwin\'s list', await until(c, () => !DATA.inventory.some(i => i.name === 'Lantern, Hooded')));
   await gear(pp, pPath); await pp.click('.giftcard [data-g="accept"]');
   ok('…and Pip accepts it', await until(pp, () => DATA.inventory.some(i => i.name === 'Lantern, Hooded' && i.from === 'Corwin Tidewell')));
