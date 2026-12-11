@@ -75,15 +75,18 @@ main.dmmain:has(.dmsheet){z-index:3}   /* over the site's top bar (z 2) while th
 @media (max-width:719px){
 .dmdicebtn{display:none}
 .dmdock{display:flex;justify-content:flex-end;align-items:center;position:fixed;z-index:30;left:0;right:0;bottom:0;box-sizing:border-box;height:calc(64px + env(safe-area-inset-bottom));
-    padding:0 calc(16px + env(safe-area-inset-right)) env(safe-area-inset-bottom) 16px;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.25)}
-.dmdock[hidden],body:has(#dm input:not([type=checkbox]):not([type=radio]):focus,#dm textarea:focus) .dmdock{display:none}
+    padding:0 calc(16px + env(safe-area-inset-right)) env(safe-area-inset-bottom) 16px;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.25);transition:visibility 0s linear 250ms}
+.dmdock[hidden]{display:none}
+/* (hidden at once, back 250 ms after the field lets go: a tap on a button low on the page blurs the field first, and a
+   dock coming straight back would take the tap's release instead of that button) */
+body:has(#dm input:not([type=checkbox]):not([type=radio]):focus,#dm textarea:focus) .dmdock{visibility:hidden;transition-delay:0s}
 .dmfab{display:grid;place-items:center;
     width:48px;height:48px;border-radius:50%;border:1px solid var(--brass);background:var(--brass);color:var(--bg);font-size:1.5rem;cursor:pointer;
     box-shadow:0 2px 8px rgba(0,0,0,.3);transition:transform var(--t-press) var(--ease-out);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 .dmfab[hidden]{display:none}
 .dmfab:active{transform:scale(.97)}
 .dmfab:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-body.dmtabbed #dm{padding-bottom:88px}
+body.dmtabbed #dm{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 .dmhead{grid-template-columns:minmax(0,1fr) !important}
 .dmheadb{justify-content:flex-start}
 }
@@ -203,13 +206,9 @@ details.dmbecome:not([open]){gap:0}
 .foelist{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
 .foerow{border-radius:12px;background:var(--raised);border:1px solid var(--line);overflow:hidden}
 .foerow.open{border-color:var(--brass)}
-/* copies of one kind folded into one row (#868): the group looks like a row; open, its copies sit inside it */
-.foegrp{border-radius:12px;background:var(--raised);border:1px solid var(--line);overflow:hidden}
-.foegrp.open{border-color:var(--brass)}
-.foegrp.down .foename{opacity:.7}
-.foegrp>.foelist{margin:0;padding:0 8px 8px}
-.foegrp>.foehead .foehp{font-family:inherit}
-.foegrpn{font-family:var(--f-num,inherit);font-variant-numeric:tabular-nums;color:var(--brass)}
+/* a long fight scrolls in its own box (#868, D2: 16 goblins pushed the Monster book 3,500 px down a phone); at its
+   ends the page scrolls on (no overscroll-behavior: the box mustn't trap a thumb mid-page) */
+.foefightl{max-height:min(60vh,560px);grid-auto-rows:max-content;overflow-y:auto;scrollbar-width:thin}
 .foeaddrow{margin-top:0}
 .foerow.down .foename{text-decoration:line-through;opacity:.7}
 /* the enemy's token look in its row (#289: its own monster icon, else #278's type icon), the size of two lines of text */

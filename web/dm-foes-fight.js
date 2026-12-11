@@ -290,22 +290,6 @@
       + (res && D ? '<p class="small muted" role="status">{{home.dm.foes.gsResult ab=' + AB_LONG[D.ab] + ' dc=' + D.dc + '}}</p><ul class="foelist foesvl">' + res + '</ul>' : '')
       + '<div class="row saverow"><button type="button" class="btn" id="foegsclose">{{home.dm.foes.bookClose}}</button><button type="button" class="btn primary" id="foegsgo"' + (S.busy ? ' disabled' : '') + '>🎲 {{home.dm.foes.gsRoll}}</button></div></div>';
   }
-  // #868 (D2): FOLD_AT or more copies of one kind fold into one row ("Goblin ×8", their HP together), opened with a tap,
-  // so 16 goblins don't push the Monster book 3,500 px down a phone. A group holding the open copy stays open.
-  const FOLD_AT = 3;
-  function groupHtml(t, cs){
-    const ty = S.fight.types[t], open = !!S.grp[t] || cs.some(c => c.id === S.open), up = cs.filter(alive),
-      hp = up.reduce((n, c) => n + c.hp, 0), max = cs.reduce((n, c) => n + c.max, 0);
-    return '<li class="foegrp' + (open ? ' open' : '') + (up.length ? '' : ' down') + '"><button type="button" class="foehead" data-foegrp="' + esc(t) + '" aria-expanded="' + open + '">'
-      + '<span class="foename">' + lookSvg(ty) + esc(ty.name) + ' <span class="foegrpn">×' + cs.length + '</span></span><span class="foeac">{{home.dm.foes.acShort ac=' + (+ty.ac) + '}}</span>'
-      + '<span class="foehp small muted">' + (up.length ? '{{plain:home.dm.foes.grpUp n=' + up.length + '}}' : '<b>{{home.dm.foes.down}}</b>') + '</span>'
-      + '<span class="foebar" aria-hidden="true"><span style="transform:scaleX(' + (max ? hp / max : 0).toFixed(3) + ')"></span></span></button>'
-      + (open ? '<ul class="foelist">' + cs.map(rowHtml).join('') + '</ul>' : '') + '</li>';
-  }
-  function listHtml(){
-    const by = new Map(); for (const c of S.fight.copies) { if (!by.has(c.t)) by.set(c.t, []); by.get(c.t).push(c); }
-    return '<ul class="foelist">' + [...by].map(([t, cs]) => cs.length >= FOLD_AT && S.fight.types[t] ? groupHtml(t, cs) : cs.map(rowHtml).join('')).join('') + '</ul>';
-  }
   // the turn order's Roll initiative (#868, D3: next to New fight in dm.js's turn order card); none without enemies
   const initBtn = () => { ensure(); const f = S.fight; if (!f.copies.length) return '';
     const todo = f.copies.some(c => !Object.values(f.init).some(ids => ids.includes(c.id)));
@@ -317,7 +301,7 @@
     return '<section class="card dmfoe" id="dmfight2">' + H.secH('👹', '{{home.dm.foes.fightTitle}}')
       // D2: the Monster book in one tap, without scrolling past the fight
       + '<div class="row saverow foeaddrow"><button type="button" class="btn" id="foeaddmore">➕ {{home.dm.foes.addMore}}</button></div>'
-      + (f.copies.length ? listHtml() : '<p class="muted">{{home.dm.foes.fightEmpty}}</p>')
+      + (f.copies.length ? '<ul class="foelist foefightl">' + f.copies.map(rowHtml).join('') + '</ul>' : '<p class="muted">{{home.dm.foes.fightEmpty}}</p>')
       + (S.msg ? '<p class="small dmmsg bad" role="status">' + esc(S.msg) + '</p>' : '')
       + (S.info ? '<p class="small dmmsg" role="status">' + esc(S.info) + '</p>' : '')
       + (f.copies.length ? (S.gs.open ? saveHtml() : '<div class="row saverow"><button type="button" class="btn" id="foegs"' + (f.copies.some(alive) ? '' : ' disabled') + '>🛡️ {{home.dm.foes.gsTitle}}</button></div>')

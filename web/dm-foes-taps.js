@@ -37,7 +37,6 @@
       ensure(); const d = b.dataset;
       if (S.form && b.closest('#dmlib')) readForm(box);
       // the row's button keeps the focus (Enter opened it and the next Tab goes into it; #107)
-      if (d.foegrp) { S.grp[d.foegrp] = !S.grp[d.foegrp]; if (!S.grp[d.foegrp] && S.open && (copyOf(S.open) || {}).t === d.foegrp) { S.open = ''; S.amt = ''; } H.repaint(); return focus('[data-foegrp="' + d.foegrp + '"]'); }
       if (d.foe) { S.open = S.open === d.foe ? '' : d.foe; S.amt = ''; S.ask = ''; H.repaint(); return focus('[data-foe="' + d.foe + '"]'); }
       if (d.foehurt || d.foeheal) { const c = copyOf(d.foehurt || d.foeheal), a = amt(); if (!c || !a) return; S.amt = ''; return setHp(c, d.foehurt ? -a : a); }
       if (d.foeatk) { const [id, i] = d.foeatk.split(':'), c = copyOf(id); if (c) attack(c, +i); return; }

@@ -1,6 +1,6 @@
 // ── DM enemies (loaded by /dm before web/dm.js; spec: the D&D project doc claude/spec-dm-enemies.md) ──────────
 // The enemy tracker on the DM screen. Two cards:
-//   👹 Enemies in the fight: one row per enemy copy (name, AC, an HP bar); 3 or more of one kind fold into one row (#868). Tap a row to open it: change its HP
+//   👹 Enemies in the fight: one row per enemy copy (name, AC, an HP bar); a long list scrolls in its own box (#868). Tap a row to open it: change its HP
 //      (damage or heal), roll one of its attacks and then the damage, an advantage / disadvantage switch, its notes,
 //      and Remove. At 0 HP a copy says "Down" and drops out of the turn order (dm.js asks alive() for each row).
 //      "Roll initiative" (drawn in dm.js's turn order card, beside New fight, #868) rolls one d20 for each type of enemy not rolled yet (a group, like the 2024 optional rule),
@@ -52,7 +52,6 @@
   const S = { lib: [], fight: null, tid: '', form: null, open: '', amt: '', deploy: {}, mode: {}, last: {},
     fogged: new Set(),   // the copies standing under the board's fog of war (#338; the server's foe_fights.fogged): hidden from players like Hidden ones
     hid: true, rollHp: false, each: false, busy: false, msg: '', info: '', ask: '', stat: '', cond: '',
-    grp: {},   // the folded kinds opened with a tap (#868; type id → true)
     gs: { open: false, pick: {}, ab: 'dex', dc: '', res: {}, err: '' },   // the group save: who, which ability, the DC, results by copy id
     book: { ed: '2024', q: '', cr: '', ty: '', sz: '', n: 1, shown: 40, data: {}, load: '', err: '', msg: '' } };   // ty: a creature type (LOOKS), sz: a size
   // The players' conditions (engine §3 CONDS) and the six abilities
