@@ -86,19 +86,31 @@ function giftItem(inv, qty) {
 // What is left of each gift of one item, and of the item to give (the one count, spec "One count").
 //   rows: the gifts of one src from one character ({id, qty, fromBase, state, ask, created}); pending asks are
 //   skipped (only a Give takes anything off). nowQty: the giver's count now (D&D Beyond's, or an added item's own).
-//   Oldest first, each row loses what was removed since its fromBase (the count when it was given), and a removal
-//   counts once across all of them. → {left: what is left to give, rows: {id: what is left of that gift}}; a row at 0
-//   is hidden (the giver used it up before it was accepted, or recorded the gift on D&D Beyond).
+//   Each row loses what was removed since its fromBase (the count when it was given), a removal counting once across
+//   all of them (tally, #872). → {left: what is left to give, rows: {id: what is left of that gift}}; a row at 0 is
+//   hidden (the giver used it up before it was accepted, or recorded the gift on D&D Beyond).
 function giftsLeft(rows, nowQty) {
-  const now = Math.max(0, Math.floor(+nowQty) || 0), out = {};
-  const live = (Array.isArray(rows) ? rows : []).filter(r => r && !(r.ask && r.state !== "accepted"))
-    .sort(older);
-  let applied = 0, given = 0;
-  live.forEach(r => {
-    const q = Math.max(0, Math.floor(+r.qty) || 0), take = Math.min(q, Math.max(0, (Math.floor(+r.fromBase) || 0) - now - applied));
-    applied += take; given += q - take; out[r.id] = q - take;
-  });
-  return { left: Math.max(0, now - given), rows: out };
+  const k = tally(rows, nowQty), out = {};
+  let given = 0;
+  k.live.forEach(r => { out[r.id] = r.q - k.take[r.id]; given += out[r.id]; });
+  return { left: Math.max(0, k.now - given), rows: out };
+}
+// The count behind giftsLeft (#872). A removal since a gift is a level of the giver's count between now and the gift's
+// fromBase, and each level counts once. Every row's levels start just above now, so the rows take them from there,
+// smallest fromBase first, oldest first on a tie (a gift recorded on D&D Beyond still clears the gift it was for).
+// That is the most a removal can take and never more: oldest first with a running sum (before #872) took a removal
+// from before a newer gift off it again, and the newer gift then handed over items the giver no longer had.
+// → {now, live: rows sorted, with q, take: {id: removal taken}, below: {id: levels taken by the rows before it}}
+const n0 = v => Math.max(0, Math.floor(+v) || 0), baseOf = r => Math.floor(+r.fromBase) || 0;
+const older = (a, b) => String(a.created || "").localeCompare(String(b.created || "")) || String(a.id).localeCompare(String(b.id));
+const order = (a, b) => (baseOf(a) - baseOf(b)) || older(a, b);
+function tally(rows, nowQty) {
+  const now = n0(nowQty), take = {}, below = {};
+  const live = (Array.isArray(rows) ? rows : []).filter(r => r && !(r.ask && r.state !== "accepted")).sort(order)
+    .map(r => Object.assign({}, r, { q: n0(r.qty) }));
+  let used = 0;
+  live.forEach(r => { below[r.id] = used; take[r.id] = Math.min(r.q, Math.max(0, baseOf(r) - now - used)); used += take[r.id]; });
+  return { now, live, take, below };
 }
 
 // ── Server-side parts (given the app or the transaction; no PocketBase globals, so the file still loads in node) ──
@@ -137,7 +149,7 @@ const overCap = (app, filter, params, cap) => app.findRecordsByFilter("item_gift
 // closed, as the records rules (1765260000_hidden_sharing.js) and board_hooks.js do
 const shared = s => !!s && ["party", "public"].includes(s.getString("visibility"));
 // Decline (maker false: by whoever may accept it) or Take back (maker true: by whoever made it): a pending row only,
-// read, checked and deleted in one transaction (#845), so an Accept landing in between can't be deleted after it
+// read, checked, settled and deleted in one transaction (#845), so an Accept landing in between can't be deleted after it
 // counted (the item would exist twice). → true when it went.
 function dropPending(app, id, me, maker) {
   let ok = false;
@@ -145,38 +157,61 @@ function dropPending(app, id, me, maker) {
     let r; try { r = tx.findRecordById("item_gifts", id); } catch (_) { return; }
     const who = side(tx, r.getString(r.getBool("ask") === maker ? "to" : "from"));
     if (r.getString("state") !== "pending" || !who || who.getString("owner") !== me) return;
-    tx.delete(r); ok = true;
+    dropRow(tx, r); ok = true;
   });
   return ok;
 }
 const hidden = s => !!s && s.getString("visibility") === "hidden";
 
-// Accepting a gift that is partly used up (giftsLeft gives it less than its qty, more than 0): the row keeps only what
-// is left, so the receiver never gets items the giver no longer has. The removal that cut it is then used up: each row
-// that saw it gets a fromBase that much lower (never below nowQty), so no other gift loses it again.
-// → {qty, bases: {row id: new fromBase}} for the caller to store; null when nothing changes.
-function shrinkTo(rows, id, nowQty) {
-  const now = Math.max(0, Math.floor(+nowQty) || 0), r = (rows || []).find(x => x && x.id === id), left = giftsLeft(rows, now).rows[id];
-  if (!r || !(left > 0) || left >= r.qty) return null;
-  return { qty: left, bases: rebase(rows, now, r.qty - left, id) };
+// What an Accept of gift id hands over: what is left of it, less what the giver dropped or used beyond what was free
+// (lost: a drop on the Gear tab, or an added item's uses a sync took in, say from a second phone that hadn't seen the
+// gift; #872 attack: those items are gone, and the gift can't hand them over). 0: nothing, the gift goes as used up.
+function handOver(rows, id, nowQty, lost) {
+  const g = giftsLeft(rows, nowQty);
+  return Math.max(0, (g.rows[id] || 0) + Math.min(0, g.left - n0(lost)));
 }
-// giftsLeft's order: oldest first, then by id
-const older = (a, b) => String(a.created || "").localeCompare(String(b.created || "")) || String(a.id).localeCompare(String(b.id));
-// the removal one row took (cut) used up: that row and the ones after it in giftsLeft's order count it once less.
-// Older rows never counted it (review of ec47de3: rebasing them too made an older gift worth more than the giver had).
-const rebase = (rows, now, cut, id) => {
-  const me = rows.find(x => x && x.id === id), b = {};
-  rows.forEach(x => { if (x && x.fromBase > now && (x.id === id || older(me, x) < 0)) b[x.id] = Math.max(now, x.fromBase - cut); });
+// Accepting a gift that is partly used up: the row keeps only what it hands over, so the receiver never gets items the
+// giver no longer has, and the removal that cut it is used up (settle). → {qty, bases: {row id: new fromBase}} for the
+// caller to store; null when nothing changes (a whole gift) or nothing is left (the caller drops it as used up).
+function shrinkTo(rows, id, nowQty, lost) {
+  const r = (Array.isArray(rows) ? rows : []).find(x => x && x.id === id), h = handOver(rows, id, nowQty, lost);
+  if (!r || !(h > 0) || h >= n0(r.qty)) return null;
+  return { qty: h, bases: settle(rows, nowQty, id) };
+}
+// Row id leaves the count (used up, declined, taken back; or accepted shrunk and kept with base now): the levels it
+// took are used up, so no other row takes them again and every other row keeps exactly what it had (#872: deleting it
+// plainly let an accepted gift take that removal too, and the giver got items back). Bases above those levels move
+// down by what it took; a row before it with its base among them sits just below them (it had taken all of its qty);
+// a row after it whose levels they were gets base now (it took nothing, as before). → {row id: new fromBase}.
+function settle(rows, nowQty, id) {
+  const k = tally(rows, nowQty), me = k.live.find(x => x.id === id), b = {};
+  if (!me) return b;
+  const c = k.take[id], low = k.now + k.below[id];
+  b[id] = k.now;
+  if (!c) return b;
+  k.live.forEach(x => {
+    if (x.id === id || baseOf(x) <= low) return;
+    if (order(x, me) < 0) b[x.id] = Math.max(low, baseOf(x) - c);
+    else b[x.id] = baseOf(x) - c > low ? baseOf(x) - c : k.now;
+  });
   return b;
-};
+}
 // A pending gift at 0 (the giver used it up, or recorded it on D&D Beyond) goes, inside tx (#846 review: it counts
 // toward the caps but no sheet shows it, so nobody could take it back or refuse it). The removal it took is used up
-// with it: the other rows' fromBase go down by its qty (as shrinkTo), so the next gift doesn't lose it again.
+// with it (settle), so the next gift doesn't lose it again.
 // r: the row read in tx; rows: plainRow of every row of its item; nowQty: the giver's count now (0 when it's gone).
 function dropUsedUp(tx, r, rows, nowQty) {
-  const now = Math.max(0, Math.floor(+nowQty) || 0), bases = rebase(rows, now, r.getInt("qty"), r.id);
+  const bases = settle(rows, nowQty, r.id);
   for (const k in bases) { if (k === r.id) continue; const o = tx.findRecordById("item_gifts", k); o.set("fromBase", bases[k]); tx.save(o); }
   tx.delete(r);
+}
+// Every delete of a pending row goes through here (Decline, Take back, a side that left the campaign; #872 attack): a
+// gift's removal stays used (settle), or an accepted gift of the same item would take it again and the giver would get
+// items back. An ask took nothing off: it just goes. r: the row read in tx.
+function dropRow(tx, r) {
+  if (r.getBool("ask") || r.getString("state") !== "pending") { tx.delete(r); return; }
+  const f = r.getString("from"), src = r.getString("src"), sh = sheetOf(tx, f), it = itemOn(sh.data, sh.state, src);
+  dropUsedUp(tx, r, tx.findRecordsByFilter("item_gifts", "from = {:f} && src = {:s}", "", 0, 0, { f, s: src }).map(plainRow), it ? it.qty : 0);
 }
 // The pending gifts (not asks) among recs that are at 0 go, each in its own transaction, read again inside it (an
 // Accept landing first wins). → the ids that went.
@@ -198,4 +233,4 @@ function dropAllUsedUp(app, recs, left) {
   return gone;
 }
 
-module.exports = { MAX, checkGive, checkTake, itemOn, giftItem, giftsLeft, shrinkTo, rebase, side, sameCampaign, sheetOf, plainRow, leftOf, overCap, shared, hidden, dropPending, dropUsedUp, dropAllUsedUp };
+module.exports = { MAX, checkGive, checkTake, itemOn, giftItem, giftsLeft, handOver, shrinkTo, settle, side, sameCampaign, sheetOf, plainRow, leftOf, overCap, shared, hidden, dropPending, dropRow, dropUsedUp, dropAllUsedUp };
