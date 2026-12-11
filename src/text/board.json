@@ -77,7 +77,15 @@
     "hidden": "hidden",
     "hiddenHelp": "Hidden from the players. Put it on the map to reveal it there.",
     "revealed": "{name} is on the map: the players see it now.",
-    "place": "Place:"
+    "place": "Place:",
+    "party": "Party",
+    "everyone": "Place everyone",
+    "members": "Show {name} one by one",
+    "more": "{n} more ›",
+    "full": "A board holds 60 tokens at most. Take some off first.",
+    "backInTray": "{what} went back to the tray.",
+    "placed": "{n} placed. Undo takes them back.",
+    "all": "Everyone"
   },
   "pop": {
     "hidden": "{name} is hidden from the players. It waits in the tray.",

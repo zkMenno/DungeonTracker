@@ -120,7 +120,15 @@
       "The DM's tray",
       "Characters and enemies not on the map yet."
     ],
-    "place": "Before the list"
+    "place": "Before the list",
+    "party": "The tray's group of the heroes not on the map yet (shown as \"Party ×4\", #864)",
+    "everyone": "Tray button: puts every hero and every enemy not yet on the map in two groups in the middle of the screen (#864)",
+    "members": "Read-out name of the ▾ beside a tray group: shows its members to place one",
+    "more": "The tray's end while some of it is out of sight; tapping scrolls the rest in",
+    "full": "Toast: a group or Place everyone would pass the board's 60 tokens",
+    "backInTray": "Toast after the top bar's Undo took a placed group off the map ({what}: the group's name, or Everyone)",
+    "placed": "Toast after a group or Place everyone was put on the map",
+    "all": "The name Undo's toast uses for Place everyone's tokens"
   },
   "pop": {
     "hidden": "Toast after the DM picks Hidden for an enemy in its map pop: its token leaves the map",

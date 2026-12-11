@@ -217,6 +217,15 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
 .btray{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:6px;align-items:center;padding:6px 8px;max-width:calc(100vw - 16px);box-sizing:border-box;
   overflow-x:auto;overscroll-behavior:contain;background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:16px;box-shadow:0 0 0 1px var(--line);z-index:9;pointer-events:none}   /* its gaps and label let a tap through to the map (e2e-boardfront: a cover under it) */
 .btray > *{pointer-events:auto}
+/* #864 (M3): groups ("Goblin ×8") and their ▾, Place everyone first; on a tablet or computer the tray wraps onto two rows
+   and then scrolls inside itself, with "n more ›" at its end while some of it is out of sight (a phone: one row, sideways) */
+.btgrp{display:inline-flex;gap:2px;flex:none}
+.btgrp .grp{border-radius:999px 0 0 999px}
+.btopen{border-radius:0 999px 999px 0;padding:0 12px;min-width:44px;justify-content:center}
+.ball{font-weight:700;border-color:var(--brass)}
+.btmore{position:sticky;right:0;bottom:0;flex:none;align-self:flex-end;font:inherit;font-size:.8125rem;font-weight:700;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--brass);
+  background:var(--surface);color:var(--ink);cursor:pointer;pointer-events:auto}
+@media (min-width:641px){ .btray{flex-wrap:wrap;max-width:min(960px,calc(100vw - 200px));max-height:108px;overflow-y:auto;overflow-x:hidden;justify-content:center} }
 .btraylab{font-size:.8125rem;font-weight:700;color:var(--muted);white-space:nowrap;padding:0 4px}
 .btitem{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px 4px 4px;min-height:44px;flex:none;max-width:220px;touch-action:pan-x}
 .btitem .btn-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

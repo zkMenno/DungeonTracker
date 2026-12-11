@@ -1182,6 +1182,25 @@
   const trayPic = id => { const c = st.chars[id], seat = ((st.board && st.board.party) || []).find(x => x && x.id === id);
     return (c && c.pic && !/^\/api\//.test(c.pic) ? c.pic : '') || (seat ? ddbImg(seat.av) : '') || (c && c.rec && c.rec.data ? ddbImg(c.rec.data.avatar) : ''); };
   // The DM's tray: the party's characters and the fight's enemies not on the board yet; drag one on, or tap it
+  const trayOpen = new Set();   // the groups whose members show (#864)
+  // the tray's groups: [{key, name, foe, ids}], heroes first, then enemy types in fight order
+  function trayGroups(chars, foes) {
+    const out = [];
+    const party = chars.filter(m => !(st.hidSeats && st.hidSeats.has(m.character)));   // a Hidden seat (#806) can't be placed
+    if (party.length > 1) out.push({ key: 'party', name: '{{plain:board.tray.party}}', foe: false, ids: party.map(m => m.character) });
+    const by = new Map();
+    for (const c of foes) { if (visOf(c) === 'h') continue; if (!by.has(c.t)) by.set(c.t, []); by.get(c.t).push(c.id); }
+    for (const [t, ids] of by) if (ids.length > 1) { const ty = st.fight && st.fight.types && st.fight.types[t]; out.push({ key: 't:' + t, name: String((ty && ty.name) || '?'), foe: true, ids }); }
+    return out;
+  }
+  // the "more" cue (#864): while the tray holds more than it shows, "n more" at its end scrolls the rest in
+  function trayMore() {
+    const tr = $('#btray'); if (!tr) return; let m = tr.querySelector('.btmore'); if (m) m.remove();
+    requestAnimationFrame(() => {
+      const box = tr.getBoundingClientRect(), hid = [...tr.querySelectorAll('.btitem')].filter(b => { const r = b.getBoundingClientRect(); return r.right > box.right + 1 || r.bottom > box.bottom + 1 || r.left < box.left - 1; }).length;
+      if (!hid) return; m = document.createElement('button'); m.type = 'button'; m.className = 'btmore'; m.textContent = '{{plain:board.tray.more n=' + hid + '}}';
+      m.addEventListener('click', () => tr.scrollBy({ left: tr.clientWidth * 0.8, top: tr.clientHeight * 0.8, behavior: REDUCE.matches ? 'auto' : 'smooth' })); tr.appendChild(m); });
+  }
   function paintTray() {
     const tr = $('#btray'); if (!tr) return;
     if (!st.isDm || !st.board) { tr.hidden = true; tr.innerHTML = ''; return; }
@@ -1190,11 +1209,22 @@
     const foes = st.fight ? (st.fight.copies || []).filter(c => !on.has(c.id)) : [];
     tr.hidden = !chars.length && !foes.length;
     if (tr.hidden) { tr.innerHTML = ''; return; }
-    tr.innerHTML = '<span class="btraylab">{{board.tray.place}}</span>'
-      + chars.map(m => { const pic = trayPic(m.character); return '<button type="button" class="btitem" data-place="c" data-id="' + esc(m.character) + '"><span class="bdot' + (pic ? ' pic' : '') + '" style="--ring:' + ringOf(m.character) + (pic ? ';background-image:url(&quot;' + esc(pic) + '&quot;)' : '') + '" aria-hidden="true">' + esc(initialOf(m.name)) + '</span><span class="btn-n">' + esc(m.name || '?') + '</span></button>'; }).join('')
-      + foes.map(c => '<button type="button" class="btitem foe' + (visOf(c) === 'h' ? ' hid' : '') + '" data-place="f" data-id="' + esc(c.id) + '"'
+    // groups (#864, M3): the unplaced heroes as "Party ×4", two or more unplaced copies of one enemy type as "Goblin ×8"
+    // (a Hidden copy stays on its own: putting it on the map reveals it); ▾ opens a group's members to place one
+    const groups = trayGroups(chars, foes), inGroup = new Set(groups.flatMap(g => g.ids));
+    const one = (kind, id) => kind === 'c' ? charItem(chars.find(m => m.character === id)) : foeItem(foes.find(c => c.id === id));
+    const charItem = m => { const pic = trayPic(m.character); return '<button type="button" class="btitem" data-place="c" data-id="' + esc(m.character) + '"><span class="bdot' + (pic ? ' pic' : '') + '" style="--ring:' + ringOf(m.character) + (pic ? ';background-image:url(' + JSON.stringify(pic) + ')' : '') + '"></span><span class="btn-n">' + esc(m.name || '?') + '</span></button>'; };
+    const foeItem = c => '<button type="button" class="btitem foe' + (visOf(c) === 'h' ? ' hid' : '') + '" data-place="f" data-id="' + esc(c.id) + '"'
         + (visOf(c) === 'h' ? ' title="{{attr:board.tray.hiddenHelp}}"' : '') + '><span class="bdot" style="--ring:#B3261E"></span><span class="btn-n">'
-        + (visOf(c) === 'h' ? '<span aria-hidden="true">🙈 </span>' : '') + esc(c.name || '?') + (visOf(c) === 'h' ? '<span class="vh"> ({{board.tray.hidden}})</span>' : '') + '</span></button>').join('');
+        + (visOf(c) === 'h' ? '<span aria-hidden="true">🙈 </span>' : '') + esc(c.name || '?') + (visOf(c) === 'h' ? '<span class="vh"> ({{board.tray.hidden}})</span>' : '') + '</span></button>';
+    tr.innerHTML = '<span class="btraylab">{{board.tray.place}}</span>'
+      + (chars.length + foes.length > 1 ? '<button type="button" class="btitem ball" data-placeall="1">{{board.tray.everyone}}</button>' : '')
+      + groups.map(g => '<span class="btgrp"><button type="button" class="btitem grp' + (g.foe ? ' foe' : '') + '" data-group="' + esc(g.key) + '"><span class="bdot" style="--ring:' + (g.foe ? '#B3261E' : 'var(--brass)') + '"></span><span class="btn-n">' + esc(g.name) + ' ×' + g.ids.length + '</span></button>'
+        + '<button type="button" class="btitem btopen" data-gopen="' + esc(g.key) + '" aria-expanded="' + trayOpen.has(g.key) + '" aria-label="' + esc('{{plain:board.tray.members name=' + g.name + '}}') + '">' + (trayOpen.has(g.key) ? '▴' : '▾') + '</button></span>'
+        + (trayOpen.has(g.key) ? g.ids.map(id => one(g.foe ? 'f' : 'c', id)).join('') : '')).join('')
+      + chars.filter(m => !inGroup.has(m.character)).map(charItem).join('')
+      + foes.filter(c => !inGroup.has(c.id)).map(foeItem).join('');
+    trayMore();
   }
 
   // ── The board from the server ───────────────────────────────────────────────────────────────────────────
@@ -1364,6 +1394,7 @@
     const r = await api('/api/board/open', { table: TID });
     if (typeof r.role === 'string') st.role = r.role;   // dm, codm, player, screen or spectator (#292)
     if (r.acs && typeof r.acs === 'object') st.acs = r.acs;   // the DM's board: the seats' AC (#347), only in this answer
+    if (Array.isArray(r.hidden)) st.hidSeats = new Set(r.hidden.map(h => String(h && typeof h === 'object' ? h.id || h.character || '' : h)));   // Hidden seats (#806): never in a group (#864)
     takeBoard(r.board, { quiet: true, noSlide: true, fogged: r.fogged });   // the start, or what changed while this page wasn't listening
   }
   // A tablet session (board_guests, #240) may not call GET /api/tables (server/board_maps.go tabletOK): it reads the
@@ -2544,6 +2575,63 @@
     try { await pb.send('/api/board/map/' + id, { method: 'DELETE', requestKey: null }); await layout({}, true); await readMaps(); }
     catch (e) { toast(errText(e), 'bad'); }
   }
+  // a token's place-to-be from the tray: its size, speed and Tiny (as place() below works them out)
+  function trayToken(kind, id) {
+    let sz = 1, sp = 6, ti = false;
+    if (kind === 'c') { const ch = st.chars[id]; if (ch && ch.D) { sp = Math.max(0, Math.min(40, Math.floor((ch.D.speedM || 9) / 1.5 + 1e-9))); } }
+    else { const c = st.fight && (st.fight.copies || []).find(x => x.id === id), ty = c && st.fight.types ? st.fight.types[c.t] : null;
+      const m = ty && String(ty.kind || '').match(/^\s*(tiny|small|medium|large|huge|gargantuan)\b/i); if (m) { sz = SIZES[m[1].toLowerCase()]; ti = /^tiny$/i.test(m[1]); } }
+    return Object.assign({ k: kind, id, sz, sp }, ti ? { ti: true } : {});
+  }
+  // a tight cluster around world point (wx, wy) (#864): the biggest first, each on the free spot nearest the middle, no
+  // two overlapping and none over a token already there. Squares and no grid: whole squares; hex: whole hexes (each
+  // spot snapped as a drop is). → the place list, or the ones that fitted within 12 squares
+  function cluster(list, wx, wy, taken) {
+    const g = G(), hexy = GR.hex(g), busy = taken || new Set(), out = [];
+    const mark = (x, y, sz) => { for (let i = 0; i < sz; i++) for (let j = 0; j < sz; j++) busy.add(Math.round(x + i) + ',' + Math.round(y + j)); };
+    const free = (x, y, sz) => { for (let i = 0; i < sz; i++) for (let j = 0; j < sz; j++) if (busy.has(Math.round(x + i) + ',' + Math.round(y + j))) return false; return true; };
+    if (!taken) for (const t of (st.board && st.board.tokens) || []) mark(t.x, t.y, hexy ? 1 : t.sz);
+    const rings = []; for (let dy = -12; dy <= 12; dy++) for (let dx = -12; dx <= 12; dx++) rings.push([dx, dy]);
+    rings.sort((a, b) => (a[0] * a[0] + a[1] * a[1]) - (b[0] * b[0] + b[1] * b[1]) || a[1] - b[1] || a[0] - b[0]);
+    for (const t of list.slice().sort((a, b) => b.sz - a.sz)) {
+      for (const [dx, dy] of rings) {
+        const at = snap(wx - t.sz * g.sq / 2 + dx * g.sq, wy - t.sz * g.sq / 2 + dy * g.sq, t.sz), w = hexy ? 1 : t.sz;
+        if (!free(at.x, at.y, w)) continue;
+        mark(at.x, at.y, w); if (hexy && t.sz > 1) for (const [ex, ey] of [[1, 0], [0, 1], [1, 1], [-1, 0], [0, -1]]) busy.add(Math.round(at.x + ex) + ',' + Math.round(at.y + ey));
+        out.push(Object.assign({}, t, { x: at.x, y: at.y })); break;
+      }
+    }
+    return out;
+  }
+  // a group from the tray (#864): its members in one cluster where it was dropped, else the middle of the screen; one
+  // layout call, so one step of the board's Undo
+  async function placeGroup(key, sx, sy) {
+    const on = new Set((st.board.tokens || []).map(t => t.id)), chars = st.members.filter(m => !on.has(m.character)), foes = st.fight ? (st.fight.copies || []).filter(c => !on.has(c.id)) : [];
+    const g = trayGroups(chars, foes).find(x => x.key === key); if (!g) return;
+    if (!g.foe && !isTablet()) await Promise.all(g.ids.filter(id => !st.chars[id]).map(id => readSheet(id).catch(() => {})));
+    const w = toWorld(sx == null ? innerWidth / 2 : sx, sy == null ? innerHeight / 2 : sy);
+    groupPut(cluster(g.ids.map(id => trayToken(g.foe ? 'f' : 'c', id)), w.x, w.y), g.name);
+  }
+  // one call for the lot; the top bar's ↶ then takes the whole group back off the map (Remove's way back, #538 job 2:
+  // the server's history has no "placed" entry). At most 60 tokens on a board (board_utils.js MAX_TOKENS)
+  function groupPut(put, what) {
+    if (!put.length) return;
+    if ((st.board.tokens || []).length + put.length > 60) { toast('{{plain:board.tray.full}}', 'bad'); return; }
+    layout({ place: put }).then(ok => { if (!ok) return;
+      putBack = { what, run: () => layout({ remove: put.map(t => t.id) }).then(ok => ok && toast('{{plain:board.tray.backInTray what=' + what + '}}')) };
+      toast('{{plain:board.tray.placed n=' + put.length + '}}'); paintBar(); });
+  }
+  // Place everyone (#864): the party left of the view's middle, every unplaced enemy that isn't Hidden right of it, in
+  // one call (one Undo). "The view" is what's on screen now, clear of the rail
+  async function placeAll() {
+    const on = new Set((st.board.tokens || []).map(t => t.id)), chars = st.members.filter(m => !on.has(m.character)), foes = st.fight ? (st.fight.copies || []).filter(c => !on.has(c.id) && visOf(c) !== 'h') : [];
+    if (!isTablet()) await Promise.all(chars.filter(m => !st.chars[m.character]).map(m => readSheet(m.character).catch(() => {})));
+    const rail = $('#bbar'), left = rail && innerWidth >= 600 ? rail.getBoundingClientRect().right : 0, mx = (left + innerWidth) / 2, my = innerHeight / 2, off = (innerWidth - left) / 4;
+    const a = toWorld(mx - off, my), b = toWorld(mx + off, my), busy = new Set();
+    for (const t of st.board.tokens || []) for (let i = 0; i < (GR.hex(G()) ? 1 : t.sz); i++) for (let j = 0; j < (GR.hex(G()) ? 1 : t.sz); j++) busy.add(Math.round(t.x + i) + ',' + Math.round(t.y + j));
+    const heroes = chars.filter(m => !(st.hidSeats && st.hidSeats.has(m.character)));
+    groupPut(cluster(heroes.map(m => trayToken('c', m.character)), a.x, a.y, busy).concat(cluster(foes.map(c => trayToken('f', c.id)), b.x, b.y, busy)), '{{plain:board.tray.all}}');
+  }
   // place a party character or an enemy from the tray: where it was dropped, or the middle of the screen
   async function place(kind, id, sx, sy) {
     if (kind === 'c' && !st.chars[id] && !isTablet()) await readSheet(id);   // its speed, when the DM may read that sheet
@@ -2623,6 +2711,9 @@
       case 'fullscreen': fsToggle(); break;
       default:
         if (b.dataset.place && !b._dragged) place(b.dataset.place, b.dataset.id);
+        if (b.dataset.group && !b._dragged) placeGroup(b.dataset.group);
+        if (b.dataset.placeall) placeAll();
+        if (b.dataset.gopen) { const k = b.dataset.gopen; if (trayOpen.has(k)) trayOpen.delete(k); else trayOpen.add(k); paintTray(); }
     }
   }
   // ── Full screen (#406, Menno 26 Nov: "map mode doesnt have a button to enter / exit full screen?") ──────────────
@@ -2684,7 +2775,7 @@
     const up = ev => {
       if (ev.pointerId !== e.pointerId) return;   // (another finger)
       removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-      if (ghost) { ghost.remove(); if (ev.type === 'pointerup' && !ev.target.closest('#btray,#bbar')) place(it.dataset.place, it.dataset.id, ev.clientX, ev.clientY);
+      if (ghost) { ghost.remove(); if (ev.type === 'pointerup' && !ev.target.closest('#btray,#bbar')) { if (it.dataset.group) placeGroup(it.dataset.group, ev.clientX, ev.clientY); else if (it.dataset.place) place(it.dataset.place, it.dataset.id, ev.clientX, ev.clientY); }
         setTimeout(() => { it._dragged = false; }, 0); }
     };
     addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
