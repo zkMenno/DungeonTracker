@@ -81,11 +81,10 @@ input,select{font:inherit;padding:12px 12px;border-radius:10px;border:1px solid 
 /* the header's Beta badge is its own button beside the logo link: it opens the feedback window (feedback.js,
    data-feedback; Menno, 11 Dec) */
 .brandrow{display:flex;align-items:center;gap:12px;min-width:0}
-.brandrow .betatag{font-size:.625rem;cursor:pointer;flex:none;transition:background-color var(--t-fade) var(--ease),color var(--t-fade) var(--ease)}
+.brandrow .betatag{position:relative;font-size:.625rem;cursor:pointer;flex:none;transition:background-color var(--t-fade) var(--ease),color var(--t-fade) var(--ease)}
 @media (hover:hover) and (pointer:fine){
 .brandrow .betatag:hover{background:color-mix(in srgb,var(--brass) 22%,transparent);color:var(--ink)}
 }
-.brandrow .betatag{position:relative}
 .brandrow .betatag::after{content:"";position:absolute;inset:-12px -6px}   /* a 44 px tall touch area around the small badge */
 .brandrow .betatag:active{transform:scale(.96)}
 .brandrow .betatag:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
