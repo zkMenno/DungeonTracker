@@ -3,7 +3,7 @@
   "title": "Privacy & Terms",
   "menu": "Sections of this page",
   "short": {
-    "text": "<b>In short.</b> This is a free, unofficial hobby app for tracking D&D characters at the table.",
+    "text": "<b>In short.</b> This is a free and open-source, unofficial hobby app for tracking D&D Beyond characters at the table.",
     "stores": "It stores only what it needs to work: your email, a username, your trackers and your notes.",
     "where": "Your account and data are kept on a server in Germany (Hetzner), with an encrypted backup copy in France (Scaleway), inside the EU, under European data protection law (GDPR).",
     "noAds": "No ads, no tracking cookies, nothing sold or shared. We only count visits, anonymously, on our own server.",

@@ -34,14 +34,15 @@ const B = watch.B;
   ok('How it works, step II says where the link comes from', /address from the browser/.test(await f.textContent('.how .steps')));
   // #686 (Menno, 8 Dec): the footer's "Made with 🎲 by Menno" and its links name him; no other place does.
   const nameOutsideFooter = p => p.evaluate(() => { const c = document.body.cloneNode(true);
-    c.querySelectorAll('footer, script, style, noscript, template').forEach(x => x.remove());
+    // the footer's band, and on /support the same Made with line in the page's card (Menno, 11 Dec), may name him
+    c.querySelectorAll('footer, .supportmain .foot-who, script, style, noscript, template').forEach(x => x.remove());
     return [c.textContent, document.title, ...[...document.querySelectorAll('head meta[content]')].map(m => m.content), ...[...document.querySelectorAll('body [aria-label], body [title], body img[alt]')]
-      .filter(x => !x.closest('footer')).map(x => [x.getAttribute('aria-label'), x.title, x.alt].join(' '))].join(' ').match(/.{0,40}menno.{0,40}/gi); });
+      .filter(x => !x.closest('footer, .supportmain .foot-who')).map(x => [x.getAttribute('aria-label'), x.title, x.alt].join(' '))].join(' ').match(/.{0,40}menno.{0,40}/gi); });
   ok('the footer says “Made with 🎲 by Menno”', /Made with\s.{0,4}\s?by Menno/.test(await f.textContent('footer')), await f.textContent('footer'));
   for (const path of ['/', '/help', '/legal', '/support']) {
     if (path !== '/') await f.goto(B + path, { waitUntil: 'networkidle' });
     const hit = await nameOutsideFooter(f);
-    ok('no place but the footer names Menno (' + path + ')', !hit, hit);
+    ok('no place but the footer (and the Support card\'s Made with line) names Menno (' + path + ')', !hit, hit);
   }
 
   // ── Try-out sheet at 320 px: the HP drawer's OK keeps its ✓ on the same line ──

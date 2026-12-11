@@ -68,7 +68,7 @@
     "heightRedone": "{name}’s height set again (set by {who})"
   },
   "empty": {
-    "dmIntro": "Map mode: a simple VTT for your in-person table.",
+    "dmIntro": "Map Mode: a simple VTT for your in-person table.",
     "dmDrop": "Drop a map here, or choose one.",
     "choose": "Choose a map",
     "noMap": "The DM hasn’t laid out a map yet."

@@ -82,7 +82,8 @@
 /* the perks list with d20 bullets, Get started "or" Log in */
 .perks{list-style:none;padding:0;margin:0 0 48px;display:grid;gap:8px;max-width:34em;font-size:1.125rem;line-height:1.45}
 .perks li{position:relative;padding-left:32px}
-.perks li::before{content:"";position:absolute;left:0;top:.2em;width:18px;height:18px;background:var(--brass);opacity:.9;
+.perks li::before{content:"";position:absolute;left:0;top:.2em;width:18px;height:18px;background:var(--brass);opacity:.9;transform:rotate(-18deg);   /* tilted like the logo's d20 */
+ 
   clip-path:polygon(50% 3%,93% 27%,93% 73%,50% 97%,7% 73%,7% 27%)}
 /* ── Front page motion: drifting dice, spinning hero d20, CTA glint, reveal on scroll (web/home-anim.js) ─── */
 .hero-text,.hero-art{position:relative;z-index:1}
@@ -441,7 +442,10 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 /* z-index 6: the name plates stay in front of every hero, also a lifted (hovered, z-index 5) one (Menno, 11 Dec) */
 .plates{z-index:6;list-style:none;margin:0;padding:0;position:absolute;left:50%;top:79.235%;transform:translateX(-50%);display:flex;gap:calc(14 * 100cqw / 790);width:max-content}
 .plates li{transition:transform var(--t-move) var(--ease),box-shadow var(--t-fade) var(--ease);display:flex;flex-direction:column;gap:1px;padding:calc(8 * 100cqw / 790) calc(12 * 100cqw / 790) calc(9 * 100cqw / 790);flex:none;max-width:calc(230 * 100cqw / 790);overflow-wrap:anywhere;text-align:left;
-  border:1px solid #a88a55;border-radius:calc(6 * 100cqw / 790);background:linear-gradient(#ecdcb8,#cfb98d);filter:drop-shadow(0 6px 7px rgba(0,0,0,.5));
+  border:1px solid #a88a55;border-radius:calc(6 * 100cqw / 790);filter:drop-shadow(0 6px 7px rgba(0,0,0,.5));
+  /* the roll result card's parchment (fibres, grain, a stain, darker edges) over the plate's own colour (Menno, 11 Dec) */
+  background:var(--grain-fibre),var(--grain-fine),var(--grain-stain),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.22) 100%),linear-gradient(#ecdcb8,#cfb98d);
+  background-size:600px 300px,180px 180px,420px 420px,100% 100%,100% 100%;box-shadow:inset 0 0 0 1px rgba(255,248,230,.35),inset 0 0 18px rgba(120,70,20,.28);
   color:#4a3a22;font-size:calc(14 * 100cqw / 790);line-height:1.25}
 .plates .bk{font-family:var(--f-display);font-weight:500;color:#6b5233;font-size:calc(11 * 100cqw / 790);letter-spacing:.08em}
 .plates .bt{font-family:var(--f-display);font-weight:700;color:#2a1a04;font-size:calc(15 * 100cqw / 790)}

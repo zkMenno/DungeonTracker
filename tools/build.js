@@ -210,12 +210,16 @@ const FOOT_SOCIAL = [
   ['xUrl', 'xLabel', '0 0 24 24', 'M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z'],
   ['linkedinUrl', 'linkedinLabel', '-1.5 -1.5 27 27', 'M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z'],
 ].map(([u, l, vb, d]) => '<a href="{{attr:common.footer.' + u + '}}" target="_blank" rel="noopener" aria-label="{{attr:common.footer.' + l + '}}"><svg viewBox="' + vb + '" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="' + d + '"/></svg></a>').join('');
-const SITE_FOOT = '<footer class="foot"><div class="foot-band">'
-  + '<div class="foot-who"><p class="foot-made">{{common.footer.madeBy}}</p><p class="foot-social">' + FOOT_SOCIAL + '</p></div>'
-  + '<p class="foot-support"><span class="foot-why"><span>{{common.footer.supportFree}}</span> <span>{{common.footer.supportWhy}}</span></span> <a class="btn coffee" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a></p></div>'
+const FOOT_WHO = '<div class="foot-who"><p class="foot-made">{{common.footer.madeBy}}</p><p class="foot-social">' + FOOT_SOCIAL + '</p></div>';
+// the Support page says all of this in its own card, so its footer starts at the small links (noBand; Menno, 11 Dec)
+const SITE_FOOT_BAND = '<div class="foot-band">'
+  + FOOT_WHO
+  + '<p class="foot-support"><span class="foot-why"><span>{{common.footer.supportFree}}</span> <span>{{common.footer.supportWhy}}</span></span> <a class="btn coffee" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a></p></div>';
+const SITE_FOOT_SMALL = ''
   + '<div class="foot-small"><p class="foot-links"><a href="#" role="button" data-feedback="bug">{{common.footer.report}}</a> <a href="/help" target="_blank" rel="noopener">{{common.footer.help}}</a> <a href="/support">{{common.footer.support}}</a> <a href="/legal">{{common.footer.legal}}</a> <a href="/agents">{{agents.page.plainLink}}</a></p>'
   + '<p class="foot-beta"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.footer}}</p>'
-  + '<p class="foot-wotc">{{common.footer.fcp}}<br class="fcpbr"> {{common.footer.fan}}</p></div></footer>\n';
+  + '<p class="foot-wotc">{{common.footer.fcp}}<br class="fcpbr"> {{common.footer.fan}}</p></div>';
+const SITE_FOOT = '<footer class="foot">' + SITE_FOOT_BAND + SITE_FOOT_SMALL + '</footer>\n';
 // The top of the home page, Privacy & terms and the 404 page: a "Skip to content" link (the first thing Tab reaches,
 // shown only when focused), the top bar as a <nav> (logo, then who: the page's own button), and #content, the skip
 // link's target, right before the page's content. On the home page #content sits before both the front page and the
@@ -310,7 +314,7 @@ fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title
 const BACK = '<a class="btn login toplogin" href="/">{{common.pages.back}}</a>';
 const framePage = (file, o) => fs.writeFileSync(out+'/web/'+file, H(head(TITLE(TX(o.title)), o.head)
   + (o.index ? '' : '<meta name="robots" content="noindex">') + ['home.css', ...(o.css || [])].map(c => '<link rel="stylesheet" href="/' + c + '">').join('') + '\n'
-  + TOPBAR(o.back ?? BACK) + (o.src ? R(o.src).replace(/<!--[\s\S]*?-->\n?/, '') : o.main) + (o.tail ?? '\n') + SITE_FOOT + DICE_DEFS
+  + TOPBAR(o.back ?? BACK) + (o.src ? R(o.src).replace(/<!--[\s\S]*?-->\n?/, '') : o.main) + (o.tail ?? '\n') + (o.noBand ? '<footer class="foot">' + SITE_FOOT_SMALL + '</footer>\n' : SITE_FOOT) + DICE_DEFS
   + (o.scripts || '') + '<script src="/home-anim.js" defer></script>\n</body></html>', file + ' (' + (o.src ? o.src + ', ' : '') + 'tools/build.js)'));
 // ── Web app: Privacy & terms ───────────────────────────────────────────────────────────────────────────────
 // Privacy & terms: src/legal.html, its texts from src/text/legal.json and the operator details from src/site.json
@@ -375,10 +379,10 @@ framePage('404.html', { title: 'common.pages.notFound', back: '', src: 'src/404.
 // /support (src/support.html, #647 point 1, #650): the pledge, then the coffee button and Patreon on the right (primary).
 // While common.support.patreon is empty the Patreon button is a line saying its page opens soon.
 { const pat = /^https:\/\//.test(TX('common.support.patreon')), patLabel = TX('common.supportPage.patreon');   // read either way, so the text counts as used
-  framePage('support.html', { title: 'common.pages.support', head: { url: '/support', desc: TX('common.pages.supportDescription'), canonical: true }, index: true,
+  framePage('support.html', { title: 'common.pages.support', head: { url: '/support', desc: TX('common.pages.supportDescription'), canonical: true }, index: true, noBand: true,
     main: R('src/support.html').replace(/<!--[\s\S]*?-->\n?/, '').replace('<!--PATREON-->', (pat ? '' : '<p class="muted">{{common.supportPage.soon}}</p>\n    ')
-      + '<div class="lostbtns"><a class="btn" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a>'
-      + (pat ? ' <a class="btn primary" href="{{attr:common.support.patreon}}" target="_blank" rel="noopener">' + patLabel + '</a>' : '') + '</div>') }); }
+      + '<div class="lostbtns"><a class="btn coffee" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a>'
+      + (pat ? ' <a class="btn primary" href="{{attr:common.support.patreon}}" target="_blank" rel="noopener">' + patLabel + '</a>' : '') + '</div>\n    ' + FOOT_WHO) }); }
 // ── Web app: the plain-text pages (#650, project doc claude/agent-landing-spec.md) ──────────────────────────
 // One source, src/text/agents.json (the text editor's "Plain-text pages"), makes: /agents (plain HTML, no scripts,
 // under 30 KB), /agents.md and /index.md (the same text as markdown), /faq (the questions and how-tos in the site's

@@ -4,7 +4,7 @@
      link. Wide screens show the menu on the left (home.css .legallayout, Help's .helpside look; web/legal.js opens a
      section from it). Texts are short paragraphs and bullets (#565). Keep it true to what the app does: change it when
      the app changes. -->
-<main class="legalmain">
+<main class="legalmain legalpage">
 <h1 class="pagetitle">{{legal.title}}</h1>
 <div class="legallayout">
 <nav class="helpside legalside" aria-label="{{attr:legal.menu}}">
@@ -176,7 +176,8 @@
 
   <details id="credits"><summary>{{legal.credits.title}}</summary>
     <ul>
-      <li>{{common.footer.fcp}} {{legal.credits.fan}}</li>
+      <li class="fcp">{{common.footer.fcp}}</li>
+      <li>{{legal.credits.fan}}</li>
       <li>{{legal.credits.srd}}</li>
       <li>{{legal.credits.data}}</li>
       <li>{{legal.credits.icons}}</li>
