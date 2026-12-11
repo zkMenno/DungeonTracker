@@ -154,6 +154,24 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
   const after = await ap.evaluate(() => BOARD.view.get());
   ok('…it has the new board but keeps its own view', heard && Math.abs(after.x - before.x) < 2 && Math.abs(after.y - before.y) < 2, { heard, before, after });
 
+  // ── #862 (the #857 audit, M7): the tablet turned refits like Fit; a phone following keeps following ──
+  const mapsOut = p => p.evaluate(() => { const r = [...document.querySelectorAll('#bmaps img:not(.hid)')].map(i => i.getBoundingClientRect()).filter(x => x.width);
+    if (!r.length) return 'no maps'; const L = Math.min(...r.map(x => x.left)), T = Math.min(...r.map(x => x.top)), R = Math.max(...r.map(x => x.right)), D = Math.max(...r.map(x => x.bottom));
+    return L >= -1 && T >= -1 && R <= innerWidth + 1 && D <= innerHeight + 1 ? '' : { L, T, R, D, w: innerWidth, h: innerHeight }; });
+  await tab.setViewportSize({ width: 1024, height: 768 }); await tab.keyboard.press('0'); await watch.still(tab);
+  ok('#862: the tablet at 1024 × 768 after Fit: every map on screen', !(await mapsOut(tab)), await mapsOut(tab));
+  await tab.setViewportSize({ width: 768, height: 1024 });
+  await watch.still(tab);
+  ok('…turned to 768 × 1024, it refits: every map still on screen', !(await mapsOut(tab)), await mapsOut(tab));
+  await tab.setViewportSize({ width: 1024, height: 768 }); await watch.still(tab);
+  ok('…and back to 1024 × 768', !(await mapsOut(tab)), await mapsOut(tab));
+  await ap.evaluate(() => BOARD.view.follow(true));
+  await ap.setViewportSize({ width: 844, height: 390 });
+  await watch.still(ap);
+  const mine = await ap.evaluate(id => { const b = document.querySelector('#bfollow'), t = document.querySelector('.btok[data-id="' + id + '"]'), r = t && t.getBoundingClientRect();
+    return { on: b && b.getAttribute('aria-pressed') === 'true', in: !!r && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, pip.id);
+  ok('…Pip\'s phone turned to 844 × 390 keeps Follow me on, his token on screen', mine.on && mine.in, mine);
+
   const pages = [db, d, a, ap, tab, sp, np];
   ok('no page errors', pages.every(p => !p.errs.length), [].concat(...pages.map(p => p.errs)).slice(0, 3));
   await b.close();

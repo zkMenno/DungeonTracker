@@ -2763,7 +2763,14 @@
       if (rvd.revealdv) { revealSend(rvd.revealdv, Object.assign({}, revealOf(rvd.revealdv), { dv: e.target.checked })); return; } if (e.target.dataset && e.target.dataset.scale) { const m = st.maps.find(x => x.id === e.target.dataset.scale); if (m) layout({ maps: [{ id: m.id, scale: m.scale }] }); } });
     $('#bfile').addEventListener('change', e => upload(e.target.files[0]));
     $('#btray').addEventListener('pointerdown', trayDrag);
-    addEventListener('resize', () => { if (st.follow) followMe(false); else if (mapGone()) { cancelAnimationFrame(fling); fit(); } if (st.pop) paintPop(); });
+    // #862 (the #857 audit, M7): a turned tablet or phone (portrait ↔ landscape) or a big resize (the width by a fifth or
+    // more) refits like Fit; Follow me keeps following. A height change alone (a phone's keyboard) never refits.
+    let lastW = innerWidth, lastH = innerHeight;
+    addEventListener('resize', () => {
+      const big = ((innerWidth > innerHeight) !== (lastW > lastH) && innerWidth !== lastW) || Math.abs(innerWidth - lastW) >= lastW / 5;
+      lastW = innerWidth; lastH = innerHeight;
+      if (st.follow) followMe(false); else if ((big && !st.zLock) || mapGone()) { cancelAnimationFrame(fling); fit(); }
+      if (st.pop) paintPop(); });
   }
   function fail(msg) { const app = $('#board'); app.innerHTML = '<div class="bfail card"><p>' + msg + '</p><p><a class="btn" href="/">{{board.fail.home}}</a></p></div>'; }
 
