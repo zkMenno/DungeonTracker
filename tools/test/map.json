@@ -56,7 +56,7 @@
     { "files": ["web/foe-icons.js"], "tests": ["e2e-enemies", "e2e-npcicons", "e2e-monstericons*", "e2e-boardart"] },
     { "files": ["server/pb_hooks/cond_timers.js"], "tests": ["e2e-extras", "conditions", "combat", "turntest", "e2e-turns"], "_why": "condition timers: the sheet (built into the engine), the turn order and the board (#606 reviewer, #775)" },
     { "files": ["web/hovertip.js"], "tests": ["e2e-dm", "e2e-ux"] },
-    { "files": ["web/dm*", "web/stats.js"], "tests": ["e2e-npcs", "e2e-dm", "e2e-enemies", "e2e-foepic", "e2e-dminit", "e2e-turns", "e2e-campaigns", "e2e-verifyparty", "e2e-tables", "e2e-monstericons*", "e2e-boardhp", "e2e-boardfront", "codmscreentest", "e2e-codmscreen", "e2e-fightsaves", "e2e-npcfight"] },
+    { "files": ["web/dm*", "web/stats.js"], "tests": ["e2e-npcs", "e2e-dm", "e2e-enemies", "e2e-foepic", "e2e-dminit", "e2e-turns", "e2e-campaigns", "e2e-verifyparty", "e2e-tables", "e2e-monstericons*", "e2e-boardhp", "e2e-boardfront", "codmscreentest", "e2e-codmscreen", "e2e-fightsaves", "e2e-npcfight", "e2e-dmturnadopt"] },
     { "files": ["web/admin*"], "tests": ["e2e-admin", "e2e-adminart", "admintest", "signinhardentest", "arttest"] },
     { "files": ["web/feedback*"], "tests": ["e2e-feedback", "feedbacktest"] },
     { "files": ["web/sw.template.js", "web/sw-register.js", "web/manifest.webmanifest"], "tests": ["e2e-loadedges", "e2e-sw", "e2e-offline", "e2e-install", "install-ua", "follow-race", "e2e-verifyparty", "e2e-signout", "e2e-signinedges", "e2e-cleanurls"] },
