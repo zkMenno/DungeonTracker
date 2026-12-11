@@ -7,6 +7,15 @@
 // Run: node tools/test/web/e2e-signout.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh). Prints PASS/FAIL per check and exits non-zero on a failure.
 const { chromium } = require('playwright'), watch = require('./watch');
+// Screenshots for the Ready issue (#875): 320, 390 and 1280 px wide, light and dark, of what sel shows (the page if
+// no sel); back to 390 and this device's own light or dark after. Taken on every run (cheap); verify.sh's folder or tmp.
+const shots875 = async (p, name, sel) => {
+  for (const w of [320, 390, 1280]) for (const m of ['light', 'dark']) {
+    await p.setViewportSize({ width: w, height: 844 }); await p.evaluate(m => document.documentElement.setAttribute('data-theme', m), m); await p.waitForTimeout(150);
+    const el = sel && await p.$(sel); await (el || p).screenshot({ path: watch.shot(name + '-' + w + '-' + m + '.png') }).catch(() => {});
+  }
+  await p.setViewportSize({ width: 390, height: 844 }); await p.evaluate(() => { const k = localStorage.getItem('dt-mode'); if (k === 'light' || k === 'dark') document.documentElement.setAttribute('data-theme', k); else document.documentElement.removeAttribute('data-theme'); });
+};
 const B = watch.B;
 (async () => {
   // Prints PASS/FAIL for one check (with the detail on a failure) and marks the run failed if it didn't pass.
@@ -104,7 +113,46 @@ const B = watch.B;
   ok('…and its list', await p.evaluate(() => !!document.querySelector('#mine .ch a.open')));
   ok('…with nothing wiped', (await data(p)).includes('sheet-cache-' + cid));
   const pipCopy = await p.evaluate(c => localStorage.getItem('sheet-cache-' + c), cid);
+
+  // 6b. Offline with no saved list (a player who only ever opened the sheet by its link): the home page lists the
+  // sheet from its offline copy and never shows the new-player steps (#875, A4). Another owner's copy that slipped
+  // past the device mark isn't listed. With nothing kept at all it says the list comes back online. Then ☰ → Leave
+  // the table with an unsent note: "Leave anyway" is red, Cancel is first and focused.
+  const home6b = async () => { await p.goto(B + '/'); await p.waitForFunction(() => { const m = document.querySelector('#mine'); return m && !/Rolling for initiative/.test(m.textContent); }, null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(600); };
+  await p.evaluate(() => { localStorage.removeItem('sheet-list'); const c = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /^sheet-cache-(?!lru)/.test(k))));
+    localStorage.setItem('sheet-cache-zzforeign', JSON.stringify(Object.assign({}, c, { id: 'zzforeign', owner: 'someoneelse0001', name: 'Mallory Stranger' }))); });
+  await home6b();
+  const v6 = await p.evaluate(() => ({ mine: document.querySelector('#mine').textContent, steps: !!document.querySelector('.newdnd') }));
+  ok('6b offline with no saved list: the sheet kept on this device is listed', /Pip/.test(v6.mine), v6.mine.slice(0, 120));
+  ok('…another owner\'s copy is not', !/Mallory/.test(v6.mine));
+  ok('…and no new-player steps', !v6.steps);
+  await p.evaluate(() => { localStorage.removeItem('sheet-list'); Object.keys(localStorage).filter(k => /^sheet-cache-/.test(k)).forEach(k => localStorage.removeItem(k)); });
+  await home6b();
+  const e6 = await p.evaluate(() => ({ mine: document.querySelector('#mine').textContent, steps: !!document.querySelector('.newdnd'), toast: (document.querySelector('#msg') || {}).textContent || '' }));
+  ok('6b offline with nothing kept: "back online" in the list, no "None yet", no new-player steps', /back online/.test(e6.mine) && !/None yet/.test(e6.mine) && !e6.steps, e6);
+  ok('…and no "Showing the sheets kept on this device" toast over an empty list', !/kept on this device/.test(e6.toast), e6.toast);
+  await shots875(p, 'offline-home');
+  await p.evaluate(() => localStorage.setItem('note-queue-6b', JSON.stringify([{ op: 'create', body: 'unsent' }])));
+  await p.click('#tmbtn'); await p.click('#out'); await p.waitForSelector('.askpop', { timeout: 10000 }).catch(() => {});
+  const lv = await p.evaluate(() => { const y = document.querySelector('.askpop [data-a="1"]'), n = document.querySelector('.askpop [data-a="0"]');
+    return y ? { cls: y.className, focus: document.activeElement === n, cancelLeft: n.getBoundingClientRect().left < y.getBoundingClientRect().left } : null; });
+  ok('6b Leave the table with unsent changes: "Leave anyway" is red (danger), not the main blue', !!lv && /\bdanger\b/.test(lv.cls) && /\bsolid\b/.test(lv.cls) && !/\bprimary\b/.test(lv.cls), lv);
+  ok('…Cancel is first and focused', !!lv && lv.focus && lv.cancelLeft, lv);
+  await shots875(p, 'leave-unsent');
+  await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('.askpop')).catch(() => {});
+  await p.evaluate(([c, copy]) => { localStorage.removeItem('note-queue-6b'); localStorage.setItem('sheet-cache-' + c, copy); }, [cid, pipCopy]);
   await ctx.setOffline(false);
+
+  // 6c. Online, the server refusing the character list: "lost in the fog" once, in the list, and no new-player steps
+  await p.evaluate(() => localStorage.removeItem('sheet-list'));
+  await p.route(/\/api\/collections\/characters\/records/, r => r.fulfill({ status: 500, body: '{}' }));
+  await p.evaluate(() => Object.keys(localStorage).filter(k => /^sheet-cache-/.test(k)).forEach(k => localStorage.setItem('_' + k, localStorage.getItem(k)) || localStorage.removeItem(k)));
+  await home6b();
+  const f6 = await p.evaluate(() => ({ mine: document.querySelector('#mine').textContent, steps: !!document.querySelector('.newdnd'), toast: (document.querySelector('#msg') || {}).textContent || '' }));
+  ok('6c online but the list refused: "lost in the fog" in the list, no new-player steps', /lost in the fog/.test(f6.mine) && !f6.steps, f6);
+  ok('…said once (no toast repeating it)', !/lost in the fog/.test(f6.toast), f6.toast);
+  await p.unroute(/\/api\/collections\/characters\/records/);
+  await p.evaluate(() => Object.keys(localStorage).filter(k => /^_sheet-cache-/.test(k)).forEach(k => { localStorage.setItem(k.slice(1), localStorage.getItem(k)); localStorage.removeItem(k); }));
 
   // 7. A's login goes without a wipe (as an older version or another tab could leave it), then B signs in on this
   // browser while the server is slow to send the lists: B never sees Pip, not even before the server answers.
@@ -140,6 +188,7 @@ const B = watch.B;
   const plant = () => p.evaluate(m => { localStorage.setItem('dt-account', m); localStorage.setItem('note-queue-zzz', JSON.stringify([{ op: 'create', body: 'A' }])); }, meA);
   await plant(); await p.goto(B + '/'); await p.waitForSelector('.askpop', { timeout: 10000 }).catch(() => {});
   const ask = await p.evaluate(() => { const d = document.querySelector('.askpop'); return d ? { text: d.textContent, focus: document.activeElement && document.activeElement.textContent } : null; });
+  ok('…its Delete is red (danger), not the main blue (#875)', await p.evaluate(() => { const y = document.querySelector('.askpop [data-a="1"]'); return !!y && /danger/.test(y.className) && !/primary/.test(y.className); }));
   ok('B signing in with A\'s unsent note on the device: asked first, naming 1 change, focus on Sign out', !!ask && /1 change from the last account/.test(ask.text) && /Sign out/.test(ask.focus || ''), ask);
   ok('…and nothing of it is wiped while the question is open', (await data(p)).includes('note-queue-zzz'));
   await p.click('.askpop [data-a="0"]'); await p.waitForSelector('#login', { timeout: 10000 }).catch(() => {});

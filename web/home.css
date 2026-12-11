@@ -687,7 +687,7 @@ body > #msg.bad::before{top:9px}
 .delclaim input{width:100%;box-sizing:border-box;margin:0 0 12px}
 .delclaim .pwnote{margin:12px 0 8px}
 .delclaim .codein{max-width:14rem}
-.btn.danger.solid{background:var(--hp);border-color:var(--hp);color:#fff}
+.btn.danger.solid{background:#B8301C;border-color:#B8301C;color:#fff}   /* one red in light and dark, as the sheet's (src/app.css): white on dark mode's --hp was ~3:1 (#875) */
 @media (hover:hover) and (pointer:fine){
 .btn.danger.solid:hover{filter:brightness(1.1)}
 }   /* (its own border is already red, so the .btn hover's border change can't show) */
@@ -723,6 +723,11 @@ body > #msg.bad::before{top:9px}
 .sec .secsocial{margin:8px 0 12px;padding:4px 16px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
 .sec .secsocial .seclink:first-of-type{border-top:1px solid var(--line);padding-top:12px}
 .sec .seclinkname{display:inline-flex;align-items:center;gap:10px}
+.sec .seclinkhow{margin:4px 0 12px}   /* how linking works (#875) */
+.sec .secpwrmrow{margin:12px 0 0}   /* Remove password, inside Change password's fold (#875, A3) */
+.sec .linkbtn{background:none;border:0;padding:12px 2px;margin:-12px 0;font:inherit;font-weight:700;color:var(--hp);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+@media (hover:hover) and (pointer:fine){.sec .linkbtn:hover{text-decoration-thickness:2px}}
+.sec .linkbtn:active{opacity:.7}
 .sec .secsocial .secrow.seclink{flex-direction:row;align-items:center} .sec .secsocial .seclink .btn{align-self:center}   /* name and Remove stay on one line, phones too */
 .secbox{margin:0 0 12px;padding:16px;border-radius:12px;border:1px dashed var(--brass);background:color-mix(in srgb,var(--brass) 5%,transparent)}
 .secbox input{width:100%;box-sizing:border-box;padding:12px 12px;margin:0 0 8px}
