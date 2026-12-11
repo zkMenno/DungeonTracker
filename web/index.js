@@ -356,6 +356,8 @@ document.addEventListener('click', e => { const box = $('#tmbox'), who = $('#who
 // "New to D&D?" (#629): three steps for a player with no character yet, from making one on D&D Beyond (its own
 // guide, premade or Quick Build) to pasting the link. On the first "Add your character" screen and the empty
 // My characters list; gone once a character exists. Copy and a link only.
+// The DM's way in sits right under the title (#869, A1: half the launch audience runs the game, and at the bottom it
+// was ~1,150 px down a phone); an account with characters never sees this step.
 const newPlayer = () => `<aside class="newdnd" aria-labelledby="newdnd-h"><h2 id="newdnd-h">{{home.newPlayer.title}}</h2>
   <ol><li>{{home.newPlayer.step1}}</li><li>{{home.newPlayer.step2}}</li><li>{{home.newPlayer.step3}}</li></ol></aside>`;
 function renderOnboarding() {
@@ -364,6 +366,7 @@ function renderOnboarding() {
     <form id="add" class="card onb">
       <p class="stepno">{{home.onboarding.step1Of2}}</p>
       <h1>{{home.onboarding.addYourCharacter}}</h1>
+      <p class="small muted onbdm">{{home.dm.onboard}} <a href="/dm">{{home.dm.open}} <span aria-hidden="true">›</span></a></p>
       <label>{{home.onboarding.yourDndBeyondCharacter}} <input name="url" placeholder="https://www.dndbeyond.com/characters/12345678" required autocomplete="off" inputmode="url"></label>
       <button class="btn primary">{{home.onboarding.addMyCharacter}} <span aria-hidden="true">→</span></button>
       <div class="howto">
@@ -374,8 +377,7 @@ function renderOnboarding() {
         <p class="promise">{{home.onboarding.readOnlyDungeonTracker}}</p>
       </div>
       ${newPlayer()}
-    </form>
-    <p class="small muted onbdm">{{home.dm.onboard}} <a href="/dm">{{home.dm.open}}</a></p>`;
+    </form>`;
   $('#add').addEventListener('submit', addCharacter);
   const u = $('#add [name=url]'); if (u) u.focus();
 }

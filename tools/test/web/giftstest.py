@@ -9,7 +9,12 @@
 #     play record or the stored sheet ignored
 #   3 take requests: ask, Give, Refuse, cancel; who gets 404; an item not there or on a private sheet 404; the item
 #     removed before Give 400 and the row goes; the 6th open ask 400
-#   4 caps: the 21st open gift of a sender and to a receiver 400, rows at 0 not counted
+#   4 caps: the 21st open gift of a sender and to a receiver 400; rows at 0 count too (#846: the giver's count can't
+#     lower the cap), and go when a list is read (no sheet shows them), their removal not taken twice
+#   H a Hidden sheet (#844): its gifts 404 for a member and the co-DM, its rows gone from others' lists, no take
+#     request (no oracle for what it carries), no gift to it; its owner and the DM still see it
+#   R races (#845): Accept against Take back, and Give against Refuse, at the same moment: never both 200, and every
+#     200 Accept leaves an accepted row
 #   5 reads: members, a private sheet's rows (D17a), outsiders, another campaign, signed out, the DM, the board links
 #     403, the records API nothing
 #   6 Pip leaves the campaign on D&D Beyond (the access re-check): his pending gift's accept 404 and gone, a GET deletes
@@ -171,12 +176,58 @@ try:
     wipe()
     sent = [give(tc, corwin, bree if i % 2 else bob, 501, 1)[0] for i in range(20)]; r = give(tc, corwin, pip, 501, 1)
     check('4 twenty open gifts from one account are fine, the 21st: 400', sent == [200] * 20 and r[0] == 400 and '20 gifts' in json.dumps(r[1]), [sent, r])
-    setdata(tc, corwin, sheet(900000801, dict(ARROWS, qty=42), *PACK))   # 18 arrows gone on D&D Beyond: the 18 oldest gifts are at 0
-    r = give(tc, corwin, pip, 501, 1); check('4 …once 18 of them are at 0 (hidden), giving works again', r[0] == 200, r)
+    setdata(tc, corwin, sheet(900000801, dict(ARROWS, qty=0), *PACK))   # Corwin sets his arrows to 0: all 20 gifts are at 0
+    r = give(tc, corwin, pip, 505, 1); check('4 …his count set to 0 (every gift at 0): the 21st still 400 (#846)', r[0] == 400 and '20 gifts' in json.dumps(r[1]), r)
+    setdata(tc, corwin, sheet(900000801, ARROWS, *PACK))
+    r = give(tc, corwin, pip, 501, 1); check('4 …and with the count back: still 400', r[0] == 400, r)
+    setdata(tc, corwin, sheet(900000801, dict(ARROWS, qty=0), *PACK)); listed(tc, corwin)
+    left0 = [x for x in req('GET', '/api/collections/item_gifts/records?perPage=500', tok=SU)[1].get('items', []) if x.get('from') == corwin['id']]
+    r = give(tc, corwin, pip, 505, 1)
+    check('4 …gifts at 0 (which no sheet shows) go when the list is read, so the slots free up', not left0 and r[0] == 200, [len(left0), r])
+    wipe(); setdata(tc, corwin, sheet(900000801, ARROWS, *PACK))
+    GA0, GB0 = gid(give(tc, corwin, pip, 501, 2)), gid(give(tc, corwin, bree, 501, 2))
+    setdata(tc, corwin, sheet(900000801, dict(ARROWS, qty=58), *PACK))   # Corwin records the gift to Pip on D&D Beyond
+    ids(tp, pip); s, l = listed(tb, bree); b = next((x for x in l.get('in', []) if x['id'] == GB0), {}) if s == 200 else {}
+    check('4 …a gift recorded on D&D Beyond goes, and its removal isn\'t taken again from the next gift (Bree\'s 2 still 2)', row(GA0)[0] == 404 and b.get('left') == 2 and act(tb, GB0, 'accept')[1].get('gift', {}).get('qty') == 2, [row(GA0)[0], b])
+    setdata(tc, corwin, sheet(900000801, ARROWS, *PACK))
     wipe(); setdata(tc, corwin, sheet(900000801, ARROWS, *PACK))
     s1 = [give(tc, corwin, pip, 501, 1)[0] for _ in range(15)] + [give(tb, bree, pip, 601, 1)[0] for _ in range(5)]
     r = give(tb, bree, pip, 601, 1)
     check('4 twenty open gifts to one account are fine, the 21st: 400', s1 == [200] * 20 and r[0] == 400 and 'That player has 20' in json.dumps(r[1]), [s1, r])
+    wipe()
+
+    # ── H A Hidden sheet (#844): Bree goes Hidden with a gift from Corwin; Bob is a fellow member, Pip's player the co-DM ──
+    GH = gid(give(tc, corwin, bree, 501, 3))
+    sv, bv = req('PATCH', '/api/collections/characters/records/' + bree['id'], {'visibility': 'hidden'}, tb)
+    sc, tv = req('PATCH', '/api/collections/tables/records/' + T, {'codm': ip}, SU)
+    check('(set-up H: Bree Hidden with a gift from Corwin; Pip\'s player seated co-DM)', GH != 'none' and bv.get('visibility') == 'hidden' and tv.get('codm') == ip, [GH, sv, bv.get('visibility'), sc, tv.get('codm')])
+    check('H Bree\'s gifts: 404 for Bob (a member) and the co-DM', listed(tbo, bree)[0] == 404 and listed(tp, bree)[0] == 404, [listed(tbo, bree)[0], listed(tp, bree)[0]])
+    check('H …Bree herself and the DM still see her gift', GH in (ids(tb, bree, 'in') or []) and GH in (ids(td, bree, 'in') or []))
+    lb, lp = ids(tbo, corwin), ids(tp, corwin)
+    check('H Corwin\'s list: the gift to Bree gone for Bob and the co-DM, there for Corwin and the DM', lb is not None and lp is not None and GH not in lb + lp and GH in (ids(tc, corwin, 'out') or []) and GH in (ids(td, corwin, 'out') or []), [GH, lb, lp])
+    t1, t2 = take(tp, pip, bree, 601, 1)[0], take(tp, pip, bree, 999, 1)[0]
+    check('H a take request to Hidden Bree: 404 for an item she has and one she hasn\'t (no oracle)', t1 == t2 == 404, [t1, t2])
+    check('H a gift to Hidden Bree: 404', give(tc, corwin, bree, 501, 1)[0] == 404)
+    req('PATCH', '/api/collections/characters/records/' + bree['id'], {'visibility': 'party'}, tb); req('PATCH', '/api/collections/tables/records/' + T, {'codm': ''}, SU)
+    check('H …back to Party: Bob sees her gift again', GH in (ids(tbo, bree, 'in') or []))
+    wipe()
+
+    # ── R Races (#845): Accept and Take back, Give and Refuse, fired together ──
+    def race(a, b):
+        out = {}
+        th = [threading.Thread(target=lambda k=k, f=f: out.__setitem__(k, f())) for k, f in (('a', a), ('b', b))]
+        [t.start() for t in th]; [t.join() for t in th]
+        return out['a'][0], out['b'][0]
+    bad = []
+    for i in range(10):
+        g = gid(give(tb, bree, pip, 601, 1)); sa, sd = race(lambda: act(tp, g, 'accept'), lambda: cancel(tb, g))
+        x = row(g); acc = x[0] == 200 and x[1].get('state') == 'accepted'
+        if (sa == 200 and sd == 200) or (sa == 200) != acc or g == 'none': bad.append(('gift', i, g, sa, sd, x[0]))
+    for i in range(5):
+        g = gid(take(tp, pip, bree, 601, 1)); sa, sd = race(lambda: act(tb, g, 'accept'), lambda: act(tb, g, 'decline'))
+        x = row(g); acc = x[0] == 200 and x[1].get('state') == 'accepted'
+        if (sa == 200 and sd == 200) or (sa == 200) != acc or g == 'none': bad.append(('ask', i, g, sa, sd, x[0]))
+    check('R 10 Accepts against Take back and 5 Gives against Refuse: never both 200, every 200 Accept leaves its row accepted', not bad, bad)
     wipe()
 
     # ── 5 Reads ──
