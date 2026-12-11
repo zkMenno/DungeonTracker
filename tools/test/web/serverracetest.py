@@ -1,7 +1,9 @@
 # Server test of the memory and race fixes from the 20 Nov review (#313, J3). Pins:
 #   • The admin Overview's per-day charts are counted by the database (one GROUP BY), not by loading every record of
-#     the last 30 days: with 5,000 characters the Overview answers in under 100 ms, and the counts are right
-#     (admin.pb.js, GET /api/admin/overview; DTS-PERF-002).
+#     the last 30 days: with 5,000 characters the Overview takes under 3× one full read of those rows, and the counts
+#     are right (admin.pb.js, GET /api/admin/overview; DTS-PERF-002). Measured against that read, asked in turns, not
+#     in ms: a full parallel run doubles both (#839: 107 ms against a 100 ms budget), the ratio stays 1.2–1.4, and the
+#     old record-loading charts give 6 (10 Dec).
 #   • Removing a token through the DM's layout (POST /api/board/layout) also ends the spell area riding on it, with its
 #     summons, as hiding an enemy already did (board.pb.js, board_fx.onGone; DTS-DATA-002).
 #   • Two seats saved at the same moment both reach the board's party summary: partyToBoard reads the board and the
@@ -14,7 +16,7 @@
 # signintest.py backdates rows): the API allows 10 new characters per account in 10 minutes. They are removed at the end.
 # Run against a fresh local server only: python3 tools/test/web/serverracetest.py [server URL], or
 #   bash tools/verify.sh serverracetest
-import json, os, random, re, sqlite3, string, sys, time, uuid
+import json, os, random, re, sqlite3, string, sys, time, urllib.parse, uuid
 import concurrent.futures as cf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, check, all_ok, _su   # the shared test helpers (#534)
 import _http
@@ -56,14 +58,17 @@ try:
     db.commit(); db.close(); put = True
 except Exception as e: put = False; print('(could not write the test characters into ' + DB + ': ' + str(e) + ')')
 check('5,000 characters written into the test database, spread over 35 days', put)
-times = []
+times, ref = [], []   # in turns, so a busy machine slows both alike
+FULL = '/api/collections/characters/records?perPage=1&skipTotal=1&filter=' + urllib.parse.quote("data~'zzqq'")   # reads every row's data
 for _ in range(7):
     t = time.time(); s, d = req('GET', '/api/admin/overview', tok=STAFF); times.append((time.time() - t) * 1000)
-times.sort(); med = times[3]
+    t = time.time(); req('GET', FULL, tok=SU); ref.append((time.time() - t) * 1000)
+times.sort(); ref.sort(); med, rmed = times[3], ref[3]
 got = d['charts']['characters'] if s == 200 else None
 want = list(days); want[29] += had   # the characters made through the API this run are today's
 check('the Overview\'s characters-per-day chart counts them right (the last 30 days, oldest first)', got == want, {'got': got, 'want': want})
-check('the Overview answers in under 100 ms with 5,000 characters (median of 7: %d ms)' % med, med < 100, [round(x) for x in times])
+check('the Overview takes under 3× one full read of the 5,000 characters (medians of 7: %d ms against %d ms)' % (med, rmed),
+      med < 3 * rmed, {'overview': [round(x) for x in times], 'full read': [round(x) for x in ref]})
 check('…and its signups-per-day chart still counts today\'s new players', s == 200 and d['charts']['signups'][29] >= 1, d.get('charts', {}).get('signups') if s == 200 else d)
 try:
     db = sqlite3.connect(DB, timeout=20); db.executemany('DELETE FROM characters WHERE id = ?', [(x,) for x in seeded]); db.commit(); db.close()
