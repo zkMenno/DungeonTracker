@@ -15,6 +15,8 @@
 #     request (no oracle for what it carries), no gift to it; its owner and the DM still see it
 #   R races (#845): Accept against Take back, and Give against Refuse, at the same moment: never both 200, and every
 #     200 Accept leaves an accepted row
+#   K the one count (#872): a removal counts once (the potion case: Accept hands over 3, not 6); a refused Accept (50
+#     added items) saves nothing; a decline keeps the other gifts' counts; two Accepts of one item at once
 #   5 reads: members, a private sheet's rows (D17a), outsiders, another campaign, signed out, the DM, the board links
 #     403, the records API nothing
 #   6 Pip leaves the campaign on D&D Beyond (the access re-check): his pending gift's accept 404 and gone, a GET deletes
@@ -230,6 +232,50 @@ try:
     check('R 10 Accepts against Take back and 5 Gives against Refuse: never both 200, every 200 Accept leaves its row accepted', not bad, bad)
     wipe()
 
+    # ── K The one count (#872): a removal counts once, a refused Accept saves nothing, a decline keeps the rest ──
+    POT = lambda n: setdata(tc, corwin, sheet(900000801, ARROWS, dict(POTION, qty=n), *PACK))
+    left_of = lambda tok, c, g, part: next((x.get('left') for x in (listed(tok, c)[1] or {}).get(part, []) if x['id'] == g), None)
+    POT(9); K1 = gid(give(tc, corwin, pip, 502, 3)); a1 = act(tp, K1, 'accept')[0]
+    POT(6)   # Corwin records the gift to Pip on D&D Beyond
+    K2 = gid(give(tc, corwin, bree, 502, 6)); POT(3)   # gives Bree the other 6, then drinks 3
+    lk = left_of(tb, bree, K2, 'in'); r = act(tb, K2, 'accept')
+    check('K 9 potions, 3 to Pip (recorded on D&D Beyond: 6), the other 6 to Bree, 3 drunk: Bree\'s gift shows 3 and her Accept hands over 3, not 6',
+          a1 == 200 and lk == 3 and r[0] == 200 and r[1]['gift']['qty'] == 3, [a1, lk, r])
+    check('K …and Corwin has none left to give', give(tc, corwin, pip, 502, 1)[0] == 400)
+    wipe()
+    # Pip's tracker at 50 added items: his Accept is refused, three times, and nothing it touched is saved
+    POT(5); KR = gid(give(tc, corwin, pip, 502, 3)); POT(8); KX = gid(give(tc, corwin, bree, 502, 4)); POT(4)
+    snap = lambda: [(row(g)[1].get('qty'), row(g)[1].get('fromBase'), row(g)[1].get('state')) for g in (KR, KX)] + [left_of(tc, corwin, g, 'out') for g in (KR, KX)]
+    before = snap()
+    full = {'add-k%011d' % i: {'inv': {'name': 'Pebble %d' % i, 'qty': 1, 'added': True}, 'had': 0, 'at': 1, 't': 1} for i in range(50)}
+    pl = req('GET', '/api/collections/play/records?filter=' + q("character='%s'" % pip['id']), tok=SU)[1].get('items', [])
+    sp = req('PATCH', '/api/collections/play/records/' + pl[0]['id'], {'state': {'addm': full}}, SU)[0] if pl else req('POST', '/api/collections/play/records', {'character': pip['id'], 'state': {'addm': full}}, SU)[0]
+    tries = [act(tp, KR, 'accept') for _ in range(3)]
+    check('K Pip at 50 added items presses Accept three times on a partly used gift: 400 each time, and both gifts stay as they were (no rebase saved)',
+          sp == 200 and before == [(3, 5, 'pending'), (4, 8, 'pending'), 2, 1] and all(t[0] == 400 and 'added' in json.dumps(t[1]).lower() for t in tries) and snap() == before, [sp, before, [t[0] for t in tries], snap()])
+    pl = req('GET', '/api/collections/play/records?filter=' + q("character='%s'" % pip['id']), tok=SU)[1].get('items', [])
+    pl and req('PATCH', '/api/collections/play/records/' + pl[0]['id'], {'state': {}}, SU)
+    wipe()
+    # a decline of a partly used gift: the removal it took stays used, so the accepted gift keeps counting whole
+    POT(10); KB = gid(give(tc, corwin, bree, 502, 4)); KA = gid(give(tc, corwin, pip, 502, 4)); act(tp, KA, 'accept'); POT(7)
+    lb, la = left_of(tc, corwin, KB, 'out'), left_of(tc, corwin, KA, 'out'); d = act(tb, KB, 'decline')[0]
+    check('K 10 potions, 4 to Bree (pending) and 4 to Pip (accepted), 3 drunk: Bree declines, Pip\'s gift still takes 4 off (Corwin has 3 to give, not 6)',
+          (lb, la) == (1, 4) and d == 200 and left_of(tc, corwin, KA, 'out') == 4 and give(tc, corwin, bree, 502, 4)[0] == 400 and give(tc, corwin, bree, 502, 3)[0] == 200, [lb, la, d, left_of(tc, corwin, KA, 'out')])
+    wipe()
+    # two Accepts of two gifts of one item at the same moment
+    bad = []
+    for i in range(5):
+        POT(6); g1, g2 = gid(give(tc, corwin, pip, 502, 3)), gid(give(tc, corwin, bree, 502, 3)); POT(4)
+        out = {}
+        th = [threading.Thread(target=lambda k=k, t=t, g=g: out.__setitem__(k, act(t, g, 'accept'))) for k, t, g in (('p', tp, g1), ('b', tb, g2))]
+        [t.start() for t in th]; [t.join() for t in th]
+        got = sum(o[1]['gift']['qty'] for o in out.values() if o[0] == 200)
+        lefts = [x.get('left', 0) for x in (listed(tc, corwin)[1] or {}).get('out', [])]
+        if got > 4 or sum(lefts) > 4: bad.append((i, [o[0] for o in out.values()], got, lefts))
+        wipe()
+    check('K two Accepts of two gifts of one item at once (6 potions, 3 and 3, then 2 drunk): never more than 4 handed over or still given', not bad, bad)
+    POT(1)
+
     # ── 5 Reads ──
     GA = gid(give(tc, corwin, pip, 501, 2)); GB = gid(give(tbo, bob, corwin, 701, 1)); GC = gid(give(tb, bree, pip, 601, 1))
     check('5 Bree (same campaign) sees Corwin\'s gift to Pip', GA in (ids(tb, corwin, 'out') or []))
@@ -253,7 +299,16 @@ try:
 
     # ── 6 Pip leaves the campaign (the access re-check reads D&D Beyond again) ──
     check('6 (before: an accepted gift to Pip)', act(tp, GA, 'accept')[0] == 200)
-    GD = gid(give(tc, corwin, pip, 501, 1)); GE = gid(give(tb, bree, pip, 601, 1))
+    # partly used pending gifts to Pip, each beside an accepted gift of the same item (#872: the two deletes below settle,
+    # so the accepted gift keeps its count): Corwin 60 → 59, 3 to Pip, 57; Bree 2 to Corwin (accepted), 29, 3 to Pip, 27
+    setdata(tc, corwin, sheet(900000801, dict(ARROWS, qty=59), *PACK)); GD = gid(give(tc, corwin, pip, 501, 3))
+    setdata(tc, corwin, sheet(900000801, dict(ARROWS, qty=57), *PACK))
+    cancel(tb, GC); BC = gid(give(tb, bree, corwin, 601, 2)); act(tc, BC, 'accept')
+    setdata(tb, bree, sheet(900000803, dict(ARROWS, id=601, qty=29))); GE = gid(give(tb, bree, pip, 601, 3))
+    setdata(tb, bree, sheet(900000803, dict(ARROWS, id=601, qty=27)))
+    left_out = lambda tok, c, g: next((x.get('left') for x in (listed(tok, c)[1] or {}).get('out', []) if x['id'] == g), None)
+    ga0, bc0 = left_out(tc, corwin, GA), left_out(tb, bree, BC)
+    check('6 (before: Corwin\'s accepted 2 now count 1, Bree\'s accepted 2 count 1; the pending gifts to Pip 1 each)', (ga0, bc0) == (1, 1), [ga0, bc0])
     answer(900000802, 'Pip', None)
     req('PATCH', '/api/collections/characters/records/' + pip['id'], {'checked': ago(15)}, SU)
     req('POST', '/api/crons/access-recheck', {}, SU)
@@ -262,8 +317,9 @@ try:
     check('6 (the re-check moves Pip out of Gift Hollow)', req('GET', '/api/collections/characters/records/' + pip['id'], tok=SU)[1].get('campaign') == '')
     check('6 Pip\'s accept of a gift from before: 404, and the row goes', act(tp, GD, 'accept')[0] == 404 and row(GD)[0] == 404)
     check('6 …a GET on Pip deletes his other stale pending rows', ids(tp, pip) is not None and row(GE)[0] == 404)
+    check('6 …both deletes settle (#872): Bree\'s accepted gift to Corwin still counts 1', left_out(tb, bree, BC) == 1, left_out(tb, bree, BC))
     s, l = listed(tc, corwin); g = next((x for x in l.get('out', []) if x['id'] == GA), {}) if s == 200 else {}
-    check('6 his accepted gift stays and still takes 2 arrows off Corwin', g.get('state') == 'accepted' and g.get('left') == 2 and row(GA)[0] == 200, g or l)
+    check('6 his accepted gift stays and still takes off what it did (1 arrow)', g.get('state') == 'accepted' and g.get('left') == ga0 == 1 and row(GA)[0] == 200, g or l)
     check('6 the DM and Bree no longer see Pip\'s rows (404); Pip\'s owner still does', listed(td, pip)[0] == 404 and listed(tb, pip)[0] == 404 and GA in (ids(tp, pip) or []))
 finally:
     wipe(); gone_files()

@@ -3,6 +3,8 @@
 // same function, so a mistake here gives items away twice or hides items a player still has.
 //   • 5 arrows, 2 then 2 given, 3 removed on D&D Beyond → the gifts show 0 and 1, and 1 is left to give
 //   • a pending take request for 3 leaves 5 to give until it is Given
+//   • a removal counts once (#872): the issue's potion case, a count that rose between gifts, a decline; and a property
+//     test over 12,000 random histories of the routes' steps (never more given than the giver has, and four more)
 //   • the server's copy and the copy built the way tools/build.js puts a shared helper in the engine agree
 //   • the request checks, finding an item (D&D Beyond, custom, added, a full container, a drop) and the copied item (D6)
 // Run: node tools/test/gifts-left.js (bash tools/test.sh lint). Prints PASS/FAIL per check, exits 1 on a failure.
@@ -42,17 +44,96 @@ check('…with an older gift already at 0: the counts stay the same after shrink
 // the count rose between two gifts (a sync), then fell: removing or shrinking the newer one never raises the older
 // (review of ec47de3: 6 arrows, 5 to Pip; a sync to 10, 2 to Bree; down to 3 → Pip 2, Bree 0; deleting Bree's gave Pip 4)
 const a1 = { id: 'a1', qty: 5, fromBase: 6, state: 'pending', created: 'a' }, b1 = { id: 'b1', qty: 2, fromBase: 10, state: 'pending', created: 'b' };
-const rb = G.rebase([a1, b1], 3, 2, 'b1'), was = G.giftsLeft([a1, b1], 3), now1 = G.giftsLeft([Object.assign({}, a1, { fromBase: rb.a1 ?? a1.fromBase })], 3);
-check('a newer gift at 0 removed: the older gift keeps what it had (2 of 3), nothing worth more than the giver has', was.rows.a1 === 2 && was.rows.b1 === 0 && now1.rows.a1 === 2 && !('a1' in rb), [was, now1, rb]);
-const b2 = Object.assign({}, b1, { qty: 5 });   // 5 of the 5 left at 10 sk = G.shrinkTo([a1, b2], 'b1', 3);
+const was = G.giftsLeft([a1, b1], 3), st1 = G.settle([a1, b1], 3, 'b1'), now1 = G.giftsLeft([Object.assign({}, a1, { fromBase: st1.a1 ?? a1.fromBase })], 3);
+check('a newer gift at 0 removed: the older gift keeps what it had (2 of 3), nothing worth more than the giver has', was.rows.a1 === 2 && was.rows.b1 === 0 && now1.rows.a1 === 2, [was, now1, st1]);
+const b2 = Object.assign({}, b1, { qty: 5 });   // 5 of the 5 left at 10
+sk = G.shrinkTo([a1, b2], 'b1', 3);
 const aft2 = G.giftsLeft([Object.assign({}, a1, { fromBase: sk.bases.a1 ?? a1.fromBase }), Object.assign({}, b2, { qty: sk.qty, fromBase: sk.bases.b1 })], 3);
 check('…the newer one accepted shrunk: the older still 2, the newer what is left (1), 0 left to give', sk.qty === 1 && aft2.rows.a1 === 2 && aft2.rows.b1 === 1 && aft2.left === 0, [sk, aft2]);
 check('…a whole or an empty gift isn\'t shrunk', G.shrinkTo([p1], 'p1', 2) === null && G.shrinkTo([p1], 'p1', 0) === null);
 
+// ── a removal counts once (#872) ──
+const apply = (rows, bases, gone) => rows.filter(x => x.id !== gone).map(x => Object.assign({}, x, x.id in bases ? { fromBase: bases[x.id] } : {}));
+const p9 = { id: 'p9', qty: 3, fromBase: 9, state: 'accepted', created: 'a' }, p6 = { id: 'p6', qty: 6, fromBase: 6, state: 'pending', created: 'b' };
+r = G.giftsLeft([p9, p6], 3);
+check('#872 9 potions, 3 given and accepted, recorded on D&D Beyond (6), the other 6 given, 3 drunk: the pending gift shows 3, not 6, and nothing is left',
+  r.rows.p6 === 3 && r.rows.p9 === 0 && r.left === 0, r);
+sk = G.shrinkTo([p9, p6], 'p6', 3) || { qty: p6.qty, bases: {} }; const pa = apply([p9, p6], sk.bases).map(x => x.id === 'p6' ? Object.assign(x, { qty: sk.qty, state: 'accepted' }) : x);
+r = G.giftsLeft(pa, 3);
+check('…its Accept hands over 3, which still count whole afterwards, and the recorded gift stays at 0', sk.qty === 3 && r.rows.p6 === 3 && r.rows.p9 === 0 && r.left === 0, [sk, r]);
+const u7 = { id: 'u7', qty: 3, fromBase: 7, state: 'pending', created: 'a' }, u13 = { id: 'u13', qty: 8, fromBase: 13, state: 'pending', created: 'b' };
+r = G.giftsLeft([u7, u13], 4);
+check('#872 7 arrows, 3 given; a sync to 13, 8 given; down to 4: the gifts show 0 and 2, never more than the 4 there are', r.rows.u7 === 0 && r.rows.u13 === 2 && r.left === 2, r);
+const d1 = { id: 'd1', qty: 4, fromBase: 10, state: 'pending', created: 'a' }, d2 = { id: 'd2', qty: 4, fromBase: 10, state: 'accepted', created: 'b' };
+r = G.giftsLeft([d1, d2], 7); const r2 = G.giftsLeft(apply([d1, d2], G.settle([d1, d2], 7, 'd1'), 'd1'), 7);
+check('#872 10 potions, 4 given (pending) and 4 given (accepted), 3 drunk: declining the first keeps the accepted gift at 4 (3 left to give, not 6)',
+  r.rows.d1 === 1 && r.rows.d2 === 4 && r2.rows.d2 === 4 && r2.left === 3, [r, r2]);
+
+const ls = { id: 'ls', qty: 5, fromBase: 5, state: 'pending', created: 'a' };
+check('#872 attack: 5 added potions all given, 3 drunk on a phone that hadn\'t seen the gift (spent 3): Accept hands over 2, not 5',
+  G.handOver([ls], 'ls', 5, 3) === 2 && G.shrinkTo([ls], 'ls', 5, 3).qty === 2 && G.handOver([ls], 'ls', 5, 5) === 0 && G.shrinkTo([ls], 'ls', 5, 0) === null);
+
+const lb = { id: 'lb', qty: 2, fromBase: 10, state: 'accepted', created: 'a' }, lb7 = Object.assign({}, lb, { fromBase: Math.min(10, 10 - 3) });
+check('#872 attack: 10 potions, 2 given, 3 dropped on the Gear tab, then Accept (base stored at 10 − 3): recording the drop on D&D Beyond (7) leaves the gift whole, 5 to give, not 7',
+  G.giftsLeft([lb7], 7).rows.lb === 2 && G.giftsLeft([lb7], 7).left === 5 && G.giftsLeft([lb], 7).left === 7);
+
+// ── the property test (#872): random histories through the routes' steps, five things that must always hold ──
+// Steps as gifts.pb.js takes them: give (POST /api/gifts: qty ≤ left − dropped), ask (/take), Give (accept of an ask:
+// qty ≤ what is left, fromBase now), accept (a gift at 0: dropUsedUp; partly used: shrinkTo), decline or take back
+// (dropRow: settle, delete; also a side that left the campaign), the list read (GET: dropAllUsedUp), a drop on the Gear
+// tab or an added item's spent uses (lost, sometimes from a phone that hadn't seen the gifts), the drops recorded on
+// D&D Beyond, D&D Beyond down or up (a sync; drops reset). (A drop after an Accept, then recorded, still comes off that
+// gift: telling it from "recorded the gift" needs a stored field, Menno's call on #872.) Before #872 about 1 in 7 of these broke "never more given than the count".
+function sim(seeds, steps) {
+  const bad = {};
+  for (let seed = 1; seed <= seeds; seed++) {
+    let s32 = seed * 7919; const rnd = n => { s32 = (s32 * 1103515245 + 12345) & 0x7fffffff; return Math.floor(s32 / 0x80000000 * n); };
+    let now = 1 + rnd(12), lost = 0, rows = [], t = 0;
+    const gl = () => G.giftsLeft(rows, now), no = (k, d) => { if (!bad[k]) bad[k] = { seed, d }; };
+    const settleOut = x => { const pre = gl().rows, b = G.settle(rows, now, x.id); rows = rows.filter(y => y !== x); rows.forEach(y => { if (y.id in b) y.fromBase = b[y.id]; });
+      const post = gl().rows; for (const k in post) if (post[k] !== pre[k]) no('a settle changes another gift', [k, pre[k], post[k]]); };
+    const add = (qty, ask) => rows.push({ id: 'r' + (++t), qty, fromBase: ask ? now : now - lost, state: 'pending', ask, created: String(t).padStart(5, '0') });
+    for (let i = 0; i < steps; i++) {
+      const was = gl(), pend = rows.filter(x => x.state === 'pending'), op = rnd(10); let down = false, got = null, dropRec = false;
+      if (op <= 1) { const l = was.left - lost; if (l >= 1) add(1 + rnd(l), false); }
+      else if (op === 2) add(1 + rnd(5), true);
+      else if (op === 3 && pend.length) {
+        const x = pend[rnd(pend.length)];
+        if (x.ask) { const l = was.left - lost; if (l <= 0) rows = rows.filter(y => y !== x); else { x.qty = Math.min(x.qty, l); x.fromBase = now - lost; x.late = false; x.state = 'accepted'; got = [x, l]; } }
+        else if (!(G.handOver(rows, x.id, now, lost) > 0)) settleOut(x);
+        else {
+          const cap = Math.min(was.rows[x.id], was.rows[x.id] + was.left - lost), sh = G.shrinkTo(rows, x.id, now, lost);
+          if (sh) { x.qty = sh.qty; rows.forEach(y => { if (y.id in sh.bases) y.fromBase = sh.bases[y.id]; }); }
+          const mid = gl().rows; for (const k in mid) if (k !== x.id && mid[k] !== was.rows[k]) no('a shrunk Accept changes another gift', k);
+          if (lost) x.fromBase = Math.min(x.fromBase, now - lost);
+          x.late = false;   // (its base is now below the drops)
+          x.state = 'accepted'; got = [x, cap];
+        }
+      } else if (op === 4 && pend.length) { const x = pend[rnd(pend.length)]; if (x.ask) rows = rows.filter(y => y !== x); else settleOut(x); }
+      else if (op === 5) pend.forEach(x => { if (!x.ask && rows.includes(x) && !(gl().rows[x.id] > 0)) settleOut(x); });
+      else if (op === 6) { const l = rnd(4) ? was.left - lost : now - lost; if (l > 0) { lost += 1 + rnd(l); rows.forEach(x => { x.late = true; }); } }   // 1 in 4 from a phone that hadn't seen the gifts
+      else if (op === 7 && lost && lost <= was.left) { now -= lost; lost = 0; down = true; dropRec = true; }   // the drops recorded on D&D Beyond
+      else if (op <= 8) { if (now) { now -= 1 + rnd(now); lost = 0; down = true; } }
+      else { now += 1 + rnd(6); lost = 0; }
+      const aft = gl(), given = Object.values(aft.rows).reduce((a, b) => a + b, 0);
+      if (given > now) no('more given than the giver has', [given, now]);
+      if (got && got[0].qty > got[1]) no('an Accept hands over more than was left (after drops)', [got[0].qty, got[1]]);
+      if (got && aft.rows[got[0].id] !== got[0].qty) no('a just-accepted gift doesn\'t count whole', got[0].qty);
+      if (dropRec) rows.forEach(x => { if (!(x.ask && x.state === 'pending') && !x.late && x.id in was.rows && aft.rows[x.id] < was.rows[x.id]) no('recording drops made before a give or an Accept takes them off that gift', x.id); });
+      if (!down) rows.forEach(x => { if (x.state === 'accepted' && (!got || x !== got[0]) && x.id in was.rows && aft.rows[x.id] < was.rows[x.id]) no('an accepted gift shrinks without a D&D Beyond removal', x.id); });
+    }
+  }
+  return bad;
+}
+const ps = sim(10000, 14), pl = sim(2000, 100);
+check('#872 property test, 10,000 random histories of 14 steps: never more given than the count, an Accept never hands over more than was left, '
+  + 'an accepted gift counts whole and shrinks only with a D&D Beyond removal, a settle or a shrink changes no other gift', !Object.keys(ps).length, ps);
+check('…and 2,000 histories of 100 steps', !Object.keys(pl).length, pl);
+
 // ── the engine's copy (tools/build.js shared(): the file inside a function with its own module object) ──
 const src = fs.readFileSync(path.join(__dirname, '../../server/pb_hooks/gifts_utils.js'), 'utf8');
 const E = new Function('const module = { exports: {} };\n' + src.trim() + '\nreturn module.exports;')();
-const cases = [[[g1, g2], 5], [[g1, g2], 2], [[ask, g1], 4], [[g2], 1]];
+const cases = [[[g1, g2], 5], [[g1, g2], 2], [[ask, g1], 4], [[g2], 1], [[p9, p6], 3], [[u7, u13], 4], [[d1, d2], 7]];
 check('the server and the engine copy agree on every case', cases.every(([rows, n]) => JSON.stringify(E.giftsLeft(rows, n)) === JSON.stringify(G.giftsLeft(rows, n))));
 check('…and the file has no PocketBase globals at its top (loads in plain node and in a page)', typeof E.giftsLeft === 'function' && !/^\s*(\$app|routerAdd|new Record)/m.test(src));
 
