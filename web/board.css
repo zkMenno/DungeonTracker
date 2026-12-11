@@ -426,10 +426,9 @@ body.drawing .bstage{cursor:crosshair}
   body.editmap .bback{min-width:44px;padding:0 12px}
 }
 @media (max-width:640px) and (prefers-reduced-motion:reduce){ .turnalert,.turnalert.pre{transform:none} }
-/* #861 (M6): the rail steps back behind a bottom sheet (a token's, the menu's, a phone's panel) instead of covering its
+/* #861 (M6): the rail steps back behind a token's bottom sheet instead of covering its
    name and HP; the part above the sheet still works (the menu's sheet already sits above it) */
-body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar{z-index:24}
-@media (max-width:640px){ body:has(.bpanel:not([hidden])) .bbar{z-index:24} }
+body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]))){z-index:24}   /* (its flyout open: in front again) */
 .bptms{margin-top:8px}
 .bptm{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
 .bptm .bstep{display:flex;align-items:center;gap:6px}
