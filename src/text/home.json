@@ -15,7 +15,7 @@
     "account2": "Account",
     "yourData": "Your data",
     "sections": "Sections",
-    "menu": "Menu",
+    "menu": "Your account",
     "addACharacter": "Add a character",
     "dndBeyondCharacterLink": "D&D Beyond character link",
     "add": "Add",
@@ -84,11 +84,7 @@
     "thatDoesnTLook": "That doesn’t look like a D&D Beyond character link. It looks like dndbeyond.com/characters/12345678.",
     "accountPage": "{name} Account Page",
     "yourAccountPage": "Your Account Page",
-    "auto": "🖥️ Auto",
-    "light": "☀️ Light",
-    "dark": "🌙 Dark",
     "menu": "Menu",
-    "lightOrDark": "Light or dark",
     "goesStraightToThe": "Public beta: tell us what broke or what you’d like",
     "help": "Help and how-to",
     "helpSub": "Every part of the app explained",
@@ -104,8 +100,8 @@
     "otherUnsentMany": "{n} changes from the last account on this device haven’t been sent. Delete them?",
     "otherUnsentKeep": "Sign out",
     "otherUnsentDelete": "Delete",
-    "account": "Account and your data",
-    "accountSub": "Your username, password, units, download or delete"
+    "account": "Settings",
+    "accountSub": "Username, units, light or dark, sign-in and your data"
   },
   "login": {
     "thisCodeHasRun": "<b>This code has run out.</b> Send a new one.",
@@ -283,9 +279,7 @@
     "unlinkYes": "Disconnect",
     "unlinked": "{name} disconnected",
     "unlinkedText": "That login can’t be used for this account any more.",
-    "unlinkRelay": "Your account’s email is Apple’s hidden address, so sign-in codes reach you only through Apple. Set a password first, or keep Apple.",
-    "unameAutoNow": "Your sheet links use {name}, a name made up for you. Pick your own on the Characters tab.",
-    "unameAutoGo": "Choose my username"
+    "unlinkRelay": "Your account’s email is Apple’s hidden address, so sign-in codes reach you only through Apple. Set a password first, or keep Apple."
   },
   "patreon": {
     "title": "Patreon supporter",
@@ -796,6 +790,16 @@
       "close": "Close",
       "save": "Inscribe"
     }
+  },
+  "settings": {
+    "title": "Settings",
+    "lightOrDark": "Light or dark on this device",
+    "lightWhat": "Your own sheets wear the light or dark you picked on a sheet (☰ → Theme). Until you pick one, and on these pages, this choice is used.",
+    "auto": "🖥️ Auto",
+    "light": "☀️ Light",
+    "dark": "🌙 Dark",
+    "unameNudge": "Your sheet links use {name}, a name made up for you.",
+    "unameNudgeGo": "Pick your own in Settings"
   },
   "units": {
     "title": "Units",

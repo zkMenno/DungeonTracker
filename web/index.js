@@ -308,17 +308,15 @@ function header() {
   const brand = document.querySelector('.top .brand'); if (brand) brand.setAttribute('href', '/#front');   // the logo shows the front page
   topMenu(me);
 }
-// The ☰ button and its box, in the place of the old "@name · Sign out": who is signed in, light / dark for these
-// pages, Report a bug or share an idea (web/feedback.js opens it from [data-feedback]) and Sign out. One list of
+// The ☰ button and its box, in the place of the old "@name · Sign out": who is signed in, Settings (the Account tab,
+// where light or dark now lives too: #874, one place per setting), Report a bug or share an idea (web/feedback.js opens it from [data-feedback]) and Sign out. One list of
 // rows, so more can join later. A disclosure (button + box, aria-expanded): Escape or a tap outside closes it and
 // focus goes back to the button; focus leaving the box closes it too.
 function topMenu(me) {
-  const K = window.Skin, ML = { auto: '{{home.top.auto}}', light: '{{home.top.light}}', dark: '{{home.top.dark}}' };
   $('#who').innerHTML = `<button type="button" class="btn tmbtn" id="tmbtn" aria-expanded="false" aria-controls="tmbox" aria-label="{{attr:home.top.menu}}">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
     <div id="tmbox" class="tmbox" hidden>
       <div class="tmhead"><span class="mico" aria-hidden="true">👤</span><span class="dst"><b class="tmuser">@${esc(me.username || me.email)}</b><span>${esc(me.email || '')}</span></span></div>
-      ${K ? `<p class="tmlbl" id="tmlbl">{{home.top.lightOrDark}}</p><div class="tmmode" role="group" aria-labelledby="tmlbl">${Object.entries(ML).map(([m, t]) => `<button type="button" data-tmode="${m}" aria-pressed="${m === K.mode()}">${t}</button>`).join('')}</div>` : ''}
       ${window.isInstalled && window.isInstalled() ? '' : '<button type="button" class="tmlink" data-install><span class="mico" aria-hidden="true">📲</span><span class="dst"><b>{{common.install.menu}}</b><span>{{common.install.menuSub}}</span></span></button>'}
       <a class="tmlink" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{home.top.supportDungeonTracker}}</b><span>{{menu.menu.buyACoffeeOn}}</span></span></a>
       <button type="button" class="tmlink" id="tmacct"><span class="mico" aria-hidden="true">⚙️</span><span class="dst"><b>{{home.top.account}}</b><span>{{home.top.accountSub}}</span></span></button>
@@ -334,9 +332,6 @@ function topMenu(me) {
   box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); show(false, true); } });
   btn.addEventListener('keydown', e => { if (e.key === 'Escape' && !box.hidden) show(false, true); });
   box.addEventListener('focusout', e => { if (!box.hidden && e.relatedTarget && !$('#who').contains(e.relatedTarget)) show(false); });
-  // light / dark / auto for these pages (this device's dt-mode: also what a character without its own choice wears)
-  box.querySelectorAll('[data-tmode]').forEach(b => b.onclick = () => { K.set(null, b.dataset.tmode);
-    box.querySelectorAll('[data-tmode]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
   box.querySelector('[data-feedback]').addEventListener('click', () => show(false));   // the feedback box takes over
   $('#out').onclick = e => { e.preventDefault(); show(false); signOut(); };
   // Account and your data, from anywhere: the only way there for a new account with no character yet (onboarding has
@@ -484,11 +479,11 @@ async function renderHome() {
     <section class="card mycard">${secH('🎲', '{{home.list.myCharacters}}')}<div id="mine" class="list"><p class="muted">{{home.list.loading}}</p></div></section>
     <section class="card addcard">${secH('➕', '{{home.list.addACharacter}}')}
       <form id="add" class="addrow"><input name="url" placeholder="{{attr:landing.quick.placeholder}}" required autocomplete="off" inputmode="url" aria-label="{{attr:home.list.dndBeyondCharacterLink}}"><button class="btn primary">{{home.list.add}}</button></form>
-      <p class="small muted addnote">{{home.list.theCharacterMustBe}}</p><p class="small addsteps">{{home.list.stepByStep}}</p></section>
-    ${auto ? nameCard(me) : ''}${coffeeCard()}
+      <p class="small muted addnote">{{home.list.theCharacterMustBe}}</p><p class="small addsteps">{{home.list.stepByStep}}</p>${auto ? unNudge(me) : ''}</section>
+    ${coffeeCard()}
     </div>
     <div class="htab" data-tab="party">${campHead()}<div id="shared" class="camps"><p class="muted">{{home.list.loading}}</p></div>` + joinCard() + inviteCard() + '</div>'
-    + '<div class="htab" data-tab="account">' + (auto ? nameHint(me) : nameCard(me)) + unitsCard(me) + secCard(me) + patreonCard() + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div></div>';
+    + '<div class="htab" data-tab="account">' + settingsCard(me) + secCard(me) + patreonCard() + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div></div>';
   // shows one tab and remembers it on this device
   // (a proper tab widget for screen readers: each tab names its panel, only the chosen tab is in the Tab order, and
   // ← / → (↑ / ↓ in the side menu) / Home / End move between tabs)
@@ -506,9 +501,9 @@ async function renderHome() {
   pwPrompt(me);
   $('#add').addEventListener('submit', addCharacter); $('#uname').addEventListener('submit', saveName);
   { const u = $('#uname [name=u]'); u.addEventListener('input', () => { $('#unpv').textContent = u.value.trim().toLowerCase() || 'name'; }); }   // the example link follows what you type
-  const ug = $('#unamego'); if (ug) ug.onclick = () => { showTab('chars'); const i = $('#uname [name=u]'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); i.select(); } };
+  const ug = $('#unnudgego'); if (ug) ug.onclick = () => { showTab('account'); const i = $('#uname [name=u]'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); i.select(); } };
   paintPatreon(); patreonBack(showTab);
-  bindSec(); bindUnits(me); $('#export').onclick = () => busy($('#export'), exportData); $('#delacct').onclick = askDelete; bindInvite(); bindCoffee(); bindCampaigns();
+  bindSec(); bindUnits(me); bindMode(); $('#export').onclick = () => busy($('#export'), exportData); $('#delacct').onclick = askDelete; bindInvite(); bindCoffee(); bindCampaigns();
   await loadLists();
 }
 
@@ -540,21 +535,31 @@ function lastSheetId() { try { const l = JSON.parse(localStorage.getItem('last-s
 // a sheet's address: /<username>/<D&D Beyond id>
 const sheetLink = c => '/' + c.handle + '/' + c.ddb_id;
 
-// Your username: it's in every sheet link. New accounts get player-xxxxx; until it's changed the card sits on the
-// Characters tab under Add a character (not on top: returning players reach their sheet first, Menno 8 Nov), after
-// that on the Account tab.
+// ── Account tab → Settings (#874, UX audit A2): username, units and light or dark in one card, first on the tab.
+// Each setting has this one place; the ☰ menu's Settings row leads here. Light or dark is this device's dt-mode (as the
+// ☰ switch was): the home, DM, help and legal pages wear it, and so do your own sheets until one is picked on a sheet.
+const settingsCard = me => `<section class="card" id="settings">${secH('⚙️', '{{home.settings.title}}')}${nameCard(me)}${unitsCard(me)}${modeRow()}</section>`;
+// Your username: it's in every sheet link. New accounts get player-xxxxx; while it is, the Characters tab carries a
+// one-line nudge (unNudge) leading here.
 function nameCard(me) {
   const auto = isAuto(me.username);
-  return `<form id="uname" class="card">${secH('👤', '{{home.account.yourUsername}}')}
+  return `<form id="uname" class="setrow"><h3 class="seth">{{home.account.yourUsername}}</h3>
       <p class="small muted">{{home.account.yourSheetLinksLook}} <code>${esc(location.host)}/<b id="unpv">${esc(me.username || 'name')}</b>/123456789</code>${auto ? ' {{home.account.pickYourOwnBefore}}' : '{{home.account.changingChangesLinks}}'}</p>
       <div class="row"><input name="u" value="${esc(me.username || '')}" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" pattern="[a-zA-Z0-9][a-zA-Z0-9_\\-]{1,18}[a-zA-Z0-9]" aria-label="{{attr:home.account.username}}" required>
       <button class="btn${auto ? ' primary' : ''}">{{home.account.save}} <span class="okmk" aria-hidden="true">✓</span></button></div></form>`;
 }
-// While the username is still player-xxxxx its card sits on the Characters tab; the Account tab says so and leads there
-// (QA 26 Nov, #10: someone looking for it under Account found nothing).
-const nameHint = me => `<section class="card unhint">${secH('👤', '{{home.account.yourUsername}}')}
-    <p class="small muted">{{home.account.unameAutoNow name=${esc(me.username || '')}}}</p>
-    <div class="row saverow"><button class="btn" type="button" id="unamego">{{home.account.unameAutoGo}}</button></div></section>`;
+// While the username is still player-xxxxx: one line at the foot of Add a character, its button opening Settings
+// with the username box selected (it used to be a whole card on the Characters tab: #874)
+const unNudge = me => `<p class="small muted unnudge">{{home.settings.unameNudge name=${esc(me.username || '')}}} <button type="button" class="btn small" id="unnudgego">{{home.settings.unameNudgeGo}}</button></p>`;
+// Light or dark on this device (Auto follows the device), in the Settings card; only where the look helper loaded
+const modeRow = () => { const K = window.Skin; if (!K) return '';
+  const ML = { auto: '{{home.settings.auto}}', light: '{{home.settings.light}}', dark: '{{home.settings.dark}}' };
+  return `<div class="setrow" id="modecard"><h3 class="seth" id="modelbl">{{home.settings.lightOrDark}}</h3><p class="small muted">{{home.settings.lightWhat}}</p>
+    <div class="pwseg modeseg" role="group" aria-labelledby="modelbl">${Object.entries(ML).map(([m, t]) => `<button type="button" data-tmode="${m}" aria-pressed="${m === K.mode()}">${t}</button>`).join('')}</div></div>`; };
+function bindMode() {
+  document.querySelectorAll('#modecard [data-tmode]').forEach(b => b.onclick = () => { window.Skin.set(null, b.dataset.tmode);
+    document.querySelectorAll('#modecard [data-tmode]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+}
 // Saves a new username (the server checks it); the session record is updated so the page shows it at once.
 async function saveName(e) {
   e.preventDefault();
@@ -804,10 +809,10 @@ function askYes(title, text, yes, no, danger) {
 // pb_migrations/1763100000_units.js). A character can override it on its own sheet (☰ → Customise → Units, engine §3b).
 const unitsCard = me => {
   const cur = me.units === 'imperial' ? 'imperial' : 'metric', b = (u, t) => `<button type="button" data-units="${u}" aria-pressed="${cur === u}">${t}</button>`;
-  return `<section class="card" id="unitscard">${secH('📏', '{{home.units.title}}')}
+  return `<div class="setrow" id="unitscard"><h3 class="seth" id="unitslbl">{{home.units.title}}</h3>
     <p class="small muted">{{home.units.what}}</p>
-    <div class="pwseg unitseg" role="group" aria-label="{{attr:home.units.title}}">${b('metric', '{{home.units.metric}}')}${b('imperial', '{{home.units.imperial}}')}</div>
-    <p class="small muted" id="unitsmsg" aria-live="polite"></p></section>`;
+    <div class="pwseg unitseg" role="group" aria-labelledby="unitslbl">${b('metric', '{{home.units.metric}}')}${b('imperial', '{{home.units.imperial}}')}</div>
+    <p class="small muted" id="unitsmsg" aria-live="polite"></p></div>`;
 };
 // saves the choice on the account at once; the buttons show what's saved
 function bindUnits(me){

@@ -61,7 +61,7 @@
     { "files": ["web/feedback*"], "tests": ["e2e-feedback", "feedbacktest"] },
     { "files": ["web/sw.template.js", "web/sw-register.js", "web/manifest.webmanifest"], "tests": ["e2e-loadedges", "e2e-sw", "e2e-offline", "e2e-install", "install-ua", "follow-race", "e2e-verifyparty", "e2e-signout", "e2e-signinedges", "e2e-cleanurls"] },
     { "files": ["web/signed-in.js", "web/index.js"], "tests": ["e2e-signinedges", "e2e-signout", "e2e-export"] },
-    { "files": ["web/index.js", "web/home.css", "src/text/home.json"], "tests": ["e2e-account", "e2e-accountux"], "_why": "the Account tab: sign-in & security and its yes/no boxes (#875; these two had no rule, so affected skipped them)" },
+    { "files": ["web/index.js", "web/home.css", "src/text/home.json"], "tests": ["e2e-account", "e2e-accountux", "e2e-links", "e2e-copy", "e2e-install", "e2e-coffee", "e2e-ux", "e2e-look", "e2e-home320"], "_why": "the Account tab: sign-in & security and its yes/no boxes (#875), the Settings card and the ☰ menu (#874); these had no rule, so affected skipped them" },
     { "files": ["web/*.css", "web/home-anim.js", "web/feedback.js", "web/index.js", "web/dm.js", "web/board.js", "web/tablet*", "tools/build.js"], "tests": ["e2e-a11ypages"] },
     { "files": ["web/dm.js", "web/dm-foes.js", "web/sheet-boot.js"], "tests": ["e2e-subs", "e2e-loadedges"], "_why": "#143: subscriptions closed on a table switch" },
     { "files": ["web/acct-prefs.js", "web/dm-foes.js"], "tests": ["e2e-dmprefs", "e2e-signout", "e2e-sw", "e2e-fightsaves"], "_why": "#699: the account's settings, its device copy and the DM's switches" },

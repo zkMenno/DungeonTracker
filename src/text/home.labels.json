@@ -92,11 +92,7 @@
     "thatDoesnTLook": "Text: That doesn’t look like a D&D Beyond character link. It…",
     "accountPage": "Text: {name} Account Page",
     "yourAccountPage": "Text: Your Account Page",
-    "auto": "Text: 🖥️ Auto",
-    "light": "Text: ☀️ Light",
-    "dark": "Text: 🌙 Dark",
     "menu": "Screen-reader label: Menu",
-    "lightOrDark": "Text: Light or dark",
     "goesStraightToThe": "Text: Goes straight to the person who builds Dungeon Tracker",
     "help": "Home ☰ menu: the link to the Help page (title)",
     "helpSub": "Home ☰ menu: the link to the Help page (line under it)",
@@ -112,8 +108,8 @@
     "otherUnsentMany": "The same question: several unsent changes",
     "otherUnsentKeep": "Its button that signs out again and keeps the changes",
     "otherUnsentDelete": "Its button that deletes them",
-    "account": "Home ☰ menu: the link to the Account tab (title)",
-    "accountSub": "Home ☰ menu: the link to the Account tab (line under it)"
+    "account": "Home ☰ menu: the link to the Account tab, which opens on Settings (title)",
+    "accountSub": "Home ☰ menu: the link to Settings (line under it)"
   },
   "login": {
     "_": [
@@ -320,9 +316,7 @@
     "unlinkYes": "Confirm box button",
     "unlinked": "After removing a linked login: title",
     "unlinkedText": "After removing a linked login: text",
-    "unlinkRelay": "Confirm text when removing Apple from an account whose email is Apple's hidden relay address",
-    "unameAutoNow": "Account tab, while the username is still player-xxxxx: where to change it ({name}: that username)",
-    "unameAutoGo": "Account tab, while the username is still player-xxxxx: button that opens the username card on the Characters tab"
+    "unlinkRelay": "Confirm text when removing Apple from an account whose email is Apple's hidden relay address"
   },
   "patreon": {
     "_": "Account tab: the Patreon supporter card (#647). Shown only when the server has a Patreon client set.",
@@ -911,6 +905,17 @@
       "close": "NPC profile: Button: closes the profile without saving",
       "save": "NPC profile: Primary button: saves the NPC"
     }
+  },
+  "settings": {
+    "_": "Account tab: the Settings card (#874)",
+    "title": "Account tab: the Settings card's title (username, units, light or dark)",
+    "lightOrDark": "Settings card: title of the light or dark switch (this device only)",
+    "lightWhat": "Settings card: under the light or dark title, how it relates to a sheet's own Theme",
+    "auto": "Settings card, light or dark: follow the device",
+    "light": "Settings card, light or dark: Light",
+    "dark": "Settings card, light or dark: Dark",
+    "unameNudge": "Characters tab, under Add a character, while the username is still player-xxxxx ({name}: that username)",
+    "unameNudgeGo": "…its button: opens Settings with the username box selected"
   },
   "units": {
     "_": [

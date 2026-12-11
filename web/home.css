@@ -1242,6 +1242,13 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .dmmain .btn.small{min-height:44px}   /* the DM screen's small buttons (Copy code, ✕ name, End this link…): 44 px tall (#368) */
 .tmbox .dst span.fit1{text-wrap:balance}   /* reading size like the rest (it used to shrink to fit one line) */
 .unitseg{max-width:360px;margin:4px 0 8px}
+.modeseg{max-width:360px;margin:4px 0 0}
+/* the Settings card (#874): username, units and light or dark as rows under one title, split by a line */
+#settings .setrow{padding:16px 0 0;margin:16px 0 0;border-top:1px solid var(--line)}
+#settings .setrow:first-of-type{padding-top:0;margin-top:0;border-top:0}
+#settings .seth{margin:0 0 4px;font-size:1rem;font-weight:700}
+#settings .setrow > p{margin:0 0 8px}
+.addcard .unnudge{margin:12px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 /* text for screen readers only (the page's h1 where the design has no visible one) */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 /* The pulsing ✓ on buttons that save something (Inscribe, Save password; Menno, 3 Nov), the same as the sheet's
