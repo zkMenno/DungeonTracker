@@ -50,6 +50,8 @@ routerAdd("GET", "/api/gifts/char/{char}", (e) => {
     return !priv || isDm || [a, b].some(s => s && s.getString("owner") === me);
   });
   const left = G.leftOf($app, rows.filter(r => !r.getBool("ask") || r.getString("state") === "accepted"));
+  // pending gifts at 0 go (no sheet shows them, yet they count toward the caps: #846 review)
+  const used = G.dropAllUsedUp($app, rows, left); rows = rows.filter(r => !used[r.id]);
   const out = { in: [], out: [], asks: [] };
   rows.forEach(r => {
     const open = r.getBool("ask") && r.getString("state") === "pending";
@@ -151,7 +153,7 @@ routerAdd("POST", "/api/gifts/{id}/accept", (e) => {
       if (left <= 0) { tx.delete(r); no = "youNoLonger"; return; }
       if (left < r.getInt("qty")) r.set("qty", left);
       r.set("fromBase", it.qty);
-    } else if (!it || !(G.giftsLeft(rows, it.qty).rows[r.id] > 0)) { name = r.getString("fromName"); tx.delete(r); no = "noLonger"; return; }
+    } else if (!it || !(G.giftsLeft(rows, it.qty).rows[r.id] > 0)) { name = r.getString("fromName"); G.dropUsedUp(tx, r, rows, it ? it.qty : 0); no = "noLonger"; return; }
     else {
       // partly used up since it was given: only what is left goes (the other rows' fromBase follow, gifts_utils shrinkTo)
       const sh2 = G.shrinkTo(rows, r.id, it.qty);

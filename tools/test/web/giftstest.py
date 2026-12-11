@@ -10,7 +10,7 @@
 #   3 take requests: ask, Give, Refuse, cancel; who gets 404; an item not there or on a private sheet 404; the item
 #     removed before Give 400 and the row goes; the 6th open ask 400
 #   4 caps: the 21st open gift of a sender and to a receiver 400; rows at 0 count too (#846: the giver's count can't
-#     lower the cap)
+#     lower the cap), and go when a list is read (no sheet shows them), their removal not taken twice
 #   H a Hidden sheet (#844): its gifts 404 for a member and the co-DM, its rows gone from others' lists, no take
 #     request (no oracle for what it carries), no gift to it; its owner and the DM still see it
 #   R races (#845): Accept against Take back, and Give against Refuse, at the same moment: never both 200, and every
@@ -180,6 +180,16 @@ try:
     r = give(tc, corwin, pip, 505, 1); check('4 …his count set to 0 (every gift at 0): the 21st still 400 (#846)', r[0] == 400 and '20 gifts' in json.dumps(r[1]), r)
     setdata(tc, corwin, sheet(900000801, ARROWS, *PACK))
     r = give(tc, corwin, pip, 501, 1); check('4 …and with the count back: still 400', r[0] == 400, r)
+    setdata(tc, corwin, sheet(900000801, dict(ARROWS, qty=0), *PACK)); listed(tc, corwin)
+    left0 = [x for x in req('GET', '/api/collections/item_gifts/records?perPage=500', tok=SU)[1].get('items', []) if x.get('from') == corwin['id']]
+    r = give(tc, corwin, pip, 505, 1)
+    check('4 …gifts at 0 (which no sheet shows) go when the list is read, so the slots free up', not left0 and r[0] == 200, [len(left0), r])
+    wipe(); setdata(tc, corwin, sheet(900000801, ARROWS, *PACK))
+    GA0, GB0 = gid(give(tc, corwin, pip, 501, 2)), gid(give(tc, corwin, bree, 501, 2))
+    setdata(tc, corwin, sheet(900000801, dict(ARROWS, qty=58), *PACK))   # Corwin records the gift to Pip on D&D Beyond
+    ids(tp, pip); s, l = listed(tb, bree); b = next((x for x in l.get('in', []) if x['id'] == GB0), {}) if s == 200 else {}
+    check('4 …a gift recorded on D&D Beyond goes, and its removal isn\'t taken again from the next gift (Bree\'s 2 still 2)', row(GA0)[0] == 404 and b.get('left') == 2 and act(tb, GB0, 'accept')[1].get('gift', {}).get('qty') == 2, [row(GA0)[0], b])
+    setdata(tc, corwin, sheet(900000801, ARROWS, *PACK))
     wipe(); setdata(tc, corwin, sheet(900000801, ARROWS, *PACK))
     s1 = [give(tc, corwin, pip, 501, 1)[0] for _ in range(15)] + [give(tb, bree, pip, 601, 1)[0] for _ in range(5)]
     r = give(tb, bree, pip, 601, 1)
