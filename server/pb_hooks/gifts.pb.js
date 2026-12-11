@@ -6,7 +6,8 @@
 //       requests count as gifts) and open take requests, each with left (what is left of it, gifts only). The owner
 //       sees all its rows; the campaign table's DM and seated co-DM (D13a) and the owner of another verified character
 //       in the same campaign (D16a) only rows of its current campaign, and a row with a private sheet on either side
-//       only when they own a side or are the table's DM (D17a). Deletes the character's pending rows whose two sides
+//       only when they own a side or are the table's DM (D17a; a Hidden or unknown sharing counts as private, #844). A
+//       Hidden character's gifts: its owner and the table's DM only, everyone else the 404 (#806 D12 A, #844). Deletes the character's pending rows whose two sides
 //       no longer share the row's campaign (lazy: no hook on the D&D Beyond sync).
 //   • POST   /api/gifts {from, src, qty, to}   → {gift}: from is the caller's own, qty at most what is left to give
 //   • POST   /api/gifts/take {by, from, src, qty} → {gift}: by (the caller's own) asks from's owner for an item
@@ -33,6 +34,7 @@ routerAdd("GET", "/api/gifts/char/{char}", (e) => {
   let member = false;
   if (!own && !dmLike && camp) { try { $app.findFirstRecordByFilter("characters", "owner = {:me} && verified = true && campaign = {:c}", { me, c: camp }); member = true; } catch (_) {} }
   if (!own && !dmLike && !member) throw nope();
+  if (!own && !isDm && G.hidden(ch)) throw nope();   // #844: a Hidden sheet isn't there for the party or the co-DM
   // stale pending rows go (D14a, "Left the campaign"): accepted ones stay and keep subtracting from the giver
   const sides = {}, sideOf = c => (c in sides ? sides[c] : (sides[c] = G.side($app, c)));
   let rows = $app.findRecordsByFilter("item_gifts", "from = {:c} || to = {:c}", "created", 0, 0, { c: id });
@@ -44,7 +46,7 @@ routerAdd("GET", "/api/gifts/char/{char}", (e) => {
   if (!own) rows = rows.filter(r => {
     if (r.getString("campaign") !== camp) return false;
     const a = sideOf(r.getString("from")), b = sideOf(r.getString("to"));
-    const priv = [a, b].some(s => !s || s.getString("visibility") === "private");
+    const priv = ![a, b].every(G.shared);
     return !priv || isDm || [a, b].some(s => s && s.getString("owner") === me);
   });
   const left = G.leftOf($app, rows.filter(r => !r.getBool("ask") || r.getString("state") === "accepted"));
@@ -70,7 +72,8 @@ routerAdd("POST", "/api/gifts", (e) => {
     if (!from || from.getString("owner") !== me || !from.getBool("verified")) { no = "404"; return; }
     const camp = from.getString("campaign");
     if (!camp) { no = "camp"; return; }
-    if (!G.sameCampaign(from, to, camp)) { no = "404"; return; }
+    // a Hidden receiver isn't there for anyone else (#844); giving to your own Hidden character is fine
+    if (!G.sameCampaign(from, to, camp) || (G.hidden(to) && to.getString("owner") !== me)) { no = "404"; return; }
     const sh = G.sheetOf(tx, b.from), it = G.itemOn(sh.data, sh.state, b.src);
     if (!it) { no = "404"; return; }
     if (it.full) { no = "full"; return; }
@@ -104,8 +107,9 @@ routerAdd("POST", "/api/gifts/take", (e) => {
     if (!by || by.getString("owner") !== me || !by.getBool("verified")) { no = "404"; return; }
     const camp = by.getString("campaign");
     if (!camp) { no = "camp"; return; }
-    // the owner's sheet must be one the asker may read under the party rule (D17a): not private
-    if (!G.sameCampaign(by, from, camp) || from.getString("visibility") === "private") { no = "404"; return; }
+    // the owner's sheet must be one the asker may read under the party rule (D17a): party or public (#844: Hidden too
+    // is closed, else a take request tells, item by item, what a Hidden sheet carries)
+    if (!G.sameCampaign(by, from, camp) || !G.shared(from)) { no = "404"; return; }
     const sh = G.sheetOf(tx, b.from), it = G.itemOn(sh.data, sh.state, b.src);
     if (!it) { no = "404"; return; }
     if (it.full) { no = "full"; return; }
@@ -168,23 +172,19 @@ routerAdd("POST", "/api/gifts/{id}/accept", (e) => {
   return e.json(200, { gift: { id: out.id, state: "accepted", ask: out.getBool("ask"), qty: out.getInt("qty"), src: out.getString("src"), from: out.getString("from"), to: out.getString("to") } });
 }, $apis.requireAuth("users"));
 
-// decline (by whoever may accept it) and cancel (DELETE, by whoever made it): pending rows only, deleted
+// decline (by whoever may accept it) and cancel (DELETE, by whoever made it): pending rows only, deleted. Read, checked
+// and deleted in one transaction (#845): an Accept landing in between would otherwise be deleted after it counted, and
+// the item would exist twice (on the receiver's sheet, and back on the giver's).
 routerAdd("POST", "/api/gifts/{id}/decline", (e) => {
-  const G = require(`${__hooks}/gifts_utils.js`), me = e.auth.id, id = e.request.pathValue("id");
+  const G = require(`${__hooks}/gifts_utils.js`), me = e.auth.id;
   if (!require(`${__hooks}/table_utils.js`).allowSave("gifts", me)) throw new TooManyRequestsError("{{plain:server.gift.slowDown}}");
-  let r; try { r = $app.findRecordById("item_gifts", id); } catch (_) { throw new NotFoundError("{{plain:server.gift.gone}}"); }
-  const who = G.side($app, r.getString(r.getBool("ask") ? "from" : "to"));
-  if (r.getString("state") !== "pending" || !who || who.getString("owner") !== me) throw new NotFoundError("{{plain:server.gift.gone}}");
-  $app.delete(r);
+  if (!G.dropPending($app, e.request.pathValue("id"), me, false)) throw new NotFoundError("{{plain:server.gift.gone}}");
   return e.json(200, { ok: true });
 }, $apis.requireAuth("users"));
 
 routerAdd("DELETE", "/api/gifts/{id}", (e) => {
-  const G = require(`${__hooks}/gifts_utils.js`), me = e.auth.id, id = e.request.pathValue("id");
+  const G = require(`${__hooks}/gifts_utils.js`), me = e.auth.id;
   if (!require(`${__hooks}/table_utils.js`).allowSave("gifts", me)) throw new TooManyRequestsError("{{plain:server.gift.slowDown}}");
-  let r; try { r = $app.findRecordById("item_gifts", id); } catch (_) { throw new NotFoundError("{{plain:server.gift.gone}}"); }
-  const who = G.side($app, r.getString(r.getBool("ask") ? "to" : "from"));
-  if (r.getString("state") !== "pending" || !who || who.getString("owner") !== me) throw new NotFoundError("{{plain:server.gift.gone}}");
-  $app.delete(r);
+  if (!G.dropPending($app, e.request.pathValue("id"), me, true)) throw new NotFoundError("{{plain:server.gift.gone}}");
   return e.json(200, { ok: true });
 }, $apis.requireAuth("users"));

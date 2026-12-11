@@ -130,13 +130,26 @@ function leftOf(app, recs, sheets) {
   });
   return out;
 }
-// open gifts under filter beyond the cap: rows at 0 (hidden) don't count (D15)
-function overCap(app, filter, params, cap) {
-  const recs = app.findRecordsByFilter("item_gifts", filter, "", 0, 0, params);
-  if (recs.length < cap) return false;
-  const left = leftOf(app, recs);
-  return recs.filter(r => r.getBool("ask") || left[r.id] > 0).length >= cap;
+// open gifts under filter at the cap: every pending row counts, also one at 0 (#846: what is left comes from the
+// giver's own count, which the giver can set to 0 and back, so a cap needs a count nobody can lower)
+const overCap = (app, filter, params, cap) => app.findRecordsByFilter("item_gifts", filter, "", cap, 0, params).length >= cap;
+// a sheet the party may read (#844): only party and public. Private, Hidden (#806) and anything unknown count as
+// closed, as the records rules (1765260000_hidden_sharing.js) and board_hooks.js do
+const shared = s => !!s && ["party", "public"].includes(s.getString("visibility"));
+// Decline (maker false: by whoever may accept it) or Take back (maker true: by whoever made it): a pending row only,
+// read, checked and deleted in one transaction (#845), so an Accept landing in between can't be deleted after it
+// counted (the item would exist twice). → true when it went.
+function dropPending(app, id, me, maker) {
+  let ok = false;
+  app.runInTransaction(tx => {
+    let r; try { r = tx.findRecordById("item_gifts", id); } catch (_) { return; }
+    const who = side(tx, r.getString(r.getBool("ask") === maker ? "to" : "from"));
+    if (r.getString("state") !== "pending" || !who || who.getString("owner") !== me) return;
+    tx.delete(r); ok = true;
+  });
+  return ok;
 }
+const hidden = s => !!s && s.getString("visibility") === "hidden";
 
 // Accepting a gift that is partly used up (giftsLeft gives it less than its qty, more than 0): the row keeps only what
 // is left, so the receiver never gets items the giver no longer has. The removal that cut it is then used up: each row
@@ -150,4 +163,4 @@ function shrinkTo(rows, id, nowQty) {
   return { qty: left, bases };
 }
 
-module.exports = { MAX, checkGive, checkTake, itemOn, giftItem, giftsLeft, shrinkTo, side, sameCampaign, sheetOf, plainRow, leftOf, overCap };
+module.exports = { MAX, checkGive, checkTake, itemOn, giftItem, giftsLeft, shrinkTo, side, sameCampaign, sheetOf, plainRow, leftOf, overCap, shared, hidden, dropPending };
