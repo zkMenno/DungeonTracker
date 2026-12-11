@@ -883,7 +883,7 @@
   // the stroke ends: what changed goes to the server, a map at a time in one call
   function fogEnd(was, ok) {
     fogRectShow(null);
-    const room = was.room; if (room) { st.fogTool = room.tool; roomArm(); }   // a "Reveal here" stroke (#866): the Fog panel's own choice back; a tap or a cancel keeps the mode
+    const room = was.room; if (room) { st.fogTool = room.tool; roomArm(); if (st.fogDraft) for (const k of Object.keys(st.fogDraft)) if (k !== room.map) delete st.fogDraft[k]; }   // a "Reveal here" stroke (#866): the Fog panel's own choice back; a tap or a cancel keeps the mode
     if (!ok || !st.fogDraft) { st.fogDraft = null; drawFog(); return; }
     if (was.rect) { if (!was.moved) { st.fogDraft = null; drawFog(); return; }
       if (room) st.fogTool = Object.assign({}, room.tool, { add: room.add }); fogMark(was.a, was.last, true); if (room) st.fogTool = room.tool; }
@@ -905,14 +905,16 @@
   // idle; two fingers still pan. Undo (8 s) sets only those cells back, on the fog as it is then, so a change someone
   // made meanwhile stays. The DM and co-DM only (the fog route is theirs). Not in the board's shared Undo, like all fog.
   function roomStart(add, m) {
-    roomStop(); st.room = { add: add ? 1 : 0, map: m.id };
+    roomStop();
     const el = toast(add ? '{{plain:board.fog.hideHint}}' : '{{plain:board.fog.revealHint}}'); if (!el) return;
+    st.room = { add: add ? 1 : 0, map: m.id };
     el.classList.add('broom'); clearTimeout(el.tm);
     const x = document.createElement('button'); x.type = 'button'; x.className = 'iconbtn'; x.setAttribute('aria-label', '{{plain:sheet.header.close}}'); x.textContent = '✕';
     x.addEventListener('click', roomStop); el.appendChild(x); st.room.el = el;
     roomArm(); document.body.classList.add('rooming');
   }
-  function roomArm() { if (!st.room) return; clearTimeout(st.room.tm); st.room.tm = setTimeout(roomStop, 30000); }
+  // (its hint pushed out by newer toasts: the mode ends with it)
+  function roomArm() { if (!st.room) return; if (!st.room.el || !st.room.el.isConnected) { roomStop(); return; } clearTimeout(st.room.tm); st.room.tm = setTimeout(roomStop, 30000); }
   function roomStop() {
     const r = st.room; if (!r) return; st.room = null; clearTimeout(r.tm); document.body.classList.remove('rooming');
     if (r.el && r.el.isConnected) r.el.remove();
@@ -1923,7 +1925,7 @@
   }
   // the map's "Reveal here" while it has fogged cells, "Hide again" while it has fog and clear cells (#866)
   function roomItems(m) {
-    const bits = fogBits(m); if (!bits || st.mode === 'fog') return [];
+    const bits = fogBits(m); if (!bits || st.mode) return [];   // (not while a Build tool works the map)
     const fogged = bits.indexOf(1) >= 0, clear = bits.indexOf(0) >= 0;
     return (fogged ? [{ t: '{{plain:board.fog.revealHere}}', run: () => roomStart(false, m) }] : []).concat(clear ? [{ t: '{{plain:board.fog.hideAgain}}', run: () => roomStart(true, m) }] : []);
   }
@@ -2304,6 +2306,7 @@
 
   // ── DM panels: Maps and Grid ────────────────────────────────────────────────────────────────────────────
   function openPanel(which) {
+    roomStop();   // a "Reveal here" waiting for its drag ends when a tool opens (#866)
     if (st.panel === which) { closePanel(); return; }
     st.lineup = '';
     st.panel = which; st.mapLib = false; st.mode = which === 'grid' ? 'grid' : which === 'maps' ? 'maps' : which === 'cover' ? 'cover' : which === 'fog' ? 'fog' : ''; st.corners = [];
