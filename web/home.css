@@ -1244,8 +1244,8 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .unitseg{max-width:360px;margin:4px 0 8px}
 .modeseg{max-width:360px;margin:4px 0 0}
 /* the Settings card (#874): username, units and light or dark as rows under one title, split by a line */
-#settings .setrow{padding:16px 0 0;margin:16px 0 0;border-top:1px solid var(--line)}
-#settings .setrow:first-of-type{padding-top:0;margin-top:0;border-top:0}
+#settings .setrow + .setrow{padding:16px 0 0;margin:16px 0 0;border-top:1px solid var(--line)}
+.modeseg button{padding:8px 6px;white-space:nowrap}   /* "☀️ Light" stays on one line at 320 */
 #settings .seth{margin:0 0 4px;font-size:1rem;font-weight:700}
 #settings .setrow > p{margin:0 0 8px}
 .addcard .unnudge{margin:12px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
