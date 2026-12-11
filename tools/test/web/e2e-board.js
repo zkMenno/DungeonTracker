@@ -281,7 +281,7 @@ const B = watch.B;
   await a.reload(); await a.waitForFunction(() => document.body.classList.contains('ready'));
   await a.waitForSelector('#bempty:not([hidden])', { timeout: 10000 }).catch(() => {});
   const em = await a.evaluate(id => { const n = document.querySelector('#bempty'), t = document.querySelector('.btok[data-id="' + id + '"]'), top = document.querySelector('.btop');
-    const nr = n.getBoundingClientRect(), tr = t.getBoundingClientRect(), br = top.getBoundingClientRect(), x = nr.left + nr.width / 2, y = nr.top + nr.height / 2;
+    const nr = n.getBoundingClientRect(), tr = t.getBoundingClientRect(), br = { bottom: Math.max(top.getBoundingClientRect().bottom, document.querySelector('.btitle').getBoundingClientRect().bottom) }, x = nr.left + nr.width / 2, y = nr.top + nr.height / 2;
     return { shown: !n.hidden, noteTop: Math.round(nr.top), noteBottom: Math.round(nr.bottom), barBottom: Math.round(br.bottom), tokTop: Math.round(tr.top),
       tok: { x: tr.left + tr.width / 2, y: tr.top + tr.height / 2 }, noteTakesTaps: getComputedStyle(n).pointerEvents !== 'none', hitAtNote: !!document.elementFromPoint(x, y).closest('#bempty') }; }, a.cid);
   ok('no map on Pip\'s phone: the "no map yet" note shows, just under the top bar', em.shown && em.noteTop >= em.barBottom && em.noteTop - em.barBottom < 24, em);
