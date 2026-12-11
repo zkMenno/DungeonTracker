@@ -3,9 +3,7 @@
 # the chat that closes the issue removes the line in the same commit (CLAUDE.md "Verification loop"; #364).
 e2e-hiddenrolls #579
 e2e-boardfx #634
-e2e-boardmenu #755
 e2e-enemies #711
 e2e-shared #707
-e2e-boardart #661
 e2e-boardscenes #633
 e2e-battery #811
