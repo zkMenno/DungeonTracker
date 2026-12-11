@@ -102,6 +102,33 @@ const B = watch.B;
   ok('…and the DM\'s', await d.isVisible('#bfx .bwalk'));
   ok('the reach takes no taps (it lies in #bfx)', (await a.$eval('#bfx .breach', e => getComputedStyle(e).pointerEvents)) === 'none');
 
+  // ── #860: while a build or mark tool, a flyout or the menu is open, a click on the map is for that, never a move ──
+  // (the #857 audit: the DM drawing walls on Pip's turn moved Pip, twice). Every square here is inside Pip's walk.
+  {
+    const pipAt = () => d.evaluate(id => { const t = BOARD.state().tokens.find(t => t.id === id); return t.x + ',' + t.y; }, a.cid);
+    await watch.tool(d, '#bwallbtn'); await d.waitForSelector('#bwtools [data-wact="tool"][data-v="wall"][aria-pressed="true"]');
+    for (const [x, y] of [[3, 4], [5, 4], [5, 6]]) await tapSq(d, x, y);
+    await d.keyboard.press('Enter'); await d.click('#bwtools [data-wact="finish"]').catch(() => {});
+    ok('#860: Walls on, three clicks inside Pip\'s reach and Enter: Pip stays put', await pipAt() === '2,2', await pipAt());
+    await tapSq(d, 4, 5);
+    ok('…one more click with the Walls row still open: Pip stays', await pipAt() === '2,2', await pipAt());
+    await d.click('#bwallbtn').catch(async () => { await watch.tool(d, '#bwallbtn'); });
+    await d.waitForSelector('#bwtools', { state: 'hidden' });
+    await watch.tool(d, '#bdrawbtn'); await d.waitForSelector('#bdtools:not([hidden])');
+    await tapSq(d, 3, 3);
+    ok('…the Marks row open (no tool picked): a click doesn\'t move Pip', await pipAt() === '2,2', await pipAt());
+    await d.click('#bdtools [data-dact="done"]'); await d.waitForSelector('#bdtools', { state: 'hidden' });
+    await d.click('.brg[data-g="view"] .brgb'); await d.waitForSelector('#bfly-view:not([hidden])');
+    await tapSq(d, 3, 3);
+    ok('…a click that closes the View flyout doesn\'t move Pip', await pipAt() === '2,2' && await d.isHidden('#bfly-view'), await pipAt());
+    { const s = await d.evaluate(() => { const w = BOARD.geom.sqToWorld(8.5, 8.5), v = BOARD.view.get(); return { x: w.x * v.z + v.x, y: w.y * v.z + v.y }; });
+      await d.mouse.click(s.x, s.y, { button: 'right' }); }
+    await d.waitForSelector('#bctx');
+    await tapSq(d, 3, 3);
+    ok('…a click that closes the right-click menu doesn\'t move Pip', await pipAt() === '2,2' && !(await d.$('#bctx')), await pipAt());
+    ok('…and the server still has Pip at (2, 2)', (await at(a.cid)).y === 2 && (await at(a.cid)).x === 2, await at(a.cid));
+  }
+
   // ── Tap to move; past the walk: "Dash?"; past Dash: "Move anyway?" (down the phone's screen, zoomed out to see it) ──
   await watch.tool(a, '#bfollow'); for (let i = 0; i < 4; i++) await a.keyboard.press('-');
   await tapSq(a, 2, 6);

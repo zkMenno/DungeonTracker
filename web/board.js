@@ -1514,7 +1514,7 @@
   // inside its drawn reach (walk or Dash): a tap further off is someone closing a pop or stopping a pan, never a move.
   // Past the reach takes a drag, which asks "Move anyway?".
   function reachTap(e) {
-    if (!turnsOn() || !st.live || st.mode) return false;
+    if (!turnsOn() || !st.live || st.mode || downBusy) return false;
     const t = st.board && (st.board.tokens || []).find(x => x.id === activeChar()), r = reachOf(t);
     if (!t || !r || !mayMove(t)) return false;
     const w = toWorld(e.clientX, e.clientY);
@@ -1626,6 +1626,11 @@
   // the marks tools (#343, web/board-draw.js): while one is picked it gets one finger or the mouse (down, move, up,
   // cancel), a second finger still pinches; with no tool, a finger held still on the empty map pings (hold)
   let tool = null, toolPid = null;
+  // #860 (the #857 audit: drawing walls on Pip's turn moved Pip): what was open when this press began. A build or mark
+  // tool, a panel, the rail's flyout or the menu: a tap on the map is then for that, or closes it, never reachTap's move.
+  // On window, so it runs before web/board-bar.js closes its flyout and the menu (on document).
+  let downBusy = false;
+  addEventListener('pointerdown', () => { downBusy = !!(st.mode || st.panel || (window.BoardRail && window.BoardRail.busy()) || (window.BoardMenu && window.BoardMenu.isOpen())); }, true);
   const HOLD_MS = 500;
   const stage = () => $('#bstage');
   // pointer capture keeps a drag on its element when the finger leaves it; it throws when the pointer is already gone
