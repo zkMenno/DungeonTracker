@@ -170,6 +170,20 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     ok('1280 px: #sharing opens its section, no sideways scroll', w.open && !w.wide, w);
     await r.close(); }
 
+  // ── the pictures (#854): each in the front page's phone frame, with a caption, never wider than its column at 320 px;
+  //    the screens the page only described in words now have one too (Sync, Sharing, Gear, a code table, offline) ──
+  { const r = await newCtx({ viewport: { width: 320, height: 640 } }), q = await r.newPage(); watch(q, errs);
+    await q.goto(B + '/help.html'); await q.waitForSelector('.helpbar'); await q.click('.helpall').catch(() => {}); await calm(q);
+    const f = await q.evaluate(() => [...document.querySelectorAll('.helpsec figure')].map(fig => { const i = fig.querySelector('img'), cs = i && getComputedStyle(i),
+      col = fig.parentElement.getBoundingClientRect(), r = i ? i.getBoundingClientRect() : {};
+      return { src: i && i.getAttribute('src'), lazy: i && i.loading === 'lazy', frame: !!cs && parseFloat(cs.borderTopWidth) >= 5 && parseFloat(cs.borderTopLeftRadius) >= 20 && /gradient/.test(cs.backgroundImage),
+        cap: ((fig.querySelector('figcaption') || {}).textContent || '').trim().length > 5, fits: !!i && r.width > 0 && r.left >= col.left - 1 && r.right <= col.right + 1 }; }));
+    const bad = f.filter(x => !x.frame || !x.cap || !x.fits || !x.lazy);
+    ok('320 px: every help picture sits in the phone frame, lazy-loaded, with a caption, inside its column', f.length >= 13 && !bad.length, bad.length ? bad : f.length);
+    const want = ['sync', 'sharing', 'gear', 'table', 'offline'], have = f.map(x => (x.src || '').replace(/^.*\/|\.webp$/g, ''));
+    ok('…and the screens explained in words have a picture too: ' + want.join(', '), want.every(n => have.includes(n)), have);
+    await r.close(); }
+
   // ── offline at the table: the sheet's ☰ has fetched Help through the service worker ──
   { const r = await newCtx(), s2 = await r.newPage(); watch(s2, errs);
     await s2.goto(B + '/try.html?c=brute'); await s2.waitForSelector('#vitals');
