@@ -9,6 +9,7 @@
 //   ⚔️ Turn order: the initiative rolls since "New fight", highest first; Next turn, the round and End fight are kept on
 //      this device first, then sent to the server (POST /api/tables/turns), so the players at the table see the order on
 //      their sheets, live (engine §23b). A roll behind the screen goes out with its name but without its number.
+//      With it goes the DM's whole order, for the board's Next turn; a turn the board moved shows here (#863, adoptRead).
 //   3. Your dice: d4–d100 with counts, a modifier, advantage / disadvantage on a single d20, a label, "⚔️ Initiative"
 //      (the roll goes into the turn order: kind 'init', the label "Initiative <what you typed>") and "Behind the
 //      screen" (to: 'dm': the players see "the DM rolled", only you see the dice). The server makes every roll.
@@ -68,6 +69,7 @@
     loaded: { table: false, dm: false },   // each feed read at least once (the turn order isn't sent before: it'd be empty)
     sent: '', sending: false, unsent: false, retry: 0,   // the turn order last sent (as JSON), and whether one is waiting
     wait: 0, refused: '',                  // the next retry's pause (ms), and an order the server refused (not retried)
+    srvAt: {}, readFor: '', rows: '', later: null,   // #863: the newest server time heard per table, the table whose order was read at load, the rows last sent, a change heard while sending
     party: { tid: '', list: [], err: false, busy: false },   // Party sheets: for which table, the sheets, a failed read
     seats: { tid: '', list: null, msg: '', busy: '' },   // a campaign table's seats with their Hidden mark (#806), a Hide's answer, the seat being changed
     link: { tid: '', on: false, code: '', until: '', screens: 0, msg: '', busy: false },   // 🗺️ the board link of the table showing
@@ -107,7 +109,7 @@
     // unsubscribe took the new one with it; UX review, 8 Nov)
     if (t && st.cur && t.id === st.cur.id && st.unsub.length) { st.cur = t; turnsAdopt(t.turns); return paint(); }
     st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = [];
-    st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry);
+    st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.rows = ''; st.later = null; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry);
     if (t) { store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); listenTurns(t.id); }
     // the co-DM (#419): no party sheets (the proven DM's read), no board link card and no journal (the DM's own)
     paint(); if (!co()) { loadParty(); loadLink(); journal.load(); npcs.load(); } loadSeats(); loadOverview(); campimg.load();
@@ -128,18 +130,20 @@
     let had = !!(st.cur && st.cur.turns && +st.cur.turns.since);   // had: the server's order was on
     const got = rec => {
       if (!st.cur || st.cur.id !== id || !rec) return;
-      const v = rec.turns, pub = turnsPublic(), on = !!(v && typeof v === 'object' && +v.since);
+      const v = rec.turns, on = !!(v && typeof v === 'object' && +v.since);
       // End fight on the other screen: the server's order went from on to none (review #419). Ended here too, without
       // sending (nothing new), so this screen's next roll or Next turn doesn't bring the old fight back
-      if (!on) { if (had && turnsGet().on) { turnsSet({ since: Date.now(), cur: 0, round: 1, on: false }); st.sent = st.cur.id + JSON.stringify(turnsPublic()); paintTurns(); } had = false; return; }
+      if (!on) { if (had && turnsGet().on) { turnsSet({ since: Date.now(), cur: 0, round: 1, on: false }); st.sent = sigNow(); paintTurns(); } had = false; if (st.readFor !== id) { st.readFor = id; turnsSend(); } return; }
       had = true;
-      // the echo of this screen's own send: nothing new
-      if (pub && +pub.since === +v.since && pub.round === +v.round && pub.cur === +v.cur && pub.list.length === (Array.isArray(v.list) ? v.list.length : -1)) return;
-      const before = turnsGet().at; turnsAdopt(v);
-      if (turnsGet().at !== before) { st.sent = st.cur.id + JSON.stringify(turnsPublic()); paintTurns(); }
+      // nothing newer than this screen knows (its own send's echo included), by the server's times only (#863: never
+      // this device's clock, which may be minutes off); heard while this screen sends: looked at once the send is done
+      if (+v.at <= (st.srvAt[id] || 0)) return;
+      if (st.sending) { st.later = v; return; }
+      adoptRead(id, v);
     };
     st.unsub.push(window.follow(pb, 'tables', id, { have: true, fields: 'id,turns', on: e => got(e.record),
       read: alive => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(r => { if (alive()) got(r); }, () => false) }));
+    got(st.cur);   // the turn as the table list brought it (have: no start read): the load's read of the DM's order (#863)
   }
 
   // ── The Overview's party (#357 B2, Menno's 1a): the board's party summary ──────────────────────────────────
@@ -557,26 +561,69 @@
   // status, 429, 5xx) tries again after 5, 10, 20… s, at most a minute apart, and as soon as the connection is back.
   // A refusal (400, 403, 404: the table's gone, you're not its DM any more) isn't tried again: a short message says so,
   // until the next change. Nothing is sent for a table where no fight was ever started on this device (at: 0).
+  // #863: with the players' copy (still checked, for the server's older shape) goes the DM's whole order (turnsDm) and
+  // base, the newest server time this screen has heard: a turn moved since (the board's Next, the other DM screen) is
+  // refused (409 turnsMoved), taken on here (adoptRead), and this order sent again only if it still differs.
   async function turnsSend(){
-    if (!st.cur || !st.loaded.table || !st.loaded.dm || st.sending) return;
-    const T = turnsGet(), body = turnsPublic(), was = st.unsent;
+    if (!st.cur || !st.loaded.table || !st.loaded.dm || st.sending || st.readFor !== st.cur.id) return;   // the server's turn read first (adoptRead)
+    const T = turnsGet(), body = turnsPublic(), dm = turnsDm(), was = st.unsent;
     if (!T.on && !T.at) return;
-    const sig = st.cur.id + JSON.stringify(body), again = st.again; st.again = false;
+    const sig = st.cur.id + JSON.stringify([body, dm]), again = st.again; st.again = false;
     if (sig === st.sent && !again) { st.unsent = false; if (was) paintTurns(); return; }
     if (st.refused === sig) return;   // the server said no to exactly this; a change tries again
     st.sending = true; const tid = st.cur.id, wasRefused = st.refused;
     clearTimeout(st.retry);
-    try { await api('/api/tables/turns', { table: tid, turns: body }); if (st.cur && st.cur.id === tid) { st.sent = sig; st.unsent = false; st.refused = ''; st.wait = 0; } }
+    const base = st.srvAt[tid], moved = [];
+    try { const r = await api('/api/tables/turns', Object.assign({ table: tid, turns: body }, dm ? { dm } : {}, base ? { base } : {}));
+      heard(tid, r && r.turns && r.turns.at);
+      if (st.cur && st.cur.id === tid) { st.sent = sig; st.rows = rowsOf(dm); st.unsent = false; st.refused = ''; st.wait = 0; } }
     catch (e) {
       const s = e && e.status;
-      if (!s || s === 429 || s >= 500) { if (again) st.again = true; st.unsent = true; st.wait = Math.min(60000, st.wait ? st.wait * 2 : 5000); st.retry = setTimeout(turnsSend, st.wait); }
+      if (s === 409 && e.response && e.response.code === 'turnsMoved') moved.push(e.response.turns || {});
+      else if (!s || s === 429 || s >= 500) { if (again) st.again = true; st.unsent = true; st.wait = Math.min(60000, st.wait ? st.wait * 2 : 5000); st.retry = setTimeout(turnsSend, st.wait); }
       else { st.unsent = false; st.refused = sig; }
     }
     st.sending = false;
+    const later = moved[0] || st.later; st.later = null;
+    if (later && st.cur && st.cur.id === tid && (moved.length || +later.at > (st.srvAt[tid] || 0))) return adoptRead(tid, later);   // sends again from there if still different
     if (st.unsent !== was || st.refused !== wasRefused) paintTurns();
-    if (!st.unsent && st.cur && (st.again || st.cur.id + JSON.stringify(turnsPublic()) !== st.sent)) turnsSend();   // changed (or asked again, #356) while sending
+    if (!st.unsent && st.cur && (st.again || sigNow() !== st.sent)) turnsSend();   // changed (or asked again, #356) while sending
   }
   addEventListener('online', () => { st.wait = 0; turnsSend(); });
+  // The DM's whole order for the server (#863, D1; table_utils checkDmOrder): every row, by its key (rowKey), the DM's
+  // name for it and its number (none behind the screen: s), so the board's Next turn steps over no Hidden, fogged or
+  // Hidden-seat creature. The server builds the players' copy from it. Past 40 rows, a key over 80 characters or one
+  // with a tag in it, or 3800 bytes: {long: true} (the server keeps the players' copy only; the board says so).
+  function turnsDm(){
+    const T = turnsGet(); if (!T.on || !T.since) return null;
+    const list = turnOrder(), o = { since: T.since, round: Math.min(999, T.round), cur: curIdx(list, T), list: list.map(x => Object.assign(
+      { k: rowKey(x), n: cut60(x.name), t: x.hid ? null : Math.max(-50, Math.min(99, x.t)) }, x.c ? { c: x.c } : {}, x.hid ? { s: true } : {},
+      !x.pc && !x.lair && !x.hid && !x.down && foes.bloodied(x.name.toLowerCase()) ? { b: true } : {}, x.down ? { d: true } : {}, x.lair ? { l: true } : {})) };
+    const bytes = encodeURIComponent(JSON.stringify(Object.assign({ at: Date.now(), full: true }, o))).replace(/%[0-9A-F]{2}/g, 'x').length;
+    return o.list.length > 40 || bytes > 3800 || o.list.some(r => Array.from(r.k).length > 82 || /<\s*[a-zA-Z!/?]/.test(r.k)) ? { long: true } : o;
+  }
+  const rowsOf = dm => JSON.stringify(dm && (dm.list || dm));   // the order's rows without whose turn it is
+  const sigNow = () => st.cur.id + JSON.stringify([turnsPublic(), turnsDm()]);
+  const heard = (tid, at) => { if (+at > (st.srvAt[tid] || 0)) st.srvAt[tid] = +at; };
+  // The table's order moved without this screen (the board's Next or Back, the other DM screen), or this screen's send
+  // was refused for it (v: the players' order heard or answered): read whose turn it is in the DM's whole order and take
+  // its round and row (by key; the row's place stays when the key's row has gone), only when its time is above the newest
+  // this screen has heard. No turnStart here (D4): recharge and legendary actions run on this screen's own Next.
+  // A table without a whole order ({}), or another fight: as before (turnsAdopt). Then the order counts as sent, unless
+  // its rows changed here since the last send. On load this read comes before the first send.
+  async function adoptRead(tid, v){
+    let d = null; try { d = await api('/api/tables/turns/dm?table=' + encodeURIComponent(tid)); } catch (_) {}
+    if (!st.cur || st.cur.id !== tid) return;
+    const T = turnsGet(), before = JSON.stringify(T);
+    if (d && +d.since && +d.since === T.since) {
+      const list = turnOrder(), here = list[curIdx(list, T)], same = here && rowKey(here) === d.key && T.round === +d.round;   // the same turn: left as it is (its key not pinned)
+      if (+d.at > (st.srvAt[tid] || 0) && !same) { const i = list.findIndex(x => rowKey(x) === d.key);
+        store.set(turnsKey(), JSON.stringify({ since: T.since, cur: i < 0 ? T.cur : i, round: Math.max(1, +d.round || 1), on: true, at: Math.max(T.at, +d.at), key: String(d.key || '') })); }
+    } else if (d) turnsAdopt(v);
+    if (d) { heard(tid, d.at); heard(tid, v && v.at); }
+    if (JSON.stringify(turnsGet()) !== before) { if (rowsOf(turnsDm()) === st.rows) st.sent = sigNow(); paintTurns(); }
+    st.readFor = tid; if (d) turnsSend();   // no answer (offline): the next change or reconnect tries again
+  }
   // The server's copy is newer than this device's (the DM moved on from another device): take its fight, round and turn
   function turnsAdopt(v){
     if (!v || typeof v !== 'object' || !+v.since) return;
