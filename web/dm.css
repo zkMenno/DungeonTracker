@@ -23,7 +23,7 @@
 .dmcols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
 .dmcols-combat{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
 /* #868 (D6): the turn order stays in view beside a long enemy list, under the sticky tab bar; a long order scrolls in place */
-.dmcols-combat>.dmcol:first-child{position:sticky;top:88px;max-height:calc(100dvh - 104px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.dmcols-combat>.dmcol:first-child{position:sticky;top:calc(88px + var(--stagebar,0px));max-height:calc(100dvh - 104px - var(--stagebar,0px));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .dmcols-rolls{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
 }
 .dmolast .srlist{margin:0}
