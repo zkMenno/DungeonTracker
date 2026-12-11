@@ -237,9 +237,12 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .setname{max-width:calc(50% - 40px)}
 .matdice img{width:112px;height:112px}
 .dice-text{max-width:calc(50% - 24px)}
-.tray > .diceresult{position:absolute;left:calc(50% + 24px);right:36px;top:0;bottom:0;height:fit-content;margin:auto 0;z-index:2;width:auto;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;
+.tray > .diceresult{position:absolute;left:calc(50% + 24px);right:36px;top:0;bottom:0;height:fit-content;min-height:66%;grid-template-rows:auto 1fr 1fr auto;margin:auto 0;z-index:2;width:auto;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;
     padding-bottom:12px;border-bottom-width:2px;border-radius:6px;box-shadow:0 14px 40px -10px rgba(0,0,0,.5)}
 .tray > .diceresult > *{grid-column:1 / -1}
+/* in the taller card the result sits in the middle, the name at the top and the note and Roll again at the bottom (11 Dec) */
+.tray > .diceresult .nums{align-self:end}
+.tray > .diceresult .rdice{align-self:start}
 .tray > .diceresult .rnote{grid-column:1;align-self:center}
 .tray > .diceresult .rbtns{grid-column:2;align-self:end;margin-top:4px;padding-top:0;border-top:0}
 }
