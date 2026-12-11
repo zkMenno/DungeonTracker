@@ -35,6 +35,16 @@
     "saved": "Top right, after a change: everything is saved",
     "saving": "Top right, while a change is on its way to the server"
   },
+  "turnbar": {
+    "_": "The DM's turn strip on the board (DM and co-DM only, in a fight)",
+    "label": "Screen-reader name of the strip",
+    "back": "Button: one turn back",
+    "backLong": "Back button's full name (screen readers, hover)",
+    "next": "Button: the next turn",
+    "foe": "Line under the strip on an enemy's turn",
+    "tooFast": "Strip message: too many steps in a minute",
+    "notSent": "Strip message: no answer from the server"
+  },
   "bar": {
     "_": [
       "Left rail tools",

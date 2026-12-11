@@ -200,12 +200,46 @@ body.dm .bb.bdmo,body.scr .bb.bdmo{display:inline-flex}
 .bconn:not([hidden]) + .bcl{margin-left:0}
 .bcl .bb{background:var(--surface);box-shadow:0 0 0 1px var(--line)}
 .bcl .bfs{margin-left:0}
-.bmode{font-size:.8125rem;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--surface);box-shadow:0 0 0 1px var(--line);white-space:nowrap;flex:none}
-.bmode.turn{background:var(--brass);color:var(--sea-ink,#0b1a24)}
+/* the movement mode: plain text, not a pill (M12, #863: "In turns" read as a button); a halo keeps it readable on a map */
+.bmode{font-size:.8125rem;font-weight:700;padding:4px 2px;white-space:nowrap;flex:none;text-shadow:0 0 3px var(--surface),0 0 6px var(--surface)}
+.bmode[hidden]{display:none}
+/* The DM's turn strip (#863, web/board.js paintTurnbar): the round line, Back and Next turn on one card, in the top
+   cluster before Saved; its message and the DM Tools line hang under it, out of the top bar's flow (a tap goes through
+   them to the map). Phones: its own row under the title card, right-aligned, the round line cut with an ellipsis (the
+   whole line is its title). Next turn is the primary, on the right; Back is ‹ alone up to 900 px (its name stays). */
+.bturnbar{position:relative;flex:0 1 auto;min-width:0}
+.bturnbar[hidden]{display:none}
+.btbrow{display:flex;align-items:center;gap:6px;min-width:0;padding:2px;border-radius:999px;background:color-mix(in srgb,var(--surface) 88%,transparent);box-shadow:0 0 0 1px var(--line)}
+.btbround{font-size:.875rem;font-weight:700;padding:0 6px 0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:260px;font-variant-numeric:tabular-nums}
+.bcl .btbrow .bb{box-shadow:none}
+.bcl .bb.btbnext{background:var(--sea);border-color:var(--sea);color:var(--sea-ink,#0b1a24)}
+.bcl .bb.btbnext .blab{position:static;width:auto;height:auto;overflow:visible;clip-path:none}
+@media (hover:hover) and (pointer:fine){ .bcl .bb.btbnext:not(:disabled):hover{filter:brightness(1.06)} }
+/* with the strip on, the top cluster shrinks too: the title card first, to one cut line (its title has the whole name, as
+   on phones, #861), then the round line, never under ~7 words' room; up to 1200 px Undo, Redo and Back show their
+   icons only (their names stay) */
+body:has(#bturnbar:not([hidden])) .bcl{flex:0 1 auto;min-width:0}
+body:has(#bturnbar:not([hidden])) .btitle{min-width:80px;flex-shrink:4}
+body:has(#bturnbar:not([hidden])) .btitle :is(h1,p){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (min-width:641px){ .btbround{min-width:7.5em} }
+@media (max-width:1200px){ body:has(#bturnbar:not([hidden])) .bcl .bb:not(.btbnext) .blab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  body:has(#bturnbar:not([hidden])) .bcl .bb{padding:0 12px} }
+.btbnotes{position:absolute;right:0;top:calc(100% + 6px);display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none;width:max-content;max-width:min(360px,calc(100vw - 24px))}
+.btbnotes p{margin:0;padding:6px 12px;border-radius:12px;background:var(--surface);box-shadow:0 0 0 1px var(--line);text-align:right;overflow-wrap:anywhere}
+.btbnotes p[hidden]{display:none}
+.btbmsg{font-weight:700}
 .bsave{padding:4px 10px;border-radius:999px;background:var(--surface);box-shadow:0 0 0 1px var(--line);white-space:nowrap;color:var(--muted);font-variant-numeric:tabular-nums}
 .bsave.on{color:var(--ink)}
 .bsave[hidden]{display:none}
 @media (max-width:640px){ .bcl .bb .blab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} .bcl .bb{padding:0 10px;font-size:1.125rem} .bmode,.bsave{display:none} }
+@media (max-width:640px){
+  .bturnbar{position:fixed;top:calc(env(safe-area-inset-top) + 104px);right:calc(env(safe-area-inset-right) + 12px);max-width:calc(100vw - 104px - env(safe-area-inset-left) - env(safe-area-inset-right));z-index:9}
+  body:has(#bmove:not([hidden])) .bturnbar{top:calc(env(safe-area-inset-top) + 124px)}   /* the title card's move line */
+  .btbrow{flex-wrap:wrap;justify-content:flex-end;border-radius:16px;gap:2px 6px}
+  .btbround{flex:1 0 100%;max-width:none;box-sizing:border-box;padding:6px 10px 0;text-align:right}
+  .bcl .bb.btbnext{font-size:.9375rem}
+  .btbnotes{position:static;margin:6px 0 0 auto;max-width:100%}
+}
 @media (max-width:900px){ .bcl .bb .blab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} .bcl .bb{padding:0 12px;font-size:1.125rem} }
 body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{opacity:.45}
 
@@ -440,6 +474,12 @@ body.drawing .bstage{cursor:crosshair}
 }
 /* in a fight the title card has the turn lines too: the notes under it go lower (#861) */
 @media (max-width:640px){ body:has(#bround:not([hidden])) .bempty,body:has(#bround:not([hidden])) .blocknote{top:calc(env(safe-area-inset-top) + 140px)} }
+/* …and under the DM's turn strip (#863) */
+@media (max-width:640px){
+  body:has(#bturnbar:not([hidden])) :is(.bempty,.blocknote){top:calc(env(safe-area-inset-top) + 188px)}
+  body:has(#bturnbar:not([hidden]) .btbnotes p:not([hidden])) :is(.bempty,.blocknote){top:calc(env(safe-area-inset-top) + 248px)}
+  body:has(#bturnbar:not([hidden]) .btbmsg:not([hidden])):has(#bturnbar:not([hidden]) .btbfoe:not([hidden])) :is(.bempty,.blocknote){top:calc(env(safe-area-inset-top) + 308px)}
+}
 /* a small phone, so Full screen still fits the top row (#861's break-ui pass: at 320 it went off the right edge):
    offline, "Reconnecting…" takes Undo and Redo's place (they can't work offline); with the DM's Done, ← stands alone
    (its words stay its name) */
