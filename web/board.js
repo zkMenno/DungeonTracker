@@ -877,28 +877,65 @@
     const box = $('#bfog'); let el = box && box.querySelector('.bfogrect'); if (!box) return;
     if (!a) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.className = 'bfogrect'; box.appendChild(el); }
-    el.classList.toggle('clear', !st.fogTool.add);
+    el.classList.toggle('clear', pan && pan.room ? !pan.room.add : !st.fogTool.add);
     el.style.transform = 'translate(' + Math.min(a.x, b.x) + 'px,' + Math.min(a.y, b.y) + 'px)'; el.style.width = Math.abs(b.x - a.x) + 'px'; el.style.height = Math.abs(b.y - a.y) + 'px';
   }
   // the stroke ends: what changed goes to the server, a map at a time in one call
   function fogEnd(was, ok) {
     fogRectShow(null);
+    const room = was.room; if (room) { st.fogTool = room.tool; roomArm(); }   // a "Reveal here" stroke (#866): the Fog panel's own choice back; a tap or a cancel keeps the mode
     if (!ok || !st.fogDraft) { st.fogDraft = null; drawFog(); return; }
-    if (was.rect) { if (!was.moved) { st.fogDraft = null; drawFog(); return; } fogMark(was.a, was.last, true); }
-    const send = {};
+    if (was.rect) { if (!was.moved) { st.fogDraft = null; drawFog(); return; }
+      if (room) st.fogTool = Object.assign({}, room.tool, { add: room.add }); fogMark(was.a, was.last, true); if (room) st.fogTool = room.tool; }
+    const send = {}, undo = {};
     for (const m of visibleMaps()) {
-      const bits = st.fogDraft[m.id], had = st.board.fog && st.board.fog[m.id]; if (!bits) continue;
+      const bits = st.fogDraft[m.id], had = st.board.fog && st.board.fog[m.id]; if (!bits || (room && m.id !== room.map)) continue;   // (one shot: the map it was picked on)
       const enc = bits.indexOf(1) < 0 ? '' : fogEncode(bits);
-      if (enc !== (had || '')) send[m.id] = enc;
+      if (enc !== (had || '')) { send[m.id] = enc;
+        if (room) { const g = fogCells(m), old = (had && fogDecode(had, g.w * g.h)) || new Uint8Array(g.w * g.h), ch = [];
+          for (let i = 0; i < bits.length; i++) if (bits[i] !== old[i]) ch.push(i); undo[m.id] = { ch, v: room.add ? 0 : 1, n: g.w * g.h }; } }
     }
     if (Object.values(send).some(v => v.length > FOG_RLE)) { toast('{{plain:board.fog.tooFine}}', 'bad'); st.fogDraft = null; drawFog(); return; }
-    if (!Object.keys(send).length) { st.fogDraft = null; drawFog(); return; }
+    if (!Object.keys(send).length) { st.fogDraft = null; drawFog(); if (room) roomStop(); return; }
+    if (room) { roomStop(); fogSend(send).then(done => { if (done) roomToast(room.add, undo); }); return; }
     fogSend(send);
+  }
+  // ── "Reveal here" and "Hide again" (#866, M10; spec on #866): the map's menu starts one rectangle drag that clears or
+  // fogs the cells under it, without opening Fog. One shot: it ends after the rectangle, on Escape, the hint's ✕ or 30 s
+  // idle; two fingers still pan. Undo (8 s) sets only those cells back, on the fog as it is then, so a change someone
+  // made meanwhile stays. The DM and co-DM only (the fog route is theirs). Not in the board's shared Undo, like all fog.
+  function roomStart(add, m) {
+    roomStop(); st.room = { add: add ? 1 : 0, map: m.id };
+    const el = toast(add ? '{{plain:board.fog.hideHint}}' : '{{plain:board.fog.revealHint}}'); if (!el) return;
+    el.classList.add('broom'); clearTimeout(el.tm);
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'iconbtn'; x.setAttribute('aria-label', '{{plain:sheet.header.close}}'); x.textContent = '✕';
+    x.addEventListener('click', roomStop); el.appendChild(x); st.room.el = el;
+    roomArm(); document.body.classList.add('rooming');
+  }
+  function roomArm() { if (!st.room) return; clearTimeout(st.room.tm); st.room.tm = setTimeout(roomStop, 30000); }
+  function roomStop() {
+    const r = st.room; if (!r) return; st.room = null; clearTimeout(r.tm); document.body.classList.remove('rooming');
+    if (r.el && r.el.isConnected) r.el.remove();
+  }
+  function roomToast(add, undo) {
+    const el = toast(add ? '{{plain:board.fog.hidden}}' : '{{plain:board.fog.revealed}}'); if (!el) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = '{{plain:board.fog.undo}}';
+    b.addEventListener('click', () => { el.remove(); roomUndo(undo); }); el.appendChild(b);
+    clearTimeout(el.tm); el.tm = setTimeout(() => { el.classList.add('out'); el.tm = setTimeout(() => el.remove(), 200); }, 8000);
+  }
+  function roomUndo(undo) {
+    const send = {};
+    for (const m of visibleMaps()) { const u = undo[m.id]; if (!u) continue;
+      const g = fogCells(m), had = st.board.fog && st.board.fog[m.id], bits = (had && fogDecode(had, g.w * g.h)) || new Uint8Array(g.w * g.h);
+      if (bits.length !== u.n) continue;   // the map was replaced meanwhile
+      for (const i of u.ch) if (bits[i] === 1 - u.v) bits[i] = u.v;   // only cells still as the action left them (a sync, Reveal around heroes or Clear all since then win)
+      const enc = bits.indexOf(1) < 0 ? '' : fogEncode(bits); if (enc !== (had || '')) send[m.id] = enc; }
+    if (Object.keys(send).length) fogSend(send);
   }
   async function fogSend(body) {
     if (!st.live) { toast('{{plain:board.msg.offline}}', 'bad'); st.fogDraft = null; drawFog(); return; }
     const gen = st.fogGen;
-    try { const r = await api('/api/board/fog', { table: TID, fog: body }); if (st.fogGen === gen) st.fogDraft = null; takeBoard(r.board, { quiet: true, own: true, fogged: r.fogged }); if (st.panel === 'fog') paintPanel(); }
+    try { const r = await api('/api/board/fog', { table: TID, fog: body }); if (st.fogGen === gen) st.fogDraft = null; takeBoard(r.board, { quiet: true, own: true, fogged: r.fogged }); if (st.panel === 'fog') paintPanel(); return true; }
     catch (e) { toast(errText(e), 'bad'); if (st.fogGen === gen) st.fogDraft = null; drawFog(); readBoard().catch(() => {}); }
   }
   function fogWhole(on) {
@@ -1654,7 +1691,7 @@
   }
   let fogSpace = false;   // Space held: the DM's mouse drags the map in the Fog panel
   function onDown(e) {
-    const fogPan = st.mode === 'fog' && e.pointerType === 'mouse' && (e.button === 1 || e.button === 2 || fogSpace);
+    const fogPan = (st.mode === 'fog' || st.room) && e.pointerType === 'mouse' && (e.button === 1 || e.button === 2 || fogSpace);
     if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse' && !fogPan) return;
     cancelAnimationFrame(fling); if (e.pointerType === 'touch') touchAt = performance.now();
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), vx: 0, vy: 0 });
@@ -1672,6 +1709,10 @@
     if (st.mode === 'corners') { cornerTap(e); return; }
     // the Fog panel (#338): one finger or the left button paints, on tokens too
     if (st.mode === 'fog' && st.isDm && st.live && !fogPan && visibleMaps().length) { fogBegin(e); capture(stage(), e.pointerId); return; }
+    // "Reveal here" / "Hide again" (#866): this drag draws its one rectangle (on a token too: nothing moves)
+    if (st.room && st.isDm && st.live && !fogPan && visibleMaps().length) {
+      const tool = st.fogTool; st.fogTool = Object.assign({}, tool, { rect: true, add: !!st.room.add }); fogBegin(e); st.fogTool = tool;
+      pan.room = { add: st.room.add, tool, map: st.room.map }; clearTimeout(st.room.tm); capture(stage(), e.pointerId); return; }
     if (fogPan) { pan = { kind: 'view', sx: e.clientX, sy: e.clientY, vx: st.view.x, vy: st.view.y, moved: false }; capture(stage(), e.pointerId); return; }
     if (tool && tool.active && tool.active() && !/^(grid|maps|fog)$/.test(st.mode) && tool.down(e, tokEl ? tokEl.dataset.id : '')) {
       toolPid = e.pointerId; capture(stage(), e.pointerId); return; }
@@ -1880,6 +1921,12 @@
       { t: '{{plain:board.menu.duplicate}}', run: () => coverSend({ op: 'place', cover: { sh: c.sh, x: c.x + 1, y: c.y + 1, w: c.w, h: c.h, col: c.col } }) },
       { t: '{{plain:board.menu.remove}}', run: () => { if (st.coverSel === c.id) st.coverSel = ''; coverSend({ op: 'remove', id: c.id }).then(b => { if (b) toast('{{plain:board.menu.removed what=' + cw + '}}'); paintPanel(); }); } }] };   // (in the server's Undo)
   }
+  // the map's "Reveal here" while it has fogged cells, "Hide again" while it has fog and clear cells (#866)
+  function roomItems(m) {
+    const bits = fogBits(m); if (!bits || st.mode === 'fog') return [];
+    const fogged = bits.indexOf(1) >= 0, clear = bits.indexOf(0) >= 0;
+    return (fogged ? [{ t: '{{plain:board.fog.revealHere}}', run: () => roomStart(false, m) }] : []).concat(clear ? [{ t: '{{plain:board.fog.hideAgain}}', run: () => roomStart(true, m) }] : []);
+  }
   function mapItems(m) {
     const name = mapName(m);
     return (m.hidden ? [] : [{ t: '{{plain:board.menu.bringHere}}', run: () => bringHere(m) }]).concat([{ t: m.hidden ? '{{plain:board.menu.mapShow}}' : '{{plain:board.menu.mapHide}}', run: () => layout({ maps: [{ id: m.id, hidden: !m.hidden }] }) },
@@ -1899,7 +1946,7 @@
     for (const f of menuParts) { let r = null; try { r = f(hit); } catch (_) { /* one part's menu fails alone */ } if (r && r.also) also.push(...r.also); else if (r && r.items && r.items.length) return withEdit(r); }
     const ping = st.isDm && st.live && tool && tool.hold ? [{ t: '{{plain:board.menu.ping}}', run: () => tool.hold(sx, sy) }] : [];
     const m = st.isDm && st.live && visibleMaps().slice().sort((a, b) => b.order - a.order).find(x => w.x >= x.x && w.y >= x.y && w.x <= x.x + x.w * x.scale && w.y <= x.y + x.h * x.scale);
-    if (m) { const r = withEdit({ title: mapName(m), items: mapItems(m), edit: () => { openTool('bmapsbtn'); st.mapSel = m.id; paintPanel(); drawMaps(); } }); r.items = ping.concat(r.items, also); return r; }
+    if (m) { const r = withEdit({ title: mapName(m), items: mapItems(m), edit: () => { openTool('bmapsbtn'); st.mapSel = m.id; paintPanel(); drawMaps(); } }); r.items = ping.concat(roomItems(m), r.items, also); return r; }
     return { title: '{{plain:board.menu.theMap}}', items: ping.concat(st.isDm && st.live ? [{ t: '{{plain:board.menu.editGrid}}', run: () => openPanel('grid') }] : [], also) };
   }
   let menuLast = { x: 0, y: 0, sheet: false };
@@ -1933,7 +1980,7 @@
   function onContext(e) {
     const s = stage(), w = $('#bworld'); if (!s || !(e.target === s || (w && w.contains(e.target)))) return;
     e.preventDefault();
-    if (st.mode === 'fog' || performance.now() - touchAt < 1500) return;   // (the right button drags the map in Fog)
+    if (st.mode === 'fog' || st.room || performance.now() - touchAt < 1500) return;   // (the right button drags the map in Fog)
     menuAt(e.clientX, e.clientY, e.target, false);
   }
 
@@ -1947,7 +1994,7 @@
   // ── Keyboard (spec "Accessibility"): no animation on keys (DESIGN.md §3) ─────────────────────────────────
   function onKey(e) {
     const tag = (e.target && e.target.tagName) || '';
-    if (e.key === ' ' && st.mode === 'fog' && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tag)) { e.preventDefault(); fogSpace = true; return; }
+    if (e.key === ' ' && (st.mode === 'fog' || st.room) && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tag)) { e.preventDefault(); fogSpace = true; return; }
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) {
       if (e.target.id === 'bpname' && e.key === 'Enter') { e.preventDefault(); const t = st.pop && st.board.tokens.find(x => x.id === st.pop.id); if (t && st.live) saveName(t); return; }
       if (e.target.id === 'bpname' && e.key === 'Escape') { st.pop.naming = false; st.pop.nm = null; paintPop(); return; }
@@ -1957,6 +2004,7 @@
     if (mod && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); step('redo'); return; }
     if (mod || e.altKey) return;
     if (e.key === 'Escape' && st.ask) { closeAsk(false); return; }
+    if (e.key === 'Escape' && st.room) { roomStop(); return; }
     // Delete or Backspace (#538 job 2): the DM's picked enemies (else the one whose card is open), or the selected cover;
     // stickers, walls and lights have theirs in their own files
     if ((e.key === 'Delete' || e.key === 'Backspace') && st.live && st.board) {

@@ -424,7 +424,14 @@
     "reveal": "Switch per map: lift the fog around heroes as they move",
     "revealMap": "After the switch when the map has several maps: which one ({n} is its number)",
     "revealRadius": "Screen readers: the light radius choices",
-    "revealDv": "Switch: a hero's darkvision counts when it reaches further than the radius"
+    "revealDv": "Switch: a hero's darkvision counts when it reaches further than the radius",
+    "revealHere": "Map menu (right-click or long-press on a map, DM and co-DM): start one rectangle drag that clears fog (#866)",
+    "hideAgain": "Map menu: start one rectangle drag that fogs the area again (#866)",
+    "revealHint": "Toast while waiting for the Reveal here drag; has a ✕ to cancel",
+    "hideHint": "Toast while waiting for the Hide again drag; has a ✕ to cancel",
+    "revealed": "Toast after a Reveal here drag, next to its Undo button",
+    "hidden": "Toast after a Hide again drag, next to its Undo button",
+    "undo": "Button in that toast: puts the rectangle's cells back (8 s)"
   },
   "handouts": {
     "_": [

@@ -323,7 +323,14 @@
     "reveal": "Lift fog as heroes move",
     "revealMap": "on map {n}",
     "revealRadius": "Light radius",
-    "revealDv": "Darkvision counts"
+    "revealDv": "Darkvision counts",
+    "revealHere": "Reveal here",
+    "hideAgain": "Hide again",
+    "revealHint": "Drag over the room to reveal it.",
+    "hideHint": "Drag over the area to hide it again.",
+    "revealed": "Revealed.",
+    "hidden": "Hidden again.",
+    "undo": "Undo"
   },
   "handouts": {
     "button": "Handouts",

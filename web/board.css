@@ -232,6 +232,11 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
 @starting-style{.btoast{opacity:0;transform:translateY(8px)}}
 .btoast.out{opacity:0}
 .btoast.bad{background:#8C1D18;color:#FFF6E6}
+/* "Reveal here" (#866): the hint with its ✕, and the Undo after it; their buttons take taps (the toasts' box doesn't) */
+.btoast:has(button){display:flex;align-items:center;justify-content:center;gap:10px;text-align:left}
+.btoast button{pointer-events:auto;flex:none}
+.btoast .iconbtn{min-width:44px;min-height:44px}
+body.rooming .bstage{cursor:crosshair}
 
 /* ── The token pop and the DM's panels (popover on a computer, bottom sheet on a phone) ──────────────── */
 .bpop,.bpanel{position:fixed;z-index:25;background:var(--surface);color:var(--ink);border-radius:16px;box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28);
