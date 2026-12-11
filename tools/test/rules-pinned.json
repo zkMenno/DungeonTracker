@@ -1,0 +1,290 @@
+{
+ "_authOrigins": {
+  "createRule": null,
+  "deleteRule": "@request.auth.id != '' && recordRef = @request.auth.id && collectionRef = @request.auth.collectionId",
+  "listRule": "@request.auth.id != '' && recordRef = @request.auth.id && collectionRef = @request.auth.collectionId",
+  "updateRule": null,
+  "viewRule": "@request.auth.id != '' && recordRef = @request.auth.id && collectionRef = @request.auth.collectionId"
+ },
+ "_externalAuths": {
+  "createRule": null,
+  "deleteRule": "@request.auth.id != '' && recordRef = @request.auth.id && collectionRef = @request.auth.collectionId",
+  "listRule": "@request.auth.id != '' && recordRef = @request.auth.id && collectionRef = @request.auth.collectionId",
+  "updateRule": null,
+  "viewRule": "@request.auth.id != '' && recordRef = @request.auth.id && collectionRef = @request.auth.collectionId"
+ },
+ "_mfas": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": "@request.auth.id != '' && recordRef = @request.auth.id && collectionRef = @request.auth.collectionId",
+  "updateRule": null,
+  "viewRule": "@request.auth.id != '' && recordRef = @request.auth.id && collectionRef = @request.auth.collectionId"
+ },
+ "_otps": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": "@request.auth.id != '' && recordRef = @request.auth.id && collectionRef = @request.auth.collectionId",
+  "updateRule": null,
+  "viewRule": "@request.auth.id != '' && recordRef = @request.auth.id && collectionRef = @request.auth.collectionId"
+ },
+ "_superusers": {
+  "authRule": "",
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": null,
+  "manageRule": null,
+  "updateRule": null,
+  "viewRule": null
+ },
+ "admin_log": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": null,
+  "updateRule": null,
+  "viewRule": null
+ },
+ "art_packs": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": null,
+  "updateRule": null,
+  "viewRule": null
+ },
+ "art_variants": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": null,
+  "updateRule": null,
+  "viewRule": null
+ },
+ "board_cards": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": "@request.auth.id != \"\" && ((board.table.dm = @request.auth.id || (board.table.codm = @request.auth.id && @request.auth.memberships_via_user.table ?= board.table)) || (shown = true && @request.auth.memberships_via_user.table ?= board.table) || (shown = true && @request.auth.collectionName = \"board_guests\" && @request.auth.table = board.table && @request.auth.allowed = true && @request.auth.link.revoked = false && @request.auth.link.expires > @now && (@request.auth.link.made_by = @request.auth.table.dm || @request.auth.link.made_by.memberships_via_user.table ?= @request.auth.table)))",
+  "updateRule": null,
+  "viewRule": "@request.auth.id != \"\" && ((board.table.dm = @request.auth.id || (board.table.codm = @request.auth.id && @request.auth.memberships_via_user.table ?= board.table)) || (shown = true && @request.auth.memberships_via_user.table ?= board.table) || (shown = true && @request.auth.collectionName = \"board_guests\" && @request.auth.table = board.table && @request.auth.allowed = true && @request.auth.link.revoked = false && @request.auth.link.expires > @now && (@request.auth.link.made_by = @request.auth.table.dm || @request.auth.link.made_by.memberships_via_user.table ?= @request.auth.table)))"
+ },
+ "board_guests": {
+  "authRule": "link.revoked = false && link.expires > @now",
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": null,
+  "manageRule": null,
+  "updateRule": null,
+  "viewRule": null
+ },
+ "board_handouts": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": "@request.auth.id != \"\" && (table.dm = @request.auth.id || @request.auth.memberships_via_user.table ?= table || (@request.auth.collectionName = \"board_guests\" && @request.auth.table = table && @request.auth.allowed = true && @request.auth.link.revoked = false && @request.auth.link.expires > @now && (@request.auth.link.made_by = @request.auth.table.dm || @request.auth.link.made_by.memberships_via_user.table ?= @request.auth.table)))",
+  "updateRule": null,
+  "viewRule": "@request.auth.id != \"\" && (table.dm = @request.auth.id || @request.auth.memberships_via_user.table ?= table || (@request.auth.collectionName = \"board_guests\" && @request.auth.table = table && @request.auth.allowed = true && @request.auth.link.revoked = false && @request.auth.link.expires > @now && (@request.auth.link.made_by = @request.auth.table.dm || @request.auth.link.made_by.memberships_via_user.table ?= @request.auth.table)))"
+ },
+ "board_links": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": null,
+  "updateRule": null,
+  "viewRule": null
+ },
+ "board_maps": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": "@request.auth.id != \"\" && ((board.table.dm = @request.auth.id || (@request.auth.id != \"\" && board.table.codm = @request.auth.id && @request.auth.memberships_via_user.table ?= board.table)) || (hidden = false && (@request.auth.memberships_via_user.table ?= board.table))) || (hidden = false && @request.auth.collectionName = \"board_guests\" && @request.auth.table = board.table && @request.auth.allowed = true && @request.auth.link.revoked = false && @request.auth.link.expires > @now && (@request.auth.link.made_by = @request.auth.table.dm || @request.auth.link.made_by.memberships_via_user.table ?= @request.auth.table))",
+  "updateRule": null,
+  "viewRule": "@request.auth.id != \"\" && ((board.table.dm = @request.auth.id || (@request.auth.id != \"\" && board.table.codm = @request.auth.id && @request.auth.memberships_via_user.table ?= board.table)) || (hidden = false && (@request.auth.memberships_via_user.table ?= board.table))) || (hidden = false && @request.auth.collectionName = \"board_guests\" && @request.auth.table = board.table && @request.auth.allowed = true && @request.auth.link.revoked = false && @request.auth.link.expires > @now && (@request.auth.link.made_by = @request.auth.table.dm || @request.auth.link.made_by.memberships_via_user.table ?= @request.auth.table))"
+ },
+ "board_scenes": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": null,
+  "updateRule": null,
+  "viewRule": null
+ },
+ "board_stickers": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": null,
+  "updateRule": null,
+  "viewRule": null
+ },
+ "boards": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": "@request.auth.id != \"\" && (table.dm = @request.auth.id || (@request.auth.memberships_via_user.table ?= table)) || (@request.auth.collectionName = \"board_guests\" && @request.auth.table = table && @request.auth.allowed = true && @request.auth.link.revoked = false && @request.auth.link.expires > @now && (@request.auth.link.made_by = @request.auth.table.dm || @request.auth.link.made_by.memberships_via_user.table ?= @request.auth.table))",
+  "updateRule": null,
+  "viewRule": "@request.auth.id != \"\" && (table.dm = @request.auth.id || (@request.auth.memberships_via_user.table ?= table)) || (@request.auth.collectionName = \"board_guests\" && @request.auth.table = table && @request.auth.allowed = true && @request.auth.link.revoked = false && @request.auth.link.expires > @now && (@request.auth.link.made_by = @request.auth.table.dm || @request.auth.link.made_by.memberships_via_user.table ?= @request.auth.table))"
+ },
+ "characters": {
+  "createRule": "@request.auth.id != \"\" && owner = @request.auth.id && @request.body.verified:isset = false && @request.body.claim_code:isset = false && @request.body.ddb_user:isset = false",
+  "deleteRule": "owner = @request.auth.id",
+  "listRule": "owner = @request.auth.id || ((visibility = \"public\" || visibility = \"party\") && verified = true && campaign != \"\" && @request.auth.characters_via_owner.verified ?= true && @request.auth.characters_via_owner.campaign ?= campaign) || (visibility = \"public\" && @request.auth.collectionName != \"board_guests\" && @request.query.h = handle && @request.query.d = ddb_id) || ((visibility = \"party\" || visibility = \"public\") && verified = true && campaign != \"\" && (@request.auth.id != \"\" && @request.auth.collectionName != \"board_guests\") && @request.auth.tables_via_dm.kind ?= \"campaign\" && @request.auth.tables_via_dm.campaign ?= campaign) || (visibility = \"hidden\" && verified = true && campaign != \"\" && @request.auth.collectionName = \"users\" && @request.auth.tables_via_dm.kind ?= \"campaign\" && @request.auth.tables_via_dm.campaign ?= campaign)",
+  "updateRule": "owner = @request.auth.id && @request.body.owner:isset = false && @request.body.verified:isset = false && @request.body.claim_code:isset = false && @request.body.ddb_user:isset = false && @request.body.hidden_by:isset = false && @request.body.vis_set:isset = false",
+  "viewRule": "owner = @request.auth.id || ((visibility = \"public\" || visibility = \"party\") && verified = true && campaign != \"\" && @request.auth.characters_via_owner.verified ?= true && @request.auth.characters_via_owner.campaign ?= campaign) || (visibility = \"public\" && @request.auth.collectionName != \"board_guests\") || ((visibility = \"party\" || visibility = \"public\") && verified = true && campaign != \"\" && (@request.auth.id != \"\" && @request.auth.collectionName != \"board_guests\") && @request.auth.tables_via_dm.kind ?= \"campaign\" && @request.auth.tables_via_dm.campaign ?= campaign) || (visibility = \"hidden\" && verified = true && campaign != \"\" && @request.auth.collectionName = \"users\" && @request.auth.tables_via_dm.kind ?= \"campaign\" && @request.auth.tables_via_dm.campaign ?= campaign)"
+ },
+ "dm_claims": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": null,
+  "updateRule": null,
+  "viewRule": null
+ },
+ "dm_journal": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": null,
+  "updateRule": null,
+  "viewRule": null
+ },
+ "feedback": {
+  "createRule": "author = \"\" || author = @request.auth.id",
+  "deleteRule": null,
+  "listRule": null,
+  "updateRule": null,
+  "viewRule": null
+ },
+ "foe_fights": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": "(dm = @request.auth.id && table.dm = @request.auth.id) || (@request.auth.id != \"\" && table.codm = @request.auth.id && dm = table.dm && @request.auth.memberships_via_user.table ?= table)",
+  "updateRule": null,
+  "viewRule": "(dm = @request.auth.id && table.dm = @request.auth.id) || (@request.auth.id != \"\" && table.codm = @request.auth.id && dm = table.dm && @request.auth.memberships_via_user.table ?= table)"
+ },
+ "foe_pics": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": "owner = @request.auth.id",
+  "updateRule": null,
+  "viewRule": "owner = @request.auth.id"
+ },
+ "foe_types": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": "owner = @request.auth.id",
+  "updateRule": null,
+  "viewRule": "owner = @request.auth.id"
+ },
+ "item_gifts": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": null,
+  "updateRule": null,
+  "viewRule": null
+ },
+ "item_pics": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": "@request.auth.collectionName = \"users\" && ((table != \"\" && (table.dm = @request.auth.id || @request.auth.memberships_via_user.table ?= table)) || (character != \"\" && (character.owner = @request.auth.id || ((character.visibility = \"public\" || character.visibility = \"party\") && (character.memberships_via_character.table.dm ?= @request.auth.id || character.memberships_via_character.table.memberships_via_table.user ?= @request.auth.id))))) || (character != \"\" && (character.visibility = \"hidden\" && character.verified = true && character.campaign != \"\" && @request.auth.collectionName = \"users\" && @request.auth.tables_via_dm.kind ?= \"campaign\" && @request.auth.tables_via_dm.campaign ?= character.campaign))",
+  "updateRule": null,
+  "viewRule": "@request.auth.collectionName = \"users\" && ((table != \"\" && (table.dm = @request.auth.id || @request.auth.memberships_via_user.table ?= table)) || (character != \"\" && (character.owner = @request.auth.id || ((character.visibility = \"public\" || character.visibility = \"party\") && (character.memberships_via_character.table.dm ?= @request.auth.id || character.memberships_via_character.table.memberships_via_table.user ?= @request.auth.id))))) || (character != \"\" && (character.visibility = \"hidden\" && character.verified = true && character.campaign != \"\" && @request.auth.collectionName = \"users\" && @request.auth.tables_via_dm.kind ?= \"campaign\" && @request.auth.tables_via_dm.campaign ?= character.campaign))"
+ },
+ "link_previews": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": null,
+  "updateRule": null,
+  "viewRule": null
+ },
+ "memberships": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": "(hidden = false || user = @request.auth.id || table.dm = @request.auth.id || (table.codm = @request.auth.id && @request.auth.memberships_via_user.table ?= table)) && (@request.auth.id != \"\" && (user = @request.auth.id || table.dm = @request.auth.id || (@request.auth.memberships_via_user.table ?= table)) || (@request.auth.collectionName = \"board_guests\" && @request.auth.table = table && @request.auth.allowed = true && @request.auth.link.revoked = false && @request.auth.link.expires > @now && (@request.auth.link.made_by = @request.auth.table.dm || @request.auth.link.made_by.memberships_via_user.table ?= @request.auth.table)))",
+  "updateRule": null,
+  "viewRule": "(hidden = false || user = @request.auth.id || table.dm = @request.auth.id || (table.codm = @request.auth.id && @request.auth.memberships_via_user.table ?= table)) && (@request.auth.id != \"\" && (user = @request.auth.id || table.dm = @request.auth.id || (@request.auth.memberships_via_user.table ?= table)) || (@request.auth.collectionName = \"board_guests\" && @request.auth.table = table && @request.auth.allowed = true && @request.auth.link.revoked = false && @request.auth.link.expires > @now && (@request.auth.link.made_by = @request.auth.table.dm || @request.auth.link.made_by.memberships_via_user.table ?= @request.auth.table)))"
+ },
+ "notes": {
+  "createRule": "author = @request.auth.id && ((scope = \"own\" && character.owner = @request.auth.id) || (scope = \"party\" && character.owner = @request.auth.id && character.verified = true && character.campaign != \"\" && campaign = character.campaign))",
+  "deleteRule": "author = @request.auth.id",
+  "listRule": "(scope = \"own\" && (character.owner = @request.auth.id || ((character.visibility = \"public\" || character.visibility = \"party\") && character.verified = true && character.campaign != \"\" && @request.auth.characters_via_owner.verified ?= true && @request.auth.characters_via_owner.campaign ?= character.campaign))) || (scope = \"party\" && campaign != \"\" && @request.auth.characters_via_owner.verified ?= true && @request.auth.characters_via_owner.campaign ?= campaign) || (scope = \"own\" && ((character.visibility = \"party\" || character.visibility = \"public\") && character.verified = true && character.campaign != \"\" && (@request.auth.id != \"\" && @request.auth.collectionName != \"board_guests\") && @request.auth.tables_via_dm.kind ?= \"campaign\" && @request.auth.tables_via_dm.campaign ?= character.campaign)) || (scope = \"party\" && campaign != \"\" && (@request.auth.id != \"\" && @request.auth.collectionName != \"board_guests\") && @request.auth.tables_via_dm.kind ?= \"campaign\" && @request.auth.tables_via_dm.campaign ?= campaign) || (scope = \"own\" && (character.visibility = \"hidden\" && character.verified = true && character.campaign != \"\" && @request.auth.collectionName = \"users\" && @request.auth.tables_via_dm.kind ?= \"campaign\" && @request.auth.tables_via_dm.campaign ?= character.campaign))",
+  "updateRule": "author = @request.auth.id && @request.body.author:isset = false && @request.body.character:isset = false && @request.body.scope:isset = false && @request.body.campaign:isset = false",
+  "viewRule": "(scope = \"own\" && (character.owner = @request.auth.id || ((character.visibility = \"public\" || character.visibility = \"party\") && character.verified = true && character.campaign != \"\" && @request.auth.characters_via_owner.verified ?= true && @request.auth.characters_via_owner.campaign ?= character.campaign))) || (scope = \"party\" && campaign != \"\" && @request.auth.characters_via_owner.verified ?= true && @request.auth.characters_via_owner.campaign ?= campaign) || (scope = \"own\" && ((character.visibility = \"party\" || character.visibility = \"public\") && character.verified = true && character.campaign != \"\" && (@request.auth.id != \"\" && @request.auth.collectionName != \"board_guests\") && @request.auth.tables_via_dm.kind ?= \"campaign\" && @request.auth.tables_via_dm.campaign ?= character.campaign)) || (scope = \"party\" && campaign != \"\" && (@request.auth.id != \"\" && @request.auth.collectionName != \"board_guests\") && @request.auth.tables_via_dm.kind ?= \"campaign\" && @request.auth.tables_via_dm.campaign ?= campaign) || (scope = \"own\" && (character.visibility = \"hidden\" && character.verified = true && character.campaign != \"\" && @request.auth.collectionName = \"users\" && @request.auth.tables_via_dm.kind ?= \"campaign\" && @request.auth.tables_via_dm.campaign ?= character.campaign))"
+ },
+ "npcs": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": "owner = @request.auth.id",
+  "updateRule": null,
+  "viewRule": "owner = @request.auth.id"
+ },
+ "ops_canary": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": null,
+  "updateRule": null,
+  "viewRule": null
+ },
+ "patreon_links": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": null,
+  "updateRule": null,
+  "viewRule": null
+ },
+ "patron_art": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": "@request.auth.collectionName = \"users\" && @collection.patreon_links.user ?= @request.auth.id && @collection.patreon_links.active ?= true",
+  "updateRule": null,
+  "viewRule": "@request.auth.collectionName = \"users\" && @collection.patreon_links.user ?= @request.auth.id && @collection.patreon_links.active ?= true"
+ },
+ "play": {
+  "createRule": "character.owner = @request.auth.id",
+  "deleteRule": "character.owner = @request.auth.id",
+  "listRule": "character.owner = @request.auth.id || ((character.visibility = \"public\" || character.visibility = \"party\") && character.verified = true && character.campaign != \"\" && @request.auth.characters_via_owner.verified ?= true && @request.auth.characters_via_owner.campaign ?= character.campaign) || (character.visibility = \"public\" && @request.auth.collectionName != \"board_guests\" && @request.query.c = character) || ((character.visibility = \"party\" || character.visibility = \"public\") && character.verified = true && character.campaign != \"\" && (@request.auth.id != \"\" && @request.auth.collectionName != \"board_guests\") && @request.auth.tables_via_dm.kind ?= \"campaign\" && @request.auth.tables_via_dm.campaign ?= character.campaign) || (character.visibility = \"hidden\" && character.verified = true && character.campaign != \"\" && @request.auth.collectionName = \"users\" && @request.auth.tables_via_dm.kind ?= \"campaign\" && @request.auth.tables_via_dm.campaign ?= character.campaign)",
+  "updateRule": "character.owner = @request.auth.id && @request.body.character:isset = false",
+  "viewRule": "character.owner = @request.auth.id || ((character.visibility = \"public\" || character.visibility = \"party\") && character.verified = true && character.campaign != \"\" && @request.auth.characters_via_owner.verified ?= true && @request.auth.characters_via_owner.campaign ?= character.campaign) || (character.visibility = \"public\" && @request.auth.collectionName != \"board_guests\") || ((character.visibility = \"party\" || character.visibility = \"public\") && character.verified = true && character.campaign != \"\" && (@request.auth.id != \"\" && @request.auth.collectionName != \"board_guests\") && @request.auth.tables_via_dm.kind ?= \"campaign\" && @request.auth.tables_via_dm.campaign ?= character.campaign) || (character.visibility = \"hidden\" && character.verified = true && character.campaign != \"\" && @request.auth.collectionName = \"users\" && @request.auth.tables_via_dm.kind ?= \"campaign\" && @request.auth.tables_via_dm.campaign ?= character.campaign)"
+ },
+ "roll_feeds": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": "@request.auth.id != \"\" && ((audience = \"table\" && (table.dm = @request.auth.id || (@request.auth.memberships_via_user.table ?= table))) || (audience = \"dm\" && (table.dm = @request.auth.id || (table.dm != \"\" && table.codm = @request.auth.id && @request.auth.memberships_via_user.table ?= table)))) || (audience = \"table\" && @request.auth.collectionName = \"board_guests\" && @request.auth.table = table && @request.auth.allowed = true && @request.auth.link.revoked = false && @request.auth.link.expires > @now && (@request.auth.link.made_by = @request.auth.table.dm || @request.auth.link.made_by.memberships_via_user.table ?= @request.auth.table))",
+  "updateRule": null,
+  "viewRule": "@request.auth.id != \"\" && ((audience = \"table\" && (table.dm = @request.auth.id || (@request.auth.memberships_via_user.table ?= table))) || (audience = \"dm\" && (table.dm = @request.auth.id || (table.dm != \"\" && table.codm = @request.auth.id && @request.auth.memberships_via_user.table ?= table)))) || (audience = \"table\" && @request.auth.collectionName = \"board_guests\" && @request.auth.table = table && @request.auth.allowed = true && @request.auth.link.revoked = false && @request.auth.link.expires > @now && (@request.auth.link.made_by = @request.auth.table.dm || @request.auth.link.made_by.memberships_via_user.table ?= @request.auth.table))"
+ },
+ "signins": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": "user = @request.auth.id",
+  "updateRule": null,
+  "viewRule": "user = @request.auth.id"
+ },
+ "staff": {
+  "authRule": "",
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": null,
+  "manageRule": null,
+  "updateRule": null,
+  "viewRule": null
+ },
+ "table_pics": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": "@request.auth.collectionName = \"users\" && (table.dm = @request.auth.id || @request.auth.memberships_via_user.table ?= table)",
+  "updateRule": null,
+  "viewRule": "@request.auth.collectionName = \"users\" && (table.dm = @request.auth.id || @request.auth.memberships_via_user.table ?= table)"
+ },
+ "tables": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": "@request.auth.id != \"\" && (dm = @request.auth.id || (@request.auth.memberships_via_user.table ?= id)) || (@request.auth.collectionName = \"board_guests\" && @request.auth.table = id && @request.auth.allowed = true && @request.auth.link.revoked = false && @request.auth.link.expires > @now && (@request.auth.link.made_by = @request.auth.table.dm || @request.auth.link.made_by.memberships_via_user.table ?= @request.auth.table))",
+  "updateRule": null,
+  "viewRule": "@request.auth.id != \"\" && (dm = @request.auth.id || (@request.auth.memberships_via_user.table ?= id)) || (@request.auth.collectionName = \"board_guests\" && @request.auth.table = id && @request.auth.allowed = true && @request.auth.link.revoked = false && @request.auth.link.expires > @now && (@request.auth.link.made_by = @request.auth.table.dm || @request.auth.link.made_by.memberships_via_user.table ?= @request.auth.table))"
+ },
+ "user_prefs": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": "owner = @request.auth.id",
+  "updateRule": null,
+  "viewRule": "owner = @request.auth.id"
+ },
+ "users": {
+  "authRule": "",
+  "createRule": "",
+  "deleteRule": "id = @request.auth.id",
+  "listRule": "id = @request.auth.id",
+  "manageRule": null,
+  "updateRule": "id = @request.auth.id",
+  "viewRule": "id = @request.auth.id"
+ }
+}
