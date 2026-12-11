@@ -67,9 +67,10 @@ const B = watch.B;
   ok('home at 320 px: the character row keeps the name wide and the sharing button readable, 44 px tall', row.name >= 170 && row.sel >= 90 && row.selH >= 44 && row.selOneLine, row);
   ok('…with Continue → on the row (this sheet was the last one opened)', row.cont, row);
   ok('…and no sideways scroll', await noSideways(k));
-  // (Menno, 8 Nov: My characters first; Add a character and the player-xxxxx username card under it)
+  // (Menno, 8 Nov: My characters first, then Add a character; #874: the player-xxxxx username is a one-line nudge
+  // at the foot of Add a character, leading to Settings, instead of a card of its own)
   const order = await k.evaluate(() => [...document.querySelectorAll('.htab[data-tab=chars] > .card')].map(c => c.classList.contains('mycard') ? 'mine' : c.classList.contains('addcard') ? 'add' : c.id === 'uname' ? 'name' : 'other'));
-  ok('Characters tab: My characters first, then Add a character, then the username card (still player-xxxxx)', order.slice(0, 3).join() === 'mine,add,name' && !await k.$('#main > #uname'), order);
+  ok('Characters tab: My characters first, then Add a character with the username nudge (still player-xxxxx), no username card', order.slice(0, 2).join() === 'mine,add' && !order.includes('name') && !!await k.$('.htab[data-tab=chars] .addcard .unnudge') && !await k.$('.htab[data-tab=chars] #uname'), order);
   const menu = await k.evaluate(() => { const r = document.querySelector('#tmbtn').getBoundingClientRect(); return [r.width, r.height]; });
   ok('the ☰ menu button is a 44 px target', menu[0] >= 44 && menu[1] >= 44, menu);
 

@@ -46,13 +46,17 @@ const B = watch.B, MAIL = watch.MAIL;
   // Google sign-in) shows with Remove, and Remove takes it off for good
   await p.waitForFunction(() => /None linked/.test((document.querySelector('#seclinktxt') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
   ok('Account: no Google/Apple/Discord/Twitch login linked yet, and it says so', /None linked/.test(await p.textContent('#seclinktxt')));
+  ok('…titled in plain words (no "Social Login (OAuth)"), with how linking works (#875)', await p.evaluate(() => { const t = document.querySelector('.secsocial').textContent;
+    return !/OAuth|Social Login/.test(t) && /Sign in with Google, Apple, Discord or Twitch/.test(t) && /email address/.test((document.querySelector('.seclinkhow') || {}).textContent || ''); }));
   { const su = { token: await watch.su(B) };
     const uid = await p.evaluate(() => pb.authStore.record.id), users = await (await fetch(B + '/api/collections/users', { headers: { Authorization: su.token } })).json();
     await fetch(B + '/api/collections/_externalAuths/records', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: su.token },
       body: JSON.stringify({ collectionRef: users.id, recordRef: uid, provider: 'google', providerId: 'g-' + Date.now() }) }); }
   await p.reload(); await p.click('[data-hometab=account]'); await p.waitForSelector('#seclinks [data-unlink]');
   ok('…a linked Google login shows, with Disconnect (not Remove: Menno, 2 Dec)', /Google/.test(await p.textContent('#seclinks')) && (await p.textContent('#seclinks [data-unlink]')).trim() === 'Disconnect');
-  await p.click('#seclinks [data-unlink]'); await p.click('.askpop [data-a="1"]');
+  await p.click('#seclinks [data-unlink]'); await p.waitForSelector('.askpop');
+  ok('…Disconnect asks with a red yes, Cancel focused (#875)', await p.evaluate(() => { const y = document.querySelector('.askpop [data-a="1"]'); return /danger/.test(y.className) && !/primary/.test(y.className) && document.activeElement.dataset.a === '0'; }));
+  await p.click('.askpop [data-a="1"]');
   await p.waitForFunction(() => !document.querySelector('#seclinks [data-unlink]'), null, { timeout: 5000 }).catch(() => {});
   ok('…and Disconnect (after a yes) takes it off', !(await p.$('#seclinks [data-unlink]')) && await p.evaluate(async () => (await pb.collection('_externalAuths').getFullList()).length === 0));
   await p.evaluate(() => { const d = document.querySelector('#donepop'); if (d) d.remove(); });
@@ -145,9 +149,11 @@ const B = watch.B, MAIL = watch.MAIL;
   ok('sign out everywhere else ends the other session', !ref.ok);
   ok('…and keeps this one', await f.evaluate(async () => { try { await pb.collection('users').authRefresh(); return true; } catch (_) { return false; } }));
   // Remove password: back to codes only
-  await f.waitForSelector('#donepop', { state: 'detached' }); await f.click('#secpwrm'); await f.click('.askpop [data-a="1"]'); await f.waitForSelector('#donepop.show');
+  await f.waitForSelector('#donepop', { state: 'detached' }); await f.click('#secpw'); await f.click('#secpwrm'); await f.click('.askpop [data-a="1"]'); await f.waitForSelector('#donepop.show');
   ok('after Remove, the password no longer signs in', !(await signIn(email3, 'Fourth-pass-111')).ok);
   ok('the password row now offers Set a password', /Set a password/.test(await f.textContent('#secpw')));
+  await f.waitForSelector('#donepop', { state: 'detached' }).catch(() => {}); await f.click('#secpw');
+  ok('no password: Set a password\'s fold holds no Remove password (#875)', await f.evaluate(() => !document.querySelector('#secpwbox').hidden && !document.querySelector('#secpwrm')));
   ok('no script errors', !errs.length);
   await b.close();
 })().catch(e => { console.error('ERR', e.message); process.exit(1); });

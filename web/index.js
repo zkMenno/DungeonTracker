@@ -275,7 +275,7 @@ async function signedIn() {
   const me0 = pb.authStore.record && pb.authStore.record.id, waiting = window.claimPending(me0);
   if (waiting) {
     const go = await askYes('{{plain:home.top.otherUnsentTitle}}', waiting === 1 ? '{{plain:home.top.otherUnsentOne n=' + waiting + '}}' : '{{plain:home.top.otherUnsentMany n=' + waiting + '}}',
-      '{{plain:home.top.otherUnsentDelete}}', '{{plain:home.top.otherUnsentKeep}}');
+      '{{plain:home.top.otherUnsentDelete}}', '{{plain:home.top.otherUnsentKeep}}', true);
     if (!go) { pb.authStore.clear(); forgetLists(); window.wipeLocal(true); return renderLogin('signin'); }   // only this account's login goes
   }
   // a character pasted on the front page before signing in (PENDING, sessionStorage) survives the other account's wipe
@@ -308,17 +308,15 @@ function header() {
   const brand = document.querySelector('.top .brand'); if (brand) brand.setAttribute('href', '/#front');   // the logo shows the front page
   topMenu(me);
 }
-// The ☰ button and its box, in the place of the old "@name · Sign out": who is signed in, light / dark for these
-// pages, Report a bug or share an idea (web/feedback.js opens it from [data-feedback]) and Sign out. One list of
+// The ☰ button and its box, in the place of the old "@name · Sign out": who is signed in, Settings (the Account tab,
+// where light or dark now lives too: #874, one place per setting), Report a bug or share an idea (web/feedback.js opens it from [data-feedback]) and Sign out. One list of
 // rows, so more can join later. A disclosure (button + box, aria-expanded): Escape or a tap outside closes it and
 // focus goes back to the button; focus leaving the box closes it too.
 function topMenu(me) {
-  const K = window.Skin, ML = { auto: '{{home.top.auto}}', light: '{{home.top.light}}', dark: '{{home.top.dark}}' };
   $('#who').innerHTML = `<button type="button" class="btn tmbtn" id="tmbtn" aria-expanded="false" aria-controls="tmbox" aria-label="{{attr:home.top.menu}}">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
     <div id="tmbox" class="tmbox" hidden>
       <div class="tmhead"><span class="mico" aria-hidden="true">👤</span><span class="dst"><b class="tmuser">@${esc(me.username || me.email)}</b><span>${esc(me.email || '')}</span></span></div>
-      ${K ? `<p class="tmlbl" id="tmlbl">{{home.top.lightOrDark}}</p><div class="tmmode" role="group" aria-labelledby="tmlbl">${Object.entries(ML).map(([m, t]) => `<button type="button" data-tmode="${m}" aria-pressed="${m === K.mode()}">${t}</button>`).join('')}</div>` : ''}
       ${window.isInstalled && window.isInstalled() ? '' : '<button type="button" class="tmlink" data-install><span class="mico" aria-hidden="true">📲</span><span class="dst"><b>{{common.install.menu}}</b><span>{{common.install.menuSub}}</span></span></button>'}
       <a class="tmlink" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{home.top.supportDungeonTracker}}</b><span>{{menu.menu.buyACoffeeOn}}</span></span></a>
       <button type="button" class="tmlink" id="tmacct"><span class="mico" aria-hidden="true">⚙️</span><span class="dst"><b>{{home.top.account}}</b><span>{{home.top.accountSub}}</span></span></button>
@@ -334,9 +332,6 @@ function topMenu(me) {
   box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); show(false, true); } });
   btn.addEventListener('keydown', e => { if (e.key === 'Escape' && !box.hidden) show(false, true); });
   box.addEventListener('focusout', e => { if (!box.hidden && e.relatedTarget && !$('#who').contains(e.relatedTarget)) show(false); });
-  // light / dark / auto for these pages (this device's dt-mode: also what a character without its own choice wears)
-  box.querySelectorAll('[data-tmode]').forEach(b => b.onclick = () => { K.set(null, b.dataset.tmode);
-    box.querySelectorAll('[data-tmode]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
   box.querySelector('[data-feedback]').addEventListener('click', () => show(false));   // the feedback box takes over
   $('#out').onclick = e => { e.preventDefault(); show(false); signOut(); };
   // Account and your data, from anywhere: the only way there for a new account with no character yet (onboarding has
@@ -417,7 +412,7 @@ function renderUsernameStep(c) {
 async function signOut(force) {
   // changes this device hasn't sent yet (notes written offline, tracker changes) would be lost: ask first
   let unsent = 0; try { unsent = window.unsentChanges().count; } catch (_) {}   // the same rule wipeLocal(true) keeps by (web/sw-register.js)
-  if (unsent && !force && !await askYes('{{plain:home.top.signOutWithUnsent}}', (unsent === 1 ? '{{plain:home.top.unsentOne n=' + unsent + '}}' : '{{plain:home.top.unsentMany n=' + unsent + '}}'), '{{plain:home.top.signOutAnyway}}')) return;
+  if (unsent && !force && !await askYes('{{plain:home.top.signOutWithUnsent}}', (unsent === 1 ? '{{plain:home.top.unsentOne n=' + unsent + '}}' : '{{plain:home.top.unsentMany n=' + unsent + '}}'), '{{plain:home.top.signOutAnyway}}', '', true)) return;
   pb.authStore.clear(); forgetLists();
   window.wipeLocal(false);
   msg(''); history.replaceState(null, '', '/'); showLanding();
@@ -484,11 +479,11 @@ async function renderHome() {
     <section class="card mycard">${secH('🎲', '{{home.list.myCharacters}}')}<div id="mine" class="list"><p class="muted">{{home.list.loading}}</p></div></section>
     <section class="card addcard">${secH('➕', '{{home.list.addACharacter}}')}
       <form id="add" class="addrow"><input name="url" placeholder="{{attr:landing.quick.placeholder}}" required autocomplete="off" inputmode="url" aria-label="{{attr:home.list.dndBeyondCharacterLink}}"><button class="btn primary">{{home.list.add}}</button></form>
-      <p class="small muted addnote">{{home.list.theCharacterMustBe}}</p><p class="small addsteps">{{home.list.stepByStep}}</p></section>
-    ${auto ? nameCard(me) : ''}${coffeeCard()}
+      <p class="small muted addnote">{{home.list.theCharacterMustBe}}</p><p class="small addsteps">{{home.list.stepByStep}}</p>${auto ? unNudge(me) : ''}</section>
+    ${coffeeCard()}
     </div>
     <div class="htab" data-tab="party">${campHead()}<div id="shared" class="camps"><p class="muted">{{home.list.loading}}</p></div>` + joinCard() + inviteCard() + '</div>'
-    + '<div class="htab" data-tab="account">' + (auto ? nameHint(me) : nameCard(me)) + unitsCard(me) + secCard(me) + patreonCard() + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div></div>';
+    + '<div class="htab" data-tab="account">' + settingsCard(me) + secCard(me) + patreonCard() + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div></div>';
   // shows one tab and remembers it on this device
   // (a proper tab widget for screen readers: each tab names its panel, only the chosen tab is in the Tab order, and
   // ← / → (↑ / ↓ in the side menu) / Home / End move between tabs)
@@ -506,9 +501,9 @@ async function renderHome() {
   pwPrompt(me);
   $('#add').addEventListener('submit', addCharacter); $('#uname').addEventListener('submit', saveName);
   { const u = $('#uname [name=u]'); u.addEventListener('input', () => { $('#unpv').textContent = u.value.trim().toLowerCase() || 'name'; }); }   // the example link follows what you type
-  const ug = $('#unamego'); if (ug) ug.onclick = () => { showTab('chars'); const i = $('#uname [name=u]'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); i.select(); } };
+  const ug = $('#unnudgego'); if (ug) ug.onclick = () => { showTab('account'); const i = $('#uname [name=u]'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); i.select(); } };
   paintPatreon(); patreonBack(showTab);
-  bindSec(); bindUnits(me); $('#export').onclick = () => busy($('#export'), exportData); $('#delacct').onclick = askDelete; bindInvite(); bindCoffee(); bindCampaigns();
+  bindSec(); bindUnits(me); bindMode(); $('#export').onclick = () => busy($('#export'), exportData); $('#delacct').onclick = askDelete; bindInvite(); bindCoffee(); bindCampaigns();
   await loadLists();
 }
 
@@ -540,21 +535,31 @@ function lastSheetId() { try { const l = JSON.parse(localStorage.getItem('last-s
 // a sheet's address: /<username>/<D&D Beyond id>
 const sheetLink = c => '/' + c.handle + '/' + c.ddb_id;
 
-// Your username: it's in every sheet link. New accounts get player-xxxxx; until it's changed the card sits on the
-// Characters tab under Add a character (not on top: returning players reach their sheet first, Menno 8 Nov), after
-// that on the Account tab.
+// ── Account tab → Settings (#874, UX audit A2): username, units and light or dark in one card, first on the tab.
+// Each setting has this one place; the ☰ menu's Settings row leads here. Light or dark is this device's dt-mode (as the
+// ☰ switch was): the home, DM, help and legal pages wear it, and so do your own sheets until one is picked on a sheet.
+const settingsCard = me => `<section class="card" id="settings">${secH('⚙️', '{{home.settings.title}}')}${nameCard(me)}${unitsCard(me)}${modeRow()}</section>`;
+// Your username: it's in every sheet link. New accounts get player-xxxxx; while it is, the Characters tab carries a
+// one-line nudge (unNudge) leading here.
 function nameCard(me) {
   const auto = isAuto(me.username);
-  return `<form id="uname" class="card">${secH('👤', '{{home.account.yourUsername}}')}
+  return `<form id="uname" class="setrow"><h3 class="seth">{{home.account.yourUsername}}</h3>
       <p class="small muted">{{home.account.yourSheetLinksLook}} <code>${esc(location.host)}/<b id="unpv">${esc(me.username || 'name')}</b>/123456789</code>${auto ? ' {{home.account.pickYourOwnBefore}}' : '{{home.account.changingChangesLinks}}'}</p>
       <div class="row"><input name="u" value="${esc(me.username || '')}" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" pattern="[a-zA-Z0-9][a-zA-Z0-9_\\-]{1,18}[a-zA-Z0-9]" aria-label="{{attr:home.account.username}}" required>
       <button class="btn${auto ? ' primary' : ''}">{{home.account.save}} <span class="okmk" aria-hidden="true">✓</span></button></div></form>`;
 }
-// While the username is still player-xxxxx its card sits on the Characters tab; the Account tab says so and leads there
-// (QA 26 Nov, #10: someone looking for it under Account found nothing).
-const nameHint = me => `<section class="card unhint">${secH('👤', '{{home.account.yourUsername}}')}
-    <p class="small muted">{{home.account.unameAutoNow name=${esc(me.username || '')}}}</p>
-    <div class="row saverow"><button class="btn" type="button" id="unamego">{{home.account.unameAutoGo}}</button></div></section>`;
+// While the username is still player-xxxxx: one line at the foot of Add a character, its button opening Settings
+// with the username box selected (it used to be a whole card on the Characters tab: #874)
+const unNudge = me => `<p class="small muted unnudge">{{home.settings.unameNudge name=${esc(me.username || '')}}} <button type="button" class="btn small" id="unnudgego">{{home.settings.unameNudgeGo}}</button></p>`;
+// Light or dark on this device (Auto follows the device), in the Settings card; only where the look helper loaded
+const modeRow = () => { const K = window.Skin; if (!K) return '';
+  const ML = { auto: '{{home.settings.auto}}', light: '{{home.settings.light}}', dark: '{{home.settings.dark}}' };
+  return `<div class="setrow" id="modecard"><h3 class="seth" id="modelbl">{{home.settings.lightOrDark}}</h3><p class="small muted">{{home.settings.lightWhat}}</p>
+    <div class="pwseg modeseg" role="group" aria-labelledby="modelbl">${Object.entries(ML).map(([m, t]) => `<button type="button" data-tmode="${m}" aria-pressed="${m === K.mode()}">${t}</button>`).join('')}</div></div>`; };
+function bindMode() {
+  document.querySelectorAll('#modecard [data-tmode]').forEach(b => b.onclick = () => { window.Skin.set(null, b.dataset.tmode);
+    document.querySelectorAll('#modecard [data-tmode]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+}
 // Saves a new username (the server checks it); the session record is updated so the page shows it at once.
 async function saveName(e) {
   e.preventDefault();
@@ -667,10 +672,10 @@ const signinWhen = iso => { const d = new Date(String(iso || '').replace(' ', 'T
 const secCard = me => `<section class="card sec">${secH('🛡️', '{{home.account.signInSecurity}}')}
     <div class="secrow"><div><b>{{home.account.email}}</b><span class="muted" id="secemail">${esc(me.email || '')}</span></div><button class="btn xbtn" type="button" id="secem" aria-expanded="false">{{home.account.changeEmail}} <span class="xchev" aria-hidden="true"></span></button></div>
     <div class="secbox" id="secembox" hidden></div>
-    <div class="secrow"><div><b>{{home.account.password2}}</b><span class="muted" id="secpwtxt"></span></div><div class="row secbtns"><button class="btn danger small" type="button" id="secpwrm" hidden>{{home.account.remove}}</button><button class="btn xbtn" type="button" id="secpw" aria-expanded="false"><span id="secpwlbl"></span> <span class="xchev" aria-hidden="true"></span></button></div></div>
+    <div class="secrow"><div><b>{{home.account.password2}}</b><span class="muted" id="secpwtxt"></span></div><div class="row secbtns"><button class="btn xbtn" type="button" id="secpw" aria-expanded="false"><span id="secpwlbl"></span> <span class="xchev" aria-hidden="true"></span></button></div></div>
     <div class="secbox" id="secpwbox" hidden></div>
     <div class="secsocial"><div class="secrow"><div><b>{{home.account.linkedTitle}}</b><span class="muted" id="seclinktxt">{{home.account.linkedLoading}}</span></div></div>
-    <div id="seclinks"></div></div>
+    <div id="seclinks"></div><p class="small muted seclinkhow">{{home.account.linkedHow}}</p></div>
     <div class="secrow"><div><b>{{home.account.signinsTitle}}</b><span class="muted" id="secsintxt">{{home.account.signinsWhat}}</span></div></div>
     <ul class="secsins" id="secsins" aria-labelledby="secsintxt"></ul>
     <div class="secrow"><div><b>{{home.account.otherDevices}}</b><span class="muted">{{home.account.lostAPhoneOr}}</span></div><button class="btn" type="button" id="secout">{{home.account.signOutEverywhereElse}}</button></div></section>`;
@@ -685,7 +690,7 @@ function bindSec() {
   // the password row says whether there is one, and offers Set or Change (+ Remove)
   const paintPw = () => { const has = !!(pb.authStore.record && pb.authStore.record.pw_set);
     $('#secpwtxt').textContent = has ? '{{plain:home.account.setYouCanAlso}}' : '{{plain:home.account.notSetYouSign}}';
-    $('#secpwlbl').textContent = has ? '{{plain:home.account.changePassword}}' : '{{plain:home.account.setAPassword}}'; $('#secpwrm').hidden = !has; };
+    $('#secpwlbl').textContent = has ? '{{plain:home.account.changePassword}}' : '{{plain:home.account.setAPassword}}'; };
   paintPw(); repaintPw = () => { if ($('#secpwtxt')) paintPw(); };
   // change email: one code to the new address, one to the current one
   $('#secem').onclick = () => {
@@ -711,8 +716,13 @@ function bindSec() {
   };
   // set or change the password: a code to your email first, then the new password twice
   $('#secpw').onclick = () => {
-    if (!toggle('#secpwbox', `<p class="muted">{{home.account.firstWeEmailYou}}</p><button class="btn primary" type="button" id="pwsend">{{home.account.emailMeACode}}</button><div id="pwstep2"></div>`, '#secembox')) return;
+    // Remove password lives inside this fold (#875, A3: the red Remove beside Change password was the most visible
+    // action on the card); the fold is rebuilt on every open, so the link is drawn and bound here
+    const has = !!(pb.authStore.record && pb.authStore.record.pw_set);
+    if (!toggle('#secpwbox', `<p class="muted">{{home.account.firstWeEmailYou}}</p><button class="btn primary" type="button" id="pwsend">{{home.account.emailMeACode}}</button><div id="pwstep2"></div>`
+      + (has ? `<p class="small muted secpwrmrow">{{home.account.removePwHint}} <button class="linkbtn" type="button" id="secpwrm">{{home.account.removePassword}}</button></p>` : ''), '#secembox')) return;
     const box = $('#secpwbox');
+    if (has) $('#secpwrm').onclick = removePw;
     box.addEventListener('keydown', enterPresses({ pwcode: '#pwok', pwnew: '#pwok', pwnew2: '#pwok' }));
     // after the first code the button stays as "Send a new code" (QA 26 Nov, #14: it was hidden, so an expired code
     // meant folding the box shut and open again); a new code keeps what was typed in the password boxes
@@ -735,8 +745,8 @@ function bindSec() {
     });
   };
   // remove the password: back to codes only (also signs out other devices)
-  $('#secpwrm').onclick = async () => {
-    if (!await askYes('{{plain:home.account.removeYourPassword}}', '{{plain:home.account.youLlSignIn}}', '{{plain:home.account.removePassword}}')) return;
+  const removePw = async () => {
+    if (!await askYes('{{plain:home.account.removeYourPassword}}', '{{plain:home.account.youLlSignIn}}', '{{plain:home.account.removePassword}}', '', true)) return;
     try { keepSignedIn(await account('remove-password')); try { localStorage.setItem('pw-later-' + pb.authStore.record.id, '1'); } catch (_) {}
       close('#secpwbox', '#secpw'); paintPw(); done('{{plain:home.account.passwordRemoved}}', '{{plain:home.account.signInWithAn}}'); }
     catch (e) { msg(apiErr(e), true); }
@@ -755,7 +765,7 @@ function bindSec() {
     box.querySelectorAll('[data-unlink]').forEach(b => b.onclick = async () => {
       // an account on Apple's hidden address (Hide my email) gets its codes only through Apple's relay: say so (review 1 Nov)
       const relay = /@privaterelay\.appleid\.com$/i.test((pb.authStore.record && pb.authStore.record.email) || '') && b.dataset.name === SIGNIN_NAMES.apple;
-      if (!await askYes('{{plain:home.account.unlinkTitle name=' + b.dataset.name + '}}', relay ? '{{plain:home.account.unlinkRelay}}' : '{{plain:home.account.unlinkText name=' + b.dataset.name + '}}', '{{plain:home.account.unlinkYes}}')) return;
+      if (!await askYes('{{plain:home.account.unlinkTitle name=' + b.dataset.name + '}}', relay ? '{{plain:home.account.unlinkRelay}}' : '{{plain:home.account.unlinkText name=' + b.dataset.name + '}}', '{{plain:home.account.unlinkYes}}', '', true)) return;
       try { await pb.collection('_externalAuths').delete(b.dataset.unlink); paintLinks(); done('{{plain:home.account.unlinked name=' + b.dataset.name + '}}', '{{plain:home.account.unlinkedText}}'); }
       catch (e) { msg(apiErr(e), true); }
     });
@@ -783,11 +793,12 @@ function bindSec() {
 // Its title names the dialog, and focus starts on Cancel: every use is something hard to undo (remove a password, sign
 // out everywhere), so a stray Enter or Space keeps things as they are (QA 26 Nov, #15; the sheet's confirmBox does the same).
 // no: the Cancel button's own label, when "Cancel" would mislead (another account's unsent changes: "Sign out").
-function askYes(title, text, yes, no) {
+// danger: the yes button is red, for anything that loses data or a way in (#875, A4: "Leave anyway" was the main blue).
+function askYes(title, text, yes, no, danger) {
   return new Promise(res => {
     const p = document.createElement('div'); p.className = 'donepop askpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true');
     p.setAttribute('aria-labelledby', 'asktitle'); p.setAttribute('aria-describedby', 'asktext');
-    p.innerHTML = `<div class="donecard askcard"><b id="asktitle">${esc(title)}</b><span id="asktext">${esc(text)}</span><div class="row"><button class="btn" type="button" data-a="0">${no ? esc(no) : '{{home.account.cancel}}'}</button><button class="btn primary" type="button" data-a="1">${esc(yes)}</button></div></div>`;
+    p.innerHTML = `<div class="donecard askcard"><b id="asktitle">${esc(title)}</b><span id="asktext">${esc(text)}</span><div class="row"><button class="btn" type="button" data-a="0">${no ? esc(no) : '{{home.account.cancel}}'}</button><button class="btn ${danger ? 'danger solid' : 'primary'}" type="button" data-a="1">${esc(yes)}</button></div></div>`;
     let v = false; const close = window.popup(p, () => res(v)), end = x => { v = x; close(); };   // Tab stays inside, Escape is no, focus goes back after
     p.onclick = e => { const b = e.target.closest('[data-a]'); if (b) end(b.dataset.a === '1'); else if (e.target === p) end(false); };
     p.querySelector('[data-a="0"]').focus();
@@ -798,10 +809,10 @@ function askYes(title, text, yes, no) {
 // pb_migrations/1763100000_units.js). A character can override it on its own sheet (☰ → Customise → Units, engine §3b).
 const unitsCard = me => {
   const cur = me.units === 'imperial' ? 'imperial' : 'metric', b = (u, t) => `<button type="button" data-units="${u}" aria-pressed="${cur === u}">${t}</button>`;
-  return `<section class="card" id="unitscard">${secH('📏', '{{home.units.title}}')}
+  return `<div class="setrow" id="unitscard"><h3 class="seth" id="unitslbl">{{home.units.title}}</h3>
     <p class="small muted">{{home.units.what}}</p>
-    <div class="pwseg unitseg" role="group" aria-label="{{attr:home.units.title}}">${b('metric', '{{home.units.metric}}')}${b('imperial', '{{home.units.imperial}}')}</div>
-    <p class="small muted" id="unitsmsg" aria-live="polite"></p></section>`;
+    <div class="pwseg unitseg" role="group" aria-labelledby="unitslbl">${b('metric', '{{home.units.metric}}')}${b('imperial', '{{home.units.imperial}}')}</div>
+    <p class="small muted" id="unitsmsg" aria-live="polite"></p></div>`;
 };
 // saves the choice on the account at once; the buttons show what's saved
 function bindUnits(me){
@@ -839,7 +850,7 @@ async function paintPatreon() {
     catch (_) { msg('{{plain:home.patreon.failed}}', true); }
   });
   if (off) off.onclick = async () => {
-    if (!await askYes('{{plain:home.patreon.unlinkAsk}}', '{{plain:home.patreon.unlinkText}}', '{{plain:home.patreon.unlink}}')) return;
+    if (!await askYes('{{plain:home.patreon.unlinkAsk}}', '{{plain:home.patreon.unlinkText}}', '{{plain:home.patreon.unlink}}', '', true)) return;
     await busy(off, async () => {
       try { await pb.send('/api/patreon/unlink', { method: 'POST', requestKey: null }); msg('{{plain:home.patreon.unlinked}}'); }
       catch (_) { msg('{{plain:home.patreon.failed}}', true); }
@@ -1054,7 +1065,7 @@ async function loadLists() {
   if (loadLists.me !== me) forgetLists();   // another account than the last one drawn: start from nothing (#388)
   loadLists.me = me;
   window.claimLocal(me);   // only this account's saved list is drawn (#47)
-  let list = [], ftok = null;   // ftok: the file token fetched below, kept only while the same account holds
+  let list = [], ftok = null, failed = false;   // ftok: the file token fetched below, kept only while the same account holds
   // first the list this device saw last (instantly, also on a weak signal), then the server's, drawn again
   if (document.querySelector('#mine .muted') && !loadLists.drawn) { try { const old = JSON.parse(localStorage.getItem('sheet-list')); if (Array.isArray(old) && old.length) drawLists(old, me); } catch (_) {} }
   // two small queries instead of every sheet the rules let you see: your own, then the ones your party shares
@@ -1082,20 +1093,33 @@ async function loadLists() {
     // cancelled because a newer list load started (the SDK cancels the older of two to the same address): that one
     // draws, so this one stops without a word; it used to say "lost in the fog" over a list that was fine (#304)
     if (e && e.isAbort) return;
-    // offline: the last list this device saw (sheets opened before open offline too)
+    // offline: the last list this device saw (sheets opened before open offline too); without one, this account's
+    // own offline sheet copies (sheet-cache-<id>, whole records), so a player who only ever opened a sheet by its link
+    // isn't shown the new-player steps (#875, A4). failed: drawLists then never reads an empty list as "no characters".
     try { list = JSON.parse(localStorage.getItem('sheet-list')) || []; } catch (_) { list = []; }
-    msg(navigator.onLine ? '{{plain:home.list.couldnTLoadYour}}' : '{{plain:home.list.offlineShowingTheSheets}}', navigator.onLine); }
+    if (!list.length) list = cachedOwn(me);
+    failed = true;
+    if (list.length) msg(navigator.onLine ? '{{plain:home.list.couldnTLoadYour}}' : '{{plain:home.list.offlineShowingTheSheets}}', navigator.onLine); }
   // still the same account? A sign-out (and another sign-in) while these were loading must not draw them (#388)
   const still = () => pb.authStore.isValid && pb.authStore.record && pb.authStore.record.id === me;
   if (!still()) return;
   if (ftok !== null) loadLists.token = ftok;
   loadLists.drawn = true; loadLists.list = list;
-  drawLists(list, me);   // the Characters list doesn't wait for the tables
-  const tabs = await tablesP, pics = await picsP; if (tabs && still()) { loadLists.tables = tabs; loadLists.pics = pics || {}; drawLists(list, me); }
+  drawLists(list, me, failed);   // the Characters list doesn't wait for the tables
+  const tabs = await tablesP, pics = await picsP; if (tabs && still()) { loadLists.tables = tabs; loadLists.pics = pics || {}; drawLists(list, me, failed); }
   const sh = $('#shared'); if (sh) sh.setAttribute('data-ready', '');   // the server's answer is drawn (tests wait on it)
 }
-// Draws the Characters list and the Campaigns cards (drawCampaigns) from list, with their controls
-function drawLists(list, me) {
+// this account's own offline sheet copies (web/sw-register.js keeps sheet-cache-<record id>; never another's)
+function cachedOwn(me) {
+  const out = [];
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i);
+    if (!/^sheet-cache-/.test(k) || k === 'sheet-cache-lru') continue;
+    try { const c = JSON.parse(localStorage.getItem(k)); if (c && c.id && c.owner === me) out.push(c); } catch (_) {} } } catch (_) {}
+  return out;
+}
+// Draws the Characters list and the Campaigns cards (drawCampaigns) from list, with their controls.
+// failed: the server's list didn't load, so an empty list means "not known here", not "no characters yet".
+function drawLists(list, me, failed) {
   const lastId = lastSheetId();
   // one character row: ⭐, the link (portrait or initials, name, race · classes · campaign), Verify, visibility, the ⋯ menu, Continue
   const card = c => {
@@ -1121,7 +1145,8 @@ function drawLists(list, me) {
   const mine = list.filter(c => c.owner === me).sort(order);
   const active = mine.filter(c => !c.archived), arch = mine.filter(c => c.archived);
   // (.noch marks "no character here yet": the import box below then pulses, home.css)
-  $('#mine').innerHTML = (active.length ? active.map(card).join('') : '<p class="muted noch">' + (arch.length ? '{{home.list.allYourCharactersAre}}' : '{{home.list.noneYetPasteA}}') + '</p>' + (mine.length ? '' : newPlayer()))
+  $('#mine').innerHTML = (active.length ? active.map(card).join('') : (failed && !mine.length ? '<p class="muted">' + (navigator.onLine ? '{{home.list.couldnTLoadYour}}' : '{{home.list.listOffline}}') + '</p>'
+      : '<p class="muted noch">' + (arch.length ? '{{home.list.allYourCharactersAre}}' : '{{home.list.noneYetPasteA}}') + '</p>' + (mine.length ? '' : newPlayer())))
     + (arch.length ? `<details class="archlist"><summary>{{home.list.archived2 n=${arch.length}}}</summary>${arch.map(card).join('')}</details>` : '');
   bindListTools(active);
   drawCampaigns(list.filter(c => !c.archived), me, card);

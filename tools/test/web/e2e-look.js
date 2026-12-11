@@ -82,6 +82,8 @@ const sent = () => p.waitForFunction(() => !window.unsentChanges().count, null, 
   ok('every section heading on every tab has an icon', await p.evaluate(() => [...document.querySelectorAll('.htab section > h2, .htab form.card > h2')].every(h => h.querySelector('.emo svg.ic'))));
   await p.click('[data-hometab=account]');
   ok('the Account tab has no theme picker any more', !(await p.$('.htab[data-tab=account] .skinopt')));
+  await p.click('#modecard [data-tmode=light]');
+  ok('Settings → light or dark sets the device choice (#874: it moved out of the ☰ menu)', await p.evaluate(() => document.documentElement.dataset.theme === 'light' && localStorage.getItem('dt-mode') === 'light'));
 
   // ── the top bar's ☰ menu ──
   ok('the top bar has a ☰ button, closed', await p.getAttribute('#tmbtn', 'aria-expanded') === 'false' && await p.isHidden('#tmbox'));
@@ -90,8 +92,8 @@ const sent = () => p.waitForFunction(() => !window.unsentChanges().count, null, 
   ok('…focus moves into it', await p.evaluate(() => document.getElementById('tmbox').contains(document.activeElement)));
   await p.keyboard.press('Escape');
   ok('Escape closes it and gives focus back to the button', await p.isHidden('#tmbox') && await p.evaluate(() => document.activeElement.id === 'tmbtn'));
-  await p.click('#tmbtn'); await still('#tmbox [data-tmode=light]'); await p.click('#tmbox [data-tmode=light]');
-  ok('light/dark in the menu sets the device choice', await p.evaluate(() => document.documentElement.dataset.theme === 'light' && localStorage.getItem('dt-mode') === 'light'));
+  await p.click('#tmbtn'); await still('#tmbox [data-feedback]');
+  ok('the menu has no light or dark switch any more, and a Settings row (#874)', await p.evaluate(() => !document.querySelector('#tmbox [data-tmode]') && /Settings/.test(document.querySelector('#tmacct').textContent)));
   await p.click('#tmbox [data-feedback]'); await p.waitForSelector('#fbpop.show');
   ok('Report a bug opens the feedback box and closes the menu', await p.isHidden('#tmbox'));
   await p.keyboard.press('Escape'); await p.waitForSelector('#fbpop', { state: 'detached' });
