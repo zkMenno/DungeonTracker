@@ -79,6 +79,8 @@ const SPACING = ([sel, attr]) => new Promise(async done => {
       && document.querySelectorAll('.unitseg').length === 1 && [...document.querySelectorAll('[data-tmode]')].every(b => s.contains(b)); }));
   await p.setViewportSize({ width: 320, height: 700 });
   ok('#874 …at 320 px every Settings button is at least 44 px tall, no sideways scroll', await p.evaluate(() => [...document.querySelectorAll('#settings button')].every(b => b.getBoundingClientRect().height >= 43.5) && document.documentElement.scrollWidth <= innerWidth));
+  ok('#874 …its three rows are split by a line, each with room above it (R9)', await p.evaluate(() => { const r = [...document.querySelectorAll('#settings > .setrow')];
+    return r.length === 3 && r.slice(1).every(x => { const c = getComputedStyle(x); return c.borderTopWidth === '1px' && parseFloat(c.paddingTop) >= 12; }); }));
   await shots875(p, 'account-settings', '#settings');
   const prefs0 = await p.evaluate(() => localStorage.getItem('dt-prefs'));
   await p.click('#modecard [data-tmode=light]');
