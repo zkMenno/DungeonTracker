@@ -1231,7 +1231,8 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 @media (hover:hover) and (pointer:fine){
 .dmmain .btn.quiet:hover{color:var(--ink);text-decoration:underline}
 }
-.onbdm{max-width:520px;margin:12px auto 0;text-align:center}
+.onbdm{margin:-4px 0 16px}   /* the DM's way in, under the step's title (#869) */
+.onbdm a{font-weight:700;white-space:nowrap}
 /* a long or unbroken character name wraps inside its ✕ button instead of pushing the page sideways on a phone (#368) */
 .dmmain .btn.small{min-height:44px}   /* the DM screen's small buttons (Copy code, ✕ name, End this link…): 44 px tall (#368) */
 .tmbox .dst span.fit1{text-wrap:balance}   /* reading size like the rest (it used to shrink to fit one line) */

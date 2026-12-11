@@ -252,7 +252,7 @@
 
   // ── Enemies (web/dm-foes.js, loaded before this file): the fight list and My enemies; a downed enemy leaves the turn order
   const foes = window.DMFoes.init({ api, pb, err: errText, esc, store, secH: (e, t) => secH(e, t), root: box, table: () => st.cur && st.cur.id,
-    repaint: () => keepFocus(() => swap('dmfoes', () => foes.card())), order: again => { if (again) st.again = true; paintTurns(); return turnsSend(); } });   // again: send even if unchanged (#356, dm-foes.js fightSend)
+    repaint: () => { const l = $('.foefightl'), y = l ? l.scrollTop : 0; keepFocus(() => swap('dmfoes', () => foes.card())); const n = $('.foefightl'); if (n) n.scrollTop = y; if (st.cur) paintTurns(); }, order: again => { if (again) st.again = true; paintTurns(); return turnsSend(); } });   // again: send even if unchanged (#356, dm-foes.js fightSend); the turn order card too: it holds Roll initiative; the fight's own scroll box keeps its place (#868)
   // ── Tabs' cards loaded at the tab's first open (#787: the DM screen's first visit was over its weight budget).
   // lazy(o): the script /<o.file> (window[o.name].init(hooks) → {card(), load()}) and the requests its load() makes wait
   // until tab o.tab is shown; until then card() is a stand-in with the same id (o.id), so the swap after loading finds
@@ -609,16 +609,19 @@
   }
   function turnsCard(){
     const list = turnOrder(), T = turnsGet(), cur = curIdx(list, T);
+    // #868 (D3): a fight starts in one place, at the top: New fight, then the enemies' Roll initiative (dm-foes.js)
+    const ini = foes.initBtn();
     return '<section class="card dmturns" id="dmturns">' + secH('⚔️', '{{home.dm.turnOrder}}')
+      + '<div class="row saverow dmturntop"><button type="button" class="btn" id="dmfight">{{home.dm.newFight}}</button>' + ini + '</div>'
+      + (ini ? '<p class="small muted">{{home.dm.foes.initHelp}}</p>' : '')
       + (list.length ? '<p class="small muted">' + '{{plain:home.dm.round n=' + T.round + '}}' + '</p><ol class="dmturnl">' + list.map((x, i) => '<li class="' + (i === cur ? 'on' : '') + (x.pc ? '' : ' npc') + (x.lair ? ' lair' : '') + '"'
           + (i === cur ? ' aria-current="true"' : '') + '><span class="dmtn">' + esc(x.name) + (x.down ? ' <span class="small muted">{{home.dm.foes.down}}</span>' : '') + '</span>' + (x.pc && !x.hid ? initCell(x) : '<b class="dmtt">' + (x.hid ? '<span class="dmthid" title="{{attr:home.dm.hiddenNum}}" aria-label="{{attr:home.dm.hiddenNum}}">🙈</span> ' : '') + x.t + '</b>') + '</li>').join('') + '</ol>'
         : '<p class="muted">{{home.dm.turnsEmpty}}</p>')
       + initCallOut(list)
       + (T.on || st.refused ? '<p class="small muted dmturnsays" role="status">' + (st.refused ? '{{home.dm.turnsFailed}}' : st.unsent ? '{{home.dm.turnsNotSent}}' : '{{home.dm.turnsShared}}') + '</p>' : '')
       + (st.ask && st.ask.k === 'fight' ? '<div class="dmask" role="group" aria-labelledby="dmaskf"><p class="small" id="dmaskf">{{home.dm.newFightSure}}</p><div class="row saverow"><button type="button" class="btn" id="dmaskno">{{home.dm.cancel}}</button><button type="button" class="btn danger solid" id="dmfightyes">{{home.dm.newFight}}</button></div></div>' : '')
-      + '<div class="row saverow"><button type="button" class="btn" id="dmfight">{{home.dm.newFight}}</button>'
-      + (T.on ? '<button type="button" class="btn" id="dmend">{{home.dm.endFight}}</button>' : '')
-      + (list.length ? '<button type="button" class="btn primary" id="dmnext">{{home.dm.nextTurn}}</button>' : '') + '</div></section>';
+      + (T.on || list.length ? '<div class="row saverow">' + (T.on ? '<button type="button" class="btn" id="dmend">{{home.dm.endFight}}</button>' : '')
+        + (list.length ? '<button type="button" class="btn primary" id="dmnext">{{home.dm.nextTurn}}</button>' : '') + '</div>' : '') + '</section>';
   }
   // Party sheets: one link per sheet (its name, then race and classes), in a new tab so the DM screen stays open
   function partyCard(){
@@ -704,7 +707,7 @@
       + (list.length ? '<p class="small muted">' + '{{plain:home.dm.round n=' + T.round + '}}' + '</p><ol class="dmturnl">' + list.map((x, i) => '<li class="' + (i === cur ? 'on' : '') + (x.pc ? '' : ' npc') + (x.lair ? ' lair' : '') + '"'
           + (i === cur ? ' aria-current="true"' : '') + '><span class="dmtn">' + esc(x.name) + (x.down ? ' <span class="small muted">{{home.dm.foes.down}}</span>' : '') + '</span><b class="dmtt">' + (x.hid ? '<span class="dmthid" title="{{attr:home.dm.hiddenNum}}" aria-label="{{attr:home.dm.hiddenNum}}">🙈</span> ' : '') + x.t + '</b></li>').join('') + '</ol>'
           + '<div class="row saverow"><button type="button" class="btn primary" id="dmonext">{{home.dm.nextTurn}}</button></div>'
-        : '<p class="muted">{{home.dm.ovInitEmpty}}</p>') + '</section>';
+        : (n => n ? '<p class="muted">' + (n === 1 ? '{{home.dm.ovFoesReady1}}' : '{{plain:home.dm.ovFoesReady n=' + n + '}}') + '</p>' : '<p class="muted">{{home.dm.ovInitEmpty}}</p>')(foes.ready())) + '</section>';
   }
   function ovRollsCard(){
     const list = merged().slice(0, 3);
@@ -730,7 +733,8 @@
   const panel = k => '<div class="dmpanel" role="tabpanel" id="dmp-' + k + '" aria-labelledby="dmt-' + k + '" data-dmpanel="' + k + '"' + (st.tab === k ? '' : ' hidden') + '>' + panelBody(k) + '</div>';
   const diceSheet = () => diceOver() ? '<div class="dmsheetbg" id="dmsheetbg"></div><div class="dmsheet" id="dmsheet" role="dialog" aria-modal="true" aria-label="{{attr:home.dm.yourDice}}">'
     + '<div class="row dmsheetbar"><button type="button" class="btn small" id="dmdiceclose">{{home.dm.closeDice}}</button></div>' + trayCard() + '</div>' : '';
-  const fab = () => '<button type="button" class="dmfab" id="dmfab" aria-haspopup="dialog" aria-label="{{attr:home.dm.yourDice}}"' + (diceOver() ? ' hidden' : '') + '><span aria-hidden="true">🎲</span></button>';
+  // (on its dock along a phone's bottom edge, #867: dm.css)
+  const fab = () => '<div class="dmdock"' + (diceOver() ? ' hidden' : '') + '><button type="button" class="dmfab" id="dmfab" aria-haspopup="dialog" aria-label="{{attr:home.dm.yourDice}}"' + (diceOver() ? ' hidden' : '') + '><span aria-hidden="true">🎲</span></button></div>';
   function paint(){
     if (st.offline) { box.innerHTML = '<section class="card"><p>{{home.dm.offline}}</p><div class="row saverow"><button type="button" class="btn primary" id="dmretry">{{home.dm.retry}}</button></div></section>'; return; }
     const tabs = !!(st.cur && !st.adding);
