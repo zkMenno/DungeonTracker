@@ -265,14 +265,14 @@ if ('serviceWorker' in navigator) {
   }).catch(() => {});
 }
 // ── Staging bar ────────────────────────────────────────────────────────────────────────────────────────────
-// On staging.dungeontracker.com (the test copy), a bar at the very top of every page, so it's never mistaken for
-// live. It lines up with the page header's content (same left and right edges as the logo row), measured from the
-// header itself because the home page and the sheets have different widths; re-measured when the window resizes.
+// On staging.dungeontracker.com (the test copy), a sticky bar at the top of every page, so it's never mistaken for
+// live even while scrolled. It lines up with the page header's content (same left and right edges as the logo row),
+// measured from the header itself because the home page and the sheets have different widths; re-measured on resize.
 if (/^staging\./.test(location.hostname)) addEventListener('DOMContentLoaded', () => {
   const b = document.createElement('div'); b.className = 'stagebar'; b.setAttribute('role', 'note');
   b.innerHTML = '<b style="flex:none">{{common.staging.staging}}</b><span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{common.staging.testCopyDataMay}}</span>';
   b.style.cssText = 'display:flex;gap:10px;align-items:baseline;box-sizing:border-box;margin-top:10px;padding:8px 14px;border-radius:12px;'
-    + 'background:#c2410c;color:#fff;font:500 14px/1.4 system-ui,sans-serif;position:relative;z-index:30';
+    + 'background:#c2410c;color:#fff;font:500 14px/1.4 system-ui,sans-serif;position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:35;box-shadow:0 4px 14px rgba(0,0,0,.35)';
   document.body.insertBefore(b, document.body.firstChild);
   // line the bar up with the header's content box
   const fit = () => {
