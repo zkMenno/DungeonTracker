@@ -24,7 +24,12 @@ const B = watch.B, MAIL = watch.MAIL;
   await p.goto(B + '/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'First-pass-123'); await p.evaluate(watch.makeAccount); await p.click('#pwgo');
   // a problem adding shows right under the Add button (not a pop-up at the bottom): a link that isn't one, then a
   // character D&D Beyond doesn't give (no saved answer for 900000099); the next try clears it
-  await p.waitForSelector('#add'); await p.fill('#add input[name=url]', 'not a link'); await p.click('#add button.primary');
+  await p.waitForSelector('#add');
+  // #869 (UX audit A1): a brand-new account's first screen at 390 shows the DM's way in, without scrolling (it sat
+  // ~1,150 px down, under the whole how-to)
+  ok('new account, 390: "Running the game instead? Open the DM Tools" on the first screen', await p.evaluate(() => { const a = document.querySelector('a[href="/dm"]'), r = a && a.getBoundingClientRect();
+    return !!r && r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && /Running the game/.test(a.parentElement.textContent); }));
+  await p.fill('#add input[name=url]', 'not a link'); await p.click('#add button.primary');
   const under = () => p.evaluate(() => { const e = document.querySelector('#adderr'), b = document.querySelector('#add button.primary');
     return !!e && e.previousElementSibling === b && !!e.textContent.trim() && !document.querySelector('#msg').textContent && getComputedStyle(e).borderLeftWidth === getComputedStyle(e).borderTopWidth; });
   ok('a wrong link: the message sits under the Add button, same edge all round, no pop-up', await under());
@@ -34,7 +39,9 @@ const B = watch.B, MAIL = watch.MAIL;
   if (process.env.OUT) await p.screenshot({ path: require('path').join(process.env.OUT, 'onboarding-add-error-390.png') });
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000001'); await p.click('#add button'); await watch.onboard(p);
   ok('…and gone once a character is added', !(await p.$('#adderr')));
-  await p.waitForSelector('#vitals'); await p.goto(B + '/'); await p.click('[data-hometab=account]'); await p.waitForSelector('#secem');
+  await p.waitForSelector('#vitals'); await p.goto(B + '/'); await p.waitForSelector('[data-hometab=account]');
+  ok('…an account with a character never sees that first step (nothing changes on its home)', !(await p.$('.onbdm')) && !(await p.$('#add.onb')));
+  await p.click('[data-hometab=account]'); await p.waitForSelector('#secem');
   // linked outside logins (security audit 1 Nov): none at first; one attached (here by the superuser, as if from a
   // Google sign-in) shows with Remove, and Remove takes it off for good
   await p.waitForFunction(() => /None linked/.test((document.querySelector('#seclinktxt') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
