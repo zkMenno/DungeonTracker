@@ -89,6 +89,11 @@ const SPACING = ([sel, attr]) => new Promise(async done => {
   // offline: a units tap says it couldn't save and its buttons come back (guard: passes before #874 too)
   await ctx.setOffline(true); await p.click('#unitscard [data-units=imperial]');
   ok('#874 offline, Units says it couldn\'t save and its buttons come back', await watch.until(p, () => /save/i.test(document.querySelector('#unitsmsg').textContent) && [...document.querySelectorAll('#unitscard [data-units]')].every(b => !b.disabled)));
+  await p.fill('#uname [name=u]', 'offline_name'); await p.press('#uname [name=u]', 'Enter');
+  ok('#874 offline, a username save says why and keeps what was typed', await watch.until(p, () => !!document.querySelector('#msg').textContent.trim()) && await p.inputValue('#uname [name=u]') === 'offline_name');
+  await p.click('#modecard [data-tmode=dark]');
+  ok('#874 offline, light or dark still works', await p.evaluate(() => document.documentElement.dataset.theme === 'dark'));
+  await p.click('#modecard [data-tmode=auto]'); await p.fill('#uname [name=u]', await p.evaluate(() => pb.authStore.record.username));
   await ctx.setOffline(false);
   await p.click('[data-hometab=chars]');
   const nudge = await p.evaluate(() => { const n = document.querySelector('.htab[data-tab=chars] .addcard .unnudge'); return n && n.textContent; });

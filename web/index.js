@@ -554,8 +554,9 @@ const unNudge = me => `<p class="small muted unnudge">{{home.settings.unameNudge
 // Light or dark on this device (Auto follows the device), in the Settings card; only where the look helper loaded
 const modeRow = () => { const K = window.Skin; if (!K) return '';
   const ML = { auto: '{{home.settings.auto}}', light: '{{home.settings.light}}', dark: '{{home.settings.dark}}' };
+  let cur = 'auto'; try { cur = localStorage.getItem('dt-mode') || 'auto'; } catch (_) {}   // what this device chose (not the page's default dark)
   return `<div class="setrow" id="modecard"><h3 class="seth" id="modelbl">{{home.settings.lightOrDark}}</h3><p class="small muted">{{home.settings.lightWhat}}</p>
-    <div class="pwseg modeseg" role="group" aria-labelledby="modelbl">${Object.entries(ML).map(([m, t]) => `<button type="button" data-tmode="${m}" aria-pressed="${m === K.mode()}">${t}</button>`).join('')}</div></div>`; };
+    <div class="pwseg modeseg" role="group" aria-labelledby="modelbl">${Object.entries(ML).map(([m, t]) => `<button type="button" data-tmode="${m}" aria-pressed="${m === cur}">${t}</button>`).join('')}</div></div>`; };
 function bindMode() {
   document.querySelectorAll('#modecard [data-tmode]').forEach(b => b.onclick = () => { window.Skin.set(null, b.dataset.tmode);
     document.querySelectorAll('#modecard [data-tmode]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });

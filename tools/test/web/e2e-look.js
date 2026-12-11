@@ -109,6 +109,16 @@ const sent = () => p.waitForFunction(() => !window.unsentChanges().count, null, 
   ok('a second character starts from the last played one\'s look: A\'s gothic dark, from the first paint, no "Pick a theme" again',
     !(await p.$('.lookask')) && await p.evaluate(() => document.documentElement.dataset.skin === 'gothic' && document.documentElement.dataset.theme === 'dark' && DICE_LOOK === 'gothic'));
   ok('…and A\'s dice set', await p.evaluate(k => ui.dice === k, diceA));
+  // #874: Settings → Light earlier set only this device's choice; the account's own dark still wins on own sheets
+  ok('Settings\' light (this device) doesn\'t override the account\'s dark on own sheets (#874)', await p.evaluate(() => localStorage.getItem('dt-mode') === 'light' && document.documentElement.dataset.theme === 'dark' && JSON.parse(localStorage.getItem('dt-prefs')).p.theme === 'dark'));
+  { // a second device on the same account: the account's dark follows, this device's light doesn't
+    const ctx2 = await b.newContext({ viewport: { width: 390, height: 844 } }), q = await ctx2.newPage(); q.setDefaultTimeout(20000);
+    await q.goto(B + '/#signin'); await q.fill('input[name=email]', email); await q.evaluate(() => { document.querySelector('.pwbox').open = true; });
+    await q.fill('input[name=password]', 'Passw0rd-look'); await q.click('#pwgo'); await q.waitForSelector('.hometabs');
+    ok('a second device: its home keeps its own light or dark (#874: Settings is per device)', await q.evaluate(() => !localStorage.getItem('dt-mode') && document.documentElement.dataset.theme !== 'light'));
+    await q.goto(B + sheetA); await q.waitForSelector('#vitals'); await q.waitForFunction(() => typeof PREF_READY !== 'undefined' && PREF_READY);
+    ok('…and its own sheet wears the account\'s dark', await q.evaluate(() => document.documentElement.dataset.theme === 'dark'));
+    await ctx2.close(); }
   await p.evaluate(() => window.Skin.set(window.Skin.skin(), 'light'));
   ok('light picked on B goes to the account', await p.evaluate(() => document.documentElement.dataset.theme === 'light' && JSON.parse(localStorage.getItem('dt-prefs')).p.theme === 'light'));
   await sent(); await p.goto(B + sheetA); await p.waitForSelector('#vitals');

@@ -1035,20 +1035,12 @@ body > header.top{z-index:3}   /* the open menu lies over the page (main is z-in
 .tmhead{display:flex;align-items:center;gap:12px;padding:2px 2px 12px;border-bottom:1px solid var(--line)}
 .tmbox .dst{display:grid;gap:0;min-width:0;flex:1}
 .tmbox .dst span{font-size:var(--read);font-weight:400;color:var(--muted);overflow-wrap:anywhere;text-wrap:balance}
-.tmlbl{margin:2px 2px 0;font-size:var(--read);font-weight:700;color:var(--muted)}
-.tmmode{display:flex;gap:4px}
-.tmmode button{min-height:44px;flex:1;padding:8px 8px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;font-size:.875rem;cursor:pointer;white-space:nowrap}
-@media (hover:hover) and (pointer:fine){
-.tmmode button:hover{border-color:var(--brass)}
-}
-.tmmode button[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--bg)}
-.tmmode [aria-pressed="true"] .ic{--ia:currentColor;--iao:.18}
 .tmlink{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;text-align:left;padding:12px 12px;border-radius:12px;border:1px solid var(--line);
   background:var(--raised);color:var(--ink);font:inherit;cursor:pointer;transition:border-color var(--t-fade) var(--ease),background-color var(--t-fade) var(--ease)}
 @media (hover:hover) and (pointer:fine){
 .tmlink:hover{border-color:var(--sea)}
 }
-.tmlink:focus-visible,.tmmode button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.tmlink:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 /* ── Sign-in: the password part (Roll in / new password toggle, the error box) ─────────────────────────── */
 .pwseg{display:flex;gap:4px;margin:0 0 4px}
 .pwseg button{flex:1;text-wrap:balance;padding:8px 12px;min-height:44px;transition:transform var(--t-press) var(--ease-out);border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;font-size:1rem;cursor:pointer}
@@ -1056,7 +1048,7 @@ body > header.top{z-index:3}   /* the open menu lies over the page (main is z-in
 .pwseg button:hover{border-color:var(--brass)}
 }
 /* press states for the segmented choices (Light or dark, Units) and a character's ⋯ (#368) */
-.pwseg button:active,.tmmode button:active,.chmore summary:active{transform:scale(.97)}
+.pwseg button:active,.chmore summary:active{transform:scale(.97)}
 .pwseg button[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--bg)}
 .pwerr{margin:12px 0 0;padding:12px 16px;border-radius:12px;border:1px solid color-mix(in srgb,var(--hp) 55%,transparent);
   background:color-mix(in srgb,var(--hp) 12%,var(--surface));color:var(--ink);font-size:1rem;line-height:1.45}
