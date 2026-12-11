@@ -221,14 +221,15 @@ function sndHit(o, t, mat, s, p){
   if (s > .5 && sndRnd() < .4) one(.02 + sndRnd() * .02, s * .12);
 }
 // The dice tumbling: n dice (at most 4 heard). 'auto': as the automatic throw (§6 dice3d) moves them, each die comes
-// down three times, the last as it lands at ~1.2 s (the dice start ~110 ms apart; the sound keeps them closer, so it
-// stays under 1.5 s), tumbling over an edge or two (quiet ticks) after the first two bounces; 'flat': the 2D dice (§5
+// down three times, the last as it lands at ~1.2 s (the dice start ~110 ms apart; the sound keeps them closer, and 3 or 4
+// dice settle 50 or 100 ms sooner, so it stays under 1.5 s: four rang up to 1.56 s on the wettest rooms, 1.42 s since
+// in 100 renders, #791), tumbling over an edge or two (quiet ticks) after the first two bounces; 'flat': the 2D dice (§5
 // diceFx) land once each at ~0.5 s; 'now': no animation, at once.
 function sndClatter(o, p, t, n, mode){
   const m = Math.min(n, 4), q = 1 / Math.sqrt(m * .6 + .4), R = sndRnd;
   for (let i = 0; i < m; i++) {
     if (mode === 'flat' || mode === 'now') { const at = t + (mode === 'flat' ? .5 + i * .07 : i * .05); sndHit(o, at, p.mat, .85 * q, p); sndHit(o, at + .05 + R() * .03, p.mat, .3 * q, p); continue; }
-    const base = t + i * .035 + .03, dur = 1.18 * (.97 + R() * .06);
+    const base = t + i * .035 + .03, dur = (1.18 - .05 * Math.max(0, m - 2)) * (.97 + R() * .06);
     [[.253, .9], [.603, .5], [1, .3]].forEach(([f, s], k) => { const at = base + dur * f; sndHit(o, at, p.mat, s * q, p);
       if (k < 2) for (let j = 0, x = at; j < 2 + (R() < .5); j++) { x += .045 + R() * .05; sndHit(o, x, p.mat, s * q * (.18 + R() * .12), p); } });
   }

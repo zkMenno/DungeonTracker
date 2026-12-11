@@ -85,14 +85,20 @@ for (const [pack, data, out] of BUILT) fs.writeFileSync(path.join(DIST, out), sh
 // data in its #trial-brute-data script and the character's name as the title (same pack, so same storage prefix).
 const FIXTURES = path.join(__dirname, 'fixtures', 'sheets');
 // edit(data), optional: changes the character first (a test's own variant: then pass as: a name for the file).
+// as alone: an unchanged copy of the test's own, for a test that rewrites its data (a sync): before 10 Dec as needed an
+// edit, so those copies were all fixture-<name>.html, which every test process writes afresh when it loads this file,
+// and a page reloaded across that got the original sync time: a fresh tracker (#823: HP one off).
+// Written whole (a temp file, then renamed), so a page loading it while another process writes it never gets half a file.
 function fixtureSheet(name, edit, as) {
   let data = fs.readFileSync(path.join(FIXTURES, name + '.json'), 'utf8').trim();
   if (edit) { const d = JSON.parse(data); edit(d); data = JSON.stringify(d); name = as || name + '-edited'; }
+  else if (as) name = as;
   const title = JSON.parse(data).name;
   const src = fs.readFileSync(path.join(DIST, 'trial-brute.html'), 'utf8'), re = /(<script id="trial-brute-data" type="application\/json">)[\s\S]*?(<\/script>)/;
   if (!re.test(src)) throw new Error('fixtureSheet: no #trial-brute-data script in ' + path.join(DIST, 'trial-brute.html'));
   const f = path.join(OUT, 'fixture-' + name + '.html');
-  fs.writeFileSync(f, src.replace(re, (m, a, b) => a + data + b).replace(/<title>[^<]*<\/title>/, () => '<title>' + title + '</title>'));
+  fs.writeFileSync(f + '.' + process.pid, src.replace(re, (m, a, b) => a + data + b).replace(/<title>[^<]*<\/title>/, () => '<title>' + title + '</title>'));
+  fs.renameSync(f + '.' + process.pid, f);
   return f;
 }
 // The test names for the sheets: built ones (the output names in tools/build.js) and fixture sheets (absolute paths).
