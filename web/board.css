@@ -137,13 +137,19 @@ body.mode-grid .bgrid{background-color:var(--brass)}
 .bconn:not([hidden]) + .bfs{margin-left:0}
 .btitle{min-width:0;background:color-mix(in srgb,var(--surface) 88%,transparent);border-radius:12px;padding:4px 12px;box-shadow:0 0 0 1px var(--line)}
 .btitle h1{font-family:var(--f-display,inherit);font-size:1.125rem;overflow-wrap:anywhere;line-height:1.25}
-/* phones: a long table name keeps to two lines, so the title card never covers the "no map yet" note under it; the
-   whole name is its title (web/board.js) and on the DM screen (#368) */
-@media (max-width:640px){ .btitle h1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden} }
+/* phones (#861, the #857 audit: at 320 the name stood one letter per line, in a fight the card grew over "← Home" and
+   the rail): ← Home and Undo, Redo, Full screen keep the first row; the title card gets its own row under them, right
+   of the rail, each line cut short on one line. The whole name is its title (web/board.js) and on the DM screen (#368). */
 .btitle p{margin:0}
+@media (max-width:640px){
+  .btitle{position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:calc(env(safe-area-inset-left) + 92px);right:calc(env(safe-area-inset-right) + 12px);width:fit-content;max-width:calc(100vw - 104px);box-sizing:border-box}
+  .btitle h1,.btitle p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .btitle h1{font-size:1rem}
+}
 .bconn{margin-left:auto;background:#7A4B00;color:#FFF6E6;border-radius:999px;padding:6px 14px;font-weight:700;font-size:.875rem;flex:none}
 .blocknote{position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:50%;transform:translateX(-50%);margin:0;background:var(--surface);border-radius:999px;padding:6px 14px;
   box-shadow:0 0 0 1px var(--line);z-index:9;font-size:.875rem;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center}
+@media (max-width:640px){ .blocknote{top:calc(env(safe-area-inset-top) + 140px);left:calc(env(safe-area-inset-left) + 92px);right:12px;transform:none;border-radius:12px} }   /* under the title row (#861) */
 
 /* ── Left rail (#538, web/board-bar.js): one button per group (View, Mark, Build the map, Table) down the left, under
    the top bar; a group's tools open in a flyout beside it. Laptop: icon and a short label; phone: icon only (the label
@@ -204,7 +210,7 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
    top bar, clear of the middle where your own token is when the board follows you */
 .bempty button{pointer-events:auto}
 .bempty p{margin:0 0 8px}.bempty p:last-child{margin:0}
-@media (max-width:640px){ .bempty{top:calc(env(safe-area-inset-top) + 76px);transform:translateX(-50%);padding:10px 16px} }
+@media (max-width:640px){ .bempty{top:calc(env(safe-area-inset-top) + 140px);left:calc(env(safe-area-inset-left) + 92px);right:12px;transform:none;padding:10px 16px} }   /* under the title row (#861) */
 .btray{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:6px;align-items:center;padding:6px 8px;max-width:calc(100vw - 16px);box-sizing:border-box;
   overflow-x:auto;overscroll-behavior:contain;background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:16px;box-shadow:0 0 0 1px var(--line);z-index:9;pointer-events:none}   /* its gaps and label let a tap through to the map (e2e-boardfront: a cover under it) */
 .btray > *{pointer-events:auto}
@@ -400,6 +406,17 @@ body.drawing .bstage{cursor:crosshair}
 
 /* #346: the "Your turn!" / "You're next" banner (web/board.js turnAlert), the same as the sheet's (src/app.css) */
 /*@include src/turnalert.css*/
+/* #861: on a phone it takes the title card's row (it says the same), so ← Home, Undo and Full screen stay free; wider, the
+   centred banner already falls between them */
+@media (max-width:640px){
+  .turnalert{top:calc(env(safe-area-inset-top) + 60px);left:calc(env(safe-area-inset-left) + 92px);right:calc(env(safe-area-inset-right) + 12px);transform:none;min-width:0;max-width:none}
+  .turnalert.pre{transform:translateY(-8px)}
+}
+@media (max-width:640px) and (prefers-reduced-motion:reduce){ .turnalert,.turnalert.pre{transform:none} }
+/* #861 (M6): the rail steps back behind a bottom sheet (a token's, the menu's, a phone's panel) instead of covering its
+   name and HP; the part above the sheet still works (the menu's sheet already sits above it) */
+body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar{z-index:24}
+@media (max-width:640px){ body:has(.bpanel:not([hidden])) .bbar{z-index:24} }
 .bptms{margin-top:8px}
 .bptm{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
 .bptm .bstep{display:flex;align-items:center;gap:6px}

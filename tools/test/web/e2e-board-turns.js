@@ -41,7 +41,7 @@ const B = watch.B;
   const h = await player('bt2' + t + '@example.test', 'https://www.dndbeyond.com/characters/900000001', { width: 1280, height: 800 });       // Corwin, laptop
   const d = await make('btd' + t + '@example.test', { width: 1280, height: 800 });
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
-  await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Fight night'); await d.click('#dmmakego');
+  await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Fight night at Thornwall Keep'); await d.click('#dmmakego');   // a long name: #861's one-line check
   await d.waitForSelector('#dmturns', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat');
   const code = await d.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
   for (const p of [a, h]) {
@@ -79,6 +79,9 @@ const B = watch.B;
   // a square's centre on a page's screen (the board's own geometry and view)
   const tapSq = async (p, x, y) => { const s = await p.evaluate(([x, y]) => { const w = BOARD.geom.sqToWorld(x + 0.5, y + 0.5), v = BOARD.view.get(); return { x: w.x * v.z + v.x, y: w.y * v.z + v.y }; }, [x, y]);
     await p.mouse.click(s.x, s.y); };
+  // #861: which of `others` the box of `sel` overlaps on a page (none shown: skipped)
+  const overlaps = (p, sel, others) => p.evaluate(([sel, others]) => { const box = s => { const e = document.querySelector(s); if (!e || e.hidden) return null; const q = e.getBoundingClientRect(); return q.width ? q : null; };
+    const A = box(sel); if (!A) return ['(no ' + sel + ')']; return others.filter(s => { const o = box(s); return o && A.left < o.right && o.left < A.right && A.top < o.bottom && o.top < A.bottom; }); }, [sel, others]);
   // a drag of a token to a square: past the drawn reach a move takes a drag (a tap there is never a move).
   // The press starts on the token as drawn on screen (#434): its own box once nothing on it or the world is sliding
   // (.slide, .glide: a late board update or the follow view can still be moving it), not where the state says it
@@ -227,6 +230,13 @@ const B = watch.B;
   await h.emulateMedia({ reducedMotion: 'reduce' });
   for (const p of [a, h]) await p.evaluate(() => { __add.length = 0; __anim.length = 0; });
   turns = turnsAt(0); await call(d, '/api/tables/turns', { table: tid, turns });
+  // #861: "Your turn!" on Pip's phone (390) leaves ← Home, Undo and Full screen free; the title card stays off them and the rail
+  await a.waitForSelector('#turnalert', { timeout: 5000 }).catch(() => {});
+  { const o = await overlaps(a, '#turnalert', ['.bback', '#bundo', '.bfs', '#bbar']);
+    ok('#861: "Your turn!" on Pip\'s phone covers none of ← Home, Undo, Full screen or the rail', !o.length, o); }
+  { const o = await overlaps(a, '.btitle', ['.bback', '#bundo', '#bredo', '.bfs', '#bbar']);
+    ok('…and the title card with the turn line ("Your move") covers none of them either (390, in a fight)', !o.length && await a.isVisible('#bmove'), o); }
+  await a.click('#turnalert .x').catch(() => {});
   const f3 = JSON.parse(JSON.stringify(fight)); f3.copies[0].hp = 7;
   const fr2 = await call(d, '/api/foes/fight?table=' + tid); await call(d, '/api/foes/fight', { table: tid, fight: f3, v: fr2.j && fr2.j.v });
   await h.waitForFunction(() => !document.querySelector('.btok[data-id="gobc1"]').classList.contains('down'), null, { timeout: 4000 }).catch(() => {});
@@ -246,6 +256,23 @@ const B = watch.B;
   await d.keyboard.press('0'); await tapSq(d, 12, 9);
   await d.waitForFunction(id => BOARD.state().tokens.find(t => t.id === id).x === 12, a.cid, { timeout: 5000 }).catch(() => {}); await onServer(a.cid, 'x', 12);
   ok('the DM taps a square past Pip\'s speed: no question, Pip goes there', await d.isHidden('#bask') && (await at(a.cid)).x === 12);
+
+  // ── #861 (M5, M6): the phone's top bar at 320 × 568 and the rail behind a token's sheet (320, and 844 × 390) ──
+  await a.setViewportSize({ width: 320, height: 568 }); await a.keyboard.press('0');
+  { const n = await a.$eval('#bname', e => ({ h: e.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(e).lineHeight), w: e.getBoundingClientRect().width, cut: e.scrollWidth > e.clientWidth }));
+    ok('#861: at 320 the long table name stays on one line, cut short (not one letter per line)', n.h < n.lh * 1.5 && n.w > 120 && n.cut, n); }
+  { const o = await overlaps(a, '.btitle', ['.bback', '#bundo', '#bredo', '.bfs', '#bbar']);
+    ok('…and its card covers none of ← Home, Undo, Redo, Full screen or the rail', !o.length, o); }
+  const railOverSheet = async () => { await a.waitForFunction(() => getComputedStyle(document.querySelector('#bpop')).opacity === '1' && !document.getAnimations().some(x => x.playState === 'running'), null, { timeout: 3000 }).catch(() => {});
+    return a.evaluate(() => { const r = document.querySelector('#bpop').getBoundingClientRect(), e = document.elementFromPoint(r.left + 30, r.top + 40); return e && e.closest('#bbar') ? 'the rail' : e && e.closest('#bpop') ? '' : String(e && e.className); }); };
+  for (const [w, h2] of [[320, 568], [844, 390]]) {
+    await a.setViewportSize({ width: w, height: h2 }); await a.keyboard.press('0');
+    const pt = await a.$eval('.btok[data-id="' + a.cid + '"]', e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await a.mouse.click(pt.x, pt.y); await a.waitForSelector('#bpop.sheet:not([hidden])');
+    const top = await railOverSheet();
+    ok('#861: ' + w + ' × ' + h2 + ': Pip\'s sheet open, its name and HP are on top (the rail steps back)', top === '', top);
+    await a.click('#bpop [data-act="closepop"]'); await a.waitForSelector('#bpop', { state: 'hidden' }).catch(() => {});
+  }
 
   // ── Screenshots: the reach on laptop and phone, light and dark ──
   turns = turnsAt(1); await call(d, '/api/tables/turns', { table: tid, turns });
