@@ -113,8 +113,8 @@
     "bookText": "Over 380 SRD monsters, stat blocks included. Filter by name or challenge rating and send them into the fight.",
     "enemiesTitle": "Enemies, alone or grouped",
     "enemiesText": "Build a goblin pack in a few taps. Each one keeps its own hit points, and the pack rolls initiative together.",
-    "mapTitle": "Map mode",
-    "mapText": "One battle map for the whole table, live on every phone and the tablet in the middle. Tokens, fog and turns included. Map mode is in public alpha.",
+    "mapTitle": "Map Mode (VTT)",
+    "mapText": "One battle map for the whole table, live on every phone and the tablet in the middle. Tokens, fog and turns included. Map Mode is in public alpha.",
     "note": "<a href=\"/help#dm\" target=\"_blank\" rel=\"noopener\">Learn more about the DM Tools →</a>",
     "mapAlt": "A painted battle map with a ruined castle and miniatures on a table, the same map on a tablet and a phone",
     "bookAlt": "An open monster book with drawings of an owlbear and a giant spider",
@@ -124,7 +124,7 @@
     "title": "How it works",
     "videoLabel": "A halfling warlock takes 5 damage, then casts Eldritch Blast: a 3D d20 hits and the force damage shows",
     "step1Title": "Make your character public",
-    "step1a": "Open your character on D&D Beyond",
+    "step1a": "Open your character on <a href=\"https://www.dndbeyond.com/characters\" target=\"_blank\" rel=\"noopener\">D&D Beyond</a>",
     "step1b": "Go to <b>Manage</b> → <b>Character Settings</b> → <b>Character Privacy</b>",
     "step1c": "Pick <b>Public</b>",
     "step1Text": "Your character can now be added to Dungeon Tracker (read-only).",
@@ -137,7 +137,7 @@
     "ctaNote": "It only takes a minute."
   },
   "tagline": {
-    "text": "Every bonus added up. Every rule one tap away. More time to get back at the DM."
+    "text": "Every bonus added up. Every rule one tap away. Better prepared to plot against the DM."
   },
   "faq": {
     "title": "Questions players ask",

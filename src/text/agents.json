@@ -35,7 +35,7 @@
     "li4": "Roll 3D dice that the rest of your table sees on their own screens.",
     "li5": "Share your rolls with your party and DM, or roll to the DM only.",
     "li6": "Run the game from the DM screen: the party’s HP, AC and concentration live, the turn order, the players’ rolls, the official SRD monsters, and dice behind the screen.",
-    "li7": "Play on a battle map in map mode, made for a tablet in the middle of the table: tokens, a square or hex grid, fog, walls and light.",
+    "li7": "Play on a battle map in Map Mode, made for a tablet in the middle of the table: tokens, a square or hex grid, fog, walls and light.",
     "li8": "Keep playing offline on a sheet you have opened on that device before; changes are saved when you’re back online.",
     "li9": "Use both rule sets, 2024 and 2014, even on a multiclass character that mixes them."
   },
@@ -51,7 +51,7 @@
     "h": "Compared with",
     "li1": "The official D&D Beyond app: it builds characters and holds your books; Dungeon Tracker is a quicker play sheet for the table, with a live party view for the DM.",
     "li2": "Paper: no maths and nothing to rub out, and every rule is a tap away.",
-    "li3": "Roll20 and Foundry: built for playing online; Dungeon Tracker is built for the room, with a simple map mode for a tablet on the table.",
+    "li3": "Roll20 and Foundry: built for playing online; Dungeon Tracker is built for the room, with a simple Map Mode for a tablet on the table.",
     "li4": "Browser extensions such as Beyond20: they send D&D Beyond rolls to a virtual tabletop on a computer; Dungeon Tracker is the phone in your hand at the table, with nothing to install."
   },
   "price": {
@@ -105,7 +105,7 @@
     "onlineQ": "Is it for online play, like Roll20 or Foundry?",
     "onlineA": "No, it’s built for playing in the same room. Rolls are shared live, so a group can use it over a voice call, but there is no video or chat.",
     "mapQ": "Is there a battle map?",
-    "mapA": "Yes: map mode, a simple battle map for a tablet or laptop in the middle of the table, live on every player’s phone. The DM uploads a map picture, sets the grid and drops in tokens, fog, walls and light.",
+    "mapA": "Yes: Map Mode, a simple battle map for a tablet or laptop in the middle of the table, live on every player’s phone. The DM uploads a map picture, sets the grid and drops in tokens, fog, walls and light.",
     "levelQ": "Can I level up in Dungeon Tracker?",
     "levelA": "No: level up on D&D Beyond, then open your sheet’s menu in Dungeon Tracker and pull the changes over with one tap.",
     "systemQ": "Does it work for Pathfinder or other games?",
