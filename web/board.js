@@ -2094,9 +2094,10 @@
         + (t.k === 'c' ? '<p class="small muted">{{board.name.sheetHint}}</p>' : '')
         + '<div class="bprow"><button type="button" class="btn" data-act="namecancel">{{board.name.cancel}}</button><button type="button" class="btn primary" data-act="namesave">{{board.name.save}}</button></div></div>'
       : '';
-    // a redraw while a field here has focus (a token moved by anyone, the fight saved) keeps it, with its cursor: the
-    // name being typed lost focus, so Enter did nothing and a phone's keyboard closed (#617)
-    const fo = document.activeElement, keep = fo && fo.id && p.contains(fo) && fo.matches('input') ? [fo.id, fo.selectionStart, fo.selectionEnd] : null;
+    // a redraw while the name is being typed (a token moved by anyone, the fight saved) keeps its focus and cursor: it
+    // lost focus, so Enter did nothing and a phone's keyboard closed (#617). The name only: the HP box keeping focus
+    // after a tap would hold an iPhone's keyboard open over the board
+    const fo = document.activeElement, keep = fo && fo.id === 'bpname' && p.contains(fo) ? [fo.id, fo.selectionStart, fo.selectionEnd] : null;
     p.innerHTML = '<div class="bphead"><span class="bdot" style="--ring:' + i.ring + '"></span><h2>' + (i.emo ? '<span aria-hidden="true">' + i.emo + '</span> ' : '') + esc(i.name) + '</h2>'
       + (canName && !st.pop.naming ? '<button type="button" class="iconbtn" data-act="rename" aria-label="{{attr:board.name.rename}}">✎</button>' : '')
       + '<button type="button" class="iconbtn" data-act="closepop" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
