@@ -92,7 +92,7 @@ function giftItem(inv, qty) {
 function giftsLeft(rows, nowQty) {
   const now = Math.max(0, Math.floor(+nowQty) || 0), out = {};
   const live = (Array.isArray(rows) ? rows : []).filter(r => r && !(r.ask && r.state !== "accepted"))
-    .sort((a, b) => String(a.created || "").localeCompare(String(b.created || "")) || String(a.id).localeCompare(String(b.id)));
+    .sort(older);
   let applied = 0, given = 0;
   live.forEach(r => {
     const q = Math.max(0, Math.floor(+r.qty) || 0), take = Math.min(q, Math.max(0, (Math.floor(+r.fromBase) || 0) - now - applied));
@@ -130,13 +130,26 @@ function leftOf(app, recs, sheets) {
   });
   return out;
 }
-// open gifts under filter beyond the cap: rows at 0 (hidden) don't count (D15)
-function overCap(app, filter, params, cap) {
-  const recs = app.findRecordsByFilter("item_gifts", filter, "", 0, 0, params);
-  if (recs.length < cap) return false;
-  const left = leftOf(app, recs);
-  return recs.filter(r => r.getBool("ask") || left[r.id] > 0).length >= cap;
+// open gifts under filter at the cap: every pending row counts, also one at 0 (#846: what is left comes from the
+// giver's own count, which the giver can set to 0 and back, so a cap needs a count nobody can lower)
+const overCap = (app, filter, params, cap) => app.findRecordsByFilter("item_gifts", filter, "", cap, 0, params).length >= cap;
+// a sheet the party may read (#844): only party and public. Private, Hidden (#806) and anything unknown count as
+// closed, as the records rules (1765260000_hidden_sharing.js) and board_hooks.js do
+const shared = s => !!s && ["party", "public"].includes(s.getString("visibility"));
+// Decline (maker false: by whoever may accept it) or Take back (maker true: by whoever made it): a pending row only,
+// read, checked and deleted in one transaction (#845), so an Accept landing in between can't be deleted after it
+// counted (the item would exist twice). → true when it went.
+function dropPending(app, id, me, maker) {
+  let ok = false;
+  app.runInTransaction(tx => {
+    let r; try { r = tx.findRecordById("item_gifts", id); } catch (_) { return; }
+    const who = side(tx, r.getString(r.getBool("ask") === maker ? "to" : "from"));
+    if (r.getString("state") !== "pending" || !who || who.getString("owner") !== me) return;
+    tx.delete(r); ok = true;
+  });
+  return ok;
 }
+const hidden = s => !!s && s.getString("visibility") === "hidden";
 
 // Accepting a gift that is partly used up (giftsLeft gives it less than its qty, more than 0): the row keeps only what
 // is left, so the receiver never gets items the giver no longer has. The removal that cut it is then used up: each row
@@ -145,9 +158,44 @@ function overCap(app, filter, params, cap) {
 function shrinkTo(rows, id, nowQty) {
   const now = Math.max(0, Math.floor(+nowQty) || 0), r = (rows || []).find(x => x && x.id === id), left = giftsLeft(rows, now).rows[id];
   if (!r || !(left > 0) || left >= r.qty) return null;
-  const cut = r.qty - left, bases = {};
-  rows.forEach(x => { if (x && x.fromBase > now) bases[x.id] = Math.max(now, x.fromBase - cut); });
-  return { qty: left, bases };
+  return { qty: left, bases: rebase(rows, now, r.qty - left, id) };
+}
+// giftsLeft's order: oldest first, then by id
+const older = (a, b) => String(a.created || "").localeCompare(String(b.created || "")) || String(a.id).localeCompare(String(b.id));
+// the removal one row took (cut) used up: that row and the ones after it in giftsLeft's order count it once less.
+// Older rows never counted it (review of ec47de3: rebasing them too made an older gift worth more than the giver had).
+const rebase = (rows, now, cut, id) => {
+  const me = rows.find(x => x && x.id === id), b = {};
+  rows.forEach(x => { if (x && x.fromBase > now && (x.id === id || older(me, x) < 0)) b[x.id] = Math.max(now, x.fromBase - cut); });
+  return b;
+};
+// A pending gift at 0 (the giver used it up, or recorded it on D&D Beyond) goes, inside tx (#846 review: it counts
+// toward the caps but no sheet shows it, so nobody could take it back or refuse it). The removal it took is used up
+// with it: the other rows' fromBase go down by its qty (as shrinkTo), so the next gift doesn't lose it again.
+// r: the row read in tx; rows: plainRow of every row of its item; nowQty: the giver's count now (0 when it's gone).
+function dropUsedUp(tx, r, rows, nowQty) {
+  const now = Math.max(0, Math.floor(+nowQty) || 0), bases = rebase(rows, now, r.getInt("qty"), r.id);
+  for (const k in bases) { if (k === r.id) continue; const o = tx.findRecordById("item_gifts", k); o.set("fromBase", bases[k]); tx.save(o); }
+  tx.delete(r);
+}
+// The pending gifts (not asks) among recs that are at 0 go, each in its own transaction, read again inside it (an
+// Accept landing first wins). → the ids that went.
+function dropAllUsedUp(app, recs, left) {
+  const gone = {};
+  recs.forEach(r0 => {
+    if (r0.getBool("ask") || r0.getString("state") !== "pending" || left[r0.id] > 0) return;
+    try {
+      app.runInTransaction(tx => {
+        const r = tx.findRecordById("item_gifts", r0.id);
+        if (r.getString("state") !== "pending") return;
+        const sh = sheetOf(tx, r.getString("from")), it = itemOn(sh.data, sh.state, r.getString("src")), now = it ? it.qty : 0;
+        const rows = tx.findRecordsByFilter("item_gifts", "from = {:f} && src = {:s}", "", 0, 0, { f: r.getString("from"), s: r.getString("src") }).map(plainRow);
+        if (giftsLeft(rows, now).rows[r.id] > 0) return;
+        dropUsedUp(tx, r, rows, now); gone[r.id] = true;
+      });
+    } catch (_) {}
+  });
+  return gone;
 }
 
-module.exports = { MAX, checkGive, checkTake, itemOn, giftItem, giftsLeft, shrinkTo, side, sameCampaign, sheetOf, plainRow, leftOf, overCap };
+module.exports = { MAX, checkGive, checkTake, itemOn, giftItem, giftsLeft, shrinkTo, rebase, side, sameCampaign, sheetOf, plainRow, leftOf, overCap, shared, hidden, dropPending, dropUsedUp, dropAllUsedUp };

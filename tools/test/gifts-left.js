@@ -37,8 +37,16 @@ check('2 potions given, 1 drunk on D&D Beyond: accepted as 1, its fromBase follo
   && G.giftsLeft([Object.assign({}, p1, { qty: 1, fromBase: 1 })], 1).left === 0 && G.giftsLeft([Object.assign({}, p1, { qty: 1, fromBase: 1 })], 1).rows.p1 === 1, sk);
 const q1 = { id: 'q1', qty: 2, fromBase: 6, state: 'accepted', created: 'a' }, q2 = { id: 'q2', qty: 3, fromBase: 6, state: 'pending', created: 'b' };
 sk = G.shrinkTo([q1, q2], 'q2', 2);   // 4 removed: q1 at 0, q2 keeps 1
-const after = G.giftsLeft([Object.assign({}, q1, { fromBase: sk.bases.q1 }), Object.assign({}, q2, { qty: sk.qty, fromBase: sk.bases.q2 })], 2);
+const after = G.giftsLeft([Object.assign({}, q1, { fromBase: sk.bases.q1 ?? q1.fromBase }), Object.assign({}, q2, { qty: sk.qty, fromBase: sk.bases.q2 })], 2);
 check('…with an older gift already at 0: the counts stay the same after shrinking (0 and 1, 1 left)', sk.qty === 1 && after.rows.q1 === 0 && after.rows.q2 === 1 && after.left === 1, [sk, after]);
+// the count rose between two gifts (a sync), then fell: removing or shrinking the newer one never raises the older
+// (review of ec47de3: 6 arrows, 5 to Pip; a sync to 10, 2 to Bree; down to 3 → Pip 2, Bree 0; deleting Bree's gave Pip 4)
+const a1 = { id: 'a1', qty: 5, fromBase: 6, state: 'pending', created: 'a' }, b1 = { id: 'b1', qty: 2, fromBase: 10, state: 'pending', created: 'b' };
+const rb = G.rebase([a1, b1], 3, 2, 'b1'), was = G.giftsLeft([a1, b1], 3), now1 = G.giftsLeft([Object.assign({}, a1, { fromBase: rb.a1 ?? a1.fromBase })], 3);
+check('a newer gift at 0 removed: the older gift keeps what it had (2 of 3), nothing worth more than the giver has', was.rows.a1 === 2 && was.rows.b1 === 0 && now1.rows.a1 === 2 && !('a1' in rb), [was, now1, rb]);
+const b2 = Object.assign({}, b1, { qty: 5 });   // 5 of the 5 left at 10 sk = G.shrinkTo([a1, b2], 'b1', 3);
+const aft2 = G.giftsLeft([Object.assign({}, a1, { fromBase: sk.bases.a1 ?? a1.fromBase }), Object.assign({}, b2, { qty: sk.qty, fromBase: sk.bases.b1 })], 3);
+check('…the newer one accepted shrunk: the older still 2, the newer what is left (1), 0 left to give', sk.qty === 1 && aft2.rows.a1 === 2 && aft2.rows.b1 === 1 && aft2.left === 0, [sk, aft2]);
 check('…a whole or an empty gift isn\'t shrunk', G.shrinkTo([p1], 'p1', 2) === null && G.shrinkTo([p1], 'p1', 0) === null);
 
 // ── the engine's copy (tools/build.js shared(): the file inside a function with its own module object) ──
