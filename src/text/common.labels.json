@@ -342,7 +342,7 @@
       "Shown next to the logo, in the footer and in the feedback window. Keep it to one short word."
     ],
     "title": [
-      "Beta badge next to the logo: tooltip"
+      "Beta badge next to the logo: tooltip (the badge opens the feedback window)"
     ],
     "footer": [
       "Footer, every page: the beta line",

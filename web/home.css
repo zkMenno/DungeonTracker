@@ -78,7 +78,17 @@ input,select{font:inherit;padding:12px 12px;border-radius:10px;border:1px solid 
 .claim ol{margin:4px 0;padding-left:24px;display:grid;gap:4px}
 /* the "public beta" badge: a small brass pill (next to the logo, in the footer; the feedback window has its own copy) */
 .betatag{display:inline-block;font-family:var(--f-body,inherit);font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:1;padding:4px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--brass) 70%,transparent);color:color-mix(in srgb,var(--brass) 75%,var(--ink));background:color-mix(in srgb,var(--brass) 10%,transparent);vertical-align:.15em}   /* text a step toward ink: 4.5:1 on its tint over the hero's glow */
-.brand .betatag{margin-left:4px;font-size:.625rem}
+/* the header's Beta badge is its own button beside the logo link: it opens the feedback window (feedback.js,
+   data-feedback; Menno, 11 Dec) */
+.brandrow{display:flex;align-items:center;gap:12px;min-width:0}
+.brandrow .betatag{font-size:.625rem;cursor:pointer;flex:none;transition:background-color var(--t-fade) var(--ease),color var(--t-fade) var(--ease)}
+@media (hover:hover) and (pointer:fine){
+.brandrow .betatag:hover{background:color-mix(in srgb,var(--brass) 22%,transparent);color:var(--ink)}
+}
+.brandrow .betatag{position:relative}
+.brandrow .betatag::after{content:"";position:absolute;inset:-12px -6px}   /* a 44 px tall touch area around the small badge */
+.brandrow .betatag:active{transform:scale(.96)}
+.brandrow .betatag:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 /* footer links are short: never split one over two lines ("Privacy / & Terms") */
 footer.foot a{white-space:nowrap}
 /* button rows: the main action always sits on the right, with the way out (Not now, Cancel) to its left */
@@ -181,7 +191,7 @@ footer.foot a{white-space:nowrap}
 /* 320 px phones: a smaller name and no BETA pill (the footer still says it), so the header fits without sideways
    scrolling (it made the front page 339 px wide) */
 @media (max-width:360px){
-.top .brand{font-size:1.0625rem;gap:6px} .top .brand .betatag{display:none} #who .btn.toplogin{padding:8px 10px}
+.top .brand{font-size:1.0625rem;gap:6px} .top .brandrow .betatag{display:none} #who .btn.toplogin{padding:8px 10px}
 }
 #main .btn{font-size:1rem}
 #main{font-size:var(--read)}
@@ -534,7 +544,7 @@ footer.foot .foot-social a:not(.btn):not([class*="card"]):active{transform:scale
 @media (min-width:640px){
 .foot-band{flex-direction:row;justify-content:space-between;text-align:left;padding:20px 24px;gap:16px 24px}
 .foot-who{align-items:flex-start}
-.foot-social{justify-content:flex-start;margin-left:-12px}
+.foot-social{align-self:stretch;justify-content:center}   /* the icons centred under the Made with line (Menno, 11 Dec) */
 .foot-support{flex-direction:row;gap:12px 16px;text-align:right}
 .foot-why>span{display:inline}
 .foot .btn.coffee{min-width:0}
@@ -585,10 +595,13 @@ footer.foot .foot-social a:not(.btn):not([class*="card"]):active{transform:scale
 .mat{grid-template-columns:1fr;grid-template-areas:"dice" "hint" "btn"}
 }
 /* wide screens: the waiting dice fill the card's right half, centred top to bottom against the whole card (Menno, 10 Dec
-   23:45: pinned to the bottom corner the box looked lopsided); the result card takes the same place (web/landing.css) */
+   23:45: pinned to the bottom corner the box looked lopsided), at least 2/3 of the card's height so the two halves
+   balance (Menno, 11 Dec), the dice in the middle of the extra room; the result card takes the same place and height
+   (web/landing.css) */
 @media (min-width:1000px){
 .dicebox{position:relative}
-.mat{position:absolute;left:calc(50% + 24px);right:36px;top:0;bottom:0;height:fit-content;margin:auto 0;box-sizing:border-box}
+.mat{position:absolute;left:calc(50% + 24px);right:36px;top:0;bottom:0;height:fit-content;min-height:66%;margin:auto 0;box-sizing:border-box;
+  grid-template-rows:1fr auto;padding:20px 20px 20px}
 }
 /* ── How it works: the video beside the steps, step I as a checklist, hover lift ───────────────────────── */
 /* the step boxes lift on hover like the feature cards */
