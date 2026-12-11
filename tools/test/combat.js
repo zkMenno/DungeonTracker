@@ -10,6 +10,9 @@
 // Each part runs at phone (390 px) and desktop (1400 px) width. Dice are random, so checks compare totals with
 // what was rolled rather than fixed numbers.
 const { check, withBrowser, openSheet, wait, still, shot } = require('./lib');
+// after a rider tap: its burst and dice are over (fxBusy, §5) and the card has redrawn and settled. A fixed 1.5 s ran out
+// under load, and the redraw at the dice's end then landed inside the next tap and lost it (#652: Smite 1st)
+const settled = async p => { await p.waitForFunction(() => !fxBusy); await still(p); };
 // Taps a button on the Resources card (#487). Scrolling #res to the top put its buttons under the sheet's sticky
 // header, so Playwright scrolled again with the button at the bottom edge, where the ↕ Sections button (#jumpbtn,
 // drawn a moment after a scroll) came in under the pointer between press and release under load: the tap missed.
@@ -40,13 +43,13 @@ withBrowser(async browser => {
     await attack(p, 'Shortbow', 'adv');
     check(at+'Rogue/Fighter: Sneak Attack and Menacing offered with advantage', JSON.stringify(await riders(p)) === '["sneak","menacing"]', await riders(p));
     const sd0 = await p.evaluate(() => S.sd);
-    await p.click('#dock [data-act="rider"][data-k="sneak"]'); await p.waitForTimeout(1500);
-    await p.click('#dock [data-act="rider"][data-k="menacing"]'); await p.waitForTimeout(1800);
+    await p.click('#dock [data-act="rider"][data-k="sneak"]'); await settled(p);
+    await p.click('#dock [data-act="rider"][data-k="menacing"]'); await settled(p);
     const r = await p.evaluate(() => ({ tot: curDmg(), sum: sum(cur.dmg.wd) + cur.dmg.flat + Object.values(cur.dmg.rid).reduce((t,x) => t + sum(x.vals), 0), n: cur.dmg.rid.sneak.vals.length, sd: S.sd }));
     const crit = await p.evaluate(() => curCrit());
     check(at+'Rogue/Fighter: total adds up, 2d6 sneak (4d6 on a crit), one superiority die spent', r.tot === r.sum && r.n === (crit ? 4 : 2) && r.sd === sd0 + 1, r);
     await shot(p, 'rogue-fighter-damage-'+width);
-    await p.click('#dock [data-act="rider"][data-k="menacing"]'); await p.waitForTimeout(400);
+    await p.click('#dock [data-act="rider"][data-k="menacing"]'); await settled(p);
     check(at+'Rogue/Fighter: removing Menacing gives the die back', await p.evaluate(() => S.sd) === sd0);
     await attack(p, 'Shortbow', 'dis');
     check(at+'Rogue/Fighter: no Sneak Attack with disadvantage', !(await riders(p)).includes('sneak'));
@@ -57,7 +60,7 @@ withBrowser(async browser => {
     await p.click('#dock .atkopt.norm'); await wait(p);
     const hit0 = await p.evaluate(() => ({ hit: curHit(), sd: S.sd, opts: [...document.querySelectorAll('#dock [data-act="rider"][data-kind="hit"]')].map(b => b.dataset.k) }));
     check(at+'Rogue/Fighter: Precision Attack offered on the hit step', hit0.opts.includes('precision'), hit0);
-    await p.click('#dock [data-act="rider"][data-k="precision"]'); await p.waitForTimeout(1500);
+    await p.click('#dock [data-act="rider"][data-k="precision"]'); await settled(p);
     const hit1 = await p.evaluate(() => ({ hit: curHit(), sd: S.sd, die: cur.hrid.precision.vals[0] }));
     check(at+'Rogue/Fighter: Precision adds its die and spends one', hit1.hit === hit0.hit + hit1.die && hit1.sd === hit0.sd + 1, { hit0, hit1 });
     await p.click('#dock [data-act="rolldmg"]'); await wait(p);
@@ -75,9 +78,9 @@ withBrowser(async browser => {
     const opts = await riders(p);
     check(at+'Rage adds itself; Frenzy, Smite (1st and 2nd), Hunter’s Mark, Colossus Slayer offered', ['rage','frenzy','smite1','smite2','hm','colossus'].every(k => opts.includes(k)), opts);
     check(at+'Great Weapon Fighting on the two-handed Glaive', await p.evaluate(() => cur.dmg.gwf && cur.dmg.wd.every(v => v >= 3)));
-    await p.click('#dock [data-act="rider"][data-k="smite2"]'); await p.waitForTimeout(1500);
+    await p.click('#dock [data-act="rider"][data-k="smite2"]'); await settled(p);
     check(at+'Smite with a 2nd-level slot: 3d8, slot spent', await p.evaluate(() => cur.dmg.rid.smite2.vals.length === (curCrit() ? 6 : 3) && S.sl2 === 3));
-    await p.click('#dock [data-act="rider"][data-k="smite1"]'); await p.waitForTimeout(1500);
+    await p.click('#dock [data-act="rider"][data-k="smite1"]'); await settled(p);
     check(at+'Smite 1st replaces 2nd and the 2nd-level slot comes back', await p.evaluate(() => !cur.dmg.rid.smite2 && !!cur.dmg.rid.smite1 && S.sl2 === 2 && S.sl1 === 3));
     await shot(p, 'tester2-damage-'+width);
     await p.click('#dock [data-act="close"]'); await p.waitForTimeout(500);

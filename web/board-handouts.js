@@ -234,9 +234,12 @@
     document.addEventListener('click', onClick);
     document.addEventListener('input', e => { if (e.target.id === 'bhotitle') st.title = e.target.value; else if (e.target.id === 'bhonote') st.note = e.target.value; });
     document.addEventListener('keydown', onKey, true);
-    o.pb.realtime.subscribe('dt/handouts/' + o.tid, soon).catch(() => {});
-    o.pb.realtime.subscribe('PB_CONNECT', soon).catch(() => {});
     load();
+    // read again on every connect but the first (the load above is the start): the raw PB_CONNECT also fired on the first
+    // connect when the board mounted before it, so a slow open read the list twice (#828, as #777 on the sheet); refused
+    // at the live cap, the subscription goes live later (#663)
+    const sub = window.liveSub(o.pb, () => o.pb.realtime.subscribe('dt/handouts/' + o.tid, soon));
+    window.onReconnect(o.pb, soon, sub.ready);
   }
   window.BoardHandouts = Object.freeze({ mount, open: id => { if (o) openView(id); } });   // open: a handout card on the map (#697, web/board-cards.js)
 })();
