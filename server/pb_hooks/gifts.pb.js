@@ -40,7 +40,9 @@ routerAdd("GET", "/api/gifts/char/{char}", (e) => {
   let rows = $app.findRecordsByFilter("item_gifts", "from = {:c} || to = {:c}", "created", 0, 0, { c: id });
   rows = rows.filter(r => {
     if (r.getString("state") !== "pending" || G.sameCampaign(sideOf(r.getString("from")), sideOf(r.getString("to")), r.getString("campaign"))) return true;
-    try { $app.delete(r); } catch (_) {}
+    // settled, read again in its own transaction (#872 attack: a plain delete let another gift take its removal again)
+    try { $app.runInTransaction(tx => { const x = tx.findRecordById("item_gifts", r.id);
+      if (x.getString("state") === "pending" && !G.sameCampaign(G.side(tx, x.getString("from")), G.side(tx, x.getString("to")), x.getString("campaign"))) G.dropRow(tx, x); }); } catch (_) {}
     return false;
   });
   if (!own) rows = rows.filter(r => {
@@ -143,28 +145,34 @@ routerAdd("POST", "/api/gifts/{id}/accept", (e) => {
     const ask = r.getBool("ask"), from = G.side(tx, r.getString("from")), to = G.side(tx, r.getString("to"));
     const who = ask ? from : to;
     if (r.getString("state") !== "pending" || !who || who.getString("owner") !== me) { no = "404"; return; }
-    if (!G.sameCampaign(from, to, r.getString("campaign"))) { tx.delete(r); no = "404"; return; }
+    if (!G.sameCampaign(from, to, r.getString("campaign"))) { G.dropRow(tx, r); no = "404"; return; }
     const sh = G.sheetOf(tx, r.getString("from")), it = G.itemOn(sh.data, sh.state, r.getString("src"));
     const rows = tx.findRecordsByFilter("item_gifts", "from = {:f} && src = {:s}", "", 0, 0, { f: r.getString("from"), s: r.getString("src") }).map(G.plainRow);
+    const left = ask && it ? G.giftsLeft(rows, it.qty).left - it.lost : 0;
+    // Give: the owner's consent; what is left is checked now (a pending ask took nothing off). None left: the request goes
+    if (ask && left <= 0) { tx.delete(r); no = "youNoLonger"; return; }
+    if (!ask && (!it || !(G.handOver(rows, r.id, it.qty, it.lost) > 0))) { name = r.getString("fromName"); G.dropUsedUp(tx, r, rows, it ? it.qty : 0); no = "noLonger"; return; }
+    // the receiver's 50 added items, checked before anything below is written (#872: a refused Accept used to save the
+    // other rows' new fromBase, and each press made the next gift worth one more)
+    let st = {}; try { st = JSON.parse(tx.findFirstRecordByFilter("play", "character = {:c}", { c: r.getString("to") }).getString("state") || "{}") || {}; } catch (_) {}
+    const addm = st.addm && typeof st.addm === "object" && !Array.isArray(st.addm) ? st.addm : {};
+    if (Object.keys(addm).filter(k => addm[k] && typeof addm[k] === "object" && !("gone" in addm[k])).length >= G.MAX.added) { no = "added"; return; }
     if (ask) {
-      // Give: the owner's consent; what is left is checked now (a pending ask took nothing off)
-      // none left: the request goes; fewer than asked: Give hands over what is left
-      const left = it ? G.giftsLeft(rows, it.qty).left - it.lost : 0;
-      if (left <= 0) { tx.delete(r); no = "youNoLonger"; return; }
+      // fewer than asked: Give hands over what is left
       if (left < r.getInt("qty")) r.set("qty", left);
-      r.set("fromBase", it.qty);
-    } else if (!it || !(G.giftsLeft(rows, it.qty).rows[r.id] > 0)) { name = r.getString("fromName"); G.dropUsedUp(tx, r, rows, it ? it.qty : 0); no = "noLonger"; return; }
-    else {
-      // partly used up since it was given: only what is left goes (the other rows' fromBase follow, gifts_utils shrinkTo)
-      const sh2 = G.shrinkTo(rows, r.id, it.qty);
+      r.set("fromBase", it.qty - it.lost);   // (the drops: below the base, so recording them on D&D Beyond isn't taken off this gift too)
+    } else {
+      // partly used up since it was given: only what is left goes, and the removal that cut it is used up (gifts_utils
+      // shrinkTo and settle), so the other rows keep what they had
+      const sh2 = G.shrinkTo(rows, r.id, it.qty, it.lost);
       if (sh2) {
         r.set("qty", sh2.qty);
         for (const k in sh2.bases) { if (k === r.id) { r.set("fromBase", sh2.bases[k]); continue; } const o = tx.findRecordById("item_gifts", k); o.set("fromBase", sh2.bases[k]); tx.save(o); }
       }
+      // the giver's drops sit below the accepted gift's base: recording them on D&D Beyond later isn't a removal from
+      // this gift (#872 attack: else a drop cut at Accept counted again, and the giver got items back)
+      if (it.lost > 0) r.set("fromBase", Math.min(r.getInt("fromBase"), it.qty - it.lost));
     }
-    let st = {}; try { st = JSON.parse(tx.findFirstRecordByFilter("play", "character = {:c}", { c: r.getString("to") }).getString("state") || "{}") || {}; } catch (_) {}
-    const addm = st.addm && typeof st.addm === "object" && !Array.isArray(st.addm) ? st.addm : {};
-    if (Object.keys(addm).filter(k => addm[k] && typeof addm[k] === "object" && !("gone" in addm[k])).length >= G.MAX.added) { no = "added"; return; }
     r.set("state", "accepted"); tx.save(r); out = r;
   });
   if (no === "404") throw new NotFoundError("{{plain:server.gift.gone}}");
