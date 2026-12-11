@@ -11,7 +11,8 @@
 // Also here, for every tool panel at once: one panel at a time (opening one presses the others' buttons off), Escape
 // closes the open flyout, else the open panels; a tap on the map closes the flyout and the list panels (Handouts,
 // Scenes, the tablet link, Join), not the tool panels whose tool works on the map. Looks: web/board.css "Left rail".
-// And the board's right-click and long-press menu (#538 job 2), window.BoardMenu: shown here, filled by web/board.js.
+// And the board's right-click and long-press menu (#538 job 2), window.BoardMenu: shown here, filled by web/board.js;
+// and the panels' "?" (#866), window.BoardHelp.
 (() => {
   // [group, icon, short label, long label]; Mark has no flyout of its own (#bdrawbtn is its button)
   const GROUPS = [['view', '👁️', '{{board.rail.view}}', '{{attr:board.rail.view}}'], ['mark'], ['build', '🧱', '{{board.rail.build}}', '{{attr:board.rail.buildLong}}'],
@@ -163,6 +164,17 @@
     menuClose(); const s = document.getElementById('bstage'); if (s && s.contains(e.target)) { e.stopPropagation(); e.preventDefault(); }
   }, true);
   window.BoardMenu = Object.freeze({ open: menuOpen, close: menuClose, isOpen: () => !!menu });
+
+  // The panels' "?" (#866, M8): every tool panel and tools row folds its how-to text (.bhow, .bdhint) behind one "?";
+  // pressing any of them shows or hides the help in every panel (body.bhelpon, web/board.css), so it stays as the DM
+  // left it while panels repaint. cls: the button's look in a tools row ('bb'), else the panel head's icon button.
+  const helpOn = () => document.body.classList.contains('bhelpon');
+  window.BoardHelp = Object.freeze({ btn: cls => '<button type="button" class="' + (cls || 'iconbtn') + ' bhelpbtn" aria-expanded="' + helpOn() + '" aria-label="{{attr:board.help.label}}" title="{{attr:board.help.label}}"><span aria-hidden="true">?</span></button>' });
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.bhelpbtn'); if (!b) return;
+    document.body.classList.toggle('bhelpon', !helpOn());
+    for (const x of document.querySelectorAll('.bhelpbtn')) x.setAttribute('aria-expanded', String(helpOn()));
+  });
 
   const find = () => { const bar = document.getElementById('bbar'); if (bar) { mount(bar); return true; } return false; };
   if (!find()) { const mo = new MutationObserver(() => { if (find()) mo.disconnect(); }); mo.observe(document.body || document.documentElement, { childList: true, subtree: true }); }

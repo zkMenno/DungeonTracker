@@ -241,7 +241,7 @@
       + '<button type="button" class="btn small" data-sk="flip" aria-pressed="' + (s.fl === true) + '">{{board.stickers.flip}}</button>'
       + '<button type="button" class="btn small danger" data-sk="remove">{{board.stickers.remove}}</button></div></div>'
       : '<p class="small muted">{{board.stickers.hint}}</p>';
-    p.innerHTML = '<div class="bphead"><h2 class="bskh2"><span class="emo" aria-hidden="true">🧩</span>{{board.stickers.title}}</h2><button type="button" class="btn small" data-sk="close">{{board.stickers.close}}</button></div>'
+    p.innerHTML = '<div class="bphead"><h2 class="bskh2"><span class="emo" aria-hidden="true">🧩</span>{{board.stickers.title}}</h2><button type="button" class="iconbtn" data-sk="close" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
       + tools + '<p class="small bskmsg' + (st.sk.msg && !st.sk.busy ? ' bad' : '') + '" role="status">' + esc(st.sk.msg) + '</p>'
       + '<h3 class="bskh">{{board.stickers.own}}</h3>' + own
       + '<div class="bskrow end"><button type="button" class="btn small" data-sk="pick"' + (st.sk.busy ? ' disabled' : '') + '>{{board.stickers.upload}}</button></div>'
@@ -301,7 +301,7 @@
       + '<label class="bsclab"><span class="small muted">{{board.scenes.notesLabel}}</span><textarea id="bscnotes" maxlength="4000" rows="3">' + esc(st.sc.notes) + '</textarea></label>'
       + '<p class="small muted">{{board.scenes.notesPrivate}}</p>'
       + '<div class="bskrow end"><button type="button" class="btn small primary" data-sc="save"' + (st.sc.busy ? ' disabled' : '') + '>{{board.scenes.save}}</button></div></div>';
-    p.innerHTML = '<div class="bphead"><h2 class="bskh2"><span class="emo" aria-hidden="true">🎬</span>{{board.scenes.title}}</h2><button type="button" class="btn small" data-sc="close">{{board.scenes.close}}</button></div>'
+    p.innerHTML = '<div class="bphead"><h2 class="bskh2"><span class="emo" aria-hidden="true">🎬</span>{{board.scenes.title}}</h2><button type="button" class="iconbtn" data-sc="close" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
       + undo + body + add
       + (I ? '<p class="small muted bskquota">{{plain:board.scenes.storage used=' + MB(I.used) + ' quota=' + MB(I.quota) + ' n=' + I.n + ' max=' + I.max + '}}</p>' : '')
       + '<p class="small bskmsg' + (st.sc.msg && !st.sc.busy ? ' bad' : '') + '" role="status">' + esc(st.sc.msg) + '</p>';

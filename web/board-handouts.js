@@ -90,7 +90,7 @@
       + (st.libOpen ? libHtml() : '')
       + (I ? '<p class="small muted bhoquota">{{plain:board.handouts.storage used=' + MB(I.used) + ' quota=' + MB(I.quota) + ' n=' + I.n + ' max=' + I.max + '}}</p>' : '')
       + '</div>';
-    p.innerHTML = '<div class="bphead"><h2 class="bhoh2"><span class="emo" aria-hidden="true">📜</span>{{board.handouts.title}}</h2><button type="button" class="btn small" data-ho="close">{{board.handouts.close}}</button></div>'
+    p.innerHTML = '<div class="bphead"><h2 class="bhoh2"><span class="emo" aria-hidden="true">📜</span>{{board.handouts.title}}</h2><button type="button" class="iconbtn" data-ho="close" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
       + list + add + '<p class="small dmmsg' + (st.msg && !st.busy ? ' bad' : '') + '" role="status">' + esc(st.msg) + '</p>';
     const n = fid && document.getElementById(fid); if (n && n !== f) { n.focus({ preventScroll: true }); if (sel && sel[0] !== null) try { n.setSelectionRange(sel[0], sel[1]); } catch (_) {} }
   }

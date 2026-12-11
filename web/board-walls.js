@@ -302,7 +302,7 @@
       lb.type = 'button'; lb.className = 'bb'; lb.id = 'blightbtn'; lb.dataset.wact = 'mylight'; lb.setAttribute('aria-pressed', 'false'); lb.setAttribute('aria-controls', 'bwtools'); lb.hidden = true;
       lb.innerHTML = '<span aria-hidden="true">🔥</span><span class="blab">{{board.walls.myLight}}</span>';
       bar.appendChild(lb);
-      const row = document.createElement('div'); row.id = 'bwtools'; row.className = 'bdtools bwtools'; row.setAttribute('role', 'toolbar'); row.setAttribute('aria-label', '{{attr:board.walls.label}}'); row.hidden = true;
+      const row = document.createElement('div'); row.id = 'bwtools'; row.className = 'bdtools bwtools'; row.setAttribute('role', 'toolbar'); row.setAttribute('aria-label', '{{attr:board.walls.label}}'); row.dataset.title = '{{attr:board.walls.button}}'; row.hidden = true;
       ($('#board') || document.body).appendChild(row);
       document.addEventListener('click', onClick);
       document.addEventListener('change', onChange);
@@ -341,7 +341,7 @@
     if (!st.open) return;
     if (st.panel === 'mine') {
       row.innerHTML = '<div class="bdrow bwlist">' + mine.map(t => '<label class="bwtl"><span>' + esc(t.name || '?') + '</span><select data-wtl="' + t.id + '">' + lightOptions(st.tl[t.id]) + '</select></label>').join('')
-        + '<button type="button" class="bb" data-wact="done"><span class="blab bdshow">{{board.walls.done}}</span></button></div><p class="bdhint small">{{board.walls.hintMine}}</p>';
+        + (window.BoardHelp ? window.BoardHelp.btn('bb') : '') + '<button type="button" class="bb bdx" data-wact="done" aria-label="{{attr:sheet.header.close}}"><span aria-hidden="true">✕</span></button></div><p class="bdhint small">{{board.walls.hintMine}}</p>';
       return;
     }
     if (st.panel === 'tokens') {
@@ -363,7 +363,7 @@
     row.innerHTML = '<div class="bdrow">' + TOOLS.map(([k, ic, lab]) => '<button type="button" class="bb" data-wact="tool" data-v="' + k + '" aria-pressed="' + (st.tool === k) + '"><span aria-hidden="true">' + ic + '</span><span class="blab">' + lab + '</span></button>').join('')
       + '<span class="bdsep"></span><button type="button" class="bb" data-wact="panel" data-v="tokens"><span aria-hidden="true">🔥</span><span class="blab">{{board.walls.tokenLights}}</span></button>'
       + (st.chain ? '<button type="button" class="bb" data-wact="finish"><span class="blab bdshow">{{board.walls.finish}}</span></button>' : '')
-      + '<button type="button" class="bb" data-wact="done"><span class="blab bdshow">{{board.walls.done}}</span></button></div>' + sel
+      + (window.BoardHelp ? window.BoardHelp.btn('bb') : '') + '<button type="button" class="bb bdx" data-wact="done" aria-label="{{attr:sheet.header.close}}"><span aria-hidden="true">✕</span></button></div>' + sel
       + '<p class="bdhint small">' + (st.tool ? HINT[st.tool] : '{{board.walls.hintPick}}') + '</p>';
   }
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

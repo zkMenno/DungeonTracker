@@ -450,6 +450,14 @@
   // a token's distance to place to (squares, hexes, or the straight line in squares), as the server counts it
   const gDist = (t, to) => GR.dist(t, Object.assign({ sz: t.sz }, to), G());
   // the box a token is drawn in (world px): on hex 1, 2 or 3 hexes wide, centred on its middle
+  // tokens readable from across the table (#865, M4): when a square is small on screen (a tablet at Fit, Show all on a
+  // phone) a token is drawn up to 1.5× its square, from its middle, so it reaches 44 px on the board-link tablet and
+  // 30 px elsewhere. Only the drawing grows: its square, reach, areas and the ruler stay. Not in minis mode (true size).
+  // In 0.1 steps, so a pinch repaints the tokens a few times, not on every frame.
+  let grown = 1;
+  const growNow = () => { if (st.zLock) return 1; const s = G().sq * st.view.z, want = (isTablet() ? 44 : 30) / Math.max(s, 1);
+    return Math.min(1.5, Math.max(1, Math.ceil(want * 10) / 10)); };
+  const tokOff = t => { const tiny = t.ti === true && t.sz === 1, base = tiny ? G().sq / 2 : GR.drawn(t.sz, G()) * G().sq; return (tiny ? G().sq / 4 : 0) - base * (grown - 1) / 2; };
   const tokBox = t => { const d = GR.drawn(t.sz, G()), p = sqToWorld(t.x + (t.sz - d) / 2, t.y + (t.sz - d) / 2); return { x: p.x, y: p.y, w: d * G().sq }; };
   // a count of squares or hexes for the texts; with no grid the metres' worth, one decimal
   const nText = n => String(Math.round(n * 10) / 10);
@@ -461,6 +469,8 @@
   function applyView(glide) {
     const w = $('#bworld'); if (!w) return;
     w.style.transform = 'translate(' + st.view.x + 'px,' + st.view.y + 'px)' + (st.view.r ? ' rotate(' + (st.view.r * 90) + 'deg)' : '') + ' scale(' + st.view.z + ')';
+    w.style.setProperty('--iz', String(1 / st.view.z));   // badges and condition icons keep 12 px on screen (#865, board.css)
+    if (growNow() !== grown && st.board) drawTokens();
     if (st.coverSel) { const cv = $('#bcovers'); if (cv) cv.style.setProperty('--iz', String(1 / st.view.z)); }
     if (st.lineup) { const bm = $('#bmaps'); if (bm) bm.style.setProperty('--iz', String(1 / st.view.z)); }
     nearSoon();
@@ -811,7 +821,7 @@
   const REVEAL_M = [3, 6, 9, 18];
   function revealPart() {
     const maps = visibleMaps().slice().sort((a, b) => a.order - b.order), rv = st.board.reveal || {};
-    return '<h3 class="bpsub">{{board.fog.revealTitle}}</h3><p class="small muted">{{board.fog.revealHow}}</p>' + maps.map((m, i) => {
+    return '<h3 class="bpsub">{{board.fog.revealTitle}}</h3><p class="small muted bhow">{{board.fog.revealHow}}</p>' + maps.map((m, i) => {
       const r = rv[m.id], name = maps.length > 1 ? ' {{plain:board.fog.revealMap n=' + (i + 1) + '}}' : '';
       return '<div class="breveal"><label class="bcheck"><input type="checkbox" data-reveal="' + esc(m.id) + '"' + (r ? ' checked' : '') + '> {{board.fog.reveal}}' + name + '</label>'
         + (r ? '<div class="bprow" role="group" aria-label="{{attr:board.fog.revealRadius}}">' + REVEAL_M.map(n => '<button type="button" class="chip' + (r.m === n ? ' on' : '') + '" data-act="revealm" data-map="' + esc(m.id) + '" data-m="' + n + '" aria-pressed="' + (r.m === n) + '">' + n + ' m</button>').join('') + '</div>'
@@ -829,16 +839,19 @@
   const revealOf = id => (st.board.reveal || {})[id] || revealKept[id] || { m: 9, dv: true };
 
   // The DM's tools: Add fog or Clear fog, with a brush (1, 2 or 4 squares wide) or a rectangle
+  // a panel's "?" (#866, M8): its how-to paragraphs (.bhow) stay folded until it's pressed; one switch for every panel
+  // (web/board-bar.js keeps it, board.css shows them)
+  const helpBtn = () => (window.BoardHelp ? window.BoardHelp.btn() : '');
   function fogPanel() {
     const T = st.fogTool, chip = (act, on, data, body) => '<button type="button" class="chip' + (on ? ' on' : '') + '" data-act="' + act + '" ' + data + ' aria-pressed="' + on + '">' + body + '</button>';
     const maps = visibleMaps().length, any = visibleMaps().some(m => fogBits(m));
-    return '<div class="bphead"><h2>{{board.fog.title}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
-      + (!maps ? '<p>{{board.fog.noMap}}</p>' : '<p class="small muted">{{board.fog.how}}</p>'
+    return '<div class="bphead"><h2>{{board.fog.title}}</h2>' + helpBtn() + '<button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
+      + (!maps ? '<p>{{board.fog.noMap}}</p>' : '<p class="small muted bhow">{{board.fog.how}}</p>'
       + '<div class="bprow" role="group" aria-label="{{attr:board.fog.tool}}">' + chip('fogtool', T.add, 'data-add="1"', '<span aria-hidden="true">🌫️</span> {{board.fog.add}}') + chip('fogtool', !T.add, 'data-add="0"', '<span aria-hidden="true">☀️</span> {{board.fog.clear}}') + '</div>'
       + '<div class="bprow" role="group" aria-label="{{attr:board.fog.shape}}">' + chip('fogshape', !T.rect, 'data-rect="0"', '{{board.fog.brush}}') + chip('fogshape', T.rect, 'data-rect="1"', '{{board.fog.rect}}') + '</div>'
       + (T.rect ? '' : '<div class="bprow" role="group" aria-label="{{attr:board.fog.size}}">' + [[1, '{{board.fog.small}}'], [2, '{{board.fog.medium}}'], [4, '{{board.fog.large}}']].map(([n, w]) => chip('fogsize', T.size === n, 'data-n="' + n + '"', w)).join('') + '</div>')
       + '<div class="bprow"><button type="button" class="btn" data-act="fogall" data-v=""' + (any ? '' : ' disabled') + '>{{board.fog.clearAll}}</button><button type="button" class="btn" data-act="fogall" data-v="*">{{board.fog.fogAll}}</button></div>'
-      + '<p class="small muted">{{board.fog.enemies}}</p>' + revealPart());
+      + '<p class="small muted bhow">{{board.fog.enemies}}</p>' + revealPart());
   }
   // a stroke: the cells of every shown map under the brush (a line from a to b, world px) or inside the rectangle a–b
   function fogMark(a, b, rect) {
@@ -930,6 +943,7 @@
 
   function drawTokens() {
     const box = $('#btokens'); if (!box || !st.board) return;
+    grown = growNow();
     const list = st.board.tokens || [];
     selPrune(list);
     for (const el of [...box.children]) if (!list.some(t => t.id === el.dataset.id)) el.remove();
@@ -980,11 +994,12 @@
   // mark (web/foe-icons.js npcIcon).
   const npcOf = f => typeof f.nr === 'string' && /^[a-z0-9-]{1,40}$/.test(f.nr) ? { r: f.nr, s: typeof f.ns === 'string' ? f.ns : '', a: typeof f.na === 'string' ? f.na : '' } : null;
   function paintToken(el, t) {
-    const i = info(t), sq = G().sq, bx = tokBox(t), p = { x: bx.x, y: bx.y }, tiny = t.ti === true && t.sz === 1;
-    // Tiny (#347): half a square, in the middle of its square (areas, reach and the ruler still use the whole square)
-    el.style.width = el.style.height = (tiny ? sq / 2 : bx.w) + 'px';
-    el.style.setProperty('--ring', i.ring); el.style.setProperty('--sq', (tiny ? sq / 2 : sq) + 'px');
-    el.style.transform = 'translate(' + (tiny ? p.x + sq / 4 : p.x) + 'px,' + (tiny ? p.y + sq / 4 : p.y) + 'px)';
+    const i = info(t), sq = G().sq, bx = tokBox(t), tiny = t.ti === true && t.sz === 1, o = tokOff(t);
+    // Tiny (#347): half a square, in the middle of its square (areas, reach and the ruler still use the whole square);
+    // grown (#865): bigger from its middle while squares are small on screen
+    el.style.width = el.style.height = (tiny ? sq / 2 : bx.w) * grown + 'px';
+    el.style.setProperty('--ring', i.ring); el.style.setProperty('--sq', (tiny ? sq / 2 : sq) * grown + 'px');
+    el.style.transform = 'translate(' + (bx.x + o) + 'px,' + (bx.y + o) + 'px)';
     el.classList.toggle('tiny', tiny); el.classList.toggle('sel', st.sel.has(t.id));
     el.classList.toggle('flip', t.fl === true);   // #411: the picture mirrored (board.css: the face's picture only)
     // the AC badge (#347, decision 1): the DM's board only; a player's board never has an enemy's AC to show
@@ -1167,6 +1182,7 @@
     const lockNote = $('#blocknote'); if (lockNote) lockNote.hidden = !(b && b.locked && !st.isDm);
     document.body.classList.toggle('dm', st.isDm);
     document.body.classList.toggle('scr', SCREEN());   // the central screen's own tools (board-roles.css)
+    document.body.classList.toggle('btab', TABLET);   // the board-link tablet's clean view (#865, M18; board-roles.css)
     for (const m of ['grid', 'corners', 'maps', 'cover', 'fog']) document.body.classList.toggle('mode-' + m, st.mode === m);
   }
   function paintEmpty() {
@@ -1532,7 +1548,7 @@
   // the bar's Box with a finger) and drag one: they all move by the same squares, one history entry, one Undo. Only
   // tokens this board may move (mayMove; in a fight a player moves only the active token, so groups are the DM's then).
   const maySelect = t => !!t && st.live && !t.fog && !!mayMove(t) && (st.isDm || !turnsOn());   // a player's turn moves one token
-  const tinyOff = id => { const t = st.board && st.board.tokens.find(x => x.id === id); return t && t.ti === true && t.sz === 1 ? G().sq / 4 : 0; };
+  const tinyOff = id => { const t = st.board && st.board.tokens.find(x => x.id === id); return t ? tokOff(t) : 0; };   // (Tiny's and the growth's, #865)
   function selPrune(list) {
     if (!st.sel.size) return;
     for (const id of [...st.sel]) if (!maySelect(list.find(t => t.id === id))) st.sel.delete(id);
@@ -1686,7 +1702,7 @@
       st.dragging = { id: t.id, sx: e.clientX, sy: e.clientY, wx: p.x, wy: p.y, from: { x: t.x, y: t.y }, moved: false, may: mayMove(t), pid: e.pointerId };
       // dragging a picked token moves every picked one (#347): their starting places, in world space
       if (st.sel.size > 1 && st.sel.has(t.id) && st.dragging.may) st.dragging.group = [...st.sel].map(id => st.board.tokens.find(x => x.id === id)).filter(maySelect)
-        .map(x => { const q = sqToWorld(x.x, x.y), tiny = x.ti === true && x.sz === 1, o = tiny ? G().sq / 4 : 0; return { id: x.id, wx: q.x + o, wy: q.y + o, x: x.x, y: x.y }; });
+        .map(x => { const q = sqToWorld(x.x, x.y), o = tokOff(x); return { id: x.id, wx: q.x + o, wy: q.y + o, x: x.x, y: x.y }; });
       // the mouse held still on a token picks it (#347), then clicks pick more; a finger held still opens the menu, Pick
       // first (#538 job 2: the long press is the menu now)
       const mine = st.dragging, pid = e.pointerId, touch = e.pointerType === 'touch';
@@ -2281,8 +2297,8 @@
     if (st.panel === 'cover') {
       const sel = (st.board && st.board.covers || []).find(c => c.id === st.coverSel), n = (st.board && st.board.covers || []).length;
       const col = sel ? sel.col : (st.coverCol || 'night'), full = n >= 30;
-      p.innerHTML = '<div class="bphead"><h2>{{board.cover.title}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
-        + '<p class="small muted">{{board.cover.add}}</p>'
+      p.innerHTML = '<div class="bphead"><h2>{{board.cover.title}}</h2>' + helpBtn() + '<button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
+        + '<p class="small muted bhow">{{board.cover.add}}</p>'
         + '<div class="bprow bcvshapes"><button type="button" class="btn" data-act="coveradd" data-sh="rect"' + (full ? ' disabled' : '') + '><span class="bcvi rect" aria-hidden="true"></span>{{board.cover.rect}}</button>'
         + '<button type="button" class="btn" data-act="coveradd" data-sh="square"' + (full ? ' disabled' : '') + '><span class="bcvi square" aria-hidden="true"></span>{{board.cover.square}}</button>'
         + '<button type="button" class="btn" data-act="coveradd" data-sh="circle"' + (full ? ' disabled' : '') + '><span class="bcvi circle" aria-hidden="true"></span>{{board.cover.circle}}</button></div>'
@@ -2290,19 +2306,19 @@
         + '<p class="small muted">' + (sel ? '{{board.cover.colourSel}}' : '{{board.cover.colourNext}}') + '</p>'
         + '<div class="bprow bcvcols" role="group" aria-label="{{attr:board.cover.colour}}">' + COVER_COLS.map(k => '<button type="button" class="bcvsw" data-act="covercol" data-col="' + k + '" data-c="' + k + '" aria-pressed="' + (col === k) + '"><span class="bvh">' + ({ night: '{{plain:board.cover.night}}', stone: '{{plain:board.cover.stone}}', parchment: '{{plain:board.cover.parchment}}', forest: '{{plain:board.cover.forest}}', water: '{{plain:board.cover.water}}' })[k] + '</span></button>').join('') + '</div>'
         + (sel ? '<p class="small muted">' + (st.isDm ? '{{board.cover.selHow}}' : '{{board.cover.selHowMove}}') + '</p><div class="bprow"><button type="button" class="btn" data-act="coverdel">{{board.cover.remove}}</button></div>'
-          : '<p class="small muted">' + (n ? '{{board.cover.pick}}' : '{{board.cover.how}}') + '</p>');
+          : '<p class="small muted bhow">' + (n ? '{{board.cover.pick}}' : '{{board.cover.how}}') + '</p>');
       return;
     }
     if (st.panel === 'grid') {
       const g = G();
-      p.innerHTML = '<div class="bphead"><h2>{{board.grid.title}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
+      p.innerHTML = '<div class="bphead"><h2>{{board.grid.title}}</h2>' + helpBtn() + '<button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
         + (st.mode === 'corners'
           ? '<p>{{board.grid.cornersHow}}</p><p class="small muted">{{board.grid.cornersN n=' + st.corners.length + '}}</p><div class="bprow"><button type="button" class="btn" data-act="cornersoff">{{board.grid.cancel}}</button></div>'
           : (SCREEN() ? '' : '<label class="bgtype"><span>{{board.grid.type}}</span><select id="bgt">' + [['s', '{{board.grid.typeSq}}'], ['hf', '{{board.grid.typeHf}}'], ['hp', '{{board.grid.typeHp}}'], ['n', '{{board.grid.typeNone}}']]
               .map(([v, l]) => '<option value="' + v + '"' + (GR.type(g) === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>')   // the type is the DM's to switch (the server refuses a screen's, #776)
             + (GR.type(g) !== GR.type((st.board && st.board.grid) || {}) && (st.board.tokens || []).length ? '<p class="small muted">{{board.grid.typeMoves}}</p>' : '')
             + '<label class="bslide"><span>{{board.grid.size}} <b class="num" id="bsqv">' + g.sq + '</b></span><input id="bsq" type="range" min="20" max="400" step="1" value="' + g.sq + '"></label>'
-            + '<p class="small muted">{{board.grid.dragHow}}</p>'
+            + '<p class="small muted bhow">{{board.grid.dragHow}}</p>'
             + '<label class="bcheck"><input type="checkbox" id="bshow"' + (g.show ? ' checked' : '') + '> {{board.grid.show}}</label>'
             + '<div class="bprow"><button type="button" class="btn" data-act="corners">{{board.grid.twoCorners}}</button><button type="button" class="btn primary" data-act="gridsave">{{board.grid.save}}</button></div>');
       return;
@@ -2770,7 +2786,7 @@
     addEventListener('resize', () => {
       const big = ((innerWidth > innerHeight) !== (lastW > lastH) && innerWidth !== lastW) || Math.abs(innerWidth - lastW) >= lastW / 5;
       lastW = innerWidth; lastH = innerHeight;
-      if (st.follow) followMe(false); else if ((big && !st.zLock) || mapGone()) { cancelAnimationFrame(fling); fit(); }
+      if (st.follow) followMe(false); else if ((big && !st.zLock) || mapGone()) { cancelAnimationFrame(fling); fit(); drawGrid(); }   // (and the grid's lines for the new zoom, #865)
       if (st.pop) paintPop(); });
   }
   function fail(msg) { const app = $('#board'); app.innerHTML = '<div class="bfail card"><p>' + msg + '</p><p><a class="btn" href="/">{{board.fail.home}}</a></p></div>'; }
