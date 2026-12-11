@@ -60,6 +60,8 @@
   },
   "sheet": {
     "title": "The sheet",
+    "shotGearAlt": "The Gear tab with one item’s Edit menu open: Remove from Key items, Pin to Favourites, Pick emoji and Drop.",
+    "shotGearCap": "Each item’s Edit menu on 🎒 Gear.",
     "p01": "What’s on your sheet and how to get around it.",
     "h02": "The header",
     "shotSheetAlt": "A character sheet on a phone: the portrait and name, the Conditions, Rest and menu buttons, the five tiles and the Combat tab.",
@@ -205,6 +207,8 @@
   },
   "sync": {
     "title": "Syncing with D&D Beyond",
+    "shotSyncAlt": "The Sync with D&D Beyond window: the hit points on this sheet next to D&D Beyond’s, then the step that brings in the latest version.",
+    "shotSyncCap": "The Sync window lists what differs.",
     "p01": "Build and level up on D&D Beyond, then bring the new version over.",
     "h02": "What Sync does",
     "p03": "Open <b>☰ → Sync with D&D Beyond</b>:",
@@ -225,6 +229,8 @@
   },
   "sharing": {
     "title": "Sharing and your party",
+    "shotSharingAlt": "A character on the home page with its sharing menu open: Private, Hidden, Campaign only and Public.",
+    "shotSharingCap": "Choose who sees each character.",
     "p01": "Choose who sees your tracker, and look at your party’s sheets.",
     "h02": "Who can see your tracker",
     "p03": "Every character starts as <b>Private</b>. A verified character in a D&D Beyond campaign switches to <b>Campaign only</b> when you verify it, and when it later joins or changes campaign, unless you chose <b>Private</b> yourself. Change it with the button on its row; each choice says what it means when you point at it (on a phone, under its name):",
@@ -254,6 +260,8 @@
   },
   "table": {
     "title": "Rolling with your table",
+    "shotTableAlt": "Notes, Rolls: the table’s roll feed, then Tables with a code table, its code, Copy, Manage and Leave, and a box to join another.",
+    "shotTableCap": "A code table under 📜 Notes → 🎲 Rolls.",
     "p01": "Share your rolls with your party and your DM as they happen.",
     "h02": "Campaign tables",
     "p03": "A verified character in a D&D Beyond campaign sits at that campaign’s table by itself, with everyone else verified there.",
@@ -451,6 +459,8 @@
   },
   "offline": {
     "title": "Offline and your home screen",
+    "shotOfflineAlt": "A sheet with no signal: a bar at the top says you’ve wandered off the map and that changes stay on this device.",
+    "shotOfflineCap": "The bar you see offline.",
     "p01": "Keep playing when the signal drops.",
     "h02": "What works offline",
     "li03": "Your own sheets that you’ve opened on this device while online (the 10 most recent).",
