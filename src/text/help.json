@@ -260,7 +260,7 @@
   },
   "table": {
     "title": "Rolling with your table",
-    "shotTableAlt": "Notes, Rolls: the table’s rolls, then Tables with a code table, its code, Copy, Manage and Leave, and a box to join another.",
+    "shotTableAlt": "Notes, Rolls: the table’s roll feed, then Tables with a code table, its code, Copy, Manage and Leave, and a box to join another.",
     "shotTableCap": "A code table under 📜 Notes → 🎲 Rolls.",
     "p01": "Share your rolls with your party and your DM as they happen.",
     "h02": "Campaign tables",

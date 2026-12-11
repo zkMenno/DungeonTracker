@@ -82,7 +82,8 @@ const yOf = (p, sel, pad) => p.evaluate(([s, d]) => { const e = document.querySe
   await shot(p, 'sync'); await p.keyboard.press('Escape'); await settle(p, 300);
   await p.evaluate(() => { try { closeDrawer(); } catch (_) {} try { if (document.querySelector('#menubox:not([hidden])')) toggleMenu(); } catch (_) {} }); await settle(p, 300);
   await p.evaluate(() => { S.hp = D.hpMax; save(); paintVitals(); });
-  // Gear (#854): the 🎒 tab with one item's Edit menu open (Equip, Key items, Pin, Move, Drop)
+  // Gear (#854): the 🎒 tab with one item's Edit menu open (Key items, Pin, emoji, Drop); the floating ↕ Sections hidden
+  await p.addStyleTag({ content: '#jumpbtn{display:none!important}' });
   await p.evaluate(() => { showTab('gear'); scrollTo(0, 0); }); await settle(p, 700);
   await p.evaluate(() => { const b = document.querySelector('.panel.on [data-act="gearmenu"]'); if (b) { b.scrollIntoView({ block: 'center' }); b.click(); } }); await settle(p);
   await shot(p, 'gear', await yOf(p, '.panel.on .gmenu:not([hidden])', 300));
