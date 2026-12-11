@@ -2305,7 +2305,7 @@
         + (full ? '<p class="small muted">{{board.cover.full}}</p>' : '')
         + '<p class="small muted">' + (sel ? '{{board.cover.colourSel}}' : '{{board.cover.colourNext}}') + '</p>'
         + '<div class="bprow bcvcols" role="group" aria-label="{{attr:board.cover.colour}}">' + COVER_COLS.map(k => '<button type="button" class="bcvsw" data-act="covercol" data-col="' + k + '" data-c="' + k + '" aria-pressed="' + (col === k) + '"><span class="bvh">' + ({ night: '{{plain:board.cover.night}}', stone: '{{plain:board.cover.stone}}', parchment: '{{plain:board.cover.parchment}}', forest: '{{plain:board.cover.forest}}', water: '{{plain:board.cover.water}}' })[k] + '</span></button>').join('') + '</div>'
-        + (sel ? '<p class="small muted bhow">' + (st.isDm ? '{{board.cover.selHow}}' : '{{board.cover.selHowMove}}') + '</p><div class="bprow"><button type="button" class="btn" data-act="coverdel">{{board.cover.remove}}</button></div>'
+        + (sel ? '<p class="small muted">' + (st.isDm ? '{{board.cover.selHow}}' : '{{board.cover.selHowMove}}') + '</p><div class="bprow"><button type="button" class="btn" data-act="coverdel">{{board.cover.remove}}</button></div>'
           : '<p class="small muted bhow">' + (n ? '{{board.cover.pick}}' : '{{board.cover.how}}') + '</p>');
       return;
     }

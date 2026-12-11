@@ -8,7 +8,7 @@
 // - Escape closes the open flyout, then the open panel; a tap on the map closes the flyout;
 // - after a change the save state says Saved; Lock reads "Lock tokens";
 // - #866: at 1440, 1024 and 390 every tool's options (Maps, Grid, Walls, Cover, Fog, Stickers, Handouts, Scenes, Marks)
-//   open in one place (beside the rail, or a bottom sheet on a phone) with one ✕ and Escape; how-to text folds behind
+//   open in one place (on the right under the top bar, or a bottom sheet on a phone) with one ✕ and Escape; how-to text folds behind
 //   "?" in every panel at once; at 320 every Marks tool fits (M9).
 // Screenshots: the rail with a flyout open and with a panel open, at 390 and 1280, light and dark, and the Marks
 // tools at 320 (boardbar-*.png).
@@ -119,12 +119,12 @@ const B = watch.B;
       const bad = [];
       for (const id of TOOLS) {
         await openOne(id); const s = await shape();
-        const place = w > 640 ? s.left >= s.rail && s.left <= s.rail + 24 && s.top <= 80 : s.bottom >= s.H - 24 && s.left <= 12 && s.right >= s.W - 12;
+        const place = w > 640 ? s.right >= s.W - 24 && s.right <= s.W && s.top <= 80 : s.bottom >= s.H - 24 && s.left <= 12 && s.right >= s.W - 12;
         if (s.n !== 1 || !place || s.x !== 1 || s.words.length) bad.push(Object.assign({ tool: id }, s));
         await d.keyboard.press('Escape');
         if (await d.evaluate(() => [...document.querySelectorAll('#bpanel, .bpanel, #bdtools, #bwtools')].some(p => !p.hidden && getComputedStyle(p).display !== 'none'))) bad.push({ tool: id, escape: 'still open' });
       }
-      ok(w + ' px: every tool\'s options open ' + (w > 640 ? 'beside the rail' : 'as a bottom sheet') + ', one at a time, with one ✕ (no "Close" or "Done"), and Escape closes them', !bad.length, bad);
+      ok(w + ' px: every tool\'s options open ' + (w > 640 ? 'on the right under the top bar' : 'as a bottom sheet') + ', one at a time, with one ✕ (no "Close" or "Done"), and Escape closes them', !bad.length, bad);
     }
     // the "?": the Fog panel's how-to text is folded until it's pressed, then shown in every panel (Walls' hint too)
     await d.setViewportSize({ width: 1280, height: 800 });
