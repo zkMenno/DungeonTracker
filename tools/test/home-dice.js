@@ -333,18 +333,22 @@ withBrowser(async browser => {
         party.n === 5 && party.heroes === 5 && party.shown && party.oneRow && party.inside && party.parchment && party.sized, party);
       await h.locator('.party').screenshot({ path: path.join(OUT, 'home-party-' + scheme + '.png') }).catch(() => {});
       // a hovered hero lifts, but every name plate stays in front of it (Menno, 11 Dec: the barbarian covered the plates)
-      await h.hover('.pc-barbarian'); await h.waitForTimeout(400);
-      const front = await h.evaluate(() => [...document.querySelectorAll('.plates li')].every(li => {
+      // (hover and keyboard focus both lift a hero to layer 5; the plates sit on 6)
+      const platesInFront = () => h.evaluate(() => [...document.querySelectorAll('.plates li')].every(li => {
         const r = li.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && li.contains(e); }));
-      check(scheme + ': hovering a hero keeps all five name plates in front of it', front, front);
-      await h.mouse.move(0, 0);
+      await h.hover('.pc-barbarian');
+      check(scheme + ': hovering a hero keeps all five name plates in front of it', await platesInFront());
+      await h.mouse.move(0, 0); await h.focus('.pc-barbarian');
+      check(scheme + ': a keyboard-focused hero keeps all five name plates in front of it', await platesInFront());
+      await h.evaluate(() => document.activeElement.blur());
       check(scheme + ': front page, no page errors', !h.errs.length, h.errs); await h.close2();
     }
 
     // ── The hero archer (Menno, 11 Dec): desktop the drawn one mirrored to aim left, behind the phone; phones the
     //    relaxed one facing right, in front of the phone, the phone fully on screen ──────────────────────────
     for (const w of [1280, 390, 320]) {
-      const h = await openHome(browser, base, w, 'dark', { stay: true }); await h.waitForTimeout(500);
+      const h = await openHome(browser, base, w, 'dark', { stay: true });
+      await h.waitForFunction(() => { const i = document.querySelector('.hero-pc-l'); return i.complete && i.naturalWidth > 0; });
       const a = await h.evaluate(() => { const i = document.querySelector('.hero-pc-l'), p = document.querySelector('.hero-art .phone');
         const pr = p.getBoundingClientRect(), ir = i.getBoundingClientRect(), cs = getComputedStyle(i);
         return { src: i.currentSrc, mirrored: cs.transform !== 'none', front: +cs.zIndex > +getComputedStyle(p).zIndex, loaded: i.naturalWidth > 0,

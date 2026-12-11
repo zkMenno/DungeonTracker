@@ -72,7 +72,7 @@
 .ql-row{flex-direction:column}
 .hero-text .eyebrow{margin-bottom:24px}
 .hero-text .perks{margin-bottom:32px}
-.hero-art{--pw:min(230px,64vw,34vh);--pm:0px;order:0;margin:16px auto 0;justify-content:flex-end}
+.hero-art{--pm:0px;order:0;margin:16px auto 0;justify-content:flex-end}
 /* phones (Menno's Figma edit, 11 Dec): the relaxed archer stands in front of the phone, a quarter of him off the left
    edge; the phone is a little smaller and sits just inside the right edge, tilted 7°. Sizes are shares of the hero's width
    so 320 and 520 keep the same picture. */
