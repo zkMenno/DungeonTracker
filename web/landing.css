@@ -408,15 +408,30 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .bring::before{content:"";position:absolute;left:50%;top:190px;width:min(1150px,100%);height:360px;transform:translateX(-50%);z-index:-1;pointer-events:none;
   background:radial-gradient(closest-side,color-mix(in srgb,var(--brass) 18%,transparent),transparent)}
 .bringsub{margin:0 auto 44px;max-width:44em;color:var(--muted);font-size:1.125rem;line-height:1.45;text-wrap:balance}
-.party{container-type:inline-size;position:relative;overflow-x:clip;width:min(910px,100%);aspect-ratio:790/366;margin:0 auto 32px}
-.pc{position:absolute;margin:0;outline:none;transition:transform var(--t-move) var(--ease),filter var(--t-fade) var(--ease)}
+/* Bring any character: the five heroes stand on the Waterdeep-inspired harbour overlook (::before: painted backdrop,
+   warm sunset backlight glow, and a grounded floor shadow), with knee-height evening haze (::after, z-index 4) behind
+   the parchment plates (z-index 6). Outer heroes step slightly back and darker; every hero catches a warm top/edge
+   light and steps forward into the glow on hover or focus. */
+.party{container-type:inline-size;position:relative;isolation:isolate;overflow-x:clip;width:min(910px,100%);aspect-ratio:790/366;margin:0 auto 32px}
+.party::before{content:"";position:absolute;inset:5% 0 0;z-index:0;pointer-events:none;border-radius:18px;
+  border:1px solid color-mix(in srgb,var(--brass) 24%,var(--line));box-shadow:var(--shadow);
+  background:
+    radial-gradient(ellipse 72% 18% at 50% 86%,rgba(8,13,20,.72),transparent 72%),
+    radial-gradient(ellipse 52% 54% at 50% 42%,rgba(226,176,74,.28),rgba(226,176,74,.08) 48%,transparent 74%),
+    radial-gradient(ellipse 92% 88% at 50% 46%,transparent 56%,rgba(12,20,28,.55) 100%),
+    url("/media/landing/party-harbour-city.webp?v=1") center 38%/cover no-repeat,
+    #121b26}
+.party::after{content:"";position:absolute;left:0;right:0;bottom:0;height:36%;z-index:4;pointer-events:none;border-radius:0 0 18px 18px;
+  background:linear-gradient(to bottom,transparent 0%,rgba(12,20,28,.5) 46%,rgba(12,20,28,.86) 82%,rgba(12,20,28,.96) 100%)}
+.pc{position:absolute;margin:0;outline:none;transform-origin:center bottom;transition:transform var(--t-move) var(--ease),filter var(--t-fade) var(--ease)}
 .pc img{display:block;width:100%;height:auto;-webkit-mask-image:linear-gradient(#000 82%,transparent 100%);mask-image:linear-gradient(#000 82%,transparent 100%);
-  filter:drop-shadow(0 12px 20px rgba(0,0,0,.45));user-select:none;pointer-events:none}
-.pc-wizard{left:2.127%;top:2.404%;width:26.079%}
-.pc-bard{left:19.241%;top:10.383%;width:26.962%}
-.pc-barbarian{left:34.937%;top:0;width:29.873%}
-.pc-pirate{left:53.038%;top:9.29%;width:28.608%}
-.pc-paladin{left:70.380%;top:10.383%;width:24.937%}
+  filter:drop-shadow(0 -1px 1px rgba(248,222,152,.32)) drop-shadow(0 12px 18px rgba(6,10,16,.52));
+  user-select:none;pointer-events:none}
+.pc-wizard{left:2.127%;top:2.404%;width:26.079%;z-index:1;transform:scale(.96);filter:brightness(.86) saturate(.92)}
+.pc-bard{left:19.241%;top:10.383%;width:26.962%;z-index:2;transform:scale(.985);filter:brightness(.95)}
+.pc-barbarian{left:34.937%;top:0;width:29.873%;z-index:3}
+.pc-pirate{left:53.038%;top:9.29%;width:28.608%;z-index:2;transform:scale(.985);filter:brightness(.95)}
+.pc-paladin{left:70.380%;top:10.383%;width:24.937%;z-index:1;transform:scale(.96);filter:brightness(.86) saturate(.92)}
 /* hover, tap or keyboard focus (Menno, 23:41: "like the older version"): the hero lifts with a gold glow and comes to the
    front, and its plate rises with it; pointing at a plate does the same for its hero. Only a hero's middle counts, not
    the see-through edges that overlap the next one (::before). */
@@ -424,13 +439,13 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 @media (hover:hover) and (pointer:fine){
 .pc:hover,.party:has(.plates li:nth-child(1):hover) .pc-wizard,.party:has(.plates li:nth-child(2):hover) .pc-bard,
 .party:has(.plates li:nth-child(3):hover) .pc-barbarian,.party:has(.plates li:nth-child(4):hover) .pc-pirate,
-.party:has(.plates li:nth-child(5):hover) .pc-paladin{z-index:5;transform:translateY(-8px);filter:brightness(1.08) drop-shadow(0 0 14px color-mix(in srgb,var(--brass) 45%,transparent))}
+.party:has(.plates li:nth-child(5):hover) .pc-paladin{z-index:5;transform:translateY(-8px) scale(1.02);filter:brightness(1.08) drop-shadow(0 0 14px color-mix(in srgb,var(--brass) 45%,transparent))}
 .plates li:hover,.party:has(.pc-wizard:hover) .plates li:nth-child(1),.party:has(.pc-bard:hover) .plates li:nth-child(2),
 .party:has(.pc-barbarian:hover) .plates li:nth-child(3),.party:has(.pc-pirate:hover) .plates li:nth-child(4),
 .party:has(.pc-paladin:hover) .plates li:nth-child(5){transform:translateY(-6px);box-shadow:0 0 0 2px var(--brass),0 10px 24px rgba(0,0,0,.5)}
 }
 /* a tap (phones) or the keyboard gives the same, kept on the focused hero; the plate's gold ring is the focus mark */
-.pc:focus{z-index:5;transform:translateY(-8px);filter:brightness(1.08) drop-shadow(0 0 14px color-mix(in srgb,var(--brass) 45%,transparent))}
+.pc:focus{z-index:5;transform:translateY(-8px) scale(1.02);filter:brightness(1.08) drop-shadow(0 0 14px color-mix(in srgb,var(--brass) 45%,transparent))}
 .party:has(.pc-wizard:focus) .plates li:nth-child(1),.party:has(.pc-bard:focus) .plates li:nth-child(2),
 .party:has(.pc-barbarian:focus) .plates li:nth-child(3),.party:has(.pc-pirate:focus) .plates li:nth-child(4),
 .party:has(.pc-paladin:focus) .plates li:nth-child(5){transform:translateY(-6px);box-shadow:0 0 0 2px var(--brass),0 10px 24px rgba(0,0,0,.5)}
