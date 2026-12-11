@@ -263,6 +263,12 @@ const B = watch.B;
     ok('#861: at 320 the long table name stays on one line, cut short (not one letter per line)', n.h < n.lh * 1.5 && n.w > 120 && n.cut, n); }
   { const o = await overlaps(a, '.btitle', ['.bback', '#bundo', '#bredo', '.bfs', '#bbar']);
     ok('…and its card covers none of ← Home, Undo, Redo, Full screen or the rail', !o.length, o); }
+  // (the break-ui pass: offline, "Reconnecting…" joins the row; Full screen went off the right edge at 320)
+  await a.context().setOffline(true); await a.waitForSelector('#bconn:not([hidden])', { timeout: 30000 }).catch(() => {});
+  { const r = await a.evaluate(() => { const fs = document.querySelector('.bfs').getBoundingClientRect(), c = document.querySelector('#bconn').getBoundingClientRect(), h = document.querySelector('.bback').getBoundingClientRect();
+      return { fsIn: fs.right <= innerWidth && fs.width >= 44, chip: c.width > 0 && c.right <= fs.left && c.left >= h.right, back: h.width > 60 }; });
+    ok('…offline at 320: ← Home, "Reconnecting…" and Full screen all fit on the row (Undo and Redo, which can\'t work offline, step out)', r.fsIn && r.chip && r.back, r); }
+  await a.context().setOffline(false); await a.waitForSelector('#bconn', { state: 'hidden', timeout: 30000 }).catch(() => {});
   const railOverSheet = async () => { await a.waitForFunction(() => getComputedStyle(document.querySelector('#bpop')).opacity === '1' && !document.getAnimations().some(x => x.playState === 'running'), null, { timeout: 3000 }).catch(() => {});
     return a.evaluate(() => { const r = document.querySelector('#bpop').getBoundingClientRect(), e = document.elementFromPoint(r.left + 30, r.top + 40); return e && e.closest('#bbar') ? 'the rail' : e && e.closest('#bpop') ? '' : String(e && e.className); }); };
   for (const [w, h2] of [[320, 568], [844, 390]]) {

@@ -142,6 +142,9 @@ body.mode-grid .bgrid{background-color:var(--brass)}
    of the rail, each line cut short on one line. The whole name is its title (web/board.js) and on the DM screen (#368). */
 .btitle p{margin:0}
 @media (max-width:640px){
+  .btop{gap:8px}
+  .bconn{padding:4px 10px;font-size:.75rem}
+
   .btitle{position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:calc(env(safe-area-inset-left) + 92px);right:calc(env(safe-area-inset-right) + 12px);width:fit-content;max-width:calc(100vw - 104px);box-sizing:border-box}
   .btitle h1,.btitle p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .btitle h1{font-size:1rem}
@@ -411,6 +414,14 @@ body.drawing .bstage{cursor:crosshair}
 @media (max-width:640px){
   .turnalert{top:calc(env(safe-area-inset-top) + 60px);left:calc(env(safe-area-inset-left) + 92px);right:calc(env(safe-area-inset-right) + 12px);transform:none;min-width:0;max-width:none}
   .turnalert.pre{transform:translateY(-8px)}
+}
+/* a small phone, so Full screen still fits the top row (#861's break-ui pass: at 320 it went off the right edge):
+   offline, "Reconnecting…" takes Undo and Redo's place (they can't work offline); with the DM's Done, ← stands alone
+   (its words stay its name) */
+@media (max-width:400px){
+  body.offline .bcl #bundo,body.offline .bcl #bredo{display:none}
+  body.editmap .bback .bbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  body.editmap .bback{min-width:44px;padding:0 12px}
 }
 @media (max-width:640px) and (prefers-reduced-motion:reduce){ .turnalert,.turnalert.pre{transform:none} }
 /* #861 (M6): the rail steps back behind a bottom sheet (a token's, the menu's, a phone's panel) instead of covering its

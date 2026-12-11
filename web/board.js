@@ -2666,7 +2666,8 @@
     return st.isDm ? { u: '/dm?table=' + encodeURIComponent(TID), t: '{{plain:board.top.dmScreen}}' } : { u: '/', t: '{{plain:board.top.home}}' };
   }
   function goBack() { location.href = backTo().u; }
-  function paintBack() { const a = $('.bback'), b = backTo(); if (!a) return; a.href = b.u; a.textContent = '← ' + b.t; }
+  function paintBack() { const a = $('.bback'), b = backTo(); if (!a) return; a.href = b.u;
+    const w = document.createElement('span'); w.className = 'bbl'; w.textContent = b.t; a.replaceChildren('← ', w); }   // (the words: hidden on a crowded small phone, web/board.css #861)
   // the tray: a press and drag puts the token where it's dropped (a ghost follows the finger). A finger sliding
   // sideways scrolls the tray instead (touch-action: pan-x on .btitem, #394; the browser then cancels the pointer), so
   // on touch only a drag that goes more up or down than sideways lifts a token
@@ -2709,7 +2710,7 @@
   function shell() {
     const app = $('#board');
     app.innerHTML = '<div id="bstage" class="bstage" role="region" aria-label="{{attr:board.stage}}"><div id="bworld" class="bworld"><div id="bpaper" class="bpaper"></div><div id="bmaps"></div><div id="bgrid" class="bgrid"></div><div id="bcovers" class="bcovers"></div><div id="bfog" class="bfog" aria-hidden="true"></div><div id="bcards" class="bcards"></div><div id="bfx" class="bfx" aria-hidden="true"></div><div id="btokens"></div><div id="bfxtop" class="bfx" aria-hidden="true"></div></div></div>'
-      + '<header class="btop"><a class="btn bback" href="/" data-act="back">← {{board.top.sheet}}</a><div class="btitle"><h1 id="bname"></h1><p id="bround" class="small" hidden></p><p id="bmove" class="small bmove" hidden></p></div>'
+      + '<header class="btop"><a class="btn bback" href="/" data-act="back">← <span class="bbl">{{board.top.sheet}}</span></a><div class="btitle"><h1 id="bname"></h1><p id="bround" class="small" hidden></p><p id="bmove" class="small bmove" hidden></p></div>'
       + '<span id="bconn" class="bconn" role="status" hidden>{{board.top.reconnecting}}</span>'
       // top right, apart from the rail (#538): the movement mode, the save state, Undo and Redo, then full screen
       + '<div id="bcl" class="bcl"><span id="bmode" class="bmode" role="status"></span><span id="bsave" class="bsave small" role="status" aria-live="polite"></span>'
