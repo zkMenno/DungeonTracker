@@ -257,7 +257,7 @@
     btn.type = 'button'; btn.className = 'bb'; btn.id = 'bdrawbtn'; btn.dataset.dact = 'tools'; btn.setAttribute('aria-pressed', 'false'); btn.setAttribute('aria-controls', 'bdtools');
     btn.innerHTML = '<span aria-hidden="true">✏️</span><span class="blab">{{board.draw.button}}</span>';
     bar.appendChild(btn);
-    const row = document.createElement('div'); row.id = 'bdtools'; row.className = 'bdtools'; row.setAttribute('role', 'toolbar'); row.setAttribute('aria-label', '{{attr:board.draw.label}}'); row.hidden = true;
+    const row = document.createElement('div'); row.id = 'bdtools'; row.className = 'bdtools'; row.setAttribute('role', 'toolbar'); row.setAttribute('aria-label', '{{attr:board.draw.label}}'); row.dataset.title = '{{attr:board.draw.button}}'; row.hidden = true;
     $('#board').appendChild(row);
     const sr = document.createElement('p'); sr.id = 'bdsr'; sr.className = 'bdsr'; sr.setAttribute('aria-live', 'polite'); $('#board').appendChild(sr);
     document.addEventListener('click', onClick);
@@ -280,8 +280,8 @@
       + '<span class="bdsep"></span><button type="button" class="bb" data-dact="mine"' + (mineCount() ? '' : ' disabled') + '><span aria-hidden="true">⌫</span><span class="blab">{{board.draw.clearMine}}</span></button>'
       + (s.isDm ? '<button type="button" class="bb" data-dact="clear"' + (st.lines.size ? '' : ' disabled') + '><span aria-hidden="true">🧽</span><span class="blab">{{board.draw.clear}}</span></button>'
         + '<button type="button" class="bb" data-dact="lock" aria-pressed="' + st.locked + '"><span aria-hidden="true">' + (st.locked ? '🔒' : '🔓') + '</span><span class="blab">' + (st.locked ? '{{board.draw.unlock}}' : '{{board.draw.lock}}') + '</span></button>' : '')
-      + '<button type="button" class="bb" data-dact="done"><span class="blab bdshow">{{board.draw.done}}</span></button></div>'
-      + '<p class="bdhint small">' + (locked ? '{{board.draw.lockedHint}}' : (HINT[st.tool] || '{{board.draw.hintPing}}')) + '</p>';
+      + (window.BoardHelp ? window.BoardHelp.btn('bb') : '') + '<button type="button" class="bb bdx" data-dact="done" aria-label="{{attr:sheet.header.close}}"><span aria-hidden="true">✕</span></button></div>'
+      + (locked ? '<p class="bdhint small bstat">{{board.draw.lockedHint}}</p>' : '<p class="bdhint small">' + (HINT[st.tool] || '{{board.draw.hintPing}}') + '</p>');
   }
   function setTool(k) {
     if (k !== 'ruler') endRuler();
