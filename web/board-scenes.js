@@ -156,8 +156,15 @@
   }
   function selected() { return (o.stickers() || []).find(s => s.id === st.sel) || null; }
   const nameOf = s => s.s.slice(0, 2) === 'b:' ? NAMES[s.s.slice(2)] || '?' : s.s.slice(0, 2) === 'a:' ? artName(s.s.slice(2)) : '{{plain:board.stickers.ownNoName}}';
-  async function act(what, s) {
-    s = s || selected(); if (!s) return;
+  // one change at a time, each made from the sticker as the last answer left it (#633: Bigger then Turn tapped quickly
+  // sent Turn from the old sticker, so whichever answer landed last undid the other)
+  let acting = Promise.resolve();
+  function act(what, s) {
+    const id = (s || selected() || {}).id; if (!id) return acting;
+    return (acting = acting.then(() => actNow(what, (o.stickers() || []).find(x => x.id === id))).catch(() => {}));
+  }
+  async function actNow(what, s) {
+    if (!s) return;
     if (what === 'remove') {   // Undo puts it back (a new one in its place: the server's history doesn't hold stickers)
       try { const r = await send('/api/board/sticker', { op: 'del', id: s.id }); if (st.sel === s.id) st.sel = ''; o.take(r.board, r.fogged);
         if (window.BOARD && window.BOARD.menu) window.BOARD.menu.removed(nameOf(s), () => put({ s: s.s, x: s.x, y: s.y, w: s.w, r: s.r, fl: s.fl })); }
