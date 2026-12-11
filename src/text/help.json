@@ -488,7 +488,7 @@
     "p06": "Under <b>⚙️ Account → 🛡️ Sign-in & security</b>:",
     "li07": "<b>Change email:</b> we send a code to the new address and one to your current one.",
     "li08": "<b>Set a password</b> or <b>Change password</b>; to remove it, open <b>Change password</b> and tap <b>Remove password</b>. Emailed codes always work too.",
-    "li09": "<b>Sign in with Google, Apple, Discord or Twitch:</b> the outside logins linked to your account. Don’t recognise one? <b>Disconnect</b> it. To link one, leave the table (☰ → Leave the table) once your changes have synced, then sign in with it using the same email address.",
+    "li09": "<b>Sign in with Google, Apple, Discord or Twitch:</b> the outside logins linked to your account. Don’t recognise one? <b>Disconnect</b> it. To link one, sign out (☰ → Leave the table) once your changes have synced, then sign in with it using the same email address.",
     "li10": "<b>Sign out everywhere else:</b> for a lost phone or a borrowed computer.",
     "h11": "Leave the table",
     "li12": "Your home page’s ☰ menu → <b>↩️ Leave the table</b> signs you out.",
