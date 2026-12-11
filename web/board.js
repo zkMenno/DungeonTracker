@@ -1162,17 +1162,74 @@
     const n = $('#bname'); if (n) { n.textContent = st.name || '{{plain:board.top.yourTable}}'; n.title = n.textContent; }   // title: the whole name when two lines cut it (board.css)
     const r = $('#bround');
     if (r) { const row = turnsOn() && Array.isArray(st.turns.list) ? st.turns.list[st.turns.cur] : null;
-      r.textContent = row ? '{{plain:board.top.round n=' + st.turns.round + ' who=' + (row.n || '') + '}}' : ''; r.hidden = !row; }
+      r.textContent = row ? '{{plain:board.top.round n=' + st.turns.round + ' who=' + (row.n || '') + '}}' : ''; r.hidden = !row || tbOn(); }
+    paintTurnbar();
     const c = $('#bconn'); if (c) c.hidden = st.live;
     document.body.classList.toggle('offline', !st.live);
   }
+  // the table's turn order as the players see it, from the live record, a step's answer or a re-read
+  function takeTurns(t) {
+    const was = turnsOn(); st.turns = t; drawAll(); turnAlertCheck(false);
+    if (was !== turnsOn()) toast(turnsOn() ? '{{plain:board.msg.fightOn}}' : '{{plain:board.msg.fightOff}}');
+  }
+
+  // ── The DM's turn strip (#863; spec: the project doc claude/board-turns-spec.md, "The board (slice 3)") ────────
+  // The DM and the seated co-DM run turns from the map: Back and Next turn step the DM's whole order on the server
+  // (server/pb_hooks/table.pb.js /api/tables/turns/step), so a Hidden seat or a Hidden or fogged enemy still gets its
+  // turn, and the round line names the row as the DM does (the step's answer, or GET /api/tables/turns/dm after a change
+  // this board didn't make; the players' copy says "A hidden figure"). Legendary actions and recharge stay in DM Tools
+  // (D4). One request in flight; a refusal says why in the strip and reads the turn again; a 404 (no longer the DM)
+  // takes the strip away. Players, the board-link tablet and spectators never get it.
+  const tb = { busy: false, n: '', kind: '', at: 0, reading: 0, msg: '', msgT: 0, edge: '', gone: false };
+  const tbOn = () => st.isDm && !TABLET && !SPEC() && !tb.gone && turnsOn();
+  function tbSay(m) { tb.msg = m; clearTimeout(tb.msgT); if (m) tb.msgT = setTimeout(() => { tb.msg = ''; paintTurnbar(); }, 10000); }
+  function tbRead() {   // the DM's name for the current row, once per turn
+    const at = +st.turns.at || 0; if (tb.reading === at) return; tb.reading = at;
+    pb.send('/api/tables/turns/dm?table=' + encodeURIComponent(TID), { requestKey: null }).then(r => {
+      if (r && r.n && st.turns && +r.at === +st.turns.at) { tb.n = r.n; tb.kind = r.kind; tb.at = +r.at; paintTurnbar(); }
+    }, e => { if (e && e.status === 404) { tb.gone = true; drawAll(); } });
+  }
+  function paintTurnbar() {
+    const el = $('#bturnbar'); if (!el) return;
+    const on = tbOn(); if (el.hidden === on) el.hidden = !on;
+    if (!on) return;
+    const T = st.turns, row = Array.isArray(T.list) ? T.list[T.cur] : null, known = tb.at === +T.at;
+    if (!known) tbRead();
+    const line = '{{plain:board.top.round n=' + T.round + ' who=' + (known ? tb.n : (row && row.n) || '') + '}}', rd = el.querySelector('.btbround');
+    if (rd.textContent !== line) { rd.textContent = line; rd.title = line; }
+    const key = turnKeyNow(), [bk, nx] = el.querySelectorAll('button');
+    bk.disabled = tb.busy || !st.live || tb.edge === key + '|-1'; nx.disabled = tb.busy || !st.live || tb.edge === key + '|1';
+    const m = el.querySelector('.btbmsg'); if (m.textContent !== tb.msg) m.textContent = tb.msg; m.hidden = !tb.msg;
+    el.querySelector('.btbfoe').hidden = !(known && tb.kind === 'foe');
+  }
+  async function tbStep(dir) {
+    if (tb.busy || !tbOn() || !st.live) return;
+    tb.busy = true; tbSay(''); paintTurnbar();
+    try {
+      const r = await api('/api/tables/turns/step', { table: TID, dir, at: +st.turns.at || 0 });
+      tb.n = r.dm.n; tb.kind = r.dm.kind; tb.at = tb.reading = +r.turns.at; tb.edge = '';
+      if (!st.turns || +r.turns.at >= +st.turns.at) takeTurns(r.turns);   // (the live record may already have brought a newer one)
+    } catch (e) {
+      const sc = e && e.status, j = (e && e.response) || {};
+      if (sc === 404) tb.gone = true;
+      else {
+        tbSay(sc === 429 ? '{{plain:board.turnbar.tooFast}}' : sc === 409 && j.message ? j.message : '{{plain:board.turnbar.notSent}}');
+        if (j.code === 'turnsFirst' || j.code === 'turnsLast') tb.edge = turnKeyNow() + '|' + dir;
+        tb.reading = 0;   // the DM's row again, with the turn as it is now
+        if (j.code === 'turnsMoved' && j.turns) takeTurns(j.turns);
+        else pb.collection('tables').getOne(TID, { fields: 'turns', requestKey: null }).then(x => takeTurns(x.turns || null), () => {});
+      }
+    }
+    tb.busy = false; if (tb.gone) drawAll(); else paintTurnbar();
+  }
+
   function paintBar() {
     const b = st.board, set = (id, on, dis) => { const el = $(id); if (!el) return; if (on !== undefined) el.setAttribute('aria-pressed', String(!!on)); if (dis !== undefined) el.disabled = !!dis; };
     set('#bfollow', st.follow, !myToken());
     { const gt = $('#bgoto'); if (gt) { const h = visibleMaps().length < 2; if (gt.hidden !== h) gt.hidden = h; } }
     set('#bundo', undefined, !(b && mayHistory() && (putBack || ((b.undo || []).length && turnHistory()))));
     set('#bredo', undefined, !(b && (b.redo || []).length && mayHistory() && turnHistory()));
-    const mode = $('#bmode'); if (mode) { mode.textContent = turnsOn() ? '{{plain:board.bar.turnMode}}' : '{{plain:board.bar.freeMode}}'; mode.classList.toggle('turn', turnsOn()); }
+    const mode = $('#bmode'); if (mode) { mode.textContent = turnsOn() ? '{{plain:board.bar.turnMode}}' : '{{plain:board.bar.freeMode}}'; mode.classList.toggle('turn', turnsOn()); mode.hidden = tbOn(); }
     const lk = $('#block'); if (lk) { lk.setAttribute('aria-pressed', String(!!(b && b.locked))); lk.disabled = !st.live; lk.querySelector('.blab').textContent = b && b.locked ? '{{plain:board.bar.locked}}' : '{{plain:board.bar.lock}}'; }
     for (const id of ['#bmapsbtn', '#bgridbtn', '#bcoverbtn', '#bfogbtn']) set(id, undefined, !st.live);
     set('#bmapsbtn', st.panel === 'maps'); set('#bgridbtn', st.panel === 'grid'); set('#bcoverbtn', st.panel === 'cover'); set('#bfogbtn', st.panel === 'fog');
@@ -1485,8 +1542,7 @@
     if (st.feed) sub('feed', 'roll_feeds', st.feed, e => { if (e.record && e.action !== 'delete') takeRolls(e.record.rolls || []); });
     sub('table', 'tables', TID, e => {
       if (e.action === 'delete' || !e.record) { location.href = '/'; return; }
-      const was = turnsOn(); st.turns = e.record.turns || null; st.name = e.record.name || st.name; drawAll(); turnAlertCheck(false);
-      if (was !== turnsOn()) toast(turnsOn() ? '{{plain:board.msg.fightOn}}' : '{{plain:board.msg.fightOff}}');
+      st.name = e.record.name || st.name; takeTurns(e.record.turns || null);
     }, 'id,name,turns');   // a turn change carries the order, not the whole table record (#525)
     let first = true;   // the first connect is the start, already read (unless it was refused: missed, #663)
     window.liveSub(pb, () => pb.realtime.subscribe('PB_CONNECT', () => { setLive(true); if (first && !missed) { first = false; return; } first = false; missed = false; readAll().catch(() => {}); fxEmit('connect', {}); }));
@@ -2591,6 +2647,8 @@
       case 'selbox': st.selBox = !st.selBox; selBar(); break;   // #347
       case 'selclear': selClear(); break;
       case 'undo': step('undo'); break;
+      case 'turnback': tbStep(-1); break;
+      case 'turnnext': tbStep(1); break;
       case 'redo': step('redo'); break;
       case 'lock': layout({ locked: !st.board.locked }).then(ok => ok && toast(st.board.locked ? '{{plain:board.msg.lockedNow}}' : '{{plain:board.msg.unlockedNow}}')); break;
       case 'maps': openPanel('maps'); break;
@@ -2729,7 +2787,13 @@
       + '<header class="btop"><a class="btn bback" href="/" data-act="back">← <span class="bbl">{{board.top.sheet}}</span></a><div class="btitle"><h1 id="bname"></h1><p id="bround" class="small" hidden></p><p id="bmove" class="small bmove" hidden></p></div>'
       + '<span id="bconn" class="bconn" role="status" hidden>{{board.top.reconnecting}}</span>'
       // top right, apart from the rail (#538): the movement mode, the save state, Undo and Redo, then full screen
-      + '<div id="bcl" class="bcl"><span id="bmode" class="bmode" role="status"></span><span id="bsave" class="bsave small" role="status" aria-live="polite"></span>'
+      + '<div id="bcl" class="bcl"><span id="bmode" class="bmode" role="status"></span>'
+      // the DM's turn strip (#863): the round, Back and Next turn; its message and the DM Tools line under it
+      + '<div id="bturnbar" class="bturnbar" role="group" aria-label="{{attr:board.turnbar.label}}" hidden><div class="btbrow"><span class="btbround" aria-live="polite"></span>'
+      + '<button type="button" class="bb" data-act="turnback" aria-label="{{attr:board.turnbar.backLong}}" title="{{attr:board.turnbar.backLong}}"><span aria-hidden="true">‹</span><span class="blab">{{board.turnbar.back}}</span></button>'
+      + '<button type="button" class="bb btbnext" data-act="turnnext"><span class="blab">{{board.turnbar.next}}</span><span aria-hidden="true">›</span></button></div>'
+      + '<div class="btbnotes"><p class="btbmsg small" role="status" hidden></p><p class="btbfoe small" hidden>{{board.turnbar.foe}}</p></div></div>'
+      + '<span id="bsave" class="bsave small" role="status" aria-live="polite"></span>'
       + '<span id="bedit" class="bedit" role="status" hidden>{{board.edit.chip}}</span><button type="button" class="bb bdone" id="bdone" title="{{attr:board.edit.doneLong}}" aria-label="{{attr:board.edit.doneLong}}" hidden><span aria-hidden="true">✓</span><span class="blab">{{board.edit.done}}</span></button>'
       + '<button type="button" class="bb" id="bundo" data-act="undo" aria-keyshortcuts="Control+Z" disabled><span aria-hidden="true">↶</span><span class="blab">{{board.bar.undo}}</span></button>'
       + '<button type="button" class="bb" id="bredo" data-act="redo" aria-keyshortcuts="Control+Shift+Z" disabled><span aria-hidden="true">↷</span><span class="blab">{{board.bar.redo}}</span></button>'

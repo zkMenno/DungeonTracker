@@ -1,0 +1,173 @@
+// The DM's turn strip on the board (#863 slice 3; web/board.js paintTurnbar and tbStep, web/board.css .bturnbar; the
+// server step is slice 1, server/pb_hooks/table.pb.js /api/tables/turns/step). Spec: the project doc
+// claude/board-turns-spec.md, "The board (slice 3)" and checks 11, 14-18. Why: the DM and co-DM run turns from the map
+// (Back and Next turn on their board, the round and who's up by the DM's own name for it) without DM Tools at every
+// turn, while players, the board-link tablet and spectators see nothing new and no Hidden seat's name reaches them.
+// A code table: the DM (laptop), Pip's player (phone), Corin's player (co-DM, 1024 laptop), Shade's player (seat
+// Hidden), a board-link tablet; a 16-enemy fight with a 60-character name. The DM's whole order is sent as DM Tools does.
+//   11. the DM's Next turn → Pip's board says "Your turn" within 2 s
+//   14. a double tap steps once; a step another screen beat: "The turn moved on another screen" and the server's turn
+//   15. the co-DM's board has the strip and it works; Pip's board and the tablet have none; a removed co-DM's strip goes
+//   16. offline: both buttons off; an enemy's turn: the DM Tools line; a Hidden seat's turn: no line, the seat's name
+//       to the DM, "A hidden figure" to Pip; Back on the first turn: the server's no, Back off
+//   17. #bmode at 1024: plain text (no border, no background)
+//   18. screenshots (boardturnbar-*.png in $OUT) at 320, 390, 844 × 390, 1024 × 768, 768 × 1024 and 1440, free and in
+//       turns (the 60-character name up), light, and dark at 390 and 1440
+// Run: node tools/test/web/e2e-boardturnbar.js [server URL], or through bash tools/verify.sh e2e-boardturnbar.
+const { chromium } = require('playwright'), watch = require('./watch');
+const B = watch.B, { ok, call } = watch;
+(async () => {
+  const b = await chromium.launch({ executablePath: watch.CHROMIUM });
+  try {
+    const t = Date.now(), opts = { extraHTTPHeaders: watch.OWN };
+    const d = await watch.make(b, 'tbd' + t + '@example.test', { width: 1280, height: 800 }, false, opts);
+    const code = await watch.codeTable(d, 'Fight night at Thornwall Keep');
+    const seat = async (n, link, view, touch) => { const p = await watch.make(b, 'tb' + n + t + '@example.test', view, touch, opts); await watch.addChar(p, 'https://www.dndbeyond.com/characters/' + link); return p; };
+    const a = await seat('a', '900000002', { width: 390, height: 844 }, true);   // Pip, phone
+    const c = await seat('c', '900000003', { width: 1024, height: 768 }, false);   // Corin, the co-DM
+    const s = await seat('s', '900000001', { width: 390, height: 844 }, true);   // Shade, Hidden (#806)
+    await s.evaluate(async id => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
+      await fetch('/api/collections/characters/records/' + id, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: tk }, body: JSON.stringify({ visibility: 'hidden' }) }); }, s.cid);
+    for (const p of [a, c, s]) await watch.joinCode(p, code);
+    await s.context().close();
+    const tid = await a.evaluate(() => SR.table && SR.table.id);
+    ok('(set-up) three seats at the DM\'s table', !!tid, tid);
+    ok('(set-up) the DM names Corin\'s player co-DM', (await call(d, '/api/tables/codm', { table: tid, character: c.cid })).s === 200);
+
+    const LONG = 'Archpriest Malvoreth the Unending, Keeper of the Drowned Bells'.slice(0, 60);
+    const ty = (id, name, hp) => ({ id, name, ac: 13, hp, kind: 'Medium humanoid', atk: [] });
+    const types = { gobt: ty('gobt', 'Goblin', 7), skel: ty('skel', 'Skeleton', 13), ogre: ty('ogre', 'Ogre', 59), drag: ty('drag', 'Young Red Dragon', 178), arch: ty('arch', LONG, 90) };
+    const copies = [], init = {};
+    const add = (id, tt, name, hp) => { copies.push({ id, t: tt, name, max: hp, hp, cond: [] }); init[name.toLowerCase()] = [id]; };
+    for (let i = 1; i <= 8; i++) add('gobc' + i, 'gobt', 'Goblin ' + i, 7);
+    for (let i = 1; i <= 5; i++) add('skel' + i, 'skel', 'Skeleton ' + i, 13);
+    add('ogre1', 'ogre', 'Ogre', 59); add('drag1', 'drag', 'Young Red Dragon', 178); add('arch1', 'arch', LONG, 90);
+    ok('(set-up) the DM\'s 16-enemy fight is saved', (await call(d, '/api/foes/fight', { table: tid, fight: { types, copies, init, num: { gobt: 8, skel: 5, ogre: 1, drag: 1, arch: 1 }, lair: false } })).s === 200);
+    await call(d, '/api/board/open', { table: tid });
+    const place = [a.cid, c.cid].map((id, i) => ({ k: 'c', id, x: 3 + i * 2, y: 14, sp: 6 }))
+      .concat(copies.map((x, i) => ({ k: 'f', id: x.id, x: 4 + (i % 8) * 3, y: 2 + Math.floor(i / 8) * 4, sz: /ogre|drag/.test(x.t) ? 2 : 1, sp: 6 })));
+    { const r = await call(d, '/api/board/layout', { table: tid, place }); ok('(set-up) the DM places 18 (the Hidden seat stays off the map)', r.s === 200, r); }
+
+    // the DM's whole order, as DM Tools sends it (#863 slice 2): Corin, Pip, Goblin 1, Shade (Hidden seat), the archpriest, the rest
+    const ORDER = [{ k: 'c:' + c.cid, n: 'Corin', t: 20, c: c.cid }, { k: 'c:' + a.cid, n: 'Pip', t: 18, c: a.cid }, { k: 'm:goblin 1', n: 'Goblin 1', t: 16 },
+      { k: 'c:' + s.cid, n: 'Shade', t: 15, c: s.cid }, { k: 'm:' + LONG.toLowerCase(), n: LONG, t: 14 }]
+      .concat(copies.filter(x => x.id !== 'gobc1' && x.id !== 'arch1').map((x, i) => ({ k: 'm:' + x.name.toLowerCase(), n: x.name, t: 13 - i })));
+    const sendOrder = (cur, since) => call(d, '/api/tables/turns', { table: tid,
+      turns: { since, round: 1, cur: Math.min(cur, 2), list: ORDER.filter(x => x.n !== 'Shade').slice(0, 3).map(x => Object.assign({ n: x.n, t: x.t }, x.c ? { c: x.c } : {})) },
+      dm: { since, round: 1, cur, list: ORDER } });
+    const turnsNow = async () => ((await call(d, '/api/collections/tables/records/' + tid)).j || {}).turns || {};
+
+    // ── the boards ────────────────────────────────────────────────────────────────────────────────────────────────
+    const open = async p => { await p.goto(B + '/board/' + tid); await p.waitForSelector('#bbar'); await p.waitForFunction(() => document.body.classList.contains('ready')); };
+    for (const p of [d, a, c]) await open(p);
+    const link = await call(d, '/api/board/link', { table: tid });
+    const tctx = await b.newContext({ ...opts, viewport: { width: 1024, height: 768 }, colorScheme: 'light', locale: 'en-GB', hasTouch: true, isMobile: true });
+    const tab = await tctx.newPage(); tab.setDefaultTimeout(30000); const terrs = []; watch(tab, terrs);
+    await tab.goto(B + '/tablet#' + link.j.code); await tab.waitForSelector('#tbback');
+    for (let i = 0; i < 100; i++) { const r = (await call(d, '/api/board/link/status', { table: tid })).j || {};
+      const w = [].concat(...(r.links || []).map(l => l.waiting || []), r.waiting || []); if (w.length) { await call(d, '/api/board/link/allow', { table: tid, screen: w[0].id, ok: true }); break; } await tab.waitForTimeout(200); }
+    await tab.waitForURL(/\/board\//, { timeout: 20000 }); await tab.waitForFunction(() => document.body.classList.contains('ready'));
+
+    const shown = (p, sel) => p.evaluate(x => { const e = document.querySelector(x); if (!e) return false; const r = e.getBoundingClientRect(); return !e.closest('[hidden]') && getComputedStyle(e).display !== 'none' && r.width > 0; }, sel);
+    const text = (p, sel) => p.evaluate(x => (document.querySelector(x) || {}).textContent || '', sel);
+    const until = (p, fn, arg, ms) => watch.until(p, fn, arg, ms || 8000);
+    const stripSays = (p, re) => until(p, r => new RegExp(r).test((document.querySelector('#bturnbar .btbround') || {}).textContent || ''), re.source);
+    const VIEWS = [['320', 320, 640], ['390', 390, 844], ['844x390', 844, 390], ['1024', 1024, 768], ['768x1024', 768, 1024], ['1440', 1440, 900]];
+    const frames = () => d.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));   // the layout after a resize
+    const shots = async tag => { for (const [n, w, h] of VIEWS) { await d.setViewportSize({ width: w, height: h }); await frames(); await d.screenshot({ path: watch.shot('boardturnbar-' + tag + '-' + n + '.png') }); }
+      await d.emulateMedia({ colorScheme: 'dark' });
+      for (const [n, w, h] of [VIEWS[1], VIEWS[5]]) { await d.setViewportSize({ width: w, height: h }); await frames(); await d.screenshot({ path: watch.shot('boardturnbar-' + tag + '-' + n + '-dark.png') }); }
+      await d.emulateMedia({ colorScheme: 'light' }); await d.setViewportSize({ width: 1280, height: 800 }); };
+
+    // ── free movement: no strip; 17: #bmode plain text ──────────────────────────────────────────────────────────────
+    ok('free: no strip on the DM\'s board', !(await shown(d, '#bturnbar')));
+    await d.setViewportSize({ width: 1024, height: 768 });
+    const plain = await d.evaluate(() => { const m = getComputedStyle(document.querySelector('#bmode')); return { bg: m.backgroundColor, sh: m.boxShadow, bd: m.borderStyle, txt: document.querySelector('#bmode').textContent }; });
+    ok('17. #bmode at 1024: plain text, no border, no background', plain.bg === 'rgba(0, 0, 0, 0)' && plain.sh === 'none' && plain.bd === 'none' && /Free/.test(plain.txt), plain);
+    await d.setViewportSize({ width: 1280, height: 800 });
+    await shots('free');
+
+    // ── turns on ───────────────────────────────────────────────────────────────────────────────────────────────────
+    let since = Date.now() - 5000;
+    ok('(set-up) the DM\'s whole order is sent at Corin\'s turn', (await sendOrder(0, since)).s === 200);
+    ok('the DM\'s board: the strip, "Round 1, Corin’s turn"', await stripSays(d, /^Round 1, Corin’s turn$/), await text(d, '#bturnbar'));
+    ok('…one round line: the title card\'s round and #bmode go', !(await shown(d, '#bround')) && !(await shown(d, '#bmode')));
+    ok('15. the co-DM\'s board has the strip too', await stripSays(c, /Corin’s turn/));
+    await until(a, () => !document.querySelector('#bround').hidden); await until(tab, () => !document.querySelector('#bround').hidden);
+    ok('15. Pip\'s board and the tablet: no strip, their round line stays', !(await shown(a, '#bturnbar')) && !(await shown(tab, '#bturnbar')) && await shown(a, '#bround') && await shown(tab, '#bround'));
+    { const sz = await d.evaluate(() => [...document.querySelectorAll('#bturnbar button')].map(x => { const r = x.getBoundingClientRect(); return Math.round(Math.min(r.width, r.height)); }));
+      ok('Back and Next turn: 44 px at least', sz.length === 2 && sz.every(x => x >= 44), sz); }
+    { const pos = await d.evaluate(() => { const k = [...document.querySelector('#bcl').children].filter(x => !x.hidden && getComputedStyle(x).display !== 'none').map(x => x.id); return k; });
+      ok('1280: the strip sits in the top cluster, before Saved', pos.indexOf('bturnbar') >= 0 && (pos.indexOf('bsave') < 0 || pos.indexOf('bturnbar') < pos.indexOf('bsave')), pos); }
+
+    // 11: Next turn → Pip's board says "Your turn" within 2 s
+    const t0 = Date.now(); await d.click('#bturnbar [data-act=turnnext]');
+    const yours = await until(a, () => { const e = document.querySelector('#turnalert.mine'); return !!e && /Your turn/.test(e.textContent); }, null, 2000);
+    ok('11. Next turn: Pip\'s board says "Your turn" within 2 s', yours, Date.now() - t0);
+    ok('…the strip: "Round 1, Pip’s turn"', await stripSays(d, /^Round 1, Pip’s turn$/));
+
+    // 16: an enemy's turn: the DM Tools line; a Hidden seat's turn: none, the seat's name to the DM only
+    await d.click('#bturnbar [data-act=turnnext]');
+    ok('16. an enemy\'s turn: "Recharge and legendary actions: DM Tools" under the strip', await stripSays(d, /Goblin 1’s turn/) && await until(d, () => !document.querySelector('#bturnbar .btbfoe').hidden)
+      && /Recharge and legendary actions: DM Tools/.test(await text(d, '#bturnbar .btbfoe')));
+    await d.click('#bturnbar [data-act=turnnext]');
+    ok('16. a Hidden seat\'s turn: the strip names Shade to the DM', await stripSays(d, /Shade’s turn/));
+    ok('16. …no DM Tools line on it', !(await shown(d, '#bturnbar .btbfoe')));
+    ok('16. …Pip\'s board reads "A hidden figure", never Shade', await until(a, () => /A hidden figure/.test(document.querySelector('#bround').textContent)) && !/Shade/.test(await a.evaluate(() => document.body.textContent)));
+    await d.click('#bturnbar [data-act=turnback]');
+    ok('Back: Goblin 1 again', await stripSays(d, /Goblin 1’s turn/));
+
+    // 14: a double tap steps once
+    let steps = 0; const count = r => { if (/\/api\/tables\/turns\/step$/.test(r.url())) steps++; }; d.on('request', count);
+    const before = await turnsNow();
+    await d.evaluate(() => { const n = document.querySelector('#bturnbar [data-act=turnnext]'); n.click(); n.click(); });
+    await stripSays(d, /Shade’s turn/); await d.waitForFunction(() => !document.querySelector('#bturnbar [data-act=turnnext]').disabled); d.off('request', count);   // (the strip idle again: a second request would have gone with the first tap)
+    const after = await turnsNow();
+    ok('14. a double tap: one request, one step (Shade, not past)', steps === 1 && await stripSays(d, /Shade’s turn/) && after.at > before.at, { steps, before: before.cur, after: after.cur });
+
+    // 14: the co-DM steps while the DM's step is on its way: the server says no, the strip shows the server's turn
+    await d.route('**/api/tables/turns/step', async route => {
+      const now = await turnsNow(); await call(c, '/api/tables/turns/step', { table: tid, dir: 1, at: now.at }); await route.continue(); }, { times: 1 });
+    await d.click('#bturnbar [data-act=turnnext]');
+    ok('14. a step another screen beat: "The turn moved on another screen"', await until(d, () => /The turn moved on another screen/.test(document.querySelector('#bturnbar .btbmsg').textContent)), await text(d, '#bturnbar'));
+    ok('14. …and the strip shows the server\'s turn (the archpriest, the DM\'s own 60-character name)', await stripSays(d, /^Round 1, Archpriest Malvoreth/), await text(d, '#bturnbar .btbround'));
+    { const w = await d.evaluate(() => { const e = document.querySelector('#bturnbar .btbround'); return { title: e.title, over: e.scrollWidth > e.clientWidth }; });
+      ok('…the whole name is its hover text', w.title.indexOf('Keeper of the Drowned') > 0, w); }
+    await shots('turns');
+    { await d.setViewportSize({ width: 320, height: 640 });
+      const fit = await d.evaluate(() => { const r = e => e.getBoundingClientRect(), bar = r(document.querySelector('#bturnbar')), round = document.querySelector('#bturnbar .btbround');
+        const tops = [...document.querySelectorAll('.btop > *:not([hidden])')].map(r).filter(x => x.width).map(x => x.bottom);
+        return { right: Math.round(bar.right), left: Math.round(bar.left), w: innerWidth, top: Math.round(bar.top), topBar: Math.round(Math.max(...tops)), cut: round.scrollWidth > round.clientWidth,
+          ell: getComputedStyle(round).textOverflow, side: document.documentElement.scrollWidth <= innerWidth }; });
+      ok('320: the strip under the top bar, inside the screen, the round line cut with an ellipsis', fit.right <= fit.w && fit.left >= 0 && fit.top >= fit.topBar && fit.cut && fit.ell === 'ellipsis' && fit.side, fit);
+      await d.setViewportSize({ width: 1280, height: 800 }); }
+
+    // 15: the co-DM's Next works, and the DM's strip follows a change it didn't make (GET /api/tables/turns/dm)
+    await c.click('#bturnbar [data-act=turnnext]');
+    ok('15. the co-DM\'s Next turn steps the table', await stripSays(c, /Goblin 2’s turn/));
+    ok('…and the DM\'s strip follows it', await stripSays(d, /Goblin 2’s turn/));
+
+    // 16: offline, both buttons off
+    await d.context().setOffline(true);
+    ok('16. offline: Back and Next turn are off', await until(d, () => [...document.querySelectorAll('#bturnbar button')].every(x => x.disabled)));
+    await d.context().setOffline(false);
+    ok('…and on again when back', await until(d, () => [...document.querySelectorAll('#bturnbar button')].every(x => !x.disabled), null, 20000));
+
+    // the first turn of a new fight: Back is the server's no, then off
+    since = Date.now() - 1000; await sendOrder(0, since);
+    await stripSays(d, /^Round 1, Corin’s turn$/);
+    await d.waitForFunction(() => !document.querySelector('#bturnbar [data-act=turnback]').disabled);
+    await d.click('#bturnbar [data-act=turnback]');
+    ok('Back on the first turn: "This is the first turn of the fight", Back off', await until(d, () => /first turn of the fight/.test(document.querySelector('#bturnbar .btbmsg').textContent)
+      && document.querySelector('#bturnbar [data-act=turnback]').disabled && !document.querySelector('#bturnbar [data-act=turnnext]').disabled), await text(d, '#bturnbar'));
+
+    // 15: a removed co-DM's strip goes on its next step (404)
+    await call(d, '/api/tables/codm', { table: tid, character: '' });
+    await c.click('#bturnbar [data-act=turnnext]');
+    ok('15. a removed co-DM: the strip goes', await until(c, () => document.querySelector('#bturnbar').hidden));
+    ok('…and the turn didn\'t move', (await turnsNow()).cur === 0);
+
+    ok('no page errors', !d.errs.length && !a.errs.length && !c.errs.length && !terrs.length, d.errs.concat(a.errs, c.errs, terrs));
+  } catch (e) { ok('the run finished', false, String(e && e.stack || e)); }
+  finally { await b.close(); }
+})();
