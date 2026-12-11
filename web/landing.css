@@ -402,19 +402,18 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 @media (max-width:520px){ .hero-text .works{margin:-16px 0 24px} }
 
 /* Bring any character: the party is one canvas (790 × 366, the five heroes' box on the board) whose parts are placed in
-   percent and whose plate text is sized in container units, so it scales as a whole. A soft glow hides the pictures'
-   edges; each hero fades out at the feet. */
+   percent and whose plate text is sized in container units, so it scales as a whole. */
 .bring{position:relative;text-align:center}
 .bring::before{content:"";position:absolute;left:50%;top:190px;width:min(1150px,100%);height:360px;transform:translateX(-50%);z-index:-1;pointer-events:none;
   background:radial-gradient(closest-side,color-mix(in srgb,var(--brass) 18%,transparent),transparent)}
 .bringsub{margin:0 auto 44px;max-width:44em;color:var(--muted);font-size:1.125rem;line-height:1.45;text-wrap:balance}
-/* Bring any character: the five heroes stand on the Waterdeep-inspired harbour overlook (::before: painted backdrop,
-   warm sunset backlight glow, and a grounded floor shadow), with knee-height evening haze (::after, z-index 4) behind
-   the parchment plates (z-index 6). Outer heroes step slightly back and darker; every hero catches a warm top/edge
-   light and steps forward into the glow on hover or focus. */
+/* The five heroes stand on the Waterdeep-inspired harbour overlook (::before: painted backdrop, warm sunset backlight
+   glow, and a grounded floor shadow), with knee-height evening haze (::after, z-index 4) behind the parchment plates
+   (z-index 6). Outer heroes step slightly back and darker; every hero catches a warm top/edge light and steps forward
+   into the glow on hover or focus. */
 .party{container-type:inline-size;position:relative;isolation:isolate;overflow-x:clip;width:min(910px,100%);aspect-ratio:790/366;margin:0 auto 32px}
 .party::before{content:"";position:absolute;inset:5% 0 0;z-index:0;pointer-events:none;border-radius:18px;
-  border:1px solid color-mix(in srgb,var(--brass) 24%,var(--line));box-shadow:var(--shadow);
+  border:1px solid color-mix(in srgb,var(--brass) 24%,var(--line));
   background:
     radial-gradient(ellipse 72% 18% at 50% 86%,rgba(8,13,20,.72),transparent 72%),
     radial-gradient(ellipse 52% 54% at 50% 42%,rgba(226,176,74,.28),rgba(226,176,74,.08) 48%,transparent 74%),
