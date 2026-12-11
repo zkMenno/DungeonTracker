@@ -85,7 +85,8 @@
     "full": "A board holds 60 tokens at most. Take some off first.",
     "backInTray": "{what} went back to the tray.",
     "placed": "{n} placed. Undo takes them back.",
-    "all": "Everyone"
+    "all": "Everyone",
+    "someLeft": "{n} placed; {left} didn’t fit near the drop and wait in the tray."
   },
   "pop": {
     "hidden": "{name} is hidden from the players. It waits in the tray.",

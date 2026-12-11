@@ -128,7 +128,8 @@
     "full": "Toast: a group or Place everyone would pass the board's 60 tokens",
     "backInTray": "Toast after the top bar's Undo took a placed group off the map ({what}: the group's name, or Everyone)",
     "placed": "Toast after a group or Place everyone was put on the map",
-    "all": "The name Undo's toast uses for Place everyone's tokens"
+    "all": "The name Undo's toast uses for Place everyone's tokens",
+    "someLeft": "Toast when a group's cluster ran out of free room (12 squares out) for some tokens"
   },
   "pop": {
     "hidden": "Toast after the DM picks Hidden for an enemy in its map pop: its token leaves the map",

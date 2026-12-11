@@ -7,6 +7,8 @@
 // - Place everyone (1 action) puts all 20 on the board, none overlapping (the Large ogre and dragon take 2×2), and all in
 //   the window; the top bar's ↶ takes all 20 back to the tray in one step;
 // - dragging "Party ×4" and "Goblin ×8" (2 actions) places 12, none overlapping; one ↶ takes the goblins back;
+// - a drop on the ogre leaves it where it is, the goblins around it; a Hidden goblin stays out of "Goblin ×7";
+// - the heroes' dots keep their initial (a picture's address escaped);
 // - a hex grid: Place everyone puts every token on its own cell;
 // - 390: the tray scrolls sideways with an "n more" cue while some of it is out of sight.
 // Screenshots: boardplace-tray-1440.png, boardplace-all-1440.png, boardplace-tray-390.png in $OUT.
@@ -53,6 +55,22 @@ const B = watch.B, { ok, call } = watch;
     const back = await until(async () => (await tokens()).length === 0);
     ok('one ↶ takes all 20 back to the tray', back);
 
+    // a drop onto tokens already there moves none of them; a Hidden goblin stays out of the group; the heroes' dots keep
+    // their initial (a picture's address is escaped, R4)
+    ok('the heroes\' tray dots carry their initial, hidden from screen readers', await d.evaluate(() => [...document.querySelectorAll('#btray [data-place=c] .bdot, #btray [data-group=party] ~ * .bdot')].every(e => e.getAttribute('aria-hidden') === 'true' && e.textContent.length === 1)));
+    await call(d, '/api/board/layout', { table: tid, place: [{ k: 'f', id: 'ogre1', x: 10, y: 6, sz: 2, sp: 6 }] });
+    const f2 = { types, copies: copies.map(c => c.id === 'gobc8' ? Object.assign({}, c, { vis: 'h' }) : c), num: { gobt: 8, skel: 5, ogre: 1, drag: 1, arch: 1 } };
+    await call(d, '/api/foes/fight', { table: tid, fight: f2 });
+    await d.reload(); await d.waitForFunction(() => document.body.classList.contains('ready') && document.querySelector('[data-group="t:gobt"]'));
+    ok('a Hidden goblin stays out of its group (Goblin ×7)', await d.evaluate(() => document.querySelector('[data-group="t:gobt"]').textContent.trim()) === 'Goblin ×7');
+    const og = await d.evaluate(() => { const r = document.querySelector('.btok[data-id=ogre1]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    { const r = await d.evaluate(() => { const e = document.querySelector('[data-group="t:gobt"]').getBoundingClientRect(); return { x: e.x + e.width / 2, y: e.y + e.height / 2 }; });
+      await d.mouse.move(r.x, r.y); await d.mouse.down(); await d.mouse.move(r.x, r.y - 40, { steps: 4 }); await d.mouse.move(og.x, og.y, { steps: 8 }); await d.mouse.up(); }
+    const onOgre = await until(async () => { const l = await tokens(); return l.length === 8 ? l : null; });
+    ok('dropped on the ogre: 7 goblins placed around it, the ogre unmoved and nothing overlapping', onOgre && onOgre.find(x => x.id === 'ogre1').x === 10 && !overlaps(onOgre).length && !onOgre.some(x => x.id === 'gobc8'), onOgre);
+    await call(d, '/api/foes/fight', { table: tid, fight: { types, copies, num: f2.num } });
+    await call(d, '/api/board/layout', { table: tid, remove: (await tokens()).map(x => x.id) });
+    await d.reload(); await d.waitForFunction(() => document.body.classList.contains('ready') && document.querySelector('[data-group="party"]'));
     // drag the party and the goblins
     const dragTo = async (sel, x, y) => { const r = await d.evaluate(s => { const e = document.querySelector(s).getBoundingClientRect(); return { x: e.x + e.width / 2, y: e.y + e.height / 2 }; }, sel);
       await d.mouse.move(r.x, r.y); await d.mouse.down(); await d.mouse.move(r.x, r.y - 40, { steps: 4 }); await d.mouse.move(x, y, { steps: 8 }); await d.mouse.up(); };

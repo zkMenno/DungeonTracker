@@ -1213,12 +1213,12 @@
     // (a Hidden copy stays on its own: putting it on the map reveals it); ▾ opens a group's members to place one
     const groups = trayGroups(chars, foes), inGroup = new Set(groups.flatMap(g => g.ids));
     const one = (kind, id) => kind === 'c' ? charItem(chars.find(m => m.character === id)) : foeItem(foes.find(c => c.id === id));
-    const charItem = m => { const pic = trayPic(m.character); return '<button type="button" class="btitem" data-place="c" data-id="' + esc(m.character) + '"><span class="bdot' + (pic ? ' pic' : '') + '" style="--ring:' + ringOf(m.character) + (pic ? ';background-image:url(' + JSON.stringify(pic) + ')' : '') + '"></span><span class="btn-n">' + esc(m.name || '?') + '</span></button>'; };
+    const charItem = m => { const pic = trayPic(m.character); return '<button type="button" class="btitem" data-place="c" data-id="' + esc(m.character) + '"><span class="bdot' + (pic ? ' pic' : '') + '" style="--ring:' + ringOf(m.character) + (pic ? ';background-image:url(&quot;' + esc(pic) + '&quot;)' : '') + '" aria-hidden="true">' + esc(initialOf(m.name)) + '</span><span class="btn-n">' + esc(m.name || '?') + '</span></button>'; };
     const foeItem = c => '<button type="button" class="btitem foe' + (visOf(c) === 'h' ? ' hid' : '') + '" data-place="f" data-id="' + esc(c.id) + '"'
         + (visOf(c) === 'h' ? ' title="{{attr:board.tray.hiddenHelp}}"' : '') + '><span class="bdot" style="--ring:#B3261E"></span><span class="btn-n">'
         + (visOf(c) === 'h' ? '<span aria-hidden="true">🙈 </span>' : '') + esc(c.name || '?') + (visOf(c) === 'h' ? '<span class="vh"> ({{board.tray.hidden}})</span>' : '') + '</span></button>';
     tr.innerHTML = '<span class="btraylab">{{board.tray.place}}</span>'
-      + (chars.length + foes.length > 1 ? '<button type="button" class="btitem ball" data-placeall="1">{{board.tray.everyone}}</button>' : '')
+      + (chars.filter(m => !(st.hidSeats && st.hidSeats.has(m.character))).length + foes.filter(c => visOf(c) !== 'h').length > 1 ? '<button type="button" class="btitem ball" data-placeall="1">{{board.tray.everyone}}</button>' : '')
       + groups.map(g => '<span class="btgrp"><button type="button" class="btitem grp' + (g.foe ? ' foe' : '') + '" data-group="' + esc(g.key) + '"><span class="bdot" style="--ring:' + (g.foe ? '#B3261E' : 'var(--brass)') + '"></span><span class="btn-n">' + esc(g.name) + ' ×' + g.ids.length + '</span></button>'
         + '<button type="button" class="btitem btopen" data-gopen="' + esc(g.key) + '" aria-expanded="' + trayOpen.has(g.key) + '" aria-label="' + esc('{{plain:board.tray.members name=' + g.name + '}}') + '">' + (trayOpen.has(g.key) ? '▴' : '▾') + '</button></span>'
         + (trayOpen.has(g.key) ? g.ids.map(id => one(g.foe ? 'f' : 'c', id)).join('') : '')).join('')
@@ -2610,16 +2610,16 @@
     const g = trayGroups(chars, foes).find(x => x.key === key); if (!g) return;
     if (!g.foe && !isTablet()) await Promise.all(g.ids.filter(id => !st.chars[id]).map(id => readSheet(id).catch(() => {})));
     const w = toWorld(sx == null ? innerWidth / 2 : sx, sy == null ? innerHeight / 2 : sy);
-    groupPut(cluster(g.ids.map(id => trayToken(g.foe ? 'f' : 'c', id)), w.x, w.y), g.name);
+    groupPut(cluster(g.ids.map(id => trayToken(g.foe ? 'f' : 'c', id)), w.x, w.y), g.name, g.ids.length);
   }
   // one call for the lot; the top bar's ↶ then takes the whole group back off the map (Remove's way back, #538 job 2:
   // the server's history has no "placed" entry). At most 60 tokens on a board (board_utils.js MAX_TOKENS)
-  function groupPut(put, what) {
+  function groupPut(put, what, want) {
     if (!put.length) return;
     if ((st.board.tokens || []).length + put.length > 60) { toast('{{plain:board.tray.full}}', 'bad'); return; }
     layout({ place: put }).then(ok => { if (!ok) return;
       putBack = { what, run: () => layout({ remove: put.map(t => t.id) }).then(ok => ok && toast('{{plain:board.tray.backInTray what=' + what + '}}')) };
-      toast('{{plain:board.tray.placed n=' + put.length + '}}'); paintBar(); });
+      toast(want > put.length ? '{{plain:board.tray.someLeft n=' + put.length + ' left=' + (want - put.length) + '}}' : '{{plain:board.tray.placed n=' + put.length + '}}'); paintBar(); });
   }
   // Place everyone (#864): the party left of the view's middle, every unplaced enemy that isn't Hidden right of it, in
   // one call (one Undo). "The view" is what's on screen now, clear of the rail
@@ -2630,7 +2630,7 @@
     const a = toWorld(mx - off, my), b = toWorld(mx + off, my), busy = new Set();
     for (const t of st.board.tokens || []) for (let i = 0; i < (GR.hex(G()) ? 1 : t.sz); i++) for (let j = 0; j < (GR.hex(G()) ? 1 : t.sz); j++) busy.add(Math.round(t.x + i) + ',' + Math.round(t.y + j));
     const heroes = chars.filter(m => !(st.hidSeats && st.hidSeats.has(m.character)));
-    groupPut(cluster(heroes.map(m => trayToken('c', m.character)), a.x, a.y, busy).concat(cluster(foes.map(c => trayToken('f', c.id)), b.x, b.y, busy)), '{{plain:board.tray.all}}');
+    groupPut(cluster(heroes.map(m => trayToken('c', m.character)), a.x, a.y, busy).concat(cluster(foes.map(c => trayToken('f', c.id)), b.x, b.y, busy)), '{{plain:board.tray.all}}', heroes.length + foes.length);
   }
   // place a party character or an enemy from the tray: where it was dropped, or the middle of the screen
   async function place(kind, id, sx, sy) {
@@ -2862,7 +2862,7 @@
       const big = ((innerWidth > innerHeight) !== (lastW > lastH) && innerWidth !== lastW) || Math.abs(innerWidth - lastW) >= lastW / 5;
       lastW = innerWidth; lastH = innerHeight;
       if (st.follow) followMe(false); else if ((big && !st.zLock) || mapGone()) { cancelAnimationFrame(fling); fit(); }
-      if (st.pop) paintPop(); });
+      if (st.pop) paintPop(); trayMore(); });
   }
   function fail(msg) { const app = $('#board'); app.innerHTML = '<div class="bfail card"><p>' + msg + '</p><p><a class="btn" href="/">{{board.fail.home}}</a></p></div>'; }
 
