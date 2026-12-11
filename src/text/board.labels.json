@@ -473,7 +473,6 @@
     "clearedMine": "Toast after Clear mine",
     "lock": "DM button: only the DM may draw",
     "unlock": "DM button while drawing is locked",
-    "done": "Button: put the tools away",
     "measure": [
       "Ruler readout",
       "{m} metres and {n} squares, e.g. \"9 m (6 squares)\""
@@ -509,7 +508,6 @@
     ],
     "button": "DM bar button: open the scenes panel",
     "title": "Panel heading",
-    "close": "Button: close the panel",
     "empty": "Panel, no scenes yet",
     "listLoading": "Panel, while the list loads",
     "holds": "Under a scene's name: what it holds",
@@ -548,7 +546,6 @@
     ],
     "button": "DM bar button",
     "title": "Panel heading",
-    "close": "Button: close the panel",
     "hint": "Panel, no sticker picked",
     "selected": "Above the buttons for the picked sticker",
     "smaller": "Button",
@@ -770,7 +767,6 @@
     "edit": "Text: Edit",
     "tokenLights": "Text: Token lights",
     "finish": "Text: Finish",
-    "done": "Text: Done",
     "back": "Text: Back",
     "off": "Text: No light",
     "closed": "Text: Closed",
@@ -926,5 +922,12 @@
     "noNpcs": "Toast: Add an NPC here, but the DM has no NPCs",
     "noHandouts": "Toast: Add a handout here, but the table has none",
     "npcGone": "Toast: Undo of a removed NPC card whose NPC belongs to someone else now"
+  },
+  "help": {
+    "_": [
+      "Help",
+      "The \"?\" in every board tool panel and in the Marks and Walls rows (#866): it shows or hides the how-to text in all of them."
+    ],
+    "label": "The \"?\" button's name, read out and shown on hover"
   }
 }
