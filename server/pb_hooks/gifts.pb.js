@@ -88,7 +88,7 @@ routerAdd("POST", "/api/gifts", (e) => {
     const item = G.giftItem(it.inv, b.qty); if (!item) { no = "big"; return; }
     const r = new Record(tx.findCollectionByNameOrId("item_gifts"));
     r.set("campaign", camp); r.set("from", b.from); r.set("to", b.to); r.set("fromName", from.getString("name").slice(0, 80)); r.set("ask", false);
-    r.set("state", "pending"); r.set("src", b.src); r.set("qty", b.qty); r.set("fromBase", it.qty); r.set("item", item); r.set("by", me);
+    r.set("state", "pending"); r.set("src", b.src); r.set("qty", b.qty); r.set("fromBase", it.qty - it.lost); r.set("item", item); r.set("by", me);   // (below the drops, #872)
     tx.save(r); out = r;
   });
   if (no === "404") throw new NotFoundError("{{plain:server.gift.notThere}}");

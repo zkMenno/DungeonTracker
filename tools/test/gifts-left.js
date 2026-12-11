@@ -92,25 +92,26 @@ function sim(seeds, steps) {
     const gl = () => G.giftsLeft(rows, now), no = (k, d) => { if (!bad[k]) bad[k] = { seed, d }; };
     const settleOut = x => { const pre = gl().rows, b = G.settle(rows, now, x.id); rows = rows.filter(y => y !== x); rows.forEach(y => { if (y.id in b) y.fromBase = b[y.id]; });
       const post = gl().rows; for (const k in post) if (post[k] !== pre[k]) no('a settle changes another gift', [k, pre[k], post[k]]); };
-    const add = (qty, ask) => rows.push({ id: 'r' + (++t), qty, fromBase: now, state: 'pending', ask, created: String(t).padStart(5, '0') });
+    const add = (qty, ask) => rows.push({ id: 'r' + (++t), qty, fromBase: ask ? now : now - lost, state: 'pending', ask, created: String(t).padStart(5, '0') });
     for (let i = 0; i < steps; i++) {
       const was = gl(), pend = rows.filter(x => x.state === 'pending'), op = rnd(10); let down = false, got = null, dropRec = false;
       if (op <= 1) { const l = was.left - lost; if (l >= 1) add(1 + rnd(l), false); }
       else if (op === 2) add(1 + rnd(5), true);
       else if (op === 3 && pend.length) {
         const x = pend[rnd(pend.length)];
-        if (x.ask) { const l = was.left - lost; if (l <= 0) rows = rows.filter(y => y !== x); else { x.qty = Math.min(x.qty, l); x.fromBase = now - lost; x.state = 'accepted'; got = [x, l]; } }
+        if (x.ask) { const l = was.left - lost; if (l <= 0) rows = rows.filter(y => y !== x); else { x.qty = Math.min(x.qty, l); x.fromBase = now - lost; x.late = false; x.state = 'accepted'; got = [x, l]; } }
         else if (!(G.handOver(rows, x.id, now, lost) > 0)) settleOut(x);
         else {
           const cap = Math.min(was.rows[x.id], was.rows[x.id] + was.left - lost), sh = G.shrinkTo(rows, x.id, now, lost);
           if (sh) { x.qty = sh.qty; rows.forEach(y => { if (y.id in sh.bases) y.fromBase = sh.bases[y.id]; }); }
           const mid = gl().rows; for (const k in mid) if (k !== x.id && mid[k] !== was.rows[k]) no('a shrunk Accept changes another gift', k);
           if (lost) x.fromBase = Math.min(x.fromBase, now - lost);
+          x.late = false;   // (its base is now below the drops)
           x.state = 'accepted'; got = [x, cap];
         }
       } else if (op === 4 && pend.length) { const x = pend[rnd(pend.length)]; if (x.ask) rows = rows.filter(y => y !== x); else settleOut(x); }
       else if (op === 5) pend.forEach(x => { if (!x.ask && rows.includes(x) && !(gl().rows[x.id] > 0)) settleOut(x); });
-      else if (op === 6) { const l = rnd(4) ? was.left - lost : now - lost; if (l > 0) { lost += 1 + rnd(l); rows.forEach(x => { if (x.state === 'accepted') x.late = true; }); } }   // 1 in 4 from a phone that hadn't seen the gifts
+      else if (op === 6) { const l = rnd(4) ? was.left - lost : now - lost; if (l > 0) { lost += 1 + rnd(l); rows.forEach(x => { x.late = true; }); } }   // 1 in 4 from a phone that hadn't seen the gifts
       else if (op === 7 && lost && lost <= was.left) { now -= lost; lost = 0; down = true; dropRec = true; }   // the drops recorded on D&D Beyond
       else if (op <= 8) { if (now) { now -= 1 + rnd(now); lost = 0; down = true; } }
       else { now += 1 + rnd(6); lost = 0; }
@@ -118,7 +119,7 @@ function sim(seeds, steps) {
       if (given > now) no('more given than the giver has', [given, now]);
       if (got && got[0].qty > got[1]) no('an Accept hands over more than was left (after drops)', [got[0].qty, got[1]]);
       if (got && aft.rows[got[0].id] !== got[0].qty) no('a just-accepted gift doesn\'t count whole', got[0].qty);
-      if (dropRec) rows.forEach(x => { if (x.state === 'accepted' && !x.late && x.id in was.rows && aft.rows[x.id] < was.rows[x.id]) no('recording drops made before an Accept takes them off that gift', x.id); });
+      if (dropRec) rows.forEach(x => { if (!(x.ask && x.state === 'pending') && !x.late && x.id in was.rows && aft.rows[x.id] < was.rows[x.id]) no('recording drops made before a give or an Accept takes them off that gift', x.id); });
       if (!down) rows.forEach(x => { if (x.state === 'accepted' && (!got || x !== got[0]) && x.id in was.rows && aft.rows[x.id] < was.rows[x.id]) no('an accepted gift shrinks without a D&D Beyond removal', x.id); });
     }
   }
