@@ -799,7 +799,11 @@ body > #msg.bad::before{top:9px}
 .helpsec a{color:var(--brass)}
 .helpsum{color:var(--muted);margin:0 0 8px}
 .helpshot{float:right;width:min(250px,38%);margin:6px 0 16px 24px;clear:right}
-.helpshot img{display:block;width:100%;height:auto;border-radius:16px;border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+/* each help picture sits in the front page's phone frame (.phone above: dark bezel in both modes), drawn here rather than
+   baked into the pictures so a retake stays a plain screenshot (#854): the bezel is the image's own transparent border
+   over a border-box gradient, and the browser clips the picture to the border's inner curve (26 − 7 = 19 px) */
+.helpshot img{display:block;box-sizing:border-box;width:100%;height:auto;border:7px solid transparent;border-radius:26px;
+  background:linear-gradient(160deg,#2b2620,#121010) border-box;box-shadow:0 14px 30px rgba(0,0,0,.35),0 0 0 1px rgba(255,255,255,.07)}
 .helpshot figcaption{font-size:.875rem;color:var(--muted);margin-top:6px;line-height:1.4;text-align:center}
 @media (max-width:620px){
 .helpshot{float:none;width:min(300px,86%);margin:12px auto 16px} .helpsec{padding:18px 16px} .helpsec h2{font-size:1.5rem}
@@ -1227,7 +1231,8 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 @media (hover:hover) and (pointer:fine){
 .dmmain .btn.quiet:hover{color:var(--ink);text-decoration:underline}
 }
-.onbdm{max-width:520px;margin:12px auto 0;text-align:center}
+.onbdm{margin:-4px 0 16px}   /* the DM's way in, under the step's title (#869) */
+.onbdm a{font-weight:700;white-space:nowrap}
 /* a long or unbroken character name wraps inside its ✕ button instead of pushing the page sideways on a phone (#368) */
 .dmmain .btn.small{min-height:44px}   /* the DM screen's small buttons (Copy code, ✕ name, End this link…): 44 px tall (#368) */
 .tmbox .dst span.fit1{text-wrap:balance}   /* reading size like the rest (it used to shrink to fit one line) */

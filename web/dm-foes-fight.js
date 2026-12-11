@@ -290,18 +290,25 @@
       + (res && D ? '<p class="small muted" role="status">{{home.dm.foes.gsResult ab=' + AB_LONG[D.ab] + ' dc=' + D.dc + '}}</p><ul class="foelist foesvl">' + res + '</ul>' : '')
       + '<div class="row saverow"><button type="button" class="btn" id="foegsclose">{{home.dm.foes.bookClose}}</button><button type="button" class="btn primary" id="foegsgo"' + (S.busy ? ' disabled' : '') + '>🎲 {{home.dm.foes.gsRoll}}</button></div></div>';
   }
+  // the turn order's Roll initiative (#868, D3: next to New fight in dm.js's turn order card); none without enemies
+  const initBtn = () => { ensure(); const f = S.fight; if (!f.copies.length) return '';
+    const todo = f.copies.some(c => !Object.values(f.init).some(ids => ids.includes(c.id)));
+    return '<button type="button" class="btn' + (todo ? ' primary' : '') + '" id="foeinit"' + (todo && !S.busy ? '' : ' disabled') + '>🎲 {{home.dm.foes.rollInit}}</button>'; };
+  // the enemies waiting for a fight to start (the Overview's "16 enemies ready", D4): those still up
+  const readyCount = () => { ensure(); return S.fight.copies.filter(alive).length; };
   function fightCard(){
-    const f = S.fight, todo = f.copies.filter(c => !Object.values(f.init).some(ids => ids.includes(c.id)));
+    const f = S.fight;
     return '<section class="card dmfoe" id="dmfight2">' + H.secH('👹', '{{home.dm.foes.fightTitle}}')
-      + (f.copies.length ? '<ul class="foelist">' + f.copies.map(rowHtml).join('') + '</ul>' : '<p class="muted">{{home.dm.foes.fightEmpty}}</p>')
+      // D2: the Monster book in one tap, without scrolling past the fight
+      + '<div class="row saverow foeaddrow"><button type="button" class="btn" id="foeaddmore">➕ {{home.dm.foes.addMore}}</button></div>'
+      + (f.copies.length ? '<ul class="foelist foefightl">' + f.copies.map(rowHtml).join('') + '</ul>' : '<p class="muted">{{home.dm.foes.fightEmpty}}</p>')
       + (S.msg ? '<p class="small dmmsg bad" role="status">' + esc(S.msg) + '</p>' : '')
       + (S.info ? '<p class="small dmmsg" role="status">' + esc(S.info) + '</p>' : '')
       + (f.copies.length ? (S.gs.open ? saveHtml() : '<div class="row saverow"><button type="button" class="btn" id="foegs"' + (f.copies.some(alive) ? '' : ' disabled') + '>🛡️ {{home.dm.foes.gsTitle}}</button></div>')
         + sw('foehid', S.hid, '{{home.dm.foes.hidTitle}}', '{{home.dm.foes.hidHelp}}') + sw('foeeach', S.each, '{{home.dm.foes.eachTitle}}', '{{home.dm.foes.eachHelp}}')
         + sw('foelair', f.lair, '{{home.dm.foes.lairTitle}}', '{{home.dm.foes.lairHelp}}')
         + sw('foehb', !!f.hb, '{{home.dm.foes.hbTitle}}', '{{home.dm.foes.hbHelp}}')
-        + '<p class="small muted">{{home.dm.foes.initHelp}}</p>'
         + (S.ask === 'clear' ? ask('foeaskc', '{{home.dm.foes.clearSure}}', 'foeaskno', 'id="foeclearyes"', '{{home.dm.foes.clear}}')
-          : '<div class="row saverow"><button type="button" class="btn" id="foeclear">{{home.dm.foes.clear}}</button><button type="button" class="btn primary" id="foeinit"' + (todo.length && !S.busy ? '' : ' disabled') + '>🎲 {{home.dm.foes.rollInit}}</button></div>') : '')
+          : '<div class="row saverow"><button type="button" class="btn" id="foeclear">{{home.dm.foes.clear}}</button></div>') : '')
       + '</section>';
   }
