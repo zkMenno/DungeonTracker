@@ -46,6 +46,7 @@
 .hero-art .phone{z-index:2;transform:rotate(3deg);--rot:3deg;width:var(--pw);margin-left:var(--pm);padding:6px;border-radius:36px;background:#192431;border:2px solid color-mix(in srgb,var(--brass) 52%,transparent);
   box-shadow:0 28px 65px rgba(0,0,0,.62),inset 0 1px 0 rgba(248,222,152,.3)}
 .hero-art .phone video{border-radius:30px}
+.hero-art picture{display:contents}   /* the archer's <picture> must not become a flex item */
 .hero-pc{position:absolute;bottom:-6px;height:calc(var(--pw) * 1.25);width:auto;max-width:none;pointer-events:none;z-index:1;
   -webkit-mask-image:linear-gradient(#000 76%,transparent 100%);mask-image:linear-gradient(#000 76%,transparent 100%);
   filter:drop-shadow(0 14px 28px rgba(0,0,0,.55))}
@@ -72,7 +73,11 @@
 .hero-text .eyebrow{margin-bottom:24px}
 .hero-text .perks{margin-bottom:32px}
 .hero-art{--pw:min(230px,64vw,34vh);--pm:0px;order:0;margin:16px auto 0;justify-content:flex-end}
-.hero-pc-l{right:calc(var(--pw) + 16px - var(--pg) * var(--pw))}   /* (phones: the phone sits on the right edge, as drawn) */
+/* phones (Menno's Figma edit, 11 Dec): the relaxed archer stands in front of the phone, a quarter of him off the left
+   edge; the phone is a little smaller and sits just inside the right edge, tilted 7°. Sizes are shares of the hero's width
+   so 320 and 520 keep the same picture. */
+.hero-art .phone{width:calc(53.5% - 16px);margin-right:3.3%;transform:rotate(7deg);--rot:7deg}
+.hero-pc-l{left:-14.5%;right:auto;width:54.5%;height:auto;bottom:-4px;transform:none;z-index:3}
 }
 /* the perks list with d20 bullets, Get started "or" Log in */
 .perks{list-style:none;padding:0;margin:0 0 48px;display:grid;gap:8px;max-width:34em;font-size:1.125rem;line-height:1.45}
@@ -430,7 +435,8 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .party:has(.pc-barbarian:focus) .plates li:nth-child(3),.party:has(.pc-pirate:focus) .plates li:nth-child(4),
 .party:has(.pc-paladin:focus) .plates li:nth-child(5){transform:translateY(-6px);box-shadow:0 0 0 2px var(--brass),0 10px 24px rgba(0,0,0,.5)}
 @media (prefers-reduced-motion:reduce){ .pc,.plates li{transition:none} }
-.plates{list-style:none;margin:0;padding:0;position:absolute;left:50%;top:79.235%;transform:translateX(-50%);display:flex;gap:calc(14 * 100cqw / 790);width:max-content}
+/* z-index 6: the name plates stay in front of every hero, also a lifted (hovered, z-index 5) one (Menno, 11 Dec) */
+.plates{z-index:6;list-style:none;margin:0;padding:0;position:absolute;left:50%;top:79.235%;transform:translateX(-50%);display:flex;gap:calc(14 * 100cqw / 790);width:max-content}
 .plates li{transition:transform var(--t-move) var(--ease),box-shadow var(--t-fade) var(--ease);display:flex;flex-direction:column;gap:1px;padding:calc(8 * 100cqw / 790) calc(12 * 100cqw / 790) calc(9 * 100cqw / 790);flex:none;max-width:calc(230 * 100cqw / 790);overflow-wrap:anywhere;text-align:left;
   border:1px solid #a88a55;border-radius:calc(6 * 100cqw / 790);background:linear-gradient(#ecdcb8,#cfb98d);filter:drop-shadow(0 6px 7px rgba(0,0,0,.5));
   color:#4a3a22;font-size:calc(14 * 100cqw / 790);line-height:1.25}
