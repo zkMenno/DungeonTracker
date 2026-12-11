@@ -91,7 +91,10 @@ body.mode-maps .bmap{pointer-events:auto;cursor:move}
 body.mode-grid .bgrid{background-color:var(--brass)}
 
 /* ── Tokens: round portraits, a 3 px ring in the player's colour (enemies red), HP bar, conditions ────── */
-.btok{padding:0;border:0;background:none;cursor:grab;touch-action:none;display:block;z-index:1}
+.btok{padding:0;border:0;background:none;cursor:grab;touch-action:none;display:block;z-index:1;
+  /* badges and condition icons (#865, M4): 12 px on screen at least (--iz is 1 ÷ the zoom, web/board.js applyView), at
+     most half a square so a far zoomed-out board isn't all badges */
+  --b12:min(calc(var(--sq) * .5),max(calc(12px * var(--iz,1)),calc(var(--sq) * .2)))}
 .btok.fixed{cursor:pointer}
 .btok.slide{transition:transform var(--b-slide,250ms) var(--ease-in-out)}
 .btok.lift{z-index:5;cursor:grabbing}
@@ -110,21 +113,21 @@ body.mode-grid .bgrid{background-color:var(--brass)}
    badge (crown, age, moon…) is filled with the enemy face's own colour */
 .blook.mon{width:74%;height:74%;margin-bottom:0;--tb:color-mix(in srgb,#B3261E 14%,var(--surface))}
 .btok.mon .bbadge{bottom:-10%}   /* the copy badge sits on the ring, clear of the drawing's face */
-.bbadge{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);font-family:var(--f-display,inherit);font-weight:700;font-size:calc(var(--sq) * .3);line-height:1;
+.bbadge{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);font-family:var(--f-display,inherit);font-weight:700;font-size:min(calc(var(--sq) * .5),max(calc(12px * var(--iz,1)),calc(var(--sq) * .3)));line-height:1;
   padding:.12em .3em;border-radius:99px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 calc(var(--sq) * .02 + 1px) var(--ring);white-space:nowrap;font-variant-numeric:tabular-nums}
 /* bloodied (below half): a red tint over the face, and the word in its label and pop (colour never alone) */
 .btok.bloodied .bface::after{content:"";position:absolute;inset:0;background:rgba(179,38,30,.38);border-radius:50%}
 /* down: grey and tilted 8°, and stays so; the tilt and fade take 300 ms (#239; the grey itself snaps: no filter motion) */
 .btok.down .bface{filter:grayscale(1);opacity:.7;transform:rotate(8deg)}
 .btok.active .bface{box-shadow:0 0 0 calc(var(--sq) * .03 + 3px) var(--brass),0 2px 6px rgba(0,0,0,.3)}
-.bhp{position:absolute;left:14%;right:14%;bottom:-2%;height:max(6px,calc(var(--sq) * .08));border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
+.bhp{position:absolute;left:14%;right:14%;bottom:-2%;height:min(calc(var(--sq) * .16),max(calc(5px * var(--iz,1)),calc(var(--sq) * .08)));border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
 .bhp i{display:block;height:100%;background:#2F8F4E;transform-origin:left center;transition:transform 300ms var(--ease-out)}
 .bhp.low i{background:#C0392B}
 /* its height (#479): "↑ 9 m" under the token, clear of the HP bar */
 .bht{position:absolute;left:50%;top:calc(100% + max(4px,calc(var(--sq) * .06)));transform:translateX(-50%);font-size:max(11px,calc(var(--sq) * .17));line-height:1.2;
   padding:1px 6px;border-radius:99px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line);white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
 .bphv{min-width:6.5em;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
-.bconds{position:absolute;top:-4%;right:-6%;font-size:max(12px,calc(var(--sq) * .2));line-height:1;padding:2px 4px;border-radius:99px;background:var(--surface);
+.bconds{position:absolute;top:-4%;right:-6%;font-size:var(--b12);line-height:1;padding:2px 4px;border-radius:99px;background:var(--surface);
   box-shadow:0 0 0 1px var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
 
 /* ── Top bar ──────────────────────────────────────────────────────────────────────────────────────────── */
@@ -243,10 +246,15 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
   transition:transform var(--t-sheet) var(--ease-drawer),opacity var(--t-sheet) var(--ease-drawer)}
 @starting-style{.bpop.sheet{transform:translateY(100%);opacity:1}}
 .bpop.sheet.shut{transform:translateY(100%);opacity:1}
-.bpanel{right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 64px);width:340px;transform-origin:top right}
+/* one place for every tool's options (#866, M8): a panel beside the left rail on a tablet or computer, a bottom sheet on
+   a phone; Marks and Walls (.bdtools) too. Closed by its ✕ or Escape (web/board-bar.js) */
+.bpanel{left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 64px);width:340px;transform-origin:top left}
 @media (max-width:640px){ .bpanel{left:8px;right:8px;width:auto;top:auto;bottom:calc(env(safe-area-inset-bottom) + 12px);max-height:55dvh;transform-origin:bottom center} }
 .bphead{display:flex;align-items:center;gap:10px;margin:0 0 8px}
 .bphead h2{font-size:1.125rem;flex:1;min-width:0;overflow-wrap:anywhere}
+/* the "?" (#866): how-to text folds behind it, in every panel at once */
+body:not(.bhelpon) .bhow,body:not(.bhelpon) .bdhint:not(.bstat){display:none}
+.bhelpbtn[aria-expanded="true"]{background:var(--brass);color:var(--sea-ink,#0b1a24)}
 .bphp{font-size:1.125rem;margin:4px 0}
 /* renaming a token (#291): the field under the name */
 .bpname{margin:0 0 8px}
@@ -397,9 +405,23 @@ body.mode-fog .bstage{cursor:crosshair}
 .bdping.still b{animation:bddot 2000ms linear forwards}
 .bdtools{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:11;display:grid;justify-items:center;gap:6px;
   width:max-content;max-width:calc(100vw - 16px)}
+@media (min-width:641px){
+  .bdtools{left:calc(env(safe-area-inset-left) + 92px);top:calc(env(safe-area-inset-top) + 64px);bottom:auto;transform:none;justify-items:stretch;width:240px;max-height:calc(100dvh - 120px);overflow:auto;overscroll-behavior:contain}
+  .bdtools .bdrow{position:relative;flex-direction:column;align-items:stretch;border-radius:16px;overflow:visible;padding-top:56px;background:var(--surface)}
+  .bdtools .bdrow .bb{justify-content:flex-start;width:100%}
+  .bdtools .bdrow .bwtl{width:100%}
+  .bdtools .bdsep{width:auto;height:1px;margin:2px 0}
+  .bdtools .bdrow .bdx,.bdtools .bdrow .bhelpbtn{position:absolute;top:6px;width:44px;justify-content:center}   /* ✕ and ? on the panel's top edge */
+  .bdtools .bdrow .bdx{right:6px} .bdtools .bdrow .bhelpbtn{right:54px}
+  .bdtools::before{content:attr(data-title);position:absolute;z-index:1;left:16px;right:104px;top:18px;font-weight:700;line-height:1.2;pointer-events:none;overflow-wrap:anywhere}   /* its name, as a panel's title */
+  .bdhint{border-radius:12px;text-align:left}
+}
+
 .bdrow{display:flex;align-items:center;gap:4px;padding:6px;background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:999px;
   box-shadow:0 0 0 1px var(--line),0 6px 20px rgba(0,0,0,.2);max-width:calc(100vw - 16px);box-sizing:border-box;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none}
 .bdrow::-webkit-scrollbar{display:none}
+/* a phone (M9): the row wraps instead of running past the edge at 320 px */
+@media (max-width:640px){ .bdtools .bdrow{flex-wrap:wrap;justify-content:center;border-radius:20px;overflow:visible} .bdtools .bdsep{display:none} }
 .bdsep{width:1px;align-self:stretch;background:var(--line);margin:0 2px;flex:none}
 .bdhint{margin:0;padding:4px 12px;border-radius:999px;background:color-mix(in srgb,var(--surface) 94%,transparent);box-shadow:0 0 0 1px var(--line);
   text-align:center;text-wrap:balance;max-width:min(480px,calc(100vw - 32px))}
@@ -453,7 +475,7 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 .basklist .bad{color:var(--hp)}
 
 /* ── Token polish (#347): the DM's AC badge, Tiny, the size handle, multi-select ── */
-.bac{position:absolute;left:14.6%;top:14.6%;transform:translate(-50%,-50%);white-space:nowrap;font-size:max(12px,calc(var(--sq) * .2));font-weight:700;line-height:1;padding:3px 6px;
+.bac{position:absolute;left:14.6%;top:14.6%;transform:translate(-50%,-50%);white-space:nowrap;font-size:var(--b12);font-weight:700;line-height:1;padding:3px 6px;
   border-radius:99px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 1px 3px rgba(0,0,0,.3);font-variant-numeric:tabular-nums;pointer-events:none}   /* on the ring at 45°, whatever the size */
 .bac[hidden],.bsz[hidden]{display:none}
 .btok.tiny .bconds,.btok.tiny .bac{font-size:11px}

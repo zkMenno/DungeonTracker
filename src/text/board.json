@@ -364,7 +364,6 @@
     "clearedMine": "Your drawings are cleared.",
     "lock": "Lock drawing",
     "unlock": "Let everyone draw",
-    "done": "Done",
     "measure": "{m} m ({n} squares)",
     "measureOne": "1.5 m (1 square)",
     "hintRuler": "Drag from a token or any square to measure. Two fingers still move the map.",
@@ -393,7 +392,6 @@
   "scenes": {
     "button": "Scenes",
     "title": "Scenes",
-    "close": "Close",
     "empty": "No scenes yet. Save this map below, with its tokens, fog, stickers and your notes, ready to load at any of your tables.",
     "listLoading": "Opening your scenes…",
     "holds": "Maps: {maps}, tokens: {tokens}, stickers: {stickers}",
@@ -428,7 +426,6 @@
   "stickers": {
     "button": "Stickers",
     "title": "Stickers",
-    "close": "Close",
     "hint": "Tap a sticker below to lay it in the middle of the view. Drag one on the map to move it; tap it to make it bigger, smaller or turn it.",
     "selected": "The picked sticker",
     "smaller": "Smaller",
@@ -631,7 +628,6 @@
     "edit": "Edit",
     "tokenLights": "Token lights",
     "finish": "Finish",
-    "done": "Done",
     "back": "Back",
     "off": "No light",
     "closed": "Closed",
@@ -771,5 +767,8 @@
     "noNpcs": "You have no NPCs yet. Make one in the DM Tools, under NPCs.",
     "noHandouts": "This table has no handouts yet. Show one from 📜 Handouts first.",
     "npcGone": "That NPC isn’t yours any more, so its card can’t come back."
+  },
+  "help": {
+    "label": "How it works"
   }
 }

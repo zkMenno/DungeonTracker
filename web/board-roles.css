@@ -38,3 +38,7 @@ body.bspec-green .bpaper, body.bspec-blue .bpaper, body.bspec-magenta .bpaper, b
 /* The central screen (#292): the grid and cover shape tools; not the maps panel (uploads, hiding), fog or the lock */
 body.scr .bdm{display:flex}
 body.scr #bmapsbtn, body.scr #bfogbtn, body.scr #block{display:none}
+
+/* The board-link tablet (#865, M18: a shared screen with no account): no "← Home" (it has no home to go to; leaving
+   ends its session) and no Follow me (it has no token of its own) */
+body.btab .btop .bback, body.btab #bfollow{display:none}
