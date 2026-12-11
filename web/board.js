@@ -1514,7 +1514,7 @@
   // inside its drawn reach (walk or Dash): a tap further off is someone closing a pop or stopping a pan, never a move.
   // Past the reach takes a drag, which asks "Move anyway?".
   function reachTap(e) {
-    if (!turnsOn() || !st.live || st.mode) return false;
+    if (!turnsOn() || !st.live || st.mode || downBusy) return false;
     const t = st.board && (st.board.tokens || []).find(x => x.id === activeChar()), r = reachOf(t);
     if (!t || !r || !mayMove(t)) return false;
     const w = toWorld(e.clientX, e.clientY);
@@ -1626,6 +1626,11 @@
   // the marks tools (#343, web/board-draw.js): while one is picked it gets one finger or the mouse (down, move, up,
   // cancel), a second finger still pinches; with no tool, a finger held still on the empty map pings (hold)
   let tool = null, toolPid = null;
+  // #860 (the #857 audit: drawing walls on Pip's turn moved Pip): what was open when this press began. A build or mark
+  // tool, a panel, the rail's flyout or the menu: a tap on the map is then for that, or closes it, never reachTap's move.
+  // On window, so it runs before web/board-bar.js closes its flyout and the menu (on document).
+  let downBusy = false;
+  addEventListener('pointerdown', () => { downBusy = !!(st.mode || st.panel || (window.BoardRail && window.BoardRail.busy()) || (window.BoardMenu && window.BoardMenu.isOpen())); }, true);
   const HOLD_MS = 500;
   const stage = () => $('#bstage');
   // pointer capture keeps a drag on its element when the finger leaves it; it throws when the pointer is already gone
@@ -2661,7 +2666,8 @@
     return st.isDm ? { u: '/dm?table=' + encodeURIComponent(TID), t: '{{plain:board.top.dmScreen}}' } : { u: '/', t: '{{plain:board.top.home}}' };
   }
   function goBack() { location.href = backTo().u; }
-  function paintBack() { const a = $('.bback'), b = backTo(); if (!a) return; a.href = b.u; a.textContent = '← ' + b.t; }
+  function paintBack() { const a = $('.bback'), b = backTo(); if (!a) return; a.href = b.u;
+    const w = document.createElement('span'); w.className = 'bbl'; w.textContent = b.t; a.replaceChildren('← ', w); }   // (the words: hidden on a crowded small phone, web/board.css #861)
   // the tray: a press and drag puts the token where it's dropped (a ghost follows the finger). A finger sliding
   // sideways scrolls the tray instead (touch-action: pan-x on .btitem, #394; the browser then cancels the pointer), so
   // on touch only a drag that goes more up or down than sideways lifts a token
@@ -2704,7 +2710,7 @@
   function shell() {
     const app = $('#board');
     app.innerHTML = '<div id="bstage" class="bstage" role="region" aria-label="{{attr:board.stage}}"><div id="bworld" class="bworld"><div id="bpaper" class="bpaper"></div><div id="bmaps"></div><div id="bgrid" class="bgrid"></div><div id="bcovers" class="bcovers"></div><div id="bfog" class="bfog" aria-hidden="true"></div><div id="bcards" class="bcards"></div><div id="bfx" class="bfx" aria-hidden="true"></div><div id="btokens"></div><div id="bfxtop" class="bfx" aria-hidden="true"></div></div></div>'
-      + '<header class="btop"><a class="btn bback" href="/" data-act="back">← {{board.top.sheet}}</a><div class="btitle"><h1 id="bname"></h1><p id="bround" class="small" hidden></p><p id="bmove" class="small bmove" hidden></p></div>'
+      + '<header class="btop"><a class="btn bback" href="/" data-act="back">← <span class="bbl">{{board.top.sheet}}</span></a><div class="btitle"><h1 id="bname"></h1><p id="bround" class="small" hidden></p><p id="bmove" class="small bmove" hidden></p></div>'
       + '<span id="bconn" class="bconn" role="status" hidden>{{board.top.reconnecting}}</span>'
       // top right, apart from the rail (#538): the movement mode, the save state, Undo and Redo, then full screen
       + '<div id="bcl" class="bcl"><span id="bmode" class="bmode" role="status"></span><span id="bsave" class="bsave small" role="status" aria-live="polite"></span>'
@@ -2758,7 +2764,14 @@
       if (rvd.revealdv) { revealSend(rvd.revealdv, Object.assign({}, revealOf(rvd.revealdv), { dv: e.target.checked })); return; } if (e.target.dataset && e.target.dataset.scale) { const m = st.maps.find(x => x.id === e.target.dataset.scale); if (m) layout({ maps: [{ id: m.id, scale: m.scale }] }); } });
     $('#bfile').addEventListener('change', e => upload(e.target.files[0]));
     $('#btray').addEventListener('pointerdown', trayDrag);
-    addEventListener('resize', () => { if (st.follow) followMe(false); else if (mapGone()) { cancelAnimationFrame(fling); fit(); } if (st.pop) paintPop(); });
+    // #862 (the #857 audit, M7): a turned tablet or phone (portrait ↔ landscape) or a big resize (the width by a fifth or
+    // more) refits like Fit; Follow me keeps following. A height change alone (a phone's keyboard) never refits.
+    let lastW = innerWidth, lastH = innerHeight;
+    addEventListener('resize', () => {
+      const big = ((innerWidth > innerHeight) !== (lastW > lastH) && innerWidth !== lastW) || Math.abs(innerWidth - lastW) >= lastW / 5;
+      lastW = innerWidth; lastH = innerHeight;
+      if (st.follow) followMe(false); else if ((big && !st.zLock) || mapGone()) { cancelAnimationFrame(fling); fit(); }
+      if (st.pop) paintPop(); });
   }
   function fail(msg) { const app = $('#board'); app.innerHTML = '<div class="bfail card"><p>' + msg + '</p><p><a class="btn" href="/">{{board.fail.home}}</a></p></div>'; }
 

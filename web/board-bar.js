@@ -77,6 +77,8 @@
       wake();
     }
     window.BoardEdit = Object.freeze({ on: () => editOn });
+    // #860: a tool or panel open (Walls, Marks, Fog, Cover, Stickers…), or a flyout: web/board.js moves no token on a tap then
+    window.BoardRail = Object.freeze({ busy: () => pressed(PANELS).length > 0 || !!bar.querySelector('.bfly:not([hidden])') });
     document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#bdone')) done(); });
     for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (editOn) wake(); }, true);
     const flyOf = g => g.querySelector('.bfly');
