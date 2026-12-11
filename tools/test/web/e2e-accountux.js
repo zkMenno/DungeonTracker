@@ -18,6 +18,15 @@
 // Needs tools/mailsink.py (tools/test.sh starts it). Run: node tools/test/web/e2e-accountux.js [server URL].
 const fs = require('fs'), { chromium } = require('playwright'), watch = require('./watch');
 const B = watch.B, MAIL = watch.MAIL;
+// Screenshots for the Ready issue (#875): 320, 390 and 1280 px wide, light and dark, of what sel shows (the page if
+// no sel); back to 390 and this device's own light or dark after. Taken on every run (cheap); verify.sh's folder or tmp.
+const shots875 = async (p, name, sel) => {
+  for (const w of [320, 390, 1280]) for (const m of ['light', 'dark']) {
+    await p.setViewportSize({ width: w, height: 844 }); await p.evaluate(m => document.documentElement.setAttribute('data-theme', m), m); await p.waitForTimeout(150);
+    const el = sel && await p.$(sel); await (el || p).screenshot({ path: watch.shot(name + '-' + w + '-' + m + '.png') }).catch(() => {});
+  }
+  await p.setViewportSize({ width: 390, height: 844 }); await p.evaluate(() => { const k = localStorage.getItem('dt-mode'); if (k === 'light' || k === 'dark') document.documentElement.setAttribute('data-theme', k); else document.documentElement.removeAttribute('data-theme'); });
+};
 // The whitespace pass (#578, Menno 2 Dec): every tab's first title starts at the same height, the cards of a tab are
 // --space-section apart (src/theme.css) and a card's title has at least 16 px under it. Returns what's off, per tab.
 const SPACING = ([sel, attr]) => new Promise(async done => {
@@ -59,16 +68,39 @@ const SPACING = ([sel, attr]) => new Promise(async done => {
   await p.goto(B + '/#signin'); await p.fill('input[name=email]', email); await p.click('button[value=code]'); await p.waitForSelector('input[name=code]');
   await p.fill('input[name=code]', await codeFor(email)); await p.click('button[value=otp]'); await p.waitForSelector('form.onb');
   await p.click('#tmbtn');
-  ok('#2 onboarding: the ☰ menu has Account and your data', !!(await p.$('#tmbox:not([hidden]) #tmacct')));
+  ok('#2 onboarding: the ☰ menu has Settings (#874: was "Account and your data"), and no light or dark switch', !!(await p.$('#tmbox:not([hidden]) #tmacct')) && /Settings/.test(await p.textContent('#tmacct')) && !(await p.$('#tmbox [data-tmode]')));
   await p.click('#tmacct'); await p.waitForSelector('.hometabs');
   ok('#2 …which opens the home page on its Account tab', await p.evaluate(() => document.querySelector('[data-hometab=account]').getAttribute('aria-selected') === 'true' && !document.querySelector('.htab[data-tab=account]').hidden && !!document.querySelector('#secem') && !!document.querySelector('#delacct')));
-  const hint = await p.evaluate(() => { const h = document.querySelector('.htab[data-tab=account] .unhint'); return h && h.textContent; });
-  ok('#10 the Account tab names the made-up username and where to change it', !!hint && /player-/.test(hint), hint);
-  await p.click('#unamego');
-  ok('#10 …its button opens the username box on the Characters tab', await p.evaluate(() => document.activeElement === document.querySelector('#uname [name=u]') && !document.querySelector('.htab[data-tab=chars]').hidden));
+  // #874 (UX audit A2): one Settings card, first on the Account tab, holds the username, units and light or dark;
+  // each has this one place (none of them anywhere else on the page)
+  ok('#874 the Account tab\'s first card is Settings, with the username, units and light or dark', await p.evaluate(() => {
+    const first = document.querySelector('.htab[data-tab=account] > .card'), s = document.querySelector('#settings');
+    return first === s && ['#uname', '.unitseg', '[data-tmode]'].every(q => s.querySelector(q)) && document.querySelectorAll('#uname').length === 1
+      && document.querySelectorAll('.unitseg').length === 1 && [...document.querySelectorAll('[data-tmode]')].every(b => s.contains(b)); }));
+  await p.setViewportSize({ width: 320, height: 700 });
+  ok('#874 …at 320 px every Settings button is at least 44 px tall, no sideways scroll', await p.evaluate(() => [...document.querySelectorAll('#settings button')].every(b => b.getBoundingClientRect().height >= 43.5) && document.documentElement.scrollWidth <= innerWidth));
+  await shots875(p, 'account-settings', '#settings');
+  const prefs0 = await p.evaluate(() => localStorage.getItem('dt-prefs'));
+  await p.click('#modecard [data-tmode=light]');
+  ok('#874 Settings → Light sets this device\'s light (dt-mode), and nothing on the account (dt-prefs unchanged)', await p.evaluate(p0 => document.documentElement.dataset.theme === 'light' && localStorage.getItem('dt-mode') === 'light' && localStorage.getItem('dt-prefs') === p0, prefs0));
+  await p.click('#modecard [data-tmode=auto]');
+  // offline: a units tap says it couldn't save and its buttons come back (guard: passes before #874 too)
+  await ctx.setOffline(true); await p.click('#unitscard [data-units=imperial]');
+  ok('#874 offline, Units says it couldn\'t save and its buttons come back', await watch.until(p, () => /save/i.test(document.querySelector('#unitsmsg').textContent) && [...document.querySelectorAll('#unitscard [data-units]')].every(b => !b.disabled)));
+  await ctx.setOffline(false);
+  await p.click('[data-hometab=chars]');
+  const nudge = await p.evaluate(() => { const n = document.querySelector('.htab[data-tab=chars] .addcard .unnudge'); return n && n.textContent; });
+  ok('#10 #874 the Characters tab names the made-up username in one line, with no username box of its own', !!nudge && /player-/.test(nudge) && !(await p.$('.htab[data-tab=chars] #uname')), nudge);
+  await p.click('#unnudgego');
+  ok('#10 #874 …its button opens Settings with the username box selected', await p.evaluate(() => document.activeElement === document.querySelector('#settings #uname [name=u]') && !document.querySelector('.htab[data-tab=account]').hidden));
   const valid = await p.evaluate(() => { const i = document.querySelector('#uname [name=u]'); i.value = 'good_name-1'; const a = i.checkValidity(); i.value = 'no spaces'; return a && !i.checkValidity(); });
   ok('#9 the username pattern works (accepts good_name-1, refuses spaces) and the console has no pattern error', valid && !cons.some(t => /Pattern attribute|not a valid regular expression/i.test(t)), cons.filter(t => /attern/.test(t)));
-  await p.evaluate(() => { document.querySelector('#uname [name=u]').value = pb.authStore.record.username; });
+  // a rename: after it, the nudge is gone (next time the page is drawn)
+  await p.fill('#uname [name=u]', 'ux' + String(stamp).slice(-8)); await p.press('#uname [name=u]', 'Enter');
+  await p.waitForFunction(() => !/^player-/.test(pb.authStore.record.username)); await shut();
+  await p.click('#tmbtn'); await p.click('#tmacct'); await p.waitForSelector('.hometabs');   // drawn again (no characters yet, so not a reload: that's onboarding)
+  ok('#874 after a rename the Characters tab has no username nudge', !(await p.$('.unnudge')));
+  await p.click('[data-hometab=chars]');
 
   // #4: save a password on the Characters tab (Enter in the second box), then look at Account
   await p.waitForSelector('#firstpw'); await p.fill('#firstpw', watch.PW); await p.fill('#firstpw2', watch.PW); await p.press('#firstpw2', 'Enter');
@@ -76,13 +108,13 @@ const SPACING = ([sel, attr]) => new Promise(async done => {
   if (await watch.until(p, () => !!document.querySelector('#firstcodein'), null, 4000)) { await p.fill('#firstcodein', await codeFor(email, 1)); await p.press('#firstcodein', 'Enter'); }
   ok('#14 Enter in "Save a password" saves it', await watch.until(p, () => !document.querySelector('.pwprompt')));
   await p.click('[data-hometab=account]');
-  ok('#4 the Account tab says the password is set, with Remove, without a reload', await p.evaluate(() => !document.querySelector('#secpwrm').hidden && !/Not set/.test(document.querySelector('#secpwtxt').textContent)));
+  ok('#4 the Account tab says the password is set, offering Change password, without a reload', await p.evaluate(() => /Change password/.test(document.querySelector('#secpw').textContent) && !/Not set/.test(document.querySelector('#secpwtxt').textContent)));
   // #578: the whitespace pass, on a phone and on a laptop (the side menu, #566)
   for (const w of [390, 1280]) {
     await p.setViewportSize({ width: w, height: 844 });
     const sp = await p.evaluate(SPACING, ['[data-hometab]', 'data-hometab']);
-    if (w === 1280) ok('H14-2 at 1280 px the side menu is a framed panel titled Menu with a divider under the title', await p.evaluate(() => { const n = document.querySelector('.homelayout > .hometabs'), c = getComputedStyle(n), b = getComputedStyle(n, '::before');
-      return c.borderTopWidth === '1px' && c.backgroundColor !== 'rgba(0, 0, 0, 0)' && /Menu/.test(b.content) && b.borderBottomWidth === '1px'; }));
+    if (w === 1280) ok('H14-2 at 1280 px the side menu is a framed panel titled "Your account" (#874: two things called Menu) with a divider under the title', await p.evaluate(() => { const n = document.querySelector('.homelayout > .hometabs'), c = getComputedStyle(n), b = getComputedStyle(n, '::before');
+      return c.borderTopWidth === '1px' && c.backgroundColor !== 'rgba(0, 0, 0, 0)' && /Your account/.test(b.content) && b.borderBottomWidth === '1px'; }));
     ok('#578 at ' + w + ' px the four tabs\' first titles start at the same height, cards ' + sp.tok + ' px apart, room under each title (' + JSON.stringify(sp.bad) + ')', sp.n === 4 && sp.tok >= 16 && !sp.bad.length, sp);
   }
   await p.setViewportSize({ width: 390, height: 844 }); await p.click('[data-hometab=account]');   // back where the checks below expect
@@ -107,9 +139,17 @@ const SPACING = ([sel, attr]) => new Promise(async done => {
 
   // #15: the yes/no box
   await shut();
+  // #875 (A3): Remove password is no longer a red button beside Change password, but a text link inside its fold;
+  // the fold is drawn afresh on every open, so it is opened, shut and opened again before the link is used
+  ok('#875 with Change password shut, no Remove is visible', await p.evaluate(() => { const r = document.querySelector('#secpwrm'); return !r || !r.offsetParent; }));
+  await shots875(p, 'signin-card-shut', '.sec');
+  await p.click('#secpw'); await p.click('#secpw'); await p.click('#secpw');
+  await shots875(p, 'signin-card-open', '.sec');
+  ok('#875 …once it opens, Remove password is a text link inside the fold', await p.evaluate(() => { const r = document.querySelector('#secpwbox #secpwrm'); return !!r && r.classList.contains('linkbtn') && !r.classList.contains('btn') && !!r.offsetParent; }));
   await p.click('#secpwrm'); await p.waitForSelector('.askpop');
   ok('#15 the yes/no box is named by its title and starts on Cancel', await p.evaluate(() => { const d = document.querySelector('.askpop'), t = d && document.getElementById(d.getAttribute('aria-labelledby'));
     return !!t && /password/i.test(t.textContent) && document.activeElement && document.activeElement.dataset.a === '0'; }));
+  ok('#875 …and its yes is red (danger), not the main blue', await p.evaluate(() => { const y = document.querySelector('.askpop [data-a="1"]'); return /danger/.test(y.className) && /solid/.test(y.className) && !/primary/.test(y.className); }));
   await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('.askpop'));
 
   // #11: Delete my account folds shut on a second tap

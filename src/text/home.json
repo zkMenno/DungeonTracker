@@ -15,7 +15,7 @@
     "account2": "Account",
     "yourData": "Your data",
     "sections": "Sections",
-    "menu": "Menu",
+    "menu": "Your account",
     "addACharacter": "Add a character",
     "dndBeyondCharacterLink": "D&D Beyond character link",
     "add": "Add",
@@ -25,6 +25,7 @@
     "loading": "Rolling for initiative…",
     "couldnTLoadYour": "Your characters got lost in the fog. Try again.",
     "offlineShowingTheSheets": "📴 You’ve wandered off the map. Showing the sheets kept on this device.",
+    "listOffline": "📴 Your characters show here once you’re back online.",
     "openAgain": "Open {name} again",
     "thisCharacter": "this character",
     "continue": "Continue",
@@ -83,11 +84,7 @@
     "thatDoesnTLook": "That doesn’t look like a D&D Beyond character link. It looks like dndbeyond.com/characters/12345678.",
     "accountPage": "{name} Account Page",
     "yourAccountPage": "Your Account Page",
-    "auto": "🖥️ Auto",
-    "light": "☀️ Light",
-    "dark": "🌙 Dark",
     "menu": "Menu",
-    "lightOrDark": "Light or dark",
     "goesStraightToThe": "Public beta: tell us what broke or what you’d like",
     "help": "Help and how-to",
     "helpSub": "Every part of the app explained",
@@ -103,8 +100,8 @@
     "otherUnsentMany": "{n} changes from the last account on this device haven’t been sent. Delete them?",
     "otherUnsentKeep": "Sign out",
     "otherUnsentDelete": "Delete",
-    "account": "Account and your data",
-    "accountSub": "Your username, password, units, download or delete"
+    "account": "Settings",
+    "accountSub": "Username, units, light or dark, sign-in and your data"
   },
   "login": {
     "thisCodeHasRun": "<b>This code has run out.</b> Send a new one.",
@@ -226,7 +223,6 @@
     "email": "Email",
     "changeEmail": "Change email",
     "password2": "Password",
-    "remove": "Remove",
     "disconnect": "Disconnect",
     "otherDevices": "Other devices",
     "signinsTitle": "Recent sign-ins",
@@ -262,6 +258,7 @@
     "removeYourPassword": "Remove your password?",
     "youLlSignIn": "You’ll sign in with an emailed code from then on. Other devices are signed out.",
     "removePassword": "Remove password",
+    "removePwHint": "Rather sign in with emailed codes only?",
     "passwordRemoved": "Password removed",
     "signInWithAn": "Sign in with an emailed code from now on.",
     "signOutEverywhereElse2": "Sign out everywhere else?",
@@ -271,19 +268,18 @@
     "onlyThisDeviceIs": "Only this device is still signed in.",
     "cancel": "Cancel",
     "changingChangesLinks": ". Changing it changes those links.",
-    "linkedTitle": "Social Login (OAuth)",
+    "linkedTitle": "Sign in with Google, Apple, Discord or Twitch",
     "linkedLoading": "Checking…",
-    "linkedNone": "None linked. Signing in with one of them links it.",
-    "linkedSome": "You can roll in with these. Don’t recognise one? Disconnect it.",
+    "linkedNone": "None linked yet.",
+    "linkedSome": "You can sign in with these. Don’t recognise one? Disconnect it.",
+    "linkedHow": "To link one, wait until your changes have synced, sign out (☰ → Leave the table), then sign in with it using this account’s email address. A different address makes a new, separate account. With Apple, choose Share My Email.",
     "linkedCouldnt": "Couldn’t load them right now. Reload the page to try again.",
     "unlinkTitle": "Disconnect {name}?",
-    "unlinkText": "You won’t be able to roll in with {name} any more. Emailed codes and your password still work.",
+    "unlinkText": "You won’t be able to sign in with {name} any more. Emailed codes and your password still work.",
     "unlinkYes": "Disconnect",
     "unlinked": "{name} disconnected",
     "unlinkedText": "That login can’t be used for this account any more.",
-    "unlinkRelay": "Your account’s email is Apple’s hidden address, so sign-in codes reach you only through Apple. Set a password first, or keep Apple.",
-    "unameAutoNow": "Your sheet links use {name}, a name made up for you. Pick your own on the Characters tab.",
-    "unameAutoGo": "Choose my username"
+    "unlinkRelay": "Your account’s email is Apple’s hidden address, so sign-in codes reach you only through Apple. Set a password first, or keep Apple."
   },
   "patreon": {
     "title": "Patreon supporter",
@@ -794,6 +790,16 @@
       "close": "Close",
       "save": "Inscribe"
     }
+  },
+  "settings": {
+    "title": "Settings",
+    "lightOrDark": "Light or dark on this device",
+    "lightWhat": "Your own sheets wear the light or dark you picked on a sheet (☰ → Theme). Until you pick one, and on these pages, this choice is used.",
+    "auto": "🖥️ Auto",
+    "light": "☀️ Light",
+    "dark": "🌙 Dark",
+    "unameNudge": "Your sheet links use {name}, a name made up for you.",
+    "unameNudgeGo": "Pick your own in Settings"
   },
   "units": {
     "title": "Units",
