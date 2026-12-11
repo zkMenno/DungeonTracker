@@ -118,13 +118,13 @@ const B = watch.B;
   // sheet from its offline copy and never shows the new-player steps (#875, A4). Another owner's copy that slipped
   // past the device mark isn't listed. With nothing kept at all it says the list comes back online. Then ☰ → Leave
   // the table with an unsent note: "Leave anyway" is red, Cancel is first and focused.
-  const home6b = async () => { await p.goto(B + '/'); await p.waitForFunction(() => { const m = document.querySelector('#mine'); return m && !/Rolling for initiative/.test(m.textContent); }, null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(600); };
+  const home6b = async () => { await p.goto(B + '/'); await p.waitForFunction(() => { const m = document.querySelector('#mine'); return m && !/Rolling for initiative/.test(m.textContent); }, null, { timeout: 15000 }).catch(() => {}); await p.waitForSelector('#shared[data-ready]', { timeout: 15000 }).catch(() => {}); };   // also after /api/tables has answered (the second draw)
   await p.evaluate(() => { localStorage.removeItem('sheet-list'); const c = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /^sheet-cache-(?!lru)/.test(k))));
-    localStorage.setItem('sheet-cache-zzforeign', JSON.stringify(Object.assign({}, c, { id: 'zzforeign', owner: 'someoneelse0001', name: 'Mallory Stranger' }))); });
+    localStorage.setItem('sheet-cache-zzforeign', JSON.stringify(Object.assign({}, c, { id: 'zzforeign', owner: 'someoneelse0001', name: 'Mallory Stranger', campaign: c.campaign || 'zzcamp', visibility: 'party' }))); });
   await home6b();
-  const v6 = await p.evaluate(() => ({ mine: document.querySelector('#mine').textContent, steps: !!document.querySelector('.newdnd') }));
+  const v6 = await p.evaluate(() => ({ mine: document.querySelector('#mine').textContent, page: document.querySelector('#main').textContent, steps: !!document.querySelector('.newdnd') }));
   ok('6b offline with no saved list: the sheet kept on this device is listed', /Pip/.test(v6.mine), v6.mine.slice(0, 120));
-  ok('…another owner\'s copy is not', !/Mallory/.test(v6.mine));
+  ok('…another owner\'s copy is not, anywhere (Campaigns cards included)', !/Mallory/.test(v6.page));
   ok('…and no new-player steps', !v6.steps);
   await p.evaluate(() => { localStorage.removeItem('sheet-list'); Object.keys(localStorage).filter(k => /^sheet-cache-/.test(k)).forEach(k => localStorage.removeItem(k)); });
   await home6b();

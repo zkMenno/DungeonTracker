@@ -298,7 +298,7 @@
     "signInWithIt": "Text: Sign in with it, or with an emailed code.",
     "removeYourPassword": "Text: Remove your password?",
     "youLlSignIn": "Text: You’ll sign in with an emailed code from then on. Other…",
-    "removePassword": "Link inside Change password: removes the password",
+    "removePassword": "Two places: the link inside Change password, and the yes button of its Remove your password? box",
     "removePwHint": "Text before Remove password, inside Change password",
     "passwordRemoved": "Text: Password removed",
     "signInWithAn": "Text: Sign in with an emailed code from now on.",
