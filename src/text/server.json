@@ -111,7 +111,13 @@
     "codmBad": "Pick a player seated at this table. The DM can’t be their own co-DM.",
     "hidePrivate": "A Private sheet can’t be hidden: only its player sees it now. Ask them to share it first.",
     "ownerHid": "Its player hid this character. Only they can share it again.",
-    "journalDmOnly": "The DM journal is the DM’s own. As co-DM you run the fight, the turn order and the dice."
+    "journalDmOnly": "The DM journal is the DM’s own. As co-DM you run the fight, the turn order and the dice.",
+    "turnsMoved": "The turn moved on another screen.",
+    "turnsOff": "No fight is running at this table.",
+    "turnsOld": "Reload DM Tools once, then Next works here.",
+    "turnsLong": "Long order: move turns in DM Tools.",
+    "turnsFirst": "This is the first turn of the fight.",
+    "turnsLast": "Round 999 is the last round."
   },
   "portrait": {
     "tooBig": "That picture is over 5 MB. Try a smaller one.",

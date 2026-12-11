@@ -386,7 +386,12 @@ function foesSummary(fight, pics) {
 // are all Hidden leaves the list, except while it's that row's turn: then it reads hiddenName with no number, so the
 // strip and turn mode's rules (only the active row's character moves) stay right. An enemy row keeps "bloodied" only
 // when a standing copy it stands for is bloodied and shown at "b" or "p". Rows are matched to copies as the DM screen
-// does (fight.init: the row's name in lower case → copy ids). Only takes away, never adds. turns: as checkTurns makes it.
+// does (fight.init: the row's name in lower case → copy ids; a row of the DM's whole order by its key k, "m:" + that init
+// key, #863: never by its name, which is cut at 60 and has "<" as "‹"). Only takes away, never adds. turns: as checkTurns
+// or checkDmOrder makes it.
+// A turn row's key in fight.init: a players' row by its name in lower case; a row of the DM's whole order (#863) by its
+// key k ("m:" + the init key; none for a character or the Lair), with "<" as the fight keeps it (foes_utils txt: "‹")
+const initKey = x => x.k === undefined ? String(x.n).toLowerCase() : String(x.k).slice(0, 2) === "m:" ? String(x.k).slice(2).replace(/</g, "‹") : null;
 function turnsSeen(turns, fight, hiddenName) {
   if (!turns || !Array.isArray(turns.list)) return turns;
   const init = fight && fight.init && typeof fight.init === "object" ? fight.init : {};
@@ -396,7 +401,7 @@ function turnsSeen(turns, fight, hiddenName) {
   turns.list.forEach((x, i) => {
     const isCur = i === turns.cur;
     if (x.c) { if (isCur) cur = list.length; list.push(x); return; }
-    const ids = Object.prototype.hasOwnProperty.call(init, String(x.n).toLowerCase()) ? init[String(x.n).toLowerCase()] : null;
+    const key = initKey(x), ids = key !== null && Object.prototype.hasOwnProperty.call(init, key) ? init[key] : null;
     const cs = Array.isArray(ids) ? ids.map(id => byId.get(id)).filter(Boolean) : [];
     if (cs.length && cs.every(c => visOf(c) === "h")) {
       if (isCur) { cur = list.length; list.push({ n: hiddenName, t: null }); }
@@ -558,4 +563,4 @@ function histOf(undo, redo) {
   return { u: u.length, r: r.length, lu: u.length ? lean(u[u.length - 1]) : null, lr: r.length ? lean(r[r.length - 1]) : null };
 }
 
-module.exports = { charId, halfOf, applyMoveMany, applyFlip, applyHeight, checkHeight, histDrop, checkSize, hidesBloodied, LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, ccAdd, tmKey, tmLeft, tmNew, tmClean, timersUp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf, aimingOf };
+module.exports = { charId, halfOf, applyMoveMany, applyFlip, applyHeight, checkHeight, histDrop, checkSize, hidesBloodied, LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, ccAdd, tmKey, tmLeft, tmNew, tmClean, timersUp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, initKey, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf, aimingOf };

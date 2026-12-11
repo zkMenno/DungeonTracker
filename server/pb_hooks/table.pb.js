@@ -14,7 +14,8 @@
 //     /code (a new join code), /delete; /join also finds a table for the Join QR and /map (#287, campaign tables too)
 //   • POST /api/tables/turns: the DM's turn order, for the players' sheets (migration 1763300000_turn_order.js); it also
 //     ends spell areas on the map-mode board whose rounds have run out (map mode phase 2, board_fx.js) and the seated
-//     characters' condition timers (#346, board_utils.js timersUp)
+//     characters' condition timers (#346, board_utils.js timersUp); POST /api/tables/turns/step and GET
+//     /api/tables/turns/dm: Next turn and Back from the DM's board, on the DM's whole order (#863, table_utils.js turnsStore)
 //   • a clean-up every 15 minutes: old rolls, unused tables, turn orders untouched for 6 hours, DM codes older than a
 //     day, rate-limit counters
 // Each handler runs in its own VM and require()s table_utils.js itself.
@@ -512,7 +513,9 @@ routerAdd("POST", "/api/tables/delete", (e) => {
 // ── Turn order (migration 1763300000_turn_order.js) ─────────────────────────────────────────────────────────
 // POST /api/tables/turns {table, turns} → {ok, turns}: the table's DM puts the turn order where the players at the
 // table can read it (tables.turns; their sheets listen to the table record and show "Round 2 · Your turn!").
-// turns: {since, round, cur, list: [{n, t, c?}]} (table_utils checkTurns), or null to end the fight. Only the
+// turns: {since, round, cur, list: [{n, t, c?}]} (table_utils checkTurns), or null to end the fight. dm (#863): the
+// DM's whole order (table_utils checkDmOrder); with it the server builds the players' copy itself (playersCopy) and
+// keeps the order for the board's step. base: the last turns.at this DM Tools knows (409 turnsMoved when older). Only the
 // table's DM: anyone else, and a table that doesn't exist, get the same 404 as the other DM routes. The DM's
 // device sends the whole order each time (local first, then sent; the last one to arrive wins). Its rate: 60 a
 // minute per account (allowTurns), and the per-IP "/api/tables/" limit.
@@ -526,12 +529,12 @@ routerAdd("POST", "/api/tables/turns", (e) => {
   const nope = () => new NotFoundError("{{plain:server.table.notThere}}");
   let t; try { t = $app.findRecordById("tables", String(b.table || "")); } catch (_) { throw nope(); }
   // the DM, or the co-DM seated at the table (#419: Next turn from the co-DM's DM screen)
-  const B = require(`${__hooks}/board_hooks.js`), may = T => B.dmLike(T, me) && (T.getString("dm") === me || B.seated($app, T.id, me));
-  if (!may(t)) throw nope();
-  let turns; try { turns = u.checkTurns(b.turns, Date.now()); } catch (err) { throw new BadRequestError(String(err.message || err)); }
+  if (!u.turnsMay(e.auth, t)) throw nope();
+  const now = Date.now();
+  let turns, dm; try { turns = u.checkTurns(b.turns, now); dm = u.checkDmOrder(b.dm, turns, now); } catch (err) { throw new BadRequestError(String(err.message || err)); }
   if (!u.allowTurns(me)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
-  let dmOrder = null;
-  if (turns) {
+  let dmOrder = dm;
+  if (turns && !(dm && dm.full)) {   // the players' copy as DM Tools built it (a page from before #863, or an order too long to keep): as before
     // a character id that isn't seated here (someone who left since the roll) keeps its name, loses the id: the
     // list never points at a character outside the table
     const seats = $app.findRecordsByFilter("memberships", "table = {:t}", "", 50, 0, { t: t.id });
@@ -551,46 +554,80 @@ routerAdd("POST", "/api/tables/turns", (e) => {
     }
     // enemies the DM hides from the players (#263) leave the list, and "bloodied" goes for those shown by name only;
     // the DM screen does the same (dm.js turnsPublic), this makes sure of it (board_utils turnsSeen)
-    dmOrder = JSON.parse(JSON.stringify(turns));   // the order before Hidden and fogged rows go (#383: foe_fights.turns_dm)
+    if (!dm) dmOrder = JSON.parse(JSON.stringify(turns));   // the order before Hidden and fogged rows go (#383: foe_fights.turns_dm)
     let fight = null;
     try { const f = $app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: t.id, me: t.getString("dm") }); fight = JSON.parse(f.getString("data") || "null");
       // and those standing under the board's fog of war (#338), as if Hidden
       fight = require(`${__hooks}/board_fog.js`).fogHidden(fight, require(`${__hooks}/board_hooks.js`).fogOf(f).t.map(x => x.id)); } catch (_) {}
     turns = require(`${__hooks}/board_utils.js`).turnsSeen(turns, fight, "{{plain:home.dm.hiddenRow}}");
   }
-  let gone = false;
+  // base (#863, D3): the last server time this DM Tools knows. The turn moved since (the board's step, the other DM
+  // screen) in the same fight: refused, so a late send never undoes a step. No base (an old page): as before.
+  const base = b.base === undefined || b.base === null ? null : Number(b.base);
+  let gone = false, moved = null;
   $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", t.id);
-    if (!may(T)) { gone = true; return; }   // DM or co-DM again on the table read here (the seat outside it: leaving clears codm too)
-    T.set("turns", turns); tx.save(T);
-    // the DM's whole order, kept where only the server reads it (#383): when the fog later gives enemies back, their
-    // rows return to the players' strip from here (board_hooks.js turnsAfterFog), DM screen open or not
-    try {
-      const f = tx.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: T.id, me: T.getString("dm") });
-      f.set("turns_dm", dmOrder); tx.save(f);
-    } catch (_) {}   // no fight record: no enemies, so nothing for the fog to give back
-    // map mode phase 2: spell areas whose rounds have run out leave the board as the turn reaches them (board_fx.js)
-    if (turns) {
-      try {
-        const B = require(`${__hooks}/board_hooks.js`), F = require(`${__hooks}/board_fx.js`), rec = B.boardOf(tx, T.id, false);
-        const r = rec && F.roundsUp(B.J(rec, "fx") || [], B.J(rec, "tokens") || [], turns);
-        if (r) { rec.set("fx", r.fx); rec.set("tokens", r.tokens); rec.set("v", rec.getInt("v") + 1); tx.save(rec); }
-      } catch (err) { console.log("board fx rounds: " + err); }
-      // #346: condition timers on the seated characters' trackers that have run out end here (board_utils timersUp);
-      // each changed tracker is saved as the DM's board saves it (field times, rev + 1), so the sheets merge it
-      try {
-        const BU = require(`${__hooks}/board_utils.js`), now = Date.now();
-        for (const m of tx.findRecordsByFilter("memberships", "table = {:t} && character != ''", "", 50, 0, { t: T.id })) {
-          let p; try { p = tx.findFirstRecordByFilter("play", "character = {:c}", { c: m.getString("character") }); } catch (_) { continue; }
-          let st; try { st = JSON.parse(p.getString("state") || "null"); } catch (_) { continue; }
-          if (!st || !st.ctm || typeof st.ctm !== "object" || !Object.keys(st.ctm).length) continue;
-          if (BU.timersUp(st, turns, now).length) { p.set("state", st); p.set("rev", p.getInt("rev") + 1); tx.save(p); }
-        }
-      } catch (err) { console.log("condition timers: " + err); }
-    }
+    if (!u.turnsMay(e.auth, T, tx)) { gone = true; return; }   // DM or co-DM again on the table read here (the seat outside it: leaving clears codm too)
+    const had = u.turnsOf(T);
+    if (base !== null && turns && had && had.since === turns.since && Number(had.at) > base) { moved = had; return; }
+    // the whole order (#863, D2): the players' copy is built here from it, on the seats, fight and fog of this moment
+    if (dm && dm.full) { const f = u.fightOf(tx, T); turns = u.playersCopy(tx, T, dm, f.fight, f.fog); }
+    u.turnsStore(tx, T, turns, dmOrder);
   });
   if (gone) throw nope();
+  if (moved) return e.json(409, { code: "turnsMoved", message: u.TURN_NO.turnsMoved, turns: moved });
   return e.json(200, { ok: true, turns });
+}, $apis.requireAuth("users"));
+
+// POST /api/tables/turns/step {table, dir: 1 | -1, at} → {ok, turns, dm: {n, kind, round}} (#863, Menno 11 Dec): Next
+// turn and Back from the DM's board. Moves the DM's whole order (foe_fights.turns_dm, sent by DM Tools) one row, past
+// down rows and enemies whose copies are all at 0 HP in the live fight (DM Tools may be closed while the board kills
+// them), round + 1 past the last row (round − 1 back past the first), and saves it as the turns route does. at: the
+// players' order's time the board last read (tables.turns.at); another step or send since: 409. Who: as the turns route
+// (the DM, the seated co-DM; anyone else 404), its rate (60 a minute per account). dm: the new row as the DM names it.
+// Legendary actions and recharge stay in DM Tools (D4). Refusals are 409 {code, message, turns?}: turnsOff (no fight),
+// turnsMoved (the current turns), turnsOld (no whole order for this fight: DM Tools from before #863), turnsLong,
+// turnsFirst (before round 1), turnsLast (past round 999).
+routerAdd("POST", "/api/tables/turns/step", (e) => {
+  const u = require(`${__hooks}/table_utils.js`), b = e.requestInfo().body || {}, dir = b.dir, at = Number(b.at);
+  const nope = () => new NotFoundError("{{plain:server.table.notThere}}");
+  let t; try { t = $app.findRecordById("tables", String(b.table || "")); } catch (_) { throw nope(); }
+  if (!u.turnsMay(e.auth, t)) throw nope();
+  if (dir !== 1 && dir !== -1) throw new BadRequestError("step: dir is 1 or -1");
+  if (!u.allowTurns(e.auth.id)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
+  let gone = false, why = "", out = null;
+  $app.runInTransaction(tx => {
+    const T = tx.findRecordById("tables", t.id), now = Date.now(), had = u.turnsOf(T);
+    if (!u.turnsMay(e.auth, T, tx)) { gone = true; return; }
+    if (u.turnsStale(had, now)) { why = "turnsOff"; return; }
+    if (Number(had.at) !== at) { why = "turnsMoved"; out = had; return; }
+    const f = u.fightOf(tx, T), o = f.order;
+    if (o && o.long && o.since === had.since) { why = "turnsLong"; return; }
+    if (!o || !o.full || o.since !== had.since || !o.list.length) { why = "turnsOld"; return; }
+    const s = u.turnStep(o, dir, f.fight);
+    if (typeof s === "string") { why = s; return; }
+    const stepped = Object.assign({}, o, s, { at: Math.max(now, Number(had.at) + 1) });
+    const turns = u.playersCopy(tx, T, stepped, f.fight, f.fog);
+    u.turnsStore(tx, T, turns, stepped);
+    const row = stepped.list[stepped.cur];
+    out = { ok: true, turns, dm: { n: row.n, kind: u.rowKind(row), round: stepped.round } };
+  });
+  if (gone) throw nope();
+  if (why) return e.json(409, Object.assign({ code: why, message: u.TURN_NO[why] }, why === "turnsMoved" ? { turns: out } : {}));
+  return e.json(200, out);
+}, $apis.requireAuth("users"));
+
+// GET /api/tables/turns/dm?table= → {since, round, at, key, n, kind} or {} (#863): whose turn it is in the DM's whole
+// order, by the DM's own name for the row, for DM Tools and the board after a change they didn't make. Only while the
+// table's fight is the one the order belongs to. The DM and the seated co-DM; anyone else 404.
+routerAdd("GET", "/api/tables/turns/dm", (e) => {
+  const u = require(`${__hooks}/table_utils.js`), nope = () => new NotFoundError("{{plain:server.table.notThere}}");
+  let T; try { T = $app.findRecordById("tables", String(e.request.url.query().get("table") || "")); } catch (_) { throw nope(); }
+  if (!u.turnsMay(e.auth, T)) throw nope();
+  const had = u.turnsOf(T), o = had ? u.fightOf($app, T).order : null;
+  if (!o || !o.full || o.since !== had.since || !o.list[o.cur]) return e.json(200, {});
+  const row = o.list[o.cur];
+  return e.json(200, { since: o.since, round: o.round, at: o.at, key: row.k, n: row.n, kind: u.rowKind(row) });
 }, $apis.requireAuth("users"));
 
 // ── GET /api/tables ────────────────────────────────────────────────────────────────────────────────────────

@@ -149,6 +149,7 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   map-check       the test map's guard: affected.js orphans fails on a file no map.json rule matches (#785)
 #   esc-lint        sheet text joined into the engine's HTML without esc() (job #62)
 #   table-utils     shared rolling's dice, input checks and feed trim (server/pb_hooks/table_utils.js), without a server
+#   turnspublic     the DM's whole turn order: the players' copy made from it, its check, the board's step (#863)
 #   prefs-utils     a player's settings on the account: keys, checks, caps, merge and change times (prefs_utils.js, #699)
 #   gifts-left      the one count of given items and the gift checks (server/pb_hooks/gifts_utils.js, #801), without a server
 #   board-utils, board-grid (hex and gridless maths, #480), board-minis (true scale, #478), board-fx (spell areas and
@@ -159,7 +160,7 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   gates-check     the pipeline's gates: the coverage ratchet's verdicts and the live-release eligibility rules (PIPELINE.md)
 #   text-check      the text files, their labels, the markup rule, the marker scanner and the text editor's settings
 #                   (the build above already stops on a missing text or changed placeholder)
-LINT_CHECKS="map-check gates-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils prefs-utils gifts-left board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
+LINT_CHECKS="map-check gates-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils turnspublic prefs-utils gifts-left board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
 for n in $LINT_CHECKS; do node "tools/test/$n.js" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 record lint $((SECONDS - s0)) "$([ $fail = 0 ] && echo pass || echo fail)" 0
@@ -264,6 +265,7 @@ elif [ -x "$PB_BIN" ]; then
   t apitest "server rules" python3 tools/test/web/apitest.py "$B"
   t rolltest "shared rolls (server)" python3 tools/test/web/rolltest.py "$B"
   t turntest "turn order (server: only the DM writes, only the table reads)" python3 tools/test/web/turntest.py "$B"
+  t turnsteptest "the board's turn step (server: DM and seated co-DM only, stale steps 409, hidden rows each get a turn and never reach players, #863)" python3 tools/test/web/turnsteptest.py "$B"
   t boardtest "map-mode board (server: who reads, who moves, enemies bloodied only, maps re-encoded)" python3 tools/test/web/boardtest.py "$B"
   t boardfxtest "board spell areas (server: who places, moves and removes, limits, concentration and rounds end them, #256)" python3 tools/test/web/boardfxtest.py "$B"
   t boardcovertest "board cover shapes (server: the DM places, edits and removes, players and the tablet move unless locked, Undo, 30 at most, #291)" python3 tools/test/web/boardcovertest.py "$B"

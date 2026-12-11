@@ -136,7 +136,13 @@
     "codmBad": "Co-DM pick: the character isn't seated at the table, or is the DM's own",
     "hidePrivate": "The DM or co-DM tries to hide a Private character (#806)",
     "ownerHid": "The DM or co-DM tries to unhide a character its player hid themselves (#806)",
-    "journalDmOnly": "Refusal when the co-DM asks for the DM journal or the party log's pins (#419)"
+    "journalDmOnly": "Refusal when the co-DM asks for the DM journal or the party log's pins (#419)",
+    "turnsMoved": "Next turn or Back on the board, or a DM Tools send: the turn was moved on another screen meanwhile",
+    "turnsOff": "Next turn or Back on the board while no fight is running",
+    "turnsOld": "Next turn on the board while DM Tools still runs an old page (no whole order kept yet)",
+    "turnsLong": "Next turn on the board: the turn order is too long to keep on the server (over 40 rows)",
+    "turnsFirst": "Back on the board at round 1, first turn",
+    "turnsLast": "Next turn on the board past round 999"
   },
   "portrait": {
     "_": [
