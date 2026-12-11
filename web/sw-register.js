@@ -272,14 +272,17 @@ if (/^staging\./.test(location.hostname)) addEventListener('DOMContentLoaded', (
   const b = document.createElement('div'); b.className = 'stagebar'; b.setAttribute('role', 'note');
   b.innerHTML = '<b style="flex:none">{{common.staging.staging}}</b><span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{common.staging.testCopyDataMay}}</span>';
   b.style.cssText = 'display:flex;gap:10px;align-items:baseline;box-sizing:border-box;margin-top:10px;padding:8px 14px;border-radius:12px;'
-    + 'background:#c2410c;color:#fff;font:500 14px/1.4 system-ui,sans-serif;position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:35;box-shadow:0 4px 14px rgba(0,0,0,.35)';
+    + 'background:#c2410c;color:#fff;font:500 14px/1.4 system-ui,sans-serif;position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:25;box-shadow:0 4px 14px rgba(0,0,0,.35)';
   document.body.insertBefore(b, document.body.firstChild);
-  // line the bar up with the header's content box
+  // line the bar up with the header's content box, and publish its height so sticky headers/tabs clear it
   const fit = () => {
     const h = document.querySelector('.top .wrap') || document.querySelector('header.top') || document.querySelector('.top');
-    if (!h) { b.style.margin = '10px 16px 0'; return; }
-    const r = h.getBoundingClientRect(), cs = getComputedStyle(h), pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0;
-    b.style.marginLeft = (r.left + pl) + 'px'; b.style.width = Math.max(0, r.width - pl - pr) + 'px';
+    if (!h) { b.style.margin = '10px 16px 0'; }
+    else {
+      const r = h.getBoundingClientRect(), cs = getComputedStyle(h), pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0;
+      b.style.marginLeft = (r.left + pl) + 'px'; b.style.width = Math.max(0, r.width - pl - pr) + 'px';
+    }
+    document.documentElement.style.setProperty('--stagebar', (b.offsetHeight + 12) + 'px');
   };
   fit(); addEventListener('resize', fit); setTimeout(fit, 600);
 });
