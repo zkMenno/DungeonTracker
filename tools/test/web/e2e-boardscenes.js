@@ -64,11 +64,15 @@ const B = watch.B;
   await pb.waitForSelector('#bstickers .bstk', { timeout: 3000 }).catch(() => {});
   ok('the DM lays a chest: Pip\'s board draws it within a second or so', !!(await pb.$('#bstickers .bstk')) && Date.now() - t0 < 2500, Date.now() - t0);
   ok('…the chest is picked: Smaller, Bigger, Turn and Remove', await db.isVisible('#bskpanel [data-sk="bigger"]') && await db.isVisible('#bskpanel [data-sk="remove"]'));
-  await db.click('#bskpanel [data-sk="bigger"]'); await db.click('#bskpanel [data-sk="turn"]');
   const stk = p => p.evaluate(() => { const el = document.querySelector('#bstickers .bstk'); return el ? { w: Math.round(parseFloat(el.style.width)), tf: el.style.transform } : null; });
-  await pb.waitForFunction(() => /rotate\(90deg\)/.test((document.querySelector('#bstickers .bstk') || {}).style.transform || ''), null, { timeout: 3000 }).catch(() => {});
+  const s0 = await stk(db);
+  // two quick taps (#633): Turn must start from the bigger sticker, so both changes stay, whichever answer comes first
+  // (both in one go, as a quick double tap or a loaded machine has them: the second before the first one's answer)
+  await db.evaluate(() => { document.querySelector('#bskpanel [data-sk="bigger"]').click(); document.querySelector('#bskpanel [data-sk="turn"]').click(); });
+  const both = (w0) => { const el = document.querySelector('#bstickers .bstk'); return !!el && /rotate\(90deg\)/.test(el.style.transform) && Math.round(parseFloat(el.style.width)) > w0; };
+  await watch.until(db, both, s0.w, 15000); await watch.until(pb, both, s0.w, 15000);
   const s1 = await stk(db), p1 = await stk(pb);
-  ok('…made bigger and turned a quarter: the same on Pip\'s board', s1 && p1 && s1.w === p1.w && /rotate\(90deg\)/.test(p1.tf) && s1.w > 0, [s1, p1]);
+  ok('…made bigger and turned a quarter: the same on Pip\'s board', s1 && p1 && s1.w === p1.w && /rotate\(90deg\)/.test(p1.tf) && /rotate\(90deg\)/.test(s1.tf) && s1.w > s0.w, [s0, s1, p1]);
   // drag it two squares to the right
   const box = await db.$eval('#bstickers .bstk', el => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
   const step = await db.evaluate(() => BOARD.geom.sq * BOARD.view.get().z);
