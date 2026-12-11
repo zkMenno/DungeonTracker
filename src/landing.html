@@ -30,7 +30,10 @@
     </div>
     <div class="hero-art" aria-hidden="true">
       <svg class="d20-big" viewBox="0 0 100 100"><use href="#d20"/></svg>
-      <img class="hero-pc hero-pc-l" src="/media/party/ranger.webp?v=10" alt="" decoding="async" draggable="false">
+      <!-- desktop: the drawn archer (mirrored in CSS, aiming left); phones: the relaxed archer, facing right, in front of
+           the phone (Menno, 11 Dec) -->
+      <picture><source media="(max-width:520px)" srcset="/media/party/ranger-relaxed.webp?v=1">
+        <img class="hero-pc hero-pc-l" src="/media/party/ranger.webp?v=11" alt="" decoding="async" draggable="false"></picture>
       <div class="phone"><video class="herovid" muted loop playsinline preload="none" width="540" height="1174" poster="/media/crit-attack.webp?v=3">
         <source src="/media/crit-attack.webm?v=3" type="video/webm"><source src="/media/crit-attack.mp4?v=3" type="video/mp4"></video></div>
     </div>
