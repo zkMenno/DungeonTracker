@@ -464,6 +464,8 @@
       "clear": "Clear enemies",
       "clearSure": "Take every enemy out of the fight?",
       "rollInit": "Roll initiative",
+      "addMore": "Add enemies",
+      "grpUp": "{n} standing",
       "initHelp": "Press New fight first, so your players see the order. Each kind of enemy rolls once, unless Roll each is on.",
       "hidTitle": "Behind the screen",
       "hidHelp": "Attacks, damage, saves and recharge rolls are for you alone. Your players see only that the DM rolled. Remembered on your account.",
@@ -718,6 +720,8 @@
     "ovFailed": "The party’s numbers didn’t load. Reload the page to try again.",
     "ovPrivate": "Only me: their sheet isn’t shared with you, so their HP doesn’t show here.",
     "ovInitEmpty": "No fight yet. Start one in the Combat tab: the order shows here too.",
+    "ovFoesReady1": "1 enemy ready. Roll initiative to start.",
+    "ovFoesReady": "{n} enemies ready. Roll initiative to start.",
     "campimg": {
       "title": "Campaign picture",
       "text": "A banner over this screen and on the campaign card of everyone at the table. A JPEG, PNG or WebP picture up to 10 MB.",

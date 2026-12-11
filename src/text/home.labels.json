@@ -546,6 +546,8 @@
       "clear": "Text: Clear enemies",
       "clearSure": "Text: Take every enemy out of the fight?",
       "rollInit": "Text: Roll initiative",
+      "addMore": "Button at the top of Enemies in the fight: jumps to the Monster book's search",
+      "grpUp": "A folded row of copies of one kind (Goblin ×8): {n} is how many are still up",
       "initHelp": "Text: Press New fight first, so your players see the …",
       "hidTitle": "Text: Behind the screen",
       "hidHelp": "Text: Attacks, damage, saves and recharge rolls are for…",
@@ -825,6 +827,8 @@
     "ovFailed": "DM Tools, Overview: the party summary couldn’t be read",
     "ovPrivate": "DM Tools, Overview: the line under a seated character whose sheet is set to Only me",
     "ovInitEmpty": "DM Tools, Overview: the initiative card before a fight has any rolls",
+    "ovFoesReady1": "DM Tools, Overview: the initiative card when one enemy waits in the fight and nobody has rolled",
+    "ovFoesReady": "DM Tools, Overview: the same with more enemies; {n} is how many",
     "campimg": {
       "_": [
         "🖼️ Campaign picture",

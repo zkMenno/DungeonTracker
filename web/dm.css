@@ -22,6 +22,8 @@
 @media (min-width:960px){
 .dmcols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
 .dmcols-combat{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+/* #868 (D6): the turn order stays in view beside a long enemy list, under the sticky tab bar; a long order scrolls in place */
+.dmcols-combat>.dmcol:first-child{position:sticky;top:88px;max-height:calc(100dvh - 104px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .dmcols-rolls{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
 }
 .dmolast .srlist{margin:0}
@@ -66,17 +68,22 @@ main.dmmain:has(.dmsheet){z-index:3}   /* over the site's top bar (z 2) while th
 @media (prefers-reduced-motion:reduce){
 .dmsheet{transition:opacity 150ms ease}
 }
-/* the round 🎲: phones only (a laptop has the header button) */
-.dmfab{display:none}
+/* the round 🎲: phones only (a laptop has the header button). It sits on a dock along the bottom edge (#867, D1): the
+   page scrolls up behind the dock, so no field ever sits under the button (it used to float over initiative boxes and
+   AC numbers). The dock steps away while a text field has focus (the keyboard is up; typing doesn't need the dice). */
+.dmdock{display:none}
 @media (max-width:719px){
 .dmdicebtn{display:none}
-.dmfab{display:grid;place-items:center;position:fixed;z-index:30;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));
-    width:56px;height:56px;border-radius:50%;border:1px solid var(--brass);background:var(--brass);color:var(--bg);font-size:1.625rem;cursor:pointer;
-    box-shadow:0 8px 24px rgba(0,0,0,.35);transition:transform var(--t-press) var(--ease-out);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.dmdock{display:flex;justify-content:flex-end;align-items:center;position:fixed;z-index:30;left:0;right:0;bottom:0;box-sizing:border-box;height:calc(64px + env(safe-area-inset-bottom));
+    padding:0 calc(16px + env(safe-area-inset-right)) env(safe-area-inset-bottom) 16px;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.25)}
+.dmdock[hidden],body:has(#dm input:not([type=checkbox]):not([type=radio]):focus,#dm textarea:focus) .dmdock{display:none}
+.dmfab{display:grid;place-items:center;
+    width:48px;height:48px;border-radius:50%;border:1px solid var(--brass);background:var(--brass);color:var(--bg);font-size:1.5rem;cursor:pointer;
+    box-shadow:0 2px 8px rgba(0,0,0,.3);transition:transform var(--t-press) var(--ease-out);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 .dmfab[hidden]{display:none}
 .dmfab:active{transform:scale(.97)}
 .dmfab:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-body.dmtabbed #dm{padding-bottom:80px}
+body.dmtabbed #dm{padding-bottom:88px}
 .dmhead{grid-template-columns:minmax(0,1fr) !important}
 .dmheadb{justify-content:flex-start}
 }
@@ -196,6 +203,14 @@ details.dmbecome:not([open]){gap:0}
 .foelist{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
 .foerow{border-radius:12px;background:var(--raised);border:1px solid var(--line);overflow:hidden}
 .foerow.open{border-color:var(--brass)}
+/* copies of one kind folded into one row (#868): the group looks like a row; open, its copies sit inside it */
+.foegrp{border-radius:12px;background:var(--raised);border:1px solid var(--line);overflow:hidden}
+.foegrp.open{border-color:var(--brass)}
+.foegrp.down .foename{opacity:.7}
+.foegrp>.foelist{margin:0;padding:0 8px 8px}
+.foegrp>.foehead .foehp{font-family:inherit}
+.foegrpn{font-family:var(--f-num,inherit);font-variant-numeric:tabular-nums;color:var(--brass)}
+.foeaddrow{margin-top:0}
 .foerow.down .foename{text-decoration:line-through;opacity:.7}
 /* the enemy's token look in its row (#289: its own monster icon, else #278's type icon), the size of two lines of text */
 .foeic{width:1.9em;height:1.9em;vertical-align:-.6em;margin-right:8px;color:var(--ink);--tb:var(--surface)}

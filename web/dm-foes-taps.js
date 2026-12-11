@@ -33,10 +33,11 @@
     box.addEventListener('error', e => { const im = e.target; if (!im || !im.classList || !im.classList.contains('foeart')) return; im.hidden = true; artBad.add(im.dataset.art); artRedraw(); }, true);
     box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'foeamt') { e.preventDefault(); const c = copyOf(S.open); if (c && amt()) { setHp(c, -amt()); S.amt = ''; H.repaint(); } } });
     box.addEventListener('click', e => {
-      const b = e.target.closest('button'); if (!b || b.disabled || !b.closest('#dmfoes')) return;
+      const b = e.target.closest('button'); if (!b || b.disabled || !(b.closest('#dmfoes') || b.id === 'foeinit')) return;   // (Roll initiative sits in dm.js's turn order, #868)
       ensure(); const d = b.dataset;
       if (S.form && b.closest('#dmlib')) readForm(box);
       // the row's button keeps the focus (Enter opened it and the next Tab goes into it; #107)
+      if (d.foegrp) { S.grp[d.foegrp] = !S.grp[d.foegrp]; if (!S.grp[d.foegrp] && S.open && (copyOf(S.open) || {}).t === d.foegrp) { S.open = ''; S.amt = ''; } H.repaint(); return focus('[data-foegrp="' + d.foegrp + '"]'); }
       if (d.foe) { S.open = S.open === d.foe ? '' : d.foe; S.amt = ''; S.ask = ''; H.repaint(); return focus('[data-foe="' + d.foe + '"]'); }
       if (d.foehurt || d.foeheal) { const c = copyOf(d.foehurt || d.foeheal), a = amt(); if (!c || !a) return; S.amt = ''; return setHp(c, d.foehurt ? -a : a); }
       if (d.foeatk) { const [id, i] = d.foeatk.split(':'), c = copyOf(id); if (c) attack(c, +i); return; }
@@ -72,6 +73,8 @@
         case 'foegsgo': return groupSave();
         case 'foeabopen': S.form.abOpen = true; H.repaint(); return focus('#foeab0');
         case 'foeinit': return rollInitiative();
+        // #868: Add enemies, at the top of the fight: the Monster book's search, scrolled to (no smooth scroll: DESIGN.md)
+        case 'foeaddmore': { const q = box.querySelector('#foebq'); if (q) { q.scrollIntoView({ block: 'center' }); q.focus({ preventScroll: true }); } return; }
         case 'foeclear': if (S.busy) return; S.ask = 'clear'; H.repaint(); return focus('#foeaskno');
         case 'foeclearyes': S.fight = cleanFight(null); S.open = ''; S.ask = ''; S.last = {}; S.info = ''; S.gs = { open: false, pick: {}, ab: S.gs.ab, dc: S.gs.dc, res: {}, err: '' }; saveFight(); H.repaint(); return H.order();
         case 'foeaskno': S.ask = ''; return H.repaint();

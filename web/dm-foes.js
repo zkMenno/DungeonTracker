@@ -1,9 +1,9 @@
 // ── DM enemies (loaded by /dm before web/dm.js; spec: the D&D project doc claude/spec-dm-enemies.md) ──────────
 // The enemy tracker on the DM screen. Two cards:
-//   👹 Enemies in the fight: one row per enemy copy (name, AC, an HP bar). Tap a row to open it: change its HP
+//   👹 Enemies in the fight: one row per enemy copy (name, AC, an HP bar); 3 or more of one kind fold into one row (#868). Tap a row to open it: change its HP
 //      (damage or heal), roll one of its attacks and then the damage, an advantage / disadvantage switch, its notes,
 //      and Remove. At 0 HP a copy says "Down" and drops out of the turn order (dm.js asks alive() for each row).
-//      "Roll initiative" rolls one d20 for each type of enemy not rolled yet (a group, like the 2024 optional rule),
+//      "Roll initiative" (drawn in dm.js's turn order card, beside New fight, #868) rolls one d20 for each type of enemy not rolled yet (a group, like the 2024 optional rule),
 //      or one per copy with the Each switch; the roll goes out as an ordinary DM roll labelled "Initiative <name>",
 //      so the turn order (and the players' strip) picks it up like any other.
 //   📖 My enemies: the DM's list of enemy types, saved on this device: name, AC, HP (a number, plus an optional dice
@@ -52,6 +52,7 @@
   const S = { lib: [], fight: null, tid: '', form: null, open: '', amt: '', deploy: {}, mode: {}, last: {},
     fogged: new Set(),   // the copies standing under the board's fog of war (#338; the server's foe_fights.fogged): hidden from players like Hidden ones
     hid: true, rollHp: false, each: false, busy: false, msg: '', info: '', ask: '', stat: '', cond: '',
+    grp: {},   // the folded kinds opened with a tap (#868; type id → true)
     gs: { open: false, pick: {}, ab: 'dex', dc: '', res: {}, err: '' },   // the group save: who, which ability, the DC, results by copy id
     book: { ed: '2024', q: '', cr: '', ty: '', sz: '', n: 1, shown: 40, data: {}, load: '', err: '', msg: '' } };   // ty: a creature type (LOOKS), sz: a size
   // The players' conditions (engine §3 CONDS) and the six abilities
@@ -442,5 +443,5 @@
   // stat blocks it may link (My enemies by id; the book's monsters of the edition the book card shows)
   const types = () => (ensure(), S.lib.map(t => ({ id: t.id, name: t.name })));
   const book = async () => { ensure(); const ed = S.book.ed; await loadBook(ed); const D = S.book.data[ed]; return { ed, list: D ? D.m.map(m => ({ i: m.i, n: m.n })) : null }; };
-  window.DMFoes = { addNpc, framedPic, look: lookSvg, types, book, init: hooks => { H = hooks; AP = window.AcctPrefs({ pb: H.pb, seed: prefsSeed, on: () => { if (S.libRead) { prefsIn(); keepPrefs(); H.repaint(); } } }); SY = makeSync(); bind(H.root); SY.start(); AP.start(); return { card, alive: aliveRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, seek: () => SY.seek(), escape: () => escapeKey() }; } };
+  window.DMFoes = { addNpc, framedPic, look: lookSvg, types, book, init: hooks => { H = hooks; AP = window.AcctPrefs({ pb: H.pb, seed: prefsSeed, on: () => { if (S.libRead) { prefsIn(); keepPrefs(); H.repaint(); } } }); SY = makeSync(); bind(H.root); SY.start(); AP.start(); return { card, initBtn, ready: readyCount, alive: aliveRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, seek: () => SY.seek(), escape: () => escapeKey() }; } };
 })();
