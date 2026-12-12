@@ -78,7 +78,7 @@ function showLanding() {
   // signed in: the front page is still there to look at (logo or /#front); the button leads back to your characters
   // signed out with a remembered account (#876): show "Back to @name" beside "Roll in" so a kept sign-in is never invisible
   $('#who').innerHTML = pb.authStore.isValid ? '<a class="btn login toplogin" href="/" id="tohome">{{home.top.yourCharacters}} <span aria-hidden="true">→</span></a>'
-    : (back ? `<button type="button" class="btn topback" id="backacct"${off ? ' disabled title="{{attr:home.top.switchOffline}}"' : ''}>{{home.top.backToAccount name=${esc(back.record.username || back.record.email)}}}</button>` : '')
+    : (back ? `<button type="button" class="btn topback" id="backacct"${off ? ' disabled title="{{attr:home.top.switchOffline}}"' : ''}>{{home.top.backToAccount name=${esc(back.record.username || 'player')}}}</button>` : '')
       + '<a class="btn login toplogin" href="#signin" data-go="signin">{{home.top.logIn}} <span aria-hidden="true">→</span></a>';
   if (pb.authStore.isValid) $('#tohome').onclick = e => { e.preventDefault(); history.replaceState(null, '', '/'); renderHome(); window.scrollTo(0, 0); };
   else if (back) $('#backacct').onclick = () => backToAccount(back);
@@ -181,7 +181,7 @@ async function renderLogin(mode) {
         const b = !pb.authStore.isValid && window.knownAccounts && window.knownAccounts.get()[0];
         if (!b) return '';
         const off = navigator.onLine === false;
-        return `<button type="button" class="btn backacct" id="backacct"${off ? ' disabled' : ''}>{{home.top.backToAccount name=${esc(b.record.username || b.record.email)}}}</button>`
+        return `<button type="button" class="btn backacct" id="backacct"${off ? ' disabled' : ''}>{{home.top.backToAccount name=${esc(b.record.username || 'player')}}}</button>`
           + `<p class="small muted authoff" id="backoff"${off ? '' : ' hidden'}>{{home.top.switchOffline}}</p>`;
       })()}</div>
     </form><div class="authart" aria-hidden="true"></div></div>`;
@@ -368,7 +368,7 @@ function paintSwitchMenu() {
   listEl.innerHTML = others.map(a => {
     const dis = !online && !window.knownAccounts.alive(a.token);
     return `<button type="button" class="tmlink tmswacct" data-switch="${esc(a.record.id)}"${dis ? ' disabled' : ''}>`
-      + `<span class="mico" aria-hidden="true">👤</span><span class="dst"><b class="tmacctname">@${esc(a.record.username || a.record.email)}</b>`
+      + `<span class="mico" aria-hidden="true">👤</span><span class="dst"><b class="tmacctname">@${esc(a.record.username || 'player')}</b>`
       + (dis ? '<span>{{home.top.switchEndedShort}}</span>' : '') + '</span></button>';
   }).join('')
     + `<button type="button" class="tmlink" id="tmaddacct"${online ? '' : ' disabled'}>`

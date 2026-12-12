@@ -68,7 +68,7 @@
     "heightRedone": "{name}’s height set again (set by {who})"
   },
   "empty": {
-    "dmIntro": "Map mode: a simple VTT for your in-person table.",
+    "dmIntro": "Map Mode: a simple VTT for your in-person table.",
     "dmDrop": "Drop a map here, or choose one.",
     "choose": "Choose a map",
     "noMap": "The DM hasn’t laid out a map yet."
@@ -77,7 +77,16 @@
     "hidden": "hidden",
     "hiddenHelp": "Hidden from the players. Put it on the map to reveal it there.",
     "revealed": "{name} is on the map: the players see it now.",
-    "place": "Place:"
+    "place": "Place:",
+    "party": "Party",
+    "everyone": "Place everyone",
+    "members": "Show {name} one by one",
+    "more": "{n} more ›",
+    "full": "A board holds 60 tokens at most. Take some off first.",
+    "backInTray": "{what} went back to the tray.",
+    "placed": "{n} placed. Undo takes them back.",
+    "all": "Everyone",
+    "someLeft": "{n} placed; {left} didn’t fit near the drop and wait in the tray."
   },
   "pop": {
     "hidden": "{name} is hidden from the players. It waits in the tray.",
@@ -323,7 +332,14 @@
     "reveal": "Lift fog as heroes move",
     "revealMap": "on map {n}",
     "revealRadius": "Light radius",
-    "revealDv": "Darkvision counts"
+    "revealDv": "Darkvision counts",
+    "revealHere": "Reveal here",
+    "hideAgain": "Hide again",
+    "revealHint": "Drag over the room to reveal it.",
+    "hideHint": "Drag over the area to hide it again.",
+    "revealed": "Revealed.",
+    "hidden": "Hidden again.",
+    "undo": "Undo"
   },
   "handouts": {
     "button": "Handouts",

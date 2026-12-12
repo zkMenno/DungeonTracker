@@ -62,6 +62,20 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // (\s: the build keeps the last two words of a line together with a no-break space)
   ok('/support: the heading, the free-every-feature pledge, "opens soon" and no Patreon button yet, indexable', /Support\sDungeon\sTracker/.test(S.h1) && /every\sfeature/.test(S.text) && /never\sa\sfeature/.test(S.text) && /opens\ssoon/.test(S.text) && !S.patreon && !S.robots, S);
   await p.screenshot({ path: require('path').join(process.env.OUT || '/tmp', 'support-page-390.png'), fullPage: true });
+  // desktop (/support): the title fits on one line without overflowing the card, and paragraphs keep normal spacing
+  for (const w of [960, 1280, 1440]) {
+    await p.setViewportSize({ width: w, height: 900 });
+    const g = await p.evaluate(() => {
+      const card = document.querySelector('.supportpanel .lostcard'), h1 = card.querySelector('h1');
+      const ps = [...card.querySelectorAll(':scope > p:not(.eyebrow)')].map(el => el.getBoundingClientRect());
+      const gaps = ps.slice(1).map((r, i) => Math.round(r.top - ps[i].bottom));
+      const hr = h1.getBoundingClientRect(), cr = card.getBoundingClientRect(), fs = parseFloat(getComputedStyle(h1).fontSize);
+      return { lines: Math.round(hr.height / (fs * 1.1)), overflow: hr.right > cr.right + 1 || document.documentElement.scrollWidth > innerWidth, gaps };
+    });
+    ok(`/support at ${w}px: title on one line, no overflow, normal paragraph gaps`, g.lines === 1 && !g.overflow && g.gaps.length >= 2 && g.gaps.every(x => x >= 10 && x <= 20), g);
+    if (w === 1280) await p.screenshot({ path: require('path').join(process.env.OUT || '/tmp', 'support-page-1280.png'), fullPage: true });
+  }
+  await p.setViewportSize({ width: 390, height: 900 });
   await p.click('main [data-donate]'); await p.waitForSelector('#dnpop.show');
   ok('…its coffee button opens the support dialog', ((await dlg()) || {}).ways.length === 1);
   await setState(Object.assign(await state(), { days: 3, next: 3 })); await home();
