@@ -929,6 +929,22 @@ body > #msg.bad::before{top:9px}
 @media (max-width:520px){
 .lostcard{padding:32px 16px} .lost-title{font-size:2.25rem} .lostbtns{flex-direction:column;align-items:stretch} .lostbtns .btn{justify-content:center}
 }
+/* ── Support page (/support, src/support.html): wizard hand + potion shop art joined with the pledge card ───────── */
+/* phones & narrow screens: 4:3 picture on top fading into the card; desktop (>= 960 px): 2-column joined panel across
+   .wrap with the picture on the left fading smoothly into the card on the right (matching .authpage) */
+.supportpanel{display:flex;flex-direction:column;border-radius:24px;overflow:hidden;border:1px solid color-mix(in srgb,var(--brass) 45%,var(--line));
+  background:var(--surface);box-shadow:var(--shadow)}
+.supportpanel .lostcard{border:0;border-radius:0;box-shadow:none;padding:24px 20px 36px;background:var(--surface)}
+.supportart{order:-1;position:relative;aspect-ratio:4/3;background:#121b26 url(/media/landing/support.webp?v=1) 42% center/cover no-repeat}
+.supportart::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 60%,var(--surface))}
+@media (min-width:960px){
+.supportpanel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}
+.supportart{aspect-ratio:auto;min-height:460px}
+.supportart::after{background:linear-gradient(90deg,transparent 62%,var(--surface))}
+.supportpanel .lostcard{justify-items:start;text-align:left;align-content:center;padding:48px 44px;
+  background:radial-gradient(ellipse 70% 80% at 85% 0%,color-mix(in srgb,var(--brass) 12%,transparent),transparent 70%),var(--surface)}
+.supportpanel .lostbtns{justify-content:flex-start}
+}
 /* ── After a Google / Apple / Discord / Twitch sign-in (/signed-in, src/signed-in.html) ─────────────────────────── */
 /* the 404 page's card (a d20 showing a 20 this time), with the text at the reading size */
 .signedtext{margin:0 0 16px;max-width:560px;font-size:var(--read);line-height:1.55;text-wrap:balance}
