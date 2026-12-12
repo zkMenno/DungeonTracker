@@ -109,7 +109,20 @@
     "otherUnsentKeep": "Its button that signs out again and keeps the changes",
     "otherUnsentDelete": "Its button that deletes them",
     "account": "Home ☰ menu: the link to the Account tab, which opens on Settings (title)",
-    "accountSub": "Home ☰ menu: the link to Settings (line under it)"
+    "accountSub": "Home ☰ menu: the link to Settings (line under it)",
+    "switchAccount": "Home ☰ menu: the Switch account fold-out (title)",
+    "switchSubSaved": "Home ☰ menu: Switch account subtitle when other accounts are remembered on this device",
+    "switchSubNone": "Home ☰ menu: Switch account subtitle when no other account is remembered yet",
+    "addAccount": "Home ☰ menu: button to sign in as another account while keeping the current one remembered",
+    "backToAccount": "Signed-out top bar and sign-in card: button to return to the last remembered account ({name} is the username)",
+    "switchOffline": "Shown under Add another account or Back to @name when offline",
+    "switchEnded": "Error message when a remembered account’s sign-in was revoked or expired",
+    "switchEndedShort": "Short label under a remembered account when offline and its sign-in has expired",
+    "switchTryAgain": "Error message when switching accounts fails due to a network or server hiccup",
+    "switchWithUnsent": "Dialog title before switching accounts with unsent changes on this device",
+    "switchUnsentOne": "Dialog body before switching accounts with one unsent change",
+    "switchUnsentMany": "Dialog body before switching accounts with multiple unsent changes",
+    "switching": "Status message while checking a remembered account’s sign-in before switching"
   },
   "login": {
     "_": [

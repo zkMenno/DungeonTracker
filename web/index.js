@@ -73,10 +73,15 @@ const ss = { get: k => { try { return sessionStorage.getItem(k); } catch (_) { r
 function showLanding() {
   window.pageTitle();
   const l = $('#landing'); l.hidden = false; $('#main').innerHTML = '';
+  const back = !pb.authStore.isValid && window.knownAccounts && window.knownAccounts.get()[0];
+  const off = navigator.onLine === false;
   // signed in: the front page is still there to look at (logo or /#front); the button leads back to your characters
+  // signed out with a remembered account (#876): show "Back to @name" beside "Roll in" so a kept sign-in is never invisible
   $('#who').innerHTML = pb.authStore.isValid ? '<a class="btn login toplogin" href="/" id="tohome">{{home.top.yourCharacters}} <span aria-hidden="true">→</span></a>'
-    : '<a class="btn login toplogin" href="#signin" data-go="signin">{{home.top.logIn}} <span aria-hidden="true">→</span></a>';
+    : (back ? `<button type="button" class="btn topback" id="backacct"${off ? ' disabled title="{{attr:home.top.switchOffline}}"' : ''}>{{home.top.backToAccount name=${esc(back.record.username || back.record.email)}}}</button>` : '')
+      + '<a class="btn login toplogin" href="#signin" data-go="signin">{{home.top.logIn}} <span aria-hidden="true">→</span></a>';
   if (pb.authStore.isValid) $('#tohome').onclick = e => { e.preventDefault(); history.replaceState(null, '', '/'); renderHome(); window.scrollTo(0, 0); };
+  else if (back) $('#backacct').onclick = () => backToAccount(back);
   document.body.classList.add('front'); document.body.classList.remove('signedin'); window.Skin && window.Skin.front(true);
 }
 // tap the message pop-up to dismiss it
@@ -172,9 +177,16 @@ async function renderLogin(mode) {
           <p class="pwerr" id="pwerr" role="alert" hidden></p>
         </div>
       </details></div>
-      <div class="authfoot"><a class="btn" href="/" id="tofront">{{home.login.rollBackToHome}}</a></div>
+      <div class="authfoot"><a class="btn" href="/" id="tofront">{{home.login.rollBackToHome}}</a>${(() => {
+        const b = !pb.authStore.isValid && window.knownAccounts && window.knownAccounts.get()[0];
+        if (!b) return '';
+        const off = navigator.onLine === false;
+        return `<button type="button" class="btn backacct" id="backacct"${off ? ' disabled' : ''}>{{home.top.backToAccount name=${esc(b.record.username || b.record.email)}}}</button>`
+          + `<p class="small muted authoff" id="backoff"${off ? '' : ' hidden'}>{{home.top.switchOffline}}</p>`;
+      })()}</div>
     </form><div class="authart" aria-hidden="true"></div></div>`;
   const back = $('#otpback'); if (back) back.onclick = e => { e.preventDefault(); otpId = null; renderLogin(mode); };
+  const backBtn = $('#backacct'); if (backBtn) backBtn.onclick = () => { const b = window.knownAccounts && window.knownAccounts.get()[0]; if (b) backToAccount(b); };
   // the password box only signs in: new accounts start with an emailed code or Google/Apple/Discord/Twitch, and a password
   // is added afterwards under Account (#45: a password sign-up would show whether an address already has an account)
   // Forgot your password? Sign in with an emailed code instead; the home page then asks for a new password
@@ -276,10 +288,10 @@ async function signedIn() {
   if (waiting) {
     const go = await askYes('{{plain:home.top.otherUnsentTitle}}', waiting === 1 ? '{{plain:home.top.otherUnsentOne n=' + waiting + '}}' : '{{plain:home.top.otherUnsentMany n=' + waiting + '}}',
       '{{plain:home.top.otherUnsentDelete}}', '{{plain:home.top.otherUnsentKeep}}', true);
-    if (!go) { pb.authStore.clear(); forgetLists(); window.wipeLocal(true); return renderLogin('signin'); }   // only this account's login goes
+    if (!go) { pb.authStore.clear(); if (window.knownAccounts) window.knownAccounts.forget(); forgetLists(); window.wipeLocal(true); return renderLogin('signin'); }   // only this account's login goes
   }
   // a character pasted on the front page before signing in (PENDING, sessionStorage) survives the other account's wipe
-  const pend0 = ss.get(PENDING); window.claimLocal(me0, true); if (pend0 && !ss.get(PENDING)) ss.set(PENDING, pend0);
+  const pend0 = ss.get(PENDING); window.claimLocal(me0, true); if (window.knownAccounts && me0) window.knownAccounts.drop(me0); if (pend0 && !ss.get(PENDING)) ss.set(PENDING, pend0);
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   const next = new URLSearchParams(location.search).get('next');
   // only somewhere on this site (no "//other.site", no tricks with tabs or backslashes). The whole address (u.href)
@@ -322,12 +334,14 @@ function topMenu(me) {
       <button type="button" class="tmlink" id="tmacct"><span class="mico" aria-hidden="true">⚙️</span><span class="dst"><b>{{home.top.account}}</b><span>{{home.top.accountSub}}</span></span></button>
       <a class="tmlink" href="/help" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{home.top.help}}</b><span>{{home.top.helpSub}}</span></span></a>
       <button type="button" class="tmlink" data-feedback="bug"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{home.top.goesStraightToThe}}</span></span></button>
+      <details class="tmswitch" id="tmswitch"><summary class="tmlink" id="tmswsum"><span class="mico" aria-hidden="true">🔄</span><span class="dst"><b>{{home.top.switchAccount}}</b><span id="tmswsub"></span></span><span class="xchev" aria-hidden="true"></span></summary><div class="tmswlist" id="tmswlist"></div></details>
       <button type="button" class="tmlink" id="out"><span class="mico" aria-hidden="true">↩️</span><span class="dst"><b>{{home.top.signOut}}</b><span>{{home.top.signOutSub}}</span></span></button>
     </div>`;
   const btn = $('#tmbtn'), box = $('#tmbox');
   // opens or closes the box; closing by keyboard puts focus back on the button
-  const show = (on, refocus) => { box.hidden = !on; btn.setAttribute('aria-expanded', String(on));
+  const show = (on, refocus) => { if (on) paintSwitchMenu(); box.hidden = !on; btn.setAttribute('aria-expanded', String(on));
     if (on) { const f = box.querySelector('button'); if (f) f.focus(); } else if (refocus) btn.focus(); };
+  paintSwitchMenu();
   btn.onclick = () => show(box.hidden);
   box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); show(false, true); } });
   btn.addEventListener('keydown', e => { if (e.key === 'Escape' && !box.hidden) show(false, true); });
@@ -340,6 +354,33 @@ function topMenu(me) {
   $('#tmacct').onclick = () => { show(false); try { localStorage.setItem('home-tab', 'account'); } catch (_) {}
     if (location.pathname !== '/') { location.href = '/'; return; }
     if (location.hash) history.pushState(null, '', '/'); msg(''); renderHome(); window.scrollTo(0, 0); };
+}
+// Draws the remembered accounts and "Add another account" inside ☰ → Switch account (#876).
+// D3: @username only (ellipsis at 320 px); D6: offline switching allowed while the remembered sign-in hasn't expired,
+// while "Add another account" requires a connection.
+function paintSwitchMenu() {
+  const listEl = $('#tmswlist'), subEl = $('#tmswsub'); if (!listEl || !subEl) return;
+  const closeMenu = () => { const box = $('#tmbox'), btn = $('#tmbtn'); if (box) box.hidden = true; if (btn) btn.setAttribute('aria-expanded', 'false'); };
+  const curId = pb.authStore.record && pb.authStore.record.id;
+  const others = window.knownAccounts ? window.knownAccounts.get(curId) : [];
+  const online = navigator.onLine !== false;
+  subEl.textContent = others.length ? '{{plain:home.top.switchSubSaved}}' : '{{plain:home.top.switchSubNone}}';
+  listEl.innerHTML = others.map(a => {
+    const dis = !online && !window.knownAccounts.alive(a.token);
+    return `<button type="button" class="tmlink tmswacct" data-switch="${esc(a.record.id)}"${dis ? ' disabled' : ''}>`
+      + `<span class="mico" aria-hidden="true">👤</span><span class="dst"><b class="tmacctname">@${esc(a.record.username || a.record.email)}</b>`
+      + (dis ? '<span>{{home.top.switchEndedShort}}</span>' : '') + '</span></button>';
+  }).join('')
+    + `<button type="button" class="tmlink" id="tmaddacct"${online ? '' : ' disabled'}>`
+    + `<span class="mico" aria-hidden="true">➕</span><span class="dst"><b>{{home.top.addAccount}}</b>`
+    + (online ? '' : '<span>{{home.top.switchOffline}}</span>') + '</span></button>';
+  listEl.querySelectorAll('[data-switch]').forEach(b => b.onclick = () => {
+    const target = others.find(x => x.record.id === b.dataset.switch);
+    closeMenu();
+    if (target) switchAccount(target);
+  });
+  const addBtn = $('#tmaddacct');
+  if (addBtn) addBtn.onclick = () => { closeMenu(); addAnotherAccount(); };
 }
 // a tap anywhere outside the open ☰ menu closes it
 document.addEventListener('click', e => { const box = $('#tmbox'), who = $('#who');
@@ -406,17 +447,127 @@ function renderUsernameStep(c) {
   });
 }
 
-// Sign out: forget the login and everything this device kept for the player (window.wipeLocal in web/sw-register.js
-// lists what goes and what stays; the app's own sign-outs use the same wipe). Nothing on the server changes: the
-// characters stay in the account. force: skip the unsent-changes question (after deleting the account).
+// Sign out: forget the login, all remembered sign-ins (D4, #876), and everything this device kept for the player
+// (window.wipeLocal in web/sw-register.js lists what goes and what stays; the app's own sign-outs use the same wipe).
+// Nothing on the server changes: the characters stay in the account. force: skip the unsent-changes question (after deleting the account).
 async function signOut(force) {
   // changes this device hasn't sent yet (notes written offline, tracker changes) would be lost: ask first
   let unsent = 0; try { unsent = window.unsentChanges().count; } catch (_) {}   // the same rule wipeLocal(true) keeps by (web/sw-register.js)
   if (unsent && !force && !await askYes('{{plain:home.top.signOutWithUnsent}}', (unsent === 1 ? '{{plain:home.top.unsentOne n=' + unsent + '}}' : '{{plain:home.top.unsentMany n=' + unsent + '}}'), '{{plain:home.top.signOutAnyway}}', '', true)) return;
-  pb.authStore.clear(); forgetLists();
+  pb.authStore.clear(); if (window.knownAccounts) window.knownAccounts.forget(); forgetLists();
   window.wipeLocal(false);
   msg(''); history.replaceState(null, '', '/'); showLanding();
 }
+// Switch account, Add another account, and Back to @name (#876, A5: D1–D6).
+let switchingAcct = false;
+async function askSwitchUnsent() {
+  let unsent = 0; try { unsent = window.unsentChanges().count; } catch (_) {}
+  if (!unsent) return true;
+  return askYes('{{plain:home.top.switchWithUnsent}}',
+    unsent === 1 ? '{{plain:home.top.switchUnsentOne n=' + unsent + '}}' : '{{plain:home.top.switchUnsentMany n=' + unsent + '}}',
+    '{{plain:home.top.signOutAnyway}}', '', true);
+}
+async function switchAccount(acct) {
+  if (switchingAcct || !acct || !acct.token || !acct.record || !acct.record.id) return;
+  if (!await askSwitchUnsent()) return;
+  const fromId = pb.authStore.record && pb.authStore.record.id;
+  if (!fromId || fromId === acct.record.id) return;
+  switchingAcct = true;
+  try {
+    let nextTok = acct.token, nextRec = acct.record;
+    if (navigator.onLine === false) {
+      // D6: offline switching is allowed while the remembered sign-in hasn't expired
+      if (!window.knownAccounts || !window.knownAccounts.alive(acct.token)) {
+        if (window.knownAccounts) window.knownAccounts.drop(acct.record.id);
+        if (pb.authStore.isValid && pb.authStore.record) paintSwitchMenu();
+        msg('{{plain:home.top.switchEnded}}', true);
+        return;
+      }
+    } else {
+      msg('{{plain:home.top.switching}}');
+      let r;
+      try {
+        r = await pb.send('/api/collections/users/auth-refresh', { method: 'POST', requestKey: null, headers: { Authorization: acct.token } });
+      } catch (e) {
+        if (window.loginGone(e)) {
+          if (window.knownAccounts) window.knownAccounts.drop(acct.record.id);
+          if (pb.authStore.isValid && pb.authStore.record) paintSwitchMenu();
+          msg('{{plain:home.top.switchEnded}}', true);
+        } else {
+          msg(netErr(e) || srvErr(e) || '{{plain:home.top.switchTryAgain}}', true);
+        }
+        return;
+      }
+      // Take the answer only if its record id is B's and the saved record is still A's (compare ids, not tokens)
+      const nowId = pb.authStore.record && pb.authStore.record.id;
+      if (!r || !r.token || !r.record || r.record.id !== acct.record.id || r.record.collectionName !== 'users' || nowId !== fromId) { msg(''); return; }
+      nextTok = r.token; nextRec = r.record;
+    }
+    // Read A's current token NOW (after refresh), save A, signal other tabs, wipe & claim for B before saving B
+    const curTok = pb.authStore.token, curRec = pb.authStore.record;
+    if (window.knownAccounts) {
+      if (curTok && curRec) window.knownAccounts.put(curTok, curRec);
+      window.knownAccounts.drop(nextRec.id);
+      window.knownAccounts.switching();
+    }
+    forgetLists();
+    window.claimLocal(nextRec.id, true);
+    pb.authStore.save(nextTok, nextRec);
+    location.replace('/');
+  } finally { switchingAcct = false; }
+}
+async function addAnotherAccount() {
+  if (switchingAcct) return;
+  if (navigator.onLine === false) return msg('{{plain:home.top.switchOffline}}', true);
+  if (!await askSwitchUnsent()) return;
+  const curTok = pb.authStore.token, curRec = pb.authStore.record;
+  if (window.knownAccounts) {
+    if (curTok && curRec) window.knownAccounts.put(curTok, curRec);
+    window.knownAccounts.switching();
+  }
+  forgetLists();
+  window.wipeLocal(false);
+  pb.authStore.clear();
+  msg(''); renderLogin('signin');
+}
+async function backToAccount(acct) {
+  if (switchingAcct || pb.authStore.isValid || !acct || !acct.token || !acct.record || !acct.record.id) return;
+  if (navigator.onLine === false) return msg('{{plain:home.top.switchOffline}}', true);
+  switchingAcct = true; msg('{{plain:home.top.switching}}');
+  try {
+    let r;
+    try {
+      r = await pb.send('/api/collections/users/auth-refresh', { method: 'POST', requestKey: null, headers: { Authorization: acct.token } });
+    } catch (e) {
+      if (window.loginGone(e)) {
+        if (window.knownAccounts) window.knownAccounts.drop(acct.record.id);
+        if (!$('#landing').hidden) showLanding(); else renderLogin('signin');
+        msg('{{plain:home.top.switchEnded}}', true);
+      } else {
+        msg(netErr(e) || srvErr(e) || '{{plain:home.top.switchTryAgain}}', true);
+      }
+      return;
+    }
+    if (!r || !r.token || !r.record || r.record.id !== acct.record.id || r.record.collectionName !== 'users' || pb.authStore.isValid) { msg(''); return; }
+    if (window.knownAccounts) {
+      window.knownAccounts.drop(r.record.id);
+      window.knownAccounts.switching();
+    }
+    forgetLists();
+    window.claimLocal(r.record.id, true);
+    pb.authStore.save(r.token, r.record);
+    location.replace('/');
+  } finally { switchingAcct = false; }
+}
+function syncSwitchOnline() {
+  const online = navigator.onLine !== false;
+  const backBtn = $('#backacct');
+  if (backBtn) { backBtn.disabled = !online; if (online) backBtn.removeAttribute('title'); else backBtn.setAttribute('title', '{{plain:home.top.switchOffline}}'); }
+  const backOff = $('#backoff'); if (backOff) backOff.hidden = online;
+  if (pb.authStore.isValid && $('#tmswlist')) paintSwitchMenu();
+}
+window.addEventListener('online', syncSwitchOnline);
+window.addEventListener('offline', syncSwitchOnline);
 // Drops what loadLists kept in memory for the account that was signed in (its sheets, its tables with their join
 // codes, the file token): the next account to sign in on this tab must never see them, not even for a moment (#388).
 function forgetLists() { loadLists.list = null; loadLists.tables = null; loadLists.pics = null; loadLists.token = ''; loadLists.drawn = false; loadLists.me = null; }
