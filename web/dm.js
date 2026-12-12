@@ -621,7 +621,8 @@
         store.set(turnsKey(), JSON.stringify({ since: T.since, cur: i < 0 ? T.cur : i, round: Math.max(1, +d.round || 1), on: true, at: Math.max(T.at, +d.at), key: String(d.key || '') })); }
     } else if (d) turnsAdopt(v);
     if (d) { heard(tid, d.at); heard(tid, v && v.at); }
-    if (JSON.stringify(turnsGet()) !== before) { if (rowsOf(turnsDm()) === st.rows) st.sent = sigNow(); paintTurns(); }
+    const pub = turnsPublic();
+    if (JSON.stringify(turnsGet()) !== before) { if (!pub || !pub.list.length || rowsOf(turnsDm()) === st.rows) st.sent = sigNow(); paintTurns(); }
     st.readFor = tid; if (d) turnsSend();   // no answer (offline): the next change or reconnect tries again
   }
   // The server's copy is newer than this device's (the DM moved on from another device): take its fight, round and turn
