@@ -934,15 +934,19 @@ body > #msg.bad::before{top:9px}
    full .wrap width (1288 px) with the art on the left fading smoothly into the card on the right (matching .authpage) */
 .supportpanel{display:flex;flex-direction:column;border-radius:24px;overflow:hidden;
   border:1px solid color-mix(in srgb,var(--brass) 45%,var(--line));background:var(--surface);box-shadow:var(--shadow)}
-.supportpanel .lostcard{border:0;border-radius:0;box-shadow:none;padding:20px 20px 32px;background:var(--surface)}
+.supportpanel .lostcard{border:0;border-radius:0;box-shadow:none;padding:20px 20px 32px;gap:0;background:var(--surface)}
+.supportpanel .lost-title{margin:0 0 16px}
+.supportpanel .lostcard p:not(.eyebrow){margin:0 0 14px;line-height:1.55;max-width:62ch}
+.supportpanel .lostbtns{margin-top:8px}
 .supportart{order:-1;position:relative;aspect-ratio:16/9;background:#121b26 url(/media/landing/support-phone.webp?v=1) 48% center/cover no-repeat}
 .supportart::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 58%,var(--surface))}
 @media (min-width:960px){
-.supportpanel{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+.supportpanel{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr)}
 .supportart{aspect-ratio:auto;min-height:480px}
 .supportart::after{background:linear-gradient(90deg,transparent 66%,var(--surface))}
 .supportpanel .lostcard{justify-items:start;text-align:left;align-content:center;padding:48px 44px;
   background:radial-gradient(ellipse 70% 80% at 85% 0%,color-mix(in srgb,var(--brass) 12%,transparent),transparent 70%),var(--surface)}
+.supportpanel .lost-title{max-width:none;white-space:nowrap;font-size:clamp(1.75rem,2.75vw,2.6rem)}
 .supportpanel .lostbtns{justify-content:flex-start}
 }
 /* ── After a Google / Apple / Discord / Twitch sign-in (/signed-in, src/signed-in.html) ─────────────────────────── */
