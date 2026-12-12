@@ -534,7 +534,7 @@ footer.foot .foot-social a:not(.btn):not([class*="card"]):active{transform:scale
 @media (min-width:640px){
 .foot-band{flex-direction:row;justify-content:space-between;text-align:left;padding:20px 24px;gap:16px 24px}
 .foot-who{align-items:flex-start}
-.foot-social{justify-content:flex-start;margin-left:-12px}
+.foot-social{align-self:stretch;justify-content:center}   /* the icons centred under the Made with line (Menno, 11 Dec) */
 .foot-support{flex-direction:row;gap:12px 16px;text-align:right}
 .foot-why>span{display:inline}
 .foot .btn.coffee{min-width:0}
