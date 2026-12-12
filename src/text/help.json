@@ -281,7 +281,7 @@
     "li17": "<b>📜 Notes → 🎲 Rolls</b> shows the table’s rolls from the last 24 hours.",
     "h18": "The others’ dice",
     "li19": "Other players’ 3D dice roll across your screen in their own sets. Switch it off with <b>Show the others’ dice</b> in the ☰ menu.",
-    "li20": "At a table with a battle map, everyone shares one map: see <a href=\"#map\">Map mode</a>."
+    "li20": "At a table with a battle map, everyone shares one map: see <a href=\"#map\">Map Mode</a>."
   },
   "dm": {
     "title": "Dungeon Master Tools",
@@ -327,16 +327,16 @@
     "h38": "Phone, laptop and offline",
     "li39": "Your list and the running fight follow you between phone and laptop: a change on one shows on the other.",
     "li40": "Without a connection you keep working on this device, and it catches up when you’re back online.",
-    "li41": "Playing on a battle map? Your enemies come with you onto the map: see <a href=\"#map\">Map mode</a>, and its <a href=\"#map-quickstart\">first map in 2 minutes</a>."
+    "li41": "Playing on a battle map? Your enemies come with you onto the map: see <a href=\"#map\">Map Mode</a>, and its <a href=\"#map-quickstart\">first map in 2 minutes</a>."
   },
   "map": {
-    "title": "Map mode: a simple VTT for your in-person table",
+    "title": "Map Mode: a simple VTT for your in-person table",
     "p01": "The table’s battle map: tokens for every character and enemy, live on every phone, laptop and the tablet in the middle of the table.",
     "li02": "<b>Open it</b> with <b>🗺️</b> at the top of your sheet, or <b>🗺️ Open map</b> at the top of the DM Tools.",
     "li03": "<b>Tools</b> sit down the left in groups: <b>View</b>, <b>Marks</b>, <b>Build the map</b> (DM) and <b>Table</b>. Tap a group, then a tool.",
     "li04": "<b>Top right:</b> Undo, Redo and whether everything is saved.",
     "li05": "<b>Right-click</b> anything on the map, or <b>hold a finger</b> on it, for what you can do with it there.",
-    "shotMapAlt": "Map mode on a phone: the battle map with tokens, the tool groups down the left and Undo and Redo top right.",
+    "shotMapAlt": "Map Mode on a phone: the battle map with tokens, the tool groups down the left and Undo and Redo top right.",
     "shotMapCap": "The map, its tools down the left.",
     "h06": "Your first map in 2 minutes (DMs)",
     "li07": "In the DM Tools, tap <b>🗺️ Open map</b> at the top.",
