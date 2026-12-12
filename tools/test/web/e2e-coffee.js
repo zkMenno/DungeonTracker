@@ -67,7 +67,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     await p.setViewportSize({ width: w, height: 900 });
     const g = await p.evaluate(() => {
       const card = document.querySelector('.supportpanel .lostcard'), h1 = card.querySelector('h1');
-      const ps = [...card.querySelectorAll('p:not(.eyebrow)')].map(el => el.getBoundingClientRect());
+      const ps = [...card.querySelectorAll(':scope > p:not(.eyebrow)')].map(el => el.getBoundingClientRect());
       const gaps = ps.slice(1).map((r, i) => Math.round(r.top - ps[i].bottom));
       const hr = h1.getBoundingClientRect(), cr = card.getBoundingClientRect(), fs = parseFloat(getComputedStyle(h1).fontSize);
       return { lines: Math.round(hr.height / (fs * 1.1)), overflow: hr.right > cr.right + 1 || document.documentElement.scrollWidth > innerWidth, gaps };
