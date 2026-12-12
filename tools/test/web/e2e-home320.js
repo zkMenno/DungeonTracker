@@ -80,12 +80,70 @@ const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbr
       await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['focus', 'focus-visible'] });
       return { focused: sel, outline: await f.evaluate(s => getComputedStyle(document.querySelector(s)).outlineStyle, sel) }; };
     await f.goto(B + '/', { waitUntil: 'networkidle' }); await f.evaluate(() => document.getElementById('tray').closest('section').scrollIntoView());
-    await f.waitForSelector('.sw', { timeout: 20000 }); await f.locator('.sw').nth(1).click();
+    await f.waitForSelector('.sw', { timeout: 20000 });
+    // H15-5 (Menno, 11 Dec): on wide screens the waiting dice box and the result card in its place are tall enough to
+    // balance the text and dice sets beside them (at least 60 % of the section's height)
+    const tall = sel => f.evaluate(s => { const b = document.querySelector('.dicebox').getBoundingClientRect(), e = document.querySelector(s);
+      return e ? Math.round(100 * e.getBoundingClientRect().height / b.height) : 0; }, sel);
+    // (the waiting dice only show with motion allowed: measured on a second page without reduced motion)
+    const g = await (await b.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark' })).newPage(); watch(g, errs);
+    await g.goto(B + '/', { waitUntil: 'networkidle' }); await g.evaluate(() => document.getElementById('tray').closest('section').scrollIntoView());
+    const matPct = await g.waitForSelector('#mat:not([hidden])', { timeout: 20000 }).then(() => g.evaluate(() =>
+      Math.round(100 * document.getElementById('mat').getBoundingClientRect().height / document.querySelector('.dicebox').getBoundingClientRect().height)), () => 0);
+    await g.context().close();
+    await f.locator('.sw').nth(1).click(); await f.waitForSelector('.diceresult .again'); const cardPct = await tall('.tray > .diceresult');
+    ok('front page dice 1280: the waiting dice box and the result card each take at least 60 % of the section\'s height', matPct >= 60 && cardPct >= 60, { matPct, cardPct });
     const tap = await ring(); await f.click('.diceresult .again'); const again = await ring();
     await f.keyboard.press('Escape'); await f.locator('.sw').nth(2).focus(); await f.keyboard.press('Enter'); const key = await ring();
     ok('front page dice: after a tap (and after Roll again) the card has focus and no ring; from the keyboard Roll again has focus with its ring',
       tap.focused === '.diceresult' && tap.outline === 'none' && again.focused === '.diceresult' && again.outline === 'none' && key.focused === '.diceresult .again' && key.outline !== 'none', { tap, again, key });
     await ctx.close(); }
+
+  // H15-6 / H15-7 (Menno, 11 Dec): on a wide screen the footer's three social icons sit centred under the "Made with"
+  // line; the header's Beta tag is its own button (not part of the home link) and opens the feedback window
+  { const f = await ctxAt(1280, 900, 'dark'); await f.goto(B + '/', { waitUntil: 'networkidle' });
+    const ft = await f.evaluate(() => { const m = document.querySelector('.foot-made').getBoundingClientRect(), s = [...document.querySelectorAll('.foot-social a')].map(a => a.getBoundingClientRect());
+      return { off: Math.round((s[0].left + s[s.length - 1].right) / 2 - (m.left + m.right) / 2) }; });
+    ok('footer 1280: the social icons are centred under the "Made with" line (within 4 px)', Math.abs(ft.off) <= 4, ft);
+    const bt = await f.evaluate(() => { const t = document.querySelector('header.top .betatag'); return t && { button: t.tagName === 'BUTTON', inLink: !!t.closest('a'), fb: t.dataset.feedback || '' }; });
+    if (bt && bt.button) await f.click('header.top .betatag');
+    const open = await f.waitForSelector('#fbpop', { timeout: 3000 }).then(() => true, () => false);
+    ok('header 1280: the Beta tag is its own button, outside the home link, and opens the feedback window', !!bt && bt.button && !bt.inLink && open, { bt, open });
+    await f.context().close(); }
+
+  // H15-8..12 (Menno, 11 Dec): the tagline plots against the DM; Map Mode (VTT) as the front page's title; on Privacy &
+  // terms his two lines (open source, D&D Beyond characters; a business based in the Netherlands) and the Fan Content
+  // bullet as one run-on bullet; Help and Privacy & terms keep the header on screen, the help search bar under it
+  { const f = await ctxAt(1280, 800, 'dark'); await f.goto(B + '/', { waitUntil: 'networkidle' });
+    const txt = await f.evaluate(() => document.body.textContent.replace(/\s+/g, ' '));
+    ok('front page: "Better prepared to plot against the DM." and the "Map Mode (VTT)" title', /Better prepared to plot against the DM\./.test(txt) && /Map Mode \(VTT\)/i.test(txt) && !/get back at the DM/.test(txt));
+    // H15-14 / H15-15: the class plates under the party wear the result card's parchment; the perks' d20 bullets tilt like the logo
+    const pl = await f.evaluate(() => ({ grain: /url\(/.test(getComputedStyle(document.querySelector('.plates li')).backgroundImage),
+      tilt: getComputedStyle(document.querySelector('.perks li'), '::before').transform }));
+    const ddb = await f.evaluate(() => { const a = [...document.querySelectorAll('.steps a')].find(x => /dndbeyond\.com\/characters/.test(x.href)); return a && { text: a.textContent.replace(/\s+/g, ' '), blank: a.target === '_blank' }; });
+    ok('front page: How it works step I links "D&D Beyond" to the character list, in a new tab (H15-16)', !!ddb && ddb.text === 'D&D Beyond' && ddb.blank, ddb);
+    ok('front page: parchment on the class plates, the d20 bullets tilted', pl.grain && pl.tilt !== 'none', pl);
+    await f.goto(B + '/legal', { waitUntil: 'networkidle' });
+    const lg = await f.evaluate(() => { const li = document.querySelector('#credits li.fcp'), br = li && li.querySelector('br');
+      return { short: /free and open-source, unofficial hobby app for tracking D&D Beyond characters/.test(document.body.textContent.replace(/\s+/g, ' ')),
+        nl: /a one-person business based in the Netherlands, runs this app/.test(document.body.textContent.replace(/\s+/g, ' ')),
+        oneLine: !!li && (!br || getComputedStyle(br).display === 'none') }; });
+    ok('legal: Menno\'s "In short" and operator lines; the Fan Content bullet runs on as one', lg.short && lg.nl && lg.oneLine, lg);
+    for (const page of ['/legal', '/help']) {
+      await f.goto(B + page, { waitUntil: 'networkidle' }); await f.evaluate(() => window.scrollTo(0, 2500)); await f.waitForTimeout(300);
+      const st = await f.evaluate(() => { const h = document.querySelector('header.top').getBoundingClientRect(), bar = document.querySelector('.helpbar');
+        return { top: Math.round(h.top), bottom: Math.round(h.bottom), bar: bar ? Math.round(bar.getBoundingClientRect().top) : null, y: Math.round(scrollY) }; });
+      ok(`${page} 1280: the header stays at the top while reading${page === '/help' ? ', the search bar just under it' : ''}`,
+        st.y > 300 && st.top === 0 && (page !== '/help' || (st.bar != null && st.bar >= st.bottom - 2 && st.bar <= st.bottom + 8)), st);
+    }
+    // H15-13 (Menno, 11 Dec): the Support page has no coffee band in its footer; its card's coffee button looks like the
+    // footer's, and Made with … by Menno with the three social links sits in the card
+    await f.goto(B + '/support', { waitUntil: 'networkidle' });
+    const sp = await f.evaluate(() => ({ band: !!document.querySelector('footer .foot-band'), coffee: !!document.querySelector('main .btn.coffee[data-donate]'),
+      who: !!document.querySelector('main .foot-made'), social: document.querySelectorAll('main .foot-social a').length, small: !!document.querySelector('footer .foot-small') }));
+    ok('support: no coffee band in the footer (its small links stay); the card has the footer\'s coffee button and Made with + 3 social links',
+      !sp.band && sp.coffee && sp.who && sp.social === 3 && sp.small, sp);
+    await f.context().close(); }
 
   // H15-3 (Menno, 10 Dec): the sign-in page shows the gate picture left of the card on wide screens (same height, the
   // card first in reading order); phones keep the card alone and never download the picture
