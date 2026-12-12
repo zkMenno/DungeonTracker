@@ -116,7 +116,7 @@ const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbr
   // bullet as one run-on bullet; Help and Privacy & terms keep the header on screen, the help search bar under it
   { const f = await ctxAt(1280, 800, 'dark'); await f.goto(B + '/', { waitUntil: 'networkidle' });
     const txt = await f.evaluate(() => document.body.textContent.replace(/\s+/g, ' '));
-    ok('front page: "Better prepared to plot against the DM." and the "Map Mode (VTT)" title', /Better prepared to plot against the DM\./.test(txt) && /Map Mode \(VTT\)/i.test(txt) && !/get back at the DM/.test(txt));
+    ok('front page: "Fully prepared to plot against the DM." and the "Map Mode (VTT)" title', /Fully prepared to plot against the DM\./.test(txt) && /Map Mode \(VTT\)/i.test(txt) && !/get back at the DM/.test(txt));
     // H15-14 / H15-15: the class plates under the party wear the result card's parchment; the perks' d20 bullets tilt like the logo
     const pl = await f.evaluate(() => ({ grain: /url\(/.test(getComputedStyle(document.querySelector('.plates li')).backgroundImage),
       tilt: getComputedStyle(document.querySelector('.perks li'), '::before').transform }));
