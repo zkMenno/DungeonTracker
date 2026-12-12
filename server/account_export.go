@@ -104,13 +104,32 @@ func accountDmData(e *core.RequestEvent) error {
 		data[c.key] = rowsOf(recs)
 	}
 	// maps: the ones this account put on a board (its uploads and scene loads: board_maps.by, #771; a co-DM's map is
-	// theirs, as with the pictures above)
+	// theirs, as with the pictures above). Walls and lights stay with the table's DM (#847, Menno 11 Dec): only while
+	// this account is still the table's DM or seated co-DM (dmLike) do those fields go into the download.
 	maps := []*core.Record{}
 	err := e.App.RecordQuery("board_maps").AndWhere(dbx.HashExp{"by": me}).Limit(exportRowsMax).All(&maps)
 	if err != nil {
 		return e.InternalServerError("", err)
 	}
-	data["maps"] = rowsOf(maps)
+	mapRows := rowsOf(maps)
+	canSeeWalls := map[string]bool{}
+	for i, m := range maps {
+		bid := m.GetString("board")
+		allow, ok := canSeeWalls[bid]
+		if !ok {
+			if b, err := e.App.FindRecordById("boards", bid); err == nil {
+				if t, err := e.App.FindRecordById("tables", b.GetString("table")); err == nil {
+					allow = dmLike(e.App, t, me)
+				}
+			}
+			canSeeWalls[bid] = allow
+		}
+		if !allow {
+			delete(mapRows[i], "walls")
+			delete(mapRows[i], "lights")
+		}
+	}
+	data["maps"] = mapRows
 	// cards (#698): on the same boards, joined like the maps; a player's or a co-DM's export holds none of them
 	cards := []*core.Record{}
 	err = e.App.RecordQuery("board_cards").
