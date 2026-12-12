@@ -929,16 +929,21 @@ body > #msg.bad::before{top:9px}
 @media (max-width:520px){
 .lostcard{padding:32px 16px} .lost-title{font-size:2.25rem} .lostbtns{flex-direction:column;align-items:stretch} .lostbtns .btn{justify-content:center}
 }
-/* ── Support page (/support, src/support.html): chosen Figma opt3 magic apothecary banner (21:9 laptop, 16:9 phone)
-   on top of the pledge card, fading smoothly into var(--surface) */
-.supportpanel{display:flex;flex-direction:column;max-width:960px;margin:0 auto;border-radius:24px;overflow:hidden;
+/* ── Support page (/support, src/support.html): chosen Figma opt3 magic apothecary art joined with the pledge card ── */
+/* phones & tablets: 16:9 banner on top fading into the card; desktop (>= 960 px): 2-column joined panel across the
+   full .wrap width (1288 px) with the art on the left fading smoothly into the card on the right (matching .authpage) */
+.supportpanel{display:flex;flex-direction:column;border-radius:24px;overflow:hidden;
   border:1px solid color-mix(in srgb,var(--brass) 45%,var(--line));background:var(--surface);box-shadow:var(--shadow)}
-.supportpanel .lostcard{border:0;border-radius:0;box-shadow:none;padding:24px 32px 44px;background:var(--surface)}
-.supportart{order:-1;position:relative;aspect-ratio:21/9;background:#121b26 url(/media/landing/support.webp?v=2) center/cover no-repeat}
-.supportart::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 56%,var(--surface))}
-@media (max-width:640px){
-.supportart{aspect-ratio:16/9;background-image:url(/media/landing/support-phone.webp?v=1)}
-.supportpanel .lostcard{padding:18px 20px 32px}
+.supportpanel .lostcard{border:0;border-radius:0;box-shadow:none;padding:20px 20px 32px;background:var(--surface)}
+.supportart{order:-1;position:relative;aspect-ratio:16/9;background:#121b26 url(/media/landing/support-phone.webp?v=1) 48% center/cover no-repeat}
+.supportart::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 58%,var(--surface))}
+@media (min-width:960px){
+.supportpanel{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+.supportart{aspect-ratio:auto;min-height:480px}
+.supportart::after{background:linear-gradient(90deg,transparent 66%,var(--surface))}
+.supportpanel .lostcard{justify-items:start;text-align:left;align-content:center;padding:48px 44px;
+  background:radial-gradient(ellipse 70% 80% at 85% 0%,color-mix(in srgb,var(--brass) 12%,transparent),transparent 70%),var(--surface)}
+.supportpanel .lostbtns{justify-content:flex-start}
 }
 /* ── After a Google / Apple / Discord / Twitch sign-in (/signed-in, src/signed-in.html) ─────────────────────────── */
 /* the 404 page's card (a d20 showing a 20 this time), with the text at the reading size */
