@@ -890,28 +890,67 @@
     const box = $('#bfog'); let el = box && box.querySelector('.bfogrect'); if (!box) return;
     if (!a) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.className = 'bfogrect'; box.appendChild(el); }
-    el.classList.toggle('clear', !st.fogTool.add);
+    el.classList.toggle('clear', pan && pan.room ? !pan.room.add : !st.fogTool.add);
     el.style.transform = 'translate(' + Math.min(a.x, b.x) + 'px,' + Math.min(a.y, b.y) + 'px)'; el.style.width = Math.abs(b.x - a.x) + 'px'; el.style.height = Math.abs(b.y - a.y) + 'px';
   }
   // the stroke ends: what changed goes to the server, a map at a time in one call
   function fogEnd(was, ok) {
     fogRectShow(null);
+    const room = was.room; if (room) { st.fogTool = room.tool; roomArm(); if (st.fogDraft) for (const k of Object.keys(st.fogDraft)) if (k !== room.map) delete st.fogDraft[k]; }   // a "Reveal here" stroke (#866): the Fog panel's own choice back; a tap or a cancel keeps the mode
     if (!ok || !st.fogDraft) { st.fogDraft = null; drawFog(); return; }
-    if (was.rect) { if (!was.moved) { st.fogDraft = null; drawFog(); return; } fogMark(was.a, was.last, true); }
-    const send = {};
+    if (was.rect) { if (!was.moved) { st.fogDraft = null; drawFog(); return; }
+      if (room) st.fogTool = Object.assign({}, room.tool, { add: room.add }); fogMark(was.a, was.last, true); if (room) st.fogTool = room.tool; }
+    const send = {}, undo = {};
     for (const m of visibleMaps()) {
-      const bits = st.fogDraft[m.id], had = st.board.fog && st.board.fog[m.id]; if (!bits) continue;
+      const bits = st.fogDraft[m.id], had = st.board.fog && st.board.fog[m.id]; if (!bits || (room && m.id !== room.map)) continue;   // (one shot: the map it was picked on)
       const enc = bits.indexOf(1) < 0 ? '' : fogEncode(bits);
-      if (enc !== (had || '')) send[m.id] = enc;
+      if (enc !== (had || '')) { send[m.id] = enc;
+        if (room) { const g = fogCells(m), old = (had && fogDecode(had, g.w * g.h)) || new Uint8Array(g.w * g.h), ch = [];
+          for (let i = 0; i < bits.length; i++) if (bits[i] !== old[i]) ch.push(i); undo[m.id] = { ch, v: room.add ? 0 : 1, n: g.w * g.h }; } }
     }
     if (Object.values(send).some(v => v.length > FOG_RLE)) { toast('{{plain:board.fog.tooFine}}', 'bad'); st.fogDraft = null; drawFog(); return; }
-    if (!Object.keys(send).length) { st.fogDraft = null; drawFog(); return; }
+    if (!Object.keys(send).length) { st.fogDraft = null; drawFog(); if (room) roomStop(); return; }
+    if (room) { roomStop(); fogSend(send).then(done => { if (done) roomToast(room.add, undo); }); return; }
     fogSend(send);
+  }
+  // ── "Reveal here" and "Hide again" (#866, M10; spec on #866): the map's menu starts one rectangle drag that clears or
+  // fogs the cells under it, without opening Fog. One shot: it ends after the rectangle, on Escape, the hint's ✕ or 30 s
+  // idle; two fingers still pan. Undo (8 s) sets only those cells back, on the fog as it is then, so a change someone
+  // made meanwhile stays. The DM and co-DM only (the fog route is theirs). Not in the board's shared Undo, like all fog.
+  function roomStart(add, m) {
+    roomStop();
+    const el = toast(add ? '{{plain:board.fog.hideHint}}' : '{{plain:board.fog.revealHint}}'); if (!el) return;
+    st.room = { add: add ? 1 : 0, map: m.id };
+    el.classList.add('broom'); clearTimeout(el.tm);
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'iconbtn'; x.setAttribute('aria-label', '{{plain:sheet.header.close}}'); x.textContent = '✕';
+    x.addEventListener('click', roomStop); el.appendChild(x); st.room.el = el;
+    roomArm(); document.body.classList.add('rooming');
+  }
+  // (its hint pushed out by newer toasts: the mode ends with it)
+  function roomArm() { if (!st.room) return; if (!st.room.el || !st.room.el.isConnected) { roomStop(); return; } clearTimeout(st.room.tm); st.room.tm = setTimeout(roomStop, 30000); }
+  function roomStop() {
+    const r = st.room; if (!r) return; st.room = null; clearTimeout(r.tm); document.body.classList.remove('rooming');
+    if (r.el && r.el.isConnected) r.el.remove();
+  }
+  function roomToast(add, undo) {
+    const el = toast(add ? '{{plain:board.fog.hidden}}' : '{{plain:board.fog.revealed}}'); if (!el) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = '{{plain:board.fog.undo}}';
+    b.addEventListener('click', () => { el.remove(); roomUndo(undo); }); el.appendChild(b);
+    clearTimeout(el.tm); el.tm = setTimeout(() => { el.classList.add('out'); el.tm = setTimeout(() => el.remove(), 200); }, 8000);
+  }
+  function roomUndo(undo) {
+    const send = {};
+    for (const m of visibleMaps()) { const u = undo[m.id]; if (!u) continue;
+      const g = fogCells(m), had = st.board.fog && st.board.fog[m.id], bits = (had && fogDecode(had, g.w * g.h)) || new Uint8Array(g.w * g.h);
+      if (bits.length !== u.n) continue;   // the map was replaced meanwhile
+      for (const i of u.ch) if (bits[i] === 1 - u.v) bits[i] = u.v;   // only cells still as the action left them (a sync, Reveal around heroes or Clear all since then win)
+      const enc = bits.indexOf(1) < 0 ? '' : fogEncode(bits); if (enc !== (had || '')) send[m.id] = enc; }
+    if (Object.keys(send).length) fogSend(send);
   }
   async function fogSend(body) {
     if (!st.live) { toast('{{plain:board.msg.offline}}', 'bad'); st.fogDraft = null; drawFog(); return; }
     const gen = st.fogGen;
-    try { const r = await api('/api/board/fog', { table: TID, fog: body }); if (st.fogGen === gen) st.fogDraft = null; takeBoard(r.board, { quiet: true, own: true, fogged: r.fogged }); if (st.panel === 'fog') paintPanel(); }
+    try { const r = await api('/api/board/fog', { table: TID, fog: body }); if (st.fogGen === gen) st.fogDraft = null; takeBoard(r.board, { quiet: true, own: true, fogged: r.fogged }); if (st.panel === 'fog') paintPanel(); return true; }
     catch (e) { toast(errText(e), 'bad'); if (st.fogGen === gen) st.fogDraft = null; drawFog(); readBoard().catch(() => {}); }
   }
   function fogWhole(on) {
@@ -1198,6 +1237,25 @@
   const trayPic = id => { const c = st.chars[id], seat = ((st.board && st.board.party) || []).find(x => x && x.id === id);
     return (c && c.pic && !/^\/api\//.test(c.pic) ? c.pic : '') || (seat ? ddbImg(seat.av) : '') || (c && c.rec && c.rec.data ? ddbImg(c.rec.data.avatar) : ''); };
   // The DM's tray: the party's characters and the fight's enemies not on the board yet; drag one on, or tap it
+  const trayOpen = new Set();   // the groups whose members show (#864)
+  // the tray's groups: [{key, name, foe, ids}], heroes first, then enemy types in fight order
+  function trayGroups(chars, foes) {
+    const out = [];
+    const party = chars.filter(m => !(st.hidSeats && st.hidSeats.has(m.character)));   // a Hidden seat (#806) can't be placed
+    if (party.length > 1) out.push({ key: 'party', name: '{{plain:board.tray.party}}', foe: false, ids: party.map(m => m.character) });
+    const by = new Map();
+    for (const c of foes) { if (visOf(c) === 'h') continue; if (!by.has(c.t)) by.set(c.t, []); by.get(c.t).push(c.id); }
+    for (const [t, ids] of by) if (ids.length > 1) { const ty = st.fight && st.fight.types && st.fight.types[t]; out.push({ key: 't:' + t, name: String((ty && ty.name) || '?'), foe: true, ids }); }
+    return out;
+  }
+  // the "more" cue (#864): while the tray holds more than it shows, "n more" at its end scrolls the rest in
+  function trayMore() {
+    const tr = $('#btray'); if (!tr) return; let m = tr.querySelector('.btmore'); if (m) m.remove();
+    requestAnimationFrame(() => {
+      const box = tr.getBoundingClientRect(), hid = [...tr.querySelectorAll('.btitem')].filter(b => { const r = b.getBoundingClientRect(); return r.right > box.right + 1 || r.bottom > box.bottom + 1 || r.left < box.left - 1; }).length;
+      if (!hid) return; m = document.createElement('button'); m.type = 'button'; m.className = 'btmore'; m.textContent = '{{plain:board.tray.more n=' + hid + '}}';
+      m.addEventListener('click', () => tr.scrollBy({ left: tr.clientWidth * 0.8, top: tr.clientHeight * 0.8, behavior: REDUCE.matches ? 'auto' : 'smooth' })); tr.appendChild(m); });
+  }
   function paintTray() {
     const tr = $('#btray'); if (!tr) return;
     if (!st.isDm || !st.board) { tr.hidden = true; tr.innerHTML = ''; return; }
@@ -1206,11 +1264,22 @@
     const foes = st.fight ? (st.fight.copies || []).filter(c => !on.has(c.id)) : [];
     tr.hidden = !chars.length && !foes.length;
     if (tr.hidden) { tr.innerHTML = ''; return; }
-    tr.innerHTML = '<span class="btraylab">{{board.tray.place}}</span>'
-      + chars.map(m => { const pic = trayPic(m.character); return '<button type="button" class="btitem" data-place="c" data-id="' + esc(m.character) + '"><span class="bdot' + (pic ? ' pic' : '') + '" style="--ring:' + ringOf(m.character) + (pic ? ';background-image:url(&quot;' + esc(pic) + '&quot;)' : '') + '" aria-hidden="true">' + esc(initialOf(m.name)) + '</span><span class="btn-n">' + esc(m.name || '?') + '</span></button>'; }).join('')
-      + foes.map(c => '<button type="button" class="btitem foe' + (visOf(c) === 'h' ? ' hid' : '') + '" data-place="f" data-id="' + esc(c.id) + '"'
+    // groups (#864, M3): the unplaced heroes as "Party ×4", two or more unplaced copies of one enemy type as "Goblin ×8"
+    // (a Hidden copy stays on its own: putting it on the map reveals it); ▾ opens a group's members to place one
+    const groups = trayGroups(chars, foes), inGroup = new Set(groups.flatMap(g => g.ids));
+    const one = (kind, id) => kind === 'c' ? charItem(chars.find(m => m.character === id)) : foeItem(foes.find(c => c.id === id));
+    const charItem = m => { const pic = trayPic(m.character); return '<button type="button" class="btitem" data-place="c" data-id="' + esc(m.character) + '"><span class="bdot' + (pic ? ' pic' : '') + '" style="--ring:' + ringOf(m.character) + (pic ? ';background-image:url(&quot;' + esc(pic) + '&quot;)' : '') + '" aria-hidden="true">' + esc(initialOf(m.name)) + '</span><span class="btn-n">' + esc(m.name || '?') + '</span></button>'; };
+    const foeItem = c => '<button type="button" class="btitem foe' + (visOf(c) === 'h' ? ' hid' : '') + '" data-place="f" data-id="' + esc(c.id) + '"'
         + (visOf(c) === 'h' ? ' title="{{attr:board.tray.hiddenHelp}}"' : '') + '><span class="bdot" style="--ring:#B3261E"></span><span class="btn-n">'
-        + (visOf(c) === 'h' ? '<span aria-hidden="true">🙈 </span>' : '') + esc(c.name || '?') + (visOf(c) === 'h' ? '<span class="vh"> ({{board.tray.hidden}})</span>' : '') + '</span></button>').join('');
+        + (visOf(c) === 'h' ? '<span aria-hidden="true">🙈 </span>' : '') + esc(c.name || '?') + (visOf(c) === 'h' ? '<span class="vh"> ({{board.tray.hidden}})</span>' : '') + '</span></button>';
+    tr.innerHTML = '<span class="btraylab">{{board.tray.place}}</span>'
+      + (chars.filter(m => !(st.hidSeats && st.hidSeats.has(m.character))).length + foes.filter(c => visOf(c) !== 'h').length > 1 ? '<button type="button" class="btitem ball" data-placeall="1">{{board.tray.everyone}}</button>' : '')
+      + groups.map(g => '<span class="btgrp"><button type="button" class="btitem grp' + (g.foe ? ' foe' : '') + '" data-group="' + esc(g.key) + '"><span class="bdot" style="--ring:' + (g.foe ? '#B3261E' : 'var(--brass)') + '"></span><span class="btn-n">' + esc(g.name) + ' ×' + g.ids.length + '</span></button>'
+        + '<button type="button" class="btitem btopen" data-gopen="' + esc(g.key) + '" aria-expanded="' + trayOpen.has(g.key) + '" aria-label="' + esc('{{plain:board.tray.members name=' + g.name + '}}') + '">' + (trayOpen.has(g.key) ? '▴' : '▾') + '</button></span>'
+        + (trayOpen.has(g.key) ? g.ids.map(id => one(g.foe ? 'f' : 'c', id)).join('') : '')).join('')
+      + chars.filter(m => !inGroup.has(m.character)).map(charItem).join('')
+      + foes.filter(c => !inGroup.has(c.id)).map(foeItem).join('');
+    trayMore();
   }
 
   // ── The board from the server ───────────────────────────────────────────────────────────────────────────
@@ -1380,6 +1449,7 @@
     const r = await api('/api/board/open', { table: TID });
     if (typeof r.role === 'string') st.role = r.role;   // dm, codm, player, screen or spectator (#292)
     if (r.acs && typeof r.acs === 'object') st.acs = r.acs;   // the DM's board: the seats' AC (#347), only in this answer
+    if (Array.isArray(r.hidden)) st.hidSeats = new Set(r.hidden.map(h => String(h && typeof h === 'object' ? h.id || h.character || '' : h)));   // Hidden seats (#806): never in a group (#864)
     takeBoard(r.board, { quiet: true, noSlide: true, fogged: r.fogged });   // the start, or what changed while this page wasn't listening
   }
   // A tablet session (board_guests, #240) may not call GET /api/tables (server/board_maps.go tabletOK): it reads the
@@ -1670,7 +1740,7 @@
   }
   let fogSpace = false;   // Space held: the DM's mouse drags the map in the Fog panel
   function onDown(e) {
-    const fogPan = st.mode === 'fog' && e.pointerType === 'mouse' && (e.button === 1 || e.button === 2 || fogSpace);
+    const fogPan = (st.mode === 'fog' || st.room) && e.pointerType === 'mouse' && (e.button === 1 || e.button === 2 || fogSpace);
     if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse' && !fogPan) return;
     cancelAnimationFrame(fling); if (e.pointerType === 'touch') touchAt = performance.now();
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), vx: 0, vy: 0 });
@@ -1688,6 +1758,10 @@
     if (st.mode === 'corners') { cornerTap(e); return; }
     // the Fog panel (#338): one finger or the left button paints, on tokens too
     if (st.mode === 'fog' && st.isDm && st.live && !fogPan && visibleMaps().length) { fogBegin(e); capture(stage(), e.pointerId); return; }
+    // "Reveal here" / "Hide again" (#866): this drag draws its one rectangle (on a token too: nothing moves)
+    if (st.room && st.isDm && st.live && !fogPan && visibleMaps().length) {
+      const tool = st.fogTool; st.fogTool = Object.assign({}, tool, { rect: true, add: !!st.room.add }); fogBegin(e); st.fogTool = tool;
+      pan.room = { add: st.room.add, tool, map: st.room.map }; clearTimeout(st.room.tm); capture(stage(), e.pointerId); return; }
     if (fogPan) { pan = { kind: 'view', sx: e.clientX, sy: e.clientY, vx: st.view.x, vy: st.view.y, moved: false }; capture(stage(), e.pointerId); return; }
     if (tool && tool.active && tool.active() && !/^(grid|maps|fog)$/.test(st.mode) && tool.down(e, tokEl ? tokEl.dataset.id : '')) {
       toolPid = e.pointerId; capture(stage(), e.pointerId); return; }
@@ -1896,6 +1970,12 @@
       { t: '{{plain:board.menu.duplicate}}', run: () => coverSend({ op: 'place', cover: { sh: c.sh, x: c.x + 1, y: c.y + 1, w: c.w, h: c.h, col: c.col } }) },
       { t: '{{plain:board.menu.remove}}', run: () => { if (st.coverSel === c.id) st.coverSel = ''; coverSend({ op: 'remove', id: c.id }).then(b => { if (b) toast('{{plain:board.menu.removed what=' + cw + '}}'); paintPanel(); }); } }] };   // (in the server's Undo)
   }
+  // the map's "Reveal here" while it has fogged cells, "Hide again" while it has fog and clear cells (#866)
+  function roomItems(m) {
+    const bits = fogBits(m); if (!bits || st.mode) return [];   // (not while a Build tool works the map)
+    const fogged = bits.indexOf(1) >= 0, clear = bits.indexOf(0) >= 0;
+    return (fogged ? [{ t: '{{plain:board.fog.revealHere}}', run: () => roomStart(false, m) }] : []).concat(clear ? [{ t: '{{plain:board.fog.hideAgain}}', run: () => roomStart(true, m) }] : []);
+  }
   function mapItems(m) {
     const name = mapName(m);
     return (m.hidden ? [] : [{ t: '{{plain:board.menu.bringHere}}', run: () => bringHere(m) }]).concat([{ t: m.hidden ? '{{plain:board.menu.mapShow}}' : '{{plain:board.menu.mapHide}}', run: () => layout({ maps: [{ id: m.id, hidden: !m.hidden }] }) },
@@ -1915,7 +1995,7 @@
     for (const f of menuParts) { let r = null; try { r = f(hit); } catch (_) { /* one part's menu fails alone */ } if (r && r.also) also.push(...r.also); else if (r && r.items && r.items.length) return withEdit(r); }
     const ping = st.isDm && st.live && tool && tool.hold ? [{ t: '{{plain:board.menu.ping}}', run: () => tool.hold(sx, sy) }] : [];
     const m = st.isDm && st.live && visibleMaps().slice().sort((a, b) => b.order - a.order).find(x => w.x >= x.x && w.y >= x.y && w.x <= x.x + x.w * x.scale && w.y <= x.y + x.h * x.scale);
-    if (m) { const r = withEdit({ title: mapName(m), items: mapItems(m), edit: () => { openTool('bmapsbtn'); st.mapSel = m.id; paintPanel(); drawMaps(); } }); r.items = ping.concat(r.items, also); return r; }
+    if (m) { const r = withEdit({ title: mapName(m), items: mapItems(m), edit: () => { openTool('bmapsbtn'); st.mapSel = m.id; paintPanel(); drawMaps(); } }); r.items = ping.concat(roomItems(m), r.items, also); return r; }
     return { title: '{{plain:board.menu.theMap}}', items: ping.concat(st.isDm && st.live ? [{ t: '{{plain:board.menu.editGrid}}', run: () => openPanel('grid') }] : [], also) };
   }
   let menuLast = { x: 0, y: 0, sheet: false };
@@ -1949,7 +2029,7 @@
   function onContext(e) {
     const s = stage(), w = $('#bworld'); if (!s || !(e.target === s || (w && w.contains(e.target)))) return;
     e.preventDefault();
-    if (st.mode === 'fog' || performance.now() - touchAt < 1500) return;   // (the right button drags the map in Fog)
+    if (st.mode === 'fog' || st.room || performance.now() - touchAt < 1500) return;   // (the right button drags the map in Fog)
     menuAt(e.clientX, e.clientY, e.target, false);
   }
 
@@ -1963,7 +2043,7 @@
   // ── Keyboard (spec "Accessibility"): no animation on keys (DESIGN.md §3) ─────────────────────────────────
   function onKey(e) {
     const tag = (e.target && e.target.tagName) || '';
-    if (e.key === ' ' && st.mode === 'fog' && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tag)) { e.preventDefault(); fogSpace = true; return; }
+    if (e.key === ' ' && (st.mode === 'fog' || st.room) && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tag)) { e.preventDefault(); fogSpace = true; return; }
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) {
       if (e.target.id === 'bpname' && e.key === 'Enter') { e.preventDefault(); const t = st.pop && st.board.tokens.find(x => x.id === st.pop.id); if (t && st.live) saveName(t); return; }
       if (e.target.id === 'bpname' && e.key === 'Escape') { st.pop.naming = false; st.pop.nm = null; paintPop(); return; }
@@ -1973,6 +2053,7 @@
     if (mod && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); step('redo'); return; }
     if (mod || e.altKey) return;
     if (e.key === 'Escape' && st.ask) { closeAsk(false); return; }
+    if (e.key === 'Escape' && st.room) { roomStop(); return; }
     // Delete or Backspace (#538 job 2): the DM's picked enemies (else the one whose card is open), or the selected cover;
     // stickers, walls and lights have theirs in their own files
     if ((e.key === 'Delete' || e.key === 'Backspace') && st.live && st.board) {
@@ -2272,6 +2353,7 @@
 
   // ── DM panels: Maps and Grid ────────────────────────────────────────────────────────────────────────────
   function openPanel(which) {
+    roomStop();   // a "Reveal here" waiting for its drag ends when a tool opens (#866)
     if (st.panel === which) { closePanel(); return; }
     st.lineup = '';
     st.panel = which; st.mapLib = false; st.mode = which === 'grid' ? 'grid' : which === 'maps' ? 'maps' : which === 'cover' ? 'cover' : which === 'fog' ? 'fog' : ''; st.corners = [];
@@ -2560,6 +2642,63 @@
     try { await pb.send('/api/board/map/' + id, { method: 'DELETE', requestKey: null }); await layout({}, true); await readMaps(); }
     catch (e) { toast(errText(e), 'bad'); }
   }
+  // a token's place-to-be from the tray: its size, speed and Tiny (as place() below works them out)
+  function trayToken(kind, id) {
+    let sz = 1, sp = 6, ti = false;
+    if (kind === 'c') { const ch = st.chars[id]; if (ch && ch.D) { sp = Math.max(0, Math.min(40, Math.floor((ch.D.speedM || 9) / 1.5 + 1e-9))); } }
+    else { const c = st.fight && (st.fight.copies || []).find(x => x.id === id), ty = c && st.fight.types ? st.fight.types[c.t] : null;
+      const m = ty && String(ty.kind || '').match(/^\s*(tiny|small|medium|large|huge|gargantuan)\b/i); if (m) { sz = SIZES[m[1].toLowerCase()]; ti = /^tiny$/i.test(m[1]); } }
+    return Object.assign({ k: kind, id, sz, sp }, ti ? { ti: true } : {});
+  }
+  // a tight cluster around world point (wx, wy) (#864): the biggest first, each on the free spot nearest the middle, no
+  // two overlapping and none over a token already there. Squares and no grid: whole squares; hex: whole hexes (each
+  // spot snapped as a drop is). → the place list, or the ones that fitted within 12 squares
+  function cluster(list, wx, wy, taken) {
+    const g = G(), hexy = GR.hex(g), busy = taken || new Set(), out = [];
+    const mark = (x, y, sz) => { for (let i = 0; i < sz; i++) for (let j = 0; j < sz; j++) busy.add(Math.round(x + i) + ',' + Math.round(y + j)); };
+    const free = (x, y, sz) => { for (let i = 0; i < sz; i++) for (let j = 0; j < sz; j++) if (busy.has(Math.round(x + i) + ',' + Math.round(y + j))) return false; return true; };
+    if (!taken) for (const t of (st.board && st.board.tokens) || []) mark(t.x, t.y, hexy ? 1 : t.sz);
+    const rings = []; for (let dy = -12; dy <= 12; dy++) for (let dx = -12; dx <= 12; dx++) rings.push([dx, dy]);
+    rings.sort((a, b) => (a[0] * a[0] + a[1] * a[1]) - (b[0] * b[0] + b[1] * b[1]) || a[1] - b[1] || a[0] - b[0]);
+    for (const t of list.slice().sort((a, b) => b.sz - a.sz)) {
+      for (const [dx, dy] of rings) {
+        const at = snap(wx - t.sz * g.sq / 2 + dx * g.sq, wy - t.sz * g.sq / 2 + dy * g.sq, t.sz), w = hexy ? 1 : t.sz;
+        if (!free(at.x, at.y, w)) continue;
+        mark(at.x, at.y, w); if (hexy && t.sz > 1) for (const [ex, ey] of [[1, 0], [0, 1], [1, 1], [-1, 0], [0, -1]]) busy.add(Math.round(at.x + ex) + ',' + Math.round(at.y + ey));
+        out.push(Object.assign({}, t, { x: at.x, y: at.y })); break;
+      }
+    }
+    return out;
+  }
+  // a group from the tray (#864): its members in one cluster where it was dropped, else the middle of the screen; one
+  // layout call, so one step of the board's Undo
+  async function placeGroup(key, sx, sy) {
+    const on = new Set((st.board.tokens || []).map(t => t.id)), chars = st.members.filter(m => !on.has(m.character)), foes = st.fight ? (st.fight.copies || []).filter(c => !on.has(c.id)) : [];
+    const g = trayGroups(chars, foes).find(x => x.key === key); if (!g) return;
+    if (!g.foe && !isTablet()) await Promise.all(g.ids.filter(id => !st.chars[id]).map(id => readSheet(id).catch(() => {})));
+    const w = toWorld(sx == null ? innerWidth / 2 : sx, sy == null ? innerHeight / 2 : sy);
+    groupPut(cluster(g.ids.map(id => trayToken(g.foe ? 'f' : 'c', id)), w.x, w.y), g.name, g.ids.length);
+  }
+  // one call for the lot; the top bar's ↶ then takes the whole group back off the map (Remove's way back, #538 job 2:
+  // the server's history has no "placed" entry). At most 60 tokens on a board (board_utils.js MAX_TOKENS)
+  function groupPut(put, what, want) {
+    if (!put.length) return;
+    if ((st.board.tokens || []).length + put.length > 60) { toast('{{plain:board.tray.full}}', 'bad'); return; }
+    layout({ place: put }).then(ok => { if (!ok) return;
+      putBack = { what, run: () => layout({ remove: put.map(t => t.id) }).then(ok => ok && toast('{{plain:board.tray.backInTray what=' + what + '}}')) };
+      toast(want > put.length ? '{{plain:board.tray.someLeft n=' + put.length + ' left=' + (want - put.length) + '}}' : '{{plain:board.tray.placed n=' + put.length + '}}'); paintBar(); });
+  }
+  // Place everyone (#864): the party left of the view's middle, every unplaced enemy that isn't Hidden right of it, in
+  // one call (one Undo). "The view" is what's on screen now, clear of the rail
+  async function placeAll() {
+    const on = new Set((st.board.tokens || []).map(t => t.id)), chars = st.members.filter(m => !on.has(m.character)), foes = st.fight ? (st.fight.copies || []).filter(c => !on.has(c.id) && visOf(c) !== 'h') : [];
+    if (!isTablet()) await Promise.all(chars.filter(m => !st.chars[m.character]).map(m => readSheet(m.character).catch(() => {})));
+    const rail = $('#bbar'), left = rail && innerWidth >= 600 ? rail.getBoundingClientRect().right : 0, mx = (left + innerWidth) / 2, my = innerHeight / 2, off = (innerWidth - left) / 4;
+    const a = toWorld(mx - off, my), b = toWorld(mx + off, my), busy = new Set();
+    for (const t of st.board.tokens || []) for (let i = 0; i < (GR.hex(G()) ? 1 : t.sz); i++) for (let j = 0; j < (GR.hex(G()) ? 1 : t.sz); j++) busy.add(Math.round(t.x + i) + ',' + Math.round(t.y + j));
+    const heroes = chars.filter(m => !(st.hidSeats && st.hidSeats.has(m.character)));
+    groupPut(cluster(heroes.map(m => trayToken('c', m.character)), a.x, a.y, busy).concat(cluster(foes.map(c => trayToken('f', c.id)), b.x, b.y, busy)), '{{plain:board.tray.all}}', heroes.length + foes.length);
+  }
   // place a party character or an enemy from the tray: where it was dropped, or the middle of the screen
   async function place(kind, id, sx, sy) {
     if (kind === 'c' && !st.chars[id] && !isTablet()) await readSheet(id);   // its speed, when the DM may read that sheet
@@ -2639,6 +2778,9 @@
       case 'fullscreen': fsToggle(); break;
       default:
         if (b.dataset.place && !b._dragged) place(b.dataset.place, b.dataset.id);
+        if (b.dataset.group && !b._dragged) placeGroup(b.dataset.group);
+        if (b.dataset.placeall) placeAll();
+        if (b.dataset.gopen) { const k = b.dataset.gopen; if (trayOpen.has(k)) trayOpen.delete(k); else trayOpen.add(k); paintTray(); }
     }
   }
   // ── Full screen (#406, Menno 26 Nov: "map mode doesnt have a button to enter / exit full screen?") ──────────────
@@ -2700,7 +2842,7 @@
     const up = ev => {
       if (ev.pointerId !== e.pointerId) return;   // (another finger)
       removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-      if (ghost) { ghost.remove(); if (ev.type === 'pointerup' && !ev.target.closest('#btray,#bbar')) place(it.dataset.place, it.dataset.id, ev.clientX, ev.clientY);
+      if (ghost) { ghost.remove(); if (ev.type === 'pointerup' && !ev.target.closest('#btray,#bbar')) { if (it.dataset.group) placeGroup(it.dataset.group, ev.clientX, ev.clientY); else if (it.dataset.place) place(it.dataset.place, it.dataset.id, ev.clientX, ev.clientY); }
         setTimeout(() => { it._dragged = false; }, 0); }
     };
     addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
@@ -2787,7 +2929,7 @@
       const big = ((innerWidth > innerHeight) !== (lastW > lastH) && innerWidth !== lastW) || Math.abs(innerWidth - lastW) >= lastW / 5;
       lastW = innerWidth; lastH = innerHeight;
       if (st.follow) followMe(false); else if ((big && !st.zLock) || mapGone()) { cancelAnimationFrame(fling); fit(); drawGrid(); }   // (and the grid's lines for the new zoom, #865)
-      if (st.pop) paintPop(); });
+      if (st.pop) paintPop(); trayMore(); });
   }
   function fail(msg) { const app = $('#board'); app.innerHTML = '<div class="bfail card"><p>' + msg + '</p><p><a class="btn" href="/">{{board.fail.home}}</a></p></div>'; }
 
