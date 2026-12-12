@@ -1,0 +1,123 @@
+// DM Tools takes on a turn moved elsewhere (#863 slice 2, spec checks 12 and 13; web/dm.js turnsSend, adoptRead):
+// the board's Next turn (POST /api/tables/turns/step) moves the DM's whole order on the server, and DM Tools, open or
+// opened later, must show that turn and never send an older one back. Why: DM Tools used to compare the server's time
+// with its own device clock and sent its own turn with the next roll, undoing the board's step.
+// The DM (laptop) makes a code table with three enemies, starts a fight and rolls their initiative. The steps go
+// straight from the DM's session (what the board does), never through DM Tools. Checked:
+//   • DM Tools sends its whole order (GET /api/tables/turns/dm answers it);
+//   • a step shows on DM Tools without a reload, and a roll from DM Tools afterwards leaves the server's turn as it is;
+//   • again with DM Tools' clock 10 minutes ahead, and with DM Tools offline during the step, then back;
+//   • two Hidden enemies side by side (the players see the same strip on either's turn): DM Tools follows by the key;
+//   • DM Tools opened only after three steps shows the third and sends nothing older.
+// Screenshots: dmturnadopt-*.png in $OUT.
+// Run: node tools/test/web/e2e-dmturnadopt.js [server URL], or through bash tools/verify.sh e2e-dmturnadopt.
+const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
+const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
+(async () => {
+  const { ok, call } = watch;
+  const b = await chromium.launch({ executablePath: watch.CHROMIUM });
+  try {
+    const t = Date.now();
+    const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: { width: 1280, height: 800 }, colorScheme: 'light', locale: 'en-GB' });
+    let d = await ctx.newPage(); d.setDefaultTimeout(30000); d.errs = []; watch(d, d.errs);
+    await watch.signUp(d, B, 'dta' + t + '@example.test');
+    await watch.codeTable(d, 'Adopt night');
+    const tid = await d.evaluate(() => localStorage.getItem('dm-table'));
+    const tk = await d.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')).token);
+    // the DM's session from outside the page (the board's requests): works while DM Tools is offline or closed
+    const api = async (path, body) => { const r = await fetch(B + path, { method: body ? 'POST' : 'GET', headers: Object.assign({ 'content-type': 'application/json', Authorization: tk }, watch.OWN), body: body ? JSON.stringify(body) : undefined });
+      let j = null; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; };
+    const at = async () => ((await api('/api/collections/tables/records/' + tid)).j.turns || {}).at;
+    const step = async dir => api('/api/tables/turns/step', { table: tid, dir, at: await at() });
+    const dmNow = async () => (await api('/api/tables/turns/dm?table=' + tid)).j || {};
+    const order = p => p.evaluate(() => [...document.querySelectorAll('#dmturns .dmturnl li')].map(li => li.querySelector('.dmtn').textContent.trim() + (li.classList.contains('on') ? '*' : '')));
+    const onName = async p => ((await order(p)).find(x => x.endsWith('*')) || '').slice(0, -1);
+    const shows = async (p, n) => p.waitForFunction(n => { const li = document.querySelector('#dmturns .dmturnl li.on .dmtn'); return li && li.textContent.trim() === n; }, n, { timeout: 4000 }).then(() => true).catch(() => false);
+    // a roll from DM Tools' table, then wait until DM Tools has it in its feed and no turn request of its is open
+    // (a send it would make for the roll starts as the feed arrives), so the server's answer is read afterwards
+    let open = 0, rolled = 0;
+    const track = p => { const mine = r => /\/api\/tables\/turns/.test(r.url());
+      p.on('request', r => { if (mine(r)) open++; }); p.on('requestfinished', r => { if (mine(r)) open--; }); p.on('requestfailed', r => { if (mine(r)) open--; }); };
+    const quiet = async () => { for (let n = 0, i = 0; i < 100 && n < 3; i++) { n = open ? 0 : n + 1; await d.waitForTimeout(50); } };
+    const roll = async () => { const label = 'Adopt check ' + (++rolled);
+      await call(d, '/api/roll', { table: tid, dice: [{ n: 1, s: 20 }], mod: 0, kind: 'other', to: 'table', label });
+      await d.waitForFunction(l => document.body.innerHTML.includes(l), label, { timeout: 5000 }).catch(() => {}); await quiet(); };
+    track(d);
+
+    // ── The fight: three enemies, initiative each ─────────────────────────────────────────────────────────
+    const ty = { id: 'dtty1', name: 'Raider', ac: 13, hp: 11, ib: 1, atk: [{ n: 'Club', hit: 3, dmg: '1d6+1' }], u: 1000 };
+    const fight = { types: { dtty1: ty }, num: { dtty1: 3 }, init: {}, lair: false, copies: [
+      { id: 'dtgob1', t: 'dtty1', name: 'Goblin', max: 7, hp: 7, cond: [], lu: 0, sp: [] },
+      { id: 'dtwolf', t: 'dtty1', name: 'Wolf', max: 11, hp: 11, cond: [], lu: 0, sp: [] },
+      { id: 'dtboss', t: 'dtty1', name: 'Boss', max: 60, hp: 60, cond: [], lu: 0, sp: [] }] };
+    ok('the DM\'s fight is on the account', (await call(d, '/api/foes/fight', { table: tid, fight })).s === 200);
+    await d.reload(); await d.waitForSelector('#dmfoes', { state: 'attached' }); await dmTab(d, 'combat'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 3, null, { timeout: 10000 });
+    await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes');
+    if (await d.getAttribute('#foeeach', 'aria-checked') !== 'true') await d.click('#foeeach');
+    await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 3, null, { timeout: 15000 });
+    let names = (await order(d)).map(x => x.replace(/\*$/, ''));
+    let got = false; for (let i = 0; i < 40 && !got; i++) { got = !!(await dmNow()).key; if (!got) await d.waitForTimeout(100); }
+    ok('DM Tools sends its whole order (GET /api/tables/turns/dm names the turn)', got && (await dmNow()).n === names[0], [await dmNow(), names]);
+
+    // ── 12: a step shows without a reload; a roll afterwards doesn't bring the old turn back ─────────────────
+    let s = await step(1);
+    ok('the board\'s step moves the turn to row 2', s.s === 200 && s.j.dm && s.j.dm.n === names[1], s);
+    ok('…DM Tools shows it without a reload', await shows(d, names[1]), await order(d));
+    await roll();
+    ok('…a roll from DM Tools afterwards leaves the server\'s turn on row 2', (await dmNow()).n === names[1], await dmNow());
+    ok('…and DM Tools still shows row 2', await onName(d) === names[1], await order(d));
+    await d.screenshot({ path: OUT + '/dmturnadopt-adopted.png' });
+
+    // ── again with DM Tools' clock 10 minutes ahead ────────────────────────────────────────────────────────
+    await d.addInitScript(() => { const now = Date.now; Date.now = () => now() + 600000; });
+    await d.reload(); await d.waitForSelector('#dmturns .dmturnl li.on', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat');
+    ok('clock 10 min ahead: DM Tools reloads on row 2', await shows(d, names[1]), await order(d));
+    await quiet();
+    s = await step(1);
+    ok('clock ahead: a step to row 3 shows on DM Tools', s.s === 200 && await shows(d, names[2]), [s.s, await order(d)]);
+    await roll();
+    ok('…and a roll afterwards leaves the server on row 3', (await dmNow()).n === names[2], await dmNow());
+
+    // ── offline during the step, then back ─────────────────────────────────────────────────────────────────
+    await ctx.setOffline(true);
+    s = await step(1);
+    ok('offline: the step wraps to round 2, row 1', s.s === 200 && s.j.dm.n === names[0] && s.j.dm.round === 2, s);
+    await ctx.setOffline(false);
+    ok('…back online, DM Tools shows row 1', await shows(d, names[0]), await order(d));
+    await roll();
+    ok('…and a roll afterwards leaves the server on row 1, round 2', (await dmNow()).n === names[0] && (await dmNow()).round === 2, await dmNow());
+
+    // ── two Hidden enemies side by side: the players' strip is the same on either's turn; DM Tools goes by the key ─
+    const pick = async (n, v) => { const id = { Goblin: 'dtgob1', Wolf: 'dtwolf', Boss: 'dtboss' }[n];
+      if (await d.getAttribute('[data-foe="' + id + '"]', 'aria-expanded') !== 'true') await d.click('[data-foe="' + id + '"]');
+      await d.click('[data-foevis="' + id + '"][data-v="' + v + '"]'); };
+    await pick(names[1], 'h'); await pick(names[2], 'h');
+    for (let i = 0; i < 40; i++) { const f = (await call(d, '/api/foes/fight?table=' + tid)).j.fight.copies; if (f.filter(c => c.vis === 'h').length === 2) break; await d.waitForTimeout(100); }
+    await quiet();
+    s = await step(1);
+    ok('hidden side by side: the step lands on the first hidden row', s.s === 200 && s.j.dm.n === names[1] && await shows(d, names[1]), [s, await order(d)]);
+    s = await step(1);
+    const pub = s.j && s.j.turns;
+    ok('…the next one on the second: the players see the same hidden row', s.s === 200 && s.j.dm.n === names[2] && pub.list[pub.cur].t === null, s);
+    ok('…DM Tools follows by the key, onto the second hidden row', await shows(d, names[2]), await order(d));
+    await roll();
+    ok('…and a roll afterwards leaves the server on it', (await dmNow()).n === names[2], await dmNow());
+
+    // ── 13: DM Tools opened only after three steps ─────────────────────────────────────────────────────────
+    await d.close();
+    const want = [];
+    for (let i = 0; i < 3; i++) { const r = await step(1); want.push(r.j && r.j.dm && r.j.dm.n); }
+    const third = await dmNow();
+    ok('three steps with DM Tools closed', want.length === 3 && third.n === want[2], [want, third]);
+    d = await ctx.newPage(); d.setDefaultTimeout(30000); d.errs = []; watch(d, d.errs); open = 0; track(d);
+    const sent = []; d.on('request', r => { if (r.url().endsWith('/api/tables/turns') && r.method() === 'POST') { try { sent.push(JSON.parse(r.postData() || '{}')); } catch (_) {} } });
+    await d.goto(B + '/dm.html'); await d.waitForSelector('#dmturns .dmturnl li', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat');
+    ok('DM Tools opened after them shows the third', await shows(d, third.n), await order(d));
+    await quiet();
+    const after = await dmNow();
+    ok('…the server still holds the third turn', after.n === third.n && after.round === third.round, [after, third]);
+    ok('…and nothing older was sent', sent.every(x => x.dm && x.dm.round === third.round && x.dm.list && x.dm.list[x.dm.cur] && x.dm.list[x.dm.cur].k === third.key), sent.map(x => x.dm));
+    await d.screenshot({ path: OUT + '/dmturnadopt-later.png' });
+    ok('no script errors or CSP blocks', !d.errs.length, d.errs);
+  } finally { await b.close(); }
+})().catch(e => { console.error(e); process.exit(1); });
