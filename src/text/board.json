@@ -20,6 +20,15 @@
     "saved": "Saved",
     "saving": "Saving…"
   },
+  "turnbar": {
+    "label": "Turns",
+    "back": "Back",
+    "backLong": "Back one turn",
+    "next": "Next turn",
+    "foe": "Recharge and legendary actions: DM Tools",
+    "tooFast": "Too fast: wait a moment",
+    "notSent": "Couldn’t send: try again"
+  },
   "bar": {
     "label": "Map tools",
     "fit": "Fit",

@@ -1,5 +1,5 @@
 // Helpers for shared rolling (table.pb.js; spec: _archive/spec-shared-rolling.md in the project). Not a hook file (no
-// .pb.js): handlers require() it inside themselves. The pure parts (checkRoll, rollGroups, trimFeed, stub, checkTurns) use no
+// .pb.js): handlers require() it inside themselves. The pure parts (checkRoll, rollGroups, trimFeed, stub, checkTurns, checkDmOrder, turnStep) use no
 // PocketBase globals, so tools/test/table-utils.js can test them with plain node.
 //
 // Why the server rolls: once rolls are shared, a number from the browser could be anything. The server decides every
@@ -435,6 +435,73 @@ module.exports.checkTurns = function checkTurns(b, now) {
   if (encodeURIComponent(JSON.stringify(out)).replace(/%[0-9A-F]{2}/g, "x").length > TURNS_BYTES) bad("turns: too long");
   return out;
 };
+// The DM's whole order (#863, Menno 11 Dec, D1: foe_fights.turns_dm holds it, so the board's step can move the turn
+// past rows the players never see). b: what DM Tools sends as `dm`; turns: the players' order of the same send, as
+// checkTurns made it (its since and round must match, its time is the stored one). → null (no dm, an old page, or no
+// fight), {since, long: true} (an order too long to keep: the step then says to use DM Tools), or
+// {since, round, cur, at, full: true, list: [{k, n, t, c?, s?, b?, d?, l?}]}: every row, Hidden seats included. k: the
+// row's key as DM Tools makes it (dm.js rowKey: "c:<character>", "lair", or "m:" + the fight's init key, at most 80
+// characters after "m:", as foes_utils keeps init keys); s: rolled behind the screen; l: the Lair row. Throws (a 400).
+const DM_ROWS = 40, DM_KEY = /^(lair|c:[a-z0-9]{10,15}|m:[\s\S]+)$/;
+module.exports.checkDmOrder = function checkDmOrder(b, turns, now) {
+  const bad = m => { throw new Error(m); }, yes = (v, m) => { if (v !== undefined && v !== null && typeof v !== "boolean") bad(m); return v === true; };
+  if (b === undefined || b === null || !turns) return null;
+  if (typeof b !== "object" || Array.isArray(b)) bad("dm: an object");
+  if (b.long === true) return { since: turns.since, long: true };
+  if (Number(b.since) !== turns.since || Number(b.round) !== turns.round) bad("dm: since and round as in turns");
+  if (!Array.isArray(b.list) || b.list.length > DM_ROWS) bad("dm: list has at most " + DM_ROWS + " rows");
+  const list = b.list.map(x => {
+    if (!x || typeof x !== "object" || Array.isArray(x)) bad("dm: each row is {k, n, t, c?, s?, b?, d?, l?}");
+    if (typeof x.k !== "string" || !DM_KEY.test(x.k) || Array.from(x.k).length > 82 || TAG.test(x.k)) bad("dm: k is a row key");
+    const raw = String(x.n == null ? "" : x.n);
+    if (!raw.trim() || raw.length > 400) bad("dm: a name of 1 to 60 characters");
+    const n = turnName(raw);
+    if (TAG.test(n)) bad("dm: no HTML tags");
+    let t = null;
+    if (x.t !== null && x.t !== undefined) { t = Number(x.t); if (!Number.isInteger(t) || t < -50 || t > 99) bad("dm: t is a whole number from −50 to 99, or null"); }
+    const out = { k: x.k, n, t };
+    if (x.c !== undefined && x.c !== null && x.c !== "") { if (!ID.test(String(x.c))) bad("dm: c is a record id"); out.c = String(x.c); }
+    for (const f of ["s", "b", "d", "l"]) if (yes(x[f], "dm: " + f + " is true or false")) out[f] = true;
+    return out;
+  });
+  const cur = Number(b.cur);
+  if (!Number.isInteger(cur) || cur < 0 || cur > Math.max(0, list.length - 1)) bad("dm: cur is a row of the list");
+  const out = { since: turns.since, round: turns.round, cur, at: now, full: true, list };
+  if (encodeURIComponent(JSON.stringify(out)).replace(/%[0-9A-F]{2}/g, "x").length > TURNS_BYTES) bad("dm: too long");
+  return out;
+};
+// The players' copy of a whole order (#863, D2: the one builder of it, so the turns route, the board's step and the
+// fog's give-back never disagree). Who is hidden is read live at every save, never kept in the order: (1) a character
+// no longer seated keeps its name, loses its id; (2) Hidden seats (#806, memberships.hidden) and enemies Hidden or under
+// fog (#263, #338: turnsSeen on the fight with fogIds as Hidden, rows matched on k) leave it, except the current one,
+// which reads "A hidden figure" with no number; (3) a row rolled behind the screen (s) loses its number, an enemy's its
+// name too; (4) only then, past 30 rows, a window of 30 from 10 rows before the current one, so its place never shows
+// a hidden row passing. Keys, the Lair flag and the DM's names of hidden rows never reach the players.
+// app: the transaction when inside one; T: the table record; full: a stored whole order; fight: foe_fights.data.
+module.exports.playersCopy = function playersCopy(app, T, full, fight, fogIds) {
+  const H = typeof __hooks === "undefined" ? "." : __hooks, hiddenName = "{{plain:home.dm.hiddenRow}}";
+  const seats = app.findRecordsByFilter("memberships", "table = {:t}", "", 50, 0, { t: T.id });
+  const seated = new Set(seats.map(m => m.getString("character"))), hidden = new Set(seats.filter(m => m.getBool("hidden")).map(m => m.getString("character")));
+  let list = [], cur = 0;
+  full.list.forEach((x, i) => {
+    const y = Object.assign({}, x);
+    if (y.c && !seated.has(y.c)) delete y.c;
+    if (i === full.cur) cur = list.length;
+    if (!y.c || !hidden.has(y.c)) list.push(y);
+    else if (i === full.cur) list.push({ k: "", n: hiddenName, t: null });
+  });
+  const seen = require(`${H}/board_utils.js`).turnsSeen({ cur, list }, require(`${H}/board_fog.js`).fogHidden(fight, fogIds || []), hiddenName);
+  list = seen.list.map(x => {
+    const o = x.s && !x.c ? { n: hiddenName, t: null } : { n: x.n, t: x.s ? null : x.t };
+    if (x.c) o.c = x.c;
+    if (x.b && !x.s) o.b = true;
+    if (x.d) o.d = true;
+    return o;
+  });
+  cur = seen.cur;
+  if (list.length > TURNS_MAX) { const start = Math.min(Math.max(0, cur - 10), list.length - TURNS_MAX); list = list.slice(start, start + TURNS_MAX); cur -= start; }
+  return { since: full.since, round: full.round, cur, at: full.at, list };
+};
 
 // ── Server-side parts (PocketBase globals) ─────────────────────────────────────────────────────────────────
 // The campaign table for a D&D Beyond campaign id, made (with its two feeds) if it doesn't exist yet. Two characters
@@ -678,6 +745,79 @@ module.exports.clearStaleTurns = function clearStaleTurns(now) {
     if (module.exports.turnsStale(module.exports.turnsOf(T), now)) { T.set("turns", null); tx.save(T); n++; }
   });
   return n;
+};
+// The board's step on a whole order (#863; pure): one row on (dir 1) or back (−1), past down rows (d) and enemy rows
+// whose copies are all at 0 HP in the live fight (as dm-foes.js aliveRow: a row with no copies listed counts as
+// standing), at most once round. → {cur, round}, or the refusal's code: before round 1, past round 999.
+module.exports.turnStep = function turnStep(o, dir, fight) {
+  const { initKey } = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_utils.js");
+  const n = o.list.length, init = fight && fight.init && typeof fight.init === "object" ? fight.init : {};
+  const byId = new Map((fight && Array.isArray(fight.copies) ? fight.copies : []).filter(c => c && c.id).map(c => [c.id, c]));
+  const live = x => {
+    if (x.d) return false;
+    const key = initKey(x), ids = key !== null && Object.prototype.hasOwnProperty.call(init, key) ? init[key] : null;
+    return !Array.isArray(ids) || ids.map(id => byId.get(id)).filter(Boolean).some(c => Number(c.hp) > 0);
+  };
+  let cur = o.cur, round = o.round;
+  for (let i = 0; i < n; i++) {
+    cur += dir;
+    if (cur >= n) { cur = 0; round++; } else if (cur < 0) { cur = n - 1; round--; }
+    if (live(o.list[cur])) break;
+  }
+  return round < 1 ? "turnsFirst" : round > 999 ? "turnsLast" : { cur, round };
+};
+// a whole order's row as the board's strip names it: a character, an enemy or the Lair
+module.exports.rowKind = x => x.l || x.k === "lair" ? "lair" : x.k.slice(0, 2) === "c:" ? "pc" : "foe";
+// who may step the turn or read the DM's order (#863): as the turns route, the DM or the co-DM seated at the table (a
+// board-link screen never gets here: server/board_maps.go lets its session open only the board). app: the transaction.
+module.exports.turnsMay = function turnsMay(auth, T, app) {
+  const B = require(`${__hooks}/board_hooks.js`), a = app || $app;
+  return B.dmLike(T, auth.id, a) && (T.getString("dm") === auth.id || B.seated(a, T.id, auth.id));
+};
+// the step's refusals (src/text/server.json; the board shows its own line for each, slice 3)
+module.exports.TURN_NO = { turnsOff: "{{plain:server.table.turnsOff}}", turnsMoved: "{{plain:server.table.turnsMoved}}", turnsOld: "{{plain:server.table.turnsOld}}",
+  turnsLong: "{{plain:server.table.turnsLong}}", turnsFirst: "{{plain:server.table.turnsFirst}}", turnsLast: "{{plain:server.table.turnsLast}}" };
+// The table's fight as the turn order needs it: {fight: foe_fights.data, fog: the copy ids under the board's fog
+// (#338), order: foe_fights.turns_dm}, all null / [] without a fight record of the table's DM
+module.exports.fightOf = function fightOf(app, T) {
+  const B = require(`${__hooks}/board_hooks.js`), fr = B.fightRec(app, T.id);
+  return { fight: fr ? B.J(fr, "data") : null, fog: B.fogOf(fr).t.map(x => x.id), order: fr ? B.J(fr, "turns_dm") : null };
+};
+// Saves a turn order inside a transaction (#863: the turns route and the board's step, one path): the players' copy
+// on the table record (tables.turns, null ends the fight), the DM's order in the fight record (#383: turns_dm, where
+// only the server reads it; the fog gives rows back from it, board_hooks.js turnsAfterFog), then what the turn moving
+// ends: spell areas whose rounds ran out and the seated characters' condition timers. dmOrder: checkDmOrder's answer
+// (a whole order or {long}: kept in the table's fight record, made empty if there's none, a leftover of an earlier
+// DM replaced as foes.pb.js does), or the old players'-shape copy (kept only where this DM's record exists), or null.
+module.exports.turnsStore = function turnsStore(tx, T, turns, dmOrder) {
+  T.set("turns", turns); tx.save(T);
+  try {
+    let f = null;
+    if (dmOrder && (dmOrder.full || dmOrder.long)) {
+      try { f = tx.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: T.id }); } catch (_) {}
+      if (f && f.getString("dm") !== T.getString("dm")) { tx.delete(f); f = null; }   // never theirs to see
+      if (!f) { f = new Record(tx.findCollectionByNameOrId("foe_fights")); f.set("table", T.id); f.set("dm", T.getString("dm")); f.set("v", 0); f.set("data", { types: {}, copies: [], num: {}, init: {}, lair: false }); }
+    } else f = tx.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: T.id, me: T.getString("dm") });
+    f.set("turns_dm", dmOrder); tx.save(f);
+  } catch (_) {}   // an old-shape order and no fight record: no enemies, so nothing for the fog to give back
+  if (!turns) return;
+  // map mode phase 2: spell areas whose rounds have run out leave the board as the turn reaches them (board_fx.js)
+  try {
+    const B = require(`${__hooks}/board_hooks.js`), F = require(`${__hooks}/board_fx.js`), rec = B.boardOf(tx, T.id, false);
+    const r = rec && F.roundsUp(B.J(rec, "fx") || [], B.J(rec, "tokens") || [], turns);
+    if (r) { rec.set("fx", r.fx); rec.set("tokens", r.tokens); rec.set("v", rec.getInt("v") + 1); tx.save(rec); }
+  } catch (err) { console.log("board fx rounds: " + err); }
+  // #346: condition timers on the seated characters' trackers that have run out end here (board_utils timersUp);
+  // each changed tracker is saved as the DM's board saves it (field times, rev + 1), so the sheets merge it
+  try {
+    const BU = require(`${__hooks}/board_utils.js`), now = Date.now();
+    for (const m of tx.findRecordsByFilter("memberships", "table = {:t} && character != ''", "", 50, 0, { t: T.id })) {
+      let p; try { p = tx.findFirstRecordByFilter("play", "character = {:c}", { c: m.getString("character") }); } catch (_) { continue; }
+      let st; try { st = JSON.parse(p.getString("state") || "null"); } catch (_) { continue; }
+      if (!st || !st.ctm || typeof st.ctm !== "object" || !Object.keys(st.ctm).length) continue;
+      if (BU.timersUp(st, turns, now).length) { p.set("state", st); p.set("rev", p.getInt("rev") + 1); tx.save(p); }
+    }
+  } catch (err) { console.log("condition timers: " + err); }
 };
 // a table record's turn order (tables.turns) as a plain object, or null when there's no fight (or it can't be read)
 module.exports.turnsOf = function turnsOf(t) {

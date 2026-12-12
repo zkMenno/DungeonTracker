@@ -306,7 +306,9 @@ function foesToBoard(app, tableId, fight, fr) {
 // (turnsSeen). Rows the fog gives back return here too (#383): rebuilt from the DM's whole order (foe_fights.turns_dm,
 // kept by POST /api/tables/turns) when it belongs to the same fight (its since); without it (a fight begun before
 // #383, or a DM screen that never sent one) the strip only loses rows, and given-back rows wait for the DM screen's
-// next order (it sends one when it hears of the reveal: web/dm-foes.js). T: the table record (saved here when the
+// next order (it sends one when it hears of the reveal: web/dm-foes.js). A whole order (#863: full, from DM Tools since
+// then) goes through table_utils playersCopy, Hidden seats and all, so a given-back row returns in its place and the
+// players' copy is the one the turns route and the board's step build. T: the table record (saved here when the
 // strip changed). r: syncFoes' answer {under, fresh, shown}; fr: the fight record (or null).
 function turnsAfterFog(app, T, fight, r, fr) {
   if (!r || !fight || (!(r.fresh || []).length && !(r.shown || []).length)) return;
@@ -316,7 +318,8 @@ function turnsAfterFog(app, T, fight, r, fr) {
   let full = null;
   try { const o = fr ? J(fr, "turns_dm") : null; if (o && Array.isArray(o.list) && o.since === had.since) full = o; } catch (_) {}
   if (!full && !(r.fresh || []).length) return;   // only rows to give back, and nothing to rebuild them from
-  const seen = bu.turnsSeen(full || had, FG.fogHidden(fight, r.under || []), "{{plain:home.dm.hiddenRow}}");
+  const seen = full && full.full ? u.playersCopy(app, T, full, fight, r.under || [])
+    : bu.turnsSeen(full || had, FG.fogHidden(fight, r.under || []), "{{plain:home.dm.hiddenRow}}");
   if (!bu.sameJson(seen, had)) { T.set("turns", seen); app.save(T); }
 }
 
