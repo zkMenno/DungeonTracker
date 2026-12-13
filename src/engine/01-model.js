@@ -304,7 +304,7 @@ function partyGear(inv, state, out){
     const id = String(i.id), q = Math.max(0, Math.floor(+i.qty || 0)), lost = +g[id + ':q'] === q ? Math.min(q, Math.max(0, Math.floor(+g[id + ':lost'] || 0))) : 0;
     return item(i, id, left(id, q) - lost, lost > 0 || rows.some(x => x && x.src === id)); });
   const added = Object.keys(m).map(id => [id, m[id]]).filter(([id, v]) => /^add-/.test(id) && v && !('gone' in v) && v.inv && typeof v.inv.name === 'string' && v.inv.name.trim())
-    .sort((a, b) => (+a[1].at || 0) - (+b[1].at || 0)).map(([id, v]) => { const q = Math.max(1, Math.floor(+v.inv.qty) || 1); return item(v.inv, id, left(id, q), rows.some(x => x && x.src === id)); });
+    .sort((a, b) => (+a[1].at || 0) - (+b[1].at || 0)).map(([id, v]) => { const q = Math.max(1, Math.floor(+v.inv.qty) || 1), sp = Math.min(999, Math.max(0, Math.floor(+v.spent) || 0)); return item(v.inv, id, left(id, q + sp) - sp, rows.some(x => x && x.src === id)); });
   return ddb.concat(added).filter(i => !(i.gone && i.qty <= 0)).map(i => { delete i.gone; return i; });
 }
 // D&D Beyond character JSON (with or without its {data:…} wrapper) → the small DATA object stored in the page:
