@@ -165,6 +165,11 @@ const JS_ESC = { "'": "\\'", '"': '\\"', '`': '\\`', '\\': '\\\\', '\n': '\\n', 
 // "</" becomes "<\/" (same string in JS) so a text can never end a <script> it's inlined in.
 const jsEsc = (s, q) => s.replace(/[\\\n\r\t\u2028\u2029'"`]|\$\{|<\//g, c => c === '</' ? '<\\/' : c === '${' ? (q === '`' ? '\\${' : c) : (c === q || !"'\"`".includes(c) ? JS_ESC[c] : c));
 
+const IDENT_Y = /(?:[\w$\\]|[^\x00-\x7f])+/y;
+const NUM_Y = /[0-9a-fA-FxXoObBn_.eE]+/y;
+const isIdStart = ch => (ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122) || ch === 95 || ch === 36 || ch === 92 || ch > 127;
+const isDigit = ch => ch >= 48 && ch <= 57;
+
 // Fills every marker in a JavaScript (or JSON) source and returns the result. ctx: { texts, file (for errors),
 // used (optional Map key → Set of kinds, filled in), markers (optional array, gets each marker's offset in src) }. Throws on an unknown key, a text with bad markup, or
 // placeholders that don't match the marker's values.
@@ -174,56 +179,73 @@ function fillJs(src, ctx) {
   const fail = (p, msg) => { throw new Error(where(p) + ': ' + msg); };
   // scans code from i until stop(i) is true at bracket depth 0 (or the end); copies what it passes into out
   function code(stop) {
-    let depth = 0, prev = 'op';
+    let depth = 0, prev = 'op', from = i;
     while (i < n) {
-      if (depth === 0 && stop && stop()) return;
-      const c = src[i], c2 = src[i + 1];
-      if (c === '/' && c2 === '/') { const e = src.indexOf('\n', i); const end = e < 0 ? n : e; out += src.slice(i, end); i = end; continue; }
-      if (c === '/' && c2 === '*') { const e = src.indexOf('*/', i + 2); if (e < 0) fail(i, 'unclosed comment'); out += src.slice(i, e + 2); i = e + 2; continue; }
-      if (c === "'" || c === '"') { str(c); prev = 'val'; continue; }
-      if (c === '`') { out += c; i++; tpl(); prev = 'val'; continue; }
-      if (c === '/' ) { if (prev === 'val') { out += c; i++; prev = 'op'; } else regex(); continue; }
-      if (/[A-Za-z_$\\]/.test(c) || c > '\x7f') { const m = /^(?:[\w$\\]|[^\x00-\x7f])+/.exec(src.slice(i, i + 80)); out += m[0]; i += m[0].length; prev = KEYWORD.has(m[0]) ? 'op' : 'val'; continue; }
-      if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(c2))) { const m = /^[0-9a-fA-FxXoObBn_.eE]+/.exec(src.slice(i, i + 40)); out += m[0]; i += m[0].length; prev = 'val'; continue; }
-      if (c === '(' || c === '[' || c === '{') { depth++; out += c; i++; prev = 'op'; continue; }
-      if (c === ')' || c === ']' || c === '}') {
-        if (depth === 0) return;   // the end of a template's ${…} or of a placeholder value
-        depth--; out += c; i++; prev = c === '}' ? 'op' : 'val'; continue;
+      if (depth === 0 && stop && stop()) { out += src.slice(from, i); return; }
+      const ch = src.charCodeAt(i);
+      if (ch === 47) {   // /
+        const ch2 = src.charCodeAt(i + 1);
+        if (ch2 === 47) { const e = src.indexOf('\n', i + 2); i = e < 0 ? n : e; continue; }
+        if (ch2 === 42) { const e = src.indexOf('*/', i + 2); if (e < 0) fail(i, 'unclosed comment'); i = e + 2; continue; }
+        if (prev === 'val') { i++; prev = 'op'; } else regex();
+        continue;
       }
-      if (/\s/.test(c)) { out += c; i++; continue; }
-      out += c; i++; prev = 'op';
+      if (ch === 39 || ch === 34) { out += src.slice(from, i); str(ch === 39 ? "'" : '"'); from = i; prev = 'val'; continue; }
+      if (ch === 96) { i++; out += src.slice(from, i); tpl(); from = i; prev = 'val'; continue; }
+      if (isIdStart(ch)) { IDENT_Y.lastIndex = i; const m = IDENT_Y.exec(src); i = IDENT_Y.lastIndex; prev = KEYWORD.has(m[0]) ? 'op' : 'val'; continue; }
+      if (isDigit(ch) || (ch === 46 && isDigit(src.charCodeAt(i + 1)))) { NUM_Y.lastIndex = i; NUM_Y.exec(src); i = NUM_Y.lastIndex; prev = 'val'; continue; }
+      if (ch === 40 || ch === 91 || ch === 123) { depth++; i++; prev = 'op'; continue; }
+      if (ch === 41 || ch === 93 || ch === 125) {
+        if (depth === 0) { out += src.slice(from, i); return; }   // the end of a template's ${…} or of a placeholder value
+        depth--; i++; prev = ch === 125 ? 'op' : 'val'; continue;
+      }
+      if (ch === 32 || ch === 9 || ch === 10 || ch === 13 || ch === 12 || ch === 11 || ch === 160) { i++; continue; }
+      i++; prev = 'op';
     }
+    out += src.slice(from, i);
   }
   function regex() {
     let cls = false; const s = i; i++;
-    while (i < n) { const c = src[i];
-      if (c === '\\') { i += 2; continue; }
-      if (c === '\n') fail(s, 'unclosed regular expression (or a division the scanner took for one)');
-      if (cls) { if (c === ']') cls = false; } else if (c === '[') cls = true; else if (c === '/') break;
+    while (i < n) { const ch = src.charCodeAt(i);
+      if (ch === 92) { i += 2; continue; }
+      if (ch === 10) fail(s, 'unclosed regular expression (or a division the scanner took for one)');
+      if (cls) { if (ch === 93) cls = false; } else if (ch === 91) cls = true; else if (ch === 47) break;
       i++; }
-    i++; while (i < n && /[a-z]/.test(src[i])) i++;
-    out += src.slice(s, i);
+    i++; while (i < n && src.charCodeAt(i) >= 97 && src.charCodeAt(i) <= 122) i++;
   }
   // a '…' or "…" string, from its opening quote; markers inside are filled
   function str(q) {
+    const qc = q.charCodeAt(0);
     out += q; i++;
     const litStart = out.length;
-    while (i < n) { const c = src[i];
-      if (c === '\\') { out += src.slice(i, i + 2); i += 2; continue; }
-      if (c === q) { out += c; i++; return; }
-      if (c === '\n') fail(i, 'unclosed string');
-      if (c === '{' && src[i + 1] === '{') { const r = marker(q, out.length === litStart); if (r === 'closed') return; if (r) continue; }
-      out += c; i++; }
+    let from = i;
+    while (i < n) { const ch = src.charCodeAt(i);
+      if (ch === 92) { i += 2; continue; }
+      if (ch === qc) { i++; out += src.slice(from, i); return; }
+      if (ch === 10) fail(i, 'unclosed string');
+      if (ch === 123 && src.charCodeAt(i + 1) === 123) {
+        out += src.slice(from, i);
+        const r = marker(q, out.length === litStart);
+        from = i;
+        if (r === 'closed') return;
+        if (r) continue;
+      }
+      i++; }
     fail(i, 'unclosed string');
   }
   // a template literal, after its opening `; ${…} parts are code
   function tpl() {
-    while (i < n) { const c = src[i];
-      if (c === '\\') { out += src.slice(i, i + 2); i += 2; continue; }
-      if (c === '`') { out += c; i++; return; }
-      if (c === '$' && src[i + 1] === '{') { out += '${'; i += 2; code(); if (src[i] !== '}') fail(i, 'unclosed ${'); out += '}'; i++; continue; }
-      if (c === '{' && src[i + 1] === '{' && marker('`')) continue;
-      out += c; i++; }
+    let from = i;
+    while (i < n) { const ch = src.charCodeAt(i);
+      if (ch === 92) { i += 2; continue; }
+      if (ch === 96) { i++; out += src.slice(from, i); return; }
+      if (ch === 36 && src.charCodeAt(i + 1) === 123) { out += src.slice(from, i) + '${'; i += 2; code(); if (src.charCodeAt(i) !== 125) fail(i, 'unclosed ${'); out += '}'; i++; from = i; continue; }
+      if (ch === 123 && src.charCodeAt(i + 1) === 123) {
+        out += src.slice(from, i);
+        if (marker('`')) { from = i; continue; }
+        from = i;
+      }
+      i++; }
     fail(i, 'unclosed template literal');
   }
   // a marker at i inside a literal with quote q: writes the text in its place and returns true ('closed' when it also
@@ -265,9 +287,13 @@ function fillJs(src, ctx) {
     }
     let r = render(key, kind, args, q, p => where(at) + ': ' + p);
     if (q !== '`') {
-      const t = lookup(ctx.texts, key), before = out.slice(0, -1).replace(/\s+$/, '');
-      if (atStart && /^\{[a-zA-Z_]\w*\}/.test(t) && (/[(,=?:[{;&|<>]$/.test(before) || /\breturn$/.test(before))) {
-        out = out.slice(0, -1); r = r.replace(new RegExp('^' + q + '\\s*\\+\\s*'), ''); }
+      const t = lookup(ctx.texts, key);
+      if (atStart && /^\{[a-zA-Z_]\w*\}/.test(t)) {
+        let p = out.length - 2; while (p >= 0 && /\s/.test(out[p])) p--;
+        const before = out.slice(Math.max(0, p - 10), p + 1);
+        if (/[(,=?:[{;&|<>]$/.test(before) || /\breturn$/.test(before)) {
+          out = out.slice(0, -1); r = r.replace(new RegExp('^' + q + '\\s*\\+\\s*'), ''); }
+      }
       if (/\{[a-zA-Z_]\w*\}$/.test(t) && src[i] === q && /^\s*(?:[),;\]}:?+=!<>&|]|$)/.test(src.slice(i + 1, i + 40))) {
         out += r.replace(new RegExp('\\s*\\+\\s*' + q + '$'), ''); i++; return 'closed'; }
     }
