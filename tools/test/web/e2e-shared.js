@@ -67,13 +67,12 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
         const h = await a.$('#hpedit [data-act="heal"], #hpedit [data-act="hpadj"]'); if (h) await h.click({ force: true });
       }
       if (k === 'cond') {   // its OK button closes it for a viewer too (batch p review: condclose was blocked)
-        // #587: tap OK once the drawer is open, with the page's usual patience: a 3 s limit with its error swallowed left
-        // the drawer open under load and read as "OK doesn't close it"
-        const okb = await a.waitForSelector('#hpedit:not([hidden]) [data-act="condclose"]').catch(() => null);
-        r.okTap = okb ? await okb.click().then(() => true, e => e.message.split('\n')[0]) : 'no OK button';
-        // #431: the drawer folds shut (170 ms, then a timer: src/engine/04-dice.js foldShut), so under load a fixed 200 ms
-        // wait read it still open. Wait for it to be shut instead.
-        r.condOk = await a.waitForFunction(() => document.querySelector('#hpedit').hidden, null, { timeout: 5000 }).then(() => true, () => false);
+        // #587, #707: click by selector once open (avoids stale handle if live sync repaints) and wait up to 15 s under load
+        const selOk = '#hpedit:not([hidden]) [data-act="condclose"]';
+        const okb = await a.waitForSelector(selOk).catch(() => null);
+        r.okTap = okb ? await a.click(selOk).then(() => true, e => e.message.split('\n')[0]) : 'no OK button';
+        // #431: the drawer folds shut (170 ms, then a timer: src/engine/04-dice.js foldShut); wait for it to be shut
+        r.condOk = await a.waitForFunction(() => { const el = document.querySelector('#hpedit'); return !!el && el.hidden; }, null, { timeout: 15000 }).then(() => true, () => false);
       }
       await a.evaluate(() => closeDrawer()); await a.waitForFunction(() => document.querySelector('#hpedit').hidden, null, { timeout: 5000 }).catch(() => {});
     }

@@ -234,6 +234,8 @@ const B = watch.B;
   await k.evaluate(async () => { S.conc = 'Fog Cloud'; save(); await pushPlay(); });
   await k.goto(B + '/board/' + tid + '#place=' + encodeURIComponent(JSON.stringify(fog))); await ready(k); await aimbar(); await settled(k);
   { const c = await centre(k, '.btok[data-id="' + pip.cid + '"]'); await k.touchscreen.tap(c.x, c.y + 60); } await k.click('#bfxaimbar [data-fxact="place"]');
+  // #634: wait for Kestra's own aim bar to finish clearing ghost before firing hashchange for Fireball (d's SSE can arrive first)
+  await k.waitForSelector('#bfxaimbar', { state: 'detached' });
   await d.waitForSelector('#bfx .bfxa[data-sp="Fog Cloud"]');
   const fire = { c: k.cid, sp: 'Fireball', lvl: 3, base: 3, sh: 'sphere', ft: 20, origin: 'point', conc: false, save: 'dex', dmg: 'fire', inst: true, pets: [] };
   await k.goto(B + '/board/' + tid + '#place=' + encodeURIComponent(JSON.stringify(fire))); await ready(k); await aimbar(); await settled(k);
