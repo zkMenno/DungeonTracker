@@ -31,12 +31,16 @@ const PARTY = {
       { id: 503, name: 'Potion of Healing', filter: 'Potion', type: 'Potion', qty: 0 }] } },
     { id: BREE, name: 'Bree', data: { inventory: [{ id: 601, name: 'Lute', filter: 'Other Gear', qty: 1 }] } }],
   plays: [
-    { character: CORWIN, state: { gear: { '501:q': 3, '501:e': false, '501:lost': 1 }, addm: {} } },
+    { character: CORWIN, state: { gear: { '501:q': 3, '501:e': false, '501:lost': 1 }, addm: {
+      'add-silk1': { inv: { id: 'add-silk1', name: 'Silk Rope', filter: 'Other Gear', qty: 3 }, spent: 2, had: 0, at: 3 },
+      'add-chalk1': { inv: { id: 'add-chalk1', name: 'Chalk', filter: 'Other Gear', qty: 2 }, spent: 3, had: 0, at: 4 } } } },
     { character: BREE, state: { addm: {
       'add-gcloak00000000001': { inv: { id: 'add-gcloak00000000001', name: 'Cloak of Protection', filter: 'Wondrous item', qty: 1, from: 'Pip Marrowby' }, had: 0, at: 1 },
       'add-grope000000000001': { inv: { id: 'add-grope000000000001', name: 'Rope, Hempen (50 feet)', filter: 'Other Gear', qty: 1, from: 'Corwin Ashby-Featherstonehaugh of the Long Road' }, had: 0, at: 2 },
       'add-gone': { gone: Date.now() } } } }],
-  outs: { [CORWIN]: [row('grope000000000001', { from: CORWIN, to: BREE, src: '502', qty: 1, fromBase: 1 })], [BREE]: [] },
+  outs: { [CORWIN]: [row('grope000000000001', { from: CORWIN, to: BREE, src: '502', qty: 1, fromBase: 1 }),
+    row('gsilk000000000001', { from: CORWIN, to: BREE, src: 'add-silk1', qty: 2, fromBase: 5 }),
+    row('gchalk00000000001', { from: CORWIN, to: BREE, src: 'add-chalk1', qty: 2, fromBase: 5 })], [BREE]: [] },
   // Pip's own rows: his Cloak, given to Bree and accepted
   mine: { in: [], out: [row('gcloak00000000001', { from: ME, to: BREE, src: CLOAK, qty: 1, fromBase: 1, left: 1, fromName: 'Pip', item: { name: 'Cloak of Protection' } })], asks: [] },
 };
@@ -83,6 +87,8 @@ withBrowser(async browser => {
     check('a given Cloak shows once, on Bree\'s card, "From Pip Marrowby"', count(cs, /Cloak of Protection/) === 1 && cs[1].rows.some(r => /Cloak of Protection/.test(r) && /From Pip Marrowby/.test(r)), cs);
     check('…and Corwin\'s given Rope too (his gift rows from the server)', count(cs, /Rope, Hempen/) === 1 && cs[1].rows.some(r => /Rope, Hempen/.test(r)), cs);
     check('Corwin dropped 1 of 3 Daggers: ×2; his Potion D&D Beyond lists at 0 stays', cs[2].rows.some(r => /Dagger ×2/.test(r)) && cs[2].rows.some(r => /Potion of Healing ×0/.test(r)), cs[2]);
+    check('Corwin\'s gifted added item with synced uses: 5 Silk Rope, 2 given, 2 used → 1 left; 5 Chalk, 2 given, 3 used → gone (#913)',
+      cs[2].rows.some(r => /Silk Rope$/.test(r)) && !cs[2].rows.some(r => /Silk Rope ×/.test(r)) && !cs[2].rows.some(r => /Chalk/.test(r)), cs[2]);
     check('read-only: no buttons on the cards', await p.evaluate(() => !document.querySelector('.partycard button')));
     check('the reads ask for campaign 777 and verified characters only, then each member\'s sheet by itself and their gift rows', calls.filter(c => c[0] === 'characters' || c[0] === 'play').every(c => /campaign = "777"/.test(c[1]) && /verified = true/.test(c[1]))
       && calls.filter(c => c[0] === 'getOne').length === 2 && calls.filter(c => c[0] === 'send').length === 2, calls);
