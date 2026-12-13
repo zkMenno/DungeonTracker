@@ -23,8 +23,7 @@ const BUILT_IN = ["door", "chest", "trap", "light", "campfire", "barrel", "crate
 const MAX_STICKERS = 60, MAX_OWN = 40, MAX_SCENES = 30, NAME = 60, NOTES = 4000, DATA_MAX = 190000;
 // a scene's map files together (#698: 12 maps, 24 files, each read into the hook's memory on save and load; the DM's
 // storage counts them too). Over it: sceneBig, as for DATA_MAX (Menno 8 Dec: no new allowance, a dense scene is refused)
-// shortcut: a load reads the board (for Undo) and the scene, up to 2 x FILES_MAX at once; fine for one DM loading at a time.
-// If two worst-case loads at once ever show in the server memory graph, lower FILES_MAX or stream the copy.
+// shortcut: a load reads the board (for Undo) and the scene (up to 2 x FILES_MAX at once), upgrade by lowering FILES_MAX or streaming the copy if two worst-case loads at once ever show in the server memory graph.
 const FILES_MAX = 120 * 1024 * 1024;
 const QUOTA = 200 * 1024 * 1024;   // everything a DM uploads, all tables (handouts_utils.js QUOTA, board_handouts.go; Menno 26 Nov, #369)
 const UNDO_MS = 24 * 3600 * 1000;
@@ -178,26 +177,24 @@ function quotaOf(app, uid) {
   } catch (_) { return base; }
 }
 function storedBytes(app, dm) {
-  let n = 0;
-  for (const q of ["SELECT COALESCE(SUM(bytes), 0) AS n FROM board_handouts WHERE dm = {:d}",
+  const row = new DynamicModel({ n: 0 });
+  const q = "SELECT " +
+    "(SELECT COALESCE(SUM(bytes), 0) FROM board_handouts WHERE dm = {:d}) + " +
     // scenes, and the Undo copies of a load for the day they're kept (#352; an older one goes at the next load)
-    "SELECT COALESCE(SUM(bytes), 0) AS n FROM board_scenes WHERE dm = {:d} AND (kind = 'scene' OR updated > {:cut})",
-    "SELECT COALESCE(SUM(bytes), 0) AS n FROM board_stickers WHERE dm = {:d}",
+    "(SELECT COALESCE(SUM(bytes), 0) FROM board_scenes WHERE dm = {:d} AND (kind = 'scene' OR updated > {:cut})) + " +
+    "(SELECT COALESCE(SUM(bytes), 0) FROM board_stickers WHERE dm = {:d}) + " +
     // and since #369 (Menno, 26 Nov: "every custom or uploaded asset counts", 200 MB) the maps they put on any board
     // (an upload or a scene load: board_maps.by) and their enemy pictures; the built-in art never counts
-    "SELECT COALESCE(SUM(bytes), 0) AS n FROM board_maps WHERE by = {:d}",
-    "SELECT COALESCE(SUM(bytes), 0) AS n FROM foe_pics WHERE owner = {:d}",
+    "(SELECT COALESCE(SUM(bytes), 0) FROM board_maps WHERE by = {:d}) + " +
+    "(SELECT COALESCE(SUM(bytes), 0) FROM foe_pics WHERE owner = {:d}) + " +
     // campaign pictures (#536, server/campaign_image.go) and item pictures (#637, server/item_image.go), only on tables
     // where they're still DM-like (#771, as server/board_handouts.go handoutBytes); a player's own custom-item picture
     // (no table) always counts
-    "SELECT COALESCE(SUM(p.bytes), 0) AS n FROM table_pics p JOIN tables t ON t.id = [[p.table]] WHERE p.by = {:d} AND (t.dm = {:d} OR t.codm = {:d})",
-    "SELECT COALESCE(SUM(p.bytes), 0) AS n FROM item_pics p LEFT JOIN tables t ON t.id = [[p.table]] WHERE p.by = {:d} AND ([[p.table]] = '' OR t.dm = {:d} OR t.codm = {:d})",
-    "SELECT COALESCE(SUM(bytes), 0) AS n FROM npcs WHERE owner = {:d}"]) {   // NPC pictures (#693, server/npc_pics.go)
-    const row = new DynamicModel({ n: 0 });
-    try { app.db().newQuery(q).bind({ d: dm, cut: undoCut() }).one(row); } catch (_) { return Number.MAX_SAFE_INTEGER; }   // can't count: as full (the Go side refuses too)
-    n += +row.n || 0;
-  }
-  return n;
+    "(SELECT COALESCE(SUM(p.bytes), 0) FROM table_pics p JOIN tables t ON t.id = [[p.table]] WHERE p.by = {:d} AND (t.dm = {:d} OR t.codm = {:d})) + " +
+    "(SELECT COALESCE(SUM(p.bytes), 0) FROM item_pics p LEFT JOIN tables t ON t.id = [[p.table]] WHERE p.by = {:d} AND ([[p.table]] = '' OR t.dm = {:d} OR t.codm = {:d})) + " +
+    "(SELECT COALESCE(SUM(bytes), 0) FROM npcs WHERE owner = {:d}) AS n";   // NPC pictures (#693, server/npc_pics.go)
+  try { app.db().newQuery(q).bind({ d: dm, cut: undoCut() }).one(row); } catch (_) { return Number.MAX_SAFE_INTEGER; }   // can't count: as full (the Go side refuses too)
+  return +row.n || 0;
 }
 
 // A stored file's bytes (any storage), at most 9 MB
