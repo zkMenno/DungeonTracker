@@ -28,7 +28,7 @@ main = open(os.path.join(ROOT, 'dist', 'web', 'engine', 'main.js'), encoding='ut
 check('…and the engine loads our own /three.min.js', '"/three.min.js"' in main and 'dungeontracker.com/three.min.js' not in main)
 
 s, h, css = get('/fonts/fonts.css')
-files = sorted(set(re.findall(rb'url\((/fonts/[^)]+\.woff2)\)', css)))
+files = sorted(set(re.findall(rb'url\((/fonts/[^)?]+\.woff2(?:\?v=[0-9a-f]+)?)\)', css)))
 check('fonts.css is served and names font files', s == 200 and len(files) > 20, [s, len(files)])
 missing = []
 for f in files:
