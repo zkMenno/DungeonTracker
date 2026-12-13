@@ -4,7 +4,7 @@
      scripts, or with "reduce motion" on, the page is the same, just still. -->
 <!-- role="main": the front page is the page's main content while it shows; the signed-in <main id="main"> is empty
      and not displayed then, and this section is hidden once signed in, so there is only ever one main landmark. -->
-<section id="landing" class="landing" role="main" hidden>
+<section id="landing" class="landing" role="main">
   <div class="hero">
     <div class="hero-text">
       <h1 class="hero-title">{{landing.hero.title}}</h1>
@@ -32,10 +32,10 @@
       <svg class="d20-big" viewBox="0 0 100 100"><use href="#d20"/></svg>
       <!-- desktop: the drawn archer (mirrored in CSS, aiming left); phones: the relaxed archer, facing right, in front of
            the phone (Menno, 11 Dec) -->
-      <picture><source media="(max-width:520px)" srcset="/media/party/ranger-relaxed.webp?v=1">
-        <img class="hero-pc hero-pc-l" src="/media/party/ranger.webp?v=11" alt="" decoding="async" draggable="false"></picture>
-      <div class="phone"><video class="herovid" muted loop playsinline preload="none" width="540" height="1174" poster="/media/crit-attack.webp?v=3">
-        <source src="/media/crit-attack.webm?v=3" type="video/webm"><source src="/media/crit-attack.mp4?v=3" type="video/mp4"></video></div>
+      <picture><source media="(max-width:520px)" srcset="/media/party/ranger-relaxed.webp 1x, /media/party/ranger-relaxed-2x.webp 2x" width="364" height="560">
+        <img class="hero-pc hero-pc-l" src="/media/party/ranger.webp" srcset="/media/party/ranger.webp 1x, /media/party/ranger-2x.webp 2x" alt="" width="300" height="421" decoding="async" draggable="false"></picture>
+      <div class="phone"><video class="herovid" muted loop playsinline preload="none" width="540" height="1174" poster="/media/crit-attack.webp">
+        <source src="/media/crit-attack.webm" type="video/webm"><source src="/media/crit-attack.mp4" type="video/mp4"></video></div>
     </div>
   </div>
 
@@ -49,11 +49,11 @@
     <h2 id="bring-h" class="reveal">{{landing.party.title}}</h2>
     <p class="bringsub reveal">{{landing.party.subline}}</p>
     <div class="party reveal">
-      <figure class="pc pc-wizard" tabindex="0"><img src="/media/party/wizard.webp?v=8" alt="{{attr:landing.party.wizardAlt}}" width="423" height="660" loading="lazy" decoding="async" draggable="false"></figure>
-      <figure class="pc pc-paladin" tabindex="0"><img src="/media/party/paladin.webp?v=8" alt="{{attr:landing.party.paladinAlt}}" width="405" height="600" loading="lazy" decoding="async" draggable="false"></figure>
-      <figure class="pc pc-bard" tabindex="0"><img src="/media/party/bard.webp?v=8" alt="{{attr:landing.party.bardAlt}}" width="425" height="600" loading="lazy" decoding="async" draggable="false"></figure>
-      <figure class="pc pc-pirate" tabindex="0"><img src="/media/party/pirate.webp?v=8" alt="{{attr:landing.party.pirateAlt}}" width="445" height="600" loading="lazy" decoding="async" draggable="false"></figure>
-      <figure class="pc pc-barbarian" tabindex="0"><img src="/media/party/barbarian.webp?v=8" alt="{{attr:landing.party.barbarianAlt}}" width="428" height="600" loading="lazy" decoding="async" draggable="false"></figure>
+      <figure class="pc pc-wizard" tabindex="0"><img src="/media/party/wizard.webp" srcset="/media/party/wizard-sm.webp 1x, /media/party/wizard.webp 2x" alt="{{attr:landing.party.wizardAlt}}" width="423" height="660" loading="lazy" decoding="async" draggable="false"></figure>
+      <figure class="pc pc-paladin" tabindex="0"><img src="/media/party/paladin.webp" srcset="/media/party/paladin-sm.webp 1x, /media/party/paladin.webp 2x" alt="{{attr:landing.party.paladinAlt}}" width="405" height="600" loading="lazy" decoding="async" draggable="false"></figure>
+      <figure class="pc pc-bard" tabindex="0"><img src="/media/party/bard.webp" srcset="/media/party/bard-sm.webp 1x, /media/party/bard.webp 2x" alt="{{attr:landing.party.bardAlt}}" width="425" height="600" loading="lazy" decoding="async" draggable="false"></figure>
+      <figure class="pc pc-pirate" tabindex="0"><img src="/media/party/pirate.webp" srcset="/media/party/pirate-sm.webp 1x, /media/party/pirate.webp 2x" alt="{{attr:landing.party.pirateAlt}}" width="445" height="600" loading="lazy" decoding="async" draggable="false"></figure>
+      <figure class="pc pc-barbarian" tabindex="0"><img src="/media/party/barbarian.webp" srcset="/media/party/barbarian-sm.webp 1x, /media/party/barbarian.webp 2x" alt="{{attr:landing.party.barbarianAlt}}" width="428" height="600" loading="lazy" decoding="async" draggable="false"></figure>
       <ul class="plates">
       <li><span class="bk">{{landing.party.wizardSpecies}}</span><span class="bt">{{landing.party.wizardClass}}</span>{{landing.party.wizardSub}}</li>
       <li><span class="bk">{{landing.party.bardSpecies}}</span><span class="bt">{{landing.party.bardClass}}</span>{{landing.party.bardSub}}</li>
@@ -78,12 +78,12 @@
   <section class="table" aria-labelledby="table-h">
   <h2 id="table-h" class="reveal">{{landing.features.title}}</h2>
   <ul class="features">
-    <li class="reveal"><div class="fart"><img src="/media/landing/roll.webp?v=2" alt="{{attr:landing.features.rollAlt}}" width="1200" height="900" loading="lazy" decoding="async"></div><h3>{{landing.features.rollTitle}}</h3><p><span class="long">{{landing.features.rollText}}</span><span class="short">{{landing.features.rollShort}}</span></p></li>
-    <li class="reveal"><div class="fart"><img src="/media/landing/rules.webp" alt="{{attr:landing.features.rulesAlt}}" width="1200" height="900" loading="lazy" decoding="async"></div><h3>{{landing.features.rulesTitle}}</h3><p><span class="long">{{landing.features.rulesText}}</span><span class="short">{{landing.features.rulesShort}}</span></p></li>
-    <li class="reveal"><div class="fart"><img src="/media/landing/track.webp" alt="{{attr:landing.features.trackAlt}}" width="1200" height="900" loading="lazy" decoding="async"></div><h3>{{landing.features.trackTitle}}</h3><p><span class="long">{{landing.features.trackText}}</span><span class="short">{{landing.features.trackShort}}</span></p></li>
-    <li class="reveal"><div class="fart"><img src="/media/landing/notes.webp" alt="{{attr:landing.features.notesAlt}}" width="1200" height="900" loading="lazy" decoding="async"></div><h3>{{landing.features.notesTitle}}</h3><p><span class="long">{{landing.features.notesText}}</span><span class="short">{{landing.features.notesShort}}</span></p></li>
-    <li class="reveal"><div class="fart"><img src="/media/landing/combos.webp" alt="{{attr:landing.features.combosAlt}}" width="1200" height="900" loading="lazy" decoding="async"></div><h3>{{landing.features.combosTitle}}</h3><p><span class="long">{{landing.features.combosText}}</span><span class="short">{{landing.features.combosShort}}</span></p></li>
-    <li class="reveal"><div class="fart"><img src="/media/landing/dm.webp" alt="{{attr:landing.features.dmAlt}}" width="1200" height="900" loading="lazy" decoding="async"></div><h3>{{landing.features.dmTitle}}</h3><p><span class="long">{{landing.features.dmText}}</span><span class="short">{{landing.features.dmShort}}</span></p></li>
+    <li class="reveal"><div class="fart"><img src="/media/landing/roll.webp" srcset="/media/landing/roll-480.webp 480w, /media/landing/roll.webp 840w" sizes="(max-width:640px) 46vw, 413px" alt="{{attr:landing.features.rollAlt}}" width="840" height="630" loading="lazy" decoding="async"></div><h3>{{landing.features.rollTitle}}</h3><p><span class="long">{{landing.features.rollText}}</span><span class="short">{{landing.features.rollShort}}</span></p></li>
+    <li class="reveal"><div class="fart"><img src="/media/landing/rules.webp" srcset="/media/landing/rules-480.webp 480w, /media/landing/rules.webp 840w" sizes="(max-width:640px) 46vw, 413px" alt="{{attr:landing.features.rulesAlt}}" width="840" height="630" loading="lazy" decoding="async"></div><h3>{{landing.features.rulesTitle}}</h3><p><span class="long">{{landing.features.rulesText}}</span><span class="short">{{landing.features.rulesShort}}</span></p></li>
+    <li class="reveal"><div class="fart"><img src="/media/landing/track.webp" srcset="/media/landing/track-480.webp 480w, /media/landing/track.webp 840w" sizes="(max-width:640px) 46vw, 413px" alt="{{attr:landing.features.trackAlt}}" width="840" height="630" loading="lazy" decoding="async"></div><h3>{{landing.features.trackTitle}}</h3><p><span class="long">{{landing.features.trackText}}</span><span class="short">{{landing.features.trackShort}}</span></p></li>
+    <li class="reveal"><div class="fart"><img src="/media/landing/notes.webp" srcset="/media/landing/notes-480.webp 480w, /media/landing/notes.webp 840w" sizes="(max-width:640px) 46vw, 413px" alt="{{attr:landing.features.notesAlt}}" width="840" height="630" loading="lazy" decoding="async"></div><h3>{{landing.features.notesTitle}}</h3><p><span class="long">{{landing.features.notesText}}</span><span class="short">{{landing.features.notesShort}}</span></p></li>
+    <li class="reveal"><div class="fart"><img src="/media/landing/combos.webp" srcset="/media/landing/combos-480.webp 480w, /media/landing/combos.webp 840w" sizes="(max-width:640px) 46vw, 413px" alt="{{attr:landing.features.combosAlt}}" width="840" height="630" loading="lazy" decoding="async"></div><h3>{{landing.features.combosTitle}}</h3><p><span class="long">{{landing.features.combosText}}</span><span class="short">{{landing.features.combosShort}}</span></p></li>
+    <li class="reveal"><div class="fart"><img src="/media/landing/dm.webp" srcset="/media/landing/dm-480.webp 480w, /media/landing/dm.webp 840w" sizes="(max-width:640px) 46vw, 413px" alt="{{attr:landing.features.dmAlt}}" width="840" height="630" loading="lazy" decoding="async"></div><h3>{{landing.features.dmTitle}}</h3><p><span class="long">{{landing.features.dmText}}</span><span class="short">{{landing.features.dmShort}}</span></p></li>
   </ul>
   </section>
 
@@ -116,11 +116,12 @@
   <section class="how">
     <div class="howgrid">
       <h2 class="reveal">{{landing.how.title}}</h2>
-      <img class="howpip" src="/media/party/artificer.webp?v=8" alt="" width="413" height="600" loading="lazy" decoding="async" draggable="false">
+      <img class="howpip" src="/media/party/artificer.webp" srcset="/media/party/artificer-sm.webp 1x, /media/party/artificer.webp 2x" alt="" width="300" height="436" loading="lazy" decoding="async" draggable="false">
       <div class="clip reveal">
         <div class="clipphone"><video muted loop playsinline preload="none" width="540" height="1174" data-poster="/media/hp-spell.webp?v=2"
           aria-label="{{attr:landing.how.videoLabel}}">
-          <source src="/media/hp-spell.webm?v=2" type="video/webm"><source src="/media/hp-spell.mp4?v=2" type="video/mp4"></video></div>
+          <source src="/media/hp-spell.webm?v=2" type="video/webm"><source src="/media/hp-spell.mp4?v=2" type="video/mp4">
+          <track kind="captions" srclang="en" label="English" src="/media/hp-spell.vtt"></video></div>
       </div>
     <div class="howside">
     <ol class="steps">

@@ -25,6 +25,18 @@
 (function () {
   // get: localStorage read that returns null when storage is blocked
   const d = document.documentElement, get = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+  // On the home page (/), hide #landing before first paint when signed in (or heading straight to sign-in), so
+  // signed-out visitors paint the front page immediately with zero CLS while signed-in players never see it flash.
+  if (location.pathname === '/') {
+    const h = location.hash, next = new URLSearchParams(location.search).get('next');
+    const hasAuth = (() => { try {
+      const a = JSON.parse(get('pocketbase_auth') || 'null'), tok = a && a.token;
+      if (!tok) return false;
+      const p = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return !p.exp || p.exp * 1000 > Date.now();
+    } catch (_) { return false; } })();
+    if (h === '#signin' || next || (hasAuth && h !== '#front')) d.classList.add('home-app');
+  }
   // [key, name, emoji, swatch: dark background, accent, light background] per look, pirate first: filled in by
   // tools/build.js from src/looks/*.js (tools/looks.js)
   const SKINS = /*__LOOKS__*/[];
