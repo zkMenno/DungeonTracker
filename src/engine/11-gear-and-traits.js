@@ -980,10 +980,10 @@ async function giftAct(g, id){
   if (!api || !r || VIEW || giftBusy || !giftNet()) return;
   giftBusy = true;
   try {
-    if (g === 'accept') { const a = await api.accept(id);
-      if (!r.ask) { r.state = 'accepted'; r.qty = Math.max(1, +((a || {}).gift || {}).qty || +r.qty); if (giftsSettle()) { save(); addedChanged(); }
-        gearToast('{{plain:gear.gift.accepted item='+giftItemTxt(r, r.qty)+' name='+r.fromName+'}}'); }
-      else gearToast('{{plain:gear.gift.gave item='+giftItemTxt(r, r.qty)+' name='+giftWho(r.to)+'}}'); }
+    if (g === 'accept') { const a = await api.accept(id), q = Math.max(1, +((a || {}).gift || {}).qty || +r.qty);
+      if (!r.ask) { r.state = 'accepted'; r.qty = q; if (giftsSettle()) { save(); addedChanged(); }
+        gearToast('{{plain:gear.gift.accepted item='+giftItemTxt(r, q)+' name='+r.fromName+'}}'); }
+      else gearToast('{{plain:gear.gift.gave item='+giftItemTxt(r, q)+' name='+giftWho(r.to)+'}}'); }
     else if (g === 'decline') { await api.decline(id); gearToast('{{plain:gear.gift.refused}}'); }
     else if (g === 'cancel') { await api.cancel(id); gearToast('{{plain:gear.gift.withdrawn}}'); }
   } catch (e) { gearToast(giftErr(e)); }

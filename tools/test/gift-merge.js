@@ -186,6 +186,14 @@ withBrowser(async browser => {
     await p.click('[data-g="cancel"][data-id="gask0000000001b"]'); await p.waitForFunction(() => !document.querySelector('[data-id="gask0000000001b"]'));
     const c = await look(p);
     check('Give on Bree\'s ask: 3 arrows off; Take back on your own ask: gone', c.arrows === 2 && c.calls.filter(x => x === 'cancel').length === 1 && !c.cards.length, c);
+    // partial Give on a take request: server lowers 3 → 2; toast shows the 2 actually given, not 3
+    await setG(p, () => { const g = JSON.parse(localStorage.getItem('gift-test')); g.lower = Object.assign({}, g.lower, { gaskpart0000001: 2 });
+      g.list.asks.push({ id: 'gaskpart0000001', campaign: '777', from: g.char, to: 'breecharacter01', fromName: 'Pip Marrowby', ask: true, state: 'pending', src: '900100022', qty: 3, fromBase: 20, created: '2026-12-09 10:00:00.000Z', item: { name: 'Arrows', filter: 'Other Gear', props: [] } });
+      localStorage.setItem('gift-test', JSON.stringify(g)); });
+    await p.evaluate(() => giftsLoad());
+    await p.click('[data-g="accept"][data-id="gaskpart0000001"]'); await p.waitForSelector('.toast.geartoast');
+    const giveToast = await p.evaluate(() => (document.querySelector('.toast.geartoast') || {}).textContent || '');
+    check('partial Give on a take request: toast shows the lowered count (×2, not ×3)', /Arrows ×2/.test(giveToast) && !/Arrows ×3/.test(giveToast), giveToast);
     // a sync: D&D Beyond now lists 2 Potions of Climbing (Pip entered 2 of the 3); the drunk Greater Healing stays drunk
     const S2 = SYNCED([{ id: 900100030, name: 'Potion of Climbing', filter: 'Potion', qty: 2, magic: true, rarity: 'Common' }], 1);
     await go(p, S2);
