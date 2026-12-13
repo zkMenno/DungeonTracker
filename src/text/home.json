@@ -101,7 +101,20 @@
     "otherUnsentKeep": "Sign out",
     "otherUnsentDelete": "Delete",
     "account": "Settings",
-    "accountSub": "Username, units, light or dark, sign-in and your data"
+    "accountSub": "Username, units, light or dark, sign-in and your data",
+    "switchAccount": "Switch account",
+    "switchSubSaved": "Other accounts on this device",
+    "switchSubNone": "Sign in as another account",
+    "addAccount": "Add another account",
+    "backToAccount": "Back to @{name}",
+    "switchOffline": "Needs an internet connection",
+    "switchEnded": "That sign-in has ended.",
+    "switchEndedShort": "Sign-in has ended",
+    "switchTryAgain": "Couldn’t switch accounts. Try again.",
+    "switchWithUnsent": "Switch accounts with unsent changes?",
+    "switchUnsentOne": "{n} change on this device hasn’t reached the server yet. Open the sheet while online to send it, or switch and lose it.",
+    "switchUnsentMany": "{n} changes on this device haven’t reached the server yet. Open the sheet while online to send them, or switch and lose them.",
+    "switching": "Switching account…"
   },
   "login": {
     "thisCodeHasRun": "<b>This code has run out.</b> Send a new one.",
