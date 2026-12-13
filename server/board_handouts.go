@@ -106,30 +106,26 @@ func handoutTitleOf(s string) string {
 // handoutBytes: what a DM stores now (all their tables): handout pictures, and since #344 saved scenes and sticker
 // pictures too, and since #369 their board maps and enemy pictures (Menno 26 Nov: every upload counts, the built-in art never), one 200 MB a DM (pb_hooks/scenes_utils.js storedBytes counts the same; since #352 a scene load's Undo copy counts too, for the day it's kept)
 func handoutBytes(app core.App, dm string) (int64, error) {
-	var total int64
 	cut := time.Now().UTC().Add(-24 * time.Hour).Format("2006-01-02 15:04:05.000Z") // an Undo copy counts for its day
-	for _, q := range []string{
-		"SELECT COALESCE(SUM(bytes), 0) AS n FROM board_handouts WHERE dm = {:d}",
-		"SELECT COALESCE(SUM(bytes), 0) AS n FROM board_scenes WHERE dm = {:d} AND (kind = 'scene' OR updated > {:cut})",
-		"SELECT COALESCE(SUM(bytes), 0) AS n FROM board_stickers WHERE dm = {:d}",
-		"SELECT COALESCE(SUM(bytes), 0) AS n FROM board_maps WHERE by = {:d}",
-		"SELECT COALESCE(SUM(bytes), 0) AS n FROM foe_pics WHERE owner = {:d}",
-		// campaign pictures (#536) and item pictures (#637), only on tables where they're still DM-like: one who stepped
-		// down or stopped being co-DM can't remove them, so they stop counting (#771, Menno 9 Dec: kept, not deleted); a
-		// player's own custom-item picture (no table) always counts
-		"SELECT COALESCE(SUM(p.bytes), 0) AS n FROM table_pics p JOIN tables t ON t.id = [[p.table]] WHERE p.by = {:d} AND (t.dm = {:d} OR t.codm = {:d})",
-		"SELECT COALESCE(SUM(p.bytes), 0) AS n FROM item_pics p LEFT JOIN tables t ON t.id = [[p.table]] WHERE p.by = {:d} AND ([[p.table]] = '' OR t.dm = {:d} OR t.codm = {:d})",
-		"SELECT COALESCE(SUM(bytes), 0) AS n FROM npcs WHERE owner = {:d}", // NPC pictures (#693)
-	} {
-		var row struct {
-			N int64 `db:"n"`
-		}
-		if err := app.DB().NewQuery(q).Bind(dbx.Params{"d": dm, "cut": cut}).One(&row); err != nil {
-			return 0, err
-		}
-		total += row.N
+	// campaign pictures (#536) and item pictures (#637) count only on tables where they're still DM-like: one who
+	// stepped down or stopped being co-DM can't remove them, so they stop counting (#771, Menno 9 Dec: kept, not
+	// deleted); a player's own custom-item picture (no table) always counts. NPC pictures (#693) count by owner.
+	const q = `SELECT
+		(SELECT COALESCE(SUM(bytes), 0) FROM board_handouts WHERE dm = {:d}) +
+		(SELECT COALESCE(SUM(bytes), 0) FROM board_scenes WHERE dm = {:d} AND (kind = 'scene' OR updated > {:cut})) +
+		(SELECT COALESCE(SUM(bytes), 0) FROM board_stickers WHERE dm = {:d}) +
+		(SELECT COALESCE(SUM(bytes), 0) FROM board_maps WHERE by = {:d}) +
+		(SELECT COALESCE(SUM(bytes), 0) FROM foe_pics WHERE owner = {:d}) +
+		(SELECT COALESCE(SUM(p.bytes), 0) FROM table_pics p JOIN tables t ON t.id = [[p.table]] WHERE p.by = {:d} AND (t.dm = {:d} OR t.codm = {:d})) +
+		(SELECT COALESCE(SUM(p.bytes), 0) FROM item_pics p LEFT JOIN tables t ON t.id = [[p.table]] WHERE p.by = {:d} AND ([[p.table]] = '' OR t.dm = {:d} OR t.codm = {:d})) +
+		(SELECT COALESCE(SUM(bytes), 0) FROM npcs WHERE owner = {:d}) AS n`
+	var row struct {
+		N int64 `db:"n"`
 	}
-	return total, nil
+	if err := app.DB().NewQuery(q).Bind(dbx.Params{"d": dm, "cut": cut}).One(&row); err != nil {
+		return 0, err
+	}
+	return row.N, nil
 }
 
 // quotaFor: how much account uid may store, all its uploads together (#369, Menno 26 Nov: 200 MB for everyone,
