@@ -40,7 +40,9 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
   const fight = { types: { hrty1: ty }, num: { hrty1: 2 }, init: {}, lair: false, copies: [
     { id: 'hrgob1', t: 'hrty1', name: 'Goblin 1', max: 7, hp: 7, cond: [], lu: 0, sp: [], vis: 'h' },
     { id: 'hrwolf', t: 'hrty1', name: 'Wolf', max: 11, hp: 11, cond: [], lu: 0, sp: [] }] };
+  await settled();
   ok('the DM\'s fight is on the account (the goblin Hidden)', (await call(d, '/api/foes/fight', { table: tid, fight })).s === 200);
+  await d.evaluate(t => { localStorage.removeItem('dm-foes-fight-' + t); const s = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'); if (s.f) delete s.f[t]; localStorage.setItem('dm-foes-sync', JSON.stringify(s)); }, tid);
   await d.reload(); await d.waitForSelector('#dmfoes'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 2, null, { timeout: 10000 });
   await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes');
   if (await d.getAttribute('#foeeach', 'aria-checked') !== 'true') await d.click('#foeeach');
@@ -51,6 +53,8 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
   const pfeed = () => a.evaluate(() => SR.feed.map(e => ({ l: e.l || '', t: e.t, h: !!e.h, g: e.g, d20: e.d20 })));
 
   // ── Initiative, each copy its own roll ──
+  // #579: wait for #foeinit enabled so no earlier fight sync replaces S.fight mid-loop
+  await d.waitForSelector('#foeinit:not([disabled])');
   await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 2, null, { timeout: 15000 }).catch(() => {});
   const order = await d.evaluate(() => [...document.querySelectorAll('#dmturns .dmturnl li')].map(e => e.textContent).join(' | '));
   // #579: once under --parallel load only "Goblin 1 15" was there; the detail now says whether the DM screen showed a

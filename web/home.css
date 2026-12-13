@@ -1294,6 +1294,7 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .dmmain .btn.small{min-height:44px}   /* the DM screen's small buttons (Copy code, ✕ name, End this link…): 44 px tall (#368) */
 .tmbox .dst span.fit1{text-wrap:balance}   /* reading size like the rest (it used to shrink to fit one line) */
 .unitseg{max-width:360px;margin:4px 0 8px}
+.unitseg button{padding:8px 6px;font-size:.9375rem;white-space:nowrap}   /* "Imperial (ft, lb)" stays on one line at 320 (audit A6) */
 .modeseg{max-width:360px;margin:4px 0 0}
 /* the Settings card (#874): username, units and light or dark as rows under one title, split by a line */
 #settings .setrow + .setrow{padding:16px 0 0;margin:16px 0 0;border-top:1px solid var(--line)}
