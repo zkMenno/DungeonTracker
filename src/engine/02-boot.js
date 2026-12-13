@@ -557,6 +557,7 @@ const $ = s => document.querySelector(s);
 const ls = {
   get(k){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; }catch(e){ return null; } },
   set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } },
+  setRaw(k,raw){ try{ localStorage.setItem(k, raw); return true; }catch(e){ return false; } },
   del(k){ try{ localStorage.removeItem(k); }catch(e){ /* storage blocked: nothing to remove */ } }
 };
 // ── Wild Magic tables: the owner's device only ─────────────────────────────────────────────────────────────
