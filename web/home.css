@@ -257,7 +257,7 @@ video:focus-visible{outline:2px solid #F2E2B8;outline-offset:2px}
 /* the glow covers the whole window width, not just the text column */
 /* Help, Privacy & terms, Support, your account pages and the staff dashboard share the front page's plain background:
    no sea-chart grid (H13-10, H13-20, Menno 8 Dec) */
-body.front,body.signedin,body:has(main.legalmain),body:has(main.supportmain),body:has(main.admmain){background:
+body.front,html:not(.home-app) body:has(> #landing:not([hidden])),body.signedin,body:has(main.legalmain),body:has(main.supportmain),body:has(main.admmain){background:
     radial-gradient(ellipse 70% 45% at 75% 8%,color-mix(in srgb,var(--brass) 16%,transparent),transparent 70%),
     radial-gradient(ellipse 60% 40% at 10% 0%,color-mix(in srgb,var(--sea) 14%,transparent),transparent 70%),
     var(--bg);overflow-x:clip}
@@ -366,7 +366,8 @@ code{font-size:1rem;overflow-wrap:anywhere}   /* a long username in a link sampl
 @media (hover:hover) and (pointer:fine){
 .ch:hover{border-color:var(--brass)}
 }
-body.front #main:empty,body.front #msg:empty{display:none}
+html.home-app #landing,body.front #main:empty,body.front #msg:empty{display:none}
+html.home-app #who{visibility:hidden}
 .auth a,.onb a,.foot a{color:var(--ink)}
 @media (hover:hover) and (pointer:fine){
 .auth a:hover,.onb a:hover,.foot a:hover{color:var(--brass)}
@@ -554,8 +555,8 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 :is(.foot,.supportmain) .btn.coffee{min-width:0}
 }
 .foot-small{width:100%;display:grid;gap:12px;justify-items:center;padding-top:20px;border-top:1px solid var(--line);color:var(--muted)}
-.foot-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 20px;font-size:.875rem}
-.foot-links a{display:inline-block;padding:12px 4px;margin:-12px -4px}   /* a 44 px tap target without moving the text */
+.foot-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;font-size:.875rem}
+.foot-links a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:8px 4px;box-sizing:border-box}   /* 44x44 px tap target with non-overlapping wrapped rows */
 .foot-beta{font-size:.8125rem;line-height:1.5;text-wrap:pretty}
 .foot-beta .betatag{vertical-align:1px}
 /* #198 item 4: the footer is as wide as the page's content (1288 px, base .foot above), the Wizards small print last and
