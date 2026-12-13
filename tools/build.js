@@ -289,7 +289,7 @@ const HERO_PRELOAD = '<link rel="preload" as="image" href="/media/crit-attack.we
 fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title: TX('common.pages.shareTitle'), url: '/', canonical: true })
   + '<link rel="alternate" type="text/markdown" href="/index.md">'   // the plain-text version (#650)
   + HERO_PRELOAD
-  + '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/landing.css">\n<body class="front">\n'   // landing.css: the front page's own (#533); body.front on first paint avoids CLS
+  + '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/landing.css">\n'   // landing.css: the front page's own (#533)
   + TOPBAR('<a class="btn login toplogin" href="#signin" data-go="signin">{{home.top.logIn}} <span aria-hidden="true">→</span></a>')
   + R('src/landing.html').replace('<!--WORDMARK-->', WORDMARK('wm-stack')) + '\n<p id="msg" class="msg" role="status"></p><main id="main"></main>\n'
   + SITE_FOOT + faqData() + appLd(true)   // FAQPage first: tools/test/home-dice.js reads the first block

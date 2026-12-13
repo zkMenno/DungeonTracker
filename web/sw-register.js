@@ -28,7 +28,7 @@
   // On the home page (/), hide #landing before first paint when signed in (or heading straight to sign-in), so
   // signed-out visitors paint the front page immediately with zero CLS while signed-in players never see it flash.
   if (location.pathname === '/') {
-    const h = location.hash, next = new URLSearchParams(location.search).has('next');
+    const h = location.hash, next = new URLSearchParams(location.search).get('next');
     const hasAuth = (() => { try {
       const a = JSON.parse(get('pocketbase_auth') || 'null'), tok = a && a.token;
       if (!tok) return false;
