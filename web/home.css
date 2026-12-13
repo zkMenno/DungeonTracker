@@ -41,7 +41,7 @@ a:hover{color:var(--brass)}
 .bubble,[role=tooltip],.small,.muted{text-wrap:balance}   /* no lonely last words (Menno's rule): short notes balanced */
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px;max-width:1320px;box-sizing:border-box;margin:0 auto;position:relative;z-index:2}
 .top h1{font-family:var(--f-display,var(--f-body));font-size:1.875rem;margin:0}
-#who{font-size:.875rem;color:var(--muted);text-align:right;position:relative}
+#who{font-size:.875rem;color:var(--muted);text-align:right;position:relative;display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0}
 #who a{color:var(--ink);font-weight:700}
 main{max-width:1320px;box-sizing:border-box;margin:0 auto;padding:0 16px 64px;display:grid;gap:12px}
 /* every page (.top, main, .landing, .foot) shares the sheet's width (.wrap in src/app.css: 1320 px outer / 1288 px
@@ -178,15 +178,20 @@ footer.foot a{white-space:nowrap}
 .btn.login:hover{border-color:var(--brass);color:var(--brass)}
 }
 /* header Log in: the same outlined button as the hero's (.btn.login), a size smaller */
-#who .btn.toplogin{font-size:1rem;padding:8px 16px;border-radius:999px;font-weight:700;color:var(--ink);border-color:color-mix(in srgb,var(--ink) 35%,transparent);background:var(--raised)}
+#who .btn.toplogin{flex:none;font-size:1rem;padding:8px 16px;border-radius:999px;font-weight:700;color:var(--ink);border-color:color-mix(in srgb,var(--ink) 35%,transparent);background:var(--raised)}
+#who .btn.topback{font-size:.875rem;padding:8px 12px;border-radius:999px;font-weight:700;max-width:210px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;line-height:1.6}
 @media (hover:hover) and (pointer:fine){
 #who .btn.toplogin:hover{border-color:var(--brass);color:var(--brass)}
 }
 @media (max-width:520px){
 #who .btn.toplogin{font-size:.875rem;padding:8px 12px}
+.topnav:has(.topback){flex-wrap:wrap;row-gap:8px}
+.topnav:has(.topback) #who{flex:0 0 100%}
+#who .btn.topback{max-width:calc(100% - 110px)}
 }
-/* the header's one button (Roll in, ‹ Back, ☰) is a 44 px target, and "Roll in →" never breaks over two lines */
-#who .btn.toplogin,#who .tmbtn{min-height:44px;min-width:44px;box-sizing:border-box;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+/* the header's buttons (Roll in, Back to @name, ☰) are 44 px targets, and never break over two lines */
+#who .btn.toplogin,#who .btn.topback,#who .tmbtn{min-height:44px;min-width:44px;box-sizing:border-box;white-space:nowrap}
+#who .btn.toplogin,#who .tmbtn{display:inline-flex;align-items:center;justify-content:center;gap:4px}
 /* 320 px phones: a smaller name and no BETA pill (the footer still says it), so the header fits without sideways
    scrolling (it made the front page 339 px wide) */
 @media (max-width:360px){
@@ -719,8 +724,10 @@ body > #msg.bad::before{top:9px}
 .oauthbtn{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 16px}
 .oauthbtn .oico,.seclink .oico{display:inline-flex;width:20px;height:20px;flex:none} .oauthbtn .oico svg,.seclink .oico svg{width:100%;height:100%;display:block}
 .oico{width:22px;text-align:center;font-weight:800}
-.authfoot{margin-top:24px;padding-top:24px;border-top:1px solid var(--line)}
+.authfoot{margin-top:24px;padding-top:24px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .authfoot .btn{text-decoration:none;display:inline-flex}
+.authfoot .backacct{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}
+.authoff{margin:8px 0 0;width:100%}
 /* even buttons */
 .auth .btn{font-size:1rem}
 @media (max-width:520px){
@@ -1084,9 +1091,16 @@ body > header.top{z-index:3}   /* the open menu lies over the page (main is z-in
 .tmlink{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;text-align:left;padding:12px 12px;border-radius:12px;border:1px solid var(--line);
   background:var(--raised);color:var(--ink);font:inherit;cursor:pointer;transition:border-color var(--t-fade) var(--ease),background-color var(--t-fade) var(--ease)}
 @media (hover:hover) and (pointer:fine){
-.tmlink:hover{border-color:var(--sea)}
+.tmlink:not([disabled]):hover{border-color:var(--sea)}
 }
 .tmlink:focus-visible,.tmmode button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.tmlink[disabled]{opacity:.55;cursor:not-allowed}
+.tmswitch summary{list-style:none}
+.tmswitch summary::-webkit-details-marker{display:none}
+.tmswitch summary .xchev{margin-left:auto;flex:none}
+.tmswitch[open] summary .xchev{transform:rotate(-135deg) translate(-2px,-2px)}
+.tmswlist{display:grid;gap:6px;margin-top:6px;padding-left:10px}
+.tmacctname{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ── Sign-in: the password part (Roll in / new password toggle, the error box) ─────────────────────────── */
 .pwseg{display:flex;gap:4px;margin:0 0 4px}
 .pwseg button{flex:1;text-wrap:balance;padding:8px 12px;min-height:44px;transition:transform var(--t-press) var(--ease-out);border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;font-size:1rem;cursor:pointer}

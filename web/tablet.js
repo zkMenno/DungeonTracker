@@ -59,6 +59,7 @@
     const i = $('#tbcode'); if (i) { i.focus(); i.select(); }
   }
   function inside(r){
+    if (window.knownAccounts) window.knownAccounts.forget();   // shared board tablet: forget any remembered player sign-ins (#876)
     pb.authStore.save(r.token, Object.assign({ collectionName: 'board_guests' }, r.record || {}, { table: r.table, kind: r.kind || '' }));
     location.replace('/board/' + encodeURIComponent(r.table));
   }

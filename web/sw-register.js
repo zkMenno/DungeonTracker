@@ -383,15 +383,81 @@ window.loginCheck = (pb, opts) => {
   const playerPage = () => { const p = location.pathname;
     return p === '/' || p === '/dm' || /^\/(?:[a-z0-9_-]{3,20}\/)?\d{4,12}\/?$/.test(p)
       || /^\/board(?:\/|$)/.test(p); };   // a map board shows the DM's controls and the table's board (#316, review J6)
-  // another tab changed the login: an account signed out, or another one in (a token refresh keeps the same id)
+  // Remembered other accounts on this device (#876, A5: up to 2 others = 3 per device, D2; users only, never board_guests).
+  // Kept outside isData so wipeLocal during a switch doesn't clear them; Leave the table, forcedOut, account delete
+  // and /tablet guest sign-in call forget().
+  const ACCOUNTS = 'dt-accounts', SWITCHING = 'dt-switching', ACCOUNTS_MAX = 2;
+  const isUserRec = r => !!(r && typeof r === 'object' && r.id && r.collectionName === 'users');
+  const tokenAlive = tok => {
+    try {
+      const p = String(tok || '').split('.')[1]; if (!p) return false;
+      const b = p.replace(/-/g, '+').replace(/_/g, '/');
+      const j = JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4)));
+      return typeof j.exp === 'number' && j.exp * 1000 > Date.now();
+    } catch (_) { return false; }
+  };
+  const readAccounts = () => {
+    const raw = getJ(ACCOUNTS), out = [], seen = new Set();
+    if (!Array.isArray(raw)) return out;
+    for (const x of raw) {
+      if (!x || typeof x.token !== 'string' || !x.token || !isUserRec(x.record) || seen.has(x.record.id)) continue;
+      seen.add(x.record.id); out.push({ token: x.token, record: x.record });
+      if (out.length >= ACCOUNTS_MAX) break;
+    }
+    return out;
+  };
+  const writeAccounts = list => {
+    try {
+      if (!list.length) localStorage.removeItem(ACCOUNTS);
+      else localStorage.setItem(ACCOUNTS, JSON.stringify(list.slice(0, ACCOUNTS_MAX)));
+    } catch (_) {}
+  };
+  window.knownAccounts = {
+    get: excludeId => readAccounts().filter(x => !excludeId || x.record.id !== excludeId),
+    put(token, record) {
+      if (typeof token !== 'string' || !token || !isUserRec(record)) return;
+      writeAccounts([{ token, record }].concat(readAccounts().filter(x => x.record.id !== record.id)).slice(0, ACCOUNTS_MAX));
+    },
+    drop(id) { if (!id) return; writeAccounts(readAccounts().filter(x => x.record.id !== id)); },
+    forget() { try { localStorage.removeItem(ACCOUNTS); } catch (_) {} },
+    alive: tokenAlive,
+    switching() { try { localStorage.setItem(SWITCHING, String(Date.now())); } catch (_) {} },
+  };
+  // One guard for every page (#876): once another tab signals a switch (dt-switching) or changes pocketbase_auth to
+  // another account, this tab stops writing to localStorage and stops sending /api/ requests before navigating to /,
+  // so no page's timer or pagehide handler can write the old account's keys or send a request with the new account's token.
+  let frozen = false;
+  const freezeTab = () => {
+    if (frozen) return;
+    frozen = true;
+    try {
+      const proto = Storage.prototype, origSet = proto.setItem, origRem = proto.removeItem, origClr = proto.clear;
+      proto.setItem = function (k, v) { if (this === localStorage) return; return origSet.call(this, k, v); };
+      proto.removeItem = function (k) { if (this === localStorage) return; return origRem.call(this, k); };
+      proto.clear = function () { if (this === localStorage) return; return origClr.call(this); };
+    } catch (_) {}
+    try {
+      const origFetch = window.fetch;
+      if (typeof origFetch === 'function') window.fetch = function (input, init) {
+        const u = typeof input === 'string' ? input : (input && input.url) || '';
+        if (/^\/api\/|\/api\//.test(u)) return Promise.reject(Object.assign(new Error('Account switched'), { name: 'AbortError' }));
+        return origFetch.call(this, input, init);
+      };
+    } catch (_) {}
+  };
+  // another tab started a switch or changed the login: an account signed out, or another one in (a token refresh keeps the same id)
   addEventListener('storage', e => {
+    if (e.key === SWITCHING && e.newValue) {
+      if (playerPage()) { freezeTab(); location.replace('/'); }
+      return;
+    }
     if (e.key !== 'pocketbase_auth' && e.key !== null) return;
     const was = e.key === null ? 'cleared' : authId(e.oldValue), now = e.key === null ? null : authId(e.newValue);
     // only pages that show a player's data (home, a sheet, the DM screen, a map board): Help, Privacy & terms and Site admin stay,
     // so a staff member's half-filled form isn't lost when a player tab signs out (#86)
-    if (was && now !== was && playerPage()) location.replace('/');
+    if (was && now !== was && playerPage()) { freezeTab(); location.replace('/'); }
   });
-  window.forcedOut = pb => { try { pb.authStore.clear(); } catch (_) {} window.wipeLocal(true); };
+  window.forcedOut = pb => { try { pb.authStore.clear(); } catch (_) {} window.knownAccounts.forget(); window.wipeLocal(true); };
   // is the data on this device another account's? (the rule described above; the list goes when it can't tell)
   const otherAccount = me => {
     let was = null; try { was = localStorage.getItem(MARK); } catch (_) {}
