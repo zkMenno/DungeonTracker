@@ -81,7 +81,8 @@ const B = watch.B;
   const undo = await api('POST', '/api/collections/board_scenes/records', { dm: uid, kind: 'undo', table: table.id, name: 'Export undo copy', data: { v: 1 } });
   const sticker = await form('board_stickers', { dm: uid, name: 'Export sticker' }, [['file', png, 'image/png', 's.png']]);
   const handout = await form('board_handouts', { table: table.id, dm: uid, kind: 'image', title: 'Export handout', w: 10, h: 10 }, [['file', jpgBuf, 'image/jpeg', 'h.jpg']]);
-  const bmap = await form('board_maps', { board: board.id, w: 100, h: 100, x: 0, y: 0, scale: 1, order: 0, by: uid }, [['file', jpgBuf, 'image/jpeg', 'b.jpg']]);   // by: its uploader, as every upload sets it (#771 picks maps by it)
+  const mapWalls = [{ i: 'w1', a: [10, 10, 90, 10], k: 'w' }], mapLights = [{ i: 'l1', x: 50, y: 50, b: 6, d: 12 }];
+  const bmap = await form('board_maps', { board: board.id, w: 100, h: 100, x: 0, y: 0, scale: 1, order: 0, by: uid, walls: mapWalls, lights: mapLights }, [['file', jpgBuf, 'image/jpeg', 'b.jpg']]);   // by: its uploader, as every upload sets it (#771 picks maps by it)
   const cpic = await form('table_pics', { table: table.id, by: uid, bytes: 100 }, [['file', jpgBuf, 'image/jpeg', 'c.jpg']]);   // the campaign picture (#536)
   const npc = await form('npcs', { owner: uid, name: 'Export NPC', notes: 'Export NPC notes', bytes: 100 }, [['pic', png, 'image/png', 'n.png']]);   // an NPC with its picture (#693)
   const otherJournal = await api('POST', '/api/collections/dm_journal/records', { table: table.id, dm: other.id, text: 'Someone else’s journal' });
@@ -93,8 +94,8 @@ const B = watch.B;
   // goes in the co-DM's file, not this one
   const ipic = await form('item_pics', { table: table.id, item: 'd714001', by: uid, bytes: 100 }, [['file', jpgBuf, 'image/jpeg', 'i.jpg'], ['small', jpgBuf.subarray(0, 100000), 'image/jpeg', 'is.jpg']]);
   const otherIpic = await form('item_pics', { table: table.id, item: 'd714002', by: other.id, bytes: 100 }, [['file', jpgBuf, 'image/jpeg', 'o.jpg']]);
-  // and a map the co-DM put on this account's board (#771): it goes in the co-DM's file, not this one
-  const otherMap = await form('board_maps', { board: board.id, w: 100, h: 100, x: 0, y: 0, scale: 1, order: 1, by: other.id }, [['file', jpgBuf, 'image/jpeg', 'om.jpg']]);
+  // and a map the co-DM put on this account's board (#771): it goes in the co-DM's file, not this one (walls/lights only while still DM or seated co-DM, #847)
+  const otherMap = await form('board_maps', { board: board.id, w: 100, h: 100, x: 0, y: 0, scale: 1, order: 1, by: other.id, walls: mapWalls, lights: mapLights }, [['file', jpgBuf, 'image/jpeg', 'om.jpg']]);
   ok('set-up: the DM\'s journal, scene, undo copy, sticker, handout, board map and card; the other account seated', [board, journal, scene, undo, sticker, handout, bmap, otherMap, cpic, npc, otherJournal, ipic, otherIpic, bcard, otherChar, otherSeat].every(x => x._status === 200),
     [board, journal, scene, undo, sticker, handout, bmap, otherMap, cpic, npc, otherJournal, ipic, otherIpic, bcard, otherChar, otherSeat].map(x => x._status + ' ' + (x.message || '')));
   // Download my data.
@@ -152,6 +153,22 @@ const B = watch.B;
   const codm = await api('PATCH', '/api/collections/tables/records/' + table.id, { codm: other.id });
   const codmData = await (await fetch(B + '/api/account/dm-data', { headers: { Authorization: otherTok } })).json();
   ok('…nor does the table\'s co-DM', codm._status === 200 && codm.codm === other.id && Array.isArray(codmData.cards) && !codmData.cards.length && !JSON.stringify(codmData).includes('mimic'), [codm._status, codmData.cards]);
+  // walls and lights stay with the table's DM (#847, Menno 11 Dec): present for DM and seated co-DM, absent for a
+  // regular player or a co-DM who left the table — even for maps they uploaded themselves
+  {
+    const dmMap = (data.boardMaps || []).find(m => m.id === bmap.id) || {};
+    const asPlayer = (otherData.maps || []).find(m => m.id === otherMap.id) || {};
+    const asCodm = (codmData.maps || []).find(m => m.id === otherMap.id) || {};
+    const left = await api('DELETE', '/api/collections/memberships/records/' + otherSeat.id);
+    const leftData = await (await fetch(B + '/api/account/dm-data', { headers: { Authorization: otherTok } })).json();
+    const asLeft = (leftData.maps || []).find(m => m.id === otherMap.id) || {};
+    ok('walls and lights stay with the DM: present for DM and seated co-DM, absent once a co-DM leaves (#847)',
+      Array.isArray(dmMap.walls) && dmMap.walls.length === 1 && Array.isArray(dmMap.lights) && dmMap.lights.length === 1
+      && !('walls' in asPlayer) && !('lights' in asPlayer)
+      && Array.isArray(asCodm.walls) && asCodm.walls.length === 1 && Array.isArray(asCodm.lights) && asCodm.lights.length === 1
+      && left._status === 204 && asLeft.id === otherMap.id && !('walls' in asLeft) && !('lights' in asLeft),
+      { dm: [!!dmMap.walls, !!dmMap.lights], player: ['walls' in asPlayer, 'lights' in asPlayer], codm: [!!asCodm.walls, !!asCodm.lights], left: [left._status, asLeft.id, 'walls' in asLeft, 'lights' in asLeft] });
+  }
   // …and the same for a scene's picture and a sticker, the two kinds that check ownership by their own dm field
   const st = async (u, tok) => (await fetch(B + u, { headers: { Authorization: tok } })).status;
   const sceneU = '/api/account/files/board_scenes/' + scene.id + '/' + [].concat(scene.maps || [])[0], stickU = '/api/account/files/board_stickers/' + sticker.id + '/' + (sticker.file || '');
