@@ -72,7 +72,7 @@ const ss = { get: k => { try { return sessionStorage.getItem(k); } catch (_) { r
 // Shows the front page (#landing) and the top bar's button. The front page always wears the pirate look (Skin.front).
 function showLanding() {
   window.pageTitle();
-  const l = $('#landing'); l.hidden = false; $('#main').innerHTML = '';
+  const l = $('#landing'); l.hidden = false; document.documentElement.classList.remove('home-app'); $('#main').innerHTML = '';
   const back = !pb.authStore.isValid && window.knownAccounts && window.knownAccounts.get()[0];
   const off = navigator.onLine === false;
   // signed in: the front page is still there to look at (logo or /#front); the button leads back to your characters
@@ -133,7 +133,7 @@ function otpTimers(){
 async function renderLogin(mode) {
   // signed out, the sign-in card wears the front page's (pirate) look like the landing page; your own look comes
   // back once you're in (header() switches it)
-  $('#landing').hidden = true; document.body.classList.remove('front', 'signedin'); window.Skin && window.Skin.front(true); $('#who').innerHTML = '';
+  $('#landing').hidden = true; document.documentElement.classList.remove('home-app'); document.body.classList.remove('front', 'signedin'); window.Skin && window.Skin.front(true); $('#who').innerHTML = '';
   window.pageTitle('{{plain:home.login.signIn}}');
   if (location.hash !== '#signin') history.replaceState(null, '', '/' + location.search + '#signin');   // keeps ?next= (a sheet link opened signed out)
   // the providers come once; a failed fetch (offline, a restart) isn't kept as "none": this card draws without them and
@@ -316,7 +316,7 @@ async function signedIn() {
 function header() {
   const me = pb.authStore.record;
   window.pageTitle(me.username ? '{{plain:home.top.accountPage name='+window.possessive(me.username) + '}}' : '{{plain:home.top.yourAccountPage}}');
-  $('#landing').hidden = true; document.body.classList.remove('front'); document.body.classList.add('signedin'); window.Skin && window.Skin.front(true);   // .signedin: sheet-wide (home.css)
+  $('#landing').hidden = true; document.documentElement.classList.remove('home-app'); document.body.classList.remove('front'); document.body.classList.add('signedin'); window.Skin && window.Skin.front(true);   // .signedin: sheet-wide (home.css)
   const brand = document.querySelector('.top .brand'); if (brand) brand.setAttribute('href', '/#front');   // the logo shows the front page
   topMenu(me);
 }

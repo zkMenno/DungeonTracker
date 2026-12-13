@@ -283,13 +283,17 @@ function appLd(site) {
 }
 // Home: the public front page (src/landing.html, signed out) and the app's own screens (#main, drawn by web/index.js),
 // with the questions as structured data (faqData).
+const HERO_PRELOAD = '<link rel="preload" as="image" href="/media/crit-attack.webp" fetchpriority="high">'
+  + ['/fonts/alegreya-sc-700-latin.woff2', '/fonts/alegreya-400-latin.woff2', '/fonts/alegreya-700-latin.woff2', '/fonts/wordmark-italic-500.woff2']
+      .map(f => '<link rel="preload" as="font" type="font/woff2" href="' + f + '" crossorigin>').join('');
 fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title: TX('common.pages.shareTitle'), url: '/', canonical: true })
   + '<link rel="alternate" type="text/markdown" href="/index.md">'   // the plain-text version (#650)
-  + '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/landing.css">\n'   // landing.css: the front page's own (#533)
-  + TOPBAR('')
+  + HERO_PRELOAD
+  + '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/landing.css">\n<body class="front">\n'   // landing.css: the front page's own (#533); body.front on first paint avoids CLS
+  + TOPBAR('<a class="btn login toplogin" href="#signin" data-go="signin">{{home.top.logIn}} <span aria-hidden="true">→</span></a>')
   + R('src/landing.html').replace('<!--WORDMARK-->', WORDMARK('wm-stack')) + '\n<p id="msg" class="msg" role="status"></p><main id="main"></main>\n'
   + SITE_FOOT + faqData() + appLd(true)   // FAQPage first: tools/test/home-dice.js reads the first block
-  + '<script src="/pocketbase.umd.js"></script>\n<script src="/index.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'index.html (src/landing.html, tools/build.js)'));
+  + '<script src="/pocketbase.umd.js" defer></script>\n<script src="/index.js" defer></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'index.html (src/landing.html, tools/build.js)'));
 // ── Web app: front-page dice ───────────────────────────────────────────────────────────────────────────────
 // Front page dice (web/home-anim.js) and the DM screen's dice (web/dm-3d.js): the sheet's own 3D dice
 // (src/engine/06-3d-dice.js) with the theme's dice sets, each in one closure so its names don't meet the page's. three.js
@@ -590,10 +594,16 @@ function stamp(W) {
   // home-anim.js runs on every page, so it gets only the two files it loads (the front page's dice tray, #533)
   { const src = fs.readFileSync(path.join(W, 'home-anim.js'), 'utf8'); if (!MARK.test(src)) throw new Error('home-anim.js: the ASSET_V marker is missing');
     fs.writeFileSync(path.join(W, 'home-anim.js'), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify({ '/three.min.js': map['/three.min.js'], '/home-dice.js': map['/home-dice.js'] }))); }
-  // 2. the pages' tags (a file that isn't there stops the build)
+  // 2. fonts and media in CSS (before HTML hashes the CSS files), then the pages' tags (a missing file stops the build)
+  const ASSET = /(["'(\s,])\/((?:fonts\/[^"'?#\s,)]+\.woff2|media\/[^"'?#\s,)]+\.(?:webp|webm|mp4|jpg|png|vtt)))(?:\?v=[^"'?#\s,)]*)?/g;
+  const stampAssets = s => s.replace(ASSET, (m, pre, rel) => pre + '/' + rel + '?v=' + hashOf(rel));
+  for (const css of ['fonts/fonts.css', 'home.css', 'landing.css']) { const f = path.join(W, css);
+    if (fs.existsSync(f)) fs.writeFileSync(f, stampAssets(fs.readFileSync(f, 'utf8'))); }
   const TAG = /(<(?:script|link)\b[^>]*?\b(?:src|href)=")\/([^"?#]+\.(?:js|css))(?:\?v=[0-9a-f]*)?"/g;
   for (const page of ['index.html', 'sheet.html', 'legal.html', 'help.html', 'support.html', 'faq.html', 'try.html', '404.html', 'signed-in.html', 'dm.html', 'admin.html', 'board.html', 'map.html', 'tablet.html']) { const f = path.join(W, page);
-    fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(TAG, (m, a, rel) => a + '/' + rel + '?v=' + hashOf(rel) + '"')); }
+    let html = fs.readFileSync(f, 'utf8');
+    if (page === 'index.html') html = stampAssets(html);
+    fs.writeFileSync(f, html.replace(TAG, (m, a, rel) => a + '/' + rel + '?v=' + hashOf(rel) + '"')); }
   // 3. the service worker's file list, after checking the shell is complete: each page's tags are in its groups
   const shell = f => (SHELL.find(([, re]) => re.test(f)) || [0])[0];
   for (const [, re] of SHELL) if (!files.some(f => re.test(f))) throw new Error('sw: no file matches ' + re + ' (SHELL in tools/build.js)');
