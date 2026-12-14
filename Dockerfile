@@ -44,13 +44,12 @@ FROM scratch AS pb-bin
 COPY --from=pb /pocketbase /pocketbase
 
 # 2. the web app (engine + packs + pages) and the server hooks, with their texts (src/text/*.json, tools/text.js)
-#    filled in: the build writes dist/web and dist/pb_hooks. npm ci first: the build minifies the web app's
-#    JavaScript with esbuild (a devDependency; --ignore-scripts: nothing here needs an install script, esbuild's
-#    binary comes as its platform package)
+#    filled in: the build writes dist/web and dist/pb_hooks. npm ci --omit=dev installs only esbuild (the build minifier,
+#    kept in dependencies; --ignore-scripts: nothing here needs an install script, esbuild's binary comes as its platform package)
 FROM ${REG}node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS web
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --ignore-scripts --no-audit --no-fund
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY src ./src
 COPY packs ./packs
 COPY data ./data
@@ -64,19 +63,18 @@ RUN node tools/build.js
 FROM ${REG}alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 # HTTPS root certificates from the Go image (no package downloads needed at this stage)
 COPY --from=pb /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
-RUN adduser -D -u 10001 pb
+RUN adduser -D -u 10001 pb && mkdir -p /pb/pb_data && chown pb:pb /pb /pb/pb_data
 WORKDIR /pb
-COPY --from=pb /pocketbase /pb/pocketbase
-COPY server/pb_migrations /pb/pb_migrations
-COPY --from=web /app/dist/pb_hooks /pb/pb_hooks
-COPY --from=web /app/dist/web /pb/pb_public
-RUN mkdir -p /pb/pb_data && chown -R pb:pb /pb
+COPY --chown=pb:pb --from=pb /pocketbase /pb/pocketbase
+COPY --chown=pb:pb server/pb_migrations /pb/pb_migrations
+COPY --chown=pb:pb --from=web /app/dist/pb_hooks /pb/pb_hooks
+COPY --chown=pb:pb --from=web /app/dist/web /pb/pb_public
 # GIT_SHA: the commit this image is built from (CI passes it), served as /version so a deploy can wait for the new build
 # to answer rather than any build (#91). No file extension: the server sends it with no-cache. Local builds: "dev".
-# Its own step after the chown, so only this tiny layer changes from one commit to the next.
+# Its own step after the COPYs, so only this tiny layer changes from one commit to the next.
+USER pb
 ARG GIT_SHA=dev
 RUN printf '%s\n' "$GIT_SHA" > /pb/pb_public/version
-USER pb
 EXPOSE 3000
 VOLUME /pb/pb_data
 HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:3000/health || exit 1

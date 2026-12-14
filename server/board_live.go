@@ -26,7 +26,9 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"io"
 	"math"
 	"net/http"
 	"regexp"
@@ -222,22 +224,38 @@ type livePostBody struct {
 
 func liveErr(status int, msg string) error { return apis.NewApiError(status, msg, nil) }
 
-func livePost(e *core.RequestEvent) error {
+// decodeLivePost reads and decodes a /api/board/live JSON body once (capped at liveBody bytes)
+// and rewinds the request body so downstream liveAccess (e.RequestInfo) can still inspect it.
+func decodeLivePost(e *core.RequestEvent) (livePostBody, error) {
 	if e.Request.ContentLength > liveBody {
-		return liveErr(http.StatusRequestEntityTooLarge, "That drawing is too big.")
+		return livePostBody{}, liveErr(http.StatusRequestEntityTooLarge, "That drawing is too big.")
 	}
-	// the body as PocketBase read it (the JS gate in front reads it first, server/js_gate.go)
-	info, err := e.RequestInfo()
+	if e.Request.Body == nil {
+		return livePostBody{}, apis.NewBadRequestError("board live: bad body", nil)
+	}
+	raw, err := io.ReadAll(io.LimitReader(e.Request.Body, liveBody+1))
 	if err != nil {
-		return apis.NewBadRequestError("board live: bad body", nil)
+		return livePostBody{}, apis.NewBadRequestError("board live: bad body", nil)
 	}
-	raw, _ := json.Marshal(info.Body)
-	var b livePostBody
 	if len(raw) > liveBody {
-		return liveErr(http.StatusRequestEntityTooLarge, "That drawing is too big.")
+		return livePostBody{}, liveErr(http.StatusRequestEntityTooLarge, "That drawing is too big.")
 	}
+	if rr, ok := e.Request.Body.(router.Rereader); ok {
+		rr.Reread()
+	} else {
+		e.Request.Body = io.NopCloser(bytes.NewReader(raw))
+	}
+	var b livePostBody
 	if json.Unmarshal(raw, &b) != nil {
-		return apis.NewBadRequestError("board live: bad body", nil)
+		return livePostBody{}, apis.NewBadRequestError("board live: bad body", nil)
+	}
+	return b, nil
+}
+
+func livePost(e *core.RequestEvent) error {
+	b, err := decodeLivePost(e)
+	if err != nil {
+		return err
 	}
 	w, err := liveAccess(e, b.Table)
 	if err != nil {

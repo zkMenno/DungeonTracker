@@ -93,18 +93,32 @@ function bindDragList(root, name, rowSel, keyOf, done, opts){
 // (tooltips have no strips: their scrollbar is enough, Menno 25 Nov)
 const HINT_SEL = '#jumpmenu,.ilist,.idet,.mbox.lootbox,.syncwin,.snlist,.mbox .chlist,.owncard';
 const HINT_RO = window.ResizeObserver ? new ResizeObserver(es => es.forEach(e => { const b = e.target.closest('.shint'); if (b && b._hint) b._hint(); })) : null;
+const HINT_OBS = new WeakSet();
 function hintScroll(el){
   if (!el._hint) {
     el._hint = () => { const over = el.scrollHeight - el.clientHeight > 4;
       el.classList.toggle('shmore', over && el.scrollHeight - el.scrollTop - el.clientHeight > 10); el.classList.toggle('shup', over && el.scrollTop > 10); };
     el.classList.add('shint'); el.addEventListener('scroll', el._hint, {passive:true});
   }
-  if (HINT_RO) { HINT_RO.observe(el); [...el.children].forEach(c => HINT_RO.observe(c)); }
+  if (HINT_RO) {
+    if (!HINT_OBS.has(el)) { HINT_OBS.add(el); HINT_RO.observe(el); }
+    for (let i = 0; i < el.children.length; i++) {
+      const c = el.children[i];
+      if (!HINT_OBS.has(c)) { HINT_OBS.add(c); HINT_RO.observe(c); }
+    }
+  }
   el._hint();
 }
 let hintFrame = 0;
 const hintAll = () => { hintFrame = 0; document.querySelectorAll(HINT_SEL).forEach(hintScroll); };
-if (window.MutationObserver) new MutationObserver(() => { if (!hintFrame) hintFrame = requestAnimationFrame(hintAll); }).observe(document.documentElement, { childList: true, subtree: true });
+if (window.MutationObserver) new MutationObserver(ms => {
+  if (hintFrame) return;
+  for (let i = 0; i < ms.length; i++) {
+    const a = ms[i].addedNodes, r = ms[i].removedNodes;
+    for (let j = 0; j < a.length; j++) if (a[j].nodeType === 1) { hintFrame = requestAnimationFrame(hintAll); return; }
+    for (let j = 0; j < r.length; j++) if (r[j].nodeType === 1) { hintFrame = requestAnimationFrame(hintAll); return; }
+  }
+}).observe(document.documentElement, { childList: true, subtree: true });
 // Drawers that don't fit get a "scroll for more" strip until you reach the bottom (and a top one once scrolled).
 // Binds its scroll and resize listeners once per box. On phones it also fits the box to the screen first (fitBox).
 // The check waits until the box stands still (#51, Menno 11 Nov: the HP, Armour, Speed and Initiative windows showed a

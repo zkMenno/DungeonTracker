@@ -21,13 +21,14 @@
   const store = { get: k => { try { return localStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
 
   // ── Reveal on scroll ─────────────────────────────────────────────────────────────────────────────────────
-  if (!still && 'IntersectionObserver' in window) {
+  const reveals = document.querySelectorAll('.reveal');
+  if (!still && 'IntersectionObserver' in window && reveals.length) {
     document.documentElement.classList.add('anim');
     document.querySelectorAll('.features .reveal, .steps .reveal').forEach(el => el.style.setProperty('--i', [...el.parentNode.children].indexOf(el)));   // stagger
     // show one element (.in) and stop watching it
     const show = el => { el.classList.add('in'); io.unobserve(el); };
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) show(e.target); }), { rootMargin: '0px 0px -8% 0px' });
-    document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+    reveals.forEach(el => io.observe(el));
     // a jump to the bottom or a fast fling skips straight over some: anything already above the screen shows too
     let queued = false;
     addEventListener('scroll', () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false;
@@ -97,10 +98,11 @@
   // A die that comes to rest goes back to tumbling where it stopped.
   {
     const layer = document.querySelector('.bgdice'), dice = layer ? [...layer.querySelectorAll('.bd')] : [];
+    if (layer && dice.length) {
     // presses on these never pick up a die (things you can use or read)
     const busy = 'a,button,input,textarea,select,label,summary,video,.sw,#tray,.phone,.clip,.card,.features li,.steps > li,.dicebox,.quicklink,.pc,.msg,.faqlist details,.finalcta,.mapban,.dmcards li,.faqpic,.lostcard';
     // The die under point (x, y), topmost first, with at least a 44 px target; null if the press target t is busy.
-    const hit = (x, y, t) => { if (!t || (t.closest && t.closest(busy))) return null;
+    const hit = (x, y, t) => { if (!t || !dice.length || !layer.clientWidth || (t.closest && t.closest(busy))) return null;
       for (let i = dice.length - 1; i >= 0; i--) { const r = dice[i].getBoundingClientRect(), pad = Math.max(0, 22 - r.width / 2); if (!r.width) continue;   // another theme's symbol (hidden)
         if (x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad) return dice[i]; } return null; };
     const live = new Map();   // die → { x, y (top-left px in the layer), a (deg), vx, vy (px per frame), va, w, h, m, held }
@@ -197,6 +199,7 @@
       s.va = s.vx * 1.6; run();
     };
     addEventListener('pointerup', drop); addEventListener('pointercancel', drop); addEventListener('blur', drop);
+    }
   }
 
   // ── Try a sample character: the picker dialog ────────────────────────────────────────────────────────────

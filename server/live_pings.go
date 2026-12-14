@@ -140,10 +140,10 @@ func pingTopic(r *core.Record) string {
 
 // subscribers: the clients subscribed to topic, with every name each subscribed by (with or without ?options=, #393),
 // that may get it (may decides; auth is nil for a client not signed in). One loop for the notes pings and the board's
-// live drawing (board_live.go, #532). Every other client costs one map lookup.
-func subscribers(app core.App, topic string, may func(c subscriptions.Client, auth *core.Record) bool) []pingTarget {
+// live drawing (board_live.go, #532). Looks up only the clients indexed on topic (rtTopicClients, realtime_guard.go).
+func subscribers(_ core.App, topic string, may func(c subscriptions.Client, auth *core.Record) bool) []pingTarget {
 	var out []pingTarget
-	for _, c := range app.SubscriptionsBroker().Clients() {
+	for _, c := range rtTopicClients(topic) {
 		names := subscribedAs(c, topic)
 		if c.IsDiscarded() || len(names) == 0 {
 			continue
