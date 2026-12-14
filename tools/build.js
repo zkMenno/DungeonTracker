@@ -504,11 +504,11 @@ function syncStatic(src, dst) {
   for (const e of fs.readdirSync(src, { withFileTypes: true })) {
     keep.add(e.name);
     const s = path.join(src, e.name), d = path.join(dst, e.name);
-    if (e.isDirectory()) { syncStatic(s, d); continue; }
+    if (e.isDirectory()) { try { if (!fs.statSync(d).isDirectory()) fs.rmSync(d, { force: true }); } catch (_) {} syncStatic(s, d); continue; }
     const ss = fs.statSync(s);
     let ds; try { ds = fs.statSync(d); } catch (_) {}
     // .css files are minified in place by minifyWeb, so always refresh them from source
-    if (!e.name.endsWith('.css') && ds && !ds.isDirectory() && (ds.ino === ss.ino || (ds.size === ss.size && Math.trunc(ds.mtimeMs) === Math.trunc(ss.mtimeMs)))) continue;
+    if (!e.name.endsWith('.css') && ds && !ds.isDirectory() && ((ds.dev === ss.dev && ds.ino === ss.ino) || (ds.size === ss.size && Math.trunc(ds.mtimeMs) === Math.trunc(ss.mtimeMs)))) continue;
     if (ds) fs.rmSync(d, { recursive: true, force: true });
     if (IMMUTABLE_BIN.test(e.name)) {
       try { fs.linkSync(s, d); continue; } catch (_) {}

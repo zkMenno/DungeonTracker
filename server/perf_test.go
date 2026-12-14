@@ -13,6 +13,7 @@ import (
 
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/hook"
 	"github.com/pocketbase/pocketbase/tools/router"
 	"github.com/pocketbase/pocketbase/tools/subscriptions"
 	"github.com/pocketbase/pocketbase/tools/types"
@@ -32,6 +33,9 @@ func BenchmarkSubscribers3000(b *testing.B) {
 		recs[i].Id = fmt.Sprintf("u%014d", i)
 	}
 
+	h := &hook.Hook[*core.RealtimeSubscribeRequestEvent]{}
+	h.BindFunc(guardSubscribe)
+
 	clients := make([]subscriptions.Client, total)
 	for i := 0; i < total; i++ {
 		c := subscriptions.NewDefaultClient()
@@ -49,12 +53,14 @@ func BenchmarkSubscribers3000(b *testing.B) {
 		e.RequestEvent = &core.RequestEvent{App: app, Auth: a}
 		e.Client = c
 		e.Subscriptions = []string{topic}
-		if err := guardSubscribe(e); err != nil {
+		if err := h.Trigger(e, func(ev *core.RealtimeSubscribeRequestEvent) error {
+			c.Set(apis.RealtimeClientAuthKey, a)
+			c.Unsubscribe()
+			c.Subscribe(ev.Subscriptions...)
+			return nil
+		}); err != nil {
 			b.Fatal(err)
 		}
-		c.Set(apis.RealtimeClientAuthKey, a)
-		c.Unsubscribe()
-		c.Subscribe(e.Subscriptions...)
 		clients[i] = c
 	}
 	b.Cleanup(func() {
@@ -231,18 +237,23 @@ func TestRealtimeTopicIndex(t *testing.T) {
 	const t1Opt = t1 + `?options={"query":{"c":"char00000000001"}}`
 	const t2 = "dt/notes/char00000000002"
 
+	h := &hook.Hook[*core.RealtimeSubscribeRequestEvent]{}
+	h.BindFunc(guardSubscribe)
+
 	sub := func(c subscriptions.Client, topics ...string) {
 		t.Helper()
 		e := new(core.RealtimeSubscribeRequestEvent)
 		e.RequestEvent = &core.RequestEvent{App: app, Auth: a}
 		e.Client = c
 		e.Subscriptions = topics
-		if err := guardSubscribe(e); err != nil {
+		if err := h.Trigger(e, func(ev *core.RealtimeSubscribeRequestEvent) error {
+			c.Set(apis.RealtimeClientAuthKey, a)
+			c.Unsubscribe()
+			c.Subscribe(ev.Subscriptions...)
+			return nil
+		}); err != nil {
 			t.Fatalf("guardSubscribe(%v): %v", topics, err)
 		}
-		c.Set(apis.RealtimeClientAuthKey, a)
-		c.Unsubscribe()
-		c.Subscribe(e.Subscriptions...)
 	}
 
 	c1, c2, c3 := subscriptions.NewDefaultClient(), subscriptions.NewDefaultClient(), subscriptions.NewDefaultClient()
@@ -290,6 +301,18 @@ func TestRealtimeTopicIndex(t *testing.T) {
 	if got := subscribers(app, t2, may); len(got) != 2 {
 		t.Fatalf("after c1 moved to t2: subscribers(t2) = %d, want 2", len(got))
 	}
+
+	// overlapping subscribe: even if an older subscribe resumes rtSetTopics after a newer one updated c1,
+	// reading c1.Subscriptions() under rtMu keeps rtTopics converged to c1's actual subscriptions (t1 + t2).
+	sub(c1, t1, t2)
+	rtSetTopics(c1) // simulates older subscribe goroutine finishing after newer c1.Subscribe(t1, t2)
+	if got := subscribers(app, t1, may); len(got) != 2 {
+		t.Fatalf("after overlapping rtSetTopics: subscribers(t1) = %d, want 2", len(got))
+	}
+	if got := subscribers(app, t2, may); len(got) != 2 {
+		t.Fatalf("after overlapping rtSetTopics: subscribers(t2) = %d, want 2", len(got))
+	}
+	sub(c1, t2)
 
 	// disconnecting c2 cleans t1 completely
 	c2.Discard()

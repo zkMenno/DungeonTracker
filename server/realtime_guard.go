@@ -108,19 +108,21 @@ func rtSignIn(a *core.Record, c subscriptions.Client) {
 	rtAcct[k][c] = struct{}{}
 }
 
-// rtSetTopics indexes c under each topicBase in subs (replacing its previous topics).
-func rtSetTopics(c subscriptions.Client, subs []string) {
+// rtSetTopics indexes c under each topicBase currently subscribed on c (replacing its previous topics).
+// Reading c.Subscriptions() under rtMu ensures overlapping subscribes always converge to PocketBase's actual state.
+func rtSetTopics(c subscriptions.Client) {
 	rtMu.Lock()
 	defer rtMu.Unlock()
 	if c.IsDiscarded() { // closed while its subscribe ran: rtLeave has already been
 		return
 	}
 	rtUnindexTopics(c)
+	subs := c.Subscriptions()
 	if len(subs) == 0 {
 		return
 	}
 	bases := make([]string, 0, len(subs))
-	for _, t := range subs {
+	for t := range subs {
 		b := topicBase(t)
 		set := rtTopics[b]
 		if set == nil {
@@ -306,7 +308,7 @@ func guardSubscribe(e *core.RealtimeSubscribeRequestEvent) error {
 		rtMu.Lock()
 		delete(rtAnon, e.Client)
 		rtMu.Unlock()
-		rtSetTopics(e.Client, e.Subscriptions)
+		rtSetTopics(e.Client)
 		return nil // the dashboard (/_/, behind the server's own password) may watch what it likes
 	}
 	if len(e.Subscriptions) > maxSubs {
@@ -364,7 +366,7 @@ func guardSubscribe(e *core.RealtimeSubscribeRequestEvent) error {
 	if e.Auth != nil {
 		rtSignIn(e.Auth, e.Client)
 	}
-	rtSetTopics(e.Client, e.Subscriptions)
+	rtSetTopics(e.Client)
 	return nil
 }
 
