@@ -24,7 +24,7 @@ const stops = f => sensitive([f]).length > 0;
 for (const f of ['server/pb_migrations/1733000000_add.js', 'server/pb_hooks/account.pb.js', 'server/js_gate.go', 'src/engine/21-sync.js',
   'src/engine/03-play-state.js', 'web/signed-in.js', 'src/text/legal.json', 'src/text/emails.labels.json', 'Dockerfile',
   '.github/workflows/deploy.yml', 'package-lock.json', '.githooks/gitleaks.toml', 'tools/release-eligible.js', 'tools/coverage-baseline.json',
-  'REVIEW.md', '.claude/agents/dt-review.md', 'web/sheet-boot.js', 'web/admin.js', 'src/admin.html', 'src/site.json',
+  'REVIEW.md', '.claude/agents/dt-review.md', 'web/index.js', 'web/index-account.js', 'web/sheet-boot.js', 'web/admin.js', 'src/admin.html', 'src/site.json',
   'web/stats.js', 'src/head.html', 'web/feedback.js', 'web/error-report.js', 'web/pocketbase.umd.js', 'web/sw.template.js',
   'web/sw-register.js', '.dockerignore', 'tools/deploy-wait.sh', 'tools/verify.sh', 'tools/test/web/secretscan.sh'])
   check(`release: ${f} stops an automatic release`, stops(f));
