@@ -68,17 +68,22 @@ var (
 	rtAnonBusy    = 4    // the same, once the site holds rtAnonAll of them
 )
 
-// rtOpen: the live connections open right now, by address key. rtAcct: the connections each account has signed into
-// (key acctKey; entries go when the connection closes, rtLeave), so a subscribe reads only that account's connections
-// instead of copying every one on the site (#399: 0.3–0.45 ms and 167 KB per subscribe at 3,000 connections before).
-// An entry whose sign-in PocketBase later cleared (a password change, a deleted account) stays until it closes; the
-// counting re-checks each one's sign-in. rtMu guards all three.
+// rtOpen: the live connections open right now, by address key. rtAnon: admitted connections not yet signed in (O(1)
+// site-wide count via len(rtAnon), avoiding an O(rtN) scan in rtAdmit). rtAcct: the connections each account has signed
+// into (key acctKey; entries go when the connection closes, rtLeave), so a subscribe reads only that account's
+// connections instead of copying every one on the site (#399: 0.3–0.45 ms and 167 KB per subscribe at 3,000 connections
+// before). rtTopics: clients indexed by topicBase, so live_pings.go:subscribers looks up only the clients on that topic
+// instead of copying every client on the site. An entry whose sign-in PocketBase later cleared (a password change, a
+// deleted account) stays until it closes; the counting re-checks each one's sign-in. rtMu guards all of these.
 var (
-	rtMu     sync.Mutex
-	rtOpen   = map[string]map[subscriptions.Client]struct{}{}
-	rtN      int
-	rtAcct   = map[string]map[subscriptions.Client]struct{}{}
-	rtAcctOf = map[subscriptions.Client]string{} // the other way round: which rtAcct entry a connection is in
+	rtMu       sync.Mutex
+	rtOpen     = map[string]map[subscriptions.Client]struct{}{}
+	rtN        int
+	rtAnon     = map[subscriptions.Client]struct{}{}
+	rtAcct     = map[string]map[subscriptions.Client]struct{}{}
+	rtAcctOf   = map[subscriptions.Client]string{} // the other way round: which rtAcct entry a connection is in
+	rtTopics   = map[string]map[subscriptions.Client]struct{}{}
+	rtTopicsOf = map[subscriptions.Client][]string{} // the other way round: which rtTopics entries a connection is in
 )
 
 // acctKey: the key of account a in rtAcct.
@@ -91,6 +96,7 @@ func rtSignIn(a *core.Record, c subscriptions.Client) {
 	if c.IsDiscarded() { // closed while its subscribe ran: rtLeave has already been (review, #399)
 		return
 	}
+	delete(rtAnon, c)
 	k := acctKey(a)
 	if was, ok := rtAcctOf[c]; ok && was != k { // signed in again after PocketBase cleared its sign-in
 		rtUnindex(c)
@@ -100,6 +106,50 @@ func rtSignIn(a *core.Record, c subscriptions.Client) {
 		rtAcct[k] = map[subscriptions.Client]struct{}{}
 	}
 	rtAcct[k][c] = struct{}{}
+}
+
+// rtSetTopics indexes c under each topicBase in subs (replacing its previous topics).
+func rtSetTopics(c subscriptions.Client, subs []string) {
+	rtMu.Lock()
+	defer rtMu.Unlock()
+	if c.IsDiscarded() { // closed while its subscribe ran: rtLeave has already been
+		return
+	}
+	rtUnindexTopics(c)
+	if len(subs) == 0 {
+		return
+	}
+	bases := make([]string, 0, len(subs))
+	for _, t := range subs {
+		b := topicBase(t)
+		set := rtTopics[b]
+		if set == nil {
+			set = map[subscriptions.Client]struct{}{}
+			rtTopics[b] = set
+		}
+		if _, dup := set[c]; !dup {
+			set[c] = struct{}{}
+			bases = append(bases, b)
+		}
+	}
+	rtTopicsOf[c] = bases
+}
+
+// rtTopicClients returns the non-discarded clients currently indexed on topic (by topicBase).
+func rtTopicClients(topic string) []subscriptions.Client {
+	rtMu.Lock()
+	defer rtMu.Unlock()
+	set := rtTopics[topic]
+	if len(set) == 0 {
+		return nil
+	}
+	out := make([]subscriptions.Client, 0, len(set))
+	for c := range set {
+		if !c.IsDiscarded() {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // rtAccountConns: account a's other live connections still signed into it (not c, not closed).
@@ -141,18 +191,8 @@ func rtAdmit(key string, c subscriptions.Client) bool {
 	if anon >= rtAnonPerAddr {
 		return false
 	}
-	if anon >= rtAnonBusy && rtN >= rtAnonAll { // below rtAnonAll open, the anonymous ones can't be rtAnonAll
-		all := 0
-		for _, set := range rtOpen {
-			for o := range set {
-				if !signedIn(o) {
-					all++
-				}
-			}
-		}
-		if all >= rtAnonAll {
-			return false
-		}
+	if anon >= rtAnonBusy && len(rtAnon) >= rtAnonAll {
+		return false
 	}
 	if mine == nil {
 		mine = map[subscriptions.Client]struct{}{}
@@ -160,6 +200,9 @@ func rtAdmit(key string, c subscriptions.Client) bool {
 	}
 	mine[c] = struct{}{}
 	rtN++
+	if !signedIn(c) {
+		rtAnon[c] = struct{}{}
+	}
 	return true
 }
 
@@ -176,7 +219,9 @@ func rtLeave(key string, c subscriptions.Client) {
 			delete(rtOpen, key)
 		}
 	}
+	delete(rtAnon, c)
 	rtUnindex(c)
+	rtUnindexTopics(c)
 }
 
 // rtUnindex takes connection c out of rtAcct. rtMu held.
@@ -190,6 +235,23 @@ func rtUnindex(c subscriptions.Client) {
 		delete(set, c)
 		if len(set) == 0 {
 			delete(rtAcct, k)
+		}
+	}
+}
+
+// rtUnindexTopics takes connection c out of rtTopics. rtMu held.
+func rtUnindexTopics(c subscriptions.Client) {
+	bases, ok := rtTopicsOf[c]
+	if !ok {
+		return
+	}
+	delete(rtTopicsOf, c)
+	for _, b := range bases {
+		if set := rtTopics[b]; set != nil {
+			delete(set, c)
+			if len(set) == 0 {
+				delete(rtTopics, b)
+			}
 		}
 	}
 }
@@ -238,7 +300,14 @@ func topicAllowed(t string, signedIn bool) bool {
 // that tab all its live updates until it reloads (independent review, #216).
 func guardSubscribe(e *core.RealtimeSubscribeRequestEvent) error {
 	if e.HasSuperuserAuth() {
-		return e.Next() // the dashboard (/_/, behind the server's own password) may watch what it likes
+		if err := e.Next(); err != nil {
+			return err
+		}
+		rtMu.Lock()
+		delete(rtAnon, e.Client)
+		rtMu.Unlock()
+		rtSetTopics(e.Client, e.Subscriptions)
+		return nil // the dashboard (/_/, behind the server's own password) may watch what it likes
 	}
 	if len(e.Subscriptions) > maxSubs {
 		return apis.NewApiError(http.StatusBadRequest, serverTexts["liveTooMany"], nil)
@@ -295,6 +364,7 @@ func guardSubscribe(e *core.RealtimeSubscribeRequestEvent) error {
 	if e.Auth != nil {
 		rtSignIn(e.Auth, e.Client)
 	}
+	rtSetTopics(e.Client, e.Subscriptions)
 	return nil
 }
 

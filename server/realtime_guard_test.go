@@ -72,7 +72,9 @@ func connectFrom(ip string, signIn bool) (stop func()) {
 	go func() {
 		err := h.Trigger(e, func(*core.RealtimeConnectRequestEvent) error {
 			if signIn { // its first subscribe carries a sign-in
-				c.Set(apis.RealtimeClientAuthKey, core.NewRecord(core.NewAuthCollection("users")))
+				a := core.NewRecord(core.NewAuthCollection("users"))
+				c.Set(apis.RealtimeClientAuthKey, a)
+				rtSignIn(a, c)
 			}
 			in <- true
 			<-done
