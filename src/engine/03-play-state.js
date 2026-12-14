@@ -40,6 +40,7 @@ const COINS = [['pp','Platinum',1000],['gp','Gold',100],['ep','Electrum',50],['s
 // a stored count as a number: anything else (a string, NaN, missing) is 0. Trackers come from storage, other devices
 // and the server, so every counter read in this file goes through it.
 const playNum = v => (Number.isFinite(+v) ? +v : 0);
+const cloneState = typeof structuredClone === 'function' ? s => structuredClone(s) : s => JSON.parse(JSON.stringify(s));
 // The conditions (§12b): [name, D&D Beyond condition id, emoji]. Exhaustion is D&D Beyond's id 4, with a level
 // (DATA.exhaustion). Here and not in §12b because freshState() needs them while this section loads.
 const CONDS = [['Blinded',1,'🙈'], ['Charmed',2,'💞'], ['Deafened',3,'🙉'], ['Frightened',5,'😱'], ['Grappled',6,'🤼'],
@@ -489,8 +490,34 @@ const dirtyAt = () => Math.max(+ls.get(DIRTY) || 0, DIRTY_MEM);
 // here after seeing another phone's beats it even when that phone's clock runs ahead.
 const MAP_KEYS = ['spent', 'hd', 'hdl', 'coins', 'active', 'cond', 'ctm', 'pet', 'gear', 'plan', 'pref', 'addm', 'ifx'];   // ifx: the item effects, per item (#627); pref: the player's settings, per setting (#630, above); addm: the added items, per item (§2); hdl: the hit dice ledger, per entry (above); plan: the Grow tab's plan, per entry (above); pet: companions' HP by creature id (§12c); gear: dropped / unequipped items by D&D Beyond id (§2)
 // JSON with sorted keys, so two copies of the same state compare equal whichever order their keys came back in
-const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(j => [j, x[j]])) : x));
-const sameState = (a, b) => canon(a) === canon(b);
+const canon = v => (v === null || typeof v !== 'object') ? JSON.stringify(v) : JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(j => [j, x[j]])) : x));
+// Structural equality matching canon(a) === canon(b) without allocating JSON strings in the common case
+function sameVal(a, b){
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return canon(a) === canon(b);
+  const ar = Array.isArray(a); if (ar !== Array.isArray(b)) return false;
+  if (ar) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if ((a[i] === undefined || b[i] === undefined) && a[i] !== b[i]) return canon(a) === canon(b);
+      if (!sameVal(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  const ka = Object.keys(a), kb = Object.keys(b);
+  if (ka.length !== kb.length) {
+    for (let i = 0; i < ka.length; i++) if (a[ka[i]] === undefined) return canon(a) === canon(b);
+    for (let i = 0; i < kb.length; i++) if (b[kb[i]] === undefined) return canon(a) === canon(b);
+    return false;
+  }
+  for (let i = 0; i < ka.length; i++) {
+    const k = ka[i];
+    if (!Object.prototype.hasOwnProperty.call(b, k)) return a[k] === undefined ? canon(a) === canon(b) : false;
+    if (!sameVal(a[k], b[k])) return false;
+  }
+  return true;
+}
+const sameState = (a, b) => sameVal(a, b);
 // s's fields as {name: value}: top-level keys, and "map.entry" for each entry of a MAP_KEYS map (stamp, at and by
 // aren't fields)
 function fieldsOf(s){
@@ -559,7 +586,7 @@ const BASE_KEY = SKEY + '-base';
 let BASE = (() => { const b = ls.get(BASE_KEY); return b && b.stamp === S.stamp ? b : null; })();
 // It only moves forward: a late echo of an older save (realtime can deliver one after a newer write) doesn't take it
 // back, since each field keeps the newer of the two (the plain time rule, no adding).
-const setBase = s => { s = JSON.parse(JSON.stringify(s)); BASE = BASE && BASE.stamp === s.stamp ? mergeState(BASE, s) : s; ls.set(BASE_KEY, BASE); };
+const setBase = s => { s = cloneState(s); BASE = BASE && BASE.stamp === s.stamp ? mergeState(BASE, s) : s; ls.set(BASE_KEY, BASE); };
 // Merge two copies of the tracker (same sync): every field from the copy that changed it last, except counters both
 // changed since base, which add up (above). A tie (the same time, or neither copy has one) goes to the larger value
 // as JSON, so either device merging gets the same answer. Returns a new, normalised state.
@@ -613,7 +640,7 @@ function mergeState(mine, theirs, base){
   return normalizeState(out);
 }
 // S as of the last save or merge: what save() compares against to see which fields just changed
-let PREV = JSON.parse(JSON.stringify(S));
+let PREV = cloneState(S);
 // Trackers saved before change times existed (or a sync reset) have none: when such a tracker still has unsent
 // changes, every field that differs from D&D Beyond's numbers counts as changed now, so the merge keeps them.
 if (!VIEW && dirtyAt() && !Object.keys(S.at).length) { PREV = freshState(); stampChanges(); }
@@ -627,7 +654,7 @@ function stampChanges(){
   // after their mirror S.added, §2 addSettle, whose own times t / gone take the stamp too)
   const late = f => f.slice(0, 4) === 'hdl.' || f.slice(0, 5) === 'addm.';
   [...new Set([...Object.keys(now), ...Object.keys(was)])].sort((a, b) => late(a) - late(b))
-    .forEach(f => { if (canon(now[f]) !== canon(was[f])) {
+    .forEach(f => { if (!sameVal(now[f], was[f])) {
       // (an added item's entry gone from the map without a tombstone, dropped or replaced, needs no time: §2 addSettle drops those)
       if (f.slice(0, 5) === 'addm.' && !(f in now)) { delete S.at[f]; return; }
       const t = S.at[f] = tick();
@@ -635,7 +662,7 @@ function stampChanges(){
       // so a copy that passed through one would always differ and be sent back and forth, §2 addSettle)
       if (f.slice(0, 5) !== 'addm.') { S.by[f] = DEVICE; return; }
       const v = S.addm[f.slice(5)]; if (v) { if ('gone' in v) v.gone = t; else v.t = t; S.at.addm = t; } } });   // (S.at.addm: §2 addSettle)
-  PREV = JSON.parse(JSON.stringify(S));
+  PREV = cloneState(S);
 }
 // Persists S locally now, and to the page db shortly after (debounced, pushPlay). Repaints the change list.
 // A shared sheet (VIEW) saves nothing.
@@ -649,8 +676,9 @@ const save = () => {
 // Stores S and the dirty mark on this device. A full device: the web app first drops its older offline copies of
 // other sheets (window.sheetCache, web/sw-register.js) and tries again; still full, the mark stays in memory and
 // deviceFull() says so once.
-function keepLocal(){
-  const at = Date.now(), put = () => ls.set(SKEY, S) && ls.set(DIRTY, at);
+function keepLocal(raw){
+  const at = Date.now(), j = raw !== undefined ? raw : JSON.stringify(S);
+  const put = () => ls.setRaw(SKEY, j) && ls.set(DIRTY, at);
   if (put() || (window.sheetCache && (window.sheetCache.prune(1), put()))) { DIRTY_MEM = 0; return; }
   DIRTY_MEM = at; deviceFull();
 }
@@ -716,7 +744,7 @@ function pushPlay(){
       if (now && now.stamp === DATA.syncedAt) takeRemote(now);
       else if (now && typeof now.stamp === 'string' && typeof DATA.syncedAt === 'string' && now.stamp < DATA.syncedAt) { planTake(now); growRemote(); if (addedMoved() || fxMoved()) addedChanged(); }   // an older sync's copy: keep its newer plan entries (planTake)
       if (!playFits()) { left = 'big'; return; }   // too big for the server: nothing sent, the change stays marked unsent (playFits)
-      const sent = JSON.parse(JSON.stringify(S));
+      const sent = cloneState(S);
       try { await doc.set(sent); }
       catch (e) { if (e && e.stale) { await new Promise(r => setTimeout(r, 100 + Math.random() * 300)); continue; } throw e; }   // (a short random wait: several devices at once don't all cross again)
       setBase(sent);   // what the db now holds: the base of the next merge
@@ -738,14 +766,16 @@ function pushPlay(){
 // which pushPlay's catch would swallow: syncing would stop with nothing said (independent review, 10 Nov). So before sending, over PLAY_BYTES the
 // added items' oldest tombstones go first (§2 S.addm: an item removed long ago); still over, nothing is sent and a
 // toast says why, once a visit. The change stays on this device, marked unsent, and goes when there's room.
-const PLAY_BYTES = 250000, playBytes = s => new TextEncoder().encode(JSON.stringify(s)).length;
+const PLAY_BYTES = 250000, PLAY_ENC = new TextEncoder();
+const playBytes = (s, raw) => PLAY_ENC.encode(raw !== undefined ? raw : JSON.stringify(s)).length;
 let bigSaid = false;
 function playFits(){
   if (playBytes(S) <= PLAY_BYTES) return true;
   const gone = Object.keys(S.addm || {}).filter(id => !S.addm[id].inv).sort((a, b) => S.addm[a].gone - S.addm[b].gone);
   while (gone.length && playBytes(S) > PLAY_BYTES) gone.splice(0, 10).forEach(id => { delete S.addm[id]; delete S.at['addm.' + id]; });
-  PREV = JSON.parse(JSON.stringify(S)); ls.set(SKEY, S);
-  if (playBytes(S) <= PLAY_BYTES) return true;
+  const raw = JSON.stringify(S);
+  PREV = cloneState(S); ls.setRaw(SKEY, raw);
+  if (playBytes(S, raw) <= PLAY_BYTES) return true;
   if (!bigSaid) { bigSaid = true; playToast('{{plain:sheet.sync.tooFull}}', 'alert', 12000); }
   return false;
 }

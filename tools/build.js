@@ -9,7 +9,7 @@
 //   dist/text-used.json  which texts the build used, for tools/test/text-check.js (not served)
 //   dist/lint/engine.js  themes + class modules + the web engine before minifying, for the lint step of tools/test.sh
 //                        (not served)
-// dist/web is emptied first, so a file removed from web/ (or no longer built) can't linger in the service worker's list.
+// dist/web is emptied first except for static media/art/font folders synced incrementally (stale files removed), so a file removed from web/ (or no longer built) can't linger in the service worker's list.
 // #699 slice B: the sheet engine (engine/main.js) now carries the account's settings client (web/acct-prefs.js) and its
 // rules (server/pb_hooks/prefs_utils.js as PU), as the DM screen's /acct-prefs.js does (engine(), below).
 // usage: node tools/build.js   (also run by tools/test.sh, the Dockerfile and tools/refresh.js)
@@ -22,10 +22,17 @@
 // Order matters at the end: content-hash tags are added once every file is written, and sw.js comes last
 // because its file list covers the finished pages. The looks (☰ → Theme) come from src/looks/ via tools/looks.js,
 // which checks them first: the build stops if one is incomplete.
-const fs = require('fs'), path = require('path'), { createHash } = require('crypto');
+const fs = require('fs'), os = require('os'), path = require('path'), { createHash } = require('crypto'), { promisify } = require('util');
 // Reads a repo file (path relative to the repo root) as text.
 const R = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
-if (process.argv[2] === '--stamp') { stamp(path.resolve(process.argv[3])); precompress(path.resolve(process.argv[3])); process.exit(0); }
+if (process.argv[2] === '--stamp') {
+  const dir = path.resolve(process.argv[3]);
+  stamp(dir);
+  precompress(dir).then(() => process.exit(0), e => { console.error('❌ ' + e.message); process.exit(1); });
+} else {
+buildAll().catch(e => { console.error('❌ ' + e.message); process.exit(1); });
+}
+async function buildAll() {
 // The texts (tools/text.js). J fills the markers in a JavaScript source, H in an HTML template; file is only for the
 // error message. USED collects which keys are used and how (the editor's hints say which markup a text takes).
 const TEXT = require('./text.js');
@@ -62,7 +69,10 @@ fs.rmSync(out+'/claude', { recursive: true, force: true });   // the retired cla
 // ── Web app: engine, packs and static files ────────────────────────────────────────────────────────────────
 // Engine parts as files, plus packs; the shell pages live in web/ (sw.template.js is only the source of sw.js).
 // The web engine gets the looks filled in: skins.css (built), each look's dice (themes.js) and words (main.js).
-fs.rmSync(out+'/web', { recursive: true, force: true });
+// Keep static media/art/font folders across builds and sync them incrementally (skipping unchanged files, removing
+// stale ones); everything else in dist/web is emptied so a removed page/script/pack can't linger in sw.js.
+const STATIC_DIRS = new Set(['art', 'item-art', 'media', 'fonts']);
+if (fs.existsSync(out+'/web')) for (const e of fs.readdirSync(out+'/web')) if (!STATIC_DIRS.has(e)) fs.rmSync(path.join(out+'/web', e), { recursive: true, force: true });
 fs.mkdirSync(out+'/web/engine', {recursive:true}); fs.mkdirSync(out+'/web/packs', {recursive:true});
 for (const f of ['theme.css','app.css','classes.js']) fs.copyFileSync(path.join(__dirname,'..','src',f), out+'/web/engine/'+f);
 fs.writeFileSync(out+'/web/engine/skins.css', LOOKS.css);
@@ -96,7 +106,13 @@ fs.copyFileSync(path.join(__dirname,'..','data','art','base-prompts.json'), out+
   const WEB_PACKS = new Set(['bare', 'trial-brute', 'trial-mage', ...served.map(q => q.slice(1, -1))]);
   for (const n of WEB_PACKS) { if (!fs.existsSync(path.join(__dirname,'..','packs',n+'.js'))) { console.error('❌ the web app needs packs/'+n+'.js'); process.exit(1); }
     fs.copyFileSync(path.join(__dirname,'..','packs',n+'.js'), out+'/web/packs/'+n+'.js'); } }
-fs.cpSync(path.join(__dirname,'..','web'), out+'/web', { recursive: true, filter: f => !f.endsWith('sw.template.js') });   // incl. fonts/
+{ const webSrc = path.join(__dirname, '..', 'web');
+  for (const e of fs.readdirSync(webSrc, { withFileTypes: true })) {
+    if (e.name === 'sw.template.js') continue;
+    const s = path.join(webSrc, e.name), d = path.join(out + '/web', e.name);
+    if (STATIC_DIRS.has(e.name)) syncStatic(s, d);
+    else fs.cpSync(s, d, { recursive: true });
+  } }
 // Style blocks two pages share (#533): a stylesheet line /*@include src/<file>.css*/ becomes that file's text, so the
 // sheet and the front page (src/throw.css), the sheet and the board (src/turnalert.css) keep one source each.
 { const inc = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => { const f = path.join(d, e.name);
@@ -473,10 +489,35 @@ fs.writeFileSync(out+'/web/cms-config.yml', TEXT.cmsConfig(TEXTS, USED));
 // for tools/test/text-check.js (a key no code uses fails there, so the editor never shows a text that does nothing).
 fs.writeFileSync(out+'/text-used.json', JSON.stringify({ used: Object.fromEntries([...USED].map(([k, v]) => [k, [...v].sort()])), js: [...FILLED].sort() }, null, 1) + '\n');
 require('./modules.js').build({ out });   // optional private modules (#651, tools/modules.js); none in the public build
-minifyWeb(out + '/web');
+await minifyWeb(out + '/web');
 stamp(out + '/web');
-precompress(out + '/web');
+await precompress(out + '/web');
 console.log('built web');
+}
+
+// syncStatic(src, dst): mirrors a static asset folder (art/, item-art/, media/, fonts/) incrementally so warm builds
+// skip unchanged files and cold builds hardlink immutable binaries instead of copying ~95 MB. Stale entries are removed.
+function syncStatic(src, dst) {
+  const IMMUTABLE_BIN = /\.(?:webp|png|jpe?g|gif|ico|woff2|mp4|webm)$/;
+  fs.mkdirSync(dst, { recursive: true });
+  const keep = new Set();
+  for (const e of fs.readdirSync(src, { withFileTypes: true })) {
+    keep.add(e.name);
+    const s = path.join(src, e.name), d = path.join(dst, e.name);
+    if (e.isDirectory()) { try { if (!fs.statSync(d).isDirectory()) fs.rmSync(d, { force: true }); } catch (_) {} syncStatic(s, d); continue; }
+    const ss = fs.statSync(s);
+    let ds; try { ds = fs.statSync(d); } catch (_) {}
+    // .css files are minified in place by minifyWeb, so always refresh them from source
+    if (!e.name.endsWith('.css') && ds && !ds.isDirectory() && ((ds.dev === ss.dev && ds.ino === ss.ino) || (ds.size === ss.size && Math.trunc(ds.mtimeMs) === Math.trunc(ss.mtimeMs)))) continue;
+    if (ds) fs.rmSync(d, { recursive: true, force: true });
+    if (IMMUTABLE_BIN.test(e.name)) {
+      try { fs.linkSync(s, d); continue; } catch (_) {}
+    }
+    fs.copyFileSync(s, d);
+    fs.utimesSync(d, ss.atime, ss.mtime);
+  }
+  for (const e of fs.readdirSync(dst)) if (!keep.has(e)) fs.rmSync(path.join(dst, e), { recursive: true, force: true });
+}
 
 // walk(d): every file under folder d, for precompress and minifyWeb
 function walk(d) { return fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]); }
@@ -492,19 +533,43 @@ function walk(d) { return fs.readdirSync(d, { withFileTypes: true }).flatMap(e =
 // that isn't at least 5 % smaller isn't kept. Not in the service worker's list (stamp leaves out *.br).
 // The best setting takes a few seconds for the whole app, so each result is kept in dist/brcache/ by the content's
 // hash: a build only compresses what changed (the cache keeps only what this build used).
-function precompress(W) {
-  const zlib = require('zlib'), TEXTY = /\.(?:js|css|html|json|svg|webmanifest|txt|xml)$/, CACHE = path.join(__dirname, '..', 'dist', 'brcache');
-  for (const f of walk(W)) if (f.endsWith('.br')) fs.rmSync(f);
+async function precompress(W) {
+  const zlib = require('zlib'), brotli = promisify(zlib.brotliCompress);
+  const TEXTY = /\.(?:js|css|html|json|svg|webmanifest|txt|xml)$/, CACHE = path.join(__dirname, '..', 'dist', 'brcache');
+  const jobs = [];
+  for (const f of walk(W)) {
+    if (f.endsWith('.br')) fs.rmSync(f);
+    else if (TEXTY.test(f)) jobs.push(f);
+  }
   fs.mkdirSync(CACHE, { recursive: true });
-  const used = new Set();
-  for (const f of walk(W).filter(f => TEXTY.test(f))) {
+  const used = new Set(), pending = [], inFlight = new Map();
+  for (const f of jobs) {
     const b = fs.readFileSync(f); if (b.length < 1024) continue;
     const key = createHash('sha1').update(b).digest('hex') + '.br', c = path.join(CACHE, key); used.add(key);
-    let z; try { z = fs.readFileSync(c); } catch (_) {
-      z = zlib.brotliCompressSync(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: b.length, [zlib.constants.BROTLI_PARAM_MODE]: zlib.constants.BROTLI_MODE_TEXT } });
-      fs.writeFileSync(c, z); }
-    if (z.length <= b.length * 0.95) fs.writeFileSync(f + '.br', z);
+    let z; try { z = fs.readFileSync(c); } catch (_) {}
+    if (z) { if (z.length <= b.length * 0.95) fs.writeFileSync(f + '.br', z); }
+    else pending.push({ f, b, key, c });
   }
+  // Largest files first so one big file doesn't run alone at the tail end
+  pending.sort((a, b) => b.b.length - a.b.length);
+  let next = 0;
+  const workers = Math.min(pending.length, Math.max(2, os.cpus().length));
+  const compress = item => {
+    let p = inFlight.get(item.key);
+    if (!p) {
+      p = brotli(item.b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: item.b.length, [zlib.constants.BROTLI_PARAM_MODE]: zlib.constants.BROTLI_MODE_TEXT } })
+        .then(z => (fs.writeFileSync(item.c, z), z));
+      inFlight.set(item.key, p);
+    }
+    return p;
+  };
+  await Promise.all(Array.from({ length: workers }, async () => {
+    while (next < pending.length) {
+      const item = pending[next++];
+      const z = await compress(item);
+      if (z.length <= item.b.length * 0.95) fs.writeFileSync(item.f + '.br', z);
+    }
+  }));
   // only a full build tidies the cache (a --stamp run on a copy uses just part of it)
   if (path.resolve(W) === path.join(__dirname, '..', 'dist', 'web')) for (const k of fs.readdirSync(CACHE)) if (!used.has(k)) fs.rmSync(path.join(CACHE, k));
 }
@@ -519,20 +584,31 @@ function precompress(W) {
 // (themes → classes → pack → main), and the tests read globals such as S and DATA by name.
 // The ASSET_V markers (/*__ASSET_V__*/{…}, filled in by stamp, also on an already built copy: --stamp) are comments,
 // which minifying would drop, so each is swapped for a placeholder name first and put back after.
-function minifyWeb(W) {
+async function minifyWeb(W) {
   let esbuild; try { esbuild = require('esbuild'); } catch (_) { console.error('❌ esbuild is missing: run npm ci (it minifies the web app)'); process.exit(1); }
   const MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/g, HOLD = '__ASSET_V_HOLD__';
-  for (const f of walk(W).filter(f => f.endsWith('.js') && !/(?:^|\/)(?:pocketbase\.umd|three\.min|sw)\.js$/.test(f))) {
-    const src = fs.readFileSync(f, 'utf8'), marks = src.match(MARK) || [];
-    const res = textErr(() => esbuild.transformSync(src.replace(MARK, HOLD), { loader: 'js', minify: true, legalComments: 'inline', charset: 'utf8' }));
-    let i = 0; const code = res.code.replace(new RegExp(HOLD, 'g'), () => marks[i++]);
-    if (i !== marks.length) { console.error('❌ minify: ' + path.relative(W, f) + ' lost an ASSET_V marker'); process.exit(1); }
-    fs.writeFileSync(f, code);
+  const js = [], css = [];
+  for (const f of walk(W)) {
+    if (f.endsWith('.js') && !/(?:^|\/)(?:pocketbase\.umd|three\.min|sw)\.js$/.test(f)) js.push(f);
+    else if (f.endsWith('.css')) css.push(f);
   }
   // the style sheets too (1 Nov 2026: a third less to download after compression, ~25 KB on a first visit); the
   // hand-written sources stay readable in src/ and web/, and tools/css-check.js lints those, not these
-  for (const f of walk(W).filter(f => f.endsWith('.css')))
-    fs.writeFileSync(f, textErr(() => esbuild.transformSync(fs.readFileSync(f, 'utf8'), { loader: 'css', minify: true, legalComments: 'none', charset: 'utf8' })).code);
+  try {
+    await Promise.all([
+      ...js.map(async f => {
+        const src = fs.readFileSync(f, 'utf8'), marks = src.match(MARK) || [];
+        const res = await esbuild.transform(src.replace(MARK, HOLD), { loader: 'js', minify: true, legalComments: 'inline', charset: 'utf8' });
+        let i = 0; const code = res.code.replace(new RegExp(HOLD, 'g'), () => marks[i++]);
+        if (i !== marks.length) throw new Error('minify: ' + path.relative(W, f) + ' lost an ASSET_V marker');
+        fs.writeFileSync(f, code);
+      }),
+      ...css.map(async f => {
+        const res = await esbuild.transform(fs.readFileSync(f, 'utf8'), { loader: 'css', minify: true, legalComments: 'none', charset: 'utf8' });
+        fs.writeFileSync(f, res.code);
+      }),
+    ]);
+  } catch (e) { console.error('❌ ' + e.message); process.exit(1); }
 }
 
 // ── Content hashes and the service worker ──────────────────────────────────────────────────────────────────
@@ -578,32 +654,35 @@ function stamp(W) {
     // Alegreya SC 500/700 ("Tracker": DT Wordmark, its italic 500 cut to those letters), Alegreya 400/500/700 (+ italic 400/500), IBM Plex Mono 500/700 (--f-* in src/theme.css)
     [ALL, /^fonts\/wordmark-italic-500\.woff2$|^fonts\/(?:pirata-one-400|alegreya-sc-(?:500|700)|alegreya-(?:400|500|700)|alegreya-italic-(?:400|500)|ibm-plex-mono-(?:500|700))-latin\.woff2$/],
   ];
-  const hashOf = rel => createHash('sha1').update(fs.readFileSync(path.join(W, rel))).digest('hex').slice(0, 10);
-  const files = [], walk = d => fs.readdirSync(path.join(W, d)).forEach(f => { const rel = d ? d + '/' + f : f;
-    if (fs.statSync(path.join(W, rel)).isDirectory()) walk(rel); else files.push(rel); });
+  const hashes = new Map();
+  const hashOf = rel => { let h = hashes.get(rel); if (!h) hashes.set(rel, h = createHash('sha1').update(fs.readFileSync(path.join(W, rel))).digest('hex').slice(0, 10)); return h; };
+  // Skip art/ early: none of DYNAMIC, SHELL, page tags, or sw.js FILES include it (#562)
+  const files = [], walk = d => fs.readdirSync(path.join(W, d), { withFileTypes: true }).forEach(e => { const rel = d ? d + '/' + e.name : e.name;
+    if (e.isDirectory()) { if (rel !== 'art') walk(rel); } else files.push(rel); });
   walk(''); files.sort();
   // 1. the map of script-loaded files
   const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|npc-roles\.json|spell-areas\.json|(?:monster|npc|item)-icons\/index\.json|board-fx\.(?:js|css)|board-art\.js|board-walls\.(?:js|css)|bg-remove\.(?:js|css)|token-frame\.js|token-icons\.svg|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js|home-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
   const map = {}; files.filter(f => DYNAMIC.test(f)).forEach(f => { map['/' + f] = hashOf(f); });
-  for (const f of ['sheet-boot.js', 'try-boot.js', 'feedback.js', 'icons.js', 'dm-foes.js', 'dm-3d.js', 'board.js', 'foe-icons.js']) { const src = fs.readFileSync(path.join(W, f), 'utf8');
+  const stampV = (f, obj) => { const p = path.join(W, f), src = fs.readFileSync(p, 'utf8');
     if (!MARK.test(src)) throw new Error(f + ': the ASSET_V marker is missing (tools/build.js fills in the map after it)');
-    fs.writeFileSync(path.join(W, f), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify(map))); }
+    fs.writeFileSync(p, src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify(obj))); hashes.delete(f); };
+  for (const f of ['sheet-boot.js', 'try-boot.js', 'dm-foes.js', 'dm-3d.js', 'board.js', 'foe-icons.js']) stampV(f, map);
   // dm.js gets only the two tab scripts it loads at the tab's first open (#787)
-  { const src = fs.readFileSync(path.join(W, 'dm.js'), 'utf8'); if (!MARK.test(src)) throw new Error('dm.js: the ASSET_V marker is missing');
-    fs.writeFileSync(path.join(W, 'dm.js'), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify({ '/dm-journal.js': hashOf('dm-journal.js'), '/dm-npcs.js': hashOf('dm-npcs.js') }))); }
-  // home-anim.js runs on every page, so it gets only the two files it loads (the front page's dice tray, #533)
-  { const src = fs.readFileSync(path.join(W, 'home-anim.js'), 'utf8'); if (!MARK.test(src)) throw new Error('home-anim.js: the ASSET_V marker is missing');
-    fs.writeFileSync(path.join(W, 'home-anim.js'), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify({ '/three.min.js': map['/three.min.js'], '/home-dice.js': map['/home-dice.js'] }))); }
+  stampV('dm.js', { '/dm-journal.js': hashOf('dm-journal.js'), '/dm-npcs.js': hashOf('dm-npcs.js') });
+  // home-anim.js, icons.js and feedback.js run on every page, so each gets only the file(s) it loads (#533)
+  stampV('home-anim.js', { '/three.min.js': map['/three.min.js'], '/home-dice.js': map['/home-dice.js'] });
+  stampV('icons.js', { '/icons.svg': map['/icons.svg'] });
+  stampV('feedback.js', { '/feedback.css': map['/feedback.css'] });
   // 2. fonts and media in CSS (before HTML hashes the CSS files), then the pages' tags (a missing file stops the build)
   const ASSET = /(["'(\s,])\/((?:fonts\/[^"'?#\s,)]+\.woff2|media\/[^"'?#\s,)]+\.(?:webp|webm|mp4|jpg|png|vtt)))(?:\?v=[^"'?#\s,)]*)?/g;
   const stampAssets = s => s.replace(ASSET, (m, pre, rel) => pre + '/' + rel + '?v=' + hashOf(rel));
   for (const css of ['fonts/fonts.css', 'home.css', 'landing.css']) { const f = path.join(W, css);
-    if (fs.existsSync(f)) fs.writeFileSync(f, stampAssets(fs.readFileSync(f, 'utf8'))); }
+    if (fs.existsSync(f)) { fs.writeFileSync(f, stampAssets(fs.readFileSync(f, 'utf8'))); hashes.delete(css); } }
   const TAG = /(<(?:script|link)\b[^>]*?\b(?:src|href)=")\/([^"?#]+\.(?:js|css))(?:\?v=[0-9a-f]*)?"/g;
   for (const page of ['index.html', 'sheet.html', 'legal.html', 'help.html', 'support.html', 'faq.html', 'try.html', '404.html', 'signed-in.html', 'dm.html', 'admin.html', 'board.html', 'map.html', 'tablet.html']) { const f = path.join(W, page);
     let html = fs.readFileSync(f, 'utf8');
     if (page === 'index.html') html = stampAssets(html);
-    fs.writeFileSync(f, html.replace(TAG, (m, a, rel) => a + '/' + rel + '?v=' + hashOf(rel) + '"')); }
+    fs.writeFileSync(f, html.replace(TAG, (m, a, rel) => a + '/' + rel + '?v=' + hashOf(rel) + '"')); hashes.delete(page); }
   // 3. the service worker's file list, after checking the shell is complete: each page's tags are in its groups
   const shell = f => (SHELL.find(([, re]) => re.test(f)) || [0])[0];
   for (const [, re] of SHELL) if (!files.some(f => re.test(f))) throw new Error('sw: no file matches ' + re + ' (SHELL in tools/build.js)');
