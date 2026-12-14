@@ -105,12 +105,15 @@ const answer = (id, name) => { const a = JSON.parse(JSON.stringify(base)), d = a
 
     // ── 4. the DM's device leaves the Hidden seat out of the players' turn order ───────────────────────────────
     await dmTab(d, 'combat'); await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes');
-    const withBram = d.waitForRequest(r => /\/api\/tables\/turns$/.test(r.url()) && /Bram Ostler/.test(r.postData() || ''), { timeout: 15000 }).then(() => true, () => false);
+    // #863 added the DM-only `dm` field to /api/tables/turns POSTs; players only ever receive `turns`
+    const pubOf = s => { try { return JSON.stringify((JSON.parse(s) || {}).turns || {}); } catch (_) { return s || ''; } };
+    const withBram = d.waitForRequest(r => /\/api\/tables\/turns$/.test(r.url()) && /Bram Ostler/.test(pubOf(r.postData())), { timeout: 15000 }).then(() => true, () => false);
     for (const [who, c] of [[own, N], [mate, M]]) await api('/api/roll', { table: tid, character: c.id, dice: [{ n: 1, s: 20 }], mod: 1, kind: 'init', to: 'table', label: 'Initiative' }, who.tok);
     const both = await watch.until(d, () => /Nim Ashgrove/.test(document.querySelector('#dmturns').textContent) && /Bram Ostler/.test(document.querySelector('#dmturns').textContent), null, 15000);
     ok('4. the DM\'s own order lists the Hidden character', both, await d.textContent('#dmturns'));
-    ok('4. the order sent to the players has the second player', await withBram, sent);
-    ok('4. …and never the Hidden character\'s name or id', sent.every(s => !/Nim Ashgrove/.test(s) && s.indexOf(N.id) < 0), sent);
+    const playerTurns = sent.map(pubOf);
+    ok('4. the order sent to the players has the second player', await withBram && playerTurns.some(s => /Bram Ostler/.test(s)), playerTurns);
+    ok('4. …and never the Hidden character\'s name or id', playerTurns.every(s => !/Nim Ashgrove/.test(s) && s.indexOf(N.id) < 0), playerTurns);
 
     // ── 5. the co-DM ──────────────────────────────────────────────────────────────────────────────────────────
     const c = await signedIn(co.email, { width: 390, height: 844 }, 'dark'); await c.goto(B + '/dm.html'); await c.waitForSelector('.dmtabs'); await dmTab(c, 'settings');
