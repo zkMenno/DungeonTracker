@@ -72,8 +72,11 @@ const B = watch.B;
   { const n = await d.evaluate(() => { const b = document.querySelector('#bempty [data-act="pickmap"]'), r = b.getBoundingClientRect(), p = document.querySelector('#bempty p').getBoundingClientRect();
       return { button: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b, text: !!document.elementFromPoint(p.left + 4, p.top + p.height / 2).closest('#bempty') }; });
     ok('…its button takes the tap, its words don\'t (a tap there reaches the board, #267)', n.button && !n.text, n); }
-  ok('QA 27 Nov: the tray\'s character dots show an initial or a picture, never a blank circle', await d.$$eval('#btray .btitem:not(.foe) .bdot', els => els.length === 2 && els.every(e => /^[A-Z?]$/.test(e.textContent) || e.classList.contains('pic'))));
-  ok('the tray offers both characters and the goblin', (await d.$$eval('#btray .btitem', els => els.map(e => e.textContent))).join('|').includes('Goblin 1') && await d.$$eval('#btray .btitem', els => els.length) === 3);
+  // #864 groups 2+ unplaced heroes into "Party ×2"; expand it to check each character's dot and place one by one
+  ok('the tray offers the party group and the goblin', await d.$$eval('#btray .btitem', els => { const tx = els.map(e => e.textContent).join('|'); return /Party ×2/.test(tx) && /Goblin 1/.test(tx); }));
+  await d.click('#btray .btgrp [data-gopen="party"]');
+  ok('QA 27 Nov: the tray\'s character dots show an initial or a picture, never a blank circle', await d.$$eval('#btray .btitem[data-place="c"] .bdot', els => els.length === 2 && els.every(e => /^[A-Z?]$/.test(e.textContent) || e.classList.contains('pic'))));
+  ok('the expanded tray offers both characters and the goblin', await d.$$eval('#btray .btitem[data-place]', els => els.length === 3 && els.map(e => e.textContent).join('|').includes('Goblin 1')));
 
   // ── A map: 1200 × 800, squares of 60 px starting at (10, 20) ──
   const png = Buffer.from((await d.evaluate(() => { const c = document.createElement('canvas'); c.width = 1200; c.height = 800; const x = c.getContext('2d');
@@ -106,7 +109,8 @@ const B = watch.B;
   ok('Tap two corners lines the grid up: 60 px squares at offset (10, 20), saved', Math.abs(g.sq - 60) <= 1 && Math.abs(g.ox - 10) <= 1 && Math.abs(g.oy - 20) <= 1, g);
 
   // ── Place two characters and the goblin from the tray, then set them apart with the arrow keys (no animation) ──
-  for (const label of [a.name, h.name, 'Goblin 1']) { await d.click('#btray .btitem:has-text("' + label + '")'); await d.waitForFunction(n => ![...document.querySelectorAll('#btray .btitem')].some(e => e.textContent.includes(n)), label, { timeout: 8000 }).catch(async e => { console.log('DEBUG tray', label, await d.textContent('#btoasts'), await d.evaluate(() => document.querySelector('#btray').outerHTML)); throw e; }); }
+  if (await d.$('#btray .btgrp [data-gopen="party"][aria-expanded="false"]')) await d.click('#btray .btgrp [data-gopen="party"]');
+  for (const label of [a.name, h.name, 'Goblin 1']) { await d.click('#btray .btitem[data-place]:has-text("' + label + '")'); await d.waitForFunction(n => ![...document.querySelectorAll('#btray .btitem[data-place]')].some(e => e.textContent.includes(n)), label, { timeout: 8000 }).catch(async e => { console.log('DEBUG tray', label, await d.textContent('#btoasts'), await d.evaluate(() => document.querySelector('#btray').outerHTML)); throw e; }); }
   let bd = await boardOf(d);
   ok('three tokens on the board: two characters and the goblin', bd.tokens.length === 3 && bd.tokens.filter(x => x.k === 'c').length === 2 && bd.tokens.some(x => x.k === 'f' && x.id === 'gobc1'), bd.tokens);
   ok('the goblin comes in at its size (Small: one square)', (bd.tokens.find(x => x.id === 'gobc1') || {}).sz === 1);
