@@ -28,6 +28,9 @@ const swBefore = fs.readFileSync(path.join(web, 'sw.js'), 'utf8');
 const filesMatch = swBefore.match(/FILES = (\[.*\]);/);
 const swFiles = filesMatch ? JSON.parse(filesMatch[1]) : [];
 check('sw.js FILES is non-empty and excludes art/ and .br', swFiles.length > 0 && swFiles.every(([p]) => !p.startsWith('/art/') && !p.endsWith('.br')));
+check('index-account.js is joined into index.js, absent from dist/web and sw.js, and linted via dist/lint/index.js',
+  !fs.existsSync(path.join(web, 'index-account.js')) && swFiles.every(([p]) => p !== '/index-account.js')
+  && fs.existsSync(path.join(root, 'dist', 'lint', 'index.js')));
 
 // 3. Warm incremental build removes stale files and reproduces identical hashed output
 const snap = ['sw.js', 'icons.js', 'feedback.js', 'index.html', 'sheet.html', 'fonts/fonts.css'].map(f => [f, sha1(path.join(web, f))]);

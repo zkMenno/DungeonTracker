@@ -135,6 +135,17 @@ for (const f of fs.readdirSync(path.join(__dirname,'..','web'))) if (/\.js$|\.we
   fs.mkdirSync(out+'/lint', { recursive: true }); fs.writeFileSync(out+'/lint/dm-foes.js', joined);
   const left = fs.readdirSync(path.join(__dirname,'..','web')).filter(f => /^dm-foes-.*\.js$/.test(f) && !PARTS.includes(f));
   if (left.length) throw new Error('web/' + left.join(', ') + ': a dm-foes part tools/build.js doesn\'t join (add it to PARTS)'); }
+// The home page's Account and Your data tabs (web/index-account.js, #145) are written in their own file and joined
+// back into dist/web/index.js at /*__PARTS__*/ so the page still loads one script and shares index.js's helpers.
+// The joined file, before minifying, is also dist/lint/index.js for eslint.
+{ const PARTS = ['index-account.js'], MARK = '/*__PARTS__*/';
+  const core = fs.readFileSync(out+'/web/index.js', 'utf8');
+  if (core.split(MARK).length !== 2) throw new Error('web/index.js: the /*__PARTS__*/ mark must be there once');
+  const joined = core.replace(MARK, () => PARTS.map(f => fs.readFileSync(out+'/web/'+f, 'utf8')).join('\n') + MARK);
+  fs.writeFileSync(out+'/web/index.js', joined); for (const f of PARTS) fs.rmSync(out+'/web/'+f);
+  fs.mkdirSync(out+'/lint', { recursive: true }); fs.writeFileSync(out+'/lint/index.js', joined);
+  const left = fs.readdirSync(path.join(__dirname,'..','web')).filter(f => /^index-.*\.js$/.test(f) && !PARTS.includes(f));
+  if (left.length) throw new Error('web/' + left.join(', ') + ': an index part tools/build.js doesn\'t join (add it to PARTS)'); }
 // /acct-prefs.js (the account's settings, #699; the DM screen loads it): with the server's own rules (prefs_utils.js as
 // PU) inside its own function, so PU stays out of the page's scope
 fs.writeFileSync(out+'/web/acct-prefs.js', '(() => {\n' + shared('server/pb_hooks/prefs_utils.js', 'PU') + '\n' + fs.readFileSync(out+'/web/acct-prefs.js', 'utf8') + '\n})();\n');
