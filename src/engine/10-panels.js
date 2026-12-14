@@ -177,17 +177,28 @@ document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.clas
 let foldFitQ = 0;
 function foldFit(){
   foldFitQ = 0;
+  const todo = [];
   document.querySelectorAll('details.use:not([open]), details.tip:not([open])').forEach(d => {
     const l = d.querySelector(':scope > summary .foldln'); if (!l || !l.offsetParent) return;
     const fits = l.scrollWidth <= l.clientWidth + 1;
-    if (fits === d.classList.contains('fits')) return;
+    if (fits !== d.classList.contains('fits')) todo.push([d, fits]);
+  });
+  todo.forEach(([d, fits]) => {
     d.classList.toggle('fits', fits);
     const sm = d.querySelector(':scope > summary'); if (fits) sm.setAttribute('tabindex', '-1'); else sm.removeAttribute('tabindex');
   });
 }
 const foldFitSoon = () => { if (!foldFitQ) foldFitQ = requestAnimationFrame(foldFit); };
 if (typeof document !== 'undefined' && typeof MutationObserver === 'function') {
-  new MutationObserver(foldFitSoon).observe(document.documentElement, { childList: true, subtree: true });
+  const hasEl = ms => {
+    for (let i = 0; i < ms.length; i++) {
+      const a = ms[i].addedNodes, r = ms[i].removedNodes;
+      for (let j = 0; j < a.length; j++) if (a[j].nodeType === 1) return true;
+      for (let j = 0; j < r.length; j++) if (r[j].nodeType === 1) return true;
+    }
+    return false;
+  };
+  new MutationObserver(ms => { if (!foldFitQ && hasEl(ms)) foldFitSoon(); }).observe(document.documentElement, { childList: true, subtree: true });
   window.addEventListener('resize', foldFitSoon);
   // (a line that fits opens nothing: there's nothing more to read)
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('details.fits > summary')) e.preventDefault(); }, true);
