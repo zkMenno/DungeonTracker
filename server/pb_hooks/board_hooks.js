@@ -1008,12 +1008,14 @@ function sheetFacts(app, cid) {
 // A Private sheet (#369, Menno 26 Nov): the board shows only its name. No picture, HP, conditions, concentration or
 // timers reach anyone (the table, the screen, a stream, the DM): its owner's own board reads them from the sheet
 // itself (web/board.js), and the sheet tells its owner how to share it (web/sheet-boot.js privateSeatNote).
-function seatOf(app, cid, old) {
-  const f = sheetFacts(app, cid);
+function seatOf(app, cid, old, facts, playState) {
+  const f = facts !== undefined ? facts : sheetFacts(app, cid);
   if (!f) return null;
   if (f.priv) return { id: cid, n: bu.name(f.name || f.n), priv: true, st: f.st };
   if (f.none) return old && old.st ? old : null;
-  let s = null; try { const p = app.findFirstRecordByFilter("play", "character = {:c}", { c: cid }); s = J(p, "state"); } catch (_) {}
+  let s = null;
+  if (playState !== undefined) { s = playState; }
+  else { try { const p = app.findFirstRecordByFilter("play", "character = {:c}", { c: cid }); s = J(p, "state"); } catch (_) {} }
   if (!s || s.stamp !== f.sy) s = null;
   const max = f.mx || (old && old.st === f.st && old.max > 0 ? old.max : 1);
   const hp = Math.min(Math.max(0, s ? (Number(s.hp) || 0) : (f.cur != null ? f.cur : max)), max);
@@ -1029,7 +1031,7 @@ const seatsAt = (app, tableId) => app.findRecordsByFilter("memberships", "table 
 // One tracker save then reaches the board as one update, the caster's "no longer concentrating" and the spell area's
 // end together: as two saves they could arrive in either order, and the board said "Fog Cloud ended" without
 // "(concentration)" (web/board-fx.js noticeEnded).
-function partyToBoard(app, tableId, onlyChar, drop) {
+function partyToBoard(app, tableId, onlyChar, drop, facts, playState) {
   // First, outside the write: the sheet model's numbers for the seats this save changes (one seat: partyFor warms it
   // once for all its tables, #524). Then everything is read
   // again inside the transaction that writes it, the board's own party included: two seats saved at the same moment
@@ -1042,7 +1044,7 @@ function partyToBoard(app, tableId, onlyChar, drop) {
   app.runInTransaction(tx => {
     const rec = boardOf(tx, tableId, false);
     if (!rec) return;
-    const hid = [], party = partyOf(tx, tableId, rec, onlyChar, hid);
+    const hid = [], party = partyOf(tx, tableId, rec, onlyChar, hid, facts, playState);
     const r = drop ? drop(J(rec, "fx") || [], J(rec, "tokens") || []) : null;
     const tokens = r ? r.tokens : J(rec, "tokens") || [], off = tokens.filter(t => t && t.k === "c" && hid.indexOf(t.id) >= 0).map(t => t.id);
     if (!r && !off.length && bu.sameJson(J(rec, "party") || [], party)) return;   // nothing the board shows changed: no write, no live event
@@ -1076,15 +1078,18 @@ const hiddenSeats = (app, tableId) => seatsAt(app, tableId).map(cid => [cid, she
 // and a seat's old numbers while its sheet holds none). Under the field's 16000 bytes whatever the names: measured as
 // stored (& < > become 6 bytes each; 4 for any other character beyond plain ASCII, the most UTF-8 takes), review 19 Nov.
 // A Hidden seat (#806, D9 A) gets no seat: its id goes in hid (when given), so partyToBoard takes its token off.
-function partyOf(app, tableId, rec, onlyChar, hid) {
+function partyOf(app, tableId, rec, onlyChar, hid, facts, playState) {
   const stored = x => JSON.stringify(x).replace(/[&<>]/g, "&amp;&").replace(/[^\x00-\x7f]/g, "xxxx").length;
   const byId = {};
   for (const x of J(rec, "party") || []) if (x && x.id) byId[x.id] = x;
   const party = [];
   for (const cid of seatsAt(app, tableId)) {
     const kept = onlyChar && cid !== onlyChar && byId[cid];
-    if (!kept && (sheetFacts(app, cid) || {}).hid) { if (hid) hid.push(cid); continue; }
-    const seat = kept ? byId[cid] : seatOf(app, cid, byId[cid]);
+    if (kept) { party.push(kept); continue; }
+    const useCached = cid === onlyChar;
+    const f = useCached && facts !== undefined ? facts : sheetFacts(app, cid);
+    if ((f || {}).hid) { if (hid) hid.push(cid); continue; }
+    const seat = seatOf(app, cid, byId[cid], f, useCached ? playState : undefined);
     if (seat) party.push(seat);
   }
   while (party.length && stored(party) > 15000) party.pop();
@@ -1102,15 +1107,16 @@ function partyRepair(app, tableId, rec) {
 }
 // conc (a tracker save, #302): the spell its sheet now concentrates on (null: none), so the caster's concentration
 // spell areas that ended go in the same board save as their seat (partyToBoard's drop).
-function partyFor(app, cid, conc) {
+// playState (optional): the already-parsed play.state from a play hook, so seatOf doesn't re-read and re-parse it.
+function partyFor(app, cid, conc, playState) {
   if (!/^[a-z0-9]{15}$/.test(String(cid || ""))) return;
   const F = conc === undefined ? null : require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
   const drop = F ? (fx, tk) => F.concEnded(fx, tk, cid, conc) : null;
   // only tables with a map board: a seat at a table without one costs nothing (no model run, no empty write; review, batch 1 Dec)
   const seats = app.findRecordsByFilter("memberships", "character = {:c}", "", 50, 0, { c: cid }).filter(m => boardOf(app, m.getString("table"), false));
-  if (seats.length) sheetFacts(app, cid);   // the model's numbers once, outside every board's write (#329, #524)
+  const f = seats.length ? sheetFacts(app, cid) : undefined;   // the model's numbers once, outside every board's write (#329, #524)
   for (const m of seats) {
-    try { partyToBoard(app, m.getString("table"), cid, drop); } catch (err) { app.logger().warn("board party", "table", m.getString("table"), "error", String(err)); }
+    try { partyToBoard(app, m.getString("table"), cid, drop, f, playState); } catch (err) { app.logger().warn("board party", "table", m.getString("table"), "error", String(err)); }
   }
 }
 
@@ -1120,8 +1126,9 @@ function partyFor(app, cid, conc) {
 function partySafe(app, kind, r) {
   try {
     if (kind === "seat") partyToBoard(app, r.getString("table"));
-    else if (kind === "play-update") { let conc = null; try { conc = (JSON.parse(r.getString("state") || "{}") || {}).conc || null; } catch (_) {} partyFor(app, r.getString("character"), conc); }
-    else partyFor(app, kind === "play" ? r.getString("character") : r.id);
+    else if (kind === "play-update") { const st = J(r, "state"); partyFor(app, r.getString("character"), (st && st.conc) || null, st); }
+    else if (kind === "play") partyFor(app, r.getString("character"), undefined, J(r, "state"));
+    else partyFor(app, r.id);
   }
   catch (err) { app.logger().warn("board party", "error", String(err)); }
 }
