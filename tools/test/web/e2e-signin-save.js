@@ -22,7 +22,7 @@ const B = watch.B;
   await p.fill('input[name=password]', 'Passw0rd-x1'); await p.evaluate(watch.makeAccount); await p.click('#pwgo'); await p.waitForSelector('#add');
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p);
   await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
-  await p.evaluate(() => { S.hp = 3; save(); });   // eslint-disable-line no-undef
+  await p.evaluate(() => { S.hp = 3; save(); });
   const url = p.url(), cid = await p.evaluate(() => window.SHEET.character.id), uid = await p.evaluate(() => window.SHEET.pb.authStore.record.id);
   const read = async (col, extra) => (await (await fetch(B + '/api/collections/' + col + '/records?perPage=200&filter=' + encodeURIComponent('character="' + cid + '"' + (extra || '')), { headers: { Authorization: su } })).json()).items || [];
   const hp = async () => { const r = await read('play'); return r[0] && r[0].state.hp; };
@@ -34,13 +34,13 @@ const B = watch.B;
   // 1. the login ends elsewhere (a new password), then a tracker change and a note
   await fetch(B + '/api/collections/users/records/' + uid, { method: 'PATCH', headers: { Authorization: su, 'content-type': 'application/json' },
     body: JSON.stringify({ password: 'Passw0rd-x2', passwordConfirm: 'Passw0rd-x2' }) });
-  await p.evaluate(() => { S.hp = 7; save(); });   // eslint-disable-line no-undef
+  await p.evaluate(() => { S.hp = 7; save(); });
   await p.waitForFunction(() => { const o = document.querySelector('.offline'); return o && !o.hidden && o.classList.contains('signin'); }, null, { timeout: 15000 }).catch(() => {});
   ok('signed out mid-session: the "Sign in to keep saving" bar shows', /signed out/.test(await bar()), await bar());
   const shots = process.env.OUT || '/tmp/verify'; require('fs').mkdirSync(shots, { recursive: true });   // the bar, for a look (tools/verify.sh's folder)
   await p.screenshot({ path: shots + '/signin-bar-phone.png' }); await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(300);
   await p.screenshot({ path: shots + '/signin-bar-desk.png' }); await p.setViewportSize({ width: 390, height: 844 });
-  await p.evaluate(() => showTab('notes')); await p.waitForSelector('#note-text');   // eslint-disable-line no-undef
+  await p.evaluate(() => showTab('notes')); await p.waitForSelector('#note-text');
   await p.fill('#note-text', 'Held note: the tide turns at dusk'); await p.click('[data-act="addnote"]');
   await p.waitForFunction(c => (JSON.parse(localStorage.getItem('note-queue-' + c)) || []).length === 1, cid, { timeout: 15000 }).catch(() => {});
   ok('…the note stays in the list and waits in the queue, nothing in note-failed', /tide turns/.test(await p.textContent('#notelist')) && await local('note-queue-') === 1 && await local('note-failed-') === 0,
@@ -57,7 +57,7 @@ const B = watch.B;
   // 2. three crossing saves in a row (409 each round): the bar stays, and the change goes later by itself
   await p.route(/\/api\/collections\/play\/records\/[a-z0-9]+$/, r => r.request().method() === 'PATCH'
     ? r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ status: 409, message: 'play_stale', data: {} }) }) : r.continue());
-  await p.evaluate(() => { S.hp = 11; save(); });   // eslint-disable-line no-undef
+  await p.evaluate(() => { S.hp = 11; save(); });
   await p.waitForFunction(() => { const o = document.querySelector('.offline'); return o && !o.hidden; }, null, { timeout: 15000 }).catch(() => {});
   ok('409 three times: the "isn\'t saving" bar stays', /isn’t saving/.test(await bar()), await bar());
   await p.unroute(/\/api\/collections\/play\/records\/[a-z0-9]+$/);
@@ -67,10 +67,10 @@ const B = watch.B;
   ok('…then the bar goes', !(await bar()), await bar());
 
   // 3. too big for the server: the bar stays while it can't go
-  await p.evaluate(() => { S.bigTest = 'x'.repeat(260000); save(); });   // eslint-disable-line no-undef
+  await p.evaluate(() => { S.bigTest = 'x'.repeat(260000); save(); });
   await p.waitForFunction(() => { const o = document.querySelector('.offline'); return o && !o.hidden; }, null, { timeout: 10000 }).catch(() => {});
   ok('a tracker too big to send: the "isn\'t saving" bar shows', /isn’t saving/.test(await bar()), await bar());
-  await p.evaluate(() => { delete S.bigTest; S.hp = 12; save(); });   // eslint-disable-line no-undef
+  await p.evaluate(() => { delete S.bigTest; S.hp = 12; save(); });
   const t2 = Date.now(); while (Date.now() - t2 < 15000 && await hp() !== 12) await p.waitForTimeout(500);
   ok('…and once it fits again the next change goes and the bar goes', await hp() === 12 && !(await bar()), { hp: await hp(), bar: await bar() });
   ok('no page errors', !p.errs.length, p.errs);

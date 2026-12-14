@@ -40,12 +40,16 @@ const B = watch.B;
     // (#625) the dice stand still and the fonts are in before the die is measured: under a full run the gap between
     // measuring and the touch grew, and a tumbling die (or a late font reflow) left the finger beside it, so no hold
     await p.evaluate(async () => { document.querySelectorAll('.bgdice .bd').forEach(d => { d.style.animationPlayState = 'paused'; }); await document.fonts.ready; });
-    const at = await p.evaluate(() => { const busy = 'a,button,input,textarea,select,label,summary,video,.sw,#tray,.phone,.clip,.card,.features li,.steps > li,.dicebox,.quicklink,.pc,.msg,.faqlist details,.finalcta,.lostcard';
+    // Read the busy selector from web/home-anim.js so it never drifts from the app (#811 hardening)
+    const homeAnimSrc = require('fs').readFileSync(require('path').join(__dirname, '../../../web/home-anim.js'), 'utf8');
+    const busySel = (homeAnimSrc.match(/const busy = '([^']+)'/) || [])[1];
+    if (!busySel) throw new Error('e2e-battery: could not read busy selector from web/home-anim.js');
+    const at = await p.evaluate(busy => {
       // the biggest first: the dice drift as they tumble, and a big one is still under the finger 220 ms later
       const all = [...document.querySelectorAll('.bgdice .bd')].sort((a, c) => c.getBoundingClientRect().width - a.getBoundingClientRect().width);
       for (const d of all) { const r = d.getBoundingClientRect(); if (r.width < 40 || r.top < 80 || r.bottom > innerHeight - 80) continue;
         const x = r.left + r.width / 2, y = r.top + r.height / 2, t = document.elementFromPoint(x, y); if (t && !t.closest(busy)) return { x, y, i: [...document.querySelectorAll('.bgdice .bd')].indexOf(d) }; }
-      return null; });
+      return null; }, busySel);
     ok('there is a background die to hold on the sheet', !!at, at);
     if (at) {
       const touch = (type, x, y) => p.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
