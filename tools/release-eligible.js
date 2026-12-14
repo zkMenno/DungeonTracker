@@ -24,7 +24,7 @@ const SENSITIVE = [
   [/^server\/pb_hooks\//, 'a server hook (permissions, accounts, stored data)'],
   [/^server\/(?!.*_test\.go$)/, 'the Go server (uploads, limits, sign-in gate)'],
   [/^src\/engine\/(03-play-state|21-sync)\.js$/, 'how sheets save and sync (stored data)'],
-  [/^web\/(signed-in|index|sheet-boot|admin)\.js$/, 'sign-in, saves, the account card or staff sign-in'],
+  [/^web\/(signed-in|index(?:-[a-z0-9-]+)?|sheet-boot|admin)\.js$/, 'sign-in, saves, the account card or staff sign-in'],
   [/^src\/(signed-in|legal|admin)\.html$/, 'sign-in, staff or legal page'],
   [/^src\/site\.json$/, 'the operator and privacy contact on /legal'],
   [/^(web\/(stats|feedback|error-report)\.js|src\/head\.html)$/, 'what visit, feedback or error data leaves the device (privacy)'],
