@@ -46,7 +46,7 @@ const fighter = fixtureSheet('rogue-fighter');
 
 withBrowser(async browser => {
   let p = await openCalm(browser, fighter);
-  await p.evaluate(() => { ui.rolling = 'auto'; saveUi(); S.hp = 3; S.sw = 0; save(); paintVitals(); paintRes(); goTab('combat'); });
+  await p.evaluate(() => { FEATURES.throwDice = false; saveUi(); S.hp = 3; S.sw = 0; save(); paintVitals(); paintRes(); goTab('combat'); });
   await still(p);
   const lvl = await p.evaluate(() => D.fighter);
   check('(fixture) a fighter with Second Wind', lvl > 0 && await has(p, '[data-act="secondwind"]'), lvl);
@@ -137,7 +137,7 @@ withBrowser(async browser => {
 
   // ── at a table (stub server): the typed roll goes as own, the app's roll is withdrawn ──
   p = await openCalm(browser, fighter);
-  await p.evaluate(() => { ui.rolling = 'auto'; S.hp = 3; S.sw = 0; save(); window.__srv = []; window.__gone = [];
+  await p.evaluate(() => { FEATURES.throwDice = false; S.hp = 3; S.sw = 0; save(); window.__srv = []; window.__gone = [];
     window.SHEET = { roll: b => { window.__srv.push(b); return Promise.resolve({ id: 'r' + window.__srv.length + 'xxxxxxxxxx', vals: b.own ? b.own.vals : b.dice.map(g => Array(g.n).fill(4)), d20: null, total: 0, shared: true, to: b.to, own: !!b.own }); },
       unroll: (t, id) => { window.__gone.push(id); return Promise.resolve({ removed: true }); }, character: { id: 'c1' } };
     SR.table = { id: 't1', name: 'Test table', members: [] }; paintRes(); goTab('combat'); });
@@ -156,7 +156,7 @@ withBrowser(async browser => {
   for (const [w, scheme] of [[390, 'light'], [390, 'dark'], [320, 'dark']]) {
     const tag = w + '-' + scheme;
     p = await openCalm(browser, fighter, w, scheme);
-    await p.evaluate(() => { ui.rolling = 'auto'; S.hp = 3; S.sw = 0; save(); paintVitals(); paintRes(); goTab('combat'); });
+    await p.evaluate(() => { FEATURES.throwDice = false; S.hp = 3; S.sw = 0; save(); paintVitals(); paintRes(); goTab('combat'); });
     await still(p);
     await p.evaluate(() => { const b = document.querySelector('button[data-act="secondwind"]'); if (b) b.scrollIntoView({ block: 'center' }); }); await still(p);
     await shot(p, 'mine-rows-'+tag);

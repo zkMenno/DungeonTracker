@@ -334,7 +334,7 @@ withBrowser(async browser => {
       await p.click('#jumpbtn'); await p.waitForTimeout(300);
       // an open roll card stands on the bar
       await p.evaluate(() => { showTab('stats'); scrollTo(0, 0); }); await p.waitForTimeout(250);
-      await p.evaluate(() => { ui.rolling = 'auto'; });   // (a check rolls at once since #51; the dice roll by themselves here)
+      await p.evaluate(() => { FEATURES.throwDice = false; });   // (a check rolls at once since #51; the automatic throw here)
       await p.click('[data-panel="stats"] .rollpill'); await p.waitForTimeout(3000);
       const rc = await p.evaluate(() => { const r = document.querySelector('#dock .roll'), b = document.querySelector('#tabbar').getBoundingClientRect(); if (!r) return null; const x = r.getBoundingClientRect();
         return { top: Math.round(x.top), bottom: Math.round(x.bottom), bar: Math.round(b.top), close: !!r.querySelector('[data-act="close"]') }; });
