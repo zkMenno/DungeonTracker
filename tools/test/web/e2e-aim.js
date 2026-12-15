@@ -28,7 +28,7 @@ const B = watch.B;
     await p.fill('#add input[name=url]', link); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
     await p.evaluate(code => window.SHEET.tableDo('join', { code }), tb.code);
     await p.evaluate(id => srBoot(id), T); await p.waitForFunction(() => window.SR && SR.table && SR.unsub, null, { timeout: 15000 }).catch(() => {});
-    await p.evaluate(() => { ui.rolling = 'auto'; saveUi(); });
+    await p.evaluate(() => { FEATURES.throwDice = false; saveUi(); });
     return p;
   };
   const a = await player('aimpip' + t + '@example.test', 'https://www.dndbeyond.com/characters/900000002');

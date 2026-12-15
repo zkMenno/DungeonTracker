@@ -17,7 +17,7 @@ const SLOW = 2500;
 
 async function atTable(browser, slow = SLOW, motion = false) {
   const p = await openSheet(browser, fighter, 390, 'dark'); await p.emulateMedia({ reducedMotion: motion ? 'no-preference' : 'reduce' });
-  await p.evaluate(slow => { ui.rolling = 'auto'; saveUi(); S.hp = 3; S.sw = 0; save(); window.__srv = [];
+  await p.evaluate(slow => { FEATURES.throwDice = false; saveUi(); S.hp = 3; S.sw = 0; save(); window.__srv = [];
     window.SHEET = { roll: b => { window.__srv.push(b); const n = window.__srv.length;
         return new Promise(ok => setTimeout(ok, slow)).then(() => ({ id: 'r' + n + 'xxxxxxxxxxxx', vals: b.dice.map(g => Array(g.n).fill(4)), d20: null, total: 0, shared: true, to: b.to })); },
       unroll: () => Promise.resolve({ removed: true }), character: { id: 'c1' } };

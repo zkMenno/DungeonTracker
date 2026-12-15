@@ -26,7 +26,7 @@ const B = watch.B;
   for (const p of [a, h]) await fetch(B+'/api/collections/characters/records/'+p.cid, { method: 'PATCH', headers: Object.assign({ Authorization: su }, J), body: JSON.stringify({ verified: true }) });
   for (const p of [a, h]) { await p.reload(); await p.waitForSelector('#vitals'); await p.waitForFunction(() => window.SR && SR.table && SR.unsub, null, { timeout: 15000 }).catch(() => {}); }
   // both roll automatically (not "Throw it yourself"), so a roll plays without waiting for a flick
-  for (const p of [a, h]) await p.evaluate(() => { ui.rolling = 'auto'; saveUi(); });
+  for (const p of [a, h]) await p.evaluate(() => { FEATURES.throwDice = false; saveUi(); });
   await a.evaluate(() => { pickDiceSet('my-abc123'); }); await a.waitForTimeout(300);
   ok('Pip rolls with a set of their own', await a.evaluate(() => ui.dice === 'my-abc123'));
   await h.waitForTimeout(800);   // the live feed is connected
