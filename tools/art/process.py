@@ -20,6 +20,18 @@ FOOT = {e['id']: (e.get('w', 1), e.get('h', 1)) for s in ('props', 'effects') fo
 EFFECTS = {e['id'] for e in LIB['effects']}
 SOLID_FX = {'fx-earthquake', 'fx-grease', 'fx-spike-growth', 'fx-entangle', 'fx-wall-of-stone', 'fx-wall-of-thorns'}
 PX, MAXSQ = 256, 8
+# dark effects vanish on a dark map: a faint coloured rim at the alpha edge keeps their outline readable (#852)
+RIM = {'fx-darkness': (150, 100, 230)}
+
+def rim(col, a, rgb, strength=0.75):
+    """Faint glow along the outer outline only (not the swirls inside): tints the edge, lifts the alpha just outside."""
+    sil = cv2.morphologyEx((a > 0.15).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
+    ff = sil.copy(); cv2.floodFill(ff, np.zeros((a.shape[0] + 2, a.shape[1] + 2), np.uint8), (0, 0), 1)
+    sil = sil | (1 - ff)                                                  # fill holes inside the outline
+    g = cv2.GaussianBlur(sil.astype(np.float32), (0, 0), max(2.0, a.shape[1] / 110))
+    edge = np.clip(g * (1 - g) * 4, 0, 1) * strength
+    col = col * (1 - edge[..., None]) + np.array(rgb, np.float32) * edge[..., None]
+    return col, np.maximum(a, edge * 0.85)
 
 def border(img, n=3):
     return np.concatenate([img[:n].reshape(-1, 3), img[-n:].reshape(-1, 3), img[:, :n].reshape(-1, 3), img[:, -n:].reshape(-1, 3)])
@@ -129,6 +141,7 @@ def main(raw, out):
         if k == 'fx':
             a, col = unmultiply(rgb, bg, (3 * sd + 2) / max(1, min(bg.min(), 255 - bg.max())))
             way = f'unmultiply from {"#%02X%02X%02X" % tuple(int(v) for v in bg)}'
+            if id_ in RIM: col, a = rim(col, a, RIM[id_]); way += ', violet rim'
         else:
             a, bg, holes, t, d = flood_cut(rgb); col = defringe(rgb, a, bg); way = 'flood cut'
             if holes: notes.append(f'{len(holes)} flat grey pocket(s) opened as see-through, biggest {max(holes)} px')
