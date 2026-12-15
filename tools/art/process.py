@@ -12,7 +12,7 @@
 # Out: webp/{props,effects,terrain}/<id>.webp, masters/{...}/<id>.png (full-res RGBA), qa.tsv, sheets/*.jpg
 import sys, os, glob, json
 import numpy as np, cv2
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 LIB = json.load(open(os.path.join(ROOT, 'data/art/dm-library.json')))
@@ -100,18 +100,20 @@ def flatten(rgb):
     big = cv2.GaussianBlur(np.tile(f, (3, 3, 1)), (0, 0), w / 6)[h:2 * h, w:2 * w]
     return np.clip(f * (f.reshape(-1, 3).mean(0) / np.maximum(big, 1)), 0, 255).astype(np.uint8)
 
-def kind(id_, rgb):
+def kind(id_):
     if id_.startswith('tile-'): return 'terrain'
     if id_ not in FOOT: return 'map'
     if id_ in EFFECTS and id_ not in SOLID_FX: return 'fx'
     return 'cut'
 
 def main(raw, out):
-    rows, cells = [], {}
+    rows, cells, seen = [], {}, set()
     for f in sorted(glob.glob(os.path.join(raw, '**', '*.png'), recursive=True)):
-        id_ = os.path.basename(f)[:-4]; rgb = np.asarray(Image.open(f).convert('RGB')); k = kind(id_, rgb); notes = []
+        id_ = os.path.basename(f)[:-4]
+        if id_ in seen: print('skipped, same id twice:', f); continue
+        seen.add(id_); rgb = np.asarray(Image.open(f).convert('RGB')); k = kind(id_); notes = []
         if k == 'map':
-            rows.append([id_, k, f'{rgb.shape[1]}x{rgb.shape[0]}', '', 'look: scale, walkable floor']); continue
+            rows.append([id_, k, f'{rgb.shape[1]}x{rgb.shape[0]}', '', 'not a prop or effect id: a map? look: scale, walkable floor']); continue
         if k == 'terrain':
             seam, vig = tile_check(rgb)
             if seam > 1.8: notes.append(f'seam {seam:.1f}x')
@@ -161,7 +163,6 @@ def sheets(cells, out):
         for p in range(0, len(lst), per):
             chunk = lst[p:p + per]; cols = 2
             sheet = Image.new('RGB', (cols * (4 * C + 150), ((len(chunk) + cols - 1) // cols) * (C + 4)), (255, 255, 255))
-            from PIL import ImageDraw
             dr = ImageDraw.Draw(sheet)
             for i, (id_, im, flag) in enumerate(chunk):
                 x0, y0 = (i % cols) * (4 * C + 150), (i // cols) * (C + 4)
