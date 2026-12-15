@@ -165,7 +165,7 @@ withBrowser(async browser => {
     // a 3D dice frame that throws: the dice go, the roll finishes, later animations still play
     const d3 = await p.evaluate(async () => {
       if (!d3Ready()) return 'no-webgl';
-      ui.rolling = 'auto'; const r = D3.r.render; D3.r.render = () => { D3.r.render = r; throw new Error('test: broken frame'); };
+      FEATURES.throwDice = false; const r = D3.r.render; D3.r.render = () => { D3.r.render = r; throw new Error('test: broken frame'); };
       let ok = false; fx(null, () => { ok = true; }, [{ s: 20, v: 7 }]);
       await new Promise(f => setTimeout(f, 300));
       return ok && !fxBusy && !document.querySelector('.fxdice') ? 'ok' : 'stuck';

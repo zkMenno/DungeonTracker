@@ -814,7 +814,7 @@ function syncedElsewhere(part, onSave){
   setTimeout(() => location.reload(), lost ? 4000 : 1200);
 }
 
-// UI prefs (this device only): tab, roll mode, dice set, rolling style (rolling: 'auto' / 'throw', §6b), card/section
+// UI prefs (this device only): tab, roll mode, dice set, rolling style (rolling: 'throw' / 'own'; an old 'auto' still reads, as 'throw', §6b), card/section
 // order, favourites, filters, last bardic die. Kept per character (UI_KEY): in the web app every character on the
 // pack "bare" shares PACK.id, so one key for all of them mixed their tabs, favourites and orders (and a tab another
 // character doesn't have left the sheet blank). The first time a character opens, it takes the old shared key's

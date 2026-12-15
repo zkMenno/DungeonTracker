@@ -299,7 +299,7 @@ document.addEventListener('click', e => {
     case 'dsgmove': return moveDiceGroup(ds.g, +ds.d);
     case 'skinpick': return skinPick(ds.k);
     case 'skinmode': return skinMode(ds.m);
-    case 'rollstyle': return setRollStyle(ds.m);   // ☰ → Rolling: Automatic / Throw it yourself (§6b)
+    case 'rollstyle': return setRollStyle(ds.m);   // ☰ → Rolling: Throw it yourself / My own dice (§6b)
     case 'diceask': closeDiceAsk(); if (!menuOpen) toggleMenu(); menuView = 'dice'; return paintMenu();
     case 'diceaskno': ui.diceAuto = false; saveUi(); return closeDiceAsk();
     case 'menuview': menuView = menuView === ds.v ? 'main' : ds.v; if (menuView !== 'dice') diceEdit = false; return paintMenu();
