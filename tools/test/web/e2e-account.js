@@ -59,6 +59,7 @@ const B = watch.B, MAIL = watch.MAIL;
   // #927: the text promised "your password still works" to accounts with no password; now it says what stays
   const askTxt = await p.textContent('.askpop');
   ok('…its text says the account and characters stay and emailed codes still work, no password promise (#927)', /account and characters stay/.test(askTxt) && /emailed codes still work/.test(askTxt) && !/password/i.test(askTxt), askTxt);
+  await p.waitForSelector('.askpop.show'); await p.waitForTimeout(400);   // (the box fades in: shoot it fully shown)
   await p.screenshot({ path: watch.shot('account-disconnect-ask-390.png') });
   await p.click('.askpop [data-a="1"]');
   await p.waitForFunction(() => !document.querySelector('#seclinks [data-unlink]'), null, { timeout: 5000 }).catch(() => {});
