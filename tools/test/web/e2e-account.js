@@ -43,7 +43,7 @@ const B = watch.B, MAIL = watch.MAIL;
   ok('…an account with a character never sees that first step (nothing changes on its home)', !(await p.$('.onbdm')) && !(await p.$('#add.onb')));
   await p.click('[data-hometab=account]'); await p.waitForSelector('#secem');
   // linked outside logins (security audit 1 Nov): none at first; one attached (here by the superuser, as if from a
-  // Google sign-in) shows with Remove, and Remove takes it off for good
+  // Google sign-in) shows with Disconnect, and Disconnect takes it off for good
   await p.waitForFunction(() => /None linked/.test((document.querySelector('#seclinktxt') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
   ok('Account: no Google/Apple/Discord/Twitch login linked yet, and it says so', /None linked/.test(await p.textContent('#seclinktxt')));
   ok('…titled in plain words (no "Social Login (OAuth)"), with how linking works (#875)', await p.evaluate(() => { const t = document.querySelector('.secsocial').textContent;
