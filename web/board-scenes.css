@@ -5,8 +5,11 @@
    left, like the handouts, one at a time; on a phone the same bottom card. 44 px tap targets, hover only on a mouse. */
 .bstickers{position:absolute;left:0;top:0;width:0;height:0;overflow:visible;pointer-events:none}
 .bstk{position:absolute;left:0;top:0;transform-origin:center;display:grid;place-items:center;user-select:none;-webkit-user-select:none}
-.bstke{font-size:var(--fs,40px);line-height:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
-.bstk img{width:100%;height:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.bstke{font-size:var(--fs,40px);line-height:1;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45))}
+/* The art has no painted shadow (#850): this one shadow sits every prop on the map, and turns with nothing. Effects are
+   light or shade on the floor, so they get none. */
+.bstk img{width:100%;height:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45))}
+.bstk img[src*="/effects/"]{filter:none}
 .bstickers.edit .bstk{pointer-events:auto;cursor:grab;touch-action:none;outline:1px dashed color-mix(in srgb,var(--brass) 60%,transparent);outline-offset:-1px;border-radius:6px}
 .bstickers.edit .bstk.sel{outline:2px solid var(--brass);outline-offset:2px}
 .bstickers.edit .bstk.drag{cursor:grabbing;opacity:.85}
