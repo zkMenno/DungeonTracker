@@ -117,7 +117,7 @@ const B = watch.B;
   // ── 2. Concentration check ──
   await a.goto(a.sheetUrl); await a.waitForSelector('#vitals');
   // (dice roll by themselves here: the phone would otherwise wait for a throw)
-  await a.evaluate(() => { ui.rolling = 'auto'; saveUi(); S.conc = 'Bless'; S.cc = []; save(); paintVitals(); });
+  await a.evaluate(() => { FEATURES.throwDice = false; S.conc = 'Bless'; S.cc = []; save(); paintVitals(); });
   await a.waitForFunction(() => !document.querySelector('#ccask'));
   const playOf = async () => (await call(a, '/api/collections/play/records?filter=' + encodeURIComponent('character="' + a.cid + '"'))).j.items[0].state;
   // the DM takes 7 from Pip on the board (the play record must hold Bless first)
@@ -178,6 +178,7 @@ const B = watch.B;
   cc = await a.evaluate(() => (document.querySelector('#ccnote') || {}).textContent || '');
   ok('Pip\'s board says the check waits on the sheet', /DC 11/.test(cc) && /Sheet/.test(cc), cc);
   await a.goto(a.sheetUrl); await a.waitForSelector('#vitals');
+  await a.evaluate(() => { FEATURES.throwDice = false; });   // (a reload turns the throw back on: the dice roll by themselves here)
   await a.waitForSelector('#ccask', { timeout: 8000 }).catch(() => {});
   ok('back on the sheet, it asks', !!(await a.$('#ccask')));
   await a.evaluate(() => ccSkip());

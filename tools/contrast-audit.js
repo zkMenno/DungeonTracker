@@ -384,7 +384,7 @@ async function runLook(b, look, mode){
     await ctx.addInitScript(() => { window.srMarkAll = sel => { const b = document.querySelector(sel); if (b) b.insertAdjacentHTML('beforeend',
       [{ shared: true, table: 'The Bluff' }, { to: 'dm', shared: true }, { to: 'self' }, { own: true, table: 'The Bluff' }, { own: true }, { local: true }, { many: true }, {}].map(srMark).join('')); }; });
     await q.goto(B + '/try?c=' + c); await q.waitForSelector('#vitals');
-    await q.evaluate(([l, m]) => { window.Skin.set(l, m); ui.dicePrompted = true; ui.rolling = 'auto'; saveUi(); }, [look, mode]);
+    await q.evaluate(([l, m]) => { window.Skin.set(l, m); ui.dicePrompted = true; saveUi(); }, [look, mode]);
     await q.reload(); await q.waitForSelector('#vitals'); await wait(q, 600);
     for (const [name, root, setup] of SHEET_SCREENS) {
       const screen = 'try ' + c + ': ' + name; if (ONLY && !ONLY.test(screen)) continue;

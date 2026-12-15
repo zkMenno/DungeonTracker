@@ -29,20 +29,18 @@ const FEATURES = {
 };
 
 // ── The setting ────────────────────────────────────────────────────────────────────────────────────────────
-// ui.rolling (this device): 'throw' (the default since 23 Oct 2026, also when unset), 'auto', or 'own' (My own dice,
-// §6c: the player types what real dice show; nothing is thrown on screen for those rolls).
-// ARCHIVED, KEPT UNTIL ABOUT 22 DEC 2026 (see CLEANUP.md): the 'auto' choice ("🎲 Automatic" in the menu), the old
-// way where every roll throws itself. The automatic throw itself (dice3d, §6) is NOT dead code and stays: reduced
-// motion, devices without 3D and the dice-set previews all use it ("Roll for me" no longer does since 27 Oct 2026:
-// it throws the waiting dice from where they rest). What may go after that date is only
-// the menu choice and the ui.rolling === 'auto' branch, if nobody missed it. Ask Menno before deleting.
-// True when this device throws its own dice: the feature is on here and the setting isn't 'auto'.
-const throwOn = () => !!FEATURES.throwDice && ui.rolling !== 'auto' && ui.rolling !== 'own';
+// ui.rolling (this device): 'throw' (the default since 23 Oct 2026, also when unset) or 'own' (My own dice, §6c: the
+// player types what real dice show; nothing is thrown on screen for those rolls). The old 'auto' choice ("🎲 Automatic",
+// every roll throws itself) went on 15 Dec 2026 (Menno, #924): a device that still has 'auto' stored reads as 'throw'
+// (03-play-state.js still accepts the value, so nothing stored is rewritten). The automatic throw itself (dice3d, §6)
+// stays: reduced motion, devices without 3D and the dice-set previews use it, and so does FEATURES.throwDice = false.
+// True when this device throws its own dice: the feature is on here and the setting isn't 'own'.
+const throwOn = () => !!FEATURES.throwDice && ui.rolling !== 'own';
 // True when the next dice animation should wait for the player: the setting is on, it isn't a dice-set preview from
 // the menu (those always roll by themselves), motion is allowed and the 3D dice can run. Otherwise fx() uses dice3d().
 const throwWanted = () => throwOn() && !DICE_PREVIEW && !reduceMotion() && d3Ready();
 // The ☰ menu row "Dice rolling" (under Customise, after Dice sets), styled like Theme and Dice sets: the current choice and a line on
-// what it means (or, #323, why there are no 3D dice here: d3Off); open, the three choices (Throw it yourself, Automatic, My own dice §6c) and the "Ask about advantage
+// what it means (or, #323, why there are no 3D dice here: d3Off); open, the two choices (Throw it yourself, My own dice §6c) and the "Ask about advantage
 // every time" switch. Empty where the feature is off. open: this row is the open one (menuView 'rolling'); chev: the menu's open/closed chevron.
 // d3Off (#323): why this device sees no 3D dice, as the row's line: '' when they can play, else reduced motion (the
 // device's own setting) or no WebGL (the browser can't draw 3D: off, or a blocked video driver). Rolls still work,
@@ -52,9 +50,9 @@ function rollStyleRow(open, chev){
   if (!FEATURES.throwDice) return '';
   const own = ownOn(), on = throwOn(), off = d3Off(), b = (m, t, pressed) => '<button data-act="rollstyle" data-m="'+m+'" aria-pressed="'+pressed+'">'+t+'</button>';
   return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="rolling" aria-expanded="'+!!open+'"><span class="mico" aria-hidden="true">🎲</span>'
-    + '<span class="dst"><b>{{rolls.rolling.diceRolling}}</b><span>'+(own ? '{{rolls.rolling.ownDiceType}}' : off ? esc(off) : on ? '{{rolls.rolling.throwItYourselfFlick}}' : '{{rolls.rolling.automaticTheDiceRoll}}')+'</span></span>'+(chev ? chev(!!open) : '')+'</button>'
-    + (open ? '<div class="msub rollstyle"><div class="skinmode" role="group" aria-label="{{attr:rolls.rolling.diceRollingGroup}}">'+b('throw', '{{rolls.rolling.throwItYourself}}', on)+b('auto', '{{rolls.rolling.automatic}}', !on && !own)+b('own', '{{rolls.rolling.ownDice}}', own)+'</div>'
-      + '<p class="small muted" style="margin:6px 2px 0">'+(own ? '{{rolls.rolling.ownDiceNote}}' : on ? '{{rolls.rolling.theDiceWaitFor}}' : '{{rolls.rolling.everyRollThrowsIts}}')+' {{rolls.rolling.savedOnThisDevice}}</p>'
+    + '<span class="dst"><b>{{rolls.rolling.diceRolling}}</b><span>'+(own ? '{{rolls.rolling.ownDiceType}}' : off ? esc(off) : '{{rolls.rolling.throwItYourselfFlick}}')+'</span></span>'+(chev ? chev(!!open) : '')+'</button>'
+    + (open ? '<div class="msub rollstyle"><div class="skinmode" role="group" aria-label="{{attr:rolls.rolling.diceRollingGroup}}">'+b('throw', '{{rolls.rolling.throwItYourself}}', on)+b('own', '{{rolls.rolling.ownDice}}', own)+'</div>'
+      + '<p class="small muted" style="margin:6px 2px 0">'+(own ? '{{rolls.rolling.ownDiceNote}}' : '{{rolls.rolling.theDiceWaitFor}}')+' {{rolls.rolling.savedOnThisDevice}}</p>'
       + askAdvRow() + '</div>' : '');
 }
 // "Ask about advantage every time" (Menno, 8 Nov; off by default, this device): on, Attack first asks Advantage /
@@ -82,6 +80,6 @@ function setRollSpeed(m){
 }
 function setRollStyle(m){
   if (!FEATURES.throwDice) return;
-  ui.rolling = m === 'throw' || m === 'own' ? m : 'auto'; saveUi(); paintMenu();
-  if (typeof settingSaved === 'function') settingSaved(ui.rolling === 'throw' ? '{{plain:rolls.rolling.diceRollingThrowIt}}' : ui.rolling === 'own' ? '{{plain:rolls.rolling.diceRollingOwn}}' : '{{plain:rolls.rolling.diceRollingAutomatic}}');
+  ui.rolling = m === 'own' ? 'own' : 'throw'; saveUi(); paintMenu();
+  if (typeof settingSaved === 'function') settingSaved(ui.rolling === 'own' ? '{{plain:rolls.rolling.diceRollingOwn}}' : '{{plain:rolls.rolling.diceRollingThrowIt}}');
 }
