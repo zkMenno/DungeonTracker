@@ -63,8 +63,12 @@ const B = watch.B;
   // ── The board: the DM places the goblins; two familiars (owls) ──
   const ready = p => p.waitForFunction(() => document.body.classList.contains('ready'));
   await d.goto(B + '/board/' + tid); await d.waitForSelector('#bbar'); await ready(d);
-  await d.waitForFunction(() => document.querySelectorAll('#btray .btitem.foe').length === 3, null, { timeout: 10000 }).catch(() => {});
-  ok('the board\'s tray offers Goblin 1–3', JSON.stringify(await d.$$eval('#btray .btitem.foe', e => e.map(x => x.textContent).sort())) === '["Goblin 1","Goblin 2","Goblin 3"]');
+  // since #864 the tray groups two or more copies of one type ("Goblin ×3"); its ▾ shows the members
+  await d.waitForSelector('#btray .btitem.grp.foe', { timeout: 10000 }).catch(() => {});
+  ok('the board\'s tray groups them as Goblin ×3', ((await d.$eval('#btray .btitem.grp.foe', e => e.textContent).catch(() => '')) || '').trim() === 'Goblin ×3', await d.textContent('#btray'));
+  await d.click('#btray .btgrp [data-gopen^="t:"]');
+  await d.waitForFunction(() => document.querySelectorAll('#btray .btitem.foe[data-place="f"]').length === 3, null, { timeout: 10000 }).catch(() => {});
+  ok('the board\'s tray offers Goblin 1–3', JSON.stringify(await d.$$eval('#btray .btitem.foe[data-place="f"]', e => e.map(x => x.textContent).sort())) === '["Goblin 1","Goblin 2","Goblin 3"]', await d.textContent('#btray'));
   const copies = (await fight()).copies;
   ok('the DM places the three goblins side by side', (await call(d, '/api/board/layout', { table: tid, place: copies.map((c, i) => ({ k: 'f', id: c.id, x: 2 + i * 2, y: 4, sz: 1, sp: 6 })) })).s === 200);
   await d.waitForFunction(() => document.querySelectorAll('#btokens .btok').length === 3);
