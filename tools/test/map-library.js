@@ -48,6 +48,21 @@ for (const m of briefs) {
 ok('the index has the briefs\' tags (run python3 tools/art/map_library.py after tagging)', !stale.length, stale.slice(0, 8));
 ok('size follows the map\'s squares: small fits 20 × 10, large is 30 or more on a side', !sizes.length, sizes.slice(0, 8));
 ok('every map has its picture and thumbnail', !files.length, files.slice(0, 8));
+// The board stores a picked map as an ordinary upload (web/board.js libPick): over 4096 px a side, 8 MP or ~10 MB the
+// browser redraws it smaller first, so a library map must fit (tools/art/upscale_maps.py sizes them; #852 job C).
+const webpSize = b => {   // width and height from a WebP header (VP8X, VP8L or VP8)
+  const t = b.toString('ascii', 12, 16);
+  if (t === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];
+  if (t === 'VP8L') { const v = b.readUInt32LE(21); return [1 + (v & 0x3fff), 1 + ((v >> 14) & 0x3fff)]; }
+  return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+};
+const big = [];
+for (const m of briefs) {
+  const f = R('web/art/maps/' + m.id + '.webp'); if (!fs.existsSync(f)) continue;
+  const b = fs.readFileSync(f), [w, h] = webpSize(b);
+  if (w > 4096 || h > 4096 || w * h >= 8e6 || b.length > 10 * 1024 * 1024 - 64 * 1024) big.push([m.id, w + '×' + h, b.length]);
+}
+ok('every map fits a board upload without a redraw (≤ 4096 px a side, < 8 MP, < 10 MB)', !big.length, big.slice(0, 8));
 ok('classic encounters come first in the index', idx.maps.slice(0, 40).every(e => e.group === 'classic-encounters'));
 
 if (fails) { console.log(fails + ' FAILED'); process.exitCode = 1; } else console.log('ALL PASS');

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # The battle map library (#662): writes web/art/maps/thumbs/<id>.webp (320 px on the long side, the picker's pictures)
 # and web/art/maps/index.json (one entry per map, the picker's list) from data/art/base-maps.json (the briefs) and the
-# painted maps in web/art/maps/<id>.webp (2048 px on the long side, from the art/battle-maps-webp branch).
+# painted maps in web/art/maps/<id>.webp (up to 4096 px a side and under 8 MP: tools/art/upscale_maps.py).
 # Size in squares: the brief's width, and the height the picture's own shape gives (round(w × px height / px width)).
 # 156 of the 216 pictures came out in another shape than their brief (most "20 × 20" ones are 16:9); a door measured on
 # them is one brief-width square wide, so the width is right and squares stay square. Tags (#662 B) are copied from the
