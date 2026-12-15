@@ -93,7 +93,7 @@ const B = watch.B, { ok, call } = watch;
     // a grown token resized by its handle keeps its growth while the handle moves (#865's review nit: it drew at plain size until let go)
     await d.click('.btok[data-id=gobc1]'); await d.waitForSelector('#bpop:not([hidden])');
     const rh = await d.evaluate(() => { const t = document.querySelector('.btok[data-id=gobc1]'), h = t.querySelector('.bsz').getBoundingClientRect(); return { x: h.x + h.width / 2, y: h.y + h.height / 2, w: t.getBoundingClientRect().width }; });
-    await d.mouse.move(rh.x, rh.y); await d.mouse.down(); await d.mouse.move(rh.x + step * 1.1, rh.y + step * 1.1, { steps: 6 }); await d.waitForTimeout(100);
+    await d.mouse.move(rh.x, rh.y); await d.mouse.down(); await d.mouse.move(rh.x + step * 1.1, rh.y + step * 1.1, { steps: 6 });
     const mid = await d.evaluate(() => document.querySelector('.btok[data-id=gobc1]').getBoundingClientRect().width);
     await d.mouse.up();
     ok('…its size handle dragged out a square draws it twice as wide while the finger moves (' + Math.round(rh.w) + ' → ' + Math.round(mid) + ' px), not at its plain size', Math.abs(mid / rh.w - 2) < 0.15, { before: rh.w, mid, step });
