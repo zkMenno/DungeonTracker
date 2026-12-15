@@ -1914,7 +1914,8 @@
     if (pan.kind === 'size') {   // #347: the token grows or shrinks under the finger, a square at a time
       const o = wd(dx, dy), n = Math.max(1, Math.min(4, Math.round(pan.sz + Math.max(o.x, o.y) / G().sq)));
       pan.moved = pan.moved || Math.hypot(dx, dy) > 4;
-      if (n !== pan.to) { pan.to = n; const el = document.querySelector('.btok[data-id="' + pan.id + '"]'); if (el) { el.style.width = el.style.height = (n * G().sq) + 'px'; el.style.setProperty('--sq', G().sq + 'px'); } }
+      // drawn as it will land: paintToken keeps the growth and its offset (#865: zoomed out, it drew at plain size)
+      if (n !== pan.to) { pan.to = n; const el = document.querySelector('.btok[data-id="' + pan.id + '"]'), t = st.board.tokens.find(x => x.id === pan.id); if (el && t) paintToken(el, Object.assign({}, t, { sz: n })); }
       return;
     }
     if (pan.kind === 'cover' || pan.kind === 'coverSize') {
