@@ -6,7 +6,7 @@
 //   3. an active link (written by the test superuser): the Supporter badge and the bigger storage line (700 MB)
 //   4. back from Patreon (on an account with no character yet) with someone else's or an old link: "took too long…", nothing linked, the code gone from the
 //      address bar; a cancel on Patreon says nothing changed
-//   5. Unlink asks first; then the card asks to link again and the storage is back to 200 MB; nothing else goes
+//   5. Unlink asks first, with a red yes and Cancel focused; then the card asks to link again and the storage is back to 200 MB; nothing else goes
 //   6. Download my data holds the link (its Patreon user ID) while there is one
 // Screens (patreon-*.png in $OUT): the card at 390 and 1280, light and dark, before and after linking.
 // Run: PATREON_CLIENT_ID=test-client PATREON_CLIENT_SECRET=test-secret bash tools/verify.sh e2e-patreon (full), or
@@ -76,6 +76,7 @@ const B = watch.B;
       // 5. Unlink asks first, then the card asks to link again
       await p.click('[data-hometab=account]'); await p.click('#patreonoff');
       await p.waitForSelector('.askpop'); ok('5. Unlink asks first', /Unlink Patreon\?/.test(await p.textContent('.askpop')));
+      ok('5. …with a red yes, Cancel focused (like Disconnect, #875)', await p.evaluate(() => { const y = document.querySelector('.askpop [data-a="1"]'); return /danger/.test(y.className) && !/primary/.test(y.className) && document.activeElement.dataset.a === '0'; }));
       await p.click('.askpop [data-a="1"]');
       await p.waitForSelector('#patreonon');
       ok('5. …then the card asks to link again, 200 MB', /0 MB of 200 MB/.test(await p.textContent('#patreoncard')));
