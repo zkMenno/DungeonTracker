@@ -8,7 +8,8 @@
 // - the archpriest shows 3 condition icons, then "+9";
 // - the tablet has no "← Home" and no Follow me; the DM's laptop keeps both;
 // - turned to 768 × 1024, the grid's lines are redrawn for the new zoom (about 1.2 screen px);
-// - the DM's laptop at 1440 × 900: AC badges at least 12 px; a drag still lands a grown token on its own square.
+// - the DM's laptop at 1440 × 900: AC badges at least 12 px; a drag still lands a grown token on its own square; its size
+//   handle dragged out a square draws it twice as wide during the drag (the growth kept).
 // Screenshots: boardtablet-1024.png, boardtablet-768.png, boardtablet-1440.png in $OUT.
 // Run: node tools/test/web/e2e-boardtablet.js [server URL], or through bash tools/verify.sh e2e-boardtablet.
 const { chromium } = require('playwright'), watch = require('./watch');
@@ -89,6 +90,13 @@ const B = watch.B, { ok, call } = watch;
     await d.waitForTimeout(1500);
     const at = (await call(d, '/api/board/open', { table: tid })).j.board.tokens.find(x => x.id === 'gobc1'); at.hit = hit;
     ok('a grown goblin (' + Math.round(r.w) + ' px on ' + Math.round(step) + ' px squares) dragged one square right lands on (5, 2)', at && at.x === 5 && at.y === 2, at);
+    // a grown token resized by its handle keeps its growth while the handle moves (#865's review nit: it drew at plain size until let go)
+    await d.click('.btok[data-id=gobc1]'); await d.waitForSelector('#bpop:not([hidden])');
+    const rh = await d.evaluate(() => { const t = document.querySelector('.btok[data-id=gobc1]'), h = t.querySelector('.bsz').getBoundingClientRect(); return { x: h.x + h.width / 2, y: h.y + h.height / 2, w: t.getBoundingClientRect().width }; });
+    await d.mouse.move(rh.x, rh.y); await d.mouse.down(); await d.mouse.move(rh.x + step * 1.1, rh.y + step * 1.1, { steps: 6 }); await d.waitForTimeout(100);
+    const mid = await d.evaluate(() => document.querySelector('.btok[data-id=gobc1]').getBoundingClientRect().width);
+    await d.mouse.up();
+    ok('…its size handle dragged out a square draws it twice as wide while the finger moves (' + Math.round(rh.w) + ' → ' + Math.round(mid) + ' px), not at its plain size', Math.abs(mid / rh.w - 2) < 0.15, { before: rh.w, mid, step });
     ok('no page errors', !d.errs.length && !terrs.length, d.errs.concat(terrs));
   } finally { await b.close(); }
 })();
