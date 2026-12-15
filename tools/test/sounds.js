@@ -319,7 +319,7 @@ withBrowser(async browser => {
   check('throw it yourself: silent while the dice wait', !waiting.log.length, waiting);
   check('…the knocks start when they leave the hand (timed to their bounces)', thrown.log.length === 1 && thrown.log[0].what === 'dice' && thrown.log[0].mode === 'throw' && thrown.log[0].hits > 0, thrown);
   check('…and nothing more for a plain check', h.log.length === 1, h);
-  await p.evaluate(() => { closeRoll(); FEATURES.throwDice = false; ui.rolling = 'auto'; }); await p.waitForTimeout(400);
+  await p.evaluate(() => { closeRoll(); FEATURES.throwDice = false; }); await p.waitForTimeout(400);
   // the others' dice (§23): only with "Show the others' dice" on, quieter, their set's profile, silenced by your roll
   const theirs = { id: 'x1', c: 'someone', by: 'Pip', kind: 'attack', at: Date.now(), g: [{ n: 1, s: 20, v: [20] }], set: 'kraken' };
   await reset(p); await p.evaluate(e => { ui.othersDice = false; srTheirDice(e); }, theirs); await p.waitForTimeout(300); h = await heard(p);

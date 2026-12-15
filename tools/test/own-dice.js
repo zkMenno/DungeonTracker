@@ -31,7 +31,7 @@ const greatsword = fixtureSheet('wild-barb', d => { const s = d.inventory[0]; d.
 withBrowser(async browser => {
   let p = await openCalm(browser, greatsword);
   // ── Automatic: no box, as before ──
-  await p.evaluate(() => { ui.rolling = 'auto'; saveUi(); attackSetup('Greatsword'); }); await p.waitForTimeout(150);
+  await p.evaluate(() => { FEATURES.throwDice = false; saveUi(); attackSetup('Greatsword'); }); await p.waitForTimeout(150);
   await click(p, '#dock .atkopt.norm'); await wait(p, 1200);
   check('Automatic: an attack rolls by itself, no entry box', !(await boxes(p)) && await p.evaluate(() => !cur.veil && cur.t.dice.length === 1));
   await p.evaluate(() => { closeRoll(); ui.rolling = 'own'; saveUi(); });
@@ -121,7 +121,7 @@ withBrowser(async browser => {
   await p.evaluate(() => { ui.rolling = 'own'; saveUi(); window.__dice = 0; const d = dice3d; dice3d = (a, b) => { window.__dice++; return d(a, b); }; rollCheckMode('Athletics', 6, 'norm'); });
   await p.waitForTimeout(500); await type(p, [12]); await p.waitForTimeout(2500);
   check('Own dice: typed numbers play no dice on screen, and the card shows them', await p.evaluate(() => window.__dice === 0 && !checkRoll.veil && checkRoll.t.pick === 12));
-  await p.evaluate(() => { closeRoll(); ui.rolling = 'auto'; rollCheckMode('Athletics', 6, 'norm'); }); await p.waitForTimeout(4000);
+  await p.evaluate(() => { closeRoll(); ui.rolling = 'throw'; FEATURES.throwDice = false; rollCheckMode('Athletics', 6, 'norm'); }); await p.waitForTimeout(4000);
   check('Automatic: the app’s dice still play', await p.evaluate(() => window.__dice === 1));
   check('no page errors (motion)', !p.errs.length, p.errs); await p.close2();
 
