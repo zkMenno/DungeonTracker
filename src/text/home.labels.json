@@ -324,12 +324,12 @@
     "linkedSome": "…when some are linked (listed under it, each with Disconnect)",
     "linkedHow": "…under the list: how to link one (sign out, sign in with it using the same email)",
     "linkedCouldnt": "…when the list didn't load",
-    "unlinkTitle": "Confirm box title before removing a linked login",
+    "unlinkTitle": "Confirm box title before disconnecting a linked login",
     "unlinkText": "Confirm box text",
     "unlinkYes": "Confirm box button",
-    "unlinked": "After removing a linked login: title",
-    "unlinkedText": "After removing a linked login: text",
-    "unlinkRelay": "Confirm text when removing Apple from an account whose email is Apple's hidden relay address"
+    "unlinked": "After disconnecting a linked login: title",
+    "unlinkedText": "After disconnecting a linked login: text",
+    "unlinkRelay": "Confirm text when disconnecting Apple from an account whose email is Apple's hidden relay address"
   },
   "patreon": {
     "_": "Account tab: the Patreon supporter card (#647). Shown only when the server has a Patreon client set.",
