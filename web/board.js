@@ -2613,7 +2613,7 @@
     await layout({ maps: [Object.assign({ id: mid, scale: Math.min(20, Math.max(0.05, G().sq / SQ)) }, at)] }, true);
     await readMaps(); fit();
   }
-  // ── The battle map library (#662, Menno 3 Dec): 216 painted maps, web/art/maps/<id>.webp (2048 px on the long side,
+  // ── The battle map library (#662, Menno 3 Dec): 216 painted maps, web/art/maps/<id>.webp (up to 4096 px a side and under 8 MP, tools/art/upscale_maps.py;
   // no grid in the picture), 320 px thumbs in thumbs/, the list in index.json (tools/art/map_library.py; never in the
   // service worker's files). Like Ground, a picked map is sent as an ordinary map through upload() and laid on the
   // grid's corner at its size in squares (w × h from the index): nothing new is stored, and the DM moves, hides or
