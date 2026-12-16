@@ -91,7 +91,7 @@ withBrowser(async browser => {
   await p.click('.toast.geartoast .gundo'); await p.waitForTimeout(250);
   { const x = await look(p); check('Undo: both daggers back, nothing lost, nothing on the change list, the toast gone', x.dagger === 2 && !x.lost.length && !x.ch.length && !Object.keys(x.gear).length && !(await p.$('.toast.geartoast')), x); }
   await viaMenu(p, '[data-act="geareq"][data-k="'+SWORD+'"]'); await p.waitForTimeout(250);
-  check('Stow the shortsword: out of the attacks at once, toast "Shortsword stowed." with Undo', !(await look(p)).attacks.some(t => /^Shortsword/.test(t)) && await p.evaluate(() => document.querySelector('.toast.geartoast span').textContent === 'Shortsword stowed.' && !!document.querySelector('.toast.geartoast .gundo')));
+  check('Unequip the shortsword: out of the attacks at once, toast "Shortsword unequipped." with Undo (renamed from Stow, Menno 16 Dec)', !(await look(p)).attacks.some(t => /^Shortsword/.test(t)) && await p.evaluate(() => document.querySelector('.toast.geartoast span').textContent === 'Shortsword unequipped.' && !!document.querySelector('.toast.geartoast .gundo')));
   await p.click('.toast.geartoast .gundo'); await p.waitForTimeout(250);
   { const x = await look(p); check('Undo: the shortsword equipped again, no toast of its own, nothing on the change list', x.attacks.some(t => /^Shortsword/.test(t)) && !x.ch.length && !(await p.$('.toast.geartoast')), x); }
   // keyboard only: focus the rope's Drop, Enter
