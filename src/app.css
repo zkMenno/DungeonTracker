@@ -471,7 +471,8 @@ details.ifx[open] .chev{transform:translateY(4px) rotate(225deg)}
 .modal.artzoom{cursor:zoom-out}
 .zoombox{position:relative;margin:0;max-width:min(320px,100%);text-align:center}
 .zoombox .x2{position:absolute;top:8px;right:8px}
-.zoombox img{display:block;width:min(256px,100%);height:auto;aspect-ratio:1;margin:18px auto 12px;border-radius:50%;box-shadow:0 0 0 3px var(--ir,transparent)}
+.zoombox img{display:block;width:min(256px,100%);height:auto;aspect-ratio:1;margin:18px auto 12px;border-radius:50%}
+.zoomrar{margin:2px 0 0;font-size:.75rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
 .zoombox figcaption{font-weight:700;font-size:1.1rem;overflow-wrap:anywhere;text-wrap:balance}
 /* an item's own picture (#637): any shape the server kept, cut to the circle; Hang a picture and Take it down under the
    name, for who may change it (11-gear-and-traits.js openItemArt). Taps here don't close the window (no zoom-out). */
