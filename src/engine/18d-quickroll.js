@@ -114,10 +114,10 @@ function paintRollBox(){
   fitDock();
   box.hidden = !rollBoxOpen; if (btn) btn.setAttribute('aria-expanded', String(rollBoxOpen));
   if (!rollBoxOpen) { box.innerHTML = ''; return; }
-  // title and search stay pinned at the top while the list scrolls
-  box.innerHTML = '<div class="qrtop"><div class="cardhead" style="margin-bottom:8px"><h2 class="boxh">{{menu.quickRoll.quickRoll}}</h2><button class="x2" data-act="rollboxclose" aria-label="{{attr:menu.quickRoll.close}}">×</button></div>'
+  // the title row (and its ×) stays pinned while the list scrolls; search and sort scroll away with it (Menno, 16 Dec)
+  box.innerHTML = '<div class="qrtop"><div class="cardhead" style="margin-bottom:0"><h2 class="boxh">{{menu.quickRoll.quickRoll}}</h2><button class="x2" data-act="rollboxclose" aria-label="{{attr:menu.quickRoll.close}}">×</button></div></div>'
     + '<div class="qrfind"><input id="qrsearch" class="qrsearch" type="search" enterkeyhint="search" placeholder="{{attr:menu.quickRoll.searchPerceptionInitiativeSt}}" autocomplete="off">'
-    + sortSelect('id="qrsort" class="qrsort"', qrSort()) + '</div></div>'
+    + sortSelect('id="qrsort" class="qrsort"', qrSort()) + '</div>'
     + '<div class="qrlist">'+(typeof srToBox === 'function' ? srToBox() : '')+freeBox()+qrRows().map(([title, rows]) => { const drag = qrSort() === 'custom' && rows.length > 1;
       return '<div class="qrsec'+(drag ? ' qrdrag' : '')+'"><h3 class="menuh">'+title+(drag ? '<span class="qrdraghint">'+(deskFine() ? '{{menu.quickRoll.dragToReorder}}' : '{{menu.quickRoll.holdAndDragTo}}')+'</span>' : '')+'</h3>'
         + rows.map(r => { const on = qrFavs().includes(r.label);
