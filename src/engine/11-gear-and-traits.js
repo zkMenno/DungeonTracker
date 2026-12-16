@@ -572,7 +572,8 @@ function itemPicMay(i){
 }
 
 // The big picture (#621): an item's painting at its full size (256 px, all there is) in a window with its name; tap
-// anywhere, ✕ or Escape closes it, focus goes back to the row. A short fade, as every window (DESIGN.md §4).
+// anywhere, ✕ or Escape closes it, focus goes back to the row. No rarity ring here (Menno, 16 Dec): the name keeps its
+// rarity colour and a small rarity tag sits under it. A short fade, as every window (DESIGN.md §4).
 // A custom or homebrew item's window (#637) also has, for who may change it, Hang a picture (or Hang a new one) and
 // Take it down (asks first, in place), with a line on who sees it; taps on them don't close the window.
 function openItemArt(n, fresh){
@@ -584,9 +585,8 @@ function openItemArt(n, fresh){
   const k = rarOf(n);
   const it = itemPicItem(n), may = itemPicMay(it), key = itemPicKey(it);
   wrap.innerHTML = '<figure class="mbox zoombox"><button type="button" class="x2" data-i="close" aria-label="{{attr:gear.panel.closePicture}}">×</button>'
-    + '<img src="'+esc(src)+'" alt="" width="256" height="256"><figcaption'+(k ? ' class="rar-'+k+'"' : '')+'>'+esc(n)+'</figcaption>'
+    + '<img src="'+esc(src)+'" alt="" width="256" height="256"><figcaption'+(k ? ' class="rar-'+k+'"' : '')+'>'+esc(n)+'</figcaption>'+(k ? '<p class="zoomrar">'+k.replace('-', ' ')+'</p>' : '')
     + (may ? '<div class="zoomctl"></div>' : '') + '</figure>';
-  if (k) wrap.querySelector('img').style.setProperty('--ir', 'var(--rr-' + k + ')');   // (its rarity ring)
   const close = () => { release(); wrap.remove(); };
   const release = modalKeys(wrap, close);
   wrap.addEventListener('click', close);
