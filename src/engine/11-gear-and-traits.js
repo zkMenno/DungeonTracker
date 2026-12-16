@@ -374,8 +374,9 @@ function gearPanel(){
       + (live ? useBtn(un) : '');
     const cnt = (live ? '<span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>' : i.qty>1 ? '<span class="qty">×'+esc(i.qty)+'</span>' : '')
       + (i.uses ? ' <span class="small muted">{{gear.panel.uses used='+esc(itemUsesLeft(i))+' max='+esc(i.uses.max)+'}}</span>' : '');
-    const sub = cnt || sec ? '<span class="gsub"><span class="gcnt">'+cnt+'</span>'+(sec ? '<span class="gsec">'+sec+'</span>' : '')+'</span>' : '';
-    return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'" data-gk="'+gearKey(i)+'"><span class="n"><span class="gtl">'+gearGrip(i)+'<span class="iemo" aria-hidden="true">'+itemEmo(i)+'</span>'+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+'</span>'
+    // (a plain count with nothing else for the line stays beside the name: "Torch ×10" keeps one line)
+    const two = !!(sec || i.uses), sub = two ? '<span class="gsub"><span class="gcnt">'+cnt+'</span>'+(sec ? '<span class="gsec">'+sec+'</span>' : '')+'</span>' : '';
+    return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'" data-gk="'+gearKey(i)+'"><span class="n"><span class="gtl">'+gearGrip(i)+'<span class="iemo" aria-hidden="true">'+itemEmo(i)+'</span>'+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(two || !cnt ? '' : ' '+cnt)+'</span>'
     // the row's chips on their own line under the name (Menno, 2 Dec, H11-7: so the buttons fit beside the name)
     + (chips && !chipsIn && !at ? '<span class="chipline">' + chips + '</span>' : '')
     + (i.added ? '<span class="addline">'+(i.from ? '<span class="chip gfrom">{{gear.gift.from name='+esc(i.from)+'}}</span> ' : '')+'<span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
