@@ -270,7 +270,9 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .atk{display:grid;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:var(--raised);position:relative;
   grid-template-columns:minmax(0,1fr);gap:6px;border-color:color-mix(in srgb,var(--rope) 70%,var(--line))}
 .atk.hero{border-color:var(--brass);box-shadow:var(--shadow);background:linear-gradient(90deg,var(--brass-soft),var(--raised) 60%)}
-.dragmode .dragging .atk,.dragmode .spell.dragging,.dragmode .qrrow.dragging{border-color:var(--sea)}
+/* a dragged attack, spell, Quick roll or gear row shows only its ring (.dragmode .dragging below), not its own
+   border or dividing lines (Menno, 16 Dec) */
+.dragmode .dragging .atk,.dragmode .spell.dragging,.dragmode .qrrow.dragging,.dragmode .dragging .item{border-color:transparent}
 .atkdrag{border-radius:var(--r)}
 .favbtn{position:absolute;right:8px;bottom:6px;width:34px;height:34px;border:0;background:none;padding:0;font-size:1.35rem;line-height:1;color:var(--muted);cursor:pointer;z-index:1}
 .favbtn.on{color:var(--brass)}
@@ -471,7 +473,8 @@ details.ifx[open] .chev{transform:translateY(4px) rotate(225deg)}
 .modal.artzoom{cursor:zoom-out}
 .zoombox{position:relative;margin:0;max-width:min(320px,100%);text-align:center}
 .zoombox .x2{position:absolute;top:8px;right:8px}
-.zoombox img{display:block;width:min(256px,100%);height:auto;aspect-ratio:1;margin:18px auto 12px;border-radius:50%;box-shadow:0 0 0 3px var(--ir,transparent)}
+.zoombox img{display:block;width:min(256px,100%);height:auto;aspect-ratio:1;margin:18px auto 12px;border-radius:50%}
+.zoomrar{margin:2px 0 0;font-size:.75rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
 .zoombox figcaption{font-weight:700;font-size:1.1rem;overflow-wrap:anywhere;text-wrap:balance}
 /* an item's own picture (#637): any shape the server kept, cut to the circle; Hang a picture and Take it down under the
    name, for who may change it (11-gear-and-traits.js openItemArt). Taps here don't close the window (no zoom-out). */
@@ -1523,7 +1526,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 #menubox.moreup > .cardhead:first-child::after{display:none}   /* the strip above replaces this here */
 /* a group heading straight above a row: the row's own 8 px spacer isn't needed */
 #menubox .mgroup + div[style*="height:8px"]{display:none}
-.qrtop{position:sticky;top:-12px;z-index:3;background:var(--surface);margin:-12px -14px 8px;padding:12px 14px 10px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.qrtop{position:sticky;top:-12px;z-index:3;background:var(--surface);margin:-12px -14px 10px;padding:12px 14px 8px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 /* scrolled down: a matching "more above" strip hangs under the pinned top */
 .restbox.moreup .qrtop::after,.restbox.moreup > .cardhead:first-child::after{content:'▴ scroll for more';position:absolute;left:0;right:0;top:100%;padding:6px 0 18px;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(var(--surface) 45%,transparent);pointer-events:none}
 /* the top row (‹ Menu · ×) stays put while a long menu view scrolls */
@@ -2579,7 +2582,7 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .sfxbox{display:grid;justify-items:center;gap:6px;padding:22px 28px;border-radius:18px;background:var(--surface);border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.45);text-align:center}
 .sfxbox b{font-size:1.1rem} .sfxbox span:last-child{color:var(--muted);font-size:1rem}
 .sfxspin{font-size:2.2rem;display:inline-block}
-.sfxok{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:var(--good);color:#fff;font-size:2rem;font-weight:800}
+.sfxok{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:var(--good);color:var(--bg);font-size:2rem;font-weight:800}   /* (--bg on --good: dark on the light dark-mode green, light on the deep light-mode one; Menno, 16 Dec) */
 @media (prefers-reduced-motion:no-preference){
   .sfxspin{animation:sfxspin .8s linear infinite}
   @keyframes sfxspin{to{transform:rotate(360deg)}}
