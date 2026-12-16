@@ -407,7 +407,7 @@ button.itic:focus-visible{outline:2px solid var(--brass);outline-offset:3px}
 /* gear rows keep their full width with Reorder on: the grip takes the place of the item's emoji (Menno, 16 Dec: the
    30 px column cut the names in bags short) */
 .grips [data-gl] > .item.gr:not(:only-of-type) .gtl > .iemo{visibility:hidden}
-.grips [data-gl] > .item.gr .ghandle{left:-8px;width:40px}
+.grips [data-gl] > .item.gr .ghandle{left:-10px}
 html:not(.grips) .ghandle{display:none}
 .ghandle{position:absolute;left:-44px;top:0;   /* (inside the title line, H13-1: centred on the name whatever the row's padding) */
   display:grid;place-items:center;width:44px;height:44px;padding:0;
