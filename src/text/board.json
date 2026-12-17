@@ -45,7 +45,8 @@
     "lock": "Lock tokens",
     "locked": "Tokens locked",
     "cover": "Cover",
-    "fog": "Fog"
+    "fog": "Fog",
+    "ribbon": "Party"
   },
   "rail": {
     "view": "View",
@@ -795,5 +796,10 @@
   },
   "help": {
     "label": "How it works"
+  },
+  "ribbon": {
+    "label": "The party",
+    "hp": "{hp} of {max} HP",
+    "down": "down"
   }
 }
