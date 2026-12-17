@@ -21,7 +21,7 @@
 // item_pics?filter=homebrew.name~…). As #770's spectatorQueryOK (board_maps.go), but the other way round: the app's
 // own queries name none of these, so guardListQuery and guardSubQuery give anyone but a superuser 400 for a filter or
 // sort that names play, state, dm_gifts or homebrew_items anywhere outside a quoted value, or goes through homebrew
-// (item_pics.homebrew != '' stays: it only says a picture belongs to a library item, web/sheet-boot.js itemPics).
+// (item_pics.homebrew != ” stays: it only says a picture belongs to a library item, web/sheet-boot.js itemPics).
 // The filter is read with PocketBase's own scanner (fexpr), so a quote or a comment can't make the two disagree.
 package main
 
