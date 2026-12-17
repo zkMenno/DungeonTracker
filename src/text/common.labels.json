@@ -82,7 +82,13 @@
     "thankYou": "Heading: Thank you!",
     "yourMessageIsIn": "Text: Your message is in.",
     "ifAReplyHelps": "Text: If a reply helps, you’ll get one by email.",
-    "close2": "Button: Close"
+    "close2": "Button: Close",
+    "reportTitle": "Report dialog: heading, in place of “Feedback”",
+    "reportSub": "Report dialog: the intro under the heading. Privacy text (says the uploader isn’t told who reported): needs Menno’s ship it",
+    "reporting": "Report dialog: before the reported thing’s name (a map, handout, portrait, item or campaign name)",
+    "reportPicture": "Report dialog: the name shown when the thing has none",
+    "reportWhy": "Report dialog: label of the text box",
+    "reportHint": "Report dialog: empty-box hint"
   },
   "sheetLoad": {
     "_": [

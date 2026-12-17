@@ -532,5 +532,10 @@
     "dropTitle": "Back to the D&D Beyond portrait?",
     "dropBody": "Your uploaded picture is deleted from our server. You can upload one again any time.",
     "dropOk": "Delete my picture"
+  },
+  "report": {
+    "title": "Report a picture",
+    "sub": "Someone else’s upload on this sheet",
+    "portrait": "Portrait of {name}"
   }
 }

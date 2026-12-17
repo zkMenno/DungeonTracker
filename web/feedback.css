@@ -1,5 +1,5 @@
 /* ── Feedback dialog (web/feedback.js) ─────────────────────────────────────────────────────────────────── */
-/* The 🐞 Bug · 💡 Idea · 💬 Other dialog. Loaded by feedback.js the first time the dialog opens, on the home pages
+/* The 🐞 Bug, 💡 Idea or 💬 Other dialog, and 🚩 Report a picture (no kind picker, .fbwhat names the picture). Loaded by feedback.js the first time the dialog opens, on the home pages
    and the sheet pages alike, so it only uses the theme tokens (src/theme.css, and skins.css built from src/looks/) and its own .fb* classes.
    .show on .fbpop fades the backdrop in and lifts the card; the thank-you card reuses .fbcard with .fbtick-big.
    Text size: 18 px in px, not rem, because the home pages' rem is 16 px and the sheets' 18 px; every sentence in
@@ -27,6 +27,8 @@ form.fbcard > .fbtick-big{margin:0 auto}
 .fbcard h2{margin:0 0 6px;font-family:var(--f-display);font-size:24px}
 .fbsub{margin:0 0 14px;color:var(--muted);line-height:1.5}
 .fbbeta{margin:0 0 14px;padding:10px 14px;border-radius:12px;color:var(--muted);line-height:1.5;border:1px solid color-mix(in srgb,var(--brass) 30%,var(--line));background:color-mix(in srgb,var(--brass) 7%,transparent)}
+/* a report (#934): the reported thing's name in a quiet box over the text box; a long or unbroken name wraps */
+.fbwhat{padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--raised);line-height:1.4;overflow-wrap:anywhere}
 .fbbeta .betatag{display:inline-block;font-size:.6875rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:1;padding:3px 7px;margin-right:4px;border-radius:999px;border:1px solid var(--brass);color:var(--brass)}
 .fbx{position:absolute;top:12px;right:12px;width:36px;height:36px;display:grid;place-items:center;padding:0;border-radius:50%;border:0;cursor:pointer;line-height:0;
   color:var(--ink);background:color-mix(in srgb,var(--ink) 9%,transparent);transition:background .15s,transform .25s}
