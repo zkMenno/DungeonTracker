@@ -10,8 +10,8 @@
 // (which strips all metadata) and checks the quota in its own transaction (two tabs at once).
 // API (window.Uploader):
 //   zone({ profile, send, pb, say, done }) → the zone element (a div.upzone), to put in a dialog or card.
-//     profile: 'portrait' (the middle square, 1024 px JPEG, by web/sheet-boot.js shrinkPortrait), 'campaign' (at most
-//       1600 px, JPEG under 3 MB) or 'npc' (at most 1024 px, PNG kept see-through, for DMFoes.framedPic).
+//     profile: 'campaign' (at most 1600 px, JPEG under 3 MB; the portrait uses it too, its framing step makes the
+//       square) or 'npc' (at most 1024 px, PNG kept see-through, for DMFoes.framedPic).
 //     send(blob) → Promise: the caller's upload of the shrunk picture; throw its PocketBase error as it is.
 //     pb: the page's PocketBase client (for the storage-full message). say(text, bad): where messages go (default:
 //       the zone's own line; '' clears). done(result): after send resolves. el.pick() opens the file picker.
@@ -43,7 +43,6 @@
     let bmp;
     try { bmp = await createImageBitmap(file); } catch (_) { throw upErr('{{plain:common.upload.unreadable}}'); }
     const w = bmp.width, h = bmp.height;
-    if (profile === 'portrait') { bmp.close(); return window.shrinkPortrait(file); }   // item pictures use it too (#637)
     const long = profile === 'npc' ? 1024 : 1600, k = Math.min(1, long / Math.max(w, h));
     if (profile === 'npc' && k === 1) { bmp.close(); return file; }   // small enough: as it is (framedPic makes the token)
     const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);

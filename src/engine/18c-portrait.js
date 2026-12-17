@@ -30,8 +30,8 @@ function portraitRow(open, chev){
     + '<p class="small muted sndnote">{{menu.portrait.note}}</p></div>';
 }
 // The uploader zone (#294), made once on first open (web/uploader.js is fetched then) and moved into each repaint, so
-// a picture on its way keeps its busy state and message. Profile 'campaign' (at most 1600 px, the whole picture), not
-// 'portrait': that one keeps only the middle square, and the framing step needs the whole picture to choose from.
+// a picture on its way keeps its busy state and message. Profile 'campaign' (at most 1600 px, the whole picture):
+// the whole picture (up to 1600 px), so the framing step can choose any part of it.
 function picZone(){
   const at = document.querySelector('#menubox [data-piczone]'); if (!at) return;
   if (PIC.zone) { at.appendChild(PIC.zone); return; }
