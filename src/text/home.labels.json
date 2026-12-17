@@ -995,7 +995,18 @@
       "rRare": "Item form and list: a rarity",
       "rVeryRare": "Item form and list: a rarity",
       "rLegendary": "Item form and list: a rarity",
-      "rArtifact": "Item form and list: a rarity"
+      "rArtifact": "Item form and list: a rarity",
+      "secPic": "Items form: heading of the item’s picture part (#766)",
+      "picHelp": "Items form: who sees the item’s picture",
+      "picAlt": "Screen-reader text of the item’s picture",
+      "picChoose": "Screen-reader label of the hidden file picker",
+      "picHang": "Items form: button to choose a picture",
+      "picReplace": "Items form: button to replace the picture",
+      "picRemove": "Items form: button to remove the picture (asks first)",
+      "picRemoveSure": "Items form: the in-place question before removing the picture",
+      "picBusy": "Items form: while the picture goes up",
+      "picDone": "Items form: the picture is saved",
+      "picGone": "Items form: the picture is removed"
     }
   },
   "settings": {

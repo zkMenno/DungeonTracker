@@ -372,7 +372,17 @@
     "failed": "That didn’t go through. Try again in a moment.",
     "givenTo": "Given to {name}",
     "waiting": "Offered to {name}, waiting for them to accept",
-    "from": "From {name}"
+    "from": "From {name}",
+    "dmOffer": "The DM of {table} offers you {item}.",
+    "acceptedDm": "{item} from the DM of {table} is yours.",
+    "fromDm": "From the DM",
+    "readMore": "Read more",
+    "readMoreName": "Read all of {name}",
+    "moreGone": "That text isn’t there any more.",
+    "partyOn": "Show to party",
+    "partyOff": "Hide from party",
+    "partyShown": "{name} now shows to your party.",
+    "partyHidden": "{name} is hidden from your party again."
   },
   "party": {
     "whose": "Whose gear",

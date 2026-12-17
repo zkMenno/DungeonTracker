@@ -417,3 +417,7 @@ details.hbmore>summary:focus-visible{outline:2px solid var(--brass);outline-offs
 .hbwait{display:flex;align-items:center;gap:12px;justify-content:space-between}
 .hbwn{min-width:0;overflow-wrap:anywhere}
 .hbwait .btn.small{flex:none;min-height:44px}
+/* the item's picture (slice B): a small square beside the line on who sees it */
+.hbpic{display:flex;align-items:center;gap:12px;min-width:0}
+.hbpic img{flex:none;border-radius:12px;border:1px solid var(--line);object-fit:cover}
+.hbpic p{margin:0;text-wrap:pretty}

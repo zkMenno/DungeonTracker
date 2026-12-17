@@ -38,9 +38,9 @@
 //  10. 🎭 NPCs (#694, web/dm-npcs.js): the DM's named NPCs, their profiles and Add to fight, in a tab of their own. Its script loads at the tab's first open (#787), like the journal's.
 //  11. 🎁 Items (#766, web/dm-items.js): the DM's homebrew items, handed out to seated characters, and the gifts waiting
 //      for an answer with Take back. The co-DM has it too (O3a); its script loads at the tab's first open, like the NPCs'.
-// Layout (#357, spec: the project doc claude/dm-screen-spec.md): a header with the table's name, then five tabs:
+// Layout (#357, spec: the project doc claude/dm-screen-spec.md): a header with the table's name, then seven tabs:
 //   🏰 Overview (the party from the board's summary with AC, the initiative now with Next turn, the last 3 rolls), 🍻 Party (who's seated, 6 and 8), ⚔️ Combat (the
-//   turn order and 5), 🎲 Rolls (3 and 4) and ⚙️ Settings (2's table controls, 7, Run another campaign: it leads to
+//   turn order and 5), 🎭 NPCs (10), 🎁 Items (11), 🎲 Rolls (3 and 4) and ⚙️ Settings (2's table controls, 7, Run another campaign: it leads to
 //   becoming the DM of another campaign and to a table with a code, as #322 left it).
 //   On a phone a round 🎲 opens Your dice over any tab; on a laptop the header's 🎲 Your dice does, and the page widens.
 // Everything is drawn from state with esc() on every value that came from the server or a player; no script libraries
