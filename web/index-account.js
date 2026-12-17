@@ -298,19 +298,28 @@ function bindUnits(me){
 const helpCard = () => `<section class="card">${secH('💬', '{{home.help.helpFeedback}}')}
     <p class="muted">{{home.help.somethingBrokenConfusingOr}}</p>
     <div class="row"><button class="btn" type="button" data-feedback="bug">{{home.help.reportABug}}</button><button class="btn" type="button" data-feedback="idea">{{home.help.shareAnIdea}}</button></div></section>`;
+// ── Storage card (#294; server/storage_usage.go): one line, the account's own uploads against its quota (admin and
+// Patreon space included), always shown when signed in. It was the Patreon card's line, hidden with that card while
+// the server has no Patreon client. The upload dialogs show the same line (web/uploader.js Uploader.usage).
+const sizeText = b => b >= 1 << 30 ? (Math.round(b / (1 << 30) * 10) / 10) + ' GB' : Math.round(b / (1 << 20)) + ' MB';
+const storageCard = () => `<section class="card" id="storagecard">${secH('🗄️', '{{home.storage.title}}')}<p class="small" id="storageline">&nbsp;</p></section>`;
+async function paintStorage() {
+  const l = $('#storageline'); if (!l) return;
+  let s; try { s = await pb.send('/api/storage', { requestKey: null }); } catch (_) { return; }   // offline: the line stays empty
+  l.textContent = `{{plain:common.upload.usage used=${sizeText(+s.used || 0)} quota=${sizeText(+s.quota || 0)}}}`;
+}
 // ── Patreon supporter card (#647; server/patreon.go) ────────────────────────────────────────────────────────
 // Hidden until GET /api/patreon/me answers (404 while the server has no Patreon client). Perks are storage and a badge
 // only, never a feature (project doc claude/referral-spec.md "Never a reward"). Linking: Patreon sends the browser back
 // to /?patreon=back&code=…&state=…#account and this page finishes it with the player's own sign-in, so no cookie is
 // needed (the privacy page says the app uses none). Moves into the private supporters module with the server part (#651).
-const sizeText = b => b >= 1 << 30 ? (Math.round(b / (1 << 30) * 10) / 10) + ' GB' : Math.round(b / (1 << 20)) + ' MB';
 const patreonCard = () => '<section class="card" id="patreoncard" hidden></section>';
 async function paintPatreon() {
+  paintStorage();   // linking or unlinking changes the quota
   const c = $('#patreoncard'); if (!c) return;
   let me; try { me = await pb.send('/api/patreon/me', { requestKey: null }); } catch (_) { c.hidden = true; return; }
   c.innerHTML = `${secH('🎗️', '{{home.patreon.title}}')}${me.active ? '<p><span class="betatag">{{home.patreon.badge}}</span></p>' : ''}
     <p class="small muted">${me.linked ? (me.active ? '{{home.patreon.active}}' : '{{home.patreon.inactive}}') : '{{home.patreon.what}} {{home.patreon.seePage}}'}</p>
-    <p class="small">{{home.patreon.storage used=${esc(sizeText(+me.usedBytes || 0))} quota=${esc(sizeText(+me.quotaBytes || 0))}}}</p>
     <div class="row saverow">${me.linked ? `<button class="btn" type="button" id="patreonoff">{{home.patreon.unlink}}</button>`
       : `<button class="btn primary" type="button" id="patreonon">{{home.patreon.link}}</button>`}</div>`;
   c.hidden = false;

@@ -86,3 +86,19 @@ html{--ease-out:cubic-bezier(.23,1,.32,1);--ease-in-out:cubic-bezier(.77,0,.175,
   /* spacing (DESIGN.md §2; #578, Menno 2 Dec: "whitespace is important"): --space-section is the room between the
      cards of a page (the signed-in tabs, the staff dashboard). One value, so every tab breathes the same. */
   --space-section:20px}
+/* One uploader's drop zone (web/uploader.js, #294): every picture upload, on the sheet, the DM screen and the board.
+   Here because every page links this file; the buttons are the page's own .btn. Hover only on mouse (DESIGN.md §6). */
+.upzone{border:2px dashed var(--line);border-radius:12px;padding:16px;display:grid;gap:12px;min-width:0;
+  transition:border-color var(--t-small) ease,background-color var(--t-small) ease}
+.upzone.over{border-color:var(--brass);background-color:rgba(226,176,74,.08)}
+.upzone[aria-busy]{opacity:.7}
+.upzone:focus-visible,.uppaste:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.upzone .uprow{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.upzone .uphint,.upzone .upmsg{margin:0;text-wrap:pretty;overflow-wrap:anywhere}
+.upzone .upmsg:empty{display:none}
+.upzone .upmsg.bad{color:var(--hp)}
+.uppaste{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:16px;color:var(--muted);
+  cursor:text;-webkit-user-select:text;user-select:text}
+.uppaste:empty::before{content:attr(data-ph)}
+@media (hover:none),(pointer:coarse){.upzone .uphint{display:none}}
+@media (hover:hover) and (pointer:fine){.upzone:hover{border-color:var(--brass)}}

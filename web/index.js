@@ -635,7 +635,7 @@ async function renderHome() {
     ${coffeeCard()}
     </div>
     <div class="htab" data-tab="party">${campHead()}<div id="shared" class="camps"><p class="muted">{{home.list.loading}}</p></div>` + joinCard() + inviteCard() + '</div>'
-    + '<div class="htab" data-tab="account">' + settingsCard(me) + secCard(me) + patreonCard() + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div></div>';
+    + '<div class="htab" data-tab="account">' + settingsCard(me) + secCard(me) + storageCard() + patreonCard() + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div></div>';
   // shows one tab and remembers it on this device
   // (a proper tab widget for screen readers: each tab names its panel, only the chosen tab is in the Tab order, and
   // ← / → (↑ / ↓ in the side menu) / Home / End move between tabs)

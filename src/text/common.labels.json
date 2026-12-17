@@ -433,5 +433,36 @@
     ],
     "patreon": "Patreon button",
     "soon": "Shown instead of the Patreon button while the Patreon address is empty"
+  },
+  "upload": {
+    "_": [
+      "Picture uploads",
+      "The one drop zone in every picture upload (portrait, campaign picture, NPC art) and the storage line."
+    ],
+    "zone": "Screen reader name of the drop zone",
+    "drop": "Hint over the buttons (computers only)",
+    "choose": "Button: opens the file picker",
+    "photo": "Button: opens the camera (phones and tablets only)",
+    "pasteHere": [
+      "Box: long-press it to paste a picture",
+      "Shown inside the box, and its screen reader name."
+    ],
+    "working": "Message while the picture is shrunk and sent",
+    "notPicture": "Message: the file isn’t a picture (a PDF, say)",
+    "unreadable": [
+      "Message: the browser can’t open the picture",
+      "Mostly iPhone photos (HEIC) on a computer."
+    ],
+    "tooBig": "Message: the file is over 50 MB",
+    "offline": "Message: no connection, nothing sent or queued",
+    "full": [
+      "Message: the account’s storage is full",
+      "{quota} is the player’s own allowance, admin and Patreon space included."
+    ],
+    "failed": "Message: the upload failed for another reason",
+    "usage": [
+      "Storage line",
+      "On the Account tab and in the upload dialogs. Maps, scenes, handouts, stickers, and enemy, NPC, campaign and item pictures count."
+    ]
   }
 }

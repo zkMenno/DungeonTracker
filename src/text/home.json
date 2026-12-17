@@ -297,7 +297,6 @@
   "patreon": {
     "title": "Patreon supporter",
     "what": "Supporters on Patreon get more upload storage for maps, handouts and pictures, and a supporter badge here. Every feature stays free for everyone.",
-    "storage": "Storage: {used} of {quota} used",
     "link": "Link Patreon",
     "unlink": "Unlink Patreon",
     "seePage": "<a href=\"/support\">How to support Dungeon Tracker</a>",
@@ -858,5 +857,8 @@
     "slowDown": "D&D Beyond needs a breather: try Refresh again in a few minutes.",
     "runDm": "Run as DM",
     "playAs": "Play as {name}"
+  },
+  "storage": {
+    "title": "Your uploads"
   }
 }
