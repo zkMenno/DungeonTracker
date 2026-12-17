@@ -437,6 +437,7 @@ async function exportData() {
     const data = { exported: new Date().toISOString(), account: { email: account.email, username: account.username, verified: account.verified, created: account.created, units: account.units || '' },
       linkedSignIns: linked, characters, trackers, notes, tableSeats, tables, enemyTypes, enemyPictures, fights, feedback, signins,
       dmJournal: dm.journal, boardScenes: dm.scenes, boardStickers: dm.stickers, boardHandouts: dm.handouts, boardMaps: dm.maps, campaignPictures: dm.campaignPics || [], itemPictures: dm.itemPics || [], npcs: dm.npcs || [], cards: dm.cards || [], itemGifts: dm.itemGifts || [],
+      homebrewItems: dm.homebrew || [], homebrewGiven: dm.homebrewGiven || [], homebrewReceived: dm.homebrewReceived || [],   // DM homebrew items (#766)
       settings: prefs[0] ? { values: (prefs[0].data || {}).p || {}, changed: (prefs[0].data || {}).at || {}, updated: prefs[0].updated } : null,
       patreon: patreon && patreon.linked ? { patreonUserId: patreon.patreonId, tier: patreon.tier, active: patreon.active, checked: patreon.checked } : null };
     const a = document.createElement('a');

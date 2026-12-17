@@ -634,6 +634,11 @@ module.exports.forgetDm = function forgetDm(userId, app) {
   // and the campaign and item pictures they uploaded on any other table (one they stepped down from, or co-DM'd): a
   // deleted account's files go (#771)
   for (const c of ["table_pics", "item_pics"]) for (const p of app.findRecordsByFilter(c, "by = {:u}", "", 0, 0, { u: userId })) app.delete(p);
+  // and their homebrew library (#766, D6a: the items go, gifts already accepted stay with their players): first the
+  // pending gifts of their items (dm_gifts.hb doesn't cascade, so they would stay as offers of an item nobody has),
+  // then the items, whose pictures go by item_pics' cascade
+  for (const g of app.findRecordsByFilter("dm_gifts", "hb.owner = {:u} && state = 'pending'", "", 0, 0, { u: userId })) app.delete(g);
+  for (const r of app.findRecordsByFilter("homebrew_items", "owner = {:u}", "", 0, 0, { u: userId })) app.delete(r);
 };
 // A code table nobody can reach any more (no character at it, no DM) is deleted with its feeds
 // (app: the transaction, so a join at the same moment either comes first and keeps it, or finds it gone)
