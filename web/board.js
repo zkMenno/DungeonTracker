@@ -50,6 +50,9 @@
 // takes it off: board_hooks.js syncFoes); the DM's board gets those from the routes' answers and the fight record
 // (fogged) and shows them dimmed, to move, open and reveal like any token. Painting: one finger or the mouse paints,
 // two fingers move and zoom; on a computer the right mouse button (or Space held) drags the map.
+// Vision memory (#939 G6): on maps with "Reveal around heroes" on, cells the heroes saw before but don't see now
+// (board.seen, the same encoding; the server keeps it) are drawn dim in the same canvas; the server takes the enemies
+// there off players' boards as under fog. A board without seen draws as before.
 // Token names (#291 job 2, Menno 19 Nov): enemies and NPCs are named by the DM screen's fight (Goblin alone, Goblin 1
 // and Goblin 2 once there are two), summons by the server the same way. The token pop's ✎ renames: the DM any token
 // (an enemy through the fight, so the DM screen agrees), a player their own character (on the board only) and their
@@ -102,7 +105,7 @@
     lineup: '',   // the map the DM is lining up on the board grid (#690): half see-through, on top, with a size handle
     coverSel: '', coverCol: '',   // the DM's selected cover (Cover panel) and the colour the next one gets
     sel: new Set(), selBox: false,   // multi-select (#347): the picked tokens; selBox: the next drag on the map draws a box
-    fogged: { t: [], f: [], s: [], mf: {}, mr: {} },     // the DM's board: the enemies under fog (#338), from the routes' answers and the fight record
+    fogged: { t: [], f: [], s: [], mf: {}, mr: {}, ms: {} },     // the DM's board: the enemies under fog (#338), from the routes' answers and the fight record
     fogDraft: null, fogGen: 0,    // the DM's fog being painted: {map id: cells} until the server has it
     fogTool: Object.assign({ add: true, rect: false, size: 2 }, ls.get('dt-board-fog-tool') || {}),
   };
@@ -803,22 +806,27 @@
     const f = st.board && st.board.fog && st.board.fog[m.id], g = fogCells(m);
     return f ? fogDecode(f, g.w * g.h) : null;
   }
+  // a map's dim cells (#939): seen before, not seen now
+  function seenBits(m) {
+    const f = st.board && st.board.seen && st.board.seen[m.id], g = fogCells(m);
+    return f ? fogDecode(f, g.w * g.h) : null;
+  }
   // one canvas a map, a pixel a cell, stretched over the map (pixelated: board.css says why)
   function drawFog() {
     const box = $('#bfog'); if (!box || !st.board) return;
     box.classList.toggle('dm', st.isDm);
-    const want = visibleMaps().slice().sort((a, b) => a.order - b.order).filter(m => fogBits(m));
+    const want = visibleMaps().slice().sort((a, b) => a.order - b.order).filter(m => fogBits(m) || seenBits(m));
     for (const el of [...box.children]) if (el.tagName === 'CANVAS' && !want.some(m => m.id === el.dataset.id)) el.remove();
     want.forEach((m, i) => {
       let el = box.querySelector('canvas[data-id="' + m.id + '"]');
       if (!el) { el = document.createElement('canvas'); el.className = 'bfogmap'; el.dataset.id = m.id; box.appendChild(el); }
-      const g = fogCells(m), key = (st.isDm ? 'm' : 'p') + (st.fogDraft && st.fogDraft[m.id] ? 'd' + st.fogGen : st.board.fog[m.id]);
+      const g = fogCells(m), key = (st.isDm ? 'm' : 'p') + (st.fogDraft && st.fogDraft[m.id] ? 'd' + st.fogGen : st.board.fog[m.id]) + '|' + ((st.board.seen || {})[m.id] || '');
       if (el.dataset.k !== key) {
         el.dataset.k = key;
         if (el.width !== g.w) el.width = g.w; if (el.height !== g.h) el.height = g.h;
-        const bits = fogBits(m), ctx = el.getContext('2d'), img = ctx.createImageData(g.w, g.h);
-        const alpha = st.isDm ? 140 : 255;   // the DM's fog dimmed in its own pixels (a CSS opacity costs a blend of the whole map each frame)
-        for (let k = 0; k < bits.length; k++) if (bits[k]) img.data[k * 4 + 3] = alpha;
+        const bits = fogBits(m), dim = seenBits(m), ctx = el.getContext('2d'), img = ctx.createImageData(g.w, g.h);
+        const alpha = st.isDm ? 140 : 255, half = st.isDm ? 60 : 150;   // the DM's fog dimmed in its own pixels (a CSS opacity costs a blend of the whole map each frame); seen before: half dark
+        for (let k = 0; k < g.w * g.h; k++) if (bits && bits[k]) img.data[k * 4 + 3] = alpha; else if (dim && dim[k]) img.data[k * 4 + 3] = half;
         ctx.putImageData(img, 0, 0);
       }
       el.style.transform = 'translate(' + m.x + 'px,' + m.y + 'px)';
@@ -970,7 +978,7 @@
   // the DM's board: the enemies under fog join the board's tokens and foes, marked fog (dimmed, drawn as any token)
   function takeFogged(g) { if (!st.isDm || !g) return; st.fogged = { t: Array.isArray(g.t) ? g.t.filter(t => t && typeof t.id === 'string') : [], f: Array.isArray(g.f) ? g.f : [],
     s: Array.isArray(g.s) ? g.s.filter(k => k && typeof k.id === 'string') : [],   // s: the stickers under fog (#352), drawn under the DM's dim fog
-    mf: obj(g.mf), mr: obj(g.mr) }; }   // the hidden maps' fog and reveal settings (#398: kept off the board players read)
+    mf: obj(g.mf), mr: obj(g.mr), ms: obj(g.ms) }; }   // the hidden maps' fog, reveal settings and dim cells (#398, #939: kept off the board players read)
   const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   function withFogged(nb) {
     if (!st.isDm) return nb;
@@ -980,13 +988,14 @@
     const sids = new Set((nb.stickers || []).map(k => k.id));
     nb.stickers = (nb.stickers || []).concat((st.fogged.s || []).filter(k => !sids.has(k.id)));
     nb.fog = Object.assign({}, st.fogged.mf, nb.fog); nb.reveal = Object.assign({}, st.fogged.mr, nb.reveal);
+    nb.seen = Object.assign({}, st.fogged.ms, nb.seen);
     return nb;
   }
   // the fight record changed the list (the live fight, readFight): the board again from what players have plus it
   function refog() {
     if (!st.board || !st.pub) return;
     st.board.tokens = st.pub.tokens.slice(); st.board.foes = st.pub.foes.slice(); st.board.stickers = (st.pub.stickers || []).slice();
-    st.board.fog = Object.assign({}, st.pub.fog); st.board.reveal = Object.assign({}, st.pub.reveal);
+    st.board.fog = Object.assign({}, st.pub.fog); st.board.reveal = Object.assign({}, st.pub.reveal); st.board.seen = Object.assign({}, st.pub.seen);
     withFogged(st.board); drawAll();
   }
 
@@ -1394,7 +1403,7 @@
     return h ? Array.from({ length: n }, (_, i) => (i === n - 1 && l) || {}) : Array.isArray(r[k]) ? r[k] : (r[k === 'undo' ? 'canUndo' : 'canRedo'] ? [{}] : []); };
   const norm = r => ({ id: r.id, table: r.table, grid: r.grid || { sq: 100, ox: 0, oy: 0, show: true }, locked: !!r.locked, tokens: Array.isArray(r.tokens) ? r.tokens : [],
     foes: Array.isArray(r.foes) ? r.foes : [], fx: Array.isArray(r.fx) ? r.fx : [], covers: Array.isArray(r.covers) ? r.covers : [], undo: hl(r, 'undo'), redo: hl(r, 'redo'), turn: r.turn || {}, v: +r.v || 0,
-    party: Array.isArray(r.party) ? r.party : [], fog: r.fog && typeof r.fog === 'object' && !Array.isArray(r.fog) ? r.fog : {}, reveal: r.reveal && typeof r.reveal === 'object' && !Array.isArray(r.reveal) ? r.reveal : {},
+    party: Array.isArray(r.party) ? r.party : [], fog: r.fog && typeof r.fog === 'object' && !Array.isArray(r.fog) ? r.fog : {}, reveal: r.reveal && typeof r.reveal === 'object' && !Array.isArray(r.reveal) ? r.reveal : {}, seen: r.seen && typeof r.seen === 'object' && !Array.isArray(r.seen) ? r.seen : {},
     stickers: Array.isArray(r.stickers) ? r.stickers : [],   // the DM's stickers (#344, drawn by web/board-scenes.js)
     tlights: r.tlights && typeof r.tlights === 'object' && !Array.isArray(r.tlights) ? r.tlights : {}, wv: +r.wv || 0,
     doors: r.doors && typeof r.doors === 'object' && !Array.isArray(r.doors) ? r.doors : {},   // the door marks players and the screen see (#770, the server's pick)   // token lights and the walls' version (#481, web/board-walls.js)
@@ -1420,7 +1429,7 @@
     if (ob && nb.v < ob.v) return;   // an older answer arriving late
     if (opts && opts.own) putBack = null;   // this person changed something else: Undo is the server's again (#538 job 2)
     if (opts && opts.fogged) takeFogged(opts.fogged);
-    st.pub = { tokens: nb.tokens.slice(), foes: nb.foes.slice(), stickers: nb.stickers.slice(), fog: Object.assign({}, nb.fog), reveal: Object.assign({}, nb.reveal) };
+    st.pub = { tokens: nb.tokens.slice(), foes: nb.foes.slice(), stickers: nb.stickers.slice(), fog: Object.assign({}, nb.fog), reveal: Object.assign({}, nb.reveal), seen: Object.assign({}, nb.seen) };
     withFogged(nb);   // the DM's board: the enemies under fog too (#338)
     const moved = ob ? nb.tokens.filter(t => { const o = ob.tokens.find(x => x.id === t.id); return o && (o.x !== t.x || o.y !== t.y); }).map(t => t.id) : [];
     // undo or redo: the redo list grew by an entry (undo) or lost the one it ended with (redo)
