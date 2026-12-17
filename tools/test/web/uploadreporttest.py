@@ -272,6 +272,10 @@ def kinds():
     f = [x for x in json.loads(c.execute("SELECT fields FROM _collections WHERE name = 'feedback'").fetchone()[0]) if x['name'] == 'kind'][0]['values']
     c.close(); return n, f
 n_before = kinds()[0]
+# `migrate down 1` reverts the newest applied migration; in a full run another test (prefsstriptest) re-applies its own
+# later, so this one is made the newest on the copy first
+c = sqlite3.connect(os.path.join(tmp, 'pb_data', 'data.db'))
+c.execute("UPDATE _migrations SET applied = (SELECT MAX(applied) FROM _migrations) + 1 WHERE file = '1765400000_feedback_report_kind.js'"); c.commit(); c.close()
 dn = subprocess.run([PB, 'migrate', 'down', '1', '--dir=' + os.path.join(tmp, 'pb_data'), '--migrationsDir=' + MIG], capture_output=True, text=True, input='y\n')
 n_down, v_down = kinds()
 check('migration down: report rows become "other", the value goes', n_before > 0 and dn.returncode == 0 and n_down == 0 and 'report' not in v_down, [n_before, dn.returncode, dn.stderr[-300:], n_down, v_down])
