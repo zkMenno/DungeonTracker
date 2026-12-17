@@ -74,6 +74,10 @@ try:
     pb = lambda *a: subprocess.run([PB_BIN, 'migrate', *a, '--dir=' + tmp + '/pb_data', '--migrationsDir=' + tmp + '/pb_migrations'], capture_output=True, text=True, input='y\n', timeout=120)
     has = lambda n: bool(sql("SELECT 1 FROM _collections WHERE name = ?", n))
     pattern = lambda: next((f.get('pattern') for f in json.loads(sql("SELECT fields FROM _collections WHERE name = 'item_pics'")[0][0]) if f.get('name') == 'item'), None)
+    # `migrate down 1` reverts the newest APPLIED migration: make the homebrew one the newest on the copy first, as
+    # uploadreporttest does (later migrations, e.g. #160's 1765500000_staff_notify.js, were applied after it)
+    c = sqlite3.connect(tmp + '/pb_data/data.db')
+    c.execute("UPDATE _migrations SET applied = (SELECT MAX(applied) FROM _migrations) + 1 WHERE file = '1765420000_homebrew.js'"); c.commit(); c.close()
     r = pb('down', '1')
     check('2 migrate down 1 runs', r.returncode == 0, r.stdout + r.stderr)
     check('2 …homebrew_items and dm_gifts are gone', not has('homebrew_items') and not has('dm_gifts'))
