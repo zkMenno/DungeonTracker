@@ -89,12 +89,6 @@
     "lead": "Someone just typed your staff password on Dungeon Tracker, followed by a wrong code. If that was you, all is well.",
     "note": "Wasn’t you? Your password is known to someone else: change it now (ask an admin for a new invite) and write to support@dungeontracker.com."
   },
-  "staffAdded": {
-    "subject": "A new staff account on Dungeon Tracker",
-    "title": "New staff account",
-    "lead": "{by} added {email} as {role}.",
-    "note": "Didn’t expect this? Remove the account on the Site admin page and write to support@dungeontracker.com."
-  },
   "budget": {
     "subject": "Dungeon Tracker is close to its daily email limit",
     "title": "Emails: 80 % used today",
@@ -116,5 +110,52 @@
     "where": "Where:",
     "why": "Why:",
     "note": "Think this was a mistake? Reply to this email. Please don’t upload it again, and don’t load a saved scene that still holds it."
+  },
+  "notify": {
+    "subject": "Dungeon Tracker staff: {what}",
+    "lead": "{who} did this on {utc} UTC ({paris} in Paris).",
+    "leadNoOne": "This happened on {utc} UTC ({paris} in Paris).",
+    "target": "Staff account: {email}.",
+    "detail": "Details: {detail}.",
+    "button": "Open Site admin",
+    "note": "You get this email because of your email settings on the Site admin page. Security emails can’t be switched off. Didn’t expect this? Write to support@dungeontracker.com.",
+    "testLead": "This is a test email from the Site admin page. Your email settings work.",
+    "moreSubject": "Dungeon Tracker staff: {n} more events",
+    "moreLead": "{n} more events happened this hour than the {max} emails an hour you can get. Open Site admin to see them all. Your daily summary counts them too.",
+    "digestSubject": "Dungeon Tracker staff: your daily summary",
+    "digestTitle": "Your daily summary",
+    "digestLead": "Since {since} UTC:",
+    "digestRow": "{what}: {n}",
+    "digestNew": "New players: {n}",
+    "digestCodes": "Sign-in code emails in the last 24 hours: {n} of {max}.",
+    "digestStaff": "Staff emails in the last 24 hours: {n} of {max}.",
+    "badEvent": "You can’t choose emails for that event.",
+    "floorOn": "Security emails can’t be switched off.",
+    "testBusy": "You’ve had as many staff emails as you can get this hour. Try again in an hour.",
+    "ev": {
+      "staffAdd": "A staff account was added",
+      "staffRole": "A staff role was changed",
+      "staffRemove": "A staff account was removed",
+      "staffResetApp": "A staff authenticator app was reset",
+      "staffReinvite": "A staff invite was sent again",
+      "recoveryNew": "New recovery codes were made",
+      "locked": "A staff account was locked after 10 wrong app codes",
+      "feedbackNew": "New feedback arrived",
+      "report": "A picture was reported",
+      "signin": "A staff member signed in",
+      "inviteUsed": "A staff invite was used",
+      "appOn": "A staff member set up the authenticator app",
+      "logout": "A player was signed out everywhere",
+      "limits": "A player’s code limits were cleared",
+      "storage": "A player’s storage limit was changed",
+      "removePassword": "A player’s password was removed",
+      "email": "A player’s email was moved",
+      "unshare": "A character was unshared",
+      "feedbackEdit": "A feedback note was changed",
+      "feedback": "A feedback note was deleted",
+      "removeUpload": "A reported picture was removed",
+      "art": "The art library was changed",
+      "test": "Test email"
+    }
   }
 }

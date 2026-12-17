@@ -46,13 +46,19 @@ module.exports.who = s => s.getString("name") || s.email();
 // One row: who did what to whom. Never throws (a failed log line mustn't undo the action) but says so in the logs.
 // `player` is the player account's id when the action was about one: deleting that account blanks the row's name and
 // detail (forgetPlayer below; Privacy page, Menno 12 Nov).
-module.exports.log = function log(actor, action, target, detail, player) {
+// Then queues the staff notification mail (notify_utils.js, #160), also when the row failed (a security mail matters
+// more than the row). `about`: the staff account the action was about (acct below), read BEFORE a delete, so its
+// owner still gets their own security mail once the record is gone.
+module.exports.log = function log(actor, action, target, detail, player, about) {
   try {
     const r = new Record($app.findCollectionByNameOrId("admin_log"));
     r.set("actor", String(actor || "").slice(0, 200)); r.set("action", action); r.set("target", String(target || "").slice(0, 200));
     r.set("detail", String(detail || "").slice(0, 300)); r.set("player", String(player || "").slice(0, 40)); $app.save(r);
   } catch (err) { $app.logger().warn("admin_log write failed", "action", action, "error", String(err)); }
+  require(`${__hooks}/notify_utils.js`).notify(action, { actor, target: about, detail });
 };
+// A staff account as notify() wants its target
+module.exports.acct = s => ({ id: s.id, email: s.email(), name: s.getString("name") });
 
 // A deleted player account leaves no name, email or character in the staff log (#84, Menno 12 Nov: "blank on
 // delete"): rows about them keep who did what and when, but say "(deleted account)" and lose their detail. Matched by
@@ -186,7 +192,7 @@ module.exports.codeGate = function codeGate(s) {
   const n = module.exports.tryCode(s, "stepfail:");
   if (n > 10) {
     // a fresh copy of the record: saving the one loaded at the start could undo a sign-in's totp_last in between
-    if (n === 11) { try { const f = $app.findRecordById("staff", s.id); f.refreshTokenKey(); $app.save(f); module.exports.log(module.exports.who(s), "locked", "", "10 wrong app codes"); } catch (_) {} }
+    if (n === 11) { try { const f = $app.findRecordById("staff", s.id); f.refreshTokenKey(); $app.save(f); module.exports.log(module.exports.who(s), "locked", "", "10 wrong app codes", "", module.exports.acct(s)); } catch (_) {} }
     throw new TooManyRequestsError("{{plain:server.admin.tooManyAppCodes}}");
   }
   return n;
@@ -228,22 +234,8 @@ module.exports.tryCode = function tryCode(s, kind) {
     const fresh = f && now - f.at < 3600000; n = (fresh ? f.n : 0) + 1; return JSON.stringify({ n, at: fresh ? f.at : now }); });
   return n;
 };
-// After a wrong code (n from tryCode): the first wrong one in an hour emails the staff member (someone has their password).
+// After a wrong code (n from tryCode): the first wrong one in an hour emails the staff member (someone has their
+// password), through the staff mail queue (notify_utils.js "wrong-code": to that account only, can't be switched off).
 module.exports.failed = function failed(s, n) {
-  if (n !== 1) return;
-  try { const meta = $app.settings().meta, m = require(`${__hooks}/mail_utils.js`);
-    $app.newMailClient().send(new MailerMessage({ from: { address: meta.senderAddress, name: meta.senderName }, to: [{ address: s.email() }],
-      subject: "{{plain:emails.staffWarn.subject}}", html: m.layout({ title: "{{plain:emails.staffWarn.title}}", lead: "{{emails.staffWarn.lead}}", note: "{{emails.staffWarn.note}}" }) }));
-  } catch (_) {}
+  if (n === 1) require(`${__hooks}/notify_utils.js`).notify("wrong-code", { target: module.exports.acct(s) });
 };
-
-// Emails every admin (except the one who did it) that a staff account was added or made admin. Best effort.
-module.exports.tellAdmins = function tellAdmins(me, email, role, skip) {   // skip: a promoted admin isn't told about themselves
-  const meta = $app.settings().meta, m = require(`${__hooks}/mail_utils.js`);
-  for (const a of $app.findRecordsByFilter("staff", "role = 'admin' && id != {:me} && id != {:skip}", "", 50, 0, { me: me.id, skip: skip || "" })) {
-    try { $app.newMailClient().send(new MailerMessage({ from: { address: meta.senderAddress, name: meta.senderName }, to: [{ address: a.email() }],
-      subject: "{{plain:emails.staffAdded.subject}}", html: m.layout({ title: "{{plain:emails.staffAdded.title}}",
-        lead: "{{emails.staffAdded.lead by=" + m.esc(module.exports.who(me)) + " email=" + m.esc(email) + " role=" + m.esc(role) + "}}", note: "{{emails.staffAdded.note}}" }) })); } catch (_) {}
-  }
-};
-

@@ -22,6 +22,9 @@
 #   DT_TEST_NO_LIMITS=1  per-address rate limits off, honoured only with DDB_FIXTURES on a loopback address
 #                                             (server/limits_switch.go, #365; tools/test.sh and verify.sh set it)
 #   PB_PID, PB_LOG  pid and log files         (/tmp/pb.pid, /tmp/pb.log)
+#   MAIL_DAY, MAIL_NEW, NOTIFY_DAY, NOTIFY_HOUR  the mail caps (mail_utils.js, notify_utils.js), 100000 each unless
+#                                             set, so a full suite never runs them out; a test that needs a cap
+#                                             sets it on its own server (staffnotifybudgettest.py)
 # Stops the previous server (pid in $PB_PID), migrates, makes the test superuser admin@example.test, and starts
 # serving in the background. Prints the health answer when it is up; exits non-zero if it doesn't come up.
 PB_BIN=${PB_BIN:-/home/claude/pbbin/pocketbase}
@@ -69,7 +72,7 @@ rm -rf pb_migrations pb_hooks && cp -r "$APP_DIR/server/pb_migrations" "$APP_DIR
 "$PB_BIN" migrate up --dir=./pb_data --migrationsDir=./pb_migrations >/dev/null
 "$PB_BIN" superuser upsert admin@example.test 'TestPass-12345' --dir=./pb_data >/dev/null 2>&1
 [ -n "${DDB_FIXTURES:-}" ] && echo "D&D Beyond answers from $DDB_FIXTURES (no network)" >&2
-MAIL_DAY=${MAIL_DAY:-100000} MAIL_NEW=${MAIL_NEW:-100000} nohup "$PB_BIN" serve --http="$PB_HOST:$PB_PORT" --dir=./pb_data --hooksDir=./pb_hooks --migrationsDir=./pb_migrations --publicDir="$APP_DIR/dist/web" > "$PB_LOG" 2>&1 &
+MAIL_DAY=${MAIL_DAY:-100000} MAIL_NEW=${MAIL_NEW:-100000} NOTIFY_DAY=${NOTIFY_DAY:-100000} NOTIFY_HOUR=${NOTIFY_HOUR:-100000} nohup "$PB_BIN" serve --http="$PB_HOST:$PB_PORT" --dir=./pb_data --hooksDir=./pb_hooks --migrationsDir=./pb_migrations --publicDir="$APP_DIR/dist/web" > "$PB_LOG" 2>&1 &
 echo $! > "$PB_PID"
 for _ in $(seq 1 30); do if curl -sf "127.0.0.1:$PB_PORT/api/health"; then
   # an old binary (from before the headers moved to Go) serves pages without a CSP: refuse to test against it

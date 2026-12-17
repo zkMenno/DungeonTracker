@@ -178,7 +178,7 @@ routerAdd("POST", "/api/admin/recovery/new", (e) => {
   });
   if (!fresh) throw new BadRequestError("{{plain:server.admin.codeJustUsed}}");
   $app.store().remove("stepfail:" + s.id);
-  u.log(u.who(s), "recovery-new", "", "");
+  u.log(u.who(s), "recovery-new", "", "", "", u.acct(s));
   return e.json(200, { codes: r.codes });
 }, $apis.requireAuth("staff"));
 
@@ -221,8 +221,7 @@ routerAdd("POST", "/api/admin/staff", (e) => {
   const s = new Record($app.findCollectionByNameOrId("staff"));
   s.setEmail(email); s.set("name", name); s.set("role", role); s.setRandomPassword(); s.setVerified(true); $app.save(s);
   try { u.sendInvite(s, u.who(me)); } catch (err) { $app.logger().warn("staff invite failed", "error", String(err)); $app.delete(s); throw new BadRequestError("{{plain:server.admin.mailFailed}}"); }
-  u.log(u.who(me), "staff-add", email, role);
-  u.tellAdmins(me, email, role);
+  u.log(u.who(me), "staff-add", email, role, "", u.acct(s));   // mails every admin, the actor and the new account (notify_utils.js)
   return e.json(200, { ok: true });
 }, $apis.requireAuth("staff"));
 
@@ -251,19 +250,18 @@ routerAdd("POST", "/api/admin/staff/{id}/{action}", (e) => {
   if (action === "role") {
     const was = s.getString("role");
     $app.runInTransaction(tx => keepAdmin(tx, f => { f.set("role", role); tx.save(f); }));
-    u.log(u.who(me), "staff-role", who, was + " → " + role);
-    if (role === "admin" && was !== "admin") try { u.tellAdmins(me, s.email(), role, s.id); } catch (_) {}   // a new admin: the other admins hear of it, as when one is added (review 30 Oct)
+    u.log(u.who(me), "staff-role", who, was + " → " + role, "", u.acct(s));
   } else if (action === "reset-app") {
     s.set("totp_secret", ""); s.set("totp_last", 0); s.set("recovery", []); s.refreshTokenKey(); $app.save(s);
     // a helper locked out by wrong codes (lost phone, then guessing) can sign in again at once: the admin vouched for
     // them with a fresh app code of their own (stepUp above), and the reset ends every session and ticket anyway
     u.failsClear(s.id); $app.store().remove("stepfail:" + s.id);
-    u.log(u.who(me), "staff-reset-app", who, "");
+    u.log(u.who(me), "staff-reset-app", who, "", "", u.acct(s));
   } else if (action === "reinvite") {
-    u.sendInvite(s, u.who(me)); u.log(u.who(me), "staff-reinvite", who, "");
+    u.sendInvite(s, u.who(me)); u.log(u.who(me), "staff-reinvite", who, "", "", u.acct(s));
   } else if (action === "remove") {
     $app.runInTransaction(tx => keepAdmin(tx, f => tx.delete(f)));
-    u.log(u.who(me), "staff-remove", who, "");
+    u.log(u.who(me), "staff-remove", who, "", "", u.acct(s));   // s was read before the delete: its owner is told too
   } else throw new NotFoundError("Not found.");
   return e.json(200, { ok: true });
 }, $apis.requireAuth("staff"));
