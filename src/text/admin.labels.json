@@ -503,5 +503,55 @@
     "yes": "Button: remove the picture for good",
     "gone": "Instead of the picture: removed already, or no longer there",
     "changed": "Instead of the picture: another file is there now (the server’s 409)"
+  },
+  "notify": {
+    "_": [
+      "Site admin: the ✉️ Emails tab",
+      "Each staff member picks which events email them: off, instant or in the daily digest (#160). Security text: keep it plain."
+    ],
+    "tab": "Tab name",
+    "title": "Card heading",
+    "intro": "Card intro: what instant and the digest mean",
+    "choose": "Screen-reader heading over the rows you can change",
+    "off": "Choice: no email for this event",
+    "now": "Choice: an email when it happens",
+    "day": "Choice: counted in the morning summary",
+    "floorHead": "Heading over the security rows that can't be switched off",
+    "alwaysOn": "Shown instead of the choices on a security row",
+    "floorWhy": "One line under the security rows: why they can't be switched off",
+    "saved": "After a choice is saved",
+    "test": "Button: send a test email to yourself",
+    "testSent": "After the test email went out",
+    "testMany": "Test email refused: the hourly limit is reached",
+    "ev": {
+      "_": [
+        "Event names",
+        "One per kind of event, as a row title. Plain words: no player names."
+      ],
+      "staffAdd": "Row title",
+      "staffRole": "Row title",
+      "staffRemove": "Row title",
+      "staffResetApp": "Row title",
+      "staffReinvite": "Row title",
+      "recoveryNew": "Row title",
+      "locked": "Row title",
+      "mailBudget": "Row title",
+      "wrongCode": "Row title",
+      "feedbackNew": "Row title",
+      "report": "Row title",
+      "appOn": "Row title",
+      "inviteUsed": "Row title",
+      "signin": "Row title",
+      "feedbackEdit": "Row title",
+      "feedback": "Row title",
+      "removeUpload": "Row title",
+      "logout": "Event name on the Emails tab",
+      "limits": "Event name on the Emails tab",
+      "storage": "Event name on the Emails tab",
+      "removePassword": "Event name on the Emails tab",
+      "email": "Event name on the Emails tab",
+      "unshare": "Event name on the Emails tab",
+      "art": "Event name on the Emails tab"
+    }
   }
 }

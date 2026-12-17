@@ -9,7 +9,6 @@
   "bonus": "a bonus, like +5",
   "budget": "the most code emails a day, a number like 100 000",
   "button": "the name of a button",
-  "by": "the name of the admin who did it",
   "cap": "a weight in kg",
   "castTime": "the casting time",
   "ed": "a rules year, 2014 or 2024",
@@ -76,7 +75,6 @@
   "perception": "a number",
   "pick": "what to pick",
   "range": "a range",
-  "role": "a staff role: admin or moderator",
   "roll": "a roll, a number or dice",
   "rolls": "the dice rolled",
   "s": "a number of seconds",
@@ -143,5 +141,8 @@
   "across": "how many squares wide, like 20",
   "down": "how many squares tall, like 20",
   "item": "an item with its count, like Arrows ×2",
-  "emo": "an emoji, like 🧪"
+  "emo": "an emoji, like 🧪",
+  "detail": "an extra detail, like moderator → admin",
+  "paris": "a time in Paris, like 18:30",
+  "utc": "a date and time in UTC, like 2026-12-17 17:30"
 }

@@ -150,7 +150,7 @@ const SPACING = ([sel, attr]) => new Promise(async done => {
 
   // help a player
   ok('the panel opens on the Overview tab, with the numbers first', await p.evaluate(() => document.querySelector('[data-admtab][aria-selected=true]').dataset.admtab === 'overview' && !document.querySelector('[data-tab=overview]').hidden && !!document.querySelector('[data-tab=overview] #admnums') && document.querySelector('[data-tab=players]').hidden));
-  ok('the tabs: Overview, Players, Feedback, Guide, Link previews, Staff, Tools, Art', (await p.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback,guide,previews,staff,tools,art');
+  ok('the tabs: Overview, Players, Feedback, Guide, Link previews, Emails, Staff, Tools, Art', (await p.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback,guide,previews,emails,staff,tools,art');
   await p.waitForSelector('#admcharts .admchart');
   // #108 (sweep #67 items 20 and 21): the code-email count reads “1 of 100 000”; the two search forms (landmarks) have
   // names of their own; axe on every tab finds no landmark-unique or label-content-name-mismatch (the rest is counted)
@@ -260,7 +260,7 @@ const SPACING = ([sel, attr]) => new Promise(async done => {
   await m.route(u => u.pathname === '/api/admin/users' && u.searchParams.get('q') === '', async r => { await searchAnswered; await r.continue(); });
   await m.fill('#admtotp [name=code]', totp(mkey)); await m.click('#admtotp button'); await m.waitForSelector('#admsaved'); await m.click('#admsaved'); await m.waitForSelector('#admnums .admnum');
   ok('the moderator’s page: players, numbers and feedback; no Staff, log, recording or tools', await m.evaluate(() => !document.querySelector('#admstaff') && !document.querySelector('#admlogbtn') && !document.querySelector('.admlinks') && !document.querySelector('.admrec')));
-  ok('the moderator’s tabs: Overview, Players, Feedback, Guide and Link previews', (await m.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback,guide,previews');
+  ok('the moderator’s tabs: Overview, Players, Feedback, Guide, Link previews and Emails', (await m.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback,guide,previews,emails');
   // the staff guide (#309): moderators get it too; its folds start closed, each has a heading and text, and the art part says it's admins only
   await m.click('[data-admtab=guide]');
   const gd = await m.evaluate(() => { const ds = [...document.querySelectorAll('[data-tab=guide] details.admguide')]; const shut = ds.every(d => !d.open); ds.forEach(d => d.open = true);
