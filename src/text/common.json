@@ -52,7 +52,13 @@
     "shotsList": "Screenshots to send",
     "removeShot": "Remove screenshot",
     "threeAtMost": "Three screenshots at most.",
-    "signInAgain": "You’ve been signed out. Sign in again to send screenshots."
+    "signInAgain": "You’ve been signed out. Sign in again to send screenshots.",
+    "reportTitle": "Report a picture",
+    "reportSub": "Someone else’s upload that shouldn’t be here, such as art used without the artist’s permission? Our support team looks at every report. The person who uploaded it isn’t told who reported it.",
+    "reporting": "Reporting:",
+    "reportPicture": "a picture",
+    "reportWhy": "What’s wrong with it?",
+    "reportHint": "For art used without permission: whose work it is, and a link to the original if you have one."
   },
   "sheetLoad": {
     "yourCharacters": "← Your characters",
@@ -170,7 +176,7 @@
     "text": "This app is free and open source, with no ads. Any amount helps keep the server running.",
     "pick": "Pick whatever’s easiest:",
     "patreon": "Patreon",
-    "patreonSub": "Monthly, with a thank-you",
+    "patreonSub": "Monthly until you cancel on Patreon, with a thank-you",
     "coffee": "Buy Me a Coffee",
     "coffeeSub": "Card, Apple Pay or Google Pay",
     "coffeeSub2": "No account needed",

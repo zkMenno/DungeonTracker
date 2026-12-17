@@ -981,6 +981,8 @@
     "joinFailed": "Join: the server refused or couldn’t be reached",
     "slowDown": "Message after Refresh when D&D Beyond (or the account’s limit of reads) says to wait",
     "runDm": "Campaign card you run: button to the DM Tools for this campaign",
-    "playAs": "Campaign card: button opening your character’s sheet ({name})"
+    "playAs": "Campaign card: button opening your character’s sheet ({name})",
+    "report": "Screen-reader label of the 🚩 on a campaign card’s picture; {name} is the campaign",
+    "reportTip": "Tooltip of the 🚩 on a campaign card’s picture"
   }
 }

@@ -44,7 +44,8 @@
     "button": "Open Site admin",
     "noteReply": "Reply to this email to answer them. Mark the note Done in Site admin once it’s dealt with.",
     "footer": "sent by the 🐞 Feedback box. Only you get this email.",
-    "noteNoReply": "They left no email address, so a reply can’t reach them. Mark the note Done in Site admin once it’s dealt with."
+    "noteNoReply": "They left no email address, so a reply can’t reach them. Mark the note Done in Site admin once it’s dealt with.",
+    "kindReport": "picture report"
   },
   "pb": {
     "signInTitle": "Your sign-in code",
@@ -99,5 +100,21 @@
     "title": "Emails: 80 % used today",
     "lead": "{n} of today’s {max} sign-in code emails have gone out. When they run out, players can’t get a code until tomorrow (password sign-ins still work).",
     "note": "The budget is a guard against floods: Scaleway itself sends up to 50,000 emails a month, shared with GardenLayer. If these are real players, raise MAIL_DAY on the server (ask Claude). The Site admin page shows today’s count."
+  },
+  "removed": {
+    "subject": "An upload of yours was removed from Dungeon Tracker",
+    "title": "An upload of yours was removed",
+    "lead": "Someone reported one of your uploads, and we removed it: {what}.",
+    "map": "a map",
+    "handout": "a handout picture",
+    "sticker": "a sticker picture",
+    "campimg": "a campaign picture",
+    "portrait": "a character portrait",
+    "foe": "an enemy token picture",
+    "npc": "an NPC picture",
+    "itempic": "an item picture",
+    "where": "Where:",
+    "why": "Why:",
+    "note": "Think this was a mistake? Reply to this email. Please don’t upload it again, and don’t load a saved scene that still holds it."
   }
 }

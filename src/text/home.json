@@ -857,6 +857,8 @@
     "joinFailed": "Couldn’t join. Check the code and the connection.",
     "slowDown": "D&D Beyond needs a breather: try Refresh again in a few minutes.",
     "runDm": "Run as DM",
-    "playAs": "Play as {name}"
+    "playAs": "Play as {name}",
+    "report": "Report the picture of {name}",
+    "reportTip": "Report this picture"
   }
 }

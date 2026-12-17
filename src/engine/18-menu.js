@@ -8,8 +8,8 @@
 //   openDiceMaker, cdForget (§18b, "Make your own", ✎ and 🗑 in the dice list); confirmBox (§17); closeRollBox, rollBoxOpen (§18d);
 //   closeRest, restMode (§18e); foldOpen, foldShut (§4);
 //   rollStyleRow (§6b); sndRow (§6d); isDesk, setTabBar (§15, the Tabs row: tabBarRow); unitsRow (§3b); srMenuRow (§23); fx, fxBusy (§5); showRoll, closeRoll, fitDock, deskFine, r (§4); G (§16); window.Skin (web/sw-register.js),
-//   window.SHEET. Defines helpQ (the "?" links to Help, used by §12, §12b, §18e, §10, §23) and helpWarm.
-// State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'tabs' | 'tips' | 'rolling' | 'speed' | 'sounds' | 'units' | 'portrait'), diceEdit, diceDel.
+//   window.SHEET; IPIC, itemPicKey (§11, the items' own pictures). Defines reportPics (§20's Report) and helpQ (the "?" links to Help, used by §12, §12b, §18e, §10, §23) and helpWarm.
+// State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'tabs' | 'tips' | 'rolling' | 'speed' | 'sounds' | 'units' | 'portrait' | 'report'), diceEdit, diceDel.
 // ── ☰ Menu ─────────────────────────────────────────────────────────────────────────────────────────────────
 let menuOpen = false;
 let menuView = 'main';
@@ -101,6 +101,7 @@ function paintMenu(){
     + (!diceEdit ? '<h3 class="mgroup">{{menu.menu.groupHelp}}</h3>' : '')
     + (!diceEdit ? '<a class="menulink" href="/help" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{menu.menu.help}}</b><span>{{menu.menu.helpSub}}</span></span></a>' : '')
     + (!diceEdit ? tipsRow(menuView === 'tips', chev) : '')   // play a part of the first-time tips again (§99)
+    + (!diceEdit ? reportRow(menuView === 'report', chev) : '')   // 🚩 someone else's uploaded picture (#934), above 🐞
     + (window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{menu.menu.goesStraightToThe}}</span></span></button>' : '')
     // the small print, as in the site footer (#31): Wizards' Fan Content Policy notice word for word, then "not affiliated"
     + (!diceEdit ? '<p class="small muted mfine">{{common.footer.fcp}}</p><p class="small muted mfine mfan">{{common.footer.fan}}</p>' : '');
@@ -108,6 +109,28 @@ function paintMenu(){
   // where the "more above" strip sits: just under the sticky header
   const hd = box.querySelector('.cardhead');
   if (hd) box.style.setProperty('--mhead', Math.max(0, hd.offsetHeight - 12) + 'px');
+}
+// ☰ → Help → Report a picture (#934, Menno 17 Dec: "reuse 🐞 Feedback"): on a sheet someone else owns (VIEW), the
+// pictures uploaded to it that this player sees: its own portrait and its items' own pictures (§11, once the Gear tab
+// has loaded them). Not a homebrew item's picture when this account is the table's DM or co-DM (IPIC.dm: theirs to
+// change), never for a signed-out visitor (they see no uploads, #548). One picture: the row opens the report at once;
+// more: it folds open with one button each. The server works out the file and its owner from the ref (feedback hook).
+function reportPics(){
+  const S = window.SHEET, id = S && S.character && S.character.id;
+  if (!VIEW || !window.openFeedback || !id || S.visitor) return [];
+  const out = S.portrait ? [{ ref: 'portrait:' + id, label: '{{plain:menu.report.portrait name=' + DATA.name + '}}' }] : [];
+  if (IPIC) for (const i of DATA.inventory) { const k = itemPicKey(i);
+    const pic = k && IPIC.by.get(k), ref = pic && 'itempic:' + (pic.table || id) + '/' + k;   // a homebrew item's picture is its table's
+    if (pic && (i.custom || !IPIC.dm) && !out.some(x => x.ref === ref)) out.push({ ref, label: i.name }); }
+  return out;
+}
+function reportRow(open, chev){
+  const l = reportPics(); if (!l.length) return '';
+  const one = l.length === 1, at = x => ' data-ref="'+esc(x.ref)+'" data-label="'+esc(x.label)+'"';
+  return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="'+(one ? 'report"'+at(l[0]) : 'menuview" data-v="report" aria-expanded="'+!!open+'"')+'><span class="mico" aria-hidden="true">🚩</span>'
+    + '<span class="dst"><b>{{menu.report.title}}</b><span>'+(one ? esc(l[0].label) : '{{menu.report.sub}}')+'</span></span>'+(one || !chev ? '' : chev(!!open))+'</button>'
+    + (open && !one ? '<div class="msub"><div class="skinmode" role="group" aria-label="{{attr:menu.report.title}}">'
+      + l.map(x => '<button type="button" data-act="report"'+at(x)+'>'+esc(x.label)+'</button>').join('')+'</div></div>' : '');
 }
 // Web app: ☰ → Theme. The looks (src/looks/, listed by web/sw-register.js: window.Skin) and light / dark / follow the device,
 // saved for this character on this device (Skin.set).

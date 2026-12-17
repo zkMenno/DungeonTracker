@@ -135,11 +135,11 @@ check('the DM-only stub has who and kind, no label, no numbers', s.h === true &&
     'otp-try:o': '2|' + (NOW - 16 * M), 'acct:u': JSON.stringify({ at: NOW - 11 * M }), 'acct-ask:u': String(NOW - 2 * M), 'ddbap:x': (NOW - 1) + '|[]',
     'ddbf:x': (NOW - 6 * M) + '|{}', 'stafft:s': JSON.stringify({ exp: NOW - 1 }), 'stepfail:s': JSON.stringify({ at: NOW - 2 * H }),
     'atk:r': JSON.stringify({ at: NOW - 16 * M }), 'dof:r2': 'r', 'hurt:t': JSON.stringify([{ at: NOW - 16 * M }]),
-    'fchg:t': JSON.stringify({ l: [{ at: NOW - 13 * H }] }), 'fbmail:2026-11-30': '3', 'note-site': String(NOW - 2 * H), 'atk:bad': '{' };
+    'fchg:t': JSON.stringify({ l: [{ at: NOW - 13 * H }] }), 'fbmail:2026-11-30': '3', 'fbmail:report:2026-11-30': '3', 'note-site': String(NOW - 2 * H), 'atk:bad': '{' };
   const fresh = { 'board-rl:b': String(NOW - 30 * M), 'seat-facts:d': JSON.stringify({ at: NOW - H }), 'blink:b': String(NOW - 5 * M),
     'make-rl:b': String(NOW - 23 * H), 'otp-try:p': '1|' + (NOW - M), 'acct:v': JSON.stringify({ at: NOW - M }), 'ddbap:y': (NOW + H) + '|[]',
     'stafft:t': JSON.stringify({ exp: NOW + M, at: NOW - M }), 'atk:s': JSON.stringify({ at: NOW - M }), 'dof:s2': 's',
-    'hurt:u': JSON.stringify([{ at: NOW - 20 * M }, { at: NOW - M }]), 'fbmail:2026-12-01': '3', 'mail-day': String(NOW - 2 * H), 'other:x': 'kept' };
+    'hurt:u': JSON.stringify([{ at: NOW - 20 * M }, { at: NOW - M }]), 'fbmail:2026-12-01': '3', 'fbmail:report:2026-12-01': '3', 'mail-day': String(NOW - 2 * H), 'other:x': 'kept' };
   for (const [k, v] of Object.entries(Object.assign({}, old, fresh))) mem.set(k, v);
   u.sweepStore(st, NOW);
   check('memory clean-up: every stale key goes, #313\'s and #389\'s board limits included', Object.keys(old).every(k => !mem.has(k)), Object.keys(old).filter(k => mem.has(k)));
