@@ -264,19 +264,21 @@ function fogStep(tx, T, rec, maps, fr) {
 // Vision memory (#939 G6): the same pass finds what every seated hero sees now (the ones that stood still too) and
 // updates boards.seen (board_fog.js nextSeen). It also runs when a token carrying a light moved (an enemy's torch
 // too: what is lit changed), and on a board whose fog is all clear (the dim cells still change).
-function revealStep(app, rec, before, maps, only) {
+// look: every hero counts as standing still (a pass for what is seen now only: lifts no fog), and it runs even though
+// no token moved (a door closed, a light put out).
+function revealStep(app, rec, before, maps, only, look) {
   const FG = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fog.js");
   const rv = only || J(rec, "reveal");
   if (!rv || typeof rv !== "object" || !Object.keys(rv).length) return false;
   const was = {}; for (const t of before || []) if (t && t.id) was[t.id] = t;
   const tokens = J(rec, "tokens") || [], tl = J(rec, "tlights") || {};
   const moved = t => { const o = was[t.id]; return !o || o.x !== t.x || o.y !== t.y || (o.sz || 1) !== (t.sz || 1); };
-  if (!tokens.some(t => t && (t.k === "c" || tl[t.id]) && moved(t))) return false;
+  if (!look && !tokens.some(t => t && (t.k === "c" || tl[t.id]) && moved(t))) return false;
   const heroes = [];
   for (const t of tokens) {
     if (!t || t.k !== "c") continue;
     const o = was[t.id], f = sheetFacts(app, t.id);
-    heroes.push({ id: t.id, x0: o ? o.x : t.x, y0: o ? o.y : t.y, x1: t.x, y1: t.y, sz: t.sz || 1, dv: f && f.dv || 0, still: !moved(t) });   // still: sees, lifts no fog
+    heroes.push({ id: t.id, x0: o ? o.x : t.x, y0: o ? o.y : t.y, x1: t.x, y1: t.y, sz: t.sz || 1, dv: f && f.dv || 0, still: !!look || !moved(t) });   // still: sees, lifts no fog
   }
   if (!heroes.length) return false;
   // walls, closed doors and lights (#481): the fog clears only where a hero can see; none on the board: as before
@@ -292,6 +294,9 @@ function revealStep(app, rec, before, maps, only) {
 // Every hero on the board at once (the DM just switched "Reveal around heroes" on): as if each had just been placed.
 // only: the settings of the maps just switched on (the others' explored fog the DM painted back stays)
 const revealAll = (app, rec, maps, only) => revealStep(app, rec, [], maps, only);
+// After a change that only lets heroes see less (#939): what they see now again, lifting no fog (the DM's painted fog
+// around a hero stays when a door closes)
+const lookAll = (app, rec, maps) => revealStep(app, rec, J(rec, "tokens") || [], maps, null, true);
 
 // The seated characters' AC for the DM's board (#347): {character id: AC}, from sheetFacts (kept next to the sheet's
 // "updated" time, so this reads one row per seat). Only in the DM's /api/board/open answer, never on the board record
@@ -395,7 +400,8 @@ function history(e, dir) {
       m.set("walls", st.list); tx.save(m);
       const F2 = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
       rec.set(side, fromAll); rec.set(other, F2.fitHistory(toAll.concat([e]))); rec.set("wv", rec.getInt("wv") + 1); rec.set("v", rec.getInt("v") + 1);
-      revealAll(tx, rec);   // a door that opens again, or walls stepped away, let heroes see through; closed, what they see now shrinks (#939)
+      if (e.d ? st.list.some(x => x.i === e.d && x.s === "o") : Wl.showsMore(dir === "undo" ? e.wa : e.wr)) revealAll(tx, rec);   // a door that opens again, or walls stepped away, let heroes see through
+      else lookAll(tx, rec);   // closed again: what they see now shrinks (#939), and no fog lifts
       fr = fogStep(tx, T, rec).fr;
       tx.save(rec); done = e; isDmOut = isDm;
       return;
@@ -437,7 +443,8 @@ const stamp = () => Date.now() % 1e9;
 // POST /api/board/walls {table, map, walls?: {add, set, rm}, lights?: {add, set, rm}} → {board, walls, lights}: the DM
 // (and co-DM) draws, changes and removes one map's walls, doors, windows and lights. Wall edits on a shown map go in the
 // shared Undo (lights don't: they're set-up, like the grid). Every board reads the walls again (boards.wv). A light or
-// a changed wall or light changes what heroes see: the fog is revealed again around every hero, and the dim cells (#939).
+// a removed wall or added light may let heroes see more: then the fog is revealed again around every hero (#358 with
+// sight); otherwise only what they see now (#939: lookAll, no fog lifts).
 function walls(e) {
   const W = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js"), F = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
   const at = access(e, true), b = e.requestInfo().body || {};
@@ -468,7 +475,8 @@ function walls(e) {
       rec.set("redo", []);
     }
     rec.set("wv", rec.getInt("wv") + 1); rec.set("v", rec.getInt("v") + 1);
-    if (!m.getBool("hidden")) revealAll(tx, rec);   // more shows, or less: what heroes see now changes either way (#939; nothing at all without reveal on)
+    if (!m.getBool("hidden") && ((b.lights != null && W.showsMore([], b.lights)) || (edit && W.showsMore(edit.took)))) revealAll(tx, rec);   // a light added, walls taken out: more shows
+    else if (!m.getBool("hidden")) lookAll(tx, rec);   // walls only added, lights only removed: less is seen now (#939), no fog lifts
     fr = fogStep(tx, T, rec).fr;
     tx.save(rec);
   }); } catch (err) { if (!bad) throw err; }
@@ -498,7 +506,8 @@ function door(e) {
     m.set("walls", r.list); tx.save(m);
     if (!m.getBool("hidden")) { rec.set("undo", F.fitHistory((J(rec, "undo") || []).concat([W.doorEntry(m.id, b.id, r.from, r.to, at.by, stamp())]))); rec.set("redo", []); }
     rec.set("wv", rec.getInt("wv") + 1); rec.set("v", rec.getInt("v") + 1);
-    revealAll(tx, rec);   // opened: heroes see through; closed: the room beyond is remembered, dim (#939)
+    if (r.to === "o") revealAll(tx, rec);   // opened: heroes see through
+    else lookAll(tx, rec);   // closed: the room beyond is remembered, dim (#939), and no fog lifts
     fr = fogStep(tx, T, rec).fr;
     tx.save(rec);
   });
@@ -528,7 +537,8 @@ function tlight(e) {
     try { rec.set("tlights", W.setTLight(J(rec, "tlights"), t.id, b.l, tokens, isDm ? null : W.PLAYER_R)); } catch (err) { bad = String(err.message || err); return; }
     rec.set("wv", rec.getInt("wv") + 1); rec.set("v", rec.getInt("v") + 1);
     const now = (J(rec, "tlights") || {})[t.id];
-    if (now || had) revealAll(tx, rec);   // brighter: more shows; put out or smaller: less is seen now (#939)
+    if (now && (!had || !(Number(had.d) >= now.d))) revealAll(tx, rec);   // brighter: more shows
+    else if (had) lookAll(tx, rec);   // put out or smaller: less is seen now (#939), and no fog lifts
     fr = fogStep(tx, T, rec).fr;
     tx.save(rec);
   });
