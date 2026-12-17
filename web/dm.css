@@ -396,3 +396,24 @@ details.dmbecome:not([open]){gap:0}
 .npcshowhint{margin:-4px 0 0;text-align:right;text-wrap:pretty}
 @media (max-width:959px){ .dmcols-npcs.open>.dmcol:first-child{display:none} }
 @media (min-width:960px){ .dmcols-npcs{grid-template-columns:minmax(0,5fr) minmax(0,7fr)} }
+/* ── 🎁 Items (#766, web/dm-items.js): the NPCs tab's list and form layout (.dmcols-npcs, .npcrow, .npcprof), with the
+   form in sections (D7: simple first, the rest folded in More), the seated characters to hand out to, and Waiting. */
+.hbq0{margin:-8px 0 4px;text-wrap:pretty}
+.hbsec{margin:4px 0 0;font-size:1rem;font-family:var(--f-display);color:var(--ink)}
+details.hbmore>summary{cursor:pointer;list-style:none;display:flex;align-items:center;min-height:44px;user-select:none;-webkit-user-select:none}
+details.hbmore>summary::-webkit-details-marker{display:none}
+details.hbmore>summary::after{content:"＋";margin-left:auto;color:var(--muted);transition:transform var(--t-press) var(--ease-out)}
+details.hbmore[open]>summary::after{transform:rotate(45deg)}
+details.hbmore>summary:active{opacity:.75}
+details.hbmore>summary:focus-visible{outline:2px solid var(--brass);outline-offset:2px;border-radius:8px}
+@media (hover:hover) and (pointer:fine){ details.hbmore>summary:hover{color:var(--brass)} }
+.hbmoreb{display:grid;gap:12px;padding-top:4px}
+.hbcheck{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;overflow-wrap:anywhere;min-width:0}
+.hbcheck input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--brass);cursor:pointer}
+.hbto{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:0 12px}
+#hbtextn.bad{color:var(--hp,#c0392b)}
+.hbform .dmmsg:empty{display:none}
+.hbwaitl{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.hbwait{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.hbwn{min-width:0;overflow-wrap:anywhere}
+.hbwait .btn.small{flex:none;min-height:44px}

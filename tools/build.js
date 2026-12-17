@@ -678,8 +678,8 @@ function stamp(W) {
     if (!MARK.test(src)) throw new Error(f + ': the ASSET_V marker is missing (tools/build.js fills in the map after it)');
     fs.writeFileSync(p, src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify(obj))); hashes.delete(f); };
   for (const f of ['sheet-boot.js', 'try-boot.js', 'dm-foes.js', 'dm-3d.js', 'board.js', 'foe-icons.js']) stampV(f, map);
-  // dm.js gets only the two tab scripts it loads at the tab's first open (#787)
-  stampV('dm.js', { '/dm-journal.js': hashOf('dm-journal.js'), '/dm-npcs.js': hashOf('dm-npcs.js') });
+  // dm.js gets only the tab scripts it loads at the tab's first open (#787)
+  stampV('dm.js', { '/dm-journal.js': hashOf('dm-journal.js'), '/dm-npcs.js': hashOf('dm-npcs.js'), '/dm-items.js': hashOf('dm-items.js') });
   // home-anim.js, icons.js and feedback.js run on every page, so each gets only the file(s) it loads (#533)
   stampV('home-anim.js', { '/three.min.js': map['/three.min.js'], '/home-dice.js': map['/home-dice.js'] });
   stampV('icons.js', { '/icons.svg': map['/icons.svg'] });

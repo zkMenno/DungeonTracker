@@ -58,7 +58,7 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
 
     // ── 1. Bram ──
     await dmTab(d, 'npcs');
-    ok('the DM has an NPCs tab between Combat and Rolls', JSON.stringify(await d.evaluate(() => [...document.querySelectorAll('[data-dmtab]')].map(x => x.dataset.dmtab))) === '["overview","party","combat","npcs","rolls","settings"]');
+    ok('the DM has an NPCs tab between Combat and Rolls', JSON.stringify(await d.evaluate(() => [...document.querySelectorAll('[data-dmtab]')].map(x => x.dataset.dmtab))) === '["overview","party","combat","npcs","items","rolls","settings"]');
     await d.screenshot({ path: OUT + '/npcs-empty-1280.png' });
     await d.click('#npcnew'); await d.fill('#npcname', 'Bram');
     await d.waitForFunction(() => document.querySelectorAll('#npcrole option').length > 5);
@@ -351,7 +351,7 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
     ok('the DM names Corwin\'s player co-DM', !!tid && (await call(d, '/api/tables/codm', { table: tid, character: c.cid })).s === 200);
     await c.goto(B + '/dm.html#npcs'); await c.waitForSelector('.dmtabs', { timeout: 15000 });
     const co = await c.evaluate(() => ({ tabs: [...document.querySelectorAll('[data-dmtab]')].map(x => x.dataset.dmtab), panel: !!document.querySelector('#dmp-npcs, #dmnpcs'), show: !!document.querySelector('#npcshow') }));
-    ok('co-DM: no NPCs tab, and #npcs opens none', !co.tabs.includes('npcs') && !co.panel && co.tabs.length === 4, co);
+    ok('co-DM: no NPCs tab, and #npcs opens none', !co.tabs.includes('npcs') && !co.panel && co.tabs.length === 5, co);   // (Overview, Combat, Items #766, Rolls, Table)
     ok('(e) co-DM: no Show the table anywhere on the DM screen', !co.show, co);
 
     ok('no page errors', ![d, e, c].some(p => p.errs.length), [d, e, c].map(p => p.errs.slice(0, 3)));
