@@ -77,12 +77,13 @@ cronAdd("feedback-cleanup", "29 3 * * *", () => {
 // GET /api/account/feedback → {items} — the signed-in player's own feedback, for "Download my data" (web/index.js
 // exportData; #84). Players can't list the feedback collection itself (its rules are superuser-only). With each note's
 // status (an older note without one is "new") and how many screenshots it had, but not staff's own note or the issue
-// number. A report's page loses the file name the server added (it would tell whether the report found a picture).
+// number. A report's page shows only "report": the server rewrites a found report's ref and adds the file name, so more
+// would tell whether it found a picture (review, 17 Dec).
 // The screenshots themselves: `shots` names them, and the page fetches each from
 // GET /api/account/feedback/{id}/shots/{name} (server/feedback_shots.go) into the file (#381, DT-PRIV-001, Menno 26 Nov).
 routerAdd("GET", "/api/account/feedback", (e) => {
   const items = $app.findRecordsByFilter("feedback", "author = {:a}", "-created", 500, 0, { a: e.auth.id }).map(r => ({
-    kind: r.getString("kind"), text: r.getString("text"), page: r.getString("kind") === "report" ? r.getString("page").replace(/@.*$/, "") : r.getString("page"), device: r.getString("device"),
+    kind: r.getString("kind"), text: r.getString("text"), page: r.getString("kind") === "report" ? "report" : r.getString("page"), device: r.getString("device"),
     contact: r.getString("contact"), created: r.getString("created"), status: r.getString("status") || "new",
     screenshots: r.getStringSlice("shots").length, id: r.id, shots: r.getStringSlice("shots") }));
   return e.json(200, { items });

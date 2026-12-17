@@ -145,6 +145,14 @@ for why, ref, tok in [('a hidden map', 'map:' + MHID, tb), ('another table\'s st
 for kind in ('foepic:' + FP0, 'npcpic:' + NPC.get('id', 'x')):
     s, d = report(kind, ta); n = get('feedback', d.get('id', 'x')) if s == 200 else {}
     check('a sender can\'t name a picture record directly (%s): "not found"' % kind.split(':')[0], s == 200 and 'not found' in n.get('staff_note', '') and '@' not in n.get('page', ''), [s, n.get('page')])
+# a handout shown on a card is kept by the handout itself: the DM may take the card away after the report (review 2)
+HC = ((req('POST', '/api/board/cards', {'table': T, 'op': 'add', 'kind': 'handout', 'ref': HO, 'x': 0, 'y': 0, 'w': 200}, td)[1] or {}).get('card') or {}).get('id', 'x')
+req('POST', '/api/board/cards', {'table': T, 'op': 'show', 'id': HC}, td)
+s, d = report('card:' + HC); n = get('feedback', d.get('id', 'x')) if s == 200 else {}
+check('a report of a handout card names the handout, not the card', s == 200 and n.get('page', '').startswith('report:handout:%s@' % HO), [s, n.get('page')])
+s2, _ = req('POST', '/api/board/cards', {'table': T, 'op': 'remove', 'id': HC}, td)
+s, b, h = req('GET', '/api/admin/uploads/pic?feedback=' + d.get('id', 'x'), tok=ADM, hdrs=True)
+check('…and staff still find it after the DM took the card away', s2 == 200 and s == 200, [s2, s])
 s, d = report('', page='report:nothing@../../etc/passwd'); n = get('feedback', d.get('id', 'x'))
 check('garbage after report: "not found", what was sent after @ is not kept', s == 200 and n.get('page') == 'report:' and 'not found' in n.get('staff_note', ''), n)
 s, d = report('', tb, 'report:map:%s@evil.jpg' % MHID); n = get('feedback', d.get('id', 'x'))
@@ -152,7 +160,7 @@ check('a file name the sender adds is never trusted', 'evil' not in n.get('page'
 s, d = report('portrait:' + CA['id'], None); n = get('feedback', d.get('id', 'x'))
 check('signed out, a public sheet\'s portrait resolves', s == 200 and n.get('page', '').startswith('report:portrait:%s@' % CA['id']), n)
 s, ex = req('GET', '/api/account/feedback', tok=tb); items = ex.get('items') or []
-check('"Download my data": the reports, without the staff note or a file name', items and all('staff_note' not in i and 'note' not in i and '@' not in i.get('page', '') for i in items)
+check('"Download my data": the reports, without the staff note, ref or file name', items and all('staff_note' not in i and 'note' not in i and (i.get('kind') != 'report' or i.get('page') == 'report') for i in items)
       and any(i.get('kind') == 'report' for i in items), items[:2])
 
 # ── The staff preview ──────────────────────────────────────────────────────────────
