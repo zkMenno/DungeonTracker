@@ -81,7 +81,8 @@
     "sharePrivate": "Private",
     "shareHidden": "Hidden",
     "shareParty": "Campaign only",
-    "sharePublic": "Public"
+    "sharePublic": "Public",
+    "report": "🚩 Report"
   },
   "players": {
     "players": "Players",
@@ -213,7 +214,8 @@
     "staffReinvite": "sent a new invite to",
     "staffRemove": "removed",
     "preview": "changed the link preview of",
-    "previewReset": "set back to default the link preview of"
+    "previewReset": "set back to default the link preview of",
+    "removeUpload": "removed a reported picture"
   },
   "signin": {
     "staffSignIn": "Staff sign-in",
@@ -313,7 +315,8 @@
     "password": "Remove a player’s password",
     "staff": "Add, remove and change staff",
     "log": "Read the admin log",
-    "tools": "Use the Tools tab"
+    "tools": "Use the Tools tab",
+    "removeUploads": "Remove a reported picture"
   },
   "art": {
     "tab": "Art",
@@ -392,7 +395,7 @@
     "hArt": "The art library (admins)",
     "art1": "The 🎨 Art tab holds token art for SRD monsters, in packs. Add pictures to a monster (a see-through PNG or WebP works best, up to 8 a monster), then <b>Approve</b> one. Players only see approved pictures from a <b>Live</b> pack; Draft and Retired stay with staff. DMs can also show these pictures as handouts.",
     "hReports": "Reported uploads",
-    "reports1": "There’s no report button on map uploads yet. A player who reports a picture through 🐞 feedback lands in the Feedback tab. Staff can’t see or remove a DM’s maps, handouts or stickers from here: note the table and pass it on to someone with server access.",
+    "reports1": "A player reports someone else’s map, handout, sticker or picture with 🚩 Report. It lands in the Feedback tab as a Report (filter Kind: Report), with the picture and whose it is. Admins and moderators can look at it; only admins can remove it. Remove asks why: the owner gets that reason by email, never the name of who reported it. Removing deletes the picture at once and can’t be undone, and it may still show for up to 10 minutes. A DM can put a removed map back from a saved scene: remove it again if so.",
     "hWatch": "What to watch",
     "watch1": "The map was tuned to stay smooth on a mid-range phone: about 50 frames a second with a big map, 12 tokens and moving spell areas. Phones get a 2,048 px copy of each map. If a player says the map is slow, ask what phone it is and suggest <b>☰ → Map effects → Still</b>; feedback about lag with many tokens or maps is worth a note.",
     "hRules": "Where the rules live",
@@ -436,5 +439,18 @@
     "resetDone": "Back to the default. Live now.",
     "save": "Save",
     "saved": "Saved. Live now."
+  },
+  "rep": {
+    "picture": "The reported picture",
+    "adminsOnly": "Only admins can remove a picture.",
+    "remove": "Remove picture",
+    "reason": "Why it goes (the owner gets this by email)",
+    "reasonHint": "For example: a copyrighted map from a paid adventure.",
+    "reasonNeeded": "Write why it is removed. The owner gets this reason.",
+    "cancel": "Cancel",
+    "sure": "This deletes the picture at once, for everyone. It can’t be undone.",
+    "yes": "Yes, remove it",
+    "gone": "This picture is gone already.",
+    "changed": "That picture was replaced after the report. Nothing was removed."
   }
 }

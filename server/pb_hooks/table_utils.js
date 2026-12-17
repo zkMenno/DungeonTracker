@@ -1046,7 +1046,7 @@ module.exports.STORE_SWEEP = [
   ...["stafflock", "stafft", "totpnew"].map(p => [p + ":", swStaff(15 * SW_M)]), ["stafffail:", swStaff(SW_H)], ["stepfail:", swStaff(SW_H)],
   ["atk:", swAtk], ["dof:", (v, k, get) => swAtk(get("atk:" + v))],          // targeted attacks (#248); a link goes with its attack
   ["hurt:", swAts(module.exports.ATK_MS, o => o)], ["fchg:", swAts(module.exports.FCHG_MS, o => o.l)],   // keepHurts, noteChanges (#460)
-  ["fbmail:", (v, k) => Date.parse(k.slice(7)) + 24 * SW_H],                 // feedback.pb.js's mail count: its own day
+  ["fbmail:", (v, k) => Date.parse(k.slice(-10)) + 24 * SW_H],                // feedback.pb.js's mail counts (fbmail:[report:]<date>): their own day
 ];
 module.exports.sweepStore = function sweepStore(st, now) {
   const rows = module.exports.STORE_SWEEP, get = k => st.get(k);

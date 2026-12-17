@@ -207,6 +207,15 @@
     "yours": "Terms: what you write",
     "changes": "Terms: changes"
   },
+  "reports": {
+    "_": [
+      "Copyright and reports"
+    ],
+    "title": "Copyright and reports: fold-out title",
+    "how": "Reports: how to report",
+    "next": "Reports: what happens next",
+    "keep": "Reports: what we keep"
+  },
   "credits": {
     "_": [
       "Credits and licences"
