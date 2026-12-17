@@ -297,7 +297,6 @@
   "patreon": {
     "title": "Patreon supporter",
     "what": "Supporters on Patreon get more upload storage for maps, handouts and pictures, and a supporter badge here. Every feature stays free for everyone.",
-    "storage": "Storage: {used} of {quota} used",
     "link": "Link Patreon",
     "unlink": "Unlink Patreon",
     "seePage": "<a href=\"/support\">How to support Dungeon Tracker</a>",
@@ -732,15 +731,14 @@
     "ovFoesReady": "{n} enemies ready. Roll initiative to start.",
     "campimg": {
       "title": "Campaign picture",
-      "text": "A banner over this screen and on the campaign card of everyone at the table. A JPEG, PNG or WebP picture up to 10 MB.",
+      "text": "A banner over this screen and on the campaign card of everyone at the table. A big photo is made smaller before it goes up.",
       "upload": "Hang a banner",
       "replace": "Hang a new one",
       "remove": "Remove",
       "removeSure": "Remove the campaign picture for everyone at the table?",
       "preview": "The campaign picture now",
       "done": "The banner is up.",
-      "removed": "The banner is down.",
-      "tooBig": "That picture is over 10 MB. Try a smaller one."
+      "removed": "The banner is down."
     },
     "npcs": {
       "gone": "Linked stat block gone",
@@ -753,12 +751,10 @@
       "new": "New NPC",
       "profile": "NPC profile",
       "fPic": "Picture",
-      "picUpload": "Upload",
       "picRole": "Role drawing",
       "picLib": "From the art library",
       "picRemove": "Remove picture",
       "picSaveFirst": "Inscribe the NPC once to upload a picture.",
-      "picSending": "Sending the picture…",
       "libLoading": "Opening the art library…",
       "libEmpty": "The art library has no pictures yet.",
       "libPick": "Art library picture",
@@ -858,5 +854,8 @@
     "slowDown": "D&D Beyond needs a breather: try Refresh again in a few minutes.",
     "runDm": "Run as DM",
     "playAs": "Play as {name}"
+  },
+  "storage": {
+    "title": "Your uploads"
   }
 }

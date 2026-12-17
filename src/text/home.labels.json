@@ -335,10 +335,6 @@
     "_": "Account tab: the Patreon supporter card (#647). Shown only when the server has a Patreon client set.",
     "title": "Card title",
     "what": "What supporters get (perks are storage and a badge only, never a feature)",
-    "storage": [
-      "Storage line",
-      "{used} and {quota} are filled in, e.g. \"120 MB\" and \"1 GB\"."
-    ],
     "link": "Button: start linking a Patreon account",
     "unlink": "Button: unlink the Patreon account",
     "seePage": [
@@ -850,8 +846,7 @@
       "removeSure": "The question before removing it",
       "preview": "Screen readers: the small preview of the picture on the card",
       "done": "After a picture is put up",
-      "removed": "After it is removed",
-      "tooBig": "The picture is over 10 MB even after the page made it smaller"
+      "removed": "After it is removed"
     },
     "npcs": {
       "_": [
@@ -868,12 +863,10 @@
       "new": "NPC profile: Primary button under the list: opens an empty profile",
       "profile": "NPC profile: Screen-reader name of the open profile card",
       "fPic": "NPC profile: Label of the profile's picture row",
-      "picUpload": "NPC profile: Button: pick a picture file (then Remove background and the framing step)",
       "picRole": "NPC profile: Button: use the drawing of the NPC's role as its picture",
       "picLib": "NPC profile: Button: opens a list of art library pictures to pick from",
       "picRemove": "NPC profile: Button: removes the uploaded picture and the chosen art",
       "picSaveFirst": "NPC profile: Under the picture row of an NPC not saved yet",
-      "picSending": "NPC profile: While the framed picture uploads",
       "libLoading": "NPC profile: While the art library list loads",
       "libEmpty": "NPC profile: The art library list is empty",
       "libPick": "NPC profile: Label of the art library picker",
@@ -982,5 +975,12 @@
     "slowDown": "Message after Refresh when D&D Beyond (or the account’s limit of reads) says to wait",
     "runDm": "Campaign card you run: button to the DM Tools for this campaign",
     "playAs": "Campaign card: button opening your character’s sheet ({name})"
+  },
+  "storage": {
+    "_": [
+      "Storage card",
+      "On the Account tab: how much of the account’s upload storage is used."
+    ],
+    "title": "Title: Your uploads"
   }
 }

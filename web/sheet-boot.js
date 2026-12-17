@@ -645,13 +645,10 @@ async function shrinkPortrait(file) {
   } catch (_) {}
   return file;
 }
-// sendPortrait: shrinks and uploads (over 5 MB even after shrinking: refused here, as the server would); throws an Error with the server's (or our) message when it doesn't work.
+// sendPortrait: shrinks and uploads; a failure is PocketBase's own error (web/uploader.js turns it into the message).
 async function sendPortrait(pb, id, file) {
-  const blob = await shrinkPortrait(file);
-  if (blob.size > 5 * 1024 * 1024) throw new Error('{{plain:menu.portrait.tooBig}}');
-  const body = new FormData(); body.append('file', blob, 'portrait.jpg');
-  try { return await pb.send('/api/portrait/' + encodeURIComponent(id), { method: 'POST', body, requestKey: null }); }
-  catch (e) { throw new Error((e && e.status && e.message) || '{{plain:menu.portrait.failed}}'); }
+  const body = new FormData(); body.append('file', await shrinkPortrait(file), 'portrait.jpg');
+  return pb.send('/api/portrait/' + encodeURIComponent(id), { method: 'POST', body, requestKey: null });
 }
 
 async function startEngine(app, fail, packName) {
