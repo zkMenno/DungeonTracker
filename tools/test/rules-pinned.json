@@ -129,6 +129,13 @@
   "updateRule": null,
   "viewRule": null
  },
+ "dm_gifts": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": null,
+  "updateRule": null,
+  "viewRule": null
+ },
  "dm_journal": {
   "createRule": null,
   "deleteRule": null,
@@ -164,6 +171,13 @@
   "updateRule": null,
   "viewRule": "owner = @request.auth.id"
  },
+ "homebrew_items": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": null,
+  "updateRule": null,
+  "viewRule": null
+ },
  "item_gifts": {
   "createRule": null,
   "deleteRule": null,
@@ -174,9 +188,9 @@
  "item_pics": {
   "createRule": null,
   "deleteRule": null,
-  "listRule": "@request.auth.collectionName = \"users\" && ((table != \"\" && (table.dm = @request.auth.id || @request.auth.memberships_via_user.table ?= table)) || (character != \"\" && (character.owner = @request.auth.id || ((character.visibility = \"public\" || character.visibility = \"party\") && (character.memberships_via_character.table.dm ?= @request.auth.id || character.memberships_via_character.table.memberships_via_table.user ?= @request.auth.id))))) || (character != \"\" && (character.visibility = \"hidden\" && character.verified = true && character.campaign != \"\" && @request.auth.collectionName = \"users\" && @request.auth.tables_via_dm.kind ?= \"campaign\" && @request.auth.tables_via_dm.campaign ?= character.campaign))",
+  "listRule": "@request.auth.collectionName = \"users\" && ((table != \"\" && (table.dm = @request.auth.id || @request.auth.memberships_via_user.table ?= table)) || (character != \"\" && (character.owner = @request.auth.id || ((character.visibility = \"public\" || character.visibility = \"party\") && (character.memberships_via_character.table.dm ?= @request.auth.id || character.memberships_via_character.table.memberships_via_table.user ?= @request.auth.id))))) || (character != \"\" && (character.visibility = \"hidden\" && character.verified = true && character.campaign != \"\" && @request.auth.collectionName = \"users\" && @request.auth.tables_via_dm.kind ?= \"campaign\" && @request.auth.tables_via_dm.campaign ?= character.campaign)) || (homebrew != \"\" && @request.auth.collectionName = \"users\" && (homebrew.owner = @request.auth.id || @request.auth.memberships_via_user.table ?= homebrew.tables || homebrew.dm_gifts_via_hb.table ?= @request.auth.memberships_via_user.table))",
   "updateRule": null,
-  "viewRule": "@request.auth.collectionName = \"users\" && ((table != \"\" && (table.dm = @request.auth.id || @request.auth.memberships_via_user.table ?= table)) || (character != \"\" && (character.owner = @request.auth.id || ((character.visibility = \"public\" || character.visibility = \"party\") && (character.memberships_via_character.table.dm ?= @request.auth.id || character.memberships_via_character.table.memberships_via_table.user ?= @request.auth.id))))) || (character != \"\" && (character.visibility = \"hidden\" && character.verified = true && character.campaign != \"\" && @request.auth.collectionName = \"users\" && @request.auth.tables_via_dm.kind ?= \"campaign\" && @request.auth.tables_via_dm.campaign ?= character.campaign))"
+  "viewRule": "@request.auth.collectionName = \"users\" && ((table != \"\" && (table.dm = @request.auth.id || @request.auth.memberships_via_user.table ?= table)) || (character != \"\" && (character.owner = @request.auth.id || ((character.visibility = \"public\" || character.visibility = \"party\") && (character.memberships_via_character.table.dm ?= @request.auth.id || character.memberships_via_character.table.memberships_via_table.user ?= @request.auth.id))))) || (character != \"\" && (character.visibility = \"hidden\" && character.verified = true && character.campaign != \"\" && @request.auth.collectionName = \"users\" && @request.auth.tables_via_dm.kind ?= \"campaign\" && @request.auth.tables_via_dm.campaign ?= character.campaign)) || (homebrew != \"\" && @request.auth.collectionName = \"users\" && (homebrew.owner = @request.auth.id || @request.auth.memberships_via_user.table ?= homebrew.tables || homebrew.dm_gifts_via_hb.table ?= @request.auth.memberships_via_user.table))"
  },
  "link_previews": {
   "createRule": null,

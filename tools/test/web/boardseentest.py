@@ -1,5 +1,5 @@
 # Server test of vision memory (#939 G6; server/pb_hooks/board_fog.js nextSeen, keepSeen, board_hooks.js revealStep and
-# syncFoes, pb_migrations/1765340000_board_seen.js; the project doc claude/vtt-gaps-spec.md, Menno 17 Dec Q5 A).
+# syncFoes, pb_migrations/1765410000_board_seen.js; the project doc claude/vtt-gaps-spec.md, Menno 17 Dec Q5 A).
 # Why: on maps with "Reveal around heroes" on, cells the heroes saw before but don't see now go dim, and an enemy
 # there is hidden from players like under fog. So the dim cells must follow the heroes (a walk, a door closed and
 # opened), an enemy in one must leave every player's board but stay on the DM's, a hero standing still must keep what
