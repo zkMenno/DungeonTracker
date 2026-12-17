@@ -116,7 +116,15 @@ check('Kestra closes the door: the room beyond is dim, the goblin there gone fro
 check('…her side of the door stays clear', not dim_at(b.get('seen'), 6, 5))
 s, r = req('POST', '/api/board/door', {'table': T, 'map': MID, 'id': 'd001', 's': 'o'}, ta)
 check('…opened again: the goblin is back', s == 200 and 'snroom' in foes() and not dim_at(board().get('seen'), 12, 5))
-req('POST', '/api/board/door', {'table': T, 'map': MID, 'id': 'd001', 's': 'c'}, ta)
+req('POST', '/api/board/door', {'table': T, 'map': MID, 'id': 'd001', 's': 'c'}, ta)   # closed again
+
+# ── A light: a torch shows lit cells beyond her sight; put out, they are remembered ─────────────────────────
+tlight = lambda l: req('POST', '/api/board/tlight', {'table': T, 'id': ka['id'], 'l': l}, td)
+check('before the torch: 1,5 (7 squares west of Kestra, past her 6.5) is dim', dim_at(board().get('seen'), 1, 5), board().get('seen'))
+s, r = tlight({'b': 6, 'd': 12})
+check('Kestra lights a 12 m torch: 1,5 is seen now, not dim', s == 200 and not dim_at(board().get('seen'), 1, 5), [s, r])
+s, r = tlight(None)
+check('…put out: 1,5 is dim again', s == 200 and dim_at(board().get('seen'), 1, 5), [s, r])
 
 # ── A scene keeps it ─────────────────────────────────────────────────────────────────────────────────────
 S0 = sorted((board().get('seen') or {}).values())
@@ -126,12 +134,24 @@ s2, r2 = scene({'op': 'load', 'id': SC})
 check('a scene saved and loaded again keeps the dim cells', s == 200 and s2 == 200 and S0 and sorted((board().get('seen') or {}).values()) == S0, [s, s2, S0, board().get('seen')])
 MAPS = req('GET', '/api/collections/board_maps/records?filter=' + urllib.request.quote('board="%s"' % BID), tok=td)[1]['items']; MID = MAPS[0]['id']
 
+# ── A hidden map's dim cells leave the board players read (#398: its id and shape), and come back ────────────
+S1 = (board().get('seen') or {}).get(MID)
+s, r = lay({'maps': [{'id': MID, 'hidden': True}]})
+fr_ms = lambda: req('GET', '/api/foes/fight?table=' + T, tok=td)[1]['fogged'].get('ms') or {}
+check('the DM hides the map: its dim cells leave the board players read', s == 200 and S1 and MID not in (board().get('seen') or {}) and MID not in json.dumps(board(ta)), [s, board().get('seen')])
+check('…and wait in the DM\'s fight record', fr_ms().get(MID) == S1, fr_ms())
+s, r = lay({'maps': [{'id': MID, 'hidden': False}]})
+check('shown again: they come back to the board', s == 200 and (board().get('seen') or {}).get(MID) == S1 and not fr_ms().get(MID), [board().get('seen'), fr_ms()])
+
 # ── Fog wins, and off means off ────────────────────────────────────────────────────────────────────────
 fogs({MID: '*'})
 check('the DM fogs the whole map again: no dim cells left', not (board().get('seen') or {}).get(MID), board().get('seen'))
 fogs({MID: ''})
 move(ta, ka['id'], 8, 4); move(ta, ka['id'], 1, 12)
 check('cleared by hand, then Kestra walks: what she no longer sees is dim again', dim_at(board().get('seen'), 8, 4), board().get('seen'))
+fogs({MID: '*'})
+s, r = walls({'walls': {'add': [{'i': 'w009', 'a': [2900, 1400, 2950, 1450], 'k': 'w'}]}})
+check('fog painted back over standing Kestra stays when the DM adds a wall (less to see lifts no fog)', s == 200 and fogged_at(board()['fog'], 1, 12), board()['fog'])
 s, r = rev({MID: None})
 check('"Reveal around heroes" switched off: the dim cells go (a hand-cleared map stays clear)', s == 200 and not (board().get('seen') or {}), board().get('seen'))
 s, r = req('PATCH', '/api/collections/boards/records/' + BID, {'seen': {}}, ta); check('players can\'t write it through the records API', s in (403, 404), r)
