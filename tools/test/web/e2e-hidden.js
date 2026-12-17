@@ -87,7 +87,8 @@ const answer = (id, name) => { const a = JSON.parse(JSON.stringify(base)), d = a
       await p.waitForSelector('#dmseated [data-hide="' + M.id + '"]'); return p; };
     const d = await dmPage({ width: 1280, height: 800 });
     const sent = []; d.on('request', r => { if (/\/api\/tables\/turns$/.test(r.url()) && r.method() === 'POST') sent.push(r.postData() || ''); });
-    ok('3. the DM\'s Party tab: a Hide on each seat', (await d.$$('#dmseated [data-hide]')).length === 3, await d.textContent('#dmseated'));
+    // every seat's Hide, not just the one dmPage waited for: under a full parallel run the second seat still draws (#920)
+    ok('3. the DM\'s Party tab: a Hide on each seat', await watch.until(d, () => document.querySelectorAll('#dmseated [data-hide]').length === 3, null, 15000), await d.textContent('#dmseated'));
     await shot(d, 'dm-1280-light');
     await d.click('#dmseated [data-hide="' + N.id + '"]');
     await d.waitForSelector('#dmseated [data-hide="' + N.id + '"][data-h="0"]');
@@ -111,8 +112,10 @@ const answer = (id, name) => { const a = JSON.parse(JSON.stringify(base)), d = a
     for (const [who, c] of [[own, N], [mate, M]]) await api('/api/roll', { table: tid, character: c.id, dice: [{ n: 1, s: 20 }], mod: 1, kind: 'init', to: 'table', label: 'Initiative' }, who.tok);
     const both = await watch.until(d, () => /Nim Ashgrove/.test(document.querySelector('#dmturns').textContent) && /Bram Ostler/.test(document.querySelector('#dmturns').textContent), null, 15000);
     ok('4. the DM\'s own order lists the Hidden character', both, await d.textContent('#dmturns'));
-    const playerTurns = sent.map(pubOf);
-    ok('4. the order sent to the players has the second player', await withBram && playerTurns.some(s => /Bram Ostler/.test(s)), playerTurns);
+    // the DM's own list paints first and the send follows (one at a time, dm.js turnsSend): read what was sent only
+    // after the send with the second player went out, or the copy misses it (#920)
+    const gotBram = await withBram, playerTurns = sent.map(pubOf);
+    ok('4. the order sent to the players has the second player', gotBram && playerTurns.some(s => /Bram Ostler/.test(s)), playerTurns);
     ok('4. …and never the Hidden character\'s name or id', playerTurns.every(s => !/Nim Ashgrove/.test(s) && s.indexOf(N.id) < 0), playerTurns);
 
     // ── 5. the co-DM ──────────────────────────────────────────────────────────────────────────────────────────
