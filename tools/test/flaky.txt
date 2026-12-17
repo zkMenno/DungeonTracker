@@ -2,4 +2,3 @@
 # One line per test: its name, then the open "Job: Flaky" issue. A test stays here only while that issue is open:
 # the chat that closes the issue removes the line in the same commit (CLAUDE.md "Verification loop"; #364).
 e2e-battery #811
-e2e-hidden #920
