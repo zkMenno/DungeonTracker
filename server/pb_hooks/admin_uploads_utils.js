@@ -25,7 +25,7 @@
 // Staff act on page only, never on the staff note (a moderator can edit that): the ref is resolved again, and the
 // file must still be the one reported (a portrait replaced since then is not removed: 409).
 
-const ID = /^[a-z0-9]{15}$/, COPY = /^[a-z0-9]{4,12}$/, ITEM = /^(d[0-9]{1,12}|custom-[0-9]{1,15})$/;
+const ID = /^[a-z0-9]{15}$/, COPY = /^[a-z0-9]{4,12}$/, ITEM = /^(d[0-9]{1,12}|custom-[0-9]{1,15}|h[a-z0-9]{15})$/;
 const ONE = ["map", "handout", "campimg", "portrait", "card", "foepic", "npcpic", "stickpic"], OWN = ["foepic", "npcpic", "stickpic"], TWO = { sticker: ID, foe: COPY, itempic: ITEM };
 
 // "report:<ref>[@<file name>]" → {ref, kind, a, b, file} or null (a ref of another shape)
@@ -76,6 +76,12 @@ function resolve(app, p, who) {
     return r && hit(r, "portrait", r.getString("owner"), r.getString("name"));
   }
   if (p.kind === "itempic") {
+    // a DM library item's picture (#766, key "h<homebrew_items id>") has no character or table: found by its key alone,
+    // and can() is item_pics' view rule (the seats of the item's tables and its gifts' tables)
+    if (p.b[0] === "h") {
+      const r = first(app, "item_pics", "item = {:i} && homebrew != ''", { i: p.b }), hb = r && find(app, "homebrew_items", r.getString("homebrew"));
+      return r && hit(r, "file", r.getString("by"), hb ? hb.getString("name") : "", "small");
+    }
     const r = first(app, "item_pics", "(character = {:a} || table = {:a}) && item = {:i}", { a: p.a, i: p.b });
     if (!r) return null;
     const ch = r.getString("character") && find(app, "characters", r.getString("character"));

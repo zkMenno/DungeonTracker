@@ -162,6 +162,21 @@ check('a report of a sticker names the sticker, not the table', s == 200 and n.g
 s2, _ = req('POST', '/api/tables/delete', {'table': T3}, tz)
 s, b, h = req('GET', '/api/admin/uploads/pic?feedback=' + d.get('id', 'x'), tok=ADM, hdrs=True)
 check('…and staff still find it after the DM deleted the table', s2 in (200, 204) and s == 200 and b[:4] == b'\x89PNG', [s2, s])
+# a DM library item's picture (#766: key "h<id>", no character or table on the row) resolves for a seated player
+# (batch 2026-12-17-c review: #934's ☰ Report offered it, but the ref didn't parse)
+HB = req('POST', '/api/collections/homebrew_items/records', {'owner': idm, 'tables': [T], 'name': 'Moon blade', 'filter': 'Weapon'}, SU)[1].get('id', 'x')
+s, HP = req('POST', '/api/collections/item_pics/records', None, SU, *form({'homebrew': HB, 'item': 'h' + HB, 'by': idm, 'bytes': '5000'},
+    [('file', jpeg(200, 200), 'image/jpeg'), ('small', jpeg(64, 64), 'image/jpeg')]))
+HP = HP.get('id', 'x') if s == 200 else 'x'
+s, d = report('itempic:%s/h%s' % (CB['id'], HB)); n = get('feedback', d.get('id', 'x')) if s == 200 else {}
+f = get('item_pics', HP).get('file', '')
+check('a report of a DM library item\'s picture: the file and the DM in the staff note', HP != 'x' and s == 200 and f
+      and n.get('page') == 'report:itempic:%s/h%s@%s' % (CB['id'], HB, f) and n.get('staff_note', '').startswith('Picture: item_pics/%s/file/%s' % (HP, f))
+      and n.get('staff_note', '').endswith(', owner @' + get('users', idm).get('username', '?')), [HP, s, n.get('page'), n.get('staff_note')])
+s, b, h = req('GET', '/api/admin/uploads/pic?feedback=' + d.get('id', 'x'), tok=MOD, hdrs=True)
+check('…and a moderator sees it', s == 200 and b[:2] == b'\xff\xd8', s)
+s, d = report('itempic:%s/h%s' % (CB['id'], HB), None); n = get('feedback', d.get('id', 'x')) if s == 200 else {}
+check('…signed out, the same ref: "not found"', s == 200 and 'not found' in n.get('staff_note', '') and '@' not in n.get('page', ''), [s, n.get('page')])
 s, d = report('', page='report:nothing@../../etc/passwd'); n = get('feedback', d.get('id', 'x'))
 check('garbage after report: "not found", what was sent after @ is not kept', s == 200 and n.get('page') == 'report:' and 'not found' in n.get('staff_note', ''), n)
 s, d = report('', tb, 'report:map:%s@evil.jpg' % MHID); n = get('feedback', d.get('id', 'x'))
