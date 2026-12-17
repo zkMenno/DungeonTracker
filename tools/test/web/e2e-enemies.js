@@ -316,7 +316,8 @@ const B = watch.B;
   const strip = () => pl.evaluate(() => { const s = document.querySelector('#turnstrip .turnstrip'); return s ? s.textContent.replace(/\s+/g, ' ') : ''; });
   await pl.waitForSelector('#turnstrip .turnbar', { timeout: 15000 }); await pl.click('#turnstrip .turnbar'); await pl.waitForSelector('#turnlist');
   ok('phase 3: the player sees the rats in the order, not bloodied yet', /Old Rat/.test(await strip()) && !/Bloodied/.test(await strip()), await strip());
-  await m.waitForSelector('#foeinit:not([disabled])');
+  // the roll has finished: the button is spent (no primary: nothing left to roll), not just busy (#946; it never comes back on)
+  await m.waitForSelector('#foeinit[disabled]:not(.primary)', { state: 'attached' });
   await m.evaluate(() => document.querySelector('.foerow .foehead').click()); await m.fill('#foeamt', '5'); await m.click('[data-foehurt]');   // Old Rat 1: 5 / 10, half
   // #711: guard #turnlist against transient null during SSE redraw so waitForFunction doesn't throw and bail early
   const bled = await pl.waitForFunction(() => { const el = document.querySelector('#turnlist'); return !!el && /Bloodied/.test(el.textContent); }, null, { timeout: 15000 }).then(() => true, () => false);
