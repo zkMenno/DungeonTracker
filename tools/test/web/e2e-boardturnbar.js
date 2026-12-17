@@ -91,6 +91,12 @@ const B = watch.B, { ok, call } = watch;
     let since = Date.now() - 5000;
     ok('(set-up) the DM\'s whole order is sent at Corin\'s turn', (await sendOrder(0, since)).s === 200);
     ok('the DM\'s board: the strip, "Round 1, Corin’s turn"', await stripSays(d, /^Round 1, Corin’s turn$/), await text(d, '#bturnbar'));
+    // #939 G4 (claude/vtt-gaps-spec.md): the turn's token ringed with a ▶, the next character dashed, on every board
+    const cls = (p, id) => p.evaluate(id => { const e = document.querySelector('.btok[data-id="' + id + '"]'); return e ? e.className : ''; }, id);
+    const mark = (p, id) => p.evaluate(id => { const e = document.querySelector('.btok[data-id="' + id + '"]'); return e ? getComputedStyle(e, '::before').content : ''; }, id);
+    ok('G4. Corin\'s turn: his token rings with a ▶ on Pip\'s board', await until(a, id => /\bactive\b/.test((document.querySelector('.btok[data-id="' + id + '"]') || {}).className || ''), c.cid)
+      && /▶/.test(await mark(a, c.cid)), await cls(a, c.cid));
+    ok('G4. …Pip, next, gets the dashed ring on the DM\'s board and his own', /\bnext\b/.test(await cls(d, a.cid)) && /\bnext\b/.test(await cls(a, a.cid)) && !/\bactive\b/.test(await cls(a, a.cid)));
     ok('…one round line: the title card\'s round and #bmode go', !(await shown(d, '#bround')) && !(await shown(d, '#bmode')));
     ok('15. the co-DM\'s board has the strip too', await stripSays(c, /Corin’s turn/));
     await until(a, () => !document.querySelector('#bround').hidden); await until(tab, () => !document.querySelector('#bround').hidden);
@@ -110,6 +116,11 @@ const B = watch.B, { ok, call } = watch;
     await d.click('#bturnbar [data-act=turnnext]');
     ok('16. an enemy\'s turn: "Recharge and legendary actions: DM Tools" under the strip', await stripSays(d, /Goblin 1’s turn/) && await until(d, () => !document.querySelector('#bturnbar .btbfoe').hidden)
       && /Recharge and legendary actions: DM Tools/.test(await text(d, '#bturnbar .btbfoe')));
+    ok('G4. Goblin 1\'s turn: its token rings on the DM\'s board, Goblin 2\'s doesn\'t', await until(d, () => /\bactive\b/.test((document.querySelector('.btok[data-id="gobc1"]') || {}).className || ''))
+      && !/\bactive\b/.test(await cls(d, 'gobc2')), [await cls(d, 'gobc1'), await cls(d, 'gobc2')]);
+    ok('G4. …and on the co-DM\'s', await until(c, () => /\bactive\b/.test((document.querySelector('.btok[data-id="gobc1"]') || {}).className || '')));
+    ok('G4. …never on Pip\'s board or the tablet (no enemy ring off the DM side)', !(await a.$('.btok.active')) && !(await tab.$('.btok.active')),
+      [await cls(a, 'gobc1'), await cls(tab, 'gobc1')]);
     await d.click('#bturnbar [data-act=turnnext]');
     ok('16. a Hidden seat\'s turn: the strip names Shade to the DM', await stripSays(d, /Shade’s turn/));
     ok('16. …no DM Tools line on it', !(await shown(d, '#bturnbar .btbfoe')));

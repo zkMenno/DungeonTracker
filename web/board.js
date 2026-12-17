@@ -399,6 +399,16 @@
   // ── Rules the server also checks (board_utils.js mayMove): only to grey out what it would refuse ─────────
   const turnsOn = () => !!(st.turns && st.turns.since);
   const activeChar = () => { const r = turnsOn() && Array.isArray(st.turns.list) ? st.turns.list[st.turns.cur] : null; return r && r.c ? r.c : ''; };
+  // Turn markers (#939 G4; spec: project doc claude/vtt-gaps-spec.md): the next character in the players' copy gets a
+  // faint dashed ring. An enemy group's turn rings its copies on the DM's and seated co-DM's boards only: the players'
+  // copy has no token ids, so the DM's row key (GET /api/tables/turns/dm, read by the turn strip) is matched to the
+  // fight's init groups as the server does (server/pb_hooks/board_utils.js initKey). Players, the tablet and screens:
+  // characters only.
+  const nextChar = () => { const L = turnsOn() && Array.isArray(st.turns.list) ? st.turns.list : null; if (!L || L.length < 2) return '';
+    const r = L[(st.turns.cur + 1) % L.length]; return r && r.c ? r.c : ''; };
+  const activeFoes = () => {
+    if (!tbOn() || tb.at !== +st.turns.at || tb.kind !== 'foe' || !st.fight || !st.fight.init || typeof tb.key !== 'string' || tb.key.slice(0, 2) !== 'm:') return null;
+    const ids = st.fight.init[tb.key.slice(2).replace(/</g, '‹')]; return Array.isArray(ids) ? new Set(ids) : null; };
   const SPEC = () => st.role === 'spectator' || (window.BoardRoles && window.BoardRoles.isSpectatorRec(pb.authStore.record));
   const SCREEN = () => st.role === 'screen';
   const coverBoss = () => st.isDm || SCREEN();   // places, recolours and removes cover shapes (#292: the central screen too)
@@ -1049,7 +1059,8 @@
     el.querySelector('.bsz').hidden = !(st.pop && st.pop.id === t.id && maySize(t, i));
     el.classList.toggle('foe', i.foe); el.classList.toggle('bloodied', i.bloodied && !i.down); el.classList.toggle('down', i.down);
     el.classList.toggle('mine', i.mine); el.classList.toggle('fixed', !mayMove(t));
-    el.classList.toggle('active', activeChar() === t.id);
+    const af = activeFoes(), on = activeChar() === t.id || !!(af && af.has(t.id));
+    el.classList.toggle('active', on); el.classList.toggle('next', !on && nextChar() === t.id);
     el.classList.toggle('fogd', !!t.fog);   // the DM's board: an enemy under fog (#338), hidden from players
     el.setAttribute('aria-label', label(t, i) + (showAc ? ', {{plain:board.tokens.acTag n=' + i.ac + '}}' : '') + (st.sel.has(t.id) ? ', {{plain:board.tokens.selTag}}' : '') + (t.fog ? ', {{plain:board.fog.underTag}}' : '') + (Number(t.h) ? ', ' + heightText(t.h) : ''));
     const img = el.querySelector('img'), ini = el.querySelector('.bini');
@@ -1225,7 +1236,7 @@
   function tbRead() {   // the DM's name for the current row, once per turn
     const at = +st.turns.at || 0; if (tb.reading === at) return; tb.reading = at;
     pb.send('/api/tables/turns/dm?table=' + encodeURIComponent(TID), { requestKey: null }).then(r => {
-      if (r && r.n && st.turns && +r.at === +st.turns.at) { tb.n = r.n; tb.kind = r.kind; tb.at = +r.at; paintTurnbar(); }
+      if (r && r.n && st.turns && +r.at === +st.turns.at) { tb.n = r.n; tb.kind = r.kind; tb.key = r.key; tb.at = +r.at; paintTurnbar(); if (r.kind === 'foe') drawTokens(); }
     }, e => { if (e && e.status === 404) { tb.gone = true; drawAll(); } });
   }
   function paintTurnbar() {
