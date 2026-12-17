@@ -78,8 +78,9 @@ withBrowser(async browser => {
   await q.waitForFunction(() => PIC.msg && !PIC.zone);
   const said = await q.evaluate(() => document.querySelector('#menubox .picpick').textContent);
   check('uploader.js blocked: the Portrait row says it failed, no zone', said.includes(await q.evaluate(() => PIC.msg)) && blocked.n === 1 && !(await q.$('#menubox .upzone')), said);
+  const again = q.waitForEvent('requestfailed', { predicate: r => /uploader\.js/.test(r.url()), timeout: 10000 }).catch(() => null);
   await q.evaluate(() => dispatchEvent(new Event('online')));
-  const t0 = Date.now(); while (blocked.n < 2 && Date.now() - t0 < 10000) await q.waitForTimeout(100);
+  await again;
   check('…back online: it asks for uploader.js once more', blocked.n === 2, blocked.n);
   await q.done();
 });

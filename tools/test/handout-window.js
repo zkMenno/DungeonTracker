@@ -7,6 +7,7 @@
 // Run: node tools/test/handout-window.js (after the build).
 const path = require('path');
 const { check, withBrowser, DIST, url, covPage } = require('./lib');
+const PIC_FAILED = require('../../src/text/sheet.json').handouts.picFailed;   // the text the sheet shows (src/text)
 
 const PIC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#c33"/></svg>');
 
@@ -50,14 +51,15 @@ withBrowser(async browser => {
 
   // a picture that can't load says so; Escape closes
   await p.evaluate(() => hoOpen('h3'));
-  await p.waitForFunction(() => !document.querySelector('#hoimg') && /\S/.test(document.querySelector('.homodal .hopic').textContent));
-  check('a picture that can\'t load says so in its place', true);
+  await p.waitForFunction(() => !document.querySelector('#hoimg'));
+  const failed = await p.evaluate(() => document.querySelector('.homodal .hopic').textContent);
+  check('a picture that can\'t load says so in its place', failed === PIC_FAILED, failed);
   await p.keyboard.press('Escape');
   check('…Escape closes the window', !(await p.$('.homodal')));
 
   // the table's DM: no Report on a picture (theirs to change)
   await p.evaluate(() => { SR.table = { id: 'tbl000000000001', dm: true }; hoOpen('h2'); });
-  check('the table\'s DM: no Report on a picture', !(await p.$('.homodal [data-ho="report"]')));
+  check('the table\'s DM: the picture opens, with no Report', !!(await p.$('.homodal #hoimg')) && !(await p.$('.homodal [data-ho="report"]')));
   await p.evaluate(() => { hoClose(); SR.table = null; });
 
   check('no page errors', !p.errs.length, p.errs);
