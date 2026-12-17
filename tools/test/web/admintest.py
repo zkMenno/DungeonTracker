@@ -5,6 +5,8 @@
 import os, re, time, urllib.request, urllib.error, urllib.parse, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, _su, user, check, all_ok   # the shared test helpers (#534)
 SINK = os.environ.get('MAILSINK', '/tmp/mailsink.txt')
+try: START = len(open(SINK, encoding='utf8', errors='replace').read())   # invite() and otpcode() read only this run's mails:
+except FileNotFoundError: START = 0                                         # they take the newest match, and the sink keeps earlier runs' mails
 SU = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})[1]['token']
 mp = int(os.environ.get('MAILSINK_PORT', '2525'))
 req('PATCH','/api/settings',{'meta':{'senderName':'Dungeon Tracker','senderAddress':'sheets@example.test'},'smtp':{'enabled':True,'host':'127.0.0.1','port':mp}},SU)
@@ -28,7 +30,7 @@ def acode(addr, old=None):
 # the newest invite link mailed to addr → (id, token)
 def invite(addr):
     for _ in range(25):
-        try: t = open(SINK, encoding='utf8', errors='replace').read()
+        try: t = open(SINK, encoding='utf8', errors='replace').read()[START:]
         except FileNotFoundError: t = ''
         parts = [p for p in t.split('=== TO ') if p.startswith(addr)]
         ms = [re.search(r'#invite=([a-z0-9]{15})\.([A-Za-z0-9]{40})', p.replace('=\n','').replace('=3D','=')) for p in parts]
@@ -291,7 +293,7 @@ s,_ = req('POST','/api/admin/logout',tok=TO); s,_ = req('GET','/api/admin/me',to
 # ── Sign-in codes: 10 minutes, three tries, one use (users.otp + the routerUse guard in account.pb.js) ──
 def otpcode(addr, old=None):
     for _ in range(25):
-        try: t = open(SINK, encoding='utf8', errors='replace').read()
+        try: t = open(SINK, encoding='utf8', errors='replace').read()[START:]
         except FileNotFoundError: t = ''
         parts = [p for p in t.split('=== TO ') if p.startswith(addr)]
         ms = [re.search(r'Subject: (\d{6}) is your', p) for p in parts]
