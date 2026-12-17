@@ -53,7 +53,7 @@
   // English "Too Many Requests.") get our texts (#457, break-it B finding 4); else its message, else "didn't go through"
   const errText = e => e && e.status === 429 ? '{{plain:board.msg.tooManyUploads}}' : e && e.status === 413 ? '{{plain:board.maps.tooBig}}'
     : (e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
-  const send = (path, body) => o.pb.send(path, { method: 'POST', body: Object.assign({ table: o.tid }, body), requestKey: null });
+  const send = (path, body, signal) => o.pb.send(path, { method: 'POST', body: Object.assign({ table: o.tid }, body), requestKey: null, signal });
 
   // ── The sticker layer (everyone) ─────────────────────────────────────────────────────────────────────
   // the file token for the DM's own pictures: the board's own while it's fresh, else ours. PocketBase's last about
@@ -130,15 +130,15 @@
     d.el.classList.remove('drag'); clearTimeout(d.hold);
     st.drag = null;
     const s = (o.stickers() || []).find(x => x.id === d.id); if (!s) return;
-    if (d.moved && e.type === 'pointerup') put(Object.assign({}, s, { x: d.nx, y: d.ny }));
+    if (d.moved && e.type === 'pointerup') queue(c => put(Object.assign({}, cur(d.id) || s, { x: d.nx, y: d.ny }), c));   // after any queued tap (#936)
     else if (!d.moved) { if (!d.held) { st.sel = s.id; paint(true); paintSk(); } }   // a picked sticker stays picked (#538 job 2)
     else paint(true);
   }
 
   // ── The DM's Stickers panel ──────────────────────────────────────────────────────────────────────────
-  async function put(s) {
-    try { const r = await send('/api/board/sticker', { op: 'put', st: Object.assign(s.id ? { id: s.id } : {}, { s: s.s, x: s.x, y: s.y, w: s.w, r: s.r, fl: s.fl === true }) }); o.take(r.board, r.fogged); }
-    catch (e) { o.toast(errText(e), 'bad'); paint(true); }
+  async function put(s, signal) {
+    try { const r = await send('/api/board/sticker', { op: 'put', st: Object.assign(s.id ? { id: s.id } : {}, { s: s.s, x: s.x, y: s.y, w: s.w, r: s.r, fl: s.fl === true }) }, signal); o.take(r.board, r.fogged); }
+    catch (e) { if (!(signal && signal.aborted)) o.toast(errText(e), 'bad'); paint(true); }
   }
   async function addSticker(key, w) {
     if (st.sk.busy) return;
@@ -158,26 +158,35 @@
   const nameOf = s => s.s.slice(0, 2) === 'b:' ? NAMES[s.s.slice(2)] || '?' : s.s.slice(0, 2) === 'a:' ? artName(s.s.slice(2)) : '{{plain:board.stickers.ownNoName}}';
   // one change at a time, each made from the sticker as the last answer left it (#633: Bigger then Turn tapped quickly
   // sent Turn from the old sticker, so whichever answer landed last undid the other)
+  // A drag joins the same queue. A request with no answer in STEP_MS is cancelled, so it can't hold later taps or land
+  // late over them (#936); the board then repaints from the last answer.
   let acting = Promise.resolve();
+  const STEP_MS = 8000, cur = id => (o.stickers() || []).find(x => x.id === id);
+  function queue(job) {
+    return (acting = acting.then(() => {
+      const c = new AbortController(), t = setTimeout(() => c.abort(), STEP_MS);
+      return Promise.resolve(job(c.signal)).finally(() => clearTimeout(t));
+    }).catch(() => {}));
+  }
   function act(what, s) {
     const id = (s || selected() || {}).id; if (!id) return acting;
-    return (acting = acting.then(() => actNow(what, (o.stickers() || []).find(x => x.id === id))).catch(() => {}));
+    return queue(sig => actNow(what, cur(id), sig));
   }
-  async function actNow(what, s) {
+  async function actNow(what, s, sig) {
     if (!s) return;
     if (what === 'remove') {   // Undo puts it back (a new one in its place: the server's history doesn't hold stickers)
-      try { const r = await send('/api/board/sticker', { op: 'del', id: s.id }); if (st.sel === s.id) st.sel = ''; o.take(r.board, r.fogged);
+      try { const r = await send('/api/board/sticker', { op: 'del', id: s.id }, sig); if (st.sel === s.id) st.sel = ''; o.take(r.board, r.fogged);
         if (window.BOARD && window.BOARD.menu) window.BOARD.menu.removed(nameOf(s), () => put({ s: s.s, x: s.x, y: s.y, w: s.w, r: s.r, fl: s.fl })); }
-      catch (e) { o.toast(errText(e), 'bad'); }
+      catch (e) { if (!(sig && sig.aborted)) o.toast(errText(e), 'bad'); }
       paintSk(); return;
     }
-    if (what === 'duplicate') { await put({ s: s.s, x: s.x + 1, y: s.y + 1, w: s.w, r: s.r, fl: s.fl }); return; }
+    if (what === 'duplicate') { await put({ s: s.s, x: s.x + 1, y: s.y + 1, w: s.w, r: s.r, fl: s.fl }, sig); return; }
     const n = Object.assign({}, s);
     if (what === 'smaller') n.w = Math.max(0.5, Math.round((s.w - 0.5) * 10) / 10);
     if (what === 'bigger') n.w = Math.min(8, Math.round((s.w + 0.5) * 10) / 10);
     if (what === 'turn') n.r = (s.r + 1) % 4;
     if (what === 'flip') { if (s.fl === true) delete n.fl; else n.fl = true; }
-    await put(n); paintSk();
+    await put(n, sig); paintSk();
   }
   async function ownList() {
     try { const r = await send('/api/board/sticker', { op: 'own' }); st.sk.own = r.items || []; st.sk.info = r; } catch (_) { st.sk.own = st.sk.own || []; }
