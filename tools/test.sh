@@ -152,6 +152,7 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   turnspublic     the DM's whole turn order: the players' copy made from it, its check, the board's step (#863)
 #   prefs-utils     a player's settings on the account: keys, checks, caps, merge and change times (prefs_utils.js, #699)
 #   gifts-left      the one count of given items and the gift checks (server/pb_hooks/gifts_utils.js, #801), without a server
+#   homebrew-utils  a DM homebrew item's checks and its gift's snapshot, which must fit the sheet's addBody (#766), without a server
 #   board-utils, board-grid (hex and gridless maths, #480), board-minis (true scale, #478), board-fx (spell areas and
 #   summons, #256), board-cover (cover shapes and their Undo, #291), board-fog (#338), board-walls (walls, doors, light
 #   and sight, #481), board-reveal (the fog lifting around heroes, #358), board-names (Owl, Owl 1, Owl 2, #291)
@@ -161,7 +162,7 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   build-check     scoped ASSET_V in icons.js/feedback.js, sw.js exclusions, and warm incremental build reproducibility
 #   text-check      the text files, their labels, the markup rule, the marker scanner and the text editor's settings
 #                   (the build above already stops on a missing text or changed placeholder)
-LINT_CHECKS="map-check gates-check build-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils turnspublic prefs-utils gifts-left board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
+LINT_CHECKS="map-check gates-check build-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils turnspublic prefs-utils gifts-left homebrew-utils board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
 for n in $LINT_CHECKS; do node "tools/test/$n.js" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 record lint $((SECONDS - s0)) "$([ $fail = 0 ] && echo pass || echo fail)" 0
@@ -302,6 +303,8 @@ elif [ -x "$PB_BIN" ]; then
   t npchandouttest "an NPC shown to the table (server: picture, name and line reach the table, never the notes; only the DM's own NPC at their own table; 12 a table, storage; #695)" python3 tools/test/web/npchandouttest.py "$B"
   t giftstest "giving and taking items (server: same D&D Beyond campaign from the server's own record, who gives, asks, accepts and reads, private sheets, the one count, caps, #801)" python3 tools/test/web/giftstest.py "$B"
   [ "$part" = server ] || t e2e-gifts "web e2e-gifts (giving and taking items on two sheets: give and accept, a take request given and refused, the DM's view, offline, D&D Beyond down, Add item then give; #801)" node tools/test/web/e2e-gifts.js "$B"
+  t homebrewtest "DM homebrew items (server: who reads, edits, gives and takes back, the DM change, caps, races, the gift routes; #766)" python3 tools/test/web/homebrewtest.py "$B"
+  [ "$part" = server ] || t e2e-dmitems "web e2e-dmitems (DM Tools › Items: make, hand out, Take back, Delete asks, text stays text, metric weight, the tab row at 390 px; #766)" node tools/test/web/e2e-dmitems.js "$B"
   t giftsforgettest "given items in the data download and account deletion (server: in, out and asks without the other account, the giver's rows go, the receiver keeps what was accepted, #801)" python3 tools/test/web/giftsforgettest.py "$B"
   [ "$part" = server ] || t e2e-partyinv "web e2e-partyinv (the Gear tab's Party view: a member sees the campaign's gear, a given item shows once; no switch or data for an outsider, another campaign, a spectator or a tablet; #801)" node tools/test/web/e2e-partyinv.js "$B"
   t recheck "access re-check (party and DM access follow D&D Beyond over time)" python3 tools/test/web/recheck.py "$B"

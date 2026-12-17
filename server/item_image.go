@@ -5,6 +5,8 @@
 //	POST   /api/board/map/itempic/{char}/{item}  multipart, one file "file" (JPEG, PNG or WebP, at most 10 MB, as the
 //	                                              campaign picture): the item's picture, a new one replacing the old
 //	DELETE /api/board/map/itempic/{char}/{item}  removes it (already none: fine)
+//	POST   /api/board/map/itempic/hb/{id}         a DM's library item's picture (#766, D10a: everyone seated sees it), by
+//	DELETE /api/board/map/itempic/hb/{id}         its owner or a seated co-DM where it is used (hbPic)
 //	GET    /api/itempic/{char}                    {dm}: may the caller put up pictures for this character's homebrew
 //	                                              items (the sheet shows the button only then)
 //
@@ -106,11 +108,45 @@ func itemPicKey(app core.App, charId, item, uid string, held bool) (table, char 
 	return t, "", t != ""
 }
 
+// picKey: where a picture is kept (table, character, homebrew item and item key), or ok false when the caller may not
+// change it; read again inside setItemPic's transaction
+type picKey func(tx core.App) (tbl, ch, hb, item string, ok bool)
+
+// charPic: the key of item on character charId (itemPicKey)
+func charPic(charId, item, uid string, held bool) picKey {
+	return func(tx core.App) (string, string, string, string, bool) {
+		t, c, ok := itemPicKey(tx, charId, item, uid, held)
+		return t, c, "", item, ok
+	}
+}
+
+// hbPic: the key of a DM's library item (#766, D10a; data model: pb_migrations/1765340000_homebrew.js): "h<id>", kept
+// once for the item (no table, no character), shown wherever it is used or given. Who: its owner, or the seated co-DM
+// of a table it is used at whose DM owns it (O3a: the co-DM edits it). Anyone else, or a missing item: ok false.
+func hbPic(id, uid string) picKey {
+	return func(tx core.App) (string, string, string, string, bool) {
+		r, err := tx.FindRecordById("homebrew_items", id)
+		if err != nil {
+			return "", "", "", "", false
+		}
+		ok := r.GetString("owner") == uid
+		for _, tid := range r.GetStringSlice("tables") {
+			if ok {
+				break
+			}
+			if t, err := tx.FindRecordById("tables", tid); err == nil && t.GetString("dm") == r.GetString("owner") {
+				ok = dmLike(tx, t, uid)
+			}
+		}
+		return "", "", r.Id, "h" + r.Id, ok
+	}
+}
+
 // setItemPic stores (or, with big nil, removes) the picture, in a transaction that checks the rights again and the
 // uploader's storage with the old picture's bytes taken off when it was theirs. PocketBase deletes replaced files.
-func setItemPic(e *core.RequestEvent, charId, item string, big, small []byte) error {
+func setItemPic(e *core.RequestEvent, key picKey, big, small []byte) error {
 	return e.App.RunInTransaction(func(tx core.App) error {
-		tbl, ch, ok := itemPicKey(tx, charId, item, e.Auth.Id, big != nil)
+		tbl, ch, hb, item, ok := key(tx)
 		if !ok {
 			return errNotYours
 		}
@@ -141,6 +177,9 @@ func setItemPic(e *core.RequestEvent, charId, item string, big, small []byte) er
 			r.Set("table", tbl)
 			r.Set("character", ch)
 			r.Set("item", item)
+			if hb != "" {
+				r.Set("homebrew", hb)
+			}
 		}
 		fb, err := filesystem.NewFileFromBytes(big, "item.jpg")
 		if err != nil {
@@ -160,15 +199,21 @@ func setItemPic(e *core.RequestEvent, charId, item string, big, small []byte) er
 
 // uploadItemPic: POST /api/board/map/itempic/{char}/{item}
 func uploadItemPic(e *core.RequestEvent) error {
-	charId, item := e.Request.PathValue("char"), e.Request.PathValue("item")
-	if _, _, ok := itemPicKey(e.App, charId, item, e.Auth.Id, true); !ok {
+	return uploadPic(e, charPic(e.Request.PathValue("char"), e.Request.PathValue("item"), e.Auth.Id, true))
+}
+
+// uploadHbPic: POST /api/board/map/itempic/hb/{id} (#766)
+func uploadHbPic(e *core.RequestEvent) error { return uploadPic(e, hbPic(e.Request.PathValue("id"), e.Auth.Id)) }
+
+func uploadPic(e *core.RequestEvent, key picKey) error {
+	if _, _, _, _, ok := key(e.App); !ok {
 		return e.NotFoundError("", nil)
 	}
 	big, small, err := takePicture(e, makeItemImg)
 	if err != nil {
 		return err
 	}
-	switch err := setItemPic(e, charId, item, big, small); {
+	switch err := setItemPic(e, key, big, small); {
 	case errors.Is(err, errNotYours):
 		return e.NotFoundError("", nil) // the rights went while it was being made
 	case errors.Is(err, errHandoutQuota):
@@ -181,7 +226,14 @@ func uploadItemPic(e *core.RequestEvent) error {
 
 // dropItemPic: DELETE /api/board/map/itempic/{char}/{item}
 func dropItemPic(e *core.RequestEvent) error {
-	switch err := setItemPic(e, e.Request.PathValue("char"), e.Request.PathValue("item"), nil, nil); {
+	return dropPic(e, charPic(e.Request.PathValue("char"), e.Request.PathValue("item"), e.Auth.Id, false))
+}
+
+// dropHbPic: DELETE /api/board/map/itempic/hb/{id} (#766)
+func dropHbPic(e *core.RequestEvent) error { return dropPic(e, hbPic(e.Request.PathValue("id"), e.Auth.Id)) }
+
+func dropPic(e *core.RequestEvent, key picKey) error {
+	switch err := setItemPic(e, key, nil, nil); {
 	case errors.Is(err, errNotYours):
 		return e.NotFoundError("", nil)
 	case err != nil:
@@ -203,5 +255,7 @@ func registerItemPic(app core.App) {
 func itemPicRoutes(r *router.Router[*core.RequestEvent]) {
 	r.POST("/api/board/map/itempic/{char}/{item}", uploadItemPic).Bind(apis.RequireAuth("users"))
 	r.DELETE("/api/board/map/itempic/{char}/{item}", dropItemPic).Bind(apis.RequireAuth("users"))
+	r.POST("/api/board/map/itempic/hb/{id}", uploadHbPic).Bind(apis.RequireAuth("users"))
+	r.DELETE("/api/board/map/itempic/hb/{id}", dropHbPic).Bind(apis.RequireAuth("users"))
 	r.GET("/api/itempic/{char}", itemPicRights).Bind(apis.RequireAuth("users"))
 }
