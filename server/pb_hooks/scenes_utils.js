@@ -6,7 +6,7 @@
 // (save, load, the sticker picture) runs only on the server, and tools/test/web/boardscenestest.py tests it there.
 //
 // What a scene holds (board_scenes.data): {grid, covers, fog: {map index: its fog}, reveal: {map index: its "Reveal
-// around heroes"} (#393), stickers, maps: [{w, h, x, y,
+// around heroes"} (#393), seen: {map index: its dim cells} (#939 vision memory; a scene from before has none), stickers, maps: [{w, h, x, y,
 // scale, order, hidden, f, s}] (f and s: the names of its two files in the scene's own maps field), chars: the
 // characters' tokens, foes: {types, copies, tok, hb}: the enemies on the board, their fight entries and squares, and
 // whether the fight hid Bloodied from players (#347; kept since #393, with Tiny tokens: ti, and flipped ones: fl, #444),
@@ -213,6 +213,7 @@ function snapshot(tx, T, rec, fr) {
   const files = [], maps = [], fog = {}, reveal = {}, had = B.fogAll(rec, fr), fc = B.J(rec, "focus") || {};   // the hidden maps' fog too (#398: in the fight record)
   let focus = -1;   // the index of the map the table was brought to (#698)
   const rv = B.revealOfAll(rec, fr);   // and their "Reveal around heroes" (#393; a hidden map's is in the fight record too, #398)
+  const sn = B.seenAll(rec, fr), seen = {};   // and what the heroes saw there before (#939)
   let bytes = 0;
   ms.forEach((m, i) => {
     const big = fileBytes(tx, m, m.getString("file")), small = fileBytes(tx, m, m.getString("small"));
@@ -225,10 +226,11 @@ function snapshot(tx, T, rec, fr) {
       walls: Wl.wallsOf(B.J(m, "walls"), dims), lights: Wl.lightsOf(B.J(m, "lights"), dims) });
     if (rv[m.id]) { try { const c = FG.checkReveal(rv[m.id]); if (c) reveal[String(i)] = c; } catch (_) {} }
     if (typeof had[m.id] === "string" && FG.decode(had[m.id], FG.cells({ w: m.getInt("w"), h: m.getInt("h") }).w * FG.cells({ w: m.getInt("w"), h: m.getInt("h") }).h)) fog[String(i)] = had[m.id];
+    if (rv[m.id] && typeof sn[m.id] === "string" && FG.decode(sn[m.id], FG.cells(dims).w * FG.cells(dims).h)) seen[String(i)] = sn[m.id];
   });
   const tokens = (B.J(rec, "tokens") || []).concat(B.fogOf(fr).t);
   const data = {
-    grid: B.J(rec, "grid") || { sq: 100, ox: 0, oy: 0, show: true }, covers: B.J(rec, "covers") || [], fog, reveal, stickers: cleanStickers((B.J(rec, "stickers") || []).concat(B.fogOf(fr).s)), maps,   // those under fog too (#352)
+    grid: B.J(rec, "grid") || { sq: 100, ox: 0, oy: 0, show: true }, covers: B.J(rec, "covers") || [], fog, reveal, seen, stickers: cleanStickers((B.J(rec, "stickers") || []).concat(B.fogOf(fr).s)), maps,   // those under fog too (#352)
     chars: tokens.filter(t => t && t.k === "c").map(t => Object.assign({ id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp }, typeof t.n === "string" ? { n: t.n } : {}, t.ti === true ? { ti: true } : {}, t.fl === true ? { fl: true } : {}, t.h ? { h: t.h } : {})),   // flipped too (#444), height (#479)
     foes: enemiesOf(fr ? B.J(fr, "data") : null, tokens),
     tl: tlOf(B.J(rec, "tlights"), tokens.filter(t => t && t.k === "c").map(t => t.id)),   // the lights the heroes carry (#481)
@@ -273,7 +275,7 @@ function lay(tx, T, rec, sc, me, reuse, over) {
   const data = B.J(sc, "data") || {};
   // the maps: the board's own go (PocketBase deletes their files after the save), the scene's are copied in
   for (const m of tx.findRecordsByFilter("board_maps", "board = {:b}", "", 0, 0, { b: rec.id })) tx.delete(m);
-  const col = tx.findCollectionByNameOrId("board_maps"), fog = {}, reveal = {}, names = sc.getStringSlice("maps");
+  const col = tx.findCollectionByNameOrId("board_maps"), fog = {}, reveal = {}, seen = {}, names = sc.getStringSlice("maps");
   let focus = {};
   (Array.isArray(data.maps) ? data.maps : []).slice(0, FG.MAX_MAPS).forEach((m, i) => {
     if (!m || names.indexOf(m.f) < 0 || names.indexOf(m.s) < 0) return;
@@ -294,6 +296,8 @@ function lay(tx, T, rec, sc, me, reuse, over) {
     if (typeof fg === "string" && FG.decode(fg, FG.cells(m).w * FG.cells(m).h)) fog[n.id] = fg;
     const rv = data.reveal && data.reveal[String(i)];   // (#393; fogStep below moves a hidden map's to the fight record)
     if (rv) { try { const c = FG.checkReveal(rv); if (c) reveal[n.id] = c; } catch (_) {} }
+    const sg = data.seen && data.seen[String(i)];   // (#939; fogStep keeps it only where reveal is on, without fogged cells)
+    if (typeof sg === "string" && FG.decode(sg, FG.cells(m).w * FG.cells(m).h)) seen[n.id] = sg;
   });
   if (over && storedBytes(tx, me) > quotaOf(tx, me)) throw new BadRequestError(over);   // (rolls the load back)
   // the enemies join the fight (the DM screen takes the fight in live; v counts the save, as the fight route does)
@@ -334,7 +338,7 @@ function lay(tx, T, rec, sc, me, reuse, over) {
   let grid; try { grid = bu.checkGrid(data.grid); } catch (_) { grid = { sq: 100, ox: 0, oy: 0, show: true }; }
   // the DM's own stickers come along only while they still exist (and are theirs)
   const own = new Set(tx.findRecordsByFilter("board_stickers", "dm = {:d}", "", 0, 0, { d: me }).map(s => s.id));
-  rec.set("grid", grid); rec.set("covers", covers); rec.set("fog", fog); rec.set("reveal", reveal);
+  rec.set("grid", grid); rec.set("covers", covers); rec.set("fog", fog); rec.set("reveal", reveal); rec.set("seen", seen);
   rec.set("stickers", cleanStickers(data.stickers).filter(s => s.s.slice(0, 2) !== "u:" || own.has(s.s.slice(2))));
   const GR = require(`${__hooks}/board_grid.js`);   // on hex each lands on its hex, as a move would put it (#776)
   const laid = tokensFor(data, seated, ids, t => bu.checkToken(t, !!grid.t)).map(t => GR.hex(grid) ? Object.assign({}, t, GR.snap(t, grid)) : t);   // off whole squares on hex or no grid (#480)

@@ -154,7 +154,7 @@ const attuneCount = () => DATA.inventory.filter(i => i.attune && i.attuned).leng
 // lists the pinned ones; each still in its own card too. Custom and homebrew names show in the gift colour (.iname.gift).
 const gearKey = i => (i.added ? 'a' : 'd') + String(i.id);
 const gearIsFav = i => (ui.gearFav || []).includes(gearKey(i));
-const gearGift = i => !!(i.custom || i.hb);
+const gearGift = i => !!(i.custom || i.hb || i.dm);   // (i.dm: a DM's homebrew gift, #766: its kind's picture, a Key item)
 // ── Key items (#803, Menno 9 Dec: "items with usages … should also come up to the top … custom items section can be
 // renamed Key items … you can add or remove as the user wants, but by default these types of items should be there") ──
 // In by default: custom and homebrew items and every item with uses (itemHasUses). The player's own changes are two
@@ -277,6 +277,7 @@ function gearMenu(i, g){
     + mi('gearemo', '{{gear.menu.pickEmoji}}', ' data-k="'+k+'"')
     + mi('gearmove', '{{gear.menu.moveUp}}', ' data-k="'+k+'" data-dir="-1"') + mi('gearmove', '{{gear.menu.moveDown}}', ' data-k="'+k+'" data-dir="1"')
     + (giftCanGive(i) ? mi('gift', '{{gear.gift.give}}', ' data-g="give" data-id="'+esc(String(i.id))+'"') : '')
+    + (i.dm && i.added ? mi('gift', i.party ? '{{gear.gift.partyOff}}' : '{{gear.gift.partyOn}}', ' data-g="party" data-id="'+esc(String(i.id))+'"') : '')
     + fix(g.drop) + '</div>';
 }
 // the open menu's Edit button, or null
@@ -363,7 +364,7 @@ function gearPanel(){
       // (attunement on the row, as D&D Beyond's list shows it: a Staff of Healing that isn't attuned does nothing yet)
       + (i.attune ? (i.attuned ? '<span class="chip">{{gear.panel.attunedChip}}</span>' : '<span class="chip ghost">{{gear.panel.notAttunedChip}}</span>') : '');
     // an item without our own "what it does" text folds D&D Beyond's description instead (H11-7: weapons and armour had none)
-    const blurb = u ? '' : gearBlurb(i);
+    const blurb = u ? '' : GIFT_TEXT.get(String(i.id)) || gearBlurb(i);   // (a DM gift's whole description once read, #766)
     // (Menno, 9 Dec: the chips don't take a line of their own) Attune / End attunement is a small link right after the
     // chips; without it, the chips sit in front of the folded "what it does" line when there is one
     const at = g.at ? g.at.replace('class="btn small gat"', 'class="gat atlink"') : '', fold = !!(u || blurb), chipsIn = fold && !at && chips;
@@ -379,7 +380,7 @@ function gearPanel(){
     return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'" data-gk="'+gearKey(i)+'"><span class="n"><span class="gtl">'+gearGrip(i)+'<span class="iemo" aria-hidden="true">'+itemEmo(i)+'</span>'+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(two || !cnt ? '' : ' '+cnt)+'</span>'
     // the row's chips on their own line under the name (Menno, 2 Dec, H11-7: so the buttons fit beside the name)
     + (chips && !chipsIn && !at ? '<span class="chipline">' + chips + '</span>' : '')
-    + (i.added ? '<span class="addline">'+(i.from ? '<span class="chip gfrom">{{gear.gift.from name='+esc(i.from)+'}}</span> ' : '')+'<span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
+    + (i.added ? '<span class="addline">'+(i.dm ? '<span class="chip gfrom">{{gear.gift.fromDm}}</span> ' : i.from ? '<span class="chip gfrom">{{gear.gift.from name='+esc(i.from)+'}}</span> ' : '')+'<span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
     + '</span>'
     + (at ? '<span class="atline chipline">'+chips+at+'</span>' : '')   // (the full row's width, so the link fits beside its chip)
     + (acts ? '<span class="gearctl">'+acts+'</span>' : '')
@@ -387,6 +388,7 @@ function gearPanel(){
     + (i.added ? addedCtl(i, VIEW ? (giftCanAsk(i) ? gearEdit(i) : '') : gearEdit(i)) : '') + (VIEW ? (giftCanAsk(i) ? giftAskMenu(i) : '') : gearMenu(i, g))
     // (its own line under the name and the buttons, so a short name keeps its buttons beside it; app.css "gear rows")
     + (u ? useFold(un, u.text, chipsIn ? chips : '') : blurb ? useFold('i' + gearKey(i), blurb, chipsIn ? chips : '') : '')
+    + (i.dm && i.more && !GIFT_TEXT.has(String(i.id)) && window.SHEET.dmGiftText ? '<p class="gmore"><button type="button" class="btn small" data-act="gift" data-g="more" data-id="'+esc(String(i.id))+'" aria-label="{{attr:gear.gift.readMoreName name='+esc(i.name)+'}}">{{gear.gift.readMore}}</button></p>' : '')
     + (i.added ? '' : fxFold(i))+'</div>';   // (its effects, #627; not on items added in this app: no D&D Beyond id)
   };
   // an item in this card equipped or unequipped here: the short note that this is the tracker only (the drops have
@@ -556,7 +558,9 @@ function paintItemIcons(root){
 // "custom-<n>"). IPIC: what the server answered, {at, by: key → {small, big}, dm}, asked once the Gear tab paints
 // (paintItemIcons), and again when its file token is getting old (about 3 minutes; then the rows are drawn again).
 // Nothing for a sheet without such items, a signed-out visitor or the tests' bare engine (no SHEET.itemPics).
-const itemPicKey = i => !i ? '' : i.custom ? String(i.id) : i.hb && i.defId != null ? 'd' + i.defId : '';
+// A DM's library item given as a gift (#766) carries its picture's key in pic ("h<item id>"); only DM Tools › Items
+// changes it, so its window has no Hang a picture.
+const itemPicKey = i => !i ? '' : i.custom ? String(i.id) : i.hb && i.defId != null ? 'd' + i.defId : typeof i.pic === 'string' && /^h[a-z0-9]{15}$/.test(i.pic) ? i.pic : '';
 const IPIC_AGE = 120000;
 let IPIC = null, IPIC_WAIT = null;
 const itemPicItem = n => DATA.inventory.find(x => x.name === n && itemPicKey(x));
@@ -576,7 +580,7 @@ function loadItemPics(){
 // may this account hang or take down this item's picture? (the server checks again; this only shows the buttons)
 function itemPicMay(i){
   const sh = window.SHEET; if (!i || !IPIC || !sh || !sh.setItemPic || sh.copy || sh.trial) return false;
-  return i.custom ? !VIEW : !!IPIC.dm;
+  return i.custom ? !VIEW : !i.dm && !!IPIC.dm;
 }
 
 // The big picture (#621): an item's painting at its full size (256 px, all there is) in a window with its name; tap
@@ -914,8 +918,9 @@ const giftAskMenu = i => '<div class="gmenu" id="gm'+gmSeq+'" role="menu" hidden
 function giftCards(){
   const me = !VIEW, b = (g, r, txt, lbl, main) => me ? '<button type="button" class="btn'+(main ? ' primary' : '')+'" data-act="gift" data-g="'+g+'" data-id="'+esc(r.id)+'" aria-label="'+lbl+'">'+txt+'</button>' : '';
   const row = (r, txt, btns) => '<div class="item giftrow"><span class="n">'+txt+'</span>'+(btns ? '<span class="gbtns">'+btns+'</span>' : '')+'</div>';
+  // (a DM's gift, #766: fromName is its table's name, "The DM of Homebrew night offers you …")
   const offers = GIFTS.in.filter(r => !r.ask && r.state === 'pending' && r.item && (+r.left || 0) > 0).map(r => { const it = giftItemTxt(r, +r.left), who = String(r.fromName || '');
-    return row(r, '{{gear.gift.offer name='+esc(who)+' item='+esc(it)+'}}', b('decline', r, '{{gear.gift.refuse}}', '{{attr:gear.gift.refuseName item='+esc(it)+' name='+esc(who)+'}}') + b('accept', r, '{{gear.gift.accept}}', '{{attr:gear.gift.acceptName item='+esc(it)+' name='+esc(who)+'}}', true)); });
+    return row(r, r.dm ? '{{gear.gift.dmOffer table='+esc(who)+' item='+esc(it)+'}}' : '{{gear.gift.offer name='+esc(who)+' item='+esc(it)+'}}', b('decline', r, '{{gear.gift.refuse}}', '{{attr:gear.gift.refuseName item='+esc(it)+' name='+esc(who)+'}}') + b('accept', r, '{{gear.gift.accept}}', '{{attr:gear.gift.acceptName item='+esc(it)+' name='+esc(who)+'}}', true)); });
   const asks = GIFTS.asks.filter(r => r.item && r.from === CHAR_ID).map(r => { const it = giftItemTxt(r, +r.qty), who = giftWho(r.to);
     return row(r, '{{gear.gift.asks name='+esc(who)+' item='+esc(it)+'}}', b('decline', r, '{{gear.gift.refuse}}', '{{attr:gear.gift.refuseName item='+esc(it)+' name='+esc(who)+'}}') + b('accept', r, '{{gear.gift.giveIt}}', '{{attr:gear.gift.giveName item='+esc(it)+' name='+esc(who)+'}}', true)); });
   const mine = GIFTS.asks.filter(r => r.item && r.to === CHAR_ID).map(r => { const it = giftItemTxt(r, +r.qty), who = String(r.fromName || '');
@@ -984,6 +989,8 @@ async function giftAsk(kind, id){
 let giftBusy = false;
 async function giftAct(g, id){
   if (g === 'side') return partySide(id);
+  if (g === 'party') return giftParty(id);
+  if (g === 'more') return giftMore(id);
   if (g === 'give' || g === 'ask') { gearMenuClose(); return giftAsk(g, id); }
   const api = giftApi(), r = GIFTS.in.concat(GIFTS.out, GIFTS.asks).find(x => x.id === id);
   if (!api || !r || VIEW || giftBusy || !giftNet()) return;
@@ -991,13 +998,32 @@ async function giftAct(g, id){
   try {
     if (g === 'accept') { const a = await api.accept(id), q = Math.max(1, +((a || {}).gift || {}).qty || +r.qty);
       if (!r.ask) { r.state = 'accepted'; r.qty = q; if (giftsSettle()) { save(); addedChanged(); }
-        gearToast('{{plain:gear.gift.accepted item='+giftItemTxt(r, q)+' name='+r.fromName+'}}'); }
+        gearToast(r.dm ? '{{plain:gear.gift.acceptedDm item='+giftItemTxt(r, q)+' table='+r.fromName+'}}' : '{{plain:gear.gift.accepted item='+giftItemTxt(r, q)+' name='+r.fromName+'}}'); }
       else gearToast('{{plain:gear.gift.gave item='+giftItemTxt(r, q)+' name='+giftWho(r.to)+'}}'); }
     else if (g === 'decline') { await api.decline(id); gearToast('{{plain:gear.gift.refused}}'); }
     else if (g === 'cancel') { await api.cancel(id); gearToast('{{plain:gear.gift.withdrawn}}'); }
   } catch (e) { gearToast(giftErr(e)); }
   finally { giftBusy = false; }
   return giftsLoad();
+}
+// ── A DM's gift on the sheet (#766; spec: project doc claude/homebrew-items-spec.md rev 3, "On screen") ──
+// Accepted, it is an added item like any gift, with inv.dm (private: the server takes it out of the tracker for
+// everyone but the owner and its table's DM side, server/play_dm_strip.go), tbl, pic (its library picture) and more
+// (its description is longer than the 260 characters kept here). Its row says "From the DM"; Edit → Show to party
+// (inv.party, Menno 17 Dec: per item, off at first) lets everyone who may see the sheet see it; Read more fetches the
+// whole description (window.SHEET.dmGiftText), kept while the page is open (GIFT_TEXT).
+const GIFT_TEXT = new Map();
+function giftParty(id){
+  const x = VIEW ? null : ADDED.find(a => a.inv.id === id); if (!x || !x.inv.dm) return;
+  const inv = Object.assign({}, x.inv); if (inv.party) delete inv.party; else inv.party = true;
+  gearMenuClose(); addSet({ [id]: Object.assign({}, x, { inv }) }); save(); addedChanged();
+  gearToast(inv.party ? '{{plain:gear.gift.partyShown name='+inv.name+'}}' : '{{plain:gear.gift.partyHidden name='+inv.name+'}}');
+}
+async function giftMore(id){
+  const m = /^add-g([a-z0-9]{15})$/.exec(String(id)), f = window.SHEET.dmGiftText; if (!m || !f) return;
+  let t; try { t = await f(m[1]); } catch (e) { return gearToast(e && e.status === 404 ? '{{plain:gear.gift.moreGone}}' : giftErr(e)); }
+  GIFT_TEXT.set(id, t); const y = window.scrollY; render(); window.scrollTo(0, y);
+  const d = document.querySelector('[data-panel="gear"] .item.gr[data-gk="a'+id+'"] details.use'); if (d) { d.open = true; const s = d.querySelector('summary'); if (s) s.focus({ preventScroll: true }); }
 }
 if (giftApi()) setTimeout(giftsLoad, 0);   // (after the first render: the device copy drew the counts, the server's follow)
 // ── The Party view (#801 D1b; spec: project doc claude/give-items-spec.md, "Party view") ──────────────────────────

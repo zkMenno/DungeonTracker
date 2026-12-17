@@ -84,8 +84,11 @@ func itemApp(t testing.TB) (*tests.TestApp, map[string]*core.Record, map[string]
 		&core.TextField{Name: "item"},
 		&core.FileField{Name: "file", MaxSelect: 1, MaxSize: itemImgFileMax, Protected: true},
 		&core.FileField{Name: "small", MaxSelect: 1, MaxSize: itemImgSmallMax, Protected: true},
-		&core.NumberField{Name: "bytes"}, &core.TextField{Name: "by"})
+		&core.NumberField{Name: "bytes"}, &core.TextField{Name: "by"}, &core.TextField{Name: "homebrew"})
 	save(pics)
+	hbs := core.NewBaseCollection("homebrew_items")
+	hbs.Fields.Add(&core.TextField{Name: "owner"}, &core.RelationField{Name: "tables", CollectionId: tables.Id, MaxSelect: 50})
+	save(hbs)
 	for _, q := range []string{"board_handouts (dm TEXT, bytes INT)", "board_scenes (dm TEXT, kind TEXT, updated TEXT, bytes INT)",
 		"board_stickers (dm TEXT, bytes INT)", "board_maps (by TEXT, bytes INT)", "foe_pics (owner TEXT, bytes INT)", "table_pics (by TEXT, bytes INT, [[table]] TEXT)", "npcs (owner TEXT, bytes INT)"} {
 		if _, err := app.DB().NewQuery("CREATE TABLE " + q).Execute(); err != nil {
@@ -231,10 +234,69 @@ func TestItemImgWhoMayChangeIt(t *testing.T) {
 	)
 }
 
-// REVIEW.md R14: the upload rides on the map uploads' path, so it gets their body limit and no JS-gate slot
+// REVIEW.md R14: the uploads ride on the map uploads' path, so they get their body limit and no JS-gate slot (the
+// homebrew library's too, #766)
 func TestItemImgUploadIsAMapUpload(t *testing.T) {
-	p := "/api/board/map/itempic/abcdefghijklmno/d777"
-	if !boardMapPath("POST", p) || gateFor("POST", p) != nil {
-		t.Fatal("POST " + p + " must get the map body limit (boardMapPath) and no JS gate slot (gateFor)")
+	for _, p := range []string{"/api/board/map/itempic/abcdefghijklmno/d777", "/api/board/map/itempic/hb/abcdefghijklmno"} {
+		if !boardMapPath("POST", p) || gateFor("POST", p) != nil {
+			t.Fatal("POST " + p + " must get the map body limit (boardMapPath) and no JS gate slot (gateFor)")
+		}
 	}
+}
+
+// A DM's library item's picture (#766, D10a, O3a): its owner, or the seated co-DM of a table it is used at whose DM
+// owns it; nobody else (another player, an outsider running another table, the co-DM once unseated or at a table the
+// item isn't used at): the same 404. Stored once for the item: "h<id>", homebrew set, no table or character.
+func TestItemImgHomebrew(t *testing.T) {
+	app, who, id := itemApp(t)
+	defer app.Cleanup()
+	hbs, _ := app.FindCollectionByNameOrId("homebrew_items")
+	mk := func(owner string, tables []string) string {
+		r := core.NewRecord(hbs)
+		r.Set("owner", owner)
+		r.Set("tables", tables)
+		if err := app.Save(r); err != nil {
+			t.Fatal(err)
+		}
+		return r.Id
+	}
+	used, unused, others := mk(who["dm"].Id, []string{id["table"]}), mk(who["dm"].Id, nil), mk(who["outsider"].Id, []string{id["other"]})
+	count := func() int { n, _ := app.CountRecords("item_pics"); return int(n) }
+	send := func(name, method, hb, user string, pic []byte, want, stored int) {
+		rd, ct := &bytes.Buffer{}, ""
+		if pic != nil {
+			rd, ct = multipartPic(t, pic)
+		}
+		tok, _ := who[user].NewAuthToken()
+		(&tests.ApiScenario{
+			Name: name, Method: method, URL: "/api/board/map/itempic/hb/" + hb, Body: rd,
+			Headers:               map[string]string{"Authorization": tok, "Content-Type": ct},
+			TestAppFactory:        func(testing.TB) *tests.TestApp { return app },
+			DisableTestAppCleanup: true,
+			BeforeTestFunc:        func(t testing.TB, a *tests.TestApp, e *core.ServeEvent) { itemPicRoutes(e.Router) },
+			ExpectedStatus:        want, ExpectedContent: []string{"{"},
+		}).Test(t)
+		if n := count(); n != stored {
+			t.Fatalf("%s: %d stored, want %d", name, n, stored)
+		}
+	}
+	pic := pngOf(300, 300)
+	send("a player's upload", "POST", used, "owner", pic, 404, 0)
+	send("an outsider's upload", "POST", used, "outsider", pic, 404, 0)
+	send("the outsider's upload for their own item", "POST", others, "outsider", pic, 200, 1)
+	send("the co-DM's upload for an item not used at their table", "POST", unused, "codm", pic, 404, 1)
+	send("a missing item", "POST", "abcdefghijklmno", "dm", pic, 404, 1)
+	send("the DM's upload for their item not used anywhere", "POST", unused, "dm", pic, 200, 2)
+	send("the seated co-DM's upload for an item used at the table", "POST", used, "codm", pic, 200, 3)
+	r, err := app.FindFirstRecordByFilter("item_pics", "item = {:i}", map[string]any{"i": "h" + used})
+	if err != nil || r.GetString("homebrew") != used || r.GetString("table") != "" || r.GetString("character") != "" || r.GetString("by") != who["codm"].Id {
+		t.Fatalf("the library picture should be kept once for the item, by the co-DM: %v %v", r, err)
+	}
+	send("the DM's replace", "POST", used, "dm", pngOf(200, 100), 200, 3)
+	if seat, err := app.FindFirstRecordByFilter("memberships", "user = {:u}", map[string]any{"u": who["codm"].Id}); err == nil {
+		_ = app.Delete(seat)
+	}
+	send("an unseated co-DM's remove", "DELETE", used, "codm", nil, 404, 3)
+	send("a player's remove", "DELETE", used, "pl2", nil, 404, 3)
+	send("the DM's remove", "DELETE", used, "dm", nil, 200, 2)
 }

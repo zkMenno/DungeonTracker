@@ -34,3 +34,6 @@ tools/test/fixtures/ddb/90000005[6-8].json
 # optional private modules, checked out at build (#651, tools/modules.js)
 modules/*
 !modules/README.md
+
+# PocketBase build output (go build in server/)
+server/pbsheet

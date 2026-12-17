@@ -90,6 +90,8 @@ func exportTestApp(t testing.TB) (*tests.TestApp, map[string]*core.Record, strin
 		{"table_pics", []core.Field{&core.TextField{Name: "by"}}, false},
 		{"item_pics", []core.Field{&core.TextField{Name: "by"}}, false},
 		{"npcs", []core.Field{&core.TextField{Name: "owner"}}, true},
+		{"homebrew_items", []core.Field{&core.TextField{Name: "owner"}, &core.TextField{Name: "by"}, &core.TextField{Name: "name"}}, true},
+		{"dm_gifts", []core.Field{&core.TextField{Name: "to"}, &core.TextField{Name: "by"}, &core.TextField{Name: "hb"}, &core.TextField{Name: "state"}}, true},
 	} {
 		c := core.NewBaseCollection(spec.name)
 		c.Fields.Add(spec.fields...)
@@ -246,5 +248,73 @@ func TestAccountExportWallsLightsGatedByMembership(t *testing.T) {
 	formerDmRow := mapRowByID(t, callAccountDmData(t, app, who["dm"]), dmMap)
 	if w, l := hasWallsLights(formerDmRow); w || l {
 		t.Fatalf("former DM must NOT get walls or lights; got walls=%v lights=%v", w, l)
+	}
+}
+
+// DM homebrew items (#766 slice C): the library (made by the account, or by it as a co-DM in its DM's library), the
+// gifts it handed out and the gifts its characters got, each without owner or by (another account's id).
+func TestAccountExportHomebrew(t *testing.T) {
+	app, who, _, _, _ := exportTestApp(t)
+	defer app.Cleanup()
+	add := func(col string, f map[string]any) string {
+		c, err := app.FindCollectionByNameOrId(col)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := core.NewRecord(c)
+		for k, v := range f {
+			r.Set(k, v)
+		}
+		if err := app.Save(r); err != nil {
+			t.Fatal(err)
+		}
+		return r.Id
+	}
+	dm, codm, other := who["dm"].Id, who["codm"].Id, who["other"].Id
+	mine := add("homebrew_items", map[string]any{"owner": dm, "name": "Flame Tongue"})
+	byCodm := add("homebrew_items", map[string]any{"owner": dm, "by": codm, "name": "Codm Cloak"})
+	add("homebrew_items", map[string]any{"owner": other, "name": "Not yours"})
+	pip := add("characters", map[string]any{"owner": other})
+	given := add("dm_gifts", map[string]any{"to": pip, "by": dm, "hb": mine, "state": "accepted"})
+	add("dm_gifts", map[string]any{"to": add("characters", map[string]any{"owner": codm}), "by": other, "state": "pending"})
+
+	ids := func(data map[string]any, key string) []string {
+		raw, ok := data[key].([]any)
+		if !ok {
+			t.Fatalf("%s missing or wrong type: %T", key, data[key])
+		}
+		out := []string{}
+		for _, x := range raw {
+			m := x.(map[string]any)
+			if _, has := m["owner"]; has {
+				t.Fatalf("%s row holds owner: %v", key, m)
+			}
+			if _, has := m["by"]; has {
+				t.Fatalf("%s row holds by: %v", key, m)
+			}
+			out = append(out, m["id"].(string))
+		}
+		return out
+	}
+	d := callAccountDmData(t, app, who["dm"])
+	if got := ids(d, "homebrew"); len(got) != 2 || !(got[0] == mine || got[1] == mine) || !(got[0] == byCodm || got[1] == byCodm) {
+		t.Fatalf("DM's library = %v, want %s and %s", got, mine, byCodm)
+	}
+	if got := ids(d, "homebrewGiven"); len(got) != 1 || got[0] != given {
+		t.Fatalf("DM's gifts given = %v, want [%s]", got, given)
+	}
+	if got := ids(d, "homebrewReceived"); len(got) != 0 {
+		t.Fatalf("DM's gifts received = %v, want none", got)
+	}
+	c := callAccountDmData(t, app, who["codm"])
+	if got := ids(c, "homebrew"); len(got) != 1 || got[0] != byCodm {
+		t.Fatalf("co-DM's library = %v, want [%s]", got, byCodm)
+	}
+	if got := ids(c, "homebrewReceived"); len(got) != 1 {
+		t.Fatalf("co-DM's gifts received = %v, want one", got)
+	}
+	o := callAccountDmData(t, app, who["other"])
+	if got := ids(o, "homebrewReceived"); len(got) != 1 || got[0] != given {
+		t.Fatalf("other's gifts received = %v, want [%s]", got, given)
 	}
 }

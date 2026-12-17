@@ -10,6 +10,9 @@
 //
 //   - keepUserName (#230) keeps users.name as it was on a player's own account change.
 //
+//   - enrichPlay, guardListQuery and guardSubQuery (#766): a DM's gift stays private to its sheet, and no search can
+//     name it (server/play_dm_strip.go).
+//
 // Same behaviour as the JS versions, pinned by tools/test/web/expandtest.py (enrich) and signintest.py (sign-in log).
 package main
 
@@ -24,6 +27,9 @@ func registerRecordHooks(app core.App) {
 	app.OnRecordEnrich("characters").BindFunc(enrichCharacter)
 	app.OnRecordAuthRequest("users").BindFunc(logSignIn)
 	app.OnRecordUpdateRequest("users").BindFunc(keepUserName)
+	app.OnRecordEnrich("play").BindFunc(enrichPlay)
+	app.OnRecordsListRequest().BindFunc(guardListQuery)
+	app.OnRealtimeSubscribeRequest().BindFunc(guardSubQuery)
 }
 
 // keepUserName: a player's own change to their account leaves users.name empty (empty since #84), so the Privacy
