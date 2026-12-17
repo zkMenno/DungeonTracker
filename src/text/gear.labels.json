@@ -153,7 +153,7 @@
     "equip": "Button on a gear row: equip it",
     "unequip": "Button on a gear row: unequip it",
     "equipName": "Screen-reader label: Equip {name}",
-    "unequipName": "Screen-reader label: Stow {name} (starts with the button's visible words)",
+    "unequipName": "Screen-reader label: Unequip {name} (starts with the button's visible words)",
     "dropOne": [
       "Button on a gear row: drop one of a stack",
       "Shown when there are several."
@@ -167,7 +167,7 @@
     "droppedOne": "Short note after dropping one of a stack",
     "droppedIt": "Short note after dropping the last one",
     "equipped": "Toast after Equip, with Undo",
-    "stowed": "Toast after Stow (unequip), with Undo",
+    "stowed": "Toast after Unequip, with Undo",
     "usedOne": "Toast after using one of a consumable (Eat, Light, Use, Spill), with Undo",
     "undo": "The toast's button that takes the last gear action back",
     "undoName": "Screen-reader label of that button: Undo plus what the toast says",
