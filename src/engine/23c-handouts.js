@@ -5,7 +5,8 @@
    Handouts list until the DM removes it. So at a table (§23's SR.table) this sheet listens to the table's handouts
    (window.SHEET.handouts, web/sheet-boot.js: the server's ping dt/handouts/<table>, then a read through the rule): one
    the DM shows (or shows again) while the sheet is open opens over it at once; ☰ → 📜 Handouts lists them all.
-   Without a table (try-out, shared or copied sheets) nothing here runs.
+   Without a table (try-out, shared or copied sheets) nothing here runs. An uploaded picture's window has 🚩 Report
+   (#934) unless this account is the table's DM: it closes the window and opens the report (web/feedback.js).
    Defines: HO, hoListen, hoMenuRow, hoOpen, hoList. Relies on: SR (§23), window.SHEET, esc, $ (§2), menuOpen and
    toggleMenu (§18). Called from srListen (§23) whenever the table changes.
    ============================================================================ */
@@ -44,7 +45,8 @@ function hoShell(){
   wrap.addEventListener('click', e => { const b = e.target.closest('[data-ho]');
     if (e.target === wrap || (b && b.dataset.ho === 'close')) hoClose();
     else if (b && b.dataset.ho === 'open') hoOpen(b.dataset.id);
-    else if (b && b.dataset.ho === 'back') hoList(); });
+    else if (b && b.dataset.ho === 'back') hoList();
+    else if (b && b.dataset.ho === 'report') { const h = HO.items.find(x => x.id === b.dataset.id); hoClose(); if (h) window.openFeedback('report', { ref: 'handout:' + h.id, label: h.title || '{{plain:sheet.handouts.picture}}' }); } });
   document.body.appendChild(wrap); HO.box = wrap;
   return wrap;
 }
@@ -64,7 +66,8 @@ async function hoOpen(id){
   w.innerHTML = '<div class="mbox hobox hoview">' + (h.title ? '<h3 class="hotitle">'+esc(h.title)+'</h3>' : '')
     + (h.kind === 'note' ? '<p class="hotext">'+esc(h.note)+'</p>' : '<div class="hopic"><img id="hoimg" alt="'+esc(h.title || '{{plain:sheet.handouts.picture}}')+'"></div>'
       + (h.note ? '<p class="holine">'+esc(h.note)+'</p>' : ''))   // a picture's line (#695: an NPC's public line)
-    + '<div class="mbtns">' + (HO.items.length > 1 ? '<button class="btn" data-ho="back">{{sheet.handouts.all}}</button>' : '') + '<button class="btn primary" data-ho="close">{{sheet.handouts.close}}</button></div></div>';
+    + '<div class="mbtns">' + (h.kind === 'image' && !(SR.table && SR.table.dm) && window.openFeedback ? '<button class="btn" data-ho="report" data-id="'+esc(h.id)+'"><span aria-hidden="true">🚩</span> {{board.handouts.report}}</button>' : '')
+    + (HO.items.length > 1 ? '<button class="btn" data-ho="back">{{sheet.handouts.all}}</button>' : '') + '<button class="btn primary" data-ho="close">{{sheet.handouts.close}}</button></div></div>';
   w.querySelector('[data-ho="close"]').focus({ preventScroll: true });
   if (h.kind === 'note') return;
   try { const u = await window.SHEET.handoutPic(h, Math.min(innerWidth, innerHeight) >= 700), img = $('#hoimg'); if (img && HO.box && HO.box.dataset.id === id) img.src = u; }

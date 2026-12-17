@@ -3064,7 +3064,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .hopic img{max-width:100%;max-height:calc(100dvh - 200px);object-fit:contain;border-radius:8px}
 .mbox.hobox p.holine{margin:0;color:var(--muted);text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty;line-height:1.45}   /* a picture's line (#695) */
 .hopic:has(+ .holine) img{max-height:calc(100dvh - 260px)}
-.mbox.hobox .mbtns{display:flex;justify-content:flex-end;gap:8px}
+.mbox.hobox .mbtns{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
 .chip.npin{font-size:.75rem}
 .ndmedit{font-style:italic}
 

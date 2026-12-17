@@ -9,7 +9,7 @@
 // Read-only (a shared sheet): what a viewer may still do: look things up, move around, change their own view prefs.
 const VIEW_OK = new Set(['close','coinuse','rollview','tipclose','tabprev','tabnext','tabl','tabr','reload','spfav','cbfav','gearfav','fav','qrfav','trf','trs','trall','spf','spe','spall','trclr','fbopen',
   'restclose','rollboxclose','hpclose','menu','menuview','diceset','dsprev','diceedit','dsmove','dsgmove','dsmake','dsmine','dsdel','jump','jumpto','jumpedit','secmove','wmove','gripsw',
-  'notescope','notefilter','copychanges','concopen','diceask','diceaskno','skinpick','skinmode','tabbar','rollstyle','snd','feedback','install','fullscreen']);
+  'notescope','notefilter','copychanges','concopen','diceask','diceaskno','skinpick','skinmode','tabbar','rollstyle','snd','feedback','report','install','fullscreen']);
 VIEW_OK.add('grown'); VIEW_OK.add('rollspeed');
 // a party member's item: Edit → Ask for it… (#801, §11 giftAct; the cards' own buttons are the owner's only, giftAct checks)
 VIEW_OK.add('gearmenu'); VIEW_OK.add('gift');
@@ -18,7 +18,7 @@ VIEW_OK.add('gearmenu'); VIEW_OK.add('gift');
 ['hpmenu', 'statsmenu', 'condmenu', 'condclose'].forEach(a => VIEW_OK.add(a));   // the Grow tab's look-ahead and roll speed are view prefs (the plan itself, gstar / gmark, isn't)
 // May a viewer press this button? Terms, tabs, VIEW_OK actions, and plain buttons inside a tooltip bubble.
 // (and the Ask for it… box's own buttons, #801)
-const viewAllowed = el => !!(el.dataset.term || el.dataset.tab || VIEW_OK.has(el.dataset.act) || el.closest('.bubble') && !el.dataset.act && !el.dataset.pip || el.closest('.giftbox'));
+const viewAllowed = el => !!(el.dataset.term || el.dataset.tab || VIEW_OK.has(el.dataset.act) || el.closest('.bubble') && !el.dataset.act && !el.dataset.pip || el.closest('.giftbox') || el.closest('.fbpop'));   // .fbpop: the feedback, report and support dialogs (web/feedback.js) aren't the sheet's: their Send must work on a shared sheet (#934)
 let viewNoteT = null;
 // A short note at the bottom when a viewer taps something that would change the tracker (hides after 2.2 s).
 function viewNote(){
@@ -279,6 +279,7 @@ document.addEventListener('click', e => {
     case 'sync': case 'pull': return syncWindow();
     case 'syncwin': return syncWindow();
     case 'feedback': if (menuOpen) { menuOpen = false; paintMenu(); } return window.openFeedback && window.openFeedback('bug');
+    case 'report': if (menuOpen) { menuOpen = false; paintMenu(); } return window.openFeedback && window.openFeedback('report', { ref: ds.ref, label: ds.label });   // (#934, §18 reportRow)
     case 'install': if (menuOpen) { menuOpen = false; paintMenu(); } return window.openInstall && window.openInstall();
     case 'menu': return toggleMenu();
     case 'fullscreen': if (menuOpen) { menuOpen = false; paintMenu(); } return toggleFullscreen();   // the header's full-screen button, or its ☰ line on phones (§12, §18)
