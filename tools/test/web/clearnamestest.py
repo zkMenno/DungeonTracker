@@ -51,6 +51,7 @@ for i in ids:
           [rest(before[i]), rest(after[i])])
 
 rerun()
-check('a second run changes nothing', {i: get(i) for i in ids} == after)
+again = {i: get(i) for i in ids}
+check('a second run changes nothing', again == after, [after, again])
 
 sys.exit(0 if all_ok() else 1)
