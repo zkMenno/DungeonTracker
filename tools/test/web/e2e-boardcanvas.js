@@ -139,9 +139,12 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
     await touch('pointerup', h.x + 4, h.y + 2);
     ok('G1. a finger on the size handle: the loupe shows the large picture, inside the 390 px screen', !!on && on.nw === W && on.l >= 0 && on.t >= 0 && on.r <= 390 && on.b <= 844, on);
     ok('G1. …and goes on release', !(await loupeAt()));
+    await db.evaluate(([x, y]) => BOARD.view.set({ cx: x, cy: y, sx: 195, sy: 200, z: 0.3 }), [L2.x, L2.y]);
     await db.click('[data-act="mapcorners"]');
     for (const [x, y] of [[8, 70], [382, 70], [8, 836], [382, 836]]) {   // each screen corner: the loupe flips to stay inside
-      await touch('pointerdown', x, y, true); const c = await loupeAt(); await touch('pointerup', x, y, true);
+      await touch('pointerdown', x, y, true); const c = await loupeAt();
+      if (x === 8 && y === 70) await db.screenshot({ path: path.join(OUT, 'boardcanvas-loupe-grid-390.png') });   // zoomed out: grid lines inside the loupe
+      await touch('pointerup', x, y, true);
       ok('G1. a corner held at (' + x + ', ' + y + '): the loupe inside the screen, the corner counted on release', !!c && c.l >= 0 && c.t >= 0 && c.r <= 390 && c.b <= 844
         && /Corners tapped: 1 of 2/.test(await db.textContent('#bpanel')), c);
       await db.click('[data-act="mapcornersoff"]'); await db.click('[data-act="mapcorners"]');   // the two-corner taps again: one corner each time

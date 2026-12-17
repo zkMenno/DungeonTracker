@@ -613,3 +613,17 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 #bloupe .blin img[hidden]{display:none}
 #bloupe .blin i{position:absolute;opacity:.85}
 #bloupe::after{content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-5px 0 0 -5px;border:1.5px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #000}
+
+/* the party ribbon (#939 G3, web/board.js paintRibbon): one scrolling line under the top bar, never two */
+.bribbon{position:fixed;left:50%;transform:translateX(-50%);z-index:30;display:flex;gap:6px;max-width:calc(100vw - 24px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:4px 6px;border-radius:999px;background:color-mix(in srgb,var(--bg,#1b2433) 82%,transparent);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.bribbon::-webkit-scrollbar{display:none}
+.bribbon[hidden]{display:none}
+.bribi{position:relative;flex:0 0 auto;width:36px;height:40px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:start center}
+.bribi img,.bribi span{width:32px;height:32px;border-radius:50%;box-shadow:0 0 0 2px var(--ring);object-fit:cover;display:grid;place-items:center;font-weight:700;background:var(--card,#243047);color:var(--ink,#fff)}
+@media (hover:hover) and (pointer:fine){.bribi:hover img,.bribi:hover span{box-shadow:0 0 0 3px var(--ring)}}
+.bribi:active img,.bribi:active span{transform:scale(.94)}
+.bribi.active img,.bribi.active span{box-shadow:0 0 0 3px var(--brass)}
+.bribi i{position:absolute;left:4px;right:4px;bottom:1px;height:4px;border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden}
+.bribi i b{display:block;height:100%;background:#2F8F4E;transform-origin:left center}
+.bribi.down img,.bribi.down span{filter:grayscale(1);opacity:.7}
+.bribi.down::after{content:"✕";position:absolute;right:0;top:-2px;font-size:11px;color:#B3261E;text-shadow:0 0 2px #fff}

@@ -1016,6 +1016,7 @@
     noticeChanges();
     fxEmit('draw', {});   // phase 2's effects layer redraws its areas from BOARD.state() (web/board-fx.js)
     loadFx();
+    paintRibbon();
   }
   // The effects layer (#257, web/board-fx.js + board-fx.css) loads only on a board with a spell area on it, or when
   // the sheet's "Place on board" opened this page (#place=…): a board without effects never fetches it (spec Phase 2).
@@ -1273,6 +1274,40 @@
     tb.busy = false; if (tb.gone) drawAll(); else paintTurnbar();
   }
 
+  // The party ribbon (#939 G3; spec: project doc claude/vtt-gaps-spec.md): a slim row under the top bar of the placed
+  // characters, portrait, HP bar and down state, in turn order when turns are on (the players' copy, never the DM's).
+  // A tap centres the view on that token and turns Follow off (as Go to does). On by default on the DM's and co-DM's
+  // boards, the tablet and a screen; a player's phone switches it on in View (kept per device). Hidden in minis mode
+  // (board-minis.css). A Hidden seat (#806) never reaches a player's board, so it can't show there.
+  const RIB_KEY = 'dt-board-ribbon';
+  const ribbonOn = () => { const v = ls.get(RIB_KEY); return typeof v === 'boolean' ? v : (st.isDm || isTablet() || st.role === 'screen'); };
+  function paintRibbon() {
+    const el = $('#bribbon'); if (!el) return;
+    const toks = ribbonOn() && st.board ? (st.board.tokens || []).filter(t => t.k === 'c') : [];
+    if (el.hidden !== !toks.length) el.hidden = !toks.length;
+    const rb = $('#bribbtn'); if (rb) rb.setAttribute('aria-pressed', String(ribbonOn()));
+    if (!toks.length) return;
+    const order = turnsOn() && Array.isArray(st.turns.list) ? st.turns.list.map(r => r && r.c).filter(Boolean) : [];
+    const rank = id => { const i = order.indexOf(id); return i < 0 ? 999 : i; };
+    toks.sort((a, b) => rank(a.id) - rank(b.id));
+    // under the top bar; on a phone at the bottom instead (the turn alert and its cards fill the top there), above
+    // the DM's tray when it shows
+    if (innerWidth < 600) { const tr = $('#btray'), th = tr && !tr.hidden ? innerHeight - tr.getBoundingClientRect().top + 8 : 0;
+      el.style.top = 'auto'; el.style.bottom = 'calc(env(safe-area-inset-bottom) + ' + (12 + th) + 'px)'; }
+    else { const top = $('.btop'); el.style.bottom = 'auto'; el.style.top = ((top ? top.getBoundingClientRect().bottom : 56) + 4) + 'px'; }
+    const html = toks.map(t => { const i = info(t), hp = i.readable && i.max > 0 ? Math.max(0, Math.min(1, i.hp / i.max)) : null;
+      const say = i.name + (hp !== null ? ', ' + '{{plain:board.ribbon.hp hp=' + i.hp + ' max=' + i.max + '}}' : '') + (i.down ? ', {{plain:board.ribbon.down}}' : '');
+      return '<button type="button" class="bribi' + (i.down ? ' down' : '') + (activeChar() === t.id ? ' active' : '') + '" role="listitem" data-act="ribbon-go" data-id="' + esc(t.id) + '" aria-label="' + esc(say) + '" title="' + esc(say) + '" style="--ring:' + esc(i.ring) + '">'
+        + (i.pic ? '<img alt="" draggable="false" src="' + esc(i.pic) + '">' : '<span aria-hidden="true">' + esc((i.name || '?').slice(0, 1).toUpperCase()) + '</span>')
+        + (hp !== null ? '<i aria-hidden="true"><b style="transform:scaleX(' + hp.toFixed(3) + ')"></b></i>' : '') + '</button>'; }).join('');
+    if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+  }
+  addEventListener('resize', () => paintRibbon());
+  function ribbonGo(id) {
+    const t = st.board && (st.board.tokens || []).find(x => x.id === id); if (!t) return;
+    const b = tokBox(t); setFollow(false);
+    placeAt(innerWidth / 2, innerHeight / 2, b.x + b.w / 2, b.y + b.w / 2, st.view.z); applyView(); drawGrid();
+  }
   function paintBar() {
     const b = st.board, set = (id, on, dis) => { const el = $(id); if (!el) return; if (on !== undefined) el.setAttribute('aria-pressed', String(!!on)); if (dis !== undefined) el.disabled = !!dis; };
     set('#bfollow', st.follow, !myToken());
@@ -2829,6 +2864,8 @@
       case 'all': setFollow(false); showAll(); drawGrid(); break;
       case 'goto': goTo(b); break;
       case 'follow': setFollow(!st.follow); break;
+      case 'ribbon': ls.set(RIB_KEY, !ribbonOn()); paintRibbon(); break;
+      case 'ribbon-go': ribbonGo(b.dataset.id); break;
       case 'askyes': closeAsk(true); break;
       case 'askno': closeAsk(false); break;
       case 'selbox': st.selBox = !st.selBox; selBar(); break;   // #347
@@ -2990,6 +3027,7 @@
       + fsBtn() + '</div></header>'
       + '<p id="blocknote" class="blocknote" hidden>{{board.msg.lockedNote}}</p>'
       + '<div id="bask" class="bask card" role="dialog" aria-labelledby="basktext" hidden><p id="basktext"></p><div class="baskbtns"><button type="button" class="btn" data-act="askno">{{board.turn.cancel}}</button><button type="button" class="btn primary" data-act="askyes" id="baskyes"></button></div></div>'
+      + '<div id="bribbon" class="bribbon" role="list" aria-label="{{attr:board.ribbon.label}}" hidden></div>'
       + '<div id="bempty" class="bempty" hidden></div>'
       + '<div id="btray" class="btray" hidden></div>'
       + '<div id="btoasts" class="btoasts" aria-live="polite"></div>'
@@ -2997,6 +3035,7 @@
       + '<button type="button" class="bb" data-act="fit"><span aria-hidden="true">⤢</span><span class="blab">{{board.bar.fit}}</span></button>'
       + '<button type="button" class="bb" id="bfollow" data-act="follow" aria-pressed="false"><span aria-hidden="true">◎</span><span class="blab">{{board.bar.follow}}</span></button>'
       + '<button type="button" class="bb" data-act="all"><span aria-hidden="true">▣</span><span class="blab">{{board.bar.showAll}}</span></button>'
+      + '<button type="button" class="bb" id="bribbtn" data-act="ribbon" aria-pressed="false"><span aria-hidden="true">👥</span><span class="blab">{{board.bar.ribbon}}</span></button>'
       + '<button type="button" class="bb" id="bgoto" data-act="goto" hidden><span aria-hidden="true">➜</span><span class="blab">{{board.bar.goTo}}</span></button>'
       + '<button type="button" class="bb" id="btabbtn" data-act="tablet" aria-pressed="false"><span aria-hidden="true">📺</span><span class="blab">{{server.boardLink.button}}</span></button>'
       + '<button type="button" class="bb" id="bjoinbtn" data-act="join" aria-pressed="false" hidden><span aria-hidden="true">📲</span><span class="blab">{{server.join.barJoin}}</span></button>'
