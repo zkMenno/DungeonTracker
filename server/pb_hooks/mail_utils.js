@@ -55,8 +55,8 @@ module.exports.layout = function layout(o) {
     + '<a href="' + SITE + '" style="color:' + C.muted + '">DungeonTracker.com</a><br>' + (o.foot || "{{emails.layout.footer}}")
     // the help line on its own, with some room above it (Menno, 31 Oct)
     + '<p style="margin:12px 0 0">{{emails.layout.help}}</p></td></tr>'
-    + "</table></td></tr></table></body></html>").replace(/(^|[^:">\w.-])(support|privacy)@dungeontracker\.com/g,
-      // a plain support@ or privacy@ address in the text becomes a link in the mail's own colours (mail apps otherwise
+    + "</table></td></tr></table></body></html>").replace(/(^|[^:">\w.-])(support|privacy|copyright)@dungeontracker\.com/g,
+      // a plain support@, privacy@ or copyright@ address in the text becomes a link in the mail's own colours (mail apps otherwise
       // turn it into a bright blue link of their own)
       (m, pre, box) => pre + '<a href="mailto:' + box + '@dungeontracker.com" style="color:' + C.muted + '">' + box + '@dungeontracker.com</a>')
     // the same for a plain site address in the text (staging.dungeontracker.com in the dashboard code mail, Menno 2 Dec):
@@ -97,12 +97,13 @@ module.exports.suOtpTemplate = function suOtpTemplate(staging) {
 };
 
 // The note to the support address when someone sends feedback (feedback.pb.js): { subject, html }.
-// f: { kind: "bug"|"idea"|"other", text, from (plain text: who sent it), page, device, shots (how many screenshots
+// f: { kind: "bug"|"idea"|"other"|"report", text, from (plain text: who sent it), page, device, shots (how many screenshots
 // came with it: only the number, the pictures stay in the app, #188) }. Everything the sender typed
 // is escaped, and the subject loses line breaks and other control characters, so a message can't add mail headers or
 // markup. The sender's address, if any, goes in Reply-To (set by the hook), so replying answers them.
 module.exports.feedbackMail = function feedbackMail(f) {
-  const kinds = { bug: "{{plain:emails.feedback.kindBug}}", idea: "{{plain:emails.feedback.kindIdea}}", other: "{{plain:emails.feedback.kindOther}}" };
+  const kinds = { bug: "{{plain:emails.feedback.kindBug}}", idea: "{{plain:emails.feedback.kindIdea}}", other: "{{plain:emails.feedback.kindOther}}",
+    report: "{{plain:emails.feedback.kindReport}}" };
   const kind = kinds[f.kind] || kinds.other;
   const flat = String(f.text || "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim();
   const start = flat.length > 60 ? flat.slice(0, 57).trim() + "…" : flat;

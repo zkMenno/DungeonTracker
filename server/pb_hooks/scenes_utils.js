@@ -383,4 +383,19 @@ function pic(e) {
   return B.servePic(e, k.baseFilesPath(), k.getString("file"));
 }
 
-Object.assign(module.exports, { pic, quotaOf, storedBytes, fileBytes, snapshot, keep, lay, dropOldUndo, item });
+// The DM's own sticker picture id goes: off every board of a table this DM runs (and from those under fog, kept for
+// the DM, #352), then the picture itself. tx: the caller's transaction. The sticker op "forget" (scenes.pb.js) and a
+// staff removal of a reported sticker (admin_uploads_utils.js, #934) both use it.
+function forgetSticker(tx, dm, id) {
+  const B = require(`${__hooks}/board_hooks.js`);
+  for (const T of tx.findRecordsByFilter("tables", "dm = {:d}", "", 0, 0, { d: dm })) {
+    const rec = B.boardOf(tx, T.id, false); if (!rec) continue;
+    const had = B.J(rec, "stickers") || [], left = cleanStickers(had).filter(s => s.s !== "u:" + id);
+    if (left.length !== cleanStickers(had).length) { rec.set("stickers", left); rec.set("v", rec.getInt("v") + 1); tx.save(rec); }
+    const fr = B.fightRec(tx, T.id), g = B.fogOf(fr), keep = g.s.filter(s => s.s !== "u:" + id);
+    if (fr && keep.length !== g.s.length) { fr.set("fogged", Object.assign({}, g, { s: keep })); tx.save(fr); }
+  }
+  tx.delete(tx.findRecordById("board_stickers", id));
+}
+
+Object.assign(module.exports, { forgetSticker, pic, quotaOf, storedBytes, fileBytes, snapshot, keep, lay, dropOldUndo, item });

@@ -681,5 +681,11 @@
     "dropTitle": "Confirm box title: back to D&D Beyond's portrait",
     "dropBody": "Confirm box text",
     "dropOk": "Confirm box button"
+  },
+  "report": {
+    "_": ["☰ menu: Report a picture", "On someone else’s sheet: reports its uploaded portrait or an item’s own picture through the feedback dialog (engine §18)."],
+    "title": "Row title, on a sheet someone else owns with an uploaded portrait or item picture",
+    "sub": "Row (closed) with more than one picture: opens a button per picture",
+    "portrait": "The portrait’s name in that row and the report dialog; {name} is the character"
   }
 }
