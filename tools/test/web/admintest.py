@@ -99,11 +99,18 @@ s,_ = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'recov
 for _i in range(4): req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app','code':'000000'})
 s,_ = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'recovery','code':RC[1]}); check('five wrong second steps end the ticket', s==400)
 warns = lambda: len([p for p in open(SINK, encoding='utf8', errors='replace').read().split('=== TO ') if p.startswith('owner@example.test') and 'staff password' in p])
+# the warning is queued (#160, notify_utils.js) and goes at the next flush of the staff mail queue: run it now and
+# wait for it (the sink may hold earlier runs' mails; if the minute's own flush sent it already, the wait ends at 10 s)
+flush = lambda: req('POST','/api/crons/staff-notify-flush',{},SU)
+wb = warns(); flush()
+for _i in range(50):
+    if warns() > wb: break
+    time.sleep(0.2)
 w0 = warns()
 for _i in range(2):
     s,t = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'})
     for _j in range(4): req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app','code':'000000'})
-time.sleep(0.5)
+flush(); time.sleep(0.5)
 check('a wrong code after a right password emails the staff member (the first one in an hour only)', w0 >= 1 and warns() == w0)
 s,t = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'})
 s,e = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app','code':totp(SEC, int(time.time()//30)+1)})
