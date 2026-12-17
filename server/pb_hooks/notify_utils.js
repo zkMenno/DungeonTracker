@@ -164,9 +164,9 @@ module.exports.flush = function flush() {
   };
   for (; i < q.length && sent < 30; i++) {
     const it = q[i];
-    if (it.floor) {   // the same event about the same account: once in 10 minutes
+    if (it.floor) {   // the same event about the same account with the same detail: once in 10 minutes (a promote then a demote both go)
       const about = it.target ? it.target.email : it.by ? it.by.email : it.actor;
-      if (!take("notify-fl:" + it.ev + ":" + String(about || "").toLowerCase(), 600000, 1)) continue;
+      if (!take("notify-fl:" + it.ev + ":" + String(about || "").toLowerCase() + ":" + String(it.detail || ""), 600000, 1)) continue;
     }
     let mail = null;
     for (const r of recipients(it, staff)) {

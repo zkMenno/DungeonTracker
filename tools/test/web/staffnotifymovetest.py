@@ -67,6 +67,11 @@ try:
               [sn.subj(x['email'], subject) for x in (p, BO, AD)])
     check('…both role changes reach the other admin, and a moderator hears of none of it',
           sn.subj(BO['email'], ROLE) == 2 and sn.subj(MO['email'], ADD) + sn.subj(MO['email'], ROLE) + sn.subj(MO['email'], REM) == 0)
+    # promoted and then demoted again within 10 minutes: both changes mail the account (security review nit, #160)
+    got = act(PM, 'role', {'role': 'moderator'})
+    sn.FLUSH()
+    check('a promotion undone within 10 minutes mails the account a second time', got == 200 and sn.wait(PM['email'], ROLE, 2) == 2,
+          [got, sn.subj(PM['email'], ROLE)])
     bad = '000000' if totp(int(time.time() // 30)) != '000000' else '111111'
     got = [req('POST', '/api/admin/staff', {'email': 'snmx-%s@example.test' % R, 'role': 'moderator', 'code': bad}, LO['tok'])[0] for _ in range(11)]
     check('set-up: 10 wrong step-up codes, then the 11th is refused (locked)', got[:10] == [400] * 10 and got[10] == 429, got)

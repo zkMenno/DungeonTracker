@@ -111,7 +111,10 @@ w0 = warns()
 for _i in range(2):
     s,t = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'})
     for _j in range(4): req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app','code':'000000'})
-flush(); time.sleep(0.5)
+flush()
+for _i in range(15):   # the flush runs in the background: watch 3 s for a second warning (a duplicate shows up well inside that)
+    if warns() > w0: break
+    time.sleep(0.2)
 check('a wrong code after a right password emails the staff member (the first one in an hour only)', w0 >= 1 and warns() == w0)
 s,t = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'})
 s,e = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app','code':totp(SEC, int(time.time()//30)+1)})
