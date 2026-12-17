@@ -297,6 +297,12 @@ function checkLooks(root, looks){
       const r = contrast(t[fg], t[bg]); if (r < 4.5) errs.push((l.base ? 'src/theme.css' : l.file) + ': ' + mode + ' ' + fg + ' on ' + bg + ' is ' + r.toFixed(2) + ':1, needs 4.5:1 (WCAG AA text)');
     }
   }
+  // card frames (#199): a look with a frame other than rivets gets its corner and heading rules, so a frameCss that
+  // quietly returns nothing (every look back on the plain card) stops the build (review nit, 17 Dec)
+  for (const l of looks) if (!l.base && FRAMES[l.frame]) {
+    const fc = frameCss(':root[data-skin="' + l.key + '"]', l.frame).join('');
+    if (!/\.card::before\{[^}]*-webkit-mask:url\([^}]*;mask:url\(/.test(fc) || !/h2::after\{[^}]*mask:url\(/.test(fc)) errs.push(l.file + ': frame ' + l.frame + ' draws no corner or heading rule (tools/looks.js frameCss)');
+  }
   for (const [, id] of bgdice.matchAll(/href="#(g-[a-z0-9]+-\d+)"/g)) if (!landing.includes('<symbol id="' + id + '"')) errs.push('src/bgdice.html: #' + id + ' has no <symbol> in src/landing.html');
   return [...new Set(errs)];
 }
