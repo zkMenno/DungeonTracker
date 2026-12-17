@@ -9,6 +9,8 @@ module.exports = {
   fonts: { title:'"Grenze Gotisch","Pirata One",Georgia,serif' },
   fontFiles: ['grenze-gotisch-500', 'grenze-gotisch-700'],
   // the line under the header: an SVG mask repeated along it (null: a plain line)
+  // the card border style (tools/looks.js FRAMES; #199)
+  frame: 'vine',
   line: null,
   // the roll sheet and tooltip texture, top layer first
   texture: [
