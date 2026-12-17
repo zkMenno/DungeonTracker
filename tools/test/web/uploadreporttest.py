@@ -124,12 +124,15 @@ WANT = {'map': ('board_maps', MAP, 'file'), 'handout': ('board_handouts', HO, 'f
         'campimg': ('table_pics', camp.get('id'), 'file'), 'portrait': ('characters', CA['id'], 'portrait'), 'card': ('npcs', NPC.get('id'), 'pic'),
         'itempic': ('item_pics', IP, 'file')}
 NOTE, ANS = {}, {}
+FP0 = (req('GET', '/api/collections/foe_pics/records?filter=' + q("owner='%s'" % idm), tok=SU)[1].get('items') or [{}])[0].get('id', 'x')
+# an enemy or NPC picture is kept by its own record, not by the fight or board that showed it (review, 17 Dec)
+SAVED = dict(REFS, foe='foepic:' + FP0, card='npcpic:' + NPC.get('id', 'x'))
 for k, ref in REFS.items():
     s, d = report(ref); NOTE[k] = d.get('id', 'x') if s == 200 else 'x'; ANS[k] = d
     n = get('feedback', NOTE[k]); col = WANT.get(k)
     f = get(col[0], col[1]).get(col[2], '') if col else ''
-    fine = n.get('page', '').startswith('report:' + ref + '@') and n.get('staff_note', '').startswith('Picture: ')
-    if col: fine = fine and n['staff_note'].startswith('Picture: %s/%s/%s/%s' % (col[0], col[1], col[2], f)) and n['page'] == 'report:%s@%s' % (ref, f)
+    fine = n.get('page', '').startswith('report:' + SAVED[k] + '@') and n.get('staff_note', '').startswith('Picture: ')
+    if col: fine = fine and n['staff_note'].startswith('Picture: %s/%s/%s/%s' % (col[0], col[1], col[2], f)) and n['page'] == 'report:%s@%s' % (SAVED[k], f)
     who = get('users', ia if k in ('portrait', 'itempic') else idm).get('username', '?')
     check('a report of the %s: the file and its owner in the staff note, its name on the page' % k, s == 200 and fine and n.get('staff_note', '').endswith(', owner @' + who), [s, n.get('page'), n.get('staff_note')])
     check('…no file token in any field', 'token=' not in json.dumps(n), n)
@@ -139,6 +142,9 @@ for why, ref, tok in [('a hidden map', 'map:' + MHID, tb), ('another table\'s st
     s, d = report(ref, tok); n = get('feedback', d.get('id', 'x')) if s == 200 else {}
     check('a forged report of %s: saved, "not found", no file name' % why, s == 200 and n.get('page') == 'report:' + ref and 'not found' in n.get('staff_note', ''), [s, n.get('page'), n.get('staff_note')])
     check('…and the sender\'s answer has the same fields as a found one', s == 200 and sorted(d) == sorted(ANS['map']), [sorted(d), sorted(ANS['map'])])
+for kind in ('foepic:' + FP0, 'npcpic:' + NPC.get('id', 'x')):
+    s, d = report(kind, ta); n = get('feedback', d.get('id', 'x')) if s == 200 else {}
+    check('a sender can\'t name a picture record directly (%s): "not found"' % kind.split(':')[0], s == 200 and 'not found' in n.get('staff_note', '') and '@' not in n.get('page', ''), [s, n.get('page')])
 s, d = report('', page='report:nothing@../../etc/passwd'); n = get('feedback', d.get('id', 'x'))
 check('garbage after report: "not found", what was sent after @ is not kept', s == 200 and n.get('page') == 'report:' and 'not found' in n.get('staff_note', ''), n)
 s, d = report('', tb, 'report:map:%s@evil.jpg' % MHID); n = get('feedback', d.get('id', 'x'))
@@ -212,6 +218,9 @@ WANT['foe'] = ('foe_pics', fp.get('id', 'x'), 'file')
 removed('foe', DMMAIL, 4)
 check('…the enemy on the board lost its picture', not [f for f in (board().get('foes') or []) if f.get('pv')], board().get('foes'))
 removed('campimg', DMMAIL, 5)
+# the DM takes the NPC card off the board after the report: the picture is still found and removed
+s, d = req('POST', '/api/board/cards', {'table': T, 'op': 'remove', 'id': CARD}, td)
+check('(the DM took the reported NPC card off the board)', s == 200, [s, d])
 removed('card', DMMAIL, 5, mailed=False)   # the owner's sixth mail in the hour: the budget says no (allowMail), removed all the same
 check('…the NPC keeps no bytes', get('npcs', NPC.get('id')).get('bytes', 0) == 0, get('npcs', NPC.get('id')))
 removed('portrait', AMAIL, 1, storage=False)

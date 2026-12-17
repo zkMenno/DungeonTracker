@@ -168,7 +168,7 @@
   "reports": {
     "title": "Copyright and reports",
     "how": "<b>Reporting a picture.</b> If a picture, map or handout someone uploaded breaks the law or uses your work without permission, tap <b>🚩 Report</b> on it, or write to <a href=\"mailto:copyright@dungeontracker.com\">copyright@dungeontracker.com</a>. Say what it is, where you saw it and why it should go. For a copyright claim, add who owns the work and how we can reach you.",
-    "next": "<b>What happens next.</b> Our support team looks at the report. Admins and moderators can view the reported picture, even if it was private; only admins can remove it. If we remove it, we delete it at once and email the person who uploaded it, saying what was removed and why. We never tell them who reported it. If you think a picture of yours was removed by mistake, reply to that email.",
+    "next": "<b>What happens next.</b> Our support team looks at the report. Admins and moderators can view the reported picture, even if it was private; only admins can remove it. If we remove it, we delete it at once and email the person who uploaded it, saying what was removed and why. A map can still be in a scene its uploader saved earlier: we ask them not to load that scene or upload the picture again. We never tell them who reported it. If you think a picture of yours was removed by mistake, reply to that email.",
     "keep": "<b>What we keep.</b> A report is kept like other feedback: until 90 days after it’s dealt with, at most 12 months. Our note on it names the account that uploaded the picture. That note is for our support team only and is not part of the uploader’s “Download my data”."
   },
   "credits": {

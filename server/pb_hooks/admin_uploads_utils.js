@@ -11,6 +11,11 @@
 //   foe:<table>/<enemy copy>          the DM's picture for that enemy  (owner: owner)
 //   card:<board_cards id>             an NPC card's picture (npcs.pic) or a handout card's handout (owner: owner, dm)
 //   itempic:<character or table>/<item>  a custom or homebrew item's picture (owner: by)
+// Two more refs are written only by the server, never accepted from a sender: foe and card name a picture through
+// the DM's fight or board, which the DM may tidy away after the report while the picture itself stays (review of 17
+// Dec). So when such a report is saved, its page names the picture's own record instead, and staff act on that:
+//   foepic:<foe_pics id>              the DM's enemy picture           (owner: owner)
+//   npcpic:<npcs id>                  an NPC's picture                 (owner: owner)
 // When the note is saved, the ref is resolved as its author (signed out: no one) and only if they can read that
 // picture today: a hidden map, another table's sticker or a private sheet's portrait never resolves (spec v2, attack
 // 2). Then page becomes "report:<ref>@<file name>" and the staff note says which file and whose; otherwise the page
@@ -19,7 +24,7 @@
 // file must still be the one reported (a portrait replaced since then is not removed: 409).
 
 const ID = /^[a-z0-9]{15}$/, COPY = /^[a-z0-9]{4,12}$/, ITEM = /^(d[0-9]{1,12}|custom-[0-9]{1,15})$/;
-const ONE = ["map", "handout", "campimg", "portrait", "card"], TWO = { sticker: ID, foe: COPY, itempic: ITEM };
+const ONE = ["map", "handout", "campimg", "portrait", "card", "foepic", "npcpic"], OWN = ["foepic", "npcpic"], TWO = { sticker: ID, foe: COPY, itempic: ITEM };
 
 // "report:<ref>[@<file name>]" → {ref, kind, a, b, file} or null (a ref of another shape)
 function parse(page) {
@@ -46,6 +51,11 @@ function resolve(app, p, who) {
     ? { kind: p.kind, rec, field, small: small || "", file: rec.getString(field), owner, place: place || "" } : null;
   // the board readers of a table, as the board's own picture routes (board_hooks.js picReader): the DM or a seat
   const reads = T => who === undefined || (!!who && (T.getString("dm") === who.id || B.seated(app, T.id, who.id)));
+  if (OWN.indexOf(p.kind) >= 0) {
+    if (who !== undefined) return null;   // staff only: a sender can't name these (stamp() drops them)
+    const r = find(app, p.kind === "foepic" ? "foe_pics" : "npcs", p.a), f = p.kind === "foepic" ? "file" : "pic";
+    return r && r.getString(f) ? { kind: p.kind === "foepic" ? "foe" : "npc", rec: r, field: f, small: "", file: r.getString(f), owner: r.getString("owner"), place: "" } : null;
+  }
   if (p.kind === "map") {
     const r = find(app, "board_maps", p.a), bd = r && find(app, "boards", r.getString("board"));
     return r && hit(r, "file", r.getString("by"), bd ? tableName(bd.getString("table")) : "", "small");
@@ -117,9 +127,11 @@ function stamp(app, r) {
   try {
     p = parse(String(r.getString("page")).replace(/@.*$/, ""));   // a file name the sender typed is never trusted
     const a = r.getString("author"), who = a ? find(app, "users", a) : null;
-    hit = p && resolve(app, p, who);
+    hit = p && OWN.indexOf(p.kind) < 0 ? resolve(app, p, who) : null;
   } catch (err) { app.logger().warn("report: not resolved", "error", String(err)); hit = null; }
-  r.set("page", p ? "report:" + p.ref + (hit ? "@" + hit.file : "") : "report:");
+  // an enemy or NPC picture is kept by its own record (see the top): the DM tidying the fight or board can't lose it
+  const ref = !p ? "" : hit && hit.kind === "foe" ? "foepic:" + hit.rec.id : hit && hit.kind === "npc" ? "npcpic:" + hit.rec.id : p.ref;
+  r.set("page", p ? "report:" + ref + (hit ? "@" + hit.file : "") : "report:");
   if (!hit) { r.set("staff_note", "{{plain:server.report.notFound}}"); return; }
   const o = find(app, "users", hit.owner);
   r.set("staff_note", ("{{plain:server.report.picture}} " + hit.rec.collection().name + "/" + hit.rec.id + "/" + hit.field + "/" + hit.file
