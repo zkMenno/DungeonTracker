@@ -3,7 +3,8 @@
 // linked outside sign-ins and recent sign-ins, and nothing of another account. Feedback screenshots too (#381), and the
 // DM's journal, scenes, stickers, handouts and board maps with their pictures (#396), campaign pictures (#536), item
 // pictures (#714) and the board cards, never in a seated player's or the co-DM's file (#698), and the account's
-// settings record (user_prefs, #699), never another account's. Pattern: e2e-legal.js.
+// settings record (user_prefs, #699), never another account's; its DM homebrew library and the DM gifts it gave and got
+// (#766), without any account id. Pattern: e2e-legal.js.
 // Run: node tools/test/web/e2e-export.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh, with fixtures). Prints PASS/FAIL per check, exits non-zero on a failure.
 // Invented accounts (exporter@example.test, and a second one made straight on the server); both deleted at the end.
@@ -95,9 +96,13 @@ const B = watch.B;
   const ipic = await form('item_pics', { table: table.id, item: 'd714001', by: uid, bytes: 100 }, [['file', jpgBuf, 'image/jpeg', 'i.jpg'], ['small', jpgBuf.subarray(0, 100000), 'image/jpeg', 'is.jpg']]);
   const otherIpic = await form('item_pics', { table: table.id, item: 'd714002', by: other.id, bytes: 100 }, [['file', jpgBuf, 'image/jpeg', 'o.jpg']]);
   // and a map the co-DM put on this account's board (#771): it goes in the co-DM's file, not this one (walls/lights only while still DM or seated co-DM, #847)
+  // a homebrew library item (#766), a DM gift of it to the other account's character, and one this account's character got
+  const hb = await api('POST', '/api/collections/homebrew_items/records', { owner: uid, name: 'Export homebrew blade', filter: 'Weapon', text: 'Export homebrew text', tables: [table.id] });
+  const hbOut = await api('POST', '/api/collections/dm_gifts/records', { table: table.id, to: otherChar.id, hb: hb.id, by: uid, state: 'pending', qty: 1, item: { name: 'Export homebrew blade', dm: true } });
+  const hbIn = await api('POST', '/api/collections/dm_gifts/records', { to: char.id, by: other.id, state: 'accepted', qty: 1, item: { name: 'Export gift received', dm: true } });
   const otherMap = await form('board_maps', { board: board.id, w: 100, h: 100, x: 0, y: 0, scale: 1, order: 1, by: other.id, walls: mapWalls, lights: mapLights }, [['file', jpgBuf, 'image/jpeg', 'om.jpg']]);
-  ok('set-up: the DM\'s journal, scene, undo copy, sticker, handout, board map and card; the other account seated', [board, journal, scene, undo, sticker, handout, bmap, otherMap, cpic, npc, otherJournal, ipic, otherIpic, bcard, otherChar, otherSeat].every(x => x._status === 200),
-    [board, journal, scene, undo, sticker, handout, bmap, otherMap, cpic, npc, otherJournal, ipic, otherIpic, bcard, otherChar, otherSeat].map(x => x._status + ' ' + (x.message || '')));
+  ok('set-up: the DM\'s journal, scene, undo copy, sticker, handout, board map and card; the other account seated', [board, journal, scene, undo, sticker, handout, bmap, otherMap, cpic, npc, otherJournal, ipic, otherIpic, bcard, otherChar, otherSeat, hb, hbOut, hbIn].every(x => x._status === 200),
+    [board, journal, scene, undo, sticker, handout, bmap, otherMap, cpic, npc, otherJournal, ipic, otherIpic, bcard, otherChar, otherSeat, hb, hbOut, hbIn].map(x => x._status + ' ' + (x.message || '')));
   // Download my data.
   await p.goto(B + '/'); await p.click('[data-hometab=data]'); await p.waitForSelector('#export');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#export')]);
@@ -131,6 +136,13 @@ const B = watch.B;
     ok('…without its file names (neither file nor small, as a key or a value)', !('file' in ip) && !('small' in ip) && ipic.file && ipic.small && !ijs.includes(ipic.file) && !ijs.includes(ipic.small), Object.keys(ip));
     ok('…and every picture came: no “couldn’t be fetched” after a clean export', !/couldn’t be fetched/.test(await p.evaluate(() => document.querySelector('#msg').textContent)));
     ok('…and not a co-DM\'s item picture on its table', !(data.itemPictures || []).some(x => x.id === otherIpic.id) && !js.includes(otherIpic.id || 'none'));
+  }
+  {   // DM homebrew items (#766): the library, the gift given and the gift received, without owner, by or the other account's id
+    const rows = [...(data.homebrewItems || []), ...(data.homebrewGiven || []), ...(data.homebrewReceived || [])];
+    ok('…its homebrew library item with its text (#766)', (data.homebrewItems || []).some(x => x.id === hb.id && x.name === 'Export homebrew blade' && x.text === 'Export homebrew text'), data.homebrewItems);
+    ok('…the DM gift it gave and the one its character got', (data.homebrewGiven || []).some(x => x.id === hbOut.id && x.state === 'pending') && (data.homebrewReceived || []).some(x => x.id === hbIn.id && x.item.name === 'Export gift received'),
+      { given: data.homebrewGiven, received: data.homebrewReceived });
+    ok('…without owner, by or the other account\'s id', rows.length === 3 && rows.every(x => !('owner' in x) && !('by' in x)) && !JSON.stringify(rows).includes(other.id), rows);
   }
   ok('…and not another account\'s journal', !js.includes('Someone else’s journal'));
   ok('…the account\'s settings, with when each was changed (#699)', data.settings && data.settings.values.skin === 'expskin' && data.settings.values.foeHid === true

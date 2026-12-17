@@ -21,6 +21,12 @@
 // in that save. Summons and enemies reveal nothing; a hidden map is never revealed (players don't see it).
 // Why on the board record: every board at the table must draw it live, and it hides nothing players can't already
 // see (they see black there). What it hides, the enemies under it, never goes on the board (board_hooks.syncFoes).
+// Vision memory (#939 G6; the project doc claude/vtt-gaps-spec.md, Menno 17 Dec Q5 A): on maps with "Reveal around heroes"
+// on, each sight pass (reveal) also finds the cells some hero sees NOW. Clear cells no hero sees now are "seen before":
+// drawn dim, and an enemy there is hidden from players like under fog (index). Stored in boards.seen, {map id: those dim
+// cells}, the same encoding as fog (1 = dim); a map with no entry has no dim cells, so a board from before draws as it
+// did and old pages that never read seen keep working. Only maps with reveal on keep one (keepSeen): fog the DM clears
+// by hand elsewhere stays clear. A pass the clock cut short never marks a cell dim (nextSeen).
 
 const MAX_CELLS = 128, MAX_RLE = 6000, MAX_MAPS = 12;
 const mapId = s => typeof s === "string" && /^[a-z0-9]{15}$/.test(s);
@@ -107,11 +113,17 @@ function applyFog(had, body, maps) {
 // ({m, all: true}; #398, Menno 26 Nov: a hidden map hides what stands on it, like fog does, whatever its own fog).
 // A hidden map hides only where no shown map lies: a new map lands at 0,0 under the one in play, and the DM hiding it
 // to prepare must not take the enemies of the shown map away (boardrolestest). idx.shown: the shown maps, for that.
-function index(fog, maps) {
-  const f = fog && typeof fog === "object" ? fog : {};
+// seen (#939): boards.seen as keepSeen leaves it; its dim cells hide enemies too (pass it for enemies only: stickers and
+// doors players saw stay where they saw them)
+function index(fog, maps, seen) {
+  const f = fog && typeof fog === "object" ? fog : {}, sn = seen && typeof seen === "object" ? seen : {};
   const ok = m => m && Number(m.w) > 0 && Number(m.h) > 0;
-  const idx = (maps || []).filter(m => ok(m) && !m.hidden && typeof f[m.id] === "string")
-    .map(m => { const g = cells(m); return { m, g, bits: decode(f[m.id], g.w * g.h) }; }).filter(e => e.bits)
+  const idx = (maps || []).filter(m => ok(m) && !m.hidden && (typeof f[m.id] === "string" || typeof sn[m.id] === "string"))
+    .map(m => {
+      const g = cells(m), n = g.w * g.h, a = typeof f[m.id] === "string" ? decode(f[m.id], n) : null, b = typeof sn[m.id] === "string" ? decode(sn[m.id], n) : null;
+      if (a && b) for (let i = 0; i < n; i++) if (b[i]) a[i] = 1;
+      return { m, g, bits: a || b };
+    }).filter(e => e.bits)
     .concat((maps || []).filter(m => ok(m) && m.hidden).map(m => ({ m, all: true })));
   idx.shown = (maps || []).filter(m => ok(m) && !m.hidden);
   return idx;
@@ -214,15 +226,16 @@ function applyReveal(had, body, maps) {
 // where it ends. Without walls and lights (no sight, or empty) this is the radius-only reveal above, unchanged.
 function reveal(fog, maps, grid, rv, moves, sight) {
   if (sight && ((sight.walls && sight.walls.length) || (sight.lights && sight.lights.length))) return revealSeen(fog, maps, grid, rv, moves, sight);
-  const f = fog && typeof fog === "object" && !Array.isArray(fog) ? fog : {}, out = Object.assign({}, f);
-  if (!rv || !moves || !moves.length) return { fog: out, changed: false };
+  const f = fog && typeof fog === "object" && !Array.isArray(fog) ? fog : {}, out = Object.assign({}, f), now = {}, done = {};
+  if (!rv || !moves || !moves.length) return { fog: out, changed: false, now, done };
   const sq = Number(grid && grid.sq) || 100, ox = Number(grid && grid.ox) || 0, oy = Number(grid && grid.oy) || 0;
   let changed = false;
   for (const m of maps || []) {
     const set = m && !m.hidden && rv[m.id], had = set && typeof f[m.id] === "string" ? f[m.id] : null;
-    if (!had || !(Number(m.w) > 0) || !(Number(m.h) > 0)) continue;
-    const g = cells(m), bits = decode(had, g.w * g.h);
+    if (!set || !(Number(m.w) > 0) || !(Number(m.h) > 0)) continue;
+    const g = cells(m), bits = had ? decode(had, g.w * g.h) : new Array(g.w * g.h).fill(0);
     if (!bits) continue;
+    const sees = now[m.id] = new Uint8Array(g.w * g.h); done[m.id] = true;   // (#939) the cells within reach of where a hero stands now
     const s = Number(m.scale) || 1, mx = Number(m.x) || 0, my = Number(m.y) || 0, k = g.c * s;   // a cell's side in board px
     let hit = false;
     for (const mv of moves) {
@@ -238,9 +251,9 @@ function reveal(fog, maps, grid, rv, moves, sight) {
       for (let cy = r0; cy <= r1; cy++) {
         const py = my + (cy + 0.5) * k;
         for (let cx = c0; cx <= c1; cx++) {
-          const i = cy * g.w + cx;
-          if (bits[i] !== 1) continue;
-          const px = mx + (cx + 0.5) * k;
+          const i = cy * g.w + cx, px = mx + (cx + 0.5) * k;
+          if ((px - bx) * (px - bx) + (py - by) * (py - by) <= r2) sees[i] = 1;
+          if (bits[i] !== 1 || mv.still) continue;   // a hero that stood still (#939) clears nothing: fog painted back stays
           let t = L ? ((px - ax) * dx + (py - ay) * dy) / L : 0;
           t = t < 0 ? 0 : t > 1 ? 1 : t;
           const qx = ax + t * dx - px, qy = ay + t * dy - py;
@@ -254,7 +267,7 @@ function reveal(fog, maps, grid, rv, moves, sight) {
     if (enc.length > MAX_RLE) continue;   // too detailed to store: this map keeps its fog (the DM can clear by hand)
     out[m.id] = enc; changed = true;
   }
-  return { fog: out, changed };
+  return { fog: out, changed, now, done };
 }
 
 // Sight with walls (#481; speed: the 29 Nov review, a door tap 0.5–0.75 s on goja inside the write transaction).
@@ -362,12 +375,13 @@ function offWall(ws, px, py, fx, fy) {
 // queue behind its transaction). Sized on goja (server/board_reveal_speed_test.go): a door tap at a typical table needs
 // about 0.12 s, so the limits only cut big boards, group moves of many heroes and very bright maps.
 const WORK = 1500000, WORK_MS = 150;
+// moves[].still (#939): a hero that didn't move, there only for what is seen now: it lifts no fog.
 // Paths are walked a square at a time (at most 24 points). sight.work and sight.ms change the two limits (the speed
 // test measures what a call leaves undone; nothing else sets them).
 function revealSeen(fog, maps, grid, rv, moves, sight) {
   const W = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_walls.js"), cuts = W.cuts;
-  const f = fog && typeof fog === "object" && !Array.isArray(fog) ? fog : {}, out = Object.assign({}, f);
-  if (!rv || !moves || !moves.length) return { fog: out, changed: false };
+  const f = fog && typeof fog === "object" && !Array.isArray(fog) ? fog : {}, out = Object.assign({}, f), now = {}, done = {};
+  if (!rv || !moves || !moves.length) return { fog: out, changed: false, now, done };
   const sq = Number(grid && grid.sq) || 100, ox = Number(grid && grid.ox) || 0, oy = Number(grid && grid.oy) || 0;
   const walls = sight.walls || [], lights = sight.lights || [], carry = sight.carry || {}, X = W.wallIndex(walls, 8 * sq);
   const budget = { n: Number(sight.work) || WORK, until: Date.now() + (Number(sight.ms) || WORK_MS) }, over = () => budget.n <= 0 || Date.now() > budget.until;
@@ -378,15 +392,18 @@ function revealSeen(fog, maps, grid, rv, moves, sight) {
   const byNear = (maps || []).filter(m => m).map(m => [gap(m), m]).sort((p, q) => p[0] - q[0]).map(e => e[1]);
   for (const m of byNear) {
     const set = m && !m.hidden && rv[m.id], had = set && typeof f[m.id] === "string" ? f[m.id] : null;
-    if (!had || !(Number(m.w) > 0) || !(Number(m.h) > 0)) continue;
+    if (!set || !(Number(m.w) > 0) || !(Number(m.h) > 0)) continue;
     if (over()) break;
-    const g = cells(m), bits = decodeBytes(had, g.w * g.h);
+    const g = cells(m), bits = had ? decodeBytes(had, g.w * g.h) : new Uint8Array(g.w * g.h);
     if (!bits) continue;
+    const seen = now[m.id] = new Uint8Array(g.w * g.h);   // (#939) the cells a hero sees from where it stands now
     const s = Number(m.scale) || 1, mx = Number(m.x) || 0, my = Number(m.y) || 0, k = g.c * s;
     const MX1 = mx + g.w * k, MY1 = my + g.h * k;
     let hit = false;
-    // clears every fogged cell whose middle lies within r of the view's point and that the view sees
-    const sweep = (v, r) => {
+    // clears every fogged cell whose middle lies within r of the view's point and that the view sees; mark (#939): the
+    // view is where a hero stands now, so every cell it sees (clear ones too) is marked seen now
+    // clear: whether it lifts fog (a hero that stood still, #939, only marks the clear cells it sees)
+    const sweep = (v, r, mark, clear) => {
       const bins = v.bins, blk = v.blk;
       const c0 = Math.max(0, Math.floor((v.px - r - mx) / k)), c1 = Math.min(g.w - 1, Math.floor((v.px + r - mx) / k));
       const r0 = Math.max(0, Math.floor((v.py - r - my) / k)), r1 = Math.min(g.h - 1, Math.floor((v.py + r - my) / k)), r2 = r * r;
@@ -395,14 +412,14 @@ function revealSeen(fog, maps, grid, rv, moves, sight) {
         if (dy2 > r2) continue;
         budget.n -= (c1 - c0 + 1) / 4;
         for (let cx = c0; cx <= c1; cx++) {
-          const i = cy * g.w + cx; if (bits[i] !== 1) continue;
+          const i = cy * g.w + cx; if (mark ? seen[i] === 1 || (!clear && bits[i]) : bits[i] !== 1) continue;
           const qx = mx + (cx + 0.5) * k, dx = qx - v.px, d2 = dx * dx + dy2;
           if (d2 > r2) continue;
           budget.n--;
           // sees(), inlined: most cells have no wall nearer than they are in their direction
           let l = null;
           if (d2) { const a = dy >= 0 ? (dx >= 0 ? dy / (dx + dy) : 1 - dx / (dy - dx)) : (dx < 0 ? 2 - dy / (-dx - dy) : 3 + dx / (dx - dy)); const j = (a * NB / 4) & (NB - 1); l = bins[j]; if (l && l[0][1] <= d2 && d2 > blk[j]) continue; }
-          if (!l || l[0][1] > d2 || !hid(cuts, l, v.px, v.py, qx, qy, d2, budget)) { bits[i] = 0; hit = true; }
+          if (!l || l[0][1] > d2 || !hid(cuts, l, v.px, v.py, qx, qy, d2, budget)) { if (bits[i]) { bits[i] = 0; hit = true; } if (mark) seen[i] = 1; }   // (!clear: bits[i] is 0 here)
         }
         if (over()) return false;
       }
@@ -418,8 +435,8 @@ function revealSeen(fog, maps, grid, rv, moves, sight) {
       const bx = ox + (Number(mv.x1) + sz / 2) * sq, by = oy + (Number(mv.y1) + sz / 2) * sq;
       if (![ax, ay, bx, by, r].every(Number.isFinite)) continue;
       const steps = Math.min(23, Math.ceil(Math.hypot(bx - ax, by - ay) / sq));
-      if (Math.min(ax, bx) - r > MX1 || Math.max(ax, bx) + r < mx || Math.min(ay, by) - r > MY1 || Math.max(ay, by) + r < my) { hs.push({ ax, ay, bx, by, r, steps, off: true }); continue; }
-      hs.push({ ax, ay, bx, by, r, steps });
+      if (Math.min(ax, bx) - r > MX1 || Math.max(ax, bx) + r < mx || Math.min(ay, by) - r > MY1 || Math.max(ay, by) + r < my) { hs.push({ ax, ay, bx, by, r, steps, off: true, still: !!mv.still }); continue; }
+      hs.push({ ax, ay, bx, by, r, steps, still: !!mv.still });
     }
     // 1. where each hero stands now: one view over the walls of the whole map and the hero's reach (it also sees lit cells far off)
     for (const h of hs) {
@@ -429,7 +446,7 @@ function revealSeen(fog, maps, grid, rv, moves, sight) {
       h.end = viewOf(ws, px, py, budget.until);
       if (!h.end) break;
       budget.n -= h.end.n / 4;
-      if (!h.off) h.swept = sweep(h.end, h.r);
+      if (!h.off) h.swept = sweep(h.end, h.r, true, !h.still);
     }
     // 2. lit cells (in a light's reach with no wall between) that a hero sees from where it stands. Cell by cell, in
     // blocks of 8 × 8 cells nearest the heroes first: the heroes are asked first (most cells are hidden from them, which
@@ -454,22 +471,24 @@ function revealSeen(fog, maps, grid, rv, moves, sight) {
           const qy = my + (cy + 0.5) * k;
           budget.n -= 2;
           for (let cx = bx0; cx < Math.min(g.w, bx0 + 8); cx++) {
-            const i = cy * g.w + cx; if (bits[i] !== 1) continue;
+            const i = cy * g.w + cx; if (seen[i] === 1) continue;   // (#939: clear cells too, for what is seen now)
             const qx = mx + (cx + 0.5) * k;
-            let seen = false;   // a hero sees it, from outside its own radius (inside it, step 1 already found it hidden)
-            for (let j = 0; j < ns && !seen; j++) { const h = seers[j], ex = qx - h.end.px, ey = qy - h.end.py; if (ex * ex + ey * ey > h.r2) { budget.n--; seen = sees(cuts, h.end, qx, qy, budget); } }
-            if (!seen) continue;
+            let vis = false;   // a hero sees it, from outside its own radius (inside it, step 1 already found it hidden)
+            for (let j = 0; j < ns && !vis; j++) { const h = seers[j], ex = qx - h.end.px, ey = qy - h.end.py; if (h.still && bits[i]) continue; if (ex * ex + ey * ey > h.r2) { budget.n--; vis = sees(cuts, h.end, qx, qy, budget); } }
+            if (!vis) continue;
             for (let t = 0; t < bl.length; t++) {
               const L = ls[bl[t]], dx = qx - L.x, dy = qy - L.y;
               if (dx * dx + dy * dy > L.r * L.r) continue;
               if (!lv[bl[t]]) { lv[bl[t]] = view(L.x - L.r, L.y - L.r, L.x + L.r, L.y + L.r, L.x, L.y); if (over()) break; }   // a view can be slow on goja: the clock after each (29 Nov review)
               budget.n--;
-              if (sees(cuts, lv[bl[t]], qx, qy, budget)) { bits[i] = 0; hit = true; break; }
+              if (sees(cuts, lv[bl[t]], qx, qy, budget)) { if (bits[i]) { bits[i] = 0; hit = true; } seen[i] = 1; break; }
             }
           }
         }
       }
     }
+    // (#939) what is seen now is whole only when neither step was cut short
+    if (!over() && hs.every(h => h.end && (h.off || h.swept))) done[m.id] = true;
     // 3. the squares each path crossed, from the newest back (a long walk past the budget keeps its oldest steps fogged)
     for (let j = 1; !over(); j++) {
       let any = false;
@@ -478,7 +497,7 @@ function revealSeen(fog, maps, grid, rv, moves, sight) {
         any = true;
         const t = (h.steps - j) / h.steps, px = h.ax + (h.bx - h.ax) * t, py = h.ay + (h.by - h.ay) * t;
         const v = view(px - h.r, py - h.r, px + h.r, py + h.r, px, py, h.ax, h.ay);   // a path square on a wall: off it too
-        if (v) sweep(v, h.r);
+        if (v) sweep(v, h.r, false, true);
       }
       if (!any) break;
     }
@@ -488,7 +507,44 @@ function revealSeen(fog, maps, grid, rv, moves, sight) {
     if (enc.length > MAX_RLE) continue;
     out[m.id] = enc; changed = true;
   }
-  return { fog: out, changed };
+  return { fog: out, changed, now, done };
+}
+
+// ── Vision memory (#939 G6) ─────────────────────────────────────────────────────────────────────────────────────────
+// boards.seen for the maps still there with "Reveal around heroes" on (rv: their settings, hidden maps' included when
+// the caller passes them), each without the cells fog now covers (fog wins: a cell the DM fogged again isn't dim).
+function keepSeen(seen, maps, rv, fog) {
+  const out = {};
+  if (!seen || typeof seen !== "object" || Array.isArray(seen) || !rv || typeof rv !== "object") return out;
+  const f = fog && typeof fog === "object" ? fog : {};
+  for (const m of maps || []) {
+    if (!m || !mapId(m.id) || !rv[m.id] || typeof seen[m.id] !== "string") continue;
+    const g = cells(m), n = g.w * g.h, d = decode(seen[m.id], n);
+    if (!d) continue;
+    const F = typeof f[m.id] === "string" ? decode(f[m.id], n) : null;
+    let cut = false;
+    if (F) for (let i = 0; i < n; i++) if (F[i] && d[i]) { d[i] = 0; cut = true; }
+    if (d.indexOf(1) < 0) continue;
+    out[m.id] = cut ? encode(d) : seen[m.id];
+  }
+  return out;
+}
+// The board's seen after a sight pass: look = reveal()'s answer (fog: the new fog, now: {map id: cells seen now}, done:
+// the maps whose pass was whole). A whole pass: every clear cell not seen now is dim. A pass the clock cut short (or a
+// map it never reached): only cells seen now stop being dim, nothing new goes dim (the newly cleared cells were fogged,
+// so never dim: they count as seen now). A map whose dim cells would be too long to store (MAX_RLE) keeps none.
+function nextSeen(had, maps, rv, look) {
+  const fog = look && look.fog || {}, out = keepSeen(had, maps, rv, fog);
+  for (const m of maps || []) {
+    const N = m && !m.hidden && rv && rv[m.id] && look && look.now && look.now[m.id];
+    if (!N) continue;
+    const g = cells(m), n = g.w * g.h, F = typeof fog[m.id] === "string" ? decode(fog[m.id], n) : null, old = out[m.id] ? decode(out[m.id], n) : null, whole = !!look.done[m.id];
+    const d = new Uint8Array(n);
+    for (let i = 0; i < n; i++) d[i] = (F && F[i]) || N[i] ? 0 : whole ? 1 : old ? old[i] : 0;
+    const enc = d.indexOf(1) < 0 ? "" : encode(d);
+    if (!enc || enc.length > MAX_RLE) delete out[m.id]; else out[m.id] = enc;
+  }
+  return out;
 }
 
 // ── A hidden map's fog and reveal setting (#398; Menno 27 Nov, the spec on #398) ─────────────
@@ -503,4 +559,4 @@ function byShown(o, maps) {
   return { pub, hid };
 }
 
-module.exports = { underAt, byShown, checkReveal, keepReveal, applyReveal, reveal, REVEAL_DEFAULT, M_PER_SQ, MAX_CELLS, MAX_RLE, MAX_MAPS, cells, decode, encode, checkFog, keepFor, applyFog, index, under, split, fogHidden };
+module.exports = { keepSeen, nextSeen, underAt, byShown, checkReveal, keepReveal, applyReveal, reveal, REVEAL_DEFAULT, M_PER_SQ, MAX_CELLS, MAX_RLE, MAX_MAPS, cells, decode, encode, checkFog, keepFor, applyFog, index, under, split, fogHidden };
