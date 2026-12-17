@@ -137,7 +137,7 @@ function pwPrompt(me) {
 const SIGNIN_WAY = { password: '{{plain:home.account.signinPassword}}', code: '{{plain:home.account.signinCode}}', ...SIGNIN_NAMES, other: '{{plain:home.account.signinOther}}' };
 const signinWhen = iso => { const d = new Date(String(iso || '').replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 // Account tab → Sign-in & security: change email · set, change or remove the password · the Google / Apple / Discord / Twitch
-// logins linked to this account, each with Remove (security audit 1 Nov 2026: a login someone attached from a
+// logins linked to this account, each with Disconnect (security audit 1 Nov 2026: a login someone attached from a
 // borrowed phone could not be seen or removed before) · sign out on other devices
 const secCard = me => `<section class="card sec">${secH('🛡️', '{{home.account.signInSecurity}}')}
     <div class="secrow"><div><b>{{home.account.email}}</b><span class="muted" id="secemail">${esc(me.email || '')}</span></div><button class="btn xbtn" type="button" id="secem" aria-expanded="false">{{home.account.changeEmail}} <span class="xchev" aria-hidden="true"></span></button></div>
@@ -221,7 +221,7 @@ function bindSec() {
       close('#secpwbox', '#secpw'); paintPw(); done('{{plain:home.account.passwordRemoved}}', '{{plain:home.account.signInWithAn}}'); }
     catch (e) { msg(apiErr(e), true); }
   };
-  // the outside logins linked to this account (Google, Apple, Discord, Twitch), each with its mark and Remove, in their own panel. PocketBase's own
+  // the outside logins linked to this account (Google, Apple, Discord, Twitch), each with its mark and Disconnect, in their own panel. PocketBase's own
   // _externalAuths rules let a player list and delete only their own. Emailed codes always still work, so removing
   // the last one never locks anyone out.
   const NAMES = SIGNIN_NAMES;
