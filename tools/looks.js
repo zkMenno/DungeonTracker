@@ -17,6 +17,8 @@
 //   fonts          { title, display?, body? }: CSS font stacks for --f-pirate, --f-display, --f-body
 //   fontFiles      the web/fonts files those stacks and the dice need, as "<name>" for web/fonts/<name>-latin.woff2
 //                  (and -latin-ext.woff2 when web/fonts/fonts.css lists one)
+//   frame          the card border style (#199): 'rivets' (the base look's brass rivets), 'filigree', 'vine' or 'notch'
+//                  (FRAMES below); several looks share one
 //   line           the line under the header: an SVG mask repeated along it (black = drawn), or null for a plain line
 //   texture        the roll sheet and tooltip texture, top layer first; each layer one of
 //                    { svg: '<svg …>' }  a tile; { css: 'repeating-linear-gradient(…)' }  any CSS image;
@@ -88,6 +90,35 @@ function toks(d, dark){
 }
 // The quiet 120 px grid every look uses as the page background (over the glow, the grain and --bg).
 const GRID = 'repeating-linear-gradient(0deg,transparent 0 119px,color-mix(in srgb,var(--rope) 9%,transparent) 119px 120px) fixed,repeating-linear-gradient(90deg,transparent 0 119px,color-mix(in srgb,var(--rope) 6%,transparent) 119px 120px) fixed,var(--glow) fixed no-repeat,var(--grain) fixed,var(--bg)';
+// Card border styles (#199, Menno 17 Nov: "that extra charm"): a look picks one with `frame`. Each is a corner ornament
+// (an 18 px SVG mask, drawn top-left and turned for the other three corners, painted in --brass on .card::before) and
+// the small flourish under a card's heading (a 64 x 6 mask in --rope). 'rivets' is src/app.css's own card, so it adds
+// nothing here. CSS masks only: no images to load, light and dark follow the tokens.
+const FRAMES = {
+  filigree: {   // gilded corner scroll with a pearl, a diamond in the heading rule
+    corner: '<path d="M1.5 17V7.5Q1.5 1.5 7.5 1.5H17" fill="none" stroke="#000" stroke-width="1.4"/><path d="M4.5 13V8.5Q4.5 4.5 8.5 4.5H13" fill="none" stroke="#000" stroke-width=".9"/><circle cx="4.5" cy="4.5" r="1.6"/><circle cx="1.5" cy="17" r="1"/><circle cx="17" cy="1.5" r="1"/>',
+    rule: '<path d="M0 3h24M40 3h24" stroke="#000" stroke-width="1.2"/><path d="M32 .5l2.5 2.5L32 5.5 29.5 3z"/><circle cx="27" cy="3" r="1"/><circle cx="37" cy="3" r="1"/>'
+  },
+  vine: {       // a curling stem with two leaves, a leafy trail under the heading
+    corner: '<path d="M2 17C2 9 6 3.5 16.5 2" fill="none" stroke="#000" stroke-width="1.2"/><path d="M3.2 10.5C.6 9.6-.2 6.8.8 5c2.6.2 4 2.8 2.4 5.5z"/><path d="M9 3.6C8.6 1.2 10.8-.2 13 .5c0 2.4-1.8 3.6-4 3.1z"/>',
+    rule: '<path d="M0 3.5q4-3 8 0t8 0 8 0 8 0 8 0" fill="none" stroke="#000" stroke-width="1.1"/><path d="M42 3.5c3-3.5 7-3.5 9 0-2 3.5-6 3.5-9 0z"/>'
+  },
+  notch: {      // a cut corner in two rules (carved stone, ice), arrowheads under the heading
+    corner: '<path d="M1.5 17V6.5l5-5H17" fill="none" stroke="#000" stroke-width="1.4"/><path d="M4.5 13V7.8L7.8 4.5H13" fill="none" stroke="#000" stroke-width=".9"/>',
+    rule: '<path d="M0 3h42" stroke="#000" stroke-width="1.2"/><path d="M46 .8l2.2 2.2L46 5.2M51 .8l2.2 2.2L51 5.2M56 .8l2.2 2.2L56 5.2" fill="none" stroke="#000" stroke-width="1.2"/>'
+  }
+};
+const FRAME_NAMES = ['rivets', ...Object.keys(FRAMES)];
+// A frame's CSS for one look: the corners on the card's inner edge, the heading flourish a little taller than the rope.
+function frameCss(sel, name){
+  const f = FRAMES[name]; if (!f) return [];
+  const turn = deg => svg('<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18"><g transform="rotate(' + deg + ' 9 9)">' + f.corner + '</g></svg>');
+  const m = [[0, '0 0'], [90, '100% 0'], [180, '100% 100%'], [270, '0 100%']].map(([d, at]) => turn(d) + ' ' + at + '/18px 18px no-repeat').join(',');
+  const r = svg('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="6" viewBox="0 0 64 6">' + f.rule + '</svg>') + ' 0 0/64px 6px no-repeat';
+  return [sel + ' .card::before{background:var(--brass);-webkit-mask:' + m + ';mask:' + m + ';opacity:.8}',
+    sel + ' .card > h2,' + sel + ' .card > .cardhead > h2{padding-bottom:8px}',
+    sel + ' .card > h2::after,' + sel + ' .card > .cardhead > h2::after{height:6px;border-radius:0;background:var(--rope);-webkit-mask:' + r + ';mask:' + r + '}'];
+}
 // An inner vignette and a faint top highlight, shared by every card.
 const VIG = 'inset 0 0 60px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06)';
 // The whole of skins.css for these looks (the base look gets only the grid and its symbols).
@@ -106,6 +137,7 @@ function skinsCss(looks){
     css.push('@media (prefers-color-scheme: dark){' + sel + ':not([data-theme="light"]){' + toks(s.dark, true) + '}}');
     css.push(sel + '[data-theme="dark"]{' + toks(s.dark, true) + '}');
     css.push(sel + ' body' + NOGRID + '{background:' + GRID + '}');
+    css.push(...frameCss(sel, s.frame));
     if (s.line) { const m = svg(s.line); css.push(sel + ' .top::after{-webkit-mask:' + m + ' repeat-x center/24px 8px;mask:' + m + ' repeat-x center/24px 8px}'); }
   }
   // pirate: the same quiet grid instead of the big compass rose
@@ -198,6 +230,7 @@ function checkLooks(root, looks){
       }
       if (!l.fonts || typeof l.fonts.title !== 'string') e('fonts.title missing');
       else { stacks.push(l.fonts.title); for (const k of ['display', 'body']) if (l.fonts[k] != null) stacks.push(l.fonts[k]); }
+      if (!FRAME_NAMES.includes(l.frame)) e('frame must be one of ' + FRAME_NAMES.join(', '));
       if (!(l.line === null || (typeof l.line === 'string' && l.line.startsWith('<svg')))) e('line must be an <svg …> string or null');
       if (!Array.isArray(l.texture) || !l.texture.length) e('texture missing (at least one layer)');
       else l.texture.forEach((t, i) => {

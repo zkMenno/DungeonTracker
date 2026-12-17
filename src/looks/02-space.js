@@ -9,6 +9,8 @@ module.exports = {
   fonts: { title:'"Orbitron","Exo 2",system-ui,sans-serif' },
   fontFiles: ['orbitron-500', 'orbitron-700', 'exo-2-400', 'exo-2-500', 'exo-2-700'],
   // the line under the header: an SVG mask repeated along it (null: a plain line)
+  // the card border style (tools/looks.js FRAMES; #199)
+  frame: 'rivets',
   line: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="8" viewBox="0 0 24 8"><path d="M0 4h9" stroke="#000" stroke-width="1.4"/><circle cx="14" cy="4" r="1.6" fill="#000"/><path d="M19 4h5" stroke="#000" stroke-width="1.4"/></svg>',
   // the roll sheet and tooltip texture, top layer first
   texture: [
