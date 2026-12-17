@@ -544,7 +544,14 @@
       "signin": "Row title",
       "feedbackEdit": "Row title",
       "feedback": "Row title",
-      "removeUpload": "Row title"
+      "removeUpload": "Row title",
+      "logout": "Event name on the Emails tab",
+      "limits": "Event name on the Emails tab",
+      "storage": "Event name on the Emails tab",
+      "removePassword": "Event name on the Emails tab",
+      "email": "Event name on the Emails tab",
+      "unshare": "Event name on the Emails tab",
+      "art": "Event name on the Emails tab"
     }
   }
 }

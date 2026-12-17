@@ -485,7 +485,14 @@
       "signin": "A staff member signs in",
       "feedbackEdit": "Staff change a feedback note",
       "feedback": "Staff delete a feedback note",
-      "removeUpload": "An admin removes a reported picture"
+      "removeUpload": "An admin removes a reported picture",
+      "logout": "A player is signed out everywhere",
+      "limits": "A player’s code limits are cleared",
+      "storage": "A player’s storage limit changes",
+      "removePassword": "A player’s password is removed",
+      "email": "A player’s email is moved",
+      "unshare": "Staff unshare a character",
+      "art": "The art library changes"
     }
   }
 }

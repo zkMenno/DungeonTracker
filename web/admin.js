@@ -649,7 +649,9 @@
       locked: '{{admin.notify.ev.locked}}', 'mail-budget': '{{admin.notify.ev.mailBudget}}', 'wrong-code': '{{admin.notify.ev.wrongCode}}',
       'feedback-new': '{{admin.notify.ev.feedbackNew}}', report: '{{admin.notify.ev.report}}', 'app-on': '{{admin.notify.ev.appOn}}',
       'invite-used': '{{admin.notify.ev.inviteUsed}}', signin: '{{admin.notify.ev.signin}}', 'feedback-edit': '{{admin.notify.ev.feedbackEdit}}',
-      feedback: '{{admin.notify.ev.feedback}}', 'remove-upload': '{{admin.notify.ev.removeUpload}}' };
+      feedback: '{{admin.notify.ev.feedback}}', 'remove-upload': '{{admin.notify.ev.removeUpload}}',
+      logout: '{{admin.notify.ev.logout}}', limits: '{{admin.notify.ev.limits}}', storage: '{{admin.notify.ev.storage}}',
+      'remove-password': '{{admin.notify.ev.removePassword}}', email: '{{admin.notify.ev.email}}', unshare: '{{admin.notify.ev.unshare}}', art: '{{admin.notify.ev.art}}' };
     const NCH = [['off', '{{admin.notify.off}}'], ['now', '{{admin.notify.now}}'], ['day', '{{admin.notify.day}}']];
     const notifyCard = () => card('✉️', '{{admin.notify.title}}', '<p class="small muted">{{admin.notify.intro}}</p><div id="admnotify"><p class="muted">{{admin.panel.loading}}</p></div>'
       + errP + '<p class="small admok" role="status"></p><div class="row admntest"><button class="btn primary" type="button" id="admntest">{{admin.notify.test}}</button></div>', 'admnotifycard');

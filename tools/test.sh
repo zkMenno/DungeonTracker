@@ -375,6 +375,7 @@ elif [ -x "$PB_BIN" ]; then
   t feedbacktest "feedback screenshots and the staff workbench (server: signed in only, no metadata, staff-only reads, statuses, 90 days; #188)" python3 tools/test/web/feedbacktest.py "$B"
   t uploadreporttest "reported pictures (server: stamped as the sender can read them, staff preview, admins remove with the owner emailed, own mail cap, migration down; #934)" python3 tools/test/web/uploadreporttest.py "$B"
   [ "$part" = server ] || t e2e-adminreport "web e2e-adminreport (a 🚩 report in Site admin: the picture for admins and moderators, Remove for admins only with a required reason and a second step, the answers: emailed, email not sent, replaced since; #934)" node tools/test/web/e2e-adminreport.js "$B"
+  [ "$part" = server ] || t e2e-staffnotify "web e2e-staffnotify (the ✉️ Emails tab in Site admin: rows per role, security rows always on with the reason, a choice saves and survives a reload, a refused save rolls back, the test email; 320, 390 and 1280 px; #160)" node tools/test/web/e2e-staffnotify.js "$B"
   t arttest "the art library (server: admins only, uploads keep transparency, bombs refused, approved art for live packs only; #279)" python3 tools/test/web/arttest.py "$B"
   # the limits back on for the test of the limits: the same database, started again without the switch (fresh counts)
   if picked_test limits; then step "server again, per-address limits on (same database)"; DT_TEST_NO_LIMITS= bash tools/devserver.sh >/dev/null && echo started || { echo "SOMETHING FAILED (server)"; exit 1; }; fi
