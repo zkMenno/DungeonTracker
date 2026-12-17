@@ -1276,11 +1276,12 @@
 
   // The party ribbon (#939 G3; spec: project doc claude/vtt-gaps-spec.md): a slim row under the top bar of the placed
   // characters, portrait, HP bar and down state, in turn order when turns are on (the players' copy, never the DM's).
-  // A tap centres the view on that token and turns Follow off (as Go to does). On by default on the DM's and co-DM's
-  // boards, the tablet and a screen; a player's phone switches it on in View (kept per device). Hidden in minis mode
+  // A tap centres the view on that token and turns Follow off (as Go to does). On by default on the tablet and a screen
+  // only (on a DM's or player's board it covers tokens they tap: the affected run, 17 Dec); View › Party switches it
+  // on or off per device. Hidden in minis mode
   // (board-minis.css). A Hidden seat (#806) never reaches a player's board, so it can't show there.
   const RIB_KEY = 'dt-board-ribbon';
-  const ribbonOn = () => { const v = ls.get(RIB_KEY); return typeof v === 'boolean' ? v : (st.isDm || isTablet() || st.role === 'screen'); };
+  const ribbonOn = () => { const v = ls.get(RIB_KEY); return typeof v === 'boolean' ? v : (isTablet() || st.role === 'screen'); };
   function paintRibbon() {
     const el = $('#bribbon'); if (!el) return;
     const toks = ribbonOn() && st.board ? (st.board.tokens || []).filter(t => t.k === 'c') : [];
