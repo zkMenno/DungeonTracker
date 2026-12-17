@@ -634,6 +634,11 @@ module.exports.forgetDm = function forgetDm(userId, app) {
   // and the campaign and item pictures they uploaded on any other table (one they stepped down from, or co-DM'd): a
   // deleted account's files go (#771)
   for (const c of ["table_pics", "item_pics"]) for (const p of app.findRecordsByFilter(c, "by = {:u}", "", 0, 0, { u: userId })) app.delete(p);
+  // and their homebrew library (#766, D6a: the items go, gifts already accepted stay with their players): first the
+  // pending gifts of their items (dm_gifts.hb doesn't cascade, so they would stay as offers of an item nobody has),
+  // then the items, whose pictures go by item_pics' cascade
+  for (const g of app.findRecordsByFilter("dm_gifts", "hb.owner = {:u} && state = 'pending'", "", 0, 0, { u: userId })) app.delete(g);
+  for (const r of app.findRecordsByFilter("homebrew_items", "owner = {:u}", "", 0, 0, { u: userId })) app.delete(r);
 };
 // A code table nobody can reach any more (no character at it, no DM) is deleted with its feeds
 // (app: the transaction, so a join at the same moment either comes first and keeps it, or finds it gone)
@@ -698,12 +703,12 @@ module.exports.allowPrefs = userId => recent("prefs-rl:" + userId, 60, 60000);
 // fight's: they move to a new, empty fight record of the table's DM by then (call this after saving the new DM), so
 // they stay on the board and stay hidden from players. A table left without a DM drops them with the fight (nobody
 // would see them, and putting them back on the board would show them to the players). The hidden maps' fog and reveal
-// settings (#398: fogged.mf, .mr) move with them; with no DM they go back onto the board (no enemy is left to hide).
+// settings (#398: fogged.mf, .mr) and their vision memory (#939: .ms) move with them; with no DM they go back onto the board (no enemy is left to hide).
 module.exports.dropFoes = function dropFoes(tableId, app) {
   app = app || $app;
-  let hid = [], mf = {}, mr = {};
+  let hid = [], mf = {}, mr = {}, ms = {};
   try { const f = app.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tableId }), g = require(`${__hooks}/board_hooks.js`).fogOf(f);
-    hid = g.s.filter(k => String(k.s).slice(0, 2) !== "u:"); mf = g.mf; mr = g.mr; app.delete(f); } catch (_) {}   // (the drawn set and the art, #562: a "u:" picture stays the last DM's)
+    hid = g.s.filter(k => String(k.s).slice(0, 2) !== "u:"); mf = g.mf; mr = g.mr; ms = g.ms; app.delete(f); } catch (_) {}   // (the drawn set and the art, #562: a "u:" picture stays the last DM's)
   // what the server kept for the old fight's next saves (players' hits, the DM's own changes: #460 review): never laid
   // on the next one, whose version starts again at 0
   try { $app.store().remove("hurt:" + tableId); $app.store().remove("fchg:" + tableId); } catch (_) {}
@@ -712,11 +717,11 @@ module.exports.dropFoes = function dropFoes(tableId, app) {
     const maps = Object.keys(mf).length || Object.keys(mr).length;
     if ((hid.length || maps) && dm) {
       const r = new Record(app.findCollectionByNameOrId("foe_fights"));
-      r.set("table", tableId); r.set("dm", dm); r.set("v", 0); r.set("data", { types: {}, copies: [], num: {}, init: {}, lair: false }); r.set("fogged", { t: [], f: [], s: hid, mf, mr });
+      r.set("table", tableId); r.set("dm", dm); r.set("v", 0); r.set("data", { types: {}, copies: [], num: {}, init: {}, lair: false }); r.set("fogged", { t: [], f: [], s: hid, mf, mr, ms });
       app.save(r);
     } else if (maps) {   // no DM: the hidden maps' fog goes back onto the board (#398 review), so showing one later never drops it
       const B = require(`${__hooks}/board_hooks.js`), b = B.boardOf(app, tableId, false);
-      if (b) { b.set("fog", Object.assign({}, mf, B.J(b, "fog") || {})); b.set("reveal", Object.assign({}, mr, B.J(b, "reveal") || {})); app.save(b); }
+      if (b) { b.set("fog", Object.assign({}, mf, B.J(b, "fog") || {})); b.set("reveal", Object.assign({}, mr, B.J(b, "reveal") || {})); b.set("seen", Object.assign({}, ms, B.J(b, "seen") || {})); app.save(b); }
     }
   } catch (_) {}
   try { require(`${__hooks}/board_hooks.js`).foesToBoard(app, tableId, null); } catch (_) {}   // and the enemies leave the map-mode board

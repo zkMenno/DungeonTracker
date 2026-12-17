@@ -93,5 +93,65 @@ const fight = { types: {}, copies: [{ id: 'gob1', vis: 'n' }, { id: 'gob2' }] },
 ok('fogHidden: copies under fog read as Hidden, the fight itself unchanged', fh.copies[0].vis === 'h' && fh.copies[1].vis === undefined && fight.copies[0].vis === 'n', fh);
 ok('fogHidden with nothing under fog is the fight itself', F.fogHidden(fight, []) === fight && F.fogHidden(null, ['x']) === null);
 
+// ── Vision memory (#939 G6): seen now, seen before (dim), fogged ─────────────────────────────────────────────────────
+{
+  const W = require('../../server/pb_hooks/board_walls.js');
+  const grid = { sq: 100, ox: 0, oy: 0 }, A = { id: 'vvvvvvvvvvvvvvv', w: 1000, h: 1000, x: 0, y: 0, scale: 1, order: 0 }, g = F.cells(A), N = g.w * g.h;
+  const at = (px, py) => Math.floor(py / g.c) * g.w + Math.floor(px / g.c);   // the cell under board point (px, py)
+  const dim = (seen, m) => seen[m.id] ? F.decode(seen[m.id], N) : new Array(N).fill(0);
+  const rv = { [A.id]: { m: 3, dv: false } }, hero = (x0, y0, x1, y1) => [{ id: 'ccccccccccccccc', x0, y0, x1, y1, sz: 1, dv: 0 }];
+  // radius only (no walls, no lights): 3 m = 2 squares + half the token = 250 px around the hero's middle
+  const r1 = F.reveal({ [A.id]: F.checkFog('*', A) }, [A], grid, rv, hero(1, 1, 1, 1));
+  const s1 = F.nextSeen({}, [A], rv, r1);
+  ok('vision: a hero placed sees what it cleared, nothing dim yet', !s1[A.id] && r1.done[A.id] && r1.now[A.id][at(150, 150)] === 1, s1);
+  const r2 = F.reveal(r1.fog, [A], grid, rv, hero(1, 1, 7, 1)), s2 = F.nextSeen(s1, [A], rv, r2), d2 = dim(s2, A);
+  ok('vision: walked away, where it stood is dim', d2[at(150, 150)] === 1);
+  ok('vision: the path it cleared but no longer sees is dim', d2[at(450, 150)] === 1);
+  ok('vision: where it stands now is not dim', d2[at(750, 150)] === 0);
+  ok('vision: fog stays fog, never dim', d2[at(900, 900)] === 0 && F.decode(r2.fog[A.id], N)[at(900, 900)] === 1);
+  // enemies: one in a dim cell is hidden like under fog, but only when seen is passed (stickers and doors keep fog only)
+  const foe = { k: 'f', id: 'f1', x: 1, y: 1, sz: 1 };
+  ok('vision: an enemy in a dim cell counts as hidden', F.under(F.index(r2.fog, [A], s2), grid, foe));
+  ok('vision: without seen (stickers, doors, a board from before) it shows as before', !F.under(F.index(r2.fog, [A]), grid, foe) && !F.under(F.index(r2.fog, [A], {}), grid, foe));
+  ok('vision: an enemy where the hero sees now shows', !F.under(F.index(r2.fog, [A], s2), grid, { k: 'f', id: 'f2', x: 7, y: 2, sz: 1 }));
+  ok('vision: a dim cell on a map with no fog left still hides', F.under(F.index({}, [A], s2), grid, foe));
+  // keepSeen: only maps with reveal on; fog painted back wins
+  ok('vision: reveal off on the map: its seen goes', !Object.keys(F.keepSeen(s2, [A], {}, r2.fog)).length);
+  ok('vision: a removed map: its seen goes', !Object.keys(F.keepSeen(s2, [], rv, r2.fog)).length);
+  const refog = F.keepSeen(s2, [A], rv, { [A.id]: F.checkFog('*', A) });
+  ok('vision: the DM fogs the whole map again: nothing dim', !refog[A.id], refog);
+  ok('vision: a seen of the wrong size is dropped', !F.keepSeen({ [A.id]: '0.5' }, [A], rv, {})[A.id]);
+  // the hero comes back: dim cells it sees again turn clear
+  const r3 = F.reveal(r2.fog, [A], grid, rv, hero(7, 1, 1, 1)), d3 = dim(F.nextSeen(s2, [A], rv, r3), A);
+  ok('vision: walked back, the cells it sees again are clear', d3[at(150, 150)] === 0 && d3[at(750, 150)] === 1);
+
+  // a hero that stood still (#939: there only for what is seen now) lifts no fog, with walls or without
+  const still = [{ id: 'ccccccccccccccc', x0: 1, y0: 1, x1: 1, y1: 1, sz: 1, dv: 0, still: true }], fogged = { [A.id]: F.checkFog('*', A) };
+  const rs = F.reveal(fogged, [A], grid, rv, still);
+  ok('vision: a hero standing still lifts no fog (radius only)', !rs.changed && rs.done[A.id]);
+  // walls: an open door shows the room beyond; closed again, that room is remembered (dim)
+  const door = s => [{ i: 'w000', a: [500, 0, 500, 1000], k: 'd', s }];
+  const B = s => Object.assign({}, A, { walls: door(s) }), rv9 = { [A.id]: { m: 9, dv: false } };
+  const look = (fog, s, moves, lim) => F.reveal(fog, [B(s)], grid, rv9, moves, Object.assign(W.sightOf([B(s)], grid, [], {}), lim || {}));
+  const w1 = look({ [A.id]: F.checkFog('*', A) }, 'o', hero(1, 1, 1, 1)), ws1 = F.nextSeen({}, [A], rv9, w1);
+  ok('vision walls: through the open door the hero sees the far side', w1.done[A.id] && w1.now[A.id][at(600, 150)] === 1 && !ws1[A.id]);
+  const w2 = look(w1.fog, 'c', hero(1, 1, 1, 1)), ws2 = F.nextSeen(ws1, [A], rv9, w2), wd2 = dim(ws2, A);
+  ok('vision walls: door closed, the far side is dim, the near side clear', w2.done[A.id] && wd2[at(600, 150)] === 1 && wd2[at(300, 150)] === 0);
+  const ws = look(fogged, 'o', still);
+  ok('vision walls: a hero standing still lifts no fog either', !ws.changed && ws.done[A.id]);
+  const keep = look(w2.fog, 'c', still), kd = dim(F.nextSeen(ws2, [A], rv9, keep), A);
+  ok('vision walls: standing still, the clear cells it sees stay clear (not dim)', !keep.changed && kd[at(300, 150)] === 0 && kd[at(600, 150)] === 1);
+  // the clock cuts the pass short: no cell goes dim, cells seen now stop being dim, newly cleared count as seen now
+  const w3 = look(w2.fog, 'c', hero(1, 1, 8, 1), { work: 40 }), ws3 = F.nextSeen(ws2, [A], rv9, w3), wd3 = dim(ws3, A);
+  let newDim = 0, cleared = 0; const f2 = F.decode(w2.fog[A.id], N), f3 = w3.fog[A.id] ? F.decode(w3.fog[A.id], N) : new Array(N).fill(0);
+  for (let i = 0; i < N; i++) { if (wd3[i] && !wd2[i]) newDim++; if (f2[i] && !f3[i]) { cleared++; if (wd3[i]) newDim++; } }
+  ok('vision cut-off: the pass was cut short', !w3.done[A.id]);
+  ok('vision cut-off: no cell newly dim (where it stood stays clear too)', newDim === 0 && wd3[at(150, 150)] === 0, { newDim, cleared });
+  // too detailed to store: no dim cells on that map (never an entry no board can load)
+  const stripes = Uint8Array.from({ length: N }, (_, i) => i % 2);
+  ok('vision: dim cells too long to store leave none', !F.nextSeen({}, [A], rv, { fog: {}, now: { [A.id]: stripes }, done: { [A.id]: true } })[A.id]);
+  ok('vision: a hidden map gets no seen from a pass', !F.nextSeen({}, [Object.assign({}, A, { hidden: true })], rv, { fog: {}, now: { [A.id]: new Uint8Array(N) }, done: { [A.id]: true } })[A.id]);
+}
+
 console.log(fails ? '\n' + fails + ' FOG CHECKS FAILED' : '\nall fog checks passed');
 process.exit(fails ? 1 : 0);

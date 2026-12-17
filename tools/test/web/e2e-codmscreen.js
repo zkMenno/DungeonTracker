@@ -54,7 +54,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     // ── The co-DM's DM screen ───────────────────────────────────────────────────────────────────────────────
     await c.goto(B + '/dm.html'); await c.waitForSelector('.dmtabs', { timeout: 15000 });
     const tabs = await c.evaluate(() => [...document.querySelectorAll('[data-dmtab]')].map(x => x.dataset.dmtab + ':' + x.textContent.trim()));
-    ok('co-DM: the table opens with Overview, Combat, Rolls and Table, no Party', tabs.length === 4 && !tabs.some(x => x.startsWith('party')) && /Table$/.test(tabs[3]), tabs);
+    ok('co-DM: the table opens with Overview, Combat, Items (#766), Rolls and Table, no Party', tabs.length === 5 && !tabs.some(x => x.startsWith('party')) && /Table$/.test(tabs[4]), tabs);
     ok('…and says co-DM under the table\'s name', /co-DM/.test(await c.textContent('#dmhead')), await c.textContent('#dmhead'));
     await dmTab(c, 'settings');
     ok('…its Table tab has no join code, seats or Delete', await c.evaluate(() => !!document.querySelector('#dmco') && !document.querySelector('.dmtable code, [data-kick], #dmleave, #dmlinkon, #dmjournal')));
