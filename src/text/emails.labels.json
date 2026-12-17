@@ -172,12 +172,24 @@
       "Sign-in code email: subject",
       "{OTP} is the code; PocketBase fills it in."
     ],
-    "suOtpSubject": ["PocketBase dashboard code email (staff only, the superusers’ sign-in): subject. {OTP} is the code; plain words, it’s a security message"],
-    "suOtpTitle": ["PocketBase dashboard code email: heading"],
-    "suOtpLead": ["PocketBase dashboard code email: text above the code, from the live site"],
-    "suOtpLeadStaging": ["PocketBase dashboard code email: text above the code, from staging"],
-    "suOtpAfter": ["PocketBase dashboard code email: under the code (the code’s life is set in the superuser MFA migration: 5 minutes)"],
-    "suOtpNote": ["PocketBase dashboard code email: small print, what to do if it wasn’t you"]
+    "suOtpSubject": [
+      "PocketBase dashboard code email (staff only, the superusers’ sign-in): subject. {OTP} is the code; plain words, it’s a security message"
+    ],
+    "suOtpTitle": [
+      "PocketBase dashboard code email: heading"
+    ],
+    "suOtpLead": [
+      "PocketBase dashboard code email: text above the code, from the live site"
+    ],
+    "suOtpLeadStaging": [
+      "PocketBase dashboard code email: text above the code, from staging"
+    ],
+    "suOtpAfter": [
+      "PocketBase dashboard code email: under the code (the code’s life is set in the superuser MFA migration: 5 minutes)"
+    ],
+    "suOtpNote": [
+      "PocketBase dashboard code email: small print, what to do if it wasn’t you"
+    ]
   },
   "staff": {
     "_": [
@@ -200,16 +212,6 @@
     "title": "Text: A wrong code after your password",
     "lead": "Text: Someone just typed your staff password on…",
     "note": "Text: Wasn’t you? Your password is known to some…"
-  },
-  "staffAdded": {
-    "_": [
-      "New staff notice",
-      "Sent to every other admin when someone is added as staff. Words in {curly brackets} are filled in by the app."
-    ],
-    "subject": "Text: A new staff account on Dungeon Tracker",
-    "title": "Text: New staff account",
-    "lead": "Text: {by} added {email} as {role}.",
-    "note": "Text: Didn’t expect this? Remove the account on…"
   },
   "budget": {
     "_": [
@@ -240,5 +242,60 @@
     "where": "Label before the table or character name",
     "why": "Label before the admin’s reason",
     "note": "Small print: how to object, and not to put it back"
+  },
+  "notify": {
+    "_": [
+      "Staff notification emails",
+      "Emails to staff about what happens in Site admin and on the site, each staff member choosing which ones (Site admin, Emails). Plain wording: these are security messages. Words in {curly brackets} are filled in by the app."
+    ],
+    "subject": "Subject. {what} is the event name below.",
+    "lead": "First line. {who} is the staff member’s name.",
+    "leadNoOne": "First line when no staff member did it (new feedback, a report)",
+    "target": "The staff account it was about",
+    "detail": "Extra detail, e.g. the role change",
+    "button": "Button",
+    "note": "Small print",
+    "testLead": "Test email: first line",
+    "moreSubject": "“More events” email: subject",
+    "moreLead": "“More events” email: first line",
+    "digestSubject": "Daily summary: subject",
+    "digestTitle": "Daily summary: heading",
+    "digestLead": "Daily summary: first line",
+    "digestRow": "Daily summary: one line per event",
+    "digestNew": "Daily summary: new players",
+    "digestCodes": "Daily summary: sign-in code emails",
+    "digestStaff": "Daily summary: staff emails",
+    "badEvent": "Error: an event this staff member can’t choose",
+    "floorOn": "Error: switching a security email off",
+    "testBusy": "Error: the test email is over the hourly cap",
+    "ev": {
+      "_": [
+        "Event names",
+        "What happened, as the subject and heading of a staff email and a line of the daily summary."
+      ],
+      "staffAdd": "Event: A staff account was added",
+      "staffRole": "Event: A staff role was changed",
+      "staffRemove": "Event: A staff account was removed",
+      "staffResetApp": "Event: A staff authenticator app was reset",
+      "staffReinvite": "Event: A staff invite was sent again",
+      "recoveryNew": "Event: New recovery codes were made",
+      "locked": "Event: A staff account was locked after 10 wrong app codes",
+      "feedbackNew": "Event: New feedback arrived",
+      "report": "Event: A picture was reported",
+      "signin": "Event: A staff member signed in",
+      "inviteUsed": "Event: A staff invite was used",
+      "appOn": "Event: A staff member set up the authenticator app",
+      "logout": "Event: A player was signed out everywhere",
+      "limits": "Event: A player’s code limits were cleared",
+      "storage": "Event: A player’s storage limit was changed",
+      "removePassword": "Event: A player’s password was removed",
+      "email": "Event: A player’s email was moved",
+      "unshare": "Event: A character was unshared",
+      "feedbackEdit": "Event: A feedback note was changed",
+      "feedback": "Event: A feedback note was deleted",
+      "removeUpload": "Event: A reported picture was removed",
+      "art": "Event: The art library was changed",
+      "test": "Event: Test email"
+    }
   }
 }

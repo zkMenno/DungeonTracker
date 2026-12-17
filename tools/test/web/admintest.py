@@ -5,6 +5,8 @@
 import os, re, time, urllib.request, urllib.error, urllib.parse, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, _su, user, check, all_ok   # the shared test helpers (#534)
 SINK = os.environ.get('MAILSINK', '/tmp/mailsink.txt')
+try: START = len(open(SINK, encoding='utf8', errors='replace').read())   # invite() and otpcode() read only this run's mails:
+except FileNotFoundError: START = 0                                         # they take the newest match, and the sink keeps earlier runs' mails
 SU = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})[1]['token']
 mp = int(os.environ.get('MAILSINK_PORT', '2525'))
 req('PATCH','/api/settings',{'meta':{'senderName':'Dungeon Tracker','senderAddress':'sheets@example.test'},'smtp':{'enabled':True,'host':'127.0.0.1','port':mp}},SU)
@@ -28,10 +30,11 @@ def acode(addr, old=None):
 # the newest invite link mailed to addr → (id, token)
 def invite(addr):
     for _ in range(25):
-        try: t = open(SINK, encoding='utf8', errors='replace').read()
+        try: t = open(SINK, encoding='utf8', errors='replace').read()[START:]
         except FileNotFoundError: t = ''
         parts = [p for p in t.split('=== TO ') if p.startswith(addr)]
-        m = parts and re.search(r'#invite=([a-z0-9]{15})\.([A-Za-z0-9]{40})', parts[-1].replace('=\n','').replace('=3D','='))
+        ms = [re.search(r'#invite=([a-z0-9]{15})\.([A-Za-z0-9]{40})', p.replace('=\n','').replace('=3D','=')) for p in parts]
+        m = ([x for x in ms if x] or [None])[-1]   # the newest invite mail: queued staff mails (#160) may come after it
         if m: return m.group(1), m.group(2)
         time.sleep(0.2)
     return None, None
@@ -99,11 +102,21 @@ s,_ = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'recov
 for _i in range(4): req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app','code':'000000'})
 s,_ = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'recovery','code':RC[1]}); check('five wrong second steps end the ticket', s==400)
 warns = lambda: len([p for p in open(SINK, encoding='utf8', errors='replace').read().split('=== TO ') if p.startswith('owner@example.test') and 'staff password' in p])
+# the warning is queued (#160, notify_utils.js) and goes at the next flush of the staff mail queue: run it now and
+# wait for it (the sink may hold earlier runs' mails; if the minute's own flush sent it already, the wait ends at 10 s)
+flush = lambda: req('POST','/api/crons/staff-notify-flush',{},SU)
+wb = warns(); flush()
+for _i in range(50):
+    if warns() > wb: break
+    time.sleep(0.2)
 w0 = warns()
 for _i in range(2):
     s,t = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'})
     for _j in range(4): req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app','code':'000000'})
-time.sleep(0.5)
+flush()
+for _i in range(15):   # the flush runs in the background: watch 3 s for a second warning (a duplicate shows up well inside that)
+    if warns() > w0: break
+    time.sleep(0.2)
 check('a wrong code after a right password emails the staff member (the first one in an hour only)', w0 >= 1 and warns() == w0)
 s,t = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'})
 s,e = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app','code':totp(SEC, int(time.time()//30)+1)})
@@ -280,10 +293,11 @@ s,_ = req('POST','/api/admin/logout',tok=TO); s,_ = req('GET','/api/admin/me',to
 # ── Sign-in codes: 10 minutes, three tries, one use (users.otp + the routerUse guard in account.pb.js) ──
 def otpcode(addr, old=None):
     for _ in range(25):
-        try: t = open(SINK, encoding='utf8', errors='replace').read()
+        try: t = open(SINK, encoding='utf8', errors='replace').read()[START:]
         except FileNotFoundError: t = ''
         parts = [p for p in t.split('=== TO ') if p.startswith(addr)]
-        m = parts and re.search(r'Subject: (\d{6}) is your', parts[-1])
+        ms = [re.search(r'Subject: (\d{6}) is your', p) for p in parts]
+        m = ([x for x in ms if x] or [None])[-1]   # the newest code mail, not a queued staff mail (#160)
         if m and m.group(1) != old: return m.group(1)
         time.sleep(0.2)
     return None
