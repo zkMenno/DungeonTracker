@@ -604,3 +604,12 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 .bcpic img{width:100%;height:100%;object-fit:cover}
 .bcpic.big{width:min(320px,60vw,calc(100dvh - 260px));font-size:4rem;border-radius:12px}
 .bcbtns{gap:8px}
+
+/* the line-up loupe (#939 G1, web/board.js loupe): a round 3× view under the finger, never takes taps, no motion */
+#bloupe{position:fixed;z-index:60;width:120px;height:120px;border-radius:50%;overflow:hidden;pointer-events:none;background:var(--bg,#1b2433);border:2px solid var(--brass);box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#bloupe[hidden]{display:none}
+#bloupe .blin{position:absolute;left:0;top:0;transform-origin:0 0}
+#bloupe .blin img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none}
+#bloupe .blin img[hidden]{display:none}
+#bloupe .blin i{position:absolute;opacity:.85}
+#bloupe::after{content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-5px 0 0 -5px;border:1.5px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #000}

@@ -1819,10 +1819,11 @@
       panAbort();
       const [a, b] = [...ptrs.values()];
       pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: st.view.z, w: toWorld((a.x + b.x) / 2, (a.y + b.y) / 2) };
-      pan = null; return;
+      pan = null; loupeOff(); return;
     }
     if (ptrs.size > 2) return;
-    if (st.mode === 'corners') { cornerTap(e); return; }
+    if (st.mode === 'corners') { if (e.pointerType !== 'touch') { cornerTap(e); return; }   // a finger: the loupe while pressed, the corner on release (#939 G1)
+      pan = { kind: 'corner', pid: e.pointerId }; capture(stage(), e.pointerId); loupe(e.clientX, e.clientY); return; }
     // the Fog panel (#338): one finger or the left button paints, on tokens too
     if (st.mode === 'fog' && st.isDm && st.live && !fogPan && visibleMaps().length) { fogBegin(e); capture(stage(), e.pointerId); return; }
     // "Reveal here" / "Hide again" (#866): this drag draws its one rectangle (on a token too: nothing moves)
@@ -1869,7 +1870,8 @@
     }
     if (st.mode === 'maps' && st.lineup && e.target.closest('.bmhandle')) {   // Line up's size handle (#690)
       const m = st.maps.find(x => x.id === st.lineup); if (!m) return;
-      pan = { kind: 'mapSize', id: m.id, sx: e.clientX, sy: e.clientY, s0: m.scale }; capture(stage(), e.pointerId); return;
+      pan = { kind: 'mapSize', id: m.id, sx: e.clientX, sy: e.clientY, s0: m.scale, touch: e.pointerType === 'touch' }; capture(stage(), e.pointerId);
+      if (pan.touch) loupeCorner(m, e); return;
     }
     if (st.mode === 'maps' && mapEl) {
       const m = st.maps.find(x => x.id === mapEl.dataset.id); if (!m) return;
@@ -1939,7 +1941,9 @@
     if (pan.kind === 'view') { if (!pan.moved && Math.hypot(dx, dy) > 3) { pan.moved = true; clearTimeout(pan.hold); if (st.follow) setFollow(false); if (pan.lock) lockHint(); } st.view.x = pan.vx + dx; st.view.y = pan.vy + dy; applyView(); }
     else if (pan.kind === 'map') { const m = st.maps.find(x => x.id === pan.id), o = wd(dx, dy); if (m) { m.x = Math.round(pan.mx + o.x); m.y = Math.round(pan.my + o.y); drawMaps(); drawGrid(); } }
     else if (pan.kind === 'mapSize') { const m = st.maps.find(x => x.id === pan.id), o = wd(dx, dy);   // the corner follows the finger along the wider side
-      if (m) { const by = m.w >= m.h ? (m.w * pan.s0 + o.x) / m.w : (m.h * pan.s0 + o.y) / m.h; m.scale = Math.round(Math.min(20, Math.max(0.05, by)) * 10000) / 10000; drawMaps(); drawGrid(); } }
+      if (m) { const by = m.w >= m.h ? (m.w * pan.s0 + o.x) / m.w : (m.h * pan.s0 + o.y) / m.h; m.scale = Math.round(Math.min(20, Math.max(0.05, by)) * 10000) / 10000; drawMaps(); drawGrid();
+        if (pan.touch) loupeCorner(m, e); } }
+    else if (pan.kind === 'corner') loupe(e.clientX, e.clientY);
     else if (pan.kind === 'grid') {
       const g = st.gridDraft, sq = g.sq, md = (v) => ((Math.round(v) % sq) + sq) % sq;
       const o = wd(dx, dy); g.ox = md(pan.ox + o.x); g.oy = md(pan.oy + o.y); drawGrid(); drawTokens(); paintPanel();
@@ -1971,7 +1975,8 @@
       tryMove(t, to.x, to.y, d.from); return;
     }
     if (!pan) return;
-    const was = pan; pan = null; clearTimeout(was.hold);
+    const was = pan; pan = null; clearTimeout(was.hold); loupeOff();
+    if (was.kind === 'corner') { if (e.type === 'pointerup') cornerTap(e); return; }
     if (was.kind === 'fog') { fogEnd(was, e.type === 'pointerup'); return; }
     if (was.kind === 'box') { boxShow(null); if (was.moved && e.type === 'pointerup') { if (!boxPick({ x: was.sx, y: was.sy }, { x: e.clientX, y: e.clientY })) toast('{{plain:board.tokens.boxNone}}'); } else if (!was.moved) selClear(); return; }
     if (was.kind === 'size') { const t = st.board && st.board.tokens.find(x => x.id === was.id);
@@ -2554,6 +2559,37 @@
       + (window.qrcode && code ? '<div class="bjqr" aria-hidden="true">' + qrSvg(url + '?code=' + encodeURIComponent(code), 6) + '</div>' : '')
       + '<p class="small">{{server.join.scan}}</p>'
       + '<p class="small">' + esc('{{plain:server.join.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><p class="bjcode"><code>' + esc(code) + '</code></p>';
+  }
+  // The line-up loupe (#939 G1; spec: project doc claude/vtt-gaps-spec.md): while a finger lines a map up (the size
+  // handle, or a corner tap held down), a round 3× view of the spot under it, with the board grid drawn over the map's
+  // large picture (a far map shows its small one on the board, #692). Above-left of the finger, flipped to stay on
+  // screen; the mouse never gets one (the pointer doesn't hide the spot). No motion: it follows the finger 1:1.
+  const LOUPE = 120, LOUPE_Z = 3;
+  function loupeOff() { const el = $('#bloupe'); if (el) el.hidden = true; }
+  function loupeCorner(m, e) {   // the handle's corner, the map's bottom right, not the finger's middle
+    const c = toScreen(m.x + m.w * m.scale, m.y + m.h * m.scale); loupe(c.x, c.y, m, e.clientX, e.clientY); }
+  function loupe(sx, sy, map, fx, fy) {
+    let el = $('#bloupe');
+    if (!el) { el = document.createElement('div'); el.id = 'bloupe'; el.setAttribute('aria-hidden', 'true');
+      el.innerHTML = '<div class="blin"><img alt="" draggable="false"><i></i></div>'; document.body.appendChild(el); }
+    const w = toWorld(sx, sy), m = map || st.maps.find(x => x.id === st.lineup) || visibleMaps().slice().sort((a, b) => b.order - a.order)
+      .find(x => w.x >= x.x && w.y >= x.y && w.x <= x.x + x.w * x.scale && w.y <= x.y + x.h * x.scale);
+    const z = st.view.z * LOUPE_Z, g = G(), sq = g.sq, R = LOUPE / z, inner = el.firstChild, img = inner.firstChild, grid = inner.lastChild;
+    inner.style.transform = 'translate(' + LOUPE / 2 + 'px,' + LOUPE / 2 + 'px) rotate(' + ((st.view.r || 0) * 90) + 'deg) scale(' + z + ') translate(' + (-w.x) + 'px,' + (-w.y) + 'px)';
+    if (m && m.file && st.fileToken) {
+      const src = pb.files.getURL({ id: m.id, collectionId: m.collectionId, collectionName: 'board_maps' }, m.file, { token: st.fileToken });
+      if (img.dataset.src !== src) { img.src = src; img.dataset.src = src; }
+      img.hidden = false; img.style.transform = 'translate(' + m.x + 'px,' + m.y + 'px)'; img.style.width = (m.w * m.scale) + 'px'; img.style.height = (m.h * m.scale) + 'px';
+    } else img.hidden = true;
+    const gx = g.ox + Math.floor((w.x - R - g.ox) / sq) * sq, gy = g.oy + Math.floor((w.y - R - g.oy) / sq) * sq, lw = 1.5 / z;
+    Object.assign(grid.style, { left: gx + 'px', top: gy + 'px', width: (2 * R + 2 * sq) + 'px', height: (2 * R + 2 * sq) + 'px', backgroundSize: sq + 'px ' + sq + 'px',
+      backgroundImage: 'linear-gradient(to right,var(--brass) ' + lw + 'px,transparent ' + lw + 'px),linear-gradient(to bottom,var(--brass) ' + lw + 'px,transparent ' + lw + 'px)' });
+    // placed above-left of the finger, flipped right or down near an edge, always inside the screen
+    const ax = fx == null ? sx : fx, ay = fy == null ? sy : fy, gap = 36, W = innerWidth, H = innerHeight;
+    let x = ax - gap - LOUPE, y = ay - gap - LOUPE;
+    if (x < 4) x = ax + gap; if (y < 4) y = ay + gap;
+    x = Math.max(4, Math.min(W - LOUPE - 4, x)); y = Math.max(4, Math.min(H - LOUPE - 4, y));
+    el.style.left = x + 'px'; el.style.top = y + 'px'; el.hidden = false;
   }
   function cornerTap(e) {
     const w = toWorld(e.clientX, e.clientY); st.corners.push(w);

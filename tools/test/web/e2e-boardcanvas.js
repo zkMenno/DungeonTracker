@@ -124,6 +124,31 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
   await watch.tool(db, '#bmapsbtn'); await db.waitForSelector('#bpanel:not([hidden])');
   await db.click('[data-act="mapsel"][data-id="' + mapB + '"]'); await db.click('[data-act="lineup"][data-id="' + mapB + '"]');
   await db.setViewportSize({ width: 390, height: 844 }); await db.waitForTimeout(300);
+  // #939 G1 (claude/vtt-gaps-spec.md): the loupe. A finger on the size handle and a corner held down show a 3× view
+  // from the map's large picture, inside the screen; the mouse drags above never made one
+  ok('G1. the mouse drag and taps above showed no loupe', !(await db.$('#bloupe:not([hidden])')));
+  const touch = (type, x, y, onStage) => db.evaluate(([type, x, y, onStage]) => { const t = type === 'pointerdown' && !onStage ? document.elementFromPoint(x, y) : document.querySelector('#bstage');
+    (t || document.body).dispatchEvent(new PointerEvent(type, { pointerType: 'touch', pointerId: 77, isPrimary: true, clientX: x, clientY: y, bubbles: true, buttons: type === 'pointerup' ? 0 : 1 })); }, [type, x, y, !!onStage]);
+  const loupeAt = () => db.evaluate(() => { const e = document.querySelector('#bloupe'); if (!e || e.hidden) return null; const r = e.getBoundingClientRect(), i = e.querySelector('img');
+    return { l: r.left, t: r.top, r: r.right, b: r.bottom, nw: i.naturalWidth, src: !!i.getAttribute('src') }; });
+  { const L2 = await geo(db, mapB); await db.evaluate(([x, y]) => BOARD.view.set({ cx: x, cy: y, sx: 300, sy: 250, z: 1 }), [L2.x + L2.w, L2.y + L2.h]);   // above the Maps sheet
+    const h = await db.evaluate(() => { const r = document.querySelector('#bmaps .bmhandle').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await touch('pointerdown', h.x, h.y); await touch('pointermove', h.x + 4, h.y + 2);
+    await db.waitForFunction(() => { const i = document.querySelector('#bloupe img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 8000 }).catch(() => {});
+    const on = await loupeAt(); await db.screenshot({ path: path.join(OUT, 'boardcanvas-loupe-390.png') });
+    await touch('pointerup', h.x + 4, h.y + 2);
+    ok('G1. a finger on the size handle: the loupe shows the large picture, inside the 390 px screen', !!on && on.nw === W && on.l >= 0 && on.t >= 0 && on.r <= 390 && on.b <= 844, on);
+    ok('G1. …and goes on release', !(await loupeAt()));
+    await db.click('[data-act="mapcorners"]');
+    for (const [x, y] of [[8, 70], [382, 70], [8, 836], [382, 836]]) {   // each screen corner: the loupe flips to stay inside
+      await touch('pointerdown', x, y, true); const c = await loupeAt(); await touch('pointerup', x, y, true);
+      ok('G1. a corner held at (' + x + ', ' + y + '): the loupe inside the screen, the corner counted on release', !!c && c.l >= 0 && c.t >= 0 && c.r <= 390 && c.b <= 844
+        && /Corners tapped: 1 of 2/.test(await db.textContent('#bpanel')), c);
+      await db.click('[data-act="mapcornersoff"]'); await db.click('[data-act="mapcorners"]');   // the two-corner taps again: one corner each time
+    }
+    ok('G1. …and the loupe is gone after the last one', !(await loupeAt()));
+    await db.click('[data-act="mapcornersoff"]');
+  }
   await db.screenshot({ path: path.join(OUT, 'boardcanvas-lineup-390.png') });
   await db.emulateMedia({ colorScheme: 'dark' }); await db.waitForTimeout(150);
   await db.screenshot({ path: path.join(OUT, 'boardcanvas-lineup-390-dark.png') });
