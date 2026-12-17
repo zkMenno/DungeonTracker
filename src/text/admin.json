@@ -452,5 +452,40 @@
     "yes": "Yes, remove it",
     "gone": "This picture is gone already.",
     "changed": "That picture was replaced after the report. Nothing was removed."
+  },
+  "notify": {
+    "tab": "Emails",
+    "title": "Emails",
+    "intro": "Choose which events reach your inbox. Instant sends an email when it happens, at most 10 an hour. The daily digest sends one summary each morning and skips quiet days. Apart from security emails, you never get one about your own actions.",
+    "choose": "Your choices",
+    "off": "Off",
+    "now": "Instant",
+    "day": "Daily digest",
+    "floorHead": "Security emails",
+    "alwaysOn": "Always on",
+    "floorWhy": "These protect the staff accounts, so they can’t be switched off.",
+    "saved": "Saved.",
+    "test": "Send me a test email",
+    "testSent": "Test email sent. It can take a minute to arrive.",
+    "testMany": "Too many emails to you this hour. Try again later.",
+    "ev": {
+      "staffAdd": "A staff member is added",
+      "staffRole": "A staff member’s role changes",
+      "staffRemove": "A staff member is removed",
+      "staffResetApp": "A staff member’s authenticator app is reset",
+      "staffReinvite": "A staff member gets a new invite link",
+      "recoveryNew": "New recovery codes are made",
+      "locked": "A staff account is locked after wrong codes",
+      "mailBudget": "The daily email budget reaches 80 %",
+      "wrongCode": "A wrong sign-in code on your account",
+      "feedbackNew": "New feedback arrives",
+      "report": "A picture is reported",
+      "appOn": "A staff member turns on the authenticator app",
+      "inviteUsed": "A staff member accepts an invite",
+      "signin": "A staff member signs in",
+      "feedbackEdit": "Staff change a feedback note",
+      "feedback": "Staff delete a feedback note",
+      "removeUpload": "An admin removes a reported picture"
+    }
   }
 }

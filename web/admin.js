@@ -7,6 +7,7 @@
 // codes shown once) → the panel: Players (find a player, help one who can't get in), numbers, the feedback workbench (statuses, staff notes, screenshots; #188), the 📖 Guide (map mode for staff, #309),
 // and for admins also Staff (add helpers, roles), the admin log, recording links, tool links and 🎨 Art (the art library, #279). Moderators see
 // Players (without the admin-only actions), the numbers, the inbox and the Guide; the server checks every action again.
+// Both roles get ✉️ Emails: which events email them (#160, loadNotify).
 // No inline scripts or handlers (CSP): everything is bound here. Styles: web/admin.css. QR codes: web/qrcode.js.
 (() => {
   const KEY = 'dt-staff';
@@ -152,6 +153,7 @@
         + '<div class="htab" data-tab="feedback"><section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🐞</span>{{admin.panel.feedback}}</h2>' + fbBar() + '<div id="admfb"><p class="muted">{{admin.panel.loading}}</p></div></section></div>'
         + '<div class="htab" data-tab="players">' + playersCard() + copiesCard() + '</div>'
         + '<div class="htab" data-tab="guide">' + guideCard() + '</div><div class="htab" data-tab="previews">' + (window.DTPreviews ? window.DTPreviews.html() : '') + '</div>'
+        + '<div class="htab" data-tab="emails">' + notifyCard() + '</div>'
         + (ADMIN ? '<div class="htab" data-tab="staff">' + staffCard() + logCard() + '</div><div class="htab" data-tab="tools">' + linksCard() + recordCard() + '</div><div class="htab" data-tab="art">' + artCard() + '</div>' : '');
       bindTabs(); bindPlayers(); bindFeedback(); loadFeedback(); if (ADMIN) { bindStaff(); bindLog(); }
       el.querySelector('#admout').onclick = async () => { try { await api('/api/admin/logout', { method: 'POST' }); } catch (_) {} keep(null); paintLogin('', '{{plain:admin.signin.signedOutNow}}'); };
@@ -177,13 +179,14 @@
     // Overview (numbers, charts), Players, Feedback, Guide, and for admins Staff (staff, log) · Tools (links, recording). The chosen
     // one is kept for this browser tab (sessionStorage, like the sign-in). A proper tab widget, as on the home page:
     // each tab names its panel, only the chosen one is in the Tab order, ← → Home End move between them.
-    const TABS = () => [['overview', '📊', '{{admin.panel.overview}}'], ['players', '👥', '{{admin.players.players}}'], ['feedback', '🐞', '{{admin.panel.feedback}}'], ['guide', '📖', '{{admin.guide.tab}}'], ['previews', '🔗', '{{admin.previews.tab}}']]
+    const TABS = () => [['overview', '📊', '{{admin.panel.overview}}'], ['players', '👥', '{{admin.players.players}}'], ['feedback', '🐞', '{{admin.panel.feedback}}'], ['guide', '📖', '{{admin.guide.tab}}'], ['previews', '🔗', '{{admin.previews.tab}}'], ['emails', '✉️', '{{admin.notify.tab}}']]
       .concat(ADMIN ? [['staff', '🛡️', '{{admin.staff.staff}}'], ['tools', '🧰', '{{admin.panel.tools}}'], ['art', '🎨', '{{admin.art.tab}}']] : []);
     function bindTabs(){
       const show = k => { el.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; t.id = 'atab-' + t.dataset.tab; t.setAttribute('role', 'tabpanel'); t.setAttribute('aria-labelledby', 'abtn-' + t.dataset.tab); });
         el.querySelectorAll('[data-admtab]').forEach(b => { const on = b.dataset.admtab === k; b.id = 'abtn-' + b.dataset.admtab; b.setAttribute('aria-controls', 'atab-' + b.dataset.admtab); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
         try { sessionStorage.setItem('dt-admin-tab', k); } catch (_) {}
-        if (k === 'art' && ADMIN && !ART.mons) loadArt();   // the art library loads when its tab is first opened (210 KB of prompts)
+        if (k === 'art' && ADMIN && !ART.mons) loadArt();
+        if (k === 'emails' && !el.querySelector('#admnotify .admnr')) loadNotify();   // ✉️ Emails: loaded when first opened   // the art library loads when its tab is first opened (210 KB of prompts)
         if (k === 'previews' && window.DTPreviews && !el.querySelector('.admprevgrid')) window.DTPreviews.load({ api, token: () => (saved() || {}).token, esc, root: el }); };   // 🔗 Link previews (web/admin-previews.js, #546)
       el.querySelectorAll('[data-admtab]').forEach(b => b.onclick = () => show(b.dataset.admtab));
       el.querySelector('.admtabs').addEventListener('keydown', e => {
@@ -633,6 +636,44 @@
         try { await api('/api/admin/staff', { method: 'POST', body: { email: f.email.value, name: f.name.value, role: f.role.value, code: f.code.value } }); f.reset(); setRole('moderator'); await draw(); ok('{{plain:admin.staff.inviteSent}}'); }
         catch (e) { fail(sec, e); } busy(f, false); };
       draw();
+    }
+
+    // ── ✉️ Emails (#160): which events email me, for both roles ─────────────────────────────────────────────────
+    // GET /api/admin/notify → {ev: {event: off|now|day}, allowed: [events this role may set, in display order], floor:
+    // [events that are always on]}. Each allowed row: Off, Instant, Daily digest, saved at once (POST {ev: {event:
+    // choice}}; an error puts the row back). Floor rows say "Always on", with one line why. "Send me a test email":
+    // POST /api/admin/notify/test (429 past the hourly cap). Only your own settings; the server checks every event
+    // again (server/pb_hooks/notify.pb.js). Event names come from src/text/admin.json; an unknown one shows its key.
+    const EVN = { 'staff-add': '{{admin.notify.ev.staffAdd}}', 'staff-role': '{{admin.notify.ev.staffRole}}', 'staff-remove': '{{admin.notify.ev.staffRemove}}',
+      'staff-reset-app': '{{admin.notify.ev.staffResetApp}}', 'staff-reinvite': '{{admin.notify.ev.staffReinvite}}', 'recovery-new': '{{admin.notify.ev.recoveryNew}}',
+      locked: '{{admin.notify.ev.locked}}', 'mail-budget': '{{admin.notify.ev.mailBudget}}', 'wrong-code': '{{admin.notify.ev.wrongCode}}',
+      'feedback-new': '{{admin.notify.ev.feedbackNew}}', report: '{{admin.notify.ev.report}}', 'app-on': '{{admin.notify.ev.appOn}}',
+      'invite-used': '{{admin.notify.ev.inviteUsed}}', signin: '{{admin.notify.ev.signin}}', 'feedback-edit': '{{admin.notify.ev.feedbackEdit}}',
+      feedback: '{{admin.notify.ev.feedback}}', 'remove-upload': '{{admin.notify.ev.removeUpload}}' };
+    const NCH = [['off', '{{admin.notify.off}}'], ['now', '{{admin.notify.now}}'], ['day', '{{admin.notify.day}}']];
+    const notifyCard = () => card('✉️', '{{admin.notify.title}}', '<p class="small muted">{{admin.notify.intro}}</p><div id="admnotify"><p class="muted">{{admin.panel.loading}}</p></div>'
+      + errP + '<p class="small admok" role="status"></p><div class="row admntest"><button class="btn primary" type="button" id="admntest">{{admin.notify.test}}</button></div>', 'admnotifycard');
+    async function loadNotify(){
+      const sec = el.querySelector('.admnotifycard'), box = sec.querySelector('#admnotify'), okP = sec.querySelector('.admok');
+      const say = (m, bad) => { okP.textContent = bad ? '' : m; sec.querySelector('.admerr').textContent = bad ? m : ''; };
+      const name = k => EVN[k] || esc(k);
+      const draw = d => { const floor = d.floor || [], mine = (d.allowed || []).filter(k => !floor.includes(k));
+        box.innerHTML = (mine.length ? '<h3 class="sr-only">{{admin.notify.choose}}</h3><ul class="admnl">' + mine.map((k, i) => '<li class="admnr" data-ev="' + esc(k) + '"><span class="admnn" id="admnn-' + i + '">' + name(k) + '</span>'
+            + '<div class="pwseg admnseg" role="group" aria-labelledby="admnn-' + i + '">' + NCH.map(([v, t]) => '<button type="button" data-nv="' + v + '" aria-pressed="' + ((d.ev || {})[k] === v || (!(d.ev || {})[k] && v === 'off')) + '">' + t + '</button>').join('') + '</div></li>').join('') + '</ul>' : '')
+          + (floor.length ? '<h3 class="admnfh">{{admin.notify.floorHead}}</h3><ul class="admnl">' + floor.map(k => '<li class="admnr admnfloor" data-ev="' + esc(k) + '"><span class="admnn">' + name(k) + '</span><span class="chip">🔒 {{admin.notify.alwaysOn}}</span></li>').join('')
+            + '</ul><p class="small muted admnwhy">{{admin.notify.floorWhy}}</p>' : '');
+        box.querySelectorAll('.admnseg').forEach(g => g.querySelectorAll('[data-nv]').forEach(b => b.onclick = async () => {
+          if (b.getAttribute('aria-pressed') === 'true') return;
+          const was = g.querySelector('[aria-pressed="true"]'), pick = on => g.querySelectorAll('[data-nv]').forEach(x => x.setAttribute('aria-pressed', String(x === on)));
+          pick(b); say('');
+          try { await api('/api/admin/notify', { method: 'POST', body: { ev: { [g.closest('[data-ev]').dataset.ev]: b.dataset.nv } } }); say('{{plain:admin.notify.saved}}'); }
+          catch (e) { pick(was); say((e && e.message) || '{{plain:admin.players.thatDidnTWork}}', true); } })); };
+      try { draw(await api('/api/admin/notify')); } catch (e) { box.innerHTML = ''; say((e && e.message) || '{{plain:admin.players.thatDidnTWork}}', true); }
+      const t = sec.querySelector('#admntest');
+      t.onclick = async () => { t.disabled = true; say('');
+        try { await api('/api/admin/notify/test', { method: 'POST' }); say('{{plain:admin.notify.testSent}}'); }
+        catch (e) { say(e && e.status === 429 ? '{{plain:admin.notify.testMany}}' : (e && e.message) || '{{plain:admin.players.thatDidnTWork}}', true); }
+        t.disabled = false; };
     }
 
     // ── 🎨 Art (#279, admins only) ─────────────────────────────────────────────────────────────────────────────
