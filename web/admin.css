@@ -299,3 +299,17 @@
 .admcropz{display:flex!important;align-items:center;gap:10px}
 .admcropz input{flex:1;min-height:44px}
 .admcropsoft{color:var(--hp);margin:0}
+/* ✉️ Emails (#160): a row per event, its name and Off / Instant / Daily digest (.pwseg, web/home.css); the security
+   rows show "Always on". Name and choices side by side on a laptop, stacked on a phone. */
+.admnl{list-style:none;margin:0;padding:0}
+.admnr{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.admnl .admnr:first-child{border-top:0}
+.admnn{flex:1 1 14rem;min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
+.admnseg{flex:0 1 25rem;min-width:0;margin:0}
+.admnseg button{padding:8px 10px;font-size:.95rem}
+.admnfloor .chip{flex:none;white-space:nowrap}
+.admnfh{font-size:1rem;margin:16px 0 4px}
+.admnwhy{margin:4px 0 0;text-wrap:pretty}
+.admntest{justify-content:flex-end;margin-top:12px}
+.admnotifycard .admerr:empty,.admnotifycard .admok:empty{min-height:0;margin:0}   /* no blank lines above the button until there's something to say */
+@media (max-width:520px){ .admnseg{flex-basis:100%} }
