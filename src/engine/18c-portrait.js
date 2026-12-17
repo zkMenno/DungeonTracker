@@ -30,15 +30,17 @@ function portraitRow(open, chev){
     + '<p class="small muted sndnote">{{menu.portrait.note}}</p></div>';
 }
 // The uploader zone (#294), made once on first open (web/uploader.js is fetched then) and moved into each repaint, so
-// a picture on its way keeps its busy state and message. Profile 'campaign' (at most 1600 px, the whole picture):
-// the whole picture (up to 1600 px), so the framing step can choose any part of it.
+// a picture on its way keeps its busy state and message. Profile 'campaign' (the whole picture, up to 1600 px), so
+// the framing step can choose any part of it. No pb: portraits don't count toward storage (#294 D2), so a refusal never
+// reads as "storage full".
 function picZone(){
   const at = document.querySelector('#menubox [data-piczone]'); if (!at) return;
   if (PIC.zone) { at.appendChild(PIC.zone); return; }
-  if (PIC.load) return;   // (on its way, or it failed: offline or blocked; the next page load tries again)
+  if (PIC.load) return;   // (on its way, or it failed: back online, the next paint tries again)
   PIC.load = (window.Uploader ? Promise.resolve() : window.loadScript(window.withV('/uploader.js'))).then(() => {
-    PIC.zone = window.Uploader.zone({ profile: 'campaign', pb: window.SHEET.pb, send: picSend, done: picDone });
-  }, () => { PIC.msg = '{{plain:menu.portrait.failed}}'; }).then(() => { if (menuOpen && menuView === 'portrait') paintMenu(); });
+    PIC.zone = window.Uploader.zone({ profile: 'campaign', send: picSend, done: picDone });
+  }, () => { PIC.msg = '{{plain:menu.portrait.failed}}';
+    addEventListener('online', () => { PIC.load = null; PIC.msg = ''; if (menuOpen && menuView === 'portrait') paintMenu(); }, { once: true }); }).then(() => { if (menuOpen && menuView === 'portrait') paintMenu(); });
 }
 // Reload once the tracker is saved (as §20 "reload" does), so the new picture shows everywhere.
 function picReload(){

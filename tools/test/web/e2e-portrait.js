@@ -45,6 +45,14 @@ const PHOTO = path.join(__dirname, '..', 'fixtures', 'portrait-photo.jpg');
   const crest = () => p.evaluate(() => { const i = document.querySelector('.top .crestpic'); return i ? { src: i.getAttribute('src'), w: i.naturalWidth, done: i.complete } : null; });
   await p.waitForFunction(() => { const i = document.querySelector('.top .crestpic'); return i && i.complete && i.naturalWidth > 0; });   // (the D&D Beyond picture, loaded)
   const before = await crest();
+  // #294 review nit: uploader.js failing once (offline) doesn't leave the Portrait row dead: back online, it loads
+  // (the load is made to fail in the page: the service worker can serve the file past a route block)
+  await p.evaluate(() => { window.__ls = window.loadScript; window.loadScript = () => Promise.reject(new Error('offline')); menuOpen = true; menuView = 'portrait'; paintMenu(); });
+  await p.waitForFunction(() => /connection/i.test(document.querySelector('#menubox .picpick')?.textContent || ''));
+  const dead = await p.evaluate(() => !document.querySelector('#menubox .upzone'));
+  await p.evaluate(() => { window.loadScript = window.__ls; dispatchEvent(new Event('online')); });
+  await p.waitForSelector('#menubox .picpick .upzone');
+  ok('uploader.js failing once (offline): the failed line and no zone, then back online the upload zone comes', dead);
   await menu();
   const R0 = await p.evaluate(() => ({ sub: document.querySelector('#menubox [data-v=portrait] .dst span').textContent, btns: [...document.querySelectorAll('#menubox .picslot .btn')].map(x => x.textContent),
     storage: /Storage:/.test(document.querySelector('#menubox .picpick').textContent) }));
