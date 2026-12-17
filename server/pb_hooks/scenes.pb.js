@@ -121,18 +121,7 @@ routerAdd("POST", "/api/board/sticker", (e) => {
     const id = String(b.id || "");
     let r; try { r = $app.findRecordById("board_stickers", id); } catch (_) { r = null; }
     if (!r || r.getString("dm") !== me) throw new BadRequestError("{{plain:server.board.stickerGone}}");
-    $app.runInTransaction(tx => {
-      // off every board of a table this DM runs, then the picture goes
-      for (const T of tx.findRecordsByFilter("tables", "dm = {:d}", "", 0, 0, { d: me })) {
-        const rec = B.boardOf(tx, T.id, false); if (!rec) continue;
-        const had = B.J(rec, "stickers") || [], left = S.cleanStickers(had).filter(s => s.s !== "u:" + id);
-        if (left.length !== S.cleanStickers(had).length) { rec.set("stickers", left); rec.set("v", rec.getInt("v") + 1); tx.save(rec); }
-        // and from those under fog, kept for the DM (#352)
-        const fr = B.fightRec(tx, T.id), g = B.fogOf(fr), keep = g.s.filter(s => s.s !== "u:" + id);
-        if (fr && keep.length !== g.s.length) { fr.set("fogged", Object.assign({}, g, { s: keep })); tx.save(fr); }
-      }
-      tx.delete(tx.findRecordById("board_stickers", id));
-    });
+    $app.runInTransaction(tx => S.forgetSticker(tx, me, id));   // off every board of a table this DM runs, then the picture goes
     return e.json(200, ownList());
   }
   if (op !== "put" && op !== "del") throw new BadRequestError("board: bad sticker op");

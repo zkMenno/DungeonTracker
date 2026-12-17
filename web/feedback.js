@@ -7,7 +7,12 @@
 // made smaller here first (at most 2,000 px on its longest side, a JPEG), and the note then goes to
 // POST /api/feedback/shots (server/feedback_shots.go), which shrinks and re-draws them again with no metadata.
 // Thumbnails are data: addresses (the CSP allows data: images, not blob:).
-// Defines window.openFeedback(kind), openDonate() and openInstall() (any [data-install] button); the engine's ☰ menu (src/engine/18 + 20) calls it too. Reads the PocketBase
+// Reporting a picture (#934, Menno 17 Dec: "reuse 🐞 Feedback"): openFeedback('report', {ref, label}) from a 🚩 Report
+// entry (the board's menu, the handout viewer, the sheet's ☰ menu, a campaign card) opens the same dialog without the
+// kind picker, with "Reporting: <label>" over the text box. The note goes as kind `report` with page `report:<ref>`
+// (always: the details tick isn't shown); the server's feedback hook (server/pb_hooks/feedback.pb.js) adds the file's
+// name and works out the picture and its owner for staff. The label only helps staff read the note.
+// Defines window.openFeedback(kind, report), openDonate() and openInstall() (any [data-install] button); the engine's ☰ menu (src/engine/18 + 20) calls it too. Reads the PocketBase
 // sign-in from localStorage, so it needs no PocketBase SDK and works on the sheet pages as well.
 // No inline scripts or handlers (CSP); styles live in /feedback.css, added the first time the dialog opens.
 (function () {
@@ -22,27 +27,33 @@
   // adds the dialog's stylesheet once, at its content-hash address
   const css = () => { if (document.getElementById('fbcss')) return;
     const l = document.createElement('link'); l.id = 'fbcss'; l.rel = 'stylesheet'; l.href = '/feedback.css' + (V ? '?v=' + V : ''); document.head.appendChild(l); };
-  // Opens the dialog; kind ('bug' | 'idea' | 'other') preselects the kind. Does nothing if it's already open.
-  function openFeedback(kind) {
+  // Opens the dialog; kind ('bug' | 'idea' | 'other') preselects the kind; 'report' with {ref, label} reports a
+  // picture (a ref as the server reads it: kind:id, at most one slash and a second id). Does nothing if it's already open.
+  function openFeedback(kind, report) {
     css(); if (document.getElementById('fbpop')) return;
+    const rep = kind === 'report' && report && /^[a-z]{3,8}:[A-Za-z0-9_-]{1,40}(\/[A-Za-z0-9_-]{1,40})?$/.test(report.ref || '') ? report : null;
+    if (kind === 'report' && !rep) kind = 'other';
     const me = auth(), p = document.createElement('div');
     p.id = 'fbpop'; p.className = 'fbpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-labelledby', 'fbtitle');
     p.innerHTML = `<form class="fbcard" novalidate>
       <button type="button" class="fbx" aria-label="{{attr:common.feedback.close}}">${X}</button>
-      <div class="fbhead"><h2 id="fbtitle">{{common.feedback.feedback}}</h2>
+      ${rep ? `<div class="fbhead"><h2 id="fbtitle">{{common.feedback.reportTitle}}</h2>
+      <p class="fbsub">{{common.feedback.reportSub}}</p></div>
+      <p class="fbwhat">{{common.feedback.reporting}} <b></b></p>` : `<div class="fbhead"><h2 id="fbtitle">{{common.feedback.feedback}}</h2>
       <p class="fbsub">{{common.feedback.foundABugOr}}</p></div>
       <p class="fbbeta"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.feedback}}</p>
-      <div class="fbkinds" role="radiogroup" aria-label="{{attr:common.feedback.whatIsIt}}">${KINDS.map(([k, e, t]) => `<button type="button" role="radio" data-kind="${k}" aria-checked="${k === (kind || 'bug')}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('')}</div>
-      <div class="fbfield"><label class="fblbl" for="fbtext">{{common.feedback.whatHappenedOrWhat}}</label>
-      <textarea id="fbtext" rows="5" maxlength="4000" placeholder="{{attr:common.feedback.forABugWhat}}"></textarea></div>
+      <div class="fbkinds" role="radiogroup" aria-label="{{attr:common.feedback.whatIsIt}}">${KINDS.map(([k, e, t]) => `<button type="button" role="radio" data-kind="${k}" aria-checked="${k === (kind || 'bug')}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('')}</div>`}
+      <div class="fbfield"><label class="fblbl" for="fbtext">${rep ? '{{common.feedback.reportWhy}}' : '{{common.feedback.whatHappenedOrWhat}}'}</label>
+      <textarea id="fbtext" rows="5" maxlength="4000" placeholder="${rep ? '{{attr:common.feedback.reportHint}}' : '{{attr:common.feedback.forABugWhat}}'}"></textarea></div>
       ${me ? `<div class="fbshots"><div class="fbshotrow"><button type="button" class="btn fbadd"><span aria-hidden="true">📎</span> {{common.feedback.addShots}}</button><input type="file" class="fbfile" accept="image/png,image/jpeg,image/webp" multiple hidden></div>
         <p class="fbshothint">{{common.feedback.shotsHint}}</p><ul class="fbthumbs" aria-label="{{attr:common.feedback.shotsList}}" hidden></ul></div>` : '<p class="fbshothint">{{common.feedback.shotsSignIn}}</p>'}
       ${me ? '' : '<div class="fbfield"><label class="fblbl" for="fbmail">{{common.feedback.yourEmail}} <span>{{common.feedback.optionalIfYouD}}</span></label><input id="fbmail" type="email" autocomplete="email" placeholder="you@example.com"></div>'}
-      <label class="fbtick"><input type="checkbox" id="fbdev" checked> {{common.feedback.includeThisPageAnd}}</label>
+      ${rep ? '' : '<label class="fbtick"><input type="checkbox" id="fbdev" checked> {{common.feedback.includeThisPageAnd}}</label>'}
       <p class="fberr" role="alert" hidden></p>
       <div class="fbrow"><button type="button" class="btn fbcancel">{{common.feedback.cancel}}</button><button type="submit" class="btn primary fbsend">{{common.feedback.send}} <span aria-hidden="true">→</span></button></div>
       <p class="fbmailto">{{common.feedback.orEmail}}</p>
     </form>`;
+    if (rep) p.querySelector('.fbwhat b').textContent = String(rep.label || '').slice(0, 120) || '{{plain:common.feedback.reportPicture}}';   // as text, never HTML (R4)
     const close = window.popup(p);   // Tab stays inside, Escape closes, focus goes back on close (web/sw-register.js)
     // shows an error line under the form (empty text hides it)
     const err = t => { const e = p.querySelector('.fberr'); e.textContent = t || ''; e.hidden = !t; };
@@ -72,8 +83,8 @@
     });
     // The kind is a radio group: only the checked one is in the Tab order, and ← → ↑ ↓ move the choice (QA 26 Nov, #19)
     const pickKind = k => p.querySelectorAll('[data-kind]').forEach(b => { const on = b === k; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
-    pickKind(p.querySelector('[data-kind][aria-checked="true"]') || p.querySelector('[data-kind]'));
-    p.querySelector('.fbkinds').addEventListener('keydown', e => {
+    if (!rep) pickKind(p.querySelector('[data-kind][aria-checked="true"]') || p.querySelector('[data-kind]'));
+    if (!rep) p.querySelector('.fbkinds').addEventListener('keydown', e => {
       const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
       const l = [...p.querySelectorAll('[data-kind]')], i = l.indexOf(document.activeElement); if (i < 0) return;
       e.preventDefault(); const n = l[(i + d + l.length) % l.length]; pickKind(n); n.focus();
@@ -82,11 +93,11 @@
     // On success the card turns into a thank-you; on failure the button comes back with a reason (rate limit, offline).
     p.querySelector('form').addEventListener('submit', async e => {
       e.preventDefault();
-      const text = p.querySelector('#fbtext').value.trim(), mail = p.querySelector('#fbmail'), dev = p.querySelector('#fbdev').checked;
+      const text = p.querySelector('#fbtext').value.trim(), mail = p.querySelector('#fbmail'), dev = !rep && p.querySelector('#fbdev').checked;
       if (text.length < 3) { p.querySelector('#fbtext').focus(); return err('{{plain:common.feedback.writeAFewWords}}'); }
       if (mail && mail.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail.value.trim())) { mail.focus(); return err('{{plain:common.feedback.thatEmailDoesnT}}'); }
-      const body = { kind: (p.querySelector('[data-kind][aria-checked="true"]') || {}).dataset.kind || 'other', text,
-        contact: mail ? mail.value.trim() : '', page: dev ? location.pathname.slice(0, 300) : '',
+      const body = { kind: rep ? 'report' : (p.querySelector('[data-kind][aria-checked="true"]') || {}).dataset.kind || 'other', text,
+        contact: mail ? mail.value.trim() : '', page: rep ? 'report:' + rep.ref : dev ? location.pathname.slice(0, 300) : '',
         device: dev ? (navigator.userAgent.slice(0, 220) + ', ' + innerWidth + '×' + innerHeight + ', ' + (document.documentElement.getAttribute('data-skin') || 'pirate')).slice(0, 300) : '',
         author: me ? me.record.id : '' };
       const send = p.querySelector('.fbsend'); send.disabled = true; err('');

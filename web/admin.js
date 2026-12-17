@@ -242,8 +242,14 @@
     // staff's own note and the GitHub issue number (Save), and Delete, which folds into an Undo line for a few seconds
     // first (one stray tap lost a message before). Done keeps the note: closed notes and their screenshots go 90 days
     // after closing (pb_hooks/feedback.pb.js). Changing the status leaves the note where it is until the list reloads.
+    // A 🚩 Report note (#934; kind "report", pb_hooks/admin_uploads.pb.js) also shows the line the server resolved
+    // (the staff note's first line: which file and whose) and the reported picture, fetched with the staff token from
+    // GET /api/admin/uploads/pic like the screenshots. Admins get Remove: a reason (required, at most 500 characters,
+    // the owner reads it), then a second step saying it deletes at once and can't be undone, then the server's answer
+    // (emailed or not, "may still show for up to 10 minutes", 409 when the picture was replaced since). Moderators see
+    // the picture without Remove (Menno, 17 Dec: admins remove, admins and moderators look; the server checks again).
     const FBST = [['new', '{{admin.fb.stNew}}'], ['seen', '{{admin.fb.stSeen}}'], ['planned', '{{admin.fb.stPlanned}}'], ['done', '{{admin.fb.stDone}}'], ['wontdo', '{{admin.fb.stWontdo}}']];
-    const FBKIND = { bug: '{{admin.panel.bug}}', idea: '{{admin.panel.idea}}', other: '{{admin.panel.other}}' };
+    const FBKIND = { bug: '{{admin.panel.bug}}', idea: '{{admin.panel.idea}}', other: '{{admin.panel.other}}', report: '{{admin.panel.report}}' };
     const fbq = { status: 'open', kind: 'all', page: 1 };
     const fbBar = () => '<div class="admfbbar"><label>{{admin.fb.show}} <select id="admfbst">' + [['open', '{{admin.fb.open}}']].concat(FBST, [['all', '{{admin.fb.all}}']])
         .map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('') + '</select></label>'
@@ -259,12 +265,21 @@
         + '<p class="admfbt">' + esc(f.text) + '</p>'
         + (f.contact ? '<p class="small">{{admin.panel.replyTo}} <a href="mailto:' + esc(f.contact) + '">' + esc(f.contact) + '</a></p>' : '')
         + (f.device ? '<p class="small muted">' + esc(f.device) + '</p>' : '')
+        + (f.kind === 'report' ? fbRep(f) : '')
         + ((f.shots || []).length ? '<div class="admshots">' + f.shots.map((n, i) => '<button type="button" class="admshot" data-shot="' + esc(n) + '" aria-label="{{attr:admin.fb.openShot}} ' + (i + 1) + '"><span class="admshotph" aria-hidden="true">🖼</span></button>').join('') + '</div>' : '')
         + '<details class="admfbn"' + (f.note ? ' open' : '') + '><summary>{{admin.fb.staffNote}}</summary><form data-note class="admform">'
         + '<label><span class="sr-only">{{admin.fb.staffNote}}</span><textarea name="note" rows="3" maxlength="2000" placeholder="{{attr:admin.fb.staffNoteHint}}">' + esc(f.note || '') + '</textarea></label>'
         + '<div class="admfbnrow"><label>{{admin.fb.issue}} <input name="issue" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="188" value="' + (f.issue ? Number(f.issue) : '') + '"></label>'
         + '<span class="small muted" data-saved role="status"></span><button class="btn small primary">{{admin.fb.save}}</button></div></form></details>'
         + '<p class="small admfberr" role="alert" hidden></p>' + (f.closed ? fbGone(f.closed) : '') + '</article>';
+    // a report's resolved line, its picture (only once a file was found: "@<file>" on the page) and, for admins, Remove
+    const fbRep = f => '<div class="admrep">' + (f.note ? '<p class="small admrepl">' + esc(f.note.split('\n')[0]) + '</p>' : '')
+      + (/@/.test(f.page) ? '<div class="admreprow"><button type="button" class="admshot" data-shot="report" data-rep aria-label="{{attr:admin.rep.picture}}"><span class="admshotph" aria-hidden="true">🖼</span></button>'
+        + (ADMIN ? '<button class="btn small danger" type="button" data-rmopen>{{admin.rep.remove}}</button>' : '<span class="small muted">{{admin.rep.adminsOnly}}</span>') + '</div>'
+        + (ADMIN ? '<form class="admform admrm" data-rm novalidate hidden><label>{{admin.rep.reason}} <textarea name="reason" rows="3" maxlength="500" required placeholder="{{attr:admin.rep.reasonHint}}"></textarea></label>'
+          + '<div class="admrmrow" data-rmstep1><span class="small muted admrmn" aria-hidden="true">0/500</span><button class="btn small" type="button" data-rmcancel>{{admin.rep.cancel}}</button><button class="btn small danger solid">{{admin.rep.remove}}</button></div>'
+          + '<div class="admrmsure" data-rmstep2 hidden><p class="small" role="alert">{{admin.rep.sure}}</p><div class="admrmrow"><button class="btn small" type="button" data-rmback>{{admin.rep.cancel}}</button><button class="btn small danger solid" type="button" data-rmyes>{{admin.rep.yes}}</button></div></div></form>' : '') : '')
+      + '<p class="small admrepok" role="status"></p></div>';
     // Only the newest load paints: two filters changed quickly send two loads, and the older answer arriving last
     // showed the wrong notes (#600)
     let fbSeq = 0;
@@ -290,13 +305,29 @@
       b.dataset.loaded = '1'; const id = b.closest('.admfbi').dataset.id, key = id + '/' + b.dataset.shot, t = saved();
       try {
         if (!shotUrl.has(key)) {
-          const r = await fetch('/api/admin/feedback/' + encodeURIComponent(id) + '/shots/' + encodeURIComponent(b.dataset.shot), { headers: { Authorization: t.token }, credentials: 'omit' });
-          if (!r.ok) throw 0;
+          const r = await fetch('rep' in b.dataset ? '/api/admin/uploads/pic?feedback=' + encodeURIComponent(id) : '/api/admin/feedback/' + encodeURIComponent(id) + '/shots/' + encodeURIComponent(b.dataset.shot), { headers: { Authorization: t.token }, credentials: 'omit' });
+          if (!r.ok) throw r.status;
           const blob = await r.blob();
           shotUrl.set(key, await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); }));
         }
         b.innerHTML = '<img alt="" src="' + esc(shotUrl.get(key)) + '">';
-      } catch (_) { b.querySelector('.admshotph').textContent = '⚠'; }
+      } catch (s) { if ('rep' in b.dataset && (s === 404 || s === 409)) repGone(b.closest('.admfbi'), s === 409 ? '{{plain:admin.rep.changed}}' : '{{plain:admin.rep.gone}}');
+        else b.querySelector('.admshotph').textContent = '⚠'; }
+    }
+    // the reported picture can't be removed (any more): its thumbnail, Remove and the form make way for why
+    const repGone = (art, why) => { art.querySelectorAll('.admreprow, .admrm').forEach(n => n.remove()); art.querySelector('.admrepok').textContent = why; };
+    // Remove, after the second step: the server's answer under the note, which is Done now (and goes in 90 days)
+    async function repRemove(art, f){
+      const err = art.querySelector('.admfberr'); err.hidden = true; busy(f, true);
+      try {
+        const r = await api('/api/admin/uploads/remove', { method: 'POST', body: { feedback: art.dataset.id, reason: f.reason.value } });
+        repGone(art, r.message);
+        const s = art.querySelector('[data-st]'); s.value = s.dataset.was = 'done';
+        if (!art.querySelector('.admfbgone')) art.insertAdjacentHTML('beforeend', fbGone(new Date().toISOString()));
+      } catch (e) {
+        if (e.status === 404 || e.status === 409) repGone(art, e.status === 409 ? e.message : '{{plain:admin.rep.gone}}');
+        else { busy(f, false); err.textContent = e.message; err.hidden = false; }
+      }
     }
     // the big view: the picture on a dark backdrop; a tap, Close or Escape closes it, focus goes back to the thumbnail
     function viewShot(b){
@@ -329,11 +360,23 @@
       box.addEventListener('change', async e => { const s = e.target.closest('[data-st]'); if (!s) return;
         const art = s.closest('.admfbi'), was = s.dataset.was || [...s.options].find(o => o.defaultSelected).value;
         const it = await fbSave(art, { status: s.value }); if (it) s.dataset.was = it.status; else s.value = was; });
+      box.addEventListener('input', e => { const t = e.target.closest('[data-rm] textarea'); if (t) t.form.querySelector('.admrmn').textContent = t.value.length + '/500'; });
+      box.addEventListener('submit', e => { const f = e.target.closest('[data-rm]'); if (!f) return; e.preventDefault();
+        const err = f.closest('.admfbi').querySelector('.admfberr'); err.hidden = !!f.reason.value.trim();
+        if (!err.hidden) { err.textContent = '{{plain:admin.rep.reasonNeeded}}'; return f.reason.focus(); }
+        f.querySelector('[data-rmstep1]').hidden = true; f.querySelector('[data-rmstep2]').hidden = false; f.reason.readOnly = true; f.querySelector('[data-rmyes]').focus(); });
       box.addEventListener('submit', async e => { const f = e.target.closest('[data-note]'); if (!f) return; e.preventDefault();
         const b = f.querySelector('button'); b.disabled = true; const it = await fbSave(f.closest('.admfbi'), { note: f.note.value, issue: f.issue.value }); b.disabled = false;
         if (it) { f.note.value = it.note; f.issue.value = it.issue || ''; } });
       box.addEventListener('click', e => {
         const sh = e.target.closest('.admshot'); if (sh) return viewShot(sh);
+        const rm = e.target.closest('[data-rmopen], [data-rmcancel], [data-rmback], [data-rmyes]');
+        if (rm) { const art = rm.closest('.admfbi'), f = art.querySelector('[data-rm]'), open = art.querySelector('[data-rmopen]');
+          art.querySelector('.admfberr').hidden = true;
+          if ('rmopen' in rm.dataset) { open.hidden = true; f.hidden = false; return f.reason.focus(); }
+          if ('rmcancel' in rm.dataset) { f.hidden = true; open.hidden = false; return open.focus(); }
+          if ('rmback' in rm.dataset) { f.querySelector('[data-rmstep2]').hidden = true; f.querySelector('[data-rmstep1]').hidden = false; f.reason.readOnly = false; return f.reason.focus(); }
+          return repRemove(art, f); }
         const b = e.target.closest('[data-del]'); if (!b) return;
         b.disabled = true; const art = b.closest('.admfbi'), id = b.dataset.del; art.classList.add('gone');
         const u = document.createElement('p'); u.className = 'admundo small'; u.setAttribute('role', 'status');
@@ -516,7 +559,7 @@
     const act = (a, t, why) => '<div class="admact"><div><b>' + t + '</b><span class="small muted">' + why + '</span></div><div class="row"><button class="btn" type="button" data-do="' + a + '">' + t + '</button></div></div>';
 
     // ── Admin log (admins) ───────────────────────────────────────────────────────────────────────────────
-    const ACT = { logout: '{{admin.log.logout}}', limits: '{{admin.log.limits}}', 'remove-password': '{{admin.log.removePassword}}', email: '{{admin.log.email}}', storage: '{{admin.log.storage}}', feedback: '{{admin.log.feedback}}', 'feedback-edit': '{{admin.log.feedbackEdit}}', unshare: '{{admin.log.unshare}}',
+    const ACT = { logout: '{{admin.log.logout}}', limits: '{{admin.log.limits}}', 'remove-password': '{{admin.log.removePassword}}', email: '{{admin.log.email}}', storage: '{{admin.log.storage}}', feedback: '{{admin.log.feedback}}', 'feedback-edit': '{{admin.log.feedbackEdit}}', 'remove-upload': '{{admin.log.removeUpload}}', unshare: '{{admin.log.unshare}}',
       signin: '{{admin.log.signin}}', 'app-on': '{{admin.log.appOn}}', 'recovery-new': '{{admin.log.recoveryNew}}', 'invite-used': '{{admin.log.inviteUsed}}', 'staff-add': '{{admin.log.staffAdd}}',
       'staff-role': '{{admin.log.staffRole}}', 'staff-reset-app': '{{admin.log.staffResetApp}}', 'staff-reinvite': '{{admin.log.staffReinvite}}', 'staff-remove': '{{admin.log.staffRemove}}', preview: '{{admin.log.preview}}', 'preview-reset': '{{admin.log.previewReset}}' };
     const logCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">📜</span>{{admin.log.adminLog}}</h2><p class="small muted">{{admin.log.whatIsKept}}</p>'
@@ -545,7 +588,7 @@
     // What each role may do, folded away under the explanation (Menno, 3 Nov). Keep it in step with the server's checks
     // in server/pb_hooks/admin.pb.js: requireStaff(e) = both roles; requireStaff(e, "admin") and ADMIN_ONLY = admins only.
     const ROLE_ROWS = [['{{admin.roles.overview}}', 1], ['{{admin.roles.findPlayers}}', 1], ['{{admin.roles.signOut}}', 1], ['{{admin.roles.newCode}}', 1],
-      ['{{admin.roles.feedback}}', 1], ['{{admin.roles.unshare}}', 1], ['{{admin.roles.email}}', 0], ['{{admin.roles.password}}', 0], ['{{admin.roles.staff}}', 0], ['{{admin.roles.log}}', 0], ['{{admin.roles.tools}}', 0]];
+      ['{{admin.roles.feedback}}', 1], ['{{admin.roles.removeUploads}}', 0], ['{{admin.roles.unshare}}', 1], ['{{admin.roles.email}}', 0], ['{{admin.roles.password}}', 0], ['{{admin.roles.staff}}', 0], ['{{admin.roles.log}}', 0], ['{{admin.roles.tools}}', 0]];
     const YES = '<span class="admyes" role="img" aria-label="{{attr:admin.roles.yes}}">✓</span>', NO = '<span class="admno" role="img" aria-label="{{attr:admin.roles.no}}">–</span>';
     const rolesTable = () => '<details class="admroles"><summary>{{admin.roles.title}}</summary><table><thead><tr><th scope="col">{{admin.roles.can}}</th>'
       + '<th scope="col">{{admin.players.roleModerator}}</th><th scope="col">{{admin.players.roleAdmin}}</th></tr></thead><tbody>'
