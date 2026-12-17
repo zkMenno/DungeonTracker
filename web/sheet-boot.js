@@ -271,15 +271,19 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
       const x = r.items[0]; return x && x.small ? pb.files.getURL(x, x.small, { token: await pb.files.getToken() }) : '';
     },
     // custom and homebrew items' own pictures (#637, server/item_image.go, engine §11 loadItemPics): the ones this
-    // account may see (item_pics' rule: the table's or the character's people), newest first, each {item, small, big}
+    // account may see (item_pics' rule: the table's or the character's people; a DM library item's, #766: the seats of
+    // its tables and its gifts' tables. pb.filter quotes a list, so "item ?= {:pics}" can't name them), newest first, each {item, small, big}
     // through one file token; the DM check (may put up homebrew items' pictures); put one up (squared and made small
     // here, as a portrait) or take it down. The server decides who may: these only say what it answered.
     itemPics: visitor ? null : async () => {
-      const l = await pb.collection('item_pics').getFullList({ filter: pb.filter('character = {:c} || table.memberships_via_table.character ?= {:c}', { c: ch.id }), sort: '-updated', fields: 'id,collectionId,collectionName,item,file,small', requestKey: null });
+      const l = await pb.collection('item_pics').getFullList({ filter: pb.filter('character = {:c} || table.memberships_via_table.character ?= {:c} || homebrew != \'\'', { c: ch.id }), sort: '-updated', fields: 'id,collectionId,collectionName,item,file,small', requestKey: null });
       if (!l.length) return [];
       const tok = await pb.files.getToken({ requestKey: null });
       return l.map(x => ({ item: x.item, small: pb.files.getURL(x, x.small, { token: tok }), big: pb.files.getURL(x, x.file, { token: tok }) }));
     },
+    // a DM gift's whole description (#766, engine §11 "Read more"): the server says who may read it (the owner, the
+    // table's DM side, or anyone signed in who sees the sheet once "Show to party" is on)
+    dmGiftText: visitor ? null : id => pb.send('/api/dmgifts/text/' + encodeURIComponent(id), { requestKey: null }).then(r => String((r && r.text) || '')),
     itemPicDm: visitor ? null : () => pb.send('/api/itempic/' + encodeURIComponent(ch.id), { requestKey: null }).then(r => !!(r && r.dm), () => false),
     setItemPic: visitor ? null : async (item, file) => {
       const blob = await shrinkPortrait(file), body = new FormData(); body.append('file', blob, 'item.jpg');
@@ -344,15 +348,24 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
 //     giver's counts and the cards hold offline.
 //   load() → the fresh rows (a 404: nobody here may read them, none), the names, stored again; refused or offline: throws.
 //   give / take / accept / decline / cancel: the routes. The server decides who may (same campaign from its own record).
+//   On your own sheet load() also reads the DM's gifts (#766, /api/dmgifts/char): offers in `in`, marked dm.
 function giftsApi(pb, me, ch, mine){
   const KEY = 'dt-gifts-' + me + '-' + ch.id, camp = ch.verified && ch.campaign ? ch.campaign : '';
   let kept = {}; try { kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) {}
   const send = (path, method, body) => pb.send('/api/gifts' + path, { method, body, requestKey: null });
+  // the ids of the DM's gifts in the list (their Accept and Refuse have their own routes); from the device copy until a load
+  let dmIds = new Set(((kept.list || {}).in || []).filter(r => r && r.dm).map(r => r.id));
+  const dmSend = (id, what) => pb.send('/api/dmgifts/' + encodeURIComponent(id) + '/' + what, { method: 'POST', requestKey: null });
   const api = { list: kept.list || null, people: kept.people || {}, as: kept.as || [], canGive: !!(mine && camp),
     async load(){
-      const [list, chars] = await Promise.all([
+      const [list, dm, chars] = await Promise.all([
         pb.send('/api/gifts/char/' + encodeURIComponent(ch.id), { requestKey: null }).catch(e => { if (e && e.status === 404) return { in: [], out: [], asks: [] }; throw e; }),
+        mine ? pb.send('/api/dmgifts/char/' + encodeURIComponent(ch.id), { requestKey: null }).catch(e => { if (e && e.status === 404) return null; throw e; }) : null,
         camp ? pb.collection('characters').getFullList({ filter: pb.filter('campaign = {:c} && verified = true && id != {:id}', { c: camp, id: ch.id }), fields: 'id,name,owner', requestKey: null }).catch(() => null) : []]);
+      // a DM's gifts (#766, server/pb_hooks/homebrew.pb.js) join the offers as rows like the party's: no source item
+      // (src ''), all of it to take (left), dm marks them for the card's words and their own routes
+      dmIds = new Set(((dm || {}).in || []).map(r => r.id));
+      list.in = (Array.isArray(list.in) ? list.in : []).concat(((dm || {}).in || []).map(r => Object.assign({}, r, { src: '', dm: true, left: r.state === 'pending' ? r.qty : 0 })));
       api.list = list;
       if (chars) { api.people = Object.fromEntries(chars.map(c => [c.id, String(c.name || '')])); api.as = mine ? [] : chars.filter(c => c.owner === me).map(c => ({ id: c.id, name: String(c.name || '') })); }
       try { localStorage.setItem(KEY, JSON.stringify({ list: api.list, people: api.people, as: api.as })); } catch (_) {}
@@ -360,8 +373,8 @@ function giftsApi(pb, me, ch, mine){
     },
     give: (to, src, qty) => send('', 'POST', { from: ch.id, src, qty, to }),
     take: (by, src, qty) => send('/take', 'POST', { by, from: ch.id, src, qty }),
-    accept: id => send('/' + encodeURIComponent(id) + '/accept', 'POST'),
-    decline: id => send('/' + encodeURIComponent(id) + '/decline', 'POST'),
+    accept: id => dmIds.has(id) ? dmSend(id, 'accept') : send('/' + encodeURIComponent(id) + '/accept', 'POST'),
+    decline: id => dmIds.has(id) ? dmSend(id, 'decline') : send('/' + encodeURIComponent(id) + '/decline', 'POST'),
     cancel: id => send('/' + encodeURIComponent(id), 'DELETE'),
   };
   return api;

@@ -504,7 +504,17 @@
     "failed": "Toast: a gift request failed without a reason from the server",
     "givenTo": "Lost or left behind: under an item given to a party member",
     "waiting": "Lost or left behind: under a gift not accepted yet",
-    "from": "Gear row: chip on an item a party member gave you"
+    "from": "Gear row: chip on an item a party member gave you",
+    "dmOffer": "Gifts card: a DM’s homebrew item waiting for you to accept or refuse (#766). {table} is the table’s name, {item} the item with its count",
+    "acceptedDm": "Toast after accepting a DM’s gift. {table} is the table’s name",
+    "fromDm": "Chip on a Gear row: this item is a gift from the table’s DM (#766)",
+    "readMore": "Button under a DM gift’s short description: shows the whole text",
+    "readMoreName": "Screen-reader label of Read more",
+    "moreGone": "Toast: Read more found no text (the gift is gone, or the reader may no longer see it)",
+    "partyOn": "Edit menu of a DM gift: let everyone who may see this sheet see the item (off at first)",
+    "partyOff": "Edit menu of a DM gift that is shown to the party: private again",
+    "partyShown": "Toast after Show to party",
+    "partyHidden": "Toast after Hide from party"
   },
   "party": {
     "_": [

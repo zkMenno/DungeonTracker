@@ -876,7 +876,18 @@
       "rRare": "Rare",
       "rVeryRare": "Very rare",
       "rLegendary": "Legendary",
-      "rArtifact": "Artifact"
+      "rArtifact": "Artifact",
+      "secPic": "Picture",
+      "picHelp": "Everyone at the tables that use this item sees it, on their gifts too.",
+      "picAlt": "Picture of {name}",
+      "picChoose": "Choose a picture for {name}",
+      "picHang": "Hang a picture",
+      "picReplace": "Hang a new one",
+      "picRemove": "Take it down",
+      "picRemoveSure": "Take this picture down? Its gifts show the usual picture for their kind again.",
+      "picBusy": "Hanging the picture…",
+      "picDone": "The picture is up.",
+      "picGone": "The picture is down."
     }
   },
   "settings": {

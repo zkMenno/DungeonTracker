@@ -8,6 +8,9 @@
 // "changed" line, nothing overwritten); Delete asks first, in place. Hand out offers a saved item to the checked seated
 // characters (a pending gift, #801 style: the player accepts it on their sheet, slice B). Waiting lists the table's
 // gifts not yet answered, each with Take back. The note under the title says gifts never go back to D&D Beyond (Q0).
+// A saved item's Picture (slice B; D10a: everyone seated at its tables sees it, on its gifts too): Hang a picture or Take
+// it down (asks first, in place), through the item-picture route of #637 (server/item_image.go, POST|DELETE
+// /api/board/map/itempic/hb/<id>: the server squares, shrinks and checks the file; this sends it as it is).
 // Why: Menno, 18 Nov: "Can the dm add custom / homebrew items … and hand it out to the party and/or one or more party members?"
 // A base item from the book (/items.json, fetched when the form first opens) gives a weapon its damage and properties,
 // armour its AC: the sheet fields a gift carries (homebrew_utils.js SHEET_KEYS).
@@ -25,7 +28,7 @@
     const RAR = [['Common', '{{plain:home.dm.items.rCommon}}'], ['Uncommon', '{{plain:home.dm.items.rUncommon}}'], ['Rare', '{{plain:home.dm.items.rRare}}'], ['Very Rare', '{{plain:home.dm.items.rVeryRare}}'],
       ['Legendary', '{{plain:home.dm.items.rLegendary}}'], ['Artifact', '{{plain:home.dm.items.rArtifact}}']];
     const F0 = { id: '', updated: '', name: '', filter: 'Other Gear', base: '', rarity: '', text: '', sheet: {}, attune: false, charges: 0, weight: 0, cost: 0, on: true };
-    const S = { list: null, waiting: [], seats: [], err: false, F: null, msg: '', bad: false, busy: false, ask: false, more: false, pick: new Set(), qty: 1, gmsg: '', gbad: false, book: null };
+    const S = { list: null, waiting: [], seats: [], err: false, F: null, msg: '', bad: false, busy: false, ask: false, more: false, pick: new Set(), qty: 1, gmsg: '', gbad: false, book: null, pic: null, pask: false, pmsg: '', pbad: false };
     const imp = () => { const r = o.pb.authStore.record; return !!r && r.units === 'imperial'; };
     // the account's unit; stored in lb (D&D Beyond's), shown in kg at 0.45 kg a pound (engine §1 KG_PER_LB)
     const wShow = lb => !lb ? '' : String(imp() ? Math.round(lb * 100) / 100 : Math.round(lb * 0.45 * 10) / 10);
@@ -67,7 +70,23 @@
       document.querySelectorAll('[data-hbto]').forEach(c => { if (c.checked) S.pick.add(c.dataset.hbto); else S.pick.delete(c.dataset.hbto); });
     }
     const open = it => { S.F = it ? Object.assign({}, F0, it, { weight: wShow(it.weight), charges: it.charges || '', cost: it.cost || '' }) : Object.assign({}, F0);
-      S.ask = false; S.more = false; S.msg = ''; S.bad = false; S.gmsg = ''; S.pick = new Set(); S.qty = 1; book(); };
+      S.ask = false; S.more = false; S.msg = ''; S.bad = false; S.gmsg = ''; S.pick = new Set(); S.qty = 1; S.pic = null; S.pask = false; S.pmsg = ''; book(); if (it) loadPic(it.id); };
+    // ── The item's picture (item_pics' row with homebrew = the item; its read rule lets the DM side in) ──
+    async function loadPic(id){
+      let url = '';
+      try { const r = await o.pb.collection('item_pics').getList(1, 1, { filter: o.pb.filter('homebrew = {:h}', { h: id }), fields: 'id,collectionId,collectionName,small', requestKey: null });
+        const x = r.items[0]; if (x && x.small) url = o.pb.files.getURL(x, x.small, { token: await o.pb.files.getToken({ requestKey: null }) }); } catch (_) {}
+      if (S.F && S.F.id === id) { S.pic = { id, url }; paint(); }
+    }
+    async function setPic(file){
+      const F = S.F; if (!F || !F.id || S.busy) return;
+      S.busy = true; S.pask = false; S.pbad = false; S.pmsg = file ? '{{plain:home.dm.items.picBusy}}' : ''; paint();
+      const path = '/api/board/map/itempic/hb/' + encodeURIComponent(F.id);
+      try { if (file) { const body = new FormData(); body.append('file', file, 'item'); await api(path, 'POST', body); } else await api(path, 'DELETE');
+        S.pmsg = file ? '{{plain:home.dm.items.picDone}}' : '{{plain:home.dm.items.picGone}}'; await loadPic(F.id); }
+      catch (e) { S.pmsg = fail(e); S.pbad = true; }
+      S.busy = false; paint();
+    }
     async function save(){
       const F = S.F, t = o.table(); if (!F || S.busy || !t) return;
       S.bad = true;
@@ -131,6 +150,18 @@
     const sel = (id, label, opts, cur) => '<label class="dmfield"><span class="small muted">' + label + '</span><select id="' + id + '">'
       + opts.map(([v, t]) => '<option value="' + E(v) + '"' + (v === cur ? ' selected' : '') + '>' + E(t) + '</option>').join('') + '</select></label>';
     const field = (id, label, val, attrs) => '<label class="dmfield"><span class="small muted">' + label + '</span><input id="' + id + '" autocomplete="off" value="' + E(val) + '"' + (attrs || '') + '></label>';
+    function picPart(b){
+      const has = !!(S.pic && S.pic.url);
+      return '<h3 class="hbsec">{{home.dm.items.secPic}}</h3><div class="hbpic">'
+        + (has ? '<img src="' + E(S.pic.url) + '" alt="' + E('{{plain:home.dm.items.picAlt name=' + S.F.name + '}}') + '" width="72" height="72">' : '')
+        + '<p class="small muted">{{home.dm.items.picHelp}}</p></div>'
+        + '<input type="file" id="hbpicf" accept="image/jpeg,image/png,image/webp" hidden aria-label="' + E('{{plain:home.dm.items.picChoose name=' + S.F.name + '}}') + '">'
+        + (S.pask ? '<div class="row saverow npcask" role="group" aria-labelledby="hbpicq"><span class="small" id="hbpicq">{{home.dm.items.picRemoveSure}}</span>'
+            + '<button type="button" class="btn" id="hbpicno">{{home.dm.items.cancel}}</button><button type="button" class="btn danger" id="hbpicyes"' + b + '>{{home.dm.items.picRemove}}</button></div>'
+          : '<div class="row saverow">' + (has ? '<button type="button" class="btn quiet" id="hbpicdel"' + b + '>{{home.dm.items.picRemove}}</button>' : '')
+            + '<button type="button" class="btn" id="hbpicup"' + b + '>' + (has ? '{{home.dm.items.picReplace}}' : '{{home.dm.items.picHang}}') + '</button></div>')
+        + (S.pmsg ? '<p class="small dmmsg' + (S.pbad ? ' bad' : '') + '" role="status">' + E(S.pmsg) + '</p>' : '');
+    }
     function form(){
       const F = S.F, b = S.busy ? ' disabled' : '', n = F.text.length;
       const names = (S.book || []).filter(x => F.filter === 'Armor' ? x.k === 'armor' : F.filter === 'Weapon' ? x.k === 'weapon' : true).map(x => x.n);
@@ -145,6 +176,7 @@
         + '<h3 class="hbsec">{{home.dm.items.secText}}</h3>'
         + '<label class="dmfield"><span class="small muted">{{home.dm.items.fText}}</span><textarea id="hbtext" class="dmjtext" rows="5" aria-describedby="hbtextn">' + E(F.text) + '</textarea>'
           + '<span class="small muted' + (n > 2000 ? ' bad' : '') + '" id="hbtextn">' + E('{{plain:home.dm.items.textCount n=' + n + '}}') + '</span></label>'
+        + (F.id ? picPart(b) : '')
         + '<details class="hbmore" id="hbmore"' + (S.more ? ' open' : '') + '><summary class="hbsec">{{home.dm.items.secMore}}</summary><div class="hbmoreb">'
           + '<label class="hbcheck"><input type="checkbox" id="hbatt"' + (F.attune ? ' checked' : '') + '> {{home.dm.items.fAttune}}</label>'
           + '<div class="foerow2">' + field('hbch', '{{home.dm.items.fCharges}}', F.charges, ' type="number" inputmode="numeric" min="0" max="50" step="1"')
@@ -182,13 +214,18 @@
         case 'hbdelno': S.ask = false; paint(); return;
         case 'hbdelyes': return del();
         case 'hbgive': return give();
+        case 'hbpicup': { const f = document.getElementById('hbpicf'); f.value = ''; f.click(); return; }
+        case 'hbpicdel': S.pask = true; paint(); { const n = document.getElementById('hbpicno'); if (n) n.focus(); } return;
+        case 'hbpicno': S.pask = false; paint(); { const n = document.getElementById('hbpicdel'); if (n) n.focus(); } return;
+        case 'hbpicyes': return setPic(null);
       }
     });
     o.root.addEventListener('input', e => {
       const t = e.target;
       if (t.id === 'hbtext') { const n = t.value.length, c = document.getElementById('hbtextn'); if (c) { c.textContent = '{{plain:home.dm.items.textCount n=' + n + '}}'; c.classList.toggle('bad', n > 2000); } }
     });
-    o.root.addEventListener('change', e => { if (e.target.id === 'hbkind') paint(); });   // the base list follows the kind
+    o.root.addEventListener('change', e => { if (e.target.id === 'hbkind') paint();   // the base list follows the kind
+      if (e.target.id === 'hbpicf' && e.target.files && e.target.files[0]) setPic(e.target.files[0]); });   // (a picture chosen: it goes up at once)
     return { card, load };
   } };
 })();
