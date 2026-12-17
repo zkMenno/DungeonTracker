@@ -190,7 +190,7 @@ jobs:
       needs.browser-due.outputs.due != 'false'
     runs-on: ubuntu-24.04-arm
     env: { HAS_MODULES: "${{ secrets.SUPPORTERS_DEPLOY_KEY != '' }}" }   # private modules (#651): true once the key is set
-    timeout-minutes: ${{ github.event_name == 'push' && 14 || 25 }}
+    timeout-minutes: ${{ github.event_name == 'push' && 18 || 25 }}   # 14 until 17 Dec: the push runs reached it (#963)
     permissions:
       contents: read
     steps:
