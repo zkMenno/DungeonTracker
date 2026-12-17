@@ -404,8 +404,10 @@ button.itic:focus-visible{outline:2px solid var(--brass);outline-offset:3px}
    44 px to tap; none when the list has one row. Hidden unless ↕ Sections → Reorder's "Show drag handles" is on
    (html.grips, #681, Menno 9 Dec: "the grip icons eat up too much space"): rows drag with the mouse or a finger's hold */
 [data-gl] > .item.gr{position:relative}
-.grips [data-gl] > .item.gr{margin-left:30px}   /* (the grip in its own column left of the row, so the name, chips, Attune, text and buttons all line up after it) */
-.grips [data-gl] > .item.gr:only-of-type{margin-left:0}
+/* gear rows keep their full width with Reorder on: the grip takes the place of the item's emoji (Menno, 16 Dec: the
+   30 px column cut the names in bags short) */
+.grips [data-gl] > .item.gr:not(:only-of-type) .gtl > .iemo{visibility:hidden}
+.grips [data-gl] > .item.gr .ghandle{left:-10px}
 html:not(.grips) .ghandle{display:none}
 .ghandle{position:absolute;left:-44px;top:0;   /* (inside the title line, H13-1: centred on the name whatever the row's padding) */
   display:grid;place-items:center;width:44px;height:44px;padding:0;
@@ -2270,6 +2272,14 @@ button.chip.ic.term{text-decoration:none}
 [data-panel="gear"] .items{container-type:inline-size}
 .item.gr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n ctl";column-gap:12px;row-gap:6px;align-items:start}
 .item.gr:has(> .atline){grid-template-areas:"n ctl" "at at"}
+/* the second line (Menno, 16 Dec: names were cut after a few letters): count and uses on the left, the one-tap
+   actions (Roll, Drink, Use, Spill) on the right; only Edit stays beside the name */
+.item.gr:has(> .gsub){grid-template-areas:"n ctl" "sub sub"}
+.item.gr:has(> .gsub):has(> .atline){grid-template-areas:"n ctl" "at at" "sub sub"}
+.item.gr > .gsub{grid-area:sub;display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;flex-wrap:wrap}
+.item.gr .gcnt{display:flex;align-items:baseline;gap:.35em;min-width:0}
+.item.gr .gsec{display:flex;gap:8px;margin-left:auto}
+.item.gr .gsec .btn{min-height:44px;padding:6px 12px;font-size:.9rem;white-space:nowrap}
 .item.gr > .n{grid-area:n;min-width:0}
 .item.gr .gtl{position:relative;display:flex;align-items:center;gap:0 .35em;min-height:44px;min-width:0;white-space:nowrap}
 .item.gr .gtl > *{flex:none}

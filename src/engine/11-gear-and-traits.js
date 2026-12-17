@@ -367,15 +367,23 @@ function gearPanel(){
     // (Menno, 9 Dec: the chips don't take a line of their own) Attune / End attunement is a small link right after the
     // chips; without it, the chips sit in front of the folded "what it does" line when there is one
     const at = g.at ? g.at.replace('class="btn small gat"', 'class="gat atlink"') : '', fold = !!(u || blurb), chipsIn = fold && !at && chips;
-    const acts = (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
-      + (live ? useBtn(un) : '') + (i.added ? '' : VIEW ? (giftCanAsk(i) ? gearEdit(i) : '') : gearEdit(i));
-    return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'" data-gk="'+gearKey(i)+'"><span class="n"><span class="gtl">'+gearGrip(i)+'<span class="iemo" aria-hidden="true">'+itemEmo(i)+'</span>'+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+esc(i.qty)+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+esc(itemUsesLeft(i))+' max='+esc(i.uses.max)+'}}</span>':'')+'</span>'
+    // (Menno, 16 Dec: the name was cut after 4 to 7 letters) beside the name only Edit; the count, the uses and the
+    // one-tap actions (🎲 Roll, Drink, Use, Spill) on a second line under it, the actions on its right
+    const acts = i.added ? '' : VIEW ? (giftCanAsk(i) ? gearEdit(i) : '') : gearEdit(i);
+    const sec = (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
+      + (live ? useBtn(un) : '');
+    const cnt = (live ? '<span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>' : i.qty>1 ? '<span class="qty">×'+esc(i.qty)+'</span>' : '')
+      + (i.uses ? ' <span class="small muted">{{gear.panel.uses used='+esc(itemUsesLeft(i))+' max='+esc(i.uses.max)+'}}</span>' : '');
+    // (a plain count with nothing else for the line stays beside the name: "Torch ×10" keeps one line)
+    const two = !!(sec || i.uses), sub = two ? '<span class="gsub"><span class="gcnt">'+cnt+'</span>'+(sec ? '<span class="gsec">'+sec+'</span>' : '')+'</span>' : '';
+    return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'" data-gk="'+gearKey(i)+'"><span class="n"><span class="gtl">'+gearGrip(i)+'<span class="iemo" aria-hidden="true">'+itemEmo(i)+'</span>'+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(two || !cnt ? '' : ' '+cnt)+'</span>'
     // the row's chips on their own line under the name (Menno, 2 Dec, H11-7: so the buttons fit beside the name)
     + (chips && !chipsIn && !at ? '<span class="chipline">' + chips + '</span>' : '')
     + (i.added ? '<span class="addline">'+(i.from ? '<span class="chip gfrom">{{gear.gift.from name='+esc(i.from)+'}}</span> ' : '')+'<span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
     + '</span>'
     + (at ? '<span class="atline chipline">'+chips+at+'</span>' : '')   // (the full row's width, so the link fits beside its chip)
     + (acts ? '<span class="gearctl">'+acts+'</span>' : '')
+    + sub
     + (i.added ? addedCtl(i, VIEW ? (giftCanAsk(i) ? gearEdit(i) : '') : gearEdit(i)) : '') + (VIEW ? (giftCanAsk(i) ? giftAskMenu(i) : '') : gearMenu(i, g))
     // (its own line under the name and the buttons, so a short name keeps its buttons beside it; app.css "gear rows")
     + (u ? useFold(un, u.text, chipsIn ? chips : '') : blurb ? useFold('i' + gearKey(i), blurb, chipsIn ? chips : '') : '')
@@ -839,7 +847,7 @@ function gearCtl(i){
     eq: canEquip(i) ? '<button type="button" class="btn small geq" data-act="geareq" data-k="'+id+'" aria-label="'+(i.equipped ? '{{attr:gear.drop.unequipName name='+nm+'}}' : '{{attr:gear.drop.equipName name='+nm+'}}')+'">'+(i.equipped ? '{{gear.drop.unequip}}' : '{{gear.drop.equip}}')+'</button>' : '',
     drop: '<button type="button" class="btn small gdrop" data-act="geardrop" data-k="'+id+'"'+(cons ? ' data-invdrop="'+esc(useKey(i.name))+'"' : '')+(canDrop(i) ? '' : ' disabled')+' aria-label="'+(i.qty > 1 ? '{{attr:gear.drop.dropOneName name='+nm+'}}' : '{{attr:gear.drop.dropItName name='+nm+'}}')+'">'+(i.qty > 1 ? '{{gear.drop.dropOne}}' : '{{gear.drop.dropIt}}')+'</button>' };
 }
-// Drop, Equip and Stow act at once and their toast carries Undo (H13-1, Menno 8 Dec: "add an undo button in the
+// Drop, Equip and Unequip act at once and their toast carries Undo (H13-1, Menno 8 Dec: "add an undo button in the
 // confirmation toast … so that unintended actions can be easily undone"; until then each asked first, Menno 4 Nov).
 // kind: 'drop' or 'eq'. Get it back under Lost or left behind stays for anything dropped earlier.
 function gearAsk(kind, id){

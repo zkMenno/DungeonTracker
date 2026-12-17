@@ -83,7 +83,10 @@ withBrowser(async browser => {
       after = moved;
 
       // a finger: hold on the row, then drag Waterskin up one place
-      const rh = await p.evaluate(sel => document.querySelector(sel + ' > .item.gr:last-of-type').getBoundingClientRect().height, PACK);
+      // (past the middle of the row above it: rows differ in height since one-tap actions like Eat sit on a second line,
+      // Menno 16 Dec, so the drag is sized from both rows, not from the dragged row alone)
+      const rh = await p.evaluate(sel => { const r = document.querySelector(sel + ' > .item.gr:last-of-type'), a = r.previousElementSibling;
+        return (r.getBoundingClientRect().height + a.getBoundingClientRect().height) / 2 / 1.3 + 20; }, PACK);
       const up1 = a => a.slice(0, -2).concat([a[a.length - 1], a[a.length - 2]]);   // (the last one up one place)
       await finger(p, PACK + ' > .item.gr:last-of-type .n', -rh * 1.3, 420); await still(p);
       await p.evaluate(() => closeTip('now'));
