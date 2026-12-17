@@ -188,7 +188,7 @@ const B = watch.B, { ok, call } = watch;
     ok('G3. Pip\'s phone: no row until he switches it on', (await rib(a)) === null);
     await watch.tool(a, '#bribbtn');
     const pr = await until(a, () => !!document.querySelector('#bribbon:not([hidden]) .bribi')) && await rib(a);
-    ok('G3. …View › Party: both characters, Shade (Hidden) never', !!pr && pr.ids.slice().sort().join() === both, pr);
+    ok('G3. …View › Party: both characters, Shade (Hidden) never (the server keeps a Hidden seat off every board, board.pb.js)', !!pr && pr.ids.slice().sort().join() === both, pr);
     { const sp = await a.context().newPage(); await sp.goto(a.sheetUrl); await sp.waitForSelector('#vitals'); await watch.saved(sp).catch(() => {});   // the play record the DM's HP change needs
       await sp.evaluate(async id => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;   // a Private sheet refuses the DM's HP change: Party
         await fetch('/api/collections/characters/records/' + id, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: tk }, body: JSON.stringify({ visibility: 'party' }) }); }, a.cid);
@@ -196,10 +196,10 @@ const B = watch.B, { ok, call } = watch;
     { const r = await call(d, '/api/board/hp', { table: tid, character: a.cid, delta: -999 }); ok('(set-up) the DM takes Pip to 0 HP', r.s === 200, r); }
     ok('G3. Pip down: grey on the DM\'s row and his own', await until(d, id => !!document.querySelector('#bribbon .bribi.down[data-id="' + id + '"]'), a.cid)
       && await until(a, id => !!document.querySelector('#bribbon .bribi.down[data-id="' + id + '"]'), a.cid));
-    await d.click('#bribbon .bribi[data-id="' + c.cid + '"]'); await d.waitForTimeout(200);
+    await d.click('#bribbon .bribi[data-id="' + c.cid + '"]'); await d.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     const mid = await d.evaluate(id => { const r = document.querySelector('.btok[data-id="' + id + '"]').getBoundingClientRect(); return { dx: r.left + r.width / 2 - innerWidth / 2, dy: r.top + r.height / 2 - innerHeight / 2 }; }, c.cid);
     ok('G3. a tap on Corin: the DM\'s view centres on his token', Math.abs(mid.dx) < 4 && Math.abs(mid.dy) < 4, mid);
-    await a.setViewportSize({ width: 320, height: 700 }); await a.waitForTimeout(200);
+    await a.setViewportSize({ width: 320, height: 700 }); await a.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     const r320 = await rib(a);
     const seen = await a.evaluate(() => { const r = document.querySelector('#bribbon').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && !!e.closest('#bribbon'); });
     ok('G3. 320 px: one line at the bottom, inside the screen, nothing over it', !!r320 && r320.h < 56 && r320.l >= 0 && r320.r <= 320 && r320.top > 350 && seen, [r320, seen]);

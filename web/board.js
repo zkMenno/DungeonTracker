@@ -1297,7 +1297,7 @@
     else { const top = $('.btop'); el.style.bottom = 'auto'; el.style.top = ((top ? top.getBoundingClientRect().bottom : 56) + 4) + 'px'; }
     const html = toks.map(t => { const i = info(t), hp = i.readable && i.max > 0 ? Math.max(0, Math.min(1, i.hp / i.max)) : null;
       const say = i.name + (hp !== null ? ', ' + '{{plain:board.ribbon.hp hp=' + i.hp + ' max=' + i.max + '}}' : '') + (i.down ? ', {{plain:board.ribbon.down}}' : '');
-      return '<button type="button" class="bribi' + (i.down ? ' down' : '') + (activeChar() === t.id ? ' active' : '') + '" role="listitem" data-act="ribbon-go" data-id="' + esc(t.id) + '" aria-label="' + esc(say) + '" title="' + esc(say) + '" style="--ring:' + esc(i.ring) + '">'
+      return '<button type="button" class="bribi' + (i.down ? ' down' : '') + (activeChar() === t.id ? ' active' : '') + '" data-act="ribbon-go" data-id="' + esc(t.id) + '" aria-label="' + esc(say) + '" title="' + esc(say) + '" style="--ring:' + esc(i.ring) + '">'
         + (i.pic ? '<img alt="" draggable="false" src="' + esc(i.pic) + '">' : '<span aria-hidden="true">' + esc((i.name || '?').slice(0, 1).toUpperCase()) + '</span>')
         + (hp !== null ? '<i aria-hidden="true"><b style="transform:scaleX(' + hp.toFixed(3) + ')"></b></i>' : '') + '</button>'; }).join('');
     if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
@@ -2600,6 +2600,8 @@
   // large picture (a far map shows its small one on the board, #692). Above-left of the finger, flipped to stay on
   // screen; the mouse never gets one (the pointer doesn't hide the spot). No motion: it follows the finger 1:1.
   const LOUPE = 120, LOUPE_Z = 3;
+  function loupeWarm() {   // the large picture fetched when line-up starts, so the first touch shows it (review nit)
+    const m = st.maps.find(x => x.id === st.lineup); if (m && m.file && st.fileToken && 'ontouchstart' in window) (new Image()).src = pb.files.getURL({ id: m.id, collectionId: m.collectionId, collectionName: 'board_maps' }, m.file, { token: st.fileToken }); }
   function loupeOff() { const el = $('#bloupe'); if (el) el.hidden = true; }
   function loupeCorner(m, e) {   // the handle's corner, the map's bottom right, not the finger's middle
     const c = toScreen(m.x + m.w * m.scale, m.y + m.h * m.scale); loupe(c.x, c.y, m, e.clientX, e.clientY); }
@@ -2905,7 +2907,7 @@
       case 'cornersoff': st.mode = 'grid'; st.corners = []; paintPanel(); paintBar(); break;
       case 'gridsave': { const g = G(); layout({ grid: { sq: g.sq, ox: g.ox, oy: g.oy, show: g.show, t: GR.type(g) } }).then(ok => { if (ok) { toast('{{plain:board.grid.saved}}'); closePanel(); } }); break; }
       case 'mapsel': if (st.lineup !== b.dataset.id) { st.lineup = ''; if (st.mode === 'corners') st.mode = 'maps'; } st.mapSel = b.dataset.id; paintPanel(); drawAll(); break;
-      case 'lineup': st.lineup = st.mapSel = b.dataset.id; st.mode = 'maps'; paintPanel(); drawAll(); applyView(); break;
+      case 'lineup': st.lineup = st.mapSel = b.dataset.id; st.mode = 'maps'; paintPanel(); drawAll(); applyView(); loupeWarm(); break;
       case 'lineupdone': st.lineup = ''; st.mode = 'maps'; st.corners = []; paintPanel(); paintBar(); drawAll(); break;
       case 'mapcorners': st.mode = 'corners'; st.corners = []; paintPanel(); paintBar(); drawAll(); break;
       case 'mapcornersoff': st.mode = 'maps'; st.corners = []; paintPanel(); paintBar(); drawAll(); break;
@@ -3027,7 +3029,7 @@
       + fsBtn() + '</div></header>'
       + '<p id="blocknote" class="blocknote" hidden>{{board.msg.lockedNote}}</p>'
       + '<div id="bask" class="bask card" role="dialog" aria-labelledby="basktext" hidden><p id="basktext"></p><div class="baskbtns"><button type="button" class="btn" data-act="askno">{{board.turn.cancel}}</button><button type="button" class="btn primary" data-act="askyes" id="baskyes"></button></div></div>'
-      + '<div id="bribbon" class="bribbon" role="list" aria-label="{{attr:board.ribbon.label}}" hidden></div>'
+      + '<div id="bribbon" class="bribbon" role="group" aria-label="{{attr:board.ribbon.label}}" hidden></div>'
       + '<div id="bempty" class="bempty" hidden></div>'
       + '<div id="btray" class="btray" hidden></div>'
       + '<div id="btoasts" class="btoasts" aria-live="polite"></div>'
