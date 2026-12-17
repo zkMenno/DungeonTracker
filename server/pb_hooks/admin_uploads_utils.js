@@ -11,9 +11,10 @@
 //   foe:<table>/<enemy copy>          the DM's picture for that enemy  (owner: owner)
 //   card:<board_cards id>             an NPC card's picture (npcs.pic) or a handout card's handout (owner: owner, dm)
 //   itempic:<character or table>/<item>  a custom or homebrew item's picture (owner: by)
-// Two more refs are written only by the server, never accepted from a sender: foe and card name a picture through
-// the DM's fight or board, which the DM may tidy away after the report while the picture itself stays (review of 17
-// Dec). So when such a report is saved, its page names the picture's own record instead, and staff act on that:
+// When a report is saved, its page names the record that holds the file (canon below), never the fight, board or
+// card the reporter saw it through: the DM may tidy those away after the report while the picture itself stays
+// (reviews of 17 Dec: enemy copies, NPC and handout cards). Two of those refs are written only by the server and
+// never accepted from a sender:
 //   foepic:<foe_pics id>              the DM's enemy picture           (owner: owner)
 //   npcpic:<npcs id>                  an NPC's picture                 (owner: owner)
 // When the note is saved, the ref is resolved as its author (signed out: no one) and only if they can read that
@@ -54,7 +55,7 @@ function resolve(app, p, who) {
   if (OWN.indexOf(p.kind) >= 0) {
     if (who !== undefined) return null;   // staff only: a sender can't name these (stamp() drops them)
     const r = find(app, p.kind === "foepic" ? "foe_pics" : "npcs", p.a), f = p.kind === "foepic" ? "file" : "pic";
-    return r && r.getString(f) ? { kind: p.kind === "foepic" ? "foe" : "npc", rec: r, field: f, small: "", file: r.getString(f), owner: r.getString("owner"), place: "" } : null;
+    return r && r.getString(f) ? { kind: p.kind === "foepic" ? "foe" : "npc", rec: r, field: f, small: "", file: r.getString(f), owner: r.getString("owner"), place: p.kind === "npcpic" ? r.getString("name") : "" } : null;
   }
   if (p.kind === "map") {
     const r = find(app, "board_maps", p.a), bd = r && find(app, "boards", r.getString("board"));
@@ -120,6 +121,12 @@ function resolve(app, p, who) {
   return null;
 }
 
+// The ref that names the record holding the found file (see the top). Refs that already name that record stay.
+function canon(hit, p) {
+  const by = { board_maps: "map:", board_handouts: "handout:", foe_pics: "foepic:", npcs: "npcpic:" }[hit.rec.collection().name];
+  return by ? by + hit.rec.id : p.ref;
+}
+
 // feedback.pb.js, as a report note is saved: page gets the file name, the staff note the file and its owner (or "not
 // found"). Never throws (the note is saved whatever happens).
 function stamp(app, r) {
@@ -129,8 +136,7 @@ function stamp(app, r) {
     const a = r.getString("author"), who = a ? find(app, "users", a) : null;
     hit = p && OWN.indexOf(p.kind) < 0 ? resolve(app, p, who) : null;
   } catch (err) { app.logger().warn("report: not resolved", "error", String(err)); hit = null; }
-  // an enemy or NPC picture is kept by its own record (see the top): the DM tidying the fight or board can't lose it
-  const ref = !p ? "" : hit && hit.kind === "foe" ? "foepic:" + hit.rec.id : hit && hit.kind === "npc" ? "npcpic:" + hit.rec.id : p.ref;
+  const ref = !p ? "" : hit ? canon(hit, p) : p.ref;
   r.set("page", p ? "report:" + ref + (hit ? "@" + hit.file : "") : "report:");
   if (!hit) { r.set("staff_note", "{{plain:server.report.notFound}}"); return; }
   const o = find(app, "users", hit.owner);
