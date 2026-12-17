@@ -31,7 +31,8 @@ def invite(addr):
         try: t = open(SINK, encoding='utf8', errors='replace').read()
         except FileNotFoundError: t = ''
         parts = [p for p in t.split('=== TO ') if p.startswith(addr)]
-        m = parts and re.search(r'#invite=([a-z0-9]{15})\.([A-Za-z0-9]{40})', parts[-1].replace('=\n','').replace('=3D','='))
+        ms = [re.search(r'#invite=([a-z0-9]{15})\.([A-Za-z0-9]{40})', p.replace('=\n','').replace('=3D','=')) for p in parts]
+        m = ([x for x in ms if x] or [None])[-1]   # the newest invite mail: queued staff mails (#160) may come after it
         if m: return m.group(1), m.group(2)
         time.sleep(0.2)
     return None, None
@@ -290,7 +291,8 @@ def otpcode(addr, old=None):
         try: t = open(SINK, encoding='utf8', errors='replace').read()
         except FileNotFoundError: t = ''
         parts = [p for p in t.split('=== TO ') if p.startswith(addr)]
-        m = parts and re.search(r'Subject: (\d{6}) is your', parts[-1])
+        ms = [re.search(r'Subject: (\d{6}) is your', p) for p in parts]
+        m = ([x for x in ms if x] or [None])[-1]   # the newest code mail, not a queued staff mail (#160)
         if m and m.group(1) != old: return m.group(1)
         time.sleep(0.2)
     return None
