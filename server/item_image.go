@@ -203,7 +203,9 @@ func uploadItemPic(e *core.RequestEvent) error {
 }
 
 // uploadHbPic: POST /api/board/map/itempic/hb/{id} (#766)
-func uploadHbPic(e *core.RequestEvent) error { return uploadPic(e, hbPic(e.Request.PathValue("id"), e.Auth.Id)) }
+func uploadHbPic(e *core.RequestEvent) error {
+	return uploadPic(e, hbPic(e.Request.PathValue("id"), e.Auth.Id))
+}
 
 func uploadPic(e *core.RequestEvent, key picKey) error {
 	if _, _, _, _, ok := key(e.App); !ok {
@@ -230,7 +232,9 @@ func dropItemPic(e *core.RequestEvent) error {
 }
 
 // dropHbPic: DELETE /api/board/map/itempic/hb/{id} (#766)
-func dropHbPic(e *core.RequestEvent) error { return dropPic(e, hbPic(e.Request.PathValue("id"), e.Auth.Id)) }
+func dropHbPic(e *core.RequestEvent) error {
+	return dropPic(e, hbPic(e.Request.PathValue("id"), e.Auth.Id))
+}
 
 func dropPic(e *core.RequestEvent, key picKey) error {
 	switch err := setItemPic(e, key, nil, nil); {

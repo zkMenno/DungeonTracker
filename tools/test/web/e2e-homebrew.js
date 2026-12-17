@@ -32,7 +32,7 @@ const NAME = 'Flame Tongue Shortsword (homebrew)', TEXT = ('While you hold this 
     await fetch(B + '/api/collections/characters/records/' + pp.cid, { method: 'PATCH', headers: { Authorization: su, 'content-type': 'application/json' }, body: JSON.stringify({ visibility: 'public' }) });
     const pPath = await pp.evaluate(() => location.pathname);
     ok('(set-up: Pip (Public) and Bree sit at the DM\'s code table)', !!tid && tid === tid2, [tid, tid2]);
-    const shots = async (p, name) => { for (const cs of ['light', 'dark']) { await p.emulateMedia({ colorScheme: cs }); await p.screenshot({ path: OUT + '/homebrew-' + name + '-' + cs + '.png' }); } await p.emulateMedia({ colorScheme: 'light' }); };
+    const shots = async (p, name) => { for (const cs of ['light', 'dark']) { await p.emulateMedia({ colorScheme: cs }); await p.evaluate(() => Promise.race([Promise.all(document.getAnimations().filter(a => isFinite(a.effect?.getComputedTiming().endTime)).map(a => a.finished)), new Promise(r => setTimeout(r, 2000))])); await p.screenshot({ path: OUT + '/homebrew-' + name + '-' + cs + '.png' }); } await p.emulateMedia({ colorScheme: 'light' }); };
     const gear = async (p, path) => { if (path) await p.goto(B + path); else await p.reload(); await p.waitForSelector('#vitals');
       await p.evaluate(() => showTab('gear')); await p.evaluate(() => typeof giftsLoad === 'function' && giftsLoad()); await watch.still(p); };
     const menu = async (p, sel) => { await p.evaluate(s => { const m = document.querySelector(s).closest('.gmenu'); if (m.hidden) document.querySelector('[aria-controls="' + m.id + '"]').click(); }, sel); await p.click(sel); };

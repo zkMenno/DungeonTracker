@@ -98,7 +98,7 @@ func TestSearchGuard(t *testing.T) {
 			t.Errorf("the app's sort %q must pass", s)
 		}
 	}
-	if !subPrivate(`play/abcdefghijklmno?options=` + `{"query":{"filter":"state~'x'"}}`) || subPrivate(`play/abcdefghijklmno?options={"query":{"fields":"state"}}`) || subPrivate("play/abcdefghijklmno") {
+	if !subPrivate(`play/abcdefghijklmno?options=`+`{"query":{"filter":"state~'x'"}}`) || subPrivate(`play/abcdefghijklmno?options={"query":{"fields":"state"}}`) || subPrivate("play/abcdefghijklmno") {
 		t.Error("a live subscription: a filter naming state refused, plain fields and a bare topic pass")
 	}
 }
