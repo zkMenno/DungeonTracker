@@ -103,7 +103,8 @@
     "button": "Button to the app",
     "noteReply": "Small print when the sender can get a reply",
     "footer": "Footer of this email (after “dungeontracker.com ·”)",
-    "noteNoReply": "Small print when the sender left no address"
+    "noteNoReply": "Small print when the sender left no address",
+    "kindReport": "Kind: a report of someone’s uploaded picture"
   },
   "pb": {
     "_": [
@@ -219,5 +220,25 @@
     "title": "Text: Emails: 80 % used today",
     "lead": "Text: {n} of today’s {max} sign-in code emails h…",
     "note": "Text: The budget is a guard against floods: Scaleway…"
+  },
+  "removed": {
+    "_": [
+      "Email: an upload was removed (to its owner)",
+      "Sent to the player whose picture an admin removed after a report. Never names who reported it. Replies go to copyright@."
+    ],
+    "subject": "Subject (always the same)",
+    "title": "Heading",
+    "lead": "First line. {what} is one of the picture kinds below.",
+    "map": "Picture kind: a board map",
+    "handout": "Picture kind: a handout picture",
+    "sticker": "Picture kind: the DM’s own sticker",
+    "campimg": "Picture kind: a campaign picture",
+    "portrait": "Picture kind: a character portrait",
+    "foe": "Picture kind: an enemy token picture",
+    "npc": "Picture kind: an NPC picture",
+    "itempic": "Picture kind: a custom or homebrew item picture",
+    "where": "Label before the table or character name",
+    "why": "Label before the admin’s reason",
+    "note": "Small print: how to object, and not to put it back"
   }
 }
