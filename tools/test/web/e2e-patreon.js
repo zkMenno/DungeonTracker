@@ -2,7 +2,7 @@
 // Why: it shows storage and a badge from stored data and finishes a sign-in-like link, so this checks on a real server:
 //   1. with no Patreon client set on the server (every dev and test server by default): no card at all
 //   2. with one set (PATREON_CLIENT_ID in the server's environment; verify.sh passes it through): the card asks to link,
-//      shows the storage line (200 MB), links to /support, and the button is primary on the right
+//      shows the storage line (200 MB, on the Storage card since #294), links to /support, and the button is primary on the right
 //   3. an active link (written by the test superuser): the Supporter badge and the bigger storage line (700 MB)
 //   4. back from Patreon (on an account with no character yet) with someone else's or an old link: "took too long…", nothing linked, the code gone from the
 //      address bar; a cancel on Patreon says nothing changed
@@ -28,6 +28,8 @@ const B = watch.B;
   const open = async (p, q) => { await p.goto(B + '/' + (q || '')); await p.waitForSelector('[data-hometab=account]'); if (!q) await p.click('[data-hometab=account]');
     await p.waitForSelector('.htab[data-tab=account]:not([hidden])'); };
   const card = p => p.waitForSelector('#patreoncard:not([hidden]) .row', { timeout: 8000 }).then(() => true, () => false);
+  // the storage line moved to its own card (#294, web/index-account.js paintStorage): always there, filled in after the card
+  const line = (p, want) => watch.until(p, w => (document.querySelector('#storageline') || {}).textContent.includes(w), want, 8000);
   const shot = (p, name) => p.locator('#patreoncard').screenshot({ path: watch.shot('patreon-' + name + '.png') });
   let link = null;
   try {
@@ -54,7 +56,7 @@ const B = watch.B;
 
       await open(p);
       ok('2. the card asks to link', await card(p) && !!(await p.$('#patreonon')) && !(await p.$('#patreoncard .betatag')));
-      ok('2. storage line: 0 MB of 200 MB', /0 MB of 200 MB/.test(await p.textContent('#patreoncard')));
+      ok('2. storage line: 0 MB of 200 MB', await line(p, '0 MB of 200 MB'));
       ok('2. it points to the support page', !!(await p.$('#patreoncard a[href="/support"]')));
       ok('2. Link Patreon is the primary button, on the right', await p.evaluate(() => { const r = document.querySelector('#patreoncard .row'), btn = document.querySelector('#patreonon');
         return btn.classList.contains('primary') && r.lastElementChild === btn; }));
@@ -64,7 +66,7 @@ const B = watch.B;
       link = (await api('/api/collections/patreon_links/records', { user: a.record.id, patreon_id: String(t).slice(-9), tier: '111', active: true, plus_mb: 500, cap_mb: 1024 }, su)).j;
       await open(p);
       ok('3. an active patron: the Supporter badge', await card(p) && /Supporter/.test(await p.textContent('#patreoncard .betatag')));
-      ok('3. …and 700 MB of storage', /0 MB of 700 MB/.test(await p.textContent('#patreoncard')) && !!(await p.$('#patreonoff')));
+      ok('3. …and 700 MB of storage', await line(p, '0 MB of 700 MB') && !!(await p.$('#patreonoff')));
       for (const [w, s] of [[390, 'dark'], [390, 'light'], [1280, 'light']]) { const q = await page({ width: w, height: 900 }, s); await open(q); await card(q); await shot(q, 'active-' + w + '-' + s); await q.context().close(); }
 
       // 6. Download my data holds the link
@@ -79,7 +81,7 @@ const B = watch.B;
       ok('5. …with a red yes, Cancel focused (like Disconnect, #875)', await p.evaluate(() => { const y = document.querySelector('.askpop [data-a="1"]'); return /danger/.test(y.className) && !/primary/.test(y.className) && document.activeElement.dataset.a === '0'; }));
       await p.click('.askpop [data-a="1"]');
       await p.waitForSelector('#patreonon');
-      ok('5. …then the card asks to link again, 200 MB', /0 MB of 200 MB/.test(await p.textContent('#patreoncard')));
+      ok('5. …then the card asks to link again, 200 MB', await line(p, '0 MB of 200 MB'));
       ok('5. …and the link is gone', (await api('/api/collections/patreon_links/records/' + link.id, null, su)).s === 404); link = null;
     }
     ok('no page errors', !p.errs.length, p.errs);

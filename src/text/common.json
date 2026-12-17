@@ -222,5 +222,20 @@
     "perks": "As a thank-you, supporters get comfort extras such as more map storage and a supporter badge, never a feature.",
     "patreon": "Support on Patreon",
     "soon": "The Patreon page opens soon. Until then, a coffee helps just as much."
+  },
+  "upload": {
+    "zone": "Picture upload: drop, paste or choose a picture",
+    "drop": "Drop a picture here, or paste one.",
+    "choose": "Choose a picture",
+    "photo": "Take a photo",
+    "pasteHere": "Paste here",
+    "working": "Sending the picture…",
+    "notPicture": "That isn’t a picture. Choose a JPEG, PNG or WebP.",
+    "unreadable": "This browser can’t read that picture. Save it as JPEG or PNG and try again.",
+    "tooBig": "That picture is over 50 MB. Choose a smaller one.",
+    "offline": "You’re offline, so nothing was sent. Try again once you’re back online.",
+    "full": "Your storage is full ({quota}). Delete a picture you no longer need, or ask for more space.",
+    "failed": "That upload didn’t work. Try again.",
+    "usage": "Storage: {used} of {quota} used"
   }
 }

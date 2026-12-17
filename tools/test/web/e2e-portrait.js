@@ -1,11 +1,12 @@
 // Own portraits in the browser (#83: engine §18c, web/sheet-boot.js, web/index.js; the server side is
-// tools/test/web/portraittest.py). A player uploads a photo from ☰ → Customise → Portrait: the browser shrinks it
+// tools/test/web/portraittest.py). A player uploads a photo from ☰ → Customise → Portrait through the one uploader
+// zone (#294, web/uploader.js: pick, drag, paste; no storage line, portraits don't count): the browser shrinks it
 // before sending (under 1024 × 1024 px), the sheet reloads with it in the crest, the home page list shows it, someone
-// the sheet is shared with sees it (without the row), a file that isn't a picture is refused with the server's
-// message, and "Use D&D Beyond's" (after a yes) deletes it and brings the D&D Beyond portrait back. Before it goes up
+// the sheet is shared with sees it (without the row), a file the browser can't read (junk, HEIC) is refused before
+// anything is sent, and "Use D&D Beyond's" (after a yes) deletes it and brings the D&D Beyond portrait back. Before it goes up
 // the picture opens in the framing step (#704, web/token-frame.js): Cancel sends nothing, a drag and a zoom decide
 // what's kept, and the stored picture is that framed crop (its middle is the point dragged to the middle).
-// Screenshots (one contact sheet): $OUT/portrait-menu-390.png, $OUT/portrait-frame-390.png.
+// Screenshots (one contact sheet): $OUT/portrait-menu-{320,390,1280}-{light,dark}.png, $OUT/portrait-frame-390.png.
 // Run: node tools/test/web/e2e-portrait.js [server URL], or as part of bash tools/test.sh web.
 const { chromium } = require('playwright'), watch = require('./watch'), path = require('path'), fs = require('fs');
 const B = watch.B, OUT = process.env.OUT || '/tmp';
@@ -32,17 +33,34 @@ const PHOTO = path.join(__dirname, '..', 'fixtures', 'portrait-photo.jpg');
   const p = await signup('pic');
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p);
   await p.waitForSelector('#vitals'); const sheet = p.url();
-  const menu = async () => { await p.evaluate(() => { menuOpen = true; menuView = 'portrait'; paintMenu(); }); await p.waitForSelector('#menubox .picpick'); };
+  const menu = async () => { await p.evaluate(() => { menuOpen = true; menuView = 'portrait'; paintMenu(); }); await p.waitForSelector('#menubox .picpick .upzone'); };
+  const PICK = '#menubox .upzone input[data-in=pick]';
+  const zoneMsg = () => p.waitForFunction(() => { const m = document.querySelector('#menubox .upzone .upmsg'); return m && m.textContent && !/Sending/.test(m.textContent) && m.textContent; }).then(h => h.jsonValue());
+  // a picture made in the page, put into the zone by a drop or a paste event (as the browser does)
+  const into = (how) => p.evaluate(async how => { const c = document.createElement('canvas'); c.width = 300; c.height = 200;
+    const g = c.getContext('2d'); g.fillStyle = '#3060c0'; g.fillRect(0, 0, 300, 200);
+    const dt = new DataTransfer(); dt.items.add(new File([await new Promise(r => c.toBlob(r, 'image/png'))], 'x.png', { type: 'image/png' }));
+    const z = document.querySelector('#menubox .upzone'), t = how === 'paste' ? z.querySelector('.uppaste') : z;
+    t.dispatchEvent(how === 'paste' ? new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }) : new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); }, how);
   const crest = () => p.evaluate(() => { const i = document.querySelector('.top .crestpic'); return i ? { src: i.getAttribute('src'), w: i.naturalWidth, done: i.complete } : null; });
   await p.waitForFunction(() => { const i = document.querySelector('.top .crestpic'); return i && i.complete && i.naturalWidth > 0; });   // (the D&D Beyond picture, loaded)
   const before = await crest();
+  // #294 review nit: uploader.js failing once (offline) doesn't leave the Portrait row dead: back online, it loads
+  // (the load is made to fail in the page: the service worker can serve the file past a route block)
+  await p.evaluate(() => { window.__ls = window.loadScript; window.loadScript = () => Promise.reject(new Error('offline')); menuOpen = true; menuView = 'portrait'; paintMenu(); });
+  await p.waitForFunction(() => /connection/i.test(document.querySelector('#menubox .picpick')?.textContent || ''));
+  const dead = await p.evaluate(() => !document.querySelector('#menubox .upzone'));
+  await p.evaluate(() => { window.loadScript = window.__ls; dispatchEvent(new Event('online')); });
+  await p.waitForSelector('#menubox .picpick .upzone');
+  ok('uploader.js failing once (offline): the failed line and no zone, then back online the upload zone comes', dead);
   await menu();
-  const R0 = await p.evaluate(() => ({ sub: document.querySelector('#menubox [data-v=portrait] .dst span').textContent, btns: [...document.querySelectorAll('#menubox .picslot .btn')].map(x => x.textContent) }));
-  ok('☰ → Customise → Portrait: no own picture yet, one Upload button', /D&D Beyond|initials/.test(R0.sub) && R0.btns.length === 1 && /Upload/.test(R0.btns[0]), R0);
+  const R0 = await p.evaluate(() => ({ sub: document.querySelector('#menubox [data-v=portrait] .dst span').textContent, btns: [...document.querySelectorAll('#menubox .picslot .btn')].map(x => x.textContent),
+    storage: /Storage:/.test(document.querySelector('#menubox .picpick').textContent) }));
+  ok('☰ → Customise → Portrait: no own picture yet, the upload zone with Choose a picture, no storage line (portraits don’t count)', /D&D Beyond|initials/.test(R0.sub) && R0.btns.join() === 'Choose a picture' && !R0.storage, R0);
   // upload the photo (1600 × 1200, 290 KB, with a rotate tag): what goes over the wire is the shrunk one
   let sent = 0;
   p.on('request', r => { if (r.url().includes('/api/portrait/') && r.method() === 'POST') sent = (r.postDataBuffer() || Buffer.alloc(0)).length; });
-  await p.setInputFiles('#menubox input[data-picfile]', PHOTO);
+  await p.setInputFiles(PICK, PHOTO);
   await p.waitForSelector('dialog.tfdlg[open]');   // the framing step first (#704)
   await p.waitForFunction(() => !document.querySelector('dialog.tfdlg').getAnimations().length);   // (its fade-in done: the screenshot shows it settled)
   await p.screenshot({ path: path.join(OUT, 'portrait-frame-390.png') });
@@ -58,15 +76,22 @@ const PHOTO = path.join(__dirname, '..', 'fixtures', 'portrait-photo.jpg');
   ok('after the reload the crest shows the own picture (512 px wide, kept in the page)', after && /^data:image\/jpeg/.test(after.src) && after.w === 512, after && after.w);
   await menu();
   const R1 = await p.evaluate(() => ({ sub: document.querySelector('#menubox [data-v=portrait] .dst span').textContent, btns: [...document.querySelectorAll('#menubox .picslot .btn')].map(x => x.textContent),
-    prev: (document.querySelector('#menubox .picprev img') || {}).naturalWidth || 0, primaryLast: document.querySelector('#menubox .picslot .sndbtns .btn:last-of-type').classList.contains('primary') }));
-  ok('the row now says "Your own picture", with Use D&D Beyond’s and Replace (primary on the right) and a preview', /own/.test(R1.sub) && R1.btns.length === 2 && /Replace/.test(R1.btns[1]) && R1.primaryLast && R1.prev > 0, R1);
-  await p.locator('#menubox').screenshot({ path: path.join(OUT, 'portrait-menu-390.png') });
-  // not a picture: the server's message under the buttons, the picture stays
+    prev: (document.querySelector('#menubox .picprev img') || {}).naturalWidth || 0 }));
+  ok('the row now says "Your own picture", with Use D&D Beyond’s, the zone and a preview', /own/.test(R1.sub) && R1.btns.join() === 'Use D&D Beyond’s,Choose a picture' && R1.prev > 0, R1);
+  for (const scheme of ['light', 'dark']) for (const w of [320, 390, 1280]) {
+    await p.emulateMedia({ colorScheme: scheme }); await p.setViewportSize({ width: w, height: 900 }); await p.evaluate(() => paintMenu());
+    await p.evaluate(() => document.querySelector('#menubox .picpick').scrollIntoView({ block: 'center' }));   // (clear of the sticky menu header)
+    await p.locator('#menubox .picpick').screenshot({ path: path.join(OUT, `portrait-menu-${w}-${scheme}.png`), animations: 'disabled', style: '#verifynudge,.setsaved{display:none!important}' });
+  }
+  await p.emulateMedia({ colorScheme: 'light' }); await p.setViewportSize({ width: 390, height: 900 });
+  // a file the browser can't read (junk named .jpg, an iPhone HEIC): the zone says so, nothing is sent, the picture stays
+  sent = 0;
   const junk = path.join(OUT, 'not-a-picture.jpg'); fs.writeFileSync(junk, 'this is not a picture');
-  await p.setInputFiles('#menubox input[data-picfile]', junk);
-  await p.waitForFunction(() => { const m = document.querySelector('#menubox .picslot .sndmsg'); return m && !/Sending/.test(m.textContent); });
-  const M = await p.textContent('#menubox .picslot .sndmsg');
-  ok('a file that isn’t a picture: the server’s message shows, no reload', /isn’t a picture we can use/.test(M) && /^data:image\/jpeg/.test((await crest()).src), M);
+  await p.setInputFiles(PICK, junk); const M = await zoneMsg();
+  await p.evaluate(() => { document.querySelector('#menubox .upzone .upmsg').textContent = ''; });
+  await p.setInputFiles(PICK, { name: 'IMG_0001.HEIC', mimeType: 'image/heic', buffer: Buffer.from('ftypheic not really') });
+  const H = await zoneMsg();
+  ok('junk named .jpg, then a HEIC: “save it as JPEG or PNG”, nothing sent, no reload', /JPEG or PNG/.test(M) && /JPEG or PNG/.test(H) && sent === 0 && /^data:image\/jpeg/.test((await crest()).src), { M, H, sent });
   // the home page list
   await p.goto(B + '/'); await p.waitForSelector('#mine .ch');
   const L = await p.evaluate(() => { const i = document.querySelector('#mine .chpic img'); return i ? { src: i.getAttribute('src'), w: i.naturalWidth } : null; });
@@ -85,12 +110,19 @@ const PHOTO = path.join(__dirname, '..', 'fixtures', 'portrait-photo.jpg');
     const g = c.getContext('2d'); g.fillStyle = '#28a03c'; g.fillRect(0, 0, 800, 200); g.fillStyle = '#dc1414'; g.fillRect(560, 0, 80, 200);
     const b = await new Promise(r => c.toBlob(r, 'image/png')); return [...new Uint8Array(await b.arrayBuffer())]; })) };
   sent = 0;
-  await p.setInputFiles('#menubox input[data-picfile]', wide); await p.waitForSelector('dialog.tfdlg[open]');
+  await p.setInputFiles(PICK, wide); await p.waitForSelector('dialog.tfdlg[open]');
   await p.click('[data-tf=cancel]'); await p.waitForSelector('dialog.tfdlg', { state: 'detached' });
-  await p.waitForFunction(() => document.activeElement && document.activeElement.dataset.do === 'pick');   // (Cancel done: the focus is back)
-  const C = await p.evaluate(() => ({ menu: !!document.querySelector('#menubox .picpick'), focus: document.activeElement && document.activeElement.dataset.do, msg: (document.querySelector('#menubox .picslot .sndmsg') || {}).textContent || '' }));
-  ok('…Cancel sends nothing: no upload, the menu stays with the focus back on Replace', sent === 0 && C.menu && C.focus === 'pick' && !/Sending/.test(C.msg), { sent, C });
-  await p.setInputFiles('#menubox input[data-picfile]', wide); await p.waitForSelector('dialog.tfdlg[open]');
+  await p.waitForFunction(() => document.activeElement && document.activeElement.dataset.up === 'pick');   // (Cancel done: the focus is back)
+  const C = await p.evaluate(() => ({ menu: !!document.querySelector('#menubox .picpick'), focus: document.activeElement && document.activeElement.dataset.up, msg: document.querySelector('#menubox .upzone .upmsg').textContent }));
+  ok('…Cancel sends nothing: no upload, the menu stays with the focus back on Choose a picture', sent === 0 && C.menu && C.focus === 'pick' && !C.msg, { sent, C });
+  // a picture dropped on the zone, and one pasted into its Paste here box: each opens the framing step (Cancel: nothing sent)
+  for (const how of ['drop', 'paste']) {
+    await into(how); await p.waitForSelector('dialog.tfdlg[open]');
+    await p.click('[data-tf=cancel]'); await p.waitForSelector('dialog.tfdlg', { state: 'detached' });
+  }
+  ok('a dropped picture and a pasted one open the framing step too', sent === 0, { sent });
+  await p.waitForFunction(() => !document.querySelector('#menubox .upzone[aria-busy]'));
+  await p.setInputFiles(PICK, wide); await p.waitForSelector('dialog.tfdlg[open]');
   // it opens filling the circle (200 of the 800 px across, the middle at x 400): drag left by almost the preview's
   // width, so about x 590 (the red band) comes to the middle; then + twice zooms in on it
   const v = await p.locator('.tfview').boundingBox();
