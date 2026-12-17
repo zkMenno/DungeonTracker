@@ -22,7 +22,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _http
 from _http import req, check, all_ok
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
-PORT, WORK = 8098, '/tmp/staffnotify'
+PORT = int(os.environ.get('STAFFNOTIFY_PORT', '8098'))   # a run in another worktree passes its own
+WORK = '/tmp/staffnotify-%d' % PORT
 _http.B = 'http://127.0.0.1:%d' % PORT
 SINK = os.environ.get('MAILSINK', '/tmp/mailsink.txt')
 R = uuid.uuid4().hex[:6]
