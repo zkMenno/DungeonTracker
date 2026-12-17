@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- e2e-uploader's own page (#294): one Uploader zone (web/uploader.js) in a card, with a text field and an "NPC notes"
+     box beside it, so slice 1 runs alone (no dialog of the app needed). Served by the test through page.route at
+     /uploader-test.html on the local server; the scripts and styles are the server's own built files. ?p= picks the
+     profile; window.mode picks what send does: 'ok' (just records), 'hold' (waits for window.release), 'real' (POSTs
+     the campaign picture of window.table, so the server's own 400s and network failures reach the uploader). -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/engine/theme.css"><link rel="stylesheet" href="/home.css"></head>
+<body><main class="wrap" style="padding:16px">
+<section class="card" id="card"><h2>Campaign picture</h2><p class="small" id="usage">&nbsp;</p></section>
+<p><label>Name <input id="name" type="text"></label></p>
+<p><label>NPC notes <textarea id="notes" rows="3"></textarea></label></p>
+</main>
+<script src="/pocketbase.umd.js"></script><script src="/uploader.js"></script>
+<script>
+  window.sent = []; window.mode = 'ok'; window.table = '';
+  const pb = new PocketBase(location.origin);
+  const send = async blob => {
+    const b = await createImageBitmap(blob); sent.push({ size: blob.size, type: blob.type, w: b.width, h: b.height });
+    if (mode === 'hold') await new Promise(r => { window.release = r; });
+    if (mode === 'real') { const f = new FormData(); f.append('file', blob, 'c.jpg'); return pb.send('/api/board/map/campimg/' + table, { method: 'POST', body: f, requestKey: null }); }
+    return 'done';
+  };
+  const z = Uploader.zone({ profile: new URLSearchParams(location.search).get('p') || 'campaign', pb, send, done: r => { window.result = r; } });
+  document.getElementById('card').appendChild(z);
+  Uploader.usage(pb).then(u => { if (u) document.getElementById('usage').textContent = u.text; });
+</script>
+</body></html>

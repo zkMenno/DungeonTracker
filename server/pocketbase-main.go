@@ -373,7 +373,7 @@ var serverTexts = map[string]string{
 	"vttBad":       "That map file can’t be read. Export it again as Universal VTT (.dd2vtt, .uvtt or .df2vtt).",
 	"vttBig":       "That map file has too much in it to read: over 50,000 wall points, or over 2 MB besides its picture. Simplify its walls and lights and export it again.",
 	"handoutFull":  "This table has 12 handouts already. Remove one first.",
-	"handoutQuota": "Your uploads fill your storage. Remove a map, scene, handout or sticker first.",
+	"handoutQuota": "Your uploads fill your storage. Delete a map, scene, handout or sticker, or an enemy, NPC, campaign or item picture first.",
 	"stickerFull":  "You have 40 stickers of your own already. Remove one first.",
 	// an NPC shown to the table (board_handouts.go showNpc, #695)
 	"npcGone":  "That NPC isn’t there any more. Reload to see your NPCs.",
@@ -607,6 +607,7 @@ func main() {
 		boardLiveRoutes(se.Router)     // map board pings and drawings (server/board_live.go, #343)
 		linkPreviewRoutes(se.Router)   // link previews set by staff (server/link_previews.go, #546)
 		patreonRoutes(se.Router)       // Patreon supporters: link, webhook, your own storage (server/patreon.go, #647)
+		storageRoutes(se.Router)       // your own storage line: used and quota (server/storage_usage.go, #294)
 		clientErrorRoutes(se.Router)   // script errors from players' devices into the log (server/client_errors.go, #459)
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtHeaders", Func: securityHeaders})
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtJsGate", Func: jsGate}) // a rush waits here (server/js_gate.go)

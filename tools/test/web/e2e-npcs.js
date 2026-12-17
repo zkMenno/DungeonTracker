@@ -23,11 +23,14 @@
 //      with name and line on both within 2 s; an art-library NPC as art; an Innkeeper's drawing as a name-and-line
 //      card; a tag in the line shows as text (nothing runs); the stored handouts hold no notes; a new NPC's button
 //      waits for Inscribe; the co-DM has none. Screenshots: Pip's card at 390, light and dark (npcs-show-*.png).
+//  12. The one uploader (#294): the picture area holds the drop zone and the DM's storage line; a picture dragged
+//      onto the zone, or pasted into it, opens Remove background (Cancel sends nothing); a picture pasted into the notes
+//      sends nothing; storage full (an admin's 1 MB, 3 MB used): the full message with that quota, nothing stored.
 //  10. Screenshots (npcs-*.png in $OUT): the tab bar at 320 px (and nothing spills out of it), the list and the open
 //      profile at 390 and 1280, light and dark, and the framing step; the enemy picture upload shows the same step.
 // Run: node tools/test/web/e2e-npcs.js [server URL], or through bash tools/verify.sh e2e-npcs.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab'), zlib = require('zlib'), fs = require('fs');
-const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
+const B = watch.B, OUT = process.env.OUT || '/tmp/verify', PICK = '#npcprof .upzone [data-up=pick]';
 function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
   const crcT = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
   const crc = b => { let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
@@ -55,6 +58,7 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
     const openRow = async (p, name) => { await p.locator('#dmnpcs .npcrow').filter({ has: p.locator('.npcrn', { hasText: name }) }).first().click(); await p.waitForSelector('#npcprof'); };
     const link = async (p, q, key) => { await p.click('#npcfoe'); await p.fill('#npcfq', q); await p.click('[data-npcfoe="' + key + '"]'); };
     const lib0 = await lib();
+    const srv0 = async () => (await call(d, '/api/npcs')).j.npcs.find(n => n.name === 'Bram');
 
     // ── 1. Bram ──
     await dmTab(d, 'npcs');
@@ -64,10 +68,10 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
     await d.waitForFunction(() => document.querySelectorAll('#npcrole option').length > 5);
     await d.selectOption('#npcrole', 'innkeeper'); await d.waitForSelector('#npcsp');
     await d.fill('#npcnotes', 'Owes the thieves’ guild 40 gold.');
-    ok('no picture upload before the first Inscribe', !(await d.$('#npcpicup')));
+    ok('no picture upload before the first Inscribe', !(await d.$('#npcprof .upzone')));
     await inscribe(d, 'Inscribed');
     ok('Inscribe saves Bram', JSON.stringify(await names(d)) === '["Bram"]', await names(d));
-    const [chooser] = await Promise.all([d.waitForEvent('filechooser'), d.click('#npcpicup')]);
+    const [chooser] = await Promise.all([d.waitForEvent('filechooser'), d.click(PICK)]);
     await chooser.setFiles(wide);
     await d.waitForSelector('dialog.bgdlg[open]'); await d.click('[data-bg=use]');
     await d.waitForSelector('dialog.tfdlg[open]');
@@ -109,6 +113,44 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
     await d.screenshot({ path: OUT + '/npcs-profile-1280.png' });
     await d.emulateMedia({ colorScheme: 'dark' }); await d.screenshot({ path: OUT + '/npcs-profile-1280-dark.png' }); await d.emulateMedia({ colorScheme: 'light' });
 
+    // ── 12. the one uploader (#294) ──
+    {
+      const pics = []; d.on('request', r => { if (/\/api\/board\/map\/npcpic\//.test(r.url()) && r.method() === 'POST') pics.push(r.url()); });
+      const use = () => d.evaluate(() => (document.querySelector('#npcprof .npcuse') || {}).textContent || '');
+      ok('12. the picture area shows the DM\'s storage line', await watch.until(d, () => /^Storage: \d+ MB of 200 MB used$/.test((document.querySelector('#npcprof .npcuse') || {}).textContent || '')), await use());
+      const bytes = Array.from(fs.readFileSync(wide));
+      // drop or paste the wide PNG on sel, as a desktop or a phone's clipboard hands it over
+      const hand = (sel, kind) => d.evaluate(([sel, kind, bytes]) => { const el = document.querySelector(sel); el.focus();
+        const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array(bytes)], 'art.png', { type: 'image/png' }));
+        const e = kind === 'paste' ? new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }) : new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true });
+        el.dispatchEvent(e); return { prevented: e.defaultPrevented, busy: !!document.querySelector('#npcprof .upzone[aria-busy]') }; }, [sel, kind, bytes]);   // (the zone marks itself busy at once on a picture it takes)
+      const bgCancel = async () => { await d.click('[data-bg=cancel]'); await d.waitForSelector('dialog.bgdlg', { state: 'detached' }); await d.waitForFunction(() => !document.querySelector('#npcprof .upzone[aria-busy]')); };
+      await hand('#npcprof .upzone', 'drop');
+      ok('…a picture dropped on the zone opens Remove background', await d.waitForSelector('dialog.bgdlg[open]', { timeout: 10000 }).then(() => true, () => false));
+      await bgCancel();
+      await hand('#npcprof .uppaste', 'paste');
+      ok('…a picture pasted into the zone opens Remove background', await d.waitForSelector('dialog.bgdlg[open]', { timeout: 10000 }).then(() => true, () => false));
+      await bgCancel();
+      ok('…Cancel sends nothing', pics.length === 0, pics);
+      const before = await d.inputValue('#npcnotes'), np = await hand('#npcnotes', 'paste');
+      ok('…a picture pasted into the notes: the zone doesn\'t take it, nothing sent or opened', !np.prevented && !np.busy && pics.length === 0 && !(await d.$('dialog.bgdlg')) && await d.inputValue('#npcnotes') === before, np);
+      // storage full: an admin's 1 MB, with 3 MB of enemy pictures already stored (old uploads kept, D5)
+      const SU = await watch.su(B), J = { 'content-type': 'application/json', Authorization: SU }, uid = await d.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')).record.id);
+      await fetch(B + '/api/collections/users/records/' + uid, { method: 'PATCH', headers: J, body: JSON.stringify({ storage_mb: 1 }) });
+      const fp = await (await fetch(B + '/api/collections/foe_pics/records', { method: 'POST', headers: J, body: JSON.stringify({ owner: uid, eid: 'np' + String(t).slice(-6), bytes: 3 << 20 }) })).json();
+      const p0 = await srv0();
+      await d.click('#npcclose'); await openRow(d, 'Bram');
+      ok('…over its quota: the line says so', await watch.until(d, () => /Storage: 3 MB of 1 MB used/.test((document.querySelector('#npcprof .npcuse') || {}).textContent || '')), await use());
+      const [ch0] = await Promise.all([d.waitForEvent('filechooser'), d.click(PICK)]); await ch0.setFiles(wide);
+      await d.waitForSelector('dialog.bgdlg[open]'); await d.click('[data-bg=use]'); await d.waitForSelector('dialog.tfdlg[open]'); await d.click('[data-tf=use]');
+      await d.waitForFunction(() => /storage is full/.test(document.querySelector('#npcprof .dmmsg').textContent), null, { timeout: 15000 }).catch(() => {});
+      const p1 = await srv0();
+      ok('…an upload with storage full: "Your storage is full (1 MB)", the picture unchanged', /Your storage is full \(1 MB\)/.test(await msg(d)) && p1.pic === p0.pic && p1.updated === p0.updated, [await msg(d), p0.pic, p1.pic]);
+      await fetch(B + '/api/collections/users/records/' + uid, { method: 'PATCH', headers: J, body: JSON.stringify({ storage_mb: 0 }) });
+      await fetch(B + '/api/collections/foe_pics/records/' + fp.id, { method: 'DELETE', headers: J });
+      await d.click('#npcclose'); await openRow(d, 'Bram');
+    }
+
     // ── 6. offline, then a stale tab ──
     await d.fill('#npcshown', 'Pours a fine ale'); await d.context().setOffline(true);
     await inscribe(d, 'offline');
@@ -129,7 +171,7 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
     const srv = async () => (await call(d, '/api/npcs')).j.npcs.find(n => n.name === 'Bram');
     const changed = () => d.waitForFunction(() => /another device or tab/.test(document.querySelector('#npcprof .dmmsg').textContent));
     await other('Upload race.'); let p0 = await srv();
-    const [ch1] = await Promise.all([d.waitForEvent('filechooser'), d.click('#npcpicup')]); await ch1.setFiles(wide);
+    const [ch1] = await Promise.all([d.waitForEvent('filechooser'), d.click(PICK)]); await ch1.setFiles(wide);
     await d.waitForSelector('dialog.bgdlg[open]'); await d.click('[data-bg=use]'); await d.waitForSelector('dialog.tfdlg[open]');
     rr = reread(); await d.click('[data-tf=use]'); await changed();
     let p1 = await srv();
