@@ -14,7 +14,7 @@
 const fs = require('fs'), path = require('path');
 const { check, withBrowser, fixtureSheet, offlineExternal, serverUp, url, OUT, viaMenu, still, covPage } = require('./lib');
 fs.mkdirSync(OUT, { recursive: true });
-const ME = 'pipcharacter001', RING = 'gdmring00000001', WAND = 'gdmwand00000001', GONE = 'gdmgone00000001', PIC = 'hring00000000001';
+const RING = 'gdmring00000001', WAND = 'gdmwand00000001', GONE = 'gdmgone00000001', PIC = 'hring00000000001';
 const F = fixtureSheet('rogue-fighter', d => { d.syncedAt = '2026-12-01T10:00:00Z'; }, 'homebrew-merge');
 const now = () => new Date().toISOString().replace('T', ' ');
 // a DM's gift row as giftsApi gives it (src '', dm, all of it left while pending); it: the snapshot (homebrew_utils.js)
