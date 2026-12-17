@@ -1,8 +1,9 @@
 // ── DM screen: 🎭 NPCs, the DM's named NPCs (#694, for #689; spec: the project doc claude/canvas-npc-spec.md and the
 // Job #694 amendments; server: server/pb_hooks/npcs.pb.js and server/npc_pics.go, #693) ─────────────────────────────
 // What it does: the NPCs tab (the DM's only: dm.js keeps it off the co-DM's tab bar). A list with search and New, a
-// row per NPC (picture, name, role); a row opens its profile: picture (an upload through Remove background and the
-// framing step, DMFoes.framedPic; the role's drawing; or art library art; Remove picture), name, role, species and
+// row per NPC (picture, name, role); a row opens its profile: picture (an upload through the one uploader, web/uploader.js
+// (#294: pick, drag, paste, camera; shrunk to 1024 px, PNG kept see-through), then Remove background and the framing
+// step, DMFoes.framedPic; the role's drawing; or art library art; Remove picture; the DM's storage line), name, role, species and
 // age, token size, the linked stat block (one of My enemies or a book monster), the public line and the DM's notes
 // (4 KB, counted as typed). Inscribe saves through POST /api/npcs with the `updated` it read, so a save from another
 // tab or device since gets the server's "changed" line instead of overwriting it; Delete asks first. Add to fight puts
@@ -18,7 +19,7 @@
 (() => {
   window.DMNpcs = { init(o) {
     const E = o.esc, F0 = { id: '', updated: '', name: '', role: '', sp: '', age: '', notes: '', shown: '', foe: '', sz: '', art: '', pic: '' };
-    const S = { list: null, err: false, q: '', F: null, msg: '', bad: false, busy: false, ask: false, tok: '', tokAt: 0, roles: [], pick: false, pq: '', book: null, lib: null, libOpen: false, art: {} };
+    const S = { list: null, err: false, q: '', F: null, msg: '', bad: false, busy: false, ask: false, tok: '', tokAt: 0, roles: [], pick: false, pq: '', book: null, lib: null, libOpen: false, art: {}, use: '' };
     const SP = { human: '{{plain:home.dm.foes.species.human}}', aasimar: '{{plain:home.dm.foes.species.aasimar}}', dragonborn: '{{plain:home.dm.foes.species.dragonborn}}',
       dwarf: '{{plain:home.dm.foes.species.dwarf}}', elf: '{{plain:home.dm.foes.species.elf}}', gnome: '{{plain:home.dm.foes.species.gnome}}', goliath: '{{plain:home.dm.foes.species.goliath}}',
       halfling: '{{plain:home.dm.foes.species.halfling}}', orc: '{{plain:home.dm.foes.species.orc}}', tiefling: '{{plain:home.dm.foes.species.tiefling}}' };
@@ -30,11 +31,18 @@
     const bytes = s => new TextEncoder().encode(s).length;
     const nice = id => { const s = String(id || '').replace(/-/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
     const roleName = r => { const x = S.roles.find(e => e.i === r); return x ? x.n : nice(r); };
-    const paint = () => { readForm(); o.repaint(); };
+    // the upload zone is one element kept across redraws (its busy state and listeners live on it): each drawing has an
+    // empty #npcupz it goes back into, at once after our own redraws (so a focus inside it stays), else after dm.js's
+    let zone = null;
+    const attach = () => { const p = zone && document.getElementById('npcupz'); if (p && zone.parentNode !== p) p.appendChild(zone); };
+    new MutationObserver(attach).observe(o.root, { childList: true, subtree: true });
+    const draw = () => { const f = zone && zone.contains(document.activeElement) && document.activeElement; o.repaint(); attach(); if (f && f.isConnected) f.focus({ preventScroll: true }); };
+    const paint = () => { readForm(); draw(); };
     // the server's reason, else the offline words fitting what was tried (off); a 409 ("changed in another tab or device")
     // reloads the list, so the profile opened again shows the newer record (the open one keeps what was typed)
+    const reread = e => { if (e && e.status === 409) api('/api/npcs', 'GET').then(j => { if (j && j.npcs) { S.list = j.npcs; paint(); } }).catch(() => {}); };
     const fail = (e, off) => {
-      if (e && e.status === 409) api('/api/npcs', 'GET').then(j => { if (j && j.npcs) { S.list = j.npcs; paint(); } }).catch(() => {});
+      reread(e);
       return e && e.status ? ((e.response && e.response.message) || e.message || '{{plain:home.dm.npcs.failed}}') : off || '{{plain:home.dm.npcs.offline}}';
     };
     const stamp = F => '?updated=' + encodeURIComponent(F.updated || '');   // a picture change carries the `updated` the profile read
@@ -43,8 +51,10 @@
     async function load(){
       if (!S.roles.length) fetch('/npc-roles.json').then(r => r.ok ? r.json() : null).then(j => { S.roles = (j && Array.isArray(j.r) ? j.r : []).filter(e => e && typeof e.i === 'string' && typeof e.n === 'string'); paint(); }).catch(() => {});
       try { S.list = (await api('/api/npcs', 'GET')).npcs || []; S.err = false; await token(); } catch (_) { S.err = true; }
-      paint();
+      paint(); usage();
     }
+    // the DM's storage line under the picture ("Storage: 12 MB of 200 MB used"), read again after each picture change
+    async function usage(){ const u = window.Uploader && await window.Uploader.usage(o.pb); S.use = u ? u.text : ''; paint(); }
     // the file token for the pictures (protected files; PocketBase's tokens run out after about 3 minutes)
     async function token(){
       if (!S.list || !S.list.some(n => n.pic) || Date.now() - S.tokAt < 90000) return;
@@ -83,7 +93,7 @@
       if (el('npcsp')) { F.sp = el('npcsp').value; F.age = el('npcage').value; }
       if (el('npcfq')) S.pq = el('npcfq').value;
     }
-    const open = n => { S.F = Object.assign({}, F0, n, { sz: n ? szOf(n) : '' }); S.ask = false; S.pick = false; S.libOpen = false; S.msg = ''; S.bad = false; };
+    const open = n => { S.F = Object.assign({}, F0, n, { sz: n ? szOf(n) : '' }); S.ask = false; S.pick = false; S.libOpen = false; S.msg = ''; S.bad = false; if (n) usage(); };   // the storage line read fresh (another tab may have uploaded)
     async function save(){
       const F = S.F; if (!F || S.busy) return;
       S.bad = true;
@@ -110,33 +120,32 @@
     }
     // the picture: upload (Remove background, then framing), replacing the old one; its new `updated` is kept for the next save
     // (written to the profile only if it still shows that NPC; the list row either way)
-    let picIn = null;
-    function pickFile(){
-      if (!picIn) {
-        picIn = document.createElement('input'); picIn.type = 'file'; picIn.id = 'npcpicfile'; picIn.accept = 'image/png,image/jpeg,image/webp'; picIn.hidden = true; document.body.appendChild(picIn);
-        picIn.addEventListener('change', async () => { const f = picIn.files && picIn.files[0]; picIn.value = ''; if (f && S.F && S.F.id) upload(S.F.id, f); });
-      }
-      picIn.click();
-    }
-    async function upload(id, file){
+    // the uploader's send: the shrunk picture through Remove background and framing, then up; Cancel, or another NPC
+    // opened meanwhile, sends nothing. A failed request is thrown as it is (the uploader words it: offline, storage full,
+    // or the server's own line, a 409's "changed" too, which also reloads the list)
+    async function send(file){
+      const id = S.F && S.F.id; if (!id) return null;
       const blob = await window.DMFoes.framedPic(file);
-      if (!blob || !S.F || S.F.id !== id) { const b = document.getElementById('npcpicup'); if (b) b.focus(); return; }
-      S.busy = true; S.msg = '{{plain:home.dm.npcs.picSending}}'; S.bad = false; paint();
+      if (!blob || !S.F || S.F.id !== id) return null;
+      S.busy = true; paint();
       try {
         const fd = new FormData(); fd.append('file', blob, 'token');
         const r = await o.pb.send('/api/board/map/npcpic/' + encodeURIComponent(id) + stamp(S.F), { method: 'POST', body: fd, requestKey: null });
         S.list = S.list.map(x => x.id === id ? Object.assign({}, x, { pic: r.pic, updated: r.updated }) : x);
-        if (S.F && S.F.id === id) { S.F.pic = r.pic; S.F.updated = r.updated; S.msg = ''; }
+        if (S.F && S.F.id === id) { S.F.pic = r.pic; S.F.updated = r.updated; }
         S.tokAt = 0; await token();
-      } catch (e) { if (S.F && S.F.id === id) { S.msg = fail(e, '{{plain:home.dm.npcs.offlinePic}}'); S.bad = true; } }
-      S.busy = false; paint();
+        return r;
+      } catch (e) { reread(e); throw e; }
+      finally { S.busy = false; usage(); }
     }
+    // its messages go to the profile's own line (one place for every message here)
+    const say = (t, bad) => { if (!S.F) return; S.msg = t; S.bad = !!bad; paint(); };
     async function dropPic(){
       const F = S.F; if (!F) return;
       F.art = '';
       if (F.pic) {
         S.busy = true; paint();
-        try { const r = await api('/api/board/map/npcpic/' + encodeURIComponent(F.id) + stamp(F), 'DELETE'); F.pic = ''; F.updated = r.updated; S.list = S.list.map(x => x.id === F.id ? Object.assign({}, x, { pic: '', updated: r.updated }) : x); }
+        try { const r = await api('/api/board/map/npcpic/' + encodeURIComponent(F.id) + stamp(F), 'DELETE'); F.pic = ''; F.updated = r.updated; S.list = S.list.map(x => x.id === F.id ? Object.assign({}, x, { pic: '', updated: r.updated }) : x); usage(); }
         catch (e) { S.msg = fail(e, '{{plain:home.dm.npcs.offlinePic}}'); S.bad = true; }
         S.busy = false;
       }
@@ -208,12 +217,13 @@
     function profile(){
       const F = S.F, b = S.busy ? ' disabled' : '', n = bytes(F.notes);
       const hits = S.pick ? foeHits() : [];
+      if (F.id && !zone && window.Uploader) zone = window.Uploader.zone({ profile: 'npc', send, pb: o.pb, say });
       const pic = '<div class="dmfield npcpic" role="group" aria-labelledby="npcpiclab"><span class="small muted" id="npcpiclab">{{home.dm.npcs.fPic}}</span><div class="row npcpicrow">' + face(F)
-        + '<div class="row npcpicbtns">' + (F.id ? '<button type="button" class="btn" id="npcpicup"' + b + '>{{home.dm.npcs.picUpload}}</button>' : '')
-        + (F.role ? '<button type="button" class="btn" id="npcpicrole"' + b + '>{{home.dm.npcs.picRole}}</button>' : '')
+        + '<div class="row npcpicbtns">' + (F.role ? '<button type="button" class="btn" id="npcpicrole"' + b + '>{{home.dm.npcs.picRole}}</button>' : '')
         + '<button type="button" class="btn" id="npcpiclib" aria-expanded="' + S.libOpen + '"' + b + '>{{home.dm.npcs.picLib}}</button>'
         + (F.pic || F.art ? '<button type="button" class="btn quiet" id="npcpicdel"' + b + '>{{home.dm.npcs.picRemove}}</button>' : '') + '</div></div>'
-        + (F.id ? '' : '<span class="small muted">{{home.dm.npcs.picSaveFirst}}</span>')
+        + (F.id ? '<div id="npcupz"></div>' : '<span class="small muted">{{home.dm.npcs.picSaveFirst}}</span>')
+        + (S.use ? '<span class="small muted npcuse">' + E(S.use) + '</span>' : '')
         + (S.libOpen ? (S.lib === null ? '<p class="small muted" role="status">{{home.dm.npcs.libLoading}}</p>' : S.lib.length
           ? sel('npcart', '{{home.dm.npcs.libPick}}', [['', '']].concat(S.lib.map(a => ['lib:' + a.pack + '/' + a.monster, nice(a.monster)])), F.art) : '<p class="small muted">{{home.dm.npcs.libEmpty}}</p>') : '')
         + '</div>';
@@ -247,11 +257,11 @@
     o.root.addEventListener('click', e => {
       const t = e.target.closest('#dmnpcs button'); if (!t || t.disabled) return;
       const id = t.id, F = S.F; readForm();
-      if (t.dataset.npc) { open(S.list.find(n => n.id === t.dataset.npc)); o.repaint(); if (Date.now() - S.tokAt >= 90000) token().then(paint); const n = document.getElementById('npcname'); if (n) n.focus(); return; }
+      if (t.dataset.npc) { open(S.list.find(n => n.id === t.dataset.npc)); draw(); if (Date.now() - S.tokAt >= 90000) token().then(paint); const n = document.getElementById('npcname'); if (n) n.focus(); return; }
       if (t.dataset.npcfoe !== undefined) { F.foe = t.dataset.npcfoe; S.pick = false; paint(); const b = document.getElementById('npcfoe'); if (b) b.focus(); return; }
       switch (id) {
-        case 'npcnew': open(null); o.repaint(); { const n = document.getElementById('npcname'); if (n) n.focus(); } return;
-        case 'npcclose': S.F = null; o.repaint(); return;
+        case 'npcnew': open(null); draw(); { const n = document.getElementById('npcname'); if (n) n.focus(); } return;
+        case 'npcclose': S.F = null; draw(); return;
         case 'npcsave': return save();
         case 'npcdel': S.ask = true; paint(); { const n = document.getElementById('npcdelno'); if (n) n.focus(); } return;
         case 'npcdelno': S.ask = false; paint(); return;
@@ -259,7 +269,6 @@
         case 'npcfight': return toFight();
         case 'npcshow': return show();
         case 'npcfoe': return pickOpen();
-        case 'npcpicup': return pickFile();
         case 'npcpicrole': F.art = 'tok:npcs/' + F.role; return paint();
         case 'npcpiclib': return libOpen();
         case 'npcpicdel': return dropPic();
