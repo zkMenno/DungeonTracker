@@ -365,6 +365,8 @@ details.dmbecome:not([open]){gap:0}
 .dmhead > .dmban{--cp:20px}
 }   /* (the DM screen's cards have 20 px of padding there) */
 .dmcampprev{width:100%;margin:0;border-radius:12px;max-width:420px;border:1px solid var(--line)}
+/* the card's own Hang button opens the uploader's picker: its Choose button (and a row left empty) not shown twice */
+.dmcampimg .upzone [data-up=pick],.dmcampimg .upzone .uprow:not(:has([data-up=photo])){display:none}
 .dmanother,.dmback{justify-content:center}
 /* ── 🎭 NPCs (#694, web/dm-npcs.js): the list (a row per NPC: its round face, name and role) and the open profile.
    Laptop: the list left, the profile right. Phone: an open profile takes the tab, Close goes back to the list. */
