@@ -288,7 +288,7 @@
     "linkedHow": "To link one, wait until your changes have synced, sign out (☰ → Leave the table), then sign in with it using this account’s email address. A different address makes a new, separate account. With Apple, choose Share My Email.",
     "linkedCouldnt": "Couldn’t load them right now. Reload the page to try again.",
     "unlinkTitle": "Disconnect {name}?",
-    "unlinkText": "You won’t be able to sign in with {name} any more. Emailed codes and your password still work.",
+    "unlinkText": "You won’t be able to sign in with {name} any more. Your account and characters stay, and emailed codes still work.",
     "unlinkYes": "Disconnect",
     "unlinked": "{name} disconnected",
     "unlinkedText": "That login can’t be used for this account any more.",

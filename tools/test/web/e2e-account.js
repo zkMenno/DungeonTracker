@@ -43,7 +43,7 @@ const B = watch.B, MAIL = watch.MAIL;
   ok('…an account with a character never sees that first step (nothing changes on its home)', !(await p.$('.onbdm')) && !(await p.$('#add.onb')));
   await p.click('[data-hometab=account]'); await p.waitForSelector('#secem');
   // linked outside logins (security audit 1 Nov): none at first; one attached (here by the superuser, as if from a
-  // Google sign-in) shows with Remove, and Remove takes it off for good
+  // Google sign-in) shows with Disconnect, and Disconnect takes it off for good
   await p.waitForFunction(() => /None linked/.test((document.querySelector('#seclinktxt') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
   ok('Account: no Google/Apple/Discord/Twitch login linked yet, and it says so', /None linked/.test(await p.textContent('#seclinktxt')));
   ok('…titled in plain words (no "Social Login (OAuth)"), with how linking works (#875)', await p.evaluate(() => { const t = document.querySelector('.secsocial').textContent;
@@ -56,6 +56,11 @@ const B = watch.B, MAIL = watch.MAIL;
   ok('…a linked Google login shows, with Disconnect (not Remove: Menno, 2 Dec)', /Google/.test(await p.textContent('#seclinks')) && (await p.textContent('#seclinks [data-unlink]')).trim() === 'Disconnect');
   await p.click('#seclinks [data-unlink]'); await p.waitForSelector('.askpop');
   ok('…Disconnect asks with a red yes, Cancel focused (#875)', await p.evaluate(() => { const y = document.querySelector('.askpop [data-a="1"]'); return /danger/.test(y.className) && !/primary/.test(y.className) && document.activeElement.dataset.a === '0'; }));
+  // #927: the text promised "your password still works" to accounts with no password; now it says what stays
+  const askTxt = await p.textContent('.askpop');
+  ok('…its text says the account and characters stay and emailed codes still work, no password promise (#927)', /account and characters stay/.test(askTxt) && /emailed codes still work/.test(askTxt) && !/password/i.test(askTxt), askTxt);
+  await p.waitForSelector('.askpop.show'); await p.waitForTimeout(400);   // (the box fades in: shoot it fully shown)
+  await p.screenshot({ path: watch.shot('account-disconnect-ask-390.png') });
   await p.click('.askpop [data-a="1"]');
   await p.waitForFunction(() => !document.querySelector('#seclinks [data-unlink]'), null, { timeout: 5000 }).catch(() => {});
   ok('…and Disconnect (after a yes) takes it off', !(await p.$('#seclinks [data-unlink]')) && await p.evaluate(async () => (await pb.collection('_externalAuths').getFullList()).length === 0));
