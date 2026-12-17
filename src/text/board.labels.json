@@ -65,7 +65,8 @@
     "lock": "Table group: who may move tokens (off: every player moves their own; on: only the DM). Not the map's own lock.",
     "locked": "The same button while it's on",
     "cover": "DM button: the Cover panel (cover shapes over the map)",
-    "fog": "DM button: the Fog panel (fog of war: paint fog over the map, which hides the enemies under it from players)"
+    "fog": "DM button: the Fog panel (fog of war: paint fog over the map, which hides the enemies under it from players)",
+    "ribbon": "View button: shows or hides the party row"
   },
   "rail": {
     "_": [
@@ -958,5 +959,14 @@
       "The \"?\" in every board tool panel and in the Marks and Walls rows (#866): it shows or hides the how-to text in all of them."
     ],
     "label": "The \"?\" button's name, read out and shown on hover"
+  },
+  "ribbon": {
+    "_": [
+      "Party row",
+      "The slim row of the party's portraits along the top of the map (#939)."
+    ],
+    "label": "Party row: name for screen readers",
+    "hp": "Party row: a character's hit points",
+    "down": "Party row: a character at 0 HP"
   }
 }
