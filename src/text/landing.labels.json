@@ -38,7 +38,7 @@
       "Quick link box",
       "The “paste your character link” box at the top and in step II."
     ],
-    "label": "Quick link box: the line above it",
+    "label": "Quick link box: the line above it (the <br> is a line break shown on phones only)",
     "placeholder": "Quick link box: the example in the empty box",
     "start": "Quick link box: Start button",
     "readOnly": "Quick link box: the note, first line",
@@ -208,7 +208,7 @@
     "dmA": "Answer: the DM Tools",
     "dataQ": "Question 3",
     "dataA": "Answer 3",
-    "more": "Questions: the line under the last question, linking to the Help page",
+    "more": "Questions: the line under the last question, linking to the Help page (the <br> is a line break shown on phones only)",
     "pictureAlt": "Questions: what the picture beside the questions shows (for screen readers)"
   },
   "final": {

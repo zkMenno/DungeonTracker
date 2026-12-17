@@ -30,8 +30,7 @@
 .cta-row{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;margin-bottom:10px}
 @media (max-width:520px){
 .cta-row{flex-direction:column;align-items:stretch;gap:8px;text-align:center}
-/* the try link lines up left with the text above it (Menno, 10 Dec: centred it looked adrift) */
-.cta-row .herotry{text-align:left}
+/* the try link sits centred under the gold button, like the button itself (Menno, 17 Dec; reverses 10 Dec's left) */
 }
 /* the promise under every gold button (.risk) */
 .risk{margin:0;color:color-mix(in srgb,var(--muted) 80%,var(--ink));font-size:var(--read);line-height:1.4}
@@ -281,13 +280,11 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .howgrid .clipphone video{border-radius:15px}
 .howgrid .steps > li:first-child{margin-left:calc(var(--clipw) + 12px);min-height:calc((var(--clipw) - 14px) * 1174 / 540 + 14px);box-sizing:border-box}
 }
-@media (max-width:520px){
-.howgrid{--clipw:112px}
-}
-@media (max-width:359px){   /* (a 320 px phone: too narrow for step I beside the clip, so the small clip stands above the heading, which stays just above the steps) */
-.howgrid > .clip{grid-column:1 / -1;grid-row:1;justify-self:center;width:var(--clipw)}
-.howgrid > h2{grid-row:2}
-.howgrid > .howside{grid-row:3}
+@media (max-width:520px){   /* phones: the clip centred under the heading, above the steps (Menno, 17 Dec) */
+.howgrid{grid-template-columns:1fr;gap:20px 0}
+.howgrid > h2{grid-row:1}
+.howgrid > .clip{grid-column:1;grid-row:2;justify-self:center;width:180px}
+.howgrid > .howside{grid-column:1;grid-row:3}
 .howgrid .steps > li:first-child{margin-left:0;min-height:0}
 }
 .howgrid .steps{margin:0}
@@ -477,9 +474,14 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 @media (hover:hover) and (pointer:fine){
 .bring .ql-row .btn:hover{background:color-mix(in srgb,var(--brass) 20%,var(--surface));box-shadow:0 8px 28px color-mix(in srgb,var(--brass) 30%,transparent)}
 }
-@media (max-width:520px){
-.bring .quicklink{padding:16px 18px}
-.bring .ql-row .btn{width:auto;align-self:flex-start}
+@media (max-width:520px){   /* "Paste it here." on its own line; the read-only note on the left, Start on the right (Menno, 17 Dec) */
+.bring .quicklink{padding:16px 18px;display:grid;grid-template-columns:1fr auto;gap:0 14px;align-items:center}
+.bring .quicklink label,.bring .ql-msg{grid-column:1 / -1}
+.bring .ql-row{display:contents}
+.bring .ql-row input{grid-column:1 / -1;margin-bottom:12px}
+.bring .ql-row .btn{width:auto;grid-column:2;grid-row:3;align-self:center}
+.bring .ql-note{grid-column:1;grid-row:3;margin:0}
+.bring .ql-msg{grid-row:4;margin-top:8px}
 }
 
 /* Built for the table: picture on top fading into the card (4:3 on wide screens; phones crop it shorter), title and
@@ -493,15 +495,15 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .table .features p{margin:0 24px 26px;font-size:1.0625rem;line-height:1.45}
 .table .features .short{display:none}
 @media (max-width:520px){
-.table .features{grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.table .features{grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .table .features li{border-radius:12px}
 .fart{aspect-ratio:165/124}
 .fart::after{height:35%}
-.table .features h3{margin:2px 12px 6px;font-size:.9375rem;line-height:1.15;overflow-wrap:anywhere}
-.table .features p{margin:0 12px 14px;font-size:.8125rem;line-height:1.4}
+.table .features h3{margin:2px 8px 6px;font-size:min(1rem,3.8vw);line-height:1.15;white-space:nowrap}   /* bigger, one line (Menno, 17 Dec) */
+.table .features p{margin:0 8px 14px;font-size:min(.9375rem,3.6vw);line-height:1.35}   /* two lines */
 .table .features .long{display:none} .table .features .short{display:inline}
 }
-@media (max-width:369px){ .table .features{grid-template-columns:1fr} }
+@media (max-width:369px){ .table .features{grid-template-columns:1fr} .table .features h3{font-size:1.0625rem} .table .features p{font-size:1rem} }   /* one card per row: room for full size */
 
 /* How it works: the phone tilts left; Pip (the artificer) stands behind step I, his lantern above its top edge */
 .howgrid .clipphone{transform:rotate(-4deg)}
@@ -572,3 +574,17 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 }
 .tryrow-usp{margin-top:44px}
 @media (min-width:861px){ .faqgrid .faqmore{text-align:left;margin-top:24px} }
+
+/* ── Phones, Menno's front-page pass (17 Dec): the party and the DM Tools sizes ─────────────────────────────── */
+.bring .quicklink label br,.faq .faqmore br{display:none}   /* these line breaks are for phones only */
+@media (max-width:520px){
+.bring .quicklink label br,.faq .faqmore br{display:inline}
+/* the party zoomed in about 1.8× and scrolled sideways: faces and plates readable, about three heroes in view; the top
+   padding leaves room for a hero lifting on tap */
+.partyscroll{overflow-x:auto;overscroll-behavior-x:contain;margin:0 -16px 24px;padding:24px 16px 0;scrollbar-width:none}
+.partyscroll::-webkit-scrollbar{display:none}
+.partyscroll .party{width:640px;max-width:none;margin:0}
+/* Dungeon Master Tools: Map mode and the two cards share one title and text size */
+.mapbantext h3,.dmcards h3{font-size:1.375rem;margin-bottom:8px}
+.mapbantext p,.dmcards p{font-size:1.0625rem;line-height:1.45}
+}
