@@ -22,7 +22,7 @@ const B = watch.B, { ok, call } = watch;
     const t = Date.now(), opts = { extraHTTPHeaders: watch.OWN };
     const d = await watch.make(b, 'tbd' + t + '@example.test', { width: 1280, height: 800 }, false, opts);
     const code = await watch.codeTable(d, 'Fight night at Thornwall Keep');
-    const seat = async (n, link, view, touch) => { const p = await watch.make(b, 'tb' + n + t + '@example.test', view, touch, opts); await watch.addChar(p, 'https://www.dndbeyond.com/characters/' + link); return p; };
+    const seat = async (n, link, view, touch) => { const p = await watch.make(b, 'tb' + n + t + '@example.test', view, touch, opts); await watch.addChar(p, 'https://www.dndbeyond.com/characters/' + link); p.sheetUrl = p.url(); return p; };
     const a = await seat('a', '900000002', { width: 390, height: 844 }, true);   // Pip, phone
     const c = await seat('c', '900000003', { width: 1024, height: 768 }, false);   // Corin, the co-DM
     const s = await seat('s', '900000001', { width: 390, height: 844 }, true);   // Shade, Hidden (#806)
@@ -91,6 +91,12 @@ const B = watch.B, { ok, call } = watch;
     let since = Date.now() - 5000;
     ok('(set-up) the DM\'s whole order is sent at Corin\'s turn', (await sendOrder(0, since)).s === 200);
     ok('the DM\'s board: the strip, "Round 1, Corin’s turn"', await stripSays(d, /^Round 1, Corin’s turn$/), await text(d, '#bturnbar'));
+    // #939 G4 (claude/vtt-gaps-spec.md): the turn's token ringed with a ▶, the next character dashed, on every board
+    const cls = (p, id) => p.evaluate(id => { const e = document.querySelector('.btok[data-id="' + id + '"]'); return e ? e.className : ''; }, id);
+    const mark = (p, id) => p.evaluate(id => { const e = document.querySelector('.btok[data-id="' + id + '"]'); return e ? getComputedStyle(e, '::before').content : ''; }, id);
+    ok('G4. Corin\'s turn: his token rings with a ▶ on Pip\'s board', await until(a, id => /\bactive\b/.test((document.querySelector('.btok[data-id="' + id + '"]') || {}).className || ''), c.cid)
+      && /▶/.test(await mark(a, c.cid)), await cls(a, c.cid));
+    ok('G4. …Pip, next, gets the dashed ring on the DM\'s board and his own', /\bnext\b/.test(await cls(d, a.cid)) && /\bnext\b/.test(await cls(a, a.cid)) && !/\bactive\b/.test(await cls(a, a.cid)));
     ok('…one round line: the title card\'s round and #bmode go', !(await shown(d, '#bround')) && !(await shown(d, '#bmode')));
     ok('15. the co-DM\'s board has the strip too', await stripSays(c, /Corin’s turn/));
     await until(a, () => !document.querySelector('#bround').hidden); await until(tab, () => !document.querySelector('#bround').hidden);
@@ -110,6 +116,11 @@ const B = watch.B, { ok, call } = watch;
     await d.click('#bturnbar [data-act=turnnext]');
     ok('16. an enemy\'s turn: "Recharge and legendary actions: DM Tools" under the strip', await stripSays(d, /Goblin 1’s turn/) && await until(d, () => !document.querySelector('#bturnbar .btbfoe').hidden)
       && /Recharge and legendary actions: DM Tools/.test(await text(d, '#bturnbar .btbfoe')));
+    ok('G4. Goblin 1\'s turn: its token rings on the DM\'s board, Goblin 2\'s doesn\'t', await until(d, () => /\bactive\b/.test((document.querySelector('.btok[data-id="gobc1"]') || {}).className || ''))
+      && !/\bactive\b/.test(await cls(d, 'gobc2')), [await cls(d, 'gobc1'), await cls(d, 'gobc2')]);
+    ok('G4. …and on the co-DM\'s', await until(c, () => /\bactive\b/.test((document.querySelector('.btok[data-id="gobc1"]') || {}).className || '')));
+    ok('G4. …never on Pip\'s board or the tablet (no enemy ring off the DM side)', !(await a.$('.btok.active')) && !(await tab.$('.btok.active')),
+      [await cls(a, 'gobc1'), await cls(tab, 'gobc1')]);
     await d.click('#bturnbar [data-act=turnnext]');
     ok('16. a Hidden seat\'s turn: the strip names Shade to the DM', await stripSays(d, /Shade’s turn/));
     ok('16. …no DM Tools line on it', !(await shown(d, '#bturnbar .btbfoe')));
@@ -167,6 +178,34 @@ const B = watch.B, { ok, call } = watch;
     ok('15. a removed co-DM: the strip goes', await until(c, () => document.querySelector('#bturnbar').hidden));
     ok('…and the turn didn\'t move', (await turnsNow()).cur === 0);
 
+    // #939 G3 (claude/vtt-gaps-spec.md): the party row
+    await d.setViewportSize({ width: 1280, height: 800 });
+    const rib = p => p.evaluate(() => { const r = document.querySelector('#bribbon'); if (!r || r.hidden) return null; const b = r.getBoundingClientRect();
+      return { ids: [...r.querySelectorAll('.bribi')].map(x => x.dataset.id), down: [...r.querySelectorAll('.bribi.down')].map(x => x.dataset.id), l: b.left, r: b.right, h: b.height, top: b.top }; });
+    const both = [a.cid, c.cid].sort().join();
+    ok('G3. the DM\'s board: no row until View › Party (it would cover tokens)', (await rib(d)) === null);
+    await watch.tool(d, '#bribbtn');
+    ok('G3. …then the party row with both placed characters', await until(d, () => !!document.querySelector('#bribbon:not([hidden]) .bribi')) && (await rib(d)).ids.slice().sort().join() === both, await rib(d));
+    ok('G3. …the tablet: the row too', await until(tab, () => !!document.querySelector('#bribbon:not([hidden]) .bribi')), await rib(tab));
+    ok('G3. Pip\'s phone: no row until he switches it on', (await rib(a)) === null);
+    await watch.tool(a, '#bribbtn');
+    const pr = await until(a, () => !!document.querySelector('#bribbon:not([hidden]) .bribi')) && await rib(a);
+    ok('G3. …View › Party: both characters, Shade (Hidden) never (the server keeps a Hidden seat off every board, board.pb.js)', !!pr && pr.ids.slice().sort().join() === both, pr);
+    { const sp = await a.context().newPage(); await sp.goto(a.sheetUrl); await sp.waitForSelector('#vitals'); await watch.saved(sp).catch(() => {});   // the play record the DM's HP change needs
+      await sp.evaluate(async id => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;   // a Private sheet refuses the DM's HP change: Party
+        await fetch('/api/collections/characters/records/' + id, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: tk }, body: JSON.stringify({ visibility: 'party' }) }); }, a.cid);
+      await sp.close(); }
+    { const r = await call(d, '/api/board/hp', { table: tid, character: a.cid, delta: -999 }); ok('(set-up) the DM takes Pip to 0 HP', r.s === 200, r); }
+    ok('G3. Pip down: grey on the DM\'s row and his own', await until(d, id => !!document.querySelector('#bribbon .bribi.down[data-id="' + id + '"]'), a.cid)
+      && await until(a, id => !!document.querySelector('#bribbon .bribi.down[data-id="' + id + '"]'), a.cid));
+    await d.click('#bribbon .bribi[data-id="' + c.cid + '"]'); await d.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const mid = await d.evaluate(id => { const r = document.querySelector('.btok[data-id="' + id + '"]').getBoundingClientRect(); return { dx: r.left + r.width / 2 - innerWidth / 2, dy: r.top + r.height / 2 - innerHeight / 2 }; }, c.cid);
+    ok('G3. a tap on Corin: the DM\'s view centres on his token', Math.abs(mid.dx) < 4 && Math.abs(mid.dy) < 4, mid);
+    await a.setViewportSize({ width: 320, height: 700 }); await a.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const r320 = await rib(a);
+    const seen = await a.evaluate(() => { const r = document.querySelector('#bribbon').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && !!e.closest('#bribbon'); });
+    ok('G3. 320 px: one line at the bottom, inside the screen, nothing over it', !!r320 && r320.h < 56 && r320.l >= 0 && r320.r <= 320 && r320.top > 350 && seen, [r320, seen]);
+    await a.screenshot({ path: watch.shot('boardturnbar-ribbon-320.png') }); await d.screenshot({ path: watch.shot('boardturnbar-ribbon-1280.png') });
     ok('no page errors', !d.errs.length && !a.errs.length && !c.errs.length && !terrs.length, d.errs.concat(a.errs, c.errs, terrs));
   } catch (e) { ok('the run finished', false, String(e && e.stack || e)); }
   finally { await b.close(); }

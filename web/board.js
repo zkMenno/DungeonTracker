@@ -399,6 +399,16 @@
   // ── Rules the server also checks (board_utils.js mayMove): only to grey out what it would refuse ─────────
   const turnsOn = () => !!(st.turns && st.turns.since);
   const activeChar = () => { const r = turnsOn() && Array.isArray(st.turns.list) ? st.turns.list[st.turns.cur] : null; return r && r.c ? r.c : ''; };
+  // Turn markers (#939 G4; spec: project doc claude/vtt-gaps-spec.md): the next character in the players' copy gets a
+  // faint dashed ring. An enemy group's turn rings its copies on the DM's and seated co-DM's boards only: the players'
+  // copy has no token ids, so the DM's row key (GET /api/tables/turns/dm, read by the turn strip) is matched to the
+  // fight's init groups as the server does (server/pb_hooks/board_utils.js initKey). Players, the tablet and screens:
+  // characters only.
+  const nextChar = () => { const L = turnsOn() && Array.isArray(st.turns.list) ? st.turns.list : null; if (!L || L.length < 2) return '';
+    const r = L[(st.turns.cur + 1) % L.length]; return r && r.c ? r.c : ''; };
+  const activeFoes = () => {
+    if (!tbOn() || tb.at !== +st.turns.at || tb.kind !== 'foe' || !st.fight || !st.fight.init || typeof tb.key !== 'string' || tb.key.slice(0, 2) !== 'm:') return null;
+    const ids = st.fight.init[tb.key.slice(2).replace(/</g, '‹')]; return Array.isArray(ids) ? new Set(ids) : null; };
   const SPEC = () => st.role === 'spectator' || (window.BoardRoles && window.BoardRoles.isSpectatorRec(pb.authStore.record));
   const SCREEN = () => st.role === 'screen';
   const coverBoss = () => st.isDm || SCREEN();   // places, recolours and removes cover shapes (#292: the central screen too)
@@ -1006,6 +1016,7 @@
     noticeChanges();
     fxEmit('draw', {});   // phase 2's effects layer redraws its areas from BOARD.state() (web/board-fx.js)
     loadFx();
+    paintRibbon();
   }
   // The effects layer (#257, web/board-fx.js + board-fx.css) loads only on a board with a spell area on it, or when
   // the sheet's "Place on board" opened this page (#place=…): a board without effects never fetches it (spec Phase 2).
@@ -1049,7 +1060,8 @@
     el.querySelector('.bsz').hidden = !(st.pop && st.pop.id === t.id && maySize(t, i));
     el.classList.toggle('foe', i.foe); el.classList.toggle('bloodied', i.bloodied && !i.down); el.classList.toggle('down', i.down);
     el.classList.toggle('mine', i.mine); el.classList.toggle('fixed', !mayMove(t));
-    el.classList.toggle('active', activeChar() === t.id);
+    const af = activeFoes(), on = activeChar() === t.id || !!(af && af.has(t.id));
+    el.classList.toggle('active', on); el.classList.toggle('next', !on && nextChar() === t.id);
     el.classList.toggle('fogd', !!t.fog);   // the DM's board: an enemy under fog (#338), hidden from players
     el.setAttribute('aria-label', label(t, i) + (showAc ? ', {{plain:board.tokens.acTag n=' + i.ac + '}}' : '') + (st.sel.has(t.id) ? ', {{plain:board.tokens.selTag}}' : '') + (t.fog ? ', {{plain:board.fog.underTag}}' : '') + (Number(t.h) ? ', ' + heightText(t.h) : ''));
     const img = el.querySelector('img'), ini = el.querySelector('.bini');
@@ -1225,7 +1237,7 @@
   function tbRead() {   // the DM's name for the current row, once per turn
     const at = +st.turns.at || 0; if (tb.reading === at) return; tb.reading = at;
     pb.send('/api/tables/turns/dm?table=' + encodeURIComponent(TID), { requestKey: null }).then(r => {
-      if (r && r.n && st.turns && +r.at === +st.turns.at) { tb.n = r.n; tb.kind = r.kind; tb.at = +r.at; paintTurnbar(); }
+      if (r && r.n && st.turns && +r.at === +st.turns.at) { tb.n = r.n; tb.kind = r.kind; tb.key = r.key; tb.at = +r.at; paintTurnbar(); if (r.kind === 'foe') drawTokens(); }
     }, e => { if (e && e.status === 404) { tb.gone = true; drawAll(); } });
   }
   function paintTurnbar() {
@@ -1262,6 +1274,41 @@
     tb.busy = false; if (tb.gone) drawAll(); else paintTurnbar();
   }
 
+  // The party ribbon (#939 G3; spec: project doc claude/vtt-gaps-spec.md): a slim row under the top bar of the placed
+  // characters, portrait, HP bar and down state, in turn order when turns are on (the players' copy, never the DM's).
+  // A tap centres the view on that token and turns Follow off (as Go to does). On by default on the tablet and a screen
+  // only (on a DM's or player's board it covers tokens they tap: the affected run, 17 Dec); View › Party switches it
+  // on or off per device. Hidden in minis mode
+  // (board-minis.css). A Hidden seat (#806) never reaches a player's board, so it can't show there.
+  const RIB_KEY = 'dt-board-ribbon';
+  const ribbonOn = () => { const v = ls.get(RIB_KEY); return typeof v === 'boolean' ? v : (isTablet() || st.role === 'screen'); };
+  function paintRibbon() {
+    const el = $('#bribbon'); if (!el) return;
+    const toks = ribbonOn() && st.board ? (st.board.tokens || []).filter(t => t.k === 'c') : [];
+    if (el.hidden !== !toks.length) el.hidden = !toks.length;
+    const rb = $('#bribbtn'); if (rb) rb.setAttribute('aria-pressed', String(ribbonOn()));
+    if (!toks.length) return;
+    const order = turnsOn() && Array.isArray(st.turns.list) ? st.turns.list.map(r => r && r.c).filter(Boolean) : [];
+    const rank = id => { const i = order.indexOf(id); return i < 0 ? 999 : i; };
+    toks.sort((a, b) => rank(a.id) - rank(b.id));
+    // under the top bar; on a phone at the bottom instead (the turn alert and its cards fill the top there), above
+    // the DM's tray when it shows
+    if (innerWidth < 600) { const tr = $('#btray'), th = tr && !tr.hidden ? innerHeight - tr.getBoundingClientRect().top + 8 : 0;
+      el.style.top = 'auto'; el.style.bottom = 'calc(env(safe-area-inset-bottom) + ' + (12 + th) + 'px)'; }
+    else { const top = $('.btop'); el.style.bottom = 'auto'; el.style.top = ((top ? top.getBoundingClientRect().bottom : 56) + 4) + 'px'; }
+    const html = toks.map(t => { const i = info(t), hp = i.readable && i.max > 0 ? Math.max(0, Math.min(1, i.hp / i.max)) : null;
+      const say = i.name + (hp !== null ? ', ' + '{{plain:board.ribbon.hp hp=' + i.hp + ' max=' + i.max + '}}' : '') + (i.down ? ', {{plain:board.ribbon.down}}' : '');
+      return '<button type="button" class="bribi' + (i.down ? ' down' : '') + (activeChar() === t.id ? ' active' : '') + '" data-act="ribbon-go" data-id="' + esc(t.id) + '" aria-label="' + esc(say) + '" title="' + esc(say) + '" style="--ring:' + esc(i.ring) + '">'
+        + (i.pic ? '<img alt="" draggable="false" src="' + esc(i.pic) + '">' : '<span aria-hidden="true">' + esc((i.name || '?').slice(0, 1).toUpperCase()) + '</span>')
+        + (hp !== null ? '<i aria-hidden="true"><b style="transform:scaleX(' + hp.toFixed(3) + ')"></b></i>' : '') + '</button>'; }).join('');
+    if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+  }
+  addEventListener('resize', () => paintRibbon());
+  function ribbonGo(id) {
+    const t = st.board && (st.board.tokens || []).find(x => x.id === id); if (!t) return;
+    const b = tokBox(t); setFollow(false);
+    placeAt(innerWidth / 2, innerHeight / 2, b.x + b.w / 2, b.y + b.w / 2, st.view.z); applyView(); drawGrid();
+  }
   function paintBar() {
     const b = st.board, set = (id, on, dis) => { const el = $(id); if (!el) return; if (on !== undefined) el.setAttribute('aria-pressed', String(!!on)); if (dis !== undefined) el.disabled = !!dis; };
     set('#bfollow', st.follow, !myToken());
@@ -1808,10 +1855,11 @@
       panAbort();
       const [a, b] = [...ptrs.values()];
       pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: st.view.z, w: toWorld((a.x + b.x) / 2, (a.y + b.y) / 2) };
-      pan = null; return;
+      pan = null; loupeOff(); return;
     }
     if (ptrs.size > 2) return;
-    if (st.mode === 'corners') { cornerTap(e); return; }
+    if (st.mode === 'corners') { if (e.pointerType !== 'touch') { cornerTap(e); return; }   // a finger: the loupe while pressed, the corner on release (#939 G1)
+      pan = { kind: 'corner', pid: e.pointerId }; capture(stage(), e.pointerId); loupe(e.clientX, e.clientY); return; }
     // the Fog panel (#338): one finger or the left button paints, on tokens too
     if (st.mode === 'fog' && st.isDm && st.live && !fogPan && visibleMaps().length) { fogBegin(e); capture(stage(), e.pointerId); return; }
     // "Reveal here" / "Hide again" (#866): this drag draws its one rectangle (on a token too: nothing moves)
@@ -1858,7 +1906,8 @@
     }
     if (st.mode === 'maps' && st.lineup && e.target.closest('.bmhandle')) {   // Line up's size handle (#690)
       const m = st.maps.find(x => x.id === st.lineup); if (!m) return;
-      pan = { kind: 'mapSize', id: m.id, sx: e.clientX, sy: e.clientY, s0: m.scale }; capture(stage(), e.pointerId); return;
+      pan = { kind: 'mapSize', id: m.id, sx: e.clientX, sy: e.clientY, s0: m.scale, touch: e.pointerType === 'touch' }; capture(stage(), e.pointerId);
+      if (pan.touch) loupeCorner(m, e); return;
     }
     if (st.mode === 'maps' && mapEl) {
       const m = st.maps.find(x => x.id === mapEl.dataset.id); if (!m) return;
@@ -1928,7 +1977,9 @@
     if (pan.kind === 'view') { if (!pan.moved && Math.hypot(dx, dy) > 3) { pan.moved = true; clearTimeout(pan.hold); if (st.follow) setFollow(false); if (pan.lock) lockHint(); } st.view.x = pan.vx + dx; st.view.y = pan.vy + dy; applyView(); }
     else if (pan.kind === 'map') { const m = st.maps.find(x => x.id === pan.id), o = wd(dx, dy); if (m) { m.x = Math.round(pan.mx + o.x); m.y = Math.round(pan.my + o.y); drawMaps(); drawGrid(); } }
     else if (pan.kind === 'mapSize') { const m = st.maps.find(x => x.id === pan.id), o = wd(dx, dy);   // the corner follows the finger along the wider side
-      if (m) { const by = m.w >= m.h ? (m.w * pan.s0 + o.x) / m.w : (m.h * pan.s0 + o.y) / m.h; m.scale = Math.round(Math.min(20, Math.max(0.05, by)) * 10000) / 10000; drawMaps(); drawGrid(); } }
+      if (m) { const by = m.w >= m.h ? (m.w * pan.s0 + o.x) / m.w : (m.h * pan.s0 + o.y) / m.h; m.scale = Math.round(Math.min(20, Math.max(0.05, by)) * 10000) / 10000; drawMaps(); drawGrid();
+        if (pan.touch) loupeCorner(m, e); } }
+    else if (pan.kind === 'corner') loupe(e.clientX, e.clientY);
     else if (pan.kind === 'grid') {
       const g = st.gridDraft, sq = g.sq, md = (v) => ((Math.round(v) % sq) + sq) % sq;
       const o = wd(dx, dy); g.ox = md(pan.ox + o.x); g.oy = md(pan.oy + o.y); drawGrid(); drawTokens(); paintPanel();
@@ -1960,7 +2011,8 @@
       tryMove(t, to.x, to.y, d.from); return;
     }
     if (!pan) return;
-    const was = pan; pan = null; clearTimeout(was.hold);
+    const was = pan; pan = null; clearTimeout(was.hold); loupeOff();
+    if (was.kind === 'corner') { if (e.type === 'pointerup') cornerTap(e); return; }
     if (was.kind === 'fog') { fogEnd(was, e.type === 'pointerup'); return; }
     if (was.kind === 'box') { boxShow(null); if (was.moved && e.type === 'pointerup') { if (!boxPick({ x: was.sx, y: was.sy }, { x: e.clientX, y: e.clientY })) toast('{{plain:board.tokens.boxNone}}'); } else if (!was.moved) selClear(); return; }
     if (was.kind === 'size') { const t = st.board && st.board.tokens.find(x => x.id === was.id);
@@ -2544,6 +2596,39 @@
       + '<p class="small">{{server.join.scan}}</p>'
       + '<p class="small">' + esc('{{plain:server.join.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><p class="bjcode"><code>' + esc(code) + '</code></p>';
   }
+  // The line-up loupe (#939 G1; spec: project doc claude/vtt-gaps-spec.md): while a finger lines a map up (the size
+  // handle, or a corner tap held down), a round 3× view of the spot under it, with the board grid drawn over the map's
+  // large picture (a far map shows its small one on the board, #692). Above-left of the finger, flipped to stay on
+  // screen; the mouse never gets one (the pointer doesn't hide the spot). No motion: it follows the finger 1:1.
+  const LOUPE = 120, LOUPE_Z = 3;
+  function loupeWarm() {   // the large picture fetched when line-up starts, so the first touch shows it (review nit)
+    const m = st.maps.find(x => x.id === st.lineup); if (m && m.file && st.fileToken && 'ontouchstart' in window) (new Image()).src = pb.files.getURL({ id: m.id, collectionId: m.collectionId, collectionName: 'board_maps' }, m.file, { token: st.fileToken }); }
+  function loupeOff() { const el = $('#bloupe'); if (el) el.hidden = true; }
+  function loupeCorner(m, e) {   // the handle's corner, the map's bottom right, not the finger's middle
+    const c = toScreen(m.x + m.w * m.scale, m.y + m.h * m.scale); loupe(c.x, c.y, m, e.clientX, e.clientY); }
+  function loupe(sx, sy, map, fx, fy) {
+    let el = $('#bloupe');
+    if (!el) { el = document.createElement('div'); el.id = 'bloupe'; el.setAttribute('aria-hidden', 'true');
+      el.innerHTML = '<div class="blin"><img alt="" draggable="false"><i></i></div>'; document.body.appendChild(el); }
+    const w = toWorld(sx, sy), m = map || st.maps.find(x => x.id === st.lineup) || visibleMaps().slice().sort((a, b) => b.order - a.order)
+      .find(x => w.x >= x.x && w.y >= x.y && w.x <= x.x + x.w * x.scale && w.y <= x.y + x.h * x.scale);
+    const z = st.view.z * LOUPE_Z, g = G(), sq = g.sq, R = LOUPE / z, inner = el.firstChild, img = inner.firstChild, grid = inner.lastChild;
+    inner.style.transform = 'translate(' + LOUPE / 2 + 'px,' + LOUPE / 2 + 'px) rotate(' + ((st.view.r || 0) * 90) + 'deg) scale(' + z + ') translate(' + (-w.x) + 'px,' + (-w.y) + 'px)';
+    if (m && m.file && st.fileToken) {
+      const src = pb.files.getURL({ id: m.id, collectionId: m.collectionId, collectionName: 'board_maps' }, m.file, { token: st.fileToken });
+      if (img.dataset.src !== src) { img.src = src; img.dataset.src = src; }
+      img.hidden = false; img.style.transform = 'translate(' + m.x + 'px,' + m.y + 'px)'; img.style.width = (m.w * m.scale) + 'px'; img.style.height = (m.h * m.scale) + 'px';
+    } else img.hidden = true;
+    const gx = g.ox + Math.floor((w.x - R - g.ox) / sq) * sq, gy = g.oy + Math.floor((w.y - R - g.oy) / sq) * sq, lw = 1.5 / z;
+    Object.assign(grid.style, { left: gx + 'px', top: gy + 'px', width: (2 * R + 2 * sq) + 'px', height: (2 * R + 2 * sq) + 'px', backgroundSize: sq + 'px ' + sq + 'px',
+      backgroundImage: 'linear-gradient(to right,var(--brass) ' + lw + 'px,transparent ' + lw + 'px),linear-gradient(to bottom,var(--brass) ' + lw + 'px,transparent ' + lw + 'px)' });
+    // placed above-left of the finger, flipped right or down near an edge, always inside the screen
+    const ax = fx == null ? sx : fx, ay = fy == null ? sy : fy, gap = 36, W = innerWidth, H = innerHeight;
+    let x = ax - gap - LOUPE, y = ay - gap - LOUPE;
+    if (x < 4) x = ax + gap; if (y < 4) y = ay + gap;
+    x = Math.max(4, Math.min(W - LOUPE - 4, x)); y = Math.max(4, Math.min(H - LOUPE - 4, y));
+    el.style.left = x + 'px'; el.style.top = y + 'px'; el.hidden = false;
+  }
   function cornerTap(e) {
     const w = toWorld(e.clientX, e.clientY); st.corners.push(w);
     if (st.corners.length < 2) { paintPanel(); return; }
@@ -2782,6 +2867,8 @@
       case 'all': setFollow(false); showAll(); drawGrid(); break;
       case 'goto': goTo(b); break;
       case 'follow': setFollow(!st.follow); break;
+      case 'ribbon': ls.set(RIB_KEY, !ribbonOn()); paintRibbon(); break;
+      case 'ribbon-go': ribbonGo(b.dataset.id); break;
       case 'askyes': closeAsk(true); break;
       case 'askno': closeAsk(false); break;
       case 'selbox': st.selBox = !st.selBox; selBar(); break;   // #347
@@ -2821,7 +2908,7 @@
       case 'cornersoff': st.mode = 'grid'; st.corners = []; paintPanel(); paintBar(); break;
       case 'gridsave': { const g = G(); layout({ grid: { sq: g.sq, ox: g.ox, oy: g.oy, show: g.show, t: GR.type(g) } }).then(ok => { if (ok) { toast('{{plain:board.grid.saved}}'); closePanel(); } }); break; }
       case 'mapsel': if (st.lineup !== b.dataset.id) { st.lineup = ''; if (st.mode === 'corners') st.mode = 'maps'; } st.mapSel = b.dataset.id; paintPanel(); drawAll(); break;
-      case 'lineup': st.lineup = st.mapSel = b.dataset.id; st.mode = 'maps'; paintPanel(); drawAll(); applyView(); break;
+      case 'lineup': st.lineup = st.mapSel = b.dataset.id; st.mode = 'maps'; paintPanel(); drawAll(); applyView(); loupeWarm(); break;
       case 'lineupdone': st.lineup = ''; st.mode = 'maps'; st.corners = []; paintPanel(); paintBar(); drawAll(); break;
       case 'mapcorners': st.mode = 'corners'; st.corners = []; paintPanel(); paintBar(); drawAll(); break;
       case 'mapcornersoff': st.mode = 'maps'; st.corners = []; paintPanel(); paintBar(); drawAll(); break;
@@ -2943,6 +3030,7 @@
       + fsBtn() + '</div></header>'
       + '<p id="blocknote" class="blocknote" hidden>{{board.msg.lockedNote}}</p>'
       + '<div id="bask" class="bask card" role="dialog" aria-labelledby="basktext" hidden><p id="basktext"></p><div class="baskbtns"><button type="button" class="btn" data-act="askno">{{board.turn.cancel}}</button><button type="button" class="btn primary" data-act="askyes" id="baskyes"></button></div></div>'
+      + '<div id="bribbon" class="bribbon" role="group" aria-label="{{attr:board.ribbon.label}}" hidden></div>'
       + '<div id="bempty" class="bempty" hidden></div>'
       + '<div id="btray" class="btray" hidden></div>'
       + '<div id="btoasts" class="btoasts" aria-live="polite"></div>'
@@ -2950,6 +3038,7 @@
       + '<button type="button" class="bb" data-act="fit"><span aria-hidden="true">⤢</span><span class="blab">{{board.bar.fit}}</span></button>'
       + '<button type="button" class="bb" id="bfollow" data-act="follow" aria-pressed="false"><span aria-hidden="true">◎</span><span class="blab">{{board.bar.follow}}</span></button>'
       + '<button type="button" class="bb" data-act="all"><span aria-hidden="true">▣</span><span class="blab">{{board.bar.showAll}}</span></button>'
+      + '<button type="button" class="bb" id="bribbtn" data-act="ribbon" aria-pressed="false"><span aria-hidden="true">👥</span><span class="blab">{{board.bar.ribbon}}</span></button>'
       + '<button type="button" class="bb" id="bgoto" data-act="goto" hidden><span aria-hidden="true">➜</span><span class="blab">{{board.bar.goTo}}</span></button>'
       + '<button type="button" class="bb" id="btabbtn" data-act="tablet" aria-pressed="false"><span aria-hidden="true">📺</span><span class="blab">{{server.boardLink.button}}</span></button>'
       + '<button type="button" class="bb" id="bjoinbtn" data-act="join" aria-pressed="false" hidden><span aria-hidden="true">📲</span><span class="blab">{{server.join.barJoin}}</span></button>'
