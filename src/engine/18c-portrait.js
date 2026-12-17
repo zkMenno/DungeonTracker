@@ -1,17 +1,18 @@
 // ── §18c Own portrait (#83) ─────────────────────────────────────────────────────────────────────
 // ☰ → Customise → Portrait (web app, your own sheet only): upload a picture for this character in place of its
 // D&D Beyond portrait, replace it, or go back to the D&D Beyond one (which deletes the upload). The crest and the
-// character lists then show it to everyone who can see the sheet. The work is done elsewhere: web/sheet-boot.js
-// (SHEET.portrait: the picture's address with a short-lived file token; setPortrait shrinks a photo in the browser
-// and sends it; dropPortrait) and server/portrait.go (crops it square, 512 × 512 px, a fresh JPEG with no metadata).
+// character lists then show it to everyone who can see the sheet. The picture comes in through the one uploader
+// (web/uploader.js, #294: pick, drag, paste, camera; it refuses what isn't a picture or can't be read), is framed
+// (picFramed, #704) and goes up through web/sheet-boot.js (SHEET.setPortrait; dropPortrait) to server/portrait.go
+// (crops it square, 512 × 512 px, a fresh JPEG with no metadata). No storage line: portraits don't count (#294 D2).
 // After a change the sheet reloads like the crest's own reload (§20 "reload": the tracker is saved first), so the
 // crest, the lists and the menu all show the new picture.
-// Defines: PIC (busy flag and the last message), portraitRow (the ☰ row, §18), picFramed (the framing step, #704),
-//   picAct (§20 data-act "pic").
+// Defines: PIC (busy flag, the last message, the uploader zone), portraitRow (the ☰ row, §18), picFramed (the framing
+//   step, #704), picAct (§20 data-act "pic").
 // Uses: AVATAR, ddbImg, DATA, esc, VIEW (§2); paintMenu (§18); confirmBox (§17); DB, remoteTimer, pushing,
-//   pushPlay (§3); loadScript, withV (web/sheet-boot.js). Styles: "Own portrait" in src/app.css.
-const PIC = { busy: false, framing: false, msg: '' };
-// The row: closed it says which picture is in use; open, a preview and the buttons (primary on the right).
+//   pushPlay (§3); loadScript, withV (web/sheet-boot.js). Styles: "Own portrait" in src/app.css, .upzone in src/theme.css.
+const PIC = { busy: false, msg: '', zone: null, load: null };
+// The row: closed it says which picture is in use; open, a preview, Use D&D Beyond’s (with an own picture) and the zone.
 function portraitRow(open, chev){
   const S = window.SHEET; if (!S.setPortrait || VIEW) return '';
   const own = !!S.portrait, src = own ? S.portrait : AVATAR;
@@ -20,13 +21,24 @@ function portraitRow(open, chev){
     + '<span class="dst"><b>{{menu.portrait.title}}</b><span>'+sub+'</span></span>'+(chev ? chev(!!open) : '')+'</button>';
   if (!open) return row;
   const dis = PIC.busy ? ' disabled aria-busy="true"' : '';
+  queueMicrotask(picZone);   // (paintMenu writes the HTML first; then the zone goes into its place)
   return row + '<div class="msub picpick"><div class="sndslot picslot">'
     + '<span class="picprev'+(src ? ' pic' : '')+'" aria-hidden="true"><span>'+esc(INITIALS)+'</span>'+(src ? '<img src="'+esc(src)+'" alt="" decoding="async" referrerpolicy="no-referrer">' : '')+'</span>'
-    + '<div class="sndbtns">'+(own ? '<button type="button" class="btn small" data-act="pic" data-do="ddb"'+dis+'>{{menu.portrait.useDdb}}</button>' : '')
-    + '<button type="button" class="btn small primary" data-act="pic" data-do="pick"'+dis+'>'+(own ? '{{menu.portrait.replace}}' : '{{menu.portrait.upload}}')+'</button>'
-    + '<input type="file" hidden data-picfile accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" aria-label="{{attr:menu.portrait.pickFile}}"></div>'
+    + '<div class="sndbtns">'+(own ? '<button type="button" class="btn small" data-act="pic" data-do="ddb"'+dis+'>{{menu.portrait.useDdb}}</button>' : '')+'</div>'
+    + '<div data-piczone style="grid-column:1/-1"></div>'
     + (PIC.msg ? '<p class="sndmsg small" role="status">'+esc(PIC.msg)+'</p>' : '')+'</div>'
     + '<p class="small muted sndnote">{{menu.portrait.note}}</p></div>';
+}
+// The uploader zone (#294), made once on first open (web/uploader.js is fetched then) and moved into each repaint, so
+// a picture on its way keeps its busy state and message. Profile 'campaign' (at most 1600 px, the whole picture), not
+// 'portrait': that one keeps only the middle square, and the framing step needs the whole picture to choose from.
+function picZone(){
+  const at = document.querySelector('#menubox [data-piczone]'); if (!at) return;
+  if (PIC.zone) { at.appendChild(PIC.zone); return; }
+  if (PIC.load) return;   // (on its way, or it failed: offline or blocked; the next page load tries again)
+  PIC.load = (window.Uploader ? Promise.resolve() : window.loadScript(window.withV('/uploader.js'))).then(() => {
+    PIC.zone = window.Uploader.zone({ profile: 'campaign', pb: window.SHEET.pb, send: picSend, done: picDone });
+  }, () => { PIC.msg = '{{plain:menu.portrait.failed}}'; }).then(() => { if (menuOpen && menuView === 'portrait') paintMenu(); });
 }
 // Reload once the tracker is saved (as §20 "reload" does), so the new picture shows everywhere.
 function picReload(){
@@ -47,20 +59,20 @@ function picFramed(file){
   })();
   return Promise.resolve(picFrameLoad).then(() => window.TokenFrame ? window.TokenFrame.frame(file) : file);
 }
-// Sends a picked file (framed first); a refusal (too big, not a picture, offline) is said under the buttons.
-async function picUpload(file){
-  if (PIC.busy || PIC.framing || !window.SHEET.setPortrait) return;
-  PIC.framing = true;   // (a second pick while the framing script is still loading opens no second framing window)
-  try { file = await picFramed(file); } finally { PIC.framing = false; }
-  if (!file || PIC.busy) { const b = document.querySelector('#menubox [data-act="pic"][data-do="pick"]'); if (b) b.focus(); return; }   // Cancel: nothing sent, the focus back on the button
-  PIC.busy = true; PIC.msg = '{{plain:menu.portrait.sending}}'; paintMenu();
-  try { await window.SHEET.setPortrait(file); PIC.msg = '{{plain:menu.portrait.saved}}'; paintMenu(); picReload(); }
-  catch(e) { PIC.busy = false; PIC.msg = (e && e.message) || '{{plain:menu.portrait.failed}}'; paintMenu(); }
+// The zone's send: framed first (Cancel → null: nothing sent), then up; a failure is thrown as it came, for the zone
+// to say. Done: the reload, or after Cancel the focus back on Choose (once the zone has turned its buttons back on).
+async function picSend(blob){
+  const file = await picFramed(blob); if (!file) return null;
+  PIC.busy = true;
+  try { await window.SHEET.setPortrait(file); return true; } catch (e) { PIC.busy = false; throw e; }
 }
-// The row's buttons (§20): pick (choose a file), ddb (back to the D&D Beyond portrait, after a yes)
+function picDone(r){
+  if (r) { PIC.msg = '{{plain:menu.portrait.saved}}'; paintMenu(); picReload(); return; }
+  queueMicrotask(() => { const b = PIC.zone.querySelector('[data-up="pick"]'); if (b) b.focus(); });
+}
+// The row's button (§20): ddb (back to the D&D Beyond portrait, after a yes)
 async function picAct(ds){
-  if (PIC.busy) return;
-  if (ds.do === 'pick') { PIC.msg = ''; const i = document.querySelector('#menubox input[data-picfile]'); if (i) i.click(); return; }
+  if (PIC.busy || (PIC.zone && PIC.zone.hasAttribute('aria-busy'))) return;
   if (ds.do === 'ddb') {
     if (!await confirmBox('{{menu.portrait.dropTitle}}', '{{menu.portrait.dropBody}}', '{{menu.portrait.dropOk}}', true)) return;
     PIC.busy = true; PIC.msg = ''; paintMenu();
@@ -68,5 +80,3 @@ async function picAct(ds){
     catch(e) { PIC.busy = false; PIC.msg = (e && e.message) || '{{plain:menu.portrait.failed}}'; paintMenu(); }
   }
 }
-document.addEventListener('change', e => { const t = e.target; if (!t || !t.matches || !t.matches('input[data-picfile]')) return;
-  const f = t.files && t.files[0]; t.value = ''; if (f) picUpload(f); });
