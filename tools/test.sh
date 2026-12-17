@@ -287,6 +287,8 @@ elif [ -x "$PB_BIN" ]; then
   t boardhardentest "map board hardening (server: a tablet ends with its host's place at the table, wrong codes can't hold the site's slots, #264 #272)" python3 tools/test/web/boardhardentest.py "$B"
   t serverracetest "server memory and races (server: admin charts by GROUP BY, layout removal ends auras, party saves at once, indexes, #313)" python3 tools/test/web/serverracetest.py "$B"
   t limitswitchtest "rate-limit test switch (its own server on 8095: limits off only on a local test server; each staging and live difference, or anything sent to the server, keeps them on; #365)" python3 tools/test/web/limitswitchtest.py
+  t staffnotifytest "staff notification emails (its own server on 8098: staff-only routes, own settings, security mails to every admin and the actor, own actions, removed and demoted staff, the hourly cap, the daily summary, migration down; #160)" python3 tools/test/web/staffnotifytest.py
+  t staffnotifybudgettest "staff notification emails and the mail budgets (its own server on 8098: codes always win, the floor reserve, floor items kept in the queue; #160)" python3 tools/test/web/staffnotifybudgettest.py
   t ddbbusytest "D&D Beyond in-flight cap (its own server on 8094 and a stand-in D&D Beyond: never more than 48 at once, #313)" python3 tools/test/web/ddbbusytest.py
   t boardonesavetest "map board, one save for concentration and party (server: the fog's end and the caster's concentration reach a board together, #302)" python3 tools/test/web/boardonesavetest.py "$B"
   t boardjointest "board codes (server: 8-letter codes, no site-wide lock-out by 20 addresses, only wrong codes count per address, #320 #290)" python3 tools/test/web/boardjointest.py "$B"
