@@ -175,18 +175,13 @@ module.exports.allowMail = function allowMail(email, known) {
 // How many code emails went out in the last 24 hours, and the budget (for the Site admin numbers)
 module.exports.mailToday = () => ({ sent: String($app.store().get("mail-day") || "").split(",").map(Number).filter(t => t && Date.now() - t < 86400000).length, budget: MAIL_DAY });
 
-// Once the day's code emails reach 80 % of the budget: one email to every admin (staff), at most once in 24 hours,
+// Once the day's code emails reach 80 % of the budget: one alert to every admin (staff), at most once in 24 hours,
 // so there's time to act (a higher MAIL_DAY if the players are real, and more from Scaleway past 50,000 a month,
-// a quota shared with GardenLayer)
-// before players stop getting codes. Best effort.
+// a quota shared with GardenLayer) before players stop getting codes. Only queued (notify_utils.js "mail-budget",
+// #160): the code request that reaches 80 % never waits on staff mail; the alert follows within a minute.
 module.exports.budgetAlert = function budgetAlert(n) {
   const st = $app.store(), last = Number(st.get("mail-alert") || 0);
   if (Date.now() - last < 86400000) return;
   st.set("mail-alert", String(Date.now()));
-  try {
-    const meta = $app.settings().meta, admins = $app.findRecordsByFilter("staff", "role = 'admin'", "", 20, 0);
-    for (const a of admins) $app.newMailClient().send(new MailerMessage({ from: { address: meta.senderAddress, name: meta.senderName }, to: [{ address: a.email() }],
-      subject: "{{plain:emails.budget.subject}}", html: module.exports.layout({ title: "{{plain:emails.budget.title}}",
-        lead: "{{emails.budget.lead n=" + n + " max=" + MAIL_DAY + "}}", note: "{{emails.budget.note}}" }) }));
-  } catch (err) { $app.logger().warn("mail budget alert failed", "error", String(err)); }
+  require(`${__hooks}/notify_utils.js`).notify("mail-budget", { n });
 };

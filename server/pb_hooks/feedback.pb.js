@@ -29,6 +29,9 @@ onRecordEnrich((e) => {
 
 onRecordAfterCreateSuccess((e) => {
   e.next();   // saved first: everything below is best effort
+  // staff who chose it get a mail too (notify_utils.js, #160), queued apart from the support mailbox's cap below
+  // (notify has caps of its own); it never names the sender (D8)
+  require(`${__hooks}/notify_utils.js`).notify(e.record.getString("kind") === "report" ? "report" : "feedback-new", {});
   try {
     const MAX_A_DAY = 20, to = "{{plain:site.support}}";
     if (!/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(to)) return;
