@@ -310,5 +310,17 @@
     "noLonger": "{name} no longer has it.",
     "addedFull": "You have 50 added items, the most a sheet keeps. Enter some in D&D Beyond and sync, then accept.",
     "slowDown": "Too many changes at once. Wait a minute, then try again."
+  },
+  "report": {
+    "picture": "Picture:",
+    "owner": "owner",
+    "noOwner": "(no account)",
+    "notFound": "Picture: not found (already gone, or the sender couldn’t see it).",
+    "changed": "That picture was replaced after the report. Nothing was removed.",
+    "reasonNeeded": "Write why it is removed. The owner gets this reason.",
+    "reasonLong": "Keep the reason under 500 characters.",
+    "removed": "Removed, and the owner was emailed. It may still show for up to 10 minutes.",
+    "removedNoMail": "Removed, but the email to the owner was not sent. It may still show for up to 10 minutes.",
+    "noMail": "email not sent"
   }
 }

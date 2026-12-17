@@ -813,6 +813,7 @@ function drawLists(list, me, failed) {
     + (arch.length ? `<details class="archlist"><summary>{{home.list.archived2 n=${arch.length}}}</summary>${arch.map(card).join('')}</details>` : '');
   bindListTools(active);
   drawCampaigns(list.filter(c => !c.archived), me, card);
+  document.querySelectorAll('[data-report]').forEach(b => b.addEventListener('click', () => window.openFeedback('report', { ref: b.dataset.report, label: b.dataset.label })));
   // a portrait that can't load (offline, gone from D&D Beyond) leaves the initials circle (no inline onerror: CSP)
   document.querySelectorAll('.chpic img').forEach(img => { if (img.complete && !img.naturalWidth && img.src) img.remove(); else img.addEventListener('error', () => img.remove(), { once: true }); });
   document.querySelectorAll('[data-claim]').forEach(b => b.addEventListener('click', () => startClaim(b.dataset.claim, b.dataset.box)));
@@ -942,7 +943,9 @@ function drawCampaigns(list, me, row) {
           : open + `<button class="btn small primary" type="button" data-claim="${esc(c.id)}" data-box="cclaim-${esc(c.id)}">{{home.camps.verifyToJoin}}</button>`}</div>
         <div class="claim" id="cclaim-${esc(c.id)}" hidden></div></li>`; };
     const pic = t && (loadLists.pics || {})[t.id];   // the table's campaign picture (#536), decorative: the name is under it
-    return `<section class="card campcard" data-camp="${esc(k.id)}">${pic ? `<div class="campban"><img src="${esc(pic)}" alt="" decoding="async"></div>` : ''}${secH('🏰', esc(k.name))}
+    // 🚩 on the picture (#934): a player at the table reports it (web/feedback.js); not its DM or co-DM, whose upload it is
+    const rep = pic && !t.dm && !t.codm && window.openFeedback ? `<button type="button" class="campreport" data-report="campimg:${esc(t.id)}" data-label="${esc(k.name)}" aria-label="{{attr:home.camps.report name=${esc(k.name)}}}" title="{{attr:home.camps.reportTip}}"><span aria-hidden="true">🚩</span></button>` : '';
+    return `<section class="card campcard" data-camp="${esc(k.id)}">${pic ? `<div class="campban"><img src="${esc(pic)}" alt="" decoding="async">${rep}</div>` : ''}${secH('🏰', esc(k.name))}
       ${t && t.dm ? `<p class="small campdm">{{home.camps.youDm}}</p><div class="row campacts">${k.mine.map(c => `<a class="btn" href="${esc(sheetLink(c))}"><span aria-hidden="true">🎲</span> ${'{{home.camps.playAs name=' + esc(c.name || '{{plain:home.list.character}}') + '}}'}</a>`).join('')}<a class="btn primary" href="/dm?table=${encodeURIComponent(t.id)}"><span aria-hidden="true">🛡️</span> {{home.camps.runDm}}</a></div>` : ''}
       ${k.mine.length ? `<p class="camplbl small muted">{{home.camps.yours}}</p><ul class="campme">${k.mine.map(me1).join('')}</ul>` : ''}
       ${who ? `<p class="small campwho">${who}</p>` : ''}

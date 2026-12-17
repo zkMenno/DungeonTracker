@@ -376,7 +376,8 @@
     "shown": "Shown to the table.",
     "removed": "Removed for everyone.",
     "viewer": "Handout",
-    "picFailed": "The picture didn’t load. Check the connection and open it again."
+    "picFailed": "The picture didn’t load. Check the connection and open it again.",
+    "report": "Report"
   },
   "draw": {
     "button": "Marks",
@@ -758,7 +759,9 @@
     "mapSure": "Delete {name} for good?",
     "keep": "Keep it",
     "bringHere": "Bring the table here",
-    "brought": "The table gathers at {name}."
+    "brought": "The table gathers at {name}.",
+    "report": "Report this picture",
+    "reportSticker": "A sticker"
   },
   "edit": {
     "chip": "Editing the map",

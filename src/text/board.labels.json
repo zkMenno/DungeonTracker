@@ -482,7 +482,8 @@
     "shown": "Toast after the DM shows one",
     "removed": "Toast after the DM removes one",
     "viewer": "Screen readers: the full-screen handout's name when it has no title",
-    "picFailed": "Full-screen handout: its picture couldn't be read"
+    "picFailed": "Full-screen handout: its picture couldn't be read",
+    "report": "Button beside Close in an uploaded handout picture’s window (board and sheet): opens the report dialog"
   },
   "draw": {
     "_": [
@@ -906,7 +907,9 @@
     "mapSure": "The menu's second step before a map is deleted (its file goes; Undo can't bring it back); {name} is the map's name",
     "keep": "Second step: don't delete",
     "bringHere": "Map menu (the DM and co-DM, a shown map): every open board (phones, the tablet, a spectator) jumps to this map once (#696)",
-    "brought": "Toast on everyone else's board when the DM or co-DM brings the table to a map (neutral, so the DM isn't told they did it); {name} is the map's name (\"Map 2\") (#696)"
+    "brought": "Toast on everyone else's board when the DM or co-DM brings the table to a map (neutral, so the DM isn't told they did it); {name} is the map's name (\"Map 2\") (#696)",
+    "report": "Menu item on someone else’s uploaded picture (map, sticker, portrait, enemy or NPC picture): opens the report dialog",
+    "reportSticker": "Report dialog: the name of an uploaded sticker, which has none of its own"
   },
   "edit": {
     "_": [

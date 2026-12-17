@@ -2058,11 +2058,34 @@
     const run = layout({ remove: list.map(t => t.id) }).then(ok => { if (ok) removed(what, () => layout({ place: copies }).then(ok => ok && toast('{{plain:board.menu.putBack what=' + what + '}}'))); });
     removing = run; await run; if (removing === run) removing = null;
   }
+  // 🚩 Report (#934, Menno 17 Dec: "reuse 🐞 Feedback"): someone else's uploaded picture under the pointer (a token's
+  // portrait or enemy picture, an NPC card's picture, an own sticker, a map) gets Report, which opens the feedback dialog
+  // as a report (web/feedback.js); the server works out the file and its owner from the ref. Never on a board link
+  // (tablet, screen, spectator). Maps, stickers, cards and enemy pictures are the DM's: no Report for the DM or co-DM
+  // (theirs to remove, and `by` isn't readable here). Topmost first: token, card, sticker, map.
+  const mayReport = () => !!window.openFeedback && !TABLET && !isTablet() && !SPEC();
+  const reportItem = (ref, label) => [{ t: '{{plain:board.menu.report}}', run: () => window.openFeedback('report', { ref, label }) }];
+  function tokenReport(t, i) {
+    if (!mayReport() || i.mine) return [];
+    if (t.k === 'f') { const f = (st.board.foes || []).find(x => x.id === t.id); return !st.isDm && f && f.pv ? reportItem('foe:' + TID + '/' + t.id, i.name) : []; }
+    const ch = st.chars[t.id], seat = ((st.board && st.board.party) || []).find(x => x && x.id === t.id);
+    return t.k === 'c' && ((ch && ch.rec && ch.rec.portrait) || (seat && seat.pic)) ? reportItem('portrait:' + t.id, i.name) : [];
+  }
+  function mapReport(el, w) {
+    if (!mayReport() || st.isDm) return [];
+    const card = el && el.closest && el.closest('.bcard.npc');   // an NPC card showing its uploaded picture (web/board-cards.js)
+    if (card) return card.querySelector('.bcpic img[src*="/api/board/card/"]') ? reportItem('card:' + card.dataset.id, (card.querySelector('.bct') || card).textContent) : [];
+    const g = G(), x = (w.x - g.ox) / g.sq, y = (w.y - g.oy) / g.sq;
+    const k = ((st.board && st.board.stickers) || []).filter(s => typeof s.s === 'string' && s.s.slice(0, 2) === 'u:' && x >= s.x && y >= s.y && x <= s.x + s.w && y <= s.y + s.w).pop();
+    if (k) return reportItem('sticker:' + TID + '/' + k.s.slice(2), '{{plain:board.menu.reportSticker}}');
+    const m = visibleMaps().slice().sort((a, b) => b.order - a.order).find(a => w.x >= a.x && w.y >= a.y && w.x <= a.x + a.w * a.scale && w.y <= a.y + a.h * a.scale);
+    return m ? reportItem('map:' + m.id, mapName(m)) : [];
+  }
   function tokenMenu(t) {
     const i = info(t), items = [];
     if (maySelect(t) && !st.sel.has(t.id)) items.push({ t: '{{plain:board.menu.pick}}', run: () => selToggle(t.id) });
     items.push({ t: '{{plain:board.menu.details}}', run: () => openPop(t.id) });
-    if (!st.live) return { title: i.name, items };
+    if (!st.live) return { title: i.name, items: items.concat(tokenReport(t, i)) };
     if (st.isDm && t.k === 'f') items.push({ t: '{{plain:board.menu.hide}}', run: () => fightChange(t.id, c => { c.vis = 'h'; }).then(ok => ok && toast('{{plain:board.pop.hidden name=' + String(i.name) + '}}')) });
     if (maySize(t, i)) {
       if (t.ti === true || t.sz < 4) items.push({ t: '{{plain:board.menu.bigger}}', run: () => sendSize(t, t.ti === true ? 1 : t.sz + 1, false) });
@@ -2070,7 +2093,7 @@
     }
     if (t.k === 's' && (i.mine || st.isDm)) items.push({ t: '{{plain:board.summon.dismiss}}', run: () => fxSend({ op: 'remove', id: t.fx }) });   // (in the server's Undo)
     else if (st.isDm && t.k !== 's') items.push({ t: t.k === 'c' ? '{{plain:board.menu.offBoard}}' : '{{plain:board.menu.removeFoe}}', run: () => removeTokens([t]) });
-    return { title: i.name, items };
+    return { title: i.name, items: items.concat(tokenReport(t, i)) };
   }
   function coverMenu(c) {
     const cw = '{{plain:board.menu.cover}}';
@@ -2105,7 +2128,7 @@
     const ping = st.isDm && st.live && tool && tool.hold ? [{ t: '{{plain:board.menu.ping}}', run: () => tool.hold(sx, sy) }] : [];
     const m = st.isDm && st.live && visibleMaps().slice().sort((a, b) => b.order - a.order).find(x => w.x >= x.x && w.y >= x.y && w.x <= x.x + x.w * x.scale && w.y <= x.y + x.h * x.scale);
     if (m) { const r = withEdit({ title: mapName(m), items: mapItems(m), edit: () => { openTool('bmapsbtn'); st.mapSel = m.id; paintPanel(); drawMaps(); } }); r.items = ping.concat(roomItems(m), r.items, also); return r; }
-    return { title: '{{plain:board.menu.theMap}}', items: ping.concat(st.isDm && st.live ? [{ t: '{{plain:board.menu.editGrid}}', run: () => openPanel('grid') }] : [], also) };
+    return { title: '{{plain:board.menu.theMap}}', items: ping.concat(st.isDm && st.live ? [{ t: '{{plain:board.menu.editGrid}}', run: () => openPanel('grid') }] : [], also, mapReport(el, w)) };
   }
   let menuLast = { x: 0, y: 0, sheet: false };
   // Edit map (#538 job 3; web/board-bar.js keeps it: a Build tool open): the menu on a build thing outside it starts

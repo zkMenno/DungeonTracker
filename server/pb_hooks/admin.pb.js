@@ -311,14 +311,14 @@ routerAdd("GET", "/api/admin/overview", (e) => {
 
 // GET /api/admin/feedback?status=&kind=&page= → {items, page, more, open} — 30 a page, newest first.
 // status: open (new, seen and planned: the default) | new | seen | planned | done | wontdo | all; kind: all | bug |
-// idea | other. The filter is put together only from the fixed pieces below, never from what the browser sends.
+// idea | other | report (a 🚩 picture report, #934). The filter is put together only from the fixed pieces below, never from what the browser sends.
 // open: how many notes are still open, for the tab's count.
 routerAdd("GET", "/api/admin/feedback", (e) => {
   require(`${__hooks}/admin_utils.js`).requireStaff(e);
   const q = e.request.url.query(), PER = 30;
   const STATUS = { open: "(status = '' || status = 'new' || status = 'seen' || status = 'planned')", new: "(status = '' || status = 'new')",
     seen: "status = 'seen'", planned: "status = 'planned'", done: "status = 'done'", wontdo: "status = 'wontdo'", all: "" };
-  const KIND = { bug: "kind = 'bug'", idea: "kind = 'idea'", other: "kind = 'other'", all: "" };
+  const KIND = { bug: "kind = 'bug'", idea: "kind = 'idea'", other: "kind = 'other'", report: "kind = 'report'", all: "" };
   const status = Object.prototype.hasOwnProperty.call(STATUS, q.get("status")) ? q.get("status") : "open";
   const kind = Object.prototype.hasOwnProperty.call(KIND, q.get("kind")) ? q.get("kind") : "all";
   const page = Math.max(1, Math.min(1000, parseInt(q.get("page"), 10) || 1));

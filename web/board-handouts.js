@@ -14,6 +14,8 @@
 // GET /api/art/<pack>/<monster>, which needs the sign-in header, so it's fetched and shown as a data: address (the CSP
 // allows no blob: pictures), kept while the page is open. Phones get the
 // 1,024 px copy, bigger screens the 2,048 px one. Texts: src/text/board.json "handouts".
+// 🚩 Report (#934, Menno 17 Dec): an uploaded picture in the viewer has Report for everyone but the DM who put it up and
+// the tablet or spectator link; it closes the viewer and opens the feedback dialog as a report (web/feedback.js).
 (() => {
   'use strict';
   const $ = s => document.querySelector(s);
@@ -132,7 +134,8 @@
     v.innerHTML = '<div class="bhobox">' + title
       + (h.kind === 'note' ? '<p class="bhotext">' + esc(h.note) + '</p>' : '<div class="bhopic"><img alt="' + esc(h.title || '{{plain:board.handouts.picture}}') + '" id="bhoimg"></div>'
         + (h.note ? '<p class="bholine">' + esc(h.note) + '</p>' : ''))   // a picture's line (#695: an NPC's public line)
-      + '<div class="bhovbtns"><button type="button" class="btn primary" data-ho="shut">{{board.handouts.close}}</button></div></div>';
+      + '<div class="bhovbtns">' + (h.kind === 'image' && !o.isDm() && !o.tablet && window.openFeedback ? '<button type="button" class="btn" data-ho="report" data-id="' + esc(h.id) + '"><span aria-hidden="true">🚩</span> {{board.handouts.report}}</button>' : '')
+      + '<button type="button" class="btn primary" data-ho="shut">{{board.handouts.close}}</button></div></div>';
     v.hidden = false; v.setAttribute('aria-labelledby', 'bhovt');
     v.querySelector('[data-ho="shut"]').focus({ preventScroll: true });
     if (h.kind !== 'note') {
@@ -202,6 +205,7 @@
     else if (what === 'close') togglePanel(false);
     else if (what === 'open') openView(id);
     else if (what === 'shut') closeView();
+    else if (what === 'report') { const h = st.items.find(x => x.id === id); closeView(); if (h) window.openFeedback('report', { ref: 'handout:' + h.id, label: h.title || '{{plain:board.handouts.picture}}' }); }
     else if (what === 'show') act({ op: 'show', id }, () => o.toast('{{plain:board.handouts.shown}}'));
     else if (what === 'ask') { st.ask = id; paintPanel(); const s = $('#bhopanel [data-ho="remove"]'); if (s) s.focus(); }
     else if (what === 'remove') { st.ask = ''; act({ op: 'remove', id }, () => o.toast('{{plain:board.handouts.removed}}')); }

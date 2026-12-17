@@ -370,5 +370,21 @@
     "noLonger": "Text: accepting a gift the giver used up or removed on D&D Beyond meanwhile; {name} is the giver",
     "addedFull": "Text: accepting a gift with 50 added items already",
     "slowDown": "Text: more than 120 gift writes a minute from one account"
+  },
+  "report": {
+    "_": [
+      "Reported pictures (Site admin)",
+      "What staff see about a picture a player reported, and the answers when an admin removes it."
+    ],
+    "picture": "Staff note: before the stored file",
+    "owner": "Staff note: before the owner’s name",
+    "noOwner": "Staff note: the owner has no account",
+    "notFound": "Staff note: the report names no picture the sender could see",
+    "changed": "Error: the picture changed since the report",
+    "reasonNeeded": "Error: no reason given",
+    "reasonLong": "Error: reason too long",
+    "removed": "Answer after a removal, email sent",
+    "removedNoMail": "Answer after a removal, email not sent",
+    "noMail": "Admin log: the email didn’t go"
   }
 }

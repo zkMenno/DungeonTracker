@@ -271,14 +271,15 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
       const x = r.items[0]; return x && x.small ? pb.files.getURL(x, x.small, { token: await pb.files.getToken() }) : '';
     },
     // custom and homebrew items' own pictures (#637, server/item_image.go, engine §11 loadItemPics): the ones this
-    // account may see (item_pics' rule: the table's or the character's people), newest first, each {item, small, big}
+    // account may see (item_pics' rule: the table's or the character's people), newest first, each {item, table, small, big}
+    // (table: a homebrew item's table, '' for a custom item's; the ☰ Report names it, #934)
     // through one file token; the DM check (may put up homebrew items' pictures); put one up (squared and made small
     // here, as a portrait) or take it down. The server decides who may: these only say what it answered.
     itemPics: visitor ? null : async () => {
-      const l = await pb.collection('item_pics').getFullList({ filter: pb.filter('character = {:c} || table.memberships_via_table.character ?= {:c}', { c: ch.id }), sort: '-updated', fields: 'id,collectionId,collectionName,item,file,small', requestKey: null });
+      const l = await pb.collection('item_pics').getFullList({ filter: pb.filter('character = {:c} || table.memberships_via_table.character ?= {:c}', { c: ch.id }), sort: '-updated', fields: 'id,collectionId,collectionName,item,table,file,small', requestKey: null });
       if (!l.length) return [];
       const tok = await pb.files.getToken({ requestKey: null });
-      return l.map(x => ({ item: x.item, small: pb.files.getURL(x, x.small, { token: tok }), big: pb.files.getURL(x, x.file, { token: tok }) }));
+      return l.map(x => ({ item: x.item, table: x.table, small: pb.files.getURL(x, x.small, { token: tok }), big: pb.files.getURL(x, x.file, { token: tok }) }));
     },
     itemPicDm: visitor ? null : () => pb.send('/api/itempic/' + encodeURIComponent(ch.id), { requestKey: null }).then(r => !!(r && r.dm), () => false),
     setItemPic: visitor ? null : async (item, file) => {
