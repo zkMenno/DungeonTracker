@@ -206,7 +206,7 @@
     "nameNotYours": "Map: a player renames a token that isn’t their character or their summon",
     "nameEmpty": "Map: someone clears a summon’s name (it has no other name to fall back to)",
     "handoutFull": "Handouts: the DM shows a 13th (notes and pictures count)",
-    "handoutQuota": "Uploads: a DM's maps, handouts, scenes, stickers and enemy pictures (all their tables) are over their storage (200 MB, or what staff set)",
+    "handoutQuota": "Uploads: a player's maps, scenes, handouts, stickers, and enemy, NPC, campaign and item pictures (all their tables) are over their storage (200 MB, or what staff or Patreon add)",
     "handoutGone": "Handouts: Show again or Remove on one that was removed meanwhile",
     "handoutEmpty": "Handouts: the DM shows an empty note",
     "handoutLong": "Handouts: a note over 1,000 characters",

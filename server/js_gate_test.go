@@ -41,7 +41,7 @@ func through(ctx context.Context, path string, do func() error) error {
 func TestGatePaths(t *testing.T) {
 	for path, want := range map[string]chan struct{}{
 		"/api/health": nil, "/api/realtime": nil, "/api/backups/x.zip": nil, "/": nil, "/henry/170557047": nil, "/sheet.html": nil,
-		"/api/oauth2-redirect": nil, "/api/ddb/900000003": ddbSlots, "/api/ddb/spells/1/3": ddbSlots,
+		"/api/oauth2-redirect": nil, "/api/storage": nil, "/api/ddb/900000003": ddbSlots, "/api/ddb/spells/1/3": ddbSlots,
 		"/api/collections/characters/records/abc": jsSlots, "/api/collections/play/records": jsSlots, "/api/tables/x": jsSlots,
 	} {
 		if got := gateFor(http.MethodGet, path); got != want {

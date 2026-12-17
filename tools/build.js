@@ -671,8 +671,8 @@ function stamp(W) {
   const files = [], walk = d => fs.readdirSync(path.join(W, d), { withFileTypes: true }).forEach(e => { const rel = d ? d + '/' + e.name : e.name;
     if (e.isDirectory()) { if (rel !== 'art') walk(rel); } else files.push(rel); });
   walk(''); files.sort();
-  // 1. the map of script-loaded files
-  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|npc-roles\.json|spell-areas\.json|(?:monster|npc|item)-icons\/index\.json|board-fx\.(?:js|css)|board-art\.js|board-walls\.(?:js|css)|bg-remove\.(?:js|css)|token-frame\.js|token-icons\.svg|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js|home-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
+  // 1. the map of script-loaded files (uploader.js: the one picture uploader the upload dialogs load, #294)
+  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|npc-roles\.json|spell-areas\.json|(?:monster|npc|item)-icons\/index\.json|board-fx\.(?:js|css)|board-art\.js|board-walls\.(?:js|css)|bg-remove\.(?:js|css)|token-frame\.js|token-icons\.svg|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js|home-dice\.js|uploader\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
   const map = {}; files.filter(f => DYNAMIC.test(f)).forEach(f => { map['/' + f] = hashOf(f); });
   const stampV = (f, obj) => { const p = path.join(W, f), src = fs.readFileSync(p, 'utf8');
     if (!MARK.test(src)) throw new Error(f + ': the ASSET_V marker is missing (tools/build.js fills in the map after it)');
