@@ -125,8 +125,8 @@ WANT = {'map': ('board_maps', MAP, 'file'), 'handout': ('board_handouts', HO, 'f
         'itempic': ('item_pics', IP, 'file')}
 NOTE, ANS = {}, {}
 FP0 = (req('GET', '/api/collections/foe_pics/records?filter=' + q("owner='%s'" % idm), tok=SU)[1].get('items') or [{}])[0].get('id', 'x')
-# an enemy or NPC picture is kept by its own record, not by the fight or board that showed it (review, 17 Dec)
-SAVED = dict(REFS, foe='foepic:' + FP0, card='npcpic:' + NPC.get('id', 'x'))
+# an enemy, NPC or sticker picture is kept by its own record, not by the fight or board that showed it (review, 17 Dec)
+SAVED = dict(REFS, foe='foepic:' + FP0, card='npcpic:' + NPC.get('id', 'x'), sticker='stickpic:' + SK)
 for k, ref in REFS.items():
     s, d = report(ref); NOTE[k] = d.get('id', 'x') if s == 200 else 'x'; ANS[k] = d
     n = get('feedback', NOTE[k]); col = WANT.get(k)
@@ -142,7 +142,7 @@ for why, ref, tok in [('a hidden map', 'map:' + MHID, tb), ('another table\'s st
     s, d = report(ref, tok); n = get('feedback', d.get('id', 'x')) if s == 200 else {}
     check('a forged report of %s: saved, "not found", no file name' % why, s == 200 and n.get('page') == 'report:' + ref and 'not found' in n.get('staff_note', ''), [s, n.get('page'), n.get('staff_note')])
     check('…and the sender\'s answer has the same fields as a found one', s == 200 and sorted(d) == sorted(ANS['map']), [sorted(d), sorted(ANS['map'])])
-for kind in ('foepic:' + FP0, 'npcpic:' + NPC.get('id', 'x')):
+for kind in ('foepic:' + FP0, 'npcpic:' + NPC.get('id', 'x'), 'stickpic:' + SK):
     s, d = report(kind, ta); n = get('feedback', d.get('id', 'x')) if s == 200 else {}
     check('a sender can\'t name a picture record directly (%s): "not found"' % kind.split(':')[0], s == 200 and 'not found' in n.get('staff_note', '') and '@' not in n.get('page', ''), [s, n.get('page')])
 # a handout shown on a card is kept by the handout itself: the DM may take the card away after the report (review 2)
@@ -153,6 +153,15 @@ check('a report of a handout card names the handout, not the card', s == 200 and
 s2, _ = req('POST', '/api/board/cards', {'table': T, 'op': 'remove', 'id': HC}, td)
 s, b, h = req('GET', '/api/admin/uploads/pic?feedback=' + d.get('id', 'x'), tok=ADM, hdrs=True)
 check('…and staff still find it after the DM took the card away', s2 == 200 and s == 200, [s2, s])
+# a sticker is kept by the DM's sticker library: the table it lay on may go after the report (review 3)
+(tz, iz) = user('z'); m3 = req('POST', '/api/tables', {'name': 'Gone soon', 'dm': True}, tz)[1]; T3 = m3['table']['id']
+req('POST', '/api/tables/join', {'code': m3['code'], 'character': CB['id']}, tb); req('POST', '/api/board/open', {'table': T3}, tz)
+SK3 = stk(tz); req('POST', '/api/board/sticker', {'table': T3, 'op': 'put', 'st': {'s': 'u:' + SK3, 'x': 1, 'y': 1, 'w': 1}}, tz)
+s, d = report('sticker:%s/%s' % (T3, SK3)); n = get('feedback', d.get('id', 'x')) if s == 200 else {}
+check('a report of a sticker names the sticker, not the table', s == 200 and n.get('page', '').startswith('report:stickpic:%s@' % SK3) and n.get('staff_note', '').endswith(', owner @' + get('users', iz).get('username', '?')), [s, n.get('page'), n.get('staff_note')])
+s2, _ = req('POST', '/api/tables/delete', {'table': T3}, tz)
+s, b, h = req('GET', '/api/admin/uploads/pic?feedback=' + d.get('id', 'x'), tok=ADM, hdrs=True)
+check('…and staff still find it after the DM deleted the table', s2 in (200, 204) and s == 200 and b[:4] == b'\x89PNG', [s2, s])
 s, d = report('', page='report:nothing@../../etc/passwd'); n = get('feedback', d.get('id', 'x'))
 check('garbage after report: "not found", what was sent after @ is not kept', s == 200 and n.get('page') == 'report:' and 'not found' in n.get('staff_note', ''), n)
 s, d = report('', tb, 'report:map:%s@evil.jpg' % MHID); n = get('feedback', d.get('id', 'x'))

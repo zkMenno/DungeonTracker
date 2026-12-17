@@ -17,6 +17,7 @@
 // never accepted from a sender:
 //   foepic:<foe_pics id>              the DM's enemy picture           (owner: owner)
 //   npcpic:<npcs id>                  an NPC's picture                 (owner: owner)
+//   stickpic:<board_stickers id>      the DM's own sticker picture     (owner: dm)
 // When the note is saved, the ref is resolved as its author (signed out: no one) and only if they can read that
 // picture today: a hidden map, another table's sticker or a private sheet's portrait never resolves (spec v2, attack
 // 2). Then page becomes "report:<ref>@<file name>" and the staff note says which file and whose; otherwise the page
@@ -25,7 +26,7 @@
 // file must still be the one reported (a portrait replaced since then is not removed: 409).
 
 const ID = /^[a-z0-9]{15}$/, COPY = /^[a-z0-9]{4,12}$/, ITEM = /^(d[0-9]{1,12}|custom-[0-9]{1,15})$/;
-const ONE = ["map", "handout", "campimg", "portrait", "card", "foepic", "npcpic"], OWN = ["foepic", "npcpic"], TWO = { sticker: ID, foe: COPY, itempic: ITEM };
+const ONE = ["map", "handout", "campimg", "portrait", "card", "foepic", "npcpic", "stickpic"], OWN = ["foepic", "npcpic", "stickpic"], TWO = { sticker: ID, foe: COPY, itempic: ITEM };
 
 // "report:<ref>[@<file name>]" → {ref, kind, a, b, file} or null (a ref of another shape)
 function parse(page) {
@@ -54,8 +55,9 @@ function resolve(app, p, who) {
   const reads = T => who === undefined || (!!who && (T.getString("dm") === who.id || B.seated(app, T.id, who.id)));
   if (OWN.indexOf(p.kind) >= 0) {
     if (who !== undefined) return null;   // staff only: a sender can't name these (stamp() drops them)
-    const r = find(app, p.kind === "foepic" ? "foe_pics" : "npcs", p.a), f = p.kind === "foepic" ? "file" : "pic";
-    return r && r.getString(f) ? { kind: p.kind === "foepic" ? "foe" : "npc", rec: r, field: f, small: "", file: r.getString(f), owner: r.getString("owner"), place: p.kind === "npcpic" ? r.getString("name") : "" } : null;
+    const T = { foepic: ["foe_pics", "file", "foe", "owner"], npcpic: ["npcs", "pic", "npc", "owner"], stickpic: ["board_stickers", "file", "sticker", "dm"] }[p.kind];
+    const r = find(app, T[0], p.a), f = T[1];
+    return r && r.getString(f) ? { kind: T[2], rec: r, field: f, small: "", file: r.getString(f), owner: r.getString(T[3]), place: p.kind === "npcpic" ? r.getString("name") : "" } : null;
   }
   if (p.kind === "map") {
     const r = find(app, "board_maps", p.a), bd = r && find(app, "boards", r.getString("board"));
@@ -123,7 +125,7 @@ function resolve(app, p, who) {
 
 // The ref that names the record holding the found file (see the top). Refs that already name that record stay.
 function canon(hit, p) {
-  const by = { board_maps: "map:", board_handouts: "handout:", foe_pics: "foepic:", npcs: "npcpic:" }[hit.rec.collection().name];
+  const by = { board_maps: "map:", board_handouts: "handout:", foe_pics: "foepic:", npcs: "npcpic:", board_stickers: "stickpic:" }[hit.rec.collection().name];
   return by ? by + hit.rec.id : p.ref;
 }
 
