@@ -8,7 +8,9 @@
 //	                                                  own records (journal, scenes and stickers: dm = them; handouts: put up
 //	                                                  by them; maps: on boards of tables they run), each with its file names
 //	                                                  (and cards, #698: on the boards of tables they run, as maps;
-//	                                                  itemGifts, #801: given, received and asked-for items of its characters)
+//	                                                  itemGifts, #801: given, received and asked-for items of its characters;
+//	                                                  homebrew, homebrewGiven, homebrewReceived, #766: its DM homebrew
+//	                                                  library, the DM gifts it handed out and those its characters got)
 //	GET /api/account/files/{col}/{id}/{name}       → one of those files, for the page to put into the file as a picture
 //
 // Only the account's own records; another account's, or none, is the same 404, so the answer doesn't say which exist.
@@ -153,6 +155,27 @@ func accountDmData(e *core.RequestEvent) error {
 	data["itemGifts"] = rowsOf(gifts)
 	for _, g := range data["itemGifts"].([]map[string]any) {
 		delete(g, "by")
+	}
+	// DM homebrew items (#766): the library items this account owns or made as a co-DM (in its DM's library), the DM
+	// gifts it handed out and those given to its characters; without owner and by (another account's id, as above)
+	for _, c := range []struct {
+		key, col, where string
+	}{
+		{"homebrew", "homebrew_items", "[[owner]] = {:me} OR [[by]] = {:me}"},
+		{"homebrewGiven", "dm_gifts", "[[by]] = {:me}"},
+		{"homebrewReceived", "dm_gifts", "[[to]] IN (SELECT [[id]] FROM {{characters}} WHERE [[owner]] = {:me})"},
+	} {
+		recs := []*core.Record{}
+		err := e.App.RecordQuery(c.col).AndWhere(dbx.NewExp(c.where, dbx.Params{"me": me})).OrderBy("created ASC").Limit(exportRowsMax).All(&recs)
+		if err != nil {
+			return e.InternalServerError("", err)
+		}
+		rows := rowsOf(recs)
+		for _, r := range rows {
+			delete(r, "owner")
+			delete(r, "by")
+		}
+		data[c.key] = rows
 	}
 	e.Response.Header().Set("Cache-Control", "private, no-store")
 	return e.JSON(http.StatusOK, data)

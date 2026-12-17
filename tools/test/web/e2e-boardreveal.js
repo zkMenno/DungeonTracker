@@ -8,6 +8,8 @@
 // "Lift fog as heroes move" on at 3 m: Pip's board clears around Pip within a second, the goblin (6 squares away)
 // stays hidden. Pip drags the token to 5,1: the goblin is back on Pip's board, the square Pip left stays clear.
 // "Fog every map" paints it all back: the goblin is gone again. Switched off, a move lifts nothing.
+// Vision memory (#939): after the walk, the square Pip left (out of 3 m) is dim on Pip's board (alpha 150), not black;
+// before any walk (a board with no seen) the fog draws only 0 or 255, as before.
 // Screenshots: boardreveal-*.png in $OUT (the DM's Fog panel at 1280 and 390, light and dark; Pip's phone).
 // Run: node tools/test/web/e2e-boardreveal.js [server URL], or through bash tools/verify.sh e2e-boardreveal.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
@@ -94,7 +96,8 @@ const B = watch.B;
   await pb.waitForSelector(sel('brgob1'), { timeout: 3000 }).catch(() => {});
   ok('Pip drags the token to 5,1: the goblin, now 2 squares away, is back on Pip\'s board within a second', !!(await pb.$(sel('brgob1'))) && Date.now() - t1 < 1500, Date.now() - t1);
   ok('…the token stands at 4,1 on the server', (await call(pb, '/api/board/open', { table: tid })).j.board.tokens.some(x => x.id === seat && x.x === 5 && x.y === 1));
-  ok('…where Pip started stays clear (explored), the way between too, and far off is still black', await fogAt(pb, 1, 1) === 0 && await fogAt(pb, 3, 1) === 0 && await fogAt(pb, 10, 6) === 255, [await fogAt(pb, 1, 1), await fogAt(pb, 3, 1), await fogAt(pb, 10, 6)]);
+  await pb.waitForFunction(() => document.querySelector('#bfog canvas.bfogmap').getContext('2d').getImageData(15, 15, 1, 1).data[3] === 150, null, { timeout: 3000 }).catch(() => {});
+  ok('…where Pip started is explored but out of sight: dim, not black (vision memory, #939); the way near Pip clear; far off still black', await fogAt(pb, 1, 1) === 150 && await fogAt(pb, 3, 1) === 0 && await fogAt(pb, 10, 6) === 255, [await fogAt(pb, 1, 1), await fogAt(pb, 3, 1), await fogAt(pb, 10, 6)]);
   await db.waitForFunction(id => { const e = document.querySelector('.btok[data-id="' + id + '"]'); return e && !e.classList.contains('fogd'); }, 'brgob1', { timeout: 3000 }).catch(() => {});
   ok('…and the DM\'s board shows the goblin undimmed', await db.$eval(sel('brgob1'), e => !e.classList.contains('fogd')).catch(() => false));
 

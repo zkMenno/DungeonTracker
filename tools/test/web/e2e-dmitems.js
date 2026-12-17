@@ -1,0 +1,88 @@
+// DM Tools › 🎁 Items, end to end (#766 slice A; web/dm-items.js, the tab in web/dm.js; server: pb_hooks/homebrew.pb.js;
+// spec: project doc claude/homebrew-items-spec.md rev 3, "Acceptance checks"). Why: the DM's homebrew library is where
+// a gift starts, so the form must save what was typed (the less common fields folded away), hand it out to a seated
+// player and take it back, and never run what a DM typed.
+// The DM (laptop) runs a code table where Pip (a phone) sits:
+//   1. The tab is there (between NPCs and Rolls) with the note that gifts don't go back to D&D Beyond (Q0).
+//   2. New item: More starts closed; a weapon based on the book's Shortsword, Rare, a description, 2 kg in More;
+//      Inscribe. "<b>Flame</b> Tongue" shows as text in the list and the form (R4). After a reload the weight reads 2 kg
+//      again (R8: stored in lb) and the base's damage is kept.
+//   3. Hand out to Pip: Waiting lists it; Take back empties it.
+//   4. Delete asks in place (the item stays until Delete is pressed again); Cancel keeps it, Delete deletes.
+//   5. The tab row at 390 and 320 px: every tab inside the bar, no label cut; no page errors anywhere.
+//   Screenshots (dmitems-*.png in $OUT): the list and the open form at 390 and 1280, light and dark, and the Delete ask.
+// Run: node tools/test/web/e2e-dmitems.js [server URL], or through bash tools/verify.sh e2e-dmitems.
+const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab'), fs = require('fs');
+const OUT = process.env.OUT || '/tmp/verify';
+(async () => {
+  const { ok } = watch;
+  fs.mkdirSync(OUT, { recursive: true });
+  const b = await chromium.launch({ executablePath: watch.CHROMIUM });
+  try {
+    const t = Date.now();
+    const d = await watch.make(b, 'hbd' + t + '@example.test', { width: 1280, height: 900 });
+    const code = await watch.codeTable(d, 'Item night');
+    const p = await watch.make(b, 'hbp' + t + '@example.test', { width: 390, height: 844 }, true);
+    await watch.addChar(p, 'https://www.dndbeyond.com/characters/900000002');
+    const tid = await watch.joinCode(p, code);
+    ok('(set-up: Pip sits at the DM\'s code table)', !!tid, tid);
+    const shots = async name => { for (const cs of ['light', 'dark']) { await d.emulateMedia({ colorScheme: cs }); await d.screenshot({ path: OUT + '/dmitems-' + name + '-' + cs + '.png', fullPage: true }); } await d.emulateMedia({ colorScheme: 'light' }); };
+
+    // ── 1. the tab and the Q0 note ──
+    await d.reload(); await d.waitForSelector('.dmtabs');
+    ok('the DM has an Items tab between NPCs and Rolls', JSON.stringify(await d.evaluate(() => [...document.querySelectorAll('[data-dmtab]')].map(x => x.dataset.dmtab))) === '["overview","party","combat","npcs","items","rolls","settings"]');
+    await dmTab(d, 'items'); await d.waitForSelector('#hbnew:not([disabled])');
+    ok('the note says gifts stay in Dungeon Tracker (Q0)', /don’t go back to D&D Beyond/.test(await d.textContent('.hbq0')), await d.textContent('.hbq0'));
+
+    // ── 2. a new item ──
+    await d.click('#hbnew');
+    ok('More starts closed', await d.evaluate(() => !document.querySelector('#hbmore').open));
+    await d.fill('#hbname', '<b>Flame</b> Tongue'); await d.selectOption('#hbkind', 'Weapon'); await d.selectOption('#hbrar', 'Rare');
+    await d.waitForFunction(() => document.querySelectorAll('#hbbases option').length > 5);
+    await d.fill('#hbbase', 'Shortsword'); await d.fill('#hbtext', 'While you hold it, flames burst from the blade. <img src=x onerror=window.__x=1>');
+    await d.click('#hbmore summary');
+    ok('…opening More shows weight in kg (a metric account)', /Weight \(kg\)/.test(await d.textContent('#hbmore')), await d.textContent('#hbmore'));
+    await d.fill('#hbw', '2'); await d.check('#hbatt'); await d.fill('#hbch', '3');
+    await d.click('#hbsave'); await d.waitForFunction(() => /Inscribed/.test((document.querySelector('#hbform .dmmsg') || {}).textContent || ''));
+    const r4 = await d.evaluate(() => ({ list: [...document.querySelectorAll('#dmitems .npcrn')].map(e => e.textContent), tags: document.querySelectorAll('#dmitems .npcrn b, #dmitems img').length, x: window.__x }));
+    ok('Inscribe saves it; "<b>Flame</b> Tongue" shows as text, nothing runs (R4)', r4.list.length === 1 && /b>Flame/.test(r4.list[0]) && r4.tags === 0 && !r4.x, r4);
+    await shots('form-1280');
+    await d.reload(); await d.waitForSelector('#dmitems .hbrow'); await d.click('#dmitems .hbrow'); await d.click('#hbmore summary');
+    const kept = await d.evaluate(() => ({ w: document.querySelector('#hbw').value, base: document.querySelector('#hbbase').value, att: document.querySelector('#hbatt').checked, ch: document.querySelector('#hbch').value, more: document.querySelector('#hbmore').open }));
+    ok('after a reload: 2 kg reads back as 2 kg (R8), the base, attunement and charges kept', kept.w === '2' && kept.base === 'Shortsword' && kept.att && kept.ch === '3', kept);
+    const sheet = await watch.call(d, '/api/homebrew?table=' + tid);
+    const it = (sheet.j.items || [])[0] || {};
+    ok('…stored in lb (4.44), with the Shortsword\'s damage as its sheet fields', it.weight === 4.44 && it.sheet && it.sheet.damage === '1d6', it);
+
+    // ── 3. hand out and take back ──
+    await d.check('[data-hbto]'); await d.click('#hbgive');
+    await d.waitForSelector('.hbwait');
+    ok('Hand out to Pip: Waiting lists it', /Pip/.test(await d.textContent('.hbwaitl')), await d.textContent('.hbwaitl'));
+    await shots('waiting-1280');
+    await d.click('[data-hbback]'); await d.waitForSelector('.hbwait', { state: 'detached' });
+    ok('Take back empties Waiting', /No gifts waiting/.test(await d.textContent('.hbwaitc')));
+
+    // ── 5. phone widths: the tab row, the list and the form ──
+    for (const w of [390, 320]) {
+      await d.setViewportSize({ width: w, height: 844 });
+      const row = await d.evaluate(() => { const n = document.querySelector('.dmtabs'), r = n.getBoundingClientRect();
+        return { over: n.scrollWidth > n.clientWidth + 1, out: [...n.querySelectorAll('button')].filter(x => { const b = x.getBoundingClientRect(); return b.left < r.left - 1 || b.right > r.right + 1; }).length,
+          cut: [...n.querySelectorAll('.dmtl')].filter(x => x.scrollWidth > x.clientWidth + 1).map(x => x.textContent) }; });
+      ok('the tab row at ' + w + ' px: every tab inside the bar, no label cut', !row.over && !row.out && !row.cut.length, row);
+    }
+    await d.setViewportSize({ width: 390, height: 844 });
+    await shots('form-390');
+    await d.click('#hbclose'); await shots('list-390');
+    await d.setViewportSize({ width: 1280, height: 900 }); await d.click('#dmitems .hbrow');
+
+    // ── 4. Delete asks in place ──
+    await d.click('#hbdel');
+    ok('Delete asks first, in place (the item still listed)', !!(await d.$('#hbdelyes')) && (await d.$$('#dmitems .hbrow')).length === 1);
+    await d.screenshot({ path: OUT + '/dmitems-delete-1280.png' });
+    await d.click('#hbdelno'); ok('…Cancel keeps it', !(await d.$('#hbdelyes')) && (await d.$$('#dmitems .hbrow')).length === 1);
+    await d.click('#hbdel'); await d.click('#hbdelyes'); await d.waitForSelector('#dmitems .hbrow', { state: 'detached' });
+    ok('…Delete deletes it', (await watch.call(d, '/api/homebrew?table=' + tid)).j.items.length === 0);
+    await shots('list-1280');
+    ok('no page errors (DM screen, Pip\'s sheet)', !d.errs.length && !p.errs.length, [d.errs.slice(0, 3), p.errs.slice(0, 3)]);
+  } finally { await b.close(); }
+})().catch(e => { console.log('FAIL ' + e.message); process.exitCode = 1; });
