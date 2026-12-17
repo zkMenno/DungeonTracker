@@ -846,8 +846,7 @@
       "removeSure": "The question before removing it",
       "preview": "Screen readers: the small preview of the picture on the card",
       "done": "After a picture is put up",
-      "removed": "After it is removed",
-      "tooBig": "The picture is over 10 MB even after the page made it smaller"
+      "removed": "After it is removed"
     },
     "npcs": {
       "_": [
