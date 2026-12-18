@@ -10,6 +10,7 @@
 //	boards/<id>                                                one record: a table's map board (map mode, #243)
 //	dt/notes/<id>, dt/party/<campaign>, dt/foes/<id>,
 //	dt/handouts/<table id>, dt/cards/<board id>                the app's own pings (server/live_pings.go; handouts #339, cards #697)
+//	dt/chests/<table id>                                       a table's treasure chests (live_pings.go, #297; not a board screen's)
 //	dt/draw/<table id>                                         a board's pings and drawn lines (server/board_live.go, #343)
 //	PB_CONNECT, @oauth2                                        PocketBase's own (connect, Google/Apple/Discord/Twitch sign-in)
 //
@@ -276,7 +277,7 @@ func guardConnect(e *core.RealtimeConnectRequestEvent) error {
 }
 
 var (
-	recordTopic = regexp.MustCompile(`^(?:play|roll_feeds|tables|foe_fights|boards)/[a-z0-9]{15}$|^dt/(?:notes|foes|prefs|handouts|draw|cards)/[a-z0-9]{15}$|^dt/party/[0-9]{1,20}$`)
+	recordTopic = regexp.MustCompile(`^(?:play|roll_feeds|tables|foe_fights|boards)/[a-z0-9]{15}$|^dt/(?:notes|foes|prefs|handouts|draw|cards|chests)/[a-z0-9]{15}$|^dt/party/[0-9]{1,20}$`)
 	openTopics  = map[string]bool{"PB_CONNECT": true, "@oauth2": true}
 	guestTopic  = regexp.MustCompile(`^(?:boards|roll_feeds|tables)/[a-z0-9]{15}$|^dt/(?:handouts|draw|cards)/[a-z0-9]{15}$`)
 )
