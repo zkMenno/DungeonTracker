@@ -465,6 +465,8 @@
     // an unsent change keeps the sender id it goes under, also when this tab took it over and edits it before its first
     // read answers (#507: a fresh id there laid the closed tab's landed save again). Only one tab holds a table, so
     // that id has no other sender left; without locks every tab edits, so another tab's entry gets this tab's own id
+    // shortcut: without Web Locks (Safari before 15.4) an edit on another tab's unsent change still takes a fresh id, so
+    // that case can count a landed hit twice as before #507; trigger to revisit: a player report from such a browser
     function fightChanged(tid){ const x = F(tid); if (!x.dirty || !x.s || (!LOCKS && x.by !== SRC)) x.s = SRC;
       x.dirty = true; x.gen = (x.gen || 0) + 1; x.by = SRC; keepFight(tid); if (!started) return; clearTimeout(T.fight[tid]); T.fight[tid] = setTimeout(() => fightSend(tid), 400); }
     // a table this tab no longer shows (a retry, back online): sent only while no other tab holds it (#504)
