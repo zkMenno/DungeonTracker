@@ -36,7 +36,9 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
   const check = async (what, open) => {
     for (const s of SCALES) {
       await scale(s); await open(); await p.waitForTimeout(500);
-      const L = await look();
+      const L = await look(), M = await p.evaluate(() => ({ meta: !!document.querySelector('meta[name="text-scale"][content="scale"]'), root: parseFloat(getComputedStyle(document.documentElement).fontSize) }));
+      // the page opts in, and its root size follows the setting (the sheet's 18 px base is 112.5 % of the browser's 16)
+      ok(what + ' at ' + Math.round(s * 100) + ' %: the page has the text-scale meta and its root size scales', M.meta && Math.abs(M.root - Math.round(16 * s) * (/sheet/.test(what) ? 1.125 : 1)) < .6, M);
       await p.screenshot({ path: path.join(OUT, 'textscale-' + what.replace(/\W+/g, '-') + '-' + Math.round(s * 100) + '.png'), fullPage: true });
       ok(what + ' at ' + Math.round(s * 100) + ' %: no sideways scroll', L.sw <= L.W, L);
       ok(what + ' at ' + Math.round(s * 100) + ' %: no button cut off or off the screen', !L.btns.length, L.btns);
