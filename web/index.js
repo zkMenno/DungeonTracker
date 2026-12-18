@@ -586,7 +586,8 @@ const secH = (emoji, title) => `<h2 class="sech"><span class="emo" aria-hidden="
 const COFFEE_FIRST = 3, COFFEE_AGAIN = 10, COFFEE_GAVE_DAYS = 90, COFFEE_GAVE_PLAYS = 3, DAY_MS = 86400000;
 // reads or saves the counter (never throws: private windows and full storage just mean no card)
 const coffeeState = c => { try { if (c) localStorage.setItem('dt-coffee', JSON.stringify(c)); return JSON.parse(localStorage.getItem('dt-coffee') || '{}'); } catch (_) { return {}; } };
-// the card's HTML, or '' when it isn't time
+// the card's HTML, or '' when it isn't time: Buy me a coffee alone on the top row (right), I already did and Not now
+// under it (#969, Menno 17 Dec); while it shows, the footer's coffee line hides (web/home.css, never both)
 function coffeeCard() {
   let c = coffeeState();
   // the first version's "done" (gone for good) becomes a quarter's break from now
@@ -594,8 +595,8 @@ function coffeeCard() {
   if ((c.days || 0) < (c.next || COFFEE_FIRST) || (c.backAt && Date.now() < c.backAt)) return '';
   const back = !!c.gave;   // gave before: thank them, not the first-time pitch
   return `<section class="card coffeecard" id="coffee" aria-labelledby="coffee-h"><h2 id="coffee-h">${back ? '{{home.coffee.backTitle}}' : '{{home.coffee.title}}'}</h2><p>${back ? '{{home.coffee.backText}}' : '{{home.coffee.text}}'}</p>
-    <div class="row btnrow"><button type="button" class="btn quiet" data-coffee="done">{{home.coffee.already}}</button><button type="button" class="btn" data-coffee="later">{{home.coffee.later}}</button>
-    <a class="btn primary" data-coffee="go" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{home.coffee.go}}</a></div></section>`;
+    <div class="row btnrow"><a class="btn primary" data-coffee="go" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{home.coffee.go}}</a></div>
+    <div class="row btnrow coffeeout"><button type="button" class="btn quiet" data-coffee="done">{{home.coffee.already}}</button><button type="button" class="btn" data-coffee="later">{{home.coffee.later}}</button></div></section>`;
 }
 // its buttons: Not now and the coffee link push the next one 10 play days on; I already did: a thank-you, then a quarter off
 function bindCoffee() {

@@ -104,6 +104,9 @@ footer.foot a{white-space:nowrap}
 .coffeecard .btn.quiet:hover{color:var(--ink);text-decoration:underline}
 } .coffeecard .btn:active{transform:scale(.97)}
 .coffeecard .coffeethanks{margin:0;font-weight:700}
+.coffeecard .coffeeout{margin-top:8px}
+/* one coffee at a time (#969): the footer's coffee line waits until the card has gone (Not now, I already did) */
+body:has(#coffee) .foot-support{display:none}
 .code{font-family:var(--f-num);font-weight:700;background:var(--brass-soft);padding:2px 8px;border-radius:6px;user-select:all}
 @media (max-width:520px){
 .ch{flex-wrap:wrap} .ch .open{flex-basis:100%}

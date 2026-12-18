@@ -79,7 +79,15 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.click('main [data-donate]'); await p.waitForSelector('#dnpop.show');
   ok('…its coffee button opens the support dialog', ((await dlg()) || {}).ways.length === 1);
   await setState(Object.assign(await state(), { days: 3, next: 3 })); await home();
+  // #969: Buy me a coffee alone on the top row, I already did and Not now on the row under it; one coffee at a time:
+  // the footer's coffee line hides while the card shows and comes back once it has gone
+  const R = await p.evaluate(() => { const rows = [...document.querySelectorAll('#coffee .btnrow')], box = s => document.querySelector(s).getBoundingClientRect(), f = document.querySelector('footer .foot-support');
+    return { rows: rows.map(r => [...r.children].map(x => x.dataset.coffee).join(' ')), under: box('#coffee [data-coffee=later]').top >= box('#coffee [data-coffee=go]').bottom,
+      footHidden: !!f && !f.getClientRects().length }; });
+  ok('#969: Buy me a coffee alone on top, I already did and Not now under it', R.rows.join('|') === 'go|done later' && R.under, R);
+  ok('#969: while the card shows, the footer has no coffee line', R.footHidden, R);
   await p.click('#coffee [data-coffee=later]');
+  ok('#969: …once Not now took the card away, the footer’s coffee line shows', await p.evaluate(() => !!document.querySelector('footer .foot-support').getClientRects().length));
   ok('Not now: the card goes, back in 10 play days', !(await p.$('#coffee')) && (await state()).next === 13, await state());
   await home(); ok('…and stays away on the next visit', !(await p.$('#coffee')));
   await setState(Object.assign(await state(), { days: 13 })); await home();
