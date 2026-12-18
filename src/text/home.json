@@ -281,7 +281,7 @@
     "onlyThisDeviceIs": "Only this device is still signed in.",
     "cancel": "Cancel",
     "changingChangesLinks": ". Changing it changes those links.",
-    "linkedTitle": "Sign in with Google, Apple, Discord or Twitch",
+    "linkedTitle": "Sign in with a social account",
     "linkedLoading": "Checking…",
     "linkedNone": "None linked yet.",
     "linkedSome": "You can sign in with these. Don’t recognise one? Disconnect it.",
