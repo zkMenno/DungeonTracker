@@ -146,11 +146,11 @@ routerAdd("POST", "/api/gifts/{id}/accept", (e) => {
     const ask = r.getBool("ask"), from = G.side(tx, r.getString("from")), to = G.side(tx, r.getString("to"));
     const who = ask ? from : to;
     if (r.getString("state") !== "pending" || !who || who.getString("owner") !== me) { no = "404"; return; }
-    // a row stored before #942 whose item the receiver's sheet would drop: refused before anything is written, kept
-    // pending (the giver can withdraw it)
+    if (!G.sameCampaign(from, to, r.getString("campaign"))) { G.dropRow(tx, r); no = "404"; return; }
+    // a row stored before #942 whose item the receiver's sheet would drop: refused before anything else is written
+    // (after the campaign check, whose drop is meant) and kept pending (the giver can withdraw it)
     let item = null; try { item = JSON.parse(r.getString("item") || "null"); } catch (_) {}
     if (G.size(item) > G.MAX.item) { no = "big"; return; }
-    if (!G.sameCampaign(from, to, r.getString("campaign"))) { G.dropRow(tx, r); no = "404"; return; }
     const sh = G.sheetOf(tx, r.getString("from")), it = G.itemOn(sh.data, sh.state, r.getString("src"));
     const rows = tx.findRecordsByFilter("item_gifts", "from = {:f} && src = {:s}", "", 0, 0, { f: r.getString("from"), s: r.getString("src") }).map(G.plainRow);
     const left = ask && it ? G.giftsLeft(rows, it.qty).left - it.lost : 0;
