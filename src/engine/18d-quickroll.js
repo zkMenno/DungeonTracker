@@ -17,6 +17,7 @@ function openRollBox(){
   box.getAnimations && box.getAnimations().forEach(x => x.cancel());
   box.style.transform = box.style.opacity = box.style.transition = '';
   const wasShown = !box.hidden; clearTimeout(box._swipe);
+  if (!wasShown) hdrCompact();   // (phones: the compact header first, #966)
   paintRollBox(); if (!wasShown) markKey(box);
   foldOpen(box, !wasShown);
 }
