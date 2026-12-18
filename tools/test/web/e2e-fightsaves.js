@@ -167,7 +167,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
     ok('#504: Tab B on the same table says it is open in another tab (no enemy rows, a Use here button)', await away(d2) && !(await rows(d2)).length, await rows(d2));
     // the turn order's Roll initiative (#868) and the NPC profile's add to fight (#694) live outside the enemies card:
     // on a tab that doesn't hold the fight, neither may change it (its save is refused there, so the change was lost)
-    ok('#504: …no Roll initiative in its turn order', !(await d2.$('#foeinit')), await d2.$('#foeinit'));
+    ok('#504: …no Roll initiative and no New fight in its turn order', !(await d2.$('#foeinit')) && !(await d2.$('#dmfight')), [!!(await d2.$('#foeinit')), !!(await d2.$('#dmfight'))]);
     const npcAway = await d2.evaluate(() => { const t = window.DMFoes.types()[0]; return t ? window.DMFoes.addNpc({ name: 'Away NPC', foe: t.id }) : null; });
     ok('#504: …and an NPC added there says the fight is open in another tab, nothing added', !!npcAway && npcAway.n === 0 && /another tab/.test(npcAway.msg), npcAway);
     await clean(d); const g1 = await hpOf('gobc1');
