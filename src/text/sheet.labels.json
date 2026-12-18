@@ -180,7 +180,8 @@
         "{what}: the pick, e.g. Cast Shield."
       ],
       "attackBtn": "Button: roll the reaction's attack",
-      "bonusLabel": "Roll step label: the bonus action's attack"
+      "bonusLabel": "Roll step label: the bonus action's attack",
+      "noneYet": "Text: a shared sheet with no combos at all"
     }
   },
   "stats": {

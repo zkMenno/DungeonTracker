@@ -29,6 +29,8 @@ function combosPanel(){
     + '<div class="combos cbfavlist">'+favs.map(comboCard).join('')+'</div>' : '';
   // with favourites on top, the plain list gets its own heading so both read as sections (a pack layout brings its own)
   const full = !VIEW && !cmbRoom();
+  // (a shared sheet with no combos at all: one line, not an empty tab; review nit)
+  if (VIEW && !mine.length && !all.length) return '<section class="card sechead"><p class="small muted">{{sheet.combos.my.noneYet}}</p></section>';
   const mySec = VIEW && !mine.length ? '' : '<section class="card sechead"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🛠️</span>{{sheet.combos.my.title}}</h2>'
     + (VIEW ? '' : '<button type="button" class="btn small" data-act="cbnew"'+(full ? ' disabled aria-describedby="cbfull"' : '')+'>{{sheet.combos.my.new}}</button>')+'</div>'
     + (full ? '<p class="small muted" id="cbfull">{{sheet.combos.my.full n='+CMB_MAX.n+'}}</p>' : !mine.length ? '<p class="small muted">{{sheet.combos.my.empty}}</p>' : '')+'</section>'

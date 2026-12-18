@@ -13,7 +13,7 @@
 // - worst case: 12 combos with 40-character titles and 60-character spell names fit at 320 px with no sideways scroll;
 //   the 13th can't be made (New disabled, a line says delete one);
 // - ⭐ on a custom combo puts it in Favourites; a DM's gift weapon (shown to the party or not) is in no picker;
-// - every sheet has the Combos tab, also one with no automatic combos.
+// - every sheet has the Combos tab, also one with no automatic combos; a shared one with no combos says "No combos yet".
 // Screenshots: combos-custom-{320,390,1280}-{light,dark}.png and combos-custom-dialog-{light,dark}.png.
 // Run: node tools/test/combos-custom.js (after node tools/build.js).
 const { check, withBrowser, openSheet, still, url, OUT, fixtureSheet } = require('./lib');
@@ -151,6 +151,8 @@ withBrowser(async browser => {
     check('shared sheet: the owner\'s combo shows, with no New, Edit or dialog', r.view && r.cards === 1 && !r.nw && !r.edit && !r.dlg, r);
     const none = await v.evaluate(() => { S.cmb = {}; paintCombos(); return !document.querySelector('[data-panel="combos"]').textContent.includes('make your own'); });
     check('shared sheet with no own combos: no My combos section', none);
+    const empty = await v.evaluate(() => { AUTO_COMBOS = []; paintCombos(); return document.querySelector('[data-panel="combos"]').textContent.trim(); });
+    check('shared sheet with no combos at all: one "No combos yet" line, not an empty tab (review nit)', empty === 'No combos yet.', empty);
     check('shared sheet: no page errors', !v.errs.length, v.errs); await ctx.close();
   }
 });

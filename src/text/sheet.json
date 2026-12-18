@@ -73,7 +73,8 @@
       "castStep": "Cast {name}.",
       "gone": "{what} (not on your sheet now)",
       "attackBtn": "🎲 Attack",
-      "bonusLabel": "Bonus action attack"
+      "bonusLabel": "Bonus action attack",
+      "noneYet": "No combos yet."
     }
   },
   "stats": {
